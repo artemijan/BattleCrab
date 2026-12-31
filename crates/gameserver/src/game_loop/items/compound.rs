@@ -1,11 +1,3 @@
-//! Compound: the window that merges two items into one by chance, as
-//! `data/CombinationItems.xml` lists. Java's `clientpackets/compound`
-//! (`RequestNewEnchant*`, ex 0xF4–0xFA) over a `CompoundRequest`.
-//!
-//! Each step checks the store and trade state first. Java answers those two
-//! checks with `ExEnchantOneFail` in every packet, which is the reply for the
-//! first slot only; the port sends each packet's own failure (F112).
-
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::player_and_ints;
 use crate::game_loop::world::World;
@@ -21,8 +13,6 @@ fn read_oid(body: &[u8]) -> Option<i32> {
     commons::network::PacketReader::new(body).read_i32()
 }
 
-/// The store and trade checks every compound packet opens with: the message,
-/// then `fail` (F112). False when the step may go on.
 fn refused(world: &mut World, client_id: u32, player: i32, fail: Vec<u8>) -> bool {
     let message = if helpers::player(world, player).is_some_and(|p| p.store_type != 0) {
         sm_ids::YOU_CANNOT_DO_THAT_WHILE_IN_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP
@@ -38,8 +28,6 @@ fn refused(world: &mut World, client_id: u32, player: i32, fail: Vec<u8>) -> boo
     true
 }
 
-/// `CompoundRequest.getItemOne/Two()`: the item id behind a slot, if the
-/// player still holds it.
 fn item_id(world: &World, player: i32, object_id: i32) -> Option<i32> {
     world
         .objects
@@ -52,7 +40,6 @@ fn is_stackable(world: &World, item_id: i32) -> bool {
     world.item_is(item_id, |t| t.is_stackable)
 }
 
-/// The same item in both slots is allowed only for a stack of two or more.
 fn same_item_twice(world: &World, player: i32, one: i32, two: i32, item_id: i32) -> bool {
     one == two
         && (!is_stackable(world, item_id)
@@ -63,8 +50,6 @@ fn same_item_twice(world: &World, player: i32, one: i32, two: i32, item_id: i32)
                 < 2)
 }
 
-/// `player.addRequest(new CompoundRequest(player))`: refused while any item
-/// window, this one included, is open.
 fn add_request(world: &mut World, player: i32, request: CompoundRequest) -> bool {
     if helpers::has_item_request(world, player) {
         return false;
@@ -81,8 +66,6 @@ fn request(world: &World, player: i32) -> Option<CompoundRequest> {
     world.comp_opt::<CompoundRequest>(player).copied()
 }
 
-/// `RequestNewEnchantPushOne` (ex 0xF4): the first slot, which opens the
-/// request.
 pub(crate) fn handle_push_one(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(oid) = read_oid(body) else {
         return;
@@ -115,7 +98,6 @@ pub(crate) fn handle_push_one(world: &mut World, client_id: u32, body: &[u8]) {
     send_bare(world, client_id, opcodes::EX_ENCHANT_ONE_OK);
 }
 
-/// `RequestNewEnchantPushTwo` (ex 0xF6): the second slot.
 pub(crate) fn handle_push_two(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(oid) = read_oid(body) else {
         return;
@@ -150,8 +132,6 @@ pub(crate) fn handle_push_two(world: &mut World, client_id: u32, body: &[u8]) {
     send_bare(world, client_id, opcodes::EX_ENCHANT_TWO_OK);
 }
 
-/// `RequestNewEnchantRemoveOne` / `RemoveTwo` (ex 0xF5 / 0xF7): empty a slot
-/// that holds this item.
 fn remove(world: &mut World, client_id: u32, body: &[u8], first: bool) {
     let Some(oid) = read_oid(body) else {
         return;
@@ -200,15 +180,12 @@ pub(crate) fn handle_remove_two(world: &mut World, client_id: u32, body: &[u8]) 
     remove(world, client_id, body, false);
 }
 
-/// `RequestNewEnchantClose` (ex 0xF8).
 pub(crate) fn handle_close(world: &mut World, client_id: u32, _body: &[u8]) {
     if let Some(player) = world.player_oid(client_id) {
         remove_request(world, player);
     }
 }
 
-/// `RequestNewEnchantRetryToPutItems` (ex 0xFA): both slots at once, after a
-/// result, to go again.
 pub(crate) fn handle_retry_to_put_items(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [first, second])) = player_and_ints(world, client_id, body) else {
         return;
@@ -244,8 +221,6 @@ pub(crate) fn handle_retry_to_put_items(world: &mut World, client_id: u32, body:
     send_bare(world, client_id, opcodes::EX_ENCHANT_RETRY_TO_PUT_ITEM_OK);
 }
 
-/// `RequestNewEnchantTry` (ex 0xF9): one of each slot goes, and the roll
-/// decides which reward comes.
 pub(crate) fn handle_try(world: &mut World, client_id: u32, _body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -286,16 +261,12 @@ pub(crate) fn handle_try(world: &mut World, client_id: u32, _body: &[u8]) {
             crate::game_loop::items::destroy_with_message(world, client_id, player, req.item_two, 1)
         {
             changes.push(c2);
-            // `Rnd.nextDouble() * 100 <= chance`.
             let success = world.roll_f64() * 100.0 <= f64::from(combination.chance);
             let reward = if success {
                 combination.on_success
             } else {
                 combination.on_failure
             };
-            // `addItem(REWARD, id, count, null, true)`: "You have obtained",
-            // then the item with its inventory update (dropped when the bag
-            // is over its limit).
             if let Some(reward) = reward {
                 helpers::send_to_client(
                     world,
@@ -316,8 +287,6 @@ pub(crate) fn handle_try(world: &mut World, client_id: u32, _body: &[u8]) {
             helpers::send_to_client(world, client_id, pkt);
         }
     }
-    // Java ends with one `InventoryUpdate` for both slots, after the ones the
-    // destroys sent.
     if !changes.is_empty() {
         crate::game_loop::character::inventory::send_inventory_update(world, player, &changes);
     }

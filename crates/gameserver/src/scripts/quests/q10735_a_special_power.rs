@@ -1,13 +1,5 @@
-//! A Special Power (10735 for wizards, 10736 for fighters) — port of
-//! `dist/game/data/scripts/quests/Q10735_ASpecialPower/` and
-//! `Q10736_ASpecialPower/`, two copies that differ in NPC, class and shots.
-//! Ayanthe (or Katalin) sends the player into the Faeron Training Grounds
-//! ([`crate::scripts::instances::faeron_training_grounds`]), which runs conds 1–7; back at the
-//! teacher for the reward.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-/// The memo-state-ex slot the training grounds count kills in.
 pub const KILL_COUNT: i32 = 0;
 const FLOATO: i32 = 27526;
 const FLOATO2: i32 = 27531;
@@ -15,7 +7,6 @@ const RATEL: i32 = 27527;
 
 const MIN_LEVEL: i32 = 4;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const EXP_REWARD: i64 = 3154;
 const ADENA_REWARD: i64 = 900;
@@ -24,11 +15,8 @@ pub struct ASpecialPower {
     id: i32,
     name: &'static str,
     html_dir: &'static str,
-    /// Ayanthe or Katalin.
     teacher: [i32; 1],
-    /// `ERTHEIA_WIZARD` or `ERTHEIA_FIGHTER`.
     class_id: i32,
-    /// No-grade spiritshots or soulshots.
     shots: i32,
 }
 

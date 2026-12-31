@@ -1,50 +1,26 @@
-//! Monster Derby Track teleport AI — port of
-//! `dist/game/data/scripts/ai/others/TeleportToRaceTrack/`. Twelve
-//! gatekeepers carry a free "Teleport to the Monster Arena and the Monster
-//! Race Track" button; the Race Track Manager (30995) at the other end
-//! sends the player back where they came from.
-//!
-//! The return point is remembered in the *character* variable store
-//! (`MONSTER_RETURN` → the gatekeeper's npc id), not in quest state, which
-//! is why this script needs `QuestCtx::{player_var_int, set_player_var_int,
-//! unset_player_var}`.
-//!
-//! Every button (`html/teleporter/<id>.htm`, plus `html/default/` 30995 and
-//! 31210) sends `Script TeleportToRaceTrack TELEPORT`, so the work is in
-//! `on_event`, as Java's `onEvent`; the script has no `onTalk` of its own.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::lookup;
 
-/// Race Track Manager — the NPC on the arena side, who sends players back.
 const RACE_MANAGER: i32 = 30995;
-/// Where every gatekeeper drops the player off.
 const RACE_TRACK_TELEPORT: (i32, i32, i32) = (12661, 181_687, -3540);
-/// Java's `MONSTER_RETURN` player variable.
 const MONSTER_RETURN: &str = "MONSTER_RETURN";
-/// Fallback return NPC when the player has no stored origin — Trisha
-/// (Dion), matching Java's `TELEPORTER_LOCATIONS.get(30059)`.
 const DEFAULT_RETURN: i32 = 30059;
 
-/// npc id → where talking to that gatekeeper returns you (Java
-/// `TELEPORTER_LOCATIONS`). These are the gatekeepers' own towns, not the
-/// gatekeeper's coordinates.
 const TELEPORTER_LOCATIONS: &[(i32, (i32, i32, i32))] = &[
-    (30320, (-80826, 149_775, -3043)),  // Richlin
-    (30256, (-12672, 122_776, -3116)),  // Bella
-    (30059, (15670, 142_983, -2705)),   // Trisha
-    (30080, (83400, 147_943, -3404)),   // Clarissa
-    (30899, (111_409, 219_364, -3545)), // Flauen
-    (30177, (82956, 53162, -1495)),     // Valentina
-    (30848, (146_331, 25762, -2018)),   // Elisa
-    (30233, (116_819, 76994, -2714)),   // Esmeralda
-    (31320, (43835, -47749, -792)),     // Ilyana
-    (31275, (147_930, -55281, -2728)),  // Tatiana
-    (31964, (87386, -143_246, -1293)),  // Bilia
-    (31210, (12882, 181_053, -3560)),   // Race Track Gatekeeper
+    (30320, (-80826, 149_775, -3043)),
+    (30256, (-12672, 122_776, -3116)),
+    (30059, (15670, 142_983, -2705)),
+    (30080, (83400, 147_943, -3404)),
+    (30899, (111_409, 219_364, -3545)),
+    (30177, (82956, 53162, -1495)),
+    (30848, (146_331, 25762, -2018)),
+    (30233, (116_819, 76994, -2714)),
+    (31320, (43835, -47749, -792)),
+    (31275, (147_930, -55281, -2728)),
+    (31964, (87386, -143_246, -1293)),
+    (31210, (12882, 181_053, -3560)),
 ];
 
-/// The talk/start npc list: every gatekeeper plus the manager.
 const TALK_NPCS: &[i32] = &[
     RACE_MANAGER,
     30320,
@@ -89,14 +65,8 @@ impl QuestScript for TeleportToRaceTrack {
             return None;
         }
         if ctx.npc_id == RACE_MANAGER {
-            // Java guards with `> 30000` for "old script compatibility" —
-            // the variable used to hold something else. Keep the guard so a
-            // legacy value falls through to the Dion default instead of
-            // being looked up.
             let return_id = ctx.player_var_int(MONSTER_RETURN, -1);
             if return_id > 30000 {
-                // Java would NPE on an id outside the map; we fall back to
-                // the default rather than drop the teleport on the floor.
                 let loc = lookup(TELEPORTER_LOCATIONS, return_id).unwrap_or_else(|| {
                     lookup(TELEPORTER_LOCATIONS, DEFAULT_RETURN)
                         .expect("Trisha is in TELEPORTER_LOCATIONS")
@@ -114,7 +84,6 @@ impl QuestScript for TeleportToRaceTrack {
             );
             ctx.set_player_var_int(MONSTER_RETURN, ctx.npc_id);
         }
-        // Java returns null: no html, the teleport closes the window.
         None
     }
 }

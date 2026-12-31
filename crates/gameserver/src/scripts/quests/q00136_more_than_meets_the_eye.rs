@@ -1,33 +1,17 @@
-//! More Than Meets the Eye (136) — port of
-//! `dist/game/data/scripts/quests/Q00136_MoreThanMeetsTheEye/`: Hardin's
-//! ectoplasm from the Errickin's ghosts, Clayton's glass jaguar crystals,
-//! the book of seal, and a transformation book.
-//!
-//! F183: every step button checks no step: Hardin's last button paid the
-//! transformation book and the adena right after the start, his order
-//! button handed out orders and moved the quest at any step, and the
-//! go-ahead buttons of Hardin, Errickin and Clayton moved it back or ahead
-//! from anywhere. The port takes each button at its own step. F176: the
-//! start button checks nothing; the port checks Hardin's offer (level 50).
-//! Round 22: every page answers at its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00136_MoreThanMeetsTheEye";
 
-// NPCs
 const HARDIN: i32 = 30832;
 const ERRICKIN: i32 = 30701;
 const CLAYTON: i32 = 30464;
-// Monsters
 const GLASS_JAGUAR: i32 = 20250;
 const GHOST1: i32 = 20636;
 const GHOST2: i32 = 20637;
 const GHOST3: i32 = 20638;
 const MIRROR: i32 = 20639;
-// Items
 const ECTOPLASM: i32 = 9787;
 const STABILIZED_ECTOPLASM: i32 = 9786;
 const ORDER: i32 = 9788;
@@ -38,13 +22,12 @@ const TRANSFORM_BOOK: i32 = 9648;
 const MIN_LEVEL: i32 = 50;
 const ECTOPLASM_COUNT: i64 = 35;
 const CRYSTAL_COUNT: i64 = 5;
-/// Extra ectoplasm chance (out of 1000) per ghost, from Ghost1 to the Mirror.
+/// Extra ectoplasm chance out of 1000 for each ghost, the Mirror last.
 const CHANCES: [i32; 4] = [0, 40, 90, 290];
 const TALKED: &str = "talked";
 
 pub struct Q00136MoreThanMeetsTheEye;
 
-/// `giveItem(qs, item, count, max, cond)`.
 fn give_item(ctx: &mut QuestCtx, item: i32, count: i64, max: i64, cond: i32) {
     ctx.give_items(item, count);
     if ctx.quest_items_count(item) >= max {
@@ -84,8 +67,6 @@ impl QuestScript for Q00136MoreThanMeetsTheEye {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
@@ -95,8 +76,6 @@ impl QuestScript for Q00136MoreThanMeetsTheEye {
             "30832-05.html" | "30832-06.html" | "30832-12.html" | "30832-13.html"
             | "30832-18.html" => {}
             "30832-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;

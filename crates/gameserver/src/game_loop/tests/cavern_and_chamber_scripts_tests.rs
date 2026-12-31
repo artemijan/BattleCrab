@@ -1,6 +1,3 @@
-//! What the instances share with Java to the letter: the Crystal Caverns, the
-//! Altar of Shilen, the chambers and the dimensions.
-
 use super::crystal_caverns_tests::{MATE, arrive, enter, seven, step_to};
 use super::*;
 use crate::game_loop::helpers::instance_of;
@@ -16,20 +13,16 @@ fn running(world: &World, npc: i32) -> bool {
     world.comp_is::<Speeds>(npc, |s| s.running)
 }
 
-/// Whether `npc` stands `(dx, dy)` from `from`.
 fn off_by(world: &World, npc: i32, from: (i32, i32, i32), (dx, dy): (i32, i32)) -> bool {
     pos_of(world, npc).is_some_and(|p| (p.0 - from.0, p.1 - from.1) == (dx, dy))
 }
 
-/// Stands the first party mate 1500 from the player, whose spot it returns.
 fn mate_out_of_reach(world: &mut World) -> (i32, i32, i32) {
     let p = pos_of(world, PLAYER).unwrap();
     stand(world, MATE, (p.0 + 1500, p.1, p.2));
     p
 }
 
-/// The player asks `npc` for an instance of `script` and stays outside.
-/// Returns what they are told.
 #[track_caller]
 fn refused_entry(
     world: &mut World,
@@ -43,8 +36,6 @@ fn refused_entry(
     drain(rx)
 }
 
-/// The Command Post asks of the party in its own words: "must go closer to
-/// Gatekeeper Spirit." and, for one not due yet, the other-instance message.
 #[test]
 fn the_command_post_speaks_its_own_words() {
     let (mut world, mut all) = seven(103);
@@ -67,7 +58,6 @@ fn the_command_post_speaks_its_own_words() {
     assert!(!has_system_message(&pkts, sm_ids::C1_MAY_NOT_RE_ENTER_YET));
 }
 
-/// Ashen Shadow keeps Nightmare Kamaloka's words.
 #[test]
 fn ashen_shadow_keeps_its_words() {
     let (mut world, mut all) = seven(103);
@@ -77,8 +67,8 @@ fn ashen_shadow_keeps_its_words() {
     assert!(pkts.iter().any(|p| contains_utf16(p, "must come closer.")));
 }
 
-/// The Steam Corridor's traps come `addSpawn`'s random offset away, 50 to 100
-/// on each axis, not anywhere within 50.
+/// The Steam Corridor's traps fall 50 to 100 away on each axis, not anywhere
+/// within 50.
 #[test]
 fn steam_corridor_traps_fall_50_to_100_away() {
     let (mut world, _all) = seven(99);
@@ -86,7 +76,7 @@ fn steam_corridor_traps_fall_50_to_100_away() {
     let detector = alive(&world, id, 19075)[0];
     let at = pos_of(&world, detector).unwrap();
     step_to(&mut world, detector);
-    // Two traps, each 52 east and 52 north.
+    // A roll of 2 puts each trap 52 east and 52 north.
     world.force_rolls(vec![2; 400]);
     for _ in 0..3 {
         dispatch::handle_creature_see_sweep(&mut world);
@@ -111,8 +101,6 @@ fn steam_corridor_traps_fall_50_to_100_away() {
     }
 }
 
-/// The Altar of Shilen's hidden spots call their six Etina with the same
-/// random offset.
 #[test]
 fn altar_etina_come_50_to_100_away() {
     let (mut world, _all) = seven(103);
@@ -142,7 +130,6 @@ fn altar_etina_come_50_to_100_away() {
     }
 }
 
-/// A golem left behind runs off, and walks again once it is home.
 #[test]
 fn a_lost_golem_runs_off_and_walks_home() {
     let (mut world, mut all) = seven(99);
@@ -158,14 +145,11 @@ fn a_lost_golem_runs_off_and_walks_home() {
     pass_with_sweeps(&mut world, 1);
     assert!(running(&world, golem), "it runs off");
     pass_with_sweeps(&mut world, 6);
-    // Teleported home: teleToLocation's z + 5.
+    // A teleport adds 5 to z.
     assert_eq!(pos_of(&world, golem), Some((home.0, home.1, home.2 + 5)));
     assert!(!running(&world, golem), "and walks again");
 }
 
-/// The Tainted Dimension's dead keep their template's walk; only the
-/// animation goes. The Ashen Shadow's soldiers keep their template's
-/// animation; only the walk goes.
 #[test]
 fn spawn_overrides_touch_only_what_java_sets() {
     let (mut world, _all) = seven(99);
@@ -188,7 +172,6 @@ fn spawn_overrides_touch_only_what_java_sets() {
     }
 }
 
-/// The Steam Corridor's fire neither wanders nor idles.
 #[test]
 fn the_steam_corridors_fire_stands_still() {
     let (mut world, _all) = seven(99);

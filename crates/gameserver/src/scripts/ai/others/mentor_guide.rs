@@ -1,20 +1,10 @@
-//! Mentor Guide AI: the NPC half of `ai/others/MentorGuide`. The Mentor Guide
-//! (33587) explains mentoring and trades a Mentee Certificate for 40 Diplomas.
-//! The script's listeners live in `crate::game_loop::social::mentoring`.
-//!
-//! Java's `onEvent` also runs `REMOVE_BUFFS <mentorId>`, the timer fired when
-//! a mentor logs out. Here that timer is its own task, and the bypass does not
-//! reach it, so a player cannot strip someone else's mentees of their buffs by
-//! sending it (F111).
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const MENTOR_GUIDE: i32 = 33587;
 const MENTEE_CERT: i32 = 33800;
 const DIPLOMA: i32 = 33805;
 const MAX_LEVEL: i32 = 85;
-/// The pages the guide's buttons open. Java answers with whatever it is asked
-/// for.
+/// Only these pages are opened, whatever the client asks for.
 const PAGES: [&str; 6] = [
     "33587-01.htm",
     "33587-02.htm",

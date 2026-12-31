@@ -1,16 +1,6 @@
-//! `FriendlyNpcAI` — the AI of Salvation's `FriendlyNpc` type (escorts and
-//! combat assistants in instances, such as Labyrinth of Belis' Infiltration
-//! Officer).
-//!
-//! It is `AttackableAI` with three overrides: being attacked or called for
-//! aggression does nothing (`onActionAttacked` / `onActionAggression` are
-//! empty), the attack intention stores its target and stops any follow, and
-//! `thinkAttack` swings at that stored target rather than the most hated.
-//! The inherited `thinkActive` never seeds hate from its scan — a
-//! `FriendlyNpc` is not a monster, and the scan only hates playables, which
-//! its `addDamageHate` refuses — and with `canReturnToSpawnPoint` off it ends
-//! after the forget roll. Hate reaches it only from monsters' damage and from
-//! scripts.
+//! Friendly NPCs ignore being attacked or called for aggression and swing at
+//! their stored attack target, not the most hated. Hate reaches them only from
+//! monster damage and scripts.
 
 use super::follow::stop_follow;
 use super::movement::chase;
@@ -42,7 +32,6 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `AttackableAI.thinkActive` as a `FriendlyNpc` runs it.
 fn think_active(world: &mut World, npc_oid: i32) {
     let global_aggro = {
         let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) else {
@@ -66,7 +55,6 @@ fn think_active(world: &mut World, npc_oid: i32) {
         }
         return;
     }
-    // "Chance to forget attackers after some time".
     let full = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&npc_oid)
@@ -80,8 +68,6 @@ fn think_active(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `FriendlyNpcAI.onIntentionAttack`: refused while it cannot act, else the
-/// intention, the AI target, `stopFollow` and an immediate think.
 pub(crate) fn set_attack_intention(world: &mut World, npc_oid: i32, target_oid: i32) {
     if abnormal::is_blocked_from_actions(world, npc_oid)
         || world.objects.has_component::<Casting>(&npc_oid)
@@ -97,7 +83,6 @@ pub(crate) fn set_attack_intention(world: &mut World, npc_oid: i32, target_oid: 
     think_attack(world, npc_oid);
 }
 
-/// `FriendlyNpcAI.thinkAttack`.
 fn think_attack(world: &mut World, npc_oid: i32) {
     if world.objects.has_component::<Casting>(&npc_oid) {
         return;
@@ -107,7 +92,6 @@ fn think_attack(world: &mut World, npc_oid: i32) {
         .get_component::<NpcAi>(&npc_oid)
         .map_or(0, |ai| ai.target);
     if target_oid == 0 || helpers::is_alike_dead(world, target_oid) {
-        // `npc.stopHating(target)`, then ACTIVE at walking speed.
         if target_oid != 0 {
             super::hate::stop_hating(world, npc_oid, target_oid);
         }
@@ -123,8 +107,6 @@ fn think_attack(world: &mut World, npc_oid: i32) {
     let collision = me.collision_radius;
     let combined = collision + target.collision_radius;
 
-    // The crowd shuffle: like `AttackableAI`'s, but the spot is only walked
-    // to when `canMoveToTarget` allows it, not clamped to a valid one.
     if !movement_disabled(world, npc_oid)
         && world.roll(100) <= 3
         && crowded_on(world, npc_oid, target_oid, &me)
@@ -143,7 +125,6 @@ fn think_attack(world: &mut World, npc_oid: i32) {
         return;
     }
 
-    // Archer movement: back off with a MOVE_TO intention.
     if !movement_disabled(world, npc_oid)
         && ai_type_of(world, npc_oid) == AiType::Archer
         && world.roll(100) < 15

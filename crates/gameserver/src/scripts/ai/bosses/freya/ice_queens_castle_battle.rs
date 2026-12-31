@@ -1,26 +1,3 @@
-//! Ice Queen's Castle, the fight with Freya (instance templates 139, easy,
-//! and 144, hard) — port of
-//! `dist/game/data/scripts/ai/bosses/Freya/IceQueensCastleBattle/`.
-//!
-//! Sirra opens the door; a minute later it closes behind the raid. Stage 1:
-//! Freya on foot, with Ice Knights breaking out of the statues and Glaciers
-//! that burst into Icy Breaths. At 2% she withdraws; stage 2 is ten knights,
-//! then their captain Glakias (in six minutes on hard). Stage 3: Freya
-//! again, in the ruined hall; below 20% Kegor and Jinia join in (stage 4).
-//! After her fall Kegor deals the last blow, which is the end of
-//! [`crate::scripts::quests::q10286_reunion_with_sirra`]'s fight.
-//!
-//! F208, against Java:
-//! - only the quest of the player who spoke to Sirra, then to Kegor, moved
-//!   on; it is everyone's inside;
-//! - a Freya felled by Kegor or Jinia left the raid without an end, and one
-//!   who fell in one blow from above 20% without Kegor;
-//! - a player who left during Kegor's entrance stayed invulnerable;
-//! - a Freya busy casting or running lost her blizzard, after its warning;
-//! - she walked back to her throne whenever she was idle;
-//! - a Glacier broken while another was on its way back never returned;
-//! - `killFreya` and the stage events answered a hand-made bypass.
-
 use crate::game_loop::npc::ai;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10286_reunion_with_sirra as q10286;
@@ -46,7 +23,6 @@ const SUPP_JINIA: i32 = 18850;
 const SUPP_KEGOR: i32 = 18851;
 const MINIONS: [i32; 4] = [BREATH, GLACIER, KNIGHT_EASY, KNIGHT_HARD];
 
-/// The skills, all of level 1.
 const BLIZZARD_EASY: i32 = 6274;
 const BLIZZARD_HARD: i32 = 6275;
 const BLIZZARD_FORCE: i32 = 6697;
@@ -79,7 +55,6 @@ const SUPP_JINIA_SPAWN: Loc = (114_751, -114_781, -11205, 0);
 const SUPP_KEGOR_SPAWN: Loc = (114_659, -114_796, -11205, 0);
 const BATTLE_PORT: (i32, i32, i32) = (114_694, -113_700, -11200);
 const CONTROLLER_LOC: Loc = (114_394, -112_383, -11200, 0);
-/// The statues round the floor: they let knights out from stage 1.
 const LOWER_STATUES: [Loc; 8] = [
     (113_845, -116_091, -11168, 8264),
     (113_381, -115_622, -11168, 8264),
@@ -90,7 +65,6 @@ const LOWER_STATUES: [Loc; 8] = [
     (116_061, -115_611, -11168, 24804),
     (115_597, -116_080, -11168, 24804),
 ];
-/// Those on the gallery, which join in with Glakias.
 const UPPER_STATUES: [Loc; 8] = [
     (112_942, -115_480, -10960, 52),
     (112_940, -115_146, -10960, 52),
@@ -113,11 +87,9 @@ const DOOR_ID: i32 = 23_140_101;
 const EMITTERS: [i32; 7] = [
     23_140_202, 23_140_204, 23_140_206, 23_140_208, 23_140_212, 23_140_214, 23_140_216,
 ];
-/// `ExChangeClientEffectInfo.STATIC_FREYA_DEFAULT` and `…_DESTROYED`.
 const HALL_WHOLE: i32 = 1;
 const HALL_RUINED: i32 = 2;
 
-/// `Movie` client ids.
 const SC_BOSS_FREYA_OPENING: i32 = 15;
 const SC_BOSS_FREYA_PHASECH_A: i32 = 16;
 const SC_BOSS_FREYA_PHASECH_B: i32 = 17;
@@ -143,29 +115,20 @@ const THE_SPACE_FEELS_LIKE_ITS_GRADUALLY_STARTING_TO_SHAKE: i32 = 1_801_124;
 const MAGIC_POWER_SO_STRONG_THAT_IT_COULD_MAKE_YOU_LOSE_YOUR_MIND_CAN_BE_FELT_FROM_SOMEWHERE: i32 =
     1_801_189;
 
-/// `ChatType.SHOUT`.
 const SHOUT: i32 = 1;
-/// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
 
-/// Hard mode's limit on stage 2.
 const STAGE_2_LIMIT_MS: u64 = 360_000;
 
-// The world's parameters.
 const CONTROLLER: &str = "controller";
 const FREYA: &str = "freya";
-/// 1 between stages, when nothing new may appear (`canSpawnMobs` false).
 const SPAWNS_OFF: &str = "spawnsOff";
-/// 1 from Kegor's entrance to Freya's fall.
 const SUPPORT: &str = "isSupportActive";
 const FALLEN: &str = "fallen";
-/// The tick stage 2 runs out on.
 const STAGE_2_END: &str = "TIMER_END";
-/// The controller's variables.
 const FREYA_MOVE: &str = "FREYA_MOVE";
 const KNIGHT_COUNT: &str = "KNIGHT_COUNT";
 const MANA_BURN_USE: &str = "MANA_BURN_USE";
-/// The blizzard Freya still has to cast.
 const STORM: &str = "STORM";
 
 const ATTACK_NPCS: &[i32] = &[
@@ -194,14 +157,12 @@ fn is_hard(ctx: &QuestCtx, world: i32) -> bool {
     ctx.instance_template(world) == TEMPLATE_HARD
 }
 
-/// `getRandom(min, max) * 1000`.
 fn seconds(ctx: &QuestCtx, min: i32, max: i32) -> u64 {
     (min + ctx.roll(max - min + 1)).to_u64() * 1000
 }
 
-/// `manageMovie`: `playMovie(getVisibleObjectsInRange(controller, Player,
-/// 8000), movie)` — one movie shared by the raid, so half of them pressing Esc
-/// ends it for all.
+/// One movie is shared by the raid, so half of them pressing Esc ends it for
+/// all.
 fn manage_movie(ctx: &mut QuestCtx, world: i32, movie: i32) {
     let players = ctx.visible_players(controller(ctx, world), 8000);
     ctx.play_movie_group(&players, movie);
@@ -211,8 +172,6 @@ fn screen_message(ctx: &mut QuestCtx, world: i32, npc_string_id: i32) {
     ctx.instance_screen_message_npc_string(world, npc_string_id, TOP_CENTER, 6000, false, &[]);
 }
 
-/// `npc.getSpawn().setLocation(loc)`: an idle NPC goes there, not to where
-/// it appeared.
 fn set_home(ctx: &mut QuestCtx, npc: i32, home: (i32, i32, i32)) {
     if let Some(n) = ctx.world.objects.get_component_mut::<Npc>(&npc) {
         n.spawn_loc = home;
@@ -227,8 +186,6 @@ fn cast_on_self(ctx: &mut QuestCtx, npc: i32, skill: i32) -> bool {
     ctx.npc_cast(npc, npc, skill, 1)
 }
 
-/// A minion turns on a random living, visible player; with none it looks
-/// again in ten seconds.
 fn attack_random(ctx: &mut QuestCtx, world: i32, mob: i32) {
     let mut players = ctx.instance_players(world);
     players.retain(|p| {
@@ -253,7 +210,6 @@ fn attack(ctx: &mut QuestCtx, mob: i32, target: i32) {
     ai::set_attack_intention(ctx.world, mob);
 }
 
-/// Every minion falls, and none follows until the next stage.
 fn despawn_minions(ctx: &mut QuestCtx, world: i32) {
     ctx.set_instance_param(world, SPAWNS_OFF, 1);
     for id in MINIONS {
@@ -263,7 +219,6 @@ fn despawn_minions(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// Freya steps down to the middle of the hall, once a stage.
 fn rouse_freya(ctx: &mut QuestCtx, world: i32, announce: bool) {
     let control = controller(ctx, world);
     if ctx.npc_var_int_of(control, FREYA_MOVE) != 0 {
@@ -281,8 +236,6 @@ fn rouse_freya(ctx: &mut QuestCtx, world: i32, announce: bool) {
     ctx.npc_move_to(freya, MIDDLE_POINT);
 }
 
-/// The wave a stage opens with: a knight from each statue, three in the
-/// middle, and as many Glaciers as the status.
 fn start_spawn(ctx: &mut QuestCtx, world: i32) {
     ctx.set_instance_param(world, SPAWNS_OFF, 0);
     let control = controller(ctx, world);
@@ -312,7 +265,6 @@ fn knight_id(ctx: &QuestCtx, world: i32) -> i32 {
     }
 }
 
-/// A point of the floor, up to 1000 from the middle each way.
 fn somewhere(ctx: &QuestCtx) -> (i32, i32, i32) {
     (
         MIDDLE_POINT.0 - 1000 + ctx.roll(2001),
@@ -321,7 +273,6 @@ fn somewhere(ctx: &QuestCtx) -> (i32, i32, i32) {
     )
 }
 
-/// A knight frozen in `statue`'s place.
 fn spawn_knight(ctx: &mut QuestCtx, world: i32, statue: i32) {
     if ctx.instance_param(world, SPAWNS_OFF) != 0 {
         return;
@@ -346,7 +297,6 @@ fn spawn_knight(ctx: &mut QuestCtx, world: i32, statue: i32) {
     ctx.add_timer("ICE_RUPTURE", delay, knight, 0);
 }
 
-/// The ice round a knight breaks.
 fn thaw(ctx: &mut QuestCtx, world: i32, knight: i32) {
     if ctx.npc_core_ai_disabled(knight) {
         ctx.npc_enable_core_ai(knight);
@@ -369,7 +319,6 @@ fn spawn_glacier(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// Freya casts [`STORM`] as soon as she is free to.
 fn storm(ctx: &mut QuestCtx, world: i32) {
     let (control, freya) = (controller(ctx, world), freya(ctx, world));
     let skill = ctx.npc_var_int_of(control, STORM);
@@ -391,11 +340,8 @@ fn storm(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// `npc` casts on `target`, which must be within the skill's range, both
-/// bodies included: `npc_cast` leaves that test to the caller. This is
-/// Java's own refusal in `SkillCaster.castSkill` (`getCastRange() > 0 &&
-/// !checkIfInRange(castRange, caster, target, false)` returns null): a
-/// `doCast` out of range does nothing, it does not walk the NPC closer.
+/// `npc_cast` leaves the range test to the caller: a cast out of range must do
+/// nothing, not walk the NPC closer.
 fn cast_within_range(ctx: &mut QuestCtx, npc: i32, target: i32, skill: i32) {
     use crate::game_loop::combat::combatant;
     let range = ctx
@@ -413,8 +359,8 @@ fn cast_within_range(ctx: &mut QuestCtx, npc: i32, target: i32, skill: i32) {
     }
 }
 
-/// A fight move of `npc` on its attacker, by `attacker_first` in 10000, or
-/// else on its most hated, if living; each within their own reach.
+/// `attacker_first` is the chance in 10000 to use the move on the attacker
+/// rather than on the most hated.
 fn cast_on_enemy(
     ctx: &mut QuestCtx,
     npc: i32,
@@ -436,7 +382,6 @@ fn cast_on_enemy(
     }
 }
 
-/// Freya's answer to a hit.
 fn freya_fights(ctx: &mut QuestCtx, elemental_chance: i32, reflects: bool) {
     let (npc, attacker) = (ctx.npc, ctx.player);
     crate::game_loop::npc::bosses::combat::anti_strider(ctx.world, npc, attacker);
@@ -454,7 +399,6 @@ fn freya_fights(ctx: &mut QuestCtx, elemental_chance: i32, reflects: bool) {
     }
 }
 
-/// Glakias' answer to a hit, five seconds after he has appeared.
 #[expect(
     clippy::same_functions_in_if_condition,
     reason = "every `ctx.roll` is a new roll"
@@ -487,7 +431,6 @@ fn glakias_fights(ctx: &mut QuestCtx) {
     }
 }
 
-/// Below 20%: the hall holds its breath while Kegor breaks in.
 fn call_support(ctx: &mut QuestCtx, world: i32) {
     ctx.set_instance_param(world, SUPPORT, 1);
     let freya = freya(ctx, world);
@@ -496,7 +439,8 @@ fn call_support(ctx: &mut QuestCtx, world: i32) {
     for player in ctx.instance_players(world) {
         ctx.npc_set_invul(player, true);
         ctx.npc_abort_attack(player);
-        // Each on their own clock, so that leaving does not keep it.
+        // Each player gets their own timer, so leaving does not keep them
+        // invulnerable.
         ctx.add_timer("VULNERABLE", 27_000, 0, player);
     }
     manage_movie(ctx, world, SC_BOSS_KEGOR_INTRUSION);
@@ -516,10 +460,8 @@ fn spawn_support(ctx: &mut QuestCtx, world: i32) {
         if let Some(friend) = ctx.spawn_in_instance(world, id, loc) {
             ctx.npc_set_running(friend);
             ctx.npc_set_invul(friend, true);
-            // `friend.reduceCurrentHp(1, freya, null); freya.reduceCurrentHp(1,
-            // friend, null)`: a point of damage each way. The friend's is
-            // blocked by its invul but leaves Freya's hate on it, so it goes
-            // for her on its next think; Freya turns on it.
+            // A point of damage each way makes the two turn on each other, even
+            // where invulnerability blocks it.
             ctx.npc_reduce_current_hp(friend, 1.0, freya);
             ctx.npc_reduce_current_hp(freya, 1.0, friend);
         }
@@ -528,7 +470,6 @@ fn spawn_support(ctx: &mut QuestCtx, world: i32) {
     ctx.add_timer("GIVE_SUPPORT", 1000, control, 0);
 }
 
-/// Freya is dead: her corpse and Kegor wait in the middle for the last blow.
 fn freya_falls(ctx: &mut QuestCtx, world: i32) {
     let (control, freya) = (controller(ctx, world), freya(ctx, world));
     ctx.npc_teleport(freya, FREYA_CORPSE);
@@ -548,7 +489,6 @@ fn freya_falls(ctx: &mut QuestCtx, world: i32) {
     ctx.finish_instance(world, delay);
 }
 
-/// 10286 goes from cond `from` to the next for everyone `who` lets through.
 fn advance_quest(ctx: &mut QuestCtx, players: Vec<i32>, from: i32, memo: Option<i32>) {
     for player in players {
         ctx.with_player_quest(player, q10286::QUEST_NAME, |qs| {
@@ -564,7 +504,6 @@ fn advance_quest(ctx: &mut QuestCtx, players: Vec<i32>, from: i32, memo: Option<
 
 impl QuestScript for IceQueensCastleBattle {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -631,8 +570,8 @@ impl QuestScript for IceQueensCastleBattle {
                 }
                 ctx.add_timer("STAGE_1_MOVIE", 60_000, control, 0);
             }
-            // J, fixed: Java takes the bypass at any time; Sirra offers it
-            // only once the fight has begun (`32762-*fight.html`).
+            // Sirra offers this only once the fight has begun, but the client
+            // can send the bypass at any time.
             ("portInside", SIRRA) if world != 0 && ctx.instance_status(world) > 0 => {
                 ctx.teleport_to(BATTLE_PORT.0, BATTLE_PORT.1, BATTLE_PORT.2);
             }
@@ -689,7 +628,6 @@ impl QuestScript for IceQueensCastleBattle {
                 ctx.add_timer("CAST_BLIZZARD", 50_000, control, 0);
                 ctx.add_timer("START_SPAWN", 2000, control, 0);
             }
-            // Not if she has withdrawn already.
             "START_SPAWN" if freya != 0 => start_spawn(ctx, world),
             "STAGE_1_PAUSE" => {
                 if let Some(freya) =
@@ -728,7 +666,6 @@ impl QuestScript for IceQueensCastleBattle {
                     ctx.add_timer("SHOW_GLAKIAS_TIMER", 3000, control, 0);
                 }
             }
-            // The film hides the countdown; show what is left of it.
             "SHOW_GLAKIAS_TIMER" => {
                 let end = ctx.instance_param(world, STAGE_2_END);
                 let left = (end - ctx.world.tick.to_i64()).max(0)
@@ -912,7 +849,6 @@ impl QuestScript for IceQueensCastleBattle {
                     }
                 }
             }
-            // `SPAWN_GLACIER:<the one it replaces>`.
             _ if event.starts_with("SPAWN_GLACIER") => spawn_glacier(ctx, world),
             _ => {}
         }
@@ -1033,8 +969,6 @@ impl QuestScript for IceQueensCastleBattle {
         despawn_minions(ctx, world);
         if matches!(ctx.npc_id, GLAKIAS_EASY | GLAKIAS_HARD) {
             ctx.instance_countdown(world, 60, TIME_REMAINING_UNTIL_NEXT_BATTLE);
-            // Only the limit itself: once the defeat film has started, the
-            // world still closes 22 s on, Glakias or not.
             ctx.cancel_timer("STAGE_2_FAILED", control, 0);
             ctx.add_timer("STAGE_3_MOVIE", 60_000, control, 0);
             return;
@@ -1044,7 +978,6 @@ impl QuestScript for IceQueensCastleBattle {
         for timer in ["GIVE_SUPPORT", "CAST_BLIZZARD", "FREYA_BUFF", "STORM"] {
             ctx.cancel_timer(timer, control, 0);
         }
-        // Once her death has run its course.
         ctx.add_timer("FREYA_FALLS", 100, control, 0);
     }
 

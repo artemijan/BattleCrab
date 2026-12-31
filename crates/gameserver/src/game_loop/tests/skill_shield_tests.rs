@@ -1,12 +1,3 @@
-//! Shield blocking inside **skill** damage, and the ranged branch of the
-//! physical-skill formula (G20).
-//!
-//! `calcShldUse` was already ported for auto-attacks and mana drains, but
-//! `PhysicalAttack`, `EnergyAttack` and `calcBlowDamage` all open on the same
-//! shield switch and none of them consulted it — a shield did nothing at all
-//! against a skill. The ranged branch is the other half of the same formula:
-//! an archer's skill uses `weaponMod` 70 *plus* a second `pAtk + power` term.
-
 use super::skills_tests::arm;
 use super::*;
 
@@ -19,20 +10,13 @@ const CASTER: i32 = 3001;
 const CID: u32 = 1;
 const SHIELD_ID: i32 = 7700;
 
-/// A world with a caster and a **player** victim.
-///
-/// It has to be a player: `calcShldUse` reads the bearer's `BaseStats` (for the
-/// CON bonus) *and* their `Inventory`, and an NPC carries neither — attaching a
-/// bare `Inventory` to a mob is not enough, `shield_stats` early-returns on the
-/// missing `BaseStats` and reports no shield at all.
 fn shield_world() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = combat_test_world();
     let _a_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let victim = 3002;
     let v_rx = ingame_caster(&mut world, 2, victim, 0, 0);
-    // Face the caster (heading 32768 = -x, caster at the origin) from 50
-    // units out — sharing a spot computes as a back attack, which is
-    // shield-exempt.
+    // The victim faces the caster from 50 units out: a shared spot counts as a
+    // back attack, which is shield-exempt.
     if let Some(p) = world.objects.get_component_mut::<Position>(&victim) {
         p.x = 50;
         p.heading = 32768;
@@ -41,7 +25,6 @@ fn shield_world() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
         .data
         .item_data
         .insert_for_test(gear(SHIELD_ID, ItemKind::Armor, SLOT_L_HAND));
-    // Hoplon's real numbers: sDef 128, and a block rate we set per test.
     world.data.item_data.set_item_stats_for_test(
         SHIELD_ID,
         ItemStats {
@@ -50,22 +33,15 @@ fn shield_world() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
             ..Default::default()
         },
     );
-    // Zero the caster's random-damage spread: with `random_dmg == 0` the
-    // damage path consumes no roll for it, which keeps every forced sequence
-    // below aligned and every hit exactly reproducible.
+    // With `random_dmg == 0` the damage path consumes no roll for it, which
+    // keeps the forced rolls below aligned.
     world.comp_mut::<CombatStats>(CASTER).random_dmg = 0;
     (world, victim, v_rx)
 }
 
-/// Reset the victim's pool and read back what a cast took off it.
-///
-/// **Every cast opens with an unconditional `roll(1000)`** for the magic-crit
-/// check (`apply_skill_effects` rolls it before looking at `magic_type`), so
-/// each `rolls` list here starts with a throwaway for it.
+/// Every cast opens with a `roll(1000)` for the magic crit, so each `rolls`
+/// list starts with a throwaway for it.
 fn hit_for(world: &mut World, victim: i32, skill: &Skill, rolls: &[i32]) -> f64 {
-    // `Npc::for_test` seeds a 1 000 000 pool that the damage path's stat
-    // recalculation clamps to the template max; start from that real max so a
-    // before/after difference is the hit and nothing else.
     let full = f64::from(world.vitals(victim).max_hp);
     world.vitals_mut(victim).cur_hp = full;
     world.clear_forced_rolls();
@@ -74,7 +50,6 @@ fn hit_for(world: &mut World, victim: i32, skill: &Skill, rolls: &[i32]) -> f64 
     full - world.vitals(victim).cur_hp
 }
 
-/// Put the shield in the victim's left hand.
 fn equip_shield(world: &mut World, oid: i32) {
     arm(world, oid, SHIELD_ID);
     let held = world
@@ -83,7 +58,6 @@ fn equip_shield(world: &mut World, oid: i32) {
     assert_eq!(held.map(|i| i.item_id), Some(SHIELD_ID), "it equipped");
 }
 
-/// A physical skill whose one effect lands whatever the odds.
 fn always_landing(world: &World, id: i32, effect: SkillEffect) -> Skill {
     let mut s = world.data.skill_data.get(1160, 1).expect("fixture").clone();
     s.id = id;
@@ -98,10 +72,6 @@ fn physical_skill(world: &World, id: i32, power: f64, ignore_shield: bool) -> Sk
     let effect = SkillEffect::PhysicalDamage {
         power,
         p_atk_mod: 1.0,
-        // A heavy `pDefMod` keeps every hit well inside the victim's pool, so
-        // a death-clamp can never stand in for a block. It also exercises
-        // Java's ordering: `pDefMod` scales the *base* pDef, and the shield's
-        // own sDef is added afterwards, unscaled.
         p_def_mod: 40.0,
         critical_chance: 0.0,
         ignore_shield_defence: ignore_shield,
@@ -114,16 +84,6 @@ fn physical_skill(world: &World, id: i32, power: f64, ignore_shield: bool) -> Sk
     always_landing(world, id, effect)
 }
 
-// ---------------------------------------------------------------------------
-// The formula's ranged branch
-// ---------------------------------------------------------------------------
-
-/// A bow in the caster's hand switches the skill formula to Java's ranged one.
-/// Equipping the bow *lowers* `weaponMod` to 70 but adds a whole `pAtk + power`
-/// to the bracket, so the same skill hits **harder**, not 70/77 as hard.
-///
-/// A real dist item (Short Bow 13) because the branch keys off
-/// `ItemData::weapon_type`, which a synthetic template cannot report.
 #[test]
 fn a_bow_switches_the_skill_to_the_ranged_formula() {
     let (mut world, _db, _l) = combat_test_world();
@@ -131,8 +91,6 @@ fn a_bow_switches_the_skill_to_the_ranged_formula() {
     world.data.item_data = dist::items_owned();
     world.comp_mut::<CombatStats>(CASTER).random_dmg = 0;
     let victim = spawn_mob(&mut world, &mut a_rx);
-    // `ignore_shield_defence` so only the weapon branch varies (a mob has no
-    // shield anyway, but the two rolls would still be consumed).
     let skill = physical_skill(&world, 9700, 50.0, true);
 
     let melee = hit_for(&mut world, victim, &skill, &[0, 50]);
@@ -162,63 +120,45 @@ fn a_bow_switches_the_skill_to_the_ranged_formula() {
     );
 }
 
-/// The mob helper the ranged test needs — a `combat_test_world` Monster with a
-/// real HP pool. (`shield_world`'s victim must be a player; this one must not
-/// be, because player-on-player skill damage is gated by the `PvP` rules.)
 fn spawn_mob(world: &mut World, a_rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
-    // `calcShldUse` rolls only for a target holding a shield (an NPC's is its
-    // template's left hand), so the test mob carries one.
     world
         .data
         .item_data
         .insert_for_test(gear(SHIELD_ID, ItemKind::Armor, SLOT_L_HAND));
     edit_npc(world, 40001, |t| t.lhand = SHIELD_ID);
     let npc_oid = 0x4000_0111;
-    // 50 units out, facing the caster: a shared spot is a back attack, which
-    // the shield's front arc leaves out.
     spawn_monster(world, npc_oid, 50, 0, 1_000_000);
     world.position_mut(npc_oid).heading = 32768;
     drain(a_rx);
     npc_oid
 }
 
-// ---------------------------------------------------------------------------
-// Shield blocking a skill
-// ---------------------------------------------------------------------------
-
-/// A **normal block** adds the shield's `sDef` to the divisor; a **perfect**
-/// one returns `None`, which every caller turns into a flat 1 damage. Java
-/// folds `pDefMod` in *before* the add, so the shield's own sDef is never
-/// scaled by it — that is why the callers pass an already-scaled base.
 #[test]
 fn the_shield_switch_adds_defence_or_signals_a_perfect_block() {
     use crate::game_loop::skills::effects::defence_after_shield;
 
     let (mut world, victim, _v_rx) = shield_world();
 
-    // No shield → the rolls are still consumed, the defence is untouched.
     assert_eq!(
         defence_after_shield(&mut world, CASTER, victim, 100.0, false),
         Some(100.0)
     );
 
     equip_shield(&mut world, victim);
-    // rate roll 0 always blocks (rate 20); perfect roll 0 keeps it ordinary —
-    // `100 - 2·conBonus < perfectRoll` is what promotes it.
+    // A roll of 0 blocks; a block is promoted to perfect when `100 - 2 *
+    // conBonus < perfectRoll`.
     world.force_rolls([0, 0]);
     assert_eq!(
         defence_after_shield(&mut world, CASTER, victim, 100.0, false),
         Some(228.0),
         "the shield's 128 sDef is added, unscaled"
     );
-    // rate 0 blocks, perfect roll 99 → 98 < 99 → promoted.
     world.force_rolls([0, 99]);
     assert_eq!(
         defence_after_shield(&mut world, CASTER, victim, 100.0, false),
         None,
         "a perfect block signals the flat-1 path"
     );
-    // A losing rate roll leaves the defence alone.
     world.force_rolls([99, 99]);
     assert_eq!(
         defence_after_shield(&mut world, CASTER, victim, 100.0, false),
@@ -226,17 +166,8 @@ fn the_shield_switch_adds_defence_or_signals_a_perfect_block() {
     );
 }
 
-/// `calcShldUse`'s bow clause: **a ranged attacker raises the block rate by
-/// 30 %**, and Java reads that flag off `attacker.getAttackType()` with no skill
-/// involved — so it applies to a skill hit exactly as to a plain swing.
-///
-/// ```java
-/// if (attacker.getAttackType().isRanged()) shldRate *= 1.3;
-/// ```
-///
-/// The fixture sits in the 30 % band on purpose: rate 20 loses a roll of 25,
-/// rate 26 wins it. Nothing but the attacker's weapon changes between the two
-/// halves.
+/// A block rate of 20 loses a roll of 25; the bow's 30 % makes it 26, which
+/// wins.
 #[test]
 fn a_bow_attacker_raises_the_shield_block_rate() {
     use crate::game_loop::skills::effects::defence_after_shield;
@@ -247,8 +178,6 @@ fn a_bow_attacker_raises_the_shield_block_rate() {
     let (mut world, victim, _v_rx) = shield_world();
     equip_shield(&mut world, victim);
 
-    // Roll 25 is above the shield's own rate of 20 and below 20 × 1.3 = 26.
-    // Perfect roll 99 is irrelevant while the rate roll loses.
     let block = |world: &mut World| {
         world.force_rolls([25, 0]);
         defence_after_shield(world, CASTER, victim, 100.0, false) == Some(228.0)
@@ -290,9 +219,6 @@ fn a_bow_attacker_raises_the_shield_block_rate() {
     );
 }
 
-/// `<ignoreShieldDefence>` (14 learnable carriers — Triple Slash, Armor Crush,
-/// Hammer Crush, …) skips the switch entirely, **including its two rolls** —
-/// which is what keeps the RNG stream aligned with Java's.
 #[test]
 fn ignore_shield_defence_skips_the_block_and_its_rolls() {
     use crate::game_loop::skills::effects::defence_after_shield;
@@ -300,14 +226,12 @@ fn ignore_shield_defence_skips_the_block_and_its_rolls() {
     let (mut world, victim, _v_rx) = shield_world();
     equip_shield(&mut world, victim);
 
-    // These two would be a perfect block if they were read.
     world.force_rolls([0, 99]);
     assert_eq!(
         defence_after_shield(&mut world, CASTER, victim, 100.0, true),
         Some(100.0),
         "the shield is ignored outright"
     );
-    // Untouched, so they are still queued and now *do* produce that block.
     assert_eq!(
         defence_after_shield(&mut world, CASTER, victim, 100.0, false),
         None,
@@ -315,16 +239,11 @@ fn ignore_shield_defence_skips_the_block_and_its_rolls() {
     );
 }
 
-/// `skill` consults the shield before its crit and `ignoring`, the same skill
-/// with `ignoreShieldDefence`, does not: the crit reads another roll.
 #[track_caller]
 fn assert_skips_the_shield_rolls(world: &mut World, victim: i32, skill: &Skill, ignoring: &Skill) {
-    // [shield rate, crit, …]: the mob's rate is 0, so the block roll loses
-    // and no perfect roll follows; the crit roll is the 99, which loses
-    // against the clamped-90 chance → no crit.
+    // [shield rate, crit, ...]: the mob's block rate is 0, so no perfect roll
+    // follows; the crit roll is 99, which loses.
     let consulted = hit_for(world, victim, skill, &[0, 99, 99]);
-    // Same queue, but the shield rolls are never taken — so the crit roll is
-    // the *first* 0, which wins → the hit doubles.
     let ignored = hit_for(world, victim, ignoring, &[0, 99, 99]);
     assert!(
         (ignored - consulted * 2.0).abs() < 1e-6,
@@ -332,12 +251,6 @@ fn assert_skips_the_shield_rolls(world: &mut World, victim: i32, skill: &Skill, 
     );
 }
 
-/// **The damage paths are wired to the switch.** A player-vs-player skill hit
-/// is gated by the `PvP` rules, and a mob can't hold a shield, so the block's
-/// *effect* isn't observable end to end here — but its **roll consumption** is,
-/// and that is what proves `PhysicalAttack` calls it at all: with
-/// `ignoreShieldDefence` off the cast eats two extra rolls before the crit
-/// roll, with it on it does not.
 #[test]
 fn the_physical_attack_path_consults_the_shield_switch() {
     let (mut world, _db, _l) = combat_test_world();
@@ -345,8 +258,6 @@ fn the_physical_attack_path_consults_the_shield_switch() {
     let victim = spawn_mob(&mut world, &mut a_rx);
     world.comp_mut::<CombatStats>(CASTER).random_dmg = 0;
 
-    // A 100% crit chance, so the crit roll's *position* in the stream decides
-    // whether the hit doubles — the observable we key on.
     let mut skill = physical_skill(&world, 9705, 50.0, false);
     if let Some(SkillEffect::PhysicalDamage {
         critical_chance, ..
@@ -370,16 +281,10 @@ fn the_physical_attack_path_consults_the_shield_switch() {
     assert_skips_the_shield_rolls(&mut world, victim, &skill, &ignoring);
 }
 
-/// The same wiring check for the other two damage paths that open on the
-/// shield switch: `calcBlowDamage` (daggers) and `EnergyAttack` (the Force
-/// spenders). The mob's shield has a block rate of 0, so no block ever shows;
-/// what shows is its rate roll, by which roll the crit after it reads.
 #[test]
 fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
     let (mut world, _db, _l) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    // A pool no hit below can empty: a hit clamped at death would hide a
-    // doubled one.
     let mut template = world.data.npc_data.get(40001).unwrap().clone();
     template.base_hp_max = 10_000_000.0;
     world.data.npc_data.insert_for_test(template);
@@ -387,16 +292,13 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
     {
         let cs = world.comp_mut::<CombatStats>(CASTER);
         cs.random_dmg = 0;
-        cs.crit_hit = 500.0; // `calcBlowSuccess` is seeded from the crit rate
+        cs.crit_hit = 500.0;
     }
 
-    // --- Blow: [land, shield rate, crit] ---
-    // `SoulBlow` (no critical chance) rolls no crit: the undoubled hit.
     let plain_blow = blow_skill(&world, 9706, None, false);
     let plain = hit_for(&mut world, victim, &plain_blow, &[0, 0]);
     assert!(plain > 0.0, "the blow landed");
     let blow = blow_skill(&world, 9707, Some(100.0), false);
-    // With the shield roll skipped, the crit would read the 0 and double.
     let crit_missed = hit_for(&mut world, victim, &blow, &[0, 0, 999]);
     assert!(
         (crit_missed - plain).abs() < 1e-6,
@@ -408,7 +310,6 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
         "the third roll is the crit: {crit} vs {plain}"
     );
 
-    // --- EnergyAttack: [shield rate, crit] ---
     let energy = always_landing(
         &world,
         9708,
@@ -435,9 +336,6 @@ fn the_blow_and_energy_paths_consult_the_shield_switch_too() {
     assert_skips_the_shield_rolls(&mut world, victim, &energy, &energy_ignoring);
 }
 
-/// `MagicalAttackRange`'s shield term (Prominence-family nukes): a successful
-/// block adds `shldDef · shieldDefPercent / 100` to mDef and shrinks the hit;
-/// a perfect block caps it at exactly 1.
 #[test]
 fn magical_attack_range_consults_the_shield() {
     use data::model::skill::effects::SkillEffect;
@@ -445,8 +343,6 @@ fn magical_attack_range_consults_the_shield() {
     let (mut world, victim, _v_rx) = shield_world();
     equip_shield(&mut world, victim);
 
-    // Power sized so even the unblocked hit is well under the fixture's
-    // 100-HP bar (the fixture template is tiny).
     let mut nuke = physical_skill(&world, 9410, 4.0, false);
     nuke.magic_type = 1;
     nuke.effects = vec![SkillEffect::MagicalDamageRange {
@@ -454,16 +350,13 @@ fn magical_attack_range_consults_the_shield() {
         shield_def_percent: 100.0,
     }];
 
-    // A magic hit on a player drains CP before HP; empty the pool so
-    // `hit_for`'s HP delta measures the whole hit.
     let zero_cp = |world: &mut World| {
         if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&victim) {
             pv.cur_cp = 0.0;
         }
     };
-    // Rolls: shield rate, shield perfect (only after a block), the handler's
-    // magic crit, magic success (0 = the first `calc_magic_success` roll
-    // passes → no failure path).
+    // Rolls: shield rate, shield perfect (only after a block), magic crit,
+    // magic success (0 passes).
     zero_cp(&mut world);
     let unblocked = hit_for(&mut world, victim, &nuke, &[99, 999, 0]);
     zero_cp(&mut world);
@@ -483,16 +376,6 @@ fn magical_attack_range_consults_the_shield() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Round 7: `calcShldUse` inside the skill paths
-// ---------------------------------------------------------------------------
-
-/// `calcShldUse`'s `degreeside`: a shield covers the 120° in front of its
-/// bearer, so a skill from the side or from behind is never blocked, and the
-/// two rolls are spent either way. The skill path used to block from every
-/// angle. The last case is 20° in front across the 0°/360° seam, which Java's
-/// unwrapped `abs(direction - heading)` calls 340° off and lets through; the
-/// port measures around the circle.
 #[test]
 fn a_shield_only_blocks_inside_its_front_arc() {
     use crate::game_loop::skills::effects::defence_after_shield;
@@ -503,12 +386,9 @@ fn a_shield_only_blocks_inside_its_front_arc() {
         if let Some(p) = world.objects.get_component_mut::<Position>(&victim) {
             (p.x, p.y, p.heading) = (x, y, heading);
         }
-        // Rate roll 0 always blocks; perfect roll 0 keeps it ordinary.
         world.clear_forced_rolls();
         world.force_rolls([0, 0]);
         let blocked = defence_after_shield(world, CASTER, victim, 100.0, false) == Some(228.0);
-        // Java's `calcShldUse` returns before `Rnd.get` outside the arc, and
-        // spends both rolls on a block inside it.
         assert_eq!(
             world.forced_rolls_len(),
             if blocked { 0 } else { 2 },
@@ -517,7 +397,6 @@ fn a_shield_only_blocks_inside_its_front_arc() {
         blocked
     };
 
-    // The caster stands at the origin; the victim 50 units east of it.
     assert!(blocks_at(&mut world, (50, 0, 32768)), "facing the caster");
     assert!(
         blocks_at(&mut world, (50, 0, 24576)),
@@ -531,16 +410,14 @@ fn a_shield_only_blocks_inside_its_front_arc() {
         !blocks_at(&mut world, (50, 0, 0)),
         "facing away: from behind"
     );
-    // West of the caster and a little north: the caster bears ~350°, the
-    // victim faces 10° (heading 1820).
+    // West of the caster and a little north: the caster bears ~350 degrees and
+    // the victim faces 10 (heading 1820), so the arc crosses the 0/360 seam.
     assert!(
         blocks_at(&mut world, (-50, 9, 1820)),
         "20° off across the seam is in front"
     );
 }
 
-/// `calcShldUse(attacker, target)` is the `sendSysMsg = true` overload: a
-/// shielding player hears about a block of a skill as of a swing.
 #[test]
 fn a_skill_block_tells_the_blocker() {
     use crate::game_loop::skills::effects::defence_after_shield;
@@ -563,8 +440,6 @@ fn a_skill_block_tells_the_blocker() {
     ));
 }
 
-/// A level-5 Monster template whose `<attack type>` is `attack_type`, spawned
-/// on the caster's spot with no random-damage spread.
 fn npc_attacker(world: &mut World, oid: i32, npc_id: i32, attack_type: &str) {
     let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Monster".into();
@@ -579,10 +454,6 @@ fn npc_attacker(world: &mut World, oid: i32, npc_id: i32, attack_type: &str) {
     }
 }
 
-/// `getAttackType()` is the template's `<attack type>` for an NPC, so an NPC
-/// archer gets both bow terms a player archer does: the 30 % shield-rate
-/// raise and the ranged skill formula. Both were read off the equipped weapon,
-/// which an NPC never has.
 #[test]
 fn an_npc_archer_counts_as_ranged_for_a_skill() {
     use crate::game_loop::skills::effects::defence_after_shield;
@@ -592,7 +463,6 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
     npc_attacker(&mut world, swordsman, 40060, "SWORD");
     npc_attacker(&mut world, archer, 40061, "BOW");
 
-    // The shield: rate 20 loses a roll of 25, rate 26 wins it.
     equip_shield(&mut world, victim);
     let blocks = |world: &mut World, attacker: i32| {
         world.clear_forced_rolls();
@@ -602,7 +472,6 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
     assert!(!blocks(&mut world, swordsman), "rate 20 against a sword");
     assert!(blocks(&mut world, archer), "rate 26 against a bow");
 
-    // The formula: `ignoreShieldDefence`, so the shield takes no rolls.
     let skill = physical_skill(&world, 9711, 50.0, true);
     let hit_from = |world: &mut World, attacker: i32| {
         let max = f64::from(world.vitals(victim).max_hp);
@@ -610,7 +479,6 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
         if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&victim) {
             pv.cur_cp = 0.0;
         }
-        // The physical crit roll: no crit (a physical skill rolls no magic crit).
         world.clear_forced_rolls();
         world.force_rolls([99]);
         effects::apply_skill_effects(world, attacker, victim, &skill);
@@ -625,7 +493,6 @@ fn an_npc_archer_counts_as_ranged_for_a_skill() {
     );
 }
 
-/// A blow skill on the 1160 fixture.
 fn blow_skill(world: &World, id: i32, critical_chance: Option<f64>, backstab: bool) -> Skill {
     let effect = SkillEffect::Blow {
         power: 10.0,
@@ -638,9 +505,6 @@ fn blow_skill(world: &World, id: i32, critical_chance: Option<f64>, backstab: bo
     always_landing(world, id, effect)
 }
 
-/// `FatalBlow` doubles whatever `calcBlowDamage` returned on its crit roll,
-/// the perfect block's 1 included: 2. The port skipped the doubling on a
-/// perfect block.
 #[test]
 fn a_perfect_block_still_doubles_a_fatal_blow() {
     let (mut world, victim, _v_rx) = shield_world();
@@ -649,18 +513,13 @@ fn a_perfect_block_still_doubles_a_fatal_blow() {
         pv.cur_cp = 0.0;
     }
     let blow = blow_skill(&world, 9712, Some(100.0), false);
-    // [land, shield rate, shield perfect, crit].
     let lost = hit_for(&mut world, victim, &blow, &[0, 0, 99, 0]);
     assert!((lost - 2.0).abs() < 1e-9, "1 doubled: {lost}");
 }
 
-/// `Backstab` hands `doAttack` `directlyToHp = true`: a player's CP does not
-/// soak it, where any other blow drains CP first.
 #[test]
 fn a_backstab_skips_the_victims_cp() {
     let (mut world, victim, _v_rx) = shield_world();
-    // Turn the victim away, so the caster at the origin is behind it — where a
-    // Backstab has to come from.
     if let Some(p) = world.objects.get_component_mut::<Position>(&victim) {
         p.heading = 0;
     }
@@ -668,8 +527,6 @@ fn a_backstab_skips_the_victims_cp() {
         let max = f64::from(world.vitals(victim).max_hp);
         world.vitals_mut(victim).cur_hp = max;
         world.comp_mut::<PlayerVitals>(victim).cur_cp = 50.0;
-        // [land, shield rate]: no block, so no perfect roll; no crit roll
-        // without a `criticalChance`.
         world.clear_forced_rolls();
         world.force_rolls([0, 99]);
         effects::apply_skill_effects(world, CASTER, victim, skill);
@@ -689,9 +546,6 @@ fn a_backstab_skips_the_victims_cp() {
     assert!(cp > 0.0, "an ordinary blow is soaked by CP first ({cp})");
 }
 
-/// `effector.isAlikeDead()` opens `instant` in the damage handlers: a caster
-/// that died (or plays dead) between launch and hit lands nothing. A blow
-/// checks it after its land roll, as Java's `calcSuccess` comes first.
 #[test]
 fn an_alike_dead_caster_lands_no_damage() {
     let (mut world, _db, _l) = combat_test_world();

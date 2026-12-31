@@ -1,14 +1,8 @@
-//! The siege itself: the zone, the eviction when it starts, where a defender
-//! respawns, and the side each member is stamped with.
-
 use super::*;
 
-/// A `SiegeZone` makes the players inside it mutually auto-attackable — but only
-/// while that castle's siege is in progress (Java `SiegeZone` active state).
 #[test]
 fn siege_zone_makes_participants_attackable_only_during_siege() {
     let (mut world, ..) = test_world();
-    // Siege zone for castle 3 covering (0,0)..(1000,1000).
     insert_siege_zone(&mut world, 3, 0, 1000, 0, 1000);
     world.sieges.insert(3, model::siege::Siege::new(3));
     let _a = ingame_player(&mut world, 1, 4001, 500, 500, 0);
@@ -16,14 +10,11 @@ fn siege_zone_makes_participants_attackable_only_during_siege() {
     let attackable =
         |w: &World| crate::game_loop::combat::pvp::is_player_auto_attackable(w, 4001, 4002);
 
-    // Zone loaded but siege idle → two unflagged players aren't attackable.
     assert!(!attackable(&world), "no siege PvP while the siege is idle");
 
-    // Siege in progress → both stand in the battlefield → freely attackable.
     world.sieges.get_mut(&3).unwrap().in_progress = true;
     assert!(attackable(&world), "siege PvP once the siege starts");
 
-    // A player outside the siege zone is not part of it (position-based check).
     world.position_mut(4002).x = 5000;
     assert!(
         !attackable(&world),
@@ -31,8 +22,6 @@ fn siege_zone_makes_participants_attackable_only_during_siege() {
     );
 }
 
-/// Starting a siege evicts everyone in the battlefield except the owning clan
-/// to their nearest town (Java teleportPlayer(NotOwner, TOWN)).
 #[test]
 fn siege_start_evicts_non_owners_to_town() {
     const ROOT: &str = data::DIST_GAME;
@@ -41,7 +30,6 @@ fn siege_start_evicts_non_owners_to_town() {
     insert_siege_zone(&mut world, 3, 0, 1000, 0, 1000);
     world.castles = vec![castle_row(3, "Giran")];
     world.sieges.insert(3, siege_with_attacker(3));
-    // Owner clan 500 holds castle 3.
     world.clans.insert(
         500,
         Clan {
@@ -50,20 +38,18 @@ fn siege_start_evicts_non_owners_to_town() {
             ..test_clan(500, 9002)
         },
     );
-    let _o = ingame_player(&mut world, 1, 9002, 500, 500, 0); // owner-clan member in the zone
-    let _n = ingame_player(&mut world, 2, 9003, 600, 600, 0); // non-owner in the zone
+    let _o = ingame_player(&mut world, 1, 9002, 500, 500, 0);
+    let _n = ingame_player(&mut world, 2, 9003, 600, 600, 0);
     world.player_mut(9002).clan_id = 500;
 
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
 
-    // Owner-clan member stays in the battlefield.
     let op = *world.position(9002);
     assert_eq!(
         world.data.zone_data.siege_castle_at(op.x, op.y, op.z),
         Some(3),
         "owner clan holds the castle"
     );
-    // Non-owner is teleported out of the siege zone.
     let np = *world.position(9003);
     assert_ne!(
         world.data.zone_data.siege_castle_at(np.x, np.y, np.z),
@@ -72,13 +58,10 @@ fn siege_start_evicts_non_owners_to_town() {
     );
 }
 
-/// Starting a siege spawns the castle's stationed guards onto the battlefield;
-/// ending it despawns them. Port of Siege.spawnSiegeGuard / removeSiegeGuards.
 #[test]
 fn siege_spawns_and_despawns_the_stationed_guards() {
     use model::siege::{Siege, SiegeSpawn};
     let (mut world, ..) = test_world();
-    // Register a guard NPC template so spawn_npc_at can build it.
     world
         .data
         .npc_data
@@ -98,7 +81,6 @@ fn siege_spawns_and_despawns_the_stationed_guards() {
     };
     world.siege_guards.insert(3, vec![guard(100), guard(200)]);
 
-    // start_siege → both guards spawn as live NPCs, tracked on the siege.
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
     let guard_oids = world.sieges[&3].spawned_npcs.clone();
     assert_eq!(guard_oids.len(), 2, "two stationed guards spawned");
@@ -109,7 +91,6 @@ fn siege_spawns_and_despawns_the_stationed_guards() {
         "guards are live NPCs"
     );
 
-    // end_siege → the guards are despawned and the list cleared.
     crate::game_loop::siege::end_siege(&mut world, 3);
     assert!(
         world.sieges[&3].spawned_npcs.is_empty(),
@@ -123,19 +104,13 @@ fn siege_spawns_and_despawns_the_stationed_guards() {
     );
 }
 
-/// A defender killed during a siege respawns *inside* the castle when it picks
-/// "to castle" (type 2 → residence `getSpawnLoc`); "to village" (type 0) still
-/// sends it to the map-region town. Java `RequestRestartPoint.portPlayer` — the
-/// castle respawn is not gated on the control-tower count (that only blocks
-/// resurrection, unported).
+/// "To castle" is not gated on the control-tower count.
 #[test]
 fn siege_defender_respawns_at_castle_on_to_castle() {
     use model::siege::Siege;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    // Town fallback: one region covering the death spot, respawn at (1000, 1000).
     with_town_at(&mut world, 0, (1000, 1000, 7));
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
-    // The castle's owner restart point (from castle_hall.xml).
     world.data.residence_restart_points.insert(
         3,
         data::castle_zone_data::CastleRespawnPoints {
@@ -143,7 +118,6 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
             ..Default::default()
         },
     );
-    // Clan 700 owns castle 3 and is under siege.
     world.clans.insert(
         700,
         Clan {
@@ -160,14 +134,12 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     world.player_mut(3001).clan_id = 700;
     world.vitals_mut(3001).dead = true;
 
-    // "To castle" → respawn inside the castle.
     assert_eq!(
         restart_at(&mut world, 2),
         (500, 600, 105),
         "defender respawns inside the castle (z +5)"
     );
 
-    // "To village" → the ordinary town respawn (siege role doesn't hijack it).
     world.vitals_mut(3001).dead = true;
     world.force_roll(0);
     assert_eq!(
@@ -177,8 +149,6 @@ fn siege_defender_respawns_at_castle_on_to_castle() {
     );
 }
 
-/// Put two clanned players on castle 3's active battlefield, registered with
-/// the given siege roles. Returns the world ready for an attackability check.
 fn siege_sides_world(
     a_kind: model::siege::SiegeClanType,
     b_kind: model::siege::SiegeClanType,
@@ -186,7 +156,6 @@ fn siege_sides_world(
     siege_sides_world_rx(a_kind, b_kind).0
 }
 
-/// [`siege_sides_world`], keeping the two players' receivers (4001, 4002).
 fn siege_sides_world_rx(
     a_kind: model::siege::SiegeClanType,
     b_kind: model::siege::SiegeClanType,
@@ -219,21 +188,15 @@ fn siege_sides_world_rx(
     (world, a, b)
 }
 
-/// **Same-side clans don't fight.** Java's `isAutoAttackable` siege block:
-/// two defender clans are never attackable to each other, and two *attacker*
-/// clans only become attackable once the castle has been engraved once
-/// (`isFirstMidVictory`) — until then the besiegers are allies.
 #[test]
 fn siege_sides_decide_who_may_attack_whom() {
     use model::siege::SiegeClanType::{Attacker, Defender, Owner};
     let attackable =
         |w: &World| crate::game_loop::combat::pvp::is_player_auto_attackable(w, 4001, 4002);
 
-    // Attacker vs defender — the ordinary case, hostile.
     assert!(attackable(&siege_sides_world(Attacker, Defender)));
     assert!(attackable(&siege_sides_world(Attacker, Owner)));
 
-    // Two defenders never fight.
     assert!(
         !attackable(&siege_sides_world(Defender, Defender)),
         "two defender clans are on the same side"
@@ -243,13 +206,12 @@ fn siege_sides_decide_who_may_attack_whom() {
         "the owner counts as a defender"
     );
 
-    // Two attackers: allies until the castle is engraved…
+    // Two attackers are allies until the castle is engraved.
     let mut world = siege_sides_world(Attacker, Attacker);
     assert!(
         !attackable(&world),
         "besiegers are allies before the first mid victory"
     );
-    // …and enemies after.
     world
         .castles
         .iter_mut()
@@ -262,14 +224,10 @@ fn siege_sides_decide_who_may_attack_whom() {
     );
 }
 
-/// **A siege stamps its side on every online member, and takes it back.** The
-/// flags drive the relation icon: same state → the blue ALLY bit, different →
-/// red ENEMY, and a besieger additionally carries ATTACKER.
 #[test]
 fn a_siege_stamps_and_clears_each_members_side() {
     use model::siege::SiegeClanType::{Attacker, Owner};
     let mut world = siege_sides_world(Owner, Attacker);
-    // The fixture pre-set `in_progress`; run the real start-of-siege update.
     let state = |w: &World, oid: i32| {
         w.objects
             .get_component::<Player>(&oid)
@@ -287,10 +245,6 @@ fn a_siege_stamps_and_clears_each_members_side() {
     assert_eq!(state(&world, 4002), (0, 0));
 }
 
-/// **Siege kills and deaths belong to the clan** (Java `Clan._siegeKills` /
-/// `_siegeDeaths`, bumped by `Player.onPlayerKill`): a kill between two
-/// clanned players in an active siege zone counts one each way, siege friends
-/// and clanless players count nothing.
 #[test]
 fn a_siege_field_kill_counts_for_both_clans() {
     use model::siege::SiegeClanType::{Attacker, Defender, Owner};
@@ -303,7 +257,6 @@ fn a_siege_field_kill_counts_for_both_clans() {
     assert_eq!(world.siege_kill_counts.get(&500), Some(&(2, 0)));
     assert_eq!(world.siege_kill_counts.get(&700), Some(&(0, 2)));
 
-    // `targetClan == null` — nothing moves for either.
     world
         .objects
         .get_component_mut::<Player>(&4002)
@@ -312,28 +265,22 @@ fn a_siege_field_kill_counts_for_both_clans() {
     kill(&mut world);
     assert_eq!(world.siege_kill_counts.get(&500), Some(&(2, 0)));
 
-    // Two defender clans are siege friends (`isSiegeFriend`).
     let mut world = siege_sides_world(Owner, Defender);
     crate::game_loop::siege::update_player_siege_state_flags(&mut world, 3, false);
     kill(&mut world);
     assert!(world.siege_kill_counts.is_empty(), "friends do not count");
 }
 
-/// **Only `Siege.endSiege` resets them, and only for that siege's attacker
-/// and defender clans.** A clan counting from another siege, a defender still
-/// awaiting approval and a clan that is not registered at all keep theirs.
 #[test]
 fn ending_a_siege_clears_only_its_own_clans_counters() {
     use model::siege::SiegeClanType::{Attacker, DefenderPending, Owner};
     let mut world = siege_sides_world(Owner, Attacker);
-    // `endSiege` sends the field's non-owners to town.
     world.data.map_region = data::MapRegionData::load_from(data::DIST_GAME).into();
     world
         .sieges
         .get_mut(&3)
         .unwrap()
         .add_clan(800, DefenderPending);
-    // A second siege running at the same time, with its own attacker.
     let mut other = model::siege::Siege::new(5);
     other.add_clan(900, Attacker);
     other.in_progress = true;
@@ -367,14 +314,6 @@ fn ending_a_siege_clears_only_its_own_clans_counters() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Third parity audit: the castle siege lifecycle (`Siege.startSiege`,
-// `ScheduleEndSiegeTask`, `endSiege`).
-// ---------------------------------------------------------------------------
-
-/// `siege_sides_world` with clan 500 holding castle 3, 700 attacking, and the
-/// siege not yet started — the roster as the DB rows leave it, without the
-/// owner.
 fn owned_castle_before_the_bell() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
@@ -389,8 +328,8 @@ fn owned_castle_before_the_bell() -> (
     (world, owner_rx, attacker_rx)
 }
 
-/// Audit 1.2: `loadSiegeClan` puts the owner on the defending side, so its
-/// members carry siege state 2 though no `siege_clans` row names it.
+/// The castle owner is on the defending side though no `siege_clans` row names
+/// it.
 #[test]
 fn the_castle_owner_defends_without_a_roster_row() {
     let (mut world, ..) = owned_castle_before_the_bell();
@@ -408,9 +347,8 @@ fn the_castle_owner_defends_without_a_roster_row() {
     );
 }
 
-/// Audit 1.1: `endSiege` → `clearSiegeClan`: the roster goes, in memory and in
-/// `siege_clans` (the castle's rows and every row of its owner), and the owner
-/// is dropped from the other castles' rosters.
+/// Ending a siege clears the castle's roster and every row of its owner,
+/// including the owner's rows at other castles.
 #[test]
 fn ending_a_siege_clears_the_roster() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
@@ -443,10 +381,6 @@ fn ending_a_siege_clears_the_roster() {
     );
 }
 
-/// Audit 1.3: with nobody registered to attack, `startSiege` calls the siege
-/// off — `…CANCELED_DUE_TO_LACK_OF_INTEREST` for an NPC castle; for a held one
-/// `…NO_CLANS_THAT_PARTICIPATED` and the defence's Blood Alliance. The next
-/// date is booked two weeks on (audit 1.5) and announced (audit 1.7).
 #[test]
 fn a_siege_nobody_attacks_is_called_off() {
     use data::siege_data::SiegeScheduleEntry;
@@ -512,8 +446,6 @@ fn a_siege_nobody_attacks_is_called_off() {
     }
 }
 
-/// Audit 1.4: `ScheduleEndSiegeTask` warns both sides — 2 h, then minutes at
-/// the 60/10/5-minute rungs, seconds in the last ten — and then ends it.
 #[test]
 fn both_sides_hear_the_end_of_siege_countdown() {
     use server_packets::sm_ids::{
@@ -546,7 +478,6 @@ fn both_sides_hear_the_end_of_siege_countdown() {
     };
     drain(&mut owner_rx);
     drain(&mut attacker_rx);
-    // Ticks are 100 ms.
     for (now, expected) in [
         (world.tick + 10, (S1_HR_UNTIL_CASTLE_SIEGE_CONCLUSION, 2)),
         (end - 36_000, (S1_MIN_UNTIL_CASTLE_SIEGE_CONCLUSION, 60)),
@@ -567,8 +498,6 @@ fn both_sides_hear_the_end_of_siege_countdown() {
     assert!(!world.sieges[&3].in_progress, "and then it is over");
 }
 
-/// Audit 1.9: `teleportPlayer(NotOwner, …)` leaves a jailed player and one in
-/// observer mode where they are.
 #[test]
 fn the_bell_leaves_the_jailed_and_observers_alone() {
     const ROOT: &str = data::DIST_GAME;
@@ -595,10 +524,8 @@ fn the_bell_leaves_the_jailed_and_observers_alone() {
     assert_ne!(at(&world, 4002), (510, 510), "the attacker is sent out");
 }
 
-/// What the owning clan, in the castle all along, gets of a whole siege: no
-/// sound at either bell — the pinned Java sends no `PlaySound` there (audit
-/// 1.8) — and at the end it leaves a *deactivated* combat zone: told so, but
-/// not PvP-flagged (audit 1.10).
+/// The owner gets no sound at either bell, and at the end is told it left the
+/// combat zone without being PvP-flagged.
 #[test]
 fn the_siege_bells_are_silent_and_the_end_flags_no_owner() {
     use data::model::components::combat::PvpState;

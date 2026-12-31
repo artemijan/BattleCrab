@@ -1,8 +1,5 @@
-//! Session cookie: `login|expiry|signature`, HMAC-signed, no server-side state.
-//!
-//! The signature covers the account's *current* password hash, so changing the
-//! password invalidates every outstanding session — the one revocation case
-//! that actually matters after a compromise (DASHBOARD.md §5.3).
+//! The signature covers the current password hash, so changing the password
+//! ends every session.
 
 use axum::http::HeaderMap;
 use axum::http::header::{COOKIE, SET_COOKIE};
@@ -11,7 +8,6 @@ use super::{SigningKey, now_unix};
 
 pub const COOKIE_NAME: &str = "bc_session";
 
-/// Builds the `Set-Cookie` value for a fresh session.
 #[must_use]
 pub fn issue(
     key: &SigningKey,
@@ -27,7 +23,6 @@ pub fn issue(
     format!("{COOKIE_NAME}={value}; Path=/; HttpOnly; SameSite=Lax; Max-Age={max_age}{secure_flag}")
 }
 
-/// Expires the cookie client-side. Nothing server-side to delete.
 #[must_use]
 pub fn clear(secure: bool) -> String {
     let secure_flag = if secure { "; Secure" } else { "" };
@@ -44,8 +39,6 @@ fn encode(key: &SigningKey, login: &str, password_hash: &str, expiry: i64) -> St
     format!("{login}|{expiry_s}|{sig}")
 }
 
-/// Returns the login the cookie authenticates, if the signature is valid, the
-/// cookie has not expired, and the password hash still matches.
 #[must_use]
 pub fn authenticate(key: &SigningKey, raw: &str, current_password_hash: &str) -> Option<String> {
     let mut parts = raw.splitn(3, '|');
@@ -70,7 +63,6 @@ pub fn authenticate(key: &SigningKey, raw: &str, current_password_hash: &str) ->
     Some(login.to_string())
 }
 
-/// Pulls our cookie out of the request headers, ignoring any others present.
 pub fn extract(headers: &HeaderMap) -> Option<String> {
     let raw = headers.get(COOKIE)?.to_str().ok()?;
     raw.split(';')
@@ -79,7 +71,6 @@ pub fn extract(headers: &HeaderMap) -> Option<String> {
         .map(|(_, value)| value.to_string())
 }
 
-/// The login a `Set-Cookie` header would authenticate — test/debug helper.
 pub fn header_value(set_cookie: &HeaderMap) -> Option<String> {
     let raw = set_cookie.get(SET_COOKIE)?.to_str().ok()?;
     raw.split(';')

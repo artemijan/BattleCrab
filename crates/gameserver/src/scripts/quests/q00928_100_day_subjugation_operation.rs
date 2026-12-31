@@ -1,10 +1,3 @@
-//! 100 Day Subjugation Operation (928) — port of
-//! `dist/game/data/scripts/quests/Q00928_100DaySubjugationOperation/`: A
-//! hundred souls of the attackers for Lias, off the spirits that the
-//! dimension's lost leave behind, daily, from 100, until the hundredth
-//! dimensional trace closes it for good. F176 on the start button. F237: the
-//! reward button paid at any step.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::model::quest::{RESTART_VAR, state};
@@ -25,7 +18,6 @@ const LIAS_SUPPLY_ITEMS: i32 = 47504;
 const DIMENSIONAL_TRACES: i32 = 47511;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34265-00.html")];
 
 const KILL_NPCS: &[i32] = &[
@@ -108,8 +100,8 @@ impl QuestScript for Q00928100DaySubjugationOperation {
         ctx.ensure_qs();
         if ctx.is_completed() {
             if !ctx.is_now_available() {
-                // The hundredth trace closes the quest for good (no restart
-                // time): Java's plain "already completed" page.
+                // With no restart time the hundredth trace has closed the quest
+                // for good.
                 return Some(if ctx.get_var(RESTART_VAR).is_some() {
                     ctx.already_completed_daily_html()
                 } else {

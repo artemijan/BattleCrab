@@ -1,25 +1,12 @@
-//! Shadow Weapon Exchange Coupons end-to-end: the village-master desk that
-//! turns a class-transfer coupon into a shadow weapon
-//! ([`crate::scripts::custom::shadow_weapons`]), and the mana clock that takes the
-//! weapon away again ([`crate::game_loop::items::item_mana`]).
-
 use super::*;
 
-/// Shadow Item Exchange Coupon (D-Grade) / (C-Grade).
 const COUPON_D: i32 = 8869;
 const COUPON_C: i32 = 8870;
-/// Shadow Item: Two-handed Sword — the first entry of multisell 306893001,
-/// `duration=90`.
 const SHADOW_TWO_HANDED_SWORD: i32 = 8821;
-/// Rains (30288), an Elf/Human first-class Grand Master on the script's list.
 const MASTER_NPC_ID: i32 = 30288;
 const NPC_OID: i32 = 5001;
 const PLAYER_OID: i32 = 3001;
 
-/// The real item catalog + multisell lists — the exchange is data, so a
-/// synthetic catalog would test nothing. (The loader validates every
-/// ingredient/product against a template, so this also proves the three
-/// restored lists resolve.)
 fn shadow_test_world() -> (World, db::CmdRx) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
     load_real_multisell_data(&mut world, data::DIST_GAME);
@@ -28,7 +15,6 @@ fn shadow_test_world() -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
-/// Talk the desk: `bypass -h npc_<oid>_Script ShadowWeapons`.
 fn talk_shadow_desk(world: &mut World) {
     bypass(world, 1, &format!("npc_{NPC_OID}_Script ShadowWeapons"));
 }
@@ -37,12 +23,6 @@ fn mana_of(world: &World, player: i32, item_id: i32) -> Option<i32> {
     inv_item(world, player, item_id).map(|it| it.mana_left)
 }
 
-// ---------------------------------------------------------------------------
-// The desk: which page each coupon holding opens
-// ---------------------------------------------------------------------------
-
-/// Java `ShadowWeapons.onTalk`, all four branches. The page matters because it
-/// carries the multisell link — the wrong page offers the wrong grade.
 #[test]
 fn the_desk_offers_the_page_matching_the_coupons_held() {
     for (d, c, expect_list) in [
@@ -74,7 +54,6 @@ fn the_desk_offers_the_page_matching_the_coupons_held() {
                 "({d} D, {c} C) should show the no-coupon page, got: {html}"
             ),
         }
-        // The npc object id is substituted, or the link would be inert.
         assert!(
             !html.contains("%objectId%"),
             "the html's %objectId% is replaced"
@@ -82,12 +61,6 @@ fn the_desk_offers_the_page_matching_the_coupons_held() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The exchange itself
-// ---------------------------------------------------------------------------
-
-/// One coupon buys one shadow weapon, and the weapon arrives already charged
-/// with its template's `duration` — the 90 minutes that make it temporary.
 #[test]
 fn a_coupon_buys_a_shadow_weapon_charged_with_its_duration() {
     let (mut world, _db_rx) = shadow_test_world();
@@ -97,7 +70,6 @@ fn a_coupon_buys_a_shadow_weapon_charged_with_its_duration() {
 
     talk_shadow_desk(&mut world);
     drain(&mut rx);
-    // The page's link — the same bypass the client sends when clicked.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_multisell 306893001"));
     assert!(
         drain(&mut rx)
@@ -130,12 +102,6 @@ fn a_coupon_buys_a_shadow_weapon_charged_with_its_duration() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The mana clock
-// ---------------------------------------------------------------------------
-
-/// Give the player a shadow weapon straight from the catalog and equip it.
-/// Returns its object id.
 fn equip_shadow_weapon(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
     let oid = inventory::add_inventory_item(world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD, 1)
         .expect("granted")[0];
@@ -144,8 +110,6 @@ fn equip_shadow_weapon(world: &mut World, rx: &mut UnboundedReceiver<bytes::Byte
     oid
 }
 
-/// A player wearing a shadow weapon with `mana` left; nothing waits in the
-/// queue.
 fn wearing_a_shadow_weapon(mana: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, _db_rx) = shadow_test_world();
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
@@ -154,8 +118,8 @@ fn wearing_a_shadow_weapon(mana: i32) -> (World, UnboundedReceiver<bytes::Bytes>
     (world, rx, item_oid)
 }
 
-/// Equipping burns the first point (Java `Player.useEquipableItem`) and arms
-/// the 60 s beat; each beat burns one more while it stays on.
+/// Equipping burns the first point of mana and arms the 60 s beat; each beat
+/// burns one more while the item stays on.
 #[test]
 fn a_worn_shadow_weapon_burns_one_mana_per_minute() {
     let (mut world, _db_rx) = shadow_test_world();
@@ -173,7 +137,6 @@ fn a_worn_shadow_weapon_burns_one_mana_per_minute() {
         "the beat is armed (Java `_consumingMana`)"
     );
 
-    // One minute of wear.
     advance_world(
         &mut world,
         crate::game_loop::items::item_mana::MANA_CONSUMPTION_TICKS,
@@ -183,7 +146,6 @@ fn a_worn_shadow_weapon_burns_one_mana_per_minute() {
         Some(88),
         "the 60 s beat spent another point"
     );
-    // …and re-armed itself.
     advance_world(
         &mut world,
         crate::game_loop::items::item_mana::MANA_CONSUMPTION_TICKS,
@@ -195,12 +157,6 @@ fn a_worn_shadow_weapon_burns_one_mana_per_minute() {
     );
 }
 
-/// Mana burns only while the weapon is worn, which makes the 90 minutes usage
-/// time and not wall-clock time; and beside the clock only an equip spends a
-/// point. Java `Player.useEquipableItem` calls `decreaseMana(false)` inside its
-/// `if (item.isEquipped())` half, so taking the weapon off is free.
-/// `finish_equip_change` is also the tail of an enchant, an augment and
-/// `//mount`, none of which touch mana in Java.
 #[test]
 fn only_an_equip_and_wear_spend_mana() {
     let (mut world, _db_rx) = shadow_test_world();
@@ -220,7 +176,6 @@ fn only_an_equip_and_wear_spend_mana() {
     items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
     assert_eq!(mana(&world), Some(89), "the first equip spent one point");
 
-    // Exactly what `enchant::apply_success` does to a worn item.
     for _ in 0..3 {
         items::finish_equip_change(&mut world, 1, PLAYER_OID, &[item_oid]);
     }
@@ -233,11 +188,8 @@ fn only_an_equip_and_wear_spend_mana() {
     assert_eq!(mana(&world), Some(88), "back on: one more, not two");
 }
 
-/// At zero the item unequips itself, is destroyed, and the player is told —
-/// the whole point of a *shadow* weapon.
 #[test]
 fn at_zero_mana_the_shadow_weapon_unequips_and_disappears() {
-    // Fast-forward to the last point.
     let (mut world, mut rx, item_oid) = wearing_a_shadow_weapon(1);
 
     advance_world(
@@ -267,8 +219,6 @@ fn at_zero_mana_the_shadow_weapon_unequips_and_disappears() {
     );
 }
 
-/// The 10/5/1 warnings (Java's `switch (_mana)`), each sent exactly once as
-/// the counter passes it.
 #[test]
 fn the_mana_countdown_warns_at_ten_five_and_one() {
     let (mut world, mut rx, _) = wearing_a_shadow_weapon(11);
@@ -297,16 +247,8 @@ fn the_mana_countdown_warns_at_ten_five_and_one() {
     }
 }
 
-/// A shadow item can't be melted down for free crystals (Java
-/// `RequestCrystallizeItem`'s `isShadowItem()` guard) — otherwise a coupon
-/// would be a crystal printer.
-///
-/// The shadow *weapons* declare no `crystal_count`, so they are already
-/// refused by the "cannot be crystallized" branch and would pass this test
-/// for the wrong reason. The subject here is therefore a Bastard Sword (69,
-/// 122 D-grade crystals) with a `duration` stamped onto its template: the
-/// shadow guard is then the only thing standing between the player and 122
-/// free crystals.
+/// A Bastard Sword with a `duration` stamped on it: shadow weapons have no
+/// `crystal_count` and would be refused for that reason instead.
 #[test]
 fn a_shadow_weapon_cannot_be_crystallized() {
     const BASTARD_SWORD: i32 = 69;
@@ -314,14 +256,12 @@ fn a_shadow_weapon_cannot_be_crystallized() {
     let (mut world, _db_rx) = shadow_test_world();
     let mut template = world.data.item_data.get(BASTARD_SWORD).unwrap().clone();
     assert!(template.crystal_count > 0, "the subject is crystallizable");
-    template.duration = 90; // …and now also a shadow item
+    template.duration = 90;
     world.data.item_data.insert_for_test(template);
 
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     let item_oid = inventory::add_inventory_item(&mut world, PLAYER_OID, BASTARD_SWORD, 1)
         .expect("granted")[0];
-    // The Crystallize skill above the D-grade requirement, so only the shadow
-    // guard can refuse this.
     world.objects.add_components(
         &PLAYER_OID,
         SkillBook(rustc_hash::FxHashMap::from_iter([(248, 5)])),
@@ -345,10 +285,6 @@ fn a_shadow_weapon_cannot_be_crystallized() {
     );
 }
 
-/// Round 12, J, fixed: Java's beat calls `decreaseMana(item.isEquipped())`,
-/// so a weapon taken off inside the 60 s window keeps `_consumingMana` set for
-/// good, and once worn again it never drains on the clock. The beat now clears
-/// the flag either way, so the next equip arms a fresh beat.
 #[test]
 fn a_shadow_weapon_taken_off_inside_the_beat_window_drains_again_once_worn() {
     let ticks = crate::game_loop::items::item_mana::MANA_CONSUMPTION_TICKS;
@@ -357,8 +293,6 @@ fn a_shadow_weapon_taken_off_inside_the_beat_window_drains_again_once_worn() {
     drain(&mut rx);
     let item_oid = equip_shadow_weapon(&mut world, &mut rx);
 
-    // Off half-way through the first beat; the beat still lands and spends
-    // its point, as Java's does.
     advance_world(&mut world, ticks / 2);
     items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
     advance_world(&mut world, ticks / 2);
@@ -373,7 +307,6 @@ fn a_shadow_weapon_taken_off_inside_the_beat_window_drains_again_once_worn() {
         "and released the flag although the weapon is off"
     );
 
-    // Back on: one point, and a new beat drains the next minute.
     items::use_equipable_item(&mut world, 1, PLAYER_OID, item_oid);
     drain(&mut rx);
     assert_eq!(
@@ -388,11 +321,6 @@ fn a_shadow_weapon_taken_off_inside_the_beat_window_drains_again_once_worn() {
     );
 }
 
-/// Java's `_consumingMana` is a field on the `Item`, so a logout throws it away
-/// and the next `EnterWorld` re-arms the beat. Ours is keyed by an object id
-/// that comes straight back out of the `items` table, so the flag has to be
-/// cleared by hand — and the beat the old session left in flight has to be
-/// dropped, or the weapon ends up ticking twice a minute.
 #[test]
 fn a_relog_inside_the_beat_window_leaves_exactly_one_beat_running() {
     let (mut world, _db_rx) = shadow_test_world();
@@ -406,7 +334,6 @@ fn a_relog_inside_the_beat_window_leaves_exactly_one_beat_running() {
         "the first beat is due 60 s out"
     );
 
-    // Half a minute in, the player logs out and straight back in.
     advance_world(&mut world, armed_at / 2);
     crate::game_loop::items::item_mana::on_player_leave_world(&mut world, PLAYER_OID);
     assert!(
@@ -434,7 +361,6 @@ fn a_relog_inside_the_beat_window_leaves_exactly_one_beat_running() {
         "the orphaned beat spends nothing"
     );
 
-    // The new one lands on schedule, and re-arms itself once, not twice.
     advance_world(&mut world, armed_at / 2);
     assert_eq!(
         mana_of(&world, PLAYER_OID, SHADOW_TWO_HANDED_SWORD),
@@ -449,10 +375,6 @@ fn a_relog_inside_the_beat_window_leaves_exactly_one_beat_running() {
     );
 }
 
-/// `Item.scheduleLifeTimeTask` / `endOfLife`: an item whose template has a
-/// `time` is stamped when created, shows its seconds left, and is destroyed
-/// with `$s1 has expired.` once the stamp passes — also when that happened
-/// while the owner was away.
 #[test]
 fn a_time_limited_item_expires() {
     use crate::game_loop::items::life_time;
@@ -477,13 +399,11 @@ fn a_time_limited_item_expires() {
         "stamped {minutes} min out"
     );
 
-    // Still good a second before the stamp.
     world.forced_now_millis = Some(stamp - 1000);
     life_time::on_enter_world(&mut world, PLAYER_OID);
     assert_eq!(item_count(&world, PLAYER_OID, item_id), 1);
     drain(&mut rx);
 
-    // The armed check finds it expired.
     world.forced_now_millis = Some(stamp);
     advance_ticks(&mut world, 10);
     assert_eq!(item_count(&world, PLAYER_OID, item_id), 0, "destroyed");
@@ -497,8 +417,6 @@ fn a_time_limited_item_expires() {
     );
 }
 
-/// `Item.endOfLife`'s `WAREHOUSE` arm: Java's manager holds a stored item
-/// too, and destroys it in the warehouse when its stamp passes.
 #[test]
 fn a_time_limited_item_expires_in_the_warehouse() {
     use crate::game_loop::items::life_time;

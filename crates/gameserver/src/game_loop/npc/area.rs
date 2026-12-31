@@ -1,9 +1,3 @@
-//! Global, player-less lifecycles from the `ai/areas` and `ai/others`
-//! scripts — beats that run from boot with nobody online, kept as plain
-//! scheduled tasks (they predate player-less quest timers).
-//!
-//! The **Mammons** (`ai/others/Mammons`) move between towns on such a beat.
-
 use crate::game_loop::helpers::announce_to_all_online;
 use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::npc::npc_id_of;
@@ -17,17 +11,12 @@ use data::model::npc::Npc;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
 
-/// Boot: the Mammons' script ctor fires its beat once. Eilhalder von
-/// Hellmann's day/night watch starts here too, treating boot as a transition
-/// so a night boot spawns him right away.
 pub(crate) fn spawn_at_boot(world: &mut World) {
     respawn_mammons(world);
     for spawn in world.script_hooks.spawn_at_boot {
         spawn(world);
     }
     let night = data::model::game_time::is_night_at(commons::util::now_millis());
-    // `ai/others/Spawns/DayNightSpawns.onSpawnActivate` — place the half of
-    // every day/night template that matches the phase we booted into.
     super::spawn_scripts::activate_at_boot(world);
     eilhalder_on_day_night_change(world, night);
     world.scheduler.schedule(
@@ -39,8 +28,6 @@ pub(crate) fn spawn_at_boot(world: &mut World) {
         .schedule(world.tick + FOG_REFRESH_TICKS, ScheduledTask::FogRefresh);
 }
 
-/// Forge of the Gods: the 15 s escalation-counter reset (Java's repeating
-/// `"refresh"` quest timer).
 const FOG_REFRESH_TICKS: u64 = 150;
 
 pub(crate) fn handle_fog_refresh(world: &mut World) {
@@ -57,16 +44,10 @@ pub fn find_by_npc_id(world: &mut World, npc_id: i32) -> Option<i32> {
     found.pop()
 }
 
-// ---------------------------------------------------------------------------
-// The Mammons (`ai/others/Mammons`)
-// ---------------------------------------------------------------------------
-
 pub(crate) const BLACKSMITH_OF_MAMMON: i32 = 31126;
 pub(crate) const MERCHANT_OF_MAMMON: i32 = 33739;
 pub(crate) const PRIEST_OF_MAMMON: i32 = 33511;
 
-/// Java's `MAMMONS`, in its order, each with its `*_LOC` table: Aden, Giran,
-/// Rune as `(x, y, z, heading)`.
 const MAMMONS: [(i32, [(i32, i32, i32, i32); 3]); 3] = [
     (
         BLACKSMITH_OF_MAMMON,
@@ -94,18 +75,10 @@ const MAMMONS: [(i32, [(i32, i32, i32, i32); 3]); 3] = [
     ),
 ];
 
-/// Java's `RANDOM_SAY`: `I_BRING_YOU_WONDROUS_GIFTS`,
-/// `I_HAVE_SOME_EXCELLENT_WEAPONS_TO_SHOW_YOU`,
-/// `I_VE_BEEN_SO_BUSY_LATELY_IN_ADDITION_TO_PLANNING_MY_TRIP`.
 const MAMMON_SAY: [i32; 3] = [1_000_431, 1_000_432, 1_000_433];
 
-/// `TELEPORT_DELAY` (60 min) in ticks.
 const MAMMON_RESPAWN_TICKS: u64 = 60 * 60 * 10;
 
-/// The `RESPAWN_MAMMONS` beat (Java `onEvent`): delete the three the script
-/// placed (`World.mammon_spawns`), place all three in one random town, have
-/// the Blacksmith say a random line, announce the town when
-/// `AnnounceMammonSpawn` is on, and re-arm an hour out.
 pub(crate) fn respawn_mammons(world: &mut World) {
     for oid in std::mem::take(&mut world.mammon_spawns) {
         despawn_npc_by_oid(world, oid);
@@ -140,10 +113,7 @@ pub(crate) fn respawn_mammons(world: &mut World) {
     );
 }
 
-/// `npc.getCastle().getName()` — the nearest castle by
-/// `CastleManager.findNearestCastle`. Java would NPE on a null castle; the
-/// castle list is loaded at boot and every Mammon haunt has one nearby, so an
-/// empty name only shows up in a test world with no castles.
+/// Empty only in a test world with no castles.
 fn nearest_castle_name(world: &World, x: i32, y: i32, z: i32) -> String {
     world
         .data
@@ -153,33 +123,20 @@ fn nearest_castle_name(world: &World, x: i32, y: i32, z: i32) -> String {
         .map_or_default(|c| c.name.clone())
 }
 
-// ---------------------------------------------------------------------------
-// The castle mass gatekeeper (`ai/others/CastleTeleporter`'s `MASS_TELEPORT`)
-// ---------------------------------------------------------------------------
-
-/// `NpcStringId.THE_DEFENDERS_OF_S1_CASTLE_WILL_BE_TELEPORTED_TO_THE_INNER_CASTLE`.
 const DEFENDERS_TELEPORTED_STRING_ID: i32 = 1_000_443;
-/// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
 
-/// Java `startQuestTimer("MASS_TELEPORT", time, npc, null)`. The timer is
-/// npc-anchored with **no player** — a plain scheduled task, like the other
-/// beats in this module. Re-arming is prevented by the caller's `scriptValue` gate,
-/// the same way Java's is.
 pub(crate) fn arm_castle_mass_teleport(world: &mut World, npc_oid: i32, delay_ms: u64) {
     let task = ScheduledTask::CastleMassTeleport { npc_oid };
     world.schedule_in(ms_to_ticks(delay_ms), task);
 }
 
-/// The `MASS_TELEPORT` event: shout the warning, oust everyone standing in the
-/// castle's owner-restart territory into the inner castle, and reset the
-/// gatekeeper so it can be armed again.
 pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
     let Some((template_id, x, y, z)) = npc_id_of(world, npc_oid)
         .zip(pos_of(world, npc_oid))
         .map(|(id, (x, y, z))| (id, x, y, z))
     else {
-        return; // the gatekeeper died/despawned before the timer fired
+        return;
     };
     let Some(castle_id) = world.data.zone_data.nearest_castle_at(x, y, z) else {
         return;
@@ -193,10 +150,7 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
         DEFENDERS_TELEPORTED_STRING_ID,
         &name,
     );
-    // Java scopes the shout to `MapRegionData.getMapRegionLocId` — every
-    // player whose map region has the gatekeeper's `locId` hears it, whether
-    // or not they can see the NPC. The compare is on `locId`, not the region:
-    // several regions share one (and off-map is `0`).
+    // The shout goes by `locId`, not by region: several regions share one.
     let from_region = world
         .data
         .map_region
@@ -222,7 +176,6 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
 
     crate::game_loop::siege::oust_all_players(world, castle_id);
 
-    // `npc.setScriptValue(0)` — the gatekeeper is armable again.
     if let Some(n) = world
         .objects
         .get_component_mut::<data::model::npc::Npc>(&npc_oid)
@@ -231,30 +184,17 @@ pub(crate) fn handle_castle_mass_teleport(world: &mut World, npc_oid: i32) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Eilhalder von Hellmann — the Forest of the Dead night raid boss
-// ---------------------------------------------------------------------------
-
 pub(crate) const EILHALDER: i32 = 25328;
 const EILHALDER_SPAWN: (i32, i32, i32) = (59090, -42188, -3003);
 
-/// The day/night poll cadence (1 real minute = 6 game-minutes; transitions
-/// land within one beat, like Java's minute-tick task manager).
 const DAY_NIGHT_CHECK_TICKS: u64 = 600;
-/// Java's `startQuestTimer("despawn", 30000, …)` retry while he fights.
 const EILHALDER_DESPAWN_RETRY_TICKS: u64 = 300;
 
-/// The minute beat: fire the transition handler when day/night flipped,
-/// re-arm carrying the new state (state lives in the task itself).
 pub(crate) fn handle_day_night_check(world: &mut World, was_night: bool) {
     let night = data::model::game_time::is_night_at(commons::util::now_millis());
     if night != was_night {
-        // Java fires `OnDayNightChange` to every listener: the day/night spawn
-        // groups swap, and Eilhalder von Hellmann comes or goes.
         super::spawn_scripts::on_day_night_change(world, night);
         eilhalder_on_day_night_change(world, night);
-        // `NightStatModify`'s global `OnDayNightChange` listener: re-pump every
-        // bearer's night-gated stat and message the Shadow Sense holders.
         crate::game_loop::stats::night_stats::on_day_night_change(world, night);
     }
     world.scheduler.schedule(
@@ -263,17 +203,12 @@ pub(crate) fn handle_day_night_check(world: &mut World, was_night: bool) {
     );
 }
 
-/// `npc.isInCombat()`: `getAI().isAutoAttacking()`, set with the attack
-/// stance (a blow taken or a swing) and cleared when it runs out — not a hate
-/// list, which outlasts the fight.
+/// Combat means the attack stance, not a hate list, which outlasts the fight.
 pub(crate) fn npc_in_combat(world: &World, oid: i32) -> bool {
     crate::game_loop::combat::has_attack_stance(world, oid)
 }
 
-/// Java `onDayNightChange`: day + alive → despawn (30 s retry while he is
-/// fighting); night and absent or dead → spawn him. Daybreak never spawns him
-/// (he used to come back at daybreak after a night kill, and at a daytime
-/// boot).
+/// Daybreak never spawns him; it only despawns him, retrying while he fights.
 pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
     let alive = find_by_npc_id(world, EILHALDER).and_then(|oid| {
         world
@@ -307,7 +242,6 @@ pub(crate) fn eilhalder_on_day_night_change(world: &mut World, night: bool) {
     }
 }
 
-/// The `"despawn"` retry: still fighting → try again in 30 s, else vanish.
 pub(crate) fn handle_eilhalder_despawn_retry(world: &mut World) {
     let Some(oid) = find_by_npc_id(world, EILHALDER) else {
         return;
@@ -322,17 +256,9 @@ pub(crate) fn handle_eilhalder_despawn_retry(world: &mut World) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// RandomWalkingGuards (`ai/others/RandomWalkingGuards`)
-// ---------------------------------------------------------------------------
-
-/// `MIN_WALK_DELAY` / `MAX_WALK_DELAY` (15–45 s) in ticks.
 const GUARD_WALK_MIN_TICKS: u64 = 150;
 const GUARD_WALK_MAX_TICKS: u64 = 450;
 
-/// Java `startQuestTimer("RANDOM_WALK", getRandom(MIN, MAX), npc, null)` — an
-/// NPC-anchored timer with no player, so it rides the scheduler directly like
-/// this module's other beats.
 pub(crate) fn arm_guard_walk(world: &mut World, npc_oid: i32) {
     let span = (GUARD_WALK_MAX_TICKS - GUARD_WALK_MIN_TICKS).to_i32();
     let delay = GUARD_WALK_MIN_TICKS + world.roll(span + 1).to_u64();
@@ -342,20 +268,15 @@ pub(crate) fn arm_guard_walk(world: &mut World, npc_oid: i32) {
     );
 }
 
-/// The `RANDOM_WALK` beat: a guard out of combat strolls to a random point
-/// within `MaxDriftRange` of its post, then re-arms. A guard in combat skips
-/// the stroll but keeps the beat, exactly like Java.
 pub(crate) fn handle_guard_random_walk(world: &mut World, npc_oid: i32) {
     let Some(spawn) = crate::game_loop::npc::spawn_loc_of(world, npc_oid) else {
-        return; // despawned — the beat dies with it
+        return;
     };
     let alive = world
         .objects
         .get_component::<data::model::components::stats::Vitals>(&npc_oid)
         .is_some_and(|v| !v.dead);
     if alive && !npc_in_combat(world, npc_oid) {
-        // `Util.getRandomPosition(spawnLoc, 0, MAX_DRIFT_RANGE)`: an
-        // independent offset per axis, rotated by a random angle.
         let drift = world.cfg.npc.max_drift_range;
         let (rx, ry) = (world.roll(drift + 1), world.roll(drift + 1));
         let angle = f64::from(world.roll(360)).to_radians();

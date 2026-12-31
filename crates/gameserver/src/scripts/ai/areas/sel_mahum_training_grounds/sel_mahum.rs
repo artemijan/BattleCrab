@@ -1,17 +1,3 @@
-//! The Sel Mahum Training Grounds — port of
-//! `ai/areas/SelMahumTrainingGrounds/SelMahumDrill` and `SelMahumSquad`: the
-//! sergeants drill their recruits, and the squads gather at the campfires,
-//! where the cooks bring them dinner.
-//!
-//! F256: a cook set another cauldron on the last one each time they came by.
-//! Those who came to eat grew tired instead of full, and went home with the
-//! sign of it over their heads.
-//!
-//! F271: an attacked cook feeds the attacker Salmon Porridge (6330) for as
-//! long as the fight lasts, turns invulnerable after a minute and fights back
-//! after three. Java asks for the porridge only while the three minutes have
-//! *not* begun, which they have from the first blow, so none of it happened.
-
 use crate::game_loop::npc::relocate_npc;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
@@ -27,8 +13,8 @@ const CAULDRON: i32 = 18933;
 
 const DRILL_RANGE: i32 = 1500;
 const CHIEFS_GESTURES: [i32; 4] = [1, 4, 5, 7];
-/// The gesture of each drill, the one of those who get it wrong (none:
-/// `-1`), how often it is done again and after how long.
+/// (gesture, gesture of those who get it wrong or -1, how often it is repeated,
+/// delay between)
 const DRILLS: [(i32, i32, i32, u64); 4] = [
     (4, -1, 2, 2333),
     (1, -1, 2, 4333),
@@ -57,7 +43,6 @@ const I_BROUGHT_THE_FOOD: i32 = 1_801_116;
 const LOOKS_DELICIOUS: i32 = 1_801_118;
 const LETS_GO_EAT: i32 = 1_801_119;
 
-// What an NPC remembers
 const DRILL: &str = "drill";
 const AGAIN: &str = "again";
 const CLUMSY: &str = "clumsy";
@@ -66,9 +51,7 @@ const AT_FIRE: &str = "at_fire";
 const ON_THE_WAY: &str = "on_the_way";
 const DINES: &str = "dines";
 const TOO_LATE: &str = "too_late";
-/// `BUSY_STATE` of the cook: feeding an attacker.
 const FEEDS: &str = "feeds";
-/// `INVUL_REMOVE_TIMER_STARTED`: the three minutes run.
 const FIGHT_ON: &str = "fight_on";
 const FEED: &str = "FEED";
 const HARDENS: &str = "HARDENS";
@@ -79,7 +62,6 @@ fn spawn_group(ctx: &QuestCtx, npc: i32) -> Option<usize> {
     Some(npc.spawn_ref.0)
 }
 
-/// Those of `ids` in the same spawn as this NPC, within `range`.
 fn comrades(ctx: &QuestCtx, ids: &[i32], range: i32) -> Vec<i32> {
     let group = spawn_group(ctx, ctx.npc);
     let mut found = with_id(ctx, ids, range);
@@ -87,7 +69,6 @@ fn comrades(ctx: &QuestCtx, ids: &[i32], range: i32) -> Vec<i32> {
     found
 }
 
-/// The living of `ids` within `range`.
 fn with_id(ctx: &QuestCtx, ids: &[i32], range: i32) -> Vec<i32> {
     ids.iter()
         .flat_map(|&id| ctx.npcs_near(id, range))
@@ -112,9 +93,8 @@ fn at_ease(ctx: &QuestCtx, npc: i32) -> bool {
         && in_place(ctx, npc)
 }
 
-/// A soldier does the drill, or does it again.
-/// On the chief's call (`first`) the soldier takes the drill's index at once,
-/// at ease or not (`onEventReceived`); a repeat still pending does the new one.
+/// On the chief's call (`first`) a soldier takes the new drill at once, at ease
+/// or not; a repeat still pending then does the new one.
 fn drill(ctx: &mut QuestCtx, npc: i32, which: i32, first: bool) {
     if first {
         ctx.set_npc_var_int_of(npc, DRILL, which);
@@ -141,7 +121,6 @@ fn drill(ctx: &mut QuestCtx, npc: i32, which: i32, first: bool) {
     }
 }
 
-/// Recruits who have strayed stand in their rows again.
 fn line_up(ctx: &mut QuestCtx) {
     for id in SOLDIERS {
         for npc in ctx.world.npcs_with_id(id).to_vec() {
@@ -169,7 +148,6 @@ fn line_up(ctx: &mut QuestCtx) {
     }
 }
 
-/// A squad leader takes up arms: the fire is forgotten.
 fn to_arms(ctx: &mut QuestCtx, npc: i32) {
     if ctx.npc_var_int_of(npc, AT_FIRE) == 0 {
         return;
@@ -179,8 +157,6 @@ fn to_arms(ctx: &mut QuestCtx, npc: i32) {
     ctx.npc_set_display_effect(npc, NO_SIGN);
 }
 
-/// `SCE_CAMPFIRE_END`'s arm: free to wander, not dining, spear in hand. The
-/// sleep/eat sign stays up until its own five minutes (`COMES_TO`).
 fn leave_fire(ctx: &mut QuestCtx, npc: i32) {
     for what in [AT_FIRE, ON_THE_WAY, DINES] {
         ctx.set_npc_var_int_of(npc, what, 0);
@@ -208,7 +184,6 @@ fn go_to_fire(ctx: &mut QuestCtx, npc: i32) {
     ctx.npc_move_to(npc, to);
 }
 
-/// The squad leaders around this fire who are not fighting.
 fn squad(ctx: &QuestCtx) -> Vec<i32> {
     let mut squad = with_id(ctx, &SQUAD_LEADERS, CAMP_RANGE);
     squad.retain(|&npc| !ctx.npc_is_attacking(npc));
@@ -351,7 +326,6 @@ impl QuestScript for SelMahum {
         }
     }
 
-    /// The cook has come by a fire.
     fn on_node_arrived(&self, ctx: &mut QuestCtx) {
         for fire in ctx.npcs_near(CAMPFIRE, COOK_RANGE) {
             let Some((x, y, z, _)) = ctx.npc_location(fire) else {
@@ -424,8 +398,6 @@ impl QuestScript for SelMahum {
                         ctx.delete_npc_of(cauldron);
                     }
                 }
-                // `SCE_CAMPFIRE_END`, heard by every leader within 600 who is
-                // not fighting, at the fire or not.
                 for leader in squad(ctx) {
                     leave_fire(ctx, leader);
                     ctx.add_timer("GOES_HOME", 3000, leader, 0);
@@ -461,12 +433,9 @@ impl QuestScript for SelMahum {
                 ctx.npc_set_running(npc);
                 ctx.npc_set_display_effect(npc, NO_SIGN);
             }
-            // `return_from_fire`: `npc.asMonster().returnHome()` — the aggro
-            // list cleared and MOVE_TO the spawn.
             "GOES_HOME" if !ctx.npc_is_attacking(npc) && !ctx.is_oid_dead(npc) => {
                 ctx.npc_return_home(npc);
             }
-            // The call of a comrade under attack (`npc::ai::faction`).
             TO_ARMS => to_arms(ctx, npc),
             TOO_LATE => ctx.set_npc_var_int(TOO_LATE, 1),
             FEED => feed(ctx, npc),
@@ -483,7 +452,6 @@ impl QuestScript for SelMahum {
         }
     }
 
-    /// The porridge has been served: the next helping.
     fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
         if skill_id == SALMON_PORRIDGE.0 {
             feed(ctx, ctx.npc);
@@ -491,8 +459,6 @@ impl QuestScript for SelMahum {
     }
 }
 
-/// `healPlayer`: while the fight lasts, porridge for the attacker; after it,
-/// the cook goes back to their rounds.
 fn feed(ctx: &mut QuestCtx, npc: i32) {
     let player = ctx.player;
     let fighting = ctx.npc_is_attacking(npc)
@@ -510,7 +476,6 @@ fn feed(ctx: &mut QuestCtx, npc: i32) {
     }
 }
 
-/// `isInSurroundingRegion`: the two stand in neighbouring regions.
 fn near_enough(ctx: &QuestCtx, a: i32, b: i32) -> bool {
     use crate::game_loop::space::position::region_cell_of;
     matches!(
@@ -521,7 +486,6 @@ fn near_enough(ctx: &QuestCtx, a: i32, b: i32) -> bool {
 
 const TO_ARMS: &str = "TO_ARMS";
 
-/// `onFactionCall`: a squad leader is called to help.
 pub(crate) fn on_faction_call(world: &mut crate::game_loop::world::World, npc_id: i32, npc: i32) {
     if SQUAD_LEADERS.contains(&npc_id) {
         crate::game_loop::quests::timers::add(world, "SelMahum", TO_ARMS, 0, npc, 0, false);

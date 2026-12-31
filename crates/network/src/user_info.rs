@@ -1,12 +1,3 @@
-//! Port of `serverpackets/UserInfo` (protocol 140) — the masked, multi-block
-//! packet that tells the client everything about its own character. A full
-//! update sends **all 23 `UserInfoType` blocks** (Java `new UserInfo(player)`),
-//! so the mask is `[0xFF, 0xFF, 0xFE]` (reversed bit order, see `masks`); a
-//! partial one (`user_info_of`) only the blocks its caller names. The values Rust
-//! cannot fill yet are the ones whose systems are unported: LUC/CHA (class
-//! templates, S5) and item attributes, which leave the element blocks to the
-//! stat modifiers alone.
-
 use commons::network::{Opcode, PacketWriter};
 use commons::number::ToNumber;
 
@@ -24,13 +15,6 @@ pub const OPCODE_USER_INFO: u8 = 0x32;
 
 use data::model::skill::abnormal::STEALTH_CLIENT_ID;
 
-/// Port of `serverpackets/ExUserInfoAbnormalVisualEffect`. Carries the
-/// transformation id (so the GM sees their own transformed model — `UserInfo` has
-/// no transform field) and the abnormal-effect list, of which STEALTH
-/// (GM invisibility) is the only one we model (Java appends STEALTH whenever
-/// `isInvisible()`). Sent to the player's own client.
-/// `ExUserInfoCubic` — sent to the owner: its cubic template ids and its
-/// agathion's npc id.
 #[must_use]
 pub fn ex_user_info_cubic(object_id: i32, cubic_ids: &[i32], agathion_id: i32) -> Vec<u8> {
     let mut w = opcodes::EX_USER_INFO_CUBIC.writer();
@@ -52,17 +36,13 @@ pub fn ex_user_info_abnormal_visual_effect(
 ) -> Vec<u8> {
     let mut w = opcodes::EX_USER_INFO_ABNORMAL_VISUAL_EFFECT.writer();
     w.write_i32(object_id);
-    // Java `getTransformationId()` — the transform's own id, not the display
-    // id `CharInfo` carries.
+    // The transform's own id, not the display id `CharInfo` carries.
     w.write_i32(transform_id);
-    // The buff-driven visuals, plus STEALTH when GM-invisible (Java appends it
-    // to the set rather than sending it alone).
     let stealth = invisible && !visuals.contains(&STEALTH_CLIENT_ID);
     write_abnormal_visuals(&mut w, visuals, stealth);
     w.into_bytes()
 }
 
-/// The counted list of abnormal visual effects, STEALTH last when `stealth`.
 pub(crate) fn write_abnormal_visuals(w: &mut PacketWriter, visuals: &[i16], stealth: bool) {
     w.write_i32((visuals.len() + usize::from(stealth)).to_i32());
     for &id in visuals {
@@ -73,8 +53,6 @@ pub(crate) fn write_abnormal_visuals(w: &mut PacketWriter, visuals: &[i16], stea
     }
 }
 
-/// The nine combat stats `UserInfo` and `GMViewCharacterInfo` open theirs
-/// with; the magic defence ones follow, in each packet's own order.
 pub(crate) fn write_combat_stats(w: &mut PacketWriter, combat: &CombatStats) {
     w.write_i32(combat.p_atk.to_i32());
     w.write_i32(combat.p_atk_spd);
@@ -84,11 +62,10 @@ pub(crate) fn write_combat_stats(w: &mut PacketWriter, combat: &CombatStats) {
     w.write_i32(combat.crit_hit.to_i32());
     w.write_i32(combat.m_atk.to_i32());
     w.write_i32(combat.m_atk_spd);
-    w.write_i32(combat.p_atk_spd); // the client reads the physical speed twice
+    w.write_i32(combat.p_atk_spd); // The client reads the physical attack speed twice.
 }
 
-/// `Player.isHairAccessoryEnabled()`: the `HAIR_ACCESSORY_ENABLED`
-/// variable, shown when absent.
+/// Shown when the variable is absent.
 pub(crate) fn hair_accessory_enabled(v: &data::model::PlayerView) -> bool {
     v.variables.is_none_or(|vars| {
         vars.get_bool(
@@ -98,8 +75,6 @@ pub(crate) fn hair_accessory_enabled(v: &data::model::PlayerView) -> bool {
     })
 }
 
-/// `Player.getVisualHair()`, `getVisualHairColor()`, `getVisualFace()`: the
-/// Beauty Shop's look where one is set, the character's own otherwise.
 pub(crate) fn visual_appearance(v: &data::model::PlayerView) -> (i32, i32, i32) {
     use data::model::components::player::{VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID};
     let get = |key, own| v.variables.map_or(own, |vars| vars.get_int(key, own));
@@ -110,8 +85,7 @@ pub(crate) fn visual_appearance(v: &data::model::PlayerView) -> (i32, i32, i32) 
     )
 }
 
-/// The water/air byte `UserInfo` and `CharInfo` share:
-/// `isInsideZone(WATER) ? 1 : isFlyingMounted() ? 2 : 0`.
+/// 1 in water, 2 on a flying transform, else 0.
 #[must_use]
 pub fn movement_kind(in_water: bool, transform_flying: bool) -> u8 {
     if in_water {
@@ -123,7 +97,6 @@ pub fn movement_kind(in_water: bool, transform_flying: bool) -> u8 {
     }
 }
 
-/// The APPAREANCE (sic) block.
 fn write_appearance(w: &mut PacketWriter, v: &data::model::PlayerView) {
     w.write_short(UserInfoType::Appearance.block_length());
     let (hair, hair_color, face) = visual_appearance(v);
@@ -133,7 +106,6 @@ fn write_appearance(w: &mut PacketWriter, v: &data::model::PlayerView) {
     w.write_u8(u8::from(hair_accessory_enabled(v)));
 }
 
-/// `new UserInfo(player)`: every block.
 #[must_use]
 pub fn user_info(
     v: &data::model::PlayerView,
@@ -144,10 +116,6 @@ pub fn user_info(
     user_info_of(v, data, cfg, relation, &UserInfoType::VALUES)
 }
 
-/// `new UserInfo(player, false)` + `addComponentType(types)`: the header
-/// and the requested blocks alone, in mask order, as
-/// `broadcastUserInfo(UserInfoType...)` and `broadcastModifiedStats` send it.
-/// A type named twice counts once (`addComponentType` skips a set bit).
 #[must_use]
 pub fn user_info_of(
     v: &data::model::PlayerView,
@@ -172,8 +140,6 @@ pub fn user_info_of(
         ..
     } = v;
     let name_units = p.shown_name().encode_utf16().count().to_i32();
-    // `if (player.isGM() && player.isInvisible()) _title = "[Invisible]"`: a
-    // hidden GM reads the state off their own title bar.
     let title: &str = if v.invisible && p.is_gm(data) {
         "[Invisible]"
     } else {
@@ -181,8 +147,6 @@ pub fn user_info_of(
     };
     let title_units = title.encode_utf16().count().to_i32();
 
-    // Java `calcBlockSize`: 5 header bytes + each sent block's length, where
-    // BASIC_INFO and CLAN additionally carry the name/title UTF-16 bytes.
     let init_size: i32 = 5 + UserInfoType::VALUES
         .iter()
         .filter(|&&t| has(t))
@@ -196,32 +160,24 @@ pub fn user_info_of(
         })
         .sum::<i32>();
 
-    // UserInfo carries the full masked stat block — sized up front so the
-    // build never reallocates.
     let mut w = PacketWriter::with_capacity(512);
     w.write_u8(OPCODE_USER_INFO);
     w.write_i32(p.object_id);
     w.write_i32(init_size);
-    // The mask-bit count: Salvation hardcodes 24 though `UserInfoType` still
-    // has 23 entries in three mask bytes.
+    // The mask-bit count is 24, although `UserInfoType` has 23 entries.
     w.write_i16(24);
     w.write_bytes(&masks);
 
     if has(UserInfoType::Relation) {
-        // RELATION — party/clan bitmask (Java `calculateRelation`); the caller
-        // computes it via `game_loop::character::player_info::calculate_relation`. Siege (0x80) is
-        // unported and stays clear.
         w.write_i32(relation);
     }
 
     if has(UserInfoType::BasicInfo) {
-        // BASIC_INFO (+ name*2)
         w.write_short(UserInfoType::BasicInfo.block_length() + name_units * 2);
         w.write_sized_string(p.shown_name());
-        w.write_u8(u8::from(p.is_gm(data))); // isGM — enables the client's `//command` bar
+        w.write_u8(u8::from(p.is_gm(data)));
         w.write_byte(p.race);
         w.write_u8(u8::from(p.is_female));
-        // `getBaseTemplate().getPlayerClass().getRootClass()`.
         w.write_i32(data::model::class_names::root_class(
             p.base_template_class(),
         ));
@@ -230,7 +186,6 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::BaseStats) {
-        // BASE_STATS
         w.write_short(UserInfoType::BaseStats.block_length());
         w.write_short(base.str_);
         w.write_short(base.dex);
@@ -243,7 +198,6 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::MaxHpCpMp) {
-        // MAX_HPCPMP
         w.write_short(UserInfoType::MaxHpCpMp.block_length());
         w.write_i32(vitals.max_hp);
         w.write_i32(vitals.max_mp);
@@ -251,7 +205,6 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::CurrentHpMpCpExpSp) {
-        // CURRENT_HPMPCP_EXP_SP
         w.write_short(UserInfoType::CurrentHpMpCpExpSp.block_length());
         w.write_i32(vitals.cur_hp.round().to_i32());
         w.write_i32(vitals.cur_mp.round().to_i32());
@@ -262,10 +215,8 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::EnchantLevel) {
-        // ENCHANTLEVEL — weapon enchant (R-hand) then Java's `getArmorMinEnchant()`:
-        // the best enchant *floor* across the worn armor sets. The name reads
-        // backwards — it is a max over each set's minimum piece — and it is what
-        // draws the +6 set glow.
+        // Weapon enchant, then the highest minimum-piece enchant among the worn
+        // armor sets, which draws the set glow.
         w.write_short(UserInfoType::EnchantLevel.block_length());
         w.write_byte(inventory.paperdoll_enchant_level(PaperdollSlot::RHand));
         w.write_u8(
@@ -274,18 +225,13 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::Appearance) {
-        // APPAREANCE (sic)
         write_appearance(&mut w, v);
     }
 
     if has(UserInfoType::Status) {
-        // STATUS
         w.write_short(UserInfoType::Status.block_length());
-        w.write_u8(p.mount_type); // mount type (0 none, 1 strider, 2 wyvern, 3 wolf)
-        w.write_u8(p.store_type); // private store type
-        // Java: `getCrystallizeGrade() != ItemGrade.NONE`. The grade is set by a
-        // passive's `Crystallize` effect while the skill is known (`addSkill`
-        // stops the old level's effects before it starts the new one's).
+        w.write_u8(p.mount_type);
+        w.write_u8(p.store_type);
         let can_crystallize = skills.0.iter().any(|(&id, &lvl)| {
             data.skill_data.get(id, lvl).is_some_and(|s| {
                 s.effects.iter().any(
@@ -294,16 +240,12 @@ pub fn user_info_of(
             })
         });
         w.write_u8(u8::from(can_crystallize));
-        // `getAbilityPoints() - getAbilityPointsUsed()`.
         w.write_byte(p.ability_points() - v.ability_points_used());
     }
 
     if has(UserInfoType::Stats) {
-        // STATS — the finalized combat stats.
-        //
-        // The leading short is Java's `getActiveWeaponItem() != null ? 40 : 20`.
-        // A player bare-handed still has their fist template
-        // (`findFistsWeaponItem`, set at restore), so it is always 40.
+        // The leading short is 40 with a weapon and 20 without; fists count as
+        // one, so it is always 40.
         w.write_short(UserInfoType::Stats.block_length());
         w.write_i16(40);
         write_combat_stats(&mut w, combat);
@@ -314,8 +256,6 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::Elementals) {
-        // ELEMENTALS — `getDefenseElementValue` for the six attributes in client
-        // order: the worn armor's attributes and the modifiers.
         w.write_short(UserInfoType::Elementals.block_length());
         for element in Element::ALL {
             w.write_short(data::model::attributes::element_value(
@@ -325,7 +265,6 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::Position) {
-        // POSITION
         w.write_short(UserInfoType::Position.block_length());
         w.write_i32(pos.x);
         w.write_i32(pos.y);
@@ -334,39 +273,34 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::Speed) {
-        // SPEED — sent divided by the move multiplier (Java `_runSpd = round(
-        // getRunSpeed() / _moveMultiplier)`); the client multiplies it back.
+        // Speeds are sent divided by the move multiplier; the client multiplies
+        // it back.
         w.write_short(UserInfoType::Speed.block_length());
         for spd in speeds.client_speed_fields() {
             w.write_i16(spd);
         }
-        w.write_i16(0); // _flRunSpd (never set in Java)
-        w.write_i16(0); // _flWalkSpd (never set in Java)
-        // `_flyRunSpd/_flyWalkSpd = isFlying() ? run/walk : 0` — a wyvern rider's
-        // client uses these for the flight animation; zeros froze it mid-air.
+        w.write_i16(0);
+        w.write_i16(0);
+        // A flying character needs the fly speeds: with zeros a wyvern rider
+        // freezes mid-air.
         let [fly_run, fly_walk] = speeds.client_fly_speeds(p.is_flying());
         w.write_i16(fly_run);
         w.write_i16(fly_walk);
     }
 
     if has(UserInfoType::Multiplier) {
-        // MULTIPLIER
         w.write_short(UserInfoType::Multiplier.block_length());
-        w.write_f64(speeds.client_move_multiplier()); // Java getMovementSpeedMultiplier (leg-anim rate)
-        w.write_f64(combat.client_atk_speed_multiplier()); // Java getAttackSpeedMultiplier (swing-anim rate)
+        w.write_f64(speeds.client_move_multiplier());
+        w.write_f64(combat.client_atk_speed_multiplier());
     }
 
     if has(UserInfoType::ColRadiusHeight) {
-        // COL_RADIUS_HEIGHT
         w.write_short(UserInfoType::ColRadiusHeight.block_length());
         w.write_f64(collision.radius);
         w.write_f64(collision.height);
     }
 
     if has(UserInfoType::AtkElemental) {
-        // ATK_ELEMENTAL — `CreatureStat.getAttackElement`: the weapon's own
-        // attribute, else the first attribute whose power is the strictly highest
-        // above 0; NONE (client id -2), with value 0, when there is none.
         w.write_short(UserInfoType::AtkElemental.block_length());
         let attack_element = data::model::attributes::attack_element(v.mods);
         w.write_byte(attack_element.map_or(-2, |el| el.index().to_i32()));
@@ -376,85 +310,70 @@ pub fn user_info_of(
     }
 
     if has(UserInfoType::Clan) {
-        // CLAN (+ title*2). Java writes the player's **own** pledge here — the raw
-        // `getClanId` / `getClanCrestId` / `getAllyId` getters, not the
-        // appearance's visible ones — so a cursed-weapon wielder or a CoC
-        // disguise still sees their own clan in the UI; only onlookers' `CharInfo`
-        // hides it. The large crest is `getClanCrestLargeId`, which the view
-        // resolves (castle or clan hall owners only).
+        // The player's own clan and ally, not the disguised ones: only
+        // onlookers' `CharInfo` hides them.
         w.write_short(UserInfoType::Clan.block_length() + title_units * 2);
         w.write_sized_string(title);
-        w.write_short(p.pledge_type); // Java getPledgeType (0 = main clan)
+        w.write_short(p.pledge_type);
         w.write_i32(p.clan_id);
         w.write_i32(v.clan_crest_large_id);
-        w.write_i32(p.clan_crest_id); // Java getClanCrestId
+        w.write_i32(p.clan_crest_id);
         w.write_i32(p.clan_privs);
         w.write_u8(u8::from(p.clan_leader));
         w.write_i32(p.ally_id);
         w.write_i32(if p.ally_id == 0 { 0 } else { p.ally_crest_id });
-        w.write_u8(u8::from(v.in_matching_room)); // isInMatchingRoom (G30)
+        w.write_u8(u8::from(v.in_matching_room));
     }
 
     if has(UserInfoType::Social) {
-        // SOCIAL
         w.write_short(UserInfoType::Social.block_length());
-        w.write_u8(v.pvp_flag); // pvp flag
+        w.write_u8(v.pvp_flag);
         w.write_i32(p.reputation);
-        w.write_u8(u8::from(p.is_noble) + u8::from(p.is_exalted)); // Java getNobleLevel — the nobless sparkle
-        w.write_u8(u8::from(p.hero_aura)); // hero (isHero || (isGM && GMHeroAura))
-        w.write_u8(p.pledge_class); // clan rank → on-head crown (calculatePledgeClass)
+        w.write_u8(u8::from(p.is_noble) + u8::from(p.is_exalted));
+        w.write_u8(u8::from(p.hero_aura));
+        w.write_u8(p.pledge_class);
         w.write_i32(p.pk_kills);
         w.write_i32(p.pvp_kills);
-        w.write_short(p.rec_left); // recom left
-        w.write_short(p.rec_have); // recom have
+        w.write_short(p.rec_left);
+        w.write_short(p.rec_have);
     }
 
     if has(UserInfoType::VitaFame) {
-        // VITA_FAME
         w.write_short(UserInfoType::VitaFame.block_length());
         w.write_i32(p.vitality_points);
-        w.write_u8(0); // vita bonus
+        w.write_u8(0);
         w.write_i32(p.fame);
         w.write_i32(p.raidboss_points);
     }
 
     if has(UserInfoType::Slots) {
-        // SLOTS, 11 bytes in protocol 140 (the init size above still counts
-        // `UserInfoType`'s 9, as Java's does). Byte 3 is the team aura
-        // (`//setteam`).
+        // SLOTS is 11 bytes, but the init size still counts 9.
         let open = data::model::inventory::OpenSlots::of_player(p.entered_world, v.mods);
         w.write_i16(11);
         w.write_u8(open.talisman.to_u8());
         w.write_u8(open.brooch_jewel.to_u8());
         w.write_u8(p.team);
         w.write_i32(0);
-        // Charm slots: the first agathion slot is the "main" one, so the client
-        // gets a flag for it and a count of the rest.
+        // The first agathion slot is the main one: a flag for it, then a count
+        // of the rest.
         w.write_u8(u8::from(open.agathion > 0));
         w.write_u8(open.agathion.saturating_sub(1).to_u8());
     }
 
     if has(UserInfoType::Movements) {
-        // MOVEMENTS
         w.write_short(UserInfoType::Movements.block_length());
-        // Java: `insideZone(WATER) ? 1 : isFlyingMounted() ? 2 : 0`.
-        // `isFlyingMounted()` is *transform*-based (a flying transform such as
-        // the Gracia sky mounts); a wyvern rider is `isFlying()` but **not**
-        // `isFlyingMounted()`, so Java writes 0 for them — their flight renders
-        // from the mount npc id and the fly speeds.
+        // Flying here means a flying transform; a wyvern rider gets 0.
         w.write_u8(movement_kind(v.in_water, p.transform_flying));
         w.write_u8(u8::from(speeds.running));
     }
 
     if has(UserInfoType::Color) {
-        // COLOR
         w.write_short(UserInfoType::Color.block_length());
-        w.write_i32(v.p.name_color); // name color (from access level)
-        w.write_i32(v.p.title_color); // title color (from access level)
+        w.write_i32(v.p.name_color);
+        w.write_i32(v.p.title_color);
     }
 
     if has(UserInfoType::InventoryLimit) {
-        // INVENTORY_LIMIT
         w.write_short(UserInfoType::InventoryLimit.block_length());
         w.write_i16(0);
         w.write_i16(0);
@@ -466,14 +385,10 @@ pub fn user_info_of(
             )
             .to_i16(),
         );
-        // Java: `isCursedWeaponEquipped() ? getLevel(cursedWeaponEquippedId) : 0` —
-        // the wielder's stage, which is what colours the name in the client.
         w.write_u8(v.cursed_weapon_level);
     }
 
     if has(UserInfoType::TrueHero) {
-        // TRUE_HERO — Java `isTrueHero() ? 100 : 0`, a hero flag of its own
-        // (`//settruehero`), independent of the SOCIAL glow byte above.
         w.write_short(UserInfoType::TrueHero.block_length());
         w.write_i32(0);
         w.write_i16(0);

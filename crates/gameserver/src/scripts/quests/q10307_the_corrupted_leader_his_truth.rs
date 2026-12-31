@@ -1,8 +1,3 @@
-//! The Corrupted Leader: His Truth (10307) — port of
-//! `dist/game/data/scripts/quests/Q10307_TheCorruptedLeaderHisTruth/`:
-//! Kimerian once more, and what he said is told to Naomi Kasheron and then to
-//! Noeti Mimilead. F216.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule, TalkPage,
@@ -16,18 +11,15 @@ pub const QUEST_NAME: &str = "Q10307_TheCorruptedLeaderHisTruth";
 
 const NOETI_MIMILEAD: i32 = 32895;
 const NAOMI_KASHERON: i32 = 32896;
-/// Kimerian, and the one who lies dying.
 const KIMERIAN: [i32; 2] = [25745, 25747];
 const ENCHANT_ARMOR_R: i32 = 17527;
 const MIN_LEVEL: i32 = 90;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32896-03.html"),
     (Finished(CORRUPTED_LEADER), "32896-03.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (NAOMI_KASHERON, Created, "32896-01.htm"),
     (NAOMI_KASHERON, At(1), "32896-05.htm"),
@@ -72,7 +64,6 @@ impl QuestScript for Q10307TheCorruptedLeaderHisTruth {
             "32896-04.htm" => {
                 ctx.accept_quest()?;
             }
-            // Java has no such event, and the button did nothing.
             "enter_instance" if ctx.is_cond(1) => {
                 let (client_id, player) = (ctx.client_id, ctx.player);
                 process_script_event(
@@ -84,7 +75,6 @@ impl QuestScript for Q10307TheCorruptedLeaderHisTruth {
                 );
                 return None;
             }
-            // The page's button leads to the page itself.
             "32896-07.html" if ctx.is_cond(2) => {
                 return Some(ctx.get_htm(event).replace("32896-07.html", "32896-08.html"));
             }

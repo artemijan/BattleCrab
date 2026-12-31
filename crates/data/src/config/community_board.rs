@@ -1,17 +1,3 @@
-//! Community board (BBS) config — the `EnableCommunityBoard`/`BBSDefault`
-//! keys of `General.ini` plus the whole `config/Custom/CommunityBoard.ini`
-//! block that `Config.java` loads (`CUSTOM_CB_ENABLED`, prices, enable flags,
-//! `COMMUNITY_AVAILABLE_BUFFS`, `COMMUNITY_AVAILABLE_TELEPORTS`).
-//!
-//! This dist runs `CustomCommunityBoard = True`, so the live board is the
-//! custom one (navigation → buffer / heal / teleport / multisell / premium).
-//! The retail forum boards (`_bbsloc`/`_bbsclan`/…) are unreachable under the
-//! custom navigation and stay deferred — see `game_loop::community_board`'s
-//! module header.
-//!
-//! `available_teleports` is the `CommunityTeleportList` key: destinations by
-//! name, the name being what the `_bbsteleport;<name>` bypass carries.
-
 use rustc_hash::{FxHashMap, FxHashSet};
 
 use commons::config::{PropertiesParser, list_entry};
@@ -20,25 +6,16 @@ use super::general::general_ini;
 
 pub const CUSTOM_COMMUNITY_BOARD_CONFIG_FILE: &str = "config/Custom/CommunityBoard.ini";
 
-/// Everything the community board handlers read at runtime. Travels to the
-/// game thread on `World.cfg` (see [`crate::config::CombatConfig`]).
 #[derive(Debug, Clone)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the on/off keys of CommunityBoard.ini"
 )]
 pub struct CommunityBoardConfig {
-    /// `General.ini` `EnableCommunityBoard`: the master switch. When off the
-    /// board answers `THE_COMMUNITY_SERVER_IS_CURRENTLY_OFFLINE`.
     pub enabled: bool,
-    /// `General.ini` `BBSDefault`: the command the plain board button
-    /// (`RequestShowBoard`) opens. Dist ships `_bbshome`.
     pub bbs_default: String,
-    /// `CustomCommunityBoard`: use the custom navigation board vs. the retail
-    /// forum board. Dist ships `True` → the html path prefix becomes `Custom/`.
     pub custom_enabled: bool,
 
-    /// `CommunityCurrencyId`: item id charged for board actions (dist 57 adena).
     pub currency_id: i32,
     pub enable_multisells: bool,
     pub enable_teleports: bool,
@@ -51,42 +28,24 @@ pub struct CommunityBoardConfig {
     pub heal_price: i64,
     pub delevel_price: i64,
 
-    /// `CommunityCombatDisabled`: gates `HomeBoard.COMBAT_CHECK`, which
-    /// refuses the custom actions while the player is busy. True here.
     pub combat_disabled: bool,
-    /// `CommunityKarmaDisabled`: refuse the board to players with negative
-    /// reputation (karma).
     pub karma_disabled: bool,
-    /// `CommunityBoardPeaceOnly`: refuse the board outside a peace zone.
-    /// False here.
     pub peace_only: bool,
-    /// `DelevelRemoveAbilities`: whether the `_bbsdelevel` action also resets
-    /// ability points. False here.
     pub delevel_remove_abilities: bool,
-    /// `CommunityCastAnimations`: play the buff cast animation to the caster.
     pub cast_animations: bool,
 
-    /// `CommunityPremiumSystem`: gates the `_bbspremium` buy action. Java also
-    /// requires the global `Config.PREMIUM_SYSTEM_ENABLED` (see
-    /// `game_loop::admin::premium::premium_system_enabled`).
     pub community_premium_system: bool,
-    /// `CommunityPremiumBuyCoinId`: item id charged when buying premium (dist 57).
     pub premium_coin_id: i32,
-    /// `CommunityPremiumPricePerDay`: coin cost per day of premium (dist 1000000).
     pub premium_price_per_day: i64,
 
-    /// `CommunityAvailableBuffs`: the skill-id whitelist the `_bbsbuff`/scheme
-    /// handlers honor (anti-exploit — a bypass naming any other skill is
-    /// silently skipped).
+    /// Anti-exploit whitelist: a bypass naming any other skill is silently
+    /// skipped.
     pub available_buffs: FxHashSet<i32>,
-    /// `CommunityTeleportList`: `_bbsteleport;<name>` → destination.
     pub available_teleports: FxHashMap<String, (i32, i32, i32)>,
 }
 
 impl Default for CommunityBoardConfig {
     fn default() -> Self {
-        // Java `Config`/`PropertiesParser` fallbacks. `enabled`/`custom` off so
-        // tests that don't opt in behave like a vanilla (non-custom) server.
         Self {
             enabled: false,
             bbs_default: "_bbshome".to_string(),
@@ -116,8 +75,6 @@ impl Default for CommunityBoardConfig {
 }
 
 impl CommunityBoardConfig {
-    /// Boot load: reads `General.ini` + `config/Custom/CommunityBoard.ini`
-    /// relative to the game cwd — the same relative paths Java uses.
     #[must_use]
     pub fn load() -> Self {
         Self::load_from("")
@@ -130,8 +87,6 @@ impl CommunityBoardConfig {
         Self::from_parsers(&general, &cb)
     }
 
-    /// Split out so tests can point at the real dist ini files without a cwd
-    /// dependency.
     #[must_use]
     pub fn from_parsers(general: &PropertiesParser, cb: &PropertiesParser) -> Self {
         let d = Self::default();
@@ -166,10 +121,6 @@ impl CommunityBoardConfig {
     }
 }
 
-/// `CommunityTeleportList` — `Name,x,y,z;Name,x,y,z…`, keyed by the name the
-/// `_bbsteleport;<name>` bypass carries back (Java `CommunityBoardConfig`).
-/// Java's `parseInt` would abort the whole config on a malformed entry; this
-/// skips that one entry instead.
 fn parse_teleport_list(raw: &str) -> FxHashMap<String, (i32, i32, i32)> {
     raw.split(';')
         .filter_map(|entry| {
@@ -193,7 +144,6 @@ fn parse_teleport_list(raw: &str) -> FxHashMap<String, (i32, i32, i32)> {
 mod tests {
     use super::*;
 
-    /// `Name,x,y,z;…` keyed by name; a malformed entry costs only itself.
     #[test]
     fn reads_the_teleport_list_by_name() {
         let general = PropertiesParser::from_content("General.ini", "");

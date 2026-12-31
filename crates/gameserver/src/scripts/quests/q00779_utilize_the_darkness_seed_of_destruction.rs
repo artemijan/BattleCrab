@@ -1,9 +1,3 @@
-//! Utilize the Darkness - Seed of Destruction (779) — port of
-//! `dist/game/data/scripts/quests/Q00779_UtilizeTheDarknessSeedOfDestruction/`:
-//! 50 to 500 totems off the seed's garrison for Sergeant Allenos, between 93
-//! and 97, daily. F176 on the start button, and F235 on the reward's, which
-//! ended the quest for the day, unpaid, before it was done.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::LevelIn,
@@ -20,7 +14,6 @@ const ENOUGH: i64 = 50;
 const MOST: i64 = 500;
 const TOTEMS_A_CHARM: i64 = 5;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(LevelIn(LEVELS), "32526-00.htm")];
 
 const KILL_NPCS: &[i32] = &[
@@ -28,7 +21,6 @@ const KILL_NPCS: &[i32] = &[
     22551, 22552,
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, DONE_FOR_TODAY),
     (ANY, Created, "32526-01.htm"),

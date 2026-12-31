@@ -1,8 +1,3 @@
-//! `AbsorbDamage` and `CheatDeath`, from the Essence branch.
-//!
-//! Blessing Barrier (11621) soaks hits from a `DIFF` pool until it is spent;
-//! Shillien Protection (19212) turns one death blow into full pools.
-
 use super::*;
 use crate::game_loop::combat::DamageHit;
 use data::model::components::stats::PlayerVitals;
@@ -21,7 +16,6 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `hp` of 5000, and no CP to soak a hit first.
 fn set_hp_without_cp(world: &mut World, hp: f64) {
     let v = world.vitals_mut(PLAYER);
     (v.max_hp, v.cur_hp) = (5000, hp);
@@ -36,12 +30,10 @@ fn buffed(world: &World, id: i32) -> bool {
     crate::game_loop::skills::abnormal::has_buff(world, PLAYER, id)
 }
 
-/// The monster's blow.
 fn mob_hits(world: &mut World, damage: f64, hit: DamageHit) {
     combat::apply_physical_damage(world, MOB, PLAYER, damage, hit);
 }
 
-/// A buff that carries just `effect`, as the client's two named above do.
 fn listener_buff(world: &mut World, id: i32, effect: SkillEffect) -> Skill {
     let s = Skill {
         id,
@@ -57,7 +49,6 @@ fn listener_buff(world: &mut World, id: i32, effect: SkillEffect) -> Skill {
     s
 }
 
-/// Blessing Barrier with a pool of 50, so two hits spend it.
 fn barrier(world: &mut World) -> Skill {
     let effect = SkillEffect::AbsorbDamage {
         damage: 50.0,
@@ -66,8 +57,6 @@ fn barrier(world: &mut World) -> Skill {
     listener_buff(world, BARRIER, effect)
 }
 
-/// A `DIFF` shield soaks hits until its pool is spent; the hit that empties
-/// it lands the rest and the buff ends.
 #[test]
 fn the_barrier_soaks_until_its_pool_runs_out() {
     let (mut world, _rx) = world();
@@ -79,13 +68,11 @@ fn the_barrier_soaks_until_its_pool_runs_out() {
     assert_eq!(hp(&world, PLAYER), 3000.0);
     assert!(buffed(&world, BARRIER));
 
-    // The buff's exit recomputes the max pools ahead of the 10 that lands.
     mob_hits(&mut world, 30.0, DamageHit::default());
     assert!(!buffed(&world, BARRIER));
     assert_eq!(hp(&world, PLAYER), max_hp(&world).min(3000.0) - 10.0);
 }
 
-/// "DOT effects are not taken into account": a tick goes straight through.
 #[test]
 fn a_dot_tick_passes_the_barrier() {
     let (mut world, _rx) = world();
@@ -104,8 +91,6 @@ fn a_dot_tick_passes_the_barrier() {
     assert!(buffed(&world, BARRIER));
 }
 
-/// Shillien Protection: the death blow leaves the bearer at full HP and MP and
-/// the buff goes; the next lethal blow kills.
 #[test]
 fn shillien_protection_cheats_one_death() {
     let (mut world, _rx) = world();
@@ -137,10 +122,6 @@ fn shillien_protection_cheats_one_death() {
     assert!(world.vitals(PLAYER).dead);
 }
 
-/// Round 8 (J): the percent legs are a share of the recoverable pool. Java's
-/// `_hpPercent / 100` is int division, so the Phoenix Cubic's 70 % (10042)
-/// left its owner at 0 HP, MP and CP; the port gives the 70 % Java means.
-/// `removed = false` keeps the buff, so its exit does not recompute the pools.
 #[test]
 fn a_partial_cheat_death_restores_its_share() {
     let (mut world, _rx) = world();

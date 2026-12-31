@@ -1,6 +1,3 @@
-//! The outposts, the Sel Mahum camps, the wild areas, Nerva's prisons and the
-//! small scenes. F256.
-
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::npc_id_of;
@@ -47,7 +44,6 @@ fn the_outposts_serve_their_allies() {
     }
 }
 
-/// The camps of the training grounds, with a few of those who live there.
 fn camp(world: &mut World, name: &str) -> Vec<i32> {
     let spawn = world
         .data
@@ -134,8 +130,6 @@ fn dinner_is_served_at_the_campfire() {
     assert_eq!(ground_items_of(&world, 15492).len(), 1, "too late");
 }
 
-/// F271: an attacked cook feeds the attacker porridge, turns invulnerable
-/// after a minute and fights back after three.
 #[test]
 fn a_cook_under_attack_serves_porridge() {
     let (mut world, mut rx) = unhurt_world(85);
@@ -243,18 +237,14 @@ fn the_treasure_of_the_silent_valley() {
     assert!(is_dead(&world, captain));
 }
 
-/// A lizardman's death gives by one roll of a hundred: at the very least
-/// nothing, at best everything at once.
 #[test]
 fn the_lizardmens_plain_is_generous() {
     const GIFTS: [i32; 8] = [6631, 6633, 6635, 6636, 6638, 6639, 6640, 6674];
-    // First the guard's 1 in 1000, which does not come here; then the luck.
     let unlucky = vec![43; 20];
     let mut lucky = vec![0; 20];
     lucky[0] = 1;
     for (rolls, given) in [
         (unlucky, vec![]),
-        // Power, speed and criticals, the third aura, and the range.
         (lucky, vec![6631, 6633, 6635, 6640, 6674]),
     ] {
         let (mut world, _rx) = ti_world(85);
@@ -287,13 +277,11 @@ fn the_frog_and_the_mushroom_burst() {
     assert!(stunned > 4, "all around it: {stunned}");
 }
 
-/// A Tanta guard comes on the very spot of the lizardman, not beside it.
 #[test]
 fn the_tanta_guard_comes_on_the_spot() {
     let (mut world, _rx) = unhurt_world(85);
     let scout = npc_here(&mut world, 22768);
     let at = pos_of(&world, scout).unwrap();
-    // The guard's 1 in 1000, then no gift at all.
     world.force_rolls([0, 99]);
     notify_kill(&mut world, PLAYER, scout, 22768, false);
     world.clear_forced_rolls();
@@ -338,8 +326,6 @@ fn a_struck_statue_of_the_orbis_temple_takes_up_its_weapon() {
     assert_eq!(rhand(&world), Some(17372));
 }
 
-/// The dead of the cemetery speak at a blow in five, and a magician's death
-/// brings six raiders five times in a hundred.
 #[test]
 fn the_cemetery_speaks_and_calls_its_raiders() {
     const KNIGHT: i32 = 23290;
@@ -364,7 +350,6 @@ fn the_cemetery_speaks_and_calls_its_raiders() {
     }
 }
 
-/// His button at another NPC neither pays nor takes that NPC away.
 #[test]
 fn kaysens_button_does_nothing_at_another_npc() {
     let (mut world, _rx) = unhurt_world(95);
@@ -442,8 +427,6 @@ fn the_scene_at_the_altar_plays_to_its_end() {
     }
 }
 
-/// The Altar of Souls: each boss for its stone, one at a time, appearing as
-/// one summoned.
 #[test]
 fn the_altar_of_souls_calls_one_of_each() {
     let (mut world, mut rx) = unhurt_world(95);

@@ -1,5 +1,3 @@
-//! Who stands in a fortress, its doors and the flag on its pole.
-
 use super::{FortTimer, announce, schedule};
 use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::object_name;
@@ -12,13 +10,9 @@ use data::model::siege::SiegeSpawn;
 use data::model::static_object::StaticObj;
 use network::server_packets::{self, sm_ids};
 
-/// `spawnDat.setRespawnDelay(60)` of everybody but the garrison.
 const RESPAWN_SECS: i32 = 60;
-/// How long the envoys wait for an answer.
 const ENVOY_STAY_MS: i64 = 3_600_000;
-/// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
-/// `ScheduleTalkTask`, in ticks.
 const COMMANDER_PAUSE_TICKS: u64 = 100;
 
 mod npc_strings {
@@ -31,8 +25,7 @@ mod npc_strings {
     pub const I_FEEL_SO_MUCH_GRIEF: i32 = 1_300_020;
 }
 
-/// `Spawn.doSpawn`, or with `reuse` `Spawn.respawnNpc(oldNpc)`: the decayed
-/// NPC comes back under its own object id.
+/// With `reuse` the decayed NPC comes back under its own object id.
 fn spawn(
     world: &mut World,
     fort_id: i32,
@@ -80,7 +73,6 @@ fn spawn(
     introduce_npc(world, oid);
 }
 
-/// Every spawn of `spawns` gets an NPC that comes back after a minute.
 fn spawn_all(
     world: &mut World,
     fort_id: i32,
@@ -96,17 +88,14 @@ fn spawn_all(
     }
 }
 
-/// `Fort.initNpcs`.
 pub(super) fn spawn_residents(world: &mut World, fort_id: i32) {
     spawn_all(world, fort_id, FortRole::Resident, |s| &s.residents);
 }
 
-/// `Fort.spawnNpcCommanders`.
 pub(super) fn spawn_npc_commanders(world: &mut World, fort_id: i32) {
     spawn_all(world, fort_id, FortRole::NpcCommander, |s| &s.commanders);
 }
 
-/// `Fort.spawnSuspiciousMerchant`.
 pub(super) fn spawn_merchant(world: &mut World, fort_id: i32) {
     if is_under_siege(world, fort_id) {
         return;
@@ -117,10 +106,8 @@ pub(super) fn spawn_merchant(world: &mut World, fort_id: i32) {
     spawn_all(world, fort_id, FortRole::Merchant, |s| &s.merchants);
 }
 
-/// `Fort.spawnSpecialEnvoys` with `CastleAmbassador.onSpawn`: a castle without
-/// a lord sends nobody. While the owner has not answered, such a castle is
-/// asked again every minute (Java's respawn); F260: an envoy who was answered
-/// does not come back.
+/// A castle without a lord sends nobody and is asked again every minute; an
+/// envoy who was answered does not come back.
 pub(super) fn spawn_envoys(world: &mut World, fort_id: i32) {
     let Some(envoys) = world.forts.get(&fort_id).map(|f| f.spawns.envoys.clone()) else {
         return;
@@ -154,7 +141,6 @@ pub(super) fn spawn_envoys(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `CastleAmbassador`: the envoys leave three seconds after the answer.
 pub(super) fn dismiss_envoys(world: &mut World, fort_id: i32) {
     let Some(fort) = world.forts.get_mut(&fort_id) else {
         return;
@@ -164,7 +150,6 @@ pub(super) fn dismiss_envoys(world: &mut World, fort_id: i32) {
     schedule(world, fort_id, 3000, FortTimer::EnvoysLeave { seq });
 }
 
-/// `FortSiege.spawnCommanders`: they do not come back by themselves.
 pub(super) fn spawn_commanders(world: &mut World, fort_id: i32) {
     let Some(name) = world.forts.get(&fort_id).map(|f| f.name.clone()) else {
         return;
@@ -174,7 +159,6 @@ pub(super) fn spawn_commanders(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `FortSiege.spawnSiegeGuard`.
 pub(super) fn spawn_guards(world: &mut World, fort_id: i32) {
     let Some(guards) = world.forts.get(&fort_id).map(|f| f.spawns.guards.clone()) else {
         return;
@@ -191,7 +175,6 @@ pub(super) fn spawn_guards(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `FortSiege.unspawnSiegeGuard`: each drops where it stands.
 pub(super) fn kill_guards(world: &mut World, fort_id: i32) {
     let guards = world
         .forts
@@ -202,7 +185,6 @@ pub(super) fn kill_guards(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `stopRespawn()` + `getLastSpawn().deleteMe()` of those `wanted` accepts.
 pub(super) fn despawn(world: &mut World, fort_id: i32, wanted: impl Fn(FortRole) -> bool) {
     let Some(fort) = world.forts.get_mut(&fort_id) else {
         return;
@@ -215,7 +197,6 @@ pub(super) fn despawn(world: &mut World, fort_id: i32, wanted: impl Fn(FortRole)
     despawn_npcs(world, gone);
 }
 
-/// `Spawn.decreaseCount`, as the corpse goes.
 pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
     let Some(npc) = world.objects.get_component::<FortNpc>(&npc_oid).copied() else {
         return;
@@ -236,8 +217,6 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `RespawnTaskManager` → `Spawn.respawnNpc(oldNpc)`: the decayed NPC
-/// `object_id` comes back under its own id.
 pub(crate) fn respawn(world: &mut World, npc: FortNpc, object_id: i32) {
     let siege = is_under_siege(world, npc.fort_id);
     let wanted = match npc.role {
@@ -270,7 +249,6 @@ fn commander(world: &World, npc_oid: i32) -> Option<(FortNpc, i32)> {
     }
 }
 
-/// `FortCommander.addDamage`: a shout, then ten seconds of silence.
 pub(crate) fn commander_was_hit(world: &mut World, npc_oid: i32, attacker_oid: i32) {
     let Some((npc, number)) = commander(world, npc_oid) else {
         return;
@@ -310,8 +288,6 @@ pub(crate) fn commander_was_hit(world: &mut World, npc_oid: i32, attacker_oid: i
     }
 }
 
-/// `FortCommander.doDie` → `FortSiege.killedCommander`: one barracks taken, or
-/// all of them.
 pub(crate) fn killed_commander(world: &mut World, npc_oid: i32) {
     let Some((npc, number)) = commander(world, npc_oid) else {
         return;
@@ -361,7 +337,6 @@ pub(crate) fn killed_commander(world: &mut World, npc_oid: i32) {
     announce(world, fort_id, sm_ids::THE_BARRACKS_HAVE_BEEN_SEIZED, &[]);
 }
 
-/// `Fort.getDoors()`.
 fn door_oids(world: &World, fort_id: i32) -> Vec<i32> {
     world
         .door_regions
@@ -377,7 +352,6 @@ fn door_oids(world: &World, fort_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// `Fort.resetDoors`: shut and whole, with what the owner added.
 pub(crate) fn reset_doors(world: &mut World, fort_id: i32) {
     for oid in door_oids(world, fort_id) {
         let Some(door_id) = world.objects.get_component::<Door>(&oid).map(|d| d.door_id) else {
@@ -393,7 +367,6 @@ pub(crate) fn reset_doors(world: &mut World, fort_id: i32) {
             .objects
             .get_component_mut::<Door>(&oid)
             .is_some_and(|d| std::mem::replace(&mut d.current_hp, full) != full);
-        // `doRevive`: a gate broken in the siege blocks again.
         world.geo.doors.set_dead(door_id, false);
         if world.geo.doors.is_open(door_id) {
             doors::close_door(world, oid);
@@ -403,7 +376,6 @@ pub(crate) fn reset_doors(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `Fort.openCloseDoor(player, doorId, open)`: the owner clan, its own doors.
 pub(crate) fn open_close_door(
     world: &mut World,
     player_oid: i32,
@@ -428,9 +400,8 @@ pub(crate) fn open_close_door(
     }
 }
 
-/// `Fort.loadFlagPoles`: the static object of kind 3 named after the fortress.
+/// The static object of kind 3 named after the fortress.
 pub(crate) fn flagpole(world: &World, fort_id: i32) -> Option<i32> {
-    /// `StaticObject.getType()` of a flagpole.
     const FLAGPOLE: i32 = 3;
     let name = &world.forts.get(&fort_id)?.name;
     let pole = world
@@ -447,7 +418,6 @@ pub(crate) fn flagpole(world: &World, fort_id: i32) -> Option<i32> {
         .find(|oid| world.comp_is::<StaticObj>(*oid, |s| s.static_id == pole.id))
 }
 
-/// `Fort.setVisibleFlag` → `StaticObject.setMeshIndex`.
 pub(crate) fn set_flag_visible(world: &mut World, fort_id: i32, raised: bool) {
     let Some(pole) = flagpole(world, fort_id) else {
         return;
@@ -464,7 +434,6 @@ pub(crate) fn set_flag_visible(world: &mut World, fort_id: i32, raised: bool) {
     crate::game_loop::net::broadcast::broadcast_from(world, pole, &pkt);
 }
 
-/// Whether the owner still has to answer the envoys.
 pub(super) fn undecided(world: &World, fort_id: i32) -> bool {
     world
         .forts

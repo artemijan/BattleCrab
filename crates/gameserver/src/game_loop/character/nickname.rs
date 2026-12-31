@@ -1,6 +1,3 @@
-//! `RequestChangeNicknameColor` (the `NicknameColor` items) and
-//! `RequestResetNickname`: a player's title and its color.
-
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::net::broadcast;
@@ -10,25 +7,21 @@ use data::model::Player;
 use data::model::inventory::Inventory;
 use network::server_packets;
 
-/// The dialog's ten colors, by the index the client sends.
 const COLORS: [i32; 10] = [
-    0x0093_93FF, // Pink
-    0x007C_49FC, // Rose Pink
-    0x0097_F8FC, // Lemon Yellow
-    0x00FA_9AEE, // Lilac
-    0x00FF_5D93, // Cobalt Violet
-    0x0000_FCA0, // Mint Green
-    0x00A0_A601, // Peacock Green
-    0x0078_98AF, // Yellow Ochre
-    0x0048_6295, // Chocolate
-    0x0099_9999, // Silver
+    0x0093_93FF,
+    0x007C_49FC,
+    0x0097_F8FC,
+    0x00FA_9AEE,
+    0x00FF_5D93,
+    0x0000_FCA0,
+    0x00A0_A601,
+    0x0078_98AF,
+    0x0048_6295,
+    0x0099_9999,
 ];
 
-/// What `RequestResetNickname` sets the color back to.
 const RESET_COLOR: i32 = 0x00FF_FF77;
 
-/// `RequestChangeNicknameColor`: one `NicknameColor` item buys a title and
-/// one of [`COLORS`].
 pub(crate) fn handle_request_change_nickname_color(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (color, title, item_id))) =
         player_and_fields::<(i32, String, i32)>(world, client_id, body)
@@ -61,8 +54,6 @@ pub(crate) fn handle_request_change_nickname_color(world: &mut World, client_id:
     broadcast_user_info(world, player);
 }
 
-/// `RequestResetNickname`: no title, the reset color, then
-/// `broadcastTitleInfo` (`UserInfo` + `NicknameChanged`).
 pub(crate) fn handle_request_reset_nickname(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;

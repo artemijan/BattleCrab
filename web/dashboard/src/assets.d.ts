@@ -1,6 +1,4 @@
-// TS 7 (TS2882) requires even side-effect imports of non-TS files to resolve
-// to *something*. The bundler handles these at build time; this tells the
-// type-checker they exist.
+// TS 7 (TS2882) requires even side-effect imports of non-TS files to resolve.
 declare module "*.css";
 declare module "*.svg" {
   const url: string;
@@ -22,8 +20,7 @@ declare module "*.jpg" {
   const url: string;
   export default url;
 }
-// JSON is imported `with { type: "file" }` (a URL to fetch lazily), never
-// inlined — see ItemIcon.tsx, whose atlas map is far too big to bundle.
+// For imports `with { type: "file" }`, see ItemIcon.tsx.
 declare module "*.json" {
   const url: string;
   export default url;

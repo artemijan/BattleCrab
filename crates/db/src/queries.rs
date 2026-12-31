@@ -1,6 +1,3 @@
-//! The `load_*` readers and the handful of writers they sit beside — the
-//! only place that speaks sea-orm. Split by the same domains as `commands`.
-
 pub(super) mod account;
 pub(super) mod character_load;
 pub(super) mod character_store;
@@ -27,13 +24,10 @@ use entities::sea_orm::{
 type PrimaryKey<A> = <<A as ActiveModelTrait>::Entity as EntityTrait>::PrimaryKey;
 type Column<A> = <<A as ActiveModelTrait>::Entity as EntityTrait>::Column;
 
-/// `characters.createDate` is a `date` column SQLite fills with `date('now')`;
-/// the entity carries it as text, so the value is formatted here.
 pub(super) fn today() -> String {
     commons::util::format_date(now_millis())
 }
 
-/// The rows `query` finds, each through `map`.
 pub(crate) async fn load<E: EntityTrait, R, C: FromIterator<R>>(
     db: &DatabaseConnection,
     query: Select<E>,
@@ -42,8 +36,6 @@ pub(crate) async fn load<E: EntityTrait, R, C: FromIterator<R>>(
     Ok(query.all(db).await?.into_iter().map(map).collect())
 }
 
-/// [`load`], empty when the table cannot be read (a minimal schema may lack
-/// it).
 pub(crate) async fn load_or_empty<E: EntityTrait, R, C: FromIterator<R> + Default>(
     db: &DatabaseConnection,
     query: Select<E>,
@@ -52,8 +44,6 @@ pub(crate) async fn load_or_empty<E: EntityTrait, R, C: FromIterator<R> + Defaul
     load(db, query, map).await.unwrap_or_default()
 }
 
-/// Inserts `row`, a `Model` or, when some columns keep their defaults, an
-/// `ActiveModel`.
 pub(crate) async fn insert<A: ActiveModelTrait>(
     c: &impl ConnectionTrait,
     row: impl IntoActiveModel<A>,
@@ -62,7 +52,6 @@ pub(crate) async fn insert<A: ActiveModelTrait>(
     insert.exec(c).await.map(drop)
 }
 
-/// Inserts `row`, or writes its values over the row that has its primary key.
 /// Columns that `row` leaves unset keep what they hold.
 pub(crate) async fn upsert<A: ActiveModelTrait>(
     c: &impl ConnectionTrait,
@@ -79,7 +68,6 @@ pub(crate) async fn upsert<A: ActiveModelTrait>(
     insert.exec(c).await.map(drop)
 }
 
-/// Inserts those of `rows` whose primary key is not taken yet.
 pub(crate) async fn insert_new<A: ActiveModelTrait>(
     c: &impl ConnectionTrait,
     rows: impl IntoIterator<Item = A>,
@@ -92,11 +80,8 @@ pub(crate) async fn insert_new<A: ActiveModelTrait>(
     insert.exec_without_returning(c).await.map(drop)
 }
 
-/// `UPDATE … SET cols WHERE` all of `conds`. One statement however many
-/// columns: a statement per column would make a half-applied write visible.
-///
-/// The row is not read first: the game thread holds the authoritative values,
-/// so that would be a round trip to learn what is about to be overwritten.
+/// One statement for all columns: separate statements would make a half-applied
+/// write visible.
 pub(crate) async fn update<E: EntityTrait>(
     c: &impl ConnectionTrait,
     cols: impl IntoIterator<Item = (E::Column, Expr)>,
@@ -112,7 +97,6 @@ pub(crate) async fn update<E: EntityTrait>(
     update.exec(c).await.map(drop)
 }
 
-/// [`update`] on the row of a table with a one-column key.
 pub(crate) async fn update_by_id<E: EntityTrait>(
     c: &impl ConnectionTrait,
     id: i32,
@@ -122,7 +106,6 @@ pub(crate) async fn update_by_id<E: EntityTrait>(
     update::<E>(c, cols, key).await
 }
 
-/// `DELETE … WHERE` all of `conds`.
 pub(crate) async fn delete<E: EntityTrait>(
     c: &impl ConnectionTrait,
     conds: impl IntoIterator<Item = Expr>,
@@ -134,18 +117,11 @@ pub(crate) async fn delete<E: EntityTrait>(
     delete.exec(c).await.map(drop)
 }
 
-/// Logs a failed fire-and-forget write, the way the old `exec` helper did.
-///
-/// The DB thread must not stop for one bad statement: the game thread has
-/// already applied the change in memory and is not waiting for a reply.
 pub(crate) fn warn_err<T>(res: Result<T, DbErr>) {
     if let Err(e) = res {
         crate::health::write_failed("query", &e);
     }
 }
-/// One `items` row as every container flush writes it (player inventory, clan
-/// warehouse, offline warehouse, mail attachments). `loc_override` replaces the
-/// row's own `(loc, loc_data)` for containers that store a fixed location.
 pub(crate) fn item_row_model(
     owner_id: i32,
     it: &ItemRow,
@@ -171,29 +147,20 @@ pub(crate) fn item_row_model(
     }
 }
 
-/// The `items` rows a character's own containers hold: every location but
-/// `MAIL` (a sent letter's attachments, still under the sender) and
-/// `COMMISSION` (a listing). The character load reads exactly these and the
-/// character save replaces exactly these; the other two belong to the mail
-/// and the auction house.
+/// Every location but `MAIL` and `COMMISSION`: the character load reads exactly
+/// these rows and the save replaces exactly these.
 pub(crate) fn character_item_rows() -> Condition {
     Condition::any()
         .add(entity::items::Column::Loc.is_null())
         .add(entity::items::Column::Loc.is_not_in(["MAIL", "COMMISSION"]))
 }
 
-/// The per-object rows that ride with an item wherever it is stored (Java
-/// writes them against the object id whatever the container): its
-/// augmentation, soul crystal options, elemental attributes and appearance.
-/// Each container's store replaces them for the items it writes.
 pub(crate) async fn store_item_extras(
     c: &impl ConnectionTrait,
     items: &[ItemRow],
 ) -> Result<(), DbErr> {
     use entity::{item_elementals, item_special_abilities, item_variables, item_variations};
     let ids = || items.iter().map(|it| it.object_id);
-    // Augmentations, keyed to the item rows just written (the old statement
-    // sub-selected the same set).
     delete::<item_variations::Entity>(c, [item_variations::Column::ItemId.is_in(ids())]).await?;
     for it in items
         .iter()
@@ -208,7 +175,6 @@ pub(crate) async fn store_item_extras(
         insert(c, row).await?;
     }
 
-    // Soul crystal options, the same way (Java `Item.updateSpecialAbilities`).
     let abilities = item_special_abilities::Column::ObjectId.is_in(ids());
     delete::<item_special_abilities::Entity>(c, [abilities]).await?;
     for it in items {
@@ -223,7 +189,6 @@ pub(crate) async fn store_item_extras(
         }
     }
 
-    // Elemental attributes, the same way (Java `Item.updateItemElementals`).
     delete::<item_elementals::Entity>(c, [item_elementals::Column::ItemId.is_in(ids())]).await?;
     for it in items {
         for (element, elem_value) in it.attributes.iter() {
@@ -236,8 +201,6 @@ pub(crate) async fn store_item_extras(
         }
     }
 
-    // Appearance variables (Java `ItemVariables.storeMe`), the three this
-    // port keeps; a zero value is not written, which reads back the same.
     let ours = [
         item_variables::Column::Id.is_in(ids()),
         item_variables::Column::Var.is_in([
@@ -268,13 +231,8 @@ pub(crate) async fn store_item_extras(
     Ok(())
 }
 
-/// An item's `item_special_abilities` rows as `option_id → (type, position)`.
-///
-/// Java writes the slots in order — regular 0, regular 1, special 0 — each as
-/// an `INSERT … ON DUPLICATE KEY UPDATE` on the `(objectId, optionId)` key. So
-/// an option sitting in two slots at once is one row, and the slot written
-/// last owns it: after a relog the item carries that option once. Filing into
-/// a map keyed by the option id in the same order gives the same rows.
+/// Keyed by option id: an option in two slots is one row, and the slot written
+/// last owns it.
 fn ensoul_rows(it: &ItemRow) -> std::collections::BTreeMap<i32, (i32, i32)> {
     let mut rows = std::collections::BTreeMap::new();
     for (position, &option_id) in it.ensoul_options.iter().enumerate() {

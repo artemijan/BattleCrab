@@ -1,12 +1,3 @@
-//! Crystal Caverns: the Emerald Square (instance template 163) — port of
-//! `dist/game/data/scripts/instances/CrystalCaverns/CrystalCavernsEmeraldSquare.java`.
-//! Nine Water Cannons, one after another, each with more and more to guard it
-//! the longer it stands; behind the last two, a pair of Veridans.
-//!
-//! F248: a Stronghold Fragment does no damage, and so never counted as the
-//! blow that sets a cannon off. The plain Veridan did not shut the gate when
-//! struck. (No NPC and no drop gives the fragment, 17606.)
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::areas::parnassus::crystal_caverns::{
     self as caverns, ENTRANCE, MIDDLE_CENTER,
@@ -16,7 +7,6 @@ use commons::number::ToNumber;
 const VERIDAN: [i32; 4] = [25796, 26107, 26106, 26105];
 const WATER_CANNON: i32 = 19008;
 const WATER_CANNON_SKILL: i32 = 19009;
-/// Protector, intruder and attacker: they go with their cannon.
 const GARRISON: [i32; 3] = [23012, 23010, 23011];
 
 const DESTROY_SKILL: i32 = 12003;
@@ -36,10 +26,8 @@ const DESTROYED_BY_SKILL: &str = "IS_DESTROY_ACTIVATED";
 const SUPPORT: &str = "SUPPORT_VALUE";
 const OPEN_TO_ATTACK: &str = "PREVIOUS_BASE_DESTROYED";
 
-/// Creatures regenerate every three seconds.
 const REGEN_MS: u64 = 3000;
 
-/// The cannons that stand bare once cannon `base` is gone.
 fn next_bases(base: i32) -> &'static [i32] {
     match base {
         1 => &[2],
@@ -107,7 +95,6 @@ fn cannon_falls(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for EmeraldSquare {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -152,7 +139,6 @@ impl QuestScript for EmeraldSquare {
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, _first_enter: bool) {
         if ctx.instance_param(instance_id, "armed") == 0 {
             ctx.set_instance_param(instance_id, "armed", 1);
-            // `onSpawn`.
             for cannon in ctx.instance_alive_npcs(instance_id, WATER_CANNON) {
                 let base = base_of(ctx, cannon);
                 if base != 1 {
@@ -178,7 +164,6 @@ impl QuestScript for EmeraldSquare {
             return;
         }
         match event {
-            // `addFixedValue(REGENERATE_HP_RATE, base * 1000)`.
             "HP_REGEN_TIMER" => {
                 let base = match base_of(ctx, npc) {
                     6 => 5,
@@ -210,7 +195,6 @@ impl QuestScript for EmeraldSquare {
                 let Some(at) = ctx.npc_location(npc) else {
                     return;
                 };
-                // `addSpawn(…, randomOffset = true, …)`: 50 to 100 off on each axis.
                 if let Some(jet) = ctx.add_spawn(WATER_CANNON_SKILL, at, true, 0, world)
                     && !ctx.npc_do_cast(jet, jet, WATER_CANNON_ATTACK)
                 {
@@ -218,8 +202,8 @@ impl QuestScript for EmeraldSquare {
                 }
             }
             "SUICIDE_TIMER" => {
-                // A death without a killer raises no `onKill`, so in Java the
-                // chain of cannons stopped here (F248).
+                // A death without a killer raises no `on_kill`, so the chain of
+                // cannons is continued here.
                 ctx.npc_do_die(npc, 0);
                 cannon_falls(ctx, world);
             }

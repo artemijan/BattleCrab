@@ -1,6 +1,3 @@
-//! Toggles and stances: the skill attached to a stance, a toggle replaced by a
-//! grant, and a passive carrier whose conditions fail.
-
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
@@ -27,9 +24,6 @@ fn stat_skill(id: i32, level: i32, operate_type: OperateType) -> Skill {
     }
 }
 
-/// `Skill.getAttachedSkill`: with a toggle of its group up, a click casts the
-/// skill attached to that toggle, at the clicked level or the attached skill's
-/// highest; with none up, or one the list doesn't name, the clicked skill.
 #[test]
 fn a_stance_casts_the_skill_attached_to_it() {
     const SPIKE: i32 = 92_310;
@@ -83,8 +77,6 @@ fn a_stance_casts_the_skill_attached_to_it() {
     assert_eq!(cast_under(Some(UNLISTED_STANCE)), Some((SPIKE, 3)));
 }
 
-/// `giveAvailableSkills` stops a running toggle the grant replaces, but not a
-/// necessary one.
 #[test]
 fn a_granted_toggle_level_stops_the_running_one() {
     let (mut world, ..) = combat_test_world();
@@ -108,9 +100,6 @@ fn a_granted_toggle_level_stops_the_running_one() {
     assert!(has_buff(&world, PLAYER, 9874));
 }
 
-/// A passive whose `<passiveConditions>` fail is not a started carrier. J,
-/// fixed: Java's `EffectList.addPassive` checks nothing, so its triggers
-/// would listen anyway. This one wants HP at 30 % or less.
 #[test]
 fn a_passive_with_failing_conditions_is_not_started() {
     use data::model::skill::condition::SkillCondition;

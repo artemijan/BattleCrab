@@ -1,13 +1,9 @@
-//! `AutoAttackDamageBonus`, `CallRandomSkill`, `CheapShot` and
-//! `HairAccessorySet`, from the Essence branch.
-
 use super::*;
 use data::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
 use data::model::formulas::physical::CritDamage;
 
 const PLAYER: i32 = 3001;
 
-/// `AUTO_ATTACK_DAMAGE_BONUS` is the swing's last multiplier.
 #[test]
 fn auto_attack_damage_bonus_multiplies_the_swing() {
     let hit = |bonus| {
@@ -30,7 +26,6 @@ fn auto_attack_damage_bonus_multiplies_the_swing() {
     assert_eq!(hit(5.0), hit(1.0) * 5.0);
 }
 
-/// Silent Mind is a passive: knowing it makes shots free.
 #[test]
 fn silent_mind_makes_shots_free() {
     let (mut world, ..) = combat_test_world();
@@ -41,7 +36,6 @@ fn silent_mind_makes_shots_free() {
     assert!(effects::is_cheap_shot(&world, PLAYER));
 }
 
-/// Change Hair Accessory flips the variable, shown by default, and says so.
 #[test]
 fn hair_accessory_set_toggles_the_look() {
     let (mut world, ..) = combat_test_world();

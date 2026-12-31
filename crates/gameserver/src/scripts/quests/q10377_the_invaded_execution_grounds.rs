@@ -1,12 +1,3 @@
-//! The Invaded Execution Grounds (10377) — port of
-//! `dist/game/data/scripts/quests/Q10377_TheInvadedExecutionGrounds/`:
-//! Sylvain, Harlan and Roderik send the player to the three tombstones of the
-//! Guillotine Fortress.
-//!
-//! F176 on the start button. F222: the buttons set the quest back at any
-//! step, the tombstones showed nothing, not even their own page, and Sylvain
-//! thanked an adventurer without a name.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, NO_QUEST, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -16,7 +7,6 @@ const SYLVAIN: i32 = 30070;
 const HARLAN: i32 = 30074;
 const RODERIK: i32 = 30631;
 const ENDRIGO: i32 = 30632;
-/// Guillotine's has no page of its own.
 const GUILLOTINES_TOMBSTONE: i32 = 33717;
 const HOUPONS_TOMBSTONE: i32 = 33718;
 const CROOKS_TOMBSTONE: i32 = 33719;
@@ -26,7 +16,6 @@ const ENDRIGOS_REPORT: i32 = 34973;
 const MIN_LEVEL: i32 = 95;
 const THANK_YOU_FOR_SENDING_US_S1: i32 = 537_755;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
 
 pub struct Q10377TheInvadedExecutionGrounds;

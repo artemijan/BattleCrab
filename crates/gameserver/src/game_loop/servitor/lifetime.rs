@@ -1,6 +1,3 @@
-//! Servitor visibility and lifetime: the `SummonInfo` broadcast, the 5 s
-//! life tick with its consume cost, and owner-logout cleanup.
-
 use super::LEASH_DISTANCE;
 use super::LIFE_TICK_SECS;
 use super::sync_pet_row;
@@ -16,11 +13,6 @@ use crate::game_loop::time::TICKS_PER_SECOND;
 
 use crate::game_loop::world::World;
 use network::server_packets;
-/// `SummonInfo` (a pet: `ExPetInfo`) to every nearby player except the owner
-/// (who has the `PetInfo` view) — Java's `Summon.broadcastNpcInfo`, one packet
-/// per viewer. `summoned` is the spawn broadcast (`onSpawn`'s
-/// `updateAndBroadcastStatus(0)` with the summon animation still on); any
-/// other call is a status update (`value` 1).
 pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summoned: bool) {
     use data::model::components::space::RegionCell;
     let world: &World = world;
@@ -41,7 +33,7 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
         };
         let viewer = session.player_object_id();
         if viewer == link.owner_object_id {
-            continue; // the owner has the PetInfo view
+            continue;
         }
         let Some(vr) = world.objects.get_component::<RegionCell>(&viewer) else {
             continue;
@@ -55,10 +47,6 @@ pub(crate) fn broadcast_summon_info(world: &mut World, servitor_oid: i32, summon
     }
 }
 
-/// `new SummonInfo(summon, viewer, value)` (a pet: `ExPetInfo`): the summon
-/// as `viewer` sees it — attackability and the relation are the viewer's, the
-/// reputation, pvp flag, team and pledge the owner's. `None` for a summon
-/// whose components are gone.
 pub(crate) fn summon_info_packet(
     world: &World,
     servitor_oid: i32,
@@ -89,7 +77,6 @@ pub(crate) fn summon_info_packet(
     let is_pet = world
         .objects
         .has_component::<components::summons::PetOf>(&servitor_oid);
-    // `Pet.getWeapon()` / `getArmor()`: the pet's worn right hand and chest.
     let (weapon, armor) = if is_pet {
         world
             .objects
@@ -104,8 +91,6 @@ pub(crate) fn summon_info_packet(
     } else {
         (0, 0)
     };
-    // `getOwner().getAppearance().getVisible*()`, gated on the owner having
-    // a clan at all.
     let clan = owner.filter(|p| p.clan_id != 0).map(|p| {
         let large = if p.hides_clan() {
             0
@@ -157,13 +142,6 @@ pub(crate) fn summon_info_packet(
     ))
 }
 
-/// Java `Servitor.run()` — the 5-second upkeep tick.
-///
-/// In order: lifetime countdown (expiry → "Your servitor passed away" +
-/// unsummon), the periodic upkeep item (missing → "not enough items" +
-/// unsummon), the remain-time bar, and the far-from-owner leash. Reschedules
-/// itself while the servitor lives, which is Java's `_summonLifeTask` cancelled
-/// on death/despawn.
 pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
     use network::server_packets::{SmParam, sm_ids};
     let Some(link) = world
@@ -173,25 +151,20 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
     else {
         return;
     };
-    // Dead or already gone → the chain ends (Java cancels the task).
     if helpers::is_dead(world, servitor_oid) {
         return;
     }
     let owner = link.owner_object_id;
 
-    // 1. Lifetime.
     if world.tick >= link.expires_at_tick {
         notify_owner(world, owner, sm_ids::YOUR_SERVITOR_PASSED_AWAY, &[]);
         unsummon(world, servitor_oid);
         return;
     }
 
-    // 2. Upkeep item. The period is the template's, not a constant: a siege
-    // weapon pays every 60 s where every other servitor pays every 240 s.
     let interval =
         super::consume_interval_secs(world, npc::npc_id_of(world, servitor_oid).unwrap_or(0));
     if link.consume_item_id > 0 && world.tick >= link.next_consume_tick {
-        // `destroyItemByItemId` — take the upkeep item, or fail.
         use data::model::inventory::Inventory;
         let have = world
             .objects
@@ -230,10 +203,6 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
         }
     }
 
-    // 3. The remaining-time bar — `new SetSummonRemainTime(_lifeTime,
-    // _lifeTimeRemaining)`, both in milliseconds. Java's counter has already
-    // had this run's 5 s taken off (`_lifeTimeRemaining -= usedtime` heads
-    // `run()`), so the bar reads one tick less than the time actually left.
     if link.life_time_secs > 0 {
         let counter = super::remaining_life_ms(world, &link) - LIFE_TICK_SECS.to_i32() * 1000;
         helpers::send_to_player(
@@ -246,16 +215,8 @@ pub(crate) fn handle_life_tick(world: &mut World, servitor_oid: i32) {
         );
     }
 
-    // 4. The leash — "using same task to check if owner is in visible range".
-    // A servitor left too far behind is dragged back into follow whatever it
-    // was doing, so an ordered attack can't strand it across the map.
-    //
-    // `getAI().setIntention(Intention.FOLLOW, getOwner())`: the intention
-    // only. The Hold toggle (`_startFollow`, [`SummonHold`]) is not touched,
-    // so a servitor on Hold trails its owner from here until Hold is pressed
-    // again, exactly as it does in Java.
-    //
-    // [`SummonHold`]: components::summons::SummonHold
+    // Sets the intention only: the Hold toggle is not touched, so a held
+    // servitor trails its owner until Hold is pressed again.
     if crate::game_loop::space::distance::distance_3d(world, servitor_oid, owner)
         .is_some_and(|d| d > LEASH_DISTANCE)
     {
@@ -277,14 +238,10 @@ pub(super) fn notify_owner(
     helpers::send_sm_to_player(world, owner_oid, sm, params);
 }
 
-/// The owner left the world (logout/disconnect) — their servitor goes with
-/// them. Java stores it in `CharSummonTable` for `RestoreServitorOnReconnect`;
-/// persistence is a later slice, so this just removes it.
 pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {
-    // Capture the summon's state before the entity goes away — after
-    // `unsummon` there is nothing left to read it from.
+    // Save the summon's state before `unsummon`: nothing is left to read after
+    // it.
     sync_pet_row(world, owner_oid);
-    // `Player.deleteMe`: `pet.setRestoreSummon(true)`.
     super::pet::mark_pet_for_restore(world, owner_oid);
     sync_summon_row(world, owner_oid);
     for summon in super::pet_of(world, owner_oid)

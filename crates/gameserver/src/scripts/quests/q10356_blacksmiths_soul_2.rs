@@ -1,11 +1,3 @@
-//! Blacksmith's Soul - 2 (10356) — port of
-//! `dist/game/data/scripts/quests/Q10356_BlacksmithsSoul2/`: an improved
-//! shadow ingot and a shadow weapon given up for Mammon's research, and the
-//! research weapon brought to +7, once, from 99 after part 1. F176 on the
-//! start button. F237: every shadow weapon the player owned was taken away as
-//! a quest item when the quest ended or was dropped, and the buttons worked at
-//! any step.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     NO_QUEST, StartRule,
@@ -30,13 +22,11 @@ fn research_done(ctx: &QuestCtx) -> bool {
     ctx.item_enchant_level(RESEARCH_SHADOW_WEAPON)
         .is_some_and(|level| level >= RESEARCH_ENCHANT)
 }
-/// `SHADOW_WEAPON_n`: the weapon's place in the list.
 fn weapon(event: &str) -> Option<i32> {
     let n: usize = event.strip_prefix("SHADOW_WEAPON_")?.parse().ok()?;
     SHADOW_WEAPONS.get(n.checked_sub(1)?).copied()
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Finished("Q10355_BlacksmithsSoul1"), "31126-02.htm"),
     (MinLevel(MAIN_LEVEL), NO_QUEST),

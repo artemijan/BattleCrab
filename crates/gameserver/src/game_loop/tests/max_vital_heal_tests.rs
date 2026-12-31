@@ -1,6 +1,3 @@
-//! Plain stat effects and registries: `MaxHp`/`MaxMp`/`MaxCp`'s
-//! `heal`, and the `amount` default that keeps an amount-less stat buff alive.
-
 use super::*;
 use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
@@ -10,8 +7,6 @@ use data::model::stats::{Stat, StatModifierType};
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
 
-/// A timed `MaxHp`/`MaxCp` buff built the way the parser builds a
-/// `<heal>true</heal>` carrier: the stat half plus the heal.
 fn max_vital_buff(id: i32, stat: Stat, amount: f64) -> Skill {
     Skill {
         id,
@@ -37,11 +32,8 @@ fn max_vital_buff(id: i32, stat: Stat, amount: f64) -> Skill {
     }
 }
 
-/// `MaxHp.continuousInstant`: a cast lands the buff, raises the max, then
-/// adds `max × amount / 100` of the raised max to the current HP. A buff
-/// restored with its stored time (login, servitor resummon) is
-/// `applyEffects(…, instant = false, …)`, and `isHpBlocked()` (here:
-/// invulnerable) skips the HP write: neither heals.
+/// A cast raises the max, then adds `max × amount / 100` of the raised max to
+/// current HP; a restored buff or an invulnerable target is not healed.
 #[test]
 fn a_max_hp_heal_buff_tops_up_by_a_share_of_the_raised_max() {
     let buff = max_vital_buff(9831, Stat::MaxHp, 20.0);
@@ -82,8 +74,6 @@ fn a_max_hp_heal_buff_tops_up_by_a_share_of_the_raised_max() {
     }
 }
 
-/// A negative `MaxCp` heal takes CP away (Insane Crusher's `-90` PER), floored
-/// at zero.
 #[test]
 fn a_negative_max_cp_heal_takes_cp_away() {
     use data::model::components::stats::PlayerVitals;
@@ -91,7 +81,6 @@ fn a_negative_max_cp_heal_takes_cp_away() {
     let _rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let buff = max_vital_buff(9834, Stat::MaxCp, -50.0);
     world.data.skill_data.insert_for_test(buff.clone());
-    // Above any max, so the recompute clamps it to the new (halved) one.
     world.comp_mut::<PlayerVitals>(PLAYER).cur_cp = 1e9;
 
     effects::apply_continuous_effects(&mut world, PLAYER, PLAYER, &buff, None);
@@ -99,7 +88,6 @@ fn a_negative_max_cp_heal_takes_cp_away() {
 
     let pv = world.comp::<PlayerVitals>(PLAYER);
     assert!(pv.max_cp > 0);
-    // Halved max, then half of that taken from what is left.
     let expected = (f64::from(pv.max_cp) - f64::from(pv.max_cp) * 0.5).max(0.0);
     assert!(
         (pv.cur_cp - expected).abs() < 1.0,
@@ -109,10 +97,8 @@ fn a_negative_max_cp_heal_takes_cp_away() {
     );
 }
 
-/// Single Note 19442 writes bare `<value>` rows where `<amount>` belongs.
-/// Java reads `getDouble("amount", 0)`, a zero pump, and the `TRIAD` buff
-/// lands, which is what the Triad-state skills check. The port dropped the
-/// amount-less effects and with them the whole buff.
+/// A stat effect without `<amount>` pumps 0, and its buff still lands: the
+/// Triad-state skills check for it.
 #[test]
 fn an_amount_less_stat_buff_still_lands() {
     const NOTE: i32 = 9835;

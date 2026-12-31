@@ -1,11 +1,3 @@
-//! `TersisHerald` — port of `ai/others/TersisHerald`. When Antharas, Valakas or
-//! Lindvior falls the whole world is told, and Tersi's Heralds stand in the
-//! nine towns for four hours, handing out Fall of the Dragon.
-//!
-//! F139: Java arms `TEXT_SPAM` once, so the heralds shout a single time five
-//! minutes in and never again (its `cancelQuestTimer` aims at the wrong
-//! timer list too). The port shouts every five minutes until they leave.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const HERALD: i32 = 4326;
@@ -13,32 +5,28 @@ const ANTHARAS: i32 = 29068;
 const VALAKAS: i32 = 29028;
 const LINDVIOR: i32 = 29240;
 
-/// Fall of the Dragon.
 const DRAGON_BUFF: (i32, i32) = (23312, 1);
 
 const SPAWNS: [(i32, i32, i32, i32); 9] = [
-    (-13865, 122_081, -2984, 32768),  // Gludio
-    (16200, 142_823, -2696, 17736),   // Dion
-    (83273, 148_396, -3400, 0),       // Giran
-    (82272, 53278, -1488, 16384),     // Oren
-    (147_134, 25925, -2008, 48679),   // Aden
-    (111_620, 219_189, -3536, 49152), // Heine
-    (148_166, -55833, -2776, 53663),  // Goddard
-    (44153, -48520, -792, 32768),     // Rune
-    (86971, -142_772, -1336, 14324),  // Schuttgart
+    (-13865, 122_081, -2984, 32768),
+    (16200, 142_823, -2696, 17736),
+    (83273, 148_396, -3400, 0),
+    (82272, 53278, -1488, 16384),
+    (147_134, 25925, -2008, 48679),
+    (111_620, 219_189, -3536, 49152),
+    (148_166, -55833, -2776, 53663),
+    (44153, -48520, -792, 32768),
+    (86971, -142_772, -1336, 14324),
 ];
 
 const DESPAWN_MS: u64 = 4 * 60 * 60 * 1000;
 const SPAM_MS: u64 = 300_000;
-/// "Show respect to the heroes…", "Shout to celebrate the victory…",
-/// "Praise the achievement of the heroes…".
 const SPAM_MSGS: [i32; 3] = [1_910_172, 1_910_173, 1_910_174];
 const TOP_CENTER: i32 = 2;
 
 pub struct TersisHerald;
 
-/// The heralds standing now. Nothing else spawns 4326, so the live ones are
-/// Java's `SPAWNED_NPCS`.
+/// Nothing else spawns 4326, so every live one is a herald spawned here.
 fn heralds(ctx: &QuestCtx) -> Vec<i32> {
     ctx.world.npcs_with_id(HERALD).to_vec()
 }
@@ -104,13 +92,8 @@ impl QuestScript for TersisHerald {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let line = match ctx.npc_id {
-            // "The evil Land Dragon Antharas has been defeated by brave
-            // heroes!!!"
             ANTHARAS => 901_900_150,
-            // "The evil Fire Dragon Valakas has been defeated!"
             VALAKAS => 901_900_151,
-            // "Honorable warriors have driven off Lindvior, the evil wind
-            // dragon!"
             LINDVIOR => 14_211_715,
             _ => return,
         };

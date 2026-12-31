@@ -1,32 +1,18 @@
-//! `Npc.onBypassFeedback` verb routing.
-//!
-//! Java resolves an NPC bypass through `BypassHandler.getHandler`, which
-//! lower-cases both the registry keys and the incoming command — so every
-//! `bypasshandlers/` verb is case-insensitive, and this dist relies on it:
-//! the Happy Hours and Hunt for Santa event NPCs and the test-server helper
-//! spell the verb `Multisell` (seven buttons), while the rest of the dist
-//! writes `multisell`.
-//!
-//! The same handler set includes `Link`, which the dist reaches in *both*
-//! forms — bare (`Link <page>`, the support-magic pages) and NPC-scoped
-//! (`npc_<id>_Link <page>`, the fisherman manuals, warehouse and pet-manager
-//! info pages, craft and skill-enchant help: 73 files).
+//! NPC bypass verbs are case-insensitive: the datapack writes both `Multisell`
+//! and `multisell`, and uses `Link` both bare and NPC-scoped.
 
 use super::npc_tests::{assert_shows, window_after};
 use super::*;
 
 const DIST: &str = data::DIST_GAME;
 
-/// A made-up merchant and the one list it may open.
 const TRADER_ID: i32 = 99_097;
 const TRADER_LIST: i32 = 990_971;
-/// Any fisherman: the manual pages hang off `Link`.
 const FISHERMAN_ID: i32 = 30845;
 
 const NPC_OID: i32 = 5101;
 const PLAYER_OID: i32 = 3101;
 
-/// A player beside NPC `npc_id`, on the shipped htmls.
 fn npc_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
     add_test_npc(&mut world, NPC_OID, npc_id, "Merchant", 70, 100, 0, 0);
@@ -35,7 +21,7 @@ fn npc_world(npc_id: i32) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>)
     (world, db_rx, rx)
 }
 
-/// `MultiSellList`'s list id: opcode, the Helios byte, then the id.
+/// The list id follows the opcode and the Helios byte.
 fn multisell_list_id(pkt: &[u8]) -> i32 {
     i32::from_le_bytes(pkt[2..6].try_into().unwrap())
 }
@@ -46,16 +32,9 @@ fn opened_list(pkts: &[Vec<u8>]) -> Option<i32> {
         .map(|p| multisell_list_id(p))
 }
 
-// ---------------------------------------------------------------------------
-// A registered handler verb, in any spelling
-// ---------------------------------------------------------------------------
-
-/// `BypassHandler` is a lower-cased map lookup, so the spelling in the html is
-/// free. Both dist spellings must land, and so must anything in between.
 #[test]
 fn a_registered_handler_verb_routes_whatever_its_casing() {
     let (mut world, _db_rx, mut rx) = npc_world(TRADER_ID);
-    // Leather Cap for Cloth Cap, both from `quest_test_world`.
     let list = test_multisell(TRADER_LIST, TRADER_ID, &[(&[(41, 1)], (42, 1))]);
     world.data.multisells.insert_for_test(list);
     for spelling in ["multisell", "Multisell", "MULTISELL", "MuLtIsElL"] {
@@ -72,10 +51,6 @@ fn a_registered_handler_verb_routes_whatever_its_casing() {
     }
 }
 
-/// A verb an NPC subclass answers is *not* in that map: only
-/// `VillageMaster.onBypassFeedback` handles `create_clan`, and it compares with
-/// a case-sensitive `startsWith`. Folding case there would be a deviation, not
-/// a fix — so the pair must disagree.
 #[test]
 fn an_npc_instance_verb_stays_case_sensitive() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -83,8 +58,6 @@ fn an_npc_instance_verb_stays_case_sensitive() {
     let mut rx = ingame_player(&mut world, 1, PLAYER_OID, 0, 0, 0);
     drain(&mut rx);
 
-    // Level < 10 — the first guard in `ClanTable.createClan`, and proof the
-    // verb reached the handler at all.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_create_clan Myclan"));
     assert!(
         ids_after_opcode(&drain(&mut rx), server_packets::opcodes::SYSTEM_MESSAGE).contains(
@@ -100,21 +73,12 @@ fn an_npc_instance_verb_stays_case_sensitive() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `Link` in its NPC-scoped form
-// ---------------------------------------------------------------------------
-
-/// What the fisherman's window shows for `npc_<id>_Link <page>`.
 fn linked_page(page: &str) -> String {
     let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Link {page}"));
     served_html(&mut rx).expect("a window is sent")
 }
 
-/// The fisherman manual's own page buttons. Java routes `npc_<id>_Link` and
-/// bare `Link` to the same `bypasshandlers/Link`, and the window belongs to
-/// the NPC that was clicked (`%objectId%` must be substituted or the page's
-/// own buttons come back inert).
 #[test]
 fn an_npc_scoped_link_serves_the_whitelisted_page() {
     let html = linked_page("fisherman/fishing_manual002.htm");
@@ -128,19 +92,12 @@ fn an_npc_scoped_link_serves_the_whitelisted_page() {
     );
 }
 
-/// `Link.java` answers a page outside its whitelist with an empty html — the
-/// window opens blank rather than serving an arbitrary file.
 #[test]
 fn an_npc_scoped_link_refuses_a_page_outside_the_whitelist() {
     let html = linked_page("merchant/30097.htm");
     assert!(html.is_empty(), "off-whitelist page is not served: {html}");
 }
 
-// ---------------------------------------------------------------------------
-// `player_help` and `TerritoryStatus` (measured-gaps rows 7 and 8)
-// ---------------------------------------------------------------------------
-
-/// What `player_help` with `page` is answered with.
 fn help_answer(page: &str) -> Vec<Vec<u8>> {
     let (mut world, _db_rx, mut rx) = npc_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
@@ -148,23 +105,18 @@ fn help_answer(page: &str) -> Vec<Vec<u8>> {
     seen_after(&mut world, &mut rx, |w| bypass(w, 1, &command))
 }
 
-/// `bypasshandlers/PlayerHelp` — the help book's pages link to each other
-/// through this bypass, and 92 files under `data/html/help/` use it. It was
-/// unhandled, so every "Next Page" button in the book was dead.
 #[test]
 fn player_help_opens_a_help_page() {
     let html = html_among(&help_answer("7100.htm")).expect("the page opens");
     assert!(!html.is_empty(), "and carries the file's text");
 }
 
-/// The `#<itemId>` suffix — Java turns it into `NpcHtmlMessage(0, itemId)`, an
-/// item-bound dialog the client keeps open when a button inside is pressed.
-/// That is what lets the book page through its own links.
+/// A `#<itemId>` suffix makes the dialog item-bound: the client keeps it open
+/// when a button inside is pressed, so the help book can page.
 #[test]
 fn player_help_marks_the_dialog_item_bound() {
     let pkts = help_answer("classchange/7096-2.htm#7096");
     let pkt = packet_of(&pkts, server_packets::opcodes::NPC_HTML_MESSAGE);
-    // …objectId, html string, then the item id.
     let mut r = commons::network::PacketReader::new(&pkt[1..]);
     let _object_id = r.read_i32().unwrap();
     let _html = r.read_string().unwrap();
@@ -175,7 +127,6 @@ fn player_help_marks_the_dialog_item_bound() {
     );
 }
 
-/// Java's traversal guard: a path with `..` is refused outright.
 #[test]
 fn player_help_refuses_a_traversal_path() {
     assert!(
@@ -184,7 +135,6 @@ fn player_help_refuses_a_traversal_path() {
     );
 }
 
-/// A player beside a fisherman, on the datapack's pages and zones.
 fn by_a_fisherman() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db_rx, rx) = npc_world(FISHERMAN_ID);
     world.data.root = DIST.to_string();
@@ -192,8 +142,6 @@ fn by_a_fisherman() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `bypasshandlers/TerritoryStatus` — the "local lord and tax rate" button that
-/// 254 of the dist's folk htmls carry. Unowned castle → the no-clan page.
 #[test]
 fn territory_status_answers_for_an_unowned_castle() {
     let (mut world, mut rx) = by_a_fisherman();
@@ -201,25 +149,20 @@ fn territory_status_answers_for_an_unowned_castle() {
 
     let command = format!("npc_{NPC_OID}_TerritoryStatus");
     let html = window_after(&mut world, &mut rx, &command);
-    // `territorynoclan.htm` — Java's other branch, and it words itself
-    // differently from the owned page.
     assert!(
         html.contains("not currently under the rule of any clan"),
         "the no-clan page, got: {html}"
     );
-    // A literal `%` survives in the owned page's "Tax Rate : N %", so the
-    // check names the placeholders rather than banning the character.
+    // A literal `%` is legitimate in the owned page ("Tax Rate : N %"), so only
+    // the placeholders are checked.
     for token in ["%castlename%", "%territory%", "%objectId%"] {
         assert!(!html.contains(token), "{token} is still unfilled: {html}");
     }
 }
 
-/// With an owner, the page names the clan and its leader, and fills the tax
-/// rate and kingdom in.
 #[test]
 fn territory_status_names_the_lord_of_an_owned_castle() {
     let (mut world, mut rx) = by_a_fisherman();
-    // The NPC sits at (0,0,0); `findNearestCastle` picks whichever that is.
     let castle_id = world.data.zone_data.nearest_castle_at(0, 0, 0).unwrap();
     world.castles = vec![castle_row(castle_id, "Giran")];
     let clan = Clan {

@@ -1,6 +1,3 @@
-//! The Royal Training Camp (R11): the recruiter's dialog, entering, the leave
-//! button, the payout, logging in mid-training and the daily reset.
-
 use super::*;
 use crate::game_loop::character::training_camp::{
     self as camp, TRAINING_CAMP, TRAINING_CAMP_DURATION, TRAINING_LOCATION, TrainingHolder,
@@ -47,7 +44,6 @@ fn camp_event(world: &mut World, npc: i32, event: &str) {
     bypass(world, 1, &format!("npc_{npc}_Script TrainingCamp {event}"));
 }
 
-/// Where the character stands, `(x, y)`: a teleport settles z on the ground.
 const AT_SPOT: (i32, i32) = (SPOT.0, SPOT.1);
 const AT_CAMP: (i32, i32) = (TRAINING_LOCATION.0, TRAINING_LOCATION.1);
 
@@ -77,7 +73,6 @@ fn is_held(world: &World) -> bool {
             .is_some_and(|f| f.invul && f.hidden)
 }
 
-/// The recruiter greets everyone with the camp's page.
 #[test]
 fn the_recruiter_shows_the_camp_page() {
     let (mut world, _db, mut rx, npc) = camp_world(40);
@@ -85,10 +80,6 @@ fn the_recruiter_shows_the_camp_page() {
     assert!(any_html(&mut rx).contains("Welcome to the Royal Training Camp!"));
 }
 
-/// Who is turned away at the door, with what answer and no training begun:
-/// level 18 is not above the minimum, a party member, the day's allowance
-/// spent, another character of the account in training (only one may), and with
-/// the camp premium only a character without premium.
 #[test]
 fn whom_the_camp_turns_away() {
     fn join_party(world: &mut World) {
@@ -154,8 +145,6 @@ fn whom_the_camp_turns_away() {
     assert_eq!(pos(&world, PLAYER), AT_SPOT);
 }
 
-/// Entering: auto shots go dark, the character is held at the camp, the
-/// training is stored on the account and the admission packet sent.
 #[test]
 fn entering_holds_the_character_at_the_camp() {
     let (mut world, mut db_rx, mut rx, npc) = camp_world(40);
@@ -178,14 +167,10 @@ fn entering_holds_the_character_at_the_camp() {
     commons::assert_empty!(crate::game_loop::items::auto_shots(&world, PLAYER));
     assert!(drain_db(&mut db_rx).iter().any(|c| matches!(c,
         db::DbCommand::StoreAccountVar { var, .. } if var == TRAINING_CAMP)));
-    // The save keeps the spot the character entered from.
     let save = crate::game_loop::net::build_save_data(&world, PLAYER).unwrap();
     assert_eq!((save.base.x, save.base.y, save.base.z), SPOT);
 }
 
-/// The leave button ends the training, lifts the hold and sends the
-/// character back (F121: the return spot is dropped, so the next save
-/// writes where the character really is).
 #[test]
 fn the_leave_button_sends_the_character_back() {
     let (mut world, _db, mut rx, npc) = camp_world(40);
@@ -207,8 +192,6 @@ fn the_leave_button_sends_the_character_back() {
     assert!(camp::saved_position(&world, PLAYER).is_none());
 }
 
-/// F120: when the time runs out the training ends even if the character
-/// no longer passes the entry checks.
 #[test]
 fn the_time_running_out_ends_it_whatever_the_checks_say() {
     let (mut world, _db, _rx, npc) = camp_world(40);
@@ -221,16 +204,13 @@ fn the_time_running_out_ends_it_whatever_the_checks_say() {
     assert!(!holder(&world).unwrap().is_training());
 }
 
-/// An hour and a half of training: the report shows it, and the payout
-/// adds the exp and sp, counts the time against the day and closes the
-/// training.
 #[test]
 fn ninety_minutes_pay_out_once() {
     let (mut world, _db, mut rx, npc) = camp_world(40);
     set_holder(&mut world, 90 * MINUTE + 30_000, Some(0));
     let exp = camp::exp_gained(&world, 40, 90);
     assert!(exp > 0);
-    // Java: (1.0 * ((90 * (expForLevel(40) * trainingRate(40))) / 300)) / 60.
+    // (1.0 * ((90 * (expForLevel(40) * trainingRate(40))) / 300)) / 60.
     let per_level =
         world.data.experience.exp_for_level(40).to_f64() * world.data.experience.training_rate(40);
     assert_eq!(exp, ((90.0 * per_level) / 300.0 / 60.0).to_i64());
@@ -261,7 +241,6 @@ fn ninety_minutes_pay_out_once() {
     assert_eq!(p.exp - exp_before, exp, "nothing more to pay");
 }
 
-/// A training that ran under a minute pays nothing.
 #[test]
 fn under_a_minute_pays_nothing() {
     let (mut world, _db, mut rx, npc) = camp_world(40);
@@ -273,9 +252,6 @@ fn under_a_minute_pays_nothing() {
     ));
 }
 
-/// Logging in mid-training takes the character back to the camp with the
-/// time already spent; logging in after the day's time ran out closes the
-/// training at the allowance.
 #[test]
 fn a_login_resumes_or_closes_the_training() {
     let (mut world, _db, mut rx, _npc) = camp_world(40);
@@ -304,7 +280,6 @@ fn a_login_resumes_or_closes_the_training() {
     ));
 }
 
-/// The daily reset gives everyone their day back.
 #[test]
 fn the_daily_reset_clears_the_days_training() {
     let (mut world, mut db_rx, _rx, _npc) = camp_world(40);

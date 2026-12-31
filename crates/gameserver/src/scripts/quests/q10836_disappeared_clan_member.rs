@@ -1,11 +1,3 @@
-//! Disappeared Clan Member (10836) — port of
-//! `dist/game/data/scripts/quests/Q10836_DisappearedClanMember/`: the four
-//! Blackbird clan members missing in Atelia Fortress: their reports for
-//! Elikia, once, from 101. F176 on the start button. F237: the clan's seal,
-//! which Elikia lends by her own words and the four ask for (10837-10840), was
-//! never given, so nobody could take their quests; the last button paid at any
-//! step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::MinLevel,
@@ -32,10 +24,8 @@ const REPORTS: [i32; 4] = [
     BLACKBIRD_REPORT_SHERRY,
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34057-00.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34057-01.htm"),
     (ANY, At(1), "34057-05.html"),
@@ -80,7 +70,6 @@ impl QuestScript for Q10836DisappearedClanMember {
         &REPORTS
     }
 
-    /// Java's `ON_PLAYER_ITEM_ADD` on the four reports.
     fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
         if ctx.has_qs()
             && ctx.is_cond(1)

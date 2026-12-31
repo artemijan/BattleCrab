@@ -1,12 +1,5 @@
-//! `/admin/ip-bans` — the IP ban list on the Audit page (`docs/MONITORING.md`
-//! §10). Admin-only like the rest of `/admin`.
-//!
-//! A ban is enforced by the login server, which checks `ip_bans` on every new
-//! connection: it stops new logins, not connections already open. That is
-//! what `disconnect` on a new ban is for — it closes every connection the ban
-//! covers, on both servers, through the monitor channel.
-//!
-//! Every change lands in the GM audit log with the acting admin.
+//! A ban stops new logins, not open connections; `disconnect` closes those, on
+//! both servers.
 
 use axum::extract::{Path, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -18,7 +11,6 @@ use crate::error::{ApiError, ApiResult};
 use crate::routes::{audit_admin, require_admin};
 use crate::state::AppState;
 
-/// The column's width.
 const MAX_REASON_CHARS: usize = 255;
 
 pub fn router() -> Router<AppState> {
@@ -30,8 +22,6 @@ pub fn router() -> Router<AppState> {
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ListResponse {
-    /// The dashboard's clock, so the page tells expired from active against
-    /// the clock the login server uses rather than the viewer's.
     now_ms: i64,
     bans: Vec<IpBan>,
 }
@@ -55,9 +45,7 @@ pub struct BanRequest {
     pub reason: String,
 }
 
-/// Normalizes and checks what an admin typed. The address must be an IP —
-/// a trailing `.0` octet widens it to a subnet — and
-/// a timed ban must end in the future.
+/// A trailing `.0` octet widens the ban to a subnet.
 fn fields(body: &BanRequest, now: i64) -> ApiResult<BanFields> {
     let ip = body
         .ip
@@ -92,7 +80,6 @@ fn fields(body: &BanRequest, now: i64) -> ApiResult<BanFields> {
 pub struct CreateRequest {
     #[serde(flatten)]
     pub ban: BanRequest,
-    /// Also close every connection the ban covers, right now.
     #[serde(default)]
     pub disconnect: bool,
 }
@@ -101,10 +88,8 @@ pub struct CreateRequest {
 #[serde(rename_all = "camelCase")]
 struct CreateResponse {
     ban: IpBan,
-    /// Connections closed because of `disconnect`.
     disconnected: usize,
-    /// Servers that could not be asked to disconnect, with why. Non-empty
-    /// means someone the ban covers may still be connected.
+    /// Non-empty means someone the ban covers may still be connected.
     disconnect_errors: Vec<String>,
 }
 
@@ -206,7 +191,6 @@ mod tests {
     use super::*;
     use serde_json::json;
 
-    /// `body` as a browser sends it, checked at time `now`.
     fn check(body: serde_json::Value, now: i64) -> ApiResult<BanFields> {
         fields(&serde_json::from_value(body).unwrap(), now)
     }

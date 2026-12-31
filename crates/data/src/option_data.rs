@@ -1,19 +1,3 @@
-//! Port of `data/xml/OptionData` — `data/stats/augmentation/options/*.xml`, the
-//! bonuses an augmented weapon's two option ids grant while it is equipped.
-//!
-//! Each `<option>` is one bonus: a list of `<effects>` (the same
-//! `<effect name>` vocabulary skills use, so each one is built by the skill
-//! effect builder, [`crate::skill_data::option_effects`]), plus
-//! optional skills —
-//! `passive_skill` (always on), `active_skill` (added to the skill list), and
-//! the three activation kinds (`attack_skill` / `magic_skill` /
-//! `critical_skill`, which Java feeds to `Player.addTriggerSkill`).
-//!
-//! Of the ~19 400 option ids this dist's `Variations.xml` can actually roll,
-//! about 80 % are stat-only; the rest carry a skill. This loader keeps all of
-//! it; what the runtime *applies* is documented in
-//! `game_loop::stats::options`.
-
 use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
@@ -25,7 +9,6 @@ use crate::model::skill::traits::TraitType;
 
 pub const OPTIONS_DIR: &str = "data/stats/augmentation/options";
 
-/// Java `OptionSkillType` — when an activation skill fires.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum OptionSkillType {
     Attack,
@@ -33,8 +16,6 @@ pub enum OptionSkillType {
     Critical,
 }
 
-/// Java `OptionSkillHolder` — a skill that fires on a chance when the wearer
-/// attacks / casts / crits.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct OptionTrigger {
     pub skill_id: i32,
@@ -43,17 +24,13 @@ pub struct OptionTrigger {
     pub kind: OptionSkillType,
 }
 
-/// One `<option>` (Java `Options`).
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct OptionEntry {
     pub id: i32,
-    /// Stat contributions, already mapped to the port's stat vocabulary.
     pub effects: Vec<StatModifierEffect>,
-    /// `AttackTrait` effects (340 options): `(trait, value / 100)`, merged
-    /// onto the wearer's attack-trait table while the option is on.
+    /// `(trait, value / 100)`.
     pub attack_traits: Vec<(TraitType, f64)>,
-    /// `DefenceTrait` effects (672 options): `(trait, value / 100)`, merged
-    /// like the `DefenceTrait` buff (a value ≥ 1 is an invulnerability).
+    /// `(trait, value / 100)`; 1 or more is an invulnerability.
     pub defence_traits: Vec<(TraitType, f64)>,
     pub passive_skills: Vec<(i32, i32)>,
     pub active_skills: Vec<(i32, i32)>,
@@ -61,7 +38,6 @@ pub struct OptionEntry {
 }
 
 impl OptionEntry {
-    /// Java `Options.hasEffects` — any `<effect>` that built something.
     #[must_use]
     pub fn has_effects(&self) -> bool {
         !self.effects.is_empty()
@@ -115,7 +91,6 @@ impl OptionData {
         self.by_id.insert(entry.id, entry);
     }
 
-    /// Java `OptionData.getOptions(id)`.
     #[must_use]
     pub fn get(&self, id: i32) -> Option<&OptionEntry> {
         self.by_id.get(&id)
@@ -138,8 +113,6 @@ fn parse_str(text: &str, out: &mut FxHashMap<i32, OptionEntry>) {
     let mut buf = Vec::new();
 
     let mut current: Option<OptionEntry> = None;
-    // `<effect name="X"><amount>N</amount><mode>DIFF</mode></effect>` — the
-    // parameters are child *nodes*, so they are accumulated as text lands.
     let mut effect_name: Option<String> = None;
     let mut effect_params: FxHashMap<String, String> = FxHashMap::default();
     let mut text_target: Option<String> = None;
@@ -186,7 +159,6 @@ fn parse_str(text: &str, out: &mut FxHashMap<i32, OptionEntry>) {
                             }
                         }
                     }
-                    // Any other child of an `<effect>` is one of its params.
                     tag if effect_name.is_some() => text_target = Some(tag.to_string()),
                     _ => {}
                 }
@@ -240,7 +212,6 @@ mod tests {
         OptionData { by_id }
     }
 
-    /// The option an `<effect name>` with these child tags makes.
     fn with_effect(name: &str, params: &str) -> OptionEntry {
         let effect = format!(r#"<effect name="{name}">{params}</effect>"#);
         let data = options(&format!(
@@ -256,8 +227,6 @@ mod tests {
             .collect()
     }
 
-    /// The five skill tags each fill their own list, a missing chance is 0, and
-    /// a skill without a level is skipped.
     #[test]
     fn an_option_sorts_its_skills_by_tag() {
         let data = options(
@@ -294,7 +263,6 @@ mod tests {
         commons::assert_empty!(data.get(2).expect("option 2").active_skills);
     }
 
-    /// `StatUp` becomes a flat add to the base stat it names.
     #[test]
     fn stat_up_options_add_to_the_base_stats() {
         let o = with_effect(
@@ -305,10 +273,6 @@ mod tests {
         assert!(o.has_effects());
     }
 
-    /// Round 13: option effects are built by the skill effect builder, so the
-    /// names outside the stat registry land too — Java's `OptionData` builds
-    /// them through the same `EffectHandler`. Before, these kinds (about 750
-    /// options) were dropped and the augment did nothing.
     #[test]
     fn option_effects_outside_the_registry_land() {
         let per = "<amount>1.65</amount><mode>PER</mode>";

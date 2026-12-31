@@ -1,9 +1,3 @@
-//! Punishment runtime (G31) — port of Java `PunishmentManager` +
-//! `PunishmentTask` + the punishment handlers. This slice covers the boot load,
-//! the JAIL effect (confine a player to the GM prison and release on
-//! `//unjail`/expiry), and the login re-apply + `JailZone` keep-in. Ban /
-//! chat-ban / party-ban reuse the same model in later slices.
-
 use crate::game_loop::time::TICKS_PER_SECOND;
 use std::fmt::Write as _;
 use tracing::info;
@@ -19,16 +13,9 @@ use db::DbCommand;
 
 use crate::game_loop::helpers::{client_for_player, player, send_etc_status_update};
 
-/// Java `JailZone.JAIL_IN_LOC` — where a jailed player is teleported.
 const JAIL_IN_LOC: (i32, i32, i32) = (-114_356, -249_645, -2984);
-/// Java `JailZone.JAIL_OUT_LOC` — where a released player is teleported.
 const JAIL_OUT_LOC: (i32, i32, i32) = (17836, 170_178, -3507);
 
-/// Boot restore (Java `PunishmentManager.load`), driven by
-/// `DbEvent::PunishmentsLoaded`: seed the id allocator and register every active
-/// punishment. Timed punishments re-arm their expiry timer so they lift on
-/// schedule even across a restart. No players are online at boot, so the JAIL
-/// effect is (re-)applied per-player on enter-world instead ([`on_enter_world`]).
 pub(crate) fn on_loaded(world: &mut World, next_id: i32, punishments: Vec<Punishment>) {
     world.punishments.next_id = next_id.max(1);
     let count = punishments.len();
@@ -40,9 +27,6 @@ pub(crate) fn on_loaded(world: &mut World, next_id: i32, punishments: Vec<Punish
     info!("PunishmentManager: Loaded {count} active punishments.");
 }
 
-/// Arm a timed punishment's expiry (Java `PunishmentTask.startPunishment`'s
-/// `ThreadPool.schedule(this, expiration - now)`). Permanent punishments
-/// (`expiration == 0`) never expire, so no timer is set.
 fn arm_expiry(world: &mut World, punishment_id: i32, expiration: i64) {
     if expiration <= 0 {
         return;
@@ -55,9 +39,6 @@ fn arm_expiry(world: &mut World, punishment_id: i32, expiration: i64) {
     );
 }
 
-/// A timed punishment's expiry fired (Java `PunishmentTask.run` → `onEnd`): drop
-/// the punishment, end its row (expiration = now), and run the release effect. A stale timer
-/// (the row already removed by `//unjail`) no-ops.
 pub(crate) fn on_expire(world: &mut World, punishment_id: i32) {
     let Some(task) = world.punishments.remove_by_id(punishment_id) else {
         return;
@@ -66,17 +47,11 @@ pub(crate) fn on_expire(world: &mut World, punishment_id: i32) {
         id: task.id,
         at: commons::util::now_millis(),
     });
-    // `PunishmentTask.run` → `PunishmentManager.stopPunishment`, which lifts a
-    // ban's access level too.
     set_ban_access_level(world, &task, 0);
     record_punishment(world, "punishment_expire", &task, "system");
     end_effect(world, &task);
 }
 
-/// The audit record of a punishment placed or lifted. Not in Java, whose
-/// `GMAudit.logAction` covers the GM commands alone and only with `GMAudit` on:
-/// here every way into the engine is recorded, the automatic ones too, and
-/// always. `target` is a character's name, else the key itself.
 fn record_punishment(world: &World, event: &str, task: &Punishment, by: &str) {
     let char_id = match task.affect {
         PunishmentAffect::Character => task.key.parse::<i32>().ok(),
@@ -102,9 +77,8 @@ fn record_punishment(world: &World, event: &str, task: &Punishment, by: &str) {
     );
 }
 
-/// The audit record of an access level set outside a punishment: a negative
-/// one is a ban, and any other lifts it. `target` is an account or a
-/// character's name.
+/// A negative access level is a ban, any other lifts it. `target` is an account
+/// or a character name.
 pub(crate) fn record_access_level(affect: PunishmentAffect, target: &str, level: i32, by: &str) {
     commons::audit::record(
         commons::audit::Category::GmAudit,
@@ -119,14 +93,9 @@ pub(crate) fn record_access_level(affect: PunishmentAffect, target: &str, level:
     );
 }
 
-/// `PunishmentManager.startPunishment`/`stopPunishment`'s BAN arm: an account
-/// ban sets the account's access level on the login server (`-1` banned,
-/// `0` lifted), a character ban the character's `accessLevel` column.
-///
-/// Round 16 (J): Java writes the column only, then the ban's own kick stores
-/// the online character over it with the level it had in memory, so a ban
-/// of an online character never kept its `-1`. The level in memory follows
-/// the column here.
+/// An account ban goes to the login server, a character ban to `accessLevel`.
+/// The online character's level in memory must change too, or its next save
+/// overwrites the ban.
 fn set_ban_access_level(world: &mut World, task: &Punishment, level: i32) {
     if task.ptype != PunishmentType::Ban {
         return;
@@ -156,16 +125,8 @@ fn set_ban_access_level(world: &mut World, task: &Punishment, level: i32) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Generic punishment engine (Java `PunishmentManager.startPunishment` +
-// `PunishmentTask.onStart`/`onEnd` handler dispatch)
-// ---------------------------------------------------------------------------
-
-/// Java `admin_punishment_add`: register a new punishment, persist it, arm its
-/// expiry, and apply its onStart effect to every affected online player.
-/// `expiration` is absolute unix millis, or `0` for forever. Returns `false`
-/// if that exact `(key, affect, type)` is already punished (Java's "already
-/// affected" guard).
+/// `expiration` is unix millis, 0 for forever. `false` if that `(key, affect,
+/// type)` is already punished.
 pub(crate) fn start_punishment(
     world: &mut World,
     key: String,
@@ -178,10 +139,6 @@ pub(crate) fn start_punishment(
     if world.punishments.has_punishment(&key, affect, ptype) {
         return false;
     }
-    // `PunishmentTask.startPunishment`: an already expired task is neither
-    // stored nor applied, and `PunishmentHolder.addPunishment` keeps it out.
-    // J, fixed: Java's `PunishmentManager.startPunishment` still sets a ban's
-    // access level to -1 first, with nothing left to lift it.
     if expiration > 0 && commons::util::now_millis() > expiration {
         return true;
     }
@@ -214,7 +171,6 @@ pub(crate) fn start_punishment(
     true
 }
 
-/// [`lift_punishment`] by the server itself.
 pub(crate) fn stop_punishment(
     world: &mut World,
     key: &str,
@@ -224,9 +180,6 @@ pub(crate) fn stop_punishment(
     lift_punishment(world, key, affect, ptype, "system")
 }
 
-/// Java `admin_punishment_remove`: drop a punishment, end its row, and run
-/// its onEnd effect. `by` is who lifts it, for the audit record. Returns
-/// `false` if there was no such punishment.
 pub(crate) fn lift_punishment(
     world: &mut World,
     key: &str,
@@ -247,12 +200,7 @@ pub(crate) fn lift_punishment(
     true
 }
 
-/// A punishment's onStart effect on every affected online player (Java handler
-/// `onStart`). JAIL confines, BAN disconnects, `CHAT_BAN` informs + refreshes the
-/// chat-block icon; `PARTY_BAN` has no immediate effect (it is a join-time gate).
 fn apply_effect(world: &mut World, task: &Punishment) {
-    // `BanHandler`'s ACCOUNT arm: `LoginServerThread.getClient(account)` with
-    // no player — a session still at character select — is disconnected too.
     if task.ptype == PunishmentType::Ban && task.affect == PunishmentAffect::Account {
         let lobby: Vec<u32> = world
             .clients
@@ -282,8 +230,6 @@ fn apply_effect(world: &mut World, task: &Punishment) {
     }
 }
 
-/// A punishment's onEnd effect on every affected online player (Java handler
-/// `onEnd`). JAIL releases, `CHAT_BAN` lifts the notice; `BAN/PARTY_BAN` do nothing.
 fn end_effect(world: &mut World, task: &Punishment) {
     for oid in players_matching(world, task) {
         match task.ptype {
@@ -294,13 +240,6 @@ fn end_effect(world: &mut World, task: &Punishment) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Jail (Java `JailHandler`) — the type-specific wrappers stay for the admin
-// layer and the login re-apply.
-// ---------------------------------------------------------------------------
-
-/// CHARACTER/JAIL for an online character, `minutes == 0` forever. The admin
-/// commands go through `start_punishment`; tests keep this shorthand.
 #[cfg(test)]
 pub(crate) fn jail_character(
     world: &mut World,
@@ -320,7 +259,6 @@ pub(crate) fn jail_character(
     )
 }
 
-/// Drop a character's jail (test shorthand, like [`jail_character`]).
 #[cfg(test)]
 pub(crate) fn unjail_character(world: &mut World, char_id: i32) -> bool {
     stop_punishment(
@@ -331,8 +269,7 @@ pub(crate) fn unjail_character(world: &mut World, char_id: i32) -> bool {
     )
 }
 
-/// `minutes > 0` → absolute expiry stamp; `0` → forever (Java's `admin_
-/// punishment_add`: `exp * 60 * 1000` added to now, `0` left as-is).
+/// 0 minutes means forever (a 0 stamp).
 pub(crate) fn expiration_from_minutes(minutes: i64) -> i64 {
     if minutes > 0 {
         commons::util::now_millis() + minutes * 60_000
@@ -341,7 +278,6 @@ pub(crate) fn expiration_from_minutes(minutes: i64) -> i64 {
     }
 }
 
-/// The online players of `account`.
 pub(crate) fn players_on_account(world: &World, account: &str) -> Vec<i32> {
     world
         .in_game_player_oids()
@@ -349,9 +285,6 @@ pub(crate) fn players_on_account(world: &World, account: &str) -> Vec<i32> {
         .collect()
 }
 
-/// The online players a punishment currently affects (Java handler's per-affect
-/// player lookup). For CHARACTER it is the one object id; for ACCOUNT/IP it is
-/// every online player on that account/IP.
 fn players_matching(world: &World, task: &Punishment) -> Vec<i32> {
     match task.affect {
         PunishmentAffect::Character => task
@@ -372,8 +305,6 @@ fn players_matching(world: &World, task: &Punishment) -> Vec<i32> {
                 _ => None,
             })
             .collect(),
-        // HWID (G31 slice 5): match the per-connection hardware fingerprint's
-        // MAC against the key.
         PunishmentAffect::Hwid => world
             .clients
             .values()
@@ -392,35 +323,24 @@ fn players_matching(world: &World, task: &Punishment) -> Vec<i32> {
     }
 }
 
-/// The MAC address the player's client reported (`RequestHardWareInfo`), if any.
 fn player_hwid(world: &World, object_id: i32) -> Option<String> {
     client_for_player(world, object_id)
         .and_then(|cid| world.hwids.get(&cid))
         .map(|h| h.mac_address.clone())
 }
 
-/// The time until `expiration` in words; `None` when it is not ahead, as for a
-/// punishment without an end.
 fn time_left(expiration: i64) -> Option<String> {
     let left = expiration - commons::util::now_millis();
-    // "Round up to nearest second to avoid showing 1 second less."
     (left > 0).then(|| commons::util::format_duration((left + 999) / 1000 * 1000))
 }
 
-/// Java `JailHandler.applyToPlayer`: mark the player jailed, take them out of
-/// any instance and the Olympiad, teleport them into the prison two seconds
-/// later, and show `jail_in.htm` with the reason. A punishment being applied
-/// (`task`) also names its length; the login re-apply passes none and says
-/// nothing more, as Java's `applyToPlayer(null, player)` does.
+/// `task` is `None` for the login re-apply, which names no length.
 fn apply_jail_to_player(world: &mut World, player_oid: i32, task: Option<&Punishment>) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.jailed = true;
     }
-    // `JailHandler.applyToPlayer`: `setInstance(null)`.
     crate::game_loop::space::instances::leave(world, player_oid);
     crate::game_loop::olympiad::matches::on_jailed(world, player_oid);
-    // `ThreadPool.schedule(new TeleportTask(player, JailZone.getLocationIn()),
-    // 2000)`.
     let at = world.tick + 2 * TICKS_PER_SECOND;
     world.scheduler.schedule(
         at,
@@ -457,8 +377,6 @@ fn apply_jail_to_player(world: &mut World, player_oid: i32, task: Option<&Punish
     crate::game_loop::helpers::send_text(world, player_oid, &text);
 }
 
-/// Java `JailHandler.removeFromPlayer`: clear the flag, teleport the player
-/// out of the prison two seconds later, and show `jail_out.htm`.
 fn remove_jail_from_player(world: &mut World, player_oid: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.jailed = false;
@@ -486,9 +404,6 @@ fn remove_jail_from_player(world: &mut World, player_oid: i32) {
     );
 }
 
-/// `TeleportTask.run`: `teleToLocation(loc, true)` — the scattering
-/// flavour, so a mass jailing does not stack everyone on one tile — for a
-/// player still online.
 pub(crate) fn run_jail_teleport(world: &mut World, object_id: i32, into_jail: bool) {
     if client_for_player(world, object_id).is_none() {
         return;
@@ -497,18 +412,7 @@ pub(crate) fn run_jail_teleport(world: &mut World, object_id: i32, into_jail: bo
     crate::game_loop::death::teleport_player_scattered(world, object_id, x, y, z);
 }
 
-// ---------------------------------------------------------------------------
-// Ban (Java `BanHandler`) + chat-ban (Java `ChatBanHandler`)
-// ---------------------------------------------------------------------------
-
-/// Java `ChatBanHandler.applyToPlayer`: "Chat disabled." and the length in
-/// hours and minutes (`delay` is the seconds left plus one, so a ban never
-/// reads "0 minutes"), or "forever" for a permanent one; then the chat-block
-/// icon (`EtcStatusUpdate`, whose mask now reads `is_chat_banned`).
-///
-/// J, fixed: Java writes "hour's." / "minute's." for the plural and puts a
-/// full stop after the hours before " and "; the port writes "2 hours and
-/// 5 minutes."
+/// One second is added to the time left, so a ban never reads "0 minutes".
 fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) {
     let delay = (expiration - commons::util::now_millis()) / 1000 + 1;
     if delay > 0 {
@@ -538,10 +442,6 @@ fn apply_chatban_to_player(world: &mut World, player_oid: i32, expiration: i64) 
     send_etc_status_update(world, player_oid);
 }
 
-/// Java `ChatBanHandler.removeFromPlayer`: "Chat enabled." and the icon,
-/// with `PunishmentTask.onEnd`'s `stopAbnormalVisualEffect(NO_CHAT)`. Java
-/// stops the visual only for a CHARACTER chat ban, leaving it on a player
-/// whose account, IP or HWID ban ended (J, fixed: every released player).
 fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
     set_no_chat_visual(world, player_oid, false);
     crate::game_loop::helpers::send_sm_bare_to_player(
@@ -552,7 +452,6 @@ fn remove_chatban_from_player(world: &mut World, player_oid: i32) {
     send_etc_status_update(world, player_oid);
 }
 
-/// Drop a character-affect punishment of `ptype` (the `//un*` commands).
 pub(crate) fn stop_character_punishment(
     world: &mut World,
     char_id: i32,
@@ -568,13 +467,6 @@ pub(crate) fn stop_character_punishment(
     )
 }
 
-// ---------------------------------------------------------------------------
-// Enforcement predicates (Java `Player.isChatBanned` / `isPartyBanned` + the
-// character-select ban gate)
-// ---------------------------------------------------------------------------
-
-/// Java `Player.isChatBanned` — any of the character's affect keys carries an
-/// active `CHAT_BAN`.
 pub(crate) fn is_chat_banned(world: &World, object_id: i32) -> bool {
     let account = world
         .objects
@@ -589,7 +481,7 @@ pub(crate) fn is_chat_banned(world: &World, object_id: i32) -> bool {
     )
 }
 
-/// Java `Player.isPartyBanned` — **CHARACTER-affect only** (unlike the others).
+/// Only the character affect counts, unlike the other bans.
 pub(crate) fn is_party_banned(world: &World, object_id: i32) -> bool {
     world.punishments.has_punishment(
         &object_id.to_string(),
@@ -598,8 +490,6 @@ pub(crate) fn is_party_banned(world: &World, object_id: i32) -> bool {
     )
 }
 
-/// Java `CharacterSelect`'s ban gate — the chosen char id / account / IP / HWID
-/// under an active BAN. Checked before a banned character can enter the world.
 pub(crate) fn is_banned(
     world: &World,
     char_id: i32,
@@ -612,9 +502,6 @@ pub(crate) fn is_banned(
         .player_has(PunishmentType::Ban, char_id, account, ip, hwid)
 }
 
-/// The HWID-ban / HWID-jail re-check when a client's fingerprint arrives after
-/// enter-world (`RequestHardWareInfo` timing is client-driven). Kicks a
-/// HWID-banned session and jails a HWID-jailed one.
 pub(crate) fn on_hwid_received(world: &mut World, client_id: u32) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
@@ -640,14 +527,6 @@ pub(crate) fn on_hwid_received(world: &mut World, client_id: u32) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Login re-apply + JailZone keep-in (Java `JailHandler.onPlayerLogin` /
-// `JailZone.onExit`)
-// ---------------------------------------------------------------------------
-
-/// Java `JailHandler.onPlayerLogin`: a jailed character logging in (or one
-/// whose jail lifted while offline) is put in / taken out of the prison.
-/// Called from the enter-world flow.
 pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) {
     let account = world
         .objects
@@ -658,7 +537,6 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         .get(&client_id)
         .map_or_default(|cs| cs.addr().ip().to_string());
     let hwid = player_hwid(world, object_id);
-    // Java `Player.isJailed`: any of the player's affect keys carries a JAIL.
     let jailed = world.punishments.player_has(
         PunishmentType::Jail,
         object_id,
@@ -687,8 +565,6 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
             )
             .map(|t| t.expiration)
         {
-            // Already inside: only the time left (the character's own jail;
-            // an account/IP/HWID one says nothing, as in Java).
             let text = time_left(expiration).map_or_else(
                 || "You are jailed forever.".to_string(),
                 |left| format!("Jail time remaining: {left}."),
@@ -699,25 +575,19 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         remove_jail_from_player(world, object_id);
     }
 
-    // Java `EnterWorld`: a chat-banned character logging in gets the chat-block
-    // icon lit (its mask reads `is_chat_banned`).
     if is_chat_banned(world, object_id) {
         send_etc_status_update(world, object_id);
     }
-    // …and 5.5 s later, if still banned, the `NO_CHAT` visual over the head.
     world.scheduler.schedule(
         world.tick + data::model::ticks::ms_to_ticks(CHAT_BAN_VISUAL_DELAY_MS),
         ScheduledTask::ChatBanVisual { object_id },
     );
 }
 
-/// `EnterWorld`'s chat-ban icon delay.
 const CHAT_BAN_VISUAL_DELAY_MS: u64 = 5500;
 
-/// `AbnormalVisualEffect.NO_CHAT`'s client id.
 const NO_CHAT_VISUAL: i16 = 68;
 
-/// `startAbnormalVisualEffect(NO_CHAT)` / `stopAbnormalVisualEffect(NO_CHAT)`.
 pub(crate) fn set_no_chat_visual(world: &mut World, object_id: i32, on: bool) {
     use data::model::components::player::AdminVisuals;
     let mut visuals = world
@@ -738,15 +608,12 @@ pub(crate) fn set_no_chat_visual(world: &mut World, object_id: i32, on: bool) {
     crate::game_loop::admin::flags::push_admin_visuals(world, object_id);
 }
 
-/// The `ChatBanVisual` task: `if (player.isChatBanned())
-/// startAbnormalVisualEffect(NO_CHAT)`.
 pub(crate) fn show_chat_ban_visual(world: &mut World, object_id: i32) {
     if world.objects.has_component::<Player>(&object_id) && is_chat_banned(world, object_id) {
         set_no_chat_visual(world, object_id, true);
     }
 }
 
-/// Whether the player is currently standing in a `JailZone`.
 fn in_jail_zone(world: &World, object_id: i32) -> bool {
     world
         .objects
@@ -754,13 +621,8 @@ fn in_jail_zone(world: &World, object_id: i32) -> bool {
         .is_some_and(|pos| world.data.zone_data.in_jail_zone(pos.x, pos.y, pos.z))
 }
 
-/// `JailZone` keep-in (Java `JailZone.onExit`): a jailed player who has just
-/// left the prison (`was_inside` is the zone state before this
-/// revalidation) is told so at once and teleported back 2 s later
-/// (`TeleportTask`, scattered). Java exempts nobody, a GM included. Called
-/// from `revalidate_zone` after a position change.
+/// `was_inside` is the zone state before this revalidation.
 pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32, was_inside: bool) {
-    /// `ThreadPool.schedule(new TeleportTask(player, JAIL_IN_LOC), 2000)`.
     const RETURN_DELAY_MS: u64 = 2000;
     let jailed = world
         .objects
@@ -782,8 +644,6 @@ pub(crate) fn enforce_jail_keep_in(world: &mut World, object_id: i32, was_inside
     );
 }
 
-/// `TeleportTask.run`: `if (_player.isOnline()) teleToLocation(JAIL_IN_LOC,
-/// true)` — scattered, and whether or not the jail term has ended since.
 pub(crate) fn handle_jail_return(world: &mut World, player_oid: i32) {
     if !world.objects.has_component::<Player>(&player_oid) {
         return;
@@ -797,39 +657,20 @@ pub(crate) fn handle_jail_return(world: &mut World, player_oid: i32) {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Illegal player actions (Java `Util.handleIllegalPlayerAction` +
-// `IllegalPlayerActionTask`, G35)
-// ---------------------------------------------------------------------------
-
-/// Who punishes an illegal action, in the punishment's row and the audit log.
 const ILLEGAL_ACTION: &str = "IllegalPlayerActionTask";
 
-/// [`handle_illegal_player_action`] at the configured severity
-/// (`Config.DefaultPunish`) — what every packet-validation failure wants.
-///
-/// Reading the config here rather than at each call site removes the
-/// `let punish = world.cfg.general.default_punish;` line that used to precede
-/// all 35 of them. Reach for [`handle_illegal_player_action`] directly only to
-/// pass a severity that isn't the configured default — as
-/// `skills::handle_request_acquire_skill` does with
-/// [`IllegalActionPunishment::None`].
 pub(crate) fn illegal_action(world: &mut World, object_id: i32, message: &str) {
     let punishment = world.cfg.general.default_punish;
     handle_illegal_player_action(world, object_id, message, punishment);
 }
 
-/// A player's character and account names, empty once they have left the world.
+/// `(character, account)`, both empty once the player has left the world.
 pub(crate) fn name_and_account(world: &World, object_id: i32) -> (String, String) {
     player(world, object_id).map_or_default(|p| (p.name.clone(), p.account.clone()))
 }
 
-/// Java `Util.handleIllegalPlayerAction`: warn the offender at once (and for
-/// `KICKBAN`, drop their character + account access levels immediately), then
-/// fire the audit/punish task 5 seconds later — Java's
-/// `ThreadPool.schedule(new IllegalPlayerActionTask(...), 5000)`. The
-/// constructor messages and the access-level drop happen at call time; the
-/// audit record and the actual kick/ban/jail happen when the task runs.
+/// The warning and the `KICKBAN` access-level drop happen now; the audit record
+/// and the punishment 5 s later.
 pub(crate) fn handle_illegal_player_action(
     world: &mut World,
     object_id: i32,
@@ -902,13 +743,8 @@ pub(crate) fn handle_illegal_player_action(
     );
 }
 
-/// The 5-second task body (Java `IllegalPlayerActionTask.run`): write the
-/// audit record — always, GM or not — then apply the punishment to a non-GM.
-/// The offender may have logged out during the delay; the ban/jail punishment
-/// rows are keyed by character id and land regardless, the kick just no-ops.
-/// Name, account and GM standing are the ones caught with the action (Java's
-/// task holds the `Player`): the port re-read them, so a GM who logged out in
-/// the five seconds was banned or jailed and the record lost the names.
+/// Name, account and GM standing must be the ones captured with the action: the
+/// offender may have logged out since.
 pub(crate) fn on_illegal_action_punish(
     world: &mut World,
     object_id: i32,
@@ -965,9 +801,6 @@ pub(crate) fn on_illegal_action_punish(
     }
 }
 
-/// Send a plain-text system line to a player's client (Java `sendMessage`).
-/// Java `AdminData.broadcastMessageToGMs`: a plain text line to every online
-/// GM.
 pub(crate) fn broadcast_message_to_gms(world: &World, message: &str) {
     let gms: Vec<i32> = world
         .in_game_player_oids()

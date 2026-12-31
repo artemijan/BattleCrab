@@ -1,23 +1,14 @@
-//! What most quests only fill in: who may take the quest (Java's `addCond…`
-//! calls), what its NPCs say at each step, and what the buttons on their pages
-//! do. A quest lists these as rows; one with more to it overrides the hook and
-//! passes the rest on to [`QuestCtx::talk`] or [`QuestCtx::press`].
-
 use super::{QuestCtx, QuestType};
 use data::enums::Faction;
 use data::model::quest::state;
 use network::server_packets::quest_sounds;
 use std::ops::RangeInclusive;
 
-/// The server's own pages (`data/html/`), for a row that answers with one:
-/// `Quest.getNoQuestMsg`, `getAlreadyCompletedMsg`, and the latter for a daily
-/// quest.
 pub const NO_QUEST: &str = "noquest.htm";
 pub const ALREADY_COMPLETED: &str = "alreadyCompleted.html";
 pub const DONE_FOR_TODAY: &str = "alreadyCompletedDaily.html";
 
-/// A condition on taking the quest, and the page that refuses it. The first
-/// one not met answers; an empty page refuses without a word.
+/// The first rule not met answers; an empty page refuses without a word.
 pub type StartRule = (Cond, &'static str);
 
 pub enum Cond {
@@ -32,18 +23,13 @@ pub enum Cond {
     NotCategory(&'static str),
     MainClass,
     Subclass,
-    /// `PlayerClass` id.
     Class(i32),
-    /// `isMageClass()`.
     Mage,
-    /// Another quest is done.
     Finished(&'static str),
     NotFinished(&'static str),
     /// Another quest is under way: its `cond` is not 0.
     Begun(&'static str),
-    /// Another quest was never spoken of.
     NotTaken(&'static str),
-    /// At least so many of an item in the bag.
     Holds(i32, i64),
     FactionLevel(Faction, i32),
 }
@@ -73,31 +59,24 @@ impl Cond {
     }
 }
 
-/// What an NPC ([`ANY`] for all of the quest's) answers in one state of the
-/// quest. The first row that fits answers; with none, the no-quest page does.
+/// What an NPC ([`ANY`] for all of the quest's) answers in one state. The first
+/// row that fits answers; with none, the no-quest page does.
 pub type TalkPage = (i32, When, &'static str);
 
 pub const ANY: i32 = 0;
 
-/// What else happens as a page of the talk is shown: Java's `onTalk` often
-/// gives, takes or pays right there.
 pub type TalkSteps = (&'static str, &'static [Step]);
 
 pub enum When {
     Created,
-    /// Started, at this `cond`.
     At(i32),
-    /// Started, at one of these, both ends included.
+    /// Started, at a `cond` in this range, both ends included.
     Between(i32, i32),
-    /// Started, at any other.
+    /// Started, at any `cond` no earlier row took.
     Started,
-    /// Started, with at least so many of an item in the bag.
     Holding(i32, i64),
-    /// [`At`](Self::At) and [`Holding`](Self::Holding).
     HoldingAt(i32, i32, i64),
-    /// Started, with the quest's own test passed.
     Meets(fn(&QuestCtx) -> bool),
-    /// [`At`](Self::At) and [`Meets`](Self::Meets).
     MeetsAt(i32, fn(&QuestCtx) -> bool),
     Completed,
     /// Finished, until the daily reset. A quest with this row is a daily one:
@@ -119,30 +98,21 @@ impl When {
             Self::Meets(test) => ctx.is_started() && test(ctx),
             Self::MeetsAt(cond, test) => Self::At(cond).is_now(ctx) && test(ctx),
             Self::Completed => ctx.is_completed(),
-            // Asked first, by `QuestCtx::talk`.
             Self::DoneToday => false,
         }
     }
 }
 
-/// Java's "arrow hack": the quest log points at the next npc only once the step
-/// has changed.
+/// The quest log points at the next NPC only once the step has changed.
 pub const POINT_THE_ARROW: &[Step] = &[Step::SetCondQuietly(2), Step::SetCondQuietly(1)];
 
-/// The one button of the quests accepted from the quest window; the script
-/// answers with its own page.
 pub const QUEST_ACCEPT: &[Button] = &[("quest_accept", Press::AcceptOnce(&[]))];
 
-/// A button (the event it sends: mostly the page it leads to) and what
-/// pressing it does. An event without a row is answered with nothing.
 pub type Button = (&'static str, Press);
 
 pub enum Press {
-    /// Its page, nothing else.
     Show,
-    /// Another page.
     ShowOther(&'static str),
-    /// Starts the quest, see [`QuestCtx::accept_quest`].
     Accept,
     AcceptAs(&'static str),
     /// The steps follow the start, so they run once.
@@ -153,56 +123,43 @@ pub enum Press {
     AcceptOnce(&'static [Step]),
     /// The steps, at this `cond` only; otherwise no answer.
     Do(i32, &'static [Step]),
-    /// The steps, in this state of the quest only; otherwise no answer.
     DoWhen(When, &'static [Step]),
     /// The steps at this `cond`, and the page at any.
     ShowAndDo(i32, &'static [Step]),
 }
 
-/// One thing a button does, in the order Java does them.
 pub enum Step {
-    /// `giveItems`.
     Give(i32, i64),
-    /// `rewardItems`: with the server's reward rates.
+    /// With the server's reward rates.
     GiveRated(i32, i64),
-    /// `giveAdena(…, true)`: with the server's reward rates.
+    /// With the server's reward rates.
     Adena(i64),
-    /// `giveAdena(…, false)`: exactly so much.
+    /// Without reward rates.
     AdenaExact(i64),
-    /// `takeItems`; -1 takes them all.
+    /// A count of -1 takes them all.
     Take(i32, i64),
     ExpSp(i64, i64),
-    /// `ExpSp` for a player of at least this level.
+    /// (level, exp, sp): only for a player of at least `level`.
     ExpSpFrom(i32, i64, i64),
     StoryReward,
     FactionPoints(Faction, i32),
     /// Below this level the player is told so, and the steps stop here.
     NeedLevel(i32),
-    /// `setCond(…, true)`: with the sound of a step done.
     SetCond(i32),
-    /// `setCond(…, false)`.
     SetCondQuietly(i32),
     /// All of the first item for the second, at so many to one.
     Exchange(i32, i32, i64),
-    /// `playSound(ITEMSOUND_QUEST_ITEMGET)`.
     ItemSound,
-    /// The quest's own step.
     Run(fn(&mut QuestCtx)),
-    /// With the quest's own test passed, this page answers, and the steps stop
-    /// here.
+    /// When the test passes, this page answers and the steps stop here.
     ShowIf(fn(&QuestCtx) -> bool, &'static str),
-    /// Tells another quest's script of an event.
     Tell(&'static str, &'static str),
-    /// `exitQuest(false, true)`: done for good.
     Finish,
-    /// `exitQuest(true, true)`: can be taken again.
     FinishRepeatable,
-    /// `exitQuest(QuestType.DAILY, true)`: can be taken again tomorrow.
     FinishDaily,
 }
 
 impl QuestCtx<'_> {
-    /// A row's page, as a hook answers it.
     pub fn page(&self, name: &str) -> String {
         match name {
             NO_QUEST => self.no_quest_html(),
@@ -212,18 +169,14 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// The page of the first rule that keeps the player from the quest.
     pub fn refusal(&self, rules: &[StartRule]) -> Option<String> {
         let (_, page) = rules.iter().find(|(cond, _)| !cond.is_met(self))?;
         Some(self.page(page))
     }
 
-    /// The accept button: whether it started the quest just now. Java's
-    /// `startQuest` does nothing past CREATED and the page still shows, but
-    /// the rest of Java's start runs again there (a second item, a reset
-    /// step); here it goes under `if ctx.accept_quest()?` (J, fixed). `None`
-    /// refuses a player who does not meet the start conditions, whom Java
-    /// starts too (J, fixed).
+    /// `Some` is whether it started the quest just now; `None` refuses a player
+    /// who does not meet the start conditions. Put what must run once under `if
+    /// ctx.accept_quest()?`.
     pub fn accept_quest(&mut self) -> Option<bool> {
         if !self.is_created() {
             return Some(false);
@@ -235,16 +188,12 @@ impl QuestCtx<'_> {
         Some(true)
     }
 
-    /// [`accept_quest`](Self::accept_quest) in Java's case where the page, and
-    /// a start, show while `item` is held: pressed again, the button starts
-    /// nothing (J, fixed), and without the item it answers nothing.
     pub fn accept_quest_holding(&mut self, item: i32) -> Option<()> {
         let answers = self.accept_quest()? || self.quest_items_count(item) > 0;
         answers.then_some(())
     }
 
-    /// Whether the quest is finished and its daily reset is still to come.
-    /// Finished before the last reset, it is CREATED anew.
+    /// A quest finished before the last daily reset is made CREATED anew.
     pub fn waits_for_reset(&mut self) -> bool {
         if !self.is_completed() {
             return false;
@@ -256,8 +205,8 @@ impl QuestCtx<'_> {
         false
     }
 
-    /// A finished daily quest, spoken of again: `page` until the daily reset.
-    /// After it the quest is CREATED anew, and only a refusal is answered.
+    /// Answers `page` until the daily reset. After it the quest is CREATED
+    /// anew, and only a refusal is answered.
     pub fn done_today(&mut self, page: &str) -> Option<String> {
         if !self.is_completed() {
             return None;
@@ -268,12 +217,10 @@ impl QuestCtx<'_> {
         self.script.clone().start_condition_html(self)
     }
 
-    /// `onTalk` by the rows of `pages`.
     pub fn talk(&mut self, pages: &[TalkPage]) -> Option<String> {
         self.talk_or(pages, |ctx| Some(ctx.no_quest_html()))
     }
 
-    /// [`talk`](Self::talk), then the steps that go with the page it answers.
     pub fn talk_and_do(&mut self, pages: &[TalkPage], steps: &[TalkSteps]) -> Option<String> {
         let page = self.talk(pages)?;
         let steps = steps.iter().find(|(shown, _)| *shown == page);
@@ -281,8 +228,6 @@ impl QuestCtx<'_> {
         answer.or(Some(page))
     }
 
-    /// [`talk`](Self::talk), where `other` answers for a started quest that no
-    /// row fits.
     pub fn talk_or(
         &mut self,
         pages: &[TalkPage],
@@ -306,8 +251,6 @@ impl QuestCtx<'_> {
         Some(self.no_quest_html())
     }
 
-    /// [`press`](Self::press), with the no-quest page for a player who never
-    /// spoke of the quest.
     pub fn press_or_no_quest(&mut self, buttons: &[Button], event: &str) -> Option<String> {
         if !self.has_qs() {
             return Some(self.no_quest_html());
@@ -315,7 +258,6 @@ impl QuestCtx<'_> {
         self.press(buttons, event)
     }
 
-    /// `onEvent` by the rows of `buttons`, for a player who spoke of the quest.
     #[expect(
         clippy::match_same_arms,
         reason = "one row per kind of button, in the order of `Press`"
@@ -355,7 +297,7 @@ impl QuestCtx<'_> {
         self.run(steps).or_else(|| Some(page.to_string()))
     }
 
-    /// Runs `steps`; answers the page of the one that stopped them.
+    /// Returns the page of the step that stopped the run.
     pub fn run(&mut self, steps: &[Step]) -> Option<String> {
         for step in steps {
             match *step {

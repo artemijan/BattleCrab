@@ -1,5 +1,3 @@
-//! Door and static-object packets.
-
 use super::opcodes;
 use commons::network::{
     Field::{I32, Str},
@@ -7,19 +5,15 @@ use commons::network::{
 };
 use commons::number::ToNumber;
 
-/// A door's siege standing, which `Door.getCastle()`/`getFort()` resolve by
-/// the residence siege zone the door stands in.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct DoorSiege {
-    /// The door belongs to a castle or fortress.
     pub residence: bool,
-    /// Java `Door.isEnemy()`: a residence door whose siege zone is active and
-    /// whose template shows HP — the client draws it as attackable.
+    /// A residence door whose siege zone is active and whose template shows HP;
+    /// the client draws it as attackable.
     pub enemy: bool,
 }
 
-/// Port of `serverpackets/DoorStatusUpdate`.
-/// `max_hp` is `Door.getMaxHp()`, the upgrade ratio included.
+/// `max_hp` includes the upgrade ratio.
 #[must_use]
 pub fn door_status_update(
     door: &data::model::door::Door,
@@ -29,20 +23,15 @@ pub fn door_status_update(
 ) -> Vec<u8> {
     opcodes::DOOR_STATUS_UPDATE.ints(&[
         door.object_id,
-        i32::from(!open),                                       // "isClosed"
-        damage_grade(door.current_hp, max_hp, siege.residence), // getDamage()
-        i32::from(siege.enemy),                                 // isEnemy
+        i32::from(!open),
+        damage_grade(door.current_hp, max_hp, siege.residence),
+        i32::from(siege.enemy),
         door.door_id,
         door.current_hp,
         max_hp,
     ])
 }
 
-/// Port of `serverpackets/StaticObjectInfo`'s door constructor (`type = 1`,
-/// mesh index 1 — `Door._meshindex` default): `new StaticObjectInfo(door,
-/// targetable)`, `_isTargetable = door.isTargetable() || targetable`.
-/// `Door.sendInfo` passes false; `DoorShiftClick` passes `isGM()`, and
-/// `broadcastStatusUpdate` true for a GM or a residence door.
 #[must_use]
 pub fn static_object_info_door(
     door: &data::model::door::Door,
@@ -53,44 +42,39 @@ pub fn static_object_info_door(
     siege: DoorSiege,
 ) -> Vec<u8> {
     opcodes::STATIC_OBJECT.ints(&[
-        door.door_id, // staticObjectId
+        door.door_id,
         door.object_id,
-        1, // type: door
+        1,
         i32::from(t.targetable || targetable),
-        1,                      // mesh index
-        i32::from(!open),       // isClosed
-        i32::from(siege.enemy), // isEnemy
+        1,
+        i32::from(!open),
+        i32::from(siege.enemy),
         door.current_hp,
-        max_hp, // max HP
+        max_hp,
         i32::from(t.show_hp),
         damage_grade(door.current_hp, max_hp, siege.residence),
     ])
 }
 
-/// Port of `serverpackets/StaticObjectInfo`'s `StaticObject` constructor —
-/// Java hardcodes type 0/targetable/no HP for the decoration kind regardless
-/// of the template's `type` attribute.
 #[must_use]
 pub fn static_object_info(object: &data::model::static_object::StaticObj) -> Vec<u8> {
     opcodes::STATIC_OBJECT.ints(&[
         object.static_id,
         object.object_id,
-        0, // type
-        1, // targetable
+        0,
+        1,
         object.mesh,
-        0, // isClosed
-        0, // isEnemy
-        0, // current HP
-        0, // max HP
-        0, // showHp
-        0, // damage grade
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
     ])
 }
 
-/// Java `Door.getDamage()`: 0 for a door of no castle or fortress, else
-/// `6 - ceil(cur / max * 6)` clamped to `0..=6` — the crack grade the client
-/// draws on the gate mesh, not a percentage. A full-HP gate is 0, a breached
-/// one 6.
+/// The crack grade 0..=6 drawn on the gate, not a percentage: 0 at full HP or
+/// for a door of no castle or fortress, 6 when breached.
 fn damage_grade(current_hp: i32, max_hp: i32, residence: bool) -> i32 {
     if !residence || max_hp <= 0 {
         return 0;
@@ -99,14 +83,11 @@ fn damage_grade(current_hp: i32, max_hp: i32, residence: bool) -> i32 {
     (6.0 - (ratio * 6.0).ceil()).to_i32().clamp(0, 6)
 }
 
-/// Port of `serverpackets/ShowTownMap`: a map post's picture.
 #[must_use]
 pub fn show_town_map(texture: &str, x: i32, y: i32) -> Vec<u8> {
     opcodes::SHOW_TOWN_MAP.packet(&[Str(&format!("town_map.{texture}")), I32(x), I32(y)])
 }
 
-/// `ExColosseumFenceInfo` (0xFE 0x03): a fence `width` by `length` around
-/// `pos`.
 #[must_use]
 pub fn ex_colosseum_fence_info(
     object_id: i32,
@@ -126,10 +107,6 @@ pub fn ex_colosseum_fence_info(
 mod tests {
     use super::damage_grade;
 
-    /// Java `Door.getDamage()` — `6 - ceil(cur/max * 6)`. The `ceil` means the
-    /// grade is a *sixth*, not a percentage: the first crack only appears once
-    /// the gate is below 5/6 HP, and a gate on its last hit point still shows 5.
-    /// A door of no castle and no fort never shows cracks.
     #[test]
     fn the_damage_grade_of_a_residence_door_walks_zero_to_six() {
         for (case, hp, max_hp, residence, grade) in [

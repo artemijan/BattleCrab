@@ -1,6 +1,3 @@
-//! Minions (G21 slice 4): `MinionList` — escorts, respawn, master death,
-//! and pack aggro.
-
 use super::*;
 
 use crate::game_loop::npc::minions::MinionOf;
@@ -13,7 +10,6 @@ const RAID_LEADER_ID: i32 = 42001;
 const MINION_ID: i32 = 42002;
 const LEADER_OID: i32 = NPC_OID;
 
-/// A leader of level 20 with an escort of `count`.
 fn register_leader(world: &mut World, id: i32, type_name: &str, count: i32) {
     register_npc_with(world, id, type_name, 20, 1000.0, |t| {
         t.name = format!("Leader {id}");
@@ -35,16 +31,12 @@ fn minion_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     register_leader(&mut world, LEADER_ID, "Monster", 3);
     register_leader(&mut world, RAID_LEADER_ID, "RaidBoss", 2);
     world.id_pool = 0x2200_0000..0x2200_1000;
-    // `add_test_npc` hand-places the leader at `NPC_OID`, which is exactly
-    // `FIRST_NPC_OBJECT_ID` — i.e. the next id the runtime allocator will hand
-    // out. Minions spawn through that allocator, so without this the first
-    // minion overwrites the leader's own entity.
+    // `NPC_OID` is also the next id the allocator hands out; without this the
+    // first minion overwrites the leader's entity.
     world.next_npc_object_id = LEADER_OID + 1;
     (world, db, l)
 }
 
-/// Place a leader and run its escort spawn (the `spawn_one` hook, exercised
-/// directly so the test doesn't need a whole spawn definition).
 fn place_leader(world: &mut World, npc_id: i32) -> i32 {
     add_test_npc(world, LEADER_OID, npc_id, "Monster", 20, 0, 0, 0);
     crate::game_loop::npc::minions::spawn_minions(world, LEADER_OID);
@@ -63,9 +55,6 @@ pub(crate) fn kill(world: &mut World, oid: i32) {
     mark_dead(world, oid);
 }
 
-/// One of `leader`'s minions dies and its corpse decays out of the world (the
-/// respawn task leaves one that is still spawned alone), with the dist's five
-/// minutes for a raid's minion to come back. Returns the minion.
 pub(super) fn decay_a_minion(world: &mut World, leader: i32) -> i32 {
     world.cfg.npc.raid_minion_respawn_time = 300_000;
     let victim = minions_of(world, leader)[0];
@@ -75,12 +64,6 @@ pub(super) fn decay_a_minion(world: &mut World, leader: i32) -> i32 {
     victim
 }
 
-// ---------------------------------------------------------------------------
-// Spawning.
-
-/// The declared three, near the leader, and no more of them however often
-/// `spawnMinions` is called: it spawns `count - alreadyAlive`, and the respawn
-/// path calls it again.
 #[test]
 fn a_leader_keeps_its_declared_escort_around_it() {
     let (mut world, _db, _l) = minion_world();
@@ -88,8 +71,6 @@ fn a_leader_keeps_its_declared_escort_around_it() {
     for calls in 1..=3 {
         let escort = minions_of(&mut world, LEADER_OID);
         assert_eq!(escort.len(), 3, "after {calls} calls");
-        // Java's placement stays within roughly `offset` (200) plus the
-        // collision allowance.
         for oid in escort {
             let p = world.position(oid);
             let dist = f64::from(p.x).hypot(f64::from(p.y));
@@ -113,12 +94,6 @@ fn a_dead_leader_spawns_nothing() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Respawn.
-
-/// One of the leader's minions dies and its corpse decays (a respawn task
-/// leaves a minion that is still in the world alone); ten minutes go by, twice
-/// the raid respawn delay. Returns whether a respawn was scheduled.
 fn lose_a_minion(world: &mut World) -> bool {
     world.cfg.npc.raid_minion_respawn_time = 300_000;
     let victim = minions_of(world, LEADER_OID)[0];
@@ -137,8 +112,6 @@ fn lose_a_minion(world: &mut World) -> bool {
 
 #[test]
 fn an_ordinary_leaders_minion_does_not_come_back() {
-    // Java: `respawnTime < 0 ? (isRaid ? cfg : 0) : respawnTime` — a non-raid
-    // leader's minions are gone for good.
     let (mut world, _db, _l) = minion_world();
     place_leader(&mut world, LEADER_ID);
 
@@ -156,10 +129,10 @@ fn a_raid_leaders_minion_returns_after_the_configured_delay() {
     place_leader(&mut world, RAID_LEADER_ID);
     decay_a_minion(&mut world, LEADER_OID);
 
-    advance_ticks(&mut world, 2000); // 200 s — not yet
+    advance_ticks(&mut world, 2000);
     assert_eq!(minions_of(&mut world, LEADER_OID).len(), 1, "too early");
 
-    advance_ticks(&mut world, 1500); // past 300 s total
+    advance_ticks(&mut world, 1500);
     assert_eq!(
         minions_of(&mut world, LEADER_OID).len(),
         2,
@@ -169,8 +142,8 @@ fn a_raid_leaders_minion_returns_after_the_configured_delay() {
 
 #[test]
 fn a_custom_zero_override_beats_the_raid_default() {
-    // `CustomMinionsRespawnTime` entries with 0 (25605..25608 on this dist)
-    // mean "never respawn" even though the leader is a raid boss.
+    // A `CustomMinionsRespawnTime` of 0 means "never respawn", even for a raid
+    // leader.
     let (mut world, _db, _l) = minion_world();
     world
         .cfg
@@ -201,12 +174,6 @@ fn no_respawn_once_the_leader_is_dead() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Master death.
-
-/// Only a raid's death takes the escort with it, unless `ForceDeleteMinions`
-/// is on (Java's default, and this dist's, is off): killing the big mob of a
-/// camp does not evaporate the camp.
 #[test]
 fn the_leaders_death_clears_a_raids_escort_only() {
     for (label, leader, force, before, after) in [
@@ -224,9 +191,6 @@ fn the_leaders_death_clears_a_raids_escort_only() {
         assert_eq!(minions_of(&mut world, LEADER_OID).len(), after, "{label}");
     }
 }
-
-// ---------------------------------------------------------------------------
-// Pack aggro.
 
 #[test]
 fn attacking_a_minion_pulls_in_the_leader_and_the_pack() {
@@ -249,9 +213,7 @@ fn attacking_a_minion_pulls_in_the_leader_and_the_pack() {
     }
 }
 
-/// A real hit on the leader calls the pack twice, as Java does: once from
-/// `AttackableAI.onActionAttacked` and once from `Attackable.reduceCurrentHp`,
-/// 10 hate each.
+/// A damaging hit on the leader calls the pack twice, with 10 hate each time.
 #[test]
 fn a_damaging_hit_on_the_leader_calls_the_pack_from_both_java_sites() {
     let (mut world, _db, _l) = minion_world();
@@ -271,8 +233,8 @@ fn a_damaging_hit_on_the_leader_calls_the_pack_from_both_java_sites() {
     }
 }
 
-/// Java: 10 hate for the pack when the leader was struck, 1 when a minion was,
-/// and ten times that for a raid.
+/// The pack takes 10 hate when the leader is struck and 1 when a minion is, ten
+/// times that for a raid.
 #[test]
 fn the_packs_hate_goes_by_who_was_struck() {
     for (label, leader, strike_leader, hate) in [

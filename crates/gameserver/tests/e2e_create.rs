@@ -1,8 +1,3 @@
-//! Full end-to-end test: a scripted client logs into the real login server,
-//! selects the server, connects to the real game server, authenticates, and
-//! creates a character — exactly the path the GUI client takes. This reproduces
-//! and regression-tests the G3 character-creation flow across both servers.
-
 use data::config::geoengine::PathConfig;
 use entities::sea_orm;
 use std::path::PathBuf;
@@ -15,7 +10,6 @@ use commons::tls::ServerKey;
 use fake_client::{auth_login, tls};
 use tokio::io::{ReadHalf, WriteHalf};
 
-/// The key of both servers.
 fn tls_key() -> &'static ServerKey {
     static KEY: OnceLock<ServerKey> = OnceLock::new();
     KEY.get_or_init(ServerKey::generate)
@@ -26,9 +20,6 @@ async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
     connected.expect("the handshake succeeds")
 }
 
-// ---------- login server ----------
-
-/// The row our game server registers as.
 async fn register_gameserver(db: &sea_orm::DatabaseConnection) {
     entities::repo::gameservers::register(db, 1, "-2ad66b3f483c22be097019f55c8abdf0", "")
         .await
@@ -38,7 +29,6 @@ async fn register_gameserver(db: &sea_orm::DatabaseConnection) {
 fn login_config() -> loginserver::config::LoginConfig {
     use loginserver::config::LoginConfig;
     LoginConfig {
-        // Status channel off in tests: nothing binds a monitoring port.
         internal_status_bind_address: "127.0.0.1".to_string(),
         internal_status_port: 0,
         login_bind_address: "127.0.0.1".into(),
@@ -69,7 +59,6 @@ fn login_config() -> loginserver::config::LoginConfig {
     }
 }
 
-/// Start the login server; returns (`client_addr`, `gs_addr`).
 async fn start_login() -> (std::net::SocketAddr, std::net::SocketAddr) {
     use loginserver::controller::{ControllerSettings, spawn};
     let db = migration::testing::migrated_in_memory().await;
@@ -101,14 +90,12 @@ async fn start_login() -> (std::net::SocketAddr, std::net::SocketAddr) {
     (addr, gs_addr)
 }
 
-/// A listener on a free local port, and its address.
 async fn listen() -> (tokio::net::TcpListener, std::net::SocketAddr) {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
     (listener, addr)
 }
 
-/// The next packet of either server.
 async fn read_packet(from: &mut (impl tokio::io::AsyncRead + Unpin)) -> Vec<u8> {
     read_frame(from, 65535).await.unwrap().unwrap()
 }
@@ -125,8 +112,6 @@ impl LoginClient {
     async fn recv(&mut self) -> Vec<u8> {
         read_packet(&mut self.read).await
     }
-    /// Sends a packet of `opcode` with the two loginOk ints and then `rest`;
-    /// returns the answer.
     async fn ask(&mut self, opcode: u8, (ok1, ok2): (i32, i32), rest: &[u8]) -> Vec<u8> {
         let mut w = PacketWriter::new();
         w.write_u8(opcode);
@@ -138,17 +123,9 @@ impl LoginClient {
     }
 }
 
-/// Run the login flow; returns the 4 session-key ints (loginOk1/2, playOk1/2).
-///
-/// `PlayFail` (`is_login_possible` false) means the game server has not yet
-/// registered and reported itself up — on a loaded CI runner that can take
-/// longer than the fixed wait after `start_game` (seen as "`PlayOk`: 6 != 7").
-/// The flow is retried until it is, for up to 10 s. This is also the wait for
-/// the game server's boot: the tests log in as soon as both servers listen.
-///
-/// "Account in use" is retried the same way: after a client disconnects, the
-/// login server refuses its account until the game server's `PlayerLogout`
-/// has arrived.
+/// Returns loginOk1/2 and playOk1/2. `PlayFail` and "account in use" are
+/// retried: the game server may not have registered yet, and an account stays
+/// in use until its `PlayerLogout` arrives.
 async fn do_login(addr: std::net::SocketAddr, user: &str, password: &str) -> (i32, i32, i32, i32) {
     for _ in 0..400 {
         if let Some(keys) = try_login(addr, user, password).await {
@@ -159,8 +136,6 @@ async fn do_login(addr: std::net::SocketAddr, user: &str, password: &str) -> (i3
     panic!("PlayOk: the game server never became available, or never let go of the account");
 }
 
-/// One pass of [`do_login`]: `None` on `PlayFail` and on an account still in
-/// game.
 async fn try_login(
     addr: std::net::SocketAddr,
     user: &str,
@@ -178,11 +153,9 @@ async fn try_login(
     assert_eq!(reply[0], 0x03, "LoginOk");
     let login_ok = (int_at(&reply, 1), int_at(&reply, 5));
 
-    // RequestServerList.
     let list = c.ask(0x05, login_ok, &[]).await;
     assert_eq!(list[0], 0x04, "ServerList");
 
-    // RequestServerLogin for server 1 → PlayOk.
     let play = c.ask(0x02, login_ok, &[1]).await;
     if play[0] == 0x06 {
         return None;
@@ -191,20 +164,13 @@ async fn try_login(
     Some((login_ok.0, login_ok.1, int_at(&play, 1), int_at(&play, 5)))
 }
 
-// ---------- game server ----------
-
-/// What a game server starts on.
 struct Ground {
-    /// A fresh game database with the real schema, from the migrations.
     db: commons::db::testing::TestDb,
     data: data::GameData,
-    /// The login server's port for clients, and the one for game servers.
     login_addr: std::net::SocketAddr,
     gs_addr: std::net::SocketAddr,
 }
 
-/// Moves to `dist/game` and gets everything ready at once: the datapack is
-/// parsed off the async threads while the databases and the login server start.
 async fn prepare(db_tag: &str) -> Ground {
     std::env::set_current_dir(concat!(env!("CARGO_MANIFEST_DIR"), "/../../dist/game")).unwrap();
     let data = tokio::task::spawn_blocking(data::GameData::load);
@@ -218,8 +184,6 @@ async fn prepare(db_tag: &str) -> Ground {
     }
 }
 
-/// `security` is the shipped `Security.ini` defaults unless the test says
-/// otherwise; both the game thread and the listener get it.
 async fn start_game(
     gs_login_addr: std::net::SocketAddr,
     db_url: String,
@@ -274,7 +238,6 @@ async fn start_game(
         },
     );
 
-    // hexid.txt lives under the cwd (dist/game) we set in the test.
     let hex = data::config::HexId::load(1);
     let link_cfg = LoginLinkConfig {
         host: gs_login_addr.ip().to_string(),
@@ -302,8 +265,6 @@ async fn start_game(
         server_id: 1,
         is_classic: true,
         security,
-        // The dist `Network.ini` policy, so the e2e path runs with dropping
-        // armed (the threshold is far above anything this test queues).
         drop_packets: true,
         drop_packet_threshold: 2500,
     });
@@ -318,7 +279,6 @@ struct GameClient {
 impl GameClient {
     async fn connect(addr: std::net::SocketAddr) -> Self {
         let mut stream = connect(addr).await;
-        // ProtocolVersion.
         let mut w = PacketWriter::new();
         w.write_u8(0x0E);
         w.write_i32(110);
@@ -355,31 +315,11 @@ impl GameClient {
         }
         self.send(&w.into_bytes()).await;
     }
-    /// Like `recv`, but skips unsolicited packets a live world can push at any
-    /// time, so a reply-then-assert exchange isn't derailed by background world
-    /// activity that happens to land on the wire first:
-    /// - `StatusUpdate` (0x18) — the 3 s passive-regen tick since G6.
-    /// - the starting village's NPCs, described and *animated* around the
-    ///   mage-start spawn: `NpcInfo` (0x0C) as they enter the region grid,
-    ///   `DeleteObject` (0x08) as they leave it, and — since G9 wander AI —
-    ///   `MoveToLocation` (0x2F) / `StopMove` (0x47) as a nearby NPC walks and
-    ///   arrives. (These are for *NPC* object ids; the player is idle here.)
-    /// - `ExSetCompassZoneCode` (FE:0x33) — G12 zone revalidation reporting the
-    ///   spawn point's peace-zone compass icon.
+    /// Like `recv`, but skips packets a live world can push at any time.
     async fn recv_skip_status_update(&mut self) -> Vec<u8> {
-        // Ambient broadcasts that can land between a request and its reply.
-        // 0x27 SocialAction is an NPC *idle animation* — it fires on a random
-        // timer for any NPC near the player, so it can interleave anywhere.
-        // This is the most likely cause of the intermittent failures this test
-        // showed before minions existed; adding escorts near the spawn made it
-        // near-deterministic rather than introducing it.
-        // 0xCF EventTrigger is the light of the village's shrine (`EventShrines`).
         const SKIP: &[u8] = &[0x18, 0x0C, 0x08, 0x2F, 0x47, 0x27, 0xCF];
         loop {
             let pkt = self.recv().await;
-            // 0x33 the compass; 0x179 `ExBeautyItemList`, 0x15F
-            // `ExAcquireAPSkillList` and 0x175 `ExWorldChatCnt`, the tail of
-            // the enter-world burst, still in flight when the test moves on.
             let ex_sub =
                 (pkt[0] == 0xFE && pkt.len() >= 3).then(|| u16::from_le_bytes([pkt[1], pkt[2]]));
             let skipped_ex = matches!(ex_sub, Some(0x33 | 0x179 | 0x15F | 0x175));
@@ -390,45 +330,41 @@ impl GameClient {
     }
 }
 
-/// Walk the `UserInfo` mask blocks to `MAX_HPCPMP` and return (maxHp, maxMp).
 fn parse_userinfo_hpmp(ui: &[u8]) -> (i32, i32) {
     // opcode(1) + objectId(4) + initSize(4) + maskCount(2) + mask(3) = 14.
     let mut pos = 14;
     pos += 4; // RELATION block: a bare int, no length prefix.
     let block_len = |b: &[u8], p: usize| u16::from_le_bytes([b[p], b[p + 1]]) as usize;
-    pos += block_len(ui, pos); // BASIC_INFO
-    pos += block_len(ui, pos); // BASE_STATS
+    pos += block_len(ui, pos);
+    pos += block_len(ui, pos);
     // MAX_HPCPMP: short(len) then maxHp, maxMp, maxCp.
     let hp = i32::from_le_bytes(ui[pos + 2..pos + 6].try_into().unwrap());
     let mp = i32::from_le_bytes(ui[pos + 6..pos + 10].try_into().unwrap());
     (hp, mp)
 }
 
-/// Walk the `UserInfo` mask blocks to the STATS block and return
-/// `(p_atk, p_def, m_atk_spd)`. STATS layout: len(2) + i16(20 no-weapon) + 13
-/// i32s (`p_atk`[0], `p_atk_spd`[1], `p_def`[2], …, `m_atk_spd`[7], …).
+/// Returns `(p_atk, p_def, m_atk_spd)`. STATS block: len(2), i16, then 13 i32s
+/// with `p_atk` at 0, `p_def` at 2, `m_atk_spd` at 7.
 fn parse_userinfo_stats(ui: &[u8]) -> (i32, i32, i32) {
     let block_len = |b: &[u8], p: usize| u16::from_le_bytes([b[p], b[p + 1]]) as usize;
     let mut pos = 14;
-    pos += 4; // RELATION
-    pos += block_len(ui, pos); // BASIC_INFO
-    pos += block_len(ui, pos); // BASE_STATS
-    pos += block_len(ui, pos); // MAX_HPCPMP
-    pos += block_len(ui, pos); // CURRENT_HPMPCP_EXP_SP
-    pos += block_len(ui, pos); // ENCHANTLEVEL
-    pos += block_len(ui, pos); // APPEARANCE
-    pos += block_len(ui, pos); // STATUS
+    pos += 4;
+    pos += block_len(ui, pos);
+    pos += block_len(ui, pos);
+    pos += block_len(ui, pos);
+    pos += block_len(ui, pos);
+    pos += block_len(ui, pos);
+    pos += block_len(ui, pos);
+    pos += block_len(ui, pos);
     let field =
         |i: usize| i32::from_le_bytes(ui[pos + 4 + i * 4..pos + 8 + i * 4].try_into().unwrap());
-    (field(0), field(2), field(7)) // p_atk, p_def, m_atk_spd
+    (field(0), field(2), field(7))
 }
 
-/// The int at `at` of a packet.
 fn int_at(pkt: &[u8], at: usize) -> i32 {
     i32::from_le_bytes(pkt[at..at + 4].try_into().unwrap())
 }
 
-/// The sub-opcode of an extended packet.
 fn ex_opcode(pkt: &[u8]) -> i16 {
     assert_eq!(pkt[0], 0xFE, "an extended packet");
     i16::from_le_bytes([pkt[1], pkt[2]])
@@ -440,8 +376,6 @@ fn u16str(s: &str) -> Vec<u8> {
     v
 }
 
-/// Log `account` in and authenticate on the game server; returns the client
-/// after `LOGIN_SUCCESS`, with `CharSelectionInfo` still unread.
 async fn enter_lobby(
     login_addr: std::net::SocketAddr,
     game_addr: std::net::SocketAddr,
@@ -461,15 +395,8 @@ async fn enter_lobby(
     g
 }
 
-/// The S5 gate: a level-1 character of every starting class (`FIRST_CLASS_GROUP`,
-/// all seven races) is created, persists, and enters the world, and its
-/// `UserInfo` carries the race, class and the template's LUC/CHA.
-///
-/// The classes go through at once, each on its own account. Done one after
-/// another they spent 600 ms each waiting out the listener's connection
-/// flood window (`FastConnectionTime` 350 ms between two connections from one
-/// address), so this test turns that rule off; `full_login_to_character_create`
-/// still runs with the shipped `Security.ini` defaults.
+/// The connection flood rule is off here: the classes connect at once from one
+/// address.
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn every_starting_class_creates_and_enters_the_world() {
     let Ground {
@@ -510,8 +437,6 @@ async fn every_starting_class_creates_and_enters_the_world() {
     }
 }
 
-/// One class of [`every_starting_class_creates_and_enters_the_world`], on its
-/// own account and name (`n`).
 async fn create_and_enter(
     login_addr: std::net::SocketAddr,
     game_addr: std::net::SocketAddr,
@@ -532,7 +457,6 @@ async fn create_and_enter(
     assert_eq!(created[0], 0x0F, "class {class_id}: CharCreateOk");
     drop(g);
 
-    // `do_login` waits for the logout to reach the login server.
     let mut g = enter_lobby(login_addr, game_addr, &account).await;
     let sel = g.recv().await;
     assert_eq!(sel[0], 0x09, "CharSelectionInfo on relogin");
@@ -546,7 +470,7 @@ async fn create_and_enter(
     assert_eq!(ui[0], 0x32, "class {class_id}: UserInfo");
 
     // RELATION (4) then BASIC_INFO: len, name, gm, race, sex, base class,
-    // class, level; then BASE_STATS: len and eight shorts, LUC/CHA last.
+    // class, level; then BASE_STATS: len and eight shorts, LUC and CHA last.
     let short = |p: usize| i16::from_le_bytes([ui[p], ui[p + 1]]);
     let basic = 18;
     let name_units = short(basic + 2).to_usize();
@@ -567,28 +491,8 @@ async fn create_and_enter(
     );
 }
 
-// This test was broken (a 120 s timeout, not an assertion failure) from its
-// introduction until 2026-08-06, and **both causes recorded over that time
-// were wrong** — a cautionary tale worth keeping. "RequestServerLogin answers
-// PlayFail" (recorded until 2026-08-05) was false: the login half completes
-// cleanly on both logins. "A spurious 0x57 triggers an unprompted restart on
-// the relogin" (recorded until 2026-08-06) misread the trace: the 0x57 the
-// server dispatches is the RequestRestart *this test sends* in its restart
-// phase, and everything up to and including that restart works.
-//
-// The real cause, from a full per-packet trace of both sides: the
-// post-restart CharacterSelect was silently swallowed by the CharacterSelect
-// flood protector (`FloodProtector.ini` interval 30 ticks = 3 s — Java's
-// `CharacterSelect.runImpl` returns without any reply inside the window, and
-// the port mirrors it). The scripted client re-selected within ~2 s of its
-// first select and then blocked forever on a CharSelected that was never
-// coming. Server behavior was retail-faithful all along; the fix was to stop
-// re-selecting inside the window — first by sleeping it out, now by turning
-// that one protector slot off in `start_game` (the sleep was 3.2 s on the
-// suite's longest test).
 #[tokio::test(flavor = "multi_thread", worker_threads = 4)]
 async fn full_login_to_character_create() {
-    // `data` is the server's datapack, and the one the HP/MP checks below read.
     let Ground {
         db: test_db,
         data,
@@ -600,32 +504,22 @@ async fn full_login_to_character_create() {
         gs_addr,
         db_url.clone(),
         {
-            // This dist runs `EnableVitality = True`, and `EnterWorld` gates the
-            // `ExVitalityEffectInfo` block on it — the burst this test walks
-            // packet-by-packet only matches with it on.
+            // Vitality must be on: the enter-world burst walked below includes
+            // `ExVitalityEffectInfo`.
             let mut cfg = data::config::CombatConfig::default();
             cfg.character.enable_vitality = true;
-            // The one protector this scripted client cannot satisfy: it re-selects
-            // its character milliseconds after the first select, and the 3-second
-            // `CharacterSelect` window silently swallows that (see the re-select
-            // below). Only this slot is turned off; the others still gate
-            // the flow.
+            // The client re-selects its character at once, and the 3 s
+            // `CharacterSelect` flood window would silently swallow that, so
+            // this one protector is off.
             cfg.flood_protector
                 .disable(data::config::flood_protector::FloodAction::CharacterSelect);
-            // The fresh Human Mystic arms the Q255 newbie tutorial on login, which
-            // fires 5 s later and starts the quest — pushing an unsolicited
-            // `QuestList` (+ tutorial voice/html). On a loaded CI runner the test
-            // is still mid-exchange by then, and the QuestList lands where a
-            // request's reply is expected (seen as "ExSendManorList: 134 != 254").
+            // No tutorial: it fires 5 s after login and pushes packets into the
+            // middle of the exchange.
             cfg.character.disable_tutorial = true;
             cfg
         },
         data.clone(),
-        {
-            // The shipped `Security.ini` defaults, so the transport limits are
-            // exercised by this end-to-end test rather than bypassed.
-            data::config::SecurityConfig::default()
-        },
+        { data::config::SecurityConfig::default() },
     )
     .await;
 
@@ -642,7 +536,6 @@ async fn full_login_to_character_create() {
     assert_eq!(templates[0], 0x0D, "expected NewCharacterSuccess");
     assert!(int_at(&templates, 1) >= 9, "creatable templates offered");
 
-    // The client checks name availability first (extended 0xD0/0xA9 packet).
     let name = format!("Hero{}", std::process::id() % 10000);
     let mut w = PacketWriter::new();
     w.write_u8(0xD0);
@@ -653,13 +546,10 @@ async fn full_login_to_character_create() {
     assert_eq!(ex_opcode(&creatable), 0x10B, "EX_IS_CHAR_NAME_CREATABLE");
     assert_eq!(int_at(&creatable, 3), -1, "name should be creatable");
 
-    // CharacterCreate: Human Mystic (class 10) — has 8 level-1 skills (the 5
-    // from the class tree plus Lucky, Common Craft and Change Hair Accessory
-    // from the common tree).
     g.create_character(&name, 1, false, 10).await;
 
-    // CharCreateOk (0x0F, int 1). Java does NOT re-send CharSelectionInfo after
-    // creation, so this is the only reply.
+    // `CharSelectionInfo` is not sent again after a creation: `CharCreateOk` is
+    // the only reply.
     let created = g.recv().await;
     assert_eq!(
         created[0], 0x0F,
@@ -668,19 +558,16 @@ async fn full_login_to_character_create() {
     );
     assert_eq!(int_at(&created, 1), 1);
 
-    // Reconnecting (fresh session) shows the persisted character in the list.
     drop(g);
     // The listener refuses a second connection from one address within
     // `FastConnectionTime` of the first.
     let window = data::config::SecurityConfig::default().fast_connection_time;
     tokio::time::sleep_until(connected_at + Duration::from_millis(window.to_u64())).await;
-    // The login in it waits for the logout to reach the login server.
     let mut g2 = enter_lobby(login_addr, game_addr, &account).await;
     let sel2 = g2.recv().await;
     assert_eq!(sel2[0], 0x09, "CharSelectionInfo on relogin");
     assert_eq!(int_at(&sel2, 1), 1, "the created character persisted");
 
-    // Select the character (slot 0) → CharSelected → enter the world → UserInfo.
     g2.select_character(0).await;
     let selected = g2.recv().await;
     assert_eq!(selected[0], 0x0B, "CharSelected");
@@ -702,16 +589,13 @@ async fn full_login_to_character_create() {
     let manor = g2.recv_skip_status_update().await;
     assert_eq!(ex_opcode(&manor), 0x22, "EX_SEND_MANOR_LIST");
 
-    // RequestUserBanInfo (0xD0 / 0x138) is consumed with no reply; RequestSkillCoolTime
-    // (0xA6) → SkillCoolTime. Sending both proves the ban-info was swallowed cleanly
-    // (the stream stays aligned) and the cooltime request is answered.
+    // `RequestUserBanInfo` gets no reply; the answered `SkillCoolTime` request
+    // after it proves the stream stayed aligned.
     g2.send(&[0xD0, 0x38, 0x01]).await;
     g2.send(&[0xA6]).await;
     let cool = g2.recv_skip_status_update().await;
     assert_eq!(cool[0], 0xC7, "SkillCoolTime reply to RequestSkillCoolTime");
 
-    // --- RequestRestart (0x57): back to character selection on the SAME
-    // connection — RestartResponse.TRUE, then a fresh CharSelectionInfo.
     g2.send(&[0x57]).await;
     let restart = g2.recv_skip_status_update().await;
     assert_eq!(restart[0], 0x71, "RestartResponse");
@@ -720,19 +604,6 @@ async fn full_login_to_character_create() {
     assert_eq!(sel3[0], 0x09, "CharSelectionInfo re-sent after restart");
     assert_eq!(int_at(&sel3, 1), 1, "character still listed");
 
-    // Relogin without reconnecting (the original bug): select → enter again.
-    //
-    // CharacterSelect is flood-gated (Java `CharacterSelectFloodProtector`,
-    // `FloodProtector.ini` interval 30 ticks = 3 s): a re-select inside the
-    // window of the previous one is *silently* swallowed — Java's `runImpl`
-    // returns before building a reply, and the port mirrors it. A real client
-    // spends longer than that on the character screen; this scripted one
-    // re-selects in milliseconds, so it would block forever on a CharSelected
-    // that never comes (which is exactly what this test did for months).
-    // `start_game` turns *this one slot* off rather than sleeping the window
-    // out, which used to cost the suite 3.2 s of wall clock on its longest
-    // test; the protector's own behaviour is covered by
-    // `game_loop::tests::flood_tests`.
     g2.select_character(0).await;
     assert_eq!(
         g2.recv_skip_status_update().await[0],
@@ -747,19 +618,17 @@ async fn full_login_to_character_create() {
     );
     let mut n = 0;
     loop {
-        // Drain the second enter-world burst up to the welcome SystemMessage.
         let op = g2.recv().await[0];
         if op == 0x62 {
             break;
         }
         if op == 0x0C {
-            continue; // NpcInfo burst, uncounted (see above)
+            continue;
         }
         n += 1;
         assert!(n < 60, "re-enter burst did not terminate");
     }
 
-    // --- Logout (0x00): LeaveWorld, then the server closes the connection.
     g2.send(&[0x00]).await;
     assert_eq!(g2.recv_skip_status_update().await[0], 0x84, "LeaveWorld");
 
@@ -768,17 +637,13 @@ async fn full_login_to_character_create() {
     test_db.remove();
 }
 
-/// The rows the created Human Mystic has after its logout.
 async fn check_stored_character(db_url: &str, name: &str) {
-    // The Mystic's 8 initial skills were written to character_skills: the class
-    // tree's 5 level-1 autoGet skills plus the common tree's Lucky, Common Craft
-    // and Change Hair Accessory (Java getCompleteClassSkillTree unions in
-    // Commons.xml at creation).
+    // 8 skills: 5 level-1 auto-get skills of the class tree plus Lucky, Common
+    // Craft and Change Hair Accessory of the common tree.
     use entities::entity::{character_skills, characters};
     use sea_orm::{ColumnTrait, EntityTrait, PaginatorTrait, QueryFilter};
     let check = commons::db::connect(db_url, 1).await.unwrap();
-    // The store lands on the database thread after `LeaveWorld`: read the row
-    // until it shows the logout, for up to 5 s.
+    // The store lands on the database thread after `LeaveWorld`.
     let mut stored;
     let mut waits = 0;
     loop {
@@ -801,8 +666,6 @@ async fn check_stored_character(db_url: &str, name: &str) {
         .unwrap();
     assert_eq!(skill_count, 8, "Human Mystic should start with 8 skills");
 
-    // The logout stored the character (storeCharBase + updateOnlineStatus):
-    // marked offline with a fresh lastAccess.
     assert_eq!(
         stored.online,
         Some(0),
@@ -812,31 +675,19 @@ async fn check_stored_character(db_url: &str, name: &str) {
     check.close().await.unwrap();
 }
 
-/// The enter-world `UserInfo`'s STATS and HP/MP blocks against the model,
-/// for the fresh level-1 Human Mystic in its starting gear.
 fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
-    // The enter-world UserInfo STATS block, worked by hand from Salvation's
-    // finalizers for a level-1 Human Mystic (STR 38 → 0.699, WIT 78 → 1.197,
-    // CHA 41 → 1.002, level mod (1 + 89)/100 = 0.9) in its starting gear:
-    // - p_atk: Mage Staff 30 · 0.699 · 0.9 · 1.002 = 18.9 → 18;
-    // - p_def: tunic 34 + stockings 21 + helmet 26 + boots 17 + bracer 17 +
-    //   underwear 9 + the template's cloak 1 = 125, · 0.9 · 1.002 = 112.7 → 112;
-    // - casting speed: 333 · 1.197 · 1.002 · Spellcraft's +50 % in a MAGIC
-    //   robe = 599.09 → 599.
+    // Level-1 Human Mystic (STR 0.699, WIT 1.197, CHA 1.002, level mod 0.9).
+    // p_atk: staff 30 * STR * level * CHA = 18; p_def: armor 125 (incl.
+    // template cloak 1) * level * CHA = 112; cast speed: 333 * WIT * CHA * 1.5
+    // (Spellcraft in a robe) = 599.
     let (p_atk, p_def, cast_speed) = parse_userinfo_stats(ui);
     assert_eq!(
         (p_atk, p_def, cast_speed),
         (18, 112, 599),
         "enter-world UserInfo STATS block"
     );
-    // Walk the masked blocks to MAX_HPCPMP and check the computed HP/MP match the
-    // model (base level-table HP/MP × CON/MEN bonus, truncated like Java).
     let (max_hp, max_mana) = parse_userinfo_hpmp(ui);
     let mystic = data.player_templates.get(10).unwrap();
-    // The Human Mystic enters world wearing its initial gear (Tunic of
-    // Magic +86 MP, Stockings of Magic +54 MP), so the enter-world UserInfo Max MP is
-    // the base finalizer value *plus* those equipped bonuses. Sum them the same
-    // way the server does rather than hardcoding, so the check tracks the data.
     let gear_bonus = |stat: data::model::stats::Stat| -> f64 {
         data.initial_equipment
             .get(10)
@@ -893,12 +744,9 @@ fn check_enter_world_user_info(ui: &[u8], data: &data::GameData) {
     );
 }
 
-/// The rest of the enter-world burst after the first `UserInfo`: the key
-/// packets are all there, and the starting panel, inventory and paperdoll
-/// show the Human Mystic's initial shortcuts and gear.
 async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
-    // Drain the rest of the enter-world burst, collecting opcodes, until the
-    // welcome SystemMessage (0x62) — the last packet Java sends on enter.
+    // The welcome SystemMessage (0x62) is the last packet of entering the
+    // world.
     let mut opcodes = vec![ui_opcode];
     let mut item_list_pkt = None;
     let mut equip_slot_pkt = None;
@@ -906,11 +754,11 @@ async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
     loop {
         let pkt = g2.recv().await;
         if pkt[0] == 0x0C {
-            continue; // NpcInfo for the starting village's NPCs (G8) — unbounded, uncounted
+            continue;
         }
         opcodes.push(pkt[0]);
-        // p140 sends ItemList twice: `sendType` 1 is the header (`byte 1, int
-        // 0, int n`), 2 carries the items (`byte 2, int n, int n, items…`).
+        // `ItemList` comes twice: `sendType` 1 is the header (byte 1, int 0,
+        // int n), 2 carries the items (byte 2, int n, int n, items).
         if pkt[0] == 0x11 && pkt[1] == 2 {
             item_list_pkt = Some(pkt.clone());
         }
@@ -921,11 +769,10 @@ async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
             equip_slot_pkt = Some(pkt.clone());
         }
         if pkt[0] == 0x62 {
-            break; // welcome SystemMessage
+            break;
         }
         assert!(opcodes.len() < 60, "enter-world burst did not terminate");
     }
-    // Key packets the client needs must be present.
     assert!(opcodes.contains(&0x11), "ItemList");
     assert!(opcodes.contains(&0x45), "ShortCutInit");
     assert!(opcodes.contains(&0xE8), "SendMacroList");
@@ -937,12 +784,8 @@ async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
         "UserInfo sent twice"
     );
 
-    // G9.6: a fresh Human Mystic gets the initialShortcuts.xml panel — the 4
-    // global actions plus the class page's Wind Strike/Self Heal, minus one:
-    // Self Heal lands on slot 10, the same slot as the global Sit/Stand, and
-    // the class list overwrites the global entry (Java map-put order). The
-    // stock MACRO example slot is dropped too (its preset ships
-    // enabled="false").
+    // Self Heal lands on slot 10, as does the global Sit/Stand, and the class
+    // list overwrites the global entry; the disabled macro preset is dropped.
     let shortcut_init = shortcut_init_pkt.expect("ShortCutInit packet");
     let shortcut_count = i32::from_le_bytes([
         shortcut_init[1],
@@ -952,8 +795,6 @@ async fn check_enter_world_burst(g2: &mut GameClient, ui_opcode: u8) {
     ]);
     assert_eq!(shortcut_count, 5, "Human Mystic starting panel");
 
-    // The Human Mystic's starting gear (initialEquipment.xml classId=10: staff,
-    // robe, jewels, all equipped) shows up in ItemList and the paperdoll.
     let item_list = item_list_pkt.expect("ItemList packet");
     let item_count = i32::from_le_bytes(item_list[2..6].try_into().unwrap());
     assert!(

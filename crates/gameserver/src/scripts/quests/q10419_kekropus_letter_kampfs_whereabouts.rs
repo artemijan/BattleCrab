@@ -1,18 +1,10 @@
-//! Kekropus' Letter: Kampf's Whereabouts (10419) — port of
-//! `dist/game/data/scripts/quests/Q10419_KekropusLetterKampfsWhereabouts/`,
-//! a `LetterQuest` for fighters of the other races at 76–80: Kekropus's letter sends
-//! the player to Andrei in Goddard, who sends them on to Hansen at the
-//! Varka Silenos Barracks. Only fighters get it; mages get 10424.
-
 use crate::scripts::kekropus_letters::KekropusLetter;
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10419_KekropusLetterKampfsWhereabouts";
 
-// NPCs
 const ANDREI: i32 = 31292;
 const HANSEN: i32 = 33853;
-// Items
 const SOE_TOWN_OF_GODDARD: i32 = 37121;
 const SOE_VARKA_SILENOS_BARRACKS: i32 = 37034;
 

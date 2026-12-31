@@ -1,14 +1,3 @@
-//! The seven parts of The Dimensional Warp (10801 to 10807), ports of
-//! `dist/game/data/scripts/quests/Q1080N_TheDimensionalWarpPartN/`.
-//!
-//! Every part is the same quest for Resed: from 99, and after the part
-//! before it, a hundred kills of one monster of the Dimensional Warp, for
-//! experience and three hundred warp crystals, once. The parts differ in
-//! the monster, the experience, and the one item some of them add.
-//!
-//! Each quest file holds its `DimensionalWarp` as `QUEST`; the logic is
-//! here once.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, TalkPage,
     When::{At, Completed, Created, Started},
@@ -21,7 +10,6 @@ const MIN_LEVEL: i32 = 99;
 const WARP_CRYSTAL: i32 = 39597;
 const NEEDED: i32 = 100;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33974-01.htm"),
     (ANY, At(1), "33974-05.html"),
@@ -29,20 +17,14 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// What one part differs from the others in.
 pub(in crate::scripts) struct DimensionalWarp {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The monster to kill a hundred of, and the one the quest window counts.
     pub mob: i32,
-    /// The quest variable holding the count: `killed_<mob>`.
     pub killed_var: &'static str,
-    /// `addCondCompletedQuest`: the part before this one. Part 1 has none.
     pub previous: Option<&'static str>,
     pub reward_exp: i64,
-    /// The one item given before the warp crystals, in the parts that have
-    /// one.
     pub reward_item: Option<i32>,
 }
 
@@ -113,10 +95,8 @@ impl QuestScript for DimensionalWarp {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // Java runs `getRandomPartyMemberState(member, 1, 3, npc)` once for
-        // every party member (the killer alone when solo): each run credits
-        // one random member on cond 1, that member weighted 3x, if the pick
-        // stands in range.
+        // One draw per party member (one when solo): each credits a random
+        // member at cond 1, this one weighted 3x, if the pick is in range.
         for member in ctx.players_for_each(true, false) {
             ctx.retarget(member);
             if !ctx.retarget_random_party_member(1, 3) {
@@ -124,8 +104,6 @@ impl QuestScript for DimensionalWarp {
             }
             let killed = ctx.get_int(self.killed_var) + 1;
             ctx.set_var(self.killed_var, killed.to_string());
-            // Java plays the item sound for every one, and the step's on top
-            // at the last.
             ctx.play_sound(quest_sounds::ITEMGET);
             if killed >= NEEDED {
                 ctx.set_cond(2, true);

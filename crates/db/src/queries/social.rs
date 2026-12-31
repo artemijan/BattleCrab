@@ -1,5 +1,3 @@
-//! Mail, block lists and the moderation-row reads.
-
 use super::{load, load_or_empty};
 use commons::util::now_millis;
 use data::model::char_data::ItemRow;
@@ -9,16 +7,12 @@ use entities::sea_orm::DatabaseConnection;
 use entities::sea_orm::DbErr;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder, QuerySelect};
 
-/// Every persisted item auction + its bids, plus the next auction id (Java
-/// `ItemAuctionManager` boot load: `MAX(auctionId)+1` and each instance's
-/// `loadAuction`). Empty on this dist.
-/// Java `MailManager.load` + the `loc = 'MAIL'` item rows, in one pass.
 pub(crate) async fn load_mail(
     db: &DatabaseConnection,
 ) -> Result<(Vec<data::model::mail::Message>, Vec<(i32, Vec<ItemRow>)>), DbErr> {
     use data::model::mail::{MailType, Message};
 
-    // The flag columns are enum('true','false') text; older rows may carry '1'.
+    // The flag columns hold 'true'/'false' text; older rows may carry '1'.
     let truthy = |v: &str| v.eq_ignore_ascii_case("true") || v == "1";
     let messages = load(
         db,
@@ -49,16 +43,11 @@ pub(crate) async fn load_mail(
         .filter(entity::items::Column::Loc.eq("MAIL"))
         .all(db)
         .await?;
-    // Attachments hang off the message through `loc_data`.
     for r in super::character_load::with_extras(db, rows).await? {
         by_message.entry(r.loc_data).or_default().push(r);
     }
     Ok((messages, by_message.into_iter().collect()))
 }
-/// `PunishmentManager.load` (G31): every active punishment, minus the rows that
-/// have already expired (Java skips them, counting them as "expired"). Returns
-/// `(next_id, rows)` — `next_id` seeds the game-thread id allocator. Fail-open
-/// (empty) if the table is absent, like a minimal test schema.
 pub(crate) async fn load_punishments(
     db: &DatabaseConnection,
 ) -> (i32, Vec<data::model::punishment::Punishment>) {
@@ -74,7 +63,6 @@ pub(crate) async fn load_punishments(
         .filter_map(|row| {
             let affect = row.affect.parse().ok()?;
             let ptype = row.r#type.parse().ok()?;
-            // Java's `load` skips already-expired rows.
             if row.expiration > 0 && now > row.expiration {
                 return None;
             }
@@ -90,22 +78,15 @@ pub(crate) async fn load_punishments(
         })
         .collect();
 
-    // The id allocator must clear *every* persisted id, not just the still-active
-    // ones — an expired row we filtered out above may still own the max id until
-    // the operator purges it, and reusing that id would collide on INSERT.
-    // `all` (not `rows`) on purpose: an expired row we filtered out still owns
-    // its id.
+    // Take the max over `all`, not `rows`: an expired row still owns its id,
+    // and reusing it would collide on insert.
     let loaded_max = all.iter().map(|row| row.id).max().unwrap_or(0);
     let next_id = (loaded_max + 1).max(1);
     (next_id, rows)
 }
 pub(crate) const BLOCK_RELATION: i32 = 1;
-/// **Every** character's block list — Java `BlockList.loadList`, but read in
-/// one pass at boot rather than per player, because the port keeps them in one
-/// world-level map (see `World::block_lists`).
-///
-/// Java skips a row pointing at the owner (`friendId == objId`); kept, since a
-/// self-block would make a player deaf to their own broadcast.
+/// A row that blocks its own owner is skipped, or the player would be deaf to
+/// their own broadcasts.
 pub(crate) async fn load_all_block_lists(
     db: &DatabaseConnection,
 ) -> Vec<(i32, rustc_hash::FxHashSet<i32>)> {
@@ -124,9 +105,6 @@ pub(crate) async fn load_all_block_lists(
     out.into_iter().collect()
 }
 
-/// `MentorManager.load` (`SELECT * FROM character_mentees`) and, for everyone
-/// on either side, what `Mentee.load` reads of an offline character:
-/// `(mentor, mentee)` pairs and `(charId, char_name, base_class, level)`.
 pub(crate) async fn load_mentees(
     db: &DatabaseConnection,
 ) -> (Vec<(i32, i32)>, Vec<(i32, String, i32, i32)>) {
@@ -148,8 +126,7 @@ pub(crate) async fn load_mentees(
     (pairs, infos)
 }
 
-/// Java's `MailMessage(ResultSet)`: `elementals` is six `;`-separated values;
-/// anything else leaves them all zero.
+/// Six `;`-separated values; anything else leaves them all zero.
 fn parse_elementals(text: Option<&str>) -> [i32; 6] {
     let mut out = [0; 6];
     let Some(text) = text else {
@@ -164,10 +141,7 @@ fn parse_elementals(text: Option<&str>) -> [i32; 6] {
     out
 }
 
-/// Java `PartyMatchingHistoryTable`'s load: the newest
-/// `HISTORY_SIZE` rows. F125: Java reads them newest first and then appends
-/// new rooms at the end, so the order flipped on every restart and the
-/// overflow dropped the newest restored room; this returns them oldest first.
+/// Returned oldest first, so newly added rooms stay at the end.
 pub(crate) async fn load_party_matching_history(db: &DatabaseConnection) -> Vec<(String, String)> {
     let mut rows: Vec<(String, String)> = load_or_empty(
         db,

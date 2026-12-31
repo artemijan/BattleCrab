@@ -1,14 +1,8 @@
-//! Landing and expiring a buff: stacking by abnormal type, the slot cap,
-//! dances and toggles, relog survival, and transformation.
-
 use super::*;
 use crate::game_loop::tests::subclass_tests::sub_world;
 
-/// Defense Aura's shape: P. Def. +8 % for 20 s, 0.4 s to cast, 1 + 4 MP.
 const DEFENSE_AURA: i32 = 91;
 
-/// A level-5 player with 200 SP and 50 MP, whose class learns
-/// [`DEFENSE_AURA`]. Base P. Def. 80, no gear.
 fn defense_aura_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     use model::skill::effects::SkillEffect;
     use model::stats::{Stat, StatModifierType};
@@ -65,10 +59,6 @@ fn defense_aura_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `RequestAcquireSkill` of the class type spends the SP and fills the book.
-/// Java then sends the SP `UserInfo`, "You have earned", the item list, the
-/// shortcuts, the action list, `SkillList` and `AcquireSkillList`; no
-/// `AcquireSkillDone`.
 #[test]
 fn learning_a_class_skill_spends_sp_and_sends_the_skill_list() {
     let (mut world, mut rx) = defense_aura_world();
@@ -87,15 +77,11 @@ fn learning_a_class_skill_spends_sp_and_sends_the_skill_list() {
     ));
 }
 
-/// The whole cast of a self-buff, packet by packet: the initial MP at the
-/// start, the rest at the finish, the buff pumping P. Def. until its
-/// `abnormalTime` is over.
 #[test]
 fn a_cast_self_buff_pumps_its_stat_until_it_expires() {
     use server_packets::opcodes as op;
-    /// `AbnormalStatusUpdate`.
     const BUFF_LIST: u8 = 0x85;
-    // base(80) × levelMod((5+89)/100 = 0.94), stored unrounded.
+    // base 80 * levelMod (5 + 89) / 100, stored unrounded.
     const NAKED: f64 = 75.2;
     let (mut world, mut rx) = defense_aura_world();
     world.comp_mut::<SkillBook>(2001).0.insert(DEFENSE_AURA, 1);
@@ -109,16 +95,16 @@ fn a_cast_self_buff_pumps_its_stat_until_it_expires() {
     assert_eq!(
         sent(),
         [
-            op::STATUS_UPDATE, // the initial MP
+            op::STATUS_UPDATE,
             op::MAGIC_SKILL_USE,
-            op::SYSTEM_MESSAGE, // YOU_USE_S1
+            op::SYSTEM_MESSAGE,
             op::SETUP_GAUGE
         ]
     );
     assert_eq!(pvit(&world, 2001).cur_mp, 49.0, "50 - mpInitialConsume(1)");
 
-    // Launch: hit = max(400/factor(1.0) − cancel(500), 0) = 0 ms, so the
-    // launch task is already due; the finish follows 500 ms later.
+    // Launch delay is max(400 - cancel 500, 0) = 0 ms, so the launch task is
+    // already due; the finish follows 500 ms later.
     apply_due_tasks(&mut world);
     assert_eq!(sent(), [op::MAGIC_SKILL_LAUNCHED]);
     assert!(world.comp::<Casting>(2001).0.launched);
@@ -126,8 +112,6 @@ fn a_cast_self_buff_pumps_its_stat_until_it_expires() {
     world.tick += 5;
     apply_due_tasks(&mut world);
     let finished = sent();
-    // The rest of the MP, "The effect of S1 can be felt.", the buff list, then
-    // the `UserInfo` with the new P. Def.
     assert_eq!(
         finished[..3],
         [op::STATUS_UPDATE, op::SYSTEM_MESSAGE, BUFF_LIST]
@@ -143,14 +127,11 @@ fn a_cast_self_buff_pumps_its_stat_until_it_expires() {
 
     world.tick += 200;
     apply_due_tasks(&mut world);
-    // The `UserInfo` first, then the emptied list.
     assert_eq!(sent().get(1), Some(&BUFF_LIST));
     assert_eq!(pbuffs(&world, 2001), 0);
     assert!((p_def(&world) - NAKED).abs() < 1e-9, "restored");
 }
 
-/// A buff cast on another player lands on the *target*: their stats pump,
-/// their client gets the `AbnormalStatusUpdate`, and the expiry restores.
 #[test]
 fn buff_on_other_player_lands_on_target() {
     let (mut world, ..) = cast_test_world();
@@ -182,10 +163,6 @@ fn buff_on_other_player_lands_on_target() {
     assert_eq!(pcs(&world, 3002).p_atk, base_p_atk, "restored after expiry");
 }
 
-/// `Target.java` asks for no Ctrl, but `SkillCaster.castSkill` does: "You
-/// should not heal/buff monsters without pressing the ctrl button" —
-/// `INVALID_TARGET` for a positive-effect skill on a monster unless forced
-/// (round 38; round 11 had read only the target handler).
 #[test]
 fn buff_on_monster_needs_ctrl() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -204,9 +181,6 @@ fn buff_on_monster_needs_ctrl() {
     assert_cast_starts(&mut world, 1068, true, "forced, the cast starts on the mob");
 }
 
-/// Might forced onto a monster raises its P. Atk. until it expires, as on a
-/// character, and shows in the target window of those who have it selected
-/// (`ExAbnormalStatusUpdateFromTarget`, 0xFE:0xE6).
 #[test]
 fn a_buff_on_a_monster_pumps_it_and_shows_in_the_target_window() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -217,7 +191,6 @@ fn a_buff_on_a_monster_pumps_it_and_shows_in_the_target_window() {
     let base = p_atk(&world);
     assert!(base > 0.0, "sanity: the mob has a base pAtk");
 
-    // It lands after hit_time (10 ticks).
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1068, true));
     advance_ticks(&mut world, 12);
     let buffed = p_atk(&world);
@@ -234,28 +207,20 @@ fn a_buff_on_a_monster_pumps_it_and_shows_in_the_target_window() {
     ];
     assert_eq!(window[3..13], shown.concat(), "the mob, one buff, Might");
 
-    // abnormal_time 20 s = 200 ticks.
     advance_ticks(&mut world, 205);
     assert!((p_atk(&world) - base).abs() < 1e-6, "reverted on expiry");
     commons::assert_empty!(all_buff_ids(&world, npc_oid));
 }
 
-/// A live buff is captured into the save as its **remaining seconds** and comes
-/// back on relog with that time intact (Java `storeEffect`/`restoreEffects`,
-/// buff half). The countdown is frozen while offline: the restored buff gets
-/// its full stored duration measured off the *new* tick, however long the
-/// character was away.
 #[test]
 fn buff_survives_relog_without_offline_countdown() {
     use crate::game_loop::skills::effects::{apply_skill_effects, restore_persisted_buffs};
 
-    // `synthetic_buff` has `abnormal_time` 100 s; burn 30 s of it.
     let buff = synthetic_buff(9500, 2, "RELOG", 1, 1);
     let (mut world, _rx) = lone_caster_and(&buff);
     apply_skill_effects(&mut world, 3001, 3001, &buff);
     world.tick += 300;
 
-    // The save captures the *remaining* 70 s, not the skill's full duration.
     let save = build_save_data(&world, 3001).expect("save data");
     assert_eq!(save.skill_buffs.len(), 1, "the live buff is captured");
     let row = save.skill_buffs[0];
@@ -264,8 +229,6 @@ fn buff_survives_relog_without_offline_countdown() {
         (9500, 2, 70)
     );
 
-    // Relog after a long "offline" gap — modelled by advancing the tick well past
-    // where the buff would have expired had it kept counting down.
     world.tick += 100_000;
     let _rx2 = ingame_caster(&mut world, 2, 3002, 0, 0);
     restore_persisted_buffs(&mut world, 3002, &[row]);
@@ -275,10 +238,8 @@ fn buff_survives_relog_without_offline_countdown() {
         restored.skill_level, 2,
         "the stored level came back, not the skill's level 1"
     );
-    // 70 s off the *current* tick: the offline gap consumed none of the buff.
     assert_eq!(restored.expires_at_tick - world.tick, 700);
 
-    // With the config off, buffs aren't persisted (and the DB rows get cleared).
     world.cfg.character.store_skill_cooltime = false;
     assert!(
         build_save_data(&world, 3001)
@@ -288,8 +249,6 @@ fn buff_survives_relog_without_offline_countdown() {
     );
 }
 
-/// Java `storeEffect`'s skip list: a dance/song is dropped at logout unless
-/// `AltStoreDances`, and a toggle (no expiry) is never stored at all.
 #[test]
 fn dances_and_toggles_are_not_stored_by_default() {
     use crate::game_loop::skills::effects::apply_skill_effects;
@@ -297,9 +256,7 @@ fn dances_and_toggles_are_not_stored_by_default() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    // magic_type 3 = dance/song.
     let dance = synthetic_buff(9600, 1, "DANCE", 1, 3);
-    // A toggle: no expiry (the `u64::MAX` sentinel).
     let mut toggle = synthetic_buff(9601, 1, "TOGGLE", 1, 1);
     toggle.abnormal_time = 0;
     toggle.operate_type = OperateType::Toggle;
@@ -315,7 +272,6 @@ fn dances_and_toggles_are_not_stored_by_default() {
         "dance dropped, toggle never stored"
     );
 
-    // AltStoreDances=True (this dist) keeps the dance — but still not the toggle.
     world.cfg.character.alt_store_dances = true;
     let save = build_save_data(&world, 3001).expect("save data");
     assert_eq!(save.skill_buffs.len(), 1);
@@ -324,8 +280,6 @@ fn dances_and_toggles_are_not_stored_by_default() {
         "only the dance came through"
     );
 
-    // `AltStoreToggles`, or a necessary toggle (the Feoh stances), keeps the
-    // toggle too, with no remaining time to speak of.
     world.cfg.character.alt_store_toggles = true;
     let save = build_save_data(&world, 3001).expect("save data");
     assert_eq!(save.skill_buffs.len(), 2);
@@ -336,7 +290,6 @@ fn dances_and_toggles_are_not_stored_by_default() {
     let stored = save.skill_buffs.iter().find(|b| b.skill_id == 9601);
     assert_eq!(stored.map(|b| b.remaining_time_secs), Some(-1));
 
-    // …and it comes back as the toggle it was, not as a timed buff.
     let rows = save.skill_buffs.clone();
     crate::game_loop::skills::effects::handle_buff_expire(&mut world, 3001, 9601);
     crate::game_loop::skills::effects::restore_persisted_buffs(&mut world, 3001, &rows);
@@ -345,13 +298,10 @@ fn dances_and_toggles_are_not_stored_by_default() {
     assert_eq!(back.expires_at_tick, u64::MAX);
 }
 
-/// One slot per abnormal type: an equal or higher level replaces what is
-/// there, of the same skill or of another, and a lower one is refused.
 #[test]
 fn a_buff_of_the_same_type_replaces_unless_it_is_weaker() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // Skill, its level (the abnormal level too), and what is on afterwards.
     for (label, id, level, on) in [
         ("the first", 9001, 1, (9001, 1)),
         ("a higher level", 9001, 3, (9001, 3)),
@@ -369,16 +319,13 @@ fn a_buff_of_the_same_type_replaces_unless_it_is_weaker() {
     }
 }
 
-/// The good-buff slot cap (`MaxBuffAmount`) drops the oldest buff to make room;
-/// dances count against their own cap, not the buff cap.
 #[test]
 fn buff_slot_cap_drops_oldest() {
     use crate::game_loop::skills::effects::apply_skill_effects;
     let (mut world, ..) = cast_test_world();
-    world.data.combat_caps.max_buff_count = 2; // shrink the cap for the test
+    world.data.combat_caps.max_buff_count = 2;
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    // Three distinct-type buffs; the cap is 2.
     apply_skill_effects(&mut world, 3001, 3001, &synthetic_buff(9201, 1, "A", 1, 1));
     apply_skill_effects(&mut world, 3001, 3001, &synthetic_buff(9202, 1, "B", 1, 1));
     assert_eq!(pbuffs(&world, 3001), 2, "at the buff cap");
@@ -388,7 +335,6 @@ fn buff_slot_cap_drops_oldest() {
     assert!(!has_buff(&world, 3001, 9201), "oldest buff (A) dropped");
     assert!(has_buff(&world, 3001, 9203), "newest buff (C) present");
 
-    // A dance uses its own pool, so it lands on top of the 2 buffs.
     apply_skill_effects(&mut world, 3001, 3001, &synthetic_buff(9301, 1, "D", 1, 3));
     assert_eq!(
         pbuffs(&world, 3001),
@@ -398,12 +344,9 @@ fn buff_slot_cap_drops_oldest() {
     assert!(has_buff(&world, 3001, 9301), "dance landed");
 }
 
-/// Transform Doom Wraith: `transformationId` 2, granting [`ROLLING_ATTACK`].
 const DOOM_WRAITH: i32 = 618;
 const ROLLING_ATTACK: i32 = 586;
 
-/// The real datapack (the cast prechecks need a class's HP/MP tables), and a
-/// player who knows [`DOOM_WRAITH`].
 fn doom_wraith_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
@@ -413,17 +356,11 @@ fn doom_wraith_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// The `Transformation` effect through the ordinary cast pipeline, exactly
-/// like `//transform`: the ids, the form's speed and its granted skill, all
-/// gone when the `TRANSFORM` buff ends (expiry, dispel and death share the
-/// path).
 #[test]
 fn a_transform_skill_polymorphs_until_its_buff_ends() {
     let (mut world, _rx) = doom_wraith_world();
     let run_speed = |world: &World| world.comp::<Speeds>(5001).run_spd;
     let base_run = run_speed(&world);
-    // The transform and display ids (equal on this dist), the granted skill,
-    // the buffs up.
     let state = |world: &World| {
         let p = world.player(5001);
         (
@@ -434,7 +371,7 @@ fn a_transform_skill_polymorphs_until_its_buff_ends() {
     };
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(DOOM_WRAITH, false));
-    advance_world(&mut world, 40); // hitTime 2500 ms + finish
+    advance_world(&mut world, 40);
     assert_eq!(state(&world), ((2, 2), true, 1), "transformed");
     assert_ne!(run_speed(&world), base_run, "the form's speed");
 
@@ -443,11 +380,6 @@ fn a_transform_skill_polymorphs_until_its_buff_ends() {
     assert_eq!(run_speed(&world), base_run);
 }
 
-/// The transform gates down the cast path. Java's `Skill.checkCondition` sends
-/// `CanTransform`'s own line **and** the generic one. A seated caster is
-/// turned away earlier, by `Player.useMagic`'s blanket SM 31, so the
-/// condition's own sitting leg (SM 2283) is unreachable here. An event entrant
-/// (`isRegisteredOnEvent()`) gets a plain text line.
 #[test]
 fn a_transform_skill_is_refused_in_each_blocked_state() {
     use crate::game_loop::admin::mounts::{dismount, mount_player};
@@ -474,7 +406,6 @@ fn a_transform_skill_is_refused_in_each_blocked_state() {
             |world| world.events.tvt.player_list.clear(),
         ),
         (
-            // A real mount sets `mount_type`, not `transform_id`.
             "mounted",
             |world| {
                 mount_player(world, 5001, 12526, 1);
@@ -513,11 +444,6 @@ fn a_transform_skill_is_refused_in_each_blocked_state() {
     );
 }
 
-/// G19 `MpConsumePerLevel` effect, the fighter-toggle upkeep beside a stat
-/// bonus. Toggling it on lands the stat *and* starts a periodic MP drain;
-/// running the MP pool dry switches the toggle back off (Java's
-/// `false`-return-cancels-a-toggle path, SM 140) and reverts the stat, exactly
-/// like the DoT/ManaDamOverTime tick chain this effect shares.
 #[test]
 fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
     use model::skill::effects::{SkillEffect, StatModifierEffect};
@@ -525,8 +451,7 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
     const PLAYER: i32 = 5101;
     const STANCE: i32 = 92_560;
     let (mut world, ..) = combat_test_world();
-    // 4 effect ticks of 500 ms: an upkeep of `8 × 4 × 0.5` = 16 MP every 2 s
-    // (20 game ticks), out of the caster's 50.
+    // Upkeep of 8 * 4 * 0.5 = 16 MP every 2 s (20 game ticks).
     world.cfg.character.effect_tick_ratio_ms = 500;
     let mut rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
     let toggle = Skill {
@@ -550,7 +475,6 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
     };
     learn_skill(&mut world, PLAYER, &toggle);
     let base_accuracy = pcs(&world, PLAYER).accuracy;
-    // Accuracy gained, MP, buffs up.
     let state = |world: &World| {
         (
             pcs(world, PLAYER).accuracy - base_accuracy,
@@ -560,7 +484,6 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
     };
     assert_eq!(state(&world), (0, 50.0, 0));
 
-    // Toggle on: instant (no cast bar), the stat lands at once and no MP goes.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(STANCE, false));
     assert_eq!(state(&world), (7, 50.0, 1), "switched on");
 
@@ -572,7 +495,6 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
     advance_world(&mut world, 59);
     assert_eq!(state(&world), (7, 2.0, 1), "three paid, still on");
 
-    // The fourth costs more than what is left: Java's `false` return.
     advance_world(&mut world, 1);
     assert_eq!(state(&world), (0, 2.0, 0), "switched itself off");
     assert!(
@@ -584,11 +506,6 @@ fn mp_consume_per_level_toggle_drains_mp_and_self_deactivates() {
     );
 }
 
-/// Soul Guard (1283, real dist data) moves P. Def. and nothing else: switching
-/// it on and off leaves the current and the max MP alone (a toggle takes no
-/// initial MP; its price is the `ManaDamOverTime` tick). The `UserInfo` each
-/// switch sends carries the changed stat's block without the current or max
-/// vitals, so a client has to keep the MP of the last `StatusUpdate`.
 #[test]
 fn soul_guard_switched_on_and_off_leaves_mp_alone() {
     const SOUL_GUARD: i32 = 1283;
@@ -613,14 +530,12 @@ fn soul_guard_switched_on_and_off_leaves_mp_alone() {
             .iter()
             .find(|p| p[0] == 0x32)
             .expect("a UserInfo with the changed stat");
-        // Opcode, object id, size, mask bit count, then the mask bytes.
+        // Opcode, object id, size, mask bit count, then the mask bytes;
         // MAX_HPCPMP is bit 3 and CURRENT_HPMPCP_EXP_SP bit 4, from the top.
         assert_eq!(info[11] & 0x18, 0, "no vitals in it: on = {on}");
     }
 }
 
-/// `restoreEffects` ends with the stored buff rows of 3001's `class_index`
-/// being deleted.
 #[track_caller]
 fn assert_buff_rows_deleted(db_rx: &mut db::CmdRx, class_index: i32) {
     let deleted = drain_db(db_rx).into_iter().any(|c| {
@@ -629,13 +544,6 @@ fn assert_buff_rows_deleted(db_rx: &mut db::CmdRx, class_index: i32) {
     assert!(deleted, "the rows of class index {class_index} are deleted");
 }
 
-/// Java `setActiveClass` stores the outgoing class with
-/// `store(SUBCLASS_STORE_SKILL_COOLTIME)`: with the option off (the default)
-/// only the reuses are written, and a logout's buff rows are deleted by the
-/// login that restores them. So an inactive class index never holds a buff
-/// row; one that an older build of this server left behind must not bring
-/// its buff back on the first switch to that class. `restoreEffects` ends
-/// with `DELETE_SKILL_SAVE` for the index either way.
 #[test]
 fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
     use crate::game_loop::character::subclass::{add_subclass, set_active_class};
@@ -673,9 +581,6 @@ fn a_stale_buff_row_of_an_inactive_class_does_not_come_back_on_a_switch() {
     assert_buff_rows_deleted(&mut db, 1);
 }
 
-/// With `SubclassStoreSkillCooltime` the outgoing class's buffs are stored
-/// and come back, with the time they had left, on the switch back; the rows
-/// are deleted once restored.
 #[test]
 fn a_class_switch_stores_and_restores_buffs_when_configured() {
     use crate::game_loop::character::subclass::{add_subclass, set_active_class};
@@ -685,7 +590,6 @@ fn a_class_switch_stores_and_restores_buffs_when_configured() {
     let (mut world, mut db, _l) = sub_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     world.cfg.character.subclass_store_skill_cooltime = true;
-    // `synthetic_buff` lasts 100 s; 30 s of it are gone at the switch.
     let buff = synthetic_buff(9500, 1, "SWITCH", 1, 1);
     world.data.skill_data.insert_for_test(buff.clone());
     add_subclass(&mut world, 3001, 3).unwrap();

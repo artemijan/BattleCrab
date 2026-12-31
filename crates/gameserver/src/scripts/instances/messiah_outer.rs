@@ -1,17 +1,3 @@
-//! Messiah Castle's outer fort (instance template 265) — port of
-//! `dist/game/data/scripts/instances/MessiahOuter/`: a command channel of 21 to
-//! 35, from 100, clears twelve strongholds on four ways into the castle. In
-//! each a siege tank or a magic cannon stands; destroyed, it brings one of 31
-//! commanders, and the commander's death opens the Sayune to the next.
-//!
-//! F251: the commanders yet to come were one set for every channel inside. The
-//! Sayune opened for all channels at once, stayed open for good, and was the
-//! one of the zone the killer had entered last, in that fort or an earlier
-//! one. A commander's death sent away the helpers of the others still
-//! fighting. Varonia and Aronia had one call for help between them; Cornix
-//! said his line eight times and Caranix never. The tanks and the cannons were
-//! to strike back, but were never told of a blow.
-
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -58,7 +44,6 @@ const FIGHTER: [Skill; 6] = [
 ];
 const MAGE: [Skill; 3] = [CRITICAL_SLASHER, ENERGY_SPIKE, ENERGY_BURST];
 
-/// What a commander does at half his life.
 enum AtHalf {
     Calls(i32),
     Casts(Skill),
@@ -67,82 +52,49 @@ use AtHalf::{Calls, Casts};
 
 const FIRST_BOSS: i32 = 26199;
 const LAST_BOSS: i32 = 26229;
-/// `NpcStringId`s of the fort count from here.
 const TEXT: i32 = 14_250_000;
-/// "Guard Captain Sampson has appeared!", and the rest in their order.
 const FIRST_BANNER: i32 = TEXT + 8;
-/// The commanders from 26199 on: the word on coming, the word at half (0 for
-/// none), what happens then, and the skills they fight with.
+/// The commanders from NPC 26199 on: the word on coming, the word at half HP (0
+/// for none), what happens then, and their skills.
 const BOSSES: [(i32, i32, AtHalf, &[Skill]); 31] = [
-    // Sampson
     (40, 61, Calls(CASTLE_RAIDER), &FIGHTER),
-    // Hanson
     (40, 61, Calls(CASTLE_RAIDER), &FIGHTER),
-    // Grom
     (41, 62, Casts(EMBRYO_BERSERKER), &FIGHTER),
-    // Medvez
     (42, 63, Casts(EMBRYO_GUARDIAN), &FIGHTER),
-    // Zigatan
     (43, 64, Casts(EMBRYO_BERSERKER), &FIGHTER),
-    // Hunchback Kwai
     (44, 65, Calls(CASTLE_RAIDER), &FIGHTER),
-    // Cornix
     (45, 66, Calls(CASTLE_ARCHER), &FIGHTER),
-    // Caranix
     (45, 66, Calls(CASTLE_ARCHER), &FIGHTER),
-    // Jonadan
     (46, 67, Calls(CASTLE_RAIDER), &FIGHTER),
-    // Demien
     (46, 67, Calls(CASTLE_RAIDER), &FIGHTER),
-    // Berk
     (47, 68, Casts(EMBRYO_GUARDIAN), &FIGHTER),
-    // Tarku
     (48, 69, Calls(ORC_MERCENARY), &FIGHTER),
-    // Tarpin
     (48, 69, Calls(ORC_MERCENARY), &FIGHTER),
-    // Embryo Safe Vault
     (49, 70, Calls(CASTLE_RAIDER), &VAULT),
-    // Embryo Secret Vault
     (49, 70, Calls(CASTLE_RAIDER), &VAULT),
-    // Sakum
     (50, 0, Calls(POSLOF), &FIGHTER),
-    // Crazy Typhoon
     (51, 71, Calls(POSLOF), &FIGHTER),
-    // Cursed Haren
     (52, 72, Casts(EMBRYO_GUARDIAN), &FIGHTER),
-    // Flynt
     (53, 53, Casts(EMBRYO_BERSERKER), &FIGHTER),
-    // Harp
     (54, 73, Casts(EMBRYO_BERSERKER), &FIGHTER),
-    // Maliss
     (55, 74, Casts(EMBRYO_GUARDIAN), &FIGHTER),
-    // Isadora
     (56, 75, Casts(EMBRYO_BERSERKER), &FIGHTER),
-    // Whitra
     (57, 76, Calls(CASTLE_WIZARD), &MAGE),
-    // Bletra
     (57, 76, Calls(CASTLE_WIZARD), &MAGE),
-    // Upgraded Siege Tank
     (58, 77, Calls(CASTLE_RAIDER), &MAGE),
-    // Vegima
     (43, 64, Casts(EMBRYO_GUARDIAN), &MAGE),
-    // Varonia
     (45, 66, Calls(CASTLE_ARCHER), &MAGE),
-    // Aronia
     (45, 66, Calls(CASTLE_ARCHER), &MAGE),
-    // Odd
     (59, 78, Calls(CASTLE_WIZARD), &MAGE),
-    // Even
     (59, 78, Calls(CASTLE_WIZARD), &MAGE),
-    // Nemertess
     (60, 79, Casts(EMBRYO_BERSERKER), &MAGE),
 ];
 
 const SAYUNE_ACTIVATED: i32 = TEXT + 7;
 const USE_THIS_SAYUNE: i32 = TEXT + 39;
 
-/// The strongholds, by the first words of their spawn groups, and the Sayune
-/// out of each: 87 to 98.
+/// Spawn group name prefixes; the Sayunes out of them are 87 to 98, in this
+/// order.
 const STRONGHOLDS: [&str; 12] = [
     "DEVIANNE_1",
     "DEVIANNE_2",
@@ -167,7 +119,6 @@ const COND_LEVEL: i32 = 100;
 
 /// A bit for each commander who has come.
 const COME: &str = "bosses";
-/// On a commander: past half already.
 const HALF: &str = "half";
 
 pub struct MessiahOuter;
@@ -176,7 +127,6 @@ fn is_boss(npc_id: i32) -> bool {
     (FIRST_BOSS..=LAST_BOSS).contains(&npc_id)
 }
 
-/// The stronghold an instance NPC was placed in.
 fn stronghold_of(ctx: &QuestCtx, npc: i32) -> Option<usize> {
     let at = ctx.world.objects.get_component::<InstanceSpawn>(&npc)?;
     let template = ctx.world.data.instance_templates.get(TEMPLATE_ID)?;
@@ -184,7 +134,6 @@ fn stronghold_of(ctx: &QuestCtx, npc: i32) -> Option<usize> {
     STRONGHOLDS.iter().position(|s| group.starts_with(s))
 }
 
-/// One of the commanders who have not come yet, where the gun stood.
 fn bring_commander(ctx: &mut QuestCtx, world: i32) {
     let come = ctx.instance_param(world, COME);
     let left: Vec<i32> = (0..BOSSES.len().to_i32())
@@ -210,7 +159,6 @@ fn bring_commander(ctx: &mut QuestCtx, world: i32) {
     ctx.npc_say_of(boss, TEXT + BOSSES[n.to_usize()].0);
 }
 
-/// The way on from a stronghold, with two soldiers beside it.
 fn open_sayune(ctx: &mut QuestCtx, world: i32, stronghold: usize) {
     let zone = format!("Sayune_{}", FIRST_SAYUNE + stronghold);
     set_sayune_enabled(ctx.world, world, &zone, true);
@@ -227,7 +175,6 @@ fn open_sayune(ctx: &mut QuestCtx, world: i32, stronghold: usize) {
 
 impl QuestScript for MessiahOuter {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -299,7 +246,6 @@ impl QuestScript for MessiahOuter {
             .then(|| format!("{}.html", ctx.npc_id))
     }
 
-    /// `setRandomWalking(false)`.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let still = SpawnActivity {
             random_walk: false,
@@ -381,8 +327,6 @@ impl QuestScript for MessiahOuter {
     }
 }
 
-/// `all` with the npcs `first`, `first + 1`, … in its places from `at` up to
-/// `end`.
 const fn with_npcs<const N: usize>(
     mut all: [i32; N],
     mut at: usize,
@@ -398,14 +342,11 @@ const fn with_npcs<const N: usize>(
     all
 }
 
-/// The guns and the commanders.
 const HUNTED: [i32; 33] = {
     let mut all = [SIEGE_TANK; 33];
     all[1] = MAGIC_CANNON;
     with_npcs(all, 2, 33, FIRST_BOSS)
 };
-/// Everyone in the fort who keeps their place: the soldiers, the garrison
-/// (24014–24023, 24042–24049) and the commanders.
 const STILL: [i32; 50] = {
     let all = with_npcs([SOLDIER; 50], 1, 11, 24014);
     let all = with_npcs(all, 11, 19, 24042);

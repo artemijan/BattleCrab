@@ -1,26 +1,6 @@
-//! `Player._spawnProtectEndTime` and `Player.onActionRequest` — the grace
-//! period a character gets against aggressive monsters on entering the world.
-//!
-//! **This is not invulnerability.** Java's `isSpawnProtected()` has exactly
-//! four readers, and only two of them matter here:
-//!
-//! * `Attackable.getHating` drops a protected player out of the aggro list, so
-//!   monsters neither aggro nor keep hating them;
-//! * `Summon.isInvul()` is `super.isInvul() || _owner.isSpawnProtected()`, so
-//!   the *pet* really is invulnerable while its owner is protected — an
-//!   asymmetry with the owner, who is not.
-//!
-//! The window is `Player.ini`'s `PlayerSpawnProtection` (600 s here), but it
-//! ends at the player's first deliberate action, which is what
-//! `Player.onActionRequest` does. Java calls that from five client packets —
-//! `Action`, `AttackRequest`, `MoveToLocation`, `RequestMagicSkillUse`
-//! and `UseItem` — and from `AutoPlayTaskManager.startAutoPlay`, so 600 is a
-//! ceiling on an AFK login, not ten minutes of safety.
-//!
-//! The sibling key `PlayerTeleportProtection` is a different rule despite the
-//! matching name: it *is* real invulnerability (`Player.isInvul()` ORs it in).
-//! A teleport arms it ([`arm_teleport`]) and the same first action ends it.
-//! It ships at **0**.
+//! Spawn protection is not invulnerability: monsters only ignore the player
+//! (the pet really is invulnerable). Teleport protection is real
+//! invulnerability; both end at the first deliberate action.
 
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::space::zones::in_peace_zone;
@@ -29,7 +9,6 @@ use commons::number::ToNumber;
 use data::model::Player;
 use network::server_packets::sm_ids;
 
-/// `EnterWorld`: `if (Config.PLAYER_SPAWN_PROTECTION > 0) setSpawnProtection(true)`.
 pub(crate) fn arm(world: &mut World, player_oid: i32) {
     let secs = world.cfg.character.player_spawn_protection;
     if secs <= 0 {
@@ -41,8 +20,6 @@ pub(crate) fn arm(world: &mut World, player_oid: i32) {
     }
 }
 
-/// `Player.onTeleported`: `if ((PLAYER_TELEPORT_PROTECTION > 0) &&
-/// !_inOlympiadMode) setTeleportProtection(true)`.
 pub(crate) fn arm_teleport(world: &mut World, player_oid: i32) {
     let secs = world.cfg.character.player_teleport_protection;
     if secs <= 0 || world.olympiad.is_in_mode(player_oid) {
@@ -54,18 +31,14 @@ pub(crate) fn arm_teleport(world: &mut World, player_oid: i32) {
     }
 }
 
-/// `Player.isTeleportProtected()` — set, and not yet expired.
 pub(crate) fn is_teleport_protected(world: &World, object_id: i32) -> bool {
     world.comp_is::<Player>(object_id, |p| p.teleport_protect_end_tick > world.tick)
 }
 
-/// `Player.isSpawnProtected()` — set, and not yet expired.
 pub(crate) fn is_protected(world: &World, object_id: i32) -> bool {
     world.comp_is::<Player>(object_id, |p| p.spawn_protect_end_tick > world.tick)
 }
 
-/// `Player.onActionRequest()` — the first deliberate action ends both
-/// windows, and brings back the summons that were out at logout.
 pub(crate) fn on_action_request(world: &mut World, client_id: u32, player_oid: i32) {
     end_spawn_protection(world, client_id, player_oid);
     restore_summons(world, player_oid);
@@ -83,18 +56,9 @@ pub(crate) fn on_action_request(world: &mut World, client_id: u32, player_oid: i
     }
 }
 
-/// `RESTORE_SERVITOR_ON_RECONNECT` / `RESTORE_PET_ON_RECONNECT`: the summons
-/// that were out at logout come back with the first deliberate action, not at
-/// `EnterWorld`, so the owner is in control when they appear.
-///
-/// Two Java bugs are not kept. Java only restores while the spawn protection
-/// is still up, so a zero `PlayerSpawnProtection` (or a player idle past it)
-/// never gets the summons back; here a pending restore waits for the first
-/// action however long it takes — the pending rows themselves are the "not yet
-/// done" mark, and both restores consume them. And Java tests `!hasSummon()`
-/// again before the pet, after the servitor it just restored, so an owner who
-/// logged out with both loses the pet; here "nothing out yet" is decided once
-/// for both.
+/// Summons return at the first action, not at `EnterWorld`; the pending rows
+/// mark "not yet done". Decide "nothing out yet" once, or an owner of both
+/// loses the pet.
 fn restore_summons(world: &mut World, player_oid: i32) {
     let pending_servitor = world
         .objects
@@ -127,8 +91,6 @@ fn end_spawn_protection(world: &mut World, client_id: u32, player_oid: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.spawn_protect_end_tick = 0;
     }
-    // `if (!isInsideZone(ZoneId.PEACE))` — no point telling someone standing
-    // in town that the monsters can see them again.
     if !in_peace_zone(world, player_oid) {
         send_sm_bare_to_client(
             world,

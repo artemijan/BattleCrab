@@ -1,10 +1,3 @@
-//! In Need of Petras (755) — port of
-//! `dist/game/data/scripts/quests/Q00755_InNeedOfPetras/`: fifty Petras a day
-//! for Aku. F176 on the start button. F227: it could be done once and never
-//! again, Aku's minions did not take the Petras though he says they do, and
-//! the Petras beyond the fifty, which 782 pays in, were taken too, as they were
-//! on giving up.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -17,10 +10,8 @@ use crate::scripts::quest_kinds::kills;
 const AKU: i32 = 33671;
 const AKUS_MINION: i32 = 33677;
 const MONSTERS: [i32; 16] = [
-    23213, 23214, 23227, 23228, // Beggar Zofan
-    23215, 23216, 23229, 23230, // Zofan
-    23217, 23218, 23231, 23232, // Young Zofan
-    23219, 23233, 23234, 23237, // Engineer Zofan
+    23213, 23214, 23227, 23228, 23215, 23216, 23229, 23230, 23217, 23218, 23231, 23232, 23219,
+    23233, 23234, 23237,
 ];
 const AKUS_SUPPLY_BOX: i32 = 35550;
 const ENERGY_OF_DESTRUCTION: i32 = 35562;
@@ -28,10 +19,8 @@ const PETRA: i32 = 34959;
 const PETRAS: i64 = 50;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "sofa_aku_q0755_05.html")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("sofa_aku_q0755_03.html", Show),
     ("sofa_aku_q0755_04.html", Accept),

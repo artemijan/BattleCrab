@@ -1,18 +1,9 @@
-//! Attack Sailren! (641) — `quests/Q00641_AttackSailren`. The repeatable
-//! level-77 access quest for the Sailren raid: Shilen's Stone Statue sends the
-//! player to grind 30 Gazkh Fragments from the Primeval Isle raptors, which it
-//! fuses into a Gazkh (the raid key). Opens only after
-//! `Q00126_TheNameOfEvil2` is complete.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
-// NPC
 const SHILENS_STONE_STATUE: i32 = 32109;
-// Items
 const GAZKH_FRAGMENT: i32 = 8782;
 const GAZKH: i32 = 8784;
-// Misc
 const MIN_LEVEL: i32 = 77;
 const FRAGMENT_GOAL: i64 = 30;
 const NAME_OF_EVIL_2: &str = "Q00126_TheNameOfEvil2";
@@ -36,7 +27,6 @@ impl QuestScript for Q00641AttackSailren {
         &[SHILENS_STONE_STATUE]
     }
     fn kill_npcs(&self) -> &[i32] {
-        // Velociraptors + Pterosaur.
         &[22196, 22197, 22198, 22218, 22223, 22199]
     }
     fn quest_items(&self) -> &[i32] {
@@ -51,10 +41,6 @@ impl QuestScript for Q00641AttackSailren {
             } else if ctx.other_quest_completed(NAME_OF_EVIL_2) {
                 "32109-0a.htm".to_string()
             } else {
-                // Prereq unmet: the page carries no accept button. Java picks
-                // between 0a and 0b off the same `Q00126_TheNameOfEvil2` quest
-                // state, and that quest is ported and registered, so both
-                // branches are reachable (both are covered by the test).
                 "32109-0b.htm".to_string()
             }
         } else if ctx.is_cond(1) {
@@ -92,7 +78,6 @@ impl QuestScript for Q00641AttackSailren {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)`.
         if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }

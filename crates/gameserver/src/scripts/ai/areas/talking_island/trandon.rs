@@ -1,9 +1,3 @@
-//! Trandon AI — port of `ai/areas/TalkingIsland/Trandon`. Certifies a
-//! subclass at 65/70/75/80 and the dual class at 85–105 (a certificate item
-//! per step), opens the subclass and dual-class certification skill lists,
-//! and resets them for a fee. The certification skills themselves live in
-//! `crate::game_loop::character::certification`.
-
 use crate::game_loop::character::certification;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
@@ -23,8 +17,6 @@ const DUAL_CERTIFICATE_COUNT_VAR: &str = "DUAL_CERTIFICATE_COUNT";
 
 pub struct Trandon;
 
-/// `(level, base level, class index, class id, subclass active, dual active,
-/// subclass indexes)`.
 struct State {
     level: i32,
     base_level: i32,
@@ -67,7 +59,6 @@ fn has_var(ctx: &QuestCtx, key: &str) -> bool {
     ctx.player_var(key).is_some()
 }
 
-/// `hasAllSubCertifications`.
 fn has_all_sub_certifications(ctx: &QuestCtx, s: &State) -> bool {
     s.sub_active
         && SUB_SKILL_LEVELS
@@ -75,7 +66,6 @@ fn has_all_sub_certifications(ctx: &QuestCtx, s: &State) -> bool {
             .all(|&lv| has_var(ctx, &sub_var(s.class_index, lv)))
 }
 
-/// `hasSubCertificate`: any certification on any subclass slot.
 fn has_sub_certificate(ctx: &QuestCtx, s: &State) -> bool {
     s.indexes.iter().any(|&i| {
         SUB_SKILL_LEVELS
@@ -94,7 +84,6 @@ fn inventory_full(ctx: &QuestCtx) -> bool {
     !ctx.is_inventory_under(0.9, false) || ctx.weight_penalty() >= 2
 }
 
-/// `getWarehouse().destroyItemByItemId(…, item, -1, …)`: every one stored.
 fn destroy_in_warehouse(ctx: &mut QuestCtx, item_id: i32) {
     if let Some(wh) = ctx
         .world

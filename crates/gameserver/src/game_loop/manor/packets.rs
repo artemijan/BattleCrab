@@ -1,6 +1,3 @@
-//! Packet handlers: the setup gates, `set_seed/set_crop` writes and the
-//! buy-seed / procure-crop trades.
-
 use super::persist::save_after_action;
 use super::reference_price;
 use crate::game_loop::character::inventory;
@@ -8,11 +5,6 @@ use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::helpers::send_sm_to_client;
 use crate::game_loop::helpers::send_to_client;
-/// Java `RequestSetSeed`/`RequestSetCrop`'s shared owner gate. Returns the
-/// player object id when: the manor is in its **modifiable** period, the
-/// player's clan owns castle `manor_id`, they hold `CS_MANOR_ADMIN`, and they
-/// are in range of the chamberlain (last folk NPC). Otherwise sends
-/// `ActionFailed` and returns `None`, mirroring Java's early-outs.
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::world::World;
 use commons::network::{PacketReader, ReadField};
@@ -40,7 +32,6 @@ fn manor_setup_gate(world: &mut World, client_id: u32, manor_id: i32) -> Option<
             && world.clans.get(&p.clan_id).is_some_and(|c| {
                 c.castle_id == manor_id && c.has_privilege(player_oid, p.clan_privs, CS_MANOR_ADMIN)
             });
-        // The last folk NPC (the chamberlain) must be in interaction range.
         let in_range =
             crate::game_loop::combat::target::attackable::near_last_folk(world, player_oid);
         owns && in_range
@@ -52,17 +43,13 @@ fn manor_setup_gate(world: &mut World, client_id: u32, manor_id: i32) -> Option<
     }
 }
 
-/// Send `ActionFailed` and yield `None` (the gate's rejection path).
 fn fail(world: &World, client_id: u32) -> Option<i32> {
     send_action_failed(world, client_id);
     None
 }
 
-/// A `manorId, count, [line]*` packet: the manor and its lines of `batch` bytes
-/// each, with Java's `if ((count < 1) || (count > MAX_ITEM_IN_PACKET) ||
-/// ((count * BATCH) != available))` sanity check folded in: a count that doesn't match the
-/// bytes actually on the wire is a hand-built packet, and reading it would
-/// either truncate the batch or spin allocating 2³¹ empty lines.
+/// A count that does not match the bytes on the wire is a forged packet:
+/// reading it would truncate the batch or allocate up to 2^31 empty lines.
 fn read_batch<T: ReadField>(world: &World, body: &[u8], batch: usize) -> Option<(i32, Vec<T>)> {
     let mut r = PacketReader::new(body);
     let manor_id = r.read_i32()?;
@@ -73,20 +60,14 @@ fn read_batch<T: ReadField>(world: &World, body: &[u8], batch: usize) -> Option<
     Some((manor_id, lines))
 }
 
-/// The line count of a batched manor packet, checked against
-/// `PlayerConfig.MAX_ITEM_IN_PACKET` and the bytes left on the wire.
 fn read_batch_count(world: &World, r: &mut PacketReader, batch: usize) -> Option<i32> {
     let max_lines = world.cfg.character.max_item_in_packet();
     let count = r.read_i32()?;
     (count > 0 && count <= max_lines && r.remaining() == count.to_usize() * batch).then_some(count)
 }
 
-/// Port of `clientpackets/RequestSetSeed` — the owner submits the next-period
-/// seed setup. Reads `manorId, count, [seedId, sales, price]*`; keeps only known
-/// seeds within their limit/price band; replaces the castle's next-period seed
-/// production.
 pub(crate) fn handle_request_set_seed(world: &mut World, client_id: u32, body: &[u8]) {
-    const BATCH: usize = 4 + 8 + 8; // seedId + sales + price
+    const BATCH: usize = 4 + 8 + 8;
     let Some((manor_id, lines)) = read_batch::<(i32, i64, i64)>(world, body, BATCH) else {
         return;
     };
@@ -105,7 +86,6 @@ pub(crate) fn handle_request_set_seed(world: &mut World, client_id: u32, body: &
     let Some(_player) = manor_setup_gate(world, client_id, manor_id) else {
         return;
     };
-    // Filter to known seeds within the setup limit/price band.
     let rate = world.cfg.rates.rate_drop_manor;
     let list: Vec<SeedProduction> = items
         .into_iter()
@@ -127,11 +107,8 @@ pub(crate) fn handle_request_set_seed(world: &mut World, client_id: u32, body: &
     save_after_action(world, manor_id);
 }
 
-/// Port of `clientpackets/RequestSetCrop` — the owner submits the next-period
-/// crop setup. Like [`handle_request_set_seed`] plus a per-line reward-type
-/// byte; keeps only crops the castle farms, within their limit/price band.
 pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &[u8]) {
-    const BATCH: usize = 4 + 8 + 8 + 1; // cropId + sales + price + type
+    const BATCH: usize = 4 + 8 + 8 + 1;
     let Some((manor_id, lines)) = read_batch::<(i32, i64, i64, u8)>(world, body, BATCH) else {
         return;
     };
@@ -154,8 +131,6 @@ pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &
     let list: Vec<CropProcure> = items
         .into_iter()
         .filter_map(|(crop_id, sales, price, reward_type)| {
-            // Java `getSeedByCrop(cropId, castleId)` — the crop must be one this
-            // castle actually farms.
             let seed = world
                 .data
                 .manor
@@ -179,9 +154,6 @@ pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &
     save_after_action(world, manor_id);
 }
 
-/// The Manor Manager's `manor_id` NPC parameter, if the player's last folk NPC
-/// is a Merchant in interaction range whose `manor_id` matches (Java's
-/// `manager instanceof Merchant && canInteract && getParameters().getInt(...)`).
 fn manor_manager_castle(world: &World, player_oid: i32) -> Option<i32> {
     let &LastFolkNpc(npc) = world.objects.get_component::<LastFolkNpc>(&player_oid)?;
     if !crate::game_loop::commerce::shop::is_merchant(world, npc)
@@ -193,8 +165,6 @@ fn manor_manager_castle(world: &World, player_oid: i32) -> Option<i32> {
     (castle >= 0).then_some(castle)
 }
 
-/// What `count` of an item would add to the player's load and to the slots
-/// they use.
 fn weight_and_slots(world: &World, player_oid: i32, item_id: i32, count: i64) -> (i64, i64) {
     let weight = world
         .data
@@ -205,10 +175,8 @@ fn weight_and_slots(world: &World, player_oid: i32, item_id: i32, count: i64) ->
     (count.saturating_mul(weight), slots)
 }
 
-/// `RequestBuySeed.readImpl`: `manorId, count, [seedId, cnt]*`, `None` for a
-/// malformed batch or a line with a non-positive id or count.
 fn read_buy_seed(world: &World, body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
-    const BATCH: usize = 4 + 8; // itemId + count
+    const BATCH: usize = 4 + 8;
     let (manor_id, items) = read_batch::<(i32, i64)>(world, body, BATCH)?;
     if items.iter().any(|&(item_id, cnt)| cnt < 1 || item_id < 1) {
         return None;
@@ -216,10 +184,6 @@ fn read_buy_seed(world: &World, body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     Some((manor_id, items))
 }
 
-/// Port of `clientpackets/RequestBuySeed` — a player buys seeds from a Manor
-/// Manager's current-period production. Reads `manorId, count, [seedId, cnt]*`;
-/// validates the seeds (price/stock/adena) against `ManorState`, takes the adena
-/// and decrements the manor's stock, and hands over the seeds.
 pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &[u8]) {
     let parsed = read_buy_seed(world, body);
     let player_oid = match world.clients.get(&client_id) {
@@ -237,8 +201,6 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
         send_action_failed(world, client_id);
         return;
     };
-    // Java gate: not under maintenance, the castle exists, and the last folk NPC
-    // is this castle's Manor Manager in range.
     if world.manor.is_under_maintenance()
         || !world.data.manor.manor_castle_ids().contains(&manor_id)
         || manor_manager_castle(world, player_oid) != Some(manor_id)
@@ -247,9 +209,6 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
         return;
     }
 
-    // Validate every line against the live production, summing the price —
-    // and, as Java does in the same loop, the weight and slots the purchase
-    // would add.
     let mut total_price = 0i64;
     let mut total_weight = 0i64;
     let mut slots = 0i64;
@@ -286,8 +245,8 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
         slots = slots.saturating_add(line_slots);
     }
 
-    // Java's order is weight, then slots, then adena — and it matters: an
-    // overloaded player with no money is told about the weight, not the money.
+    // Checked in the order weight, slots, adena: an overloaded player with no
+    // money is told about the weight.
     if !crate::game_loop::stats::weight::validate_weight(world, player_oid, total_weight) {
         send_to_client(
             world,
@@ -323,18 +282,12 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
         return;
     }
 
-    // Deliver: decrement each seed's stock and add it to the buyer, with
-    // `addItem(BUY, …, sendMessage = true)`'s "You have obtained" line.
     for &(item_id, cnt) in &items {
-        // A concurrent overdraw can't happen on the single game thread, but the
-        // `decrease_amount` guard mirrors Java's per-line refund-on-failure.
         if world.manor.decrease_seed_amount(manor_id, item_id, cnt) {
             give_with_obtained_message(world, client_id, player_oid, item_id, cnt);
         }
     }
-    // Java: the sale price goes to the castle's vault, untaxed. An unowned
-    // castle takes nothing (`addToTreasuryNoTax` returns false on `_ownerId <= 0`),
-    // so the adena the buyer just paid simply leaves the economy.
+    // An unowned castle takes nothing: the adena just leaves the economy.
     if total_price > 0 {
         crate::game_loop::siege::treasury::add_from_player(
             world,
@@ -348,13 +301,10 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
             sm_ids::S1_ADENA_DISAPPEARED,
             &[SmParam::Long(total_price)],
         );
-        // `updateCurrentProduction` under `ALT_MANOR_SAVE_ALL_ACTIONS`.
         save_after_action(world, manor_id);
     }
 }
 
-/// `Player.addItem(…, sendMessage = true)` for a manor trade: "You have
-/// obtained …", then the item with its `InventoryUpdate`.
 fn give_with_obtained_message(
     world: &mut World,
     client_id: u32,
@@ -373,15 +323,9 @@ fn give_with_obtained_message(
     }
 }
 
-/// Port of `clientpackets/RequestProcureCropList` — a player sells crops to a
-/// Manor Manager for the crop's reward item. Reads
-/// `count, [objId, cropId, manorId, cnt]*`; validates every line against the
-/// inventory + `CropProcure` state, then per line pays out
-/// `price / rewardReferencePrice` of the reward item, charging a 5 % adena fee
-/// when selling to a manor other than where the crop's procurement is set.
 pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32, body: &[u8]) {
     use data::model::inventory::Inventory;
-    const BATCH: usize = 4 + 4 + 4 + 8; // objId + cropId + manorId + cnt
+    const BATCH: usize = 4 + 4 + 4 + 8;
     let mut r = PacketReader::new(body);
     let Some(count) = read_batch_count(world, &mut r, BATCH) else {
         return;
@@ -403,9 +347,6 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         Some(crate::game_loop::session::ClientSession::InGame(s)) => s.player_object_id(),
         _ => return,
     };
-    // Gate: not under maintenance, and the last folk NPC is a Manor Manager in
-    // range whose `manor_id` param names the castle Java's `npc.getCastle()`
-    // (`findNearestCastle`) resolves it to; a mismatched manager is refused.
     let Some(castle_id) = (if world.manor.is_under_maintenance() {
         None
     } else {
@@ -426,17 +367,15 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         return;
     };
 
-    // Java bug, fixed: a request naming one crop stack twice passed the
-    // per-line check below on both lines and was paid for both. It is refused
-    // whole, before any procurement or fee is spent.
+    // A crop stack named twice would pass the per-line check on both lines and
+    // be paid twice: refuse the whole request.
     if crate::game_loop::items::item_lock::names_an_item_twice(items.iter().map(|l| l.0)) {
         send_action_failed(world, client_id);
         return;
     }
 
-    // Loop 1: validate every line (any failure rejects the whole packet),
-    // adding up the weight and slots of the rewards as Java does — with the
-    // *crop* count standing in for the reward count, which is not known yet.
+    // The crop count stands in for the reward count in weight and slots, as the
+    // reward count is not known yet.
     let mut weight = 0i64;
     let mut slots = 0i64;
     for &(obj_id, crop_id, item_manor, cnt) in &items {
@@ -473,7 +412,6 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         return;
     }
 
-    // Loop 2: execute, skipping (with a message) lines that can't pay out.
     let mut sold_at: Vec<i32> = Vec::new();
     for &(obj_id, crop_id, item_manor, cnt) in &items {
         let (price, reward_type) = world
@@ -494,11 +432,9 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
         );
         let reward_count = price / reward_price;
         if reward_count < 1 {
-            // Java reports the line and skips it.
             send_to_client(world, client_id, failed_line);
             continue;
         }
-        // A 5 % adena fee when selling at a manor other than the crop's own.
         let fee = if castle_id == item_manor {
             0
         } else {
@@ -510,10 +446,6 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
             continue;
         }
 
-        // Everything validated → decrement the procurement, take the fee
-        // (`reduceAdena(FEE, …, true)`), destroy the crops (`destroyItem(FEE,
-        // …, true)`), hand over the reward (`addItem(REWARD, …, true)`) — each
-        // with its message.
         if !world.manor.decrease_crop_amount(item_manor, crop_id, cnt)
             || (fee > 0 && !inventory::reduce_adena(world, client_id, player_oid, fee))
         {
@@ -530,15 +462,11 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
             sold_at.push(item_manor);
         }
     }
-    // `updateCurrentProcure` under `ALT_MANOR_SAVE_ALL_ACTIONS` — for the
-    // manors the crops were sold to (Java passes the manager's castle id with
-    // every line, whichever manor's procure it changed).
     for manor_id in sold_at {
         save_after_action(world, manor_id);
     }
 }
 
-/// `CropHolder.getRewardId`: the reward item a crop's procure pays in.
 fn reward_id_of(world: &World, crop_id: i32, reward_type: i32) -> Option<i32> {
     world.data.manor.seed_by_crop(crop_id).map(|s| {
         if reward_type == 1 {

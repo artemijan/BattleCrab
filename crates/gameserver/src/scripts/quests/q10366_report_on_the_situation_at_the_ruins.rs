@@ -1,7 +1,3 @@
-//! Report On The Situation At The Ruins (10366) — port of
-//! `dist/game/data/scripts/quests/Q10366_ReportOnTheSituationAtTheRuins/`:
-//! Sebion wants 40 husks of the ruins dead.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels},
@@ -15,7 +11,6 @@ use crate::scripts::quest_kinds::kills;
 pub const QUEST_NAME: &str = "Q10366_ReportOnTheSituationAtTheRuins";
 
 const SEBION: i32 = 32978;
-/// Critter, Avian, Rider, Eyesaroch.
 const MONSTERS: [i32; 4] = [22993, 22994, 22995, 23122];
 
 const MIN_LEVEL: i32 = 17;
@@ -23,7 +18,6 @@ const MAX_LEVEL: i32 = 25;
 const KILL_COUNT_VAR: &str = "KillCount";
 const DEFEAT_THE_HUSKS: (i32, bool) = (536_606, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "32978-08.html"),
     (
@@ -32,7 +26,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32978-02.htm", Show),
     ("32978-02a.htm", Show),

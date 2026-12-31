@@ -1,25 +1,3 @@
-//! Port of `VariationData` (`data/stats/augmentation/Variations.xml`) — the
-//! **augmentation roll engine**. A life stone ("mineral") augments a weapon
-//! with two rolled options; this resolves *which* two option ids come out, plus
-//! the gemstone/adena fees.
-//!
-//! Structure (per Java `VariationData.parseDocument`):
-//! - `<variation mineralId=…>` → per-weapon-type (`warrior`/`mage`) pair of
-//!   `<optionGroup order="0"|"1">`. Each group is a list of `<optionCategory
-//!   chance=…>`, each holding weighted `<option id chance>` / `<optionRange
-//!   from-to chance>` entries.
-//! - The augment rolls one option from the `order=0` group and one from
-//!   `order=1` (Java `generateRandomVariation`): a weighted pick of a category
-//!   by its chance, then a weighted pick of an option within it (`OptionDataGroup`
-//!   / `OptionDataCategory.getRandom*`).
-//! - `<itemGroups>` + `<fees>` map (weapon item id, mineral id) → the make
-//!   gemstone cost and the cancel fee.
-//!
-//! Scope: this is the pure data + roll core (the enchant-engine pattern). What
-//! each rolled option *does* — the 390k-line `stats/augmentation/options/*`
-//! effect set (stat bonuses / granted skills) — and the refine Ex-packet client
-//! flow are separate layers built on top of the option ids this produces.
-
 use rustc_hash::FxHashMap;
 
 use crate::xml;
@@ -29,25 +7,21 @@ use tracing::info;
 
 pub const VARIATIONS_FILE: &str = "data/stats/augmentation/Variations.xml";
 
-/// The two augment weapon-type routes (Java `VariationWeaponType`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum WeaponKind {
     Warrior,
     Mage,
 }
 
-/// One `<optionCategory>` — a weighted set of option ids (Java
-/// `OptionDataCategory`).
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 struct OptionCategory {
     chance: f64,
-    /// `(option_id, chance)` in document order.
+    /// (option id, chance), in document order.
     options: Vec<(i32, f64)>,
 }
 
 impl OptionCategory {
-    /// Weighted pick of one option id (Java `getRandomOptions`). `rng` yields
-    /// `[0,1)`; the iteration-cap replaces Java's `do/while(result==null)`.
+    /// `rng` yields `[0,1)`.
     fn random_option(&self, rng: &mut dyn FnMut() -> f64) -> Option<i32> {
         if self.options.is_empty() {
             return None;
@@ -61,13 +35,13 @@ impl OptionCategory {
                 random -= chance;
             }
         }
-        // Degenerate weights (sum < 100): fall back to the last entry.
+        // Weights that sum to less than 100 fall back to the last entry.
         self.options.last().map(|(id, _)| *id)
     }
 }
 
-/// Java's `options.put(opt, chance)` into a map: the same option twice in a
-/// category is one entry, with the later chance (kept at its first place).
+/// The same option twice in a category is one entry with the later chance, at
+/// its first place.
 fn merge_repeated_options(category: &mut OptionCategory) {
     let mut at: FxHashMap<i32, usize> =
         FxHashMap::with_capacity_and_hasher(category.options.len(), rustc_hash::FxBuildHasher);
@@ -83,15 +57,12 @@ fn merge_repeated_options(category: &mut OptionCategory) {
     category.options = merged;
 }
 
-/// One `<optionGroup>` — a weighted list of categories (Java `OptionDataGroup`).
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 struct OptionGroup {
     categories: Vec<OptionCategory>,
 }
 
 impl OptionGroup {
-    /// Weighted pick of a category, then an option within it (Java
-    /// `getRandomEffect`).
     fn random_effect(&self, rng: &mut dyn FnMut() -> f64) -> Option<i32> {
         if self.categories.is_empty() {
             return None;
@@ -112,8 +83,6 @@ impl OptionGroup {
     }
 }
 
-/// A life stone's variation (Java `Variation`): the two ordered option groups
-/// for each weapon type.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 struct Variation {
     warrior: [Option<OptionGroup>; 2],
@@ -129,21 +98,17 @@ impl Variation {
     }
 }
 
-/// The gemstone/adena cost of augmenting (and cancelling) with a given mineral
-/// on a given weapon (Java `VariationFee`).
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct VariationFee {
-    /// The gemstone item id spent on the augment.
     pub item_id: i32,
     pub item_count: i64,
-    /// The adena cost to remove the augment.
     pub cancel_fee: i64,
 }
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct VariationData {
     variations: FxHashMap<i32, Variation>,
-    /// weapon item id → (mineral id → fee).
+    /// weapon item id -> mineral id -> fee.
     fees: FxHashMap<i32, FxHashMap<i32, VariationFee>>,
 }
 
@@ -153,9 +118,7 @@ impl VariationData {
         Self::load_from("")
     }
 
-    /// [`Self::load_from`], then Java's `OptionData.getOptions(id) == null`
-    /// skip: an option id `OptionData` does not know is left out of its
-    /// category (Java logs "Null option for id … mineral …").
+    /// Also leaves out option ids that `OptionData` does not know.
     #[must_use]
     pub fn load_checked(file_path: &str, options: &crate::OptionData) -> Self {
         let mut data = Self::load_from(file_path);
@@ -200,22 +163,17 @@ impl VariationData {
         Self::default()
     }
 
-    /// Number of loaded life-stone variations (Java `getVariationCount`).
     #[must_use]
     pub fn variation_count(&self) -> usize {
         self.variations.len()
     }
 
-    /// Whether `mineral_id` is a known life stone.
     #[must_use]
     pub fn has_variation(&self, mineral_id: i32) -> bool {
         self.variations.contains_key(&mineral_id)
     }
 
-    /// Roll the two augment options for `mineral_id` on a weapon of the given
-    /// magic-ness (Java `generateRandomVariation`): option from the `order=0`
-    /// group and from the `order=1` group. `rng` yields `[0,1)` (drive it with
-    /// `World::roll_f64`). `None` if the mineral is unknown or a group is
+    /// `rng` yields `[0,1)`. `None` if the mineral is unknown or a group is
     /// missing.
     pub fn generate(
         &self,
@@ -235,22 +193,17 @@ impl VariationData {
         Some((o1, o2))
     }
 
-    /// The make/cancel fee for augmenting `item_id` with `mineral_id`.
     #[must_use]
     pub fn fee(&self, item_id: i32, mineral_id: i32) -> Option<&VariationFee> {
         self.fees.get(&item_id)?.get(&mineral_id)
     }
 
-    /// Java `hasFeeData`: whether `item_id` can be augmented at all, whichever
-    /// mineral is used.
     #[must_use]
     pub fn has_fee_data(&self, item_id: i32) -> bool {
         self.fees.contains_key(&item_id)
     }
 
-    /// Java `getCancelFee`: the adena cost to remove `item_id`'s augment. Falls
-    /// back to any fee for the item when the exact mineral isn't listed;
-    /// `None` when the item has no fee data at all.
+    /// Falls back to any fee of the item when the mineral isn't listed.
     #[must_use]
     pub fn cancel_fee(&self, item_id: i32, mineral_id: i32) -> Option<i64> {
         let fees = self.fees.get(&item_id)?;
@@ -259,19 +212,14 @@ impl VariationData {
             .map(|f| f.cancel_fee)
     }
 
-    // ---- parsing -------------------------------------------------------
-
     fn parse(&mut self, content: &str) {
-        // variation-building state
         let mut cur_variation = Variation::default();
         let mut cur_mineral: Option<i32> = None;
         let mut cur_kind = WeaponKind::Warrior;
-        // `order` 0 is the first group, any other the second.
         let mut cur_slot = 0usize;
         let mut cur_group = OptionGroup::default();
         let mut cur_category = OptionCategory::default();
 
-        // itemGroups / fees state
         let mut item_groups: FxHashMap<i32, Vec<i32>> = FxHashMap::default();
         let mut cur_group_id: Option<i32> = None;
         let mut cur_items: Vec<i32> = Vec::new();
@@ -396,8 +344,6 @@ fn attr_f64(e: &BytesStart, key: &str) -> Option<f64> {
 mod tests {
     use super::*;
 
-    /// Life stone 100 for both weapon types, 101 with one warrior group only,
-    /// and the fee of weapons 500 and 501.
     fn variations() -> VariationData {
         let mut data = VariationData::empty();
         data.parse(
@@ -444,14 +390,11 @@ mod tests {
         data
     }
 
-    /// Draws `values` in turn.
     fn rolls(values: &[f64]) -> impl FnMut() -> f64 + '_ {
         let mut values = values.iter().copied();
         move || values.next().expect("a roll too many")
     }
 
-    /// Each group rolls a category, then an option in it, both by walking the
-    /// chances; the weapon type picks the pair of groups.
     #[test]
     fn generate_produces_two_options_from_the_right_groups() {
         let d = variations();
@@ -478,8 +421,6 @@ mod tests {
         );
     }
 
-    /// Java `put`s a category's options by id: 12 is in the range and on its
-    /// own, and keeps one entry with the later chance.
     #[test]
     fn a_repeated_option_keeps_its_later_chance() {
         let d = variations();
@@ -490,8 +431,6 @@ mod tests {
         );
     }
 
-    /// A fee covers every weapon of its item group with every mineral it
-    /// lists; one for an unknown group covers nothing.
     #[test]
     fn a_fee_covers_its_item_group_and_minerals() {
         let d = variations();

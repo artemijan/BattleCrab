@@ -1,10 +1,3 @@
-//! Reading and deleting mail: the received/sent post windows and the
-//! delete pair.
-
-// ---------------------------------------------------------------------------
-// ex 0x66 RequestReceivedPost / ex 0x6B RequestSentPost — open one message
-// ---------------------------------------------------------------------------
-
 use super::attachment_views;
 use super::char_name_by_id;
 use super::delete_message;
@@ -54,12 +47,10 @@ pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8
         server_packets::ex_change_post_state(true, &[message_id], data::model::mail::STATE_READ),
     );
 
-    // Java `markAsRead()` — only writes when it actually changes.
     if world.mail.get(message_id).is_some_and(|m| m.unread) {
         if let Some(m) = world.mail.get_mut(message_id) {
             m.unread = false;
         }
-        // No `ExUnReadMailCount`: Java sends it only at login and arrival.
         persist_flags(world, message_id);
     }
 }
@@ -108,13 +99,8 @@ pub(crate) fn handle_sent_post(world: &mut World, client_id: u32, body: &[u8]) {
         has_attachments,
         returned,
     );
-    // Java sends no `markAsRead` and no state change for the outbox.
     send_to_player(world, player, pkt);
 }
-
-// ---------------------------------------------------------------------------
-// ex 0x65 / ex 0x6A — delete from one side's list
-// ---------------------------------------------------------------------------
 
 pub(crate) fn handle_delete_received_post(world: &mut World, client_id: u32, body: &[u8]) {
     handle_delete_post(world, client_id, body, true);
@@ -138,8 +124,8 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
         return;
     }
 
-    // Java aborts the *whole* batch on the first message that still has
-    // attachments or is already deleted — only a missing id is skipped.
+    // The first message with attachments or already deleted aborts the whole
+    // batch; only a missing id is skipped.
     let mut deleted = Vec::new();
     for id in &pkt.message_ids {
         let Some(m) = world.mail.get(*id) else {
@@ -147,8 +133,6 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
         };
         let owner = if received { m.receiver_id } else { m.sender_id };
         if owner != player {
-            // Java: "... tried to delete not own post!" — a punish, not a
-            // silent refusal.
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
                 player,
@@ -179,7 +163,6 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
             }
             m.deleted_by_receiver && m.deleted_by_sender
         };
-        // Java's `setDeletedBy*` drops the row once both sides are done with it.
         if drop_row {
             delete_message(world, *id);
         } else {
@@ -192,12 +175,9 @@ fn handle_delete_post(world: &mut World, client_id: u32, body: &[u8], received: 
         player,
         server_packets::ex_change_post_state(received, &deleted, data::model::mail::STATE_DELETED),
     );
-    // No `ExUnReadMailCount`: Java sends it only at login and arrival.
 }
 
-/// The attachment rows as `writeItem(Item)` shows them: the attachments
-/// belong to the sender (`Mail(_senderId, …)`), so the visual id is the one
-/// the sender answers while online.
+/// The attachments belong to the sender, so their looks follow the sender.
 fn sender_visuals<'a>(
     world: &World,
     sender: i32,

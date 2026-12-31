@@ -1,13 +1,3 @@
-//! The Seed of Destruction's fortress (instance 110) — port of
-//! `dist/game/data/scripts/ai/bosses/Tiat/Stage1.java`: a command channel
-//! takes the square, the obelisk, the three devices and the throne's two, and
-//! then Tiat. Who stands where is in `SeedOfDestruction.xml` beside it.
-//!
-//! F235. The four traps that call the garrison never went off, having no skill
-//! to reach anyone with. A spawn device went on sending monsters after it was
-//! destroyed, until its wreck was gone; and those it sent turned back when
-//! they had come to the door.
-
 use crate::game_loop::npc::minions::{self, MinionOf};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::others::energy_seeds;
@@ -25,7 +15,6 @@ const GUARDS: usize = 5;
 const TIAT_VIDEO_NPC: i32 = 29169;
 
 const TEMPLATE: i32 = 110;
-/// The seed once it is open to all, and the fortress's middle.
 const OPEN_SEED: (i32, i32, i32) = (-245_800, 220_488, -12_112);
 const CENTER: (i32, i32, i32) = (-245_802, 220_528, -12_104);
 const TO_TIAT: (i32, i32, i32) = (-250_403, 207_273, -11_952);
@@ -79,7 +68,6 @@ fn shout(ctx: &mut QuestCtx, world: i32, line: i32) {
     ctx.instance_screen_message_npc_string(world, line, MIDDLE_CENTER, 1000, false, &[]);
 }
 
-/// `spawnState`: the next status, and what comes with leaving the last one.
 fn next_stage(ctx: &mut QuestCtx, world: i32) {
     let left = ctx.instance_status(world);
     ctx.set_instance_status(world, left + 1);
@@ -118,7 +106,6 @@ fn next_stage(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// `spawnFlaggedNPCs`.
 fn call(ctx: &mut QuestCtx, world: i32, flag: i32) {
     let data = ctx.world.data.clone();
     let data = &data.seed_of_destruction;
@@ -137,8 +124,6 @@ fn call(ctx: &mut QuestCtx, world: i32, flag: i32) {
                 let Some(zone) = data.zones.get(&zone) else {
                     continue;
                 };
-                // `PolygonTerritory` (every Stage1 zone is a polygon of
-                // points), then `GeoEngine.getHeight` at the rolled height.
                 let data::spawn_data::ZoneForm::NPoly { xs, ys } = &zone.form else {
                     continue;
                 };
@@ -197,7 +182,6 @@ fn place(ctx: &mut QuestCtx, world: i32, npc_id: i32, at: (i32, i32, i32, i32), 
     }
 }
 
-/// `checkKillProgress`.
 fn all_killed(ctx: &QuestCtx, world: i32) -> bool {
     let living = ctx.instance_all_alive_npcs(world);
     !living.iter().any(|&n| ctx.npc_script_value_of(n) == 1)
@@ -209,7 +193,6 @@ fn show_movie(ctx: &mut QuestCtx, npc: i32, movie: i32) {
 }
 
 impl SeedOfDestruction {
-    /// The world the NPC is in, if it is this one.
     fn fortress(ctx: &QuestCtx) -> Option<i32> {
         let world = ctx.npc_instance();
         (ctx.instance_template(world) == TEMPLATE).then_some(world)
@@ -218,7 +201,6 @@ impl SeedOfDestruction {
 
 impl QuestScript for SeedOfDestruction {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -239,7 +221,6 @@ impl QuestScript for SeedOfDestruction {
     fn attack_npcs(&self) -> &[i32] {
         &[OBELISK, TIAT]
     }
-    /// With those the data marks `mustKill`.
     fn kill_npcs(&self) -> &[i32] {
         &[
             OBELISK,
@@ -277,14 +258,12 @@ impl QuestScript for SeedOfDestruction {
         None
     }
 
-    /// `onInstanceCreated`, with the first player in.
     fn on_instance_enter(&self, ctx: &mut QuestCtx, world: i32, _first_enter: bool) {
         if ctx.instance_param(world, READY) != 0 {
             return;
         }
         ctx.set_instance_param(world, READY, 1);
         next_stage(ctx, world);
-        // They stand open in the world.
         for door in DOORS {
             ctx.open_close_instance_door(world, door, false);
         }
@@ -316,7 +295,6 @@ impl QuestScript for SeedOfDestruction {
         };
         let (npc, status) = (ctx.npc, ctx.instance_status(world));
         if ctx.npc_id == OBELISK {
-            // The sooner it is struck, the stronger those who come.
             if matches!(status, 2 | 3) {
                 ctx.set_instance_status(world, 4);
                 call(ctx, world, if status == 2 { 3 } else { 2 });

@@ -1,6 +1,3 @@
-//! Relic Exploration (183) and the Nikola/Lorain series after it (184–191),
-//! with the Giant's alarm in Cruma Tower.
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, ti_world};
 
@@ -59,7 +56,6 @@ fn memo(world: &World, quest: &str) -> i32 {
     quest_var_int(world, PLAYER, quest, model::quest::MEMO_VAR)
 }
 
-/// Those of 183 and what follows it, for one who has just done `quest`.
 fn world_after(level: i32, quest: &str) -> (World, UnboundedReceiver<bytes::Bytes>, Npcs) {
     let (mut world, rx) = ti_world(level);
     let n = place_npcs(&mut world);
@@ -67,7 +63,6 @@ fn world_after(level: i32, quest: &str) -> (World, UnboundedReceiver<bytes::Byte
     (world, rx, n)
 }
 
-/// Lorain, then the device sets off the alarm.
 fn to_the_alarm(world: &mut World, n: &Npcs, quest: &str) -> i32 {
     talk(world, n.nikola, quest);
     event(world, n.nikola, quest, "30621-06.htm");
@@ -81,8 +76,6 @@ fn to_the_alarm(world: &mut World, n: &Npcs, quest: &str) -> i32 {
     alarms[0]
 }
 
-/// 183's "Contract" opens 184; 185 is then closed (F175). The passcode
-/// (three right answers) gives the metallograph and the certificate.
 #[test]
 fn q184_the_contract() {
     let (mut world, mut rx, n) = world_after_183(40);
@@ -109,7 +102,6 @@ fn q184_the_contract() {
     assert_eq!(item_count(&world, PLAYER, CERTIFICATE), 1);
 }
 
-/// Level 41 and the certificate, which Lorain takes.
 #[test]
 fn q186_contract_execution() {
     let (mut world, _rx, n) = world_after(41, Q184);
@@ -140,7 +132,6 @@ fn q189_contract_completion() {
     assert!(quest_completed(&world, PLAYER, Q189));
 }
 
-/// 188 without the certificate, then 191. F176: no crafted starts.
 #[test]
 fn q188_seal_removal_and_q191_vain_conclusion() {
     let (mut world, _rx, n) = world_after(42, Q184);
@@ -163,9 +154,6 @@ fn q188_seal_removal_and_q191_vain_conclusion() {
     assert!(quest_completed(&world, PLAYER, Q191));
 }
 
-/// Left alone, the alarm crushes the recorder after two minutes: 185 moves
-/// to the broken pieces and Lorain pays without the certificate, so 187 is
-/// not offered. The passcode earns it.
 #[test]
 fn q185_nikolas_cooperation() {
     let (mut world, _rx, n) = world_after_183(40);
@@ -221,7 +209,6 @@ fn q190_lost_dream() {
     assert!(quest_completed(&world, PLAYER, Q190));
 }
 
-/// A wrong passcode starts over; and only the owner can answer (F175).
 #[test]
 fn the_alarm_answers_only_its_owner() {
     const OTHER: i32 = 7402;

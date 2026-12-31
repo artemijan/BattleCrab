@@ -1,27 +1,11 @@
-//! Museum Dungeon (instance template 182) — port of
-//! `dist/game/data/scripts/instances/MuseumDungeon/`, the instance of
-//! [`crate::scripts::quests::q10542_searching_for_new_power`].
-//!
-//! Shannon sends the player in. On the first entry one of the four desks
-//! is given the Giants' book. Entering at cond 1 makes cond 2. At cond 3 the
-//! right desk hands over *The War of Gods and Giants* (cond 4) and two thieves
-//! jump the player while Toyron follows. A thief takes no damage from plain
-//! attacks: a skill takes half its HP and sets Toyron on it, as does a Spoil
-//! cast at it from close by. The last thief's death makes cond 5.
-//!
-//! Gaps against Java: a plain attack's `DamageReturn` terminate is a hit for
-//! 0 here, and the Spoil check matches the skill id only.
-
 use crate::game_loop::quests::{DamageReturn, QuestCtx, QuestScript};
 use crate::scripts::quests::q10542_searching_for_new_power as q10542;
 
-// NPCs
 const SHANNON: i32 = 32974;
 const TOYRON: i32 = 33004;
 const DESK: i32 = 33126;
 const THIEF: i32 = 23121;
 
-/// Spoil.
 const SPOIL: i32 = 254;
 
 const TEMPLATE_ID: i32 = 182;
@@ -29,7 +13,6 @@ const DAMAGE_BY_SKILL: f64 = 0.5;
 const TOP_CENTER: i32 = 2;
 const BOOK_VAR: &str = "book";
 
-// NpcStringIds
 const YOU_LL_NEVER_LEAVE_WITH_THAT_BOOK: i32 = 1_032_323;
 const FINALLY_I_THOUGHT_I_WAS_GOING_TO_DIE_WAITING: i32 = 1_032_324;
 const THIEF_SHOUT: [i32; 2] = [
@@ -47,14 +30,11 @@ const SPEAK_WITH_TOYRON_IN_ORDER_TO_RETURN_TO_SHANNON: i32 = 1_803_330;
 pub struct MuseumDungeon;
 
 impl MuseumDungeon {
-    /// `isInInstance(instance)`: the in-context NPC's instance, when it is a
-    /// museum.
     fn museum(ctx: &QuestCtx) -> Option<i32> {
         let world = ctx.npc_instance();
         (world != 0 && ctx.instance_template(world) == TEMPLATE_ID).then_some(world)
     }
 
-    /// Toyron (a `FriendlyNpc`) turns on `thief`, which he nicks for 1 HP.
     fn toyron_strikes(ctx: &mut QuestCtx, world: i32, thief: i32) {
         if let Some(toyron) = ctx.instance_npc(world, TOYRON) {
             ctx.npc_add_damage_hate(toyron, thief, 0.0, 9999.0);
@@ -66,7 +46,6 @@ impl MuseumDungeon {
 
 impl QuestScript for MuseumDungeon {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -120,8 +99,6 @@ impl QuestScript for MuseumDungeon {
                 let desk = *ctx.pick(&desks);
                 ctx.set_npc_var_int_of(desk, BOOK_VAR, 1);
             }
-            // `setCanReturnToSpawnPoint(false)`: the FriendlyNpc AI never
-            // walks home anyway.
             if let Some(t) = toyron {
                 ctx.npc_set_running(t);
             }
@@ -187,7 +164,6 @@ impl QuestScript for MuseumDungeon {
         let npc = ctx.npc;
         let world = Self::museum(ctx)?;
         if ctx.player == 0 {
-            // `onCreatureAttacked`: Toyron's blows on a marked thief.
             if ctx.npc_script_value() == 1 && attacker != 0 {
                 ctx.add_timer("THIEF_DIE", 500, npc, 0);
             }

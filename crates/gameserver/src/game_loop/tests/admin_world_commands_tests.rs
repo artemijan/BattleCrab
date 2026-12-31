@@ -1,6 +1,3 @@
-//! The admin commands about the world: teleports, doors, geodata, zones,
-//! shops, instances, the packet forge, server reports.
-
 use super::admin_player_commands_tests::{
     GM, PL, aim, gm_and_player, gm_answer, gm_cmd, gm_cmd_confirmed,
 };
@@ -9,7 +6,6 @@ use super::*;
 use network::server_packets::opcodes::NPC_HTML_MESSAGE;
 use network::server_packets::sm_ids;
 
-/// [`gm_and_player`] with the player at (5000, 5000, 0).
 fn gm_and_far_player() -> (
     World,
     db::CmdRx,
@@ -21,7 +17,6 @@ fn gm_and_far_player() -> (
     (world, db, gm, pl)
 }
 
-/// A recall was told to both sides, and the player stands at `spot`.
 #[track_caller]
 fn assert_recalled(
     world: &World,
@@ -34,7 +29,6 @@ fn assert_recalled(
     assert_eq!(pos(world, PL), spot);
 }
 
-/// `//line` is refused while the GM's target is themselves.
 #[track_caller]
 fn assert_refused_on_yourself(
     world: &mut World,
@@ -48,10 +42,6 @@ fn assert_refused_on_yourself(
     assert!(has_system_message(&drain(gm), refusal), "//{line}");
 }
 
-// --- AdminTeleport -------------------------------------------------------------
-
-/// `//teleport` reads floats and truncates; anything else is "Wrong
-/// coordinates!".
 #[test]
 fn teleport_reads_floats() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -65,8 +55,6 @@ fn teleport_reads_floats() {
     );
 }
 
-/// `//recall`: bare is silent, two names the usage line; a jailed player
-/// stays; a recall tells both sides.
 #[test]
 fn recall_messages_and_jail() {
     let (mut world, _db, mut gm, mut pl) = gm_and_far_player();
@@ -91,8 +79,6 @@ fn recall_messages_and_jail() {
     assert_recalled(&world, &mut gm, &mut pl, (1000, 1000));
 }
 
-/// An offline name is Java's `changeCharacterPosition`: a DB update, then
-/// one of its two lines.
 #[test]
 fn recall_of_an_offline_character_moves_the_stored_position() {
     let (mut world, mut db_rx, mut gm, _pl) = gm_and_far_player();
@@ -134,9 +120,6 @@ fn recall_of_an_offline_character_moves_the_stored_position() {
     );
 }
 
-/// `//teleport_to_character` (Java `teleportToCharacter`): no player targeted
-/// is `INVALID_TARGET`, yourself `YOU_CANNOT_USE_THIS_ON_YOURSELF`, a player
-/// the jump and its line.
 #[test]
 fn teleport_to_character_guards_and_line() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -150,8 +133,6 @@ fn teleport_to_character_guards_and_line() {
     assert_eq!(pos(&world, GM), (5000, 5000));
 }
 
-/// `//go*` with an offset that does not parse is the usage line, not a 150
-/// nudge.
 #[test]
 fn go_bad_offset_is_the_usage_line() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -162,8 +143,6 @@ fn go_bad_offset_is_the_usage_line() {
     assert_eq!(at(&world, GM).1, 1000, "nobody moved");
 }
 
-/// `//sendhome`: two names is the usage line; a name not online is
-/// `THAT_PLAYER_IS_NOT_ONLINE`.
 #[test]
 fn sendhome_usage_and_offline() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -176,9 +155,6 @@ fn sendhome_usage_and_offline() {
     ));
 }
 
-/// `//teleport_character`: no coordinates is Java's line; the GM themself is
-/// refused; a player goes, with `//recall`'s lines (Java's null GM made this
-/// throw — J, fixed).
 #[test]
 fn teleport_character_moves_the_targeted_player() {
     let (mut world, _db, mut gm, mut pl) = gm_and_far_player();
@@ -195,10 +171,6 @@ fn teleport_character_moves_the_targeted_player() {
     assert_recalled(&world, &mut gm, &mut pl, (700, 800));
 }
 
-// --- AdminDoorControl / AdminGeodata / AdminDebug -----------------------------
-
-/// `//open <id>` answers nothing, even for an id that does not parse; only a
-/// missing door target is "Incorrect target.".
 #[test]
 fn door_commands_are_silent() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -212,8 +184,6 @@ fn door_commands_are_silent() {
     );
 }
 
-/// `//geo_can_move` has its own lines; `//geo_can_see` answers "Can see
-/// target.", or the client's own `CANNOT_SEE_TARGET` across a wall.
 #[test]
 fn geo_can_move_and_see_lines() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -229,7 +199,6 @@ fn geo_can_move_and_see_lines() {
         assert_eq!(gm_answer(&mut world, &mut gm, line), [answer], "//{line}");
     }
 
-    // The wall stands at x 160..176.
     set_position(&mut world, PL, (300, 100, 0));
     drain(&mut gm);
     assert_eq!(
@@ -242,7 +211,6 @@ fn geo_can_move_and_see_lines() {
     assert!(has_system_message(&out, sm_ids::CANNOT_SEE_TARGET));
 }
 
-/// `//debug` lower-cases its line and reads a value as "on" or off.
 #[test]
 fn debug_value_is_on_or_off() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -259,7 +227,6 @@ fn debug_value_is_on_or_off() {
     );
 }
 
-/// Movement debugging refuses to start while the GM is walking.
 #[test]
 fn movement_debug_refuses_while_moving() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -282,10 +249,6 @@ fn movement_debug_refuses_while_moving() {
     assert!(!crate::game_loop::admin::debug_draw::flags(&world, GM).2);
 }
 
-// --- AdminZone / AdminShop -----------------------------------------------------
-
-/// `//zone_check` serves `zone.htm` and then the region lines; the port-only
-/// `//zones` alias is gone.
 #[test]
 fn zone_check_serves_the_page_and_region_lines() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -306,8 +269,6 @@ fn zone_check_serves_the_page_and_region_lines() {
     );
 }
 
-/// `//buy` with no such list is a bare `ActionFailed`; `//multisell` without
-/// an id is Java's line.
 #[test]
 fn buy_and_multisell_failures() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -324,10 +285,6 @@ fn buy_and_multisell_failures() {
     );
 }
 
-// --- AdminInstance / AdminInstanceZone -----------------------------------------
-
-/// A bad template id is "Wrong parameters! Please try again."; teleport and
-/// destroy of an unknown instance answer nothing.
 #[test]
 fn instance_commands_follow_java() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -341,9 +298,6 @@ fn instance_commands_follow_java() {
     commons::assert_empty!(texts(&drain(&mut gm)));
 }
 
-/// `//instancezone` with a non-player target shows nothing; the clear's
-/// failures carry Java's exception text. J, fixed: an offline name says so,
-/// not the NPE's message.
 #[test]
 fn instancezone_target_and_clear_failures() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -371,10 +325,6 @@ fn instancezone_target_and_clear_failures() {
     }
 }
 
-// --- AdminPForge ---------------------------------------------------------------
-
-/// Bare `//forge_values` / `//forge_send` miss Java's arms; a value that does
-/// not parse is the usage line without "Not enough values!".
 #[test]
 fn pforge_bare_forms_and_bad_values() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();
@@ -387,7 +337,6 @@ fn pforge_bare_forms_and_bad_values() {
     );
 }
 
-/// `//zone_check`'s castle line is the GM's clan's castle residence point.
 #[test]
 fn zone_check_names_the_castle_point() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -409,9 +358,6 @@ fn zone_check_names_the_castle_point() {
     );
 }
 
-// --- AdminOnline / AdminReload / AdminQuest ------------------------------------
-
-/// `World.MAX_CONNECTED_COUNT` is a sampled peak, not the current count.
 #[test]
 fn online_reports_the_sampled_peak() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -428,8 +374,6 @@ fn online_reports_the_sampled_peak() {
     assert!(out.iter().any(|t| t == "Max connected: 7"), "{out:?}");
 }
 
-/// `ItemData.reload` leaves `EnchantItemOptionsData` alone: the tables
-/// survive `//reload item`.
 #[test]
 fn reload_item_keeps_the_enchant_options() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -448,7 +392,6 @@ fn reload_item_keeps_the_enchant_options() {
     );
 }
 
-/// `//quest_info` lists the script's live `startQuestTimer` timers.
 #[test]
 fn quest_info_lists_the_timers() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -475,8 +418,6 @@ fn quest_info_lists_the_timers() {
     );
 }
 
-/// An id `World.findObject` cannot find is Java's NPE, nothing said. J,
-/// fixed: it is answered as an ownerless item.
 #[test]
 fn delete_item_of_an_unknown_id_has_no_owner() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -486,8 +427,6 @@ fn delete_item_of_an_unknown_id_has_no_owner() {
     );
 }
 
-/// Coordinates off the map get each command's usual answer to bad ones, and
-/// nobody moves.
 #[test]
 fn teleports_off_the_map_are_refused() {
     let (mut world, _db, mut gm, _pl) = gm_and_far_player();

@@ -1,6 +1,3 @@
-//! Rush skills (`SkillOperateType.isFlyType()`): the cast gates that only they
-//! carry and the slide `SkillCaster.handleSkillFly` performs at launch.
-
 use super::*;
 use data::model::components::combat::Immobilized;
 use data::model::skill::effects::FlyTiming;
@@ -9,8 +6,6 @@ use data::model::skill::target::SkillFly;
 
 const RUSH: i32 = 99_001;
 
-/// A `DA1`-shaped rush: instant damage, 600 cast range, no cast-time scaling
-/// worth caring about (the tests run the scheduler well past the launch).
 fn rush(target_type: TargetType) -> Skill {
     Skill {
         id: RUSH,
@@ -41,8 +36,6 @@ fn opcode_index(pkts: &[Vec<u8>], opcode: u8) -> Option<usize> {
     pkts.iter().position(|p| p[0] == opcode)
 }
 
-/// The launch slides the caster onto the target and tells everyone with a
-/// `FlyToLocation` that goes out *before* `MagicSkillLaunched`.
 #[test]
 fn rush_slides_the_caster_onto_its_target_at_launch() {
     let (mut world, ..) = cast_test_world();
@@ -72,7 +65,6 @@ fn rush_slides_the_caster_onto_its_target_at_launch() {
         let launched = opcode_index(&pkts, server_packets::opcodes::MAGIC_SKILL_LAUNCHED)
             .expect("MagicSkillLaunched");
         assert!(fly < launched, "the fly is sent before the launch flourish");
-        // object id, destination, origin, then `FlyType.CHARGE`.
         let ints = i32s(&pkts[fly][1..]);
         assert_eq!(ints[0], 3001);
         assert_eq!((ints[1], ints[2]), (300, 0));
@@ -81,15 +73,12 @@ fn rush_slides_the_caster_onto_its_target_at_launch() {
     }
 }
 
-/// `handleSkillFly` lands on `GeoEngine.getValidLocation`, not on the raw
-/// target point: an `ENEMY_ONLY` rush has no walkability gate of its own, so a
-/// target seen over a fence is a legal cast that stops short of the fence.
 #[test]
 fn rush_stops_at_the_last_walkable_point() {
     let (mut world, ..) = cast_test_world();
     install_fence_region(&mut world);
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 8, 8);
-    let _b_rx = ingame_caster(&mut world, 2, 3002, 328, 8); // across the fence
+    let _b_rx = ingame_caster(&mut world, 2, 3002, 328, 8);
     learn_skill(&mut world, 3001, &rush(TargetType::Enemy));
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut a_rx);
@@ -110,8 +99,6 @@ fn rush_stops_at_the_last_walkable_point() {
     assert_eq!(y, 8);
 }
 
-/// `Target.java`'s rush gate: a `TARGET` rush refuses outright when the
-/// straight line is not walkable — SM 2187, and no cast.
 #[test]
 fn target_rush_is_refused_where_it_cannot_charge() {
     let (mut world, ..) = cast_test_world();
@@ -135,9 +122,6 @@ fn target_rush_is_refused_where_it_cannot_charge() {
     assert_eq!(pos(&world, 3001), (8, 8));
 }
 
-/// `checkUseConditions`: `skill.isFlyType() && caster.isMovementDisabled()` —
-/// a pinned caster gets a bare `ActionFailed`, while an ordinary skill is still
-/// castable from the same spot.
 #[test]
 fn rooted_caster_cannot_rush() {
     let (mut world, ..) = cast_test_world();
@@ -153,8 +137,6 @@ fn rooted_caster_cannot_rush() {
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::ACTION_FAIL
     );
-    // `Creature.doCast`'s own ActionFailed for the failed `castSkill`, and no
-    // system message.
     assert_eq!(
         std::iter::from_fn(|| a_rx.try_recv().ok())
             .map(|p| p[0])
@@ -167,9 +149,6 @@ fn rooted_caster_cannot_rush() {
     assert_cast_starts(&mut world, 1177, true, "rooted blocks only the fly type");
 }
 
-/// A self-targeted rush (`creature == target`) goes `castRange` straight ahead
-/// along the caster's heading; `DA3` goes the same way back, sent as
-/// `FlyType.WARP_BACK` rather than a charge.
 #[test]
 fn a_self_targeted_rush_goes_cast_range_along_the_heading() {
     for (fly, x, fly_type) in [
@@ -184,7 +163,7 @@ fn a_self_targeted_rush_goes_cast_range_along_the_heading() {
         dash.effect_point = 0;
         dash.effects = Vec::new();
         learn_skill(&mut world, 3001, &dash);
-        world.position_mut(3001).heading = 0; // due east
+        world.position_mut(3001).heading = 0;
         drain(&mut a_rx);
 
         handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(RUSH, false));
@@ -201,8 +180,6 @@ fn a_self_targeted_rush_goes_cast_range_along_the_heading() {
     }
 }
 
-/// `DA4`/`DA5`: beside the target, the two collision radii off its centre —
-/// 270° and 90° round from the *target's* heading, on opposite flanks.
 #[test]
 fn sidesteps_land_on_the_targets_flanks() {
     for (fly, sign) in [(SkillFly::TargetLeft, 1), (SkillFly::TargetRight, -1)] {
@@ -213,8 +190,6 @@ fn sidesteps_land_on_the_targets_flanks() {
         step.fly = Some(fly);
         learn_skill(&mut world, 3001, &step);
         world.position_mut(3002).heading = 0;
-        // The fixture's players are points; give them the radii the landing
-        // distance is made of.
         for (oid, radius) in [(3001, 9.0), (3002, 12.0)] {
             world.objects.add_components(
                 &oid,
@@ -235,17 +210,13 @@ fn sidesteps_land_on_the_targets_flanks() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// `KnockBack` and `Blink` — effects that move the *effected* creature
-// ---------------------------------------------------------------------------
-
 use crate::game_loop::skills::effects::apply_skill_effects;
 use data::enums::FlyType;
 
 const SHOVE: i32 = 99_010;
 
-/// An instant push. `magicLevel 10` puts `calcProbability(100, …)` past any
-/// roll against the fixture's level-5 targets.
+/// `magicLevel 10` puts the push past any land roll against the level-5
+/// targets.
 fn shove(distance: i32) -> Skill {
     Skill {
         id: SHOVE,
@@ -262,7 +233,6 @@ fn shove(distance: i32) -> Skill {
     }
 }
 
-/// A knock-down: the same push riding a continuous debuff.
 fn knock_down(id: i32, abnormal_type: &str) -> Skill {
     Skill {
         id,
@@ -283,10 +253,6 @@ fn knock_down(id: i32, abnormal_type: &str) -> Skill {
     }
 }
 
-/// The instant push throws the victim `distance` directly away from the
-/// effector and confirms the landing with a `ValidateLocation`. Salvation's
-/// `FlyToLocation` ends with the fly speed, delay and animation speed; a
-/// `KnockBack` sends its own.
 #[test]
 fn knock_back_pushes_the_victim_away_from_the_effector() {
     let (mut world, ..) = cast_test_world();
@@ -316,8 +282,6 @@ fn knock_back_pushes_the_victim_away_from_the_effector() {
     assert!(at < validate);
 }
 
-/// `effected.isNpc() && !effected.isAttackable()`: a town NPC is neither
-/// pushed nor pulled, while a monster beside it is.
 #[test]
 fn a_town_npc_is_neither_pushed_nor_pulled() {
     for (label, skill, from, to) in [("push", shove(50), 100, 150), ("pull", pull(), 300, 0)] {
@@ -333,17 +297,12 @@ fn a_town_npc_is_neither_pushed_nor_pulled() {
     }
 }
 
-/// The knock-down form moves the victim when its debuff lands, holds them in
-/// `BLOCK_ACTIONS`, and turns them to face the effector. A second knock-down
-/// landing while they are still down does not throw them again.
 #[test]
 fn knock_down_floors_the_victim_once() {
     let (mut world, ..) = cast_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
 
-    // The "already down" check reads the live buff's skill row, so both
-    // skills have to be in the table, as a real one always is.
     for (id, abnormal) in [(99_011, "KNOCKDOWN"), (99_012, "KNOCKDOWN2")] {
         world
             .data
@@ -359,7 +318,7 @@ fn knock_down_floors_the_victim_once() {
     ));
     assert_eq!(
         world.position(3002).heading,
-        32767, // 180° × 182.044444444, truncated
+        32767, // 180 degrees * 182.044444444, truncated.
         "facing west, back toward the effector"
     );
 
@@ -386,8 +345,6 @@ fn blink_skill(angle: i32) -> Skill {
     }
 }
 
-/// `Blink`: `range` along `angle` from the creature's own heading — 180 is
-/// straight ahead and 0 straight back.
 #[test]
 fn blink_warps_along_its_angle_from_the_heading() {
     for (angle, x) in [(180, 200), (0, -200)] {
@@ -400,7 +357,6 @@ fn blink_warps_along_its_angle_from_the_heading() {
     }
 }
 
-/// `Blink.canStart`: `!effected.cannotEscape()`.
 #[test]
 fn blink_is_refused_under_an_escape_block() {
     let (mut world, ..) = cast_test_world();
@@ -422,8 +378,6 @@ fn blink_is_refused_under_an_escape_block() {
     assert_eq!(pos(&world, 3001), (0, 0));
 }
 
-/// An instant push holds its victim for `max(300, delay + animationSpeed +
-/// 200)` ms; a second push inside that does not move them.
 #[test]
 fn a_second_push_waits_for_the_first_to_unlock() {
     let (mut world, ..) = cast_test_world();
@@ -439,7 +393,6 @@ fn a_second_push_waits_for_the_first_to_unlock() {
     assert_eq!(pos(&world, 3002), (200, 0));
 }
 
-/// An invulnerable creature is not thrown.
 #[test]
 fn knock_back_spares_the_invulnerable() {
     let (mut world, ..) = cast_test_world();
@@ -456,7 +409,6 @@ fn knock_back_spares_the_invulnerable() {
     assert_eq!(pos(&world, 3002), (100, 0));
 }
 
-/// An instant pull, `magicLevel 10` like [`shove`].
 fn pull() -> Skill {
     Skill {
         id: SHOVE,
@@ -475,9 +427,6 @@ fn pull() -> Skill {
     }
 }
 
-/// `PullBack` lands the victim on the effector, 20 above it, with a timed
-/// `FlyToLocation` everyone sees and a `ValidateLocation` only the others
-/// get.
 #[test]
 fn pull_back_drags_the_victim_to_the_effector() {
     let (mut world, ..) = cast_test_world();

@@ -1,7 +1,3 @@
-//! `ai/areas/PlainsOfDion` — the Delu Lizardmen near Floran duel among
-//! themselves; interrupt one and it calls every idle clansman in help range
-//! onto you, with the appropriate indignation.
-
 use crate::game_loop::npc::ai;
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -9,27 +5,12 @@ use crate::game_loop::space::position::maybe_position;
 use commons::number::ToNumber;
 use data::model::components::combat::AttackState;
 
-const DELU_LIZARDMEN: [i32; 3] = [
-    21104, // Delu Lizardman Supplier
-    21105, // Delu Lizardman Special Agent
-    21107, // Delu Lizardman Commander
-];
+const DELU_LIZARDMEN: [i32; 3] = [21104, 21105, 21107];
 
-/// `MONSTERS_MSG` — indices 0/1 carry the attacker's name as `$s1`.
-const MONSTERS_MSG: [i32; 5] = [
-    1_000_288, // $s1! How dare you interrupt our fight! Hey guys, help!
-    1_000_388, // $s1! Hey! We're having a duel here!
-    1_000_389, // The duel is over! Attack!
-    1_000_390, // Foul! Kill the coward!
-    1_000_391, // How dare you interrupt a sacred duel! ...
-];
+/// Lines 0 and 1 carry the attacker's name as `$s1`.
+const MONSTERS_MSG: [i32; 5] = [1_000_288, 1_000_388, 1_000_389, 1_000_390, 1_000_391];
 
-/// `MONSTERS_ASSIST_MSG`.
-const ASSIST_MSG: [i32; 3] = [
-    1_000_392, // Die, you coward!
-    1_000_394, // Kill the coward!
-    99702,     // What are you looking at?
-];
+const ASSIST_MSG: [i32; 3] = [1_000_392, 1_000_394, 99702];
 
 pub struct PlainsOfDion;
 
@@ -78,9 +59,6 @@ impl QuestScript for PlainsOfDion {
         let Some(origin) = maybe_position(ctx.world, ctx.npc) else {
             return;
         };
-        // `forEachVisibleObjectInRange(npc, Monster, clanHelpRange)` (3D, its
-        // instance): every Delu there not mid-swing (`isAttackingNow`), alive
-        // and in line of sight joins in.
         let now = ctx.world.tick;
         let helpers: Vec<i32> = ctx
             .visible_npcs(ctx.npc, Some(help_range))

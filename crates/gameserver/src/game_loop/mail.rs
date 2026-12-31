@@ -1,10 +1,5 @@
-//! Mail / post (G30) — port of Java's `RequestPostItemList` (ex 0x62),
-//! `RequestReceivedPostList` (ex 0x64) and `RequestSentPostList` (ex 0x69)
-//! against `MailManager`, plus the boot load and the write-through persistence
-//! every mutation goes through.
-//!
 //! Both parties to a message may be offline, so nothing here is memory-first:
-//! each change is followed by its `DbCommand` (the clan-warehouse discipline).
+//! every change is followed by its `DbCommand`.
 
 use crate::game_loop::helpers::{player_and_fields, send_sm_to_player as send_sm, send_to_player};
 use crate::game_loop::items::item_lock;
@@ -35,12 +30,7 @@ pub(crate) use store::{
     char_id_by_name, char_name_by_id, delete_message, on_character_created, on_character_deleted,
     on_loaded, persist_attachments, persist_flags, persist_message,
 };
-// ---------------------------------------------------------------------------
-// Small helpers
-// ---------------------------------------------------------------------------
 
-/// The player and what their mail packet names, a message or a contact; `None`
-/// with mail switched off.
 pub(crate) fn mail_request<T: ReadField>(
     world: &World,
     client_id: u32,
@@ -52,8 +42,6 @@ pub(crate) fn mail_request<T: ReadField>(
     player_and_fields(world, client_id, body)
 }
 
-/// Whether the message exists and `side` of it, its sender or its receiver, is
-/// `player`. Reaching for somebody else's is punished as `attempt`.
 fn owns_message(
     world: &mut World,
     player: i32,
@@ -74,12 +62,6 @@ fn owns_message(
     owner == player
 }
 
-/// Java's `if (!player.isInsideZone(ZoneId.PEACE)) { sendPacket(CANT_SEND_MAIL
-/// _WITH_ATTACHMENTS_OUTSIDE_PEACE_ZONE); return; }` — the gate in front of
-/// every attachment-bearing mail operation, so a besieged player can neither
-/// stash loot into the post nor pull it back out mid-fight.
-///
-/// `true` means the caller should stop.
 fn refuse_attachments_outside_peace_zone(world: &World, player: i32) -> bool {
     if in_peace_zone(world, player) {
         return false;
@@ -97,8 +79,8 @@ fn now_seconds() -> i32 {
     (commons::util::now_millis() / 1000).to_i32()
 }
 
-/// Refresh the unread badge. Java sends it only at login (`EnterWorld`) and on
-/// arrival (`MailManager.sendMessage`); reading, deleting and expiry do not.
+/// Sent only at login and on arrival; reading, deleting and expiry do not
+/// refresh it.
 pub(crate) fn send_unread_count(world: &World, object_id: i32) {
     let count = world.mail.unread_count(object_id);
     send_to_player(
@@ -108,13 +90,8 @@ pub(crate) fn send_unread_count(world: &World, object_id: i32) {
     );
 }
 
-/// Java `EnterWorld`: the unread count and the silent "you have mail" notice.
-///
-/// **Both are gated on actually having unread mail** (Java's two
-/// `hasUnreadPost(player)` checks). `ExNoticePostArrived` is what lights the
-/// client's mail indicator, and the client keeps it lit until the player opens
-/// a message — so sending it unconditionally leaves every mail-less character
-/// with an indicator over an empty mailbox.
+/// Send only when there is unread mail: the client keeps the indicator lit
+/// until a message is opened.
 pub(crate) fn on_enter_world(world: &World, object_id: i32) {
     if world.mail.unread_count(object_id) == 0 {
         return;
@@ -129,8 +106,7 @@ pub(crate) fn on_enter_world(world: &World, object_id: i32) {
     }
 }
 
-/// Resolve the attachment container of a message into packet-ready pairs.
-#[allow(dead_code)] // consumed by the read/attachment flows (slices 4-5)
+#[allow(dead_code)]
 pub(crate) fn attachment_views(
     world: &World,
     message_id: i32,
@@ -167,11 +143,6 @@ fn list_views(world: &World, rows: Vec<MailListRow>) -> Vec<MailListView> {
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// ex 0x64 RequestReceivedPostList / ex 0x69 RequestSentPostList
-// ---------------------------------------------------------------------------
-
-/// `RequestReceivedPostList`, or `RequestSentPostList` when `sent`.
 pub(crate) fn handle_post_list(world: &mut World, client_id: u32, sent: bool) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -189,10 +160,6 @@ pub(crate) fn handle_post_list(world: &mut World, client_id: u32, sent: bool) {
     send_to_player(world, player, packet);
 }
 
-// ---------------------------------------------------------------------------
-// ex 0x62 RequestPostItemList — what the compose window may attach
-// ---------------------------------------------------------------------------
-
 pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -203,8 +170,6 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
     if refuse_attachments_outside_peace_zone(world, player) {
         return;
     }
-    // Java `PlayerInventory.getAvailableItems(allowAdena=true,
-    // allowNonTradeable=false)`: `Item.isAvailable` over the unequipped items.
     let items = item_lock::available_items(world, player, false);
     let rows = crate::game_loop::items::conditions::owner_rows(
         world,
@@ -217,11 +182,6 @@ pub(crate) fn handle_post_item_list(world: &mut World, client_id: u32) {
     }
 }
 
-/// Java `MailManager.sendMessage` of a system letter carrying one item
-/// (`new Message(receiver, subject, body, type)`, `createAttachments()`,
-/// `addItem`): stored at once, and an online receiver gets the chime and the
-/// unread count; an offline one finds it at login. The birthday gift and the
-/// Mentor Guide's letters.
 pub(crate) fn send_system_mail(
     world: &mut World,
     char_id: i32,
@@ -247,7 +207,6 @@ pub(crate) fn send_system_mail(
         return false;
     };
     let catalog = &world.data.item_data;
-    // A new `Item`: `_mana = template.getDuration()` (-1 unless a shadow item).
     let mana = catalog.get(item_id).map_or(-1, |t| t.duration);
     world
         .mail
@@ -259,10 +218,6 @@ pub(crate) fn send_system_mail(
     true
 }
 
-/// Java `MailManager.sendMessage` for a message already in `world.mail`:
-/// store it and its attachments, arm its expiry, and give an online receiver
-/// the chime and the unread count. An offline one finds the mail waiting at
-/// login, which [`on_enter_world`] sends then.
 pub(crate) fn deliver(world: &mut World, message_id: i32) {
     let Some(receiver) = world.mail.get(message_id).map(|m| m.receiver_id) else {
         return;

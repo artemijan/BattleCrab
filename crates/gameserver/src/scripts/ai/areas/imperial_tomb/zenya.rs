@@ -1,6 +1,3 @@
-//! Zenya — port of `ai/areas/ImperialTomb/Zenya`: sends level 80 players
-//! into the Imperial Tomb.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ZENYA: i32 = 32140;

@@ -1,20 +1,13 @@
-//! Soulshots and spiritshots: charging, the grade refusal, the damage they
-//! double, and the auto-shot toggle.
-
 use super::*;
 use data::item_data::kinds::{CrystalType, ItemHandler};
 use data::model::ShotType;
 
-/// A standing 1,000,000-HP target (npc 40001) at x 40, with combat stats.
 fn spawn_dummy(world: &mut World) -> i32 {
     let npc_oid = NPC_OID + 9;
     spawn_monster(world, npc_oid, 40, 0, 1_000_000);
     npc_oid
 }
 
-/// Using a soulshot with a matching-grade weapon charges the shot, consumes
-/// `weapon.soulShotCount` from the stack, and plays the shot's `<skills>`
-/// visual (`SoulShots.useItem`). One of another grade is refused and kept.
 #[test]
 fn a_soulshot_of_the_weapons_grade_charges_it() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -62,14 +55,10 @@ fn a_soulshot_of_the_weapons_grade_charges_it() {
     );
 }
 
-/// A charged soulshot is spent on the next non-miss melee swing, doubles its
-/// damage, and sets the `SHOT_USED` flag (`generateHit`).
 #[test]
 fn soulshot_consumed_on_hit_doubles_melee_damage() {
-    // A non-miss swing consumes five rolls in order: miss(1000), shield-rate(100),
-    // shield-perfect(100), crit(100), random-damage(2r+1). Force them so both
-    // swings are identical: hit, no shield (the NPC has none anyway), no crit,
-    // and rand roll 10 → `rand_roll = 10 - 10 = 0` → random multiplier 1.0.
+    // A non-miss swing consumes five rolls in order: miss (1000), shield rate
+    // (100), perfect shield (100), crit (100), random damage (2r+1).
     const SWING_ROLLS: [i32; 5] = [0, 0, 0, 99, 10];
     fn attack_damage_and_flags(packets: &[Vec<u8>]) -> (i32, i32) {
         let atk = packets
@@ -87,22 +76,17 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     let npc_oid = spawn_dummy(&mut world);
     drain(&mut a_rx);
 
-    // Control swing (no shot): plain hit, no crit.
     world.force_rolls(SWING_ROLLS);
     combat::do_auto_attack(&mut world, 3001, npc_oid);
     let (base_dmg, base_flags) = attack_damage_and_flags(&drain(&mut a_rx));
     assert_eq!(base_flags & 0x08, 0, "no soulshot flag without a charge");
 
-    // Charged swing: identical rolls → ×(2 + SHOTS_BONUS/100), 2.01 with an
-    // unenchanted weapon, flag set, shot spent.
     world.player_mut(3001).charge_shot(ShotType::Soulshots);
     world.force_rolls(SWING_ROLLS);
     combat::do_auto_attack(&mut world, 3001, npc_oid);
     let (ss_dmg, ss_flags) = attack_damage_and_flags(&drain(&mut a_rx));
 
-    // Both are rounded to `int` on the wire, so each carries up to half a
-    // point of error: the charged swing is within `0.5·2.01 + 0.5` of
-    // `base·2.01`.
+    // Both are rounded to `int` on the wire, so each is up to half a point off.
     assert!(
         (f64::from(ss_dmg) - f64::from(base_dmg) * 2.01).abs() <= 1.505,
         "soulshot is ×2.01 ({ss_dmg} vs {base_dmg})"
@@ -114,9 +98,6 @@ fn soulshot_consumed_on_hit_doubles_melee_damage() {
     );
 }
 
-/// The damage of two casts of `skill` by 3001, the first with nothing charged,
-/// the second with `shot`. Both take the same `rolls`, and `npc_oid` is healed
-/// between them.
 fn damage_bare_and_charged(
     world: &mut World,
     npc_oid: i32,
@@ -134,28 +115,22 @@ fn damage_bare_and_charged(
     world.vitals_mut(npc_oid).cur_hp = start_hp;
     world.player_mut(3001).charge_shot(shot);
     let charged = cast(world);
-    // The charge is spent once the cast has gone over all its targets.
     effects::shots::uncharge_cast_shot(world, 3001, skill);
     (bare, charged)
 }
 
-/// A charged spiritshot doubles a magic attack's damage and is spent
-/// (`calcMagicDam` `sps` bonus + `Skill` uncharge).
 #[test]
 fn spiritshot_doubles_magic_damage_and_is_consumed() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // A nuke now carries Java's ±10 % `randomMod`; this test compares two
-    // casts, so the spread is switched off rather than averaged out.
     zero_random_damage(&mut world, 3001);
     let npc_oid = spawn_dummy(&mut world);
     let skill = skill_by_id(&world, 1177, 1).expect("Wind Strike");
     assert_eq!(skill.magic_type, 1, "test skill must be magic");
     drain(&mut a_rx);
 
-    // Non-crit. The trailing 0 pins the `MagicFailures` success roll — unforced
-    // it resists ~3 % of the time against this mob, and the halved damage reads
-    // as "the shot did nothing".
+    // The trailing 0 pins the `MagicFailures` roll; unforced it resists about
+    // 3% of the time and halves the damage.
     let rolls = [999_999, 0];
     let (base, ss) =
         damage_bare_and_charged(&mut world, npc_oid, &skill, ShotType::Spiritshots, &rolls);
@@ -171,9 +146,6 @@ fn spiritshot_doubles_magic_damage_and_is_consumed() {
     );
 }
 
-/// A `PhysicalAttack` skill (Power Strike 3) deals damage end-to-end — the
-/// regression guard for the whole family of physical skills that used to cast
-/// but no-op — and a charged soulshot doubles it and is spent.
 #[test]
 fn physical_skill_damages_monster_and_soulshot_doubles() {
     use data::model::components::stats::CombatStats;
@@ -183,8 +155,6 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
     let npc_oid = spawn_dummy(&mut world);
     let skill = skill_by_id(&world, 3, 1).expect("Power Strike");
     assert_eq!(skill.magic_type, 0, "test skill must be physical");
-    // Zero the weapon random-damage spread so only the crit roll is consumed
-    // and the damage is deterministic.
     world
         .objects
         .get_component_mut::<CombatStats>(&3001)
@@ -192,15 +162,8 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
         .random_dmg = 0;
     drain(&mut a_rx);
 
-    // **Four** forced high rolls per cast, in the order the path draws them:
-    // the unconditional top-of-cast magic-crit roll (unused for a physical
-    // skill), the two `calcShldUse` rolls, then the physical-skill crit roll.
-    // All fail, so damage is the non-crit, unblocked base.
-    //
-    // The shield pair arrived with the G20 shield slice and silently shifted
-    // this queue: with only two values forced, the crit roll fell through to
-    // the real RNG and the two casts could disagree — the test then failed
-    // about two full-suite runs in three while still passing in isolation.
+    // Four rolls per cast, in order: magic crit (drawn even for a physical
+    // skill), two shield rolls, skill crit.
     let rolls = [999_999; 4];
     let (base, ss) =
         damage_bare_and_charged(&mut world, npc_oid, &skill, ShotType::Soulshots, &rolls);
@@ -219,9 +182,6 @@ fn physical_skill_damages_monster_and_soulshot_doubles() {
     );
 }
 
-/// Toggling auto-use (`RequestAutoSoulShot`) with a matching weapon activates
-/// the shot: `ExAutoSoulShot` ack, the auto-set records the item, and it's
-/// charged immediately; a following attack keeps it topped up.
 #[test]
 fn auto_soulshot_toggle_activates_and_recharges() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -237,7 +197,6 @@ fn auto_soulshot_toggle_activates_and_recharges() {
     inventory::add_inventory_item(&mut world, 3001, 1463, 10);
     drain(&mut a_rx);
 
-    // itemId=1463, enable=1, type=0.
     let mut body = Vec::new();
     body.extend_from_slice(&1463i32.to_le_bytes());
     body.extend_from_slice(&1i32.to_le_bytes());
@@ -260,16 +219,12 @@ fn auto_soulshot_toggle_activates_and_recharges() {
         "ExAutoSoulShot ack sent"
     );
 
-    // The charge is spent on a hit, and the next attack auto-recharges it.
     let npc_oid = spawn_dummy(&mut world);
     drain(&mut a_rx);
 
-    // Swing 1 spends the activation charge (no item, just the flag).
     world.force_rolls([0, 99, 10]);
     combat::do_auto_attack(&mut world, 3001, npc_oid);
     drain(&mut a_rx);
-    // Swing 2 finds no charge, auto-recharges (spends an item), then spends it:
-    // the `SHOT_USED` flag on this swing proves the recharge fed it.
     world.force_rolls([0, 99, 10]);
     combat::do_auto_attack(&mut world, 3001, npc_oid);
     let atk = drain(&mut a_rx)
@@ -288,12 +243,8 @@ fn auto_soulshot_toggle_activates_and_recharges() {
     );
 }
 
-/// `SoulShots.useItem`: a weapon with `reduced_soulshot` spends its lesser
-/// count when the roll is under the chance, and a ruby worn in the brooch
-/// replaces the shot's own animation with the jewel's and adds to the shots.
 #[test]
 fn a_reduced_soulshot_weapon_and_a_ruby() {
-    // Ruby Lv. 3 and its animation; the test weapon stands in for the worn jewel.
     const RUBY_LV3: i32 = 38857;
     const RUBY_LV3_SKILL: i32 = 17815;
 
@@ -315,7 +266,7 @@ fn a_reduced_soulshot_weapon_and_a_ruby() {
     let shots_left = |world: &World| world.bag(3001).count_of(1463);
     drain(&mut a_rx);
 
-    world.force_roll(58); // under 59: the lesser count
+    world.force_roll(58);
     items::use_equipable_item(&mut world, 1, 3001, shot_oid);
     assert_eq!(shots_left(&world), 13, "7 spent, not 8");
     let visuals: Vec<i32> = drain(&mut a_rx)
@@ -324,14 +275,13 @@ fn a_reduced_soulshot_weapon_and_a_ruby() {
         .map(|p| i32::from_le_bytes(p[13..17].try_into().unwrap()))
         .collect();
     assert_eq!(visuals, vec![RUBY_LV3_SKILL], "the ruby's, not the shot's");
-    // `ShotsBonusFinalizer`: a fighter's ruby adds its 0.075 to the shots.
     let bonus = world
         .comp::<data::model::components::stats::CombatStats>(3001)
         .shots_bonus();
     assert!((bonus - 1.075).abs() < 1e-9, "shots bonus {bonus}");
 
     world.player_mut(3001).uncharge_shot(ShotType::Soulshots);
-    world.force_roll(59); // not under: the usual count
+    world.force_roll(59);
     items::use_equipable_item(&mut world, 1, 3001, shot_oid);
     assert_eq!(shots_left(&world), 5, "8 spent");
 }

@@ -1,12 +1,6 @@
-//! Inventory packets: using, dropping and destroying an item, the order
-//! the client wants it listed in, augmentation and multisell.
-
 use commons::network::PacketReader;
 use commons::number::ToNumber;
 
-/// Port of `clientpackets/UseItem` (`cdc`): the target item's object id, plus
-/// a ctrl-pressed flag (used for split-stack prompts — not needed while gear
-/// is the only thing `UseItem` acts on).
 pub struct UseItem {
     pub object_id: i32,
     pub ctrl_pressed: bool,
@@ -25,11 +19,8 @@ impl UseItem {
     }
 }
 
-/// Port of `clientpackets/RequestSaveInventoryOrder` (`d[dd]`): the client's
-/// custom inventory arrangement — one `(object_id, order)` pair per grid slot.
-/// `order` is the slot index the client wants that item stored at (`items.
-/// loc_data` for `INVENTORY`-located items). Java caps the count at `LIMIT`
-/// (125) and silently drops the overflow.
+/// `order` is the slot the client wants the item stored at (`items.loc_data`).
+/// Entries over `LIMIT` are silently dropped.
 pub struct RequestSaveInventoryOrder {
     pub order: Vec<(i32, i32)>,
 }
@@ -52,8 +43,6 @@ impl RequestSaveInventoryOrder {
     }
 }
 
-/// Port of `clientpackets/RequestDestroyItem` (`dq`): the inventory item object
-/// id and the count to destroy.
 pub struct RequestDestroyItem {
     pub object_id: i32,
     pub count: i64,
@@ -67,25 +56,13 @@ impl RequestDestroyItem {
     }
 }
 
-/// An item and how many of it: the object id and the count (`dq`).
 pub(super) fn read_item_line(r: &mut PacketReader) -> Option<(i32, i64)> {
     Some((r.read_i32()?, r.read_i64()?))
 }
 
-/// Read `count` `(object id, count)` pairs — the item-list body every
-/// item-moving request carries (warehouse deposit and withdraw, freight, mail
-/// attachments).
-///
-/// A malformed line rejects the **whole** packet rather than being skipped, as
-/// Java does. That is the part worth stating: taking the valid prefix of a
-/// tampered list is how a client talks the server into a partial warehouse
-/// transfer, and a partial transfer is a duplication bug.
-///
-/// The per-request cap on `count` stays at the call site — 500 for a warehouse
-/// list, `MAX_ATTACHMENTS * 4` for mail — because those are different limits
-/// with different system messages behind them. The preallocation is clamped
-/// regardless, so a caller that forgets to check cannot turn a four-byte header
-/// into a large allocation.
+/// A malformed line rejects the whole packet: taking the valid prefix of a
+/// tampered list allows a partial transfer, which duplicates items. Callers
+/// apply their own cap on `count`.
 pub fn read_item_lines(r: &mut PacketReader, count: i32) -> Option<Vec<(i32, i64)>> {
     let mut items = Vec::with_capacity(count.min(512).to_usize());
     for _ in 0..count {
@@ -98,25 +75,9 @@ pub fn read_item_lines(r: &mut PacketReader, count: i32) -> Option<Vec<(i32, i64
     Some(items)
 }
 
-/// Port of Java's `AbstractRefinePacket` body (`dddq`) — the four fields every
-/// augment-window request carries: the weapon being augmented, the life stone,
-/// the gemstone offered as the fee, and how many.
-///
-/// `RequestRefine` and `RequestConfirmGemStone` send exactly this and nothing
-/// else, which is why Java gives them a shared base class rather than two
-/// readers. The two handlers then diverge completely — one rolls the augment,
-/// the other only echoes the fee back — so what is shared is the body, not the
-/// behaviour.
-///
-/// Note this is *not* the shape of every `dddq` in the protocol: the manor's
-/// crop-sale lines read the same four widths and mean something entirely
-/// different, and they validate ranges this does not.
 pub struct RefineRequest {
-    /// The item being augmented.
     pub target_obj: i32,
-    /// The life stone.
     pub mineral_obj: i32,
-    /// The gemstone offered against the fee.
     pub fee_obj: i32,
     pub fee_count: i64,
 }
@@ -134,25 +95,17 @@ impl RefineRequest {
     }
 }
 
-/// Port of `clientpackets/MultiSellChoose`: the item exchange click. Reads the
-/// full retail body (enchant/augment/elemental stats follow the amount);
-/// `enchant_level` feeds the `maintainEnchantment` validation in
-/// `multisell::handle_multi_sell_choose` (the echoed level must match the
-/// paired inventory row, and `amount` must be 1 for such lists).
 pub struct MultiSellChoose {
     pub list_id: i32,
     pub entry_id: i32,
     pub amount: i64,
-    /// The enchant level the client echoes back for the row it clicked. Java
-    /// refuses the exchange when it disagrees with the item the inventory-only
-    /// window paired with that row.
+    /// The client echoes it back; the exchange is refused when it disagrees
+    /// with the item paired with that row.
     pub enchant_level: i32,
-    /// The row item's augment option ids, echoed back like the enchant.
     pub augment_options: [i32; 2],
-    /// Attack attribute type and power, then the six defence values (fire,
-    /// water, wind, earth, holy, dark) — the echoed elemental block.
+    /// Attack attribute type and power, then the fire, water, wind, earth, holy
+    /// and dark defence.
     pub attributes: [i16; 8],
-    /// The row item's regular, then special, soul crystal option ids.
     pub ensoul_options: Vec<i32>,
     pub ensoul_special_options: Vec<i32>,
 }
@@ -170,9 +123,6 @@ impl MultiSellChoose {
         for value in &mut attributes {
             *value = r.read_i16()?;
         }
-        // Two arrays of soul crystal option ids, each a signed count byte —
-        // a negative count is Java's `NegativeArraySizeException`, so the
-        // packet is dropped.
         let read_ids = |r: &mut PacketReader| -> Option<Vec<i32>> {
             let count = usize::try_from(r.read_u8()?.cast_signed()).ok()?;
             (0..count).map(|_| r.read_i32()).collect()
@@ -192,8 +142,6 @@ impl MultiSellChoose {
     }
 }
 
-/// Port of `clientpackets/RequestDropItem` (`dqddd`): item object id, count,
-/// and the requested drop location.
 pub struct RequestDropItem {
     pub object_id: i32,
     pub count: i64,
@@ -233,8 +181,6 @@ mod tests {
         w.into_bytes()
     }
 
-    /// Pairs past `LIMIT` are ignored, as Java's `Math.min` does; a body that
-    /// holds fewer pairs than it claims is no packet.
     #[test]
     fn save_inventory_order_reads_the_claimed_pairs_up_to_the_limit() {
         const LIMIT: usize = RequestSaveInventoryOrder::LIMIT;

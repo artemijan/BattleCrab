@@ -1,10 +1,3 @@
-//! Exalted Reaching Another Level (10873) — port of
-//! `dist/game/data/scripts/quests/Q10873_ExaltedReachingAnotherLevel/`: Lionel
-//! Hunter's fourth test, once, from 103 after the third: level 104 and the
-//! certificates of four who test in their turn (10874-10877). F176 on the
-//! start button. F237: every button of its pages named 10823, so the quest
-//! could not be taken.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, MinLevel},
@@ -32,12 +25,10 @@ const CERTIFICATES: [i32; 4] = [
     SANTIAGO_SERTIFICATE,
     ARCTURUS_CERTIFICATE,
 ];
-/// Every test is passed, and the level is there.
 fn passed(ctx: &QuestCtx) -> bool {
     exalted::passed(ctx, MIN_COMPLETE_LEVEL, &CERTIFICATES)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33907-00.htm"),
     (
@@ -46,7 +37,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33907-01.htm"),
     (ANY, Meets(passed), "33907-07.html"),
@@ -54,7 +44,7 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// The quest its pages name, and the one they should.
+/// The quest id the shipped pages name, then the one they stand for.
 const LINKS: [&str; 2] = [
     "Q10823_ExaltedOneWhoShattersTheLimit",
     "Q10873_ExaltedReachingAnotherLevel",

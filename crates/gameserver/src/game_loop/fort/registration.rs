@@ -1,5 +1,3 @@
-//! Who attacks (`FortSiege.addAttacker` and its opposites).
-
 use super::{fort_of, npcs, set_siege_date};
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans;
@@ -12,19 +10,16 @@ use network::server_packets::sm_ids;
 /// What the first clan pays.
 const REGISTRATION_FEE: i64 = 250_000;
 
-/// `addAttacker`'s answers.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Registration {
     NoClan,
     NotEnoughAdena,
-    /// F260: Java told the 501st clan that it was registered.
     Full,
     Already,
     Done,
 }
 
-/// `addAttacker(player, checkConditions)`. The first attacker starts the hour
-/// until the siege.
+/// The first attacker starts the hour until the siege.
 pub(crate) fn register(
     world: &mut World,
     player_oid: i32,
@@ -75,7 +70,6 @@ pub(crate) fn register(
     Registration::Done
 }
 
-/// `startAutoTask(true)`.
 fn start_auto_task(world: &mut World, fort_id: i32) {
     if is_under_siege(world, fort_id)
         || world
@@ -101,7 +95,6 @@ fn start_auto_task(world: &mut World, fort_id: i32) {
     super::start_countdown(world, fort_id, 3600, 0);
 }
 
-/// `removeAttacker(clan)`.
 pub(crate) fn remove_attacker(world: &mut World, fort_id: i32, clan_id: i32) {
     let Some(siege) = world
         .sieges
@@ -114,7 +107,6 @@ pub(crate) fn remove_attacker(world: &mut World, fort_id: i32, clan_id: i32) {
         .db
         .send(DbCommand::RemoveFortSiegeClan { fort_id, clan_id });
     if siege.in_progress {
-        // F260: their camps stood on without them.
         let camps: Vec<i32> = siege
             .flags
             .iter()
@@ -144,8 +136,6 @@ pub(crate) fn remove_attacker(world: &mut World, fort_id: i32, clan_id: i32) {
     }
 }
 
-/// Nobody attacks any more. F260: the merchant, gone for the last ten minutes,
-/// stayed away until the server restarted.
 fn call_off(world: &mut World, fort_id: i32) {
     set_siege_date(world, fort_id, 0);
     if let Some(fort) = world.forts.get_mut(&fort_id)
@@ -155,7 +145,6 @@ fn call_off(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `clearSiegeClan`.
 pub(crate) fn clear_siege_clans(world: &mut World, fort_id: i32) {
     let Some(siege) = world.sieges.get_mut(&fort_id) else {
         return;
@@ -173,8 +162,6 @@ pub(crate) fn clear_siege_clans(world: &mut World, fort_id: i32) {
     call_off(world, fort_id);
 }
 
-/// `ClanTable.destroyClan`'s fortress half: the clan attacks nothing and holds
-/// nothing.
 pub(crate) fn remove_clan_everywhere(world: &mut World, clan_id: i32) {
     for fort_id in world.forts.keys().copied().collect::<Vec<_>>() {
         remove_attacker(world, fort_id, clan_id);

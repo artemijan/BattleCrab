@@ -1,10 +1,3 @@
-//! Sabotage The Embryo Supplies (845) — port of
-//! `dist/game/data/scripts/quests/Q00845_SabotageTheEmbryoSupplies/`: The
-//! Embryo's supplies for Logart Van Dyke: 40 to 120 of them, daily, from 101
-//! after "Bloody Battle - Seizing Supplies", with the Kingdom's Royal Guards'
-//! trust. F176 on the start button. F237: the larger missions could be taken
-//! by a forged button, or changed for another once under way.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, Finished, MinLevel},
     StartRule,
@@ -23,7 +16,6 @@ const INTERMEDIATE_SUPPLY_BOX: i32 = 47176;
 const ADVANCED_SUPPLY_BOX: i32 = 47177;
 const MIN_LEVEL: i32 = 101;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34235-00.htm"),
     (
@@ -33,7 +25,6 @@ const START: &[StartRule] = &[
     (FactionLevel(Faction::KingdomRoyalGuards, 2), "34235-00.htm"),
 ];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::KingdomRoyalGuards,
     npc: LOGART_VAN_DYKE,

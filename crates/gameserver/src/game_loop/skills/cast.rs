@@ -1,7 +1,3 @@
-//! The casting pipeline: `RequestMagicSkillUse` validation, target
-//! resolution, and the three scheduled phases (launch → finish → cool-down
-//! end), plus cast aborts.
-
 mod abort;
 mod channeling;
 mod consequences;

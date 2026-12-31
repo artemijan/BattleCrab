@@ -1,27 +1,18 @@
-//! Cast and attack timing: the attack-speed multipliers, `calcCastTimes`,
-//! and the hit/reuse intervals derived from them.
-
 use crate::GameData;
 use crate::model::Player;
 use crate::model::skill::Skill;
 use crate::model::stats::{BaseStat, Stat};
 use commons::number::ToNumber;
 
-/// `Formulas.SKILL_LAUNCH_TIME` — the floor on the launch→finish phase.
 const SKILL_LAUNCH_TIME_MS: f64 = 500.0;
 
-/// `Formulas.calcAtkSpdMultiplier` (armorBonus = 1). The "weapon base" attack
-/// speed for an unarmed player is the class template's `basePAtkSpd`.
 #[must_use]
 pub fn calc_atk_spd_multiplier(
     p: &Player,
     base: &crate::model::components::stats::BaseStats,
     mods: &crate::model::components::stats::StatModifiers,
     data: &GameData,
-    // `Stat.weaponBaseValue(creature, PHYSICAL_ATTACK_SPEED)` — the **equipped
-    // weapon's** declared attack speed, which replaces the class base for a
-    // player holding one (`IStatFunction.calcWeaponBaseValue`, the same rule
-    // `PAttackSpeedFinalizer` runs on). `None` bare-handed.
+    // `None` bare-handed; otherwise it replaces the class base.
     weapon_p_atk_spd: Option<f64>,
 ) -> f64 {
     let t = data
@@ -32,10 +23,9 @@ pub fn calc_atk_spd_multiplier(
     let dex_bonus = data.stat_bonus.bonus(BaseStat::Dex, base.dex);
     let mul = mods.mul_of(Stat::PhysicalAttackSpeed);
     let add = mods.add_of(Stat::PhysicalAttackSpeed);
-    // `calcWeaponBaseValue` under a transform (round 23): a form the weapon
-    // branch excludes (anything but COMBAT / MODE_CHANGE) swings at its
-    // `<base attackSpeed>`, else the class base, and the weapon is not read —
-    // the rule `Player::recalculate_stats` applies to the attack-speed stat.
+    // A transform other than COMBAT or MODE_CHANGE swings at its own base
+    // attack speed, else the class base, and ignores the weapon.
+    // `recalculate_stats` applies the same rule.
     let tf_base = (p.transform_id != 0)
         .then(|| data.transforms.get(p.transform_id))
         .flatten()
@@ -50,7 +40,6 @@ pub fn calc_atk_spd_multiplier(
     dex_bonus * (weapon_attack_speed / 333.0) * mul + add / 333.0
 }
 
-/// `Formulas.calcMAtkSpdMultiplier` (armorBonus = 1).
 #[must_use]
 pub fn calc_m_atk_spd_multiplier(
     base: &crate::model::components::stats::BaseStats,
@@ -63,9 +52,6 @@ pub fn calc_m_atk_spd_multiplier(
     wit_bonus * mul + add / 333.0
 }
 
-/// `Formulas.calcSkillTimeFactor` — the divisor for hit/cancel time (the
-/// channeling branch in `calc_cast_times` bypasses it for the hit phase);
-/// the spiritshot hit-time term is 0.
 #[must_use]
 pub fn calc_skill_time_factor(
     p: &Player,
@@ -73,17 +59,13 @@ pub fn calc_skill_time_factor(
     mods: &crate::model::components::stats::StatModifiers,
     data: &GameData,
     skill: &Skill,
-    // `creature.isChargedShot(SPIRITSHOTS) || isChargedShot(BLESSED_SPIRITSHOTS)`
-    // — Java's `spiritshotHitTime` of **0.4**, i.e. a charged mage casts at
-    // `matkSpdMul · 1.4`. Ignored for anything but a magic skill, as in Java.
+    // A charged spiritshot speeds a magic cast to `matkSpdMul · 1.4`; other
+    // skills ignore it.
     spiritshot_charged: bool,
-    // The equipped weapon's attack speed, for the physical arm — see
-    // [`calc_atk_spd_multiplier`].
     weapon_p_atk_spd: Option<f64>,
 ) -> f64 {
-    // `skill.getOperateType().isChanneling()` heads the same early return as
-    // the three static magic types: a channeled skill's timing is fixed, so
-    // its factor is 1 and its cancel time is **not** divided by cast speed.
+    // A channeled skill has fixed timing: factor 1, and its cancel time is not
+    // divided by cast speed.
     if skill.operate_type == crate::model::skill::target::OperateType::Channeling
         || skill.magic_type == 2
         || skill.magic_type == 4
@@ -93,7 +75,6 @@ pub fn calc_skill_time_factor(
     }
     let factor = if skill.magic_type == 1 {
         let m = calc_m_atk_spd_multiplier(base, mods, data);
-        // `factor = matkspdmul + (matkspdmul * spiritshotHitTime)`.
         m + (m * if spiritshot_charged { 0.4 } else { 0.0 })
     } else {
         calc_atk_spd_multiplier(p, base, mods, data, weapon_p_atk_spd)
@@ -101,7 +82,6 @@ pub fn calc_skill_time_factor(
     factor.max(0.01)
 }
 
-/// `Formulas.calcSkillCancelTime` — the launch→finish phase length in ms.
 #[must_use]
 pub fn calc_skill_cancel_time(
     p: &Player,
@@ -125,10 +105,8 @@ pub fn calc_skill_cancel_time(
     .max(SKILL_LAUNCH_TIME_MS)
 }
 
-/// `Formulas.calcAtkSpd` — the post-finish cool phase in ms (magic scales by
-/// casting speed against the 333 base, physical by attack speed against 300).
 #[must_use]
-pub fn calc_atk_spd(
+pub fn skill_time_at_speed(
     combat: &crate::model::components::stats::CombatStats,
     skill: &Skill,
     skill_time: f64,
@@ -140,12 +118,7 @@ pub fn calc_atk_spd(
     }
 }
 
-/// `SkillCaster.calcSkillTiming` + the `startCasting` cool-time override →
-/// `(hit_ms, cancel_ms, cool_ms)`. `calcSkillTiming` computes `_coolTime =
-/// coolTime / timeFactor`, but `startCasting` immediately overwrites it with
-/// `Formulas.calcAtkSpd(caster, skill, coolTime)` before it's ever used, so
-/// only the override is ported. Client-displayed cast time (`MagicSkillUse` /
-/// `SetupGauge`) is `hit + cancel`.
+/// `(hit_ms, cancel_ms, cool_ms)`; the client's cast bar is `hit + cancel`.
 #[must_use]
 pub fn calc_cast_times(
     p: &Player,
@@ -175,33 +148,23 @@ pub fn calc_cast_times(
         spiritshot_charged,
         weapon_p_atk_spd,
     );
-    // Channeling (`CA1`) cast time is **static**: `_hitTime = max(hitTime −
-    // cancelTime, 0)`, `_cancelTime = 2866` — no time-factor scaling, so
-    // Volcano channels its full duration regardless of casting speed. The
-    // cancel term does not scale either: `calcSkillTimeFactor` returns 1 for a
-    // channeling skill, which this comment used to claim the opposite of.
     if skill.operate_type == crate::model::skill::target::OperateType::Channeling {
         let hit = (f64::from(skill.hit_time) - cancel).max(0.0).to_i32();
-        let cool = calc_atk_spd(combat, skill, f64::from(skill.cool_time));
+        let cool = skill_time_at_speed(combat, skill, f64::from(skill.cool_time));
         return (hit, 2866, cool);
     }
     let hit = (f64::from(skill.hit_time) / factor - cancel)
         .max(0.0)
         .to_i32();
-    let cool = calc_atk_spd(combat, skill, f64::from(skill.cool_time));
+    let cool = skill_time_at_speed(combat, skill, f64::from(skill.cool_time));
     (hit, cancel.to_i32(), cool)
 }
 
-/// `Formulas.calculateTimeBetweenAttacks`: full swing period in ms.
 #[must_use]
 pub fn calculate_time_between_attacks(p_atk_spd: i32) -> i32 {
     (500_000 / p_atk_spd.max(1)).max(50)
 }
 
-/// `Formulas.calculateTimeToHit`: when the damage lands within the swing, by
-/// the attacker's `getAttackType()` — a bow or crossbow at 0.95 of the swing,
-/// a dual weapon's two hits at 0.2726 and (`second_hit`) 0.6, anything else at
-/// 0.735 two-handed and 0.644 one-handed.
 #[must_use]
 pub fn calculate_time_to_hit(
     total_attack_time: i32,
@@ -229,26 +192,24 @@ pub fn calculate_time_to_hit(
 mod tests {
     use super::*;
 
-    /// `500000 / atkSpd`, floored at 50 ms.
     #[test]
     fn time_between_attacks_matches_java() {
         assert_eq!(calculate_time_between_attacks(300), 1666);
         assert_eq!(calculate_time_between_attacks(1_000_000), 50);
     }
 
-    /// `calculateTimeToHit` over a 1666 ms swing, by weapon kind.
     #[test]
     fn time_to_hit_by_weapon_kind() {
         use crate::item_data::kinds::WeaponType as W;
         for (weapon, two_handed, second_hit, ms) in [
-            (W::Sword, false, false, 1072), // 0.644
+            (W::Sword, false, false, 1072),
             (W::Fist, false, false, 1072),
-            (W::Sword, true, false, 1224), // 0.735
+            (W::Sword, true, false, 1224),
             (W::Pole, true, false, 1224),
-            (W::Bow, true, false, 1582), // 0.95, two-handed or not
+            (W::Bow, true, false, 1582),
             (W::Crossbow, false, false, 1582),
             (W::TwoHandCrossbow, true, false, 1582),
-            (W::Dual, true, false, 454), // 0.2726, then 0.6
+            (W::Dual, true, false, 454),
             (W::DualDagger, true, true, 999),
         ] {
             assert_eq!(

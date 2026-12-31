@@ -1,10 +1,3 @@
-//! Kamael's Technological Advancement (10568) — port of
-//! `dist/game/data/scripts/quests/Q10568_KamaelsTechnologicalAdvancement/`:
-//! ten of the Embryo's hunters for Histie, with the party, once, from 102 with
-//! the Giant Trackers' trust and three pieces of a hunter's stone in hand.
-//! F176 on the start button. F237: the pay was there for the button alone.
-//! F237: it asked for faction level 7, where that faction ends at 6.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, Holds, MinLevel},
@@ -26,20 +19,16 @@ const MIN_LEVEL: i32 = 102;
 const HUNTERS_STONE: i32 = 48167;
 const DEFEAT_THE_HUNTER: i32 = 556_805;
 
-/// The last level the faction has.
 const TRUST: i32 = 6;
-/// The name the log has always kept the count under.
 const KILLED: &str = "AncientGhosts";
 const NEEDED: i32 = 10;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34243-00.htm"),
     (FactionLevel(Faction::GiantTrackers, TRUST), "34243-00.htm"),
     (Holds(HUNTERS_STONE_FRAGMENT, 3), "34243-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34243-02.htm", Show),
     ("34243-03.htm", Show),
@@ -59,7 +48,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34243-01.htm"),
     (ANY, At(1), "34243-06.html"),
@@ -113,15 +101,12 @@ impl QuestScript for Q10568KamaelsTechnologicalAdvancement {
         }
         let kills = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, kills.to_string());
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
         ctx.play_sound(quest_sounds::ITEMGET);
         if kills >= NEEDED {
             ctx.set_cond(2, true);
         }
-        // J, fixed: Java sends the killer's list, which did not move when
-        // another member took the kill; the one who took it gets theirs (the
-        // kill dispatch's tail sends the killer's).
+        // The kill dispatch sends only the killer's quest list, so a member
+        // credited instead gets theirs here.
         if ctx.player != killer {
             ctx.send_npc_log_list();
         }

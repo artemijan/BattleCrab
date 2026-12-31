@@ -1,28 +1,16 @@
-//! `ReplaceSkillBySkill` — while the effect is on, the bearer's original
-//! skill leaves the book and the replacement takes its place
-//! (`Player.addReplacedSkill`). Salvation's handler does the whole swap
-//! itself: the book, the panel shortcuts, a running buff of the original,
-//! the skill list and a late `ShortCutInit`.
-//!
-//! Only the buff path (`onStart` / `onExit`) is ported: no passive skill on
-//! this dist carries the effect, so its `pump` has nothing to run.
-
 use crate::game_loop::skills::known_level;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::skills::{Buffs, ReplacedSkills, SkillBook};
 use data::model::skill::effects::SkillEffect;
 
-/// Follow the replacement → original map back, or the id itself — what the
-/// save writes for a book entry.
+/// The save writes the original skill, not the replacement.
 pub(crate) fn original_skill(world: &World, object_id: i32, skill_id: i32) -> i32 {
     world.comp_or(object_id, skill_id, |r: &ReplacedSkills| {
         r.original_of(skill_id)
     })
 }
 
-/// `ReplaceSkillBySkill.onStart`, past `canStart`: a player, not
-/// transformed.
 pub(crate) fn start(world: &mut World, object_id: i32, effect: &SkillEffect) {
     let &SkillEffect::ReplaceSkillBySkill {
         existing_id,
@@ -67,9 +55,6 @@ pub(crate) fn start(world: &mut World, object_id: i32, effect: &SkillEffect) {
     );
 }
 
-/// `ReplaceSkillBySkill.onExit`: the replacement gives the original back.
-/// Java asks nothing of the swap having happened — only that the
-/// replacement is known.
 pub(crate) fn exit(world: &mut World, object_id: i32, effect: &SkillEffect) {
     let &SkillEffect::ReplaceSkillBySkill {
         existing_id,
@@ -103,13 +88,7 @@ pub(crate) fn exit(world: &mut World, object_id: i32, effect: &SkillEffect) {
     );
 }
 
-/// The body `applyEffect` and `onExit` share, `known` going out and `added`
-/// coming in: `addSkill(added, false)`, the shortcut pass, the buff
-/// carry-over, `removeSkill(known, false)`, `sendSkillList` and the
-/// `ShortCutInit` 1.1 s later.
 fn swap(world: &mut World, object_id: i32, known: (i32, i32), added: (i32, i32)) {
-    // `SkillData.getSkill` returns null for a level that does not exist, and
-    // `addSkill(null)` adds nothing; the rest still runs.
     let added_skill = world.data.skill_data.get(added.0, added.1).cloned();
     if added_skill.is_some()
         && let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id)
@@ -117,9 +96,8 @@ fn swap(world: &mut World, object_id: i32, known: (i32, i32), added: (i32, i32))
         book.0.insert(added.0, added.1);
     }
     crate::game_loop::client::shortcuts::replace_skill_shortcuts(world, object_id, known, added);
-    // "Replace continuous effects": Java compares the buff's whole
-    // `getAbnormalTime()` — seconds — against 2000, so only a buff of more
-    // than 2000 s is carried over; kept as written.
+    // The whole abnormal time in seconds is compared with 2000, so only buffs
+    // longer than that are carried over.
     let carried = world
         .data
         .skill_data
@@ -146,8 +124,6 @@ fn swap(world: &mut World, object_id: i32, known: (i32, i32), added: (i32, i32))
     );
 }
 
-/// `info.resetAbnormalTime(abnormalTime)` on the freshly landed buff (a
-/// no-op for one without a timer), then the `AbnormalStatusUpdate`.
 fn carry_abnormal_time(world: &mut World, object_id: i32, skill_id: i32, time: i32) {
     let now = world.tick;
     let expires = world
@@ -173,7 +149,6 @@ fn carry_abnormal_time(world: &mut World, object_id: i32, skill_id: i32, time: i
     crate::game_loop::skills::effects::icons::update_effect_icons(world, object_id);
 }
 
-/// The `ReplaceSkillBySkill` effects of `skill_id` at `level`.
 pub(crate) fn effects_of(world: &World, skill_id: i32, level: i32) -> Vec<SkillEffect> {
     world
         .data

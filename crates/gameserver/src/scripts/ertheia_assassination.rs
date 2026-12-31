@@ -1,18 +1,3 @@
-//! The logic of the four Ertheia assassination quests of the Varka Silenos
-//! Barracks and the Ketra Orc Outpost, which differ only in their data:
-//! 10523 The Assassination of the Varka Silenos Commander and 10527 The
-//! Assassination of the Ketra Orc Commander, then 10524 The Assassination
-//! of the Varka Silenos Commander Chief and 10528 The Assassination of the
-//! Ketra Orc Chief.
-//!
-//! The NPC sends an Ertheia of 76–80 of one class group, who has finished
-//! the quest before, after one monster; the kill moves the quest to cond 2
-//! and the NPC pays exp and SP. In the two chief quests the chief calls
-//! Sakum's clone to avenge him as he falls.
-//!
-//! The pages are named `<npc id>-<page>`; the refusals are fields, as the
-//! two camps' pages for them do not match.
-
 use super::embryo_supporters::talk;
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -21,33 +6,23 @@ const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 80;
 const REWARD_SP: i64 = 1839;
 
-/// What differs between the four quests.
 pub(super) struct ErtheiaAssassination {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The start and talk NPC; its id also prefixes every page.
     pub npc: i32,
-    /// The monster to kill.
     pub target: i32,
-    /// The category the player's class must be in.
     pub class_group: &'static str,
-    /// The refusals: not Ertheia; not of the class group; level or the
-    /// previous quest.
     pub not_ertheia: &'static str,
     pub wrong_class: &'static str,
     pub not_yet: &'static str,
-    /// The name of the quest that must be finished first.
     pub previous: &'static str,
     pub reward_exp: i64,
-    /// The chief quests: who comes to avenge the target as it falls.
     pub avenger: Option<Avenger>,
 }
 
-/// Sakum's clone, called by a dying chief.
 pub(super) struct Avenger {
     pub npc: i32,
-    /// The `NpcString` the chief calls it with.
     pub call: i32,
 }
 

@@ -1,17 +1,10 @@
-//! Augmenting: making and cancelling one, the options it grants while the
-//! item is equipped, and the augment window.
-
 use super::*;
 
-/// Augmentation: confirm the life stone, refine (roll + consume + stamp), then
-/// cancel for the adena fee.
 #[test]
 fn augment_make_and_cancel() {
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9900);
-    // Adena for the cancel fee (95000).
     inventory::add_inventory_item(&mut world, 9900, 57, 200_000).unwrap();
 
-    // Confirm the refiner → the make window echoes the gemstone fee.
     let mut confirm = PacketWriter::new();
     confirm.write_i32(weapon);
     confirm.write_i32(lifestone);
@@ -31,7 +24,6 @@ fn augment_make_and_cancel() {
         "confirm echoes fee"
     );
 
-    // Refine: force low rolls so the augment always resolves.
     world.force_rolls(std::iter::repeat_n(0, 8));
     send_refine(&mut world, weapon, lifestone, gem, 20);
 
@@ -42,8 +34,6 @@ fn augment_make_and_cancel() {
     let (o1, o2) = inv.augmentation_of(weapon).unwrap();
     assert!(o1 != 0 && o2 != 0, "two options rolled");
 
-    // Persistence round-trip: the augment rides the item rows (→ item_variations)
-    // and restores through `from_rows`.
     let save = build_save_data(&world, 9900).expect("save");
     let wrow = save
         .items
@@ -66,7 +56,6 @@ fn augment_make_and_cancel() {
         "augment restored on reload"
     );
 
-    // Cancel: pays the adena fee and strips the augment.
     send_ex(
         &mut world,
         1,
@@ -82,11 +71,6 @@ fn augment_make_and_cancel() {
     );
 }
 
-/// **An augmented weapon's options pump the wearer's stats while it is worn.**
-/// Java's equip listener calls `VariationInstance.applyBonus` before the stat
-/// recompute, and the unequip listener `removeBonus` — so the two option ids
-/// behave like a pair of passive buffs tied to the item. The same blade is worn
-/// without them first, so its own P.Atk is not taken for the option's.
 #[test]
 fn augment_options_apply_while_the_item_is_equipped() {
     use data::item_data::SLOT_R_HAND;
@@ -146,24 +130,18 @@ fn augment_options_apply_while_the_item_is_equipped() {
     assert_eq!(stats(&world), bare, "both come back off, exactly");
 }
 
-/// `RequestConfirmGemStone`: `count` gemstones beside the weapon and the life
-/// stone, in the order `[weapon, life stone, gemstone]`.
 fn confirm_gemstones(world: &mut World, [weapon, lifestone, gem]: [i32; 3], count: i64) {
     let body = packet_body(&[&weapon, &lifestone, &gem, &count]);
     send_ex(world, 1, cp::ex_opcodes::REQUEST_CONFIRM_GEMSTONE, &body);
 }
 
-/// **The augment window's three confirm steps echo what the player dropped in**
-/// — the weapon, the gemstone fee, and (in the cancel window) the augmented
-/// item with its options and price. An unsuitable item is refused instead.
 #[test]
 fn the_augment_window_confirms_each_slot() {
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9910);
-    inventory::add_inventory_item(&mut world, 9910, 1458, 1).unwrap(); // Crystal (D)
+    inventory::add_inventory_item(&mut world, 9910, 1458, 1).unwrap();
     let crystal = item_oid(&world, 9910, 1458);
     drain(&mut rx);
 
-    // (1) target item: an augmentable weapon echoes back.
     send_ex(
         &mut world,
         1,
@@ -178,7 +156,6 @@ fn the_augment_window_confirms_each_slot() {
         "the weapon is accepted"
     );
 
-    // …a Crystal is not a weapon: refused with the system message, no echo.
     send_ex(
         &mut world,
         1,
@@ -198,7 +175,6 @@ fn the_augment_window_confirms_each_slot() {
             .contains(&server_packets::sm_ids::THIS_IS_NOT_A_SUITABLE_ITEM)
     );
 
-    // (2) gemstone: the fee the refiner step quoted is echoed back.
     confirm_gemstones(&mut world, [weapon, lifestone, gem], 20);
     assert!(
         drain(&mut rx).iter().any(|p| is_ex(
@@ -208,7 +184,6 @@ fn the_augment_window_confirms_each_slot() {
         "the gemstone fee is accepted"
     );
 
-    // (3) cancel window: an unaugmented item is refused…
     send_ex(
         &mut world,
         1,
@@ -221,7 +196,6 @@ fn the_augment_window_confirms_each_slot() {
         )
     );
 
-    // …and an augmented one echoes with its options.
     world
         .bag_mut(9910)
         .set_augmentation(weapon, 8723, 4001, 4002);
@@ -247,8 +221,6 @@ fn the_augment_window_confirms_each_slot() {
     );
 }
 
-/// A player with Crimson Sword (an augmentable D weapon), Life Stone Lv.46 and
-/// 20 Gemstone D, and the dist variations: `(world, rx, weapon, lifestone, gem)`.
 fn refine_setup(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32, i32) {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -276,9 +248,6 @@ fn send_refine(world: &mut World, weapon: i32, lifestone: i32, gem: i32, count: 
     send_ex(world, 1, cp::ex_opcodes::REQUEST_REFINE, &w.into_bytes());
 }
 
-/// `AbstractRefinePacket.isValid(player)`: a private store refuses the refine
-/// with its own message, then `RequestRefine` adds the failed result and its
-/// "inappropriate conditions". Nothing is spent.
 #[test]
 fn a_private_store_refuses_the_refine() {
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9920);
@@ -306,8 +275,6 @@ fn a_private_store_refuses_the_refine() {
     );
 }
 
-/// An open enchant window refuses silently (`hasRequest(EnchantItemRequest)`):
-/// the item is "not suitable" and nothing else is said.
 #[test]
 fn an_open_enchant_window_refuses_the_target_silently() {
     let (mut world, mut rx, weapon, ..) = refine_setup(9921);
@@ -332,7 +299,6 @@ fn an_open_enchant_window_refuses_the_target_silently() {
     ));
 }
 
-/// The `InventoryUpdate`s before `result` in `pkts`, and whether one follows.
 fn updates_around(pkts: &[Vec<u8>], result: i16) -> (usize, bool) {
     let at = pkts
         .iter()
@@ -344,11 +310,6 @@ fn updates_around(pkts: &[Vec<u8>], result: i16) -> (usize, bool) {
     )
 }
 
-/// `RequestRefine` takes a worn item off before stamping the augment, as Java
-/// does, so its options only apply once it is put back on; a cancel takes it
-/// off too. Java records the unequip into the closing `InventoryUpdate`, sent
-/// after the result packet: on a refine only the stone's and the gems' updates
-/// come before it, on a cancel only the adena's.
 #[test]
 fn refining_a_worn_weapon_takes_it_off_and_says_so_last() {
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9925);
@@ -389,8 +350,6 @@ fn refining_a_worn_weapon_takes_it_off_and_says_so_last() {
     assert!(inv.paperdoll_slot_of(weapon).is_none(), "taken off");
 }
 
-/// `RequestConfirmGemStone`: the right gemstone in the wrong count gets its
-/// own message.
 #[test]
 fn the_wrong_gemstone_count_is_named() {
     let (mut world, mut rx, weapon, lifestone, gem) = refine_setup(9923);
@@ -406,7 +365,6 @@ fn the_wrong_gemstone_count_is_named() {
     )));
 }
 
-/// `ExPutCommissionResultForVariationMake`'s first unknown is Java's `0`.
 #[test]
 fn the_commission_echo_carries_java_s_unknowns() {
     let pkt = server_packets::ex_put_commission_result_for_variation_make(7, 2130, 20);
@@ -416,8 +374,6 @@ fn the_commission_echo_carries_java_s_unknowns() {
     assert_eq!(i32::from_le_bytes(tail[8..12].try_into().unwrap()), 1);
 }
 
-/// F133: a cancel the player cannot pay for says "not enough adena" once;
-/// Java's `reduceAdena(…, true)` and the handler each said it.
 #[test]
 fn an_unpaid_cancel_says_not_enough_adena_once() {
     let (mut world, mut rx, weapon, ..) = refine_setup(9924);

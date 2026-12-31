@@ -1,12 +1,5 @@
-//! Shared helpers for the packet handlers, split by theme: lookups, sends,
-//! broadcasts, vitals, inventory and position.
-//!
-//! The `pub(crate) use` lines below re-export this module's **own** submodules,
-//! which is the whole point of the split. Nothing else belongs here: a symbol
-//! that lives in another module is imported from that module by every caller,
-//! never forwarded through this one. A convenience re-export would make
-//! `helpers` look like the home of something it does not own — `ms_to_ticks`
-//! belongs to `data::model::ticks`, `npc_say` to `npc::say`, and so on.
+//! The `pub(crate) use` lines re-export only this module's own submodules;
+//! callers import anything else from the module that owns it.
 
 mod html;
 mod lookup;
@@ -37,7 +30,6 @@ pub(crate) use vitals::{
     stat_mul, stat_value, vitals_pair, whole_percent,
 };
 
-/// The key of the first entry whose value is the one looked for.
 pub(crate) fn key_where<'a, K: Copy + 'a, V: 'a>(
     entries: impl IntoIterator<Item = (&'a K, &'a V)>,
     wanted: impl Fn(&V) -> bool,

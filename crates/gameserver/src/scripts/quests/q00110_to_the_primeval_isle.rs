@@ -1,12 +1,3 @@
-//! To the Primeval Isle (110) — `quests/Q00110_ToThePrimevalIsle`. Anton (31338,
-//! level 75+) gives an Ancient Book to carry to Marquez (32113) on the Primeval
-//! Isle, who pays 189208 adena + XP/SP. A one-time delivery, no kills.
-//! `addCondMinLevel(75, "")` — the empty refusal html shows nothing.
-//!
-//! F62: Java shows no page on accept (`31338-05.html`) or on the reward
-//! (`32113-04/05.html`), and Anton's in-progress talk names
-//! `32113-06.html`, a page the quest doesn't ship. Here the accept and
-//! reward pages show, and Anton answers with his own `31338-06.html`.
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, TalkPage,
     When::{At, Completed, Created},
@@ -18,7 +9,6 @@ const MARQUEZ: i32 = 32113;
 const ANCIENT_BOOK: i32 = 8777;
 const MIN_LEVEL: i32 = 75;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANTON, Created, "31338-01.htm"),
     (ANTON, At(1), "31338-06.html"),
@@ -48,8 +38,7 @@ impl QuestScript for Q00110ToThePrimevalIsle {
         &[ANCIENT_BOOK]
     }
 
-    /// `addCondMinLevel(75, "")` — refuse below 75 with an empty html (which
-    /// `show_result` renders as nothing).
+    /// Below 75 the refusal is an empty page, which shows nothing.
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
         (ctx.player_level() < MIN_LEVEL).then(String::new)
     }

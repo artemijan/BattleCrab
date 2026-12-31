@@ -1,151 +1,73 @@
-//! `<conditions>` on `stats/items/*.xml` (Interlude's `<cond>`) — Java
-//! `DocumentBase.parseCondition` and the `ItemTemplate._preConditions` list
-//! `DocumentItem` fills from it.
-//!
-//! This is the **legacy** condition tree, and it is not the one skills use.
-//! `SkillData` reads named `<condition name="OpXxx">` elements
-//! ([`crate::model::skill::condition::SkillCondition`]); the item block is an
-//! attribute-driven tree of `<and>`/`<or>`/`<not>` over `<player …>`/
-//! `<target …>` elements, parsed by `DocumentBase` — whose **only** subclass
-//! in the Java tree is `DocumentItem`. Skill files spell their own blocks
-//! `<conditions>` too, but `SkillData` is not a `DocumentBase`, so only the
-//! item ones are ported here.
-//!
-//! An item may carry **several** `<conditions>` blocks. `attachCondition` appends
-//! each to a list that `checkCondition` walks in order, so they are `ANDed` —
-//! but each carries its **own** refusal message, which is why the list is not
-//! collapsed into one [`Cond::And`].
-//!
-//! # Java's null is this module's `None`, and it fails open
-//!
-//! `parsePlayerCondition` switches on the attribute name with **no default
-//! arm**: an attribute it does not know contributes nothing and the others
-//! still build. Only when *no* attribute matched does the element parse to
-//! `null` — logged `severe` and attached as a null pre-condition, which
-//! `checkCondition` skips with a `continue`. Reproduced exactly: an unmatched
-//! attribute is dropped, an element with nothing left is [`None`], and the
-//! evaluator skips a `<conditions>` block that parsed to nothing.
-//!
-//! See `game_loop::items::conditions` for the evaluator.
-
 use commons::util::parse_list;
 use serde::{Deserialize, Serialize};
 
 use crate::enums::Race;
 use crate::model::castle::CastleSide;
 
-/// One `<conditions>` block: the tree, plus the message its failure sends.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct ItemCondition {
     pub node: Cond,
     pub message: CondMessage,
 }
 
-/// `Condition.setMessage` / `setMessageId` + `addName` — what a failing block
-/// tells the player. Java sets **either** the string or the id (`msg` wins; the
-/// `addName` flag only exists on the id branch, and only when the id is > 0).
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 pub enum CondMessage {
-    /// No `msg`/`msgId` on the block: the refusal is silent.
     #[default]
     Silent,
-    /// `msg="…"` — Java `creature.sendMessage(msg)`.
     Text(String),
-    /// `msgId="…"` — a `SystemMessage`, carrying the item name when
-    /// `addName="1"`.
-    Sm { id: i16, add_name: bool },
+    Sm {
+        id: i16,
+        add_name: bool,
+    },
 }
 
-/// A node of the `<conditions>` tree. The leaves are named for the Java `Condition`
-/// class each one is (`ConditionPlayerRace` → [`Cond::Race`]).
-///
-/// A `<player>` element with several attributes becomes an [`Cond::And`] over
-/// its leaves — Java's `joinAnd` chain, which builds exactly that.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub enum Cond {
-    /// `<and>` — `ConditionLogicAnd`.
     And(Vec<Cond>),
-    /// `<or>` — `ConditionLogicOr`.
     Or(Vec<Cond>),
-    /// `<not>` — `ConditionLogicNot`.
     Not(Box<Cond>),
 
-    // ---- `<player …>` ----
-    /// `races="HUMAN,ELF"` — `ConditionPlayerRace`. False for a non-player
-    /// effector (a pet cannot pass a race gate).
     Race(Vec<Race>),
-    /// `level="80"` — `ConditionPlayerLevel`, a **minimum** (`>=`), and it
-    /// reads the *effector's* level, so a pet's own level answers it.
+    /// A minimum, read from the effector itself, so a pet's own level answers
+    /// it.
     Level(i32),
-    /// `levelRange="76;84"` — `ConditionPlayerLevelRange`, inclusive.
     LevelRange(i32, i32),
-    /// `chaotic="false"` — `ConditionPlayerState(CHAOTIC)`: reputation < 0.
     Chaotic(bool),
-    /// `isHero="true"` — `ConditionPlayerIsHero`.
     IsHero(bool),
-    /// `pkCount="0"` — `ConditionPlayerPkCount`, an inclusive **maximum**
-    /// (`getPkKills() <= value`), the reverse of what the name suggests.
+    /// An inclusive maximum, despite the name.
     PkCount(i32),
-    /// `SiegeZone="126"` — `ConditionSiegeZone`. `self_` is false only for the
-    /// `<target SiegeZone>` spelling, which no item uses.
-    SiegeZone { value: i32, self_: bool },
-    /// `isClanLeader="true"` — `ConditionPlayerIsClanLeader`.
+    SiegeZone {
+        value: i32,
+        self_: bool,
+    },
     IsClanLeader(bool),
-    /// `pledgeClass="4"` — `ConditionPlayerPledgeClass`: a minimum, except that
-    /// a clan **leader** passes any value and `-1` means leaders only.
+    /// A minimum, except that a clan leader passes any value and -1 means
+    /// leaders only.
     PledgeClass(i32),
-    /// `clanHall="36, 37"` — `ConditionPlayerHasClanHall`. A lone `-1` means
-    /// "any hall"; a lone `0` is the clanless case.
+    /// A lone -1 means any hall; a lone 0 is the clanless case.
     HasClanHall(Vec<i32>),
-    /// `fort="-1"` — `ConditionPlayerHasFort`: -1 is any fortress.
+    /// -1 is any fortress.
     HasFort(i32),
-    /// `castle="-1"` — `ConditionPlayerHasCastle`. `-1` = any castle.
     HasCastle(i32),
-    /// `sex="1"` — `ConditionPlayerSex`, `1` = female.
     Sex(i32),
-    /// `flyMounted="false"` — `ConditionPlayerFlyMounted`. **True** when the
-    /// effector has no acting player at all.
+    /// True when the effector has no acting player.
     FlyMounted(bool),
-    /// `vehicleMounted="false"` — `ConditionPlayerVehicleMounted`, likewise
-    /// true with no acting player.
+    /// True when the effector has no acting player.
     VehicleMounted(bool),
-    /// `class_id_restriction="188"` — `ConditionPlayerClassIdRestriction`, an
-    /// allow-list of class ids.
     ClassIdRestriction(Vec<i32>),
-    /// `subclass="false"` — `ConditionPlayerSubclass`: is a subclass active.
     Subclass(bool),
-    /// `instanceId="43,44"` — `ConditionPlayerInstanceId`, matched against the
-    /// instance **template** id.
     InstanceId(Vec<i32>),
-    /// `cloakStatus="true"` — `ConditionPlayerCloakStatus`: the slot an
-    /// `EnableCloak` armor-set passive opens.
     CloakStatus(bool),
-    /// `insideZoneId="12010, 12001"` — `ConditionPlayerInsideZoneId`.
     InsideZoneId(Vec<i32>),
-    /// `categoryType="STRIDER"` — `ConditionCategoryType`, resolved against
-    /// `CategoryData.xml` with the **effector's** id: a player's class id, a
-    /// pet's npc id.
     CategoryType(Vec<String>),
-    /// `isOnSide="LIGHT"` — `ConditionPlayerIsOnSide`.
     IsOnSide(CastleSide),
-    /// `MinimumVitalityPoints="35000"` — `ConditionMinimumVitalityPoints`.
     MinimumVitalityPoints(i32),
-    /// `MaximumVitalityPoints="…"` — `ConditionMaximumVitalityPoints`
-    /// (Salvation): the pool must be *below* the value.
     MaximumVitalityPoints(i32),
 
-    // ---- `<target …>` ----
-    /// `<target levelRange="…">` — `ConditionTargetLevelRange`. One item on
-    /// this dist uses it, and `checkCondition` passes the effector as the
-    /// target, so it asks the same question as [`Cond::LevelRange`] on the
-    /// `UseItem` path.
+    /// The effector is passed as the target.
     TargetLevelRange(i32, i32),
 }
 
-/// `DocumentItem`'s `<conditions>` arm: the block's message attributes.
-///
-/// `msg` wins over `msgId` (Java's `else if`), and `addName` is read only on
-/// the id branch and only when the id is positive.
 pub(crate) fn message_from(
     msg: Option<String>,
     msg_id: Option<&str>,
@@ -154,7 +76,6 @@ pub(crate) fn message_from(
     if let Some(text) = msg {
         return CondMessage::Text(text);
     }
-    // A number that is no message id counts as no message, not as another one.
     let id = msg_id.and_then(decode_i32).map(i16::try_from);
     let Some(Ok(id)) = id else {
         return CondMessage::Silent;
@@ -165,21 +86,11 @@ pub(crate) fn message_from(
     }
 }
 
-/// `parsePlayerCondition` — the attribute switch, `joinAnd`ed.
-///
-/// `None` is Java's `cond == null`: nothing on the element was recognised,
-/// which it logs as `severe` and attaches as a null pre-condition.
+/// `None` when no attribute was recognised; unknown attributes are dropped, and
+/// the evaluator skips a block with nothing left.
 pub(crate) fn player_condition(attrs: &[(String, String)]) -> Option<Cond> {
     let mut out: Vec<Cond> = Vec::new();
     for (name, value) in attrs {
-        // Java lowercases the attribute name before the switch, so
-        // `SiegeZone` and `MinimumVitalityPoints` reach lower-case arms.
-        //
-        // Every arm yields an `Option` because half of them read a number:
-        // `None` is a value `Integer.decode` would have thrown on. Neither
-        // tree has one — every value on this dist parses — so the choice
-        // between Java's "lose the file" and dropping the attribute is
-        // unobservable, and dropping keeps the rest of the item.
         let leaf = match name.to_ascii_lowercase().as_str() {
             "races" => Some(Cond::Race(parse_list(value, ','))),
             "level" => decode_i32(value).map(Cond::Level),
@@ -211,8 +122,6 @@ pub(crate) fn player_condition(attrs: &[(String, String)]) -> Option<Cond> {
             "isonside" => value.parse().ok().map(Cond::IsOnSide),
             "maximumvitalitypoints" => decode_i32(value).map(Cond::MaximumVitalityPoints),
             "minimumvitalitypoints" => decode_i32(value).map(Cond::MinimumVitalityPoints),
-            // No default arm in Java either: an unknown attribute contributes
-            // nothing and the recognised ones still build.
             _ => continue,
         };
         if let Some(leaf) = leaf {
@@ -222,10 +131,6 @@ pub(crate) fn player_condition(attrs: &[(String, String)]) -> Option<Cond> {
     join_and(out)
 }
 
-/// `parseTargetCondition`, narrowed to the attributes items use. The one
-/// `<target>` element on this dist carries `levelRange`; `SiegeZone` is the
-/// only other arm reachable from item data and shares [`Cond::SiegeZone`] with
-/// `self_ = false`.
 pub(crate) fn target_condition(attrs: &[(String, String)]) -> Option<Cond> {
     let mut out: Vec<Cond> = Vec::new();
     for (name, value) in attrs {
@@ -244,8 +149,6 @@ pub(crate) fn target_condition(attrs: &[(String, String)]) -> Option<Cond> {
     join_and(out)
 }
 
-/// `DocumentBase.joinAnd` — one condition stays bare, several become an
-/// `ConditionLogicAnd`, none is `null`.
 fn join_and(mut conds: Vec<Cond>) -> Option<Cond> {
     match conds.len() {
         0 => None,
@@ -254,52 +157,28 @@ fn join_and(mut conds: Vec<Cond>) -> Option<Cond> {
     }
 }
 
-/// `levelRange="76;84"`. Java builds the condition only when the split gives
-/// exactly two parts, and otherwise leaves `cond` untouched — so a malformed
-/// value is the same as an absent attribute, not a parse failure.
 fn level_range(value: &str) -> Option<(i32, i32)> {
     let parts: Vec<&str> = value.split(';').collect();
     if parts.len() != 2 {
-        // Java's `if (range.length == 2)` falls through: nothing is joined.
         return None;
     }
     Some((decode_i32(parts[0])?, decode_i32(parts[1])?))
 }
 
-/// `Integer.decode` on a trimmed token. Every value on this dist is plain
-/// decimal (possibly negative); the hex/octal prefixes `decode` also accepts
-/// appear nowhere, so this is the decimal reader with the same failure mode —
-/// Java would throw and lose the file, the port drops the attribute.
 fn decode_i32(value: &str) -> Option<i32> {
     value.trim().parse().ok()
 }
 
-/// The `StringTokenizer(value, ",")` + `Integer.decode` pairs — `clanHall`,
-/// `castle`'s list-free sibling aside, `class_id_restriction`, `instanceId`,
-/// `insideZoneId`.
 fn int_list(value: &str) -> Vec<i32> {
     value.split(',').filter_map(decode_i32).collect()
 }
 
-/// `Boolean.parseBoolean` — case-insensitive `"true"`, everything else false.
 fn parse_bool(value: &str) -> bool {
     value.trim().eq_ignore_ascii_case("true")
 }
 
-/// The `<cond>` sub-tree assembler `ItemData`'s event loop drives.
-///
-/// `DocumentBase` walks a DOM and can ask a node for its first element child;
-/// the port streams events, so the same shape is kept on a stack. One
-/// [`CondBuilder`] lives across the whole file and is idle (`depth == 0`)
-/// everywhere outside a `<cond>` block.
-///
-/// Two of Java's DOM reads are worth spelling out, because they are *not*
-/// "collect the children":
-///
-/// * `parseCondition(n.getFirstChild())` — a `<cond>` block, and a `<not>`,
-///   take their **first element child and nothing else**. A second sibling is
-///   silently dropped, on both sides.
-/// * `parseLogicAnd`/`Or` do collect every element child.
+/// A `<cond>` and a `<not>` take only their first element child; `<and>` and
+/// `<or>` take all.
 #[derive(Debug, Default)]
 pub(crate) struct CondBuilder {
     stack: Vec<Frame>,
@@ -314,17 +193,13 @@ struct Frame {
 
 #[derive(Debug, Clone, Copy, PartialEq)]
 enum Group {
-    /// The `<cond>` element itself: keeps its first child.
     Root,
     And,
     Or,
-    /// `<not>`: keeps its first child, negated.
     Not,
 }
 
 impl CondBuilder {
-    /// `<cond …>` — start a block. The message attributes are read here
-    /// because Java reads them off the `<cond>` node, not off the condition.
     pub(crate) fn begin(&mut self, message: CondMessage) {
         self.stack.clear();
         self.message = message;
@@ -334,14 +209,10 @@ impl CondBuilder {
         });
     }
 
-    /// Are we inside a `<cond>` block? The loop uses this to route `<player>`
-    /// and the logic elements, which are otherwise ordinary element names.
     pub(crate) fn is_open(&self) -> bool {
         !self.stack.is_empty()
     }
 
-    /// `<and>` / `<or>` / `<not>` — open a group. Anything else is ignored,
-    /// which is `parseCondition`'s switch with no default.
     pub(crate) fn open_group(&mut self, name: &str) {
         let kind = match name {
             "and" => Group::And,
@@ -355,7 +226,6 @@ impl CondBuilder {
         });
     }
 
-    /// The matching end tag: fold the group into its parent.
     pub(crate) fn close_group(&mut self, name: &str) {
         if !matches!(name, "and" | "or" | "not") || self.stack.len() < 2 {
             return;
@@ -366,10 +236,6 @@ impl CondBuilder {
         }
     }
 
-    /// A parsed `<player>` / `<target>` element. `None` — Java's null — is
-    /// dropped here rather than stored, so an `<and>` never holds one; the
-    /// only null that survives is a whole block's, which [`Self::finish`]
-    /// turns into no block at all.
     pub(crate) fn push_leaf(&mut self, leaf: Option<Cond>) {
         if let Some(leaf) = leaf {
             self.push(leaf);
@@ -382,12 +248,8 @@ impl CondBuilder {
         }
     }
 
-    /// `</cond>` — the finished block, or `None` when nothing in it parsed
-    /// (Java's `attachCondition(null)`, which `checkCondition` skips).
     pub(crate) fn finish(&mut self) -> Option<ItemCondition> {
         let root = self.stack.drain(..).next()?;
-        // Anything still open is a malformed block; its frames go with the
-        // drain above, so the next `<cond>` starts clean either way.
         self.stack.clear();
         Some(ItemCondition {
             node: root.fold()?,
@@ -399,7 +261,6 @@ impl CondBuilder {
 impl Frame {
     fn fold(mut self) -> Option<Cond> {
         match self.kind {
-            // `getFirstChild()`: one child, the rest dropped.
             Group::Root => self.children.drain(..).next(),
             Group::Not => self
                 .children
@@ -408,9 +269,8 @@ impl Frame {
                 .map(|c| Cond::Not(Box::new(c))),
             Group::And | Group::Or => {
                 if self.children.is_empty() {
-                    // Java logs `Empty <and> condition` and still returns the
-                    // (empty) condition, which tests true for `and` and false
-                    // for `or`. Keeping the empty node reproduces both.
+                    // An empty group is kept on purpose: `and` tests true, `or`
+                    // false.
                     return Some(match self.kind {
                         Group::Or => Cond::Or(Vec::new()),
                         _ => Cond::And(Vec::new()),
@@ -452,22 +312,15 @@ mod tests {
 
     #[test]
     fn an_unknown_attribute_is_dropped_but_its_siblings_still_build() {
-        // Java's switch has no default arm: `hairColour` matches nothing and
-        // contributes nothing, while `races` on the same element still does.
         assert_eq!(
             player_condition(&attrs(&[("hairColour", "3"), ("races", "KAMAEL")])),
             Some(Cond::Race(vec![Race::Kamael]))
         );
-        // …and an element with *nothing* recognised is Java's `null`, which
-        // `checkCondition` skips rather than failing.
         assert_eq!(player_condition(&attrs(&[("hairColour", "3")])), None);
     }
 
     #[test]
     fn attribute_names_are_matched_case_insensitively() {
-        // `DocumentBase` lowercases before the switch, which is the only
-        // reason `SiegeZone` and `MinimumVitalityPoints` — spelled in mixed
-        // case in every item that uses them — are recognised at all.
         assert_eq!(
             player_condition(&attrs(&[("SiegeZone", "126")])),
             Some(Cond::SiegeZone {
@@ -487,7 +340,6 @@ mod tests {
 
     #[test]
     fn a_malformed_level_range_is_ignored_rather_than_halved() {
-        // Java builds the condition only `if (range.length == 2)`.
         assert_eq!(player_condition(&attrs(&[("levelRange", "76")])), None);
         assert_eq!(
             player_condition(&attrs(&[("levelRange", "76;84")])),
@@ -519,15 +371,6 @@ mod tests {
         assert_eq!(message_from(None, None, Some("1")), CondMessage::Silent);
     }
 
-    /// An element or attribute the parser does not know is dropped without a
-    /// word, so an item would lose its gate. This reads every
-    /// `<conditions>` block of the shipped XML straight off the file, without
-    /// the parser, and fails on anything the port does not build: an element
-    /// outside `and`/`or`/`not`/`player`/`target` (Java's `using` and `game`
-    /// arms, which no item uses), or a `<player>`/`<target>` attribute that
-    /// does not parse to a condition on its own (one of the ~80 attribute arms
-    /// of `parsePlayerCondition`/`parseTargetCondition` the port leaves out
-    /// because no item uses them).
     #[test]
     fn every_condition_element_and_attribute_on_the_dist_is_parsed() {
         use quick_xml::events::Event;

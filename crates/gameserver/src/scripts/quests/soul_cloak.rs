@@ -1,26 +1,13 @@
-//! Olf Adams' three soul cloak quests: Zaken (10501), Freya (10502) and
-//! Frintezza (10503) Embroidered Soul Cloak, ports of
-//! `dist/game/data/scripts/quests/Q1050N_*EmbroideredSoulCloak/`.
-//!
-//! Each wants twenty soul fragments of one raid boss; every player of the
-//! command channel (or party) on the quest and in range gets one to three
-//! when the boss dies, and Olf Adams trades the twenty for the cloak. They
-//! differ in the boss, the fragment, the cloak and the level.
-//!
-//! Each quest file holds its `SoulCloak` as `QUEST`; the logic is here once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 const OLF_ADAMS: i32 = 32612;
 const FRAGMENT_COUNT: i64 = 20;
 
-/// What one of the three differs from the others in.
 pub(in crate::scripts) struct SoulCloak {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The bosses whose death gives fragments: one, or Freya's two modes.
     pub bosses: &'static [i32],
     pub soul_fragment: i32,
     pub reward: i32,
@@ -86,9 +73,8 @@ impl QuestScript for SoulCloak {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // Java's `checkIfInRange(ALT_PARTY_RANGE, npc, player, false)`: the
-        // height is not counted, so a member a floor above or below the boss
-        // collects too.
+        // The range check ignores height, so a member a floor above or below
+        // the boss collects too.
         let range = ctx.world.cfg.character.alt_party_range;
         for player in ctx.players_for_each(true, true) {
             ctx.retarget(player);

@@ -1,8 +1,3 @@
-//! Relationships Befitting Of The Status (10820) — port of
-//! `dist/game/data/scripts/quests/Q10820_RelationshipsBefittingOfTheStatus/`:
-//! a citrine pendant made by a Warsmith for Maestro Ishuma's certificate,
-//! once, from 99 while Lionel's second test is on. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, MinLevel},
@@ -24,13 +19,11 @@ const MIN_LEVEL: i32 = 99;
 
 const MAIN: &str = "Q10817_ExaltedOneWhoOvercomesTheLimit";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32615-02.html"),
     (Begun(MAIN), "32615-03.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32615-01.htm"),
     (ANY, Holding(CITRINE_PENDANT, 1), "32615-11.html"),

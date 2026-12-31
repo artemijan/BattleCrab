@@ -1,11 +1,3 @@
-/**
- * The admin monitoring and log-search pages against a stubbed API.
- *
- * What these pin down is the part `tsc` cannot see: that a gap in the data is
- * drawn as a gap, that game-only charts stay off the login server's tab, that
- * "Load older" really sends the server's cursor back, and that a search cut
- * short by its budget is presented as unfinished rather than as the end.
- */
 import { describe, expect } from "bun:test";
 
 import { type Call, type Stub, apiError, ok, openPage, see, textOf } from "./testutils/api";
@@ -109,7 +101,6 @@ describe("monitoring page", () => {
       .first();
     // Attached, not visible: a flat line has no height.
     await packets.waitFor({ state: "attached" });
-    // Two runs, not one line bridging the missing buckets.
     expect((await packets.getAttribute("d"))?.match(/M/g)).toHaveLength(2);
 
     await see(page, "Up 2h 5m");

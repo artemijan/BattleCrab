@@ -1,14 +1,8 @@
-//! The merchant board: multisell, sell and the merchant page.
-
 use super::finalize_custom;
 use super::read_html;
 use super::send_cb_html;
 use crate::game_loop::world::World;
 use tracing::warn;
-/// `HomeBoard`'s `_bbsmultisell;<id>,<page>` / `_bbsexcmultisell;<id>,<page>`
-/// branch: open the multisell window, then re-render the named Custom page (the
-/// nav pages pass `_bbstop`, whose file is absent → no re-render, exactly like
-/// Java's null `returnHtml`).
 pub(super) fn do_multisell(
     world: &mut World,
     client_id: u32,
@@ -39,10 +33,6 @@ pub(super) fn do_multisell(
     );
 }
 
-/// `HomeBoard`'s `_bbssell;<page>` branch: open the sell window (`BuyList` 423 +
-/// the sell tab), then re-render the named page. Buylist 423 is absent on this
-/// dist (as it is in the Java datapack — the command is unreachable from the
-/// shipped htmls), so the window is skipped with a warn rather than NPE'ing.
 pub(super) fn do_sell(world: &mut World, client_id: u32, object_id: i32, command: &str) {
     const CB_SELL_BUYLIST: i32 = 423;
 
@@ -55,8 +45,6 @@ pub(super) fn do_sell(world: &mut World, client_id: u32, object_id: i32, command
     if world.data.buy_lists.get(CB_SELL_BUYLIST).is_none() {
         warn!("CommunityBoard: sell buylist {CB_SELL_BUYLIST} not found.");
     }
-    // Java `HomeBoard`: `new BuyList(…, player, 0)` — the board shop is
-    // npc-less, so no castle takes a cut.
     crate::game_loop::commerce::shop::send_buy_window(
         world,
         client_id,
@@ -66,9 +54,8 @@ pub(super) fn do_sell(world: &mut World, client_id: u32, object_id: i32, command
     );
 }
 
-/// The accompanying-page render for the merchant branches: like [`serve_page`]
-/// but silent when the file is missing (the `_bbstop` sentinel names no file
-/// and is hit on every purchase — Java just leaves the board unchanged).
+/// Silent when the file is missing: `_bbstop` names no file and is hit on every
+/// purchase.
 pub(super) fn render_merchant_page(
     world: &mut World,
     client_id: u32,

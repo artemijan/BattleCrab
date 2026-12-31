@@ -1,20 +1,6 @@
-# Ratchets for `clippy::too_many_lines` and `clippy::cognitive_complexity`
-# (both `warn` in the root Cargo.toml, so `-D warnings` makes them hard limits).
-# Each is set to the largest function in the workspace, so today's code passes
-# and no function may grow past it. When you split one of the biggest
-# functions, lower the number to the new maximum (find it with the threshold
-# set to 1: `cargo clippy --workspace --all-targets` lists every function with
-# its value). Never raise them. See docs/CONVENTIONS.md.
+# Ratchets: each limit is the largest function in the workspace. Lower it when
+# you split that function, never raise it (docs/CONVENTIONS.md).
 
-# 300 since round M9 (was 869, 951 before M2). Three functions carry
-# `#[expect(clippy::too_many_lines)]` with a reason, because each is one list
-# whose length is its content: `scripts::build_registry` (registration order),
-# `CharacterConfig::load_from` (one field per key, so the compiler checks every
-# field is read) and the migration baseline's `create_characters` (generated).
-# Add no more without a reason of that kind.
-# Clippy's default is 100.
 too-many-lines-threshold = 300
 
-# Largest: 99, `game_loop/events/long_time_event.rs`. Was 222 (`db/commands`)
-# until round M2. Clippy's default is 25.
 cognitive-complexity-threshold = 99

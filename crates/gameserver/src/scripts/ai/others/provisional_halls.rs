@@ -1,9 +1,3 @@
-//! `ProvisionalHalls` — port of `ai/others/ProvisionalHalls`. On weekends Kerry
-//! leases a clan leader one of nine provisional clan halls for two weeks at
-//! 50 000 000 adena; the members enter through her and leave through the
-//! hall's maid. The lease lives in global variables, so it survives a
-//! restart, and runs out two weeks after the Saturday it was bought on.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::time::MILLIS_PER_DAY;
 use crate::game_loop::upkeep::global_vars;
@@ -17,7 +11,7 @@ const ADENA: i32 = 57;
 const HALL_PRICE: i64 = 50_000_000;
 const TWO_WEEKS: i64 = 1_209_600_000;
 
-/// In Java's order (`LinkedHashMap`): the first free one is leased.
+/// The order matters: the first free hall is leased.
 const CLAN_HALLS: [(i32, (i32, i32, i32, i32)); 9] = [
     (187, (-122_200, -116_552, -5798, 1779)),
     (186, (-122_264, -122_392, -5870, 15229)),
@@ -34,7 +28,6 @@ const HALL_OWNER_VAR: &str = "PCH_OWNER_";
 const HALL_TIME_VAR: &str = "PCH_TIME_";
 const HALL_RESET_VAR: &str = "PCH_RESET_";
 const HALL_RETURN_VAR: &str = "PCH_RETURN";
-/// Where the maid sends someone with no return point.
 const DEFAULT_RETURN: &str = "-112574,256057,-1449,-1";
 
 const SCRIPT: &str = "ProvisionalHalls";
@@ -48,7 +41,7 @@ fn is_weekend(now_ms: i64) -> bool {
     matches!(day_of_week(now_ms), 0 | 6)
 }
 
-/// This weekend's Saturday, 00:01 — when a lease bought now is dated from.
+/// This weekend's Saturday, 00:01: a lease bought now is dated from it.
 fn lease_start(now_ms: i64) -> i64 {
     let today = now_ms.div_euclid(MILLIS_PER_DAY) * MILLIS_PER_DAY;
     let saturday = if day_of_week(now_ms) == 6 {
@@ -72,8 +65,8 @@ fn arm_reset(world: &mut World, hall: i32, delay_ms: i64) {
     crate::game_loop::quests::timers::add(world, SCRIPT, &event, delay_ms.to_u64(), 0, 0, false);
 }
 
-/// The constructor's half: every lease still running gets its expiry back
-/// after a restart, at least a second out and 30 s early.
+/// Each running lease's expiry is re-armed after a restart, at least a second
+/// out and 30 s early.
 pub(crate) fn restore_resets(world: &mut World) {
     let now = commons::util::now_millis();
     for (hall, _) in CLAN_HALLS {
@@ -170,7 +163,6 @@ impl ProvisionalHalls {
         }
     }
 
-    /// `PCH_RESET_<id>`: a lease within a minute of its end is over.
     fn reset(ctx: &mut QuestCtx, hall: i32) {
         let now = commons::util::now_millis();
         if leased_at(ctx.world, hall) + TWO_WEEKS - 60_000 > now {

@@ -1,10 +1,3 @@
-//! Step Up To Lead (10827) — port of
-//! `dist/game/data/scripts/quests/Q10827_StepUpToLead/`: thirty raid bosses
-//! felled at the head of a party, for Sir Gustav's certificate, once, from 100
-//! while Lionel's third test is on. F176 on the start button. F237: this step
-//! alone made the player one of the Exalted, which is what Lionel's own test
-//! is for.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, MinLevel},
@@ -24,13 +17,11 @@ const MIN_LEVEL: i32 = 100;
 const MAIN: &str = "Q10823_ExaltedOneWhoShattersTheLimit";
 const NEEDED: i32 = 30;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30760-02.html"),
     (Begun(MAIN), "30760-03.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30760-01.htm"),
     (ANY, At(1), "30760-07.html"),

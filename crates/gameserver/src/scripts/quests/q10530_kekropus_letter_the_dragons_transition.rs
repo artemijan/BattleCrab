@@ -1,19 +1,13 @@
-//! Kekropus' Letter: The Dragon's Transition (10530) — port of
-//! `dist/game/data/scripts/quests/Q10530_KekropusLetterTheDragonsTransition/`,
-//! a `LetterQuest` for the other races at 81–84: Kekropus's letter sends
-//! the player to Jeronin in Giran, who sends them on to Namo in Dragon
-//! Valley. Java's hint on the way names the Den of Evil; the client has no
-//! Dragon Valley line for it, so it is kept.
+//! The hint on the way names the Den of Evil on purpose: the client has no
+//! Dragon Valley line for it.
 
 use crate::scripts::kekropus_letters::KekropusLetter;
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10530_KekropusLetterTheDragonsTransition";
 
-// NPCs
 const JERONIN: i32 = 30121;
 const NAMO: i32 = 33973;
-// Items
 const SOE_TOWN_OF_GIRAN: i32 = 46733;
 const SOE_DRAGON_VALLEY: i32 = 46734;
 

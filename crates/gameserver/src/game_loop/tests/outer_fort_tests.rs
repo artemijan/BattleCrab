@@ -1,5 +1,3 @@
-//! Messiah Castle's outer fort (265) and the castle dungeons (13–21). F251.
-
 use super::pailaka_tests::lords;
 use super::*;
 use crate::game_loop::helpers::instance_of;
@@ -20,7 +18,6 @@ const MATES: i32 = 7_931;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// Three parties of seven in one channel, none of whom can be hurt, with Erda.
 fn army() -> (World, Rx, i32) {
     let (mut world, rx) = ti_world(100);
     world.cfg.general.instance_finish_time_min = 5;
@@ -63,7 +60,6 @@ fn fort() -> (World, Rx, i32) {
     (world, rx, id)
 }
 
-/// The gun nearest to a point of one of the strongholds.
 fn gun_at(world: &World, id: i32, (x, y): (i32, i32)) -> i32 {
     [24023, 24042]
         .iter()
@@ -78,7 +74,6 @@ fn gun_at(world: &World, id: i32, (x, y): (i32, i32)) -> i32 {
 const DEVIANNE_1: (i32, i32) = (-251_671, 140_871);
 const ELIKIA_1: (i32, i32) = (-235_541, 145_780);
 
-/// The one commander (from 26199 on) who may come next.
 fn next_is(world: &mut World, id: i32, boss: i32) {
     let all = (1_i64 << 31) - 1;
     world
@@ -131,7 +126,6 @@ fn a_stronghold_and_its_sayune() {
     strike(&mut world, gun, 0.9);
     assert!(world.objects.has_component::<Casting>(&gun), "F251");
 
-    // Two at once, each with a call for help of his own.
     let varonia = summon(&mut world, id, DEVIANNE_1, 26225);
     let out = drain(&mut rx);
     assert!(says(&out, 14_250_034) && says(&out, 14_250_045));
@@ -152,12 +146,10 @@ fn a_stronghold_and_its_sayune() {
     assert_eq!(alive(&world, id, 26232).len(), 8, "F251: Aronia's stay");
     assert_eq!(alive(&world, id, 34300).len(), soldiers + 2);
     assert!(says(&drain(&mut rx), 14_250_007));
-    // The killer stands in Elikia's stronghold, and Devianne's is open.
     stand(&mut world, PLAYER, (-235_097, 146_863, 4150));
     assert_eq!(sayune::zone_of(&world, PLAYER), None, "F251");
     stand(&mut world, PLAYER, on_the_sayune);
     assert!(sayune::zone_of(&world, PLAYER).is_some());
-    // In no other fort, nor outside.
     let other = instances::create_from_template(&mut world, 265).unwrap();
     assert!(!game_loop::space::zones::sayune_enabled(
         &world,
@@ -176,8 +168,8 @@ fn a_commander_who_strengthens_himself() {
     let p = pos_of(&world, gun_at(&world, id, DEVIANNE_1)).unwrap();
     stand(&mut world, PLAYER, p);
     let grom = summon(&mut world, id, DEVIANNE_1, 26201);
-    // Next to him: the struck commander thinks in the blow, and one sent
-    // chasing could not cast ("Attackables cannot cast while moving").
+    // Next to him: the struck commander thinks within the blow, and one sent
+    // chasing could not cast while moving.
     let at = pos_of(&world, grom).unwrap();
     stand(&mut world, PLAYER, (at.0 + 30, at.1, at.2));
     strike(&mut world, grom, 0.4);
@@ -259,7 +251,6 @@ fn the_dungeon_under_the_castle() {
     stand(&mut world, mate, SPOT);
     drain(&mut rx);
     talk(&mut world, warden, DUNGEON);
-    // The template's reenter condition answers before the script's own check
-    // (`hasReenter.html`).
+    // The template's reenter condition answers before the script's own check.
     assert!(any_html(&mut rx).contains("you may not attend another one for at least 24 hours"));
 }

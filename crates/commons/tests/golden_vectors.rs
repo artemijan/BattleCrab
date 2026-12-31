@@ -1,6 +1,3 @@
-//! Byte-for-byte parity tests against vectors dumped from the Java
-//! `loginserver/crypt` classes (`tools/vector-dump/VectorDump.java`).
-
 use commons::crypt::{NewCrypt, RawRsaKeyPair, sha1_password};
 use num_bigint_dig::BigUint;
 

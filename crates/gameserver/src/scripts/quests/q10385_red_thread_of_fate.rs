@@ -1,18 +1,3 @@
-//! Red Thread of Fate (10385) — port of
-//! `dist/game/data/scripts/quests/Q10385_RedThreadOfFate/`: Raina's errand
-//! that opens the subclasses. A letter leads through Heine, the Garden of Eva
-//! and the Forge of the Gods; five gifts are laid down at five places of the
-//! past, and the Mother Tree shows the player Talking Island as it was
-//! ([`crate::scripts::instances::talking_island_past`]).
-//!
-//! F176 on the start button. F246: the five places had no quest button on
-//! their pages, so nothing said what to do there, and whoever left the past
-//! had no way back in and could not finish; they answer the player at once.
-//! The Brightest Light is spent at Shilen's altar, so a player who lost to the
-//! messenger, or met a restart, had nothing to call him with; the altar calls
-//! him again. The film's end was a plain event that closed whatever instance
-//! the button's NPC stood in.
-
 use crate::game_loop::quests::tables::{
     Cond::{Category, MinLevel, NotRace},
     StartRule,
@@ -45,7 +30,6 @@ const ROXXY: i32 = 33749;
 const BIOTIN: i32 = 30031;
 const INVISIBLE_ANGHEL_WATERFALL_NPC: i32 = 19544;
 const SHILEN_MESSENGER: i32 = 27492;
-/// The places of the past.
 const PLACES: [i32; 5] = [
     ALTAR_OF_SHILEN,
     MOTHER_TREE,
@@ -91,7 +75,6 @@ const ERTHEIA: i32 = 6;
 const SOCIAL_BOW: i32 = 7;
 const ROXXY_VAR: &str = "roxxy_npc_check";
 const DARIN_VAR: &str = "darin_npc_check";
-/// `Movie.SC_SUB_QUEST`, and how long it runs.
 const SC_SUB_QUEST: i32 = 75;
 const FILM_MS: u64 = 35_000;
 
@@ -113,7 +96,6 @@ const YOU_HAVE_REACHED_ANGHEL_WATERFALL: i32 = 1_802_525;
 const YOU_MUST_DEFEAT_SHILENS_MESSENGER: i32 = 18564;
 const HOW_DARE_YOU_DESECRATE_THE_ALTAR: i32 = 18563;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33491-08.htm"),
     (Category("SIXTH_CLASS_GROUP"), "33491-08.htm"),
@@ -169,7 +151,6 @@ fn go(ctx: &mut QuestCtx, (x, y, z): (i32, i32, i32)) {
     ctx.teleport_to(x, y, z);
 }
 
-/// Shilen's Messenger comes up at the altar, unless one is there.
 fn call_messenger(ctx: &mut QuestCtx) {
     if !ctx.npcs_near(SHILEN_MESSENGER, 2000).is_empty() {
         return;
@@ -182,13 +163,11 @@ fn call_messenger(ctx: &mut QuestCtx) {
     }
 }
 
-/// What a place of the past has to say at this step.
 fn at_place(ctx: &mut QuestCtx) -> Option<&'static str> {
     let (hint, page) = match (ctx.npc_id, ctx.cond()) {
         (DESERTED_DWARVEN_HOUSE, 14) => (USE_THE_FONDEST_HEART, "33788-01.html"),
         (PAAGRIO_TEMPLE, 15) => (USE_THE_FIERCEST_FLAME, "33787-01.html"),
         (ALTAR_OF_SHILEN, 16) if ctx.quest_items_count(BRIGHTEST_LIGHT) == 0 => {
-            // F246: the light is spent.
             call_messenger(ctx);
             return None;
         }
@@ -205,7 +184,6 @@ fn at_place(ctx: &mut QuestCtx) -> Option<&'static str> {
     Some(page)
 }
 
-/// Whether [`at_place`] has anything for the player.
 fn awaited(ctx: &QuestCtx) -> bool {
     let cond = ctx.cond();
     ctx.is_started()
@@ -268,7 +246,7 @@ impl QuestScript for Q10385RedThreadOfFate {
                     ctx.set_cond(1, false);
                     ctx.give_items(MYSTERIOUS_LETTER, 1);
                 }
-                // `setCond(2)` and back: the arrow over Morelyn.
+                // The cond goes to 2 and back to show the arrow over Morelyn.
                 banner(ctx, READ_THE_MYSTERIOUS_LETTER);
                 true
             }
@@ -369,7 +347,6 @@ impl QuestScript for Q10385RedThreadOfFate {
             }
             "30031-03.html" if cond == 20 => {
                 ctx.set_cond(21, true);
-                // The past waits for one who has not met the knight.
                 ctx.set_memo_state(1);
                 banner(ctx, GO_OUTSIDE_THE_TEMPLE);
                 true
@@ -477,7 +454,6 @@ impl QuestScript for Q10385RedThreadOfFate {
         Some(page.to_string())
     }
 
-    /// A bow before Lanya.
     fn on_social_action(&self, ctx: &mut QuestCtx, action_id: i32) {
         if action_id != SOCIAL_BOW || !ctx.is_cond(3) || ctx.player_target_npc_id() != LANYA {
             return;

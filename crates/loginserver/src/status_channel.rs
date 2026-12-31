@@ -52,8 +52,6 @@ use tracing::{info, warn};
 
 use crate::context::LoginContext;
 
-/// Serve the status channel until the process exits: one connection is one line
-/// and one close.
 pub async fn accept_loop(listener: TcpListener, ctx: Arc<LoginContext>) {
     answer_connections(listener, "status channel", ctx, |ctx, _| async move {
         snapshot_line(&ctx).await
@@ -61,7 +59,6 @@ pub async fn accept_loop(listener: TcpListener, ctx: Arc<LoginContext>) {
     .await;
 }
 
-/// The single JSON line a connection receives, newline-terminated.
 pub(crate) async fn snapshot_line(ctx: &LoginContext) -> String {
     let servers: Vec<serde_json::Value> = ctx
         .controller
@@ -78,17 +75,11 @@ pub(crate) async fn snapshot_line(ctx: &LoginContext) -> String {
             })
         })
         .collect();
-    // `login` is unconditional on purpose: if this line is being written, the
-    // login server is up. The dashboard's "offline" signal is the connection
-    // being refused, not a field in here.
+    // `login` is constant: a dead login server refuses the connection instead.
     let body = serde_json::json!({ "login": "up", "servers": servers });
     format!("{body}\n")
 }
 
-/// Bind the status channel, if the operator left it enabled.
-///
-/// A bind failure is logged and swallowed rather than aborting startup: the
-/// game must not fail to boot because a monitoring port is already in use.
 pub async fn spawn(ctx: Arc<LoginContext>) {
     let cfg = &ctx.config;
     if cfg.internal_status_port == 0 {

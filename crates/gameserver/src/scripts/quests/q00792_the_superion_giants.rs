@@ -1,10 +1,3 @@
-//! The Superion Giants (792) — port of
-//! `dist/game/data/scripts/quests/Q00792_TheSuperionGiants/`: Traces of the
-//! scattered giants for Histy: 100 to 300 of them, more for those the Giant
-//! Trackers trust, daily, from 102 after "Superion Appears". F176 on the start
-//! button. F237: the larger missions could be taken by a forged button, or
-//! changed for another once under way.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -23,13 +16,11 @@ const INTERMEDIATE_SUPPLY_BOX: i32 = 48255;
 const ADVANCED_SUPPLY_BOX: i32 = 48256;
 const MIN_LEVEL: i32 = 102;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34243-00.htm"),
     (Finished("Q10856_SuperionAppears"), "34243-00.htm"),
 ];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::GiantTrackers,
     npc: HISTY,

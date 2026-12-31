@@ -1,8 +1,3 @@
-//! `AdminClanHall` — `//clanhall [page=N] [id=N [action=A [actionVal=V]]]`:
-//! the paged hall list (`clanhall_list.htm`), one hall's page
-//! (`clanhall_detail.htm`) and its buttons (give / take, open / close the
-//! doors, teleport inside / outside, remove a function).
-
 use crate::game_loop::clans;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
@@ -12,10 +7,8 @@ use data::model::components::space::Position;
 use network::server_packets::sm_ids;
 use std::fmt::Write as _;
 
-/// `PageBuilder.newBuilder(list, 4, …)`.
 const HALLS_PER_PAGE: usize = 4;
 
-/// Java's `parseString`: the first `name=([^\s]+)` anywhere in the command.
 fn param<'a>(full: &'a str, name: &str) -> Option<&'a str> {
     let key = format!("{name}=");
     let mut from = 0;
@@ -33,15 +26,12 @@ fn param<'a>(full: &'a str, name: &str) -> Option<&'a str> {
     None
 }
 
-/// Java's `parseInt`: [`param`] as a number, `default` when absent or bad.
 fn param_int(full: &str, name: &str, default: i32) -> i32 {
     param(full, name)
         .and_then(|v| v.parse().ok())
         .unwrap_or(default)
 }
 
-/// `processBypass`: an id and an action run the action, an id alone opens the
-/// hall's page, anything else the list.
 pub(super) fn admin_clanhall(world: &mut World, client_id: u32, gm_object_id: i32, full: &str) {
     let page = param_int(full, "page", 0);
     let hall_id = param_int(full, "id", 0);
@@ -55,15 +45,11 @@ pub(super) fn admin_clanhall(world: &mut World, client_id: u32, gm_object_id: i3
     }
 }
 
-/// The hall's owning clan's name, if it has one.
 fn owner_name(world: &World, hall_id: i32) -> Option<String> {
     let owner_id = world.clan_halls.get(&hall_id)?.owner_id;
     world.clans.get(&owner_id).map(|c| c.name.clone())
 }
 
-/// `doAction`, ending on the hall's page (Java re-runs `admin_clanhall id=N`).
-/// For a hall that does not exist Java says "does not exist!" here and again
-/// on the page it re-opens (J, fixed: once, from the page).
 fn do_action(
     world: &mut World,
     client_id: u32,
@@ -80,7 +66,6 @@ fn do_action(
         match action {
             "openCloseDoors" => {
                 if let Some(v) = action_val {
-                    // `Boolean.parseBoolean`.
                     let open = v.eq_ignore_ascii_case("true");
                     clans::hall_auction::open_close_hall_doors(world, hall_id, open);
                 }
@@ -90,7 +75,6 @@ fn do_action(
                     let loc = match v {
                         "inside" => Some(owner_restart),
                         "outside" => Some(banish),
-                        // `player.getLocation()`: a teleport on the spot.
                         _ => world
                             .objects
                             .get_component::<Position>(&gm_object_id)
@@ -113,9 +97,6 @@ fn do_action(
                     );
                 }
             }
-            // Java's `Integer.parseInt(actionVal)` throws on a missing or bad
-            // id and nothing follows; and on success it sends the page twice
-            // (J, fixed: no such function, and the page once).
             "cancelFunc" => {
                 if let Some(func_id) = action_val.and_then(|v| v.parse::<i32>().ok()) {
                     clans::hall_function::remove_function(world, hall_id, func_id);
@@ -127,10 +108,7 @@ fn do_action(
     send_details(world, client_id, hall_id);
 }
 
-/// `give`: the targeted player's clan, which must hold no hall. Java sends
-/// `THAT_IS_AN_INCORRECT_TARGET` for a clanless target or one whose clan
-/// already has a hall and then calls `setOwner` anyway, so the first took the
-/// hall away and the second held two (J, fixed: the refusal stops there).
+/// The targeted player's clan must hold no hall.
 fn give(world: &mut World, client_id: u32, gm_object_id: i32, hall_id: i32) {
     let clan_id = target::current_player(world, gm_object_id)
         .map(|oid| clans::clan_of_or_zero(world, oid))
@@ -143,9 +121,6 @@ fn give(world: &mut World, client_id: u32, gm_object_id: i32, hall_id: i32) {
     }
 }
 
-/// `sendClanHallList`: the halls by id, four to a page, with the
-/// `NextPrevPageHandler` strip past one page (the `%pages%` table itself is
-/// there whenever there is a page).
 fn send_list(world: &World, client_id: u32, page: i32) {
     let mut halls: Vec<(i32, bool)> = world
         .clan_halls
@@ -199,8 +174,6 @@ fn send_list(world: &World, client_id: u32, page: i32) {
     );
 }
 
-/// `sendClanHallDetails`: owner, grade, size and the rented functions (each
-/// with a Remove button); an unknown id says so and opens the list.
 fn send_details(world: &World, client_id: u32, hall_id: i32) {
     let Some(grade) = world.clan_halls.get(&hall_id).map(|h| h.grade) else {
         helpers::send_message(
@@ -233,10 +206,7 @@ fn send_details(world: &World, client_id: u32, hall_id: i32) {
              </tr></table><table border=0 cellpadding=0 cellspacing=0 bgcolor=\"363636\">",
         );
         for (id, func) in functions {
-            // `ResidenceFunction.getType()`: NONE without a template.
             let kind = world.data.residence_functions.type_of(id).unwrap_or("NONE");
-            // `SimpleDateFormat("dd/MM HH:mm")`, UTC like the port's other
-            // formatters.
             let (_, month, day, hour, minute, _) =
                 commons::util::civil_from_millis(func.expiration);
             let _ = write!(

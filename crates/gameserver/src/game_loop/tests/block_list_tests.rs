@@ -1,6 +1,3 @@
-//! `model/BlockList` + `clientpackets/RequestBlock`, and the `isBlocked`
-//! filter each consumer applies.
-
 use super::mail_tests::send_post_body;
 use super::*;
 use crate::game_loop::social::chat;
@@ -25,8 +22,6 @@ fn block_body(kind: i32, name: Option<&str>) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// Two players who can hear each other, both known to the offline name table
-/// (Java's `CharInfoTable`, which is how `RequestBlock` resolves a name).
 fn two_players(
     world: &mut World,
 ) -> (
@@ -45,7 +40,6 @@ fn two_players(
     (a, b)
 }
 
-/// Blocking is one row in one direction, persisted, and both parties are told.
 #[test]
 fn blocking_adds_one_row_notifies_both_and_is_not_mutual() {
     let (mut world, _tx, mut db_rx, ..) = test_world();
@@ -89,7 +83,6 @@ fn blocking_adds_one_row_notifies_both_and_is_not_mutual() {
         "exactly one row, owner→target"
     );
 
-    // Unblocking removes it and persists the delete.
     block_list::handle_request_block(&mut world, 1, &block_body(UNBLOCK, Some("P2002")));
     assert!(!block_list::is_blocked(&world, 2001, 2002));
     assert_eq!(
@@ -106,8 +99,6 @@ fn blocking_adds_one_row_notifies_both_and_is_not_mutual() {
     )));
 }
 
-/// `RequestBlock` runs the same refusals for BLOCK and UNBLOCK before it reads
-/// the list, each with its own answer.
 #[test]
 fn block_and_unblock_refuse_the_same_names() {
     for kind in [BLOCK, UNBLOCK] {
@@ -119,20 +110,19 @@ fn block_and_unblock_refuse_the_same_names() {
             drain(&mut rx_a)
         };
 
-        // Unknown name — deliberately indistinguishable from a hidden character.
+        // An unknown name is deliberately indistinguishable from a hidden
+        // character.
         assert_eq!(
             ids_after_opcode(&answers(&mut world, "Nobody"), opcodes::SYSTEM_MESSAGE),
             vec![sm_ids::YOU_HAVE_FAILED_TO_REGISTER_THE_USER_TO_YOUR_IGNORE_LIST],
             "kind {kind}"
         );
 
-        // Naming yourself: Java returns with **no** message at all.
         assert!(answers(&mut world, "P2001").is_empty(), "kind {kind}: self");
         assert!(!block_list::is_blocked(&world, 2001, 2001));
 
-        // A GM cannot be blocked. `GameData::for_test` ships `AdminData::empty()`,
-        // where *no* access level is a GM — so the real table has to be loaded or
-        // this case silently exercises the ordinary-player path instead.
+        // `for_test` data has no GM access levels, so the real table is loaded
+        // or this case tests an ordinary player.
         world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
         world.player_mut(2002).access_level = world.data.admin.highest_level();
         assert!(
@@ -147,7 +137,6 @@ fn block_and_unblock_refuse_the_same_names() {
         assert!(!block_list::is_blocked(&world, 2001, 2002));
         world.player_mut(2002).access_level = 0;
 
-        // Unblocking someone who is not blocked answers SM 144.
         if kind == UNBLOCK {
             assert_eq!(
                 ids_after_opcode(&answers(&mut world, "P2002"), opcodes::SYSTEM_MESSAGE),
@@ -157,11 +146,6 @@ fn block_and_unblock_refuse_the_same_names() {
     }
 }
 
-/// `ALLBLOCK`/`ALLUNBLOCK` drive message-refusal mode — the `isBlockAll` half
-/// of `isBlocked`, which blocks everyone while the stored list stays empty.
-/// For an owner who is online the static lookup is `isBlocked` too.
-/// `Player.setMessageRefusal` sends `EtcStatusUpdate` after the system
-/// message, with mask bit 1 (the chat-block icon) following the flag.
 #[test]
 fn all_block_blocks_everyone_without_touching_the_list() {
     let (mut world, ..) = test_world();
@@ -179,7 +163,6 @@ fn all_block_blocks_everyone_without_touching_the_list() {
         assert_eq!(ids_after_opcode(&pkts, opcodes::SYSTEM_MESSAGE), vec![sm]);
         let at = |opcode: u8| pkts.iter().position(|p| p[0] == opcode);
         let sm_at = at(opcodes::SYSTEM_MESSAGE).expect("system message");
-        // 0xF9 = `EtcStatusUpdate`, the opcode `etc_status_mask` reads.
         let etc_at = at(0xF9).expect("EtcStatusUpdate");
         assert!(sm_at < etc_at, "message first, then the icon refresh");
         let icon = etc_status_mask(&pkts).map(|m| m & 1);
@@ -201,8 +184,6 @@ fn all_block_blocks_everyone_without_touching_the_list() {
     }
 }
 
-/// The names client 1 gets on asking for its block list, each with an empty
-/// memo slot after it.
 #[track_caller]
 fn listed_names(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<String> {
     block_list::handle_request_block(world, 1, &block_body(BLOCKLIST, None));
@@ -217,7 +198,6 @@ fn listed_names(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> 
     (0..count).map(entry).collect()
 }
 
-/// `BLOCKLIST` answers with the names, sorted so the window does not reshuffle.
 #[test]
 fn the_block_list_request_answers_with_names() {
     let (mut world, ..) = test_world();
@@ -229,7 +209,7 @@ fn the_block_list_request_answers_with_names() {
     block_list::handle_request_block(&mut world, 1, &block_body(BLOCK, Some("P2002")));
     drain(&mut rx_a);
 
-    // Sorted by object id: 2002 then 2003, regardless of insertion order.
+    // Sorted by object id, not insertion order.
     assert_eq!(
         listed_names(&mut world, &mut rx_a),
         ["P2002", "P2003"],
@@ -237,14 +217,11 @@ fn the_block_list_request_answers_with_names() {
     );
 }
 
-/// The whole point of the deferral: a blocked speaker is filtered out of every
-/// broadcast channel, and **Shout is bidirectional where Trade is not**.
 #[test]
 fn a_block_filters_every_broadcast_channel() {
     let (mut world, ..) = test_world();
     let (mut rx_a, mut rx_b) = two_players(&mut world);
 
-    // 2002 blocks 2001, so 2002 stops hearing 2001.
     block_list::handle_request_block(&mut world, 2, &block_body(BLOCK, Some("P2001")));
 
     for ty in [
@@ -262,9 +239,8 @@ fn a_block_filters_every_broadcast_channel() {
         );
     }
 
-    // The reverse direction: 2001 has NOT blocked 2002, so 2001 still hears
-    // 2002 on Trade — but not on Shout, whose in-region branch tests both
-    // lists. This asymmetry is Java's, and collapsing the two would hide it.
+    // 2001 has not blocked 2002, so it still hears him on Trade but not on
+    // Shout, whose in-region branch tests both lists.
     drain(&mut rx_a);
     chat::handle_say2(
         &mut world,
@@ -288,8 +264,6 @@ fn a_block_filters_every_broadcast_channel() {
     );
 }
 
-/// A whisper to someone who blocked you is refused with the same message as
-/// message-refusal mode, so a blocked sender cannot tell the two apart.
 #[test]
 fn a_whisper_to_a_blocker_is_refused_indistinguishably() {
     let (mut world, ..) = test_world();
@@ -310,9 +284,6 @@ fn a_whisper_to_a_blocker_is_refused_indistinguishably() {
     assert!(drain(&mut rx_b).is_empty(), "nothing delivered");
 }
 
-/// Mail asks through Java's static `isInBlockList(ownerId, targetId)`, which
-/// must work when the addressee is offline — the case a per-player component
-/// could not answer, and the reason the list is world state.
 #[test]
 fn mail_is_refused_by_an_offline_addressees_block_list() {
     let (mut world, ..) = test_world();
@@ -320,12 +291,10 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
     insert_adena_template(&mut world);
     let mut rx_a = ingame_player(&mut world, 1, 2001, 0, 0, 0);
     give_item(&mut world, 2001, 0x5000_0200, 57, 1_000);
-    // 2002 never logs in: it exists only in the name table and the block map.
     world.char_ids_by_name.insert("p2002".into(), 2002);
     world.block_lists.entry(2002).or_default().insert(2001);
     drain(&mut rx_a);
 
-    // `RequestSendPost`: receiver, no COD, subject, text, no items, no price.
     let body = send_post_body("P2002", false, "hi", "there", &[], 0);
     let mail = ex_packet(cp::ex_opcodes::REQUEST_SEND_POST, &body);
 
@@ -337,19 +306,15 @@ fn mail_is_refused_by_an_offline_addressees_block_list() {
     assert!(world.mail.inbox(2002).is_empty());
     assert_eq!(count_of_item(&world, 2001, 57), 1_000, "no fee charged");
 
-    // A list naming somebody else lets the same mail through.
     world.block_lists.insert(2002, [2003].into_iter().collect());
     on_packet(&mut world, 1, &mail);
     assert_eq!(world.mail.inbox(2002).len(), 1);
 }
 
-/// A blocked character who is offline is shown under the stored spelling of
-/// the name (`CharInfoTable.getNameById`), not the lowercased lookup key.
 #[test]
 fn an_offline_blocked_character_keeps_the_stored_case_of_its_name() {
     let (mut world, ..) = test_world();
     let (mut rx_a, _rx_b) = two_players(&mut world);
-    // 2003 never logs in; the boot load registers it as stored.
     crate::game_loop::mail::on_loaded(
         &mut world,
         vec![],
@@ -386,16 +351,11 @@ fn an_offline_blocked_character_keeps_the_stored_case_of_its_name() {
     assert_eq!(listed_names(&mut world, &mut rx_a), ["MixedCase"]);
 }
 
-/// Party, clan and command-channel lines skip a member who blocked the
-/// speaker (`broadcastCreatureSay(cs, broadcaster)` /
-/// `broadcastCSToOnlineMembers`); alliance chat reaches every online member of
-/// every allied clan.
 #[test]
 fn group_channels_skip_a_member_who_blocked_the_speaker() {
     let (mut world, ..) = test_world();
     let (mut rx_a, mut rx_b) = two_players(&mut world);
 
-    // One clan for the pair, in alliance 77 with a second clan holding 2003.
     let mut rx_c = ingame_player(&mut world, 3, 2003, 0, 0, 0);
     let mut clan = test_clan(900, 2001);
     clan.ally_id = 77;
@@ -411,7 +371,6 @@ fn group_channels_skip_a_member_who_blocked_the_speaker() {
         p.ally_id = 77;
     }
 
-    // Alliance: both clans hear it, speaker included.
     for rx in [&mut rx_a, &mut rx_b, &mut rx_c] {
         drain(rx);
     }
@@ -431,7 +390,6 @@ fn group_channels_skip_a_member_who_blocked_the_speaker() {
         );
     }
 
-    // 2002 blocks 2001: clan chat no longer reaches 2002.
     block_list::handle_request_block(&mut world, 2, &block_body(BLOCK, Some("P2001")));
     drain(&mut rx_a);
     drain(&mut rx_b);
@@ -446,7 +404,7 @@ fn group_channels_skip_a_member_who_blocked_the_speaker() {
         "clan chat skips the blocker"
     );
 
-    // Alliance chat has no block-list filter in Java.
+    // Alliance chat has no block-list filter.
     chat::handle_say2(
         &mut world,
         1,
@@ -458,7 +416,6 @@ fn group_channels_skip_a_member_who_blocked_the_speaker() {
     );
 }
 
-/// A speaker whose clan is in no alliance is told so and nothing is sent.
 #[test]
 fn alliance_chat_outside_an_alliance_is_refused() {
     let (mut world, ..) = test_world();
@@ -480,8 +437,8 @@ fn alliance_chat_outside_an_alliance_is_refused() {
     commons::assert_empty!(drain(&mut rx_b));
 }
 
-/// `RequestFriendInvite` toward a player you blocked: `YOU_HAVE_BLOCKED_C1`
-/// carries `friend.getName()`, the stored spelling, not the typed one.
+/// `YOU_HAVE_BLOCKED_C1` carries the stored spelling of the name, not the typed
+/// one.
 #[test]
 fn a_friend_invite_to_a_blocked_player_names_them_as_stored() {
     let (mut world, ..) = test_world();

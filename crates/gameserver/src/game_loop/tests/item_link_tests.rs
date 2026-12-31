@@ -1,14 +1,8 @@
-//! Shift-clicked chat item links: `Say2.parseAndPublishItem` plus the
-//! `RequestExRqItemLink` / `ExRpItemLink` pair that fills the "?" a reader
-//! clicks in the chat line.
-
 use super::*;
 use crate::game_loop::character::inventory;
 
 const LINKED_ITEM: i32 = 9101;
 
-/// The markup the client wraps around a shift-clicked item: `\x08` … `\x08`,
-/// with the inventory object id in the `ID=` field.
 fn item_link(object_id: i32, title: &str) -> String {
     format!("\u{8}\tType=1\tID={object_id}\tColor=0\tUnderline=0\tTitle={title}\u{8}")
 }
@@ -20,7 +14,7 @@ fn link_world() -> (
     UnboundedReceiver<LoginLinkCommand>,
 ) {
     let (mut world, db_tx, db_rx, link_rx) = test_world();
-    world.id_pool = 0x2000_0000..0x2000_1000; // object ids for the granted items
+    world.id_pool = 0x2000_0000..0x2000_1000;
     world
         .data
         .item_data
@@ -29,7 +23,7 @@ fn link_world() -> (
             name: "Squire's Sword".into(),
             kind: data::item_data::kinds::ItemKind::Weapon,
             type2: 0,
-            body_part: 0x0080, // R-hand
+            body_part: 0x0080,
             is_stackable: false,
             is_infinite: false,
             is_sellable: true,
@@ -39,9 +33,6 @@ fn link_world() -> (
     (world, db_tx, db_rx, link_rx)
 }
 
-/// Players 3001 and 3002 in earshot of each other, on clients 1 and 2, and a
-/// [`LINKED_ITEM`] in `owner`'s bag, by object id; nothing waits in either
-/// queue.
 fn item_held_by(
     owner: i32,
 ) -> (
@@ -60,7 +51,6 @@ fn item_held_by(
     (world, a_rx, b_rx, item_oid)
 }
 
-/// Player 3001 says `text` with a link to the item behind it.
 fn say_with_link(world: &mut World, text: &str, item_oid: i32) {
     say(
         world,
@@ -72,7 +62,6 @@ fn request_item_link(world: &mut World, client_id: u32, object_id: i32) {
     send_ex(world, client_id, 0x1E, &object_id.to_le_bytes());
 }
 
-/// The `ExRpItemLink` answer, decoded: (object id, item id, count, body part).
 fn parse_item_link_answer(pkt: &[u8]) -> (i32, i32, i64, i64) {
     assert_eq!(pkt[0], server_packets::opcodes::EX, "an extended packet");
     assert_eq!(
@@ -80,7 +69,7 @@ fn parse_item_link_answer(pkt: &[u8]) -> (i32, i32, i64, i64) {
         0x6D,
         "ExRpItemLink sub-opcode"
     );
-    // writeItem: mask u8, object id, item id, T1 u8, count i64, type2 u8,
+    // Item block: mask u8, object id, item id, T1 u8, count i64, type2 u8,
     // customType1 u8, equipped i16, body part i64, …
     let oid = i32::from_le_bytes(pkt[4..8].try_into().unwrap());
     let item_id = i32::from_le_bytes(pkt[8..12].try_into().unwrap());
@@ -93,8 +82,6 @@ fn item_link_answers(pkts: &[Vec<u8>]) -> Vec<&Vec<u8>> {
     pkts.iter().filter(|p| is_ex(p, 0x6D)).collect()
 }
 
-/// The whole round trip: A shift-clicks an item into general chat, B hears the
-/// line and clicks the link, and the server answers with that item's row.
 #[test]
 fn a_shift_clicked_item_can_be_inspected_by_the_reader() {
     let (mut world, mut a_rx, mut b_rx, item_oid) = item_held_by(3001);
@@ -126,8 +113,6 @@ fn a_shift_clicked_item_can_be_inspected_by_the_reader() {
     );
 }
 
-/// Java's `item.isPublished()` gate: an object id nobody linked is never
-/// answered, so a client cannot read a stranger's inventory by guessing ids.
 #[test]
 fn an_unpublished_item_is_never_answered() {
     let (mut world, _a_rx, mut b_rx, item_oid) = item_held_by(3001);
@@ -140,8 +125,6 @@ fn an_unpublished_item_is_never_answered() {
     );
 }
 
-/// Java logs "trying publish item which does not own" and returns false, which
-/// drops the whole line — a player cannot link someone else's item.
 #[test]
 fn linking_an_item_you_do_not_own_drops_the_line() {
     let (mut world, _a_rx, mut b_rx, other_oid) = item_held_by(3002);
@@ -158,13 +141,10 @@ fn linking_an_item_you_do_not_own_drops_the_line() {
     );
 }
 
-/// Java: "Allow higher limit if player shift some item (text is longer then)"
-/// — 500 chars with a link, 105 without.
 #[test]
 fn an_item_link_raises_the_chat_length_cap() {
     let (mut world, mut a_rx, mut b_rx, item_oid) = item_held_by(3001);
 
-    // A link plus enough padding to clear the 105-char cap but stay under 500.
     let line = format!(
         "{}{}",
         "x".repeat(120),
@@ -178,7 +158,6 @@ fn an_item_link_raises_the_chat_length_cap() {
     );
     drain(&mut a_rx);
 
-    // Past 500 even a linked line is spam.
     let long = format!(
         "{}{}",
         "x".repeat(500),
@@ -195,8 +174,6 @@ fn an_item_link_raises_the_chat_length_cap() {
     );
 }
 
-/// The publish flag dies with the player, as Java's per-`Item` `_published`
-/// does when the instance is dropped at logout.
 #[test]
 fn logging_out_kills_the_publishers_links() {
     let (mut world, mut a_rx, mut b_rx, item_oid) = item_held_by(3001);

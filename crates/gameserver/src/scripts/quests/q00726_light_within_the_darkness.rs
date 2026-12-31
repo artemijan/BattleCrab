@@ -1,8 +1,3 @@
-//! Light Within The Darkness (726) — port of
-//! `dist/game/data/scripts/quests/Q00726_LightWithinTheDarkness/`: A
-//! fortress's prison emptied for its warden, who forgives a kill for it, from
-//! 85. F176 on the start button, which also asks for the fortress now (F260).
-
 use crate::scripts::ai::others::fortress_services::owns_fort_of_npc;
 use crate::scripts::within_the_darkness::WithinTheDarkness;
 

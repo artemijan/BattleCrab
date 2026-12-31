@@ -1,10 +1,3 @@
-//! Door state changes — the port of `Door.openMe`/`closeMe`/
-//! `broadcastStatusUpdate` plus the `BY_TIME` cycle (`startTimerOpen` /
-//! `TimerOpen`) and the auto-close task. Open state lives in
-//! `world.geo.doors` (the collision grid the geo queries — and the path
-//! worker — read); this module flips it and broadcasts the client packets.
-//! Group/child cascades are not ported (this dist declares none).
-
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
@@ -16,13 +9,10 @@ use network::server_packets;
 
 use data::model::ticks::ms_to_ticks;
 
-/// `Door.sendInfo(player)`: `StaticObjectInfo` + `DoorStatusUpdate` for one
-/// door to one session (enter-world burst, region-cross deltas).
 pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i32) {
     let Some(door) = world.objects.get_component::<Door>(&door_oid) else {
         return;
     };
-    // `if (isVisibleFor(player))`: a door `//setinvis` hid reaches GMs only.
     if let ClientSession::InGame(s) = session
         && crate::game_loop::space::visibility::hidden_from(world, door_oid, s.player_object_id())
     {
@@ -34,8 +24,6 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
     let open = door_open_state(world, door_oid, door.door_id);
     let siege = door_siege(world, door_oid, t.show_hp);
     let max_hp = door_max_hp(world, door);
-    // `new StaticObjectInfo(this, player.isGM())`: a GM gets the targetable
-    // form (unlike `broadcastStatusUpdate`, the residence does not count here).
     let gm = match session {
         ClientSession::InGame(s) => world
             .objects
@@ -51,10 +39,6 @@ pub(crate) fn send_door_info(world: &World, session: &ClientSession, door_oid: i
     ));
 }
 
-/// Java `Door.getMaxHp()` (`DoorStat.getMaxHp`): the template's `baseHpMax`
-/// times the door's upgrade ratio, which `Castle.setDoorUpgrade` sets on the
-/// castle's own (world) door. An instance copy is a door object of its own
-/// and keeps ratio 1.
 pub(crate) fn door_max_hp(world: &World, door: &Door) -> i32 {
     let base = world
         .data
@@ -70,7 +54,6 @@ pub(crate) fn door_max_hp(world: &World, door: &Door) -> i32 {
     base * crate::game_loop::siege::treasury::door_upgrade_ratio(world, door.door_id)
 }
 
-/// [`door_max_hp`] by object id; 1 for an object that is not a door.
 pub(crate) fn door_max_hp_of(world: &World, door_oid: i32) -> i32 {
     world
         .objects
@@ -78,8 +61,6 @@ pub(crate) fn door_max_hp_of(world: &World, door_oid: i32) -> i32 {
         .map_or(1, |d| door_max_hp(world, d))
 }
 
-/// Java `Door.getCastle()`/`getFort()` (the residence whose siege zone holds
-/// the door) and `isEnemy()` (that zone active, and the door shows HP).
 pub(crate) fn door_siege(world: &World, door_oid: i32, show_hp: bool) -> server_packets::DoorSiege {
     let residence = crate::game_loop::clans::in_siege_zone(world, door_oid);
     server_packets::DoorSiege {
@@ -90,8 +71,8 @@ pub(crate) fn door_siege(world: &World, door_oid: i32, show_hp: bool) -> server_
     }
 }
 
-/// An instance door copy reads its own [`InstanceDoorOpen`] flag; every other
-/// door reads the shared collision grid (Java's single global door state).
+/// An instance door copy reads its own flag; every other door reads the shared
+/// collision grid.
 pub(crate) fn door_open_state(world: &World, door_object: i32, door_id: i32) -> bool {
     world
         .objects
@@ -99,9 +80,6 @@ pub(crate) fn door_open_state(world: &World, door_object: i32, door_id: i32) -> 
         .map_or_else(|| world.geo.doors.is_open(door_id), |s| s.0)
 }
 
-/// `Door.broadcastStatusUpdate()`: push the new state to everyone whose
-/// region block contains the door — the targetable `StaticObjectInfo` to a GM
-/// and for any residence door, the plain one otherwise.
 pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     let Some(door) = world.objects.get_component::<Door>(&door_oid) else {
         return;
@@ -147,16 +125,8 @@ pub(crate) fn broadcast_status(world: &World, door_oid: i32) {
     }
 }
 
-/// `Door.openMe()`: no-op when already open; otherwise flip, broadcast, and
-/// arm the auto-close (script-triggered doors with a `closeTime` shut
-/// themselves — `BY_TIME` doors are driven by their cycle task instead).
-/// The object id of the **shared-grid** door carrying `door_id`.
-///
-/// Door object ids are allocated dynamically, so this scans the door regions.
-/// Instance door copies are skipped: they carry their own
-/// [`InstanceDoorOpen`](data::model::components::space::InstanceDoorOpen) state and
-/// are driven through [`crate::game_loop::space::instances::open_close_door`], so a
-/// global open/close must not pick one up.
+/// The shared-grid door with `door_id`; instance copies are skipped so a global
+/// open or close cannot pick one up.
 pub(crate) fn find_shared_door(world: &World, door_id: i32) -> Option<i32> {
     world.door_regions.values().flatten().copied().find(|&oid| {
         world
@@ -167,16 +137,13 @@ pub(crate) fn find_shared_door(world: &World, door_id: i32) -> Option<i32> {
     })
 }
 
-/// Whether the object is a door carrying `door_id`, shared or an instance's.
 pub(crate) fn has_door_id(world: &World, oid: i32, door_id: i32) -> bool {
     let door = world.objects.get_component::<Door>(&oid);
     door.is_some_and(|d| d.door_id == door_id)
 }
 
-/// Open a door by id and arm a scripted close `close_ticks` later — the
-/// `openDoor(id); startQuestTimer("Close_Door", …)` pattern (Pagan Temple's
-/// mark-gated doors). Rides the auto-close seq, so a newer open or close
-/// before the timer fires turns this close into a no-op.
+/// The close is tied to the auto-close seq, so a newer open or close cancels
+/// it.
 pub(crate) fn open_door_timed(world: &mut World, door_id: i32, close_ticks: u64) {
     let Some(oid) = find_shared_door(world, door_id) else {
         return;
@@ -197,8 +164,6 @@ pub(crate) fn open_door_timed(world: &mut World, door_id: i32, close_ticks: u64)
     }
 }
 
-/// Open or close the door with a given **door id** (Java
-/// `ClanHall.openCloseDoors` → `door.openMe()` / `closeMe()`).
 pub(crate) fn set_door_by_id(world: &mut World, door_id: i32, open: bool) {
     if let Some(oid) = find_shared_door(world, door_id) {
         if open {
@@ -209,8 +174,6 @@ pub(crate) fn set_door_by_id(world: &mut World, door_id: i32, open: bool) {
     }
 }
 
-/// Flips this very door, the shared one or an instance's own copy, and shows
-/// it.
 fn set_open_state(world: &mut World, door_object: i32, door_id: i32, open: bool) {
     let instance = crate::game_loop::helpers::instance_of(world, door_object);
     if instance != 0 {
@@ -257,8 +220,6 @@ pub(crate) fn open_door(world: &mut World, door_object: i32) {
     }
 }
 
-/// `Door.closeMe()`: cancels the pending auto-close (seq bump), flips,
-/// broadcasts.
 pub(crate) fn close_door(world: &mut World, door_object: i32) {
     let Some(door_id) = world
         .objects
@@ -276,8 +237,6 @@ pub(crate) fn close_door(world: &mut World, door_object: i32) {
     set_open_state(world, door_object, door_id, false);
 }
 
-/// The `AutoClose` task: shut the door unless a newer open/close superseded
-/// this schedule.
 pub(crate) fn handle_door_auto_close(world: &mut World, door_oid: i32, seq: u64) {
     if world
         .comp_opt::<Door>(door_oid)
@@ -288,12 +247,8 @@ pub(crate) fn handle_door_auto_close(world: &mut World, door_oid: i32, seq: u64)
     close_door(world, door_oid);
 }
 
-/// `Door()` constructor → `startTimerOpen()` for every `BY_TIME` door: arm the
-/// first toggle. Initial delay is `openTime` while open / `closeTime` while
-/// closed (+ a 0..randomTime spread), exactly Java's (asymmetric vs the
-/// running cycle) choice.
 pub(crate) fn start_time_cycles(world: &mut World) {
-    let mut doors: Vec<(i32, i32)> = Vec::new(); // (door_oid, door_id)
+    let mut doors: Vec<(i32, i32)> = Vec::new();
     world
         .objects
         .for_each_mut::<&Door>(|d| doors.push((d.object_id, d.door_id)));
@@ -315,8 +270,6 @@ pub(crate) fn start_time_cycles(world: &mut World) {
     }
 }
 
-/// Schedule a door's next `TimerOpen` in `delay` seconds, plus up to
-/// `random_time` more.
 fn arm_door_toggle(world: &mut World, door_oid: i32, mut delay: i32, random_time: i32) {
     if random_time > 0 {
         delay += world.roll(random_time);
@@ -330,9 +283,8 @@ fn arm_door_toggle(world: &mut World, door_oid: i32, mut delay: i32, random_time
     );
 }
 
-/// The `TimerOpen` task: toggle and re-arm. Post-toggle delay is
-/// `closeTime` while open / `openTime` while closed (Java's `TimerOpen.run`
-/// — note the inversion against `startTimerOpen`, kept as-is).
+/// The delays are inverted relative to the first arming in
+/// [`start_time_cycles`]; keep as is.
 pub(crate) fn handle_door_timer_toggle(world: &mut World, door_object: i32) {
     let Some(door_id) = world
         .objects
@@ -360,8 +312,6 @@ pub(crate) fn handle_door_timer_toggle(world: &mut World, door_object: i32) {
     arm_door_toggle(world, door_object, delay, random_time);
 }
 
-/// Convenience for scripts/systems: open or close a door by its template id
-/// (Java `DoorData.getDoor(id).openMe()` call sites).
 #[allow(dead_code)]
 pub(crate) fn open_close_by_door_id(world: &mut World, door_id: i32, open: bool) {
     let mut doors = world
@@ -375,10 +325,6 @@ pub(crate) fn open_close_by_door_id(world: &mut World, door_id: i32, open: bool)
     }
 }
 
-/// Spawn every loaded door template as a world entity (Java `DoorData`'s
-/// `spawnDoor` pass at boot) and index them by region for visibility. The
-/// collision grid (`world.geo.doors`) was populated at boot in `main.rs`;
-/// tests that skip that just get non-blocking doors.
 pub fn spawn_doors(world: &mut World) -> usize {
     let mut placed = 0;
     for i in 0..world.data.door_data.doors.len() {
@@ -391,8 +337,6 @@ pub fn spawn_doors(world: &mut World) -> usize {
     placed
 }
 
-/// Puts the door's polygon into the geodata, open or closed as the datapack
-/// starts it.
 pub fn register_door_collision(geo: &mut geo::GeoEngine, template: &data::door_data::DoorTemplate) {
     geo.doors.register(
         template.id,
@@ -407,10 +351,8 @@ pub fn register_door_collision(geo: &mut geo::GeoEngine, template: &data::door_d
     }
 }
 
-/// Test hook: spawn one synthetic door (template + entity + collision shape).
 #[cfg(test)]
 pub fn spawn_door_for_test(world: &mut World, template: data::door_data::DoorTemplate) -> i32 {
-    // Collision registration needs a uniquely-held engine (tests only).
     if let Some(geo) = std::sync::Arc::get_mut(&mut world.geo) {
         register_door_collision(geo, &template);
     }
@@ -418,13 +360,6 @@ pub fn spawn_door_for_test(world: &mut World, template: data::door_data::DoorTem
     spawn_door_at(world, world.data.door_data.doors.len() - 1)
 }
 
-/// Spawn the loaded template at `index` as a world entity and index it by
-/// region — the body [`spawn_doors`] runs per template, and the one
-/// [`spawn_door_for_test`] runs for the template it just appended. Returns the
-/// new object id.
-///
-/// Takes an index rather than a `&DoorTemplate` because the spawn needs `world`
-/// mutably while the template lives inside `world.data`.
 fn spawn_door_at(world: &mut World, index: usize) -> i32 {
     let t = &world.data.door_data.doors[index];
     let (door_id, x, y, z, hp) = (t.id, t.x, t.y, t.z, t.hp_max);

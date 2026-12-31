@@ -1,8 +1,3 @@
-//! Resident Problem Solver (10786) — port of
-//! `dist/game/data/scripts/quests/Q10786_ResidentProblemSolver/`: Shuvann
-//! asks an Ertheia at 61–65 to thin out the Fields of Massacre, 150 kills.
-//! F176: the start button checks nothing; the port checks race and level.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Levels, Race},
@@ -25,13 +20,11 @@ const ERTHEIA: i32 = 6;
 const KILL_COUNT_VAR: &str = "KillCount";
 const KILL_MONSTERS_IN_THE_FIELDS_OF_MASSACRE: (i32, bool) = (578_611, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33867-00.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33867-01.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33867-03.htm", Show),
     ("33867-04.htm", Show),
@@ -45,7 +38,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33867-02.htm"),
     (ANY, At(1), "33867-06.html"),

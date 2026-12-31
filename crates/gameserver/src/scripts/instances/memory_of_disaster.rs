@@ -1,19 +1,3 @@
-//! Memory of Disaster (instance template 200) — port of
-//! `dist/game/data/scripts/instances/MemoryOfDisaster/`: Hermuncus calls those
-//! who may awaken, at login and with every level from 85, and shows whoever
-//! answers how the Dwarven Village fell to Teredor and Trasken, and how the
-//! Dark Elves gave themselves to Shilen.
-//!
-//! F252: the puller, the bouncer, the soldiers of the reinforcement and the
-//! Teredor on Wirphy's tail were told their part only after they had come,
-//! while the script was already asking for it. That Teredor was to fall at the
-//! eightieth blow, but the blows were not kept. The dwarves' charge hung on
-//! Bronk, whose corpse is gone before it. The reinforcement stopped to fight,
-//! and a soldier of it who fell broke the script, having nobody to bring the
-//! next. Trasken and the cannons began each spell inside the one before, which
-//! refused it. And whoever left early was still drawn back, into the world's
-//! own Dwarven Village.
-
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
@@ -42,7 +26,6 @@ const DWARVES: [i32; 21] = [
     19208, 19209, 19210, 19211, 19212, 19213, 19214, 19215,
 ];
 
-/// `Race.ERTHEIA`.
 const ERTHEIA: i32 = 6;
 
 type Skill = (i32, i32);
@@ -57,7 +40,7 @@ const TRASKEN_STRIKE: Skill = (14337, 1);
 const TRASKEN_STRIKE_AROUND: Skill = (14338, 1);
 const TRASKEN_POISON: Skill = (14340, 1);
 
-/// A spell that ends still holds the caster; the next one waits that long.
+/// A spell that ends still holds the caster, so the next one waits this long.
 const NEXT_CAST_MS: u64 = 100;
 
 const TRANSPARENT_1HS: i32 = 15280;
@@ -65,7 +48,6 @@ const TRANSPARENT_1HS: i32 = 15280;
 type Spot = (i32, i32, i32);
 const BATTLE_PORT: (i32, i32, i32, i32) = (116_063, -183_167, -1480, 64960);
 const ROGIN_MOVE: Spot = (116_400, -183_069, -1600);
-/// The reinforcement's way through the village.
 const GUIDE_WAY: [Spot; 5] = [
     (115_830, -182_103, -1400),
     (115_955, -181_387, -1624),
@@ -73,7 +55,8 @@ const GUIDE_WAY: [Spot; 5] = [
     (115_110, -178_852, -896),
     (115_095, -176_978, -808),
 ];
-/// The dwarves go its first three, then one of these.
+/// The dwarves walk this many points of the reinforcement's way, then branch
+/// off.
 const DWARVES_GO: usize = 3;
 const DWARVES_SCATTER: [Spot; 3] = [
     (117_147, -179_248, -1120),
@@ -103,9 +86,7 @@ const SC_AWAKENING_OPENING_D: i32 = 57;
 const SC_AWAKENING_OPENING_F: i32 = 59;
 const TOP_CENTER: i32 = 2;
 
-/// "Watch the Dwarven Village Last Stand".
 const LAST_STAND: i32 = 1_620_096;
-/// "Free the Giant from his imprisonment and awaken your true power."
 const FREE_THE_GIANT: i32 = 1_811_216;
 const HELP_ME: i32 = 1_620_047;
 const A_MONSTER_ON_MY_TAIL: i32 = 1_620_048;
@@ -115,21 +96,14 @@ const MM_I_SEE: i32 = 1_620_051;
 const BRONK_DIES: i32 = 1_620_057;
 const ROGIN_IM_HERE: i32 = 1_620_058;
 const CHIEF: i32 = 1_620_077;
-/// "Chief, reporting in." and Rogin's three after it.
 const ROGIN_REPORTS: [i32; 4] = [1_620_073, 1_620_074, 1_620_075, 1_620_076];
-/// "Thank you for the report Rogin." and Bronk's four after it.
 const BRONK_SPEAKS: [i32; 5] = [1_620_052, 1_620_053, 1_620_054, 1_620_055, 1_620_056];
 const BRONK_HEADING: i32 = 17036;
-/// "Bronk!!!" and the rest.
 const SHOUT_BRONK_DEATH: (i32, i32) = (1_620_059, 4);
-/// "Silvera!!!!" and the rest.
 const SHOUT_SILVERA_DEATH: (i32, i32) = (1_620_063, 5);
-/// "For Bronk!!!" and the rest.
 const SHOUT_RUN: (i32, i32) = (1_620_068, 5);
-/// "Gah...Shilen... Why must you make us suffer..." and the rest.
 const SHOUT_SACRIFICE: (i32, i32) = (50853, 9);
 
-/// What an invisible NPC or a soldier is for.
 const PART: &str = "part";
 const PULLER: i32 = 1;
 const BOUNCER: i32 = 2;
@@ -179,7 +153,6 @@ fn dwarves(ctx: &QuestCtx, world: i32) -> Vec<i32> {
     DWARVES.iter().flat_map(there).collect()
 }
 
-/// Those called: `onPlayerLogin` and `onPlayerLevelChanged`.
 fn call(ctx: &mut QuestCtx) {
     const JUDICATOR: i32 = 136;
     if ctx.world.cfg.character.disable_tutorial
@@ -199,7 +172,6 @@ fn call(ctx: &mut QuestCtx) {
     }
 }
 
-/// `addSpawn(summoner, npcId, loc, true, instanceId)`.
 fn bring(ctx: &mut QuestCtx, world: i32, by: i32, npc_id: i32, spread: bool) -> Option<i32> {
     let at = ctx.npc_location(by)?;
     let npc = ctx.add_spawn(npc_id, at, spread, 0, world)?;
@@ -207,7 +179,6 @@ fn bring(ctx: &mut QuestCtx, world: i32, by: i32, npc_id: i32, spread: bool) -> 
     Some(npc)
 }
 
-/// Where one fell, whoever had brought them brings the next.
 fn bring_next(ctx: &mut QuestCtx, world: i32, npc_id: i32) {
     let by = ctx.npc_summoner(ctx.npc);
     let Some(at) = ctx.npc_location(ctx.npc).filter(|_| by != 0) else {
@@ -225,7 +196,6 @@ fn bounce(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// The `onSpawn` of those the instance starts with.
 fn set_the_scene(ctx: &mut QuestCtx, world: i32) {
     for npc in ctx.instance_alive_npcs(world, SWOOP_CANNON) {
         ctx.npc_do_cast(npc, npc, SWOOP_CANNON_SKILL);
@@ -260,7 +230,6 @@ fn set_the_scene(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// The soldiers' and dwarves' way: the point after the one reached.
 fn next_on_the_way(ctx: &QuestCtx) -> Option<usize> {
     let (x, y, _, _) = ctx.npc_location(ctx.npc)?;
     let reached = |p: &Spot| (p.0 - x).abs() <= 20 && (p.1 - y).abs() <= 20;
@@ -269,7 +238,6 @@ fn next_on_the_way(ctx: &QuestCtx) -> Option<usize> {
 
 impl QuestScript for MemoryOfDisaster {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -350,7 +318,6 @@ impl QuestScript for MemoryOfDisaster {
             return;
         }
         match event {
-            // `instance.getPlayers().forEach(…)`: everyone in the world.
             "OPENING_SCENE" => {
                 ctx.instance_event_trigger(world, FIRE_IN_DWARVEN_VILLAGE, true);
                 for p in ctx.instance_players(world) {
@@ -446,7 +413,7 @@ impl QuestScript for MemoryOfDisaster {
                 }
             }
             "SECOND_PULL" => {
-                // It strolls about meanwhile, and nobody casts walking.
+                // Stop the stroll first: nobody casts while walking.
                 ctx.npc_stop_move(npc);
                 ctx.npc_do_cast(npc, npc, PULLER_SKILL);
                 ctx.add_timer("DESPAWN_PULLER", 3000, npc, 0);
@@ -458,11 +425,8 @@ impl QuestScript for MemoryOfDisaster {
                 }
                 for (who, to) in [(WIRPHY, WIRPHY_MOVE), (SILVERA, SILVERA_MOVE)] {
                     if let Some(who) = ctx.add_spawn(who, FLIGHT_AT, false, 0, world) {
-                        // Java bug, fixed as Java means: the script sends the
-                        // Teredor at Wirphy and Wirphy's attacker on at
-                        // Silvera, but both templates are untargetable, so
-                        // `doAutoAttack` refused every swing and the chase
-                        // never ended.
+                        // Their templates are untargetable, which would refuse
+                        // every swing at them.
                         ctx.npc_set_targetable(who, true);
                         ctx.npc_set_running(who);
                         ctx.npc_move_to(who, to);
@@ -509,7 +473,6 @@ impl QuestScript for MemoryOfDisaster {
                 ctx.play_movie(player, SC_AWAKENING_OPENING_D);
                 ctx.add_timer("TIMER_ID_OP_SCEN_END", 25_000, npc, player);
             }
-            // `SCE_J4D_DARK_ELF_START` reaches every one of them.
             "TIMER_ID_OP_SCEN_END" => {
                 for id in SACRIFICED_DARK_ELVES {
                     for elf in ctx.instance_alive_npcs(world, id) {
@@ -637,7 +600,6 @@ impl QuestScript for MemoryOfDisaster {
         }
     }
 
-    /// `onCreatureAttacked`: most here fall after so many blows.
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,
@@ -736,7 +698,8 @@ impl QuestScript for MemoryOfDisaster {
         }
         if bronk {
             ctx.npc_say(BRONK_DIES);
-            // Not his own timers: they end with his corpse.
+            // The timer runs on the invisible NPC: the fallen one's own timers
+            // end with his corpse.
             if let Some(keeper) = ctx.instance_npc(world, INVISIBLE_NPC) {
                 ctx.add_timer("ATTACK_TIME", 1000, keeper, 0);
                 ctx.add_timer("RUN_TIME", 10_000, keeper, 0);

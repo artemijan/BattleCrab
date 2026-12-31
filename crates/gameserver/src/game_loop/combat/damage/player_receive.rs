@@ -1,6 +1,3 @@
-//! A player taking damage (`Player.reduceCurrentHp`): the servitor and
-//! player damage transfers, Arcane Shield's mana shield, then CP and HP.
-
 use super::{DamageHit, apply_physical_damage, gm_cannot_give_damage};
 use crate::game_loop::combat::attacker_display_name;
 use crate::game_loop::combat::is_npc_oid;
@@ -16,15 +13,8 @@ use network::server_packets;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
 
-/// `PlayerStatus.reduceHp` for a physical hit: CP absorbs first only against
-/// playable attackers (mobs bite straight into HP), casts can break
-/// (`Formulas.calcAtkBreak`), 0 HP → `doDie`.
-/// `PlayerStatus.reduceHp`'s `TRANSFER_DAMAGE_SUMMON_PERCENT` block — returns
-/// the damage left for the owner after the servitor's share, and the share.
-///
-/// Java's three guards all matter: there must *be* a first servitor, it must be
-/// within 1000 units, and the transfer is clamped to `currentHp - 1` so Transfer
-/// Pain can never kill the pet it is protecting you with.
+/// The servitor's share needs a first servitor within 1000 units and is capped
+/// at its HP - 1, so the transfer never kills it.
 fn transfer_damage_to_servitor(
     world: &mut World,
     player_oid: i32,
@@ -45,8 +35,6 @@ fn transfer_damage_to_servitor(
     if !crate::game_loop::space::distance::within_3d(world, player_oid, servitor, 1000.0) {
         return (damage, 0);
     }
-    // `((int) amount * (int) percent) / 100`: integer maths throughout, the
-    // division included, and the cap is `(int) summon.getCurrentHp() - 1`.
     let servitor_hp = world
         .objects
         .get_component::<Vitals>(&servitor)
@@ -58,7 +46,6 @@ fn transfer_damage_to_servitor(
     }
     let moved = transferred;
     let transferred = f64::from(transferred);
-    // `summon.reduceCurrentHp(transferDmg, attacker, null)`.
     apply_physical_damage(
         world,
         attacker_oid,
@@ -72,17 +59,11 @@ fn transfer_damage_to_servitor(
     (damage - transferred, moved)
 }
 
-/// Arcane Shield 1556's skill id, the buff `PlayerStatus.reduceHp` stops
-/// when the shield drains the last MP.
 const ARCANE_SHIELD: i32 = 1556;
 
-/// `PlayerStatus.reduceHp`'s `MANA_SHIELD_PERCENT` block. `None` means MP
-/// paid for the whole hit and `reduceHp` returns; otherwise the damage
-/// left for the CP/HP pools.
-///
-/// Parity note: Java computes the shield's share and then charges MP
-/// `amount - share`, the *rest* of the hit, so a 60 % shield spends MP on
-/// 40 % of the damage and the player's HP takes none of it.
+/// `None` when MP paid for the whole hit. MP is charged the rest of the hit
+/// after the shield's share, so a 60% shield spends MP on 40% and HP takes
+/// nothing.
 fn mana_shield(world: &mut World, player_oid: i32, damage: f64) -> Option<f64> {
     let percent = helpers::stat_value(
         world,
@@ -125,23 +106,10 @@ fn mana_shield(world: &mut World, player_oid: i32, damage: f64) -> Option<f64> {
     None
 }
 
-/// `PlayerStatus.reduceHp`'s and `SummonStatus.reduceHp`'s
-/// `getTransferingDamageTo()` block (Shelter 47310, Shield of Faith 528):
-/// returns the damage left for `victim` after the share sent to the buff's
-/// caster.
-///
-/// The caster must be alive within 1000 (3D). For a player victim it must be
-/// a party mate; for a summon, a member of its owner's party — or, when the
-/// owner has no party, the owner itself. The share is capped at the caster's
-/// `currentHp - 1`, and CP pays first against a playable attacker. In a party
-/// the HP rest is split by the caster's party mates within 1000 (2D), and
-/// the victim's damage drops only when someone is in range; the owner of a
-/// partyless summon takes the whole rest.
-///
-/// F26: Salvation takes CP and then the **whole** share again off HP, and
-/// through `reduceCurrentHp`, whose damage-taken modifiers push the capped
-/// share past the cap. The port charges HP only the part CP did not pay,
-/// straight to the pool, as the Essence handler does.
+/// The share goes to a living caster within 1000: a party mate of a player
+/// victim, or for a summon a member of its owner's party or the lone owner.
+/// Capped at the caster's HP - 1. HP takes only the part CP did not pay, so
+/// damage-taken modifiers cannot push the share past the cap.
 pub(super) fn transfer_damage_to_player(
     world: &mut World,
     victim: i32,
@@ -156,7 +124,6 @@ pub(super) fn transfer_damage_to_player(
     else {
         return damage;
     };
-    // The summon's owner stands in for it in the party tests.
     let owner = crate::game_loop::servitor::owner_of(world, victim);
     let anchor = owner.unwrap_or(victim);
     let in_party = crate::game_loop::party::party_members(world, anchor).is_some();
@@ -171,8 +138,6 @@ pub(super) fn transfer_damage_to_player(
     {
         return damage;
     }
-    // A summon keeps no `StatModifiers`: its Shield of Faith is read off its
-    // buffs.
     let stat = data::model::stats::Stat::TransferDamageToPlayer;
     let percent = if world
         .objects
@@ -180,7 +145,6 @@ pub(super) fn transfer_damage_to_player(
     {
         helpers::stat_value(world, victim, stat, 0.0)
     } else {
-        // `base * mul + add` on a 0 base.
         crate::game_loop::skills::effects::damage::npc_buff_stat(world, victim, stat).0
     };
     let caster_hp = world
@@ -204,7 +168,6 @@ pub(super) fn transfer_damage_to_player(
         .count()
         .to_i32();
     let mut hp_damage = transfer;
-    // `(attacker.isPlayable() || attacker.isFakePlayer()) && caster.getCurrentCp() > 0`.
     if (helpers::is_playable(world, attacker_oid)
         || crate::game_loop::npc::fake_player::is_fake(world, attacker_oid))
         && let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&caster)
@@ -235,8 +198,6 @@ pub(super) fn transfer_damage_to_player(
     damage - f64::from(transfer)
 }
 
-/// [`player_receive_damage_ex`] for a plain hit — the tests' shorthand
-/// (`apply_physical_damage` passes the hit's own flags).
 #[cfg(test)]
 pub(crate) fn player_receive_damage(
     world: &mut World,
@@ -253,11 +214,6 @@ pub(crate) fn player_receive_damage(
     );
 }
 
-/// A player's `PlayerStatus.reduceHp`. `hit` carries Java's `isDOT` (a `DoT`
-/// tick sends no damage line) and `directlyToHp` — `reduceCurrentHp`'s fifth
-/// argument, which `PlayerStatus.reduceHp` reads as "skip the CP pool
-/// entirely". Environmental damage (drowning, falling) and Backstab (through
-/// [`DamageHit::direct_to_hp`]) set it.
 pub(crate) fn player_receive_damage_ex(
     world: &mut World,
     player_oid: i32,
@@ -268,30 +224,14 @@ pub(crate) fn player_receive_damage_ex(
     let undying = crate::game_loop::combat::damage_message::is_undying(world, player_oid);
     let can_cheat_death =
         !undying && crate::game_loop::skills::effects::can_cheat_death(world, player_oid);
-    // `PlayerStatus.reduceHp`'s `OFFLINE_MODE_NO_DAMAGE` gate: an unattended
-    // shop cannot be hurt at all. Java's condition also re-checks the store
-    // type, which is what `is_damage_immune` folds in.
     if crate::game_loop::commerce::offline_trade::is_damage_immune(world, player_oid) {
         return;
     }
-    // `if (player.isAffected(DUELIST_FURY) && !attacker.isAffected(FACEOFF))
-    // return;` — DoTs and HP consumption included, as Java has it.
     if crate::game_loop::skills::abnormal::fury_unfaced(world, player_oid, attacker_oid) {
         return;
     }
-    // `PlayerStatus.reduceHp`: `if (!isHPConsumption) { if (awake)
-    // stopEffectsOnDamage(); … }` — being hit strips every `<removedOnDamage>`
-    // buff, which is what wakes a slept player and un-hides a hidden one.
-    //
-    // Note this is *not* gated on `isDOT` the way the NPC twin in
-    // `apply_physical_damage` is: Java puts the player's `stopEffectsOnDamage`
-    // above the `if (!isDOT)` block that guards the stun/real-target breaks, so
-    // a poison tick wakes a sleeping player even though it would not wake a
-    // sleeping mob. Sits above the stand-up below because Java runs it first.
+    // Not gated on DoT, unlike for NPCs: a poison tick wakes a sleeping player.
     crate::game_loop::skills::effects::stop_effects_on_damage(world, player_oid);
-    // `PlayerStatus.reduceHp`: being hit stands a seated victim up — and a
-    // crafter/shopkeeper loses their store with it. This is why you cannot
-    // sit-tank.
     if world
         .objects
         .get_component::<data::model::Player>(&player_oid)
@@ -301,14 +241,9 @@ pub(crate) fn player_receive_damage_ex(
     } else if crate::game_loop::character::sit_stand::is_sitting(world, player_oid) {
         crate::game_loop::character::sit_stand::stand_up(world, player_oid);
     }
-    // `PlayerStatus.reduceHp`: a GM whose access level gives no damage deals
-    // none — checked after the effects and the stand-up, as Java does.
     if attacker_oid != player_oid && gm_cannot_give_damage(world, attacker_oid) {
         return;
     }
-    // The duel block beside it, for a player attacker (`attacker.asPlayer()`):
-    // a duellist knocked out or already the winner takes nothing, and a
-    // stranger's hit interrupts the duel.
     if attacker_oid != player_oid
         && world
             .objects
@@ -317,40 +252,19 @@ pub(crate) fn player_receive_damage_ex(
     {
         return;
     }
-    // `attacker.isPlayable() || attacker.isFakePlayer()`: a summon's blow
-    // meets CP like its owner's, and so does a fake player's.
     let attacker_is_playable = helpers::is_playable(world, attacker_oid)
         || crate::game_loop::npc::fake_player::is_fake(world, attacker_oid);
-    // `PlayerStatus.reduceHp` wraps its whole attacker-aware block — the CP
-    // absorb *and* the `C1_HAS_RECEIVED_S3_DAMAGE_FROM_C2` line — in
-    // `if ((attacker != null) && (attacker != getActiveChar()))`. Damage you
-    // deal to yourself is silent and bypasses CP.
-    //
-    // This is not a corner case: the environmental-damage paths all name the
-    // victim as their own attacker (Java's `WaterTask` passes `_player`), so
-    // without the guard drowning printed "Bob has received 4 damage from Bob"
-    // next to its own "unable to breathe" line, and lava let CP soak the tick.
+    // Self-inflicted damage (drowning and falling name the victim as attacker)
+    // is silent and bypasses CP.
     let attacker_is_other = attacker_oid != player_oid;
-    // Invulnerability is the caller's `isHpBlocked` gate, which a DoT tick
-    // passes: Java's `PlayerStatus.reduceHp` has no other.
-    // `PlayerStatus.reduceHp`'s transfer block (Transfer Pain 1262), ahead of
-    // the CP pool exactly as Java has it: a share of the incoming damage is
-    // redirected to the first servitor **within 1000 units**, capped so it can
-    // never kill it (`min(summon.getCurrentHp() - 1, tDmg)`), and the
-    // player's damage is reduced by whatever actually landed there.
-    //
-    // It sits inside the `attacker != null && attacker != player` block too:
-    // a fall or a drowning tick moves nothing to the servitor.
     let (mut damage, to_servitor) = if attacker_is_other {
         transfer_damage_to_servitor(world, player_oid, attacker_oid, damage)
     } else {
         (damage, 0)
     };
-    // Java's `fullValue`, the figure the damage message reports: the
-    // transfers lower it, the mana shield does not.
+    // The figure the damage message reports: transfers lower it, the mana
+    // shield does not.
     let mut full_value = damage;
-    // The mana shield and the player transfer sit inside the same
-    // `attacker != null && attacker != player` block as the CP absorb.
     if attacker_is_other {
         let Some(left) = mana_shield(world, player_oid, damage) else {
             return;
@@ -381,22 +295,15 @@ pub(crate) fn player_receive_damage_ex(
         }
         (remaining, vitals.cur_hp)
     };
-    // `newHp <= 0`: a listener's cheat death first, then a live duel's
-    // defeat — HP stays at 1 and the duel learns who fell. Whatever landed
-    // the blow, a player, a summon or a monster.
     let lethal = remaining > 0.0 && !undying && cur_hp - remaining <= 0.0;
     let duel_defeat = lethal
         && !can_cheat_death
         && crate::game_loop::combat::duel::duel_lethal_guard(world, player_oid, remaining);
-    // The duel defeat's `attacker.getAI().setIntention(ACTIVE)` and the
-    // attacker's `ActionFailed`.
     if duel_defeat && attacker_oid != player_oid {
         if world
             .objects
             .has_component::<data::model::Player>(&attacker_oid)
         {
-            // A player's ACTIVE is `setIntention(IDLE)`: the walk stops
-            // whatever the intention was.
             crate::game_loop::combat::set_player_idle_intention(world, attacker_oid);
             if let Some(cid) = helpers::client_for_player(world, attacker_oid) {
                 helpers::send_action_failed(world, cid);
@@ -413,17 +320,13 @@ pub(crate) fn player_receive_damage_ex(
             return;
         };
         if duel_defeat {
-            // Already at 1 HP.
         } else if lethal && can_cheat_death {
-            // `ON_PLAYER_CHEAT_DEATH`: `reduceHp` returns with HP as it was.
             cheated_death = true;
         } else {
             died = super::cut_hp(&mut vitals, remaining, undying);
         }
         (pvitals.cur_cp.to_i32(), vitals.cur_hp.to_i32())
     };
-    // Java notifies the listener async; it runs here, before the pools go
-    // out below.
     let (cp_after, hp_after) = if cheated_death {
         crate::game_loop::skills::effects::cheat_death(world, player_oid);
         let cp = world
@@ -439,18 +342,8 @@ pub(crate) fn player_receive_damage_ex(
         (cp_after, hp_after)
     };
 
-    // Dropping into an HP-conditioned passive's band turns it on — Java's
-    // `ON_CREATURE_HP_CHANGE` listener forcing a stat recompute. This is the
-    // *down* direction, and the one that has to be immediate: it is what makes
-    // Final Frenzy pay off in the fight that triggered it.
     crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, player_oid);
 
-    // Victim-side damage message + stance. Self-inflicted damage says nothing
-    // (see `attacker_is_other`) — the environmental sources send their own
-    // line instead, e.g. drowning's "you were unable to breathe".
-    //
-    // `if ((fullValue > 0) && !isDOT)`: a poison tick or a fully transferred
-    // hit says nothing. The line carries the damage pop-up over the victim.
     let full_value = full_value.to_i32();
     let announce = attacker_is_other && full_value > 0 && !hit.dot;
     if let Some(client_id) = helpers::client_for_player(world, player_oid).filter(|_| announce) {
@@ -474,7 +367,6 @@ pub(crate) fn player_receive_damage_ex(
             ),
         );
     }
-    // Transfer Pain's share is reported to a player attacker beside it.
     if announce
         && to_servitor > 0
         && world
@@ -510,5 +402,4 @@ pub(crate) fn player_receive_damage_ex(
     if died {
         crate::game_loop::death::player_do_die(world, player_oid, attacker_oid);
     }
-    // The cast break is `doAttack`'s, not `reduceHp`'s: see [`attack_break`].
 }

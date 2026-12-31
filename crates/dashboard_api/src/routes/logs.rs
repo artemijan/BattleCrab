@@ -1,15 +1,6 @@
-//! `/admin/logs` — log search (`docs/MONITORING.md` §6). Admin-only, like the
-//! rest of `/admin`: every handler starts with `require_admin`.
-//!
-//! Each service's files are searched where they are: the dashboard's own
-//! in-process, the game and login servers' by the server itself, asked over
-//! its monitor channel. So a request validates here, for a clear 400, and
-//! again on the server, which does not take the dashboard's word for it.
-//!
-//! **Audit logs hold player chat and IP addresses**, so every search writes a
-//! `gmaudit` record naming the admin and what they searched for — reading
-//! someone's chat is exactly the kind of action that needs attribution
-//! (DASHBOARD.md §16.5).
+//! Audit logs hold player chat and IP addresses, so every search writes a
+//! `gmaudit` record. A request is validated here and again on the server that
+//! runs it.
 
 use commons::number::ToNumber;
 use std::sync::Arc;
@@ -51,8 +42,6 @@ async fn log_search(
 #[derive(Serialize)]
 struct StreamsResponse {
     streams: Vec<StreamInfo>,
-    /// How each server answered. One that is down lists no streams; this
-    /// says why, rather than leaving it to look like a server with no logs.
     sources: Vec<TargetAnswer>,
 }
 
@@ -85,18 +74,13 @@ pub struct SearchQuery {
     pub to: Option<i64>,
     #[serde(default)]
     pub q: String,
-    /// `q` is a regular expression rather than literal text.
     #[serde(default)]
     pub regex: bool,
-    /// Minimum level (`warn` = WARN and ERROR). Not for audit streams.
     pub level: Option<String>,
     pub limit: Option<usize>,
     pub cursor: Option<String>,
 }
 
-/// The query with its defaults filled in and this dashboard's budget
-/// attached — what a server is sent — and, validated, what a local search
-/// runs.
 fn resolve(
     q: &SearchQuery,
     now: i64,
@@ -133,7 +117,6 @@ async fn search(
         .service
         .clone()
         .ok_or_else(|| ApiError::BadRequest("`service` is required".into()))?;
-    // `None` is the dashboard's own logs; anything else is a server's.
     let remote = match &app.monitor {
         _ if service == DASHBOARD_SERVICE => None,
         Some(m) if m.is_target(&service) => Some(m.clone()),
@@ -141,15 +124,16 @@ async fn search(
     };
     let (request, query, bounds) = resolve(&q, commons::util::now_millis(), &ls.bounds)?;
 
-    // Refuse rather than queue: a queued search would still be holding the
-    // admin's request open past any useful wait.
+    // Refuse rather than queue: a queued search would hold the request open
+    // past any useful wait.
     let permit = ls
         .permits
         .clone()
         .try_acquire_owned()
         .map_err(|_| ApiError::RateLimited)?;
 
-    // Before the scan, so a search that is cut short is still on record.
+    // Recorded before the scan, so a search that is cut short is still on
+    // record.
     audit_admin(
         "log_search",
         &actor,

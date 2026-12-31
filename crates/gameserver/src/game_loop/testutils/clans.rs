@@ -1,5 +1,3 @@
-//! Clans, castles and halls.
-
 use super::*;
 use data::model::clan::ClanVariables;
 use data::model::clan::MemberContribution;
@@ -8,7 +6,6 @@ use data::model::skill::NextAction;
 use std::collections::BTreeMap;
 use std::collections::HashMap;
 
-/// A hall owned by `owner_id`, restarting at `owner_restart`.
 pub(crate) fn hall(
     id: i32,
     owner_id: i32,
@@ -31,8 +28,6 @@ pub(crate) fn hall(
     }
 }
 
-/// A minimal clan the conditions can read: id, leader and level are all they
-/// look at, plus the castle id one test moves.
 pub(crate) fn test_clan(id: i32, leader_id: i32) -> Clan {
     Clan {
         id,
@@ -64,23 +59,17 @@ pub(crate) fn test_clan(id: i32, leader_id: i32) -> Clan {
     }
 }
 
-/// Whether `oid` currently holds clan skill `id` (the transient [`ClanSkills`]
-/// component, not the clan's own learned list).
-///
-/// [`ClanSkills`]: model::components::skills::ClanSkills
 pub(crate) fn has_clan_skill(world: &World, oid: i32, id: i32) -> bool {
     world.comp_is::<model::components::skills::ClanSkills>(oid, |c| c.0.contains_key(&id))
 }
 
-/// Give the hall to `clan_id` (0: to nobody), its lease paid until then.
+/// `clan_id` 0 gives the hall to nobody.
 pub(crate) fn own_hall(world: &mut World, hall_id: i32, clan_id: i32, paid_until: i64) {
     let h = world.clan_halls.get_mut(&hall_id).unwrap();
     h.owner_id = clan_id;
     h.paid_until = paid_until;
 }
 
-/// Make player 100 the leader of clan 500 owning `castle_id` (Java
-/// `isOwnerClan`: leader of the residence's owner clan).
 pub(crate) fn own_castle(world: &mut World, castle_id: i32) {
     let clan_id = 500;
     world.clans.insert(
@@ -119,9 +108,6 @@ pub(crate) fn own_castle(world: &mut World, castle_id: i32) {
     }
 }
 
-/// A stand-in passive clan skill (e.g. Clan Body 370) for the clan-skill tests:
-/// a passive with one flat +`PAtk` stat effect, so applying it both lands a
-/// passive buff and (via the shared pipeline) moves a supported stat.
 pub(crate) fn passive_clan_test_skill(id: i32) -> Skill {
     use data::model::skill::effects::SkillEffect;
     use data::model::stats::{Stat, StatModifierType};
@@ -226,11 +212,6 @@ pub(crate) fn passive_clan_test_skill(id: i32) -> Skill {
     }
 }
 
-/// A stand-in for `CommonSkill.CLAN_ADVENT` (skill 19009 lv.1). The real skill
-/// lives in the dist `stats/skills` set, which the synthetic test `SkillData`
-/// doesn't load — register this so the clan login/logout path has something to
-/// apply. Permanent (`abnormal_time = -1`), one +5% `PAtk` stat modifier standing
-/// in for the full six-effect aura.
 pub(crate) fn clan_advent_test_skill() -> Skill {
     use data::model::skill::effects::SkillEffect;
     use data::model::stats::{Stat, StatModifierType};
@@ -335,9 +316,6 @@ pub(crate) fn clan_advent_test_skill() -> Skill {
     }
 }
 
-/// A `clan_members` roster row: level 1, no title, main pledge, power grade 5
-/// (Java's "new member"). A test that cares about rank or level overrides it —
-/// `ClanMember { level: 40, ..clan_member(id, "Lordy") }`.
 pub(crate) fn clan_member(char_id: i32, name: &str) -> model::clan::ClanMember {
     model::clan::ClanMember {
         char_id,
@@ -355,13 +333,10 @@ pub(crate) fn clan_member(char_id: i32, name: &str) -> model::clan::ClanMember {
     }
 }
 
-/// The same row under the conventional `P<id>` test name.
 pub(crate) fn clan_member_p(char_id: i32) -> model::clan::ClanMember {
     clan_member(char_id, &format!("P{char_id}"))
 }
 
-/// A clan leader's roster row — Java's power grade 1, and level 40 so the
-/// clan-level and siege gates every caller of this is testing are satisfied.
 pub(crate) fn clan_leader(char_id: i32) -> model::clan::ClanMember {
     model::clan::ClanMember {
         level: 40,
@@ -370,9 +345,6 @@ pub(crate) fn clan_leader(char_id: i32) -> model::clan::ClanMember {
     }
 }
 
-/// A `castle` row as the DB hands one back for an unclaimed castle: no crest,
-/// no tickets placed, no siege hour booked, empty treasury. A test that cares
-/// about one of those overrides it — `Castle { side: …, ..castle_row(1, "X") }`.
 pub(crate) fn castle_row(id: i32, name: &str) -> model::castle::Castle {
     model::castle::Castle {
         id,
@@ -388,10 +360,8 @@ pub(crate) fn castle_row(id: i32, name: &str) -> model::castle::Castle {
     }
 }
 
-/// A fresh siege for `castle_id` with one attacker registered — `startSiege`
-/// calls off a siege nobody signed up to attack, so a fixture that wants one
-/// running needs a challenger. The clan has no row: it is only a name on the
-/// roster.
+/// A siege nobody signed up to attack is called off on start, so one attacker
+/// is registered. That clan has no row.
 pub(crate) fn siege_with_attacker(castle_id: i32) -> data::model::siege::Siege {
     let mut siege = data::model::siege::Siege::new(castle_id);
     siege.add_clan(
@@ -401,7 +371,6 @@ pub(crate) fn siege_with_attacker(castle_id: i32) -> data::model::siege::Siege {
     siege
 }
 
-/// `attacker` besieges the castle, which `owner` defends.
 pub(crate) fn siege_under_way(world: &mut World, castle_id: i32, owner: i32, attacker: i32) {
     let mut siege = data::model::siege::Siege::new(castle_id);
     siege.in_progress = true;
@@ -410,10 +379,8 @@ pub(crate) fn siege_under_way(world: &mut World, castle_id: i32, owner: i32, att
     world.sieges.insert(castle_id, siege);
 }
 
-/// The roster-only attacker clan of [`siege_with_attacker`].
 pub(crate) const SIEGE_FIXTURE_ATTACKER: i32 = 999_001;
 
-/// The side `clan_id` takes in the castle's siege, if it is registered.
 pub(crate) fn siege_role(
     world: &World,
     castle_id: i32,

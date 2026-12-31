@@ -1,6 +1,3 @@
-//! `<effect name="…">` → [`SkillEffect`]: one made-up effect per row, for every
-//! builder in `skill_data/build/`.
-
 use super::{named_xml, one_skill};
 use crate::model::movement::Position;
 use crate::model::skill::effect_flag;
@@ -17,14 +14,12 @@ use std::fmt::Write as _;
 /// (effect name, its params, the `Debug` text of what it builds).
 type Row = (&'static str, &'static str, &'static str);
 
-/// The plain stat modifiers an effect builds.
 type Stats = &'static [(Stat, StatModifierType, f64)];
 
 fn effect_xml(name: &str, params: &str) -> String {
     named_xml("effect", name, params)
 }
 
-/// What one effect builds, and what the parser recorded as dropped.
 fn build(name: &str, params: &str) -> (Vec<SkillEffect>, SkillGaps) {
     let mut out = ParsedSkills::default();
     let xml = format!(
@@ -36,8 +31,6 @@ fn build(name: &str, params: &str) -> (Vec<SkillEffect>, SkillGaps) {
     (built, out.gaps.into_inner())
 }
 
-/// Compared as `Debug` text because [`SkillEffect`] has no `PartialEq`. Every
-/// wrong row is listed, not just the first.
 fn check(rows: &[Row]) {
     let mut wrong = String::new();
     for &(name, params, want) in rows {
@@ -96,19 +89,17 @@ const CONTROL: &[Row] = &[
     ("AbnormalShield", "times=3", "AbnormalShield { times: 3 }"),
     ("BlockControl", "", "BlockControl"),
     ("BlockMove", "", "BlockMove"),
-    // `Fear.getTicks()` is a literal 5.
     ("Fear", "", "Fear { ticks: 5 }"),
     ("Confuse", "", "Confuse { chance: 100 }"),
     ("Confuse", "chance=40", "Confuse { chance: 40 }"),
     ("Distrust", "", "Distrust"),
-    // The numbered ids stop at the first missing one.
     ("ResistSkill", "skillId1=7 skillLevel1=2 skillId2=8 skillId4=9", "ResistSkill { skills: [(7, 2), (8, 0)] }"),
     ("TriggerSkillByHpPercent", "skillId=9", "TriggerSkillByHpPercent { skill: (9, 1), percent_from: 0, percent_to: 100 }"),
     ("TriggerSkillByHpPercent", "skillId=9 skillLevel=3 percentFrom=10 percentTo=30", "TriggerSkillByHpPercent { skill: (9, 3), percent_from: 10, percent_to: 30 }"),
     ("BlockSkill", "magicTypes=0;1", "BlockSkill { magic_types: [0, 1], skill_ids: [] }"),
     ("BlockSkill", "skillIds=5;6", "BlockSkill { magic_types: [], skill_ids: [5, 6] }"),
     ("DisableSkill", "disable=5;6", "DisableSkill { skill_ids: [5, 6] }"),
-    // SLOT_CHEST (0x400) by default, SLOT_R_HAND (0x80).
+    // 1024 is the chest slot (the default), 128 the right hand.
     ("Disarmor", "", "Disarmor { slot: 1024 }"),
     ("Disarmor", "slot=rhand", "Disarmor { slot: 128 }"),
     ("Compelling", "", "Compelling"),
@@ -124,7 +115,6 @@ const CONTROL: &[Row] = &[
     ("KnockBack", "", "KnockBack { distance: 50, knock_down: false, fly_type: PushHorizontal, timing: FlyTiming { speed: 0, delay: 0, animation_speed: 0 } }"),
     ("KnockBack", "distance=100 speed=400 delay=600 animationSpeed=7 knockDown=true", "KnockBack { distance: 100, knock_down: true, fly_type: PushDownHorizontal, timing: FlyTiming { speed: 400, delay: 600, animation_speed: 7 } }"),
     ("KnockBack", "knockDown=true type=THROW_UP", "KnockBack { distance: 50, knock_down: true, fly_type: ThrowUp, timing: FlyTiming { speed: 0, delay: 0, animation_speed: 0 } }"),
-    // `delay` follows `speed` unless it is given.
     ("PullBack", "speed=600", "PullBack { fly_type: WarpForward, timing: FlyTiming { speed: 600, delay: 600, animation_speed: 0 } }"),
     ("PullBack", "speed=600 delay=200 type=THROW_HORIZONTAL", "PullBack { fly_type: ThrowHorizontal, timing: FlyTiming { speed: 600, delay: 200, animation_speed: 0 } }"),
     ("Blink", "angle=180 range=600", "Blink { angle: 180, range: 600, fly_type: Dummy, timing: FlyTiming { speed: 0, delay: 0, animation_speed: 0 } }"),
@@ -151,7 +141,6 @@ const DAMAGE: &[Row] = &[
     ("MagicalDamageMp", "power=50", "MagicalDamageMp { power: 50.0, critical: false, critical_limit: 0.0 }"),
     ("MagicalDamageMp", "power=50 critical=true criticalLimit=900", "MagicalDamageMp { power: 50.0, critical: true, critical_limit: 900.0 }"),
     ("HpDrain", "power=18 percentage=40", "HpDrain { power: 18.0, percentage: 40.0 }"),
-    // The three blows: only SoulBlow has no critical, only FatalBlow reads the abnormals.
     ("FatalBlow", "power=73 chanceBoost=200", "Blow { power: 73.0, chance_boost: 200.0, critical_chance: Some(0.0), backstab: false, abnormals: [], abnormal_power: 1.0 }"),
     ("FatalBlow", "power=73 criticalChance=5 abnormalType=BLEEDING abnormalPower=1.5", r#"Blow { power: 73.0, chance_boost: 0.0, critical_chance: Some(5.0), backstab: false, abnormals: ["BLEEDING"], abnormal_power: 1.5 }"#),
     ("Backstab", "power=73 chanceBoost=400 criticalChance=5 abnormalType=BLEEDING", "Blow { power: 73.0, chance_boost: 400.0, critical_chance: Some(5.0), backstab: true, abnormals: [], abnormal_power: 0.0 }"),
@@ -159,10 +148,9 @@ const DAMAGE: &[Row] = &[
     ("Lethal", "fullLethal=3 halfLethal=7", "Lethal { full_lethal: 3.0, half_lethal: 7.0 }"),
     ("PhysicalDamage", "power=30", "PhysicalDamage { power: 30.0, p_atk_mod: 1.0, p_def_mod: 1.0, critical_chance: 10.0, ignore_shield_defence: false, abnormals: [], abnormal_damage_mod: 1.0, abnormal_power_mod: 1.0, races: [], race_modifier: 1.0 }"),
     ("PhysicalDamage", "power=30 pAtkMod=1.1 pDefMod=0.9 criticalChance=15 ignoreShieldDefence=true abnormalType=STUN damageModifier=1.2 powerModifier=1.3 races=ORC raceModifier=1.4", r#"PhysicalDamage { power: 30.0, p_atk_mod: 1.1, p_def_mod: 0.9, critical_chance: 15.0, ignore_shield_defence: true, abnormals: ["STUN"], abnormal_damage_mod: 1.2, abnormal_power_mod: 1.3, races: [Orc], race_modifier: 1.4 }"#),
-    // Its critical chance defaults to 0, unlike PhysicalDamage's 10.
     ("PhysicalDamageHpLink", "power=30", "PhysicalDamageHpLink { power: 30.0, p_atk_mod: 1.0, p_def_mod: 1.0, critical_chance: 0.0, ignore_shield_defence: false }"),
     ("PhysicalDamageSaveHp", "power=30 criticalChance=15 ignoreShieldDefence=true saveHp=25", "PhysicalDamageSaveHp { power: 30.0, critical_chance: 15.0, ignore_shield_defence: true, save_hp: 25.0 }"),
-    // A bonus of 1 is no bonus.
+    // A bonus of 1 is no bonus and is dropped.
     ("PhysicalDamageWeaponBonus", "power=30 BOW=1.5 SWORD=2 POLE=1", "PhysicalDamageWeaponBonus { power: 30.0, p_def_mod: 1.0, critical_chance: 10.0, ignore_shield_defence: false, weapon_bonus: [(Sword, 2.0), (Bow, 1.5)] }"),
     ("PhysicalSoulDamage", "power=30", "PhysicalSoulDamage { power: 30.0, critical_chance: 0.0, ignore_shield_defence: false }"),
     ("EnergyDamage", "power=30", "EnergyDamage { power: 30.0, critical_chance: 10.0, p_def_mod: 1.0, charge_consume: 0, ignore_shield_defence: false }"),
@@ -183,7 +171,6 @@ const DISPEL_AND_GATHERING: &[Row] = &[
     ("DispelByCategory", "slot=ALL", "DispelByCategory { slot: All, rate: 0, max: 0 }"),
     ("StealAbnormal", "rate=25 max=5", "StealAbnormal { slot: Buff, rate: 25, max: 5 }"),
     ("DispelAll", "", "DispelAll"),
-    // Its mode defaults to DEBUFF, not DIFF.
     ("AbnormalTimeChange", "", r"AbnormalTimeChange { slots: [], time: -1, debuff: true }"),
     ("AbnormalTimeChange", "slot=STUN;ROOT", r#"AbnormalTimeChange { slots: ["STUN", "ROOT"], time: -1, debuff: true }"#),
     ("AbnormalTimeChange", "slot=STUN time=30 mode=DIFF", r#"AbnormalTimeChange { slots: ["STUN"], time: 30, debuff: false }"#),
@@ -203,7 +190,6 @@ const STATS_OF_THEIR_OWN: &[Row] = &[
     ("SkillTurning", "", "SkillTurning { chance: 100, static_chance: false }"),
     ("SkillTurning", "chance=30 staticChance=true", "SkillTurning { chance: 30, static_chance: true }"),
     ("NightStatModify", "stat=ACCURACY_COMBAT amount=3", "NightStatModify { stat: AccuracyCombat, amount: 3.0, mode: Diff }"),
-    // `<mode>` is decorative on these two.
     ("MagicMpCost", "amount=-20 mode=PER", "MagicMpCost { magic_type: 0, amount: -20.0 }"),
     ("MagicMpCost", "amount=-30 magicType=1", "MagicMpCost { magic_type: 1, amount: -30.0 }"),
     ("Reuse", "amount=-10 mode=PER magicType=3", "Reuse { magic_type: 3, amount: -10.0 }"),
@@ -263,7 +249,6 @@ const SUMMONING: &[Row] = &[
     ("Ride", "npcId=12621", "Ride { npc_id: 12621 }"),
     ("SummonCubic", "", "SummonCubic { cubic_id: -1, cubic_level: 0 }"),
     ("SummonCubic", "cubicId=3 cubicLvl=8", "SummonCubic { cubic_id: 3, cubic_level: 8 }"),
-    // A negative chance is "always".
     ("Unsummon", "", "Unsummon { chance: -1 }"),
     ("Unsummon", "chance=80", "Unsummon { chance: 80 }"),
     ("CallPc", "", "CallPc { item_id: 0, item_count: 0 }"),
@@ -312,16 +297,13 @@ const SUPPORT: &[Row] = &[
     ("Resurrection", "power=70", "Resurrection { power: 70, hp_percent: 0, mp_percent: 0, cp_percent: 0 }"),
     ("Resurrection", "power=70 hpPercent=10 mpPercent=20 cpPercent=30", "Resurrection { power: 70, hp_percent: 10, mp_percent: 20, cp_percent: 30 }"),
     ("ResurrectionSpecial", "power=70 hpPercent=10", "ResurrectionSpecial { power: 70, hp_percent: 10, mp_percent: 0, cp_percent: 0, instance_ids: [] }"),
-    // Java keeps the instance ids in a set.
     ("ResurrectionSpecial", "instanceId=207;205;207", "ResurrectionSpecial { power: 0, hp_percent: 0, mp_percent: 0, cp_percent: 0, instance_ids: [205, 207] }"),
     ("Restoration", "itemId=57 itemCount=5000", "GiveItem { item_id: 57, item_count: 5000, item_enchant_level: 0 }"),
-    // The "+N … Pack" shape, with the params one level down.
     ("Restoration", "<items><itemId>6660</itemId><itemCount>1</itemCount><itemEnchantmentLevel>10</itemEnchantmentLevel></items>", "GiveItem { item_id: 6660, item_count: 1, item_enchant_level: 10 }"),
     ("RestorationRandom", r#"<items><item chance="30"><item id="17" count="700"/><item id="18" count="1" minEnchant="3" maxEnchant="5"/></item><item chance="2.5"><item id="19" count="2"/></item></items>"#, "GiveItemRandom { groups: [RestorationGroup { chance: 30.0, items: [RestorationItem { item_id: 17, count: 700, min_enchant: 0, max_enchant: 0 }, RestorationItem { item_id: 18, count: 1, min_enchant: 3, max_enchant: 5 }] }, RestorationGroup { chance: 2.5, items: [RestorationItem { item_id: 19, count: 2, min_enchant: 0, max_enchant: 0 }] }] }"),
     ("AbsorbDamage", "damage=500", "AbsorbDamage { damage: 500.0, per: false }"),
     ("AbsorbDamage", "damage=50 mode=PER", "AbsorbDamage { damage: 50.0, per: true }"),
     ("CheatDeath", "", "CheatDeath { hp: -1, mp: -1, cp: -1, hp_percent: -1, mp_percent: -1, cp_percent: -1, removed: true, trigger_skills: [] }"),
-    // A triggered skill without a level is level 1.
     ("CheatDeath", "hp=1 mpPercent=50 removed=false triggerSkill=5;6,2", "CheatDeath { hp: 1, mp: -1, cp: -1, hp_percent: -1, mp_percent: 50, cp_percent: -1, removed: false, trigger_skills: [(5, 1), (6, 2)] }"),
 ];
 
@@ -337,12 +319,12 @@ const OVER_TIME_AND_TRAITS: &[Row] = &[
     ("Synergy", "partyBuffSkillId=9 ticks=5", "Synergy { required_slots: [], optional_slots: [], party_buff_skill_id: 9, skill_level_scale_to: 1, min_slot: 2, ticks: 5 }"),
     ("Synergy", "partyBuffSkillId=9 ticks=5 requiredSlots=A;B optionalSlots=C skillLevelScaleTo=4 minSlot=3", r#"Synergy { required_slots: ["A", "B"], optional_slots: ["C"], party_buff_skill_id: 9, skill_level_scale_to: 4, min_slot: 3, ticks: 5 }"#),
     ("CallSkillOnActionTime", "skillId=9 ticks=7", "CallSkillOnActionTime { skill_id: 9, skill_level: 1, skill_sub_level: 0, ticks: 7 }"),
-    // A negative power (an HP upkeep) is kept.
     ("HealOverTime", "power=-12 ticks=2", "HealOverTime { power: -12.0, ticks: 2 }"),
     ("ManaHealOverTime", "power=3 ticks=2", "ManaHealOverTime { power: 3.0, ticks: 2 }"),
     ("Relax", "power=3 ticks=2", "Relax { power: 3.0, ticks: 2 }"),
     ("ChameleonRest", "power=3 ticks=2", "ChameleonRest { power: 3.0, ticks: 2 }"),
-    // One trait a row: the params are a hash map. Percent over 100.
+    // One trait per row: the params are a hash map, so their order is not
+    // stable.
     ("DefenceTrait", "SHOCK=15", "DefenceTrait { traits: [(Shock, 0.15)] }"),
     ("AttackTrait", "SLEEP=20", "AttackTrait { traits: [(Sleep, 0.2)] }"),
     ("AttackTrait", "BEAST_WEAKNESS=30", "AttackTrait { traits: [(Weakness(Beast), 0.3)] }"),
@@ -386,7 +368,6 @@ const UTILITY: &[Row] = &[
     ("ChangeHairStyle", "value=2", "ChangeAppearance { part: HairStyle, value: 2 }"),
     ("ChangeHairColor", "value=3", "ChangeAppearance { part: HairColor, value: 3 }"),
     ("SendSystemMessageToClan", "id=1924", "SendSystemMessageToClan { message_id: 1924 }"),
-    // No chance, no opening; `Boolean.parseBoolean` takes any case.
     ("OpenDoor", "", "OpenDoor { chance: 0, is_item: false }"),
     ("OpenDoor", "chance=60 isItem=TRUE", "OpenDoor { chance: 60, is_item: true }"),
     ("OpenChest", "", "OpenChest"),
@@ -406,10 +387,8 @@ const UTILITY: &[Row] = &[
     ("CallSkill", "skillId=5 skillLevel=0 skillLevelScaleTo=3 chance=30", "CallSkill { skill_id: 5, skill_level: 0, skill_level_scale_to: 3, chance: 30 }"),
 ];
 
-/// The triggers that carry no [`DamageTrigger`]; those are below.
 #[rustfmt::skip]
 const TRIGGERS: &[Row] = &[
-    // `skillLevel` 0 disables these, unlike the damage triggers' 1.
     ("TriggerSkillByMagicType", "magicTypes=0;1 skillId=9", "TriggerSkillByMagicType { magic_types: [0, 1], chance: 100, skill_id: 9, skill_level: 0, skill_level_scale_to: 0, target_type: Target, replace: true }"),
     ("TriggerSkillByMagicType", "magicTypes=1 chance=5 skillId=9 skillLevel=2 skillLevelScaleTo=4 targetType=SELF replace=false", "TriggerSkillByMagicType { magic_types: [1], chance: 5, skill_id: 9, skill_level: 2, skill_level_scale_to: 4, target_type: Self_, replace: false }"),
     ("TriggerSkillBySkill", "castSkillId=5 skillId=9", "TriggerSkillBySkill { cast_skill_id: 5, cast_skill_level: 0, chance: 100, skill_id: 9, skill_level: 0, skill_level_scale_to: 0, target_type: Target, replace: true }"),
@@ -446,14 +425,11 @@ fn ticking_trigger_and_own_stat_effects_build() {
     check(STATS_OF_THEIR_OWN);
 }
 
-/// A body Java's constructor throws on builds nothing. `true`: the name falls
-/// through every builder, so the boot report lists it as well.
 #[test]
 fn an_unusable_effect_body_builds_nothing() {
     #[rustfmt::skip]
     let rows = [
         ("NoSuchEffect", "power=5", true),
-        // "should use power instead of amount"
         ("MagicalDamageByAbnormal", "amount=5", true),
         ("MagicalDamageByAbnormalSlot", "amount=5", true),
         ("RealDamage", "amount=5", true),
@@ -462,7 +438,6 @@ fn an_unusable_effect_body_builds_nothing() {
         ("HpCpHeal", "amount=5", true),
         ("DamOverTimePercent", "power=2 ticks=5 amount=5", false),
         ("MagicalDamageOverTime", "ticks=5 amount=5", false),
-        // A mandatory param is missing or unknown.
         ("Escape", "escapeType=MOON", true),
         ("TriggerSkillByDeathBlow", "", true),
         ("ResistSkill", "", false),
@@ -511,7 +486,6 @@ fn an_unusable_effect_body_builds_nothing() {
         ("DamageByAttack", "amount=5", false),
         ("StatUp", "stat=STR,MOON amount=1", false),
         ("StatBonusSpeed", "stat=MOON", false),
-        // Java's handlers act on one slot each.
         ("ResistAbnormalByCategory", "amount=5 slot=BUFF", false),
         ("ResistDispelByCategory", "amount=5 slot=DEBUFF", false),
     ];
@@ -522,13 +496,10 @@ fn an_unusable_effect_body_builds_nothing() {
     }
 }
 
-/// The effects that are nothing but stat modifiers, and which of them listen to
-/// `<mode>`.
 #[test]
 fn stat_effects_pick_their_stat_and_mode() {
     #[rustfmt::skip]
     let rows: &[(&str, &str, Stats)] = &[
-        // One name, one stat: DIFF unless PER is declared, a missing amount is 0.
         ("PhysicalAttack", "amount=10", &[(Stat::PhysicalAttack, Diff, 10.0)]),
         ("PhysicalAttack", "amount=10 mode=PER", &[(Stat::PhysicalAttack, Per, 10.0)]),
         ("PhysicalAttackSpeed", "", &[(Stat::PhysicalAttackSpeed, Diff, 0.0)]),
@@ -555,7 +526,6 @@ fn stat_effects_pick_their_stat_and_mode() {
         ("WeightPenalty", "amount=3000", &[(Stat::WeightPenalty, Diff, 3000.0)]),
         ("GetDamageLimit", "amount=900", &[(Stat::DamageLimit, Diff, 900.0)]),
         ("SkillPowerAdd", "amount=338", &[(Stat::SkillPowerAdd, Diff, 338.0)]),
-        // `AbstractStatPercentEffect`: PER with or without a mode, amount 1 by default.
         ("DragonWeaponDefence", "", &[(Stat::DragonWeaponDefence, Per, 1.0)]),
         ("PvpMagicalSkillDamageBonus", "amount=10", &[(Stat::PvpMagicalSkillDamage, Per, 10.0)]),
         ("AutoAttackDamageBonus", "amount=10 mode=DIFF", &[(Stat::AutoAttackDamageBonus, Per, 10.0)]),
@@ -570,10 +540,8 @@ fn stat_effects_pick_their_stat_and_mode() {
         ("RealDamageResist", "amount=10", &[(Stat::RealDamageResist, Per, 10.0)]),
         ("VitalityExpRate", "amount=10", &[(Stat::VitalityExpRate, Per, 10.0)]),
         ("VampiricDefence", "amount=10", &[(Stat::AbsorbDamageDefence, Per, 10.0)]),
-        // PER by their handler too.
         ("ResistAbnormalByCategory", "amount=-50", &[(Stat::ResistAbnormalDebuff, Per, -50.0)]),
         ("ResistDispelByCategory", "amount=-80 slot=BUFF", &[(Stat::ResistDispelBuff, Per, -80.0)]),
-        // `AbstractStatAddEffect` and the other `mergeAdd`s: DIFF whatever is declared.
         ("ExpModify", "amount=10 mode=PER", &[(Stat::BonusExp, Diff, 10.0)]),
         ("SpModify", "amount=10 mode=PER", &[(Stat::BonusSp, Diff, 10.0)]),
         ("InstantKillResist", "amount=50 mode=PER", &[(Stat::InstantKillResist, Diff, 50.0)]),
@@ -583,10 +551,8 @@ fn stat_effects_pick_their_stat_and_mode() {
         ("CraftingCritical", "amount=5.4 mode=PER", &[(Stat::CraftingCritical, Diff, 5.4)]),
         ("AgathionSlot", "amount=1 mode=PER", &[(Stat::AgathionSlots, Diff, 1.0)]),
         ("JewelSlot", "amount=2 mode=PER", &[(Stat::BroochJewels, Diff, 2.0)]),
-        // The slot counters named `slots`.
         ("TalismanSlot", "slots=1", &[(Stat::TalismanSlots, Diff, 1.0)]),
         ("EnlargeAbnormalSlot", "slots=4", &[(Stat::MaxBuffSlots, Diff, 4.0)]),
-        // Two stats, picked by mode.
         ("CriticalDamage", "amount=25 mode=PER", &[(Stat::CriticalDamage, Per, 25.0)]),
         ("CriticalDamage", "amount=25", &[(Stat::CriticalDamageAdd, Diff, 25.0)]),
         ("DefenceCriticalRate", "amount=25 mode=PER", &[(Stat::DefenceCriticalRate, Per, 25.0)]),
@@ -604,11 +570,9 @@ fn stat_effects_pick_their_stat_and_mode() {
         ("PhysicalSkillPower", "amount=10 mode=PER", &[(Stat::PhysicalSkillPower, Per, 10.0)]),
         ("PhysicalSkillPower", "amount=40", &[(Stat::SkillPowerAdd, Diff, 40.0)]),
         ("MagicalSkillPower", "amount=30", &[(Stat::SkillPowerAdd, Diff, 30.0)]),
-        // One effect, several modifiers.
         ("Speed", "amount=33", &[(Stat::RunSpeed, Diff, 33.0), (Stat::WalkSpeed, Diff, 33.0), (Stat::SwimRunSpeed, Diff, 33.0), (Stat::SwimWalkSpeed, Diff, 33.0)]),
         ("MpVampiricAttack", "amount=3", &[(Stat::AbsorbManaDamagePercent, Diff, 0.03), (Stat::MpVampiricSum, Diff, 300.0)]),
         ("MpVampiricAttack", "amount=3 chance=30", &[(Stat::AbsorbManaDamagePercent, Diff, 0.03), (Stat::MpVampiricSum, Diff, 90.0)]),
-        // The stat is a param.
         ("HitNumber", "amount=5", &[(Stat::AttackCountMax, Diff, 5.0)]),
         ("EnlargeSlot", "amount=6", &[(Stat::InventoryNormal, Diff, 6.0)]),
         ("EnlargeSlot", "amount=6 type=STORAGE_PRIVATE", &[(Stat::StoragePrivate, Diff, 6.0)]),
@@ -625,11 +589,12 @@ fn stat_effects_pick_their_stat_and_mode() {
         ("DamageByAttack", "amount=5 type=BOSS", &[(Stat::PveDamageTakenRaid, Diff, 5.0)]),
         ("StatUp", "amount=1", &[(Stat::StatStr, Diff, 1.0)]),
         ("StatUp", "amount=1 stat=INT,MEN mode=PER", &[(Stat::StatInt, Diff, 1.0), (Stat::StatMen, Diff, 1.0)]),
-        // The amount is Java's `BaseStat.ordinal()`, DEX (2) by default…
+        // The amount is a base stat index, DEX (2) by default.
         ("StatBonusSkillCritical", "", &[(Stat::StatBonusSkillCritical, Diff, 2.0)]),
         ("StatBonusSkillCritical", "stat=STR", &[(Stat::StatBonusSkillCritical, Diff, 0.0)]),
         ("StatBonusSpeed", "stat=INT", &[(Stat::StatBonusSpeed, Diff, 1.0)]),
-        // …but this port's own ordinal here (INT is 3), STR by default.
+        // Here the amount is this code's `BaseStat` ordinal (INT is 3), STR by
+        // default.
         ("SkillMastery", "", &[(Stat::SkillMastery, Diff, 0.0)]),
         ("SkillMastery", "stat=INT", &[(Stat::SkillMastery, Diff, 3.0)]),
     ];
@@ -646,7 +611,6 @@ fn plain(rows: &[(Stat, StatModifierType, f64)]) -> Vec<StatModifierEffect> {
         .collect()
 }
 
-/// The effects as stat modifiers; anything else among them fails the test.
 fn modifiers(effects: &[SkillEffect]) -> Vec<StatModifierEffect> {
     effects
         .iter()
@@ -657,15 +621,14 @@ fn modifiers(effects: &[SkillEffect]) -> Vec<StatModifierEffect> {
         .collect()
 }
 
-/// What narrows a modifier: the worn armor, the held weapon, the HP left, the
-/// way the creature moves, the side it is hit from.
 #[test]
 fn stat_effects_carry_their_conditions() {
     let positioned = |stat, amount, position| StatModifierEffect {
         qualifier: Some(StatQualifier::Position(position)),
         ..stat_modifier(stat, Per, amount)
     };
-    // `WeaponType::mask_bit`: SWORD 1, BLUNT 2, BOW 8. `ArmorType`: LIGHT 2, HEAVY 4.
+    // `WeaponType::mask_bit`: SWORD 1, BLUNT 2, BOW 8. `ArmorType`: LIGHT 2,
+    // HEAVY 4.
     let two_handed = |weapon_condition, stat, mode, amount| StatModifierEffect {
         weapon_condition,
         two_handed: true,
@@ -704,14 +667,12 @@ fn stat_effects_carry_their_conditions() {
         ("CriticalDamagePosition", "amount=30", vec![positioned(Stat::CriticalDamage, 30.0, Position::Front)]),
         ("CriticalDamagePosition", "amount=30 position=BACK", vec![positioned(Stat::CriticalDamage, 30.0, Position::Back)]),
         ("CriticalRatePositionBonus", "amount=30 position=SIDE", vec![positioned(Stat::CriticalRate, 30.0, Position::Side)]),
-        // Each pair only when its amount is not zero.
         (
             "TwoHandedBluntBonus",
             "pAtkAmount=10 pAtkMode=PER mAtkAmount=0 pAccuracyAmount=4",
             vec![two_handed(2, Stat::PhysicalAttack, Per, 10.0), two_handed(2, Stat::AccuracyCombat, Diff, 4.0)],
         ),
         ("TwoHandedBluntBonus", "pAtkAmount=0", vec![]),
-        // Critical damage has a stat for each mode.
         (
             "TwoHandedSwordBonus",
             "pAtkSpeedAmount=5 pAtkSpeedMode=PER pCritRateAmount=54.4 pCritDamageAmount=340 mCritDamageAmount=7 mCritDamageMode=PER",
@@ -722,7 +683,6 @@ fn stat_effects_carry_their_conditions() {
                 two_handed(1, Stat::MagicCriticalDamage, Per, 7.0),
             ],
         ),
-        // One candidate per element; the fold keeps the strongest.
         (
             "AttackAttributeAdd",
             "amount=10",
@@ -741,9 +701,6 @@ fn stat_effects_carry_their_conditions() {
     }
 }
 
-/// The effects that pump a stat *and* do something else, and the markers
-/// [`Skill::stat_modifier_effects`](crate::model::skill::Skill::stat_modifier_effects)
-/// turns into stats itself.
 #[test]
 fn some_effects_pump_a_stat_beside_their_own_work() {
     #[rustfmt::skip]
@@ -751,7 +708,6 @@ fn some_effects_pump_a_stat_beside_their_own_work() {
         ("MaxHp", "amount=20", "", &[(Stat::MaxHp, Diff, 20.0)]),
         ("MaxHp", "amount=20 mode=PER heal=true", "MaxVitalHeal { stat: MaxHp, per: true, amount: 20.0 }", &[(Stat::MaxHp, Per, 20.0)]),
         ("MaxCp", "amount=300 heal=true", "MaxVitalHeal { stat: MaxCp, per: false, amount: 300.0 }", &[(Stat::MaxCp, Diff, 300.0)]),
-        // `heal` belongs to the three maximums.
         ("HpRegen", "amount=3 heal=true", "", &[(Stat::RegenerateHpRate, Diff, 3.0)]),
         ("SoulEating", "expNeeded=9000 maxSouls=5", "SoulEating { exp_needed: 9000 }", &[(Stat::MaxSouls, Diff, 5.0)]),
         ("SoulEating", "expNeeded=9000", "SoulEating { exp_needed: 9000 }", &[]),
@@ -763,7 +719,6 @@ fn some_effects_pump_a_stat_beside_their_own_work() {
         ("ReflectSkill", "amount=30 type=MAGIC", "ReflectSkill { magic: true, amount: 30.0 }", &[(Stat::ReflectSkillMagic, Diff, 30.0)]),
         ("PolearmSingleTarget", "", "PolearmSingleTarget", &[(Stat::PhysicalPolearmTargetSingle, Diff, 1.0)]),
         ("ReduceDropPenalty", "exp=-50 deathPenalty=-100 type=RAID", "ReduceDropPenalty { exp_mul: 0.5, death_penalty_mul: 0.0, kind: Raid }", &[(Stat::ReduceExpLostByRaid, Per, -50.0), (Stat::ReduceDeathPenaltyByRaid, Per, -100.0)]),
-        // Night only, so the ordinary fold leaves it out.
         ("NightStatModify", "stat=ACCURACY_COMBAT amount=3", "NightStatModify { stat: AccuracyCombat, amount: 3.0, mode: Diff }", &[]),
     ];
     for &(name, params, marker, stats) in rows {
@@ -779,8 +734,6 @@ fn some_effects_pump_a_stat_beside_their_own_work() {
     }
 }
 
-/// The four damage triggers read the same `DamageTrigger` half; what differs is
-/// the default target and the fields around it.
 #[test]
 fn damage_triggers_read_their_shared_half() {
     const FULL: &str = "skillId=9 skillLevel=2 chance=15 minDamage=50 minAttackerLevel=10 \
@@ -815,19 +768,16 @@ fn damage_triggers_read_their_shared_half() {
         target_type: TargetType::Target,
         ..base()
     };
-    // (name, params, the shared half, the rest as `Debug` text)
     #[rustfmt::skip]
     let rows = [
         ("TriggerSkillByDamageReceived", "skillId=9".to_string(), base(), "hp 100"),
         ("TriggerSkillByDamageReceived", format!("{FULL} hpPercent=30"), full(), "hp 30"),
         ("TriggerSkillByDeathBlow", "skillId=9".to_string(), base(), ""),
         ("TriggerSkillByDeathBlow", FULL.to_string(), full(), ""),
-        // Aims at the target by default and reads no `triggerSkills`.
         ("TriggerSkillBySkillDamage", "skillId=9 attackSkillId=5".to_string(), on_target(), "by 5"),
         ("TriggerSkillBySkillDamage", FULL.to_string(), DamageTrigger { trigger_skills: Vec::new(), ..full() }, "by 0"),
         ("TriggerSkillByDamageDealt", "skillId=9".to_string(), base(), "crit false normal true skill false reflect false weapons 0"),
         ("TriggerSkillByDamageDealt", "skillId=9 allowWeapons=ALL".to_string(), base(), "crit false normal true skill false reflect false weapons 0"),
-        // SWORD 1 | BOW 8.
         ("TriggerSkillByDamageDealt", format!("{FULL} isCritical=true allowNormalAttack=false allowSkillAttack=true allowReflect=true allowWeapons=SWORD,BOW"), full(), "crit true normal false skill true reflect true weapons 9"),
     ];
     for (name, params, want, rest) in rows {
@@ -869,7 +819,6 @@ fn damage_triggers_read_their_shared_half() {
     }
 }
 
-/// `getEffectFlags()`: the state bits a landed effect holds its bearer in.
 #[test]
 fn state_effects_set_their_flags() {
     #[rustfmt::skip]

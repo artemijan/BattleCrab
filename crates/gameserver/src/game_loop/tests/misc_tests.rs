@@ -1,9 +1,5 @@
 use super::*;
 
-/// The generic `Link <file>` bypass: whitelisted pages are served from
-/// `data/html/` through a plain `NpcHtmlMessage` anchored at the last
-/// clicked NPC; non-whitelisted or path-escaping requests answer an empty
-/// html (Java's null content) or drop.
 #[test]
 fn link_bypass_serves_whitelisted_html_only() {
     let (mut world, ..) = quest_test_world();
@@ -34,7 +30,6 @@ fn link_bypass_serves_whitelisted_html_only() {
         let out = link(&mut world, "common/crafting_01.htm");
         assert_eq!(html(&out), format!("<html>craft at {NPC_OID}</html>"));
 
-        // A teleporter page needs a teleporter targeted.
         let out = link(&mut world, "teleporter/30006.htm");
         assert_eq!(html(&out), "", "no teleporter targeted");
         add_test_npc(&mut world, NPC_OID + 1, 30006, "Teleporter", 5, 100, 0, 0);
@@ -42,25 +37,19 @@ fn link_bypass_serves_whitelisted_html_only() {
         let out = link(&mut world, "teleporter/30006.htm");
         assert_eq!(html(&out), "<html>teleports</html>");
 
-        // Non-whitelisted page: empty html window, not the file.
         let out = link(&mut world, "merchant/30001.htm");
         assert_eq!(html(&out), "", "not in the whitelist");
 
-        // Path traversal: dropped outright.
         let out = link(&mut world, "../html/common/crafting_01.htm");
         assert!(out.is_empty(), "no answer at all");
     });
 }
 
-/// Stored CP survives a relog. Java `Player.restore` reads `curCp` next to
-/// `curHp`/`curMp` and replays it through `setCurrentCp` (which clamps to the
-/// freshly recomputed max) — the port used to hard-code `cur_cp: 0.0` at spawn,
-/// so every login started at 0 CP and visibly regenerated back up.
 #[test]
 fn stored_cp_is_restored_on_login() {
     let (mut world, ..) = test_world();
-    // The stock test template has no CP table at all, so max CP would be 0 and
-    // both assertions below would hold vacuously. Give level 1 a real pool.
+    // The stock test template has no CP table, so max CP would be 0 and the
+    // assertions would pass vacuously.
     let mut t = human_fighter_template();
     t.cp_table = vec![0.0; 90];
     t.cp_table[1] = 100.0;
@@ -78,8 +67,6 @@ fn stored_cp_is_restored_on_login() {
         "stored curCp comes back on login"
     );
 
-    // Java's `setCurrentCp` clamps to the max; max CP is recomputed from the
-    // template, so a stale-high stored value must not survive it.
     chr.cur_cp = 10_000.0;
     let bundle = Player::from_char(&world.data, &chr);
     assert!(

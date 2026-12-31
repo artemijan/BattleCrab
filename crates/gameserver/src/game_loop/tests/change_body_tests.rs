@@ -1,10 +1,3 @@
-//! `ChangeBody` — a transform picked by one roll, without its skills.
-//!
-//! Salvation's `handlers/skill/effects/ChangeBody.java`: `onStart` rolls
-//! `Rnd.get(100)` and takes the first `(templateId, minChance, maxChance)`
-//! row with `min <= roll < max` through `transform(id, false)`; `onExit`
-//! reverts it.
-
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
 use data::model::components::skills::SkillBook;
@@ -15,7 +8,6 @@ use data::model::skill::target::TargetType;
 const CASTER: i32 = 3001;
 const CID: u32 = 1;
 const CURSE: i32 = 9730;
-/// Template 500's own Dispel Transform.
 const DISPEL_TRANSFORM: i32 = 619;
 
 fn world() -> World {
@@ -41,7 +33,6 @@ fn transform_id(world: &World) -> i32 {
     world.player(CASTER).transform_id
 }
 
-/// The curse lands on the caster, every roll of it `roll`.
 fn curse_with_roll(world: &mut World, roll: i32) {
     let skill = skill_by_id(world, CURSE, 1).unwrap();
     world.clear_forced_rolls();
@@ -49,7 +40,6 @@ fn curse_with_roll(world: &mut World, roll: i32) {
     effects::apply_skill_effects(world, CASTER, CASTER, &skill);
 }
 
-/// The roll picks the row: 19 is still template 500, 20 is 501.
 #[test]
 fn the_roll_picks_the_template() {
     let mut world = world();
@@ -62,8 +52,6 @@ fn the_roll_picks_the_template() {
     assert_eq!(transform_id(&world), 501);
 }
 
-/// The transform's skills are withheld, and the revert leaves a skill the
-/// player knew on their own where it was.
 #[test]
 fn the_transform_skills_are_withheld() {
     let mut world = world();
@@ -82,8 +70,6 @@ fn the_transform_skills_are_withheld() {
     assert!(knows(&world, DISPEL_TRANSFORM, CASTER));
 }
 
-/// `ChangeBody.onStart` runs only for a curse that landed: resisted, it
-/// transforms nobody (and so leaves no transform without a buff to end it).
 #[test]
 fn a_resisted_curse_transforms_nobody() {
     let mut world = world();

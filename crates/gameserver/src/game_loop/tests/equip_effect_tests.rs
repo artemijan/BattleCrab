@@ -1,6 +1,3 @@
-//! `AttackAttributeAdd`, `StatBonusSkillCritical`, `Disarmor`, `ConvertItem`,
-//! `Compelling` and `BlinkSwap`, from the Essence branch.
-
 use super::*;
 use data::model::components::stats::StatModifiers;
 use data::model::inventory::PaperdollSlot;
@@ -10,8 +7,6 @@ use data::model::stats::Stat;
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-/// The bonus goes to the strongest attack element folded so far, or FIRE
-/// when none is positive.
 #[test]
 fn attack_attribute_add_feeds_the_strongest_element() {
     let ditty = effects_of(11615);
@@ -49,7 +44,6 @@ fn worn(world: &World, oid: i32, slot: PaperdollSlot) -> i32 {
     world.bag(oid).paperdoll_object_id(slot)
 }
 
-/// Armor Breaker: the chest comes off and stays off, then goes back on.
 #[test]
 fn disarmor_takes_the_chest_off_for_the_buff() {
     let (mut world, [_a, mut b]) = world();
@@ -59,7 +53,7 @@ fn disarmor_takes_the_chest_off_for_the_buff() {
     skill
         .effects
         .retain(|e| matches!(e, SkillEffect::Disarmor { .. }));
-    // The land roll is not what this tests: unpinned, it missed ~1 run in 7.
+    // -1 skips the land roll.
     skill.activate_rate = -1;
     world.data.skill_data.insert_for_test(skill.clone());
     drain(&mut b);
@@ -70,7 +64,6 @@ fn disarmor_takes_the_chest_off_for_the_buff() {
         server_packets::sm_ids::S1_HAS_BEEN_UNEQUIPPED
     ));
 
-    // The slot is blocked while it lasts.
     crate::game_loop::items::handle_use_item(&mut world, 2, &use_item_body(chest));
     assert_eq!(worn(&world, OTHER, PaperdollSlot::Chest), 0);
     assert!(has_sm(
@@ -83,8 +76,6 @@ fn disarmor_takes_the_chest_off_for_the_buff() {
     assert!(has_sm(&drain(&mut b), server_packets::sm_ids::EQUIPPED_S1));
 }
 
-/// Change Weapon: a Saber becomes its `change_weaponId`, the Rapier, at the
-/// same enchant, and is worn.
 #[test]
 fn convert_item_swaps_the_weapon() {
     let (mut world, [_a, mut b]) = world();
@@ -105,7 +96,6 @@ fn convert_item_swaps_the_weapon() {
     assert!(has_sm(&out, server_packets::sm_ids::EQUIPPED_S1_S2));
 }
 
-/// Tempted: a mob runs at the caster; when it ends, it thinks again.
 #[test]
 fn compelling_sends_a_mob_to_the_caster() {
     let (mut world, _rx) = world();
@@ -123,7 +113,6 @@ fn compelling_sends_a_mob_to_the_caster() {
     assert_eq!(ai.intention, data::model::npc::NpcIntention::Active);
 }
 
-/// Replace: caster and target trade places.
 #[test]
 fn blink_swap_trades_places() {
     let (mut world, _rx) = world();

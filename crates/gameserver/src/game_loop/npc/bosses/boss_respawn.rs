@@ -1,21 +1,7 @@
-//! Raid-boss persistence — port of `DBSpawnManager` (the `npc_respawns` table).
-//!
-//! A `dbSave="true"` spawn's boss keeps its **live HP/MP** and its **pending
-//! respawn time** across a server restart. 225 spawns on this dist carry the
-//! flag, all raid bosses in `RaidbossSpawns.xml`; before this they were placed
-//! like ordinary static spawns, so every restart handed players a fresh
-//! full-HP boss and wiped any respawn timer.
-//!
-//! **Ownership split, straight from Java.** `NpcSpawnTemplate.spawnNpc` sends a
-//! `dbSave` spawn to `DBSpawnManager.addNewSpawn` instead of spawning it, and
-//! only when `!DBSpawnManager.isDefined(id)` — i.e. the DB owns these NPCs and
-//! the static spawn pass defers to it. The port mirrors that: [`spawn_all`]
-//! collects `db_save` definitions into `World.pending_boss_spawns` rather than
-//! placing them, and [`resolve_boot`] settles them once the `npc_respawns` rows
-//! arrive from the DB thread. That keeps boot asynchronous (no blocking wait on
-//! the DB) while preserving the "DB wins" rule.
-//!
-//! [`spawn_all`]: crate::game_loop::npc::spawn::spawn_all
+//! The DB owns `db_save` bosses: [`spawn_all`] only queues them and
+//! [`resolve_boot`] settles them once the `npc_respawns` rows arrive, so boot
+//! never blocks on the DB. [`spawn_all`]:
+//! `crate::game_loop::npc::spawn::spawn_all`
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
@@ -26,16 +12,6 @@ use data::model::components::stats::Vitals;
 use data::spawn_data;
 use db::{DbCommand, NpcRespawnRow};
 
-/// `DBSpawnManager.load` + the deferred half of `NpcSpawnTemplate.spawnNpc`:
-/// settle every `dbSave` spawn against its stored row.
-///
-/// Three cases per boss:
-/// - **row says it's still dead** (`respawnTime` in the future) → don't spawn;
-///   schedule the spawn for when it's due.
-/// - **row says it's alive** → spawn and restore the stored HP/MP, so a boss
-///   left at 12 % comes back at 12 %.
-/// - **no row** (fresh DB, or a boss newly flagged `dbSave`) → spawn full and
-///   insert a row, matching Java's `addNewSpawn(..., storeInDb = true)`.
 pub(crate) fn resolve_boot(world: &mut World, rows: &[NpcRespawnRow]) {
     let pending = std::mem::take(&mut world.pending_boss_spawns);
     let now = commons::util::now_millis();
@@ -49,7 +25,6 @@ pub(crate) fn resolve_boot(world: &mut World, rows: &[NpcRespawnRow]) {
         let row = rows.iter().find(|r| r.npc_id == npc_id).copied();
 
         match row {
-            // Still dead: put it back on the clock instead of on the map.
             Some(r) if r.respawn_time > now => {
                 let delay_ticks = data::model::ticks::ms_to_ticks(r.respawn_time - now).max(1);
                 world.scheduler.schedule(
@@ -59,7 +34,6 @@ pub(crate) fn resolve_boot(world: &mut World, rows: &[NpcRespawnRow]) {
                 world.boss_spawn_refs.insert(npc_id, spawn_ref);
                 scheduled += 1;
             }
-            // Alive (or due): place it, restoring stored vitals when we have them.
             _ => {
                 if let Some(oid) = crate::game_loop::npc::spawn::spawn_one(
                     world,
@@ -85,13 +59,10 @@ pub(crate) fn resolve_boot(world: &mut World, rows: &[NpcRespawnRow]) {
     }
 }
 
-/// Clamp the stored vitals onto a freshly spawned boss. A stored value above
-/// the template maximum (a datapack buff since the row was written) clamps
-/// down rather than over-filling the bar.
 fn restore_vitals(world: &mut World, oid: i32, cur_hp: f64, cur_mana: f64) {
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
-        // A row written for a *dead* boss holds 0 HP; spawning it at 0 would
-        // kill it on the next tick, so only a positive value is restored.
+        // A dead boss's row holds 0 HP, which must not be restored or the boss
+        // dies on the next tick.
         if cur_hp > 0.0 {
             v.cur_hp = cur_hp.min(f64::from(v.max_hp));
         }
@@ -101,8 +72,6 @@ fn restore_vitals(world: &mut World, oid: i32, cur_hp: f64, cur_mana: f64) {
     }
 }
 
-/// `DBSpawnManager.updateStatus` for a living boss: `respawnTime = 0` plus its
-/// current vitals and position.
 pub(crate) fn persist_alive(world: &World, npc_id: i32, oid: i32) {
     let Some(pos) = maybe_position(world, oid) else {
         return;
@@ -123,8 +92,6 @@ pub(crate) fn persist_alive(world: &World, npc_id: i32, oid: i32) {
     });
 }
 
-/// `DBSpawnManager.updateStatus` for a killed boss: bank the absolute time it's
-/// due back, so a restart in between doesn't reset the wait.
 pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respawn_delay_secs: i32) {
     let _ = world.db.send(DbCommand::StoreNpcRespawn {
         npc_id,
@@ -137,15 +104,8 @@ pub(crate) fn persist_death_at(world: &World, npc_id: i32, pos: Position, respaw
         cur_mp: 0.0,
     });
 }
-/// `DatabaseSpawnManager.updateStatus(npc, true)`, the last line of
-/// `Npc.doDie`: a `dbSave` boss's respawn is rolled and scheduled **at its
-/// death** (its corpse's decay does not count down, `Npc.onDecay` skips
-/// `decreaseCount` for it) and its absolute due time is banked, so a restart
-/// inside the window resumes the wait instead of handing the boss back.
-///
-/// The window is the spawn's (`Spawn.setRespawnDelay`, each end at least 1 s)
-/// scaled by `RaidMinRespawnMultiplier`/`RaidMaxRespawnMultiplier`, which an
-/// ordinary spawn line's `decreaseCount` never sees. Both are 1.0 here.
+/// A `dbSave` boss's respawn is rolled and scheduled at its death, not at
+/// corpse decay, and the due time is stored so a restart resumes the wait.
 pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
     let Some((template_id, spawn_ref, respawn, random)) = world
         .objects
@@ -154,7 +114,7 @@ pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
     else {
         return;
     };
-    // A line without a respawn time is not respawned (`stopRespawn`).
+    // A spawn line without a respawn time is not respawned.
     if !is_db_saved(world, spawn_ref) || respawn <= 0 {
         return;
     }
@@ -163,26 +123,16 @@ pub(crate) fn on_boss_death(world: &mut World, npc_oid: i32) {
     let max = (f64::from(max) * world.cfg.npc.raid_max_respawn_multiplier)
         .to_i32()
         .max(min);
-    let delay_secs = crate::game_loop::npc::death::schedule_line_respawn(
-        world,
-        spawn_ref,
-        (min, max),
-        // `DatabaseSpawnManager`'s `doSpawn` makes a new object.
-        None,
-    );
+    let delay_secs =
+        crate::game_loop::npc::death::schedule_line_respawn(world, spawn_ref, (min, max), None);
     if let Some(pos) = maybe_position(world, npc_oid) {
         persist_death_at(world, template_id, pos, delay_secs);
     }
 }
 
-/// `DatabaseSpawnManager.isDefined(npcId)` + `deleteSpawn(spawn, true)`, the
-/// `//delete` / `//delete_group` branch for an NPC id the manager holds: the
-/// manager forgets the boss (no shutdown save, no status), its pending
-/// respawn is cancelled and its `npc_respawns` row deleted. The spawn file is
-/// left alone, so the next boot's static pass hands the boss back to the
-/// manager with a fresh row, as in Java. Like Java the test is by npc id, so
-/// a GM-spawned copy of a managed boss takes the managed boss's record with
-/// it. `false` when the id is not managed (the caller edits the spawn file).
+/// The spawn file is left alone, so the next boot hands the boss back. Matching
+/// is by npc id, so deleting a GM-spawned copy also drops the managed boss's
+/// record. `false` when the id is not managed.
 pub(crate) fn delete_db_spawn(world: &mut World, npc_id: i32) -> bool {
     let Some(spawn_ref) = world.boss_spawn_refs.remove(&npc_id) else {
         return false;
@@ -202,17 +152,12 @@ pub(crate) fn delete_db_spawn(world: &mut World, npc_id: i32) -> bool {
     true
 }
 
-/// Is this NPC one the DB owns? (`NpcSpawnDef.db_save` on its spawn line.)
 pub(crate) fn is_db_saved(world: &World, spawn_ref: (usize, usize, usize)) -> bool {
     npc_spawn_def(world, spawn_ref).is_some_and(|d| d.db_save)
 }
 
-/// `ScheduledTask::BossRespawn` — a boss whose stored respawn time came due
-/// while the server was running (scheduled at boot by [`resolve_boot`]).
 pub(crate) fn handle_boss_respawn(world: &mut World, spawn_ref: (usize, usize, usize)) {
-    // Already standing (a GM `//respawnall` or `//spawn` put it back before the
-    // timer fired): do nothing rather than stack a second one — the same guard
-    // `handle_grand_boss_respawn` keeps for the grand-boss table.
+    // A GM may already have respawned it; do not stack a second one.
     if let Some(npc_id) = npc_spawn_def(world, spawn_ref).map(|d| d.npc_id)
         && world
             .npcs_with_id(npc_id)
@@ -229,11 +174,7 @@ pub(crate) fn handle_boss_respawn(world: &mut World, spawn_ref: (usize, usize, u
     }
 }
 
-/// Shutdown flush (`DBSpawnManager.updateDb`): write every living boss's
-/// current HP/MP so the restart picks up where the fight left off.
 pub(crate) fn save_all_bosses(world: &mut World) {
-    // Iterate the registered bosses and ask the id index, instead of sweeping
-    // every NPC in the world for the handful that persist.
     let boss_ids: Vec<i32> = world.boss_spawn_refs.keys().copied().collect();
     for npc_id in boss_ids {
         let alive = world
@@ -260,9 +201,6 @@ fn npc_spawn_def(
         .and_then(|g| g.npcs.get(spawn_ref.2))
 }
 
-/// `RequestRaidBossSpawnInfo`: of the asked ids, those alive. A raid boss the
-/// DB owns counts while it stands alive (`DatabaseSpawnManager.getStatus ==
-/// ALIVE`); a grand boss while its status is 0 (`GrandBossManager`).
 pub(crate) fn handle_request_raid_boss_spawn_info(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, count, mut r)) =
         crate::game_loop::helpers::player_fields_and_rest::<i32>(world, client_id, body)

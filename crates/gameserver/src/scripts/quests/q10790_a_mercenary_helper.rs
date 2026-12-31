@@ -1,11 +1,3 @@
-//! A Mercenary Helper (10790) — port of
-//! `dist/game/data/scripts/quests/Q10790_AMercenaryHelper/`: Dokara has an
-//! Ertheia Marauder kill three hundred stakatos in the Swamp of Screams. There
-//! is no completed-quest condition, in Java or here. F176: the start button
-//! checks nothing; the port checks level, race and class. F194: any other
-//! button paid out at the last step and showed its page at any other; the port
-//! pays only on the reward button.
-
 use crate::game_loop::quests::tables::{
     Cond::{Class, Levels, Race},
     StartRule,
@@ -18,28 +10,15 @@ pub const QUEST_NAME: &str = "Q10790_AMercenaryHelper";
 
 const DOKARA: i32 = 33847;
 const MONSTERS: [i32; 12] = [
-    21508, // Splinter Stakato
-    21509, // Splinter Stakato Worker
-    21510, // Splinter Stakato Soldier
-    21511, // Splinter Stakato Drone
-    21512, // Splinter Stakato Drone
-    21513, // Needle Stakato
-    21514, // Needle Stakato Worker
-    21515, // Needle Stakato Soldier
-    21516, // Needle Stakato Drone
-    21517, // Needle Stakato Drone
-    21518, // Frenzied Stakato Soldier
-    21519, // Frenzied Stakato Drone
+    21508, 21509, 21510, 21511, 21512, 21513, 21514, 21515, 21516, 21517, 21518, 21519,
 ];
 pub(in crate::scripts) const MIN_LEVEL: i32 = 65;
 pub(in crate::scripts) const MAX_LEVEL: i32 = 70;
 pub(in crate::scripts) const ERTHEIA: i32 = 6;
-/// `PlayerClass.MARAUDER`.
 pub(in crate::scripts) const MARAUDER: i32 = 184;
 const KILL_COUNT: &str = "KillCounts";
 const KILL_STAKATOS: (i32, bool) = (579_011, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.html"),
     (Race(ERTHEIA), "noErtheia.html"),

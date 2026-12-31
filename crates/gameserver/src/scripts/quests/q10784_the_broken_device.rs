@@ -1,10 +1,3 @@
-//! The Broken Device (10784) — port of
-//! `dist/game/data/scripts/quests/Q10784_TheBrokenDevice/`, the Ertheia
-//! counterpart of 10403: Novian's two hundred broken device fragments from
-//! the plateau.
-//!
-//! F176: Novian's start button checks nothing; the port checks his offer.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels, Race},
@@ -30,7 +23,6 @@ const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 61;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33866-00.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33866-01.htm"),
@@ -40,7 +32,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33866-03.htm", Show),
     ("33866-04.htm", Show),

@@ -1,15 +1,10 @@
-/**
- * The Audit page's arithmetic: stage names, search, sorting and the
- * shared-address counts. Kept out of the component so it can be tested
- * without a browser.
- */
 import type { ConnectedClient } from "./api";
 
 export type StageTone = "ok" | "info" | "warn" | "neutral";
 
 type StageInfo = { label: string; tone: StageTone; hint: string };
 
-/** In login order, login server first: the order filters and sorts use. */
+/** Filters and sorts use this order. */
 export const STAGES: Record<string, StageInfo> = {
   handshaking: {
     label: "Logging in",
@@ -55,13 +50,11 @@ export const SERVICE_LABEL: Record<string, string> = {
   login_server: "Login",
 };
 
-/** Stable across polls: a server's ids are unique per process, and the
- *  connect time tells a restarted server's reused id apart. */
+/** The connect time tells apart ids reused by a restarted server. */
 export function clientKey(c: ConnectedClient): string {
   return `${c.service}:${c.id}:${c.connectedMs}`;
 }
 
-/** Case-insensitive substring match over everything a GM might paste in. */
 export function matches(c: ConnectedClient, query: string): boolean {
   const q = query.trim().toLowerCase();
   if (!q) return true;
@@ -72,7 +65,6 @@ export function matches(c: ConnectedClient, query: string): boolean {
 
 export type SortKey = "service" | "stage" | "account" | "character" | "ip" | "connected" | "idle";
 
-/** What a click on a column sorts by first. Times sort newest first. */
 export const FIRST_DIR: Record<SortKey, "asc" | "desc"> = {
   service: "asc",
   stage: "desc",
@@ -83,7 +75,6 @@ export const FIRST_DIR: Record<SortKey, "asc" | "desc"> = {
   idle: "desc",
 };
 
-/** IPv4 dotted quads compare numerically; anything else as text. */
 function ipValue(ip: string): string {
   const parts = ip.split(".");
   if (parts.length === 4 && parts.every((p) => /^\d+$/.test(p))) {
@@ -109,13 +100,12 @@ function sortValue(c: ConnectedClient, key: SortKey): string | number {
     case "connected":
       return c.connectedMs;
     case "idle":
-      // Most recent packet = least idle; never-spoke counts from connecting.
+      // Idle time: a client that never sent a packet counts from connecting.
       return -(c.traffic.lastPacketMs ?? c.connectedMs);
   }
 }
 
-/** Sorted copy. Ties fall back to newest connection first, so the order
- *  does not shuffle between polls. Empty text values go last either way. */
+/** Empty text values go last in both directions. */
 export function sortClients(
   clients: ConnectedClient[],
   key: SortKey,
@@ -134,9 +124,8 @@ export function sortClients(
   });
 }
 
-/** How many game-server connections share each IP / HWID. Login-server rows
- *  are left out: a player passes through it on the way in, so counting both
- *  would flag every in-game player as a double. */
+/** Login-server rows are left out: counting them would flag every player
+ *  entering the game as a double. */
 export function sharedCounts(clients: ConnectedClient[]): {
   ip: Map<string, number>;
   hwid: Map<string, number>;
@@ -151,7 +140,6 @@ export function sharedCounts(clients: ConnectedClient[]): {
   return { ip, hwid };
 }
 
-/** "12s", "4m 05s", "3h 12m", "2d 4h". */
 export function formatSince(ms: number): string {
   const s = Math.max(0, Math.floor(ms / 1000));
   const d = Math.floor(s / 86400);
@@ -164,11 +152,7 @@ export function formatSince(ms: number): string {
   return `${sec}s`;
 }
 
-/* --------------------------------- IP bans -------------------------------- */
-
-/** Every ban entry that would cover `ip` — the server's rule
- *  (`models::repo::ip_bans::covering`, after Java's `isBannedAddress`): the address
- *  itself, then its `.0`, `.0.0` and `.0.0.0` ranges. */
+/** Must match the server's `models::repo::ip_bans::covering`. */
 export function banEntriesCovering(ip: string): string[] {
   const parts = ip.split(".");
   if (parts.length !== 4) return [ip];
@@ -176,12 +160,10 @@ export function banEntriesCovering(ip: string): string[] {
   return [ip, `${a}.${b}.${c}.0`, `${a}.${b}.0.0`, `${a}.0.0.0`];
 }
 
-/** Whether a ban on `ban` refuses (and, placed with "disconnect", kicks) `ip`. */
 export function banCovers(ban: string, ip: string): boolean {
   return banEntriesCovering(ip).includes(ban);
 }
 
-/** What a ban on `ban` covers, in words: "10.1.2.*" for `10.1.2.0`. */
 export function banScope(ban: string): string {
   const parts = ban.split(".");
   if (parts.length !== 4 || parts[3] !== "0") return ban;
@@ -190,7 +172,6 @@ export function banScope(ban: string): string {
   return [...parts.slice(0, keep), ...Array(4 - keep).fill("*")].join(".");
 }
 
-/** Ban lengths offered by the forms; `null` is permanent. */
 export const BAN_DURATIONS: Array<{ label: string; ms: number | null }> = [
   { label: "1 hour", ms: 3_600_000 },
   { label: "1 day", ms: 86_400_000 },
@@ -199,7 +180,6 @@ export const BAN_DURATIONS: Array<{ label: string; ms: number | null }> = [
   { label: "Permanent", ms: null },
 ];
 
-/** "Permanent", "in 3h 12m", or "expired 2d 4h ago". */
 export function formatExpiry(expiresAt: number | null, now: number): string {
   if (expiresAt === null) return "Permanent";
   return expiresAt > now

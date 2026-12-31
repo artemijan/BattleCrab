@@ -1,11 +1,3 @@
-//! The Immortal Pirate King (10418) — port of
-//! `dist/game/data/scripts/quests/Q10418_TheImmortalPirateKing/`: Jeronin
-//! wants Zaken dead, from players of 83–90; everyone of the party on the
-//! quest and in range is credited. F176: the start button checked nothing;
-//! the port checks level and state. F206: the reward button paid at any
-//! step, and again after the quest was done; the port pays once Zaken is
-//! dead. Round 9: and only at Jeronin.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, TalkPage,
     When::{At, Completed, Created, Started},
@@ -19,7 +11,6 @@ const ZAKEN: i32 = 29181;
 const MIN_LEVEL: i32 = 83;
 const MAX_LEVEL: i32 = 90;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30121-01.htm"),
     (ANY, At(1), "30121-05.html"),

@@ -1,16 +1,3 @@
-//! Ice Queen's Castle, the prologue (instance template 137) — port of
-//! `dist/game/data/scripts/ai/bosses/Freya/IceQueensCastle/`, the instance
-//! of [`crate::scripts::quests::q10285_meeting_sirra`]: Jinia's soldiers fight Freya's Ice
-//! Knights while Freya walks in; after three minutes she casts Eternal
-//! Blizzard, the defeat plays, and the player is sent out with memo state 3.
-//!
-//! F207: Jinia let anyone of 82 in by a hand-made bypass, and the end set
-//! memo state 3 and cond 10 on whatever state 10285 was in; the port asks
-//! for memo state 2 at both. A Freya in the middle of another cast lost the
-//! blizzard, and with it the way out; the port tries again a second later.
-//! And she walked back to her spawn point as soon as she had arrived; here
-//! she stays.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10285_meeting_sirra as q10285;
 
@@ -23,7 +10,6 @@ const JINIA: i32 = 32781;
 const FREYA_LOC: (i32, i32, i32) = (114_730, -114_805, -11200);
 const ETERNAL_BLIZZARD: (i32, i32) = (6276, 1);
 const TEMPLATE_ID: i32 = 137;
-/// `Movie.SC_BOSS_FREYA_FORCED_DEFEAT`.
 const SC_BOSS_FREYA_FORCED_DEFEAT: i32 = 21;
 
 const S1_MAY_THE_PROTECTION_OF_THE_GODS_BE_UPON_YOU: i32 = 1_801_096;
@@ -31,7 +17,6 @@ const I_CAN_NO_LONGER_STAND_BY: i32 = 1_801_125;
 
 pub struct IceQueensCastle;
 
-/// 10285 is at the castle (memo state 2).
 fn quest_is_here(ctx: &mut QuestCtx) -> bool {
     ctx.with_other_quest(q10285::QUEST_NAME, |qs| {
         qs.has_qs() && qs.is_started() && qs.is_memo_state(2)
@@ -39,12 +24,9 @@ fn quest_is_here(ctx: &mut QuestCtx) -> bool {
     .unwrap_or(false)
 }
 
-/// The in-context soldier turns on the Ice Knights.
 fn attack_knights(ctx: &mut QuestCtx) {
     let soldier = ctx.npc;
     let world = ctx.npc_instance();
-    // Java per knight: `setRunning`, `setIntention(ATTACK, mob)` (the last
-    // knight seen wins), `addDamageHate(mob, 0, 999999)`.
     for knight in ctx.instance_alive_npcs(world, ICE_KNIGHT) {
         ctx.npc_attack_desire(soldier, knight);
         ctx.npc_add_damage_hate(soldier, knight, 0.0, 999_999.0);
@@ -53,7 +35,6 @@ fn attack_knights(ctx: &mut QuestCtx) {
 
 impl QuestScript for IceQueensCastle {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -125,7 +106,7 @@ impl QuestScript for IceQueensCastle {
                 ctx.add_timer("ATTACK_KNIGHT", 3000, npc, 0);
             }
             "TIMER_MOVING" => {
-                // She is at home there now, or the idle AI walks her back.
+                // Make this her home, or the idle AI walks her back.
                 if let Some(freya) = ctx
                     .world
                     .objects

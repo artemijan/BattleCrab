@@ -1,5 +1,3 @@
-//! Summons, servitors, cubics and the pet-side effects.
-
 use super::super::value_at;
 use super::effect::Cx;
 use crate::model::skill;
@@ -15,14 +13,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let param = |key: &str| cx.param(key);
 
     Some(match xml_name.as_str() {
-        // The EffectPoint totem spawner (Symbol of Noise 455, Day
-        // of Doom 1422, Anti-summoning Field 1424; PLAN_G19_SYMBOLS.md).
-        // The Kamael traps (`game_loop::skills::trap`).
         "SummonTrap" => vec![skill::effects::SkillEffect::SummonTrap {
             npc_id: param("npcId").unwrap_or(0.0).to_i32(),
             despawn_ms: param("despawnTime").unwrap_or(0.0).to_i32(),
         }],
-        // Java throws on an empty param set; no `power`, no effect.
         "TrapDetect" => match param("power") {
             Some(power) => vec![skill::effects::SkillEffect::TrapDetect {
                 power: power.to_i32(),
@@ -40,9 +34,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             npc_count: cx.int_param("npcCount", 1),
             despawn_ms: cx.int_param("despawnDelay", 20000),
         }],
-        // `randomOffset` is read with `getBoolean`, and the dist's three
-        // carriers give it `40`, which parses as `false`; `aggressive` is
-        // the unported Decoy branch's.
+        // `randomOffset` is read as a boolean, so the datapack's `40` means
+        // false.
         "SummonNpc" => vec![skill::effects::SkillEffect::SummonNpc {
             npc_id: param("npcId").unwrap_or(0.0).to_i32(),
             npc_count: param("npcCount").unwrap_or(1.0).to_i32(),
@@ -52,9 +45,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             summon_spawn: value_at(params, "isSummonSpawn", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         }],
-        // Java throws on an empty `Summon` param set; here a
-        // missing/zero `npcId` simply yields no effect, matching how
-        // every other arm handles unusable params.
         "Summon" => {
             let npc_id = cx.int_param("npcId", 0);
             if npc_id == 0 {
@@ -86,7 +76,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "UnsummonServitors" => vec![skill::effects::SkillEffect::UnsummonServitors],
         "Faceoff" => vec![skill::effects::SkillEffect::Faceoff],
         "DuelistFury" => vec![skill::effects::SkillEffect::DuelistFury],
-        // `getEnum("type")` has no default: no type, no effect.
         "ModifyVital" => match cx.parsed("type") {
             Some(mode) => {
                 let unset = if mode == skill::effects::VitalModify::Set {
@@ -117,15 +106,11 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             cubic_id: param("cubicId").unwrap_or(-1.0).to_i32(),
             cubic_level: param("cubicLvl").unwrap_or(0.0).to_i32(),
         }],
-        // Java's default here is **-1**, not 100: a negative
-        // chance means "always", which is what Erase relies on.
+        // Default -1: a negative chance means "always".
         "Unsummon" => vec![skill::effects::SkillEffect::Unsummon {
             chance: param("chance").unwrap_or(-1.0).to_i32(),
         }],
-        // `CallPc.java`. `itemId`/`itemCount` are the Summon
-        // Friend toll, charged to the **target**; the monster
-        // half reads neither and every monster carrier omits
-        // them, which is why they default to 0.
+        // The item toll is charged to the target.
         "CallPc" => vec![skill::effects::SkillEffect::CallPc {
             item_id: cx.int_param("itemId", 0),
             item_count: value_at(params, "itemCount", level)

@@ -1,6 +1,3 @@
-//! Raina, the Subclass/Dual Class Master (`ai/areas/TalkingIsland/Raina`), on
-//! the real templates, categories and htmls.
-
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{PLAYER, at_folk, complete};
@@ -22,17 +19,14 @@ const CHAOS_POMANDER: i32 = 37375;
 const Q10385: &str = "Q10385_RedThreadOfFate";
 const Q10472: &str = "Q10472_WindsOfFateEncroachingShadows";
 
-/// A player of `class` (and `race`) at `level`, standing at Raina.
 fn raina_world(level: i32, race: i32, class: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     at_folk(RAINA, level, race, class)
 }
 
-/// A menu row as the client sends it, so through the NPC it last spoke to.
 fn menu_select(world: &mut World, ask: i32, reply: i32) {
     bypass(world, 1, &format!("menu_select?ask={ask}&reply={reply}"));
 }
 
-/// `<fstring p1="ask" p2="class">` rows offer `class`.
 fn offers(html: &str, ask: i32, class: i32) -> bool {
     html.contains(&format!("p1=\"{ask}\" p2=\"{class}\""))
 }
@@ -65,13 +59,10 @@ fn raina_greets_and_turns_away_a_player_without_the_quest() {
     );
 }
 
-/// The list leaves out the base class's own line and its sister classes, the
-/// classes closed to a human, and every retired class.
 #[test]
 fn raina_lists_only_the_subclasses_open_to_the_player() {
     use data::model::class_names::{all_class_ids, is_retired};
     let (mut world, mut rx, raina) = raina_world(85, HUMAN, PHOENIX_KNIGHT);
-    // The shipped group holds no retired class; the rule must not lean on that.
     let retired: Vec<i32> = all_class_ids().filter(|&c| is_retired(c)).collect();
     let group = [
         &[WARLORD, PALADIN, DARK_AVENGER, GLADIATOR, 51, 128],
@@ -122,8 +113,6 @@ fn raina_adds_a_subclass_and_switches_to_it() {
     assert!(!p.has_dual_class());
 }
 
-/// F91: the add step re-runs the menu's gates; a hand-made reply can't skip
-/// the quest or pick a class the list leaves out.
 #[test]
 fn raina_refuses_a_forged_add() {
     let (mut world, _rx, _raina) = raina_world(85, HUMAN, PHOENIX_KNIGHT);
@@ -174,8 +163,6 @@ fn raina_replaces_a_subclass_and_changing_needs_a_certificate() {
     assert_eq!(p.class_id, WARLORD, "the replaced slot is active");
     assert_eq!(p.level, world.cfg.character.base_subclass_level);
 
-    // With a certificate the change menu lists the slot; the changed class
-    // keeps the slot's level.
     drain(&mut rx);
     give_item(&mut world, PLAYER, 990_001, SUBCLASS_CERTIFICATE, 1);
     event(&mut world, raina, "Raina", "changeSubclass");
@@ -224,7 +211,6 @@ fn raina_gives_an_awakened_ertheia_a_dual_class() {
     assert_eq!(item_count(&world, PLAYER, 32264), 1, "the Sigel power item");
     assert_eq!(item_count(&world, PLAYER, CHAOS_POMANDER), 2);
 
-    // Only one dual class.
     menu_select(&mut world, 6, 152);
     assert_eq!(player(&world, PLAYER).subclasses.len(), 1);
 }
@@ -260,8 +246,6 @@ fn raina_reawakens_a_dual_class_for_the_fee() {
     assert_eq!(item_count(&world, PLAYER, CHAOS_POMANDER), 2);
 }
 
-/// `AltDualClassWithoutQuest`: a subclass of 80+ becomes the dual class, which
-/// the replace menu then leaves out (F92).
 #[test]
 fn raina_upgrades_a_subclass_to_dual_and_will_not_replace_it() {
     let (mut world, mut rx, raina) = raina_world(85, HUMAN, PHOENIX_KNIGHT);
@@ -299,8 +283,6 @@ fn know(world: &mut World, skill: i32, level: i32) {
         .insert(skill, level);
 }
 
-/// A retired support class changes once for free; the skills only it taught go
-/// and their SP comes back.
 #[test]
 fn raina_changes_a_retired_support_class_once() {
     const BISHOP: i32 = 16;
@@ -340,8 +322,6 @@ fn raina_changes_a_retired_support_class_once() {
     assert_eq!(player(&world, PLAYER).class_id, SORCERER, "only once");
 }
 
-/// A class id the list does not offer is refused, and so is a class that is
-/// still taught.
 #[test]
 fn raina_refuses_a_forged_free_change() {
     let (mut world, mut rx, raina) = raina_world(60, HUMAN, 16);
@@ -361,7 +341,6 @@ fn raina_refuses_a_forged_free_change() {
     assert_eq!(player(&world, PLAYER).class_id, GLADIATOR);
 }
 
-/// An awakened support lands on an awakened class of the same line.
 #[test]
 fn raina_changes_an_awakened_support() {
     const ISS_HIEROPHANT: i32 = 171;

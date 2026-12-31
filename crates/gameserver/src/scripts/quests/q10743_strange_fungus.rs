@@ -1,8 +1,3 @@
-//! Strange Fungus (10743) — port of
-//! `dist/game/data/scripts/quests/Q10743_StrangeFungus/`: every third
-//! Growler a player kills brings out an Evolved Growler; ten Peculiar
-//! Mushroom Spores from those, for Milone's leather shoes.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED,
     Cond::{Levels, Race},
@@ -23,20 +18,17 @@ const LEATHER_SHOES: i32 = 37;
 
 const MIN_LEVEL: i32 = 13;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const EVOLVED_SPAWN_VAR: &str = "EvolvedSpawn";
 const KILL_COUNT_VAR: &str = "KillCount";
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1_802_620;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33952-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (LEIRA, Created, "33952-01.htm"),
     (LEIRA, At(1), "33952-04.html"),

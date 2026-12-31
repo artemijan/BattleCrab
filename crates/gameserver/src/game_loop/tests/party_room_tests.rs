@@ -1,6 +1,3 @@
-//! Party matching rooms (G30): the waiting list, room creation and editing, the
-//! two browse lists, and joining, leaving, kicking, disbanding and inviting.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -9,8 +6,6 @@ use data::model::matching_room::MatchingMemberType;
 use network::server_packets::opcodes;
 use network::server_packets::sm_ids;
 
-/// `N` players of level 40 standing together, clients 1.. and objects 3001..;
-/// their queues are empty.
 fn room_world<const N: usize>() -> (World, [UnboundedReceiver<bytes::Bytes>; N]) {
     let (mut world, ..) = test_world();
     let mut rxs = std::array::from_fn(|i| {
@@ -26,12 +21,10 @@ fn room_world<const N: usize>() -> (World, [UnboundedReceiver<bytes::Bytes>; N])
     (world, rxs)
 }
 
-/// `RequestPartyMatchConfig` body: page, location, level-filter.
 fn match_config_body(page: i32, location: i32, level_filter: i32) -> Vec<u8> {
     packet_body(&[&page, &location, &level_filter])
 }
 
-/// `RequestPartyMatchList` body: room id, max members, min/max level, loot, title.
 fn match_list_body(
     room_id: i32,
     cap: i32,
@@ -43,7 +36,6 @@ fn match_list_body(
     packet_body(&[&room_id, &cap, &min_level, &max_level, &loot, &title])
 }
 
-/// `RequestListPartyMatchingWaitingRoom` body.
 fn waiting_list_body(
     page: i32,
     min_level: i32,
@@ -83,14 +75,11 @@ fn create_room(world: &mut World, client_id: u32, min: i32, max: i32, cap: i32, 
     );
 }
 
-/// The rooms of the first `ListPartyWaiting` on `rx`, as [`parse_room_list`]
-/// reads them.
 #[track_caller]
 fn room_list(rx: &mut UnboundedReceiver<bytes::Bytes>) -> (i32, Vec<(i32, String, String)>) {
     parse_room_list(packet_of(&drain(rx), opcodes::LIST_PARTY_WAITING))
 }
 
-/// Decode `ListPartyWaiting` (0x9C) into `(total, [(room id, title, leader)])`.
 fn parse_room_list(p: &[u8]) -> (i32, Vec<(i32, String, String)>) {
     assert_eq!(p[0], opcodes::LIST_PARTY_WAITING);
     let mut r = commons::network::PacketReader::new(&p[1..]);
@@ -112,15 +101,13 @@ fn parse_room_list(p: &[u8]) -> (i32, Vec<(i32, String, String)>) {
         }
         rooms.push((id, title, leader));
     }
-    // Salvation's tail: the world's party and party-member counts.
+    // The packet's tail: the world's party and party member counts.
     r.read_i32().unwrap();
     r.read_i32().unwrap();
     assert_eq!(r.remaining(), 0, "ListPartyWaiting read to its end");
     (total, rooms)
 }
 
-/// The per-player block of re-entry penalties: a count, then
-/// `(template id, seconds left)` pairs.
 fn skip_instance_times(r: &mut commons::network::PacketReader) {
     for _ in 0..r.read_i32().unwrap() {
         r.read_i32().unwrap();
@@ -128,7 +115,6 @@ fn skip_instance_times(r: &mut commons::network::PacketReader) {
     }
 }
 
-/// Decode `ExListPartyMatchingWaitingRoom` (0xFE 0x36) into `(total, names)`.
 fn parse_waiting_list(p: &[u8]) -> (i32, Vec<String>) {
     assert_eq!(p[0], opcodes::EX);
     assert_eq!(
@@ -141,8 +127,8 @@ fn parse_waiting_list(p: &[u8]) -> (i32, Vec<String>) {
     let mut names = Vec::new();
     for _ in 0..page {
         names.push(r.read_string().unwrap());
-        r.read_i32().unwrap(); // class
-        r.read_i32().unwrap(); // level
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
         r.read_i32().unwrap(); // instance template, -1 for none
         skip_instance_times(&mut r);
     }
@@ -150,7 +136,6 @@ fn parse_waiting_list(p: &[u8]) -> (i32, Vec<String>) {
     (total, names)
 }
 
-/// Decode `ExPartyRoomMember` (0xFE 0x08) into `(recipient type, [(oid, type)])`.
 fn parse_room_members(p: &[u8]) -> (i32, Vec<(i32, i32)>) {
     assert_eq!(p[0], opcodes::EX);
     assert_eq!(
@@ -163,10 +148,10 @@ fn parse_room_members(p: &[u8]) -> (i32, Vec<(i32, i32)>) {
     let mut members = Vec::new();
     for _ in 0..count {
         let oid = r.read_i32().unwrap();
-        r.read_string().unwrap(); // name
-        r.read_i32().unwrap(); // class
-        r.read_i32().unwrap(); // level
-        r.read_i32().unwrap(); // location
+        r.read_string().unwrap();
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
         let mtype = r.read_i32().unwrap();
         skip_instance_times(&mut r);
         members.push((oid, mtype));
@@ -216,15 +201,12 @@ fn a_party_member_who_is_not_the_leader_cannot_browse() {
     );
     assert!(!world.matching_rooms.is_waiting(3002));
 
-    // The leader may browse.
     open_board(&mut world, 1);
     assert!(world.matching_rooms.is_waiting(3001));
 }
 
-/// The creator leads the new room and is no longer looking for a party. The
-/// packets go out in Java's order: the constructor's `addMember` (room info,
-/// member list) before `onRoomCreation` (room list, then the "created"
-/// message). The title is kept whole; only the history column is 21 wide.
+/// Room info and member list are sent before the room list and the "created"
+/// message.
 #[test]
 fn creating_a_room_leaves_the_waiting_list_and_sends_the_room_windows() {
     let (mut world, [mut rx]) = room_world();
@@ -266,7 +248,6 @@ fn creating_a_room_leaves_the_waiting_list_and_sends_the_room_windows() {
         vec![sm_ids::YOU_HAVE_CREATED_A_PARTY_ROOM]
     );
 
-    // The creator is the room's PARTY_LEADER in its own member list.
     let members = parse_room_members(&pkts[members]);
     assert_eq!(members.0, MatchingMemberType::PartyLeader.id());
     assert_eq!(
@@ -292,16 +273,13 @@ fn a_second_player_sees_the_room_in_the_list() {
 
 #[test]
 fn my_level_range_filter_hides_rooms_that_do_not_span_the_browser() {
-    // Guards the fix for Java's inverted MY_LEVEL_RANGE test, which would show
-    // no room here at all.
     let (mut world, [_a_rx, _b_rx, mut c_rx]) = room_world();
     set_level(&mut world, 3002, 70);
 
-    create_room(&mut world, 1, 20, 60, 9, "low"); // spans 40
-    create_room(&mut world, 2, 65, 80, 9, "high"); // does not
+    create_room(&mut world, 1, 20, 60, 9, "low");
+    create_room(&mut world, 2, 65, 80, 9, "high");
     drain(&mut c_rx);
 
-    // level_filter 0 = MY_LEVEL_RANGE
     send(
         &mut world,
         3,
@@ -312,7 +290,6 @@ fn my_level_range_filter_hides_rooms_that_do_not_span_the_browser() {
     assert_eq!(total, 1, "only the room whose band contains level 40");
     assert_eq!(rooms[0].1, "low");
 
-    // ALL shows both.
     open_board(&mut world, 3);
     let (total, _) = room_list(&mut c_rx);
     assert_eq!(total, 2);
@@ -374,7 +351,6 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     }
     drain(&mut a_rx);
 
-    // Level band 1..=50 keeps 3001 and 3003.
     send_ex(
         &mut world,
         1,
@@ -385,7 +361,6 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     assert_eq!(total, 2);
     assert_eq!(names, vec!["P3001", "P3003"]);
 
-    // Class filter narrows to 3001.
     send_ex(
         &mut world,
         1,
@@ -394,8 +369,6 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     );
     assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3001"]);
 
-    // Name query is case-insensitive on both sides (Java only lowercases the
-    // name, so an upper-case query never matched there).
     send_ex(
         &mut world,
         1,
@@ -405,7 +378,6 @@ fn browsing_the_waiting_list_filters_by_level_class_and_name() {
     assert_eq!(parse_waiting_list(&drain(&mut a_rx)[0]).1, vec!["P3002"]);
 }
 
-/// Drive a join of `room_id` (or, with 0, a location+level lookup).
 fn join_room(world: &mut World, client_id: u32, room_id: i32, location: i32, level: i32) {
     let mut w = PacketWriter::new();
     w.write_i32(room_id);
@@ -429,7 +401,7 @@ fn two_player_room(world: &mut World) -> i32 {
 fn disband_room(world: &mut World, client_id: u32, room_id: i32) {
     let mut w = PacketWriter::new();
     w.write_i32(room_id);
-    w.write_i32(0); // Java reads and discards a second int
+    w.write_i32(0); // The second int is read and ignored.
     send_ex(
         world,
         client_id,
@@ -467,13 +439,10 @@ fn joining_a_room_notifies_both_sides() {
     );
     assert!(world.objects.has_component::<InMatchingRoom>(&3002));
 
-    // The leader is told someone entered and gets a refreshed member list.
     let a_pkts = drain(&mut a_rx);
     assert!(has_sm(&a_pkts, sm_ids::C1_HAS_ENTERED_THE_PARTY_ROOM));
     assert!(got(&a_pkts, opcodes::EX_PARTY_ROOM_MEMBER));
 
-    // The joiner gets the room window + the member list, listed as a plain
-    // waiting player (they are not in the leader's party).
     let b_pkts = drain(&mut b_rx);
     assert!(has_opcode(&b_pkts, opcodes::PARTY_ROOM_INFO));
     let (recipient_type, members) = b_pkts
@@ -491,8 +460,6 @@ fn joining_a_room_notifies_both_sides() {
     );
 }
 
-/// A joiner outside the level band is refused, and so is one too many: the cap
-/// of 2 counts the leader.
 #[test]
 fn a_joiner_who_does_not_fit_the_room_is_refused() {
     for (label, level, seats) in [("above the level band", 75, 9), ("no seat left", 40, 2)] {
@@ -584,7 +551,6 @@ fn a_member_cannot_kick_and_a_partymate_cannot_be_kicked() {
     let (mut world, [mut a_rx, _b_rx]) = room_world();
     let room_id = two_player_room(&mut world);
 
-    // A non-leader kicking is ignored outright.
     send_ex(
         &mut world,
         2,
@@ -596,8 +562,6 @@ fn a_member_cannot_kick_and_a_partymate_cannot_be_kicked() {
         vec![3001, 3002]
     );
 
-    // Once they share a party, the leader is refused too. (Java compares the
-    // kicker's party with itself, so this rule never fires there.)
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
     drain(&mut a_rx);
     send_ex(
@@ -660,8 +624,6 @@ fn the_leader_leaving_promotes_the_next_member_and_announces_it() {
 
 #[test]
 fn a_solo_leader_leaving_deletes_the_room_without_a_leader_change_message() {
-    // Java leaks the room here (see MatchingRoomManager::remove_member) and
-    // still announces a leader change.
     let (mut world, [mut rx]) = room_world();
     create_room(&mut world, 1, 1, 80, 9, "solo");
     let room_id = world.matching_rooms.room_id_of(3001).unwrap();
@@ -680,9 +642,6 @@ fn a_solo_leader_leaving_deletes_the_room_without_a_leader_change_message() {
     assert!(!sms.contains(&sm_ids::THE_LEADER_OF_THE_PARTY_ROOM_HAS_CHANGED));
 }
 
-/// The invited player gets the dialog with the inviter's name and the room's
-/// title. A yes puts them in the room, a no is told to the inviter; either
-/// frees both sides for the next request.
 #[test]
 fn a_room_invitation_is_accepted_or_declined() {
     for accept in [true, false] {
@@ -724,9 +683,6 @@ fn a_room_invitation_is_accepted_or_declined() {
     }
 }
 
-/// Inviting without a room is dropped: Java builds `ExAskJoinPartyRoom` from
-/// `getMatchingRoom().getTitle()` with no null check. The target is looked up
-/// before anything else, so an unknown name still answers "not online".
 #[test]
 fn inviting_without_a_room_is_dropped() {
     let (mut world, [mut a_rx, mut b_rx]) = room_world();
@@ -799,7 +755,6 @@ fn accepting_a_party_invite_from_a_room_leader_joins_the_room() {
         vec![3001, 3002],
         "a party invite from the room leader also joins his room"
     );
-    // ...and now they read as a real party member in the room.
     let party_id = world
         .objects
         .get_component::<PartyRef>(&3002)
@@ -820,7 +775,6 @@ fn room_chat_reaches_every_member_and_nobody_else() {
     w.write_i32(data::enums::ChatType::PartyMatchRoom.client_id());
     send(&mut world, 1, cop::SAY2, w.into_bytes());
 
-    // Both members hear it (the speaker included), the outsider does not.
     for rx in [&mut a_rx, &mut b_rx] {
         let pkts = drain(rx);
         assert!(
@@ -831,18 +785,14 @@ fn room_chat_reaches_every_member_and_nobody_else() {
     assert!(!has_opcode(&drain(&mut c_rx), opcodes::SAY2));
 }
 
-/// Java `_activeRequester`: who asked `oid`.
 fn requester_of(world: &World, oid: i32) -> Option<i32> {
     world.player(oid).active_request.map(|r| r.requester)
 }
 
-/// Java `_requestExpireTime > now`: `oid`'s own request is still running.
 fn own_request_pending(world: &World, oid: i32) -> bool {
     world.player(oid).request_expire_tick > world.tick
 }
 
-/// A room leader outside his own level band is refused, and no room is made
-/// (J, fixed: Java registers a leader-less room).
 #[test]
 fn a_room_leader_outside_his_band_is_refused() {
     let (mut world, [mut rx]) = room_world();
@@ -854,8 +804,6 @@ fn a_room_leader_outside_his_band_is_refused() {
     assert!(world.matching_rooms.room_id_of(3001).is_none());
 }
 
-/// J, fixed: Java's oust reads the *leader's* party for both sides, so a room
-/// leader in any party could kick nobody. Only a partymate is protected.
 #[test]
 fn a_room_leader_in_a_party_can_kick_a_member_outside_it() {
     let (mut world, [mut a_rx, mut b_rx, _c_rx]) = room_world();

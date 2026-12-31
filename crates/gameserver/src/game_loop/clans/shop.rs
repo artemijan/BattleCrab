@@ -1,11 +1,3 @@
-//! The Salvation clan shop: `RequestExPledgeItemList` (ex 0x149) and
-//! `RequestExPledgeItemBuy` (ex 0x14F) over `ClanShopData`. Prices are in
-//! adena and fame. A product is locked until the clan reaches its level.
-//!
-//! Java bug fixed (plan F6): the weight and slot checks count the items
-//! bought. Java multiplied by a `TradeItem` count that is always 0, so it
-//! checked nothing a purchase added.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::broadcast_user_info;
 use crate::game_loop::helpers::{player_and_ints, send_sm_to_client, send_to_client};
@@ -16,13 +8,11 @@ use network::server_packets::{self, SmParam, sm_ids};
 
 const ADENA_ID: i32 = 57;
 
-/// `ExPledgeItemBuy` results.
 pub(crate) const BUY_SUCCESS: i32 = 0;
 pub(crate) const BUY_INVALID: i32 = 1;
 pub(crate) const BUY_LOCKED: i32 = 2;
 pub(crate) const BUY_REQUIREMENTS_NOT_MET: i32 = 3;
 
-/// `RequestExPledgeItemList` (ex 0x149): the product list, for any member.
 pub(crate) fn handle_item_list(world: &mut World, client_id: u32) {
     let Some(oid) = world.player_oid(client_id) else {
         return;
@@ -41,7 +31,6 @@ pub(crate) fn handle_item_list(world: &mut World, client_id: u32) {
     send_to_client(world, client_id, pkt);
 }
 
-/// `RequestExPledgeItemBuy` (ex 0x14F): `count` lots of one product.
 pub(crate) fn handle_item_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((oid, [item_id, count])) = player_and_ints(world, client_id, body) else {
         return;
@@ -70,8 +59,6 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
     let Some(template) = world.data.item_data.get(item_id) else {
         return BUY_INVALID;
     };
-    // Fixed (F6): weight and slots count what is bought, `count` lots of
-    // `product.count`. Java multiplied by a `TradeItem` count left at 0.
     let total = i64::from(product.count) * i64::from(count);
     let slots = slots_needed(world, oid, item_id, total);
     let weight = i64::from(template.weight) * total;
@@ -83,8 +70,6 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
     if inventory::adena(world, oid) < adena_cost || fame < fame_cost {
         return BUY_REQUIREMENTS_NOT_MET;
     }
-    // `reduceAdena(FEE, …, true)`: the adena update, then "S1 adena
-    // disappeared".
     if product.adena > 0 {
         inventory::take_items(world, client_id, oid, ADENA_ID, adena_cost);
         send_sm_to_client(
@@ -98,7 +83,6 @@ fn buy(world: &mut World, client_id: u32, oid: i32, item_id: i32, count: i32) ->
         crate::game_loop::siege::set_fame_clamped(world, oid, |f| f - fame_cost);
         broadcast_user_info(world, oid);
     }
-    // `addItem(BUY, …, true)`: "You have obtained", then the inventory update.
     if total > 1 {
         send_sm_to_client(
             world,

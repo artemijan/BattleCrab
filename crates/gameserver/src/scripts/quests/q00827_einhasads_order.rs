@@ -1,8 +1,3 @@
-//! Einhasads Order (827) — port of
-//! `dist/game/data/scripts/quests/Q00827_EinhasadsOrder/`: Thirty pieces of
-//! the revolutionaries' marks for Sir Klaus Vasper, who pays in the field,
-//! daily, from 100. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -26,10 +21,8 @@ const REVOLUTIONARIES_MARK_PIECE: i32 = 46372;
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34096-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34096-02.htm", Show),
     ("34096-03.htm", Show),
@@ -47,12 +40,9 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // Java: the finished-for-today page at either NPC, the new day's
-    // offer only at the start NPC.
-    // Java: the field NPC asks for the report at any step; its button
-    // pays at cond 2 only.
+    // The new day's offer is at the start NPC only; the field NPC asks for the
+    // report at any step, but its button pays at cond 2 only.
     (SIR_KLAUS_VASPER, DoneToday, "34096-06.html"),
     (SIR_KLAUS_VASPER, Created, "34096-01.htm"),
     (SIR_KLAUS_VASPER, Started, "34096-05.html"),

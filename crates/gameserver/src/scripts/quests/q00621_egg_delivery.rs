@@ -1,35 +1,22 @@
-//! Egg Delivery (621) — port of
-//! `dist/game/data/scripts/quests/Q00621_EggDelivery/`: Jeremy's five boiled
-//! eggs go to Pulin, Naff, Crocus, Kuber and Boelin in turn, the five egg
-//! prices back to Jeremy, and Valentine pays out. Repeatable. F176: the
-//! start button checks nothing; the port checks level 68.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::lookup;
 
 pub const QUEST_NAME: &str = "Q00621_EggDelivery";
 
-// NPCs
 const JEREMY: i32 = 31521;
 const PULIN: i32 = 31543;
 const VALENTINE: i32 = 31584;
-/// Naff, Crocus, Kuber and Boelin: the n-th takes an egg at cond n + 2.
 const TALK_NPCS: [i32; 7] = [JEREMY, PULIN, VALENTINE, 31544, 31545, 31546, 31547];
-// Items
 const BOILED_EGG: i32 = 7195;
 const EGG_PRICE: i32 = 7196;
 const MIN_LEVEL: i32 = 68;
-// Rewards
 const QUICK_STEP_POTION: i32 = 734;
 const SEALED_RING_OF_AURAKYRA: i32 = 6849;
 const SEALED_SANDDRAGONS_EARING: i32 = 6847;
 const SEALED_DRAGON_NECKLACE: i32 = 6851;
 
-/// The cond at which `npc_id` is the talker due an egg.
 const TALKER_CONDS: [(i32, i32); 4] = [(31544, 2), (31545, 3), (31546, 4), (31547, 5)];
 
-/// The end of a delivery of Jeremy's, this one or that of his drinks (622): the
-/// quest is over, for a prize drawn out of 1,000.
 pub(in crate::scripts) fn pay_courier(ctx: &mut QuestCtx) {
     let rnd = ctx.roll(1000);
     if rnd < 800 {
@@ -48,7 +35,6 @@ pub(in crate::scripts) fn pay_courier(ctx: &mut QuestCtx) {
 pub struct Q00621EggDelivery;
 
 impl Q00621EggDelivery {
-    /// Hand over one boiled egg for its price and move on, or show `missing`.
     fn deliver(ctx: &mut QuestCtx, event: &str, missing: String) -> String {
         if ctx.quest_items_count(BOILED_EGG) == 0 {
             return missing;

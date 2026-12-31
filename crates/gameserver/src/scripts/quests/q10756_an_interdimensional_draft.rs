@@ -1,7 +1,3 @@
-//! An Interdimensional Draft (10756) — port of
-//! `dist/game/data/scripts/quests/Q10756_AnInterdimensionalDraft/`: Pio at
-//! Windy Hill wants thirty Unworldly Winds off the wind monsters.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{MinLevel, Race},
@@ -16,32 +12,18 @@ use crate::scripts::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 
 pub const QUEST_NAME: &str = "Q10756_AnInterdimensionalDraft";
 
-// NPC
 const PIO: i32 = 33963;
-// Monsters
-const MONSTERS: [i32; 8] = [
-    20078, // Whispering Wind
-    21023, // Sobbing Wind
-    21024, // Babbling Wind
-    21025, // Giggling Wind
-    21026, // Singing Wind
-    23414, // Windima
-    23415, // Windima Feri
-    23416, // Windima Resh
-];
-// Items
+const MONSTERS: [i32; 8] = [20078, 21023, 21024, 21025, 21026, 23414, 23415, 23416];
 const UNWORLDLY_WIND: i32 = 39493;
 
 const MIN_LEVEL: i32 = 20;
 const DROP_RATE: f64 = 0.7;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33963-00.htm"),
     (MinLevel(MIN_LEVEL), "33963-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33963-01.htm", Show),
     ("33963-02.htm", Show),
@@ -83,7 +65,7 @@ impl QuestScript for Q10756AnInterdimensionalDraft {
         START
     }
 
-    /// As in Java, the reward page shows even when its cond is not met.
+    /// The reward page shows even when its cond is not met.
     fn buttons(&self) -> &[Button] {
         BUTTONS
     }

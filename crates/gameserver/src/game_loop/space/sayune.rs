@@ -1,13 +1,3 @@
-//! Sayune — the Awakened's jump paths. Port of `SayuneZone`,
-//! `FlyMoveStartTask`, `RequestFlyMoveStart`, `RequestFlyMove` and
-//! `SayuneRequest`.
-//!
-//! Standing in a Sayune zone lights the client's jump button
-//! (`ExNotifyFlyMoveStart`, re-sent every second). Pressing it opens a
-//! [`SayuneRequest`] on the zone's map and makes the first hop; each later
-//! `RequestFlyMove` makes the next one, or picks a branch at a junction, until
-//! the path runs out and the request closes.
-
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::maybe_position;
@@ -18,13 +8,10 @@ use data::model::ticks::ms_to_ticks;
 use data::sayune_data::SayuneEntry;
 use network::server_packets::{self, sm_ids};
 
-/// `FlyMoveStartTask`'s re-arm period.
 const NOTIFY_PERIOD_MS: u64 = 1000;
 
-/// `Broadcast.toKnownPlayersInRadius(player, …, 1000)` in `SayuneRequest.move`.
 const BROADCAST_RADIUS: f64 = 1000.0;
 
-/// The Sayune zone `object_id` stands in, if it takes off there.
 pub(crate) fn zone_of(world: &World, object_id: i32) -> Option<usize> {
     let pos = maybe_position(world, object_id)?;
     let instance = helpers::instance_of(world, object_id);
@@ -35,8 +22,6 @@ pub(crate) fn zone_of(world: &World, object_id: i32) -> Option<usize> {
         .filter(|&zone| super::zones::sayune_enabled(world, instance, zone))
 }
 
-/// `SayuneZone.onEnter` / `onExit`, edge-triggered from `revalidate_zone` off
-/// the Sayune zone the player was listed in before and stands in now.
 pub(crate) fn on_zone_change(
     world: &mut World,
     object_id: i32,
@@ -48,7 +33,6 @@ pub(crate) fn on_zone_change(
     }
     if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
         f.sayune_zone = new;
-        // `onExit`: `setInsideZone(ZoneId.SAYUNE, false)`.
         if old.is_some() {
             f.sayune = false;
         }
@@ -56,8 +40,6 @@ pub(crate) fn on_zone_change(
     let Some(zone) = new else {
         return;
     };
-    // `onEnter`: an Awakened (or, with `FreeJumpsForAll`, anyone) who is
-    // neither transformed nor mounted.
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return;
     };
@@ -74,13 +56,9 @@ pub(crate) fn on_zone_change(
     if let Some(f) = world.objects.get_component_mut::<ZoneFlags>(&object_id) {
         f.sayune = true;
     }
-    // `ThreadPool.execute(new FlyMoveStartTask(this, player))`.
     fly_move_start_task(world, object_id, zone);
 }
 
-/// `FlyMoveStartTask.run` — while the player is still listed in the zone and
-/// has not started a flight, light the jump button and check again in a
-/// second.
 pub(crate) fn fly_move_start_task(world: &mut World, object_id: i32, zone: usize) {
     let listed = world
         .objects
@@ -96,15 +74,10 @@ pub(crate) fn fly_move_start_task(world: &mut World, object_id: i32, zone: usize
     );
 }
 
-/// Java `isInsideZone(ZoneId.SAYUNE)`.
 pub(crate) fn in_sayune_zone(world: &World, object_id: i32) -> bool {
     world.comp_is::<ZoneFlags>(object_id, |f| f.sayune)
 }
 
-/// Java `Player.hasRequests()` — any `AbstractRequest` open. Of Java's request
-/// classes this port has the item windows (enchant, attribute, appearance), a
-/// party invitation, the ability learn and Sayune itself; the rest belong to
-/// systems not ported.
 fn has_requests(world: &World, object_id: i32) -> bool {
     crate::game_loop::helpers::has_item_request(world, object_id)
         || world.objects.has_component::<SayuneRequest>(&object_id)
@@ -122,7 +95,6 @@ fn has_requests(world: &World, object_id: i32) -> bool {
             })
 }
 
-/// `RequestFlyMoveStart.runImpl` — the jump button.
 pub(crate) fn handle_request_fly_move_start(world: &mut World, client_id: u32) {
     let Some(object_id) = helpers::player_of(world, client_id) else {
         return;
@@ -170,7 +142,6 @@ pub(crate) fn handle_request_fly_move_start(world: &mut World, client_id: u32) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
-    // `ZoneManager.getZone(player, SayuneZone.class)` — geometry, as Java's is.
     let Some(zone) = world.data.zone_data.sayune_zone_at(pos.x, pos.y, pos.z) else {
         return;
     };
@@ -209,7 +180,6 @@ pub(crate) fn handle_request_fly_move_start(world: &mut World, client_id: u32) {
     fly_move(world, object_id, 0);
 }
 
-/// `RequestFlyMove.runImpl` — the next hop, or the branch picked at a junction.
 pub(crate) fn handle_request_fly_move(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((object_id, location_id)) = helpers::player_and_fields::<i32>(world, client_id, body)
     else {
@@ -221,8 +191,8 @@ pub(crate) fn handle_request_fly_move(world: &mut World, client_id: u32, body: &
     fly_move(world, object_id, location_id);
 }
 
-/// `SayuneRequest.findEntry(pos)`: at a junction, the choice with that id;
-/// otherwise the next point on the path, taken off it.
+/// At a junction, the choice with id `pos`; otherwise the next path point,
+/// which is removed from the path.
 fn find_entry(request: &mut SayuneRequest, pos: i32) -> Option<SayuneEntry> {
     if request.possible.is_empty() {
         None
@@ -233,7 +203,6 @@ fn find_entry(request: &mut SayuneRequest, pos: i32) -> Option<SayuneEntry> {
     }
 }
 
-/// `SayuneRequest.move(player, pos)`.
 fn fly_move(world: &mut World, object_id: i32, pos: i32) {
     let Some(mut request) = world
         .objects
@@ -254,7 +223,6 @@ fn fly_move(world: &mut World, object_id: i32, pos: i32) {
         world.objects.remove_component::<SayuneRequest>(&object_id);
         return;
     };
-    // A branch was picked: the path ahead is what follows it.
     if request.selecting {
         request.selecting = false;
         if !next.selector {
@@ -289,7 +257,6 @@ fn fly_move(world: &mut World, object_id: i32, pos: i32) {
         server_packets::ex_fly_move(object_id, sayune_type, request.map_id, &points),
     );
 
-    // `locations.get(0)` — a junction always has choices in this datapack.
     let Some(active) = locations.first() else {
         return;
     };
@@ -306,14 +273,9 @@ fn fly_move(world: &mut World, object_id: i32, pos: i32) {
     super::position::set_xyz(world, object_id, active.xyz());
 }
 
-/// `SayuneRequest.onLogout`: a character leaving mid-flight is put down at a
-/// point of the path, not where the last hop left it — back at the map's
-/// start when it stood at (or was about to reach) a junction, else at the
-/// path's last point.
-///
-/// J, fixed: Java calls `onLogout` from `onPlayerEnter`, where no request can
-/// be open yet, so it never runs; here it runs on the way out, before the
-/// position is saved.
+/// A character leaving mid-flight is put down at a point of the path (the map's
+/// start at or before a junction, else the last point), before the position is
+/// saved.
 pub(crate) fn on_logout(world: &mut World, object_id: i32) {
     let Some(mut request) = world
         .objects
@@ -338,7 +300,6 @@ pub(crate) fn on_logout(world: &mut World, object_id: i32) {
     super::position::set_xyz(world, object_id, to);
 }
 
-/// `player.sendMessage("MapId: " + _mapId + " was not found in the map!")`.
 fn not_found(world: &World, object_id: i32, map_id: i32) {
     if let Some(client_id) = helpers::client_for_player(world, object_id) {
         helpers::send_message(
@@ -349,8 +310,6 @@ fn not_found(world: &World, object_id: i32, map_id: i32) {
     }
 }
 
-/// `Broadcast.toKnownPlayersInRadius(player, packet, 1000)`: the known players
-/// within the radius, not the jumper.
 fn broadcast_in_radius(world: &World, object_id: i32, packet: &[u8]) {
     let Some(region) = super::position::region_cell_of(world, object_id) else {
         return;

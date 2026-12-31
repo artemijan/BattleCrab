@@ -1,12 +1,3 @@
-//! Traces of an Ambush (10783) — port of
-//! `dist/game/data/scripts/quests/Q10783_TracesOfAnAmbush/`, the Ertheia
-//! counterpart of 10402: Forsaken Plains kills call up embryo predators,
-//! whose fifty missive scraps go to Novian.
-//!
-//! F179: Novian's reward button checks no step, so it pays right after the
-//! start. The port pays at the second step. F176: his start button checks
-//! nothing; the port checks his offer.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Levels, Race},
@@ -32,16 +23,12 @@ const KILLS: [i32; 11] = [
     FORSAKEN_PLAINS_MONSTERS[5],
     FORSAKEN_PLAINS_MONSTERS[6],
     FORSAKEN_PLAINS_MONSTERS[7],
-    21258, // Fallen Orc Shaman
-    21259, // Fallen Orc Shaman
+    21258,
+    21259,
     EMBRYO_PREDATOR,
 ];
 const MISSIVE_SCRAPS: i32 = 39722;
-const MESSAGES: [i32; 3] = [
-    578_351, // I will give you death!
-    578_352, // Back for more, huh?
-    578_353, // You little punk! Take that!
-];
+const MESSAGES: [i32; 3] = [578_351, 578_352, 578_353];
 
 const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 61;
@@ -49,13 +36,11 @@ const ERTHEIA: i32 = 6;
 const SPAWN_RATE: i32 = 70;
 const DROP_RATE: i32 = 80;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33866-00.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33866-01.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33866-03.htm", Show),
     ("33866-04.htm", Show),

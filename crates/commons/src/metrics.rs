@@ -22,7 +22,6 @@ use std::sync::{Arc, Mutex, OnceLock};
 
 use crate::util::lock;
 
-/// A monotonically increasing count.
 #[derive(Clone)]
 pub struct Counter(Arc<AtomicU64>);
 
@@ -41,7 +40,6 @@ impl Counter {
     }
 }
 
-/// A value that can move in both directions.
 #[derive(Clone)]
 pub struct Gauge(Arc<AtomicU64>);
 
@@ -55,16 +53,11 @@ impl Gauge {
         self.0.load(Ordering::Relaxed)
     }
 
-    /// Atomic `+1`, for gauges tracked as a running count (e.g. open
-    /// connections) rather than set wholesale on each observation. A
-    /// load-then-`set` from concurrent callers would lose updates; this does
-    /// not.
     pub fn incr(&self) {
         self.0.fetch_add(1, Ordering::Relaxed);
     }
 
-    /// Atomic `-1`, saturating at zero so a mismatched close (or one racing
-    /// ahead of its matching open) cannot wrap the counter negative.
+    /// Saturates at zero, so a close that races ahead of its open cannot wrap.
     pub fn decr(&self) {
         let _ = self
             .0
@@ -73,10 +66,6 @@ impl Gauge {
             });
     }
 
-    /// `+1` now, `-1` when the returned guard drops. For a count of live
-    /// things owned by a task: the decrement rides the guard, so a task that
-    /// panics or returns early still gives its slot back, which a `decr()`
-    /// at the end of the task body would not.
     #[must_use = "the gauge is decremented when the guard drops"]
     pub fn hold(&self) -> GaugeHold {
         self.incr();
@@ -84,7 +73,6 @@ impl Gauge {
     }
 }
 
-/// Returned by [`Gauge::hold`]; decrements the gauge on drop.
 pub struct GaugeHold(Gauge);
 
 impl Drop for GaugeHold {
@@ -93,9 +81,6 @@ impl Drop for GaugeHold {
     }
 }
 
-/// What a series is, recorded at first registration. Consumers that work in
-/// intervals rather than instants ([`crate::monitor`]) need it: a counter's
-/// interval value is its delta, a gauge's is its current reading.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Counter,
@@ -109,9 +94,8 @@ fn registry() -> &'static Registry {
     REGISTRY.get_or_init(|| Mutex::new(BTreeMap::new()))
 }
 
-/// The first registration of a name fixes its kind; a later `gauge()` for a
-/// name already registered as a counter (or the reverse) shares the slot and
-/// leaves the kind alone.
+/// The first registration fixes the kind; a later one under the other kind
+/// shares the slot.
 fn slot(name: &str, kind: Kind) -> Arc<AtomicU64> {
     lock(registry())
         .entry(name.to_string())
@@ -120,20 +104,17 @@ fn slot(name: &str, kind: Kind) -> Arc<AtomicU64> {
         .clone()
 }
 
-/// Get-or-create. Hold the returned handle in a hot path rather than calling
-/// this per event — the lookup takes a lock, the handle does not.
+/// Hold the handle in a hot path: the lookup takes a lock.
 #[must_use]
 pub fn counter(name: &str) -> Counter {
     Counter(slot(name, Kind::Counter))
 }
 
-/// Get-or-create, as [`counter`].
 #[must_use]
 pub fn gauge(name: &str) -> Gauge {
     Gauge(slot(name, Kind::Gauge))
 }
 
-/// One series' current value, with its kind.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Reading {
     pub name: String,
@@ -141,7 +122,6 @@ pub struct Reading {
     pub value: u64,
 }
 
-/// Every metric, its kind and its current value, sorted by name.
 #[must_use]
 pub fn readings() -> Vec<Reading> {
     lock(registry())
@@ -164,8 +144,6 @@ mod tests {
         let b = counter("test_shared_counter");
         a.incr();
         b.add(4);
-        // Both handles must address the same underlying cell, or a caller that
-        // re-fetches by name would silently start a second count.
         assert_eq!(a.get(), 5);
         assert_eq!(b.get(), 5);
     }
@@ -209,7 +187,6 @@ mod tests {
     fn readings_carry_the_kind_of_the_first_registration() {
         counter("test_kind_counter").incr();
         gauge("test_kind_gauge").set(7);
-        // Re-fetching under the other kind shares the slot, not the kind.
         let _ = gauge("test_kind_counter");
         let all = readings();
         let find = |n: &str| all.iter().find(|r| r.name == n).cloned().unwrap();

@@ -1,40 +1,16 @@
-//! `Olympiad.ini` — the season clock, the point economy and the match rules.
-//!
-//! The port already carried every one of these values, each as a `const` with
-//! the Java key in its doc comment. That is how they were verified against the
-//! dist in the first place, and it is also why they were invisible to an
-//! operator: editing `Olympiad.ini` changed nothing. This module turns the
-//! comments into reads.
-//!
-//! Three keys are parsed and **inert on this dist**, for reasons that are
-//! Java's rather than the port's:
-//!
-//! - `OlympiadWeaponEnchantLimit` / `OlympiadArmorEnchantLimit` are **-1**, which
-//!   Java reads as "no limit" — the check is skipped entirely rather than
-//!   compared against -1.
-//! - `OlympiadRestrictedItems` is **empty**, so the ban list bans nothing.
-//!
-//! They are carried so the values are visible and so honouring them later is a
-//! change at the use site, not a hunt through the ini.
-
 use crate::config::common::parse_tuples_separated_by_semicolon;
 use commons::config::{IniSection, PropertiesParser};
 use commons::number::ToNumber;
 
-/// `OlympiadPeriod` — the calendar unit `Olympiad.setNewOlympiadEnd` adds
-/// `OlympiadPeriodMultiplier` of (`DAY_OF_MONTH`, `WEEK_OF_MONTH`, `MONTH`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, strum::EnumString)]
 #[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum OlympiadPeriod {
     Day,
     Week,
     Month,
-    /// Any other string: Java's `switch` matches no case and the round ends
-    /// at noon today.
     Unknown,
 }
 
-/// Milliseconds in a day, for the period arithmetic below.
 const MILLIS_PER_DAY: i64 = 86_400_000;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -43,80 +19,42 @@ const MILLIS_PER_DAY: i64 = 86_400_000;
     reason = "the on/off keys of Olympiad.ini"
 )]
 pub struct OlympiadConfig {
-    /// `OlympiadEnabled` — whether the season clock runs at all.
     pub enabled: bool,
-    /// `OlympiadStartTime` (hour) and `OlympiadMin` (minute): when the daily
-    /// competition window opens.
     pub start_hour: i64,
     pub start_minute: i64,
-    /// `OlympiadCPeriod` — how long the window stays open (6 h).
     pub comp_period_ms: i64,
-    /// `OlympiadBattle` — a single match's time limit (5 min).
     pub battle_ms: i64,
-    /// `OlympiadWPeriod` — the weekly point-refresh interval.
     pub weekly_period_ms: i64,
-    /// `OlympiadVPeriod` — the validation window after a round closes (24 h).
     pub validation_period_ms: i64,
-    /// `OlympiadStartPoints` — what a newly-registered noble starts with.
     pub start_points: i32,
-    /// `OlympiadWeeklyPoints` — added to every noble each week.
     pub weekly_points: i32,
-    /// `OlympiadMaxPoints` — the most a single match can move.
     pub max_points: i32,
-    /// `OlympiadClassedParticipants` / `OlympiadNonClassedParticipants` — how many
-    /// must be queued before matches are generated.
     pub classed_participants: usize,
     pub nonclassed_participants: usize,
-    /// `OlympiadCompRewItem` — the item points are exchanged for.
     pub comp_reward_item: i32,
-    /// `OlympiadMarkPerPoint` — how many of it per unclaimed point.
     pub mark_per_point: i64,
-    /// `OlympiadMinMatchesForPoints` — matches needed to be hero-eligible.
     pub min_matches_for_points: i32,
-    /// `OlympiadHeroPoints` — the end-of-round bonus for being a hero.
     pub hero_points: i32,
-    /// `OlympiadRank1Points`…`OlympiadRank5Points`, by percentile rank.
     pub rank_points: [i32; 5],
-    /// `OlympiadDividerClassed` / `OlympiadDividerNonClassed` — the loser's points
-    /// are divided by this to compute the transfer.
     pub divider_classed: i32,
     pub divider_nonclassed: i32,
-    /// `OlympiadMaxWeeklyMatches` — the per-noble weekly cap.
     pub max_weekly_matches: i32,
-    /// `OlympiadCompetitionDays`, converted from Java's `Calendar` numbering
-    /// (Sunday = 1 … Saturday = 7) to **0-indexed** days, which is what the
-    /// season clock compares against.
     pub competition_days: Vec<i64>,
-    /// `OlympiadPeriod` × `OlympiadPeriodMultiplier` — how long a round runs
-    /// (`MONTH` × 1 on this dist).
     pub period: OlympiadPeriod,
     pub period_multiplier: i64,
-    /// `OlympiadWaitTime` (seconds) — the pause between a match being made and
-    /// the fighters being teleported in.
     pub wait_time_secs: i64,
-    /// `OlympiadAnnounceGames` — whether match starts are announced server-wide.
     pub announce_games: bool,
-    /// `OlympiadShowMonthlyWinners` — whether the Monument lists last round's
-    /// heroes.
     pub show_monthly_winners: bool,
-    /// `OlympiadLogFights` — Java writes an `olympiad.log` line per match.
     pub log_fights: bool,
-    /// `OlympiadWeaponEnchantLimit` / `OlympiadArmorEnchantLimit`. **-1 means no
-    /// limit** and is the shipped value; see the module note.
     pub weapon_enchant_limit: i32,
     pub armor_enchant_limit: i32,
-    /// `OlympiadRestrictedItems` — item ids barred from the arena. Empty here.
     pub restricted_items: Vec<i32>,
-    /// `OlympiadWinReward` / `OlympiadLoserReward` as `(item_id, count)` pairs.
-    /// Both are the literal `None` here, which Java's `parseItemsList` turns
-    /// into no list at all — so a match pays nothing beyond the points.
+    /// The literal `None` in the ini means no items.
     pub win_reward: Vec<(i32, i64)>,
     pub loser_reward: Vec<(i32, i64)>,
 }
 
 impl Default for OlympiadConfig {
-    /// The dist's own values, so a test world matches production without
-    /// reading the file.
     fn default() -> Self {
         Self {
             enabled: true,
@@ -156,13 +94,11 @@ impl Default for OlympiadConfig {
 }
 
 impl OlympiadConfig {
-    /// The competition window's opening time, as milliseconds past midnight.
     #[must_use]
     pub fn comp_start_ms_of_day(&self) -> i64 {
         (self.start_hour * 60 + self.start_minute) * 60 * 1000
     }
 
-    /// `OlympiadVPeriod` in whole days, for the validation-window arithmetic.
     #[must_use]
     pub fn validation_days(&self) -> i64 {
         (self.validation_period_ms / MILLIS_PER_DAY).max(0)
@@ -174,8 +110,6 @@ impl IniSection for OlympiadConfig {
 
     fn from_parser(p: &PropertiesParser) -> Self {
         let d = Self::default();
-        // `OlympiadCompetitionDays = 1,7` in Java's `Calendar` numbering, where
-        // Sunday is 1. The season clock works 0-indexed, so shift.
         let competition_days = {
             let days: Vec<i64> = p
                 .get_list::<i64, Vec<_>>("OlympiadCompetitionDays", "", ',')
@@ -188,8 +122,7 @@ impl IniSection for OlympiadConfig {
                 days
             }
         };
-        // `Config.parseItemsList`: `itemId,count;itemId,count`, and the
-        // literal `none` (any case) means an empty list.
+        // The literal `none` (any case) means an empty list.
         let items_list = |raw: String| -> Vec<(i32, i64)> {
             if raw.trim().eq_ignore_ascii_case("none") {
                 return Vec::new();
@@ -257,8 +190,8 @@ mod tests {
         OlympiadConfig::from_parser(&PropertiesParser::from_content("Olympiad.ini", body))
     }
 
-    /// The key is in Java `Calendar` numbering (Sunday = 1) and the season
-    /// clock is 0-indexed. Off by one here would move every match day.
+    /// The key counts Sunday = 1; the season clock is 0-indexed. Off by one
+    /// here moves every match day.
     #[test]
     fn competition_days_shift_out_of_calendar_numbering() {
         let default = OlympiadConfig::default().competition_days;
@@ -272,7 +205,6 @@ mod tests {
         }
     }
 
-    /// `parseItemsList`: the literal `none`, in any case, is an empty list.
     #[test]
     fn a_reward_list_is_pairs_or_none() {
         let cfg = olympiad("OlympiadWinReward = 57,100;5575, 2\nOlympiadLoserReward = None\n");

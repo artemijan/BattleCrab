@@ -1,15 +1,3 @@
-//! The Atelia Fortress — port of
-//! `ai/areas/AteliaFortress/AteliaManager/AteliaManager.java`: its four
-//! strongholds, which the Aden Vanguard and the Blackbird Clan hold for half
-//! an hour once the infuser there has fallen; what the deaths of Hummel, Geork
-//! and Burnstein do to the soldiers of their floors; the spies, the alerts,
-//! and the doors behind the Trial Guardian Captain.
-//!
-//! F257: the third stronghold was looked for a little below where its infuser
-//! stands, and was never taken. Raiders never spoke, for nobody told the
-//! script of the blows they took. Geork's return restored the third floor as
-//! well as his own. A stronghold taken again in time had everybody twice.
-
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
@@ -22,14 +10,12 @@ const HALF_AN_HOUR_MS: u64 = 1_800_000;
 
 struct Stronghold {
     infuser: i32,
-    /// At what height the infuser stands.
     z: i32,
     people: &'static [(i32, Place)],
     flags: [Place; 2],
 }
 
 const STRONGHOLDS: [Stronghold; 4] = [
-    // Barton and Glenkinchie
     Stronghold {
         infuser: 23537,
         z: -2904,
@@ -42,7 +28,6 @@ const STRONGHOLDS: [Stronghold; 4] = [
             (-45_419, 59_066, -2864, 54_421),
         ],
     },
-    // Hayuk and Hurak
     Stronghold {
         infuser: 23537,
         z: -2032,
@@ -55,7 +40,6 @@ const STRONGHOLDS: [Stronghold; 4] = [
             (-41_631, 50_246, -2001, 54_421),
         ],
     },
-    // Elise, Laffian, Julia and Mion
     Stronghold {
         infuser: 23538,
         z: -1416,
@@ -70,7 +54,6 @@ const STRONGHOLDS: [Stronghold; 4] = [
             (-44_860, 40_254, -1376, 23_239),
         ],
     },
-    // Eliyah, Sherry, Saylem and Nika
     Stronghold {
         infuser: 23538,
         z: -1552,
@@ -89,7 +72,6 @@ const STRONGHOLDS: [Stronghold; 4] = [
 const PEOPLE: [i32; 12] = [
     34059, 34063, 34060, 34064, 34061, 34065, 34074, 34076, 34062, 34066, 34075, 34077,
 ];
-/// Who gives out the teleport device of their stronghold, and which.
 const DEVICES: [(&str, i32, &str); 4] = [
     ("give_tp_st_1", 46146, "34059-2.htm"),
     ("give_tp_st_2", 46147, "34060-2.htm"),
@@ -97,9 +79,7 @@ const DEVICES: [(&str, i32, &str); 4] = [
     ("give_tp_st_4", 46149, "34062-2.htm"),
 ];
 
-/// The soldiers of the fortress, floor by floor.
 const SOLDIERS: [i32; 8] = [23505, 23506, 23507, 23508, 23509, 23510, 23511, 23512];
-/// Those who may poison whoever strikes them.
 const POISONERS: [i32; 4] = [23506, 23508, 23511, 23512];
 const POISONOUS_ATELIA: i32 = 23653;
 const LINES: [i32; 4] = [1_802_952, 1_802_953, 1_802_954, 1_802_955];
@@ -108,7 +88,6 @@ const ON_ALERT: [i32; 4] = [23595, 23596, 23597, 23598];
 const HUMMEL: i32 = 23588;
 const GEORK: i32 = 23586;
 const BURNSTEIN: i32 = 23587;
-/// Each commander, the heights of their floor, and what their death does.
 const COMMANDERS: [(i32, std::ops::RangeInclusive<i32>, (i32, i32)); 3] = [
     (HUMMEL, -3246..=-2760, (16526, 1)),
     (GEORK, -2759..=-2020, (16542, 2)),
@@ -252,9 +231,6 @@ impl QuestScript for AteliaManager {
                 ctx.npc_do_cast(ctx.npc, ctx.player, (POISONOUS_ATELIA, level));
             }
         } else if chance <= 90 {
-            // J, fixed: Java shouts at `chance > 90` (nine blows in ten) and
-            // `ATELIA_MSG[getRandom(1)]`, the first line only; one in eleven,
-            // any of the four.
             let line = *ctx.pick(&LINES);
             let npc = ctx.npc;
             ctx.npc_say_known_of(npc, line);
@@ -279,7 +255,6 @@ impl QuestScript for AteliaManager {
             }
             if id == BURNSTEIN {
                 clear_spies(ctx);
-                // The datapack has Devianne standing there all the time.
                 if ctx.world.npcs_with_id(DEVIANNE).is_empty() {
                     ctx.add_spawn(DEVIANNE, DEVIANNES_PLACE, false, THREE_HOURS_MS, 0);
                 }
@@ -297,7 +272,6 @@ impl QuestScript for AteliaManager {
     }
 }
 
-/// The soldiers of one floor.
 fn soldiers(ctx: &QuestCtx, floor: std::ops::RangeInclusive<i32>) -> Vec<i32> {
     SOLDIERS
         .iter()
@@ -334,8 +308,6 @@ fn take_stronghold(ctx: &mut QuestCtx) {
     }
 }
 
-/// Three or four of those on alert, upon the one who did it. Java leaves them
-/// there for good; here they go off alert after half an hour.
 fn raise_alert(ctx: &mut QuestCtx) {
     let Some((x, y, z, heading)) = ctx.npc_location(ctx.npc) else {
         return;

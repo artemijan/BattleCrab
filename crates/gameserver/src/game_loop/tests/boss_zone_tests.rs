@@ -1,12 +1,7 @@
-//! `ScriptZone` support — the groundwork every `ai/bosses` script needs.
-
 use super::*;
 use data::model::components::space::ZoneFlags;
 use data::zone_data::ZoneKind;
 
-/// A `ScriptZone` claims **no membership bit**: Java gives it no `ZoneId`, so
-/// standing in one must not alter a player's zone flags. A peace zone on the
-/// same ground does.
 #[test]
 fn a_script_zone_claims_no_membership_bit() {
     let (mut world, ..) = test_world();

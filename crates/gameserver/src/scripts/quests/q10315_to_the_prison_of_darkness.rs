@@ -1,7 +1,3 @@
-//! To the Prison of Darkness (10315) — port of
-//! `dist/game/data/scripts/quests/Q10315_ToThePrisonOfDarkness/`: after 10307
-//! or 10311, Slaski sends the player after the cat Opera. F217.
-
 use crate::game_loop::quests::tables::{
     Button,
     Press::{Accept, Do, Show},
@@ -20,7 +16,6 @@ const OPERA: i32 = 32946;
 const ENCHANT_WEAPON_R: i32 = 17526;
 const MIN_LEVEL: i32 = 90;
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32893-02.htm", Show),
     ("32893-03.htm", Show),
@@ -40,7 +35,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SLASKI, Created, "32893-01.htm"),
     (SLASKI, Started, "32893-05.html"),

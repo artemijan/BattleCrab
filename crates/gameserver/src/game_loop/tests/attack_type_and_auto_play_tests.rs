@@ -1,6 +1,3 @@
-//! Attack types and fists, a servitor in a swamp, auto play following the
-//! leader and auto use of a servitor's skill.
-
 use super::*;
 
 use data::item_data::kinds::WeaponType;
@@ -22,7 +19,6 @@ fn following_servitor(owner: i32) -> ServitorOf {
     }
 }
 
-/// A servitor for `PLAYER`, linked both ways.
 fn give_servitor(world: &mut World, npc_id: i32) {
     add_test_npc(world, SUMMON, npc_id, "Servitor", 40, 50, 0, 0);
     world.set_summon_owner(SUMMON, following_servitor(PLAYER));
@@ -35,8 +31,6 @@ fn give_servitor(world: &mut World, npc_id: i32) {
     );
 }
 
-/// A bare-handed player's `getAttackType()` is its fist template's type,
-/// NONE (the fist XML names no `weapon_type`); an NPC keeps its template's.
 #[test]
 fn a_bare_handed_player_attacks_as_none() {
     let (mut world, ..) = test_world();
@@ -52,8 +46,6 @@ fn a_bare_handed_player_attacks_as_none() {
     );
 }
 
-/// `Creature.getAttackType` for an NPC: `getActiveWeaponItem()` is always
-/// null, so the template's base type answers, whatever its right hand holds.
 #[test]
 fn an_npc_attacks_with_its_template_type_not_its_weapon() {
     let mut t = data::npc_data::default_template(9_2610);
@@ -63,13 +55,11 @@ fn an_npc_attacks_with_its_template_type_not_its_weapon() {
     assert_eq!(t.attack_type(), WeaponType::Bow);
 }
 
-/// `setFistsWeaponItem(findFistsWeaponItem(activeClassId))` runs once at
-/// restore: a later class change keeps the login class's fist.
 #[test]
 fn the_fist_stays_the_login_classs() {
     let (world, ..) = test_world();
     let mut chr = dummy_char(PLAYER, "Shaman");
-    chr.class_id = 0x31; // Orc Shaman
+    chr.class_id = 0x31;
     let mut bundle = Player::from_char(&world.data, &chr);
     assert_eq!(bundle.player.fists_item_id(), 252, "Orc Shaman Fist");
     bundle.player.class_id = 0x00;
@@ -80,8 +70,6 @@ fn the_fist_stays_the_login_classs() {
     );
 }
 
-/// `SpeedFinalizer` scales a playable's base speed by the swamp's move bonus:
-/// a servitor's recompute now reads its own swamp multiplier.
 #[test]
 fn a_summon_in_a_swamp_is_slowed() {
     let (mut world, ..) = test_world();
@@ -121,7 +109,6 @@ fn auto_play_world() -> World {
     world
 }
 
-/// With nothing to assist on, an assisting member follows the leader.
 #[test]
 fn auto_play_follows_a_leader_with_no_target() {
     let mut world = auto_play_world();
@@ -138,7 +125,6 @@ fn auto_play_follows_a_leader_with_no_target() {
     );
 }
 
-/// Out of twice `AltPartyRange`, nothing happens.
 #[test]
 fn auto_play_ignores_a_far_leader() {
     let mut world = auto_play_world();
@@ -178,8 +164,6 @@ fn servitor_buff_world() -> World {
     world
 }
 
-/// A buff the player does not know but its servitor does is cast by the
-/// servitor, on itself.
 #[test]
 fn auto_use_casts_a_servitors_buff() {
     let mut world = servitor_buff_world();
@@ -203,7 +187,6 @@ fn auto_use_casts_a_servitors_buff() {
     );
 }
 
-/// The `.playskills` page lists the servitor's skills, so a press files one.
 #[test]
 fn the_skill_page_lists_servitor_skills() {
     let mut world = servitor_buff_world();
@@ -218,5 +201,3 @@ fn the_skill_page_lists_servitor_skills() {
         vec![SERVITOR_BUFF]
     );
 }
-
-// --- NPC transforms -----------------------------------------------------------

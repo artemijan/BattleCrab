@@ -1,11 +1,3 @@
-//! Thread Of Fate Hanging On The Mother Tree (10599) — port of
-//! `dist/game/data/scripts/quests/Q10599_ThreadOfFateHangingOnTheMotherTree/`:
-//! thirty of the giants under the Mother Tree and the thread of fate held by
-//! their guardian, for Nerupa, once, from 103 with the Mother Tree Guardians'
-//! highest trust after "The Mother Tree Revival Project" and "With All Your
-//! Might". F176 on the start button. F237: it asked for faction level 10,
-//! where that faction ends at 6.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -31,11 +23,9 @@ const MIN_LEVEL: i32 = 103;
 const KILL_COUNT_VAR: &str = "KillCount";
 const DEFEAT_REPEAT: (i32, bool) = (559_912, true);
 
-/// The last level the faction has.
 const TRUST: i32 = 6;
 const NEEDED: i32 = 30;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34412-00.htm"),
     (
@@ -49,7 +39,6 @@ const START: &[StartRule] = &[
     (Finished("Q10598_WithAllYourMight"), "34412-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34412-02.htm", Show),
     ("34412-03.htm", Show),
@@ -72,7 +61,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34412-01.htm"),
     (ANY, Between(1, 2), "34412-04.htm"),

@@ -1,6 +1,3 @@
-//! What each kind of zone does to those who walk in, log in or log out there,
-//! and where its edges are.
-
 use super::*;
 
 use data::model::components::combat::PvpState;
@@ -12,7 +9,6 @@ const PLAYER: i32 = 9801;
 const OTHER: i32 = 9802;
 const CID: u32 = 1;
 
-/// A cuboid zone of `kind` over x/y −1000..1000, z −1000..1000.
 fn zone(kind: ZoneKind) -> Zone {
     cuboid_zone(kind, (-1000, 1000), (-1000, 1000))
 }
@@ -36,8 +32,6 @@ fn running_siege(world: &mut World, castle_id: i32) {
     });
 }
 
-/// [`PLAYER`] at (5000, 5000), a combat zone lying around the origin; nothing
-/// waits in the queue.
 fn outside_an_arena() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 5000, 5000, 0);
@@ -47,7 +41,6 @@ fn outside_an_arena() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-// §3.1 — `ArenaZone.onEnter/onExit`: the combat-zone messages.
 #[test]
 fn an_arena_tells_who_walks_in_and_out() {
     let (mut world, mut rx) = outside_an_arena();
@@ -58,8 +51,6 @@ fn an_arena_tells_who_walks_in_and_out() {
     assert!(sms(&mut rx).contains(&sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE));
 }
 
-// §3.2 — `MotherTreeZone`: its messages, and `affectedRace` keeps the Elven
-// Village trees for elves.
 #[test]
 fn a_mother_tree_greets_and_heals_only_the_race_it_lists() {
     let (mut world, ..) = test_world();
@@ -81,7 +72,6 @@ fn a_mother_tree_greets_and_heals_only_the_race_it_lists() {
     zones::revalidate_zone(&mut world, PLAYER, true);
     drain(&mut rx);
 
-    // A human: nothing.
     move_to(&mut world, PLAYER, 0, 0);
     assert!(!sms(&mut rx).contains(&1054));
     assert_eq!(
@@ -89,7 +79,6 @@ fn a_mother_tree_greets_and_heals_only_the_race_it_lists() {
         (0.0, 0.0)
     );
 
-    // An elf: the greeting, the bonus, the farewell.
     move_to(&mut world, PLAYER, 5000, 5000);
     world.player_mut(PLAYER).race = 1;
     move_to(&mut world, PLAYER, 0, 0);
@@ -102,8 +91,6 @@ fn a_mother_tree_greets_and_heals_only_the_race_it_lists() {
     assert!(sms(&mut rx).contains(&1055));
 }
 
-// §4.1 — `NoRestartZone.onPlayerLoginInside`: away longer than `restartTime`,
-// the login lands in town.
 #[test]
 fn a_long_absence_from_a_no_restart_zone_ends_in_town() {
     let (mut world, ..) = test_world();
@@ -116,11 +103,9 @@ fn a_long_absence_from_a_no_restart_zone_ends_in_town() {
     world.tick = 100;
     world.forced_now_millis = Some(10_000_000);
 
-    // Back after 1000 s: stays.
     zones::on_player_login_inside(&mut world, PLAYER, 9_000_000);
     assert_eq!(pos(&world, PLAYER), (0, 0));
 
-    // Back after 10 000 s: town.
     zones::on_player_login_inside(&mut world, PLAYER, 0);
     let (x, y) = pos(&world, PLAYER);
     assert!(
@@ -129,8 +114,6 @@ fn a_long_absence_from_a_no_restart_zone_ends_in_town() {
     );
 }
 
-// §5.2 — `SiegeZone.onPlayerLogoutInside` (J, fixed): a stranger logging out
-// on a running siege's field is stored in town; the owner's clan stays.
 #[test]
 fn a_stranger_logging_out_on_a_running_siege_field_is_stored_in_town() {
     let (mut world, ..) = test_world();
@@ -139,24 +122,19 @@ fn a_stranger_logging_out_on_a_running_siege_field_is_stored_in_town() {
     let _rx = ingame_player(&mut world, CID, 100, 0, 0, 0);
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
 
-    // No siege: stays.
     zones::on_player_logout_inside(&mut world, 100);
     assert_eq!(pos(&world, 100), (0, 0));
 
-    // The owner's clan, siege running: stays.
     running_siege(&mut world, 3);
     own_castle(&mut world, 3);
     zones::on_player_logout_inside(&mut world, 100);
     assert_eq!(pos(&world, 100), (0, 0));
 
-    // Anyone else: town.
     world.player_mut(100).clan_id = 0;
     zones::on_player_logout_inside(&mut world, 100);
     assert_eq!(at(&world, 100), (5000, 6000, -30));
 }
 
-// §5.1 — `SiegeZone.onEnter`: a wyvern rider is warned and dismounted 5 s
-// later (`enteredNoLanding`), not at once; the castle's lord flies on.
 #[test]
 fn a_wyvern_rider_entering_a_running_siege_is_warned_not_dropped() {
     let (mut world, ..) = test_world();
@@ -178,20 +156,15 @@ fn a_wyvern_rider_entering_a_running_siege_is_warned_not_dropped() {
     let due = world.comp::<ZoneFlags>(100).no_landing_dismount_due;
     assert!(due > 0, "the dismount task is armed");
 
-    // Leaving cancels it.
     move_to(&mut world, 100, 5000, 5000);
     assert_eq!(world.comp::<ZoneFlags>(100).no_landing_dismount_due, 0);
 
-    // The castle's lord is let through.
     own_castle(&mut world, 3);
     world.player_mut(100).clan_leader = true;
     move_to(&mut world, 100, 0, 0);
     assert_eq!(world.comp::<ZoneFlags>(100).no_landing_dismount_due, 0);
 }
 
-// §6.1 — `CallPc.checkSummonTargetStatus`: a target standing in a
-// no-summon zone (here a castle's owner-restart patch, which sets the flag
-// too) cannot be summoned.
 #[test]
 fn a_target_in_a_no_summon_zone_cannot_be_summoned() {
     let (mut world, ..) = test_world();
@@ -212,7 +185,6 @@ fn a_target_in_a_no_summon_zone_cannot_be_summoned() {
     );
 }
 
-// §6.2 — `PeaceZone`'s `allowStore = false` hands out NO_STORE.
 #[test]
 fn a_peace_zone_without_stores_refuses_a_shop() {
     let (mut world, ..) = test_world();
@@ -225,8 +197,6 @@ fn a_peace_zone_without_stores_refuses_a_shop() {
     ));
 }
 
-// §2.3 — `isAffected`: an effect zone (which names no instance) lists nobody
-// standing in an instance, so no danger icon there.
 #[test]
 fn an_effect_zone_does_not_reach_into_an_instance() {
     let (mut world, ..) = test_world();
@@ -261,7 +231,6 @@ fn an_effect_zone_does_not_reach_into_an_instance() {
     );
 }
 
-// §7.1 — `ZoneRegion.revalidateZones` does nothing mid-teleport.
 #[test]
 fn no_zone_changes_mid_teleport() {
     let (mut world, mut rx) = outside_an_arena();
@@ -274,9 +243,6 @@ fn no_zone_changes_mid_teleport() {
     );
 }
 
-// §8.1 — `java.awt.Rectangle.contains` and `Polygon.contains`: the left and
-// top edges are inside, the right and bottom ones outside, and so are the
-// vertices on them.
 #[test]
 fn a_territorys_right_and_bottom_edges_are_outside() {
     use data::spawn_data::ZoneForm;
@@ -312,8 +278,6 @@ fn a_territorys_right_and_bottom_edges_are_outside() {
     }
 }
 
-// §9.1 — `WorldRegion.switchAI(false)`: a region going dark sends its
-// monsters home and clears their hate.
 #[test]
 fn a_region_going_dark_sends_its_monsters_home() {
     let (mut world, ..) = combat_test_world();
@@ -336,13 +300,10 @@ fn a_region_going_dark_sends_its_monsters_home() {
     assert_eq!(hate_on(&world, NPC_OID, PLAYER), 0.0);
 }
 
-/// `PolygonTerritory.getRandomPoint`: inside the polygon, the height rolled
-/// in the zone's band.
 #[test]
 fn a_polygon_territory_point_is_inside_and_in_the_band() {
     use rand::SeedableRng;
     let mut rng = rand::rngs::StdRng::seed_from_u64(15);
-    // A right triangle: half its bounding box is outside.
     let (xs, ys) = (vec![0, 1000, 0], vec![0, 0, 1000]);
     for _ in 0..50 {
         let (x, y, z) =
@@ -353,9 +314,6 @@ fn a_polygon_territory_point_is_inside_and_in_the_band() {
     }
 }
 
-/// A `NoPvPZone` (`ZoneId.NO_PVP`): either side inside it is in Java's
-/// `isInsidePeaceZone`, it turns an overlapping arena's `PVP` off, and
-/// `PeaceZoneMode` 2 switches it off like a peace zone.
 #[test]
 fn a_no_pvp_zone_refuses_fighting_between_players() {
     let (mut world, ..) = combat_test_world();
@@ -389,9 +347,6 @@ fn a_no_pvp_zone_refuses_fighting_between_players() {
     assert!(!zones::is_inside_peace_zone(&world, OTHER, PLAYER));
 }
 
-/// `Player.isAutoAttackable`'s playable leg: `isInsideZone(PEACE) ||
-/// isInsideZone(NO_PVP)` refuses — a flagged player inside a `NoPvPZone` is
-/// no longer open to another player.
 #[test]
 fn a_no_pvp_zone_shields_a_flagged_player() {
     let (mut world, ..) = combat_test_world();
@@ -417,8 +372,6 @@ fn a_no_pvp_zone_shields_a_flagged_player() {
     );
 }
 
-/// `isInsideZone(PVP)` is `PVP > 0 && PEACE == 0 && NO_PVP == 0` for a running
-/// siege zone as much as for an arena.
 #[test]
 fn a_no_pvp_zone_turns_a_running_siege_zone_off() {
     let (mut world, ..) = combat_test_world();
@@ -451,9 +404,6 @@ fn a_no_pvp_zone_turns_a_running_siege_zone_off() {
     );
 }
 
-/// `NoPvPZone.onEnter` / `onExit`: "Send player info to nearby players" — an
-/// onlooker gets the player's `CharInfo` on each crossing, and on entry with
-/// `PeaceZoneMode` 2 too (which sets no `NO_PVP`).
 #[test]
 fn crossing_a_no_pvp_zone_redraws_the_player() {
     for mode in [0, 2] {

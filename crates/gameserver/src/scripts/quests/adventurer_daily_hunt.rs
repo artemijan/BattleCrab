@@ -1,25 +1,9 @@
-//! Three of the Adventurer's daily collection quests: Hot Spring Water
-//! (485), Wonders of Caring (488) and In This Quiet Place (489), ports of
-//! `dist/game/data/scripts/quests/Q0048N_*/`.
-//!
-//! Each is the same quest: the Adventurer sends a player of one level band
-//! after a number of one item from the monsters of one hunting ground, and
-//! somebody else pays for them, daily. They differ in the band, the
-//! monsters, the item and its count, the one who pays and his pages, and
-//! the pay.
-//!
-//! Each quest file holds its `AdventurerDailyHunt` as `QUEST`; the logic is
-//! here once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
 use data::model::quest::state;
 
 pub(in crate::scripts) const ADVENTURER: i32 = 32327;
 
-/// `onEvent` of every Adventurer daily (these three, and Divinity Protector
-/// (470), Waiting For The Summer (474) and Plain Mission (476)): the two
-/// intro pages, and `32327-04.htm` starts the quest.
 pub(in crate::scripts) fn on_event<Q: QuestScript + ?Sized>(
     quest: &Q,
     ctx: &mut QuestCtx,
@@ -31,8 +15,6 @@ pub(in crate::scripts) fn on_event<Q: QuestScript + ?Sized>(
     match event {
         "32327-02.htm" | "32327-03.htm" => {}
         "32327-04.htm" => {
-            // Java's `startQuest` does nothing past CREATED and the page
-            // still shows; a failed offer is refused (J, fixed: Java starts).
             if ctx.is_created() {
                 if quest.start_condition_html(ctx).is_some() {
                     return None;
@@ -45,8 +27,7 @@ pub(in crate::scripts) fn on_event<Q: QuestScript + ?Sized>(
     Some(event.to_string())
 }
 
-/// The pay of an Adventurer daily, which is done for the day: the adena, and
-/// the experience and SP for a player still of `min_level`.
+/// The experience and SP go only to a player still of `min_level`.
 pub(in crate::scripts) fn pay(
     ctx: &mut QuestCtx,
     min_level: i32,
@@ -60,7 +41,6 @@ pub(in crate::scripts) fn pay(
     }
 }
 
-/// What one of the three differs from the others in.
 pub(in crate::scripts) struct AdventurerDailyHunt {
     pub id: i32,
     pub name: &'static str,
@@ -68,15 +48,11 @@ pub(in crate::scripts) struct AdventurerDailyHunt {
     /// The Adventurer, then the one who pays.
     pub talk_npcs: [i32; 2],
     pub monsters: &'static [i32],
-    /// The item the monsters drop, and how many of it the quest wants.
     pub item: i32,
     pub needed: i64,
     pub min_level: i32,
     pub max_level: i32,
-    /// The Adventurer's first page.
     pub start_page: &'static str,
-    /// The payer's pages: while the hunt goes on, on paying, and when the
-    /// quest is done for the day.
     pub hunting_page: &'static str,
     pub reward_page: &'static str,
     pub done_page: &'static str,

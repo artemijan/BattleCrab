@@ -1,12 +1,3 @@
-//! Is It Edible? (10452) — port of
-//! `dist/game/data/scripts/quests/Q10452_IsItEdible/`: Sally wants a spore
-//! of each mushroom and a vitality leaf pouch, from 81. F176: the start
-//! button checks nothing; the port checks level and state. F204: the
-//! reward button paid at any step, from the moment the quest began; and a
-//! kill whose item was already held fell through Java's switch to the next
-//! kind's, so a Fantasy Mushroom could give a Sticky Mushroom's spore. The
-//! port pays at the last step only, and each kind gives its own item.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -20,18 +11,11 @@ use network::server_packets::quest_sounds;
 pub const QUEST_NAME: &str = "Q10452_IsItEdible";
 
 const SALLY: i32 = 32743;
-/// Each kind and what it gives.
-const DROPS: [(i32, i32); 3] = [
-    (18864, 36688), // Fantasy Mushroom: its spore
-    (18865, 36689), // Sticky Mushroom: its spore
-    (18868, 36690), // Vitality Plant: a leaf pouch
-];
+const DROPS: [(i32, i32); 3] = [(18864, 36688), (18865, 36689), (18868, 36690)];
 const MIN_LEVEL: i32 = 81;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32743-08.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32743-02.htm", Show),
     ("32743-09.html", Show),

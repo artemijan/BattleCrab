@@ -1,13 +1,3 @@
-//! The logic of 764 Weakening the Varka Silenos Forces and 765 Weakening
-//! the Ketra Orc Forces, which differ only in their data.
-//!
-//! A daily for players of 76–80 who are not Ertheia, fighters at one camp
-//! and mages at the other. Fifty Soldier's Badges, then as many of the 900
-//! General's Badges as the player cares to take; every hundred of those
-//! adds a tier, up to ten, to the exp and the Steel Door Guild boxes.
-//!
-//! The pages are named `<npc id>-<page>`.
-
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::talk;
@@ -16,21 +6,15 @@ const STEEL_DOOR_GUILD_BOX: i32 = 37393;
 const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 80;
 
-/// What differs between the two quests.
 pub(super) struct WeakeningForces {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The start and talk NPC; its id also prefixes every page.
     pub npc: i32,
-    /// The camp's monsters, which drop the badges.
     pub monsters: &'static [i32],
-    /// The quest items: the Soldier's Badge, then the General's Badge.
+    /// [Soldier's Badge, General's Badge].
     pub badges: [i32; 2],
-    /// The chance of a General's Badge on a kill.
     pub general_chance: f64,
-    /// Whether the quest is the mages' one; the other half of the players
-    /// is sent away.
     pub for_mages: bool,
 }
 
@@ -104,9 +88,6 @@ impl QuestScript for WeakeningForces {
         if ctx.is_mage_class() != self.for_mages {
             return Some(self.page("00.htm"));
         }
-        // F201 offers the quest on this talk, where Java showed the no-quest
-        // page and checked the start conditions on the next one; the offer
-        // still goes through them.
         let [done, first, ongoing, ready] =
             ["06.html", "01.htm", "05.html", "08.html"].map(|page| self.page(page));
         Some(talk::daily_by_cond(ctx, &done, [&first, &ongoing, &ready]))

@@ -1,32 +1,16 @@
-//! Shadow Fox - 2 (140) — port of
-//! `dist/game/data/scripts/quests/Q00140_ShadowFoxPart2/`: Kluck sends the
-//! player to Xenovia, who turns Dark Crystals into Dark Oxyde until the
-//! Cryptogram of the Goddess Sword comes out.
-//!
-//! F170: Xenovia's exchange and Kluck's reward buttons work at any step;
-//! here the exchange needs cond 3 with five crystals and the reward the
-//! cryptogram handed in.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::lookup;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00140_ShadowFoxPart2";
 
-// NPCs
 const KLUCK: i32 = 30895;
 const XENOVIA: i32 = 30912;
-// Items
 const DARK_CRYSTAL: i32 = 10347;
 const DARK_OXYDE: i32 = 10348;
 const CRYPTOGRAM_OF_THE_GODDESS_SWORD: i32 = 10349;
-// Monsters and their crystal chance.
-const MOBS: [(i32, i32); 4] = [
-    (20789, 45),  // Crokian
-    (20790, 58),  // Dailaon
-    (20791, 100), // Crokian Warrior
-    (20792, 92),  // Farhite
-];
+// (monster, crystal chance).
+const MOBS: [(i32, i32); 4] = [(20789, 45), (20790, 58), (20791, 100), (20792, 92)];
 const MOB_IDS: [i32; 4] = [MOBS[0].0, MOBS[1].0, MOBS[2].0, MOBS[3].0];
 
 const MIN_LEVEL: i32 = 37;
@@ -61,8 +45,6 @@ impl QuestScript for Q00140ShadowFoxPart2 {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
@@ -80,8 +62,6 @@ impl QuestScript for Q00140ShadowFoxPart2 {
                 }
                 ctx.start_quest();
             }
-            // J, fixed: Java takes these at any step (07 sent a finished hunt
-            // back to the start).
             "30895-07.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "30912-06.html" if ctx.is_cond(2) => ctx.set_var("talk", "1"),
             "30912-09.html" if ctx.is_cond(2) && ctx.get_var("talk").is_some() => {

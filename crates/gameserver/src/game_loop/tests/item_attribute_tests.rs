@@ -1,12 +1,3 @@
-//! R6 — elemental attributes on items: the stone window and its rolls, the
-//! removal service, the change crystal, `//setl*`, the item-request gate, and
-//! the attributes surviving a move between containers.
-//!
-//! All against the dist: the Arcana Mace (6579) is an S-grade elementable
-//! weapon, the Imperial Crusader Breastplate (6373) S-grade armor. 9546 is a
-//! fire stone (STONE, three levels), 9547 a water one; 33502 is the S-grade
-//! weapon attribute change crystal.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -62,15 +53,11 @@ fn ints(values: &[i32]) -> Vec<u8> {
     values.iter().flat_map(|v| v.to_le_bytes()).collect()
 }
 
-/// Use the stone, then answer the window with `count` stones on `target`.
 fn use_stone(world: &mut World, target: i32, count: i64) {
     use_item(world, STONE_OID);
     attributes::handle_enchant_item_attribute(world, CID, &item_count_body(target, count));
 }
 
-/// The stone opens the window listing the elementable items, then three
-/// stones roll one by one: 20 for the first success, 5 for the next, and a
-/// failure in between still spends its stone.
 #[test]
 fn stones_roll_one_by_one_and_all_are_spent() {
     let (mut world, mut rx) = attr_world();
@@ -81,7 +68,8 @@ fn stones_roll_one_by_one_and_all_are_spent() {
     use_item(&mut world, STONE_OID);
     let window = find_ex_opcode(&mut rx, opcodes::EX_CHOOSE_INVENTORY_ATTRIBUTE_ITEM)
         .expect("the stone's window opens");
-    // id, count, six flags (fire first), max level, one item: the mace.
+    // Stone id, count, six element flags (fire first), max level, then one
+    // item: the mace.
     assert_eq!(&window[3..7], &FIRE_STONE.to_le_bytes());
     assert_eq!(&window[15..19], &1i32.to_le_bytes(), "the fire flag");
     assert_eq!(
@@ -97,7 +85,6 @@ fn stones_roll_one_by_one_and_all_are_spent() {
             .has_component::<EnchantItemAttributeRequest>(&PLAYER)
     );
 
-    // S grade weapon stone: 50 %. Success, failure, success.
     world.force_rolls([0, 99, 0]);
     attributes::handle_enchant_item_attribute(&mut world, CID, &item_count_body(MACE_OID, 3));
 
@@ -121,7 +108,7 @@ fn stones_roll_one_by_one_and_all_are_spent() {
         .iter()
         .find(|p| is_ex(p, opcodes::EX_ATTRIBUTE_ENCHANT_RESULT))
         .expect("the result");
-    // result, weapon, element, before, after, successes, failures.
+    // Result, weapon, element, before, after, successes, failures.
     assert_eq!(&result[3..7], &0i32.to_le_bytes());
     assert_eq!(result[7], 1);
     assert_eq!(
@@ -131,7 +118,6 @@ fn stones_roll_one_by_one_and_all_are_spent() {
     );
 }
 
-/// Every stone failing is result 2 and the failure message.
 #[test]
 fn all_failures_report_result_two() {
     let (mut world, mut rx) = attr_world();
@@ -151,8 +137,6 @@ fn all_failures_report_result_two() {
     assert_eq!(&result[3..7], &2i32.to_le_bytes());
 }
 
-/// A stone stops at its level's cap: a fire stone takes a weapon to 150 and
-/// no further, and at the cap the window refuses before spending anything.
 #[test]
 fn a_stone_stops_at_its_cap() {
     let (mut world, mut rx) = attr_world();
@@ -177,8 +161,6 @@ fn a_stone_stops_at_its_cap() {
     ));
 }
 
-/// Fixed (F102): a weapon already carrying another element refuses the
-/// stone, and keeps it.
 #[test]
 fn a_weapon_with_another_element_refuses_the_stone() {
     let (mut world, mut rx) = attr_world();
@@ -196,15 +178,12 @@ fn a_weapon_with_another_element_refuses_the_stone() {
     ));
 }
 
-/// Armor takes the stone's opposite: a fire stone gives water resistance, 6
-/// a stone.
 #[test]
 fn armor_takes_the_opposite_element() {
     let (mut world, mut rx) = attr_world();
     give_item(&mut world, PLAYER, PLATE_OID, BREASTPLATE, 1);
     give_item(&mut world, PLAYER, STONE_OID, FIRE_STONE, 1);
     drain(&mut rx);
-    // S armor stone: 60 %.
     world.force_roll(59);
     use_stone(&mut world, PLATE_OID, 1);
     assert_eq!(attr_of(&world, PLATE_OID, Element::Water), Some(6));
@@ -215,7 +194,6 @@ fn armor_takes_the_opposite_element() {
     ));
 }
 
-/// A stone on the worn weapon moves the attack element and its power.
 #[test]
 fn a_stone_on_the_worn_weapon_moves_the_stats() {
     let (mut world, mut rx) = attr_world();
@@ -236,7 +214,6 @@ fn a_stone_on_the_worn_weapon_moves_the_stats() {
     );
 }
 
-/// Cancelling the window closes it with the message and spends nothing.
 #[test]
 fn cancelling_the_window_spends_nothing() {
     let (mut world, mut rx) = attr_world();
@@ -256,8 +233,6 @@ fn cancelling_the_window_spends_nothing() {
     ));
 }
 
-/// The attribute window is an item request: an enchant scroll will not open
-/// beside it, and a second stone neither.
 #[test]
 fn the_window_blocks_other_item_windows() {
     const SECOND_STONE_OID: i32 = STONE_OID + 50;
@@ -277,7 +252,6 @@ fn the_window_blocks_other_item_windows() {
         sm_ids::ANOTHER_ENCHANTMENT_IS_IN_PROGRESS_PLEASE_COMPLETE_THE_PREVIOUS_TASK_THEN_TRY_AGAIN
     ));
 
-    // A water stone on top: refused, and the window stays the fire stone's.
     give_item(&mut world, PLAYER, SECOND_STONE_OID, WATER_STONE, 1);
     drain(&mut rx);
     use_item(&mut world, SECOND_STONE_OID);
@@ -294,8 +268,6 @@ fn the_window_blocks_other_item_windows() {
     );
 }
 
-/// Removal charges by grade, strips the element and answers the window; with
-/// too little adena nothing changes.
 #[test]
 fn removal_charges_and_strips_the_element() {
     let (mut world, mut rx) = attr_world();
@@ -330,8 +302,6 @@ fn removal_charges_and_strips_the_element() {
     ));
 }
 
-/// The change crystal lists the weapon, then moves its power to the new
-/// element and is spent.
 #[test]
 fn the_change_crystal_moves_the_power() {
     let (mut world, mut rx) = attr_world();
@@ -381,8 +351,6 @@ fn the_change_crystal_moves_the_power() {
     );
 }
 
-/// Fixed (F99): an item that is not a change crystal, or a change to the
-/// element the weapon already has, fails before anything is spent.
 #[test]
 fn the_change_validates_before_spending() {
     let (mut world, mut rx) = attr_world();
@@ -426,8 +394,6 @@ fn the_change_validates_before_spending() {
     assert_eq!(fails, 3);
 }
 
-/// `//setlw fire 150` sets the worn weapon's element, `//setlw none 0`
-/// clears it all and (fixed, F101) reports "None" rather than the usage.
 #[test]
 fn admin_setlw_sets_and_clears() {
     let (mut world, ..) = admin_world();
@@ -482,8 +448,6 @@ fn admin_setlw_sets_and_clears() {
     );
 }
 
-/// Attributes ride the rows, so a save and load keeps them, and a moved
-/// instance carries them to its new object id.
 #[test]
 fn attributes_survive_rows_and_moves() {
     let (mut world, _rx) = attr_world();
@@ -515,7 +479,6 @@ fn attributes_survive_rows_and_moves() {
     );
 }
 
-/// The element was cut to a byte, so 256 took the fire off.
 #[test]
 fn removing_an_unknown_element_does_nothing() {
     let (mut world, _rx) = attr_world();

@@ -1,55 +1,16 @@
-//! **Formula parity** — the port's damage maths against a literal
-//! transcription of Java's, swept over an input grid instead of spot-checked.
-//!
-//! Every other Java-comparison test in this tree pins one or two hand-computed
-//! cases per formula. That finds a wrong constant; it does not find a *missing
-//! term*, because a term that is absent from both the port and the expected
-//! value agrees with itself. This file compares two independent expressions:
-//!
-//! * [`java`] holds transcriptions written **from the Java source**, quoted
-//!   above each one, with every term Java multiplies in — including the ones
-//!   the port had been dropping;
-//! * the port side calls `model::formulas` exactly as the game does.
-//!
-//! Then it sweeps: levels, attack and defence, crit/shield/shot flags, ranged
-//! and melee, front/side/back. A divergence anywhere in that grid fails with
-//! the inputs that produced it.
-//!
-//! # What a failure here means
-//!
-//! Not "pick a new expected number". It means the two expressions disagree,
-//! and the Java side is the specification — so read the transcription, find
-//! which term differs, and fix the port. If the port is *deliberately* narrower
-//! (a stat with no carrier on this dist, say), the narrowing belongs in the
-//! sweep as a fixed input, documented, not as a tolerance.
-//!
-//! # The transcription has to come from the source
-//!
-//! The first draft of `java::attribute_bonus` here was written from memory as
-//! a linear band, and the sweep failed against a port that was **right** — the
-//! real curve is `1.025 + sqrt(diff³/2)·0.0001`. A transcription that is
-//! recalled rather than copied turns this file into a second opinion of equal
-//! confidence, which is worth nothing. Copy the expression, quote it, then
-//! sweep.
-//!
-//! # Why the numbers are not asserted directly
-//!
-//! There is no golden file: goldens rot silently and encode whatever the port
-//! did on the day they were written. The transcription is checked in instead,
-//! and it can be re-read against Java's source by anyone.
+//! Our damage formulas against an independent transcription of the reference
+//! ones, swept over an input grid. A mismatch is a bug to find in the formula,
+//! not a reason to change the expected side.
 
 use data::model::formulas;
 use data::model::formulas::heal::HealCaster;
 use data::model::formulas::physical::CritDamage;
 use data::model::movement::Position;
 
-// `common` is shared with the census tests, which use more of it than the
-// sweeps do; the sweeps want `DIST` alone.
 #[allow(dead_code)]
 mod common;
 
-/// Transcriptions of Java's expressions. Each function quotes the source it
-/// came from; nothing here calls the port.
+/// Independent transcriptions: nothing here may call `formulas`.
 mod java {
     use commons::number::ToNumber;
     use data::item_data::kinds::CrystalType as Grade;
@@ -115,8 +76,6 @@ mod java {
         } else {
             0.0
         };
-        // No item on this dist charges `BLESSED_SOULSHOTS` (none has a
-        // handler for it), so `ssBlessed` is false.
         let ss_bonus = if ss { 2.0 + shots_bonus / 100.0 } else { 1.0 };
         let prox_bonus = prox * p_atk;
         let weapon_mod = if is_ranged { 154.0 } else { 77.0 };
@@ -366,7 +325,6 @@ mod java {
         }
     }
 
-    /// See [`atk_spd`].
     pub fn time_between_attacks(attack_speed: i32) -> i32 {
         (500_000 / attack_speed).max(50)
     }
@@ -456,7 +414,7 @@ mod java {
             } else if (sps || bss) && caster == Caster::Npc {
                 (2.4 * f64::from(mp_consume), 4.0 * shots_bonus)
             } else {
-                // This branch takes **no** `shotsBonus`.
+                // This branch takes no `shots_bonus`.
                 let mut m_atk_mul = 1.0;
                 if let Some(grade) = weapon {
                     m_atk_mul = match grade.plus() {
@@ -504,26 +462,8 @@ mod java {
         1.0
     }
 
-    /// `Formulas.calcShldUse` — the arithmetic half, with the paperdoll and
-    /// angle checks (which are the *caller's* inputs here) left out.
-    ///
-    /// ```java
-    /// double shldRate = target.getStat().getValue(Stat.SHIELD_DEFENCE_RATE) * BaseStat.CON.calcBonus(target);
-    /// if (attacker.getAttackType().isRanged()) shldRate *= 1.3;
-    /// byte shldSuccess = SHIELD_DEFENSE_FAILED;
-    /// if (shldRate > Rnd.get(100))
-    /// {
-    ///     if (((100 - (2 * BaseStat.CON.calcBonus(target))) < Rnd.get(100)))
-    ///         shldSuccess = SHIELD_DEFENSE_PERFECT_BLOCK;
-    ///     else
-    ///         shldSuccess = SHIELD_DEFENSE_SUCCEED;
-    /// }
-    /// ```
-    ///
-    /// `shldRate` arrives already multiplied by the CON bonus (the port folds
-    /// that into `shield_stats`, matching `getValue(SHIELD_DEFENCE_RATE) * CON`),
-    /// so `con_bonus` is here only for the perfect-block line — which is exactly
-    /// how Java reads it a second time.
+    /// `shld_rate` comes with the CON bonus already in it; `con_bonus` is for
+    /// the perfect block only.
     pub fn shield_use(
         shield_rate: f64,
         con_bonus: f64,
@@ -537,12 +477,12 @@ mod java {
         }
         if rate > f64::from(rate_roll) {
             if (100.0 - (2.0 * con_bonus)) < f64::from(perfect_roll) {
-                2 // SHIELD_DEFENSE_PERFECT_BLOCK
+                2 // Perfect block.
             } else {
-                1 // SHIELD_DEFENSE_SUCCEED
+                1 // Success.
             }
         } else {
-            0 // SHIELD_DEFENSE_FAILED
+            0 // Failed.
         }
     }
 
@@ -598,7 +538,6 @@ mod java {
         }
     }
 
-    /// `CommonUtil.constrain(double, double, double)`.
     fn constrain(value: f64, min: f64, max: f64) -> f64 {
         if value < min {
             min
@@ -691,7 +630,6 @@ mod java {
         100 - java_round_float(product)
     }
 
-    /// `Math.round(float)` — `floor(x + 0.5)` on the narrowed value.
     fn java_round_float(v: f64) -> i32 {
         (v.to_f32() + 0.5f32).floor().to_i32()
     }
@@ -761,19 +699,8 @@ mod java {
         }
     }
 
-    /// `IStatFunction.calcEnchantedPAtkBonus`, all four reachable grade arms and
-    /// the gradeless default. `twoHand` is Java's `(bodyPart == SLOT_LR_HAND)
-    /// && (itemType != WeaponType.POLE)` — a polearm occupies the two-handed
-    /// slot but is paid as a one-hander. Only the R arm reads `blessedBonus`:
-    ///
-    /// ```java
-    /// case R:
-    ///     if ((bodyPart == SLOT_LR_HAND) && (itemType != WeaponType.POLE)) {
-    ///         if (itemType.isRanged()) return (12 * blessedBonus * enchant) + (24 * blessedBonus * Math.max(0, enchant - 3));
-    ///         return (7 * blessedBonus * enchant) + (14 * blessedBonus * Math.max(0, enchant - 3));
-    ///     }
-    ///     return (6 * blessedBonus * enchant) + (12 * blessedBonus * Math.max(0, enchant - 3));
-    /// ```
+    /// A polearm takes the two-handed slot but is paid as a one-hander. Only
+    /// grade R reads `blessed_bonus`.
     pub fn enchant_p_atk_bonus(
         crystal_plus: Grade,
         blessed_bonus: f64,
@@ -857,27 +784,7 @@ mod java {
         base
     }
 
-    // ---------------------------------------------------------------------
-    // The roll family: the formulas that decide *whether* something happens.
-    // Everything above answers "how much"; a wrong term there moves a number,
-    // a wrong term here moves a rate — and a rate is what nobody can see.
-    // ---------------------------------------------------------------------
-
-    /// `Formulas.calcHitMiss` — returns **true for a miss**:
-    ///
-    /// ```java
-    /// int chance = (80 + (2 * (attacker.getAccuracy() - target.getEvasionRate()))) * 10;
-    /// chance *= HitConditionBonusData.getInstance().getConditionBonus(attacker, target);
-    /// chance = Math.max(chance, 200);
-    /// chance = Math.min(chance, 980);
-    /// return chance < Rnd.get(1000);
-    /// ```
-    ///
-    /// `chance` is an `int` and `chance *= double` is a **narrowing** compound
-    /// assignment, so Java truncates toward zero before the clamp. That is
-    /// transcribed literally here rather than smoothed into `f64`; the port
-    /// stays in `f64`, and the sweep is what says the two agree (they do — for
-    /// an integer `roll`, `trunc(x) < r` and `x < r` cannot disagree).
+    /// The chance is truncated toward zero before the clamp.
     pub fn hit_miss(accuracy: i32, evasion: i32, condition_bonus: f64, roll: i32) -> bool {
         let mut chance = (80 + (2 * (accuracy - evasion))) * 10;
         chance = (f64::from(chance) * condition_bonus).to_i32();
@@ -886,26 +793,8 @@ mod java {
         chance < roll
     }
 
-    /// `HitConditionBonusData.getConditionBonus` — the multiplier the line
-    /// above narrows through:
-    ///
-    /// ```java
-    /// double mod = 100;
-    /// if ((attacker.getZ() - target.getZ()) > 50) mod += highBonus;
-    /// else if ((attacker.getZ() - target.getZ()) < -50) mod += lowBonus;
-    /// if (GameTimeTaskManager.getInstance().isNight()) mod += darkBonus;
-    /// switch (Position.getPosition(attacker, target))
-    /// {
-    ///     case SIDE: mod += sideBonus; break;
-    ///     case BACK: mod += backBonus; break;
-    ///     default: mod += frontBonus; break;
-    /// }
-    /// return Math.max(mod / 100, 0);
-    /// ```
-    ///
-    /// The rain arm is commented out in Java too. `darkBonus` is **not**: it is
-    /// −10 on this dist and applies for the whole in-game night, which the port
-    /// dropped until this axis was opened.
+    /// The bonuses are percents added to 100. Height counts from a difference
+    /// of more than 50.
     pub fn hit_condition_bonus(
         bonuses: &data::HitConditionBonusData,
         attacker_z: i32,
@@ -930,18 +819,7 @@ mod java {
         (modifier / 100.0).max(0.0)
     }
 
-    /// `Formulas.calcCriticalHeightBonus`:
-    ///
-    /// ```java
-    /// return ((((CommonUtil.constrain(from.getZ() - target.getZ(), -25, 25) * 4) / 5) + 10) / 100) + 1;
-    /// ```
-    ///
-    /// `getZ()` is an `int`, `constrain(int, int, int)` returns an `int`, and
-    /// the literals are `int` — so the whole expression is integer arithmetic,
-    /// the `/ 100` truncates a numerator that never leaves −10..30, and the
-    /// method is a flat `1` for every z difference in the game. Written out
-    /// term by term instead of as `1.0`, because the point of the
-    /// transcription is that it can be re-read against Java.
+    /// Integer arithmetic on purpose: the result is always 1.
     pub fn critical_height_bonus(from_z: i32, to_z: i32) -> f64 {
         f64::from((((((from_z - to_z).clamp(-25, 25) * 4) / 5) + 10) / 100) + 1)
     }
@@ -1124,9 +1002,6 @@ mod java {
     ///
     /// `getValue(stat, init)` is `mul · init + add`, which is why the port
     /// takes the pair rather than a single modifier.
-    // Java writes `Math.max(Math.min(rate, 99), 1)`; the transcription keeps
-    // that nesting rather than collapsing it to `clamp`, so it reads as the
-    // source does.
     #[allow(clippy::manual_clamp)]
     pub fn atk_break(
         dmg: f64,
@@ -1167,21 +1042,8 @@ mod java {
         )
     }
 
-    /// `Formulas.calcMagicAffected` — the mana-drain landing roll:
-    ///
-    /// ```java
-    /// double defence = 0;
-    /// if (skill.isActive() && skill.isBad()) defence = target.getMDef();
-    /// final double attack = 2 * actor.getMAtk() * calcGeneralTraitBonus(actor, target, skill.getTraitType(), false);
-    /// double d = (attack - defence) / (attack + defence);
-    /// d += 0.5 * Rnd.nextGaussian();
-    /// return d > 0;
-    /// ```
-    ///
-    /// `calcGeneralTraitBonus` is 1.0 for every carrier: all 23 skills with a
-    /// `MagicalAttackMp` effect on this dist declare no `<trait>`, so the
-    /// trait type is `NONE` and Java's own first branch returns 1. It is swept
-    /// as an input regardless.
+    /// `trait_bonus` is 1.0 for every skill of the datapack that lands this
+    /// way.
     pub fn magic_affected(m_atk: f64, defence: f64, trait_bonus: f64, gaussian: f64) -> bool {
         let attack = 2.0 * m_atk * trait_bonus;
         let d = ((attack - defence) / (attack + defence)) + (0.5 * gaussian);
@@ -1199,20 +1061,14 @@ mod java {
     }
 }
 
-/// The grid. Small on purpose: every combination of these is swept, so the
-/// product matters more than any single row's spread.
 const P_ATKS: &[f64] = &[1.0, 37.0, 250.0, 1_337.0, 9_999.0];
 const P_DEFS: &[f64] = &[1.0, 43.0, 300.0, 2_048.0];
 const RANDOM_MULS: &[f64] = &[0.9, 1.0, 1.1];
 const CRIT_MULS: &[f64] = &[2.0, 3.5];
 const CRIT_ADDS: &[f64] = &[0.0, 137.0];
 const MODS: &[f64] = &[1.0, 0.75, 1.4];
-/// `(ss/sps charged, SHOTS_BONUS)` pairs. The bonus is `1 + enchant·0.007`, so
-/// the three values are a bare weapon, a +4 and a +16 — and the shotless row
-/// carries a non-1 bonus on purpose, to catch a formula that multiplies it in
-/// where Java's `: 1` arm does not.
-/// `Heal.instant`'s three caster tests, which its arms disagree about in both
-/// the mAtk multiplier and the static bonus.
+/// `(shot charged, shots bonus)`: a bare, a +4 and a +16 weapon. The shotless
+/// row has a bonus above 1 to catch a formula that applies it without a shot.
 const CASTERS: &[HealCaster] = &[
     HealCaster::PlayerMage,
     HealCaster::PlayerFighter,
@@ -1227,7 +1083,6 @@ const SHOTS: &[(bool, f64)] = &[
     (true, 1.112),
 ];
 
-/// The `proxBonus` fraction Java picks per position, for a swing and a blow.
 fn positions() -> [(Position, f64); 3] {
     [
         (Position::Front, 0.0),
@@ -1236,8 +1091,6 @@ fn positions() -> [(Position, f64); 3] {
     ]
 }
 
-/// **The sweep.** ~48 000 cases: every position × crit × shot × ranged over the
-/// attack/defence/random/crit-stat/modifier grid.
 #[test]
 fn auto_attack_damage_matches_java_across_the_grid() {
     let mut cases = 0usize;
@@ -1307,9 +1160,6 @@ fn auto_attack_damage_matches_java_across_the_grid() {
     assert!(cases > 10_000, "the grid collapsed to {cases} cases");
 }
 
-/// The two shapes that are easy to get right in one case and wrong in the
-/// other, called out separately so a failure names the mechanism rather than a
-/// grid coordinate.
 #[test]
 fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
     let swing = |crit, is_ranged| {
@@ -1335,9 +1185,8 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
         "a bow swings on 154 where a sword swings on 77"
     );
 
-    // A ranged **crit** takes half the crit branch and half the flat one; a
-    // melee crit takes the crit branch alone. With cAtk 2 that makes the
-    // ranged crit 1.5× its own flat hit, not 2×.
+    // A ranged crit takes half the crit branch and half the flat one, so with
+    // cAtk 2 it is 1.5x its flat hit, not 2x.
     let crit = |is_ranged| swing(true, is_ranged);
     assert!(
         (crit(false) - plain(false) * 2.0).abs() < 1e-9,
@@ -1349,7 +1198,6 @@ fn the_ranged_weapon_mod_doubles_and_its_crit_splits() {
     );
 }
 
-/// The elemental ladder, swept across the band and both caps.
 #[test]
 fn attribute_bonus_matches_java_across_the_band() {
     for attack in (0..=400).step_by(7) {
@@ -1365,8 +1213,6 @@ fn attribute_bonus_matches_java_across_the_band() {
     }
 }
 
-/// **The physical-skill sweep** — `PhysicalAttack`'s damage half over the same
-/// grid, both weapon classes, crit and shot on and off.
 #[test]
 fn physical_skill_damage_matches_java_across_the_grid() {
     let mut cases = 0usize;
@@ -1380,9 +1226,6 @@ fn physical_skill_damage_matches_java_across_the_grid() {
                                 for &is_ranged in &[false, true] {
                                     for &m in MODS {
                                         for &c_add in CRIT_ADDS {
-                                            // The leaf, then `PhysicalDamage`'s own
-                                            // tail as `effects::damage` applies it:
-                                            // `damage += critPSkillAdd`, `max(1)`.
                                             let leaf =
                                                 formulas::physical::calc_physical_skill_damage(
                                                     p_atk,
@@ -1440,8 +1283,6 @@ fn physical_skill_damage_matches_java_across_the_grid() {
     assert!(cases > 10_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The magic sweep** — `calcMagicDam` including its failure branches and the
-/// `randomMod` the port had been dropping.
 #[test]
 fn magic_damage_matches_java_across_the_grid() {
     use data::model::formulas::magic::MagicFailure;
@@ -1461,8 +1302,6 @@ fn magic_damage_matches_java_across_the_grid() {
                                 for &random_mod in RANDOM_MULS {
                                     for &m in MODS {
                                         for &c_add in CRIT_ADDS {
-                                            // The leaf with `spiritshot_bonus`, then the
-                                            // `finish_magic_dam` tail `magic_damage` ends on.
                                             let leaf = formulas::magic::calc_magic_dam(
                                                 m_atk,
                                                 m_def,
@@ -1502,8 +1341,6 @@ fn magic_damage_matches_java_across_the_grid() {
     assert!(cases > 5_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The blow sweep** — the dagger formula, including the crit-damage block
-/// that only bites when the attacker carries the stats.
 #[test]
 fn blow_damage_matches_java_across_the_grid() {
     use data::model::formulas::physical::BlowCritDamage;
@@ -1563,8 +1400,7 @@ fn blow_damage_matches_java_across_the_grid() {
     assert!(cases > 10_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The mana sweep** — and the ordering it exists to pin: the trait and
-/// pvp/pve multipliers go in **before** the crit's `min(damage·3, critLimit)`.
+/// The trait and pvp/pve multipliers go in before the crit's cap.
 #[test]
 fn mana_damage_matches_java_across_the_grid() {
     use data::model::formulas::magic::MagicFailure;
@@ -1580,8 +1416,6 @@ fn mana_damage_matches_java_across_the_grid() {
                         (MagicFailure::Resisted, 2),
                     ] {
                         for &mcrit in &[false, true] {
-                            // The dist's real limits, plus one low enough to
-                            // bind on every input.
                             for &limit in &[100.0, 1_450.0, 7_000.0] {
                                 for &m in MODS {
                                     for &(sps, bss) in
@@ -1625,15 +1459,11 @@ fn mana_damage_matches_java_across_the_grid() {
     assert!(cases > 3_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The timing sweep** — attack speed, the swing interval and the cast-time
-/// factor, including the spiritshot bonus and the channeling early return.
 #[test]
 fn timing_formulas_match_java_across_the_grid() {
     use data::model::skill::Skill;
     use data::model::skill::target::OperateType;
 
-    // `calcAtkSpd` / `calculateTimeBetweenAttacks` — pure integer maths, so
-    // the comparison is exact.
     for &skill_time in &[0.0, 500.0, 1_333.0, 15_000.0] {
         for &spd in &[1, 33, 300, 1_500, 9_999] {
             for &magic in &[false, true] {
@@ -1647,7 +1477,7 @@ fn timing_formulas_match_java_across_the_grid() {
                     ..Default::default()
                 };
                 assert_eq!(
-                    formulas::timing::calc_atk_spd(&combat, &skill, skill_time),
+                    formulas::timing::skill_time_at_speed(&combat, &skill, skill_time),
                     java::atk_spd(skill_time, spd, magic),
                     "calcAtkSpd diverged at skillTime {skill_time}, spd {spd}, magic {magic}"
                 );
@@ -1660,9 +1490,6 @@ fn timing_formulas_match_java_across_the_grid() {
         }
     }
 
-    // `calcSkillTimeFactor` — the port reads the multiplier off the world, so
-    // the shape is what is swept: which branch fires, and what the spiritshot
-    // bonus does to it.
     for &multiplier in &[0.001, 0.5, 1.0, 2.7] {
         for &magic in &[false, true] {
             for &channeling in &[false, true] {
@@ -1675,7 +1502,6 @@ fn timing_formulas_match_java_across_the_grid() {
                             static_magic,
                             charged,
                         );
-                        // The port's own composition of the same branches.
                         let ours = if channeling || static_magic {
                             1.0
                         } else if magic && charged {
@@ -1697,17 +1523,9 @@ fn timing_formulas_match_java_across_the_grid() {
     let _ = OperateType::Channeling;
 }
 
-/// **The heal sweep.** The arithmetic came back clean on the second pass and is
-/// kept because an agreement nobody can re-derive is indistinguishable from an
-/// untested formula — but the grid now also drives `SHOTS_BONUS`, which the
-/// shot branch scales by and the grade branch does **not**. That asymmetry is
-/// the only thing separating two branches that otherwise both land on 2 — until
-/// an S- or R-grade weapon moves the grade branch's start.
 #[test]
 fn heal_amount_matches_java_across_the_grid() {
     use data::item_data::kinds::CrystalType;
-    // No weapon, a sub-S grade, both S arms that `getCrystalTypePlus()` folds,
-    // and R.
     const HEAL_WEAPONS: &[Option<CrystalType>] = &[
         None,
         Some(CrystalType::A),
@@ -1724,9 +1542,6 @@ fn heal_amount_matches_java_across_the_grid() {
                         for &shots_bonus in &[1.0, 1.028, 1.112] {
                             for &mcrit in &[false, true] {
                                 for &weapon in HEAL_WEAPONS {
-                                    // The port applies the crit after the
-                                    // caller's `HEAL_EFFECT` terms, which are
-                                    // identity here.
                                     let ours = (power
                                         + formulas::heal::calc_heal(
                                             m_atk,
@@ -1768,10 +1583,6 @@ fn heal_amount_matches_java_across_the_grid() {
     assert!(cases > 500, "the grid collapsed to {cases} cases");
 }
 
-/// **The shield sweep.** The bug it was written for: the port hard-coded the
-/// attacker as melee at every one of its four call sites, so Java's
-/// `if (attacker.getAttackType().isRanged()) shldRate *= 1.3` never applied and
-/// a bow lost its 30 % block bonus against every shield in the game.
 #[test]
 fn shield_use_matches_java_across_the_grid() {
     let mut cases = 0usize;
@@ -1784,8 +1595,6 @@ fn shield_use_matches_java_across_the_grid() {
                             shield_rate,
                             con_bonus,
                             ranged,
-                            // `from_behind` is the port's name for Java's
-                            // `degreeside` gate, which is a *caller* input here.
                             false,
                             rate_roll,
                             perfect_roll,
@@ -1811,14 +1620,8 @@ fn shield_use_matches_java_across_the_grid() {
     assert!(cases > 1_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The land-rate sweep** (`calcEffectSuccess`). The clamp is the interesting
-/// part: `traitMod > 0` short-circuits *past* it, so invulnerability is a 0 and
-/// not the 10 floor, while `basicPropertyResist` multiplies in *after* it and so
-/// can reach 0 from the other side.
-///
-/// The port's live divergence here was not arithmetic but the **gate**: it only
-/// ran this formula for `isBad()` skills, where Java runs it for every
-/// continuous skill whose `activateRate` is not the `-1` sentinel.
+/// A trait modifier of 0 gives 0, not the clamp's floor; the basic property
+/// resist multiplies in after the clamp.
 #[test]
 fn effect_land_rate_matches_java_across_the_grid() {
     let bounds = formulas::land_rate::LandRateBounds {
@@ -1883,13 +1686,8 @@ fn effect_land_rate_matches_java_across_the_grid() {
     assert!(cases > 5_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The magic-success sweep** (`calcMagicSuccess`). Bit-exact rather than
-/// approximate because the result is an `int`: the whole formula funnels through
-/// `Math.round((float) …)`, so the only thing that can diverge is the narrowing,
-/// and an epsilon comparison would hide exactly that.
 #[test]
 fn magic_success_rate_matches_java_across_the_grid() {
-    // `Config.NPC_SKILL_CHANCE_PENALTY` as this dist ships it.
     const PENALTY: &[f64] = &[2.5, 3.0, 3.25, 3.5];
     let mut cases = 0usize;
     for &pve in &[false, true] {
@@ -1944,10 +1742,7 @@ fn magic_success_rate_matches_java_across_the_grid() {
     assert!(cases > 1_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The resurrect sweep.** Small, but it guards a genuinely odd line — a bonus
-/// that already exceeds +20 gets a *further* flat +20, so the curve steps rather
-/// than scales. A "tidied" port that dropped the step would still look right at
-/// low WIT.
+/// A bonus already above +20 gets a further flat +20, so the curve steps.
 #[test]
 fn resurrect_restore_matches_java_across_the_band() {
     for base in [0.0, 1.0, 20.0, 35.0, 50.0, 70.0, 85.0, 100.0] {
@@ -1964,12 +1759,6 @@ fn resurrect_restore_matches_java_across_the_band() {
     }
 }
 
-/// **The enchant-table sweep** (`IStatFunction.calcEnchantedItemBonus`'s three
-/// tables). The port had none of them: an enchanted weapon added no P.Atk and
-/// enchanted armour no P.Def, which is most of what enchanting is *for*.
-///
-/// Swept over every grade, blessed and not (only the R arms read
-/// `blessedBonus`), both weapon-slot classes and both weapon reaches.
 #[test]
 fn enchant_bonus_tables_match_java_across_the_grid() {
     use data::item_data::kinds::{CrystalType, WeaponType};
@@ -1983,15 +1772,11 @@ fn enchant_bonus_tables_match_java_across_the_grid() {
         CrystalType::B,
         CrystalType::A,
         CrystalType::S,
-        // `getCrystalTypePlus()` folds these onto S and R — swept so a missing
-        // `.plus()` shows up as a divergence rather than as a silent default.
         CrystalType::S80,
         CrystalType::S84,
         CrystalType::R,
         CrystalType::R99,
     ];
-    // `(bodyPart, itemType)` triples covering Java's `SLOT_LR_HAND && !POLE`
-    // test from both sides, plus the ranged split.
     const SHAPES: &[(i64, WeaponType)] = &[
         (SLOT_R_HAND, WeaponType::Sword),
         (SLOT_LR_HAND, WeaponType::Sword),
@@ -2043,19 +1828,13 @@ fn enchant_bonus_tables_match_java_across_the_grid() {
     }
     assert!(cases > 1_000, "the grid collapsed to {cases} cases");
 
-    // The shape the whole family shares, asserted once so a table that lost its
-    // `max(0, enchant - 3)` term fails on the mechanism rather than on a
-    // coordinate: past +3 each level is worth three times a level below it.
+    // Past +3 each enchant level is worth three times a level below it.
     let s_two_hand =
         |e| enchant_p_atk_bonus(CrystalType::S, false, SLOT_LR_HAND, WeaponType::Sword, e);
     assert_eq!(s_two_hand(3), 18.0, "6 per level up to +3");
     assert_eq!(s_two_hand(4) - s_two_hand(3), 18.0, "and 18 for the fourth");
 }
 
-/// **The shots-bonus sweep** (`ShotsBonusFinalizer`). Tiny, but it was recorded
-/// on the first parity pass as a term with *no carrier on this dist* — which was
-/// wrong, and wrong in a way a sweep of `calcAutoAttackDamage` alone could never
-/// show, because both sides had hard-coded the same 1.0.
 #[test]
 fn shots_bonus_matches_java_across_the_band() {
     use data::model::enchant_bonus::shots_bonus;
@@ -2073,50 +1852,19 @@ fn shots_bonus_matches_java_across_the_band() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The roll family
-//
-// Opened after the sixteen magnitude sweeps above. Those take attack, defence
-// and the modifiers as *inputs* and check the number that comes out; none of
-// them touches the formulas that decide whether a swing lands, crits, breaks a
-// cast or steals mana. A wrong term in a damage formula shows up as a number
-// somebody can compare against a Java server; a wrong term in a rate shows up
-// as nothing at all, which is why two of the three findings below had been sat
-// on since the systems were ported.
-// ---------------------------------------------------------------------------
-
-/// Rolls for the 1000-sided formulas (hit, magic crit), including both sides of
-/// each clamp.
 const ROLLS_1000: &[i32] = &[
     0, 1, 29, 30, 31, 199, 200, 201, 319, 320, 499, 500, 979, 980, 981, 999, 1_999,
 ];
-/// `DEFENCE_CRITICAL_RATE` / `DEFENCE_MAGIC_CRITICAL_RATE` values: identity, the
-/// dist's +15 % and +30 % carriers, a debuff below 1, and one past the 80 %
-/// reduction cap.
 const DEFENCE_RATES: &[f64] = &[1.0, 1.15, 1.3, 0.8, 2.5];
-/// `MaxPCritRate`, `MaxMCritRate` and `MaxPSkillCritRate` at their defaults.
 const MAX_P_CRIT_RATE: f64 = 500.0;
 const MAX_M_CRIT_RATE: f64 = 200.0;
 const MAX_P_SKILL_CRIT_RATE: f64 = 2_000.0;
-/// Rolls for the 100-sided formulas (crit, blow, cast break).
 const ROLLS_100: &[i32] = &[
     0, 1, 2, 3, 4, 5, 9, 10, 11, 33, 50, 79, 80, 89, 90, 96, 97, 99,
 ];
-/// Levels either side of Java's 78 gate, up to this dist's `MaximumPlayerLevel`.
 const LEVELS: &[i32] = &[1, 40, 77, 78, 79, 80];
-/// z differences either side of the ±50 hit-condition band and the ±25 crit
-/// clamp.
 const Z_DIFFS: &[i32] = &[-200, -51, -50, -26, -25, 0, 25, 26, 50, 51, 200];
 
-/// **The hit sweep** (`calcHitMiss` + `getConditionBonus`), on the real
-/// `hitConditionBonus.xml`.
-///
-/// The condition bonus is the half that mattered: the port parsed `dark` and
-/// then dropped it, on a doc comment saying there was no game clock — which
-/// stopped being true at G33, when `game_time::is_night_at` landed and the
-/// night spawns started using it. Java subtracts 10 points of hit chance for
-/// the whole in-game night, so every auto-attack in the dark was landing at
-/// the daytime rate.
 #[test]
 fn hit_rolls_match_java_across_the_grid() {
     let bonuses = data::HitConditionBonusData::load_from(common::DIST);
@@ -2155,22 +1903,6 @@ fn hit_rolls_match_java_across_the_grid() {
     assert!(nights > 0, "the night half of the grid never ran");
 }
 
-/// **The auto-attack crit sweep** (`calcCrit`'s `skill == null` tail).
-///
-/// Two findings, both live:
-///
-/// * the **height bonus** was evaluated in floating point. Java's expression is
-///   `int` throughout and its `/ 100` truncates a numerator that never leaves
-///   −10..30, so Java's answer is a flat 1 and the port was handing out 1.1 on
-///   level ground and up to 1.3 uphill — a 10 % crit-rate gift to everyone,
-///   before position;
-/// * the **level term** was missing outright. Java adds
-///   `sqrt(level) · (level − targetLevel) · 0.125` as soon as *either* side is
-///   78 or over, which an 80-level cap puts inside the endgame's reach.
-///
-/// Salvation moved the roll to `Rnd.get(1000)`, clamps to `[30,
-/// MaxPCritRate]`, and reads the defence stat as a reduction `1 − min(0.8,
-/// value − 1)` — the defence rates below straddle 1 and the 80 % cap.
 #[test]
 fn auto_attack_crit_rolls_match_java_across_the_grid() {
     let mut cases = 0usize;
@@ -2229,9 +1961,6 @@ fn auto_attack_crit_rolls_match_java_across_the_grid() {
     assert!(cases > 100_000, "the grid collapsed to {cases} cases");
 }
 
-/// The height bonus, pinned on its own. It is the one term in this family that
-/// is a **constant** in Java, and a port that "fixes" the integer division
-/// silently doubles every dagger's blow rate off a ledge.
 #[test]
 fn the_critical_height_bonus_is_flat_one_at_every_z() {
     for &z in Z_DIFFS {
@@ -2249,11 +1978,6 @@ fn the_critical_height_bonus_is_flat_one_at_every_z() {
     }
 }
 
-/// **The magic and physical skill-crit sweep** (`calcCrit`'s other two arms).
-///
-/// Salvation's magic arm: a skill with no negative effect caps at 320‰ with
-/// no floor; a negative one takes the defender's reduction, the level term when
-/// **either** side is 78+, and the `[30, MaxMCritRate]` clamp.
 #[test]
 fn skill_crit_rolls_match_java_across_the_grid() {
     let mut cases = 0usize;
@@ -2298,9 +2022,6 @@ fn skill_crit_rolls_match_java_across_the_grid() {
             }
         }
     }
-    // The physical arm shares the entry point but none of the terms:
-    // `criticalChance` scales `CRITICAL_RATE_SKILL` (base 5 for every class
-    // template, × STR inside the stat) by the STR bonus again.
     for &chance in &[0.0, 5.0, 10.0, 15.0, 40.0, 100.0] {
         for &skill_rate in &[0.0, 5.0, 6.5, 50.0, 900.0] {
             for &stat_bonus in &[0.5, 1.0, 1.2, 3.0] {
@@ -2332,9 +2053,6 @@ fn skill_crit_rolls_match_java_across_the_grid() {
     assert!(cases > 5_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The blow sweep** (`calcBlowSuccess`) — the dagger's whole reason to stand
-/// behind you. It multiplies the same height bonus the crit roll does, so the
-/// floating-point version was inflating every backstab's landing rate too.
 #[test]
 fn blow_success_matches_java_across_the_grid() {
     let mut cases = 0usize;
@@ -2365,7 +2083,6 @@ fn blow_success_matches_java_across_the_grid() {
                                         0,
                                         chance_boost,
                                         blow_rate_mod,
-                                        // `BLOW_RATE_DEFENCE` has no carrier.
                                         1.0,
                                         limit,
                                         roll,
@@ -2389,9 +2106,6 @@ fn blow_success_matches_java_across_the_grid() {
     assert!(cases > 10_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The cast-break sweep** (`calcAtkBreak`). The gates — channelling, the
-/// `DC_MOD` abnormal, raids, HP-blocked targets and the two `ALT_GAME_CANCEL_*`
-/// switches — are the port's `applies` flag; everything after them is swept.
 #[test]
 fn atk_break_matches_java_across_the_grid() {
     let mut cases = 0usize;
@@ -2414,7 +2128,6 @@ fn atk_break_matches_java_across_the_grid() {
                 }
             }
         }
-        // The gates are the caller's, and a closed gate is an unconditional no.
         assert!(!formulas::progression::calc_atk_break(
             dmg, 1.0, 0, 0.0, 1.0, false
         ));
@@ -2422,10 +2135,8 @@ fn atk_break_matches_java_across_the_grid() {
     assert!(cases > 1_000, "the grid collapsed to {cases} cases");
 }
 
-/// **The pvp/pve bonus sweep**. Java floors the whole product at 0.05 —
-/// "Bonus should not be negative" — and the port applies that floor at its two
-/// call sites rather than inside the formula, so the sweep applies it there
-/// too. A defence stat one point past the attack stat is what reaches it.
+/// The 0.05 floor is applied by the callers, not inside the formula, so the
+/// sweep applies it too.
 #[test]
 fn pvp_pve_bonus_matches_java_across_the_grid() {
     let mut cases = 0usize;
@@ -2467,8 +2178,6 @@ fn pvp_pve_bonus_matches_java_across_the_grid() {
     assert!(floored > 0, "no row in the grid reached the 0.05 floor");
 }
 
-/// **The mana-drain sweep** (`calcMagicAffected`). The gaussian is the caller's
-/// roll, so the sweep walks it either side of the tipping point instead.
 #[test]
 fn magic_affected_matches_java_across_the_grid() {
     let mut cases = 0usize;
@@ -2476,8 +2185,6 @@ fn magic_affected_matches_java_across_the_grid() {
         for &defence in &[0.0, 50.0, 300.0, 2_000.0] {
             for &gaussian in &[-4.0, -1.0, -0.25, 0.0, 0.25, 1.0, 4.0] {
                 let ours = formulas::magic::calc_magic_affected(m_atk, defence, gaussian);
-                // No `MagicalAttackMp` carrier declares a `<trait>`, so Java's
-                // `calcGeneralTraitBonus` returns 1 for every drain here.
                 let theirs = java::magic_affected(m_atk, defence, 1.0, gaussian);
                 assert_eq!(
                     ours, theirs,
@@ -2487,14 +2194,11 @@ fn magic_affected_matches_java_across_the_grid() {
             }
         }
     }
-    // Java divides by zero when both sides are 0 and gets NaN, which compares
-    // false; the port guards explicitly and returns the same answer.
+    // With both sides 0 the roll fails.
     assert!(!formulas::magic::calc_magic_affected(0.0, 0.0, 5.0));
     assert!(cases > 50, "the grid collapsed to {cases} cases");
 }
 
-/// `getRandomDamageMultiplier` — one line, swept for the sake of the census
-/// column rather than out of suspicion.
 #[test]
 fn random_damage_multiplier_matches_java_across_the_band() {
     for roll in -30..=30 {

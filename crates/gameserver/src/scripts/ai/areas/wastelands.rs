@@ -1,13 +1,3 @@
-//! The Wastelands — port of `ai/areas/Wastelands/Wastelands.java`: the
-//! commander who has his guards salute, Joel and Schuazen who go for the
-//! Regenerated Kanilov and Poslof, and the commandos who keep coming at
-//! Sakum, four and then two captains at a time (quest 10360's monsters).
-//!
-//! Joel guards against Kanilov and Schuazen against Poslof, but Java has each
-//! cry out that the other's monster appeared. Here each names his own.
-//! Java's attack loop sets the guard on every such monster in range in turn,
-//! so he ends on the last; here he goes for the one found.
-
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -17,9 +7,7 @@ const JOEL: i32 = 33516;
 const SCHUAZEN: i32 = 33517;
 const COMMANDER: i32 = 33434;
 const GUARD: i32 = 33437;
-/// Antharas Decoration 5.
 const DECO_GUARD: i32 = 19140;
-/// Wastelands Decoration 1.
 const DECO_GUARD2: i32 = 19163;
 const REGENERATED_KANILOV: i32 = 27459;
 const REGENERATED_POSLOF: i32 = 27460;
@@ -27,13 +15,11 @@ const SAKUM: i32 = 27453;
 const COMMANDO: i32 = 19126;
 const COMMANDO_CAPTAIN: i32 = 19127;
 
-/// "Attack!", "Follow me!".
 const GUARD_SHOUT: [i32; 2] = [1_811_168, 1_811_169];
 const KANILOV_APPEARED_AGAIN: i32 = 1_033_804;
 const POSLOF_APPEARED_AGAIN: i32 = 1_033_814;
 const HOW_DARE_YOU_ATTACK: i32 = 1_811_780;
 const SALUTE: i32 = 4;
-/// The commander's shout carries 1000, not `NPC_GENERAL`'s 1250.
 const SHOUT_RADIUS: f64 = 1000.0;
 
 const GUARD_POSLOF_LOC: (i32, i32, i32, i32) = (-29_474, 187_083, -3912, 0);
@@ -49,14 +35,11 @@ const COMMANDO_CAPTAIN_SAKUM_LOC: [(i32, i32, i32, i32); 2] =
 const SOCIAL_SHOW: &str = "SOCIAL_SHOW";
 const SOCIAL_ACTION: &str = "SOCIAL_ACTION";
 const START_ATTACK: &str = "START_ATTACK";
-/// A commando's first blow at Sakum, 1.5 s after it arrives.
 const ENGAGE: &str = "ENGAGE";
 const GUARD_COUNT: &str = "GUARD_COUNT";
 const GUARD_CAPTAIN: &str = "GUARD_CAPTAIN";
-/// On a commando: the Sakum it was called for.
 const ITS_SAKUM: &str = "SAKUM";
 
-/// The living NPCs of `npc_id` within `range` of `from`.
 fn near(ctx: &QuestCtx, from: i32, npc_id: i32, range: i32) -> Vec<i32> {
     ctx.visible_npcs(from, Some(range))
         .into_iter()
@@ -64,8 +47,6 @@ fn near(ctx: &QuestCtx, from: i32, npc_id: i32, range: i32) -> Vec<i32> {
         .collect()
 }
 
-/// `START_ATTACK`: the guard goes for his monster once it is near, and looks
-/// again in five seconds while it is not.
 fn start_attack(ctx: &mut QuestCtx, guard: i32) {
     let attack_id = match npc_id_of(ctx.world, guard) {
         Some(JOEL) => REGENERATED_KANILOV,
@@ -89,8 +70,6 @@ fn start_attack(ctx: &mut QuestCtx, guard: i32) {
     }
 }
 
-/// Sakum's guard: one fewer each time a commando falls; when none is left,
-/// the next wave — four commandos, then two captains, by turns.
 fn manage_commando(ctx: &mut QuestCtx, sakum: i32) {
     let count = ctx.npc_var_int_of(sakum, GUARD_COUNT) - 1;
     if count > 0 {
@@ -113,7 +92,6 @@ fn manage_commando(ctx: &mut QuestCtx, sakum: i32) {
     }
 }
 
-/// `isSpawned() && !isDead()`.
 fn standing(ctx: &QuestCtx, oid: i32) -> bool {
     oid != 0 && ctx.npc_location(oid).is_some() && !is_dead(ctx.world, oid)
 }

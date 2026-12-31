@@ -1,12 +1,7 @@
-//! Town folk: who may attack a merchant or a warehouse keeper, and the town
-//! gatekeeper's nearest-castle siege check.
-
 use super::*;
 
 const PLAYER: i32 = 9170;
 
-/// `Merchant.isAutoAttackable` / `Warehouse.isAutoAttackable` (and the
-/// merchant subclasses): open to a monster, not to a player.
 #[test]
 fn a_monster_may_attack_merchants_and_warehouse_keepers() {
     let (mut world, ..) = test_world();
@@ -26,9 +21,6 @@ fn a_monster_may_attack_merchants_and_warehouse_keepers() {
     }
 }
 
-/// `TeleportHolder.doTeleport` reads `npc.getCastle()` — `findNearestCastle`,
-/// at any distance — so a town gatekeeper is busy while its castle is
-/// besieged.
 #[test]
 fn a_town_gatekeeper_is_busy_while_its_nearest_castle_is_besieged() {
     let (mut world, mut rx) = teleporter_world(20_000);

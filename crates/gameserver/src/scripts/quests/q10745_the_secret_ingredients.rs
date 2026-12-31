@@ -1,16 +1,3 @@
-//! The Secret Ingredients (10745) — port of
-//! `dist/game/data/scripts/quests/Q10745_TheSecretIngredients/`: Dolkin
-//! sends the player into the Karaphon Habitat
-//! (`super::karaphon_habitat`) for the Karaphon's secret ingredients;
-//! after three kills there Dolkin's double appears to lead them out; his
-//! report goes to Karla.
-//!
-//! F87: Java's kill hands out the ingredients and sets cond 2 on a Karaphon
-//! kill at any step, so a Karaphon killed at cond 3 sends the quest back to
-//! cond 2. The port does it at cond 1 only.
-//! F88: the kill counter is stored only below 3, so it stays at 2 and every
-//! kill after the third spawns another Dolkin. The port spawns him once.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, Race},
     StartRule,
@@ -32,13 +19,11 @@ const FAERON_SUPPORT_BOX: i32 = 40262;
 
 const MIN_LEVEL: i32 = 17;
 const MAX_LEVEL: i32 = 25;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1_802_620;
 const TALK_TO_DOLKIN_AND_LEAVE_THE_KARAPHON_HABITAT: i32 = 1_802_645;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33954-00.htm"),
@@ -78,7 +63,6 @@ impl QuestScript for Q10745TheSecretIngredients {
             return None;
         }
         match event {
-            // F176: the button checks the offer, which Java's does not.
             "33954-02.htm" => {
                 ctx.accept_quest()?;
             }
@@ -120,8 +104,6 @@ impl QuestScript for Q10745TheSecretIngredients {
             TOP_CENTER,
             5000,
         );
-        // Where the third kill fell; the player's spot should its corpse
-        // have gone.
         let (npc, player) = (ctx.npc, ctx.player);
         let Some(at) = ctx.npc_location(npc).or_else(|| ctx.npc_location(player)) else {
             return;

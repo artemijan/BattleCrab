@@ -1,6 +1,3 @@
-//! The Salvation second class transfer: Certification of Fate (10360), on
-//! the real templates and htmls.
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, complete, npc_here, ti_world};
 
@@ -25,11 +22,11 @@ const WARRIOR: i32 = 1;
 const GLADIATOR: i32 = 2;
 const FIGHTER: i32 = 0;
 
-/// A level-40 Human Warrior.
 fn certification_world(start_of_fate_done: bool) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(40);
     set_level_race_class(&mut world, PLAYER, 40, HUMAN, WARRIOR);
-    // The payout's exp recomputes the level from the total.
+    // The payout's exp recomputes the level from the total, so start with level
+    // 40's exp.
     let exp = world.data.experience.exp_for_level(40);
     world.player_mut(PLAYER).exp = exp;
     if start_of_fate_done {
@@ -50,8 +47,6 @@ fn has_usm(pkts: &[Vec<u8>], video_id: i32) -> bool {
     })
 }
 
-/// Without Start of Fate the master answers `restriction.html`; with it, the
-/// fighter master offers the quest and the mystic master turns a fighter away.
 #[test]
 fn the_masters_gate_on_start_of_fate_and_the_players_side() {
     let (mut world, mut rx) = certification_world(false);
@@ -70,8 +65,6 @@ fn the_masters_gate_on_start_of_fate_and_the_players_side() {
     assert_eq!(any_html(&mut rx), page("30289-01.html", raymond));
 }
 
-/// Round 6: Selon's race button answers at cond 7 only. Java's sets the
-/// race's cond at any step, so a sent bypass skipped the three captains.
 #[test]
 fn selons_race_button_waits_for_the_shine_stone() {
     let (mut world, _rx) = certification_world(true);
@@ -84,9 +77,6 @@ fn selons_race_button_waits_for_the_shine_stone() {
     assert_eq!(quest_cond(&world, PLAYER, Q10360), Some(1));
 }
 
-/// The whole chain on a Human Warrior: Rains, Renfad, Kanilov, Joel, Poslof,
-/// Schuazen (and the transfer video), Sakum's Shine Stone, Selon's race
-/// cond, then Rains' class change into a Gladiator with its payout.
 #[test]
 fn a_human_warrior_becomes_a_gladiator() {
     let (mut world, mut rx) = certification_world(true);
@@ -133,7 +123,6 @@ fn a_human_warrior_becomes_a_gladiator() {
     talk(&mut world, rains, Q10360);
     assert_eq!(any_html(&mut rx), page("class_select_warrior.html", rains));
 
-    // Back to the Fighter the Warrior came from: a cheat.
     event(&mut world, rains, Q10360, &format!("classChange;{FIGHTER}"));
     assert_eq!(class_id(&world, PLAYER), WARRIOR);
     assert!(quest_started(&world, PLAYER, Q10360));
@@ -146,8 +135,8 @@ fn a_human_warrior_becomes_a_gladiator() {
         &format!("classChange;{GLADIATOR}"),
     );
     assert_eq!(class_id(&world, PLAYER), GLADIATOR);
-    // The payout's inventory updates lead with EX packets, which
-    // `any_html` would misread as a quest window.
+    // The payout's inventory updates lead with EX packets, which `any_html`
+    // would misread as a quest window.
     assert_eq!(
         served_html(&mut rx).unwrap_or_default(),
         page("transfer_complete_gladiator.html", rains)
@@ -160,8 +149,6 @@ fn a_human_warrior_becomes_a_gladiator() {
     assert_eq!(any_html(&mut rx), page("30288-07.html", rains));
 }
 
-/// Joel's first talk: his quest page before his step, even with no quest
-/// state at all, and the NPC's own window once the quest is done.
 #[test]
 fn joels_first_talk_shows_his_page_until_the_quest_is_done() {
     let (mut world, mut rx) = certification_world(true);

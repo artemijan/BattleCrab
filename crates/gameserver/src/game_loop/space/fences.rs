@@ -1,15 +1,3 @@
-//! Fences — the port of `Fence` and the living half of `FenceData`: a
-//! rectangle of up to three fences on top of each other that shows itself,
-//! and while closed bars the way and the view ([`geo::fences`]). One
-//! stands from the start (`FenceData.xml`); a GM puts up others
-//! (`//addfence`, `game_loop::admin::fences`).
-//!
-//! They sit in `World.static_regions` beside the static objects.
-//!
-//! Java bugs fixed here (**F267**): the upper fences
-//! have object ids of their own, which nobody is told to forget when they
-//! walk away. What a closed fence bars: see `geo::fences`.
-
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
@@ -23,16 +11,13 @@ use network::server_packets as sp;
 
 #[derive(Debug, Clone, Component)]
 pub(crate) struct Fence {
-    /// Empty for a GM's.
     pub name: String,
     pub width: i32,
     pub length: i32,
     pub state: FenceState,
-    /// `_heightFences`: the object ids of those on top.
     pub upper: Vec<i32>,
 }
 
-/// `FenceData.load`.
 pub(crate) fn spawn_all(world: &mut World) {
     for t in world.data.fences.fences.clone() {
         spawn(world, t, 0);
@@ -44,7 +29,6 @@ fn next_id(world: &mut World) -> i32 {
     world.next_npc_object_id - 1
 }
 
-/// `FenceData.spawnFence`.
 pub(crate) fn spawn(world: &mut World, t: FenceTemplate, instance: i32) -> i32 {
     let oid = next_id(world);
     let upper = (1..t.height).map(|_| next_id(world)).collect();
@@ -77,7 +61,6 @@ pub(crate) fn spawn(world: &mut World, t: FenceTemplate, instance: i32) -> i32 {
     oid
 }
 
-/// Bars the way or not, and shows everyone near.
 fn apply(world: &World, oid: i32) {
     let (Some(fence), Some(at)) = (
         world.objects.get_component::<Fence>(&oid),
@@ -103,7 +86,6 @@ fn apply(world: &World, oid: i32) {
     }
 }
 
-/// `Fence.sendInfo`; empty for anything else.
 pub(crate) fn description(world: &World, oid: i32) -> Vec<Vec<u8>> {
     let (Some(fence), Some(at)) = (
         world.objects.get_component::<Fence>(&oid),
@@ -125,7 +107,8 @@ pub(crate) fn description(world: &World, oid: i32) -> Vec<Vec<u8>> {
         .collect()
 }
 
-/// What the client knows a static object by: a fence also by those on top.
+/// The fences stacked on top have object ids of their own, which the client
+/// must be told to forget too.
 pub(crate) fn ids(world: &World, oid: i32) -> Vec<i32> {
     let upper = world
         .objects
@@ -134,13 +117,11 @@ pub(crate) fn ids(world: &World, oid: i32) -> Vec<i32> {
     std::iter::once(oid).chain(upper.iter().copied()).collect()
 }
 
-/// `Fence.setState`.
 pub(crate) fn set_state(world: &mut World, oid: i32, state: FenceState) {
     world.comp_edit(oid, |fence: &mut Fence| fence.state = state);
     apply(world, oid);
 }
 
-/// `Fence.deleteMe`.
 pub(crate) fn remove(world: &mut World, oid: i32) {
     let Some(at) = maybe_position(world, oid) else {
         return;

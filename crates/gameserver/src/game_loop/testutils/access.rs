@@ -1,6 +1,3 @@
-//! Reading and writing an object's components in a test. An object that is
-//! gone, or lacks the component, fails the test at the caller's line.
-
 use crate::game_loop::world::World;
 use bevy_ecs::component::{Component, Mutable};
 use data::model::Player;
@@ -8,7 +5,6 @@ use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 use data::model::inventory::Inventory;
 
-/// `component`, a reference to what the object `id` must have.
 #[track_caller]
 fn present<C>(component: Option<C>, id: i32) -> C {
     match component {
@@ -53,13 +49,12 @@ impl World {
         self.comp(id)
     }
 
-    /// The component alone: the region and the zones stay the old ones.
+    /// Moves the component alone: the region and the zones stay the old ones.
     #[track_caller]
     pub(crate) fn position_mut(&mut self, id: i32) -> &mut Position {
         self.comp_mut(id)
     }
 
-    /// What a player carries.
     #[track_caller]
     pub(crate) fn bag(&self, id: i32) -> &Inventory {
         self.comp(id)

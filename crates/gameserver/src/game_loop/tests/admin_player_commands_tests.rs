@@ -1,7 +1,3 @@
-//! The admin commands about players: `AdminEditChar`, `AdminPunishment`,
-//! `AdminPetition`, `AdminSkill`, the chat commands. The GM and the player
-//! that the other `admin_*_commands_tests` work with are here too.
-
 use super::*;
 
 use crate::game_loop::skills::effects::recompute_npc_buffed_stats;
@@ -16,16 +12,11 @@ use network::server_packets::sm_ids;
 pub(super) const GM: i32 = 7001;
 pub(super) const PL: i32 = 7002;
 
-/// Teleports land on the exact point: Java's `teleToLocation(loc, true)`
-/// scatters the arrival.
 pub(super) fn no_teleport_scatter(world: &mut World) {
     world.cfg.character.offset_on_teleport_enabled = false;
     world.cfg.character.max_offset_on_teleport = 0;
 }
 
-/// A level-100 GM (client 1) at (1000, 1000, 0) and a plain player (client 2,
-/// "P7002") beside them, both drained. Teleports land on the exact point
-/// (`OffsetOnTeleport` off).
 pub(super) fn gm_and_player() -> (
     World,
     db::CmdRx,
@@ -44,12 +35,10 @@ pub(super) fn gm_and_player() -> (
     (world, db_rx, gm, pl)
 }
 
-/// `//line` from client 1.
 pub(super) fn gm_cmd(world: &mut World, line: &str) {
     gm(world, 1, line);
 }
 
-/// The lines `//line` is answered with.
 pub(super) fn gm_answer(
     world: &mut World,
     gm: &mut UnboundedReceiver<bytes::Bytes>,
@@ -59,7 +48,6 @@ pub(super) fn gm_answer(
     texts(&drain(gm))
 }
 
-/// A `confirmDlg="true"` command: issue it, then answer the dialog "yes".
 pub(crate) fn gm_cmd_confirmed(world: &mut World, line: &str) {
     gm_cmd(world, line);
     send(
@@ -70,15 +58,10 @@ pub(crate) fn gm_cmd_confirmed(world: &mut World, line: &str) {
     );
 }
 
-/// The GM's target; themselves too.
 pub(super) fn aim(world: &mut World, at: i32) {
     world.objects.add_components(&GM, TargetRef(Some(at)));
 }
 
-// --- AdminEditChar setters ----------------------------------------------------
-
-/// `//setpk` writes the targeted player's count and answers with Java's two
-/// lines; with no target at all Java's catch prints the usage line.
 #[test]
 fn setpk_reports_java_lines_and_needs_a_target() {
     let (mut world, _db, mut gm, mut pl) = gm_and_player();
@@ -94,8 +77,6 @@ fn setpk_reports_java_lines_and_needs_a_target() {
     assert!(texts(&drain(&mut pl)).contains(&"A GM changed your PK count to 5".to_string()));
 }
 
-/// `//setpvp` on no player target is `INVALID_TARGET` (Java checks the target
-/// before the number for this one).
 #[test]
 fn setpvp_without_a_player_target_is_invalid_target() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -103,7 +84,6 @@ fn setpvp_without_a_player_target_is_invalid_target() {
     assert!(has_system_message(&drain(&mut gm), sm_ids::INVALID_TARGET));
 }
 
-/// `//setreputation` clamps to `MaxReputation` and reports old and new.
 #[test]
 fn setreputation_clamps_and_reports_old_and_new() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -117,8 +97,6 @@ fn setreputation_clamps_and_reports_old_and_new() {
     )),);
 }
 
-/// `//settitle` keeps spaces (`substring(15)`) and is silent without a player
-/// target.
 #[test]
 fn settitle_keeps_spaces_and_is_silent_without_target() {
     let (mut world, _db, mut gm, mut pl) = gm_and_player();
@@ -131,7 +109,6 @@ fn settitle_keeps_spaces_and_is_silent_without_target() {
     assert!(texts(&drain(&mut pl)).contains(&"Your title has been changed by a GM".to_string()));
 }
 
-/// `//setnoble` cycles none → Noble → Exalted → none on the target.
 #[test]
 fn setnoble_cycles_through_the_three_levels() {
     let (mut world, _db, mut gm, mut pl) = gm_and_player();
@@ -151,7 +128,6 @@ fn setnoble_cycles_through_the_three_levels() {
     );
 }
 
-/// `//set_hp` needs a creature target (no self fallback).
 #[test]
 fn set_hp_needs_a_target() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -162,10 +138,6 @@ fn set_hp_needs_a_target() {
     assert_eq!(texts(&drain(&mut gm)), vec!["Usage: //set_hp 1000"]);
 }
 
-// --- character windows --------------------------------------------------------
-
-/// `//show_characters` without a page is the usage line; with one it is the
-/// roster.
 #[test]
 fn show_characters_needs_a_page() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -178,7 +150,6 @@ fn show_characters_needs_a_page() {
     assert!(html.contains("admin_character_info P7002"), "{html}");
 }
 
-/// `//partyinfo` on a partyless player says so.
 #[test]
 fn partyinfo_reports_a_partyless_player() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -188,10 +159,6 @@ fn partyinfo_reports_a_partyless_player() {
     assert_eq!(texts(&drain(&mut gm)), vec!["P7002 is not in a party."]);
 }
 
-// --- AdminAdmin ----------------------------------------------------------------
-
-/// **J, fixed:** `//diet off` turns diet off (Java's second `nextToken` threw
-/// and toggled it on).
 #[test]
 fn diet_off_turns_it_off() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -203,7 +170,6 @@ fn diet_off_turns_it_off() {
     assert!(diet(&world), "bare toggles");
 }
 
-/// `//tradeoff` with no argument toggles; another word changes nothing.
 #[test]
 fn tradeoff_toggles_bare_and_ignores_other_words() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -215,10 +181,6 @@ fn tradeoff_toggles_bare_and_ignores_other_words() {
     commons::assert_empty!(texts(&drain(&mut gm)));
 }
 
-// --- AdminPunishment -----------------------------------------------------------
-
-/// `//jail <name>` re-enters `punishment_add` with Java's reason and reply;
-/// `//unjail` lifts it.
 #[test]
 fn jail_shortcut_goes_through_punishment_add() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -240,7 +202,6 @@ fn jail_shortcut_goes_through_punishment_add() {
     ));
 }
 
-/// The port-only aliases are gone: `//ban` is not a command.
 #[test]
 fn ban_alias_is_not_a_command() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -252,9 +213,6 @@ fn ban_alias_is_not_a_command() {
     ));
 }
 
-// --- AdminLogin / AdminPetition ------------------------------------------------
-
-/// **J, fixed:** `//server_list_age` stores the age, not the list type.
 #[test]
 fn server_list_age_sets_the_age_not_the_type() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -265,9 +223,6 @@ fn server_list_age_sets_the_age_not_the_type() {
     assert!(texts(&drain(&mut gm)).contains(&"Server Age changed to 18".to_string()));
 }
 
-/// **J, fixed:** `//force_peti` submits the text after the command (Java's
-/// `substring(15)` kept "i "). `submitPetition` makes no pending test: a
-/// second forced petition opens.
 #[test]
 fn force_peti_submits_the_text_after_the_command() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -282,13 +237,9 @@ fn force_peti_submits_the_text_after_the_command() {
         .map(|p| (p.content.as_str(), p.petitioner, p.responder))
         .collect();
     filed.sort_unstable();
-    // `submitPetition` makes no pending test, so the second is filed as well;
-    // the GM is busy with the first.
     assert_eq!(filed, [("again", PL, None), ("need help", PL, Some(GM))]);
 }
 
-/// Accepting a petition that already has a responder but is not in process
-/// is "not under consultation" (Java's order), not "being processed".
 #[test]
 fn accept_petition_with_a_responder_is_not_under_consultation() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -305,9 +256,6 @@ fn accept_petition_with_a_responder_is_not_under_consultation() {
     ));
 }
 
-// --- AdminTargetSay / AdminMessages --------------------------------------------
-
-/// `//targetsay` on an NPC speaks on `NPC_GENERAL` (22) with the text as typed.
 #[test]
 fn targetsay_npc_uses_npc_general() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -323,7 +271,6 @@ fn targetsay_npc_uses_npc_general() {
     assert_eq!(text, "hello  there");
 }
 
-/// `//msgx` needs at least one parameter.
 #[test]
 fn msgx_needs_a_parameter() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -334,9 +281,6 @@ fn msgx_needs_a_parameter() {
     assert!(has_system_message(&pkts, 1983));
 }
 
-// --- AdminKick / AdminMenu -----------------------------------------------------
-
-/// `//kick_menu` reports a name that is not online.
 #[test]
 fn kick_menu_reports_a_missing_player() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -346,10 +290,6 @@ fn kick_menu_reports_a_missing_player() {
     );
 }
 
-// --- AdminSkill / speeds -------------------------------------------------------
-
-/// `//setskill` is `addSkill(skill)` without a store: the save writes no row
-/// for a new skill, and the earlier level for a raised one.
 #[test]
 fn setskill_is_session_only() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -371,8 +311,6 @@ fn setskill_is_session_only() {
     );
 }
 
-/// `//setclass` removes every skill and re-runs `rewardSkills`: a skill the
-/// new class does not grant is gone.
 #[test]
 fn setclass_clears_the_learned_skills() {
     let (mut world, ..) = quest_test_world();
@@ -389,8 +327,6 @@ fn setclass_clears_the_learned_skills() {
     assert!(!world.comp::<SkillBook>(GM).0.contains_key(&90_003));
 }
 
-/// A fixed value skips the finalizer's `validateValue`: a player's run speed
-/// fixed above `MaxRunSpeed` stays there.
 #[test]
 fn a_fixed_speed_is_not_clamped() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -400,8 +336,6 @@ fn a_fixed_speed_is_not_clamped() {
     assert_eq!(world.comp::<Speeds>(PL).run_spd, cap + 200.0);
 }
 
-/// `//gmspeed N` fixes every speed stat at the template base x N, on a player
-/// or an NPC; a later recompute (a buff landing) keeps it, and 0 lifts it.
 #[test]
 fn gmspeed_fixes_the_template_speed() {
     const MOB: i32 = 90_601;
@@ -429,10 +363,6 @@ fn gmspeed_fixes_the_template_speed() {
     assert_eq!(run(&world), base);
 }
 
-// --- What a snooper hears ------------------------------------------------------
-
-/// `CreatureSay.runImpl` mirrors an announcement to whoever snoops a
-/// receiver.
 #[test]
 fn an_announcement_reaches_the_snooper() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -454,9 +384,6 @@ fn an_announcement_reaches_the_snooper() {
     assert_eq!(says, 2, "the GM's own line and the mirrored copy");
 }
 
-/// An NPC's `CreatureSay` line (Kratei's Cube, `PolymorphingOnAttack`, …) is
-/// a `SAY2` with the NPC's name, the `NpcString` and its parameters, and a
-/// snooped receiver mirrors it.
 #[test]
 fn an_npc_creature_say_reaches_the_snooper() {
     const NPC: i32 = 870_100;
@@ -492,9 +419,6 @@ fn an_npc_creature_say_reaches_the_snooper() {
     assert_eq!(snoops, 1, "mirrored for the snooped player");
 }
 
-// --- IP bans, the AI cell ------------------------------------------------------
-
-/// A gameserver host may not be banned by IP.
 #[test]
 fn punishment_add_refuses_the_gameservers_address() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -508,7 +432,6 @@ fn punishment_add_refuses_the_gameservers_address() {
     );
 }
 
-/// `//character_info` on the GM's target, the `AI:` cell of `charinfo.htm`.
 fn charinfo_ai(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
     gm_cmd(world, "character_info");
     let info = drain(rx)
@@ -523,10 +446,6 @@ fn charinfo_ai(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> S
         .to_string()
 }
 
-/// A player's AI is never `ACTIVE` in Java: it starts `IDLE` and
-/// `PlayerAI.onIntentionActive` is `setIntention(IDLE)`. A standing player
-/// doing nothing reads `IDLE`, a seated one `REST`, and standing up goes
-/// back to `IDLE`.
 #[test]
 fn charinfo_shows_an_idle_player_as_idle() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -541,8 +460,6 @@ fn charinfo_shows_an_idle_player_as_idle() {
     assert_eq!(charinfo_ai(&mut world, &mut gm), "IDLE");
 }
 
-/// A message id the packet cannot carry is the usage line, not another
-/// message.
 #[test]
 fn msg_refuses_an_id_that_does_not_fit() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -555,7 +472,6 @@ fn msg_refuses_an_id_that_does_not_fit() {
     }
 }
 
-/// The largest numbers stop at the limits instead of turning over.
 #[test]
 fn extreme_points_and_exp_stop_at_the_limits() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -565,7 +481,6 @@ fn extreme_points_and_exp_stop_at_the_limits() {
     let most = world.cfg.premium.pc_cafe_max_points;
     assert_eq!(player(&world, PL).pccafe_points, most);
 
-    // One level to gain: exp stops one short of the next.
     world.data.experience = data::ExperienceData::from_table(vec![0, 0, 5000, 10_000], 2).into();
     world.player_mut(PL).exp = 1;
     gm_cmd(&mut world, &format!("add_exp_sp {} 0", i64::MAX));

@@ -1,5 +1,3 @@
-//! Items: giving, wearing and counting them.
-
 use super::*;
 use commons::number::ToNumber;
 use data::item_data::kinds::{ActionType, CrystalType, EtcItemType, ItemHandler, ItemKind};
@@ -10,10 +8,6 @@ use data::model::components::commerce::GroundItem;
 use data::model::inventory::ItemAppearance;
 use std::collections::BTreeMap;
 
-/// One `items` row as the DB hands it back, with the eight fields no fixture
-/// varies already set: no enchant, no augment, no mana timer, no custom types.
-/// `loc`/`loc_data` are the storage location ("INVENTORY", "PAPERDOLL", "MAIL",
-/// …) and its slot.
 pub(crate) fn item_row_at(
     object_id: i32,
     item_id: i32,
@@ -42,8 +36,6 @@ pub(crate) fn item_row_at(
     }
 }
 
-/// [`item_row_at`] worn in a paperdoll slot named by its raw index, for the
-/// fixtures that spell the slot as a number rather than a [`PaperdollSlot`].
 pub(crate) fn paperdoll_row(
     object_id: i32,
     item_id: i32,
@@ -52,10 +44,6 @@ pub(crate) fn paperdoll_row(
     item_row_at(object_id, item_id, 1, "PAPERDOLL", slot)
 }
 
-/// An `Inventory` written back out as `items` rows — what a `CharData` carries,
-/// so a test can build a bag through the real add/equip logic and then load a
-/// character from it. Worn items land in "PAPERDOLL" at their slot, the rest in
-/// "INVENTORY".
 pub(crate) fn inventory_rows(inv: &Inventory) -> Vec<data::model::char_data::ItemRow> {
     inv.items()
         .iter()
@@ -76,7 +64,6 @@ pub(crate) fn inventory_rows(inv: &Inventory) -> Vec<data::model::char_data::Ite
         .collect()
 }
 
-/// [`item_row_at`] worn in a paperdoll slot — what most fixtures want.
 pub(crate) fn item_row(
     object_id: i32,
     item_id: i32,
@@ -99,13 +86,10 @@ pub(crate) fn inv_count(world: &World, item_id: i32) -> i64 {
     bag.map_or(0, |i| i.count_of(item_id))
 }
 
-/// The Adena (57) template — stackable Etc, type1/type2 as the dist item data
-/// has them — so inventory code can stack it.
 pub(crate) fn insert_adena_template(world: &mut World) {
     insert_etc_item(world, 57, "Adena");
 }
 
-/// A stackable Etc item that is no quest item.
 pub(crate) fn insert_etc_item(world: &mut World, item_id: i32, name: &str) {
     world
         .data
@@ -127,8 +111,6 @@ pub(crate) fn adena_of(world: &World, oid: i32) -> i64 {
     world.bag(oid).adena()
 }
 
-/// `oid`'s first inventory row holding `item_id`, for the tests that want a
-/// field other than the object id — or that assert the row is gone.
 pub(crate) fn inv_item(
     world: &World,
     oid: i32,
@@ -142,9 +124,6 @@ pub(crate) fn inv_item(
         .find(|it| it.item_id == item_id)
 }
 
-/// The object id of `oid`'s first `item_id` — the handle item packets are
-/// addressed by. Panics when it is absent: a test reaching for the id has
-/// already put the item there.
 pub(crate) fn item_oid(world: &World, oid: i32, item_id: i32) -> i32 {
     inv_item(world, oid, item_id)
         .unwrap_or_else(|| panic!("{oid} has no item {item_id} to take an object id from"))
@@ -161,7 +140,6 @@ pub(crate) fn count_of_item(world: &World, oid: i32, item_id: i32) -> i64 {
         .sum()
 }
 
-/// Register extra quest-item templates on top of `quest_test_world`.
 pub(crate) fn add_quest_items(world: &mut World, ids: &[(i32, &str, bool)]) {
     for &(item_id, name, is_quest_item) in ids {
         world
@@ -181,8 +159,6 @@ pub(crate) fn add_quest_items(world: &mut World, ids: &[(i32, &str, bool)]) {
     }
 }
 
-/// Register a stackable shot item with a specific `ItemHandler` (e.g. a fishing
-/// shot) and a `default_action`.
 pub(crate) fn add_shot_item(
     world: &mut World,
     item_id: i32,
@@ -208,8 +184,6 @@ pub(crate) fn add_shot_item(
         });
 }
 
-/// The enchant level of the item with `item_oid` in `owner`'s bag. `None` when
-/// they carry no such item — which is distinct from carrying it at +0.
 pub(crate) fn enchant_level(world: &World, owner: i32, item_oid: i32) -> Option<i32> {
     world
         .objects
@@ -222,7 +196,6 @@ pub(crate) fn item_count(world: &World, player: i32, item_id: i32) -> i64 {
     world.bag(player).count_of(item_id)
 }
 
-/// A `<set name="handler">` shot item template (soulshot/spiritshot).
 pub(crate) fn shot_template(
     item_id: i32,
     grade: data::item_data::kinds::CrystalType,
@@ -249,7 +222,6 @@ pub(crate) fn shot_template(
     }
 }
 
-/// A graded weapon template that consumes `ss`/`sps` shots per charge.
 pub(crate) fn shot_weapon(
     world: &mut World,
     item_id: i32,
@@ -276,7 +248,6 @@ pub(crate) fn shot_weapon(
         .set_weapon_shots_for_test(item_id, ss, sps);
 }
 
-/// Equip a freshly granted item and return its object id.
 pub(crate) fn grant_and_equip(
     world: &mut World,
     player_oid: i32,
@@ -288,10 +259,8 @@ pub(crate) fn grant_and_equip(
     oid
 }
 
-/// Wednesday 2026-01-07, 12:00 UTC — deliberately outside the Mon/Tue
-/// 20:00–24:00 half-price window, so a fee assertion means the same thing
-/// whenever the suite runs. `the_monday_tuesday_evening_window_halves_the_fee`
-/// covers the discounted side by calling `is_half_price_window` directly.
+/// Wednesday 12:00 UTC, outside the Mon/Tue 20:00-24:00 half-price window, so
+/// fee assertions do not depend on when the suite runs.
 pub(crate) const FULL_PRICE_CLOCK: i64 = 1_767_787_200_000;
 
 pub(crate) fn ground_item_count(world: &World) -> usize {
@@ -302,7 +271,6 @@ pub(crate) fn ground_item_count(world: &World) -> usize {
         .sum()
 }
 
-/// A player on client 1 with these `(item, count)`s of the dist in the bag.
 pub(crate) fn carrying(
     player: i32,
     items: &[(i32, i64)],
@@ -317,7 +285,6 @@ pub(crate) fn carrying(
     (world, rx)
 }
 
-/// The stacks of `item_id` lying on the ground.
 pub(crate) fn ground_items_of(world: &World, item_id: i32) -> Vec<&GroundItem> {
     let lying = world.ground_item_regions.values().flatten();
     lying
@@ -326,7 +293,6 @@ pub(crate) fn ground_items_of(world: &World, item_id: i32) -> Vec<&GroundItem> {
         .collect()
 }
 
-/// A double click on the item.
 pub(crate) fn use_item(world: &mut World, object_id: i32) {
     items::handle_use_item(world, 1, &use_item_body(object_id));
 }
@@ -392,7 +358,6 @@ pub(crate) fn gear(item_id: i32, kind: ItemKind, body_part: i64) -> ItemTemplate
     }
 }
 
-/// A stackable item that casts `skill_id` on its user and is spent by it.
 pub(crate) fn spent_skill_item(item_id: i32, skill_id: i32) -> ItemTemplate {
     let mut t = ItemTemplate::default();
     t.item_id = item_id;
@@ -400,21 +365,17 @@ pub(crate) fn spent_skill_item(item_id: i32, skill_id: i32) -> ItemTemplate {
     t.is_stackable = true;
     t.handler = data::item_data::kinds::ItemHandler::ItemSkills;
     t.item_skills = vec![(skill_id, 1)];
-    // `default_action = SKILL_REDUCE` + `immediate_effect`, as the dist's
-    // potions: what makes the handler consume one.
     t.default_action = data::item_data::kinds::ActionType::SkillReduce;
     t.immediate_effect = true;
     t
 }
 
-/// Registers a [`spent_skill_item`] and an empty skill for it to cast.
 pub(crate) fn insert_skill_item(world: &mut World, item_id: i32, skill_id: i32) {
     let item = spent_skill_item(item_id, skill_id);
     world.data.item_data.insert_for_test(item);
     stub_skill(world, skill_id, 1);
 }
 
-/// A pile of `item_id` a player dropped, lying at `(x, y, z)`; its object id.
 pub(crate) fn drop_on_ground(
     world: &mut World,
     item_id: i32,

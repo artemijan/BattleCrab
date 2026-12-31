@@ -1,14 +1,3 @@
-//! Client session lifecycle as a **type-state machine** (plan §3.1).
-//!
-//! `Session<S>` is the game-thread's view of one connected client; the state
-//! parameter `S` decides which methods exist, so out-of-state actions are
-//! compile errors. Transitions consume `self`. The storage/dispatch boundary
-//! wraps the typed sessions in [`ClientSession`], whose variant is the runtime
-//! tag matched during packet dispatch (Java's per-`ConnectionState` gating).
-//!
-//! G2 introduces `Connecting` and `Authenticated`; `InLobby`/`Entering`/`InGame`
-//! arrive in G3/G4.
-
 use std::cell::RefCell;
 use std::net::SocketAddr;
 
@@ -18,35 +7,24 @@ use data::model::char_data::CharData;
 use network::OutboundTx;
 use network::loginlink::SessionKey;
 
-/// Common per-connection data, present in every state.
 pub struct Connection {
     pub client_id: u32,
     pub out: OutboundTx,
     pub addr: SocketAddr,
-    /// Java `GameClient._floodProtectors`. Lives on the connection, not on the
-    /// player: it must **survive every state transition**, or a client could
-    /// clear its flood budget by bouncing to character select and back — which
-    /// is exactly the `CharacterSelect` protector's own flood surface.
+    /// Lives on the connection so that bouncing to character select cannot
+    /// clear the flood budget.
     pub flood: FloodProtectors,
-    /// Which unrecognised opcodes / bypasses this connection has already been
-    /// logged for. On the connection for the same reason `flood` is: the cap
-    /// must survive a bounce to character select and back, or it is not a cap.
+    /// On the connection, like `flood`, so that the cap survives a bounce to
+    /// character select.
     pub probes: ProbeLog,
 }
 
-/// A connection in the state `S` of its lifecycle.
 pub struct Session<S> {
     pub conn: Connection,
     pub state: S,
 }
 
 impl<S> Session<S> {
-    /// Queue a serialized packet body for this client (the connection task
-    /// encrypts + frames it). Silently dropped if the connection is gone.
-    ///
-    /// Takes `impl Into<Bytes>` so a freshly built `Vec<u8>` still works
-    /// unchanged, while a broadcast can build the packet once and hand every
-    /// recipient a cheap `Bytes` clone.
     pub fn send(&self, body: impl Into<bytes::Bytes>) {
         let body = body.into();
         tracing::trace!(
@@ -64,51 +42,40 @@ impl<S> Session<S> {
     }
 }
 
-/// State: just connected (post-`ProtocolVersion`); no account yet.
 pub struct Connecting;
 
-/// State: `AuthLogin` session key validated; character list not yet loaded.
 pub struct Authenticated {
     pub account: String,
     pub session_key: SessionKey,
 }
 
-/// State: character-selection screen — the character list is loaded and the
-/// player may create/delete/restore/select (Java `AUTHENTICATED`).
 pub struct InLobby {
     pub account: String,
     pub session_key: SessionKey,
-    /// The characters as last sent in `CharSelectionInfo`; slot = list index.
-    /// For the list only: a character enters the world from the row read back
-    /// at its select, never from this copy, which later saves leave behind.
+    /// Slot = list index. For the list only: a character enters the world from
+    /// the row read back at its select, never from this copy, which later saves
+    /// leave behind.
     pub chars: Vec<CharData>,
-    /// The `activeId` the next `CharSelectionInfo` carries: 0 after a
-    /// delete or restore (Java passes it), -1 (the most recently played
-    /// character) otherwise.
+    /// -1 means the most recently played character; 0 is sent after a delete or
+    /// restore.
     pub next_active_id: i32,
-    /// The `CharacterSelect` waiting for its character's row.
     pub pending_select: Option<PendingSelect>,
-    /// The last `PendingSelect::request` handed out.
     pub select_requests: u32,
 }
 
-/// A `CharacterSelect` between the packet and the database's answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct PendingSelect {
-    /// Repeated by the answer: one to a select since dropped is not taken for
-    /// the current one's.
+    /// Repeated by the answer, so that the answer to a dropped select is not
+    /// taken for the current one's.
     pub request: u32,
     /// By object id: a list reloaded meanwhile may have moved the slots.
     pub char_id: i32,
-    /// Items were stored for the character after it was asked for
-    /// (`items::delivery`): the answer may lack them, so it is asked for again.
+    /// Items were stored for the character after it was asked for, so the
+    /// answer may lack them and it is asked for again.
     pub outdated: bool,
 }
 
 impl Session<Connecting> {
-    /// `impl Into<OutboundTx>` so tests can pass a bare channel sender (the
-    /// `#[cfg(test)]` `From` impl wraps it without a drop policy); production
-    /// passes the connection task's policy-carrying `OutboundTx` through.
     pub fn new(client_id: u32, out: impl Into<OutboundTx>, addr: SocketAddr) -> Self {
         Self {
             conn: Connection {
@@ -122,7 +89,6 @@ impl Session<Connecting> {
         }
     }
 
-    /// `PlayerAuthResponse` authed → move to the character-selection lifecycle.
     #[must_use]
     pub fn into_authenticated(
         self,
@@ -145,7 +111,6 @@ impl Session<Authenticated> {
         &self.state.account
     }
 
-    /// Character list loaded → move to the selection screen.
     #[must_use]
     pub fn into_lobby(self, chars: Vec<CharData>) -> Session<InLobby> {
         Session {
@@ -168,13 +133,11 @@ impl Session<InLobby> {
         &self.state.account
     }
 
-    /// `getSessionId().playOkID1` — the session id sent in `CharSelectionInfo`.
     #[must_use]
     pub fn play_ok1(&self) -> i32 {
         self.state.session_key.play_ok1
     }
 
-    /// The character at a client-supplied slot (list index).
     #[must_use]
     pub fn char_at(&self, slot: i32) -> Option<&CharData> {
         usize::try_from(slot)
@@ -182,17 +145,12 @@ impl Session<InLobby> {
             .and_then(|i| self.state.chars.get(i))
     }
 
-    /// Replace the cached character list after a reload.
     pub fn set_chars(&mut self, chars: Vec<CharData>) {
         self.state.chars = chars;
     }
 
-    /// `CharacterSelect`: a character is chosen and its `Player` built; move to
-    /// the loading screen (Java `ConnectionState.ENTERING`).
     #[must_use]
     pub fn into_entering(self, player: data::model::PlayerData) -> Session<Entering> {
-        // Java `Player.restore` reads the account's *other* characters into
-        // `_chars` — the freight's "send to" list. The lobby already holds them.
         let selected = player.player.object_id;
         let account_chars = self
             .state
@@ -213,35 +171,21 @@ impl Session<InLobby> {
     }
 }
 
-/// State: character selected, entering the world (Java `ENTERING`). Holds the
-/// built `Player` (as its full component bundle — the player is outside the
-/// ECS world until `EnterWorld` spawns it into the `World` registry).
 pub struct Entering {
     pub account: String,
     pub session_key: SessionKey,
     pub player: data::model::PlayerData,
-    /// The account's *other* characters (id, name) — Java `Player._chars`,
-    /// the freight "send to" list.
     pub account_chars: Vec<(i32, String)>,
 }
 
-/// State: in the world. The `Player` lives in the `World` object registry; this
-/// links to it by id (plan §3.1).
 pub struct InGame {
     pub account: String,
     pub session_key: SessionKey,
     pub player_object_id: i32,
-    /// The account's other characters (id, name) — Java `Player.getAccountChars()`,
-    /// which the freight send validates its recipient against.
     pub account_chars: Vec<(i32, String)>,
-    /// Java `Player._adminConfirmCmd` + `PlayerAction.ADMIN_COMMAND`: the full
-    /// admin command awaiting a `ConfirmDlg` "yes" (`None` = no pending
-    /// confirm). Consumed by the `DlgAnswer` reply.
     pub pending_admin_confirm: Option<String>,
-    /// Java `Player._htmlActionCaches`: the actions of the html pages sent to
-    /// this player (`network::html_actions`). In a `RefCell` because pages are
-    /// recorded as they are sent, through the `&World` send path; boxed so
-    /// the `InGame` variant stays small (`client_session_stays_small`).
+    /// In a `RefCell` because pages are recorded through the `&World` send
+    /// path; boxed to keep the `InGame` variant small.
     pub html_actions: std::cell::RefCell<Box<network::html_actions::HtmlActionCache>>,
 }
 
@@ -259,7 +203,6 @@ impl Session<Entering> {
         &self.state.player
     }
 
-    /// `EnterWorld`: hand the `Player` to the world and move to `InGame`.
     #[must_use]
     pub fn into_ingame(self) -> (Session<InGame>, data::model::PlayerData) {
         let object_id = self.state.player.player.object_id;
@@ -286,26 +229,18 @@ impl Session<InGame> {
         self.state.player_object_id
     }
 
-    /// Java `Player.getAccountChars()` — the account's other characters.
     pub fn account_chars(&self) -> &[(i32, String)] {
         &self.state.account_chars
     }
 
-    /// Java `Player.setAdminConfirmCmd` — stash a command awaiting confirm.
     pub fn set_admin_confirm(&mut self, command: String) {
         self.state.pending_admin_confirm = Some(command);
     }
 
-    /// Take the pending confirm command (clears it), like Java
-    /// `removeAction(ADMIN_COMMAND)` + `getAdminConfirmCmd()`.
     pub fn take_admin_confirm(&mut self) -> Option<String> {
         self.state.pending_admin_confirm.take()
     }
 
-    /// `RequestRestart`: back to the character-selection lifecycle (Java
-    /// `client.setConnectionState(ConnectionState.AUTHENTICATED)`); the
-    /// character list is re-loaded through the normal `Authenticated → InLobby`
-    /// path, same as after login.
     pub fn into_authenticated(self) -> Session<Authenticated> {
         Session {
             conn: self.conn,
@@ -317,14 +252,8 @@ impl Session<InGame> {
     }
 }
 
-/// Runtime-tagged wrapper stored in the client registry.
-///
-/// `Entering` is boxed because it is by far the largest state (it carries the
-/// whole loaded character bundle) *and* by far the shortest-lived: a client is
-/// `Entering` only between the enter-world request and the spawn, then spends
-/// the rest of the session `InGame`. Unboxed, every entry in
-/// `World::clients` — one per connected client, overwhelmingly `InGame` — paid
-/// the `Entering` size. The box moves that cost to one allocation per login.
+/// `Entering` is boxed: it is far the largest state, and every entry of the
+/// client table would pay its size.
 pub enum ClientSession {
     Connecting(Session<Connecting>),
     Authenticated(Session<Authenticated>),
@@ -333,7 +262,6 @@ pub enum ClientSession {
     InGame(Session<InGame>),
 }
 
-/// Does the same with the typed session whatever state it is in.
 macro_rules! in_any_state {
     ($client:expr, $session:ident => $act:expr) => {
         match $client {
@@ -363,28 +291,18 @@ impl ClientSession {
         self.conn().addr
     }
 
-    /// The connection's outbound handle, which also carries its traffic
-    /// counters.
     pub fn out(&self) -> &OutboundTx {
         &self.conn().out
     }
 
-    /// The connection's flood protectors (Java `GameClient.getFloodProtectors`),
-    /// available in every state — `CharacterSelect` is rate-limited from the
-    /// lobby, long before a player exists.
     pub fn flood_mut(&mut self) -> &mut FloodProtectors {
         &mut self.conn_mut().flood
     }
 
-    /// The connection's unknown-input log (see
-    /// `game_loop::client::probes`), available in every state — an
-    /// unrecognised opcode can arrive before a player exists, and does.
     pub fn probes_mut(&mut self) -> &mut ProbeLog {
         &mut self.conn_mut().probes
     }
 
-    /// The player's html action registry (Java `Player._htmlActionCaches`);
-    /// `None` before the player is in the world.
     pub fn html_actions(
         &self,
     ) -> Option<&std::cell::RefCell<Box<network::html_actions::HtmlActionCache>>> {
@@ -394,7 +312,6 @@ impl ClientSession {
         }
     }
 
-    /// Java `GameClient.getAccountName()` — `None` before authentication.
     pub fn account(&self) -> Option<&str> {
         match self {
             ClientSession::Connecting(_) => None,
@@ -405,41 +322,20 @@ impl ClientSession {
         }
     }
 
-    /// Queue a packet regardless of state.
     pub fn send(&self, body: impl Into<bytes::Bytes>) {
         let body = body.into();
         in_any_state!(self, s => s.send(body));
     }
 
-    /// A clone of this client's outbound queue, for the rare job that has to
-    /// keep talking to one client from a worker thread (`//geosaveall`). The
-    /// queue is unbounded and its receiver lives in the connection task, so a
-    /// disconnect just drops the sends.
     pub fn outbound(&self) -> OutboundTx {
         self.out().clone()
     }
 }
 
-/// The connected-client table: `client id → session`, plus the reverse
-/// `player object id → client id` index for in-game sessions.
-///
-/// Java reaches a player's `GameClient` through the `Player` object itself, so
-/// "which connection drives this object id?" is a field read there. The port
-/// keys sessions by network id, and answering the same question used to mean a
-/// linear scan of every connected client — on a path that ~340 call sites take
-/// (`helpers::send_to_player`, `send_sm_to_player`, `broadcast_including_self`,
-/// every scheduled task that resolves a target by object id).
-///
-/// The index is maintained **here** rather than at the two dozen
-/// `clients.insert`/`clients.remove` sites, because an index kept by hand at
-/// call sites fails open: a missed site does not fail to compile, it silently
-/// sends packets to nobody. Mutation only happens through [`insert`](Self::insert)
-/// and [`remove`](Self::remove), so the two maps cannot drift.
+/// The player-id index is maintained only by `insert` and `remove`, so the two
+/// maps cannot drift.
 #[derive(Default)]
 pub struct ClientTable {
-    // FxHash, not SipHash: both keys are internal ids (never
-    // attacker-chosen), and `by_player` is probed once per broadcast
-    // recipient — the hasher is the hot part of that lookup.
     by_client: rustc_hash::FxHashMap<u32, ClientSession>,
     by_player: rustc_hash::FxHashMap<i32, u32>,
 }
@@ -450,8 +346,6 @@ impl ClientTable {
         Self::default()
     }
 
-    /// The player object id an in-game session drives; `None` for every other
-    /// state (no player is attached yet).
     fn player_of(session: &ClientSession) -> Option<i32> {
         match session {
             ClientSession::InGame(s) => Some(s.player_object_id()),
@@ -459,18 +353,11 @@ impl ClientTable {
         }
     }
 
-    /// The client id driving `player_object_id` in O(1) — Java
-    /// `Player.getClient()`. `None` once that player has disconnected.
     #[must_use]
     pub fn client_of_player(&self, player_object_id: i32) -> Option<u32> {
         self.by_player.get(&player_object_id).copied()
     }
 
-    /// The session driving `player_object_id` — [`client_of_player`] followed
-    /// by [`get`], which is what every "send to this player" site wants.
-    ///
-    /// [`client_of_player`]: Self::client_of_player
-    /// [`get`]: Self::get
     #[must_use]
     pub fn session_of_player(&self, player_object_id: i32) -> Option<&ClientSession> {
         self.client_of_player(player_object_id)
@@ -480,9 +367,6 @@ impl ClientTable {
     pub fn insert(&mut self, client_id: u32, session: ClientSession) -> Option<ClientSession> {
         let new_player = Self::player_of(&session);
         let previous = self.by_client.insert(client_id, session);
-        // Drop the outgoing session's reverse entry before adding the new one,
-        // so a state transition on the same connection (Entering → InGame) or
-        // a session swap can't strand a stale mapping.
         if let Some(old_player) = previous.as_ref().and_then(Self::player_of)
             && Some(old_player) != new_player
         {
@@ -502,10 +386,8 @@ impl ClientTable {
         removed
     }
 
-    /// Drop `player`'s reverse entry, but only while it still points at
-    /// `client_id`. A relog can register the new connection before the old one
-    /// is torn down; without this guard, cleaning up the dead session would
-    /// delete the live client's mapping and leave the player unreachable.
+    /// Drops the reverse entry only while it still points at `client_id`: a
+    /// relog can register the new connection before the old one is torn down.
     fn unindex(&mut self, player: i32, client_id: u32) {
         if self.by_player.get(&player) == Some(&client_id) {
             self.by_player.remove(&player);
@@ -517,9 +399,8 @@ impl ClientTable {
         self.by_client.get(client_id)
     }
 
-    /// Mutable access to a session's own state (the pending admin confirm).
-    /// Callers must not change which player the session drives — that is a
-    /// state transition, which goes through `remove` + `insert`.
+    /// Callers must not change which player the session drives; that goes
+    /// through `remove` and `insert`.
     pub fn get_mut(&mut self, client_id: &u32) -> Option<&mut ClientSession> {
         self.by_client.get_mut(client_id)
     }
@@ -534,7 +415,6 @@ impl ClientTable {
         self.by_client.values()
     }
 
-    /// [`Self::get_mut`] for every session, with the same restriction.
     pub fn values_mut(&mut self) -> std::collections::hash_map::ValuesMut<'_, u32, ClientSession> {
         self.by_client.values_mut()
     }
@@ -600,8 +480,6 @@ mod client_table_tests {
         ClientSession::Connecting(Session::new(client_id, out, "127.0.0.1:0".parse().unwrap()))
     }
 
-    /// The reverse index tracks in-game sessions and only in-game sessions —
-    /// a connection that has not reached `InGame` drives no player yet.
     #[test]
     fn indexes_in_game_sessions_and_clears_on_remove() {
         let mut t = ClientTable::new();
@@ -620,8 +498,6 @@ mod client_table_tests {
         assert!(t.get(&1).is_none());
     }
 
-    /// A state transition on the same connection replaces the entry rather
-    /// than stranding the old player id.
     #[test]
     fn a_transition_on_one_connection_moves_the_index() {
         let mut t = ClientTable::new();
@@ -629,23 +505,18 @@ mod client_table_tests {
         assert_eq!(t.client_of_player(100), None);
         t.insert(7, in_game(7, 100));
         assert_eq!(t.client_of_player(100), Some(7));
-        // Back out of the world: the player id must not survive.
         t.insert(7, connecting(7));
         assert_eq!(t.client_of_player(100), None);
     }
 
-    /// The relog race: the new connection registers before the dead one is
-    /// torn down. Cleaning up the *old* client must not delete the *live*
-    /// client's mapping, or the player becomes unreachable for the rest of
-    /// their session.
     #[test]
     fn tearing_down_a_replaced_connection_keeps_the_live_mapping() {
         let mut t = ClientTable::new();
-        t.insert(1, in_game(1, 100)); // original connection
-        t.insert(2, in_game(2, 100)); // relog, same character
+        t.insert(1, in_game(1, 100));
+        t.insert(2, in_game(2, 100));
         assert_eq!(t.client_of_player(100), Some(2));
 
-        t.remove(&1); // the old connection finally drops
+        t.remove(&1);
         assert_eq!(
             t.client_of_player(100),
             Some(2),
@@ -661,13 +532,6 @@ mod client_table_tests {
 mod size_guards {
     use super::*;
 
-    /// `World::clients` holds one [`ClientSession`] per connected client, and
-    /// an enum is as big as its largest variant — so every entry used to be
-    /// sized for `Entering` (3496 B) even though almost all of them are
-    /// `InGame` (408 B). Boxing `Entering` brought the whole enum to 408 B.
-    ///
-    /// The bound is deliberately loose: it is here to catch a *new* unboxed
-    /// bundle-sized field, not to pin the exact layout.
     #[test]
     fn client_session_stays_small() {
         let size = size_of::<ClientSession>();

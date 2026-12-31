@@ -1,6 +1,3 @@
-//! Phase 0: `SkillCaster.startCasting` — and `stop_casting`, where every
-//! cast-stop path funnels.
-
 use super::set_skill_reuse;
 use super::stop_channelizing;
 use super::target_state;
@@ -22,12 +19,8 @@ use data::model::skill::Skill;
 use data::model::skill::target::OperateType;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
-/// Summon Pet, the skill every pet collar casts (`SkillCaster.startCasting`'s
-/// `_skill.getId() != 2046`).
 const SUMMON_PET: i32 = 2046;
 
-/// Port of `SkillCaster.startCasting` (phase 0). Narrowing: no `MoveToPawn`
-/// cosmetic (only `ExRotation` for target facing).
 pub(crate) fn start_casting(
     world: &mut World,
     client_id: u32,
@@ -37,12 +30,8 @@ pub(crate) fn start_casting(
 ) {
     use server_packets::sm_ids;
 
-    // Java charges at the finish of the previous cast
-    // (`SkillCaster.finishSkill` → `rechargeShots`), on a landed swing and on
-    // equip, so a caster with auto-use on arrives here charged. This is the
-    // same call for the caster who does not — the first cast after a login —
-    // and a no-op for one who does. It runs ahead of the cast-time read below,
-    // so the spiritshot bonus applies to every cast.
+    // Recharged ahead of the cast-time read, so the spiritshot bonus applies to
+    // the first cast after login too.
     {
         let (physical, magic) = (
             crate::game_loop::skills::effects::shots::uses_soulshot(skill),
@@ -74,14 +63,8 @@ pub(crate) fn start_casting(
     else {
         return;
     };
-    // `calcSkillTimeFactor`'s `spiritshotHitTime`: a charged mage casts at
-    // ×1.4. The charge is the one the previous cast's finish (or the recharge
-    // above) put back.
     let spiritshot_charged = player.is_charged_shot(data::model::ShotType::Spiritshots)
         || player.is_charged_shot(data::model::ShotType::BlessedSpiritshots);
-    // `calcAtkSpdMultiplier` reads `Stat.weaponBaseValue(PHYSICAL_ATTACK_SPEED)`
-    // — the equipped weapon's speed, not the class base — so a physical skill
-    // swung with a dagger casts faster than the same skill bare-handed.
     let weapon_p_atk_spd = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&object_id)
@@ -104,41 +87,22 @@ pub(crate) fn start_casting(
     );
     let displayed_cast_time = hit_ms + cancel_ms;
 
-    // Register the reuse (skipped when trivially short, like Java's `> 10`),
-    // under the shared group id when the skill has one. The computed delay is
-    // what `MagicSkillUse` announces below.
     let reuse_delay = set_skill_reuse(world, object_id, skill);
 
-    // A new cast wipes the queue slot — Java clears `_queuedSkill` on every
-    // successful `useMagic`, and `changeIntention` drops `_nextIntention` for
-    // offensive skills.
     world.objects.remove_component::<QueuedAction>(&object_id);
 
-    // The cast takes the intention over. An offensive skill's CAST replaces
-    // ATTACK (`PlayerAI.changeIntention` forgets the interrupted action), and
-    // for any other skill `startCasting` sets IDLE on a player ("Also replace
-    // other intentions with idle"). Either way the attack loop does not come
-    // back by itself: after the cast the skill's `nextAction` or a queued
-    // order decides, and failing both the player stands idle. A
-    // `withoutAction` skill is an instant cast and leaves the intention be.
+    // The cast takes over the intention, so the attack loop does not resume by
+    // itself. A `withoutAction` skill leaves it alone.
     if !skill.without_action {
         world
             .objects
             .remove_component::<data::model::components::combat::Intent>(&object_id);
     }
 
-    // Stop movement (`clientStopMoving`) — the client freezes on its own; the
-    // broadcast pins the position for everyone else. The interrupted manual
-    // move is NOT resumed: `PlayerAI.changeIntention` does save the MOVE_TO
-    // as `_nextIntention` when a good-skill CAST comes in, but
-    // `startCasting` immediately follows with `setIntention(IDLE)`, whose
-    // `changeIntention(IDLE)` wipes `_nextIntention` ("Also replace other
-    // intentions with idle. (Mainly done for AI_INTENTION_MOVE_TO)"). An
-    // attack loop's chase leg is different: the surviving `Intent` component
-    // resumes the loop (and its chase) by itself.
+    // The interrupted manual move is not resumed; an attack's chase resumes by
+    // itself.
     position::stop_movement(world, object_id);
 
-    // Face the target (Java: `setHeading` + broadcast `ExRotation`).
     if target_oid != object_id {
         let Some((tx, ty, _, _)) = target_state(world, target_oid) else {
             return;
@@ -152,13 +116,11 @@ pub(crate) fn start_casting(
         position::turn(world, object_id, heading);
     }
 
-    // "Stop effects since we started casting (except for skills without
-    // action)" — ahead of the cast bar and the mana, as in Java.
+    // Effects are stopped before the cast bar and the mana.
     if !skill.without_action {
         crate::game_loop::skills::effects::stop_effects_on_action(world, object_id);
     }
 
-    // Initial MP consume + StatusUpdate (re-checked here in Java too).
     let mut mp_update = None;
     if skill.mp_initial_consume > 0 {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&object_id) else {
@@ -185,8 +147,6 @@ pub(crate) fn start_casting(
         crate::game_loop::party::notify_party_vitals(world, object_id);
     }
 
-    // Broadcast the cast start — unless `isNotBroadcastable()` — then the
-    // caster-only YOU_USE_S1 + cast bar.
     {
         let Some((tx, ty, tz, _)) = target_state(world, target_oid) else {
             return;
@@ -221,10 +181,6 @@ pub(crate) fn start_casting(
             );
         }
     }
-    // `if (!_skill.isHidingMessages())` — passives, A5/A6 and TG skills cast
-    // without the line.
-    // Summon Pet (2046), cast from a pet collar, reads "Summoning your pet…"
-    // instead.
     if !skill.hiding_messages {
         if skill.id == SUMMON_PET {
             helpers::send_sm_to_client(world, client_id, sm_ids::SUMMONING_YOUR_PET, &[]);
@@ -238,11 +194,8 @@ pub(crate) fn start_casting(
         server_packets::setup_gauge(object_id, 0, displayed_cast_time),
     );
 
-    // Reagent consume, after the cast bar and ahead of the fame: bad skills and
-    // pure reagents (Java `defaultAction == NONE`) pay at cast start; usable
-    // items pay in their own handler, so scrolls don't consume twice.
-    // Volcano's Magic Symbol 8876 lands here. A cast the initial MP refused
-    // above has spent nothing.
+    // Bad skills and pure reagents pay here; usable items pay in their own
+    // handler, so scrolls do not consume twice.
     if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
         let is_reagent = skill.is_bad()
             || world
@@ -276,11 +229,6 @@ pub(crate) fn start_casting(
         world, object_id, target_oid, skill, cast_seq, hit_ms, cancel_ms, cool_ms,
     );
 
-    // `SkillCaster.startCasting`'s channeling hook: the `SkillChannelizer`
-    // fixed-rate task — first fire after `channelingStart`, then every
-    // `channelingTickInterval` (the tick handler re-schedules itself while
-    // the cast lives; `stop_casting` removing `Casting` is Java's
-    // `stopChanneling`, on completion and abort alike).
     if skill.operate_type == OperateType::Channeling && skill.channeling_tick_ms > 0 {
         world.scheduler.schedule(
             world.tick + ms_to_ticks(skill.channeling_start_ms),
@@ -292,13 +240,6 @@ pub(crate) fn start_casting(
     }
 }
 
-/// The shared arm of `SkillCaster.startCasting`, player and NPC caster alike:
-/// occupy the `Casting` slot and arm the `SkillLaunch` timer `hit_ms` out.
-/// Everything caster-specific stays with the callers — the cast-time formulas
-/// differ deliberately (DEX/WIT for a player, raw `atkSpd/333` for an NPC),
-/// and the sequence counter lives on `Player` for one and `NpcAi` for the
-/// other. `trigger_item_object_id` starts 0 for both; the item-skill path
-/// stamps it right after via [`set_cast_trigger_item`].
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn begin_cast(
     world: &mut World,
@@ -334,7 +275,6 @@ pub(crate) fn begin_cast(
             cast_seq: seq,
         },
     );
-    // "Trigger any skill cast start effects." — on a creature target only.
     if !skill.start_effects.is_empty() && crate::game_loop::npc::is_creature(world, target_oid) {
         let started = Skill {
             effects: skill.start_effects.clone(),
@@ -347,25 +287,16 @@ pub(crate) fn begin_cast(
     }
 }
 
-/// Every cast-stop path funnels here — Java `SkillCaster.stopCasting`: free
-/// the casting slot, then fire whatever the cast held back (the queued skill
-/// `useMagic` replay, or `EVT_FINISH_CASTING` → the saved `MOVE_TO` / pending
-/// equip). The dead don't replay (guarded in `run_queued_action`; the slot is
-/// also cleared in `player_do_die`).
 pub(crate) fn stop_casting(world: &mut World, object_id: i32) {
     world.objects.remove_component::<Casting>(&object_id);
-    // Java `stopChanneling()` runs off the same stop path.
     stop_channelizing(world, object_id);
     run_queued_action(world, object_id, true);
     crate::game_loop::social::couple_action::on_next_action(world, object_id, true);
 }
 
-/// `startCasting`'s fame and clan reputation consumes: the skill's
-/// `famePointConsume` comes off the player's fame and its `clanRepConsume`
-/// off the clan's score, each with its "S1 … has been consumed" line. Falls
-/// through to `false` (the cast does not start) when either has run short
-/// since `checkUseConditions` looked; Java answers the fame shortfall with the
-/// clan reputation line, as written.
+/// Returns `false` (the cast does not start) when fame or clan reputation ran
+/// short since the use check; a fame shortfall is answered with the clan
+/// reputation line.
 fn pay_fame_and_clan_reputation(
     world: &mut World,
     client_id: u32,

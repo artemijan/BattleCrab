@@ -1,7 +1,3 @@
-//! Celestiel — port of `ai/areas/EnchantedValley/Celestiel`: teleports the
-//! Mother Tree Guardians' friends (faction level 2) across the Enchanted
-//! Valley.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::enums::Faction;
 

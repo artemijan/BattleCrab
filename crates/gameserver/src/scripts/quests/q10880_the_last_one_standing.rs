@@ -1,10 +1,3 @@
-//! The Last One Standing (10880) — port of
-//! `dist/game/data/scripts/quests/Q10880_TheLastOneStanding/`: ten thousand
-//! proofs from the monsters of the four new lands for Cyphona, and Ferin's
-//! certificate with the trust of one faction, once, from 104 while Lionel's
-//! fifth test is on. F176 on the start button. F237: proofs went on falling
-//! after the hunt, and the step with them.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, Holds, MinLevel},
@@ -31,7 +24,6 @@ const MIN_LEVEL: i32 = 104;
 const FP: i32 = 4500;
 const PROOF_OF_STRENGTH_NEEDED: i64 = 10000;
 
-/// Every proof is there: the certificate, and the trust of `faction`.
 fn pay(ctx: &mut QuestCtx, faction: Faction) {
     ctx.take_items(PROOF_OF_STRENGTH, -1);
     ctx.give_items(FERIN_CERTIFICATE, 1);
@@ -39,14 +31,12 @@ fn pay(ctx: &mut QuestCtx, faction: Faction) {
     ctx.exit_quest(false, true);
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34055-00.htm"),
     (Begun("Q10879_ExaltedGuideToPower"), "34055-00.htm"),
     (Holds(LIONEL_HUNTERS_LIST_PART_5.0, 1), "noItem.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (CYPHONA, Created, "34055-01.htm"),
     (CYPHONA, At(1), "34055-05.html"),

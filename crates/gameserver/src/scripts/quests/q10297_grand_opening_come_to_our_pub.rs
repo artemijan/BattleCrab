@@ -1,8 +1,3 @@
-//! Grand Opening! Come to Our Pub! (10297) — port of
-//! `dist/game/data/scripts/quests/Q10297_GrandOpeningComeToOurPub/`: a walk
-//! through the Mystic Tavern, from Settlen to each of its people, once, from
-//! 99. F176 on the start button.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, Button,
@@ -24,10 +19,8 @@ const LAILLY: i32 = 34181;
 const SCROLL_OF_ESCAPE_MYSTIC_TAVERN: i32 = 46564;
 const MIN_LEVEL: i32 = 99;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34180-05.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34180-02.htm", Show),
     ("34182-02.html", Show),
@@ -52,7 +45,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SETTLEN, Created, "34180-01.htm"),
     (SETTLEN, At(1), "34180-04.html"),

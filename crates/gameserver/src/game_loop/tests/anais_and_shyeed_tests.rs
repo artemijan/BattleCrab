@@ -1,5 +1,3 @@
-//! Anais and his furnaces; Queen Shyeed, her return and what she leaves.
-
 use super::*;
 use crate::game_loop::npc::{death::npc_do_die, death::on_decay};
 use crate::game_loop::skills::abnormal::has_buff;
@@ -14,7 +12,6 @@ const FURNACE: i32 = 18915;
 const WARD: i32 = 18929;
 const NOVA: i32 = 6326;
 
-/// The furnaces' states, 1 lit and 2 out, as the player sees them change.
 fn changes(rx: &mut UnboundedReceiver<bytes::Bytes>, furnaces: &[i32]) -> Vec<(usize, i32)> {
     let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
     drain(rx)
@@ -34,7 +31,6 @@ fn anais_lights_his_furnaces() {
         npc_here(&mut world, FURNACE);
     }
     let furnaces = world.npcs_with_id(FURNACE).to_vec();
-    // The second of them has his furnaces as well: F243.
     for _ in 0..2 {
         let anais = npc_here(&mut world, ANAIS);
         world.objects.add_components(&anais, CoreAiDisabled);
@@ -48,7 +44,6 @@ fn anais_lights_his_furnaces() {
         strike(&mut world, anais, 0.7);
         strike(&mut world, anais, 0.7);
         assert_eq!(changes(&mut rx, &furnaces), [(1, 1)]);
-        // It bursts beside them, and goes out with its own furnace.
         let seen = casts(&mut world, first, Some(20), 15);
         assert!(seen.contains(&NOVA), "{seen:?}");
         assert_eq!(living(&world, WARD).len(), 2);
@@ -100,7 +95,6 @@ fn a_ward_struck_down_puts_out_its_furnace() {
     drain(&mut rx);
     npc_do_die(&mut world, ward, PLAYER);
     assert_eq!(changes(&mut rx, &furnaces), [(0, 2)], "round 5");
-    // Nor does the dead ward burst later.
     pass(&mut world, 20);
     commons::assert_empty!(changes(&mut rx, &furnaces));
 }
@@ -125,13 +119,11 @@ fn shyeed_dies_and_stays_dead_over_a_restart() {
     let shyeed = living(&world, SHYEED)[0];
     assert_eq!(pos_of(&world, shyeed), Some((79_634, -55_428, -6104)));
     assert_eq!(heard(&world), (true, false));
-    // By no player's hand: F244.
     npc_do_die(&mut world, shyeed, 0);
     assert_eq!(heard(&world), (false, true));
     assert!((11..=24).contains(&hours_to_return(&world)));
     on_decay(&mut world, shyeed);
 
-    // Who stands in the nest has her blessing.
     set_position(&mut world, PLAYER, (79_634, -55_428, -6104));
     let region = data::model::region::region_of(79_634, -55_428, -6104);
     world.set_player_region(PLAYER, region);
@@ -143,7 +135,6 @@ fn shyeed_dies_and_stays_dead_over_a_restart() {
     assert!(has_buff(&world, PLAYER, 6171));
     assert!(!has_buff(&world, PLAYER, 6169));
 
-    // The server starts anew, and she is still dead.
     for id in [CRY_ZONE, BLESSING_ZONE] {
         let zones = &mut world.data.zone_data.zones;
         let zone = zones.iter_mut().find(|z| z.id == id).unwrap();
@@ -154,7 +145,6 @@ fn shyeed_dies_and_stays_dead_over_a_restart() {
     assert_eq!(heard(&world), (false, true), "F244");
 }
 
-/// Her time comes; three hours later she leaves, and leaves nothing.
 #[test]
 fn shyeed_returns_in_her_time_and_leaves() {
     let (mut world, _rx, _) = raid();
@@ -164,8 +154,8 @@ fn shyeed_returns_in_her_time_and_leaves() {
     };
     return_at(&mut world, 10_000);
     queen_shyeed::start(&mut world);
-    // The timer runs on ticks, the saved time is read against the real clock:
-    // by the time the ticks are up it has passed.
+    // The timer runs on ticks but the saved time is read against the real
+    // clock.
     return_at(&mut world, -1);
     pass(&mut world, 5);
     assert!(living(&world, SHYEED).is_empty(), "not yet");

@@ -1,11 +1,3 @@
-//! Merlot — port of `ai/areas/HuntersVillage/Merlot`: trades an Atelia
-//! Crystal for a Dimensional Coin and SP and sends level 99 players to the
-//! dimensional raid's gathering point.
-//!
-//! Java bug, fixed: Java only looks for the crystal ("exchange an Atelia
-//! Crystal for a Dimensional Coin") and never takes it, so one crystal paid out
-//! coins and SP without end. Here each exchange costs the crystal.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 

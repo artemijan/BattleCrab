@@ -1,29 +1,4 @@
-//! Salvation clan contribution. These are the pledge V2 packets
-//! `RequestExPledgeContributionRank`/`Info`/`Reward` (ex 0x13E–0x140) and the
-//! `Player`/`ClanMember`/`DailyResetManager` code behind them.
-//!
-//! Every member keeps a weekly score in `CLAN_CONTRIBUTION`, capped at
-//! `ClanContributionRequired`, and a running `CLAN_CONTRIBUTION_TOTAL`.
-//! Raid kills and clan-war deaths add to both. Once the total reaches the
-//! requirement, a member can claim `ClanContributionFameReward` fame up to
-//! five times. The Wednesday reset moves the weekly score into
-//! `CLAN_CONTRIBUTION_PREVIOUS`.
-//!
-//! Java bugs fixed (plan F7–F11):
-//! - A clan-war kill credits the killer. Java credited the dying player.
-//! - Leaving a clan deletes the leaver's two keys only. Java's two
-//!   `DELETE FROM character_variables WHERE var=?` had no `charId` and wiped
-//!   every character's.
-//! - The weekly reset writes both previous-cycle keys for offline members
-//!   too, and clears their weekly score. Java renamed only the weekly rows:
-//!   `…_TOTAL_PREVIOUS` was never set offline, and older `…_PREVIOUS` rows
-//!   piled up beside the renamed one.
-//! - The reward claim counter resets with the week, as the "for this
-//!   cycle" refusal says. Java never reset it.
-//! - The rank writes the previous cycle for any cycle but 1. Java wrote no
-//!   scores at all, which broke the rows.
-//!
-//! The rank still pads names to 24 characters, as Java's `%-24s` does.
+//! The rank packet pads names to 24 characters.
 
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
@@ -37,14 +12,12 @@ use data::model::components::player::PlayerVariables;
 use db::DbCommand;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// Java `Player.increaseClanContribution` keeps the total under this.
 const TOTAL_CAP: i32 = 100_000_000;
 
 fn var(world: &World, oid: i32, key: &str) -> i32 {
     world.comp_or(oid, 0, |v: &PlayerVariables| v.get_int(key, 0))
 }
 
-/// An online player's four values, as `Player.getClanContribution…` reads them.
 pub(crate) fn of_player(world: &World, oid: i32) -> MemberContribution {
     MemberContribution {
         current: var(world, oid, CLAN_CONTRIBUTION),
@@ -54,9 +27,6 @@ pub(crate) fn of_player(world: &World, oid: i32) -> MemberContribution {
     }
 }
 
-/// Java `Player.increaseClanContribution(amount)`: nothing once the weekly
-/// cap is reached. Otherwise both scores rise (the weekly one to the cap,
-/// the total to 100 000 000) and SM 1267 reports the full `amount`.
 pub(crate) fn increase(world: &mut World, oid: i32, amount: i32) {
     let required = world.cfg.feature.clan_contribution_required;
     let now = of_player(world, oid);
@@ -83,9 +53,8 @@ pub(crate) fn increase(world: &mut World, oid: i32, amount: i32) {
     );
 }
 
-/// Java `Player.deleteMe`'s clan step: the member's offline record takes the
-/// current pair. The two previous-cycle values are refreshed too, because the
-/// save that follows puts them in the DB, where Java would read them.
+/// The previous-cycle values are copied too, because the save that follows
+/// writes them to the DB.
 pub(crate) fn on_leave_world(world: &mut World, oid: i32, clan_id: i32) {
     let values = of_player(world, oid);
     if let Some(m) = world
@@ -97,8 +66,6 @@ pub(crate) fn on_leave_world(world: &mut World, oid: i32, clan_id: i32) {
     }
 }
 
-/// `Clan.removeClanMember`'s contribution lines: the leaver loses the
-/// current pair, in memory and in the DB. Only the leaver (F8).
 pub(crate) fn on_member_removed(world: &mut World, oid: i32) {
     for var in [CLAN_CONTRIBUTION, CLAN_CONTRIBUTION_TOTAL] {
         helpers::unset_player_var(world, oid, var);
@@ -109,10 +76,6 @@ pub(crate) fn on_member_removed(world: &mut World, oid: i32) {
     }
 }
 
-/// Java `DailyResetManager.resetClanContribution` (Wednesday). Every member
-/// copies both scores to the previous-cycle keys and drops the weekly one:
-/// online players in their variables, offline ones in their record and
-/// their rows (F9). The claim counter clears for everyone (F10).
 pub(crate) fn weekly_reset(world: &mut World) {
     let online: Vec<i32> = world.in_game_player_oids().collect();
     for &oid in &online {
@@ -168,8 +131,6 @@ fn send_info(world: &World, client_id: u32, oid: i32, cycle: bool) {
     helpers::send_to_client(world, client_id, pkt);
 }
 
-/// `RequestExPledgeContributionInfo` (ex 0x13F): the sender's own scores,
-/// this cycle's (`cycle` set) or the last one's.
 pub(crate) fn handle_info(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(cycle) = PacketReader::new(body).read_u8() else {
         return;
@@ -179,9 +140,6 @@ pub(crate) fn handle_info(world: &mut World, client_id: u32, body: &[u8]) {
     }
 }
 
-/// `RequestExPledgeContributionRank` (ex 0x13E): every member's scores.
-/// Online members are read from their own variables, offline ones from
-/// their records.
 pub(crate) fn handle_rank(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(cycle) = PacketReader::new(body).read_u8() else {
         return;
@@ -204,10 +162,6 @@ pub(crate) fn handle_rank(world: &mut World, client_id: u32, body: &[u8]) {
     helpers::send_to_client(world, client_id, pkt);
 }
 
-/// `RequestExPledgeContributionReward` (ex 0x140, Transaction flood slot):
-/// with the total at the requirement and fewer than five claims, add one
-/// claim and the fame reward, then resend the info for this cycle. A total
-/// short of the requirement ends silently.
 pub(crate) fn handle_reward(world: &mut World, client_id: u32) {
     let Some((oid, _)) = super::mastery::sender_clan(world, client_id) else {
         return;

@@ -1,9 +1,3 @@
-//! Weeding Work (10378) — port of
-//! `dist/game/data/scripts/quests/Q10378_WeedingWork/`: Dadfena's, five stems
-//! and five roots of the Guillotine Fortress' mandragoras.
-//!
-//! F176 on the start button. F222: it paid at any step.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::MinLevel,
@@ -25,10 +19,8 @@ const MIN_LEVEL: i32 = 95;
 const PLEASE_HELP_US: i32 = 537_851;
 const IT_WILL_HELP_THE_RESEARCH: i32 = 537_852;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33697-01.htm"),
     (ANY, At(1), "33697-03.html"),

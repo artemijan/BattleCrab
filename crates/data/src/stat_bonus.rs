@@ -1,7 +1,3 @@
-//! Port of `BaseStat`'s stat-bonus table from `data/stats/statBonus.xml`.
-//! Each base stat (STR/DEX/CON/INT/WIT/MEN) maps a stat value to a multiplier;
-//! HP uses CON, MP uses MEN (see `MaxHpFinalizer`/`MaxMpFinalizer`).
-
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
@@ -15,7 +11,7 @@ pub const STAT_BONUS_FILE: &str = "data/stats/statBonus.xml";
 
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct StatBonus {
-    /// stat name → (value → bonus multiplier).
+    /// Stat name -> multipliers indexed by stat value.
     bonus: FxHashMap<String, Vec<f64>>,
 }
 
@@ -68,7 +64,6 @@ impl StatBonus {
     }
 
     fn get(&self, stat: &str, value: i32) -> f64 {
-        // Java `calcBonus`: value < 1 → 1.0; else the table entry.
         if value < 1 {
             return 1.0;
         }
@@ -104,7 +99,6 @@ impl StatBonus {
         self.get("WIT", wit)
     }
 
-    /// Generic lookup by `BaseStat` (Java `BaseStat.calcBonus`).
     #[must_use]
     pub fn bonus(&self, stat: BaseStat, value: i32) -> f64 {
         self.get(stat.into_str(), value)

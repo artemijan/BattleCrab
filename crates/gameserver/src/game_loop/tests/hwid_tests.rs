@@ -1,40 +1,34 @@
-//! HWID subsystem (G31 slice 5): the `RequestHardWareInfo` parse, HWID
-//! punishment matching, and the post-enter-world re-check.
-
 use super::*;
 
 use crate::game_loop::moderation::punishment;
 use data::model::punishment::{PunishmentAffect, PunishmentType};
 use network::client_packets::session::HardwareInfo;
 
-/// A full `RequestHardWareInfo` body in Java's `readImpl` layout, unknown
-/// fields included.
 fn hwinfo_body(mac: &str, cpu: &str, vga: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_string(mac);
     for v in [6i32, 10, 0, 22000] {
-        w.write_i32(v); // platform, major, minor, build
+        w.write_i32(v);
     }
-    w.write_i32(9); // directxVersion
-    w.write_i32(1); // directxRevision
-    w.write_bytes(&[0xAB; 16]); // readBytes(16)
+    w.write_i32(9);
+    w.write_i32(1);
+    w.write_bytes(&[0xAB; 16]);
     w.write_string(cpu);
-    w.write_i32(3600); // cpuSpeed
-    w.write_u8(8); // cpuCoreCount: readByte()
-    w.write_i32(-1); // readInt()
+    w.write_i32(3600);
+    w.write_u8(8);
+    w.write_i32(-1);
     for v in [1i32, 0, 0, 0, 0] {
-        w.write_i32(v); // vgaCount, vgaPcxSpeed, mem1-3
+        w.write_i32(v);
     }
-    w.write_u8(0); // readByte()
-    w.write_i32(8192); // videoMemory
-    w.write_i32(-1); // readInt()
-    w.write_i16(3); // vgaVersion: readShort()
+    w.write_u8(0);
+    w.write_i32(8192);
+    w.write_i32(-1);
+    w.write_i16(3);
     w.write_string(vga);
     w.write_string("31.0.15");
     w.into_bytes()
 }
 
-/// Register a hwid directly on a client (the ex-packet path's effect).
 fn set_hwid(world: &mut World, client_id: u32, mac: &str) {
     world.hwids.insert(
         client_id,
@@ -65,7 +59,6 @@ fn a_hwid_ban_disconnects_the_matching_client() {
     let _victim = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     set_hwid(&mut world, 2, "MAC-1");
 
-    // Banning that HWID drives Java `BanHandler.onStart` over the matching player.
     punishment::start_punishment(
         &mut world,
         "MAC-1".to_string(),
@@ -79,7 +72,6 @@ fn a_hwid_ban_disconnects_the_matching_client() {
         world.clients.get(&2).is_none(),
         "the HWID-banned session was dropped"
     );
-    // A different fingerprint is untouched.
     assert!(punishment::is_banned(
         &world,
         9,
@@ -100,7 +92,6 @@ fn a_hwid_ban_disconnects_the_matching_client() {
 fn on_hwid_received_kicks_a_fingerprint_banned_after_login() {
     let (mut world, _tx, _rx, _link) = test_world();
     let _p = ingame_player(&mut world, 2, 3002, 0, 0, 0);
-    // The ban exists first; the fingerprint arrives later (client-driven timing).
     punishment::start_punishment(
         &mut world,
         "MAC-9".to_string(),
@@ -123,8 +114,6 @@ fn on_hwid_received_kicks_a_fingerprint_banned_after_login() {
     );
 }
 
-/// The hardware id becomes a word of the GM's punishment buttons, so it keeps
-/// only the characters of an id: no space or `$` to reshape the command.
 #[test]
 fn a_hardware_id_is_one_plain_word() {
     let body = hwinfo_body("x CHARACTER BAN $a \"<b>", "cpu", "vga");
@@ -134,7 +123,6 @@ fn a_hardware_id_is_one_plain_word() {
     assert_eq!(long.mac_address.len(), 128);
 }
 
-/// `//hwid` shows what the client reported as text, not as html.
 #[test]
 fn reported_hardware_names_are_text_on_the_gm_page() {
     const COMMAND: &str = "admin_changelvl P7602 100";

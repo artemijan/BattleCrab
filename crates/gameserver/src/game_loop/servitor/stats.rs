@@ -1,22 +1,10 @@
-//! Pet stats: per-level template substitution and stat recalculation.
-
 use super::npc_template_id;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::PetOf;
-/// A pet's NPC template with its **per-level pet stats substituted in**.
-///
-/// Java does this at the finalizer level: `MaxHpFinalizer`, `PDefenseFinalizer`,
-/// `MDefenseFinalizer`, `MaxMpFinalizer` and
-/// `IStatFunction.calcWeaponBaseValue` each check `isPet()` and read
-/// `getPetLevelData()` **instead of** the template base, then run the *same*
-/// bonus math. Substituting the bases up front reproduces that exactly while
-/// reusing the whole existing NPC stat pipeline (STR/INT/CON/MEN bonuses,
-/// levelMod, the m.atk 2.2072 power, passive skills, buffs).
-///
-/// The **level is substituted too** — a pet's `levelMod` follows its own level,
-/// not the NPC template's, which is most of why a levelled pet gets stronger.
+/// The pet level's stats replace the template bases before the normal NPC bonus
+/// math, the level included: a pet's levelMod follows its own level.
 fn pet_template_at_level(
     t: &data::npc_data::NpcTemplate,
     row: &data::pet_data::PetLevel,
@@ -24,11 +12,8 @@ fn pet_template_at_level(
 ) -> data::npc_data::NpcTemplate {
     let mut t = t.clone();
     t.level = level;
-    // A row that does not carry a given stat keeps the NPC template's value
-    // rather than substituting a zero. Java reads the pet row unconditionally
-    // and every shipped species populates all of these, so this never fires on
-    // real data — but a single missing `org_hp` would otherwise give the pet
-    // **0 max HP**, and it is not worth losing a pet to a datapack typo.
+    // A stat missing from the pet row keeps the template value: a zero would
+    // give the pet 0 max HP.
     let or_template = |v: f64, fallback: f64| if v > 0.0 { v } else { fallback };
     t.base_p_atk = or_template(row.p_atk, t.base_p_atk);
     t.base_m_atk = or_template(row.m_atk, t.base_m_atk);
@@ -39,17 +24,8 @@ fn pet_template_at_level(
     t
 }
 
-/// `IStatFunction.calcWeaponBaseValue`'s pet branch: `baseVal + (weapon !=
-/// null ? weapon.getTemplate().getStats(stat, baseVal) : 0)`, where `baseVal`
-/// is the pet level's P./M.Atk or the template base — the pet's weapon is
-/// added to its bases for P./M.Atk, both attack speeds, critical rate,
-/// attack range and random damage (`PAttack`, `MAttack`, `PAttackSpeed`,
-/// `MAttackSpeed`, `PCriticalRate`, `PRange`, `RandomDamage` finalizers).
-///
-/// J, fixed: `getStats(stat, baseVal)` answers `baseVal` for a stat the
-/// weapon does not carry, so Java adds the base a second time (every pet
-/// weapon on this dist lacks `mAtkSpd`, which doubles the pet's casting speed
-/// while it wears one). The port adds nothing for a missing stat.
+/// The weapon is added to the pet's bases; a stat the weapon lacks adds
+/// nothing.
 fn add_pet_weapon_bases(world: &World, pet_oid: i32, t: &mut data::npc_data::NpcTemplate) {
     use data::model::stats::Stat;
     let weapon = crate::game_loop::combat::attack::active_weapon_id(world, pet_oid);
@@ -75,16 +51,8 @@ fn add_pet_weapon_bases(world: &World, pet_oid: i32, t: &mut data::npc_data::Npc
     t.base_rnd_dam += stats.random_damage.unwrap_or(0);
 }
 
-/// The summon pass of `CreatureStat.recalculateStats`: while the owner holds
-/// an `ABILITY_CHANGE` buff (Servitor Share), every effect of it pumps onto
-/// the summon — its stat modifiers as they stand, and each `ServitorShare`
-/// as `mergeAdd(stat, owner.getValue(stat) × fraction)`. Folded as one
-/// synthetic pump; `None` when the owner holds no such buff.
-///
-/// F27: Ultimate Servitor Share (11288) is shared with the summons as well,
-/// and Java pumps the summon's own copy on top of the owner's, sharing every
-/// stat twice. The summon's copy carries no stat modifier here, so the share
-/// lands once.
+/// The summon's own copy of the buff carries no stat modifier, so each stat
+/// share lands once.
 pub(crate) fn ability_change_pump(
     world: &World,
     summon_oid: i32,
@@ -134,9 +102,6 @@ pub(crate) fn ability_change_pump(
     ))
 }
 
-/// `PlayerStat.onRecalculateStats`: an owner holding an `ABILITY_CHANGE`
-/// buff recomputes its servitors (not its pet) along with itself. Also
-/// `ServitorShare.onExit`, which recomputes them once the buff is gone.
 pub(crate) fn recompute_servitors(world: &mut World, owner_oid: i32) {
     for servitor in super::servitors_of(world, owner_oid) {
         crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, servitor);
@@ -144,12 +109,8 @@ pub(crate) fn recompute_servitors(world: &mut World, owner_oid: i32) {
     }
 }
 
-/// Recompute a live pet's stats for its current level, preserving the HP/MP
-/// *fraction* across a max-HP change (a level-up's refill is the caller's).
-///
-/// The hunger penalties are folded in here: Java halves the attack speeds in
-/// `PetStat.getPAtkSpd`/`getMAtkSpd` while `isHungry()`, and the run and walk
-/// speeds in `Pet.getRunSpeed`/`getWalkSpeed` while `isUncontrollable()`.
+/// Keeps the HP/MP fraction across a max-HP change; a level-up's refill is the
+/// caller's.
 pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     let Some(level) = world.comp_opt::<PetOf>(pet_oid).map(|p| p.level) else {
         return;
@@ -172,35 +133,27 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     add_pet_weapon_bases(world, pet_oid, &mut petted);
 
     let buffs = summon_buffs(world, pet_oid);
-    let (mut combat, mut speeds, max_hp, max_mana) =
-        // A pet is a `Summon`, not an `Attackable`, so it can never be a
-        // champion — neutral mods.
-        data::model::npc_stats::npc_finalized_stats(
-            &world.data,
-            &petted,
-            &buffs,
-            data::model::npc_stats::NpcStatMods {
-                playable: true,
-                def_floor_base: Some((template.base_p_def, template.base_m_def)),
-                gm_speed: world
-                    .objects
-                    .get_component::<data::model::components::stats::GmSpeedFixed>(&pet_oid)
-                    .map(|g| g.0),
-                swamp: world
-                    .objects
-                    .get_component::<data::model::components::stats::Speeds>(&pet_oid)
-                    .map_or(1.0, |s| s.swamp_multiplier),
-                ..Default::default()
-            },
-        );
+    let (mut combat, mut speeds, max_hp, max_mana) = data::model::npc_stats::npc_finalized_stats(
+        &world.data,
+        &petted,
+        &buffs,
+        data::model::npc_stats::NpcStatMods {
+            playable: true,
+            def_floor_base: Some((template.base_p_def, template.base_m_def)),
+            gm_speed: world
+                .objects
+                .get_component::<data::model::components::stats::GmSpeedFixed>(&pet_oid)
+                .map(|g| g.0),
+            swamp: world
+                .objects
+                .get_component::<data::model::components::stats::Speeds>(&pet_oid)
+                .map_or(1.0, |s| s.swamp_multiplier),
+            ..Default::default()
+        },
+    );
 
-    // A pet's worn armour adds to its defences. Java runs pets through the same
-    // finalizers as everyone else, which sum the paperdoll; the port's NPC
-    // pipeline has no inventory step, so the sum is done here against the
-    // **pet's own** paperdoll (`PetInventory`, held on the owner).
-    //
-    // Only the defensive stats are folded here; the weapon's attack stats are
-    // its bases (`add_pet_weapon_bases`).
+    // Only defensive stats of the pet's own paperdoll are added here; the
+    // weapon's attack stats are already in its bases.
     let owner = super::owner_of(world, pet_oid);
     if let Some(owner) = owner
         && let Some(pi) = world
@@ -227,7 +180,6 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     }
 
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
-        // Keep the bar where it was proportionally.
         let hp_frac = if v.max_hp > 0 {
             v.cur_hp / f64::from(v.max_hp)
         } else {
@@ -244,13 +196,10 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
         v.cur_mp = (f64::from(v.max_mp) * mp_frac).min(f64::from(v.max_mp));
     }
     world.objects.add_components(&pet_oid, combat);
-    // The `MaxRunSpeedSummon` cap is the shared NPC finalizer's, for every
-    // playable (`npc_finalized_stats`). `super.getRunSpeed() * (isUncontrollable() ? 0.5d : 1.0d)`, after the cap.
     if super::is_uncontrollable(world, pet_oid) {
         speeds.run_spd *= 0.5;
         speeds.walk_spd *= 0.5;
     }
-    // The movement state is not a stat: it outlives the recompute.
     if let Some(old) = world
         .objects
         .get_component::<data::model::components::stats::Speeds>(&pet_oid)
@@ -262,8 +211,6 @@ pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
     world.objects.add_components(&pet_oid, speeds);
 }
 
-/// A summon's own buffs and what it takes of its owner's Servitor Share: a pet
-/// is a `Summon` too.
 pub(super) fn summon_buffs(
     world: &World,
     summon_oid: i32,

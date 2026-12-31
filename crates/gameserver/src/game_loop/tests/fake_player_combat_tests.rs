@@ -1,17 +1,10 @@
-//! The fake players' combat: who may attack them, the `PvP` flags both ways, the
-//! kill rewards, their shots, the aggro picks of `AttackableAI.thinkActive`, the
-//! bot report; and that all of it stays inert with `EnableFakePlayers` off.
-//! Deterministic: nothing here rolls.
-
 use super::*;
 use crate::game_loop::npc::fake_player;
 use data::NpcData;
 
 const ME: i32 = 3001;
-/// `custom/fpc_combat.xml`'s Siegfield (type Monster, aggressive, range 1000).
 const SIEGFIELD: i32 = 81_001;
 const TYRRION: i32 = 81_002;
-/// `custom/fpc_passive.xml`'s Evi (type Folk, talkable).
 const EVI: i32 = 80_000;
 const FPC: i32 = NPC_OID + 4_300;
 const FPC2: i32 = NPC_OID + 4_301;
@@ -20,8 +13,6 @@ const MOB_ID: i32 = 990_431;
 const MOB: i32 = NPC_OID + 4_310;
 const MOB2: i32 = NPC_OID + 4_311;
 
-/// The system on, Siegfield standing 100 from the player, Tyrrion and Evi
-/// further off; every `FakePlayers.ini` AI key off unless a test turns it on.
 fn fake_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     world.cfg.custom_misc.fake_players_enabled = true;
@@ -39,10 +30,6 @@ fn fake_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `Monster.isAutoAttackable`'s fake arm: open to a player only while flagged
-/// (script value) or fighting, or with `FakePlayerAutoAttackable`; always open
-/// to a monster. A fake attacker sees a plain monster as open
-/// (`attacker.isFakePlayer()`); a fake Folk is never open.
 #[test]
 fn who_may_attack_a_fake_player() {
     use crate::game_loop::combat::target::attackable::is_auto_attackable;
@@ -72,9 +59,6 @@ fn who_may_attack_a_fake_player() {
     );
 }
 
-/// "Check if fake players should aggro each other": two fake players spare
-/// each other unless `FakePlayerAggroFPC`; a fake player and anything else
-/// do not.
 #[test]
 fn fake_players_spare_each_other() {
     let (mut world, _rx) = fake_world();
@@ -84,8 +68,6 @@ fn fake_players_spare_each_other() {
     assert!(!fake_player::spares(&world, FPC, FPC2));
 }
 
-/// `Player.doAutoAttack`: striking a fake player flags the striker, unless
-/// `FakePlayerAutoAttackable`.
 #[test]
 fn striking_a_fake_player_flags_the_striker() {
     let (mut world, _rx) = fake_world();
@@ -103,10 +85,8 @@ fn striking_a_fake_player_flags_the_striker() {
     assert_eq!(crate::game_loop::combat::pvp::flag_of(&world, ME), 1);
 }
 
-/// `Creature.doAutoAttack`'s fake arm and `PvpFlaggingStopTask`: striking a
-/// player puts the fake player in combat (script value 1); while its target
-/// stays a playable the 5 s check keeps it so; once it lets go it blinks
-/// (2) at `PvPVsNormalTime` − 20 s and is clean (0) 20 s later.
+/// Script value 1 is in combat, 2 blinking (`PvPVsNormalTime` - 20 s after it
+/// lets go), 0 clean 20 s later.
 #[test]
 fn a_fake_player_striking_a_player_is_flagged_for_a_while() {
     let (mut world, _rx) = fake_world();
@@ -117,7 +97,6 @@ fn a_fake_player_striking_a_player_is_flagged_for_a_while() {
     );
     fake_player::flag_on_strike(&mut world, EVI_OID, ME);
     assert_eq!(script_value(&world, EVI_OID), 1);
-    // The fake player lets go of its target.
     world
         .objects
         .get_component_mut::<data::model::components::combat::TargetRef>(&EVI_OID)
@@ -131,8 +110,6 @@ fn a_fake_player_striking_a_player_is_flagged_for_a_while() {
     assert_eq!(script_value(&world, EVI_OID), 0, "clean 20 s later");
 }
 
-/// With `FakePlayerAutoAttackable` a fake player striking a player stays
-/// unflagged; striking a monster never flags it.
 #[test]
 fn a_fake_player_striking_a_monster_is_not_flagged() {
     let (mut world, _rx) = fake_world();
@@ -145,10 +122,7 @@ fn a_fake_player_striking_a_monster_is_not_flagged() {
     assert_eq!(script_value(&world, FPC), 0);
 }
 
-/// `Npc.doDie`: killing an unflagged fake player with no karma costs the
-/// killer `calculateKarmaGain(pkKills)` (720 at 0 PKs) and counts a PK
-/// (`FakePlayerKillsRewardKarma`); a flagged one is a `PvP` kill
-/// (`FakePlayerKillsRewardPvP`); nothing at all with both keys off.
+/// At 0 PKs the karma cost of killing an unflagged fake player is 720.
 #[test]
 fn killing_a_fake_player_is_a_pk_or_a_pvp_kill_by_its_flag() {
     // (flagged, karma key, PvP key) -> (reputation, PKs, PvP kills)
@@ -167,8 +141,6 @@ fn killing_a_fake_player_is_a_pk_or_a_pvp_kill_by_its_flag() {
     }
 }
 
-/// `Player.doDie`'s `fpcKill`: a fake player that kills a clean player loses
-/// 150 reputation (`FakePlayerInfo` draws it), and is then a free kill.
 #[test]
 fn a_fake_player_killing_a_clean_player_turns_red() {
     let (mut world, _rx) = fake_world();
@@ -185,8 +157,6 @@ fn a_fake_player_killing_a_clean_player_turns_red() {
     assert_eq!(world.player(ME).reputation, 0);
 }
 
-/// `Npc.rechargeShots`' fake arm (`FakePlayerUseShots`): both shots charge
-/// with no count; off, a fake player with no `<shots>` charges nothing.
 #[test]
 fn a_fake_player_charges_its_shots() {
     let (mut world, _rx) = fake_world();
@@ -203,9 +173,6 @@ fn a_fake_player_charges_its_shots() {
     assert_eq!(charged(&world), (true, true));
 }
 
-/// `AttackableAI.thinkActive`'s fake branch: with `FakePlayerAggroMonsters`
-/// the nearest monster in 2D that it does not hate yet takes 1 hate; with the
-/// key off nothing does.
 #[test]
 fn an_aggressive_fake_player_picks_the_nearest_monster() {
     let (mut world, _rx) = fake_world();
@@ -231,13 +198,10 @@ fn an_aggressive_fake_player_picks_the_nearest_monster() {
         0.0,
         "players only with AggroPlayers"
     );
-    // The next pick skips the one it already hates.
     fake_player::pick_target(&mut world, FPC, 1000);
     assert_eq!(hate_on(&world, FPC, MOB), 1.0);
 }
 
-/// The monster scan's fake leg: a monster notices a fake monster in range
-/// (open to it as `attacker.isMonster()`), not a fake Folk.
 #[test]
 fn a_monster_notices_a_fake_player() {
     let (mut world, _rx) = fake_world();
@@ -249,8 +213,6 @@ fn a_monster_notices_a_fake_player() {
     assert_eq!(hate_on(&world, MOB, FPC2), 0.0, "510 away, out of range");
 }
 
-/// `BotReportTable.reportBot`: a talkable fake player may be reported — the
-/// report counts under its name — but is not punished.
 #[test]
 fn a_talkable_fake_player_can_be_reported() {
     let (mut world, mut rx) = fake_world();
@@ -269,13 +231,10 @@ fn a_talkable_fake_player_can_be_reported() {
     )));
 }
 
-/// Fake players off (the dist): the same NPC ids are plain templates, so
-/// nothing above applies — the monster is open as any monster, a strike
-/// flags no one, a scan notices nothing, a kill moves nothing.
 #[test]
 fn everything_is_inert_with_fake_players_off() {
     let (mut world, ..) = admin_world();
-    // Every AI key on: only `EnableFakePlayers` (no kept templates) guards.
+    // Every AI key is on, so only `EnableFakePlayers` guards.
     let cfg = &mut world.cfg.custom_misc;
     cfg.fake_player_kill_karma = true;
     cfg.fake_player_kill_pvp = true;

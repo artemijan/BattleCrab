@@ -1,15 +1,5 @@
-//! The login server's `accounting` audit: every authentication attempt is
-//! recorded with its outcome.
-//!
-//! This exists because the sink was once started here and wired to nothing —
-//! `dist/login/log/audit/` was created, the boot line said "audit records
-//! enabled", and not a single record was ever written. An empty audit directory
-//! that implies coverage is worse than no audit at all, so the guarantee is
-//! pinned by driving real logins through the real server.
-//!
-//! **One `init` per process.** The sink lives in a `OnceLock` and the repo runs
-//! tests under `cargo nextest` (process-per-test), so this file holds exactly
-//! one test.
+//! Keep exactly one test here: the audit sink can be initialised only once per
+//! process.
 
 mod common;
 
@@ -37,18 +27,14 @@ async fn every_login_attempt_is_recorded_with_its_outcome() {
     let _ = std::fs::remove_dir_all(&tmp);
     std::fs::create_dir_all(&tmp).expect("temp dir");
 
-    // An absolute root, so the audit files land in the temp dir without
-    // disturbing the cwd the server harness runs from.
     let root = format!("{}/", tmp.display());
     let guard = audit::init(&root, &AuditConfig::default());
 
     let server = start_server(test_config()).await;
 
-    // Auto-created, so this one succeeds.
     let (_c, reply) = login(server.addr, "audituser", "secret").await;
     assert_eq!(reply[0], 0x03, "expected LoginOk for the first attempt");
 
-    // Same account, wrong password — the failure that matters most here.
     let (_c2, reply) = login(server.addr, "audituser", "wrong").await;
     assert_eq!(reply[0], 0x01, "expected LoginFail for the bad password");
 

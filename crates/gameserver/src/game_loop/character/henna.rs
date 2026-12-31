@@ -1,23 +1,5 @@
-//! Henna / dye symbols (G16) — port of the `RequestHenna*` packet family +
-//! `Player.addHenna`/`removeHenna`/`getHennaEmptySlots` + the `SymbolMaker` NPC
-//! bypass. A worn dye's six base-stat bonuses are folded into `BaseStats` (see
-//! `Player::from_char`), so drawing/removing one recomputes `BaseStats =
-//! template + henna` and re-runs the stat finalizers.
-//!
-//! Salvation adds the premium 4th slot (`isPremium` dyes, `PremiumSystem.ini`'s
-//! henna keys), timed dyes and dye skills:
-//! - A timed dye's expiry is the `HennaDuration<slot>` character variable,
-//!   and a `HennaDurationTask` takes the dye off when it runs out (drawn, at
-//!   login, on a class switch). Java schedules that task with the absolute
-//!   expiry time as its *delay*, which `ThreadPool` clamps to 100 years, so in
-//!   Java a dye never comes off online; the port uses the time left. Java's
-//!   `getDuration() * 60000` is `int` arithmetic that sends a dye longer than
-//!   35791 minutes (the 28-day ones) to a past expiry; the port computes it
-//!   in `i64`.
-//! - Dye skills are granted with `addSkill(skill, false)` — never stored — so
-//!   they go into the transient `OptionSkills`, like the item-granted skills.
-//!   Java sends no `SkillList` for them on a draw or a removal; neither does
-//!   this port. At enter-world they are in place before the list goes out.
+//! Dye skills are transient (`OptionSkills`), never stored, and no `SkillList`
+//! is sent for them on a draw or a removal.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::inventory::{adena, send_inventory_item_list};
@@ -36,8 +18,6 @@ use data::model::inventory::Inventory;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self as sp, HENNA_STAT_ORDER, SmParam, StatPreview, sm_ids};
 
-/// `Player.getHennaEmptySlots`: 2 slots at class level 1, 3 at level ≥ 2, 0 at
-/// base class — minus the dyes in the three regular slots.
 fn empty_slots(world: &World, oid: i32) -> i32 {
     let Some(class_id) = world
         .objects
@@ -71,10 +51,6 @@ fn class_id_of(world: &World, oid: i32) -> i32 {
     world.comp_or(oid, 0, |p: &Player| p.class_id)
 }
 
-// --- windows (SymbolMaker "Draw"/"Remove") --------------------------------
-
-/// `RequestHennaItemList` / `SymbolMaker` "Draw" → `HennaEquipList`: the dyes the
-/// player's class may wear and currently holds the item for.
 pub(crate) fn handle_item_list(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -86,10 +62,8 @@ pub(crate) fn handle_item_list(world: &mut World, client_id: u32) {
     );
 }
 
-/// `RequestHennaRemoveList` / `SymbolMaker` "Remove" → `HennaRemoveList`: every
-/// worn dye, the premium slot's included. Java's two counts: the "max" is 4
-/// while the premium slot holds a dye and 3 otherwise, and the "used" is that
-/// max minus `getHennaEmptySlots()`.
+/// The "max" count is 4 while the premium slot holds a dye and 3 otherwise;
+/// "used" is that max minus the empty slots.
 pub(crate) fn handle_remove_list(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -114,10 +88,6 @@ pub(crate) fn handle_remove_list(world: &mut World, client_id: u32) {
     );
 }
 
-// --- per-dye previews -----------------------------------------------------
-
-/// The player and the dye a henna packet names; an unknown dye is answered with
-/// `ActionFailed`.
 fn player_and_henna(
     world: &World,
     client_id: u32,
@@ -131,9 +101,8 @@ fn player_and_henna(
     Some((oid, henna?))
 }
 
-/// `RequestHennaItemInfo` → `HennaItemDrawInfo`: the current and "equip"
-/// stat columns. Java's equip column is `getX() + getHennaValue(X)`, the
-/// stat plus the **worn** dyes' total, not this candidate dye's bonus.
+/// The equip column is the current stat plus all worn dyes, not this candidate
+/// dye's bonus.
 pub(crate) fn handle_item_info(world: &mut World, client_id: u32, symbol_id: i32) {
     let Some((oid, henna)) = player_and_henna(world, client_id, symbol_id) else {
         return;
@@ -154,8 +123,7 @@ pub(crate) fn handle_item_info(world: &mut World, client_id: u32, symbol_id: i32
     );
 }
 
-/// `RequestHennaItemRemoveInfo` → `HennaItemRemoveInfo`: Java's equip column
-/// is `getX() - getHennaValue(X)`, the stat minus **all** worn dyes.
+/// The equip column is the stat minus all worn dyes.
 pub(crate) fn handle_item_remove_info(world: &mut World, client_id: u32, symbol_id: i32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -186,10 +154,6 @@ pub(crate) fn handle_item_remove_info(world: &mut World, client_id: u32, symbol_
     );
 }
 
-// --- draw / remove --------------------------------------------------------
-
-/// `RequestHennaEquip`: the slot gates, then the class / dye count / adena
-/// checks and [`add_henna`]; on success the dyes and the fee are taken.
 pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
     let Some((oid, henna)) = player_and_henna(world, client_id, symbol_id) else {
         return;
@@ -238,8 +202,6 @@ pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
             client_id,
             sp::system_message_with(sm_ids::THE_SYMBOL_CANNOT_BE_DRAWN, &[]),
         );
-        // Java: a dye the class can't wear at all is an exploit attempt (the
-        // client never offers it), on top of the cannot-draw notice.
         if !class_allowed && !is_gm(world, oid) {
             crate::game_loop::moderation::punishment::illegal_action(
                 world,
@@ -251,14 +213,11 @@ pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
         return;
     }
 
-    // Consume dyes + adena.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&oid) {
         inv.remove_item(henna.dye_item_id, henna.wear_count);
         inv.remove_item(ADENA_ID, henna.wear_fee);
     }
     send_inventory_item_list(world, oid);
-    // `destroyItemByItemId(…, sendMessage = true)` for the dyes; the fee
-    // goes through `reduceAdena` on the inventory, which says nothing.
     if henna.wear_count > 0 {
         inventory::send_disappeared(world, client_id, henna.dye_item_id, henna.wear_count);
     }
@@ -274,9 +233,8 @@ pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
     );
 }
 
-/// `RequestHennaRemove`: the first slot (1-4) wearing this dye comes off
-/// through [`remove_henna`] if the player holds the cancel fee — even where
-/// `removeHenna` will not charge it.
+/// The player must hold the cancel fee even where [`remove_henna`] will not
+/// charge it.
 pub(crate) fn handle_remove(world: &mut World, client_id: u32, symbol_id: i32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -299,12 +257,8 @@ pub(crate) fn handle_remove(world: &mut World, client_id: u32, symbol_id: i32) {
     }
 }
 
-/// Java `Player.addHenna`: file the dye in the first slot it may take, start
-/// its duration, grant its skills, and refresh `HennaInfo` + `UserInfo`.
-///
-/// Slot choice, unless `EnableAnyHennaAtPremiumSlot`: a premium dye skips
-/// slots 1-3; slot 4 takes only a premium dye, and only while empty; a regular
-/// dye that finds 1-3 full fails there.
+/// Unless `EnableAnyHennaAtPremiumSlot`, a premium dye goes only to slot 4 and
+/// a regular dye only to slots 1-3.
 pub(crate) fn add_henna(
     world: &mut World,
     client_id: u32,
@@ -354,7 +308,6 @@ pub(crate) fn add_henna(
     true
 }
 
-/// Arm the `HennaDurationTask` of the dye in `slot`, due at `expiry_ms`.
 fn schedule_expiry(
     world: &mut World,
     oid: i32,
@@ -374,9 +327,6 @@ fn schedule_expiry(
     );
 }
 
-/// `restoreHenna`'s tasks: one `HennaDurationTask` per worn timed dye, due
-/// when its `HennaDuration<slot>` runs out (at once when the variable is
-/// missing, as Java reads it as "now").
 pub(crate) fn schedule_worn_expiries(world: &mut World, oid: i32, now: i64) {
     for (i, dye_id) in slots_of(world, oid).into_iter().enumerate() {
         let slot = i + 1;
@@ -399,9 +349,6 @@ pub(crate) fn schedule_worn_expiries(world: &mut World, oid: i32, now: i64) {
     }
 }
 
-/// `HennaDurationTask.run`: `removeHenna(slot)`. A task whose draw is gone —
-/// removed, replaced, or another class's set worn since — does nothing, as
-/// Java cancels it.
 pub(crate) fn henna_expired(world: &mut World, oid: i32, slot: usize, dye_id: i32, expiry_ms: i64) {
     if !(1..=4).contains(&slot) || slots_of(world, oid)[slot - 1] != Some(dye_id) {
         return;
@@ -413,10 +360,9 @@ pub(crate) fn henna_expired(world: &mut World, oid: i32, slot: usize, dye_id: i3
     if !same_draw {
         return;
     }
-    // The task fires on the tick, which `ms_to_ticks` may round a little
-    // ahead of the wall clock `remove_henna` reads; Java's task runs at the
-    // expiry itself, so its time left is never positive. Drop the variable
-    // first, so the removal always counts as run out (no fee, no dyes back).
+    // The tick may fire slightly ahead of the wall clock, so the duration
+    // variable is dropped first: the removal then counts as run out (no fee, no
+    // dyes back).
     if let Some(vars) = world
         .objects
         .get_component_mut::<components::player::PlayerVariables>(&oid)
@@ -428,14 +374,6 @@ pub(crate) fn henna_expired(world: &mut World, oid: i32, slot: usize, dye_id: i3
     }
 }
 
-/// Java `Player.removeHenna(slot)`, slot 1-4:
-/// - the slot empties and `HennaInfo` + `UserInfo` go out;
-/// - unless it was a timed dye whose time ran out: the cancel fee is charged
-///   (not for the premium slot of a non-premium account, and only if the
-///   adena is there — `reduceAdena` refuses otherwise) and the cancel count of
-///   dyes comes back;
-/// - "The symbol has been deleted", the duration variable goes, and the
-///   dye's skills come off.
 pub(crate) fn remove_henna(world: &mut World, client_id: u32, oid: i32, slot: usize) -> bool {
     if !(1..=4).contains(&slot) {
         return false;
@@ -506,7 +444,6 @@ pub(crate) fn remove_henna(world: &mut World, client_id: u32, oid: i32, slot: us
     true
 }
 
-/// The `(id, level)`s a dye grants that `SkillData` knows.
 fn dye_skills(world: &World, henna: &data::henna_data::Henna) -> Vec<(i32, i32)> {
     henna
         .skills
@@ -516,8 +453,6 @@ fn dye_skills(world: &World, henna: &data::henna_data::Henna) -> Vec<(i32, i32)>
         .collect()
 }
 
-/// `addSkill(skill, false)` for each of the dye's skills; their passive
-/// stats come with the pump.
 fn grant_skills(world: &mut World, oid: i32, henna: &data::henna_data::Henna) {
     let skills = dye_skills(world, henna);
     if skills.is_empty() {
@@ -532,23 +467,21 @@ fn grant_skills(world: &mut World, oid: i32, henna: &data::henna_data::Henna) {
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
 }
 
-/// `removeSkill(skill, false)` for each of the dye's skills, its pump buff
-/// included (the pump only manages buffs whose skill is still known).
+/// The pump buff is removed here too: the pump only manages buffs whose skill
+/// is still known.
 fn revoke_skills(world: &mut World, oid: i32, henna: &data::henna_data::Henna) {
     let ids: Vec<i32> = henna.skills.iter().map(|&(id, _)| id).collect();
     if ids.is_empty() {
         return;
     }
     item_skills::forget_option_skills(world, oid, &ids);
-    // `recalculateStats(true)`'s copy of the old maps, from before the pump
-    // buffs go, so `broadcastModifiedStats` sees their stats leave.
+    // Snapshot before the pump buffs go, so that their stats are broadcast as
+    // removed.
     let before = crate::game_loop::character::player_info::stat_snapshot(world, oid);
     item_skills::drop_skill_buffs(world, oid, &ids);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives_since(world, oid, before);
 }
 
-/// `restoreHenna`'s `addSkill` for every worn dye — enter-world, before the
-/// skill list is re-sent.
 pub(crate) fn grant_worn_skills(world: &mut World, oid: i32) {
     for dye_id in slots_of(world, oid).into_iter().flatten() {
         if let Some(henna) = world.data.hennas.get(dye_id).cloned() {
@@ -557,8 +490,6 @@ pub(crate) fn grant_worn_skills(world: &mut World, oid: i32) {
     }
 }
 
-/// The class switch: the outgoing set's skills come off (`setActiveClass`
-/// drops every skill) and the incoming set's go on (`restoreHenna`).
 pub(crate) fn swap_worn_skills(world: &mut World, oid: i32, outgoing: &[(i32, i32)]) {
     for &(_, dye_id) in outgoing {
         if let Some(henna) = world.data.hennas.get(dye_id).cloned() {
@@ -568,16 +499,6 @@ pub(crate) fn swap_worn_skills(world: &mut World, oid: i32, outgoing: &[(i32, i3
     grant_worn_skills(world, oid);
 }
 
-// --- shared -----------------------------------------------------------------
-
-/// Build the `HennaInfo` payload. Split out from [`send_henna_info`] so the
-/// enter-world burst can send the *real* panel straight from the `Entering`
-/// bundle, before the player is in the world store (Java sends `HennaInfo`
-/// inside the burst, ahead of the welcome message).
-///
-/// Java's fields: the slot count is `3 - getHennaEmptySlots()`; the list holds
-/// slots 1-3; the premium slot follows with its time left in seconds (see
-/// [`seconds_left`]).
 pub(crate) fn henna_info_packet(
     world: &World,
     class_id: i32,
@@ -604,15 +525,10 @@ pub(crate) fn henna_info_packet(
     sp::henna_info(wire, 3 - empty_slots_for(class_id, slots), &dyes, premium)
 }
 
-/// The premium dye's time left in whole seconds, never negative. Java casts
-/// the milliseconds to `int` before dividing, so past ~24.8 days it wraps;
-/// the port divides first.
 pub(crate) fn seconds_left(expiry_ms: i64, now: i64) -> i32 {
     i32::try_from((expiry_ms - now).max(0) / 1000).unwrap_or(i32::MAX)
 }
 
-/// `HennaInfo` — the worn-dye panel. Sent after any dye change (the
-/// enter-world copy goes out through [`henna_info_packet`]).
 pub(crate) fn send_henna_info(world: &World, client_id: u32, oid: i32) {
     let class_id = class_id_of(world, oid);
     let slots = world
@@ -625,10 +541,6 @@ pub(crate) fn send_henna_info(world: &World, client_id: u32, oid: i32) {
     send(world, client_id, pkt);
 }
 
-/// Recompute `BaseStats` through [`crate::game_loop::stats::base_stats::compose_base_stats`],
-/// re-run the finalizers + max-HP/MP, then push `UserInfo` + `HennaInfo` to the
-/// owner (Java `addHenna`/`removeHenna`'s `recalcHennaStats` +
-/// `broadcastUserInfo(BASE_STATS, …)`).
 pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
     let (class_id, base_class_id) = world
         .objects
@@ -640,8 +552,6 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
         .get_or_base(class_id, base_class_id)
         .cloned()
         .unwrap_or_default();
-    // Through the shared composition, so a worn armor set's flat bonus is not
-    // dropped by a dye redraw (this path used to sum template + hennas only).
     let composed = crate::game_loop::stats::base_stats::compose_base_stats(world, oid);
 
     if let Some((player, mut base, mods, inventory, mut vitals, mut speeds, mut combat)) =
@@ -688,8 +598,6 @@ pub(crate) fn apply_henna_change(world: &mut World, client_id: u32, oid: i32) {
         vitals.cur_mp = vitals.cur_mp.min(f64::from(vitals.max_mp));
     }
 
-    // `HennaInfo` first, then `broadcastUserInfo`, as `addHenna`/`removeHenna`
-    // send them.
     send_henna_info(world, client_id, oid);
     super::player_info::broadcast_user_info_of(
         world,
@@ -729,15 +637,13 @@ fn equip_henna_lines(world: &World, oid: i32) -> Vec<sp::HennaLine> {
         .collect()
 }
 
-/// The stats the player's dyes add up to.
 pub(crate) fn worn_stat_sums(world: &World, oid: i32) -> data::model::stats::BaseStatValues<i32> {
     let slots = world.comp_opt::<components::skills::HennaSlots>(oid);
     let slots = slots.map_or_default(|h| h.0);
     world.data.hennas.stat_sums(&slots)
 }
 
-/// The eight `(getX(), getX() + sign · getHennaValue(X))` pairs in
-/// [`HENNA_STAT_ORDER`]. `getX()` (`BaseStats`) already includes worn henna.
+/// `BaseStats` already includes the worn henna.
 fn stat_preview(world: &World, oid: i32, sign: i32) -> Option<StatPreview> {
     let base = world
         .objects
@@ -747,10 +653,6 @@ fn stat_preview(world: &World, oid: i32, sign: i32) -> Option<StatPreview> {
     Some(HENNA_STAT_ORDER.map(|s| (base.get(s), (base.get(s) + sign * worn.get(s)).to_i16())))
 }
 
-/// Java `Player.setClassId`'s "Remove class permitted hennas" block: slots 1-4,
-/// each dye the **new** class may not wear goes through the full
-/// [`remove_henna`] — refund, fee and messages included. Returns whether
-/// anything came off.
 pub(crate) fn drop_hennas_the_class_cannot_wear(world: &mut World, oid: i32) -> bool {
     let class_id = class_id_of(world, oid);
     let client_id = crate::game_loop::helpers::client_for_player(world, oid).unwrap_or(0);

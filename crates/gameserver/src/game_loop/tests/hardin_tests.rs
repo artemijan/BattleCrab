@@ -1,6 +1,3 @@
-//! Hardin, the Agent of Chaos (`ai/areas/TalkingIsland/Hardin`): the
-//! re-awakening and the original class it records.
-
 use super::*;
 use crate::game_loop::quests;
 use data::model::components::player::LastFolkNpc;
@@ -24,7 +21,6 @@ const CHAOS_POMANDER: i32 = 37374;
 fn hardin_world(class: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = quest_test_world();
     world.data = dist::game_data_owned();
-    // A GM, for `//setclass`.
     let mut chr = dummy_char(PLAYER, "Hardin");
     (chr.x, chr.y, chr.z) = SPOT;
     chr.access_level = 100;
@@ -83,8 +79,8 @@ fn hardin_lists_the_same_awakening_group_only() {
 fn hardin_reawakens_and_records_the_original_class() {
     let (mut world, mut rx, hardin) = hardin_world(SIGEL_PHOENIX_KNIGHT);
     give_item(&mut world, PLAYER, 990_102, CHAOS_ESSENCE, 1);
-    // A skill `HardinRemovedSkills` takes from a Sigel Hell Knight. (The GM
-    // skips `checkPlayerSkills`, so only this list can take it.)
+    // The GM skips `checkPlayerSkills`, so only `HardinRemovedSkills` can take
+    // this skill from a Sigel Hell Knight.
     world
         .cfg
         .character
@@ -114,7 +110,6 @@ fn hardin_reawakens_and_records_the_original_class() {
     assert!(!book.contains_key(&10105), "removed for the new class");
     assert_ne!(drain(&mut rx), [] as [std::vec::Vec<u8>; 0]);
 
-    // A second re-awakening keeps the first original class.
     give_item(&mut world, PLAYER, 990_103, CHAOS_ESSENCE, 1);
     event(
         &mut world,
@@ -129,7 +124,6 @@ fn hardin_reawakens_and_records_the_original_class() {
     );
 }
 
-/// F94: a class the list does not offer is refused.
 #[test]
 fn hardin_refuses_a_class_off_the_list() {
     let (mut world, _rx, hardin) = hardin_world(SIGEL_PHOENIX_KNIGHT);
@@ -154,7 +148,6 @@ fn admin_setclass_on_the_base_class_forgets_the_original_class() {
         Some(SIGEL_PHOENIX_KNIGHT)
     );
 
-    // `//setclass` acts on the targeted player only.
     world
         .objects
         .add_components(&PLAYER, TargetRef(Some(PLAYER)));
@@ -187,7 +180,6 @@ fn the_original_class_is_restored_at_login() {
     assert_eq!(bundle.player.base_template_class(), SIGEL_PHOENIX_KNIGHT);
 }
 
-/// He re-awakens nobody into a retired class, whatever class they come from.
 #[test]
 fn hardin_offers_no_retired_class() {
     for class in 148..=181 {

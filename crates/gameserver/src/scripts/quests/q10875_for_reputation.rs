@@ -1,11 +1,3 @@
-//! For Reputation (10875) — port of
-//! `dist/game/data/scripts/quests/Q10875_ForReputation/`: the trust of the
-//! Blackbird Clan and of the Giant Trackers, of level 6, for Kekropus'
-//! certificate, once, from 103 while Lionel's fourth test is on. F176 on the
-//! start button. F237: nobody writes the two certificates of that trust, so
-//! the trust itself is looked at too; the certificate was given twice in place
-//! of the spellbook; two pages are named wrongly.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, MinLevel},
@@ -23,7 +15,6 @@ const KEKROPUS_CERTIFICATE: i32 = 47831;
 const MIN_LEVEL: i32 = 103;
 
 const TRUST: i32 = 6;
-/// "Spellbook: Vitality of the Exalted".
 const SPELLBOOK: i32 = 47854;
 fn trusted(ctx: &QuestCtx) -> bool {
     ((ctx.quest_items_count(BLACKBIRD_CLAN_CERTIFICATION) > 0)
@@ -32,13 +23,11 @@ fn trusted(ctx: &QuestCtx) -> bool {
             || ctx.faction_level(Faction::GiantTrackers) >= TRUST)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34237-00.html"),
     (Begun("Q10873_ExaltedReachingAnotherLevel"), "34237-00.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KRENAHT, Created, "34237-01.htm"),
     (KRENAHT, MeetsAt(1, trusted), "34237-06.htm"),

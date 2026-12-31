@@ -1,20 +1,9 @@
-//! Kekropus' Letter (10390) — port of
-//! `dist/game/data/scripts/quests/Q10390_KekropusLetter/`: after 10360, the
-//! player's class master hands over Kekropus' call; Bathis gives the letter
-//! and a Heine scroll, Gosta an Alligator Island scroll, and Eli pays.
-//!
-//! F171: the masters' start buttons ignore the level range the masters'
-//! pages enforce (40–45), so a crafted bypass started it at any level. The
-//! port refuses the start outside the range. Round 7: nor do they check
-//! 10360, which only the talk gate reads; the port checks it too.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::kekropus_letters::welcome;
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 
 pub const QUEST_NAME: &str = "Q10390_KekropusLetter";
 
-// NPCs
 const RAYMOND: i32 = 30289;
 const RAINS: i32 = 30288;
 const TOBIAS: i32 = 30297;
@@ -30,10 +19,9 @@ const INVISIBLE_NPC: i32 = 19543;
 const MASTERS: [i32; 8] = [
     RAYMOND, RAINS, TOBIAS, DRIKUS, MENDIO, GERSHWIN, ESRANDELL, ELLENIA,
 ];
-// Items
 const KEKROPUS_LETTER: i32 = 36706;
-const HAINE_SOE: i32 = 37112; // Scroll of Escape: Heine
-const ALLIGATOR_ISLAND_SOE: i32 = 37025; // Scroll of Escape: Alligator Island
+const HAINE_SOE: i32 = 37112;
+const ALLIGATOR_ISLAND_SOE: i32 = 37025;
 
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 45;
@@ -41,7 +29,6 @@ const MAX_LEVEL: i32 = 45;
 const GROW_STRONGER_UNTIL_KEKROPUS_AT_LV_46: i32 = 1_802_566;
 const ALLIGATOR_ISLAND_IS_A_GOOD_HUNTING_ZONE: i32 = 1_802_552;
 
-// `Race` ordinals.
 const HUMAN: i32 = 0;
 const ELF: i32 = 1;
 const DARK_ELF: i32 = 2;
@@ -55,8 +42,6 @@ const TALK_NPCS: &[i32] = &[
 
 pub struct Q10390KekropusLetter;
 
-/// Java `isRightMaster`: the master of the player's own race (and, for the
-/// human and elven guilds, of their fighter or mage line).
 fn is_right_master(ctx: &QuestCtx) -> bool {
     let same_race = ctx.npc_race() == Some(ctx.player_race());
     match ctx.npc_id {
@@ -108,9 +93,6 @@ impl QuestScript for Q10390KekropusLetter {
             }
             "30289-04.htm" | "30288-04.htm" | "30297-04.htm" | "30505-04.htm" | "30504-04.htm"
             | "32196-04.htm" | "30158-04.htm" | "30155-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED, and the voice
-                // and the page still come; a failed offer is refused (J, fixed:
-                // Java starts).
                 if ctx.is_created() {
                     if self.start_condition_html(ctx).is_some()
                         || ctx.cond_level(MIN_LEVEL, MAX_LEVEL, "").is_some()

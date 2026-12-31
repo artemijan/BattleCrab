@@ -1,10 +1,3 @@
-//! Port of `org.l2jmobius.gameserver.GameServer` — bootstrap in the same order
-//! (GUI dropped by decision #10; `ThreadPool` replaced by the game thread + tokio
-//! runtime per `THREADING_MODEL)`: logging and the monitor, config, the
-//! datapack, geodata and its pathfinding worker, the DB thread, the game
-//! thread (handed `scripts::install`), the login link and the client listener;
-//! then it waits for shutdown and joins the threads in turn.
-
 use commons::config::IniSection;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
@@ -19,19 +12,9 @@ use network::loginlink::{self, LoginLinkConfig};
 use tokio::net::TcpListener;
 use tracing::{info, warn};
 
-/// The game thread is a single thread that allocates constantly — a `Vec` per
-/// packet built, per broadcast recipient, per per-tick scratch list — and it is
-/// the one thread whose latency the whole server's tick budget rides on. The
-/// system allocator is not tuned for that shape; mimalloc's thread-local free
-/// lists are.
 #[global_allocator]
 static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-/// The monitor sampler's heap reading (`docs/MONITORING.md` §4): mimalloc's
-/// committed memory. Precise on Windows, and on Linux/macOS the read/write
-/// memory mimalloc has reserved — which is the number that tracks a leak or a
-/// burst, as opposed to RSS, which also counts code, stacks and the mmapped
-/// geodata.
 #[expect(
     clippy::unnecessary_wraps,
     reason = "the monitor takes a probe that may have no answer"
@@ -55,42 +38,27 @@ fn heap_bytes() -> Option<u64> {
     Some(current_commit as u64)
 }
 
-/// How long the database gets to write what is queued when the game loop hangs.
 const HANG_FLUSH_TIMEOUT: Duration = Duration::from_secs(60);
 
 #[tokio::main]
 async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
-    // Where the datapack lives, as a path *prefix*. The process deliberately
-    // does NOT chdir into it: everything datapack-relative is addressed through
-    // this root, so anything that is not part of the datapack — above all the
-    // SQLite `URL`, which must name the same file as the login server's —
-    // resolves against the directory the server was actually started in.
-    //
-    // Resolved before logging is set up, because `Logging.ini` lives in the
-    // datapack too — hence the deferred `root_source` rather than logging from
-    // inside the resolver.
+    // The process does not chdir into the datapack, so other relative paths,
+    // such as the SQLite URL, resolve against the start directory.
     let (datapack_root, root_source) = resolve_datapack_root();
 
-    // Held for the whole of `main`: dropping it stops the writer threads and
-    // truncates the tail of the log.
+    // Held for the whole of `main`: dropping it stops the log writers and cuts
+    // off the tail of the log.
     let log_guard = commons::logging::init(&datapack_root, "game_server");
     commons::logging::install_panic_hook();
     root_source.report(&datapack_root);
 
-    // Audit records travel their own never-dropped sink; the guard joins the
-    // writer on shutdown so nothing queued is lost. Started after logging so
-    // that any complaint from it is visible.
+    // Keep the guard to the end of `main` so queued audit records are written.
     let audit_guard = commons::audit::init(
         &datapack_root,
         &commons::audit::AuditConfig::load_from(&datapack_root),
     );
 
-    // "How is the server doing" is a counter question, not a log question —
-    // the sampler below charts these on the dashboard.
     game_loop::register_metrics();
-    // The 5 s sampler + channel the dashboard polls (Monitor.ini), which also
-    // searches this server's logs for it. Started right after registration so
-    // its baseline predates any traffic.
     commons::monitor::spawn(
         "game_server",
         &commons::monitor::MonitorConfig::load(&datapack_root, 7779),
@@ -101,9 +69,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
 
     let server_load_start = Instant::now();
 
-    // Java: Config.load(ServerMode.GAME).
     let mut config = Config::load_from(&datapack_root);
-    // Before anything is loaded: a server without its key is of no use.
     let tls_key = commons::tls::ServerKey::load(config.server.tls_key_file.as_ref())
         .inspect_err(|e| tracing::error!("GameServer: {e}"))?;
     info!("GameServer: TLS key {}", tls_key.fingerprint());
@@ -122,8 +88,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             fake_players_enabled: config.custom_misc.fake_players_enabled,
         },
     );
-    // Stat ceilings + run-speed boost live in Player.ini; fold them into the
-    // read-only data bundle the stat finalizers read (`GameData::combat_caps`).
     data.combat_caps = data::CombatCaps {
         run_spd_boost: config.character.run_spd_boost,
         max_run_speed_summon: config.character.max_run_speed_summon,
@@ -141,8 +105,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         max_dance_count: config.character.max_dance_count,
         max_triggered_buff_count: config.character.triggered_buffs_max_amount,
     };
-    // GM login-state / hero-aura settings live in General.ini; fold them into
-    // the same data bundle the enter-world flow and UserInfo read.
     data.gm = data::GmSettings {
         hero_aura: config.general.gm_hero_aura,
         startup_builder_hide: config.general.gm_startup_builder_hide,
@@ -160,13 +122,10 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         gm: config.general.skill_check_gm,
     };
     data.default_access_level = config.general.default_access_level;
-    // `HtmCache.loadFile`'s content-affecting key, installed before any
-    // html is read.
+    // Must be set before any html is read.
     data::htm_cache::set_html_settings(data::htm_cache::HtmlSettings {
         check_encoding: config.general.check_html_encoding,
     });
-    // `HtmCache.getInstance()`: on `HtmCache = True` every html file is loaded
-    // now, so no dialog open ever reads the disk on the game thread.
     let html = data::htm_cache::install_cache(&datapack_root, config.general.htm_cache);
     if config.general.htm_cache {
         info!(
@@ -177,41 +136,28 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     } else {
         info!("Cache[HTML]: Running lazy cache.");
     }
-    // Player.ini `EnableModifySkillDuration`/`SkillDurationList`: bake the
-    // per-skill `abnormalTime` overrides into the loaded skills (Java does this
-    // in the `Skill` constructor). No-op when the list is empty/disabled.
     data.skill_data
         .apply_skill_duration_list(&config.character.skill_duration_list);
 
-    // Java: print_section("Geodata") → GeoEngine.getInstance() (scans
-    // GeoDataPath for `{x}_{y}.l2j` regions; missing files just stay null).
     print_section("Geodata");
     let mut geo_engine = geo::GeoEngine::load(std::path::Path::new(&config.geoengine.geodata_path));
-    // "Avoid wrong configuration when no files are loaded."
     if geo_engine.loaded_tiles().is_empty() && config.geoengine.path_finding > 0 {
         config.geoengine.path_finding = 0;
         info!("GeoEngine: Pathfinding is disabled.");
     }
     geo_engine.path_finding = config.geoengine.path_finding > 0;
     geo_engine.avoid_obstructed_path_nodes = config.geoengine.avoid_obstructed_path_nodes;
-    // Door collision polygons register before the engine is shared — the
-    // path worker sees closed doors through the same queries (Java
-    // `checkIfDoorsBetween` inside canSeeTarget/canMoveToTarget). The door
-    // *entities* spawn on the game thread (`game_loop::npc::doors::spawn_doors`).
+    // Doors must be registered before the geodata engine is shared with the
+    // path worker.
     for t in &data.door_data.doors {
         gameserver::game_loop::npc::register_door_collision(&mut geo_engine, t);
     }
     let geo = Arc::new(geo_engine);
 
-    // The unified service→game channel (network, login-link, DB, path — each
-    // service gets its own typed facade over the same sender), plus the
-    // per-service command channels the game thread sends *to* them on.
     let (events_tx, events_rx) = std::sync::mpsc::channel::<GameEvent>();
     let net_tx = gameserver::game_loop::channel::net_event_tx(events_tx.clone());
     let login_tx = gameserver::game_loop::channel::login_event_tx(events_tx.clone());
     let db_event_tx = gameserver::game_loop::channel::db_event_tx(events_tx.clone());
-    // The Audit page's live client list (`docs/MONITORING.md` §10): the
-    // monitor channel asks the game thread, which owns the sessions.
     let (list_tx, kick_tx) = (events_tx.clone(), events_tx.clone());
     commons::monitor::clients::set_provider(
         move || {
@@ -237,14 +183,10 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_cmd_rx) = tokio::sync::mpsc::unbounded_channel::<DbCommand>();
     let (path_tx, path_req_rx) = std::sync::mpsc::channel();
-    // Released by the game thread once all boot data (incl. clans) is loaded,
-    // gating the login-link connect so the login server can't route players to
-    // a half-populated world (Java: `LoginServerThread.start()` after all data).
+    // Released once boot data is loaded, so the login server cannot route
+    // players to a half-loaded world.
     let (login_ready_tx, login_ready_rx) = tokio::sync::oneshot::channel::<()>();
 
-    // Path-worker thread (Java: CellPathFinding, run synchronously there —
-    // here the game thread talks to it through the channels above). Shares
-    // the read-only geodata; exits when the game thread drops its sender.
     let path_thread = geo::worker::spawn(
         geo.clone(),
         config.geoengine.path.clone(),
@@ -277,7 +219,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         config.server.scheduled_thread_pool_size, config.server.instant_thread_pool_size
     );
 
-    // The game thread owns World; it runs until shutdown is requested.
     let shutdown = Shutdown::new();
     let heartbeat = watchdog::Heartbeat::default();
     let game_thread = game_loop::spawn(
@@ -303,7 +244,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         },
     );
 
-    // Login-link (Java: LoginServerThread.start()).
     let link_cfg = LoginLinkConfig {
         host: config.server.game_server_login_host.clone(),
         port: config.server.game_server_login_port,
@@ -314,8 +254,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         accept_alternate: config.server.accept_alternate_id,
         reserve_host: config.reserve_host_on_login,
         max_players: config.server.maximum_online_users,
-        // Subnet→host pairs from ipconfig.xml (or auto-detected), so the login
-        // server hands each client the game address for its own network.
         hosts: config.ip_config.pairs(),
         server_list_type: config.server.server_list_type,
         server_list_bracket: config.server.server_list_bracket,
@@ -324,7 +262,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     };
     tokio::spawn(loginlink::run(link_cfg, link_rx, login_tx, login_ready_rx));
 
-    // Client connection handler (Java: ConnectionBuilder(...).build().start()).
     let net_cfg = Arc::new(NetworkConfig {
         tls: tls_key.acceptor(),
         protocol_list: config.server.protocol_list.clone(),
@@ -339,8 +276,6 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         config.server.gameserver_hostname, config.server.port_game
     );
     let listener = TcpListener::bind(&bind).await?;
-    // Its own small pool: the acceptor reads `ip_bans` per connection, off the
-    // DB thread, which owns the game's writes.
     let ban_db = match commons::db::connect(&config.server.database_url, 2).await {
         Ok(db) => Some(db),
         Err(e) => {
@@ -356,18 +291,14 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
         config.server.maximum_online_users
     );
 
-    // Java: JVM shutdown hook -> Shutdown. Also handles SIGTERM (systemd's
-    // default stop signal), not just SIGINT — see commons::shutdown.
-    // Also watch the game thread itself: if it dies without a shutdown request
-    // (a panic that escaped the per-packet guard), the process must exit
-    // nonzero so systemd's Restart=on-failure brings the server back instead
-    // of leaving a listener attached to a dead game loop.
+    // Exit nonzero if the game thread dies without a shutdown request, so
+    // systemd restarts the server instead of leaving a listener on a dead game
+    // loop.
     let mut game_join = tokio::task::spawn_blocking(move || game_thread.join());
     let game_result = tokio::select! {
         () = commons::shutdown::wait_for_signal() => {
             info!("GameServer: shutting down.");
             shutdown.request();
-            // Join the game thread so its final tick (drain + save) completes.
             game_join.await?
         }
         res = &mut game_join => res?,
@@ -375,17 +306,15 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             tracing::error!(
                 "GameServer: the game loop hangs in {doing}; flushing DB and exiting for restart."
             );
-            // Neither the game thread nor, through it, the path worker can be
-            // joined. What is already queued for the database still can be
-            // written.
+            // A hung game thread cannot be joined, but what is already queued
+            // for the database can still be written.
             let _ = db_tx.send(DbCommand::Shutdown);
             let flushed = tokio::task::spawn_blocking(move || db_thread.join());
             if tokio::time::timeout(HANG_FLUSH_TIMEOUT, flushed).await.is_err() {
                 tracing::error!("GameServer: the DB flush did not finish either.");
             }
-            // Returning would wait for the hanging thread's `spawn_blocking`.
-            // Dropped by hand, because `exit` runs no destructors and these
-            // guards write the tail of the logs.
+            // Dropped by hand: `exit` runs no destructors and these guards
+            // write the tail of the logs.
             drop(audit_guard);
             drop(log_guard);
             std::process::exit(1);
@@ -397,8 +326,8 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             "GameServer: game thread terminated unexpectedly; flushing DB and exiting for restart."
         );
     }
-    // The game thread's World held the last path-request sender, so the path
-    // worker is already unblocking; then flush and stop the DB thread.
+    // The path worker unblocks once the game thread's World is gone; only then
+    // flush and stop the DB thread.
     tokio::task::spawn_blocking(move || path_thread.join())
         .await?
         .ok();
@@ -411,38 +340,19 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
             "game thread terminated unexpectedly (panic); exiting nonzero for restart".into(),
         );
     }
-    // Java's exit status: 2 after a restart countdown (`startServer.sh`
-    // loops on it), 0 otherwise.
+    // Exit code 2 after a restart countdown (the start script loops on it), 0
+    // otherwise.
     let code = shutdown.exit_code();
     info!("GameServer: shutdown complete (exit status {code}).");
     Ok(std::process::ExitCode::from(code))
 }
 
-/// Locates the datapack and returns it as a path **prefix** (empty, or ending
-/// in `/`) to be joined onto datapack-relative paths.
-///
-/// Explicitly does not change the working directory. The server used to chdir
-/// into `dist/game`, which made every relative path in every ini resolve
-/// against the datapack — including `URL`, the SQLite file shared with the
-/// login server. That is the wrong default for exactly that one setting: the
-/// two servers then need *different* URL strings to name the *same* file, and
-/// making them match silently points the game server at its own empty database
-/// (SQLite creates rather than fails), which surfaces as "no such table".
-///
-/// `DATAPACK_ROOT` overrides the search for deployments that keep the datapack
-/// somewhere other than beside the binary.
-/// How the datapack root was found. The resolver runs before the logging
-/// subscriber exists — `Logging.ini` is itself datapack-relative — so it
-/// returns where the root came from instead of logging it, and `main` reports
-/// it through [`RootSource::report`] once there is somewhere for it to go.
+/// How the datapack root was found; returned rather than logged because the
+/// resolver runs before logging is set up.
 enum RootSource {
-    /// Taken from the `DATAPACK_ROOT` override.
     Env,
-    /// Launched from inside the datapack (the deployed layout).
     Deployed,
-    /// Launched from the repo root (the development layout).
     Dev,
-    /// Nothing found; falling back to the working directory.
     NotFound,
 }
 
@@ -471,16 +381,12 @@ fn resolve_datapack_root() -> (String, RootSource) {
         };
         return (root, RootSource::Env);
     }
-    // Launched from inside the datapack (the deployed layout).
     if std::path::Path::new(CONFIG).exists() {
         return (String::new(), RootSource::Deployed);
     }
-    // Launched from the repo root (the development layout).
     if std::path::Path::new("dist/game").join(CONFIG).exists() {
         return ("dist/game/".to_string(), RootSource::Dev);
     }
-    // Fall through with an empty root so the config loader reports the missing
-    // file against the working directory, which is where the user expects it.
     (String::new(), RootSource::NotFound)
 }
 

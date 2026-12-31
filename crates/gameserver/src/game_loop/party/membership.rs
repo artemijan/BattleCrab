@@ -1,6 +1,3 @@
-//! Member management: add/remove, withdraw, oust, leader change, disband
-//! and the leave-world hook.
-
 use super::POSITION_BROADCAST_TICKS;
 use super::broadcast_to_party;
 use super::clear_linked_request;
@@ -23,7 +20,6 @@ use network::server_packets::PartyMemberView;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
 
-/// `PartySmallWindowAll` to `member`: everyone in the party but themselves.
 fn send_full_window(world: &World, party: &Party, member: i32) {
     let others: Vec<PartyMemberView> = party
         .members
@@ -38,7 +34,6 @@ fn send_full_window(world: &World, party: &Party, member: i32) {
     );
 }
 
-/// `Party.addPartyMember` (pets/CC/duel/tactical-sign hooks dropped).
 pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32) {
     let Some(party) = world.parties.get(&party_id) else {
         return;
@@ -46,7 +41,6 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
     if party.contains(new_member) {
         return;
     }
-    // A pending loot-rule vote dies on member change.
     if world.parties[&party_id].loot_change.is_some() {
         finish_loot_change(world, party_id, false);
     }
@@ -66,7 +60,6 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
     let leader_name = player_name_or_empty(world, leader);
     let new_name = player_name_or_empty(world, new_member);
 
-    // New member: the full window (everyone but themselves) + "you joined".
     send_full_window(world, party, new_member);
     send_sm_to_player(
         world,
@@ -75,9 +68,6 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
         &[SmParam::Text(leader_name)],
     );
 
-    // "C1 has joined the party" goes to everyone but the joiner (Java
-    // `broadcastToPartyMembers(player, msg)`); existing members also get the
-    // Add window entry, and everyone the new member's HP bar.
     let joined_sm = server_packets::system_message_with(
         sm_ids::C1_HAS_JOINED_THE_PARTY,
         &[SmParam::Text(new_name)],
@@ -101,9 +91,6 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
             send_to_player(world, m, su.clone());
         }
     }
-    // "update partySpelled": every member's party icons, then
-    // `member.broadcastUserInfo()` (relation bits refresh), then the full icon
-    // update of the member's summons.
     for &m in &members {
         crate::game_loop::skills::effects::icons::update_party_icons(world, m);
         broadcast_user_info(world, m);
@@ -116,18 +103,11 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
         }
     }
 
-    // The party's tactical signs are pushed to the arriving member's client
-    // (Java `addPartyMember`'s `applyTacticalSigns(player, false)` tail) —
-    // the markers are party state, so a latecomer sees the ones already set.
     super::apply_tactical_signs(world, party_id, new_member, false);
 
-    // A member joining a channelled party gets the CC window opened (Java
-    // `addPartyMember`'s `ExOpenMPCC` tail).
     let open = server_packets::ex_open_mpcc();
     super::command_channel::send_if_in_cc(world, party_id, new_member, open);
 
-    // The 12 s position broadcast starts with the first real member add
-    // (Java: `_positionBroadcastTask == null`), initial delay = period / 2.
     if started_broadcast {
         let seq = world.parties[&party_id].seq;
         world.scheduler.schedule(
@@ -137,11 +117,6 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
     }
 }
 
-// ---------------------------------------------------------------------------
-// Leave / oust / disband / leader change
-// ---------------------------------------------------------------------------
-
-/// `PartyMessageType`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LeaveType {
     Left,
@@ -150,14 +125,9 @@ pub(crate) enum LeaveType {
     None,
 }
 
-/// Java's refusal text for leaving or expelling during an Underground
-/// Coliseum match (`getUCState() != UC_STATE_NONE`), the same string in both
-/// packets.
 const COLISEUM_REFUSAL: &str =
     "You can't dismiss party member when you are in Underground Coliseum.";
 
-/// `RequestWithDrawalParty`: a party member leaves — and leaves their
-/// matching room with it — unless an Underground Coliseum match holds them.
 pub(crate) fn handle_request_withdrawal_party(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -165,19 +135,14 @@ pub(crate) fn handle_request_withdrawal_party(world: &mut World, client_id: u32)
     let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
         return;
     };
-    // Not during a match of the Underground Coliseum.
     if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
         send_message(world, client_id, COLISEUM_REFUSAL);
         return;
     }
     remove_party_member(world, party_id, player, LeaveType::Left);
-    // Java `RequestWithDrawalParty` also drops the player from their matching
-    // room (G30).
     super::rooms::on_party_withdraw(world, player);
 }
 
-/// The opening of the two packets about a party member: the player, the name
-/// they give, and their party with its id.
 fn member_request<'w>(
     world: &'w World,
     client_id: u32,
@@ -188,8 +153,6 @@ fn member_request<'w>(
     Some((player, name, party_id, party))
 }
 
-/// `RequestOustPartyMember`: the leader expels a member by name, unless an
-/// Underground Coliseum match holds the leader.
 pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, name, party_id, party)) = member_request(world, client_id, body) else {
         return;
@@ -197,7 +160,6 @@ pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32
     if !party.is_leader(player) {
         return;
     }
-    // Not during a match of the Underground Coliseum.
     if crate::game_loop::events::underground_coliseum::is_fighting(world, player) {
         send_message(world, client_id, COLISEUM_REFUSAL);
         return;
@@ -212,10 +174,7 @@ pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32
     }
 }
 
-/// `RequestChangePartyLeader` → `Party.changePartyLeader` → `setLeader`.
 pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u32, body: &[u8]) {
-    // Java `SystemMessageId.ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_
-    // LEADERSHIP_TO_ANOTHER_PLAYER` (1399); not in `sm_ids` yet.
     use network::server_packets::sm_ids::ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER;
     let Some((player, name, party_id, party)) = member_request(world, client_id, body) else {
         return;
@@ -227,8 +186,6 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         .copied()
         .find(|&m| player_name_or_empty(world, m).eq_ignore_ascii_case(&name));
     if !is_leader {
-        // A member naming another member is told only the leader may do it;
-        // any other name gets nothing.
         if target.is_some() {
             send_sm_to_player(
                 world,
@@ -240,8 +197,6 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         return;
     }
     let Some(target) = target else {
-        // Java answers this to the *named* player object being absent from
-        // the member list.
         send_sm_to_player(
             world,
             player,
@@ -250,8 +205,6 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         );
         return;
     };
-    // `Party.setLeader`: `!player.isInDuel()` — leadership cannot go to a
-    // member in a duel, and Java says nothing about it.
     if crate::game_loop::combat::duel::is_in_duel(world, target) {
         return;
     }
@@ -274,12 +227,9 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
         party.members.swap(0, idx);
     }
     announce_new_leader(world, party_id);
-    // CC authority follows the leading party's leadership (Java
-    // `Party.setLeader`'s CC tail, SM 1589).
     super::command_channel::on_party_leader_changed(world, party_id, player, target);
 }
 
-/// SM 1384 + `broadcastToPartyMembersNewLeader` (window rebuild for all).
 pub(super) fn announce_new_leader(world: &mut World, party_id: u32) {
     let leader_name = player_name_or_empty(world, world.parties[&party_id].leader());
     let sm = server_packets::system_message_with(
@@ -295,7 +245,6 @@ pub(super) fn announce_new_leader(world: &mut World, party_id: u32) {
     }
 }
 
-/// `Party.removePartyMember(player, type)`.
 pub(crate) fn remove_party_member(
     world: &mut World,
     party_id: u32,
@@ -321,15 +270,11 @@ pub(crate) fn remove_party_member(
 
     {
         let party = world.parties.get_mut(&party_id).expect("checked");
-        // A pending loot-rule vote survives the leave: Java's
-        // `removePartyMember` leaves `_changeRequestDistributionType` and its
-        // timer alone while two or more members remain, so the vote still
-        // ends by an answer or by the timeout's `finishLootRequest(false)` —
-        // the cancel packet and SM for everyone left.
+        // A pending loot-rule vote survives a leave; it still ends by an answer
+        // or its timeout.
         party.members.retain(|&m| m != leaver);
     }
     world.objects.remove_component::<PartyRef>(&leaver);
-    // `if (player.isInDuel()) DuelManager.onRemoveFromParty(player)`.
     crate::game_loop::combat::duel::on_remove_from_party(world, leaver);
 
     let leaver_name = player_name_or_empty(world, leaver);
@@ -372,14 +317,11 @@ pub(crate) fn remove_party_member(
     broadcast_to_party(world, party_id, &delete, None);
     broadcast_user_info(world, leaver);
 
-    // The leaver's CC window closes (Java `removePartyMember`'s `ExCloseMPCC`
-    // tail). Java also leaves `CommandChannel._commandLeader` stale when the
-    // CC leader disconnects but their party survives — kept.
+    // The channel leader is deliberately left stale when the CC leader
+    // disconnects but their party survives.
     let close = server_packets::ex_close_mpcc();
     super::command_channel::send_if_in_cc(world, party_id, leaver, close);
 
-    // `applyTacticalSigns(player, true)` — the leaver's client drops the
-    // markers; the party keeps the signs themselves for whoever stays.
     super::apply_tactical_signs(world, party_id, leaver, true);
 
     if was_leader {
@@ -387,28 +329,17 @@ pub(crate) fn remove_party_member(
     }
 }
 
-/// `Party.disbandParty` — SM 203 to everyone, all windows cleared, party
-/// gone. (Java re-enters `removePartyMember` per member with `_disbanding`
-/// set; the observable packets are the dissolve SM + each member's
-/// `PartySmallWindowDeleteAll`, which this sends directly.)
 pub(crate) fn disband_party(world: &mut World, party_id: u32) {
-    // A collapsing party takes its command channel down with it when it is
-    // the CC leader's party, or just detaches otherwise (Java
-    // `removePartyMember`'s size==1 branch).
     super::command_channel::on_party_dissolving(world, party_id);
     let Some(party) = world.parties.get_mut(&party_id) else {
         return;
     };
-    party.seq = party.seq.wrapping_add(1); // kill outstanding tasks
+    party.seq = party.seq.wrapping_add(1);
     let members = party.members.clone();
     let sm = server_packets::system_message_with(sm_ids::THE_PARTY_HAS_DISPERSED, &[]);
     for &m in &members {
-        // Java reaches this through `removePartyMember` per member, so every
-        // one of them gets the sign wipe; done here for the same reason the
-        // dissolve SM is.
         super::apply_tactical_signs(world, party_id, m, true);
         world.objects.remove_component::<PartyRef>(&m);
-        // Java's per-member `removePartyMember` → `onRemoveFromParty`.
         crate::game_loop::combat::duel::on_remove_from_party(world, m);
         send_to_player(world, m, sm.clone());
         send_to_player(world, m, server_packets::party_small_window_delete_all());
@@ -419,9 +350,6 @@ pub(crate) fn disband_party(world: &mut World, party_id: u32) {
     }
 }
 
-/// After `player` is renamed: the other members' party windows are wiped
-/// and redrawn (`broadcastToPartyMembers(player, PartySmallWindowDeleteAll)`,
-/// then `PartySmallWindowAll` to each of them).
 pub(crate) fn redraw_windows_of_others(world: &mut World, player: i32) {
     let Some((_, party)) = party_of(world, player) else {
         return;
@@ -432,22 +360,17 @@ pub(crate) fn redraw_windows_of_others(world: &mut World, player: i32) {
     }
 }
 
-/// Player left the world (logout/restart/disconnect): party + request
-/// cleanup. Called by `store_and_remove_player`.
 pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
-    if let Some(req) = clear_linked_request(world, object_id) {
-        // A vanished inviter's embryo party dies with the invite.
-        if let RequestKind::PartyInvite { party_id } = req.kind {
-            // A vanished invitee can no longer answer: the inviter is told as
-            // for a decline and may invite again at once.
-            if req.answerer {
-                send_to_player(world, req.other, server_packets::join_party(0));
-                if let Some(party) = world.parties.get_mut(&party_id) {
-                    party.pending_invitation = false;
-                }
+    if let Some(req) = clear_linked_request(world, object_id)
+        && let RequestKind::PartyInvite { party_id } = req.kind
+    {
+        if req.answerer {
+            send_to_player(world, req.other, server_packets::join_party(0));
+            if let Some(party) = world.parties.get_mut(&party_id) {
+                party.pending_invitation = false;
             }
-            drop_party_if_unborn(world, party_id);
         }
+        drop_party_if_unborn(world, party_id);
     }
     super::clear_linked_partner_request(world, object_id);
     if let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&object_id).copied() {
@@ -455,8 +378,6 @@ pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
     }
 }
 
-/// `ClassChange`'s party refresh: every other member drops its party window
-/// and rebuilds it, so the switched member's class shows.
 pub(crate) fn refresh_windows_after_class_change(world: &mut World, player: i32) {
     let Some(party_id) = super::command_channel::party_id_of(world, player) else {
         return;

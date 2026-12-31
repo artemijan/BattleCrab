@@ -1,18 +1,6 @@
-//! The `/admin` surface (DASHBOARD.md §16). Every handler starts with
-//! `require_admin`; there is no partially-open route in this module.
-//!
-//! Two rules bound what an admin can do from here:
-//!
-//! * **Never upward.** `accessLevel` can only be written to values ≤ 0 (ban /
-//!   unban) — enforced again inside `db::admin::set_access_level`, so this
-//!   module cannot become a promotion primitive even by mistake.
-//! * **Never sideways.** A mutation is refused when the target's level is at or
-//!   above the acting admin's own (`assert_outranks`). That stops equal admins
-//!   from banning each other — and, since an admin does not outrank themself,
-//!   it also makes self-ban impossible. Those cases are DB-console territory.
-//!
-//! Every mutation logs who did what to whom. Bans, new GM accounts and password
-//! resets are also records in the GM audit log (DASHBOARD.md §16.5).
+//! Every handler starts with `require_admin`. `accessLevel` is only ever
+//! written at or below 0, and a mutation is refused when the target's level is
+//! at or above the admin's own (so also no self-ban).
 
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, StatusCode};
@@ -54,8 +42,6 @@ pub fn router() -> Router<AppState> {
         )
 }
 
-/// The peer-protection rule. `Err` unless the actor strictly outranks the
-/// target — see the module docs for why "at or above" is the refusal line.
 fn assert_outranks(actor: &Account, target_level: i32) -> ApiResult<()> {
     if target_level >= actor.access_level {
         return Err(ApiError::Forbidden);
@@ -63,9 +49,6 @@ fn assert_outranks(actor: &Account, target_level: i32) -> ApiResult<()> {
     Ok(())
 }
 
-/// The admin who asks, and the game account called `login`, which they must
-/// outrank: a GM's game account is protected the same way their master account
-/// is.
 async fn outranked_game_account(
     app: &AppState,
     headers: &HeaderMap,
@@ -79,7 +62,6 @@ async fn outranked_game_account(
     Ok((actor, target))
 }
 
-/// The GM audit record of a ban or an unban.
 fn audit_access_level(event: &str, actor: &Account, target: &Account, level: i32) {
     audit_admin(
         event,
@@ -96,19 +78,15 @@ fn audit_access_level(event: &str, actor: &Account, target: &Account, level: i32
 pub struct ListQuery {
     #[serde(default)]
     pub q: String,
-    /// Column to sort by; `MasterSort::parse` is the whitelist.
     #[serde(default)]
     pub sort: String,
-    /// `asc` or `desc` (the default).
     #[serde(default)]
     pub dir: String,
     pub limit: Option<i64>,
     pub offset: Option<i64>,
 }
 
-/// Caps a caller-supplied page size. 200 rows is far past what the UI shows;
-/// anything larger is a mistake or a scrape, and this DB is shared with the
-/// live game (DASHBOARD.md §3.3).
+/// This database is shared with the live game.
 fn page_limit(requested: Option<i64>) -> i64 {
     requested.unwrap_or(50).clamp(1, 200)
 }
@@ -127,8 +105,6 @@ async fn list_accounts(
 ) -> ApiResult<Json<MasterListResponse>> {
     require_admin(&app, &headers).await?;
 
-    // Unknown names are a 400, not a silent default: the FE builds these from
-    // a fixed set, so an unrecognised value is a bug worth surfacing.
     let sort = MasterSort::parse(&query.sort)
         .ok_or_else(|| ApiError::BadRequest(format!("unknown sort column: {:?}", query.sort)))?;
     let dir = SortDir::parse(&query.dir)
@@ -198,8 +174,8 @@ async fn verify_master(
 
 #[derive(Deserialize)]
 pub struct AccessLevelRequest {
-    /// ≤ 0 only: 0 restores a normal account, negative bans it. Positive
-    /// values are refused — the dashboard cannot grant privileges.
+    /// 0 restores a normal account, negative bans it; positive values are
+    /// refused.
     pub level: i32,
 }
 
@@ -239,9 +215,6 @@ pub struct GameAccountSearchQuery {
     pub limit: Option<i64>,
 }
 
-/// Search across *all* game accounts, including rows the login server
-/// auto-created that no master owns — those are unreachable from the master
-/// list, and this is the only way an admin finds them.
 async fn search_game_accounts(
     State(app): State<AppState>,
     headers: HeaderMap,
@@ -259,11 +232,6 @@ pub struct CreateGameAccountRequest {
     pub password: String,
 }
 
-/// Creates a GM game account: it lands under the acting admin's own master
-/// address with the actor's `accessLevel` copied onto it (MVP requirement —
-/// game admins are minted by dashboard admins for themselves). The level is
-/// read from the actor inside `db::admin`, never from the request, so this
-/// cannot grant more than the actor already holds.
 async fn create_game_account(
     State(app): State<AppState>,
     headers: HeaderMap,
@@ -282,8 +250,6 @@ async fn create_game_account(
         level = actor.access_level,
         "admin: created GM game account at own access level"
     );
-    // GmAudit, not Accounting: one person acting on the game's access levels is
-    // the same class of event as a `//` command in-game.
     audit_admin(
         "create_gm_game_account",
         &actor,
@@ -320,13 +286,8 @@ pub struct SetPasswordRequest {
     pub password: String,
 }
 
-/// Support path for "player lost access to a game account". Writes the game's
-/// own hash, so the new password works in the real client immediately.
-///
-/// Deliberately game-accounts-only: a *master* password is never set by an
-/// admin — that would be silent account takeover of the identity that owns
-/// everything else. Masters recover through the email reset flow, which proves
-/// inbox control instead of trusting whoever holds an admin session.
+/// Game accounts only: an admin setting a master password would be a silent
+/// takeover. Masters recover by email.
 async fn set_game_account_password(
     State(app): State<AppState>,
     headers: HeaderMap,
@@ -345,8 +306,6 @@ async fn set_game_account_password(
         target = %login,
         "admin: reset game account password"
     );
-    // The record that answers "who changed my password" — the single most
-    // likely question to reach a support inbox.
     audit_admin(
         "set_game_account_password",
         &actor,

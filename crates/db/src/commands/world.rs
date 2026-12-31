@@ -1,6 +1,3 @@
-//! World-state rows: grand bosses, NPC respawns, ground items and the
-//! global variable table.
-
 use crate::{
     DbCommand, clear_ground_items, delete, insert_new, store_ground_items, update_by_id, upsert,
     warn_err,
@@ -12,8 +9,6 @@ use entities::entity::{
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait};
 
-/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
-/// those here.
 pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
     let written = match cmd {
         DbCommand::StoreGrandBoss { boss } => {

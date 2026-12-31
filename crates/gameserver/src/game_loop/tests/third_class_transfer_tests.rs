@@ -1,6 +1,3 @@
-//! The Salvation third class transfer: Day of Destiny (10341–10346) and its
-//! instance, the Evil Incubator (185), on the real templates and htmls.
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
 use data::model::components::social::Quests;
@@ -29,17 +26,14 @@ const WARRIOR: i32 = 1;
 const GLADIATOR: i32 = 2;
 const DUELIST: i32 = 88;
 
-/// A level-76 Human Gladiator.
 fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(76);
     set_level_race_class(&mut world, PLAYER, 76, HUMAN, GLADIATOR);
-    // The payout's exp recomputes the level from the total.
     let exp = world.data.experience.exp_for_level(76);
     world.player_mut(PLAYER).exp = exp;
     (world, rx)
 }
 
-/// The event with the player next to the NPC, wherever that is.
 fn event_beside(world: &mut World, npc: i32, script: &str, event: &str) {
     stand_by(world, PLAYER, npc);
     bypass(world, 1, &format!("npc_{npc}_Script {script} {event}"));
@@ -74,7 +68,6 @@ fn wave(world: &World, id: i32) -> i64 {
     world.instances.get_var(id, "WORLD_WAVE")
 }
 
-/// A started Q10341 at cond 4: the tags collected and handed in.
 fn ready_for_the_incubator() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = destiny_world();
     let orven = npc_here(&mut world, ORVEN);
@@ -91,8 +84,6 @@ fn ready_for_the_incubator() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// Orven turns away a first class (`-12`), a low level and another race
-/// (`-11`), and offers the quest to a level-76 Gladiator.
 #[test]
 fn orven_gates_on_level_race_and_class_group() {
     const ELF: i32 = 1;
@@ -118,9 +109,6 @@ fn orven_gates_on_level_race_and_class_group() {
     assert_eq!(any_html(&mut rx), page("30857-01.htm", orven));
 }
 
-/// The Quartermaster's errand: one race tag per fallen Vanguard, the same
-/// Vanguard twice gives nothing, and the fourth tag makes cond 3. Handing
-/// them in takes the tags and makes cond 4.
 #[test]
 fn the_four_vanguard_tags() {
     let (mut world, mut rx) = destiny_world();
@@ -162,7 +150,6 @@ fn the_four_vanguard_tags() {
     assert_eq!(item_count(&world, PLAYER, HUMAN_TAG), 0);
 }
 
-/// The whole Evil Incubator run, then Orven's transfer into a Duelist.
 #[test]
 fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     let (mut world, mut rx) = ready_for_the_incubator();
@@ -183,7 +170,6 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     event_beside(&mut world, adolph, "EvilIncubator", "33170-02.html");
     assert_eq!(cond(&world), Some(6));
 
-    // Pick Barton and Hayuk; Alice and Eliyah are sent away.
     let barton = in_world(&world, id, BARTON)[0];
     let hayuk = in_world(&world, id, HAYUK)[0];
     event_beside(&mut world, barton, "EvilIncubator", "selectHelper");
@@ -202,7 +188,6 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     advance_ticks(&mut world, 60);
     assert_eq!(wave(&world, id), 2);
     assert_eq!(alive_monsters(&world, id).len(), 5, "wave_1");
-    // `managerWorldAttack`: the picked officers go for the new monsters.
     let wave_1 = alive_monsters(&world, id);
     for officer in [barton, hayuk] {
         let ai = world.comp::<data::model::npc::NpcAi>(officer);
@@ -213,7 +198,6 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
         );
     }
 
-    // Waves 1–6 follow one another as each is cleared; then the pause.
     for next in 3..=8 {
         for mob in alive_monsters(&world, id) {
             game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
@@ -232,8 +216,6 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
         instance_page("33170-06.html", adolph)
     );
 
-    // Waves 8–15 come every 20 s whatever is left standing; 15 brings the
-    // Gladiator's Death Wound.
     event_beside(&mut world, adolph, "EvilIncubator", "resumeFight");
     assert_eq!(cond(&world), Some(11));
     assert_eq!(wave(&world, id), 9);
@@ -250,7 +232,6 @@ fn a_gladiator_fights_through_the_incubator_and_becomes_a_duelist() {
     assert_eq!(cond(&world), Some(13));
     assert_eq!(item_count(&world, PLAYER, SOE), 1);
 
-    // Out of the instance, Orven does the transfer.
     game_loop::space::instances::exit(&mut world, PLAYER);
     let orven = npc_here(&mut world, ORVEN);
     drain(&mut rx);

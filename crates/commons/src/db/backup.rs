@@ -1,20 +1,11 @@
-//! Backups of the SQLite database, safe while the servers write to it.
-//!
-//! Copying the file is not a backup: with WAL on, committed writes may still be
-//! in the `-wal` file next to it, and a copy taken during a checkpoint can be
-//! half old and half new. `VACUUM INTO` writes one consistent snapshot, and in
-//! WAL mode it blocks no writer.
+//! `VACUUM INTO`, not a file copy: with WAL a copy can miss committed writes or
+//! be torn by a checkpoint.
 
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use super::{DbError, OpenError};
 
-/// Write a snapshot of the database `url` names to `dest`, replacing it.
-///
-/// The snapshot is made and checked under a temporary name, so a failure
-/// leaves the old `dest` as it was.
-///
 /// # Errors
 ///
 /// When the database file is missing, or the snapshot cannot be written or fails
@@ -81,8 +72,6 @@ async fn write_checked(
     }
 }
 
-/// A folder of dated backups of one database: `<database file>.<unix
-/// seconds>.bak`.
 pub struct Folder {
     dir: PathBuf,
     url: String,
@@ -90,8 +79,6 @@ pub struct Folder {
 }
 
 impl Folder {
-    /// The backups in `dir` of the database `url` names.
-    ///
     /// # Errors
     ///
     /// When `url` is not a valid SQLite URL.
@@ -106,8 +93,8 @@ impl Folder {
         })
     }
 
-    /// The backups here, oldest first, as (unix seconds, file). Only names
-    /// this type writes: nothing else in the folder is ever touched.
+    /// The backups here, oldest first, as (unix seconds, file). Only names this
+    /// type writes: nothing else in the folder is ever touched.
     fn list(&self) -> Vec<(u64, PathBuf)> {
         let mut found: Vec<(u64, PathBuf)> = std::fs::read_dir(&self.dir)
             .into_iter()
@@ -126,7 +113,7 @@ impl Folder {
         found
     }
 
-    /// How long until the newest backup is `every` old; zero without one.
+    /// Zero when there is no backup.
     #[must_use]
     pub fn due_in(&self, every: Duration, now: u64) -> Duration {
         self.list().last().map_or(Duration::ZERO, |(stamp, _)| {
@@ -134,8 +121,6 @@ impl Folder {
         })
     }
 
-    /// Take a backup dated `now`. Returns its path.
-    ///
     /// # Errors
     ///
     /// When the folder cannot be made or the backup fails.
@@ -152,8 +137,7 @@ impl Folder {
         Ok(target)
     }
 
-    /// Delete the backups older than `days`, but never the newest one. 0 keeps
-    /// all of them.
+    /// Never deletes the newest backup. 0 days keeps all.
     pub fn prune(&self, days: u32, now: u64) {
         if days == 0 {
             return;
@@ -184,8 +168,6 @@ mod tests {
         format!("jdbc:sqlite:{}?journal_mode=WAL", path.display())
     }
 
-    /// The reason this module exists: the write is committed and still only in
-    /// the WAL, with the database open, and the backup has it.
     #[tokio::test]
     async fn a_backup_has_the_writes_a_file_copy_misses() {
         let dir = scratch("wal");

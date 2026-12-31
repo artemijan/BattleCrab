@@ -1,8 +1,3 @@
-//! Mutual Benefit (10394) — port of
-//! `dist/game/data/scripts/quests/Q10394_MutualBenefit/`: Kelios wants
-//! fifteen Hunter Gargoyles and twenty each of Tarlk and Elder Tarlk
-//! Basilisks.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Levels, NotRace},
@@ -18,23 +13,20 @@ use crate::scripts::quest_kinds::kills::{self, killed_var};
 pub const QUEST_NAME: &str = "Q10394_MutualBenefit";
 
 const KELIOS: i32 = 33862;
-const GARGOYLE: i32 = 20241; // Hunter Gargoyle
-const BASILISK: i32 = 20573; // Tarlk Basilisk
-const ELDER_BASILISK: i32 = 20574; // Elder Tarlk Basilisk
-/// Each hunt and its count.
+const GARGOYLE: i32 = 20241;
+const BASILISK: i32 = 20573;
+const ELDER_BASILISK: i32 = 20574;
 const HUNTS: [(i32, i32); 3] = [(GARGOYLE, 15), (BASILISK, 20), (ELDER_BASILISK, 20)];
 
 const MIN_LEVEL: i32 = 46;
 const MAX_LEVEL: i32 = 52;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33862-09.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33862-08.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33862-02.htm", Show),
     ("33862-03.htm", Show),
@@ -48,7 +40,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33862-01.htm"),
     (ANY, At(1), "33862-05.html"),

@@ -1,5 +1,3 @@
-//! Emperor Helios at his throne, Kekropus, and quest 10859.
-
 use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
@@ -46,7 +44,6 @@ fn to_throne(world: &mut World) {
     }
 }
 
-/// Up with Kekropus's help, and ten minutes later before Helios.
 pub(super) fn begin(world: &mut World, kekropus: i32) -> i32 {
     event(world, kekropus, "Kekropus", "helios");
     appear(world);
@@ -64,7 +61,6 @@ pub(super) fn begin(world: &mut World, kekropus: i32) -> i32 {
     living(world, FIRST)[0]
 }
 
-/// This form falls, whatever killed it, and the next takes the throne.
 fn next_form(world: &mut World, boss: i32, next: i32) -> i32 {
     npc_do_die(world, boss, 0);
     pass(world, 1);
@@ -74,7 +70,6 @@ fn next_form(world: &mut World, boss: i32, next: i32) -> i32 {
     living(world, next)[0]
 }
 
-/// None of his court does anything on its own.
 pub(super) fn hold_court(world: &mut World) {
     for npc in ESCORT.into_iter().chain([MIMILLION, MIMILLUS]) {
         for oid in living(world, npc) {
@@ -84,8 +79,6 @@ pub(super) fn hold_court(world: &mut World) {
     }
 }
 
-/// `ask` gets the raid in only from the leader of its command channel, which the
-/// player is again afterwards.
 #[track_caller]
 pub(super) fn assert_led_by_its_leader(
     world: &mut World,
@@ -98,8 +91,6 @@ pub(super) fn assert_led_by_its_leader(
     world.command_channels.get_mut(&1).unwrap().leader = PLAYER;
 }
 
-/// While `boss` is in each of the statuses of `busy`, `ask` is answered with
-/// the words beside it. The boss waits again afterwards.
 #[track_caller]
 pub(super) fn assert_shut_while_busy(
     world: &mut World,
@@ -179,7 +170,6 @@ fn helios_falls_in_three_forms() {
     let at = pos_of(&world, leopold);
     assert_ne!(casts(&mut world, leopold, None, 60), [] as [i32; 0]);
     assert_eq!(pos_of(&world, leopold), at, "F240: it does not wander");
-    // His watchman's death takes a spear away, and nobody speaks of it again.
     drain(&mut rx);
     npc_do_die(&mut world, mimillus, 0);
     assert!(says(&drain(&mut rx), 2_222_010));
@@ -203,7 +193,6 @@ fn helios_falls_in_three_forms() {
     assert!(has_buff(&world, third, PRANARACH));
     pass(&mut world, 5);
     assert_eq!(living(&world, LEOPOLD).len(), 1);
-    // Nothing gets through the shield, until it is dissolved.
     let hurt = |world: &mut World| {
         let before = hp(world, third);
         combat::npc_receive_damage(world, third, PLAYER, 100_000.0, combat::DamageHit::SKILL);
@@ -234,7 +223,6 @@ fn the_five_hours_end_in_any_form() {
     strike(&mut world, second, 0.9);
     let third = next_form(&mut world, second, HELIOS);
     strike(&mut world, third, 0.4);
-    // Nobody to fight on while the hours run.
     for member in RAID {
         stand(&mut world, member, SPOT);
     }
@@ -249,7 +237,6 @@ fn the_five_hours_end_in_any_form() {
     assert!(world.helios.is_none() && living(&world, HELIOS).is_empty());
     let zone = world.data.zone_data.by_id(THRONE).unwrap();
     assert!(!in_zone(&world, RAID[1], zone));
-    // The next raid has the whole of it again.
     for member in RAID {
         set_position(&mut world, member, SPOT);
     }

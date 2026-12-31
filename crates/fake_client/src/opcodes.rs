@@ -1,6 +1,3 @@
-//! Server packet names by opcode, from Java's `ServerPackets`, so a packet log
-//! reads as names.
-
 const PLAIN: &[(u8, &str)] = &[
     (0x00, "DIE"),
     (0x01, "REVIVE"),
@@ -770,7 +767,6 @@ const EX: &[(u16, &str)] = &[
     (0x1fb, "EX_USER_BAN_INFO"),
 ];
 
-/// `NPC_INFO`, or `EX_...` for an `0xFE` packet; the bare opcode when unknown.
 pub fn name(p: &[u8]) -> String {
     let op = p.first().copied().unwrap_or_default();
     if op == 0xFE && p.len() >= 3 {

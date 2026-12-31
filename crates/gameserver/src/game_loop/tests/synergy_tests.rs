@@ -1,5 +1,3 @@
-//! `Synergy` (Sigel Force 1928), from the Essence branch.
-
 use super::*;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -7,7 +5,6 @@ use data::model::skill::target::OperateType;
 
 const PLAYER: i32 = 3001;
 
-/// A bare timed buff of `abnormal` — the slot markers Synergy counts.
 fn mark(world: &mut World, id: i32, abnormal: &str) {
     let skill = Skill {
         id,
@@ -27,17 +24,14 @@ fn solidarity_level(world: &World) -> Option<i32> {
     effects::maybe_buff_level(world, PLAYER, 1955)
 }
 
-/// One Synergy pulse, 5 s after the last: Party Solidarity's own 5 s reuse
-/// has run out by then, as it has between real ticks.
+/// 5 s apart, so Party Solidarity's own 5 s reuse has run out, as between real
+/// pulses.
 fn tick(world: &mut World) {
     world.tick += 50;
     let chain = effects::damage::tick_chain(&*world, PLAYER, 1928);
     effects::handle_dam_over_time_tick(world, PLAYER, PLAYER, 1928, 1, chain);
 }
 
-/// Both required slots and two optional ones cast Party Solidarity at level
-/// 1; a third optional one swaps it out on the next tick and in at level 2
-/// on the one after; with the required Eolh gone nothing changes.
 #[test]
 fn sigel_force_casts_solidarity_by_slot_count() {
     let (mut world, ..) = combat_test_world();

@@ -1,5 +1,3 @@
-//! The Ashen Shadow Revolutionaries (260) and the Command Post (259). F249.
-
 use super::crystal_caverns_tests::{MATE, arrive, seven, step_to, targetable};
 use super::*;
 use crate::game_loop::combat::damage_message::is_invul;
@@ -26,19 +24,16 @@ fn enter(level: i32, npc: i32, script: &str) -> (World, Vec<Rx>, i32, i32) {
     (world, all, id, npc)
 }
 
-/// Whether this very packet waits on `rx`.
 fn received(rx: &mut Rx, pkt: &[u8]) -> bool {
     drain(rx).iter().any(|p| p[..] == *pkt)
 }
 
-/// Gludin with `giver` in the chest.
 fn gludin(giver: i32) -> (World, Vec<Rx>, i32, i32) {
     let (mut world, all, id, neti) = enter(103, 34095, ASHEN);
     let chest = alive(&world, id, 34101)[0];
     step_to(&mut world, chest);
     open_chat(&mut world, chest);
     assert_eq!(world.instances.get(id).unwrap().npcs.len(), 1);
-    // No spy but with the one asked for.
     world.clear_forced_rolls();
     world.force_rolls([giver - 34096, 9]);
     event(&mut world, chest, ASHEN, "openBox");
@@ -73,7 +68,6 @@ fn gludin_is_no_peace_zone() {
     assert_eq!(peace(&world), (false, true));
     assert_eq!(instance_of(&world, PLAYER), id);
 
-    // Out of town is back at the gate.
     stand(&mut world, PLAYER, (-60000, 152_746, -3100));
     revalidate_zone(&mut world, PLAYER, true);
     pass_with_sweeps(&mut world, 2);
@@ -104,7 +98,6 @@ fn the_captives_of_gludin() {
     let captive = alive(&world, id, 34104)[0];
     assert!(!targetable(&world, captive));
 
-    // An elite soldier stays at its post.
     let soldier = alive(&world, id, 23652)[0];
     let post = pos_of(&world, soldier);
     pass_with_sweeps(&mut world, 60);
@@ -123,7 +116,6 @@ fn the_captives_of_gludin() {
     assert_eq!(status(&world, id), 3);
     assert!(targetable(&world, captive));
 
-    // Out and, alone, in again.
     let klaus = alive(&world, id, 34151)[0];
     let mate_client = 2;
     let at = pos_of(&world, klaus).unwrap();
@@ -173,7 +165,7 @@ const PLAYER_AND_MATES: [i32; 7] = [
     MATE + 5,
 ];
 
-/// A teleport sets one down five above the place.
+/// A teleport sets a player down 5 above the place.
 fn height(world: &World, player: i32) -> i32 {
     pos_of(world, player).unwrap().2
 }
@@ -193,7 +185,6 @@ fn inmates(world: &World, id: i32, ids: &[i32]) -> Vec<i32> {
     ids.iter().flat_map(|&n| alive(world, id, n)).collect()
 }
 
-/// The way from the hall to the first cell, open once everyone inside is up.
 #[test]
 fn the_first_gate_of_the_command_post() {
     let (mut world, mut all, id, _) = enter(103, 34089, POST);
@@ -202,7 +193,6 @@ fn the_first_gate_of_the_command_post() {
     assert!(is_invul(&world, geork) && !targetable(&world, geork));
     drain(&mut all[0]);
     clear_the_hall(&mut world, id);
-    // These may live.
     assert_ne!(alive(&world, id, 23601), [] as [i32; 0]);
     pass_with_sweeps(&mut world, 4);
     assert!(received(
@@ -211,7 +201,6 @@ fn the_first_gate_of_the_command_post() {
     ));
     assert_eq!(status(&world, id), 2);
 
-    // One has gone home; five go up, and the last one after them.
     crate::game_loop::space::instances::exit(&mut world, MATE + 5);
     arrive(&mut world);
     let first_five = [PLAYER, MATE, MATE + 1, MATE + 2, MATE + 3];
@@ -235,7 +224,6 @@ fn the_first_gate_of_the_command_post() {
     assert_eq!(status(&world, id), 4, "F249");
 }
 
-/// Four cells, one after another; the second one's inmates are freed.
 #[test]
 fn the_cells_of_the_command_post() {
     let (mut world, _all, id, _) = enter(103, 34089, POST);
@@ -269,7 +257,6 @@ fn the_cells_of_the_command_post() {
             "{cell}"
         );
         assert!(out.iter().all(|&n| !is_invul(&world, n)));
-        // It is the second cell's freed selves that Java counted on.
         for npc in out {
             npc_do_die(&mut world, npc, PLAYER);
         }
@@ -285,7 +272,6 @@ fn the_cells_of_the_command_post() {
     }
 }
 
-/// Both gates stay open for one who comes late; Burnstein waits for all.
 #[test]
 fn a_latecomer_joins_the_fight_with_burnstein() {
     let (mut world, mut all, id, devianne) = enter(103, 34089, POST);
@@ -294,7 +280,6 @@ fn a_latecomer_joins_the_fight_with_burnstein() {
     crate::game_loop::space::instances::exit(&mut world, late);
     arrive(&mut world);
     assert_eq!(instance_of(&world, late), 0);
-    // The cells are empty.
     world.instances.set_status(id, 8);
 
     let at = pos_of(&world, devianne).unwrap();

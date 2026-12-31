@@ -1,8 +1,3 @@
-//! Exalted Guide To Power (10879) — port of
-//! `dist/game/data/scripts/quests/Q10879_ExaltedGuideToPower/`: Lionel
-//! Hunter's fifth test, once, from 105 after the fourth: the certificates of
-//! four who test in their turn (10880-10883). F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, MinLevel},
@@ -32,12 +27,10 @@ const CERTIFICATES: [i32; 4] = [
     SETTLEN_SERTIFICATE,
     ADMIRAL_KEUCEREUS_CERTIFICATE,
 ];
-/// Every test is passed, and the level is there.
 fn passed(ctx: &QuestCtx) -> bool {
     exalted::passed(ctx, MIN_COMPLETE_LEVEL, &CERTIFICATES)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33907-00.htm"),
     (
@@ -46,7 +39,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33907-03.htm", Show),
     ("33907-04.htm", Show),
@@ -67,7 +59,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33907-01.htm"),
     (ANY, Meets(passed), "33907-07.html"),

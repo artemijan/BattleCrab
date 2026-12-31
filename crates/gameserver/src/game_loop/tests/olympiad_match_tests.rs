@@ -1,6 +1,3 @@
-//! The Olympiad bouts on the real datapack: the stadium's clock, the verdicts,
-//! the spectators and what is refused inside.
-
 use super::*;
 
 use crate::game_loop::helpers::{instance_of, is_dead};
@@ -18,7 +15,6 @@ const HOME: (i32, i32, i32) = (82698, 148_638, -3473);
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// Two nobles in Giran with 50 points each, and the window open.
 fn oly_world() -> (World, Rx, Rx, db::CmdRx) {
     let (mut world, _tx, db_rx, _l) = test_world();
     world.data = dist::game_data_owned();
@@ -43,7 +39,6 @@ fn state(world: &World) -> Option<MatchState> {
     world.olympiad.match_in(0).map(|m| m.state)
 }
 
-/// Let the stadium's clock run until `until`.
 fn run_to_state(world: &mut World, until: Option<MatchState>) {
     for _ in 0..8000 {
         if state(world) == until {
@@ -64,14 +59,12 @@ fn to_battle(world: &mut World) {
     appear(world);
 }
 
-/// The clients are through with their loading screens.
 fn appear(world: &mut World) {
     for oid in [ONE, TWO] {
         world.player_mut(oid).teleporting = false;
     }
 }
 
-/// Back in Giran; a teleport sets one down a little above the ground.
 fn at_home(world: &World, oid: i32) -> bool {
     pos_of(world, oid).is_some_and(|(x, y, _)| (x, y) == (HOME.0, HOME.1))
 }
@@ -85,8 +78,6 @@ fn points(world: &World, oid: i32) -> i32 {
     world.olympiad.nobles[&oid].points
 }
 
-/// The whole evening of one bout: two minutes' notice, the arena, the minute
-/// behind the doors, the fight, the fall and the way home.
 #[test]
 fn a_bout_from_the_notice_to_the_way_home() {
     let (mut world, mut one, mut two, mut db_rx) = oly_world();
@@ -159,7 +150,6 @@ fn a_bout_from_the_notice_to_the_way_home() {
     }
 }
 
-/// A subclass when the arena is ready: ten points, and nobody moves (F259).
 #[test]
 fn the_unfit_lose_points_and_nobody_travels() {
     let (mut world, mut one, _two, _db) = oly_world();
@@ -175,8 +165,6 @@ fn the_unfit_lose_points_and_nobody_travels() {
     ));
 }
 
-/// Whoever leaves the world mid-bout loses it, and is saved where they were
-/// before it (F259).
 #[test]
 fn a_fighter_who_leaves_loses_and_is_saved_at_home() {
     let (mut world, _one, _two, _db) = oly_world();
@@ -191,7 +179,6 @@ fn a_fighter_who_leaves_loses_and_is_saved_at_home() {
     assert!(at_home(&world, ONE));
 }
 
-/// A fighter sent to jail is out of the bout and stays in jail.
 #[test]
 fn a_jailed_fighter_forfeits() {
     let (mut world, _one, _two, _db) = oly_world();
@@ -205,8 +192,6 @@ fn a_jailed_fighter_forfeits() {
     assert_eq!(pos_of(&world, TWO), before, "the port home is not for them");
 }
 
-/// What a fighter deals is counted for the case that nobody falls, and only
-/// between the two of them.
 #[test]
 fn damage_between_the_fighters_is_counted() {
     let (mut world, _one, _two, _db) = oly_world();
@@ -225,7 +210,6 @@ fn damage_between_the_fighters_is_counted() {
     );
 }
 
-/// The class draw takes both fighters from one group.
 #[test]
 fn class_bouts_draw_from_one_group() {
     let (mut world, _one, _two, _db) = oly_world();
@@ -242,7 +226,6 @@ fn class_bouts_draw_from_one_group() {
     assert!(world.olympiad.is_registered(GUEST));
 }
 
-/// Ten sweeps with too few waiting, and they are told.
 #[test]
 fn the_waiting_hear_of_a_delay() {
     let (mut world, mut one, _two, _db) = oly_world();
@@ -256,8 +239,6 @@ fn the_waiting_hear_of_a_delay() {
     assert!(has_sm(&drain(&mut one), delayed));
 }
 
-/// The stands: from the manager only, through the bouts, and back where the
-/// spectator came from, by the door or by logging out.
 #[test]
 fn a_spectator_comes_by_the_manager_and_stays_between_bouts() {
     let (mut world, _one, _two, _db) = oly_world();
@@ -290,7 +271,6 @@ fn a_spectator_comes_by_the_manager_and_stays_between_bouts() {
     run_to_state(&mut world, None);
     assert!(world.objects.has_component::<OlympiadObserver>(&GUEST));
 
-    // From the stands to another stadium without the walk.
     olympiad::change_arena(&mut world, 3, GUEST, 1);
     assert_eq!(pos_of(&world, GUEST).unwrap().0, -75503);
     matches::on_leave_world(&mut world, GUEST);
@@ -298,8 +278,6 @@ fn a_spectator_comes_by_the_manager_and_stays_between_bouts() {
     assert!(!olympiad::is_observing(&world, GUEST));
 }
 
-/// The last bouts of the evening are fought to the end before it closes, and
-/// nobody stays on the lists (F259).
 #[test]
 fn the_evening_closes_after_the_last_bout() {
     let (mut world, _one, _two, _db) = oly_world();
@@ -314,7 +292,6 @@ fn the_evening_closes_after_the_last_bout() {
     assert!(!world.olympiad.is_registered(GUEST));
 }
 
-/// A hero's page gets the fight at once.
 #[test]
 fn a_heros_fight_is_added_to_their_page() {
     let (mut world, _one, _two, _db) = oly_world();
@@ -328,9 +305,6 @@ fn a_heros_fight_is_added_to_their_page() {
     assert!(!world.olympiad.hero_fights.contains_key(&TWO));
 }
 
-/// `SkillCaster.checkUseConditions`: a `blockedInOlympiad` skill is refused
-/// in the arena with its message. The same skill outside it, and a skill
-/// without the flag inside it, are cast.
 #[test]
 fn a_blocked_skill_is_refused_in_the_arena_only() {
     const BLOCKED: i32 = 93_001;
@@ -365,11 +339,6 @@ fn a_blocked_skill_is_refused_in_the_arena_only() {
     assert!(world.objects.has_component::<Casting>(&GUEST), "no match");
 }
 
-/// `OpNotOlympiad` in a passive block (parity round 11): Harp's Sealed Rune
-/// of Power (22695) gives +7 STR outside the arena only. It goes off as the
-/// fighter is put in the arena and comes back with the way home — for a
-/// clanless fighter too, whom Java leaves without it until the next
-/// recalculation.
 #[test]
 fn a_not_in_olympiad_passive_is_off_for_the_bout() {
     use crate::game_loop::stats::passive_skills;

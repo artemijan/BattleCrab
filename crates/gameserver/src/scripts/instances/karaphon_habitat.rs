@@ -1,8 +1,3 @@
-//! Karaphon Habitat (instance template 253) — port of
-//! `dist/game/data/scripts/instances/KaraphonHabitat/`: Dolkin's way in and
-//! out for [`crate::scripts::quests::q10745_the_secret_ingredients`]. The Karaphon's death
-//! sets the template's re-entry penalty (12 h 45 min).
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const DOLKIN_INSTANCE: i32 = 34002;
@@ -13,7 +8,6 @@ pub struct KaraphonHabitat;
 
 impl QuestScript for KaraphonHabitat {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

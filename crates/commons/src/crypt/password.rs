@@ -1,17 +1,3 @@
-//! Account passwords: how they are stored and checked.
-//!
-//! Java stores `Base64(SHA-1(password))` (`LoginController.retriveAccountInfo`),
-//! which a leaked table gives away: there is no salt and a guess costs nothing.
-//! Here a password is stored as PBKDF2-HMAC-SHA256 with a salt of its own, a
-//! deliberate difference. Rows with the old hash still verify, and the login
-//! that proves the password replaces it ([`password_needs_upgrade`]).
-//!
-//! The stored text names its scheme and cost, so the cost can go up later:
-//! `pbkdf2-sha256$<iterations>$<salt>$<key>`, both in Base64, 87 characters.
-//!
-//! One hash takes a noticeable part of a second of CPU on purpose. Async code
-//! goes through [`run_password_hashing`].
-
 use std::sync::LazyLock;
 
 use base64::Engine;
@@ -25,22 +11,17 @@ use tokio::sync::Semaphore;
 const SCHEME: &str = "pbkdf2-sha256";
 const SALT_LEN: usize = 16;
 
-/// The OWASP figure for PBKDF2-HMAC-SHA256. Debug builds, which run the tests,
-/// use a token cost: a row they wrote is upgraded by a release build.
 const ITERATIONS: u32 = if cfg!(debug_assertions) {
     1_000
 } else {
     600_000
 };
 
-/// Hashes computed at the same time: half the cores, so that a wave of logins
-/// waits in line and leaves the rest of the machine alone.
 static HASHING: LazyLock<Semaphore> = LazyLock::new(|| {
     let cores = std::thread::available_parallelism().map_or(1, usize::from);
     Semaphore::new((cores / 2).max(1))
 });
 
-/// PBKDF2-HMAC-SHA256 (RFC 8018) for a key of one block, 32 bytes.
 fn pbkdf2(password: &[u8], salt: &[u8], iterations: u32) -> [u8; 32] {
     let keyed = Hmac::<Sha256>::new_from_slice(password).expect("HMAC takes a key of any length");
     let mut first = keyed.clone();
@@ -59,8 +40,6 @@ fn pbkdf2(password: &[u8], salt: &[u8], iterations: u32) -> [u8; 32] {
     key
 }
 
-/// `(iterations, salt, key)` of a stored password, or `None` for the old hash
-/// and for anything else that is not in this scheme.
 fn parse(stored: &str) -> Option<(u32, Vec<u8>, Vec<u8>)> {
     let mut parts = stored.split('$');
     if parts.next()? != SCHEME {
@@ -72,8 +51,6 @@ fn parse(stored: &str) -> Option<(u32, Vec<u8>, Vec<u8>)> {
     parts.next().is_none().then_some((iterations, salt, key))
 }
 
-/// What to store for `password`. Different at every call: compare with
-/// [`verify_password`], never with `==`.
 #[must_use]
 pub fn hash_password(password: &str) -> String {
     let mut salt = [0u8; SALT_LEN];
@@ -86,11 +63,8 @@ pub fn hash_password(password: &str) -> String {
     )
 }
 
-/// Whether `password` is the stored one, in either format. An empty `stored`
-/// (no such account) matches nothing.
-///
-/// Every call costs a full hash, also where the old one or nothing is stored:
-/// a quick answer would tell which accounts exist.
+/// An empty `stored` (no such account) matches nothing. Every call costs a full
+/// hash, also then: a quick answer would tell which accounts exist.
 #[must_use]
 pub fn verify_password(password: &str, stored: &str) -> bool {
     if let Some((iterations, salt, key)) = parse(stored) {
@@ -106,22 +80,20 @@ pub fn verify_password(password: &str, stored: &str) -> bool {
     }
 }
 
-/// Whether a verified password should be stored anew: it is still in the old
-/// format, or costs less than one stored today.
 #[must_use]
 pub fn password_needs_upgrade(stored: &str) -> bool {
     parse(stored).is_none_or(|(iterations, ..)| iterations < ITERATIONS)
 }
 
-/// Java's hash, `Base64(SHA-1(password))`. For rows from before the salted one,
-/// and for the second password's PIN; never for a new account password.
+/// Unsalted SHA-1: only for old rows and the second password's PIN, never for a
+/// new account password.
 #[must_use]
 pub fn sha1_password(password: &str) -> String {
     STANDARD.encode(Sha1::digest(password.as_bytes()))
 }
 
-/// Runs `work`, which hashes passwords, on a blocking thread, a few at a time.
-/// On an async worker it would stall every connection that worker serves.
+/// Runs password hashing on a blocking thread, a few at a time; on an async
+/// worker it would stall its connections.
 ///
 /// # Panics
 ///
@@ -135,8 +107,8 @@ where
         .acquire()
         .await
         .expect("the semaphore is never closed");
-    // The slot goes along: the work runs on when the caller is dropped, as for
-    // a web request whose client hangs up.
+    // The permit moves into the task: the work runs on when the caller is
+    // dropped.
     tokio::task::spawn_blocking(move || {
         let _slot = slot;
         work()
@@ -145,13 +117,6 @@ where
     .expect("password hashing does not panic")
 }
 
-/// A typed login or password without the blanks around it: every Unicode space,
-/// control characters (the packets' NUL padding) and the zero-width characters
-/// a paste brings along. Blanks inside are kept.
-///
-/// Java's `String.trim()` strips only chars `<= ' '`, so an account typed after
-/// a no-break space (Option+Space on a Mac) was a new account; a deliberate
-/// difference.
 #[must_use]
 pub fn trim_credential(typed: &str) -> &str {
     typed.trim_matches(|c: char| {
@@ -159,14 +124,10 @@ pub fn trim_credential(typed: &str) -> &str {
     })
 }
 
-/// The most characters an account name can have. The login packet holds 64
-/// bytes of name, so no player can log in with, or auto-create, a longer one;
-/// the website stops at 45.
 const MAX_ACCOUNT_NAME: usize = 64;
 
-/// Whether a trimmed account name from a client may be used at all: not too
-/// long, and without control characters, which would forge log lines. Both
-/// servers ask, so a name one accepts works on the other. Java checks neither.
+/// Refuses control characters, which would forge log lines. Both servers ask,
+/// so a name one accepts works on the other.
 pub fn is_account_name(name: &str) -> bool {
     name.chars().count() <= MAX_ACCOUNT_NAME && !name.chars().any(char::is_control)
 }
@@ -211,7 +172,6 @@ mod tests {
         }
     }
 
-    /// RFC 7914, section 11: the first block of its PBKDF2-HMAC-SHA256 vectors.
     #[test]
     fn pbkdf2_matches_the_published_vectors() {
         let hex = |key: [u8; 32]| crate::util::hex_string(&key);
@@ -240,7 +200,6 @@ mod tests {
     #[test]
     fn the_old_hash_verifies_and_asks_for_an_upgrade() {
         use super::{password_needs_upgrade, sha1_password, verify_password};
-        // Java: Base64(SHA("test")), a well-known vector.
         let old = "qUqP5cyxm6YcTAhz05Hph5gvu9M=";
         assert_eq!(sha1_password("test"), old);
         assert!(verify_password("test", old));

@@ -1,11 +1,3 @@
-//! Makkum In The Dimension (10658) — port of
-//! `dist/game/data/scripts/quests/Q10658_MakkumInTheDimension/`: Makkum's
-//! death in the Dimensional Rift for Lias, for one of six pieces of a set,
-//! once, from 100 after "100 Day Subjugation Operation" with a hundred traces
-//! of the dimension. F176 on the start button. F237: the reward was named by
-//! the client and could be any item. The instance (`dimension_makkum`) moves
-//! the quest on.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, Holds, MinLevel},
@@ -18,10 +10,9 @@ const LIAS: i32 = 34265;
 const DIMENSIONAL_TRACES: i32 = 47511;
 const MIN_LEVEL: i32 = 100;
 
-/// The six prizes on Lias' page.
+/// The client names the reward, so only these six prizes may be given.
 const PRIZES: std::ops::RangeInclusive<i32> = 47505..=47510;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34265-00.htm"),
     (
@@ -31,7 +22,6 @@ const START: &[StartRule] = &[
     (Holds(DIMENSIONAL_TRACES, 100), "34265-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34265-01.htm"),
     (ANY, At(1), "34265-05.html"),

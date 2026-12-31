@@ -1,7 +1,3 @@
-//! Round 7's small missing packets: `NetPing`, `ExBrLoadEventTopRankers`,
-//! `ShopPreviewList`, `ExNotifyPremiumItem` and `ExBrPremiumState`, each at
-//! the place Java sends it.
-
 use super::*;
 use data::item_data::kinds::{CrystalType, ItemKind};
 use data::item_data::template::ItemTemplate;
@@ -9,11 +5,8 @@ use network::client_packets::ex_opcodes as exop;
 use network::server_packets::opcodes as sop;
 
 const PLAYER: i32 = 7991;
-/// Far past any test run: an account premium that has not run out.
 const FAR_FUTURE_MS: i64 = 4_102_444_800_000;
 
-/// `RequestNetPing` (base 0xB1) is answered with `NetPing` carrying the
-/// in-game time in game-minutes (`GameTimeTaskManager.getGameTime`).
 #[test]
 fn net_ping_answers_the_game_time() {
     let (mut world, mut rx) = one_player(PLAYER);
@@ -43,8 +36,6 @@ fn br_event_ranker_list_answers_zero_scores() {
     assert_eq!(drain(&mut rx), vec![want]);
 }
 
-/// `Wear <list>` sends `ShopPreviewList`: only the equipable lines at or below
-/// the wearer's grade, each at `WearPrice`, and blocks the inventory.
 #[test]
 fn the_wear_bypass_sends_the_try_on_list() {
     const TUNIC: i32 = 7_770_101;
@@ -73,9 +64,7 @@ fn the_wear_bypass_sends_the_try_on_list() {
             npcs: vec![],
             products: vec![
                 data::buy_list_data::Product::unlimited(TUNIC, 100, 0),
-                // Above a no-expertise character's grade.
                 data::buy_list_data::Product::unlimited(D_TUNIC, 100, 0),
-                // Not equipable (the shop's potion).
                 data::buy_list_data::Product::unlimited(1061, 10, 0),
             ],
         });
@@ -85,7 +74,7 @@ fn the_wear_bypass_sends_the_try_on_list() {
     let mut w = PacketWriter::new();
     w.write_u8(sop::SHOP_PREVIEW_LIST);
     w.write_i32(5056);
-    w.write_i64(1000); // the player's adena
+    w.write_i64(1000);
     w.write_i32(WEAR_LIST);
     w.write_i16(1);
     w.write_i32(TUNIC);
@@ -99,13 +88,11 @@ fn the_wear_bypass_sends_the_try_on_list() {
     );
     assert!(world.inventory_blocked.contains(&3001), "inventory blocked");
 
-    // Without `AllowWear` Java refuses the bypass itself.
     world.cfg.general.allow_wear = false;
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Wear {WEAR_LIST}"));
     assert!(!has_opcode(&drain(&mut rx), sop::SHOP_PREVIEW_LIST));
 }
 
-/// An entering character built from `chr`, on client 1.
 fn entering(world: &mut World, chr: &CharData) -> UnboundedReceiver<bytes::Bytes> {
     let bundle = Player::from_char(&world.data, chr);
     let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
@@ -116,8 +103,6 @@ fn entering(world: &mut World, chr: &CharData) -> UnboundedReceiver<bytes::Bytes
     rx
 }
 
-/// `EnterWorld` sends `ExNotifyPremiumItem` when Dimensional Merchant items
-/// wait, and not otherwise.
 #[test]
 fn entering_with_premium_items_sends_the_notice() {
     let mut notice = vec![sop::EX];
@@ -143,8 +128,6 @@ fn premium_state(object_id: i32, premium: bool) -> Vec<u8> {
     p
 }
 
-/// `PremiumManager`'s login listener (registered only with the premium
-/// system on) sends `ExBrPremiumState` with the account's flag.
 #[test]
 fn entering_with_premium_sends_the_premium_state() {
     let (mut world, ..) = test_world();
@@ -154,7 +137,6 @@ fn entering_with_premium_sends_the_premium_state() {
     handle_enter_world(&mut world, 1);
     assert!(drain(&mut rx).contains(&premium_state(PLAYER, true)));
 
-    // Premium system off: no listener, no packet.
     let (mut world, ..) = test_world();
     let mut rx = entering(&mut world, &dummy_char(PLAYER, "Plain"));
     handle_enter_world(&mut world, 1);
@@ -165,8 +147,6 @@ fn entering_with_premium_sends_the_premium_state() {
     );
 }
 
-/// `addPremiumTime` flips an online character without premium to premium
-/// (`setPremiumStatus(true)`), once; `//premium_remove` flips it back.
 #[test]
 fn premium_granted_and_removed_online_sends_the_state() {
     let (mut world, _tx, _db, _l) = admin_world();
@@ -183,7 +163,6 @@ fn premium_granted_and_removed_online_sends_the_state() {
             .collect::<Vec<_>>(),
         vec![premium_state(PLAYER, true)]
     );
-    // Already premium: Java's `if (!player.hasPremiumStatus())` sends nothing.
     crate::game_loop::admin::premium::add_premium_time(&mut world, "bob", day);
     assert!(
         !drain(&mut rx)

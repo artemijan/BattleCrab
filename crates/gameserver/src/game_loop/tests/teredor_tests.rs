@@ -1,5 +1,3 @@
-//! Teredor's dwelling (instance 160) and Filaur's quests about it (459, 460).
-
 use super::*;
 use crate::game_loop::combat::target::{current, is_targetable};
 use crate::game_loop::helpers::instance_of;
@@ -26,7 +24,6 @@ const FRAGMENT: i32 = 17735;
 const Q459: &str = "Q00459_TheVillainOfTheUndergroundMineTeredor";
 const Q460: &str = "Q00460_PreciousResearchMaterial";
 
-/// The party of seven in front of Filaur, in through his `talk_page`.
 pub(super) fn enter(world: &mut World) -> i32 {
     let filaur = npc_here(world, FILAUR);
     event(world, filaur, SCRIPT, "enterInstance");
@@ -40,7 +37,6 @@ pub(super) fn enter(world: &mut World) -> i32 {
     id
 }
 
-/// The party comes by, and is seen.
 pub(super) fn walk_in(world: &mut World, at: (i32, i32, i32)) {
     for member in &RAID[..7] {
         let (x, y, z) = at;
@@ -51,7 +47,6 @@ pub(super) fn walk_in(world: &mut World, at: (i32, i32, i32)) {
     pass(world, 1);
 }
 
-/// Everything that is dangerous in itself but not what is being tested.
 pub(super) fn clear(world: &mut World, id: i32, npc: i32) {
     for oid in alive(world, id, npc) {
         let region = game_loop::space::position::region_cell_of(world, oid).unwrap();
@@ -87,7 +82,6 @@ fn teredor_and_q459() {
     give_quest(&mut world, RAID[6], Q459, "1");
 
     let id = enter(&mut world);
-    // Past the last eggs is the real one, and by him another one.
     commons::assert_empty!(alive(&world, id, TEREDOR));
     walk_in(&mut world, (180_490, -185_147, -3505));
     let teredor = alive(&world, id, TEREDOR);
@@ -100,7 +94,6 @@ fn teredor_and_q459() {
     assert_eq!(npc.unwrap().rhand_override, Some(15280));
     clear(&mut world, id, FAKE_TEREDOR);
 
-    // He is on his way until somebody strikes him.
     let on_the_way = |world: &mut World| {
         let before = pos_of(world, teredor).unwrap();
         for _ in 0..5 {
@@ -129,7 +122,6 @@ fn teredor_and_q459() {
         assert!(is_targetable(world, teredor));
     };
     walks_off(&mut world, 0.75);
-    // F230: from the second stage into the last one.
     walks_off(&mut world, 0.1);
     strike(&mut world, teredor, 0.05);
     assert!(is_targetable(&world, teredor), "no fifth time");
@@ -167,7 +159,6 @@ fn the_eggs_of_teredor_and_q460() {
     let (mut world, mut rx, _) = raid();
     let id = enter(&mut world);
     assert_eq!(alive(&world, id, EGG).len(), 190);
-    // No beetle about, for now.
     let amer = alive(&world, id, AMER)[0];
     let beside = pos_of(&world, amer).unwrap();
     set_position(&mut world, PLAYER, beside);
@@ -177,7 +168,6 @@ fn the_eggs_of_teredor_and_q460() {
     event(&mut world, filaur, Q460, "30535-02.html");
     assert_eq!(item_count(&world, PLAYER, PROOF), 0, "F230");
 
-    // Those by the first checker crack, and hatch half a minute later.
     let nest = (186_820, -176_700, -3568);
     let before = eggs_near(&world, id, (187_038, -176_836, -3568), 700);
     assert!(before.len() >= 5);
@@ -187,10 +177,7 @@ fn the_eggs_of_teredor_and_q460() {
     pass(&mut world, 31);
     assert_no_longer_eggs(&world, &before, "hatched");
 
-    // A beetle hatches those that have seen somebody.
     let nest = (185_280, -184_032, -3312);
-    // One that has not incubated yet: a beetle does it once, and those that
-    // met the raid at the first nest are spent.
     let beetle = alive(&world, id, BEETLE)
         .into_iter()
         .filter(|&b| script_value(&world, b) == 0)
@@ -207,11 +194,8 @@ fn the_eggs_of_teredor_and_q460() {
     pass(&mut world, 5);
     assert_no_longer_eggs(&world, &near, "hatched");
 
-    // One left alone wakes after three to five minutes; a broken one does not.
     let nest = (186_860, -185_000, -3254);
     clear(&mut world, id, BEETLE);
-    // The eggs lie where the territory's dice put them: three untouched ones
-    // are brought here, so that the nest never holds too few.
     let mut far: Vec<i32> = alive(&world, id, EGG)
         .into_iter()
         .filter(|&egg| script_value(&world, egg) == 0)
@@ -236,7 +220,6 @@ fn the_eggs_of_teredor_and_q460() {
     assert!(alive(&world, id, AWAKENED).len() >= seen.len());
     assert_no_longer_eggs(&world, &seen, "awake");
 
-    // The fragments go to whoever has the quest, whoever broke the egg (F230).
     for egg in alive(&world, id, EGG) {
         if quest_cond(&world, PLAYER, Q460) == Some(2) {
             break;

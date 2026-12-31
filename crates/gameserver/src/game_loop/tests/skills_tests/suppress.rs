@@ -1,6 +1,3 @@
-//! Cancels suppress instead of removing: up to five buffs go off for
-//! thirty seconds and come back with the time they have left (not Java).
-
 use super::*;
 use crate::game_loop::skills::effects;
 use data::model::components::stats::StatModifiers;
@@ -69,7 +66,6 @@ type Fixture = (
     UnboundedReceiver<LoginLinkCommand>,
 );
 
-/// A victim under `count` buffs of 10 P. Atk. each.
 fn buffed(count: i32) -> Fixture {
     let (mut world, db, link) = combat_test_world();
     let a = ingame_caster(&mut world, 1, CASTER, 0, 0);
@@ -127,7 +123,6 @@ fn one_cancel_suppresses_five_at_most() {
     assert_eq!(live_buffs(&world, VICTIM).len(), 8);
     assert_eq!(p_atk_bonus(&world), 80.0);
 
-    // The raid bosses' Cancellation has no count of its own.
     let sweep = hostile(4177, SkillEffect::DispelAll);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &sweep);
     assert_eq!(live_buffs(&world, VICTIM).len(), 3);
@@ -151,7 +146,6 @@ fn a_bane_suppresses_the_types_it_lists() {
     assert_eq!(live_buffs(&world, VICTIM).len(), 2);
 }
 
-/// A re-cast is no way around the suppression, but its longer time counts.
 #[test]
 fn a_recast_waits_with_the_suppressed_buff() {
     let (mut world, ..) = buffed(1);
@@ -183,8 +177,6 @@ fn a_suppressed_buff_that_runs_out_or_dies_does_not_return() {
     assert!(live_buffs(&world, VICTIM).is_empty(), "death took it");
 }
 
-/// The buffs of the last `AbnormalStatusUpdate`, as `(skill, seconds)`: the
-/// working ones and, after them, those a cancel keeps off.
 type Bar = (Vec<(i32, i32)>, Vec<(i32, i32)>);
 
 fn last_buff_bar(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<Bar> {
@@ -216,8 +208,6 @@ fn last_buff_bar(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<Bar> {
     Some(bar)
 }
 
-/// The owner's buff bar keeps a cancelled buff, apart from the working ones,
-/// with the time until it works again. A re-cast changes neither.
 #[test]
 fn a_cancelled_buff_stays_on_the_bar_with_its_countdown() {
     let (mut world, [_a, mut victim], ..) = buffed(2);
@@ -249,8 +239,6 @@ fn a_cancelled_buff_stays_on_the_bar_with_its_countdown() {
     assert!(off.is_empty(), "back to normal");
 }
 
-/// The case it is about, on the real skill: a cancelled Blessed Body gives no
-/// HP for thirty seconds, however often it is cast again meanwhile.
 #[test]
 fn recasting_blessed_body_does_not_lift_the_cancel() {
     const BLESSED_BODY: i32 = 1045;
@@ -263,7 +251,6 @@ fn recasting_blessed_body_does_not_lift_the_cancel() {
     let cast = |world: &mut World| {
         effects::apply_continuous_effects(world, VICTIM, VICTIM, body, None);
     };
-    // Land and lift it once: the bare value as the server works it out.
     cast(&mut world);
     effects::handle_buff_expire(&mut world, VICTIM, BLESSED_BODY);
     let bare = max_hp(&world);
@@ -284,8 +271,6 @@ fn recasting_blessed_body_does_not_lift_the_cancel() {
     assert_eq!(live_buffs(&world, VICTIM), vec![BLESSED_BODY]);
 }
 
-/// A buff with little time left is no way around it either: the thirty seconds
-/// run on after its own end, and a buff cast meanwhile waits for them.
 #[test]
 fn the_cancel_outlasts_the_buff_it_hit() {
     let (mut world, [_a, mut victim], ..) = buffed(1);
@@ -302,8 +287,6 @@ fn the_cancel_outlasts_the_buff_it_hit() {
     assert_eq!(p_atk_bonus(&world), 10.0);
 }
 
-/// A cancelled buff can't be dismissed (Alt + click): it stays on the bar, and
-/// casting it again does not help. Once it works again it can be.
 #[test]
 fn a_cancelled_buff_cannot_be_dismissed_until_its_time_is_over() {
     let (mut world, [_a, mut victim], ..) = buffed(1);
@@ -324,8 +307,6 @@ fn a_cancelled_buff_cannot_be_dismissed_until_its_time_is_over() {
     assert_eq!(last_buff_bar(&mut victim), Some((vec![], vec![])));
 }
 
-/// Save the victim, let `offline` ticks pass and log a new session in with
-/// what was stored.
 fn relog(world: &mut World, offline: u64) -> UnboundedReceiver<bytes::Bytes> {
     let rows = build_save_data(world, VICTIM).unwrap().skill_buffs;
     advance_ticks(world, offline);
@@ -336,13 +317,11 @@ fn relog(world: &mut World, offline: u64) -> UnboundedReceiver<bytes::Bytes> {
     rx
 }
 
-/// Logging out does not lift the cancel: the countdown stands still meanwhile,
-/// as the buffs' own time does, and goes on from there at login.
 #[test]
 fn the_countdown_survives_a_relog() {
     let (mut world, ..) = buffed(2);
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &cancellation(1));
-    let off = FIRST + 1; // the latest buff goes first
+    let off = FIRST + 1;
     advance_ticks(&mut world, 100);
     let mut rx = relog(&mut world, 5000);
     assert_eq!(p_atk_bonus(&world), 10.0, "only the other one works");
@@ -357,8 +336,6 @@ fn the_countdown_survives_a_relog() {
     assert_eq!(p_atk_bonus(&world), 20.0, "back after the 20 s left");
 }
 
-/// The same for a buff whose own time ran out while it was off: nothing comes
-/// back, but its kind stays off until the countdown ends.
 #[test]
 fn a_relog_keeps_the_countdown_of_a_buff_that_ran_out() {
     let (mut world, ..) = buffed(1);

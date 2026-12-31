@@ -18,8 +18,7 @@ export function AuthShell({
   footer: React.ReactNode;
 }) {
   return (
-    // Vertical rhythm stays tight, so the taller form (register, three fields)
-    // still fits 800px-high laptop viewport without scrolling.
+    // Tight spacing: the register form must fit an 800px-high viewport.
     <div className="mx-auto max-w-md py-4 sm:py-6">
       <Panel strong className="animate-rise p-6 sm:p-7">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
@@ -31,7 +30,6 @@ export function AuthShell({
   );
 }
 
-/** Turns an ApiError into something worth showing a player. */
 export function messageFor(error: unknown): string {
   if (error instanceof ApiError) {
     switch (error.code) {
@@ -61,9 +59,6 @@ export function Login() {
   const queryClient = useQueryClient();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
-  // The captcha appears only once the server demands one (`captcha_required`,
-  // i.e. the rate limiter tripped) — the happy path stays widget-free. It then
-  // stays until a successful login unmounts the form.
   const [captchaNeeded, setCaptchaNeeded] = useState(false);
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
@@ -79,8 +74,7 @@ export function Login() {
         setCaptchaNeeded(true);
         return;
       }
-      // Tokens are single-use: whatever else went wrong, the spent one can
-      // only fail again, so mint a fresh challenge for the retry.
+      // Tokens are single-use.
       captchaRef.current?.reset();
     },
   });
@@ -106,8 +100,6 @@ export function Login() {
       <form onSubmit={onSubmit} className="flex flex-col gap-3.5">
         {submit.isError && <Alert kind="error">{messageFor(submit.error)}</Alert>}
 
-        {/* type="email" gets the right mobile keyboard and lets the browser
-            catch a malformed address before the request is made. */}
         <Field
           label="Email"
           type="email"
@@ -125,8 +117,6 @@ export function Login() {
           autoComplete="current-password"
           required
         />
-        {/* Without this the reset flow is unreachable: nothing else in the UI
-            can trigger a reset email. */}
         <Link
           to="/forgot-password"
           className="-mt-1 self-end text-xs font-medium text-(--text-muted)
@@ -157,8 +147,7 @@ export function Register() {
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
   const captchaRef = useRef<CaptchaHandle>(null);
 
-  // Checked here purely for a fast, friendly message — the server enforces the
-  // real rules, and these must not drift from routes::validate_*
+  // Must not drift from the server's routes::validate_*
   const mismatch = confirm.length > 0 && confirm !== password;
 
   const submit = useMutation({
@@ -167,8 +156,7 @@ export function Register() {
       queryClient.setQueryData(["me"], account);
       navigate("/account");
     },
-    // Any failure spends the single-use token (`email_taken` included) — the
-    // retry needs a fresh challenge or it would only ever be a duplicate.
+    // Any failure spends the single-use token, `email_taken` included.
     onError: () => captchaRef.current?.reset(),
   });
 
@@ -199,8 +187,7 @@ export function Register() {
           type="email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}
-          // Kept to one line at the panel's width — a wrapping hint costs 16px
-          // of height on the page that least affords it.
+          // Keep to one line: wrapping costs height this page lacks.
           hint="We'll send a confirmation link here."
           autoComplete="email"
           autoFocus
@@ -224,8 +211,6 @@ export function Register() {
           autoComplete="new-password"
           required
         />
-        {/* interaction-only: this page is the one with the height budget (see
-            AuthShell) — the widget stays collapsed unless Cloudflare escalates. */}
         <Captcha ref={captchaRef} onToken={setCaptchaToken} interactionOnly />
         <Button
           type="submit"

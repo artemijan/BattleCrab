@@ -1,19 +1,4 @@
-//! Port of `data/xml/MultisellData` — every `data/multisell/*.xml` exchange
-//! list (plus `data/multisell/custom/*` when `CustomMultisellLoad=True`, which
-//! it is on this dist: those are the `6000xx` community-board shop lists). The
-//! file name is the list id.
-//!
-//! Scoped to what the live community-board shop exercises (adena/regular
-//! ingredients → regular products, per-list ingredient/product multipliers).
-//! Deliberately **not** ported (documented deviations, none reached by the
-//! `-1`/CB lists on this dist):
-//!
-//! - the `totalChance > 100` warning (a load-time diagnostic only).
-//! - `Config.MAX_EQUIPABLE_ITEM_GRADE` product filtering and the
-//!   `EnchantItemGroup` weapon/armor grade clamp on enchanted products.
-//! - `SpecialItemType` ingredients/products (negative client ids) — parsed as
-//!   valid but refused at exchange time (`MultiSellChoose`), like Java's
-//!   "non-implemented special item" branch.
+//! The file name is the list id.
 
 use commons::number::ToNumber;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -26,44 +11,32 @@ use crate::xml;
 use crate::xml::attr_str;
 
 pub const MULTISELL_DIR: &str = "data/multisell";
-/// `MultisellData.PAGE_SIZE` — the client shows this many entries per page and
-/// `MultiSellList` is sent once per page.
 pub const PAGE_SIZE: usize = 40;
 
-/// One `<ingredient>` of a `<item>` entry.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Ingredient {
     pub id: i32,
     pub count: i64,
-    /// `enchantmentLevel` — the ingredient must be at least this enchanted.
+    /// The ingredient must be at least this enchanted.
     pub enchant_level: i16,
-    /// `maintainIngredient` — kept (not consumed) on exchange.
     pub maintain: bool,
 }
 
-/// One `<production>` of a `<item>` entry.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Product {
     pub id: i32,
     pub count: i64,
-    /// `chance` — `None` when unset (display-only; a chance multisell rolls
-    /// among the products that declare one).
     pub chance: Option<f64>,
     pub enchant_level: i16,
 }
 
-/// A `<item>` entry: what you give (`ingredients`) for what you get
-/// (`products`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MultisellEntry {
     pub ingredients: Vec<Ingredient>,
     pub products: Vec<Product>,
-    /// `MultisellEntryHolder._stackable`: true only when every product is a
-    /// stackable template (drives whether `amount > 1` is allowed).
     pub stackable: bool,
 }
 
-/// A static multisell list (`MultisellListHolder`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MultisellList {
     pub list_id: i32,
@@ -73,14 +46,12 @@ pub struct MultisellList {
     pub ingredient_multiplier: f64,
     pub product_multiplier: f64,
     pub entries: Vec<MultisellEntry>,
-    /// `_npcsAllowed`: `None` = no `<npcs>` tag = allowed from no NPC (Java's
-    /// set is `null` and `isNpcAllowed` answers false); `Some(set)` = only
-    /// those ids. The CB lists carry the sentinel `-1`.
+    /// `None` (no `<npcs>` tag) allows no NPC at all; the community board lists
+    /// carry `-1`.
     pub npcs_allowed: Option<FxHashSet<i32>>,
 }
 
 impl MultisellList {
-    /// `MultisellListHolder.isNpcAllowed`.
     #[must_use]
     pub fn is_npc_allowed(&self, npc_id: i32) -> bool {
         self.npcs_allowed
@@ -88,23 +59,18 @@ impl MultisellList {
             .is_some_and(|s| s.contains(&npc_id))
     }
 
-    /// `MultisellListHolder.isNpcOnly` — true when a `<npcs>` allow-list exists.
     #[must_use]
     pub fn is_npc_only(&self) -> bool {
         self.npcs_allowed.is_some()
     }
 
-    /// `PreparedMultisellListHolder.getIngredientCount` for the no-npc/no-tax
-    /// community-board case (tax rate 0): apply the ingredient multiplier.
     #[must_use]
     pub fn ingredient_count(&self, ing: &Ingredient) -> i64 {
         self.ingredient_count_taxed(ing, 0.0)
     }
 
-    /// `PreparedMultisellListHolder.getIngredientCount` — the castle's buy tax
-    /// rides on the **adena** ingredient only, and only for a list that declares
-    /// `applyTaxes` (Java's `getTaxRate()` returns 0 otherwise, whatever the
-    /// NPC's castle charges).
+    /// The castle's buy tax applies to the adena ingredient only, and only when
+    /// the list declares `applyTaxes`.
     #[must_use]
     pub fn ingredient_count_taxed(&self, ing: &Ingredient, tax_rate: f64) -> i64 {
         let tax = if self.apply_taxes { tax_rate } else { 0.0 };
@@ -119,7 +85,6 @@ impl MultisellList {
         }
     }
 
-    /// `PreparedMultisellListHolder.getProductCount`.
     #[must_use]
     pub fn product_count(&self, prod: &Product) -> i64 {
         (prod.count.to_f64() * self.product_multiplier)
@@ -141,9 +106,6 @@ impl MultisellData {
         correct_prices: bool,
     ) -> Self {
         let mut by_id = FxHashMap::default();
-        // Retail lists first, then the custom overlay (`CustomMultisellLoad`,
-        // **True** on this dist — these are the `6000xx` community-board shop
-        // lists, so turning it off empties the CB shop).
         let subs: &[&str] = if custom { &["", "/custom"] } else { &[""] };
         for sub in subs {
             let dir = format!("{file_path}{MULTISELL_DIR}{sub}");
@@ -170,7 +132,6 @@ impl MultisellData {
         Self::default()
     }
 
-    /// Test hook.
     pub fn insert_for_test(&mut self, list: MultisellList) {
         self.by_id.insert(list.list_id, list);
     }
@@ -191,9 +152,7 @@ impl MultisellData {
     }
 }
 
-/// `MultisellData.itemExists`: negative client ids are special items (accepted
-/// here, refused at exchange); otherwise the template must exist and the count
-/// must fit stackability.
+/// Negative ids are special items: accepted here, refused at exchange.
 fn item_exists(id: i32, count: i64, items: &ItemData) -> bool {
     if id < 0 {
         return true;
@@ -215,8 +174,6 @@ fn parse_file(
     Some(parse_str(&content, list_id, items, correct_prices))
 }
 
-/// The id, count and enchant level of an `<ingredient>` or a `<production>`;
-/// `None` without an id.
 fn traded_item(e: &BytesStart) -> Option<(i32, i64, i16)> {
     Some((
         xml::attr_i32(e, "id")?,
@@ -302,8 +259,6 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
                                 continue;
                             }
                             if item_exists(id, count, items) {
-                                // A product is non-stackable if its template is
-                                // missing or non-stackable (Java `MultisellEntryHolder`).
                                 if id < 0 || !items.get(id).is_some_and(|t| t.is_stackable) {
                                     entry.stackable = false;
                                 }
@@ -347,21 +302,9 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
     list
 }
 
-/// `MultisellData`'s `Config.CORRECT_PRICES` block — the other half of the key
-/// `BuyListData` reads.
-///
-/// Java raises the **cost** rather than lowering the reward: an entry bought
-/// with a single adena ingredient may not cost less than the total sell value
-/// of what it hands out, so the ingredient count is replaced with that total.
-/// A chance-weighted product counts for its share (`sellValue * chance / 100`),
-/// which is what makes a chance list priced on expectation rather than on the
-/// jackpot.
-///
-/// **It corrects nothing on the shipped datapack**: of the 4971 single-
-/// ingredient entries across `data/multisell`, none is underpriced. Ported
-/// anyway because the key is one key — an operator who edits a list, or flips
-/// `CorrectPrices` off, should get Java's behaviour in both loaders rather than
-/// in one.
+/// Raises the cost, never lowers the reward: a single adena ingredient may not
+/// cost less than the sell value of the products, chance products counting by
+/// their share.
 fn correct_entry_price(entry: &mut MultisellEntry, items: &ItemData, list_id: i32) {
     let [ingredient] = entry.ingredients.as_slice() else {
         return;
@@ -377,8 +320,7 @@ fn correct_entry_price(entry: &mut MultisellEntry, items: &ItemData, list_id: i3
                 .get(p.id)
                 .map_or(0, super::item_data::template::ItemTemplate::sell_price)
                 * p.count;
-            // Java's `chance > 0` branch — a `chance="0"` product is priced in
-            // full, like an unset one.
+            // A `chance="0"` product is priced in full, like an unset one.
             match p.chance {
                 Some(c) if c > 0.0 => (sell_value.to_f64() * (c / 100.0)).to_i64(),
                 _ => sell_value,
@@ -392,8 +334,6 @@ fn correct_entry_price(entry: &mut MultisellEntry, items: &ItemData, list_id: i3
         "MultisellData: buy price {} is less than sell price {total_price} in multisell {list_id}.",
         ingredient.count
     );
-    // Java replaces the holder outright, keeping only `maintainIngredient` —
-    // so the enchant level goes with it, which for adena is always 0 anyway.
     entry.ingredients = vec![Ingredient {
         id: crate::item_data::ADENA_ID,
         count: total_price,
@@ -411,7 +351,6 @@ mod tests {
     const ARROW: i32 = 10;
     const SWORD: i32 = 20;
 
-    /// Adena and arrows stack, the sword does not and sells for 50.
     fn items() -> ItemData {
         let item = |item_id, is_stackable, price| ItemTemplate {
             item_id,
@@ -426,9 +365,6 @@ mod tests {
         ])
     }
 
-    /// The list's attributes reach its counts, and a line that names no
-    /// tradable item, a count the item cannot have or an impossible chance is
-    /// left out of its entry.
     #[test]
     fn a_list_reads_its_attributes_and_skips_invalid_lines() {
         let list = parse_str(
@@ -488,8 +424,6 @@ mod tests {
         assert!(!second.stackable, "a sword");
     }
 
-    /// A bare `<list>`: multipliers of one, no tax, and no NPC may open it.
-    /// `CorrectPrices` is applied to each entry as it closes.
     #[test]
     fn a_bare_list_gets_the_defaults() {
         let parsed = |correct_prices| {
@@ -520,7 +454,6 @@ mod correct_prices_tests {
     use super::*;
     use crate::dist;
 
-    /// `count` of item 1 for that much adena.
     fn entry(adena: i64, count: i64, chance: Option<f64>) -> MultisellEntry {
         MultisellEntry {
             ingredients: vec![Ingredient {
@@ -543,12 +476,9 @@ mod correct_prices_tests {
         e.ingredients[0].count
     }
 
-    /// The correction raises the **cost**, not the reward, and only for an
-    /// entry bought with a single adena ingredient.
     #[test]
     fn an_underpriced_adena_entry_is_raised_to_what_it_hands_out() {
         let items = dist::items();
-        // Item 1 (Short Sword) has a reference price, so a sell value.
         let sell = items.get(1).expect("item 1").sell_price();
         assert!(sell > 1, "the fixture item needs a sell value");
 
@@ -556,7 +486,6 @@ mod correct_prices_tests {
         correct_entry_price(&mut cheap, items, 0);
         assert_eq!(cost(&cheap), sell, "raised to the product's sell value");
 
-        // Count multiplies, and a fair price is left alone.
         let mut two = entry(sell * 2, 2, None);
         correct_entry_price(&mut two, items, 0);
         assert_eq!(cost(&two), sell * 2, "already fair");
@@ -566,8 +495,6 @@ mod correct_prices_tests {
         assert_eq!(cost(&cheap_two), sell * 2);
     }
 
-    /// A chance product is priced on expectation — `sellValue * chance / 100`
-    /// — which is what stops a 1 %-drop list costing the jackpot.
     #[test]
     fn a_chance_product_counts_for_its_share() {
         let items = dist::items();
@@ -577,13 +504,11 @@ mod correct_prices_tests {
         correct_entry_price(&mut half, items, 0);
         assert_eq!(cost(&half), sell / 2);
 
-        // `chance="0"` takes Java's *else* branch and counts in full.
         let mut zero = entry(1, 1, Some(0.0));
         correct_entry_price(&mut zero, items, 0);
         assert_eq!(cost(&zero), sell);
     }
 
-    /// Java's two guards: exactly one ingredient, and it must be adena.
     #[test]
     fn anything_but_a_lone_adena_ingredient_is_left_alone() {
         let items = dist::items();
@@ -600,7 +525,7 @@ mod correct_prices_tests {
         assert_eq!(cost(&two_ingredients), 1, "two ingredients: not priced");
 
         let mut barter = entry(1, 1, None);
-        barter.ingredients[0].id = 1; // paid in swords, not adena
+        barter.ingredients[0].id = 1;
         correct_entry_price(&mut barter, items, 0);
         assert_eq!(cost(&barter), 1, "not adena: not priced");
         assert!(sell > 1, "…and the price would otherwise have moved");

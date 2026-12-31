@@ -1,25 +1,19 @@
-//! `data/CombinationItems.xml` — Java's `CombinationItemsData`: which two
-//! items the compound window merges, the chance, and what each outcome gives.
-
 use crate::xml;
 use quick_xml::events::Event;
 use tracing::info;
 
 pub const COMBINATION_ITEMS_FILE: &str = "data/CombinationItems.xml";
 
-/// `CombinationItemReward`: an item id and count.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CombinationReward {
     pub item_id: i32,
     pub count: i64,
 }
 
-/// `CombinationItem`.
 #[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct CombinationItem {
     pub one: i32,
     pub two: i32,
-    /// Percent; the roll is `nextDouble() * 100 <= chance`.
     pub chance: i32,
     pub on_success: Option<CombinationReward>,
     pub on_failure: Option<CombinationReward>,
@@ -27,7 +21,7 @@ pub struct CombinationItem {
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CombinationItemsData {
-    /// In file order: Java's lookups take the first match.
+    /// In file order: lookups take the first match.
     pub items: Vec<CombinationItem>,
 }
 
@@ -74,13 +68,11 @@ impl CombinationItemsData {
         Self { items }
     }
 
-    /// `getItemsBySlots`.
     #[must_use]
     pub fn by_slots(&self, one: i32, two: i32) -> Option<&CombinationItem> {
         self.items.iter().find(|c| c.one == one && c.two == two)
     }
 
-    /// `!getItemsByFirstSlot(id).isEmpty()`.
     #[must_use]
     pub fn has_first_slot(&self, one: i32) -> bool {
         self.items.iter().any(|c| c.one == one)

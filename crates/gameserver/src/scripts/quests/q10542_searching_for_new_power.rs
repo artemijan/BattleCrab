@@ -1,17 +1,3 @@
-//! Searching For New Power (10542) — port of
-//! `dist/game/data/scripts/quests/Q10542_SearchingForNewPower/`.
-//!
-//! Shannon hands out shots and sends the player into the Museum
-//! ([`crate::scripts::instances::museum_dungeon`]), which moves the quest along: entering makes
-//! cond 2; Toyron's talk makes 3; the right desk's book makes 4 and sets the
-//! thieves on; their deaths make 5. Back at Shannon for the reward.
-//!
-//! F76: Java's `check` (the accept button) hands out 100 shots each time it
-//! is pressed, whatever the quest's state. Here it answers only while the
-//! quest is new.
-//! F77: Toyron's "Let's search" button (`33004-02.html`) answers with
-//! Shannon's reward page, `32974-08.html`. Here it shows Toyron's own.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MaxLevel, NotRace},
     StartRule,
@@ -20,24 +6,19 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10542_SearchingForNewPower";
 
-// NPCs
 const SHANNON: i32 = 32974;
 const TOYRON: i32 = 33004;
 const THIEF: i32 = 23121;
 
-// Items
 pub const THE_WAR_OF_GODS_AND_GIANTS: i32 = 17575;
 const SOULSHOTS: i32 = 5789;
 const SPIRITSHOTS: i32 = 5790;
 
-/// Java `KILL_COUNT_VAR`: the memo-state-ex slot counting thieves.
 pub const KILL_COUNT_VAR: i32 = 0;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 
-// NpcStringIds
 const AUTOMATE_SPIRITSHOT_AS_SHOWN_IN_THE_TUTORIAL: i32 = 1_032_352;
 const AUTOMATE_SOULSHOT_AS_SHOWN_IN_THE_TUTORIAL: i32 = 1_032_350;
 pub const AMONG_THE_4_BOOKSHELVES: i32 = 532_731;
@@ -48,20 +29,18 @@ const PREPARE_CHILL_FLAME: i32 = 554_213;
 const PREPARE_SPOIL: i32 = 554_214;
 const PREPARE_FALLEN_ATTACK_OR_FALLEN_ARROW: i32 = 554_215;
 
-/// `player.getPlayerClass()` → the skill hint Toyron puts on screen.
 fn skill_hint(class_id: i32) -> Option<i32> {
     match class_id {
-        0 | 18 | 31 => Some(PREPARE_POWER_STRIKE_OR_MORTAL_BLOW), // FIGHTER, ELVEN_FIGHTER, DARK_FIGHTER
-        10 | 25 | 38 => Some(PREPARE_WIND_STRIKE),                // MAGE, ELVEN_MAGE, DARK_MAGE
-        44 => Some(PREPARE_POWER_STRIKE_OR_IRON_PUNCH),           // ORC_FIGHTER
-        49 => Some(PREPARE_CHILL_FLAME),                          // ORC_MAGE
-        53 => Some(PREPARE_SPOIL),                                // DWARVEN_FIGHTER
-        123 | 124 => Some(PREPARE_FALLEN_ATTACK_OR_FALLEN_ARROW), // MALE/FEMALE_SOLDIER
+        0 | 18 | 31 => Some(PREPARE_POWER_STRIKE_OR_MORTAL_BLOW),
+        10 | 25 | 38 => Some(PREPARE_WIND_STRIKE),
+        44 => Some(PREPARE_POWER_STRIKE_OR_IRON_PUNCH),
+        49 => Some(PREPARE_CHILL_FLAME),
+        53 => Some(PREPARE_SPOIL),
+        123 | 124 => Some(PREPARE_FALLEN_ATTACK_OR_FALLEN_ARROW),
         _ => None,
     }
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "noRace.html"),
     (MaxLevel(MAX_LEVEL), "noLevel.html"),

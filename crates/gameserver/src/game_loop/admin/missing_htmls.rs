@@ -1,22 +1,7 @@
-//! `AdminMissingHtmls` — the datapack audit that finds talkable NPCs with no
-//! dialog file of their own.
-//!
-//! A builder tool: walk the spawned NPCs, ask each whether clicking it would
-//! produce a real page, and list the ids that would fall back to
-//! `npcdefault.htm` (or, for the subclassed folk, find nothing at all).
-//!
-//! Three commands, all Java's: `//geomap_missing_htmls` scopes to the geodata
-//! tile the GM is standing in, `//world_missing_htmls` sweeps everything, and
-//! `//next_missing_html` teleports the GM to the first offender so they can
-//! look at it.
-
 use crate::game_loop::world::World;
 
 use super::send_message;
 
-/// Java's exclusion list, by this port's `type_name`. Monsters and artefacts
-/// are not talkable folk; broadcasting towers and fly-terrain objects are
-/// scenery that happens to be an NPC.
 fn is_excluded_type(type_name: &str) -> bool {
     matches!(
         type_name,
@@ -24,15 +9,8 @@ fn is_excluded_type(type_name: &str) -> bool {
     )
 }
 
-/// Does clicking this NPC land on a real page?
-///
-/// Java asks two different questions depending on the subclass, and they are
-/// the same question: plain `Folk`/`Npc` resolve through `data/html/default/`
-/// and *fall back* to `npcdefault.htm`, so the test is whether the path came
-/// back as that fallback; the subclassed folk (Merchant, Fisherman, Warehouse,
-/// Guard) root in their own directory with **no** fallback, so the test is
-/// whether the file exists. Either way: is there a page named after this npc
-/// id in the directory its type routes to?
+/// Plain folk fall back to `npcdefault.htm`, so the fallback path means
+/// missing; the subclassed folk have no fallback, so the file must exist.
 fn has_own_html(root: &str, type_name: &str, npc_id: i32) -> bool {
     let dir = match type_name {
         "Merchant" => "merchant",
@@ -47,13 +25,8 @@ fn has_own_html(root: &str, type_name: &str, npc_id: i32) -> bool {
     data::htm_cache::read_htm(format!("{root}data/html/{dir}/{npc_id}.htm")).is_some()
 }
 
-/// Every spawned NPC that would open a page it does not have: `(npc_id, x, y,
-/// z)` of the first instance of each id, sorted by id like Java's
-/// `Collections.sort(results)`.
-///
-/// `bounds` is `(min_x, min_y, max_x, max_y)` when scoping to a geodata tile.
-/// Java compares strictly (`>` / `<`), so an NPC exactly on the tile edge is
-/// excluded; kept as written.
+/// `bounds` is `(min_x, min_y, max_x, max_y)`, compared strictly: an NPC on the
+/// tile edge is excluded.
 fn scan(world: &mut World, bounds: Option<(i32, i32, i32, i32)>) -> Vec<(i32, i32, i32, i32)> {
     use std::collections::BTreeMap;
     let mut found: BTreeMap<i32, (i32, i32, i32)> = BTreeMap::new();
@@ -68,7 +41,7 @@ fn scan(world: &mut World, bounds: Option<(i32, i32, i32, i32)>) -> Vec<(i32, i3
         };
         let npc_id = npc.npc_id;
         if found.contains_key(&npc_id) {
-            continue; // `!results.contains(obj.getId())`
+            continue;
         }
         let Some(t) = world.data.npc_data.get(npc_id) else {
             continue;
@@ -76,8 +49,8 @@ fn scan(world: &mut World, bounds: Option<(i32, i32, i32, i32)>) -> Vec<(i32, i3
         if t.is_monster() || is_excluded_type(&t.type_name) || !t.talkable {
             continue;
         }
-        // `!npc.hasListener(ON_NPC_FIRST_TALK)` — a script owning the chat
-        // window supplies the page itself, so a missing file is not a gap.
+        // A script that owns the first talk supplies the page, so a missing
+        // file is not a gap.
         if !world.quests.first_talk_quests(npc_id).is_empty() {
             continue;
         }
@@ -102,7 +75,6 @@ fn scan(world: &mut World, bounds: Option<(i32, i32, i32, i32)>) -> Vec<(i32, i3
         .collect()
 }
 
-/// `//geomap_missing_htmls` — the geodata tile the GM is standing in.
 pub(super) fn admin_geomap_missing_htmls(world: &mut World, client_id: u32, object_id: i32) {
     let Some(((min_x, min_y), (max_x, max_y))) =
         super::world_cmds::report_geomap(world, client_id, object_id)
@@ -113,18 +85,16 @@ pub(super) fn admin_geomap_missing_htmls(world: &mut World, client_id: u32, obje
     report(world, client_id, &results);
 }
 
-/// `//world_missing_htmls` — everything spawned.
 pub(super) fn admin_world_missing_htmls(world: &mut World, client_id: u32) {
     send_message(world, client_id, "Missing htmls for the whole world.");
     let results = scan(world, None);
     report(world, client_id, &results);
 }
 
-/// `//next_missing_html` — teleport to the first offender.
 pub(super) fn admin_next_missing_html(world: &mut World, client_id: u32, object_id: i32) {
     let results = scan(world, None);
     let Some(&(npc_id, x, y, z)) = results.first() else {
-        return; // Java's loop simply finds nothing and returns
+        return;
     };
     crate::game_loop::death::teleport_player(world, object_id, x, y, z);
     send_message(

@@ -1,12 +1,5 @@
-//! Strengthen the Barrier (10708) — port of
-//! `dist/game/data/scripts/quests/Q10708_StrengthenTheBarrier/`: after
-//! 10399, Bacon's key at the Barrier Enforcer in the Sea of Spores wakes
-//! three Laikels and two Sealbreakers.
-//!
-//! F178: the Enforcer's button (from its default page) wakes the monsters
-//! at whichever NPC the player last talked to, Bacon included. The port
-//! answers it only at the Enforcer. F176: Bacon's start button checks
-//! nothing; the port checks his offer.
+//! The button wakes the monsters at the NPC last talked to, so it is answered
+//! only at the Enforcer.
 
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED,
@@ -18,18 +11,15 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10708_StrengthenTheBarrier";
 
-// NPCs
 const BACON: i32 = 33846;
 const BARRIER_ENFORCER: i32 = 33960;
 const LAIKEL: i32 = 27519;
 const SEALBREAKER: i32 = 27523;
-// Items
 const KEY: i32 = 39509;
 
 const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 57;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33846-07.htm"),
     (
@@ -38,7 +28,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (BACON, Created, "33846-01.htm"),
     (BACON, At(1), "33846-04.html"),

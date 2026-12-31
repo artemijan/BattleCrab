@@ -1,31 +1,21 @@
-//! Legendary Tales (254) — port of
-//! `dist/game/data/scripts/quests/Q00254_LegendaryTales/`: Gilmore wants a
-//! Large Dragon Skull from each of the seven dragons of the Dragon Valley
-//! from 80 on, and pays a Vesper weapon of the player's choice. F176: the
-//! start button checks nothing; the port checks level and state. F202: a
-//! dragon's death gave a skull to every party member on the quest wherever
-//! they stood; the port gives it to those in party range. Round 9: the
-//! buttons, the Vesper reward's included, are answered only at Gilmore.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00254_LegendaryTales";
 
 const GILMORE: i32 = 30754;
-/// The seven dragons, in Java's `Bosses` order (each one's bit in `raids`),
-/// with the page Gilmore shows once it is down and the one before.
+/// A dragon's index is its bit in `raids`; with it, Gilmore's page once it is
+/// down and the one before.
 const BOSSES: [(i32, &str, &str); 7] = [
-    (25718, "30754-22.html", "30754-16.html"), // Emerald Horn
-    (25719, "30754-23.html", "30754-17.html"), // Dust Rider
-    (25720, "30754-24.html", "30754-18.html"), // Bleeding Fly
-    (25721, "30754-25.html", "30754-19.html"), // Black Dagger Wing
-    (25722, "30754-26.html", "30754-16.html"), // Shadow Summoner
-    (25723, "30754-27.html", "30754-17.html"), // Spike Slasher
-    (25724, "30754-28.html", "30754-18.html"), // Muscle Bomber
+    (25718, "30754-22.html", "30754-16.html"),
+    (25719, "30754-23.html", "30754-17.html"),
+    (25720, "30754-24.html", "30754-18.html"),
+    (25721, "30754-25.html", "30754-19.html"),
+    (25722, "30754-26.html", "30754-16.html"),
+    (25723, "30754-27.html", "30754-17.html"),
+    (25724, "30754-28.html", "30754-18.html"),
 ];
 const MONSTERS: [i32; 7] = [25718, 25719, 25720, 25721, 25722, 25723, 25724];
-/// The Vesper weapons the reward page offers.
 const VESPERS: [i32; 11] = [
     13457, 13458, 13459, 13460, 13461, 13462, 13463, 13464, 13465, 13466, 13467,
 ];

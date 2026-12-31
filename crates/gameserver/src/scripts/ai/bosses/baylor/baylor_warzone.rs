@@ -1,13 +1,3 @@
-//! Baylor's prison (instance 166) — port of
-//! `dist/game/data/scripts/ai/bosses/Baylor/BaylorWarzone.java`: a party of
-//! seven between 97 and 99, the demon's entrance in nineteen shots, and then
-//! two Baylors at once.
-//!
-//! F236. Only the party's leader could ask to be let back in, and whoever came
-//! back stood behind the door that had shut. The guards all saluted at one
-//! time: their delays were asked for in the wrong order. The entrance lost its
-//! last shots, for the eye they are seen from was removed before them.
-
 use crate::game_loop::party::command_channel::{cc_id_of_party, party_id_of};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
@@ -18,7 +8,6 @@ const TEMPLATE: i32 = 166;
 const ENTRANCE_PORTAL: i32 = 33523;
 pub(crate) const BAYLOR: i32 = 29213;
 const PRISON_GUARD: i32 = 29104;
-/// The eyes of the entrance; the first one plays it and ends it.
 const EYE: i32 = 29106;
 const EYE_2: i32 = 29108;
 const EYE_3: i32 = 29109;
@@ -28,19 +17,16 @@ const BAYLORS_GESTURE: (i32, i32) = (5402, 1);
 const BATTLE_PORT: (i32, i32, i32) = (153_567, 143_319, -12_736);
 
 const PORT: &str = "BATTLE_PORT";
-/// With the shot's number behind it.
 const SCENE: &str = "START_SCENE_";
-/// With the group's number behind it.
 const GUARDS: &str = "SPAWN_GUARD_";
 const SALUTE: &str = "SOCIAL_ACTION";
 const BAYLOR_CASTS: &str = "BAYLOR_SOCIAL_SKILL";
 const EYE_CASTS: &str = "INVIS_NPC_SOCIAL_SKILL";
 
-/// A shot from the NPC the timer is on: force, the two angles, time, duration,
+/// Camera shot of the NPC the timer is on: force, two angles, time, duration,
 /// turn, rise, wide, relative angle, unknown.
 type Shot = [i32; 10];
 
-/// The shot of a scene, and the next one with the milliseconds until then.
 fn shot(scene: i32) -> Option<(Shot, Option<(i32, u64)>)> {
     Some(match scene {
         1 => ([2300, 0, 90, 2000, 2500, 0, 180, 1, 0, 1], Some((2, 2000))),
@@ -54,7 +40,6 @@ fn shot(scene: i32) -> Option<(Shot, Option<(i32, u64)>)> {
         9 => ([0, 260, 70, 1800, 2000, 0, 0, 1, 0, 0], Some((10, 1800))),
         10 => ([200, 20, 0, 100, 5000, 160, 15, 1, 0, 0], Some((11, 2000))),
         11 => ([100, 20, 0, 4000, 7000, 160, 10, 1, 0, 0], Some((14, 6500))),
-        // From here on it is the third eye's.
         14 => ([45, 237, 0, 0, 5000, 0, 27, 1, 0, 1], Some((15, 1500))),
         15 => (
             [500, 212, 0, 1500, 3000, 357, 15, 1, 0, 1],
@@ -109,7 +94,6 @@ fn play(ctx: &mut QuestCtx, world: i32, scene: i32) {
             }
         }
         14 => {
-            // The salute does not wait on the third eye; only its shot does.
             for guard in ctx.instance_alive_npcs(world, PRISON_GUARD) {
                 match ctx.roll(100) {
                     0..20 => ctx.npc_social_action(guard, 2),
@@ -137,15 +121,10 @@ fn play(ctx: &mut QuestCtx, world: i32, scene: i32) {
     if let Some((scene, delay)) = next {
         ctx.add_timer(&format!("{SCENE}{scene}"), delay, eye, 0);
     } else if ctx.instance_alive_npcs(world, EYE).is_empty() {
-        // The last shot is seen from the third eye, which the force spared
-        // for it; the fight is already on, so it goes now.
         ctx.delete_npc_of(eye);
     }
 }
 
-/// The script's own checks on the leader's party, before the template's:
-/// everyone within 1000 of the portal, and no one still barred from coming
-/// back (told to the rest of the party). `false` when the party is refused.
 fn party_ready(ctx: &mut QuestCtx, party: &[i32]) -> bool {
     for &member in party {
         let name = crate::game_loop::helpers::player_name(ctx.world, member).unwrap_or_default();
@@ -158,7 +137,6 @@ fn party_ready(ctx: &mut QuestCtx, party: &[i32]) -> bool {
             return false;
         }
         if instances::instance_time(ctx.world, member, TEMPLATE).is_some() {
-            // `party.broadcastToPartyMembers(member, msg)`: all but him.
             for &other in party.iter().filter(|&&m| m != member) {
                 crate::game_loop::helpers::send_sm_to_player(
                     ctx.world,
@@ -205,7 +183,6 @@ pub struct BaylorWarzone;
 
 impl QuestScript for BaylorWarzone {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -297,7 +274,6 @@ impl QuestScript for BaylorWarzone {
         }
     }
 
-    /// The eye's force throws the party back, and the fight is on.
     fn on_spell_finished(&self, ctx: &mut QuestCtx, _skill_id: i32) {
         let world = ctx.npc_instance();
         if ctx.instance_template(world) != TEMPLATE {
@@ -308,9 +284,8 @@ impl QuestScript for BaylorWarzone {
         }
         for npc_id in [EYE_2, EYE_3, EYE] {
             for eye in ctx.instance_alive_npcs(world, npc_id) {
-                // Java deletes the third eye here too, and with it the last
-                // shot of the entrance still to come (`START_SCENE_19`); it
-                // stays until that shot is seen.
+                // The third eye stays until the last shot of the entrance, seen
+                // from it, has played.
                 if npc_id == EYE_3 && ctx.has_timer(&format!("{SCENE}19"), eye, 0) {
                     continue;
                 }

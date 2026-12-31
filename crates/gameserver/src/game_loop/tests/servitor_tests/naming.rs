@@ -1,6 +1,3 @@
-//! `RequestChangePetName` (R12): the DB name check, Java's refusals, the
-//! collar's named flag, the immediate save and the name on the wire.
-
 use super::*;
 use crate::game_loop::servitor::pet_name::on_pet_name_checked;
 
@@ -25,7 +22,6 @@ fn stored_name(world: &World, collar: i32) -> Option<String> {
 
 fn named_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, mut db, _l) = servitor_world();
-    // The dist's `PetNameTemplate`.
     world.cfg.server.pet_name_template = ".*".into();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let collar = give_collar(&mut world);
@@ -63,7 +59,6 @@ fn a_free_valid_name_names_the_pet() {
         .find(|p| p[0] == server_packets::opcodes::PET_INFO)
         .expect("PetInfo");
     assert!(contains_utf16(info, "Rex"), "the name is on the wire");
-    // Named now: a second name is refused.
     rename(&mut world, "Max");
     assert!(has_sm(
         &drain(&mut rx),
@@ -98,7 +93,6 @@ fn refusals() {
         let out = drain(&mut rx);
         match sm {
             Some(id) => assert!(has_sm(&out, id), "{name}"),
-            // Fixed (F127): Java names the pet after this message anyway.
             None => assert!(
                 out.iter()
                     .any(|p| sysmsg_text(p).is_some_and(|t| t.contains("16 characters"))),

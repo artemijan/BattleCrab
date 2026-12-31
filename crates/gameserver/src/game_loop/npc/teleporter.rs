@@ -1,18 +1,4 @@
-//! Gatekeeper teleports (G15.5) — the runtime half of
-//! `model/teleporter/TeleportHolder` (`showTeleportList`/`doTeleport`) plus
-//! the `Teleporter.onBypassFeedback` verb routing. Data side:
-//! [`data::teleporter_data`].
-//!
-//! The G15.5 narrowings are closed by the row-9 tail: the siege gates
-//! (`TeleportWhileSiegeInProgress` = **False** here, so a destination whose
-//! `castleId` is under siege is refused, and a castle gatekeeper serves
-//! `castleteleporter-busy.htm` while its own castle is besieged), the Mon/Tue
-//! 20:00+ half-price window, `isSubClassActive()` in the free-teleport check,
-//! the combat-flag gate, and the noble page.
-//!
-//! Still narrowed:
-//! - The Mon/Tue window is evaluated in **UTC**, like the port's other
-//!   wall-clock work (`daily_tasks`), where Java uses server-local time.
+//! The Monday/Tuesday half-price window is evaluated in UTC.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::clan_of_or_zero;
@@ -28,14 +14,10 @@ use data::item_data::ADENA_ID;
 use data::teleporter_data::{TeleportHolder, TeleportLocation};
 use network::server_packets::{self, sm_ids};
 
-/// `instanceof Teleporter` stand-in (same pattern as `is_village_master`).
 pub(crate) fn is_teleporter(world: &World, npc_object_id: i32) -> bool {
     npc_template(world, npc_object_id).is_some_and(|t| t.type_name == "Teleporter")
 }
 
-/// The `Teleporter.onBypassFeedback` verbs this slice serves. Returns `false`
-/// for verbs that aren't teleporter commands (the caller falls through to its
-/// unhandled-verb log).
 pub(crate) fn handle_bypass(
     world: &mut World,
     client_id: u32,
@@ -43,9 +25,6 @@ pub(crate) fn handle_bypass(
     npc_object_id: i32,
     command: &str,
 ) -> bool {
-    // `Teleporter.onBypassFeedback`'s opening check: a player under one of
-    // the epic transformations (`FORBIDDEN_TRANSFORM`) gets
-    // `epictransformed.htm` whatever the verb.
     if is_epic_transformed(world, object_id) {
         send_teleporter_html(world, client_id, npc_object_id, "epictransformed.htm");
         return true;
@@ -88,7 +67,6 @@ pub(crate) fn handle_bypass(
             true
         }
         "teleport" => {
-            // Java requires exactly two more tokens (`countTokens() != 2`).
             let (Some(list_name), Some(loc_id), None) =
                 (tokens.next(), tokens.next(), tokens.next())
             else {
@@ -110,12 +88,7 @@ pub(crate) fn handle_bypass(
     }
 }
 
-/// `Teleporter.onBypassFeedback`'s opening check, for the caller that routes
-/// the verbs: Java runs it before the verb switch, so it also covers `chat`
-/// and everything the switch's `default` hands to `Npc.onBypassFeedback`
-/// (`Chat`, `Link`, `multisell`, the quest link, ...). True when the NPC is a
-/// gatekeeper, the player is under an epic transformation and
-/// `epictransformed.htm` was sent in place of the verb.
+/// Runs before every verb, including those passed on to the generic NPC bypass.
 pub(crate) fn refuse_epic_transformed(
     world: &World,
     client_id: u32,
@@ -129,21 +102,16 @@ pub(crate) fn refuse_epic_transformed(
     true
 }
 
-/// Java `Teleporter.QUEST_RECOMENDATIONS`: `(gatekeeper, quest, conds, page)`.
-/// A gatekeeper's rows are tried in order.
+/// `(gatekeeper, quest, conds, page)`; a gatekeeper's rows are tried in order.
 const QUEST_RECOMMENDATIONS: [(i32, &str, &[i32], &str); 5] = [
-    // Gatekeeper Milia
     (
         30006,
         "Q00561_BasicMissionHarnakUndergroundRuins",
         &[3],
         "30006-Q561",
     ),
-    // Dark Elf Village Teleport Device
     (30134, "Q00562_BasicMissionAltarOfEvil", &[4], "30134-Q562"),
-    // Gatekeeper Bella
     (30256, "Q00562_BasicMissionAltarOfEvil", &[3], "30256-Q562"),
-    // Gatekeeper Elisa
     (
         30848,
         "Q00561_BasicMissionHarnakUndergroundRuins",
@@ -158,10 +126,7 @@ const QUEST_RECOMMENDATIONS: [(i32, &str, &[i32], &str); 5] = [
     ),
 ];
 
-/// `Teleporter.getHtmlPath(npcId, 0, player)`'s quest recommendation: the
-/// landing page (without `.htm`, under `data/html/teleporter/`) that replaces
-/// `<npcId>.htm` while the player has one of the gatekeeper's quests started
-/// at one of its conds (`-1` = any).
+/// The page name has no `.htm`; a cond of `-1` matches any.
 pub(crate) fn quest_recommendation_page(
     world: &World,
     npc_id: i32,
@@ -181,11 +146,8 @@ pub(crate) fn quest_recommendation_page(
         .map(|&(.., page)| page)
 }
 
-/// Java `Teleporter.FORBIDDEN_TRANSFORM`: `CommonSkill.FROG_TRANSFORM`,
-/// `CHILD_TRANSFORM` and `NATIVE_TRANSFORM`.
 const FORBIDDEN_TRANSFORM: [i32; 3] = [6201, 6202, 6203];
 
-/// `player.isAffectedBySkill(skill)` for any of [`FORBIDDEN_TRANSFORM`].
 fn is_epic_transformed(world: &World, object_id: i32) -> bool {
     world
         .objects
@@ -196,9 +158,7 @@ fn is_epic_transformed(world: &World, object_id: i32) -> bool {
         })
 }
 
-/// A teleport request this NPC cannot serve. What it names and how often it
-/// comes are the client's choice, so it is a probe: one line per connection,
-/// not one per click (docs/LOGGING.md, "What a client is allowed to write").
+/// Client-controlled input: log one line per connection, not one per click.
 fn report_unserved(world: &mut World, client_id: u32, what: &str) {
     crate::game_loop::client::dispatch::report_refused(world, client_id, "teleport", what);
 }
@@ -212,8 +172,6 @@ fn holder<'a>(world: &'a World, npc_object_id: i32, list_name: &str) -> Option<&
     world.data.teleporters.holder(template_id, list_name)
 }
 
-/// `TeleportHolder.shouldPayFee`: non-NORMAL lists always charge; NORMAL/
-/// HUNTING charge above the free-teleport level (subclass check skipped).
 fn should_pay_fee(
     world: &World,
     level: i32,
@@ -228,9 +186,6 @@ fn should_pay_fee(
             && loc.fee_count > 0)
 }
 
-/// `TeleportHolder.calculateFee`: free below the level cap (unless a subclass is
-/// active), and **half price from 20:00 on Monday and Tuesday** — Java's
-/// `Calendar` branch, evaluated in UTC here.
 fn calculate_fee(
     world: &World,
     level: i32,
@@ -242,7 +197,6 @@ fn calculate_fee(
     calculate_fee_at(world, level, object_id, holder, loc, now)
 }
 
-/// [`calculate_fee`] with the clock injected, so the Mon/Tue window is testable.
 pub(crate) fn calculate_fee_at(
     world: &World,
     level: i32,
@@ -264,9 +218,7 @@ pub(crate) fn calculate_fee_at(
     loc.fee_count
 }
 
-/// Java's `(hour >= 20) && (dayOfWeek >= MONDAY && dayOfWeek <= TUESDAY)` —
-/// the 20:00–24:00 Monday/Tuesday discount. Epoch day 0 (1970-01-01) was a
-/// Thursday, so `((days + 4) % 7)` is 0 = Sunday … 1 = Monday, 2 = Tuesday.
+/// Epoch day 0 was a Thursday, so `(days + 4) % 7` is 0 = Sunday.
 pub(crate) fn is_half_price_window(now_millis: i64) -> bool {
     let days = now_millis.div_euclid(86_400_000);
     let weekday = (days + 4).rem_euclid(7);
@@ -274,14 +226,10 @@ pub(crate) fn is_half_price_window(now_millis: i64) -> bool {
     hour >= 20 && (weekday == 1 || weekday == 2)
 }
 
-/// Java `Player.isSubClassActive()` — the character is playing a subclass, not
-/// their base class. Such a character pays the teleport fee at any level.
 fn is_subclass_active(world: &World, object_id: i32) -> bool {
     world.comp_is(object_id, data::model::Player::is_subclass_active)
 }
 
-/// Java `Player.isCombatFlagEquipped()` — carrying a siege ward (item 9819)
-/// blocks gatekeeper teleports.
 pub(crate) fn has_combat_flag(world: &World, object_id: i32) -> bool {
     world
         .objects
@@ -289,16 +237,12 @@ pub(crate) fn has_combat_flag(world: &World, object_id: i32) -> bool {
         .is_some_and(|inv| inv.count_of(data::model::fort::COMBAT_FLAG) > 0)
 }
 
-/// Whether any of `castle_ids` has a siege running (Java's destination check).
 fn any_siege_in_progress(world: &World, castle_ids: &[i32]) -> bool {
     castle_ids
         .iter()
         .any(|id| world.sieges.get(id).is_some_and(|s| s.in_progress))
 }
 
-/// `TeleportHolder.getItemName(feeId, fstring)` — the fee suffix on the list
-/// buttons. Adena/ancient adena use client fstrings like Java; anything else
-/// falls back to the template name.
 fn fee_item_name(world: &World, fee_id: i32) -> String {
     const ANCIENT_ADENA_ID: i32 = 5575;
     match fee_id {
@@ -312,12 +256,6 @@ fn fee_item_name(world: &World, fee_id: i32) -> String {
     }
 }
 
-/// `TeleportHolder.showTeleportList`: build the button list into
-/// `data/html/teleporter/teleports.htm` and send it. On a NORMAL/HUNTING list
-/// the destinations of the player's selected quest zone
-/// (`ExSendSelectedQuestZoneID`) come first, with the quest icon. `bypass` is the button-action prefix —
-/// normally `npc_<oid>_teleport` (the gatekeeper handler), but the Clan Hall
-/// Manager passes its own quest bypass so the list routes back through it.
 pub(crate) fn show_teleport_list(
     world: &mut World,
     client_id: u32,
@@ -342,7 +280,6 @@ pub(crate) fn show_teleport_list(
         );
         return;
     };
-    // Java `TeleportType.NOBLESS`: only a noble may open the list.
     if holder.is_noblesse() && !is_noble(world, object_id) {
         report_unserved(
             world,
@@ -352,7 +289,6 @@ pub(crate) fn show_teleport_list(
         return;
     }
 
-    // `isNormalTeleport() ? player.getQuestZoneId() : -1`.
     let quest_zone = if holder.is_normal_teleport() {
         selected_quest_zone
     } else {
@@ -376,8 +312,6 @@ pub(crate) fn show_teleport_list(
                 let _ = write!(final_name, " - {fee} {}", fee_item_name(world, loc.fee_id));
             }
         }
-        // A destination in the player's quest zone goes to the head of the
-        // list with the quest icon.
         let is_quest_teleport = quest_zone >= 0
             && world
                 .data
@@ -413,7 +347,6 @@ pub(crate) fn show_teleport_list(
     );
 }
 
-/// `TeleportHolder.doTeleport`: validate, charge the fee, and teleport.
 pub(crate) fn do_teleport(
     world: &mut World,
     client_id: u32,
@@ -422,8 +355,6 @@ pub(crate) fn do_teleport(
     list_name: &str,
     loc_id: Option<usize>,
 ) {
-    // "Check if player is dead before other checks": a dead or fake-death
-    // player is refused before anything is charged.
     if is_alike_dead(world, object_id) {
         return;
     }
@@ -436,7 +367,6 @@ pub(crate) fn do_teleport(
         return;
     };
     let Some(holder) = holder(world, npc_object_id, list_name) else {
-        // Core's exit cube has no list; its buttons are the script's.
         if npc_template_id(world, npc_object_id)
             == Some(crate::game_loop::npc::bosses::core_boss::TELEPORT_CUBE)
             && crate::game_loop::npc::bosses::core_boss::cube_teleport(world, object_id, loc_id)
@@ -470,8 +400,6 @@ pub(crate) fn do_teleport(
     let pay = should_pay_fee(world, level, object_id, holder, &loc);
     let fee = calculate_fee(world, level, object_id, holder, &loc);
 
-    // A destination whose castle is under siege is refused outright
-    // (`TeleportWhileSiegeInProgress` is False on this dist).
     if !world.cfg.character.teleport_while_siege_in_progress
         && any_siege_in_progress(world, &loc.castle_ids)
     {
@@ -486,14 +414,9 @@ pub(crate) fn do_teleport(
         return;
     }
 
-    // NORMAL-list conditions (`doTeleport`'s isNormalTeleport block).
     if is_normal {
-        // `npc.getCastle().getSiege().isInProgress()`: the busy page. Round
-        // 17: `Npc.getCastle()` is `findNearestCastle` — the castle whose
-        // siege zone holds the gatekeeper, else the nearest one at any
-        // distance — so a town gatekeeper (Roxxy, under Gludio) is busy while
-        // its castle is besieged. The port used the strict containment form
-        // of the landing page, which no town gatekeeper passes.
+        // The busy page uses the nearest castle (at any distance), so a town
+        // gatekeeper is busy while its castle is besieged.
         let npc_castle = world
             .objects
             .get_component::<data::model::components::space::Position>(&npc_object_id)
@@ -521,19 +444,14 @@ pub(crate) fn do_teleport(
         }
     }
 
-    // Fee charge — `player.destroyItemByItemId(FEE, feeId, fee, npc, true)`,
-    // whose `sendMessage` flag reports the outcome itself.
     if pay && fee > 0 {
         if loc.fee_id == ADENA_ID {
-            // `reduceAdena`: SM "not enough adena" when short, else
-            // `S1_ADENA_DISAPPEARED`. Java's holder then sends the "not
-            // enough" SM a second time; the port sends it once.
             if !inventory::reduce_adena(world, client_id, object_id, fee) {
                 return;
             }
         } else {
-            // Java checks the full amount before touching anything;
-            // `take_items` strips partial stacks, so pre-check.
+            // `take_items` strips partial stacks, so the full amount is checked
+            // first.
             let have = world
                 .objects
                 .get_component::<data::model::inventory::Inventory>(&object_id)
@@ -555,8 +473,6 @@ pub(crate) fn do_teleport(
     death::teleport_player(world, object_id, loc.x, loc.y, loc.z);
 }
 
-/// `Teleporter.sendHtmlMessage`: a fixed page from `data/html/teleporter/`
-/// with the `%objectId%`/`%npcname%` replacements.
 pub(crate) fn send_teleporter_html(world: &World, client_id: u32, npc_object_id: i32, file: &str) {
     let name = npc_name_or_empty(world, npc_object_id);
     let html = crate::game_loop::helpers::read_npc_page(
@@ -573,21 +489,12 @@ pub(crate) fn send_teleporter_html(world: &World, client_id: u32, npc_object_id:
     );
 }
 
-/// `Player.isNoble()` — nobless gates the `NOBLESS` teleport lists.
 fn is_noble(world: &World, player_object_id: i32) -> bool {
     world.comp_is::<Player>(player_object_id, |p| p.is_noble)
 }
 
-/// `CastleManager.getCastle(npc)` for a gatekeeper — the castle whose
-/// `SiegeZone` actually **contains** the gatekeeper, if any.
-///
-/// This is `CastleManager.getCastle(x, y, z)` (a `checkIfInZone` scan over the
-/// castle list), **not** `Npc.getCastle()` / `findNearestCastle`: only
-/// `Teleporter.showChatWindow` reaches for the strict containment form, and the
-/// difference is load-bearing. `findNearestCastle` falls back to the closest
-/// castle at *any* distance, so resolving through it makes every town
-/// gatekeeper in the world (Roxxy in Talking Island, …) "stand on castle
-/// ground" and answer with `castleteleporter-no.htm`.
+/// Strict containment, not the nearest castle: otherwise every town gatekeeper
+/// answers as if it stood on castle ground.
 fn npc_castle_id(world: &World, npc_object_id: i32) -> Option<i32> {
     let pos = world
         .objects
@@ -596,15 +503,12 @@ fn npc_castle_id(world: &World, npc_object_id: i32) -> Option<i32> {
         .data
         .zone_data
         .siege_castle_at(pos.x, pos.y, pos.z)
-        // Java iterates castles, so a `SiegeZone` carrying no castle id (the
-        // one of Gainak, run by `GainakSiege`) belongs to no castle.
+        // A siege zone with no castle id belongs to no castle.
         .filter(|&id| id > 0)
 }
 
-/// `Teleporter.showChatWindow`'s castle branch. `None` when the gatekeeper does
-/// not stand on castle ground (Java falls back to `super.showChatWindow`);
-/// otherwise the page file, relative to `data/html/teleporter/`, except the
-/// owner case which returns `None` so the normal `<id>.htm` lookup runs.
+/// `None` when not on castle ground, and for the owner, so the normal page
+/// lookup runs.
 pub(crate) fn castle_landing_page(
     world: &World,
     npc_object_id: i32,
@@ -613,7 +517,7 @@ pub(crate) fn castle_landing_page(
     let castle_id = npc_castle_id(world, npc_object_id)?;
     let clan_id = clan_of_or_zero(world, player_object_id);
     if clan_id != 0 && siege::owner_clan_id_opt(world, castle_id) == Some(clan_id) {
-        return None; // the owner sees the gatekeeper's own page
+        return None;
     }
     Some(if any_siege_in_progress(world, &[castle_id]) {
         "castleteleporter-busy.htm".to_string()

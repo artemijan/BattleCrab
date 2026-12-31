@@ -1,10 +1,3 @@
-//! Changes In The Shadow Of The Mother Tree (674) — port of
-//! `dist/game/data/scripts/quests/Q00674_ChangesInTheShadowOfTheMotherTree/`:
-//! The creatures under the Mother Tree for Ceriel, paid by Nerupa, more for
-//! those the Mother Tree Guardians trust, daily, from 103. F176 on the start
-//! button. F237: the larger missions could be taken by a forged button, or
-//! changed for another once under way.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{CERIEL, Missions, NERUPA, NO_BONUS};
@@ -22,10 +15,8 @@ const ELIMINATE_THE_GIANT: i32 = 92411;
 
 const KILLED: &str = "AncientGhosts";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34415-00.htm")];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::MotherTreeGuardians,
     npc: CERIEL,

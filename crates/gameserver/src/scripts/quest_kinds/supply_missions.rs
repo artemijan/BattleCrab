@@ -1,10 +1,5 @@
-//! The faction dailies whose missions are chosen in the npc's menu: Containment
-//! of Contamination (841), Giant Evolution Control (843) and Building Up
-//! Strength (846). The npc offers a small mission, and larger ones to those its
-//! faction trusts more; a mission pays by its size, twice for an amity token.
-//!
-//! With three sizes cond 1 is the choice, 2..=4 the missions under way, 5..=7
-//! the same missions done; with two sizes likewise.
+//! With three mission sizes cond 1 is the choice, 2..=4 the missions under way,
+//! 5..=7 the same missions done; with two sizes likewise.
 
 use super::kills::{self, KillLog};
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
@@ -15,29 +10,24 @@ use network::server_packets::quest_sounds;
 
 const FACTION_AMITY_TOKEN: i32 = 48030;
 
-/// What the pages of each mission size end in.
 const TIERS: [&str; 3] = ["", "a", "b"];
 
-/// One faction's missions, as its npc hands them out.
 pub(in crate::scripts) struct SupplyMissions {
     pub faction: Faction,
-    /// The pages are named `{pages}_NN.htm`.
     pub pages: &'static str,
-    /// The pages of the offer behind plain links.
     pub offer: &'static [&'static str],
-    /// The choice of missions, for a player who speaks to the npc again and
-    /// from the menu.
+    /// The choice of missions: on speaking to the npc again, then from the
+    /// menu.
     pub choice: [&'static str; 2],
-    /// The trust each mission after the smallest one needs.
+    /// The trust needed for each mission after the smallest.
     pub larger_from: &'static [i32],
-    /// Handed out with every mission. Java's `setCond(n)` there makes no
-    /// sound; without a tool to hand out the step's sound plays.
+    /// Handed out with every mission; the step's sound plays only when there is
+    /// no tool.
     pub tool: Option<i32>,
-    /// The basic, the intermediate and the advanced supply box.
     pub boxes: [i32; 3],
-    /// Whether the box is drawn, the mission's own the likeliest.
+    /// Whether the box is drawn at random, the mission's own the likeliest.
     pub drawn: bool,
-    /// What the smallest mission pays; the others two, three times that.
+    /// What the smallest mission pays; the others pay two and three times that.
     pub exp: i64,
     pub sp: i64,
 }
@@ -47,18 +37,15 @@ impl SupplyMissions {
         format!("{}_{number}{}.htm", self.pages, TIERS[size])
     }
 
-    /// How many sizes there are.
     fn sizes(&self) -> i32 {
         self.larger_from.len().to_i32() + 1
     }
 
-    /// The largest mission the npc trusts this player with.
     fn largest(&self, ctx: &QuestCtx) -> usize {
         let trust = ctx.faction_level(self.faction);
         self.larger_from.partition_point(|&from| trust >= from)
     }
 
-    /// The choice of missions on page `number`, by what the player may take.
     fn missions(&self, ctx: &QuestCtx, number: &str) -> String {
         self.page(number, self.largest(ctx))
     }
@@ -99,7 +86,6 @@ impl SupplyMissions {
         if ask != ctx.quest_id() || !ctx.has_qs() {
             return;
         }
-        // The missions the npc lets this player choose from.
         let choosing = ctx.is_cond(1);
         let open = |first: i32| {
             let size = usize::try_from(reply - first).ok()?;
@@ -117,7 +103,7 @@ impl SupplyMissions {
                 Some(size) => self.begin(ctx, size),
                 None => return,
             },
-            // Java pays at the cond alone, with no level check.
+            // Paid on the cond alone, with no level check.
             3101 | 3102 | 3201 | 3202 | 3301 | 3302 => {
                 let size = reply / 100 - 30;
                 if size > self.sizes() || ctx.cond() != 1 + self.sizes() + size {
@@ -178,7 +164,6 @@ impl SupplyMissions {
         }
     }
 
-    /// The count in `var` while a mission is under way.
     pub(in crate::scripts) fn log(&self, ctx: &QuestCtx, npc_string: i32, var: &str) -> KillLog {
         if !(2..2 + self.sizes()).contains(&ctx.cond()) {
             return Vec::new();

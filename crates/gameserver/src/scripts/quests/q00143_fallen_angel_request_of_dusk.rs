@@ -1,9 +1,3 @@
-//! Fallen Angel - Request of Dusk (143) — port of
-//! `dist/game/data/scripts/quests/Q00143_FallenAngelRequestOfDusk/`: a sealed
-//! prophecy carried from Natools to Tobias and Casian, and the angel met at
-//! the weathered rock. F237: see 142, the other request, for how Natools
-//! offers them. The angel is remembered by the rock, not by the server.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, NotTaken},
     NO_QUEST, StartRule,
@@ -22,7 +16,6 @@ const ANGEL_MEDICINE: i32 = 10357;
 const ANGELS_MESSAGE: i32 = 10358;
 const MAX_REWARD_LEVEL: i32 = 43;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Finished("Q00141_ShadowFoxPart3"), NO_QUEST),
     (NotTaken("Q00142_FallenAngelRequestOfDawn"), NO_QUEST),

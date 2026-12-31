@@ -1,10 +1,3 @@
-//! 1000 Years, the End of Lamentation (344) — `quests/Q00344_1000YearsTheEndOfLamentation`.
-//! Gilmore (30754, level 48–55) sends the player into the Cave of Trials for
-//! Articles of Sacrifice off the Cave Servants. Turning a batch in is a gamble:
-//! usually it just sells for 60 adena each, but the more you hand over the
-//! likelier you instead get one of four ancient relics — and each relic goes to
-//! a specific Aden scholar (Kaien / Rodemai / Garvarentz / Orven) who trades it
-//! for a random B-grade prize. `memoState` tracks which relic is in hand.
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -22,7 +15,7 @@ const CRUCIFIX: i32 = 4273;
 const MIN_LEVEL: i32 = 48;
 const MAX_LEVEL: i32 = 55;
 
-/// `MONSTER_CHANCES`: per-mob Article drop chance (0..1 for `giveItemRandomly`).
+/// Article drop chance from 0 to 1, by monster.
 #[expect(clippy::match_same_arms, reason = "one row per monster")]
 fn article_chance(npc_id: i32) -> Option<f64> {
     let v = match npc_id {
@@ -47,7 +40,6 @@ fn has_any_relic(ctx: &QuestCtx) -> bool {
         .any(|&id| ctx.quest_items_count(id) > 0)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "nolevel.html")];
 
 const KILL_NPCS: &[i32] = &[
@@ -79,7 +71,6 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
         &[ARTICLES, OLD_KEY, OLD_HILT, TOTEM_NECKLACE, CRUCIFIX]
     }
 
-    /// `addCondLevel(48, 55, "nolevel.html")`.
     fn start_rules(&self) -> &[StartRule] {
         START
     }
@@ -112,7 +103,6 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
                     if has_any_relic(ctx) {
                         return Some("30754-14.html".to_string());
                     }
-                    // Relic already handed to a scholar — resume collecting.
                     ctx.set_cond(1, false);
                     return Some("30754-15.html".to_string());
                 }
@@ -178,11 +168,9 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
                 }
                 ctx.take_items(ARTICLES, -1);
                 if i64::from(ctx.roll(1000)) >= count {
-                    // The common case: articles just sell for adena.
                     ctx.give_adena(count * 60, true);
                     Some(event.to_string())
                 } else {
-                    // Jackpot: a random relic (more articles = better odds).
                     ctx.set_cond(2, true);
                     let (memo, relic) = match ctx.roll(4) {
                         0 => (1, OLD_HILT),
@@ -218,7 +206,6 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMemberState(killer, 1, 3, npc)`.
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
@@ -229,10 +216,7 @@ impl QuestScript for Q003441000YearsTheEndOfLamentation {
 }
 
 impl Q003441000YearsTheEndOfLamentation {
-    /// A scholar's relic exchange: at the matching `memoState`, trade the held
-    /// `relic` for a random reward from `table` (`(upper-bound /100, item, count)`),
-    /// reset to cond 1 and show `ok`; otherwise `no_relic`. Returns the no-quest
-    /// page when the memo doesn't match.
+    /// `table` holds (upper bound on a roll of 100, item, count).
     fn exchange(
         ctx: &mut QuestCtx,
         memo: i32,

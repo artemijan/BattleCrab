@@ -1,40 +1,24 @@
-//! `General.ini`'s feature gates — the keys that switch a whole subsystem off.
-//!
-//! All of them ship **on**, so none changes behaviour today. What the tests pin
-//! is the off branch, which is the one an operator reaches and the one nothing
-//! else in the suite exercises: `apply_dist_general_config` turns them on for
-//! every other fixture precisely so those fixtures do not measure a disabled
-//! server by accident.
-
 use super::*;
 use data::config::general::ChatScope;
 use data::enums::ChatType;
 use data::model::boat::Boat;
 
-/// `Darin's Letter` — undroppable and quest-bound, so it exercises the *other*
-/// drop gates; adena is the droppable control.
 const ADENA: i32 = 57;
 
 fn gated_world() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();
     world.data.item_data = data::dist::items_owned();
     world.id_pool = 0x7000_0000..0x7000_0100;
-    // The chat-scope tests compare *map regions*, and `GameData::for_test`
-    // ships none — every position would answer `None` and share Java's `0`
-    // bucket, making "two players far apart" indistinguishable from "two
-    // players in one town".
+    // `for_test` ships no map regions, so every position would share region 0.
     world.data.map_region = data::map_region::MapRegionData::load_from(data::DIST_GAME).into();
     (world, db_rx)
 }
 
-/// `oid` becomes a GM (access 100) of the datapack's admin table.
 fn make_gm(world: &mut World, oid: i32) {
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.player_mut(oid).access_level = 100;
 }
 
-/// `AllowDiscardItem` (**True** here) gates `RequestDropItem` wholesale, and
-/// Java exempts a GM (`!isGM()`).
 #[test]
 fn allow_discard_item_off_refuses_the_drop_unless_gm() {
     for (key, is_gm, expect_dropped) in [
@@ -69,9 +53,6 @@ fn allow_discard_item_off_refuses_the_drop_unless_gm() {
     }
 }
 
-/// `AllowBoat` (**True**) gates `BoatManager.load()`, so with it off no boat is
-/// registered at all — the ferries do not exist rather than existing and
-/// standing still.
 #[test]
 fn allow_boat_off_registers_no_ferries() {
     let (mut world, _rx) = gated_world();
@@ -91,11 +72,6 @@ fn allow_boat_off_registers_no_ferries() {
     );
 }
 
-/// `AllowRefund` has two Java sites, and only testing one would leave the
-/// other free: `RequestSellItem` decides whether the sold stack is *filed*, and
-/// `Player.hasRefund()` decides whether the tab shows anything (the test
-/// below). With the key off a sale is a destroy: paid the same, and nothing to
-/// buy back. The container is read directly, since the tab hides it anyway.
 #[test]
 fn allow_refund_off_destroys_the_sold_stack_instead_of_filing_it() {
     const SELLER: i32 = 3001;
@@ -139,9 +115,6 @@ fn allow_refund_off_destroys_the_sold_stack_instead_of_filing_it() {
     }
 }
 
-/// The refund tab is empty with the key off **even when rows exist** — Java's
-/// `hasRefund()` ANDs the config in, so turning it off hides a container filled
-/// while it was on rather than leaking it.
 #[test]
 fn the_refund_tab_hides_rows_left_over_from_when_it_was_on() {
     let (mut world, _rx) = gated_world();
@@ -172,14 +145,8 @@ fn the_refund_tab_hides_rows_left_over_from_when_it_was_on() {
     );
 }
 
-/// **`TradeChat`/`GlobalChat` are not on/off switches.** Three values each:
-/// `on` is region-scoped, `global` is server-wide, and `gm` is region-scoped
-/// *only* for a GM — everyone else falls through and the
-/// line is dropped in silence, which is Java's own shape and the reason "off"
-/// has no spelling of its own.
 #[test]
 fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
-    // One listener beside the speaker, one in a different map region.
     let far = (-80_000, 250_000);
     for (scope, is_gm, near_hears, far_hears) in [
         (ChatScope::Region, false, true, false),
@@ -197,7 +164,6 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
         if is_gm {
             make_gm(&mut world, 100);
         }
-        // Trade needs level 20 (Java's own literal).
         for oid in [100, 101, 102] {
             world.player_mut(oid).level = 40;
         }
@@ -221,9 +187,8 @@ fn the_chat_scopes_route_by_region_globally_or_not_at_all() {
     }
 }
 
-/// `ChatTrade` carries a **hard-coded** level 20 — not `MinimumChatLevel`, and
-/// Shout has no equivalent. Found while reading the scope branch; the port had
-/// neither gate.
+/// Trade chat has a hard-coded minimum of level 20, not `MinimumChatLevel`;
+/// Shout has none.
 #[test]
 fn trade_chat_needs_level_twenty_and_shout_does_not() {
     for (chat_type, level, expect_heard) in [
@@ -252,12 +217,8 @@ fn trade_chat_needs_level_twenty_and_shout_does_not() {
     }
 }
 
-/// `MinimumChatLevel` (**0**, inert) gates General, Shout and Whisper — three
-/// handlers, **three different system messages**, which is why it cannot be
-/// written once and shared (Whisper's is in `chat_guard_tests`). Trade is
-/// deliberately absent: it has its own literal 20 instead. A GM is exempt — the
-/// same `isGM()` the scope branches read, so a GM is not silenced by a level
-/// floor meant for new accounts.
+/// `MinimumChatLevel` gates General, Shout and Whisper with a different system
+/// message each; GMs are exempt.
 #[test]
 fn minimum_chat_level_gates_general_and_shout_with_their_own_messages() {
     use server_packets::sm_ids::{

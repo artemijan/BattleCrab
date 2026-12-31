@@ -1,6 +1,3 @@
-//! `calc_max_hp` / `_mp` / `_cp` — the class-template curve plus equipment and
-//! modifiers, and the vitals helpers that read the result.
-
 use crate::GameData;
 use crate::player_template::PlayerTemplate;
 use commons::number::ToNumber;
@@ -9,12 +6,8 @@ use super::components::stats::{BaseStats, StatModifiers};
 use super::inventory::Inventory;
 use super::stats::{BaseStat, Stat};
 
-/// Java `Creature.getCurrentHpPercent()` — `(int) ((currentHp * 100) / maxHp)`.
-///
-/// The integer truncation is Java's and is kept: at 30.9 % HP this answers 30,
-/// so a `<hpPercent>30</hpPercent>` effect is already up. A max of 0 answers 0
-/// rather than dividing by zero, which keeps a not-yet-initialised creature on
-/// the "hurt" side — the same side Java's `0/0 = NaN` comparison would fail to.
+/// Truncated on purpose: at 30.9 % this is 30, so `<hpPercent>30</hpPercent>`
+/// is already up. 0 when `max_hp` is 0.
 #[must_use]
 pub fn hp_percent_of(cur_hp: f64, max_hp: i32) -> i32 {
     if max_hp <= 0 {
@@ -23,9 +16,6 @@ pub fn hp_percent_of(cur_hp: f64, max_hp: i32) -> i32 {
     ((cur_hp * 100.0) / f64::from(max_hp)).to_i32()
 }
 
-/// Sum of one `<stat>` across every equipped piece — the flat additive item
-/// term the `MaxHp`/`MaxMp` finalizers apply *after* the CON/MEN multiply
-/// (Java's `for (Item item : inv.getPaperdollItems()) maxHp += getStats(...)`).
 fn equipped_stat_sum(inventory: &Inventory, data: &GameData, stat: Stat) -> f64 {
     inventory
         .equipped_items()
@@ -37,9 +27,7 @@ fn equipped_stat_sum(inventory: &Inventory, data: &GameData, stat: Stat) -> f64 
         .sum()
 }
 
-/// `conBonus · chaBonus` (or `menBonus · chaBonus`): the Max{Hp,Mp,Cp}
-/// finalizers read the player's **current** CON/MEN/CHA (`getCON()`, dyes and
-/// armor sets included), and a stat of 0 counts as a bonus of 1.
+/// A stat of 0 counts as a bonus of 1.
 fn vital_bonus(data: &GameData, base: &BaseStats, stat: BaseStat) -> f64 {
     let own = if base.get(stat) > 0 {
         data.stat_bonus.bonus(stat, base.get(stat))
@@ -49,11 +37,8 @@ fn vital_bonus(data: &GameData, base: &BaseStats, stat: BaseStat) -> f64 {
     own * data.stat_bonus.bonus(BaseStat::Cha, base.cha)
 }
 
-/// `MaxHpFinalizer`: `mul·(baseHpMax(level)·CON·CHA bonus) + add`, plus each
-/// equipped item's flat `maxHp` bonus (added *after* the buff `mul`, per Java —
-/// items aren't scaled by the buff). `inventory = None` for the pre-equip
-/// char-creation preview. The `mul`/`add` come from the buff modifier maps —
-/// HP-boosting clan skills / buffs move the stat through here.
+/// Item `maxHp` is added after the buff `mul`, so buffs do not scale it.
+/// `inventory` is `None` for the character creation preview.
 #[must_use]
 pub fn calc_max_hp(
     data: &GameData,
@@ -69,11 +54,8 @@ pub fn calc_max_hp(
     let item = inventory.map_or(0.0, |inv| equipped_stat_sum(inv, data, Stat::MaxHp));
     let enchant = inventory.map_or(0.0, |inv| enchanted_armour_hp(inv, data));
     let total = mul * base + add + item + enchant;
-    // `MaxHpFinalizer`'s HP_LIMIT arm: `min(maxHp, MAX_HP * mul + add)`. No
-    // skill on this dist grants `hpLimit`, so the mul/add stay at 1/0 and the
-    // ceiling is the flat config figure. Java lifts it outright for a
-    // cursed-weapon wielder and for an equipped dragon weapon
-    // (`shouldLiftLimit`).
+    // The HP limit is lifted for a cursed weapon wielder and for a dragon
+    // weapon.
     let unlimited = inventory.is_some_and(|inv| {
         inv.equipped_items().iter().any(|it| {
             data.cursed_weapons
@@ -86,8 +68,6 @@ pub fn calc_max_hp(
                     .is_some_and(|t| t.is_dragon_weapon)
         })
     });
-    // A player's max HP is finally held to `Integer.MAX_VALUE`, which only
-    // matters once the limit is lifted.
     let limited = if unlimited {
         total
     } else {
@@ -96,13 +76,8 @@ pub fn calc_max_hp(
     limited.min(f64::from(i32::MAX))
 }
 
-/// `MaxHpFinalizer`'s "Apply enchanted item bonus HP" arm: every equipped
-/// **armour** piece that is enchanted adds a flat figure from
-/// `enchantHPBonus.xml`, on top of its own `maxHp` stat.
-///
-/// Java excludes three slots by body part — necklace, earrings and rings —
-/// which is why the test is on the slot rather than on "is it a jewel":
-/// `ItemKind::Armor` covers jewellery too.
+/// Jewellery is `ItemKind::Armor` too: necklace, earrings and rings get no
+/// enchant HP, hence the test by slot.
 fn enchanted_armour_hp(inventory: &Inventory, data: &GameData) -> f64 {
     use crate::item_data::kinds::ItemKind;
     use crate::item_data::{SLOT_LR_EAR, SLOT_LR_FINGER, SLOT_NECK};
@@ -120,7 +95,6 @@ fn enchanted_armour_hp(inventory: &Inventory, data: &GameData) -> f64 {
         .sum()
 }
 
-/// `MaxMpFinalizer`: `mul·(baseMpMax(level)·MEN·CHA bonus) + add` + equipped `maxMp`.
 #[must_use]
 pub fn calc_max_mp(
     data: &GameData,
@@ -137,8 +111,6 @@ pub fn calc_max_mp(
     mul * base + add + item
 }
 
-/// `MaxCpFinalizer`: `mul·(baseCpMax(level)·CON·CHA bonus) + add`. No item
-/// bonus — Java's `MaxCpFinalizer` has no paperdoll loop.
 #[must_use]
 pub fn calc_max_cp(
     data: &GameData,

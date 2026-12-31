@@ -1,9 +1,3 @@
-//! A Weakened Barrier (10780) — port of
-//! `dist/game/data/scripts/quests/Q10780_AWeakenedBarrier/`, the Ertheia
-//! counterpart of 10398: Andy's eighty Sea of Spores kills, for Bacon.
-//!
-//! F176: Andy's start button checks nothing; the port checks his offer.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Levels, Race},
@@ -26,13 +20,11 @@ const ERTHEIA: i32 = 6;
 const KILL_COUNT_VAR: &str = "KillCount";
 const KILL_MONSTERS_NEAR_THE_SEA_OF_SPORES: (i32, bool) = (578_011, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33845-01.htm"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33845-02.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33845-04.htm", Show),
     ("33845-05.htm", Show),

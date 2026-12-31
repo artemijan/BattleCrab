@@ -1,19 +1,3 @@
-//! The event engine — the Rust counterpart of the `Event`-derived scripts
-//! (`Event extends Quest`, adding `eventStart`/`eventStop`/`eventBypass`) plus
-//! their schedule. Java has no central engine class; each event drives itself.
-//! The port centralizes the *lifecycle* (start/stop a named event) so the admin
-//! trigger — and, later, a cron schedule — can drive any registered event,
-//! while each event's logic and state live in its own module.
-//!
-//! Only **Team vs Team** ([`tvt`]) is such an event. Handy's Block Checker,
-//! Krateis' Cube, the Underground Coliseum and the Ceremony of Chaos keep
-//! their own clocks. `Event`s start
-//! either from the cron schedule in their `config.xml` ([`schedule_at_boot`],
-//! Java's `loadConfig` + `Schedule<n>` timers) or by GM trigger
-//! (`//event_start`, `game_loop/admin/events.rs`). **On this dist the `TvT`
-//! schedule ships commented out**, so nothing auto-starts until an operator
-//! uncomments it — the loader is live either way.
-
 pub(crate) mod arena;
 pub(crate) mod block_checker;
 pub(crate) mod ceremony_of_chaos;
@@ -25,16 +9,14 @@ pub(crate) mod underground_coliseum;
 
 use crate::game_loop::world::World;
 
-/// The player fights in a match that decides by itself when and where its
-/// fallen get up: no return to the village, and no eviction of the corpse.
 pub(crate) fn holds_fallen(world: &World, player: i32) -> bool {
     krateis_cube::match_of(world, player).is_some()
         || underground_coliseum::is_fighting(world, player)
         || ceremony_of_chaos::is_challenger(world, player)
 }
 
-/// `Escape` and `Teleport`: whether a spell may take the player away. It takes
-/// them out of Krateis' Cube, and out of no other arena.
+/// Escape and teleport spells take a player out of Krateis' Cube and no other
+/// arena.
 pub(crate) fn may_teleport_away(world: &mut World, player: i32) -> bool {
     if underground_coliseum::is_fighting(world, player)
         || ceremony_of_chaos::is_challenger(world, player)
@@ -45,7 +27,6 @@ pub(crate) fn may_teleport_away(world: &mut World, player: i32) -> bool {
     true
 }
 
-/// A fighter of one of the arenas fell; `killer` is the player behind it.
 pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
     tvt::on_player_death(world, player, killer);
     krateis_cube::on_player_death(world, player, killer);
@@ -53,7 +34,6 @@ pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
     ceremony_of_chaos::on_player_death(world, player, killer);
 }
 
-/// `OnPlayerLogout`, before the position is saved.
 pub(crate) fn on_logout(world: &mut World, player: i32) {
     block_checker::on_logout(world, player);
     krateis_cube::on_logout(world, player);
@@ -61,7 +41,6 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
     ceremony_of_chaos::on_logout(world, player);
 }
 
-/// The commands of the arenas' own NPCs. `false`: not one of them.
 pub(crate) fn npc_bypass(
     world: &mut World,
     client_id: u32,
@@ -89,26 +68,18 @@ pub(crate) fn npc_bypass(
     }
 }
 
-/// An event an admin can start and stop by name.
 pub(crate) struct Event {
     pub(crate) name: &'static str,
-    /// `Event.eventStart(eventMaker)`: `false` when the event refused to start
-    /// (already running).
     pub(crate) start: fn(&mut World) -> bool,
-    /// `Event.eventStop()`: `false` when the event was not running.
     pub(crate) stop: fn(&mut World) -> bool,
 }
 
-/// The events the engine knows, for the admin panel / listing.
 pub(crate) const EVENTS: &[Event] = &[Event {
     name: tvt::NAME,
     start: tvt::event_start,
     stop: tvt::event_stop,
 }];
 
-/// Java's per-event `loadConfig()`: read each event's `config.xml`, parse its
-/// `<schedule pattern="…">` entries, and arm the first firing of each. Called
-/// once at boot; every firing re-arms itself.
 pub(crate) fn schedule_at_boot(world: &mut World) {
     krateis_cube::start(world);
     ceremony_of_chaos::start(world);
@@ -118,8 +89,6 @@ pub(crate) fn schedule_at_boot(world: &mut World) {
     }
 }
 
-/// Arm one schedule slot's next firing (Java `getTimers().addTimer("Schedule<n>",
-/// …, schedulingPattern.getDelayToNextFromNow())`).
 pub(crate) fn arm_schedule(world: &mut World, index: usize, pattern: &str) {
     let Some(parsed) = commons::cron::SchedulingPattern::parse(pattern) else {
         tracing::warn!("Events: bad schedule pattern [{pattern}], ignored.");
@@ -145,8 +114,6 @@ pub(crate) fn arm_schedule(world: &mut World, index: usize, pattern: &str) {
     );
 }
 
-/// A schedule slot fired: start the event and re-arm for the next occurrence
-/// (Java re-adds the timer with `getDelayToNextFromNow() + 1000`).
 pub(crate) fn on_schedule_fired(world: &mut World, index: usize, pattern: &str) {
     tvt::event_start(world);
     arm_schedule(world, index, pattern);

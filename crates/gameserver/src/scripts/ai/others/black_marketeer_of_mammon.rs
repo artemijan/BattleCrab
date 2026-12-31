@@ -1,6 +1,3 @@
-//! `BlackMarketeerOfMammon` — port of `ai/others/BlackMarketeerOfMammon`. The
-//! Black Marketeer trades ancient adena for adena one for one.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BLACK_MARKETEER: i32 = 31092;
@@ -50,7 +47,7 @@ impl QuestScript for BlackMarketeerOfMammon {
         if value.is_empty() || !value.bytes().all(|b| b.is_ascii_digit()) {
             return Some("31092-02.html".to_string());
         }
-        // `Integer.parseInt` throws past `int`, and the event dies with it.
+        // Parsed as `i32` on purpose: a larger count is rejected.
         let count = i64::from(value.parse::<i32>().ok()?);
         if count < 1 {
             return Some("31092-02.html".to_string());

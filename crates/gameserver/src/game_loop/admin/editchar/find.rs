@@ -1,6 +1,3 @@
-//! The online character list and the find-by-name and find-by-account
-//! searches.
-
 use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_message;
@@ -10,9 +7,6 @@ use data::model::Player;
 
 use crate::game_loop::world::World;
 
-/// Java `World.getPlayers()`: every player object, offline shops included,
-/// name-sorted for a stable listing. (Java sorts by `getUptime`; the port
-/// keeps no login stamp, so the order is by name.)
 pub(in crate::game_loop::admin) fn online_players(world: &World) -> Vec<i32> {
     let mut ids: Vec<i32> = world
         .in_game_player_oids()
@@ -28,8 +22,6 @@ pub(in crate::game_loop::admin) fn online_players(world: &World) -> Vec<i32> {
     ids
 }
 
-/// `ClassListData.getClass(id).getClassName()`, the id itself if the table
-/// lacks it.
 pub(in crate::game_loop::admin) fn class_name(world: &World, class_id: i32) -> String {
     world
         .data
@@ -38,8 +30,6 @@ pub(in crate::game_loop::admin) fn class_name(world: &World, class_id: i32) -> S
         .map_or_else(|| class_id.to_string(), str::to_string)
 }
 
-/// One `charlist`/`charfind`/`ipfind` table row: a name link to
-/// `admin_character_info` (greyed for an offline shop), class name, level.
 pub(in crate::game_loop::admin) fn char_row(world: &World, p: &Player) -> String {
     let shown = if crate::game_loop::commerce::offline_trade::is_offline_trader(world, p.object_id)
     {
@@ -55,11 +45,7 @@ pub(in crate::game_loop::admin) fn char_row(world: &World, p: &Player) -> String
     )
 }
 
-/// `//character_list` and `//show_characters <page>` (`substring(22)`, a
-/// `page=` prefix stripped): the paginated roster on `charlist.htm`, 20 a
-/// page (Java `listCharacters`). `//show_characters` without a page is the
-/// usage line; a page that is not a number is Java's uncaught
-/// `NumberFormatException` — nothing.
+/// A page that is not a number does nothing.
 pub(in crate::game_loop::admin) fn admin_show_characters(
     world: &mut World,
     client_id: u32,
@@ -75,8 +61,6 @@ pub(in crate::game_loop::admin) fn admin_show_characters(
     admin_character_list(world, client_id, page);
 }
 
-/// Java `listCharacters(activeChar, page)`, through `PageBuilder`: a page past
-/// the end shows the last one, and the pager only appears past one page.
 pub(in crate::game_loop::admin) fn admin_character_list(
     world: &mut World,
     client_id: u32,
@@ -114,13 +98,6 @@ pub(in crate::game_loop::admin) fn admin_character_list(
     );
 }
 
-/// `//find_character <name>` (`substring(21)`) — case-insensitive substring
-/// match on `charfind.htm`, at most 21 rows (Java `findCharacter`).
-///
-/// The main menu's "Find" button is `admin_find_character $qbox`, so an empty
-/// quick box arrives with no argument and [`crate::game_loop::admin::quick_box_player_name`]
-/// stands the targeted player in for the missing name. With nothing targeted
-/// this keeps Java's usage line + full character list.
 pub(in crate::game_loop::admin) fn admin_find_character(
     world: &mut World,
     client_id: u32,
@@ -170,10 +147,6 @@ pub(in crate::game_loop::admin) fn admin_find_character(
     );
 }
 
-/// `//find_account <name>` (`substring(19)`) — the named online player's
-/// account and every character on it (`getAccountChars`, offline ones
-/// included) on `accountinfo.htm`. An unknown name is Java's caught
-/// exception: the usage line and the character list.
 pub(in crate::game_loop::admin) fn admin_find_account(
     world: &mut World,
     client_id: u32,
@@ -190,8 +163,6 @@ pub(in crate::game_loop::admin) fn admin_find_account(
     let Some(account) = helpers::account_name(world, target) else {
         return;
     };
-    // `Player.getAccountChars()`: the account's other characters, as the
-    // session read them at login.
     let mut chars: Vec<(i32, String)> = helpers::client_for_player(world, target)
         .and_then(|cid| match world.clients.get(&cid) {
             Some(crate::game_loop::session::ClientSession::InGame(s)) => {

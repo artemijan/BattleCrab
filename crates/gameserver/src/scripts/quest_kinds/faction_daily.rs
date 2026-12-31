@@ -1,9 +1,5 @@
-//! The faction dailies with several mission sizes: the npc offers a small
-//! hunt, larger ones to those its faction trusts more, and once the hunt is
-//! done pays a supply box, exp and faction points in proportion to its size.
-//!
-//! With three sizes cond 1 is the choice, 2..=4 the hunts under way, 5..=7 the
-//! same hunts done; with two or four sizes likewise.
+//! With three mission sizes cond 1 is the choice, 2..=4 the hunts under way,
+//! 5..=7 the same hunts done; with two or four sizes likewise.
 
 use super::kills;
 use crate::game_loop::quests::tables::{Cond, DONE_FOR_TODAY, StartRule};
@@ -12,41 +8,30 @@ use commons::number::ToNumber;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
-/// What the pages of each mission size end in.
 const TIERS: [&str; 4] = ["", "a", "b", "d"];
 
-/// One faction's missions, as its npc hands them out.
 pub(in crate::scripts) struct Missions {
     pub faction: Faction,
-    /// The npc that offers the hunt; its pages start with its id.
     pub npc: i32,
-    /// The npc that takes the hunt in and pays.
     pub payer: i32,
-    /// The trust each mission after the smallest one needs.
+    /// The trust needed for each mission after the smallest.
     pub larger_from: &'static [i32],
     pub min_level: i32,
-    /// The basic, the intermediate and the advanced supply box.
     pub boxes: [i32; 3],
-    /// What the smallest mission pays; the others two, three, four times that.
+    /// What the smallest mission pays; the others pay two, three and four times
+    /// that.
     pub exp: i64,
     pub sp: i64,
-    /// What a mission of this size pays on top.
     pub bonus: fn(&mut QuestCtx, i32),
 }
 
-/// A daily that pays nothing on top.
 pub(in crate::scripts) const NO_BONUS: fn(&mut QuestCtx, i32) = |_, _| {};
 
-/// Ceriel, who hands out the Mother Tree dailies (674, 675).
 pub(in crate::scripts) const CERIEL: i32 = 34415;
-/// Nerupa, who pays for them.
 pub(in crate::scripts) const NERUPA: i32 = 34412;
 
-/// Shumadriba (923, 924).
 pub(in crate::scripts) const SHUMADRIBA: i32 = 34217;
 
-/// Shumadriba's two dailies, which differ only in their monsters, what they
-/// count and the three supply boxes they pay from.
 pub(in crate::scripts) const fn shumadriba(boxes: [i32; 3]) -> Missions {
     Missions {
         faction: Faction::GiantTrackers,
@@ -65,18 +50,15 @@ pub(in crate::scripts) const SHUMADRIBA_START: &[StartRule] =
 const SHUMADRIBA_MIN_LEVEL: i32 = 100;
 
 impl Missions {
-    /// How many sizes there are.
     fn sizes(&self) -> i32 {
         self.larger_from.len().to_i32() + 1
     }
 
-    /// The sizes the npc trusts this player with.
     fn offered(&self, ctx: &QuestCtx) -> usize {
         let trust = ctx.faction_level(self.faction);
         1 + self.larger_from.partition_point(|&from| trust >= from)
     }
 
-    /// The choice of missions, by what the player may take.
     fn choice(&self, ctx: &QuestCtx) -> String {
         format!("{}-04{}.htm", self.npc, TIERS[self.offered(ctx) - 1])
     }
@@ -96,7 +78,6 @@ impl Missions {
         }
         let page = event.strip_prefix(&format!("{}-", self.npc))?;
         let tiers = &TIERS[..=self.larger_from.len()];
-        // The offer, and the pages that describe one mission.
         let shown = matches!(page, "02.htm" | "03.htm")
             || tiers.iter().any(|tier| page == format!("04{tier}.htm"))
             || tiers.iter().any(|tier| page == format!("06{tier}.html"));
@@ -139,9 +120,6 @@ impl Missions {
         Some(page.to_string())
     }
 
-    /// `{npc}-01.htm` to offer the daily, the choice of missions while none is
-    /// picked, `{npc}-08….html` while one runs, and `{payer}-09.html` once it
-    /// is done.
     pub(in crate::scripts) fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
         if let Some(page) = ctx.done_today(DONE_FOR_TODAY) {
@@ -194,8 +172,6 @@ impl Missions {
         let Some((cond, killed)) = kills::count_for_mission(ctx, sizes, var) else {
             return;
         };
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
         ctx.play_sound(quest_sounds::ITEMGET);
         if killed >= (cond - 1) * needed {
             ctx.set_cond(cond + sizes, true);

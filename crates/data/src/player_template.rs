@@ -1,14 +1,3 @@
-//! Port of `data/xml/PlayerTemplateData` — per-class base data from
-//! `data/stats/players/templates/**/*.xml` (`StartingClass`, `1stClass` …
-//! `4rthClass`, `Ertheia`, `BalthusKnights`). G3 needs the creation-screen
-//! stats (base STR/DEX/…), the level-1 HP/MP, and the creation spawn points.
-//!
-//! The per-level tables are sized by `ExperienceData.getMaxLevel()` (Java's
-//! `MAX_LEVEL`, one above the cap), and a `<level val>` past `MAX_LEVEL - 1`
-//! ends that file's `lvlUpgainData`. A file that stops short of the cap has its
-//! remaining levels extrapolated, exactly as Java's "Generate missing stats
-//! automatically" loop does.
-
 use crate::model::inventory::PaperdollSlot;
 use commons::number::ToNumber;
 use commons::util::lookup;
@@ -22,22 +11,20 @@ use crate::enums::Race;
 
 pub const TEMPLATES_DIR: &str = "data/stats/players/templates";
 
-/// The creatable base classes and their race / mage flag (from `ClassId`).
-/// Only these can be created; `NewCharacter` offers exactly this set.
 pub const CREATABLE_CLASSES: &[(i32, Race, bool)] = &[
-    (0, Race::Human, false),     // Human Fighter
-    (10, Race::Human, true),     // Human Mystic
-    (18, Race::Elf, false),      // Elven Fighter
-    (25, Race::Elf, true),       // Elven Mystic
-    (31, Race::DarkElf, false),  // Dark Fighter
-    (38, Race::DarkElf, true),   // Dark Mystic
-    (44, Race::Orc, false),      // Orc Fighter
-    (49, Race::Orc, true),       // Orc Mystic
-    (53, Race::Dwarf, false),    // Dwarven Fighter
-    (123, Race::Kamael, false),  // Male Soldier
-    (124, Race::Kamael, false),  // Female Soldier
-    (182, Race::Ertheia, false), // Ertheia Fighter
-    (183, Race::Ertheia, true),  // Ertheia Wizard
+    (0, Race::Human, false),
+    (10, Race::Human, true),
+    (18, Race::Elf, false),
+    (25, Race::Elf, true),
+    (31, Race::DarkElf, false),
+    (38, Race::DarkElf, true),
+    (44, Race::Orc, false),
+    (49, Race::Orc, true),
+    (53, Race::Dwarf, false),
+    (123, Race::Kamael, false), // Male Soldier
+    (124, Race::Kamael, false), // Female Soldier
+    (182, Race::Ertheia, false),
+    (183, Race::Ertheia, true),
 ];
 
 #[must_use]
@@ -48,11 +35,8 @@ pub fn creatable_race(class_id: i32) -> Option<Race> {
         .map(|(_, r, _)| *r)
 }
 
-/// The race of a new Balthus Knight: the Ertheia of 190 and 191, else the one
-/// they chose, as those classes have none of their own.
-///
-/// F253: Java takes any race with any class, and an Orc archer would find no
-/// way on in the halls of the powers.
+/// Classes 190 and 191 are always Ertheia; the other Balthus Knight classes
+/// take the chosen race.
 #[must_use]
 pub fn balthus_race(class_id: i32, chosen: i32) -> Option<Race> {
     use Race::{DarkElf, Dwarf, Elf, Ertheia, Human, Kamael, Orc};
@@ -79,60 +63,37 @@ pub struct PlayerTemplate {
     pub base_men: i32,
     pub base_luc: i32,
     pub base_cha: i32,
-    /// Per-level max HP/MP/CP (`lvlUpgainData`), indexed by level.
     pub hp_table: Vec<f64>,
     pub mp_table: Vec<f64>,
     pub cp_table: Vec<f64>,
-    /// Per-level passive HP/MP/CP regen (`lvlUpgainData`'s `hpRegen`/`mpRegen`/
-    /// `cpRegen`), indexed by level.
     pub hp_regen_table: Vec<f64>,
     pub mp_regen_table: Vec<f64>,
     pub cp_regen_table: Vec<f64>,
-    // Base combat stats — the naked-class bases the stat finalizers build on
-    // (modifiers/items fold in downstream, `model::calc_*` / `ItemStats`).
     pub base_p_atk: i32,
     pub base_p_atk_spd: i32,
     pub base_m_atk: i32,
     pub base_m_atk_spd: i32,
     pub base_crit_rate: i32,
     pub base_m_crit_rate: i32,
-    /// `basePSkillCritRate`; no template sets it, so every class has Java's
-    /// default of 5.
     pub base_p_skill_crit_rate: i32,
     pub base_atk_range: i32,
-    /// Sum of the base armor-slot defenses / jewel defenses.
     pub base_p_def: i32,
     pub base_m_def: i32,
-    /// Per-slot naked defense (Java `PlayerTemplate._baseSlotDef` /
-    /// `getBaseDefBySlot`), keyed by `PaperdollSlot as usize`. The pDef/mDef
-    /// finalizers subtract the occupied slots' entries from the summed base so
-    /// worn gear *replaces* the naked slot defense rather than stacking on it.
+    /// The pDef/mDef finalizers subtract the occupied slots' entries, so worn
+    /// gear replaces the naked defense instead of stacking on it.
     pub base_def_by_slot: FxHashMap<usize, i32>,
-    // Movement (before the run-speed multiplier).
     pub base_run_spd: i32,
     pub base_walk_spd: i32,
     pub base_swim_run_spd: i32,
     pub base_swim_walk_spd: i32,
-    /// `<baseSafeFall>`, Java `getSafeFallHeight()` (`set.getInt("baseSafeFall",
-    /// 333)`): the drop a fall may have before it hurts. Every Salvation template
-    /// declares it, 180 to 500 by class.
     pub base_safe_fall: i32,
-    /// `<baseBreath>`, Java `getBaseBreath()` (`baseBreath`, default 100): the
-    /// base of `Stat.BREATH`, a percentage of the 60 s breath gauge (80 to 150
-    /// by class).
+    /// Percent of the 60 s breath gauge.
     pub base_breath: i32,
-    /// Collision box, **per gender** — the dist gives every class both a
-    /// `<collisionMale>` and a `<collisionFemale>`, and they differ (a female
-    /// Human Fighter is 7.5/22.8 against the male 9/23.5). Collision feeds cast
-    /// range, `position`'s height checks and `CharInfo`, so reading the male
-    /// box for both sexes is visible, not cosmetic.
-    ///
-    /// Use [`PlayerTemplate::collision`] rather than these directly.
+    /// The male box; use [`PlayerTemplate::collision`], which picks by sex.
     pub collision_radius: f64,
     pub collision_height: f64,
     pub collision_radius_female: f64,
     pub collision_height_female: f64,
-    /// Random spawn points offered at creation.
     pub creation_points: Vec<(i32, i32, i32)>,
 }
 
@@ -142,13 +103,8 @@ impl PlayerTemplate {
         creatable_race(self.class_id)
     }
 
-    /// `(radius, height)` for the given sex — Java
-    /// `PlayerTemplate.getCollisionRadius()`/`getCollisionHeight()`, which
-    /// branch on `appearance.isFemale()`.
-    ///
-    /// Falls back to the male box when a template carries no
-    /// `<collisionFemale>`, so a datapack that omits it degrades to the old
-    /// behaviour rather than to a zero-size cylinder.
+    /// `(radius, height)`; falls back to the male box when there is no female
+    /// one.
     #[must_use]
     pub fn collision(&self, is_female: bool) -> (f64, f64) {
         if is_female && self.collision_radius_female > 0.0 {
@@ -158,7 +114,6 @@ impl PlayerTemplate {
         }
     }
 
-    /// Level-1 max HP (used at creation).
     #[must_use]
     pub fn base_hp(&self) -> f64 {
         self.base_hp_max(1)
@@ -168,7 +123,6 @@ impl PlayerTemplate {
         self.base_mp_max(1)
     }
 
-    /// `getBaseHpMax(level)` — clamps out-of-range levels to the table ends.
     #[must_use]
     pub fn base_hp_max(&self, level: i32) -> f64 {
         table_get(&self.hp_table, level)
@@ -194,16 +148,12 @@ impl PlayerTemplate {
         table_get(&self.cp_regen_table, level)
     }
 
-    /// Java `getBaseDefBySlot(slotId)` — the naked defense of an *empty* slot,
-    /// 0 when the slot has no base contribution (`_baseSlotDef`'s `getOrDefault`).
     #[must_use]
     pub fn base_def_by_slot(&self, slot: usize) -> i32 {
         self.base_def_by_slot.get(&slot).copied().unwrap_or(0)
     }
 }
 
-/// `<basePDef>`/`<baseMDef>` child tag → the slot its base defense belongs to
-/// (Java's per-slot `_baseSlotDef` keys).
 const DEF_SLOTS: [(&str, PaperdollSlot); 13] = [
     ("chest", PaperdollSlot::Chest),
     ("legs", PaperdollSlot::Legs),
@@ -220,7 +170,6 @@ const DEF_SLOTS: [(&str, PaperdollSlot); 13] = [
     ("neck", PaperdollSlot::Neck),
 ];
 
-/// The index of [`DEF_SLOTS`]' slot; `None` for a tag with no paperdoll slot.
 pub(crate) fn def_slot_index(tag: &str) -> Option<usize> {
     lookup(&DEF_SLOTS, tag).map(|slot| slot as usize)
 }
@@ -239,7 +188,6 @@ pub struct PlayerTemplateData {
 }
 
 impl PlayerTemplateData {
-    /// Every loaded class id.
     #[must_use]
     pub fn class_ids(&self) -> Vec<i32> {
         self.templates.keys().copied().collect()
@@ -249,7 +197,6 @@ impl PlayerTemplateData {
     pub fn load() -> Self {
         Self::load_from("")
     }
-    /// The templates under this dist's shipped level cap.
     #[must_use]
     pub fn load_from(file_path: &str) -> Self {
         Self::load_from_with(
@@ -258,18 +205,16 @@ impl PlayerTemplateData {
         )
     }
 
-    /// `max_level` is `ExperienceData.getMaxLevel()` (Java `MAX_LEVEL`).
+    /// `max_level` is one above the level cap.
     ///
     /// # Panics
     ///
     /// When the template directory cannot be read.
     pub fn load_from_with(file_path: &str, max_level: u8) -> Self {
         let mut templates = FxHashMap::default();
-        // Deliberately **not** `xml::xml_files_in`: that helper answers an
-        // unreadable directory with an empty list, and an empty player-template
-        // set is not a degraded server, it is one where no character can be
-        // created or loaded. The panic names the CWD because the usual cause is
-        // a datapack path resolved from the wrong directory.
+        // Not `xml::xml_files_in`, which answers an unreadable directory with
+        // an empty list: with no templates no character can be created or
+        // loaded.
         let dir = format!("{file_path}{TEMPLATES_DIR}");
         if let Err(e) = std::fs::read_dir(&dir) {
             let cwd = std::env::current_dir().unwrap();
@@ -295,10 +240,8 @@ impl PlayerTemplateData {
         self.templates.get(&class_id)
     }
 
-    /// The template every *stat* path wants: the active class's, falling back
-    /// to the base class's. A subclass id that never got its own template file
-    /// would otherwise recompute a player's stats off `PlayerTemplate::default`
-    /// — zeroed base stats and collision box — the moment they switched to it.
+    /// Falls back to the base class, so a subclass with no template file does
+    /// not get zeroed stats and collision.
     #[must_use]
     pub fn get_or_base(&self, class_id: i32, base_class_id: i32) -> Option<&PlayerTemplate> {
         self.get(class_id).or_else(|| self.get(base_class_id))
@@ -336,22 +279,18 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
         base_breath: 100,
         ..Default::default()
     };
-    // Java `new double[ExperienceData.getMaxLevel()]`; index by level.
     t.hp_table = vec![0.0; max_level];
     t.mp_table = vec![0.0; max_level];
     t.cp_table = vec![0.0; max_level];
     t.hp_regen_table = vec![0.0; max_level];
     t.mp_regen_table = vec![0.0; max_level];
     t.cp_regen_table = vec![0.0; max_level];
-    // The last `<level val>` read, for the missing-level extrapolation; and
-    // whether a level past the cap ended the gain data (Java `return`s).
     let mut last_level: usize = 0;
     let mut gain_ended = false;
 
     let mut cur_tag = String::new();
     let mut in_creation_points = false;
     let mut cur_level: usize = 0; // 0 = not inside a <level>
-    // Nested section we're inside, if any (for summed / grouped values).
     let mut section: Option<String> = None;
 
     loop {
@@ -369,9 +308,8 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
                                 cur_level = level;
                                 last_level = level;
                             }
-                            // `if (level > (maxLevel - 1)) return;` — the rest
-                            // of the file, extrapolation included, is skipped.
-                            // So it is after a negative level.
+                            // A level past the cap (or negative) ends the file:
+                            // missing levels are not extrapolated either.
                             _ => {
                                 gain_ended = true;
                                 cur_level = 0;
@@ -405,7 +343,6 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
                 }
                 let int = || text.parse::<i32>().unwrap_or(0);
                 let flt = || text.parse::<f64>().unwrap_or(0.0);
-                // Per-level HP/MP/CP tables.
                 if cur_level > 0 && cur_level < t.hp_table.len() {
                     match cur_tag.as_str() {
                         "hp" => t.hp_table[cur_level] = as_float(flt()),
@@ -418,7 +355,6 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
                     }
                     continue;
                 }
-                // Summed / grouped sections.
                 match section.as_deref() {
                     Some("basePDef") => {
                         t.base_p_def += int();
@@ -508,15 +444,11 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
     Some(t)
 }
 
-/// Java keeps the max HP/MP/CP tables as `float[]` (`_baseHp[level] = (float)
-/// value`), the regen tables as `double[]`; every value read back is the
-/// float's.
+/// HP/MP/CP values are rounded through `f32`.
 fn as_float(v: f64) -> f64 {
     f64::from(v.to_f32())
 }
 
-/// Java's "Generate missing stats automatically" loop, run when a template's
-/// `lvlUpgainData` stops short of `maxLevel - 1`.
 fn generate_missing_levels(t: &mut PlayerTemplate, mut level: usize, max_level: usize) {
     while level >= 2 && level + 1 < max_level {
         level += 1;
@@ -536,13 +468,10 @@ mod tests {
     use super::*;
     use crate::model::inventory::PaperdollSlot;
 
-    /// A template of class 7 for levels 1 to 5 (`MAX_LEVEL` 6).
     fn template(body: &str) -> PlayerTemplate {
         parse_str(&format!("<list><classId>7</classId>{body}</list>"), 6).expect("parses")
     }
 
-    /// The values a template declares are read; the ones it does not keep
-    /// Java's defaults.
     #[test]
     fn safe_fall_and_breath_come_from_each_template() {
         let declared = template(
@@ -558,8 +487,6 @@ mod tests {
         assert!(parse_str("<list></list>", 6).is_none(), "no class id");
     }
 
-    /// Each sex has its own collision box; a template without a female one
-    /// uses the male one for both.
     #[test]
     fn the_female_collision_box_falls_back_to_the_male_one() {
         let male = "<collisionMale><radius>9</radius><height>23.5</height></collisionMale>";
@@ -570,8 +497,6 @@ mod tests {
         assert_eq!(template(male).collision(true), (9.0, 23.5));
     }
 
-    /// The naked defence is the sum of the slots, and each slot keeps its own
-    /// share for the worn piece to replace.
     #[test]
     fn slot_defences_are_summed_and_kept_by_slot() {
         let t = template(
@@ -584,9 +509,7 @@ mod tests {
         assert_eq!(t.base_def_by_slot(PaperdollSlot::Head as usize), 0);
     }
 
-    /// Java's "Generate missing stats automatically": HP/MP/CP grow by
-    /// `m * (2l + 1) / (2(l - 1))`, the regens by their last step. A row past
-    /// the cap ends the gain data instead, and nothing is generated.
+    /// HP/MP/CP grow by `m * (2l + 1) / (2(l - 1))`, regens by their last step.
     #[test]
     fn levels_missing_below_the_cap_are_generated() {
         let rows = "<level val=\"1\"><hp>10</hp><hpRegen>1</hpRegen></level>\

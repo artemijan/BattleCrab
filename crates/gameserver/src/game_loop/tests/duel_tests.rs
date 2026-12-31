@@ -1,6 +1,3 @@
-//! Duels (G20), 1v1: the challenge handshake, the countdown, and the
-//! consequence-free ending.
-
 use super::*;
 use commons::number::ToNumber;
 use data::model::Player;
@@ -12,14 +9,12 @@ const A: i32 = 2001;
 const B: i32 = 2002;
 const A_CID: u32 = 1;
 const B_CID: u32 = 2;
-/// From the accept to `startDuel`: the first countdown run 3 s later
-/// (count 4, silent), the 20 s wait, then counts 3, 2, 1 and the start.
+/// First count 3 s after the accept, a 20 s wait, then counts 3, 2, 1 and the
+/// start.
 const TO_START: u64 = 260;
-/// From the start to the end of a decided duel: the next 1 s condition
-/// check, then `ScheduleEndDuelTask` 5 s later.
+/// The next 1 s condition check, then the end 5 s later.
 const TO_DECIDED_END: u64 = 61;
 
-/// Two healthy players standing next to each other.
 fn duelists(
     world: &mut World,
 ) -> (
@@ -36,7 +31,6 @@ fn duelists(
     (a, b)
 }
 
-/// `RequestDuelStart`, naming `target`.
 fn challenge(world: &mut World, from_cid: u32, target: i32, party_duel: bool) {
     let mut w = PacketWriter::new();
     w.write_string(&world.player(target).name);
@@ -44,14 +38,12 @@ fn challenge(world: &mut World, from_cid: u32, target: i32, party_duel: bool) {
     duel::handle_request_duel_start(world, from_cid, &w.into_bytes());
 }
 
-/// Whether a request is waiting on `oid` (Java `_activeRequester`).
 fn has_requester(world: &World, oid: i32) -> bool {
     world.comp_is::<Player>(oid, |p| p.active_request.is_some())
 }
 
 const ACCEPT: i32 = 1;
 const DECLINE: i32 = 0;
-/// What a client set to refuse duels answers by itself.
 const REFUSE_ALWAYS: i32 = -1;
 
 fn answer(world: &mut World, cid: u32, party_duel: bool, response: i32) {
@@ -62,7 +54,6 @@ fn answer(world: &mut World, cid: u32, party_duel: bool, response: i32) {
     duel::handle_request_duel_answer(world, cid, &w.into_bytes());
 }
 
-/// [`duelists`] whose duel has just begun: A challenged, B accepted.
 fn fighting(
     world: &mut World,
 ) -> (
@@ -76,8 +67,7 @@ fn fighting(
     clients
 }
 
-/// Two parties of healthy players, 2001 + 2002 and 2003 + 2004, the leaders
-/// first; `2000 + n` is client `n`.
+/// Leaders are 2001 and 2003; `2000 + n` is client `n`.
 fn two_parties(world: &mut World) -> [UnboundedReceiver<bytes::Bytes>; 4] {
     let clients = [1, 2, 3, 4].map(|n| {
         let oid = 2000 + n.to_i32();
@@ -92,12 +82,6 @@ fn two_parties(world: &mut World) -> [UnboundedReceiver<bytes::Bytes>; 4] {
     clients
 }
 
-// ---------------------------------------------------------------------------
-// The handshake
-// ---------------------------------------------------------------------------
-
-/// A challenge reaches the target as `ExDuelAskStart` and parks a pending
-/// answer on them.
 #[test]
 fn challenge_asks_the_target() {
     let (mut world, _db, _l) = cast_test_world();
@@ -118,8 +102,6 @@ fn challenge_asks_the_target() {
     );
 }
 
-/// Declining tells the challenger and starts nothing. A client set to refuse
-/// duels answers -1 by itself, and the challenger is told so.
 #[test]
 fn declining_ends_it() {
     use server_packets::sm_ids;
@@ -147,8 +129,6 @@ fn declining_ends_it() {
     }
 }
 
-/// Accepting starts the countdown and marks both sides as dueling, so neither
-/// can be challenged again.
 #[test]
 fn accepting_starts_the_countdown() {
     let (mut world, _db, _l) = cast_test_world();
@@ -162,12 +142,6 @@ fn accepting_starts_the_countdown() {
     assert!(duel::are_dueling(&world, A, B));
 }
 
-// ---------------------------------------------------------------------------
-// canDuel gates
-// ---------------------------------------------------------------------------
-
-/// A refused challenge does not reach the target, and the challenger is told
-/// which reason applies.
 #[test]
 fn a_refused_challenge_names_the_reason() {
     use server_packets::sm_ids;
@@ -219,11 +193,6 @@ fn a_refused_challenge_names_the_reason() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Running and ending
-// ---------------------------------------------------------------------------
-
-/// The countdown announces each second and then begins the duel.
 #[test]
 fn countdown_runs_down_and_starts() {
     let (mut world, _db, _l) = cast_test_world();
@@ -232,11 +201,10 @@ fn countdown_runs_down_and_starts() {
     answer(&mut world, B_CID, false, ACCEPT);
     drain(&mut oa);
 
-    // Five countdown steps take it to zero and start the duel.
     advance_ticks(&mut world, TO_START);
 
     let pkts = drain(&mut oa);
-    // Java's countdown is silent at 4: three "begins in" lines, not four.
+    // The countdown is silent at 4: three "begins in" lines, not four.
     let begins = pkts
         .iter()
         .filter(|p| {
@@ -260,7 +228,6 @@ fn countdown_runs_down_and_starts() {
     assert!(d.ends_at_tick > world.tick, "the 120 s clock is set");
 }
 
-/// Surrendering hands the win to the opponent and clears the duel.
 #[test]
 fn surrender_ends_the_duel() {
     let (mut world, _db, _l) = cast_test_world();
@@ -282,11 +249,6 @@ fn surrender_ends_the_duel() {
     ));
 }
 
-/// **A duel never kills.** Any lethal damage to a duellist ends in defeat, a
-/// monster's too (`newHp <= 0` with `isInDuel()`, whoever the attacker): the
-/// blow stops at 1 HP and declares the other side winner (`onPlayerDefeat`);
-/// the next condition check ends the duel — the loser is alive and restored
-/// afterwards.
 #[test]
 fn a_lethal_blow_is_a_defeat_not_a_death() {
     for (who, attacker) in [("the opponent", A), ("a monster", NPC_OID)] {
@@ -294,7 +256,6 @@ fn a_lethal_blow_is_a_defeat_not_a_death() {
         let (_oa, _ob) = fighting(&mut world);
         add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 150, 0, 0);
 
-        // A blow far exceeding B's remaining CP and HP.
         let huge = f64::from(world.vitals(B).max_hp) * 100.0;
         if attacker == A {
             combat::apply_physical_damage(&mut world, A, B, huge, combat::DamageHit::default());
@@ -311,7 +272,6 @@ fn a_lethal_blow_is_a_defeat_not_a_death() {
 
         advance_ticks(&mut world, TO_DECIDED_END);
         assert!(world.duels.is_empty(), "{who}: the duel ended");
-        // Restored on the way out.
         let v = world.vitals(B);
         assert_eq!(
             v.cur_hp,
@@ -321,9 +281,6 @@ fn a_lethal_blow_is_a_defeat_not_a_death() {
     }
 }
 
-/// `PlayerStatus.reduceHp`: CP soaks a duel blow first. A hit that CP
-/// covers is no defeat, even when it is bigger than the HP left — the old
-/// guard compared it with HP before CP and ended the duel.
 #[test]
 fn a_blow_cp_soaks_is_no_defeat() {
     let (mut world, _db, _l) = cast_test_world();
@@ -341,8 +298,6 @@ fn a_blow_cp_soaks_is_no_defeat() {
     commons::assert_empty!(d.defeated);
 }
 
-/// `DUELSTATE_DEAD`: once knocked out, a duellist takes no more damage from
-/// a player.
 #[test]
 fn a_defeated_duellist_takes_no_more_player_damage() {
     let (mut world, _db, _l) = cast_test_world();
@@ -357,9 +312,6 @@ fn a_defeated_duellist_takes_no_more_player_damage() {
     assert_eq!(v.cur_hp, 1.0, "the second blow was dropped");
 }
 
-/// `DUELSTATE_INTERRUPTED`: a player from outside the duel hitting a
-/// duellist, or a duellist hitting a monster, cancels a 1v1 on the next
-/// check.
 #[test]
 fn an_outside_hit_interrupts_the_duel() {
     for outsider_hits in [true, false] {
@@ -386,7 +338,6 @@ fn an_outside_hit_interrupts_the_duel() {
     }
 }
 
-/// Drifting too far apart cancels the duel with no winner.
 #[test]
 fn drifting_apart_cancels() {
     let (mut world, _db, _l) = cast_test_world();
@@ -403,7 +354,6 @@ fn drifting_apart_cancels() {
     ));
 }
 
-/// Ending clears the duel marker from both sides so they can duel again.
 #[test]
 fn ending_clears_the_duel_state() {
     let (mut world, _db, _l) = cast_test_world();
@@ -419,14 +369,10 @@ fn ending_clears_the_duel_state() {
     assert!(duel::can_duel(&world, A).is_ok(), "free to duel again");
 }
 
-/// `restorePlayerConditions`: the duel restores the **pre-duel snapshot**, not
-/// a full heal — a challenger who stood at 60 % HP when the conditions were
-/// saved walks away at 60 %, however the fight went.
 #[test]
 fn duel_end_restores_the_preduel_snapshot() {
     let (mut world, ..) = test_world();
     let (_a_rx, _b_rx) = duelists(&mut world);
-    // A stands at 60 % HP / 40 % MP before accepting.
     let (hp60, mp40) = {
         let v = world.vitals_mut(A);
         v.cur_hp = f64::from(v.max_hp) * 0.6;
@@ -438,7 +384,6 @@ fn duel_end_restores_the_preduel_snapshot() {
     let duel_id = *world.duels.keys().next().expect("duel created");
     advance_ticks(&mut world, TO_START);
 
-    // The fight wears both down.
     for oid in [A, B] {
         let v = world.vitals_mut(oid);
         v.cur_hp = 1.0;
@@ -457,15 +402,6 @@ fn duel_end_restores_the_preduel_snapshot() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Party duels (G27)
-// ---------------------------------------------------------------------------
-
-/// The full party-duel arc: leaders handshake (the ask lands on the target's
-/// party LEADER even when a member was challenged), everyone is teleported
-/// into a private arena instance at count 4, the team whose last member is
-/// knocked out loses (Java's inverted `teamdefeated` test, fixed), and the
-/// end restores vitals, teleports everyone back and tears the instance down.
 #[test]
 fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
     use data::model::components::space::InstanceId;
@@ -473,7 +409,6 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
     let [_ra, _ra2, mut rb, _rb2] = two_parties(&mut world);
     drain(&mut rb);
 
-    // Leader A challenges MEMBER 2004 — the ask must land on leader B (2003).
     challenge(&mut world, 1, 2004, true);
     assert!(
         has_requester(&world, 2003),
@@ -484,13 +419,11 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
         "ExDuelAskStart to leader B"
     );
 
-    // Leader B accepts; the countdown starts with everyone locked in.
     answer(&mut world, 3, true, ACCEPT);
     for oid in [2001, 2002, 2003, 2004] {
         assert!(world.objects.has_component::<DuelRef>(&oid), "{oid} locked");
     }
 
-    // Count 5 → 4: the teleport step (roll picks the arena template).
     world.force_rolls([0, 0, 0]); // arena, team A spot, team B spot
     advance_ticks(&mut world, 31);
     let inst = world.duels.values().next().unwrap().instance_id;
@@ -509,22 +442,17 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
         assert_eq!(world.position(oid).x, x, "{oid} at its team's end");
     }
 
-    // 20 s grace + the remaining 3 countdown seconds → the fight is live.
     advance_ticks(&mut world, 200 + 31);
     let duel_id = *world.duels.keys().next().unwrap();
     assert!(world.duels[&duel_id].ends_at_tick > 0, "battle started");
 
-    // A knocks out 2004 while 2003 still stands: no winner yet.
     let capped = duel::duel_lethal_guard(&mut world, 2004, 1e9);
     assert!(capped, "the blow is capped, never lethal");
     assert_eq!(world.vitals(2004).cur_hp, 1.0);
     assert_eq!(world.duels[&duel_id].winner_team, 0, "2003 still stands");
-    // The last of team B falls: team A wins.
     assert!(duel::duel_lethal_guard(&mut world, 2003, 1e9));
     assert_eq!(world.duels[&duel_id].winner_team, 1);
 
-    // The next condition tick decides it and the end comes 5 s later:
-    // everyone restored, back home, freed.
     advance_ticks(&mut world, TO_DECIDED_END);
     assert!(world.duels.is_empty(), "duel resolved");
     assert!(!world.instances.contains(inst), "arena instance torn down");
@@ -541,7 +469,6 @@ fn a_party_duel_fights_in_an_instance_and_returns_everyone() {
     }
 }
 
-/// Any member may surrender a party duel — the whole team forfeits.
 #[test]
 fn a_member_surrender_forfeits_the_whole_party_duel() {
     let (mut world, ..) = test_world();
@@ -553,7 +480,6 @@ fn a_member_surrender_forfeits_the_whole_party_duel() {
     let duel_id = *world.duels.keys().next().unwrap();
     assert!(world.duels[&duel_id].ends_at_tick > 0);
 
-    // The NON-leader 2002 gives up — team A (2001+2002) loses as one.
     duel::handle_request_duel_surrender(&mut world, 2);
     assert_eq!(world.duels[&duel_id].winner_team, 2);
     drain(&mut ra);

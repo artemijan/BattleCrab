@@ -1,7 +1,3 @@
-//! Scroll of Escape: Ketra Orc Outpost (37035) and the four scrolls from the
-//! same pack that, like it, list a `Teleport` skill but no `handler`. Java's
-//! `UseItem` finds no handler for them and does nothing (J, fixed).
-
 use super::*;
 use crate::game_loop::space::position;
 use data::item_data::kinds::{ActionType, ItemHandler, ItemKind};
@@ -9,16 +5,11 @@ use data::item_data::template::ItemTemplate;
 use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 7701;
-/// Town of Goddard, where the scroll pack's buyer stands.
 const GODDARD: (i32, i32, i32) = (147_491, -56633, -2776);
 const KETRA_SCROLL: i32 = 37035;
 const SCROLL_OID: i32 = 990_301;
-/// Skill 9976's `Teleport`.
 const KETRA: (i32, i32) = (146_718, -67185);
 
-/// J, fixed: an etc item with skills but no handler and no default action gets
-/// `ItemSkills` and `SKILL_REDUCE` when every one of its skills teleports.
-/// Anything else stays as the datapack has it.
 #[test]
 fn a_handlerless_teleport_item_gets_item_skills() {
     const TELEPORTS: (i32, i32) = (9771, 1);
@@ -81,8 +72,6 @@ fn a_handlerless_teleport_item_gets_item_skills() {
     }
 }
 
-/// `reader` uses one of their two escape scrolls and lands: one is spent, not a
-/// second as a reagent.
 #[track_caller]
 pub(super) fn read_escape_scroll(world: &mut World, reader: i32, scroll_oid: i32) {
     let (scroll, _) = world.bag(reader).item_by_object_id(scroll_oid).unwrap();
@@ -101,13 +90,10 @@ pub(super) fn read_escape_scroll(world: &mut World, reader: i32, scroll_oid: i32
     assert_eq!(left(world), 1, "and no second one");
 }
 
-/// Used from the bag, the scroll casts and lands at the Ketra Orc Outpost,
-/// spending one scroll, not a second as a reagent.
 #[test]
 fn the_ketra_scroll_takes_you_to_the_outpost() {
     let (mut world, ..) = quest_test_world();
     world.data = dist::game_data_owned();
-    // `teleToLocation(loc, true)`'s scatter, pinned off.
     world.cfg.character.offset_on_teleport_enabled = false;
     let mut rx = ingame_player(&mut world, 1, PLAYER, GODDARD.0, GODDARD.1, GODDARD.2);
     give_item(&mut world, PLAYER, SCROLL_OID, KETRA_SCROLL, 2);

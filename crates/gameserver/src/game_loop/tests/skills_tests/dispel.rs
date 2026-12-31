@@ -1,9 +1,5 @@
-//! The dispel family and cure poison.
-
 use super::*;
 
-/// 3001 at the origin with a monster 50 away targeted: the world, what the
-/// caster is sent, and the monster.
 fn caster_and_monster() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 31;
@@ -11,11 +7,6 @@ fn caster_and_monster() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, a_rx, npc_oid)
 }
 
-/// Cure Poison (1012) cleanses a POISON debuff via `DispelBySlot`: it removes a
-/// landed Poison (129) `DoT` whose `abnormalLevel` is at or below the cure's
-/// dispel level, and leaves a higher-level poison alone. Before the fix
-/// `DispelBySlot` fell through the effect registry and the cure was a silent
-/// no-op (the poison kept ticking).
 #[test]
 fn cure_poison_dispels_matching_poison_debuff() {
     use model::components::skills::Buffs;
@@ -25,9 +16,6 @@ fn cure_poison_dispels_matching_poison_debuff() {
 
     let (mut world, _a_rx, npc_oid) = caster_and_monster();
 
-    // The test world builds skills by hand (no real XML) — mirror the dist
-    // values: Poison 129 (abnormalType POISON, abnormalLevel 3 @ lvl 1 / 7 @
-    // lvl 4, a DamOverTime debuff) and Cure Poison 1012 (DispelBySlot POISON,3).
     let poison = |level: i32, abnormal_level: i32| Skill {
         id: 129,
         level,
@@ -63,16 +51,12 @@ fn cure_poison_dispels_matching_poison_debuff() {
         world.data.skill_data.insert_for_test(skill.clone());
     }
 
-    // Land Poison lvl 1 (abnormalLevel 3) on the mob.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &poison1);
     assert_eq!(world.comp::<Buffs>(npc_oid).0.len(), 1, "poison landed");
 
-    // Cure Poison lvl 1 dispels POISON up to level 3 → the debuff is removed.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &cure);
     assert!(world.comp::<Buffs>(npc_oid).0.is_empty(), "poison cured");
 
-    // A higher-level poison (lvl 4, abnormalLevel 7) is above Cure Poison lvl 1's
-    // reach (POISON,3) and survives the cleanse.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &poison4);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &cure);
     assert_eq!(
@@ -82,11 +66,6 @@ fn cure_poison_dispels_matching_poison_debuff() {
     );
 }
 
-/// G19 `DispelByCategory` (the "Cancel" family: Cancellation, Cleanse,
-/// Purification Field, Touch of Death) — unlike `DispelBySlot`/
-/// `DispelBySlotProbability` (a fixed abnormal-type list) this steals
-/// *whatever* is up. Before this slice the effect name fell through
-/// unregistered and every skill in the family cast but stripped nothing.
 mod dispel_by_category {
     use super::*;
     use model::components::skills::Buffs;
@@ -95,8 +74,6 @@ mod dispel_by_category {
     use model::skill::target::TargetType;
     use model::stats::{Stat, StatModifierType};
 
-    /// A minimal continuous skill — override `id`/`magic_type`/`effect_point`/
-    /// `can_be_dispelled`/`is_debuff`/`effects` per case.
     fn base_skill(id: i32, name: &str) -> Skill {
         Skill {
             id,
@@ -116,7 +93,6 @@ mod dispel_by_category {
         SkillEffect::StatModifier(stat_modifier(stat, StatModifierType::Diff, amount))
     }
 
-    /// `skill` granting 100 of `stat`.
     fn with_stat(skill: Skill, stat: Stat) -> Skill {
         Skill {
             effects: vec![stat_buff(stat, 100.0)],
@@ -124,8 +100,8 @@ mod dispel_by_category {
         }
     }
 
-    /// Cancellation, taking up to `max` buffs. Its magic level is higher than
-    /// the buffs' 20, so at rate 100 no `calcCancelSuccess` roll is needed.
+    /// Its magic level is above the buffs' 20, so at rate 100 no cancel success
+    /// roll is needed.
     fn cancellation(max: i32) -> Skill {
         let mut cancel = base_skill(1056, "Cancellation");
         cancel.magic_level = 40;
@@ -137,7 +113,6 @@ mod dispel_by_category {
         cancel
     }
 
-    /// Lands `buffs` on the monster and casts `dispel` at it: the buffs left.
     #[track_caller]
     fn left_by(world: &mut World, npc_oid: i32, buffs: &[&Skill], dispel: &Skill) -> Vec<i32> {
         for &s in buffs {
@@ -150,9 +125,6 @@ mod dispel_by_category {
         all_buff_ids(world, npc_oid)
     }
 
-    /// `BUFF` slot: dances are tried before ordinary buffs (Java's
-    /// `getDances()` walked before `getBuffs()`, both in reverse cast order),
-    /// and `can_be_dispelled=false` is respected.
     #[test]
     fn buff_slot_prefers_dances_and_respects_cant_dispel() {
         let (mut world, _a_rx, npc_oid) = caster_and_monster();
@@ -164,7 +136,7 @@ mod dispel_by_category {
         undispellable.effects = vec![stat_buff(Stat::MaxMp, 100.0)];
 
         let mut dance = base_skill(9003, "A Dance");
-        dance.magic_type = 3; // isMagic==3 -> Dance slot
+        dance.magic_type = 3;
         dance.effects = vec![stat_buff(Stat::MaxCp, 100.0)];
 
         let landed = [&buff, &undispellable, &dance];
@@ -175,8 +147,6 @@ mod dispel_by_category {
         );
     }
 
-    /// `DEBUFF` slot (Cleanse/Purification Field, rate 100): strips debuffs
-    /// only, leaving positive buffs on the same target untouched.
     #[test]
     fn debuff_slot_strips_only_debuffs() {
         let (mut world, _a_rx, npc_oid) = caster_and_monster();
@@ -202,9 +172,6 @@ mod dispel_by_category {
         );
     }
 
-    /// `StealAbnormal`: from another player only, the picked buff moves to
-    /// the caster with its remaining time. Salvation's handler has no
-    /// unstealable abnormal types (Essence's leaves `STAT_SKILL` and its kin).
     #[test]
     fn steal_abnormal_moves_the_buff_to_the_caster() {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -242,20 +209,15 @@ mod dispel_by_category {
             .find(|b| b.skill_id == 9001)
             .unwrap()
             .expires_at_tick;
-        // 600 s less the 10 s that had run.
         assert_eq!(
             expires,
             world.tick + 590 * crate::game_loop::time::TICKS_PER_SECOND
         );
 
-        // Not from oneself.
         effects::apply_skill_effects(&mut world, 3001, 3001, &steal);
         assert_eq!(live_buffs(&world, 3001).len(), 2);
     }
 
-    /// `DispelByCategory`, `DispelBySlot` and `DispelBySlotProbability` all
-    /// open on `effected.isRaid()` and return: a raid boss keeps its buffs
-    /// whatever the dispel. None of the three checked it.
     #[test]
     fn a_raid_boss_shrugs_off_every_dispel() {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -303,10 +265,6 @@ mod dispel_by_category {
         }
     }
 
-    /// `canBeStolen()` refuses a static skill — `magicType` 2, the item and
-    /// cooking buffs — unless it is Caravan's Secret Medicine (2341). The
-    /// port's selection checked only `canBeDispelled`, so Cancellation took
-    /// scroll buffs.
     #[test]
     fn cancellation_leaves_static_buffs_but_takes_caravans_medicine() {
         let (mut world, _a_rx, npc_oid) = caster_and_monster();
@@ -325,8 +283,6 @@ mod dispel_by_category {
     }
 }
 
-/// The `RequestDispel` ex body after the sub-opcode: objectId, skillId,
-/// skillLevel (short), skillSubLevel (short).
 fn dispel_body(object_id: i32, skill_id: i32, skill_level: i32, skill_sub_level: i32) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(object_id);
@@ -336,10 +292,6 @@ fn dispel_body(object_id: i32, skill_id: i32, skill_level: i32, skill_sub_level:
     w.into_bytes()
 }
 
-/// Alt+clicking a normal self-buff strips it: the buff leaves and its stat
-/// contribution (P.Def +8 %) reverts. Three things stop it: a debuff
-/// (`skill.isDebuff()`), a skill with `canBeDispelled=false`, and an object id
-/// that is neither the player's own nor their summon's.
 #[test]
 fn alt_click_strips_only_ones_own_dispellable_buff() {
     use crate::game_loop::skills::handle_request_dispel;
@@ -371,15 +323,12 @@ fn alt_click_strips_only_ones_own_dispellable_buff() {
     }
 }
 
-/// A dance/song (`magic_type == 3`) is only strippable when `DanceCancelBuff`
-/// is on — this dist's Player.ini sets it True.
 #[test]
 fn dispel_dance_gated_by_config() {
     use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};
     let dance = synthetic_buff(9203, 1, "MYDANCE", 1, 3);
     let (mut world, _rx) = lone_caster_and(&dance);
 
-    // Config off: the dance is not removed.
     world.cfg.character.dance_cancel_buff = false;
     apply_skill_effects(&mut world, 3001, 3001, &dance);
     assert!(has_buff(&world, 3001, 9203), "dance landed");
@@ -389,7 +338,6 @@ fn dispel_dance_gated_by_config() {
         "dance kept while DanceCancelBuff is off"
     );
 
-    // Config on (this dist's default): the dance is removed.
     world.cfg.character.dance_cancel_buff = true;
     handle_request_dispel(&mut world, 1, &dispel_body(3001, 9203, 1, 0));
     assert!(
@@ -398,15 +346,12 @@ fn dispel_dance_gated_by_config() {
     );
 }
 
-/// **Alt+click dispel on a summon's buff strips it off the summon** (Java's
-/// `getPet()` / `getServitor(_objectId)` branch), leaving the player's own buff.
 #[test]
 fn dispel_strips_a_summon_buff() {
     use crate::game_loop::servitor::summon_servitor;
     use crate::game_loop::skills::{effects::apply_skill_effects, handle_request_dispel};
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // Register a servitor template and summon one.
     let mut t = data::npc_data::default_template(14799);
     t.type_name = "Servitor".into();
     t.base_hp_max = 400.0;
@@ -414,14 +359,12 @@ fn dispel_strips_a_summon_buff() {
     world.data.npc_data.insert_for_test(t);
     let servitor = summon_servitor(&mut world, 3001, 14799, 283, 1200, 0, 0).expect("summoned");
 
-    // Put the same buff on both the owner and the servitor.
     let buff = synthetic_buff(9210, 1, "MYBUFF", 1, 1);
     world.data.skill_data.insert_for_test(buff.clone());
     apply_skill_effects(&mut world, 3001, 3001, &buff);
     apply_skill_effects(&mut world, 3001, servitor, &buff);
     assert!(has_buff(&world, 3001, 9210) && has_buff(&world, servitor, 9210));
 
-    // Alt+click the servitor's buff → removed from the servitor only.
     handle_request_dispel(&mut world, 1, &dispel_body(servitor, 9210, 1, 0));
     assert!(
         !has_buff(&world, servitor, 9210),

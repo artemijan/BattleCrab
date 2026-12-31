@@ -1,9 +1,3 @@
-//! Elikia's Letter (10455) — port of
-//! `dist/game/data/scripts/quests/Q10455_ElikiasLetter/`: from 99, Elikia in
-//! Heine sends for help in Hellbound. F176 on the start button. F232:
-//! Devianne's button set the quest on at any time, and one who had finished it
-//! was told that Elikia has no quest.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -14,12 +8,9 @@ const DEVIANNE: i32 = 31590;
 const LEONA_BLACKBIRD: i32 = 31595;
 const LETTER: i32 = 37765;
 const MIN_LEVEL: i32 = 99;
-/// 545521.
 const YOU_MUST_ACTIVATE_THE_WARP_GATE: i32 = 545_521;
-/// 545522.
 const HAVE_YOU_MADE_PREPARATIONS: i32 = 545_522;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31620-00.htm")];
 
 pub struct Q10455ElikiasLetter;

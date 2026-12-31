@@ -1,6 +1,3 @@
-//! `skillTargetReconsider` (G21 slice 8): a support mob heals/buffs its pack
-//! instead of only itself.
-
 use super::*;
 
 use data::model::skill::effects::SkillEffect;
@@ -26,8 +23,6 @@ fn support_skill(id: i32, effects: Vec<SkillEffect>, continuous: bool) -> Skill 
         target_type: TargetType::Target,
         magic_type: 1,
         magic_level: 1,
-        // Positive effect points: a *good* skill, which is what routes it down
-        // the faction branch rather than the aggro-list branch.
         effect_point: 100,
         cast_range: 600,
         effect_range: 900,
@@ -43,7 +38,7 @@ fn register_mob(world: &mut World, id: i32, clan: &str, skills: &[(i32, i32)]) {
     register_npc_with(world, id, "Monster", 20, 1000.0, |t| {
         t.base_mp_max = 500.0;
         t.collision_radius = 10.0;
-        // MAGE casts every think, so the tests aren't probabilistic.
+        // A MAGE casts every think, so the tests are not probabilistic.
         t.ai_type = AiType::Mage;
         t.clan_help_range = 500;
         t.clans = vec![clan.to_string()];
@@ -79,8 +74,6 @@ fn support_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// Place the healer plus an optional companion, and engage the healer so
-/// `try_cast` runs with a live target.
 fn scene(world: &mut World, companion_template: Option<i32>, companion_oid: i32, companion_x: i32) {
     add_test_npc(world, HEALER, HEALER_ID, "Monster", 20, 0, 0, 0);
     if let Some(cid) = companion_template {
@@ -106,7 +99,6 @@ fn wound(world: &mut World, oid: i32, cur_hp: f64) {
     v.cur_hp = cur_hp;
 }
 
-/// Who is the healer currently casting at?
 fn cast_target(world: &World) -> Option<i32> {
     world
         .objects
@@ -114,26 +106,17 @@ fn cast_target(world: &World) -> Option<i32> {
         .map(|c| c.0.target_object_id)
 }
 
-// ---------------------------------------------------------------------------
-
-/// Whom a hurt pack's healer heals: whoever of its faction within Java's 2000
-/// reconsider range is worst off, itself included. Its own faction only: Java's
-/// candidate set is *every* visible creature, and its auto-attackable filter
-/// sits inside the `isContinuous()` branch, so as written a mob would heal the
-/// player fighting it. Here that player is the worst off in every row.
 #[test]
 fn a_healer_heals_the_worst_off_of_its_faction() {
     const ORC: &[&str] = &["ORC"];
     const NO_CLAN: &[&str] = &[];
 
-    /// A clan member of the healer's, or a LIZARDMAN.
     struct Mate {
         npc_id: i32,
         x: i32,
         hp: f64,
     }
     let mate = |npc_id, x, hp| Mate { npc_id, x, hp };
-    // Out of 1000 HP: at 5 % the heal chance is 142 %, certain.
     for (what, clans, healer_hp, mates, want) in [
         (
             "a wounded ally, not itself",
@@ -171,7 +154,6 @@ fn a_healer_heals_the_worst_off_of_its_faction() {
             vec![mate(ALLY_ID, 5000, 50.0)],
             HEALER,
         ),
-        // Most mobs declare no faction at all.
         (
             "a clanless one only itself",
             NO_CLAN,
@@ -206,8 +188,6 @@ fn a_healthy_pack_casts_no_heal() {
     let (mut world, _db, _l) = support_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     scene(&mut world, Some(ALLY_ID), ALLY, 200);
-    // Everyone at full HP: `checkSkillTarget` rejects a heal on an undamaged
-    // target, so the ladder should fall through to the buff step instead.
     assert!(
         crate::game_loop::npc::cast::try_cast(&mut world, HEALER, PLAYER),
         "the buff step casts"
@@ -229,8 +209,6 @@ fn a_buff_goes_to_a_faction_mate_that_lacks_it() {
     let (mut world, _db, _l) = support_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     scene(&mut world, Some(ALLY_ID), ALLY, 200);
-    // Give the healer the buff already, so the only valid target is the ally
-    // (`checkSkillTarget` refuses a re-cast of a held abnormal).
     world.objects.add_components(
         &HEALER,
         Buffs(vec![model::skill::active_buff::ActiveBuff {

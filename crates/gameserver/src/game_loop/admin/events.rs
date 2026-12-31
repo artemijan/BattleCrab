@@ -1,18 +1,11 @@
-//! `AdminEvents`: `//event_menu`, `//event_start <name>`,
-//! `//event_stop <name>`, their `_menu` twins and `//event_bypass`, over the
-//! event engine's registry ([`events`]). Java looks the name up with
-//! `ScriptManager.getScript`, so an unknown or missing name does nothing.
-
 use super::send_message;
 use crate::game_loop::events;
 use crate::game_loop::world::World;
 use std::fmt::Write as _;
 
-/// `AdminEvents.onCommand`.
 pub(super) fn admin_events(world: &mut World, client_id: u32, command: &str, args: &[&str]) {
     let name = args.first().copied().unwrap_or("");
-    // `if (command.contains("_menu")) showMenu(activeChar);` runs first, and
-    // the start/stop below still follow for the `_menu` twins.
+    // A `_menu` command shows the menu and still runs the start or stop below.
     if command.contains("_menu") {
         show_menu(world, client_id);
     }
@@ -32,14 +25,11 @@ pub(super) fn admin_events(world: &mut World, client_id: u32, command: &str, arg
             format!("There is problem with stoping {name} event.")
         }
     } else {
-        // `admin_event_bypass`: `event.eventBypass(player, bypass)`. The one
-        // registered event, TvT, answers it with a bare `return false`.
         return;
     };
     send_message(world, client_id, &text);
 }
 
-/// `AdminEvents.showMenu`: `gm_events.htm` with a Start/Stop row per event.
 fn show_menu(world: &World, client_id: u32) {
     let mut list = String::new();
     for events::Event { name, .. } in events::EVENTS {

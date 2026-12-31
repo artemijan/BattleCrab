@@ -1,5 +1,3 @@
-//! Krateis' Cube, the Underground Coliseum and the Ceremony of Chaos (R21).
-
 use super::*;
 use crate::game_loop::combat::death::{die_options, player_do_die};
 use crate::game_loop::combat::target::attackable::is_auto_attackable;
@@ -25,7 +23,6 @@ fn setup() -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
-/// `count` players of `level` around a place, object ids from 8500.
 fn people(
     world: &mut World,
     count: i32,
@@ -48,14 +45,12 @@ fn people(
         .unzip()
 }
 
-/// A button of an NPC right beside the player.
 fn press(world: &mut World, client_id: u32, player: i32, npc: i32, command: &str) {
     world.objects.add_components(&player, LastFolkNpc(npc));
     game_loop::space::position::set_position(world, player, pos_of(world, npc).unwrap());
     bypass(world, client_id, &format!("npc_{npc}_{command}"));
 }
 
-/// The player's client says its teleport has landed (`Appearing`).
 fn land_client(world: &mut World, player: i32) {
     let client = game_loop::helpers::client_for_player(world, player).unwrap();
     game_loop::death::handle_appearing(world, client);
@@ -73,8 +68,6 @@ fn flags(world: &World, player: i32) -> (bool, bool) {
     (p.registered_on_event, p.on_event)
 }
 
-// --- Krateis' Cube -----------------------------------------------------------
-
 const CUBE: (i32, i32, i32) = (-70_596, -71_064, -1416);
 
 pub(super) fn cube(n: i32) -> (World, i32, Vec<i32>, Vec<Rx>) {
@@ -87,8 +80,6 @@ pub(super) fn cube(n: i32) -> (World, i32, Vec<i32>, Vec<Rx>) {
     }
     crate::game_loop::npc::doors::spawn_doors(&mut world);
     let manager = spawn_npc_at(&mut world, 32503, CUBE.0, CUBE.1, CUBE.2, 0).unwrap();
-    // On the hour: 27 minutes to the close, whatever the wall clock says (CI
-    // once ran this seconds before :27 and the window shut under the test).
     world.forced_now_millis = Some(0);
     krateis_cube::start(&mut world);
     let (who, mut rx) = people(&mut world, n, 72, 88, CUBE);
@@ -120,7 +111,6 @@ fn the_cube_takes_its_own_levels_and_lets_go_of_who_cancels() {
     assert_eq!(world.events.krateis.arenas[0].queue, who);
     assert!(flags(&world, me).0);
 
-    // Twice is once.
     press(&mut world, 1, me, manager, "Register 1");
     assert_eq!(world.events.krateis.arenas[0].queue.len(), 2);
     press(&mut world, 1, me, manager, "Cancel");
@@ -128,12 +118,10 @@ fn the_cube_takes_its_own_levels_and_lets_go_of_who_cancels() {
     press(&mut world, 1, me, manager, "Register 2");
     commons::assert_empty!(world.events.krateis.arenas[1].queue);
 
-    // Nobody registers once it is closed.
     clock(&mut world, KrateisClock::Close);
     press(&mut world, 1, me, manager, "Register 1");
     assert_eq!(world.events.krateis.arenas[0].queue, [who[1]]);
 
-    // A cursed weapon stays outside.
     world.events.krateis.registering = true;
     world.player_mut(me).cursed_weapon_equipped_id = 8190;
     drain(&mut rx[0]);
@@ -152,7 +140,6 @@ fn a_cube_match_from_the_manager_and_back() {
     game_loop::space::position::set_position(&mut world, far, (0, 0, 0));
     clock(&mut world, KrateisClock::Close);
     clock(&mut world, KrateisClock::Prepare);
-    // Who is not there is off the list; the others wait in the cube.
     assert!(!flags(&world, far).0);
     assert_eq!(world.events.krateis.arenas[0].players, [(a, 0), (b, 0)]);
     assert!(pos_of(&world, a).unwrap().2 < -8000);
@@ -168,14 +155,12 @@ fn a_cube_match_from_the_manager_and_back() {
     let is_open = |world: &World| world.geo.doors.is_open(door);
     let first = is_open(&world);
 
-    // Three for a player, one for a monster.
     player_do_die(&mut world, b, a);
     assert!(!die_options(&world, b).to_village);
     krateis_cube::on_monster_kill(&mut world, a);
     assert_eq!(world.events.krateis.arenas[0].players[0], (a, 4));
     assert!(is_dead(&world, b));
     advance_ticks(&mut world, 102);
-    // The revive waits for the teleport to land (`onTeleported`).
     land_client(&mut world, b);
     assert!(!is_dead(&world, b), "up in the waiting room after 10 s");
     advance_ticks(&mut world, 150);
@@ -183,7 +168,6 @@ fn a_cube_match_from_the_manager_and_back() {
     advance_ticks(&mut world, 50);
     assert_ne!(world.events.krateis.arenas[0].watchers, watchers);
 
-    // Ten points are paid, four are not.
     for _ in 0..8 {
         krateis_cube::on_monster_kill(&mut world, a);
     }
@@ -200,7 +184,6 @@ fn a_cube_match_from_the_manager_and_back() {
         let at = pos_of(&world, who).unwrap();
         assert!((at.0 + 70_381).abs() < 200 && (at.1 + 70_937).abs() < 200);
     }
-    // The doors stand still now.
     let game = world.events.krateis.arenas[0].game;
     krateis_cube::on_step(&mut world, 0, game - 1, KrateisStep::Doors);
     assert!(!world.events.krateis.arenas[0].active);
@@ -214,7 +197,6 @@ fn an_escape_leaves_the_cube_and_registering_again_is_free() {
     advance_ticks(&mut world, 111);
     assert!(events::may_teleport_away(&mut world, who[0]));
     assert!(krateis_cube::match_of(&world, who[0]).is_none());
-    // The next match's registration runs beside this one.
     advance_ticks(&mut world, 1800);
     assert!(world.events.krateis.registering);
     press(&mut world, 1, who[0], manager, "Register 1");
@@ -228,11 +210,8 @@ fn an_escape_leaves_the_cube_and_registering_again_is_free() {
     commons::assert_empty!(world.events.krateis.arenas[0].queue);
 }
 
-// --- the Underground Coliseum ------------------------------------------------
-
 const CURATOR: (i32, i32, i32) = (-84_527, -45_519, -10_728);
 
-/// Two parties of two, registered at the first arena, in the countdown.
 pub(super) fn coliseum() -> (World, db::CmdRx, Vec<i32>, Vec<Rx>, i32) {
     let (mut world, db_rx) = setup();
     world.cfg.underground_coliseum.party_size = 2;
@@ -305,8 +284,6 @@ fn the_fallen_get_up_while_their_tower_stands() {
     assert_eq!((team(who[0]), team(who[2])), (1, 2));
     assert!(!events::may_teleport_away(&mut world, who[0]));
 
-    // The tower is the enemy's to fell: `UCTower.isAutoAttackable` is open
-    // to anyone, and its own team's hits come to nothing.
     let red_tower = world.events.underground_coliseum.arenas[0].teams[1]
         .tower
         .unwrap();
@@ -319,7 +296,6 @@ fn the_fallen_get_up_while_their_tower_stands() {
         );
     }
 
-    // While it stands, the fallen get up beside it. The room is open then.
     player_do_die(&mut world, who[2], who[0]);
     assert_eq!(
         world.events.underground_coliseum.arenas[0].teams[0].kills,
@@ -350,7 +326,6 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
         world.events.underground_coliseum.arenas[0].fighting,
         "one of the two still stands"
     );
-    // Not by a player's hand counts too.
     let before = fame(&world, who[0]);
     drain(&mut rx[0]);
     player_do_die(&mut world, who[3], who[3]);
@@ -362,7 +337,6 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
     assert!(got(&out, opcodes::EX_PVP_MATCH_RECORD));
     assert_eq!(fame(&world, who[0]) - before, 20);
     assert_eq!(fame(&world, who[2]), 0);
-    // The fallen get up once their teleport out lands (`onTeleported`).
     for &oid in &who {
         land_client(&mut world, oid);
     }
@@ -379,8 +353,6 @@ fn a_wiped_team_without_a_tower_loses_the_coliseum() {
 fn the_winner_stays_and_its_second_win_is_the_best_team() {
     let (mut world, mut db_rx, who, _rx, curator) = coliseum();
     fight(&mut world, &who, curator);
-    // Nobody killed: the first registered wins when the time is up. The loser
-    // is back in line before that? Not while it fights.
     press(&mut world, 3, who[2], curator, "register 1");
     commons::assert_empty!(world.events.underground_coliseum.arenas[0].waiting);
     let party = |world: &World, who: i32| world.comp::<model::components::social::PartyRef>(who).0;
@@ -402,13 +374,11 @@ fn the_winner_stays_and_its_second_win_is_the_best_team() {
 
     advance_ticks(&mut world, 602);
     assert!(world.events.underground_coliseum.arenas[0].fighting);
-    // Logging out takes a fighter out, back where they stood.
     underground_coliseum::on_logout(&mut world, who[1]);
     assert!((pos_of(&world, who[1]).unwrap().2 + 10_728).abs() < 50);
     let blue_tower = world.events.underground_coliseum.arenas[0].teams[0].tower;
     npc_do_die(&mut world, blue_tower.unwrap(), who[2]);
     player_do_die(&mut world, who[2], who[0]);
-    // The blue team wins by kills this time; the same party pays nothing.
     let seq = world.events.underground_coliseum.arenas[0].seq;
     drain_db(&mut db_rx);
     underground_coliseum::on_step(&mut world, 0, seq, ColiseumStep::Next);
@@ -483,10 +453,7 @@ fn the_coliseum_pages_and_teleports() {
     assert!((pos_of(&world, who[0]).unwrap().0 + 79_250).abs() < 200);
 }
 
-// --- the Ceremony of Chaos ---------------------------------------------------
-
 const ADEN: (i32, i32, i32) = (83_400, 148_600, -3400);
-/// Sigel Phoenix Knight.
 const SIXTH_CLASS: i32 = 148;
 
 fn ceremony(n: i32) -> (World, db::CmdRx, Vec<i32>, Vec<Rx>) {
@@ -573,7 +540,6 @@ fn the_ceremony_names_its_conditions() {
     assert!(flags(&world, who[0]).0);
     ceremony_of_chaos::handle_join(&mut world, 1);
     assert_eq!(world.events.ceremony.registered.len(), 1);
-    // One is too few.
     ceremony_of_chaos::on_step(&mut world, CeremonyStep::Close);
     assert!(!flags(&world, who[0]).0);
     assert!(!world.events.ceremony.registering);
@@ -601,7 +567,6 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     ] {
         assert!(out.iter().any(|p| is_ex(p, opcode)));
     }
-    // Nobody is hurt before it starts.
     let hidden = |world: &World, who: i32| {
         let f = world.admin_flags(who);
         f.hidden || f.invul
@@ -614,14 +579,12 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     assert!(!hidden(&world, who[0]));
     assert!(is_auto_attackable(&world, who[0], who[1]));
 
-    // Two fall to the first; the second of them gives up watching.
     player_do_die(&mut world, who[1], who[0]);
     assert!(!die_options(&world, who[1]).to_village);
     ceremony_of_chaos::handle_leave(&mut world, 2);
     assert!(!is_dead(&world, who[1]));
     assert_eq!(shown(&world, who[1]), format!("P{}", who[1]));
     assert!((pos_of(&world, who[1]).unwrap().0 - 43_201).abs() < 50);
-    // Round 20: what was not drunk stays in the bag, as in Java.
     assert_eq!(item_count(&world, who[1], 35991), 1);
     drain(&mut rx[0]);
     player_do_die(&mut world, who[2], who[0]);
@@ -658,8 +621,6 @@ fn a_ceremony_from_the_invitation_to_the_way_home() {
     }
 }
 
-/// The match starts with its "1 second" line, and runs to the end of the
-/// arena's time, a second short.
 #[test]
 fn the_ceremony_fights_on_the_arenas_clock() {
     let (mut world, _, _who, _rx) = ceremony(2);
@@ -672,7 +633,6 @@ fn the_ceremony_fights_on_the_arenas_clock() {
     assert_eq!(m.ends_at_tick, end - 10);
 }
 
-/// A tie pays no best killer.
 #[test]
 fn a_tied_ceremony_pays_no_best_killer() {
     const BEST_KILLER_REWARD: i32 = 35982;
@@ -700,8 +660,6 @@ fn a_ceremony_ends_when_its_time_is_up() {
     ceremony_of_chaos::on_step(&mut world, CeremonyStep::Close);
     advance_ticks(&mut world, 601 + 602);
     drain(&mut rx[0]);
-    // Round 20: the fight runs to the end of the arena's ten minutes, a
-    // second short, not five minutes.
     advance_ticks(&mut world, 5370);
     assert_eq!(world.events.ceremony.matches.len(), 1);
     advance_ticks(&mut world, 40);
@@ -710,7 +668,6 @@ fn a_ceremony_ends_when_its_time_is_up() {
         sm_ids::THERE_IS_NO_VICTOR_THE_MATCH_ENDS_IN_A_TIE
     ));
     assert_eq!(item_count(&world, who[0], 45584), 0);
-    // Who logs out now wakes up where they came from.
     ceremony_of_chaos::on_logout(&mut world, who[0]);
     assert!((pos_of(&world, who[0]).unwrap().0 - ADEN.0).abs() < 100);
     assert!(!ceremony_of_chaos::is_challenger(&world, who[0]));

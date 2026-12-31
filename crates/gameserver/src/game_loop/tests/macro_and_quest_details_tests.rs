@@ -1,6 +1,3 @@
-//! A macro with a shortcut command, and three quests: 454's soldier struck on
-//! the way, 493's kill list, 623's last prize band.
-
 use super::level_82_tests::{ERMIAN, by_the_soldier, memo, press, take_up};
 use super::skill_and_panel_window_tests::macro_answer;
 use super::*;
@@ -8,8 +5,6 @@ use crate::game_loop::testutils::story::{PLAYER, beside, give_quest, kill, npc_h
 use data::model::components::social::Quests;
 use network::server_packets::opcodes;
 
-/// A macro with a SHORTCUT-type command is stored and echoed, as Java's
-/// `RequestMakeMacro` does (the port-only SM 810 refusal is gone).
 #[test]
 fn a_shortcut_macro_is_accepted() {
     let (mut world, _db_tx, _db_rx, _link) = test_world();
@@ -23,8 +18,6 @@ fn a_shortcut_macro_is_accepted() {
     assert_eq!(macros.entries[0].commands[0].d2, 11);
 }
 
-/// Q454: a soldier struck on the way gasps and still reaches Ermian (Java
-/// drops the escort there: J, fixed).
 #[test]
 fn q454_a_soldier_struck_on_the_way_still_arrives() {
     const GASP: i32 = 1_620_046;
@@ -50,8 +43,6 @@ fn q454_a_soldier_struck_on_the_way_still_arrives() {
     assert_eq!(memo(&world, PLAYER), 4, "saved");
 }
 
-/// Q623: a 940–999 roll pays the adena and XP prize instead of taking the
-/// ingredients for nothing (J, fixed).
 #[test]
 fn q623_the_last_band_pays() {
     let q = "Q00623_TheFinestFood";
@@ -88,9 +79,6 @@ fn q623_the_last_band_pays() {
     assert_eq!(quest_cond(&world, 3001, q), None);
 }
 
-/// `Quest.addKillId`'s tail sends `getNpcLogList(killer)`; Q493's
-/// `actionForEachPlayer` sends nothing itself, so the party mate who also
-/// took the kill gets no list, and the killer one.
 #[test]
 fn q493_kill_sends_the_log_list_to_the_killer_once() {
     const MATE: i32 = 29_401;

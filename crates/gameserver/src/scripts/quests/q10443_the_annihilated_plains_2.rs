@@ -1,8 +1,3 @@
-//! The Annihilated Plains - 2 (10443) — port of
-//! `dist/game/data/scripts/quests/Q10443_TheAnnihilatedPlains2/`: a necklace
-//! taken from a refugee's body to Falk, once, from 99 after part 1. F176 on
-//! the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, MinLevel},
@@ -18,13 +13,11 @@ const FALK: i32 = 33843;
 const REFUGEES_NEACKLES: i32 = 36678;
 const MIN_LEVEL: i32 = 99;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33839-00.htm"),
     (Finished("Q10442_TheAnnihilatedPlains1"), "33839-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33839-02.htm", Show),
     ("33839-03.htm", Accept),

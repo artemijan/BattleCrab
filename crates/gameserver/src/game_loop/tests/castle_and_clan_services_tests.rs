@@ -1,7 +1,3 @@
-//! What the castles' staff and the clan services answer
-//! (`CastleChamberlain`, `CastleDoorManager`, `WyvernManager`, `ClanTrader`,
-//! `ClanMaster`, the `Defender` click).
-
 use super::*;
 use crate::game_loop::siege::treasury::{add_to_treasury_no_tax, treasury};
 use data::door_data::DoorOpenMethod;
@@ -11,8 +7,6 @@ const PLAYER: i32 = 100;
 const CHAMBERLAIN_OID: i32 = 701;
 const GLUDIO: i32 = 1;
 
-/// Gludio's chamberlain (35100) and player 100, the leader of the clan that
-/// holds Gludio.
 fn chamberlain_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _link) = quest_test_world();
     world.castles = vec![castle_row(GLUDIO, "Gludio")];
@@ -27,8 +21,6 @@ fn chamberlain(world: &mut World, button: &str) {
     event(world, CHAMBERLAIN_OID, "CastleChamberlain", button);
 }
 
-/// `give_cloak`: the lord's own cloak, Radiant Light or Cold Darkness by the
-/// castle's side — not the court magician's member cloaks.
 #[test]
 fn the_chamberlain_gives_the_lords_own_cloak() {
     let (mut world, _rx) = chamberlain_world();
@@ -52,8 +44,6 @@ fn the_chamberlain_gives_the_lords_own_cloak() {
     assert_eq!(count_of_item(&world, PLAYER, 34926), 0);
 }
 
-/// J, fixed: a negative `withdraw` took Java's success branch, crediting the
-/// treasury. Nothing moves now.
 #[test]
 fn a_negative_withdrawal_moves_nothing() {
     let (mut world, _rx) = chamberlain_world();
@@ -65,8 +55,6 @@ fn a_negative_withdrawal_moves_nothing() {
     assert_eq!(adena_of(&world, PLAYER), 0);
 }
 
-/// `Castle.openCloseDoor`: the chamberlain opens the castle's own doors only;
-/// a door id of somewhere else in the bypass moves nothing.
 #[test]
 fn the_chamberlain_moves_only_its_castles_doors() {
     let (mut world, _rx) = chamberlain_world();
@@ -85,8 +73,6 @@ fn the_chamberlain_moves_only_its_castles_doors() {
     assert!(!world.geo.doors.is_open(9102), "another door stays shut");
 }
 
-/// `Defender.onAction`: a siege guard never talks; the second click attacks
-/// only within 600 in height.
 #[test]
 fn a_siege_guard_click_attacks_within_600_and_never_talks() {
     const CASTLE: i32 = 3;
@@ -96,7 +82,6 @@ fn a_siege_guard_click_attacks_within_600_and_never_talks() {
     let mut rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     let click = |world: &mut World| handle_action(world, 1, &action_body(NPC_OID, 0));
 
-    // No siege: not attackable, and no chat window either.
     click(&mut world);
     drain(&mut rx);
     click(&mut world);
@@ -108,7 +93,6 @@ fn a_siege_guard_click_attacks_within_600_and_never_talks() {
     );
     assert!(world.objects.get_component::<Intent>(&PLAYER).is_none());
 
-    // During the siege an outsider may attack, but not from 700 above.
     insert_siege_zone(&mut world, CASTLE, -1000, 1000, -1000, 1000);
     let mut siege = siege_with_attacker(CASTLE);
     siege.in_progress = true;
@@ -128,8 +112,6 @@ fn a_siege_guard_click_attacks_within_600_and_never_talks() {
     );
 }
 
-/// Valens (35638) is one of Java's wyvern managers; someone not on a strider
-/// hears the strider rule.
 #[test]
 fn valens_answers_and_wants_a_strider() {
     let (mut world, ..) = quest_test_world();
@@ -146,8 +128,6 @@ fn valens_answers_and_wants_a_strider() {
     ));
 }
 
-/// J, fixed: a clan member without `MEMBER_FAME` cannot trade by sending the
-/// bypass the trader never showed him.
 #[test]
 fn the_clan_trader_refuses_a_member_without_the_right() {
     let (mut world, ..) = quest_test_world();
@@ -165,8 +145,6 @@ fn the_clan_trader_refuses_a_member_without_the_right() {
     assert_eq!(world.clans[&77].reputation_score, 0, "nothing given");
 }
 
-/// J, fixed: Clan Advent is not stored with the buffs — login lights it again
-/// only while the leader is online.
 #[test]
 fn clan_advent_is_not_saved_with_the_buffs() {
     let (mut world, ..) = quest_test_world();

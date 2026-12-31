@@ -1,10 +1,3 @@
-//! G1 integration test: the transport handshake (`ProtocolVersion` → `KeyPacket`)
-//! and what reaches the game thread.
-//!
-//! Spins up the real `accept_loop`, drives it with a TLS client, and checks the
-//! `KeyPacket` layout, then that the client's next packet is forwarded to the
-//! game thread byte-for-byte.
-
 use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
@@ -18,7 +11,6 @@ use tokio::net::TcpStream;
 
 const PROTOCOL: i32 = 110;
 
-/// The key of every server here.
 fn tls_key() -> &'static ServerKey {
     static KEY: OnceLock<ServerKey> = OnceLock::new();
     KEY.get_or_init(ServerKey::generate)
@@ -50,15 +42,12 @@ fn cfg() -> NetworkConfig {
         protocol_list: vec![PROTOCOL],
         server_id: 1,
         is_classic: true,
-        // The shipped `Security.ini` defaults, so the transport limits are
-        // exercised by the end-to-end tests rather than bypassed by them.
         security: data::config::SecurityConfig::default(),
         drop_packets: false,
         drop_packet_threshold: 0,
     }
 }
 
-/// Opcode 0x0E, then the version.
 fn protocol_version_body(version: i32) -> Vec<u8> {
     [&[0x0E][..], &version.to_le_bytes()].concat()
 }
@@ -79,10 +68,8 @@ async fn accepts_protocol_and_sends_keypacket() {
     // Opcode, protocol ok, the server's id, classic.
     assert_eq!(reply, [0x2E, 1, 1, 0, 0, 0, 1]);
 
-    // The game thread must have been told the client connected.
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
-    // …and of the accepted version (`client.setProtocolVersion`).
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(
         ev,
@@ -93,7 +80,7 @@ async fn accepts_protocol_and_sends_keypacket() {
     ));
 
     let mut w = PacketWriter::new();
-    w.write_u8(0x2B); // AUTH_LOGIN opcode (unhandled in G1, just forwarded)
+    w.write_u8(0x2B); // AuthLogin opcode.
     w.write_i32(0xCAFE);
     let plain = w.into_bytes();
     write_frame(&mut stream, &plain).await.unwrap();
@@ -123,7 +110,6 @@ async fn rejects_wrong_protocol_and_closes() {
     assert_eq!(r.read_u8().unwrap(), 0x2E);
     assert_eq!(r.read_u8().unwrap(), 0, "result = wrong protocol");
 
-    // Server closes after the rejection: the next read hits EOF.
     let eof = read_frame(&mut stream, 65535).await.unwrap();
     assert!(
         eof.is_none(),
@@ -131,9 +117,6 @@ async fn rejects_wrong_protocol_and_closes() {
     );
 }
 
-/// Java `AuthLogin`: `if (!client.isProtocolOk()) client.closeNow()`. A client
-/// that skips `ProtocolVersion` is closed, and the game thread never sees its
-/// `AuthLogin`.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn auth_login_before_protocol_version_closes() {
     let (addr, net_rx) = start_server(cfg()).await;
@@ -142,7 +125,7 @@ async fn auth_login_before_protocol_version_closes() {
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 
     let mut w = PacketWriter::new();
-    w.write_u8(0x2B); // AUTH_LOGIN
+    w.write_u8(0x2B);
     w.write_i32(0xCAFE);
     write_frame(&mut stream, &w.into_bytes()).await.unwrap();
 
@@ -150,7 +133,6 @@ async fn auth_login_before_protocol_version_closes() {
         .await
         .expect("the server should close the connection");
     assert!(matches!(eof, Ok(None) | Err(_)), "closed without a reply");
-    // `Disconnected` is the connection's last event, so nothing comes after it.
     loop {
         match net_rx
             .recv_timeout(Duration::from_secs(5))
@@ -165,8 +147,6 @@ async fn auth_login_before_protocol_version_closes() {
     }
 }
 
-/// A banned address is closed on accept, before the game thread hears of it;
-/// anyone else gets through as usual.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_banned_address_is_refused_on_accept() {
     use entities::sea_orm::ConnectionTrait;
@@ -186,7 +166,6 @@ async fn a_banned_address_is_refused_on_accept() {
         Some(ban_db.clone()),
     ));
 
-    // Not banned: connected as usual.
     let _ok = connect(addr).await;
     let ev = net_rx.recv_timeout(Duration::from_secs(1)).unwrap();
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
@@ -204,15 +183,12 @@ async fn a_banned_address_is_refused_on_accept() {
         matches!(closed, Ok(None) | Err(_)),
         "closed without a frame"
     );
-    // `Connected` would have been sent before the close.
     assert!(
         net_rx.try_recv().is_err(),
         "the game thread never hears of it"
     );
 }
 
-/// The game thread hears of a client once its handshake is through, and of no
-/// other: neither a plain one, nor one that trusts another key.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn only_tls_with_the_right_key_reaches_the_game_thread() {
     let mut network = cfg();
@@ -240,8 +216,6 @@ async fn only_tls_with_the_right_key_reaches_the_game_thread() {
     assert!(matches!(ev, GameEvent::Net(NetEvent::Connected { .. })));
 }
 
-/// A client that opens a connection and says nothing holds one of its address's
-/// places only until the handshake is due.
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn a_stalled_handshake_is_cut_and_frees_its_place() {
     let mut network = cfg();

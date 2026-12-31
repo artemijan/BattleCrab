@@ -3,7 +3,6 @@ import { SKILL_ICON_COLUMNS, SKILL_ICONS } from "../lib/skill-icons";
 
 const CELL = 32;
 
-/** One in-game skill icon at its authored 32px, cut from the skill atlas. */
 export function SkillIcon({ icon }: { icon: string }) {
   const index = SKILL_ICONS.indexOf(icon);
 

@@ -1,27 +1,6 @@
-//! Appearance stones — Java `handlers/items/Appearance`, the four
-//! `clientpackets/appearance` packets, `Item.setVisualId` /
-//! `onVisualLifeTimeEnd` and `ItemAppearanceTaskManager`.
-//!
-//! A stone opens the shape-shifting window ([`open`]). The client then puts
-//! the item to restyle ([`handle_put_target`]), for NORMAL and BLESSED stones
-//! the item whose look it borrows ([`handle_put_extract`]), and applies
-//! ([`handle_apply`]). The result lives on the item as
-//! [`ItemAppearance`]: the visual id every item and paperdoll packet writes,
-//! the FIXED stone that set it, and when a timed modification runs out.
-//!
-//! Deviations:
-//! - Java's `getVisualId()` hides the look when the FIXED stone excludes the
-//!   owner's race. The paperdoll (`CharInfo`, `ExUserInfoEquipSlot`), the
-//!   shortcuts and the owner's item rows (`conditions::owner_rows`) apply it;
-//!   a row of another player's item (trade, private store, mail attachment,
-//!   commission listing) writes the stored id.
-//! - The applied stone's `InventoryUpdate` lists a NORMAL extract item that
-//!   was destroyed as removed; Java lists it as modified.
-//! - A FIXED look applied to or taken off a worn item re-derives the armor-set
-//!   skills the way an equip does. Java's `applyVisualSetSkills` instead adds
-//!   every level of the set's skills once the set minimum is met (it skips the
-//!   per-skill piece counts), until the next equip settles them (J, fixed:
-//!   the per-skill piece counts are honoured at once).
+//! A FIXED look that excludes the owner's race is hidden on the paperdoll,
+//! shortcuts and the owner's item rows; other players' item rows send the
+//! stored id.
 
 use data::model::Player;
 
@@ -43,13 +22,8 @@ use data::model::components::commerce::ShapeShiftRequest;
 use data::model::inventory::{Inventory, ItemAppearance, ItemChange, ItemInstance};
 use network::server_packets::{self as sp, SmParam, sm_ids};
 
-/// `ItemAppearanceTaskManager`'s 1 s check, in ticks.
 pub(crate) const SWEEP_PERIOD: u64 = 10;
 
-/// `Appearance.onItemUse`: open the shape-shifting window for a stone.
-///
-/// Java's `addRequest` refuses quietly beside an enchant (the request cannot
-/// work with another item request) and still opens the window; so does this.
 pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_object: i32) {
     if world.objects.has_component::<ShapeShiftRequest>(&player) {
         return send_sm_bare_to_client(
@@ -74,7 +48,8 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_object:
         stone.first_target().unwrap_or_default()
     };
     let packet = sp::ex_choose_shape_shifting_item(target as i32, stone.kind as i32, stone.id);
-    // Java's `addRequest` refuses the request beside another item request.
+    // The request is refused beside another item request, but the window still
+    // opens.
     if !crate::game_loop::helpers::has_item_request(world, player) {
         world.objects.add_components(
             &player,
@@ -87,8 +62,6 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, stone_object:
     send_to_client(world, client_id, packet);
 }
 
-/// Java's opening gate of the three window packets: no request, or the
-/// player is in a store, crafting, answering a request or trading.
 fn busy(world: &mut World, player: i32) -> bool {
     !world.objects.has_component::<ShapeShiftRequest>(&player)
         || world
@@ -115,8 +88,6 @@ fn is_hair(t: &ItemTemplate) -> bool {
     matches!(t.body_part, SLOT_HAIR | SLOT_HAIR2 | SLOT_HAIRALL)
 }
 
-/// `getItemType()` as a comparable value: the weapon type of a weapon, the
-/// armor type of an armor, the etc type of anything else.
 #[derive(PartialEq, Eq)]
 enum ItemType {
     Weapon(WeaponType),
@@ -132,12 +103,10 @@ fn item_type(world: &World, t: &ItemTemplate) -> ItemType {
     }
 }
 
-/// `CrystalType.isGreater`.
 fn grade_above(a: CrystalType, b: CrystalType) -> bool {
     a.level() > b.level()
 }
 
-/// `AppearanceStone.checkConditions` — sends its own refusal message.
 fn check_conditions(
     world: &World,
     client_id: u32,
@@ -244,8 +213,6 @@ fn check_conditions(
     true
 }
 
-/// The stone of the open request, re-read from the inventory, with its
-/// `AppearanceStone`.
 fn request_stone(world: &World, player: i32) -> Option<(ItemInstance, AppearanceStone)> {
     let stone_item = crate::game_loop::character::inventory::item_copy(
         world,
@@ -264,7 +231,6 @@ fn is_appearanceable(world: &World, item: &ItemInstance) -> bool {
         .is_some_and(|t| t.is_appearanceable)
 }
 
-/// `RequestExTryToPutShapeShiftingTargetItem` (Ex 0xC4).
 pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, target_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
@@ -311,8 +277,6 @@ pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) 
     );
 }
 
-/// `RequestExTryToPutShapeShiftingEnchantSupportItem` (Ex 0xC5): the item
-/// whose look a NORMAL or BLESSED stone copies.
 pub(crate) fn handle_put_extract(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [target_oid, extract_oid])) = player_and_ints(world, client_id, body) else {
         return;
@@ -386,7 +350,7 @@ pub(crate) fn handle_put_extract(world: &mut World, client_id: u32, body: &[u8])
         );
     }
     if !check_conditions(world, client_id, player, &stone, &target) {
-        // Java answers this one with the *target* packet's FAILED.
+        // This one fails with the *target* packet's FAILED.
         return send_to_client(
             world,
             client_id,
@@ -406,14 +370,12 @@ pub(crate) fn handle_put_extract(world: &mut World, client_id: u32, body: &[u8])
     );
 }
 
-/// Same body part, or a full armor lending its look to a chest.
 fn body_parts_match(extract: &ItemTemplate, target: &ItemTemplate) -> bool {
     use data::item_data::{SLOT_CHEST, SLOT_FULL_ARMOR};
     extract.body_part == target.body_part
         || (extract.body_part == SLOT_FULL_ARMOR && target.body_part == SLOT_CHEST)
 }
 
-/// `RequestExCancelShape_Shifting_Item` (Ex 0xC6).
 pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
     let Some(player) = player_of(world, client_id) else {
         return;
@@ -426,7 +388,6 @@ pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
     );
 }
 
-/// `RequestShapeShiftingItem` (Ex 0xC7): pay and apply.
 pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, target_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
@@ -544,7 +505,6 @@ pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
                 set_visual_id(world, player, target_oid, visual);
                 with_appearance(world, player, target_oid, |a| a.stone_id = stone.id);
             }
-            // `removeVisualSetSkills` / `applyVisualSetSkills` on a worn item.
             if item_is_equipped(world, player, target_oid) {
                 items::armor_sets::refresh_armor_sets(world, player);
             }
@@ -598,7 +558,7 @@ fn with_appearance(world: &mut World, player: i32, oid: i32, f: impl FnOnce(&mut
     }
 }
 
-/// `Item.setVisualId`: 0 ends the modification (with its messages).
+/// A `visual_id` of 0 ends the modification.
 fn set_visual_id(world: &mut World, player: i32, oid: i32, visual_id: i32) {
     with_appearance(world, player, oid, |a| a.visual_id = visual_id);
     if visual_id == 0 {
@@ -606,11 +566,8 @@ fn set_visual_id(world: &mut World, player: i32, oid: i32, visual_id: i32) {
     }
 }
 
-/// `Item.onVisualLifeTimeEnd`: drop the three variables, refresh the owner and
-/// tell them the item looks like itself again.
 fn end_modification(world: &mut World, player: i32, oid: i32) {
     with_appearance(world, player, oid, |a| *a = ItemAppearance::default());
-    // `removeVisualSetSkills`, which only acts on a worn item.
     if item_is_equipped(world, player, oid) {
         items::armor_sets::refresh_armor_sets(world, player);
     }
@@ -626,7 +583,6 @@ fn end_modification(world: &mut World, player: i32, oid: i32) {
     send_restored(world, player, it.item_id, it.enchant_level);
 }
 
-/// `onVisualLifeTimeEnd`'s message: the enchanted or the plain line.
 fn send_restored(world: &World, player: i32, item_id: i32, enchant: i32) {
     let Some(client_id) = client_for_player(world, player) else {
         return;
@@ -648,8 +604,6 @@ fn send_restored(world: &World, player: i32, item_id: i32, enchant: i32) {
     }
 }
 
-/// `ItemAppearanceTaskManager.run`: end every online modification whose
-/// time is past.
 pub(crate) fn sweep(world: &mut World) {
     let now = commons::util::now_millis();
     let due: Vec<(i32, i32)> = world
@@ -669,10 +623,8 @@ pub(crate) fn sweep(world: &mut World) {
     for (player, oid) in due {
         end_modification(world, player, oid);
     }
-    // Java's manager holds the warehoused items too, and `asPlayer()` finds
-    // their online owner: the look ends on time there as well, with the
-    // `UserInfo` and the message. Its `InventoryUpdate` names an item that is
-    // not in the bag (J, fixed: not sent).
+    // Warehoused items of online owners expire on time too, without an
+    // `InventoryUpdate` since they are not in the bag.
     let stored: Vec<(i32, i32, i32, i32)> = world
         .in_game_player_oids()
         .filter_map(|player| {
@@ -705,8 +657,6 @@ pub(crate) fn sweep(world: &mut World) {
     }
 }
 
-/// The ITEM-shortcut tail Java's `ShortcutInit` / `ShortcutRegister` read off
-/// the item: its augment options and visual id, zeros when the item is gone.
 pub(crate) fn shortcut_item_tail<'a>(
     inv: Option<&'a Inventory>,
     data: &'a data::GameData,
@@ -729,7 +679,6 @@ pub(crate) fn shortcut_item_tail<'a>(
     }
 }
 
-/// [`shortcut_item_tail`] for an in-game player.
 pub(crate) fn player_shortcut_item_tail(
     world: &World,
     player: i32,

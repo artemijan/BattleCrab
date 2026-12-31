@@ -1,7 +1,3 @@
-//! `PkCount`, `KarmaCount`, `GiveXp` and `ReuseSkillById`: `PkCount`, `GiveXp`
-//! and `ReuseSkillById` from the Essence branch, `KarmaCount` from Salvation's
-//! Java.
-
 use super::*;
 use data::model::components::skills::{DisabledSkills, Reuses};
 use data::model::skill::Skill;
@@ -19,7 +15,6 @@ fn instant(effects: Vec<SkillEffect>) -> Skill {
     }
 }
 
-/// A PK scroll takes one off, never below 0, and leaves a clean record alone.
 #[test]
 fn pk_count_moves_only_a_record_with_kills() {
     let (mut world, ..) = combat_test_world();
@@ -39,8 +34,6 @@ fn pk_count_moves_only_a_record_with_kills() {
     );
 }
 
-/// `DIFF` raises negative reputation, capped at 0, and says so; `RESET`
-/// clears it; a non-negative reputation is untouched.
 #[test]
 fn karma_count_works_off_negative_reputation() {
     let (mut world, ..) = combat_test_world();
@@ -73,7 +66,6 @@ fn karma_count_works_off_negative_reputation() {
     assert_eq!(player(&world, PLAYER).reputation, 0);
 }
 
-/// Below `level` only `percentage` of the xp; at or above it, all of it.
 #[test]
 fn give_xp_pays_a_share_below_the_level() {
     let (mut world, ..) = combat_test_world();
@@ -94,7 +86,6 @@ fn give_xp_pays_a_share_below_the_level() {
     assert_eq!(exp(&world) - before, 10_000);
 }
 
-/// A positive amount trims a running cooldown; 0 clears it and its lock.
 #[test]
 fn reuse_skill_by_id_trims_or_clears_the_cooldown() {
     let (mut world, ..) = combat_test_world();

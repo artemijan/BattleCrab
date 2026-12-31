@@ -1,6 +1,3 @@
-//! Clicks on static objects and doors: reading a map or sign, and the
-//! open/close question a door's owners get (`ConfirmDlg` 1140 / 1141).
-
 use super::{INTERACTION_DISTANCE, current};
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
@@ -8,9 +5,6 @@ use data::model;
 use data::model::components;
 use network::server_packets;
 
-/// `StaticObjectClick`'s second click within reach: a map or a sign. From
-/// afar the player walks there first (`AI_INTENTION_INTERACT`), and reads it
-/// on arrival.
 pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) {
     const CRYSTAL_GOLEM_TOMB: i32 = 24_230_101;
 
@@ -33,8 +27,6 @@ pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) 
             } else {
                 "pvp_signboard.htm"
             };
-            // A missing page still opens, saying so (`setHtml("Signboard is
-            // missing")`).
             let html = crate::game_loop::helpers::read_htm_for_client(
                 world,
                 client_id,
@@ -55,12 +47,6 @@ pub(crate) fn read_static_object(world: &World, client_id: u32, object_id: i32) 
     }
 }
 
-/// `DoorClick`'s second click on a door nobody may attack: a member of the
-/// clan that owns the door's clan hall — or the fortress, for a door opened by
-/// skill while no siege runs there — is asked whether to open or close it
-/// (`ConfirmDlg` 1140 / 1141, answered in [`answer_door_request`]). From
-/// beyond `INTERACTION_DISTANCE` the player walks up first, and the walk's
-/// arrival comes back here (`Player.doInteract`).
 pub(crate) fn door_click_interact(
     world: &mut World,
     client_id: u32,
@@ -74,7 +60,6 @@ pub(crate) fn door_click_interact(
     else {
         return;
     };
-    // `clan != null`.
     let clan_id = world
         .objects
         .get_component::<model::Player>(&object_id)
@@ -82,14 +67,11 @@ pub(crate) fn door_click_interact(
     if clan_id == 0 {
         return;
     }
-    // `ClanHallData.getClanHallByDoorId(door.getId())`, owned by the clan.
     let hall_owner = world
         .clan_halls
         .values()
         .find(|h| h.doors.contains(&door_id))
         .is_some_and(|h| h.owner_id == clan_id);
-    // `door.getFort()` (the fortress whose siege zone holds the door), owned
-    // by the clan, the door `isOpenableBySkill()`, and no siege running.
     let fort_owner = !hall_owner
         && (|| {
             let pos = world
@@ -121,8 +103,6 @@ pub(crate) fn door_click_interact(
         crate::game_loop::combat::start_interact_intent(world, object_id, door_object);
         return;
     }
-    // `player.addScript(new DoorRequestHolder(door))`, then the question that
-    // fits the door's state.
     world
         .objects
         .add_components(&object_id, components::player::DoorRequest(door_object));
@@ -138,10 +118,7 @@ pub(crate) fn door_click_interact(
     );
 }
 
-/// `DlgAnswer` on `WOULD_YOU_LIKE_TO_OPEN_THE_GATE` / `_CLOSE_THE_GATE`: the
-/// pending door request is taken, and a yes opens (or closes) the door if it
-/// is still the player's target. The message id alone decides open or close,
-/// as in Java. Always claims the answer.
+/// The message id alone decides open or close. Always claims the answer.
 pub(crate) fn answer_door_request(
     world: &mut World,
     object_id: i32,

@@ -1,6 +1,3 @@
-//! `repo::ip_bans` against a migrated database: an admin's ban replaces
-//! whatever was there, an automatic one only ever lengthens it.
-
 use entities::repo::ip_bans::{active_for, ban, ban_at_least};
 
 use migration::testing::migrated_in_memory;
@@ -24,7 +21,6 @@ async fn an_automatic_ban_never_shortens_one_in_force() {
         (0, "admin@example.com")
     );
 
-    // An expired ban, or none, is (re)placed.
     ban(
         &db,
         "10.0.0.2",
@@ -54,7 +50,7 @@ async fn an_automatic_ban_never_shortens_one_in_force() {
         "login_server"
     );
 
-    // An admin's ban replaces even a longer one: it is a deliberate edit.
+    // An admin's ban replaces even a longer one.
     ban(
         &db,
         "10.0.0.3",

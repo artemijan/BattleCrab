@@ -1,5 +1,3 @@
-//! Fortuna, wave by wave, and For Forgotten Heroes (10304) in it.
-
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
@@ -11,7 +9,6 @@ const SCRIPT: &str = "Fortuna";
 const Q10304: &str = "Q10304_ForForgottenHeroes";
 const PARTY: [i32; 7] = [PLAYER, 7_901, 7_902, 7_903, 7_904, 7_905, 7_906];
 
-/// Everything alive inside but Izael.
 fn foes(world: &World, id: i32) -> Vec<i32> {
     let Some(inst) = world.instances.get(id) else {
         return Vec::new();
@@ -23,7 +20,6 @@ fn foes(world: &World, id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// A party of seven before Izael, none of whom can be hurt.
 fn party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(92);
     world.cfg.general.instance_finish_time_min = 5;
@@ -102,8 +98,6 @@ fn twenty_seven_waves_and_ron() {
     assert!(world.instances.get(id).is_none());
 }
 
-/// Whoever fell out comes back by either button, and the waves go on as they
-/// were.
 #[test]
 fn coming_back() {
     let (mut world, _rx, izael) = party();

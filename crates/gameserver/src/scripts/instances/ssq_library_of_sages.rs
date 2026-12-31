@@ -1,12 +1,3 @@
-//! Library of Sages (instance template 156) — port of
-//! `dist/game/data/scripts/instances/SSQLibraryOfSages/`: Sophia at Rune
-//! lets the player in with Elcadia, who follows and talks
-//! ([`crate::scripts::quests::q10293_seven_signs_forbidden_book`]).
-//!
-//! F210: neither the Sophia inside, nor Elcadia, nor the piles of books
-//! answered a click, the script taking over their first talk and saying
-//! nothing; and each time the player came back there was one Elcadia more.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
 
@@ -25,12 +16,7 @@ const LIBRARY_LOC: (i32, i32, i32) = (37355, -50065, -1127);
 const FIRST_LINE_MS: u64 = 3_000;
 pub const LINE_MS: u64 = 10_000;
 pub const FOLLOW: &str = "FOLLOW";
-const ELCADIA_LINES: [i32; 4] = [
-    1_029_351, // I must ask Librarian Sophia about the book.
-    1_029_352, // This library... It's huge but there aren't many useful books, right?
-    1_029_353, // An underground library... I hate damp and smelly places...
-    1_029_354, // The book that we seek is certainly here. Search inch by inch.
-];
+const ELCADIA_LINES: [i32; 4] = [1_029_351, 1_029_352, 1_029_353, 1_029_354];
 
 const FIRST_TALK_NPCS: &[i32] = &[
     SOPHIA2,
@@ -44,15 +30,12 @@ const FIRST_TALK_NPCS: &[i32] = &[
 
 pub struct SsqLibraryOfSages;
 
-/// `player.getInstanceWorld()` when it is of `template_id`.
 #[must_use]
 pub fn world_of(ctx: &QuestCtx, template_id: i32) -> Option<i32> {
     let world = ctx.player_instance();
     (world != 0 && ctx.instance_template(world) == template_id).then_some(world)
 }
 
-/// Elcadia next to the player who has just come in, and after them from now
-/// on ([`FOLLOW`]).
 pub fn bring_elcadia(ctx: &mut QuestCtx, world: i32, elcadia_id: i32) {
     let player = ctx.player;
     let Some((x, y, z, heading)) = ctx.npc_location(player) else {
@@ -70,7 +53,6 @@ pub fn bring_elcadia(ctx: &mut QuestCtx, world: i32, elcadia_id: i32) {
     }
 }
 
-/// The player to `loc`, and Elcadia, if she is there, with them.
 pub fn both_to(ctx: &mut QuestCtx, world: i32, elcadia_id: i32, loc: (i32, i32, i32)) {
     ctx.teleport_to(loc.0, loc.1, loc.2);
     if let Some(elcadia) = ctx.instance_npc(world, elcadia_id) {
@@ -81,7 +63,6 @@ pub fn both_to(ctx: &mut QuestCtx, world: i32, elcadia_id: i32, loc: (i32, i32, 
 
 impl QuestScript for SsqLibraryOfSages {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

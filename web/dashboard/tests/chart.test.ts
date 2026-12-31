@@ -1,8 +1,3 @@
-/**
- * The chart arithmetic (`src/lib/chart.ts`). No browser needed: these are the
- * places a chart lies without looking broken — an axis that stops short of
- * its data, a line drawn across an outage, a rate over the wrong interval.
- */
 import { describe, expect, test } from "bun:test";
 
 import {
@@ -58,8 +53,7 @@ describe("linePath", () => {
 
 describe("rates", () => {
   test("per-second divides by the time the bucket actually covered", () => {
-    // Second bucket lost a sample: 5s of data, not 10s. Its rate is the same
-    // as the first's, not half of it.
+    // The second bucket lost a sample: 5s of data, not 10s.
     expect(perSecond([100, 50, null], [10_000, 5_000, 10_000])).toEqual([10, 10, null]);
     expect(perSecond([5], [0])).toEqual([null]);
   });

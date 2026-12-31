@@ -1,9 +1,3 @@
-//! Blade Under Foot (512) — port of
-//! `dist/game/data/scripts/quests/Q00512_BladeUnderFoot/`: The wardens of the
-//! castles buy the marks of their dungeons' monsters, from 90, for the clan
-//! that holds the castle. F176 on the start button, which also asks for the
-//! castle now (F237).
-
 use crate::scripts::under_foot::{UnderFoot, holds_castle};
 
 const NPCS: [i32; 9] = [

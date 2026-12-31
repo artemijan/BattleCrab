@@ -1,19 +1,12 @@
-//! `UndergroundColiseum.ini`.
-
 use commons::config::{IniSection, PropertiesParser};
 use commons::number::ToNumber;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct UndergroundColiseumConfig {
-    /// `BattleStartTime`: the cron pattern of an opening.
     pub start_time: String,
-    /// `BattlePeriod`: how many hours it stays open.
     pub period_hours: i64,
-    /// `AllowAnnouncements`
     pub announce: bool,
-    /// `PartySize`
     pub party_size: usize,
-    /// `ResurrectionTime`, in seconds.
     pub resurrection_secs: u64,
 }
 

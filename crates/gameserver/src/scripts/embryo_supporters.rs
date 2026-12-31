@@ -1,14 +1,3 @@
-//! The logic of 10420 The Varka Silenos Supporters and 10425 The Ketra Orc
-//! Supporters, which differ only in their data.
-//!
-//! The NPC has a non-Ertheia of one class group kill a hundred each of
-//! Embryo's backup shooters and wizards. Each of the camp's monsters killed
-//! calls one up to avenge it, a wizard for the casters and a shooter for
-//! the rest, until that hundred is done.
-//!
-//! The pages are named `<npc id>-<page>`; the level and class refusal is a
-//! field, as the two camps' pages for it do not match.
-
 use super::quest_kinds::{kills, talk};
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -17,9 +6,7 @@ const MIN_LEVEL: i32 = 76;
 const NEEDED: i32 = 100;
 const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1_802_372;
 
-/// Whether the player's level is outside 76 up to `max_level` (no cap when
-/// `None`): the level gate of these two quests and of the commander
-/// assassinations ([`super::commander_assassination`]).
+/// Whether the player's level is outside 76 to `max_level`; `None` is no cap.
 pub(super) fn wrong_level(ctx: &QuestCtx, max_level: Option<i32>) -> bool {
     match max_level {
         Some(max) => ctx.cond_level(MIN_LEVEL, max, "").is_some(),
@@ -27,8 +14,6 @@ pub(super) fn wrong_level(ctx: &QuestCtx, max_level: Option<i32>) -> bool {
     }
 }
 
-/// `onTalk` here and in [`super::commander_assassination`]: `<npc>-01.htm`
-/// to offer, `<npc>-05.html` while cond 1, `<npc>-06.html` after.
 pub(super) fn talk(ctx: &mut QuestCtx, npc: i32) -> Option<String> {
     talk::by_cond(
         ctx,
@@ -42,25 +27,20 @@ fn counter(embryo: i32) -> String {
     format!("KillCount_{embryo}")
 }
 
-/// What differs between the two quests.
 pub(super) struct EmbryoSupporters {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The start and talk NPC; its id also prefixes every page.
     pub npc: i32,
-    /// Embryo's backup, the two kills the quest counts.
     pub embryo_shooter: i32,
     pub embryo_wizard: i32,
-    /// The casters: each calls up a backup wizard.
     pub wizard_monsters: &'static [i32],
-    /// Every kill the quest hears of: the rest call up a backup shooter.
+    /// Every monster the quest listens to; those not in `wizard_monsters` call
+    /// up a backup shooter.
     pub kill_npcs: &'static [i32],
-    /// The category the player's class must be in.
     pub class_group: &'static str,
-    /// The level cap of the start and of the exp; the Varka quest has none.
+    /// `None`: no level cap on the start or the exp.
     pub max_level: Option<i32>,
-    /// The page for a player of the wrong class group or level.
     pub refusal: &'static str,
 }
 

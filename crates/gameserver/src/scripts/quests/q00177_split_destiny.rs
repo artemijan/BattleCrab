@@ -1,8 +1,3 @@
-//! Split Destiny (177) — port of
-//! `dist/game/data/scripts/quests/Q00177_SplitDestiny/`: A subclass made the
-//! dual class for Hadel: pieces of petrified giants, made whole by Ishuma,
-//! once, from 80 on the subclass that wants it. F176 on the start button.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const HADEL: i32 = 33344;
@@ -27,7 +22,7 @@ const ALIKE: [(&str, &str, &str); 8] = [
     ("SIXTH_WYNN_GROUP", "SUMMONER_CATEGORY", "33344-wynn.htm"),
     ("SIXTH_EOLH_GROUP", "HEALER_CATEGORY", "33344-aeore.htm"),
 ];
-/// The active class' slot, the base class' id, and whether there is a dual class already.
+/// (active class slot, base class id, whether there is a dual class already).
 fn classes(ctx: &QuestCtx) -> (i32, i32, bool) {
     ctx.world
         .objects
@@ -40,7 +35,6 @@ fn classes(ctx: &QuestCtx) -> (i32, i32, bool) {
             )
         })
 }
-/// Whether the class that started the quest is the active one.
 fn same_class(ctx: &QuestCtx) -> bool {
     classes(ctx).0 == ctx.get_int(VAR_SUB_INDEX)
 }

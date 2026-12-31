@@ -1,9 +1,3 @@
-//! Operation Rescue (10456) — port of
-//! `dist/game/data/scripts/quests/Q10456_OperationRescue/`: the captives of
-//! Beleth's magic circle for Devianne: the guards of an abnormal circle give
-//! them up, five in a hundred, once, from 99 with the Blackbird Clan's trust
-//! after "Elikia's Letter". F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -20,14 +14,12 @@ const MONSTERS: [i32; 11] = [
 const MIN_LEVEL: i32 = 99;
 const I_HOPE_THEY_ARE_SAFE: i32 = 545_621;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31590-00.htm"),
     (FactionLevel(Faction::BlackbirdClan, 2), "31590-05.html"),
     (Finished("Q10455_ElikiasLetter"), "31590-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "31590-01.htm"),
     (ANY, At(1), "31590-06.html"),

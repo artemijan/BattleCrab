@@ -1,24 +1,3 @@
-//! Antharas' Nest (instance template 271) — port of
-//! `dist/game/data/scripts/instances/BalthusKnights/AntharasNest.java`,
-//! `ai/others/BalthusKnights/Monsters/BalthusAntharas/` and the helpers of
-//! `ai/others/BalthusKnights/Helper/` but Tarti (`scripts/ai/others/balthus_knights/helper/tarti_friend.rs`): the
-//! charge of the Balthus Knights at Antharas (10555). Five gem dragons, then
-//! the dragon with ten who fight beside the player, his young in two waves,
-//! and his other shape, which only the breath of his own weapon wounds.
-//!
-//! F253: the helpers are folk, whom the order to attack does not move, so all
-//! but the casters stood by; they go up to the dragon and strike now. The bombers
-//! he calls when the breath hits him never came, and would never have blown
-//! up. He who killed the other shape without the breath was left in the nest
-//! for good. The bombers were sent at their targets in a way that broke the
-//! script. The gem dragons hated Stig and never went for him.
-//! A weapon taken out of the nest was kept.
-//!
-//! Round 20: the knights hold back the young dragons by them, Tariah's Steel
-//! Mind is on herself, Stig's and Herphah's second spell comes twice as often
-//! as the first, Elena heals while she follows, the melee friends strike from
-//! their third second, and the call to arms waits for the quest.
-
 use crate::game_loop::npc::{npc_id_of, npc_template};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::distance_2d;
@@ -49,10 +28,6 @@ const ELENA: i32 = 34379;
 const TAKHUN: i32 = 34376;
 const BOMBER_TARGETS: [i32; 7] = [TARTI, STIG, HERPHAH, FELLOW, ATELD, PAULIA, RASH];
 
-/// One of the ten: the class they call, the step that call sets, the words of
-/// the call, their voice, the first of their four lines, their page, the
-/// spells (one picked as often as it stands there), the time between two
-/// blows and before the first, and whether they only cast.
 struct Friend {
     npc: i32,
     class: i32,
@@ -65,7 +40,7 @@ struct Friend {
     every: u64,
     first: u64,
     caster: bool,
-    /// Nobody can pick them out while they fight.
+    /// Untargetable while they fight.
     hidden: bool,
 }
 
@@ -83,15 +58,12 @@ const FRIENDS: [Friend; 10] = [
     Friend { npc: 34381, class: 191, step: 13, call: 1_717_999, voice: "narita", lines: 1_717_969, page: "SayhasSeerNarita/balthus_seer001.htm", spells: &[32157], every: 4000, first: 7000, caster: true, hidden: false },
 ];
 
-/// Whose first move is a blow, their checks a period after it.
+/// These open with a blow and start their checks only one period after it.
 const OPEN_WITH_A_BLOW: [i32; 4] = [34382, 34378, 34380, 34381];
 
 const GRAVITY_HIT: i32 = 32155;
-/// Tariah's, on herself.
 const STEEL_MIND: i32 = 32156;
-/// Chain Hydra one time in three, Gust Blade the other two.
 const STIG_SPELLS: [i32; 3] = [32135, 32136, 32136];
-/// Power Bomber one time in three, Hurricane Storm the other two.
 const HERPHAH_SPELLS: [i32; 3] = [32133, 32134, 32134];
 const ELEMENTAL_SPIKE: i32 = 32152;
 const ENSEMBLE_MELODY: i32 = 32149;
@@ -114,7 +86,6 @@ const WAVE_AT: [At; 9] = [
     (172_602, 190_208, -11532, 0),
     (172_660, 189_542, -11532, -10056),
 ];
-/// The bombers come there too.
 const BOMBERS_AT: [At; 5] = [
     (171_850, 190_812, -11532, 0),
     (172_035, 189_435, -11532, 13000),
@@ -142,8 +113,8 @@ const DON_T_TAKE_US_LIGHTLY: i32 = 1_717_904;
 const WHAT_ARE_YOU_DOING: i32 = 1_717_852;
 const AT_LAST: i32 = 1_803_452;
 const WON_T_LET_A_GEM_DRAGON: i32 = 1_803_456;
-/// Wave 3's talk: who, the line, the voice, and the time to the next one. The
-/// last goes back to the fourth.
+/// Who, the line, the voice and the delay to the next; after the last it goes
+/// back to the fourth.
 const WAVE_3: [(i32, i32, &str, u64); 6] = [
     (STIG, 1_717_905, "stig_ep50_battle_3", 5000),
     (HERPHAH, 1_717_914, "herphah_ep50_battle_6", 12000),
@@ -155,11 +126,11 @@ const WAVE_3: [(i32, i32, &str, u64); 6] = [
 const WAVE_3_AGAIN: usize = 3;
 const WEAPONS: std::ops::RangeInclusive<i32> = 48194..=48201;
 
-/// What Tarti is about: 0 at the player's side, then one of these.
+/// Script variable: 0 is Tarti at the player's side, any other value one of the
+/// parts below.
 pub const TARTI_PART: &str = "tarti";
 pub const TARTI_WAITS: i64 = 1;
 pub const TARTI_FIGHTS: i64 = 2;
-/// Stig has a word for the next dragon who strikes him, and so has Tarti.
 const STIG_SPEAKS: &str = "stigSpeaks";
 pub const TARTI_SPEAKS: &str = "tartiSpeaks";
 const ENDS: &str = "ends";
@@ -172,7 +143,6 @@ fn later(ctx: &mut QuestCtx, event: &str, world: i32, ms: u64) {
     ctx.add_timer(&format!("{event} {world}"), ms, 0, 0);
 }
 
-/// `PlaySound(3, "Npcdialog1.<voice>")` to the whole instance.
 pub fn voice(ctx: &mut QuestCtx, world: i32, voice: &str) {
     let pkt = play_npc_voice(&format!("Npcdialog1.{voice}"));
     crate::game_loop::space::instances::broadcast_to_instance(ctx.world, world, &pkt);
@@ -190,7 +160,6 @@ fn delete_all(ctx: &mut QuestCtx, world: i32, npc: i32) {
     }
 }
 
-/// `npc` where each of `who` stands, `off` to the side.
 fn beside(ctx: &mut QuestCtx, world: i32, who: i32, npc: i32, off: i32) {
     for oid in ctx.instance_alive_npcs(world, who) {
         if let Some((x, y, z, _)) = ctx.npc_location(oid) {
@@ -211,7 +180,6 @@ fn blow_up(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// The dragon in either shape.
 pub fn dragon(ctx: &QuestCtx, world: i32) -> Option<i32> {
     [ANTHARAS, ANTHARAS_TRANSFORM]
         .iter()
@@ -222,7 +190,6 @@ fn radius(ctx: &QuestCtx, npc: i32) -> f64 {
     npc_template(ctx.world, npc).map_or(0.0, |t| t.collision_radius)
 }
 
-/// Whether `npc` has come within `range` of `target`; if not, it runs there.
 fn reaches(ctx: &mut QuestCtx, npc: i32, target: i32, range: i32) -> bool {
     let Some(far) = distance_2d(ctx.world, npc, target) else {
         return false;
@@ -238,7 +205,6 @@ fn reaches(ctx: &mut QuestCtx, npc: i32, target: i32, range: i32) -> bool {
     false
 }
 
-/// One spell at the target, from where its range lets the caster stand.
 pub fn cast_at(ctx: &mut QuestCtx, npc: i32, target: i32, spell: i32) {
     let range = ctx
         .world
@@ -251,7 +217,6 @@ pub fn cast_at(ctx: &mut QuestCtx, npc: i32, target: i32, spell: i32) {
     }
 }
 
-/// One time in three a spell, else a blow.
 fn fight(ctx: &mut QuestCtx, npc: i32, target: i32, spells: &[i32]) {
     if !spells.is_empty() && ctx.roll(1000) <= 333 {
         let spell = *ctx.pick(spells);
@@ -265,7 +230,6 @@ fn fight(ctx: &mut QuestCtx, npc: i32, target: i32, spells: &[i32]) {
     }
 }
 
-/// Ateld keeps from 200 to 300 off the dragon.
 fn keep_off(ctx: &mut QuestCtx, npc: i32, target: i32) {
     let Some(far) = distance_2d(ctx.world, npc, target) else {
         return;
@@ -285,15 +249,8 @@ fn keep_off(ctx: &mut QuestCtx, npc: i32, target: i32) {
     ctx.npc_move_to(npc, (along(x, tx), along(y, ty), z));
 }
 
-/// Whom a knight holds back.
 const PREY: &str = "prey";
 
-/// A knight goes for a young dragon by them — 200 about while the gem dragons
-/// come, 60 once the dragon is here — and keeps at it while it lives; then
-/// they stand.
-///
-/// J, fixed: `BalthusKnights` gave the order through `asAttackable()`, which a
-/// knight, being folk, is not, so the order never came and they stood by.
 fn hold_back(ctx: &mut QuestCtx, knight: i32, world: i32) {
     let prey = ctx.npc_var_int_of(knight, PREY);
     let prey = if prey != 0 {
@@ -326,8 +283,6 @@ fn hold_back(ctx: &mut QuestCtx, knight: i32, world: i32) {
     }
 }
 
-/// Elena heals the player when they need it; her following them is another
-/// clock's, and does not keep her from it.
 fn tend(ctx: &mut QuestCtx, elena: i32, player: i32) {
     if ctx.is_oid_dead(player) {
         return;
@@ -343,7 +298,7 @@ fn tend(ctx: &mut QuestCtx, elena: i32, player: i32) {
 }
 
 /// Further than `walk` from the player the NPC goes after them, further than
-/// `jump` it is there at once. Whether it had to.
+/// `jump` it is there at once; returns whether it had to move.
 pub fn stay_near(
     ctx: &mut QuestCtx,
     npc: i32,
@@ -400,7 +355,7 @@ fn send_gem_dragon(ctx: &mut QuestCtx, world: i32) {
     if let Some(dragon) = ctx.add_spawn(GEM_DRAGON, at, false, 0, world) {
         ctx.npc_set_running(dragon);
         ctx.npc_add_damage_hate(dragon, stig, 1.0, 99999.0);
-        // Folk is no prey of a monster's, however it hates them.
+        // A monster's hate alone never makes it attack a folk NPC.
         ctx.world
             .objects
             .add_components(&dragon, DistrustTarget(stig));
@@ -408,7 +363,6 @@ fn send_gem_dragon(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// The fifth gem dragon is dead: the young ones burst, and Antharas comes.
 fn start_antharas(ctx: &mut QuestCtx, world: i32) {
     let Some(stig) = ctx.instance_npc(world, STIG) else {
         return;
@@ -431,8 +385,6 @@ fn friends_arrive(ctx: &mut QuestCtx, world: i32) {
         };
         ctx.npc_set_invul(npc, true);
         ctx.npc_stay_put(npc);
-        // Kayleen, Elias, Ultrian and Narita open with a blow at `first` and
-        // start their check (`CheckTask`) only a period later.
         let opening = if OPEN_WITH_A_BLOW.contains(&friend.npc) {
             "OPENING"
         } else {
@@ -456,8 +408,6 @@ fn friend_of(ctx: &QuestCtx, npc: i32) -> Option<&'static Friend> {
     FRIENDS.iter().find(|f| f.npc == id)
 }
 
-/// The dragon changes his shape: the friend of the player's class sits down
-/// wounded, the others draw back.
 fn transform(ctx: &mut QuestCtx, world: i32) {
     if let Some(player) = ctx.instance_first_player(world) {
         ctx.npc_abort_cast(player);
@@ -504,7 +454,6 @@ fn call_to_arms(ctx: &mut QuestCtx, world: i32) {
     set_step(ctx, world, friend.step);
 }
 
-/// The dragon is beaten, if not dead.
 fn beaten(ctx: &mut QuestCtx, world: i32, ms: u64) {
     if ctx.instance_param(world, ENDS) == 0 {
         ctx.set_instance_param(world, ENDS, 1);
@@ -539,7 +488,6 @@ fn scene(ctx: &mut QuestCtx, event: &str, world: i32) {
         };
         return later(ctx, &format!("WAVE_3_{n}"), world, next);
     }
-    // The two waves differ in the young who come alone.
     let (wave, young, off) = if event.starts_with("2_") {
         ("2_", GEM_DRAGON, 35)
     } else {
@@ -706,7 +654,6 @@ fn scene(ctx: &mut QuestCtx, event: &str, world: i32) {
     }
 }
 
-/// What a helper does on their own clock.
 fn helper(ctx: &mut QuestCtx, event: &str, npc: i32, world: i32) {
     let friend = friend_of(ctx, npc);
     let ends = if friend.is_some() { 4 } else { 5 };
@@ -766,7 +713,6 @@ fn helper(ctx: &mut QuestCtx, event: &str, npc: i32, world: i32) {
                 return;
             };
             if friend.caster {
-                // Six in ten the first spell, and again the second.
                 let mut pick = 0;
                 while pick + 1 < friend.spells.len() && ctx.roll(100) > 60 {
                     pick += 1;
@@ -970,8 +916,6 @@ impl QuestScript for AntharasNest {
         if ctx.instance_template(world) != TEMPLATE_ID || ctx.instance_status(world) != 1 {
             return None;
         }
-        // `onCreatureAttacked` in status 1: `setTarget(attacker)` and
-        // `addAttackDesire` — Stig fights back.
         let stig = ctx.npc;
         ctx.npc_attack_desire(stig, attacker);
         if ctx.instance_param(world, STIG_SPEAKS) == 1 {

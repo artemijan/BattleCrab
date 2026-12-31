@@ -1,10 +1,3 @@
-//! `data/SellBuffData.xml` — the whitelist of skills a player may put in their
-//! buff shop (Java `SellBuffsManager.ALLOWED_BUFFS`).
-//!
-//! 149 ids ship; **99 of them are learnable** from this dist's class trees, so
-//! the feature is genuinely reachable rather than an off-chronicle leftover
-//! (the rest are later-chronicle ISS buffs a character here cannot know).
-
 use crate::xml;
 use rustc_hash::FxHashSet;
 
@@ -30,7 +23,6 @@ impl SellBuffData {
         Self { allowed }
     }
 
-    /// Java `ALLOWED_BUFFS.contains(skill.getId())`.
     #[must_use]
     pub fn allows(&self, skill_id: i32) -> bool {
         self.allowed.contains(&skill_id)

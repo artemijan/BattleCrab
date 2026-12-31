@@ -1,7 +1,3 @@
-//! Port of `ai/others/TeleportToUndergroundColiseum`: Paddies sends people to
-//! the Underground Coliseum, its managers send them back to Fantasy Isle, and
-//! the helper there to the five arenas' managers.
-
 use crate::game_loop::events::underground_coliseum::HELPER_PLACES;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

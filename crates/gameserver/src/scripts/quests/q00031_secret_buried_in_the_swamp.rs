@@ -1,32 +1,22 @@
-//! Secret Buried in the Swamp (31) — port of
-//! `dist/game/data/scripts/quests/Q00031_SecretBuriedInTheSwamp/`:
-//! Abercrombie sends the player to a dwarf's corpse for Krorin's Journal, then
-//! round the four Forgotten Monuments in order. F176: the start button checks
-//! nothing; the port checks level 66.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 
 pub const QUEST_NAME: &str = "Q00031_SecretBuriedInTheSwamp";
 
-// NPCs
 const ABERCROMBIE: i32 = 31555;
 const CORPSE_OF_DWARF: i32 = 31665;
 /// The monuments in visiting order: the n-th is read at cond n + 3.
 const MONUMENTS: [i32; 4] = [31661, 31662, 31663, 31664];
 const TALK_NPCS: [i32; 6] = [ABERCROMBIE, CORPSE_OF_DWARF, 31661, 31662, 31663, 31664];
-// Items
 const KRORINS_JOURNAL: i32 = 7252;
 const MIN_LEVEL: i32 = 66;
 
-/// The cond at which `npc_id` is the monument to read.
 fn monument_cond(npc_id: i32) -> Option<i32> {
     let index = MONUMENTS.iter().position(|&m| m == npc_id)?;
     Some(index.to_i32() + 3)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31555-03.htm")];
 
 pub struct Q00031SecretBuriedInTheSwamp;

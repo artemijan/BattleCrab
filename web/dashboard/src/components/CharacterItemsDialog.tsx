@@ -1,12 +1,4 @@
-/**
- * A character's belongings, in a modal with two tabs: what they carry and
- * wear (Inventory), and what sits in their private warehouse.
- *
- * Read-only by design — the API it calls is read-only too, because live
- * inventories are memory-first in the game server. What this shows is the
- * last persisted state: exact for an offline character, autosave-fresh for an
- * online one.
- */
+// Shows the last saved state, which lags behind for an online character.
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 
@@ -30,18 +22,9 @@ export function CharacterItemsDialog({ name, onClose }: { name: string; onClose:
   });
   const [tab, setTab] = useState<Tab>("paperdoll");
 
-  // A native <dialog>, shown modally: Escape, focus containment and the
-  // top-layer backdrop all come from the platform instead of hand-rolled
-  // listeners. The parent unmounts us on close, so `showModal` runs once.
-  // While it is up, the page behind must not scroll. Two separate causes are
-  // handled here:
-  //  - `showModal()`'s focusing steps scroll the dialog's *pre-top-layer* DOM
-  //    position (deep in a character list) into view, yanking the page to the
-  //    top — undone by restoring the scroll offset synchronously, before the
-  //    browser paints.
-  //  - wheel/touch scrolling would still chain through the backdrop to the
-  //    page — frozen by hiding overflow on the root element (not body, whose
-  //    scroller would discard its offset — itself a jump-to-top).
+  // `showModal()` scrolls the page to the dialog's old position, so the offset
+  // is restored before paint. Overflow is hidden on the root, not body, whose
+  // scroller would lose its offset.
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const { scrollX, scrollY } = window;
@@ -55,9 +38,6 @@ export function CharacterItemsDialog({ name, onClose }: { name: string; onClose:
     };
   }, []);
 
-  // The tabs are projections of one payload, split the way the game client
-  // splits them: worn gear on the paperdoll, quest items on their own tab,
-  // and the inventory holding only what remains.
   const rows = !items.data
     ? []
     : tab === "inventory"
@@ -78,9 +58,7 @@ export function CharacterItemsDialog({ name, onClose }: { name: string; onClose:
   };
 
   return (
-    // The dialog element itself has no padding, so a click whose target is the
-    // dialog (not a child) can only be on the backdrop area — the standard
-    // click-away test for native dialogs.
+    // The dialog has no padding: a click targeting it is on the backdrop.
     // biome-ignore lint/a11y/useKeyWithClickEvents: the keyboard path already exists — Escape closes a native modal dialog.
     <dialog
       ref={ref}
@@ -89,19 +67,9 @@ export function CharacterItemsDialog({ name, onClose }: { name: string; onClose:
         if (e.target === e.currentTarget) onClose();
       }}
       aria-label={`${name}'s items`}
-      // A fixed height, not max-height: the two tabs rarely hold the same
-      // number of rows, and a dialog sized to its content would change height
-      // — and therefore jump, being centered — on every tab switch. The list
-      // area scrolls inside instead.
-      // `inset-0 m-auto` centers in the viewport — the position:fixed half of
-      // that lives in globals.css as an unlayered `dialog:modal` rule, since
-      // the `.fixed` utility cannot beat the UA's absolute positioning from
-      // inside @layer utilities.
-      // Width leaves a 1rem gutter each side on phones — `w-full` would pin
-      // the rounded corners to the screen edges.
-      // `touch-manipulation` covers the click-away tap on the backdrop area:
-      // the base-layer rule only reaches form controls, and without it iOS
-      // Safari delays the tap ~350ms for double-tap-to-zoom disambiguation.
+      // A fixed height, so a tab switch does not make the dialog jump.
+      // `position: fixed` comes from `dialog:modal` in globals.css.
+      // `touch-manipulation`: iOS Safari delays the backdrop tap without it.
       className="glass-strong glass-sheen animate-rise inset-0 m-auto h-[min(37.5rem,85vh)]
                  w-[calc(100%-2rem)] max-w-lg touch-manipulation overflow-hidden rounded-2xl
                  bg-transparent p-0 text-(--text) backdrop:bg-black/60 backdrop:backdrop-blur-sm"
@@ -128,11 +96,8 @@ export function CharacterItemsDialog({ name, onClose }: { name: string; onClose:
           </button>
         </div>
 
-        {/* Scrolls sideways where the four tabs outgrow a phone screen; the
-            scrollbar itself stays hidden, as tab strips are swiped, not
-            dragged by a bar. `shrink-0` is load-bearing: setting overflow
-            makes a flex item's min-height collapse to 0, and a short viewport
-            would otherwise crush the strip instead of the list below. */}
+        {/* `shrink-0`: overflow drops the min-height to 0, and a short viewport
+            would crush the tabs. */}
         <div
           className="flex shrink-0 gap-1 overflow-x-auto border-b border-(--surface-border) px-3
                      pt-2 scrollbar-none [&::-webkit-scrollbar]:hidden"
@@ -159,12 +124,7 @@ export function CharacterItemsDialog({ name, onClose }: { name: string; onClose:
           ))}
         </div>
 
-        {/* Keyed by tab so a switch remounts the pane: the rise-soft animation
-            replays and the scroll position resets to the new list's top.
-            Always a scroll container — on desktop heights the paperdoll fits
-            without scrolling, but phone viewports need it to. Its tooltips
-            stay unclipped because the pane reserves their headroom (see
-            PaperdollPane's top padding). */}
+        {/* Keyed by tab, to replay the animation and reset the scroll. */}
         <div key={tab} className="animate-rise-soft flex-1 overflow-y-auto overscroll-contain">
           {items.isPending ? (
             <div className="flex items-center justify-center gap-3 p-8 text-sm text-(--text-muted)">
@@ -197,10 +157,7 @@ export function CharacterItemsDialog({ name, onClose }: { name: string; onClose:
   );
 }
 
-/**
- * Paperdoll slot ids, mirroring the server's `PaperdollSlot` numbering — the
- * `slot` field of an equipped item is exactly this value.
- */
+// The server's `PaperdollSlot` numbering.
 const SLOT = {
   under: 0,
   head: 1,
@@ -227,11 +184,6 @@ const SLOT = {
   jewel: [31, 32, 33, 34, 35, 36],
 } as const;
 
-/**
- * What an empty slot shows: a representative icon from the atlas, ghosted by
- * the slot renderer — the same trick the client's own window uses, so each
- * socket says what belongs in it without shipping any new artwork.
- */
 const SLOT_GHOST: Record<number, string> = {
   [SLOT.under]: "branchicon.icon.shirt_of_explorer_i00",
   [SLOT.head]: "icon.armor_helmet_i00",
@@ -258,21 +210,12 @@ const SLOT_GHOST: Record<number, string> = {
   [SLOT.jewel[0]]: "icon.etc_bm_jewel_ruby_i00",
 };
 
-/**
- * The equipment doll, laid out like the client's own window: head row over
- * armor rows, weapon and shield centered, jewelry below, then the talisman,
- * brooch-jewel and agathion strips and the bracelets — in the site's surface colors rather than the
- * client's. Every slot renders, empty ones as a ghosted icon of what belongs
- * there, and the whole doll is sized to fit the pane without scrolling.
- */
 function PaperdollPane({ items }: { items: CharacterItem[] }) {
   const bySlot = new Map<number, CharacterItem>();
   for (const item of items) {
     if (item.equipped && item.slot !== null) bySlot.set(item.slot, item);
   }
-  // Which slot's tooltip a tap has pinned open. Hover needs no state — it is
-  // pure CSS and therefore instant — but touch has no hover, so on mobile a
-  // tap toggles the tooltip instead; tapping elsewhere on the pane clears it.
+  // Touch has no hover, so a tap pins a slot's tooltip.
   const [pinned, setPinned] = useState<number | null>(null);
   const slot = (id: number, label: string, small = false) => (
     <PaperdollSlot
@@ -301,9 +244,7 @@ function PaperdollPane({ items }: { items: CharacterItem[] }) {
   );
 
   return (
-    // The top padding is tooltip headroom: slot tooltips sit 2rem above their
-    // slot, and the pane is a scroll container, so the first row's tooltip
-    // must fit inside the content box or it gets clipped.
+    // The top padding keeps the first row's tooltip from being clipped.
     //
     // biome-ignore lint/a11y/noStaticElementInteractions: clearing a tooltip on outside tap is pointer-only convenience; keyboard users move focus instead.
     // biome-ignore lint/a11y/useKeyWithClickEvents: same — there is no keyboard equivalent of "tap elsewhere"; Escape and focus changes already dismiss.
@@ -343,14 +284,10 @@ function PaperdollPane({ items }: { items: CharacterItem[] }) {
         </div>
       </div>
 
-      {/* Talismans, brooch jewels and agathions are framed bands of their own
-          in the client; keep that. */}
       {strip(SLOT.deco, "Talisman")}
       {strip(SLOT.jewel, "Jewel")}
       {strip(SLOT.agathion, "Agathion")}
 
-      {/* The bracelets, with the underwear slot tucked beside them — off the
-          doll's silhouette but still present, and the doll fits the pane. */}
       <div className="flex items-center justify-center gap-2">
         {slot(SLOT.lbracelet, "Bracelet")}
         {slot(SLOT.rbracelet, "Bracelet")}
@@ -370,9 +307,7 @@ function PaperdollSlot({
 }: {
   item: CharacterItem | undefined;
   label: string;
-  /** Atlas reference ghosted into the empty socket to say what fits here. */
   ghost: string | null;
-  /** A tap pinned this slot's tooltip open (the touch stand-in for hover). */
   pinned: boolean;
   onToggle: () => void;
   small?: boolean;
@@ -412,9 +347,7 @@ function PaperdollSlot({
           +{item.enchant}
         </span>
       )}
-      {/* Not the native title tooltip: that waits about a second, and touch
-          never sees it. This one fades in on hover with no delay, and a tap
-          pins it (`pinned`) for pointerless screens. */}
+      {/* Not `title`: it is slow and never shows on touch. */}
       <span
         role="tooltip"
         className={cx(
@@ -438,8 +371,6 @@ function ItemRow({ item }: { item: CharacterItem }) {
       className="group flex items-center gap-3 px-5 py-2.5 transition-colors duration-200
                  hover:bg-(--surface-strong)"
     >
-      {/* The icon pops on row hover. Transform scales the sprite cleanly and
-          never affects layout, so neighbouring rows stay put. */}
       <ItemIcon
         icon={item.icon}
         className={cx(

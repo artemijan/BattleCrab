@@ -1,11 +1,3 @@
-//! R7: mentoring. The offer and its answer, the checks on it, the skills,
-//! buffs and mail of a new bond, the mentee's level rewards and graduation,
-//! cancelling from either side, the mentor's logout timer, the lists, the
-//! whisper mask, and the skill condition and target.
-//!
-//! Against the dist's skills and categories. Class 148
-//! (Sigel Phoenix Knight) is awakened; the mentee is a level-20 Human Fighter.
-
 use super::*;
 
 use crate::game_loop::social::mentoring;
@@ -37,7 +29,6 @@ fn fixture() -> Fixture {
     let mentee_rx = ingame_player(&mut world, MENTEE_CID, MENTEE, 100, 0, 0);
     set_level_class(&mut world, MENTOR, 90, AWAKENED_CLASS);
     set_level_class(&mut world, MENTEE, 20, 0);
-    // `CharInfoTable`: the cancel looks the other side up by name.
     for oid in [MENTOR, MENTEE] {
         world.char_ids_by_name.insert(format!("p{oid}"), oid);
     }
@@ -49,7 +40,6 @@ fn fixture() -> Fixture {
     }
 }
 
-/// A request of `client`'s, with these values in it.
 fn request(f: &mut Fixture, client: u32, sub: u16, fields: &[&dyn BodyField]) {
     send_ex(&mut f.world, client, sub, &packet_body(fields));
 }
@@ -62,7 +52,6 @@ fn accept(f: &mut Fixture, mentor_name: &str) {
     request(f, MENTEE_CID, exop::CONFIRM_MENTEE_ADD, &[&1, &mentor_name]);
 }
 
-/// Offer, accept, and throw away the packets and DB commands that made it.
 fn bond(f: &mut Fixture) {
     offer(f, "P8202");
     accept(f, "P8201");
@@ -88,7 +77,6 @@ fn mail_item(world: &World, message_id: i32) -> Option<(i32, i64)> {
         .and_then(|inv| inv.items().first().map(|it| (it.item_id, it.count)))
 }
 
-/// `ExMentorList`: the kind and the rows' `(object id, level, online)`.
 fn mentor_list(pkt: &[u8]) -> (i32, Vec<(i32, i32, i32)>) {
     let mut r = commons::network::PacketReader::new(&pkt[3..]);
     let kind = r.read_i32().unwrap();
@@ -207,7 +195,6 @@ fn a_declined_offer_tells_both_sides() {
 #[test]
 fn the_offer_is_refused_in_javas_order() {
     let mut f = fixture();
-    // Not awakened.
     set_level_class(&mut f.world, MENTOR, 90, 0);
     offer(&mut f, "P8202");
     assert!(has_sm(
@@ -216,14 +203,12 @@ fn the_offer_is_refused_in_javas_order() {
     ));
     set_level_class(&mut f.world, MENTOR, 90, AWAKENED_CLASS);
 
-    // Oneself.
     offer(&mut f, "P8201");
     assert!(has_sm(
         &drain(&mut f.mentor_rx),
         sm_ids::YOU_CANNOT_BECOME_YOUR_OWN_MENTEE
     ));
 
-    // Too high.
     set_level_class(&mut f.world, MENTEE, 86, 0);
     offer(&mut f, "P8202");
     assert!(has_sm(
@@ -232,7 +217,6 @@ fn the_offer_is_refused_in_javas_order() {
     ));
     set_level_class(&mut f.world, MENTEE, 20, 0);
 
-    // Three mentees already.
     for m in [9001, 9002, 9003] {
         f.world.mentoring.add(MENTOR, m);
     }
@@ -245,7 +229,6 @@ fn the_offer_is_refused_in_javas_order() {
         f.world.mentoring.remove(MENTOR, m);
     }
 
-    // Someone else's mentee.
     f.world.mentoring.add(9004, MENTEE);
     offer(&mut f, "P8202");
     assert!(has_sm(
@@ -254,7 +237,6 @@ fn the_offer_is_refused_in_javas_order() {
     ));
     f.world.mentoring.remove(9004, MENTEE);
 
-    // A penalty: days, hours and minutes left.
     let until = commons::util::now_millis() + 86_400_000 + 2 * 3_600_000 + 5 * 60_000 + 30_000;
     crate::game_loop::helpers::set_player_var(
         &mut f.world,
@@ -284,8 +266,6 @@ fn the_offer_is_refused_in_javas_order() {
     );
 }
 
-/// `checkLevelForReward`: a level of the table mails its own amount of
-/// Mentee's Marks to the mentor, once.
 #[test]
 fn a_mentee_level_mails_the_mentor_coins_once() {
     let mut f = fixture();
@@ -300,14 +280,11 @@ fn a_mentee_level_mails_the_mentor_coins_once() {
     assert!(mails[0].content.contains("P8202 has reached level 10"));
     assert_eq!(mail_item(&f.world, mails[0].id), Some((33804, 7)));
 
-    // Down and back up: the level was already paid.
     set_level_class(&mut f.world, MENTEE, 9, 0);
     crate::game_loop::death::add_level(&mut f.world, MENTEE, 9, 10);
     assert_eq!(mails_to(&f.world, MENTOR).len(), 1);
-    // A level not in the table pays nothing.
     crate::game_loop::death::add_level(&mut f.world, MENTEE, 10, 11);
     assert_eq!(mails_to(&f.world, MENTOR).len(), 1);
-    // The next one that is pays what its own row says.
     crate::game_loop::death::add_level(&mut f.world, MENTEE, 11, 12);
     let mails = mails_to(&f.world, MENTOR);
     assert_eq!(mails.len(), 2);
@@ -345,7 +322,6 @@ fn passing_level_85_graduates_the_mentee() {
     assert!((86_000_000..=86_400_000).contains(&left), "one day: {left}");
 
     let mentee_out = drain(&mut f.mentee_rx);
-    // F104: the mentor's name.
     assert_eq!(
         sysmsg_text(
             find_sm(
@@ -390,21 +366,18 @@ fn a_mentee_who_cancels_ends_the_bond_and_takes_the_mentor_skills() {
         &[&1, &"P8201"],
     );
     assert!(!f.world.mentoring.is_mentor(MENTOR));
-    // F103: the last mentee gone, the mentor's skills go too.
     for s in [9376, 9377, 9378] {
         assert!(!knows(&f.world, s, MENTOR));
     }
     assert!(!knows(&f.world, 9379, MENTEE));
     assert!(!affected(&f.world, MENTEE, 9227));
     assert!(!affected(&f.world, MENTOR, 9256));
-    // Two days.
     let penalty: i64 =
         crate::game_loop::helpers::player_var(&f.world, MENTOR, "Mentor-Penalty-8201")
             .unwrap()
             .parse()
             .unwrap();
     assert!(penalty - commons::util::now_millis() > 172_000_000);
-    // F106: the mentor hears the mentee's name.
     let mentor_out = drain(&mut f.mentor_rx);
     assert_eq!(
         sysmsg_text(
@@ -431,7 +404,6 @@ fn a_mentee_cancelling_with_the_mentor_offline_saves_the_penalty() {
         &[&1, &"P8201"],
     );
     assert!(!f.world.mentoring.is_mentee(MENTEE));
-    // F108: written for the offline mentor.
     assert!(drain_db(&mut f.db_rx).iter().any(|c| matches!(
         c,
         db::DbCommand::StoreCharVar { char_id: MENTOR, var, .. } if var == "Mentor-Penalty-8201"
@@ -457,7 +429,6 @@ fn a_mentor_who_cancels_messages_with_the_mentee_name() {
         &mentor_out,
         sm_ids::THE_MENTORING_RELATIONSHIP_WITH_S1_HAS_BEEN_CANCELED_THE_MENTOR_CANNOT_OBTAIN_ANOTHER_MENTEE_FOR_TWO_DAYS
     ));
-    // Unconfirmed does nothing (the cancel's penalty lifted first).
     crate::game_loop::helpers::unset_player_var(&mut f.world, MENTOR, "Mentor-Penalty-8201");
     bond(&mut f);
     assert!(f.world.mentoring.is_pair(MENTOR, MENTEE));
@@ -505,7 +476,6 @@ fn the_mentor_back_in_time_cancels_the_timer() {
     assert!(f.world.mentoring.removal_timers.is_empty());
     mentoring::handle_remove_buffs(&mut f.world, MENTOR, seq);
     assert!(affected(&f.world, MENTEE, 9233));
-    // Login gives the skills and, with a mentee online, the mentor's buff.
     assert!(knows(&f.world, 9376, MENTOR));
     assert!(affected(&f.world, MENTOR, 9256));
     assert!(has_sm(
@@ -555,8 +525,7 @@ fn an_awakened_player_with_no_mentee_lists_as_a_mentor() {
     );
 }
 
-/// The mentor asks for a page of the waiting list (levels 10 to 60): its page
-/// number, how many wait in all and how many are on the page.
+/// Returns the page number, how many wait in all and how many are on the page.
 fn waiting_list(f: &mut Fixture, page: i32) -> [i32; 3] {
     let fields: [&dyn BodyField; 3] = [&page, &10, &60];
     request(f, MENTOR_CID, exop::REQUEST_MENTEE_WAITING_LIST, &fields);
@@ -579,7 +548,6 @@ fn the_waiting_list_holds_free_unawakened_players_in_range() {
         "the mentee and the other"
     );
 
-    // Page 2 is empty (F107), and a bonded mentee drops off.
     bond(&mut f);
     assert_eq!(waiting_list(&mut f, 2), [1, 1, 0]);
 }
@@ -648,9 +616,6 @@ fn the_mentoring_skills_and_buffs_are_never_saved() {
     );
 }
 
-/// The Mentor Guide's exchange: an awakened player of level 85 gives one
-/// Mentee Certificate for 40 Diplomas. Whoever misses any of the three gets
-/// the refusal page and keeps what they have.
 #[test]
 fn the_mentor_guide_trades_a_certificate_for_diplomas() {
     const GUIDE: i32 = 900_001;
@@ -681,7 +646,6 @@ fn the_mentor_guide_trades_a_certificate_for_diplomas() {
         if certificates > 0 {
             inventory::add_inventory_item(&mut world, MENTOR, CERTIFICATE, certificates);
         }
-        // The guide's first page, then the button on its third.
         first_talk(&mut world, MENTOR, GUIDE);
         drain(&mut rx);
         bypass(&mut world, MENTOR_CID, "Script MentorGuide exchange");

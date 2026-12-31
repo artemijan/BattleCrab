@@ -1,11 +1,3 @@
-//! Oath (464) — port of `dist/game/data/scripts/quests/Q00464_Oath/`: the
-//! Monastery of Silence's monsters rarely drop a Strongbox of Promise, whose
-//! page starts this daily from 82. Sophia names one of eight old friends to
-//! return the book to, each with their own reward. F206: any of the eight
-//! paid out the named one's reward; the port pays only at the one Sophia
-//! named. Round 9: Sophia's buttons are answered only at Sophia; Java
-//! named the friend and swapped the books at any NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use commons::number::ToNumber;
 use commons::util::keys_of;
@@ -13,17 +5,16 @@ use commons::util::keys_of;
 pub const QUEST_NAME: &str = "Q00464_Oath";
 
 const SOPHIA: i32 = 32596;
-/// Cond 2 onward: the friend Sophia names, her page's suffix, and the exp,
-/// SP and adena for the book.
+/// From cond 2 on: (friend, page suffix, exp, SP, adena) for the book.
 const FRIENDS: [(i32, &str, i64, i64, i64); 8] = [
-    (30657, "", 15449, 17696, 42910),    // Seresin
-    (30839, "a", 189_377, 21692, 52599), // Holly
-    (30899, "b", 249_180, 28542, 69210), // Flauen
-    (31350, "c", 249_180, 28542, 69210), // Dominic
-    (30539, "d", 19408, 47062, 169_442), // Chichirin
-    (30297, "e", 24146, 58551, 210_806), // Tobias
-    (31960, "f", 15449, 17696, 42910),   // Buryun
-    (31588, "g", 15449, 17696, 42910),   // Agnes
+    (30657, "", 15449, 17696, 42910),
+    (30839, "a", 189_377, 21692, 52599),
+    (30899, "b", 249_180, 28542, 69210),
+    (31350, "c", 249_180, 28542, 69210),
+    (30539, "d", 19408, 47062, 169_442),
+    (30297, "e", 24146, 58551, 210_806),
+    (31960, "f", 15449, 17696, 42910),
+    (31588, "g", 15449, 17696, 42910),
 ];
 const TALK_NPCS: [i32; 9] = [
     SOPHIA, 30657, 30839, 30899, 31350, 30539, 30297, 31960, 31588,
@@ -32,7 +23,7 @@ const STRONGBOX: i32 = 15537;
 const BOOK: i32 = 15538;
 const BOOK2: i32 = 15539;
 const MIN_LEVEL: i32 = 82;
-/// Each monster and its strongbox chance out of 1000.
+/// (monster, strongbox chance out of 1000).
 const MOBS: [(i32, i32); 12] = [
     (22789, 5),
     (22790, 5),
@@ -49,7 +40,6 @@ const MOBS: [(i32, i32); 12] = [
 ];
 const MOB_IDS: [i32; 12] = keys_of(&MOBS);
 
-/// The friend named at this cond.
 fn friend(cond: i32) -> Option<&'static (i32, &'static str, i64, i64, i64)> {
     usize::try_from(cond - 2).ok().and_then(|i| FRIENDS.get(i))
 }

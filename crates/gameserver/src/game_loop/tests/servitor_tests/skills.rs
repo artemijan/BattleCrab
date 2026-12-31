@@ -1,11 +1,5 @@
-//! Skills around a summon: targeting one, buffing it and keeping those buffs
-//! across a relog, sharing the owner's buffs, the action buttons a servitor
-//! casts from, NPC reuse, fear, and the community-board pet buffer.
-
 use super::*;
 
-/// `targethandlers/Summon.java` through a whole cast: Servitor Heal reaches
-/// the caster's own servitor whatever is selected, and never the caster.
 #[test]
 fn a_summon_target_skill_reaches_the_servitor() {
     let (mut world, _db, _l) = servitor_world();
@@ -34,14 +28,11 @@ fn a_summon_target_skill_reaches_the_servitor() {
     handle_request_magic_skill_use(&mut world, CID, &magic_skill_use_body(1127, false));
     advance_ticks(&mut world, 30);
 
-    // Regeneration may add a little to either player; the heal is worth 100.
     assert!(hp(&world, servitor) > 50.0, "the servitor was healed");
     assert!(hp(&world, OWNER) < 50.0, "not the caster");
     assert!(hp(&world, OWNER + 1) < 50.0, "nor the selected player");
 }
 
-/// Target resolution picks the caster's own servitor without needing it
-/// selected — Java's handler ignores the current target entirely.
 #[test]
 fn summon_targeting_finds_the_casters_own_servitor() {
     let (mut world, _db, _l) = servitor_world();
@@ -68,9 +59,6 @@ fn summon_targeting_finds_the_casters_own_servitor() {
     }
 }
 
-/// A stat buff moves the servitor's numbers, and the owner is told:
-/// `PetInfo` (0xB2) carries the summon's speeds. Without it Servitor Haste and
-/// Wind Walk look like no-ops.
 #[test]
 fn a_stat_buff_on_a_servitor_changes_its_stats_and_its_pet_info() {
     let (mut world, _db, _l) = servitor_world();
@@ -88,16 +76,10 @@ fn a_stat_buff_on_a_servitor_changes_its_stats_and_its_pet_info() {
     assert!(has_opcode(&drain(&mut rx), 0xB2), "the owner was told");
 }
 
-/// NPC skill cooldowns must actually apply: recorded, and then **blocking** the
-/// re-cast. `set_skill_reuse` writes through `if let Some(Reuses)` — a **silent
-/// no-op** when the component is absent — and the check in `npc_cast` treats
-/// absence as "ready", so an NPC never given the component would re-cast as
-/// fast as its AI loop allows.
 #[test]
 fn an_npc_skill_on_cooldown_cannot_be_recast() {
     let (mut world, _db, _l) = servitor_world();
     add_test_npc(&mut world, FOE, PANTHER + 1, "Monster", 20, 60, 0, 0);
-    // Enough MP that the cooldown is the only thing that can refuse it.
     {
         let v = world.vitals_mut(FOE);
         v.max_mp = 1000;
@@ -120,22 +102,19 @@ fn an_npc_skill_on_cooldown_cannot_be_recast() {
         "refused while on cooldown"
     );
 
-    world.tick += 10_000 / 100 + 1; // past the 10 s reuse
+    world.tick += 10_000 / 100 + 1;
     assert!(
         crate::game_loop::npc::cast::check_use_conditions_for_test(&world, FOE, &skill),
         "ready again once it expires"
     );
 }
 
-/// A skill the player no longer knows (a subclass change between sessions)
-/// restores nothing, and the row is consumed so it is not retried every login.
 #[test]
 fn an_unlearned_summon_skill_restores_nothing_and_is_not_retried() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
     on_owner_leave_world(&mut world, OWNER);
-    // The owner never had the skill in their book.
 
     crate::game_loop::servitor::restore_servitor_on_login(&mut world, OWNER);
     assert!(first_servitor(&world, OWNER).is_none(), "nothing restored");
@@ -148,9 +127,6 @@ fn an_unlearned_summon_skill_restores_nothing_and_is_not_retried() {
     );
 }
 
-/// A Summoner's investment in buffing their servitor survives a relog — Java
-/// keeps `character_summon_skills_save` for exactly this. Slice 27 brought the
-/// servitor back but dropped everything cast on it.
 #[test]
 fn a_servitors_buffs_survive_a_relog() {
     let (mut world, _db, _l) = servitor_world();
@@ -166,8 +142,6 @@ fn a_servitors_buffs_survive_a_relog() {
     let buffed_speed = world.comp::<Speeds>(servitor).run_spd;
 
     on_owner_leave_world(&mut world, OWNER);
-    // `storeEffect(true)` at the logout unsummon, keyed by the owner's class
-    // index and the summoning skill.
     let saved = world
         .comp::<model::components::summons::StoredSummonEffects>(OWNER)
         .0
@@ -187,17 +161,12 @@ fn a_servitors_buffs_survive_a_relog() {
     );
 }
 
-/// The owner orders their servitor to cast `skill_id`, and the cast lands.
 fn servitor_casts(world: &mut World, skill_id: i32) {
     let servitor = first_servitor(world, OWNER).unwrap();
     crate::game_loop::servitor::use_servitor_skill(world, OWNER, servitor, skill_id, false, false);
     advance_ticks(world, 40);
 }
 
-/// The owner presses one of the summon's action-bar buttons and the
-/// **servitor** casts it, but only a skill it has: `ActionData.xml` binds
-/// buttons for every summon in the game, and casting any of them would let a
-/// summon borrow another's abilities.
 #[test]
 fn a_servitor_casts_only_the_skills_it_has() {
     const SKILL: i32 = 4079;
@@ -226,14 +195,6 @@ fn a_servitor_casts_only_the_skills_it_has() {
     }
 }
 
-/// `OWNER_PET` aims at the **owner**, whatever they have selected.
-///
-/// Java writes this out by hand ahead of target resolution (`Summon.useMagic`:
-/// `if (targetType == OWNER_PET) target = _owner`). The port collapsed the type
-/// into `TargetType::Other`, which took the owner's *current selection*
-/// instead — so Master Recharge (4025), the skill every Baby Kookaburra
-/// carries, recharged whatever mob its owner had clicked, and refused with
-/// "invalid target" when they had clicked nothing.
 #[test]
 fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
     const SKILL: i32 = 4025;
@@ -253,8 +214,6 @@ fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
     });
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
 
-    // The owner is short on MP and — the part that used to break it — has
-    // something else entirely selected.
     world.vitals_mut(OWNER).cur_mp = 1.0;
     let before = world.vitals(OWNER).cur_mp;
     world
@@ -269,9 +228,6 @@ fn an_owner_pet_skill_targets_the_owner_not_their_selection() {
     );
 }
 
-/// `ActionData.xml`'s `handler`/`option` pair binds an action button to a
-/// servitor's skill or to a pet's, never to both; the skill leads back to its
-/// button (`getSkillActionId`), `-1` for one no button casts.
 #[test]
 fn an_action_row_binds_the_skill_its_handler_names() {
     let rows = r#"<list>
@@ -294,8 +250,6 @@ fn an_action_row_binds_the_skill_its_handler_names() {
     assert_eq!(buttons, [70, 71, -1]);
 }
 
-/// **A servitor can be feared** (Java `Fear.canStart`'s `isSummon()` leg) even
-/// though its NPC type isn't Attackable; a plain non-attackable NPC is not.
 #[test]
 fn a_servitor_can_be_feared() {
     use data::model::components::space::{Movement, Position};
@@ -303,27 +257,22 @@ fn a_servitor_can_be_feared() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 100, 200);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).expect("summoned");
-    // Put the servitor east of the owner so the fear shove has a clear bearing.
     if let Some(p) = world.objects.get_component_mut::<Position>(&servitor) {
         p.x = 500;
     }
-    // A non-summon, non-attackable NPC (Folk) as the control.
     add_test_npc(&mut world, 8888, 15000, "Folk", 20, 900, 0, 0);
 
-    // A Fear-only skill (built off the synthetic Might template).
     let mut fear = world.data.skill_data.get(1068, 1).unwrap().clone();
     fear.id = 9600;
     fear.effects = vec![SkillEffect::Fear { ticks: 5 }];
     world.data.skill_data.insert_for_test(fear.clone());
 
-    // The servitor is shoved (fear ran → a Movement order was set).
     effects::apply_skill_effects(&mut world, OWNER, servitor, &fear);
     assert!(
         world.objects.get_component::<Movement>(&servitor).is_some(),
         "the servitor is feared and shoved"
     );
 
-    // The plain non-attackable NPC is not feared.
     effects::apply_skill_effects(&mut world, OWNER, 8888, &fear);
     assert!(
         world.objects.get_component::<Movement>(&8888).is_none(),
@@ -331,8 +280,6 @@ fn a_servitor_can_be_feared() {
     );
 }
 
-/// A buff the owner receives is re-applied to their servitor by
-/// `Skill.applyEffects`' sharing branch. Every clause below is Java's.
 const SHARED_BUFF: i32 = 9501;
 
 const PRIVATE_BUFF: i32 = 9502;
@@ -348,7 +295,6 @@ fn sharing_skill(id: i32, shared: bool, is_debuff: bool) -> Skill {
         abnormal_type: format!("SHARE_{id}"),
         shared_with_summon: shared,
         is_debuff,
-        // A stat pump so the buff is a real continuous entry, not a bare flag.
         effects: vec![SkillEffect::StatModifier(stat_modifier(
             Stat::PhysicalAttack,
             model::stats::StatModifierType::Per,
@@ -373,9 +319,6 @@ fn sharing_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// Buffing yourself also buffs your servitor. Not a skill with
-/// `<isSharedWithSummon>false`, nor a debuff (Java's `!_isDebuff`: sharing is
-/// a favour), and never back from the servitor to the owner.
 #[test]
 fn a_shared_buff_on_the_owner_reaches_their_servitor() {
     for (label, skill, on_owner, owner_has, servitor_has) in [
@@ -400,10 +343,6 @@ fn a_shared_buff_on_the_owner_reaches_their_servitor() {
     }
 }
 
-/// "Support for buff sharing feature including healing herbs": a recovery
-/// herb is instant, not a buff, and its heal still reaches the servitor —
-/// `applyEffects(effector, s, _isRecoveryHerb, 0)` runs the instant part for
-/// it alone.
 #[test]
 fn a_recovery_herb_heals_the_servitor_too() {
     let (mut world, _db, _l) = sharing_world();
@@ -425,9 +364,6 @@ fn a_recovery_herb_heals_the_servitor_too() {
     assert!(hp(&world) > 1.0, "the herb's heal reached the servitor");
 }
 
-/// **A pet is not a servitor.** Java shares through `getServitors()`, and `_pet`
-/// is a separate field, so a wolf receives nothing. Easy to get wrong here
-/// because this port hangs `ServitorOf` on pets too.
 #[test]
 fn a_pet_does_not_receive_shared_buffs() {
     let (mut world, _db, _l) = sharing_world();
@@ -443,8 +379,6 @@ fn a_pet_does_not_receive_shared_buffs() {
     );
 }
 
-/// `SUMMON_EXCEPT_MASTER` — the owner's servitor, never the owner, whether the
-/// cast is aimed at the owner or at the servitor itself.
 #[test]
 fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
     use crate::game_loop::skills::affect::targets_affected;
@@ -482,9 +416,6 @@ fn summon_except_master_scope_reaches_the_servitor_and_not_the_owner() {
     );
 }
 
-/// While the owner holds a `ServitorShare` its servitors add that fraction of
-/// the owner's P. Atk; the owner's own stats don't move, and the share goes
-/// with the buff.
 #[test]
 fn servitor_share_lends_the_owners_stats_to_the_servitor() {
     use data::model::stats::Stat;
@@ -523,8 +454,6 @@ fn servitor_share_lends_the_owners_stats_to_the_servitor() {
         "lent {lent} of the owner's {owner_before}"
     );
 
-    // `PlayerStat.onRecalculateStats`: the owner's next recompute carries
-    // the servitor along.
     let might = data::model::skill::Skill {
         id: 99_200,
         level: 1,

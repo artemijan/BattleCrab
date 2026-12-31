@@ -1,7 +1,3 @@
-//! Defeat the Elrokian Raiders! (688) — `quests/Q00688_DefeatTheElrokianRaiders`.
-//! Dinn (32105, level 75+) pays for Dinosaur Fang Necklaces dropped by Elroki
-//! (22214) on the Primeval Isle: 3000 adena each on turn-in, or a `donation`
-//! that trades 100 for a 50/50 450000-or-150000 jackpot. Repeatable.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -68,8 +64,6 @@ impl QuestScript for Q00688DefeatTheElrokianRaiders {
         match event {
             "32105-02.htm" | "32105-10.html" => Some(event.to_string()),
             "32105-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;
@@ -116,12 +110,9 @@ impl QuestScript for Q00688DefeatTheElrokianRaiders {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)`.
         if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }
-        // A plain `getRandom(1000) < DROP_RATE`, then `rewardItems` scales the
-        // amount by the reward rate.
         if ctx.roll(1000) < DROP_RATE {
             ctx.reward_items(DINOSAUR_FANG_NECKLACE, 1);
             ctx.play_sound(quest_sounds::ITEMGET);

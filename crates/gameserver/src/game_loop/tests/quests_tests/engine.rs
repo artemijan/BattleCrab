@@ -1,12 +1,7 @@
-//! The quest engine itself — timers, abort, the journal, kill credit — plus
-//! the client requests that sit alongside it.
-
 use super::*;
 use data::model::fort::Fort;
 use std::collections::HashMap;
 
-/// `RequestShowMiniMap` (0x6C): empty body, answered with `ShowMiniMap` —
-/// map id 0 (base world map) plus the Seven Signs state byte.
 #[test]
 fn request_show_mini_map_opens_world_map() {
     let (mut world, ..) = cast_test_world();
@@ -25,15 +20,6 @@ fn request_show_mini_map_opens_world_map() {
     assert_eq!(pkt.len(), 6);
 }
 
-/// The world map's data requests: `RequestAllCastleInfo` (0xD0:0x39) and
-/// `RequestAllFortressInfo` (0xD0:0x3A) are answered.
-///
-/// The castle count is the **server's castle list**, as Java's
-/// `CastleManager.getCastles()` is — not a fixed 9 — so the fixture seeds the
-/// nine this dist ships. The fort list really is static: fort sieges are out
-/// of scope, so all 21 are permanently unowned.
-/// `castle_info_overlay_carries_owner_tax_and_siege` covers the per-castle
-/// fields; this test covers the request plumbing.
 #[test]
 fn map_castle_and_fortress_info_requests_answered() {
     let (mut world, ..) = cast_test_world();
@@ -72,13 +58,10 @@ fn map_castle_and_fortress_info_requests_answered() {
     );
 }
 
-/// `RequestSkillList` (0x50): empty body, re-sends the `SkillList` packet
-/// (`player.sendSkillList()`) — the client asks for this when it opens the
-/// skills panel.
 #[test]
 fn request_skill_list_resends_skill_list() {
     let (mut world, ..) = cast_test_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0); // 4 known skills
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     drain(&mut a_rx);
 
     on_packet(&mut world, 1, &[cop::REQUEST_SKILL_LIST]);
@@ -91,9 +74,6 @@ fn request_skill_list_resends_skill_list() {
     );
 }
 
-/// `RequestStopMove` (`player.stopMove(getLocation())`): the in-flight move
-/// and any pending path request are dropped, and `StopMove` is broadcast to
-/// the mover (Player `broadcastPacket` includes self) at the current spot.
 #[test]
 fn request_stop_move_clears_movement_and_pending_path() {
     use data::model::components::space::PathWait;
@@ -102,7 +82,6 @@ fn request_stop_move_clears_movement_and_pending_path() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 5001, 700, 800, 0);
 
-    // Simulate an in-flight move plus a still-outstanding path request.
     world.objects.add_components(
         &5001,
         Movement(MoveData {
@@ -138,13 +117,9 @@ fn request_stop_move_clears_movement_and_pending_path() {
     );
 }
 
-/// `ExSendSelectedQuestZoneID` stores the selected zone id on the player
-/// (default -1, none), and a gatekeeper's list then starts with the
-/// destination in that zone, under the quest icon.
 #[test]
 fn ex_send_selected_quest_zone_id_sets_field() {
     let (mut world, mut rx) = teleporter_world(0);
-    // Quest zones only come from the file, so the list is loaded from one.
     let teleporters = with_datapack_file(
         "data/teleporters",
         r#"<list><npc id="30001"><teleport type="NORMAL">
@@ -155,7 +130,6 @@ fn ex_send_selected_quest_zone_id_sets_field() {
     );
     world.data.teleporters = teleporters.into();
 
-    // `(icon, index in the list)` of each button, top to bottom.
     let mut buttons = |world: &mut World| -> Vec<(String, String)> {
         drain(&mut rx);
         bypass(world, 1, &format!("npc_{NPC_OID}_showTeleports"));
@@ -182,8 +156,6 @@ fn ex_send_selected_quest_zone_id_sets_field() {
     );
 }
 
-/// The quest UI's Abandon button (`RequestQuestAbort` 0x63): repeatable
-/// exit without the finish sound — state forgotten, quest items destroyed.
 #[test]
 fn quest_abort_wipes_state_and_items() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -193,7 +165,6 @@ fn quest_abort_wipes_state_and_items() {
 
     talk(&mut world, NPC_OID, "Q00623_TheFinestFood");
     event(&mut world, NPC_OID, "Q00623_TheFinestFood", "31521-03.htm");
-    // Buffalo Meat, one of the quest's three ingredients.
     inventory::add_inventory_item(&mut world, 3001, 7200, 5).unwrap();
     drain(&mut rx);
     drain_db(&mut db_rx);
@@ -218,12 +189,8 @@ fn quest_abort_wipes_state_and_items() {
         !sound_names(&pkts).contains(&"ItemSound.quest_finish".to_string()),
         "no finish sound on abort"
     );
-    // Memory-first: the quest is forgotten in the Quests component (asserted
-    // above); the flush reconcile drops its rows — no per-action DB write.
 }
 
-/// `TeleportWithCharm`: the bare `Quest` click consumes the token and
-/// teleports; without a token it shows the "come back with one" page.
 #[test]
 fn teleport_with_charm_consumes_token() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -232,7 +199,6 @@ fn teleport_with_charm_consumes_token() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain_db(&mut db_rx);
 
-    // No token: the explain page.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script"));
     let html = served_html(&mut rx).expect("no-token page");
     assert!(
@@ -240,7 +206,6 @@ fn teleport_with_charm_consumes_token() {
         "got: {html}"
     );
 
-    // With a token: teleport + consumption.
     inventory::add_inventory_item(&mut world, 3001, 1659, 1);
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Script"));
     assert_eq!(item_count(&world, 3001, 1659), 0, "token consumed");
@@ -257,14 +222,6 @@ fn teleport_with_charm_consumes_token() {
     );
 }
 
-/// `TeleportToRaceTrack`: a gatekeeper's free "Monster Race Track" button
-/// (`Script TeleportToRaceTrack TELEPORT`, round 9: the event, as every dist
-/// html sends it, in any case, Java's `equalsIgnoreCase`) sends the player to
-/// the arena and records the origin in `MONSTER_RETURN`; the name alone is a
-/// talk, which the script does not answer. The Race Manager reads the origin
-/// back and returns them, clearing the variable; with none stored he falls
-/// back to Trisha (Dion), Java's `TELEPORTER_LOCATIONS.get(30059)` branch.
-/// (Destination z is lifted by 5 by `teleToLocation`, as in the charm test.)
 #[test]
 fn the_race_track_and_back() {
     const TRACK: (i32, i32, i32) = (12661, 181_687, -3535);
@@ -276,7 +233,6 @@ fn the_race_track_and_back() {
     };
     for button in ["TELEPORT", "teleport"] {
         let (mut world, _db_rx, _link_rx) = quest_test_world();
-        // Trisha (Dion gatekeeper) and the Race Manager at the arena.
         let (trisha, manager) = (NPC_OID, NPC_OID + 1);
         add_test_npc(&mut world, trisha, 30059, "Teleporter", 70, 100, 0, 0);
         let (x, y, z) = (12661, 181_687, -3540);
@@ -287,7 +243,6 @@ fn the_race_track_and_back() {
         talk(&mut world, trisha, SCRIPT);
         assert_eq!(at(&world, 3001), (0, 0, 0), "a talk does not teleport");
 
-        // Outbound: the gatekeeper's button.
         event(&mut world, trisha, SCRIPT, button);
         assert_eq!(at(&world, 3001), TRACK, "{button}: at the race track");
         assert_eq!(origin(&world), 30059, "origin gatekeeper remembered");
@@ -296,7 +251,6 @@ fn the_race_track_and_back() {
             "TeleportToLocation sent"
         );
 
-        // Inbound: the manager sends them back to Trisha's town.
         world.player_mut(3001).teleporting = false;
         event(&mut world, manager, SCRIPT, button);
         assert_eq!(at(&world, 3001), DION, "returned to Dion");
@@ -304,22 +258,16 @@ fn the_race_track_and_back() {
     }
 
     let (mut world, _db_rx, _link_rx) = quest_test_world();
-    // Within interaction range of the player: the bypass is distance-gated.
     add_test_npc(&mut world, NPC_OID, 30995, "RaceManager", 70, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     event(&mut world, NPC_OID, SCRIPT, "TELEPORT");
     assert_eq!(at(&world, 3001), DION, "default return is Dion");
 }
 
-/// Boats (G24.5) — the milestone gate: board a docked ferry, ride it to the far
-/// harbor, and step off.
 #[test]
 fn ferry_ride_board_travel_disembark() {
     use data::model::boat::{InVehicle, RouteDef, VehiclePathPoint};
 
-    // A there-and-back route with docks at both ends; the ferry spawns docked
-    // at the last waypoint (dock A, 1000,1000). Docks carry no schedule, so
-    // the dwell is the silent default.
     let wp = |x: i32, dock: bool| VehiclePathPoint {
         x,
         y: 1000,
@@ -332,10 +280,10 @@ fn ferry_ride_board_travel_disembark() {
     };
     let ride_route = RouteDef {
         waypoints: vec![
-            wp(1400, false), // mid
-            wp(1800, true),  // dock B
-            wp(1400, false), // mid
-            wp(1000, true),  // dock A (start)
+            wp(1400, false),
+            wp(1800, true),
+            wp(1400, false),
+            wp(1000, true),
         ],
         schedules: vec![],
     };
@@ -343,14 +291,13 @@ fn ferry_ride_board_travel_disembark() {
     let (mut world, _db, _l) = quest_test_world();
     let route = world.boat_routes.register(ride_route);
     let boat = crate::game_loop::space::boats::spawn_boat(&mut world, route, 0);
-    let _rx = ingame_player(&mut world, 1, 3001, 1000, 1000, -3600); // standing on dock A
+    let _rx = ingame_player(&mut world, 1, 3001, 1000, 1000, -3600);
 
     let ppos = |w: &World| -> (i32, i32) {
         let p = w.position(3001);
         (p.x, p.y)
     };
 
-    // Board the anchored ferry.
     crate::game_loop::space::boats::board(&mut world, 3001, boat, (0, 0, 0));
     assert!(
         world
@@ -361,13 +308,10 @@ fn ferry_ride_board_travel_disembark() {
     );
     assert_eq!(ppos(&world), (1000, 1000), "snapped to the boat");
 
-    // Weigh anchor (skip the dwell) and sail to dock B (two 400-unit legs at
-    // speed 200 ≈ 40 ticks).
     crate::game_loop::space::boats::depart(&mut world, boat);
     advance_ticks(&mut world, 45);
     assert_eq!(ppos(&world), (1800, 1000), "the passenger rode to dock B");
 
-    // Step off onto the far dock.
     crate::game_loop::space::boats::disembark(&mut world, 3001, boat, (1810, 1000, -3600));
     assert!(
         world.objects.get_component::<InVehicle>(&3001).is_none(),
@@ -376,7 +320,6 @@ fn ferry_ride_board_travel_disembark() {
     assert_eq!(ppos(&world), (1810, 1000), "stepped onto the far dock");
 }
 
-/// `RequestQuestList` (0x62, G33): opening the quest journal resends `QuestList`.
 #[test]
 fn request_quest_list_resends_the_journal() {
     const QUEST_LIST_OPCODE: u8 = 0x86;
@@ -397,13 +340,6 @@ fn request_quest_list_resends_the_journal() {
     );
 }
 
-/// `getRandomPartyMember`: the kill credit can land on a party mate — a
-/// killer who never took the quest still feeds a started cond-1 member in
-/// range, and a member parked across the map gets nothing.
-///
-/// No shipped script left in the port calls the helper, so a synthetic one
-/// does what Interlude's Q303 did: a 40% arrowhead per kill, credited to the
-/// pick.
 #[test]
 fn quest_kill_credit_reaches_a_party_member() {
     use crate::game_loop::npc;
@@ -455,12 +391,11 @@ fn quest_kill_credit_reaches_a_party_member() {
     add_quest_items(&mut world, &[(963, "Orcish Arrowhead", true)]);
     register_npc(&mut world, 20361, "Monster", 11);
     add_test_npc(&mut world, NPC_OID, 30029, "Folk", 5, 100, 0, 0);
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // the killer, questless
-    let _rx2 = ingame_player(&mut world, 2, 3005, 40, 0, 0); // the collector
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
+    let _rx2 = ingame_player(&mut world, 2, 3005, 40, 0, 0);
     drain_db(&mut db_rx);
     drain(&mut rx);
 
-    // The collector accepts the quest.
     bypass(
         &mut world,
         2,
@@ -470,8 +405,6 @@ fn quest_kill_credit_reaches_a_party_member() {
 
     make_party(&mut world, &[3001, 3005], LootRule::FindersKeepers);
 
-    // The questless killer fells the marksman: the pick (roll 0 over one
-    // candidate) and the 40% drop roll both forced.
     let mob = NPC_OID + 40;
     add_test_npc(&mut world, mob, 20361, "Monster", 11, 30, 0, 0);
     world.force_rolls([0, 0]);
@@ -483,7 +416,6 @@ fn quest_kill_credit_reaches_a_party_member() {
     );
     assert_eq!(item_count(&world, 3001, 963), 0, "not on the killer");
 
-    // Across the map (past AltPartyRange 1500), the mate collects nothing.
     set_position(&mut world, 3005, (99_999, 0, 0));
     add_test_npc(&mut world, mob + 1, 20361, "Monster", 11, 30, 0, 0);
     world.force_rolls([0, 0]);

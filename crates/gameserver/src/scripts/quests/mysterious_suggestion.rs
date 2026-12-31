@@ -1,17 +1,3 @@
-//! The Butler's two suggestions: Mysterious Suggestion - 1 (10748) and
-//! Mysterious Suggestion - 2 (10749), ports of
-//! `dist/game/data/scripts/quests/Q1074N_MysteriousSuggestionN/`.
-//!
-//! Each wants a number of fights in the Ceremony of Chaos, a tournament
-//! remnant a fight, for fame and two mysterious relics, daily, from 85 in a
-//! clan of level 3. They differ in the remnant, the number of fights and
-//! the fame.
-//!
-//! The pages are named `grankain_lumiere_q<quest id>_<page>`.
-//!
-//! Each quest file holds its `MysteriousSuggestion` as `QUEST`; the logic
-//! is here once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 
 const BUTLER: i32 = 33685;
@@ -20,15 +6,12 @@ const MYSTERIOUS_SHADOW: i32 = 34903;
 const MIN_LEVEL: i32 = 85;
 const CLAN_LEVEL: i32 = 3;
 
-/// What one suggestion differs from the other in.
 pub(in crate::scripts) struct MysteriousSuggestion {
     /// The quest id; it is also in the name of every page.
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The remnant a fight in the Ceremony of Chaos gives.
     pub tournament_remnants: i32,
-    /// How many fights, and so remnants, the Butler wants.
     pub fights: i64,
     pub fame: i32,
 }

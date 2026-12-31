@@ -1,10 +1,3 @@
-//! Giant Of The Restoration Room (924) — port of
-//! `dist/game/data/scripts/quests/Q00924_GiantOfTheRestorationRoom/`: The
-//! giants of the restoration room for Shumadriba: 100 to 300 of them, more for
-//! those the Giant Trackers trust, daily, from 100. F176 on the start button.
-//! F237: the larger missions could be taken by a forged button, or changed for
-//! another once under way.
-
 use crate::game_loop::quests::tables::StartRule;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{

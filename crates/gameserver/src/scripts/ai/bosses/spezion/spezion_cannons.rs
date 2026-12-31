@@ -1,12 +1,3 @@
-//! The cannons before Spezion's Headstone — port of
-//! `dist/game/data/scripts/ai/bosses/Spezion/Cannon/Cannon.java` and
-//! `PresentSpezion.java`.
-//!
-//! A Giant Cannonball, which the prison's phantoms and escorts drop one time
-//! in ten, makes a cannon cast its light. The phantoms near the light turn
-//! into escorts for twenty seconds; one slain in that time leaves the memory
-//! fragments that open the Prison of Darkness.
-
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -16,14 +7,12 @@ const CANNON_BLAST: (i32, i32) = (14175, 1);
 const CANNONBALL: i32 = 17611;
 const MEMORY_FRAGMENT: i32 = 17612;
 const FRIGHTENING_MEMORY_FRAGMENT: i32 = 17613;
-/// The phantoms and the escorts the light makes of them.
 const PHANTOMS: [i32; 3] = [22965, 22966, 22967];
 const PHANTOM_TO_ESCORT: i32 = 14;
 
 const RECHARGED: &str = "CANNON_RECHARGE";
 const LIGHT_CHECK: &str = "LIGHT_CHECK";
 const COUNTDOWN: &str = "COUTDOWN";
-/// The seconds an escort the light made has left.
 const SECONDS: &str = "COUNTDOWN_TIME";
 
 pub struct Cannon;
@@ -35,7 +24,6 @@ fn set_title(ctx: &mut QuestCtx, npc: i32, title: String) {
 
 impl QuestScript for Cannon {
     fn id(&self) -> i32 {
-        // An AI, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -169,12 +157,10 @@ impl QuestScript for Cannon {
     }
 }
 
-/// Spezion as he is seen from the Headstone.
 pub struct PresentSpezion;
 
 impl QuestScript for PresentSpezion {
     fn id(&self) -> i32 {
-        // An AI, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

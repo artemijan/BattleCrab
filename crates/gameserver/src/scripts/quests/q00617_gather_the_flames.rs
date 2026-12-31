@@ -1,17 +1,3 @@
-//! Gather the Flames (617) — `quests/Q00617_GatherTheFlames`. Hilda (31271) and
-//! Vulcan (31539) send level-74+ players into the Fields of Massacre / Forge of
-//! the Gods for Torches (1–2 per kill, per-mob odds). 1000 Torches buy one
-//! *random* S-grade weapon recipe from Vulcan; 1200 Torches buy a *chosen* one
-//! from Rooney (32049). Repeatable.
-//!
-//! F67: Java runs `31539-04.html`, `31539-06.html` and `32049-02.html`
-//! through Vulcan's payout (1000 torches for a random recipe). So Vulcan's
-//! "I don't want to trade" and "I want to continue collecting" (both
-//! `31539-06`) pay out, or answer the no-quest page under 1000 torches, and
-//! Rooney's "Receive reward again" (`32049-02`) sells 1000 torches at random
-//! instead of reopening his 1200-torch list. Here `31539-06` is its page, and
-//! `31539-04` / `32049-02` answer as talking to Vulcan / Rooney does. Only
-//! "Let's trade" (`31539-07`) pays.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -25,7 +11,7 @@ const KILL_NPCS: [i32; 16] = [
     22647, 22648, 22649,
 ];
 
-/// `MOBS`: per-mob threshold /1000 for dropping 2 torches instead of 1.
+/// Chance out of 1000, per monster, of 2 torches instead of 1.
 #[expect(clippy::match_same_arms, reason = "one row per monster")]
 fn torch2_threshold(npc_id: i32) -> Option<i32> {
     let v = match npc_id {
@@ -134,8 +120,6 @@ impl QuestScript for Q00617GatherTheFlames {
         }
         match event {
             "31539-03.htm" | "31271-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < 74 {
                         return None;
@@ -173,7 +157,6 @@ impl QuestScript for Q00617GatherTheFlames {
                 ctx.exit_quest(true, true);
                 Some(event.to_string())
             }
-            // Rooney's chosen-recipe buttons: 1200 torches for one named recipe.
             "6883" | "6885" | "7580" | "6891" | "6893" | "6895" | "6897" | "6899" | "6887"
             | "6881" => {
                 if ctx.quest_items_count(TORCH) < 1200 || !ctx.is_started() {
@@ -193,14 +176,13 @@ impl QuestScript for Q00617GatherTheFlames {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)`.
         if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }
         let Some(threshold) = torch2_threshold(ctx.npc_id) else {
             return;
         };
-        // Plain `giveItems` (not rate-multiplied).
+        // This count is not multiplied by the drop rates.
         let count = if ctx.roll(1000) < threshold { 2 } else { 1 };
         ctx.give_items(TORCH, count);
         ctx.play_sound(quest_sounds::ITEMGET);

@@ -1,7 +1,3 @@
-//! Handy's Block Checker's Entrance Managers (32521–32524) — the first talk of
-//! `ai/areas/FantasyIsle/HandysBlockCheckerEvent`, which registers the player
-//! for that arena. The rest is `game_loop::events::block_checker`.
-
 use crate::game_loop::events::block_checker;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -39,8 +35,6 @@ impl QuestScript for HandysBlockChecker {
     }
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        // `EnableBlockCheckerEvent=false`: Java never loads the script, so the
-        // managers show their own chat window (`Npc.showChatWindow`).
         if !ctx.world.cfg.general.enable_block_checker_event {
             ctx.show_npc_chat_window();
             return None;

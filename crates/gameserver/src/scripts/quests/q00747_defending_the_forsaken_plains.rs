@@ -1,15 +1,3 @@
-//! Defending the Forsaken Plains (747) — port of
-//! `dist/game/data/scripts/quests/Q00747_DefendingTheForsakenPlains/`, a
-//! repeatable main-class hunt at 56–60: Paterson sends the player to
-//! Eblune, two hundred marks from the plains and two hundred from the
-//! plateau.
-//!
-//! F172 (as in 744): Paterson's start button and Eblune's go-ahead button
-//! return no page, so the dialog closes without a word; the port shows the
-//! pages they name. F176: the start button checks nothing; the port checks
-//! Paterson's offer. Round 22: Eblune's and Paterson's buttons answer at
-//! their own NPC.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, MainClass},
     StartRule,
@@ -43,7 +31,6 @@ const PAULINAS_EQUIPMENT_SET_A: i32 = 46851;
 const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 60;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "petterzan_q0747_02.htm"),
     (MainClass, "petterzan_q0747_03.htm"),
@@ -90,8 +77,6 @@ impl QuestScript for Q00747DefendingTheForsakenPlains {
                 }
                 ctx.start_quest();
             }
-            // J, fixed: Java acts on whichever NPC was last talked to; this button
-            // answers at its own NPC only.
             "evluena_q0747_03.htm" if ctx.npc_id == EBLUNE && ctx.is_cond(1) => {
                 ctx.set_cond(2, false);
             }

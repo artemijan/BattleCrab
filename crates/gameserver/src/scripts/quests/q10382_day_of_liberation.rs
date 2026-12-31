@@ -1,8 +1,3 @@
-//! Day of Liberation (10382) — port of
-//! `dist/game/data/scripts/quests/Q10382_DayOfLiberation/`: the common Tauti
-//! for Sizrak. F176 on the start button. F226: it paid at any step, and one
-//! player of the whole channel was told of Tauti's death.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -20,7 +15,6 @@ const TAUTI: i32 = 29236;
 const TAUTIS_BRACELET: i32 = 35293;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "sofa_sizraku_q10382_04.html"),
     (
@@ -29,7 +23,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "sofa_sizraku_q10382_01.htm"),
     (ANY, At(1), "sofa_sizraku_q10382_07.html"),

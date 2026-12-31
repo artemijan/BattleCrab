@@ -1,11 +1,5 @@
-//! The Four Sepulchers wave-spawn table —
-//! `data/scripts/ai/areas/ImperialTomb/FourSepulchers/FourSepulchers.xml`
-//! (the datapack file the Java script's own `IXmlReader` loads): one row per
-//! monster, keyed by sepulcher (1–4) and wave (1–7).
-
 use crate::xml;
 
-/// One `<spawn>` row.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct FsSpawn {
     pub sepulcher: i32,

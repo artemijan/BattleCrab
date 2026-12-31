@@ -1,7 +1,3 @@
-//! Orbis' Witch (10317) — port of
-//! `dist/game/data/scripts/quests/Q10317_OrbisWitch/`: Opera sends the player
-//! to Lydia in the Orbis Temple. F217.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     Button,
@@ -20,13 +16,11 @@ const OPERA: i32 = 32946;
 const LYDIA: i32 = 32892;
 const MIN_LEVEL: i32 = 95;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32946-09.html"),
     (Finished(MEMORY_OF_THE_PAST), "32946-09.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32946-02.html", Show),
     ("32946-03.html", Show),
@@ -39,7 +33,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (OPERA, Created, "32946-01.htm"),
     (OPERA, Started, "32946-07.html"),

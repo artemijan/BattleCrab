@@ -1,19 +1,10 @@
-//! Letters from the Queen: Forest of the Dead (10792) — port of
-//! `dist/game/data/scripts/quests/Q10792_LettersFromTheQueenForestOfTheDead/`,
-//! the Ertheia `LetterQuest` for mages at 65–69: Navari's letter sends the
-//! player to Innocentin in Rune, who sends them on to Hatuba in the Forest of
-//! the Dead. Fighters get 10789. F194: a wrong-step button showed its page
-//! without doing anything; the port shows nothing, as 10789 does.
-
 use crate::scripts::letters_from_the_queen::{Answers, QueenLetter};
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10792_LettersFromTheQueenForestOfTheDead";
 
-// NPCs
 const INNOCENTIN: i32 = 31328;
 const HATUBA: i32 = 33849;
-// Items
 const SOE_RUNE: i32 = 39582;
 const SOE_FOREST_OF_DEAD: i32 = 39583;
 

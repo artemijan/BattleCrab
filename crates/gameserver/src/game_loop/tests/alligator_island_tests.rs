@@ -1,6 +1,3 @@
-//! Levels 40–45 on Alligator Island: Kekropus' Letter (10390), Eli's and
-//! Iason's quests (10391, 10392), Enron's two leather hunts (10460, 744).
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, ti_world};
 
@@ -22,9 +19,6 @@ const FLUTTER: i32 = 30677;
 
 const HUMAN_MAGE: i32 = 10;
 
-/// The player's own master offers the letter, another master doesn't;
-/// Bathis's letter, the Heine and Alligator Island scrolls, and Eli pays.
-/// F171: no start outside levels 40–45.
 #[test]
 fn q10390_kekropus_letter() {
     let (mut world, mut rx) = ti_world(40);
@@ -76,8 +70,6 @@ fn q10390_kekropus_letter() {
     assert!(quest_completed(&world, PLAYER, Q10390));
 }
 
-/// Eli's card to Chel, Chel's material to Iason; then Iason's thirty
-/// fragments (one to four a kill) go back to Eli.
 #[test]
 fn q10391_and_q10392_eli_and_iason() {
     let (mut world, _rx) = ti_world(40);
@@ -108,7 +100,6 @@ fn q10391_and_q10392_eli_and_iason() {
     assert!(quest_completed(&world, PLAYER, Q10392));
 }
 
-/// Enron's sixty leathers in three kinds (one or two a kill, each capped).
 #[test]
 fn q10460_sixty_leathers() {
     let (mut world, _rx) = ti_world(40);
@@ -134,8 +125,6 @@ fn q10460_sixty_leathers() {
     assert!(quest_completed(&world, PLAYER, Q10460));
 }
 
-/// 744 repeats: Bathis, Enron, 150 leathers, Flutter. F172: the start and
-/// Enron's buttons show their pages.
 #[test]
 fn q744_repeats() {
     let (mut world, mut rx) = ti_world(40);
@@ -180,8 +169,6 @@ const Q10394: &str = "Q10394_MutualBenefit";
 const Q10395: &str = "Q10395_NotATraitor";
 const KELIOS: i32 = 33862;
 
-/// Kekropus's level-46 letter (non-Ertheia), Fluter and Kelios; Kelios's
-/// three hunts; Leo's fifty Oel Mahums.
 #[test]
 fn q10393_to_q10395_outlaw_forest() {
     let (mut world, mut rx) = ti_world(46);
@@ -197,7 +184,6 @@ fn q10393_to_q10395_outlaw_forest() {
     );
     assert_eq!(quest_cond(&world, PLAYER, Q10393), Some(2));
     let fluter = npc_here(&mut world, FLUTTER);
-    // The letter took the player to Oren; back to the test NPCs.
     let (x, y, z) = crate::game_loop::space::position::pos_of(&world, fluter).unwrap();
     let me = world.position_mut(PLAYER);
     (me.x, me.y, me.z) = (x, y, z);

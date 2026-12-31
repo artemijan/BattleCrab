@@ -1,15 +1,3 @@
-//! `AdventureGuildsman` — port of `ai/others/AdventureGuildsman`. The town
-//! Adventure Guildsman: PC-point buffs, the PC Café lottery ticket and its
-//! prize trades, the voucher-for-seal trades of the awakened, and the
-//! R-grade talisman multisells by class group.
-//!
-//! - F140: Java's melody list holds four of the six melodies its page
-//!   offers, so Harp (`melody 4`) and Lute (`melody 5`) throw and the
-//!   "set of 6 melodies" gives four. The port has all six.
-//! - F141: the page says one ticket a day after 6:30 AM, but Java sets
-//!   `USED_PC_LOTTERY_TICKET` for good. The daily reset clears it.
-//! - F142: the points spent and won here reach the client's counter.
-
 use crate::game_loop::character::pc_cafe;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::upkeep::daily_tasks::USED_PC_LOTTERY_TICKET;
@@ -17,7 +5,6 @@ use crate::game_loop::upkeep::daily_tasks::USED_PC_LOTTERY_TICKET;
 const ADVENTURE_GUILDSMAN: i32 = 33946;
 
 const LOTTERY_TICKET: i32 = 15358;
-/// `trade_<points>`: the prize ticket traded in for that many points.
 const PRIZE_TICKETS: [(&str, i32, i32); 5] = [
     ("trade_10", 15363, 10),
     ("trade_100", 15362, 100),
@@ -62,23 +49,12 @@ const SEAL_TRADES: [(&str, i32, i32, i64, &str); 4] = [
 const KNIGHT: (i32, i32) = (17294, 1);
 const WARRIOR: (i32, i32) = (17295, 1);
 const WIZARD: (i32, i32) = (17296, 1);
-/// In the order of the page's `melody <n>` buttons (F140).
-const GROUP_MELODY: [i32; 6] = [
-    9273, // Horn Melody
-    9274, // Drum Melody
-    9276, // Pipe Organ Melody
-    9277, // Guitar Melody
-    9278, // Harp Melody
-    9275, // Lute Melody
-];
-const GROUP_SONATA: [i32; 3] = [
-    17291, // Prevailing Sonata
-    17292, // Daring Sonata
-    17293, // Refreshing Sonata
-];
+/// In the order of the page's `melody <n>` buttons.
+const GROUP_MELODY: [i32; 6] = [9273, 9274, 9276, 9277, 9278, 9275];
+const GROUP_SONATA: [i32; 3] = [17291, 17292, 17293];
 
-/// `CategoryType` order (Java's `EnumMap` walks it): the group and the
-/// offset of its talisman multisell from each band's first.
+/// (group, offset of its talisman multisell from each band's first), in
+/// category order.
 const TALISMAN_GROUPS: [(&str, i32); 10] = [
     ("SIXTH_SIGEL_GROUP", 0),
     ("SIXTH_TIR_GROUP", 1),
@@ -91,7 +67,6 @@ const TALISMAN_GROUPS: [(&str, i32); 10] = [
     ("ERTHEIA_WIZARD_GROUP", 6),
     ("ERTHEIA_FIGHTER_GROUP", 1),
 ];
-/// `give_talisman<band>_by_class` → the band's first multisell.
 const TALISMAN_BANDS: [(&str, i32); 4] = [
     ("give_talismanR_by_class", 735),
     ("give_talismanR90_by_class", 743),
@@ -144,7 +119,6 @@ fn landing(ctx: &QuestCtx) -> String {
     .to_string()
 }
 
-/// `SkillCaster.triggerCast(npc, player, skill)` for each.
 fn trigger(ctx: &mut QuestCtx, skills: &[i32]) {
     for &skill in skills {
         ctx.npc_trigger_cast_on_player(skill, 1);

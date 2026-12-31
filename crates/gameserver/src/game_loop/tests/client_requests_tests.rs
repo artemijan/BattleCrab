@@ -1,14 +1,8 @@
-//! R12's small client requests: the target menu, raid-boss status, in-zone
-//! waiting, clan hall and item auction status, and the packets Java answers
-//! with nothing.
-
 use super::*;
 use network::client_packets::ex_opcodes as exop;
 
 const PLAYER: i32 = 7971;
 
-/// The menu targets a monster, not a friendly NPC; an object that is not
-/// there is answered with `ActionFailed`.
 #[test]
 fn the_target_menu_targets_only_an_attackable_npc() {
     let (mut world, mut rx) = one_player(PLAYER);
@@ -67,8 +61,6 @@ fn in_zone_waiting_hides_on_zero() {
     }
 }
 
-/// The halls in id order with their owners' names and kinds; the auction
-/// manager's place and whether an auction is on, zeros before he is spawned.
 #[test]
 fn clan_hall_and_auction_status_answer() {
     const AUCTION_MANAGER: i32 = 34328;
@@ -130,7 +122,6 @@ fn the_empty_requests_answer_nothing() {
     ] {
         send_ex(&mut world, 1, op, &[0; 8]);
     }
-    // F122: the war replies no longer answer whatever request is pending.
     for op in [
         network::client_packets::opcodes::REQUEST_REPLY_START_PLEDGE_WAR,
         network::client_packets::opcodes::REQUEST_REPLY_STOP_PLEDGE_WAR,
@@ -143,9 +134,6 @@ fn the_empty_requests_answer_nothing() {
     commons::assert_empty!(drain(&mut rx));
 }
 
-/// `bypass/npc/VoiceCommand` (round 7): `voice .<command>` from an html
-/// button runs the voiced command as if typed; a command name that does not
-/// follow `voice .` directly runs nothing.
 #[test]
 fn a_voice_bypass_runs_the_voiced_command() {
     let (mut world, mut rx) = one_player(PLAYER);

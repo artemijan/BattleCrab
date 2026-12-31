@@ -1,10 +1,5 @@
-//! Storing and restoring a summon: the saved row, syncing live state back,
-//! unsummon round trips, coming back after a logout, and regeneration.
-
 use super::*;
 
-/// With no saved row the pet is brand new: template level, a full food bar and
-/// full vitals — Java's two-arg `Pet` constructor.
 #[test]
 fn a_pet_with_no_saved_row_is_fresh() {
     let (mut world, _db, _l) = servitor_world();
@@ -22,12 +17,8 @@ fn a_pet_with_no_saved_row_is_fresh() {
     assert_eq!(v.cur_hp, f64::from(v.max_hp), "fresh pet spawns at full HP");
 }
 
-/// A saved row is what the pet comes back as, the whole point of the table:
-/// its level (not the template's), exp, sp, food and wounds. A food bar above
-/// the level's capacity is clamped, or a datapack nerf would leave pets
-/// over-full for good. Java's "avoiding pet delevels due to exp per level
-/// values changed": exp below what the level now costs is raised to its floor.
-/// `curHp < 1` comes back as a corpse, not silently alive at 0 HP.
+/// On restore, food above the level's capacity is clamped, exp below what the
+/// level costs is raised to its floor, and HP under 1 comes back as a corpse.
 #[test]
 fn a_saved_pet_is_restored_from_its_row() {
     // Saved (level, exp, fed, hp), then the restored (exp, fed, max_fed).
@@ -56,10 +47,6 @@ fn a_saved_pet_is_restored_from_its_row() {
     }
 }
 
-/// `sync_pet_row` is what makes any of this reach the DB: it folds the live
-/// pet's state back into `PlayerPets`, which the character flush reads. The
-/// owner's logout does it too, so a pet summoned again comes back as it was
-/// left.
 #[test]
 fn a_pets_wounds_and_hunger_survive_an_unsummon_round_trip() {
     let (mut world, _db, _l) = servitor_world();
@@ -67,7 +54,6 @@ fn a_pets_wounds_and_hunger_survive_an_unsummon_round_trip() {
     let pet_oid = plain_wolf(&mut world);
     let collar = world.comp::<PetOf>(pet_oid).collar_object_id;
 
-    // The pet takes a beating and burns some food.
     world.vitals_mut(pet_oid).cur_hp = 33.0;
     world.comp_mut::<PetOf>(pet_oid).fed = 12;
     crate::game_loop::servitor::sync_pet_row(&mut world, OWNER);
@@ -79,7 +65,6 @@ fn a_pets_wounds_and_hunger_survive_an_unsummon_round_trip() {
         "keyed by the collar, as the table is"
     );
 
-    // Owner logs out: state is captured, then the pet leaves the world.
     world.vitals_mut(pet_oid).cur_hp = 25.0;
     world.comp_mut::<PetOf>(pet_oid).fed = 60;
     on_owner_leave_world(&mut world, OWNER);
@@ -95,10 +80,6 @@ fn a_pets_wounds_and_hunger_survive_an_unsummon_round_trip() {
     assert_eq!(world.vitals(pet_oid).cur_hp, 25.0, "and as wounded");
 }
 
-/// The collar of a pet that is out cannot be destroyed; once the pet is
-/// back in it, destroying the collar deletes the pet's row (Java's
-/// `DELETE FROM pets`). Object ids are recycled, so a surviving row would
-/// eventually hand a stale pet to an unrelated item.
 #[test]
 fn destroying_the_collar_drops_the_saved_pet() {
     let (mut world, _db, _l) = servitor_world();
@@ -123,7 +104,7 @@ fn destroying_the_collar_drops_the_saved_pet() {
     ));
 
     crate::game_loop::servitor::unsummon(&mut world, pet_oid);
-    world.tick += 20; // past the Transaction flood protector
+    world.tick += 20;
     items::handle_request_destroy_item(&mut world, CID, &body);
     assert!(
         !world.comp::<PlayerPets>(OWNER).0.contains_key(&collar),
@@ -131,14 +112,6 @@ fn destroying_the_collar_drops_the_saved_pet() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Pet feeding (slice 8)
-// ---------------------------------------------------------------------------
-
-/// A pet regenerates from its **per-level pet row**, not the NPC template (the
-/// fixture's row says 2.0 HP a tick, the Wolf template nothing), up to its
-/// maximum, at the pet multiplier: a server that retunes monster regen must
-/// not retune pets, and vice versa. A corpse stays a corpse.
 #[test]
 fn a_pet_regenerates_from_its_pet_row() {
     use crate::game_loop::stats::regen::regen_all_npcs_now;
@@ -164,8 +137,6 @@ fn a_pet_regenerates_from_its_pet_row() {
     regen_all_npcs_now(&mut world);
     assert_eq!(hp(&world, pet_oid), max_hp, "clamped, not overshot");
 
-    // Double pets, and set the *monster* multiplier to something absurd that
-    // must not apply.
     world.cfg.npc.pet_hp_regen_multiplier = 2.0;
     world.cfg.npc.hp_regen_multiplier = 100.0;
     world.vitals_mut(pet_oid).cur_hp = 10.0;
@@ -179,15 +150,6 @@ fn a_pet_regenerates_from_its_pet_row() {
     assert!(v.dead);
 }
 
-// ---------------------------------------------------------------------------
-// Summon shots (slice 18)
-// ---------------------------------------------------------------------------
-
-/// A pet that was *out* at logout comes back on the next login, in the state
-/// it left in (`RestorePetOnReconnect` is True on this dist). One put away
-/// first stays in its collar; a collar traded away or destroyed between the
-/// sessions restores nothing and leaves no dangling holder; and the config is
-/// honoured, not assumed.
 #[test]
 fn a_pet_that_was_out_at_logout_comes_back() {
     for (case, put_away, collar_kept, config_on) in [
@@ -225,7 +187,6 @@ fn a_pet_that_was_out_at_logout_comes_back() {
         }
         world.cfg.character.restore_pet_on_reconnect = config_on;
 
-        // Log back in.
         crate::game_loop::servitor::restore_pet_on_login(&mut world, OWNER);
         assert_eq!(
             pet_of(&world, OWNER).map(|back| fed(&world, back)),
@@ -239,9 +200,6 @@ fn a_pet_that_was_out_at_logout_comes_back() {
     }
 }
 
-/// A servitor that was out at logout comes back — rebuilt by **re-casting its
-/// summoning skill**, as Java does, with the saved vitals and remaining
-/// lifetime stamped back on.
 #[test]
 fn a_servitor_that_was_out_at_logout_comes_back() {
     let (mut world, _db, _l) = servitor_world();
@@ -251,7 +209,7 @@ fn a_servitor_that_was_out_at_logout_comes_back() {
 
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, summon_skill, 1200, 0, 0).unwrap();
     world.vitals_mut(servitor).cur_hp = 77.0;
-    world.tick += 200 * 10; // 200 s of its 1200 s spent
+    world.tick += 200 * 10;
 
     on_owner_leave_world(&mut world, OWNER);
     assert!(
@@ -269,9 +227,6 @@ fn a_servitor_that_was_out_at_logout_comes_back() {
     );
 }
 
-/// Java `Player.storeEffect` and `Servitor.storeEffect` both open with
-/// `isDeleteAbnormalOnLeave()`: such a buff (6035, a `TvT` team transform) is
-/// left out of the save, and the servitor's writes one row a skill.
 #[test]
 fn a_delete_on_leave_buff_is_not_saved() {
     let (mut world, _db, _l) = servitor_world();
@@ -313,8 +268,6 @@ fn a_delete_on_leave_buff_is_not_saved() {
     assert_eq!(saved, vec![1068], "the servitor's save");
 }
 
-/// A servitor dismissed before logout stays dismissed — the row is cleared
-/// when nothing is out, or it would come back anyway.
 #[test]
 fn a_servitor_dismissed_before_logout_stays_away() {
     let (mut world, _db, _l) = servitor_world();
@@ -335,14 +288,11 @@ fn a_servitor_dismissed_before_logout_stays_away() {
     assert!(first_servitor(&world, OWNER).is_none());
 }
 
-/// Restore works off an **item**, not a live pet, and reads the pet's level out
-/// of the collar's enchant — the one place it was recorded.
 #[test]
 fn restore_reads_the_level_off_the_collar_enchant() {
     let (mut world, ..) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     add_great_wolf(&mut world);
-    // The Great Snow Wolf collar (10307) restores to the Great Wolf (9882).
     register_summon(&mut world, GREAT_WOLF_NPC + 12, "Pet", 55, 900.0, 0.0);
     let level_55 = data::pet_data::PetLevel {
         max_meal: 300,
@@ -353,7 +303,7 @@ fn restore_reads_the_level_off_the_collar_enchant() {
     world.data.pet_data.insert_for_test(t);
     give_item(&mut world, OWNER, 7_100_055, 10307, 1);
     let snow = world.bag(OWNER).first_of_item(10307).unwrap().object_id;
-    // The collar remembers a level-56 pet.
+    // The collar's enchant level is the pet's level.
     world.bag_mut(OWNER).set_item_enchant(snow, 56);
 
     add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
@@ -370,12 +320,6 @@ fn restore_reads_the_level_off_the_collar_enchant() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Buff sharing (`Skill.isSharedWithSummon`)
-// ---------------------------------------------------------------------------
-
-/// [`OWNER`]'s servitor of skill 1111, with [`servitor_wind_walk`] just landed
-/// on it.
 fn wind_walking_servitor(world: &mut World) -> i32 {
     let buff = servitor_wind_walk(1200);
     world.data.skill_data.insert_for_test(buff.clone());
@@ -384,9 +328,6 @@ fn wind_walking_servitor(world: &mut World) -> i32 {
     servitor
 }
 
-/// Java `Summon.unSummon` → `storeEffect(true)` and `onSpawn` →
-/// `restoreEffects()`: a servitor put away mid-session and summoned again
-/// comes back with the buffs it left with, and their time left.
 #[test]
 fn a_servitor_summoned_again_comes_back_with_its_buffs() {
     let (mut world, _db, _l) = servitor_world();
@@ -406,7 +347,6 @@ fn a_servitor_summoned_again_comes_back_with_its_buffs() {
         all_buff_ids(&world, back).contains(&1144),
         "and it came back buffed"
     );
-    // A different summoning skill is a different entry.
     unsummon(&mut world, back);
     let other = summon_servitor(&mut world, OWNER, PANTHER, 2222, 1200, 0, 0).unwrap();
     assert!(
@@ -415,7 +355,6 @@ fn a_servitor_summoned_again_comes_back_with_its_buffs() {
     );
 }
 
-/// A pet's buffs are kept by its collar (`_petEffects[controlObjectId]`).
 #[test]
 fn a_pet_summoned_again_comes_back_with_its_buffs() {
     let (mut world, _db, _l) = servitor_world();
@@ -447,14 +386,11 @@ fn a_pet_summoned_again_comes_back_with_its_buffs() {
     );
 }
 
-/// `Summon.doDie` without Noblesse: `storeEffect(false)` clears the entry,
-/// and `Playable.doDie` stops the buffs, so the next summon starts bare.
 #[test]
 fn a_servitor_that_died_comes_back_bare() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = wind_walking_servitor(&mut world);
-    // An earlier put-away left something stored.
     unsummon(&mut world, servitor);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
     assert!(all_buff_ids(&world, servitor).contains(&1144));
@@ -469,8 +405,6 @@ fn a_servitor_that_died_comes_back_bare() {
         Some(vec![]),
         "and left it remembered with nothing"
     );
-    // Summoning again replaces the corpse; the unsummon of a corpse stores
-    // what it still carries, which is nothing.
     let back = summon_servitor(&mut world, OWNER, PANTHER, 1111, 1200, 0, 0).unwrap();
     assert!(
         !all_buff_ids(&world, back).contains(&1144),
@@ -478,7 +412,6 @@ fn a_servitor_that_died_comes_back_bare() {
     );
 }
 
-/// With `SummonStoreSkillCooltime` off nothing is stored or restored.
 #[test]
 fn summon_buffs_are_not_kept_with_the_config_off() {
     let (mut world, _db, _l) = servitor_world();
@@ -491,9 +424,6 @@ fn summon_buffs_are_not_kept_with_the_config_off() {
     assert!(!all_buff_ids(&world, back).contains(&1144));
 }
 
-/// `CharSummonTable.restoreServitor` → `setLifeTimeRemaining(time)` runs
-/// whatever the stored time: a servitor saved in its last moments does not
-/// come back with a fresh lifetime.
 #[test]
 fn a_servitor_saved_with_no_time_left_does_not_get_a_fresh_lifetime() {
     let (mut world, _db, _l) = servitor_world();
@@ -516,10 +446,6 @@ fn a_servitor_saved_with_no_time_left_does_not_get_a_fresh_lifetime() {
     );
 }
 
-/// `Player.onActionRequest`: the summons that were out at logout come back
-/// with the first deliberate action, not at `EnterWorld` — and an owner who
-/// had both gets both (Java's second `!hasSummon()` test, after the servitor
-/// it just restored, would drop the pet).
 #[test]
 fn summons_out_at_logout_come_back_with_the_first_action() {
     let (mut world, _db, _l) = servitor_world();
@@ -530,8 +456,6 @@ fn summons_out_at_logout_come_back_with_the_first_action() {
     on_owner_leave_world(&mut world, OWNER);
     assert!(pet_of(&world, OWNER).is_none() && first_servitor(&world, OWNER).is_none());
 
-    // Spawn protection is not what decides it: the first action restores
-    // even once the window has gone.
     world.player_mut(OWNER).spawn_protect_end_tick = 0;
     crate::game_loop::combat::spawn_protection::on_action_request(&mut world, CID, OWNER);
     assert!(
@@ -540,8 +464,6 @@ fn summons_out_at_logout_come_back_with_the_first_action() {
     );
     assert!(pet_of(&world, OWNER).is_some(), "and so did the pet");
 
-    // Both restores were spent: putting them away and acting again brings
-    // nothing back.
     let pet = pet_of(&world, OWNER).unwrap();
     let servitor = first_servitor(&world, OWNER).unwrap();
     unsummon(&mut world, pet);
@@ -550,8 +472,6 @@ fn summons_out_at_logout_come_back_with_the_first_action() {
     assert!(pet_of(&world, OWNER).is_none() && first_servitor(&world, OWNER).is_none());
 }
 
-/// `Summon.unSummon`: a pet put away with things in its bag tells its owner
-/// the collar is locked until the bag is emptied.
 #[test]
 fn putting_away_a_loaded_pet_warns_about_the_locked_collar() {
     let (mut world, _db, _l) = servitor_world();
@@ -583,7 +503,6 @@ fn putting_away_a_loaded_pet_warns_about_the_locked_collar() {
     ));
 }
 
-/// Summon the Wolf from the collar [`summoned_pet`] already handed out.
 fn summoned_pet_again(world: &mut World) -> i32 {
     let collar = world
         .bag(OWNER)

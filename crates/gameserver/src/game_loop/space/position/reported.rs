@@ -1,19 +1,7 @@
-//! What a client-reported position is worth: whether the player can have got
-//! there since the last report.
-//!
-//! **Deliberate difference from Java.** `ValidatePosition` and
-//! `CannotMoveAnymore` place the player wherever the client says, so a forged
-//! packet teleports anywhere, through doors and out of a root. Here every
-//! report is paid for out of a distance budget that refills at the player's
-//! move speed; one that costs more than is left, crosses a closed door or
-//! fence, or comes from a player who cannot move is not taken.
-//!
-//! An honest client must never notice. The cost is measured from the last
-//! accepted report *or* from the server's own position, whichever is nearer:
-//! the client may round a corner the server walks straight into, and a server
-//! that is stuck on wrong geodata must be able to catch up. What a forged
-//! client is left with is about twice its speed and one [`STALL_SECONDS`]
-//! burst.
+//! A client-reported position is taken only if paid from a distance budget that
+//! refills at move speed, so forged packets cannot teleport. An honest client
+//! must never notice: cost is measured from the last accepted report or the
+//! server's position, whichever is nearer.
 
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
@@ -26,42 +14,35 @@ use data::model::ticks::ms_to_ticks;
 
 use super::pos_of;
 
-/// Seconds of running a player can have saved up. The client reports every
-/// 1.2 s while it moves; this covers a few reports held up by a network stall
-/// and delivered together.
+/// Seconds of running a player can save up, to cover reports delayed by a
+/// network stall (the client reports every 1.2 s).
 const STALL_SECONDS: f64 = 5.0;
 
-/// Refill over the plain move speed: the client moves by frames and rounded
-/// speeds, the server counts 100 ms ticks.
+/// Refill above plain move speed: the client's frame and speed rounding differs
+/// from the server's 100 ms ticks.
 const SPEED_MARGIN: f64 = 1.25;
 
-/// Units always allowed on top (a shove, a rounding, the start of a run), and
-/// the drift below which a refused report is not worth a visible correction.
+/// Units always allowed on top, and the drift below which a refused report gets
+/// no correction.
 const SLACK: f64 = 200.0;
 
-/// Geodata only decides about steps longer than this many seconds of running
-/// (plus [`SLACK`]): twice the report interval. Shorter ones pass whatever it
-/// says, so a wrong wall in it cannot hold a player who walks on.
+/// Geodata judges only steps longer than this many seconds of running (plus
+/// `SLACK`), so a wrong wall in it cannot hold a walking player.
 const WALL_SECONDS: f64 = 2.5;
 
-/// At most one correction per this time: each one snaps and stops the
-/// client's character.
+/// Each correction snaps and stops the client's character.
 const CORRECTION_INTERVAL_MS: u64 = 1_000;
 
-/// After the server itself moved the player (a slide, a knockback, a Sayune
-/// hop) the client is still flying there: a refused report is dropped without
-/// a correction for this long.
+/// After a server-made slide or hop the client is still flying: refused reports
+/// get no correction for this long.
 const FLIGHT_MS: u64 = 3_000;
 
-/// The z a client may report (`ValidatePosition`'s "abnormal z").
 pub(crate) const Z_RANGE: std::ops::RangeInclusive<i32> = -20_000..=20_000;
 
 type Point = (i32, i32, i32);
 
-/// Whether a point somebody names (a click, a ground cast, a GM's
-/// coordinates) is on the map. Any other is refused before it is used: near
-/// the limits of `i32` a sum of coordinates turns over, and a line of sight
-/// to there walks through millions of cells.
+/// Refuse off-map points before use: near the `i32` limits coordinate sums
+/// overflow and line of sight walks millions of cells.
 pub(crate) fn in_world((x, y, z): Point) -> bool {
     Z_RANGE.contains(&z) && data::model::region::on_region_grid(x, y)
 }
@@ -70,10 +51,8 @@ fn flat_distance(a: Point, b: Point) -> f64 {
     (f64::from(b.0) - f64::from(a.0)).hypot(f64::from(b.1) - f64::from(a.1))
 }
 
-/// What getting from `a` to `b` costs: the distance on the map, or half the
-/// climb when that is more, since stairs and steep slopes rise faster than
-/// they advance. Going down is free (falls); so is any z in the air or in
-/// water, where the server has always taken the client's.
+/// Cost is the map distance, or half the climb if larger (stairs rise faster
+/// than they advance). Going down, in air and in water, z is free.
 fn cost(a: Point, b: Point, free_z: bool) -> f64 {
     let climb = if free_z {
         0.0
@@ -83,7 +62,7 @@ fn cost(a: Point, b: Point, free_z: bool) -> f64 {
     flat_distance(a, b).max(climb)
 }
 
-/// The move speed, and whether z is the client's to say (flying, swimming).
+/// Returns the move speed, and whether z is the client's to say.
 fn motion(world: &World, object_id: i32) -> Option<(f64, bool)> {
     let speeds = world.objects.get_component::<Speeds>(&object_id)?;
     let flying = world
@@ -99,8 +78,6 @@ fn cannot_move(world: &World, object_id: i32) -> bool {
         || crate::game_loop::character::sit_stand::is_sitting(world, object_id)
 }
 
-/// Take the report of `to`, or say why not. A taken report is paid for; the
-/// caller moves the player. A GM may go anywhere on the map.
 pub(crate) fn accept(world: &mut World, object_id: i32, to: Point) -> Result<(), &'static str> {
     if !in_world(to) {
         return Err("off the map");
@@ -118,7 +95,6 @@ pub(crate) fn accept(world: &mut World, object_id: i32, to: Point) -> Result<(),
         .objects
         .get_component::<ReportBudget>(&object_id)
         .copied();
-    // A speed buff that ran out since the last report still counts for it.
     let fastest = previous.map_or(speed, |b| b.speed.max(speed));
     let full = fastest * STALL_SECONDS + SLACK;
     let mut budget = previous.unwrap_or(ReportBudget {
@@ -143,7 +119,6 @@ pub(crate) fn accept(world: &mut World, object_id: i32, to: Point) -> Result<(),
     verdict.map(|_| ())
 }
 
-/// The price of the report, if it can be paid and nothing shuts the way.
 fn judge(
     world: &World,
     object_id: i32,
@@ -155,8 +130,8 @@ fn judge(
         return Err("movement disabled");
     }
     let mut price = cost(server, to, free_z);
-    // A last report far from where the server has the player since is from
-    // before a teleport: no way back through it.
+    // A last report far from the server's position predates a teleport, so it
+    // gives no way back.
     if flat_distance(budget.at, server) <= 2.0 * (speed * STALL_SECONDS + SLACK) {
         price = price.min(cost(budget.at, to, free_z));
     }
@@ -178,7 +153,6 @@ fn judge(
     Ok(price)
 }
 
-/// Whether a refused report of `to` gets a `ValidateLocation` now.
 pub(crate) fn correction_due(world: &mut World, object_id: i32, to: Point) -> bool {
     let (Some(server), Some((_, free_z))) = (pos_of(world, object_id), motion(world, object_id))
     else {
@@ -195,7 +169,6 @@ pub(crate) fn correction_due(world: &mut World, object_id: i32, to: Point) -> bo
     true
 }
 
-/// The server put the player at `to`: reports count from there.
 pub(super) fn placed_by_server(world: &mut World, object_id: i32, to: Point) {
     let now = world.tick;
     if let Some(budget) = world.objects.get_component_mut::<ReportBudget>(&object_id) {
@@ -206,8 +179,7 @@ pub(super) fn placed_by_server(world: &mut World, object_id: i32, to: Point) {
     }
 }
 
-/// The z to stand at for an accepted report: below the server's it is the
-/// geodata floor (as `ValidatePosition` does), not a point under the ground.
+/// A z below the server's is raised to the geodata floor.
 pub(crate) fn grounded_z(world: &World, object_id: i32, (x, y, z): Point) -> i32 {
     match (pos_of(world, object_id), motion(world, object_id)) {
         (Some((_, _, server_z)), Some((_, false))) if server_z > z => {

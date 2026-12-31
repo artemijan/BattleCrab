@@ -1,19 +1,10 @@
-//! The NPC rules found with the fake players:
-//! `Guard.isAutoAttackable` for a monster, `CreatureAI.onActionDeath`'s walk,
-//! `callSkill`'s per-target consequences for player casters only,
-//! `AnnouncePkPvP`, `Guard.onAction`'s fake first-click attack — and the fake
-//! players' loot (`FakePlayerCanDropItems` / `FakePlayerCanPickup`).
-//! Deterministic: the one drop roll runs on a seeded RNG.
-
 use super::*;
 use crate::game_loop::npc::fake_player;
 use data::NpcData;
 use data::model::components::commerce::GroundItem;
 
 const ME: i32 = 3001;
-/// `custom/fpc_combat.xml`'s Siegfield (type Monster, aggressive).
 const SIEGFIELD: i32 = 81_001;
-/// `custom/fpc_passive.xml`'s Evi, re-typed `Guard` under a new id.
 const EVI: i32 = 80_000;
 const FAKE_GUARD_ID: i32 = 81_950;
 const FPC: i32 = NPC_OID + 4_400;
@@ -26,11 +17,8 @@ const TOTEM_ID: i32 = 990_443;
 const TOTEM: i32 = NPC_OID + 4_412;
 const FOLK_ID: i32 = 990_444;
 const FOLK: i32 = NPC_OID + 4_413;
-/// A stackable etc item for the drop list.
 const LOOT: i32 = 990_445;
 
-/// The fake-player system on with Siegfield 100 from the player, a fake
-/// player typed `Guard` 50 off, a monster, a town guard.
 fn npc_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     world.cfg.custom_misc.fake_players_enabled = true;
@@ -63,9 +51,6 @@ fn start_running(world: &mut World, oid: i32) {
     world.comp_mut::<Speeds>(oid).running = true;
 }
 
-/// `Guard.isAutoAttackable`: `attacker.isMonster() && !attacker.isFakePlayer()`
-/// opens a guard to a monster; a player and a fake monster still find it
-/// closed.
 #[test]
 fn a_guard_is_open_to_a_monster() {
     use crate::game_loop::combat::target::attackable::is_auto_attackable;
@@ -78,9 +63,6 @@ fn a_guard_is_open_to_a_monster() {
     );
 }
 
-/// `CreatureAI.onActionDeath`: `if (!isPlayable() && !isFakePlayer())
-/// setWalking()` — a monster that died running walks; a fake player keeps
-/// running.
 #[test]
 fn a_dying_npc_walks_unless_a_fake_player() {
     let (mut world, mut rx) = npc_world();
@@ -98,9 +80,6 @@ fn a_dying_npc_walks_unless_a_fake_player() {
     assert!(running(&world, FPC), "a fake player's corpse keeps running");
 }
 
-/// `callSkill`'s `caster.asPlayer() != null`: a player, and a symbol totem a
-/// player summoned, carry the per-target consequences; a monster, a totem a
-/// monster summoned and a quest-summoned Folk (no `asPlayer`) do not.
 #[test]
 fn only_a_player_caster_carries_the_skill_consequences() {
     use data::model::components::summons::SummonerRef;
@@ -122,10 +101,6 @@ fn only_a_player_caster_carries_the_skill_consequences() {
     );
 }
 
-/// `AnnouncePkPvP` on: killing an unflagged fake player is announced to
-/// everyone online as a PK (`$s1`, 1987); off, nothing is. Without
-/// `AnnouncePkPvPNormalMessage` the `PvP` line goes out on the announcement
-/// channel, and the `$killer`/`$target` template is the config's.
 #[test]
 fn a_kill_of_a_fake_player_is_announced() {
     let (mut world, mut rx) = npc_world();
@@ -153,7 +128,6 @@ fn a_kill_of_a_fake_player_is_announced() {
     assert!(drain(&mut rx).contains(&pvp), "a PvP kill");
 }
 
-/// The default PK announcement, as everyone online reads it.
 fn slaughter_line(killer: &str, victim: &str) -> Vec<u8> {
     server_packets::system_message_with(
         server_packets::sm_ids::S1_3,
@@ -163,8 +137,6 @@ fn slaughter_line(killer: &str, victim: &str) -> Vec<u8> {
     )
 }
 
-/// `Player.doDie`'s announcement for a fake player killer (`fpcKill`): a PK
-/// on an unflagged player names the fake player.
 #[test]
 fn a_fake_player_killing_a_player_is_announced() {
     let (mut world, mut rx) = npc_world();
@@ -174,9 +146,6 @@ fn a_fake_player_killing_a_player_is_announced() {
     assert!(drain(&mut rx).contains(&slaughter_line("Siegfield", &victim)));
 }
 
-/// `Guard.onAction`'s `isFakePlayer() && isInCombat()`: the click that selects
-/// a fighting fake guard already sets the attack intention; one not fighting
-/// is only selected.
 #[test]
 fn a_fighting_fake_guard_is_attacked_on_the_first_click() {
     let (mut world, _rx) = npc_world();
@@ -196,7 +165,6 @@ fn a_fighting_fake_guard_is_attacked_on_the_first_click() {
     assert!(attacking(&world), "fighting: attacked on selection");
 }
 
-/// A monster with one sure drop line of [`LOOT`], killed by the fake player.
 fn kill_mob_by_fake(world: &mut World) {
     world
         .data
@@ -239,9 +207,6 @@ fn fake_drops(world: &World) -> Vec<i32> {
     drops.map_or(Vec::new(), |d| d.0.clone())
 }
 
-/// `FakePlayerCanDropItems` off: a fake player's kill drops nothing. On, but
-/// without `FakePlayerCanPickup`: the loot lands and the fake player does not
-/// go after it.
 #[test]
 fn without_pickup_a_fake_players_loot_just_lands() {
     for (can_drop, stacks) in [(false, 0), (true, 1)] {
@@ -253,10 +218,6 @@ fn without_pickup_a_fake_players_loot_just_lands() {
     }
 }
 
-/// `FakePlayerCanDropItems` + `FakePlayerCanPickup`: the drop lands on the
-/// ground, protected for the fake player and on its drop list; out of combat
-/// it walks to the item past 50, then picks it up — off the ground and off
-/// the list.
 #[test]
 fn a_fake_player_drops_and_picks_up_its_loot() {
     let (mut world, _rx) = npc_world();

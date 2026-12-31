@@ -1,9 +1,3 @@
-//! The Assassination of the Varka Silenos Commander (10523) — port of
-//! `dist/game/data/scripts/quests/Q10523_TheAssassinationOfTheVarkaSilenosCommander/`:
-//! after 10522, Hansen sends an Ertheia fighter of 76–80 after Commander
-//! Mos. F176: the start button checks nothing; the port checks race, class
-//! group, level and 10522.
-
 use crate::scripts::ertheia_assassination::ErtheiaAssassination;
 
 pub const QUEST_NAME: &str = "Q10523_TheAssassinationOfTheVarkaSilenosCommander";
@@ -11,7 +5,6 @@ pub const QUEST_NAME: &str = "Q10523_TheAssassinationOfTheVarkaSilenosCommander"
 const HANSEN: i32 = 33853;
 const COMMANDER_MOS: i32 = 27502;
 const CLASS_GROUP: &str = "FIGHTER_GROUP";
-// The refusals: not Ertheia; not of the class group; level or 10522.
 const NOT_ERTHEIA: &str = "33853-00.html";
 const WRONG_CLASS: &str = "33853-00a.htm";
 const NOT_YET: &str = "33853-00.html";

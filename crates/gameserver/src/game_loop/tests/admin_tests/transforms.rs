@@ -1,10 +1,5 @@
-//! `admin/transforms.rs` and `admin/mounts.rs` — transforming and riding,
-//! and what each does to the action bar and the equipped weapon.
-
 use super::*;
 
-/// `//ride_strider` mounts the GM (durable `mount_type`/`mount_npc_id` + a Ride
-/// broadcast); `//unride` clears it.
 #[test]
 fn admin_ride_and_unride() {
     let (mut world, [mut gm_rx]) = admin_world_with([(8920, 100)]);
@@ -20,7 +15,6 @@ fn admin_ride_and_unride() {
         "Ride broadcast sent"
     );
 
-    // Re-riding while mounted is refused (Java "already have a summon").
     gm(&mut world, 1, "ride_wolf");
     assert_eq!(world.player(8920).mount_type, 1, "still on the strider");
 
@@ -28,12 +22,6 @@ fn admin_ride_and_unride() {
     assert_eq!(world.player(8920).mount_type, 0, "dismounted");
 }
 
-/// Java `AdminRide`'s `isMounted() || hasSummon()` gate runs before *every*
-/// `//ride_*` branch — including the transform-based `//ride_horse` — and
-/// `AdminTransform` refuses a mounted target with SM 2063 and one **in water**
-/// (`player.isInWater()`) with SM 2060: neither a horse nor a polymorph goes on
-/// top of a strider. The water gate had no reader until the water/swim work
-/// landed; the marker outlived its own blocker.
 #[test]
 fn a_rider_and_a_swimmer_cannot_transform() {
     use server_packets::sm_ids::{
@@ -44,7 +32,6 @@ fn a_rider_and_a_swimmer_cannot_transform() {
     let (mut world, ..) = admin_world();
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let mut rx = ingame_player_access(&mut world, 1, GM, 100);
-    // `//transform` needs a player target: the GM targets itself.
     world.objects.add_components(&GM, TargetRef(Some(GM)));
     let mut refused_with = |world: &mut World, command: &str, why: Option<i16>| {
         drain(&mut rx);
@@ -66,9 +53,6 @@ fn a_rider_and_a_swimmer_cannot_transform() {
     assert_eq!(world.player(GM).mount_type, 1, "mount untouched");
     gm(&mut world, 1, "unride");
 
-    // A water zone over the GM, then the revalidation Java runs on movement —
-    // `checkWaterState` is what starts the drowning task, and that task (not
-    // the zone) is what `Player.isInWater()` reports.
     world.cfg.general.allow_water = true;
     let water = data::zone_data::ZoneKind::Water;
     insert_zone(&mut world, water, -1000, 1000, -1000, 1000);
@@ -84,7 +68,6 @@ fn a_rider_and_a_swimmer_cannot_transform() {
     );
 }
 
-/// `oid` is back in their own shape, running at `base_run` again.
 #[track_caller]
 fn assert_reverted(world: &World, oid: i32, base_run: f64) {
     let p = world.player(oid);
@@ -94,8 +77,6 @@ fn assert_reverted(world: &World, oid: i32, base_run: f64) {
     assert_eq!(run, base_run, "run speed restored");
 }
 
-/// `oid` enters the world with these `(id, level, sub level)` skill rows in the
-/// database; what the book then holds.
 fn book_after_login(world: &mut World, oid: i32, rows: Vec<(i32, i32, i32)>) -> &SkillBook {
     let mut chr = dummy_char(oid, "Stored");
     chr.skills = rows;
@@ -104,15 +85,11 @@ fn book_after_login(world: &mut World, oid: i32, rows: Vec<(i32, i32, i32)>) -> 
     world.comp::<SkillBook>(oid)
 }
 
-/// `//ride_bike` transforms the GM (transform 20001): durable transform id +
-/// display id, the run speed overridden to the template's, and the transform's
-/// skills granted; `//unride` reverts all of it.
 #[test]
 fn admin_ride_bike_transforms_and_reverts() {
     let (mut world, ..) = admin_world();
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     world.data.skill_data = dist::skills_owned();
-    // Jet bike (20001) exists in the dist with run=170 + a Dismount skill.
     let bike = world
         .data
         .transforms
@@ -148,7 +125,6 @@ fn admin_ride_bike_transforms_and_reverts() {
         "transform skill granted"
     );
 
-    // Re-transforming while transformed is refused (Java polymorph message).
     gm(&mut world, 1, "ride_horse");
     assert_eq!(world.player(8930).transform_id, 20001, "still the bike");
 
@@ -160,12 +136,6 @@ fn admin_ride_bike_transforms_and_reverts() {
     );
 }
 
-/// The transform-granted Dismount skill (839, `DispelBySlot TRANSFORM,-1` in
-/// the dist) reverts a GM `//ride_bike` transform even though no buff backs it
-/// — Java's `DispelBySlot` dispels "transformations (buff and by GM)" via
-/// `stopTransformation`, and that skill is the only in-client revert path for
-/// a ride transform. Before the fix the dispel only swept the buff list, so
-/// clicking "transform back" was a silent no-op and the player stayed a bike.
 #[test]
 fn dismount_skill_reverts_gm_ride_transform() {
     let (mut world, ..) = admin_world();
@@ -182,7 +152,6 @@ fn dismount_skill_reverts_gm_ride_transform() {
         "transformed into the bike"
     );
 
-    // The dist parses 839 into a DispelBySlot with the TRANSFORM,-1 entry.
     let dismount = world
         .data
         .skill_data
@@ -203,13 +172,6 @@ fn dismount_skill_reverts_gm_ride_transform() {
     assert_reverted(&world, 8935, base_run);
 }
 
-/// Transform-granted skills are session-only (Java `_transformSkills`, which
-/// `storeSkills` never writes): a flush while transformed must not persist
-/// them, and rows a pre-filter flush already leaked into `character_skills`
-/// are dropped on restore. Before the fix an autosave during `//ride_bike`
-/// wrote Dismount 839 + Dissonance 5437 as learned rows, and 5437's passive
-/// (Accuracy -50, P./M. Atk -95%) then followed the character across every
-/// relog.
 #[test]
 fn transform_skills_never_persist() {
     let (mut world, ..) = admin_world();
@@ -238,7 +200,6 @@ fn transform_skills_never_persist() {
         );
     }
 
-    // Flush mid-transform: the snapshot must not carry the transform skills.
     let save = build_save_data(&world, 8945).expect("save data");
     for id in &bike_skills {
         assert!(
@@ -247,8 +208,6 @@ fn transform_skills_never_persist() {
         );
     }
 
-    // Restore with rows a pre-filter flush leaked: they're dropped, learned
-    // skills survive.
     let leaked = vec![(839, 1, 0), (5437, 2, 0), (1177, 1, 0)];
     let book = book_after_login(&mut world, 8946, leaked);
     assert!(
@@ -262,13 +221,10 @@ fn transform_skills_never_persist() {
     assert!(book.0.contains_key(&1177), "learned skill survives restore");
 }
 
-/// A made-up stance, a skill a tree teaches too and a skill only it grants.
 const STANCE: i32 = 9010;
 const SHARED: i32 = 9301;
 const STANCE_ONLY: i32 = 9302;
 
-/// The data of [`STANCE`] after `GameData::load_from` has consulted the skill
-/// trees, which teach [`SHARED`].
 fn stance_data(_name: &str) -> data::TransformData {
     let body = format!(
         r#"<skills><skill id="{SHARED}" level="3" /><skill id="{STANCE_ONLY}" level="2" /></skills>
@@ -292,12 +248,6 @@ fn stance_data(_name: &str) -> data::TransformData {
     transforms
 }
 
-/// Round 8: a learned skill that shares its id with a transform skill is kept.
-/// Java holds transform skills apart (`Player._transformSkills`); the port
-/// overrides the book entry and remembers the learned level
-/// (`TransformGrantedSkills`). In the stance the player fights with the
-/// stance's level, saves her own, and has it back on leaving; a skill only the
-/// stance grants leaves with it and is never saved.
 #[test]
 fn a_learned_skill_shared_with_a_transform_survives_it() {
     use data::model::components::skills::TransformGrantedSkills;
@@ -337,9 +287,6 @@ fn a_learned_skill_shared_with_a_transform_survives_it() {
     assert!(!world.objects.has_component::<TransformGrantedSkills>(&8947));
 }
 
-/// Round 8: the login filter drops only skills no tree teaches: a stale row of
-/// a skill only the form grants goes, a learned row stays though the form
-/// grants that skill too.
 #[test]
 fn login_drops_only_transform_only_rows() {
     let (mut world, ..) = admin_world();
@@ -350,8 +297,6 @@ fn login_drops_only_transform_only_rows() {
     assert!(!book.0.contains_key(&STANCE_ONLY));
 }
 
-/// Every `ExBasicActionList` (0xFE 0x60 00) in `pkts`, decoded back to its id
-/// list, so a test can compare against the template it expects.
 fn basic_action_lists(pkts: &[Vec<u8>]) -> Vec<Vec<i32>> {
     let mut out = Vec::new();
     for p in pkts {
@@ -368,24 +313,15 @@ fn basic_action_lists(pkts: &[Vec<u8>]) -> Vec<Vec<i32>> {
     out
 }
 
-/// Java `Transform.onTransform` sends `ExBasicActionList(template.actions)`,
-/// and `onUntransform` sends `ExBasicActionList.STATIC_PACKET` — the client's
-/// action bar becomes the form's own and is restored on the way out. All 174
-/// templates on this dist carry an `<actions>` block, so the swap is the half
-/// of the transform data a GM can reach on every single one of them.
 #[test]
 fn admin_transform_swaps_and_restores_the_action_bar() {
     let (mut world, ..) = admin_world();
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     world.data.skill_data = dist::skills_owned();
-    // The fixture world ships an *empty* ActionData, which would make the
-    // restore leg below compare an empty bar against an empty bar and pass
-    // while proving nothing. Load the real one.
+    // The fixture's `ActionData` is empty, which would let the restore check
+    // pass while proving nothing.
     world.data.action_data = data::ActionData::load_from(data::DIST_GAME).into();
 
-    // Transform 105 is one of the two forms a *player* can actually enter on
-    // this dist (the Rabbits event casts it), which is why it is the one worth
-    // pinning here rather than an admin-only id.
     let expected = world
         .data
         .transforms
@@ -405,7 +341,6 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
     );
 
     let mut gm_rx = gm_enters(&mut world, 8931);
-    // `//transform` needs a player target: the GM targets itself.
     world.objects.add_components(&8931, TargetRef(Some(8931)));
 
     gm(&mut world, 1, "transform 105");
@@ -425,9 +360,6 @@ fn admin_transform_swaps_and_restores_the_action_bar() {
     );
 }
 
-/// Java `IStatFunction.calcWeaponBaseValue`: the transform's `<base>` values
-/// replace the equipped weapon's for every form *except* `COMBAT` and
-/// `MODE_CHANGE`, which keep the weapon.
 #[test]
 fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
     const WEAPON: i32 = 41_320;
@@ -469,12 +401,11 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
     world
         .objects
         .add_components(&8932, Inventory::from_rows(&[row]));
-    // Java's `//transform` needs a player target (no self fallback).
     world.objects.add_components(&8932, TargetRef(Some(8932)));
     drain(&mut gm_rx);
 
-    // The test world has no stat bonus tables, so p.atk is the base times the
-    // level modifier: `(level + 89) / 100` untransformed, else the form's own.
+    // With no stat bonus tables, p.atk is the base times the level modifier:
+    // `(level + 89) / 100` untransformed.
     for (command, expected, why) in [
         (
             format!("transform {NON_COMBAT}"),
@@ -501,9 +432,6 @@ fn transform_base_replaces_the_weapon_only_for_non_combat_forms() {
     }
 }
 
-/// `//untransform` is `stopTransformation(true)`: the transforming buff
-/// itself stops (icon gone, no later expiry to revert a newer form), not only
-/// the form.
 #[test]
 fn admin_untransform_stops_the_transform_buff() {
     let (mut world, ..) = admin_world();

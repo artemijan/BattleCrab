@@ -1,9 +1,3 @@
-//! Shinedust Extraction (923) — port of
-//! `dist/game/data/scripts/quests/Q00923_ShinedustExtraction/`: Shining dust
-//! for Shumadriba: 200 to 600 of it, more for those the Giant Trackers trust,
-//! daily, from 100. F176 on the start button. F237: the larger missions could
-//! be taken by a forged button, or changed for another once under way.
-
 use crate::game_loop::quests::tables::StartRule;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{

@@ -1,12 +1,3 @@
-//! `data/BeautyShop.xml` — Java `BeautyShopData`: the hair styles (each with
-//! its colours) and faces the Beauty Shop offers, per race and sex, with
-//! their adena, reset adena and Beauty Shop Ticket prices.
-//!
-//! F153: Java files every race's sexes into one shared map, so every race
-//! ends up with the last race's lists for each sex: Human females get the
-//! Ertheia female list, and Kamael females a list the file never gives them.
-//! The port keeps each race's own.
-
 use crate::enums::Race;
 use crate::xml;
 use crate::xml::{attr_i32, attr_str};
@@ -18,18 +9,15 @@ use tracing::info;
 
 pub const BEAUTY_SHOP_FILE: &str = "data/BeautyShop.xml";
 
-/// Java `BeautyItem`: a hair, a face or a hair colour.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct BeautyItem {
     pub id: i32,
     pub adena: i32,
     pub reset_adena: i32,
     pub beauty_shop_ticket: i32,
-    /// A hair's colours, by id.
     pub colors: BTreeMap<i32, BeautyItem>,
 }
 
-/// Java `BeautyData`: one race and sex's hairs and faces, by id.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct BeautyData {
     pub hairs: BTreeMap<i32, BeautyItem>,
@@ -38,7 +26,6 @@ pub struct BeautyData {
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct BeautyShopData {
-    /// (race id, female).
     lists: FxHashMap<(i32, bool), BeautyData>,
 }
 
@@ -111,7 +98,6 @@ impl BeautyShopData {
         Self { lists }
     }
 
-    /// Java `getBeautyData(race, sex)`.
     #[must_use]
     pub fn get(&self, race: i32, female: bool) -> Option<&BeautyData> {
         self.lists.get(&(race, female))
@@ -123,8 +109,6 @@ mod tests {
     use super::*;
     use crate::enums::Race;
 
-    /// F153: each race keeps its own lists, and a sex the file leaves out has
-    /// none.
     #[test]
     fn every_race_keeps_its_own_lists() {
         let data = BeautyShopData::parse(

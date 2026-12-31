@@ -1,44 +1,26 @@
-//! Lines of a file, newest first — `docs/MONITORING.md` §6, step 2.
-//!
-//! Reads fixed-size chunks backwards from an end offset. A line that
-//! straddles a chunk boundary is reassembled before it is returned, so every
-//! line comes back whole and exactly once, and a search pattern can never be
-//! missed for having been split across two reads.
-
 use crate::number::ToNumber;
 use std::io::{Read, Seek, SeekFrom};
 
-/// Production chunk size. Big enough that a typical day's file is a few
-/// hundred reads; small enough that stopping early wastes little.
 pub const CHUNK: usize = 256 * 1024;
 
-/// A line longer than this is skipped (and counted), never buffered whole: a
-/// file with no newlines in it must not become one giant allocation.
+/// A longer line is skipped and counted, never buffered whole.
 pub const MAX_LINE: usize = 1024 * 1024;
 
 pub struct ReverseLines<R> {
     reader: R,
     chunk: usize,
-    /// Bytes before this offset have not been read yet.
     pos: u64,
-    /// The head of the oldest line seen so far, whose start lies before
-    /// `pos` — the next chunk read completes it.
     carry: Vec<u8>,
-    /// Inside a line already over `MAX_LINE`: discard until its start.
     oversized: bool,
-    /// Complete lines from the last chunk, oldest first; popped from the end.
     pending: Vec<(u64, Vec<u8>)>,
     pub bytes_read: u64,
     pub skipped_oversized: u64,
-    /// Offset of the oldest line the caller has finished with — where a
-    /// search that stops now resumes. Starts at `end`: nothing consumed yet.
     pub consumed_to: u64,
 }
 
 impl<R: Read + Seek> ReverseLines<R> {
-    /// Lines that *end* at or before `end`. For a whole file, `end` is its
-    /// length; to resume, it is the offset of the oldest line already
-    /// returned, which always sits just after a `\n`.
+    /// Lines ending at or before `end`; to resume, pass the offset of the
+    /// oldest line already returned.
     pub fn new(reader: R, end: u64, chunk: usize) -> Self {
         Self {
             reader,
@@ -53,9 +35,6 @@ impl<R: Read + Seek> ReverseLines<R> {
         }
     }
 
-    /// The next-older line and the byte offset it starts at. The trailing
-    /// `\n` is not included; empty lines are skipped.
-    ///
     /// # Errors
     ///
     /// When the file cannot be read.
@@ -80,13 +59,9 @@ impl<R: Read + Seek> ReverseLines<R> {
             self.pos = start;
 
             let Some(first_nl) = memchr::memchr(b'\n', &buf) else {
-                // The whole chunk is the middle of one line.
                 self.grow_carry(buf);
                 continue;
             };
-            // Everything after the first newline is whole lines; the last of
-            // them is completed at its end by the carry from the previous
-            // (later) chunk.
             let tail = buf.split_off(first_nl + 1);
             buf.truncate(first_nl);
             let tail_start = start + first_nl as u64 + 1;
@@ -96,8 +71,6 @@ impl<R: Read + Seek> ReverseLines<R> {
                 line_start = nl + 1;
             }
             if self.oversized {
-                // The last segment is the head of the oversized line, which
-                // starts here: drop it along with the discarded rest.
                 self.oversized = false;
                 self.skipped_oversized += 1;
             } else {
@@ -105,8 +78,6 @@ impl<R: Read + Seek> ReverseLines<R> {
                 last.append(&mut self.carry);
                 self.push(tail_start + line_start as u64, &last);
             }
-            // The bytes before the first newline end a line that starts
-            // further back; they wait for the next chunk.
             self.carry.clear();
             self.grow_carry(buf);
         }
@@ -120,7 +91,6 @@ impl<R: Read + Seek> ReverseLines<R> {
         }
     }
 
-    /// Prepend `head` to the carry (it precedes it in the file).
     fn grow_carry(&mut self, mut head: Vec<u8>) {
         if self.oversized {
             return;
@@ -148,7 +118,6 @@ mod tests {
         out
     }
 
-    /// Forward reference: what a plain split would say, newest first.
     fn expected(data: &[u8]) -> Vec<(u64, String)> {
         let mut out = Vec::new();
         let mut start = 0;
@@ -204,7 +173,6 @@ mod tests {
         let (off5, _) = r.next_line().unwrap().unwrap();
         let (off4, l4) = r.next_line().unwrap().unwrap();
         assert_eq!(l4, b"line4");
-        // Stop here; resume from the oldest line returned.
         let resumed = all(data, off4, 3);
         let texts: Vec<&str> = resumed.iter().map(|(_, l)| l.as_str()).collect();
         assert_eq!(texts, vec!["l3", "line2", "l1"]);

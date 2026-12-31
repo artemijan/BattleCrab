@@ -1,6 +1,3 @@
-//! The NPC AI and what hangs on it: a blow, a chase, a follow, the leash home,
-//! the regen task and the quest timers of an NPC.
-
 use super::*;
 use crate::game_loop::npc;
 use data::model::components::combat::{AttackState, CoreAiDisabled, RangedReload};
@@ -25,9 +22,6 @@ fn ai(world: &World, oid: i32) -> NpcAi {
     *world.comp::<NpcAi>(oid)
 }
 
-/// `onActionAttacked`: already fighting, a blow whose most-hated is not the
-/// AI's target re-issues `setIntention(ATTACK, attacker)`, which takes the
-/// attacker as the target and thinks.
 #[test]
 fn a_blow_retargets_a_fighting_mob_whose_target_is_not_the_most_hated() {
     const GONE: i32 = 777_777;
@@ -48,9 +42,6 @@ fn a_blow_retargets_a_fighting_mob_whose_target_is_not_the_most_hated() {
     assert_eq!(ai(&world, MOB).target, PLAYER);
 }
 
-/// `Defender.addDamageHate` refuses another Defender's hate, but `addDamage`
-/// still notifies ATTACKED: the struck Defender runs and enters stance with
-/// no hate on the attacker.
 #[test]
 fn a_defender_struck_by_a_defender_still_reacts() {
     let (mut world, _rx) = world_with_mob();
@@ -79,8 +70,6 @@ fn a_defender_struck_by_a_defender_still_reacts() {
     );
 }
 
-/// A boss's and an area NPC's `isInCombat()` is the attack stance, not a
-/// hate list.
 #[test]
 fn in_combat_reads_the_attack_stance_not_the_hate_list() {
     let (mut world, _rx) = world_with_mob();
@@ -99,8 +88,8 @@ fn in_combat_reads_the_attack_stance_not_the_hate_list() {
     assert!(npc::area::npc_in_combat(&world, MOB));
 }
 
-/// `teleToLocation`: z on the geodata (none here, so as given) plus 5, and a
-/// heading of 0 keeps the current one.
+/// A teleport puts z on the geodata (as given where there is none) plus 5, and
+/// a heading of 0 keeps the current one.
 #[test]
 fn an_npc_teleport_lifts_z_and_keeps_a_zero_heading() {
     let (mut world, _rx) = world_with_mob();
@@ -114,10 +103,6 @@ fn an_npc_teleport_lifts_z_and_keeps_a_zero_heading() {
     assert_eq!((p.x, p.y, p.z, p.heading), (200, 0, -95, 1234));
 }
 
-/// `broadcastMoveToLocation`'s throttle runs from the move's
-/// `lastBroadcastTime`: a direct chase (announced by `MoveToPawn` alone)
-/// resends on its first update, then every 10 ticks, and a mid-leg speed
-/// rebase does not restart it.
 #[test]
 fn the_chase_resend_runs_from_the_last_announcement() {
     let (mut world, mut rx) = world_with_mob();
@@ -145,12 +130,11 @@ fn the_chase_resend_runs_from_the_last_announcement() {
     let mut resends = Vec::new();
     for tick in 100..=121 {
         world.tick = tick;
-        if tick == 105 {
-            // A haste lands mid-leg: the broadcast stamp is kept.
-            if let Some(s) = world.objects.get_component_mut::<Speeds>(&MOB) {
-                s.run_spd *= 2.0;
-                s.walk_spd *= 2.0;
-            }
+        if tick == 105
+            && let Some(s) = world.objects.get_component_mut::<Speeds>(&MOB)
+        {
+            s.run_spd *= 2.0;
+            s.walk_spd *= 2.0;
         }
         crate::game_loop::space::visibility::movement_tick(&mut world);
         if drain_count(&mut rx, opcodes::MOVE_TO_PAWN) > 0 {
@@ -160,9 +144,6 @@ fn the_chase_resend_runs_from_the_last_announcement() {
     assert_eq!(resends, vec![101, 111, 121]);
 }
 
-/// Only `setIntention(FOLLOW)` keeps the FOLLOW intention the move broadcast
-/// reads: such a follower is announced with `MoveToPawn`, one from a plain
-/// `startFollow` with `MoveToLocation`.
 #[test]
 fn a_plain_follow_is_not_a_follow_intention() {
     const FOLLOWER: i32 = 9352;
@@ -190,8 +171,6 @@ fn a_plain_follow_is_not_a_follow_intention() {
     );
 }
 
-/// "No path found": an NPC goes straight to the requested point, off the
-/// geodata.
 #[test]
 fn an_npc_with_no_path_moves_straight() {
     let (mut world, _rx) = world_with_mob();
@@ -205,9 +184,6 @@ fn an_npc_with_no_path_moves_straight() {
     assert!(m.geo_path.is_none());
 }
 
-/// `dangerousFall`: a monster whose destination is more than 100 below or
-/// above it within 500 asks for a path although the line is not cut, and the
-/// request carries `isAttackable()` for the grid search.
 #[test]
 fn a_dangerous_fall_asks_for_a_path() {
     let (mut world, _rx) = world_with_mob();
@@ -223,8 +199,6 @@ fn a_dangerous_fall_asks_for_a_path() {
     assert_eq!(sent[0].to, (230, 0, -200));
 }
 
-/// The regen task starts on the first loss and fires one period later, then
-/// every period — each NPC on its own phase.
 #[test]
 fn an_npc_regenerates_on_its_own_phase() {
     let (mut world, ..) = combat_test_world();
@@ -258,7 +232,6 @@ fn an_npc_regenerates_on_its_own_phase() {
         "the first beat, one period after the loss"
     );
 
-    // Full again: the task stops.
     let max = world.vitals(9354).max_hp;
     world.vitals_mut(9354).cur_hp = f64::from(max);
     world.tick = 38;
@@ -266,8 +239,6 @@ fn an_npc_regenerates_on_its_own_phase() {
     assert!(!world.objects.has_component::<NpcRegenTask>(&9354));
 }
 
-/// `getQuestTimer(name, npc, player)`: the same name on two NPCs is two
-/// timers, and `cancelQuestTimer` takes only the one asked for.
 #[test]
 fn quest_timers_are_keyed_by_npc_and_player() {
     use crate::game_loop::quests::timers;
@@ -281,14 +252,11 @@ fn quest_timers_are_keyed_by_npc_and_player() {
     assert!(world.quest_timers.has(QUEST, "CHECK", MOB, PLAYER));
     assert!(!world.quest_timers.has(QUEST, "CHECK", 0, PLAYER));
 
-    // `cancelQuestTimers(name)`: all of them.
     timers::start_quest_timer(&mut world, QUEST, "CHECK", 1000, 0, 0, false);
     timers::cancel_quest_timers(&mut world, QUEST, "CHECK");
     assert_eq!(world.quest_timers.len(), 0);
 }
 
-/// A player-less timer is kept with no player; a repeating one stays and
-/// re-arms when it fires; a player's timers stop at logout.
 #[test]
 fn player_less_and_repeating_quest_timers() {
     use crate::game_loop::quests::timers;
@@ -308,7 +276,6 @@ fn player_less_and_repeating_quest_timers() {
         world.quest_timers.has(QUEST, "CHECK", MOB, PLAYER),
         "a repeating timer stays"
     );
-    // A one-shot leaves the map when it fires.
     timers::start_quest_timer(&mut world, QUEST, "STOP", 2000, MOB, PLAYER, false);
     let seq = world.next_request_seq() - 1;
     assert!(timers::take_due_quest_timer(
@@ -324,9 +291,6 @@ fn player_less_and_repeating_quest_timers() {
     assert!(world.quest_timers.has(QUEST, "despawn", MOB, 0));
 }
 
-/// `AttackableAI.onActionAttacked` → `setIntention(ATTACK)` thinks at once:
-/// the struck mob swings (or closes) inside the blow, not on the next 1 s
-/// think, and `clientStartAutoAttack` puts it in combat stance.
 #[test]
 fn a_struck_mob_thinks_at_once_and_draws() {
     let (mut world, mut rx) = world_with_mob();
@@ -352,7 +316,6 @@ fn a_struck_mob_thinks_at_once_and_draws() {
             .any(|p| p.first() == Some(&opcodes::AUTO_ATTACK_START)),
         "AutoAttackStart on the first blow"
     );
-    // `setRunning()` resends the NpcInfo with the ChangeMoveType.
     let run = packets
         .iter()
         .position(|p| p.first() == Some(&opcodes::CHANGE_MOVE_TYPE));
@@ -362,8 +325,6 @@ fn a_struck_mob_thinks_at_once_and_draws() {
     assert!(matches!((run, info), (Some(r), Some(i)) if r < i));
 }
 
-/// `if (!me.isCoreAIDisabled())`: a struck mob with its core AI off takes
-/// the hate but no ATTACK intention.
 #[test]
 fn a_struck_mob_with_its_core_ai_off_does_not_attack() {
     let (mut world, _rx) = world_with_mob();
@@ -380,8 +341,6 @@ fn a_struck_mob_with_its_core_ai_off_does_not_attack() {
     );
 }
 
-/// `thinkActive` still runs with the core AI off: a mob far from its spawn
-/// with nothing to fight walks home (`returnHome`: `MOVE_TO` the spawn).
 #[test]
 fn a_mob_with_its_core_ai_off_still_walks_home() {
     let (mut world, _rx) = world_with_mob();
@@ -394,7 +353,6 @@ fn a_mob_with_its_core_ai_off_still_walks_home() {
     assert_eq!(intention(&world, MOB), NpcIntention::MoveTo);
 }
 
-/// `Monster.isAggressive()` is false under PASSIVE, so the `[A]` mark drops.
 #[test]
 fn a_pacified_monster_loses_its_aggressive_mark() {
     let mut t = data::npc_data::default_template(99_342);
@@ -413,8 +371,6 @@ fn a_pacified_monster_loses_its_aggressive_mark() {
     );
 }
 
-/// `Doppelganger.getTeam()` reads the summoner's team when asked, not a copy
-/// taken at the summon.
 #[test]
 fn a_clone_shows_its_summoners_current_team() {
     use super::doppelganger_tests::{OWNER, clone_attack, world};
@@ -428,7 +384,6 @@ fn a_clone_shows_its_summoners_current_team() {
     assert_eq!(view.team, 2);
 }
 
-/// `Defender.addDamageHate` takes nothing from another `Defender`.
 #[test]
 fn a_defender_takes_no_hate_from_a_defender() {
     let (mut world, ..) = combat_test_world();
@@ -443,8 +398,6 @@ fn a_defender_takes_no_hate_from_a_defender() {
     ));
 }
 
-/// `Npc.onDecay` → `stopQuestTimers`: a quest timer bound to an NPC that
-/// has gone does not fire, and its name is free again.
 #[test]
 fn a_quest_timer_dies_with_its_npc() {
     let (mut world, _rx) = world_with_mob();
@@ -463,10 +416,6 @@ fn a_quest_timer_dies_with_its_npc() {
     assert_eq!(world.quest_timers.len(), 0);
 }
 
-/// An NPC archer (`<attack type="BOW">`, a bow in its template's right hand)
-/// never waits out a reload: Java's reload gate sits under `weaponItem !=
-/// null`, and `Npc.getActiveWeaponItem()` is null. Past its swing it swings
-/// again.
 #[test]
 fn an_npc_archer_never_waits_out_a_reload() {
     const ARCHER_NPC: i32 = 92_701;
@@ -498,9 +447,6 @@ fn an_npc_archer_never_waits_out_a_reload() {
     );
 }
 
-/// `stopTransformation`'s `notifyAction(THINK)` for a summon: it thinks at
-/// once — here its follow leg toward an owner who walked off starts on the
-/// untransform itself, not on the next AI tick.
 #[test]
 fn an_untransformed_summon_thinks_at_once() {
     use data::model::components::summons::{ServitorOf, SummonTransform};
@@ -509,7 +455,6 @@ fn an_untransformed_summon_thinks_at_once() {
     let (mut world, ..) = test_world();
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, PLAYER, 1000, 1000, 0);
-    // A test template of the AI subtree the think entry serves.
     add_test_npc(&mut world, PET, SUMMON_NPC, "Monster", 5, 1050, 1000, 0);
     world.set_summon_owner(
         PET,
@@ -520,7 +465,6 @@ fn an_untransformed_summon_thinks_at_once() {
     );
     crate::game_loop::admin::transforms::apply_transform_state(&mut world, PET, 111, true);
     assert!(world.objects.has_component::<SummonTransform>(&PET));
-    // The owner walks 700 away while the summon stands.
     world.position_mut(PLAYER).x = 1750;
     assert!(!world.objects.has_component::<Movement>(&PET));
 
@@ -533,8 +477,6 @@ fn an_untransformed_summon_thinks_at_once() {
     );
 }
 
-/// `setTarget(healTarget)` ahead of `doCast`: a mob healing itself holds
-/// itself as its AI target until the next `thinkAttack`.
 #[test]
 fn the_heal_rung_points_the_ai_target_at_the_healed() {
     let heal = super::npc_cast_tests::self_heal();
@@ -547,7 +489,7 @@ fn the_heal_rung_points_the_ai_target_at_the_healed() {
         v.cur_hp = f64::from(v.max_hp) * 0.1;
     }
 
-    // At 10 % HP the heal chance is 135 %: certain.
+    // At 10 % HP the heal chance is 135 %, so it is certain.
     assert!(crate::game_loop::npc::cast::try_cast(
         &mut world,
         mob,
@@ -556,8 +498,6 @@ fn the_heal_rung_points_the_ai_target_at_the_healed() {
     assert_eq!(world.comp::<NpcAi>(mob).target, mob);
 }
 
-/// A wounded monster at `x` fighting `PLAYER`, spawned at the origin: past the
-/// 1500 leash once `x` is.
 fn dragged_mob(world: &mut World, x: i32) {
     add_test_npc(world, MOB, 92_801, "Monster", 20, x, 0, 0);
     world.comp_mut::<data::model::npc::Npc>(MOB).spawn_loc = (0, 0, 0);
@@ -570,8 +510,6 @@ fn dragged_mob(world: &mut World, x: i32) {
     ai.attack_timeout_tick = tick + 10_000;
 }
 
-/// [`dragged_mob`] at 1600, with the player 100 further, has thought once and
-/// turned home.
 #[track_caller]
 fn leashed_mob_on_its_way_home() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = combat_test_world();
@@ -583,9 +521,6 @@ fn leashed_mob_on_its_way_home() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `AttackableAI.thinkAttack`'s leash: `setIntention(MOVE_TO, spawn)`. The
-/// mob walks the whole way (no teleport), the 1 s think leaves it alone on
-/// the way, and the arrival (`onEvtArrived`) sets ACTIVE on the spawn point.
 #[test]
 fn a_leashed_mob_walks_to_its_spawn_and_arrives_active() {
     let (mut world, _rx) = leashed_mob_on_its_way_home();
@@ -623,14 +558,11 @@ fn a_leashed_mob_walks_to_its_spawn_and_arrives_active() {
     assert_ne!(intention(&world, MOB), NpcIntention::MoveTo);
 }
 
-/// On the way home the mob still answers a hit: `onActionAttacked` sets
-/// ATTACK whatever the intention was.
 #[test]
 fn a_hit_on_the_way_home_turns_the_mob_back() {
     let (mut world, _rx) = leashed_mob_on_its_way_home();
-    // Struck past the leash range, `onEvtAttacked`'s think would only send it
-    // home again (Java's `thinkAttack` leash runs first); let it walk back
-    // inside the range, then strike.
+    // The leash is checked first: a mob struck beyond it only turns home, so
+    // let it walk back inside before the blow.
     for _ in 0..600 {
         if world
             .objects

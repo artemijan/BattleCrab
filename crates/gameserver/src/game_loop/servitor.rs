@@ -1,16 +1,3 @@
-//! Servitors — the summoned-creature half of G29.
-//!
-//! Java models a servitor as a `Summon` (a `Creature` subclass) owned by a
-//! player. This port reuses the existing NPC entity and marks it with a
-//! [`ServitorOf`] component instead: a servitor is already "an NPC with a
-//! template, stats, position and an AI", and the only genuinely new state is
-//! the owner link and the lifetime.
-//!
-//! **Scope of this slice:** summoning, ownership, unsummon and the owner's
-//! `PetInfo` view. The servitor stands where it was summoned; follow/attack AI
-//! and the `SummonInfo` packet that shows it to *other* players are separate
-//! slices (see `PLAN_G29_SERVITOR_SUMMON.md`).
-
 mod ai;
 mod death;
 pub(crate) mod evolve;
@@ -74,28 +61,12 @@ pub(crate) use shots::{
 };
 pub(crate) use stats::{ability_change_pump, recalculate_pet_stats, recompute_servitors};
 
-/// Java's `Servitor.run()` period — a fixed `usedtime = 5000` ms.
 const LIFE_TICK_SECS: u64 = 5;
 
-/// Java's default `consumeItemInterval`:
-///
-/// ```java
-/// final int consumeItemInterval = (_consumeItemInterval > 0 ? _consumeItemInterval
-///     : (template.getRace() != Race.SIEGE_WEAPON ? 240 : 60)) * 1000;
-/// ```
-///
-/// **240 s for an ordinary servitor, 60 s for a siege weapon.** The split is
-/// not decoration: Summon Siege Golem (13) is learnable and costs 40 C-grade
-/// gemstones a go, so running it on the ordinary interval quarters the price of
-/// the most expensive summon in the game.
-///
-/// No skill on this dist declares a `consumeItemInterval` of its own, so the
-/// default arm is the whole of it.
+/// Seconds between item payments; a siege weapon pays every 60.
 const CONSUME_INTERVAL_SECS: u64 = 240;
 const SIEGE_WEAPON_CONSUME_INTERVAL_SECS: u64 = 60;
 
-/// The consume period for one servitor — [`CONSUME_INTERVAL_SECS`] unless the
-/// template's `<race>` is `SIEGE_WEAPON`.
 fn consume_interval_secs(world: &World, npc_id: i32) -> u64 {
     let siege_weapon = world
         .data
@@ -110,21 +81,14 @@ fn consume_interval_secs(world: &World, npc_id: i32) -> u64 {
     }
 }
 
-/// The `Summon` constructor's spawn scatter: `Rnd.get(-100, 100)` on each axis.
 const SPAWN_OFFSET: i32 = 100;
 
-/// Java's leash: further than this from its owner and the servitor is forced
-/// back into follow, regardless of what it was doing.
 const LEASH_DISTANCE: f64 = 2000.0;
 
-/// The Sin Eater's display id — the one species Java summons at its *owner's*
-/// level rather than its template level (`Pet`'s three-arg constructor).
+/// The Sin Eater's display id: it alone is summoned at its owner's level, not
+/// its template level.
 const SIN_EATER_DISPLAY_ID: i32 = 12564;
 
-/// The summon half of `Player.setTeam`: the summons wear their owner's team
-/// (`Summon.getTeam`), so the pet and each servitor `broadcastStatusUpdate`
-/// (`updateAndBroadcastStatus(1)`: the owner's `PetSummonInfo` and
-/// `PetStatusUpdate`, everyone else's `SummonInfo`). Pet first, as Java.
 pub(crate) fn broadcast_team_to_summons(world: &mut World, owner_oid: i32) {
     let mut summons: Vec<i32> = pet_of(world, owner_oid).into_iter().collect();
     summons.extend(servitors_of(world, owner_oid));
@@ -134,22 +98,17 @@ pub(crate) fn broadcast_team_to_summons(world: &mut World, owner_oid: i32) {
     }
 }
 
-/// The owner's servitors and pet.
 pub(crate) fn summons_of(world: &World, owner_oid: i32) -> Vec<i32> {
     let mut all = servitors_of(world, owner_oid);
     all.extend(pet_of(world, owner_oid));
     all
 }
 
-/// Java `Player.getServitors().values()` — the owner's live servitors, pet
-/// excluded, in summon order.
 pub(crate) fn servitors_of(world: &World, owner_oid: i32) -> Vec<i32> {
     world
         .objects
         .get_component::<data::model::components::summons::SummonRef>(&owner_oid)
         .map_or_default(|r| {
-            // Validated on read: a despawn path that forgot to clear the link
-            // drops out here rather than leaving a dangling id.
             r.servitors
                 .iter()
                 .copied()
@@ -158,26 +117,17 @@ pub(crate) fn servitors_of(world: &World, owner_oid: i32) -> Vec<i32> {
         })
 }
 
-/// Java `Player.getFirstServitor()` (and `getAnyServitor()`, the same pick
-/// here): the first of [`servitors_of`].
 pub(crate) fn first_servitor(world: &World, owner_oid: i32) -> Option<i32> {
     servitors_of(world, owner_oid).first().copied()
 }
 
-/// The inverse of [`servitor_of`] — given a servitor, who owns it. The owner
-/// link lives on the servitor as `ServitorOf`, which is also what makes Java's
-/// `canStart` (`effected.isSummon()`) expressible: no component, not a
-/// servitor, no owner.
 pub(crate) fn owner_of(world: &World, servitor_oid: i32) -> Option<i32> {
     let servitor = world.comp_opt::<ServitorOf>(servitor_oid);
     servitor.map(|s| s.owner_object_id)
 }
 
-/// `Summon.instant` — spawn a servitor for `owner_oid`.
-///
-/// Java unsummons any existing servitors first (`player.getServitors().values()
-/// .forEach(s -> s.unSummon(player))`), so re-casting swaps rather than stacks.
-/// `SummonMulti` is the same spawn without that step.
+/// Unsummons any servitors already out, so a re-cast swaps rather than stacks
+/// (`summon_multi` does not).
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn summon_servitor(
     world: &mut World,
@@ -188,12 +138,9 @@ pub(crate) fn summon_servitor(
     consume_item_id: i32,
     consume_item_count: i64,
 ) -> Option<i32> {
-    // Players only (Java's `if (!effected.isPlayer()) return`).
     world
         .objects
         .get_component::<data::model::Player>(&owner_oid)?;
-    // `getServitors().values().forEach(s -> s.unSummon(player))`: servitors
-    // only, a pet stays out.
     for servitor in servitors_of(world, owner_oid) {
         unsummon(world, servitor);
     }
@@ -208,8 +155,6 @@ pub(crate) fn summon_servitor(
     )
 }
 
-/// `SummonMulti.instant` — another servitor beside those already out, if
-/// its `summon_points` still fit under the owner's `MAX_SUMMON_POINTS`.
 pub(crate) fn summon_multi(
     world: &mut World,
     owner_oid: i32,
@@ -236,7 +181,6 @@ pub(crate) fn summon_multi(
     )
 }
 
-/// Java `Player.getSummonPoints()` — what the servitors out cost together.
 pub(crate) fn summon_points_used(world: &World, owner_oid: i32) -> i32 {
     servitors_of(world, owner_oid)
         .iter()
@@ -245,7 +189,6 @@ pub(crate) fn summon_points_used(world: &World, owner_oid: i32) -> i32 {
         .sum()
 }
 
-/// Java `Player.getMaxSummonPoints()` — the `MAX_SUMMON_POINTS` stat.
 pub(crate) fn max_summon_points(world: &World, owner_oid: i32) -> i32 {
     crate::game_loop::helpers::stat_value(
         world,
@@ -256,8 +199,6 @@ pub(crate) fn max_summon_points(world: &World, owner_oid: i32) -> i32 {
     .to_i32()
 }
 
-/// The spawn both summon effects share: Java's `new Servitor(...)` through
-/// `spawnMe()`.
 fn spawn_servitor(
     world: &mut World,
     owner_oid: i32,
@@ -268,10 +209,6 @@ fn spawn_servitor(
     summon_points: i32,
 ) -> Option<i32> {
     let pos = maybe_position(world, owner_oid)?;
-    // The `Summon` constructor: "Make sure summon does not spawn in a wall" —
-    // the owner's spot plus `Rnd.get(-100, 100)` on x, then on y, walked
-    // through `GeoEngine.getValidLocation` from the owner. The heading is the
-    // owner's (`summon.setHeading(player.getHeading())`).
     let (tx, ty) = (
         pos.x + world.roll(SPAWN_OFFSET * 2 + 1) - SPAWN_OFFSET,
         pos.y + world.roll(SPAWN_OFFSET * 2 + 1) - SPAWN_OFFSET,
@@ -282,16 +219,14 @@ fn spawn_servitor(
     let servitor_oid =
         crate::game_loop::npc::spawn::spawn_npc_at(world, npc_id, x, y, z, pos.heading)?;
 
-    // `lifeTime <= 0` → Java's `Integer.MAX_VALUE` ("Classic hack. Resummon
-    // upon entering game."), i.e. no expiry while the session lasts.
+    // A `life_time` of 0 or less never expires.
     let expires_at_tick = if life_time > 0 {
         world.tick + life_time.to_u64() * TICKS_PER_SECOND
     } else {
         u64::MAX
     };
-    // "Summons must have their master buffs upon spawn." Before the owner
-    // link goes on, as Java applies them before `spawnMe()`: the summon is
-    // not in anyone's view yet, so no info packet rides on each buff.
+    // Copied before the owner link goes on: the summon is in nobody's view yet,
+    // so no info packet rides on each buff.
     copy_owner_buffs(world, owner_oid, servitor_oid);
     world.set_summon_owner(
         servitor_oid,
@@ -300,16 +235,12 @@ fn spawn_servitor(
             reference_skill,
             expires_at_tick,
             life_time_secs: life_time,
-            // Java: a fresh summon follows (`getFollowStatus()` defaults true).
             following: true,
             defending: false,
             consume_item_id,
             consume_item_count,
-            // `Servitor.run` runs at once (delay 0) and takes its 5 s off
-            // `_consumeItemIntervalRemaining` on that first run too, so the
-            // first payment falls one period less one tick after the spawn
-            // (235 s, 55 s for a siege weapon); every later one a full period
-            // after the last.
+            // The first payment falls one life tick early (235 s, 55 s for a
+            // siege weapon).
             next_consume_tick: if consume_item_id > 0 {
                 world.tick
                     + (consume_interval_secs(world, npc_id) - LIFE_TICK_SECS) * TICKS_PER_SECOND
@@ -319,43 +250,26 @@ fn spawn_servitor(
             summon_points,
         },
     );
-    // Now a playable: its stats again, under the player caps.
     crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, servitor_oid);
-    // `summon.setCurrentHp(getMaxHp()); setCurrentMp(getMaxMp())`.
     restore_hp_mp(world, servitor_oid);
     add_servitor_link(world, owner_oid, servitor_oid);
-    // `spawnMe()` → `Summon.onSpawn` → `restoreEffects()`: the buffs it was
-    // last put away with.
     restore::restore_effects(world, servitor_oid);
-    // `summon.setRunning()`.
     if let Some(sp) = world.objects.get_component_mut::<Speeds>(&servitor_oid) {
         sp.running = true;
     }
-    // `Servitor.onSpawn`: `scheduleAtFixedRate(this, 0, 5000)` — the first
-    // run is immediate, then every 5 s.
     world.scheduler.schedule(
         world.tick,
         crate::game_loop::scheduler::ScheduledTask::ServitorLifeTick { servitor_oid },
     );
     send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Summoned);
-    // Everyone else nearby gets `SummonInfo` with the spawn animation — Java's
-    // `setShowSummonAnimation(true)` before `spawnMe()`.
     broadcast_summon_info(world, servitor_oid, true);
     send_spawn_relations(world, owner_oid, servitor_oid);
     crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, servitor_oid, npc_id);
     Some(servitor_oid)
 }
 
-/// `Summon.instant` / `SummonMulti.instant`: every buff on the owner that is
-/// not negative, not a transformation and `isSharedWithSummon` lands on the
-/// new servitor with the time it has left (`sk.applyEffects(player, summon,
-/// false, effect.getTime())`).
-///
-/// A passive never lands through that call in Java (`applyEffects` adds the
-/// continuous half only for a toggle or a continuous skill), so it is skipped
-/// here. Toggles are skipped too: Java does hand them over, but a toggle's
-/// upkeep on this port is driven by its caster's own tick chain, which a
-/// servitor does not run.
+/// Toggles are skipped: their upkeep runs on the caster's own tick chain, which
+/// a servitor does not run.
 fn copy_owner_buffs(world: &mut World, owner_oid: i32, servitor_oid: i32) {
     use data::model::skill::target::OperateType;
     let buffs: Vec<(i32, i32, u64)> = world
@@ -383,7 +297,6 @@ fn copy_owner_buffs(world: &mut World, owner_oid: i32, servitor_oid: i32) {
         {
             continue;
         }
-        // `BuffInfo.getTime()`: whole seconds left; a buff with no end is skipped.
         let remaining = crate::game_loop::net::buff_secs_left(expires_at_tick, world.tick);
         if remaining <= 0 {
             continue;
@@ -398,13 +311,6 @@ fn copy_owner_buffs(world: &mut World, owner_oid: i32, servitor_oid: i32) {
     }
 }
 
-/// The tail of `Summon.onSpawn` past `updateAndBroadcastStatus(0)`:
-/// `RelationChanged` for the summon to its owner and to every player who can
-/// see the owner, then `ExPartyPetWindowAdd` to the rest of the party.
-///
-/// The summon's reputation and pvp flag are its owner's
-/// (`Summon.getReputation` / `getPvpFlag`), and so is whether it can be
-/// attacked (`Summon.isAutoAttackable`).
 pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i32) {
     use data::model::components::space::RegionCell;
     let Some(owner) = world
@@ -415,7 +321,6 @@ pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i3
     };
     let reputation = owner.reputation;
     let pvp_flag = flag_of(world, owner_oid);
-    // `new RelationChanged(this, _owner.getRelation(_owner), false)`.
     send_to_player(
         world,
         owner_oid,
@@ -463,7 +368,6 @@ pub(crate) fn send_spawn_relations(world: &World, owner_oid: i32, summon_oid: i3
     }
 }
 
-/// `ExPartyPetWindowAdd` (`add`) or `ExPartyPetWindowUpdate` for one summon.
 fn party_pet_window(world: &World, owner_oid: i32, summon_oid: i32, add: bool) -> Option<Vec<u8>> {
     let display_id = world
         .objects
@@ -482,13 +386,8 @@ fn party_pet_window(world: &World, owner_oid: i32, summon_oid: i32, add: bool) -
     ))
 }
 
-/// The summon-type discriminator every summon packet carries
-/// (`PetSummonInfo`, `PetStatusUpdate`, `PetStatusShow`, `PetDelete`,
-/// `ExPartyPetWindow*`): Java's `Servitor.getSummonType()` = 1,
-/// `Pet.getSummonType()` = 2. The party-window rows in
-/// `party::summon_views` carry the same pair. (`PartySpelled` is the one
-/// packet with the other order — pet 1, servitor 2 — written in
-/// `skills::effects::icons`.)
+/// Summon type on the wire: servitor 1, pet 2. `PartySpelled` alone uses the
+/// reverse.
 pub(crate) fn summon_type(world: &World, summon_oid: i32) -> u8 {
     if world
         .objects
@@ -500,20 +399,13 @@ pub(crate) fn summon_type(world: &World, summon_oid: i32) -> u8 {
     }
 }
 
-/// `Summon.unSummon` — remove one summon, servitor or pet, from the world
-/// and from its owner's links.
-///
-/// Returns the object id that went away, so callers can report it.
 pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
     let owner_oid = world
         .objects
         .get_component::<ServitorOf>(&summon_oid)?
         .owner_object_id;
-    // `storeEffect(true)`: what it carries now is what it comes back with.
     restore::store_effects(world, summon_oid, true);
     remove_summon_link(world, owner_oid, summon_oid);
-    // `owner.sendPacket(new PetDelete(getSummonType(), getObjectId()))`, then
-    // `ExPartyPetWindowDelete` to the rest of the party.
     let summon_type = summon_type(world, summon_oid);
     send_to_player(
         world,
@@ -529,11 +421,6 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
             Some(owner_oid),
         );
     }
-    // `if (getInventory() != null && getInventory().getSize() > 0)`: a pet
-    // put away still carrying things tells its owner the collar is now locked
-    // (`setPetInvItems(true)`). The flag itself is not kept: the collar gates
-    // (`item_lock::is_available`, the drop refusal) read the pet bag, which
-    // stays on the owner, so they see exactly what Java's flag records.
     if world
         .objects
         .has_component::<data::model::components::summons::PetOf>(&summon_oid)
@@ -548,7 +435,6 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
             server_packets::sm_ids::THERE_ARE_ITEMS_IN_YOUR_PET_INVENTORY_RENDERING_YOU_UNABLE_TO_SELL_TRADE_DROP_PET_SUMMONING_ITEMS_PLEASE_EMPTY_YOUR_PET_INVENTORY,
         );
     }
-    // A cast it was still walking towards goes with it.
     world
         .objects
         .remove_component::<data::model::components::summons::SummonCastOrder>(&summon_oid);
@@ -557,15 +443,10 @@ pub(crate) fn unsummon(world: &mut World, summon_oid: i32) -> Option<i32> {
         .get_component::<data::model::components::space::RegionCell>(&summon_oid)?
         .0;
     crate::game_loop::npc::death::despawn_npc(world, summon_oid, region);
-    // `if (owner != null)`: the owner's Beast shots stop auto-using.
     shots::disable_beast_auto_shots(world, owner_oid);
     Some(summon_oid)
 }
 
-/// `Player.onTeleported`'s summon step: the pet and every servitor are
-/// teleported onto their owner (`teleToLocation(getLocation(), false)` — the
-/// exact spot), move into the owner's instance, drop what they were doing,
-/// come off Hold and trail the owner again; then `updateAndBroadcastStatus`.
 pub(crate) fn on_owner_teleported(world: &mut World, owner_oid: i32) {
     let Some(pos) = maybe_position(world, owner_oid) else {
         return;
@@ -576,17 +457,10 @@ pub(crate) fn on_owner_teleported(world: &mut World, owner_oid: i32) {
     {
         teleport_summon(world, owner_oid, summon, (pos.x, pos.y, pos.z), 0);
         ai::follow_after_teleport(world, summon);
-        // `updateAndBroadcastStatus(0)`: the owner's `PetSummonInfo` with
-        // the teleported value, `PetStatusUpdate` and the party rows (the
-        // onlookers have it through the re-introduction).
         send_pet_info(world, owner_oid, summon, PetInfoKind::Teleported);
     }
 }
 
-/// `Player.doRevive`'s summon step: an owner revived inside a peace zone
-/// pulls the pet to them, and every servitor that is not standing on an
-/// active siege field (`teleToLocation(this, true)` — scattered by
-/// `MaxOffsetOnTeleport`). The AI is not touched.
 pub(crate) fn on_owner_revived(world: &mut World, owner_oid: i32) {
     if !crate::game_loop::space::zones::in_zone(world, owner_oid, data::zone_data::ZoneKind::Peace)
     {
@@ -601,7 +475,6 @@ pub(crate) fn on_owner_revived(world: &mut World, owner_oid: i32) {
         .filter(|&s| crate::game_loop::combat::pvp::active_siege_residence(world, s).is_none())
         .collect();
     for summon in pet.into_iter().chain(servitors) {
-        // `summon.teleToLocation(this, true)`: the owner's spot, scattered.
         let spot = crate::game_loop::combat::death::restart::scattered_spot(
             world,
             summon,
@@ -612,13 +485,6 @@ pub(crate) fn on_owner_revived(world: &mut World, owner_oid: i32) {
     }
 }
 
-/// `summon.teleToLocation(loc)` called on the summon itself (Orfen's
-/// `onSkillSee` pull), not from its owner's teleport: `Creature.teleToLocation`'s
-/// prologue — one `ActionFailed` per casting bar (`Summon.sendPacket` goes to
-/// the owner), `abortCast()` behind its nothing-selected gate,
-/// `setTarget(null)`, `setIntention(ACTIVE)` — then [`teleport_summon`] with
-/// the location's heading. The summon stays in its own instance
-/// (`getInstanceWorld()`), which is its owner's.
 pub(crate) fn teleport_summon_to(
     world: &mut World,
     summon_oid: i32,
@@ -636,12 +502,7 @@ pub(crate) fn teleport_summon_to(
     teleport_summon(world, owner_oid, summon_oid, spot, heading);
 }
 
-/// `Summon.teleToLocation` + `Summon.onTeleported`: vanish from the old spot,
-/// appear at the new one in the owner's instance, and tell the owner's client
-/// where it went (`TeleportToLocation`). The re-introduction is
-/// `npc::introduce_npc`'s summon leg — `PetSummonInfo` with `PetStatusUpdate`
-/// for the owner, `SummonInfo` for everyone else. A `heading` of 0 keeps the
-/// summon's own (`if (heading != 0) setHeading(heading)`).
+/// A `heading` of 0 keeps the summon's own.
 fn teleport_summon(
     world: &mut World,
     owner_oid: i32,
@@ -657,7 +518,6 @@ fn teleport_summon(
         return;
     };
     let heading = if heading != 0 { heading } else { own_heading };
-    // `setInstance(owner.getInstanceWorld())`.
     let instance = crate::game_loop::helpers::instance_of(world, owner_oid);
     if instance != crate::game_loop::helpers::instance_of(world, summon_oid) {
         if instance == 0 {
@@ -679,8 +539,8 @@ fn teleport_summon(
     );
 }
 
-/// The `value` byte of `PetSummonInfo`: 0 = teleported, 1 = default,
-/// 2 = summoned (Java sends 2 whenever `isShowSummonAnimation()`).
+/// The `value` byte of `PetSummonInfo`: 0 = teleported, 1 = default, 2 =
+/// summoned.
 #[derive(Clone, Copy)]
 pub(crate) enum PetInfoKind {
     Summoned,
@@ -688,10 +548,6 @@ pub(crate) enum PetInfoKind {
     Teleported,
 }
 
-/// `Summon.sendInfo(player)` for the owner — the summon coming (back) into
-/// the owner's view: `PetSummonInfo(this, isDead() ? 0 : 1)` and, for a pet,
-/// its `PetItemList`. Nothing else: the status window and the party rows are
-/// `updateAndBroadcastStatus`'s ([`send_pet_info`]).
 pub(crate) fn send_info_to_owner(world: &World, owner_oid: i32, summon_oid: i32) {
     let kind = if crate::game_loop::helpers::is_dead(world, summon_oid) {
         PetInfoKind::Teleported
@@ -708,8 +564,6 @@ pub(crate) fn send_info_to_owner(world: &World, owner_oid: i32, summon_oid: i32)
     }
 }
 
-/// A summon's stats again: a pet's from its level row, any other from its
-/// template.
 pub(crate) fn recalculate_summon_stats(world: &mut World, summon_oid: i32) {
     if world.has::<data::model::components::summons::PetOf>(summon_oid) {
         recalculate_pet_stats(world, summon_oid);
@@ -718,22 +572,11 @@ pub(crate) fn recalculate_summon_stats(world: &mut World, summon_oid: i32) {
     }
 }
 
-/// `updateAndBroadcastStatus(1)`: the owner's window and what everyone else sees.
 pub(crate) fn show_summon(world: &mut World, owner_oid: i32, summon_oid: i32) {
     send_pet_info(world, owner_oid, summon_oid, PetInfoKind::Default);
     broadcast_summon_info(world, summon_oid, false);
 }
 
-/// `Summon.sendInfo` for the owner: `PetSummonInfo` (`PET_INFO`, 0xB2).
-///
-/// Other players get `SummonInfo` (0x8B, a masked packet) — not ported in this
-/// slice, so a servitor is currently visible only to the player who summoned
-/// it. That is a deliberate, documented narrowing, not an oversight.
-///
-/// Every caller on this port is the owner's half of
-/// `Summon.updateAndBroadcastStatus`, which pairs the packet with
-/// `PetStatusUpdate` and, in a party, `ExPartyPetWindowUpdate` for the other
-/// members — so both ride along here.
 pub(crate) fn send_pet_info(world: &World, owner_oid: i32, servitor_oid: i32, kind: PetInfoKind) {
     let Some(pkt) = build_pet_info(world, owner_oid, servitor_oid, kind) else {
         return;
@@ -749,10 +592,8 @@ pub(crate) fn send_pet_info(world: &World, owner_oid: i32, servitor_oid: i32, ki
     }
 }
 
-/// The fed / max-fed pair of `PetSummonInfo` and `PetStatusUpdate`: a pet's
-/// food bar, or a servitor's `getLifeTimeRemaining()` / `getLifeTime()` — in
-/// **milliseconds** (the `Summon` effect stores `lifeTime * 1000`), and
-/// `-1 / -1` for a servitor with no lifetime.
+/// Food bar for a pet; remaining and total lifetime in milliseconds for a
+/// servitor, -1/-1 with no lifetime.
 fn fed_pair(
     world: &World,
     servitor: &ServitorOf,
@@ -768,14 +609,12 @@ fn fed_pair(
     }
 }
 
-/// `Servitor.getLifeTimeRemaining()`, milliseconds.
 pub(super) fn remaining_life_ms(world: &World, servitor: &ServitorOf) -> i32 {
     let ticks = servitor.expires_at_tick.saturating_sub(world.tick);
     (ticks.saturating_mul(1000) / TICKS_PER_SECOND).to_i32()
 }
 
-/// `getExpForThisLevel()` / `getExpForNextLevel()`: a pet's from its own
-/// table, a servitor's from the players' one, both 0 at the top pet levels.
+/// Both are 0 at the top pet levels.
 fn exp_bar_ends(world: &World, template_id: i32, is_pet: bool, level: i32) -> (i64, i64) {
     let max_pet_level = i32::from(world.data.experience.max_pet_level);
     let exp_for = |lvl: i32| {
@@ -802,17 +641,14 @@ fn exp_bar_ends(world: &World, template_id: i32, is_pet: bool, level: i32) -> (i
     (this_level, next_level)
 }
 
-/// What both windows of a summon's owner are drawn from.
 struct SummonParts<'a> {
     template: &'a data::npc_data::NpcTemplate,
     pos: &'a Position,
     vitals: &'a Vitals,
     servitor: &'a ServitorOf,
-    /// `None` for a servitor.
     pet: Option<data::model::components::summons::PetOf>,
 }
 
-/// The parts of a live summon; `None` once any of them is gone.
 fn summon_parts(world: &World, servitor_oid: i32) -> Option<SummonParts<'_>> {
     let npc: &data::model::npc::Npc = world.comp_opt(servitor_oid)?;
     Some(SummonParts {
@@ -824,7 +660,6 @@ fn summon_parts(world: &World, servitor_oid: i32) -> Option<SummonParts<'_>> {
     })
 }
 
-/// The fields of `PetStatusUpdate` for one summon.
 fn pet_status_view(
     world: &World,
     owner_oid: i32,
@@ -893,18 +728,12 @@ fn build_pet_info(
         .get_component::<data::model::Player>(&owner_oid)
         .map(|p| (p.name.clone(), p.reputation, p.team))?;
 
-    // Java divides the wire speeds by `getMovementSpeedMultiplier()` (the
-    // client multiplies them back), the run/walk pair water-aware: the same
-    // fields and multiplier `UserInfo`/`CharInfo`/`SummonInfo` write.
+    // Wire speeds are divided by the move multiplier; the client multiplies
+    // them back.
     let mult = speeds.client_move_multiplier();
     let [run, walk, swim_run, swim_walk] = speeds.client_speed_fields();
 
-    // For a **pet** this pair is the real food bar; for a servitor Java reuses
-    // the same two fields for its remaining lifetime, which is what draws the
-    // summon time bar.
     let (cur_fed, max_fed) = fed_pair(world, servitor, pet);
-    // `Pet.getWeapon()` / `getArmor()`: what the pet wears in its right hand
-    // and on its chest; 0 for a servitor.
     let (weapon, armor) = match pet {
         Some(_) => world
             .objects
@@ -920,7 +749,6 @@ fn build_pet_info(
 
     let mut w = PacketWriter::new();
     w.write_u8(server_packets::opcodes::PET_INFO);
-    // `getSummonType()` — see [`summon_type`] for the pair written here.
     w.write_u8(summon_type(world, servitor_oid));
     w.write_i32(servitor_oid);
     w.write_i32(template.display_id + 1_000_000);
@@ -937,8 +765,8 @@ fn build_pet_info(
     w.write_f64(attack_speed_multiplier(world, servitor_oid, template));
     w.write_f64(collision.radius);
     w.write_f64(collision.height);
-    w.write_i32(weapon); // right hand weapon
-    w.write_i32(armor); // body armor
+    w.write_i32(weapon);
+    w.write_i32(armor);
     w.write_i32(0); // left hand weapon
     w.write_u8(match kind {
         PetInfoKind::Summoned => 2,
@@ -946,7 +774,7 @@ fn build_pet_info(
         PetInfoKind::Teleported => 0,
     });
     w.write_i32(-1); // NPCString id
-    // A pet sends its own name (empty until named); a servitor its
+    // A pet sends its own name (empty until named); a servitor sends its
     // template's only when the template is server-side named.
     let pet_name = if pet.is_some() {
         crate::game_loop::servitor::pet::summon_pet_name(world, servitor_oid).unwrap_or_default()
@@ -958,7 +786,6 @@ fn build_pet_info(
     w.write_string(&pet_name);
     w.write_i32(-1); // NPCString id
     w.write_string(&owner_name); // the title slot carries the owner's name
-    // `Summon.getPvpFlag()` / `getReputation()`: the owner's.
     w.write_u8(flag_of(world, owner_oid));
     w.write_i32(owner_reputation);
     w.write_i32(cur_fed);
@@ -967,11 +794,8 @@ fn build_pet_info(
     w.write_i32(vitals.max_hp);
     w.write_i32(vitals.cur_mp.to_i32());
     w.write_i32(vitals.max_mp);
-    // `getStat().getSp()`, `getLevel()`, `getExp()`; then the bar's ends,
-    // `getExpForThisLevel()` (the exp itself when below it) and
-    // `getExpForNextLevel()`: a pet's from its own table, a servitor's from
-    // the players' one, both 0 at the top pet levels. A servitor's exp is
-    // its `SummonStat`'s (`servitor_exp`), its sp 0.
+    // The bar's start is the exp itself when that is below the level's. A
+    // servitor's sp is 0.
     let (level, exp, sp) = pet.map_or_else(
         || {
             (
@@ -988,8 +812,6 @@ fn build_pet_info(
     w.write_i64(exp);
     w.write_i64(if this_level > exp { exp } else { this_level });
     w.write_i64(next_level);
-    // `getInventory().getTotalWeight()` for a pet, else 0; `getMaxLoad()`,
-    // which is 0 for anything but a player or a pet.
     let (load, max_load) = match pet {
         Some(_) => (
             world
@@ -1018,8 +840,7 @@ fn build_pet_info(
     w.write_i32(cs.p_atk_spd);
     w.write_i32(cs.m_atk_spd);
     w.write_u8(0); // ride status
-    w.write_u8(owner_team); // `Summon.getTeam()`: the owner's
-    // `getSoulShotsPerHit()` / `getSpiritShotsPerHit()`.
+    w.write_u8(owner_team);
     w.write_byte(shots_per_hit(world, servitor_oid, true).to_i32());
     w.write_byte(shots_per_hit(world, servitor_oid, false).to_i32());
     w.write_i32(0);
@@ -1031,9 +852,8 @@ fn build_pet_info(
     for id in aves {
         w.write_i16(id);
     }
-    // `_statusMask`: 0x01 betrayed (auto-attackable), 0x02 "can be chatted
-    // with" (unconditional), 0x04 running, 0x08 in attack stance, 0x10 dead,
-    // 0x20 `isMountable()`.
+    // Status mask: 0x01 betrayed (auto-attackable), 0x02 can be chatted with
+    // (always), 0x04 running, 0x08 in attack stance, 0x10 dead, 0x20 mountable.
     let mut status = 0x02u8;
     if crate::game_loop::skills::abnormal::flags_of(world, servitor_oid)
         & data::model::skill::effect_flag::BETRAYED
@@ -1058,9 +878,6 @@ fn build_pet_info(
     Some(w.into_bytes())
 }
 
-/// `Summon.getAttackSpeedMultiplier()` (`Formulas.calcAtkSpdMultiplier`) over
-/// the summon's buffs, plus the owner's Servitor Share pump the stat pass
-/// folds in.
 fn attack_speed_multiplier(
     world: &World,
     summon_oid: i32,
@@ -1070,7 +887,6 @@ fn attack_speed_multiplier(
     data::model::npc_stats::npc_atk_spd_multiplier(&world.data, template, &buffs)
 }
 
-/// The owner's `SummonRef`, created on first use.
 fn summon_ref_mut(
     world: &mut World,
     owner_oid: i32,
@@ -1089,8 +905,6 @@ fn summon_ref_mut(
         .get_component_mut::<data::model::components::summons::SummonRef>(&owner_oid)
 }
 
-/// `Player.addServitor`. Links of summons that have since gone are pruned on
-/// the way.
 fn add_servitor_link(world: &mut World, owner_oid: i32, servitor_oid: i32) {
     let live = servitors_of(world, owner_oid);
     if let Some(r) = summon_ref_mut(world, owner_oid) {
@@ -1099,15 +913,12 @@ fn add_servitor_link(world: &mut World, owner_oid: i32, servitor_oid: i32) {
     }
 }
 
-/// `Player.setPet`.
 pub(super) fn set_pet_link(world: &mut World, owner_oid: i32, pet: Option<i32>) {
     if let Some(r) = summon_ref_mut(world, owner_oid) {
         r.pet = pet;
     }
 }
 
-/// `Player.removeServitor` / `setPet(null)`: drop `summon_oid` from whichever
-/// link holds it.
 fn remove_summon_link(world: &mut World, owner_oid: i32, summon_oid: i32) {
     if let Some(r) = world
         .objects

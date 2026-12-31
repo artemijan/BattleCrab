@@ -1,25 +1,3 @@
-//! Lindvior above the Altar of Sacrifice, Kato Sicanus who lets a raid in, the
-//! herald of Rune and the whirlwinds — port of
-//! `dist/game/data/scripts/ai/bosses/Lindvior/`, a grand boss of the open
-//! world. The raid turns on four generators, charges the cannons from them
-//! while Lindvior's brood comes for them, and brings him down; he takes to the
-//! air at 80% and at 50% of his health, and lands at 70% and for good at 25%.
-//!
-//! F239. Java hung everything that happens at 75, 60, 40, 35 and 20% behind a
-//! test for "80% or less" that always came first, so the great whirlwind and
-//! the small ones never came. He changed his form only between two marks, so a
-//! raid that brought him down faster killed him on the ground, and nothing
-//! followed. Each form began his brood anew and left the last one coming, and
-//! his death ended one of the five. Any monster that came into the place
-//! called off the end of a fight that was lost or left. The calls to protect
-//! the generators were begun once for each player and never ended. Of his
-//! blows, the body slam and the tail swipe could not be reached; the binding
-//! as he takes off had no target. The flight over the place was shown from an
-//! NPC already gone. One whirlwind's end stopped all the others, they threw
-//! people in one of a few directions only, and the great one healed whoever
-//! had less left than it leaves. A second raid was let in while the first was
-//! at the generators.
-
 use crate::game_loop::helpers::{is_dead, send_to_player};
 use crate::game_loop::npc::bosses::fight_state::LindviorFight;
 use crate::game_loop::npc::bosses::grand_boss;
@@ -38,7 +16,6 @@ use network::{enter_world, server_packets as sp};
 
 const ON_THE_GROUND: i32 = 25899;
 const IN_THE_AIR: i32 = 19424;
-/// What is seen of him while the cannons are charged.
 const IMAGE: i32 = 19423;
 const CAMERA: i32 = 19428;
 const GENERATOR: i32 = 19477;
@@ -62,7 +39,6 @@ const SERVITORS: [i32; 6] = [
     LYN_DRACO_1,
     LYN_DRACO_3,
 ];
-/// Everything the fight brings: what its end takes away.
 const BROOD: [i32; 16] = [
     LINDVIOR,
     ON_THE_GROUND,
@@ -93,22 +69,20 @@ const RECHARGE_RANGE: i32 = 900;
 const REFLECT: (i32, i32) = (15592, 1);
 const MASS_HELL_BINDING: (i32, i32) = (11052, 6);
 const MIGHTY_WIND_STRIKE: (i32, i32) = (15274, 1);
-/// His blows on the ground, in the air and at the last, each with the highest
-/// roll that brings it. Lindvior's Attack (15600) is left out, as in Java,
-/// where it could not be reached: its power in the data, 334255, would kill
-/// anyone.
+/// (skill, highest roll that picks it). Lindvior's Attack (15600) is left out
+/// on purpose: its datapack power would kill anyone.
 const GROUND_BLOWS: [((i32, i32), i32); 4] = [
-    ((15271, 1), 2), // Body Slam
-    ((15591, 1), 4), // Wind Pull
-    ((15273, 1), 5), // Tail Swipe
-    ((15430, 1), 7), // Lindvior's Jump
+    ((15271, 1), 2),
+    ((15591, 1), 4),
+    ((15273, 1), 5),
+    ((15430, 1), 7),
 ];
-const AIR_BLOWS: [((i32, i32), i32); 1] = [((15279, 1), 8)]; // Soar
+const AIR_BLOWS: [((i32, i32), i32); 1] = [((15279, 1), 8)];
 const LAST_BLOWS: [((i32, i32), i32); 4] = [
-    ((15272, 1), 3), // Wind Breath
-    ((15591, 1), 4), // Wind Pull
-    ((15273, 1), 5), // Tail Swipe
-    ((15275, 1), 6), // Tornado
+    ((15272, 1), 3),
+    ((15591, 1), 4),
+    ((15273, 1), 5),
+    ((15275, 1), 6),
 ];
 
 const SCALE: i32 = 37495;
@@ -125,19 +99,15 @@ const GENERATOR_LIGHTS: [[i32; 2]; 4] = [
     [21_170_108, 21_170_109],
 ];
 
-/// `Movie.SC_LIND_OPENING`.
 const OPENING: i32 = 76;
 
-/// 1802359 to 1802366: what the guards say.
 const THE_GENERATOR_IS_CONNECTED_TO_THE_CANNON: i32 = 1_802_359;
 const HOLD_ONTO_THE_GENERATOR: i32 = 1_802_360;
 const PROTECT_THE_GENERATOR: i32 = 1_802_362;
 const WE_WILL_HOLD_OFF_LINDVIOR_S_MINIONS: i32 = 1_802_364;
 const ACTIVATE_THE_GENERATOR_HURRY: i32 = 1_802_365;
 const ALL_4_GENERATORS_MUST_BE_ACTIVATED: i32 = 1_802_366;
-/// 1802378: Lionel Hunter, in Rune.
 const WE_JUST_LOCATED_LINDVIOR: i32 = 1_802_378;
-/// 14211701 to 14211711: the announcements.
 const YOU_MUST_ACTIVATE_THE_4_GENERATORS: i32 = 14_211_701;
 const S1_HAS_CHARGED_THE_CANNON: i32 = 14_211_703;
 const CHARGE_THE_CANNON_USING_THE_GENERATOR: i32 = 14_211_704;
@@ -146,12 +116,9 @@ const A_GIGANTIC_WHIRLWIND_HAS_APPEARED: i32 = 14_211_706;
 const LINDVIOR_HAS_FALLEN_FROM_THE_SKY: i32 = 14_211_708;
 const LINDVIOR_HAS_LANDED: i32 = 14_211_709;
 const THE_GENERATOR_HAS_BEEN_DESTROYED: i32 = 14_211_711;
-/// 16211701.
 const CHARGING: i32 = 16_211_701;
-/// `ExSendUIEvent.TYPE_NORNIL`.
 const CHARGE_BAR: i32 = 5;
 
-/// `grandboss_data`'s statuses: at the generators, and Lindvior himself.
 const WAITING: i32 = 1;
 const FIGHTING: i32 = 2;
 
@@ -195,7 +162,7 @@ const CYCLONE_PLACES: [(i32, i32, i32, i32); 5] = [
     (47_854, -24_735, -1430, 14_438),
 ];
 
-/// The fight's stages. From [`FALLEN`] on each is a form of his.
+/// The fight's stages; from `FALLEN` on each is a form of his.
 const GATHERING: i32 = 0;
 const ACTIVATING: i32 = 1;
 const CHARGING_UP: i32 = 2;
@@ -204,10 +171,9 @@ const AIRBORNE: i32 = 4;
 const GROUNDED: i32 = 5;
 const AIRBORNE_AGAIN: i32 = 6;
 const LANDED: i32 = 7;
-/// A generator is gone; the raid is about to be put out.
 const LOST: i32 = 8;
 
-/// His forms, each with the share of his health it begins at.
+/// (npc, share of his health the form begins at)
 const FORMS: [(i32, f64); 5] = [
     (ON_THE_GROUND, 1.0),
     (IN_THE_AIR, 0.80),
@@ -215,7 +181,6 @@ const FORMS: [(i32, f64); 5] = [
     (IN_THE_AIR, 0.50),
     (LINDVIOR, 0.25),
 ];
-/// What is done once on the way down, whatever his form.
 const MARKS: [f64; 6] = [0.80, 0.75, 0.60, 0.40, 0.35, 0.20];
 const MARK_RED_ZONE: usize = 0;
 const MARK_GREAT_WHIRLWIND: usize = 1;
@@ -223,11 +188,9 @@ const MARK_WHIRLWINDS: usize = 4;
 const MARK_CALM: usize = 5;
 
 const CHARGES: i32 = 6;
-/// What one player's recharge adds, and a GM's.
 const CHARGE: i32 = 2;
 const GM_CHARGE: i32 = 9;
 
-/// How long the place may stand empty.
 const EMPTY_SECONDS: u64 = 900;
 const WATCH_SECONDS: u64 = 10;
 
@@ -249,7 +212,6 @@ const REFLECTION: &str = "REFLECTION";
 const RED_ZONE_OFF: &str = "stop_red_zone";
 const WHIRLWINDS: &str = "WHIRLWINDS";
 const OUT: &str = "OUT";
-/// What the fight has going on, but for the watch over it.
 const TASKS: [&str; 16] = [
     GENERATORS,
     RAIDERS,
@@ -273,7 +235,6 @@ fn stage(ctx: &QuestCtx) -> Option<i32> {
     ctx.world.lindvior.as_ref().map(|f| f.stage)
 }
 
-/// Everybody at the altar.
 pub fn raid(world: &World) -> Vec<i32> {
     open_world_players_in_zone(world, LINDVIOR_LAIR)
 }
@@ -298,7 +259,6 @@ fn spawn_all(ctx: &mut QuestCtx, npc_id: i32, places: &[(i32, i32, i32, i32)]) -
         .collect()
 }
 
-/// `spawnServitor`: so many of these, all near one spot near him.
 fn spawn_brood(ctx: &mut QuestCtx, count: i32, radius: i32, npc_ids: &[i32]) {
     let dragon = ctx.world.lindvior.as_ref().map_or(0, |f| f.dragon);
     let Some((x, y, z, heading)) = ctx.npc_location(dragon) else {
@@ -319,7 +279,6 @@ fn say_all(ctx: &mut QuestCtx, lines: &[i32]) {
     }
 }
 
-/// The party, or channel, is in: the fight begins.
 fn begin(ctx: &mut QuestCtx) {
     ctx.world.lindvior = Some(LindviorFight::default());
     grand_boss::set_status(ctx.world, LINDVIOR, WAITING);
@@ -337,12 +296,10 @@ fn begin(ctx: &mut QuestCtx) {
     }
 }
 
-/// What the fight brought goes, and what it had begun ends.
 fn clean(world: &mut World, but: i32) {
     super::clear_fight(world, SCRIPT, &TASKS, &BROOD, but);
 }
 
-/// Nobody won: out with everyone, and he may be challenged again.
 fn fail(world: &mut World) {
     clean(world, 0);
     world.lindvior = None;
@@ -357,7 +314,6 @@ fn fail(world: &mut World) {
     grand_boss::set_status(world, LINDVIOR, grand_boss::ALIVE);
 }
 
-/// The four generators and their guards.
 fn bring_generators(ctx: &mut QuestCtx) {
     light(ctx.world, FIRST_STAGE, true);
     let mut generators = Vec::new();
@@ -387,7 +343,6 @@ fn bring_generators(ctx: &mut QuestCtx) {
     ctx.add_timer(SHOUT, seconds * 1000, 0, 0);
 }
 
-/// Four of them run: he is shown, and they can be charged, and hurt.
 fn all_active(ctx: &mut QuestCtx) {
     let Some(fight) = &mut ctx.world.lindvior else {
         return;
@@ -414,8 +369,6 @@ fn all_active(ctx: &mut QuestCtx) {
     ctx.add_timer(LYN_DRACOS, 55_000, 0, 0);
 }
 
-/// Every twenty seconds: whoever stands by a generator that is ready charges
-/// it.
 fn charge_up(ctx: &mut QuestCtx) {
     let Some(fight) = &ctx.world.lindvior else {
         return;
@@ -450,7 +403,6 @@ fn charge_up(ctx: &mut QuestCtx) {
     }
 }
 
-/// `p.getAI().setIntention(IDLE); p.setTarget(generator); p.doCast(RECHARGE)`.
 fn recharge(ctx: &mut QuestCtx, player: i32, generator: i32) {
     let Some(client) = crate::game_loop::helpers::client_for_player(ctx.world, player) else {
         return;
@@ -477,7 +429,6 @@ fn recharge(ctx: &mut QuestCtx, player: i32, generator: i32) {
     crate::game_loop::skills::cast::start_casting(ctx.world, client, player, &skill, generator);
 }
 
-/// The cannons have done their work, and he is down.
 fn bring_down(ctx: &mut QuestCtx) {
     light(ctx.world, CANNONS_CONNECTED, true);
     clean(ctx.world, 0);
@@ -508,7 +459,6 @@ fn take_form(
     Some(())
 }
 
-/// Beaten below the next mark, he flies up or lands.
 fn change_form(ctx: &mut QuestCtx, stage: i32) {
     let (dragon, attacker) = (ctx.npc, ctx.player);
     let Some(place) = ctx.npc_location(dragon) else {
@@ -539,7 +489,6 @@ fn change_form(ctx: &mut QuestCtx, stage: i32) {
     }
 }
 
-/// One of [`MARKS`] is behind him.
 fn pass_mark(ctx: &mut QuestCtx, mark: usize) {
     let dragon = ctx.npc;
     ctx.npc_social_action(dragon, 1);
@@ -560,7 +509,6 @@ fn pass_mark(ctx: &mut QuestCtx, mark: usize) {
     }
 }
 
-/// Is anybody still there?
 fn watch(ctx: &mut QuestCtx) {
     let empty = raid(ctx.world).is_empty();
     let Some(fight) = &mut ctx.world.lindvior else {
@@ -605,7 +553,6 @@ pub struct Lindvior;
 
 impl QuestScript for Lindvior {
     fn id(&self) -> i32 {
-        // A raid, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -753,7 +700,6 @@ impl QuestScript for Lindvior {
         blow(ctx);
     }
 
-    /// A scale may fall for anybody there, more of them the further he is.
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,
@@ -800,7 +746,6 @@ impl QuestScript for Lindvior {
             change_form(ctx, stage + 1);
             return;
         }
-        // The world hears of it from Tersi's Herald.
         ctx.world.lindvior = None;
         ctx.cancel_timer(WATCH_TIMER, 0, 0);
         clean(ctx.world, npc);
@@ -907,7 +852,6 @@ impl QuestScript for Lindvior {
     }
 }
 
-/// One of those who come for the generators: the nearest one, and its guards.
 fn set_on_generator(ctx: &mut QuestCtx, raider: i32) {
     for npc in ctx.visible_npcs(raider, Some(800)) {
         match crate::game_loop::npc::npc_id_of(ctx.world, npc) {
@@ -921,8 +865,6 @@ fn set_on_generator(ctx: &mut QuestCtx, raider: i32) {
     }
 }
 
-/// A Lyn Draco goes for the generator nearest to it, and strikes it from
-/// beside it.
 fn attack_generator(ctx: &mut QuestCtx) {
     let draco = ctx.npc;
     if ctx.is_oid_dead(draco) {
@@ -945,8 +887,6 @@ fn attack_generator(ctx: &mut QuestCtx) {
     }
 }
 
-/// Kato Sicanus sends the player and everyone they lead in to Lindvior, who
-/// waits; otherwise the page that says why not.
 fn go_in(ctx: &mut QuestCtx, status: i32) -> Result<(), String> {
     let (x, y, z) = ENTRANCE;
     let members = super::led_to_boss(ctx, status, "33881-1.html", "33881-3.html")?;
@@ -1027,7 +967,6 @@ impl QuestScript for KatoSicanus {
     }
 }
 
-/// Lionel Hunter runs up and down Rune for as long as Lindvior is down.
 pub struct LindviorHerald;
 
 impl QuestScript for LindviorHerald {
@@ -1074,8 +1013,6 @@ const THROW: &str = "rnd_small";
 const DRAIN: &str = "rnd_big";
 const SPENT: &str = "despawn";
 
-/// The whirlwinds: a small one throws those near it, once; the great one
-/// leaves them a fifth of their strength.
 pub struct Vortex;
 
 impl QuestScript for Vortex {
@@ -1165,7 +1102,6 @@ impl QuestScript for Vortex {
     }
 }
 
-/// Six hundred away from the whirlwind, or as far as the ground allows.
 fn throw(world: &mut World, vortex: i32, player: i32) {
     let (Some(from), Some(at)) = (pos_of(world, vortex), pos_of(world, player)) else {
         return;

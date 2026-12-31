@@ -1,6 +1,3 @@
-//! What an equipment reload keeps loaded, an expired look, and the freight
-//! preview a send waits for.
-
 use super::*;
 
 use data::model::inventory::{ItemAppearance, PaperdollSlot};
@@ -8,8 +5,6 @@ use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 9240;
 
-/// `onVisualLifeTimeEnd` → `broadcastUserInfo(APPAREANCE)`: the self
-/// `UserInfo` carries the header and the appearance block alone.
 #[test]
 fn an_expired_look_sends_the_appearance_user_info() {
     let (mut world, ..) = test_world();
@@ -58,8 +53,6 @@ fn lhand(world: &World) -> i32 {
     world.bag(PLAYER).paperdoll_object_id(PaperdollSlot::LHand)
 }
 
-/// `BowCrossRodListener` under `reloadEquippedItems`: a bow comes back with
-/// its arrows loaded.
 #[test]
 fn a_reload_keeps_the_bow_loaded() {
     let (mut world, _rx) = items_world();
@@ -70,8 +63,6 @@ fn a_reload_keeps_the_bow_loaded() {
     assert_eq!(lhand(&world), arrows, "still loaded after the reload");
 }
 
-/// J, fixed: Java's rod listener empties the left hand and puts nothing back;
-/// the reload keeps the lure.
 #[test]
 fn a_reload_keeps_the_rod_s_lure() {
     let (mut world, _rx) = items_world();
@@ -82,9 +73,7 @@ fn a_reload_keeps_the_rod_s_lure() {
     assert_eq!(lhand(&world), lure);
 }
 
-/// Account 1's character 9241 at the freight manager, with ten Feathers and
-/// 5000 adena; 9242 is its other character, offline. The last is the Feathers'
-/// object id.
+/// The returned id is the Feathers' object id.
 fn freight_sender() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) {
     use data::model::components::player::LastFolkNpc;
 
@@ -110,7 +99,6 @@ fn freight_sender() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) 
     (world, db, rx, feather)
 }
 
-/// 9241 sends 9242 this many of the stack.
 fn send_freight(world: &mut World, object_id: i32, count: i64) {
     let mut w = PacketWriter::new();
     w.write_u8(network::client_packets::opcodes::REQUEST_PACKAGE_SEND);
@@ -121,9 +109,6 @@ fn send_freight(world: &mut World, object_id: i32, count: i64) {
     on_packet(world, 1, &w.into_bytes());
 }
 
-/// A freight send to an offline recipient that beats their freight preview
-/// waits for it: nothing moves until the rows are read, then the capacity
-/// check runs up front.
 #[test]
 fn a_freight_send_waits_for_the_preview() {
     let (mut world, mut db, mut rx, feather) = freight_sender();
@@ -138,7 +123,6 @@ fn a_freight_send_waits_for_the_preview() {
         "the recipient's freight is read"
     );
 
-    // Their freight is full: the send is refused before anything moves.
     crate::game_loop::commerce::warehouse::on_freight_preview(&mut world, 1, 9242, vec![1, 2]);
     assert_eq!(held(&world, 10649), 10);
     assert_eq!(held(&world, 57), 5_000);
@@ -153,7 +137,8 @@ fn a_freight_send_waits_for_the_preview() {
     );
 }
 
-/// A line of 0 passed, and left an empty copy of the item in the freight.
+/// A line of 0 must drop the send, or an empty copy of the item is left in the
+/// freight.
 #[test]
 fn a_freight_line_of_zero_drops_the_send() {
     let (mut world, mut db, _rx, feather) = freight_sender();

@@ -1,10 +1,3 @@
-//! Port of `data/xml/SayuneData` — the Sayune jump maps from
-//! `data/SayuneData.xml`.
-//!
-//! A `<map>` holds a tree of points: a `<loc>` is one hop, a `<selector>` is a
-//! junction whose `<choice>` children the player picks between, and any of the
-//! three may carry further points inside it (the path that follows a choice).
-
 use crate::xml;
 use quick_xml::events::Event;
 use rustc_hash::FxHashMap;
@@ -12,16 +5,14 @@ use tracing::info;
 
 pub const SAYUNE_DATA_FILE: &str = "data/SayuneData.xml";
 
-/// Java `SayuneEntry` — a map (`id` only, no position) or one point on it.
+/// A map (only `id`, no position) or one point on it.
 #[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SayuneEntry {
-    /// `<selector>`: the player chooses among `inner` from here.
     pub selector: bool,
     pub id: i32,
     pub x: i32,
     pub y: i32,
     pub z: i32,
-    /// Java `_innerEntries`.
     pub inner: Vec<SayuneEntry>,
 }
 
@@ -47,8 +38,6 @@ impl SayuneData {
 
     fn parse(content: &str) -> Self {
         let mut maps = FxHashMap::default();
-        // The open `<map>` and, above it, every open point: a finished
-        // element is added to the entry below it on the stack.
         let mut stack: Vec<SayuneEntry> = Vec::new();
         for event in xml::events(content) {
             let (e, open) = match &event {
@@ -99,7 +88,6 @@ impl SayuneData {
         Self { maps }
     }
 
-    /// Java `getMap(id)`.
     #[must_use]
     pub fn map(&self, id: i32) -> Option<&SayuneEntry> {
         self.maps.get(&id)
@@ -110,8 +98,6 @@ impl SayuneData {
 mod tests {
     use super::*;
 
-    /// A path inside a `<choice>` belongs to that choice, and the points after
-    /// a `<selector>` to the map.
     #[test]
     fn points_nest_under_the_element_that_holds_them() {
         let data = SayuneData::parse(

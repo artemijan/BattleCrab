@@ -1,7 +1,3 @@
-//! An Inner Beauty (10738) — port of
-//! `dist/game/data/scripts/quests/Q10738_AnInnerBeauty/`: Grakon's note to
-//! Evna.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, Levels, Race},
     StartRule,
@@ -15,10 +11,8 @@ const EVNA: i32 = 33935;
 const GRAKON_S_NOTE: i32 = 39521;
 const MIN_LEVEL: i32 = 5;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33947-00.htm"),
@@ -60,11 +54,10 @@ impl QuestScript for Q10738AnInnerBeauty {
         }
         match event {
             "33947-02.htm" | "33947-03.htm" | "33935-02.html" => {}
-            // F85: Java hands out a note on every press.
             "33947-04.htm" => {
                 if ctx.is_created() && self.start_condition_html(ctx).is_none() {
                     ctx.start_quest();
-                    ctx.set_cond(2, false); // arrow hack
+                    ctx.set_cond(2, false); // Cond 2 and then back to 1 makes the quest arrow appear.
                     ctx.set_cond(1, false);
                     ctx.give_items(GRAKON_S_NOTE, 1);
                 }

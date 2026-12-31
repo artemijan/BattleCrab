@@ -1,14 +1,3 @@
-//! Port of `handlers/actions/shiftclick/` for everything but NPCs: the windows
-//! a GM gets from shift-clicking a door, a ground item, a player, a static
-//! object or a summon. (`NpcShiftClick`'s GM branch is
-//! [`npc_info`](super::npc_info).)
-//!
-//! Java's `Action` case 1 sends every GM to `WorldObject.onActionShift`, which
-//! looks the handler up by the object's `InstanceType` (walking up to the
-//! parent type): `Door`, `Item`, `Player`, `StaticObject`, and `Summon` for
-//! both servitors and pets. Every handler here starts with `if
-//! (player.isGM())`, which the caller has already tested.
-
 use crate::game_loop::combat::target;
 use crate::game_loop::npc::view::{GaugeKind, gauge};
 use crate::game_loop::world::World;
@@ -18,20 +7,12 @@ use data::model::door::Door;
 use data::model::static_object::StaticObj;
 use network::server_packets;
 
-/// `WorldObject.onActionShift(gm)` for the kinds this module serves. Returns
-/// false for an NPC (a trap included, which Java files under `Npc`), so
-/// `handle_action`'s NPC branch serves `NpcShiftClick`.
-///
-/// A decoy is `InstanceType.Decoy`, whose parent is `Creature`, not `Npc`:
-/// no shift handler matches it, so Java answers with the bare `ActionFailed`
-/// and leaves the GM's target alone (round 21 §1.2).
+/// False for an NPC, traps included. A decoy has no handler: only
+/// `ActionFailed`, and the target stays.
 pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicked: i32) -> bool {
     if world.objects.has_component::<GroundItem>(&clicked) {
-        // `ItemShiftClick`: the window only; the GM's target is left alone.
         send_item_info(world, client_id, clicked);
     } else if world.objects.has_component::<data::model::Player>(&clicked) {
-        // `PlayerShiftClick`: target (only a new one: `getTarget() !=
-        // target`), then `//character_info <name>`.
         if target::current(world, gm) != Some(clicked) {
             target::set_target(world, client_id, gm, Some(clicked));
         }
@@ -43,7 +24,6 @@ pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicke
             true,
         );
     } else if crate::game_loop::servitor::owner_of(world, clicked).is_some() {
-        // `SummonShiftClick`: target (only a new one), then `//summon_info`.
         if target::current(world, gm) != Some(clicked) {
             target::set_target(world, client_id, gm, Some(clicked));
         }
@@ -55,22 +35,16 @@ pub(crate) fn on_action_shift(world: &mut World, client_id: u32, gm: i32, clicke
         retarget(world, client_id, gm, clicked);
         send_door_info(world, client_id, clicked);
     } else if crate::game_loop::npc::decoy::owner_of(world, clicked).is_some() {
-        // No handler: the caller's `ActionFailed` is all.
     } else {
         return false;
     }
     true
 }
 
-/// `DoorShiftClick` / `StaticObjectShiftClick` call `player.setTarget(target)`
-/// with no "already targeted?" test (`PlayerShiftClick` and
-/// `SummonShiftClick` have one); on an unchanged target [`target::set_target`]
-/// answers with `ValidateLocation(target)`, as Java's does (round 21 §1.1).
 fn retarget(world: &mut World, client_id: u32, gm: i32, clicked: i32) {
     target::set_target(world, client_id, gm, Some(clicked));
 }
 
-/// `ItemShiftClick`: the item's ids, owner and place, in an inline page.
 fn send_item_info(world: &World, client_id: u32, item_oid: i32) {
     let (Some(item), Some(pos)) = (
         world.objects.get_component::<GroundItem>(&item_oid),
@@ -83,14 +57,12 @@ fn send_item_info(world: &World, client_id: u32, item_oid: i32) {
         .item_data
         .get(item.item_id)
         .map_or_default(|t| t.name.as_str());
-    // `Item.getOwnerId()`: the looter's claim, which Java's `ResetOwner` task
-    // clears when it runs out (lazily here, as the pickup check does).
+    // The looter's claim is cleared lazily once it runs out.
     let owner = if world.tick < item.owner_until_tick {
         item.owner_id
     } else {
         0
     };
-    // `getLocation()` is a `Location`, whose `toString` names its own class.
     let html = format!(
         "<html><head><title>{name}</title></head><body><center><font color=\"LEVEL\">Item Info</font></center><br>\
          <table border=0><tr><td>Object ID: </td><td>{item_oid}</td></tr>\
@@ -103,8 +75,6 @@ fn send_item_info(world: &World, client_id: u32, item_oid: i32) {
     super::menu::send_admin_html_content(world, client_id, &html);
 }
 
-/// `StaticObjectShiftClick`: `StaticObjectInfo`, then the ids, place and mesh
-/// in an inline page.
 fn send_static_object_info(world: &World, client_id: u32, object_oid: i32) {
     let (Some(object), Some(pos)) = (
         world.objects.get_component::<StaticObj>(&object_oid),
@@ -129,9 +99,6 @@ fn send_static_object_info(world: &World, client_id: u32, object_oid: i32) {
     super::menu::send_admin_html_content(world, client_id, &html);
 }
 
-/// `DoorShiftClick`: `StaticObjectInfo(door, isGM)`, then `doorinfo.htm` with
-/// the HP/MP gauges, the collision nodes and the residence the door belongs
-/// to.
 fn send_door_info(world: &World, client_id: u32, door_oid: i32) {
     let (Some(door), Some(pos)) = (
         world.objects.get_component::<Door>(&door_oid),
@@ -156,8 +123,6 @@ fn send_door_info(world: &World, client_id: u32, door_oid: i32) {
         ),
     );
 
-    // `Door.getFort()` / `getCastle()` go by the residence's siege zone;
-    // `ClanHallData.getClanHallByDoorId` by the hall's door list.
     let zones = &world.data.zone_data;
     let fortress = zones
         .siege_fort_at(pos.x, pos.y, pos.z)
@@ -185,7 +150,6 @@ fn send_door_info(world: &World, client_id: u32, door_oid: i32) {
                 GaugeKind::Hp,
             ),
         ),
-        // A door template has no `baseMpMax`: Java's gauge reads `0 / 0`.
         ("mpGauge", gauge(250, 0, 0, GaugeKind::Mp)),
         ("doorName", t.name.clone()),
         ("objId", door_oid.to_string()),

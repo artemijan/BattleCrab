@@ -1,13 +1,3 @@
-//! Crystal Caverns: the Steam Corridor (instance template 164) — port of
-//! `dist/game/data/scripts/instances/CrystalCaverns/CrystalCavernsSteamCorridor.java`.
-//! Eighteen rooms in six rows. Their monsters show when someone walks in, the
-//! row's last room opens the portal to the next, and room after room the fire
-//! comes behind.
-//!
-//! F248: the sixth portal was never shut, being left out of the list, and the
-//! last room opened the fifth once more: Kechi's hall could be reached with
-//! nobody in it.
-
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones::set_teleport_zone_enabled;
@@ -33,7 +23,7 @@ const TRAP_SKILL_3: (i32, i32) = (14372, 1);
 
 const BOSS_AT: (i32, i32, i32, i32) = (154_078, 215_125, -12140, 0);
 
-/// How many must fall in the last room of each row.
+/// Kills needed in the last room of each row.
 const KILL_TARGETS: [i64; 6] = [5, 12, 3, 18, 5, 20];
 
 const PORTAL_IS_OPEN: i32 = 1_801_200;
@@ -44,7 +34,6 @@ fn portal(row: i32) -> String {
     format!("24_24_fire_telezone_0{row}")
 }
 
-/// `onInstanceCreated` and `onSpawn`.
 fn set_up(ctx: &mut QuestCtx, world: i32) {
     ctx.set_instance_status(world, 1);
     for row in 1..=6 {
@@ -64,7 +53,6 @@ fn set_up(ctx: &mut QuestCtx, world: i32) {
         }
         ctx.npc_set_targetable(fire, false);
         ctx.npc_set_invul(fire, true);
-        // `setRandomAnimation(false)`, `setRandomWalking(false)`.
         let still = SpawnActivity {
             random_walk: false,
             random_animation: false,
@@ -77,7 +65,6 @@ fn set_up(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for SteamCorridor {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -170,7 +157,6 @@ impl QuestScript for SteamCorridor {
         }
     }
 
-    /// The room wakes.
     fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
         let (detector, world) = (ctx.npc, ctx.npc_instance());
         if ctx.player == 0
@@ -198,8 +184,7 @@ impl QuestScript for SteamCorridor {
         };
         if let Some(at) = ctx.npc_location(detector) {
             let mut set = 0;
-            // Java rolls anew before each; `addSpawn`'s random offset, 50 to
-            // 100 off on each axis.
+            // The bound is rolled anew before each spawn.
             while set < ctx.roll(5) {
                 if let Some(trap) = ctx.add_spawn(trap, at, true, 0, world) {
                     ctx.set_npc_var_int_of(trap, "TIMER_VAL", 4);

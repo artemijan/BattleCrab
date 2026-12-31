@@ -1,9 +1,7 @@
-//! Ports of `SessionKey.java` and `model/data/AccountInfo.java`.
-
 use commons::util::rnd;
 
-/// The two key pairs handed to the client: `loginOk` at `LoginOk`,
-/// `playOk` at `PlayOk`; the game server verifies all four on enter.
+/// `loginOk` is handed out at `LoginOk`, `playOk` at `PlayOk`; the game server
+/// verifies all four on enter.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionKey {
     pub login_ok1: i32,

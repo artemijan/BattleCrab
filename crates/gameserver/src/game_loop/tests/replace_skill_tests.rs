@@ -1,6 +1,3 @@
-//! `ReplaceSkillBySkill` and `AddMaxMagicCriticalRate`, from the Essence
-//! branch, Salvation's handlers.
-
 use super::skill_learn_npc_tests::teach_with_shortcuts;
 use super::*;
 use crate::game_loop::stats::context::with_stat_ctx;
@@ -20,9 +17,6 @@ fn panel(world: &World) -> (i32, i32) {
     (sc.id, sc.level)
 }
 
-/// Resonant Halo: while it lasts, Radiant Crash is Radiant Crash (`AoE`), in
-/// the book and on the panel; the save keeps the original; at the end it all
-/// comes back.
 #[test]
 fn resonant_halo_swaps_the_skills_while_it_lasts() {
     let (mut world, ..) = combat_test_world();
@@ -43,7 +37,6 @@ fn resonant_halo_swaps_the_skills_while_it_lasts() {
             .get_component::<ReplacedSkills>(&PLAYER)
             .is_some_and(|r| r.replaced.get(&11509) == Some(&11513))
     );
-    // Not learned: the save writes the original's row.
     let saved = build_save_data(&world, PLAYER).unwrap();
     assert!(
         saved
@@ -52,7 +45,6 @@ fn resonant_halo_swaps_the_skills_while_it_lasts() {
             .any(|&(id, lvl, _)| (id, lvl) == (11509, 3))
     );
     assert!(!saved.skills.iter().any(|&(id, ..)| id == 11513));
-    // Resolving Bash is not known, so its half does nothing.
     assert!(!b.contains_key(&11514));
 
     effects::handle_buff_expire(&mut world, PLAYER, 19430);
@@ -61,7 +53,6 @@ fn resonant_halo_swaps_the_skills_while_it_lasts() {
     assert_eq!(panel(&world), (11509, 3));
 }
 
-/// Magic Potential lifts a player's m.crit cap by its amount.
 #[test]
 fn add_max_magic_critical_rate_lifts_the_cap() {
     let (mut world, ..) = combat_test_world();

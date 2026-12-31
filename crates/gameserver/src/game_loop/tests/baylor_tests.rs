@@ -1,5 +1,3 @@
-//! Baylor's prison (instance 166) and Fioren's quest about him (180).
-
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
@@ -18,7 +16,6 @@ const GUARD: i32 = 29104;
 const MARK: i32 = 17591;
 const Q180: &str = "Q00180_InfernalFlamesBurningInCrystalPrison";
 
-/// The party of seven before the portal, in no channel.
 fn party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
     world.command_channels.clear();
@@ -35,7 +32,6 @@ fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     (world, rx, portal, id)
 }
 
-/// Shot by shot until the fight.
 fn entrance(world: &mut World, id: i32) {
     pass(world, 4);
     appear(world);
@@ -54,16 +50,12 @@ fn entrance(world: &mut World, id: i32) {
     }
 }
 
-/// The camera shots (`SpecialCamera`) waiting on `rx`, as `(the NPC filmed, its distance)`.
 pub(super) fn camera_shots(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<(i32, i32)> {
     let is_shot = |p: &Vec<u8>| p[0] == 0xD6;
     let shots = drain(rx).into_iter().filter(is_shot);
     shots.map(|p| (i32_at(&p, 1), i32_at(&p, 5))).collect()
 }
 
-/// The portal takes one party, by its leader. The script's own checks come
-/// before the template's: a member more than 1000 off stops the party with
-/// "Player <name> must come closer.", one still barred has the rest told so.
 #[test]
 fn the_portal_refuses_whoever_may_not_enter() {
     let no_channel = |world: &mut World| world.command_channels.clear();
@@ -125,7 +117,6 @@ fn both_baylors_come_and_fall() {
     }
     drain(&mut rx);
     entrance(&mut world, id);
-    // Round 6: the third eye outlives the force for the nineteenth shot.
     pass(&mut world, 3);
     let seen = camera_shots(&mut rx);
     let force: Vec<i32> = seen.iter().map(|s| s.1).collect();
@@ -147,7 +138,6 @@ fn both_baylors_come_and_fall() {
     assert_eq!(baylors.len(), 2);
     for &baylor in &baylors {
         assert!(!world.objects.has_component::<CoreAiDisabled>(&baylor));
-        // Round 6: `START_SCENE_12` turns his random animation off.
         let activity = world.comp::<crate::game_loop::npc::spawn_scripts::SpawnActivity>(baylor);
         assert!(!activity.random_animation && !activity.random_walk);
     }
@@ -173,7 +163,6 @@ fn whoever_comes_back_comes_to_the_fight() {
     let (mut world, _rx, _, id) = inside();
     pass(&mut world, 4);
     appear(&mut world);
-    // Not the leader's alone to ask for.
     instances::exit(&mut world, PLAYER);
     appear(&mut world);
     let party = world.parties.values_mut().find(|p| p.members[0] == PLAYER);
@@ -205,8 +194,6 @@ fn q180_is_done_once() {
     assert!(talk_page(&mut world, &mut rx, fioren, Q180).contains("Quest is completed"));
 }
 
-/// Round 6: without the third eye, `START_SCENE_14` skips only its shot — the
-/// guards still salute.
 #[test]
 fn the_guards_salute_without_the_third_eye() {
     let (mut world, mut rx, _, id) = inside();

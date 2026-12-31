@@ -1,5 +1,3 @@
-//! Result rendering: `Quest.showResult` / `showHtmlFile` / `getHtm`.
-
 use super::QuestScript;
 use crate::game_loop::helpers::send_action_failed;
 use crate::game_loop::helpers::send_to_client;
@@ -7,9 +5,6 @@ use crate::game_loop::world::World;
 use network::server_packets;
 use std::sync::Arc;
 use tracing::warn;
-/// `Quest.showResult`: `.htm`/`.html` → html file; inline `<html>` → plain
-/// window; other non-empty strings are Java `sendMessage` (unported — none
-/// of the shipped scripts return one; logged).
 pub(super) fn show_result(
     world: &mut World,
     client_id: u32,
@@ -48,10 +43,8 @@ pub(super) fn show_result(
     }
 }
 
-/// `Quest.showHtmlFile`: quest-window packet (`ExNpcQuestHtmlMessage`) for
-/// `.htm` results of real quests (`0 < id < 20000`, id ≠ 999), plain
-/// `NpcHtmlMessage` otherwise. Missing files send nothing, like Java's
-/// null-content branch.
+/// The quest-window packet only for `.htm` pages of real quests (0 < id <
+/// 20000, not 999), else a plain html window. A missing file sends nothing.
 pub(super) fn show_html_file(
     world: &mut World,
     client_id: u32,
@@ -73,8 +66,6 @@ pub(super) fn show_html_file(
     let content = content
         .replace("%objectId%", &npc_oid.to_string())
         .replace("%playername%", &player_name)
-        // The shared Saga htmls are quest-agnostic; their bypass buttons carry
-        // `%questname%` so one html set serves all 31 Sagas.
         .replace("%questname%", script.name());
     let id = script.id();
     if quest_window && id > 0 && id < 20000 && id != 999 {
@@ -93,8 +84,6 @@ pub(super) fn show_html_file(
     send_action_failed(world, client_id);
 }
 
-/// `Quest.getHtm`: the script's own folder, then the
-/// `data/scripts/quests/<Name>/` fallback.
 pub(super) fn load_quest_html(
     world: &World,
     viewer_oid: i32,
@@ -116,8 +105,6 @@ pub(super) fn load_quest_html(
     })
 }
 
-/// `Quest.getNoQuestMsg` (`data/html/noquest.htm`, with Java's inline
-/// default when the file is missing).
 pub(super) fn no_quest_html(world: &World, viewer_oid: i32) -> String {
     crate::game_loop::helpers::read_htm_for(
         world,

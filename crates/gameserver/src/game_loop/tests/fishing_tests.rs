@@ -1,13 +1,9 @@
-//! What `CharInfo` tells of a fisher.
-
 use super::*;
 use crate::game_loop::character::player_info::char_info_state;
 use data::model::components::player::FishingSession;
 
 const PLAYER: i32 = 9100;
 
-/// `CharInfo`'s fishing block: the last bob after the line is in, flag 0;
-/// zeros for somebody who never fished.
 #[test]
 fn char_info_keeps_the_last_bob() {
     let (mut world, ..) = test_world();

@@ -1,7 +1,3 @@
-//! Shilen's Breath and the one-carrier effects around it (`ProtectDeathPenalty`,
-//! `Recovery`, `HpCpHealCritical`, `MagicalAbnormalDispelDamage`,
-//! `AddPcCafePoints`), from Salvation's Java.
-
 use super::*;
 use crate::game_loop::combat::death::{self, shilens_breath};
 use data::model::skill::effects::SkillEffect;
@@ -31,8 +27,6 @@ fn sms(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i16> {
     ids_after_opcode(&drain(rx), server_packets::opcodes::SYSTEM_MESSAGE)
 }
 
-/// A death to a monster rolls `DeathPenaltyChance`; on a hit the breath lands
-/// at level 1 with its notice and stays through the death (`irreplaceableBuff`).
 #[test]
 fn a_death_to_a_monster_brings_shilens_breath() {
     let (mut world, mut rx) = world_with_victim();
@@ -51,10 +45,6 @@ fn a_death_to_a_monster_brings_shilens_breath() {
     assert_eq!(shilens_breath::level(&world, VICTIM), 5, "capped at 5");
 }
 
-/// Whom a death afflicts: with `DeathPenaltyChance` at 0 only an
-/// `isDeathPenalty` killer does, a player only a victim with negative
-/// reputation, and Eva's Breath (`PROTECT_DEATH_PENALTY`, 14577) spares its
-/// bearer the roll.
 #[test]
 fn who_is_afflicted_by_a_death() {
     const KILLER: i32 = 3002;
@@ -101,8 +91,6 @@ fn who_is_afflicted_by_a_death() {
     }
 }
 
-/// F38: Scroll: Recovery lowers the breath a level, and from level 1 purifies
-/// it. Java parked the lower level behind the higher and removed nothing.
 #[test]
 fn recovery_lowers_and_then_purifies() {
     let (mut world, mut rx) = world_with_victim();
@@ -122,7 +110,6 @@ fn recovery_lowers_and_then_purifies() {
     assert!(sms(&mut rx).contains(&sm_ids::SHILEN_S_BREATH_HAS_BEEN_PURIFIED));
 }
 
-/// Divinity of Einhasad: every magic `HpCpHeal` its bearer casts crits.
 #[test]
 fn divinity_forces_the_hp_cp_heal_crit() {
     let (mut world, mut rx) = world_with_victim();
@@ -143,7 +130,6 @@ fn divinity_forces_the_hp_cp_heal_crit() {
     }
 }
 
-/// Mark Retriever hits only a target that loses the named mark to it.
 #[test]
 fn mark_retriever_strips_the_mark_and_hits() {
     let (mut world, mut rx) = world_with_victim();
@@ -177,7 +163,6 @@ fn mark_retriever_strips_the_mark_and_hits() {
     assert!(hp(&world, MOB) < before, "and hit");
 }
 
-/// PA Points: the amount is credited, clamped, and announced in full.
 #[test]
 fn pa_points_add_up_to_the_cap() {
     let (mut world, mut rx) = world_with_victim();

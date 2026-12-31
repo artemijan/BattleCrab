@@ -1,12 +1,7 @@
-//! Rank and standing: the pledge class table, the clan level ladder, rank
-//! privileges and power grades, the clan's own rank and reputation, the advent
-//! aura and the profession-change gate.
-
 use super::*;
 
-/// The `calculatePledgeClass` table (`Clan::pledge_class_of`): a clan below
-/// level 4 takes Java's `default` arm, 1 for everyone; the leader outranks the
-/// members from level 4 up; levels 12-15 share level 11's row.
+/// Below clan level 4 everyone has pledge class 1, the leader outranks members
+/// from level 4, and levels 12-15 share level 11's row.
 #[test]
 fn pledge_class_table_matches_calculate_pledge_class() {
     use model::clan::{SUBUNIT_KNIGHT1, SUBUNIT_KNIGHT2, SubPledge};
@@ -44,7 +39,7 @@ fn pledge_class_table_matches_calculate_pledge_class() {
             assert_eq!(clan.pledge_class_of(MEMBER), member, "member at {level}");
         }
     }
-    // Level 6 has no knights: a knight keeps 0, a captain reads as a member.
+    // Level 6 has no knights: a knight keeps 0 and a captain reads as a member.
     for (levels, knight, captain) in [(6..=6, 0, 3), (12..=15, 6, 9)] {
         for level in levels {
             clan.level = level;
@@ -54,9 +49,8 @@ fn pledge_class_table_matches_calculate_pledge_class() {
     }
 }
 
-/// Java `Clan.changeLevel` touches no member: the leader's `pledge_class`
-/// (the on-head crown) keeps its old value and no `UserInfo` goes out, so the
-/// level-5 crown shows only at the next login.
+/// A clan level change leaves the leader's `pledge_class` alone and sends no
+/// `UserInfo`: the new crown shows at the next login.
 #[test]
 fn set_clan_level_leaves_member_pledge_class_alone() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -71,7 +65,6 @@ fn set_clan_level_leaves_member_pledge_class_alone() {
         &bypass_body(&format!("npc_{NPC_OID}_create_clan Myclan")),
     );
     let clan_id = world.player(3001).clan_id;
-    // A fresh (level 0) clan: `calculatePledgeClass`'s `default` arm.
     assert_eq!(world.player(3001).pledge_class, 1);
     drain(&mut a_rx);
 
@@ -90,12 +83,8 @@ fn set_clan_level_leaves_member_pledge_class_alone() {
 
 const ADVENT_CLAN: i32 = 0x3000_0001;
 
-/// Leader 3001 (client 1) and member 3002 (client 2), both online, in one clan
-/// where Clan Advent exists; nobody has it yet.
 fn clan_with_advent() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     let (mut world, ..) = quest_test_world();
-    // The real 19009 lives in the dist skills the synthetic test data doesn't
-    // load — register a stand-in so the login/logout path has one to apply.
     world
         .data
         .skill_data
@@ -119,15 +108,10 @@ fn has_advent(world: &World, oid: i32) -> bool {
     has_buff(world, oid, 19009)
 }
 
-/// Clan Advent (skill 19009), Java `ClanMaster`'s login/logout listeners: the
-/// aura lands on every online clan member while the leader is logged in and
-/// drops when the leader logs out. Leader login buffs all online members; a
-/// member logging in with the leader offline gets nothing.
 #[test]
 fn clan_advent_aura_tracks_leader_online_state() {
     let (mut world, _rxs) = clan_with_advent();
 
-    // Leader logs in → the aura lands on every online member (leader + 3002).
     clans::on_enter_world(&mut world, 1, 3001);
     assert!(
         has_advent(&world, 3001),
@@ -138,15 +122,12 @@ fn clan_advent_aura_tracks_leader_online_state() {
         "online member gets Clan Advent when the leader logs in"
     );
 
-    // Leader logs out → the aura drops from the remaining online member.
     clans::on_leave_world(&mut world, 3001, ADVENT_CLAN);
     assert!(
         !has_advent(&world, 3002),
         "Clan Advent removed when the leader logs out"
     );
 
-    // Fully take the leader offline (session gone + despawned), then a member
-    // login must NOT re-light the aura.
     world.clients.remove(&1);
     world.objects.despawn(&3001);
     clans::on_enter_world(&mut world, 2, 3002);
@@ -156,22 +137,12 @@ fn clan_advent_aura_tracks_leader_online_state() {
     );
 }
 
-/// `ClanMaster.onProfessionChange` (`ON_PLAYER_PROFESSION_CHANGE`) — the last
-/// of that script's four listeners, and the only one that was unported.
-///
-/// **This exercises the helper directly rather than driving `set_class_id`.**
-/// Going through the class change would be vacuous here: nothing on that path
-/// strips buffs in this port, so the aura is still present afterwards whether
-/// or not the listener runs — a test written that way passes with the hook
-/// deleted. What is worth pinning is the *gate*, which is Java's
-/// `isClanLeader() || clan.getLeader().isOnline()`.
 #[test]
 fn the_profession_change_listener_honours_javas_leader_gate() {
     let (mut world, _rxs) = clan_with_advent();
     let relight =
         |world: &mut World, oid: i32| reapply_clan_advent_on_profession_change(world, oid);
 
-    // Leader online → a member's profession change re-lights the aura.
     assert!(!has_advent(&world, 3002), "starts without it");
     relight(&mut world, 3002);
     assert!(
@@ -179,7 +150,6 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
         "re-lit while the leader is online"
     );
 
-    // Leader offline → it does not.
     clans::remove_clan_advent(&mut world, 3002);
     world.clients.remove(&1);
     world.objects.despawn(&3001);
@@ -189,18 +159,13 @@ fn the_profession_change_listener_honours_javas_leader_gate() {
         "no re-light for a member while the leader is offline"
     );
 
-    // …but the leader themselves always qualifies, with no online check —
-    // they are plainly online to have changed profession at all.
+    // The leader always qualifies on a profession change, with no online check.
     let _c = ingame_player(&mut world, 3, 3001, 0, 0, 0);
     world.player_mut(3001).clan_id = ADVENT_CLAN;
     relight(&mut world, 3001);
     assert!(has_advent(&world, 3001), "the leader re-lights their own");
 }
 
-/// Salvation `Clan.levelUpClan` from the village master: leader and
-/// dissolution gates, the not-met reject on too little reputation, then
-/// 0 → 1 for `ClanLevelData`'s 35000 reputation (SM 1787, the clan-wide level
-/// line, `ExPledgeShowInfoUpdate` with level 1's 80000 / 15 / 0, the FX).
 #[test]
 fn clan_level_up_ladder() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3002);
@@ -215,20 +180,17 @@ fn clan_level_up_ladder() {
         );
     };
 
-    // Non-leader.
     bypass(&mut world, 2);
     assert!(has_sm(
         &drain(&mut b_rx),
         server_packets::sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
     ));
 
-    // Pending dissolution.
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = i64::MAX;
     bypass(&mut world, 1);
     assert!(has_sm(&drain(&mut a_rx), server_packets::sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOUR_CLAN_LEVEL_CANNOT_BE_INCREASED));
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = 0;
 
-    // One point short.
     world.clans.get_mut(&5000).unwrap().reputation_score = 34_999;
     bypass(&mut world, 1);
     assert_eq!(world.clans[&5000].level, 0);
@@ -236,7 +198,6 @@ fn clan_level_up_ladder() {
         has_sm(&drain(&mut a_rx), server_packets::sm_ids::THE_CONDITIONS_NECESSARY_TO_INCREASE_THE_CLAN_S_LEVEL_HAVE_NOT_BEEN_MET)
     );
 
-    // 0 → 1.
     world.clans.get_mut(&5000).unwrap().reputation_score = 40_000;
     bypass(&mut world, 1);
     assert_eq!(world.clans[&5000].level, 1);
@@ -283,8 +244,6 @@ fn clan_level_up_ladder() {
     )));
 }
 
-/// `RequestExPledgeLevelUp` (ex 0x141) levels the clan the same way, with no
-/// FX; level 15 is the top whatever the reputation.
 #[test]
 fn ex_pledge_level_up_packet() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -330,9 +289,6 @@ fn pledge_power_body(rank: i32, action: i32, privs: Option<i32>) -> Vec<u8> {
     packet_body(&[&rank, &action, &privs])
 }
 
-/// The rank-privilege editor: non-leader edits are ignored (answer only), the
-/// leader's edit stores + persists the mask, refreshes online holders of that
-/// rank, and rank 9 is clamped to the academy-bestowable subset.
 #[test]
 fn rank_privs_edit_and_refresh() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3002);
@@ -340,7 +296,6 @@ fn rank_privs_edit_and_refresh() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    // A plain member's action-2 edit is answered but not stored.
     clans::handle_request_pledge_power(&mut world, 2, &pledge_power_body(5, 2, Some(0xFF)));
     assert!(world.clans[&5000].rank_privs.is_empty());
     assert!(
@@ -349,8 +304,7 @@ fn rank_privs_edit_and_refresh() {
             .any(|p| p[0] == server_packets::opcodes::MANAGE_PLEDGE_POWER)
     );
 
-    // Only the nine ranks are stored; Java grew a tenth from any number the
-    // client sent.
+    // Only the nine ranks are stored, whatever number the client sends.
     drain(&mut a_rx);
     clans::handle_request_pledge_power(&mut world, 1, &pledge_power_body(12, 2, Some(0xFF)));
     assert!(world.clans[&5000].rank_privs.is_empty(), "no rank 12");
@@ -362,7 +316,6 @@ fn rank_privs_edit_and_refresh() {
         "still answered"
     );
 
-    // The leader stores rank 5 → the online grade-5 member gets the mask.
     let privs = model::clan::CL_JOIN_CLAN | model::clan::CL_VIEW_WAREHOUSE;
     clans::handle_request_pledge_power(&mut world, 1, &pledge_power_body(5, 2, Some(privs)));
     assert_eq!(world.clans[&5000].rank_privs_of(5), privs);
@@ -370,21 +323,18 @@ fn rank_privs_edit_and_refresh() {
     assert!(drain_db(&mut db_rx)
         .iter()
         .any(|c| matches!(c, db::DbCommand::SaveClanRankPrivs { clan_id: 5000, rank: 5, privs: p } if *p == privs)));
-    // broadcastClanStatus resets the clan windows.
     assert!(
         drain(&mut b_rx)
             .iter()
             .any(|p| p[0] == server_packets::opcodes::PLEDGE_SHOW_MEMBER_LIST_ALL)
     );
 
-    // Rank 9 is clamped to the bestowable subset.
     clans::handle_request_pledge_power(&mut world, 1, &pledge_power_body(9, 2, Some(-1)));
     assert_eq!(
         world.clans[&5000].rank_privs_of(9),
         model::clan::RANK9_PRIVS_MASK
     );
 
-    // The grade list answers all 9 ranks.
     clans::handle_request_pledge_power_grade_list(&world, 1);
     let list = drain(&mut a_rx)
         .into_iter()
@@ -401,15 +351,11 @@ fn member_query_body(name: &str) -> Vec<u8> {
     packet_body(&[&0, &name])
 }
 
-/// Setting a member's power grade: `CL_MANAGE_RANKS` gate, leader untouchable,
-/// grade + persistence + the SM 1761 broadcast; the member-detail and
-/// power-info panes answer with the new rank.
 #[test]
 fn member_power_grade_and_info_panes() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3002);
     world.player_mut(3002).power_grade = 5;
 
-    // A plain member without CL_MANAGE_RANKS cannot re-rank.
     clans::handle_request_pledge_set_member_power_grade(
         &mut world,
         2,
@@ -417,7 +363,6 @@ fn member_power_grade_and_info_panes() {
     );
     assert_eq!(world.clans[&5000].member(3001).unwrap().power_grade, 1);
 
-    // The leader cannot be re-ranked.
     clans::handle_request_pledge_set_member_power_grade(
         &mut world,
         1,
@@ -425,8 +370,6 @@ fn member_power_grade_and_info_panes() {
     );
     assert_eq!(world.clans[&5000].member(3001).unwrap().power_grade, 1);
 
-    // The leader re-ranks the member to grade 4, whose privileges apply now
-    // (Java left the old mask until a relog).
     world
         .clans
         .get_mut(&5000)
@@ -455,7 +398,6 @@ fn member_power_grade_and_info_panes() {
         }
     )));
 
-    // The info panes reflect the new grade.
     clans::handle_request_pledge_member_power_info(&world, 1, &member_query_body("P3002"));
     let pkts = drain(&mut a_rx);
     let power = pkts
@@ -471,9 +413,8 @@ fn member_power_grade_and_info_panes() {
     assert!(drain(&mut a_rx).iter().any(|p| is_ex(p, 0x3F)));
 }
 
-/// Enter-world derives privileges from the rank table: the leader gets the
-/// all-bits mask + grade 1; a member's stored `clan_privs` never wins over
-/// their rank's current mask (grade defaulting to 5).
+/// Privileges come from the rank table on entering the world, never from the
+/// stored `clan_privs`; a member's grade defaults to 5.
 #[test]
 fn enter_world_derives_privs_from_rank_table() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -487,7 +428,6 @@ fn enter_world_derives_privs_from_rank_table() {
         .rank_privs
         .insert(5, 0x0C);
 
-    // Stale stored values, as if loaded from an out-of-date characters row.
     {
         let p = world.player_mut(3002);
         p.clan_privs = 999;
@@ -507,9 +447,6 @@ fn enter_world_derives_privs_from_rank_table() {
     assert_eq!((p.clan_privs, p.power_grade), (0x0C, 5));
 }
 
-/// J, fixed: in Java a `CL_MANAGE_RANKS` holder gives any rank to anyone,
-/// themselves included. Only the leader does here; an officer stays at or
-/// below their own rank and privileges.
 #[test]
 fn an_officer_re_ranks_only_within_their_own_standing() {
     use data::model::clan::{CL_JOIN_CLAN, CL_MANAGE_RANKS, CL_VIEW_WAREHOUSE};
@@ -520,8 +457,6 @@ fn an_officer_re_ranks_only_within_their_own_standing() {
     let members = [3001, 3002, 3003, 3004];
     install_clan(&mut world, 5000, &members);
     let clan = world.clans.get_mut(&5000).unwrap();
-    // Rank 4 is above the officer's 5 with nothing more to it; rank 6 is below
-    // but opens the warehouse, which the officer may not.
     for (rank, privs) in [
         (2, CL_MANAGE_RANKS | CL_JOIN_CLAN | CL_VIEW_WAREHOUSE),
         (4, CL_JOIN_CLAN),
@@ -535,7 +470,6 @@ fn an_officer_re_ranks_only_within_their_own_standing() {
         member.power_grade = grade;
     }
     world.player_mut(3002).clan_privs = CL_MANAGE_RANKS | CL_JOIN_CLAN;
-    // The member's rank after `client_id` asked for `grade`.
     let set = |world: &mut World, client_id: u32, oid: i32, grade: i32| {
         clans::handle_request_pledge_set_member_power_grade(
             world,
@@ -564,9 +498,8 @@ fn an_officer_re_ranks_only_within_their_own_standing() {
     }
 }
 
-/// `ClanTable.getClanRank`: 0 below level 3, else 1 + the clans above (a
-/// higher level, or the same level with at least as much reputation). The
-/// pledge windows write it after the fort id.
+/// Clan rank is 0 below level 3, else 1 plus the clans above (higher level, or
+/// same level with at least as much reputation).
 #[test]
 fn the_clan_windows_carry_the_clan_rank() {
     let (mut world, _db, _l) = quest_test_world();
@@ -594,7 +527,7 @@ fn the_clan_windows_carry_the_clan_rank() {
     );
     assert_eq!(clans::clan_rank(&world, 5003), 0, "below level 3");
 
-    // The windows read the cache `updateClanRanks` fills (round 23).
+    // The windows read the cache that `update_clan_ranks` fills.
     clans::update_clan_ranks(&mut world);
     let pkt = server_packets::pledge_show_info_update(
         world.server_id(),
@@ -605,9 +538,6 @@ fn the_clan_windows_carry_the_clan_rank() {
     assert_eq!(i32_at(&pkt, 1 + 8 * 4), 3, "PledgeShowInfoUpdate rank");
 }
 
-/// `Clan.setReputationScore`: crossing below 0 tells the members their clan
-/// skills are de-activated, climbing back to 0 or more that they are active
-/// again; a move that stays on one side says nothing.
 #[test]
 fn the_reputation_zero_crossing_is_announced() {
     let (mut world, _db, _l) = quest_test_world();
@@ -630,8 +560,7 @@ fn the_reputation_zero_crossing_is_announced() {
     assert_eq!(world.clans[&5000].reputation_score, 0);
 }
 
-/// The tail of `calculatePledgeClass` (and `Player.restore` for the
-/// clanless): a noble holds at least 5, a hero at least 8.
+/// A noble holds pledge class 5 at least, a hero 8.
 #[test]
 fn nobles_and_heroes_keep_their_pledge_class_floor() {
     let (mut world, _db, _l) = quest_test_world();

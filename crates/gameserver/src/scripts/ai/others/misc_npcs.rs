@@ -1,45 +1,17 @@
-//! The `ai/others` tail — the small talk/utility NPCs that belong to no larger
-//! system:
-//!
-//! - `ArenaManager` — the Coliseum/MDT attendants' paid CP/HP recovery and buff
-//!   package.
-//! - `ToIVortex` — the Tower of Insolence floor teleports and the dimension
-//!   stone trade.
-//! - `SymbolMaker` — the dye NPCs' chat window and its `Draw`/`Remove` buttons
-//!   (`game_loop::character::henna`).
-//! - `RandomWalkingGuards` — the five village guards Java lets wander even
-//!   though `Guard`s have random walking off by default.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::item_data::ADENA_ID;
-// ---------------------------------------------------------------------------
-// ArenaManager
-// ---------------------------------------------------------------------------
 
 pub struct ArenaManager;
 
-const ARENA_MANAGERS: &[i32] = &[
-    31225, // Arena Director (Monster Derby Track)
-    31226, // Arena Manager (Coliseum)
-];
+const ARENA_MANAGERS: &[i32] = &[31225, 31226];
 
-/// Java's `BUFFS` — the six arena buffs, all level 1.
-const ARENA_BUFFS: &[i32] = &[
-    6805, // Arena Empower
-    6806, // Arena Acumen
-    6807, // Arena Concentration
-    6808, // Arena Might
-    6804, // Arena Wind Walk
-    6812, // Arena Berserker Spirit
-];
-/// `CP_RECOVERY` / `HP_RECOVERY`.
+const ARENA_BUFFS: &[i32] = &[6805, 6806, 6807, 6808, 6804, 6812];
 const CP_RECOVERY: i32 = 4380;
 const HP_RECOVERY: i32 = 6817;
 
 const CP_COST: i64 = 1000;
 const HP_COST: i64 = 1000;
 const BUFF_COST: i64 = 2000;
-/// Java's `startQuestTimer(…, 2000, …)` before the recovery cast.
 const RECOVERY_DELAY_MS: u64 = 2000;
 
 impl QuestScript for ArenaManager {
@@ -66,15 +38,14 @@ impl QuestScript for ArenaManager {
         None
     }
 
-    /// `AbstractNpcAI.onFirstTalk` — `<npcId>.html`.
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         Some(format!("{}.html", ctx.npc_id))
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         match event {
-            // Both recoveries are paid up front and cast two seconds later, so
-            // the attendant can't be milked by walking off mid-cast.
+            // Paid up front and cast two seconds later, so the attendant cannot
+            // be milked by walking off mid-cast.
             "CPrecovery" | "HPrecovery" => {
                 let cost = if event == "CPrecovery" {
                     CP_COST
@@ -95,16 +66,13 @@ impl QuestScript for ArenaManager {
                     return None;
                 }
                 ctx.take_items(ADENA_ID, BUFF_COST);
-                // `SkillCaster.triggerCast`: each lands at once. A cast with
-                // hit time would replace the one before it, so only the last
-                // buff would take.
+                // Each buff must land at once: a cast with hit time would
+                // replace the one before it, so only the last would take.
                 for &skill_id in ARENA_BUFFS {
                     ctx.npc_trigger_cast_on_player(skill_id, 1);
                 }
                 None
             }
-            // The delayed halves: Java re-checks that the buyer hasn't stepped
-            // into a PVP zone (an arena) in the meantime.
             "CPrecovery_delay" | "HPrecovery_delay" => {
                 if in_pvp_zone(ctx) {
                     return None;
@@ -114,7 +82,6 @@ impl QuestScript for ArenaManager {
                 } else {
                     HP_RECOVERY
                 };
-                // `npc.setTarget(player); npc.doCast(skill)`.
                 let (npc, player) = (ctx.npc, ctx.player);
                 ctx.npc_cast(npc, player, skill_id, 1);
                 None
@@ -124,7 +91,6 @@ impl QuestScript for ArenaManager {
     }
 }
 
-/// `player.isInsideZone(ZoneId.PVP)`.
 fn in_pvp_zone(ctx: &QuestCtx) -> bool {
     let Some(pos) = ctx
         .world
@@ -141,31 +107,15 @@ fn in_pvp_zone(ctx: &QuestCtx) -> bool {
         .any(|zn| zn.kind == data::zone_data::ZoneKind::Pvp)
 }
 
-// ---------------------------------------------------------------------------
-// ToIVortex
-// ---------------------------------------------------------------------------
-
 pub struct ToIVortex;
 
-const TOI_NPCS: &[i32] = &[
-    30949, // Keplon
-    30950, // Euclie
-    30951, // Pithgon
-    30952, // Dimension Vortex 1
-    30953, // Dimension Vortex 2
-    30954, // Dimension Vortex 3
-];
+const TOI_NPCS: &[i32] = &[30949, 30950, 30951, 30952, 30953, 30954];
 
-/// The Green, Blue and Red Dimensional Stones (4404–4406 are their shards,
-/// which no vortex takes).
 const GREEN_DIMENSION_STONE: i32 = 4401;
 const BLUE_DIMENSION_STONE: i32 = 4402;
 const RED_DIMENSION_STONE: i32 = 4403;
-/// What one stone costs at the trade counter (`player.getAdena() >= 10000`;
-/// the sellers' pages say "10,000 Adena").
 const STONE_PRICE: i64 = 10_000;
 
-/// `TOI_FLOORS` + `TOI_FLOOR_ITEMS`: floor → destination and the stone it eats.
 const TOI_FLOORS: &[(&str, (i32, i32, i32), i32)] = &[
     ("1", (114_356, 13423, -5096), GREEN_DIMENSION_STONE),
     ("2", (114_666, 13380, -3608), GREEN_DIMENSION_STONE),
@@ -201,17 +151,14 @@ impl QuestScript for ToIVortex {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // A floor number: one stone of the floor's colour buys the ride.
         if let Some(&(_, loc, item_id)) = TOI_FLOORS.iter().find(|(name, _, _)| *name == event) {
             if ctx.quest_items_count(item_id) == 0 {
                 return Some("no-stones.htm".to_string());
             }
             ctx.take_items(item_id, 1);
-            // `teleToLocation(loc, true)`: within the teleport offset.
             ctx.teleport_scattered(loc.0, loc.1, loc.2);
             return None;
         }
-        // The trade counter: 10k adena for one stone of the named colour.
         let stone = match event {
             "GREEN" => GREEN_DIMENSION_STONE,
             "BLUE" => BLUE_DIMENSION_STONE,
@@ -219,8 +166,6 @@ impl QuestScript for ToIVortex {
             _ => return None,
         };
         if ctx.quest_items_count(ADENA_ID) < STONE_PRICE {
-            // Java builds this page name from the npc id — each of the three
-            // sellers has its own refusal html.
             return Some(format!("{}no-adena.htm", ctx.npc_id));
         }
         ctx.take_items(ADENA_ID, STONE_PRICE);
@@ -229,17 +174,12 @@ impl QuestScript for ToIVortex {
     }
 }
 
-// ---------------------------------------------------------------------------
-// SymbolMaker
-// ---------------------------------------------------------------------------
-
 pub struct SymbolMaker;
 
 const SYMBOL_MAKERS: &[i32] = &[
     31046, 31047, 31048, 31049, 31050, 31051, 31052, 31053, 31264, 31308, 31953,
 ];
 
-/// The pages the window navigates between (Java's pass-through `case`s).
 const SYMBOL_PAGES: &[&str] = &[
     "symbol_maker.htm",
     "symbol_maker-1.htm",
@@ -286,22 +226,9 @@ impl QuestScript for SymbolMaker {
     }
 }
 
-// ---------------------------------------------------------------------------
-// RandomWalkingGuards
-// ---------------------------------------------------------------------------
-
 pub struct RandomWalkingGuards;
 
-/// The five village guards Java sets wandering. `Guard`-type NPCs have random
-/// walking off by default (`Npc.isRandomWalkingEnabled`), which is exactly why
-/// the script exists.
-pub(crate) const WALKING_GUARDS: &[i32] = &[
-    31032, // Talking Island
-    31033, // Elven Village
-    31034, // Dark Elf Village
-    31036, // Orc Village
-    31035, // Dwarven Village
-];
+pub(crate) const WALKING_GUARDS: &[i32] = &[31032, 31033, 31034, 31036, 31035];
 
 impl QuestScript for RandomWalkingGuards {
     fn id(&self) -> i32 {
@@ -327,9 +254,6 @@ impl QuestScript for RandomWalkingGuards {
         None
     }
 
-    /// `onSpawn`: arm the first stroll. The beat itself is a plain scheduled
-    /// task (`game_loop::area_npcs`) — Java's timer carries an NPC and a null
-    /// player, which the player-anchored quest timers here cannot express.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         crate::game_loop::npc::area::arm_guard_walk(ctx.world, ctx.npc);
     }

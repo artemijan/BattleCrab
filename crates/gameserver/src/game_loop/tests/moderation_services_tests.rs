@@ -1,6 +1,3 @@
-//! Small services: bot reports, petitions, punishments, the scheme buffer's
-//! table, the server restart, and the action id of a summon's cast.
-
 use super::bot_report_tests::report_world;
 use super::petition_tests::petition_body;
 use super::*;
@@ -11,10 +8,6 @@ use data::model::components::combat::TargetRef;
 use data::model::punishment::{Punishment, PunishmentAffect, PunishmentManager, PunishmentType};
 use network::server_packets::{SmParam, sm_ids};
 
-// --- ActionData / MagicSkillUse ---------------------------------------------
-
-/// `MagicSkillUse` ends with `actionId >= 0 ? 1 : 0` and the id: a summon's
-/// cast names the action-bar button, anyone else writes `0, 0`.
 #[test]
 fn magic_skill_use_writes_the_summon_action_id() {
     let with = server_packets::magic_skill_use_with_action(
@@ -35,8 +28,6 @@ fn magic_skill_use_writes_the_summon_action_id() {
     assert_eq!(with.len(), without.len());
 }
 
-/// `ActionData.getSkillActionId`: the `PetSkillUse`/`ServitorSkillUse` rows
-/// map their skill (the `option`) back to the action; anything else is -1.
 #[test]
 fn action_data_maps_a_summon_skill_back_to_its_action() {
     let mut data = data::action_data::ActionData::empty();
@@ -49,11 +40,6 @@ fn action_data_maps_a_summon_skill_back_to_its_action() {
     assert_eq!(data.skill_action_id(9999), -1);
 }
 
-// --- BotReportTable ------------------------------------------------------------
-
-/// J, fixed: Java never calls `setStartingExp`, so its "has not acquired any
-/// XP after connecting" test compared against 0. The exp at entering the
-/// world is the snapshot now: unchanged → refused, gained → reportable.
 #[test]
 fn a_target_without_exp_since_entering_cannot_be_reported() {
     let (mut world, _rx) = report_world();
@@ -66,8 +52,6 @@ fn a_target_without_exp_since_entering_cannot_be_reported() {
     assert!(bot_report::report_bot(&mut world, 1, 6001));
 }
 
-/// Java tests `isInOlympiadMode()` only: a character waiting in the Olympiad
-/// queue can be reported.
 #[test]
 fn an_olympiad_registrant_can_be_reported() {
     let (mut world, _rx) = report_world();
@@ -75,8 +59,6 @@ fn an_olympiad_registrant_can_be_reported() {
     assert!(bot_report::report_bot(&mut world, 1, 6001));
 }
 
-/// J, fixed: the cooldown message names the minutes *left*, not the minutes
-/// since the last report.
 #[test]
 fn the_report_cooldown_names_the_minutes_left() {
     let (mut world, mut rx) = report_world();
@@ -85,8 +67,7 @@ fn the_report_cooldown_names_the_minutes_left() {
     world.player_mut(6003).exp = 5;
     world.objects.add_components(&6001, TargetRef(Some(6003)));
     // The per-address cooldown answers first; clear it so the reporter's own
-    // cooldown is what refuses. Ten and a half minutes ago: 19 whole minutes
-    // left of the 30.
+    // cooldown is what refuses. 19 whole minutes of 30 are left.
     world.bot_reports.ip_registry.clear();
     world
         .bot_reports
@@ -106,10 +87,6 @@ fn the_report_cooldown_names_the_minutes_left() {
     assert!(drain(&mut rx).contains(&expected));
 }
 
-// --- PetitionManager -------------------------------------------------------------
-
-/// `isGmOnline(false)`: a GM hidden from the GM list does not count, so the
-/// petition is refused as if no GM were on.
 #[test]
 fn a_hidden_gm_does_not_open_the_petition_desk() {
     let (mut world, ..) = admin_world();
@@ -128,8 +105,7 @@ fn a_hidden_gm_does_not_open_the_petition_desk() {
     assert_eq!(world.petitions.pending_count(), 1);
 }
 
-/// Over 255 characters Java answers "The petition can contain up to 800
-/// characters." instead of dropping the request silently.
+/// The refusal says "up to 800 characters" although the limit is 255.
 #[test]
 fn an_overlong_petition_is_answered() {
     let (mut world, ..) = admin_world();
@@ -145,8 +121,6 @@ fn an_overlong_petition_is_answered() {
     ));
 }
 
-// --- PunishmentManager -------------------------------------------------------------
-
 fn jail(id: i32, expiration: i64) -> Punishment {
     Punishment {
         id,
@@ -159,8 +133,6 @@ fn jail(id: i32, expiration: i64) -> Punishment {
     }
 }
 
-/// `PunishmentHolder.addPunishment`: one punishment per (key, affect, type) —
-/// a second replaces the first — and an expired one is not registered.
 #[test]
 fn the_punishment_holder_keeps_one_per_type_and_skips_expired() {
     let mut m = PunishmentManager::default();
@@ -176,8 +148,6 @@ fn the_punishment_holder_keeps_one_per_type_and_skips_expired() {
     assert_eq!(m.iter().count(), 0, "expired at 500, now 1000");
 }
 
-/// `startPunishment`/`stopPunishment` BAN: a character ban writes access level
-/// -1 (0 when lifted); an account ban tells the login server.
 #[test]
 fn a_ban_sets_and_lifts_the_access_level() {
     let (mut world, _db_tx, mut db_rx, mut link_rx) = test_world();
@@ -216,8 +186,6 @@ fn a_ban_sets_and_lifts_the_access_level() {
     )));
 }
 
-/// `PunishmentTask.startPunishment`: an already expired task is neither
-/// stored nor kept.
 #[test]
 fn an_expired_punishment_is_not_started() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
@@ -245,10 +213,6 @@ fn an_expired_punishment_is_not_started() {
     );
 }
 
-// --- SchemeBufferTable ------------------------------------------------------------
-
-/// Java skips a `<buff>` without a price and keeps the highest level a skill
-/// is listed at across categories.
 #[test]
 fn the_scheme_buffer_table_keeps_the_highest_priced_level() {
     let xml = r#"<list>
@@ -270,25 +234,19 @@ fn the_scheme_buffer_table_keeps_the_highest_priced_level() {
     assert_eq!(data.level_of(264), Some(1));
 }
 
-// --- ServerRestartManager -----------------------------------------------------------
-
-/// `getNextRestartTime`: `HH:mm` on a daily schedule, `MMMM d'th' HH:mm` when
-/// only some weekdays restart, "unknown" with no valid entry.
 #[test]
 fn the_next_restart_text_follows_javas_format() {
-    // 2026-12-24 10:00 UTC, a Thursday.
     let now = 1_798_106_400_000;
     let schedule = vec!["06:00".to_string()];
     assert_eq!(
         restart::next_restart_time_text(now, &schedule, &[]),
         "06:00"
     );
-    // Sunday only (Calendar.SUNDAY = 1): Sunday the 27th.
+    // Days are numbered from Sunday = 1.
     assert_eq!(
         restart::next_restart_time_text(now, &schedule, &[1]),
         "December 27th 06:00"
     );
-    // Friday (6): the 25th.
     assert_eq!(
         restart::next_restart_time_text(now, &schedule, &[6]),
         "December 25th 06:00"
@@ -296,8 +254,6 @@ fn the_next_restart_text_follows_javas_format() {
     assert_eq!(restart::next_restart_time_text(now, &[], &[]), "unknown");
 }
 
-/// The end of a restart countdown asks for Java's restart status, 2; a
-/// shutdown countdown and a signal leave 0.
 #[test]
 fn a_restart_countdown_exits_with_status_2() {
     let (mut world, ..) = admin_world();

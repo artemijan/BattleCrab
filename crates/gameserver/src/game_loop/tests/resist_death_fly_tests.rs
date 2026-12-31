@@ -1,6 +1,3 @@
-//! `InstantKillResist`, `IgnoreDeath` and `FlyAway`, from Salvation's Java
-//! (Essence has none of them). `EnableCloak` is in `armor_set_tests`.
-
 use super::*;
 use commons::number::ToNumber;
 use data::model::components::stats::StatModifiers;
@@ -30,8 +27,6 @@ fn lethal() -> Skill {
     }
 }
 
-/// A lethal strike executes; `INSTANT_KILL_RESIST` 100 always evades it: the
-/// victim reads "has evaded", the attacker "went astray", and the HP stays.
 #[test]
 fn instant_kill_resist_evades_a_lethal_strike() {
     use server_packets::sm_ids;
@@ -68,8 +63,6 @@ fn ignore_death() -> Skill {
     }
 }
 
-/// `IgnoreDeath` makes the bearer undying: a killing blow leaves 1 HP, for a
-/// player and for an NPC (Mass Servitor Ultimate Defense covers servitors).
 #[test]
 fn ignore_death_floors_a_killing_blow_at_one_hp() {
     let (mut world, _rxs) = two_players();
@@ -95,9 +88,6 @@ fn ignore_death_floors_a_killing_blow_at_one_hp() {
     assert!(!crate::game_loop::helpers::is_dead(&world, NPC_OID));
 }
 
-/// `FlyAway` throws a creature to the effector's radius + its own + the
-/// effect's radius away, straight out from the effector. The victim stands on
-/// a 3-4-5 slope, 50 away.
 #[test]
 fn fly_away_throws_to_the_radius_along_the_line() {
     let (mut world, _rxs) = two_players();

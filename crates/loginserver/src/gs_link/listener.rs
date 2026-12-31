@@ -1,7 +1,3 @@
-//! Port of `FloodProtectedListener`/`GameServerListener`: accepts GS
-//! connections with per-IP flood protection. The rules themselves live in
-//! [`crate::net_flood`], shared with the client listener.
-
 use std::sync::Arc;
 
 use tracing::warn;
@@ -10,10 +6,8 @@ use crate::context::LoginContext;
 use crate::gs_link::connection;
 use crate::net_flood::ConnectionFloodGuard;
 
-/// The address to listen on for `LoginHostname`, where `*` means every
-/// interface. Anyone who can reach this port can try to register as a game
-/// server, so it follows the rule of the internal channels: loopback or a
-/// private address, or the login server does not start. Java listens anywhere.
+/// `*` means every interface. Security: anyone who reaches this port can try to
+/// register as a game server, so only loopback or a private address is allowed.
 ///
 /// # Errors
 ///

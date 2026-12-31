@@ -1,39 +1,9 @@
-//! The castle-staff NPCs from `ai/others` — everyone inside a castle who
-//! answers only to its owning clan:
-//!
-//! - `CastleBlacksmith` — the owner's blacksmith console.
-//! - `CastleWarehouse` — the warehouse keeper + the Blood Alliance exchange.
-//! - `CastleMercenaryManager` — mercenary-ticket buy lists and the limit pages.
-//! - `CastleDoorManager` — open/close the castle gates, jump between posts.
-//! - `CastleSiegeManager` — the siege registration window.
-//! - `CastleTeleporter` — the defenders' battlefield gatekeepers, plus the
-//!   mass gatekeeper's `MASS_TELEPORT` (in [`crate::game_loop::npc::area`],
-//!   since it fires with nobody in particular attached).
-//!
-//! All six resolve their castle the way Java does — `npc.getCastle()` =
-//! `CastleManager.findNearestCastle` = [`crate::data::zone_data::ZoneData
-//! ::nearest_castle_at`] — rather than through a hand-written id table, and
-//! share the rights helpers below (`isMyLord` / owning clan / clan privilege /
-//! `isGM()`).
-//!
-//! Door ids and teleport destinations come from the NPC *template*
-//! `<parameters>` (`DoorId1`, `pos_x01`, …), which is where this dist puts them
-//! — the spawn entries carry none.
-//!
-//! `CastleSideEffect` is here too: it sends every castle's `ExCastleState` to
-//! a player who walks into one of the nine castle towns.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::others::page_by;
 use commons::number::ToNumber;
 use data::model::Player;
 use data::model::clan::{CS_MANOR_ADMIN, CS_MERCENARIES, CS_OPEN_DOOR};
 
-// ---------------------------------------------------------------------------
-// Shared rights helpers (Java's per-script `hasRights`/`isOwningClan`/`isOwner`)
-// ---------------------------------------------------------------------------
-
-/// `npc.getCastle().getResidenceId()`.
 fn castle_id(ctx: &QuestCtx) -> Option<i32> {
     let pos = ctx
         .world
@@ -43,7 +13,6 @@ fn castle_id(ctx: &QuestCtx) -> Option<i32> {
     ctx.world.data.zone_data.nearest_castle_at(x, y, z)
 }
 
-/// `player.isGM()`, the first arm of every castle NPC's rights check.
 fn is_gm(ctx: &QuestCtx) -> bool {
     ctx.world
         .objects
@@ -51,8 +20,6 @@ fn is_gm(ctx: &QuestCtx) -> bool {
         .is_some_and(|p| p.is_gm(&ctx.world.data))
 }
 
-/// `npc.getCastle().getOwnerId() == player.getClanId()` (with the clanless
-/// player excluded, as every Java caller does).
 fn is_owning_clan(ctx: &QuestCtx) -> bool {
     let clan_id = ctx.player_clan_id();
     if clan_id == 0 {
@@ -62,7 +29,6 @@ fn is_owning_clan(ctx: &QuestCtx) -> bool {
         == Some(clan_id)
 }
 
-/// Java's `isMyLord`: the clan **leader** of the clan that owns this castle.
 fn is_my_lord(ctx: &QuestCtx) -> bool {
     ctx.is_clan_leader()
         && ctx
@@ -74,18 +40,10 @@ fn is_my_lord(ctx: &QuestCtx) -> bool {
             == castle_id(ctx)
 }
 
-/// `npc.getCastle().getSiege().isInProgress()`.
 fn siege_in_progress(ctx: &QuestCtx) -> bool {
     castle_id(ctx).is_some_and(|id| ctx.world.sieges.get(&id).is_some_and(|s| s.in_progress))
 }
 
-/// `inProgress && controlTowerCount == 0` — the castle's control towers have
-/// all fallen mid-siege.
-///
-/// Two things read this and both matter to the defenders: the teleporter's
-/// warning page, and the mass-teleport arming delay, which jumps from 30
-/// seconds to 8 minutes once the towers are gone. Losing the towers is what
-/// strands the defenders, so the two must agree on when that has happened.
 fn towers_down(ctx: &QuestCtx) -> bool {
     castle_id(ctx).is_some_and(|id| {
         ctx.world
@@ -95,19 +53,15 @@ fn towers_down(ctx: &QuestCtx) -> bool {
     })
 }
 
-/// `player.getSiegeState() == 2` — a defender: the flag Java stamps on the
-/// owner clan and the approved defender clans while their siege runs.
 fn is_defender(ctx: &QuestCtx) -> bool {
-    // The player's own flag, as Java reads it (not the siege's clan list): a
-    // member who joined mid-siege carries no state until the next sweep/login.
+    // The player's own siege flag, not the siege's clan list: a member who
+    // joined mid-siege has none until the next sweep or login.
     ctx.world
         .objects
         .get_component::<data::model::Player>(&ctx.player)
         .is_some_and(|p| p.siege_state == 2)
 }
 
-/// An NPC-template `<parameters><param>` int (Java `npc.getParameters()
-/// .getInt(name, 0)`).
 fn npc_param(ctx: &QuestCtx, name: &str) -> i32 {
     ctx.world
         .data
@@ -116,29 +70,15 @@ fn npc_param(ctx: &QuestCtx, name: &str) -> i32 {
         .map_or(0, |t| t.ai_param_i32(name, 0))
 }
 
-/// Sends the player to the place the NPC's template names `pos_x<suffix>`,
-/// `pos_y<suffix>` and `pos_z<suffix>`.
 fn teleport_to_param(ctx: &mut QuestCtx, suffix: &str) {
     let [x, y, z] = ["x", "y", "z"].map(|axis| npc_param(ctx, &format!("pos_{axis}{suffix}")));
     ctx.teleport_to(x, y, z);
 }
 
-// ---------------------------------------------------------------------------
-// CastleBlacksmith
-// ---------------------------------------------------------------------------
-
 pub struct CastleBlacksmith;
 
 const BLACKSMITHS: &[i32] = &[
-    35098, // Gludio
-    35140, // Dion
-    35182, // Giran
-    35224, // Oren
-    35272, // Aden
-    35314, // Innadril
-    35361, // Goddard
-    35507, // Rune
-    35553, // Schuttgart
+    35098, 35140, 35182, 35224, 35272, 35314, 35361, 35507, 35553,
 ];
 
 impl QuestScript for CastleBlacksmith {
@@ -173,22 +113,15 @@ impl QuestScript for CastleBlacksmith {
         })
     }
 
-    /// Java: the single `<npcId>-02.html` page, and only with rights.
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         let page = format!("{}-02.html", ctx.npc_id);
         (event.eq_ignore_ascii_case(&page) && blacksmith_rights(ctx)).then_some(page)
     }
 }
 
-/// Java `CastleBlacksmith.hasRights`: a GM, or the castle's lord, or a
-/// clan member holding `CS_MANOR_ADMIN`.
 fn blacksmith_rights(ctx: &QuestCtx) -> bool {
     is_gm(ctx) || is_my_lord(ctx) || (is_owning_clan(ctx) && ctx.has_clan_privilege(CS_MANOR_ADMIN))
 }
-
-// ---------------------------------------------------------------------------
-// CastleWarehouse
-// ---------------------------------------------------------------------------
 
 pub struct CastleWarehouse;
 
@@ -196,12 +129,9 @@ const WAREHOUSE_KEEPERS: &[i32] = &[
     35099, 35141, 35183, 35225, 35273, 35315, 35362, 35508, 35554,
 ];
 
-/// The siege reward currencies the keeper hands out (Java `BLOOD_OATH` /
-/// `BLOOD_ALLIANCE`) — both ship in this dist's item data.
 const BLOOD_OATH: i32 = 9910;
 const BLOOD_ALLIANCE: i32 = 9911;
 
-/// Java's pass-through pages.
 const WAREHOUSE_PAGES: &[&str] = &[
     "warehouse-01.html",
     "warehouse-02.html",
@@ -242,14 +172,12 @@ impl QuestScript for CastleWarehouse {
         }
         let my_lord = is_my_lord(ctx);
         match event {
-            // The Blood Alliance page shows the clan's unclaimed count.
             "warehouse-04.html" => Some(if my_lord {
                 ctx.get_htm("warehouse-04.html")
                     .replace("%blood%", &blood_alliance_count(ctx).to_string())
             } else {
                 "warehouse-no.html".to_string()
             }),
-            // Claim the Blood Alliances the clan earned defending its castle.
             "Receive" => Some(if my_lord {
                 let count = blood_alliance_count(ctx);
                 if count == 0 {
@@ -262,7 +190,6 @@ impl QuestScript for CastleWarehouse {
             } else {
                 "warehouse-no.html".to_string()
             }),
-            // One Blood Alliance → 30 Blood Oaths.
             "Exchange" => Some(if !my_lord {
                 "warehouse-no.html".to_string()
             } else if ctx.quest_items_count(BLOOD_ALLIANCE) == 0 {
@@ -277,7 +204,6 @@ impl QuestScript for CastleWarehouse {
     }
 }
 
-/// `player.getClan().getBloodAllianceCount()`.
 fn blood_alliance_count(ctx: &QuestCtx) -> i32 {
     let clan_id = ctx.player_clan_id();
     ctx.world
@@ -286,8 +212,6 @@ fn blood_alliance_count(ctx: &QuestCtx) -> i32 {
         .map_or(0, |c| c.blood_alliance_count)
 }
 
-/// `Clan.resetBloodAllianceCount()` — mirrors `siege::increase_blood_alliance`
-/// on the way down: update the live clan and write the column through.
 fn set_blood_alliance_count(ctx: &mut QuestCtx, value: i32) {
     let clan_id = ctx.player_clan_id();
     let Some(clan) = ctx.world.clans.get_mut(&clan_id) else {
@@ -299,10 +223,6 @@ fn set_blood_alliance_count(ctx: &mut QuestCtx, value: i32) {
         count: value,
     });
 }
-
-// ---------------------------------------------------------------------------
-// CastleMercenaryManager
-// ---------------------------------------------------------------------------
 
 pub struct CastleMercenaryManager;
 
@@ -341,8 +261,6 @@ impl QuestScript for CastleMercenaryManager {
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         let mut tokens = event.split(' ');
         match tokens.next().unwrap_or("") {
-            // The ticket-limit page: Aden and Rune have their own, and every
-            // page names the castle through the client string `1001000 + id`.
             "limit" => {
                 let id = castle_id(ctx).unwrap_or(0);
                 let file = match id {
@@ -355,10 +273,8 @@ impl QuestScript for CastleMercenaryManager {
                         .replace("%feud_name%", &(1_001_000 + id).to_string()),
                 )
             }
-            // `buy <n>` → the merchant buy list `<npcId><n>`, opened with
-            // `applyCastleTax = false` ("Not affected by Castle Taxes, baseTax
-            // is 20% (done in merchant buylists)"). Java only drops the tax from
-            // the *window*; the purchase itself still pays the castle rate.
+            // `applyCastleTax = false` only drops the tax from the window; the
+            // purchase still pays the castle rate.
             "buy" => {
                 if let Some(list_id) = tokens
                     .next()
@@ -382,8 +298,6 @@ impl QuestScript for CastleMercenaryManager {
     }
 }
 
-/// Java `onFirstTalk`: the console for an authorized owner (a siege-time
-/// variant while the castle is under attack), otherwise the refusal page.
 fn mercenary_main(ctx: &mut QuestCtx) -> String {
     if is_gm(ctx) || (is_owning_clan(ctx) && ctx.has_clan_privilege(CS_MERCENARIES)) {
         if siege_in_progress(ctx) {
@@ -397,17 +311,11 @@ fn mercenary_main(ctx: &mut QuestCtx) -> String {
     .to_string()
 }
 
-// ---------------------------------------------------------------------------
-// CastleDoorManager
-// ---------------------------------------------------------------------------
-
 pub struct CastleDoorManager;
 
-/// Java's `DOORMEN_OUTTER` — the outer-gate doormen.
 const DOORMEN_OUTTER: &[i32] = &[
     35096, 35138, 35180, 35222, 35267, 35312, 35356, 35503, 35548,
 ];
-/// Java's `DOORMEN_INNER`.
 const DOORMEN_INNER: &[i32] = &[
     35097, 35139, 35181, 35223, 35268, 35269, 35270, 35271, 35313, 35357, 35358, 35359, 35360,
     35504, 35505, 35549, 35550, 35551, 35552,
@@ -459,18 +367,14 @@ impl QuestScript for CastleDoorManager {
         let action = tokens.next().unwrap_or("");
         let base = doorman_html(ctx.npc_id);
         match action {
-            // `isOwningClan && hasMoreTokens`, else the refusal page.
             "manageDoors" => {
                 let Some(arg) = tokens.next().filter(|_| doorman_rights(ctx)) else {
                     return Some(format!("{base}-no.html"));
                 };
-                // The gates are frozen while the castle is under siege.
                 if siege_in_progress(ctx) {
                     return Some("CastleDoorManager-siege.html".to_string());
                 }
                 let open = arg == "1";
-                // `castle.openCloseDoor(player, doorId, open)`: the castle's
-                // own doors only.
                 let castle = castle_id(ctx)?;
                 for param in ["DoorId1", "DoorId2"] {
                     let door_id = npc_param(ctx, param);
@@ -480,7 +384,6 @@ impl QuestScript for CastleDoorManager {
                 }
                 None
             }
-            // The doorman's two posts (`pos_*01` / `pos_*02`).
             "teleport" => {
                 let Some(arg) = tokens.next().filter(|_| doorman_rights(ctx)) else {
                     return Some(format!("{base}-no.html"));
@@ -494,7 +397,6 @@ impl QuestScript for CastleDoorManager {
     }
 }
 
-/// Java `getHtmlName`: the inner and outer doormen share two page sets.
 fn doorman_html(npc_id: i32) -> &'static str {
     if DOORMEN_INNER.contains(&npc_id) {
         "CastleDoorManager-Inner"
@@ -504,16 +406,10 @@ fn doorman_html(npc_id: i32) -> &'static str {
     }
 }
 
-/// Java `CastleDoorManager.isOwningClan` — note it does **not** ask for
-/// `CS_OPEN_DOOR` (only `onFirstTalk` does), so a clan member who reached the
-/// page can still work the gates.
+/// No `CS_OPEN_DOOR` check here on purpose: only the first talk asks for it.
 fn doorman_rights(ctx: &QuestCtx) -> bool {
     is_gm(ctx) || is_owning_clan(ctx)
 }
-
-// ---------------------------------------------------------------------------
-// CastleSiegeManager
-// ---------------------------------------------------------------------------
 
 pub struct CastleSiegeManager;
 
@@ -547,8 +443,6 @@ impl QuestScript for CastleSiegeManager {
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let in_siege = siege_in_progress(ctx);
-        // The owner's leader gets the console; everyone else gets the siege
-        // notice, or — outside a siege — the registration window itself.
         if ctx.is_clan_leader() && is_owning_clan(ctx) {
             return Some(
                 if in_siege {
@@ -569,29 +463,16 @@ impl QuestScript for CastleSiegeManager {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CastleTeleporter
-// ---------------------------------------------------------------------------
-
 pub struct CastleTeleporter;
 
-/// Java's `MASS_TELEPORTERS` — the gatekeeper that pulls the whole castle back
-/// inside when the walls fall.
 pub(crate) const MASS_TELEPORTERS: &[i32] = &[
     35095, 35137, 35179, 35221, 35266, 35311, 35355, 35502, 35547,
 ];
 
-/// Java's `SIEGE_TELEPORTERS` — the per-post battlefield gatekeepers.
 const SIEGE_TELEPORTERS: &[i32] = &[
-    35092, 35093, 35094, // Gludio
-    35134, 35135, 35136, // Dion
-    35176, 35177, 35178, // Giran
-    35218, 35219, 35220, // Oren
-    35261, 35262, 35263, 35264, 35265, // Aden
-    35308, 35309, 35310, // Innadril
-    35352, 35353, 35354, // Goddard
-    35497, 35498, 35499, 35500, 35501, // Rune
-    35544, 35545, 35546, // Schuttgart
+    35092, 35093, 35094, 35134, 35135, 35136, 35176, 35177, 35178, 35218, 35219, 35220, 35261,
+    35262, 35263, 35264, 35265, 35308, 35309, 35310, 35352, 35353, 35354, 35497, 35498, 35499,
+    35500, 35501, 35544, 35545, 35546,
 ];
 
 const TELEPORTERS_ALL: &[i32] = &[
@@ -627,8 +508,6 @@ impl QuestScript for CastleTeleporter {
 
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         if MASS_TELEPORTERS.contains(&ctx.npc_id) {
-            // Already counting down → the "on its way" page; otherwise the
-            // urgent page while the towers are down mid-siege.
             if ctx.npc_script_value() != 0 {
                 return Some("CastleTeleporter-06.html".to_string());
             }
@@ -657,10 +536,8 @@ impl QuestScript for CastleTeleporter {
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         let mut tokens = event.split(' ');
         match tokens.next().unwrap_or("") {
-            // Arming the mass teleport: 30 seconds normally, but **8 minutes
-            // once the control towers are gone** — losing the towers is what
-            // delays the defenders' evacuation (Java's `MASS_TELEPORT` timer:
-            // `(inProgress && controlTowerCount == 0) ? 480000 : 30000`).
+            // The mass teleport takes 8 minutes instead of 30 seconds once the
+            // control towers are gone.
             "CastleTeleporter-06.html" => {
                 if ctx.npc_script_value() == 0 {
                     let delay_ms = if towers_down(ctx) { 480_000 } else { 30_000 };
@@ -671,8 +548,6 @@ impl QuestScript for CastleTeleporter {
                 }
                 Some("CastleTeleporter-06.html".to_string())
             }
-            // `teleportMe <n>`: post `n`'s three candidate spots, one picked at
-            // random; post 5 is the lord's own and refuses everyone else.
             "teleportMe" => {
                 let n = tokens.next().and_then(|s| s.trim().parse::<i32>().ok())?;
                 if n == 5 {
@@ -690,8 +565,7 @@ impl QuestScript for CastleTeleporter {
                 if !(0..=4).contains(&n) {
                     return None;
                 }
-                // Java's `getTeleportLocation`: <33 → the first spot, else
-                // <66 on a *second* roll → the second, else the third.
+                // The second spot is decided by a fresh roll, on purpose.
                 let suffix = if ctx.roll(100) < 33 {
                     format!("{n}1")
                 } else if ctx.roll(100) < 66 {
@@ -707,14 +581,10 @@ impl QuestScript for CastleTeleporter {
     }
 }
 
-/// Java `CastleTeleporter.isOwner`: the castle owner's **clan leader** (or a
-/// GM).
 fn is_teleporter_owner(ctx: &QuestCtx) -> bool {
     is_gm(ctx) || (is_owning_clan(ctx) && ctx.is_clan_leader())
 }
 
-/// Java `getHtmlName`: the first three posts of every castle share pages 01–03;
-/// Aden's and Rune's extra posts use per-npc pages.
 fn teleporter_html(npc_id: i32) -> String {
     match npc_id {
         35092 | 35134 | 35176 | 35218 | 35308 | 35352 | 35544 => "CastleTeleporter-01".to_string(),
@@ -724,8 +594,6 @@ fn teleporter_html(npc_id: i32) -> String {
     }
 }
 
-/// Guard against the id lists drifting apart (`SIEGE_TELEPORTERS` +
-/// `MASS_TELEPORTERS` must equal `TELEPORTERS_ALL`, same for the doormen).
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -754,33 +622,12 @@ mod tests {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CastleCourtMagician
-// ---------------------------------------------------------------------------
-
-/// The npc's first page, and the one for a player it does not serve.
 const COURT_MAGICIAN_PAGES: [&str; 2] = ["courtmagician.html", "courtmagician-01.html"];
 
-/// `CastleCourtMagician`: talismans for Knight's Epaulettes, the awakened
-/// R-grade talisman multisells, the clan-gate jump to the lord, and the
-/// castle's cloak.
-///
-/// - F143: Java opens the passive list (789) for an 85–89 asking for the
-///   active talismans; the port opens 793, the R85 active list.
-/// - `squadSkill`: Salvation ships no sub-pledge tree, so Java's
-///   `showSubUnitSkillList` always ends in "no other skills to learn".
 pub struct CastleCourtMagician;
 
 const COURT_MAGICIANS: &[i32] = &[
-    35648, // Gludio
-    35649, // Dion
-    35650, // Giran
-    35651, // Oren
-    35652, // Aden
-    35653, // Innadril
-    35654, // Goddard
-    35655, // Rune
-    35656, // Schuttgart
+    35648, 35649, 35650, 35651, 35652, 35653, 35654, 35655, 35656,
 ];
 
 const CLAN_GATE: i32 = 3632;
@@ -789,8 +636,7 @@ const CLOAK_OF_LIGHT: i32 = 34925;
 const CLOAK_OF_DARK: i32 = 34926;
 const EPAULETTE: i32 = 9912;
 
-/// `getRandom(100) <= 5` and its three siblings: each band and the rolls
-/// within it, as Java's `chance <= n` ladders.
+/// Each band and the rolls within it; every bound is inclusive (`roll <= n`).
 const TALISMAN_BANDS: [(i32, &[(i32, i32)]); 3] = [
     (5, &[(25, 9931), (50, 9932), (75, 10416), (i32::MAX, 10417)]),
     (
@@ -817,7 +663,7 @@ const TALISMAN_BANDS: [(i32, &[(i32, i32)]); 3] = [
         ],
     ),
 ];
-/// The common band, rolled `getRandom(46)`: past the list, White Talisman -
+/// Rolled out of 46: a roll past the end of the list gives White Talisman -
 /// Fire.
 const COMMON_TALISMANS: [i32; 43] = [
     9914, 9915, 9920, 9921, 9922, 9933, 9934, 9935, 9936, 9937, 9938, 9939, 9940, 9941, 9942, 9943,
@@ -826,8 +672,8 @@ const COMMON_TALISMANS: [i32; 43] = [
 ];
 const WHITE_FIRE: i32 = 10421;
 
-/// Java's `AWAKENED_CT`, in its order: a class-specific list sits at the
-/// band's first plus the group's place here.
+/// The order matters: a class-specific list sits at the band's first plus the
+/// group's place here.
 const AWAKENED_GROUPS: [&str; 8] = [
     "SIXTH_SIGEL_GROUP",
     "SIXTH_TIR_GROUP",
@@ -839,8 +685,8 @@ const AWAKENED_GROUPS: [&str; 8] = [
     "SIXTH_EOLH_GROUP",
 ];
 
-/// The talisman for Java's two rolls: `band_roll` of 100, then `item_roll`
-/// of 100 (46 in the common band).
+/// `band_roll` is out of 100; `item_roll` is out of 100, or 46 in the common
+/// band.
 pub(in crate::scripts) fn court_talisman(band_roll: i32, item_roll: i32) -> i32 {
     for (top, items) in TALISMAN_BANDS {
         if band_roll <= top {
@@ -857,7 +703,7 @@ pub(in crate::scripts) fn court_talisman(band_roll: i32, item_roll: i32) -> i32 
         .unwrap_or(WHITE_FIRE)
 }
 
-/// The R-grade list by level band: 85–89, 90–94, 95–98, 99+.
+/// `lists` by level band: 85–89, 90–94, 95–98, 99+.
 fn by_level(level: i32, lists: [i32; 4]) -> Option<i32> {
     match level {
         85..=89 => Some(lists[0]),
@@ -976,8 +822,6 @@ impl QuestScript for CastleCourtMagician {
     }
 }
 
-/// `clanTeleport`: to the lord while the lord's Clan Gate holds, if the
-/// summon gate (`CallPc.checkSummonTargetStatus`) lets the member go.
 fn clan_teleport(ctx: &mut QuestCtx) -> Option<String> {
     let leader = ctx
         .world
@@ -989,10 +833,9 @@ fn clan_teleport(ctx: &mut QuestCtx) -> Option<String> {
     if !gate_up {
         return Some("courtmagician-02.html".to_string());
     }
-    // `checkSummonTargetStatus(player, clanLeader)`: the leader is the
-    // effector, so the leader asking for themselves is refused silently, a
-    // leader inside an instance refuses everyone, and every refusal line goes
-    // to the leader, not to the member at the magician.
+    // The leader is the effector: asking for themselves is refused silently,
+    // inside an instance they refuse everyone, and refusal lines go to them,
+    // not to the member.
     if ctx.player == leader {
         return None;
     }
@@ -1015,7 +858,6 @@ fn clan_teleport(ctx: &mut QuestCtx) -> Option<String> {
             .get_component::<data::model::components::space::Position>(&leader)?;
     let (npc, player) = (ctx.npc, ctx.player);
     ctx.npc_cast(npc, player, DISPLAY_CLAN_GATE, 1);
-    // `teleToLocation(loc, true)`: the scattering teleport.
     let offset = ctx.world.cfg.character.teleport_offset();
     let (x, y) = if offset > 0 {
         let span = offset * 2 + 1;
@@ -1051,13 +893,8 @@ mod court_tests {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CastleSideEffect — "Shows castle side effect in cities."
-// ---------------------------------------------------------------------------
-
 pub struct CastleSideEffect;
 
-/// Giran, Gludio, Dion, Oren, Aden, Goddard, Rune, Heine, Schuttgart.
 const SIDE_EFFECT_ZONES: &[i32] = &[
     11020, 11027, 11028, 11029, 11031, 11032, 11033, 11034, 11035,
 ];

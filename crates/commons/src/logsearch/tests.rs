@@ -3,7 +3,6 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use super::*;
 
-/// A scratch datapack root with `log/` and `log/audit/`, removed on drop.
 struct Root(PathBuf);
 
 impl Root {
@@ -86,7 +85,6 @@ fn messages(o: &Outcome) -> Vec<String> {
         .collect()
 }
 
-/// Two days of diagnostic log, plus the noise a real directory holds.
 fn two_days(root: &Root) {
     root.write(
         "log/game_server.2026-08-13.json",
@@ -105,10 +103,8 @@ fn two_days(root: &Root) {
         ]
         .concat(),
     );
-    // The latest symlink to today's file: must not be scanned twice.
     #[cfg(unix)]
     std::os::unix::fs::symlink(&today, root.0.join("log/game_server.json")).unwrap();
-    // Same directory, other streams and services: never matched.
     root.write("log/game_server_error.2026-08-14.log", "x\n");
     root.write(
         "log/login_server.2026-08-14.json",
@@ -116,7 +112,6 @@ fn two_days(root: &Root) {
     );
 }
 
-/// What the diagnostic log of [`two_days`] holds between `from` and `to`.
 fn two_days_between(from: &str, to: &str) -> Outcome {
     let root = Root::new();
     two_days(&root);
@@ -176,7 +171,6 @@ fn results_come_newest_first_across_files_within_the_range() {
     assert_eq!(o.stopped, None);
     assert!(o.cursor.is_none());
     assert!(!o.truncated);
-    // Span fields survive: the line is passed through, not mapped to a DTO.
     let Line::Structured(v) = &o.hits[0].line else {
         panic!("diagnostic lines are JSON")
     };
@@ -239,7 +233,6 @@ fn error_log_lines_are_raw_and_filter_on_their_level_token() {
     q.level = Some(Level::Error);
     let o = search(&root.source(), &q, &wide());
     let got = messages(&o);
-    // The unstamped continuation is kept with its entry.
     assert_eq!(got.len(), 2, "{got:?}");
     assert_eq!(got[0], "stack backtrace line without a stamp");
     assert!(got[1].contains("panicked"));
@@ -263,7 +256,6 @@ fn audit_streams_read_the_ts_field() {
         &wide(),
     );
     assert_eq!(o.hits.len(), 1);
-    // The escaped `"ts":"` inside the chat text is not mistaken for the stamp.
     assert_eq!(o.hits[0].ts, Some(ms("2026-08-14T05:00:00Z")));
 }
 
@@ -454,7 +446,7 @@ fn literal_text_is_escaped_and_case_insensitive() {
 fn hostile_or_malformed_requests_are_refused_up_front() {
     assert!(compile("(", true).is_err());
     assert!(compile(&"a".repeat(MAX_QUERY_LEN + 1), false).is_err());
-    // Compiles to far more than the cap: refused, not built.
+    // Compiles past the size cap.
     assert!(compile(r"\w{1000}\w{1000}\w{1000}", true).is_err());
 
     assert!(request("audit:../../etc").validate().is_err());

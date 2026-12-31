@@ -1,34 +1,17 @@
-//! The three soul bottle quests: Bottle of Istina's Soul (10703), Bottle of
-//! Octavis' Soul (10704) and Bottle of Tauti's Soul (10705), ports of
-//! `dist/game/data/scripts/quests/Q1070N_BottleOf*Soul/`.
-//!
-//! For a bottle, an NPC gives the boss's own quest once more: that quest,
-//! finished, goes back to not taken. They differ in the NPC, the bottle,
-//! the level, the boss's quest, and whether that quest is marked as given
-//! back.
-//!
-//! The pages are named `<npc id>-<page>`.
-//!
-//! Each quest file holds its `BottleOfSoul` as `QUEST`; the logic is here
-//! once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::quest::state;
 
-/// What one of the three differs from the others in.
 pub(in crate::scripts) struct BottleOfSoul {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The start and talk NPC; its id also prefixes every page.
     pub npc: i32,
     pub bottle: i32,
     pub min_level: i32,
-    /// The name of the boss's quest: it must be finished, and is the one
-    /// given once more.
+    /// Must be finished; it goes back to not taken.
     pub boss_quest: &'static str,
-    /// Whether the boss's quest gets memo state 1 when given once more, by
-    /// which it then pays a bottle alone.
+    /// Whether the reopened boss quest gets memo state 1, by which it then pays
+    /// a bottle alone.
     pub marks_boss_quest: bool,
 }
 
@@ -76,7 +59,6 @@ impl QuestScript for BottleOfSoul {
                 ctx.start_quest();
             }
             "06.html" => {
-                // Java answers the no-quest page for any refusal here.
                 if !ctx.is_cond(1)
                     || !ctx.other_quest_completed(self.boss_quest)
                     || !ctx.take_items(self.bottle, 1)

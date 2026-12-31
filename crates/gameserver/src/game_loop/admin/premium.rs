@@ -1,11 +1,3 @@
-//! Premium-account commands — `AdminPremium` (`//premium_menu` + the
-//! `//premium_add1|add2|add3|info|remove <account>` subcommands). Ports the
-//! `PremiumManager` account-premium store: an in-memory `World.premium` cache
-//! (`account_name` lowercase → enddate millis) mirroring `_premiumData`, with
-//! immediate write-through to `account_premium`. All operate on a typed account
-//! name (online or offline) and re-render `premium_menu.htm` afterwards, like
-//! the Java handler.
-
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -13,20 +5,12 @@ use std::fmt::Write as _;
 
 use super::send_message;
 
-/// `Config.PREMIUM_SYSTEM_ENABLED` — now read from
-/// `config/Custom/PremiumSystem.ini` via [`data::config::PremiumConfig`]
-/// (G16 replaced the previously inlined `true` with the real loader).
 pub(crate) fn premium_system_enabled(world: &World) -> bool {
     world.cfg.premium.enabled
 }
 
-/// Java `Player.hasPremiumStatus()` — `PREMIUM_SYSTEM_ENABLED && _premiumStatus`.
-///
-/// Java caches the flag on the `Player` at login (`PremiumManager` loads the
-/// account's row then); this port keeps the whole `account_premium` table in
-/// `World.premium` and resolves through the character's account name, so a
-/// `//premium_add`/`//premium_remove` while the player is online takes effect
-/// immediately rather than at next login.
+/// Resolved through the account name, so adding or removing premium applies to
+/// an online player at once.
 pub(crate) fn has_premium_status(world: &World, object_id: i32) -> bool {
     if !premium_system_enabled(world) {
         return false;
@@ -40,8 +24,7 @@ pub(crate) fn has_premium_status(world: &World, object_id: i32) -> bool {
     get_premium_expiration(world, &p.account) > commons::util::now_millis()
 }
 
-/// Whether the account may start a Balthus Knight: `BalthusKnightsEnabled` 2
-/// for all, 1 for those with premium.
+/// `BalthusKnightsEnabled` 2 allows all accounts, 1 premium ones.
 pub(crate) fn may_start_balthus_knight(world: &World, account: &str) -> bool {
     match world.cfg.balthus_knights.enabled {
         0 => false,
@@ -50,26 +33,11 @@ pub(crate) fn may_start_balthus_knight(world: &World, account: &str) -> bool {
     }
 }
 
-/// One day of premium in milliseconds — the unit `_bbspremium` grants (Java
-/// `addPremiumTime(account, premiumDays, DAYS)`).
 pub(crate) const DAY_MILLIS: i64 = 86_400_000;
 
-/// One month of premium = 30 days (Java `addPremiumTime(account, months * 30,
-/// DAYS)`), in milliseconds.
 const MONTH_MILLIS: i64 = 30 * DAY_MILLIS;
 
-/// The account a `//premium_*` subcommand acts on: the typed argument, or —
-/// when none is given — the account of the GM's current target.
-///
-/// **This is a step past Java.** `AdminPremium` there takes an account name and
-/// nothing else; with no argument it answers "Please enter a valid account
-/// name" and stops. Selecting the character and clicking the menu button is the
-/// obvious gesture, though, and the menu's own buttons pass no argument, so the
-/// target is used as the fallback (GitHub #5). The error message is kept for
-/// the case where there is no argument *and* no player targeted.
-///
-/// With an account named, the premium system must also be on, or the GM is told
-/// it is not.
+/// With no name typed, the account of the targeted player is used.
 fn account_arg(world: &World, client_id: u32, object_id: i32, args: &[&str]) -> Option<String> {
     let account = match args.first() {
         Some(typed) => Some(typed.to_string()),
@@ -88,9 +56,6 @@ fn account_arg(world: &World, client_id: u32, object_id: i32, args: &[&str]) -> 
     Some(account)
 }
 
-/// `AdminPremium.useAdminCommand` — route a `//premium_*` command and always
-/// re-render the menu afterwards (Java sends the `premium_menu.htm`
-/// `NpcHtmlMessage` at the end regardless of subcommand).
 pub(super) fn admin_premium(
     world: &mut World,
     client_id: u32,
@@ -104,13 +69,11 @@ pub(super) fn admin_premium(
         "admin_premium_add3" => add_premium(world, client_id, object_id, 3, args),
         "admin_premium_info" => view_premium(world, client_id, object_id, args),
         "admin_premium_remove" => remove_premium(world, client_id, object_id, args),
-        // "admin_premium_menu" and anything else: just (re)show the menu.
         _ => {}
     }
     super::menu::show_admin_html(world, client_id, "premium_menu.htm");
 }
 
-/// `AdminPremium.addPremiumStatus` — grant `months` × 30 days of premium.
 fn add_premium(world: &mut World, client_id: u32, object_id: i32, months: i64, args: &[&str]) {
     let Some(account) = account_arg(world, client_id, object_id, args) else {
         return;
@@ -125,16 +88,12 @@ fn add_premium(world: &mut World, client_id: u32, object_id: i32, months: i64, a
             format_datetime(enddate)
         ),
     );
-    // Java re-arms the PA-point timer for that account's online character, if
-    // any. Note the `break`: the first match wins, so a dual-boxed account only
-    // gets one of its characters re-armed. `pc_cafe::run` re-checks
-    // `PC_CAFE_RETAIL_LIKE` itself.
+    // Only the first online character of the account is re-armed.
     if let Some(oid) = online_player_of(world, account) {
         super::super::character::pc_cafe::run(world, oid);
     }
 }
 
-/// `AdminPremium.viewPremiumInfo`.
 fn view_premium(world: &World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(account) = account_arg(world, client_id, object_id, args) else {
         return;
@@ -159,15 +118,12 @@ fn view_premium(world: &World, client_id: u32, object_id: i32, args: &[&str]) {
     }
 }
 
-/// `AdminPremium.removePremium`.
 fn remove_premium(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(account) = account_arg(world, client_id, object_id, args) else {
         return;
     };
     let account = account.as_str();
     if get_premium_expiration(world, account) > 0 {
-        // `removePremiumStatus(account, true)`: the first online character of
-        // the account that has premium is told it is gone.
         if let Some(oid) =
             online_player_of(world, account).filter(|&oid| has_premium_status(world, oid))
         {
@@ -192,7 +148,6 @@ fn remove_premium(world: &mut World, client_id: u32, object_id: i32, args: &[&st
     }
 }
 
-/// Java `PremiumManager.getPremiumExpiration` — the cached enddate, or 0.
 fn get_premium_expiration(world: &World, account: &str) -> i64 {
     world
         .premium
@@ -201,16 +156,10 @@ fn get_premium_expiration(world: &World, account: &str) -> i64 {
         .unwrap_or(0)
 }
 
-/// Java `PremiumManager.addPremiumTime` — extend from `max(now, current)` by
-/// `duration` ms, cache it, and write through to `account_premium`. Returns the
-/// new enddate.
 pub(crate) fn add_premium_time(world: &mut World, account: &str, duration_millis: i64) -> i64 {
     let key = account.to_lowercase();
     let now = commons::util::now_millis();
     let new_end = now.max(get_premium_expiration(world, account)) + duration_millis;
-    // Java then walks the online players for the first of this account and,
-    // unless it already had premium, `setPremiumStatus(true)` →
-    // `ExBrPremiumState`.
     let gaining = online_player_of(world, account).filter(|&oid| !has_premium_status(world, oid));
     world.premium.insert(key.clone(), new_end);
     let _ = world.db.send(db::DbCommand::StorePremium {
@@ -220,16 +169,14 @@ pub(crate) fn add_premium_time(world: &mut World, account: &str, duration_millis
     if let Some(oid) = gaining {
         send_premium_state(world, oid, true);
     }
-    // `stopExpireTask` + `startExpireTask(player, newPremiumExpiration - now)`
-    // for that first online character, gaining or not.
     if let Some(oid) = online_player_of(world, account) {
         arm_expire(world, oid, new_end, now);
     }
     new_end
 }
 
-/// `startExpireTask(player, end - now)`. The task carries the expiry it is
-/// for, so re-arming needs no cancel: the stale one finds a different end.
+/// The task carries its expiry, so re-arming needs no cancel: a stale one finds
+/// a different end.
 fn arm_expire(world: &mut World, object_id: i32, end: i64, now: i64) {
     let at = world.tick + data::model::ticks::ms_to_ticks((end - now).max(0));
     world.scheduler.schedule(
@@ -238,7 +185,6 @@ fn arm_expire(world: &mut World, object_id: i32, end: i64, now: i64) {
     );
 }
 
-/// The player's account name, while the premium system is on.
 fn premium_account_of(world: &World, object_id: i32) -> Option<String> {
     if !premium_system_enabled(world) {
         return None;
@@ -246,8 +192,7 @@ fn premium_account_of(world: &World, object_id: i32) -> Option<String> {
     crate::game_loop::helpers::account_name(world, object_id)
 }
 
-/// `PremiumExpireTask.run` → `setPremiumStatus(false)`: the badge goes. The
-/// row stays until the next login clears it, as in Java.
+/// The row stays until the next login clears it.
 pub(crate) fn handle_expire(world: &mut World, object_id: i32, end: i64) {
     let Some(account) = premium_account_of(world, object_id) else {
         return;
@@ -260,13 +205,10 @@ pub(crate) fn handle_expire(world: &mut World, object_id: i32, end: i64) {
     send_premium_state(world, object_id, false);
 }
 
-/// The first in-game character of `account` (Java's `World.getPlayers()`
-/// walk with `equalsIgnoreCase` and `break`).
 fn online_player_of(world: &World, account: &str) -> Option<i32> {
     super::lookup::online_player_where(world, |p| p.account.eq_ignore_ascii_case(account))
 }
 
-/// `Player.setPremiumStatus` → `ExBrPremiumState` to the player.
 fn send_premium_state(world: &World, object_id: i32, premium: bool) {
     crate::game_loop::helpers::send_to_player(
         world,
@@ -275,10 +217,6 @@ fn send_premium_state(world: &World, object_id: i32, premium: bool) {
     );
 }
 
-/// `PremiumManager`'s `OnPlayerLogin` listener, registered only with the
-/// premium system on: `setPremiumStatus(expiration > now)` sends the flag,
-/// arms the expiry while premium lasts, and drops an expired row
-/// (`removePremiumStatus(account, false)`).
 pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
     let Some(account) = premium_account_of(world, object_id) else {
         return;
@@ -297,25 +235,12 @@ pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
     }
 }
 
-/// Format a UTC epoch-millis timestamp as `dd.MM.yyyy HH:mm` (Java uses
-/// `SimpleDateFormat` in the server's local zone; UTC here, as no time-zone crate
-/// is pulled in — a documented cosmetic deviation).
+/// UTC.
 pub(crate) fn format_datetime(millis: i64) -> String {
     let (year, month, day, hour, minute, _) = commons::util::civil_from_millis(millis);
     format!("{day:02}.{month:02}.{year:04} {hour:02}:{minute:02}")
 }
 
-/// `handlers/voicedcommandhandlers/Premium` — the `.premium` account panel.
-///
-/// Two layouts, chosen by whether the account has time left: a "Normal" page
-/// that advertises what premium *would* give, and a "Premium" page showing the
-/// rates in force plus the expiry. Java builds both by hand in a
-/// `StringBuilder` and sends them as `NpcHtmlMessage(5)`.
-///
-/// The rates shown are Java's arithmetic verbatim: the premium multiplier is
-/// applied *on top of* the base rate (`RATE_XP * PREMIUM_RATE_XP`), so the page
-/// reports the effective rate rather than the multiplier. The markup is
-/// Java's, row by row (the two layouts differ in spacing and rule wording).
 pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) {
     let Some(player) = world
         .objects
@@ -326,8 +251,6 @@ pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) 
     let end_date = get_premium_expiration(world, &player.account);
     let r = &world.cfg.rates;
     let p = &world.cfg.premium;
-    // The rates are Java `float`s, printed by `Float.toString`: a whole value
-    // keeps its ".0" ("x2.0"), which `{:?}` on an `f32` matches.
     let f = |v: f64| format!("{:?}", v.to_f32());
     let fm = |a: f64, b: f64| format!("{:?}", a.to_f32() * b.to_f32());
     let rates = [
@@ -360,8 +283,6 @@ pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) 
         html.push_str(
             "<tr><td><center>Account Status: <font color=\"LEVEL\">Normal<br></font></td></tr>",
         );
-        // Java's base rows: the first two end `<br1>`, the four drop/spoil
-        // rows carry a stray `<br>` after the row, the last `<br><br>`.
         for (i, (label, base, _)) in rates.iter().enumerate() {
             let tail = match i {
                 0 | 1 => "<br1></font></td></tr>",
@@ -393,7 +314,6 @@ pub(crate) fn show_premium_panel(world: &World, client_id: u32, object_id: i32) 
             "<tr><td><center>Account Status: <font color=\"LEVEL\">Premium<br></font></td></tr>",
         );
         for (i, (label, base, mult)) in rates.iter().enumerate() {
-            // Java's Rate SP row has two spaces before `<br1>`.
             let gap = if i == 1 { "  " } else { " " };
             let _ = write!(
                 html,
@@ -434,9 +354,7 @@ mod tests {
     #[test]
     fn formats_known_timestamps() {
         assert_eq!(format_datetime(0), "01.01.1970 00:00");
-        // 2021-01-01 00:00:00 UTC = 1609459200 s.
         assert_eq!(format_datetime(1_609_459_200_000), "01.01.2021 00:00");
-        // 2021-03-01 13:45:00 UTC = 1614606300 s (leap-year boundary check).
         assert_eq!(format_datetime(1_614_606_300_000), "01.03.2021 13:45");
     }
 }

@@ -1,14 +1,3 @@
-//! The Outlaws are Incoming (745) — port of
-//! `dist/game/data/scripts/quests/Q00745_TheOutlawsAreIncoming/`, a
-//! subclass hunt at 46–55: Fluter sends the player to Kelios, whose
-//! gargoyles, basilisks and Ol Mahums pay out at Mouen.
-//!
-//! F177: Kelios's go-ahead button works at any step, so at the last step it
-//! sends the quest back to the hunt. The port takes it at the first step
-//! only. F176: Fluter's start button checks nothing; the port checks what
-//! his offer checks. Round 22: Kelios's and Mouen's buttons answer at their
-//! own NPC.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Levels, Subclass},
@@ -19,23 +8,20 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00745_TheOutlawsAreIncoming";
 
-// Items
 const GARGOYLE_FRAGMENT: i32 = 47047;
 const BASILISK_SCALE: i32 = 47048;
 const MAHUM_ID_TAG: i32 = 47049;
-// NPCs
 const FLUTTER: i32 = 30677;
 const KELIOS: i32 = 33862;
 const MOUEN: i32 = 30196;
-/// Monster, drop.
 const MONSTER_LIST: [(i32, i32); 7] = [
-    (20241, GARGOYLE_FRAGMENT), // Hunter Gargoyle
-    (20573, BASILISK_SCALE),    // Tarlk Basilisk
-    (20574, BASILISK_SCALE),    // Elder Tarlk Basilisk
-    (21261, MAHUM_ID_TAG),      // Ol Mahum Transcender
-    (21262, MAHUM_ID_TAG),      // Ol Mahum Transcender
-    (21263, MAHUM_ID_TAG),      // Ol Mahum Transcender
-    (21264, MAHUM_ID_TAG),      // Ol Mahum Transcender
+    (20241, GARGOYLE_FRAGMENT),
+    (20573, BASILISK_SCALE),
+    (20574, BASILISK_SCALE),
+    (21261, MAHUM_ID_TAG),
+    (21262, MAHUM_ID_TAG),
+    (21263, MAHUM_ID_TAG),
+    (21264, MAHUM_ID_TAG),
 ];
 const MONSTERS: [i32; 7] = [
     MONSTER_LIST[0].0,
@@ -46,7 +32,6 @@ const MONSTERS: [i32; 7] = [
     MONSTER_LIST[5].0,
     MONSTER_LIST[6].0,
 ];
-/// Item, count needed.
 const COUNTS: [(i32, i64); 3] = [
     (GARGOYLE_FRAGMENT, 20),
     (BASILISK_SCALE, 50),
@@ -56,7 +41,6 @@ const COUNTS: [(i32, i64); 3] = [
 const MIN_LEVEL: i32 = 46;
 const MAX_LEVEL: i32 = 55;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Subclass, "head_blacksmith_flutter_q0745_03.htm"),
     (
@@ -65,10 +49,7 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // Java falls through from CREATED to STARTED for Kelios and Mouen,
-    // where cond 0 matches nothing.
     (FLUTTER, Created, "head_blacksmith_flutter_q0745_01.htm"),
     (FLUTTER, At(1), "head_blacksmith_flutter_q0745_07.htm"),
     (KELIOS, At(1), "kelios_q0745_01.htm"),
@@ -120,8 +101,6 @@ impl QuestScript for Q00745TheOutlawsAreIncoming {
                 ctx.accept_quest()?;
             }
             "kelios_q0745_03.htm" => {
-                // J, fixed: Java acts on whichever NPC was last talked to;
-                // Kelios's and Mouen's buttons answer at their own NPC only.
                 if ctx.npc_id == KELIOS && ctx.is_subclass_active() && ctx.is_cond(1) {
                     ctx.set_cond(2, true);
                 }

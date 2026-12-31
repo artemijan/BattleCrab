@@ -1,6 +1,3 @@
-//! Magical damage: `calcMagicDam` with its multiplier tail, and the
-//! `MagicalAttack*` effect family, soul attacks, `MagicalAttackMp` and `DeathLink`.
-
 use super::CastCtx;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::effects;
@@ -12,26 +9,9 @@ use data::model::formulas;
 use data::model::skill::Skill;
 use network::server_packets::{SmParam, sm_ids};
 
-/// Java `Formulas.calcMagicDam` together with the multiplier tail every
-/// magical-damage handler here applies to its result:
-///
-/// - `attributeMod` — the skill's element against the target's resistance
-///   (Volcano's FIRE 20 vs the target's fire resistance);
-/// - the trait bonus;
-/// - `damage *= getValue(Stat.MAGICAL_SKILL_POWER, 1)`, which lives *inside*
-///   Java's `calcMagicDam`, so every caller gets it — `HpDrain` included, even
-///   though its own handler never mentions the stat;
-/// - the PvP/PvE bonus;
-/// - on a crit, `calcCritDamageAdd`'s magic pair, and then the `max(1, …)`
-///   floor Salvation returns.
-///
-/// `m_def` is a parameter rather than read from the target here because
-/// [`magical_attack_range`] folds a successful shield block into it first.
-///
-/// `is_drain` only picks the wording of the caster-side failure message (Java
-/// checks `skill.hasEffectType(HP_DRAIN)`), but that message rides along with
-/// the failure roll, which is the one impure step in this function — hence the
-/// `&mut World`, and hence the flag living here rather than at the call site.
+/// Magic damage with all its multipliers, `MAGICAL_SKILL_POWER` included.
+/// `m_def` is passed in so that a shield block can be folded in first;
+/// `is_drain` only picks the failure message.
 pub(super) fn magic_damage(
     world: &mut World,
     ctx: &CastCtx,
@@ -45,10 +25,8 @@ pub(super) fn magic_damage(
     magic_damage_with(world, ctx, skill, m_atk, power, m_def, is_drain, mcrit)
 }
 
-/// `MagicalDamageOverTime.onActionTime`'s `calcMagicDam(effector, effected,
-/// skill, mAtk, power, mDef, false, false, false)` — "In retail spiritshots
-/// change nothing", and a tick never crits. The failure roll is Java's too,
-/// made on every tick.
+/// Spiritshots change nothing for a tick and it never crits, but the failure
+/// roll is made on every tick.
 pub(crate) fn magical_dot_damage(
     world: &mut World,
     caster_oid: i32,
@@ -64,15 +42,12 @@ pub(crate) fn magical_dot_damage(
         sps: false,
         bss: false,
         shots_bonus: 1.0,
-        // Read only by `Heal`.
         heal_caster: formulas::heal::HealCaster::Npc,
     };
     let m_def = effects::target_m_def(world, target_oid);
     magic_damage(world, &ctx, skill, power, m_def, false, false)
 }
 
-/// [`magic_damage`] with the caster's mAtk supplied — `MagicalSoulDamage`
-/// scales it by its souls before handing it to `calcMagicDam`.
 #[allow(clippy::too_many_arguments)]
 fn magic_damage_with(
     world: &mut World,
@@ -96,16 +71,11 @@ fn magic_damage_with(
     let damage = formulas::magic::calc_magic_dam(
         m_atk,
         m_def,
-        // `power + SKILL_POWER_ADD`.
         power + effects::rolls::skill_power_add(world, caster_oid),
         mcrit,
         crate::game_loop::combat::crit_damage_skill(world, caster_oid, target_oid, true),
         formulas::magic::spiritshot_bonus(sps, bss, shots_bonus),
         failure,
-        // `randomMod` — Java multiplies a nuke by the caster's own random
-        // damage spread exactly as it does a swing. Every class template
-        // declares `baseRndDam = 10`, so the same cast lands anywhere in
-        // ±10 %; without it a mage's damage was identical every time.
         effects::random_damage_multiplier_of(world, caster_oid),
     ) * effects::attribute_mod(world, caster_oid, target_oid, skill)
         * effects::skill_trait_mod(world, caster_oid, target_oid, skill, false)
@@ -119,9 +89,6 @@ fn magic_damage_with(
     formulas::magic::finish_magic_dam(damage, crit_add)
 }
 
-/// The `apply_skill_damage` tail all four [`magic_damage`] callers share: a
-/// magic hit crediting the handler's magic-crit roll and carrying the
-/// skill's over-hit flag and id.
 pub(super) fn apply_magic_hit(
     world: &mut World,
     ctx: &CastCtx,
@@ -145,8 +112,6 @@ pub(super) fn apply_magic_hit(
     );
 }
 
-/// `getEffectList().getDebuffCount() > 0`. Passives live in Java's separate
-/// `_passives` list and are never counted.
 pub(crate) fn has_debuff(world: &World, oid: i32) -> bool {
     world.objects.get_component::<Buffs>(&oid).is_some_and(|b| {
         b.0.iter().any(|e| {
@@ -160,8 +125,6 @@ pub(crate) fn has_debuff(world: &World, oid: i32) -> bool {
     })
 }
 
-/// `MagicalDamage.instant` — `calcMagicDam`, then `debuffModifier` against a
-/// target carrying any debuff and `raceModifier` against one of `races`.
 pub(in crate::game_loop::skills) fn magical_attack(
     world: &mut World,
     ctx: &CastCtx,
@@ -185,8 +148,6 @@ pub(in crate::game_loop::skills) fn magical_attack(
     apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
-/// `MagicalDamageByAbnormalSlot.instant` past its abnormal gate: the bare
-/// `calcMagicDam`, without `MagicalDamage`'s debuff and race terms.
 pub(in crate::game_loop::skills) fn magical_attack_by_abnormal_slot(
     world: &mut World,
     ctx: &CastCtx,
@@ -199,9 +160,6 @@ pub(in crate::game_loop::skills) fn magical_attack_by_abnormal_slot(
     apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
-/// `MagicalAbnormalDispelDamage.instant`: nothing unless the caster stands
-/// and the target loses an `abnormal_type` effect to it; then the bare
-/// `calcMagicDam`.
 pub(in crate::game_loop::skills) fn magical_abnormal_dispel_attack(
     world: &mut World,
     ctx: &CastCtx,
@@ -221,11 +179,8 @@ pub(in crate::game_loop::skills) fn magical_abnormal_dispel_attack(
     magical_attack_by_abnormal_slot(world, ctx, skill, power);
 }
 
-/// `MagicalDamageByAbnormal.instant`: the bare `calcMagicDam`, then
-/// `× (buffCount · 0.3 + 1.3) / 4` over the target's good buffs — Java's
-/// `getBuffCount()` counts the `BUFF` buff type only (no trigger, dance,
-/// toggle, debuff or passive), less `_hiddenBuffs`: every entry an herb or
-/// an irreplaceable buff has parked, whatever its type.
+/// The damage is scaled by `(count * 0.3 + 1.3) / 4`, counting the target's
+/// `BUFF`-type buffs only, less every hidden buff of any type.
 pub(in crate::game_loop::skills) fn magical_attack_by_abnormal(
     world: &mut World,
     ctx: &CastCtx,
@@ -266,11 +221,8 @@ pub(in crate::game_loop::skills) fn magical_attack_by_abnormal(
     apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
-/// The souls `PhysicalSoulDamage`/`MagicalSoulDamage` spend:
-/// `min(getMaxSoulConsumeCount(), getCharges())` out of the caster's
-/// **charges** pool. `None` — the effect lands nothing — for a non-player
-/// caster (Java returns, or for the magic one dereferences a null player)
-/// and when `decreaseCharges` refuses, which reports the skill unusable.
+/// `None`, so the effect lands nothing, for a non-player caster or a refused
+/// charge spend.
 pub(in crate::game_loop::skills) fn spend_soul_charges(
     world: &mut World,
     caster_oid: i32,
@@ -293,8 +245,6 @@ pub(in crate::game_loop::skills) fn spend_soul_charges(
     Some(souls)
 }
 
-/// `MagicalSoulDamage.instant` — `calcMagicDam` with mAtk scaled by
-/// `1 + souls·0.022`.
 pub(in crate::game_loop::skills) fn magical_soul_attack(
     world: &mut World,
     ctx: &CastCtx,
@@ -311,10 +261,7 @@ pub(in crate::game_loop::skills) fn magical_soul_attack(
     apply_magic_hit(world, ctx, skill, damage, mcrit);
 }
 
-/// `MagicalAttackRange.instant` — `magical_attack`'s core with Java's shield
-/// term in front: `calcShldUse` on the target; a successful block adds
-/// `shldDef · shieldDefPercent / 100` to mDef, a perfect block caps the hit
-/// at 1 (Java's `mDef = -1` skips the damage calc, leaving `damage = 1`).
+/// A perfect shield block caps the hit at 1.
 pub(in crate::game_loop::skills) fn magical_attack_range(
     world: &mut World,
     ctx: &CastCtx,
@@ -327,11 +274,8 @@ pub(in crate::game_loop::skills) fn magical_attack_range(
         target_oid,
         ..
     } = *ctx;
-    // The shield roll, angle-gated exactly like the melee path (Aegis makes
-    // every angle a front angle), with its message.
     let (target_shield_def, _, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
     let shield = crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid);
-    // Java rolls the crit after the shield, a perfect block included.
     let mcrit = ctx.roll_mcrit(world, skill);
     let damage = if shield == formulas::physical::SHIELD_PERFECT {
         1.0
@@ -361,8 +305,6 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
         shots_bonus,
         ..
     } = *ctx;
-    // `calcSuccess`: `isMpBlocked()` refuses outright, and so does a
-    // Duelist's Fury target to a player without it.
     if crate::game_loop::skills::abnormal::is_mp_blocked(world, target_oid)
         || crate::game_loop::skills::abnormal::duelist_fury_shields(world, caster_oid, target_oid)
     {
@@ -370,16 +312,11 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
     }
     let m_atk = effects::caster_m_atk(world, caster_oid);
     let m_def = effects::target_m_def(world, target_oid);
-    // `calcMagicAffected`: a debuff is refused before any roll by an
-    // `AbnormalShield` block (spending it) or `DEBUFF_BLOCK`; otherwise
-    // `defence` is the target's mDef only for an *active bad* skill — all
-    // four of these are.
     let shielded = skill.is_debuff
         && (effects::control::consume_abnormal_shield(world, target_oid)
             || crate::game_loop::skills::abnormal::is_debuff_blocked(world, target_oid));
     let defence = if skill.is_bad() { m_def } else { 0.0 };
     if shielded || !formulas::magic::calc_magic_affected(m_atk, defence, world.roll_gaussian()) {
-        // Java messages both sides and bails.
         helpers::send_sm_bare_to_player(world, caster_oid, sm_ids::YOUR_ATTACK_HAS_FAILED);
         helpers::send_sm_to_player(
             world,
@@ -393,31 +330,23 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
         return;
     }
 
-    // `effector.isAlikeDead()` — `instant`'s first line, after `calcSuccess`.
     if helpers::is_alike_dead(world, caster_oid) {
         return;
     }
-    // `calcShldUse` — a perfect block cuts the drain to 1.
     let (shield_def, _, _, _) = crate::game_loop::combat::shield_stats(world, target_oid);
     let shield = crate::game_loop::combat::roll_shield_use(world, caster_oid, target_oid);
 
-    // Java: `mcrit = _critical && Formulas.calcCrit(skill.getMagicCriticalRate(), …)`.
-    // All four skills are `<isMagic>1</isMagic>`, and `calcCrit`'s
-    // magic branch **discards the rate it was passed** and reads
-    // the caster's `MAGIC_CRITICAL_RATE` stat instead — so
-    // `<magicCriticalRate>` is dead input here. Rolled after the shield, and
-    // only when the effect's own `critical` flag is set.
+    // A magic skill's crit roll ignores `magicCriticalRate` and reads the
+    // caster's magic crit stat.
     let drain_crit = critical && ctx.roll_mcrit(world, skill);
     let target_max_mp = world
         .objects
         .get_component::<Vitals>(&target_oid)
         .map_or(0.0, |v| f64::from(v.max_mp));
-    // `attacker.isPlayer() && getActiveShappireJewel() != null`.
     let sapphire_bonus = crate::game_loop::combat::attack::players_inventory(world, caster_oid)
         .and_then(data::model::brooch_jewel::active_sapphire)
         .map_or(0.0, |j| j.bonus);
-    // A perfect block returns 1 before `calcManaDam` reaches its failure
-    // roll and its crit line.
+    // A perfect block returns 1 before the failure roll and the crit line.
     let perfect = shield == formulas::physical::SHIELD_PERFECT;
     let damage = if perfect {
         1.0
@@ -437,9 +366,8 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
             failure,
             drain_crit,
             critical_limit,
-            // `calcGeneralTraitBonus(attacker, target, traitType, **false**)`
-            // — mana drain is the one damage formula that does *not* ignore
-            // the target's trait resistance.
+            // Mana drain is the one damage formula that does not ignore the
+            // target's trait resistance.
             effects::calc_general_trait_bonus(
                 world,
                 caster_oid,
@@ -451,9 +379,6 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
         )
     };
 
-    // `mp = Math.min(effected.getCurrentMp(), damage)` — you cannot
-    // drain more than is there, and the *reported* figure is the
-    // clamped one.
     let drained = {
         let Some(v) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
             return;
@@ -464,7 +389,6 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
         }
         drained
     };
-    // `effected.stopEffectsOnDamage()` once `damage > 0`, as a hit would.
     if damage > 0.0 {
         effects::stop_effects_on_damage(world, target_oid);
     }

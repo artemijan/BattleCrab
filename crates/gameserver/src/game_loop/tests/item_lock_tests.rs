@@ -1,6 +1,3 @@
-//! R12a: Java's item lock (`isProcessingItem`) and the manipulation checks
-//! built on it.
-
 use super::*;
 use crate::game_loop::items::item_lock;
 use data::item_data::ADENA_ID;
@@ -94,8 +91,6 @@ fn the_mount_item_and_bad_counts_are_refused() {
     assert!(!item_lock::validate_item_manipulation(&world, P, sword));
 }
 
-/// The request goes once the owner's next packet, whatever it is, is handled,
-/// or at the tick's sweep.
 #[test]
 fn losing_an_item_drops_the_request() {
     let packet: fn(&mut World) = |world| send_ex(world, 1, 0x7FFF, &[]);

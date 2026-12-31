@@ -1,6 +1,3 @@
-//! Packets that must not use up a flood window, dead doors and distant fences
-//! in a line of sight, names, stale respawns, the login link's release.
-
 use super::*;
 
 use crate::game_loop::client::flood;
@@ -8,14 +5,10 @@ use crate::game_loop::scheduler::ScheduledTask;
 use data::config::flood_protector::FloodAction;
 use network::client_packets::ex_opcodes as exop;
 
-/// A packet Java drops ahead of its flood check does not use up the window:
-/// the next check passes, the one after it does not. The bypass check is
-/// `canUseServerBypass`, the item one `canUseItem`, the others
-/// `canPerformTransaction`.
 #[test]
 fn a_packet_dropped_early_does_not_charge_its_flood_window() {
     let mut freight = PacketWriter::new();
-    freight.write_i32(777_777); // not one of the account's characters
+    freight.write_i32(777_777);
     freight.write_i32(1);
     freight.write_i32(9_000_001);
     freight.write_i64(1);
@@ -72,8 +65,6 @@ fn a_packet_dropped_early_does_not_charge_its_flood_window() {
     }
 }
 
-/// `checkIfDoorsBetween` skips a dead instance copy, even once it is shut
-/// again.
 #[test]
 fn a_dead_instance_door_copy_no_longer_blocks() {
     let (mut world, ..) = test_world();
@@ -112,8 +103,6 @@ fn a_dead_instance_door_copy_no_longer_blocks() {
     );
 }
 
-/// `checkIfFenceBetween` reads the start region's fences only: a fence two
-/// regions or more from where the way starts is not seen.
 #[test]
 fn a_fence_counts_only_near_the_start_of_the_way() {
     let (world, ..) = test_world();
@@ -141,8 +130,6 @@ fn a_fence_counts_only_near_the_start_of_the_way() {
     );
 }
 
-/// `StringUtil.isAlphaNumeric`: letters and decimal digits of any script, in
-/// the Basic Multilingual Plane; not Roman numerals or superscripts.
 #[test]
 fn clan_and_alliance_names_take_letters_and_decimal_digits_only() {
     use commons::util::is_alpha_numeric;
@@ -156,9 +143,6 @@ fn clan_and_alliance_names_take_letters_and_decimal_digits_only() {
     assert!(!is_alpha_numeric("𠀀"), "two surrogates in Java");
 }
 
-/// `despawn_group` calls off the group's pending respawns without touching
-/// the timer queue: the armed task is stale and does nothing when it fires,
-/// and a respawn armed afterwards is live.
 #[test]
 fn a_despawned_group_s_respawns_go_stale_without_a_queue_rebuild() {
     let (mut world, ..) = test_world();
@@ -183,8 +167,6 @@ fn a_despawned_group_s_respawns_go_stale_without_a_queue_rebuild() {
     );
 }
 
-/// The offline traders are the boot stream's last event, and only they
-/// release the login link (`LoginServerThread.start()` closes the boot).
 #[test]
 fn the_offline_traders_release_the_login_link() {
     let (mut world, ..) = test_world();

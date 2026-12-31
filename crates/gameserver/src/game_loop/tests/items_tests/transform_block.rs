@@ -1,7 +1,3 @@
-//! A transformation's `<items>` block (R12g): Java's
-//! `canManipulateWithItemId` at each item request, the block in `ItemList`,
-//! and `RequestUnEquipItem`'s other gates.
-
 use super::*;
 use crate::game_loop::admin::transforms::{apply_transform, remove_transform};
 use data::item_data::SLOT_R_HAND;
@@ -17,7 +13,6 @@ const SCROLL: i32 = 7801;
 const SWORD: i32 = 7802;
 const SCROLL_OID: i32 = 60_011;
 const SWORD_OID: i32 = 60_012;
-/// The dist's frog form: adena only.
 const FROG: i32 = 111;
 
 fn setup() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) {
@@ -51,9 +46,6 @@ fn unequip_body() -> Vec<u8> {
     (PaperdollSlot::RHand as i32).to_le_bytes().to_vec()
 }
 
-/// Under the frog's whitelist only adena may be handled: `UseItem` answers
-/// `S1_CANNOT_BE_USED…`, destroy answers with Java's text, and the
-/// untransform lifts it.
 #[test]
 fn a_whitelist_keeps_every_other_item_from_the_player() {
     let (mut world, mut rx) = setup();
@@ -78,7 +70,6 @@ fn a_whitelist_keeps_every_other_item_from_the_player() {
     wear_sword(&mut world);
 }
 
-/// `ItemList` carries the block: count, the mode's client id, the ids.
 #[test]
 fn the_item_list_carries_the_block() {
     let (mut world, _rx) = setup();
@@ -95,8 +86,6 @@ fn the_item_list_carries_the_block() {
     assert_eq!(&blocked[blocked.len() - tail.len()..], tail.as_slice());
 }
 
-/// A template with both lists: the blacklist is set second and replaces the
-/// whitelist, as in Java.
 #[test]
 fn a_blacklist_set_after_a_whitelist_wins() {
     let (mut world, _rx) = setup();
@@ -118,8 +107,6 @@ fn a_blacklist_set_after_a_whitelist_wins() {
     );
 }
 
-/// `RequestUnEquipItem`: a blocked item stays on with `THAT_ITEM_CANNOT_BE_
-/// TAKEN_OFF`, and nothing comes off mid-swing.
 #[test]
 fn the_unequip_gates() {
     let (mut world, mut rx) = setup();
@@ -151,8 +138,6 @@ fn the_unequip_gates() {
     assert!(!wears_sword(&world));
 }
 
-/// A force-equip weapon (combat flag, territory ward) stays on for a
-/// player.
 #[test]
 fn a_force_equip_weapon_stays_on() {
     let (mut world, mut rx) = setup();

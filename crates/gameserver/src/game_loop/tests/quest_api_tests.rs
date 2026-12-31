@@ -1,8 +1,3 @@
-//! `script/Quest`, the API every script calls —
-//! `takeItems`' messages, `rewardItems`' per-type rates, `giveItemRandomly`'s
-//! bag check and message, `startQuestTimer`'s duplicate refusal, the
-//! `"cond"` form of `getRandomPartyMember` and `Npc.dropItem`.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -110,14 +105,10 @@ fn api_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// The script's button, for any client.
 fn api_event(world: &mut World, client: u32, ev: &str) {
     bypass(world, client, &format!("npc_{NPC_OID}_Script R15Api {ev}"));
 }
 
-/// `Quest.takeItems` destroys with `sendMessage = true`: "S2 S1(s)
-/// disappeared" for a count, "S1 disappeared" for one, "S1 adena
-/// disappeared" for adena; nothing when the item is not held.
 #[test]
 fn take_items_says_what_disappeared() {
     let (mut world, mut rx) = api_world();
@@ -132,7 +123,6 @@ fn take_items_says_what_disappeared() {
     api_event(&mut world, 1, &format!("take_{TOKEN}_1"));
     assert!(has_sm(&drain(&mut rx), sm_ids::S1_DISAPPEARED));
 
-    // "-1 = all": the one left, reported as one.
     api_event(&mut world, 1, &format!("take_{TOKEN}_-1"));
     assert_eq!(item_count(&world, PLAYER, TOKEN), 0);
     assert!(has_sm(&drain(&mut rx), sm_ids::S1_DISAPPEARED));
@@ -148,9 +138,6 @@ fn take_items_says_what_disappeared() {
     );
 }
 
-/// `Quest.rewardItems` with `UseQuestRewardMultipliers` on: an `EtcItem` takes
-/// its type's rate (potion here, else `RateQuestReward`), a weapon none; with
-/// it off, everything but adena takes the flat `RateQuestReward`.
 #[test]
 fn reward_items_applies_the_per_type_rates() {
     let (mut world, _rx) = api_world();
@@ -181,14 +168,10 @@ fn reward_items_applies_the_per_type_rates() {
         "flag off: the flat rate"
     );
 
-    // No template, no reward.
     api_event(&mut world, 1, "reward_9699_1");
     assert_eq!(item_count(&world, PLAYER, 9699), 0);
 }
 
-/// `giveItemRandomly`: a quest bag with no room takes nothing
-/// (`validateCapacityByItemId`); a stack already held needs no slot; the
-/// message is `Player.addItem`'s QUEST "You have earned".
 #[test]
 fn give_item_randomly_checks_the_bag() {
     let (mut world, mut rx) = api_world();
@@ -208,14 +191,11 @@ fn give_item_randomly_checks_the_bag() {
     assert_eq!(item_count(&world, PLAYER, TOKEN), 2);
     assert!(has_sm(&drain(&mut rx), sm_ids::YOU_HAVE_EARNED_S2_S1_S));
 
-    // The bag is now full, but the stack is held: no slot needed.
     world.force_rolls([0]);
     api_event(&mut world, 1, &format!("rand_{TOKEN}_1"));
     assert_eq!(item_count(&world, PLAYER, TOKEN), 3);
 }
 
-/// A 500 ms timer started by an event fires once through the scheduler (seq
-/// match); a cancelled one stays silent (seq bumped).
 #[test]
 fn quest_timer_fires_once_and_cancels() {
     let (mut world, mut rx) = api_world();
@@ -229,7 +209,6 @@ fn quest_timer_fires_once_and_cancels() {
     advance_ticks(&mut world, 10);
     assert!(drain(&mut rx).is_empty(), "non-repeating: fires once");
 
-    // Start then cancel: the stale seq no-ops.
     api_event(&mut world, 1, "timer");
     api_event(&mut world, 1, "cancel");
     drain(&mut rx);
@@ -240,9 +219,6 @@ fn quest_timer_fires_once_and_cancels() {
     );
 }
 
-/// `startQuestTimer` refuses a second timer of the same name while the
-/// first is pending: it fires on the first call's schedule, once. A fired
-/// or cancelled timer frees the name.
 #[test]
 fn start_quest_timer_keeps_the_pending_timer() {
     let (mut world, mut rx) = api_world();
@@ -263,7 +239,6 @@ fn start_quest_timer_keeps_the_pending_timer() {
         "the refused call armed nothing"
     );
 
-    // Cancel, then start again: only the new one runs, on its own schedule.
     api_event(&mut world, 1, "timer");
     advance_ticks(&mut world, 3);
     api_event(&mut world, 1, "cancel");
@@ -278,9 +253,6 @@ fn start_quest_timer_keeps_the_pending_timer() {
     assert_eq!(fired.iter().filter(|s| *s == "tick").count(), 1);
 }
 
-/// `getRandomPartyMember(player, cond)` drops the members out of range
-/// before it picks: a far cond-1 member never costs the near one the item.
-/// Solo, the player qualifies on the cond alone, with no range check.
 #[test]
 fn random_party_member_on_cond_filters_before_picking() {
     let (mut world, _rx) = api_world();
@@ -292,18 +264,15 @@ fn random_party_member_on_cond_filters_before_picking() {
     assert_eq!(quest_cond(&world, 3003, "R15Api"), Some(1));
     set_position(&mut world, 3002, (99_999, 0, 0));
 
-    // The questless killer leads; the far member joins first.
     make_party(&mut world, &[PLAYER, 3002, 3003], LootRule::FindersKeepers);
 
     let mob = NPC_OID + 40;
     add_test_npc(&mut world, mob, MOB, "Monster", 11, 30, 0, 0);
-    // Index 0 of the candidates: the near member, the only one left.
     world.force_rolls([0]);
     npc::death::npc_do_die(&mut world, mob, PLAYER);
     assert_eq!(item_count(&world, 3003, TOKEN), 1, "the near cond-1 member");
     assert_eq!(item_count(&world, 3002, TOKEN), 0);
 
-    // Solo and far from the kill: still credited.
     let _rx_solo = ingame_player(&mut world, 4, 3004, 80, 0, 0);
     api_event(&mut world, 4, "start");
     assert_eq!(quest_cond(&world, 3004, "R15Api"), Some(1));
@@ -314,8 +283,6 @@ fn random_party_member_on_cond_filters_before_picking() {
     assert_eq!(item_count(&world, 3004, TOKEN), 1, "solo: no range check");
 }
 
-/// `Npc.dropItem(player, …)`: the script's drop lands like a monster's —
-/// scattered within 70, protected for the player for 15 s.
 #[test]
 fn script_drop_is_protected_for_the_player() {
     let (mut world, _rx) = api_world();
@@ -328,6 +295,5 @@ fn script_drop_is_protected_for_the_player() {
     };
     let protection = (token.owner_id, token.owner_until_tick);
     assert_eq!(protection, (PLAYER, world.tick + 150));
-    // The talker stands at (100, 0).
     assert_eq!(pos(&world, token.object_id), (100 + 30, -60));
 }

@@ -1,7 +1,3 @@
-//! Immutable process-wide state: config, the clients' TLS and the RSA keypair
-//! cache of the game-server link (`LoginController` constructor, minus mutable
-//! state, which is the controller actor's).
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -17,16 +13,11 @@ use crate::controller::ControllerHandle;
 
 const GS_KEYPAIRS: usize = 10;
 
-/// How long a connection may take to say who it is. Not Java, which has
-/// only the five minutes of a whole login session: a game-server link that
-/// never registered stayed open for good.
 #[derive(Debug, Clone, Copy)]
 pub struct Timeouts {
-    /// From connecting to a good login. The client connects when the player has
-    /// typed the password, so nobody is thinking meanwhile.
     pub client_login: Duration,
-    /// From connecting to a registered game server. One already registered may
-    /// be silent: with nobody online there is nothing to say.
+    /// From connecting to a registered game server. A registered one may stay
+    /// silent.
     pub game_server_auth: Duration,
 }
 
@@ -44,7 +35,6 @@ pub struct LoginContext {
     pub timeouts: Timeouts,
     pub db: DatabaseConnection,
     pub controller: ControllerHandle,
-    /// Serves the client port under the server's key.
     pub tls: TlsAcceptor,
     gs_keypairs: Vec<Arc<RawRsaKeyPair>>,
 }
@@ -59,8 +49,6 @@ impl LoginContext {
         controller: ControllerHandle,
         tls: TlsAcceptor,
     ) -> Self {
-        // GameServerTable.initRSAKeys: 512-bit pairs for the GS link. Keygen is
-        // the dominant boot cost (prime hunting), so one thread per key.
         let gs_keypairs = std::thread::scope(|s| {
             let pairs: Vec<_> = (0..GS_KEYPAIRS)
                 .map(|_| s.spawn(|| Arc::new(RawRsaKeyPair::generate(512))))

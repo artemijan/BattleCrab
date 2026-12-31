@@ -1,5 +1,3 @@
-//! `TriggerSkillBy*` — the chance-on-event effects.
-
 use super::super::value_at;
 use super::effect::Cx;
 use super::id_list;
@@ -27,7 +25,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 hp_percent: cx.int_param("hpPercent", 100),
             }]
         }
-        // `params.getInt("skillId")` has no default: without it Java throws.
         "TriggerSkillByDeathBlow" if value_at(params, "skillId", level).is_some() => {
             let Some(trigger) = damage_trigger(cx) else {
                 return Some(Vec::new());
@@ -42,8 +39,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 magic_types: id_list(params, "magicTypes", level),
                 chance: cx.int_param("chance", 100),
                 skill_id: cx.int_param("skillId", 0),
-                // Java's default here is 0, which disables the
-                // effect — unlike the damage twins' 1.
+                // Defaults to 0, which disables the effect, unlike the damage
+                // triggers' 1.
                 skill_level: cx.int_param("skillLevel", 0),
                 skill_level_scale_to: cx.int_param("skillLevelScaleTo", 0),
                 target_type,
@@ -71,8 +68,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             let Some(mut trigger) = damage_trigger(cx) else {
                 return Some(Vec::new());
             };
-            // This handler's `targetType` default is `TARGET`, and it reads
-            // no `triggerSkills`.
             if value_at(params, "targetType", level).is_none() {
                 trigger.target_type = TargetType::Target;
             }
@@ -109,8 +104,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             let Some(trigger) = damage_trigger(cx) else {
                 return Some(Vec::new());
             };
-            // `"ALL"` (the default) is 0; otherwise `WeaponType.valueOf` per
-            // `,`-separated name, OR'd into a mask.
+            // 0 means any weapon (`ALL`, the default).
             let allow_weapons = value_at(params, "allowWeapons", level)
                 .filter(|v| !v.eq_ignore_ascii_case("ALL"))
                 .map_or(0, |v| {
@@ -139,21 +133,14 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     })
 }
 
-/// `params.getEnum(key, InstanceType.class, InstanceType.Creature)`; `None`
-/// for a name Java's `valueOf` would throw on.
 fn instance_type(raw: Option<&str>) -> Option<AttackerType> {
     raw.map_or(Some(AttackerType::Creature), |name| name.parse().ok())
 }
 
-/// The constructor half both damage triggers share. `None` is Java's
-/// `getEnum` throwing on an `attackerType` it does not know, which fails the
-/// effect's construction; the dist names none.
 fn damage_trigger(cx: &Cx<'_>) -> Option<skill::effects::DamageTrigger> {
     let text = |key: &str| value_at(cx.params, key, cx.level);
     let attacker_type = instance_type(text("attackerType"))?;
     let target_type = cx.target_type(TargetType::Self_)?;
-    // `triggerSkills="id,level;id,level"` — Java `Integer.parseInt`s both
-    // halves of every entry.
     let trigger_skills = text("triggerSkills")
         .filter(|v| !v.is_empty())
         .map_or_default(parse_tuples_separated_by_semicolon);

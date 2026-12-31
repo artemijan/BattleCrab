@@ -1,13 +1,3 @@
-//! `AdminEditChar` — the character info/search windows, rename, party info,
-//! pvp flag, clan penalty, fixed stats and the pet/summon subcommands. The
-//! IP/dualbox tools (`//find_ip`, `//find_dualbox`, `//tracert`) live in
-//! [`super::moderation`]; the field setters (`//setreputation`, `//setpk`,
-//! `//setclass`, `//settitle`, …) in [`super::character`].
-//!
-//! Round 18 compared each command against Java: parsing (`command.substring`
-//! where Java uses it, so names keep their spaces), the target gates and the
-//! replies are Java's.
-
 use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
@@ -28,7 +18,6 @@ pub(super) mod summons;
 
 use find::class_name;
 
-/// The weight of everything in the creature's inventory.
 fn carried_load(world: &World, oid: i32) -> i64 {
     world
         .objects
@@ -38,9 +27,7 @@ fn carried_load(world: &World, oid: i32) -> i64 {
         })
 }
 
-/// HP/MP and CP for an admin read-out, zeroed when the object carries neither
-/// component. A panel renders what it can rather than bailing, so both
-/// fallbacks are display defaults — never write them back onto a character.
+/// Zeroes are display defaults: never write them back to a character.
 fn panel_vitals(
     world: &World,
     target: i32,
@@ -67,12 +54,7 @@ fn panel_vitals(
     (vit, cp)
 }
 
-/// `AdminEditChar`'s `//fullfood` — fill the targeted **pet**'s food bar.
-///
-/// Java's gate is `target.isPet()`, which is narrower than "an owned summon": a
-/// skill-summoned servitor has no food bar at all (its `PetInfo` fed slot
-/// carries its remaining lifetime instead), so targeting one is `INVALID_TARGET`
-/// exactly like targeting a player.
+/// Only pets have a food bar; a servitor is `INVALID_TARGET`.
 pub(super) fn admin_fullfood(world: &mut World, client_id: u32, gm_object_id: i32) {
     let pet = target::current(world, gm_object_id).filter(|oid| {
         world
@@ -84,7 +66,6 @@ pub(super) fn admin_fullfood(world: &mut World, client_id: u32, gm_object_id: i3
         return;
     };
 
-    // Java `setCurrentFed(getMaxFed())`.
     let owner = {
         let Some(p) = world
             .objects
@@ -97,9 +78,7 @@ pub(super) fn admin_fullfood(world: &mut World, client_id: u32, gm_object_id: i3
         crate::game_loop::servitor::owner_of(world, pet_oid)
     };
 
-    // Java `broadcastStatusUpdate()`. The food bar rides in `PetInfo`, not in a
-    // `StatusUpdate`, and only the owner has a pet window to refresh — so this
-    // is the packet that actually moves the bar the GM just filled.
+    // The food bar travels in `PetInfo`, not in a `StatusUpdate`.
     if let Some(owner_oid) = owner {
         crate::game_loop::servitor::send_pet_info(
             world,
@@ -110,14 +89,6 @@ pub(super) fn admin_fullfood(world: &mut World, client_id: u32, gm_object_id: i3
     }
 }
 
-/// `//current_player` (the GM himself) and `//character_info [name]`.
-///
-/// Java `showCharacterInfo`: a name (`split(" ")[1]`) or `//current_player`
-/// names the player explicitly and also runs `activeChar.setTarget(player)`,
-/// so the buttons of `charinfo.htm` act on him; a bare `//character_info`
-/// describes the selected player and leaves the target alone, or answers
-/// `INVALID_TARGET`. A name that is not online falls back to the GM's player
-/// target (`showCharacterInfo(activeChar, null)`) and is silent without one.
 pub(super) fn admin_character_info(
     world: &mut World,
     client_id: u32,
@@ -147,16 +118,10 @@ pub(super) fn admin_character_info(
     gather_character_info(world, client_id, target, "charinfo.htm");
 }
 
-/// Java `gatherCharacterInfo(activeChar, player, filename)` — fills
-/// `charinfo.htm` or `charedit.htm` (each uses the tokens it has).
 fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &str) {
     let Some(p) = world.objects.get_component::<Player>(&target).cloned() else {
         return;
     };
-    // The IP/HWID come off the target's `GameClient`, "N/A"/"Unknown" when
-    // there is none, and the GM is told which case it was. An offline trader
-    // is the port's detached client — its session is gone but the `Player`
-    // stays.
     let (ip, hwid, protocol) = if let Some(cid) = helpers::client_for_player(world, target) {
         (
             world
@@ -208,8 +173,6 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
         .objects
         .get_component::<components::combat::PvpState>(&target)
         .map_or(0, |s| s.flag);
-    // `"<a action=\"bypass -h admin_clan_info " + objectId + "\">" + name +
-    // "</a>"`, or Java's `String.valueOf(null)`.
     let clan = world
         .clans
         .get(&p.clan_id)
@@ -288,11 +251,9 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
         ("accuracy", cs.accuracy.to_string()),
         ("evasion", cs.evasion.to_string()),
         ("critical", cs.crit_hit.to_i64().to_string()),
-        // `getRunSpeed()` is a double: "180.0".
         ("runspeed", format!("{spd:?}")),
         ("patkspd", cs.p_atk_spd.to_string()),
         ("matkspd", cs.m_atk_spd.to_string()),
-        // `String.valueOf(double)`: "3.0", not "3".
         (
             "hpregen",
             format!(
@@ -324,9 +285,6 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
     super::menu::show_admin_html_replace(world, client_id, file, &r);
 }
 
-/// `//edit_character [name]` — `charedit.htm` for the named online player or
-/// the targeted one (Java `editCharacter`); a name not online is silent, no
-/// name and no player target is `INVALID_TARGET`.
 pub(super) fn admin_edit_character(
     world: &mut World,
     client_id: u32,
@@ -349,9 +307,6 @@ pub(super) fn admin_edit_character(
     }
 }
 
-/// `//changename <newname>` (`substring(17)`, spaces kept) — rename the
-/// targeted player. No player target is silent; a taken name (online or
-/// not) is refused.
 pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let Some(new_name) = full.get(17..).map(str::to_string) else {
         send_message(world, client_id, "Usage: //setname new_name_for_target");
@@ -373,12 +328,9 @@ pub(super) fn admin_changename(world: &mut World, client_id: u32, object_id: i32
     if let Some(target_client) = crate::game_loop::helpers::client_for_player(world, target) {
         send_message(world, target_client, "Your name has been changed by a GM.");
     }
-    // CharInfo to nearby so the new name shows on other clients too.
     super::visibility::update_region(world, target);
 }
 
-/// `//set_pvp_flag` — toggle the target **playable**'s `PvP` flag (Java
-/// `updatePvPFlag(abs(flag - 1))`; a summon flags its owner).
 pub(super) fn admin_set_pvp_flag(world: &mut World, client_id: u32, object_id: i32) {
     let Some(target) =
         target::current(world, object_id).filter(|&t| helpers::is_playable(world, t))
@@ -386,7 +338,7 @@ pub(super) fn admin_set_pvp_flag(world: &mut World, client_id: u32, object_id: i
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    // A summon's flag is its owner's (`Summon.getPvpFlag`/`updatePvPFlag`).
+    // A summon's `PvP` flag is its owner's.
     let flagged = crate::game_loop::servitor::owner_of(world, target).unwrap_or(target);
     let cur = world
         .objects
@@ -396,8 +348,6 @@ pub(super) fn admin_set_pvp_flag(world: &mut World, client_id: u32, object_id: i
     crate::game_loop::combat::pvp::update_pvp_flag(world, flagged, next);
 }
 
-/// `//partyinfo [name]` (`substring(16)`) — the named or targeted player's
-/// party on `partyinfo.htm` (Java `gatherPartyInfo`).
 pub(super) fn admin_partyinfo(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let target = full
         .get(16..)
@@ -425,7 +375,6 @@ pub(super) fn admin_partyinfo(world: &mut World, client_id: u32, object_id: i32,
     };
     let members = party.members.clone();
     let leader = members.first().copied();
-    // `PartyDistributionType.name().replace('_', ' ')`.
     let loot = {
         use data::model::party::LootRule;
         match party.distribution {
@@ -486,10 +435,6 @@ pub(super) fn admin_partyinfo(world: &mut World, client_id: u32, object_id: i32,
     );
 }
 
-/// `AdminEditChar`'s `//setparam <stat> <value>` / `//unsetparam <stat>` — set
-/// or clear a fixed-value override on one of the target creature's stats
-/// (Java `CreatureStat.addFixedValue`/`removeFixedValue`), then recompute.
-/// `maxHp`/`maxMp` compute on a separate path and aren't overridable here.
 pub(super) fn admin_setparam(
     world: &mut World,
     client_id: u32,
@@ -502,7 +447,6 @@ pub(super) fn admin_setparam(
     } else {
         "Syntax: //unsetparam <stat>"
     };
-    // Java: no creature target → INVALID_TARGET, before any parsing.
     let Some(target) = target::current(world, object_id).filter(|oid| {
         world
             .objects
@@ -560,8 +504,6 @@ pub(super) fn admin_setparam(
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
 }
 
-/// The settable stats: `(Stat, enum name, xml value)`. Java matches either
-/// spelling case-insensitively and prints the enum name.
 const SETTABLE_STATS: [(data::model::stats::Stat, &str, &str); 14] = {
     use data::model::stats::Stat;
     [
@@ -586,17 +528,7 @@ const SETTABLE_STATS: [(data::model::stats::Stat, &str, &str); 14] = {
     ]
 };
 
-/// `player.getAI().getIntention().name()` read off the port's player state:
-/// a cast in flight (`CAST`, `useMagic`'s intention; the port keeps the one
-/// the cast resumes as the `Intent`), else the standing intent (attack /
-/// cast / interact / pick-up / follow), else the ordered walk (`MOVE_TO`,
-/// [`crate::game_loop::space::position::move_to::is_move_to_intention`]), sitting
-/// (`REST`), else `IDLE`. A follow or a walk no intention ordered is not an
-/// intention of its own: a walk-to-cast's follow left running and a move the
-/// AI made show the intention as it is. A player's AI is never `ACTIVE`: it
-/// starts `IDLE` (`AbstractAI._intention`), and `PlayerAI.onIntentionActive`
-/// is `setIntention(IDLE)`, so every `setIntention(ACTIVE)` that ends a move
-/// (`onActionArrived`), a teleport or a lost target lands on `IDLE` too.
+/// A player's AI is never `ACTIVE`: it starts `IDLE` and returns to `IDLE`.
 pub(crate) fn player_intention_name(world: &World, oid: i32) -> &'static str {
     use data::model::PlayerIntent;
     if world
@@ -630,11 +562,6 @@ pub(crate) fn player_intention_name(world: &World, oid: i32) -> &'static str {
     "IDLE"
 }
 
-/// `target.getAI().getIntention().name()` for a summon, read off the port's
-/// summon state: an owner-ordered cast still walking in (`CAST`), a pick-up
-/// order (`PICK_UP`), the AI's attack, the follow, a move under way
-/// (`MOVE_TO`), Hold (`setFollowStatus(false)` is `setIntention(IDLE)`), else
-/// `ACTIVE`.
 fn summon_intention_name(world: &World, oid: i32) -> &'static str {
     use data::model::npc::{NpcAi, NpcIntention};
     if world
@@ -678,7 +605,6 @@ fn summon_intention_name(world: &World, oid: i32) -> &'static str {
     "ACTIVE"
 }
 
-/// Map a `//setparam` stat token to the engine [`Stat`](data::model::stats::Stat).
 fn stat_from_name(name: &str) -> Option<data::model::stats::Stat> {
     SETTABLE_STATS
         .iter()
@@ -693,13 +619,6 @@ fn stat_label(stat: data::model::stats::Stat) -> &'static str {
         .map_or("", |(_, e, _)| e)
 }
 
-/// `//remove_clan_penalty join|create <name>` — clear a clan cooldown on the
-/// named character: in memory when online, else on the `characters` row.
-/// Exactly three tokens, else the usage line.
-///
-/// **J, fixed:** Java's offline `UPDATE characters SET clan_create_expiry_time
-/// WHERE …` has no `= 0`, so it is an SQL error and the penalty stays, while
-/// the GM is still told it was removed. The port writes the `0`.
 pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args: &[&str]) {
     let [kind, name] = args else {
         send_message(
@@ -733,14 +652,6 @@ pub(super) fn admin_remove_clan_penalty(world: &mut World, client_id: u32, args:
     );
 }
 
-// ---------------------------------------------------------------------------
-// Pet / summon subcommands + `//rec`
-// ---------------------------------------------------------------------------
-
-/// `//rec <n>` (`substring(10)`) — set the targeted player's Recommend count
-/// (Java `setRecomHave` + `broadcastUserInfo` + both messages). Java's
-/// try/catch prints the usage line for a bad number *and* for no target at
-/// all (the null target throws); a non-player target is `INVALID_TARGET`.
 pub(super) fn admin_rec(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let usage = "Usage: //rec number";
     let Some(val) = args.first().and_then(|a| a.parse::<i32>().ok()) else {
@@ -755,9 +666,6 @@ pub(super) fn admin_rec(world: &mut World, client_id: u32, object_id: i32, args:
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     }
-    // Java clamps inside the setter — `setRecomHave` is
-    // `Math.min(Math.max(value, 0), 255)` — so `//rec 99999` lands on 255 and
-    // `//rec -5` on 0 rather than storing the number typed (GitHub #7).
     let val = crate::game_loop::character::reco::clamp_reco(val);
     let name = world
         .objects

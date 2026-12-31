@@ -1,8 +1,3 @@
-//! What the quest robot ([`super::quest_robot_tests`]) cannot do by itself:
-//! the quests that go through an instance or wait for a skill, an agathion or
-//! a raid's corpse, and that the engine really tells the quests of a line on
-//! the world channel, of learned abilities and of a siege's end.
-
 use super::*;
 use crate::game_loop::quests::notify_skill_see;
 use crate::game_loop::space::instances::instance_of_for_test as instance_of;
@@ -15,21 +10,18 @@ const NOBLESSE: &str = "Q10369_NoblesseSoulTesting";
 const GOOD_TIME: &str = "Q10376_BloodyGoodTime";
 const CHAINS: &str = "Q00500_BrothersBoundInChains";
 
-/// A world with `quest` at `step`.
 fn at_step(level: i32, quest: &str, step: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(level);
     give_quest(&mut world, PLAYER, quest, step);
     (world, rx)
 }
 
-/// The same, with a subclass under way.
 fn noble_at(step: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = at_step(85, NOBLESSE, step);
     world.player_mut(PLAYER).class_index = 1;
     (world, rx)
 }
 
-/// The player uses `skill` on `npc`.
 fn use_on(world: &mut World, npc_id: i32, skill: i32) {
     let npc = npc_here(world, npc_id);
     notify_skill_see(world, PLAYER, npc, npc_id, skill, 1, &[npc], false);
@@ -148,8 +140,6 @@ fn a_sin_eater_turns_kills_into_penitence() {
     assert_eq!(item_count(&world, PLAYER, 36_077), 10, "the eater is gone");
 }
 
-/// Round 5: after the day's penance the Dark Judge has Java's no-quest page,
-/// not the daily-reset notice.
 #[test]
 fn the_dark_judge_after_the_days_penance() {
     let (mut world, mut rx) = at_step(85, CHAINS, "2");
@@ -163,8 +153,6 @@ fn the_dark_judge_after_the_days_penance() {
     assert!(page.contains("not on a quest"), "{page}");
 }
 
-/// Round 5: 337's Gabrielle takes one Mark of Watchman for the Herald, as in
-/// Java, not every mark held.
 #[test]
 fn gabrielle_takes_one_mark_for_the_herald() {
     const AUDIENCE: &str = "Q00337_AudienceWithTheLandDragon";
@@ -178,8 +166,6 @@ fn gabrielle_takes_one_mark_for_the_herald() {
     assert_eq!(item_count(&world, PLAYER, 3890), 1, "the Herald of Slayer");
 }
 
-/// Round 6: 738's start button refuses a player with Tarti's ten reports,
-/// as her talk does; with nine it starts.
 #[test]
 fn tarti_takes_no_one_with_the_ten_reports() {
     const QUEST: &str = "Q00738_DimensionalExplorationOfTheUnworldlyVisitors";
@@ -202,8 +188,6 @@ fn tarti_takes_no_one_with_the_ten_reports() {
     }
 }
 
-/// Round 6: alone, a 783 hunter is counted within `AltPartyRange` of the
-/// kill, as Java's `getRandomPartyMemberState` measures, not within 1000.
 #[test]
 fn a_lone_vestige_hunter_is_counted_within_party_range() {
     const QUEST: &str = "Q00783_VestigeOfTheMagicPower";
@@ -215,7 +199,6 @@ fn a_lone_vestige_hunter_is_counted_within_party_range() {
     assert_eq!(item_count(&world, PLAYER, 46_557), 1, "a fragment at 1200");
 }
 
-/// 456: the corpses give to those of the channel who fought.
 #[test]
 fn the_corpses_give_their_essence_to_those_who_fought() {
     const QUEST: &str = "Q00456_DontKnowDontCare";
@@ -286,7 +269,6 @@ fn learned_abilities_are_the_last_of_the_first_test() {
     assert_eq!(quest_cond(&world, PLAYER, QUEST), Some(3));
 }
 
-/// F237: a mark of valor to everyone still on the field, and no one else.
 #[test]
 fn a_sieges_end_gives_a_mark_of_valor_on_the_field() {
     const QUEST: &str = "Q10825_ForVictory";
@@ -308,8 +290,6 @@ fn a_sieges_end_gives_a_mark_of_valor_on_the_field() {
     }
 }
 
-/// The last of the four errands for the Blackbirds sets 10836 going, in
-/// whatever order they are done.
 #[test]
 fn the_four_reports_reach_the_blackbird_clan() {
     const MAIN: &str = "Q10836_DisappearedClanMember";

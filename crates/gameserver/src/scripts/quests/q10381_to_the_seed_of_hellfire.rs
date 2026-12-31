@@ -1,9 +1,3 @@
-//! To the Seed of Hellfire (10381) — port of
-//! `dist/game/data/scripts/quests/Q10381_ToTheSeedOfHellfire/`: Keucereus,
-//! Kbaldir's letter, Sizrak. F176 on the start button. F226: Kbaldir's and
-//! Sizrak's first buttons did nothing, so the quest could not go on, and two
-//! pages were never shown.
-
 use crate::game_loop::quests::tables::{
     Cond::MinLevel,
     StartRule, TalkPage,
@@ -23,10 +17,8 @@ const HURRY_AND_GO_FIND_COMMANDER_KBALDIR: i32 = 538_150;
 const YOU_CAN_REACH_THE_SEED_OF_HELLFIRE: i32 = 538_151;
 const I_WILL_LOOK_FORWARD_TO_YOUR_ACTIVITY: i32 = 538_152;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32548-06.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KEUCEREUS, Created, "32548-01.htm"),
     (KEUCEREUS, At(1), "32548-04.html"),

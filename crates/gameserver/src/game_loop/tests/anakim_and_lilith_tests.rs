@@ -1,5 +1,3 @@
-//! The raids on Anakim and on Lilith.
-
 use super::*;
 use crate::game_loop::helpers::{is_dead, update_admin_flags};
 use crate::game_loop::npc::bosses::grand_boss;
@@ -14,7 +12,6 @@ use crate::scripts::ai::bosses::anakim_and_lilith::returns_in;
 use data::model::components::combat::Casting;
 
 const REMNANT: i32 = 19490;
-/// The spell that carries a remnant away.
 const FLIGHT: i32 = 23303;
 const Q667: &str = "Q00667_HowToCoverShilensEyes";
 const HOUR: i64 = 3_600_000;
@@ -86,7 +83,6 @@ fn brought(world: &World, case: &Case) -> usize {
     ids.map(|id| living(world, id).len()).sum()
 }
 
-/// In, past the remnants, and before the boss on the chamber's own floor.
 pub(super) fn to_the_boss(world: &mut World, case: &Case, gate: i32) -> i32 {
     talk(world, gate, case.name);
     appear(world);
@@ -143,8 +139,6 @@ fn the_gatekeepers_ask_for_a_raid() {
     }
 }
 
-/// F233: the chamber's floor lies below its zone, and one on it is inside.
-/// Outside of it a raider dies, and the boss is put back in his place.
 #[test]
 fn the_boss_and_the_raid_keep_to_the_chamber() {
     for case in &CASES {
@@ -169,8 +163,6 @@ fn the_boss_and_the_raid_keep_to_the_chamber() {
     }
 }
 
-/// The boss's death pays the quest (F233: to the far member of the raid too),
-/// opens the way out, and quarter of an hour later sends everyone home.
 #[test]
 fn a_boss_killed_ends_the_raid_until_his_day() {
     for case in &CASES {
@@ -189,7 +181,6 @@ fn a_boss_killed_ends_the_raid_until_his_day() {
             back > 0 && back <= 7 * 24 * HOUR,
             "{name}: back in {back} ms"
         );
-        // His day may be minutes away by the wall clock; it comes below.
         let pending = world.scheduler.pending_for_test();
         world.scheduler = Scheduler::default();
         for (tick, task) in pending {
@@ -238,7 +229,6 @@ fn a_raid_called_off_leaves_nothing() {
     commons::assert_empty!(living(&world, case.boss));
     commons::assert_empty!(living(&world, case.escort[0].0));
     assert!(living(&world, case.cubics[2]).is_empty(), "F233");
-    // Both raids at once, and a boss back on his day while they are in.
     to_the_boss(&mut world, case, gate);
     grand_boss::set_status(&mut world, ANAKIM, 3);
     grand_boss::handle_grand_boss_respawn(&mut world, ANAKIM);
@@ -252,7 +242,6 @@ fn a_raid_called_off_leaves_nothing() {
     assert_ne!(pos_of(&world, PLAYER).unwrap(), SPOT);
 }
 
-/// Below 30% HP, on a roll above 95.
 #[test]
 fn a_hurt_remnant_flees() {
     let case = &CASES[0];
@@ -281,8 +270,8 @@ fn a_hurt_remnant_flees() {
     assert!((now.0 - from.0).abs() + (now.1 - from.1).abs() > 50);
 }
 
-/// From Tuesday 21:00 and Saturday 16:00, or Thursday 21:00 and Saturday
-/// 14:00. The epoch was a Thursday.
+/// Tuesday 21:00 and Saturday 16:00, or Thursday 21:00 and Saturday 14:00. The
+/// epoch was a Thursday.
 #[test]
 fn their_days_of_the_week() {
     assert_eq!(returns_in(LILITH, 0), Some(21 * HOUR));

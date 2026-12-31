@@ -1,40 +1,22 @@
-//! In Search of Cloth (34) — `quests/Q00034_InSearchOfCloth`, Salvation's
-//! level-85 version. Armor Trader Radia sends the player to Varan and then
-//! Ralford, who spins ten Spinnerets (from Corpse and Explosive Spiders) into a
-//! Skein of Yarn; with 420 Armor Fragments and 750 Accessory Gems, Radia makes
-//! the Mysterious Cloth.
-//!
-//! As in Java, the events check no cond and the quest has no prerequisite.
-//!
-//! F58: Java's kill hook picks a random cond-4 party member, but gives the
-//! Spinneret to the killer and counts the killer's, so a killer off the quest
-//! collected them and the picked member never advanced. The port gives it to
-//! the picked member.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills::{self, PartyDrop};
 use commons::util::lookup;
 
-// NPCs
 const RADIA: i32 = 30088;
 const RALFORD: i32 = 30165;
 const VARAN: i32 = 30294;
-// Monsters
 const CORPSE_SPIDER: i32 = 23307;
 const EXPLOSIVE_SPIDER: i32 = 23308;
-// Items
 const ARMOR_FRAGMENT: i32 = 36551;
 const ACCESSORY_GEM: i32 = 36556;
 const MYSTERIOUS_CLOTH: i32 = 7076;
 const SKEIN_OF_YARN: i32 = 7161;
 const SPINNERET: i32 = 7528;
-// Misc
 const MIN_LEVEL: i32 = 85;
 const SPINNERET_COUNT: i64 = 10;
 const ARMOR_FRAGMENT_COUNT: i64 = 420;
 const ACCESSORY_GEM_COUNT: i64 = 750;
 
-/// A coin flip decides (F58: for the member picked).
 const DROPS: &[PartyDrop] = &[PartyDrop {
     from: &[CORPSE_SPIDER, EXPLOSIVE_SPIDER],
     cond: 4,
@@ -48,7 +30,6 @@ const MATERIALS: [(i32, i64); 2] = [
     (ACCESSORY_GEM, ACCESSORY_GEM_COUNT),
 ];
 
-/// Ralford's page at each cond.
 const RALFORD_PAGES: [(i32, &str); 4] = [
     (3, "30165-01.html"),
     (4, "30165-03.html"),
@@ -124,8 +105,6 @@ impl QuestScript for Q00034InSearchOfCloth {
         }
         match event {
             "30088-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;

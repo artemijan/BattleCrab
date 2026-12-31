@@ -1,8 +1,3 @@
-//! Hit and Run (10446) — port of
-//! `dist/game/data/scripts/quests/Q10446_HitAndRun/`: ten Narva orc prefects
-//! for Bruener, with the party, once, from 99 after "An Impending Threat".
-//! F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, MinLevel},
@@ -22,13 +17,11 @@ const ELMORE_SUPPORT_BOX: i32 = 37020;
 const MIN_LEVEL: i32 = 99;
 const KILL_COUNT_VAR: &str = "KillCounts";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33840-00.htm"),
     (Finished("Q10445_AnImpendingThreat"), "33840-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33840-02.htm", Show),
     ("33840-03.htm", Show),
@@ -46,7 +39,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33840-01.htm"),
     (ANY, At(1), "33840-05.html"),

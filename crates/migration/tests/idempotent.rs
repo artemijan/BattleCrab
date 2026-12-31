@@ -1,14 +1,9 @@
-//! The migrations are the schema's only definition, so the property worth
-//! pinning is the one deployments lean on: `up` against an up-to-date
-//! database changes nothing and leaves every migration recorded.
-
 use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;
 use sqlx::sqlite::SqlitePoolOptions;
 use sqlx::{Row, SqlitePool};
 
-/// Every table with its `PRAGMA table_info`, as comparable text.
 async fn snapshot(pool: &SqlitePool) -> Vec<(String, Vec<String>)> {
     let tables: Vec<String> = sqlx::query(
         "SELECT name FROM sqlite_master WHERE type='table' \

@@ -1,12 +1,3 @@
-//! The enter-world packet burst (`EnterWorld.runImpl`). Inventory is real as
-//! of G5, skills as of G6, shortcuts/macros as of G9.6, friends as of G10,
-//! quest lists as of G11, hennas as of G16 and mail as of G30 (those builders
-//! live in `server_packets.rs`, `game_loop::character::henna` and `game_loop::mail`);
-//! stat/position/action/item packets carry real values.
-//!
-//! Opcodes: plain packets use a single-byte id; extended packets use `0xFE` +
-//! a 2-byte little-endian sub-opcode.
-
 use commons::network::{
     Field::{Byte, I16, I32, I64, Short, U8},
     Opcode, PacketWriter,
@@ -21,19 +12,14 @@ use data::model::Player;
 use data::model::inventory::ItemInstance;
 use data::model::inventory::total_load;
 
-/// `ItemListType.AUGMENT_BONUS` — the item carries two augmentation options.
 const ITEM_MASK_AUGMENT_BONUS: u8 = 0x01;
-/// `ItemListType.ELEMENTAL_ATTRIBUTE` — the item carries attributes.
 const ITEM_MASK_ELEMENTAL_ATTRIBUTE: u8 = 0x02;
-/// `ItemListType.ENCHANT_EFFECT` — the item has enchant options at its level.
 const ITEM_MASK_ENCHANT_EFFECT: u8 = 0x04;
-/// `ItemListType.VISUAL_ID` — the item has been restyled.
 const ITEM_MASK_VISUAL_ID: u8 = 0x08;
-/// `ItemListType.SOUL_CRYSTAL` — the item carries soul crystal options.
 const ITEM_MASK_SOUL_CRYSTAL: u8 = 0x10;
 
-/// `ItemInfo`'s attribute fields in `writeItemElemental` order: the attack
-/// attribute's client id (-2 for none) and power, then the six defences.
+/// The attack attribute's client id (-2 for none) and power, then the six
+/// defences.
 #[must_use]
 pub fn item_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i16; 8] {
     let attack = data::model::attributes::attack_attribute(item, template);
@@ -54,12 +40,8 @@ pub fn item_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i16; 8]
     out
 }
 
-/// `AbstractItemPacket.writeItem` (protocol 140), shared by `ItemList`,
-/// `InventoryUpdate` and every store/trade/warehouse list: mask, object id,
-/// item id, T1, count, type2, customType1, equipped, body part, enchant level,
-/// customType2, mana, time, available, two protocol-140 zero bytes, then the
-/// masked blocks. A row with no player owner (a detached or clan-held item):
-/// available, and the stored visual id.
+/// A row with no player owner (detached or clan-held) is written as available,
+/// with its stored visual id.
 pub fn write_item_entry(
     w: &mut PacketWriter,
     item: &ItemInstance,
@@ -69,17 +51,12 @@ pub fn write_item_entry(
     write_item_row(w, item, template, equipped, &OwnerRows::default());
 }
 
-/// The two answers an `Item` row asks of the item's owning player
-/// (`Item.asPlayer()`), which the packet builders cannot compute without the
-/// world: the caller fills it with
-/// `game_loop::items::conditions::owner_rows`. Both lists are empty in the
-/// common case.
 #[derive(Debug, Default, Clone)]
 pub struct OwnerRows {
-    /// Object ids whose `Item.isAvailable()` is false: the item's `<cond>`
-    /// blocks fail on the owner, and the client draws the row red.
+    /// Object ids of items whose conditions fail on the owner; the client draws
+    /// the row red.
     pub unavailable: Vec<i32>,
-    /// Object ids whose `Item.getVisualId()` is 0: the FIXED appearance stone
+    /// Object ids whose visual id is written as 0: the FIXED appearance stone
     /// that set the look excludes the owner's race.
     pub hidden_visuals: Vec<i32>,
 }
@@ -90,7 +67,6 @@ impl OwnerRows {
         !self.unavailable.contains(&object_id)
     }
 
-    /// `getVisualId()` for `item`.
     #[must_use]
     pub fn visual_id(&self, item: &ItemInstance) -> i32 {
         if self.hidden_visuals.contains(&item.object_id) {
@@ -101,9 +77,7 @@ impl OwnerRows {
     }
 }
 
-/// The items of a window opened over the player's bag, none of them worn, after
-/// their number twice. `writeItem(Item)` → `ItemInfo(item)`: the available byte
-/// is the viewer's own `isAvailable()`.
+/// Writes the row count twice before the rows; `available` is the viewer's own.
 pub(crate) fn write_counted_rows<I: std::borrow::Borrow<ItemInstance>>(
     w: &mut PacketWriter,
     items: &[(I, &ItemTemplate)],
@@ -116,8 +90,6 @@ pub(crate) fn write_counted_rows<I: std::borrow::Borrow<ItemInstance>>(
     }
 }
 
-/// [`write_item_entry`] with the owner's answers ([`OwnerRows`]): the
-/// "available" byte and the visual id.
 pub(crate) fn write_item_row(
     w: &mut PacketWriter,
     item: &ItemInstance,
@@ -150,9 +122,8 @@ pub(crate) fn write_item_row(
     w.write_u8(mask);
     w.write_i32(item.object_id);
     w.write_i32(item.item_id);
-    // T1: `isQuestItem() || equipped ? 0xFF : getLocation()` — the location
-    // is `Item._locData`, the grid slot the client saved with
-    // `RequestSaveInventoryOrder` (`writeByte`: its low byte).
+    // T1: 0xFF for a quest or equipped item, else the low byte of the grid slot
+    // the client saved.
     w.write_byte(if equipped || template.is_quest_item {
         0xFF
     } else {
@@ -166,9 +137,7 @@ pub(crate) fn write_item_row(
     w.write_byte(item.enchant_level);
     w.write_byte(item.custom_type2);
     w.write_i32(item.mana_left);
-    // `ItemInfo.getTime()`: `_time > 0 ? _time : _visualExpiration > 0 ?
-    // _visualExpiration : -9999`, so a timed restyle shows its seconds left
-    // where the item has none of its own left.
+    // Seconds left of the item, else of its timed restyle, else -9999.
     let now = commons::util::now_millis();
     let visual_left = if item.appearance.life_time > 0 {
         (item.appearance.life_time - now) / 1000
@@ -183,8 +152,8 @@ pub(crate) fn write_item_row(
     } else {
         -9999
     });
-    w.write_u8(u8::from(available)); // `isAvailable()`: 0 draws it red
-    w.write_i16(0); // security lock state: the client's `SecurityLock` (unsupported)
+    w.write_u8(u8::from(available));
+    w.write_i16(0);
     if augmented {
         w.write_i32(item.augment_option1);
         w.write_i32(item.augment_option2);
@@ -207,8 +176,7 @@ pub(crate) fn write_item_row(
     }
 }
 
-/// `writeItemEnsoulOptions`: each list is Java's non-null entries in slot
-/// order, so an empty slot is skipped rather than written as 0.
+/// Empty slots are skipped, not written as 0.
 pub(crate) fn write_ensoul_options(w: &mut PacketWriter, item: &ItemInstance) {
     let regular: Vec<i32> = item
         .ensoul_options
@@ -226,10 +194,6 @@ pub(crate) fn write_ensoul_options(w: &mut PacketWriter, item: &ItemInstance) {
     }
 }
 
-/// Every inventory item paired with its template, dropping ids with no
-/// template row. The four item-list packets (`ItemList`, `GMViewItemList`,
-/// `ExQuestItemList`, `PetItemList`) all start here and differ only in the
-/// quest-item filter they layer on top.
 pub(crate) fn templated_items<'a>(
     inventory: &'a data::model::inventory::Inventory,
     data: &'a GameData,
@@ -240,7 +204,6 @@ pub(crate) fn templated_items<'a>(
         .filter_map(|item| data.item_data.get(item.item_id).map(|t| (item, t)))
 }
 
-/// One [`write_item_row`] per entry of `inventory`, worn ones marked so.
 fn write_inventory_rows(
     w: &mut PacketWriter,
     entries: &[(&ItemInstance, &ItemTemplate)],
@@ -253,12 +216,8 @@ fn write_inventory_rows(
     }
 }
 
-// ---- plain packets ----
-
-/// `ItemList` (0x11), protocol 140: Java sends it twice, `send_type` 1 (the
-/// header: no items) and then 2 (the items). Quest items go in
-/// `ExQuestItemList` instead. `owner` is the inventory owner's
-/// [`OwnerRows`].
+/// Sent twice: `send_type` 1 is the header without items, 2 has the items.
+/// Quest items go in `ExQuestItemList`.
 #[must_use]
 pub fn item_list(
     inventory: &data::model::inventory::Inventory,
@@ -285,11 +244,8 @@ pub fn item_list(
     w.into_bytes()
 }
 
-/// `GMViewItemList` (0x9A) — a GM's view of a player's or pet's inventory.
-/// Protocol 140 sends it as `send_type` 1 (owner name and inventory limit) and
-/// 2 (the item count again); both carry the items, with no quest-item filter.
-/// `owner` is the owner's [`OwnerRows`] (a pet's bag passes none: Java's
-/// `isAvailable()` is true at the `PET` location, and `asPlayer()` is null).
+/// Sent as `send_type` 1 (owner name and limit) and 2 (count); both carry the
+/// items, quest items included.
 #[must_use]
 pub fn gm_view_item_list(
     send_type: u8,
@@ -313,22 +269,8 @@ pub fn gm_view_item_list(
     w.into_bytes()
 }
 
-/// `InventoryUpdate` (0x21) from [`ItemChange`](data::model::inventory::ItemChange)s — the one builder every
-/// inventory delta goes through. The change type is the variant (1 = added,
-/// 2 = modified, 3 = removed), decided where the mutation happened; Java picks
-/// the same way in `PlayerInventory.addItem`:
-///
-/// ```java
-/// if (item.isStackable() && (item.getCount() > count)) playerIU.addModifiedItem(item);
-/// else                                                 playerIU.addNewItem(item);
-/// ```
-///
-/// and the add/modify distinction is load-bearing — type 1 tells the client to
-/// create the inventory slot, type 2 only refreshes one it already has.
-/// `inventory` supplies the equipped flag (an arrow stack still on the
-/// paperdoll, an enchant landing on a worn piece); a `Removed` instance is by
-/// definition off the paperdoll, and the entry falls back to unequipped when
-/// the owner has no inventory at all. `owner` is the owner's [`OwnerRows`].
+/// The change type matters: 1 (added) creates the client's slot, 2 (modified)
+/// only refreshes an existing one.
 #[must_use]
 pub fn inventory_update_changes(
     data: &GameData,
@@ -339,11 +281,7 @@ pub fn inventory_update_changes(
     item_changes_packet(0x21, data, inventory, changes, owner)
 }
 
-/// `PetInventoryUpdate` (0xB4) — Java's `Pet.destroyItem` /
-/// `destroyItemByItemId` / `transferItem` tell the owner what changed in the
-/// pet's bag. The same `AbstractInventoryUpdate.writeItems` body as
-/// [`inventory_update_changes`]; `inventory` is the pet's, for the worn flag.
-/// Every row is available: Java's `isAvailable()` is true for a `PET` item.
+/// Pet items are always written as available.
 #[must_use]
 pub fn pet_inventory_update_changes(
     data: &GameData,
@@ -360,7 +298,6 @@ pub fn pet_inventory_update_changes(
     )
 }
 
-/// `AbstractInventoryUpdate.writeItems` behind `opcode`.
 fn item_changes_packet(
     opcode: u8,
     data: &GameData,
@@ -370,10 +307,8 @@ fn item_changes_packet(
 ) -> Vec<u8> {
     use data::model::inventory::ItemChange;
     let mut w = PacketWriter::new();
-    // A change whose template is missing is skipped, so count what is
-    // actually written. Java keys the entries by object id
-    // (`_items.put(objectId, …)`), so a second change of one item replaces
-    // the first rather than adding a row.
+    // Keyed by object id, so a second change of one item replaces the first. A
+    // change with no template is skipped: count what is actually written.
     let mut entries: Vec<(i16, &ItemInstance, &ItemTemplate)> = Vec::with_capacity(changes.len());
     for change in changes {
         let (kind, item) = match change {
@@ -390,7 +325,6 @@ fn item_changes_packet(
         }
     }
     w.write_u8(opcode);
-    // Protocol 140: `byte 0, int 0, int n` in place of the `short n`.
     w.write_u8(0);
     w.write_i32(0);
     w.write_i32(entries.len().to_i32());
@@ -403,10 +337,7 @@ fn item_changes_packet(
     w.into_bytes()
 }
 
-/// `SkillList` (0x5F), one entry per known skill (Java `Player.sendSkillList`
-/// via `SkillList.addSkill`): passive flag, level, sub-level, id, reuse-delay
-/// group (`Skill.reuseDelayGroup`, -1 when ungrouped), disabled (a clan
-/// skill while the clan's reputation is negative), enchantable; toggles last.
+/// Reuse group is -1 when ungrouped; toggles go last.
 #[must_use]
 pub fn skill_list(
     skills: &data::model::components::skills::SkillBook,
@@ -426,23 +357,17 @@ pub fn skill_list(
     ))
 }
 
-/// One row of `Player.getSkillList()` as the skill packets write it
-/// (`SkillList`, `GMViewSkillInfo`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SkillListRow {
     pub id: i32,
     pub level: i32,
-    /// The enchant sub-level, or an item grant's `subLevel`.
     pub sub_level: i32,
     pub passive: bool,
     pub reuse_delay_group: i32,
-    /// A clan skill while the clan's reputation is below 0.
     pub disabled: bool,
-    /// `skill.isEnchantable()`: the skill has an enchant route.
     pub enchantable: bool,
 }
 
-/// `Player.getSkillList()`: the rows of [`skill_list`], in its order.
 #[must_use]
 pub fn skill_list_rows(
     skills: &data::model::components::skills::SkillBook,
@@ -452,10 +377,8 @@ pub fn skill_list_rows(
     clan_reputation_negative: bool,
     data: &GameData,
 ) -> Vec<SkillListRow> {
-    // Java `sendSkillList` writes the player's own skills *and* everything it
-    // added transiently with `addSkill(…, false)` — clan skills and the augment
-    // options' active skills — in one list. Merge so an id present in more than
-    // one source isn't double-written; the player's own level wins.
+    // A skill id from several sources is written once; the player's own level
+    // wins.
     let mut merged: rustc_hash::FxHashMap<i32, i32> = skills.0.clone();
     for (&id, &lvl) in &clan_skills.0 {
         merged.entry(id).or_insert(lvl);
@@ -463,9 +386,6 @@ pub fn skill_list_rows(
     for (&id, &lvl) in &option_skills.0 {
         merged.entry(id).or_insert(lvl);
     }
-    // `Player.getSkillList`: a `blockActionUseSkill` skill, an alchemy skill
-    // (`ExAlchemySkillList` shows those), or one with `displayInList` false,
-    // stays off the list.
     merged.retain(|&id, &mut lvl| {
         !data.skill_trees.is_alchemy_skill(id, lvl)
             && data
@@ -473,9 +393,8 @@ pub fn skill_list_rows(
                 .get(id, lvl)
                 .is_none_or(|s| !s.block_action_use_skill && s.display_in_list)
     });
-    // `_skills.sort(comparing(isToggle))`: toggles go last. Java's sort is
-    // stable over `getAllSkills()`'s hash order; the id breaks ties here so the
-    // list does not change order from one send to the next.
+    // The id breaks ties so that the order does not change from one send to the
+    // next.
     let mut entries: Vec<(i32, i32)> = merged.into_iter().collect();
     entries.sort_by_key(|&(id, lvl)| {
         let toggle = data
@@ -487,9 +406,8 @@ pub fn skill_list_rows(
     entries
         .into_iter()
         .map(|(skill_id, level)| {
-            // The enchant sub-level (1001–3020) — how the client shows the
-            // +N — or, for an item grant the book does not hold, the item
-            // line's `subLevel` (a talisman's variant).
+            // The enchant sub-level (1001-3020), by which the client shows +N,
+            // else an item grant's `subLevel`.
             let sub = enchants.0.get(&skill_id).copied().unwrap_or_else(|| {
                 if skills.0.contains_key(&skill_id) || clan_skills.0.contains_key(&skill_id) {
                     0
@@ -514,7 +432,6 @@ pub fn skill_list_rows(
         .collect()
 }
 
-/// `SkillList` (0x5F) from [`skill_list_rows`].
 #[must_use]
 pub fn skill_list_from_rows(rows: &[SkillListRow]) -> Vec<u8> {
     let mut w = 0x5F_u8.writer();
@@ -528,45 +445,33 @@ pub fn skill_list_from_rows(rows: &[SkillListRow]) -> Vec<u8> {
         w.write_u8(u8::from(row.disabled));
         w.write_u8(u8::from(row.enchantable));
     }
-    // `_lastLearnedSkillId`: 0 unless `sendSkillList(id)` set it (the learn
-    // path patches this int).
+    // 0 here; the learn path patches this int.
     w.write_i32(0);
     w.into_bytes()
 }
 
-/// `OnEventTrigger` (0xCF) — toggle a client-side emitter (bridges, castle
-/// gates FX, …). `//event_trigger`'s payload.
 #[must_use]
 pub fn event_trigger(emitter_id: i32, enabled: bool) -> Vec<u8> {
     0xCF_u8.packet(&[I32(emitter_id), U8(u8::from(enabled))])
 }
 
-/// `ExChangeNpcState` (0xFE 0xBF) — an NPC's display-effect state
-/// (`//set_displayeffect`).
 #[must_use]
 pub fn ex_change_npc_state(object_id: i32, state: i32) -> Vec<u8> {
     0xBF_i16.ints(&[object_id, state])
 }
 
-/// `ExStartScenePlayer` (0xFE 0x9A) — play a client cinematic
-/// (`//playmovie`; `game_loop::admin::effects` holds the `MovieHolder`
-/// bookkeeping — the `InMovie` state, the end notice and the escape vote).
 #[must_use]
 pub fn ex_start_scene_player(movie_id: i32) -> Vec<u8> {
     0x9A_i16.ints(&[movie_id])
 }
 
-/// `ExStopScenePlayer` (0xFE 0xE7) — end the cinematic `movie_id` early
-/// (Java `Player.stopMovie`, reached from the escape vote).
 #[must_use]
 pub fn ex_stop_scene_player(movie_id: i32) -> Vec<u8> {
     0xE7_i16.ints(&[movie_id])
 }
 
-/// `ExEnchantSkillInfo` (0xFE 0x2A) — the routes a skill can enchant into
-/// (`PLAN_G19_SKILL_ENCHANT.md`). Java's per-route entry math ported verbatim,
-/// including the `min(subLevel + 1, route + MAX_ENCHANT − 1)` clamp against
-/// the cost-table size (30) rather than the route's real 20-step span.
+/// The clamp on the sub-level uses the cost table's size (30), not the route's
+/// 20-step span.
 #[must_use]
 pub fn ex_enchant_skill_info(
     skill_id: i32,
@@ -601,9 +506,7 @@ pub fn ex_enchant_skill_info(
     w.into_bytes()
 }
 
-/// `ExEnchantSkillInfoDetail` (0xFE 0x5F) — one step's SP/chance/item cost.
-/// `cost` is `(sp, chance, items)` off the step's `EnchantSkillGroups` row;
-/// Java writes the four header fields alone when the row does not exist.
+/// Only the four header fields are written when the cost row does not exist.
 #[must_use]
 pub fn ex_enchant_skill_info_detail(
     enchant_type: i32,
@@ -625,29 +528,20 @@ pub fn ex_enchant_skill_info_detail(
     w.into_bytes()
 }
 
-/// `ExEnchantSkillResult` (0xFE 0xA8).
 #[must_use]
 pub fn ex_enchant_skill_result(success: bool) -> Vec<u8> {
     0xA8_i16.ints(&[i32::from(success)])
 }
 
-/// `AcquireSkillList` (0x90, protocol 140) — `getAvailableSkills` followed by
-/// `getNextAvailableSkills`, or nothing while transformed. Per entry: int
-/// level, the dual-class level, whether the skill is new to the player, the
-/// required items, and the `<removeSkill>` entries the player knows.
-///
-/// Java's set order is unspecified; this keeps the tree's. An Ertheia counts
-/// as awakened only on the dual class. The `isSubclassLocked` skip has
-/// nothing to guard: a class switch finishes within one tick.
+/// Empty while transformed. An Ertheia counts as awakened only on the dual
+/// class.
 #[must_use]
 pub fn acquire_skill_list(
     p: &Player,
     skills: &data::model::components::skills::SkillBook,
-    // `hasReplacedSkill`: an original a `ReplaceSkillBySkill` swapped out is
-    // not offered again.
+    // A skill swapped out by `ReplaceSkillBySkill` is not offered again.
     replaced: Option<&data::model::components::skills::ReplacedSkills>,
     data: &GameData,
-    // `Config.PLAYER_MAXIMUM_LEVEL` (already `+ 1`).
     max_player_level: i32,
 ) -> Vec<u8> {
     let learner = data::skill_tree::Learner {
@@ -676,17 +570,13 @@ pub fn acquire_skill_list(
         w.write_i64(s.level_up_sp);
         w.write_byte(s.get_level);
         w.write_byte(s.get_dual_class_level);
-        w.write_u8(u8::from(!skills.0.contains_key(&s.skill_id))); // new skill
-        // `getRequiredItems()` — the books the client lists beside the skill.
-        // Java writes them unconditionally here (unlike `AcquireSkillInfo`, which
-        // drops Divine Inspiration's when `DivineInspirationSpBookNeeded` is
-        // off), so they go out verbatim even on a dist that waives the cost.
+        w.write_u8(u8::from(!skills.0.contains_key(&s.skill_id)));
+        // Required books are listed even when the config waives them.
         w.write_u8(s.required_items.len().to_u8());
         for &(item_id, count) in &s.required_items {
             w.write_i32(item_id);
             w.write_i64(count);
         }
-        // The `<removeSkill>` entries the player knows, with their level.
         let removed: Vec<(i32, i32)> = s
             .remove_skills
             .iter()
@@ -701,10 +591,6 @@ pub fn acquire_skill_list(
     w.into_bytes()
 }
 
-/// `EtcStatusUpdate` (0xF9). Death-penalty is still 0 (not modeled);
-/// `charges` (G19, `Player.charges` — the Force resource), `souls`
-/// (`Player.souls`), the weight penalty (`refresh_weight_penalty`) and the weapon/armor grade-penalty
-/// bytes (`refresh_expertise_penalty`) all carry real state.
 #[must_use]
 pub fn etc_status_update(
     charges: i32,
@@ -716,30 +602,26 @@ pub fn etc_status_update(
 ) -> Vec<u8> {
     0xF9_u8.packet(&[
         Byte(charges),
-        I32(weight_penalty),        // 0-4, drives the overweight icon
-        Byte(weapon_grade_penalty), // weapon grade penalty [1-4]
-        Byte(armor_grade_penalty),  // armor grade penalty [1-4]
-        U8(0),                      // death penalty
+        I32(weight_penalty),
+        Byte(weapon_grade_penalty),
+        Byte(armor_grade_penalty),
+        U8(0),
         Byte(souls),
-        // Mask (Java `EtcStatusUpdate._mask`): bit 0x01 = message-refusal / silence
-        // / chat-ban, 0x02 = danger area, 0x04 = charm of courage.
+        // Mask: 0x01 message refusal, silence or chat ban; 0x02 danger area;
+        // 0x04 charm of courage.
         U8(mask),
     ])
 }
 
-/// `QuestList` (0x86): every STARTED quest as `(id, condBitSet)` plus the
-/// 128-byte one-time mask of COMPLETED quests (Java packs `id % 10000` into
-/// it, skipping the 256..10255 and >11023 id ranges that don't fit the
-/// client's table). `id_of` is the quest registry's name → id lookup.
+/// The one-time mask holds `id % 10000`; ids 256..10255 and above 11023 do not
+/// fit the client's table.
 pub fn quest_list(
     quests: &data::model::components::social::Quests,
     id_of: impl Fn(&str) -> Option<i32>,
 ) -> Vec<u8> {
     let mut active: Vec<(i32, i32)> = Vec::new();
     let mut one_time_mask = [0u8; 128];
-    // `getAllQuestStates()` walks a `ConcurrentSkipListMap` keyed by
-    // `String.CASE_INSENSITIVE_ORDER`: the started quests go out in that
-    // name order (the quest names are ASCII).
+    // Started quests go out in case-insensitive name order.
     let mut states: Vec<_> = quests.0.iter().collect();
     states.sort_by(|(a, _), (b, _)| {
         a.bytes()
@@ -769,14 +651,9 @@ pub fn quest_list(
     w.into_bytes()
 }
 
-/// `AbnormalStatusUpdate` (0x85): one entry per active buff (Java
-/// `BuffInfo` list) — display id/level/sub-level, `AbnormalType` client id,
-/// remaining seconds. `now_tick` is `world.tick` (10 ticks/s) so the
-/// remaining time can be derived from each buff's `expires_at_tick`.
-///
-/// Not Java's: while a cancel keeps some of the buffs `suppressed`, they
-/// follow as a second list of the same shape, whose time is the seconds until
-/// the buff works again. A client that does not know it stops reading before.
+/// While a cancel keeps buffs `suppressed`, they follow as a second list of the
+/// same shape whose time is the seconds until they work again. `now_tick` is
+/// `world.tick` (10 per second).
 #[must_use]
 pub fn abnormal_status_update(
     buffs: &data::model::components::skills::Buffs,
@@ -784,21 +661,10 @@ pub fn abnormal_status_update(
     now_tick: u64,
 ) -> Vec<u8> {
     let mut w = 0x85_u8.writer();
-    // Passive stand-ins (grade penalties) drive stats but never show as an
-    // abnormal icon — Java adds them via `addSkill`, not the effect list.
-    // `displayed` is Java's `isDisplayedForEffected()` gate on the same loop:
-    // a self-continuous skill's debuff is felt but never shown. A healing
-    // potion goes to the short-buff slot instead (`AbnormalStatusUpdate.addSkill`).
     let shown = buffs.0.iter().filter(|b| b.on_buff_bar());
     w.write_i16(shown.clone().count().to_i16());
     for buff in shown {
-        // Permanent (toggle / 0-`abnormalTime`) buffs carry a `u64::MAX`
-        // sentinel expiry → Java's `-1` "infinite" duration.
-        // The same entry `PartySpelled` writes: display id/level, sub-level,
-        // the abnormal type as an int and `writeOptionalInt(time)` — so a
-        // buff over 32 767 s keeps its real duration instead of wrapping.
-        // `skill.getSubLevel()`, and `isAura() || isToggle() ? -1 : getTime()`
-        // (a toggle already reads -1: it lands permanent).
+        // A permanent buff (`u64::MAX` expiry) is sent as -1 seconds.
         write_spelled_buff(&mut w, buff, now_tick, buff.sub_level, buff.aura);
     }
     let held = suppressed.iter().filter(|s| s.buff.on_buff_bar());
@@ -815,13 +681,8 @@ pub fn abnormal_status_update(
     w.into_bytes()
 }
 
-/// `ExAbnormalStatusUpdateFromTarget` (0xFE:0xE6): the buff/debuff row shown in
-/// the *target window* — sent to every player who has `object_id` selected when
-/// its effects change (Java `EffectList.updateEffectIcons` → the status
-/// listeners). Java takes every in-use entry of `getEffects()` (the active
-/// list — passives live apart) except toggles: unlike the self bar there is
-/// no `isDisplayedForEffected` gate. A permanent entry reads `-1` seconds
-/// (`getTime()`), and the effector id feeds the "cast by" tooltip.
+/// Unlike the own buff bar, this lists every active effect except toggles; a
+/// permanent one reads -1 seconds.
 #[must_use]
 pub fn ex_abnormal_status_update_from_target(
     object_id: i32,
@@ -845,29 +706,23 @@ pub fn ex_abnormal_status_update_from_target(
         .collect();
     w.write_i16(shown.len().to_i16());
     for buff in shown {
-        w.write_i32(buff.skill_id); // displayId
-        w.write_short(buff.skill_level); // displayLevel
-        w.write_short(buff.sub_level); // subLevel
-        w.write_short(buff.abnormal_type_client_id); // abnormalType (short here)
-        // `writeOptionalInt(skill.isAura() ? -1 : info.getTime())`.
+        w.write_i32(buff.skill_id);
+        w.write_short(buff.skill_level);
+        w.write_short(buff.sub_level);
+        w.write_short(buff.abnormal_type_client_id);
         let time = if buff.aura {
             -1
         } else {
             buff.remaining_secs(now_tick)
         };
         write_optional_int(&mut w, time);
-        w.write_i32(buff.effector_oid); // effectorObjectId
+        w.write_i32(buff.effector_oid);
     }
     w.into_bytes()
 }
 
-/// One `BuffInfo` row of `AbnormalStatusUpdate`, `ExOlympiadSpelledInfo` and
-/// `PartySpelled`: display id, display level, sub-level, the `AbnormalType`
-/// client id and `writeOptionalInt(time)`.
-///
-/// `sub_level` is what the row writes there (`AbnormalStatusUpdate` the
-/// skill's, the other two 0); `aura_untimed` turns an aura's time into -1
-/// (`PartySpelled` alone does not).
+/// `sub_level` is the skill's in `AbnormalStatusUpdate` and 0 in the other two
+/// packets; `aura_untimed` sends an aura's time as -1 (not for `PartySpelled`).
 pub(crate) fn write_spelled_buff(
     w: &mut PacketWriter,
     buff: &data::model::skill::active_buff::ActiveBuff,
@@ -887,8 +742,8 @@ pub(crate) fn write_spelled_buff(
     write_optional_int(w, time);
 }
 
-/// Java `ServerPacket.writeOptionalInt`: a value below `Short.MAX_VALUE` is one
-/// short; otherwise a `Short.MAX_VALUE` marker short followed by the full int.
+/// A value below `i16::MAX` is one short; otherwise an `i16::MAX` marker and
+/// then the full int.
 pub(crate) fn write_optional_int(w: &mut PacketWriter, value: i32) {
     if value >= i32::from(i16::MAX) {
         w.write_i16(i16::MAX);
@@ -898,59 +753,42 @@ pub(crate) fn write_optional_int(w: &mut PacketWriter, value: i32) {
     }
 }
 
-/// `MoveToLocation` (0x2F): destination == current position (Java sends this on
-/// enter so the client fixes the character's position).
+/// Destination equals the current position: sent on enter so that the client
+/// fixes the character's position.
 #[must_use]
 pub fn move_to_location(object_id: i32, pos: &data::model::components::space::Position) -> Vec<u8> {
     let here = (pos.x, pos.y, pos.z);
     crate::server_packets::move_to_location(object_id, here, here)
 }
 
-/// `SystemMessage` (0x62) with no parameters (e.g. the welcome message id 34).
 #[must_use]
 pub fn system_message(message_id: i16) -> Vec<u8> {
-    0x62_u8.packet(&[
-        I16(message_id),
-        U8(0), // parameter count
-    ])
+    0x62_u8.packet(&[I16(message_id), U8(0)])
 }
 
-/// System message id `WELCOME_TO_THE_WORLD_OF_LINEAGE_II`.
 pub const SM_WELCOME: i16 = 34;
 
-// ---- extended packets ----
-
-/// `ExVitalityEffectInfo` (0x118) — the vitality gauge's tooltip block, sent
-/// on enter-world when `EnableVitality`.
-///
-/// `bonus` is Java's `(int) player.getStat().getVitalityExpBonus() * 100` —
-/// the cast binds tighter than the multiply, so the *truncated* multiplier is
-/// what gets scaled (×2.0 → 200; a hypothetical ×2.5 would also send 200, not
-/// 250). Faithful to Java, quirk included.
+/// The multiplier is truncated before it is scaled by 100, so x2.5 sends 200.
 #[must_use]
 pub fn ex_vitality_effect_info(p: &Player, bonus: f64, items_used: i32, max_items: i32) -> Vec<u8> {
     0x118_i16.packet(&[
         I32(p.vitality_points),
         I32(bonus.to_i32().saturating_mul(100)),
-        I16(0), // vitality additional bonus in % (Java hard-codes 0)
+        I16(0),
         Short((max_items - items_used).max(0)),
         Short(max_items),
     ])
 }
 
-/// `ExVitalityPointInfo` (0xA1) — the running pool, pushed whenever it moves
-/// (`PlayerStat.setVitalityPoints`).
 #[must_use]
 pub fn ex_vitality_point_info(points: i32) -> Vec<u8> {
     0xA1_i16.ints(&[points])
 }
 
-/// `ExGetBookMarkInfoPacket` (0x85) — the My Teleports window: the slot
-/// count, then every saved location in id order.
 #[must_use]
 pub fn ex_get_bookmark_info(player: &data::model::Player) -> Vec<u8> {
     let mut w = 0x85_i16.writer();
-    w.write_i32(0); // dummy
+    w.write_i32(0);
     w.write_i32(player.bookmark_slot);
     w.write_i32(player.bookmarks.len().to_i32());
     for b in player.bookmarks.values() {
@@ -965,8 +803,6 @@ pub fn ex_get_bookmark_info(player: &data::model::Player) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `AbstractItemPacket.writeInventoryBlock`: the transformation's item block,
-/// or an empty count.
 fn write_inventory_block(w: &mut PacketWriter, inventory: &data::model::inventory::Inventory) {
     match inventory.block() {
         Some((mode, ids)) => {
@@ -980,9 +816,6 @@ fn write_inventory_block(w: &mut PacketWriter, inventory: &data::model::inventor
     }
 }
 
-/// `ExQuestItemList` (0xC7) — the quest-inventory tab, the `is_quest_item`
-/// complement of `item_list`. Sent as `send_type` 1 then 2 like `ItemList`,
-/// but both carry the items.
 #[must_use]
 pub fn ex_quest_item_list(
     inventory: &data::model::inventory::Inventory,
@@ -1008,8 +841,6 @@ pub fn ex_quest_item_list(
     w.into_bytes()
 }
 
-/// The four packets of `Player.sendItemList` and the enter-world burst:
-/// `ItemList` 1 and 2, then `ExQuestItemList` 1 and 2.
 #[must_use]
 pub fn item_lists(
     inventory: &data::model::inventory::Inventory,
@@ -1024,10 +855,6 @@ pub fn item_lists(
     ]
 }
 
-/// `ExRpItemLink` (0x6D) — the answer to `RequestExRqItemLink`: the item row
-/// behind a shift-clicked chat link, so the client can pop its description
-/// window. Java's `ExRpItemLink` is an `AbstractItemPacket` whose entire body
-/// is one `writeItem`; `owner` is the owner's [`OwnerRows`].
 #[must_use]
 pub fn ex_rp_item_link(
     item: &ItemInstance,
@@ -1040,33 +867,22 @@ pub fn ex_rp_item_link(
     w.into_bytes()
 }
 
-/// `ExBasicActionList` (0x60) — the default action-bar ids from `ActionData`.
-/// Java's `ExBasicActionList.STATIC_PACKET`, which is also what a player gets
-/// back when a transform ends.
 #[must_use]
 pub fn ex_basic_action_list(data: &GameData) -> Vec<u8> {
     ex_basic_action_list_ids(data.action_data.action_ids())
 }
 
-/// `ExBasicActionList` (0x60) over an explicit id list — a transform's
-/// `<actions>` block, sent by Java's `Transform.onTransform` in place of the
-/// default bar so the client offers only what that form can do.
 #[must_use]
 pub fn ex_basic_action_list_ids(ids: &[i32]) -> Vec<u8> {
     0x60_i16.rows(ids, |&id| [I32(id)])
 }
 
-/// `SubclassInfoType.NO_CHANGES`.
 pub const SUBJOB_NO_CHANGES: u8 = 0;
-/// `SubclassInfoType.NEW_SLOT_USED`.
 pub const SUBJOB_NEW_SLOT_USED: u8 = 1;
-/// `SubclassInfoType.CLASS_CHANGED`.
 pub const SUBJOB_CLASS_CHANGED: u8 = 2;
 
-/// `ExSubjobInfo` (0xEA) with its `SubclassInfoType`.
 #[must_use]
 pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
-    // `SubclassType`: 0 = BASECLASS, 1 = DUALCLASS, 2 = SUBCLASS.
     const TYPE_BASECLASS: u8 = 0;
     const TYPE_DUALCLASS: u8 = 1;
     const TYPE_SUBCLASS: u8 = 2;
@@ -1075,15 +891,10 @@ pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
     w.write_i32(p.class_id);
     w.write_i32(p.race);
 
-    // Java `_subs.add(0, new SubInfo(player))` puts the **base class** first,
-    // then one row per subclass — so the count is never 0, even for a
-    // character that has never subclassed. It was hard-coded to 0 here, which
-    // predates G17 landing subclasses; the client's class list stayed empty.
+    // The base class is the first row, so the count is never 0.
     w.write_i32(1 + p.subclasses.len().to_i32());
-    w.write_i32(0); // index 0 — the base class
+    w.write_i32(0);
     w.write_i32(p.base_class_id);
-    // `getStat().getBaseLevel()`: the live level while the base class is the
-    // active one; the banked slots' levels the same way.
     w.write_i32(if p.is_subclass_active() {
         p.base_level
     } else {
@@ -1103,10 +914,6 @@ pub fn ex_subjob_info(p: &Player, info_type: u8) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExUserInfoInvenWeight` (0x166) — the client's weight bar: carried over
-/// limit. `max_load` comes from `weight::max_load`; it used to be a hard-coded
-/// 80000, so the bar was drawn against the wrong denominator for every
-/// character regardless of CON.
 #[must_use]
 pub fn ex_user_info_inven_weight(
     object_id: i32,
@@ -1122,19 +929,6 @@ pub fn ex_user_info_inven_weight(
     w.into_bytes()
 }
 
-/// `ExStorageMaxCount` (0x2F) — the capacity figures the client's inventory
-/// window reports as "X out of Y available"; without this packet the client
-/// never learns a max and shows 0. Every limit is Java's getter: the config
-/// base plus the stat bonus alone (`getValue(stat, 0)`), so the `EnlargeSlot`
-/// passives (Expand Inventory/Warehouse/Trade/Common/Dwarven Craft) show.
-/// The numbers reported here are enforced at their use sites: the warehouse
-/// deposit's over-limit reject (`warehouse::handle_deposit`) and both
-/// private-store slot caps (`private_store::sell::handle_set_list`/
-/// `handle_set_list_buy`).
-///
-/// The field order is Salvation's: `_inventoryExtraSlots` before
-/// `_inventoryQuestItems`. An earlier chronicle's client read them the other
-/// way round, and this writer had kept that swap.
 #[must_use]
 pub fn ex_storage_max_count(
     race: i32,
@@ -1144,23 +938,17 @@ pub fn ex_storage_max_count(
 ) -> Vec<u8> {
     use data::model::stats::Stat;
     let is_dwarf = race == data::enums::Race::Dwarf as i32;
-    // `(int) getStat().getValue(stat, 0)`: the bonus alone, which every Java
-    // limit getter adds to its config base.
     let bonus = |stat: Stat| data::model::stat_finalize::finalize(mods, stat, 0.0).to_i32();
     let mut w = 0x2F_i16.writer();
-    // `getInventoryLimit()`.
     w.write_i32(cfg.inventory_limit_for(race, is_gm) + bonus(Stat::InventoryNormal));
-    // `getWareHouseLimit()`.
     let warehouse = if is_dwarf {
         cfg.warehouse_slots_dwarf
     } else {
         cfg.warehouse_slots_no_dwarf
     };
     w.write_i32(warehouse + bonus(Stat::StoragePrivate));
-    w.write_i32(cfg.freight_slots); // `ALT_FREIGHT_SLOTS`
-    w.write_i32(cfg.warehouse_slots_clan); // `WAREHOUSE_SLOTS_CLAN`
-    // `getPrivateSellStoreLimit()` / `getPrivateBuyStoreLimit()`: the config
-    // slots plus the stat's own value.
+    w.write_i32(cfg.freight_slots);
+    w.write_i32(cfg.warehouse_slots_clan);
     let (sell, buy) = if is_dwarf {
         (
             cfg.max_pvtstore_sell_slots_dwarf,
@@ -1174,19 +962,16 @@ pub fn ex_storage_max_count(
     };
     w.write_i32(sell + bonus(Stat::TradeSell));
     w.write_i32(buy + bonus(Stat::TradeBuy));
-    w.write_i32(cfg.dwarf_recipe_limit + bonus(Stat::RecipeDwarven)); // dwarf recipe book
-    w.write_i32(cfg.common_recipe_limit + bonus(Stat::RecipeCommon)); // common recipe book
-    // `_inventoryExtraSlots` then `_inventoryQuestItems`, in that order (they
-    // were swapped here, so the client read the quest tab's capacity as the
-    // extra-slot count and the other way round).
+    w.write_i32(cfg.dwarf_recipe_limit + bonus(Stat::RecipeDwarven));
+    w.write_i32(cfg.common_recipe_limit + bonus(Stat::RecipeCommon));
+    // Extra inventory slots come before the quest tab capacity.
     w.write_i32(bonus(Stat::InventoryNormal));
-    w.write_i32(cfg.inventory_max_quest_items); // quest-items tab capacity
+    w.write_i32(cfg.inventory_max_quest_items);
     w.write_i32(40);
     w.write_i32(40);
     w.into_bytes()
 }
 
-/// `ExAdenaInvenCount` (0x13E).
 #[must_use]
 pub fn ex_adena_inven_count(inventory: &data::model::inventory::Inventory) -> Vec<u8> {
     0x13E_i16.packet(&[
@@ -1195,10 +980,6 @@ pub fn ex_adena_inven_count(inventory: &data::model::inventory::Inventory) -> Ve
     ])
 }
 
-/// `ExUserInfoEquipSlot` (0x156) — masked `InventorySlot` components, values
-/// read from the real paperdoll. `only` is the paperdoll index of the one
-/// slot to send (Java's `addAll=false` plus `addComponentType`); `None` sends
-/// all 33.
 #[must_use]
 pub fn ex_user_info_equip_slot(
     object_id: i32,
@@ -1218,8 +999,8 @@ pub fn ex_user_info_equip_slot(
     );
     w.write_bytes(&masks);
     for slot in InventorySlot::VALUES {
-        // Match Java `writeImpl`: only write a block for slots set in the mask,
-        // so the body always follows the mask (no desync if the mask goes partial).
+        // A block is written only for a slot set in the mask, so that the body
+        // always follows the mask.
         if !masks::contains_mask(&masks, slot.mask()) {
             continue;
         }
@@ -1228,7 +1009,7 @@ pub fn ex_user_info_equip_slot(
         let object_id_val = inventory.paperdoll_object_id(pd);
         let item_id = inventory.paperdoll_item_id(pd);
         let visual_id = appearance.visual_id(&inventory.paperdoll_appearance(pd), race);
-        w.write_i16(22); // block length: 10 + 4 * 3
+        w.write_i16(22);
         w.write_i32(object_id_val);
         w.write_i32(item_id);
         w.write_i32(augment.map_or(0, |(opt1, _)| opt1));
@@ -1247,18 +1028,8 @@ mod tests {
     use data::model::inventory::Inventory;
     use data::model::inventory::ItemAppearance;
 
-    // ---- Java ground-truth golden (jewelry-in-inventory differential) ----
-    //
-    // Transcribed from Salvation's `network/enums/InventorySlot.java` (wire
-    // order and backing slot) and `Inventory.PAPERDOLL_*` (slot indices), with
-    // the mask laid out as `AbstractMaskPacket.addComponentType` sets it. If
-    // any assertion here fails, the Rust port diverged from the Java client
-    // wire format for equipped items (the reported jewelry display bug).
-
-    /// The `ExUserInfoEquipSlot` mask when every one of the 38 components is set.
     const JAVA_MASK_ALL_SLOTS: [u8; 5] = [0xff, 0xff, 0xff, 0xff, 0xfc];
 
-    /// `(InventorySlot name, mask bit, backing paperdoll index)` in wire order.
     const JAVA_SLOTS: [(&str, usize, usize); 38] = [
         ("UNDER", 0, 0),
         ("REAR", 1, 8),
@@ -1300,8 +1071,6 @@ mod tests {
         ("BROOCH_JEWEL6", 37, 36),
     ];
 
-    /// `(object_id, item_id)` block each component reports when paperdoll slot
-    /// `i` holds `(1000 + i, 2000 + i)`. RHAND and LRHAND repeat paperdoll 5.
     const JAVA_EQUIP_BLOCKS: [(i32, i32); 38] = [
         (1000, 2000),
         (1008, 2008),
@@ -1371,8 +1140,6 @@ mod tests {
 
     #[test]
     fn inventory_slot_order_matches_java() {
-        // Wire order, mask bit (= ordinal), and backing paperdoll index must all
-        // line up with the Java enum, or jewelry lands in the wrong slot.
         assert_eq!(InventorySlot::VALUES.len(), JAVA_SLOTS.len());
         for (slot, &(name, bit, paperdoll)) in InventorySlot::VALUES.iter().zip(JAVA_SLOTS.iter()) {
             assert_eq!(slot.mask(), bit, "{name}: mask bit");
@@ -1395,8 +1162,6 @@ mod tests {
 
     #[test]
     fn ex_user_info_equip_slot_matches_java_golden() {
-        // Fill every paperdoll slot with (1000+i, 2000+i) and byte-compare the
-        // produced ExUserInfoEquipSlot against the Java dump.
         let rows: Vec<_> = (0..data::model::inventory::PAPERDOLL_TOTAL_SLOTS.to_i32())
             .map(|i| paperdoll_row(i, 1000 + i, 2000 + i))
             .collect();
@@ -1410,7 +1175,6 @@ mod tests {
             38,
             "component count"
         );
-        // Mask bytes.
         assert_eq!(&bytes[9..14], &JAVA_MASK_ALL_SLOTS, "mask bytes");
 
         // 38 blocks of 22 bytes: len(2) + obj(4) + item(4) + aug1(4) + aug2(4) + visual(4).
@@ -1431,9 +1195,6 @@ mod tests {
         assert_eq!(offset, bytes.len(), "no trailing bytes");
     }
 
-    /// `AbstractItemPacket.writeItem` writes the item's `type2` and
-    /// `getBodyPart()`, by which the inventory window places it. The numbers are
-    /// Java's `ItemTemplate.TYPE2_*` and `ItemData.SLOTS`.
     #[test]
     fn an_item_row_carries_the_type2_and_body_part_of_its_kind() {
         use std::fmt::Write as _;

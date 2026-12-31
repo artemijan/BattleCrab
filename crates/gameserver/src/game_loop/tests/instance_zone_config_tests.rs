@@ -1,10 +1,3 @@
-//! `General.ini`'s instance and zone keys — `PeaceZoneMode`, `JailIsPvp`,
-//! `EjectDeadPlayerTime`, `RestorePlayerInstance`.
-//!
-//! `DefaultFinishTime` has no test because it has no consumer: Java's only
-//! no-arg `finishInstance()` caller is `AbstractInstance`'s protected helper,
-//! which **no script on this dist calls**. Recorded on the config field.
-
 use super::*;
 use crate::game_loop::space::instances;
 use data::instance_data::{ExitType, InstanceTemplate};
@@ -12,8 +5,6 @@ use data::zone_data::ZoneKind;
 
 const TEST_TEMPLATE: i32 = 920;
 
-/// A minimal instance template: no spawns, no doors, no conditions, no end,
-/// ORIGIN exit.
 pub(super) fn instance_template(id: i32) -> InstanceTemplate {
     InstanceTemplate {
         name: Some("Config Test".into()),
@@ -39,16 +30,9 @@ fn instance_world() -> (
     (world, tx, db_rx, link)
 }
 
-/// `PeaceZoneMode` is three modes, not a flag, and only mode 0 is the dist's:
-/// mode **2** switches peace zones off for everyone, mode **1** exempts a
-/// siege participant and nobody else.
-///
-/// Mode 1 reads `getSiegeState() != 0`, which is **not** `isInSiege()`: Java
-/// sets it for any registered clan member for the whole siege, wherever they
-/// stand. Using the zone-scoped predicate instead would exempt nobody in a
-/// town — which is the only place the mode is interesting. A player of no
-/// clan, or one whose siege has not begun, keeps the peace flag, or the mode
-/// would just be mode 2 with extra steps.
+/// `PeaceZoneMode` 1 exempts siege participants, meaning any registered clan
+/// member for the whole siege wherever they stand; 2 turns peace zones off for
+/// all.
 #[test]
 fn peace_zone_mode_says_whom_a_peace_zone_protects() {
     const CLAN: i32 = 500;
@@ -70,8 +54,6 @@ fn peace_zone_mode_says_whom_a_peace_zone_protects() {
         siege.in_progress = in_progress;
         world.sieges.insert(1, siege);
 
-        // The mask says it is a peace zone: the fixture has no zone geometry,
-        // so the config branch is what is under test, not the lookup.
         let masked = crate::game_loop::space::zones::apply_zone_config(
             &world,
             100,
@@ -86,9 +68,6 @@ fn peace_zone_mode_says_whom_a_peace_zone_protects() {
     }
 }
 
-/// `JailIsPvp` (**False** here) turns the GM prison into a combat zone. The
-/// jail is geometry-queried rather than masked, so the key adds the PVP bit
-/// rather than flipping one the lookup already produced.
 #[test]
 fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
     let (mut world, ..) = test_world();
@@ -106,7 +85,6 @@ fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
         );
     }
 
-    // …and never outside it.
     world.cfg.general.jail_is_pvp = true;
     let masked = crate::game_loop::space::zones::apply_zone_config(&world, 100, (0, 0, 0), 0);
     assert_eq!(
@@ -116,13 +94,8 @@ fn jail_is_pvp_adds_the_pvp_flag_only_when_set() {
     );
 }
 
-/// `EjectDeadPlayerTime` (**1** minute) — a corpse in an instance is expelled
-/// unless it is resurrected first.
-///
-/// The cancellation mechanism is the point: Java never cancels the task, it
-/// schedules one that re-reads `isDead()` when it fires. So a resurrection, a
-/// manual exit, or a logout all "cancel" it without anything cancelling
-/// anything.
+/// The eject task is never cancelled: it checks that the player is still dead
+/// when it fires.
 #[test]
 fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
     let (mut world, ..) = instance_world();
@@ -131,7 +104,6 @@ fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
     instances::enter(&mut world, 100, iid);
     assert_eq!(instances::instance_of_for_test(&world, 100), iid);
 
-    // Die inside.
     mark_dead(&mut world, 100);
     instances::arm_eject_on_death(&mut world, 100);
     assert!(
@@ -139,7 +111,6 @@ fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
         "the eject clock is armed"
     );
 
-    // Still dead when it fires → expelled.
     instances::handle_eject_dead(&mut world, 100);
     assert_eq!(
         instances::instance_of_for_test(&world, 100),
@@ -147,8 +118,6 @@ fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
         "a corpse is expelled"
     );
 
-    // Now the resurrection case: re-enter, die, be raised, and the same task
-    // finds a live player and does nothing.
     instances::enter(&mut world, 100, iid);
     mark_dead(&mut world, 100);
     instances::arm_eject_on_death(&mut world, 100);
@@ -162,7 +131,6 @@ fn a_corpse_in_an_instance_is_ejected_unless_it_is_raised_first() {
     );
 }
 
-/// `EjectDeadPlayerTime = 0` disables the eject, matching Java's `> 0` guard.
 #[test]
 fn a_zero_eject_time_arms_nothing() {
     let (mut world, ..) = instance_world();
@@ -175,9 +143,6 @@ fn a_zero_eject_time_arms_nothing() {
     commons::assert_empty!(world.scheduler.pending_ticks_for_test());
 }
 
-/// `RestorePlayerInstance` (**True**) remembers the instance across a logout
-/// and puts the player back. With it off Java instead moves them to the exit
-/// location, so they do not wake up inside a world that no longer exists.
 #[test]
 fn the_instance_is_remembered_across_a_logout_only_when_the_key_is_set() {
     for key in [true, false] {
@@ -203,7 +168,6 @@ fn the_instance_is_remembered_across_a_logout_only_when_the_key_is_set() {
             "RestorePlayerInstance = {key}: membership is kept only to restore it"
         );
 
-        // The login half only re-enters when the instance is still running.
         instances::restore_on_login(&mut world, 100);
         assert_eq!(
             instances::instance_of_for_test(&world, 100) != 0,
@@ -221,8 +185,6 @@ fn the_instance_is_remembered_across_a_logout_only_when_the_key_is_set() {
     }
 }
 
-/// A remembered instance that has since been destroyed is discarded, not
-/// retried — otherwise the variable would strand the player on every login.
 #[test]
 fn a_stale_instance_id_is_consumed_and_ignored() {
     let (mut world, ..) = instance_world();

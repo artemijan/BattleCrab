@@ -1,14 +1,11 @@
 use super::*;
 use crate::game_loop;
 
-/// Client 1 clicks `oid`, not selected yet: that selects it. What they are
-/// answered is thrown away.
 pub(crate) fn select(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, oid: i32) {
     handle_action(world, 1, &action_body(oid, 0));
     drain(rx);
 }
 
-/// The next packet waiting in `rx`, which must be an `opcode`.
 #[track_caller]
 pub(crate) fn next_packet(rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8) -> bytes::Bytes {
     let packet = rx.try_recv().expect("a packet is waiting");
@@ -16,8 +13,7 @@ pub(crate) fn next_packet(rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8) 
     packet
 }
 
-/// The packets a selection ends with (`MyTargetSelected`, the HP, the buff row
-/// and the `ActionFailed` terminator) come next; returns the level colour.
+/// Takes the packets a selection ends with and returns the level colour.
 #[track_caller]
 pub(crate) fn expect_selection(rx: &mut UnboundedReceiver<bytes::Bytes>) -> i16 {
     let selected = next_packet(rx, server_packets::opcodes::MY_TARGET_SELECTED);
@@ -30,8 +26,6 @@ pub(crate) fn expect_selection(rx: &mut UnboundedReceiver<bytes::Bytes>) -> i16 
     i16::from_le_bytes(selected[9..11].try_into().unwrap())
 }
 
-/// Clicking the selected [`NPC_OID`] from out of reach walks there and opens
-/// no chat window yet.
 #[track_caller]
 pub(crate) fn second_click_walks_there(
     world: &mut World,
@@ -50,8 +44,6 @@ pub(crate) fn second_click_walks_there(
     );
 }
 
-/// 3001, who runs at 100, mid-cast on 3002 100 units away (skill 1177, 40
-/// ticks), nothing waiting in either queue.
 pub(crate) fn casting_at_another() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     let (mut world, mut rxs) = with_two_casters(cast_test_world().0, 3001, 3002, 100);
     set_running(&mut world, 3001, 100.0);
@@ -64,20 +56,17 @@ pub(crate) fn casting_at_another() -> (World, [UnboundedReceiver<bytes::Bytes>; 
     (world, rxs)
 }
 
-/// 3001 at the origin, 100 units from the Folk [`NPC_OID`].
 fn beside_a_folk() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 100, 0, 0);
     with_player(world, 3001)
 }
 
-/// A GM, 3001, 100 units from the monster [`NPC_OID`] of kind 30001.
 fn gm_beside_a_monster(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     add_test_npc(world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
     ingame_player_access(world, 1, 3001, 70)
 }
 
-/// The NPC window client 1's bypass `command` is answered with.
 #[track_caller]
 pub(crate) fn window_after(
     world: &mut World,
@@ -88,7 +77,6 @@ pub(crate) fn window_after(
     served_html(rx).unwrap_or_else(|| panic!("{command} opens a page"))
 }
 
-/// `html` has the text of every `(text, what it shows)`.
 #[track_caller]
 pub(crate) fn assert_shows(html: &str, rows: &[(&str, &str)]) {
     for (text, what) in rows {
@@ -96,11 +84,6 @@ pub(crate) fn assert_shows(html: &str, rows: &[(&str, &str)]) {
     }
 }
 
-/// The queue slot is last-click-wins, both ways: a skill click supersedes a
-/// queued move (Java: the `stopCasting` skill launch makes the new cast
-/// forget `_nextIntention`), and a later move click wipes a queued skill
-/// (Java `MoveToLocation.runImpl`'s "remove queued skill upon move
-/// request").
 #[test]
 fn queued_action_slot_is_last_click_wins() {
     use model::components::combat::QueuedAction;
@@ -125,20 +108,12 @@ fn queued_action_slot_is_last_click_wins() {
         other => panic!("expected the last move click in the slot: {other:?}"),
     }
 
-    // Cast end: the last click (move) replays; no second cast starts.
     advance_ticks(&mut world, 45);
     assert!(!world.objects.has_component::<Casting>(&3001));
     let mv = move_of(&world, 3001);
     assert_eq!((mv.dest_x, mv.dest_y), (600, 0));
 }
 
-/// `Action` selects a player target: the selector gets `MyTargetSelected`
-/// + a `StatusUpdate` (target's HP) + the `ActionFailed` terminator; the
-///   target itself gets `TargetSelected` (never `MyTargetSelected`). A
-///   repeat click on the same target is a no-op (only `ActionFailed`).
-///   `RequestTargetCanceld{target_lost:true}` clears it and broadcasts
-///   `TargetUnselected` to everyone including the canceller (Java uses
-///   includeSelf=true there; without it the client keeps its target).
 #[test]
 fn action_selects_switches_and_cancels_target() {
     let (mut world, ..) = test_world();
@@ -148,8 +123,6 @@ fn action_selects_switches_and_cancels_target() {
     handle_action(&mut world, 1, &action_body(3002, 0));
 
     assert_eq!(world.comp::<TargetRef>(3001).0, Some(3002));
-    // `Player.setTarget`: `ValidateLocation` for any creature but oneself,
-    // and the target's (here empty) buff row every time.
     next_packet(&mut a_rx, server_packets::opcodes::VALIDATE_LOCATION);
     expect_selection(&mut a_rx);
     assert!(a_rx.try_recv().is_err(), "no extra packets to the selector");
@@ -163,7 +136,6 @@ fn action_selects_switches_and_cancels_target() {
         "target never gets MyTargetSelected"
     );
 
-    // Re-click the same target: no-op besides the ActionFailed terminator.
     handle_action(&mut world, 1, &action_body(3002, 0));
     assert_only_action_failed(&mut a_rx);
     assert!(
@@ -171,7 +143,6 @@ fn action_selects_switches_and_cancels_target() {
         "no TargetSelected rebroadcast on re-click"
     );
 
-    // Cancel.
     handle_request_target_canceld(&mut world, 1, &target_canceld_body(true));
     assert_eq!(world.comp::<TargetRef>(3001).0, None);
     assert_eq!(
@@ -184,8 +155,6 @@ fn action_selects_switches_and_cancels_target() {
         server_packets::opcodes::TARGET_UNSELECTED
     );
 
-    // Self-click: same select path as any other player target (Java
-    // routes self-clicks through `PlayerAction` too).
     handle_action(&mut world, 1, &action_body(3001, 0));
     assert_eq!(world.comp::<TargetRef>(3001).0, Some(3001));
     expect_selection(&mut a_rx);
@@ -195,13 +164,11 @@ fn action_selects_switches_and_cancels_target() {
     );
 }
 
-/// Entering the world sends `NpcInfo` for NPCs in the 3×3 region block and
-/// nothing for NPCs beyond it (Java `addVisibleObject` over the region grid).
 #[test]
 fn enter_world_sends_npc_info_for_nearby_npcs_only() {
     let (mut world, ..) = test_world();
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 500, 0, 0);
-    add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 5 * 2048, 0, 0); // 5 regions east
+    add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 5 * 2048, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     visibility::on_enter_world(&world, 1, 3001);
 
@@ -215,13 +182,9 @@ fn enter_world_sends_npc_info_for_nearby_npcs_only() {
     assert_eq!(described, NPC_OID);
 }
 
-/// Crossing a region boundary introduces NPCs entering the 3×3 block
-/// (`NpcInfo`) and removes NPCs leaving it (`DeleteObject`), dropping a
-/// dangling NPC target like Java's forget event does.
 #[test]
 fn region_cross_sends_npc_deltas_and_drops_npc_target() {
     let (mut world, ..) = test_world();
-    // NPC in region (3, 0): visible from region (2, 0) but not (0, 0).
     add_test_npc(&mut world, NPC_OID, 30001, "Folk", 5, 3 * 2048 + 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
@@ -231,17 +194,14 @@ fn region_cross_sends_npc_deltas_and_drops_npc_target() {
         drain(&mut rx)
     };
 
-    // Step into region (2, 0): the NPC appears.
     let packets = walk_to(&mut world, 2 * 2048 + 10);
     assert!(
         has_opcode(&packets, server_packets::opcodes::NPC_INFO),
         "NpcInfo on entering visibility range"
     );
 
-    // Target it, then step back to region (0, 0): the dangling target is
-    // released with an explicit TargetUnselected *before* the DeleteObject
-    // (Java `switchRegion` runs `setTarget(null)` first, and the self-directed
-    // TargetUnselected is what clears this client's ground ring).
+    // The dangling target is released with `TargetUnselected` before the
+    // `DeleteObject`, which is what clears the client's ground ring.
     world.comp_mut::<TargetRef>(3001).0 = Some(NPC_OID);
     let packets = walk_to(&mut world, 10);
     let unselect_at = packets
@@ -271,8 +231,6 @@ fn region_cross_sends_npc_deltas_and_drops_npc_target() {
         "dangling NPC target dropped"
     );
 
-    // Walk back into range: the NPC re-enters via NpcInfo only — no selection
-    // packets, and the target stays dropped (the walk-away-and-back ring bug).
     let packets = walk_to(&mut world, 2 * 2048 + 10);
     assert!(
         has_opcode(&packets, server_packets::opcodes::NPC_INFO),
@@ -292,10 +250,6 @@ fn region_cross_sends_npc_deltas_and_drops_npc_target() {
     );
 }
 
-/// `Action` on an NPC: first click selects (`ValidateLocation` +
-/// `MyTargetSelected` + HP `StatusUpdate` + `ActionFailed`); a second click
-/// on a talkable non-monster in interaction range opens the chat window
-/// (`NpcHtmlMessage`).
 #[test]
 fn action_on_npc_selects_then_second_click_opens_chat_window() {
     let (mut world, mut rx) = beside_a_folk();
@@ -306,10 +260,6 @@ fn action_on_npc_selects_then_second_click_opens_chat_window() {
     assert_eq!(expect_selection(&mut rx), 0, "no level color on a Folk");
     assert!(rx.try_recv().is_err());
 
-    // Second click within INTERACTION_DISTANCE: `NpcClick` turns the NPC to
-    // the player (`MoveToPawn`), then the dialog opens (the html file itself
-    // is absent in the synthetic world, so the "text is missing" stub is
-    // served — the packet flow is what's under test).
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     assert_eq!(
         rx.try_recv().unwrap()[0],
@@ -322,8 +272,6 @@ fn action_on_npc_selects_then_second_click_opens_chat_window() {
     assert_only_action_failed(&mut rx);
 }
 
-/// A player of `access` shift-clicks the monster [`NPC_OID`] beside them: it
-/// is selected, and neither an attack nor a talk starts. What they were sent.
 #[track_caller]
 fn shift_click_a_monster(world: &mut World, access: i32, case: &str) -> Vec<Vec<u8>> {
     add_test_npc(world, NPC_OID, 30001, "Monster", 5, 100, 0, 0);
@@ -338,12 +286,6 @@ fn shift_click_a_monster(world: &mut World, access: i32, case: &str) -> Vec<Vec<
     drain(&mut rx)
 }
 
-/// A player's shift-click (`Action`, `action_id` 1) on an NPC selects it and
-/// never starts an attack or a talk. With `AltGameViewNpc` it also opens the
-/// `NpcViewMod` info window (Java `Action` case 1 → `Npc.onActionShift` →
-/// `NpcActionShift`'s `ALT_GAME_VIEWNPC` branch), and never the admin one,
-/// which `NpcActionShift` gates on `isGM()`; without it (the default) it is a
-/// plain select (`onAction(player, false)`).
 #[test]
 fn a_players_shift_click_views_the_npc_only_when_configured() {
     for view_npc in [true, false] {
@@ -364,8 +306,6 @@ fn a_players_shift_click_views_the_npc_only_when_configured() {
     }
 }
 
-/// The info pages print the NPC's own elements: the template's attack
-/// attribute and its six defence values.
 #[test]
 fn the_npc_info_pages_read_the_templates_elements() {
     use data::model::stats::Element;
@@ -382,8 +322,6 @@ fn the_npc_info_pages_read_the_templates_elements() {
     );
 }
 
-/// `<mpReward value="20" type="PER" ticks="10">`: the killer gains a fifth
-/// of their max MP, a tenth of it each effect tick.
 #[test]
 fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
     let (mut world, ..) = test_world();
@@ -419,8 +357,6 @@ fn a_monsters_death_drips_its_mp_reward_to_the_killer() {
     );
 }
 
-/// `<mpReward value type ticks affects/>`: `PER` is a percentage, anything
-/// else flat, and `PARTY` shares it.
 #[test]
 fn an_mp_reward_is_read_from_its_tag() {
     use data::npc_data::{MpReward, NPCS_DIR, NpcData};
@@ -459,15 +395,9 @@ fn an_mp_reward_is_read_from_its_tag() {
     assert_eq!(reward(90403), None);
 }
 
-/// A **GM**'s shift-click opens the admin `npcinfo.htm` window, not the player
-/// view and not a plain select: Java `Action` case 1 sends every GM to
-/// `Npc.onActionShift` → `NpcActionShift`'s `isGM()` branch, which is checked
-/// *before* `ALT_GAME_VIEWNPC` — so the config is irrelevant here (it is left
-/// at its default off to prove that).
 #[test]
 fn gm_shift_click_npc_opens_admin_npc_info_window() {
     let (mut world, ..) = admin_world();
-    // The real npcinfo.htm, so the placeholder substitution is under test too.
     world.data.root = data::DIST_GAME.to_string();
     assert!(!world.cfg.npc.alt_game_view_npc, "GM path needs no config");
     let pkts = shift_click_a_monster(&mut world, 70, "a GM");
@@ -483,9 +413,8 @@ fn gm_shift_click_npc_opens_admin_npc_info_window() {
             (NPC_OID.to_string().as_str(), "object id substituted"),
         ],
     );
-    // Every `%token%` is substituted — a leftover would show raw in the client.
-    // (`width="100%"` is a literal in the file, hence the "% followed by a
-    // letter" shape rather than a bare '%' scan.)
+    // `width="100%"` is literal in the file, so only `%` followed by a letter
+    // is a leftover token.
     let leftover: Vec<&str> = html
         .match_indices('%')
         .filter(|(i, _)| html[i + 1..].starts_with(|c: char| c.is_ascii_alphabetic()))
@@ -497,17 +426,12 @@ fn gm_shift_click_npc_opens_admin_npc_info_window() {
     );
 }
 
-/// `%spawnfile%` names the XML the NPC was placed from — Java prints
-/// `SpawnTemplate.getFile()` relative to `data/spawns/`, which is how a GM
-/// finds the line to edit. An NPC with no spawn line behind it (minions,
-/// `//spawn`, quest spawns) keeps Java's red `--`.
 #[test]
 fn gm_npc_info_names_the_spawn_file() {
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
-    // Index 0 is the `spawn_ref` sentinel a runtime spawn carries, so the line
-    // under test has to sit past it for the "unreferenced" half to mean
-    // anything — an unrelated template holds that slot.
+    // Index 0 is the `spawn_ref` of a runtime spawn, so an unrelated template
+    // takes that slot and the line under test sits past it.
     let filler = spawn_line_template(spawn_line(30002));
     world.data.spawn_data.spawns.push(filler);
     let template_idx = world.data.spawn_data.spawns.len();
@@ -517,7 +441,6 @@ fn gm_npc_info_names_the_spawn_file() {
     world.data.spawn_data.spawns.push(line);
     let mut rx = gm_beside_a_monster(&mut world);
 
-    // A runtime spawn (the default `(0, 0, 0)` reference) shows the placeholder.
     handle_action(&mut world, 1, &action_body(NPC_OID, 1));
     let html = served_html(&mut rx).expect("admin npc info window");
     assert!(
@@ -525,8 +448,6 @@ fn gm_npc_info_names_the_spawn_file() {
         "an unreferenced npc must not borrow another line's file"
     );
 
-    // Point the NPC at the spawn line above: now the file, name and group all
-    // resolve off that template.
     world.comp_mut::<model::npc::Npc>(NPC_OID).spawn_ref = (template_idx, 0, 0);
     handle_action(&mut world, 1, &action_body(NPC_OID, 1));
     let html = served_html(&mut rx).expect("admin npc info window");
@@ -537,13 +458,6 @@ fn gm_npc_info_names_the_spawn_file() {
     assert!(html.contains("dayTime"), "spawn group still resolves");
 }
 
-/// The admin window's `Skills` button (`bypass NpcViewMod skills <objId>`) —
-/// Java `sendNpcSkillView`: one icon/name/id/level row per template skill,
-/// through `Skills.htm`. The verb was unrouted, so the button did nothing.
-///
-/// `view`/`skills`/`aggrolist` take an **optional** object id and fall back to
-/// the player's current target (Java's shared `st.hasMoreElements()` prologue);
-/// only `dropList` demands its arguments.
 #[test]
 fn npc_view_skills_page_lists_the_npcs_skills() {
     let (mut world, ..) = admin_world();
@@ -558,7 +472,7 @@ fn npc_view_skills_page_lists_the_npcs_skills() {
     register_npc_kind(&mut world, 30001, "Monster");
     edit_npc(&mut world, 30001, |t| {
         t.name = "Test Mob".into();
-        t.skill_list = vec![(4045, 1), (9999, 7)]; // the second id has no template
+        t.skill_list = vec![(4045, 1), (9999, 7)];
     });
     let mut rx = gm_beside_a_monster(&mut world);
 
@@ -587,9 +501,6 @@ fn npc_view_skills_page_lists_the_npcs_skills() {
     );
 }
 
-/// The admin window's `AggroList` button (`bypass NpcViewMod aggrolist
-/// <objId>`) — Java `sendAggroListView`: attacker name / hate / damage per
-/// aggro entry. Also unrouted before.
 #[test]
 fn npc_view_aggro_page_lists_hate_and_damage() {
     use model::npc::{AggroInfo, AggroList};
@@ -605,7 +516,6 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
             damage: 456.0,
         },
     );
-    // A stale attacker id (logged out / despawned) is Java's "NULL" row.
     list.0.insert(
         999_999,
         AggroInfo {
@@ -625,7 +535,6 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
             ("123", "hate"),
             ("456", "damage"),
             ("NULL", "a vanished attacker renders as NULL"),
-            // The Refresh button re-issues the bypass against the object id.
             (
                 command.as_str(),
                 "%objid% is the object id, not the template id",
@@ -634,11 +543,6 @@ fn npc_view_aggro_page_lists_hate_and_damage() {
     );
 }
 
-/// The drop page is a **community-board** html (Java `Util.sendCBHtml`), each
-/// row carrying the item's own icon and a `DecimalFormat("0.00##")` chance.
-/// All three were wrong: it went out as an `NpcHtmlMessage`, every row used
-/// the question-mark placeholder icon, and chances were truncated to two
-/// decimals (so a 0.0123% drop read "0.01").
 #[test]
 fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     let (mut world, ..) = admin_world();
@@ -690,11 +594,6 @@ fn npc_view_drop_page_uses_board_channel_real_icons_and_java_chance_format() {
     );
 }
 
-/// `Action` on a talkable NPC outside `INTERACTION_DISTANCE`: the second
-/// click can't open the dialog immediately (`Npc.canInteract` fails), so the
-/// player walks in first (`AI_INTENTION_INTERACT` / `Interact` intent) —
-/// `MoveToPawn` goes out, then once movement ticks close the distance the
-/// chat window opens on its own, with no further client click.
 #[test]
 fn action_on_far_npc_walks_in_then_opens_chat_window() {
     let (mut world, ..) = test_world();
@@ -702,20 +601,14 @@ fn action_on_far_npc_walks_in_then_opens_chat_window() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     world.comp_mut::<Speeds>(3001).run_spd = 100.0;
 
-    // First click: select (far away, selection itself isn't range-gated).
     select(&mut world, &mut rx, NPC_OID);
 
-    // Second click: too far to talk (2000 > INTERACTION_DISTANCE=250) — walks
-    // in instead of doing nothing.
     second_click_walks_there(&mut world, &mut rx, "a far Folk");
     assert!(matches!(
         world.objects.get_component::<Intent>(&3001).copied(),
         Some(Intent(model::PlayerIntent::Interact { target_object_id })) if target_object_id == NPC_OID
     ));
 
-    // Run the movement + combat-tick systems until the player arrives and
-    // re-triggers the interact click on its own (Java: `EVT_ARRIVED` →
-    // `thinkInteract` → `doInteract` re-dispatching `onAction`).
     advance_world(&mut world, 400);
     let packets = drain(&mut rx);
     assert!(
@@ -728,15 +621,10 @@ fn action_on_far_npc_walks_in_then_opens_chat_window() {
     );
 }
 
-/// Bypass plumbing (G11): `npc_<oid>_<verb>` parses, range-checks, and always
-/// terminates with `ActionFailed`; malformed/empty/unknown commands drop
-/// without a reply (and without a panic); clicking an NPC records it as
-/// `LastFolkNpc`, which bare `Quest …` bypasses resolve through.
 #[test]
 fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
     let (mut world, mut rx) = beside_a_folk();
 
-    // Clicking the NPC records it as the last folk NPC (`NpcAction.action`).
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     assert_eq!(
         world.objects.get_component::<LastFolkNpc>(&3001),
@@ -745,15 +633,11 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
     );
     drain(&mut rx);
 
-    // `npc_`-prefixed command on an in-range NPC whose verb has no handler
-    // (log-drop): the `ActionFailed` terminator still arrives — Java sends it
-    // from the `npc_` branch regardless of the outcome.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_NoSuchVerb"));
     assert_only_action_failed(&mut rx);
 
-    // A handled verb answers before that terminator: `Chat 0` sends the NPC's
-    // dialog page (here the "text is missing" stub — this world has no html
-    // root), then `showChatWindow`'s own `ActionFailed`, then the bypass's.
+    // `Chat 0` answers with the page and the chat window's own `ActionFailed`,
+    // then the bypass sends another.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Chat 0"));
     assert_eq!(
         rx.try_recv().unwrap()[0],
@@ -767,8 +651,6 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
     }
     assert!(rx.try_recv().is_err());
 
-    // Malformed `npc_` forms never act but still terminate: missing command
-    // tail, non-numeric id, unknown object id.
     for cmd in ["npc_12345", "npc_x_y", "npc_999_Chat 0"] {
         bypass(&mut world, 1, cmd);
         assert_eq!(
@@ -779,23 +661,15 @@ fn bypass_routes_npc_commands_and_tracks_last_folk_npc() {
         assert!(rx.try_recv().is_err(), "for {cmd}");
     }
 
-    // Empty and unknown bare commands drop silently (deviation: Java
-    // disconnects on empty; unhandled prefixes only log there too).
     bypass(&mut world, 1, "");
     bypass(&mut world, 1, "no_such_command");
     assert!(rx.try_recv().is_err());
 
-    // Bare `Quest` with no LastFolkNpc (fresh player who never clicked an
-    // NPC): dropped, no packets, no panic.
     let mut rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     bypass(&mut world, 2, "Script");
     assert!(rx2.try_recv().is_err());
 }
 
-/// `bypasshandlers/ChatLink` end to end against the real datapack: talking to
-/// A `Merchant` shows `merchant/<id>.htm`, and a `Chat N` button of it walks
-/// to `merchant/<id>-<N>.htm`. Before the `Chat` verb was handled, that button
-/// silently dropped and the page with the `Buy` buttons was unreachable.
 #[test]
 fn chat_bypass_walks_merchant_dialog_pages() {
     let (mut world, ..) = test_world();
@@ -821,11 +695,9 @@ fn chat_bypass_walks_merchant_dialog_pages() {
         .unwrap();
     }
     world.data.root = format!("{}/", root.display());
-    // Landing page (`Npc.showChatWindow(player, 0)`), via the second NPC click.
     let mut rx = player_at_clicked_npc(&mut world, 81020, "Merchant", 70);
     handle_action(&mut world, 1, &action_body(NPC_OID, 0));
     let landing = served_html(&mut rx);
-    // The trade button: the page it names.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Chat 2"));
     let page = served_html(&mut rx);
     let _ = std::fs::remove_dir_all(&root);
@@ -844,7 +716,6 @@ fn chat_bypass_walks_merchant_dialog_pages() {
     );
 }
 
-/// 100 ticks of movement and nothing else.
 fn walk(world: &mut World) {
     for _ in 0..100 {
         world.tick += 1;
@@ -852,19 +723,14 @@ fn walk(world: &mut World) {
     }
 }
 
-/// Walking across a region boundary out of / back into an observer's 3×3
-/// block sends `DeleteObject` / `CharInfo` (Java `World.switchRegion`), and a
-/// newly visible mover is introduced mid-move (`describeStateToPlayer` →
-/// `MoveToLocation`).
 #[test]
 fn region_crossing_exchanges_delete_object_and_char_info() {
     let (mut world, ..) = test_world();
     let mut mover_rx = ingame_player(&mut world, 1, 6201, 0, 0, 0);
-    let mut watcher_rx = ingame_player(&mut world, 2, 6202, 3000, 0, 0); // region (1,0)
+    let mut watcher_rx = ingame_player(&mut world, 2, 6202, 3000, 0, 0);
     world.comp_mut::<Speeds>(6201).run_spd = 500.0;
     world.comp_mut::<TargetRef>(6202).0 = Some(6201);
 
-    // Walk west: region 0 → -1 → -2; (−1,0) is no longer adjacent to (1,0).
     handle_move_to_location(&mut world, 1, &move_body((-2500, 0, 0), (0, 0, 0), 1));
     assert_eq!(
         mover_rx.try_recv().unwrap()[0],
@@ -880,8 +746,6 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         "move must have finished"
     );
 
-    // The first movement tick also fires the watcher's initial zone
-    // revalidate (ExSetCompassZoneCode) — unrelated to visibility, drop it.
     let to_watcher: Vec<_> = drain(&mut watcher_rx)
         .into_iter()
         .filter(|p| p[0] != server_packets::opcodes::EX)
@@ -898,8 +762,6 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         "ring released before the delete"
     );
     assert_eq!(delete_object_id(&to_watcher[1]), 6201);
-    // The arrival `MoveToLocation` (`updatePosition`, after the region
-    // change) follows the delete.
     let to_mover: Vec<_> = drain(&mut mover_rx)
         .into_iter()
         .filter(|p| p[0] != server_packets::opcodes::EX)
@@ -913,16 +775,12 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
         "dangling target dropped"
     );
 
-    // Walk back east: crossing into region 0 re-enters the watcher's block —
-    // CharInfo, then the in-flight move (describeStateToPlayer).
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (-2500, 0, 0), 1));
     assert_eq!(
         mover_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MOVE_TO_LOCATION
     );
     walk(&mut world);
-    // CharInfo, its paired RelationChanged (Java `sendInfo`), the in-flight
-    // move, then the arrival `MoveToLocation`.
     let to_watcher = drain(&mut watcher_rx);
     assert_eq!(to_watcher.len(), 4);
     assert_eq!(char_info_object_id(&to_watcher[0]), 6201);
@@ -940,12 +798,6 @@ fn region_crossing_exchanges_delete_object_and_char_info() {
     assert_eq!(to_mover[1][0], server_packets::opcodes::RELATION_CHANGED);
 }
 
-/// A shift-click is not an attack. `Action` case 1 sends a plain player to
-/// `obj.onAction(player, false)` — `NpcAction` with **interact false**, which
-/// selects an unselected NPC and skips the whole `else if (interact)` arm where
-/// attacking and talking live. On an *already selected* monster that leaves
-/// nothing to do at all, so only the handler's trailing `ActionFailed` comes
-/// back. (There is no melee `dontMove` in Java to refuse with, either.)
 #[test]
 fn shift_click_via_action_packet_is_not_an_attack_at_all() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -953,10 +805,8 @@ fn shift_click_via_action_packet_is_not_an_attack_at_all() {
     let npc_oid = NPC_OID + 34;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 200, 0, 0);
 
-    // Select the far monster (plain click just targets it).
     select(&mut world, &mut a_rx, npc_oid);
 
-    // Shift-click it (Action, action_id = 1): swallowed whole.
     handle_action(&mut world, 1, &action_body(npc_oid, 1));
     assert!(
         !world.objects.has_component::<Intent>(&3001),
@@ -977,17 +827,10 @@ fn shift_click_via_action_packet_is_not_an_attack_at_all() {
         "just the handler's trailing ActionFailed"
     );
 
-    // A plain click on the already-selected target does engage and chase.
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     assert_attacking(&world, 3001, "a non-shift click engages (and will chase)");
 }
 
-/// `EnableRandomEnchantEffect` (True on this dist): every NPC instance rolls
-/// its own visual weapon-enchant level in Java's `Rnd.get(4, 21)` range at
-/// spawn, so mobs' blades glow. With the config off the template's
-/// `<equipment weaponEnchant>` shows instead. Java `Npc` ctor:
-/// `_currentEnchant = Config.ENABLE_RANDOM_ENCHANT_EFFECT ? Rnd.get(4, 21)
-/// : getTemplate().getWeaponEnchant()`.
 #[test]
 fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     const GLOWY: i32 = 20001;
@@ -995,12 +838,11 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
     {
         let mut t = data::npc_data::default_template(GLOWY);
         t.type_name = "Monster".into();
-        t.rhand = 2; // a weapon to glow on
+        t.rhand = 2;
         t.weapon_enchant = 3;
         world.data.npc_data.insert_for_test(t);
     }
 
-    // Config off → the template value, verbatim.
     world.cfg.npc.enable_random_enchant_effect = false;
     let plain =
         game_loop::npc::spawn::spawn_npc_at(&mut world, GLOWY, 0, 0, 0, 0).expect("spawned");
@@ -1010,7 +852,6 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
         "config off falls back to <equipment weaponEnchant>"
     );
 
-    // Config on → a per-instance roll inside Java's inclusive 4..=21.
     world.cfg.npc.enable_random_enchant_effect = true;
     let mut seen = rustc_hash::FxHashSet::default();
     for _ in 0..60 {
@@ -1023,13 +864,9 @@ fn npc_weapon_glow_rolls_per_instance_when_enabled() {
         );
         seen.insert(e);
     }
-    // Rolled per instance, not once per template: 60 draws over 18 values
-    // practically never collapse to one (p < 18 * (1/18)^59).
     assert!(seen.len() > 1, "each instance rolls its own glow");
 }
 
-/// `<locations>` (`NpcSpawnTemplate.getSpawnLocation`): a point is picked by
-/// cumulative chance, so a 0% point is passed over and the 100% one taken.
 #[test]
 fn a_chance_location_line_spawns_where_its_roll_lands() {
     use data::spawn_data::{ChanceLoc, FixedLoc};
@@ -1055,8 +892,6 @@ fn a_chance_location_line_spawns_where_its_roll_lands() {
     }
 }
 
-/// `<banned_territory>`: a territory spawn re-rolls points that land inside a
-/// banned area. The square's west half is banned, so every spawn lands east.
 #[test]
 fn a_territory_spawn_avoids_its_banned_territory() {
     use data::spawn_data::{Territory, ZoneForm};
@@ -1081,9 +916,8 @@ fn a_territory_spawn_avoids_its_banned_territory() {
     for _ in 0..20 {
         let oid = game_loop::npc::spawn::spawn_one(&mut world, idx, 0, 0).expect("spawned");
         let pos = world.position(oid);
-        // `Rectangle.contains`: the banned square's far edge (x = 500) is
-        // outside it, so 500 itself is a legal point (the old `> 500` failed
-        // about one run in fifty, on CI once).
+        // The banned square's far edge (x = 500) is outside it, so 500 itself
+        // is a legal point.
         assert!(
             pos.x >= 500,
             "spawned inside the banned half at x={}",
@@ -1092,15 +926,12 @@ fn a_territory_spawn_avoids_its_banned_territory() {
     }
 }
 
-/// Goblins have 127.x HP: spawned with the fraction, one stood "above" its whole
-/// maximum, and `NpcInfo` left its HP out.
 #[test]
 fn an_npc_spawns_at_its_whole_maximum() {
     let (mut world, ..) = test_world();
     let mut t = data::npc_data::default_template(90303);
     t.type_name = "Monster".into();
     (t.base_hp_max, t.base_mp_max) = (127.6, 40.6);
-    // No CON or MEN: the maximums are the template's own.
     (t.base_con, t.base_men) = (0, 0);
     world.data.npc_data.insert_for_test(t);
     let mob = game_loop::npc::spawn::spawn_npc_at(&mut world, 90303, 0, 0, 0, 0).expect("spawned");
@@ -1109,15 +940,8 @@ fn an_npc_spawns_at_its_whole_maximum() {
     assert_eq!((v.cur_hp, v.cur_mp), (127.0, 40.0));
 }
 
-/// The NPC finalizers Java runs and the port skipped or rounded.
-/// A level-85 template with DEX 21, WIT 20 (the test world's stat bonus is
-/// 1.0 everywhere):
-/// - `PAccuracyFinalizer`: `sqrt(21)·5 + 85 + (85−69) + 1 + 2` = 126.91 →
-///   `(int)` 126 (the port rounded to 127);
-/// - `PEvasionRateFinalizer` (NPC): `sqrt(21)·5 + 85 + (16 + 2)` = 125.91 → 125;
-/// - `MAccuracyFinalizer`: `sqrt(20)·3 + 85·2` = 183.42 → 183 (was 0);
-/// - `MEvasionRateFinalizer` (NPC): 183.42 + 18 = 201.42 → 201 (was 0);
-/// - `MCritRateFinalizer`: the template's 5 × 1 × 10 = 50 per mille (was 0).
+/// All truncated: P.Acc 126.91, P.Eva 125.91, M.Acc sqrt(20)·3 + 85·2 = 183.42,
+/// M.Eva 201.42; M.Crit 5 × 10 = 50 per mille.
 #[test]
 fn npc_finalizers_fill_the_magic_stats_and_truncate() {
     let (world, ..) = cast_test_world();
@@ -1139,15 +963,8 @@ fn npc_finalizers_fill_the_magic_stats_and_truncate() {
     assert!((cs.m_crit_hit - 50.0).abs() < 1e-9, "{}", cs.m_crit_hit);
 }
 
-/// Buffs reach the NPC's magic stats and attack range, and the
-/// defence floor is the raw template value × 0.2.
-///
-/// `PDefenseFinalizer` on a level-85 mob with `<defence physical=100>`:
-/// `100 × 1.74` = 174, a −90 % debuff floors its mul at 0.5 → 87, −80 flat →
-/// 7, and the floor is `getBaseValue(PHYSICAL_DEFENCE) × 0.2` = **20** — not
-/// a fifth of the level-scaled 174 (34.8), which the port used.
-/// `MCritRateFinalizer`: 50 × (1 + 100 %) = 100. `PRangeFinalizer`: 40 + 100.
-/// `MEvasionRateFinalizer`: 201.42 − 50 = 151.42 → 151.
+/// P.Def 174, mul floored at 0.5 = 87, −80 = 7, floored at 0.2 × the raw 100 =
+/// 20 (not of 174); M.Crit 100, range 140, M.Eva 151.
 #[test]
 fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
     use data::model::stats::{
@@ -1189,9 +1006,6 @@ fn npc_buffs_reach_magic_stats_range_and_the_raw_defence_floor() {
     assert_eq!(cs.magic_evasion, 151);
 }
 
-/// A template with `<defence shield=148 shieldRate=20>` blocks only
-/// while its left hand holds a shield; before, every NPC's shield stats were
-/// zero. With the test world's CON bonus of 1 the rate stays 20.
 #[test]
 fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
     use data::item_data::kinds::{ArmorType, ItemKind};
@@ -1243,10 +1057,6 @@ fn an_npc_with_a_shield_in_hand_has_its_template_shield_stats() {
     );
 }
 
-/// `Player.setTarget`'s "/target exploiting" guard drops a target more than
-/// 3000 away in Z (the port had 1000): a player 2000 above can be selected,
-/// one 3500 above cannot, and the refused select clears the target as Java's
-/// `newTarget = null` does.
 #[test]
 fn a_target_up_to_3000_away_in_z_can_be_selected() {
     let (mut world, ..) = test_world();
@@ -1259,10 +1069,6 @@ fn a_target_up_to_3000_away_in_z_can_be_selected() {
     assert_eq!(world.comp::<TargetRef>(3001).0, None);
 }
 
-/// **`Action`'s own refusals.** An action id other than 0 (click) or 1
-/// (shift-click) is answered with a bare `ActionFailed` and selects nothing;
-/// so is a click on an object in another instance, and on an id nothing in
-/// the world carries.
 #[test]
 fn action_refuses_bad_ids_and_other_instances() {
     let (mut world, ..) = test_world();
@@ -1295,10 +1101,6 @@ fn action_refuses_bad_ids_and_other_instances() {
     assert_eq!(target(&world), Some(3002), "the same click lands at home");
 }
 
-/// `SpawnData.init`: every spawnable line places its `count` NPCs at its
-/// point; a line with no template, one of a type Java's parser skips, one of a
-/// group a script owns and a `dbSave` one (left to `DBSpawnManager`) place
-/// none. The region index holds each NPC once, in its own cell.
 #[test]
 fn the_boot_pass_places_every_spawnable_line() {
     use crate::game_loop::npc::{FIRST_NPC_OBJECT_ID, spawn::spawn_all};
@@ -1358,7 +1160,6 @@ fn the_boot_pass_places_every_spawnable_line() {
             indexed.push(*id);
         }
     }
-    // Distinct object ids from the NPC base up, each indexed once.
     indexed.sort_unstable();
     let ids: Vec<i32> = (FIRST_NPC_OBJECT_ID..FIRST_NPC_OBJECT_ID + 4).collect();
     assert_eq!(indexed, ids);

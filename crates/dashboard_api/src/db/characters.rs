@@ -1,13 +1,6 @@
-//! `characters` is **strictly read-only** to this crate (DASHBOARD.md §3.2).
-//!
-//! Live character state is memory-first in the game server and flushed only by
-//! autosave/logout/shutdown — any write here would be silently clobbered, or
-//! would resurrect stale values over newer ones. There are deliberately no
-//! write helpers in this module.
-//!
-//! Columns are an explicit allowlist, never `SELECT *`: the table carries
-//! coordinates, access level and inventory-adjacent fields that must not reach
-//! the API (§5.6).
+//! `characters` is strictly read-only here: live state is memory-first in the
+//! game server, so a write would be clobbered or resurrect stale values.
+//! Columns are an allowlist, as some must not reach the API.
 
 use commons::number::ToNumber;
 use entities::entity::characters::{Column, Entity, Model};
@@ -21,23 +14,18 @@ use crate::error::ApiResult;
 #[derive(Debug, Clone, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CharacterSummary {
-    /// The game account this character sits on. A master account can own
-    /// several, so the UI needs it to group the list.
     pub account_name: String,
     pub name: String,
     pub level: i32,
     pub class_id: i32,
     pub race: i32,
     pub sex: i32,
-    /// Seconds played, as the game server accounts it.
     pub online_time: i64,
     pub last_access: i64,
     pub online: bool,
 }
 
-/// The allowlist, as a projection over the entity: the full `Model` carries
-/// coordinates, access level and inventory-adjacent columns that must not reach
-/// the API (§5.6), so nothing here reads a field outside this function.
+/// The allowlist: the full `Model` has columns that must not reach the API.
 fn to_summary(row: Model) -> CharacterSummary {
     CharacterSummary {
         account_name: row.account_name.unwrap_or_default(),
@@ -52,8 +40,6 @@ fn to_summary(row: Model) -> CharacterSummary {
     }
 }
 
-/// Every character on a game account, the last played first.
-///
 /// # Errors
 ///
 /// When the database query fails.
@@ -71,12 +57,7 @@ pub async fn list_for_account(
     Ok(rows.into_iter().map(to_summary).collect())
 }
 
-/// Every character on every game account under a master address.
-///
-/// A master account has no `login` of its own, so there is nothing to match
-/// `characters.account_name` against directly — the join goes through the game
-/// accounts that share the address. `login IS NOT NULL` keeps the master's own
-/// row out of the subquery.
+/// `login IS NOT NULL` keeps the master's own row out of the subquery.
 ///
 /// # Errors
 ///
@@ -106,17 +87,11 @@ pub async fn list_for_master(
     Ok(rows.into_iter().map(to_summary).collect())
 }
 
-/// Just enough of a character to authorize and run an items lookup: its id
-/// (what `items.owner_id` references) and its game account (what ownership is
-/// checked against). Deliberately not the full `Model` — see the module doc.
 pub struct CharacterRef {
     pub char_id: i32,
     pub account_name: String,
 }
 
-/// Finds a live character by its exact name. Character names are unique
-/// game-wide, which is what makes the name a usable route parameter.
-///
 /// # Errors
 ///
 /// When the database query fails.
@@ -132,10 +107,8 @@ pub async fn find_by_name(db: &DatabaseConnection, name: &str) -> ApiResult<Opti
     }))
 }
 
-/// Player count for the public status endpoint.
-///
-/// Caveat worth remembering: this reads persisted `online` flags, so a hard
-/// crash can leave them set — it says nothing about whether the process is up.
+/// Reads persisted `online` flags, which a crash leaves set: not a liveness
+/// check.
 ///
 /// # Errors
 ///

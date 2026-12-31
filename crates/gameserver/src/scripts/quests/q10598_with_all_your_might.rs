@@ -1,11 +1,3 @@
-//! With All Your Might (10598) — port of
-//! `dist/game/data/scripts/quests/Q10598_WithAllYourMight/`: two thousand
-//! tokens of Lithra's regard from the giants under the Mother Tree, for
-//! Asterios, with the party near the kill, once, from 103 with the Mother Tree
-//! Guardians' highest trust after "Escape to the Shadow of the Mother Tree".
-//! F176 on the start button. F237: it asked for faction level 10, where that
-//! faction ends at 6.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -30,11 +22,9 @@ const ELCYUM_CRYSTAL: i32 = 36514;
 const RUNE_STONE: i32 = 39738;
 const MIN_LEVEL: i32 = 103;
 
-/// The last level the faction has.
 const TRUST: i32 = 6;
 const NEEDED: i64 = 2000;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34411-00.htm"),
     (
@@ -47,7 +37,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34411-02.htm", Show),
     ("34411-03.htm", Show),
@@ -71,7 +60,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ASTERIOS, Created, "34411-01.htm"),
     (ASTERIOS, At(1), "34411-04.htm"),

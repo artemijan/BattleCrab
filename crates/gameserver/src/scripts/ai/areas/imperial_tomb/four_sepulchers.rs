@@ -1,6 +1,3 @@
-//! `ai/areas/ImperialTomb/FourSepulchers` — the chat/kill/spawn hooks; the
-//! run machinery lives in `crate::game_loop::activities::four_sepulchers`.
-
 use crate::game_loop::activities::four_sepulchers as fs;
 use crate::game_loop::items::ground_items::lock_npc_drop;
 use crate::game_loop::npc::ai;
@@ -18,9 +15,6 @@ use data::model::components::stats::Vitals;
 const NAME: &str = "FourSepulchers";
 const ANNOUNCE: &str = "ANNOUNCE";
 const NPC_SHOUT: i32 = 23;
-/// `MANAGER_MESSAGES`: "You may now enter the Sepulcher." and "If you place
-/// your hand on the stone statue in front of each sepulcher, you will be
-/// able to enter."
 const MANAGER_MESSAGES: [i32; 2] = [1_000_500, 1_000_501];
 
 const ROOM_3_VICTIM: i32 = 18150;
@@ -30,10 +24,8 @@ const ROOM_5_STATUE_GUARD: i32 = 18232;
 const ROOM_6_REWARD_CHEST: i32 = 18256;
 const BOSSES: [i32; 4] = [25346, 25342, 25339, 25349];
 
-/// Petrification (4616) the statue guards wear until the timer lifts it.
 const PETRIFY: i32 = 4616;
 
-/// `CHARM_SKILLS` — the trap-zone skill each charm shuts off.
 fn charm_skill(npc_id: i32) -> Option<i32> {
     Some(match npc_id {
         18196 => 4146,
@@ -48,13 +40,13 @@ fn charm_skill(npc_id: i32) -> Option<i32> {
 /// flags the fourth with a TODO; ported as shipped).
 fn charm_msg(npc_id: i32) -> i32 {
     match npc_id {
-        18196 => 1_010_480, // P. Atk reduction device destroyed
-        18197 => 1_010_481, // defence reduction device destroyed
-        _ => 1_010_479,     // poison device destroyed
+        18196 => 1_010_480,
+        18197 => 1_010_481,
+        _ => 1_010_479,
     }
 }
 
-const VICTIM_MSG: [i32; 3] = [8058, 8059, 8060]; // Help me! / Don't miss! / Keep pushing!
+const VICTIM_MSG: [i32; 3] = [8058, 8059, 8060];
 const MONSTERS_HAVE_SPAWNED: i32 = 1_000_502;
 
 const ALL_TALK: [i32; 31] = [
@@ -95,7 +87,7 @@ const KILL_NPCS: [i32; 10] = [
     18120,
     ROOM_3_CHEST_REWARDER,
     18177,
-    18212, // chest rewarders
+    18212,
     ROOM_3_VICTIM,
     18196,
     18197,
@@ -118,8 +110,8 @@ const SPAWN_NPCS: [i32; 11] = [
     25349,
 ];
 
-/// Real milliseconds to the next `hh:55:00`, never this very minute
-/// (`ENTRY_TIME`; `calendar.get(MINUTE) >= ENTRY_TIME` goes an hour on).
+/// Milliseconds to the next `hh:55:00`; during minute 55 itself that is an hour
+/// on.
 fn until_announce(now_ms: i64) -> u64 {
     let into_hour = now_ms.rem_euclid(3_600_000);
     let mut at = fs::ENTRY_MINUTE * 60_000;
@@ -129,8 +121,6 @@ fn until_announce(now_ms: i64) -> u64 {
     (at - into_hour).to_u64()
 }
 
-/// The constructor's `startQuestTimer("ANNOUNCE", …)`: at five to every hour
-/// the four managers call people in.
 pub(crate) fn start(world: &mut World) {
     let wait = until_announce(commons::util::now_millis());
     timers::add(world, NAME, ANNOUNCE, wait, 0, 0, false);
@@ -155,8 +145,6 @@ impl QuestScript for FourSepulchers {
         &ALL_TALK
     }
     fn kill_npcs(&self) -> &[i32] {
-        // The bosses route through their own registration below (they are
-        // raid bosses, so the kill notification arrives the same way).
         &KILL_NPCS
     }
     fn spawn_npcs(&self) -> &[i32] {
@@ -195,12 +183,8 @@ impl QuestScript for FourSepulchers {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // The bypasses are Java's `ENTER` and `OPEN_GATE` (R19: the port
-        // listened for `Enter` and `OpenGate`, which no page sends).
         match event {
             "ENTER" => {
-                // J, fixed: Java answers a quest that is not under way with
-                // the event name itself, as a chat line.
                 if !quest_started(ctx) {
                     return Some(ctx.no_quest_html());
                 }
@@ -209,8 +193,6 @@ impl QuestScript for FourSepulchers {
                 let player = ctx.player;
                 let now = commons::util::now_millis();
                 match fs::try_enter(ctx.world, npc, player, now) {
-                    // Java asks for "-FULL.htm" but the datapack ships ".html" —
-                    // the working file wins over the typo.
                     fs::EnterOutcome::Full => Some(format!("{npc_id}-FULL.html")),
                     fs::EnterOutcome::SmallParty => Some(format!("{npc_id}-SP.html")),
                     fs::EnterOutcome::NotLeader => Some(format!("{npc_id}-NL.html")),
@@ -226,8 +208,6 @@ impl QuestScript for FourSepulchers {
                 }
             }
             "OPEN_GATE" => {
-                // `qs.isStarted() && npc.isScriptValue(0)`, else the no-quest
-                // page.
                 if !quest_started(ctx) || ctx.npc_script_value() != 0 {
                     return Some(ctx.no_quest_html());
                 }
@@ -268,7 +248,6 @@ impl QuestScript for FourSepulchers {
                 drop_adena_reward(ctx);
             }
             _ => {
-                // Chest rewarders: a key chest appears on the corpse.
                 let pos = ctx
                     .world
                     .objects
@@ -298,7 +277,6 @@ impl QuestScript for FourSepulchers {
             fs::GREAT_SAGES_MANAGER,
             fs::JUDGE_MANAGER,
         ] {
-            // `World.getNpc(managerId)`: the first of them.
             let Some(&oid) = ctx.world.npcs_with_id(manager).first() else {
                 tracing::warn!("Four Sepulcher Manager with ID {manager} is missing!");
                 continue;
@@ -316,7 +294,6 @@ impl QuestScript for FourSepulchers {
         ctx.npc_set_random_walking(npc, false);
         match ctx.npc_id {
             ROOM_3_VICTIM => {
-                // `disableCoreAI(true)`, `setRunning()`.
                 ctx.npc_disable_core_ai(npc);
                 ctx.npc_set_running(npc);
                 ctx.world.scheduler.schedule(
@@ -325,10 +302,8 @@ impl QuestScript for FourSepulchers {
                 );
             }
             ROOM_5_STATUE_GUARD => {
-                // Petrified (Fake Petrification blocks its actions) for the
-                // first five minutes, and stays where it comes to life. Java
-                // has the untargetable and invulnerable lines commented out:
-                // it can be struck while it stands still.
+                // The petrified guard is deliberately neither untargetable nor
+                // invulnerable: it can be struck while it stands.
                 ctx.npc_stay_put(npc);
                 if let Some(skill) = skill_by_id(ctx.world, PETRIFY, 1) {
                     crate::game_loop::npc::cast::start_cast(ctx.world, npc, npc, &skill);
@@ -343,8 +318,6 @@ impl QuestScript for FourSepulchers {
     }
 }
 
-/// The four hall bosses are raid bosses with their own kill routing — a thin
-/// second script keyed on just them, so the fan-out stays one-per-npc.
 pub struct FourSepulchersBosses;
 
 impl QuestScript for FourSepulchersBosses {
@@ -377,7 +350,6 @@ impl QuestScript for FourSepulchersBosses {
     }
 }
 
-/// `ROOM_6_REWARD_CHEST` pays 300–1300 adena on the ground.
 fn drop_adena_reward(ctx: &mut QuestCtx) {
     let Some(p) = ctx
         .world
@@ -403,8 +375,6 @@ fn drop_adena_reward(ctx: &mut QuestCtx) {
     lock_npc_drop(ctx.world, ground_oid, npc, player);
 }
 
-/// `VICTIM_FLEE` — the room-3 victim scrambles about its spawn point crying
-/// for help every three seconds; it runs only while within 600 of it.
 pub(crate) fn handle_victim_flee(world: &mut crate::game_loop::world::World, npc_oid: i32) {
     let alive = world
         .objects
@@ -419,7 +389,6 @@ pub(crate) fn handle_victim_flee(world: &mut crate::game_loop::world::World, npc
     let Some(home) = crate::game_loop::npc::spawn_loc_of(world, npc_oid) else {
         return;
     };
-    // `getRandom(-400, 400)` about the spawn, at the victim's own height.
     let dx = world.roll(801) - 400;
     let dy = world.roll(801) - 400;
     let away = f64::from(pos.x - home.0).hypot(f64::from(pos.y - home.1));
@@ -439,13 +408,10 @@ pub(crate) fn handle_victim_flee(world: &mut crate::game_loop::world::World, npc
     );
 }
 
-/// `REMOVE_PETRIFY` — five minutes up: the statue comes alive
-/// (`stopSkillEffects(PETRIFY)`; the petrification would last six).
 pub(crate) fn handle_remove_petrify(world: &mut crate::game_loop::world::World, npc_oid: i32) {
     crate::game_loop::skills::effects::handle_buff_expire(world, npc_oid, PETRIFY);
 }
 
-/// `qs.isStarted()` for Four Goblets.
 fn quest_started(ctx: &QuestCtx) -> bool {
     ctx.world
         .objects
@@ -454,7 +420,6 @@ fn quest_started(ctx: &QuestCtx) -> bool {
         .is_some_and(|qs| qs.state == data::model::quest::state::STARTED)
 }
 
-/// Load a script html and fill Java's `%member%` placeholder.
 fn with_member(ctx: &mut QuestCtx, file: &str, member: &str) -> String {
     ctx.get_htm(file).replace("%member%", member)
 }

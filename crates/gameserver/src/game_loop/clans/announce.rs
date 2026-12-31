@@ -1,7 +1,3 @@
-//! The pledge V2 clan announcement: `RequestExPledgeAnnounce` (ex 0x14B)
-//! and `RequestExPledgeAnnounceSet` (ex 0x14C), over the same
-//! `clan_notices` row the community board's clan notice edits.
-
 use super::mastery::sender_clan;
 use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
 use crate::game_loop::world::World;
@@ -9,15 +5,11 @@ use commons::network::PacketReader;
 use db::DbCommand;
 use network::server_packets::{self, sm_ids};
 
-/// Java `Clan.MAX_NOTICE_LENGTH`.
 const MAX_NOTICE_LENGTH: usize = 8192;
 
-/// Java `Clan.getNotice`: the stored notice as it may be shown. A text
-/// holding both "action" and "bypass" (any case) reads as empty — the bypass
-/// exploit check — and every `<...>` tag is stripped (`replaceAll("<.*?>",
-/// "")`, where `.` stops at a line break). Every reader of the notice goes
-/// through this: the board's member view and edit box, the login popup and
-/// `ExPledgeAnnounce`.
+/// A notice holding both "action" and "bypass" reads as empty (a bypass
+/// exploit) and `<...>` tags are stripped; every reader of the notice must go
+/// through this.
 pub(crate) fn sanitised_notice(raw: &str) -> String {
     let lower = raw.to_lowercase();
     if lower.contains("action") && lower.contains("bypass") {
@@ -28,7 +20,6 @@ pub(crate) fn sanitised_notice(raw: &str) -> String {
     let mut i = 0;
     while i < chars.len() {
         if chars[i] == '<' {
-            // The nearest `>` on the same line closes the tag.
             let close = chars[i + 1..]
                 .iter()
                 .position(|&c| {
@@ -47,8 +38,7 @@ pub(crate) fn sanitised_notice(raw: &str) -> String {
     out
 }
 
-/// Java `Clan.storeNotice`: a notice longer than 8192 UTF-16 units is cut to
-/// 8191.
+/// A notice over 8192 UTF-16 units is cut to 8191.
 pub(crate) fn truncated_notice(notice: String) -> String {
     if notice.encode_utf16().count() > MAX_NOTICE_LENGTH {
         let units: Vec<u16> = notice.encode_utf16().take(MAX_NOTICE_LENGTH - 1).collect();
@@ -65,7 +55,6 @@ fn send_show_info_update(world: &World, client_id: u32, clan_id: i32) {
     super::send_about_clan(world, client_id, clan_id, show_info_update);
 }
 
-/// `RequestExPledgeAnnounce`: `ExPledgeShowInfoUpdate`, then the notice.
 pub(crate) fn handle_announce(world: &mut World, client_id: u32) {
     let Some((_, clan_id)) = sender_clan(world, client_id) else {
         return;
@@ -83,12 +72,6 @@ pub(crate) fn handle_announce(world: &mut World, client_id: u32) {
     );
 }
 
-/// `RequestExPledgeAnnounceSet`: the leader sets the notice and its flag.
-/// Fixed (F12): Java let any member rewrite it. The gate matches the
-/// community board's notice edit, and anyone else gets SM 794.
-/// `Clan.storeNotice` cuts a notice longer than 8192 characters to 8191.
-/// Java stores twice (`setNoticeEnabled`, then `setNotice`); the port writes
-/// the final row once.
 pub(crate) fn handle_announce_set(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
     let (Some(notice), Some(show)) = (r.read_sized_string(), r.read_u8()) else {

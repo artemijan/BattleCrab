@@ -1,8 +1,3 @@
-//! Port of `GameServerTable.java`: server names from `servername.xml`,
-//! registered servers from the `gameservers` table, per-server live state.
-//! The mutable state lives inside the controller actor; this module holds the
-//! data types and loading.
-
 use std::collections::{HashMap, HashSet};
 
 use commons::number::ToNumber;
@@ -10,7 +5,6 @@ use entities::sea_orm::ConnectionTrait;
 use tokio::sync::mpsc;
 use tracing::{info, warn};
 
-/// `ServerStatus` constants.
 pub mod server_status {
     pub const STATUS_AUTO: i32 = 0x00;
     pub const STATUS_NORMAL: i32 = 0x02;
@@ -24,7 +18,6 @@ pub mod server_status {
     pub const SERVER_AGE: i32 = 0x06;
 }
 
-/// `LoginServerFail` reason codes (LS → GS).
 pub mod login_server_fail {
     pub const REASON_IP_BANNED: u8 = 1;
     pub const REASON_WRONG_HEXID: u8 = 3;
@@ -33,7 +26,6 @@ pub mod login_server_fail {
     pub const REASON_ALREADY_LOGGED_IN: u8 = 7;
 }
 
-/// Commands the controller sends to a connected game server's link task.
 #[derive(Debug)]
 pub enum GsCommand {
     KickPlayer {
@@ -48,7 +40,7 @@ pub enum GsCommand {
     },
 }
 
-/// IPv4 subnet ("a.b.c.d/n" or bare address), port of `IPSubnet`.
+/// "a.b.c.d/n" or a bare address.
 #[derive(Debug, Clone)]
 pub struct Subnet {
     addr: u32,
@@ -80,21 +72,20 @@ impl Subnet {
     }
 }
 
-/// One registered game server (`GameServerInfo`).
 pub struct GameServerEntry {
     pub id: i32,
     pub hex_id: Vec<u8>,
     pub authed: bool,
     pub status: i32,
     pub port: u16,
-    /// (subnet, host) pairs in the order the GS sent them.
+    /// `(subnet, host)` pairs in the order the game server sent them; the first
+    /// match wins.
     pub addresses: Vec<(Subnet, String)>,
     pub max_players: i32,
     pub server_type: i32,
     pub age_limit: i32,
     pub showing_brackets: bool,
     pub accounts: HashSet<String>,
-    /// Command channel to the live link task; None while the server is down.
     pub link: Option<mpsc::Sender<GsCommand>>,
 }
 
@@ -117,7 +108,6 @@ impl GameServerEntry {
         }
     }
 
-    /// `GameServerInfo.setDown()` + thread teardown.
     pub fn set_down(&mut self) {
         self.authed = false;
         self.status = server_status::STATUS_DOWN;
@@ -125,7 +115,6 @@ impl GameServerEntry {
         self.accounts.clear();
     }
 
-    /// `getServerAddress(clientAddr)`: first matching subnet's host.
     #[must_use]
     pub fn address_for(&self, client_ip: std::net::Ipv4Addr) -> Option<&str> {
         self.addresses
@@ -134,7 +123,6 @@ impl GameServerEntry {
             .map(|(_, host)| host.as_str())
     }
 
-    /// `canLogin`.
     #[must_use]
     pub fn can_login(&self, access_level: i32) -> bool {
         if self.status == server_status::STATUS_DOWN {
@@ -149,7 +137,6 @@ impl GameServerEntry {
     }
 }
 
-// hexid parse/format now live in `commons::util` (shared with the game server).
 pub use commons::util::{hexid_from_string, hexid_to_string};
 
 pub struct GameServerTable {
@@ -187,7 +174,6 @@ impl GameServerTable {
     }
 }
 
-/// `data/servername.xml`: `<server id="1" name="Bartz"/>` entries.
 fn load_server_names() -> HashMap<i32, String> {
     let mut names = HashMap::new();
     let content = match std::fs::read_to_string(SERVER_NAME_FILE) {
@@ -233,7 +219,6 @@ mod tests {
 
     #[test]
     fn hexid_roundtrip_negative() {
-        // The stock gameservers row: negative BigInteger.
         let s = "-2ad66b3f483c22be097019f55c8abdf0";
         let bytes = hexid_from_string(s).unwrap();
         assert_eq!(bytes.len(), 16);

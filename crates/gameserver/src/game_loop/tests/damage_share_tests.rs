@@ -1,10 +1,3 @@
-//! `MpShield` and `TransferDamageToPlayer` — the two shares
-//! `PlayerStatus.reduceHp` takes off a hit before the CP/HP pools.
-//!
-//! Arcane Shield pays part of the hit from MP; Shield of Faith sends part of it
-//! to the party mate whose buff set it. Both are made-up skills here, so the
-//! percentages are this file's own.
-
 use super::*;
 use data::model::components::combat::TransferDamageTo;
 use data::model::components::stats::PlayerVitals;
@@ -15,11 +8,9 @@ const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 const RIVAL: i32 = 3003;
 const MOB: i32 = NPC_OID;
-/// The id `PlayerStatus.reduceHp` stops when the shield drains the last MP.
 const ARCANE_SHIELD: i32 = 1556;
 const SHIELD_OF_FAITH: i32 = 90_528;
 
-/// A minute-long buff that adds `amount` to `stat`, beside `effects`.
 fn share_buff(id: i32, stat: Stat, amount: f64, mut effects: Vec<SkillEffect>) -> Skill {
     effects.push(SkillEffect::StatModifier(StatModifierEffect {
         stat,
@@ -65,8 +56,6 @@ fn pools(world: &World, oid: i32) -> (f64, f64) {
     (v.cur_hp, v.cur_mp)
 }
 
-/// [`PLAYER`] under Arcane Shield with 5000 HP and `mp` MP; nothing waits in
-/// the queue.
 fn shielded_with_mp(mp: f64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, mut rx) = world();
     land(&mut world, PLAYER, PLAYER, ARCANE_SHIELD);
@@ -75,8 +64,7 @@ fn shielded_with_mp(mp: f64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// Arcane Shield (`MpShield 60`): MP pays `amount − 60 %` of the hit, Java's
-/// own arithmetic, and HP takes nothing.
+/// `MpShield 60`: MP pays `amount - 60%` of the hit and HP takes nothing.
 #[test]
 fn arcane_shield_pays_the_hit_from_mp() {
     let (mut world, mut rx) = shielded_with_mp(1000.0);
@@ -88,14 +76,12 @@ fn arcane_shield_pays_the_hit_from_mp() {
     ));
 }
 
-/// When MP cannot cover its part, MP empties, the shield drops, and HP takes
-/// what MP lacked.
 #[test]
 fn arcane_shield_breaks_when_mp_runs_out() {
     let (mut world, mut rx) = shielded_with_mp(10.0);
     combat::player_receive_damage(&mut world, PLAYER, MOB, 100.0);
-    // Dropping the shield recomputes the max pools, so read HP off the
-    // recomputed max rather than the hand-set one.
+    // Dropping the shield recomputes the max pools, so HP is read against the
+    // recomputed max.
     let max_hp = f64::from(world.vitals(PLAYER).max_hp);
     assert_eq!(pools(&world, PLAYER), (max_hp.min(5000.0) - 30.0, 0.0));
     assert!(has_sm(
@@ -111,8 +97,6 @@ fn arcane_shield_breaks_when_mp_runs_out() {
     );
 }
 
-/// Shield of Faith (`TransferDamageToPlayer 80`), cast by a party mate: 80 %
-/// of the hit goes to the caster, and the link ends with the buff.
 #[test]
 fn shield_of_faith_sends_its_share_to_the_caster() {
     let (mut world, _rx) = world();
@@ -141,8 +125,6 @@ fn shield_of_faith_sends_its_share_to_the_caster() {
     assert_eq!(pools(&world, OTHER).0, other_hp);
 }
 
-/// F26: against a playable attacker the caster's CP pays first, and HP
-/// takes only what CP did not — Salvation charged the whole share to both.
 #[test]
 fn the_casters_cp_pays_first_and_only_once() {
     let (mut world, _rx) = world();
@@ -166,8 +148,6 @@ fn the_casters_cp_pays_first_and_only_once() {
     assert_eq!(pools(&world, PLAYER).0, 4980.0);
 }
 
-/// Round 9: `if ((fullValue > 0) && !isDOT)` — a `DoT` tick says nothing, a
-/// plain hit announces itself with the damage line.
 #[test]
 fn a_dot_tick_sends_no_damage_line() {
     let (mut world, mut rx) = world();
@@ -196,8 +176,8 @@ fn a_dot_tick_sends_no_damage_line() {
     ));
 }
 
-/// 60 % of this hit does not fit an `i32` before the division: the share
-/// turned negative and the shield stood aside.
+/// 60% of this hit overflows `i32` before the division; the share must not turn
+/// negative.
 #[test]
 fn arcane_shield_takes_its_part_of_a_huge_hit() {
     let (mut world, mut rx) = shielded_with_mp(10.0);

@@ -1,11 +1,6 @@
-//! Fortresses: Java `model/siege/{Fort, FortSiege, FortUpdater, CombatFlag}`
-//! and their two managers.
-//!
-//! A fortress siege shares the castle's [`Siege`](data::model::siege::Siege)
-//! for who fights on which side, so the battlefield code (siege `PvP`, camps,
-//! the restart points) needs no second copy. The registered clans are its
-//! attackers; the owner joins as `Owner` while the siege runs, and never
-//! reaches the database. Everything else is on [`Fort`](data::model::fort::Fort).
+//! A fortress siege keeps its sides in the castle's
+//! [`Siege`](data::model::siege::Siege); the owner joins as `Owner` while it
+//! runs and never reaches the database.
 
 pub(crate) mod console;
 pub(crate) mod flags;
@@ -35,33 +30,43 @@ pub(crate) use registration::{
 
 const MINUTE_MS: i64 = 60_000;
 
-/// What a [`ScheduledTask::Fort`] does. Each carries the number that
-/// [`Fort::arm`] gave, or what else tells it is out of date.
+/// Each carries the number that [`Fort::arm`] gave, or whatever else tells it
+/// is out of date.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FortTimer {
-    /// `ScheduleStartSiegeTask(seconds)`.
-    Countdown { seconds: i32, seq: u64 },
-    /// `ScheduleEndSiegeTask`.
-    End { seq: u64 },
-    /// `ScheduleSiegeRestore`.
-    Restore { seq: u64 },
-    /// `ScheduleSuspiciousMerchantSpawn`.
-    Merchant { seq: u64 },
-    /// `FortUpdaterType.PERIODIC_UPDATE`.
-    Update { seq: u64 },
-    /// `FortUpdaterType.MAX_OWN_TIME`.
-    MaxOwnTime { seq: u64 },
-    /// `FortFunction.FunctionTask`, for the period ending at `due`.
-    Function { func_type: i32, due: i64 },
-    /// `Spawn`'s respawn of the decayed NPC `object_id`.
+    Countdown {
+        seconds: i32,
+        seq: u64,
+    },
+    End {
+        seq: u64,
+    },
+    Restore {
+        seq: u64,
+    },
+    Merchant {
+        seq: u64,
+    },
+    Update {
+        seq: u64,
+    },
+    MaxOwnTime {
+        seq: u64,
+    },
+    Function {
+        func_type: i32,
+        due: i64,
+    },
     Respawn {
         npc: data::model::fort::FortNpc,
         object_id: i32,
     },
-    /// The envoys of castles without a lord look again.
-    Envoys { seq: u64 },
-    /// `CastleAmbassador`'s `DESPAWN`.
-    EnvoysLeave { seq: u64 },
+    Envoys {
+        seq: u64,
+    },
+    EnvoysLeave {
+        seq: u64,
+    },
 }
 
 pub(crate) fn schedule(world: &mut World, fort_id: i32, delay_ms: i64, timer: FortTimer) {
@@ -128,7 +133,7 @@ pub(crate) fn handle_timer(world: &mut World, fort_id: i32, timer: FortTimer) {
         FortTimer::EnvoysLeave { seq } => {
             if fort.envoy_task == Some(seq) {
                 fort.envoy_task = None;
-                // `DESPAWN`: an hour without an answer is a no.
+                // An hour without an answer is a no.
                 if fort.state == STATE_UNDECIDED {
                     let castle = fort.spawns.envoys.first().map_or(0, |e| e.1);
                     decide_contract(world, fort_id, data::model::fort::STATE_INDEPENDENT, castle);
@@ -139,8 +144,6 @@ pub(crate) fn handle_timer(world: &mut World, fort_id: i32, timer: FortTimer) {
     }
 }
 
-/// `FortManager.loadInstances`: what the fortresses have at boot, with their
-/// owners, sieges and NPCs.
 pub(crate) fn load(world: &mut World, forts: Vec<Fort>, clans: &[(i32, i32)]) {
     for mut fort in forts {
         let fort_id = fort.id;
@@ -183,7 +186,6 @@ pub(crate) fn load(world: &mut World, forts: Vec<Fort>, clans: &[(i32, i32)]) {
     }
 }
 
-/// `FortSiege.checkAutoTask`: the siege or the merchant the last run left.
 fn check_auto_task(world: &mut World, fort_id: i32) {
     let Some(date) = world.forts.get(&fort_id).map(|f| f.siege_date) else {
         return;
@@ -236,7 +238,6 @@ fn start_countdown(world: &mut World, fort_id: i32, seconds: i32, delay_ms: i64)
     );
 }
 
-/// `ScheduleStartSiegeTask.run`: say how long is left and wait for the next.
 fn countdown(world: &mut World, fort_id: i32, seconds: i32, seq: u64) {
     if is_under_siege(world, fort_id) {
         return;
@@ -274,7 +275,6 @@ fn countdown(world: &mut World, fort_id: i32, seconds: i32, seq: u64) {
     );
 }
 
-/// `FortSiege.announceToPlayer`: the attackers and the owner.
 pub(crate) fn announce(world: &World, fort_id: i32, message: i16, params: &[SmParam]) {
     let mut clans: Vec<i32> = world
         .sieges
@@ -293,7 +293,7 @@ pub(crate) fn announce(world: &World, fort_id: i32, message: i16, params: &[SmPa
     }
 }
 
-/// `setSiegeDate` + `saveSiegeDate`; 0 for none.
+/// 0 for none.
 fn set_siege_date(world: &mut World, fort_id: i32, date: i64) {
     if let Some(fort) = world.forts.get_mut(&fort_id)
         && fort.siege_date != date
@@ -303,7 +303,6 @@ fn set_siege_date(world: &mut World, fort_id: i32, date: i64) {
     }
 }
 
-/// `updateOwnerInDB`, `setFortState`, `saveFortVariables`, `saveSiegeDate`.
 fn save(world: &World, fort_id: i32) {
     if let Some(f) = world.forts.get(&fort_id) {
         let _ = world.db.send(DbCommand::SaveFort(FortRow {
@@ -318,7 +317,6 @@ fn save(world: &World, fort_id: i32) {
     }
 }
 
-/// The players standing on the fortress's battlefield (`SiegeZone`).
 fn players_on_field(world: &World, fort_id: i32) -> Vec<i32> {
     world
         .in_game_player_oids()
@@ -330,7 +328,7 @@ fn players_on_field(world: &World, fort_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// `FortSiege.startSiege`. Without attackers only the countdown ends.
+/// Without attackers only the countdown ends.
 pub(crate) fn start_siege(world: &mut World, fort_id: i32) {
     if is_under_siege(world, fort_id) {
         return;
@@ -339,7 +337,6 @@ pub(crate) fn start_siege(world: &mut World, fort_id: i32) {
         return;
     };
     let owner = fort.owner_id;
-    // `//startfortsiege`: the merchant may still be there.
     if fort.start_task.take().is_some() {
         npcs::despawn(world, fort_id, |r| r == FortRole::Merchant);
     }
@@ -352,7 +349,6 @@ pub(crate) fn start_siege(world: &mut World, fort_id: i32) {
         siege.add_clan(owner, SiegeClanType::Owner);
     }
     siege::update_player_siege_state_flags(world, fort_id, false);
-    // `teleportPlayer(Attacker, TOWN)`.
     for player in players_on_field(world, fort_id) {
         let attacks = world.sieges.get(&fort_id).is_some_and(|s| {
             s.is_attacker(crate::game_loop::clans::clan_of_or_zero(world, player))
@@ -383,7 +379,6 @@ pub(crate) fn start_siege(world: &mut World, fort_id: i32) {
     set_siege_date(world, fort_id, 0);
 }
 
-/// `FortSiege.endSiege`.
 pub(crate) fn end_siege(world: &mut World, fort_id: i32) {
     if !is_under_siege(world, fort_id) {
         return;
@@ -397,20 +392,16 @@ pub(crate) fn end_siege(world: &mut World, fort_id: i32) {
         fort.end_task = None;
         fort.restore_task = None;
     }
-    // `removeFlags`: the camps.
     siege::doors::despawn_siege_npcs(world, fort_id);
     let owner = world.forts.get(&fort_id).map_or(0, |f| f.owner_id);
-    // `getZone().banishForeigners(ownerId)` while the zone is still live, so
-    // the banished leave a combat zone (and are flagged for it)…
+    // Banish while the zone is still live, so the banished leave a combat zone
+    // and are flagged; deactivate it only afterwards.
     for player in players_on_field(world, fort_id) {
         if owner == 0 || crate::game_loop::clans::clan_of_or_zero(world, player) != owner {
             crate::game_loop::death::teleport_to_town(world, player, 0);
-            // `teleToLocation` → `revalidateZone(true)`.
             crate::game_loop::space::zones::refresh_siege_zone_flag(world, player);
         }
     }
-    // …then `setActive(false)` + `updateZoneStatusForCharactersInside()`: the
-    // owners who stay are told the combat zone is gone, with no flag.
     crate::game_loop::space::zones::deactivate_siege_zone_for_all(world);
     clear_siege_clans(world, fort_id);
     npcs::despawn(world, fort_id, |r| matches!(r, FortRole::Commander(_)));
@@ -424,7 +415,6 @@ pub(crate) fn end_siege(world: &mut World, fort_id: i32) {
     set_flag_visible(world, fort_id, owner != 0);
 }
 
-/// One clan's members stop being on a side of this siege.
 fn leave_side(world: &mut World, fort_id: i32, clan_id: i32) {
     if let Some(siege) = world.sieges.get_mut(&fort_id) {
         siege.remove_clan(clan_id);
@@ -442,8 +432,6 @@ fn leave_side(world: &mut World, fort_id: i32, clan_id: i32) {
     }
 }
 
-/// `FortSiege.isInProgress()`: the fort's entry in the shared siege map
-/// (`World::sieges`, keyed by residence id) is running.
 pub(crate) fn is_under_siege(world: &World, fort_id: i32) -> bool {
     world.sieges.get(&fort_id).is_some_and(|s| s.in_progress)
 }

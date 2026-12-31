@@ -1,6 +1,3 @@
-//! The nine non-level clan mission handlers (R10): each fed from its event,
-//! then claimed through `RequestExPledgeMissionReward`.
-
 use super::*;
 use crate::game_loop::clans::mission::{self, DAILY_MISSION_COUNT, entry};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -41,7 +38,6 @@ pub(super) fn test_mission(
     }
 }
 
-/// A and B, both level 40, in one clan; the missions given are the only ones.
 fn setup(
     missions: Vec<DailyMission>,
 ) -> (
@@ -74,7 +70,6 @@ pub(super) fn claim(world: &mut World, client_id: u32, id: i32) {
     send_ex_int(world, client_id, exop::EX_PLEDGE_MISSION_REWARD, id);
 }
 
-/// A script with nothing in it, to own a `QuestState`.
 struct Daily;
 
 impl QuestScript for Daily {
@@ -98,16 +93,12 @@ impl QuestScript for Daily {
     }
 }
 
-/// Finish the test quest as `kind`.
 fn finish_quest(world: &mut World, kind: QuestType) {
     let mut ctx = QuestCtx::outside_event(world, 1, A, std::sync::Arc::new(Daily));
     ctx.start_quest();
     ctx.exit_quest_type(kind, true);
 }
 
-/// Two daily quests make a repeatable quest mission claimable: the window
-/// shows the count, the claim pays, adds to the weekly count and starts the
-/// entry over. A one-time or repeatable exit doesn't count.
 #[test]
 fn daily_quests_count_and_a_repeatable_claim_starts_over() {
     let (mut world, mut db_rx, mut a, _b) =
@@ -148,7 +139,6 @@ fn daily_quests_count_and_a_repeatable_claim_starts_over() {
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
 }
 
-/// `exitQuest(DAILY)` completes the quest and stamps the next 06:30.
 #[test]
 fn a_daily_exit_completes_and_sets_the_restart_time() {
     let (mut world, _db, _a, _b) = setup(vec![]);
@@ -164,8 +154,6 @@ fn a_daily_exit_completes_and_sets_the_restart_time() {
     assert!(qs.is_now_available(restart));
 }
 
-/// F117: an entry whose count reached the mark without being opened pays on
-/// the first claim (Java opened it and refused that claim).
 #[test]
 fn a_finished_count_pays_on_the_first_claim() {
     let (mut world, _db, _a, _b) =
@@ -185,8 +173,6 @@ fn a_finished_count_pays_on_the_first_claim() {
     );
 }
 
-/// A raid boss killed in an instance counts for the party members near it;
-/// one killed in the open world, or a plain monster, counts for nobody.
 #[test]
 fn an_instanced_raid_kill_counts_for_the_party_in_range() {
     let (mut world, _db, _a, _b) = setup(vec![test_mission(7003, MissionHandler::Boss, 1, true)]);
@@ -215,7 +201,6 @@ fn an_instanced_raid_kill_counts_for_the_party_in_range() {
     }
 }
 
-/// Fishing counts a landed fish inside the level window only.
 #[test]
 fn fishing_counts_wins_within_the_level_window() {
     let mut m = test_mission(7004, MissionHandler::Fishing, 2, true);
@@ -233,7 +218,6 @@ fn fishing_counts_wins_within_the_level_window() {
     assert_eq!((e.status, e.progress), (MissionStatus::Available, 2));
 }
 
-/// Olympiad: both sides count, or the winner alone with `winOnly`.
 #[test]
 fn olympiad_counts_both_sides_unless_win_only() {
     let mut win_only = test_mission(7006, MissionHandler::Olympiad, 1, true);
@@ -258,9 +242,6 @@ fn olympiad_counts_both_sides_unless_win_only() {
     assert_eq!(entry(&world, B, 7006), None);
 }
 
-/// A siege start opens the mission for the online members of its attacker
-/// and owner clans, within the level window, even a completed entry. A clan
-/// still waiting for approval as a defender gets nothing.
 #[test]
 fn a_siege_start_opens_it_for_the_clans_online_members() {
     const OTHER: i32 = 5001;
@@ -304,8 +285,6 @@ fn a_siege_start_opens_it_for_the_clans_online_members() {
     );
 }
 
-/// Founding a clan opens the join-clan mission. F119: a later join before
-/// the claim leaves it open (Java completed it, losing the reward).
 #[test]
 fn founding_a_clan_opens_join_clan_and_a_rejoin_keeps_it() {
     const C: i32 = 3003;
@@ -332,8 +311,6 @@ fn founding_a_clan_opens_join_clan_and_a_rejoin_keeps_it() {
     );
 }
 
-/// Joining a clan sends the mission count and window, as
-/// `Clan.addClanMember` does, and opens the join-clan mission.
 #[test]
 fn joining_a_clan_sends_the_mission_window() {
     const C: i32 = 3003;
@@ -354,7 +331,6 @@ fn joining_a_clan_sends_the_mission_window() {
     );
 }
 
-/// Every login opens the month mission unless it was completed.
 #[test]
 fn a_login_opens_the_month_mission_unless_completed() {
     let (mut world, mut db_rx, _a, _b) = setup(vec![test_mission(

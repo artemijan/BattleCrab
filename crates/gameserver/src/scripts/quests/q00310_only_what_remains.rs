@@ -1,10 +1,3 @@
-//! Only What Remains (310) — port of
-//! `dist/game/data/scripts/quests/Q00310_OnlyWhatRemains/`: Kintaijin's
-//! repeatable from 81 after I'm the Only One You Can Trust (240): Stakato
-//! Nest kills drop Dirty Beads to a party member on the quest, and every
-//! 500 trade for a Grow Accelerator and a Multi-Colored Jewel. F176: the
-//! start button checked nothing; the port checks state, level and 240.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -20,8 +13,7 @@ const MULTI_COLORED_JEWEL: i32 = 14835;
 const DIRTY_BEAD: i32 = 14880;
 const BEAD_COUNT: i64 = 500;
 const MIN_LEVEL: i32 = 81;
-/// Each Stakato Nest monster (240's `MOBS`) and its bead chance out of
-/// 1000.
+/// (monster, bead chance out of 1000).
 const MOBS: [(i32, i32); 17] = [
     (22617, 646),
     (22618, 646),
@@ -42,7 +34,6 @@ const MOBS: [(i32, i32); 17] = [
     (22633, 638),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32640-00.htm"),
     (

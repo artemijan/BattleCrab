@@ -1,6 +1,3 @@
-//! World-state reads: NPC respawns, grand bosses, ground items, global
-//! variables, and the object-id watermark.
-
 use super::super::GroundItemRow;
 use super::warn_err;
 use entities::entity;
@@ -10,7 +7,6 @@ use entities::sea_orm::DatabaseConnection;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryOrder, QuerySelect, TransactionTrait};
 use tracing::{error, warn};
 
-/// One `npc_respawns` row — a raid boss's persisted state.
 #[derive(Debug, Clone, Copy)]
 pub struct NpcRespawnRow {
     pub npc_id: i32,
@@ -18,18 +14,13 @@ pub struct NpcRespawnRow {
     pub y: i32,
     pub z: i32,
     pub heading: i32,
-    /// Absolute unix millis the boss is due back, or 0 when it's alive (Java
-    /// stores 0 for a living boss and the due time for a dead one).
+    /// Unix millis when the boss is due back; 0 while it is alive.
     pub respawn_time: i64,
     pub cur_hp: f64,
     pub cur_mp: f64,
 }
-/// Boot load of the whole `npc_respawns` table (Java `DBSpawnManager.load`).
-/// Missing table → empty, like the other boot loads.
-///
-/// A failure here is **logged**, not swallowed: an empty result is
-/// indistinguishable from a world with no raid bosses in it, and a boot that
-/// quietly leaves every boss unspawned is the shape of GitHub #19.
+/// A failure must be logged: an empty result looks like having no raid bosses,
+/// and they would silently stay unspawned.
 pub(crate) async fn load_npc_respawns(db: &DatabaseConnection) -> Vec<NpcRespawnRow> {
     match entity::npc_respawns::Entity::find().all(db).await {
         Ok(rows) => rows
@@ -51,9 +42,6 @@ pub(crate) async fn load_npc_respawns(db: &DatabaseConnection) -> Vec<NpcRespawn
         }
     }
 }
-/// Boot load of `character_instance_time` (Java
-/// `InstanceManager.restoreInstanceTimes`): `(charId, instanceId, time)`,
-/// passed penalties included; the game thread drops those.
 pub(crate) async fn load_instance_times(db: &DatabaseConnection) -> Vec<(i32, i32, i64)> {
     match entity::character_instance_time::Entity::find()
         .all(db)
@@ -70,22 +58,9 @@ pub(crate) async fn load_instance_times(db: &DatabaseConnection) -> Vec<(i32, i3
     }
 }
 
-/// Java's `IdManager` hands out ids from a single pool shared by every
-/// world-object type, so the next free id must clear the high-water mark of
-/// every table that stores one — not just `characters` (a fresh id here that
-/// collides with an existing `items.object_id` fails its INSERT silently).
-///
-/// The tables are Java's `EXTRACT_USED_OBJECT_ID_QUERIES`: characters, items,
-/// clans, ground items and mail. A clan, a dropped item or a message can hold
-/// the highest id ever handed out (an item dropped on the ground leaves
-/// `items` for `itemsonground`), and counting past characters and items only
-/// would give the next character the id of a clan whose warehouse rows share
-/// `items.owner_id`, or a new item the id of one still lying on the ground.
-///
-/// Every id column is `INTEGER`, so their `MAX` decodes as `i32` — PostgreSQL
-/// refuses it as `i64`. A failure is logged loudly rather than read as "no
-/// rows": counting from `FirstObjectId` again would hand out ids that existing
-/// characters and items already hold.
+/// Object ids are one pool, so the next one must clear every table that stores
+/// one, not only `characters` and `items`. A failure is logged loudly and never
+/// read as "no rows", or ids already in use would be handed out again.
 pub(crate) async fn load_next_id(db: &DatabaseConnection, first_object_id: i64) -> i64 {
     async fn max_of<E: EntityTrait>(db: &DatabaseConnection, col: E::Column, what: &str) -> i64 {
         match E::find()
@@ -125,13 +100,7 @@ pub(crate) async fn load_next_id(db: &DatabaseConnection, first_object_id: i64) 
         .max(max_message);
     (highest + 1).max(first_object_id)
 }
-/// `GrandBossManager.init` — every `grandboss_data` row.
-///
-/// A failure here is **logged**, not swallowed. This whole `SELECT` used to
-/// fail on a single row whose `currentHP` had been stored as an INTEGER (see
-/// `m20260908_000001_grandboss_real_hp`), and the empty result that came back
-/// read as "this world has no grand bosses": no Queen Ant, no Orfen, nothing
-/// to respawn, and not a word in the log (GitHub #19).
+/// A failure must be logged: an empty result reads as "no grand bosses".
 pub(crate) async fn load_grandboss_data(
     db: &DatabaseConnection,
 ) -> Vec<data::model::grand_boss::GrandBoss> {
@@ -160,7 +129,6 @@ pub(crate) async fn load_grandboss_data(
         }
     }
 }
-/// `ItemsOnGroundManager.load()`'s `SELECT` — every persisted ground item.
 pub(crate) async fn load_ground_items(db: &DatabaseConnection) -> Vec<GroundItemRow> {
     match entity::itemsonground::Entity::find().all(db).await {
         Ok(rows) => rows
@@ -183,13 +151,9 @@ pub(crate) async fn load_ground_items(db: &DatabaseConnection) -> Vec<GroundItem
         }
     }
 }
-/// `ItemsOnGroundManager.emptyTable()`.
 pub(crate) async fn clear_ground_items(db: &DatabaseConnection) {
     warn_err(entity::itemsonground::Entity::delete_many().exec(db).await);
 }
-/// `ItemsOnGroundManager.run()` — empty, then reinsert the live set. Java does
-/// the same thing for the same reason: a ground item has no stable identity to
-/// diff against once it has been picked up or decayed.
 pub(crate) async fn store_ground_items(db: &DatabaseConnection, items: &[GroundItemRow]) {
     clear_ground_items(db).await;
     if items.is_empty() {

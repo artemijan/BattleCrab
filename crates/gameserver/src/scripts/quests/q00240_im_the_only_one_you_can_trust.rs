@@ -1,10 +1,3 @@
-//! I'm the Only One You Can Trust (240) — port of
-//! `dist/game/data/scripts/quests/Q00240_ImTheOnlyOneYouCanTrust/`:
-//! Kintaijin wants 25 Stakato Fangs from 81; every Stakato Nest kill gives
-//! one to a party member on the quest. F176: the start button checked
-//! nothing; the port checks state and level. Round 9: the pages are
-//! answered only at Kintaijin.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
@@ -20,7 +13,6 @@ const STAKATO_FANG: i32 = 14879;
 const FANG_COUNT: i64 = 25;
 const MIN_LEVEL: i32 = 81;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32640-0.htm")];
 
 pub struct Q00240ImTheOnlyOneYouCanTrust;

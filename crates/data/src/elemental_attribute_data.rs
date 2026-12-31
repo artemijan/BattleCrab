@@ -1,7 +1,3 @@
-//! `data/ElementalAttributeData.xml` (Java `ElementalAttributeData`): the
-//! attribute stones, crystals, jewels and energies, with the element each
-//! adds and how far it can raise an item.
-
 use crate::item_data::ItemData;
 use crate::item_data::kinds::CrystalType;
 use crate::model::stats::Element;
@@ -11,14 +7,9 @@ use tracing::info;
 
 pub const ELEMENTAL_ATTRIBUTE_DATA_FILE: &str = "data/ElementalAttributeData.xml";
 
-/// `FIRST_WEAPON_BONUS`: a weapon's first stone adds 20.
 pub const FIRST_WEAPON_BONUS: i32 = 20;
-/// `NEXT_WEAPON_BONUS`: every later one 5.
 pub const NEXT_WEAPON_BONUS: i32 = 5;
-/// `ARMOR_BONUS`: an armor stone 6.
 pub const ARMOR_BONUS: i32 = 6;
-/// `WEAPON_VALUES`: the cap a kind of stone raises a weapon to, by its
-/// `getMaxLevel` (the last entry is `Integer.MAX_VALUE`).
 pub const WEAPON_VALUES: [i32; 14] = [
     0,
     25,
@@ -35,7 +26,6 @@ pub const WEAPON_VALUES: [i32; 14] = [
     600,
     i32::MAX,
 ];
-/// `ARMOR_VALUES`, the same for armor.
 pub const ARMOR_VALUES: [i32; 14] = [
     0,
     12,
@@ -53,7 +43,6 @@ pub const ARMOR_VALUES: [i32; 14] = [
     i32::MAX,
 ];
 
-/// Java `ElementalItemType`.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
 )]
@@ -68,7 +57,6 @@ pub enum ElementalItemType {
 }
 
 impl ElementalItemType {
-    /// `getMaxLevel`.
     #[must_use]
     pub fn max_level(self) -> i32 {
         match self {
@@ -79,8 +67,7 @@ impl ElementalItemType {
         }
     }
 
-    /// `isSuccess`'s column: weapon then armor for stone, crystal, super
-    /// stone, super crystal and jewel. Energy has none, so it always takes.
+    /// `None` for energy: it has no chance column and always takes.
     fn chance_column(self, weapon: bool) -> Option<usize> {
         let base = match self {
             Self::Stone => 0,
@@ -94,12 +81,10 @@ impl ElementalItemType {
     }
 }
 
-/// Java `ElementalItemHolder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ElementalItem {
     pub element: Element,
     pub kind: ElementalItemType,
-    /// `power`, 0 when the XML gives none: the bonus is then the stock one.
     pub power: i32,
 }
 
@@ -109,7 +94,6 @@ pub struct ElementalAttributeData {
 }
 
 impl ElementalAttributeData {
-    /// Java skips an id with no item template.
     #[must_use]
     pub fn load_from(root: &str, item_data: &ItemData) -> Self {
         let path = format!("{root}{ELEMENTAL_ATTRIBUTE_DATA_FILE}");
@@ -150,26 +134,22 @@ impl ElementalAttributeData {
         Self { items }
     }
 
-    /// `getItemElemental`.
     #[must_use]
     pub fn get(&self, item_id: i32) -> Option<&ElementalItem> {
         self.items.get(&item_id)
     }
 
-    /// `getItemElement`; `None` for Java's `NONE`.
     #[must_use]
     pub fn item_element(&self, item_id: i32) -> Option<Element> {
         self.get(item_id).map(|i| i.element)
     }
 
-    /// `getMaxElementLevel`, -1 for an item that is not a stone.
+    /// -1 for an item that is not a stone.
     #[must_use]
     pub fn max_element_level(&self, item_id: i32) -> i32 {
         self.get(item_id).map_or(-1, |i| i.kind.max_level())
     }
 
-    /// `isSuccess`'s chance in percent, `None` when it always takes (a grade
-    /// below S, or an energy).
     #[must_use]
     pub fn chance(
         &self,
@@ -206,8 +186,6 @@ impl ElementalAttributeData {
 mod tests {
     use super::*;
 
-    /// The power is 0 when a row gives none, and a row whose item does not
-    /// exist is skipped.
     #[test]
     fn a_row_needs_an_item_and_may_leave_its_power_out() {
         let items = ItemData::with_plain_items([1, 2]);

@@ -1,7 +1,3 @@
-//! Port of `data/xml/AppearanceItemData` (`data/AppearanceStones.xml`) and
-//! `model/item/appearance/*`: the appearance stones that change how an item
-//! looks. The runtime is `game_loop::items::appearance`.
-
 use commons::util::push_unique;
 use rustc_hash::FxHashMap;
 
@@ -15,8 +11,7 @@ use crate::xml;
 
 const FILE: &str = "data/AppearanceStones.xml";
 
-/// Java `AppearanceType`; the ordinal is what `ExChooseShapeShiftingItem`
-/// writes.
+/// The ordinal is what `ExChooseShapeShiftingItem` writes.
 #[derive(
     Debug,
     Clone,
@@ -38,8 +33,7 @@ pub enum AppearanceType {
     Restore,
 }
 
-/// Java `AppearanceTargetType`, in ordinal order (an `EnumSet` iterates in
-/// it, which decides `findFirst()`).
+/// The declaration order decides which target type comes first.
 #[derive(
     Debug,
     Clone,
@@ -63,7 +57,6 @@ pub enum AppearanceTargetType {
     All,
 }
 
-/// Java `AppearanceHandType`.
 #[derive(
     Debug,
     Clone,
@@ -83,7 +76,6 @@ pub enum HandType {
     TwoHanded,
 }
 
-/// Java `AppearanceMagicType` (its `PHYISICAL` spelling is the XML value).
 #[derive(
     Debug,
     Clone,
@@ -104,8 +96,6 @@ pub enum MagicType {
     Physical,
 }
 
-/// Java `AppearanceHolder` — one `<visual>` of a FIXED stone that picks the
-/// look by the target's kind.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct AppearanceHolder {
     pub visual_id: i32,
@@ -113,33 +103,26 @@ pub struct AppearanceHolder {
     pub armor_type: ArmorType,
     pub hand_type: HandType,
     pub magic_type: MagicType,
-    /// The body part mask, `SLOT_NONE` for none.
     pub body_part: i64,
 }
 
-/// Java `AppearanceStone`.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct AppearanceStone {
     pub id: i32,
     pub visual_id: i32,
     pub cost: i64,
-    /// `lifeTime`, in ms; 0 for a permanent modification.
+    /// Milliseconds; 0 is permanent.
     pub life_time_ms: i64,
     pub kind: AppearanceType,
     pub weapon_type: WeaponType,
     pub armor_type: ArmorType,
     pub hand_type: HandType,
     pub magic_type: MagicType,
-    /// Sorted by grade level, as an `EnumSet` iterates.
     pub crystal_types: Vec<CrystalType>,
-    /// Sorted by ordinal: the first is `findFirst()`.
     pub target_types: Vec<AppearanceTargetType>,
     pub body_parts: Vec<i64>,
     pub races: Vec<Race>,
     pub races_not: Vec<Race>,
-    /// `<visual>`s in document order. Java files them in a `FxHashSet`, so its
-    /// `findVisualChange` meets them in hash order; the port takes the first
-    /// match in the file.
     pub visuals: Vec<AppearanceHolder>,
 }
 
@@ -158,16 +141,8 @@ impl AppearanceStone {
         }
     }
 
-    /// `AppearanceStone.findVisualChange` — a `<visual>` whose kind fits the
-    /// target item.
-    ///
-    /// J, fixed (round 13): Java keeps the visuals in a `FxHashSet` of
-    /// identity-hashed holders, so when two fit, which one wins changes from
-    /// run to run. Ten FIXED stones list a plain one-handed blunt look before
-    /// a one-handed blunt *magical* one (46268 Frozen: 46384 / 46386), and a
-    /// magic blunt fits both. The port takes the one that names a magic type
-    /// first, then the first in file order, so a magic weapon gets the magic
-    /// look every time.
+    /// When two visuals fit, the one naming a magic type wins, then the first
+    /// in file order, so a magic weapon gets the magic look.
     #[must_use]
     pub fn find_visual_change(
         &self,
@@ -209,14 +184,12 @@ impl AppearanceStone {
             .or_else(|| self.visuals.iter().find(fits))
     }
 
-    /// The `races` / `racesNot` test, by race ordinal.
     #[must_use]
     pub fn allows_race(&self, race: i32) -> bool {
         let has = |list: &[Race]| list.iter().any(|&r| r as i32 == race);
         (self.races.is_empty() || has(&self.races)) && !has(&self.races_not)
     }
 
-    /// `getTargetTypes().stream().findFirst()`.
     #[must_use]
     pub fn first_target(&self) -> Option<AppearanceTargetType> {
         self.target_types.first().copied()
@@ -239,15 +212,12 @@ impl AppearanceData {
         data
     }
 
-    /// `AppearanceItemData.getStone(id)`.
     #[must_use]
     pub fn stone(&self, id: i32) -> Option<&AppearanceStone> {
         self.stones.get(&id)
     }
 
-    /// `Item.getVisualId()` for an item its owner (of race ordinal `race`)
-    /// holds: the stored visual id, or 0 when the FIXED stone that set it
-    /// excludes the race.
+    /// 0 when the FIXED stone that set the look excludes the owner's race.
     #[must_use]
     pub fn visual_id(&self, a: &crate::model::inventory::ItemAppearance, race: i32) -> i32 {
         if a.visual_id > 0
@@ -277,7 +247,6 @@ impl AppearanceData {
 
     fn parse(&mut self, content: &str, items: &ItemData) {
         let mut cur: Option<AppearanceStone> = None;
-        // The child element whose text is being read.
         let mut child: Option<String> = None;
         let finish = |stone: AppearanceStone, stones: &mut FxHashMap<i32, AppearanceStone>| {
             if items.get(stone.id).is_some() {
@@ -347,7 +316,6 @@ impl AppearanceData {
     }
 }
 
-/// The `handType` check: one-handed wants `rhand`, two-handed `lrhand`.
 #[must_use]
 pub fn hand_fits(hand: HandType, body_part: i64) -> bool {
     match hand {
@@ -357,7 +325,6 @@ pub fn hand_fits(hand: HandType, body_part: i64) -> bool {
     }
 }
 
-/// The `magicType` check against `isMagicWeapon()`.
 #[must_use]
 pub fn magic_fits(magic: MagicType, is_magic_weapon: bool) -> bool {
     match magic {
@@ -367,8 +334,7 @@ pub fn magic_fits(magic: MagicType, is_magic_weapon: bool) -> bool {
     }
 }
 
-/// The `armorType` check: only SHIELD and SIGIL are tested; any other armor
-/// type passes.
+/// Only SHIELD and SIGIL are tested; any other armor type passes.
 #[must_use]
 pub fn armor_fits(want: ArmorType, is_armor: bool, armor_type: ArmorType) -> bool {
     match want {
@@ -377,13 +343,11 @@ pub fn armor_fits(want: ArmorType, is_armor: bool, armor_type: ArmorType) -> boo
     }
 }
 
-/// `TimeUtil.parseDuration` in ms. Java throws on a malformed value; this
-/// reads it as 0.
+/// A malformed duration reads as 0.
 fn duration_ms(s: &str) -> i64 {
     commons::util::parse_duration_ms(s).unwrap_or(0)
 }
 
-/// `new AppearanceStone(StatSet)`, the attribute half.
 fn new_stone(e: &quick_xml::events::BytesStart) -> AppearanceStone {
     let attr = |k: &str| xml::attr_str(e, k);
     let target = xml::attr_parse(e, "targetType").unwrap_or_default();
@@ -402,8 +366,8 @@ fn new_stone(e: &quick_xml::events::BytesStart) -> AppearanceStone {
     if target != AppearanceTargetType::None {
         stone.add_target(target);
     }
-    // No grade: every grade the target type allows — accessories and "all"
-    // also take no-grade items; `EVENT` never.
+    // No grade means every grade the target type allows; accessories and "all"
+    // also take no-grade items, `EVENT` never.
     if let Some(g) = attr("grade") {
         stone.add_crystal(g.parse().unwrap_or_default());
     } else {
@@ -443,7 +407,6 @@ fn new_stone(e: &quick_xml::events::BytesStart) -> AppearanceStone {
     stone
 }
 
-/// `new AppearanceHolder(StatSet)`.
 fn new_holder(e: &quick_xml::events::BytesStart) -> AppearanceHolder {
     let attr = |k: &str| xml::attr_str(e, k);
     AppearanceHolder {
@@ -489,8 +452,6 @@ mod tests {
         assert!(data.stone(99).is_none(), "no such item");
     }
 
-    /// The child elements add to the attributes, and the lists keep the order
-    /// of Java's `EnumSet`s whatever the file's.
     #[test]
     fn child_elements_add_grades_targets_parts_and_races() {
         let data = parse(

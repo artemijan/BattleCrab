@@ -1,7 +1,3 @@
-//! The category/slot dispel family, extracted from the `apply_skill_effects`
-//! match. The fixed-list variants (`DispelBySlot`/`DispelBySlotProbability`)
-//! live in `skills::instant` with the rest of the delegated one-liners.
-
 use super::buffs_snapshot;
 use super::handle_buff_expire;
 use crate::game_loop::helpers::is_dead;
@@ -10,23 +6,19 @@ use commons::number::ToNumber;
 use data::model::skill::BuffSlot;
 use data::model::skill::Skill;
 use data::model::skill::effects::DispelSlot;
-/// `DispelBySlotMyself.instant` — same shape as `DispelBySlot` with two
-/// differences that both matter: the list carries **no levels** (every level
-/// of a listed abnormal goes), and an **`irreplaceableBuff` is spared**, which
-/// is what stops Flames of Invincibility from stripping the clan/transform
-/// buffs that `isStayAfterDeath()` also protects.
+/// The list carries no levels, so every level of a listed abnormal goes.
+/// Irreplaceable buffs are spared.
 pub(crate) fn dispel_by_slot_myself(world: &mut World, target_oid: i32, dispel: &[String]) {
     let candidates: Vec<(i32, i32)> =
         buffs_snapshot(world, target_oid, |b| Some((b.skill_id, b.skill_level)));
     let to_dispel: Vec<i32> = candidates
         .into_iter()
         .filter(|&(sid, slvl)| {
-            world.data.skill_data.get(sid, slvl).is_some_and(|bs| {
-                // `!info.getSkill().isIrreplacableBuff()` — the port folds
-                // that tag into `stay_after_death` (G34 S3), which is the
-                // same predicate Java's getter uses.
-                !bs.stay_after_death && dispel.contains(&bs.abnormal_type)
-            })
+            world
+                .data
+                .skill_data
+                .get(sid, slvl)
+                .is_some_and(|bs| !bs.stay_after_death && dispel.contains(&bs.abnormal_type))
         })
         .map(|(sid, _)| sid)
         .collect();
@@ -35,23 +27,12 @@ pub(crate) fn dispel_by_slot_myself(world: &mut World, target_oid: i32, dispel: 
     }
 }
 
-/// `DispelAll.instant` — `effected.stopAllEffects()`, i.e.
-/// `stopEffects(b -> !b.getSkill().isIrreplacableBuff())`: no abnormal-type
-/// list and no level ranking, just "everything that is not irreplacable".
-/// Skill 4177 Cancellation, the raid-boss sweep.
-///
-/// The predicate is `stay_after_death` for the same reason
-/// `dispel_by_slot_myself` uses it: this port folds `<irreplaceableBuff>` into
-/// that field (G34 S3) and cannot tell the three source tags apart. It spares
-/// marginally more than Java here — a skill with only `<stayAfterDeath>`
-/// survives a cancel it would lose upstream — which is the conservative
-/// direction for a buff-stripping effect, and consistent with the fn above.
+/// Irreplaceable buffs are folded into `stay_after_death`, so this also spares
+/// skills that only stay after death.
 pub(crate) fn dispel_all(world: &mut World, target_oid: i32) {
     dispel_all_except(world, target_oid, &[]);
 }
 
-/// [`dispel_all`] sparing the skills in `keep` (Kamaloka's newbie-buff
-/// whitelist).
 pub(crate) fn dispel_all_except(world: &mut World, target_oid: i32, keep: &[i32]) {
     super::suppress::forget(world, target_oid, |b| !keep.contains(&b.skill_id));
     let candidates: Vec<(i32, i32, bool)> = buffs_snapshot(world, target_oid, |b| {
@@ -59,7 +40,6 @@ pub(crate) fn dispel_all_except(world: &mut World, target_oid: i32, keep: &[i32]
     });
     let to_dispel: Vec<i32> = candidates
         .into_iter()
-        // Passives never sit in Java's `_actives` list at all.
         .filter(|&(_, _, passive)| !passive)
         .filter(|&(sid, slvl, _)| {
             world
@@ -76,12 +56,6 @@ pub(crate) fn dispel_all_except(world: &mut World, target_oid: i32, keep: &[i32]
     }
 }
 
-/// `DispelByCategory.instant` — the "Cancel" family (Cancellation, Cleanse,
-/// Purification Field, Touch of Death): unlike the fixed-list dispels this
-/// steals *whatever* is up. `BUFF` walks dances then buffs in reverse cast
-/// order (Java's `getDances()`/`getBuffs()` reversed); `DEBUFF` walks
-/// debuffs. Both stop once `max` buffs are collected. `ALL` is dead in Java
-/// too (no shipped skill uses it) and is a no-op here.
 pub(crate) fn dispel_by_category(
     world: &mut World,
     target_oid: i32,
@@ -90,8 +64,6 @@ pub(crate) fn dispel_by_category(
     rate: i32,
     max: i32,
 ) {
-    // `effected.isDead() || effected.isRaid()` (round 7: the raid half was
-    // missing, so Cancellation stripped a raid boss's buffs).
     if is_dead(world, target_oid) || crate::game_loop::npc::is_raid_npc(world, target_oid) {
         return;
     }
@@ -105,10 +77,8 @@ pub(crate) fn dispel_by_category(
     }
 }
 
-/// `Formulas.calcCancelStealEffects` — the buffs `DispelByCategory` cancels
-/// and `StealAbnormal` steals, as skill ids. Java collects first and checks
-/// `max` after, so a `max` of 0 still takes one; a negative one makes
-/// `new ArrayList<>(max)` throw, and nothing is taken.
+/// A `max` of 0 still takes one buff, because the limit is checked after
+/// collecting; a negative `max` takes nothing.
 pub(crate) fn cancel_steal_effects(
     world: &mut World,
     target_oid: i32,
@@ -120,20 +90,13 @@ pub(crate) fn cancel_steal_effects(
     if max < 0 {
         return Vec::new();
     }
-    // `BuffInfo.getAbnormalTime()` rides along: the duration the entry landed
-    // with (a config override, an `AbnormalTimeChange` reset or a stolen
-    // copy's remainder), which is what `calcCancelSuccess` weighs.
     let mut candidates: Vec<(i32, i32, BuffSlot, i32)> = buffs_snapshot(world, target_oid, |b| {
         Some((b.skill_id, b.skill_level, b.slot, b.abnormal_time))
     });
-    // Reverse cast order — Java's `getDances()`/`getBuffs()` reversed.
     candidates.reverse();
     let mut to_dispel: Vec<i32> = Vec::new();
     match slot {
         DispelSlot::Buff => {
-            // `Formulas.calcCancelSuccess`'s only consumer of
-            // `Stat.RESIST_DISPEL_BUFF` — pumped by `ResistDispelByCategory`
-            // since an earlier slice but unread until now.
             let resist_buff = data::model::stats::Stat::ResistDispelBuff;
             let resist = crate::game_loop::helpers::stat_value(world, target_oid, resist_buff, 1.0);
             'slots: for want in [BuffSlot::Dance, BuffSlot::Buff] {
@@ -182,16 +145,7 @@ pub(crate) fn cancel_steal_effects(
     to_dispel
 }
 
-/// Java `Skill.canBeStolen()` past the passive/toggle terms, which the
-/// `Dance`/`Buff` slot filter already applies: dispellable, not `isDebuff`,
-/// not `irreplaceableBuff` (folded into `stay_after_death`, as
-/// [`dispel_by_slot_myself`] reads it), not a hero or GM tree skill (the GM
-/// tree matched by id, where Java hashes id and level), and not static (`magicType` 2 — the scroll, potion
-/// and cooking buffs) unless it is Caravan's Secret Medicine. Round 7: only
-/// the first term was checked, so a Cancellation could strip a hero buff or an
-/// item buff Java protects.
 fn can_be_stolen(world: &World, bs: &Skill) -> bool {
-    /// `CommonSkill.CARAVANS_SECRET_MEDICINE`.
     const CARAVANS_SECRET_MEDICINE: i32 = 2341;
     !(!bs.can_be_dispelled
         || bs.is_debuff
@@ -205,9 +159,6 @@ fn can_be_stolen(world: &World, bs: &Skill) -> bool {
         || bs.magic_type == 2 && bs.id != CARAVANS_SECRET_MEDICINE)
 }
 
-/// `StealAbnormal.instant` — only from another player: the
-/// `calcCancelStealEffects` picks move to the caster with their remaining
-/// time, through the skill's own effects.
 pub(crate) fn steal_abnormal(
     world: &mut World,
     caster_oid: i32,
@@ -236,36 +187,21 @@ pub(crate) fn steal_abnormal(
         let Some(stolen) = world.data.skill_data.get(skill_id, level).cloned() else {
             continue;
         };
-        // `setAbnormalTime(infoToSteal.getTime())`: the seconds left.
         let remaining =
             (expires_at.saturating_sub(now) / crate::game_loop::time::TICKS_PER_SECOND).to_i32();
         handle_buff_expire(world, target_oid, skill_id);
-        // Java adds the stolen `BuffInfo` straight to the list, past any
-        // landing roll: the self-cast form skips it the same way.
-        // `applyEffectScope(GENERAL, stolen, true, true)`: instant, so a
-        // stolen `MaxHp` heal tops the thief up.
         if super::apply_continuous_effects(world, caster_oid, caster_oid, &stolen, Some(remaining))
         {
-            // `new BuffInfo(effected, effector, …)` — "Invert effected and
-            // effector": the stolen copy's effector is the victim. Applied
-            // as a self-cast above (Java adds it past every landing check),
-            // then re-stamped — entry, tick chain and finish task.
+            // The stolen copy's effector is the victim, so after the self-cast
+            // its entry, tick chain and finish task are re-stamped.
             super::damage::restamp_effector(world, caster_oid, skill_id, caster_oid, target_oid);
             super::vitals::max_vital_heal(world, caster_oid, &stolen);
         }
     }
 }
 
-/// `AbnormalTimeChange.instant` — over the effected's dispellable effects
-/// (debuffs only in `DEBUFF` mode), of `slots` when listed: `resetAbnormalTime`
-/// to what is left plus `time` (`DIFF`) or to the full duration (`DEBUFF`).
-/// A permanent one is left alone. The icons are refreshed either way.
-///
-/// F28: Java's `DEBUFF` mode walks `getDebuffs()` only, so Beat Extension
-/// (19507) and Divine Meditation (19428), which name buff slots (the drums,
-/// `SONG_WEAPON`) and leave `mode` at its default, reset nothing. The port
-/// resets every effect of the listed slots in `DEBUFF` mode; with no slots
-/// (Reset, 11783) it stays debuffs-only.
+/// With listed `slots`, `DEBUFF` mode resets every effect in them, buffs too;
+/// with none it resets debuffs only. Permanent effects are left alone.
 pub(super) fn abnormal_time_change(
     world: &mut World,
     target_oid: i32,
@@ -303,7 +239,6 @@ pub(super) fn abnormal_time_change(
                     .find(|b| b.skill_id == skill_id && b.effector_oid == effector_oid)
             })
             .map(|b| {
-                // `getTime()`: whole seconds left.
                 let left = (b.expires_at_tick.saturating_sub(now) / 10).to_i32();
                 b.abnormal_time = if debuff {
                     b.abnormal_time

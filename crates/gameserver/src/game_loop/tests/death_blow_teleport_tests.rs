@@ -1,7 +1,3 @@
-//! `TriggerSkillByDeathBlow`, `TeleportToPlayer`, `CallTargetParty`,
-//! `GiveItemByExp`, `CreateItem` and `CreateCommonItem`, from Salvation's Java
-//! (Essence has none of them).
-
 use super::*;
 use crate::game_loop::skills::effects::summoning;
 use data::model::skill::effects::SkillEffect;
@@ -10,8 +6,6 @@ const A: i32 = 3001;
 const B: i32 = 3002;
 const C: i32 = 3003;
 
-/// A killing blow on the cloak's bearer casts Power of Darkness, which heals
-/// them full and takes the cloak buff off; a lesser hit does nothing.
 #[test]
 fn a_death_blow_fires_power_of_darkness() {
     let (mut world, ..) = combat_test_world();
@@ -40,9 +34,6 @@ fn a_death_blow_fires_power_of_darkness() {
     assert_eq!(world.vitals(A).cur_hp, f64::from(max));
 }
 
-/// Belief of the Exalted: the caster jumps to its selected player, unless the
-/// player is dead, which the caster is told, or on an event (F40: Java left
-/// that check out).
 #[test]
 fn teleport_to_player_goes_to_the_selection() {
     let (mut world, ..) = combat_test_world();
@@ -69,8 +60,6 @@ fn teleport_to_player_goes_to_the_selection() {
     assert_eq!(pos(&world, A), (1500, 700));
 }
 
-/// Master's Call: the target's other members come to the target; the caster,
-/// in that party too, stays where it is.
 #[test]
 fn call_target_party_gathers_at_the_target() {
     let (mut world, ..) = combat_test_world();
@@ -79,7 +68,6 @@ fn call_target_party_gathers_at_the_target() {
     let _c = ingame_caster(&mut world, 3, C, 0, 500);
     make_party(&mut world, &[A, B, C], LootRule::Random);
     summoning::call_target_party(&mut world, A, B);
-    // Scattered within the teleport offset (`teleToLocation(target, true)`).
     let (x, y) = pos(&world, C);
     let offset = world.cfg.character.teleport_offset();
     assert!((x - 2000).abs() <= offset && y.abs() <= offset);
@@ -87,9 +75,6 @@ fn call_target_party_gathers_at_the_target() {
     assert_eq!(pos(&world, B), (2000, 0));
 }
 
-/// `GiveItemByExp` (Nevit's Gold Hourglass, one scroll per 5 billion): exp
-/// adds up across gains, reaching the amount pays one item and starts the
-/// tally over from nothing, and the tally goes with the buff.
 #[test]
 fn the_hourglass_pays_per_five_billion_exp() {
     use crate::game_loop::skills::effects::support::on_exp_gained;

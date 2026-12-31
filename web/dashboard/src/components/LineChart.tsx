@@ -1,16 +1,5 @@
-/**
- * A hand-rolled SVG line chart for the monitoring page (docs/MONITORING.md
- * §9 item 4: no chart library, matching the dashboard's dependency habit).
- *
- * Drawn at the container's measured pixel width rather than scaled through a
- * viewBox, so strokes and labels stay crisp at every size. Static: no
- * transitions, no filters — the mobile GPU budget (globals.css) has no room
- * for animated SVG on a page that refreshes every 5 seconds.
- *
- * The x axis is the *requested* range, not the data's extent: a server that
- * was down for the first half of the window shows as an empty first half,
- * and missing buckets inside the range break the line (`linePath`).
- */
+// The x axis is the requested range, so missing data shows as a gap. No
+// transitions or filters: the mobile GPU cannot afford them.
 import { useEffect, useId, useRef, useState, type PointerEvent } from "react";
 
 import {
@@ -27,19 +16,15 @@ import { Panel, cx } from "./ui";
 export type ChartLine = {
   label: string;
   values: Array<number | null>;
-  /** A CSS color; the `--chart-*` tokens follow the theme. */
   color: string;
-  /** What the line measures — shown when its legend entry is hovered,
-   *  focused or tapped. */
   description?: string;
 };
 
 const HEIGHT = 168;
 const M = { top: 10, right: 12, bottom: 22, left: 52 };
-/** Half a time label's width, roughly: closer than this to an edge clips. */
+/** A time label closer than this to an edge is clipped. */
 const EDGE_PX = 28;
 
-/** Width of the element, kept current with a ResizeObserver. */
 function useWidth<T extends HTMLElement>() {
   const ref = useRef<T>(null);
   const [width, setWidth] = useState(0);
@@ -72,15 +57,11 @@ export function LineChart({
   from: number;
   to: number;
   bucketMs: number;
-  /** Formats values for the axis, legend and tooltip. */
   format: (v: number) => string;
-  /** Shown instead of the plot when every line is empty. */
   note?: string;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const [hover, setHover] = useState<number | null>(null);
-  // The legend entry whose description is showing. Hover for a mouse, focus
-  // for a keyboard, tap to toggle on touch (no hover there).
   const [explained, setExplained] = useState<number | null>(null);
   const titleId = useId();
   const explainId = useId();
@@ -93,7 +74,6 @@ export function LineChart({
   const y = scale(0, yMax, M.top + plotH, M.top);
   const hasData = lines.some((l) => l.values.some((v) => v !== null));
 
-  // The newest bucket that has a value, per line — what the legend shows.
   const latest = lines.map((l) => {
     for (let i = l.values.length - 1; i >= 0; i--) {
       const v = l.values[i];
@@ -107,8 +87,7 @@ export function LineChart({
     const px = e.clientX - rect.left;
     const t = from + ((px - M.left) / Math.max(1, plotW)) * (to - from);
     const i = nearestIndex(ts, t);
-    // Only snap to a bucket that is actually near the pointer; in a gap the
-    // crosshair should say "no data", not borrow a value from minutes away.
+    // In a gap, show "no data" rather than a value from minutes away.
     setHover(i >= 0 && Math.abs(ts[i]! - t) <= bucketMs ? i : null);
   };
 
@@ -204,8 +183,7 @@ export function LineChart({
                 key={t}
                 x={x(t)}
                 y={HEIGHT - 6}
-                // A tick near either end of the axis anchors inward, or its
-                // label is clipped by the edge of the SVG.
+                // Anchored inward, or the SVG edge clips the label.
                 textAnchor={
                   x(t) > M.left + plotW - EDGE_PX
                     ? "end"
@@ -245,8 +223,6 @@ export function LineChart({
         )}
 
         {explained !== null && lines[explained]?.description && (
-          // Over the plot rather than beside the legend entry: full panel
-          // width never clips at a screen edge, whichever entry it is.
           <div
             id={explainId}
             role="tooltip"

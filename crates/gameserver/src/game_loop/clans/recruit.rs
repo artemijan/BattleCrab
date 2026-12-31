@@ -27,19 +27,15 @@ use data::model::clan_entry::{
     PledgeWaitingInfo,
 };
 
-/// Whether a re-registration lock (a player's or a clan's) still runs.
 fn is_locked(world: &World, locks: &FxHashMap<i32, u64>, id: i32) -> bool {
     locks.get(&id).is_some_and(|&until| until > world.tick)
 }
 
-/// Java `getPlayerLockTime`/`getClanLockTime` — minutes remaining, for the
-/// "try again in N minutes" message.
 fn lock_minutes(world: &World, locks: &FxHashMap<i32, u64>, id: i32) -> i64 {
     let left = |&until: &u64| (until.saturating_sub(world.tick) / 600).to_i64();
     locks.get(&id).map_or(0, left)
 }
 
-/// Tells `player` how many minutes the lock on `id` still runs.
 fn send_lock_minutes(world: &World, player: i32, locks: &FxHashMap<i32, u64>, id: i32) {
     send_sm_with(
         world,
@@ -49,16 +45,6 @@ fn send_lock_minutes(world: &World, player: i32, locks: &FxHashMap<i32, u64>, id
     );
 }
 
-/// Java `PledgeWaitingInfo`/`PledgeApplicantInfo.getPlayerName`/
-/// `getPlayerLvl`/`getClassId`: while the player is in the world the name,
-/// level and class are read from them, else the stored copy. `class_id` is
-/// the stored class (0 for an application, which Java never fills in at
-/// load or apply time).
-///
-/// J, fixed: Java refreshes the class only when the base class differs from
-/// the cached one, so a Human Fighter-based player (base class 0) applying
-/// with the cache at 0 always showed class 0. The port shows the current
-/// class of any player in the world.
 fn live_identity(
     world: &World,
     player_id: i32,
@@ -72,10 +58,6 @@ fn live_identity(
     }
 }
 
-/// The logout write-back of Java's getter caches: `PledgeWaitingInfo` and
-/// `PledgeApplicantInfo` refresh their stored name, level and class from the
-/// online player, so once he logs out the rows keep the last-seen values
-/// instead of the copy from registration. Memory only, as in Java.
 pub(crate) fn on_logout(world: &mut World, player_id: i32) {
     let Some((name, level, class_id)) = world
         .objects
@@ -98,7 +80,6 @@ pub(crate) fn on_logout(world: &mut World, player_id: i32) {
     }
 }
 
-/// `ClanEntryManager.addPlayerApplicationToClan`.
 fn add_player_application(world: &mut World, clan_id: i32, info: PledgeApplicantInfo) -> bool {
     if is_locked(world, &world.recruit_player_lock, info.player_id) {
         return false;
@@ -117,8 +98,6 @@ fn add_player_application(world: &mut World, clan_id: i32, info: PledgeApplicant
     true
 }
 
-/// `ClanEntryManager.removePlayerApplication` (no lock — cancelling an
-/// application is always allowed, matching Java).
 fn remove_player_application(world: &mut World, clan_id: i32, player_id: i32) -> bool {
     let _ = world
         .db
@@ -129,9 +108,6 @@ fn remove_player_application(world: &mut World, clan_id: i32, player_id: i32) ->
         .is_some_and(|m| m.remove(&player_id).is_some())
 }
 
-/// Withdraw every application `player_id` still has open. J, fixed: Java
-/// leaves the others standing when the player joins a clan, so a clan could
-/// take them on an old application after they had left again.
 pub(super) fn withdraw_applications(world: &mut World, player_id: i32) {
     let open: Vec<i32> = world
         .recruit_applicants
@@ -144,13 +120,11 @@ pub(super) fn withdraw_applications(world: &mut World, player_id: i32) {
     }
 }
 
-/// `ClanEntryManager.getClanIdForPlayerApplication`.
 fn clan_id_for_player_application(world: &World, player_id: i32) -> i32 {
     crate::game_loop::helpers::key_where(&world.recruit_applicants, |m| m.contains_key(&player_id))
         .unwrap_or(0)
 }
 
-/// `ClanEntryManager.addToWaitingList`.
 fn add_to_waiting_list(world: &mut World, info: PledgeWaitingInfo) -> bool {
     if is_locked(world, &world.recruit_player_lock, info.player_id) {
         return false;
@@ -163,17 +137,13 @@ fn add_to_waiting_list(world: &mut World, info: PledgeWaitingInfo) -> bool {
     true
 }
 
-/// Who an entry of the recruiting board belongs to.
 #[derive(Clone, Copy)]
 pub(crate) enum Listed {
-    /// `_waitingList`.
     Player(i32),
-    /// `_clanList`.
     Clan(i32),
 }
 
-/// `ClanEntryManager.removeFromWaitingList` and `removeFromClanList` — both
-/// also arm the re-registration lock, unlike removing an application.
+/// Both also arm the re-registration lock, unlike removing an application.
 pub(crate) fn remove_entry(world: &mut World, who: Listed) -> bool {
     let (listed, locks, id, row) = match who {
         Listed::Player(player_id) => (
@@ -196,8 +166,6 @@ pub(crate) fn remove_entry(world: &mut World, who: Listed) -> bool {
     listed
 }
 
-/// `ClanEntryManager.addToClanList`, or `updateClanList` for a clan that is
-/// `listed` already.
 fn put_on_clan_list(
     world: &mut World,
     clan_id: i32,
@@ -233,9 +201,6 @@ fn put_on_clan_list(
     true
 }
 
-/// `ClanEntryManager.load`'s `pledge_recruit` half: an entry whose clan no
-/// longer exists goes through `removeFromClanList`, so its row is deleted too
-/// (the lock it also arms is moot for a clan that is gone).
 pub(crate) fn load_recruit_clans(world: &mut World, rows: Vec<PledgeRecruitInfo>) {
     world.recruit_clans.clear();
     for r in rows {
@@ -249,9 +214,7 @@ pub(crate) fn load_recruit_clans(world: &mut World, rows: Vec<PledgeRecruitInfo>
     }
 }
 
-/// `RequestPledgeRecruitBoardAccess` (ex 0xD5): the leader (or a
-/// `CL_MANAGE_RANKS` holder) registers/updates/removes the clan's recruiting
-/// listing. `apply_type`: 0 remove, 1 add, 2 update.
+/// `apply_type`: 0 remove, 1 add, 2 update.
 pub(crate) fn handle_request_pledge_recruit_board_access(
     world: &mut World,
     client_id: u32,
@@ -320,8 +283,6 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
     }
 }
 
-/// `RequestPledgeRecruitBoardDetail` (ex 0xD6): the full detail pane for one
-/// recruiting clan.
 pub(crate) fn handle_request_pledge_recruit_board_detail(
     world: &World,
     client_id: u32,
@@ -340,8 +301,6 @@ pub(crate) fn handle_request_pledge_recruit_board_detail(
     );
 }
 
-/// `RequestPledgeRecruitBoardSearch` (ex 0xD4): the recruit-board search,
-/// with Java's real unsorted/sorted/by-name branches and 12-per-page paging.
 pub(crate) fn handle_request_pledge_recruit_board_search(
     world: &World,
     client_id: u32,
@@ -352,7 +311,6 @@ pub(crate) fn handle_request_pledge_recruit_board_search(
     let Some((clan_level, karma, search_type, query)) = r.read::<(i32, i32, i32, String)>() else {
         return;
     };
-    // The application type is read, unused (Java: "Helios").
     let Some((sort, descending_raw, page, _application_type)) = r.read::<(i32, i32, i32, i32)>()
     else {
         return;
@@ -452,8 +410,6 @@ pub(crate) fn handle_request_pledge_recruit_board_search(
     );
 }
 
-/// `RequestPledgeWaitingApply` (ex 0xD7): a clanless player applies to a
-/// specific clan.
 pub(crate) fn handle_request_pledge_waiting_apply(
     world: &mut World,
     client_id: u32,
@@ -484,7 +440,7 @@ pub(crate) fn handle_request_pledge_waiting_apply(
             world,
             client_id,
             server_packets::ex_pledge_recruit_apply_info(4),
-        ); // ClanEntryStatus::WAITING
+        );
         let leader_id = world.clans.get(&clan_id).map_or(0, |c| c.leader_id);
         send_to_member(
             world,
@@ -496,8 +452,6 @@ pub(crate) fn handle_request_pledge_waiting_apply(
     }
 }
 
-/// `RequestPledgeWaitingApplied` (ex 0xD8): a clanless player checks their
-/// own pending application.
 pub(crate) fn handle_request_pledge_waiting_applied(world: &World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -527,7 +481,6 @@ pub(crate) fn handle_request_pledge_waiting_applied(world: &World, client_id: u3
     );
 }
 
-/// `RequestPledgeWaitingList` (ex 0xD9): the clan's applicant queue.
 pub(crate) fn handle_request_pledge_waiting_list(world: &World, client_id: u32, ex_body: &[u8]) {
     let Some((player, clan_id)) = player_and_fields::<i32>(world, client_id, ex_body) else {
         return;
@@ -555,8 +508,6 @@ fn send_waiting_list(world: &World, client_id: u32, clan_id: i32) {
     );
 }
 
-/// `RequestPledgeWaitingUser` (ex 0xDA): one applicant's detail, or the whole
-/// queue when that player has no application (Java's own fallback).
 pub(crate) fn handle_request_pledge_waiting_user(world: &World, client_id: u32, ex_body: &[u8]) {
     let Some((player, [clan_id, player_id])) = player_and_ints(world, client_id, ex_body) else {
         return;
@@ -580,8 +531,6 @@ pub(crate) fn handle_request_pledge_waiting_user(world: &World, client_id: u32, 
     }
 }
 
-/// `RequestPledgeWaitingUserAccept` (ex 0xDB): accept (join the applicant
-/// through the shared `add_clan_member` path) or reject an application.
 pub(crate) fn handle_request_pledge_waiting_user_accept(
     world: &mut World,
     client_id: u32,
@@ -595,8 +544,6 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
     let Some((clan_id, ..)) = clan_membership(world, player) else {
         return;
     };
-    // J, fixed: Java lets any member accept or reject an application. The
-    // port asks for the invite privilege, as `RequestJoinPledge` does.
     if refuse_if_unauthorized(world, player, CL_JOIN_CLAN) {
         return;
     }
@@ -604,8 +551,8 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
         remove_player_application(world, clan_id, player_id);
         return;
     }
-    // J, fixed: Java joins whichever player the packet names. The player's own
-    // consent is the application they sent to this very clan, still pending.
+    // The player's consent is their application to this very clan, still
+    // pending: never join a player named only by the packet.
     let applied = world
         .recruit_applicants
         .get(&clan_id)
@@ -635,10 +582,6 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
         }
         return;
     }
-    // J, fixed: Java's accept skips the two clan-side join checks its own
-    // `RequestPledgeSignInForOpenJoiningMethod` makes, so a clan could take
-    // a member the day it dismissed one, or past its member cap. The
-    // acceptor gets the same messages.
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
@@ -648,28 +591,21 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
     add_clan_member(world, clan_id, player_id, 0);
 }
 
-/// `RequestPledgeDraftListSearch` (ex 0xDC): the leader's search of clanless
-/// waiting players.
 pub(crate) fn handle_request_pledge_draft_list_search(
     world: &World,
     client_id: u32,
     ex_body: &[u8],
 ) {
     let mut r = PacketReader::new(ex_body);
-    // The class is read but unused: the role filter is unhandled in Java too.
     let Some((level_min, level_max, _class_id, query)) = r.read::<(i32, i32, i32, String)>() else {
         return;
     };
     let Some((sort, descending_raw)) = r.read::<(i32, i32)>() else {
         return;
     };
-    // Java clamps both bounds to 0..=107 as it reads them.
     let (level_min, level_max) = (level_min.clamp(0, 107), level_max.clamp(0, 107));
     let descending = descending_raw == 2;
 
-    // `(player_id, name, karma, class_id, level)`, the name, level and class
-    // read live for a player in the world (the filter and the sort use them
-    // too, as Java's getters do).
     let all = world.recruit_waiting.values().map(|p| {
         let (name, level, class_id) =
             live_identity(world, p.player_id, &p.name, p.level, p.class_id);
@@ -701,8 +637,7 @@ pub(crate) fn handle_request_pledge_draft_list_search(
     );
 }
 
-/// `RequestPledgeDraftListApply` (ex 0xDD): a clanless player adds/removes
-/// themselves from the global waiting list. `apply_type`: 0 remove, 1 add.
+/// `apply_type`: 0 remove, 1 add.
 pub(crate) fn handle_request_pledge_draft_list_apply(
     world: &mut World,
     client_id: u32,
@@ -714,9 +649,6 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
     let Some(p) = world.objects.get_component::<Player>(&player) else {
         return;
     };
-    // J, fixed: Java refuses anyone but a clan leader, so no clanless player
-    // could ever join the waiting list it exists for. The port takes the
-    // clanless and refuses clan members with Java's message.
     if p.clan_id != 0 {
         send_sm_with(
             world,
@@ -760,9 +692,6 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
     }
 }
 
-/// `RequestPledgeSignInForOpenJoiningMethod` (ex 0x111): instant self-join
-/// into a clan whose recruitment listing is `application_type` open (no
-/// leader approval needed).
 pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
     world: &mut World,
     client_id: u32,
@@ -774,9 +703,8 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
     let Some(recruit) = world.recruit_clans.get(&clan_id) else {
         return;
     };
-    // J, fixed: Java joins the player whatever the listing's joining method,
-    // so this packet skipped the leader's approval on an "apply" listing.
-    // Only an open listing (`application_type` 1) takes a self-join.
+    // Only an open listing takes a self-join; the others need the leader's
+    // approval.
     if recruit.application_type != APPLICATION_TYPE_OPEN {
         return;
     }

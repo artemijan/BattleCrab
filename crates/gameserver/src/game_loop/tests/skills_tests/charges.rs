@@ -1,27 +1,14 @@
-//! Force charges: building them with Focus Momentum, the ten-minute decay,
-//! and spending them on an energy attack.
-
 use super::*;
 use data::model::skill::effects::SkillEffect;
 
-/// Sonic Focus (8) level 1 plus Sonic Mastery (992) level 1 — the
-/// `FocusEnergy` passive that raises `MAX_MOMENTUM` (base 0) to 1 while a
-/// sword is equipped — with Long Sword (2) in hand.
 fn learn_sonic_focus(world: &mut World, oid: i32) {
     let book = &mut world.comp_mut::<SkillBook>(oid).0;
     book.insert(8, 1);
     book.insert(992, 1);
-    // `EquipWeapon` DUAL/DUALBLUNT/SWORD/BLUNT on both skills.
     arm(world, oid, 2);
     passive_skills::refresh_conditioned_passives(world, oid);
 }
 
-/// G19 `FocusMomentum` effect: Sonic Focus (8, real dist data, level 1 grants
-/// max 1 charge) builds "Force" — previously silently dropped, so the
-/// warrior Force-builder skills did nothing. First cast lands (0 → 1, the
-/// `min(maxCharges 1, MAX_MOMENTUM 1)` cap) with SM 324 ("reached maximum
-/// capacity"); recasting at the cap is refused outright (no further gain,
-/// same SM).
 #[test]
 fn focus_momentum_builds_force_and_refuses_past_the_cap() {
     let (mut world, ..) = test_world();
@@ -32,7 +19,7 @@ fn focus_momentum_builds_force_and_refuses_past_the_cap() {
     learn_sonic_focus(&mut world, 5501);
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(8, false));
-    advance_world(&mut world, 20); // hitTime 900 ms
+    advance_world(&mut world, 20);
     assert_eq!(world.player(5501).charges, 1, "0 -> 1, the level-1 cap");
     let packets = drain(&mut rx);
     assert!(
@@ -43,22 +30,13 @@ fn focus_momentum_builds_force_and_refuses_past_the_cap() {
         "reached-cap SystemMessage on the capping cast"
     );
 
-    // Off cooldown or not, the skill is castable again; already at the cap,
-    // it refuses outright (no charge change, same SM, no further gain).
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(8, false));
     advance_world(&mut world, 20);
     assert_eq!(world.player(5501).charges, 1, "still capped at 1");
 }
 
-/// Java's ten-minute Force decay (`ResetChargesTask`): charges clear on their
-/// own, the clock restarts on every gain, and it stops when the pool empties.
-///
-/// The port cannot cancel a scheduled task, so "restart" is a generation
-/// counter — a stale task fires and does nothing. Each leg below fails
-/// differently, so they are asserted separately.
 #[test]
 fn force_charges_decay_after_ten_minutes_and_the_clock_restarts_on_a_gain() {
-    /// 600 000 ms at 100 ms a tick.
     const DECAY: u64 = 6_000;
 
     let charges = |w: &World| w.player(5541).charges;
@@ -74,7 +52,6 @@ fn force_charges_decay_after_ten_minutes_and_the_clock_restarts_on_a_gain() {
         (world, rx)
     };
 
-    // A charge sitting untouched for ten minutes clears itself.
     let (mut world, _rx) = build();
     gain(&mut world);
     assert_eq!(charges(&world), 1, "sanity: Sonic Focus charged");
@@ -83,12 +60,10 @@ fn force_charges_decay_after_ten_minutes_and_the_clock_restarts_on_a_gain() {
     advance_world(&mut world, 200);
     assert_eq!(charges(&world), 0, "and gone just after it");
 
-    // A second gain restarts the clock: the *first* task still fires at its
-    // original deadline and must do nothing, or the pool empties early.
     let (mut world, _rx) = build();
     gain(&mut world);
     advance_world(&mut world, DECAY / 2);
-    world.player_mut(5541).charges = 0; // clear the cap so the next cast really charges
+    world.player_mut(5541).charges = 0;
     gain(&mut world);
     assert_eq!(charges(&world), 1, "recharged");
     advance_world(&mut world, DECAY / 2 + 100);
@@ -101,22 +76,17 @@ fn force_charges_decay_after_ten_minutes_and_the_clock_restarts_on_a_gain() {
     assert_eq!(charges(&world), 0, "the second one still expires on time");
 }
 
-/// `EnergyDamage.instant`: `charge = min(chargeConsume, player.getCharges())`
-/// Force is spent and each one adds 10 % to
-/// `77 * ((pAtk * levelMod) + power) / pDef`. A caster short of Force still
-/// hits, for what it has.
 #[test]
 fn energy_attack_spends_charges_for_bonus_damage() {
     const CASTER: i32 = 5511;
     let npc = NPC_OID + 2;
-    // (damage, charges left) of one uncritical hit, cast with `charges` Force.
     let hit = |charges: i32| -> (f64, i32) {
         let (mut world, ..) = combat_test_world();
         let _rx = ingame_caster(&mut world, 1, CASTER, 0, 0);
         add_test_npc(&mut world, npc, 40001, "Monster", 5, 20, 0, 0);
         {
             let p = world.player_mut(CASTER);
-            p.level = 11; // levelMod (11 + 89) / 100 = 1
+            p.level = 11;
             p.charges = charges;
         }
         world

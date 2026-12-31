@@ -1,7 +1,3 @@
-//! Lobby / enter-world lifecycle packets: the protocol handshake reply, the
-//! character-selection screen, character create/delete acks, and the
-//! select/restart/logout transitions.
-
 use super::opcodes;
 use commons::network::{
     Field::{I32, U8},
@@ -11,30 +7,25 @@ use commons::number::ToNumber;
 
 use data::model::inventory::PaperdollSlot;
 
-/// `serverpackets/KeyPacket` — the reply to `ProtocolVersion`. Java's hands the
-/// client a cipher key; the connection is under TLS here, so there is none.
-///
-/// `result` — 1 = protocol ok, 0 = wrong protocol.
+/// `result`: 1 protocol ok, 0 wrong protocol. No cipher key is sent: the
+/// connection is under TLS.
 #[must_use]
 pub fn key_packet(result: u8, server_id: i32, is_classic: bool) -> Vec<u8> {
     opcodes::VERSION_CHECK.packet(&[U8(result), I32(server_id), U8(u8::from(is_classic))])
 }
 
-/// Port of `serverpackets/LoginFail`. `LoginFail.LOGIN_SUCCESS` = `(-1, 0)`.
 #[must_use]
 pub fn login_fail(success: i32, reason: i32) -> Vec<u8> {
     opcodes::LOGIN_FAIL.ints(&[success, reason])
 }
 
-/// `LoginFail.LOGIN_SUCCESS`.
 #[must_use]
 pub fn login_success() -> Vec<u8> {
     login_fail(-1, 0)
 }
 
-/// `CharSelectionInfo.PAPERDOLL_ORDER` — this packet overrides the base order
-/// with its own 33 slots, which leave out the five agathions (the five
-/// "Salvation" ints written after it stand where they would go).
+/// This packet's own 33 slots: the five agathions are left out, and five other
+/// ints are written where they would go.
 const CHAR_SELECT_PAPERDOLL_ORDER: [PaperdollSlot; 33] = [
     PaperdollSlot::Under,
     PaperdollSlot::REar,
@@ -71,8 +62,6 @@ const CHAR_SELECT_PAPERDOLL_ORDER: [PaperdollSlot; 33] = [
     PaperdollSlot::BroochJewel6,
 ];
 
-/// `CharSelectionInfo.PAPERDOLL_ORDER_VISUAL_ID` — this packet overrides the
-/// `ServerPacket` default with its own 9-slot visual-id order.
 const CHAR_SELECT_PAPERDOLL_VISUAL_ORDER: [PaperdollSlot; 9] = [
     PaperdollSlot::RHand,
     PaperdollSlot::LHand,
@@ -85,7 +74,6 @@ const CHAR_SELECT_PAPERDOLL_VISUAL_ORDER: [PaperdollSlot; 9] = [
     PaperdollSlot::Hair2,
 ];
 
-/// The five armor slots whose enchant effect the lobby shows, in write order.
 const CHAR_SELECT_ENCHANT_ORDER: [PaperdollSlot; 5] = [
     PaperdollSlot::Chest,
     PaperdollSlot::Legs,
@@ -94,9 +82,8 @@ const CHAR_SELECT_ENCHANT_ORDER: [PaperdollSlot; 5] = [
     PaperdollSlot::Feet,
 ];
 
-/// The lobby slot to highlight when the caller gave none: Java's scan for the
-/// highest `lastAccess`, where the first of equal values wins and a list whose
-/// every `lastAccess` is 0 highlights nothing (-1).
+/// The character with the highest `last_access` is highlighted; the first of
+/// equal values wins, and -1 (none) if all are 0.
 fn lobby_active_id(chars: &[data::model::char_data::CharData]) -> i32 {
     let mut last_access = 0;
     let mut active_id = -1;
@@ -109,20 +96,14 @@ fn lobby_active_id(chars: &[data::model::char_data::CharData]) -> i32 {
     active_id
 }
 
-/// The world state `CharSelectionInfo` reads besides the character rows.
 pub struct CharSelectCtx<'a> {
-    /// `ServerConfig.MAX_CHARACTERS_NUMBER_PER_ACCOUNT`.
     pub max_characters: i32,
     pub exp: &'a data::ExperienceData,
-    /// For the hero glow (Java `Hero.isHero`).
     pub olympiad: &'a data::model::olympiad::OlympiadState,
-    /// `RatesConfig.RATE_VITALITY_EXP_MULTIPLIER`.
     pub rate_vitality_exp_multiplier: f64,
-    /// Whether the account may start a Balthus Knight.
     pub balthus_knights: bool,
 }
 
-/// `AbstractVariables.getBoolean`: `Boolean.parseBoolean` of the stored value.
 fn variable_bool(c: &data::model::char_data::CharData, key: &str, default: bool) -> bool {
     c.variables
         .iter()
@@ -130,7 +111,6 @@ fn variable_bool(c: &data::model::char_data::CharData, key: &str, default: bool)
         .map_or(default, |(_, v)| v.eq_ignore_ascii_case("true"))
 }
 
-/// `AbstractVariables.getInt`.
 fn variable_int(c: &data::model::char_data::CharData, key: &str, default: i32) -> i32 {
     c.variables
         .iter()
@@ -139,7 +119,6 @@ fn variable_int(c: &data::model::char_data::CharData, key: &str, default: i32) -
         .unwrap_or(default)
 }
 
-/// Port of `serverpackets/CharSelectionInfo` (protocol 140).
 #[must_use]
 pub fn char_selection_info(
     login_name: &str,
@@ -151,12 +130,12 @@ pub fn char_selection_info(
     let now = commons::util::now_millis();
     let mut w = opcodes::CHARACTER_SELECTION_INFO.writer();
     let size = chars.len().to_i32();
-    w.write_i32(size); // created character count
+    w.write_i32(size);
     w.write_i32(ctx.max_characters);
-    w.write_u8(u8::from(size == ctx.max_characters)); // 1 = can't create new char
+    w.write_u8(u8::from(size == ctx.max_characters));
     w.write_u8(1); // 1 = can play free until level 85
     w.write_i32(2); // client region flag
-    w.write_u8(0); // gift message for inactive accounts
+    w.write_u8(0);
     w.write_u8(u8::from(ctx.balthus_knights));
 
     let active_id = if active_id == -1 {
@@ -170,8 +149,8 @@ pub fn char_selection_info(
             VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID,
         };
 
-        // `restoreChar`: a character on a subclass shows that class's exp,
-        // SP, level and vitality (`loadCharacterSubclassInfo`).
+        // A character on a subclass shows that class's exp, SP, level and
+        // vitality.
         let active = (c.class_id != c.base_class_id)
             .then(|| c.subclasses.iter().find(|s| s.class_id == c.class_id))
             .flatten();
@@ -179,8 +158,7 @@ pub fn char_selection_info(
             .map_or((c.exp, c.sp, c.level, c.vitality_points), |s| {
                 (s.exp, s.sp, s.level, s.vitality_points)
             });
-        // A base class of 0 (characters from before the column) shows the
-        // active class.
+        // A base class of 0 (old characters) shows the active class.
         let base_class_id = if c.base_class_id == 0 && c.class_id > 0 {
             c.class_id
         } else {
@@ -190,12 +168,12 @@ pub fn char_selection_info(
         w.write_i32(c.object_id);
         w.write_string(login_name);
         w.write_i32(session_id);
-        w.write_i32(0); // clan id
-        w.write_i32(0); // builder level
+        w.write_i32(0);
+        w.write_i32(0);
         w.write_i32(c.sex);
         w.write_i32(c.race);
         w.write_i32(base_class_id);
-        w.write_i32(1); // game server name
+        w.write_i32(1);
         w.write_i32(c.x);
         w.write_i32(c.y);
         w.write_i32(c.z);
@@ -209,14 +187,10 @@ pub fn char_selection_info(
         w.write_i32(c.pk_kills);
         w.write_i32(c.pvp_kills);
         for _ in 0..9 {
-            w.write_i32(0); // 7 reserved + 2 Ertheia
+            w.write_i32(0);
         }
-        // Per-character paperdoll (Java `CharacterInfoHolder`), read from the
-        // `items` rows loaded alongside the character.
         let inv = data::model::inventory::Inventory::from_rows(&c.items);
         for slot in CHAR_SELECT_PAPERDOLL_ORDER {
-            // `restoreVisibleInventory` shows a restyled item as its look
-            // ("fix for hair appearance conflicting with original model").
             let item_id = match inv.paperdoll_visual_id(slot) {
                 0 => inv.paperdoll_item_id(slot),
                 visual_id => visual_id,
@@ -224,7 +198,7 @@ pub fn char_selection_info(
             w.write_i32(item_id);
         }
         for _ in 0..5 {
-            w.write_i32(0); // Salvation
+            w.write_i32(0);
         }
         for slot in CHAR_SELECT_PAPERDOLL_VISUAL_ORDER {
             let visual_id = inv.paperdoll_visual_id(slot);
@@ -234,15 +208,13 @@ pub fn char_selection_info(
             let enchant = inv.paperdoll_enchant_level(slot);
             w.write_short(enchant);
         }
-        // `CharacterInfoHolder.getHairStyle()` and the rest: a Beauty Shop
-        // look drawn over the character's own.
         w.write_i32(variable_int(c, VISUAL_HAIR_ID, c.hair_style));
         w.write_i32(variable_int(c, VISUAL_HAIR_COLOR_ID, c.hair_color));
         w.write_i32(variable_int(c, VISUAL_FACE_ID, c.face));
         w.write_f64(f64::from(c.max_hp));
         w.write_f64(f64::from(c.max_mp));
         w.write_i32(if c.access_level < 0 {
-            -1 // banned
+            -1
         } else if c.delete_time > 0 {
             ((c.delete_time - now) / 1000).to_i32()
         } else {
@@ -250,21 +222,19 @@ pub fn char_selection_info(
         });
         w.write_i32(c.class_id);
         w.write_i32(i32::from(i.to_i32() == active_id));
-        w.write_byte(inv.paperdoll_enchant_level(PaperdollSlot::RHand).min(127)); // rhand weapon enchant (capped 127)
-        // The worn weapon's augmentation (`item_variations`), 0 when none.
+        w.write_byte(inv.paperdoll_enchant_level(PaperdollSlot::RHand).min(127));
         let weapon = inv.paperdoll_item(PaperdollSlot::RHand);
         w.write_i32(weapon.map_or(0, |i| i.augment_option1));
         w.write_i32(weapon.map_or(0, |i| i.augment_option2));
-        w.write_i32(0); // transform: retail shows none at character select
-        w.write_i32(0); // pet npc id
-        w.write_i32(0); // pet level
-        w.write_i32(0); // pet food
-        w.write_i32(0); // pet food level
-        w.write_f64(0.0); // pet hp
-        w.write_f64(0.0); // pet mp
+        w.write_i32(0);
+        w.write_i32(0);
+        w.write_i32(0);
+        w.write_i32(0);
+        w.write_i32(0);
+        w.write_f64(0.0);
+        w.write_f64(0.0);
         w.write_i32(vitality_points);
-        // Java's `(int) RATE_VITALITY_EXP_MULTIPLIER * 100`: the cast binds
-        // to the multiplier, so 2.5 shows as 200.
+        // The multiplier is truncated before the `* 100`, so 2.5 shows as 200.
         w.write_i32(
             ctx.rate_vitality_exp_multiplier
                 .to_i32()
@@ -275,9 +245,9 @@ pub fn char_selection_info(
             data::model::components::player::VITALITY_ITEMS_USED,
             0,
         ));
-        w.write_i32(i32::from(c.access_level != -100)); // char active
+        w.write_i32(i32::from(c.access_level != -100));
         w.write_u8(u8::from(c.noble));
-        w.write_u8(u8::from(ctx.olympiad.is_hero(c.object_id))); // hero glow
+        w.write_u8(u8::from(ctx.olympiad.is_hero(c.object_id)));
         w.write_u8(u8::from(variable_bool(
             c,
             data::model::components::player::HAIR_ACCESSORY_ENABLED,
@@ -287,8 +257,6 @@ pub fn char_selection_info(
     w.into_bytes()
 }
 
-/// Java `(float) (exp - base) / (next - base)`: a float division, widened to
-/// the double the packet carries.
 fn exp_percent(exp: &data::ExperienceData, current_exp: i64, level: i32) -> f64 {
     let base = exp.exp_for_level(level);
     let next = exp.exp_for_level(level + 1);
@@ -300,8 +268,6 @@ fn exp_percent(exp: &data::ExperienceData, current_exp: i64, level: i32) -> f64 
     }
 }
 
-/// `serverpackets/NewCharacterSuccess` — the base-stat table for the creation
-/// screen (one entry per offered template).
 #[must_use]
 pub fn new_character_success(
     templates: &[(
@@ -337,62 +303,50 @@ pub fn new_character_success(
     w.into_bytes()
 }
 
-/// `serverpackets/CharCreateOk`.
 #[must_use]
 pub fn char_create_ok() -> Vec<u8> {
     opcodes::CHAR_CREATE_SUCCESS.ints(&[1])
 }
 
-/// `serverpackets/CharCreateFail` (`CharCreateFail.REASON_*`).
 #[must_use]
 pub fn char_create_fail(reason: i32) -> Vec<u8> {
     opcodes::CHAR_CREATE_FAIL.ints(&[reason])
 }
 
-/// `serverpackets/CharDeleteSuccess`.
 #[must_use]
 pub fn char_delete_success() -> Vec<u8> {
     opcodes::CHAR_DELETE_SUCCESS.packet(&[])
 }
 
-/// `serverpackets/CharDeleteFail` (`CharacterDeleteFailType`).
 #[must_use]
 pub fn char_delete_fail(reason: i32) -> Vec<u8> {
     opcodes::CHAR_DELETE_FAIL.ints(&[reason])
 }
 
-/// Port of `serverpackets/ExIsCharNameCreatable`. `allowed` = -1 when the name
-/// may be used; 1..5 is a `RequestCharacterNameCreatable` failure reason.
+/// `allowed`: -1 when the name may be used, 1..5 is the reason it may not.
 #[must_use]
 pub fn ex_is_char_name_creatable(allowed: i32) -> Vec<u8> {
     opcodes::EX_IS_CHAR_NAME_CREATABLE.ints(&[allowed])
 }
 
-/// `Ex2ndPasswordCheck`: the PIN window — `PASSWORD_NEW` 0, `PASSWORD_PROMPT`
-/// 1, `PASSWORD_OK` 2.
+/// `window_type`: 0 new PIN, 1 prompt, 2 ok.
 #[must_use]
 pub fn ex_2nd_password_check(window_type: i32) -> Vec<u8> {
     opcodes::EX_2ND_PASSWORD_CHECK.ints(&[window_type, 0])
 }
 
-/// `Ex2ndPasswordVerify`: `PASSWORD_OK` 0, `PASSWORD_WRONG` 1,
-/// `PASSWORD_BAN` 2, and the wrong tries so far.
+/// `mode`: 0 ok, 1 wrong, 2 banned.
 #[must_use]
 pub fn ex_2nd_password_verify(mode: i32, wrong_tentatives: i32) -> Vec<u8> {
     opcodes::EX_2ND_PASSWORD_VERIFY.ints(&[mode, wrong_tentatives])
 }
 
-/// `Ex2ndPasswordAck`: the request (`_changePass`) and whether the PIN broke
-/// the pattern (`response == WRONG_PATTERN`, 1).
 #[must_use]
 pub fn ex_2nd_password_ack(status: u8, wrong_pattern: bool) -> Vec<u8> {
     opcodes::EX_2ND_PASSWORD_ACK.packet(&[U8(status), I32(i32::from(wrong_pattern)), I32(0)])
 }
 
-/// Port of `serverpackets/CharSelected` — the reply to `CharacterSelect` that
-/// starts the enter-world loading screen. `game_time` is game-minutes of the
-/// in-game day (`game_time::game_time_minutes`, G33; the client self-advances
-/// from it).
+/// `game_time` is in game-minutes of the in-game day.
 #[must_use]
 pub fn char_selected(v: &data::model::PlayerView, session_id: i32, game_time: i32) -> Vec<u8> {
     let data::model::PlayerView { p, pos, vitals, .. } = v;
@@ -406,7 +360,7 @@ pub fn char_selected(v: &data::model::PlayerView, session_id: i32, game_time: i3
     w.write_i32(i32::from(p.is_female));
     w.write_i32(p.race);
     w.write_i32(p.class_id);
-    w.write_i32(1); // active
+    w.write_i32(1);
     w.write_i32(pos.x);
     w.write_i32(pos.y);
     w.write_i32(pos.z);
@@ -429,31 +383,24 @@ pub fn char_selected(v: &data::model::PlayerView, session_id: i32, game_time: i3
     w.into_bytes()
 }
 
-/// Port of `serverpackets/RestartResponse` (`TRUE`/`FALSE` statics): whether
-/// the `RequestRestart` was accepted — `true` sends the client back to the
-/// character-selection screen (a `CharSelectionInfo` must follow).
+/// `true` sends the client back to character selection; a `CharSelectionInfo`
+/// must follow.
 #[must_use]
 pub fn restart_response(result: bool) -> Vec<u8> {
     opcodes::RESTART_RESPONSE.ints(&[i32::from(result)])
 }
 
-/// Port of `serverpackets/LeaveWorld` (`LOG_OUT_OK`): the "safe to quit"
-/// acknowledgement for the client's `Logout`; the server closes the connection
-/// right after it.
 #[must_use]
 pub fn leave_world() -> Vec<u8> {
     opcodes::LOG_OUT_OK.packet(&[])
 }
 
-/// Port of `serverpackets/ServerClose` (`SEVER_CLOSE`): sent before the server
-/// closes a connection it refuses (`CharacterSelect`'s ban gate).
 #[must_use]
 pub fn server_close() -> Vec<u8> {
     opcodes::SEVER_CLOSE.packet(&[])
 }
 
-/// Port of `serverpackets/NetPing` — the answer to the base `RequestNetPing`:
-/// the in-game time (`GameTimeTaskManager.getGameTime`, game-minutes).
+/// `game_time` is in game-minutes.
 #[must_use]
 pub fn net_ping(game_time: i32) -> Vec<u8> {
     opcodes::NET_PING.ints(&[game_time])
@@ -478,7 +425,7 @@ mod tests {
     fn active_id_is_the_first_most_recently_accessed() {
         let now = commons::util::now_millis();
         for (case, chars, active) in [
-            // One marked for deletion is still eligible, as in Java.
+            // A character marked for deletion is still eligible.
             (
                 "the first of equals",
                 vec![chr(100, 0), chr(300, now), chr(300, 0)],
@@ -491,9 +438,6 @@ mod tests {
         }
     }
 
-    /// The protocol-140 layout: two header bytes after the region flag, five
-    /// zero ints between the paperdoll and the visual ids, `-1` in the delete
-    /// timer of a banned character, and the hero glow as a bool.
     #[test]
     fn salvation_layout() {
         use commons::network::PacketReader;
@@ -530,9 +474,9 @@ mod tests {
         assert_eq!(r.read_u8(), Some(1), "Balthus Knights");
 
         assert_eq!(r.read_string().as_deref(), Some("Hero"));
-        r.read_i32(); // object id
+        r.read_i32();
         assert_eq!(r.read_string().as_deref(), Some("acct"));
-        r.read_bytes(4 * 10 + 8 * 2 + 8 * 3 + 4 * 4 + 4 * 9); // through the reserved ints
+        r.read_bytes(4 * 10 + 8 * 2 + 8 * 3 + 4 * 4 + 4 * 9);
         let paperdoll = super::CHAR_SELECT_PAPERDOLL_ORDER.len();
         r.read_bytes(4 * paperdoll);
         assert_eq!(
@@ -540,29 +484,26 @@ mod tests {
             Some([0; 5]),
             "the five Salvation ints"
         );
-        r.read_bytes(4 * 9 + 2 * 5 + 4 * 3 + 8 * 2); // visual ids .. max MP
+        r.read_bytes(4 * 9 + 2 * 5 + 4 * 3 + 8 * 2);
         assert_eq!(
             r.read_i32(),
             Some(-1),
             "a banned character has no delete timer"
         );
-        r.read_bytes(4 * 2 + 1 + 4 * 3 + 4 * 4 + 8 * 2 + 4); // class .. vitality
+        r.read_bytes(4 * 2 + 1 + 4 * 3 + 4 * 4 + 8 * 2 + 4);
         assert_eq!(
             r.read_i32(),
             Some(200),
             "the cast binds before the multiply"
         );
         assert_eq!(r.read_i32(), Some(3), "vitality items used");
-        r.read_i32(); // active
-        r.read_u8(); // noble
+        r.read_i32();
+        r.read_u8();
         assert_eq!(r.read_u8(), Some(1), "hero glow is a bool");
         assert_eq!(r.read_u8(), Some(1), "hair accessory defaults to shown");
         assert_eq!(r.remaining(), 0);
     }
 
-    /// `CharacterInfoHolder` as Java fills it: a character on a subclass
-    /// shows that class's SP, exp, level and vitality; the Beauty Shop look
-    /// replaces the hair and face; the worn weapon's augmentation is shown.
     #[test]
     fn subclass_beauty_look_and_augmentation() {
         use commons::network::PacketReader;
@@ -627,10 +568,10 @@ mod tests {
         let pkt = super::char_selection_info("acct", 9, &[c], 0, &ctx);
 
         let mut r = PacketReader::new(&pkt[1..]);
-        r.read_bytes(4 + 4 + 1 + 1 + 4 + 1 + 1); // header
-        r.read_string(); // name
-        r.read_i32(); // object id
-        r.read_string(); // login
+        r.read_bytes(4 + 4 + 1 + 1 + 4 + 1 + 1);
+        r.read_string();
+        r.read_i32();
+        r.read_string();
         r.read_bytes(4 * 5);
         assert_eq!(r.read_i32(), Some(10), "base class");
         r.read_bytes(4 * 4 + 8 * 2);
@@ -646,13 +587,13 @@ mod tests {
         assert_eq!(r.read_i32(), Some(4), "beauty hair");
         assert_eq!(r.read_i32(), Some(5), "beauty hair colour");
         assert_eq!(r.read_i32(), Some(6), "beauty face");
-        r.read_bytes(8 * 2 + 4); // max HP/MP, delete timer
+        r.read_bytes(8 * 2 + 4);
         assert_eq!(r.read_i32(), Some(12), "the active class");
-        r.read_i32(); // active
-        r.read_u8(); // weapon enchant
+        r.read_i32();
+        r.read_u8();
         assert_eq!(r.read_i32(), Some(11), "augmentation option 1");
         assert_eq!(r.read_i32(), Some(22), "augmentation option 2");
-        r.read_bytes(4 * 5 + 8 * 2); // transform, pet
+        r.read_bytes(4 * 5 + 8 * 2);
         assert_eq!(r.read_i32(), Some(333), "the subclass's vitality");
     }
 }

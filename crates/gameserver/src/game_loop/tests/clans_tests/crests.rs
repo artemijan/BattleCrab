@@ -1,6 +1,3 @@
-//! Crests: the pledge crest, the chunked large crest, and the ally crest
-//! syncing on a membership change.
-
 use super::*;
 use commons::number::ToNumber;
 use network::server_packets::sm_ids;
@@ -9,21 +6,17 @@ fn crest_bytes(len: usize, fill: u8) -> Vec<u8> {
     vec![fill; len]
 }
 
-/// Small clan-crest set/delete: the level-3 gate, privilege gate, dissolution
-/// gate, oversized-payload reject, and a full set→query→delete round trip
-/// that keeps `UserInfo`'s crest id in sync for every online member.
 #[test]
 fn small_pledge_crest_set_query_delete() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3003);
 
-    // Oversized payload (readImpl itself bails on this dist's 256-byte cap).
+    // Past the 256-byte cap the request is rejected while being read.
     clans::handle_request_set_pledge_crest(&mut world, 1, &int_body(300));
     assert!(
         world.crests.is_empty(),
         "oversized request never reaches runImpl"
     );
 
-    // Below level 3.
     let img = crest_bytes(64, 7);
     clans::handle_request_set_pledge_crest(&mut world, 1, &crest_body(&img));
     assert!(has_sm(
@@ -31,21 +24,18 @@ fn small_pledge_crest_set_query_delete() {
         sm_ids::A_CLAN_CREST_CAN_ONLY_BE_REGISTERED_WHEN_THE_CLAN_S_SKILL_LEVEL_IS_3_OR_ABOVE
     ));
 
-    // Dissolving gate.
     world.clans.get_mut(&5000).unwrap().level = 3;
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = i64::MAX;
     clans::handle_request_set_pledge_crest(&mut world, 1, &crest_body(&img));
     assert!(has_sm(&drain(&mut a_rx), sm_ids::AS_YOU_ARE_CURRENTLY_SCHEDULE_FOR_CLAN_DISSOLUTION_YOU_CANNOT_REGISTER_OR_DELETE_A_CLAN_CREST));
     world.clans.get_mut(&5000).unwrap().dissolving_expiry_time = 0;
 
-    // No CL_REGISTER_CREST privilege.
     clans::handle_request_set_pledge_crest(&mut world, 2, &crest_body(&img));
     assert!(has_sm(
         &drain(&mut b_rx),
         sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT
     ));
 
-    // Success: stored, persisted, id on the clan + every online member.
     clans::handle_request_set_pledge_crest(&mut world, 1, &crest_body(&img));
     let crest_id = world.clans[&5000].crest_id;
     assert_ne!(crest_id, 0);
@@ -61,7 +51,6 @@ fn small_pledge_crest_set_query_delete() {
         )
     );
 
-    // Query answers with the stored bitmap.
     clans::handle_request_pledge_crest(&world, 1, &int_body(crest_id));
     let pkts = drain(&mut a_rx);
     let pkt = pkts
@@ -70,7 +59,6 @@ fn small_pledge_crest_set_query_delete() {
         .expect("PledgeCrest sent");
     assert_eq!(&pkt[13..13 + img.len()], img.as_slice());
 
-    // Delete.
     clans::handle_request_set_pledge_crest(&mut world, 1, &crest_body(&[]));
     assert_eq!(world.clans[&5000].crest_id, 0);
     assert!(
@@ -84,12 +72,10 @@ fn small_pledge_crest_set_query_delete() {
     ));
 }
 
-/// Large clan crest: the 2176-byte cap, the set, and the query answer. The id
-/// reaches the `UserInfo` of every online member while the clan holds a castle
-/// or hall, without one it is 0 there.
+/// `UserInfo` carries the large crest id only while the clan holds a castle or
+/// hall, else 0.
 #[test]
 fn large_pledge_crest_set_and_query() {
-    // Ids that cannot turn up in a packet by chance.
     const FIRST_ID: i32 = 0x4243_4445;
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -98,7 +84,6 @@ fn large_pledge_crest_set_and_query() {
     world.clans.get_mut(&5000).unwrap().level = 3;
     world.next_crest_id = FIRST_ID;
 
-    // Over the 2176 cap.
     clans::handle_request_ex_set_pledge_crest_large(&mut world, 1, &int_body(3000));
     assert!(world.crests.is_empty());
 
@@ -136,7 +121,6 @@ fn large_pledge_crest_set_and_query() {
     );
     assert_eq!(&emblem[27..27 + img.len()], img.as_slice());
 
-    // Another crest, now that the clan holds a castle.
     world.clans.get_mut(&5000).unwrap().castle_id = 1;
     clans::handle_request_ex_set_pledge_crest_large(&mut world, 1, &crest_body(&img));
     assert_eq!(world.clans[&5000].crest_large_id, FIRST_ID + 1);
@@ -145,8 +129,6 @@ fn large_pledge_crest_set_and_query() {
     }
 }
 
-/// Ally crest: only the alliance leader may set it; joining/leaving syncs
-/// `Player.ally_crest_id`.
 #[test]
 fn ally_crest_set_and_sync_on_membership_change() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = two_clans();
@@ -160,7 +142,6 @@ fn ally_crest_set_and_sync_on_membership_change() {
     world.player_mut(3003).ally_id = 5000;
     drain_db(&mut db_rx);
 
-    // A member clan's leader cannot set the ally crest.
     let img = crest_bytes(50, 3);
     clans::handle_request_set_ally_crest(&mut world, 2, &crest_body(&img));
     assert!(has_sm(
@@ -168,7 +149,6 @@ fn ally_crest_set_and_sync_on_membership_change() {
         sm_ids::THIS_FEATURE_IS_ONLY_AVAILABLE_TO_ALLIANCE_LEADERS
     ));
 
-    // The alliance leader sets it — every member clan's online players sync.
     clans::handle_request_set_ally_crest(&mut world, 1, &crest_body(&img));
     let crest_id = world.clans[&5000].ally_crest_id;
     assert_ne!(crest_id, 0);
@@ -182,7 +162,6 @@ fn ally_crest_set_and_sync_on_membership_change() {
         sm_ids::THE_CREST_WAS_SUCCESSFULLY_REGISTERED
     ));
 
-    // A member leaving picks up ally_crest_id = 0 (their own row only).
     clans::handle_ally_leave(&mut world, 2);
     assert_eq!(world.clans[&5001].ally_crest_id, 0);
     assert_eq!(world.player(3003).ally_crest_id, 0);
@@ -191,7 +170,6 @@ fn ally_crest_set_and_sync_on_membership_change() {
         "the leader clan keeps its own crest"
     );
 
-    // A fresh join inherits the leader clan's current ally crest.
     let mut c_rx = ingame_player(&mut world, 3, 3005, 0, 0, 0);
     install_clan(&mut world, 5002, &[3005]);
     world.clans.get_mut(&5002).unwrap().level = 5;

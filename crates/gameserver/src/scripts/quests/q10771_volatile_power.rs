@@ -1,13 +1,3 @@
-//! Volatile Power (10771) — port of
-//! `dist/game/data/scripts/quests/Q10771_VolatilePower/`: Janssen gives an
-//! Ertheia twenty Shining Mysterious Fragments to grind to dust in Cruma
-//! Tower's hidden crushers; each crusher grinds one to three, calls up three
-//! Fragment Eaters and burns out.
-//!
-//! F173: a crusher keeps grinding until it vanishes five seconds later, so
-//! clicking it again ground more fragments and called more eaters from the
-//! one crusher. The port's crusher works once.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, MinLevel, Race},
@@ -22,11 +12,9 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10771_VolatilePower";
 
-// NPCs
 const JANSSEN: i32 = 30484;
 const HIDDEN_CRUSHER: i32 = 33990;
 const FRAGMENT_EATER: i32 = 27533;
-// Items
 const SHINING_MYSTERIOUS_FRAGMENT: i32 = 39713;
 const NORMAL_FRAGMENT_DUST: i32 = 39714;
 
@@ -39,7 +27,6 @@ const THE_DEVICE_RAN_OUT_OF_MAGIC: i32 = 1_802_538;
 const THE_DEVICE_RAN_OUT_OF_MAGIC_TRY_LOOKING_FOR_ANOTHER: i32 = 1_802_539;
 const KILL_THEM_DONT_LET_THEM_GET_AWAY: i32 = 1_802_540;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "30484-00.htm"),
     (MinLevel(MIN_LEVEL), "30484-00.htm"),
@@ -49,7 +36,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30484-02.htm", Show),
     ("30484-03.htm", Show),
@@ -144,7 +130,7 @@ impl QuestScript for Q10771VolatilePower {
         ctx.play_sound(quest_sounds::ITEMGET);
         ctx.add_timer("DESTROY_COUNT", 2000, crusher, ctx.player);
         if ctx.quest_items_count(NORMAL_FRAGMENT_DUST) >= 20 {
-            // Java skips cond 2.
+            // The quest has no cond 2 step here.
             ctx.set_cond(3, true);
         }
         None

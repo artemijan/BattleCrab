@@ -1,6 +1,3 @@
-//! Death item drops (G20): the karma penalty for dying as a PK, and the
-//! gentler drop a monster kill can cause.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -11,8 +8,6 @@ const VICTIM: i32 = 2001;
 const KILLER: i32 = 2002;
 const LOOT_ITEM: i32 = 8400;
 
-/// The victim and the killer, side by side, and certain drops: every rate at
-/// 100 so the rolls can't hide a wiring bug.
 fn drop_world() -> World {
     let (mut world, ..) = cast_test_world();
     {
@@ -34,7 +29,6 @@ fn drop_world() -> World {
     world
 }
 
-/// A PK with `pk_kills` past the limit, holding `stacks` distinct items.
 fn pk_victim(world: &mut World, stacks: i32) {
     {
         let p = world.player_mut(VICTIM);
@@ -47,18 +41,16 @@ fn pk_victim(world: &mut World, stacks: i32) {
     }
 }
 
-/// How many items (stacks) `oid` carries.
 fn item_rows(world: &World, oid: i32) -> usize {
     world.bag(oid).items().len()
 }
 
-/// A stackable etc item that may drop.
 fn loot(item_id: i32) -> ItemTemplate {
     ItemTemplate {
         item_id,
         name: format!("Loot {item_id}"),
         kind: data::item_data::kinds::ItemKind::Etc,
-        type2: 5, // not a weapon, not a quest item
+        type2: 5, // `type2` 5 is neither a weapon nor a quest item.
         is_stackable: true,
         ..ItemTemplate::for_test()
     }
@@ -68,9 +60,6 @@ fn kill_by_player(world: &mut World) {
     crate::game_loop::death::player_do_die(world, VICTIM, KILLER);
 }
 
-/// A repeat **PK** killed by another player scatters their inventory. A clean
-/// player does not (a karma penalty, not general looting), nor a PK below
-/// `MinimumPKRequiredToDrop`, nor one who dies in an arena.
 #[test]
 fn only_a_repeat_pk_outside_an_arena_drops_to_a_player() {
     for (label, reputation, pk_kills, arena, drops) in [
@@ -98,8 +87,6 @@ fn only_a_repeat_pk_outside_an_arena_drops_to_a_player() {
     }
 }
 
-/// Dying to a **monster** uses the player rates — a clean player can still
-/// lose something.
 #[test]
 fn monster_kill_uses_the_player_rates() {
     let mut world = drop_world();
@@ -117,9 +104,6 @@ fn monster_kill_uses_the_player_rates() {
     assert_eq!(ground_item_count(&world), 1);
 }
 
-/// `onDieDropItem`'s first gate: a clean victim whose clan is at war with the
-/// killer's drops nothing. It shows on a symbol totem's kill: the totem is an
-/// NPC, which rolls the player rates, and `asPlayer()` is its summoner.
 #[test]
 fn war_deaths_never_drop_items() {
     use data::model::clan::{ClanWar, ClanWarState};
@@ -151,7 +135,6 @@ fn war_deaths_never_drop_items() {
     }
 }
 
-/// The drop count is capped by the configured limit.
 #[test]
 fn drop_count_is_capped_by_the_limit() {
     let mut world = drop_world();
@@ -164,12 +147,8 @@ fn drop_count_is_capped_by_the_limit() {
     assert_eq!(item_rows(&world, VICTIM), 3, "the rest is kept");
 }
 
-/// What stays with a PK however deep the karma. `Player.onDieDropItem` skips
-/// `isShadowItem() || isTimeLimitedItem() || !isDropable() || ADENA ||
-/// TYPE2_QUEST`, and `Item.isDropable()` is the instance's rule: an augmented
-/// item (`AltAllowAugmentTrade = False`) and one with a visual id stay too.
-/// `isShadowItem()` is `_mana >= 0` on the **instance**: of two copies of one
-/// item id only the one without mana falls.
+/// A PK also keeps augmented items, items with a visual id and shadow items;
+/// shadow means `mana >= 0` on the instance, not the template.
 #[test]
 fn undroppable_items_stay_with_a_dying_pk() {
     let mut world = drop_world();
@@ -179,7 +158,6 @@ fn undroppable_items_stay_with_a_dying_pk() {
             is_quest_item: true,
             ..loot(LOOT_ITEM)
         },
-        // A bound reward box, such as Mage Class Equipment Set (10-day), 15195.
         ItemTemplate {
             trade_flags: data::item_data::template::TradeFlags {
                 dropable: false,
@@ -191,7 +169,7 @@ fn undroppable_items_stay_with_a_dying_pk() {
             time: 14400,
             ..loot(LOOT_ITEM + 2)
         },
-        // Not stackable, or its two copies would be one instance.
+        // Not stackable, or the two copies would be one instance.
         ItemTemplate {
             is_stackable: false,
             ..loot(LOOT_ITEM + 3)
@@ -241,18 +219,11 @@ fn undroppable_items_stay_with_a_dying_pk() {
     assert_eq!(ground_item_count(&world), 2);
 }
 
-/// `PVP.ini`'s two lists: 30 item ids a dying PK never scatters (adena, the
-/// hero weapons and circlet, the newbie gear), and 12 pet ids. Without them a
-/// PK's corpse handed a hero weapon to whoever killed them.
 #[test]
 fn the_non_droppable_lists_survive_a_pk_death() {
-    /// One PK death with the two lists either populated or empty; returns
-    /// `(items kept, items on the ground)`.
     fn kill_with_lists(listed: bool) -> (usize, usize) {
-        // Two listed ids — one from each list — and one ordinary item beside
-        // them.
-        const HERO_WEAPON: i32 = 6611; // `ListOfNonDroppableItems`
-        const WOLF_COLLAR: i32 = 2375; // `ListOfPetItems`
+        const HERO_WEAPON: i32 = 6611;
+        const WOLF_COLLAR: i32 = 2375;
 
         let mut world = drop_world();
         for id in [HERO_WEAPON, WOLF_COLLAR] {
@@ -276,7 +247,5 @@ fn the_non_droppable_lists_survive_a_pk_death() {
         (2, 1),
         "the two listed items stay; only the ordinary loot falls"
     );
-    // Emptying the lists is what an operator editing `PVP.ini` does, and it
-    // has to reach the filter.
     assert_eq!(kill_with_lists(false), (0, 3), "unlisted, everything drops");
 }

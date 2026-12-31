@@ -1,6 +1,3 @@
-//! The character quest menu and editor (`admin_charquestmenu`,
-//! `admin_setcharquest`).
-
 use crate::game_loop::admin::lookup::find_online_player;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
@@ -11,10 +8,6 @@ use crate::game_loop::combat::target;
 use crate::game_loop::world::World;
 use network::server_packets::sm_ids;
 
-/// `AdminShowQuests`' target: the named online player when a name was given,
-/// else the current target when it is a player. Round 21: the port fell back
-/// to the target when the name missed, and to the GM himself; Java answers
-/// `INVALID_TARGET`.
 fn quest_target(world: &World, object_id: i32, args: &[&str]) -> Option<i32> {
     match args.first() {
         Some(name) => find_online_player(world, name),
@@ -22,7 +15,6 @@ fn quest_target(world: &World, object_id: i32, args: &[&str]) -> Option<i32> {
     }
 }
 
-/// `State` → the editor's `_states` (`CREATED`/`STARTED`/`COMPLETED`).
 fn state_label(state: u8) -> &'static str {
     match state {
         data::model::quest::state::STARTED => "STARTED",
@@ -31,24 +23,6 @@ fn state_label(state: u8) -> &'static str {
     }
 }
 
-/// `AdminShowQuests`' `//charquestmenu` — **three pages**, not one table.
-///
-/// * `//charquestmenu [<player>]` — the menu: Main/Back, then CREATED /
-///   STARTED / COMPLETED / All buttons and a "by quest number" edit box.
-/// * `//charquestmenu <player> 0|1|2` — the quests in that state, each a link;
-///   `3` is the full list.
-/// * `//charquestmenu <player> <quest_name>` — the editor for one quest: its
-///   state, every var with its own Set/Del buttons, the two "Quest Complete"
-///   buttons (repeatable and not) and a delete.
-/// * `//charquestmenu <player> <quest_id> custom` — the same by quest number,
-///   or the Create buttons when the player has no state for it.
-///
-/// Java tells the modes apart by the argument: `0`/`1`/`2`/`3` are numbers,
-/// anything containing `_` is a quest name, and a trailing `custom` the
-/// by-number page; anything else is the menu.
-///
-/// The data comes from the live `Quests` component rather than Java's
-/// `character_quests` query, so an unsaved change shows immediately.
 pub(in crate::game_loop::admin) fn admin_charquestmenu(
     world: &mut World,
     client_id: u32,
@@ -60,7 +34,6 @@ pub(in crate::game_loop::admin) fn admin_charquestmenu(
         return;
     };
     let name = helpers::player_name_or_empty(world, target);
-    // `cmdParams[2]`, and `cmdParams[3] == "custom"`.
     let mode = args.get(1).copied();
     let custom = args.get(2).is_some_and(|a| *a == "custom");
     let html = match mode {
@@ -97,7 +70,6 @@ pub(in crate::game_loop::admin) fn admin_charquestmenu(
     crate::game_loop::admin::menu::send_admin_html_content(world, client_id, &html);
 }
 
-/// `showFirstQuestMenu` — the landing page.
 fn quest_first_menu(name: &str, target: i32) -> String {
     let button = |label: &str, arg: &str| {
         format!(
@@ -127,8 +99,6 @@ fn quest_first_menu(name: &str, target: i32) -> String {
     )
 }
 
-/// `showQuestMenu`'s `var` and `full` arms — the quests in one state, or all of
-/// them, each linking to its editor.
 fn quest_state_list(world: &World, target: i32, name: &str, state: Option<u8>) -> String {
     let mut rows = String::new();
     if let Some(q) = world
@@ -161,7 +131,6 @@ fn quest_state_list(world: &World, target: i32, name: &str, state: Option<u8>) -
     format!("<html><body>{header}{rows}</table></body></html>")
 }
 
-/// `showQuestMenu`'s `name` arm — the per-quest editor.
 fn quest_editor(world: &World, target: i32, name: &str, quest: &str) -> String {
     let st = world
         .objects
@@ -170,15 +139,12 @@ fn quest_editor(world: &World, target: i32, name: &str, quest: &str) -> String {
     quest_editor_page(name, quest, st.as_ref(), 120)
 }
 
-/// The editor of one quest; Java draws its buttons 120 wide on the by-name
-/// page and 100 on the by-number one.
 fn quest_editor_page(
     name: &str,
     quest: &str,
     st: Option<&data::model::quest::QuestState>,
     width: i32,
 ) -> String {
-    // Round 21: a CREATED quest read "START" (the DB name upper-cased).
     let state = st.map_or("CREATED", |s| state_label(s.state));
     let rows = quest_var_rows(st, name, quest);
     format!(
@@ -192,7 +158,6 @@ fn quest_editor_page(
     )
 }
 
-/// The editor's var rows, each with its Set and Del buttons.
 fn quest_var_rows(st: Option<&data::model::quest::QuestState>, name: &str, quest: &str) -> String {
     let mut rows = String::new();
     if let Some(st) = st {
@@ -213,7 +178,6 @@ fn quest_var_rows(st: Option<&data::model::quest::QuestState>, name: &str, quest
     rows
 }
 
-/// The editor's two "Quest Complete" buttons and its delete.
 fn quest_editor_buttons(name: &str, quest: &str, width: i32) -> String {
     format!(
         "</table>\
@@ -230,8 +194,6 @@ fn quest_editor_buttons(name: &str, quest: &str, width: i32) -> String {
     )
 }
 
-/// `showQuestMenu`'s `custom` arm: the quest with this number — its editor
-/// when the player has a state for it, else the Create buttons.
 fn quest_by_number(world: &World, target: i32, name: &str, number: i32) -> String {
     let Some(script) = world.quests.by_id(number) else {
         return format!(
@@ -259,23 +221,6 @@ fn quest_by_number(world: &World, target: i32, name: &str, number: i32) -> Strin
     quest_editor_page(name, quest, Some(&st), 100)
 }
 
-/// `AdminShowQuests`' `//setcharquest <player> <quest> <var> <value> [flag]`
-/// (Java `setQuestVar`), behind the editor's buttons:
-///
-/// * `state COMPLETED 1|0` — `exitQuest`, repeatable or one-time;
-/// * `state DELETE` — the quest gone from the player (and so from the DB);
-/// * `<quest id> state CREATE` / `state CC` — a new state, started at cond 1,
-///   or completed at once;
-/// * `<var> delete` — the var unset; `<var> <value>` — the var set.
-///
-/// Then an empty system message and the quest's editor, as Java.
-///
-/// Round 21: a missing argument answered a usage line and an offline name a
-/// port-made line (Java: silence, and `INVALID_TARGET`); `state` took
-/// `CREATED|STARTED|COMPLETED` as values to store and `COMPLETED` skipped
-/// `exitQuest`, so the quest items stayed and a repeatable quest was never
-/// forgotten; Create and Create & Complete did not exist; a GM's own target
-/// stood in when no name was given and found nothing.
 pub(in crate::game_loop::admin) fn admin_setcharquest(
     world: &mut World,
     client_id: u32,
@@ -286,7 +231,6 @@ pub(in crate::game_loop::admin) fn admin_setcharquest(
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    // `cmdParams.length >= 5`, else nothing; the flag only when there are six.
     let [_, quest, var, value, rest @ ..] = args else {
         return;
     };
@@ -297,10 +241,6 @@ pub(in crate::game_loop::admin) fn admin_setcharquest(
     let full = format!("admin_setcharquest {}", args.join(" "));
     let target_cid = helpers::client_for_player(world, target).unwrap_or(0);
     let edited = if *var == "state" && matches!(*value, "CREATE" | "CC") {
-        // J, fixed: Java reads the state of the quest *number* first
-        // (`getQuestState(val[0])`), finds none and throws, so neither button
-        // ever worked; and `exitQuest` on the new CREATED state of "Create &
-        // Complete" would have done nothing.
         let Ok(number) = quest.parse::<i32>() else {
             crate::game_loop::admin::grand_boss::exec_exception_nfe(
                 world,
@@ -316,7 +256,6 @@ pub(in crate::game_loop::admin) fn admin_setcharquest(
             return;
         };
         let quest_name = script.name();
-        // `newQuestState` replaces whatever state the player had.
         if let Some(quests) = world
             .objects
             .get_component_mut::<components::social::Quests>(&target)
@@ -335,7 +274,6 @@ pub(in crate::game_loop::admin) fn admin_setcharquest(
         refresh_quest_journal(world, target, quest_name);
         quest_name.to_string()
     } else {
-        // `target.getQuestState(val[0])`, which Java uses unchecked.
         let has_state = world
             .objects
             .get_component::<components::social::Quests>(&target)
@@ -360,8 +298,6 @@ pub(in crate::game_loop::admin) fn admin_setcharquest(
                 ctx.exit_quest_type(kind, false);
             }
             ("state", "DELETE") => {
-                // `deleteQuestInDb` + `exitQuest(REPEATABLE)`: the rows go
-                // whatever the state, which here is the state itself.
                 ctx.exit_quest(true, false);
                 if let Some(quests) = world
                     .objects
@@ -389,8 +325,6 @@ pub(in crate::game_loop::admin) fn admin_setcharquest(
     crate::game_loop::admin::menu::send_admin_html_content(world, client_id, &html);
 }
 
-/// `AdminCommandHandler`'s `catch (RuntimeException)` line for a
-/// `NullPointerException` (two spaces after "of", as Java prints it).
 fn exec_exception_npe(world: &World, client_id: u32, full: &str) {
     send_message(
         world,
@@ -399,11 +333,8 @@ fn exec_exception_npe(world: &World, client_id: u32, full: &str) {
     );
 }
 
-/// Java's `AdminShowQuests.setQuestVar` closes every branch with `QuestList` +
-/// `ExShowQuestMark` on the *edited* player, so the journal reflects the edit
-/// immediately. The port set the vars in memory and sent nothing, which left
-/// the client showing the step it had before — a `//setcharquest … cond 28`
-/// looked like it had done nothing until the next relog rebuilt the journal.
+/// Without `QuestList` and `ExShowQuestMark` the client's journal shows the old
+/// step until relog.
 fn refresh_quest_journal(world: &mut World, target: i32, quest: &str) {
     let Some(target_cid) = helpers::client_for_player(world, target) else {
         return;
@@ -415,8 +346,7 @@ fn refresh_quest_journal(world: &mut World, target: i32, quest: &str) {
         return;
     };
     let list = network::enter_world::quest_list(quests, |name| world.quests.quest_id(name));
-    // Java passes `qs.getCond()`; ExShowQuestMark is skipped for a custom quest
-    // (id 0) and while the cond is still 0, as in `QuestState.setCond`.
+    // The mark is skipped for a custom quest (id 0) and while the cond is 0.
     let cond = quests
         .0
         .get(quest)

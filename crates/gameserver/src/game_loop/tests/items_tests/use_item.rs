@@ -1,6 +1,3 @@
-//! `UseItem`'s gates, in Java's order: store mode, quest items, the
-//! equipment-slot checks, what is worn by use, and the GM's click on another player's item.
-
 use super::*;
 use data::item_data::kinds::{ActionType, ItemKind};
 use data::item_data::template::ItemTemplate;
@@ -12,7 +9,6 @@ fn worn(world: &World, oid: i32, item: i32) -> bool {
     world.bag(oid).paperdoll_slot_of(item).is_some()
 }
 
-/// [`PLAYER`] on client 1 with the weapon `object_id` in the bag.
 fn with_a_weapon(object_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = with_player(test_world().0, PLAYER);
     world
@@ -23,7 +19,6 @@ fn with_a_weapon(object_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// A store owner is told why, and gets `ActionFailed`.
 #[test]
 fn a_store_owner_cannot_use_items() {
     let (mut world, mut rx) = with_a_weapon(50_001);
@@ -43,8 +38,6 @@ fn a_store_owner_cannot_use_items() {
     assert!(!worn(&world, PLAYER, 50_001));
 }
 
-/// A quest item with a `default_action` is refused; one without is not
-/// "used" by `UseItem` either way, but is not refused with the message.
 #[test]
 fn a_quest_item_with_an_action_is_refused() {
     let (mut world, ..) = test_world();
@@ -74,7 +67,6 @@ fn a_quest_item_with_an_action_is_refused() {
     ));
 }
 
-/// A talisman needs an open talisman slot (`getTalismanSlots() == 0`).
 #[test]
 fn a_talisman_needs_a_slot() {
     let (mut world, ..) = test_world();
@@ -84,7 +76,7 @@ fn a_talisman_needs_a_slot() {
         .item_data
         .insert_for_test(gear(7704, ItemKind::Armor, SLOT_DECO));
     give_item(&mut world, PLAYER, 50_004, 7704, 1);
-    // Before `EnterWorld`, `PlayerStat` reports the maximum slots.
+    // Before `EnterWorld` the maximum number of slots is reported.
     world.player_mut(PLAYER).entered_world = true;
     drain(&mut rx);
 
@@ -96,8 +88,6 @@ fn a_talisman_needs_a_slot() {
     assert!(!worn(&world, PLAYER, 50_004));
 }
 
-/// A GM's click on an item that is not theirs runs `//use_item`: the owner
-/// puts it on, and the GM gets the owner's item list.
 #[test]
 fn a_gm_click_on_another_player_s_item_uses_it_for_them() {
     let (mut world, ..) = admin_world();
@@ -113,17 +103,11 @@ fn a_gm_click_on_another_player_s_item_uses_it_for_them() {
     items::handle_use_item(&mut world, 1, &use_item_body(50_005));
     assert!(worn(&world, 9931, 50_005), "the owner wears it");
     assert!(
-        drain(&mut gm)
-            .iter()
-            // `GMViewItemList`.
-            .any(|p| p[0] == 0x9A),
+        drain(&mut gm).iter().any(|p| p[0] == 0x9A),
         "the GM sees the owner's list"
     );
 }
 
-/// `RequestUnEquipItem` says what came off ("$s1 has been unequipped."),
-/// once, ahead of the `InventoryUpdate`. Ammunition stays in the left hand
-/// ("Arrows and bolts."), and an index past the paperdoll is ignored.
 #[test]
 fn unequip_by_slot() {
     use data::model::inventory::PaperdollSlot;
@@ -161,8 +145,6 @@ fn unequip_by_slot() {
     }
 }
 
-/// Double-clicking arrows or bolts puts them in the left hand; other etc items
-/// stay in the bag, even one that names a body part (a coupon for it).
 #[test]
 fn arrows_are_worn_by_use() {
     use data::item_data::kinds::EtcItemType;

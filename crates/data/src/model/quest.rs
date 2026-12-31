@@ -1,18 +1,9 @@
-//! Per-player quest progress — port of `model/quest/QuestState.java` +
-//! `State.java`, the data half only. The engine that mutates it (talk/event/
-//! kill dispatch, packet sends, persistence commands) lives in
-//! `game_loop/quests.rs`; this module is pure state + the cond bookkeeping
-//! math, unit-testable without a `World`.
-//!
-//! DB shape (Java-compatible, same rows either server can read):
-//! `character_quests(charId, name, var, value)` — one row per variable, the
-//! state stored under the `"<state>"` var as `Start`/`Started`/`Completed`.
+//! DB: one `character_quests` row per variable; the state is stored under
+//! `<state>` as `Start`/`Started`/`Completed`.
 
 use rustc_hash::FxHashMap;
 
-/// `State.CREATED/STARTED/COMPLETED` + the DB string names
-/// (`State.getStateName`/`getStateId` — note CREATED persists as `"Start"`,
-/// not `"Created"`).
+/// `CREATED` persists as `"Start"`, not `"Created"`.
 pub mod state {
     pub const CREATED: u8 = 0;
     pub const STARTED: u8 = 1;
@@ -37,18 +28,12 @@ pub mod state {
     }
 }
 
-/// The reserved variable names (`QuestState.COND_VAR` etc.).
 pub const STATE_VAR: &str = "<state>";
 pub const COND_VAR: &str = "cond";
-/// The skipped-step bitset var maintained by [`updated_cond_flags`].
 pub const FLAGS_VAR: &str = "__compltdStateFlags";
-/// `QuestState.MEMO_VAR` — the Mobius scripts' step variable.
 pub const MEMO_VAR: &str = "memoState";
-/// Java `QuestState.RESTART_VAR`: when a daily quest may be taken again.
 pub const RESTART_VAR: &str = "restartTime";
 
-/// One quest's progress on one player (`QuestState`): the state byte plus
-/// the string-keyed variable map (`cond`, `memoState`, script-specific keys).
 #[derive(Debug, Clone, Default)]
 pub struct QuestState {
     pub state: u8,
@@ -71,13 +56,12 @@ impl QuestState {
         self.state == state::COMPLETED
     }
 
-    /// `QuestState.getInt`: missing/empty/non-numeric parse as 0.
+    /// Missing or non-numeric reads as 0.
     #[must_use]
     pub fn get_int(&self, var: &str) -> i32 {
         self.vars.get(var).and_then(|v| v.parse().ok()).unwrap_or(0)
     }
 
-    /// `QuestState.getCond`: the current step, 0 unless STARTED.
     #[must_use]
     pub fn cond(&self) -> i32 {
         if self.is_started() {
@@ -87,7 +71,6 @@ impl QuestState {
         }
     }
 
-    /// `QuestState.isNowAvailable`: a restart time is set and has passed.
     #[must_use]
     pub fn is_now_available(&self, now_ms: i64) -> bool {
         self.vars
@@ -96,16 +79,13 @@ impl QuestState {
             .is_some_and(|t| t <= now_ms)
     }
 
-    /// `QuestState.isCond`.
     #[must_use]
     pub fn is_cond(&self, condition: i32) -> bool {
         self.cond() == condition
     }
 
-    /// `QuestState.getCondBitSet` — the value `QuestList` sends per active
-    /// quest. Normally the plain cond int; the bit-31 branch unpacks legacy
-    /// rows where the cond column itself holds a skipped-step flag word
-    /// (pre-Mobius servers stored it there) down to the highest step.
+    /// The value `QuestList` sends: normally cond itself; with bit 31 set the
+    /// column holds a skipped-step flag word, reduced to its highest step.
     #[must_use]
     pub fn cond_bit_set(&self) -> i32 {
         if !self.is_started() {
@@ -126,26 +106,19 @@ impl QuestState {
     }
 }
 
-/// The `__compltdStateFlags` maintenance from the private
-/// `QuestState.setCond(cond, old)` as a pure function over the stored var:
-/// `stored` is the current value (`None` = var absent), the result is what
-/// the var must become (`None` = delete it). Java interleaves unset/set
-/// calls; the net effect is a single transition, reproduced branch-for-
-/// branch below. Shifts use `wrapping_shl` to match Java's mod-32 `<<`.
+/// Returns the new flags var (`None` = delete it); `stored` `None` means
+/// absent. Bit 31 says skips exist, bit `n - 1` that step `n` was done.
 #[must_use]
 pub fn updated_cond_flags(cond: i32, old: i32, stored: Option<i32>) -> Option<i32> {
     if cond == old {
         return stored;
     }
-    // cond 0-2 never need flags (step 1 can't be skipped) and >31 can't be
-    // represented: Java unsets the var up front and works from flags = 0.
+    // Steps 1-2 cannot be skipped and steps above 31 cannot be stored, so those
+    // start from no flags.
     let out_of_range = !(3..=31).contains(&cond);
     let mut flags = if out_of_range { 0 } else { stored.unwrap_or(0) };
 
     if flags == 0 {
-        // Case 1: nothing skipped so far. A jump past old+1 skips for the
-        // first time: bit 31 marks "skips exist", bits 0..old mark the
-        // contiguously completed steps, bit cond-1 the current one.
         if cond > old + 1 {
             flags = 0x8000_0001u32.cast_signed()
                 | 1i32.wrapping_shl(old.cast_unsigned()).wrapping_sub(1)
@@ -157,8 +130,6 @@ pub fn updated_cond_flags(cond: i32, old: i32, stored: Option<i32>) -> Option<i3
             stored
         }
     } else if cond < old {
-        // Case 2, pushed back to an earlier step: clear everything ahead;
-        // if that leaves a contiguous prefix there are no skips any more.
         flags &= 1i32.wrapping_shl(cond.cast_unsigned()).wrapping_sub(1);
         if flags == 1i32.wrapping_shl(cond.cast_unsigned()).wrapping_sub(1) {
             None
@@ -166,7 +137,6 @@ pub fn updated_cond_flags(cond: i32, old: i32, stored: Option<i32>) -> Option<i3
             Some(flags | 0x8000_0001u32.cast_signed())
         }
     } else {
-        // Case 3, forward with existing skips: just mark this step.
         Some(flags | 1i32.wrapping_shl((cond - 1).cast_unsigned()))
     }
 }
@@ -209,19 +179,14 @@ mod tests {
     #[test]
     fn cond_bit_set_passes_plain_conds_and_unpacks_legacy_flag_words() {
         assert_eq!(started_with_cond("3").cond_bit_set(), 3);
-        // Legacy row: flags 0x80000007 = steps 1-3 done, no skips beyond →
-        // highest step 3 (traced from the Java loop).
         assert_eq!(
             started_with_cond(&0x8000_0007u32.cast_signed().to_string()).cond_bit_set(),
             3
         );
-        // 0x80000001 | 1<<4 → steps {1, 5}: loop exits at i = 5.
         let w = 0x8000_0001u32.cast_signed() | 1 << 4;
         assert_eq!(started_with_cond(&w.to_string()).cond_bit_set(), 5);
     }
 
-    /// One transition of the skipped-cond word per row. Bit 31 says "skips
-    /// exist", bit `n - 1` that step `n` was done.
     #[test]
     fn cond_flags_record_only_skipped_steps() {
         for (why, old, stored, cond, want) in [

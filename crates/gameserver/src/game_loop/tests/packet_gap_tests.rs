@@ -1,21 +1,10 @@
-//! Row 15's base opcodes — the client packets Java wires that the port had no
-//! arm for. Each is a *re-request*: the client asking for state it was already
-//! sent, usually because a window was reopened.
-//!
-//! `SnoopQuit` (0xB4) is covered in `snoop_tests` beside the rest of snooping.
-
 use super::*;
 use commons::number::ToNumber;
 use data::model::Player;
 use network::server_packets::sm_ids;
 
-/// `SkillList` — Java writes 0x5F.
 const SKILL_LIST_OPCODE: u8 = 0x5F;
 
-/// **`RequestMagicSkillList` (0x38) resends the skill list, the player's own
-/// only.** That is the entire reason the packet carries an object id it could
-/// have derived from the connection: the check stops a hand-built packet
-/// reading another character's book.
 #[test]
 fn the_skill_list_can_be_re_requested_for_oneself_only() {
     let (mut world, _db, _l) = quest_test_world();
@@ -45,8 +34,6 @@ pub(super) fn with_clan(world: &mut World, clan_id: i32, members: &[i32]) {
     found_clan(world, clan, members);
 }
 
-/// Puts `clan` in the world, with `members` on its roster and, those who are
-/// online, in it.
 pub(super) fn found_clan(world: &mut World, mut clan: Clan, members: &[i32]) {
     let clan_id = clan.id;
     clan.members = members.iter().map(|&o| clan_member_p(o)).collect();
@@ -58,15 +45,11 @@ pub(super) fn found_clan(world: &mut World, mut clan: Clan, members: &[i32]) {
     }
 }
 
-/// Client 1 gives the member `name` the title `title`.
 fn give_title(world: &mut World, name: &str, title: &str) {
     let body = [name_body(name), name_body(title)].concat();
     send(world, 1, cop::REQUEST_GIVE_NICK_NAME, body);
 }
 
-/// **`RequestPledgeMemberList` (0x4D) resends the roster; a clanless player is
-/// answered with nothing at all.** Java's `if (clan != null)` has no else
-/// branch: no empty-roster packet and no error.
 #[test]
 fn the_clan_roster_can_be_re_requested() {
     let (mut world, _db, _l) = quest_test_world();
@@ -92,18 +75,10 @@ fn the_clan_roster_can_be_re_requested() {
     );
 }
 
-/// **`/gmlist` from a plain player reports no GMs even with one online.**
-///
-/// Not a stub: `GMStartupAutoList = False` on this dist, so `AdminData.addGm`
-/// flags every GM hidden, and `sendListToPlayer` passes `includeHidden =
-/// player.isGM()`. A normal player's list is therefore always empty. The test
-/// exists because "GM online but list says none" reads like a bug.
 #[test]
 fn gmlist_hides_every_gm_from_a_plain_player() {
     let (mut world, ..) = admin_world();
     let _gm = ingame_player_access(&mut world, 1, 3001, 100);
-    // `EnterWorld` → `AdminData.addGm(player, hidden)`; the fixture's login
-    // shortcut skips it, and the flag is only ever set there.
     assert!(
         !world.data.gm.startup_auto_list,
         "this dist ships GMStartupAutoList = False"
@@ -122,8 +97,6 @@ fn gmlist_hides_every_gm_from_a_plain_player() {
     assert!(!msgs.contains(&sm_ids::GM_LIST), "and gets no header");
 }
 
-/// **A GM asking sees every GM, annotated `(invis)`.** `includeHidden` is
-/// `player.isGM()`, which is the whole difference between the two callers.
 #[test]
 fn gmlist_shows_hidden_gms_to_a_gm() {
     let (mut world, ..) = admin_world();
@@ -148,15 +121,10 @@ fn gmlist_shows_hidden_gms_to_a_gm() {
     );
 }
 
-/// **`StartRotating` (0x5B) is broadcast but changes no state; `FinishRotating`
-/// (0x5C) commits the new heading.** Without the commit a keyboard turn is a
-/// client-side animation the server never learns about, and the next
-/// `ValidatePosition` snaps the character back to its old heading.
 #[test]
 fn a_keyboard_turn_commits_the_heading_at_its_finish() {
     let (mut world, _db, _l) = quest_test_world();
     let mut turner_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    // A second player standing in range is who the rotation is *for*.
     let mut watcher_rx = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     let before = world.position(3001).heading;
     drain(&mut watcher_rx);
@@ -187,9 +155,6 @@ fn a_keyboard_turn_commits_the_heading_at_its_finish() {
     );
 }
 
-/// **`Appearing` (0x3A) outside a teleport still refreshes `UserInfo`.**
-/// Java's handler calls `onTeleported()` only while teleporting, but
-/// `updateUserInfo()` unconditionally.
 #[test]
 fn appearing_without_a_teleport_sends_user_info() {
     let (mut world, _db, _l) = quest_test_world();
@@ -204,8 +169,6 @@ fn appearing_without_a_teleport_sends_user_info() {
     );
 }
 
-/// **`KeyboardMovement = False` silences both halves**, which is Java's own
-/// early return and the only thing the config does.
 #[test]
 fn rotation_packets_are_inert_when_keyboard_movement_is_off() {
     let (mut world, _db, _l) = quest_test_world();
@@ -232,17 +195,12 @@ fn rotation_packets_are_inert_when_keyboard_movement_is_off() {
     );
 }
 
-/// A world whose datapack root points at the real `dist/game`, so
-/// `data/html/...` resolves to actual files.
 fn dist_html_world() -> World {
     let (mut world, _db, _l) = quest_test_world();
     world.data.root = data::DIST_GAME.to_string();
     world
 }
 
-/// `shop_world` plus an actually-equipable product, since every stock fixture
-/// item has `body_part: 0` and so occupies no paperdoll slot at all — which
-/// is exactly what `RequestPreviewItem` filters on.
 fn preview_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, rx) = shop_world();
     world.cfg.general.wear_price = 10;
@@ -266,7 +224,7 @@ fn preview_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
             npcs: vec![30001],
             products: vec![
                 data::buy_list_data::Product::unlimited(PREVIEW_CHEST, 100, 0),
-                // An etc item with no paperdoll slot. Salvation charges it a
+                // An etc item with no paperdoll slot: it is still charged a
                 // slot and draws nothing.
                 data::buy_list_data::Product::unlimited(1061, 10, 0),
             ],
@@ -274,22 +232,16 @@ fn preview_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `RequestPreviewItem` for lines of `preview_world`'s list.
 fn preview_packet(items: &[i32]) -> Vec<u8> {
     let mut body = vec![cop::REQUEST_PREVIEW_ITEM];
-    // An unknown, the list id and the count.
     for n in [0, 3, items.len().to_i32()].iter().chain(items) {
         body.extend_from_slice(&n.to_le_bytes());
     }
     body
 }
 
-/// The equipable line `preview_world` adds.
 const PREVIEW_CHEST: i32 = 7_770_001;
 
-/// **A noble titles themselves with no clan involved**: the self-branch runs
-/// before every clan test. A commoner falls through to the clan branch and is
-/// refused for want of the privilege.
 #[test]
 fn only_a_noble_can_title_themselves() {
     for noble in [true, false] {
@@ -322,8 +274,6 @@ fn only_a_noble_can_title_themselves() {
     }
 }
 
-/// **A clan leader below level 3 cannot grant titles**, even holding the
-/// privilege — the level gate sits after the privilege check.
 #[test]
 fn granting_a_title_needs_clan_level_three() {
     let (mut world, _db, _l) = quest_test_world();
@@ -342,13 +292,11 @@ fn granting_a_title_needs_clan_level_three() {
         "and the reason is the clan level"
     );
 
-    // Raise the clan to 3 and the same grant lands — on the *member*.
     world.clans.get_mut(&5000).unwrap().level = 3;
     give_title(&mut world, "P3002", "Recruit");
     assert_eq!(world.player(3002).title, "Recruit");
 }
 
-/// **A target outside the clan is a different refusal from an offline one.**
 #[test]
 fn a_title_target_must_be_a_clan_member() {
     let (mut world, _db, _l) = quest_test_world();
@@ -365,7 +313,6 @@ fn a_title_target_must_be_a_clan_member() {
     assert!(sm_ids_of(&drain(&mut rx)).contains(&sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER));
 }
 
-/// **`RequestLinkHtml` (0x22) serves a page out of `data/html/`.**
 #[test]
 fn a_link_html_serves_the_named_page() {
     let mut world = dist_html_world();
@@ -383,12 +330,8 @@ fn a_link_html_serves_the_named_page() {
     );
 }
 
-/// **A path that climbs out of the html root is refused even when it would
-/// otherwise resolve.**
-///
-/// `data/html/../html/villagemaster/30031.htm` normalises straight back to a
-/// real page, and a page did offer the link — so the `..` check is the only
-/// thing that says no. The same page by its plain path is served.
+/// This path normalises back to a real page that was offered, so only the `..`
+/// check refuses it.
 #[test]
 fn a_link_html_path_cannot_escape_the_html_root() {
     let mut world = dist_html_world();
@@ -412,17 +355,12 @@ fn a_link_html_path_cannot_escape_the_html_root() {
     }
 }
 
-/// **`RequestPreviewItem` (0xC7) charges `WearPrice` per slot and sends the
-/// outfit.** Nothing is equipped and nothing enters the bag — only the client's
-/// drawing changes.
 #[test]
 fn trying_items_on_charges_per_slot_and_previews_them() {
     let (mut world, mut rx) = preview_world();
     let before = adena_of(&world, 3001);
     let inv_before = world.bag(3001).items().len();
 
-    // Both products on the fixture list: the chest piece, and 1061, an etc
-    // item with no paperdoll slot at all.
     let body = preview_packet(&[PREVIEW_CHEST, 1061]);
     on_packet(&mut world, 1, &body);
 
@@ -430,8 +368,7 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
         has_opcode(&drain(&mut rx), server_packets::opcodes::SHOP_PREVIEW_INFO),
         "the outfit is sent"
     );
-    // Both lines cost a slot: Salvation's `getPaperdollIndex` puts a slotless
-    // item at `PAPERDOLL_TOTALSLOTS` rather than skipping it.
+    // Both lines cost a slot: a slotless item is charged too, not skipped.
     assert_eq!(
         before - adena_of(&world, 3001),
         2 * i64::from(world.cfg.general.wear_price),
@@ -444,8 +381,6 @@ fn trying_items_on_charges_per_slot_and_previews_them() {
     );
 }
 
-/// **Two items competing for one paperdoll slot are refused**, and nothing is
-/// charged — the check sits inside the pricing loop, before any adena moves.
 #[test]
 fn two_items_for_one_slot_are_refused() {
     let (mut world, mut rx) = preview_world();
@@ -466,9 +401,6 @@ fn two_items_for_one_slot_are_refused() {
     assert_eq!(adena_of(&world, 3001), before, "nothing charged");
 }
 
-/// **The fee goes through `reduceAdena(…, true)`**: a paid try-on says what
-/// it cost, and one the player cannot afford is refused with "not enough
-/// adena" twice (once from `reduceAdena`, once from `RequestPreviewItem`).
 #[test]
 fn a_try_on_pays_through_reduce_adena() {
     let (mut world, mut rx) = preview_world();
@@ -497,8 +429,6 @@ fn a_try_on_pays_through_reduce_adena() {
     );
 }
 
-/// **A GM with no merchant targeted gets nothing**: Java lets a GM past the
-/// range gate, then stops at its "Null merchant!" return.
 #[test]
 fn a_gm_try_on_needs_a_merchant_targeted() {
     let (mut world, mut rx) = preview_world();
@@ -516,8 +446,6 @@ fn a_gm_try_on_needs_a_merchant_targeted() {
     assert_eq!(adena_of(&world, 3001), before);
 }
 
-/// **The try-on wears off after `WearDelay`**, telling the client to redraw
-/// the real outfit.
 #[test]
 fn the_try_on_wears_off_after_the_delay() {
     let (mut world, mut rx) = preview_world();
@@ -541,13 +469,10 @@ fn the_try_on_wears_off_after_the_delay() {
     );
 }
 
-/// **`RequestGMCommand` (0x7E) answers each pane with its own packet, and
-/// refuses a GM whose access level lacks `allowAltg`.**
 #[test]
 fn the_gm_view_panes_answer_and_honour_allow_alt_g() {
-    // Java asks `isGM()` and `allowAltG()` apart, and either one alone is
-    // refused without a word: made-up levels, since the dist's GM levels all
-    // have both.
+    // `isGM` and `allowAltG` are checked separately; the levels are made up
+    // because every GM level on the dist has both.
     const GM_WITHOUT_ALT_G: i32 = 77;
     const ALT_G_WITHOUT_GM: i32 = 78;
 

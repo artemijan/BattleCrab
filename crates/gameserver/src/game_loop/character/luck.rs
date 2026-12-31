@@ -1,26 +1,13 @@
-//! `Player.tryLuck` — Lady Luck. A roll against the player's LUC bonus that,
-//! when it comes up, fires Lucky Clover (18103) on them and turns the
-//! outcome it was asked about into a success.
-//!
-//! Java calls it from crafting, enchanting, Plunder and the NPC drop roll,
-//! and so does the port.
-
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::world::World;
 use data::model::components::stats::BaseStats;
 use data::model::stats::BaseStat;
 use network::server_packets::sm_ids;
 
-/// `CommonSkill.LUCKY_CLOVER`.
 const LUCKY_CLOVER: (i32, i32) = (18103, 1);
 
-/// Java `Player.tryLuck()`. The roll is always drawn; the clover's reuse is
-/// checked only when it comes up, as Java's `&&` does. A lucky player casts
-/// the clover on themselves and is told so.
-///
-/// The reuse check never refuses, in Java as here: it reads the reuse
-/// *timestamp*, and the trigger cast only *disables* the clover for its 1.5 s
-/// (`disableSkill`), which leaves no timestamp behind.
+/// The clover reuse check never refuses: the trigger cast only disables the
+/// skill, which leaves no reuse timestamp.
 pub(crate) fn try_luck(world: &mut World, player_oid: i32) -> bool {
     let luc = world
         .objects

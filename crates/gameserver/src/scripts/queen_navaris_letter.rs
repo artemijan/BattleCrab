@@ -1,11 +1,3 @@
-//! The logic of the two Queen Navari's Letters for 76–80, Varka Silenos
-//! Barracks (10521) for Rippers and Ketra Orc Outpost (10525) for
-//! Stratomancers: the letter sends the player to High Priest Gregory in
-//! Goddard, who sends them on to somebody at the hunting ground. The letter
-//! part is [`Letter`]'s.
-//!
-//! Each quest is a `const` of [`QueenNavarisLetter`] in its own file.
-
 use super::quests::letter_quest::{Letter, Mark, is_page_of, talk_on_the_way};
 use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -13,12 +5,10 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 const MIN_LEVEL: i32 = 76;
 const YOU_HAVE_COMPLETED_ALL_OF_QUEEN_NAVARIS_LETTER: i32 = 1_802_678;
 
-/// What differs between the Rippers' letter and the Stratomancers'.
 pub(super) struct QueenNavarisLetter {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// `canShowTutorialMark`: the one class that gets this letter.
     pub class: i32,
     /// Gregory, and who he sends the player on to. Their pages are
     /// `<npc id>-NN`.
@@ -28,7 +18,6 @@ pub(super) struct QueenNavarisLetter {
 }
 
 impl QueenNavarisLetter {
-    /// The fields Java's constructor sets.
     fn letter(&self) -> Letter {
         Letter {
             quest_id: self.id,

@@ -1,6 +1,3 @@
-//! `DamOverTimePercent`, `ResistSkill` and `TriggerSkillByHpPercent`, from the
-//! Essence branch, and the damage-over-time toggle's lack-of-HP cancel.
-
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 use data::model::skill::Skill;
@@ -33,8 +30,6 @@ fn set_hp(world: &mut World, oid: i32, max: i32, cur: f64) {
     (v.max_hp, v.cur_hp) = (max, cur);
 }
 
-/// The player, a mob 100 away, and curse 9810, which takes a share of the current
-/// HP (power 0.01) every 5 effect ticks.
 fn percent_dot_and_mob() -> (World, UnboundedReceiver<bytes::Bytes>, Skill) {
     let (mut world, rx) = with_caster(combat_test_world().0, PLAYER);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
@@ -46,7 +41,6 @@ fn percent_dot_and_mob() -> (World, UnboundedReceiver<bytes::Bytes>, Skill) {
     (world, rx, timed(9810, "TEST_DOT_PERCENT", vec![percent]))
 }
 
-/// Each tick takes a share of the **current** HP: half the HP, half the tick.
 #[test]
 fn dam_over_time_percent_scales_with_current_hp() {
     let (mut world, _rx, curse) = percent_dot_and_mob();
@@ -63,8 +57,6 @@ fn dam_over_time_percent_scales_with_current_hp() {
     assert!((full / half - 2.0).abs() < 1e-9, "{full} {half}");
 }
 
-/// A damage-over-time toggle that would leave its bearer under 1 HP switches
-/// itself off, with Java's lack-of-HP line.
 #[test]
 fn a_dot_toggle_cancels_for_lack_of_hp() {
     let (mut world, ..) = combat_test_world();
@@ -94,7 +86,6 @@ fn a_dot_toggle_cancels_for_lack_of_hp() {
     ));
 }
 
-/// A bearer of `ResistSkill` takes nothing from the listed skill; others land.
 #[test]
 fn resist_skill_ignores_the_listed_skill() {
     let (mut world, ..) = combat_test_world();
@@ -115,8 +106,6 @@ fn resist_skill_ignores_the_listed_skill() {
     assert!(has_buff(&world, PLAYER, 9814));
 }
 
-/// Inside the band the bearer casts the skill on itself; outside it the skill
-/// goes.
 #[test]
 fn trigger_skill_by_hp_percent_follows_the_band() {
     let (mut world, ..) = combat_test_world();
@@ -146,14 +135,8 @@ fn trigger_skill_by_hp_percent_follows_the_band() {
     assert!(!has(&world));
 }
 
-/// One tick chain per buff: landing the same `DoT` again inside one period
-/// replaces the chain (Java's new `BuffInfo` schedules its own task and the
-/// old one is cancelled with the old info), so a period takes one tick, as
-/// after a single landing, not two.
 #[test]
 fn a_relanded_dot_runs_one_tick_chain() {
-    // The damage one period after the last of `landings` landings, one tick
-    // apart.
     let period_damage = |landings: u32| {
         let (mut world, _rx, curse) = percent_dot_and_mob();
         let interval = effects::dot_interval_ticks(5, world.cfg.character.effect_tick_ratio_ms);

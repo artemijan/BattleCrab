@@ -1,4 +1,4 @@
-/** The systems on the download page. The id is also the page's `#hash`. */
+/** The id is also the download page's `#hash`. */
 export const PLATFORMS = [
   { id: "windows", name: "Windows", note: "10 or 11, 64-bit" },
   { id: "mac", name: "Mac", note: "Apple silicon" },
@@ -7,7 +7,6 @@ export const PLATFORMS = [
 
 export type Platform = (typeof PLATFORMS)[number]["id"];
 
-/** The visitor's system, or null when it is none of ours (a phone, a console). */
 export function detectPlatform(userAgent: string): Platform | null {
   // Phones first: Android calls itself Linux, and iPhones say "like Mac OS X".
   if (/Android|iPhone|iPad|iPod/i.test(userAgent)) return null;
@@ -17,7 +16,6 @@ export function detectPlatform(userAgent: string): Platform | null {
   return null;
 }
 
-/** The platform a `#hash` names, or null. */
 export function platformFromHash(hash: string): Platform | null {
   return PLATFORMS.find((p) => `#${p.id}` === hash)?.id ?? null;
 }

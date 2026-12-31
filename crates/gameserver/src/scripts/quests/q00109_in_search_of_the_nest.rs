@@ -1,12 +1,3 @@
-//! In Search of the Nest (109) — port of
-//! `dist/game/data/scripts/quests/Q00109_InSearchOfTheNest/`. Primeval
-//! Isle, level 81+: Pierce → the scout's corpse (note, cond 2) → back to
-//! Pierce (cond 3) → Kahman pays out. **One-time** (`exitQuest(false)`).
-//!
-//! F61: Java's `onEvent` returns a constant `null`, so none of the four
-//! steps shows its page (the accept text, the note, Pierce's thanks,
-//! Kahman's payout). Each step here shows its page when it applies.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::MinLevel,
@@ -23,10 +14,8 @@ const KAHMAN: i32 = 31554;
 const SCOUTS_NOTE: i32 = 14858;
 const MIN_LEVEL: i32 = 81;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31553-04.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (PIERCE, Created, "31553-01.htm"),
     (PIERCE, At(1), "31553-03.html"),
@@ -60,7 +49,6 @@ impl QuestScript for Q00109InSearchOfTheNest {
         &[SCOUTS_NOTE]
     }
 
-    /// `addCondMinLevel(81, "31553-04.htm")`.
     fn start_rules(&self) -> &[StartRule] {
         START
     }

@@ -1,13 +1,3 @@
-//! Train Like The Real Thing (10541) — port of
-//! `dist/game/data/scripts/quests/Q10541_TrainLikeTheRealThing/`.
-//!
-//! Shannon has the player beat four Training Dummies, then sends them to the
-//! Adventurers' Guide, whose buffs go with a second round of four.
-//!
-//! F75: Java's `buff` event checks no step, so a player who has finished the
-//! quest or never reached the guide gets the guide's buffs from the button.
-//! Here it answers only at cond 3.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MaxLevel, NotRace},
     StartRule,
@@ -17,24 +7,17 @@ use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10541_TrainLikeTheRealThing";
 
-// NPCs
 const SHANNON: i32 = 32974;
 const ADVENTURERS_GUIDE: i32 = 32981;
 const DUMMY: i32 = 27457;
 
 const MAX_LEVEL: i32 = 20;
 const KILL_COUNT_VAR: &str = "KillCount";
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 
-// Buffs
-/// Warrior's Harmony (Adventurer).
 const WARRIOR: (i32, i32) = (15649, 1);
-/// Wizard's Harmony (Adventurer).
 const WIZARD: (i32, i32) = (15650, 1);
-/// Horn, Guitar, Drum and Pipe Organ Melody; Prevailing, Daring and
-/// Refreshing Sonata (Adventurer).
 const GROUP_BUFFS: [(i32, i32); 7] = [
     (15642, 1),
     (15645, 1),
@@ -45,12 +28,10 @@ const GROUP_BUFFS: [(i32, i32); 7] = [
     (15653, 1),
 ];
 
-// NpcStringIds
 const ATTACK_THE_TRAINING_DUMMY: i32 = 1_802_511;
 const SPEAK_WITH_THE_ADVENTURERS_GUIDE_FOR_TRAINING: i32 = 1_803_329;
 const DEFEATING_THE_SCARECROW: (i32, bool) = (554_107, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "noRace.html"),
     (MaxLevel(MAX_LEVEL), "noLevel.html"),

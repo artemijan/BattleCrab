@@ -1,5 +1,3 @@
-//! Java's `scripts/ai/areas/TalkingIsland/`.
-
 pub mod awakening_master;
 pub mod hardin;
 pub(crate) mod harnak_ruins;

@@ -32,9 +32,8 @@ mod residences;
 mod social;
 mod world;
 
-/// Take up to `count` ids `[start, end)` off the counter, never past
-/// `LastObjectId`. A short or empty block is Java's "Ran out of valid ids":
-/// the game thread skips what it cannot number and logs it.
+/// Takes ids `[start, end)`, never past `LastObjectId`; the block is short or
+/// empty once ids run out.
 fn reserve_ids(next_id: &mut i64, count: i64, last_object_id: i64) -> (i64, i64) {
     let start = *next_id;
     let end = (start + count).min(last_object_id + 1).max(start);
@@ -62,15 +61,8 @@ pub(crate) async fn run(
         }
     };
 
-    // `create_if_missing(true)` means a wrong path does not fail — SQLite
-    // happily makes an empty database, and the server then runs against it,
-    // losing every character and account silently. Catch that here rather than
-    // letting it surface hours later as "no such table".
-    //
-    // The usual cause is a relative `URL` resolving somewhere unexpected. It is
-    // resolved against the executable's directory, so the database belongs
-    // beside the binary — not in the datapack, and not in whatever directory
-    // the unit file happened to start the process in.
+    // SQLite creates an empty database on a wrong path, and the server would
+    // run with no accounts or characters: check the schema here.
     if let Err(e) = verify_schema(&db).await {
         error!(
             "DB thread: {e}\n  URL = {url}\n  relative paths resolve next to the executable, in {}\n\
@@ -81,21 +73,16 @@ pub(crate) async fn run(
         return;
     }
 
-    // Java `IdManager`'s constructor order: clean the orphans first, *then*
-    // walk the tables for used object ids. Doing it the other way round would
-    // reserve ids belonging to rows this is about to delete.
+    // Clean orphans before collecting used ids, or ids of rows about to be
+    // deleted stay reserved.
     if ids.clean_up {
         clean_up_database(&db).await;
     }
-    // `DatabaseIdManager`'s `UPDATE characters SET online = 0`: nobody is in a
-    // world that has just started, whatever a crash left in the column.
     characters::set_all_offline(&db).await;
     boot::clean_timestamps(&db, commons::util::now_millis()).await;
 
     let mut next_id = load_next_id(&db, ids.first_object_id).await;
 
-    // Hand the game thread its initial runtime-id block unprompted (it can't
-    // ask before it knows the DB thread is up; see `DbCommand::ReserveIds`).
     let (start, end) = reserve_ids(&mut next_id, ID_BLOCK_SIZE, ids.last_object_id);
     let _ = event_tx.send(DbEvent::IdBlock { start, end });
 
@@ -107,8 +94,6 @@ pub(crate) async fn run(
     while let Some(cmd) = cmd_rx.recv().await {
         let work = handle(&db, &event_tx, &mut next_id, &ids, max_characters, cmd);
         let mut work = std::pin::pin!(work);
-        // A command that takes long, above all a save waiting for a full disk,
-        // still shows how much piles up behind it.
         let flow = loop {
             tokio::select! {
                 flow = &mut work => break flow,
@@ -127,9 +112,6 @@ pub(crate) async fn run(
     info!("DB thread: stopped.");
 }
 
-/// Run one command. The id-block and character-creation commands work on
-/// `next_id` here; every other command goes whole to the module that owns its
-/// table family. `Break` is `Shutdown`.
 async fn handle(
     db: &DatabaseConnection,
     event_tx: &EventTx,
@@ -168,9 +150,9 @@ async fn handle(
                 create_character(db, next_id, max_characters, &data).await
             };
             if result == CreateResult::Ok {
-                // Java caches the list after creation but does not re-send it. Cache it BEFORE the
-                // CharCreateOk goes out: the client answers that with RequestGotoLobby, which is
-                // served from this cache (events are handled in order on the game loop).
+                // Cache the list BEFORE `CharCreateOk` goes out: the client
+                // answers with `RequestGotoLobby`, which is served from this
+                // cache.
                 reload(db, event_tx, client_id, data.account.clone(), false).await;
             }
             let _ = event_tx.send(DbEvent::CharacterCreated { client_id, result });
@@ -371,10 +353,8 @@ async fn handle(
     ControlFlow::Continue(())
 }
 
-/// Stores `items` under `owner_id` at one `(loc, loc_data)`: a warehouse, a
-/// letter or the auction house. An item that kept its object id may still have
-/// the row of where it was before, the `INVENTORY` one above all: that row is
-/// written over.
+/// An item that kept its object id may still have its old row, usually the
+/// `INVENTORY` one: that row is written over.
 async fn store_items_at(
     db: &DatabaseConnection,
     owner_id: i32,

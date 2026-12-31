@@ -1,6 +1,3 @@
-//! A GM's shift-click on what is already targeted, on a decoy, and
-//! `//fakechat` and `//quest_info`.
-
 use super::shift_click_tests::{place_static_object, shift_click};
 use super::*;
 use data::door_data::DoorOpenMethod;
@@ -15,11 +12,6 @@ fn validate_location_of(out: &[Vec<u8>], oid: i32) -> bool {
     })
 }
 
-/// §1.1: `DoorShiftClick` and `StaticObjectShiftClick` call `setTarget`
-/// unconditionally, and Java's `setTarget` on the unchanged target still sends
-/// `ValidateLocation`; the window comes back as well. `PlayerShiftClick` tests
-/// "already targeted?" first, but the `//character_info <name>` it runs then
-/// calls `setTarget(player)` itself (`showCharacterInfo`).
 #[test]
 fn a_second_gm_shift_click_on_the_target_revalidates_its_location() {
     const STATIC_OID: i32 = 50102;
@@ -64,9 +56,6 @@ fn a_second_gm_shift_click_on_the_target_revalidates_its_location() {
     }
 }
 
-/// §1.2: a decoy is `InstanceType.Decoy` under `Creature`, so no shift
-/// handler serves it: a GM's shift-click is a bare `ActionFailed`, with no
-/// NPC info window and no selection.
 #[test]
 fn a_gm_shift_click_on_a_decoy_does_nothing() {
     let (mut world, mut rx) = player_with_pages(GM, 100);
@@ -97,11 +86,6 @@ fn a_gm_shift_click_on_a_decoy_does_nothing() {
     );
 }
 
-/// §4.1: `AdminFakePlayers` answers even with the fake players off — a bare
-/// `//fakechat` gets the usage (Java throws in `substring(15)`; J, fixed), as
-/// does a short line; an
-/// unknown player "Player not found.", and anything else "Fake player not
-/// found." (`FakePlayerData` is empty on this dist).
 #[test]
 fn fakechat_answers_with_the_fake_players_off() {
     let (mut world, mut rx) = player_with_pages(GM, 100);
@@ -132,8 +116,6 @@ fn fakechat_answers_with_the_fake_players_off() {
     );
 }
 
-/// Java prints the listener types in registration order: `Ruine` registers
-/// its start NPC, then the first-talk one, then the talk one.
 #[test]
 fn quest_info_lists_the_types_in_registration_order() {
     let (mut world, mut rx) = player_with_pages(GM, 100);
@@ -144,7 +126,6 @@ fn quest_info_lists_the_types_in_registration_order() {
         page.contains("3: ON_NPC_QUEST_START, ON_NPC_FIRST_TALK, ON_NPC_TALK"),
         "{page}"
     );
-    // A script whose order is the fixed one is not in the table.
     assert_eq!(
         crate::game_loop::quests::java_listener_order(
             "quests/Q00903_TheCallOfAntharas",
@@ -152,8 +133,6 @@ fn quest_info_lists_the_types_in_registration_order() {
         ),
         None
     );
-    // An annotation listener comes first (`initializeAnnotationListeners`
-    // runs in `Quest`'s constructor, ahead of the subclass body).
     assert_eq!(
         crate::game_loop::quests::java_listener_order("ai/areas/CrumaTower", "CrumaTower"),
         Some(

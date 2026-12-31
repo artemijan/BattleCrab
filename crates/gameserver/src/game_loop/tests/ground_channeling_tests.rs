@@ -1,8 +1,3 @@
-//! GROUND casts + channeling (G19, `PLAN_G19_GROUND_CHANNELING.md)`: the
-//! ex-0x41 world-position flow, the ground-centred `POINT_BLANK` sweep, the
-//! `SkillChannelizer` tick (MP upkeep, re-sweep, CHANNELING effects), the
-//! static channeling cast time, and the reagent gate/consume.
-
 use super::*;
 
 use crate::game_loop::skills::effects::maybe_buff_level;
@@ -16,8 +11,6 @@ use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetT
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
 
-/// A Volcano in miniature: 100 ms to first tick, 200 ms per tick, a short
-/// channel — real geometry, test-sized clock.
 fn volcano_like(id: i32) -> Skill {
     Skill {
         id,
@@ -35,8 +28,6 @@ fn volcano_like(id: i32) -> Skill {
         mp_per_channeling: 10,
         channeling_tick_ms: 200,
         channeling_start_ms: 100,
-        // Tiny power: the default test template has almost no m.def, so a
-        // realistic power one-shots even a 100k-HP fixture.
         channeling_effects: vec![SkillEffect::MagicalDamage {
             power: 1.0,
             debuff_modifier: 1.0,
@@ -47,8 +38,6 @@ fn volcano_like(id: i32) -> Skill {
     }
 }
 
-/// The caster at the origin, knowing [`volcano_like`] `skill_id` and with MP to
-/// spare, and a monster of 100 000 HP at `mob_x`.
 fn volcano_caster_and_mob(
     skill_id: i32,
     mob_x: i32,
@@ -61,7 +50,6 @@ fn volcano_caster_and_mob(
     (world, out, NPC_OID)
 }
 
-/// The ex-0x41 body: `x, y, z, skillId, ctrl(int), shift(byte)`.
 fn ground_body(x: i32, y: i32, z: i32, skill_id: i32, shift: bool) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(x);
@@ -73,14 +61,6 @@ fn ground_body(x: i32, y: i32, z: i32, skill_id: i32, shift: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-// ---------------------------------------------------------------------------
-// The happy path
-// ---------------------------------------------------------------------------
-
-/// The full flow: ex 0x41 → cast starts → ticks burn the mob standing at the
-/// ground point, drain the caster's MP per tick, and never touch a mob outside
-/// the circle. (The caster is `the_ground_sweep_excludes_the_caster`'s: here
-/// the burned mob legitimately fights back.)
 #[test]
 fn ground_channel_burns_the_point_and_drains_mp() {
     let (mut world, _db, _l) = cast_test_world();
@@ -90,8 +70,6 @@ fn ground_channel_burns_the_point_and_drains_mp() {
     let (in_fire, outside) = (NPC_OID, NPC_OID + 1);
     add_test_npc(&mut world, in_fire, 20001, "Monster", 5, 500, 0, 0);
     add_test_npc(&mut world, outside, 20001, "Monster", 5, 900, 0, 0);
-    // The fixture caster has 50 MP; give the channel room to breathe. The mob
-    // gets a deep HP pool so it survives (a dead mob despawns mid-test).
     world.vitals_mut(CASTER).cur_mp = 10_000.0;
     {
         let v = world.vitals_mut(in_fire);
@@ -117,7 +95,6 @@ fn ground_channel_burns_the_point_and_drains_mp() {
         "the world position is stored"
     );
 
-    // 10 ticks = 1 s: first channel tick at 100 ms, then every 200 ms.
     advance_ticks(&mut world, 10);
     assert!(
         hp(&world, in_fire) < hp_before,
@@ -134,16 +111,12 @@ fn ground_channel_burns_the_point_and_drains_mp() {
     );
 }
 
-/// The ground sweep never contains the caster — Java's world sweep skips its
-/// origin object and nothing re-adds it — even with an `ALL` affect object,
-/// where the friend/foe filter would not save them.
 #[test]
 fn the_ground_sweep_excludes_the_caster() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 500, 0);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 520, 0, 0);
-    // The caster stands INSIDE their own blast circle.
     world
         .objects
         .add_components(&CASTER, GroundSkillTarget { x: 500, y: 0, z: 0 });
@@ -158,14 +131,11 @@ fn the_ground_sweep_excludes_the_caster() {
     );
 }
 
-/// The ticks die with the cast: once the channel has run its course, further
-/// world ticks deal no more damage.
 #[test]
 fn ticks_stop_when_the_cast_ends() {
     let (mut world, _out, mob) = volcano_caster_and_mob(9201, 500);
 
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, 9201, false));
-    // Run far past the full cast (hit ≈ 1 s + cancel 2866 ms ≈ 39 ticks).
     advance_ticks(&mut world, 60);
     assert!(
         !world.objects.has_component::<Casting>(&CASTER),
@@ -182,11 +152,8 @@ fn ticks_stop_when_the_cast_ends() {
     );
 }
 
-/// A mob that walks into the fire mid-channel starts burning: the tick
-/// re-sweeps the scope every time instead of freezing the target list.
 #[test]
 fn a_mob_walking_in_mid_channel_burns() {
-    // Starts outside the 200 circle around (500, 0)…
     let (mut world, _out, latecomer) = volcano_caster_and_mob(9202, 850);
 
     handle_request_magic_skill_use_ground(&mut world, CID, &ground_body(500, 0, 0, 9202, false));
@@ -197,7 +164,6 @@ fn a_mob_walking_in_mid_channel_burns() {
         "outside the circle: safe so far"
     );
 
-    // …then steps onto the point while the channel is still running.
     world
         .objects
         .get_component_mut::<Position>(&latecomer)
@@ -210,8 +176,6 @@ fn a_mob_walking_in_mid_channel_burns() {
     );
 }
 
-/// MP starvation mid-channel aborts the cast — SM 140's branch — instead of
-/// ticking for free.
 #[test]
 fn mp_starvation_aborts_the_channel() {
     let (mut world, _db, _l) = cast_test_world();
@@ -221,7 +185,6 @@ fn mp_starvation_aborts_the_channel() {
     learn_skill(&mut world, CASTER, &skill);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 500, 0, 0);
-    // Enough MP for two ticks, nowhere near the full channel.
     world
         .objects
         .get_component_mut::<Vitals>(&CASTER)
@@ -237,12 +200,6 @@ fn mp_starvation_aborts_the_channel() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Ground validation
-// ---------------------------------------------------------------------------
-
-/// A GROUND cast with no stored position (no ex 0x41 first) is refused
-/// outright — Java's `useMagic` null check.
 #[test]
 fn ground_cast_without_a_position_is_refused() {
     let (mut world, _db, _l) = cast_test_world();
@@ -257,8 +214,6 @@ fn ground_cast_without_a_position_is_refused() {
     );
 }
 
-/// Shift (Java `dontMove`) refuses a point beyond `castRange` instead of
-/// walking; the same click without shift casts.
 #[test]
 fn shift_refuses_a_far_ground_point() {
     let (mut world, _db, _l) = cast_test_world();
@@ -280,13 +235,6 @@ fn shift_refuses_a_far_ground_point() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Static cast time
-// ---------------------------------------------------------------------------
-
-/// Channeling cast time ignores casting speed: doubling `mAtkSpd` halves an
-/// Active cast's hit phase but leaves the CA1 channel at its full length —
-/// Java skips the time factor entirely for channeling.
 #[test]
 fn channeling_cast_time_is_static() {
     let (mut world, _db, _l) = cast_test_world();
@@ -313,8 +261,6 @@ fn channeling_cast_time_is_static() {
         "channeling pins the launch→finish phase at 2866 ms"
     );
 
-    // Double the casting speed (the time factor reads
-    // `StatModifiers.mul[MagicAttackSpeed]`).
     set_mul_modifier(&mut world, CASTER, Stat::MagicAttackSpeed, 2.0);
     let (channel_fast, _, _) = hit_of(&world, &channel);
     let (active_fast, _, _) = hit_of(&world, &active);
@@ -326,13 +272,6 @@ fn channeling_cast_time_is_static() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Reagent gate + consume
-// ---------------------------------------------------------------------------
-
-/// Volcano's Magic Symbol: no reagent → SM 2156 refusal; with one, the cast
-/// starts and the symbol is consumed **at cast start** (Java pays reagents in
-/// `startCasting`, not at finish).
 #[test]
 fn reagent_is_required_and_consumed_at_cast_start() {
     let (mut world, _db, _l) = cast_test_world();
@@ -362,15 +301,7 @@ fn reagent_is_required_and_consumed_at_cast_start() {
     assert_eq!(left, 1, "one symbol paid at cast start");
 }
 
-// ---------------------------------------------------------------------------
-// `channelingSkillId` — the stacking channeled buff (Battle/Spell Stance)
-// ---------------------------------------------------------------------------
-
-/// The channeled skill: three levels, a stat pump per level, so the *level*
-/// that lands is observable.
 const CHANNELED: i32 = 9310;
-/// The stance that channels it — no `<channelingEffects>` at all, which is the
-/// shape that used to bail out of the tick entirely.
 const STANCE: i32 = 9311;
 const ALLY: i32 = 2002;
 const ALLY2: i32 = 2003;
@@ -413,8 +344,6 @@ fn stance_skill() -> Skill {
         channeling_tick_ms: 200,
         channeling_start_ms: 100,
         channeling_skill_id: CHANNELED,
-        // Deliberately empty: a `channelingSkillId` skill applies a *named
-        // skill*, never channeling effects.
         channeling_effects: Vec::new(),
         ..Default::default()
     }
@@ -436,13 +365,6 @@ fn start_stance(world: &mut World, client: u32, caster: i32, target: i32) {
     handle_request_magic_skill_use(world, client, &magic_skill_use_body(STANCE, false));
 }
 
-/// The registry's size *is* the level the ally gets (`min(channelizers,
-/// maxLevel)`), which is the whole mechanic: one channeler lands level 1, two
-/// stack it to 2, and a fourth cannot push Battle Force past its 3 levels.
-///
-/// The stance carries no `<channelingEffects>`, which is precisely the shape
-/// that used to return early from the tick — so before this it channeled its MP
-/// upkeep and applied nothing at all.
 #[test]
 fn the_channeled_level_is_the_number_of_channelers_up_to_its_max() {
     let casters = [(CID, CASTER), (3, ALLY2), (4, 2004), (5, 2005)];
@@ -465,10 +387,6 @@ fn the_channeled_level_is_the_number_of_channelers_up_to_its_max() {
     }
 }
 
-/// A channeler that stops is dropped from the registry, so the stack it was
-/// contributing to shrinks. Pinned because the removal hangs off `stop_casting`
-/// — a path that is easy to leave unhooked, and would then let a logged-off
-/// channeler prop up a stack forever.
 #[test]
 fn stopping_a_channel_drops_that_channeler_from_the_stack() {
     let (mut world, _db, _l) = stance_world();

@@ -1,17 +1,4 @@
-//! The Beast Farm tamed beast (Java `model/actor/instance/TamedBeast`) in the
-//! only form Salvation creates: the "Freya beast" `BeastFarm` hands a player
-//! when one of its alpine animals finishes growing.
-//!
-//! It takes its owner's name as its title, follows the owner, and every minute
-//! eats one of the spice it was raised on (golden or crystal) from the owner's
-//! bag, leaving when there is none. The template-skill buffing, the heals on
-//! an attacked owner and the 20-minute clock belong to Java's other
-//! (non-Freya) form, which nothing on Salvation spawns. `castBeastSkills` is
-//! never called, so the skills `BeastFarm` gives the beast are not kept.
-//!
-//! F22: Java keeps a beast following an owner who logged out (and its food
-//! check keeps eating from the offline owner's bag); here the beast leaves
-//! with its owner.
+//! The beast leaves with its owner when the owner logs out.
 
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::net::broadcast;
@@ -25,16 +12,10 @@ use data::model::components::summons::TamedBeastOf;
 use data::model::inventory::Inventory;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// `DURATION_CHECK_INTERVAL` (60 s).
 const DURATION_CHECK_TICKS: u64 = 600;
-/// The follow beat and its trigger distance (Java `startFollow(owner, 100)`).
 const FOLLOW_TICKS: u64 = 10;
 const FOLLOW_DISTANCE: f64 = 100.0;
 
-/// `new TamedBeast(npcId, owner, food, x, y, z, true)`: restore, spawn, take
-/// the owner's name as title with the summon animation, follow the owner, and
-/// start the food check (Java's `setFoodType` skips it for food 0, which
-/// `BeastFarm` never hands a tamed beast).
 pub(crate) fn spawn_tamed_beast(
     world: &mut World,
     npc_id: i32,
@@ -73,9 +54,7 @@ pub(crate) fn spawn_tamed_beast(
     Some(oid)
 }
 
-/// `Player.onTeleported`: "for (`TamedBeast` tamedBeast : _tamedBeast)
-/// `tamedBeast.deleteMe()`" — a teleport sends the owner's beasts away rather
-/// than leaving them to trot across the map.
+/// A teleport sends the owner's beasts away.
 pub(crate) fn despawn_owned_beasts(world: &mut World, owner: i32) {
     let mut beasts = Vec::new();
     world
@@ -88,9 +67,6 @@ pub(crate) fn despawn_owned_beasts(world: &mut World, owner: i32) {
     despawn_npcs(world, beasts);
 }
 
-/// The 60 s `CheckDuration` beat of a Freya beast: one food item from the
-/// owner's bag (with the "disappeared" message) and the beast's eating
-/// animation, or the beast leaves.
 pub(crate) fn handle_duration(world: &mut World, beast_oid: i32) {
     let Some(t) = world
         .objects
@@ -132,8 +108,6 @@ pub(crate) fn handle_duration(world: &mut World, beast_oid: i32) {
     );
 }
 
-/// The 1 s follow beat: trot after the tamer; if they are gone (logged out
-/// or dead-and-gone), the beast leaves.
 pub(crate) fn handle_follow(world: &mut World, beast_oid: i32) {
     let Some(owner) = world
         .objects
@@ -147,7 +121,6 @@ pub(crate) fn handle_follow(world: &mut World, beast_oid: i32) {
         .get_component::<data::model::Player>(&owner)
         .and_then(|_| maybe_position(world, owner));
     let Some(owner_pos) = owner_pos else {
-        // Owner no longer in the world.
         despawn_npc_by_oid(world, beast_oid);
         return;
     };

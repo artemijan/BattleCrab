@@ -1,14 +1,6 @@
-//! Parity round 11: a passive pumps the typed stat effects as a buff does,
-//! checked against `L2J_Mobius` 368d1d560b0.
-
 use super::*;
 use data::model::stats::Stat;
 
-/// A passive pumps its `VampiricAttack` like a buff does. The passive path
-/// kept only plain `StatModifier` effects, so the 69 passives carrying
-/// `VampiricAttack` (and the `DamageShield`, `ReflectSkill`,
-/// `ReduceDropPenalty` ones) gave nothing. Two-handed Sword of Vampiric Rage
-/// (3842): `amount` 3, `chance` 30, no weapon condition on the effect itself.
 #[test]
 fn a_passive_vampiric_attack_reaches_the_stats() {
     const OID: i32 = 7811;

@@ -1,5 +1,3 @@
-//! `ai/areas` slice 1 — the talk/teleporter NPCs: the Elroki ferry pair, the Pagan Temple door gatekeepers, and Tunatun.
-
 use super::*;
 use crate::game_loop;
 use commons::number::ToNumber;
@@ -8,8 +6,6 @@ use crate::game_loop::npc::area;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::give_quest;
 
-/// Orahochin ferries a peaceful player across, but refuses one whose attack
-/// stance is still running (Java `talker.isInCombat()`).
 #[test]
 fn elroki_teleporter_refuses_combat_then_ferries() {
     const ORAHOCHIN: i32 = 32111;
@@ -17,7 +13,6 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
     add_test_npc(&mut world, NPC_OID, ORAHOCHIN, "Folk", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    // In combat: no teleport.
     world.objects.add_components(
         &5001,
         model::components::combat::AttackState {
@@ -32,13 +27,11 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
     let pos = world.position(5001);
     assert_eq!((pos.x, pos.y), (60, 0), "still standing at the chasm");
 
-    // Stance over: ferried to the island.
     world
         .comp_mut::<model::components::combat::AttackState>(5001)
         .stance_until_tick = 0;
     event(&mut world, NPC_OID, "ElrokiTeleporters", "TELEPORT");
     let pos = world.position(5001);
-    // z is geo-grounded + 5 by `teleport_player` (Java `teleToLocation`).
     assert_eq!(
         (pos.x, pos.y, pos.z),
         (5361, -2638, -3171),
@@ -46,8 +39,6 @@ fn elroki_teleporter_refuses_combat_then_ferries() {
     );
 }
 
-/// The way-out gatekeeper (32035, no mark needed) opens the outer temple
-/// door, and the scripted 10 s timer shuts it again.
 #[test]
 fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
     const GATEKEEPER_OUT: i32 = 32035;
@@ -59,8 +50,8 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
     );
     assert!(!world.geo.doors.is_open(OUTER_DOOR));
 
-    // The door consumed `next_npc_object_id` (== NPC_OID) — a fixture NPC on
-    // the same oid would clobber it (the classic fixture/allocator collision).
+    // The door took `next_npc_object_id` (== `NPC_OID`), so a fixture NPC on
+    // that id would clobber it.
     let gatekeeper_oid = NPC_OID + 7;
     add_test_npc(
         &mut world,
@@ -79,7 +70,6 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
         "the gatekeeper opened the way out"
     );
 
-    // Java `Close_Door1` at 10 s.
     advance_ticks(&mut world, 101);
     assert!(
         !world.geo.doors.is_open(OUTER_DOOR),
@@ -87,8 +77,6 @@ fn pagan_gatekeeper_opens_the_door_and_it_closes_itself() {
     );
 }
 
-/// The outside gatekeeper (32034) demands a mark: an empty-handed visitor
-/// does not get the door, one with a Visitor's Mark does.
 #[test]
 fn pagan_outer_gatekeeper_demands_a_mark() {
     const GATEKEEPER_IN: i32 = 32034;
@@ -100,7 +88,6 @@ fn pagan_outer_gatekeeper_demands_a_mark() {
         &mut world,
         test_door(OUTER_DOOR, data::door_data::DoorOpenMethod::None),
     );
-    // Not NPC_OID: the door took it (see the test above).
     let gatekeeper = NPC_OID + 7;
     add_test_npc(&mut world, gatekeeper, GATEKEEPER_IN, "Folk", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
@@ -113,25 +100,18 @@ fn pagan_outer_gatekeeper_demands_a_mark() {
     assert!(world.geo.doors.is_open(OUTER_DOOR), "the mark opens it");
 }
 
-/// Tunatun's whip: level 82+ gets it once; below, a refusal; asking again
-/// with one in the bag is refused too.
 #[test]
 fn tunatun_hands_out_one_whip_at_level_82() {
     const TUNATUN: i32 = 31537;
     const WHIP: i32 = 15473;
     let (mut world, _db, _l) = combat_test_world();
-    // `give_items` refuses an id the datapack does not declare (Java
-    // `ItemContainer.addItem` logs `Invalid ItemId`), so the fixture must
-    // declare what the script hands out.
     add_quest_items(&mut world, &[(WHIP, "Kitchen Whip", false)]);
     add_test_npc(&mut world, NPC_OID, TUNATUN, "Folk", 70, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    // Under-leveled: refused.
     event(&mut world, NPC_OID, "Tunatun", "whip");
     assert_eq!(item_count(&world, 5001, WHIP), 0, "level 5 gets nothing");
 
-    // Level 82: whip granted — once.
     set_level(&mut world, 5001, 82);
     event(&mut world, NPC_OID, "Tunatun", "whip");
     assert_eq!(item_count(&world, 5001, WHIP), 1, "whip granted");
@@ -139,12 +119,6 @@ fn tunatun_hands_out_one_whip_at_level_82() {
     assert_eq!(item_count(&world, 5001, WHIP), 1, "never a second whip");
 }
 
-// ---------------------------------------------------------------------------
-// Slice 2 — the small combat scripts
-// ---------------------------------------------------------------------------
-
-/// Frozen Labyrinth: a physical *skill* blow shatters a Pronghorn into six
-/// spirits; a magic one does not.
 #[test]
 fn frozen_labyrinth_shatters_on_physical_skill_only() {
     const PRONGHORN: i32 = 22088;
@@ -166,18 +140,14 @@ fn frozen_labyrinth_shatters_on_physical_skill_only() {
     add_test_npc(&mut world, NPC_OID, PRONGHORN, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    // Magic skill: nothing happens.
     quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9002), false, 1.0);
     assert_eq!(npc_count(&mut world, SPIRIT), 0, "magic does not shatter");
 
-    // Physical skill: six spirits, original gone.
     quests::notify_attack(&mut world, 5001, NPC_OID, PRONGHORN, Some(9001), false, 1.0);
     assert_eq!(npc_count(&mut world, SPIRIT), 6, "six spirits");
     assert_eq!(npc_count(&mut world, PRONGHORN), 0, "pronghorn gone");
 }
 
-/// Pagan keys: 10% kill proc — ground drop owned by the killer with
-/// auto-loot off, straight to the bag with it on.
 #[test]
 fn pagan_keys_honor_auto_loot() {
     const ZOMBIE_WORKER: i32 = 22140;
@@ -191,7 +161,6 @@ fn pagan_keys_honor_auto_loot() {
     add_test_npc(&mut world, NPC_OID, ZOMBIE_WORKER, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    // Auto-loot off: the key lands on the ground, killer-owned.
     world.cfg.character.auto_loot = false;
     world.force_roll(5);
     quests::notify_kill(&mut world, 5001, NPC_OID, ZOMBIE_WORKER, false);
@@ -200,7 +169,6 @@ fn pagan_keys_honor_auto_loot() {
     assert_eq!(ground, [(5001, 1)], "killer-protected ground key");
     assert_eq!(item_count(&world, 5001, ANTEROOM_KEY), 0);
 
-    // Auto-loot on: straight to the inventory.
     world.cfg.character.auto_loot = true;
     add_test_npc(
         &mut world,
@@ -217,8 +185,6 @@ fn pagan_keys_honor_auto_loot() {
     assert_eq!(item_count(&world, 5001, ANTEROOM_KEY), 1, "auto-looted");
 }
 
-/// Plains of Dion: interrupting a duelist calls every idle clansman in help
-/// range onto the attacker — and only once per lizardman.
 #[test]
 fn plains_of_dion_calls_the_clan() {
     const SUPPLIER: i32 = 21104;
@@ -243,14 +209,11 @@ fn plains_of_dion_calls_the_clan() {
         "1200 away is out of help range"
     );
 
-    // The helper forgets him; a second blow does not call again.
     world.comp_mut::<AggroList>(NPC_OID + 1).0.clear();
     quests::notify_attack(&mut world, 5001, NPC_OID, SUPPLIER, None, false, 1.0);
     assert_eq!(hate_on(&world, NPC_OID + 1, 5001), 0.0, "called only once");
 }
 
-/// Eilhalder von Hellmann: night spawns him, daybreak despawns him — unless
-/// he is mid-fight, in which case the 30 s retry keeps checking.
 #[test]
 fn eilhalder_walks_at_night_and_vanishes_by_day() {
     use crate::game_loop::npc::area::{self, EILHALDER};
@@ -266,10 +229,8 @@ fn eilhalder_walks_at_night_and_vanishes_by_day() {
     area::eilhalder_on_day_night_change(&mut world, false);
     assert_eq!(npc_count(&mut world, EILHALDER), 0, "day: gone");
 
-    // Night again, but this time he is fighting at daybreak.
     area::eilhalder_on_day_night_change(&mut world, true);
     let oid = find_npc_object_id(&mut world, EILHALDER).unwrap();
-    // `isInCombat()`: his AI is auto-attacking.
     world.objects.add_components(
         &oid,
         data::model::components::combat::AttackState {
@@ -280,7 +241,6 @@ fn eilhalder_walks_at_night_and_vanishes_by_day() {
     area::eilhalder_on_day_night_change(&mut world, false);
     assert_eq!(npc_count(&mut world, EILHALDER), 1, "fighting: he stays");
 
-    // Fight over → the retry removes him.
     world
         .comp_mut::<model::components::combat::AttackState>(oid)
         .auto_attacking = false;
@@ -292,8 +252,6 @@ fn eilhalder_walks_at_night_and_vanishes_by_day() {
     );
 }
 
-/// Hot Springs: each proc casts the disease one level above what the victim
-/// already carries.
 #[test]
 fn hot_springs_disease_escalates_with_the_victims_level() {
     const ATROX: i32 = 21321;
@@ -313,7 +271,6 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     add_test_npc(&mut world, NPC_OID, ATROX, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    // Malaria's roll hits, the type roll misses.
     let proc = |world: &mut World| {
         world.force_roll(5);
         world.force_roll(50);
@@ -324,7 +281,6 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     let cast = proc(&mut world);
     assert_eq!(cast, Some((MALARIA, 1)), "fresh victim gets level 1");
 
-    // Victim already carries level 3 → the next proc casts level 4.
     world.objects.remove_component::<Casting>(&NPC_OID);
     let mut buffs = Buffs::default();
     buffs.0.push(model::skill::active_buff::ActiveBuff {
@@ -338,12 +294,6 @@ fn hot_springs_disease_escalates_with_the_victims_level() {
     assert_eq!(cast, Some((MALARIA, 4)), "level 3 victim gets level 4");
 }
 
-// ---------------------------------------------------------------------------
-// Slice 3 — Den of Evil's Ragna Orcs
-// ---------------------------------------------------------------------------
-
-/// The Commander spawns his *named* escort groups: always Privates1, plus
-/// one of Privates2/3 — never all three (the flattened-groups over-spawn).
 #[test]
 fn ragna_commander_picks_named_escort_groups() {
     const COMMANDER: i32 = 22694;
@@ -381,9 +331,6 @@ fn ragna_commander_picks_named_escort_groups() {
     assert_eq!(extra, 1, "exactly one of Privates2/Privates3 — not both");
 }
 
-/// The Frightened Ragna Orc's bribe: at low HP he promises 10M adena; ten
-/// seconds later the jackpot roll pays out ten owned ground stacks and he
-/// vanishes.
 #[test]
 fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     const ORC: i32 = 18807;
@@ -395,13 +342,10 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     add_test_npc(&mut world, NPC_OID, ORC, "Monster", 40, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    // First hit: he starts whimpering (script value 1).
     quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false, 1.0);
-    // Low HP + second hit: the bribe (script value 2) and the 10 s reward.
     world.vitals_mut(NPC_OID).cur_hp = 1.0;
     quests::notify_attack(&mut world, 5001, NPC_OID, ORC, None, false, 1.0);
 
-    // Jackpot roll (10-in-100 000) + message coin flip.
     world.force_roll(5);
     world.force_roll(0);
     advance_ticks(&mut world, 101);
@@ -410,8 +354,6 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     world
         .objects
         .for_each_mut::<&model::components::commerce::GroundItem>(|g| {
-            // `npc.dropItem(player, …)`: each stack is locked to the briber
-            // (`DropProtection`; the loot owner is only set with AutoLoot off).
             if g.item_id == 57 && g.protect_owner == 5001 {
                 stacks += 1;
                 total += g.count;
@@ -420,19 +362,13 @@ fn frightened_orc_bribe_pays_out_and_he_vanishes() {
     assert_eq!(stacks, 10, "ten separate adena stacks");
     assert_eq!(total, 10_000_000, "the promised ten million");
 
-    // The 1 s despawn: he keeps his word and disappears.
     advance_ticks(&mut world, 15);
     assert_eq!(npc_count(&mut world, ORC), 0, "gone as promised");
 }
 
-// ---------------------------------------------------------------------------
-// Slice 5 — Forge of the Gods
-// ---------------------------------------------------------------------------
-
 const FORGE_WORKER: i32 = 22634;
 const NEWBORN: i32 = 18799;
 
-/// Player 5001 in the upper forge beside `N` workers.
 fn forge_world<const N: usize>() -> (World, UnboundedReceiver<bytes::Bytes>, [i32; N]) {
     let (mut world, _db, _l) = combat_test_world();
     for id in [FORGE_WORKER, NEWBORN] {
@@ -440,10 +376,8 @@ fn forge_world<const N: usize>() -> (World, UnboundedReceiver<bytes::Bytes>, [i3
         world.data.npc_data.insert_for_test(template);
     }
     let rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
-    // Place ALL fixtures before any eruption: `add_test_npc` advances the
-    // runtime allocator past its oid, so a fixture added *after* a runtime
-    // spawn can land exactly on it and clobber it (the fixture/allocator
-    // collision, third sighting).
+    // Place all fixtures before any eruption: a fixture added after a runtime
+    // spawn can land on its object id and clobber it.
     let workers: [i32; N] = std::array::from_fn(|i| NPC_OID + 500 + i.to_i32());
     for oid in workers {
         add_test_npc(&mut world, oid, FORGE_WORKER, "Monster", 40, 100, 0, 0);
@@ -451,30 +385,22 @@ fn forge_world<const N: usize>() -> (World, UnboundedReceiver<bytes::Bytes>, [i3
     (world, rx, workers)
 }
 
-/// The player kills a forge worker on a roll that erupts when the streak is
-/// long enough.
 fn lucky_forge_kill(world: &mut World, worker: i32) {
     world.force_roll(5);
     quests::notify_kill(world, 5001, worker, FORGE_WORKER, false);
 }
 
-/// A hot kill streak in the upper forge erupts a Newborn Lavasaurus onto
-/// the killer; the 15 s refresh beat cools the streak back down.
 #[test]
 fn forge_kill_streak_erupts_a_lavasaurus_and_refresh_cools_it() {
     let (mut world, _rx, [first, second, third, fourth]) = forge_world();
-    // Kills 1 and 2: under MOBCOUNT_BONUS_MIN, nothing erupts even on a
-    // lucky roll.
     for worker in [first, second] {
         lucky_forge_kill(&mut world, worker);
     }
     assert_eq!(npc_count(&mut world, NEWBORN), 0, "streak too short");
 
-    // Kill 3 with rand <= 20: the Newborn erupts, hating the killer.
     lucky_forge_kill(&mut world, third);
     assert_eq!(npc_count(&mut world, NEWBORN), 1, "the forge answers");
 
-    // The refresh beat resets the streak: the next lucky kill is kill #1.
     area::handle_fog_refresh(&mut world);
     lucky_forge_kill(&mut world, fourth);
     assert_eq!(
@@ -484,9 +410,6 @@ fn forge_kill_streak_erupts_a_lavasaurus_and_refresh_cools_it() {
     );
 }
 
-/// A lavasaurus that outlives its minute **dies** — Java's "suicide" event is
-/// `doDie(null)`, not a despawn, so it plays the death animation and leaves a
-/// corpse instead of blinking out in front of whoever was fighting it.
 #[test]
 fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
     use data::model::components::stats::Vitals;
@@ -498,7 +421,6 @@ fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
     let beast = find_npc_object_id(&mut world, NEWBORN).unwrap_or(0);
     assert_ne!(beast, 0, "the forge erupted");
 
-    // Still alive well inside its minute.
     advance_world(&mut world, 300);
     assert!(
         world
@@ -508,11 +430,8 @@ fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
         "not yet"
     );
 
-    // Just past 60 s it is dead — present as a corpse, not simply gone.
-    // Asserting "dead" rather than "absent" is the whole point: a despawn
-    // would also make it absent, so absence proves nothing. The window is
-    // tight on purpose — wait much longer and the corpse decays, which looks
-    // exactly like the despawn this is meant to rule out.
+    // Assert dead, not absent, since a despawn would also be absent; wait much
+    // longer and the corpse decays.
     advance_world(&mut world, 305);
     assert!(
         world
@@ -523,10 +442,6 @@ fn an_expiring_lavasaurus_dies_rather_than_vanishing() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Slice 6 — the Beast Farm (`ai/areas/BeastFarm/BeastFarm`)
-// ---------------------------------------------------------------------------
-
 const BABY_KOOKABURRA: i32 = 18873;
 const KOOKABURRA_GOLD_1: i32 = 18874;
 const KOOKABURRA_GOLD_2: i32 = 18876;
@@ -536,8 +451,6 @@ const SKILL_GOLDEN_SPICE: i32 = 9049;
 const SKILL_CRYSTAL_SPICE: i32 = 9050;
 const GOLDEN_SPICE: i32 = 15474;
 
-/// A world with the kookaburra line registered and `npc_id` beside player
-/// 5001.
 fn beast_farm_world(npc_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = combat_test_world();
     for id in [
@@ -563,10 +476,6 @@ fn feed(world: &mut World, player: i32, beast: i32, skill: i32) {
     quests::notify_skill_see(world, player, beast, npc_id, skill, 1, &[beast], false);
 }
 
-/// Golden spice on a baby grows it (the first stage always grows), and the
-/// grown animal turns on its feeder. Crystal spice on the golden line is
-/// eaten without effect, and a cast that did not target the animal is
-/// ignored.
 #[test]
 fn spice_grows_the_baby_and_the_wrong_spice_does_not() {
     let (mut world, _rx) = beast_farm_world(BABY_KOOKABURRA);
@@ -583,7 +492,7 @@ fn spice_grows_the_baby_and_the_wrong_spice_does_not() {
     );
     assert_eq!(npc_count(&mut world, BABY_KOOKABURRA), 1, "not a target");
 
-    world.force_roll(0); // 0 < 100
+    world.force_roll(0);
     feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
     assert_eq!(
         npc_count(&mut world, BABY_KOOKABURRA),
@@ -606,8 +515,6 @@ fn spice_grows_the_baby_and_the_wrong_spice_does_not() {
     );
 }
 
-/// F23: another player's spice on someone's raised animal is eaten without
-/// effect, even on a roll that would grow it.
 #[test]
 fn a_raised_animal_grows_only_for_its_feeder() {
     let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_1);
@@ -617,7 +524,7 @@ fn a_raised_animal_grows_only_for_its_feeder() {
         .vars
         .insert("feeder".into(), 5001);
 
-    world.force_roll(0); // 0 < 40
+    world.force_roll(0);
     feed(&mut world, 5002, NPC_OID + 900, SKILL_GOLDEN_SPICE);
     assert_eq!(npc_count(&mut world, KOOKABURRA_GOLD_1), 1, "not for 5002");
 
@@ -627,13 +534,10 @@ fn a_raised_animal_grows_only_for_its_feeder() {
     assert_eq!(npc_count(&mut world, KOOKABURRA_GOLD_2), 1, "but for 5001");
 }
 
-/// The second stage tames on a 20% roll: the tamed kookaburra carries its
-/// owner's name, follows them, and eats one golden spice a minute from their
-/// bag, leaving when there is none.
 #[test]
 fn the_second_stage_tames_a_beast_that_eats_from_the_owners_bag() {
     let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_2);
-    world.force_rolls([0, 0]); // tame roll 0 < 20, then the name pick
+    world.force_rolls([0, 0]);
     feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
     assert_eq!(
         npc_count(&mut world, KOOKABURRA_GOLD_2),
@@ -666,7 +570,6 @@ fn the_second_stage_tames_a_beast_that_eats_from_the_owners_bag() {
     );
 }
 
-/// `Player.onTeleported`: "Trained beast is lost after teleport".
 #[test]
 fn a_teleport_loses_the_tamed_beast() {
     let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_2);
@@ -679,7 +582,6 @@ fn a_teleport_loses_the_tamed_beast() {
     assert_eq!(npc_count(&mut world, TAMED_KOOKABURRA), 0);
 }
 
-/// A fully grown animal spits the spice out at the feeder's feet.
 #[test]
 fn a_grown_animal_spits_the_spice_out() {
     let (mut world, mut rx) = beast_farm_world(KOOKABURRA_TOP);
@@ -694,11 +596,6 @@ fn a_grown_animal_spits_the_spice_out() {
     assert_eq!(npc_count(&mut world, KOOKABURRA_TOP), 1);
 }
 
-// ---------------------------------------------------------------------------
-// Slice 7 — Primeval Isle (the aggro-enter / spell-finished hooks)
-// ---------------------------------------------------------------------------
-
-/// Makes skill `id` one that is cast.
 fn insert_active_skill(world: &mut World, id: i32) {
     let mut skill = passive_clan_test_skill(id);
     skill.operate_type = OperateType::Active;
@@ -716,24 +613,18 @@ fn trex_template() -> data::npc_data::NpcTemplate {
     t
 }
 
-/// A wanderer entering the Tyrannosaurus's range triggers the curiosity
-/// pause (the new aggro-range-enter hook), and only after the 6 s
-/// `TREX_ATTACK` does it charge.
 #[test]
 fn trex_sizes_you_up_before_charging() {
     let (mut world, _db, _l) = combat_test_world();
     world.data.npc_data.insert_for_test(trex_template());
-    insert_active_skill(&mut world, 5120); // the stun
+    insert_active_skill(&mut world, 5120);
     add_test_npc(&mut world, NPC_OID + 700, 22215, "Monster", 76, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 200, 0, 0);
 
-    // The scan warms up (global_aggro -10 → 0) and notices the player: the
-    // curiosity gate trips instead of an immediate charge.
     advance_world(&mut world, 130);
     let sv = world.comp::<model::npc::Npc>(NPC_OID + 700).script_value;
     assert_eq!(sv, 1, "noticed — and paused, not charging");
 
-    // Six seconds later the sizing-up ends: state resets and he commits.
     advance_world(&mut world, 100);
     let sv = world.comp::<model::npc::Npc>(NPC_OID + 700).script_value;
     assert_eq!(sv, 0, "the pause is over");
@@ -743,8 +634,6 @@ fn trex_sizes_you_up_before_charging() {
     );
 }
 
-/// The spell-finished hook: a Berserk that lands under 60% HP locks the
-/// ladder (script value 3) and slams 555 hate onto the most hated.
 #[test]
 fn trex_berserk_locks_the_ladder() {
     let (mut world, _db, _l) = combat_test_world();
@@ -760,20 +649,14 @@ fn trex_berserk_locks_the_ladder() {
     quests::notify_spell_finished(&mut world, NPC_OID + 700, 22215, 5087, NPC_OID + 700);
     let n = world.comp::<model::npc::Npc>(NPC_OID + 700);
     assert_eq!(n.script_value, 3, "ladder locked");
-    // The +555 lands, then `seed_attack` (the port's addAttackPlayerDesire)
-    // stacks its own attack-desire hate on top — the floor is what matters.
     let hate = hate_on(&world, NPC_OID + 700, 5001);
     assert!(hate >= 655.0, "hate slammed on the most hated ({hate})");
 }
 
-/// Striking an Ancient Egg wakes the jungle — nearby monsters coin-flip
-/// onto the striker.
 #[test]
 fn ancient_egg_wakes_the_jungle() {
     const EGG: i32 = 18344;
     let (mut world, _db, _l) = combat_test_world();
-    // `forEachVisibleObjectInRange(npc, Attackable.class, 500)`: the
-    // raptors must be monsters by template, not only by the spawn's label.
     for id in [EGG, 22198] {
         let mut t = data::npc_data::default_template(id);
         t.type_name = "Monster".into();
@@ -784,8 +667,6 @@ fn ancient_egg_wakes_the_jungle() {
     add_test_npc(&mut world, NPC_OID + 702, 22198, "Monster", 40, 5000, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 60, 0, 0);
 
-    // 80% roll hits; the one near raptor flips heads, the far one is out of
-    // range entirely.
     world.force_roll(10);
     world.force_roll(0);
     quests::notify_attack(&mut world, 5001, NPC_OID + 700, EGG, None, false, 1.0);
@@ -794,8 +675,6 @@ fn ancient_egg_wakes_the_jungle() {
     assert!(!hates(&world, NPC_OID + 702), "but not from a screen away");
 }
 
-/// Sprigants cast their trap on a 15 s cycle that starts at the spawn and
-/// ends with their death.
 #[test]
 fn sprigant_casts_its_trap() {
     const SPRIGANT: i32 = 18345;
@@ -825,16 +704,10 @@ fn sprigant_casts_its_trap() {
     assert_eq!(casting(&world), None, "a dead one casts no more");
 }
 
-// ---------------------------------------------------------------------------
-// Slice 8 — Four Sepulchers
-// ---------------------------------------------------------------------------
-
-/// The hall coordinates the test zone must cover (sepulcher 1).
 pub(super) const FS_HALL: (i32, i32) = (182_000, -85500);
 
 pub(super) fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
-    // Sepulcher 1's script zone, generously covering the whole hall strip.
     world.data.zone_data.insert(data::zone_data::Zone {
         id: 200_221,
         name: "royal_rush_script_1".into(),
@@ -858,15 +731,14 @@ pub(super) fn fs_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkComman
         crate::game_loop::activities::four_sepulchers::MYSTERIOUS_CHEST,
         crate::game_loop::activities::four_sepulchers::KEY_CHEST,
         crate::game_loop::activities::four_sepulchers::TELEPORTER,
-        18120, // wave rewarder
-        25346, // Conqueror boss
+        18120,
+        25346,
     ] {
         world
             .data
             .npc_data
             .insert_for_test(data::npc_data::default_template(id));
     }
-    // A one-row wave table for sepulcher 1: wave 2 spawns one rewarder.
     world
         .data
         .four_sepulchers
@@ -906,9 +778,6 @@ pub(super) fn fs_party(world: &mut World, oids: [i32; 4]) -> Vec<UnboundedReceiv
     rxs
 }
 
-/// The admission ritual: a 4-player party with passes and the quest gets
-/// teleported into the hall at five to the hour, passes collected, used
-/// passes issued; the chest on the hour and the 50-minute bell are armed.
 #[test]
 fn four_sepulchers_admission_and_first_wave() {
     use crate::game_loop::activities::four_sepulchers as fs;
@@ -925,7 +794,6 @@ fn four_sepulchers_admission_and_first_wave() {
     );
     let _rxs = fs_party(&mut world, [5001, 5002, 5003, 5004]);
 
-    // 12:55 on some day: the entry minute.
     let five_to = 470_000 * 3_600_000 + 55 * 60_000;
     match fs::try_enter(&mut world, NPC_OID + 800, 5001, five_to) {
         fs::EnterOutcome::Ok => {}
@@ -945,26 +813,20 @@ fn four_sepulchers_admission_and_first_wave() {
             "used pass issued"
         );
     }
-    // Re-entry is barred while the window runs.
     match fs::try_enter(&mut world, NPC_OID + 800, 5001, five_to) {
         fs::EnterOutcome::Full | fs::EnterOutcome::NotTime => {}
         _ => panic!("second entry must be refused"),
     }
 
-    // The chest appears on the hour...
     advance_ticks(&mut world, 5 * 60 * 10 + 5);
     assert_eq!(npc_count(&mut world, fs::MYSTERIOUS_CHEST), 1, "chest up");
 
-    // ...the party opens it: wave 1 has no rows in this fixture, so advance
-    // progress manually to wave 2 and pour it.
     world.four_sepulchers.progress[0] = 2;
     fs::spawn_next_wave(&mut world, 1);
     assert_eq!(npc_count(&mut world, 18120), 1, "wave 2 spawned");
 
-    // Clearing the wave pays a key chest at the last corpse.
     let mob = find_npc_object_id(&mut world, 18120).unwrap_or(0);
     world.vitals_mut(mob).dead = true;
-    // One in two the key chest comes (`getRandomBoolean()`); pin it.
     world.force_rolls([1]);
     fs::handle_wave_check(&mut world, 1);
     assert_eq!(
@@ -974,14 +836,11 @@ fn four_sepulchers_admission_and_first_wave() {
     );
 }
 
-/// The boss falls: every partied goblet-quester nearby gets the hall's
-/// goblet, and the exit teleporter rises from the corpse.
 #[test]
 fn four_sepulchers_boss_pays_goblets() {
     use crate::game_loop::activities::four_sepulchers as fs;
     let (mut world, _db, _l) = fs_world();
     let _rxs = fs_party(&mut world, [5001, 5002, 5003, 5004]);
-    // Stand the party in the hall.
     for oid in [5001, 5002, 5003, 5004] {
         set_position(&mut world, oid, (FS_HALL.0, FS_HALL.1, -7218));
     }
@@ -1007,9 +866,6 @@ fn four_sepulchers_boss_pays_goblets() {
     );
 }
 
-/// `FourSepulchers.xml`, as the Java script's own reader takes it: one row per
-/// `<spawn>`, each number from its own attribute. A missing file is an empty
-/// table.
 #[test]
 fn four_sepulchers_spawn_rows_are_read_by_attribute() {
     use data::four_sepulchers_data::FourSepulchersData;
@@ -1051,7 +907,6 @@ fn creature_see_spooks_the_ornithomimus_once() {
     assert_eq!(sv(&world), 1, "the Ornit spooked on first sight");
     assert!(world.comp::<Speeds>(NPC_OID + 700).running, "and it runs");
 
-    // Same player, second sweep: already seen — the flee arm must not re-fire.
     world
         .comp_mut::<model::npc::Npc>(NPC_OID + 700)
         .script_value = 0;
@@ -1059,8 +914,6 @@ fn creature_see_spooks_the_ornithomimus_once() {
     assert_eq!(sv(&world), 0, "a creature is only ever seen once");
 }
 
-/// A Tyrannosaurus sighting a herbivore hunts it — the charge is seeded on
-/// the prey, not on any player.
 #[test]
 fn trex_hunts_a_herbivore_on_sight() {
     let (mut world, _db, _l) = combat_test_world();
@@ -1068,7 +921,7 @@ fn trex_hunts_a_herbivore_on_sight() {
     register_npc(&mut world, 22202, "Monster", 74);
     add_test_npc(&mut world, NPC_OID + 700, 22215, "Monster", 76, 0, 0, 0);
     add_test_npc(&mut world, NPC_OID + 701, 22202, "Monster", 74, 200, 0, 0);
-    // `updateSeenCreatures` runs only in an active region: a player is
+    // Seen creatures are updated only in an active region, so a player must be
     // around, out of the Trex's sight.
     let _rx = ingame_player(&mut world, 1, 3001, 0, 1900, 0);
 
@@ -1082,9 +935,6 @@ fn trex_hunts_a_herbivore_on_sight() {
     );
 }
 
-/// The ordinary dinosaurs' parameter block on attack: the HP band writes
-/// `SKILL_MULTIPLER`, and dropping under 30% pops the one-shot self range
-/// buff (aggro cleared, most hated re-seeded).
 #[test]
 fn dinosaur_low_hp_pops_the_selfbuff_once() {
     let (mut world, _db, _l) = combat_test_world();
@@ -1099,16 +949,14 @@ fn dinosaur_low_hp_pops_the_selfbuff_once() {
         t.ai_skill_params
             .insert("PhysicalSpecial2".into(), (5082, 2));
     });
-    insert_active_skill(&mut world, 5079); // the self range buff
+    insert_active_skill(&mut world, 5079);
     add_test_npc(&mut world, NPC_OID + 700, 22198, "Monster", 75, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 5001, 0, 0, 0);
     let v = world.vitals_mut(NPC_OID + 700);
     v.max_hp = 1000;
-    v.cur_hp = 250.0; // 25% — under both bands
-    // Seed some hate so `getMostHated` resolves to the striker.
+    v.cur_hp = 250.0;
     ai::seed_attack(&mut world, NPC_OID + 700, 5001);
 
-    // Both specials miss their rolls (99 > prob × 2).
     world.force_roll(99);
     world.force_roll(99);
     quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false, 1.0);
@@ -1124,14 +972,10 @@ fn dinosaur_low_hp_pops_the_selfbuff_once() {
         "the self buff popped"
     );
 
-    // A second hit must not re-pop the one-shot buff (no specials roll either
-    // — Java only rolls them on the hit that popped the buff).
     quests::notify_attack(&mut world, 5001, NPC_OID + 700, 22198, None, false, 1.0);
     assert_eq!(npc_var(&world, NPC_OID + 700, "SELFBUFF_USED"), 1);
 }
 
-/// Taming gives Bring Up With Love (20) its 5% chance at a Jewel of
-/// Innocence, which moves the quest on.
 #[test]
 fn taming_gives_bring_up_with_love_its_jewel() {
     const Q20: &str = "Q00020_BringUpWithLove";
@@ -1140,7 +984,7 @@ fn taming_gives_bring_up_with_love_its_jewel() {
         let (mut world, _rx) = beast_farm_world(KOOKABURRA_GOLD_2);
         give_quest(&mut world, 5001, Q20, "1");
         add_quest_items(&mut world, &[(JEWEL, "Jewel of Innocence", true)]);
-        world.force_rolls([0, 0, jewel_roll]); // tame, name, jewel
+        world.force_rolls([0, 0, jewel_roll]);
         feed(&mut world, 5001, NPC_OID + 900, SKILL_GOLDEN_SPICE);
         assert!(find_npc_object_id(&mut world, TAMED_KOOKABURRA).is_some());
         assert_eq!(item_count(&world, 5001, JEWEL), jewels, "roll {jewel_roll}");

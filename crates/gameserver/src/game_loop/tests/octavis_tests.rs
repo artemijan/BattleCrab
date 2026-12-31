@@ -1,6 +1,3 @@
-//! Orbis Temple's arena (instances 180 and 181), Lydia, and her quests (10351,
-//! 10354, 10704).
-
 use super::*;
 use crate::game_loop::combat::target::is_targetable;
 use crate::game_loop::helpers::instance_of;
@@ -21,7 +18,6 @@ const DOOR_1: i32 = 26_210_002;
 const DOOR_2: i32 = 26_210_001;
 const BATTLE: (i32, i32, i32) = (208_720, 120_576, -10000);
 
-/// The NPC ids of one arena.
 struct Arena {
     octavis: [i32; 3],
     beast: i32,
@@ -44,15 +40,13 @@ const EXTREME: Arena = Arena {
 fn place_all(world: &mut World, at: (i32, i32, i32)) {
     for member in RAID {
         set_position(world, member, at);
-        // `setXYZ` moves the region too: the bosses' `checkHate` forgets an
-        // attacker outside their surrounding regions.
+        // The region moves too: the bosses forget an attacker outside their
+        // surrounding regions.
         visibility::update_region(world, member);
     }
 }
 
-/// From the doors to the last Octavis; returns him.
 fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
-    // The doors open before whoever comes near, and close a minute later.
     assert!(!door_open(world, id, DOOR_1));
     place_all(world, (209_450, 120_576, -10000));
     game_loop::quests::handle_creature_see_sweep(world);
@@ -60,7 +54,6 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     assert!(door_open(world, id, DOOR_1) && !door_open(world, id, DOOR_2));
     pass(world, 4);
     assert!(door_open(world, id, DOOR_2));
-    // F228: one stands between the doors when they close.
     place_all(world, BATTLE);
     set_position(world, RAID[1], (209_100, 120_576, -10000));
     pass(world, 60);
@@ -68,7 +61,6 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     assert!(!door_open(world, id, DOOR_1) && !door_open(world, id, DOOR_2));
     let left = pos_of(world, RAID[1]).unwrap();
     assert_eq!((left.0, left.1), (BATTLE.0, BATTLE.1));
-    // Who comes after that is taken there.
     set_position(world, RAID[2], (210_000, 120_576, -10000));
     game_loop::space::zones::revalidate_zone(world, RAID[2], true);
     let late = pos_of(world, RAID[2]).unwrap();
@@ -83,7 +75,6 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
             found[0]
         });
     assert!(!is_targetable(world, octavis));
-    // Round and round they go.
     let mut west = false;
     let mut east = false;
     for _ in 0..60 {
@@ -96,7 +87,6 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
         assert!((o.0 - b.0).abs() < 1600 && (o.1 - b.1).abs() < 1600);
     }
     assert!(west && east);
-    // It falls below half, and he can be struck.
     strike(world, beast, 0.4);
     pass(world, 6);
     assert!(is_targetable(world, octavis));
@@ -118,7 +108,6 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     npc_do_die(world, octavis, PLAYER);
     commons::assert_empty!(alive(world, id, arena.beast));
 
-    // F228: whoever struck the last blow leaves, and it goes on.
     place_all(world, BATTLE);
     game_loop::space::instances::exit(world, PLAYER);
     appear(world);
@@ -147,7 +136,6 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     assert_ne!(alive(world, id, arena.minion), [] as [i32; 0]);
     let cast = casts(world, second, Some(200), 240);
     assert!(cast.contains(&14026) && cast.contains(&14027), "{cast:?}");
-    // One falls just before Octavis does, and does not come back.
     let fallen = alive(world, id, arena.gladiator)[0];
     npc_do_die(world, fallen, PLAYER);
     npc_do_die(world, second, PLAYER);
@@ -171,27 +159,20 @@ fn storm(world: &mut World, id: i32, arena: &Arena) -> i32 {
     last
 }
 
-/// 2026-12-25 02:00 UTC: a whole in-game day (4 real hours) boundary plus two
-/// real hours, so the in-game clock shows 12:00 (day).
 const IN_GAME_NOON: i64 = 1_798_156_800_000 + 7_200_000;
 
-/// The raid before Lydia, with fixed rolls and a fixed hour.
 fn raid_at_lydia() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
-    // Octavis's skill picks are rolls; unseeded, a run under load once drew
-    // no 14030/14031 in the last phase's ten minutes.
+    // Seeded, because Octavis's skill picks are rolls and unseeded runs
+    // sometimes drew no 14030/14031 in time.
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
-    // Pin the clock to in-game noon. The in-game day is four real hours and
-    // its first hour is night, which changes combat (`is_night_at` in the
-    // attack formula) and so how many rolls the fight draws before Octavis
-    // picks a skill: against the real clock these tests failed one hour in four.
+    // The clock is pinned to in-game noon: night changes the attack formula and
+    // so how many rolls the fight draws.
     world.forced_now_millis = Some(IN_GAME_NOON);
     let lydia = npc_here(&mut world, LYDIA);
     (world, rx, lydia)
 }
 
-/// One of the raid, a level short of `level`, keeps everybody out; it has the
-/// level afterwards.
 #[track_caller]
 fn assert_level_needed(
     world: &mut World,
@@ -271,7 +252,6 @@ fn the_extreme_arena_and_q10354_twice() {
     assert_eq!(item_count(&world, PLAYER, 34884), 1);
     assert_eq!(item_count(&world, PLAYER, 57), adena + 23_655_000);
 
-    // The bottle for a second run, which pays a bottle alone.
     set_level(&mut world, PLAYER, 97);
     talk(&mut world, lydia, Q10704);
     drain(&mut rx);

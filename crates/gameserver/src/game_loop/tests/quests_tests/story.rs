@@ -1,9 +1,5 @@
-//! Q00001-Q00199 — the newbie village and main story quests.
-
 use super::*;
 
-/// Q00109 In Search of the Nest: the three-NPC cond 1→2→3 chain ends in a
-/// one-time completion. Each step shows its page (F61: Java shows none).
 #[test]
 fn quest_q00109_multi_cond_one_time() {
     let (pierce, corpse, kahman) = (NPC_OID, NPC_OID + 1, NPC_OID + 2);
@@ -14,7 +10,6 @@ fn quest_q00109_multi_cond_one_time() {
     );
     let q = "Q00109_InSearchOfTheNest";
 
-    // Below 81 Pierce turns the player away.
     set_level(&mut world, 3001, 80);
     drain(&mut rx);
     talk(&mut world, pierce, q);
@@ -30,24 +25,20 @@ fn quest_q00109_multi_cond_one_time() {
         "accept page"
     );
 
-    // Out of order, Kahman's payout does nothing.
     event(&mut world, kahman, q, "31554-02.html");
     assert_eq!(any_html(&mut rx), "");
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
 
-    // The corpse: cond 2 + the note.
     event(&mut world, corpse, q, "32015-02.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(2));
     assert_eq!(item_count(&world, 3001, 14858), 1);
     assert!(any_html(&mut rx).contains("you find a memo"));
 
-    // Back to Pierce: cond 3, note taken.
     event(&mut world, pierce, q, "31553-06.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(3));
     assert_eq!(item_count(&world, 3001, 14858), 0);
     assert!(any_html(&mut rx).contains("Kahman"));
 
-    // Kahman pays out; one-time exit keeps the COMPLETED state.
     let (adena, exp) = (item_count(&world, 3001, 57), world.player(3001).exp);
     event(&mut world, kahman, q, "31554-02.html");
     assert_eq!(item_count(&world, 3001, 57), adena + 900_990);
@@ -57,7 +48,6 @@ fn quest_q00109_multi_cond_one_time() {
         "one-time quest stays COMPLETED"
     );
 
-    // Talking to Pierce again answers the already-completed page.
     drain(&mut rx);
     talk(&mut world, pierce, q);
     let html = any_html(&mut rx);
@@ -71,14 +61,10 @@ fn quest_q00109_multi_cond_one_time() {
 fn quest_q00110_to_the_primeval_isle() {
     let (mut world, mut rx) = quest_world(
         75,
-        &[
-            (NPC_OID, 31338),     // Anton
-            (NPC_OID + 1, 32113), // Marquez
-        ],
+        &[(NPC_OID, 31338), (NPC_OID + 1, 32113)],
         &[(8777, "Ancient Book", true)],
     );
     let q = "Q00110_ToThePrimevalIsle";
-    // Below the min level the empty-html gate blocks state creation.
     let _rx2 = ingame_player(&mut world, 2, 3002, 100, 200, 0);
     set_level(&mut world, 3002, 70);
     bypass(&mut world, 2, &format!("npc_{NPC_OID}_Script {q}"));
@@ -87,12 +73,10 @@ fn quest_q00110_to_the_primeval_isle() {
         None,
         "level-70 player can't start (empty-html gate)"
     );
-    // Level-75 player: accept from Anton, deliver to Marquez.
     talk(&mut world, NPC_OID, q);
     drain(&mut rx);
     event(&mut world, NPC_OID, q, "31338-05.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
-    // F62: the accept page shows, and Anton's reminder is his own page.
     assert!(any_html(&mut rx).contains("Let me fetch the book"));
     talk(&mut world, NPC_OID, q);
     assert!(any_html(&mut rx).contains("Please take that book"));
@@ -117,7 +101,6 @@ fn quest_q00110_to_the_primeval_isle() {
         0,
         "book consumed on the one-time exit"
     );
-    // One-time exit → COMPLETED, so a fresh talk is refused (not restarted).
     talk(&mut world, NPC_OID, q);
     assert_ne!(
         quest_cond(&world, 3001, q),
@@ -136,7 +119,6 @@ fn quest_q00124_meeting_the_elroki() {
     );
     let q = "Q00124_MeetingTheElroki";
     talk(&mut world, NPC_OID, q);
-    // Walk the cond chain 1 → 6 (on_event ignores which NPC fires the event).
     for (ev, expect) in [
         ("32113-03.html", 1),
         ("32113-04.html", 2),
@@ -157,7 +139,6 @@ fn quest_q00124_meeting_the_elroki() {
         1,
         "Mantarasa Egg received at cond 6"
     );
-    // Asamah pays out and finishes the quest.
     let a = item_count(&world, 3001, 57);
     talk(&mut world, NPC_OID + 1, q);
     assert_eq!(
@@ -201,48 +182,40 @@ fn quest_q00111_elrokian_hunters_proof() {
         register_npc(&mut world, id, "Monster", 75);
     }
     let q = "Q00111_ElrokianHuntersProof";
-    // Start (memo 1 / cond 1) and walk the intro dialog steps.
     accept_quest(&mut world, marquez, q, "32113-03.html");
-    talk(&mut world, mushika, q); // memo 1 → 2, cond 2
+    talk(&mut world, mushika, q);
     assert_eq!(quest_cond(&world, 3001, q), Some(2));
-    let steps = [
-        (asamah, "32115-03.html", 3),  // memo 2 → 3
-        (marquez, "32113-15.html", 4), // memo 3 → 4
-    ];
+    let steps = [(asamah, "32115-03.html", 3), (marquez, "32113-15.html", 4)];
     walk_dialog(&mut world, q, &steps);
-    // Diary stage: 49 + one kill topping to 50 → cond 5.
     assert_last_kill_ends_step(
         &mut world,
         (q, 5),
-        (NPC_OID + 10, 22196, 75), // 0.0 < 0.51
+        (NPC_OID + 10, 22196, 75),
         (&[(0x0111_0000, 8768)], 50),
         "diary tops to 50",
     );
-    // Marquez takes the diary (memo 4 → 5); then hands out the Expedition Letter.
     talk(&mut world, marquez, q);
     assert_eq!(item_count(&world, 3001, 8768), 0, "diary consumed");
-    walk_dialog(&mut world, q, &[(marquez, "32113-25.html", 6)]); // memo 5 → 6, letter
+    walk_dialog(&mut world, q, &[(marquez, "32113-25.html", 6)]);
     assert_eq!(
         item_count(&world, 3001, 8769),
         1,
         "expedition letter received"
     );
-    // Kirikachin (memo 6 → 7, takes letter, cond 7) then the flute steps.
     talk(&mut world, kirikachin, q);
     assert_eq!(quest_cond(&world, 3001, q), Some(7));
     assert_eq!(item_count(&world, 3001, 8769), 0, "letter consumed");
     let steps = [
-        (kirikachin, "32116-04.html", 7), // memo 7 → 8 (cond stays 7)
-        (kirikachin, "32116-07.html", 8), // memo 8 → 9
-        (asamah, "32115-06.html", 9),     // memo 9 → 10
-        (asamah, "32115-09.html", 10),    // memo 10 → 11
+        (kirikachin, "32116-04.html", 7),
+        (kirikachin, "32116-07.html", 8),
+        (asamah, "32115-06.html", 9),
+        (asamah, "32115-09.html", 10),
     ];
     walk_dialog(&mut world, q, &steps);
-    // Trophy stage: 9 claws + one kill to 10, with bone/skin already full → cond 11.
     assert_last_kill_ends_step(
         &mut world,
         (q, 11),
-        (NPC_OID + 11, 22200, 75), // 0.0 < 0.66
+        (NPC_OID + 11, 22200, 75),
         (
             &[
                 (0x0111_1000, 8770),
@@ -253,7 +226,6 @@ fn quest_q00111_elrokian_hunters_proof() {
         ),
         "claws top to 10",
     );
-    // Asamah forges the Practice Elrokian Trap (memo 11 → 12, cond 12, takes trophies).
     talk(&mut world, asamah, q);
     assert_eq!(quest_cond(&world, 3001, q), Some(12));
     assert_eq!(item_count(&world, 3001, 8773), 1, "practice trap forged");
@@ -264,7 +236,6 @@ fn quest_q00111_elrokian_hunters_proof() {
         0,
         "trophies consumed"
     );
-    // Kirikachin redeems it for the real trap + stones + reward, then exits.
     let a = item_count(&world, 3001, 57);
     event(&mut world, kirikachin, q, "32116-10.html");
     assert_eq!(
@@ -290,8 +261,6 @@ fn quest_q00111_elrokian_hunters_proof() {
     );
 }
 
-/// Parameters for one "Help the …" pet-ticket quest (42/43/44) — they share a
-/// single flow, differing only in NPCs, mobs, items and the level gate.
 struct HelpQuest {
     q: &'static str,
     start_npc: i32,
@@ -299,7 +268,7 @@ struct HelpQuest {
     mob: i32,
     weapon: i32,
     piece: i32,
-    artifact: i32, // the assembled Map / Gemstone
+    artifact: i32,
     ticket: i32,
     min_level: i32,
     accept: &'static str,
@@ -312,12 +281,12 @@ struct HelpQuest {
 const HELP_QUESTS: [HelpQuest; 3] = [
     HelpQuest {
         q: "Q00042_HelpTheUncle",
-        start_npc: 30828,  // Waters
-        second_npc: 30735, // Sophya
-        mob: 20068,        // Monster Eye Destroyer
-        weapon: 291,       // Trident
+        start_npc: 30828,
+        second_npc: 30735,
+        mob: 20068,
+        weapon: 291,
         piece: 7548,
-        artifact: 7549, // Map
+        artifact: 7549,
         ticket: 7583,
         min_level: 25,
         accept: "30828-01.htm",
@@ -328,12 +297,12 @@ const HELP_QUESTS: [HelpQuest; 3] = [
     },
     HelpQuest {
         q: "Q00043_HelpTheSister",
-        start_npc: 30829,  // Cooper
-        second_npc: 30097, // Galladucci
-        mob: 20203,        // Dion Grizzly
-        weapon: 220,       // Crafted Dagger
+        start_npc: 30829,
+        second_npc: 30097,
+        mob: 20203,
+        weapon: 220,
         piece: 7550,
-        artifact: 7551, // Map
+        artifact: 7551,
         ticket: 7584,
         min_level: 26,
         accept: "30829-01.htm",
@@ -344,12 +313,12 @@ const HELP_QUESTS: [HelpQuest; 3] = [
     },
     HelpQuest {
         q: "Q00044_HelpTheSon",
-        start_npc: 30827,  // Lundy
-        second_npc: 30505, // Drikus
-        mob: 20919,        // Maille Lizardman
-        weapon: 168,       // Work Hammer
+        start_npc: 30827,
+        second_npc: 30505,
+        mob: 20919,
+        weapon: 168,
         piece: 7552,
-        artifact: 7553, // Gemstone
+        artifact: 7553,
         ticket: 7585,
         min_level: 24,
         accept: "30827-01.htm",
@@ -360,9 +329,6 @@ const HELP_QUESTS: [HelpQuest; 3] = [
     },
 ];
 
-/// Drive one "Help the …" quest end to end: level gate, weapon hand-in, 30
-/// kill-drops assembling the artifact, the second NPC reading it, and the Pet
-/// Ticket reward.
 fn run_help_quest(p: &HelpQuest) {
     let (mut world, _db, _l) = quest_test_world();
     add_quest_items(
@@ -385,7 +351,6 @@ fn run_help_quest(p: &HelpQuest) {
     set_level(&mut world, 3001, p.min_level - 1);
     let q = p.q;
 
-    // --- Level gate: the refusal page carries no accept button. ---
     talk(&mut world, start, q);
     let refusal = served_any_html(&mut rx).expect("under-level greeting");
     assert!(
@@ -400,10 +365,8 @@ fn run_help_quest(p: &HelpQuest) {
         "{q}: at-level intro offers start: {intro}"
     );
 
-    // --- Accept, then hand over the requested weapon (cond 1 → 2). ---
     event(&mut world, start, q, p.accept);
     assert_eq!(quest_cond(&world, 3001, q), Some(1), "{q}: started");
-    // F60: the reward event pays nothing before cond 5.
     event(&mut world, start, q, p.final_ev);
     assert_eq!(
         item_count(&world, 3001, p.ticket),
@@ -424,7 +387,6 @@ fn run_help_quest(p: &HelpQuest) {
         "{q}: weapon consumed"
     );
 
-    // --- 30 kill-drops assemble the pieces (cond 2 → 3). ---
     let mut mob_oid = NPC_OID + 30;
     for _ in 0..30 {
         mob_oid += 1;
@@ -437,7 +399,6 @@ fn run_help_quest(p: &HelpQuest) {
         Some(3),
         "{q}: 30th kill → cond 3"
     );
-    // A 31st kill drops nothing more (only counts while on cond 2).
     mob_oid += 1;
     add_test_npc(&mut world, mob_oid, p.mob, "Monster", 30, 110, 200, 0);
     npc::death::npc_do_die(&mut world, mob_oid, 3001);
@@ -447,7 +408,6 @@ fn run_help_quest(p: &HelpQuest) {
         "{q}: no over-collection past cond 2"
     );
 
-    // --- Assemble the artifact (cond 3 → 4), consuming the pieces. ---
     event(&mut world, start, q, p.assemble_ev);
     assert_eq!(
         quest_cond(&world, 3001, q),
@@ -461,7 +421,6 @@ fn run_help_quest(p: &HelpQuest) {
     );
     assert_eq!(item_count(&world, 3001, p.piece), 0, "{q}: pieces consumed");
 
-    // --- The second NPC reads the artifact (cond 4 → 5). ---
     event(&mut world, second, q, p.second_ev);
     assert_eq!(
         quest_cond(&world, 3001, q),
@@ -474,7 +433,6 @@ fn run_help_quest(p: &HelpQuest) {
         "{q}: artifact consumed"
     );
 
-    // --- The reward: a Pet Ticket, and the quest completes. ---
     event(&mut world, start, q, p.final_ev);
     assert_eq!(
         item_count(&world, 3001, p.ticket),
@@ -488,10 +446,6 @@ fn run_help_quest(p: &HelpQuest) {
 fn the_help_quests_end_with_a_pet_ticket() {
     HELP_QUESTS.iter().for_each(run_help_quest);
 }
-
-// ---------------------------------------------------------------------------
-// Formal Wear chain (Q33-Q37), Salvation's level-85 versions.
-// ---------------------------------------------------------------------------
 
 #[test]
 fn quest_q00037_make_formal_wear() {
@@ -526,7 +480,6 @@ fn quest_q00037_make_formal_wear() {
     let q = "Q00037_MakeFormalWear";
     let cond = |w: &World| quest_cond(w, 3001, q);
 
-    // Level 84 is refused.
     set_level(&mut world, 3001, 84);
     talk(&mut world, alexis, q);
     let html = served_any_html(&mut rx).expect("greeting");
@@ -540,7 +493,6 @@ fn quest_q00037_make_formal_wear() {
         (cond(&world), item_count(&world, 3001, SIGNET_RING)),
         (Some(2), 1)
     );
-    // Jeremy gives the Ice Wine; the ring stays until the end.
     event(&mut world, jeremy, q, "31521-02.html");
     assert_eq!(
         (cond(&world), item_count(&world, 3001, ICE_WINE)),
@@ -577,9 +529,6 @@ fn quest_q00037_make_formal_wear() {
     assert!(quest_completed(&world, 3001, q));
 }
 
-/// Round 5: each of 37's step buttons answers at its own step. Java's last
-/// one made the wear at cond 1 for a holder of the shoes box, and Jeremy's
-/// cookie button moved the quest on from any step.
 #[test]
 fn quest_q00037_buttons_wait_for_their_step() {
     const FORMAL_WEAR: i32 = 6408;
@@ -620,8 +569,6 @@ fn quest_q00037_buttons_wait_for_their_step() {
     assert_eq!(item_count(&world, 3001, SIGNET_RING), 1, "one ring");
 }
 
-/// F59: Ferris wants the 180 Iron Ore and 360 Cokes his pages name, not ten
-/// of each.
 #[test]
 fn quest_q00036_make_a_sewing_kit() {
     const IRON_GOLEM: i32 = 20566;
@@ -642,7 +589,6 @@ fn quest_q00036_make_a_sewing_kit() {
     );
     register_npc_hp(&mut world, IRON_GOLEM, "Monster", 60, 100.0);
     let q = "Q00036_MakeASewingKit";
-    // No prerequisite: Make Formal Wear need not be started.
     accept_quest(&mut world, ferris, q, "30847-03.htm");
     let mut mob = NPC_OID + 20;
     for _ in 0..5 {
@@ -774,7 +720,6 @@ fn quest_q00034_in_search_of_cloth() {
     assert!(quest_completed(&world, 3001, q));
 }
 
-/// F57: once Ian has been paid (cond 5) he sends the player back to Woodley.
 #[test]
 fn quest_q00033_make_a_pair_of_dress_shoes() {
     const LEATHER: i32 = 36516;
@@ -792,7 +737,6 @@ fn quest_q00033_make_a_pair_of_dress_shoes() {
         ],
     );
     let q = "Q00033_MakeAPairOfDressShoes";
-    // No prerequisite.
     accept_quest(&mut world, woodley, q, "30838-03.htm");
     event(&mut world, leikar, q, "31520-02.html");
     event(&mut world, woodley, q, "30838-06.html");
@@ -821,9 +765,6 @@ fn quest_q00033_make_a_pair_of_dress_shoes() {
     assert!(quest_completed(&world, 3001, q));
 }
 
-/// The Name of Evil - 1 (125): the Primeval Isle letter-puzzle story quest.
-/// Drives the Q124 prereq gate, the claw/bone grind, and all three Kaimu
-/// pillar puzzles through to the Epitaph of Wisdom and completion.
 #[test]
 fn quest_q00125_the_name_of_evil_1() {
     const MUSHIKA: i32 = 32114;
@@ -835,8 +776,8 @@ fn quest_q00125_the_name_of_evil_1() {
     const BONE: i32 = 8780;
     const EPITAPH: i32 = 8781;
     const GAZKH_FRAGMENT: i32 = 8782;
-    const ORNITHO: i32 = 22200; // 661 claw chance
-    const DEINO: i32 = 22203; // 651 bone chance
+    const ORNITHO: i32 = 22200;
+    const DEINO: i32 = 22203;
 
     let mushika = NPC_OID;
     let karakawei = NPC_OID + 1;
@@ -864,12 +805,9 @@ fn quest_q00125_the_name_of_evil_1() {
     }
     let q = "Q00125_TheNameOfEvil1";
 
-    // Prereq: Meeting the Elroki (124) must be complete. (Talking creates a
-    // CREATED state but does not start the quest.)
     talk(&mut world, mushika, q);
     complete_quest(&mut world, 3001, "Q00124_MeetingTheElroki");
 
-    // Accept → Gazkh Fragment → Karakawei sends hunting.
     event(&mut world, mushika, q, "32114-05.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(1));
     event(&mut world, mushika, q, "32114-08.html");
@@ -882,41 +820,34 @@ fn quest_q00125_the_name_of_evil_1() {
     event(&mut world, karakawei, q, "32117-09.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(3));
 
-    // Grind 2 claws + 2 bones (forced drops) → cond 4.
     let mut mob = NPC_OID + 20;
     for id in [ORNITHO, ORNITHO, DEINO, DEINO] {
         mob += 1;
-        kill_mob_at(&mut world, mob, id, 78, 110, 200, 0); // roll(1000)==0 < chance → drop
+        kill_mob_at(&mut world, mob, id, 78, 110, 200, 0);
     }
     assert_eq!(item_count(&world, 3001, CLAW), 2, "2 claws");
     assert_eq!(item_count(&world, 3001, BONE), 2, "2 bones");
     assert_eq!(quest_cond(&world, 3001, q), Some(4), "materials → cond 4");
 
-    // Karakawei takes the materials; then sends to the pillars.
-    talk(&mut world, karakawei, q); // cond 4: consumes claws+bones
+    talk(&mut world, karakawei, q);
     assert_eq!(item_count(&world, 3001, CLAW), 0, "claws consumed");
     event(&mut world, karakawei, q, "32117-15.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(5));
 
-    // The puzzle sets the "Memo" quest var only on the full correct word.
     let memo = |w: &World| quest_var_int(w, 3001, q, "Memo");
-    // A wrong Ulu attempt (skip letters) does not solve it.
     event(&mut world, ulu, q, "T_One");
-    event(&mut world, ulu, q, "U_One"); // T and U set, but not E/P → fail
+    event(&mut world, ulu, q, "U_One");
     assert_eq!(memo(&world), 0, "an incomplete word is rejected");
     let _ = drain(&mut rx);
 
-    // Ulu Kaimu puzzle T-E-P-U → solves, then cond 6.
     event(&mut world, ulu, q, "T_One");
     event(&mut world, ulu, q, "E_One");
     event(&mut world, ulu, q, "P_One");
-    event(&mut world, ulu, q, "U_One"); // solves → Memo set
+    event(&mut world, ulu, q, "U_One");
     assert_eq!(memo(&world), 1, "the full word is accepted");
     event(&mut world, ulu, q, "32119-18.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(6), "Ulu solved → cond 6");
 
-    // Balu Kaimu's puzzle, then Chuta's, whose last page turns the Gazkh into
-    // the Epitaph of Wisdom.
     for (kaimu, word, page, step, label) in [
         (
             balu,
@@ -946,14 +877,10 @@ fn quest_q00125_the_name_of_evil_1() {
         "Gazkh consumed"
     );
 
-    // Mushika completes the quest for the Epitaph.
     talk(&mut world, mushika, q);
     assert!(quest_completed(&world, 3001, q), "completed at Mushika");
 }
 
-/// The Name of Evil - 2 (126): the level-77 conclusion — the singing Kaimu
-/// ladder, the three-melody Warrior's Grave puzzle, and the reward. Completing
-/// it is what unlocks Q641 Attack Sailren.
 #[test]
 fn quest_q00126_the_name_of_evil_2() {
     const ASAMAH: i32 = 32115;
@@ -988,11 +915,9 @@ fn quest_q00126_the_name_of_evil_2() {
     let q = "Q00126_TheNameOfEvil2";
     let cond = |w: &World| quest_cond(w, 3001, q);
 
-    // Prereq: The Name of Evil - 1 (125) complete.
     talk(&mut world, asamah, q);
     complete_quest(&mut world, 3001, "Q00125_TheNameOfEvil1");
 
-    // Accept and walk the singing-Kaimu ladder (cond 1 → 11).
     event(&mut world, asamah, q, "32115-1.html");
     assert_eq!(cond(&world), Some(1));
     for (npc, e, expect) in [
@@ -1016,18 +941,15 @@ fn quest_q00126_the_name_of_evil_2() {
         "Gazkh Fragment from Chuta"
     );
 
-    // Warrior's Grave: talking advances to cond 12, then to the melodies.
-    talk(&mut world, grave, q); // cond 11 → 12
+    talk(&mut world, grave, q);
     assert_eq!(cond(&world), Some(12));
-    event(&mut world, grave, q, "32122-3.html"); // → 13
-    event(&mut world, grave, q, "32122-4.html"); // → 14
+    event(&mut world, grave, q, "32122-3.html");
+    event(&mut world, grave, q, "32122-4.html");
     assert_eq!(cond(&world), Some(14), "at the first melody");
 
-    // Melody 1 rejects an incomplete tune, accepts the full one.
     event(&mut world, grave, q, "DO_One");
-    event(&mut world, grave, q, "FA2_One"); // DO + FA2 only → fail
+    event(&mut world, grave, q, "FA2_One");
     assert_eq!(cond(&world), Some(14), "an incomplete melody is rejected");
-    // The first melody in full, then the two others.
     for (melody, notes, step) in [
         (1, "DO_One MI_One FA_One SOL_One FA2_One", 15),
         (2, "FA_Two SOL_Two TI_Two SOL2_Two FA2_Two", 16),
@@ -1040,26 +962,23 @@ fn quest_q00126_the_name_of_evil_2() {
         assert_eq!(cond(&world), Some(step), "{label}");
     }
 
-    // The grave raises the Bone Powder; on to the statue and back.
     event(&mut world, grave, q, "32122-7.html");
     assert_eq!(
         item_count(&world, 3001, BONE_POWDER),
         1,
         "Bone Powder raised"
     );
-    event(&mut world, grave, q, "32122-8.html"); // → 18
-    // F65: past cond 17 a replayed powder bypass gives nothing.
+    event(&mut world, grave, q, "32122-8.html");
     event(&mut world, grave, q, "32122-7.html");
     assert_eq!(item_count(&world, 3001, BONE_POWDER), 1, "no second powder");
-    event(&mut world, statue, q, "32109-2.html"); // → 19
-    event(&mut world, statue, q, "32109-3.html"); // → 20, takes Bone Powder
+    event(&mut world, statue, q, "32109-2.html");
+    event(&mut world, statue, q, "32109-3.html");
     assert_eq!(item_count(&world, 3001, BONE_POWDER), 0, "Bone Powder read");
-    event(&mut world, asamah, q, "32115-4.html"); // → 21
-    event(&mut world, asamah, q, "32115-5.html"); // → 22
-    event(&mut world, mushika, q, "32114-2.html"); // → 23
+    event(&mut world, asamah, q, "32115-4.html");
+    event(&mut world, asamah, q, "32115-5.html");
+    event(&mut world, mushika, q, "32114-2.html");
     assert_eq!(cond(&world), Some(23));
 
-    // Mushika's reward completes the chain.
     event(&mut world, mushika, q, "32114-3.html");
     assert_eq!(
         item_count(&world, 3001, ENCHANT_WEAPON_A),
@@ -1070,7 +989,6 @@ fn quest_q00126_the_name_of_evil_2() {
         quest_completed(&world, 3001, q),
         "The Name of Evil - 2 complete"
     );
-    // F65: the completed quest's reward bypass can't be replayed.
     let adena = item_count(&world, 3001, 57);
     event(&mut world, mushika, q, "32114-3.html");
     assert_eq!(
@@ -1081,9 +999,6 @@ fn quest_q00126_the_name_of_evil_2() {
     assert_eq!(item_count(&world, 3001, 57), adena, "no second payout");
 }
 
-/// An Obvious Lie (32): Maximilian → Gentler's map → Miki → farm 20 Medicinal
-/// Herbs from Alligators → hand over herbs, Spirit Ore, and Thread + Suede for
-/// a pair of Cat Ears.
 #[test]
 fn quest_q00032_an_obvious_lie() {
     const MAXIMILIAN: i32 = 30120;
@@ -1120,7 +1035,6 @@ fn quest_q00032_an_obvious_lie() {
     let q = "Q00032_AnObviousLie";
     let cond = |w: &World| quest_cond(w, 3001, q);
 
-    // Accept → Gentler's map → Miki takes it (cond 3).
     accept_quest(&mut world, maximilian, q, "30120-02.html");
     event(&mut world, gentler, q, "30094-02.html");
     assert_eq!(cond(&world), Some(2));
@@ -1133,16 +1047,14 @@ fn quest_q00032_an_obvious_lie() {
         "map surrendered"
     );
 
-    // Farm 20 Medicinal Herbs from Alligators → cond 4.
     let mut mob = NPC_OID + 20;
     for _ in 0..20 {
         mob += 1;
-        kill_mob_at(&mut world, mob, ALLIGATOR, 46, 110, 200, 0); // give_item_randomly → drop
+        kill_mob_at(&mut world, mob, ALLIGATOR, 46, 110, 200, 0);
     }
     assert_eq!(item_count(&world, 3001, MEDICINAL_HERB), 20, "20 herbs");
     assert_eq!(cond(&world), Some(4), "20th herb → cond 4");
 
-    // Gentler takes the herbs (cond 5), then Spirit Ore (cond 6).
     event(&mut world, gentler, q, "30094-06.html");
     assert_eq!(cond(&world), Some(5));
     assert_eq!(
@@ -1159,18 +1071,15 @@ fn quest_q00032_an_obvious_lie() {
         "spirit ore consumed"
     );
 
-    // Miki (cond 7), Gentler (cond 8).
     let steps = [(miki, "31706-05.html", 7), (gentler, "30094-12.html", 8)];
     walk_dialog(&mut world, q, &steps);
 
-    // Without Armor Fragments + Gems (Salvation's materials), no ears.
     event(&mut world, gentler, q, "cat");
     assert_eq!(
         item_count(&world, 3001, CAT_EARS),
         0,
         "no ears without materials"
     );
-    // With them, the Cat Ears are crafted and the quest completes.
     give_item(&mut world, 3001, 0x0032_2000, ARMOR_FRAGMENTS, 70);
     give_item(&mut world, 3001, 0x0032_3000, GEMS, 144);
     event(&mut world, gentler, q, "cat");

@@ -1,7 +1,3 @@
-//! `ItemSkillsTemplate.onItemUse` with a **pet** as the playable: the pet
-//! window's potions and scrolls (274 `for_npc` items on this dist). The pet
-//! casts the item's skills itself; the owner is told which.
-
 use crate::game_loop::helpers;
 use crate::game_loop::skills;
 use crate::game_loop::world::World;
@@ -11,8 +7,7 @@ use data::model::inventory::PetInventory;
 use data::model::skill::target::TargetType;
 use network::server_packets::sm_ids;
 
-/// The handler's answer for a pet: `true` when a skill was used, which is
-/// what stamps the item's reuse and refreshes the pet window.
+/// `true` when a skill was used.
 #[expect(
     clippy::match_same_arms,
     reason = "each arm names the Java item handler it ports"
@@ -25,13 +20,10 @@ pub(super) fn use_item(
     handler: ItemHandler,
 ) -> bool {
     match handler {
-        // `Elixir`: `if (!playable.isPlayer())`.
         ItemHandler::Elixir => {
             helpers::send_sm_to_player(world, owner, sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM, &[]);
             false
         }
-        // `ItemSkills`: `playable.asPlayer()` is the owner for a pet, so the
-        // owner's Olympiad match refuses the pet's item too.
         ItemHandler::ItemSkills => {
             if crate::game_loop::olympiad::in_match(world, owner) {
                 helpers::send_sm_to_player(
@@ -44,8 +36,6 @@ pub(super) fn use_item(
             }
             use_item_skills(world, owner, pet_oid, item_object_id)
         }
-        // The handlers that open with `if (!playable.isPlayer())` and the
-        // "cannot carry" line. Harvester checks `ALLOW_MANOR` first.
         ItemHandler::Harvester if !world.cfg.general.allow_manor => false,
         ItemHandler::FatedSupportBox
         | ItemHandler::PaulinasSupportBox
@@ -56,13 +46,11 @@ pub(super) fn use_item(
             helpers::send_sm_to_player(world, owner, sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM, &[]);
             false
         }
-        // `CharmOfCourage`: `if (!playable.isPlayer()) return false;`, silent.
         ItemHandler::CharmOfCourage => false,
         _ => use_item_skills(world, owner, pet_oid, item_object_id),
     }
 }
 
-/// `ItemSkillsTemplate.onItemUse(pet, item)`.
 fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: i32) -> bool {
     let Some(item) = world
         .objects
@@ -74,12 +62,10 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
     let Some(template) = world.data.item_data.get(item.item_id).cloned() else {
         return false;
     };
-    // "Pets can use items only when they are tradable."
     if !crate::game_loop::items::item_lock::is_tradeable(world, &item, &template) {
         helpers::send_sm_to_player(world, owner, sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM, &[]);
         return false;
     }
-    // `checkReuse(playable, null, item)`: silent for a pet.
     if crate::game_loop::items::item_reuse::remaining_ms(world, pet_oid, item_object_id) > 0 {
         return false;
     }
@@ -102,8 +88,6 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
         let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
             continue;
         };
-        // `EXTRACT_ITEM`: `playable.asPlayer()` is the owner, whose bag the
-        // reward would go to.
         if skill.has_extract_item_effect()
             && !crate::game_loop::stats::weight::is_inventory_under_80(world, owner)
         {
@@ -134,8 +118,6 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
         {
             continue;
         }
-        // `checkReuse(pet, skill, item)` is silent for a pet, and
-        // `isSkillDisabled` covers the same stamp.
         if skills::cast::is_skill_disabled(world, pet_oid, &skill) {
             continue;
         }
@@ -149,8 +131,6 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
             &[skill.name_param()],
         );
         if skill.without_action || skill.abnormal_instant || immediate {
-            // `SkillCaster.triggerCast(pet, OTHERS ? pet.getTarget() : null,
-            // …)`: a null target resolves onto the pet itself.
             let target = if skill.target_type == TargetType::Others {
                 pet_target
             } else {
@@ -164,7 +144,6 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
                 world.skill_item_potion = false;
             }
         } else {
-            // `getAI().setIntention(IDLE)` then `useMagic`.
             crate::game_loop::npc::ai::set_active_intention(world, pet_oid);
             let target = match skill.target_type {
                 TargetType::Self_ | TargetType::None_ => Some(pet_oid),
@@ -178,14 +157,12 @@ fn use_item_skills(world: &mut World, owner: i32, pet_oid: i32, item_object_id: 
                 continue;
             }
         }
-        // `addTimeStamp(itemSkill, reuse)` (the cast path stamps its own).
         if skill.reuse_delay > 0 {
             skills::cast::set_skill_reuse(world, pet_oid, &skill);
         }
         used = true;
     }
 
-    // `checkConsume`, then `pet.destroyItem(…, 1)`.
     if used
         && crate::game_loop::items::etc_item::check_consume(
             template.default_action,

@@ -1,21 +1,14 @@
-//! The panes a GM opens on a player or a clan, and the contact confirmation.
-
 use super::*;
 
 use commons::network::PacketReader;
 
 const GM: i32 = 9801;
 const TARGET: i32 = 9802;
-/// "Kamaelic Circlet": one `<cond>` block, `races="KAMAEL"`.
 const KAMAELIC_CIRCLET: i32 = 9396;
 const SWORD: i32 = 2551;
-/// A plain (mask 0) item row: mask through the two protocol-140 bytes.
 const ROW: usize = 43;
-/// The "available" byte's offset inside a row.
 const AVAILABLE_AT: usize = 40;
 
-/// A GM (level 100) on client 1 and a Human player on client 2; the GM's
-/// receiver, then the target's.
 fn gm_and_target() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
@@ -42,11 +35,8 @@ fn find(out: &[Vec<u8>], opcode: u8) -> Vec<u8> {
         .unwrap_or_else(|| panic!("packet {opcode:#x}"))
 }
 
-// --- contacts ---------------------------------------------------------------
-
-/// J, fixed: `ExConfirmAddingContact` goes out as `EX_CONFIRM_ADDING_POST_FRIEND`
-/// (FE:0xD3), not Java's High Five number 0xD2 (the clan-hall auction command
-/// on this protocol).
+/// `ExConfirmAddingContact` is FE:0xD3 on this protocol; 0xD2 is the clan-hall
+/// auction command.
 #[test]
 fn the_contact_confirmation_uses_the_post_friend_opcode() {
     let pkt = server_packets::ex_confirm_adding_contact("Bob", true);
@@ -56,9 +46,6 @@ fn the_contact_confirmation_uses_the_post_friend_opcode() {
     assert_eq!(&list[..3], &[0xFE, 0xD4, 0x00], "the list stays FE:0xD4");
 }
 
-// --- RequestGMCommand -------------------------------------------------------
-
-/// Every pane names the player by `player.getName()`, not as the GM typed it.
 #[test]
 fn the_gm_panes_name_the_player_as_stored() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
@@ -72,8 +59,6 @@ fn the_gm_panes_name_the_player_as_stored() {
     );
 }
 
-/// `GMViewSkillInfo` writes `getSkillList()`, the rows `SkillList` writes: a
-/// transient clan skill is on it (the port listed the skill book alone).
 #[test]
 fn the_skill_pane_lists_the_clan_skills_too() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
@@ -95,8 +80,6 @@ fn the_skill_pane_lists_the_clan_skills_too() {
     );
 }
 
-/// `GMViewItemList` rows carry `Item.isAvailable()` on the owner: the Kamaelic
-/// Circlet is red for a Human.
 #[test]
 fn the_inventory_pane_writes_the_available_byte() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
@@ -119,7 +102,7 @@ fn the_inventory_pane_writes_the_available_byte() {
     let mut r = PacketReader::new(&pkt[1..]);
     assert_eq!(r.read_u8(), Some(1));
     r.read_string();
-    r.read_i32(); // inventory limit
+    r.read_i32();
     let n = usize::try_from(r.read_i32().unwrap()).unwrap();
     let rows: Vec<(i32, u8)> = (0..n)
         .map(|_| {
@@ -135,8 +118,6 @@ fn the_inventory_pane_writes_the_available_byte() {
     assert!(rows.contains(&(circlet, 0)), "the race gate fails: red");
 }
 
-/// A clan's warehouse pane is named after the clan leader
-/// (`clan.getLeaderName()`), not the clan name the GM typed.
 #[test]
 fn the_clan_warehouse_pane_names_the_leader() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
@@ -154,8 +135,6 @@ fn the_clan_warehouse_pane_names_the_leader() {
     assert_eq!(r.read_string().as_deref(), Some("Leader"));
 }
 
-/// `GMViewPledgeInfo` writes the clan's rank (a lone level-5 clan is first),
-/// where the port wrote 0.
 #[test]
 fn the_pledge_pane_writes_the_clan_rank() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
@@ -163,7 +142,6 @@ fn the_pledge_pane_writes_the_clan_rank() {
     clan.members.push(clan_member_p(TARGET));
     world.clans.insert(77, clan);
     world.player_mut(TARGET).clan_id = 77;
-    // The rank is `updateClanRanks`' cache (round 23).
     crate::game_loop::clans::update_clan_ranks(&mut world);
     drain(&mut rx);
     gm_command(&mut world, &format!("P{TARGET}"), 2);
@@ -176,19 +154,16 @@ fn the_pledge_pane_writes_the_clan_rank() {
     r.read_string();
     assert_eq!(r.read_i32(), Some(77));
     r.read_i32();
-    r.read_string(); // clan name
-    r.read_string(); // leader
+    r.read_string();
+    r.read_string();
     let ints: Vec<i32> = (0..6).map(|_| r.read_i32().unwrap()).collect();
-    // crest, level, castle, hideout, fort, rank
     assert_eq!(ints[1], 5);
     assert_eq!(ints[5], 1, "rank");
 }
 
-/// The status pane's "High Five exp %" is Java's float division, widened.
 #[test]
 fn the_status_pane_exp_fraction_is_a_float_division() {
     let (mut world, mut rx, _target_rx) = gm_and_target();
-    // Level 40 starts at 1,000 exp and level 41 three points later.
     let mut table = vec![0; 40];
     table.extend([1_000, 1_003]);
     world.data.experience = data::ExperienceData::from_table(table, 41).into();
@@ -213,13 +188,11 @@ fn the_status_pane_exp_fraction_is_a_float_division() {
     }
     r.read_i64();
     let written = f64::from_le_bytes(r.read_bytes(8).unwrap().try_into().unwrap());
-    // `(float) 1 / 3`, not the double 0.333…33.
+    // The expected value is an `f32` 1/3 widened to `f64`, not the `f64` one
+    // third.
     assert_eq!(written.to_bits(), 0.333_333_343_267_440_8_f64.to_bits());
 }
 
-// --- SendBypassBuildCmd -----------------------------------------------------
-
-/// An empty `//` command reaches the handler as `admin_`, which has none.
 #[test]
 fn an_empty_build_command_does_not_exist() {
     let (mut world, mut rx, _target_rx) = gm_and_target();

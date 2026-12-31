@@ -1,33 +1,5 @@
-//! Offline shops — port of `util/OfflineTradeUtil` + `data/sql/OfflineTraderTable`
-//! and the `.offline` voiced command (`handlers/voicedcommandhandlers/Offline`).
-//!
-//! An **offline trader** is a character whose client is gone but whose `Player`
-//! stays in the world with its private store open, so the shop keeps trading
-//! while its owner is away. Java models this as a *detached* `GameClient`: the
-//! socket closes, `Player.setClient(null)`, and `deleteMe()` is skipped, so the
-//! player object simply loses its packet sink. The port has no session at all
-//! for such a player — [`helpers::client_for_player`](crate::game_loop::helpers::client_for_player)
-//! returns `None`, which makes every `send`/`broadcast` path a no-op for them,
-//! exactly like writing to a detached client.
-//!
-//! Because "which players exist" is answered from `world.clients` in the
-//! visibility paths, session-less players need their own index: `World::
-//! offline_traders`. It is the *only* set of players in the world with no
-//! session, so the visibility scans add it as a second subject source rather
-//! than becoming registry-driven wholesale.
-//!
-//! Persistence lives in the two Java tables (`character_offline_trade` /
-//! `character_offline_trade_items`), written after each transaction when
-//! `StoreOfflineTradeInRealtime` is on (it is, on this dist) and restored at
-//! boot by [`restore_offline_traders`].
-//!
-//! The NPC-side visibility divergence this header once carried has closed
-//! under it: the aggro scans became region-index-driven
-//! (`World::players_visible_from`), whose plain form deliberately yields
-//! unattended shops — a monster notices an offline store exactly like Java's
-//! registry-driven knownlist. Only the "active region" seeding
-//! (`occupied_player_cells`) and the teleport-home check still distinguish
-//! connected players, and each says why at its site.
+//! Offline traders are the only players with no session: visibility scans add
+//! them from `World::offline_traders`, and sends to them do nothing.
 
 use crate::game_loop::commerce::private_store::store_type;
 use crate::game_loop::helpers::player_name_or_empty;
@@ -39,47 +11,31 @@ use data::model::Player;
 use data::model::components::commerce::{ManufactureStore, PrivateBuyStore, PrivateStore};
 use network::server_packets as sp;
 
-/// Java `PrivateStoreType` ids (the CharInfo/UserInfo store byte).
 pub(crate) const STORE_NONE: u8 = 0;
 pub(crate) const STORE_SELL: u8 = 1;
 pub(crate) const STORE_BUY: u8 = 3;
 pub(crate) const STORE_MANUFACTURE: u8 = 5;
 pub(crate) const STORE_PACKAGE_SELL: u8 = 8;
-/// `PrivateStoreType.SELL_BUFFS` — never worn by a player (a buff shop wears
-/// `PACKAGE_SELL`), only written to `character_offline_trade.type` to mark a
-/// stored buff shop, whose item lines are `(skill id, 0, price)`.
+/// Never worn by a player, only written to the offline table to mark a buff
+/// shop, whose item lines are `(skill id, 0, price)`.
 pub(crate) const STORE_SELL_BUFFS: i32 = 9;
 
-/// One session-less shop owner still standing in the world (Java: a `Player`
-/// whose `GameClient.isDetached()`).
 #[derive(Debug, Clone, Copy)]
 pub struct OfflineTrader {
-    /// Java `Player.getOfflineStartTime()` — when the client detached. Kept
-    /// across a restart so `OfflineMaxDays` measures from the *first* time the
-    /// shop went offline, not from the last boot.
+    /// Kept across restarts, so `OfflineMaxDays` counts from the first detach.
     pub start_time_millis: i64,
 }
 
-/// Java `Player.isInOfflineMode()` — is this player one of the session-less
-/// shops? Used to keep the disconnect path from deleting them.
 pub(crate) fn is_offline_trader(world: &World, object_id: i32) -> bool {
     world.offline_traders.contains_key(&object_id)
 }
 
-/// Java `OfflineTradeUtil.offlineMode(player)`: may this player stay behind as
-/// an unattended shop?
-///
-/// Note Java's switch: **`MANUFACTURE` is gated by `OfflineTradeEnable`**, not
-/// by `OfflineCraftEnable` — the craft flag covers only the `default:` branch
-/// (`isCrafting()`, the recipe window open with no store). The port keeps that
-/// as-is; it is not a typo we get to fix.
+/// `MANUFACTURE` is gated by `OfflineTradeEnable`, not `OfflineCraftEnable`, on
+/// purpose.
 pub(crate) fn can_enter_offline_mode(world: &World, object_id: i32) -> bool {
     let cfg = &world.cfg.offline_trade;
-    // Java: `isInOlympiadMode() || isRegisteredOnEvent() || isJailed() ||
-    // getVehicle() != null`. Boats are the port's only vehicle and a boat
-    // passenger has no store open, so that arm folds into the store check.
-    // `isInOlympiadMode()` — in a match, not merely registered: a registered
-    // shop goes offline and `enteredOfflineMode` unregisters it.
+    // Only an Olympiad match blocks this; a merely registered shop goes offline
+    // and is unregistered.
     let in_olympiad = world.olympiad.is_in_competition(object_id)
         || crate::game_loop::olympiad::is_observing(world, object_id);
     let on_event = world.events.tvt.player_list.contains(&object_id);
@@ -92,9 +48,6 @@ pub(crate) fn can_enter_offline_mode(world: &World, object_id: i32) -> bool {
     }
     let mut can_set_shop = match store_type(world, object_id) {
         STORE_SELL | STORE_PACKAGE_SELL | STORE_BUY | STORE_MANUFACTURE => cfg.trade_enable,
-        // Java's `default:` is `OFFLINE_CRAFT_ENABLE && player.isCrafting()`,
-        // but a craft finishes inside the packet that asks for it, so no
-        // logout ever finds one in progress.
         _ => false,
     };
     if cfg.mode_in_peace_zone
@@ -109,9 +62,6 @@ pub(crate) fn can_enter_offline_mode(world: &World, object_id: i32) -> bool {
     can_set_shop
 }
 
-/// Java `OfflineTradeUtil.enteredOfflineMode(player)`: drop the session but
-/// keep the player (and their shop) in the world. `false` when they don't
-/// qualify, in which case the caller runs the normal logout.
 pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
     let Some(ClientSession::InGame(s)) = world.clients.get(&client_id) else {
         return false;
@@ -121,45 +71,28 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
         return false;
     }
 
-    // `LOGGER_ACCOUNTING.info("Entered offline mode, " + client)`.
     crate::game_loop::net::record_accounting(world, client_id, "offline_mode", None);
-    // `client.close(ServerClose)` + `setDetached(true)`: dropping the session
-    // flushes the queued packet and closes the socket. The player entity stays.
     if let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) {
         s.send(sp::leave_world());
     }
-    // The account is no longer *playing*, so the login server must be told —
-    // Java `GameClient.onDisconnection` sends the logout even in offline mode.
+    // The login server must still be told of the logout.
     crate::game_loop::net::release_account(world, client_id);
 
-    // `leaveParty()` + olympiad unregister; the shop stands alone.
     crate::game_loop::party::on_player_leave_world(world, object_id);
     crate::game_loop::olympiad::unregister(world, object_id);
-    // Pets/servitors do not stand around unattended: Java unsummons them with
-    // `setRestoreSummon(true)` so they come back when the owner really logs in.
     crate::game_loop::servitor::on_owner_leave_world(world, object_id);
     crate::game_loop::skills::cubic::on_owner_leave_world(world, object_id);
-    // **No friend/clan "logged off" notice, deliberately.** Those fire from
-    // Java's `Player.deleteMe()`, which `enteredOfflineMode` skips — the
-    // character is still in `World.getPlayers()` and still counts as online to
-    // its friends and clan. The account logout above goes to the *login*
-    // server; the game-world status does not change.
+    // No friend or clan "logged off" notice on purpose: the character still
+    // counts as online.
 
     if world.cfg.offline_trade.set_name_color
         && let Some(p) = world.objects.get_component_mut::<Player>(&object_id)
     {
         p.name_color = world.cfg.offline_trade.name_color;
     }
-    // `startAbnormalVisualEffect(OFFLINE_ABNORMAL_EFFECTS.get(Rnd.get(size)))`
-    // — **one** of the configured effects, chosen at random, not all of them.
-    // It rides on `AdminVisuals` because that is the port's home for a visual
-    // with no buff behind it, which is exactly what this is: the shop shows
-    // the marker without gaining an effect.
     add_offline_abnormal_effect(world, object_id);
-    // Everyone nearby re-renders the shop with its new name colour.
     crate::game_loop::space::visibility::refresh_char_info(world, object_id);
 
-    // Java `sitDown()`s the trader — an unattended shop sits behind its wares.
     crate::game_loop::character::sit_stand::sit_down(world, object_id);
 
     let start_time_millis = commons::util::now_millis();
@@ -167,24 +100,16 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
         .offline_traders
         .insert(object_id, OfflineTrader { start_time_millis });
 
-    // `STORE_OFFLINE_TRADE_IN_REALTIME` → write the shop now, so an unexpected
-    // shutdown still finds it. Otherwise only the shutdown sweep stores it.
     if world.cfg.offline_trade.store_in_realtime {
         store_trader(world, object_id);
     }
-    crate::game_loop::net::store_player_now(world, object_id); // `player.storeMe()`
+    crate::game_loop::net::store_player_now(world, object_id);
 
     let name = player_name_or_empty(world, object_id);
     info!("GameLoop: '{name}' entered offline shop mode.");
     true
 }
 
-/// `startAbnormalVisualEffect(OFFLINE_ABNORMAL_EFFECTS.get(Rnd.get(size)))` —
-/// **one** of the configured effects, chosen at random, not all of them. It
-/// rides on `AdminVisuals` because that is the port's home for a visual with
-/// no buff behind it, which is exactly what this is: the shop shows the marker
-/// without gaining an effect. Both entering offline mode and the boot restore
-/// add it.
 fn add_offline_abnormal_effect(world: &mut World, object_id: i32) {
     if world.cfg.offline_trade.abnormal_effects.is_empty() {
         return;
@@ -199,25 +124,18 @@ fn add_offline_abnormal_effect(world: &mut World, object_id: i32) {
     world.objects.add_components(&object_id, visuals);
 }
 
-/// Java `OfflineTraderTable.removeTrader` + `Disconnection.storeMe().deleteMe()`
-/// — the shop leaves the world for good (sold out, owner logged back in, or the
-/// same account logged in elsewhere). Safe to call for a player who is not an
-/// offline trader: it then only clears any stale rows.
+/// Safe to call for a player who is not an offline trader: it then only clears
+/// stale rows.
 pub(crate) fn remove_trader(world: &mut World, object_id: i32) {
     let was_offline = world.offline_traders.remove(&object_id).is_some();
     let _ = world
         .db
         .send(db::DbCommand::ClearOfflineTrader { char_id: object_id });
     if was_offline {
-        // Java `deleteMe()` — the same teardown a logout runs.
         crate::game_loop::net::store_and_remove_player(world, object_id);
     }
 }
 
-/// Java `Player.setPrivateStoreType`'s `OFFLINE_DISCONNECT_FINISHED` branch: an
-/// unattended shop whose store type just dropped to NONE (it sold out, or the
-/// buy store filled) leaves the world instead of standing there empty. Called
-/// from every path that closes a store.
 pub(crate) fn on_store_type_cleared(world: &mut World, object_id: i32) {
     if !is_offline_trader(world, object_id) {
         return;
@@ -225,17 +143,12 @@ pub(crate) fn on_store_type_cleared(world: &mut World, object_id: i32) {
     if world.cfg.offline_trade.disconnect_finished {
         remove_trader(world, object_id);
     } else if world.cfg.offline_trade.store_in_realtime {
-        // The shop stays, but its rows must stop advertising a store it no
-        // longer has.
         let _ = world
             .db
             .send(db::DbCommand::ClearOfflineTrader { char_id: object_id });
     }
 }
 
-/// Java `OfflineTraderTable.onTransaction(trader, false, …)`: rewrite this
-/// trader's rows from its live store. Called on entering offline mode and after
-/// every transaction against an unattended shop, when realtime storing is on.
 pub(crate) fn store_trader(world: &World, object_id: i32) {
     let Some(&OfflineTrader { start_time_millis }) = world.offline_traders.get(&object_id) else {
         return;
@@ -243,8 +156,6 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
     let store_type = store_type(world, object_id);
     let selling_buffs = crate::game_loop::commerce::sell_buffs::is_selling(world, object_id);
     let (title, items) = match store_type {
-        // `isSellingBuffs()`: the buff list goes in as `(skill id, 0, price)`
-        // under type `SELL_BUFFS`, the title from the sell list.
         STORE_PACKAGE_SELL if selling_buffs => {
             let title = world
                 .objects
@@ -267,8 +178,8 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
             };
             (
                 store.title.clone(),
-                // Java stores the *object* id for a sell store — the exact
-                // instance on offer, enchant and all.
+                // A sell line stores the object id (the exact instance on
+                // offer), a buy line the item id.
                 store
                     .items
                     .iter()
@@ -282,7 +193,6 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
             };
             (
                 store.title.clone(),
-                // A buy store holds no instances yet, so Java stores item ids.
                 store
                     .items
                     .iter()
@@ -296,7 +206,6 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
             };
             (
                 store.title.clone(),
-                // Recipe id + price; Java writes count 0 for these lines.
                 store
                     .items
                     .iter()
@@ -319,23 +228,16 @@ pub(crate) fn store_trader(world: &World, object_id: i32) {
     });
 }
 
-/// `RequestPrivateStoreBuy`/`Sell`'s tail: `onTransaction(storePlayer,
-/// itemCount == 0, false)` — rewrite the seller's rows after a sale, or clear
-/// them when the shop is now empty. No-op for an online seller.
 pub(crate) fn on_transaction(world: &mut World, object_id: i32) {
     if !is_offline_trader(world, object_id) || !world.cfg.offline_trade.store_in_realtime {
         return;
     }
     if store_type(world, object_id) == STORE_NONE {
-        // The store closed itself; `on_store_type_cleared` already ran.
         return;
     }
     store_trader(world, object_id);
 }
 
-/// Java `EnterWorld`'s `onTransaction(player, true, false)` — a character that
-/// logs in for real drops any offline-shop rows it left behind. Also covers the
-/// `OFFLINE_DISCONNECT_SAME_ACCOUNT` case, where the shop is still standing.
 pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
     if !world.cfg.offline_trade.any_enabled() {
         return;
@@ -345,8 +247,7 @@ pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
         .send(db::DbCommand::ClearOfflineTrader { char_id: object_id });
 }
 
-/// Java `CharSelectionInfo`'s `OFFLINE_DISCONNECT_SAME_ACCOUNT` branch: seeing
-/// the character list for an account evicts that account's unattended shops.
+/// Showing an account's character list evicts its unattended shops.
 pub(crate) fn on_character_list(world: &mut World, char_ids: &[i32]) {
     if !world.cfg.offline_trade.disconnect_same_account {
         return;
@@ -358,9 +259,6 @@ pub(crate) fn on_character_list(world: &mut World, char_ids: &[i32]) {
     }
 }
 
-/// Java `Shutdown`'s `storeOffliners()`: with realtime storing **off**, the
-/// rows are only written here, at shutdown. With it on (this dist) the rows are
-/// already current and Java skips this entirely.
 pub(crate) fn store_offliners(world: &World) {
     let cfg = &world.cfg.offline_trade;
     if !cfg.any_enabled() || !cfg.restore_offliners || cfg.store_in_realtime {
@@ -375,13 +273,6 @@ pub(crate) fn store_offliners(world: &World) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The `.offline` voiced command (`handlers/voicedcommandhandlers/Offline`)
-// ---------------------------------------------------------------------------
-
-/// Java `Offline.useVoicedCommand`: check the player is in store mode and may
-/// log out, then ask for confirmation. The offline switch itself happens on the
-/// `DlgAnswer` reply, not here.
 pub(crate) fn handle_voiced_offline(world: &mut World, client_id: u32) {
     let cfg = &world.cfg.offline_trade;
     if !cfg.enable_offline_command || !cfg.any_enabled() {
@@ -392,7 +283,6 @@ pub(crate) fn handle_voiced_offline(world: &mut World, client_id: u32) {
     };
     let object_id = s.player_object_id();
     if store_type(world, object_id) == STORE_NONE {
-        // Java: "Private store already closed." + ActionFailed.
         s.send(sp::system_message_with(
             sp::sm_ids::PRIVATE_STORE_ALREADY_CLOSED,
             &[],
@@ -409,10 +299,6 @@ pub(crate) fn handle_voiced_offline(world: &mut World, client_id: u32) {
     )));
 }
 
-/// Java's `!isInInstance() && !isInVehicle() && canLogout()`, shared by the
-/// command and its dialog answer: outside an instance, off any boat, airship
-/// or shuttle, and free to log out (no item window, no attack stance unless a
-/// GM with `GMRestartFighting`, no event).
 fn may_leave_for_offline(world: &World, object_id: i32) -> bool {
     crate::game_loop::helpers::instance_of(world, object_id) == 0
         && !world
@@ -421,20 +307,15 @@ fn may_leave_for_offline(world: &World, object_id: i32) -> bool {
         && crate::game_loop::net::can_logout(world, object_id)
 }
 
-/// Java `DlgAnswer`'s `DO_YOU_WISH_TO_EXIT_THE_GAME` branch: on "yes", re-run
-/// the same gates (the state may have changed while the dialog was open) and go
-/// offline — falling back to a normal logout when the player no longer
-/// qualifies, exactly as Java's `if (!enteredOfflineMode(player))` does.
-///
-/// Returns `true` when the reply was this dialog's, so the shared `DlgAnswer`
-/// dispatch stops looking for another owner.
+/// Re-checks the gates, which may have changed while the dialog was open.
+/// Returns `true` when the reply was this dialog's.
 pub(crate) fn handle_exit_game_answer(world: &mut World, client_id: u32, yes: bool) -> bool {
     let cfg = &world.cfg.offline_trade;
     if !cfg.enable_offline_command || !cfg.any_enabled() {
         return false;
     }
     if !yes {
-        return true; // Java returns without doing anything on answer 0.
+        return true;
     }
     let Some(ClientSession::InGame(s)) = world.clients.get(&client_id) else {
         return true;
@@ -457,17 +338,8 @@ pub(crate) fn handle_exit_game_answer(world: &mut World, client_id: u32, yes: bo
     true
 }
 
-// ---------------------------------------------------------------------------
-// Boot restore (`OfflineTraderTable.restoreOfflineTraders`)
-// ---------------------------------------------------------------------------
-
-/// Java `GameServer.main`'s `restoreOfflineTraders()`: bring every stored shop
-/// back into the world with its store re-opened, so a restart is invisible to
-/// shoppers.
-///
-/// The rows are always loaded (the DB thread has no config), so this is also
-/// where a server that turned the feature off clears them — Java gets the same
-/// end state by never reading them and letting `storeOffliners` overwrite.
+/// Rows are always loaded, so this is also where they are cleared when the
+/// feature is off.
 pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::OfflineTraderRow>) {
     let cfg = world.cfg.offline_trade.clone();
     if !cfg.any_enabled() || !cfg.restore_offliners {
@@ -476,24 +348,20 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
     let now = commons::util::now_millis();
     let mut restored = 0usize;
     for row in traders {
-        // Java `OFFLINE_MAX_DAYS`: a shop older than the limit is not brought
-        // back (0 disables the check).
         if cfg.max_days > 0 && row.time + i64::from(cfg.max_days) * 86_400_000 <= now {
             let _ = world.db.send(db::DbCommand::ClearOfflineTrader {
                 char_id: row.char.object_id,
             });
             continue;
         }
-        // `SELL_BUFFS` comes back as a `PACKAGE_SELL` shop selling buffs.
         let sell_buffs = row.store_type == STORE_SELL_BUFFS;
         let store_type = if sell_buffs {
             STORE_PACKAGE_SELL
         } else {
-            // An unknown type counts as none, and is skipped.
             u8::try_from(row.store_type).unwrap_or(STORE_NONE)
         };
         if store_type == STORE_NONE {
-            continue; // Java: `type == NONE` → skip.
+            continue;
         }
         if restore_one(world, row, store_type, sell_buffs) {
             restored += 1;
@@ -504,8 +372,6 @@ pub(crate) fn restore_offline_traders(world: &mut World, traders: Vec<db::Offlin
     }
 }
 
-/// Spawn one stored shop back into the world. `false` when the character can't
-/// be rebuilt (Java logs and disconnects the half-loaded player).
 fn restore_one(
     world: &mut World,
     mut row: db::OfflineTraderRow,
@@ -518,11 +384,9 @@ fn restore_one(
 
     let object_id = row.char.object_id;
     if world.objects.get_component::<Player>(&object_id).is_some() {
-        return false; // already in the world (shouldn't happen at boot)
+        return false;
     }
 
-    // Same construction as character-select → enter-world: the bundle carries
-    // every child collection, and the store byte rides `Player.store_type`.
     crate::game_loop::character::subclass::clamp_restored(world, &mut row.char.subclasses);
     crate::game_loop::items::unwear_hero_items_at_restore(world, &mut row.char);
     crate::game_loop::client::lobby::select::snap_restored_z(world, &mut row.char);
@@ -540,25 +404,18 @@ fn restore_one(
     if world.cfg.offline_trade.set_name_color {
         bundle.player.name_color = world.cfg.offline_trade.name_color;
     }
-    // `Player.restore`'s silent `refreshOverloaded(false)` /
-    // `refreshExpertisePenalty()`.
     crate::game_loop::stats::weight::apply_at_load(world, &mut bundle);
     expertise::apply_at_load(world, &mut bundle);
     let pending_buffs = std::mem::take(&mut bundle.pending_buffs);
     crate::game_loop::client::lobby::enter_world::spawn_into(bundle, world);
 
-    // The same post-spawn wiring enter-world does, minus everything that talks
-    // to a client: `Player.load` runs the whole `Player.restore` (item,
-    // option, agathion, dye and dual-class skills, then the stat pumps, or
-    // the shop stands with raw base stats), and `restoreEffects` follows.
+    // Items, skills, stats and effects must all be restored, or the shop stands
+    // with raw base stats.
     crate::game_loop::client::lobby::enter_world::restore_char_data(world, object_id);
     crate::game_loop::skills::effects::restore_persisted_buffs(world, object_id, &pending_buffs);
     crate::game_loop::space::zones::revalidate_zone(world, object_id, true);
 
-    // Re-open the store from the stored lines.
     match store_type {
-        // `setSellingBuffs(true)` + one `SellBuffHolder(item, price)` a line;
-        // the sell list keeps only its title and the packaged flag.
         STORE_PACKAGE_SELL if sell_buffs => {
             if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
                 p.selling_buffs = true;
@@ -579,9 +436,6 @@ fn restore_one(
             );
         }
         STORE_SELL | STORE_PACKAGE_SELL => {
-            // A sell line names an *object* id: the instance must still be in
-            // the seller's inventory (Java's `addItem` returns null otherwise
-            // and the line is dropped).
             let items: Vec<StoreItem> = row
                 .items
                 .iter()
@@ -649,29 +503,18 @@ fn restore_one(
     world.offline_traders.insert(
         object_id,
         OfflineTrader {
-            // Java `setOfflineStartTime(time)` — the *stored* time, so
-            // `OfflineMaxDays` keeps counting from the original detach.
             start_time_millis: row.time,
         },
     );
-    // `player.sitDown()`: a restored shop sits behind its wares, as it did
-    // before the restart.
     crate::game_loop::character::sit_stand::sit_down(world, object_id);
     add_offline_abnormal_effect(world, object_id);
-    // Java's `PlayerAutoSaveTaskManager` sweeps `World.getPlayers()`, offline
-    // shops included, so the restored player joins the autosave rotation.
     let due = world.tick + world.cfg.character.character_data_store_interval_ticks;
     world.player_autosave_due.insert(object_id, due);
     true
 }
 
-/// `PlayerStatus.reduceHp`'s `OFFLINE_MODE_NO_DAMAGE` branch: an unattended
-/// shop takes no damage at all.
-///
-/// Java re-tests the store type here and its list is **narrower** than the one
-/// that let the player go offline: only `SELL`/`BUY` under `OfflineTradeEnable`
-/// and `MANUFACTURE`/crafting under `OfflineCraftEnable`. A `PACKAGE_SELL` shop
-/// is therefore killable in Java even though it could go offline — kept as-is.
+/// Narrower than the offline-entry list on purpose: a `PACKAGE_SELL` shop can
+/// go offline but stays killable.
 pub(crate) fn is_damage_immune(world: &World, object_id: i32) -> bool {
     let cfg = &world.cfg.offline_trade;
     if !cfg.mode_no_damage || !is_offline_trader(world, object_id) {

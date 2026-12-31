@@ -1,11 +1,7 @@
-//! The `PvP` flag — when it starts, blinks and expires — and who is
-//! auto-attackable.
-
 use super::*;
 
-/// `PvP` flag lifecycle (`Player.updatePvPStatus` + `PvpFlagTaskManager`): a
-/// hostile action flags the player solid (1), the 1 s sweep blinks it (2) in
-/// the final 20 s, then clears it (0) past expiry.
+/// The `PvP` flag is 1 when solid, 2 while blinking in the final 20 s, and 0
+/// once expired.
 #[test]
 fn pvp_flag_starts_blinks_and_expires() {
     use crate::game_loop::combat::pvp;
@@ -23,12 +19,10 @@ fn pvp_flag_starts_blinks_and_expires() {
         "PVP_NORMAL_TIME = 120 s @ 100 ms ticks"
     );
 
-    // Mid-life (before the last 20 s) stays solid.
     world.tick = start + 900;
     pvp::pvp_flag_tick(&mut world);
     assert_eq!(world.comp::<PvpState>(5001).flag, 1);
 
-    // Final 20 s (200 ticks) → blinking (2).
     world.tick = start + 1100;
     pvp::pvp_flag_tick(&mut world);
     assert_eq!(
@@ -37,14 +31,11 @@ fn pvp_flag_starts_blinks_and_expires() {
         "blinks in the last 20 s"
     );
 
-    // Past expiry → cleared.
     world.tick = start + 1200;
     pvp::pvp_flag_tick(&mut world);
     assert_eq!(world.comp::<PvpState>(5001).flag, 0, "cleared past expiry");
 }
 
-/// `updatePvPStatus(target)`: attacking a PK raises no flag. (The timers
-/// against the other targets: `pvp_kill_tests`.)
 #[test]
 fn attacking_a_pk_raises_no_flag() {
     use crate::game_loop::combat::pvp;
@@ -66,8 +57,6 @@ fn attacking_a_pk_raises_no_flag() {
     assert_eq!(flag(&world), 1, "the same player, clean");
 }
 
-/// `isAutoAttackable` relation for players: a clean player needs Ctrl (not
-/// auto-attackable), a flagged or PK one does not.
 #[test]
 fn flagged_or_pk_player_is_auto_attackable() {
     use crate::game_loop::combat::pvp;
@@ -96,8 +85,6 @@ fn flagged_or_pk_player_is_auto_attackable() {
     );
 }
 
-/// Arena (`ArenaZone`/`ZoneId.PVP`): both players in a PVP zone are freely
-/// auto-attackable, and hostile actions there don't raise a flag.
 #[test]
 fn arena_players_attackable_without_flagging() {
     use crate::game_loop::combat::pvp;
@@ -110,9 +97,7 @@ fn arena_players_attackable_without_flagging() {
     world.comp_mut::<ZoneFlags>(5001).mask = pvp_bit;
     world.comp_mut::<ZoneFlags>(5002).mask = pvp_bit;
 
-    // Freely attackable (no Ctrl) while both are in the arena.
     assert!(pvp::is_player_auto_attackable(&world, 5001, 5002));
-    // Attacking there does not flag the attacker.
     pvp::update_pvp_status_target(&mut world, 5001, 5002);
     assert_eq!(
         world.comp::<PvpState>(5001).flag,
@@ -121,11 +106,8 @@ fn arena_players_attackable_without_flagging() {
     );
 }
 
-/// `Player.setReputation` → `broadcastReputation`: an onlooker gets the
-/// `RelationChanged` at once, and the `CharInfo` that `broadcastUserInfo`
-/// schedules 100 ms later carries none, because `getKnownRelations()` already
-/// holds the new relation. A later `CharInfo` with nothing changed sends none
-/// either.
+/// The onlooker gets `RelationChanged` at once; the `CharInfo` 100 ms later
+/// carries none, as the relation is already known.
 #[test]
 fn reputation_change_sends_the_relation_once() {
     use crate::game_loop::combat::pvp;

@@ -1,6 +1,3 @@
-//! The character write paths that do not go through a `DbCommand` arm:
-//! creation, the full `store_player` flush, and deletion.
-
 use super::super::CreateResult;
 use super::super::NewCharacter;
 use super::super::PlayerSaveData;
@@ -32,9 +29,7 @@ use entities::sea_orm::{
 use tracing::error;
 use tracing::info;
 
-/// Writes one `character_shortcuts` row. A slot is keyed by (char, page, slot,
-/// class index), so re-saving the same slot overwrites what it holds rather
-/// than colliding. Not an [`upsert`]: the stored `sub_level` stays.
+/// Not an [`upsert`]: the stored `sub_level` must stay.
 async fn upsert_shortcut(
     c: &impl ConnectionTrait,
     row: character_shortcuts::Model,
@@ -51,8 +46,6 @@ async fn upsert_shortcut(
     let insert = Entity::insert(row.into_active_model()).on_conflict(same_slot);
     insert.exec(c).await.map(drop)
 }
-/// Writes one `character_macroses` row, keyed by (char, macro id) so re-saving
-/// a macro overwrites it.
 async fn upsert_macro(c: &impl ConnectionTrait, char_id: i32, m: &Macro) -> Result<(), DbErr> {
     let row = character_macroses::Model {
         char_id,
@@ -65,11 +58,8 @@ async fn upsert_macro(c: &impl ConnectionTrait, char_id: i32, m: &Macro) -> Resu
     };
     upsert(c, row).await
 }
-/// Case-insensitive character-name existence check (`getIdByName`).
 pub(crate) async fn name_exists(db: &DatabaseConnection, name: &str) -> bool {
-    // Case-insensitivity is the point of this query — two characters may not
-    // differ only by case. `lower()` rather than SQLite's `COLLATE NOCASE`,
-    // which PostgreSQL lacks; for ASCII names the two agree.
+    // `lower()`, not SQLite's `COLLATE NOCASE`, which PostgreSQL lacks.
     characters::Entity::find()
         .filter(
             Expr::expr(Func::lower(Expr::col(characters::Column::CharName)))
@@ -80,9 +70,6 @@ pub(crate) async fn name_exists(db: &DatabaseConnection, name: &str) -> bool {
         .unwrap_or(0)
         > 0
 }
-/// `CharacterCreate`'s first two checks under the `CharInfoTable` lock, in
-/// Java's order: the account's character count, then the name. `Ok` carries
-/// the count (the new character's slot).
 pub(crate) async fn create_checks(
     db: &DatabaseConnection,
     max_characters: i32,
@@ -115,8 +102,7 @@ pub(crate) async fn create_character(
         Err(refusal) => return refusal,
     };
 
-    // The character takes an object id and each of its items the next one. None
-    // may go past the last there is: it would come out negative.
+    // No object id may go past the last one: it would come out negative.
     let item_count = data.items.len();
     let Ok(last_id) = i32::try_from(*next_id + item_count.to_i64()) else {
         error!("IdManager: Ran out of valid ids.");
@@ -124,8 +110,6 @@ pub(crate) async fn create_character(
     };
     let char_id = last_id - item_count.to_i32();
     *next_id = i64::from(last_id) + 1;
-    // Columns the template does not set keep their DDL defaults, exactly as the
-    // old INSERT's column list did. `createDate` is SQLite's `date('now')`.
     let row = characters::ActiveModel {
         account_name: Set(Some(data.account.clone())),
         char_id: Set(char_id),
@@ -166,9 +150,6 @@ pub(crate) async fn create_character(
         return CreateResult::Fail;
     }
 
-    // Seed the recommendation row: Java `Player.create` grants rec_left=20,
-    // persisted to `character_reco_bonus` when the freshly-created character
-    // disconnects back to the lobby.
     let recommendations = character_reco_bonus::Model {
         char_id,
         rec_have: 0,
@@ -177,7 +158,6 @@ pub(crate) async fn create_character(
     };
     warn_err(insert(db, recommendations).await);
 
-    // Initial skills (character_skills).
     for &(skill_id, skill_level) in &data.skills {
         let row = character_skills::Model {
             char_id,
@@ -189,9 +169,6 @@ pub(crate) async fn create_character(
         warn_err(insert(db, row).await);
     }
 
-    // Initial equipment + starting adena. The item_id → object_id map feeds
-    // ITEM shortcut resolution below (first occurrence wins, like Java
-    // `getItemByItemId`).
     let mut item_object_ids: rustc_hash::FxHashMap<i32, i32> = rustc_hash::FxHashMap::default();
     for (item, item_object_id) in data.items.iter().zip((char_id..=last_id).skip(1)) {
         item_object_ids
@@ -218,13 +195,8 @@ pub(crate) async fn create_character(
         warn_err(insert(db, row).await);
     }
 
-    // Initial shortcuts + macro presets (`InitialShortcutData.
-    // registerAllShortcuts` — persistence only; there's no in-world session to
-    // echo packets to at creation).
     for sc in &data.shortcuts {
         let shortcut_id = if sc.kind == data::model::shortcut::ShortcutType::Item {
-            // ITEM entries reference an item id; skip ones the new character
-            // didn't actually receive (Java `continue`s).
             match item_object_ids.get(&sc.id) {
                 Some(&object_id) => object_id,
                 None => continue,
@@ -269,30 +241,14 @@ pub(crate) async fn create_character(
     );
     CreateResult::Ok
 }
-/// Java `Player.storeCharBase` (narrowed to the tracked columns, see
-/// [`PlayerSnapshot`]) + `updateOnlineStatus` — the character leaves the world,
-/// so `online=0` and `lastAccess=now` in the same write.
-/// Flush a whole player to the database in one transaction — the only path that
-/// writes character-owned gameplay state (memory-first model). Reconciles the
-/// `characters` row plus every child table (items, skills, shortcuts, macros,
-/// quests) so a single flush captures pickups, drops, equips, skill changes,
-/// shortcut/macro edits and quest progress made since the last flush. Child
-/// tables are rewritten wholesale (delete-this-owner + re-insert), which is
-/// atomic inside the transaction and doubles as the delete path — anything no
-/// longer in memory is gone from the DB after the flush.
-///
-/// An error drops (rolls back) the transaction, leaving the last good save. A
-/// temporary one (`commons::db::is_transient`: disk full, database locked) is
-/// tried again until it works, because after a logout this is the only copy of
-/// the character's last minutes. The DB thread waits meanwhile, on purpose:
-/// commands stay in order, so nobody can load the character as it was before.
+/// A temporary error is retried until it succeeds, since after a logout this is
+/// the only copy. The DB thread blocks meanwhile on purpose: commands stay in
+/// order, so nobody can load the old state.
 pub(crate) async fn store_player(db: &DatabaseConnection, s: &PlayerSaveData) {
     store_players(db, std::slice::from_ref(s)).await;
 }
-/// [`store_player`] for characters that passed items between them since their
-/// last save: all of them in one transaction, so a crash leaves every item with
-/// its old owner or its new one, never with both. An error rolls all of them
-/// back.
+/// All in one transaction, so a crash leaves each traded item with its old
+/// owner or its new one, never both.
 pub(crate) async fn store_players(db: &DatabaseConnection, saves: &[PlayerSaveData]) {
     let ids: Vec<i32> = saves.iter().map(|s| s.base.object_id).collect();
     let mut attempt = 0;
@@ -318,9 +274,8 @@ pub(crate) async fn store_players(db: &DatabaseConnection, saves: &[PlayerSaveDa
         }
     }
 }
-/// One transaction over every save in `saves`. The item rows of all of them go
-/// before any is written back, so a row whose object id changed hands inside
-/// the group never meets its old self.
+/// The item rows of every save are deleted before any is written back, so a row
+/// that changed owner inside the group never collides with its old self.
 async fn store_players_tx(db: &DatabaseConnection, saves: &[PlayerSaveData]) -> Result<(), DbErr> {
     let tx = db.begin().await?;
     for s in saves {
@@ -331,12 +286,8 @@ async fn store_players_tx(db: &DatabaseConnection, saves: &[PlayerSaveData]) -> 
     }
     tx.commit().await
 }
-/// Drop the `items` rows a save replaces: the character's own, not the ones
-/// stored elsewhere under its id (`character_item_rows`).
-///
-/// Skipped wholesale under `UpdateItemsOnCharStore = False`, which is Java's
-/// `autoSave` gate — the rows then survive untouched until a path that
-/// writes them directly (logout, a trade, an enchant) does so.
+/// Skipped under `UpdateItemsOnCharStore = False`: the rows then stay until a
+/// logout, trade or enchant writes them.
 async fn delete_item_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
     if s.store_items {
         let own = [
@@ -347,8 +298,6 @@ async fn delete_item_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Resul
     }
     Ok(())
 }
-/// Write one character's rows inside the caller's transaction, its old `items`
-/// rows already gone ([`delete_item_rows`]).
 async fn store_player_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
     use character_recipebook::Column as Recipe;
 
@@ -356,7 +305,6 @@ async fn store_player_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Resu
 
     store_char_base(tx, s).await?;
 
-    // items (inventory + equipped): `Inventory::to_rows` is the whole owned set.
     if s.store_items {
         for it in &s.items {
             insert(tx, item_row_model(char_id, it, None)).await?;
@@ -367,11 +315,8 @@ async fn store_player_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Resu
 
     store_skills_and_hennas(tx, s).await?;
 
-    // Java `insertNewRecipeData`: a common recipe is the character's
-    // (`classIndex = 0`, `type = 0`), a dwarven one belongs to the class index
-    // that registered it (`type = 1`). So the flush replaces the common rows
-    // and the active index's dwarven rows, and leaves the other indexes'
-    // dwarven books alone.
+    // A common recipe belongs to the character and a dwarven one to its class
+    // index: replace only the common rows and the active index's dwarven rows.
     let common = [Recipe::CharId.eq(char_id), Recipe::Type.ne(1)];
     delete::<character_recipebook::Entity>(tx, common).await?;
     let dwarven = [
@@ -469,8 +414,6 @@ async fn store_player_rows(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Resu
 
     store_skill_reuses(tx, s).await
 }
-/// What a save keeps per class index: the stored books of the inactive ones,
-/// then the live one of the `active` index.
 fn every_index<'a, T>(
     stored: &'a rustc_hash::FxHashMap<i32, Vec<T>>,
     active: i32,
@@ -479,12 +422,9 @@ fn every_index<'a, T>(
     let stored = stored.iter().map(|(&index, rows)| (index, &rows[..]));
     stored.chain([(active, live)])
 }
-/// The `characters` row and its `character_reco_bonus` row.
 async fn store_char_base(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
     let b = &s.base;
     let char_id = s.base.object_id;
-    // characters row (Java storeCharBase). Columns left `NotSet` keep their
-    // stored values, which is what the old UPDATE's column list did.
     characters::ActiveModel {
         char_id: Unchanged(char_id),
         level: Set(Some(b.level)),
@@ -529,8 +469,6 @@ async fn store_char_base(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result
     .update(tx)
     .await?;
 
-    // character_reco_bonus (Java `Player.storeRecommendations`). `time_left` is
-    // always 0, as `ExVoteSystemInfo` sends no bonus time either.
     let recommendations = character_reco_bonus::Model {
         char_id,
         rec_have: b.rec_have,
@@ -540,8 +478,6 @@ async fn store_char_base(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result
     upsert(tx, recommendations).await
 }
 
-/// `character_skills` and `character_hennas` for every class index, and the
-/// `character_subclasses` progress columns.
 async fn store_skills_and_hennas(
     tx: &DatabaseTransaction,
     s: &PlayerSaveData,
@@ -563,8 +499,6 @@ async fn store_skills_and_hennas(
             upsert(tx, row).await?;
         }
     }
-    // Java `storeCharSub`: `UPDATE character_subclasses SET exp, sp, level,
-    // vitality_points, class_id, dual_class WHERE charId AND class_index`.
     for sub in &s.subclasses {
         use character_subclasses::Column;
         let cols = [
@@ -596,16 +530,14 @@ async fn store_skills_and_hennas(
     Ok(())
 }
 
-/// The servitor rows and the summons' saved effects — all best-effort.
 async fn store_summons(tx: &DatabaseTransaction, s: &PlayerSaveData) {
     let char_id = s.base.object_id;
-    // Summons are best-effort, as they were before: a servitor that fails to
-    // persist costs a resummon, and must not roll back the character save.
+    // Summons are best-effort: a failure here must not roll back the character
+    // save.
     let old = [character_summons::Column::OwnerId.eq(char_id)];
     let _ = delete::<character_summons::Entity>(tx, old).await;
-    // `summonId` is part of the key and Java stores the servitor's object
-    // id; the port rebuilds servitors by recasting, so the row's index keeps
-    // two servitors of one skill apart.
+    // The row's index, not an object id, keeps two servitors of one skill
+    // apart.
     for (index, summon) in s.summons.iter().enumerate() {
         let row = character_summons::Model {
             owner_id: char_id,
@@ -618,10 +550,8 @@ async fn store_summons(tx: &DatabaseTransaction, s: &PlayerSaveData) {
         let _ = insert(tx, row).await;
     }
 
-    // `Summon.storeEffect`: what the summons were put away with, best-effort
-    // like the rows above. The servitor rows belong to the owner and are
-    // replaced as a set; a pet's belong to its collar, so only the collars
-    // this character holds a `pets` row or an entry for are rewritten.
+    // A pet's rows belong to its collar, so only the collars this character
+    // holds are rewritten.
     let old = [character_summon_skills_save::Column::OwnerId.eq(char_id)];
     let _ = delete::<character_summon_skills_save::Entity>(tx, old).await;
     for (&(owner_class_index, summon_skill_id), buffs) in &s.summon_effects.servitors {
@@ -664,8 +594,6 @@ async fn store_summons(tx: &DatabaseTransaction, s: &PlayerSaveData) {
     }
 }
 
-/// `character_skills_save` (buffs and skill reuses) and
-/// `character_item_reuse_save`.
 async fn store_skill_reuses(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Result<(), DbErr> {
     let char_id = s.base.object_id;
     let old = [
@@ -673,9 +601,8 @@ async fn store_skill_reuses(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Res
         character_skills_save::Column::ClassIndex.eq(s.class_index),
     ];
     delete::<character_skills_save::Entity>(tx, old).await?;
-    // A buff whose own cooldown still runs is one row that carries both, as Java
-    // writes it: the table's key is the skill, whichever half it belongs to, so
-    // a second row would fail the whole flush.
+    // A buff whose own cooldown still runs is one row carrying both: the key is
+    // the skill, so a second row would fail the whole flush.
     let reuse_of = |b: &SkillBuffRow| {
         s.skill_reuses
             .iter()
@@ -715,13 +642,11 @@ async fn store_skill_reuses(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Res
         buff_index: 0,
         suppressed_time: 0,
     });
-    // `buff_index` counts on from the buffs through the reuses.
     for (mut row, buff_index) in buffs.chain(reuses).zip(1..) {
         row.buff_index = buff_index;
         insert(tx, row).await?;
     }
 
-    // `storeItemReuseDelay`: replace the character's rows.
     let old = [character_item_reuse_save::Column::CharId.eq(char_id)];
     delete::<character_item_reuse_save::Entity>(tx, old).await?;
     for r in &s.item_reuses {
@@ -736,56 +661,38 @@ async fn store_skill_reuses(tx: &DatabaseTransaction, s: &PlayerSaveData) -> Res
     }
     Ok(())
 }
-/// Character count + pending-deletion timestamps for the login server's
-/// `ReplyCharacters` (Java `LoginServerThread.getCharsOnServer`). Mirrors
-/// [`load_characters`]: a character whose deletion timer has **expired** is
-/// purged and excluded, so the login server-select count never exceeds the
-/// char-select list the client sees on entry (the port has no separate global
-/// expired-char sweep, so counting raw rows would over-report).
+/// Expired deletions are purged here, so the count matches the character list
+/// the client will see.
 pub(crate) async fn count_characters(db: &DatabaseConnection, account: &str) -> (u8, Vec<i64>) {
     let rows = characters::Entity::find()
         .filter(characters::Column::AccountName.eq(account))
         .all(db)
         .await
         .unwrap_or_default();
-    // `getCharsOnServer` counts every row and lists every non-zero
-    // `deletetime`, expired or not, so the login screen over-reports until a
-    // character list load (`CharSelectionInfo.restoreChar`) purges the expired
-    // row. J, fixed: the expired row is purged here too, so the count matches
-    // the character list the client will see.
     let now = now_millis();
     let mut count: u8 = 0;
     let mut del_times = Vec::new();
     for row in &rows {
         if row.deletetime > 0 && now > row.deletetime {
-            delete_char(db, row.char_id).await; // restoreChar: purge expired
+            delete_char(db, row.char_id).await;
             continue;
         }
         count = count.saturating_add(1);
         if row.deletetime != 0 {
-            del_times.push(row.deletetime); // still counting down toward deletion
+            del_times.push(row.deletetime);
         }
     }
     (count, del_times)
 }
 
-/// Java `GameClient.deleteCharByObjId`: the character's rows in every table
-/// Java clears, in Java's order, then the `characters` row. The tables have
-/// no foreign keys, so before this a deleted character left all of them
-/// behind.
-///
-/// Fixed (F15): `character_daily_rewards` goes too. Java leaves it, and a
-/// reused object id would inherit the completed missions. `mods_wedding` is
-/// skipped, as Java skips it with `AllowWedding` off (the port has no
-/// wedding mod).
+/// The tables have no foreign keys: every per-character table must be cleared
+/// here, or a reused object id inherits the rows.
 pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
-    /// Deletes one table's rows; a failure names the table and the rest go on.
     async fn purge<E: EntityTrait>(db: &DatabaseConnection, theirs: Expr) {
         if let Err(e) = delete::<E>(db, [theirs]).await {
             write_failed(&format!("delete_char {}", E::default().table_name()), &e);
         }
     }
-    // Contacts and friends go in both directions.
     let contacts = {
         use character_contacts::Column;
         Column::CharId.eq(char_id).or(Column::ContactId.eq(char_id))
@@ -811,8 +718,6 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
         .await;
     purge::<heroes::Entity>(db, heroes::Column::CharId.eq(char_id)).await;
     purge::<olympiad_nobles::Entity>(db, olympiad_nobles::Column::CharId.eq(char_id)).await;
-    // The rows keyed by the character's item object ids, then the items.
-    // Java's `IN (SELECT object_id FROM items WHERE owner_id=?)`, in two steps.
     let own_items = items::Column::OwnerId.eq(char_id);
     let query = items::Entity::find().filter(own_items.clone());
     let item_ids: Vec<i32> = load_or_empty(db, query, |i| i.object_id).await;
@@ -846,7 +751,6 @@ pub(crate) async fn delete_char(db: &DatabaseConnection, char_id: i32) {
     }
 }
 
-/// One `pets` row, inserted or updated (Java `Pet.storeMe`).
 pub(crate) async fn upsert_pet(
     c: &impl ConnectionTrait,
     char_id: i32,

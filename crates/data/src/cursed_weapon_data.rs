@@ -1,7 +1,3 @@
-//! Port of `data/xml/CursedWeaponsManager`'s XML load (`data/CursedWeapons.xml`).
-//! Produces the static [`CursedWeapon`] config list; the live wielder state is
-//! overlaid at boot from the `cursed_weapons` table (see `game_loop/net.rs`).
-
 use quick_xml::events::Event;
 
 use crate::model::cursed_weapon::CursedWeapon;
@@ -9,7 +5,6 @@ use crate::xml::{self, XmlTable, attr_str as attr};
 
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CursedWeaponData {
-    /// The configured weapons, with default (inactive) runtime state.
     pub weapons: Vec<CursedWeapon>,
 }
 
@@ -93,7 +88,6 @@ impl CursedWeaponData {
     }
 }
 
-/// `val="..."` on a child element, parsed to i32.
 fn val(e: &quick_xml::events::BytesStart) -> i32 {
     attr(e, "val").and_then(|s| s.parse().ok()).unwrap_or(0)
 }

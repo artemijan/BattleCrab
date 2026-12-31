@@ -1,15 +1,6 @@
-//! `General.ini`'s `Custom*Load` family and the two `HtmCache.loadFile`
-//! content keys.
-//!
-//! `NpcData` once read `stats/npcs` without its `custom/` subdirectory, so the
-//! `TvT` event manager had no template and `//event_start TvT` spawned nothing.
-//! `tvt_tests` registers that template by hand, which is how the gap survived.
-
 use crate::game_loop::testutils::with_datapack_file;
 use data::htm_cache::{HtmlSettings, strip_htm_with};
 
-/// The names of ids 1 to 3 with the key on, then off, over a datapack whose
-/// `dir` holds "Stock" 1 and 2 and whose `dir/custom` holds "Custom" 2 and 3.
 fn names_with_and_without_overlay<T>(
     dir: &str,
     entry: impl Fn(i32, &str) -> String,
@@ -29,9 +20,6 @@ fn names_with_and_without_overlay<T>(
     })
 }
 
-/// `CustomNpcData`: `stats/npcs/custom/` is read after the main directory, so
-/// it adds templates and its version of an id wins. Off, only the overlay
-/// goes. `CustomSkillsLoad` is the same for `stats/skills/custom/`.
 #[test]
 fn custom_npcs_and_skills_are_laid_over_the_stock_ones() {
     let npcs = names_with_and_without_overlay(
@@ -57,9 +45,6 @@ fn custom_npcs_and_skills_are_laid_over_the_stock_ones() {
     }
 }
 
-/// `CheckHtmlEncoding` is a **diagnostic**: a non-ASCII file still loads and is
-/// still served. Pinned because the obvious wrong implementation — refusing the
-/// file — would blank every dialog an operator localised.
 #[test]
 fn the_encoding_check_does_not_change_the_content() {
     let on = HtmlSettings {

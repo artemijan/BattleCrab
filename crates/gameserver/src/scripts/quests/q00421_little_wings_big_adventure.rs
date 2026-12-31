@@ -1,34 +1,9 @@
-//! Little Wing's Big Adventure (421) — `quests/Q00421_LittleWingsBigAdventure`.
-//! The sequel to quest 420: it turns a **hatchling** (summoned from the
-//! Dragonflute quest 420 awards) into a grown **strider**. Cronos checks the
-//! flute (level ≥ 45, exactly one flute, its enchant level — the hatchling's
-//! level — ≥ 55) and sends the player to Mimyu, who binds the rite to *that*
-//! flute's object id. Mimyu hands over four **Fairy Leaves**; the player must
-//! walk the hatchling to each of the four **Trees of Vision** (Wind / Star /
-//! Twilight / Abyss) and have *the pet* (not the player) drink from it — each
-//! drink, past a per-tree hit threshold, consumes one leaf and sets that tree's
-//! bit in `memoState`. All four bits (`memoState == 15`) → cond 3; Mimyu then
-//! trades the flute for the matching **Dragon Bugle** (the strider whistle).
-//!
-//! Pet infrastructure this exercises (all from G29):
-//! `QuestCtx::pet_control_object_id` (Java `getPet().getControlObjectId()`, the
-//! flute-identity link), `QuestCtx::attack_is_summon` (the drink must come
-//! from the pet), `QuestCtx::item_enchant_level` / `QuestCtx::item_object_id`
-//! (the flute gates), and the new `QuestCtx::schedule_despawn` for the
-//! kill-a-tree Guardian ambush.
-//!
-//! F70: Java's `onKill` spawns the 20 Soul of Tree Guardians but then orders
-//! the dead tree, not the guardians, to attack the killer
-//! (`npc.getAI().setIntention(ATTACK, killer)`), so the ambush stands idle.
-//! Here each guardian attacks the killer.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
-// NPCs
 const CRONOS: i32 = 30610;
 const MIMYU: i32 = 30747;
-// Flutes (a hatchling's collar; its enchant level is the hatchling's level)
+// A flute's enchant level is its hatchling's level.
 const DRAGONFLUTE_OF_WIND: i32 = 3500;
 const DRAGONFLUTE_OF_STAR: i32 = 3501;
 const DRAGONFLUTE_OF_TWILIGHT: i32 = 3502;
@@ -38,44 +13,31 @@ const FLUTES: [i32; 3] = [
     DRAGONFLUTE_OF_TWILIGHT,
 ];
 const FAIRY_LEAF: i32 = 4325;
-// Trees of Vision
 const TREE_OF_WIND: i32 = 27185;
 const TREE_OF_STAR: i32 = 27186;
 const TREE_OF_TWILIGHT: i32 = 27187;
 const TREE_OF_ABYSS: i32 = 27188;
 const SOUL_OF_TREE_GUARDIAN: i32 = 27189;
 
-// Skills the trees and Mimyu cast (Java's `SkillHolder` constants).
-/// Mimyu's rebuke to a player presenting the wrong flute.
 const CURSE_OF_MIMYU: i32 = 4167;
-/// The trees' retaliation poison.
 const VICIOUS_POISON: i32 = 4243;
-/// The Tree of Abyss's root. **Level 33, not 1** — Java's `SkillHolder`
-/// carries the level and it is what sets the root's strength, so a level-1
-/// cast here would be a quietly weaker skill.
+/// Level 33, not 1: the level sets the root's strength.
 const DRYAD_ROOT: i32 = 1201;
 const DRYAD_ROOT_LEVEL: i32 = 33;
 const TREES: [i32; 4] = [TREE_OF_WIND, TREE_OF_STAR, TREE_OF_TWILIGHT, TREE_OF_ABYSS];
-// Rewards (the grown strider's whistle)
 const DRAGON_BUGLE_OF_WIND: i32 = 4422;
 const DRAGON_BUGLE_OF_STAR: i32 = 4423;
 const DRAGON_BUGLE_OF_TWILIGHT: i32 = 4424;
-// Misc
 const MIN_PLAYER_LEVEL: i32 = 45;
 const MIN_HATCHLING_LEVEL: i32 = 55;
-// The Guardian ambush lingers 5 min before despawning (Java DESPAWN_GUARDIAN).
 const GUARDIAN_DESPAWN_MS: u64 = 300_000;
 
-/// `NpcStringId`s the trees speak.
 const NS_GIVE_ME_A_FAIRY_LEAF: i32 = 42111;
 const NS_WHY_DO_YOU_BOTHER_ME_AGAIN: i32 = 42112;
 const NS_LEAVE_NOW_BEFORE_THE_GUARDIAN_GHOST: i32 = 42114;
 
-/// Per-tree drink data: `(mod, value, min_hits, taunt)`. `memoState` is a 4-bit
-/// field, one bit per tree — `memoState % mod < value` tests whether this tree's
-/// bit is still unset, and a successful drink adds `value` to set it. `min_hits`
-/// is how long the pet must drink before a leaf can be consumed.
-/// `taunt` is the tree's "you've already drunk my essence" `NpcStringId`.
+/// (modulus, bit value, hits needed, taunt): a tree's bit in `memoState` is
+/// unset while `memoState % modulus < value`, and drinking adds `value`.
 fn tree_data(npc_id: i32) -> Option<(i32, i32, i32, i32)> {
     match npc_id {
         TREE_OF_WIND => Some((2, 1, 270, 42113)),
@@ -86,7 +48,6 @@ fn tree_data(npc_id: i32) -> Option<(i32, i32, i32, i32)> {
     }
 }
 
-/// The Dragon Bugle that matches a flute (the strider it grows into).
 fn bugle_for_flute(flute_id: i32) -> i32 {
     match flute_id {
         DRAGONFLUTE_OF_WIND => DRAGON_BUGLE_OF_WIND,
@@ -98,18 +59,14 @@ fn bugle_for_flute(flute_id: i32) -> i32 {
 pub struct Q00421LittleWingsBigAdventure;
 
 impl Q00421LittleWingsBigAdventure {
-    /// `getQuestItemsCount(player, WIND, STAR, TWILIGHT)`.
     fn flute_count(ctx: &QuestCtx) -> i64 {
         FLUTES.iter().map(|&id| ctx.quest_items_count(id)).sum()
     }
 
-    /// `getFlute(player)`'s item id — the single flute the player carries.
     fn flute_item_id(ctx: &QuestCtx) -> Option<i32> {
         FLUTES.into_iter().find(|&id| ctx.quest_items_count(id) > 0)
     }
 
-    /// Whether a *pet* is out and was summoned by the flute this quest is bound
-    /// to (`summon.getControlObjectId() == qs.getInt("fluteObjectId")`).
     fn pet_matches_flute(ctx: &QuestCtx) -> bool {
         ctx.pet_control_object_id() == Some(ctx.get_int("fluteObjectId"))
     }
@@ -151,7 +108,6 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                 if ctx.is_started() {
                     return Some("30610-07.html".to_string());
                 }
-                // CREATED: the quest is invisible without a flute in inventory.
                 let flute_count = Self::flute_count(ctx);
                 if flute_count == 0 {
                     return Some(ctx.no_quest_html());
@@ -209,7 +165,6 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                     if ctx.quest_items_count(FAIRY_LEAF) > 0 {
                         return Some(ctx.no_quest_html());
                     }
-                    // The hatchling must be dismissed before it can be grown.
                     if ctx.has_summon() {
                         return Some("30747-15.html".to_string());
                     }
@@ -227,8 +182,6 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                         ctx.exit_quest(true, true);
                         Some("30747-16.html".to_string())
                     } else {
-                        // A *different* flute than the one the rite was bound to
-                        // — Mimyu curses the impostor.
                         let (npc, player) = (ctx.npc, ctx.player);
                         ctx.npc_cast(npc, player, CURSE_OF_MIMYU, 1);
                         Some("30747-18.html".to_string())
@@ -258,8 +211,8 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
                 }
                 ctx.start_quest();
                 ctx.set_memo_state(100);
-                // Bind the rite to *this* flute's object id — a second flute of
-                // the same kind is a different hatchling.
+                // The rite is bound to this flute's object id: another flute of
+                // the same kind is another hatchling.
                 let flute_object = ctx.item_object_id(flute_id).unwrap_or(0);
                 ctx.set_var("fluteObjectId", flute_object.to_string());
                 Some(event.to_string())
@@ -291,15 +244,8 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // Kill a Tree of Vision (rather than merely drinking from it) and its
-        // Guardian Ghosts swarm the killer — 20 of them, each despawning after
-        // five minutes.
-        //
-        // Java gates this on `checkIfInRange(ALT_PARTY_RANGE, killer, npc,
-        // true)`. That check was omitted here on the grounds that the killer is
-        // "in range by construction" — which a ranged or magic kill disproves,
-        // and dodging the ambush that way is the point (the `ai/others/
-        // FairyTrees` swarm on the same trees has the same 1500-unit gate).
+        // The ambush needs the killer within party range of the tree, so a kill
+        // from afar does not raise it.
         if tree_data(ctx.npc_id).is_none() {
             return;
         }
@@ -311,9 +257,6 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
             if let Some(guardian) = ctx.spawn_attacker(SOUL_OF_TREE_GUARDIAN, true) {
                 ctx.schedule_despawn(guardian, GUARDIAN_DESPAWN_MS);
             }
-            // Java casts inside the loop on the *first* pass — as the first
-            // guardian appears, not after all twenty. The dying tree gets one
-            // parting shot at its killer.
             if i == 0 {
                 let (npc, player) = (ctx.npc, ctx.player);
                 ctx.npc_cast(npc, player, VICIOUS_POISON, 1);
@@ -323,9 +266,8 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
         if !ctx.has_qs() || ctx.cond() != 2 {
-            // Below two-thirds HP a tree spits poison at any attacker, quest or
-            // no quest. Java evaluates the HP test *before* the roll, so a
-            // healthy tree consumes no random value — keep that order.
+            // The HP test comes before the roll, so a healthy tree consumes no
+            // random value: keep the order.
             if ctx.npc_hp_ratio() < 0.67 && ctx.roll(100) < 30 {
                 let (npc, player) = (ctx.npc, ctx.player);
                 ctx.npc_cast(npc, player, VICIOUS_POISON, 1);
@@ -336,18 +278,15 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
             return;
         };
         if !ctx.attack_is_summon() {
-            // The player struck the tree themselves — no progress; the tree may
-            // retaliate with poison. Note this arm has no HP gate: on-quest,
-            // a full-health tree still retaliates.
+            // No HP gate here: on the quest, even a full-health tree
+            // retaliates.
             if ctx.roll(100) < 30 {
                 let (npc, player) = (ctx.npc, ctx.player);
                 ctx.npc_cast(npc, player, VICIOUS_POISON, 1);
             }
             return;
         }
-        // Has this tree already been drunk from? (its bit already set)
         if (ctx.memo_state() % memo_mod) >= memo_value {
-            // Already drunk — the tree grumbles rather than pours.
             match ctx.roll(3) {
                 0 => ctx.npc_say(NS_WHY_DO_YOU_BOTHER_ME_AGAIN),
                 1 => ctx.npc_say(taunt),
@@ -355,24 +294,18 @@ impl QuestScript for Q00421LittleWingsBigAdventure {
             }
             return;
         }
-        // The drink only counts from the bound hatchling.
         if !Self::pet_matches_flute(ctx) {
             return;
         }
         let hits = ctx.get_int("hits") + 1;
         ctx.set_var("hits", hits.to_string());
         if hits < min_hits {
-            // Only the Tree of Abyss roots, and only on a 2% roll. Dryad Root
-            // is cast at level 33, not 1 — Java's SkillHolder says so, and the
-            // level sets the root's strength.
             if ctx.npc_id == TREE_OF_ABYSS && ctx.roll(100) < 2 {
                 let (npc, player) = (ctx.npc, ctx.player);
                 ctx.npc_cast(npc, player, DRYAD_ROOT, DRYAD_ROOT_LEVEL);
             }
             return;
         }
-        // Past the threshold: a 2% chance per drink to actually take an essence,
-        // consuming one Fairy Leaf and setting this tree's bit.
         if ctx.roll(100) < 2 && ctx.quest_items_count(FAIRY_LEAF) > 0 {
             ctx.npc_say(NS_GIVE_ME_A_FAIRY_LEAF);
             ctx.take_items(FAIRY_LEAF, 1);

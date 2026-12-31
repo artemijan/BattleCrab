@@ -1,6 +1,3 @@
-//! Game-loop tests, one module per topic. What they share is in
-//! `testutils`, which every module sees through `use super::*`.
-
 use super::testutils::*;
 
 mod ability_tests;

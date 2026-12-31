@@ -1,9 +1,3 @@
-//! `bypasshandlers/Observation` — the Broadcasting Tower's spectator seats.
-//!
-//! Twelve htmls under `data/html/observation/` bind `observe 18/19/20`, and the
-//! verb was in no handler table: every button on the Coliseum tower did
-//! nothing.
-
 use super::*;
 use crate::game_loop::character::inventory;
 
@@ -14,7 +8,6 @@ const TOWER_ID: i32 = 31031;
 const TOWER_OID: i32 = 5301;
 const PLAYER: i32 = 9801;
 const CID: u32 = 1;
-/// `observe 18` — the first Coliseum row, 80 adena.
 const COLISEUM_A: (i32, i32, i32) = (148_416, 46724, -3000);
 const SEAT_COST: i64 = 80;
 
@@ -44,8 +37,6 @@ fn observe(world: &mut World, param: &str) {
     bypass(world, CID, &format!("npc_{TOWER_OID}_observe {param}"));
 }
 
-/// Pay the fee, get moved to the seat and put into free-look — then come back
-/// to exactly where you started.
 #[test]
 fn a_tower_seat_is_bought_entered_and_left() {
     let (mut world, mut rx) = tower_world();
@@ -64,8 +55,8 @@ fn a_tower_seat_is_bought_entered_and_left() {
         world.objects.has_component::<Observing>(&PLAYER),
         "and the viewer is observing"
     );
-    // X/Y exactly; Z is compared loosely because `teleport_player` snaps the
-    // arrival to the geodata surface, as every teleport in the port does.
+    // Z is compared loosely because a teleport snaps the arrival to the geodata
+    // surface.
     let seat = at(&world, PLAYER);
     assert_eq!((seat.0, seat.1), (COLISEUM_A.0, COLISEUM_A.1), "the seat");
     assert!(
@@ -103,7 +94,6 @@ fn a_tower_seat_is_bought_entered_and_left() {
     );
 }
 
-/// `doObserve` enters the mode **only** if the fee could be paid.
 #[test]
 fn a_seat_that_cannot_be_paid_for_is_not_entered() {
     let (mut world, mut rx) = tower_world();
@@ -122,12 +112,10 @@ fn a_seat_that_cannot_be_paid_for_is_not_entered() {
     );
 }
 
-/// A summon would be stranded by the teleport, so Java refuses first.
 #[test]
 fn a_player_with_a_summon_is_refused() {
     let (mut world, mut rx) = tower_world();
     inventory::add_inventory_item(&mut world, PLAYER, 57, 1000).unwrap();
-    // Park a servitor on the player through the same link the orders use.
     register_npc_kind(&mut world, 14799, "Servitor");
     crate::game_loop::servitor::summon_servitor(&mut world, PLAYER, 14799, 283, 0, 0, 0).unwrap();
     drain(&mut rx);
@@ -141,8 +129,6 @@ fn a_player_with_a_summon_is_refused() {
     assert_eq!(adena_of(&world, PLAYER), 1000, "and nothing was charged");
 }
 
-/// The index is range-checked against the table, and the bypass only answers
-/// from an actual tower — a forged one at another NPC buys nothing.
 #[test]
 fn a_bad_index_or_a_non_tower_buys_nothing() {
     let (mut world, _rx) = tower_world();
@@ -160,7 +146,6 @@ fn a_bad_index_or_a_non_tower_buys_nothing() {
     );
     assert_eq!(adena_of(&world, PLAYER), 1000);
 
-    // The same command at an ordinary NPC.
     let other = TOWER_OID + 1;
     add_test_npc(&mut world, other, 30001, "Merchant", 70, 0, 0, 0);
     bypass(&mut world, CID, &format!("npc_{other}_observe 18"));
@@ -171,12 +156,6 @@ fn a_bad_index_or_a_non_tower_buys_nothing() {
     assert_eq!(adena_of(&world, PLAYER), 1000);
 }
 
-/// `Action.runImpl`'s observer gate: a spectator clicks nothing. Without it the
-/// free-look camera could target and act on whatever it is pointed at.
-///
-/// The target has to be **beside the seat**, not beside the tower: entering the
-/// mode teleports the viewer to the Coliseum, so a click on the tower they just
-/// left would be refused for range and prove nothing.
 #[test]
 fn a_spectator_cannot_click_anything() {
     let (mut world, mut rx) = tower_world();
@@ -214,8 +193,6 @@ fn a_spectator_cannot_click_anything() {
         "and is told \"Observers cannot participate.\""
     );
 
-    // …and the very same click lands once they are out of the mode, which is
-    // what makes the assertion above about observing rather than about range.
     observation::handle_observer_return(&mut world, CID, PLAYER);
     crate::game_loop::death::teleport_player(&mut world, PLAYER, seat.0, seat.1, seat.2);
     handle_action(&mut world, CID, &action_body(neighbour, 0));

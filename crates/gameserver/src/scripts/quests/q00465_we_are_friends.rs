@@ -1,8 +1,4 @@
-//! We Are Friends (465) — port of
-//! `dist/game/data/scripts/quests/Q00465_WeAreFriends/`: a daily from 88. Two
-//! Fairy Citizens freed from the cocoons give a Mark of Friendship each,
-//! which are worth a Fairy's Leaf Flute against Kimerian. Nothing in Java
-//! frees a citizen, so it cannot be finished. F217.
+//! Nothing frees a citizen, so the quest cannot be finished.
 
 use crate::game_loop::quests::tables::{
     Cond::MinLevel,
@@ -15,17 +11,14 @@ use network::server_packets::quest_sounds;
 const QUEST_NAME: &str = "Q00465_WeAreFriends";
 
 const FAIRY_CITIZEN: i32 = 32921;
-/// One freed from a cocoon, titled with the name of who did it.
 const FREED_CITIZEN: i32 = 32923;
 const MARK_OF_FRIENDSHIP: i32 = 17377;
 const FAIRYS_LEAF_FLUTE: i32 = 17378;
 const CERTIFICATE_OF_PROMISE: i32 = 30384;
 const MIN_LEVEL: i32 = 88;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "no_level.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (FAIRY_CITIZEN, DoneToday, "32921-04.html"),
     (FAIRY_CITIZEN, Created, "32921-01.htm"),
@@ -36,7 +29,6 @@ const TALK: &[TalkPage] = &[
 
 pub struct Q00465WeAreFriends;
 
-/// A freed citizen, and the player's own.
 fn is_own_citizen(ctx: &QuestCtx) -> bool {
     ctx.npc_id == FREED_CITIZEN && ctx.npc_title(ctx.npc) == ctx.player_name()
 }

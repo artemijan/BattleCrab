@@ -1,8 +1,3 @@
-//! `custom/FakePlayers`: the fake players' `PvP` flag timer
-//! (`PvpFlaggingStopTask`) and the town walkers' Adventurer buffs
-//! (`RecieveAdventurerBuffs`). Both only ever see a fake player, which exists
-//! only with `EnableFakePlayers` on (False on this dist).
-
 use crate::game_loop::helpers;
 use crate::game_loop::npc::fake_player;
 use crate::game_loop::npc::fake_player::PVP_FLAGGING_STOP_TASK;
@@ -85,14 +80,10 @@ impl QuestScript for PvpFlaggingStopTask {
     }
 }
 
-/// `RecieveAdventurerBuffs`: the guides it looks for.
 const ADVENTURERS_GUIDE: [i32; 2] = [32327, 33950];
-/// `FAKE_PLAYER_IDS`, registered for `onSpawn` only with the system on.
 const FAKE_PLAYER_IDS: [i32; 1] = [80000];
-/// Warrior's / Wizard's Harmony (Adventurer).
 const WARRIOR: (i32, i32) = (15649, 1);
 const WIZARD: (i32, i32) = (15650, 1);
-/// The melodies and sonatas every walker gets.
 const GROUP_BUFFS: [(i32, i32); 7] = [
     (15642, 1),
     (15643, 1),
@@ -103,10 +94,6 @@ const GROUP_BUFFS: [(i32, i32); 7] = [
     (15653, 1),
 ];
 
-/// `RecieveAdventurerBuffs`: a town fake player standing still within 100 of
-/// an Adventurers' Guide is buffed by it — the group melodies and sonatas,
-/// then Wizard's Harmony for a mage class or Warrior's for any other — a
-/// second after it spawns and every 30 s after.
 pub struct RecieveAdventurerBuffs;
 
 impl QuestScript for RecieveAdventurerBuffs {
@@ -139,7 +126,6 @@ impl QuestScript for RecieveAdventurerBuffs {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        // `if (FAKE_PLAYERS_ENABLED) addSpawnId(FAKE_PLAYER_IDS)`.
         if !ctx.world.cfg.custom_misc.fake_players_enabled {
             return;
         }

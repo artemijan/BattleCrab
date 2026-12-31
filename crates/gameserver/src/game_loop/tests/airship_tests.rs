@@ -1,6 +1,3 @@
-//! The regularly scheduled Gludio–Gracia airship (`AirShip`, `Vehicle`,
-//! `AirShipGludioGracia`), from Salvation's Java.
-
 use super::*;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::space::airships::{self, AirShip};
@@ -12,7 +9,6 @@ const RIDER: i32 = 3001;
 const WATCHER: i32 = 3002;
 const GLUDIO_DEVICE: i32 = 32609;
 const GRACIA_DEVICE: i32 = 32607;
-/// By the Gludio Flight Device.
 const AT_GLUDIO: (i32, i32) = (-149_360, 252_900);
 const GET_ON: i16 = 0x64;
 const GET_OFF: i16 = 0x65;
@@ -59,8 +55,6 @@ fn cycle(world: &World, ship: i32) -> u8 {
     world.comp::<AirShip>(ship).cycle.unwrap()
 }
 
-/// Run the world until the schedule reaches `step`, collecting what the
-/// rider was sent.
 fn run_until(f: &mut Fixture, step: u8) -> Vec<Vec<u8>> {
     let mut seen = Vec::new();
     for _ in 0..200_000 {
@@ -87,12 +81,10 @@ fn boarding_at_gludio_and_landing_in_gracia() {
     let out = drain(&mut f.rider);
     assert!(out.iter().any(|p| is_ex(p, GET_ON)), "ExGetOnAirShip");
 
-    // A minute later it leaves, and the Gludio device says so.
     let out = run_until(&mut f, 1);
     assert!(says(&out, 1_800_223), "departed for Gracia");
     assert!(out.iter().any(|p| is_ex(p, SHIP_MOVE)));
 
-    // The warp-gate jump keeps everyone aboard.
     let out = run_until(&mut f, 2);
     assert!(aboard(&f.world, RIDER), "the jump does not drop riders");
     let ship_at = maybe_position(&f.world, f.ship).unwrap();
@@ -108,7 +100,6 @@ fn boarding_at_gludio_and_landing_in_gracia() {
         "the ship reappears"
     );
 
-    // Gracia: the device announces it, and the riders are set down.
     let out = run_until(&mut f, 4);
     assert!(
         says(&out, 1_800_220),
@@ -150,7 +141,6 @@ fn boarding_refusals() {
     ));
     f.world.player_mut(RIDER).sitting = false;
 
-    // In flight there is nothing to board, and nothing is said.
     run_until(&mut f, 1);
     drain(&mut f.rider);
     airships::board_from_device(&mut f.world, RIDER);
@@ -201,7 +191,6 @@ fn walking_on_deck() {
     assert_eq!((v.seat_x, v.seat_y, v.seat_z), (10, 20, 5));
     assert!(drain(&mut f.rider).iter().any(|p| is_ex(p, WALK_ON_DECK)));
 
-    // Another ship id is refused.
     on_packet(&mut f.world, 1, &walk(f.ship + 1));
     let v = *f.world.comp::<InVehicle>(RIDER);
     assert_eq!((v.seat_x, v.seat_y), (10, 20));

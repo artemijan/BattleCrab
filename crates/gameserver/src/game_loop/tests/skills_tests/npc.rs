@@ -1,12 +1,5 @@
-//! Skill behaviour on the NPC side: the corpse spoil gate and summon talk.
-
 use super::*;
 
-/// `NpcBody` targeting takes any dead NPC; the spoil gate is Sweeper 42's own
-/// `OpSweeper` cast condition. A corpse skill without it (Corpse Burst 1155,
-/// Corpse Life Drain 1151, Life Scavenge 46, Corpse Plague 103) casts on any
-/// corpse; Sweeper is refused at cast time on an unspoiled corpse, with
-/// "the target is not spoiled", and passes on the caster's own spoil.
 #[test]
 fn npc_body_spoil_gate_only_for_sweeper() {
     use model::skill::Skill;
@@ -74,10 +67,6 @@ fn npc_body_spoil_gate_only_for_sweeper() {
     );
 }
 
-/// `PetAction`/`SummonAction`: an owner interacting with their **own** summon
-/// never opens the NPC talk flow — it fires `ON_PLAYER_SUMMON_TALK`, whose
-/// only listener on this dist is the Sin Eater (10 % chance of a grumble,
-/// strings 42239–42242). A stranger's interact still takes the normal path.
 #[test]
 fn own_summon_interact_fires_summon_talk() {
     use model::components::summons::ServitorOf;
@@ -95,7 +84,7 @@ fn own_summon_interact_fires_summon_talk() {
     );
     drain(&mut rx);
 
-    // 10 % roll hits (0 < 10), then the 25 % band picks string 42240.
+    // The 10 % roll hits (0 < 10), then the 25 % band picks string 42240.
     world.force_rolls([5, 30]);
     interact_with_npc(&mut world, 1, 3001, pet_oid);
     let pkts = drain(&mut rx);
@@ -105,7 +94,6 @@ fn own_summon_interact_fires_summon_talk() {
     });
     assert!(said, "the Sin Eater grumbled string 42240 at its owner");
 
-    // The 90 % miss stays quiet.
     world.force_roll(50);
     interact_with_npc(&mut world, 1, 3001, pet_oid);
     assert!(

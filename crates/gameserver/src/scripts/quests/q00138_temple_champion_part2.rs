@@ -1,11 +1,3 @@
-//! Temple Champion - 2 (138) — port of
-//! `dist/game/data/scripts/quests/Q00138_TempleChampionPart2/`: Sylvain's
-//! manifesto goes round Pupina, Angus (ten Relics of the Dark Elf Trainee)
-//! and Sla.
-//!
-//! F170: Sylvain's reward button pays at any step; here only at cond 7.
-//! Round 22: every page answers at its own NPC.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -16,18 +8,11 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00138_TempleChampionPart2";
 
-// NPCs
 const SYLVAIN: i32 = 30070;
 const PUPINA: i32 = 30118;
 const ANGUS: i32 = 30474;
 const SLA: i32 = 30666;
-const MOBS: [i32; 4] = [
-    20176, // Wyrm
-    20550, // Guardian Basilisk
-    20551, // Road Scavenger
-    20552, // Fettered Soul
-];
-// Items
+const MOBS: [i32; 4] = [20176, 20550, 20551, 20552];
 const TEMPLE_MANIFESTO: i32 = 10341;
 const RELICS_OF_THE_DARK_ELF_TRAINEE: i32 = 10342;
 const ANGUS_RECOMMENDATION: i32 = 10343;
@@ -36,7 +21,6 @@ const PUPINAS_RECOMMENDATION: i32 = 10344;
 const MIN_LEVEL: i32 = 36;
 const MAX_LEVEL: i32 = 42;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30070-10.htm"),
     (
@@ -83,8 +67,6 @@ impl QuestScript for Q00138TempleChampionPart2 {
         if !ctx.has_qs() {
             return Some(ctx.no_quest_html());
         }
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }

@@ -1,10 +1,3 @@
-//! Escape To The Shadow Of The Mother Tree (10597) — port of
-//! `dist/game/data/scripts/quests/Q10597_EscapeToTheShadowOfTheMotherTree/`:
-//! two hundred of the giants under the Mother Tree for Nerupa, then ten of
-//! each of her and Lithra's false likenesses, with the party near the kill,
-//! once, from 103. F176 on the start button. F237: the last likeness had to be
-//! killed once more than asked.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::MinLevel,
@@ -33,10 +26,8 @@ const KILLED: &str = "AncientGhosts";
 const GIANTS: i32 = 200;
 const LIKENESSES: i32 = 10;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34411-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34411-02.htm", Show),
     ("34411-03.htm", Show),
@@ -59,7 +50,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ASTERIOS, Created, "34411-01.htm"),
     (ASTERIOS, At(1), "34411-04.htm"),

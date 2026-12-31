@@ -1,37 +1,25 @@
-//! `General.ini`'s bot-report block + `config/BotReportPunishments.xml`
-//! (Java `Config.BOTREPORT_*` and `BotReportTable`'s `PunishmentsLoader`).
-
 use super::general::general_ini;
 use commons::config::PropertiesParser;
 
 pub const BOT_REPORT_PUNISHMENTS_FILE: &str = "config/BotReportPunishments.xml";
 
-/// One `<punishment>` row.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BotReportPunishment {
-    /// `neededReportCount`. **Negative means a range**: the punishment applies
-    /// at `|n|` reports *and above*, which is how the shipped `-150` entry
-    /// keeps the `PvP` flag on a persistent offender.
+    /// Negative means a range: the punishment applies at `|n|` reports and
+    /// above.
     pub needed_report_count: i32,
     pub skill_id: i32,
     pub skill_level: i32,
-    /// `sysMessageId`, or `-1` for none.
     pub sys_message_id: i32,
 }
 
 #[derive(Debug, Clone, Default)]
 pub struct BotReportConfig {
-    /// `EnableBotReportButton` (**True** on this dist).
     pub enabled: bool,
-    /// `BotReportPointsResetHour`, as `(hour, minute)` — the ini spells it
-    /// `HH:MM` and Java splits on `:`.
     pub reset_hour: (u32, u32),
-    /// `BotReportDelay`, in **milliseconds** (the ini is minutes; Java
-    /// multiplies by 60000).
+    /// Milliseconds (the ini gives minutes).
     pub report_delay_millis: i64,
-    /// `AllowReportsFromSameClanMembers`.
     pub allow_reports_from_same_clan_members: bool,
-    /// The punishment ladder, in file order.
     pub punishments: Vec<BotReportPunishment>,
 }
 
@@ -45,8 +33,6 @@ impl BotReportConfig {
     #[must_use]
     pub fn from_parts(p: &PropertiesParser, punishments_xml: &str) -> Self {
         let enabled = p.get_bool("EnableBotReportButton", false);
-        // Java only builds the tables when the feature is on, and logs nothing
-        // otherwise; parsing regardless keeps the config inspectable.
         let punishments = parse_punishments(punishments_xml);
         Self {
             enabled,
@@ -59,9 +45,6 @@ impl BotReportConfig {
     }
 }
 
-/// `HH:MM`. Java parses both halves with `Integer.parseInt` and lets a bad
-/// value throw into a "schedule in 24 hours" fallback; here a bad value falls
-/// back to midnight, which is what the shipped file says anyway.
 fn parse_reset_hour(raw: &str) -> (u32, u32) {
     let mut parts = raw.split(':');
     let hour = parts.next().and_then(|h| h.trim().parse::<u32>().ok());
@@ -75,9 +58,6 @@ fn parse_reset_hour(raw: &str) -> (u32, u32) {
     }
 }
 
-/// The `<punishment .../>` rows. Java uses SAX and skips a row whose skill does
-/// not exist; the skill check happens at apply time here (the skill tables are
-/// not loaded when config is read), so a missing skill warns there instead.
 fn parse_punishments(xml: &str) -> Vec<BotReportPunishment> {
     use quick_xml::events::Event;
     let mut reader = quick_xml::Reader::from_str(xml);

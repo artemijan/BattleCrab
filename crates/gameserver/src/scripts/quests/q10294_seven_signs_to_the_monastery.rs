@@ -1,16 +1,3 @@
-//! Seven Signs, To the Monastery of Silence (10294) — port of
-//! `dist/game/data/scripts/quests/Q10294_SevenSignsToTheMonasteryOfSilence/`:
-//! after 10293, from 81, Elcadia sends the player into the monastery
-//! ([`crate::scripts::instances::ssq_monastery_of_silence`]), where Eris asks for the right book
-//! out of four in each of the four watchers' rooms.
-//!
-//! F176 on the start button. F210: a right book's button worked from
-//! anywhere, at any cond and over and over, with its monsters each time;
-//! Elcadia's blessing fell on herself and not on the player; Eris's reward
-//! button did not ask about the subclass her page refuses; and the Odd Globe
-//! would not take back a player who left before seeing Eris again. Round 9:
-//! Eris's step button works only at Eris.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -39,14 +26,10 @@ const MIN_LEVEL: i32 = 81;
 
 const VAMPIRIC_RAGE: i32 = 6727;
 const RESIST_HOLY: i32 = 6729;
-/// Wind Walk, Empower, Acumen and Berserker Spirit of Elcadia.
 const MAGE_BUFFS: [i32; 4] = [6714, 6721, 6722, 6717];
-/// Wind Walk, Haste, Might and Berserker Spirit of Elcadia.
 const WARRIOR_BUFFS: [i32; 4] = [6714, 6715, 6716, 6717];
-/// `Movie.SSQ2_HOLY_BURIAL_GROUND_CLOSING`.
 const BURIAL_GROUND_CLOSING: i32 = 25;
 
-/// The reading desks with the right books, and the mark each leaves.
 const RIGHT_DESKS: [(i32, &str); 4] = [
     (READING_DESK1, "good1"),
     (32825, "good2"),
@@ -54,7 +37,6 @@ const RIGHT_DESKS: [(i32, &str); 4] = [
     (32833, "good4"),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32784-07.htm"),
     (
@@ -69,7 +51,6 @@ fn all_books_read(ctx: &QuestCtx) -> bool {
     RIGHT_DESKS.iter().all(|&(_, mark)| ctx.get_int(mark) == 1)
 }
 
-/// The `book`th right book (from 0), opened at its own desk.
 fn read_right_book(ctx: &mut QuestCtx, book: usize) -> Option<String> {
     let (desk_id, mark) = RIGHT_DESKS[book];
     if !ctx.is_cond(2) || ctx.npc_id != desk_id || ctx.get_int(mark) == 1 {

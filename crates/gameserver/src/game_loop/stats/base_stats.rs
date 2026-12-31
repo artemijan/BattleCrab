@@ -1,21 +1,10 @@
-//! A player's `BaseStats` as the class template plus every flat bonus that
-//! stacks onto it, read off the live world.
-
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::stats::{BaseStats, StatModifiers};
 use data::model::stat_finalize::compose_base_stats_from;
 
-/// `BaseStats` = the class template's eight values **plus every flat bonus that
-/// stacks onto them**: worn hennas (Java `recalcHennaStats`) and complete armor
-/// sets (`BaseStatFinalizer`'s `getBaseStatValue`).
-///
-/// This exists because the composition had drifted into three hand-rolled
-/// copies — the login build, the henna redraw, and (once sets landed) the
-/// paperdoll change — and a term added to one is invisible to the others. Any
-/// new flat base-stat source belongs here and nowhere else.
-///
-/// `None` when the object has no `Player`, i.e. nothing to compose for.
+/// Class template plus worn hennas and complete armor sets; `None` without a
+/// `Player`. Any new flat base-stat source belongs here and nowhere else.
 pub(crate) fn compose_base_stats(world: &World, oid: i32) -> Option<BaseStats> {
     let (class_id, base_class_id) = world
         .objects

@@ -19,7 +19,6 @@ const EARTH_MAGE_IDS = new Set(
 
 const anchor = (name: string) => name.toLowerCase().replaceAll(" ", "-");
 
-/** Sorcerer and Feoh skills to pick the Earth mage's replacements from. */
 export function SkillCatalogue() {
   return (
     <div>

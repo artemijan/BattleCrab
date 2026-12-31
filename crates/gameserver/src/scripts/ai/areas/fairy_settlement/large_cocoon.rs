@@ -1,9 +1,3 @@
-//! The cocoons of the Fairy Settlement — port of
-//! `dist/game/data/scripts/ai/areas/FairySettlement/LargeCocoon/`. Each is
-//! spawned with its violent guards around it, and breaking it lets out a
-//! Contaminated Cocoon or three more, the enraged kind after a powerful
-//! attack. Quest 10305 counts the cocoons broken.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10305_unstoppable_futile_efforts as q10305;
 
@@ -17,10 +11,9 @@ const KNIGHT: i32 = 22883;
 const WIZARD: i32 = 22891;
 const SUMMONER: i32 = 22899;
 const WITCH: i32 = 22907;
-/// From a Violent fairy's id to the Slightly Enraged one's.
+/// Added to a Violent fairy's id, gives the Slightly Enraged one's.
 const TO_ENRAGED: i32 = 3;
 
-/// What stands 270 and 230 off the cocoon: east, and west or north.
 const EAST: [[i32; 2]; 6] = [
     [WARRIOR, ROGUE],
     [KNIGHT, ROGUE],
@@ -37,7 +30,6 @@ const WEST_AND_NORTH: [[i32; 2]; 6] = [
     [WITCH, SUMMONER],
     [WIZARD, WITCH],
 ];
-/// What a broken cocoon lets out.
 const INSIDE: [[i32; 3]; 6] = [
     [WARRIOR, ROGUE, WIZARD],
     [KNIGHT, WITCH, SUMMONER],
@@ -49,7 +41,6 @@ const INSIDE: [[i32; 3]; 6] = [
 
 pub struct LargeCocoon;
 
-/// Breaks the cocoon; what was inside goes for `attacker`.
 fn break_open(ctx: &mut QuestCtx, attacker: i32, powerful: bool) {
     let cocoon = ctx.npc;
     let Some(place) = ctx.npc_location(cocoon) else {

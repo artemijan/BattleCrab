@@ -1,7 +1,3 @@
-//! R8: the compound window. Two Topaz (Lv. 1) (38850, a non-stackable
-//! jewel) make a Topaz (Lv. 2) (38851) on a 33% roll and give one Topaz
-//! (Lv. 1) back on a miss.
-
 use super::*;
 
 use data::model::components::commerce::{CompoundRequest, EnchantRequest};
@@ -15,8 +11,6 @@ const TOPAZ_2: i32 = 38851;
 const TOPAZ_A: i32 = 9701;
 const TOPAZ_B: i32 = 9702;
 const ADENA_OID: i32 = 9703;
-/// Topaz (Lv. 4), not droppable, and the droppable Topaz (Lv. 5) two of them
-/// make.
 const TOPAZ_4: i32 = 38853;
 const TOPAZ_5: i32 = 38854;
 
@@ -42,7 +36,6 @@ fn oid_body(oids: &[i32]) -> Vec<u8> {
     oids.iter().flat_map(|oid| oid.to_le_bytes()).collect()
 }
 
-/// One packet of the compound window.
 fn compound(world: &mut World, op: u16, oids: &[i32]) {
     send_ex(world, CID, op, &oid_body(oids));
 }
@@ -67,7 +60,6 @@ fn a_successful_try_turns_two_into_the_next_level() {
         .find(|p| is_ex(p, opcodes::EX_ENCHANT_SUCESS))
         .expect("ExEnchantSucess");
     assert_eq!(&ok[3..7], &TOPAZ_2.to_le_bytes());
-    // `addItem(REWARD, …, true)`: "You have obtained $s1.", not "earned".
     assert!(has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S1));
     assert!(!has_sm(&out, sm_ids::YOU_HAVE_EARNED_S1));
     assert_eq!(item_count(&world, PLAYER, TOPAZ), 0);
@@ -75,9 +67,6 @@ fn a_successful_try_turns_two_into_the_next_level() {
     assert!(!world.objects.has_component::<CompoundRequest>(&PLAYER));
 }
 
-/// `addItem`'s over-capacity drop: a result that leaves the bag past its slot
-/// limit lands on the ground at the player's feet, unless it cannot be dropped
-/// (`item.isDropable()`): then it stays, over the limit.
 #[test]
 fn only_a_droppable_result_leaves_a_full_bag() {
     for (jewel, result, dropped) in [(TOPAZ_4, TOPAZ_5, true), (TOPAZ, TOPAZ_2, false)] {
@@ -113,7 +102,7 @@ fn only_a_droppable_result_leaves_a_full_bag() {
 fn a_failed_try_gives_the_failure_reward() {
     let (mut world, mut rx) = compound_world();
     load_both(&mut world, &mut rx);
-    // 0.34 * 100 > 33.
+    // 340_000 is a roll of 0.34, over the 33% chance.
     world.force_rolls([340_000]);
     compound(&mut world, exop::REQUEST_NEW_ENCHANT_TRY, &[]);
     let out = drain(&mut rx);
@@ -137,15 +126,12 @@ fn one_unstackable_item_cannot_fill_both_slots() {
     drain(&mut rx);
     compound(&mut world, exop::REQUEST_NEW_ENCHANT_PUSH_TWO, &[TOPAZ_A]);
     assert!(got(&drain(&mut rx), opcodes::EX_ENCHANT_TWO_FAIL));
-    // And the try refuses it too, closing the window.
     compound(&mut world, exop::REQUEST_NEW_ENCHANT_TRY, &[]);
     assert!(got(&drain(&mut rx), opcodes::EX_ENCHANT_FAIL));
     assert_eq!(item_count(&world, PLAYER, TOPAZ), 2);
     assert!(!world.objects.has_component::<CompoundRequest>(&PLAYER));
 }
 
-/// The first slot refuses an item no combination starts with, and any item
-/// while another item window is open. Neither leaves a request behind.
 #[test]
 fn a_refused_first_item_opens_no_request() {
     let (mut world, mut rx) = compound_world();
@@ -210,7 +196,6 @@ fn a_private_store_is_refused_with_each_packets_own_failure() {
     let (mut world, mut rx) = compound_world();
     load_both(&mut world, &mut rx);
     world.player_mut(PLAYER).store_type = 1;
-    // F112: the second slot's own failure, not the first's.
     compound(&mut world, exop::REQUEST_NEW_ENCHANT_PUSH_TWO, &[TOPAZ_B]);
     let out = drain(&mut rx);
     assert!(has_sm(

@@ -1,9 +1,5 @@
-//! The `LoginController` actor: single owner of all mutable login state
-//! (authed clients, failed-login counters, IP bans), per the concurrency
-//! model. Connection tasks talk to it via messages; DB work runs inside the
-//! actor (acceptable at login rates, see `PLAN_LOGIN_SERVER.md` §5). Password
-//! hashing does not: it is slow on purpose, so [`ControllerHandle`] does it in
-//! the caller's task and sends the result along.
+//! Single owner of the mutable login state. Password hashing is slow on
+//! purpose, so it runs in the caller's task, not in the actor.
 
 use crate::gs_table;
 use commons::number::ToNumber;
@@ -23,20 +19,17 @@ use entities::sea_orm::DatabaseConnection;
 use tokio::sync::{Semaphore, mpsc, oneshot};
 use tracing::{info, warn};
 
-/// `LoginResult` outcomes seen by `RequestAuthLogin`.
 #[derive(Debug)]
 pub enum AuthOutcome {
-    /// `AUTH_SUCCESS` — account checked in on the LS.
     Success {
         key: SessionKey,
         access_level: i32,
         last_server: i32,
     },
-    /// Java: `retriveAccountInfo` returned null (bad account/password).
     AccessFailed,
-    /// Java: `canCheckin` failed (ipauth lists / DB error).
+    /// The check-in failed (ipauth lists or a DB error), not necessarily a
+    /// wrong password.
     InvalidPassword,
-    /// accessLevel < 0.
     AccountBanned,
     AlreadyOnLs,
     AlreadyOnGs,
@@ -45,19 +38,15 @@ pub enum AuthOutcome {
 struct AuthedEntry {
     key: SessionKey,
     kick: mpsc::Sender<LoginFailReason>,
-    /// `server_id` → character count, filled by `ReplyCharacters`
-    /// (`LoginClient._charsOnServers`). Only servers with ≥1 char get an entry
-    /// (Java's `if (charsNum > 0)`); `None` until such a reply arrives.
+    /// `server_id` to character count, only for servers with characters; `None`
+    /// until a reply arrives.
     chars_on_servers: Option<HashMap<i32, i32>>,
-    /// How many game servers were asked for this account's char count
-    /// (`RequestCharacters` fan-out) and how many have replied. The `ServerList`
-    /// waits for `chars_received >= chars_expected` so a slow second server
-    /// isn't dropped — the map alone can't tell "0 chars" from "not replied".
+    /// The `ServerList` waits for all replies: the map alone cannot tell "no
+    /// characters" from "not replied".
     chars_expected: usize,
     chars_received: usize,
 }
 
-/// One row of the client `ServerList` packet, fully resolved.
 #[derive(Debug, Clone)]
 pub struct ServerListEntry {
     pub server_id: u8,
@@ -72,38 +61,29 @@ pub struct ServerListEntry {
     pub brackets: bool,
 }
 
-/// One game server's live state, for the internal status channel.
-///
-/// Deliberately *not* [`ServerListEntry`]: that is the client-facing view and
-/// applies visibility rules — a GM-only server reports DOWN to ordinary
-/// players, and the address is resolved per client subnet. An operator dashboard
-/// wants the truth, so this reports what the login server actually knows.
+/// Unlike `ServerListEntry`, no client visibility rules apply: this is what the
+/// login server actually knows.
 #[derive(Debug, Clone)]
 pub struct GameServerStatus {
     pub id: i32,
     pub name: String,
-    /// Registered, authenticated **and** holding a live link. The link is the
-    /// part that matters: it drops when the game-server process dies, which is
-    /// exactly the case a database-derived "online" flag cannot see.
+    /// Registered, authenticated and holding a live link.
     pub up: bool,
-    /// Accounts currently in game, as the link reports them.
     pub players: u16,
     pub max_players: u16,
 }
 
-/// Result of a `GameServerAuth` registration attempt.
 pub struct GsRegistration {
     pub server_id: i32,
     pub server_name: String,
 }
 
-/// A typed password, already compared with the stored one.
 pub struct CheckedPassword {
-    /// The hash it was compared with, `None` when there was no such account.
+    /// `None` when there was no such account.
     stored: Option<String>,
     matches: bool,
-    /// What to store now: for an account to create, or in place of a verified
-    /// hash of the old kind.
+    /// The hash to store now: for an account to create, or in place of a
+    /// verified hash of the old kind.
     new_hash: Option<String>,
 }
 
@@ -149,7 +129,6 @@ pub enum Msg {
         account: String,
         reply: oneshot::Sender<Option<SessionKey>>,
     },
-    // --- GS link ---
     RegisterGameServer {
         desired_id: i32,
         accept_alternative: bool,
@@ -195,30 +174,25 @@ pub enum Msg {
         last_server: i32,
         reply: oneshot::Sender<bool>,
     },
-    /// `ReplyCharacters` (0x08) — `setCharactersOnServer`.
     SetCharactersOnServer {
         server_id: i32,
         account: String,
         chars: i32,
     },
-    /// `LoginClient.getCharsOnServ` — returns `(all_replied, counts)`. The
-    /// `ServerList` polls this until `all_replied` (or it times out) so every
-    /// connected game server's count is included, not just the first to answer.
+    /// Returns `(all_replied, counts)`.
     GetCharsOnServers {
         account: String,
         reply: oneshot::Sender<(bool, Option<HashMap<i32, i32>>)>,
     },
-    /// `RequestTempBan` (0x0A).
     TempBan {
         account: String,
         ip: String,
         ban_time: i64,
     },
-    /// `ChangePassword` (0x0B) — the update and the response to the right GS.
     ChangePassword {
         account: String,
         character_name: String,
-        /// The verified old hash and the new one; `None` for a wrong password.
+        /// `(old hash, new hash)`; `None` for a wrong password.
         hashes: Option<(String, String)>,
     },
 }
@@ -237,7 +211,6 @@ struct Controller {
     authed_clients: HashMap<String, AuthedEntry>,
     failed_logins: FailedLogins,
     gs: gs_table::GameServerTable,
-    /// `LoginServer._loginStatus` — global override (`STATUS_NORMAL` default).
     login_status: i32,
 }
 
@@ -285,8 +258,6 @@ impl ControllerHandle {
         let _ = self.tx.send(msg).await;
     }
 
-    /// The controller's reply to the message `msg` builds around the reply
-    /// channel; `gone` when there is no controller to give one.
     pub(crate) async fn ask<T>(&self, gone: T, msg: impl FnOnce(oneshot::Sender<T>) -> Msg) -> T {
         let (reply, answer) = oneshot::channel();
         self.tell(msg(reply)).await;
@@ -298,17 +269,8 @@ impl ControllerHandle {
         self.ask(false, |reply| Msg::IsBanned { ip, reply }).await
     }
 
-    /// Checks the password, then has the controller log the account in, and
-    /// records the outcome of every attempt.
-    ///
-    /// This is the login server's whole `accounting` story: who got in, who did
-    /// not, and from where. Recording here rather than at each `return` below is
-    /// deliberate — there are many exit points, and one added later would
-    /// silently escape the audit.
-    ///
-    /// Ungated and never dropped, like the game server's accounting records:
-    /// Java has no config switch for these either, and a failed-login pattern is
-    /// exactly what someone opens this file to reconstruct.
+    /// Every attempt's outcome is recorded here, once, so that no exit path
+    /// escapes the audit.
     pub async fn try_auth_login(
         &self,
         login: String,
@@ -316,11 +278,8 @@ impl ControllerHandle {
         ip: String,
         kick: mpsc::Sender<LoginFailReason>,
     ) -> AuthOutcome {
-        // Accounts are case-insensitive: the login server works entirely in
-        // lowercase (Java `AccountInfo._login = login.toLowerCase()`). This must
-        // match the game server, which lowercases the account in `AuthLogin`;
-        // otherwise the `PlayerAuthRequest` handoff misses `authed_clients` and
-        // the player never reaches character selection.
+        // Accounts are lowercased, as the game server does in `AuthLogin`;
+        // otherwise its `PlayerAuthRequest` misses `authed_clients`.
         let account = login.to_lowercase();
         let outcome = self.check_and_log_in(&account, &password, &ip, &kick).await;
         let result = match &outcome {
@@ -350,16 +309,14 @@ impl ControllerHandle {
         ip: &str,
         kick: &mpsc::Sender<LoginFailReason>,
     ) -> AuthOutcome {
-        // A connection from before the ban gets no more guesses, and no more of
-        // the processor.
         if self.is_banned(ip).await {
             return AuthOutcome::AccessFailed;
         }
-        // Not Java: a new name is one word. The GM pages' account buttons pass
-        // it as a command's argument, which ends at a space.
+        // A new name is one word: the GM pages pass it as a command argument,
+        // which ends at a space.
         let may_create = self.auto_create_accounts && !login.contains(char::is_whitespace);
-        // The stored password can change while this one is hashed, by another
-        // login's upgrade for one. Then it is checked again, but not forever.
+        // The stored password can change while this one is hashed; check again,
+        // but not forever.
         for _ in 0..3 {
             let stored = match entities::repo::accounts::find(&self.db, login).await {
                 Ok(row) => row.map(|row| row.password.unwrap_or_default()),
@@ -387,8 +344,8 @@ impl ControllerHandle {
         AuthOutcome::AccessFailed
     }
 
-    /// The connection that logged in with `key` is gone. A newer login on the
-    /// account has another key and stays.
+    /// Only the login with `key` is removed: a newer login on the account has
+    /// another key and stays.
     pub async fn remove_authed_client(&self, account: &str, key: SessionKey) {
         self.tell(Msg::RemoveAuthedClient {
             account: account.to_string(),
@@ -433,9 +390,6 @@ impl ControllerHandle {
         .await
     }
 
-    /// Every registered game server's live state, for the internal status
-    /// channel. Unlike `Controller::server_list_data` this applies no client
-    /// visibility rules.
     pub async fn status_snapshot(&self) -> Vec<GameServerStatus> {
         self.ask(Vec::new(), |reply| Msg::StatusSnapshot { reply })
             .await
@@ -471,9 +425,8 @@ impl ControllerHandle {
         .await
     }
 
-    /// `(all_expected_servers_replied, counts)` for the account. The caller
-    /// (`ServerList`) polls this, sleeping between tries, until the first element
-    /// is `true` or its own timeout elapses — then sends whatever counts it has.
+    /// Returns `(all_replied, counts)`; the caller polls until all replied or
+    /// it times out.
     pub async fn chars_on_servers(&self, account: &str) -> (bool, Option<HashMap<i32, i32>>) {
         let account = account.to_string();
         self.ask((true, None), |reply| Msg::GetCharsOnServers {
@@ -483,8 +436,8 @@ impl ControllerHandle {
         .await
     }
 
-    /// `ChangePassword.java`. Runs in a task of its own: the caller is the game
-    /// server's link, and every other packet on it would wait for the hashing.
+    /// Runs in its own task: the caller is the game server's link, whose other
+    /// packets would wait for the hashing.
     pub fn change_password(
         &self,
         account: String,
@@ -520,15 +473,11 @@ impl ControllerHandle {
     }
 }
 
-/// The audit record of a ban placed or lifted here, in the GM file like those
-/// of the game server and the dashboard. Java keeps none.
 pub(crate) fn record_ban(mut record: serde_json::Value) {
     record["source"] = "login_server".into();
     commons::audit::record(commons::audit::Category::GmAudit, record);
 }
 
-/// `InetAddress.getByName(host).getAddress()` — accepts an IP literal or a
-/// resolvable hostname.
 fn resolve_host(host: &str) -> Option<[u8; 4]> {
     use std::net::ToSocketAddrs;
 
@@ -620,7 +569,6 @@ impl Controller {
             } => {
                 if let Some(entry) = self.gs.servers.get_mut(&server_id) {
                     for account in accounts {
-                        // addAccountOnGameServer also frees the LS-side slot.
                         self.authed_clients.remove(&account);
                         entry.accounts.insert(account);
                     }
@@ -630,10 +578,9 @@ impl Controller {
                 if let Some(entry) = self.gs.servers.get_mut(&server_id) {
                     entry.accounts.remove(&account);
                 }
-                // `authed_clients` is left alone, as in Java: a login that
-                // reached the game server left it at `PlayerAuthRequest`, so an
-                // entry here is somebody else's. The game server also sends this
-                // for a client it turned away, who may have named any account.
+                // `authed_clients` is left alone: an entry here is somebody
+                // else's, and this also comes for a turned-away client, who may
+                // have named any account.
             }
             Msg::PlayerAuthRequest {
                 account,
@@ -642,8 +589,8 @@ impl Controller {
             } => {
                 let matches = match self.authed_clients.get(&account) {
                     Some(entry) => {
-                        // SessionKey.equals: only the playOk pair when the
-                        // license screen is skipped.
+                        // With the license screen skipped only the playOk pair
+                        // is compared.
                         if self.settings.show_licence {
                             entry.key == key
                         } else {
@@ -671,8 +618,6 @@ impl Controller {
             } => {
                 if let Some(entry) = self.authed_clients.get_mut(&account) {
                     entry.chars_received += 1;
-                    // Java `setCharactersOnServer`: only servers with ≥1 char are
-                    // recorded; a 0-char reply still counts as "replied" above.
                     if chars > 0 {
                         entry
                             .chars_on_servers
@@ -682,9 +627,8 @@ impl Controller {
                 }
             }
             Msg::GetCharsOnServers { account, reply } => {
-                // Ready = every queried game server has answered (or there were
-                // none). An unknown account (shouldn't happen post-auth) is
-                // "ready" so the caller never blocks on it.
+                // An unknown account counts as ready, so the caller never
+                // blocks on it.
                 let status = match self.authed_clients.get(&account) {
                     Some(e) => (
                         e.chars_received >= e.chars_expected,
@@ -699,7 +643,6 @@ impl Controller {
                 ip,
                 ban_time,
             } => {
-                // insert_or_update_account_data (SQLite dialect).
                 match entities::repo::account_data::set(
                     &self.db,
                     &account,
@@ -717,10 +660,7 @@ impl Controller {
                     })),
                     Err(e) => warn!("Could not ban account '{account}': {e}"),
                 }
-                // Java passes the *absolute* ban-end timestamp to
-                // addBanForAddress as a duration, which bans for decades. The
-                // ban list shows its end date now, so it gets the end the game
-                // server asked for. An end already past bans nothing.
+                // An end already past bans nothing.
                 let now = util::now_millis();
                 if ban_time <= 0 || ban_time > now {
                     let reason = format!("temp ban of account {account} from a game server");
@@ -779,7 +719,6 @@ impl Controller {
         }
     }
 
-    /// `GameServerAuth.handleRegProcess`.
     #[allow(clippy::too_many_arguments)]
     async fn register_game_server(
         &mut self,
@@ -799,7 +738,6 @@ impl Controller {
                 desired_id
             }
             Some(_) => {
-                // Registered with a different hexid: try an alternative id.
                 if !(self.settings.accept_new_gameserver && accept_alternative) {
                     return Err(gs_table::login_server_fail::REASON_WRONG_HEXID);
                 }
@@ -860,8 +798,6 @@ impl Controller {
         })
     }
 
-    /// `ChangePassword.java`'s second half: update, and report the result to
-    /// the GS hosting the account.
     async fn change_password(
         &mut self,
         account: String,
@@ -875,7 +811,7 @@ impl Controller {
             .find(|e| e.accounts.contains(&account))
             .and_then(|e| e.link.clone())
         else {
-            return; // Java: no GS has the account → silently drop.
+            return;
         };
         let respond = |message: &str| gs_table::GsCommand::ChangePasswordResponse {
             character_name: character_name.clone(),
@@ -905,7 +841,6 @@ impl Controller {
 
     async fn register_server_on_db(&self, id: i32, hex_id: &[u8], hosts: &[(String, String)]) {
         let external_host = hosts.first().map_or_default(|(_, host)| host.clone());
-        // Without the row it is refused at its next connect after a restart.
         if let Err(e) = entities::repo::gameservers::register(
             &self.db,
             id,
@@ -918,7 +853,6 @@ impl Controller {
         }
     }
 
-    /// `ServerStatus` packet application.
     fn set_server_status(&mut self, server_id: i32, attributes: Vec<(i32, i32)>) {
         let login_status = self.login_status;
         let Some(entry) = self.gs.servers.get_mut(&server_id) else {
@@ -927,7 +861,6 @@ impl Controller {
         for (kind, value) in attributes {
             match kind {
                 gs_table::server_status::SERVER_LIST_STATUS => {
-                    // GameServerInfo.setStatus: the global LS status wins.
                     entry.status = match login_status {
                         gs_table::server_status::STATUS_DOWN => {
                             gs_table::server_status::STATUS_DOWN
@@ -949,7 +882,6 @@ impl Controller {
         }
     }
 
-    /// `ServerList` data (`ServerData` construction).
     fn server_list_data(&self, client_ip: &str, access_level: i32) -> Vec<ServerListEntry> {
         let client_addr: std::net::Ipv4Addr =
             client_ip.parse().unwrap_or(std::net::Ipv4Addr::LOCALHOST);
@@ -959,7 +891,7 @@ impl Controller {
             .values()
             .filter_map(|gsi| {
                 // The list has one byte for the id: a server past it cannot be
-                // chosen, and cut it would be another server.
+                // chosen, and truncating would name another server.
                 let server_id = u8::try_from(gsi.id).ok()?;
                 let ip = gsi
                     .address_for(client_addr)
@@ -977,7 +909,7 @@ impl Controller {
                     ip,
                     port: i32::from(gsi.port),
                     age_limit: 0,
-                    pvp: true, // GameServerInfo.IS_PVP
+                    pvp: true,
                     current_players: gsi.accounts.len().to_u16(),
                     max_players: gsi.max_players.to_u16(),
                     up: status != gs_table::server_status::STATUS_DOWN,
@@ -990,9 +922,8 @@ impl Controller {
         entries
     }
 
-    /// `RequestAuthLogin.run` DB half: `retriveAccountInfo` + `tryCheckinAccount`.
-    /// `None` when the stored password is not the one `password` was compared
-    /// with any more.
+    /// `None` when the stored password is no longer the one `password` was
+    /// compared with.
     async fn try_auth_login(
         &mut self,
         login: &str,
@@ -1006,7 +937,6 @@ impl Controller {
             return None;
         }
 
-        // retriveAccountInfo
         let info = match info {
             Some(_) if !password.matches => {
                 self.record_failed_login_attempt(ip, login).await;
@@ -1040,8 +970,6 @@ impl Controller {
         Some(self.check_in(info, ip, now, kick).await)
     }
 
-    /// Stores a verified password anew, salted. A failure only means that the
-    /// next login tries again.
     async fn upgrade_password(&self, account: &AccountInfo, new_hash: &str) {
         let login = &account.login;
         match entities::repo::accounts::replace_password(
@@ -1057,7 +985,6 @@ impl Controller {
         }
     }
 
-    /// `tryCheckinAccount`, for an account whose password was right.
     async fn check_in(
         &mut self,
         info: AccountInfo,
@@ -1069,7 +996,6 @@ impl Controller {
             return AuthOutcome::AccountBanned;
         }
 
-        // canCheckin: accounts_ipauth white/black lists + lastactive/lastIP update.
         let (white, black) = dao::select_ipauth(&self.db, &info.login).await;
         let listed = |list: &[String]| list.iter().any(|listed| listed == ip);
         if (!white.is_empty() && !listed(&white)) || listed(&black) {
@@ -1081,8 +1007,6 @@ impl Controller {
         }
         dao::update_account_info(&self.db, &info.login, ip, now).await;
 
-        // ALREADY_ON_GS: kick from the game server (RequestAuthLogin does
-        // gsi.getGameServerThread().kickPlayer(login)).
         if let Some(entry) = self
             .gs
             .servers
@@ -1099,7 +1023,6 @@ impl Controller {
             return AuthOutcome::AlreadyOnGs;
         }
 
-        // ALREADY_ON_LS: kick the previous client, like RequestAuthLogin does.
         if let Some(old) = self.authed_clients.remove(&info.login) {
             let _ = old.kick.try_send(LoginFailReason::ReasonAccountInUse);
             return AuthOutcome::AlreadyOnLs;
@@ -1117,8 +1040,6 @@ impl Controller {
             },
         );
 
-        // getCharactersOnAccount: ask every authed GS for character counts, and
-        // remember how many we asked so the ServerList waits for them all.
         let mut expected = 0;
         for entry in self.gs.servers.values() {
             if entry.authed
@@ -1154,9 +1075,8 @@ impl Controller {
         }
     }
 
-    /// `addBanForAddress`, onto the IP ban list (`ip_bans`) so it outlives a
-    /// restart and shows on the dashboard. `expires_at` is epoch ms, `0` for
-    /// permanent. Never shortens a ban already in force on the address.
+    /// `expires_at` is epoch ms, 0 permanent. Never shortens a ban already in
+    /// force.
     async fn add_ban_for_address(&self, ip: &str, expires_at: i64, reason: &str) {
         let now = util::now_millis();
         match entities::repo::ip_bans::ban_at_least(
@@ -1176,16 +1096,13 @@ impl Controller {
                 "expires_at": (expires_at > 0).then_some(expires_at),
                 "reason": reason,
             })),
-            Ok(false) => {} // A longer ban is in force already.
+            Ok(false) => {}
             Err(e) => warn!("Could not ban {ip}: {e}"),
         }
     }
 
-    /// `isBannedAddress`, against `ip_bans` (exact match, then the .0 / .0.0 /
-    /// .0.0.0 ranges). Read per connection, so a ban placed anywhere — the
-    /// dashboard, the game server — applies here at once. A database error
-    /// lets the client through: the ban list is not worth taking logins down
-    /// over.
+    /// Exact match, then the .0, .0.0 and .0.0.0 ranges. A database error lets
+    /// the client through.
     async fn is_banned_address(&self, ip: &str) -> bool {
         match entities::repo::ip_bans::active_for(&self.db, ip, util::now_millis()).await {
             Ok(ban) => ban.is_some(),

@@ -1,13 +1,3 @@
-//! Port of `data/xml/EnchantItemHPBonusData` — `data/stats/enchantHPBonus.xml`,
-//! the flat max-HP an **enchanted armour piece** grants on top of its own
-//! stats.
-//!
-//! One list of twelve bonuses per crystal grade, indexed by enchant level: a
-//! +4 B-grade breastplate is worth 21 HP, a +12 one 315. Nothing read this
-//! file, so every enchanted armour set in the game was worth exactly its
-//! unenchanted stats — which is the sort of gap a player notices as "my +10
-//! set has less HP than it should" and a test suite never notices at all.
-
 use crate::item_data::kinds::CrystalType;
 use crate::xml;
 use commons::number::ToNumber;
@@ -46,9 +36,8 @@ impl EnchantHpBonusData {
         for event in xml::events(content) {
             match event {
                 Event::Start(e) if e.name().as_ref() == "enchantHP" => {
-                    // The file declares `grade="S80"` **twice**. Java stores
-                    // into an `EnumMap`, so the second row silently replaces the
-                    // first; inserting into a map here does the same thing.
+                    // The file declares `grade="S80"` twice; the second row
+                    // replaces the first.
                     current = Some(xml::attr_parse::<CrystalType>(&e, "grade").unwrap_or_default());
                     if let Some(g) = current {
                         by_grade.insert(g, Vec::with_capacity(12));
@@ -87,19 +76,8 @@ impl EnchantHpBonusData {
         Self::default()
     }
 
-    /// Java `getHPBonus(item)`.
-    ///
-    /// `enchant <= 0` is worth nothing, and the level indexes the grade's list
-    /// clamped to its length — so a +20 piece keeps the +12 figure rather than
-    /// running off the end. `SLOT_FULL_ARMOR` takes the ×1.5.
-    ///
-    /// The grade is `getCrystalTypePlus()`, which folds S80/S84 into S — a
-    /// no-op below S, i.e. everywhere on this chronicle.
-    ///
-    /// Java reads `getOlyEnchantLevel()` rather than the raw level, which caps
-    /// the enchant during an Olympiad match at `OlympiadArmorEnchantLimit`. That
-    /// key is **-1 on this dist** (no limit), so the two are the same number
-    /// here and the caller needs no Olympiad context.
+    /// `enchant <= 0` is worth nothing; the level is clamped to the grade's
+    /// list length.
     #[must_use]
     pub fn bonus(&self, grade: CrystalType, enchant: i32, body_part: i64) -> f64 {
         if enchant <= 0 {
@@ -114,7 +92,6 @@ impl EnchantHpBonusData {
         let index = (enchant.min(values.len().to_i32()) - 1).to_usize();
         let bonus = f64::from(values[index]);
         if body_part == crate::item_data::SLOT_FULL_ARMOR {
-            // Java truncates the product to `int`.
             (bonus * FULL_ARMOR_MODIFIER).trunc()
         } else {
             bonus
@@ -141,9 +118,7 @@ mod tests {
             ("+1 is the first row", CrystalType::B, 1, SLOT_CHEST, 5.0),
             ("+3", CrystalType::B, 3, SLOT_CHEST, 21.0),
             ("past the last row", CrystalType::B, 30, SLOT_CHEST, 21.0),
-            // 31.5, truncated as Java's `(int)` does.
             ("a one-piece suit", CrystalType::B, 3, SLOT_FULL_ARMOR, 31.0),
-            // The second block replaces the first.
             ("a repeated grade", CrystalType::S, 2, SLOT_CHEST, 8.0),
             ("S80 reads the S rows", CrystalType::S80, 1, SLOT_CHEST, 8.0),
             ("a grade with no rows", CrystalType::D, 5, SLOT_CHEST, 0.0),

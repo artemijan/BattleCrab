@@ -1,12 +1,3 @@
-//! Contamination Containment (841) — port of
-//! `dist/game/data/scripts/quests/Q00841_ContaminationContainment/`: The
-//! enraged nymphs for Guardian Irene: 30 to 90 of them, more for those the
-//! Mother Tree Guardians trust, daily, from 102 after "Elven Botany"; an amity
-//! token doubles the pay. F176 on the start button. F237: no kill was ever
-//! counted once the mission was chosen, and Java asked for 100 to 300 where
-//! the pages say 30 to 90. The weekly request (838) it reports to is an empty
-//! shell in Java.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, Finished, MinLevel},
     StartRule,
@@ -22,7 +13,6 @@ const MIN_LEVEL: i32 = 102;
 const DEFEAT_THE_ENRAGED_NYMPH: i32 = 84105;
 const KILLED: &str = "killed_Nymphs";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (
         FactionLevel(Faction::MotherTreeGuardians, 2),
@@ -96,10 +86,6 @@ impl QuestScript for Q00841ContaminationContainment {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // Java's arms (dead behind its cond-1 check, F237) move on only at
-        // the kill after the count is reached (`if (killed >= N) setCond;
-        // else count++`), with no sound on it. J, fixed: the step moves on
-        // the kill that reaches the 30/60/90 the pages ask for.
         MISSIONS.count(ctx, KILLED, 30);
     }
 

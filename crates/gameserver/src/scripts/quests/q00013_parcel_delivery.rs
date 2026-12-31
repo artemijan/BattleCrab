@@ -1,8 +1,3 @@
-//! Parcel Delivery (13) — port of
-//! `dist/game/data/scripts/quests/Q00013_ParcelDelivery/`: Fundin sends a
-//! package to Vulcan. F176: the start button checks nothing and gave a
-//! package on every press; the port checks level 74 and starts once.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::MinLevel,
@@ -18,10 +13,8 @@ const VULCAN: i32 = 31539;
 const PACKAGE: i32 = 7263;
 const MIN_LEVEL: i32 = 74;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31274-01.html")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (FUNDIN, Created, "31274-00.htm"),
     (FUNDIN, At(1), "31274-02.html"),

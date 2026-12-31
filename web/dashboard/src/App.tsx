@@ -25,9 +25,6 @@ const queryClient = new QueryClient({
     queries: {
       staleTime: 30_000,
       refetchOnWindowFocus: false,
-      // A 401 means the session is gone; retrying just delays the redirect.
-      // `unavailable` is a feature switched off in the server's config, which
-      // no retry will change — retrying only delays saying so.
       retry: (failureCount, error) =>
         !(error instanceof ApiError && (error.status === 401 || error.code === "unavailable")) &&
         failureCount < 2,
@@ -52,11 +49,7 @@ function RequireAuth({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/**
- * Gates the /admin routes on `isAdmin`. UX only — every /admin API call is
- * re-checked server-side, so this hides pages that could only render errors.
- * A signed-in non-admin lands on /account rather than a 403 dead end.
- */
+// UX only: the server checks every /admin call.
 function RequireAdmin({ children }: { children: ReactNode }) {
   const account = useAccount();
 
@@ -76,7 +69,6 @@ function RequireAdmin({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-/** Keeps logged-in users off the login/register pages. */
 function RedirectIfAuthed({ children }: { children: ReactNode }) {
   const account = useAccount();
   if (account.data) return <Navigate to="/account" replace />;
@@ -109,10 +101,8 @@ function Shell() {
             </RedirectIfAuthed>
           }
         />
-        {/* Token-bearing links from email. Deliberately NOT wrapped in
-            RedirectIfAuthed: they are opened from an inbox, sometimes while
-            already signed in, and bouncing to /account would swallow the
-            token. */}
+        {/* Not wrapped in RedirectIfAuthed: an emailed link opened while
+            signed in would lose its token. */}
         <Route path="/forgot-password" element={<ForgotPassword />} />
         <Route path="/reset-password" element={<ResetPassword />} />
         <Route path="/verify-email" element={<VerifyEmail />} />

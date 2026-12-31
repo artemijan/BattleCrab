@@ -1,16 +1,7 @@
-//! The Guillotine Fortress — port of `GuillotineFortress.java` and
-//! `Spirit.java` in `dist/game/data/scripts/ai/areas/GuillotineFortress/`:
-//! the executed shield themselves, leave the Proof of Survival that calls
-//! Scaldisect the Furious, and three spirits lament.
-//!
-//! F222: a broken Chaos Shield was announced again at every blow after, to
-//! everyone around each member of the party.
-
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::ex_show_screen_message_npc_string;
 
-/// Those who were executed here; 23242–23245 are the fortress' guests.
 pub const EXECUTED: [i32; 11] = [
     23199, 23200, 23201, 23202, 23203, 23204, 23205, 23206, 23207, 23208, 23209,
 ];
@@ -24,7 +15,6 @@ const PROOF_OF_SURVIVAL: i32 = 34898;
 const CHAOS_SHIELD_BREAKTHROUGH: i32 = 1_801_773;
 const BOTTOM_CENTER: i32 = 7;
 
-/// The script value of a monster whose shield is up, and broken.
 const SHIELDED: i32 = 1;
 const BROKEN: i32 = 2;
 
@@ -32,7 +22,6 @@ pub struct GuillotineFortress;
 
 impl QuestScript for GuillotineFortress {
     fn id(&self) -> i32 {
-        // An AI, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -101,15 +90,12 @@ impl QuestScript for GuillotineFortress {
 }
 
 const LAMENT: &str = "SPAM_TEXT";
-/// How far a lament carries.
 const LAMENT_RADIUS: f64 = 1000.0;
 
-/// The executed maiden, the tortured dwarf and the one burned alive.
 pub struct Spirit;
 
 impl QuestScript for Spirit {
     fn id(&self) -> i32 {
-        // An AI, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -137,15 +123,12 @@ impl QuestScript for Spirit {
     }
 
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
-        // Their lines follow each other in the client's table.
         let (first, count) = match ctx.npc_id {
             33682 => (1_801_495, 12),
             33683 => (1_801_507, 9),
             _ => (1_801_516, 11),
         };
         let line = first + ctx.roll(count);
-        // `broadcastSay(NPC_GENERAL, line, 1000)`: heard within 1000, not
-        // the usual 1250.
         crate::game_loop::npc::say::npc_say_within(ctx.world, ctx.npc, line, LAMENT_RADIUS);
     }
 }

@@ -1,7 +1,3 @@
-//! Packet body read/write helpers with L2 conventions: little-endian
-//! integers, `f64` doubles, UTF-16LE null-terminated strings.
-//! Port of the `ReadableBuffer`/`WritableBuffer` surface actually used.
-
 use crate::number::ToNumber;
 pub struct PacketReader<'a> {
     data: &'a [u8],
@@ -32,8 +28,6 @@ impl<'a> PacketReader<'a> {
         self.take(N)?.try_into().ok()
     }
 
-    /// The next field, or the next few as a tuple: `None` when the packet ends
-    /// before the last of them.
     pub fn read<T: ReadField>(&mut self) -> Option<T> {
         T::read_from(self)
     }
@@ -70,7 +64,6 @@ impl<'a> PacketReader<'a> {
         self.take(n)
     }
 
-    /// Null-terminated UTF-16LE string (`readString`).
     pub fn read_string(&mut self) -> Option<String> {
         let mut units = Vec::new();
         loop {
@@ -91,7 +84,6 @@ impl<'a> PacketReader<'a> {
         Some(out)
     }
 
-    /// `readSizedString`: a 2-byte char count, then that many UTF-16LE units.
     pub fn read_sized_string(&mut self) -> Option<String> {
         let len = usize::try_from(self.read_i16()?).ok()?;
         let units: Vec<u16> = self
@@ -105,8 +97,6 @@ impl<'a> PacketReader<'a> {
     }
 }
 
-/// What [`PacketReader::read`] reads: one field, or a tuple of them in the
-/// order they stand in the packet.
 pub trait ReadField: Sized {
     fn read_from(reader: &mut PacketReader) -> Option<Self>;
 }
@@ -142,13 +132,6 @@ macro_rules! field_tuples {
 
 field_tuples!((A, B), (A, B, C), (A, B, C, D), (A, B, C, D, E));
 
-/// Capacity a fresh [`PacketWriter`] starts with.
-///
-/// Packets are built field by field, so a zero-capacity `Vec` reallocates and
-/// memcpys its way up the powers of two on every single one — seven times over
-/// for a `CharInfo`. Most packets on this protocol fit inside this, and the few
-/// that do not should ask for their own size with
-/// [`PacketWriter::with_capacity`].
 const DEFAULT_PACKET_CAPACITY: usize = 64;
 
 pub struct PacketWriter {
@@ -169,8 +152,6 @@ impl PacketWriter {
         }
     }
 
-    /// A writer sized for a packet known to be large (`CharInfo`, `NpcInfo`,
-    /// `UserInfo`), so it never grows mid-build.
     #[must_use]
     pub fn with_capacity(capacity: usize) -> Self {
         Self {
@@ -186,12 +167,10 @@ impl PacketWriter {
         self.data.extend_from_slice(&v.to_le_bytes());
     }
 
-    /// Java's `writeByte(int)`: the lowest byte, the rest is cut off.
     pub fn write_byte(&mut self, v: i32) {
         self.write_u8(v.to_le_bytes()[0]);
     }
 
-    /// Java's `writeShort(int)`: the lowest two bytes, the rest is cut off.
     pub fn write_short(&mut self, v: i32) {
         let [low, high, ..] = v.to_le_bytes();
         self.write_bytes(&[low, high]);
@@ -250,7 +229,6 @@ impl PacketWriter {
         }
     }
 
-    /// Null-terminated UTF-16LE string (`writeString`).
     pub fn write_string(&mut self, s: &str) {
         for unit in s.encode_utf16() {
             self.data.extend_from_slice(&unit.to_le_bytes());
@@ -258,8 +236,6 @@ impl PacketWriter {
         self.data.extend_from_slice(&0u16.to_le_bytes());
     }
 
-    /// `writeSizedString`: a 2-byte char-count prefix + UTF-16LE, no null
-    /// terminator (used in `UserInfo` blocks).
     pub fn write_sized_string(&mut self, s: &str) {
         let units: Vec<u16> = s.encode_utf16().collect();
         self.write_i16(units.len().to_i16());
@@ -274,43 +250,33 @@ impl PacketWriter {
     }
 }
 
-/// One field of a packet; the variant is its type on the wire.
 #[derive(Clone, Copy)]
 pub enum Field<'a> {
     U8(u8),
     I16(i16),
     I32(i32),
     I64(i64),
-    /// The lowest byte of a number, as Java's `writeByte(int)`.
     Byte(i32),
-    /// The lowest two bytes, as Java's `writeShort(int)`.
     Short(i32),
     F64(f64),
-    /// Null-terminated UTF-16LE.
     Str(&'a str),
 }
 
-/// The first bytes of a packet, and the packets that need no more than a list
-/// of values behind them.
 pub trait Opcode: Sized {
-    /// A packet with only its opcode written.
     fn writer(self) -> PacketWriter;
 
-    /// The whole packet: `fields` in order.
     fn packet(self, fields: &[Field]) -> Vec<u8> {
         let mut w = self.writer();
         w.write_fields(fields);
         w.into_bytes()
     }
 
-    /// [`Opcode::packet`] when every field is an `i32`.
     fn ints(self, fields: &[i32]) -> Vec<u8> {
         let mut w = self.writer();
         w.write_i32s(fields);
         w.into_bytes()
     }
 
-    /// The whole packet: one counted list ([`PacketWriter::write_rows`]).
     fn rows<'a, T, const N: usize>(
         self,
         rows: &'a [T],
@@ -322,7 +288,6 @@ pub trait Opcode: Sized {
     }
 }
 
-/// A plain packet: its one byte.
 impl Opcode for u8 {
     fn writer(self) -> PacketWriter {
         let mut w = PacketWriter::new();
@@ -344,8 +309,6 @@ impl Opcode for i16 {
 mod tests {
     use super::*;
 
-    /// Two bytes for each UTF-16 unit, and two units for a character outside the
-    /// basic plane; then the terminator, or for a sized string the count before.
     #[test]
     fn strings_are_utf16_and_a_cut_one_is_refused() {
         for (text, units) in [("", 0_usize), ("Bartz", 5), ("Барц", 4), ("a\u{1f600}b", 4)] {
@@ -372,7 +335,6 @@ mod tests {
         }
     }
 
-    /// Every field takes its own width, little-endian, after the opcode.
     #[test]
     fn a_packet_is_its_opcode_and_its_fields() {
         use Field::*;

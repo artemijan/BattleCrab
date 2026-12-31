@@ -1,13 +1,5 @@
-//! The Stolen Seed (10709) — port of
-//! `dist/game/data/scripts/quests/Q10709_TheStolenSeed/`: after 10403,
-//! Akum's memory fragment at the magic circle control device replays the
-//! Embryo stealing Kartia's seed from the Guardian Giant, who comes back
-//! cursed; his fragment goes to Novian.
-//!
-//! F178: the device's button (from its default page) replays the memory at
-//! whichever NPC the player last talked to. The port answers it only at the
-//! device. F176: Novian's start button checks nothing; the port checks his
-//! offer.
+//! The button replays the memory at the NPC last talked to, so it is answered
+//! only at the device.
 
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED,
@@ -19,13 +11,11 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10709_TheStolenSeed";
 
-// NPCs
 const NOVIAN: i32 = 33866;
 const CONTROL_DEVICE: i32 = 33961;
 const REMEMBERED_AKUM: i32 = 27524;
 const REMEMBERED_EMBRYO: i32 = 27525;
 const CURSED_AKUM: i32 = 27520;
-// Items
 const FRAGMENT: i32 = 39511;
 const MEMORY_FRAGMENT: i32 = 39510;
 const SOULSHOT: i32 = 1466;
@@ -35,7 +25,6 @@ const PAULINA_EQUIPMENT_SET: i32 = 46851;
 
 const MIN_LEVEL: i32 = 56;
 const MAX_LEVEL: i32 = 61;
-/// The embryo's NPC variable naming the Akum it fights (Java: its target).
 const AKUM_VAR: &str = "AKUM";
 const ARGH_WHO_IS_HIDING_THERE: i32 = 1_802_497;
 const THE_KARTIA_S_SEED_IS_OURS: i32 = 1_802_498;
@@ -43,7 +32,6 @@ const KARTIA_S_SEED_GOT_IT: i32 = 1_802_499;
 const ARGHH: i32 = 1_802_504;
 const CURSE_YOU_FOR_ETERNITY: i32 = 1_802_500;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33866-08.htm"),
     (
@@ -52,7 +40,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (NOVIAN, Created, "33866-01.htm"),
     (NOVIAN, Between(1, 2), "33866-05.html"),
@@ -103,8 +90,8 @@ impl QuestScript for Q10709TheStolenSeed {
             ctx.npc_say_of(akum, ARGH_WHO_IS_HIDING_THERE);
             let embryo = ctx.add_spawn(REMEMBERED_EMBRYO, (x + 200, y + 200, z, 0), false, 0, 0)?;
             ctx.npc_say_of(embryo, THE_KARTIA_S_SEED_IS_OURS);
-            // Java starts the fight with a point of damage each way (the
-            // three-argument `reduceCurrentHp`), ahead of the invul flags.
+            // A point of damage each way starts the fight; it must come before
+            // the invulnerability flags.
             ctx.npc_reduce_current_hp(akum, 1.0, embryo);
             ctx.npc_reduce_current_hp(embryo, 1.0, akum);
             ctx.npc_set_invul(embryo, true);
@@ -167,8 +154,8 @@ impl QuestScript for Q10709TheStolenSeed {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         if ctx.has_qs() && ctx.is_started() && ctx.is_cond(2) {
-            // Through 0, as Java does: the quest log's step flags
-            // (`__compltdStateFlags`) come from that jump.
+            // Goes through 0: that jump sets the quest log's completed-step
+            // flags.
             ctx.set_cond(0, false);
             ctx.set_cond(3, true);
             ctx.give_items(FRAGMENT, 1);

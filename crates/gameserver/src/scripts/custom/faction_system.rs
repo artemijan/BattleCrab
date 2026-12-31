@@ -1,12 +1,6 @@
-//! The faction manager (`custom/FactionSystem/FactionSystem.java`, npc 500
-//! "Faction Manager"): the Good-vs-Evil custom's side picker. With
-//! `EnableFactionSystem` (**False on this dist**) the script's constructor
-//! spawns the manager at `ManagerSpawnLocation` ([`spawn_at_boot`]); she calls
-//! out every 10 s and a player picks a side from her page.
-//!
-//! As in Java, the page and the choice themselves do not test the switch: a
-//! manager a GM spawns by hand works with the system off, and the side it sets
-//! is stored, but nothing reads it until the system is on.
+//! The page and the side choice do not test `EnableFactionSystem`: a
+//! hand-spawned manager works with the system off, and the stored side is read
+//! only once it is on.
 
 use crate::game_loop::character::good_evil;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -14,15 +8,10 @@ use commons::number::ToNumber;
 
 pub struct FactionSystem;
 
-/// Java `FactionSystem.MANAGER`.
 const MANAGER: i32 = 500;
-/// `broadcastSay(NPC_GENERAL, text, 1500)`.
 const SPEAK_RADIUS: f64 = 1500.0;
-/// The `"SPEAK"` timer's period, 10 s.
 const SPEAK_MS: u64 = 10_000;
 
-/// The script's constructor: `if (FACTION_SYSTEM_ENABLED)
-/// addSpawn(MANAGER, FACTION_MANAGER_LOCATION, false, 0)`, once at boot.
 pub(crate) fn spawn_at_boot(world: &mut crate::game_loop::world::World) {
     if !good_evil::enabled(world) {
         return;
@@ -34,8 +23,6 @@ pub(crate) fn spawn_at_boot(world: &mut crate::game_loop::world::World) {
     }
 }
 
-/// `getHtm(player, page)` with `%name%` and the given team-name pairs replaced,
-/// sent as the manager's page (Java's `NpcHtmlMessage(npc.getObjectId())`).
 fn page(ctx: &QuestCtx, file: &str, names: &[(&str, &str)]) -> String {
     names.iter().fold(
         ctx.get_htm(file).replace("%name%", &ctx.player_name()),
@@ -44,7 +31,6 @@ fn page(ctx: &QuestCtx, file: &str, names: &[(&str, &str)]) -> String {
 }
 
 impl FactionSystem {
-    /// `selectGoodFaction` / `selectEvilFaction`.
     fn select(ctx: &mut QuestCtx, good: bool) -> Option<String> {
         if let Some((more, less)) = good_evil::balance_refuses(ctx.world, good) {
             return Some(page(
@@ -85,7 +71,6 @@ impl QuestScript for FactionSystem {
         None
     }
 
-    /// `manager.html`, with `%name%`, `%good%` and `%evil%`.
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let cfg = &ctx.world.cfg.custom_misc;
         let (good, evil) = (
@@ -105,7 +90,6 @@ impl QuestScript for FactionSystem {
             "selectEvilFaction" => Self::select(ctx, false),
             "SPEAK" => {
                 use crate::game_loop::npc::say;
-                // `getRandomEntry(TEXTS)`.
                 let cfg = &ctx.world.cfg.custom_misc;
                 let texts = [
                     format!(
@@ -126,13 +110,11 @@ impl QuestScript for FactionSystem {
         }
     }
 
-    /// `startQuestTimer("SPEAK", 10000, npc, null, true)`.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         ctx.start_quest_timer_full("SPEAK", SPEAK_MS, npc, 0, true);
     }
 
-    /// The timer is Java's `notifyEvent`, so it lands in `onEvent`.
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
         let _ = self.on_event(ctx, name);
     }

@@ -1,13 +1,3 @@
-//! How to Cover Shilen's Eyes (667) — port of
-//! `dist/game/data/scripts/quests/Q00667_HowToCoverShilensEyes/`: a daily
-//! from 85 and amity level 1 with Arcturus or Colin: Anakim or Lilith, and a
-//! Faction Amity Token doubles the points.
-//!
-//! F176 on the start button. F211: Java's level condition had no page, so a
-//! player under 85 was shown nothing; and it asked for an Anakim and a Lilith
-//! that nothing spawns, so the grand bosses count too. F233: the whole command
-//! channel gets credit, for those two take 98 players at the least.
-
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::tables::QUEST_ACCEPT;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -15,7 +5,7 @@ use data::enums::Faction;
 
 const ARCTURUS: i32 = 34267;
 const COLIN: i32 = 30703;
-/// Anakim and Lilith: Java's ids, which nothing spawns, and the grand bosses.
+/// Nothing spawns the first two ids, so the grand bosses count too.
 const BOSSES: [i32; 4] = [25915, 25919, 25286, 25283];
 const FACTION_AMITY_TOKEN: i32 = 48030;
 const MIN_LEVEL: i32 = 85;

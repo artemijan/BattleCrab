@@ -1,13 +1,8 @@
-//! The boot spawn of the `StaticObject` decorations (town map panels, castle
-//! thrones, flagpoles) as world entities.
-
 use crate::game_loop::world::World;
 use data::model::components::space::{Position, RegionCell};
 use data::model::region::region_of;
 use data::model::static_object::StaticObj;
 
-/// Spawn every `StaticObjects.xml` entry as a world entity (Java
-/// `StaticObjectData.load` → `initObject`).
 pub fn spawn_static_objects(world: &mut World) -> usize {
     let mut placed = 0;
     for i in 0..world.data.static_object_data.objects.len() {

@@ -1,5 +1,3 @@
-//! Instances (G27) slice 1: id allocation + cross-instance invisibility.
-
 use super::visibility_tests::players_at;
 use super::*;
 use std::collections::HashMap;
@@ -24,18 +22,15 @@ fn instance_manager_allocates_unique_ids() {
 #[test]
 fn players_share_visibility_only_within_an_instance() {
     let (mut world, _tx, _db, _l) = test_world();
-    // Two players standing on the exact same spot.
     let mut rx_a = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
     let _rx_b = ingame_player(&mut world, 2, 200, 1000, 1000, 0);
 
-    // Same instance (both overworld) → they see each other on enter.
     visibility::on_enter_world(&world, 1, 100);
     assert!(
         has_opcode(&drain(&mut rx_a), opcodes::CHAR_INFO),
         "same instance: CharInfo exchanged"
     );
 
-    // Move A into a private instance → no cross-instance CharInfo.
     world.objects.add_components(&100, InstanceId(7));
     visibility::on_enter_world(&world, 1, 100);
     assert!(
@@ -50,7 +45,6 @@ fn npcs_are_visible_only_within_their_instance() {
     add_test_npc(&mut world, 800, 30001, "Folk", 5, 1000, 1000, 0);
     let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
 
-    // Player in a private instance, NPC in the overworld → NPC hidden.
     world.objects.add_components(&100, InstanceId(3));
     visibility::on_enter_world(&world, 1, 100);
     assert!(
@@ -58,7 +52,6 @@ fn npcs_are_visible_only_within_their_instance() {
         "an instanced player doesn't see overworld NPCs"
     );
 
-    // Move the NPC into the same instance → now visible.
     world.objects.add_components(&800, InstanceId(3));
     visibility::on_enter_world(&world, 1, 100);
     assert!(
@@ -67,16 +60,11 @@ fn npcs_are_visible_only_within_their_instance() {
     );
 }
 
-// ---- slice 4: instance lifecycle (create → enter → exit → destroy) ----
-
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::space::instances;
 use data::instance_data::{ExitType, InstanceTemplate, SpawnGroup, TemplateSpawn};
 use data::model::door::Door;
 
-/// Register an NPC template so `spawn_npc_at` resolves it, then seed an
-/// instance template with a default group (one NPC) and a non-default group
-/// (one NPC) — plus an enter location and an ORIGIN exit.
 fn seed_instance_template(world: &mut World, template_id: i32, npc_id: i32) {
     if world.data.npc_data.get(npc_id).is_none() {
         world
@@ -123,7 +111,6 @@ use data::model::components::space::InstanceDoorOpen;
 
 const TEST_DOOR_ID: i32 = 24_190_001;
 
-/// The copies shut the way each in its own instance from the start.
 #[test]
 fn an_instance_door_shuts_its_own_way_alone() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -150,8 +137,6 @@ fn an_instance_door_shuts_its_own_way_alone() {
     assert!(free(&world, a) && !free(&world, b));
 }
 
-/// Register a door template (closed by default) so instance door copies resolve
-/// their coordinates.
 fn seed_door_template(world: &mut World) {
     world.data.door_data.insert_for_test(DoorTemplate {
         node_x: [1000; 4],
@@ -180,7 +165,6 @@ fn template_with_door(template_id: i32) -> InstanceTemplate {
     }
 }
 
-/// The template [`doored_world`] knows: an instance with that one door.
 const DOORED: i32 = 910;
 
 fn doored_world() -> World {
@@ -198,8 +182,6 @@ fn instance_doors_are_private_copies_toggled_independently() {
     let a = instances::create_from_template(&mut world, DOORED).expect("instance a");
     let b = instances::create_from_template(&mut world, DOORED).expect("instance b");
 
-    // Each instance spawned its own private door copy, tagged into it and
-    // closed by default.
     let door_a = world.instances.get(a).unwrap().doors[0];
     let door_b = world.instances.get(b).unwrap().doors[0];
     assert_ne!(door_a, door_b, "distinct door objects");
@@ -209,7 +191,6 @@ fn instance_doors_are_private_copies_toggled_independently() {
         "starts closed (template default)"
     );
 
-    // Opening A's door leaves B's — and the shared collision grid — untouched.
     instances::open_close_door(&mut world, a, TEST_DOOR_ID, true);
     assert!(world.comp::<InstanceDoorOpen>(door_a).0, "A's door opened");
     assert!(
@@ -244,10 +225,8 @@ fn create_from_template_spawns_only_the_default_group() {
 
     let iid = instances::create_from_template(&mut world, 900).expect("template exists");
     let inst = world.instances.get(iid).expect("live");
-    // Only the spawn_by_default group populated (1 NPC, not 2).
     assert_eq!(inst.npcs.len(), 1, "the on-demand group stays dormant");
 
-    // The spawned NPC is tagged into this instance.
     let npc_oid = inst.npcs[0];
     assert_eq!(
         instance_of(&world, npc_oid),
@@ -255,12 +234,9 @@ fn create_from_template_spawns_only_the_default_group() {
         "NPC lives in the instance"
     );
 
-    // An unknown template id yields nothing.
     assert!(instances::create_from_template(&mut world, 99999).is_none());
 }
 
-/// Player 100 at 1000, 1000 of the overworld, and an instance of
-/// [`seed_instance_template`]'s that nobody is in yet; its id.
 fn beside_an_instance() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = test_world();
     seed_instance_template(&mut world, 900, 30001);
@@ -311,9 +287,6 @@ fn destroy_ousts_members_and_despawns_npcs() {
     );
 }
 
-/// An instanced NPC's despawn `DeleteObject` reaches same-instance players only
-/// — the overworld player standing on the same spot never learns of it (G27
-/// slice 6: NPC-lifecycle broadcasts are instance-scoped).
 #[test]
 fn instanced_npc_despawn_reaches_only_the_instance() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -322,7 +295,7 @@ fn instanced_npc_despawn_reaches_only_the_instance() {
 
     let mut rx_in = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
     world.objects.add_components(&100, InstanceId(7));
-    let mut rx_out = ingame_player(&mut world, 2, 200, 1000, 1000, 0); // overworld
+    let mut rx_out = ingame_player(&mut world, 2, 200, 1000, 1000, 0);
     drain(&mut rx_in);
     drain(&mut rx_out);
 
@@ -343,14 +316,12 @@ fn instanced_npc_despawn_reaches_only_the_instance() {
 fn empty_check_destroys_only_when_still_empty() {
     let (mut world, _rx, iid) = beside_an_instance();
     instances::enter(&mut world, 100, iid);
-    instances::exit(&mut world, 100); // arms the empty check
+    instances::exit(&mut world, 100);
 
-    // A member re-entered during the grace period → the check spares it.
     instances::enter(&mut world, 100, iid);
     instances::handle_empty_check(&mut world, iid);
     assert!(world.instances.contains(iid), "occupied: not destroyed");
 
-    // Empty again → the check tears it down.
     instances::exit(&mut world, 100);
     instances::handle_empty_check(&mut world, iid);
     assert!(!world.instances.contains(iid), "empty: destroyed");
@@ -360,7 +331,6 @@ fn empty_check_destroys_only_when_still_empty() {
 fn broadcast_is_scoped_to_the_instance() {
     let (mut world, _tx, _db, _l) = test_world();
     let [mut rx_a, mut rx_b, mut rx_c] = players_at(&mut world, 100, [(1000, 1000, 0); 3]);
-    // A and C share instance 7; B stays in the overworld.
     world.objects.add_components(&100, InstanceId(7));
     world.objects.add_components(&102, InstanceId(7));
 

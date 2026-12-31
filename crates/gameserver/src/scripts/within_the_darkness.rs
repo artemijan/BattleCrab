@@ -1,11 +1,3 @@
-//! The logic of the two "Within The Darkness" quests, Light Within The
-//! Darkness (726) and Hope Within The Darkness (727): a warden whose prison
-//! or dungeon was emptied forgives a kill and pays Knight's Epaulettes to a
-//! player of the clan that holds the warden's fortress or castle. The step
-//! past the first is set by the dungeon's own script.
-//!
-//! Each quest is a `const` of [`WithinTheDarkness`] in its own file.
-
 use super::under_foot::{KNIGHT_EPALUETTE, warden_refusal};
 use crate::game_loop::quests::tables::{
     Button,
@@ -13,24 +5,19 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("Warden-03.html", Show),
     ("Warden-04.html", Show),
     ("Warden-02.htm", Accept),
 ];
 
-/// What differs between the fortress quest and the castle quest.
 pub(super) struct WithinTheDarkness {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The wardens: they start the quest and are the ones to talk to.
     pub wardens: &'static [i32],
     pub min_level: i32,
-    /// Whether the player's clan holds the warden's fortress or castle.
     pub holds: fn(&QuestCtx) -> bool,
-    /// The Knight's Epaulettes paid at the end.
     pub epaulettes: i64,
 }
 

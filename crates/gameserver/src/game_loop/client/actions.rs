@@ -33,25 +33,15 @@ use network::client_packets::combat::RequestActionUse;
 use network::server_packets::{self, sm_ids};
 use tracing::warn;
 
-/// The `ActionData.xml` ids the port names rather than reaches through the
-/// handler table. Dispatch itself is by handler name, so this is deliberately
-/// short — an id belongs here only when a *guard* singles it out.
 pub mod action {
-    /// `SitStand` — the one action a fake-dead player may still use, which is
-    /// how a rogue gets up off the floor (`RequestActionUse.runImpl`'s
-    /// `_actionId != 0`).
     pub const SIT_STAND: i32 = 0;
-    /// `ServitorStop`. Dispatch reaches it by handler name like every other
-    /// row; the id is kept so the tests that build a packet body can name it.
     #[allow(dead_code)]
     pub const SERVITOR_STOP: i32 = 23;
-    /// General Manufacture (`/generalmanufacture`). The only id Java handles
-    /// **outside** the table, in `runImpl`'s fallback switch — `ActionData.xml`
-    /// declares no row for it.
+    /// `ActionData.xml` has no row for this action; it is handled outside the
+    /// handler table.
     pub const GENERAL_MANUFACTURE: i32 = 51;
 }
 
-/// Port of `RequestActionUse.runImpl`.
 pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = RequestActionUse::read(body) else {
         return;
@@ -60,9 +50,6 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
         return;
     };
 
-    // Guard 1 — "Don't do anything if player is dead or confused". Note the
-    // fake-death leg is *conditional*: action 0 stays legal so the player can
-    // stand up out of it.
     if (is_fake_death(world, object_id) && pkt.action_id != action::SIT_STAND)
         || is_dead(world, object_id)
         || crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
@@ -71,9 +58,6 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
         return;
     }
 
-    // Guard 2 — the bot-report penalty. Java walks the first `BOT_PENALTY`
-    // buff's effects and asks each `checkCondition(actionId)`; `is_action_blocked`
-    // is that predicate, already ported for `TradeRequest`.
     if crate::game_loop::moderation::bot_report::is_action_blocked(world, object_id, pkt.action_id)
     {
         send_sm_bare_to_client(
@@ -85,9 +69,7 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
         return;
     }
 
-    // Guard 3 — a transformed player may only use the actions the transform's
-    // `<actions>` block lists. An empty list is Java's `allowedActions == null`
-    // branch: **everything** is refused, not everything allowed.
+    // An empty action list refuses every action, not none.
     if !transform_allows(world, object_id, pkt.action_id) {
         send_action_failed(world, client_id);
         warn!(
@@ -98,11 +80,9 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
     }
 
     let Some(row) = world.data.action_data.row(pkt.action_id).cloned() else {
-        // No row at all — Java's fallback switch.
         if pkt.action_id == action::GENERAL_MANUFACTURE {
             general_manufacture(world, client_id);
         } else {
-            // An action id is the client's number, sent as often as it likes.
             super::dispatch::report_probe(
                 world,
                 client_id,
@@ -115,7 +95,6 @@ pub(crate) fn handle_request_action_use(world: &mut World, client_id: u32, body:
     dispatch(world, client_id, object_id, &row, pkt);
 }
 
-/// Handler name → behaviour. Java's `PlayerActionHandler.getHandler(name)`.
 fn dispatch(
     world: &mut World,
     client_id: u32,
@@ -124,14 +103,7 @@ fn dispatch(
     pkt: RequestActionUse,
 ) {
     match row.handler.as_str() {
-        // `None` is a real handler name in the file — 23 rows carry it, for
-        // actions the client resolves by itself (/attack, /pickup, /invite).
-        // Java registers nothing under it and logs "couldn't find handler";
-        // the port says nothing, because there is nothing to say.
-        //
-        // `handlers/actions/user/TeleportBookmark`: Java's body is empty — the
-        // client opens My Teleports itself and drives it with the bookmark
-        // packets (`character/bookmarks.rs`).
+        // The client carries these out by itself: nothing to do.
         "None" | "TeleportBookmark" => {}
         "SitStand" => crate::game_loop::character::sit_stand::handle_sit_stand(world, object_id),
         "RunWalk" => run_walk(world, object_id),
@@ -148,7 +120,6 @@ fn dispatch(
         "TacticalSignTarget" => crate::game_loop::party::handle_tactical_sign_target(
             world, client_id, object_id, row.option,
         ),
-        // `handlers/actions/user/InstanceZoneInfo`: the `/instancezone` window.
         "InstanceZoneInfo" => {
             super::user_commands::send_inzone_waiting(world, client_id, object_id, false);
         }
@@ -178,8 +149,6 @@ fn dispatch(
             );
         }
         other => {
-            // The point of the table: an unported handler names itself once
-            // per press instead of vanishing. Java's own wording.
             warn!(
                 "player_actions: couldn't find handler with name: {other} (action {}, option {}, ctrl={}, shift={})",
                 pkt.action_id, row.option, pkt.ctrl_pressed, pkt.shift_pressed
@@ -188,8 +157,6 @@ fn dispatch(
     }
 }
 
-/// Java's transform gate: `template.getBasicActionList()`, searched for this
-/// id. Untransformed players are unrestricted.
 fn transform_allows(world: &World, object_id: i32, action_id: i32) -> bool {
     let Some(player) = world.objects.get_component::<Player>(&object_id) else {
         return true;
@@ -204,14 +171,6 @@ fn transform_allows(world: &World, object_id: i32, action_id: i32) -> bool {
     tf.template(is_female).actions.contains(&action_id)
 }
 
-// ---------------------------------------------------------------------------
-// `handlers/playeractions/RunWalk`
-// ---------------------------------------------------------------------------
-
-/// `RunWalk.useAction` — `isRunning() ? setWalking() : setRunning()`.
-///
-/// The whole of Java's handler is that toggle; the behaviour is in
-/// `Creature.setRunning(boolean)`, ported below.
 pub(crate) fn run_walk(world: &mut World, object_id: i32) {
     let running = world
         .objects
@@ -220,14 +179,6 @@ pub(crate) fn run_walk(world: &mut World, object_id: i32) {
     set_running(world, object_id, !running);
 }
 
-/// Java `Creature.setRunning(boolean)`: no-op when unchanged, else flip the
-/// flag, broadcast `ChangeMoveType` (guarded on a non-zero run speed, since a
-/// rooted-to-zero creature has no gait to show), and refresh the player's own
-/// info.
-///
-/// The port needs no stat recalculation here: `Speeds::move_speed` picks the
-/// run or walk figure live off this same flag, so movement follows the moment
-/// it changes.
 pub(crate) fn set_running(world: &mut World, object_id: i32, running: bool) {
     let Some(speeds) = world
         .objects
@@ -244,39 +195,21 @@ pub(crate) fn set_running(world: &mut World, object_id: i32, running: bool) {
         let pkt = server_packets::change_move_type(object_id, running);
         broadcast::broadcast_including_self(world, object_id, &pkt);
     }
-    // `if (isPlayer()) getActingPlayer().broadcastUserInfo()`. The summon and
-    // NPC legs of Java's method are not reachable from here — this is the
-    // player action — and both already have their own callers in the port.
     if world.objects.has_component::<Player>(&object_id) {
         crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
     }
 }
 
-// ---------------------------------------------------------------------------
-// `handlers/playeractions/SocialAction`
-// ---------------------------------------------------------------------------
-
-/// `SocialAction.useAction` — the emotes.
-///
-/// Java splits the option ids three ways: the plain socials broadcast and
-/// stop; id 30 (Show Off) additionally re-broadcasts the character's info; and
-/// 16/17/18 are the *couple* socials, which negotiate with a partner.
 fn social_action(world: &mut World, client_id: u32, object_id: i32, option: i32) {
     match option {
-        // 2..=15, 28, 29 — Greeting, Victory, Advance, No, Yes, Bow, Unaware,
-        // Waiting, Laugh, Applaud, Dance, Sorrow, Charm, Shyness, Propose,
-        // Provoke.
         2..=15 | 28 | 29 => {
             use_social(world, client_id, object_id, option);
         }
-        // 30 — Show Off (`/Socialbeauty`). `broadcastInfo()` on success, which
-        // for a player is `broadcastUserInfo()`.
         30 => {
             if use_social(world, client_id, object_id, option) {
                 crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
             }
         }
-        // 16/17/18 — Exchange Bows, High Five, Couple Dance.
         16..=18 => crate::game_loop::social::couple_action::use_couple_social(
             world, client_id, object_id, option,
         ),
@@ -286,10 +219,8 @@ fn social_action(world: &mut World, client_id: u32, object_id: i32, option: i32)
     }
 }
 
-/// Java `SocialAction.useSocial` — the guarded broadcast. Returns `false`
-/// only for a fisher: Java answers `true` when `canMakeSocialAction()`
-/// refuses too, so Show Off refreshes the character's info even when the
-/// emote did not play. Kept as written.
+/// Returns `false` only for a fisher: a refused social still answers `true`, so
+/// Show Off refreshes the character anyway.
 fn use_social(world: &mut World, client_id: u32, object_id: i32, social_id: i32) -> bool {
     if world
         .objects
@@ -307,17 +238,6 @@ fn use_social(world: &mut World, client_id: u32, object_id: i32, social_id: i32)
     true
 }
 
-/// Java `Player.canMakeSocialAction()`:
-/// `(_privateStoreType == NONE) && (getActiveRequester() == null) &&
-///  !isAlikeDead() && !isAllSkillsDisabled() && !isCastingNow() &&
-///  (getAI().getIntention() == AI_INTENTION_IDLE)`.
-///
-/// The last clause is the one that needs a mapping: the port has no single
-/// intention slot for a player. IDLE is therefore read as its components —
-/// not running an attack loop (`Intent`), not walking somewhere (`Movement`),
-/// and not seated (`sit_stand::is_resting`, which stands in for
-/// `AI_INTENTION_REST` exactly as that module documents). Together those are
-/// every non-IDLE intention a player can hold here.
 fn can_make_social_action(world: &mut World, object_id: i32) -> bool {
     let store_none = world
         .objects
@@ -339,28 +259,14 @@ fn can_make_social_action(world: &mut World, object_id: i32) -> bool {
         && !crate::game_loop::character::sit_stand::is_resting(world, object_id)
 }
 
-// ---------------------------------------------------------------------------
-// `handlers/playeractions/PrivateStore` + the General Manufacture fallback
-// ---------------------------------------------------------------------------
-
-/// `PrivateStore.useAction`, keyed on `PrivateStoreType.findById(optionId)`.
 fn private_store(world: &mut World, client_id: u32, option: i32) {
     crate::game_loop::commerce::private_store::handle_store_action(world, client_id, option);
 }
 
-/// `RequestActionUse.runImpl`'s fallback for action 51 — the common-recipe
-/// workshop setup opened by `/generalmanufacture` rather than by a store type.
 fn general_manufacture(world: &mut World, client_id: u32) {
     crate::game_loop::commerce::crafting::open_general_manufacture(world, client_id);
 }
 
-// ---------------------------------------------------------------------------
-// `handlers/playeractions/Ride`
-// ---------------------------------------------------------------------------
-
-/// `Ride.useAction` — `player.mountPlayer(player.getPet())`: mount a
-/// mountable pet standing by, else dismount. The whole ladder is the `/mount`
-/// user command's, which calls the same Java method.
 fn ride(world: &mut World, client_id: u32, object_id: i32) {
     super::user_commands::mount(world, client_id, object_id);
 }

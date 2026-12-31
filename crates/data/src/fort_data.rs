@@ -1,6 +1,3 @@
-//! `config/FortSiege.ini` (Java `FortSiegeManager.load`): the siege settings
-//! and, per fortress, the barracks commanders and the combat flags.
-
 use commons::config::PropertiesParser;
 use commons::number::ToNumber;
 
@@ -10,22 +7,18 @@ const FORT_SIEGE_CONFIG_FILE: &str = "config/FortSiege.ini";
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct FortSiegeData {
-    /// `JustToTerritory`.
     pub just_to_territory: bool,
     pub attacker_max_clans: usize,
     pub max_flags: i32,
     pub siege_clan_min_level: i32,
-    /// Minutes.
     pub siege_length: i32,
-    /// Minutes to take every barracks once the first falls.
+    /// Minutes.
     pub count_down_length: i32,
-    /// Minutes from a siege's end to the merchant's return.
+    /// Minutes.
     pub merchant_respawn_delay: i32,
-    /// `(<Name>CommanderN | <Name>FlagN, value)`.
     entries: Vec<(String, Vec<i32>)>,
 }
 
-/// The names `fort.sql` gives, without spaces, as the keys spell them.
 const FORT_NAMES: [&str; 20] = [
     "Shanty",
     "Southern",
@@ -91,8 +84,7 @@ impl FortSiegeData {
             .map(|(_, v)| v.as_slice())
     }
 
-    /// `getCommanderSpawnList`: the commanders with their number (1 archers,
-    /// 2 guards, 3 support unit, 4 the general).
+    /// Numbers: 1 archers, 2 guards, 3 support unit, 4 general.
     #[must_use]
     pub fn commanders(&self, fort_name: &str) -> Vec<(SiegeSpawn, i32)> {
         let mut out = Vec::new();
@@ -115,7 +107,6 @@ impl FortSiegeData {
         out
     }
 
-    /// `getFlagList`: where the combat flags appear.
     #[must_use]
     pub fn flags(&self, fort_name: &str) -> Vec<(i32, i32, i32)> {
         let mut out = Vec::new();
@@ -133,8 +124,6 @@ impl FortSiegeData {
 mod tests {
     use super::*;
 
-    /// The numbered keys are read up to the first gap, and a fortress is asked
-    /// for by the name with its spaces.
     #[test]
     fn commanders_and_flags_stop_at_the_first_missing_number() {
         let data = FortSiegeData::parse(&PropertiesParser::from_content(

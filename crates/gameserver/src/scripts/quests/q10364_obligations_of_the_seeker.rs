@@ -1,8 +1,3 @@
-//! Obligations Of The Seeker (10364) — port of
-//! `dist/game/data/scripts/quests/Q10364_ObligationsOfTheSeeker/`: Celin sends
-//! the player to Walter, who wants five Dirty Paper Pieces from the Kraphers
-//! and Avians of exploration area 3; Dep pays.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, Levels},
     StartRule,
@@ -11,14 +6,12 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10364_ObligationsOfTheSeeker";
 
-// NPCs
 const CELIN: i32 = 33451;
 const WALTER: i32 = 33452;
 const DEP: i32 = 33453;
 const KRAPHER: i32 = 22996;
 const AVIAN: i32 = 22994;
 
-// Items
 const DIRTY_PAPER_PIECES: i32 = 17578;
 const LEATHER_SHOES: i32 = 37;
 
@@ -28,7 +21,6 @@ const TOP_CENTER: i32 = 2;
 const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_3: i32 = 536_341;
 const USE_THE_DEVICE_TO_AREA_4: i32 = 536_442;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33451-04.html"),
     (
@@ -37,9 +29,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// One more of the item from this kill for a quest at `cond`; with the last one
-/// the quest moves on, and the screen says which way. Also For the Searchdog
-/// King (10365).
 pub(in crate::scripts) fn search_ruins(
     ctx: &mut QuestCtx,
     cond: i32,
@@ -47,8 +36,7 @@ pub(in crate::scripts) fn search_ruins(
     way: i32,
 ) {
     if ctx.is_cond(cond) && ctx.give_item_randomly(item, 1, limit, 0.5, true) {
-        // Through 0, as Java does: the quest log's step flags
-        // (`__compltdStateFlags`) come from that jump.
+        // Goes through 0: that jump sets the quest log's completed-step flags.
         ctx.set_cond(0, false);
         ctx.set_cond(cond + 1, false);
         ctx.send_screen_message_npc_string(way, TOP_CENTER, 4500);

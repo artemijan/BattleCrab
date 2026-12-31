@@ -1,21 +1,9 @@
-//! Olympiad Starter (551) — port of
-//! `dist/game/data/scripts/quests/Q00551_OlympiadStarter/`: the Grand
-//! Olympiad Manager's daily for nobles of level 75 and up. Each match fought,
-//! won or lost, counts; the third, fifth and tenth bring a certificate, and
-//! the certificates trade for Olympiad chests and Medals of Glory.
-//!
-//! Java's `onOlympiadLose` override is never called (nothing raises it); the
-//! match-result listener counts both sides. F176: the start button checks
-//! nothing, and pressed again it restarted the quest; the port checks level
-//! and nobility and starts once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::olympiad_daily;
 
 pub const QUEST_NAME: &str = "Q00551_OlympiadStarter";
 
 const MANAGER: i32 = 31688;
-// Items
 const CERT_3: i32 = 17238;
 const CERT_5: i32 = 17239;
 const CERT_10: i32 = 17240;

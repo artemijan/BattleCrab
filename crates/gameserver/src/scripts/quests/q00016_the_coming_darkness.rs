@@ -1,11 +1,3 @@
-//! The Coming Darkness (16) — port of
-//! `dist/game/data/scripts/quests/Q00016_TheComingDarkness/`: after 17, the
-//! Hierarch gives five crystals of seal, one for each of the five evil
-//! altars.
-//!
-//! F192: the start button gives the five crystals on every press and checks
-//! nothing (F176); the port checks the level and 17, and gives them once.
-
 use crate::scripts::quests::hierarch_altar_round::{HIERARCH, HierarchAltarRound};
 
 pub const QUEST_NAME: &str = "Q00016_TheComingDarkness";

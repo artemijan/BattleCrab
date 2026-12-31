@@ -1,9 +1,4 @@
-//! Summon shots: Beast Soulshot/Spiritshot charging and spending.
-
 use crate::game_loop::world::World;
-/// Which Beast shot a recharge is after. Java has one
-/// `Summon.rechargeShots(physical, magic, blessed)` covering both; the two
-/// differ only in the four values gathered here.
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum SummonShot {
     Soulshot,
@@ -11,7 +6,6 @@ enum SummonShot {
 }
 
 impl SummonShot {
-    /// The `default_action` that marks an auto-shot entry as this kind's.
     fn action(self) -> data::item_data::kinds::ActionType {
         use data::item_data::kinds::ActionType;
         match self {
@@ -21,12 +15,6 @@ impl SummonShot {
     }
 }
 
-/// Java `Summon.getSoulShotsPerHit()` / `getSpiritShotsPerHit()` — how many
-/// of the owner's Beast shots one charge of this summon costs.
-///
-/// A `Pet` overrides both with its level row (`getPetLevelData()`); every
-/// other summon reads its NPC template's `<shots soul= spirit=>`, with 1
-/// standing in for an unset (non-positive) value.
 pub(crate) fn shots_per_hit(world: &World, summon_oid: i32, physical: bool) -> i64 {
     let pet_level = world
         .objects
@@ -52,30 +40,9 @@ pub(crate) fn shots_per_hit(world: &World, summon_oid: i32, physical: bool) -> i
     if per_hit > 0 { i64::from(per_hit) } else { 1 }
 }
 
-/// Java `Summon.rechargeShots` — run the `BeastSoulShot`/`BeastSpiritShot`
-/// handler for every Beast shot of this kind the **owner** has armed.
-///
-/// The owner's auto-shot list is the switch: a Beast shot only fires if the
-/// player toggled it on. The handler
-/// ([`use_beast_shot`](crate::game_loop::items::use_beast_shot)) is the same
-/// one a click by hand runs, so one pass charges the pet **and every living
-/// servitor** not charged yet, for the sum of their [`shots_per_hit`] — and
-/// charges none of them when the stack is short of that sum, retiring the
-/// toggle through `disableAutoShot` instead.
-///
-/// An armed item gone from the bag entirely is `Summon.rechargeShots`'s own
-/// `removeAutoSoulShot`; the port echoes that one to the client too, or a
-/// player who runs dry keeps a lit toggle over a summon that silently stopped
-/// using shots.
-///
-/// Java prunes *every* absent entry on this pass, ours only this kind's — the
-/// rest are the player's own shots, which [`crate::game_loop::items::recharge_shots`]
-/// already prunes on the owner's own swing and cast.
-///
-/// A Blessed Beast Spiritshot (6647, 20334) charges `BLESSED_SPIRITSHOTS`
-/// ([`charge_blessed_spiritshot`]), as `BeastSpiritShot.onItemUse` does.
-///
-/// Returns true when the summon ends up charged.
+/// The owner's auto-shot list is the switch. One use charges the pet and every
+/// uncharged living servitor for the sum of their costs, and charges none of
+/// them (dropping the toggle) when the stack is short.
 fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) -> bool {
     use data::model::components::combat::ChargedShots;
 
@@ -95,9 +62,6 @@ fn recharge_summon_shot(world: &mut World, summon_oid: i32, kind: SummonShot) ->
         return charged(world, false) || charged(world, kind == SummonShot::Spiritshot);
     };
 
-    // Java iterates the owner's auto-shot list and picks the entries whose
-    // `default_action` marks them as *summon* shots; each one's handler does
-    // the rest.
     for item_id in crate::game_loop::items::auto_shots(world, owner) {
         let Some((action, handler)) = world
             .data
@@ -129,12 +93,10 @@ pub(crate) fn is_blessed_beast_spiritshot(item_id: i32) -> bool {
     item_id == 6647 || item_id == 20334
 }
 
-/// `summon.isChargedShot(BLESSED_SPIRITSHOTS)`.
 pub(crate) fn blessed_spiritshot_charged(world: &World, summon_oid: i32) -> bool {
     world.has::<data::model::components::combat::ChargedBlessedSpiritshot>(summon_oid)
 }
 
-/// `summon.chargeShot(BLESSED_SPIRITSHOTS)`.
 pub(crate) fn charge_blessed_spiritshot(world: &mut World, summon_oid: i32) {
     if !blessed_spiritshot_charged(world, summon_oid) {
         world.objects.add_components(
@@ -144,10 +106,6 @@ pub(crate) fn charge_blessed_spiritshot(world: &mut World, summon_oid: i32) {
     }
 }
 
-/// `Summon.unSummon`'s tail: every armed shot whose handler name contains
-/// "Beast" goes dark on the owner, through `Player.disableAutoShot` —
-/// `ExAutoSoulShot(itemId, false, 0)` and the deactivation message. Java does
-/// this on any unsummon, other summons still out or not.
 pub(super) fn disable_beast_auto_shots(world: &mut World, owner: i32) {
     use data::item_data::kinds::ItemHandler;
     for item_id in crate::game_loop::items::auto_shots(world, owner) {
@@ -162,12 +120,7 @@ pub(super) fn disable_beast_auto_shots(world: &mut World, owner: i32) {
     }
 }
 
-/// Charge a summon's Beast Soulshot before it swings. `physical` false is the
-/// no-op arm of Java's `rechargeShots(physical, …)`.
-///
-/// An NPC with no owner is no `Summon`: the call is `Npc.rechargeShots`, the
-/// monster's own shots ([`crate::game_loop::npc::shots`]), under
-/// `Creature.doAttack`'s `!isChargedShot(SOULSHOTS)`.
+/// An NPC with no owner is a monster and uses its own shots.
 pub(crate) fn recharge_shots(world: &mut World, summon_oid: i32, physical: bool) -> bool {
     let charged = |world: &World| {
         crate::game_loop::items::summon_shot_charged(world, summon_oid, true, false)
@@ -184,8 +137,7 @@ pub(crate) fn recharge_shots(world: &mut World, summon_oid: i32, physical: bool)
     recharge_summon_shot(world, summon_oid, SummonShot::Soulshot)
 }
 
-/// Spend a summon's charged soulshot (Java `unchargeShot(SOULSHOTS)`), which
-/// happens on a landed hit only — a miss keeps the charge.
+/// Spend only on a landed hit: a miss keeps the charge.
 pub(crate) fn uncharge_soulshot(world: &mut World, summon_oid: i32) -> bool {
     use data::model::components::combat::ChargedShots;
     match world.objects.get_component_mut::<ChargedShots>(&summon_oid) {
@@ -197,20 +149,12 @@ pub(crate) fn uncharge_soulshot(world: &mut World, summon_oid: i32) -> bool {
     }
 }
 
-/// Charge a summon's Beast Spiritshot from its owner — the magic counterpart of
-/// [`recharge_shots`], costing the pet level's `spiritshot_count`. True when
-/// the summon ends up with a spiritshot charged, plain or blessed. Summons
-/// only: a monster's spiritshots are charged where Java does it, at the end
-/// of a cast ([`crate::game_loop::skills::effects::shots::recharge_cast_shots`]).
 pub(crate) fn recharge_spiritshots(world: &mut World, summon_oid: i32) -> bool {
     recharge_summon_shot(world, summon_oid, SummonShot::Spiritshot)
 }
 
-/// Spend a summon's charged spiritshot. Unlike the soulshot — spent by a
-/// landed swing — a magic shot is consumed by the **cast**, so this is called
-/// from the effect path. `Skill.activateSkill`:
-/// `unchargeShot(isChargedShot(BLESSED_SPIRITSHOTS) ? BLESSED_SPIRITSHOTS :
-/// SPIRITSHOTS)`.
+/// A spiritshot is consumed by the cast, so this is called from the effect
+/// path.
 pub(crate) fn uncharge_spiritshot(world: &mut World, summon_oid: i32) -> bool {
     use data::model::components::combat::{ChargedBlessedSpiritshot, ChargedShots};
     if world

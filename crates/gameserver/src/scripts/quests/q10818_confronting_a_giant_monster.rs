@@ -1,10 +1,3 @@
-//! Confronting A Giant Monster (10818) — port of
-//! `dist/game/data/scripts/quests/Q10818_ConfrontingAGiantMonster/`: five
-//! giants felled, Istina, Octavis, Tauti, Ekimus and Trasken, for Daichir's
-//! certificate, once, from 99 while Lionel's second test is on. F176 on the
-//! start button. F237: the button that pays failed on a boss not yet felled,
-//! and a second Trasken gave a second stone.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, MinLevel},
@@ -37,13 +30,11 @@ fn done(ctx: &QuestCtx) -> bool {
             .all(|boss| ctx.get_int(&boss.to_string()) > 0)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30537-02.html"),
     (Begun(MAIN), "30537-03.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30537-01.htm"),
     (ANY, Meets(done), "30537-08.html"),

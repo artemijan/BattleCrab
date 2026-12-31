@@ -1,6 +1,3 @@
-//! The scripts' side of [`ScriptHooks`]: which script answers each of the
-//! engine's direct calls. [`super::install`] puts [`HOOKS`] in the world.
-
 use super::{
     ai::areas::ancient_city_arcan::arcan_city, ai::areas::area_scenes,
     ai::areas::beast_farm::baby_pets, ai::areas::fantasy_isle, ai::areas::forge_of_the_gods,
@@ -73,14 +70,10 @@ pub(crate) static HOOKS: ScriptHooks = ScriptHooks {
 };
 
 fn on_pet_summoned(world: &mut World, pet_oid: i32) {
-    // `ai/others/Servitors/SinEater.onSummonSpawn` — the one pet with a voice.
     sin_eater::on_spawn(world, pet_oid);
-    // `ai/areas/BeastFarm/BabyPets.onSummonSpawn` — the three baby pets heal
-    // their owner on a 5 s timer. A no-op for every other species.
     baby_pets::on_summon_spawn(world, pet_oid);
 }
 
-/// The long-time events whose script does more than spawn and announce.
 fn long_time_event_started(world: &mut World, script: &str) {
     match script {
         "HappyHours" => seasonal_events::start_happy_hours(world),
@@ -89,8 +82,8 @@ fn long_time_event_started(world: &mut World, script: &str) {
     }
 }
 
-/// Sel Mahum's faction call, then the Pailaka warriors', who strike back and
-/// take the call over.
+/// Order matters: Sel Mahum's faction call runs first, then the Pailaka
+/// warriors', who strike back and take the call over.
 fn on_faction_call(
     world: &mut World,
     recruit_template: i32,

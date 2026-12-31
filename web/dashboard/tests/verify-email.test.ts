@@ -1,7 +1,3 @@
-/**
- * The emailed confirmation link. Its token works once, so asking the API a
- * second time would turn a success into an error on screen.
- */
 import { describe, expect } from "bun:test";
 
 import { NO_CONTENT, apiError, ok, openPage, see } from "./testutils/api";

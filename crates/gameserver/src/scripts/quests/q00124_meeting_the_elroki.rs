@@ -1,8 +1,3 @@
-//! Meeting the Elroki (124) — `quests/Q00124_MeetingTheElroki`. The Primeval
-//! Isle follow-up to [`Q00110`](crate::scripts::quests::q00110_to_the_primeval_isle): Marquez
-//! (32113, level 75+) sends the player around the Elroki village — Mushika →
-//! Asamah → Karakawei → Mantarasa — a pure dialog chain (`cond` 1 → 6, no
-//! kills) that ends with a Mantarasa Egg and Asamah's 100013-adena reward.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const MARQUEZ: i32 = 32113;
@@ -134,8 +129,6 @@ impl QuestScript for Q00124MeetingTheElroki {
         }
         match event {
             "32113-03.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < 75 {
                         return None;

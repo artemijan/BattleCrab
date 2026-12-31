@@ -1,19 +1,11 @@
-//! Acquiring and losing skills: the learn gates and books, auto-learn, and
-//! what a delevel takes away.
-
 use super::*;
 
-/// Java `restoreCharData` runs `checkPlayerSkills` before the stats are read:
-/// at character *select* the stored skills are cut to the level first, so the
-/// built `Player` folds the downgraded passive at its new level next to the
-/// one that survives, and its enter-world `UserInfo` is right the first time.
 #[test]
 fn delevel_filter_on_select_keeps_passive_stats() {
     let (mut world, _db_tx, _db_rx, _link) = test_world();
     world.data.player_templates =
         data::PlayerTemplateData::from_vec(vec![human_fighter_template()]).into();
     register_delevel_passives(&mut world.data);
-    // Skill 93: its only level is within any character's reach.
     world
         .data
         .skill_trees
@@ -24,7 +16,7 @@ fn delevel_filter_on_select_keeps_passive_stats() {
         .insert_for_test(p_atk_passive(93, 1, 7.0));
 
     let mut chr = dummy_char(4213, "Robe");
-    chr.level = 30; // 30 < 40 - 9: level 2 of skill 91 is out of the grace
+    chr.level = 30;
     chr.skills = vec![(91, 2, 0), (93, 1, 0)];
     let _out = crate::game_loop::tests::lobby_tests::at_lobby(&mut world, 1, vec![chr]);
     select_unchanged(&mut world, 1, 0);
@@ -42,7 +34,6 @@ fn delevel_filter_on_select_keeps_passive_stats() {
     );
 }
 
-/// A passive that adds `amount` to P. Atk.
 fn p_atk_passive(id: i32, level: i32, amount: f64) -> Skill {
     use data::model::skill::effects::{SkillEffect, StatModifierEffect};
     Skill {
@@ -58,8 +49,6 @@ fn p_atk_passive(id: i32, level: i32, amount: f64) -> Skill {
     }
 }
 
-/// Skill 91 for the delevel tests: level 1 at getLevel 20 adds 10 P. Atk,
-/// level 2 at getLevel 40 adds 25.
 fn register_delevel_passives(data: &mut GameData) {
     for (level, get_level, amount) in [(1, 20, 10.0), (2, 40, 25.0)] {
         data.skill_trees
@@ -69,14 +58,12 @@ fn register_delevel_passives(data: &mut GameData) {
     }
 }
 
-/// A world of `data`, with the ends of its channels.
 fn world_of(data: GameData) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (link_tx, link_rx) = tokio::sync::mpsc::unbounded_channel();
     let (db_tx, db_rx) = tokio::sync::mpsc::unbounded_channel();
     (new_world(link_tx, 7, 3, 0, data, db_tx), db_rx, link_rx)
 }
 
-/// The human fighter template and nothing else.
 fn fighter_data() -> GameData {
     let mut data = GameData::for_test();
     data.player_templates =
@@ -84,8 +71,6 @@ fn fighter_data() -> GameData {
     data
 }
 
-/// Class 0's tree: an autoGet skill at level 1 (1000), and a class skill to
-/// pay for (91), level 1 at 5 and level 2 at 10.
 fn auto_learn_data() -> GameData {
     let mut data = fighter_data();
     data.skill_trees.insert_for_test(
@@ -99,8 +84,7 @@ fn auto_learn_data() -> GameData {
         .insert_for_test(0, skill_learn(91, 1, "Class1", 5, 100));
     data.skill_trees
         .insert_for_test(0, skill_learn(91, 2, "Class2", 10, 200));
-    // `getAvailableSkills` drops a tree level above the skill's highest loaded
-    // one.
+    // A tree level above the skill's highest loaded one is not offered.
     for (id, level) in [(1000, 1), (91, 1), (91, 2)] {
         data.skill_data.insert_for_test(Skill {
             id,
@@ -111,12 +95,6 @@ fn auto_learn_data() -> GameData {
     data
 }
 
-/// `AutoLearnSkills`: `rewardSkills` must grant every reachable class skill,
-/// not just autoGet ones, and only autoGet ones when the flag is off.
-///
-/// `giveAvailableSkills`' `skillCounter` counts the skills not known before:
-/// an upgrade alone brings no `ShortCutInit` and no "learned N new skills"
-/// line.
 #[test]
 fn auto_learn_grants_the_reachable_skills_and_announces_the_new_ones() {
     let (mut world, _db, _link) = world_of(auto_learn_data());
@@ -124,8 +102,6 @@ fn auto_learn_grants_the_reachable_skills_and_announces_the_new_ones() {
     chr.level = 5;
     let bundle = Player::from_char(&world.data, &chr);
     let mut rx = ingame_bundle(&mut world, 1, vec![], bundle);
-    // The levels of the autoGet and the class skill, and whether new skills
-    // were announced.
     let mut reward = |world: &mut World| {
         drain(&mut rx);
         death::reward_skills(world, 2001);
@@ -155,9 +131,6 @@ fn auto_learn_grants_the_reachable_skills_and_announces_the_new_ones() {
     );
 }
 
-/// The login half of `rewardSkills` counts like the in-world one: an upgrade
-/// is not a new skill, so a login that only upgrades says nothing, and one
-/// that adds a skill announces it.
 #[test]
 fn login_notice_counts_new_skills_only() {
     let enter = |known: Vec<(i32, i32, i32)>| {
@@ -191,8 +164,6 @@ fn login_notice_counts_new_skills_only() {
     );
 }
 
-/// Learning the next level of an enchanted skill keeps the enchant on its
-/// shortcut, as the skill keeps it (Java's `giveSkill` passes sub-level 0).
 #[test]
 fn learning_keeps_the_shortcut_enchant() {
     use data::model::components::skills::SkillEnchants;
@@ -236,25 +207,16 @@ fn learning_keeps_the_shortcut_enchant() {
     assert_eq!((sc.level, sc.sub_level), (2, 1001));
 }
 
-/// `Player.checkPlayerSkills` on delevel: a skill above the `(level − 9)` grace
-/// is downgraded to the highest still-reachable level, then removed once even
-/// level 1 is out of range — and kept untouched when `DecreaseSkillOnDelevel`
-/// is off. The passive's stats follow the book each time.
 #[test]
 fn delevel_downgrades_then_removes_skills() {
     let mk_data = || {
         let mut data = fighter_data();
         register_delevel_passives(&mut data);
-        // Skill 92: a single level @ getLevel 7 — the 9-level grace keeps it
-        // at any character level.
         data.skill_trees
             .insert_for_test(0, skill_learn(92, 1, "S3", 7, 100));
         data
     };
 
-    // Spawn a level-40 character who knows the skills, then force the level down
-    // (a delevel already applied to the model) and run the check. Returns the
-    // skill's level and the P. Atk the passives add.
     let run = |decrease_flag: bool, new_level: i32, skill_id: i32| -> (Option<i32>, f64) {
         let (mut world, _db, _link) = world_of(mk_data());
         world.cfg.character.decrease_skill_level = decrease_flag;
@@ -273,26 +235,21 @@ fn delevel_downgrades_then_removes_skills() {
         (known, p_atk(&world))
     };
 
-    // 40 → 30: skill 91 @ level 2 (getLevel 40) is out of the grace (30 < 31)
-    // → downgrade to the highest reachable level (1, getLevel 20).
     assert_eq!(
         run(true, 30, 91),
         (Some(1), 10.0),
         "downgraded to the highest reachable level"
     );
-    // 40 → 5: even level 1 (getLevel 20) is out of the grace (5 < 11) → removed.
     assert_eq!(
         run(true, 5, 91),
         (None, 0.0),
         "removed when no level is reachable"
     );
-    // Skill 92 (getLevel 7) at level 1: the grace keeps it (1 ≥ 7 − 9).
     assert_eq!(
         run(true, 1, 92),
         (Some(1), 0.0),
         "grace keeps a getLevel-7 skill at level 1"
     );
-    // Flag off: kept despite being out of range.
     assert_eq!(
         run(false, 5, 91),
         (Some(2), 25.0),
@@ -300,21 +257,16 @@ fn delevel_downgrades_then_removes_skills() {
     );
 }
 
-/// `RequestAcquireSkill.checkPlayerSkill` gates: an under-level request sends
-/// `YOU_DO_NOT_MEET_THE_SKILL_LEVEL_REQUIREMENTS`, an unaffordable one sends
-/// `YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL` — instead of silently dropping.
 #[test]
 fn skill_acquire_gates_send_system_messages() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // dummy_char: class 0, level 1, sp 0
+    let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    // Under-level: get_level 10 > player level 1.
     world
         .data
         .skill_trees
         .insert_for_test(0, skill_learn(1001, 1, "Too High", 10, 0));
-    // Reachable level, but costs more SP than the player has (sp 0).
     world
         .data
         .skill_trees
@@ -342,19 +294,15 @@ fn skill_acquire_gates_send_system_messages() {
         vec![server_packets::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_SP_TO_LEARN_THIS_SKILL],
     );
 
-    // Neither gate learned the skill.
     let book = world.comp::<SkillBook>(3001);
     assert!(!book.0.contains_key(&1001) && !book.0.contains_key(&1002));
 }
 
-/// `checkPlayerSkill`'s required-item leg: a book-gated entry (the class trees'
-/// `<item id count/>` children) is refused without the book, and consumes it
-/// with the disappear message when the player has it.
 #[test]
 fn skill_acquire_requires_and_consumes_the_book() {
     use data::skill_tree::SkillLearn;
 
-    const BOOK: i32 = 8618; // Ancient Book: Divine Inspiration (Modern Language)
+    const BOOK: i32 = 8618;
 
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     world.cfg.character.divine_inspiration_sp_book_needed = true;
@@ -370,8 +318,6 @@ fn skill_acquire_requires_and_consumes_the_book() {
     stub_skill(&mut world, 1003, 1);
     drain(&mut rx);
 
-    // No book in the bag → `YOU_DO_NOT_HAVE_THE_NECESSARY_MATERIALS_OR_PREREQUISITES_TO_LEARN_THIS_SKILL`,
-    // and neither the skill nor the SP moves.
     handle_request_acquire_skill(
         &mut world,
         1,
@@ -391,7 +337,6 @@ fn skill_acquire_requires_and_consumes_the_book() {
         "SP untouched when the item gate refuses"
     );
 
-    // With the book: learned, book destroyed, `S1_DISAPPEARED` (count 1), SP paid.
     give_item(&mut world, 3001, 9100, BOOK, 1);
     handle_request_acquire_skill(
         &mut world,
@@ -408,9 +353,6 @@ fn skill_acquire_requires_and_consumes_the_book() {
     );
 }
 
-/// `AcquireSkillList`'s per-entry required-item block (Java writes
-/// `getRequiredItems()` as `count` then `(int id, long count)` each) — it was a
-/// hard-coded zero, so the client never showed the book beside the skill.
 #[test]
 fn acquire_skill_list_carries_the_required_book() {
     use data::skill_tree::SkillLearn;
@@ -426,8 +368,6 @@ fn acquire_skill_list_carries_the_required_book() {
             ..skill_learn(1003, 1, "Book Gated", 1, 100)
         },
     );
-    // `getAvailableSkills` drops a tree level above the skill's highest loaded
-    // one, so the skill itself must exist.
     world.data.skill_data.insert_for_test(Skill {
         id: 1003,
         level: 1,
@@ -444,9 +384,9 @@ fn acquire_skill_list_carries_the_required_book() {
         world.cfg.character.maximum_player_level,
     );
 
-    // 0x90, i16 entry count, then: i32 id, i32 level, i64 sp, u8 getLevel,
-    // u8 dualClass, u8 isNew, u8 reqCount, (i32 itemId, i64 count)…,
-    // u8 removeCount.
+    // 0x90, i16 entry count, then: i32 id, i32 level, i64 sp, u8 getLevel, u8
+    // dualClass, u8 isNew, u8 reqCount, (i32 itemId, i64 count) per
+    // requirement, u8 removeCount.
     assert_eq!(pkt[0], 0x90);
     assert_eq!(
         i16::from_le_bytes([pkt[1], pkt[2]]),
@@ -463,9 +403,6 @@ fn acquire_skill_list_carries_the_required_book() {
     assert_eq!(pkt.len(), 36);
 }
 
-/// `DivineInspirationSpBookNeeded = False` (this dist): `checkPlayerSkill`
-/// returns early for skill 1405, so it needs no book — and because that `return`
-/// sits above Java's SP deduction, no SP either. Only 1405 is waived.
 #[test]
 fn divine_inspiration_book_waiver_also_waives_sp() {
     use data::skill_tree::{DIVINE_INSPIRATION_SKILL_ID, SkillLearn};
@@ -483,8 +420,6 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
             ..skill_learn(DIVINE_INSPIRATION_SKILL_ID, 1, "Divine Inspiration", 1, 100)
         },
     );
-    // A second book-gated skill that is *not* Divine Inspiration — the waiver is
-    // keyed to skill 1405, not to "has required items".
     world.data.skill_trees.insert_for_test(
         0,
         SkillLearn {
@@ -519,7 +454,6 @@ fn divine_inspiration_book_waiver_also_waives_sp() {
         "Java's early return skips the SP deduction too"
     );
 
-    // The other book-gated skill is still refused.
     drain(&mut rx);
     handle_request_acquire_skill(
         &mut world,

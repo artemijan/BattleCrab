@@ -1,11 +1,3 @@
-//! The Fairy Settlement's dailies (585, 586, 773, 774) — port of
-//! `Q00585_CantGoAgainstTheTime`, `Q00586_MutatedCreatures`,
-//! `Q00773_ToCalmTheFlood` and `Q00774_DreamingOfPeace` in
-//! `dist/game/data/scripts/quests/`. The first two and the last are one
-//! script; Penny's missions 565 and 566 each want a pair of the four.
-//!
-//! F176 on the start buttons. F213: 585, 586 and 774 paid at any step.
-
 use crate::game_loop::quests::tables::{
     ANY, DONE_FOR_TODAY, TalkPage,
     When::{At, Created, DoneToday, Started},
@@ -18,7 +10,6 @@ use network::server_packets::quest_sounds;
 const FAIRY_CITIZEN: i32 = 32921;
 const NERUPA: i32 = 30370;
 const KILL_COUNT: &str = "KillCount";
-/// `NpcStringId.DEFEAT_THE_VIOLENT_MONSTERS`.
 const DEFEAT_THE_VIOLENT_MONSTERS: i32 = 77405;
 
 pub struct FairyDaily {
@@ -29,7 +20,7 @@ pub struct FairyDaily {
     levels: (i32, i32),
     refusal: &'static str,
     monsters: &'static [i32],
-    /// What the monsters drop; without it the kills are counted.
+    /// Empty: the kills are counted instead.
     trophy: &'static [i32],
     needed: i32,
     adena: i64,
@@ -45,14 +36,13 @@ pub const Q00585: FairyDaily = FairyDaily {
     npc: [FAIRY_CITIZEN],
     levels: (88, 98),
     refusal: "nolevel.html",
-    // Warrior, Rogue, Knight, Satyr Wizard, Summoner, Witch, each
     monsters: &[
-        22866, 22874, 22882, 22890, 22898, 22906, // Imperfect
-        22865, 22873, 22881, 22889, 22897, 22905, // Mature
-        22864, 22872, 22880, 22888, 22896, 22904, // Wicked
-        19400, // Cocoon Destroyer
+        22866, 22874, 22882, 22890, 22898, 22906,
+        22865, 22873, 22881, 22889, 22897, 22905,
+        22864, 22872, 22880, 22888, 22896, 22904,
+        19400,
     ],
-    trophy: &[48381], // Traces of Mutation
+    trophy: &[48381],
     needed: 100,
     adena: 536_520,
     exp: 429_526_470,
@@ -67,7 +57,7 @@ pub const Q00586: FairyDaily = FairyDaily {
     levels: (90, 100),
     refusal: "nolevel.html",
     monsters: &[19294],
-    trophy: &[48382], // Cocoon Destroyer Shell
+    trophy: &[48382],
     needed: 25,
     adena: 559_020,
     exp: 646_727_130,
@@ -82,15 +72,14 @@ pub const Q00774: FairyDaily = FairyDaily {
     npc: [NERUPA],
     levels: (90, 100),
     refusal: "30370-00.htm",
-    // Violent, Brutal, Fully Enraged, Slightly Enraged, each
     monsters: &[
-        22867, 22868, 22869, 22870, // Fairy Warrior
-        22875, 22876, 22877, 22878, // Fairy Rogue
-        22883, 22884, 22885, 22886, // Fairy Knight
-        22891, 22892, 22893, 22894, // Satyr Wizard
-        22899, 22900, 22901, 22902, // Satyr Summoner
-        22907, 22908, 22909, 22910, // Satyr Witch
-        23763, 23765, 23767, 23769, 23771, 23773, // Enraged ones
+        22867, 22868, 22869, 22870,
+        22875, 22876, 22877, 22878,
+        22883, 22884, 22885, 22886,
+        22891, 22892, 22893, 22894,
+        22899, 22900, 22901, 22902,
+        22907, 22908, 22909, 22910,
+        23763, 23765, 23767, 23769, 23771, 23773,
     ],
     trophy: &[],
     needed: 300,
@@ -140,7 +129,6 @@ impl QuestScript for FairyDaily {
                 ctx.give_adena(self.adena, true);
                 ctx.add_exp_and_sp(self.exp, self.sp);
                 ctx.exit_quest_type(QuestType::Daily, true);
-                // F217: Rafini's pages name 774 too.
                 if self.id == 774 {
                     ctx.with_other_quest(q749::QUEST_NAME, q749::issue_solved);
                 }
@@ -196,19 +184,16 @@ impl QuestScript for FairyDaily {
 pub const TO_CALM_THE_FLOOD: &str = "Q00773_ToCalmTheFlood";
 #[rustfmt::skip]
 const FLOODED: [i32; 18] = [
-    // Plain, Violent, Brutal, each: Fairy Warrior, Rogue, Knight
     22863, 22867, 22868, 22871, 22875, 22876, 22879, 22883, 22884,
-    // and Satyr Wizard, Summoner, Witch
     22887, 22891, 22892, 22895, 22899, 22900, 22903, 22907, 22908,
 ];
 const FIRST_SATYR: i32 = 22887;
-/// The names the window counts under, which are also in the variables'.
+/// The ids the quest window counts under, which are also in the variable names.
 const FAIRY: i32 = 19705;
 const SATYR: i32 = 19706;
 const FLOOD_NEEDED: i32 = 200;
 const FLOOD_RANGE: i32 = 1000;
 
-/// What its NPCs say.
 const TALK_773: &[TalkPage] = &[
     (ANY, DoneToday, DONE_FOR_TODAY),
     (ANY, Created, "fairy_civilian_quest_q0773_01.htm"),

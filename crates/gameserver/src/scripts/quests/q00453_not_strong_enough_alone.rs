@@ -1,9 +1,3 @@
-//! Not Strong Enough Alone (453) — port of
-//! `dist/game/data/scripts/quests/Q00453_NotStrongEnoughAlone/`: one of three
-//! hunts in the Seed of Annihilation for Klemis, with the party, daily, from
-//! 85 after "To the Seed of Annihilation". F176 on the start button. F237: the
-//! hunt could be changed under way.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, MinLevel},
@@ -17,7 +11,8 @@ use network::server_packets::quest_sounds;
 const KLEMIS: i32 = 32734;
 const MIN_LV: i32 = 85;
 
-/// The hunts of steps 2 to 4: the kinds to kill, with the elder of each, and how many of every kind.
+/// The hunts of steps 2 to 4: (kind, its elder) pairs, and how many of every
+/// kind.
 const HUNTS: [(&[(i32, i32)], i32); 3] = [
     (
         &[
@@ -31,7 +26,7 @@ const HUNTS: [(&[(i32, i32)], i32); 3] = [
     (&[(22754, 22757), (22755, 22758), (22756, 22759)], 20),
     (&[(22760, 22763), (22761, 22764), (22762, 22765)], 20),
 ];
-/// Below which number of a thousand which prize.
+/// (roll of a thousand it stays below, item, count).
 const REWARDS: [(i32, i32, i64); 18] = [
     (34, 34861, 1),
     (52, 34861, 2),
@@ -56,13 +51,11 @@ fn hunt(ctx: &QuestCtx) -> Option<&'static (&'static [(i32, i32)], i32)> {
     HUNTS.get(usize::try_from(ctx.cond() - 2).ok()?)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Finished("Q10282_ToTheSeedOfAnnihilation"), "32734-03.html"),
     (MinLevel(MIN_LV), "32734-03.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32734-04.html", Show),
     ("32734-05.htm", Show),

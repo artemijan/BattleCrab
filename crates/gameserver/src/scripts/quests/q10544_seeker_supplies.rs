@@ -1,15 +1,3 @@
-//! Seeker Supplies (10544) — port of
-//! `dist/game/data/scripts/quests/Q10544_SeekerSupplies/`: Wilford sends the
-//! player round Katerina, Lector, Jackson and Trevor for four supply boxes,
-//! then to their race's master (cond 5–10 by race) for the reward.
-//!
-//! F79: Java's supply and reward buttons check no step, so a box can be
-//! drawn out of turn and the master's reward (`32153-03.html`: leather
-//! armor, two earrings, a necklace and experience) pays again on every
-//! press, the quest finished or not; and Trevor's reminder page answers a
-//! human (cond 5) only. Here each button answers at its own step, and the
-//! reminder answers every race.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MaxLevel, NotRace},
     StartRule,
@@ -18,26 +6,23 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10544_SeekerSupplies";
 
-// NPCs
 const WILFORD: i32 = 30005;
 const KATERINA: i32 = 30004;
 const LECTOR: i32 = 30001;
 const JACKSON: i32 = 30002;
 const TREVOR: i32 = 32166;
-const FRANCO: i32 = 32153; // Human
-const RIVIAN: i32 = 32147; // Elf
-const TOOK: i32 = 32150; // Orc
-const DEVON: i32 = 32160; // Dark Elf
-const MOKA: i32 = 32157; // Dwarf
-const VALFAR: i32 = 32146; // Kamael
+const FRANCO: i32 = 32153;
+const RIVIAN: i32 = 32147;
+const TOOK: i32 = 32150;
+const DEVON: i32 = 32160;
+const MOKA: i32 = 32157;
+const VALFAR: i32 = 32146;
 
-// Items
 const GROCERY_SUPPLY_BOX: i32 = 39524;
 const WEAPON_SUPPLY_BOX: i32 = 39522;
 const ARMOR_SUPPLY_BOX: i32 = 39523;
 const ACCESSORY_SUPPLY_BOX: i32 = 39525;
 
-// Rewards
 const LEATHER_SHIRT: i32 = 22;
 const LEATHER_PANTS: i32 = 29;
 const LEATHER_TUNIC: i32 = 429;
@@ -46,7 +31,6 @@ const APPRENTICE_EARRING: i32 = 112;
 const NECKLACE_OF_KNOWLEDGE: i32 = 906;
 
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 
 /// Each race's master, its cond and its page for another race, by `Race`
@@ -60,7 +44,6 @@ const MASTERS: [(i32, i32, &str); 6] = [
     (VALFAR, 10, "32146-00.html"),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "noRace.html"),
     (MaxLevel(MAX_LEVEL), "noLevel.html"),
@@ -77,7 +60,6 @@ const TALK_NPCS: &[i32] = &[
 pub struct Q10544SeekerSupplies;
 
 impl Q10544SeekerSupplies {
-    /// `getHtm(player, file).replace("%name%", npc.getName())`.
     fn named(ctx: &QuestCtx, file: &str) -> String {
         ctx.get_htm(file).replace("%name%", &ctx.npc_name())
     }
@@ -128,9 +110,8 @@ impl QuestScript for Q10544SeekerSupplies {
                 Some(event.to_string())
             }
             "30001-02.html" if ctx.is_cond(2) => {
-                // `qs.setCond(0); qs.setCond(3, true)`: the step back to 0
-                // makes the move to 3 a skip, so the journal's completed-step
-                // flags mark step 2 as skipped from here on, as in Java.
+                // Goes through 0 so the journal's completed-step flags mark
+                // step 2 as skipped.
                 ctx.set_cond(0, false);
                 ctx.set_cond(3, true);
                 ctx.give_items(WEAPON_SUPPLY_BOX, 1);

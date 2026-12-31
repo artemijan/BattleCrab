@@ -1,8 +1,3 @@
-//! Shortcut-panel and macro handlers (G9.6, plan:
-//! `PLAN_MACROS_SHORTCUTS.md`) — ports of `RequestShortCutReg`/`Del`,
-//! `RequestMakeMacro`/`DeleteMacro`, and the `ShortCuts.updateShortCuts`
-//! skill-upgrade hook. Macro execution is client-side.
-
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::helpers::send_to_client as send;
 use crate::game_loop::world::World;
@@ -11,8 +6,6 @@ use data::model::shortcut::{MacroUpdateType, Shortcut, ShortcutType};
 use network::client_packets as cp;
 use network::server_packets::{self, sm_ids, system_message_with};
 
-/// The player whose shortcut panel a request is about, `None` when the panel
-/// has no such page.
 fn panel_owner(world: &World, client_id: u32, page: i32) -> Option<i32> {
     if !(0..=19).contains(&page) {
         return None;
@@ -20,11 +13,7 @@ fn panel_owner(world: &World, client_id: u32, page: i32) -> Option<i32> {
     crate::game_loop::helpers::player_of(world, client_id)
 }
 
-/// Port of `clientpackets/RequestShortCutReg.runImpl` +
-/// `ShortCuts.registerShortCut`: verify ITEM slots against the inventory
-/// (a missing item isn't stored), store + persist, then the echo
-/// `ShortCutRegister` and a `SkillList` re-send — both unconditional in Java,
-/// even when the registry rejected the slot.
+/// The echo and the `SkillList` are sent even when the panel rejected the slot.
 pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::shortcuts::RequestShortCutReg::read(body) else {
         return;
@@ -50,7 +39,6 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
             .get_component::<data::model::inventory::Inventory>(&object_id)
             .and_then(|inv| inv.by_object_id(sc.id).map(|i| i.item_id));
         match item_id {
-            // `item.getSharedReuseGroup()`.
             Some(item_id) => {
                 sc.shared_reuse_group = world
                     .data
@@ -76,7 +64,6 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
     refresh_skill_list(world, object_id);
 }
 
-/// Port of `clientpackets/RequestShortCutDel.runImpl`.
 pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::shortcuts::RequestShortCutDel::read(body) else {
         return;
@@ -87,14 +74,9 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
     delete_shortcut(world, client_id, object_id, pkt.slot, pkt.page, None);
 }
 
-/// Port of `Shortcuts.deleteShortcut`: remove + persist, then re-send the
-/// whole panel (the client needs no per-slot confirmation — Java sends a
-/// fresh `ShortcutInit`; there's no delete packet). An ITEM slot holding a
-/// shot item disarms that shot's auto-use first (`ExAutoSoulShot(id, false,
-/// 0)`), and after the panel every shot still armed is lit again
-/// (`ExAutoSoulShot(id, true, 0)`), as Java does. `gone_item_id` names the
-/// slot's item when it has already left the bag (Java deletes the slot
-/// before the item goes, so it still finds it).
+/// An item slot holding a shot disarms its auto-use first, and every shot still
+/// armed is lit again after the panel. `gone_item_id` names the item when it
+/// has already left the bag.
 pub(in crate::game_loop) fn delete_shortcut(
     world: &mut World,
     client_id: u32,
@@ -150,11 +132,6 @@ pub(in crate::game_loop) fn delete_shortcut(
     }
 }
 
-/// Java `PlayerInventory.removeItem` → `Player.removeItemFromShortcut`: an
-/// item leaving the bag takes the first ITEM slot holding it off the panel.
-/// Run from the removal funnel (`item_lock::drop_requests_of_removed`), by
-/// which time the item is gone, so its `item_id` comes along for the
-/// shot-disarm branch of [`delete_shortcut`].
 pub(crate) fn remove_item_from_shortcut(
     world: &mut World,
     object_id: i32,
@@ -173,7 +150,6 @@ pub(crate) fn remove_item_from_shortcut(
         return;
     };
     let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) else {
-        // No session: just drop the slot (the save reconciles the rows).
         if let Some(s) = world.objects.get_component_mut::<Shortcuts>(&object_id) {
             s.remove(slot, page);
         }
@@ -182,10 +158,6 @@ pub(crate) fn remove_item_from_shortcut(
     delete_shortcut(world, client_id, object_id, slot, page, Some(item_id));
 }
 
-/// Port of `clientpackets/RequestMakeMacro.runImpl` +
-/// `MacroList.registerMacro`: Java's checks in Java's order, each answering
-/// with its message, then the store and the ADD/MODIFY echo. Macros with
-/// `SHORTCUT`-type commands are accepted, as in Java.
 pub(crate) fn handle_request_make_macro(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::shortcuts::RequestMakeMacro::read(body) else {
         return;
@@ -209,8 +181,7 @@ pub(crate) fn handle_request_make_macro(world: &mut World, client_id: u32, body:
     if macros.map_or(0, |m| m.entries.len()) > 48 {
         return reject(world, sm_ids::YOU_MAY_CREATE_UP_TO_48_MACROS);
     }
-    // "That name is already assigned to another macro": Java answers with the
-    // enter-the-name message (`equalsIgnoreCase`, another id).
+    // A duplicate name is answered with the enter-the-name message.
     let name_taken = macros.is_some_and(|m| {
         m.entries.iter().any(|other| {
             other.id != pkt.macro_.id && other.name.to_lowercase() == pkt.macro_.name.to_lowercase()
@@ -239,12 +210,6 @@ pub(crate) fn handle_request_make_macro(world: &mut World, client_id: u32, body:
     );
 }
 
-/// Port of `clientpackets/RequestDeleteMacro.runImpl` +
-/// `MacroList.deleteMacro`: remove + persist, cascade-delete every panel
-/// slot holding the macro, then the DELETE echo. Java runs the shortcut
-/// cascade even for an unknown macro id; the echo is skipped for one (the
-/// null macro NPEs in Java's `writeImpl`, so no packet reaches the client
-/// there either).
 pub(crate) fn handle_request_delete_macro(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::shortcuts::RequestDeleteMacro::read(body) else {
         return;
@@ -275,10 +240,6 @@ pub(crate) fn handle_request_delete_macro(world: &mut World, client_id: u32, bod
     }
 }
 
-/// Port of `ShortCuts.updateShortCuts` — a learned/auto-granted skill
-/// upgrade rewrites every SKILL slot holding it (new level and sub-level,
-/// `ShortCutRegister` echo per slot). Called from `RequestAcquireSkill`,
-/// `RequestExEnchantSkill` and the level-up `rewardSkills` grants.
 pub(crate) fn update_skill_shortcuts(
     world: &mut World,
     object_id: i32,
@@ -294,8 +255,6 @@ pub(crate) fn update_skill_shortcuts(
         if sc.kind == ShortcutType::Skill && sc.id == skill_id {
             sc.level = skill_level;
             sc.sub_level = skill_sub_level;
-            // `new Shortcut(…, skillLevel, skillSubLevel, 1)`: the rewritten
-            // slot is a player one, with the default shared reuse group.
             sc.character_type = 1;
             sc.shared_reuse_group = -1;
             updated.push(*sc);
@@ -321,12 +280,6 @@ pub(crate) fn update_skill_shortcuts(
     }
 }
 
-/// Port of the `Player.removeSkill` shortcut cascade: drop every panel slot
-/// holding `skill_id` as a SKILL shortcut (transform skills 3080–3259 are left
-/// in place, per Java), each through [`delete_shortcut`] — Java's
-/// `deleteShortcut` per slot, so one `ShortcutInit` (and the auto-shot
-/// re-light) per slot removed (round 17; the port sent one for all). Used
-/// when a delevel removes a skill outright.
 pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id: i32) {
     if (3080..=3259).contains(&skill_id) {
         return;
@@ -356,7 +309,6 @@ pub(crate) fn remove_skill_shortcuts(world: &mut World, object_id: i32, skill_id
     }
 }
 
-/// `ShortCutInit` — the whole panel to the player.
 pub(crate) fn send_shortcut_init(world: &World, object_id: i32) {
     if let (Some(client_id), Some(shortcuts)) = (
         crate::game_loop::helpers::client_for_player(world, object_id),
@@ -373,8 +325,6 @@ pub(crate) fn send_shortcut_init(world: &World, object_id: i32) {
     }
 }
 
-/// `ReplaceSkillBySkill`'s shortcut pass: every SKILL slot holding `from`
-/// at exactly its level now holds `to`, each echoed with `ShortCutRegister`.
 pub(crate) fn replace_skill_shortcuts(
     world: &mut World,
     object_id: i32,

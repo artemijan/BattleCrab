@@ -1,11 +1,6 @@
 #!/usr/bin/env bash
-# Builds everything the deploy scripts ship, and needs none of the deploy
-# secrets to do it.
-#
-# On a workstation the deploy scripts source this file and call the function
-# they need. CI runs it on its own, in a job without secrets: compilers, build
-# scripts and npm packages are other people's code. The deploy jobs then unpack
-# the archive and run the deploy scripts with DEPLOY_PREBUILT=1.
+# Sourced by the deploy scripts. CI runs it in a job without secrets, since
+# build scripts and npm packages are other people's code.
 #
 #   ./deploy-build.sh ARCHIVE    build all, and pack it into ARCHIVE (tar)
 #
@@ -18,8 +13,6 @@
 # shellcheck source=deploy-output.sh
 source "$(dirname "${BASH_SOURCE[0]}")/deploy-output.sh"
 
-# Whether the files were built by an earlier job. Any argument is a file that
-# must be there then.
 deploy_is_prebuilt() {
     [[ -n "${DEPLOY_PREBUILT:-}" ]] || return 1
     local f
@@ -43,7 +36,6 @@ deploy_require_zigbuild() {
     fi
 }
 
-# `build_binaries TRIPLE PACKAGE...`: release binaries in target/TRIPLE/release.
 build_binaries() {
     local triple="$1" package packages=()
     shift
@@ -55,7 +47,6 @@ build_binaries() {
     cargo zigbuild --release --locked --target "$triple" "${packages[@]}"
 }
 
-# `build_site API_BASE_URL TURNSTILE_SITE_KEY`: the SPA in web/dashboard/dist.
 build_site() {
     local api_base_url="$1" site_key="$2" dist=web/dashboard/dist
     if ! command -v bun >/dev/null 2>&1; then
@@ -71,10 +62,8 @@ build_site() {
     check_site "$api_base_url" "$site_key" "$dist"
 }
 
-# The substitution failing is silent and nasty: the bundle looks fine but every
-# request goes to the site's own origin instead of the API. Same for the
-# captcha: a missed substitution ships the test key, and the production API
-# rejects every register/reset as captcha_failed.
+# A missed build-time substitution is silent: the site calls its own origin
+# instead of the API, or ships the test captcha key the live API rejects.
 check_site() {
     local api_base_url="$1" site_key="$2" dist="$3"
     if [[ ! -f "$dist/index.html" ]]; then
@@ -86,7 +75,6 @@ check_site() {
         say "       own origin instead of the API." >&2
         exit 1
     fi
-    # For both servers of the site: see web/dashboard/security-headers.ts.
     if ! grep -q "Content-Security-Policy: .*sha256-" "$dist/_headers" 2>/dev/null; then
         say "error: $dist/_headers is missing or has no Content-Security-Policy." >&2
         exit 1

@@ -1,6 +1,3 @@
-//! The Royal Training Camp's server packets. The flow is in
-//! `game_loop::character::training_camp`.
-
 use super::opcodes;
 use commons::network::{
     Field::{F64, I32},
@@ -8,8 +5,8 @@ use commons::network::{
 };
 use commons::number::ToNumber;
 
-/// `ExTrainingZone_Admission`: minutes trained so far, seconds left, and the
-/// exp and sp a minute of training is worth.
+/// Minutes trained so far, seconds left, and the exp and sp one minute is
+/// worth.
 #[must_use]
 pub fn ex_training_zone_admission(
     elapsed_minutes: i64,
@@ -25,7 +22,6 @@ pub fn ex_training_zone_admission(
     ])
 }
 
-/// `ExTrainingZone_Leaving`.
 #[must_use]
 pub fn ex_training_zone_leaving() -> Vec<u8> {
     opcodes::EX_TRAINING_ZONE_LEAVING.packet(&[])

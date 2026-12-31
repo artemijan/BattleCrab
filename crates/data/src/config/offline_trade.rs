@@ -1,16 +1,3 @@
-//! `Custom/OfflineTrade.ini` — port of the `OFFLINE_TRADE_CONFIG_FILE` block of
-//! `Config.java`, read by the offline-shop lifecycle
-//! (`OfflineTradeUtil` + `OfflineTraderTable`).
-//!
-//! An offline trader is a character whose *client* left but whose `Player`
-//! stays in the world with its private store open, so the shop keeps trading.
-//! Everything about that lifecycle — who may become one, whether they take
-//! damage, how long the shops survive a restart — is tuned here.
-//!
-//! `OfflineAbnormalEffect` marks the shop with a visual effect. Java picks
-//! **one at random** from the list per trader, not all of them, so a populated
-//! list gives a street of shops a mix of markers. This dist leaves it empty.
-
 use commons::config::{IniSection, PropertiesParser};
 
 pub const OFFLINE_TRADE_CONFIG_FILE: &str = "config/Custom/OfflineTrade.ini";
@@ -21,53 +8,26 @@ pub const OFFLINE_TRADE_CONFIG_FILE: &str = "config/Custom/OfflineTrade.ini";
     reason = "the on/off keys of OfflineTrade.ini"
 )]
 pub struct OfflineTradeConfig {
-    /// `OfflineTradeEnable` — sell / package-sell / buy stores may go offline.
     pub trade_enable: bool,
-    /// `OfflineCraftEnable` — manufacture stores (and Java's `isCrafting()`
-    /// dwarven recipe window) may go offline.
     pub craft_enable: bool,
-    /// `OfflineModeInPeaceZone` — refuse offline mode outside a peace zone.
     pub mode_in_peace_zone: bool,
-    /// `OfflineModeNoDamage` — an offline shop cannot be damaged.
     pub mode_no_damage: bool,
-    /// `OfflineSetNameColor` / `OfflineNameColor` — recolour the name so the
-    /// shop reads as unattended. Java decodes the value as hex (`0x` prefixed).
     pub set_name_color: bool,
     pub name_color: i32,
-    /// `OfflineAbnormalEffect` — abnormal visual effect names to mark an
-    /// unattended shop with, resolved to client ids at load. Java picks one at
-    /// random per trader (`Rnd.get(size())`), so this is a palette, not a set
-    /// to apply together. Unknown names are dropped at parse rather than
-    /// failing the load — a typo in a cosmetic list must not stop the server.
+    /// A palette: one effect is picked at random per trader, not all applied.
+    /// Unknown names are dropped.
     pub abnormal_effects: Vec<i16>,
-    /// `OfflineFame` — whether a detached character still earns fame.
-    ///
-    /// Read by `siege::handle_siege_fame`, the port of Java's `FameTask`: a
-    /// detached shop standing in an active siege zone keeps earning unless
-    /// this is off. Inert on this dist, which sets
-    /// `CastleZoneFameAquirePoints = 0` — the task runs and pays nothing.
     pub fame: bool,
-    /// `RestoreOffliners` — restore the stored shops at boot.
     pub restore_offliners: bool,
-    /// `OfflineMaxDays` — drop a stored shop older than this at restore.
-    /// `0` disables the check (this dist).
+    /// 0 disables the check.
     pub max_days: i32,
-    /// `OfflineDisconnectFinished` — an offline shop that sells out (its store
-    /// type drops to NONE) leaves the world instead of standing there empty.
     pub disconnect_finished: bool,
-    /// `OfflineDisconnectSameAccount` — logging in on the same account kicks
-    /// that account's offline shops out of the world.
     pub disconnect_same_account: bool,
-    /// `StoreOfflineTradeInRealtime` — write the shop's rows after every
-    /// transaction instead of only at shutdown.
     pub store_in_realtime: bool,
-    /// `EnableOfflineCommand` — the `.offline` voiced command.
     pub enable_offline_command: bool,
 }
 
 impl Default for OfflineTradeConfig {
-    /// Java `Config` defaults (the file absent): the feature off, but the
-    /// housekeeping flags at the values `Config.java` hard-codes.
     fn default() -> Self {
         Self {
             trade_enable: false,
@@ -89,7 +49,6 @@ impl Default for OfflineTradeConfig {
 }
 
 impl OfflineTradeConfig {
-    /// Java's shared gate: every offline-shop entry point is `(trade || craft)`.
     #[must_use]
     pub fn any_enabled(&self) -> bool {
         self.trade_enable || self.craft_enable
@@ -107,7 +66,6 @@ impl IniSection for OfflineTradeConfig {
             mode_in_peace_zone: p.get_bool("OfflineModeInPeaceZone", d.mode_in_peace_zone),
             mode_no_damage: p.get_bool("OfflineModeNoDamage", d.mode_no_damage),
             set_name_color: p.get_bool("OfflineSetNameColor", d.set_name_color),
-            // Java: `Integer.decode("0x" + value)` — the ini carries bare hex.
             name_color: i32::from_str_radix(p.get_string("OfflineNameColor", "808080").trim(), 16)
                 .unwrap_or(d.name_color),
             fame: p.get_bool("OfflineFame", d.fame),

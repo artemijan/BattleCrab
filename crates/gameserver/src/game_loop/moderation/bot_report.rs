@@ -1,23 +1,3 @@
-//! Port of `gameserver/data/BotReportTable.java` + the
-//! `handlers/playeractions/BotReport.java` entry point.
-//!
-//! A player targets a suspected bot and uses the client's report button
-//! (`/AutoHuntingReport`, `ActionData.xml` id 65). Each reporter has 7 points a
-//! day and a cooldown between reports; each report is remembered per (bot,
-//! reporter) pair so the same person cannot report the same target twice. When
-//! a bot's report count crosses a threshold in `BotReportPunishments.xml` it is
-//! cast a punishment skill — chat block, party block, trade block, a speed
-//! debuff, or the `PvP` flag.
-//!
-//! **The entry point is in the datapack, not `java/`.** `reportBot` has no
-//! caller anywhere under `java/`; the only one is a *player action handler*
-//! shipped in `dist/game/data/scripts/handlers/playeractions/`. Grepping only
-//! the Java source tree makes this feature look dead.
-//!
-//! A **fake player** whose holder is `fakePlayerTalkable` can be reported
-//! too (round 43): the report is counted and saved, but not punished, since
-//! the punish path needs a `Player`.
-
 use crate::game_loop::skills::skill_by_id;
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
@@ -29,11 +9,7 @@ use data::model::Player;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{SmParam, sm_ids};
 
-/// Java `BotReportTable`'s action-block ids. Negative by design: they share a
-/// namespace with real `ActionData.xml` ids, which are non-negative.
-/// No skill on this dist blocks attacking or "all actions", so these two have
-/// no reader; they are kept because the five ids are one namespace and a future
-/// punishment skill referencing `-1`/`-4` must not silently mean nothing.
+/// Negative because they share a namespace with the `ActionData.xml` ids.
 #[allow(dead_code)]
 pub const ATTACK_ACTION_BLOCK_ID: i32 = -1;
 pub const TRADE_ACTION_BLOCK_ID: i32 = -2;
@@ -42,24 +18,12 @@ pub const PARTY_ACTION_BLOCK_ID: i32 = -3;
 pub const ACTION_BLOCK_ID: i32 = -4;
 pub const CHAT_BLOCK_ID: i32 = -5;
 
-/// `ActionData.xml` id 65 — the `/AutoHuntingReport` button. Dispatch reaches
-/// the handler by name (`player_actions`), so nothing outside the tests needs
-/// the id; it stays as the name for it.
 #[allow(dead_code)]
 pub const BOT_REPORT_ACTION_ID: i32 = 65;
 
-/// Java `PlayerStat._startingXp`: the character's exp when this session
-/// entered the world. `reportBot` refuses a target whose exp still equals it.
 #[derive(bevy_ecs::component::Component, Debug, Clone, Copy)]
 pub struct StartingExp(pub i64);
 
-/// `setStartingExp(getExp())` at `EnterWorld`, under `EnableBotReportButton`
-/// (Java's setter ignores the call with the feature off).
-///
-/// Round 16 (J): Java has the setter and the check but **no caller** of the
-/// setter, so `_startingXp` stays 0 and the check means "the target has no
-/// exp at all" rather than what its message says ("has not acquired any XP
-/// after connecting"). The snapshot is taken here, as the message means.
 pub(crate) fn on_enter_world(world: &mut World, player_oid: i32) {
     if !world.cfg.bot_report.enabled {
         return;
@@ -73,12 +37,10 @@ pub(crate) fn on_enter_world(world: &mut World, player_oid: i32) {
     }
 }
 
-/// Java `ReporterCharData`: a reporter's daily budget.
 #[derive(Debug, Clone, Copy)]
 pub struct ReporterCharData {
-    /// Java `_reportPoints`, starting at 7 and reset daily.
     pub points: i8,
-    /// Java `_lastReport` — millis, 0 = never.
+    /// Millis, 0 = never.
     pub last_report: i64,
 }
 
@@ -91,13 +53,11 @@ impl Default for ReporterCharData {
     }
 }
 
-/// Java's hard-coded `setPoints(7)` / `_reportPoints = 7`.
 pub const DAILY_POINTS: i8 = 7;
 
-/// Java `ReportedCharData`: who reported this character, and when.
 #[derive(Debug, Clone, Default)]
 pub struct ReportedCharData {
-    /// reporter object id → report time (millis).
+    /// Reporter object id to report time (millis).
     pub reporters: FxHashMap<i32, i64>,
 }
 
@@ -107,34 +67,23 @@ impl ReportedCharData {
     }
 }
 
-/// The in-memory registries (Java's three maps on the singleton).
 #[derive(Debug, Default)]
 pub struct BotReportTable {
-    /// bot object id → its reports.
+    /// Keyed by the bot's object id.
     pub reports: FxHashMap<i32, ReportedCharData>,
-    /// reporter object id → daily budget.
+    /// Keyed by the reporter's object id.
     pub reporters: FxHashMap<i32, ReporterCharData>,
-    /// Java `_ipRegistry`: last report time per reporter address, so a second
-    /// character on the same connection cannot double up. Java packs the four
-    /// octets into an int; keying by the address string is equivalent and also
-    /// works for IPv6, which Java's `hashIp` would throw on.
+    /// Last report time per reporter address, so a second character on the same
+    /// connection cannot report again.
     pub ip_registry: FxHashMap<String, i64>,
 }
 
-/// Why a report was refused, so the caller can send the right message. Java
-/// sends each `SystemMessage` inline and returns `false`.
 enum Refusal {
-    /// No message — Java returns `false` silently.
     Silent,
     Sm(i16),
-    /// `YOU_CAN_MAKE_ANOTHER_REPORT_IN_S1_MINUTE_S_YOU_HAVE_S2_POINT_S_REMAINING`
-    Cooldown {
-        minutes: i32,
-        points: i32,
-    },
+    Cooldown { minutes: i32, points: i32 },
 }
 
-/// Java `handlers/playeractions/BotReport.useAction` — the button itself.
 pub(crate) fn handle_bot_report_action(world: &mut World, client_id: u32, player_oid: i32) {
     if !world.cfg.bot_report.enabled {
         crate::game_loop::helpers::send_sm_to_player(
@@ -148,7 +97,6 @@ pub(crate) fn handle_bot_report_action(world: &mut World, client_id: u32, player
     let _ = report_bot(world, client_id, player_oid);
 }
 
-/// Java `BotReportTable.reportBot`.
 pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -> bool {
     let Some(target_oid) = crate::game_loop::combat::target::current(world, reporter_oid) else {
         return false;
@@ -183,14 +131,12 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
             .reporters
             .insert(reporter_oid, now);
         let rep = table.reporters.entry(reporter_oid).or_default();
-        // Java `registerReport`: spend a point and stamp the time.
         rep.points -= 1;
         rep.last_report = now;
         table.ip_registry.insert(ip, now);
         rep.points
     };
 
-    // `bot.getName()`: a fake player's is its template name.
     let bot_name =
         crate::game_loop::npc::fake_player::object_name(world, target_oid).unwrap_or_default();
     crate::game_loop::helpers::send_sm_to_player(
@@ -209,7 +155,6 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
         ],
     );
 
-    // `if (bot.isPlayer()) handleReport(...)`: a fake player is not punished.
     if world.objects.has_component::<Player>(&target_oid) {
         handle_report(world, target_oid);
     }
@@ -217,14 +162,10 @@ pub(crate) fn report_bot(world: &mut World, client_id: u32, reporter_oid: i32) -
     true
 }
 
-/// Every refusal in `reportBot`, in Java's order. Split out so the mutation
-/// above is unconditional once this returns `Ok`.
 fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(), Refusal> {
     use crate::game_loop::space::zones::in_zone;
     use data::zone_data::ZoneKind;
 
-    // Java: the target must be a player (or a talkable fake player) and not
-    // the reporter themselves.
     let talkable_fake =
         crate::game_loop::npc::fake_player::info(world, target_oid).is_some_and(|f| f.talkable);
     if target_oid == reporter_oid
@@ -233,9 +174,6 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
         return Err(Refusal::Silent);
     }
 
-    // `isInsideZone(PEACE) || isInsideZone(PVP)`: an active siege zone counts
-    // as PvP (`SiegeZone.onEnter` sets `ZoneId.PVP` while the siege runs), and
-    // a PvP instance as PvP rather than peace, as Java's zone ids have them.
     let protected = in_zone(world, target_oid, ZoneKind::Peace)
         || in_zone(world, target_oid, ZoneKind::Pvp)
         || crate::game_loop::combat::pvp::active_siege_residence(world, target_oid).is_some();
@@ -245,23 +183,16 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
         ));
     }
 
-    // `isInOlympiadMode()` only: a character merely registered for the
-    // Olympiad can still be reported.
     if world.olympiad.is_in_mode(target_oid) {
         return Err(Refusal::Sm(sm_ids::THIS_CHARACTER_CANNOT_MAKE_A_REPORT_YOU_CANNOT_MAKE_A_REPORT_WHILE_LOCATED_INSIDE_A_PEACE_ZONE_OR_A_BATTLEGROUND_WHILE_YOU_ARE_AN_OPPOSING_CLAN_MEMBER_DURING_A_CLAN_WAR_OR_WHILE_PARTICIPATING_IN_THE_OLYMPIAD));
     }
 
-    // Clan war: you cannot report someone you are already at war with.
     if at_war_with(world, reporter_oid, target_oid) {
         return Err(Refusal::Sm(
             sm_ids::YOU_CANNOT_REPORT_WHEN_A_CLAN_WAR_HAS_BEEN_DECLARED,
         ));
     }
 
-    // Java: `bot.getExp() == bot.getStat().getStartingExp()` — "has not
-    // acquired any XP after connecting". The snapshot is [`StartingExp`]
-    // (J, fixed: Java never sets it, see [`on_enter_world`]); a character
-    // without one compares against 0, Java's field default.
     let starting = world
         .objects
         .get_component::<StartingExp>(&target_oid)
@@ -277,9 +208,8 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
     }
 
     let table = &world.bot_reports;
-    // Java: a *reported* character may not report anyone. Note the lookup is
-    // `_reports.containsKey(reporterId)` — the reporter's own object id in the
-    // **reported** map.
+    // The reporter's own id is looked up among the reported: a reported
+    // character may not report anyone.
     if table.reports.contains_key(&reporter_oid) {
         return Err(Refusal::Sm(
             sm_ids::YOU_HAVE_BEEN_REPORTED_AS_AN_ILLEGAL_PROGRAM_USER_AND_CANNOT_REPORT_OTHER_USERS,
@@ -314,9 +244,6 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
         }
         let reuse = now - rep.last_report;
         if reuse < delay {
-            // Round 16 (J): Java prints `reuse / 60000`, the minutes *since*
-            // the last report, in "You can make another report in $s1 min.";
-            // the message means the minutes left.
             return Err(Refusal::Cooldown {
                 minutes: ((delay - reuse) / 60_000).to_i32(),
                 points: i32::from(rep.points),
@@ -327,8 +254,6 @@ fn check_report(world: &World, reporter_oid: i32, target_oid: i32) -> Result<(),
     Ok(())
 }
 
-/// Java's `reportedBySameClan`: is any existing reporter in the would-be
-/// reporter's clan?
 fn reported_by_same_clan(world: &World, rcd: &ReportedCharData, reporter_oid: i32) -> bool {
     let Some(clan_id) = clans::clan_of(world, reporter_oid) else {
         return false;
@@ -346,13 +271,6 @@ fn at_war_with(world: &World, a_oid: i32, b_oid: i32) -> bool {
     clans::wars::at_war_between(world, a, b)
 }
 
-/// Java `AbstractEffect.checkCondition`, as `TradeRequest` uses it: does any
-/// live `BOT_PENALTY` buff on this player block `action_id`?
-///
-/// Java looks up the *first* buff of abnormal type `BOT_PENALTY` and walks its
-/// effects; every `BlockAction` carrier on this dist declares that abnormal
-/// type, so scanning the bearer's `BlockAction` effects is equivalent and does
-/// not need the abnormal-type index.
 pub(crate) fn is_action_blocked(world: &World, player_oid: i32, action_id: i32) -> bool {
     let Some(buffs) = world
         .objects
@@ -376,8 +294,7 @@ pub(crate) fn is_action_blocked(world: &World, player_oid: i32, action_id: i32) 
     })
 }
 
-/// Java `handleReport`: the exact-count punishment, then every "range"
-/// punishment (a negative `neededReportCount` means "at least |n| reports").
+/// A negative needed count means "at least |n| reports".
 fn handle_report(world: &mut World, bot_oid: i32) {
     let count = world
         .bot_reports
@@ -406,7 +323,6 @@ fn handle_report(world: &mut World, bot_oid: i32) {
             continue;
         };
         crate::game_loop::skills::effects::apply_skill_effects(world, bot_oid, bot_oid, &skill);
-        // `_systemMessageId > -1`.
         if sys_message_id >= 0
             && let Ok(id) = i16::try_from(sys_message_id)
         {
@@ -415,8 +331,6 @@ fn handle_report(world: &mut World, bot_oid: i32) {
     }
 }
 
-/// Java `scheduleResetPointTask`: the first reset at the next
-/// `BotReportPointsResetHour`. Called once at game-loop start.
 pub(crate) fn schedule_initial_points_reset(world: &mut World) {
     let now = commons::util::now_millis();
     let (hour, minute) = world.cfg.bot_report.reset_hour;
@@ -432,14 +346,11 @@ pub(crate) fn schedule_initial_points_reset(world: &mut World) {
     );
 }
 
-/// Java `ResetPointTask.run` → `resetPointsAndSchedule()`: reset, then re-arm.
 pub(crate) fn handle_points_reset(world: &mut World) {
     reset_report_points(world);
     schedule_initial_points_reset(world);
 }
 
-/// Java `resetPointsAndSchedule`, run by the daily task: everyone's budget
-/// back to 7.
 pub(crate) fn reset_report_points(world: &mut World) {
     for rep in world.bot_reports.reporters.values_mut() {
         rep.points = DAILY_POINTS;
@@ -450,11 +361,8 @@ pub(crate) fn reset_report_points(world: &mut World) {
     );
 }
 
-/// Java `loadReportedCharData`, from the rows the DB worker read.
-///
-/// The second half is the subtle part: a report made **after** the most recent
-/// daily reset has already cost its reporter a point, so the reporter's budget
-/// is rebuilt from those rows rather than starting fresh at 7.
+/// A report made after the last daily reset has already cost its reporter a
+/// point, so budgets are rebuilt from those rows.
 pub(crate) fn on_loaded(world: &mut World, rows: Vec<(i32, i32, i64)>, last_reset: i64) {
     let table = &mut world.bot_reports;
     for (bot_id, reporter_id, report_time) in rows {
@@ -482,8 +390,6 @@ pub(crate) fn on_loaded(world: &mut World, rows: Vec<(i32, i32, i64)>, last_rese
     tracing::info!("BotReport: loaded {} bot reports.", table.reports.len());
 }
 
-/// Java `saveReportedCharData` — called at shutdown, clears and rewrites the
-/// whole table.
 pub(crate) fn save_reports(world: &World) {
     let rows: Vec<(i32, i32, i64)> = world
         .bot_reports
@@ -498,8 +404,6 @@ pub(crate) fn save_reports(world: &World) {
     let _ = world.db.send(db::DbCommand::StoreBotReports { rows });
 }
 
-/// The most recent occurrence of `BotReportPointsResetHour` (Java builds this
-/// with a `Calendar`, stepping back a day when today's slot is still ahead).
 pub(crate) fn last_reset_millis(cfg: &BotReportConfig, now: i64) -> i64 {
     let (hour, minute) = cfg.reset_hour;
     let day = 86_400_000i64;

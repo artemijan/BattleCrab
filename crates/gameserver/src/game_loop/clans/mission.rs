@@ -1,41 +1,3 @@
-//! Salvation clan missions: `DailyMissionData` shown and claimed through the
-//! pledge V2 window. That's `RequestExPledgeMissionInfo` (ex 0x142),
-//! `RequestExPledgeMissionReward` (ex 0x143), `ExPledgeMissionInfo` (0x1E0)
-//! and `ExPledgeMissionRewardCount` (0x1E1), with
-//! `AbstractDailyMissionHandler` and `LevelDailyMissionHandler` behind them.
-//!
-//! The shipped missions are all one-time level rewards: reach a main-class
-//! (or dual-class) level while in a clan, then claim clan reputation, fame
-//! and an item once. The other nine handlers are here too, each fed from the
-//! event Java registers it on:
-//!
-//! - counting: `boss` (a raid boss killed in an instance), `fishing` (a fish
-//!   landed), `olympiad` (a match fought), `quest` (a daily quest finished)
-//!   and `ceremonyofchaos` (a match fought to the end);
-//! - opened outright: `joinclan`, `loginmonth`, `loginweekend` and `siege`.
-//!
-//! Java bug fixed (plan F14): `requestReward` passes whenever
-//! `isLevelUpMission()`, which the level handler always answers true. So any
-//! clan member could claim every main-class level reward at any level. The
-//! port pays only once the level is reached, the condition the handler's own
-//! `isAvailable` and the info packet's "completed" state use.
-//!
-//! Java bugs fixed:
-//! - F117: a counting handler's `isAvailable` promotes a finished
-//!   `NOT_AVAILABLE` entry to `AVAILABLE` but answers false, so that claim
-//!   failed and only the next one paid. The port pays on the first.
-//! - F118: `loginweekend` tested `hour < 6 && minute < 30` on Saturday,
-//!   Sunday and Monday, so only the first half of each hour before 06:00
-//!   counted. The port opens it all Saturday and Sunday, and on Monday until
-//!   the 06:30 reset.
-//! - F119: `joinclan` marked a second join `COMPLETED`, so leaving and
-//!   rejoining before claiming lost the reward. A later join now leaves the
-//!   entry as it is.
-//!
-//! Java's 300 ms `RewardRequest` lock is kept (round 17): it is not only a
-//! thread guard — a second claim inside the window is dropped, which the
-//! client can see when two rows are claimed in quick succession.
-
 use crate::game_loop::helpers;
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
 use crate::game_loop::world::World;
@@ -49,15 +11,12 @@ use data::model::components::player::{
 use db::DbCommand;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// Java `PlayerVariables` keys.
 pub const DAILY_MISSION_COUNT: &str = "DAILY_MISSION_COUNT";
 pub const DAILY_MISSION_ONE_TIME: &str = "DAILY_MISSION_ONE_TIME";
 
-/// `SpecialItemType` reward ids.
 const CLAN_REPUTATION: i32 = -200;
 const FAME: i32 = -300;
 
-/// Java `Player.isDualClassActive()`.
 fn is_dual_class_active(world: &World, oid: i32) -> bool {
     world.comp_is::<Player>(oid, Player::is_dual_class_active)
 }
@@ -73,7 +32,6 @@ fn one_time_claimed(world: &World, oid: i32) -> Vec<i32> {
     })
 }
 
-/// `DailyMissionDataHolder.getStatus`: the entry's, or not available.
 fn status(world: &World, oid: i32, m: &DailyMission) -> MissionStatus {
     if m.handler == MissionHandler::None {
         return MissionStatus::NotAvailable;
@@ -81,9 +39,7 @@ fn status(world: &World, oid: i32, m: &DailyMission) -> MissionStatus {
     entry(world, oid, m.id).map_or(MissionStatus::NotAvailable, |e| e.status)
 }
 
-/// `DailyMissionDataHolder.getProgress`: the level handler answers its
-/// `minLevel`, the others the entry's count (0 without one); no handler
-/// answers `NOT_AVAILABLE`'s client id (2), as Java's fallback does.
+/// Without a handler the answer is 2, the client's id for "not available".
 fn progress(world: &World, oid: i32, m: &DailyMission) -> i32 {
     match m.handler {
         MissionHandler::Level => m.min_level,
@@ -92,7 +48,6 @@ fn progress(world: &World, oid: i32, m: &DailyMission) -> i32 {
     }
 }
 
-/// `DailyMissionDataHolder.isDisplayable`.
 fn is_displayable(world: &World, oid: i32, m: &DailyMission) -> bool {
     let Some(p) = world.objects.get_component::<Player>(&oid) else {
         return false;
@@ -116,14 +71,11 @@ fn is_displayable(world: &World, oid: i32, m: &DailyMission) -> bool {
     !m.is_one_time || recently || status != MissionStatus::Completed
 }
 
-/// The level handler's condition: the level is reached in the matching class
-/// kind.
 fn level_reached(world: &World, oid: i32, m: &DailyMission) -> bool {
     let level = helpers::level_of(world, oid).unwrap_or(0);
     level >= m.min_level && is_dual_class_active(world, oid) == m.is_dual_class_only
 }
 
-/// One `ExPledgeMissionInfo` row, as Java's `writeImpl` computes it.
 fn info_row(world: &World, oid: i32, m: &DailyMission, claimed: &[i32]) -> (i32, i32, u8) {
     let level = helpers::level_of(world, oid).unwrap_or(0);
     let mut progress = progress(world, oid, m);
@@ -147,9 +99,6 @@ fn info_row(world: &World, oid: i32, m: &DailyMission, claimed: &[i32]) -> (i32,
     (m.id, progress, status)
 }
 
-/// `new ExPledgeMissionInfo(player[, holder])`. Java writes nothing at all
-/// when no missions are loaded or the player has no clan; the port then
-/// sends nothing.
 fn send_info(world: &World, oid: i32, missions: &[DailyMission]) {
     let in_clan = world
         .objects
@@ -166,7 +115,6 @@ fn send_info(world: &World, oid: i32, missions: &[DailyMission]) {
     helpers::send_to_player(world, oid, server_packets::ex_pledge_mission_info(&rows));
 }
 
-/// `new ExPledgeMissionInfo(player)`: every displayable mission.
 fn send_displayable_info(world: &World, oid: i32) {
     let missions: Vec<DailyMission> = world
         .data
@@ -178,9 +126,6 @@ fn send_displayable_info(world: &World, oid: i32) {
     send_info(world, oid, &missions);
 }
 
-/// `ExPledgeMissionRewardCount`: the repeatable claims made this week,
-/// against 16 (18 for a noble, 20 for an exalted one: Java's noble level 1
-/// and 2).
 fn send_reward_count(world: &World, oid: i32) {
     let done = world
         .objects
@@ -211,8 +156,6 @@ fn store(world: &mut World, oid: i32, id: i32, e: MissionEntry) {
     });
 }
 
-/// `RequestExPledgeMissionInfo` (ex 0x142): the displayable missions, then
-/// the claim count.
 pub(crate) fn handle_info(world: &mut World, client_id: u32) {
     let Some(oid) = world.player_oid(client_id) else {
         return;
@@ -221,14 +164,11 @@ pub(crate) fn handle_info(world: &mut World, client_id: u32) {
     send_reward_count(world, oid);
 }
 
-/// `Clan.addClanMember`'s `ExPledgeMissionRewardCount` and
-/// `ExPledgeMissionInfo` to the new member.
 pub(crate) fn send_to_new_member(world: &World, oid: i32) {
     send_reward_count(world, oid);
     send_displayable_info(world, oid);
 }
 
-/// `AbstractDailyMissionHandler.giveRewards`.
 fn give_rewards(world: &mut World, oid: i32, m: &DailyMission) {
     for &(item_id, count) in &m.rewards {
         match item_id {
@@ -258,8 +198,6 @@ fn give_rewards(world: &mut World, oid: i32, m: &DailyMission) {
                 crate::game_loop::character::player_info::broadcast_user_info(world, oid);
             }
             _ => {
-                // `addItem(REWARD, …, true)`: "You have obtained", then the
-                // inventory update.
                 helpers::send_to_player(
                     world,
                     oid,
@@ -279,8 +217,6 @@ fn give_rewards(world: &mut World, oid: i32, m: &DailyMission) {
     }
 }
 
-/// The handlers' `isAvailable`, with F117 fixed. The level handler is
-/// F14's: the level itself, not the entry.
 fn is_available(world: &mut World, oid: i32, m: &DailyMission) -> bool {
     let e = entry(world, oid, m.id);
     match m.handler {
@@ -309,8 +245,6 @@ fn is_available(world: &mut World, oid: i32, m: &DailyMission) -> bool {
     }
 }
 
-/// `AbstractDailyMissionHandler.requestReward`, with F14 and F117 fixed.
-/// Returns whether the reward was paid.
 fn request_reward(world: &mut World, oid: i32, m: &DailyMission) -> bool {
     if !is_available(world, oid, m) {
         return false;
@@ -339,9 +273,6 @@ fn request_reward(world: &mut World, oid: i32, m: &DailyMission) -> bool {
     true
 }
 
-/// `RequestExPledgeMissionReward` (ex 0x143, `PlayerAction` flood slot): claim
-/// every displayable, unclaimed mission filed under `id`, answering each with
-/// its info row; then the claim count.
 pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     use data::model::components::social::RewardRequest;
 
@@ -358,8 +289,8 @@ pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     if !in_clan {
         return;
     }
-    // `hasRequest(RewardRequest.class)` → return; else `addRequest`, dropped
-    // 300 ms later whatever the claim found.
+    // A second claim within 300 ms is dropped, whatever the first one found;
+    // the client can see this.
     if world
         .objects
         .get_component::<RewardRequest>(&oid)
@@ -385,17 +316,13 @@ pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     send_reward_count(world, oid);
 }
 
-/// `LevelDailyMissionHandler.onPlayerLevelChanged`: a clan member at or past
-/// a mission's level, in the matching class kind, has its entry made
-/// available. The window gets that row and the claim count.
 pub(crate) fn on_level_changed(world: &mut World, oid: i32) {
     let in_clan = world
         .objects
         .get_component::<Player>(&oid)
         .is_some_and(|p| p.clan_id != 0);
     if !in_clan {
-        // `PlayerStat.addLevel` sends `ExPledgeMissionRewardCount` whether or
-        // not the player is in a clan.
+        // The reward count is sent even to a player with no clan.
         send_reward_count(world, oid);
         return;
     }
@@ -420,7 +347,6 @@ pub(crate) fn on_level_changed(world: &mut World, oid: i32) {
     }
 }
 
-/// The missions of one handler kind.
 fn missions_of(world: &World, handler: MissionHandler) -> Vec<DailyMission> {
     world
         .data
@@ -436,8 +362,6 @@ fn level_in(world: &World, oid: i32, m: &DailyMission) -> bool {
     level >= m.min_level && level <= m.max_level
 }
 
-/// The counting handlers' `processPlayerProgress`: one more on a
-/// `NOT_AVAILABLE` entry, made `AVAILABLE` at the required count.
 fn count_one(world: &mut World, oid: i32, m: &DailyMission) {
     let mut e = entry(world, oid, m.id).unwrap_or_default();
     if e.status != MissionStatus::NotAvailable {
@@ -450,10 +374,6 @@ fn count_one(world: &mut World, oid: i32, m: &DailyMission) {
     store(world, oid, m.id, e);
 }
 
-/// `BossDailyMissionHandler.onAttackableKill`: a raid boss killed inside an
-/// instance counts for the killer, or, in a party, for every member of the
-/// party (or its command channel) within `AltPartyRange` of the boss.
-/// `killer` is the acting player (a summon's owner).
 pub(crate) fn on_attackable_kill(world: &mut World, killer: i32, npc_oid: i32) {
     if world.objects.get_component::<Player>(&killer).is_none() {
         return;
@@ -489,8 +409,6 @@ pub(crate) fn on_attackable_kill(world: &mut World, killer: i32, npc_oid: i32) {
     }
 }
 
-/// `FishingDailyMissionHandler.onPlayerFishing`: a landed fish counts within
-/// the level window. Java raises the event only when bait was spent.
 pub(crate) fn on_fishing(world: &mut World, oid: i32, win: bool) {
     for m in &missions_of(world, MissionHandler::Fishing) {
         if level_in(world, oid, m) && win {
@@ -499,8 +417,6 @@ pub(crate) fn on_fishing(world: &mut World, oid: i32, win: bool) {
     }
 }
 
-/// `OlympiadDailyMissionHandler.onOlympiadMatchResult`: the winner counts,
-/// and the loser unless `winOnly`.
 pub(crate) fn on_olympiad_result(world: &mut World, winner: Option<i32>, loser: Option<i32>) {
     for m in &missions_of(world, MissionHandler::Olympiad) {
         if let Some(w) = winner {
@@ -514,16 +430,12 @@ pub(crate) fn on_olympiad_result(world: &mut World, winner: Option<i32>, loser: 
     }
 }
 
-/// `CeremonyOfChaosDailyMissionHandler.onCeremonyOfChaosMatchResult`: everyone
-/// who fought.
 pub(crate) fn on_ceremony_result(world: &mut World, oid: i32) {
     for m in &missions_of(world, MissionHandler::CeremonyOfChaos) {
         count_one(world, oid, m);
     }
 }
 
-/// `QuestDailyMissionHandler.onQuestComplete`: only a quest finished as
-/// `DAILY` counts.
 pub(crate) fn on_quest_complete(
     world: &mut World,
     oid: i32,
@@ -537,9 +449,7 @@ pub(crate) fn on_quest_complete(
     }
 }
 
-/// `SiegeDailyMissionHandler.onSiegeStart`: every online member, within the
-/// level window, of each attacker and then each defender clan has the entry
-/// opened, even one already completed.
+/// The entry is opened even when already completed.
 pub(crate) fn on_siege_start(world: &mut World, castle_id: i32) {
     use data::model::siege::SiegeClanType;
     let missions = missions_of(world, MissionHandler::Siege);
@@ -575,9 +485,6 @@ pub(crate) fn on_siege_start(world: &mut World, castle_id: i32) {
     }
 }
 
-/// `JoinClanDailyMissionHandler`, on `ON_PLAYER_CLAN_JOIN` and
-/// `ON_PLAYER_CLAN_CREATE`: the first time opens the reward. A later time
-/// leaves the entry alone (F119).
 pub(crate) fn on_clan_join(world: &mut World, oid: i32) {
     for m in &missions_of(world, MissionHandler::JoinClan) {
         let mut e = entry(world, oid, m.id).unwrap_or_default();
@@ -589,8 +496,7 @@ pub(crate) fn on_clan_join(world: &mut World, oid: i32) {
     }
 }
 
-/// `loginweekend`'s window, with F118 fixed: Saturday, Sunday, or Monday
-/// before the 06:30 reset (UTC, as every server clock here).
+/// Saturday, Sunday, or Monday before the 06:30 reset (UTC).
 fn is_weekend(now_millis: i64) -> bool {
     // 0 = Sunday … 6 = Saturday; 1970-01-01 was a Thursday.
     let weekday = (now_millis.div_euclid(MILLIS_PER_DAY) + 4).rem_euclid(7);
@@ -602,9 +508,6 @@ fn is_weekend(now_millis: i64) -> bool {
     }
 }
 
-/// The `ON_PLAYER_LOGIN` handlers: `loginmonth` opens on every login and
-/// `loginweekend` on a weekend one, unless completed. Both store the entry
-/// either way, as Java does.
 pub(crate) fn on_login(world: &mut World, oid: i32) {
     let weekend = is_weekend(commons::util::now_millis());
     let missions: Vec<DailyMission> = world
@@ -630,8 +533,6 @@ pub(crate) fn on_login(world: &mut World, oid: i32) {
     }
 }
 
-/// `DailyResetManager.resetDailyMissionRewards` (Wednesday): the weekly
-/// claim count clears for every character.
 pub(crate) fn weekly_reset(world: &mut World) {
     let online: Vec<i32> = world.in_game_player_oids().collect();
     for oid in online {

@@ -1,6 +1,3 @@
-//! Moves over the geodata: when a straight line is clamped, when it asks for
-//! a route, and what a creature does while it walks one.
-
 use super::geo_vertical_tests::observe_paths;
 use super::skills_tests::fly::install_fence_region;
 use super::*;
@@ -20,8 +17,6 @@ fn dest(world: &World, oid: i32) -> (i32, i32, i32) {
     (m.dest_x, m.dest_y, m.dest_z)
 }
 
-/// A world with the fence at x 160..176 across the row y 16008, and the route
-/// searches asked for in it.
 fn fenced_world() -> (World, std::sync::mpsc::Receiver<PathRequest>) {
     let (mut world, ..) = test_world();
     install_fence_region(&mut world);
@@ -29,9 +24,6 @@ fn fenced_world() -> (World, std::sync::mpsc::Receiver<PathRequest>) {
     (world, paths)
 }
 
-/// [`PLAYER`] at (8, 16008) sent to pick up an item at x 400, behind the
-/// fence at x 160..176: the line is cut, so the chase asks for one route.
-/// Returns the item, the request and the channel of the later ones.
 fn pick_up_behind_the_fence(
     world: &mut World,
 ) -> (i32, PathRequest, std::sync::mpsc::Receiver<PathRequest>) {
@@ -44,7 +36,6 @@ fn pick_up_behind_the_fence(
     (item, sent.remove(0), paths)
 }
 
-/// The path worker's answer to [`PLAYER`]'s search in flight.
 fn answer_path(world: &mut World, to: (i32, i32, i32), path: Option<Vec<(i32, i32, i32)>>) {
     let seq = world.comp::<PathWait>(PLAYER).seq;
     handle_path_result(
@@ -59,13 +50,10 @@ fn answer_path(world: &mut World, to: (i32, i32, i32), path: Option<Vec<(i32, i3
     );
 }
 
-/// The way round the fence, ending at the requested point.
 fn route_to(to: (i32, i32, i32)) -> Vec<(i32, i32, i32)> {
     vec![(8, 16200, 0), (390, 16200, 0), to]
 }
 
-/// [`MOB`], sent past the fence, goes straight through its line: no clamp and
-/// no search.
 #[track_caller]
 fn assert_walks_straight(world: &mut World, paths: &std::sync::mpsc::Receiver<PathRequest>) {
     ai::move_npc_to(world, MOB, 400, 16008, 0);
@@ -73,10 +61,6 @@ fn assert_walks_straight(world: &mut World, paths: &std::sync::mpsc::Receiver<Pa
     assert!(requests(paths).is_empty());
 }
 
-/// `disregardingGeodata = region == null || !region.areNeighborsActive()`:
-/// with no player near, a mob walks straight through the fence's line
-/// without a clamp or a search; with one near, the clamp cuts the walk and
-/// it asks for a path.
 #[test]
 fn an_npc_in_an_inactive_region_moves_off_the_geodata() {
     let (mut world, paths) = fenced_world();
@@ -92,8 +76,6 @@ fn an_npc_in_an_inactive_region_moves_off_the_geodata() {
     assert_eq!(requests(&paths).len(), 1);
 }
 
-/// `PATHFINDING > 0 && !(this instanceof FriendlyNpc)`: a `FriendlyNpc`
-/// skips the clamp and the search.
 #[test]
 fn a_friendly_npc_moves_off_the_geodata() {
     let (mut world, paths) = fenced_world();
@@ -103,8 +85,6 @@ fn a_friendly_npc_moves_off_the_geodata() {
     assert_walks_straight(&mut world, &paths);
 }
 
-/// `directMove`: the player attack chase is clamped by `getValidLocation`
-/// and never searches.
 #[test]
 fn the_player_attack_chase_is_clamped() {
     let (mut world, paths) = fenced_world();
@@ -120,9 +100,6 @@ fn the_player_attack_chase_is_clamped() {
     assert!(!world.objects.has_component::<PathWait>(&PLAYER));
 }
 
-/// A non-attack chase (here a pick-up) searches when the clamp cuts it, one
-/// request at a time; with no path it goes straight up to the fence and
-/// announces `MoveToPawn` with its offset.
 #[test]
 fn a_pick_up_chase_searches_and_goes_straight_without_a_path() {
     let (mut world, ..) = test_world();
@@ -146,11 +123,6 @@ fn a_pick_up_chase_searches_and_goes_straight_without_a_path() {
     assert_eq!(i32_at(&pawn, 9), 36);
 }
 
-/// A chase that gets a route walks it on `MoveToLocation` and zeroes
-/// `_clientMovingToPawnOffset`. It does not re-aim on the per-tick think once
-/// the 2 s window is over: no `ActionFailed` for the route's own cell. The
-/// 2 s `ARRIVED_REVALIDATE` is a think moment, and that re-aim answers
-/// `ActionFailed` as Java's does.
 #[test]
 fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
     let (mut world, ..) = test_world();
@@ -163,7 +135,6 @@ fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
     assert_eq!(world.comp::<MoveToPawnState>(PLAYER).offset, 0);
     drain(&mut rx);
 
-    // Past `_moveToPawnTimeout + 10`: the port's think would re-aim now.
     world.tick += 25;
     combat::player_combat_tick(&mut world);
     assert_eq!(
@@ -182,9 +153,6 @@ fn a_routed_pick_up_chase_re_aims_only_on_the_revalidate() {
     );
 }
 
-/// A pick-up chase walking its own geodata route: a player who comes within
-/// reach mid-route (here, put there) walks on. Java's think only looks at
-/// the 2 s revalidate and the route's end.
 #[test]
 fn a_routed_pick_up_chase_does_not_stop_in_reach_mid_route() {
     let (mut world, ..) = test_world();
@@ -193,7 +161,6 @@ fn a_routed_pick_up_chase_does_not_stop_in_reach_mid_route() {
     answer_path(&mut world, sent.to, Some(route_to(sent.to)));
     assert!(world.objects.has_component::<Movement>(&PLAYER));
 
-    // Mid-route, inside the 36 pick-up reach of the item.
     world.position_mut(PLAYER).x = 390;
     world.position_mut(PLAYER).y = 16_020;
     combat::player_combat_tick(&mut world);
@@ -205,8 +172,6 @@ fn a_routed_pick_up_chase_does_not_stop_in_reach_mid_route() {
     assert!(world.objects.has_component::<Movement>(&PLAYER), "walks on");
 }
 
-/// `moveTo` keeps the AI's target: a mob walking in the ATTACK intention
-/// announces `MoveToPawn` toward it at offset 0, and still holds it.
 #[test]
 fn a_move_to_in_attack_announces_move_to_pawn_at_offset_zero() {
     let (mut world, ..) = test_world();
@@ -228,8 +193,6 @@ fn a_move_to_in_attack_announces_move_to_pawn_at_offset_zero() {
     assert_eq!((ai.target, ai.pawn_offset), (PLAYER, 0));
 }
 
-/// `ARRIVED_REVALIDATE` is armed for every leg over 3 s, 2 s in: a player
-/// click and an NPC walk alike; a short leg arms none.
 #[test]
 fn every_long_leg_arms_the_revalidate() {
     let (mut world, ..) = test_world();
@@ -243,15 +206,12 @@ fn every_long_leg_arms_the_revalidate() {
             .contains(&(70, ScheduledTask::ArrivedRevalidate { object_id: oid }))
     };
 
-    // 100 units at walk speed 60 is under 3 s.
     ai::move_npc_to(&mut world, MOB, 100, 500, 0);
     assert!(!armed(&world, MOB));
     world.objects.remove_component::<Movement>(&MOB);
-    // 320 units at 60 is over 3 s.
     ai::move_npc_to(&mut world, MOB, 320, 500, 0);
     assert!(armed(&world, MOB));
 
-    // 500 units at 100 is 5 s.
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
     assert!(armed(&world, PLAYER));
 }
@@ -283,9 +243,6 @@ fn routed_mob(world: &mut World) {
     );
 }
 
-/// `isOnGeodataPath`: a re-path onto the cell the route already heads for is
-/// refused and the route walks on; another cell leaves the route for the new
-/// move.
 #[test]
 fn an_npc_on_a_route_ignores_a_re_path_to_the_same_cell() {
     let (mut world, ..) = test_world();
@@ -304,10 +261,6 @@ fn an_npc_on_a_route_ignores_a_re_path_to_the_same_cell() {
     assert!(m.geo_path.is_none());
 }
 
-/// `moveToLocation`'s first gate, "If no distance to go through, the movement
-/// is canceled": `distance < 1` → `notifyAction(ARRIVED)` with no leg, off the
-/// geodata too. `MOVE_TO` becomes ACTIVE; so does ATTACK, whose arrival think
-/// finds nobody to hate.
 #[test]
 fn an_npc_move_under_one_unit_arrives_at_once() {
     let (mut world, ..) = test_world();

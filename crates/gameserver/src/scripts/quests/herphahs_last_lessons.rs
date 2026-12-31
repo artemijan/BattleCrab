@@ -1,13 +1,3 @@
-//! Herphah's last three lessons (10563–10565) — port of
-//! `Q10563_ControlOfPower`, `Q10564_ProveProgress` and
-//! `Q10565_NothingIsImpossible` in `dist/game/data/scripts/quests/`: the
-//! fourth, fifth and sixth amity level with the Adventure Guild.
-//!
-//! F176 on the start buttons. F223: the menu's rows worked at any step, the
-//! reward among them and without the amity; 10565 told who had not done 10564
-//! that it was over, for which another page was there; and Penny spoke
-//! Herphah's first page.
-
 use crate::game_loop::quests::tables::QUEST_ACCEPT;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10560_way_of_wandering_knight::{HERPHAH, PA_ART_OF_SEDUCTION, PENNY};
@@ -29,10 +19,8 @@ pub struct HerphahsLesson {
     id: i32,
     name: &'static str,
     html_dir: &'static str,
-    /// The lesson before, and the page for who has not had it.
     after: &'static str,
     not_yet: &'static str,
-    /// The page for who is done, where there is one.
     done: Option<&'static str>,
     amity: i32,
     exp_sp: (i64, i64),

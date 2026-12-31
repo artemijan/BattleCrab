@@ -1,9 +1,5 @@
 import { useTheme } from "../lib/theme";
 
-/**
- * Sun/moon toggle. The two icons cross-fade and rotate rather than swapping,
- * which reads as one control changing state instead of two different buttons.
- */
 export function ThemeToggle() {
   const { theme, toggle } = useTheme();
   const isDark = theme === "dark";

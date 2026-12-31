@@ -1,22 +1,7 @@
-//! The eight Awakening Masters of the Reliquary of the Giants — port of
-//! `dist/game/data/scripts/ai/areas/TalkingIsland/AwakeningMaster/`.
-//!
-//! A fourth-class player above level 84 who carries the Scroll of Afterlife
-//! from Seize Your Destiny ([`crate::scripts::quests::q10338_seize_your_destiny`]) asks the
-//! master of their category to awaken them; the master answers with the
-//! client's awakening dialog (`ExChangeToAwakenedClass`). Accepting it
-//! (`RequestChangeToAwakenedClass`) fires `ON_PLAYER_CHANGE_TO_AWAKENED_CLASS`,
-//! where the class changes, the old class skills go and the race skills come.
-//!
-//! An Ertheia on her round of the eight masters
-//! ([`crate::scripts::quests::q10472_winds_of_fate_encroaching_shadows`]) gets each one's power
-//! in turn; any other gets `ertheia.html`.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 use data::model::class_names;
 use network::server_packets::sm_ids;
 
-// NPCs
 const SIGEL_MASTER: i32 = 33397;
 const TYRR_MASTER: i32 = 33398;
 const OTHELL_MASTER: i32 = 33399;
@@ -36,11 +21,9 @@ const MASTERS: [i32; 8] = [
     AEORE_MASTER,
 ];
 
-// Items
 const SCROLL_OF_AFTERLIFE: i32 = 17600;
 const CHAOS_POMANDER: i32 = 37374;
 const CHAOS_POMANDER_DUAL_CLASS: i32 = 37375;
-/// `AWAKE_POWER`, in `CategoryType` order (Java's `EnumMap`).
 const AWAKE_POWER: [(&str, i32); 8] = [
     ("SIXTH_SIGEL_GROUP", 32264),
     ("SIXTH_TIR_GROUP", 32265),
@@ -52,17 +35,13 @@ const AWAKE_POWER: [(&str, i32); 8] = [
     ("SIXTH_EOLH_GROUP", 32271),
 ];
 
-// Misc
 const FEMALE_SOUL_HOUND: i32 = 133;
 const FEOH_SOUL_HOUND: i32 = 170;
-/// `ExShowUsm.AWAKENING_END`.
 const AWAKENING_END: i32 = 10;
 const AWAKENING_END_EVENT: &str = "AWAKENING_END";
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 
-/// `onFirstTalk`'s Ertheia branch: the order of the masters from cond 8 on,
-/// and the power each lends.
+/// (master, power it lends), in the order visited from cond 8 on.
 const ERTHEIA_ROUND: [(i32, i32); 8] = [
     (WYNN_MASTER, 16390),
     (FEOH_MASTER, 16391),
@@ -76,7 +55,6 @@ const ERTHEIA_ROUND: [(i32, i32); 8] = [
 
 pub struct AwakeningMaster;
 
-/// The category a master awakens.
 fn master_category(npc_id: i32) -> Option<&'static str> {
     Some(match npc_id {
         SIGEL_MASTER => "TANKER_CATEGORY",
@@ -91,8 +69,8 @@ fn master_category(npc_id: i32) -> Option<&'static str> {
     })
 }
 
-/// The awakened class: Feoh Soul Hound for a Female Soul Hound (Java's fix,
-/// her class has no next class), else the last of `getNextClasses()`.
+/// A female Soul Hound has no next class and becomes Feoh Soul Hound; others
+/// take their last next class.
 fn awakened_class(ctx: &QuestCtx) -> Option<i32> {
     let class_id = ctx.player_class_id();
     if class_id == FEMALE_SOUL_HOUND {
@@ -108,7 +86,6 @@ fn awakened_class(ctx: &QuestCtx) -> Option<i32> {
 
 impl QuestScript for AwakeningMaster {
     fn id(&self) -> i32 {
-        // A `Script`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -142,7 +119,7 @@ impl QuestScript for AwakeningMaster {
         if !ctx.world.cfg.character.awakening_enabled {
             return Some("awakening_closed.htm".to_string());
         }
-        // Not in Java: a retired class changes at Raina first.
+        // A retired class must be changed at Raina first.
         if class_names::is_retired_support(ctx.player_class_id()) {
             return Some("retired_class.htm".to_string());
         }
@@ -184,8 +161,7 @@ impl QuestScript for AwakeningMaster {
         Some(format!("{}.html", ctx.npc_id))
     }
 
-    /// `onPlayerChangeToAwakenedClass`. An ordinary subclass cannot awaken;
-    /// the dual class can.
+    /// An ordinary subclass cannot awaken; the dual class can.
     fn on_change_to_awakened_class(&self, ctx: &mut QuestCtx) {
         if !ctx.world.cfg.character.awakening_enabled
             || (ctx.is_subclass_active() && !ctx.is_dual_class_active())
@@ -217,13 +193,9 @@ impl QuestScript for AwakeningMaster {
         {
             return;
         }
-        // Java's `newClassId` stays -1 for a class with no next class, and
-        // `setPlayerClass(-1)` throws on the missing template.
         let Some(class_id) = awakened_class(ctx) else {
             return;
         };
-        // `setPlayerClass` sends the class-transfer message; Java sends it a
-        // second time right here, a doubled line the port leaves out.
         ctx.set_class_id(class_id);
         ctx.broadcast_social_action(20);
         if let Some(&(_, item)) = AWAKE_POWER

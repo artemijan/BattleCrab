@@ -1,23 +1,3 @@
-//! A Game of Cards (662) — `quests/Q00662_AGameOfCards`. Klump (30845) runs a
-//! five-card gambling game: hunt the high-level undead/orc fields for **Red Gems**
-//! (chips), stake 50 to draw a hand, flip the cards one by one, and score any
-//! pairs for **Ziggo's Gemstones** and crafting materials.
-//!
-//! Faithful port of the Java's packed-integer state machine: the four hidden
-//! cards live in the `v1` variable (`i4·10⁶ + i3·10⁴ + i2·10² + i1`) and the
-//! fifth card + the reveal bitmask live in `ExMemoState` (`i9·100 + i5`, where
-//! `i9`'s low 5 bits mark which cards are face-up). The pair-scoring and the
-//! card-cell HTML templating are translated verbatim. (Java packs the four
-//! cards into the quest's cond and the fifth into `ex`; the port keeps them in
-//! variables so the quest log's cond stays a real step.)
-//!
-//! F71: Java's Klump answers a just-accepted player (cond 1, no hand) with the
-//! no-quest page, and after a game (cond 0) always with `30845-04.html`,
-//! "you haven't collected 50 Red Gems", even holding 50; the play button is
-//! only on `30845-05.html`, reached through the rules pages' `return`. Here
-//! talking without a hand in play answers as `return` does: `30845-04` or
-//! `30845-05` by gem count.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
@@ -27,43 +7,42 @@ const ZIGGOS_GEMSTONE: i32 = 8868;
 const MIN_LEVEL: i32 = 61;
 const REQUIRED_CHIP_COUNT: i64 = 50;
 
-/// Chip-drop mobs: `(npc_id, value)`. Java gates the drop on
-/// `value < getRandom(1000)`, so a *higher* value drops *more* rarely.
+/// (`npc_id`, value): the drop needs value < random(1000), so a higher value
+/// drops more rarely.
 const MONSTERS: [(i32, i32); 31] = [
-    (20672, 357), // Trives
-    (20673, 357), // Falibati
-    (20674, 583), // Doom Knight
-    (20955, 358), // Ghostly Warrior
-    (20958, 283), // Death Agent
-    (20959, 455), // Dark Guard
-    (20961, 365), // Bloody Knight
-    (20962, 348), // Bloody Priest
-    (20965, 457), // Chimera Piece
-    (20968, 418), // Forgotten Face
-    (20972, 350), // Shaman of Ancient Times
-    (20973, 453), // Forgotten Ancient People
-    (21002, 315), // Doom Scout
-    (21004, 320), // Dismal Pole
-    (21006, 335), // Doom Servant
-    (21008, 462), // Doom Archer
-    (21010, 397), // Doom Warrior
-    (21278, 483), // Antelope
+    (20672, 357),
+    (20673, 357),
+    (20674, 583),
+    (20955, 358),
+    (20958, 283),
+    (20959, 455),
+    (20961, 365),
+    (20962, 348),
+    (20965, 457),
+    (20968, 418),
+    (20972, 350),
+    (20973, 453),
+    (21002, 315),
+    (21004, 320),
+    (21006, 335),
+    (21008, 462),
+    (21010, 397),
+    (21278, 483),
     (21279, 483),
     (21280, 483),
-    (21286, 515), // Buffalo
+    (21286, 515),
     (21287, 515),
     (21288, 515),
-    (21508, 493), // Splinter Stakato
-    (21510, 527), // Splinter Stakato Soldier
-    (21513, 562), // Needle Stakato
-    (21515, 598), // Needle Stakato Soldier
-    (21520, 458), // Eye of Splendor
-    (21526, 552), // Wisdom of Splendor
-    (21530, 488), // Victory of Splendor
-    (21535, 573), // Signet of Splendor
+    (21508, 493),
+    (21510, 527),
+    (21513, 562),
+    (21515, 598),
+    (21520, 458),
+    (21526, 552),
+    (21530, 488),
+    (21535, 573),
 ];
 
-/// Java `strip suit`: fold a 1–70 draw down to a card value 1–14.
 fn strip_suit(mut v: i32) -> i32 {
     if v >= 57 {
         v -= 56;
@@ -77,7 +56,6 @@ fn strip_suit(mut v: i32) -> i32 {
     v
 }
 
-/// Java `setHtml`: a card value's display glyph.
 fn card_glyph(v: i32) -> &'static str {
     match v {
         1 => "!",
@@ -98,9 +76,8 @@ fn card_glyph(v: i32) -> &'static str {
     }
 }
 
-/// Java's `i6` for a hand: each card in turn is compared with those after it,
-/// and one that has matched (Java's `i8`) is out from then on. The first group of
-/// equal cards counts in tens and the second in ones.
+/// Encodes the matches in two digits: the first group of equal cards counts in
+/// tens, the second in ones; a matched card is not compared again.
 fn count_matches(hand: [i32; 5]) -> i32 {
     if !hand.iter().all(|card| (1..=14).contains(card)) {
         return 0;
@@ -137,7 +114,7 @@ impl Q00662AGameOfCards {
         ctx.quest_items_count(RED_GEM)
     }
 
-    /// The five cards + reveal mask from the packed vars: `(i1..i5, i9)`.
+    /// Returns (card 1, card 2, card 3, card 4, card 5, face-up bit mask).
     fn hand(ctx: &QuestCtx) -> (i32, i32, i32, i32, i32, i32) {
         let v1 = ctx.get_int("v1");
         let ex = ctx.get_int("ExMemoState");
@@ -150,9 +127,7 @@ impl Q00662AGameOfCards {
         (i1, i2, i3, i4, i5, i9)
     }
 
-    /// Java's per-cell `FontColor`/`Cell` templating: a face-down card is a
-    /// yellow `?`, a face-up one its glyph in red. `i9`'s bit `2^(n-1)` marks
-    /// card `n` face-up.
+    /// Bit n-1 of i9 marks card n as face-up.
     fn render_cards(base: String, cards: [i32; 5], i9: i32) -> String {
         let mut html = base;
         for (idx, &card) in cards.iter().enumerate() {
@@ -170,11 +145,10 @@ impl Q00662AGameOfCards {
         html
     }
 
-    /// Deal five distinct raw cards, fold to values, and pack the state.
     fn deal(ctx: &mut QuestCtx) {
         let (mut r1, mut r2, mut r3, mut r4, mut r5) = (0, 0, 0, 0, 0);
-        // Re-draw until all five raw values differ (folded values may collide —
-        // that is how pairs form).
+        // The five raw values must differ; the folded values may collide, which
+        // is how pairs form.
         while r1 == r2
             || r1 == r3
             || r1 == r4
@@ -207,10 +181,9 @@ impl Q00662AGameOfCards {
         ctx.take_items(RED_GEM, REQUIRED_CHIP_COUNT);
     }
 
-    /// Score a fully-revealed hand and pay out. Java's `i6` encodes the hand:
-    /// two decimal digits count the two largest match-groups (so 40 = four of a
-    /// kind, 30 = trips, 21/12 = two pair, 20 = ..., 10 = one pair, 0 = high card).
-    /// Returns the result html filename.
+    /// The hand code is two digits, the sizes of the two largest match groups:
+    /// 40 four of a kind, 30 three, 21 or 12 two pairs, 10 one pair, 0 none.
+    /// Returns the result page.
     fn score(ctx: &mut QuestCtx, hand: [i32; 5]) -> &'static str {
         let i6 = count_matches(hand);
         ctx.set_var("ExMemoState", "0");
@@ -267,7 +240,6 @@ impl QuestScript for Q00662AGameOfCards {
         &[KLUMP]
     }
     fn kill_npcs(&self) -> &[i32] {
-        // Materialised once; the drop table is looked up per-mob below.
         &MOB_IDS
     }
 
@@ -286,8 +258,6 @@ impl QuestScript for Q00662AGameOfCards {
         if ctx.is_completed() {
             return Some(ctx.already_completed_html());
         }
-        // A game in progress (ExMemoState set) resumes its board; otherwise the
-        // chip-count prompt.
         if ctx.get_int("ExMemoState") != 0 {
             let (i1, i2, i3, i4, i5, i9) = Self::hand(ctx);
             let html = ctx.get_htm("30845-11a.html");
@@ -340,7 +310,6 @@ impl QuestScript for Q00662AGameOfCards {
             }
             "turncard1" | "turncard2" | "turncard3" | "turncard4" | "turncard5" => {
                 let (i1, i2, i3, i4, i5, mut i9) = Self::hand(ctx);
-                // Flip this card's bit if it is still face-down.
                 let n: i32 = event["turncard".len()..].parse().unwrap_or(1);
                 let bit = 1 << (n - 1);
                 if (i9 % (bit * 2)) < bit {
@@ -352,7 +321,6 @@ impl QuestScript for Q00662AGameOfCards {
                 let result = if (i9 % 32) < 31 {
                     Some(ctx.get_htm("30845-12.html"))
                 } else {
-                    // All five up: score, pay out, and show the result.
                     let file = Self::score(ctx, [i1, i2, i3, i4, i5]);
                     Some(ctx.get_htm(file))
                 };
@@ -374,8 +342,8 @@ impl QuestScript for Q00662AGameOfCards {
         let Some(&(_, value)) = MONSTERS.iter().find(|(id, _)| *id == ctx.npc_id) else {
             return;
         };
-        // The killer twice, then every party member with a quest state (the
-        // killer again among them).
+        // The killer is in the draw twice on purpose, and again among the party
+        // members.
         let killer = ctx.player;
         let mut candidates = vec![killer, killer];
         candidates.extend(ctx.party_members().into_iter().filter(|&m| {
@@ -399,7 +367,6 @@ impl QuestScript for Q00662AGameOfCards {
     }
 }
 
-/// The chip-drop mob ids (`addKillId`), materialised for the registry.
 static MOB_IDS: [i32; 31] = [
     20672, 20673, 20674, 20955, 20958, 20959, 20961, 20962, 20965, 20968, 20972, 20973, 21002,
     21004, 21006, 21008, 21010, 21278, 21279, 21280, 21286, 21287, 21288, 21508, 21510, 21513,

@@ -1,6 +1,3 @@
-//! Port of `data/xml/ClassListData` — `data/stats/players/classList.xml`, the
-//! display name of each class (`ClassInfo.getClassName`).
-
 use crate::xml;
 use crate::xml::XmlTable;
 use rustc_hash::FxHashMap;
@@ -41,7 +38,6 @@ impl ClassListData {
         Self::read(root)
     }
 
-    /// `ClassListData.getClass(id).getClassName()`.
     pub fn class_name(&self, class_id: i32) -> Option<&str> {
         self.names.get(&class_id).map(String::as_str)
     }

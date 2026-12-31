@@ -1,14 +1,3 @@
-//! Pailaka under the castles (instances 80–88) and the fortresses (89–109) —
-//! port of `dist/game/data/scripts/instances/PailakaRuneCastle/`: the clan
-//! that holds the place, in a party of two to seven, frees four seduced
-//! victims from three waves of monsters, once a day for each place; it is the
-//! second step of quests 727 (castles) and 726 (independent fortresses).
-//!
-//! F245: the waves hung on whoever had led the party in, and stopped when that
-//! player left or went offline. A wave that came before the last was beaten
-//! counted as one won, so the third could be skipped or paid for unfought. The
-//! castle's day was forgotten with every restart.
-
 use commons::number::ToNumber;
 use std::sync::LazyLock;
 
@@ -22,7 +11,7 @@ const TEMPLATES: [i32; 30] = [
     103, 104, 105, 106, 107, 108, 109,
 ];
 const FIRST_FORT_TEMPLATE: i32 = 89;
-/// Gludio's first, in castle order.
+/// In castle order, Gludio first.
 const WARDENS: [i32; 9] = [
     36403, 36404, 36405, 36406, 36407, 36408, 36409, 36410, 36411,
 ];
@@ -33,7 +22,6 @@ const FORT_QUEST: &str = "Q00726_LightWithinTheDarkness";
 static ALL_WARDENS: LazyLock<Vec<i32>> =
     LazyLock::new(|| [&WARDENS[..], &fortress_dungeon::WARDENS[..]].concat());
 
-/// Each wave's group and its banner.
 const WAVES: [(&str, i32); 3] = [
     ("monsters_first_wave", 8_888_017),
     ("monsters_second_wave", 8_888_018),
@@ -41,13 +29,11 @@ const WAVES: [(&str, i32); 3] = [
 ];
 const TOP_CENTER: i32 = 2;
 
-// The instance's timers; its id follows the name.
 const NEXT_WAVE: &str = "SPAWN_NEXT_WAVE";
 const DEFEATED_CHECK: &str = "WAVE_DEFEATED_CHECK";
 const FORCE_NEXT: &str = "FORCE_NEXT_WAVE";
 
 const DAY_MS: i64 = 24 * 3_600_000;
-/// `Instance.finishInstance()`: the configured time to leave.
 const FINISH_MIN: i32 = 5;
 
 pub struct PailakaRuneCastle;
@@ -64,7 +50,7 @@ fn disarm(ctx: &mut QuestCtx, timer: &str, world: i32) {
     ctx.cancel_timer(&format!("{timer} {world}"), 0, 0);
 }
 
-/// The instance's status is the number of waves that are over.
+/// The instance status is the number of waves that are over.
 fn spawn_wave(ctx: &mut QuestCtx, world: i32) {
     let wave = ctx.instance_status(world).to_usize();
     let Some(&(group, banner)) = WAVES.get(wave) else {
@@ -128,7 +114,7 @@ fn check_defeated(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for PailakaRuneCastle {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
+        // -1: an instance script, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -212,7 +198,6 @@ impl QuestScript for PailakaRuneCastle {
         match timer {
             NEXT_WAVE => spawn_wave(ctx, world),
             DEFEATED_CHECK => check_defeated(ctx, world),
-            // The wave was not beaten in eight minutes: the next comes too.
             FORCE_NEXT => {
                 disarm(ctx, DEFEATED_CHECK, world);
                 let over = ctx.instance_status(world) + 1;

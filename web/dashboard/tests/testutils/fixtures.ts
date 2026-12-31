@@ -1,7 +1,5 @@
-/** Made-up accounts, characters and connections. */
 import type { Account, Character, ConnectedClient } from "../../src/lib/api";
 
-/** The servers' clock in every fixture. */
 export const NOW = 1_759_000_000_000;
 
 export const ALICE: Account = { email: "alice@example.com", isVerified: true, isAdmin: false };
@@ -23,7 +21,6 @@ export function character(over: Partial<Character> = {}): Character {
   };
 }
 
-/** In the game for ten minutes, last heard from three seconds ago. */
 export function client(over: Partial<ConnectedClient> & { id: number }): ConnectedClient {
   return {
     service: "game_server",

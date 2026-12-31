@@ -1,18 +1,10 @@
-//! Letters from the Queen: Wall of Argos (10795) — port of
-//! `dist/game/data/scripts/quests/Q10795_LettersFromTheQueenWallOfAgros/`,
-//! the Ertheia `LetterQuest` at 70–75: Navari's letter sends the player to
-//! High Priest Gregory in Goddard, who sends them on to the Hermit at the
-//! Wall of Argos.
-
 use crate::scripts::letters_from_the_queen::{Answers, QueenLetter};
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10795_LettersFromTheQueenWallOfAgros";
 
-// NPCs
 const GREGORY: i32 = 31279;
 const HERMIT: i32 = 31616;
-// Items
 const SOE_GODDARD: i32 = 39584;
 const SOE_WALL_OF_ARGOS: i32 = 39585;
 

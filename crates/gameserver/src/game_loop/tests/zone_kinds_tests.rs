@@ -1,11 +1,3 @@
-//! The four zone kinds row 10 of the measured-gaps audit restored.
-//!
-//! `kind_from_type` returned `None` for each, and the loader's comment said
-//! plainly what that meant — "`None` for kinds not ported yet, so mixed files
-//! can be read without pulling in unported behaviour". The zones were dropped
-//! at load, so every rule keyed on them was unenforced with nothing to show
-//! for it: no log line, no marker, no failing test.
-
 use super::*;
 
 use data::model::Player;
@@ -18,16 +10,9 @@ fn zone_at_origin(world: &mut World, kind: ZoneKind) {
     insert_zone(world, kind, -1000, 1000, -1000, 1000);
 }
 
-// ---------------------------------------------------------------------------
-// MotherTreeZone — the regen bonus
-// ---------------------------------------------------------------------------
-
-/// Round 8: `RegenHPFinalizer` adds the mother tree's bonus *before* the
-/// movement, `levelMod` and CON factors (`baseValue += motherTreeBonus` comes
-/// ahead of `baseValue *= getLevelMod() × CON bonus`), so its +2 reaches the
-/// rate as `2 × moveFactor × (level + 89) / 100 × CON bonus` — the port added a
-/// bare 2 after them. The test world's stat bonus is 1, so with the player
-/// standing still the step is `2 × 1.1 × (level + 89) / 100`.
+/// The mother tree bonus is added before the movement, level and CON factors:
+/// with the CON bonus 1 and the player still, the step is `2 * 1.1 * (level +
+/// 89) / 100`.
 #[test]
 fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
     use crate::game_loop::stats::regen::{hp_regen_rate, move_type_of, movement_regen_multiplier};
@@ -54,11 +39,6 @@ fn the_mother_tree_bonus_is_scaled_like_the_rest_of_the_regen() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// NoStoreZone
-// ---------------------------------------------------------------------------
-
-/// 18 zones forbid a shop. Before this the player simply opened one.
 #[test]
 fn a_no_store_zone_refuses_a_private_store() {
     let (mut world, ..) = test_world();
@@ -75,7 +55,6 @@ fn a_no_store_zone_refuses_a_private_store() {
         !crate::game_loop::commerce::private_store::can_open_private_store(&world, CID, PLAYER),
         "and is refused inside a NoStoreZone"
     );
-    // The store action answers with Java's own message and an ActionFailed.
     crate::game_loop::commerce::private_store::handle_store_action(&mut world, CID, 1);
     let out = drain(&mut rx);
     assert!(has_sm(
@@ -86,13 +65,6 @@ fn a_no_store_zone_refuses_a_private_store() {
     assert_eq!(world.player(PLAYER).store_type, 0);
 }
 
-// ---------------------------------------------------------------------------
-// NoSummonFriendZone
-// ---------------------------------------------------------------------------
-
-/// `OpCallPcSkillCondition` — Summon Friend refuses to reach out of one of the
-/// 27 no-summon zones. The port had the jail *state* leg only, with a comment
-/// saying the zone kinds did not exist.
 #[test]
 fn a_no_summon_friend_zone_blocks_summon_friend() {
     use data::model::skill::condition::SkillCondition;
@@ -106,16 +78,6 @@ fn a_no_summon_friend_zone_blocks_summon_friend() {
     assert!(!ok(&world), "refused inside the zone");
 }
 
-// ---------------------------------------------------------------------------
-// LandingZone
-// ---------------------------------------------------------------------------
-
-/// `CanUntransformSkillCondition`'s altitude leg — the only reason
-/// `LandingZone` exists. A player in a flying form (Java's
-/// `isFlyingMounted()`, a flying *transformation*) may drop it over one of the
-/// 69 landing zones and nowhere else; anyone on foot is unaffected, and so is
-/// a wyvern rider, which is a mount and not a flying form. The zone is a
-/// *place*, not a flag on the player: stepping out of it changes the answer.
 #[test]
 fn a_flying_form_may_only_untransform_over_a_landing_zone() {
     use data::model::skill::condition::SkillCondition;
@@ -144,12 +106,6 @@ fn a_flying_form_may_only_untransform_over_a_landing_zone() {
     assert!(!ok(&world), "and refused again beside it");
 }
 
-// ---------------------------------------------------------------------------
-// NoLandingZone + DismountTask
-// ---------------------------------------------------------------------------
-
-/// A wyvern rider over a no-landing zone, with its zone already revalidated
-/// once so the entry edge has fired; returns the rider's packet receiver.
 fn wyvern_rider_in_no_landing(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     const MOUNT_WYVERN: u8 = 2;
     let rx = ingame_player(world, CID, PLAYER, 0, 0, 0);
@@ -162,8 +118,6 @@ fn wyvern_rider_in_no_landing(world: &mut World) -> UnboundedReceiver<bytes::Byt
     rx
 }
 
-/// `NoLandingZone.onEnter`: the rider is warned at once, and the
-/// `DismountTask` brings the wyvern down after the zone's 5 s delay.
 #[test]
 fn a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted() {
     let (mut world, ..) = test_world();
@@ -186,8 +140,6 @@ fn a_wyvern_rider_in_a_no_landing_zone_is_warned_then_dismounted() {
     assert!(!mounted(&world), "dismounted after 5 s");
 }
 
-/// `NoLandingZone.onExit` → `exitedNoLanding`: leaving in time cancels the
-/// dismount.
 #[test]
 fn leaving_a_no_landing_zone_cancels_the_dismount() {
     let (mut world, ..) = test_world();

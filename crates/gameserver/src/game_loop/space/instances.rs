@@ -1,8 +1,3 @@
-//! Instance lifecycle (G27) — create a private world from a template, move
-//! players in and out, and tear it down once empty. Java `InstanceManager` +
-//! `Instance` (create → spawn groups; addPlayer → enter location; on the last
-//! player leaving, the `<time empty>` grace period, then destroy).
-
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -18,13 +13,9 @@ use data::model::door::Door;
 use data::model::region::region_of;
 use network::server_packets;
 
-/// `InstanceManager.createInstance` from a template: allocate the instance and
-/// spawn its default groups into it. Returns the new instance id, or `None` if
-/// the template is unknown.
 pub(crate) fn create_from_template(world: &mut World, template_id: i32) -> Option<i32> {
     let template = world.data.instance_templates.get(template_id)?.clone();
     let instance_id = world.instances.create(template_id);
-    // `new Instance`: duration, then doors, then the default spawns.
     set_duration(world, instance_id, template.duration_min);
     spawn_instance_doors(world, instance_id, &template.doors);
     for (group_idx, group) in template.groups.iter().enumerate() {
@@ -40,11 +31,9 @@ pub(crate) fn create_from_template(world: &mut World, template_id: i32) -> Optio
     Some(instance_id)
 }
 
-/// One NPC of a template spawn line into a live instance, tagged with its line so a
-/// `respawnTime` brings it back here. A no-op once the instance is gone.
-/// A respawn passes the decayed NPC's id as `reuse`: `Spawn.respawnNpc(oldNpc)`
-/// re-initialises the same object, so it keeps its id (and its place in the
-/// instance's NPC list), and a leader takes back its surviving escort.
+/// A respawn passes the decayed NPC's id as `reuse`, so it keeps its id and
+/// place in the instance and a leader takes back its escort. No-op once the
+/// instance is gone.
 pub(crate) fn spawn_template_npc(
     world: &mut World,
     instance_id: i32,
@@ -93,12 +82,9 @@ pub(crate) fn spawn_template_npc(
     world
         .objects
         .add_components(&oid, InstanceSpawn { group_idx, npc_idx });
-    // The instance's list keeps a decayed NPC's id, so a reused one is in it.
     if !reused {
         world.instances.record_npc(instance_id, oid);
     }
-    // `spawnAnimation` → `Spawn.doSpawn(true)`: shown as summoned. Java never
-    // clears the flag, and a respawn reuses the same NPC, so it stays.
     if spawn.spawn_animation
         && let Some(npc) = world
             .objects
@@ -106,10 +92,8 @@ pub(crate) fn spawn_template_npc(
     {
         npc.show_summon_animation = true;
     }
-    // `Spawn.doSpawn` shows the NPC to whoever is already inside.
     crate::game_loop::npc::introduce_npc(world, oid);
     crate::game_loop::npc::spawn::on_spawn_announce(world, oid);
-    // `Monster.onSpawn`: a leader brings its escort, and the line's own.
     if reused {
         crate::game_loop::npc::minions::readopt_escort(world, oid);
     }
@@ -120,8 +104,6 @@ pub(crate) fn spawn_template_npc(
     Some(oid)
 }
 
-/// `Spawn.decreaseCount` for an instance spawn line: schedule the respawn
-/// back into the same instance when the line has a `respawnTime`.
 pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
     let instance_id = instance_of(world, npc_oid);
     let Some(&InstanceSpawn { group_idx, npc_idx }) =
@@ -157,10 +139,7 @@ pub(crate) fn schedule_respawn(world: &mut World, npc_oid: i32) {
     );
 }
 
-/// `Instance.setDuration`: a negative duration never ends; under a minute
-/// destroys at once; otherwise the end is set, the warning sent when it is at
-/// most five minutes off, and the clean-up armed one minute (≤ 5 min) or five
-/// minutes before the end.
+/// A negative duration never ends; under a minute destroys at once.
 pub(crate) fn set_duration(world: &mut World, instance_id: i32, minutes: i32) {
     if minutes < 0 {
         if let Some(inst) = world.instances.get_mut(instance_id) {
@@ -171,8 +150,6 @@ pub(crate) fn set_duration(world: &mut World, instance_id: i32, minutes: i32) {
     end_in(world, instance_id, minutes.to_u64() * 600);
 }
 
-/// `minutes` more than the time left: Java's
-/// `setDuration(getRemainingTime() / 60000 + minutes)`, which lost the seconds.
 pub(crate) fn add_time(world: &mut World, instance_id: i32, minutes: i32) {
     if let Some(end) = world.instances.get(instance_id).and_then(|i| i.end_tick) {
         let left = end.saturating_sub(world.tick);
@@ -201,7 +178,6 @@ fn end_in(world: &mut World, instance_id: i32, ticks: u64) {
     );
 }
 
-/// `Instance.cleanUp`.
 pub(crate) fn handle_clean_up(world: &mut World, instance_id: i32, seq: u64) {
     let Some(end) = world
         .instances
@@ -226,7 +202,6 @@ pub(crate) fn handle_clean_up(world: &mut World, instance_id: i32, seq: u64) {
     }
 }
 
-/// The destroy `cleanUp` armed, unless a later `setDuration` replaced it.
 pub(crate) fn handle_timed_destroy(world: &mut World, instance_id: i32, seq: u64) {
     if world
         .instances
@@ -237,7 +212,6 @@ pub(crate) fn handle_timed_destroy(world: &mut World, instance_id: i32, seq: u64
     }
 }
 
-/// `Instance.sendWorldDestroyMessage`: SM 2107, only at five minutes or less.
 fn send_world_destroy_message(world: &World, instance_id: i32, minutes: i32) {
     if minutes > 5 {
         return;
@@ -249,7 +223,6 @@ fn send_world_destroy_message(world: &World, instance_id: i32, minutes: i32) {
     broadcast_to_instance(world, instance_id, &packet);
 }
 
-/// `Template.getReenterType()` of a live instance.
 fn reenter_type(world: &World, instance_id: i32) -> ReenterType {
     world
         .instances
@@ -258,8 +231,6 @@ fn reenter_type(world: &World, instance_id: i32) -> ReenterType {
         .map_or(ReenterType::None, |t| t.reenter_type)
 }
 
-/// `Instance.finishInstance(delay)`: the `ON_FINISH` re-entry penalty, then
-/// the new duration.
 pub(crate) fn finish_instance(world: &mut World, instance_id: i32, delay_min: i32) {
     if reenter_type(world, instance_id) == ReenterType::OnFinish {
         set_finish_reenter_time(world, instance_id);
@@ -267,10 +238,7 @@ pub(crate) fn finish_instance(world: &mut World, instance_id: i32, delay_min: i3
     set_duration(world, instance_id, delay_min);
 }
 
-/// The `ON_FINISH` penalty, given once per instance. Java gives it in
-/// `finishInstance` and again in `destroy`: the second call computes a new
-/// end time over the first in memory, which the `INSERT IGNORE` row does not
-/// follow, and tells every player twice. Fixed here: the first call stands.
+/// Given once per instance: the first call stands.
 fn set_finish_reenter_time(world: &mut World, instance_id: i32) {
     let Some(inst) = world.instances.get_mut(instance_id) else {
         return;
@@ -282,10 +250,6 @@ fn set_finish_reenter_time(world: &mut World, instance_id: i32) {
     set_reenter_time(world, instance_id);
 }
 
-/// Spawn this instance's private door copies from the template's doorlist (Java
-/// the instance clones its own door instances). Each copy carries its own
-/// [`InstanceDoorOpen`] state — starting at the door template's default — so
-/// concurrent instances toggle independently of the shared collision grid.
 fn spawn_instance_doors(
     world: &mut World,
     instance_id: i32,
@@ -296,11 +260,6 @@ fn spawn_instance_doors(
         let Some(t) = world.data.door_data.get(door_id) else {
             continue;
         };
-        // The instance node's `<openStatus>` merges over the door template's.
-        // J, fixed: Java's `DoorData.parseDoor` also writes `baseHpMax = 1`
-        // into every instance `<doorlist>` node, and the merge puts it over
-        // the template's HP, so each instance door has 1 HP; a guard meant
-        // for templates with no HP at all. The copy keeps the template's HP.
         let default_open = door.open_by_default.unwrap_or(t.open_by_default);
         let (x, y, z, hp) = (t.x, t.y, t.z, t.hp_max);
         let object_id = world.next_npc_object_id;
@@ -335,21 +294,15 @@ fn spawn_instance_doors(
     }
 }
 
-/// `Instance.getDoor(doorId)`: the instance's own copy of the door.
 pub(crate) fn find_door(world: &World, instance_id: i32, door_id: i32) -> Option<i32> {
     let mut doors = world.instances.get(instance_id)?.doors.iter().copied();
     doors.find(|&oid| crate::game_loop::npc::doors::has_door_id(world, oid, door_id))
 }
 
-/// Open or close one of an instance's private doors (Java
-/// `Instance.openCloseDoor`): flip the copy's own state and broadcast the new
-/// look to the instance's players.
 pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32, open: bool) {
     let Some(door_object) = find_door(world, instance_id, door_id) else {
         return;
     };
-    // Java opens only a closed door and closes only an open one: a door
-    // already so is left alone, with no status sent (round 15).
     match world
         .objects
         .get_component_mut::<InstanceDoorOpen>(&door_object)
@@ -359,15 +312,9 @@ pub(crate) fn open_close_door(world: &mut World, instance_id: i32, door_id: i32,
         None => {}
     }
     world.geo.doors.set_open_in(instance_id, door_id, open);
-    // The copy carries its `InstanceId`, so the shared broadcast scopes it to
-    // the instance's players.
     crate::game_loop::npc::doors::broadcast_status(world, door_object);
 }
 
-/// Spawn a named (non-`spawnByDefault`) group into a live instance and return
-/// the spawned NPC object ids (Java `Instance.spawnGroup`). Each NPC is tagged
-/// into the instance and recorded for teardown. Group names match with case
-/// ignored, as `SpawnTemplate.getGroupsByName` does (round 15).
 pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str) -> Vec<i32> {
     let Some(template_id) = world.instances.get(instance_id).map(|i| i.template_id) else {
         return Vec::new();
@@ -385,13 +332,9 @@ pub(crate) fn spawn_group(world: &mut World, instance_id: i32, group_name: &str)
             }
         }
     }
-    // `getSpawnedNpcs()`: every NPC the group's lines hold, an earlier call's
-    // (corpses included) as well as this one's.
     group_npcs(world, instance_id, group_name)
 }
 
-/// The NPCs of the instance that groups named `group_name` spawned, in the
-/// order they came.
 fn group_npcs(world: &World, instance_id: i32, group_name: &str) -> Vec<i32> {
     let Some(inst) = world.instances.get(instance_id) else {
         return Vec::new();
@@ -412,8 +355,6 @@ fn group_npcs(world: &World, instance_id: i32, group_name: &str) -> Vec<i32> {
         .collect()
 }
 
-/// Spawn a single NPC into a live instance (Java `addSpawn(..., instanceId)`),
-/// returning its object id. Tagged into the instance and recorded for teardown.
 pub(crate) fn spawn_npc(
     world: &mut World,
     instance_id: i32,
@@ -429,13 +370,10 @@ pub(crate) fn spawn_npc(
     world.instances.record_npc(instance_id, oid);
     crate::game_loop::npc::introduce_npc(world, oid);
     crate::game_loop::npc::spawn::on_spawn_announce(world, oid);
-    // `Spawn.initializeNpc`: its escort comes with it.
     crate::game_loop::npc::minions::spawn_minions(world, oid);
     Some(oid)
 }
 
-/// Send a packet to every player currently inside an instance (Java
-/// `broadcastPacket(Instance, packet)` — all members, not region-scoped).
 pub(crate) fn broadcast_to_instance(world: &World, instance_id: i32, packet: &[u8]) {
     let Some(inst) = world.instances.get(instance_id) else {
         return;
@@ -445,14 +383,10 @@ pub(crate) fn broadcast_to_instance(world: &World, instance_id: i32, packet: &[u
     }
 }
 
-/// Move a player into `instance_id` (Java `Instance.addPlayer` + the enter
-/// location), remembering where they came from for an `ORIGIN` exit.
 pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
     let Some(template_id) = world.instances.get(instance_id).map(|i| i.template_id) else {
         return;
     };
-    // A player with no Position cannot have entered; the origin fallback is
-    // unreachable in practice and only keeps the return location total.
     let ret = pos_of(world, player).unwrap_or((0, 0, 0));
     world.instances.add_member(instance_id, player, ret);
     world
@@ -469,7 +403,6 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
     teleport_to_entrance(world, player, template_id);
 }
 
-/// Put `player` at an enter location of the template, if it has one.
 fn teleport_to_entrance(world: &mut World, player: i32, template_id: i32) {
     let loc = world
         .data
@@ -477,14 +410,11 @@ fn teleport_to_entrance(world: &mut World, player: i32, template_id: i32) {
         .get(template_id)
         .cloned()
         .and_then(|t| t.enter_location(|n| world.roll(n)));
-    // `teleToLocation(loc, instance)` carries the location's heading.
     if let Some((x, y, z, heading)) = loc {
         crate::game_loop::death::teleport_player_headed(world, player, x, y, z, heading);
     }
 }
 
-/// `InstanceTemplate.removePlayerBuff`, type `ALL`: the player, their
-/// servitors and their pet lose every effect that does not outlast death.
 fn remove_player_buffs(world: &mut World, player: i32) {
     let mut affected = vec![player];
     affected.extend(crate::game_loop::servitor::servitors_of(world, player));
@@ -494,14 +424,6 @@ fn remove_player_buffs(world: &mut World, player: i32) {
     }
 }
 
-/// Drop `player` out of `instance_id` and answer where they belong now:
-/// a `Fixed` exit's spot, or — for `ORIGIN`, and for a bare instance with no
-/// template — wherever they entered from. Returns the template id alongside it,
-/// since the caller that arms the empty-destroy timer needs it too.
-///
-/// Both exit paths do exactly this; only what they do with the answer differs.
-/// [`exit`] teleports, because there is a client to tell. The logout path just
-/// rewrites the stored position, because there is not.
 fn leave_instance(
     world: &mut World,
     player: i32,
@@ -527,9 +449,6 @@ fn leave_instance(
     (template_id, dest)
 }
 
-/// `Instance.getExitLocation(player)`: where the instance `player` stands in
-/// sends them on leaving — a `Fixed` exit's spot, or wherever they entered
-/// from. `None` in the overworld.
 pub(crate) fn exit_location(world: &World, player: i32) -> Option<(i32, i32, i32)> {
     let inst = world.instances.get(instance_of(world, player))?;
     match world
@@ -543,12 +462,8 @@ pub(crate) fn exit_location(world: &World, player: i32) -> Option<(i32, i32, i32
     }
 }
 
-/// `Instance.onInstanceChange(player, false)`: the player is no member any
-/// more, the instance's scripts hear of it, and the empty-destroy timer is
-/// armed when they were the last one. Returns the exit location.
 fn depart(world: &mut World, player: i32, instance_id: i32) -> Option<(i32, i32, i32)> {
     let (template_id, dest) = leave_instance(world, player, instance_id);
-    // The eject task of a corpse belongs to the instance it died in.
     world.instances.cancel_eject_dead(player);
     crate::game_loop::quests::dispatch::notify_instance_leave(
         world,
@@ -560,10 +475,8 @@ fn depart(world: &mut World, player: i32, instance_id: i32) -> Option<(i32, i32,
     dest
 }
 
-/// `Instance.removePlayer`'s tail, once the last player is gone: a zero
-/// duration or zero empty time tears down at once (next tick here), a positive
-/// empty time after that grace, and -1 never. A bare instance has no template
-/// and goes at once.
+/// A zero duration or empty time destroys on the next tick, a positive empty
+/// time is a grace period, -1 never destroys.
 fn arm_empty_destroy(world: &mut World, instance_id: i32, template_id: i32) {
     if world.instances.member_count(instance_id) != 0 {
         return;
@@ -589,7 +502,7 @@ fn arm_empty_destroy(world: &mut World, instance_id: i32, template_id: i32) {
     }
 }
 
-/// Whether `player` was let into the instance, not only tagged with its id.
+/// Whether the player was admitted, not merely tagged with the instance id.
 fn is_member(world: &World, player: i32, instance_id: i32) -> bool {
     world
         .instances
@@ -597,44 +510,30 @@ fn is_member(world: &World, player: i32, instance_id: i32) -> bool {
         .is_some_and(|i| i.members.contains_key(&player))
 }
 
-/// `WorldObject.setInstance(null)` for a player: take them out of the instance
-/// they are in, without moving them. This is what a teleport with a null
-/// instance does in Java (`RequestRestartPoint`, the `Escape` and `Teleport`
-/// effects, the community board, the admin teleports, the jail); a plain
-/// `teleToLocation(loc)` keeps the instance, and so does
-/// `death::teleport_player`.
+/// Takes the player out of their instance without moving them. A plain
+/// `death::teleport_player` keeps the instance.
 pub(crate) fn leave(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
     if instance_id == 0 {
         return;
     }
     if !is_member(world, player, instance_id) {
-        // A tag another system put there (an Olympiad arena, a duel): there
-        // is no membership to settle, the player is just back in the overworld.
         world.objects.remove_component::<InstanceId>(&player);
         return;
     }
     depart(world, player, instance_id);
 }
 
-/// `teleToLocation(x, y, z, null)`: a teleport that takes the player out of
-/// their instance. For the callers Java gives a null instance.
 pub(crate) fn teleport_out(world: &mut World, player: i32, x: i32, y: i32, z: i32) {
     leave(world, player);
     crate::game_loop::death::teleport_player(world, player, x, y, z);
 }
 
-/// `teleToLocation(loc, true, null)`: [`teleport_out`] with the landing
-/// scattered by `MaxOffsetOnTeleport`, as the `Teleport` and `Escape` effects
-/// have it.
 pub(crate) fn teleport_out_scattered(world: &mut World, player: i32, x: i32, y: i32, z: i32) {
     leave(world, player);
     crate::game_loop::death::teleport_player_scattered(world, player, x, y, z);
 }
 
-/// Send a player out of their instance (Java the exit location: `ORIGIN` sends
-/// them back to where they entered, a fixed exit to that spot). Arms the
-/// empty-destroy timer when the last member leaves.
 pub(crate) fn exit(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
     if instance_id == 0 {
@@ -645,20 +544,17 @@ pub(crate) fn exit(world: &mut World, player: i32) {
     }
 }
 
-/// `InstanceEmptyCheck`: destroy the instance if it is still empty. A check
-/// armed before a member re-entered does nothing (Java `addPlayer` cancels
-/// `_emptyDestroyTask`); the one armed when they left again decides.
+/// A check armed before someone re-entered does nothing; the one armed when
+/// they left again decides.
 pub(crate) fn handle_empty_check(world: &mut World, instance_id: i32) {
     if world.instances.empty_check_fired(instance_id) {
         destroy(world, instance_id);
     }
 }
 
-/// Tear an instance down: oust any members still inside, despawn its NPCs, and
-/// drop its bookkeeping (Java `Instance.destroy` teleports players out first).
 pub(crate) fn destroy(world: &mut World, instance_id: i32) {
-    // `Instance.destroy`: an instance that may stand empty a while counts as
-    // finished however it ends.
+    // An instance that may stand empty for a while counts as finished however
+    // it ends.
     let lingers = world
         .instances
         .get(instance_id)
@@ -691,15 +587,12 @@ pub(crate) fn destroy(world: &mut World, instance_id: i32) {
     world.instances.destroy(instance_id);
 }
 
-/// `Instance.despawnGroup(name)`: delete the NPCs every group of that name
-/// spawned (`SpawnTemplate.despawn`).
 pub(crate) fn despawn_group(world: &mut World, instance_id: i32, group_name: &str) {
     for npc_oid in group_npcs(world, instance_id, group_name) {
         crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
     }
 }
 
-/// `Instance.removeNpcs`: despawn every NPC of the instance and forget them.
 pub(crate) fn remove_npcs(world: &mut World, instance_id: i32) {
     let npcs = world
         .instances
@@ -708,8 +601,6 @@ pub(crate) fn remove_npcs(world: &mut World, instance_id: i32) {
     crate::game_loop::npc::death::despawn_npcs(world, npcs);
 }
 
-/// Remove one instance door copy: `DeleteObject` to the instance, drop it from the
-/// region index, and despawn the entity.
 fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
     let region = region_cell_of(world, door_oid).unwrap_or((0, 0, 0));
     broadcast::broadcast_near_region_in(
@@ -722,20 +613,8 @@ fn despawn_instance_door(world: &mut World, instance_id: i32, door_oid: i32) {
     world.objects.despawn(&door_oid);
 }
 
-/// `Instance.onDeath`: start the eject clock for a player who died inside an
-/// instance.
-///
-/// Java warns first (`IF_YOU_ARE_NOT_RESURRECTED_WITHIN_S1_MINUTE_S…`) and
-/// keeps one task per player in `_ejectDeadTasks`: a new death replaces the
-/// task of the former one, `Instance.doRevive` cancels it, and the task itself
-/// re-checks `isDead()` when it fires. The scheduler has no cancel, so the
-/// instance manager counts the tasks armed for the player and only the last
-/// one acts ([`handle_eject_dead`]).
-///
-/// `EjectDeadPlayerTime` is the **default** for `InstanceTemplate.ejectTime`;
-/// Java lets a template override it with `<ejectTime>`, and no instance on this
-/// dist does, so the configured value is the only one in play. `0` disables the
-/// eject, matching Java's `> 0` guard.
+/// The scheduler has no cancel, so the eject tasks armed for a player are
+/// counted and only the last one acts. A time of 0 disables the eject.
 pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
     if instance_id == 0 || crate::game_loop::events::holds_fallen(world, player) {
@@ -760,16 +639,10 @@ pub(crate) fn arm_eject_on_death(world: &mut World, player: i32) {
     );
 }
 
-/// `Instance.doRevive(player)`: a revive cancels the player's eject task, so
-/// the task of this death cannot expel them after a later one.
 pub(crate) fn on_revive(world: &mut World, player: i32) {
     world.instances.cancel_eject_dead(player);
 }
 
-/// `Instance.onDeath`'s scheduled body: expel the player **if still dead**.
-///
-/// A task a later death replaced, or one a revive or leaving the instance
-/// cancelled, does nothing; the live one re-reads `isDead()` as Java's does.
 pub(crate) fn handle_eject_dead(world: &mut World, player: i32) {
     let Some(armed_in) = world.instances.eject_dead_fired(player) else {
         return;
@@ -783,27 +656,15 @@ pub(crate) fn handle_eject_dead(world: &mut World, player: i32) {
     exit(world, player);
 }
 
-/// Java `PlayerVariables.INSTANCE_RESTORE`.
 const INSTANCE_RESTORE_VAR: &str = "INSTANCE_RESTORE";
 
-/// Java `PlayerVariables.INSTANCE_ORIGIN`: where an `ORIGIN` exit returns the
-/// player, as `x;y;z`. Java writes it on entering; the port keeps the origin
-/// with the membership and writes the variable only to carry it over a logout.
+/// The origin is kept with the membership; the variable only carries it over a
+/// logout.
 const INSTANCE_ORIGIN_VAR: &str = "INSTANCE_ORIGIN";
 
-/// `Instance.onPlayerLogout`: the player is removed from the instance — which
-/// starts the empty-destroy timer when they were the last one inside — and
-/// then it is decided where they wake up.
-///
-/// `RestorePlayerInstance` **on** (this dist): record the instance id in a
-/// player variable and leave their position alone, so the next login can put
-/// them back. **Off**: Java moves them to the instance's exit location, because
-/// the instance will not be there when they return and the stored coordinates
-/// would otherwise drop them into empty geometry.
-///
-/// Note this is *not* `exit()` — Java calls `removePlayer` and sets the
-/// location directly, without the teleport packets. The player is leaving the
-/// world in the same breath.
+/// With `RestorePlayerInstance` on, only the instance id is recorded and the
+/// position kept; off, the player is parked at the exit location. No teleport
+/// packets: they are leaving the world.
 pub(crate) fn on_player_logout(world: &mut World, player: i32) {
     let instance_id = instance_of(world, player);
     if instance_id == 0 {
@@ -811,7 +672,6 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
     }
     let member = is_member(world, player, instance_id);
     if world.cfg.general.restore_player_instance {
-        // `removePlayer`, keeping the origin for the login that restores them.
         let origin = world
             .instances
             .remove_member(instance_id, player, world.tick);
@@ -836,8 +696,6 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
         }
         return;
     }
-    // Off: park them at the exit location so the stored position is somewhere
-    // that still exists next time.
     let (template_id, dest) = leave_instance(world, player, instance_id);
     if let Some(place) = dest {
         crate::game_loop::space::position::write_position(world, player, place);
@@ -848,20 +706,13 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
     }
 }
 
-/// `EnterWorld`'s restore half: put the player back into the instance they
-/// logged out of, **if it is still running**.
-///
-/// Java guards on `instance.getId() == vars.getInt(INSTANCE_RESTORE, 0)` and
-/// clears the variable either way — so a stale id from an instance that has
-/// since been destroyed is consumed and discarded rather than retried forever.
 pub(crate) fn restore_on_login(world: &mut World, player: i32) {
     let stored = world
         .objects
         .get_component::<data::model::components::player::PlayerVariables>(&player)
         .and_then(|v| v.0.get(INSTANCE_RESTORE_VAR).cloned());
     let Some(raw) = stored else { return };
-    // Consumed whatever happens, matching Java's unconditional `vars.remove`.
-    // The origin the logout stored goes with it.
+    // Consumed whatever happens, so a stale instance id is not retried forever.
     let origin = world
         .objects
         .get_component_mut::<data::model::components::player::PlayerVariables>(&player)
@@ -882,8 +733,6 @@ pub(crate) fn restore_on_login(world: &mut World, player: i32) {
     if world.instances.get(instance_id).is_none() {
         return;
     }
-    // `setInstance(instance)` → `addPlayer`, which also cancels a pending
-    // empty-destroy.
     let ret = origin
         .or_else(|| pos_of(world, player))
         .unwrap_or((0, 0, 0));
@@ -893,20 +742,15 @@ pub(crate) fn restore_on_login(world: &mut World, player: i32) {
         .add_components(&player, InstanceId(instance_id));
 }
 
-/// [`instance_of`] for the config tests, which assert membership directly.
 #[cfg(test)]
 pub(crate) fn instance_of_for_test(world: &World, player: i32) -> i32 {
     instance_of(world, player)
 }
 
-/// Java `GroupType` masks.
 const GROUP_NONE: i32 = 1;
 const GROUP_PARTY: i32 = 2;
 const GROUP_COMMAND_CHANNEL: i32 = 4;
 
-/// `InstanceTemplate.setConditions`' group mask: who may enter together,
-/// from the `GroupMin`/`GroupMax`/`CommandChannel` conditions (1 and 1 when
-/// there are none — solo).
 fn group_mask(template: &data::instance_data::InstanceTemplate, party_size: i32) -> i32 {
     let mut only_cc = false;
     let (mut min, mut max) = (1, 1);
@@ -933,9 +777,6 @@ fn group_mask(template: &data::instance_data::InstanceTemplate, party_size: i32)
     mask
 }
 
-/// `InstanceTemplate.getEnterGroup`: the requester first, then the rest of
-/// the party or command channel the mask lets in. `None` when no group type
-/// fits.
 fn enter_group(
     world: &World,
     template: &data::instance_data::InstanceTemplate,
@@ -950,14 +791,11 @@ fn enter_group(
         .get_component::<data::model::components::social::PartyRef>(&player)
         .map(|r| r.0);
     let cc = party.and_then(|p| crate::game_loop::party::command_channel::cc_id_of_party(world, p));
-    // `Player.getGroupType`.
     let own = match (party, cc) {
         (Some(_), Some(_)) => GROUP_COMMAND_CHANNEL,
         (Some(_), None) => GROUP_PARTY,
         _ => GROUP_NONE,
     };
-    // `getEnterGroupType`: a GM enters alone; else the player's own group if
-    // allowed, the mask's only group, or the nearest allowed one.
     let kind = if crate::game_loop::helpers::is_gm(world, player) {
         GROUP_NONE
     } else if mask & own != 0 {
@@ -983,12 +821,8 @@ fn enter_group(
     Some(group)
 }
 
-/// The template half of `InstanceScript.enterInstance`'s gate for a player
-/// not yet bound to an instance: `player.isGM() || template.validateConditions
-/// (group, npc)`, refusals sent. For a script whose own `validateConditions`
-/// must come after the template's (Java's order) and before
-/// [`enter_instance`], which asks the template again — a pass sends nothing,
-/// so the second ask is silent.
+/// For a script whose own conditions must come after the template's. A pass
+/// sends nothing, so [`enter_instance`] can safely ask again.
 pub(crate) fn template_conditions_pass(
     world: &mut World,
     player: i32,
@@ -999,20 +833,16 @@ pub(crate) fn template_conditions_pass(
         return true;
     }
     let Some(template) = world.data.instance_templates.get(template_id).cloned() else {
-        return true; // `enter_instance` logs and refuses
+        return true;
     };
     let Some(group) = enter_group(world, &template, player) else {
-        return true; // likewise
+        return true;
     };
     validate_conditions(world, &template, &group, npc)
 }
 
-/// `InstanceTemplate.validateConditions` for the condition types the ported
-/// instances declare. The group types ask the requester alone and answer
-/// them; the others ask each member and put the failing one's name in the SM
-/// to the whole group (to that member alone for an `onlyLeader` one). Any
-/// other type refuses entry: its Java test is not ported, and letting the
-/// group through would skip it.
+/// A condition type with no test here refuses entry, so that it is not silently
+/// skipped.
 fn validate_conditions(
     world: &mut World,
     template: &data::instance_data::InstanceTemplate,
@@ -1021,7 +851,6 @@ fn validate_conditions(
 ) -> bool {
     use server_packets::{SmParam, sm_ids};
     for c in &template.conditions {
-        // `ConditionNoParty` has a page and no message.
         if c.kind == "NoParty" {
             if crate::game_loop::party::command_channel::party_id_of(world, group[0]).is_none() {
                 continue;
@@ -1029,7 +858,6 @@ fn validate_conditions(
             refuse_with_html(world, template.id, c, group[0], npc);
             return false;
         }
-        // `ConditionHasResidence` too.
         if c.kind == "HasResidence" {
             let asked = if c.only_leader { &group[..1] } else { group };
             if asked.iter().all(|&m| holds_residence(world, c, m)) {
@@ -1112,9 +940,7 @@ fn validate_conditions(
     true
 }
 
-/// The HTML half of `Condition.sendMessage`: the condition's page, from the
-/// instance script's directory, to the player who asked. `true` when that is
-/// all the answer there is.
+/// Returns true when the page is the whole answer.
 fn refuse_with_html(
     world: &mut World,
     template_id: i32,
@@ -1135,8 +961,6 @@ fn refuse_with_html(
     !c.show_message_and_html
 }
 
-/// `ConditionHasResidence`: the member's clan holds castle or fortress `id`.
-/// No template asks for a clan hall.
 fn holds_residence(world: &World, c: &data::instance_data::EnterCondition, member: i32) -> bool {
     let clan_id = crate::game_loop::clans::clan_of_or_zero(world, member);
     let Some(id) = c.int_param("id").filter(|_| clan_id != 0) else {
@@ -1149,7 +973,7 @@ fn holds_residence(world: &World, c: &data::instance_data::EnterCondition, membe
     }
 }
 
-/// A group condition's test, `group[0]` being the requester.
+/// `group[0]` is the requester.
 fn group_condition_holds(
     world: &World,
     c: &data::instance_data::EnterCondition,
@@ -1174,7 +998,6 @@ fn group_condition_holds(
     }
 }
 
-/// One condition's `test(player, npc)`.
 fn condition_holds(
     world: &mut World,
     template: &data::instance_data::InstanceTemplate,
@@ -1190,7 +1013,6 @@ fn condition_holds(
             let level = crate::game_loop::helpers::level_of(world, member).unwrap_or(0);
             level >= min && level <= max
         }
-        // `ConditionQuest`: a state for quest `id`, at `cond` when given.
         "Quest" => {
             let Some(quest) = c.int_param("id").and_then(|id| world.quests.by_id(id)) else {
                 return false;
@@ -1202,7 +1024,6 @@ fn condition_holds(
                 .and_then(|q| q.0.get(quest.name()))
                 .is_some_and(|qs| cond == -1 || qs.is_cond(cond))
         }
-        // `ConditionItem`: `count` of item `id`.
         "Item" => c.int_param("id").is_some_and(|id| {
             world
                 .objects
@@ -1210,8 +1031,6 @@ fn condition_holds(
                 .map_or(0, |i| i.count_of(id))
                 >= i64::from(c.int_param("count").unwrap_or(1))
         }),
-        // `ConditionReenter`: no running penalty for `instanceId` (this
-        // template by default).
         "Reenter" => {
             let id = c.int_param("instanceId").unwrap_or(template.id);
             instance_time(world, member, id).is_none()
@@ -1226,8 +1045,7 @@ fn condition_holds(
     }
 }
 
-/// `InstanceManager.getInstanceTime`: the penalty end, `None` without one.
-/// A passed penalty is dropped, its row deleted.
+/// A passed penalty is dropped here, row and all.
 pub(crate) fn instance_time(world: &mut World, player: i32, template_id: i32) -> Option<i64> {
     let now = world.now_millis();
     let (time, expired) = world.instances.instance_time(player, template_id, now);
@@ -1240,8 +1058,6 @@ pub(crate) fn instance_time(world: &mut World, player: i32, template_id: i32) ->
     time
 }
 
-/// `InstanceManager.getAllInstanceTimes`: every running penalty as
-/// `(template id, end)`, the passed ones dropped and their rows deleted.
 pub(crate) fn all_instance_times(world: &mut World, player: i32) -> Vec<(i32, i64)> {
     let now = world.now_millis();
     let (live, expired) = world.instances.all_instance_times(player, now);
@@ -1254,8 +1070,7 @@ pub(crate) fn all_instance_times(world: &mut World, player: i32) -> Vec<(i32, i6
     live
 }
 
-/// The same as `(template id, seconds left)`, the shape the client packets
-/// carry (`ExInzoneWaiting`, the party-room lists).
+/// (template id, seconds left).
 pub(crate) fn instance_times_left(world: &mut World, player: i32) -> Vec<(i32, i32)> {
     let now = world.now_millis();
     all_instance_times(world, player)
@@ -1264,11 +1079,8 @@ pub(crate) fn instance_times_left(world: &mut World, player: i32) -> Vec<(i32, i
         .collect()
 }
 
-/// The template of the instance that lets `player` in, `-1` when none does:
-/// Java's `getPlayerInstance(player, false).getTemplateId()` with its
-/// `>= 0` guard. `false` asks `isAllowed`, not `containsPlayer`, so a player
-/// who stepped out of a live instance they are bound to still sees it (and a
-/// GM visiting one they are not allowed in does not).
+/// -1 when no instance lets the player in. This asks who is allowed, not who is
+/// inside, so a bound player who stepped out still sees it.
 pub(crate) fn current_template_id(world: &World, player: i32) -> i32 {
     world
         .instances
@@ -1279,7 +1091,6 @@ pub(crate) fn current_template_id(world: &World, player: i32) -> i32 {
         .unwrap_or(-1)
 }
 
-/// `InstanceManager.deleteInstanceTime`.
 pub(crate) fn delete_instance_time(world: &mut World, player: i32, template_id: i32) {
     world.instances.remove_reenter_penalty(player, template_id);
     let _ = world.db.send(db::DbCommand::DeleteInstanceTime {
@@ -1288,11 +1099,6 @@ pub(crate) fn delete_instance_time(world: &mut World, player: i32, template_id: 
     });
 }
 
-/// `Instance.setReenterTime()`: every player the instance lets in gets its
-/// template's penalty (`calculateReenterTime`), written `INSERT IGNORE` (a
-/// row already there stays) and set in memory, and each online one is told
-/// (SM 2720 with the instance's name). Nothing for a template without a
-/// `<reset>` (-1).
 pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
     let Some(inst) = world.instances.get(instance_id) else {
         return;
@@ -1323,10 +1129,8 @@ pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
         )
     };
     for player in allowed {
-        // Java leaves a passed penalty's row in place until somebody asks for
-        // it, and the `INSERT IGNORE` below then keeps that old row: the new
-        // penalty lives in memory only and is gone after a restart. Fixed
-        // here: a passed penalty is dropped, row and all, before the insert.
+        // Drop a passed penalty first, or `INSERT IGNORE` keeps the old row and
+        // the new penalty is lost on restart.
         let _ = instance_time(world, player, template_id);
         let _ = world.db.send(db::DbCommand::InsertInstanceTime {
             char_id: player,
@@ -1345,9 +1149,6 @@ pub(crate) fn set_reenter_time(world: &mut World, instance_id: i32) {
     }
 }
 
-/// `InstanceScript.enterInstance`: re-enter the instance that already lets the
-/// player in, or create one from `template_id` for the player's enter group
-/// and move them all in. Returns the instance entered.
 pub(crate) fn enter_instance(
     world: &mut World,
     player: i32,
@@ -1401,8 +1202,6 @@ pub(crate) fn enter_instance(
         );
         return None;
     }
-    // Member by member, as Java does: an instance that still lets them in,
-    // then a re-entry penalty for this template that has not passed.
     for &member in &group {
         if world.instances.allowed_instance_of(member).is_some() {
             for &m in &group {
@@ -1441,9 +1240,6 @@ pub(crate) fn enter_instance(
     Some(instance_id)
 }
 
-/// `instance.addPlayer(member)` and `addAllowed(member)` for someone brought
-/// in after the one who opened it; refused while another instance still lets
-/// them in.
 pub(crate) fn bring_in(world: &mut World, member: i32, instance_id: i32) {
     if world.instances.allowed_instance_of(member).is_some() {
         return;
@@ -1453,8 +1249,6 @@ pub(crate) fn bring_in(world: &mut World, member: i32, instance_id: i32) {
     crate::game_loop::quests::dispatch::notify_instance_enter(world, member, instance_id, true);
 }
 
-/// `InstanceTemplate.applyConditionEffects`: an `Item` condition with `take`
-/// costs each member the items, the only success effect there is.
 fn apply_condition_effects(
     world: &mut World,
     template: &data::instance_data::InstanceTemplate,
@@ -1477,8 +1271,8 @@ fn apply_condition_effects(
     }
 }
 
-/// `InstanceScript.onEnter` → `teleportPlayerIn`. A player already inside
-/// keeps the origin they came from; they are only moved to the entrance.
+/// A player already inside keeps their original origin and is only moved to the
+/// entrance.
 fn teleport_in(world: &mut World, player: i32, instance_id: i32) {
     if instance_of(world, player) != instance_id {
         enter(world, player, instance_id);

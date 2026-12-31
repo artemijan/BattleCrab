@@ -1,11 +1,3 @@
-//! `CreatureFollowTaskManager`'s normal follow for an NPC — what a script's
-//! `npc.getAI().startFollow(player)` starts. Every second the NPC walks back
-//! to within a fresh `Rnd.get(50, 100)` of its target, and gives up (IDLE)
-//! once the target is gone or more than 3000 away.
-//!
-//! `AbstractAI.setIntention` stops the follow for any intention other than
-//! FOLLOW or ATTACK; the NPC intention setters call [`stop_follow`].
-
 use super::movement::chase;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::position::positions_of;
@@ -13,25 +5,19 @@ use crate::game_loop::world::World;
 use data::model::components::space::NpcFollow;
 use data::model::npc::NpcAi;
 
-/// The next point of `CreatureFollowNormalTask`'s one server-wide 1000 ms
-/// schedule after `tick`: every follower is re-aimed on the same grid, not a
-/// second after its own follow started.
+/// All followers are re-aimed on one server-wide 1 s grid, not a second after
+/// their own follow started.
 fn next_follow_tick(tick: u64) -> u64 {
     let period = data::model::ticks::ms_to_ticks(crate::game_loop::combat::NORMAL_FOLLOW_PERIOD_MS);
     (tick / period + 1) * period
 }
 
-/// `follow`'s "if the target is too far (maybe also teleported)" bound.
 const FOLLOW_ABANDON_DISTANCE: f64 = 3000.0;
 
-/// `AbstractAI.startFollow(target)`: replace any follow, set the AI target,
-/// and run the first pass at once (`addNormalFollow` calls `follow` itself).
 pub(crate) fn start_follow(world: &mut World, npc_oid: i32, target_oid: i32) {
     begin_follow(world, npc_oid, target_oid, false);
 }
 
-/// `setIntention(FOLLOW, target)` → `CreatureAI.onIntentionFollow`'s
-/// `startFollow`, with the FOLLOW intention kept for the move broadcast.
 pub(crate) fn start_follow_intention(world: &mut World, npc_oid: i32, target_oid: i32) {
     begin_follow(world, npc_oid, target_oid, true);
 }
@@ -57,13 +43,10 @@ fn begin_follow(world: &mut World, npc_oid: i32, target_oid: i32, follow_intenti
     );
 }
 
-/// `AbstractAI.stopFollow()`.
 pub(crate) fn stop_follow(world: &mut World, npc_oid: i32) {
     world.objects.remove_component::<NpcFollow>(&npc_oid);
 }
 
-/// `ScheduledTask::NpcFollow`: one pass, then the next one at the task's next
-/// grid point.
 pub(crate) fn handle_npc_follow(world: &mut World, npc_oid: i32, seq: u64) {
     let live = world
         .objects
@@ -85,9 +68,6 @@ pub(crate) fn handle_npc_follow(world: &mut World, npc_oid: i32, seq: u64) {
     }
 }
 
-/// `CreatureFollowTaskManager.follow(creature, -1)`. The port has no IDLE
-/// intention; ACTIVE is the nearest, and Java's IDLE is left by the next
-/// attack the same way.
 fn follow(world: &mut World, npc_oid: i32) {
     let Some(target_oid) = world
         .objects
@@ -101,17 +81,9 @@ fn follow(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// One pass of `CreatureFollowTaskManager.follow(creature, -1)` toward
-/// `target_oid`: a fresh `Rnd.get(50, 100)` range each pass, measured in 3D;
-/// outside it the follower `moveToPawn`s back to that range. Returns `false`
-/// where Java gives up — the target gone, or more than 3000 away ("maybe also
-/// teleported") — and leaves the giving up to the caller: an NPC goes idle, a
-/// summon `setFollowStatus(false)`.
-///
-/// A Clone Attack clone runs `DoppelgangerAI.moveToPawn`, which walks to a
-/// random point within the range of the target on each axis
-/// (`pawn ± Rnd.get(-offset, offset)`, the target's z) and announces it with
-/// `MoveToLocation` rather than `MoveToPawn`.
+/// Returns `false` once the target is gone or more than 3000 away; the caller
+/// does the giving up. A Clone Attack clone walks to a random point near the
+/// target and announces it with `MoveToLocation`, not `MoveToPawn`.
 pub(crate) fn follow_step(world: &mut World, npc_oid: i32, target_oid: i32) -> bool {
     let Some((me, target)) = positions_of(world, npc_oid, target_oid) else {
         return false;
@@ -134,7 +106,6 @@ pub(crate) fn follow_step(world: &mut World, npc_oid: i32, target_oid: i32) -> b
     true
 }
 
-/// `ai.setIntention(IDLE)`, which also stops the follow.
 pub(crate) fn give_up(world: &mut World, npc_oid: i32) {
     stop_follow(world, npc_oid);
     super::set_active_intention(world, npc_oid);

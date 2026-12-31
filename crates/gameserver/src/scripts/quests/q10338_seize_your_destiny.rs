@@ -1,51 +1,29 @@
-//! Seize Your Destiny (10338) — port of
-//! `dist/game/data/scripts/quests/Q10338_SeizeYourDestiny/`, the Salvation
-//! awakening quest.
-//!
-//! Cellphine starts it from level 85 on a fourth class and remembers the
-//! class it started with. Hadel sends the player into Harnak Underground
-//! Ruins (`super::harnak_underground_ruins`), where Harnak's Wraith falls
-//! (cond 2 → 3); Hermuncus then gives the Scroll of Afterlife the Awakening
-//! Masters ([`crate::scripts::ai::areas::talking_island::awakening_master`]) take, and his `TELEPORT` sends the
-//! player to the Reliquary of the Giants.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::quest::state;
 
 pub const QUEST_NAME: &str = "Q10338_SeizeYourDestiny";
 
-// NPCs
 const CELLPHINE: i32 = 33477;
 const HADEL: i32 = 33344;
 const HERMUNCUS: i32 = 33340;
 
-// Monsters
 const HARNAKS_WRAITH: i32 = 27445;
 
-// Items
 const SCROLL_OF_AFTERLIFE: i32 = 17600;
 const STEEL_DOOR_GUILD_COIN: (i32, i64) = (37045, 400);
 
-// Locations
 const RELIQUARY_OF_THE_GIANT: (i32, i32, i32) = (-114_962, 226_564, -2864);
 
-// Misc
 const STARTED_CLASS_VAR: &str = "STARTED_CLASS";
 const MIN_LV: i32 = 85;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
-/// `PlayerClass.JUDICATOR`.
 const JUDICATOR: i32 = 136;
-/// `Movie.SC_AWAKENING_VIEW`.
 const SC_AWAKENING_VIEW: i32 = 55;
-/// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
-/// `NpcStringId.YOU_MAY_USE_SCROLL_OF_AFTERLIFE_FROM_HERMUNCUS_TO_AWAKEN`.
 const YOU_MAY_USE_SCROLL_OF_AFTERLIFE: i32 = 10_338_010;
 
 pub struct Q10338SeizeYourDestiny;
 
-/// `isInCategory(SIXTH_CLASS_GROUP) || hasQuestItems(SCROLL_OF_AFTERLIFE)`.
 fn awakened_or_holds_scroll(ctx: &QuestCtx) -> bool {
     ctx.is_in_category("SIXTH_CLASS_GROUP") || ctx.quest_items_count(SCROLL_OF_AFTERLIFE) > 0
 }
@@ -74,12 +52,7 @@ impl QuestScript for Q10338SeizeYourDestiny {
         &[HARNAKS_WRAITH]
     }
 
-    /// `addCondNotRace(ERTHEIA, "33477-08.html")`,
-    /// `addCondNotClassId(JUDICATOR, "")`, `addCondIsNotSubClassActive("")`,
-    /// `addCondMinLevel(85, "33477-07.html")` and
-    /// `addCondInCategory(FOURTH_CLASS_GROUP, "33477-07.html")`, in order.
-    ///
-    /// Not in Java: closed with `AwakeningEnabled`, for its reward is the
+    /// Closed while `AwakeningEnabled` is off, because the reward is the
     /// awakening scroll.
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
         if !ctx.world.cfg.character.awakening_enabled {
@@ -103,8 +76,6 @@ impl QuestScript for Q10338SeizeYourDestiny {
         }
         match event {
             "TELEPORT" => {
-                // `isSubClassActive() && !isDualClassActive()`: an ordinary
-                // subclass is refused, the dual class goes through.
                 if ctx.is_subclass_active() && !ctx.is_dual_class_active() {
                     return Some(String::new());
                 }
@@ -164,8 +135,8 @@ impl QuestScript for Q10338SeizeYourDestiny {
                 } else if awakened_or_holds_scroll(ctx) {
                     "33477-05.html"
                 } else if ctx.player_level() > 84 {
-                    // Java sends the `.htm` as a plain chat window, not the
-                    // quest window its name would pick.
+                    // Sent as a plain chat window, not the quest window its
+                    // file name would pick.
                     ctx.send_plain_html("33477-01.htm");
                     return None;
                 } else {

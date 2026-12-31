@@ -1,7 +1,3 @@
-//! Confusion Decoy's decoy, the symbol totem's click, and transforms: of a
-//! player (collection skills, the Gracia gate, the lift, a skill raised under
-//! one) and of an NPC.
-
 use super::*;
 use crate::game_loop::admin::transforms::{
     apply_transform, apply_transform_state, remove_transform, remove_transform_state,
@@ -25,9 +21,6 @@ fn the_decoy(world: &mut World) -> i32 {
         .expect("a decoy")
 }
 
-/// Confusion Decoy (10775) summons Decoy 13328: it acts as its owner, is
-/// described with its owner's `CharInfo` under its own id, and goes after
-/// the 20 s default life. The port spawned a plain NPC that never left.
 #[test]
 fn confusion_decoy_summons_a_decoy_that_leaves_after_twenty_seconds() {
     let (mut world, ..) = combat_test_world();
@@ -80,8 +73,6 @@ fn confusion_decoy_summons_a_decoy_that_leaves_after_twenty_seconds() {
     );
 }
 
-/// `Decoy.isAutoAttackable` is its owner's: a monster may attack it, an
-/// unflagged player may not.
 #[test]
 fn a_decoy_is_attackable_as_its_owner() {
     use crate::game_loop::combat::target::attackable::is_auto_attackable;
@@ -98,8 +89,6 @@ fn a_decoy_is_attackable_as_its_owner() {
     assert!(!is_auto_attackable(&world, OTHER, decoy));
 }
 
-/// `EffectPoint.onAction`: a click on a symbol totem only answers
-/// `ActionFailed` — no selection, no dialog.
 #[test]
 fn a_symbol_totem_answers_a_click_with_action_failed() {
     let (mut world, ..) = combat_test_world();
@@ -125,11 +114,6 @@ fn transform_world() -> World {
     world
 }
 
-/// `Transform.onTransform` adds the collection skills the player knows as
-/// transform skills, so a form without weapon stats (Rabbit-like 101,
-/// `NON_COMBAT`) still lets Star Stone Gathering (932) through
-/// `RequestMagicSkillUse`'s `hasTransformSkill` gate. Not with the form's
-/// skills withheld (`ChangeBody`).
 #[test]
 fn a_transform_keeps_the_collection_skills_castable() {
     let mut world = transform_world();
@@ -151,7 +135,6 @@ fn a_transform_keeps_the_collection_skills_castable() {
     assert_eq!(transform_skill_ids(&world, OWNER), None, "withheld");
 }
 
-/// `Creature.transform` refuses a flying form east of `GRACIA_MAX_X`.
 #[test]
 fn a_flying_transform_is_refused_outside_gracia() {
     let mut world = transform_world();
@@ -162,8 +145,8 @@ fn a_flying_transform_is_refused_outside_gracia() {
     assert_eq!(world.player(OWNER).transform_id, 8);
 }
 
-/// "Get player a bit higher so he doesn't drops underground": the form's
-/// collision height is added to Z (101's male height is 24).
+/// The form's collision height is added to Z so the player does not sink into
+/// the ground; form 101's male height is 24.
 #[test]
 fn a_transform_lifts_the_player_by_the_forms_height() {
     let mut world = transform_world();
@@ -173,8 +156,6 @@ fn a_transform_lifts_the_player_by_the_forms_height() {
     assert_eq!(world.position(OWNER).z, z + 24);
 }
 
-/// A raise of an id a transform currently grants lands under the transform:
-/// the untransform hands back the new level, not the old one.
 #[test]
 fn a_raise_under_a_transform_survives_the_untransform() {
     use data::model::components::skills::{SkillBook, TransformGrantedSkills};
@@ -189,12 +170,10 @@ fn a_raise_under_a_transform_survives_the_untransform() {
     assert_eq!(book.0.get(&5), Some(&2));
 }
 
-/// [`FOE`] as a monster that can take a form, near the player.
 fn npc_transform_world() -> World {
     let (mut world, ..) = test_world();
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
     let _rx = ingame_player(&mut world, 1, OWNER, 0, 0, 0);
-    // The template's collision matches the fixture's spawned `Collision`.
     register_npc_vitals(&mut world, 90_004, "Monster", 40, 100.0, 50.0);
     let mut t = world.data.npc_data.get(90_004).unwrap().clone();
     (t.collision_radius, t.collision_height) = (8.0, 15.0);
@@ -203,7 +182,6 @@ fn npc_transform_world() -> World {
     world
 }
 
-/// Every dist transform (ids run to a few hundred).
 fn forms(world: &World) -> impl Iterator<Item = &data::transform_data::Transform> {
     (1..=1000).filter_map(|id| world.data.transforms.get(id))
 }
@@ -214,9 +192,6 @@ fn npc_info_len(world: &World) -> usize {
         .len()
 }
 
-/// `Transform.onTransform` on an NPC: the state, the lift by the template's
-/// collision height, the template's collision, and the TRANSFORMATION block
-/// in its `NpcInfo`; the revert undoes all of it.
 #[test]
 fn a_transformed_npc_shows_its_form() {
     let mut world = npc_transform_world();
@@ -250,7 +225,6 @@ fn a_transformed_npc_shows_its_form() {
     assert_eq!(npc_info_len(&world), before);
 }
 
-/// A `<sex>FEMALE</sex>` NPC takes the female template.
 #[test]
 fn a_female_npc_takes_the_female_template() {
     let mut world = npc_transform_world();
@@ -269,8 +243,6 @@ fn a_female_npc_takes_the_female_template() {
     assert_eq!(world.position(FOE).z, female_height.to_i32());
 }
 
-/// A transformed NPC moves at the form's `<moving>` speed
-/// (`calcWeaponPlusBaseValue`), and the revert gives its own back.
 #[test]
 fn a_transformed_npc_runs_at_the_forms_speed() {
     let mut world = npc_transform_world();
@@ -289,7 +261,6 @@ fn a_transformed_npc_runs_at_the_forms_speed() {
     assert_eq!(speed(&world), own);
 }
 
-/// `ChangeBody` lands on an NPC now (`canStart` refuses doors only).
 #[test]
 fn change_body_transforms_an_npc() {
     let mut world = npc_transform_world();
@@ -309,9 +280,6 @@ fn change_body_transforms_an_npc() {
     assert_eq!(world.comp::<model::npc::Npc>(FOE).transform_id, 111);
 }
 
-/// A flying transform makes the NPC `isFlying()` (no geodata floor for its
-/// moves and teleports), any other leaves it on the ground; the untransform
-/// puts the template's flag back.
 #[test]
 fn a_flying_transform_makes_the_npc_fly() {
     const NPC: i32 = 2610;
@@ -323,7 +291,7 @@ fn a_flying_transform_makes_the_npc_fly() {
             r#"<list><transform id="{id}" type="{kind}"><Male></Male><Female></Female></transform></list>"#
         ));
     }
-    // West of `World.GRACIA_MAX_X`, where a flying form is allowed.
+    // West of the Gracia max X, where a flying form is allowed.
     add_test_npc(&mut world, NPC, 20001, "Monster", 5, -170_000, 0, 0);
     let flying = |world: &World| game_loop::npc::npc_is_flying(world, NPC);
     assert!(!flying(&world));

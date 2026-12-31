@@ -1,9 +1,3 @@
-//! Cubics — G29 slice 9.
-//!
-//! Cubics were chosen over agathions by the learnable-skill ranking:
-//! `SummonCubic` has 12 learnable skills on this dist, `SummonAgathion` has
-//! **zero** (all 166 are off every skill tree). See `PLAN_G29_CUBICS.md`.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -18,10 +12,8 @@ const FOE: i32 = NPC_OID + 20;
 const OTHER: i32 = 9912;
 
 const CUBIC_ID: i32 = 1;
-/// The cubic's attack skill, registered as a plain magical hit.
 const CUBIC_SKILL: i32 = 4049;
 
-/// A one-skill attack cubic: 900 s life, acts every 10 s, always succeeds.
 fn attack_template(level: i32) -> CubicTemplate {
     CubicTemplate {
         id: CUBIC_ID,
@@ -45,8 +37,6 @@ fn attack_template(level: i32) -> CubicTemplate {
     }
 }
 
-/// The owner in the world, with the cubics of `templates` registered and their
-/// skill: Cubic Strike's `ENEMY` as a plain magical hit.
 fn cubic_world(
     templates: impl IntoIterator<Item = CubicTemplate>,
 ) -> (World, UnboundedReceiver<bytes::Bytes>) {
@@ -70,7 +60,6 @@ fn cubic_world(
     (world, rx)
 }
 
-/// A monster that outlives every cast, selected by the owner.
 fn selected_foe(world: &mut World) {
     add_test_npc(world, FOE, 20001, "Monster", 20, 100, 0, 0);
     set_foe_hp(world, FOE_HP);
@@ -83,12 +72,10 @@ fn set_foe_hp(world: &mut World, cur: f64) {
     set_hp_pool(world, FOE, cur, FOE_HP.to_i32());
 }
 
-/// The owner summons the cubic for itself.
 fn summon(world: &mut World, cubic_id: i32, level: i32) {
     summon_cubic(world, OWNER, OWNER, cubic_id, level);
 }
 
-/// The cubics the owner has out: ids and levels.
 fn cubics(world: &World) -> Vec<(i32, i32)> {
     let held = world.objects.get_component::<Cubics>(&OWNER);
     held.map_or(Vec::new(), |c| {
@@ -96,8 +83,6 @@ fn cubics(world: &World) -> Vec<(i32, i32)> {
     })
 }
 
-/// A cubic is not a world object — it must not appear in the NPC store, or it
-/// would be targetable, attackable and visible as a creature.
 #[test]
 fn a_cubic_is_not_a_world_object() {
     let (mut world, _rx) = cubic_world([attack_template(1)]);
@@ -109,8 +94,6 @@ fn a_cubic_is_not_a_world_object() {
     assert_eq!(count(&mut world), before, "no NPC entity was spawned");
 }
 
-/// Re-casting the same cubic replaces it rather than stacking a second copy;
-/// Java returns outright when the one that is out outranks the new one.
 #[test]
 fn recasting_replaces_a_cubic_that_is_no_stronger() {
     let (mut world, _rx) = cubic_world([attack_template(1), attack_template(2)]);
@@ -120,8 +103,6 @@ fn recasting_replaces_a_cubic_that_is_no_stronger() {
     }
 }
 
-/// `SummonCubic` reads `Stat.MAX_CUBIC`: 1 without a mastery, so a second cubic
-/// displaces the first. `CubicMastery` raises it, and the second one joins.
 #[test]
 fn a_second_cubic_needs_cubic_mastery() {
     let second = CubicTemplate {
@@ -142,10 +123,8 @@ fn a_second_cubic_needs_cubic_mastery() {
     );
 }
 
-/// The action casts the cubic's skill at the owner's target. `tryToUseSkill`
-/// runs that through `skill.getTarget(owner, target, false, false, false)`: an
-/// `ENEMY` skill refuses a corpse and a player the owner may not attack.
-/// `RangeCondition` is `owner.calculateDistance2D(target) <= range`.
+/// The cubic's skill refuses a corpse or a player the owner may not attack, and
+/// its range is measured in 2D.
 #[test]
 fn the_cubic_attacks_the_owners_target_when_it_may() {
     let cases: [(&str, fn(&mut World), bool); 6] = [
@@ -187,8 +166,6 @@ fn the_cubic_attacks_the_owners_target_when_it_may() {
     }
 }
 
-/// Java reads `maxCount` into the template and never consults it: the cubic
-/// lives out its duration however often it acts.
 #[test]
 fn a_cubic_outlives_its_max_count() {
     let (mut world, _rx) = cubic_world([CubicTemplate {
@@ -208,8 +185,6 @@ fn a_cubic_outlives_its_max_count() {
     assert_eq!(cubics(&world), [(CUBIC_ID, 1)], "and is still out");
 }
 
-/// `activateCubicSkill` does nothing while the owner holds the skill's
-/// reuse, and stamps it after a cast (`addTimeStamp`).
 #[test]
 fn a_cubic_skill_on_reuse_is_not_cast_again() {
     let (mut world, _rx) = cubic_world([attack_template(1)]);
@@ -236,9 +211,6 @@ fn a_cubic_skill_on_reuse_is_not_cast_again() {
     );
 }
 
-/// Java expires the cubic on its own timer at `duration`; the port's next
-/// action is pulled forward to the expiry tick rather than running up to
-/// one `delay` past it.
 #[test]
 fn a_cubic_goes_at_its_duration_not_a_delay_later() {
     let (mut world, _rx) = cubic_world([CubicTemplate {
@@ -246,7 +218,7 @@ fn a_cubic_goes_at_its_duration_not_a_delay_later() {
         ..attack_template(1)
     }]);
     summon(&mut world, CUBIC_ID, 1);
-    // Actions at 0 s and 10 s; the next would be 20 s, past the 15 s life.
+    // Actions at 0 s and 10 s; the next, at 20 s, is past the 15 s life.
     for second in 1..=15 {
         assert_eq!(cubics(&world).len(), 1, "still out before {second} s");
         world.tick += 10;
@@ -255,9 +227,6 @@ fn a_cubic_goes_at_its_duration_not_a_delay_later() {
     assert!(cubics(&world).is_empty(), "gone at 15 s");
 }
 
-/// `<hp type="GREATER" percent="33"/>` is Java's `HpCondition`, which reads
-/// the **target**: the cubic holds fire on a target at or below 33 %, however
-/// hurt its owner is.
 #[test]
 fn the_hp_condition_reads_the_target() {
     let (mut world, _rx) = cubic_world([CubicTemplate {
@@ -275,7 +244,6 @@ fn the_hp_condition_reads_the_target() {
     handle_cubic_action(&mut world, OWNER, CUBIC_ID);
     assert_eq!(hp(&world, FOE), floor, "a target at the floor is spared");
 
-    // A wounded owner and a healthy target: the cubic fires.
     let v = world.vitals_mut(OWNER);
     v.cur_hp = f64::from(v.max_hp) * 0.10;
     set_foe_hp(&mut world, FOE_HP);
@@ -283,9 +251,6 @@ fn the_hp_condition_reads_the_target() {
     assert!(hp(&world, FOE) < FOE_HP, "the owner's own HP is not asked");
 }
 
-/// Cubics go with their owner, on leaving the world and on death (`Player.doDie`:
-/// "Unsummon Cubics"). The caster entity must go with the cubic whichever way
-/// it goes, or every summon leaks one.
 #[test]
 fn a_cubic_that_goes_takes_its_caster_entity() {
     let cases: [(&str, fn(&mut World)); 3] = [
@@ -312,8 +277,6 @@ fn a_cubic_that_goes_takes_its_caster_entity() {
     }
 }
 
-/// A cubic must reach other players' clients: summoning one sends an onlooker
-/// a `CharInfo` whose cubic list holds its id, and losing it one with none.
 #[test]
 fn char_info_carries_the_cubic_ids() {
     let shown_id = 77;
@@ -335,7 +298,7 @@ fn char_info_carries_the_cubic_ids() {
     remove_cubic(&mut world, OWNER, shown_id);
     let without = char_info();
 
-    // The two part at the cubic list: a short count, then a short per id.
+    // The cubic list is a short count, then a short per id.
     let at = with
         .iter()
         .zip(&without)
@@ -350,13 +313,7 @@ fn char_info_carries_the_cubic_ids() {
     assert_eq!(with[at + 4..], without[at + 2..], "and nothing else");
 }
 
-/// The point of the caster entity: cubic damage must scale off the **cubic's**
-/// `power`, not its owner's m.atk.
-///
-/// Java's `Cubic extends Creature` with `getBasePAtk()/getBaseMAtk()` both
-/// returning `power / 10`, and casts with `skill.activateSkill(this, target)`.
-/// Passing the owner instead made a levelled mage's cubic hit many times
-/// harder than retail, and "it hits" does not catch that.
+/// A cubic's base P.Atk and M.Atk are its `power / 10`, never the owner's.
 #[test]
 fn cubic_damage_scales_off_the_cubic_not_the_owner() {
     let damage_with_owner_matk = |m_atk: f64| {
@@ -364,8 +321,8 @@ fn cubic_damage_scales_off_the_cubic_not_the_owner() {
         selected_foe(&mut world);
         world.comp_mut::<CombatStats>(OWNER).m_atk = m_atk;
         summon(&mut world, CUBIC_ID, 1);
-        // The skill pick, its success roll, then no magic crit (rolled in
-        // the damage handler), so the two runs compare like for like.
+        // Rolls: the skill pick, its success, then no magic crit, so the two
+        // runs compare.
         world.force_rolls([0, 0, 999]);
         handle_cubic_action(&mut world, OWNER, CUBIC_ID);
         FOE_HP - hp(&world, FOE)
@@ -376,10 +333,6 @@ fn cubic_damage_scales_off_the_cubic_not_the_owner() {
     assert_eq!(weak_owner, damage_with_owner_matk(5_000.0));
 }
 
-/// The cubic borrows its owner's **level** even though it uses its own power —
-/// Java `Cubic.getLevel()` is `return _owner.getLevel()`. With the caster
-/// resolving to level 1 instead, every cast was resisted and the cubic did no
-/// damage at all.
 #[test]
 fn the_cubic_borrows_its_owners_level() {
     let (mut world, _rx) = cubic_world([attack_template(1)]);
@@ -391,9 +344,6 @@ fn the_cubic_borrows_its_owners_level() {
     );
 }
 
-/// `actionHeal` without a party takes the owner's servitors and pet as
-/// candidates: the Life Cubic heals a wounded servitor ahead of its healthy
-/// owner.
 #[test]
 fn a_heal_cubic_tends_the_owners_servitor() {
     const HEAL_SKILL: i32 = 4051;
@@ -434,7 +384,7 @@ fn a_heal_cubic_tends_the_owners_servitor() {
     v.cur_hp = f64::from(v.max_hp) * 0.2;
     let before = hp(&world, servitor);
     summon(&mut world, 3, 1);
-    // `triggerRate` roll, `successRate` roll, then `nextDouble() > 0.2`.
+    // Rolls: `triggerRate`, `successRate`, then `nextDouble() > 0.2`.
     world.clear_forced_rolls();
     world.force_rolls([0, 0, 900_000]);
     handle_cubic_action(&mut world, OWNER, 3);

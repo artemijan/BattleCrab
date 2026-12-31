@@ -1,23 +1,3 @@
-//! Port of `instancemanager/MapRegionManager` + `model/MapRegion`, scoped to
-//! the death→"to village" flow: map every world position to its region and
-//! hand out that region's town respawn points.
-//!
-//! Java `getTeleToLocation(TOWN)` resolves the region in two steps, and both
-//! are ported here: an enclosing **`RespawnZone`** (`data/zones/respawn.xml`)
-//! wins first (its per-race `<race point=…>` names the target region — this is
-//! what pulls e.g. Elven Ruins back to Talking Island even though its coarse
-//! 32768-unit map tile is shared with Giran Harbour); only outside every
-//! `RespawnZone` does it fall back to the map-tile lookup (`getMapRegion`).
-//!
-//! The chaotic (`isChaotic`) points — where a player with negative reputation
-//! respawns, `getNearestKarmaRespawn` — and the `<banned race= point=/>`
-//! redirects are kept beside the regions, by region name. Java also reads the
-//! `isOther` and `isBanish` points of a region and never uses them (the siege
-//! "other" town is the residence zone's list), so they are not kept.
-//!
-//! Not here: castle/fort/clan-hall teleport targets, which the restart handler
-//! resolves itself.
-
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
@@ -30,39 +10,24 @@ use crate::xml;
 use crate::xml::attr_str;
 
 pub const MAPREGION_DIR: &str = "data/mapregion";
-/// `data/zones/respawn.xml` — the `RespawnZone` polygons consulted before the
-/// map-tile fallback.
 pub const RESPAWN_ZONE_FILE: &str = "data/zones/respawn.xml";
 
-/// Java `MapRegionManager.DEFAULT_RESPAWN`.
 const DEFAULT_RESPAWN: &str = "talking_island_town";
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MapRegion {
     pub name: String,
-    /// `locId`: the client "Current location: … (near X)" system-message id
-    /// for this region (`MapRegion.getLocId`, the `/loc` user command). 0
-    /// when the XML has none.
     pub loc_id: i32,
-    /// `bbs`: the community-board region code (`MapRegion.getBbs`). This is
-    /// what Java's `MapRegionManager.getBBs(loc)` returns, and it is the
-    /// "location" a party matching room is created in and filtered by (G30).
     pub bbs: i32,
-    /// Ordinary (non-chaotic, non-other) respawn points.
     pub respawn_points: Vec<(i32, i32, i32)>,
-    /// `<map X= Y=/>` tile coordinates this region covers.
     pub tiles: Vec<(i32, i32)>,
 }
 
-/// Port of `zone/type/RespawnZone`: a polygon (+ z band) that overrides the
-/// map-tile lookup, mapping the dying player's race to a target region name
-/// (`_raceRespawnPoint`).
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub struct RespawnZone {
     #[allow(dead_code)]
     pub name: String,
     pub territory: Territory,
-    /// `<race name= point=/>`: race → target region name.
     pub race_points: FxHashMap<Race, String>,
 }
 
@@ -70,21 +35,14 @@ pub struct RespawnZone {
 pub struct MapRegionData {
     regions: Vec<MapRegion>,
     respawn_zones: Vec<RespawnZone>,
-    /// `chaoticSpawnLocs` per region name: the `isChaotic` respawn points.
     chaotic_points: FxHashMap<String, Vec<(i32, i32, i32)>>,
-    /// `bannedRaces` per region name: a race that may not respawn there, and
-    /// the region it is sent to instead.
     banned_races: FxHashMap<String, FxHashMap<Race, String>>,
-    /// `town` per region name (`MapRegion.getTown`, the `//zone_check` "Closest
-    /// Town" line).
     #[serde(default)]
     towns: FxHashMap<String, String>,
 }
 
-/// Java `MapRegionData.DEFAULT_TOWN`: the closest town off the map.
 const DEFAULT_TOWN: &str = "Aden Castle Town";
 
-/// `getMapRegionX/Y`: world coordinate → 32768-unit map tile index.
 fn map_tile_x(x: i32) -> i32 {
     (x >> 15) + 9 + 11
 }
@@ -137,7 +95,6 @@ impl MapRegionData {
         Self::from_regions(Vec::new())
     }
 
-    /// Synthetic regions for unit tests.
     #[doc(hidden)]
     #[must_use]
     pub fn from_regions(regions: Vec<MapRegion>) -> Self {
@@ -150,7 +107,6 @@ impl MapRegionData {
         }
     }
 
-    /// Synthetic regions + respawn zones for unit tests.
     #[doc(hidden)]
     #[must_use]
     pub fn from_parts(regions: Vec<MapRegion>, respawn_zones: Vec<RespawnZone>) -> Self {
@@ -163,13 +119,11 @@ impl MapRegionData {
         }
     }
 
-    /// `getMapRegionX(posX)` / `getMapRegionY(posY)`: the map tile indices.
     #[must_use]
     pub fn tile_of(x: i32, y: i32) -> (i32, i32) {
         (map_tile_x(x), map_tile_y(y))
     }
 
-    /// `getClosestTownName(creature)`: the `town` of the map tile's region,
     /// `"Aden Castle Town"` off the map.
     pub fn closest_town_name(&self, x: i32, y: i32) -> &str {
         self.region_at(x, y)
@@ -177,17 +131,12 @@ impl MapRegionData {
             .map_or(DEFAULT_TOWN, String::as_str)
     }
 
-    /// `getSpawnLocByRegionName(name)` → `MapRegion.getSpawnLoc()`: the
-    /// region's ordinary respawn point, `pick` choosing among them
-    /// (`RandomRespawnInTownEnabled`; the caller rolls). `None` for an unknown
-    /// region or one with no points.
     #[must_use]
     pub fn spawn_loc_by_region_name(&self, name: &str, pick: usize) -> Option<(i32, i32, i32)> {
         let points = &self.region_by_name(name)?.respawn_points;
         (!points.is_empty()).then(|| points[pick % points.len()])
     }
 
-    /// `getMapRegion(locX, locY)`.
     #[must_use]
     pub fn region_at(&self, x: i32, y: i32) -> Option<&MapRegion> {
         let tile = (map_tile_x(x), map_tile_y(y));
@@ -198,9 +147,6 @@ impl MapRegionData {
         self.regions.iter().find(|r| r.name == name)
     }
 
-    /// `MapRegionManager.getBBs(loc)` — the community-board region code at a
-    /// point, falling back to the default respawn region's code exactly like
-    /// Java (`REGIONS.get(DEFAULT_RESPAWN).getBbs()`), then to 0.
     #[must_use]
     pub fn bbs_at(&self, x: i32, y: i32) -> i32 {
         self.region_at(x, y)
@@ -208,19 +154,14 @@ impl MapRegionData {
             .map_or(0, |r| r.bbs)
     }
 
-    /// `ZoneManager.getZone(loc, RespawnZone.class)`: the first `RespawnZone`
-    /// whose polygon and z band contain the point.
     fn respawn_zone_at(&self, x: i32, y: i32, z: i32) -> Option<&RespawnZone> {
         self.respawn_zones.iter().find(|zn| {
             z >= zn.territory.min_z && z <= zn.territory.max_z && zn.territory.contains_2d(x, y)
         })
     }
 
-    /// The `/loc` region id (`Loc.java`): inside a `RespawnZone`,
-    /// `getRestartRegionLocId(player, <the zone's HUMAN point>)` — that
-    /// region's `locId`, following its `<banned>` redirect for `race`, the
-    /// default respawn region's when the name is unknown — else the map
-    /// tile's (`getMapRegionLocId`), 0 off the map.
+    /// An enclosing `RespawnZone` answers with the region of its HUMAN point,
+    /// redirected by `race`; else the map tile's region; 0 off the map.
     #[must_use]
     pub fn loc_id_at(&self, x: i32, y: i32, z: i32, race: Race) -> i32 {
         let Some(zone) = self.respawn_zone_at(x, y, z) else {
@@ -234,8 +175,8 @@ impl MapRegionData {
         else {
             return default();
         };
-        // Java recurses with no end; the walk is bounded as in
-        // `respawn_region`.
+        // Bounded, so that two regions banning a race to each other cannot loop
+        // for ever.
         for _ in 0..self.regions.len() {
             let Some(point) = self.banned_redirect(region, race) else {
                 break;
@@ -248,8 +189,6 @@ impl MapRegionData {
         region.loc_id
     }
 
-    /// The region `race` is sent to instead of `region`, when the region bans
-    /// it (`bannedRaces`).
     fn banned_redirect(&self, region: &MapRegion, race: Race) -> Option<&str> {
         self.banned_races
             .get(&region.name)
@@ -257,17 +196,7 @@ impl MapRegionData {
             .map(String::as_str)
     }
 
-    /// The region a player of `race` at this point respawns in — the part
-    /// `getNearestTownRespawn` and `getNearestKarmaRespawn` share. Java
-    /// resolves it in two steps:
-    ///
-    /// 1. an enclosing `RespawnZone` (`getRespawnPoint(race)` → region name,
-    ///    then `getRestartRegionSpawnLoc`, which defaults to
-    ///    `talking_island_town` when the name is missing/unknown and follows
-    ///    the `<banned>` redirects of the regions it lands on), else
-    /// 2. the map-tile region (`getMapRegion`) — its `<banned>` redirect when
-    ///    the race has one and the named region exists — defaulting to
-    ///    `talking_island_town` on a miss (Java's catch-all).
+    /// An enclosing `RespawnZone` wins over the map tile.
     fn respawn_region(&self, x: i32, y: i32, z: i32, race: Race) -> Option<&MapRegion> {
         if let Some(zone) = self.respawn_zone_at(x, y, z) {
             let mut region = zone
@@ -275,8 +204,8 @@ impl MapRegionData {
                 .get(&race)
                 .and_then(|name| self.region_by_name(name))
                 .or_else(|| self.region_by_name(DEFAULT_RESPAWN))?;
-            // Java recurses with no end; two regions banning the race to each
-            // other would never return, so the walk is bounded here.
+            // Bounded, so that two regions banning a race to each other cannot
+            // loop for ever.
             for _ in 0..self.regions.len() {
                 let Some(point) = self.banned_redirect(region, race) else {
                     break;
@@ -297,12 +226,6 @@ impl MapRegionData {
         )
     }
 
-    /// `getTeleToLocation(creature, TeleportWhereType.TOWN)` narrowed to its
-    /// last step, `getNearestTownRespawn`: an ordinary spawn point of the
-    /// region `Self::respawn_region` resolves.
-    ///
-    /// `pick` indexes into the chosen region's ordinary spawn points
-    /// (`RandomRespawnInTownEnabled` — the caller rolls).
     #[must_use]
     pub fn town_respawn(
         &self,
@@ -319,9 +242,6 @@ impl MapRegionData {
         Some(region.respawn_points[pick % region.respawn_points.len()])
     }
 
-    /// `getNearestKarmaRespawn`: a chaotic spawn point of the same region,
-    /// for a player with negative reputation. A region without chaotic points
-    /// answers with an ordinary one (`getChaoticSpawnLoc`).
     #[must_use]
     pub fn chaotic_respawn(
         &self,
@@ -395,9 +315,6 @@ fn parse_str(
             }
             "respawnPoint" => {
                 if let Some(r) = cur.as_mut() {
-                    // Java sorts a point into one list, asking `isOther`
-                    // first, then `isChaotic`, then `isBanish`. The "other"
-                    // and banish lists have no reader and are dropped.
                     let flag = |k: &str| attr(k).is_some_and(|v| v == "true");
                     let other = flag("isOther");
                     let chaotic = !other && flag("isChaotic");
@@ -442,9 +359,6 @@ fn parse_str(
     }
 }
 
-/// Parse the `type="RespawnZone"` entries of `respawn.xml`. Same geometry rules
-/// as `zone_data`/`spawn_data` (`<node X= Y=/>` + `minZ`/`maxZ`, all `NPoly` in
-/// this dist), plus the per-race `<race name= point=/>` region map.
 fn parse_respawn_zones(content: &str) -> Vec<RespawnZone> {
     struct Pending {
         name: String,
@@ -539,9 +453,6 @@ fn parse_respawn_zones(content: &str) -> Vec<RespawnZone> {
 mod tests {
     use super::*;
 
-    /// Two map tiles side by side, `west` (20, 18) and `east` (21, 18), and the
-    /// default region on none. `east` bans dark elves to `west`; a respawn zone
-    /// in the west tile sends humans and dark elves east.
     fn regions() -> MapRegionData {
         let mut data = MapRegionData::empty();
         parse_str(
@@ -591,16 +502,12 @@ mod tests {
     const RUINS: (i32, i32, i32) = (500, 500, 0);
     const OFF_THE_MAP: (i32, i32, i32) = (-800_000, -800_000, 0);
 
-    /// The x of the town point: 1 for the default region, 10 and 11 for
-    /// `west`, 20 for `east`.
     fn town(data: &MapRegionData, (x, y, z): (i32, i32, i32), race: Race, pick: usize) -> i32 {
         data.town_respawn(x, y, z, race, pick)
             .expect("a respawn point")
             .0
     }
 
-    /// Outside every respawn zone the map tile decides; `pick` walks the
-    /// region's ordinary points, and off the map the default region answers.
     #[test]
     fn the_map_tile_names_the_respawn_town() {
         let d = regions();
@@ -622,7 +529,6 @@ mod tests {
         assert_eq!(town(&d, RUINS, Race::Human, 0), 20);
         let above = (RUINS.0, RUINS.1, 200);
         assert_eq!(town(&d, above, Race::Human, 0), 10, "outside its z band");
-        // A race it does not list, or a region that does not exist.
         assert_eq!(town(&d, RUINS, Race::Orc, 0), 1);
         assert_eq!(town(&d, RUINS, Race::Elf, 0), 1);
     }
@@ -634,8 +540,6 @@ mod tests {
         assert_eq!(town(&d, RUINS, Race::DarkElf, 0), 10, "by respawn zone");
     }
 
-    /// `getNearestKarmaRespawn`: the region's chaotic point, or an ordinary
-    /// one where it has none.
     #[test]
     fn a_chaotic_player_gets_the_chaotic_points() {
         let d = regions();
@@ -647,9 +551,6 @@ mod tests {
         assert_eq!(chaotic(EAST, 0), Some(20));
     }
 
-    /// `/loc` follows the zone's HUMAN point whatever the race, then that
-    /// region's ban; the board code and the town name have their own defaults
-    /// off the map.
     #[test]
     fn a_position_names_its_region() {
         let d = regions();

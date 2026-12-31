@@ -1,8 +1,3 @@
-//! Utilize The Darkness Seed Of Annihilation (781) — port of
-//! `dist/game/data/scripts/quests/Q00781_UtilizeTheDarknessSeedOfAnnihilation/`:
-//! 50 to 500 soul stone dusts from the Seed of Annihilation for Klemis, from
-//! 85. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::MinLevel,
@@ -24,10 +19,8 @@ const SOUL_STONE_DUST: i32 = 15536;
 const SOUL_STONE_FRAGMENT: i32 = 15486;
 const MIN_LEVEL: i32 = 85;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "clemis_q0781_02.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "clemis_q0781_01.htm"),
     (ANY, At(1), "clemis_q0781_05.htm"),
@@ -36,7 +29,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("clemis_q0781_03.htm", Show),
     ("clemis_q0781_09.htm", Show),

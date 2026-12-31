@@ -1,20 +1,8 @@
-//! Tainted Dimension (instance template 192) — port of
-//! `dist/game/data/scripts/instances/TaintedDimension/`, the scene on the way
-//! through the Anghel Waterfall into Ancient Arcan: nine priests of Shilen and
-//! their leader give nine lives to the Goddess of Destruction. With it the
-//! waterfall itself (zone 12015) out of
-//! `ai/areas/AncientCityArcan/AncientArcanCity.java`, whose ceremony in the
-//! city is in `scripts/ai/areas/ancient_city_arcan/arcan_city.rs`.
-//!
-//! F250: the dead who rise were to cry out 15 to 18 seconds after they come,
-//! and the scene ends after six.
-
 use crate::game_loop::npc::spawn_scripts::{SpawnActivity, random_walk_enabled};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 
 pub const TEMPLATE_ID: i32 = 192;
-/// `anghel_waterfall_magmeld_teleport`.
 const WATERFALL: i32 = 12015;
 const ANCIENT_ARCAN_CITY: (i32, i32, i32) = (207_559, 86429, -1000);
 
@@ -47,26 +35,22 @@ const I_DON_T_WANNA_DIE: i32 = 8_888_111;
 const OH_EINHASAD: i32 = 8_888_113;
 const DIRTY_SHILEN_S_DOGS: i32 = 8_888_115;
 const DEAR_THE_GODDESS: i32 = 2_010_111;
-/// Uh ah ah ah ah… Ah ah ah uh uh…
 const RISEN_FIRST_LINE: i32 = 44_440_000;
 
 pub struct TaintedDimension;
 
-/// The priests who answer their leader.
 fn followers(ctx: &QuestCtx, world: i32) -> Vec<i32> {
     let mut priests = ctx.instance_alive_npcs(world, MYSTERIOUS_PRIEST);
     priests.retain(|&p| p != ctx.npc);
     priests
 }
 
-/// The wards in the circle go off one after another.
 fn rumble(ctx: &mut QuestCtx, world: i32) {
     for priest in followers(ctx, world) {
         ctx.npc_say_of(priest, FOR_THE_DESTRUCTION);
     }
     for ward in ctx.instance_alive_npcs(world, WARD) {
         match ctx.npc_script_value_of(ward) {
-            // The one by the door.
             0 => {}
             1 => {
                 ctx.add_timer("WARD_BOOM_TIMER", 7000, ward, 0);
@@ -95,7 +79,6 @@ fn raise_the_dead(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for TaintedDimension {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -139,8 +122,6 @@ impl QuestScript for TaintedDimension {
         }
     }
 
-    /// The dead do not stir: `setRandomAnimation(false)`, the walk left as
-    /// the template has it.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         let walks = ctx
@@ -172,7 +153,7 @@ impl QuestScript for TaintedDimension {
                 ctx.set_npc_script_value_of(ward, n.to_i32() + 1);
             }
         }
-        // Between so many seconds and so many.
+        // (from, to) in seconds.
         for (id, (from, to)) in HUMANS.into_iter().zip([(10, 14), (6, 10), (6, 11), (5, 9)]) {
             for human in ctx.instance_alive_npcs(world, id) {
                 let wait = 1000 * (from + ctx.roll(to - from + 1)).to_u64();

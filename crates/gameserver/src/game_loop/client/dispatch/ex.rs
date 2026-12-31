@@ -1,5 +1,3 @@
-//! The per-domain dispatchers for the `0xD0` ex-packet sub-opcodes.
-
 use crate::game_loop::client::lobby;
 use crate::game_loop::party;
 use crate::game_loop::session::ClientSession;
@@ -19,8 +17,6 @@ use crate::game_loop::space::position::{
     requests::handle_ex_send_selected_quest_zone_id, requests::handle_request_stop_move,
 };
 
-/// The character lobby, entering the world, secondary password, client settings
-/// and leaving.
 pub(super) fn dispatch_session_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -40,9 +36,8 @@ pub(super) fn dispatch_session_ex_packet(
         exop::REQUEST_EX_2ND_PASSWORD_REQ => {
             crate::game_loop::client::secondary_auth::handle_req(world, client_id, ex_body);
         }
-        // RequestHardWareInfo (G31): store the client's hardware fingerprint,
-        // then apply any HWID punishment now known to match (the packet can
-        // arrive after enter-world, so re-check here rather than only on login).
+        // The hardware packet can arrive after enter-world, so HWID punishments
+        // are re-checked here and not only on login.
         exop::REQUEST_HARDWARE_INFO => {
             if let Some(hw) = cp::session::HardwareInfo::read(ex_body) {
                 world.hwids.insert(client_id, hw);
@@ -75,7 +70,6 @@ pub(super) fn dispatch_session_ex_packet(
     }
 }
 
-/// Moving, rotating, vehicles, Sayune jumps and observation.
 pub(super) fn dispatch_movement_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -83,15 +77,12 @@ pub(super) fn dispatch_movement_ex_packet(
     ex_body: &[u8],
 ) {
     match sub {
-        // An airship rider walking on deck (IN_GAME).
         exop::MOVE_TO_LOCATION_IN_AIR_SHIP => {
             crate::game_loop::space::airships::handle_move_in_air_ship(world, client_id, ex_body);
         }
-        // The captain steering (IN_GAME).
         exop::MOVE_TO_LOCATION_AIR_SHIP => {
             crate::game_loop::space::clan_airships::handle_move_air_ship(world, client_id, ex_body);
         }
-        // The lifts (IN_GAME).
         exop::REQUEST_SHUTTLE_GET_ON => {
             crate::game_loop::space::shuttles::handle_get_on(world, client_id, ex_body);
         }
@@ -104,16 +95,13 @@ pub(super) fn dispatch_movement_ex_packet(
         exop::CANNOT_MOVE_ANYMORE_IN_SHUTTLE => {
             crate::game_loop::space::shuttles::handle_cannot_move(world, client_id, ex_body);
         }
-        // Sayune (IN_GAME): the jump button, and each hop after it.
         exop::REQUEST_FLY_MOVE_START => {
             crate::game_loop::space::sayune::handle_request_fly_move_start(world, client_id);
         }
         exop::REQUEST_FLY_MOVE => {
             crate::game_loop::space::sayune::handle_request_fly_move(world, client_id, ex_body);
         }
-        // RequestStopMove (IN_GAME): empty body; stop the walk at the current spot.
         exop::REQUEST_STOP_MOVE => handle_request_stop_move(world, client_id),
-        // ExSendSelectedQuestZoneID (IN_GAME): store the selected quest zone id.
         exop::EX_SEND_SELECTED_QUEST_ZONE_ID => {
             handle_ex_send_selected_quest_zone_id(world, client_id, ex_body);
         }
@@ -121,7 +109,6 @@ pub(super) fn dispatch_movement_ex_packet(
     }
 }
 
-/// Targeting, attacking, dying and restarting, and duels.
 pub(super) fn dispatch_combat_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -143,7 +130,6 @@ pub(super) fn dispatch_combat_ex_packet(
     }
 }
 
-/// Skill use, lists, learning, enchanting and abilities.
 pub(super) fn dispatch_skill_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -156,8 +142,6 @@ pub(super) fn dispatch_skill_ex_packet(
                 world, client_id, ex_body,
             );
         }
-        // Skill enchanting (G19): the enchant window's info/detail queries and
-        // the enchant itself.
         exop::REQUEST_EX_ENCHANT_SKILL_INFO => {
             crate::game_loop::skills::enchant::handle_request_enchant_skill_info(
                 world, client_id, ex_body,
@@ -186,14 +170,11 @@ pub(super) fn dispatch_skill_ex_packet(
         exop::REQUEST_ABILITY_WND_CLOSE => {
             ability::handle_request_ability_wnd(world, client_id, false);
         }
-        // RequestDispel (IN_GAME): alt+click a buff icon to cancel the buff.
         exop::REQUEST_DISPEL => handle_request_dispel(world, client_id, ex_body),
         _ => unreachable!("`on_ex_packet` routed another opcode to `dispatch_skill_ex_packet`"),
     }
 }
 
-/// The inventory: using, dropping, destroying, enchanting, augmenting and the
-/// other item-upgrade windows.
 pub(super) fn dispatch_item_ex_packet(world: &mut World, client_id: u32, sub: u16, ex_body: &[u8]) {
     match sub {
         exop::REQUEST_CONFIRM_TARGET_ITEM => {
@@ -205,8 +186,6 @@ pub(super) fn dispatch_item_ex_packet(world: &mut World, client_id: u32, sub: u1
         exop::REQUEST_CONFIRM_CANCEL_ITEM => {
             augment::handle_confirm_cancel_item(world, client_id, ex_body);
         }
-        // RequestExMagicSkillUseGround (IN_GAME): a GROUND-target cast aimed
-        // at a world position (G19).
         exop::REQUEST_CURSED_WEAPON_LIST => {
             crate::game_loop::items::cursed_weapon::handle_request_list(world, client_id);
         }
@@ -329,8 +308,6 @@ pub(super) fn dispatch_item_ex_packet(world: &mut World, client_id: u32, sub: u1
     }
 }
 
-/// The character itself: shortcuts and macros, henna, beauty shop, bookmarks,
-/// nickname and the other personal windows.
 pub(super) fn dispatch_character_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -338,7 +315,6 @@ pub(super) fn dispatch_character_ex_packet(
     ex_body: &[u8],
 ) {
     match sub {
-        // My Teleports (IN_GAME): sub-dispatched on the body's first int.
         exop::EX_BOOKMARK_PACKET => {
             crate::game_loop::character::bookmarks::handle_request(world, client_id, ex_body);
         }
@@ -369,7 +345,6 @@ pub(super) fn dispatch_character_ex_packet(
         exop::REQUEST_MONSTER_BOOK_REWARD => {
             crate::game_loop::character::monster_book::handle_reward(world, client_id, ex_body);
         }
-        // `RequestInzoneWaitingTime`: `_hide = readByte() == 0`.
         exop::REQUEST_IN_ZONE_WAITING_TIME => {
             if let (Some(&flag), Some(player)) = (ex_body.first(), world.player_oid(client_id)) {
                 crate::game_loop::client::user_commands::send_inzone_waiting(
@@ -392,8 +367,6 @@ pub(super) fn dispatch_character_ex_packet(
     }
 }
 
-/// Chat, block list, friends, contacts, party and party rooms, command
-/// channels, mentoring, mail and petitions.
 pub(super) fn dispatch_social_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -401,14 +374,11 @@ pub(super) fn dispatch_social_ex_packet(
     ex_body: &[u8],
 ) {
     match sub {
-        // RequestExRqItemLink (IN_GAME): the "?" on a shift-clicked item link
-        // in chat was clicked; answer with that item's row.
         exop::REQUEST_EX_RQ_ITEM_LINK => {
             crate::game_loop::social::chat::item_link::handle_request_item_link(
                 world, client_id, ex_body,
             );
         }
-        // Item auction (G30.5): bid on / request info about an auction.
         exop::REQUEST_POST_ITEM_LIST => {
             crate::game_loop::mail::handle_post_item_list(world, client_id);
         }
@@ -498,7 +468,6 @@ pub(super) fn dispatch_social_ex_packet(
         exop::REQUEST_VOTE_NEW => {
             crate::game_loop::character::reco::handle_request_vote_new(world, client_id, ex_body);
         }
-        // Command channels (MPCC).
         exop::REQUEST_EX_ASK_JOIN_MPCC => {
             crate::game_loop::party::command_channel::handle_request_ex_ask_join_mpcc(
                 world, client_id, ex_body,
@@ -519,7 +488,6 @@ pub(super) fn dispatch_social_ex_packet(
                 world, client_id, ex_body,
             );
         }
-        // MPCC matching rooms.
         exop::REQUEST_EX_LIST_MPCC_WAITING => {
             crate::game_loop::party::command_channel::handle_request_ex_list_mpcc_waiting(
                 world, client_id, ex_body,
@@ -612,7 +580,6 @@ pub(super) fn dispatch_social_ex_packet(
     }
 }
 
-/// Clans, alliances, crests, recruitment, clan halls, sieges and fortresses.
 pub(super) fn dispatch_clan_siege_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -620,10 +587,6 @@ pub(super) fn dispatch_clan_siege_ex_packet(
     ex_body: &[u8],
 ) {
     match sub {
-        // RequestAllCastleInfo / RequestAllFortressInfo (IN_GAME): the world
-        // map window asking for the ownership overlays. Java also refreshes
-        // the requester's PartyMemberPosition on the castle request (the map
-        // shows party member dots).
         exop::REQUEST_ALL_CASTLE_INFO => {
             if let Some(cs @ ClientSession::InGame(session)) = world.clients.get(&client_id) {
                 cs.send(crate::game_loop::siege::residence_info::ex_show_castle_info(world));
@@ -711,7 +674,6 @@ pub(super) fn dispatch_clan_siege_ex_packet(
         exop::EX_PLEDGE_ITEM_BUY => {
             crate::game_loop::clans::shop::handle_item_buy(world, client_id, ex_body);
         }
-        // Clan ranks & power grades (G18 slice 3).
         exop::REQUEST_PLEDGE_POWER_GRADE_LIST => {
             crate::game_loop::clans::handle_request_pledge_power_grade_list(world, client_id);
         }
@@ -749,9 +711,6 @@ pub(super) fn dispatch_clan_siege_ex_packet(
                 world, client_id, ex_body,
             );
         }
-        // Clan recruitment registry (G18 slice 8): the board (browse/search/
-        // register/detail), the applicant queue (view/accept/reject), the
-        // global waiting list (browse/register), and open-joining sign-in.
         exop::REQUEST_PLEDGE_RECRUIT_INFO => {
             crate::game_loop::clans::handle_request_pledge_recruit_info(world, client_id, ex_body);
         }
@@ -819,8 +778,6 @@ pub(super) fn dispatch_clan_siege_ex_packet(
     }
 }
 
-/// Shops, warehouses and freight, private stores, trade, crafting, multisell,
-/// commission, item auctions and the manor.
 pub(super) fn dispatch_commerce_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -828,8 +785,6 @@ pub(super) fn dispatch_commerce_ex_packet(
     ex_body: &[u8],
 ) {
     match sub {
-        // RequestManorList (IN_GAME): `ExSendManorList.STATIC_PACKET` — every
-        // castle, whether or not the manor is enabled.
         exop::REQUEST_MANOR_LIST => {
             let mut castle_ids: Vec<i32> = world.castles.iter().map(|c| c.id).collect();
             castle_ids.sort_unstable();
@@ -875,12 +830,7 @@ pub(super) fn dispatch_commerce_ex_packet(
                 world, client_id, ex_body,
             );
         }
-        // RequestBuySellUIClose: Java answers `sendItemList(true)`, i.e. the
-        // same refresh as RequestItemList — including its
-        // `isInventoryDisabled()` gate, which `handle_request_item_list`
-        // applies for both.
         exop::REQUEST_BUY_SELL_UI_CLOSE => handle_request_item_list(world, client_id),
-        // RequestRefundItem (IN_GAME): buy back from the sell window's refund tab.
         exop::REQUEST_REFUND_ITEM => {
             crate::game_loop::commerce::shop::handle_request_refund_item(world, client_id, ex_body);
         }
@@ -893,8 +843,6 @@ pub(super) fn dispatch_commerce_ex_packet(
     }
 }
 
-/// NPC dialogs, bypasses, quests and tutorials, user commands and the community
-/// board.
 pub(super) fn dispatch_npc_ex_packet(world: &mut World, client_id: u32, sub: u16, ex_body: &[u8]) {
     match sub {
         exop::REQUEST_CALL_TO_CHANGE_CLASS => {
@@ -902,13 +850,11 @@ pub(super) fn dispatch_npc_ex_packet(world: &mut World, client_id: u32, sub: u16
                 world, client_id,
             );
         }
-        // RequestChangeToAwakenedClass (IN_GAME): the awakening dialog's answer.
         exop::REQUEST_CHANGE_TO_AWAKENED_CLASS => {
             crate::game_loop::quests::dispatch::handle_request_change_to_awakened_class(
                 world, client_id, ex_body,
             );
         }
-        // `RequestSeedPhase`.
         exop::REQUEST_SEED_PHASE => {
             let state = (world.script_hooks.sod_state)(world);
             let packet = network::server_packets::ex_show_seed_map_info(state);
@@ -929,7 +875,6 @@ pub(super) fn dispatch_npc_ex_packet(world: &mut World, client_id: u32, sub: u16
     }
 }
 
-/// Olympiad, Ceremony of Chaos, Block Checker, fishing and event rankings.
 pub(super) fn dispatch_event_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -937,7 +882,6 @@ pub(super) fn dispatch_event_ex_packet(
     ex_body: &[u8],
 ) {
     match sub {
-        // The Ceremony of Chaos (IN_GAME).
         exop::REQUEST_JOIN_CURIOUS_HOUSE => {
             crate::game_loop::events::ceremony_of_chaos::handle_join(world, client_id);
         }
@@ -950,19 +894,15 @@ pub(super) fn dispatch_event_ex_packet(
         exop::REQUEST_CURIOUS_HOUSE_HTML => {
             crate::game_loop::events::ceremony_of_chaos::handle_html(world, client_id);
         }
-        // Handy's Block Checker lobby (IN_GAME).
         exop::REQUEST_EX_CUBE_GAME_CHANGE_TEAM => {
             crate::game_loop::events::block_checker::handle_change_team(world, client_id, ex_body);
         }
         exop::REQUEST_EX_CUBE_GAME_READY_ANSWER => {
             crate::game_loop::events::block_checker::handle_ready_answer(world, client_id, ex_body);
         }
-        // Olympiad observer mode (G25): leave observing, or (re)open the
-        // ongoing-match list. The list request/refresh just re-sends it.
         exop::REQUEST_OLYMPIAD_OBSERVER_END => {
             if let Some(ClientSession::InGame(session)) = world.clients.get(&client_id) {
                 let player = session.player_object_id();
-                // Java's `if player.inObserverMode()` guard.
                 if crate::game_loop::olympiad::is_observing(world, player) {
                     crate::game_loop::olympiad::leave_observer(world, client_id, player);
                 }
@@ -971,7 +911,6 @@ pub(super) fn dispatch_event_ex_packet(
         exop::REQUEST_OLYMPIAD_MATCH_LIST | exop::REQUEST_EX_OLYMPIAD_MATCH_LIST_REFRESH => {
             crate::game_loop::olympiad::send_match_list(world, client_id);
         }
-        // ExRequestAutoFish (IN_GAME): `readByte() != 0` starts, 0 stops.
         exop::REQUEST_EX_AUTO_FISH => {
             if let Some(ClientSession::InGame(s)) = world.clients.get(&client_id)
                 && let Some(&start) = ex_body.first()
@@ -1002,7 +941,6 @@ pub(super) fn dispatch_event_ex_packet(
     }
 }
 
-/// GM commands, the GM list, snooping and scene playback.
 pub(super) fn dispatch_admin_ex_packet(
     world: &mut World,
     client_id: u32,
@@ -1010,9 +948,6 @@ pub(super) fn dispatch_admin_ex_packet(
     ex_body: &[u8],
 ) {
     match sub {
-        // EndScenePlayer / RequestExEscapeScene (IN_GAME): a cinematic ended
-        // on its own, or the player pressed Esc during an escapable one
-        // (`//playmovie` is the only movie route on this dist).
         exop::END_SCENE_PLAYER => {
             crate::game_loop::admin::effects::handle_end_scene_player(world, client_id, ex_body);
         }

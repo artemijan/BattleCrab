@@ -1,74 +1,47 @@
-//! Mail / post (G30) — port of Java `model/Message` +
-//! `instancemanager/MailManager`.
-//!
-//! A message is a row in `messages` plus, when it carries attachments, a set of
-//! `items` rows parked at `loc = 'MAIL'`, `loc_data = messageId`. Both sides of
-//! a message may be offline, so — unlike the player-owned containers — the whole
-//! store lives on `World` and every mutation writes through to the DB
-//! immediately (the clan-warehouse pattern, not the memory-first player one).
-//!
-//! Out of scope (see `PLAN_G30_MAIL_PARTY_MATCHING.md)`: the commission-house and
-//! prime-shop mail types and their conditional packet blocks, and Mobius's
-//! `CustomMailManager`.
+//! Mail lives on `World`, as both parties may be offline, and every change is
+//! written to the DB at once. Attachments are `items` rows at `loc = 'MAIL'`,
+//! `loc_data` = message id.
 
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
 use enum_ordinalize::Ordinalize;
 
-/// Java `enums/MailType`. The **ordinal is the wire value**, so every
-/// variant keeps its slot and `Ordinalize` derives
-/// both directions from the declaration (see `enums::Race`).
+/// The ordinal is the wire value: keep every variant in its slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ordinalize)]
 #[repr(i32)]
 #[ordinalize(ordinal(pub const fn id, doc = "Java `ordinal()` — the wire value and the stored `messages.send_by_system` column."))]
 #[ordinalize(from_ordinal(const fn checked_from_id, doc = "`values()[ordinal]`, `None` for an ordinal no variant has."))]
 pub enum MailType {
-    /// Player-to-player mail — the only kind a client can send.
     Regular = 0,
     NewsInformer = 1,
     Npc = 2,
     Birthday = 3,
-    /// The auction house's letters (`ItemCommissionManager`).
     CommissionItemReturned = 4,
     CommissionItemSold = 5,
-    /// The Mentor Guide's letters (`ai/others/MentorGuide`).
     MentorNpc = 6,
-    /// A gift: `CustomMailManager` gives a row carrying items this type
-    /// (Java's prime-shop present uses it too).
     PrimeShopGift = 7,
 }
 
 impl MailType {
-    /// Inverse of [`MailType::id`], falling back to `Regular` — a stored type
-    /// this port doesn't know reads as ordinary player mail rather than
-    /// failing the whole mailbox load.
     #[must_use]
     pub fn from_id(v: i32) -> Self {
         Self::checked_from_id(v).unwrap_or(Self::Regular)
     }
 
-    /// Java `Message.getSenderName()` shows a literal "System" for every
-    /// non-`REGULAR` type regardless of the stored sender.
     #[must_use]
     pub fn is_system(self) -> bool {
         !matches!(self, Self::Regular)
     }
 }
 
-/// Java `Message.EXPIRATION` — 360 hours ("15 days") for ordinary mail.
 pub const EXPIRATION_HOURS: i64 = 360;
-/// Java `Message.COD_EXPIRATION` — 12 hours for a payment-request mail.
 pub const COD_EXPIRATION_HOURS: i64 = 12;
 
-/// The `changeId` of `ExChangePostState` (Java `Message.DELETED/READED/REJECTED`).
 pub const STATE_DELETED: i32 = 0;
 pub const STATE_READ: i32 = 1;
 pub const STATE_REJECTED: i32 = 2;
 
-/// One mail message. Mirrors the `messages` table one-to-one, minus the
-/// vestigial `isLocked` column (Java never reads or writes it and derives the
-/// flag from `req_adena > 0`).
 #[derive(Debug, Clone)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -76,32 +49,28 @@ pub const STATE_REJECTED: i32 = 2;
 )]
 pub struct Message {
     pub id: i32,
-    /// `-1` for system mail.
     pub sender_id: i32,
     pub receiver_id: i32,
     pub subject: String,
     pub content: String,
-    /// Absolute epoch millis.
     pub expiration: i64,
-    /// Cash-on-delivery price; `> 0` makes the message "locked".
+    /// Cash on delivery price; above 0 the message is locked.
     pub req_adena: i64,
     pub has_attachments: bool,
     pub unread: bool,
     pub deleted_by_sender: bool,
     pub deleted_by_receiver: bool,
     pub mail_type: MailType,
-    /// Set on the copy generated when a receiver rejects the attachments.
+    /// Set on the copy made when a receiver rejects the attachments.
     pub returned: bool,
-    /// The sold item's preview a `CommissionItemSold` letter shows: its item
-    /// id, enchant level and the six attribute values by client id. Zero on
-    /// every other mail.
+    /// The sold item's preview on a `CommissionItemSold` letter; zero on other
+    /// mail.
     pub item_id: i32,
     pub enchant_lvl: i32,
     pub elementals: [i32; 6],
 }
 
 impl Message {
-    /// Java's player-to-player constructor.
     #[must_use]
     pub fn new_player_mail(
         id: i32,
@@ -138,8 +107,8 @@ impl Message {
         }
     }
 
-    /// Java's system-mail constructor: no live sender, and already "deleted"
-    /// on the sender side so it never shows in anyone's outbox.
+    /// System mail starts as deleted on the sender side, so it never shows in
+    /// an outbox.
     #[must_use]
     pub fn new_system_mail(
         id: i32,
@@ -169,23 +138,19 @@ impl Message {
         }
     }
 
-    /// Whether `object_id` finds it in their inbox.
     fn is_in_inbox_of(&self, object_id: i32) -> bool {
         self.receiver_id == object_id && !self.deleted_by_receiver
     }
 
-    /// Whether `object_id` finds it in their outbox.
     fn is_in_outbox_of(&self, object_id: i32) -> bool {
         self.sender_id == object_id && !self.deleted_by_sender
     }
 
-    /// Java `isLocked()` — a COD mail cannot be opened without paying.
     #[must_use]
     pub fn is_locked(&self) -> bool {
         self.req_adena > 0
     }
 
-    /// Java `getExpirationSeconds()`.
     #[must_use]
     pub fn expiration_seconds(&self) -> i32 {
         (self.expiration / 1000).to_i32()
@@ -197,16 +162,12 @@ impl Message {
     }
 }
 
-/// Java `MailManager`: every message in the world, keyed by id.
 #[derive(Debug, Default)]
 pub struct MailManager {
     pub messages: FxHashMap<i32, Message>,
-    /// Attachments per message id — the `items` rows at `loc = 'MAIL'`.
-    /// Held here rather than on a player because neither party need be online.
     pub attachments: FxHashMap<i32, crate::model::inventory::Inventory>,
 }
 
-/// Java's `INBOX_SIZE`/`OUTBOX_SIZE`.
 pub const MAILBOX_LIMIT: usize = 240;
 
 impl MailManager {
@@ -225,15 +186,11 @@ impl MailManager {
         v
     }
 
-    /// Java `getInbox` — everything addressed to a player that they have not
-    /// deleted, newest first (Java loads `ORDER BY expiration` and the client
-    /// shows them in list order).
     #[must_use]
     pub fn inbox(&self, object_id: i32) -> Vec<&Message> {
         self.newest_first(|m| m.is_in_inbox_of(object_id))
     }
 
-    /// Java `getOutbox`.
     #[must_use]
     pub fn outbox(&self, object_id: i32) -> Vec<&Message> {
         self.newest_first(|m| m.is_in_outbox_of(object_id))
@@ -249,9 +206,6 @@ impl MailManager {
         self.outbox(object_id).len()
     }
 
-    /// Java `getUnreadCount`. Note Java's sibling `hasUnreadPost()` ignores
-    /// `deletedByReceiver` and so can disagree with this; the port uses the
-    /// inbox-based definition everywhere.
     #[must_use]
     pub fn unread_count(&self, object_id: i32) -> i32 {
         self.inbox(object_id)
@@ -271,8 +225,6 @@ impl MailManager {
     }
 }
 
-/// A listing row, flattened out of a [`Message`] so the game-loop layer can
-/// resolve names without borrowing the manager while it writes.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the flags the mail list packets write"
@@ -280,9 +232,7 @@ impl MailManager {
 pub struct MailListRow {
     pub message_id: i32,
     pub subject: String,
-    /// The *other* party: sender for an inbox row, receiver for an outbox row.
     pub counterparty_id: i32,
-    /// Java shows a literal "System" instead of the sender for system mail.
     pub system_sender: bool,
     pub locked: bool,
     pub expiration_seconds: i32,

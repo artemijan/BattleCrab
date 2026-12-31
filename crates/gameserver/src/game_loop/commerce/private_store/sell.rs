@@ -1,6 +1,3 @@
-//! The sell store (and the package sell store): the manage window, the
-//! list, and a customer buying from it.
-
 use super::{
     STORE_TYPE_PACKAGE_SELL, STORE_TYPE_SELL, close_store, in_no_store_zone, is_alike_dead,
     is_sell_store, offered, refuse_without_transactions, sell_store_limit, send_cannot_open_here,
@@ -20,15 +17,12 @@ use data::model::inventory::Inventory;
 use network::client_packets as cp;
 use network::server_packets::{self as sp, StoreLine};
 
-/// `PrivateStoreManageListSell(1 and 2, player, packaged)`: the owner's
-/// available items and the sell list.
 pub(super) fn send_manage_sell_window(
     world: &mut World,
     client_id: u32,
     owner: i32,
     packaged: bool,
 ) {
-    // `player.getSellList().updateItems()` comes first.
     update_sell_items(world, owner);
     let packets = {
         let Some(inv) = world.objects.get_component::<Inventory>(&owner) else {
@@ -40,15 +34,11 @@ pub(super) fn send_manage_sell_window(
             .map_or_default(|store| store.items.iter().map(|s| (s.item_id, s.count)).collect());
         let sellable: Vec<StoreLine> = inv
             .unequipped_with_templates(&world.data.item_data)
-            // Java `getAvailableItems(sellList)`: `Item.isAvailable(owner,
-            // false, false)` over the unequipped items, whatever their
-            // reference price.
             .filter(|(it, t)| {
                 crate::game_loop::items::item_lock::is_available(world, owner, it, t, false, false)
             })
-            // `TradeList.adjustAvailableItem`: a stackable already on the
-            // sell list shows what is left of the stack, or not at all once
-            // the whole stack is listed. A listed non-stackable stays.
+            // A listed stackable shows what is left of its stack; a listed
+            // non-stackable stays.
             .filter_map(|(it, t)| {
                 let mut item = *it;
                 if t.is_stackable
@@ -59,7 +49,6 @@ pub(super) fn send_manage_sell_window(
                     }
                     item.count -= on_list;
                 }
-                // `new TradeItem(item, …)` copies the owner's visual id.
                 Some(StoreLine {
                     item: crate::game_loop::items::conditions::with_owner_visual(
                         world, owner, item,
@@ -79,8 +68,7 @@ pub(super) fn send_manage_sell_window(
     }
 }
 
-/// `RequestPrivateStoreManageSell` (0x30): opens nothing (the user action
-/// does); a dead or Olympiad player gets an `ActionFailed`.
+/// Opens nothing (the user action does).
 pub(crate) fn handle_manage_sell(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -90,7 +78,6 @@ pub(crate) fn handle_manage_sell(world: &mut World, client_id: u32) {
     }
 }
 
-/// `SetPrivateStoreListSell` (0x31): open the sell (or package) store.
 pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((packaged, lines)) = cp::commerce::PrivateStoreItemList::read_set_list(body) else {
         return;
@@ -141,7 +128,6 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // `tradeList.clear()` and `setPackaged`: the title stays.
     let title = world
         .objects
         .get_component::<PrivateStore>(&owner)
@@ -155,7 +141,7 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
             locked: false,
         },
     );
-    // `totalCost` starts at the adena held.
+    // The total cost starts at the adena held.
     let max_adena = world.cfg.character.max_adena;
     let mut total = inventory::adena(world, owner);
     for (object_id, count, price) in lines {
@@ -201,8 +187,6 @@ pub(crate) fn handle_set_list(world: &mut World, client_id: u32, body: &[u8]) {
     broadcast::broadcast_including_self(world, owner, &packet);
 }
 
-/// Java `TradeList.addItem(objectId, count, price)` for the sell list: every
-/// refusal is silent. F130: the item must be the owner's and not worn.
 fn sell_list_line(
     world: &World,
     owner: i32,
@@ -238,7 +222,6 @@ fn sell_list_line(
     })
 }
 
-/// A customer clicked the store owner (`Action`): show them the store.
 pub(crate) fn open_buyer_view(world: &mut World, client_id: u32, buyer: i32, seller: i32) {
     if !world
         .objects
@@ -256,9 +239,6 @@ pub(crate) fn open_buyer_view(world: &mut World, client_id: u32, buyer: i32, sel
     send_to_client(world, client_id, packet);
 }
 
-/// `RequestPrivateStoreBuy` (0x83): a customer buys from `seller`'s sell
-/// store. Ends `setPrivateStoreType(NONE)` + `broadcastUserInfo` once the
-/// store is empty.
 pub(crate) fn handle_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::PrivateStoreItemList::read_buy(body) else {
         return;
@@ -333,8 +313,8 @@ fn lock_sell_store(world: &mut World, owner: i32) {
     world.comp_edit(owner, |store: &mut PrivateStore| store.locked = true);
 }
 
-/// Java `TradeList.privateStoreBuy`: 0 on success, 1 refused, 2 an invalid
-/// list or request. Request lines are clamped to the store's count in place.
+/// Returns 0 on success, 1 refused, 2 invalid list or request. Request lines
+/// are clamped to the store's count in place.
 fn private_store_buy(
     world: &mut World,
     buyer: i32,
@@ -347,7 +327,6 @@ fn private_store_buy(
     if store.locked {
         return 1;
     }
-    // `validate()`: every store line still manipulable and held.
     let valid = store
         .items
         .iter()
@@ -360,15 +339,8 @@ fn private_store_buy(
     let (mut slots, mut weight, mut total_price): (i64, i64, i64) = (0, 0, 0);
     let mut requested_ids: Vec<i32> = Vec::with_capacity(items.len());
     for (object_id, count, price) in items.iter_mut() {
-        // The first store line with this object id; only a matching price
-        // counts as found.
-        //
-        // Java bugs, fixed. A package line bought at less than its count
-        // passed (only a larger count is cut down), so a package could be
-        // bought in part: here a package line must ask for the whole count.
-        // And a request naming one line twice was priced and moved twice
-        // (past the listed count, or in place of another package line): the
-        // repeat is treated as not found.
+        // A package line must ask for its whole count, and a repeated line
+        // counts as not found, or items are priced and moved twice.
         let repeated = requested_ids.contains(object_id);
         requested_ids.push(*object_id);
         let found = match store.items.iter().find(|ti| ti.object_id == *object_id) {
@@ -416,7 +388,6 @@ fn private_store_buy(
             lock_sell_store(world, owner);
             return 2;
         }
-        // F129: Java sums the weight and slots into `int`s, which wrap.
         weight = weight.saturating_add(count.saturating_mul(i64::from(t.weight)));
         slots += slots_needed(world, buyer, old.item_id, *count);
     }
@@ -467,7 +438,6 @@ fn private_store_buy(
             break;
         }
         inventory::give_transferred_item(world, buyer, &src, count);
-        // `removeItem(objectId, -1, count)`.
         if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner)
             && let Some(i) = store.items.iter().position(|s| s.object_id == object_id)
         {
@@ -489,7 +459,6 @@ fn private_store_buy(
     if ok { 0 } else { 2 }
 }
 
-/// Build the store's item lines (instance + template + price) for a packet.
 fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
     world
         .objects
@@ -510,22 +479,9 @@ fn store_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
         })
 }
 
-/// Whether the object is a sell-store owner (for `Action` routing): Java
-/// `Player.doInteract` opens `PrivateStoreListSell` for `SELL` and for
-/// `PACKAGE_SELL`.
 pub(crate) fn is_store_owner(world: &World, oid: i32) -> bool {
     world
         .objects
         .get_component::<data::model::Player>(&oid)
         .is_some_and(|p| is_sell_store(p.store_type))
 }
-
-// ---------------------------------------------------------------------------
-// Private BUY stores (`PrivateStoreType.BUY`)
-// ---------------------------------------------------------------------------
-//
-// The mirror image of the sell store: the owner posts what they *want* and
-// sits on the adena; a customer walks up and sells into it. The wanted lines
-// are keyed by item id (the owner holds nothing yet), and the owner's adena is
-// checked when the store opens and again per sale — Java re-checks because the
-// owner can spend elsewhere while the store stands.

@@ -1,7 +1,3 @@
-//! The area sweeps see doors and static objects, as Java's
-//! `forEachVisibleObjectInRange(…, Creature.class, …)` does, and the affect
-//! object decides whether one is taken.
-
 use super::*;
 use crate::game_loop::skills::affect::targets_affected;
 use data::door_data::DoorOpenMethod;
@@ -10,7 +6,6 @@ use data::model::skill::target::{AffectObject, AffectScope, TargetType};
 
 const CASTER: i32 = 2001;
 
-/// An area skill shaped per case: bad unless the test makes it good.
 fn sweep(scope: AffectScope, object: AffectObject, range: i32) -> Skill {
     Skill {
         id: 9901,
@@ -25,8 +20,6 @@ fn sweep(scope: AffectScope, object: AffectObject, range: i32) -> Skill {
     }
 }
 
-/// The caster at the origin with a monster 50 away and a gate 100 away: the
-/// world, what the caster is sent, the monster and the gate.
 fn caster_mob_and_gate() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     let (mut world, out) = with_caster(cast_test_world().0, CASTER);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 50, 0, 0);
@@ -35,7 +28,6 @@ fn caster_mob_and_gate() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     (world, out, NPC_OID, gate)
 }
 
-/// Castle 3's siege running over the whole test area.
 fn siege_on(world: &mut World) {
     insert_siege_zone(world, 3, -1000, 1000, -1000, 1000);
     let mut siege = model::siege::Siege::new(3);
@@ -43,11 +35,6 @@ fn siege_on(world: &mut World) {
     world.sieges.insert(3, siege);
 }
 
-/// **A `NOT_FRIEND` area skill hits the siege gate beside its target.** The
-/// gate at (100, 0) is a `Creature` in Java's sweep and `isAutoAttackable` for
-/// a player while the siege runs; out of a siege it is not, and the sweep
-/// passes it by. `Range` around a monster and `PointBlank` around the caster
-/// alike.
 #[test]
 fn a_not_friend_sweep_hits_a_siege_gate() {
     let (mut world, _out, mob, gate) = caster_mob_and_gate();
@@ -67,8 +54,6 @@ fn a_not_friend_sweep_hits_a_siege_gate() {
     );
 }
 
-/// **A monster's `NOT_FRIEND` sweep spares the gate.** `Door.isAutoAttackable`
-/// opens with "Doors can't be attacked by NPCs", siege or not.
 #[test]
 fn a_monsters_not_friend_sweep_spares_the_gate() {
     let (mut world, _out, mob, gate) = caster_mob_and_gate();
@@ -83,10 +68,6 @@ fn a_monsters_not_friend_sweep_spares_the_gate() {
     assert!(crate::game_loop::combat::target::attackable::is_auto_attackable(&world, CASTER, gate));
 }
 
-/// **A `FRIEND` sweep takes a door the caster may not attack, but not a
-/// breached one.** `Friend.checkAffectedObject` ends in
-/// `!target.isAutoAttackable(player)` for anything that is not a monster, and
-/// a breached door is dead.
 #[test]
 fn a_friend_sweep_takes_a_standing_door() {
     let (mut world, _db, _l) = cast_test_world();
@@ -108,8 +89,6 @@ fn a_friend_sweep_takes_a_standing_door() {
     assert!(!hit.contains(&breached));
 }
 
-/// **`RANGE_SORT_BY_HP` reads a door's HP off the door.** A gate at half HP
-/// sorts ahead of a monster at full HP.
 #[test]
 fn range_sort_by_hp_reads_a_doors_hp() {
     let (mut world, _out, mob, gate) = caster_mob_and_gate();

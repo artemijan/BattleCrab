@@ -9,25 +9,11 @@ import { GITHUB_ISSUES_URL, GITHUB_URL } from "../lib/links";
 import { Button, cx } from "./ui";
 import { ThemeToggle } from "./ThemeToggle";
 
-/**
- * Link to the source, as the GitHub mark.
- *
- * The mark is one filled path rather than the stroked icons used elsewhere —
- * it is a trademark with a defined shape, so it is reproduced rather than
- * redrawn in the local style. `currentColor` still lets it take the footer's
- * muted tone and brighten on hover like its neighbours.
- *
- * The label is hidden below `sm` and the icon carries an accessible name
- * either way, so the footer's single row survives the narrowest screens the
- * header is built for.
- */
 function GitHubLink() {
   return (
     <a
       href={GITHUB_URL}
       target="_blank"
-      // `noreferrer` implies `noopener`, but both are spelled out: the pairing
-      // is what stops the opened tab reaching back through `window.opener`.
       rel="noreferrer noopener"
       title="Source on GitHub"
       className="group flex items-center gap-1.5 text-(--text-faint)
@@ -46,15 +32,6 @@ function GitHubLink() {
   );
 }
 
-/**
- * Link to the issue tracker, on every page.
- *
- * The landing page makes the full case for reporting things; this is the copy
- * that has to be reachable from wherever someone actually hits the bug — the
- * account page, a password reset, anywhere. Unlike its neighbour the label
- * stays visible at every width: a lone icon reads as decoration, and an
- * invitation nobody recognises is not an invitation.
- */
 function IssuesLink() {
   return (
     <a
@@ -83,7 +60,6 @@ function IssuesLink() {
   );
 }
 
-/** The drifting colour fields behind every page. */
 export function Background() {
   return (
     <div className="bg-field" aria-hidden>
@@ -94,49 +70,24 @@ export function Background() {
   );
 }
 
-/**
- * Below `sm` the nav collapses into the hamburger, so the brand shares the row
- * with just two icon buttons and the wordmark fits at every supported width —
- * only the truly tiny screens (<340px) drop it. `truncate` stays as the
- * guarantee that whatever happens, a clipped "Battl…" never renders: the
- * wordmark is whole or absent.
- */
+// The wordmark is whole or, below 340px, absent: never clipped.
 function Brand() {
   return (
-    // min-w-0 lets this shrink; without it the flex row's intrinsic width wins
-    // and the nav is pushed out of the header on narrow screens.
+    // Without min-w-0 the nav is pushed out of a narrow header.
     <Link
       to="/"
       className="group flex min-w-0 items-center gap-2 sm:gap-2.5"
       aria-label="BattleCrab home"
     >
-      {/*
-        Hover is a slow, even magnification — no rotation. The long duration and
-        a decelerating ease-out (no overshoot) are what make it read as a zoom
-        rather than a pop.
-
-        Only `scale` and `opacity` animate, and both are composited: the GPU
-        transforms an already-painted layer, so no frame repaints.
-
-        This matters more here than it looks. The mark sits inside the header's
-        `backdrop-filter: blur(22px)`, over three 40rem blurred background
-        blobs. Animating `box-shadow` — a paint property, never composited —
-        forced a repaint per frame, and each repaint made that backdrop blur
-        recompute. Measured: frame stalls of 133ms. Removing any one of the
-        three made it clean, so the depth cue moved to the overlay below rather
-        than the shadow itself.
-
-        Scaling also never reflows the wordmark beside it, and the global
-        prefers-reduced-motion rule collapses the transition.
-      */}
+      {/* Animate only composited properties (`scale`, `opacity`): a repaint
+          under the header's backdrop blur stalls frames for over 100ms, so the
+          hover shadow is a separate layer faded in by opacity. */}
       <span
         className="relative shrink-0 transform-gpu transition-[scale] duration-500
                    ease-out-soft
                    group-hover:scale-[1.18]
                    group-active:scale-[1.06] group-active:duration-150"
       >
-        {/* Same asset as the favicon, so the tab icon and the header mark can
-            never drift apart. */}
         <img
           src={markUrl}
           alt=""
@@ -144,8 +95,6 @@ function Brand() {
           height={36}
           className="size-9 rounded-xl shadow-[0_8px_22px_-8px_rgba(0,87,183,0.9)]"
         />
-        {/* The deeper shadow is a separate layer faded in by opacity, because a
-            box-shadow that *changes* cannot be composited. */}
         <span
           aria-hidden
           className="pointer-events-none absolute inset-0 rounded-xl
@@ -168,12 +117,9 @@ export function Header({ account }: { account?: Account | null }) {
   const location = useLocation();
   const [menuOpen, setMenuOpen] = useState(false);
 
-  // Navigating (from a menu link or anywhere else) closes the menu; without
-  // this the panel would sit open over the page the user just moved to.
   // biome-ignore lint/correctness/useExhaustiveDependencies: the path is not read in the body — it IS the trigger; any navigation closes the menu
   useEffect(() => setMenuOpen(false), [location.pathname]);
 
-  // Escape closes, matching what everyone expects of an overlay.
   useEffect(() => {
     if (!menuOpen) return;
     const onKey = (e: KeyboardEvent) => {
@@ -185,37 +131,17 @@ export function Header({ account }: { account?: Account | null }) {
 
   const logout = useMutation({
     mutationFn: () => api.logout(),
-    // onSettled, not onSuccess: if the request fails we are still logging out
-    // locally, and leaving the UI signed in would strand the user.
+    // onSettled, not onSuccess: log out locally even if the request fails.
     onSettled: () => {
-      // Leave the guarded page BEFORE clearing the session, in that order.
-      //
-      // `flushSync` finishes the move to "/" first. Otherwise, on a slow
-      // machine, the cleared session can render before it: RequireAuth, still
-      // mounted on /account, sees no session and redirects to /login — so
-      // logging out dumps the user on a "please sign in" screen instead of
-      // the home page.
+      // Leave the guarded page before clearing the session. Without `flushSync`
+      // a slow machine renders RequireAuth first, which redirects to /login.
       flushSync(() => navigate("/"));
 
-      // Write the signed-out session rather than dropping it.
-      //
-      // This used to be `queryClient.clear()`, which is why the header kept
-      // showing the old address after logging out: clear() removes the query
-      // objects, but observers that are already mounted stay bound to the
-      // removed one and go on rendering the last result it gave them. A
-      // component mounting *after* the clear got a fresh observer and the right
-      // answer, so the landing page updated while the header did not — the two
-      // disagreeing on the same page is the tell.
-      //
-      // Setting the value notifies the live observers instead of orphaning
-      // them, and null is the truth here, so there is nothing to re-fetch.
+      // Not `queryClient.clear()`: mounted observers would keep showing the old
+      // session.
       queryClient.setQueryData(["me"], null);
 
-      // Everything else is account-scoped — characters, game accounts — and
-      // must not survive into the next login, or signing in as someone else
-      // flashes the previous account's data. A predicate rather than a list of
-      // keys so a query added later is dropped without anyone remembering to
-      // come back here.
+      // Everything else belongs to the account and must not show to the next one.
       queryClient.removeQueries({ predicate: (query) => query.queryKey[0] !== "me" });
     },
   });
@@ -228,21 +154,14 @@ export function Header({ account }: { account?: Account | null }) {
       >
         <Brand />
 
-        {/* shrink-0 keeps the controls at their intrinsic width, so any overflow
-            is absorbed by the brand's truncate rather than pushing the theme
-            toggle outside the header. */}
         <div className="ml-auto flex shrink-0 items-center gap-0.5 sm:gap-1">
-          {/* Full nav from `sm` up; below that it lives in the hamburger. */}
           <nav className="hidden items-center gap-0.5 sm:flex sm:gap-1">
             <NavItem to="/download">Download</NavItem>
             <NavItem to="/changes">Changes</NavItem>
             {account ? (
               <>
                 <NavItem to="/account">Account</NavItem>
-                {/* Cosmetic only — the server 403s a non-admin regardless. */}
                 {account.isAdmin && <NavItem to="/admin">Admin</NavItem>}
-                {/* An address is far longer than the login name this replaced, so
-                    it is truncated rather than allowed to push the nav around. */}
                 <span
                   className="mx-2 hidden max-w-[16ch] truncate text-sm text-(--text-muted) md:inline"
                   title={account.email ?? undefined}
@@ -270,8 +189,6 @@ export function Header({ account }: { account?: Account | null }) {
 
           <ThemeToggle />
 
-          {/* The hamburger. aria-expanded ties the button to the panel state
-              for assistive tech; the icon swap is the visual equivalent. */}
           <button
             type="button"
             onClick={() => setMenuOpen((open) => !open)}
@@ -296,19 +213,12 @@ export function Header({ account }: { account?: Account | null }) {
 
       {menuOpen && (
         <>
-          {/* Click-away layer. Sits under the dropdown inside the header's
-              stacking context, dimming the page it covers. */}
-          {/* `touch-manipulation`: the base-layer instant-tap rule only reaches
-              form controls, and this div closes on tap too — without it iOS
-              Safari holds the tap ~350ms for double-tap-to-zoom. */}
+          {/* `touch-manipulation`: iOS Safari delays a tap on a div without it. */}
           <div
             aria-hidden
             onClick={() => setMenuOpen(false)}
             className="fixed inset-0 touch-manipulation bg-black/25 sm:hidden"
           />
-          {/* Absolutely positioned so opening the menu overlays the content
-              instead of shifting it — a sticky header that grows would push
-              the whole page down. */}
           <div className="absolute inset-x-4 top-full z-50 mt-2 sm:hidden">
             <nav
               aria-label="Mobile navigation"
@@ -351,8 +261,6 @@ export function Header({ account }: { account?: Account | null }) {
   );
 }
 
-/** A nav link inside the mobile dropdown: full-width row, same active aura
- *  as the desktop `NavItem`. */
 function MenuItem({ to, children }: { to: string; children: ReactNode }) {
   return (
     <NavLink
@@ -393,8 +301,6 @@ export function Footer() {
   const status = useQuery({
     queryKey: ["status"],
     queryFn: api.status,
-    // The count comes from persisted `online` flags, so it is approximate;
-    // refreshing every half-minute is plenty.
     refetchInterval: 30_000,
     retry: false,
   });
@@ -418,11 +324,6 @@ export function Footer() {
                 : "Server status unavailable"}
           </span>
         </span>
-        {/* `ml-auto` moves to the group so the tagline and the two links travel
-            together to the right edge. They wrap among themselves rather than
-            as one unit, because three items no longer fit on one line on a
-            phone — and the tagline is the piece that should drop to its own
-            row, not the links. */}
         <span className="ml-auto flex flex-wrap items-center gap-x-4 gap-y-1.5">
           <span className="text-(--text-faint)">Custom Lineage II · Salvation</span>
           <IssuesLink />
@@ -433,14 +334,8 @@ export function Footer() {
   );
 }
 
-/**
- * The page frame: header, content and footer in one `min-h-dvh` column.
- *
- * The header must live *inside* this column. Rendered as a sibling above it, a
- * sticky header still occupies flow space, so the document came out
- * `100dvh + header` tall and every route scrolled by exactly the header's
- * height (82px) even when the content fit with room to spare.
- */
+// The header must be inside the `min-h-dvh` column: as a sibling above it,
+// every page scrolls by the header's height.
 export function Page({ account, children }: { account?: Account | null; children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col">

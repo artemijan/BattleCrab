@@ -1,17 +1,11 @@
-//! Player-to-player commerce: private sell and buy stores, package stores,
-//! direct trade, and the shop bypass.
-
 use super::*;
 use commons::number::ToNumber;
 
-/// A heal on another player: Heal.java's `power + sqrt(2·mAtk)` amount and
-/// SM 1067 to the healed target; the next one stops at the maximum HP.
 #[test]
 fn heal_on_other_restores_hp_with_formula() {
     let (mut world, ..) = cast_test_world();
     let mut _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
-    // No magic crit: it would triple the amount.
     world
         .objects
         .get_component_mut::<CombatStats>(&3001)
@@ -26,12 +20,11 @@ fn heal_on_other_restores_hp_with_formula() {
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut b_rx);
 
-    // TARGET-type skills need no ctrl.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
     assert!(world.objects.has_component::<Casting>(&3001));
-    drain(&mut b_rx); // ExRotation + MagicSkillUse
+    drain(&mut b_rx);
 
-    advance_ticks(&mut world, 10); // hit 500 ms + cancel 500 ms
+    advance_ticks(&mut world, 10);
 
     let heal = 83.0 + (2.0 * pcs(&world, 3001).m_atk).sqrt();
     let healed = pvit(&world, 3002).cur_hp - 50.0;
@@ -52,7 +45,6 @@ fn heal_on_other_restores_hp_with_formula() {
         server_packets::opcodes::STATUS_UPDATE
     );
 
-    // 10 HP short of the maximum: the rest of the heal is lost.
     set_hp(&mut world, 990.0);
     advance_ticks(&mut world, 10);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
@@ -65,8 +57,6 @@ fn heal_on_other_restores_hp_with_formula() {
     );
 }
 
-/// The `Buy <listId>` bypass opens the buy window: the BUY tab (type 0,
-/// list id + adena + both products) and the SELL tab (type 1).
 #[test]
 fn buy_bypass_opens_buy_and_sell_tabs() {
     let (mut world, _db_rx, mut rx) = shop_world();
@@ -77,15 +67,12 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
         .filter(|p| is_ex(p, network::trade::EX_BUY_SELL_LIST))
         .collect();
     assert_eq!(tabs.len(), 2, "buy + sell tab");
-    // BUY tab: type 0, money 1000, list id 3, then the product table.
     let buy = tabs[0];
     assert_eq!(i32::from_le_bytes(buy[3..7].try_into().unwrap()), 0);
     assert_eq!(i64::from_le_bytes(buy[7..15].try_into().unwrap()), 1000);
     assert_eq!(i32::from_le_bytes(buy[15..19].try_into().unwrap()), 3);
-    // SELL tab leads with type 1.
     assert_eq!(i32::from_le_bytes(tabs[1][3..7].try_into().unwrap()), 1);
 
-    // A non-merchant NPC refuses the same bypass.
     add_test_npc(&mut world, NPC_OID + 1, 30002, "Folk", 5, 120, 0, 0);
     bypass(&mut world, 1, &format!("npc_{}_Buy 3", NPC_OID + 1));
     let pkts = drain(&mut rx);
@@ -96,17 +83,13 @@ fn buy_bypass_opens_buy_and_sell_tabs() {
     );
 }
 
-/// A private sell store: the owner sets a list (store activates + store byte),
-/// and a buyer purchases — items move seller→buyer, adena buyer→seller.
 #[test]
 fn private_store_sell_and_buy() {
     let (mut world, [_seller_rx, _buyer_rx]) = players_with_items([(9600, 0), (9601, 0)]);
-    // Seller has 10 Crystal (D); buyer has 1000 adena.
     inventory::add_inventory_item(&mut world, 9600, 1458, 10).unwrap();
     inventory::add_inventory_item(&mut world, 9601, 57, 1000).unwrap();
     let crystal_oid = item_oid(&world, 9600, 1458);
 
-    // Seller sets the store: sell 4 crystals at 100 adena each.
     on_packet(
         &mut world,
         1,
@@ -121,7 +104,6 @@ fn private_store_sell_and_buy() {
         1
     );
 
-    // Buyer buys all 4.
     on_packet(
         &mut world,
         2,
@@ -132,7 +114,6 @@ fn private_store_sell_and_buy() {
     assert_eq!(world.bag(9601).count_of(57), 600, "buyer paid 400");
     assert_eq!(world.bag(9600).count_of(1458), 6, "seller has 6 left");
     assert_eq!(world.bag(9600).count_of(57), 400, "seller earned 400");
-    // Store emptied of its offered stock → closed.
     assert_eq!(
         world.player(9600).store_type,
         0,
@@ -140,17 +121,14 @@ fn private_store_sell_and_buy() {
     );
 }
 
-/// A full player-to-player trade: request → accept → both add items → both
-/// confirm → the offered items swap.
 #[test]
 fn player_trade_swaps_items() {
     let (mut world, [_a_rx, _b_rx]) = players_with_items([(9700, 0), (9701, 0)]);
-    inventory::add_inventory_item(&mut world, 9700, 1458, 10).unwrap(); // A: Crystal D
-    inventory::add_inventory_item(&mut world, 9701, 1459, 10).unwrap(); // B: Crystal C
+    inventory::add_inventory_item(&mut world, 9700, 1458, 10).unwrap();
+    inventory::add_inventory_item(&mut world, 9701, 1459, 10).unwrap();
     let a_oid = item_oid(&world, 9700, 1458);
     let b_oid = item_oid(&world, 9701, 1459);
 
-    // A requests, B accepts → both in a trade.
     send(&mut world, 1, cop::TRADE_REQUEST, int_body(9701));
     assert_eq!(
         world
@@ -168,7 +146,6 @@ fn player_trade_swaps_items() {
         9701
     );
 
-    // A offers 4 Crystal D, B offers 3 Crystal C.
     offer(&mut world, 1, a_oid, 4);
     offer(&mut world, 2, b_oid, 3);
     assert_eq!(
@@ -176,7 +153,6 @@ fn player_trade_swaps_items() {
         4
     );
 
-    // Both confirm → swap.
     send(&mut world, 1, cop::TRADE_DONE, int_body(1));
     send(&mut world, 2, cop::TRADE_DONE, int_body(1));
 
@@ -206,15 +182,12 @@ fn player_trade_swaps_items() {
     );
 }
 
-/// `TradeList.addItem` refuses a count above what the bag holds and a second
-/// offer of the same item, and an accepted offer echoes `TradeOwnAdd`,
-/// `TradeUpdate` (what is left in the bag) and `TradeOtherAdd` in both phases.
 #[test]
 fn trade_offers_follow_java_add_rules() {
     use commons::network::PacketReader;
 
     let (mut world, [mut a_rx, mut b_rx]) = players_with_items([(9700, 0), (9701, 0)]);
-    inventory::add_inventory_item(&mut world, 9700, 1458, 10).unwrap(); // Crystal D
+    inventory::add_inventory_item(&mut world, 9700, 1458, 10).unwrap();
     let crystal = item_oid(&world, 9700, 1458);
     let offered = |world: &World| {
         world
@@ -273,26 +246,21 @@ fn trade_offers_follow_java_add_rules() {
     );
 }
 
-/// `SetPrivateStoreListSell`: open a sell store, or a package one.
 fn set_sell_list(package: bool, lines: &[(i32, i64, i64)]) -> Vec<u8> {
     let package = i32::from(package);
     packet_body(&[&cop::SET_PRIVATE_STORE_LIST_SELL, &package, &lines])
 }
 
-/// `RequestPrivateStoreBuy` from `seller`'s store.
 fn store_buy_body(seller: i32, lines: &[(i32, i64, i64)]) -> Vec<u8> {
     packet_body(&[&cop::REQUEST_PRIVATE_STORE_BUY, &seller, &lines])
 }
 
-/// `AddTradeItem`: offer `count` of a bag item.
 fn offer(world: &mut World, client_id: u32, object_id: i32, count: i64) {
     let trade_id = 0;
     let body = packet_body(&[&trade_id, &object_id, &count]);
     send(world, client_id, cop::ADD_TRADE_ITEM, body);
 }
 
-/// Build a `RequestPrivateStoreSell` body: the store owner and the offered
-/// lines, with the soul-crystal/SA tails empty.
 fn store_sell_body(store_player: i32, lines: &[(i32, i32, i64, i64)]) -> Vec<u8> {
     // The enchant and an unknown short; the visual id and two options; the
     // counts of soul-crystal options and SA effects.
@@ -315,22 +283,17 @@ fn store_sell_body(store_player: i32, lines: &[(i32, i32, i64, i64)]) -> Vec<u8>
     body
 }
 
-/// A private **buy** store: the owner posts what they want, a customer sells
-/// into it — items customer→owner, adena owner→customer.
 #[test]
 fn private_buy_store_takes_items_and_pays_out() {
     let (mut world, [_owner_rx, _seller_rx]) = players_with_items([(9610, 0), (9611, 0)]);
-    // The buyer has 1000 adena to spend; the seller has 10 D-grade crystals.
     inventory::add_inventory_item(&mut world, 9610, 57, 1000).unwrap();
     inventory::add_inventory_item(&mut world, 9611, 1458, 10).unwrap();
 
-    // Wanted: 4 crystals at 100 adena each (400 total, affordable).
     on_packet(&mut world, 1, &buy_store_packet(&[(1458, 4, 100)]));
     assert_eq!(world.player(9610).store_type, 3, "the buy store is open");
 
-    // The customer offers ten, but only four are wanted — the rest stay put.
-    // The line's first field is the slot in the wanted list (1-based).
-    world.tick += 20; // past the Transaction flood protector
+    // The line's first field is the slot in the wanted list, counted from 1.
+    world.tick += 20;
     on_packet(&mut world, 2, &store_sell_body(9610, &[(1, 1458, 10, 100)]));
     {
         let seller_inv = world.bag(9611);
@@ -351,9 +314,8 @@ fn private_buy_store_takes_items_and_pays_out() {
         "a filled buy store closes"
     );
 
-    // Re-open a smaller store and fill it in two goes.
     on_packet(&mut world, 1, &buy_store_packet(&[(1458, 4, 100)]));
-    world.tick += 20; // past the Transaction flood protector
+    world.tick += 20;
     on_packet(&mut world, 2, &store_sell_body(9610, &[(1, 1458, 3, 100)]));
     let seller_inv = world.bag(9611);
     assert_eq!(
@@ -365,7 +327,6 @@ fn private_buy_store_takes_items_and_pays_out() {
     let owner_inv = world.bag(9610);
     assert_eq!(owner_inv.count_of(1458), 7, "the owner received them");
     assert_eq!(owner_inv.count_of(57), 300, "and spent 300 more");
-    // One line still wanted, so the store stays open.
     assert_eq!(
         world
             .comp::<model::components::commerce::PrivateBuyStore>(9610)
@@ -375,8 +336,7 @@ fn private_buy_store_takes_items_and_pays_out() {
         "one crystal still wanted"
     );
 
-    // Filling the last one closes the store.
-    world.tick += 20; // past the Transaction flood protector
+    world.tick += 20;
     on_packet(&mut world, 2, &store_sell_body(9610, &[(1, 1458, 1, 100)]));
     assert_eq!(
         world.player(9610).store_type,
@@ -385,8 +345,6 @@ fn private_buy_store_takes_items_and_pays_out() {
     );
 }
 
-/// A buy store may not ask for more than the owner can pay for, nor for more
-/// lines than `MaxPvtStoreBuySlots*` (4 for a non-Dwarf).
 #[test]
 fn a_buy_store_opens_only_within_the_purse_and_the_slots() {
     let (mut world, ..) = admin_world();
@@ -397,7 +355,6 @@ fn a_buy_store_opens_only_within_the_purse_and_the_slots() {
     give_item(&mut world, 9612, 9613, 57, 100);
     drain(&mut rx);
 
-    // 10 × 100 = 1000 adena wanted, but only 100 in the purse.
     on_packet(&mut world, 1, &buy_store_packet(&[(1458, 10, 100)]));
     assert_eq!(world.player(9612).store_type, 0, "the store never opened");
     assert!(
@@ -421,27 +378,20 @@ fn a_buy_store_opens_only_within_the_purse_and_the_slots() {
     assert_eq!(world.player(9612).store_type, 3, "four lines is fine");
 }
 
-/// **A package store sells its whole list as one lot.** `/packagesale` (player
-/// action 61) opens the manage window in package mode; the store then reports
-/// `PACKAGE_SELL` (8), and a buyer who asks for fewer lines than it holds is
-/// refused outright — Java's anti-bot check. Taking every line goes through.
 #[test]
 fn package_store_is_all_or_nothing() {
     use data::model::components::commerce::PrivateStore;
 
     let (mut world, [mut seller_rx, mut buyer_rx]) = players_with_items([(9700, 0), (9701, 0)]);
-    // Two distinct items so the package has two lines.
-    inventory::add_inventory_item(&mut world, 9700, 1458, 5).unwrap(); // Crystal (D)
-    inventory::add_inventory_item(&mut world, 9700, 1459, 5).unwrap(); // Crystal (C)
+    inventory::add_inventory_item(&mut world, 9700, 1458, 5).unwrap();
+    inventory::add_inventory_item(&mut world, 9700, 1459, 5).unwrap();
     inventory::add_inventory_item(&mut world, 9701, 57, 10_000).unwrap();
     let (a, b) = (item_oid(&world, 9700, 1458), item_oid(&world, 9700, 1459));
     drain(&mut seller_rx);
     drain(&mut buyer_rx);
 
-    // `/packagesale` → the manage window opens with the package flag set.
-    // The press dispatches through `ActionData.xml`'s handler table, which the
-    // fixture world ships empty: without the row the packet finds no handler
-    // and no window opens at all.
+    // The fixture ships the action table empty: without this row the press
+    // finds no handler and no window opens.
     world
         .data
         .action_data
@@ -458,13 +408,11 @@ fn package_store_is_all_or_nothing() {
         "the window is flagged as a package sale"
     );
 
-    // Open the package store with both lines.
     let lines = [(a, 5, 100), (b, 5, 200)];
     on_packet(&mut world, 1, &set_sell_list(true, &lines));
     assert_eq!(world.player(9700).store_type, 8, "PACKAGE_SELL");
     assert!(world.comp::<PrivateStore>(9700).packaged);
 
-    // Buying only one of the two lines is refused — nothing moves.
     on_packet(&mut world, 2, &store_buy_body(9700, &lines[..1]));
     assert_eq!(
         world.bag(9701).count_of(57),
@@ -473,7 +421,6 @@ fn package_store_is_all_or_nothing() {
     );
     assert_eq!(world.bag(9701).count_of(1458), 0, "…and delivers nothing");
 
-    // Taking the whole package works: 5×100 + 5×200 = 1500 adena.
     on_packet(&mut world, 2, &store_buy_body(9700, &lines));
 
     let buyer = world.bag(9701);
@@ -487,9 +434,6 @@ fn package_store_is_all_or_nothing() {
     assert_eq!(world.player(9700).store_type, 0, "the emptied store closes");
 }
 
-/// **`SetPrivateStoreWholeMsg` (ex 0x47) titles the package store** and echoes
-/// `ExPrivateStoreSetWholeMsg` back — the package-sell counterpart of
-/// `PrivateStoreMsgSell`, which was missing entirely.
 #[test]
 fn package_store_title_round_trips() {
     use data::model::components::commerce::PrivateStore;
@@ -522,24 +466,16 @@ fn package_store_title_round_trips() {
     );
 }
 
-/// **Opening a shop suppresses inventory refreshes for 1500 ms** (Java
-/// `Player.setInventoryBlockingStatus` + `InventoryEnableTask`).
-///
-/// The client fires its own `RequestItemList` while a buy window is coming up;
-/// answering it redraws the inventory over the window the player just asked
-/// for. Java ignores those requests for 1.5 s, and so does this now.
 #[test]
 fn a_shop_window_suppresses_item_list_refreshes_briefly() {
     let (mut world, _db, mut rx) = shop_world();
 
-    // Not blocked to begin with: a plain request is answered.
     items::handle_request_item_list(&mut world, 1);
     assert!(
         !drain(&mut rx).is_empty(),
         "an unblocked item-list request is answered"
     );
 
-    // The merchant's buy window blocks them.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_Buy 3"));
     assert!(
         drain(&mut rx)
@@ -557,10 +493,9 @@ fn a_shop_window_suppresses_item_list_refreshes_briefly() {
     items::handle_request_item_list(&mut world, 1);
     assert!(drain(&mut rx).is_empty(), "and still is 1.4 s later");
 
-    // 1500 ms later the scheduled task lifts it. Java's task clears the flag
-    // unconditionally, so a second window opened inside the window is
-    // unblocked by the *first* task rather than extending the block.
-    advance_ticks(&mut world, 2); // 1.6 s in all, at 10 ticks/s
+    // The unblock task clears the flag unconditionally, so the first window's
+    // task also unblocks a second window.
+    advance_ticks(&mut world, 2);
     assert!(
         !world.inventory_blocked.contains(&3001),
         "InventoryEnableTask lifted the block"
@@ -572,11 +507,8 @@ fn a_shop_window_suppresses_item_list_refreshes_briefly() {
     );
 }
 
-/// **The buy-store setup window is two-phase, and its reference list is
-/// Java's `getUniqueItems(false, true, true)`.** Phase 1 carries the owner and
-/// adena behind a hard 0 count; phase 2 lists one line per item id, leaving
-/// out adena and anything equipped — but the spare copies of an equipped item
-/// still show, as one line.
+/// Phase 1 has the owner, adena and a fixed 0 count; phase 2 lists one line per
+/// item id without adena or equipped items, spare copies included.
 #[test]
 fn buy_manage_window_lists_unique_available_items() {
     use commons::network::PacketReader;
@@ -590,10 +522,10 @@ fn buy_manage_window_lists_unique_available_items() {
     {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&9800).unwrap();
-        inv.add_item(&data.item_data, 9801, 1, 1); // Short Sword, equipped below
-        inv.add_item(&data.item_data, 9802, 1, 1); // its spare
-        inv.add_item(&data.item_data, 9804, 1, 1); // and another
-        inv.add_item(&data.item_data, 9803, 1458, 5); // Crystal (D)
+        inv.add_item(&data.item_data, 9801, 1, 1);
+        inv.add_item(&data.item_data, 9802, 1, 1);
+        inv.add_item(&data.item_data, 9804, 1, 1);
+        inv.add_item(&data.item_data, 9803, 1458, 5);
     }
     items::handle_use_item(&mut world, 1, &use_item_body(9801));
     drain(&mut rx);
@@ -617,8 +549,7 @@ fn buy_manage_window_lists_unique_available_items() {
     assert_eq!(r.read_u8().unwrap(), 2);
     assert_eq!(r.read_i32().unwrap(), 2, "spare sword + crystals");
     assert_eq!(r.read_i32().unwrap(), 2);
-    // A plain item's row is 43 bytes (mask, object id, item id, …), then the
-    // suggested price.
+    // A plain item's row is 43 bytes, then the suggested price.
     let lines: Vec<(i32, i32)> = windows[1][10..]
         .chunks(43 + 8)
         .map(|line| {

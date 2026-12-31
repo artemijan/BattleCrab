@@ -1,5 +1,3 @@
-//! The Dimensional Merchant and the premium-item mailbox (R12).
-
 use super::*;
 use data::model::components::player::LastFolkNpc;
 use data::model::components::social::{PremiumItem, PremiumItems};
@@ -23,7 +21,6 @@ fn merchant_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>, i32) 
     (world, db_rx, rx, NPC_OID)
 }
 
-/// The merchant's own bypass, which names no NPC.
 fn ask_merchant(world: &mut World, event: &str) {
     bypass(world, 1, &format!("Script DimensionalMerchant {event}"));
 }
@@ -81,7 +78,6 @@ fn the_mailbox_lists_its_items() {
     assert_eq!(i64::from_le_bytes(list[7..15].try_into().unwrap()), 1);
 }
 
-/// A part leaves the rest in the box, in the table too; the rest empties it.
 #[test]
 fn a_withdraw_takes_what_it_names() {
     let (mut world, mut db, mut rx, _npc) = merchant_world();
@@ -131,9 +127,6 @@ fn a_minion_necklace_costs_a_coupon() {
     assert!(any_html(&mut rx).contains("Thank you for your patronage"));
 }
 
-/// Nothing moves on a refused withdraw. A count the slot cannot pay is dropped
-/// in silence; naming another character, or asking an empty mailbox, is an
-/// illegal action under `DefaultPunish`.
 #[test]
 fn a_refused_withdraw_moves_nothing() {
     const FULL: &[(i32, i32, i64)] = &[(4, 1060, 5)];

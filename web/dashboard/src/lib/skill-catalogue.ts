@@ -1,7 +1,4 @@
-/**
- * Every skill of the Sorcerer line and the Feoh classes, to choose the Earth
- * mage's looks and replacements from. Copied from the server's datapack.
- */
+// Copied from the server's datapack.
 import type { TreeSkill } from "./earth-mage";
 
 export const SKILL_CATALOGUE: { name: string; skills: TreeSkill[] }[] = [

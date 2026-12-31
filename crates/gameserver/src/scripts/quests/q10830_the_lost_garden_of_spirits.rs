@@ -1,9 +1,3 @@
-//! The Lost Garden Of Spirits (10830) — port of
-//! `dist/game/data/scripts/quests/Q10830_TheLostGardenOfSpirits/`: a hundred
-//! charges of unstable energy from the spirits of the garden, for Cyphona,
-//! once, from 100 after "In Search of the Cause". F176 on the start button.
-//! F237: the last button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, MinLevel},
@@ -22,13 +16,11 @@ const UNSTABLE_SPIRITS_ENERGY: i32 = 45821;
 const SOE: i32 = 46158;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34055-00.htm"),
     (Finished("Q10829_InSearchOfTheCause"), "34055-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34055-02.htm", Show),
     ("34055-03.htm", Show),
@@ -39,7 +31,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34055-01.htm"),
     (ANY, At(1), "34055-05.html"),

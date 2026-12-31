@@ -1,41 +1,7 @@
-//! Harnak Underground Ruins (instance template 195) — port of
-//! `dist/game/data/scripts/instances/HarnakUndergroundRuins/`, the instance
-//! of the awakening quest ([`crate::scripts::quests::q10338_seize_your_destiny`]).
-//!
-//! The world's status walks the rooms:
-//!
-//! - 1: the first room's eight guards step up one at a time. Hitting any
-//!   but the one called up sets 0, and all of them attack; the room clears
-//!   when they are all dead. Either way the first door opens.
-//! - 2: the second room sends three waves of the player's category monster,
-//!   the third with a Source of Power that casts Maximum Defense; the second
-//!   door opens behind the last.
-//! - 3: Harnak's Wraith, healed by a Source of Power. At half HP (4) two
-//!   Seal Control Devices and their guards appear on a 60 s fail clock; the
-//!   Wraith's death or both seals released frees Hermuncus (Q10338 cond 3).
-//!
-//! Java's timers are keyed by name, NPC and player. Here the NPC object id
-//! is part of the timer name (`event#npc`), which keeps that key.
-//!
-//! Java's bugs, fixed here (round 18):
-//!
-//! - J: the script registers the Seal Control Device for first talk but has
-//!   no `onFirstTalk`, so a click shows nothing and `33548.html`'s
-//!   `activate_seal` is out of reach: only the Wraith's death frees
-//!   Hermuncus. The port shows `33548.html`.
-//! - J: `seal_say` stores its counter (one per instance) back unchanged, so
-//!   the seals repeat their 50-seconds line every 10 s until the fail clock.
-//!   The port counts each seal down on its own (50, 40, 30, 20, 10 at 10 s,
-//!   then 5 … 1 at 1 s).
-//!
-//! Kept: `moveNpcRoom1`'s `timer` has no handler (and nothing starts the
-//! guards' `*_say` lines), so it is not started.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10338_seize_your_destiny;
 use commons::number::ToNumber;
 
-// NPCs
 const HADEL: i32 = 33344;
 const KRAKIA_BATHUS: i32 = 27437;
 const KRAKIA_CARCASS: i32 = 27438;
@@ -61,22 +27,18 @@ const MONSTERS: [i32; 9] = [
     HARNAKS_WRAITH,
 ];
 
-// Locations
 const NPC_ROOM1_LOC: (i32, i32, i32) = (-107_930, 206_328, -10872);
 
-// Skills
 const RELEASE_OF_POWER: (i32, i32) = (14625, 1);
 const MAXIMUM_DEFENSE: (i32, i32) = (14700, 1);
 const LIGHT_HEAL: (i32, i32) = (14736, 1);
 const ULTIMATE_BUFF: (i32, i32) = (4318, 1);
 
-// Misc
 const TEMPLATE_ID: i32 = 195;
 const ZONE_ROOM_2: i32 = 200_032;
 const ZONE_ROOM_3: i32 = 200_033;
 const DOOR_ONE: i32 = 16_240_100;
 const DOOR_TWO: i32 = 16_240_102;
-/// `MOB_CATEGORY`, in `CategoryType` order (Java's `EnumMap`).
 const MOB_CATEGORY: [(&str, i32); 8] = [
     ("TANKER_CATEGORY", RAKZAN),
     ("WARRIOR_CATEGORY", KRAKIA_BATHUS),
@@ -87,18 +49,14 @@ const MOB_CATEGORY: [(&str, i32); 8] = [
     ("HEALER_CATEGORY", WEISS_ELE),
     ("ENCHANTER_CATEGORY", SEKNUS),
 ];
-/// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
-// `ChatType` client ids.
 const WHISPER: i32 = 2;
 const NPC_GENERAL: i32 = 22;
 const NPC_SHOUT: i32 = 23;
-// `Movie` ids.
 const SC_AWAKENING_BOSS_OPENING: i32 = 46;
 const SC_AWAKENING_BOSS_ENDING_A: i32 = 47;
 const SC_AWAKENING_BOSS_ENDING_B: i32 = 48;
 
-// NpcStringIds
 const AN_INTRUDER_INTERESTING: i32 = 10_338_011;
 const PROVE_YOUR_WORTH: i32 = 10_338_012;
 const ONLY_THOSE_STRONG_ENOUGH_SHALL_PROCEED: i32 = 10_338_013;
@@ -122,16 +80,8 @@ const YOU_WILL_NEVER_BREAK_THE_SEAL: i32 = 10_338_026;
 const I_MUST_GO_HELP_SOME_MORE: i32 = 1_811_222;
 const DISABLE_DEVICE_WILL_GO_OUT_OF_CONTROL_IN_1_MINUTE: i32 = 1_811_226;
 const SEAL_COUNTDOWN: [i32; 10] = [
-    1_811_227, // FIFTY_SECONDS_ARE_REMAINING
-    1_811_228, // FOURTY_SECONDS_ARE_REMAINING_2
-    1_811_229, // THIRTY_SECONDS_ARE_REMAINING_2
-    1_811_230, // TWENTY_SECONDS_ARE_REMAINING_2
-    1_811_231, // TEN_SECONDS_ARE_REMAINING_2
-    1_803_409, // FIVE_SECONDS
-    1_803_410, // FOUR_SECONDS
-    1_803_391, // THREE_SECONDS
-    1_803_392, // TWO_SECONDS
-    1_803_393, // ONE_SECOND
+    1_811_227, 1_811_228, 1_811_229, 1_811_230, 1_811_231, 1_803_409, 1_803_410, 1_803_391,
+    1_803_392, 1_803_393,
 ];
 const I_HERMUNCUS_GIVE_MY_POWER_TO_THOSE_WHO_FIGHT_FOR_ME: i32 = 1_811_213;
 const RECEIVE_THIS_POWER_FORM_THE_ANCIENT_GIANT: i32 = 10_338_036;
@@ -144,12 +94,10 @@ const NO_THE_SEAL_CONTROLS_HAVE_BEEN_EXPOSED: i32 = 1_811_223;
 
 pub struct HarnakUndergroundRuins;
 
-/// `startQuestTimer(event, delay, npc, player)`, `npc` 0 for Java's `null`.
 fn timer(ctx: &mut QuestCtx, event: &str, delay_ms: u64, npc: i32) {
     ctx.start_quest_timer_on(event, delay_ms, npc);
 }
 
-/// `cancelQuestTimer("fail_instance", null, player)`.
 fn cancel_fail_timer(ctx: &mut QuestCtx) {
     ctx.cancel_quest_timer_on("fail_instance", 0);
 }
@@ -158,7 +106,6 @@ fn screen_message(ctx: &QuestCtx, npc_string_id: i32, time: i32) {
     ctx.send_screen_message_npc_string(npc_string_id, TOP_CENTER, time);
 }
 
-/// `addAttackPlayerDesire(npc, player)` on every NPC of the list.
 fn attack_player(ctx: &mut QuestCtx, npcs: &[i32]) {
     let player = ctx.player;
     for &npc in npcs {
@@ -166,7 +113,6 @@ fn attack_player(ctx: &mut QuestCtx, npcs: &[i32]) {
     }
 }
 
-/// `npc.calculateDistance3D(player) < skill.getCastRange()`.
 fn in_cast_range(ctx: &QuestCtx, npc: i32, (skill_id, level): (i32, i32)) -> bool {
     let Some(range) = ctx
         .world
@@ -185,7 +131,6 @@ fn hp_percent(ctx: &QuestCtx) -> f64 {
     ctx.npc_hp_ratio() * 100.0
 }
 
-/// `moveNpcRoom1`: the next guard walks up and calls out.
 fn move_npc_room1(ctx: &mut QuestCtx, world: i32, npc_id: i32, message: i32) {
     let Some(npc) = ctx.instance_npc(world, npc_id) else {
         return;
@@ -195,7 +140,6 @@ fn move_npc_room1(ctx: &mut QuestCtx, world: i32, npc_id: i32, message: i32) {
     ctx.set_instance_param(world, "currentNpc", i64::from(npc_id));
 }
 
-/// The Wraith fell or both seals were released: Hermuncus comes.
 fn free_hermuncus(ctx: &mut QuestCtx, world: i32) {
     cancel_fail_timer(ctx);
     ctx.remove_instance_npcs(world);
@@ -205,7 +149,6 @@ fn free_hermuncus(ctx: &mut QuestCtx, world: i32) {
 }
 
 impl HarnakUndergroundRuins {
-    /// `onEvent`, for bypasses and timers alike.
     fn event(ctx: &mut QuestCtx, event: &str) {
         let (npc, player) = (ctx.npc, ctx.player);
         let world = ctx.player_instance();
@@ -213,7 +156,6 @@ impl HarnakUndergroundRuins {
             "enter_instance" => {
                 let first_enter = ctx.world.instances.allowed_instance_of(player).is_none();
                 if ctx.enter_instance(TEMPLATE_ID).is_some() && first_enter {
-                    // `onEnter(player, instance, true)`.
                     timer(ctx, "fail_instance", 1_260_000, 0);
                     timer(ctx, "message1", 2500, 0);
                     timer(ctx, "message2", 5000, 0);
@@ -263,7 +205,6 @@ impl HarnakUndergroundRuins {
                 }
                 ctx.set_instance_param(world, "wave", 3);
             }
-            // Every other event works on the player's instance.
             _ if world == 0 => {}
             "spawn_npc1" => {
                 ctx.set_instance_status(world, 1);
@@ -364,9 +305,6 @@ impl HarnakUndergroundRuins {
                 }
             }
             "seal_say" => {
-                // J, fixed: Java keeps one `timerCount` on the instance and
-                // stores it back unchanged, so both seals repeat the
-                // 50-seconds line. Each seal counts down on its own here.
                 let count = ctx.npc_var_int_of(npc, "timerCount");
                 if let Some(&line) = usize::try_from(count)
                     .ok()
@@ -402,7 +340,6 @@ impl HarnakUndergroundRuins {
 
 impl QuestScript for HarnakUndergroundRuins {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -437,8 +374,6 @@ impl QuestScript for HarnakUndergroundRuins {
         None
     }
 
-    /// J, fixed: Java registers the first talk without answering it, so the
-    /// seal's release page never shows.
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         (ctx.npc_id == SEAL_CONTROL_DEVICE).then(|| "33548.html".to_string())
     }

@@ -1,8 +1,3 @@
-//! Slay Dark Lord Ekimus (776) — port of
-//! `dist/game/data/scripts/quests/Q00776_SlayDarkLordEkimus/`: Ekimus' death
-//! for Officer Tepios, daily, from 95. F176 on the start button. F237: only
-//! the killer's party counted, though Ekimus takes a command channel.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::MinLevel,
@@ -20,10 +15,8 @@ const EKIMUS: i32 = 29150;
 const MIN_LEVEL: i32 = 95;
 const FREED_SOUL_CRYSTAL: i32 = 38576;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32603-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32603-02.htm", Show),
     ("32603-03.htm", Accept),
@@ -33,7 +26,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "Complete.html"),
     (ANY, Created, "32603-01.htm"),

@@ -1,6 +1,3 @@
-//! Herphah, Tarti and Penny of Aden, the Zofans of the
-//! Seed of Hellfire, the Wastelands guards and Gainak's war.
-
 use super::*;
 use crate::game_loop::npc::minions::count_spawned_minions;
 use crate::game_loop::npc::spawn::spawn_npc_at;
@@ -52,7 +49,6 @@ fn herphah_tarti_and_penny_show_their_pages() {
     );
 }
 
-/// The spawn lines of `npc_id` in the datapack that carry (or not) `param`.
 fn lines_with(world: &World, npc_id: i32, param: &str) -> Vec<(usize, usize, usize)> {
     let mut found = Vec::new();
     for (s, template) in world.data.spawn_data.spawns.iter().enumerate() {
@@ -112,7 +108,6 @@ const SAKUM: i32 = 27453;
 const COMMANDO: i32 = 19126;
 const COMMANDO_CAPTAIN: i32 = 19127;
 
-/// "Attack!", "Follow me!".
 fn shouted(out: &[Vec<u8>]) -> bool {
     says(out, 1_811_168) || says(out, 1_811_169)
 }
@@ -126,7 +121,6 @@ fn the_wastelands_commander_has_his_guards_salute() {
     pass(&mut world, 14);
     let out = drain(&mut rx);
     assert!(shouted(&out));
-    // The commander's salute, then each guard's 2.5 to 3.5 s later.
     let salutes = |out: &[Vec<u8>]| out.iter().filter(|p| p[0] == 0x27).count();
     assert!(salutes(&out) >= 1);
     pass(&mut world, 4);
@@ -183,7 +177,6 @@ fn commandos_keep_coming_at_sakum() {
     );
 }
 
-/// Gainak's town alone, and its battlefield alone.
 const TOWN: (i32, i32, i32) = (16_900, -113_800, -200);
 const BATTLEFIELD: (i32, i32, i32) = (17_300, -111_500, -200);
 const ASSASSINS: [i32; 3] = [19471, 19472, 19473];
@@ -229,7 +222,6 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
     go(&mut world, BATTLEFIELD);
     assert!(flag(&world, ZoneKind::Pvp) && flag(&world, ZoneKind::Siege));
 
-    // A kill there scores a PvP kill; one in the town does not.
     let victim = PLAYER + 1;
     let _victim_rx = ingame_player(
         &mut world,
@@ -250,7 +242,6 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
     );
     assert_eq!(kills(&world), 1);
 
-    // A fallen assassin is back a minute later.
     let assassin = spawn_npc_at(
         &mut world,
         ASSASSINS[0],
@@ -274,7 +265,6 @@ fn gainak_goes_to_war_every_two_to_three_hours() {
     assert!(flag(&world, ZoneKind::Peace));
 }
 
-/// A Mysterious Assassin, standing in for any NPC or summon.
 fn assassin_at(world: &mut World, (x, y, z): (i32, i32, i32)) -> i32 {
     spawn_npc_at(world, ASSASSINS[0], x, y, z, 0).expect("spawned")
 }

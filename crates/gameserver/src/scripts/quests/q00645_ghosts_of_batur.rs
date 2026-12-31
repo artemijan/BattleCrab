@@ -1,28 +1,13 @@
-//! Ghosts of Batur (645) — port of
-//! `dist/game/data/scripts/quests/Q00645_GhostsOfBatur/`: Karuda's
-//! repeatable quest from 80, Cursed Burial Items from the contaminated Morek
-//! and Batur warriors; the five hundredth moves it on. Holders of the old
-//! Cursed Grave Goods are paid out for them on their next talk. F176: the
-//! start button answered from any state; the port starts only a new quest.
-//! F202: the kill picked a party member on the quest but gave the item to
-//! the killer, who might not hold the quest, and moved the member's cond on
-//! the killer's count; the port gives it to the member picked.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00645_GhostsOfBatur";
 
 const KARUDA: i32 = 32017;
-/// Each warrior and its chance in a thousand.
-const MONSTERS: [(i32, i32); 3] = [
-    (22703, 516), // Contaminated Morek Warrior
-    (22704, 664), // Contaminated Batur Warrior
-    (22705, 686), // Contaminated Batur Commander
-];
+const MONSTERS: [(i32, i32); 3] = [(22703, 516), (22704, 664), (22705, 686)];
 const KILL_NPCS: [i32; 3] = [22703, 22704, 22705];
-const CURSED_GRAVE_GOODS: i32 = 46433; // the old item
-const CURSED_BURIAL_ITEMS: i32 = 46434; // the new one
+const CURSED_GRAVE_GOODS: i32 = 46433;
+const CURSED_BURIAL_ITEMS: i32 = 46434;
 const MIN_LEVEL: i32 = 80;
 
 pub struct Q00645GhostsOfBatur;
@@ -56,8 +41,6 @@ impl QuestScript for Q00645GhostsOfBatur {
         }
         match event {
             "32017-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows.
                 if ctx.is_created() {
                     ctx.start_quest();
                 }
@@ -74,9 +57,6 @@ impl QuestScript for Q00645GhostsOfBatur {
         let Some(&(_, chance)) = MONSTERS.iter().find(|(id, _)| *id == npc_id) else {
             return;
         };
-        // `getRandomPartyMember(killer, 1)`, then the range check from the
-        // monster (round 22: the port skipped it, so a solo player's summon
-        // kill far away still counted), then the roll.
         if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }
@@ -105,7 +85,6 @@ impl QuestScript for Q00645GhostsOfBatur {
         if !ctx.is_started() {
             return Some(ctx.no_quest_html());
         }
-        // Support for the old quest's reward.
         let count = ctx.quest_items_count(CURSED_GRAVE_GOODS);
         if count > 0 && count < 180 {
             ctx.give_adena(56000 + count * 64, false);

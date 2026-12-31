@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# What a deploy in CI lets the public see (deploy-output.sh). Deploys nothing and
-# connects to nothing.
+# Deploys nothing and connects to nothing.
 set -euo pipefail
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 
@@ -13,8 +12,6 @@ fail() {
 tmp="$(mktemp -d)"
 trap 'rm -rf "$tmp"' EXIT
 
-# A deploy in small: the values of deploy.env, a step, output of a program, and
-# an error that names the host.
 run() {
     env "$@" bash -c '
         set -euo pipefail
@@ -62,14 +59,12 @@ for text in "operator@game.example.net:/home/operator/app" "player Bob" "journal
     [[ "$terminal" == *"$text"* ]] || fail "a workstation does not show: $text"
 done
 
-# Each script that has the secrets starts the private output.
 for start in 'deploy-lib.sh' 'deploy-web.sh'; do
     grep -q '^ *deploy_output_start ' "$start" || fail "$start does not call deploy_output_start"
 done
 
-# Settings that are no credentials may be variables in GitHub: every one that
-# deploy_redact hides and deploy.yml reads. Credentials may not: GitHub prints
-# the values of variables with every step.
+# GitHub prints the values of variables with every step, so only the names that
+# deploy_redact hides may be variables; credentials must be secrets.
 names="$(sed 's/\\$//' deploy-output.sh | sed -n '/for name in /,/; do$/p' |
     tr -s ' ;' '\n\n' | grep -E '^[A-Z_]+$')"
 [[ "$names" == *REMOTE_HOST*SERVICE_USER* ]] || fail "deploy_redact's list of names was not found"

@@ -1,10 +1,3 @@
-//! The guard and aggro tail: the faction-guard
-//! legs of `Guard.isAutoAttackable` / `Guard.onAction` (and
-//! `Player.isAutoAttackable`'s `Guard` arm) behind `FactionSystem.ini`, and the
-//! skill-see scan for a decoy, totem, trap or Incarnation caster, centred on
-//! the player and crediting the support hate to the player behind it.
-//! Deterministic: nothing here rolls.
-
 use super::*;
 use data::model::components::summons::SummonerRef;
 use data::model::npc::{NpcAi, NpcIntention};
@@ -18,10 +11,8 @@ const TOTEM_ID: i32 = 990_453;
 const TOTEM: i32 = NPC_OID + 4_503;
 const SUMMON_ID: i32 = 990_454;
 const SUMMON: i32 = NPC_OID + 4_504;
-/// A beneficial skill (`effectPoint` 100).
 const HEAL: i32 = 990_455;
 
-/// A player at the origin and a town guard of the "Evil" clan 200 off.
 fn faction_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
@@ -40,10 +31,6 @@ fn side(world: &mut World, good: bool, evil: bool) {
     p.is_evil = evil;
 }
 
-/// `Guard.isAutoAttackable` and `Player.isAutoAttackable`'s `Guard` arm: with
-/// `EnableFactionSystem` and `EnableFactionGuards`, a good player and an
-/// "Evil" guard are open to each other; an evil player, a player of no side,
-/// or the system off (the dist) leave both closed.
 #[test]
 fn a_faction_guard_and_the_other_side_are_open_to_each_other() {
     use crate::game_loop::combat::pvp::is_player_auto_attackable;
@@ -72,9 +59,6 @@ fn a_faction_guard_and_the_other_side_are_open_to_each_other() {
     assert_eq!(open(&world), (false, false), "no side");
 }
 
-/// `Guard.onAction`'s faction arm: `player.getAI().setIntention(ATTACK, this)`
-/// ahead of `setTarget`, so the selecting click on a guard of the other side
-/// already attacks it; off, the click only selects.
 #[test]
 fn a_faction_guard_is_attacked_on_the_first_click() {
     let attacking = |world: &World| {
@@ -96,8 +80,6 @@ fn a_faction_guard_is_attacked_on_the_first_click() {
     }
 }
 
-/// A monster 900 north of the player, fighting the player, and a symbol totem
-/// 1200 south of the player that the player summoned.
 fn skill_see_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
@@ -127,12 +109,8 @@ fn heal() -> Skill {
     }
 }
 
-/// `callSkill`'s skill-see scan for a symbol totem a player summoned: Java's
-/// `caster.asPlayer()` is the player, so the scan runs — around the player
-/// (the monster 900 from the player, 2100 from the totem, sees it) — and the
-/// support hate `100 * 150 / (93 + 7)` = 150 goes to the player
-/// (`caster.isSummon() ? caster : player`). A monster's totem has no player
-/// behind it and is not seen.
+/// A totem's support skill is seen around its player, who takes the hate: 100 *
+/// 150 / (93 + 7) = 150.
 #[test]
 fn a_totems_support_skill_is_seen_around_the_player_and_hates_the_player() {
     use crate::game_loop::skills::cast::{skill_see_react, skill_see_scan};
@@ -146,8 +124,6 @@ fn a_totems_support_skill_is_seen_around_the_player_and_hates_the_player() {
     assert!(skill_see_scan(&world, TOTEM).is_none(), "a monster's totem");
 }
 
-/// A servitor's cast credits the servitor itself (`caster.isSummon()`), and
-/// the scan still runs around its owner.
 #[test]
 fn a_summons_support_skill_hates_the_summon() {
     use crate::game_loop::skills::cast::{skill_see_react, skill_see_scan};

@@ -1,15 +1,4 @@
-//! Reunion with Sirra (10286) — port of
-//! `dist/game/data/scripts/quests/Q10286_ReunionWithSirra/`: after Meeting
-//! Sirra, from 82, Jinia and Sirra talk in the hideout
-//! ([`crate::scripts::instances::jinia_guild_hideout`], memo state 1, `ex` 0–2), then Freya falls
-//! in her castle ([`crate::scripts::ai::bosses::freya::ice_queens_castle_battle`], which makes memo state
-//! 10) and Jinia at the gate pays.
-//!
-//! F176 on the start button. F208: Jinia's last page closed the hideout, and
-//! its "Go outside" button, which makes cond 5, had no Jinia left to answer
-//! it, so nobody could get past cond 4. Cond 5 now comes with the page, and
-//! the button does what it says. Round 9: the hideout's step buttons work
-//! only at the NPC whose page carries them.
+//! Memo state: 1 the hideout talk, 10 after Freya falls.
 
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
@@ -23,20 +12,16 @@ pub const QUEST_NAME: &str = "Q10286_ReunionWithSirra";
 const RAFFORTY: i32 = 32020;
 const JINIA: i32 = 32760;
 const SIRRA: i32 = 32762;
-/// Jinia at the castle gate.
 const JINIA2: i32 = 32781;
 const BLACK_FROZEN_CORE: i32 = 15470;
 const EXIT_LOC: (i32, i32, i32) = (113_793, -109_342, -845);
 const MIN_LEVEL: i32 = 82;
 
-/// The step of the hideout talk.
 const STEP: &str = "ex";
-/// `STEP` while Sirra waits to be spoken to.
 pub const SIRRA_WAITS: i32 = 1;
 
 const YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO: i32 = 528_651;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32020-04.htm"),
     (
@@ -47,7 +32,6 @@ const START: &[StartRule] = &[
 
 pub struct Q10286ReunionWithSirra;
 
-/// Sirra appears in hideout `world`.
 pub fn bring_sirra(ctx: &mut QuestCtx, world: i32) {
     let words = YOU_ADVANCED_BRAVELY_BUT_GOT_SUCH_A_TINY_RESULT_HOHOHO;
     call_sirra(ctx, world, words);

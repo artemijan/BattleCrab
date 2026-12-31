@@ -1,8 +1,3 @@
-//! Sayhas Scheme (831) — port of
-//! `dist/game/data/scripts/quests/Q00831_SayhasScheme/`: Ten fragments of the
-//! marks on the revolutionaries' altars for Yuyuria, daily, from 100. F176 on
-//! the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -22,10 +17,8 @@ const DESTROYED_MARK_FRAGMENT: i32 = 46374;
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34100-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34100-02.htm", Show),
     ("34100-03.htm", Show),
@@ -43,12 +36,9 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // Java: the finished-for-today page at either NPC, the new day's
-    // offer only at the start NPC.
-    // Java: the field NPC asks for the report at any step; its button
-    // pays at cond 2 only.
+    // The new day's offer is at the start NPC only; the field NPC asks for the
+    // report at any step, but its button pays at cond 2 only.
     (YUYURIA, DoneToday, "34100-06.html"),
     (YUYURIA, Created, "34100-01.htm"),
     (YUYURIA, Started, "34100-05.html"),

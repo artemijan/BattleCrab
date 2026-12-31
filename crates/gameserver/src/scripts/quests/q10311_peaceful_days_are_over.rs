@@ -1,7 +1,3 @@
-//! Peaceful Days Are Over (10311) — port of
-//! `dist/game/data/scripts/quests/Q10311_PeacefulDaysAreOver/`: Selina sends
-//! the player to ask Slaski about Magmeld. F216.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     Button,
@@ -20,13 +16,11 @@ const SELINA: i32 = 33032;
 const SLASKI: i32 = 32893;
 const MIN_LEVEL: i32 = 90;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33032-00.htm"),
     (Finished(GODS_CREATURE), "33032-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33032-02.htm", Show),
     ("33032-03.htm", Show),
@@ -40,7 +34,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SELINA, Created, "33032-01.htm"),
     (SELINA, Started, "33032-05.html"),

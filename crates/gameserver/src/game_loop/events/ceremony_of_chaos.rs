@@ -1,31 +1,3 @@
-//! The Ceremony of Chaos: the port of
-//! `data/scripts/instances/CeremonyOfChaos/CeremonyOfChaos.java` and the
-//! `ceremonyofchaos` client packets.
-//!
-//! On the evenings the configuration names, over and over until midnight:
-//! five minutes to register, a minute's notice, then up to eighteen nameless
-//! "Challengers" of about the same level in each arena, everyone against
-//! everyone. A minute to get ready, five to fight. The last one standing wins;
-//! when the time is up, whoever of those still standing killed most; otherwise
-//! it is a tie. The winner is paid, and so is the best killer. Every month the
-//! winner of the most Marks of Battle is the Ruler.
-//!
-//! F265, fixed here:
-//! - nothing ever opened the registration;
-//! - with too few registered it stayed open, and never ended;
-//! - one arena took everybody, and the limit of one arena was that of all;
-//! - who gave up was dropped from the match inside the arena and never sent
-//!   out;
-//! - kills by a servitor or pet did not count;
-//! - the winner was whoever had killed most, the fallen included, not the last
-//!   one standing;
-//! - the *second* best killer was paid, 123 Marks of Battle instead of the
-//!   configured reward;
-//! - everyone was told they had won;
-//! - the month's marks counted the Mysterious Box;
-//! - at the end of its time the arena simply closed on them;
-//! - the arena's own exit, Rune, has two coordinates swapped.
-
 use super::arena;
 use crate::game_loop::combat::death;
 use crate::game_loop::helpers;
@@ -48,10 +20,8 @@ use network::server_packets::{self, CuriousMember, SmParam, sm_ids};
 
 const TEMPLATES: [i32; 4] = [224, 225, 226, 227];
 const PAGES: &str = "data/scripts/instances/CeremonyOfChaos/";
-/// Ceremony of Chaos - Attack, Magic and Defense.
 const ITEMS: [i32; 3] = [35991, 35992, 35993];
 const ENERGY_OF_CHAOS: (i32, i32) = (7115, 1);
-/// Mysterious Herb of Power, Mysterious Herb of Magic, Chaos Sympathy.
 const END_BUFFS: [(i32, i32); 3] = [(9540, 1), (9541, 1), (19102, 1)];
 const MARK_OF_BATTLE: i32 = 45584;
 const RUNE: (i32, i32, i32) = (43_201, -47_324, -792);
@@ -59,11 +29,9 @@ const RUNE: (i32, i32, i32) = (43_201, -47_324, -792);
 const REGISTRATION_MS: u64 = 300_000;
 const RETRY_MS: u64 = 600_000;
 const BETWEEN_MS: u64 = 60_000;
-/// The fight lasts what is left of the arena's time (`update` shows
-/// `getInstanceWorld().getRemainingTime()`); this only stands in for an arena
-/// without one.
+/// A fallback for an arena without its own time: the fight otherwise lasts the
+/// arena's remaining time.
 const FIGHT_MS: u64 = 300_000;
-/// The match-end countdown's 30 seconds, and one to spare.
 const LEAVING_TICKS: u64 = 310;
 
 const DAY_MS: i64 = 86_400_000;
@@ -79,8 +47,6 @@ const TOP_MEMBER: &str = "COC_TOP_MEMBER";
 const TRUE_HERO: &str = "COC_TRUE_HERO";
 const TRUE_HERO_REWARDED: &str = "COC_TRUE_HERO_REWARDED";
 
-// --- the clock ---------------------------------------------------------------
-
 fn step_in(world: &mut World, delay_ms: u64, step: CeremonyStep) {
     world.scheduler.schedule(
         world.tick + ms_to_ticks(delay_ms),
@@ -88,7 +54,7 @@ fn step_in(world: &mut World, delay_ms: u64, step: CeremonyStep) {
     );
 }
 
-/// How long until matches may be held: 0 within the hours.
+/// 0 means within the hours.
 pub(crate) fn until_open(days: &[i64], start_hour: i64, now: i64) -> Option<i64> {
     let today = now.div_euclid(DAY_MS);
     (0..=7).find_map(|ahead| {
@@ -102,12 +68,10 @@ pub(crate) fn until_open(days: &[i64], start_hour: i64, now: i64) -> Option<i64>
     })
 }
 
-/// At boot: the first registration.
 pub(crate) fn start(world: &mut World) {
     open_next(world, BETWEEN_MS);
 }
 
-/// The next registration: `delay_ms` from now, or when the hours begin.
 fn open_next(world: &mut World, delay_ms: u64) {
     let cfg = &world.cfg.ceremony_of_chaos;
     let now = world.now_millis() + delay_ms.to_i64();
@@ -116,7 +80,6 @@ fn open_next(world: &mut World, delay_ms: u64) {
     }
 }
 
-/// `ScheduledTask::Ceremony`
 pub(crate) fn on_step(world: &mut World, step: CeremonyStep) {
     match step {
         CeremonyStep::Open => registration_start(world),
@@ -136,9 +99,6 @@ pub(crate) fn on_step(world: &mut World, step: CeremonyStep) {
     }
 }
 
-// --- registration ------------------------------------------------------------
-
-/// `registrationStart`
 fn registration_start(world: &mut World) {
     if world.events.ceremony.registering || !world.events.ceremony.matches.is_empty() {
         return;
@@ -168,7 +128,6 @@ fn send_state(world: &World, player: i32, state: i32) {
     helpers::send_to_player(world, player, server_packets::ex_curious_house_state(state));
 }
 
-/// `registrationEnd`
 fn registration_end(world: &mut World) {
     world.events.ceremony.registering = false;
     let enough =
@@ -195,7 +154,6 @@ fn registration_end(world: &mut World) {
     }
 }
 
-/// `canRegister`: the message that says why not.
 fn refusal(world: &World, player: i32) -> Option<i16> {
     let p = world.objects.get_component::<Player>(&player)?;
     let state = &world.events.ceremony;
@@ -243,7 +201,6 @@ fn refusal(world: &World, player: i32) -> Option<i16> {
     })
 }
 
-/// The registration is open to this player; otherwise they are told why not.
 fn may_register(world: &World, player: i32) -> bool {
     if !world.events.ceremony.registering {
         return false;
@@ -272,7 +229,6 @@ fn send_page(world: &World, player: i32, page: &str) {
     }
 }
 
-/// `RequestCuriousHouseHtml`: the invitation.
 pub(crate) fn handle_html(world: &mut World, client_id: u32) {
     if let Some(player) = world.player_oid(client_id)
         && may_register(world, player)
@@ -281,8 +237,6 @@ pub(crate) fn handle_html(world: &mut World, client_id: u32) {
     }
 }
 
-/// `RequestJoinCuriousHouse`, and the invitation's button
-/// (`pledgegame?command=apply`): `RegisterPlayer`.
 pub(crate) fn handle_join(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -301,7 +255,6 @@ pub(crate) fn handle_join(world: &mut World, client_id: u32) {
     send_state(world, player, PREPARE);
 }
 
-/// `RequestCancelCuriousHouse`: `UnregisterPlayer`.
 pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -327,7 +280,6 @@ fn unregister(world: &mut World, player: i32) -> bool {
     was
 }
 
-/// `count_down`
 fn moves_in(world: &mut World, left: i32) {
     if left == 0 {
         prepare(world);
@@ -353,9 +305,6 @@ fn moves_in(world: &mut World, left: i32) {
     );
 }
 
-// --- into the arena ----------------------------------------------------------
-
-/// How many go into each arena: as few arenas as hold them, evenly filled.
 pub(crate) fn split(players: usize, max_players: usize, max_arenas: usize) -> Vec<usize> {
     let arenas = players.div_ceil(max_players.max(1)).min(max_arenas);
     (0..arenas)
@@ -364,7 +313,6 @@ pub(crate) fn split(players: usize, max_players: usize, max_arenas: usize) -> Ve
         .collect()
 }
 
-/// `prepareForFight`
 fn prepare(world: &mut World) {
     let mut players = Vec::new();
     for player in world.events.ceremony.registered.clone() {
@@ -399,7 +347,6 @@ fn prepare(world: &mut World) {
     }
 }
 
-/// `preparePlayers`, for one arena.
 fn open_arena(world: &mut World, players: Vec<i32>) {
     let template = *world.pick(&TEMPLATES);
     let places = world
@@ -418,12 +365,9 @@ fn open_arena(world: &mut World, players: Vec<i32>) {
         }
         return;
     };
-    // `leaveObserverMode()` first, so the way home starts from where they
-    // stood (round 20). Java's `inObserverMode()` is also true for an
-    // Olympiad spectator, whom `leaveObserverMode()` takes out with the tower
-    // exit: the stadium id stays set and no `ExOlympiadMode(0)` is sent, so
-    // the client keeps the spectator bars (J, fixed: an Olympiad spectator
-    // leaves through `leaveOlympiadObserverMode`).
+    // Leave observer mode first, so the way home starts from where they stood.
+    // An Olympiad spectator needs the Olympiad exit, or keeps the spectator
+    // bars.
     for &player in &players {
         let Some(client_id) = helpers::client_for_player(world, player) else {
             continue;
@@ -475,8 +419,6 @@ fn open_arena(world: &mut World, players: Vec<i32>) {
     }
 }
 
-/// A nameless challenger without buffs, pet, party or agathion, whole, unseen
-/// and unmoving.
 fn make_ready(world: &mut World, player: i32, position: usize) {
     crate::game_loop::olympiad::matches::expel_from_party(world, player);
     if helpers::is_dead(world, player) {
@@ -509,7 +451,6 @@ fn make_ready(world: &mut World, player: i32, position: usize) {
     }
 }
 
-/// Unseen, unmoving and unhurt, or no longer.
 fn hold(world: &mut World, player: i32, held: bool) {
     helpers::update_admin_flags(world, player, |f| f.invul = held);
     if held {
@@ -538,8 +479,6 @@ fn bars(world: &World, player: i32) -> CuriousMember {
     }
 }
 
-// --- the fight ---------------------------------------------------------------
-
 fn match_of(world: &World, id: u32) -> Option<&CeremonyMatch> {
     world.events.ceremony.matches.iter().find(|m| m.id == id)
 }
@@ -553,7 +492,6 @@ fn match_mut(world: &mut World, id: u32) -> Option<&mut CeremonyMatch> {
         .find(|m| m.id == id)
 }
 
-/// The match this player is in.
 fn match_id_of(world: &World, player: i32) -> Option<u32> {
     world
         .events
@@ -579,7 +517,6 @@ fn tell(world: &World, id: u32, message: i16, params: &[SmParam]) {
     }
 }
 
-/// `match_start_countdown`, and `startFight` at its end.
 fn starts_in(world: &mut World, id: u32, left: i32) {
     if match_of(world, id).is_none() {
         return;
@@ -591,8 +528,6 @@ fn starts_in(world: &mut World, id: u32, left: i32) {
             sm_ids::THE_MATCH_WILL_START_IN_S1_SEC,
             &[SmParam::Byte(left)],
         );
-        // `time == 1` starts the fight with its own line, not a second later
-        // (round 20).
         if left > 1 {
             let next = match left {
                 60 => 30,
@@ -608,8 +543,7 @@ fn starts_in(world: &mut World, id: u32, left: i32) {
             return;
         }
     }
-    // Round 20: the fight runs to the end of the arena's time, as Java's
-    // clock shows it, a second short so the end is ours and not the
+    // A second short of the arena's time, so the end is ours and not the
     // instance's clean-up.
     let ends_at_tick = match_of(world, id)
         .and_then(|m| world.instances.get(m.instance))
@@ -632,7 +566,6 @@ fn starts_in(world: &mut World, id: u32, left: i32) {
     update(world, id);
 }
 
-/// `update`, each second.
 fn update(world: &mut World, id: u32) {
     let Some(m) = match_of(world, id).filter(|m| m.phase == CeremonyPhase::Fighting) else {
         return;
@@ -656,7 +589,6 @@ fn update(world: &mut World, id: u32) {
     }
 }
 
-/// `onPlayerDeath`: the killer scores, and the fallen watches on.
 pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
     let Some(m) = match_id_of(world, player).and_then(|id| match_mut(world, id)) else {
         return;
@@ -679,8 +611,8 @@ pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
     );
 }
 
-/// The last one standing; or whoever of those standing killed most, if nobody
-/// killed as many.
+/// The last one standing, else the sole top killer among those standing; `None`
+/// is a tie.
 pub(crate) fn winner_of(challengers: &[Challenger]) -> Option<i32> {
     let standing: Vec<&Challenger> = challengers.iter().filter(|c| !c.defeated).collect();
     let top = standing.iter().map(|c| c.score).max()?;
@@ -689,7 +621,6 @@ pub(crate) fn winner_of(challengers: &[Challenger]) -> Option<i32> {
     best.next().is_none().then_some(winner.player)
 }
 
-/// `stopFight`
 fn stop_fight(world: &mut World, id: u32, time: i32) {
     let Some(instance) = match_mut(world, id).map(|m| {
         m.phase = CeremonyPhase::Ended;
@@ -697,7 +628,8 @@ fn stop_fight(world: &mut World, id: u32, time: i32) {
     }) else {
         return;
     };
-    // The way home takes 30 seconds; an arena whose time is up keeps them.
+    // The way home takes 30 seconds, and an arena whose time is up would keep
+    // them.
     let left = world
         .instances
         .get(instance)
@@ -726,8 +658,6 @@ fn stop_fight(world: &mut World, id: u32, time: i32) {
             &[],
         ),
     }
-    // Round 20: one best killer, and only beside a winner (`bestKillers.get(0)`
-    // in the winner's branch); a tie pays nobody.
     let top = all.iter().map(|c| c.score).max().unwrap_or(0);
     let best_killer = all.iter().find(|c| top > 0 && c.score == top);
     if let Some(c) = best_killer.filter(|_| winner.is_some()) {
@@ -782,15 +712,11 @@ fn reward_winner(world: &mut World, winner: i32) {
     }
 }
 
-// --- and out again -----------------------------------------------------------
-
-/// `match_end_countdown`, and `teleportPlayersOut` at its end.
 fn leaves_in(world: &mut World, id: u32, left: i32) {
     let Some(m) = match_of(world, id) else {
         return;
     };
     let instance = m.instance;
-    // Every step says it, "0 sec" included.
     tell(
         world,
         id,
@@ -825,14 +751,13 @@ fn close_arena(world: &mut World, id: u32, instance: i32) {
     }
 }
 
-/// An ordinary player again, out of the instance.
 fn release(world: &mut World, player: i32) {
     if helpers::is_dead(world, player) {
         arena::raise(world, player);
     }
     effects::expire_buffs_where(world, player, |_, b| b.skill_id == ENERGY_OF_CHAOS.0);
-    // Round 20: the three potions not drunk stay in the bag, as in Java
-    // (they work in the arenas only).
+    // Potions not drunk stay in the bag on purpose; they work only in the
+    // arenas.
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
         p.visible_name = None;
         p.on_solo_event = false;
@@ -859,7 +784,6 @@ fn release(world: &mut World, player: i32) {
     }
 }
 
-/// Off the match's list. An arena nobody is left in closes.
 fn drop_out(world: &mut World, player: i32) -> Option<(i32, i32, i32)> {
     let id = match_id_of(world, player)?;
     let m = match_mut(world, id)?;
@@ -873,8 +797,6 @@ fn drop_out(world: &mut World, player: i32) -> Option<(i32, i32, i32)> {
     Some(from)
 }
 
-/// `RequestLeaveCuriousHouse`: whoever gives up goes to Rune, as the Butler
-/// says.
 pub(crate) fn handle_leave(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -898,10 +820,6 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
     }
 }
 
-// --- the month's Ruler -------------------------------------------------------
-
-/// `DailyResetManager.resetCeremonyOfChaos`, on the 1st: who won the most
-/// marks is the Ruler for a month.
 pub(crate) fn monthly_reset(world: &mut World) {
     let top = global_vars::get_i64(world, TOP_MEMBER, 0);
     global_vars::set(world, TRUE_HERO, &top);
@@ -915,7 +833,6 @@ pub(crate) fn monthly_reset(world: &mut World) {
     }
 }
 
-/// `EnterWorld`: the Ruler's aura, and once their reward.
 pub(crate) fn on_login(world: &mut World, player: i32) {
     if global_vars::get_i64(world, TRUE_HERO, 0) != i64::from(player) {
         return;

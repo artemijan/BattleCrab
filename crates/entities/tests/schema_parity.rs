@@ -1,16 +1,3 @@
-//! Every entity must agree with the schema the migrations build.
-//!
-//! The entities are generated from a migrated database, but nothing forces a
-//! regeneration after a migration changes a table. When they drift, the
-//! symptom in production is a decode error on a column nobody touched in
-//! months, so it is worth one test.
-//!
-//! What is checked, per table: the column sets match, and a column the entity
-//! calls non-nullable is `NOT NULL` in the database. Primary keys are exempt
-//! from the null check — SQLite lets a non-INTEGER key column be nullable, and
-//! the entities deliberately type those as non-`Option` (`SeaORM` cannot build a
-//! key out of `Option<_>`).
-
 #[macro_use]
 mod common;
 
@@ -22,7 +9,6 @@ use entities::sea_orm::{
     Iterable, PrimaryKeyToColumn, Schema, Statement,
 };
 
-/// `column name -> is NOT NULL`, straight out of the entity definition.
 fn entity_columns<E: EntityTrait>(entity: E) -> BTreeMap<String, bool> {
     let schema = Schema::new(DatabaseBackend::Sqlite);
     let statement: TableCreateStatement = schema.create_table_from_entity(entity);
@@ -30,15 +16,13 @@ fn entity_columns<E: EntityTrait>(entity: E) -> BTreeMap<String, bool> {
         .get_columns()
         .iter()
         .map(|col| {
-            // `nullable` is three-state: unset means the column definition
-            // never said either way, which SeaORM renders as nullable.
+            // Unset `nullable` means nullable.
             let not_null = col.get_column_spec().nullable == Some(false);
             (col.get_column_name(), not_null)
         })
         .collect()
 }
 
-/// `column name -> is NOT NULL`, straight out of the migrated database.
 async fn table_columns(db: &DatabaseConnection, table: &str) -> BTreeMap<String, bool> {
     let rows = db
         .query_all_raw(Statement::from_string(
@@ -60,8 +44,8 @@ async fn table_columns(db: &DatabaseConnection, table: &str) -> BTreeMap<String,
 
 async fn check<E: EntityTrait>(db: &DatabaseConnection, entity: E, table: &str) {
     let mut entity_cols = entity_columns(entity);
-    // Not a real column: `accounts` keys off SQLite's implicit rowid because
-    // its `login` is nullable.
+    // `accounts` keys off SQLite's implicit rowid because its `login` is
+    // nullable; it is not a real column.
     entity_cols.remove("rowid");
     let db_cols = table_columns(db, table).await;
 
@@ -98,7 +82,6 @@ async fn entities_match_the_migrated_schema() {
     every_entity!(check_all);
 }
 
-/// A new entity has to join the list in `common.rs`, or no test looks at it.
 #[test]
 fn the_entity_list_is_complete() {
     macro_rules! names {

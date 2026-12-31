@@ -1,10 +1,7 @@
-//! Quests whose pages in the datapack still carry another quest's buttons:
-//! Energy Supply Cutoff Plan (10539), Exalted, Reaching Another Level (10873).
-
 use crate::game_loop::quests::QuestCtx;
 
-/// The page `answer` names, with the buttons of quest `other` turned to
-/// `own`. An answer that is html already (one of the server's own pages) stays.
+/// The datapack's pages still carry quest `other`'s buttons, turned here to
+/// `own`; an answer that is already html stays.
 #[expect(
     clippy::case_sensitive_file_extension_comparisons,
     reason = "our own page names are lower case"

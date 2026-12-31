@@ -1,9 +1,3 @@
-//! Break Through Crisis (10877) — port of
-//! `dist/game/data/scripts/quests/Q10877_BreakThroughCrisis/`: ten pages of
-//! the Hunters Guild's bestiary for Arcturus' certificate, once, from 103
-//! while Lionel's fourth test is on. F176 on the start button. F237: who had
-//! too few pages got no answer.
-
 use crate::game_loop::quests::tables::{
     Cond::{Begun, Holds, MinLevel},
     StartRule,
@@ -27,7 +21,6 @@ fn ready(ctx: &QuestCtx) -> bool {
         >= BESTIARY_PAGES_NEEDED as usize
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34267-00.html"),
     (Begun("Q10873_ExaltedReachingAnotherLevel"), "34267-00.html"),

@@ -1,11 +1,6 @@
-//! Dying: the experience penalty, resurrection and what it restores, and
-//! corpse decay.
-
 use super::*;
 use commons::number::ToNumber;
 
-/// `Pet.deathPenalty` → `PlayableStat.addExp(-lost)`: the level follows the
-/// exp down, and `restoreExp` brings it back.
 #[test]
 fn the_death_penalty_can_delevel_a_pet_and_reviving_restores_it() {
     let (mut world, _rx, pet_oid) = owner_with_pet();
@@ -24,8 +19,6 @@ fn the_death_penalty_can_delevel_a_pet_and_reviving_restores_it() {
     assert_eq!((pet.level, pet.exp), (2, 5_000));
 }
 
-/// Resurrection hands back its power's share of what death took, and consumes
-/// the record, so a second revive restores nothing.
 #[test]
 fn resurrection_restores_a_share_of_the_lost_experience_once() {
     for (power, share) in [(100.0, 1.0), (50.0, 0.5)] {
@@ -49,10 +42,8 @@ fn resurrection_restores_a_share_of_the_lost_experience_once() {
     }
 }
 
-/// A pet at the cap still has a band above it: its exp stops one short of the
-/// `MAX_PET_LEVEL` row, and that row is the band's top, as the dist's level-111
-/// rows are for a level-110 pet. So the penalty is the usual share: band
-/// 80,000 − 20,000, at 6.5 − 0.07 × 3 = 6.29 %, is 3,774.
+/// A pet at the cap still has a band above it, topped by the `MAX_PET_LEVEL`
+/// row: 80,000 - 20,000, at 6.5 - 0.07 × 3 = 6.29 %, is 3,774.
 #[test]
 fn a_pet_at_the_cap_loses_its_share_on_death() {
     let (mut world, _db, _l) = servitor_world();
@@ -67,14 +58,6 @@ fn a_pet_at_the_cap_loses_its_share_on_death() {
     assert_eq!(pet_exp(&world, pet_oid), 79_999 - 3_774);
 }
 
-// ---------------------------------------------------------------------------
-// Pet resurrection (slice 15)
-// ---------------------------------------------------------------------------
-
-/// Casting a resurrection on a dead pet puts the dialog in front of its
-/// **owner** (Java's `effected.getActingPlayer().reviveRequest(…, isPet, …)`);
-/// a live pet is no target. Declining leaves the pet dead and, as for a
-/// player, consumes the proposal so it can be offered again.
 #[test]
 fn reviving_a_dead_pet_asks_its_owner() {
     let (mut world, _db, _l) = servitor_world();
@@ -103,15 +86,12 @@ fn reviving_a_dead_pet_asks_its_owner() {
     );
 }
 
-/// Reviving the pet must not revive the *owner*: one field on the player
-/// carries both cases, so the flag has to steer the outcome.
 #[test]
 fn a_pet_revival_does_not_revive_the_owner() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet_oid = summoned_pet(&mut world);
     crate::game_loop::npc::death::npc_do_die(&mut world, pet_oid, OWNER);
-    // Kill the owner too, so "did the wrong one revive?" is answerable.
     world.vitals_mut(OWNER).dead = true;
 
     offer_pet_revival(&mut world, pet_oid);
@@ -121,15 +101,6 @@ fn a_pet_revival_does_not_revive_the_owner() {
     assert!(world.vitals(OWNER).dead, "the owner did not");
 }
 
-// ---------------------------------------------------------------------------
-// Pet corpse decay (slice 16)
-// ---------------------------------------------------------------------------
-
-/// Letting a dead pet rot **destroys it permanently**: the collar is consumed
-/// (`destroyControlItem` tells the owner) and the saved row goes with it. Java
-/// `Summon.onDecay` → `Pet.deleteMe`. `_inventory.transferItemsToOwner()` runs
-/// **before** that and moves the items themselves, so the pet's cargo comes
-/// back, enchants intact.
 #[test]
 fn a_decayed_pet_loses_its_collar_and_hands_its_bag_back() {
     let (mut world, _db, _l) = servitor_world();
@@ -185,8 +156,6 @@ fn a_decayed_pet_loses_its_collar_and_hands_its_bag_back() {
     );
 }
 
-/// A pet resurrected before its corpse decays is spared entirely — the decay
-/// task still fires, and must find a living pet and do nothing.
 #[test]
 fn resurrecting_before_decay_saves_the_pet() {
     let (mut world, _db, _l) = servitor_world();
@@ -197,7 +166,6 @@ fn resurrecting_before_decay_saves_the_pet() {
     offer_pet_revival(&mut world, pet_oid);
     crate::game_loop::death::handle_revive_answer(&mut world, OWNER, true);
 
-    // The decay task fires regardless; it must be a no-op now.
     crate::game_loop::npc::death::handle_npc_decay(&mut world, pet_oid);
 
     assert_eq!(
@@ -208,8 +176,6 @@ fn resurrecting_before_decay_saves_the_pet() {
     assert!(pet_of(&world, OWNER).is_some(), "and so did the pet");
 }
 
-/// A *servitor* corpse decaying must not go through the pet path — it has no
-/// collar to destroy, and the branch is keyed on `PetOf`.
 #[test]
 fn a_decayed_servitor_does_not_take_the_pet_path() {
     let (mut world, _db, _l) = servitor_world();
@@ -227,13 +193,6 @@ fn a_decayed_servitor_does_not_take_the_pet_path() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Pet regen (slice 17)
-// ---------------------------------------------------------------------------
-
-/// What a level 20 player loses when [`OWNER`] kills them, by hand or
-/// `by_summon`, with their clans at a mutual war or not, and with one of the
-/// two (`academy`) an academy member.
 fn exp_lost_to_owner(by_summon: bool, at_war: bool, academy: Option<i32>) -> i64 {
     use data::model::clan::{ClanWar, ClanWarState};
 
@@ -245,8 +204,8 @@ fn exp_lost_to_owner(by_summon: bool, at_war: bool, academy: Option<i32>) -> i64
     } else {
         OWNER
     };
-    // The exp has to sit above level 20's own threshold: without delevelling
-    // the loss is capped at what was earned since it.
+    // The exp has to sit above level 20's threshold: without delevelling the
+    // loss is capped at what was earned since it.
     let exp = world.data.experience.exp_for_level(20) + 50_000;
     for (oid, clan_id) in [(OWNER, 701), (VICTIM, 702)] {
         world.clans.insert(clan_id, test_clan(clan_id, oid));
@@ -270,38 +229,25 @@ fn exp_lost_to_owner(by_summon: bool, at_war: bool, academy: Option<i32>) -> i64
 
 const VICTIM: i32 = OWNER + 7;
 
-/// Dying to a clan-war enemy quarters the exp penalty (Java
-/// `calculateDeathExpPenalty`'s `atWarWith(killer.getActingPlayer())`). The
-/// fixture's level 20 is 100,000 exp wide and costs 1 %.
+/// The fixture's level 20 is 100,000 exp wide and costs 1 %.
 #[test]
 fn dying_to_a_war_enemy_quarters_the_penalty() {
     assert_eq!(exp_lost_to_owner(false, false, None), 1000);
     assert_eq!(exp_lost_to_owner(false, true, None), 250);
 }
 
-/// The same when the killing blow came from the enemy's **summon**, or the
-/// victim pays four times the exp they should.
 #[test]
 fn dying_to_a_war_enemys_summon_still_quarters_the_penalty() {
     assert_eq!(exp_lost_to_owner(true, false, None), 1000);
     assert_eq!(exp_lost_to_owner(true, true, None), 250);
 }
 
-/// `Player.atWarWith` is false when either side is an academy member: the war
-/// spares neither of them anything.
 #[test]
 fn an_academy_member_gets_no_war_discount_on_the_penalty() {
     assert_eq!(exp_lost_to_owner(false, true, Some(VICTIM)), 1000);
     assert_eq!(exp_lost_to_owner(false, true, Some(OWNER)), 1000);
 }
 
-/// `ConditionPlayerCanResurrect`'s summon leg, which the port used to answer
-/// with a blanket refusal.
-///
-/// The three gates, in Java's order: the summon must be **dead**, must not be
-/// resurrection-blocked, and its **owner** must not already have a revive
-/// prompt open (`player.isRevivingPet()` — the flag lives on the owner, not on
-/// the summon, which is the part that is easy to get wrong).
 #[test]
 fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
     use crate::game_loop::skills::conditions::check_cast;
@@ -313,9 +259,6 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
     let _rx = ingame_caster(&mut world, CID, OWNER, 100, 200);
     let pet = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).expect("summoned");
 
-    // Alive: refused. This is the case the blanket refusal used to get right
-    // by accident, so on its own it proves nothing — it is the *pair* that
-    // discriminates.
     assert!(
         check_cast(&world, OWNER, res, pet).is_err(),
         "a living servitor is not a resurrection target"
@@ -327,7 +270,6 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
         "a dead servitor is one — the leg the port was missing"
     );
 
-    // Resurrection-blocked (Java `isResurrectionBlocked`): refused again.
     let mut buffs = Buffs::default();
     buffs.0.push(model::skill::active_buff::ActiveBuff {
         skill_id: 1,
@@ -343,8 +285,6 @@ fn a_dead_servitor_can_be_resurrected_but_a_live_one_cannot() {
     );
     world.objects.add_components(&pet, Buffs::default());
 
-    // A prompt open on the owner: only one for a pet stands in the way, one
-    // for the owner's own revival does not.
     let mut propose = |is_pet: bool| {
         world.player_mut(OWNER).revive_request = Some(data::model::ReviveRequest {
             reviver: OWNER,

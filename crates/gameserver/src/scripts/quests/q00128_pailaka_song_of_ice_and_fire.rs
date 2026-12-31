@@ -1,9 +1,3 @@
-//! Pailaka - Song of Ice and Fire (128) — port of
-//! `dist/game/data/scripts/quests/Q00128_PailakaSongOfIceAndFire/`: Adler's
-//! way through the Forgotten Temple: the sword reforged by the Inspector with
-//! water and fire, and Adiantum at its end; once, between 49 and 55. F176 on
-//! the start button. F237: the pay was there for any button, at any step.
-
 use crate::game_loop::quests::tables::{
     Cond::{MaxLevel, MinLevel},
     StartRule, TalkPage,
@@ -41,7 +35,6 @@ const SCROLL_OF_ESCAPE: i32 = 736;
 const MIN_LEVEL: i32 = 49;
 const MAX_LEVEL: i32 = 55;
 
-/// `Instance.finishInstance()`: the configured time to leave.
 const FINISH_MIN: i32 = 5;
 const PAPION_SPOT: (i32, i32, i32, i32) = (-53903, 181_484, -4555, 30456);
 const KINSUS_SPOT: (i32, i32, i32, i32) = (-61415, 181_418, -4818, 63852);
@@ -49,13 +42,11 @@ const GARGOS_SPOT: (i32, i32, i32, i32) = (-61354, 183_624, -4821, 63613);
 const ADIANTUM_SPOT: (i32, i32, i32, i32) = (-53297, 185_027, -4617, 1512);
 const ADLER_SPOT: (i32, i32, i32, i32) = (-53297, 185_027, -4617, 33486);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32497-05.htm"),
     (MaxLevel(MAX_LEVEL), "32497-06.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ADLER1, Created, "32497-01.htm"),
     (ADLER1, At(1), "32497-01.htm"),

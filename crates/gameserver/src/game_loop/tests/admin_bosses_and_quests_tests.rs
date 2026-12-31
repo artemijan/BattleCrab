@@ -1,6 +1,3 @@
-//! GM commands: grand bosses, Gracia seeds, cursed weapons and the quest
-//! editors.
-
 use super::*;
 
 use crate::game_loop::npc::bosses::{antharas, baium};
@@ -12,11 +9,8 @@ const PL: i32 = 8402;
 const ANTHARAS_OID: i32 = 8_410_001;
 const BEHEMOTH_OID: i32 = 8_410_002;
 const BAIUM_OID: i32 = 8_410_003;
-/// Inside the Antharas nest (`antaras_no_restart`, 70050).
 const LAIR_POINT: (i32, i32, i32) = (177_615, 114_941, -7_709);
 
-/// A level-100 GM (client 1, "P8401") and a plain player (client 2, "P8402"),
-/// drained, on the dist's admin table, htmls and zones.
 fn gm_and_player() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
@@ -52,12 +46,6 @@ fn boss_status(world: &World, boss_id: i32) -> i32 {
     world.grand_bosses.get(&boss_id).unwrap().status
 }
 
-// ---------------------------------------------------------------------------
-// AdminGrandBoss
-// ---------------------------------------------------------------------------
-
-/// Java names a zone for Core, so its page counts the players there rather
-/// than "Zone not found!"; the menu's Orfen button (29325) opens Orfen's page.
 #[test]
 fn the_grand_boss_pages_count_core_and_open_orfen() {
     let (mut world, mut gm, _pl) = gm_and_player();
@@ -76,7 +64,6 @@ fn the_grand_boss_pages_count_core_and_open_orfen() {
     assert!(orfen.contains("Dead"), "the 29014 row, dead");
 }
 
-/// `//grandboss_skip 29068` while the entry window runs: the fight starts now.
 #[test]
 fn skip_waiting_starts_the_antharas_fight() {
     let (mut world, mut gm, _pl) = gm_and_player();
@@ -105,8 +92,6 @@ fn skip_waiting_starts_the_antharas_fight() {
     assert_eq!(boss_status(&world, antharas::ANTHARAS), antharas::IN_FIGHT);
 }
 
-/// `RESPAWN_ANTHARAS` brings a dead Antharas back, and the kill's armed
-/// `CLEAR_ZONE` no longer deletes the new one (J, fixed).
 #[test]
 fn a_respawned_antharas_survives_the_kills_zone_clear() {
     let (mut world, _gm, _pl) = gm_and_player();
@@ -142,8 +127,6 @@ fn a_respawned_antharas_survives_the_kills_zone_clear() {
     );
 }
 
-/// `ABORT_FIGHT`: back to rest, the adds gone, the players out — but not
-/// the GM.
 #[test]
 fn abort_fight_empties_the_nest_but_the_gm() {
     let (mut world, _gm, _pl) = gm_and_player();
@@ -196,8 +179,6 @@ fn abort_fight_empties_the_nest_but_the_gm() {
     );
 }
 
-/// Baium's `ABORT_FIGHT` puts the stone back, and his `RESPAWN_BAIUM` answers
-/// only a refusal.
 #[test]
 fn baium_abort_and_respawn() {
     let (mut world, _db, _l) = combat_test_world();
@@ -238,8 +219,6 @@ fn baium_abort_and_respawn() {
     assert_eq!(boss_status(&world, baium::BAIUM), 0);
 }
 
-/// The `CHECK_ATTACK` beat of a Baium who is no longer the live one stops, so a
-/// fight woken right after an abort keeps one beat.
 #[test]
 fn a_stale_baium_check_attack_beat_stops() {
     let (mut world, _db, _l) = combat_test_world();
@@ -280,11 +259,6 @@ fn a_stale_baium_check_attack_beat_stops() {
     assert_eq!(world.scheduler.len(), before + 1, "the live one is");
 }
 
-// ---------------------------------------------------------------------------
-// AdminGraciaSeeds
-// ---------------------------------------------------------------------------
-
-/// `//set_sodstate` with no number throws in Java: the exception line, no page.
 #[test]
 fn set_sodstate_without_a_number_throws() {
     let (mut world, mut gm, _pl) = gm_and_player();
@@ -295,18 +269,12 @@ fn set_sodstate_without_a_number_throws() {
     assert!(html_among(&out).is_none());
 }
 
-// ---------------------------------------------------------------------------
-// AdminCursedWeapons
-// ---------------------------------------------------------------------------
-
 fn load_cursed(world: &mut World) {
     world.data.cursed_weapons = data::CursedWeaponData::load_from(data::DIST_GAME).into();
     world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
     world.id_pool = 0x3000_0000..0x3000_0100;
 }
 
-/// No argument is the usage line and "Unknown cursed weapon ID."; a name that
-/// matches nothing only the latter.
 #[test]
 fn cursed_weapon_lookups_answer_like_java() {
     let (mut world, mut gm, _pl) = gm_and_player();
@@ -326,8 +294,6 @@ fn cursed_weapon_lookups_answer_like_java() {
     );
 }
 
-/// `//cw_add` to a target already cursed: the held weapon takes the stage
-/// bonus and the new one is erased (`CursedWeaponsManager.activate`).
 #[test]
 fn cw_add_to_a_cursed_target_feeds_the_held_weapon() {
     let (mut world, mut gm, _pl) = gm_and_player();
@@ -350,12 +316,6 @@ fn cw_add_to_a_cursed_target_feeds_the_held_weapon() {
     assert_eq!(world.player(GM).cursed_weapon_equipped_id, 8190);
 }
 
-// ---------------------------------------------------------------------------
-// AdminQuest / AdminShowQuests
-// ---------------------------------------------------------------------------
-
-/// `//quest_info` needs a name (Java's `startsWith("admin_quest_info ")`); a
-/// named script fills `npc-quests.htm`; an unknown one has Java's line.
 #[test]
 fn quest_info_is_javas_page() {
     let (mut world, mut gm, _pl) = gm_and_player();
@@ -381,8 +341,6 @@ fn quest_info_is_javas_page() {
     );
 }
 
-/// `//charquestmenu` without a player target is `INVALID_TARGET`, not the
-/// GM's own menu; the by-number page offers Create, then shows the editor.
 #[test]
 fn charquestmenu_targets_and_the_by_number_page() {
     let (mut world, mut gm, _pl) = gm_and_player();
@@ -413,9 +371,6 @@ fn charquestmenu_targets_and_the_by_number_page() {
     assert!(page.contains("<td>cond</td><td>1</td>") && page.contains("width=100"));
 }
 
-/// `//setcharquest` with too few arguments says nothing; `state COMPLETED 1`
-/// exits the quest as repeatable (it is forgotten); Create & Complete leaves
-/// it COMPLETED.
 #[test]
 fn setcharquest_exits_and_completes() {
     let (mut world, mut gm, _pl) = gm_and_player();
@@ -444,7 +399,6 @@ fn setcharquest_exits_and_completes() {
     assert_eq!(quests(&world), Some(model::quest::state::COMPLETED));
     drain(&mut gm);
 
-    // A quest the player has no state for throws in Java.
     gm_cmd(
         &mut world,
         "setcharquest P8402 Q00906_TheCallOfValakas cond 2",

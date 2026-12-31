@@ -1,9 +1,3 @@
-//! Secret Teleport (10857) — port of
-//! `dist/game/data/scripts/quests/Q10857_SecretTeleport/`: twenty pieces of
-//! the Superion's map for Histy, once, from 102 after "Superion Appears" for
-//! those the Giant Trackers trust. F176 on the start button. F237: as 10856, a
-//! finished quest was wiped at the next visit.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -23,14 +17,12 @@ const MIN_LEVEL: i32 = 102;
 const SUPERION_MAP_PIECE: i32 = 47191;
 const GIANTS_ENERGY: i32 = 35563;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34222-00.htm"),
     (FactionLevel(Faction::GiantTrackers, 3), "34222-00.htm"),
     (Finished("Q10856_SuperionAppears"), "34222-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KEKROPUS, Created, "34222-01.htm"),
     (KEKROPUS, At(1), "34222-04.htm"),
@@ -106,9 +98,8 @@ impl QuestScript for Q10857SecretTeleport {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // Java's `giveItemRandomly(killer, …)` overload passes no NPC: a
-        // champion brings no bonus. (Java hands the piece to the killer
-        // whoever was picked; it goes to the member picked.)
+        // No champion bonus on this drop, and the piece goes to the member
+        // picked, not the killer.
         kills::collect_by_one(ctx, (2, 3), (SUPERION_MAP_PIECE, 20, 0.9));
     }
 }

@@ -1,13 +1,7 @@
-//! The two movement packets: the client's move request and its periodic
-//! position validation.
-
 use commons::network::PacketReader;
 
-/// Port of `clientpackets/MoveToLocation` (`cddddddd`). `origin_x/y/z`
-/// is only used for the same-origin/target "stop" check — not stored as
-/// server-trusted state, per the no-geodata scope (client position is trusted
-/// only insofar as it drives where we start interpolating from; the server's
-/// own `player.x/y/z` is the authoritative start point).
+/// `origin_x/y/z` only serves the stop check: the server's own position is the
+/// authoritative start point.
 pub struct MoveToLocation {
     pub target_x: i32,
     pub target_y: i32,
@@ -42,8 +36,6 @@ impl MoveToLocation {
     }
 }
 
-/// Port of `clientpackets/ValidatePosition` — the client's periodic position
-/// report. The trailing vehicle id is read and discarded (no boats).
 pub struct ValidatePosition {
     pub x: i32,
     pub y: i32,

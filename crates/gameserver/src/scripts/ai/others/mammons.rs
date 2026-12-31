@@ -1,16 +1,8 @@
-//! `ai/others/Mammons/Mammons.java` — the chat windows of the Blacksmith,
-//! Merchant and Priest of Mammon. Their hourly move between towns lives in
-//! [`crate::game_loop::npc::area::respawn_mammons`].
-//!
-//! The first-talk page is `<npcId>.html`; `onEvent` serves the listed pages
-//! and ignores anything else (the shop buttons are `multisell` bypasses).
-
 use crate::game_loop::npc::area::{BLACKSMITH_OF_MAMMON, MERCHANT_OF_MAMMON, PRIEST_OF_MAMMON};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const NPCS: [i32; 3] = [BLACKSMITH_OF_MAMMON, MERCHANT_OF_MAMMON, PRIEST_OF_MAMMON];
 
-/// The pages Java's `onEvent` echoes back.
 const PAGES: [&str; 8] = [
     "31126.html",
     "31126-01.html",

@@ -1,8 +1,3 @@
-//! Port of `data/xml/CategoryData` — `data/CategoryData.xml`'s named
-//! class-id (and occasionally npc-id) sets, backing Java's
-//! `player.isInCategory(CategoryType.X)` checks (the village-master
-//! class-transfer gates are the first consumer).
-
 use crate::xml;
 use crate::xml::XmlTable;
 use rustc_hash::{FxHashMap, FxHashSet};
@@ -70,19 +65,16 @@ impl CategoryData {
         Self::default()
     }
 
-    /// Test hook.
     pub fn insert_for_test(&mut self, name: &str, ids: &[i32]) {
         self.by_name
             .insert(name.to_string(), ids.iter().copied().collect());
     }
 
-    /// `CategoryData.isInCategory(type, id)`.
     #[must_use]
     pub fn contains(&self, category: &str, id: i32) -> bool {
         self.by_name.get(category).is_some_and(|s| s.contains(&id))
     }
 
-    /// `CategoryData.getCategoryByType(type)` — every class id in a category.
     #[must_use]
     pub fn ids(&self, category: &str) -> Vec<i32> {
         self.by_name

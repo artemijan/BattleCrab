@@ -1,7 +1,3 @@
-//! `handlers/actions/shiftclick/*` beyond NPCs (round 7): a GM's shift-click on
-//! a door, a ground item, a static object, a player or a summon opens that
-//! kind's admin window. A non-GM's shift-click is a plain select.
-
 use super::npc_tests::assert_shows;
 use super::*;
 use data::door_data::DoorOpenMethod;
@@ -29,7 +25,6 @@ pub(crate) fn target_of(world: &World, oid: i32) -> Option<i32> {
     world.comp_opt::<TargetRef>(oid).and_then(|t| t.0)
 }
 
-/// A static object with this mesh at (40, 2, 3).
 pub(crate) fn place_static_object(world: &mut World, object_id: i32, mesh: i32) {
     let object = data::model::static_object::StaticObj {
         object_id,
@@ -45,7 +40,6 @@ pub(crate) fn place_static_object(world: &mut World, object_id: i32, mesh: i32) 
     world.objects.spawn(object_id, (object, position));
 }
 
-/// A `%token%` left in a served page would show raw in the client.
 fn leftover_tokens(html: &str) -> Vec<&str> {
     html.match_indices('%')
         .filter(|(i, _)| html[i + 1..].starts_with(|c: char| c.is_ascii_alphabetic()))
@@ -53,9 +47,6 @@ fn leftover_tokens(html: &str) -> Vec<&str> {
         .collect()
 }
 
-/// `DoorShiftClick`: target the door, send `StaticObjectInfo(door, true)` —
-/// targetable even though the template is not — and fill `doorinfo.htm`. A
-/// player's shift-click is `onAction(player, false)`: select only.
 #[test]
 fn shift_click_on_a_door_opens_the_door_info_window_for_a_gm_only() {
     let click_as = |access_level| {
@@ -108,8 +99,6 @@ fn shift_click_on_a_door_opens_the_door_info_window_for_a_gm_only() {
     );
 }
 
-/// `ItemShiftClick`: an inline page with the ids, the looter's claim and the
-/// place; the GM's target is left alone.
 #[test]
 fn gm_shift_click_on_a_ground_item_shows_its_ids_and_owner() {
     const ITEM_OID: i32 = 50001;
@@ -155,8 +144,6 @@ fn gm_shift_click_on_a_ground_item_shows_its_ids_and_owner() {
     assert!(html.contains("Class: </td><td>Item<"));
 }
 
-/// `StaticObjectShiftClick`: target it, send `StaticObjectInfo`, then the ids
-/// and the mesh index.
 #[test]
 fn gm_shift_click_on_a_static_object_shows_its_mesh_index() {
     const STATIC_OID: i32 = 50002;
@@ -175,7 +162,6 @@ fn gm_shift_click_on_a_static_object_shows_its_mesh_index() {
     assert!(html.contains("Mesh Index: </td><td>1<"));
 }
 
-/// `PlayerShiftClick`: target the player, then `//character_info <name>`.
 #[test]
 fn gm_shift_click_on_a_player_opens_character_info() {
     let (mut world, mut rx) = gm_world();
@@ -192,7 +178,6 @@ fn gm_shift_click_on_a_player_opens_character_info() {
     );
 }
 
-/// `SummonShiftClick`: target the summon, then `//summon_info`.
 #[test]
 fn gm_shift_click_on_a_summon_opens_summon_info() {
     const PANTHER: i32 = 14799;

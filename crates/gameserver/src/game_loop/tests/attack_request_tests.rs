@@ -1,6 +1,3 @@
-//! `AttackRequest`: what the first click on a target, and one on a ground
-//! item, start.
-
 use super::*;
 use data::model::components::combat::ItemTargetRef;
 
@@ -8,8 +5,6 @@ const ME: i32 = 28_101;
 const MOB: i32 = 28_301;
 const MOB_ID: i32 = 92_801;
 
-/// `if (player.getTarget() != target) target.onAction(player)`: the first
-/// request selects, the second attacks.
 #[test]
 fn an_attack_request_selects_first_and_attacks_second() {
     let (mut world, _db, _l) = combat_test_world();
@@ -33,8 +28,6 @@ fn an_attack_request_selects_first_and_attacks_second() {
     ));
 }
 
-/// A request on a ground item the player does not hold is the item's click
-/// (`ItemAction`): the walk to pick it up, not an attack.
 #[test]
 fn an_attack_request_on_a_ground_item_walks_to_pick_it_up() {
     let (mut world, _db, _l) = combat_test_world();

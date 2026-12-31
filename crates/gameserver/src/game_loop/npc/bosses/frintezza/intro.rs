@@ -1,6 +1,3 @@
-//! The intro cinematic: the camera steps from the first entry into the hall
-//! until the fight starts.
-
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::positions_of;
 use commons::number::ToNumber;
@@ -20,7 +17,6 @@ use crate::game_loop::world::World;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
 
-/// Arm the intro (Java `startQuestTimer("FRINTEZZA_INTRO_START", 10 min)`).
 pub(super) fn begin_intro(world: &mut World, instance_id: i32) {
     schedule_intro(world, instance_id, 0, INTRO_WAIT_MS);
 }
@@ -30,20 +26,12 @@ fn schedule_intro(world: &mut World, instance_id: i32, step: u8, delay_ms: u64) 
     world.schedule_in(ms_to_ticks(delay_ms).max(1), task);
 }
 
-/// One beat of the intro — Java's `FRINTEZZA_INTRO_START` and `_1`..`_20`, one
-/// step each and with Java's own delays, so the whole cinematic runs to the
-/// same 82 s it does upstream. (It used to collapse into six functional
-/// milestones with the camera work abbreviated; the collapse also drifted the
-/// total by about 14 s.)
 pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
     if !world.instances.contains(instance_id) {
-        return; // the instance was torn down mid-cinematic
+        return;
     }
     let frintezza = || var_oid(world, instance_id, "frintezza");
     match step {
-        // INTRO_START: the earth shakes. Java arms _1 and _2 as two independent
-        // timers off this one, so the door/cube beat and the actor spawn are not
-        // chained — they are 17 s and 20 s from here.
         0 => {
             instances::broadcast_to_instance(
                 world,
@@ -53,8 +41,6 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             schedule_intro(world, instance_id, 1, 17_000);
             schedule_intro(world, instance_id, 2, 20_000);
         }
-        // INTRO_1: the arena seals and the teleport cube appears for anyone who
-        // wants out.
         1 => {
             for group in [
                 FIRST_ROOM_DOORS,
@@ -77,7 +63,6 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             );
         }
         2 => intro_rise(world, instance_id),
-        // INTRO_3/_4: the long push down the hall onto Frintezza's dais.
         3 => {
             let d = var_oid(world, instance_id, "frintezzaDummy");
             camera(world, instance_id, d, 1800, 90, 8, 6500, 7000);
@@ -88,22 +73,17 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             camera(world, instance_id, d, 140, 90, 10, 2500, 4500);
             schedule_intro(world, instance_id, 5, 4_000);
         }
-        // INTRO_5: cut to Frintezza himself. Java sends the same framing twice,
-        // a 1 s shot and a 12 s one — the first snaps, the second holds.
         5 => {
             let f = frintezza();
             camera(world, instance_id, f, 40, 75, 10, 0, 1000);
             camera(world, instance_id, f, 40, 75, 10, 0, 12000);
             schedule_intro(world, instance_id, 6, 1_350);
         }
-        // INTRO_6: Frintezza stirs, and the dummy that framed the approach goes.
         6 => {
             social(world, instance_id, frintezza(), 2);
             delete_dummy(world, instance_id, "frintezzaDummy");
             schedule_intro(world, instance_id, 7, 8_000);
         }
-        // INTRO_7/_8: the demons wake in pairs — the inner two, then the outer
-        // two under a shot that swings from whichever side the viewer stands.
         7 => {
             for i in [1, 2] {
                 social(
@@ -134,7 +114,6 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             schedule_intro(world, instance_id, 9, 2_000);
         }
         9 => intro_baton(world, instance_id),
-        // INTRO_10/_11: the same over-the-shoulder framing held twice.
         10 => {
             camera(world, instance_id, frintezza(), 100, 195, 35, 0, 10000);
             schedule_intro(world, instance_id, 11, 700);
@@ -159,14 +138,12 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
             camera(world, instance_id, scarlet, 300, 60, 8, 0, 10000);
             schedule_intro(world, instance_id, 18, 2_000);
         }
-        // INTRO_18: the last shot, and the song starts under it.
         18 => {
             let scarlet = var_oid(world, instance_id, "activeScarlet");
             camera(world, instance_id, scarlet, 500, 90, 10, 3000, 5000);
             play_song(world, instance_id);
             schedule_intro(world, instance_id, 19, 3_000);
         }
-        // INTRO_19: the four portrait pillars appear and the last dummies go.
         19 => {
             for (i, sp) in PORTRAIT_SPAWNS.iter().enumerate() {
                 if let Some(portrait) =
@@ -188,8 +165,6 @@ pub(crate) fn handle_intro_step(world: &mut World, instance_id: i32, step: u8) {
     }
 }
 
-/// `INTRO_2`: the camera dummies go up, the party freezes, and Frintezza
-/// rises with the four immobilised demons.
 fn intro_rise(world: &mut World, instance_id: i32) {
     for (key, id, pos) in [
         ("frintezzaDummy", DUMMY, FRINTEZZA_DUMMY_POS),
@@ -203,9 +178,8 @@ fn intro_rise(world: &mut World, instance_id: i32) {
             world.instances.set_var(instance_id, key, i64::from(oid));
         }
     }
-    // `overheadDummy.setCollisionHeight(600)` + its `NpcInfo` resend —
-    // the shot that looks down the hall is framed off this inflated
-    // box, so without it the angle is wrong rather than merely missing.
+    // The camera shot is framed off this inflated collision box; without it the
+    // angle is wrong.
     let overhead = var_oid(world, instance_id, "overheadDummy");
     if overhead != 0 {
         if let Some(c) = world
@@ -255,8 +229,6 @@ fn intro_rise(world: &mut World, instance_id: i32) {
     schedule_intro(world, instance_id, 3, 6_500);
 }
 
-/// `INTRO_9`: back to Frintezza, who raises the baton; the portrait dummies
-/// have played their part.
 fn intro_baton(world: &mut World, instance_id: i32) {
     let f = var_oid(world, instance_id, "frintezza");
     camera(world, instance_id, f, 240, 90, 0, 0, 1000);
@@ -267,8 +239,6 @@ fn intro_baton(world: &mut World, instance_id: i32) {
     schedule_intro(world, instance_id, 10, 4_500);
 }
 
-/// `INTRO_12`: the Mournful Chorale Prelude — screen text, the pull-back,
-/// and the 34 s cast that carries the rest of the cinematic.
 fn intro_prelude(world: &mut World, instance_id: i32) {
     let f = var_oid(world, instance_id, "frintezza");
     instances::broadcast_to_instance(
@@ -290,8 +260,6 @@ fn intro_prelude(world: &mut World, instance_id: i32) {
     schedule_intro(world, instance_id, 13, 1_500);
 }
 
-/// `INTRO_15`: the camera lifts overhead and `scarletDummy` casts at it —
-/// the effect that reads as the floor breaking open.
 fn intro_floor_breaks(world: &mut World, instance_id: i32) {
     let overhead = var_oid(world, instance_id, "overheadDummy");
     let scarlet_dummy = var_oid(world, instance_id, "scarletDummy");
@@ -318,7 +286,6 @@ fn intro_floor_breaks(world: &mut World, instance_id: i32) {
     schedule_intro(world, instance_id, 16, 5_000);
 }
 
-/// `INTRO_16`: Scarlet takes the field, still invulnerable and immobile.
 fn intro_scarlet_enters(world: &mut World, instance_id: i32) {
     if let Some(scarlet) = spawn_frozen(
         world,
@@ -341,8 +308,6 @@ fn intro_scarlet_enters(world: &mut World, instance_id: i32) {
     schedule_intro(world, instance_id, 17, 2_100);
 }
 
-/// `INTRO_20`: hand control back — Scarlet and the demons wake, Frintezza
-/// keeps its invulnerability, and the fight is on.
 fn intro_fight_starts(world: &mut World, instance_id: i32) {
     for i in 0..PORTRAIT_SPAWNS.len() {
         let demon = var_oid(world, instance_id, &format!("demon{i}"));
@@ -353,18 +318,14 @@ fn intro_fight_starts(world: &mut World, instance_id: i32) {
     let scarlet = var_oid(world, instance_id, "activeScarlet");
     if scarlet != 0 {
         set_frozen(world, scarlet, false, false);
-        // `setRunning()` and `doCast(INTRO_SKILL)`: she rises casting.
         crate::game_loop::ai::set_running(world, scarlet);
         crate::game_loop::npc::cast::cast_skill(world, scarlet, scarlet, INTRO_SKILL, 1);
     }
     set_players_frozen(world, instance_id, false);
     world.instances.set_var(instance_id, "fightActive", 1);
-    // The four intro demons seed the count; the portraits emit the rest.
     world
         .instances
         .set_var(instance_id, "demonCount", PORTRAIT_SPAWNS.len().to_i64());
-    // The song itself already started at INTRO_18; this only arms the
-    // 90 s repeat.
     schedule_song(world, instance_id);
     schedule_demons(world, instance_id);
 }

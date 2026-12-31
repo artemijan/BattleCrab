@@ -1,7 +1,3 @@
-//! Ports of `loginserver/crypt` and related crypto: the link between the two
-//! servers (L2's little-endian Blowfish, packet checksum, raw RSA) and the
-//! account password hash. Players' connections use [`crate::tls`].
-
 pub mod gs_link;
 mod new_crypt;
 mod password;

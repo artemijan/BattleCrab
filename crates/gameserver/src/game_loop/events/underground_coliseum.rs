@@ -1,32 +1,3 @@
-//! The Underground Coliseum: the port of
-//! `managers/games/UndergroundColiseumManager`, `UCArena`, `UCTeam`,
-//! `UCPoint`, `UCRunningTask`, the Entrance Managers (`UCManager`), the
-//! teleporter (`UCHelper`) and the Resurrection Towers (`UCTower`).
-//!
-//! Parties of seven fight each other by level, for two hours on the evenings
-//! the configuration names. Two registered parties have a minute to gather at
-//! the Entrance Manager; then both are spread over the arena's rooms. The
-//! first to fall in a room opens its doors. While a team's tower stands its
-//! fallen get up beside it; without it they stay down, and a team that lies
-//! down whole has lost. After ten minutes the kills decide, then who
-//! registered first. The winner stays for the next party, and earns more with
-//! every win in a row.
-//!
-//! F264, fixed here:
-//! - the first team was blue in every message and red in the arena;
-//! - the party that stayed on kept its victory and its kills, so it won the
-//!   next match however that ended;
-//! - a team was never found wiped out, for the last to fall still counted as
-//!   standing; nor was one whose tower fell when all lay dead;
-//! - who fell to anything but a player lay there for good;
-//! - the fourth room was never used;
-//! - the best team was overwritten by any later one, and never reached the
-//!   database a second time;
-//! - the registered stayed on the list over the closing, and a countdown went
-//!   on through it;
-//! - only the leader was looked at for another event or a cursed weapon;
-//! - who logged out came back inside the arena.
-
 use super::arena::{self, send_page};
 use crate::game_loop::combat::death;
 use crate::game_loop::helpers;
@@ -57,7 +28,6 @@ const MATCH_BEGINS_IN_S1_MINUTES: i32 = 1_800_080;
 const S1_SECONDS_REMAINING: i32 = 1_800_079;
 const CANCELED_TOO_FAR_FROM_THE_MANAGER: i32 = 1_800_081;
 
-/// `UCHelper.LOCATIONS`
 pub(crate) const HELPER_PLACES: [[(i32, i32, i32); 2]; 5] = [
     [(-84_451, -45_452, -10_728), (-84_580, -45_587, -10_728)],
     [(-86_154, -50_429, -10_728), (-86_118, -50_624, -10_728)],
@@ -82,7 +52,6 @@ fn fighter(world: &World, player: i32) -> Option<ColiseumFighter> {
     world.comp_opt::<ColiseumFighter>(player).copied()
 }
 
-/// `getUCState() != UC_STATE_NONE`
 pub(crate) fn is_fighting(world: &World, player: i32) -> bool {
     world.objects.has_component::<ColiseumFighter>(&player)
 }
@@ -94,7 +63,6 @@ fn party_members(world: &World, party: u32) -> Vec<i32> {
         .map_or_default(|p| p.members.clone())
 }
 
-/// `Party.getUCState() != null`
 fn party_is_in(world: &World, party: u32) -> bool {
     world.events.underground_coliseum.arenas.iter().any(|a| {
         a.waiting
@@ -104,14 +72,10 @@ fn party_is_in(world: &World, party: u32) -> bool {
     })
 }
 
-/// The player's party waits for a match.
 pub(super) fn is_registered(world: &World, player: i32) -> bool {
     party_id_of(world, player).is_some_and(|party| party_is_in(world, party))
 }
 
-// --- opening hours -----------------------------------------------------------
-
-/// `UndergroundColiseumManager.load`
 pub(crate) fn start(world: &mut World) {
     let count = world.data.arena_events.coliseum.len();
     world.events.underground_coliseum.arenas =
@@ -135,7 +99,6 @@ fn period(world: &World) -> (i64, i64) {
     )
 }
 
-/// `generateNewDate`
 fn generate_period(world: &mut World, now: i64) -> bool {
     let Some(delay) =
         commons::cron::SchedulingPattern::parse(&world.cfg.underground_coliseum.start_time)
@@ -158,7 +121,6 @@ fn schedule_period(world: &mut World, delay_ms: i64, open: bool) {
     );
 }
 
-/// `UCRegistrationTask`: opens or closes all arenas.
 pub(crate) fn switch(world: &mut World, open: bool) {
     let now = commons::util::now_millis();
     world.events.underground_coliseum.open = open;
@@ -199,8 +161,6 @@ fn close(world: &mut World, i: usize) {
     };
 }
 
-// --- the arena's task --------------------------------------------------------
-
 fn step_in(world: &mut World, i: usize, delay_ms: u64, step: ColiseumStep) {
     let seq = arena(world, i).seq;
     world.scheduler.schedule(
@@ -213,13 +173,11 @@ fn step_in(world: &mut World, i: usize, delay_ms: u64, step: ColiseumStep) {
     );
 }
 
-/// `runNewTask` / `runTaskNow`: whatever the arena had planned is off.
 fn schedule_next(world: &mut World, i: usize, delay_ms: u64) {
     arena_mut(world, i).seq += 1;
     step_in(world, i, delay_ms, ColiseumStep::Next);
 }
 
-/// `ScheduledTask::ColiseumArena`
 pub(crate) fn on_step(world: &mut World, i: usize, seq: u32, step: ColiseumStep) {
     if world
         .events
@@ -237,10 +195,8 @@ pub(crate) fn on_step(world: &mut World, i: usize, seq: u32, step: ColiseumStep)
     }
 }
 
-/// `UCRunningTask.run`
 fn next_match(world: &mut World, i: usize) {
     let winner = arena(world, i).fighting.then(|| finish(world, i));
-    // A party that broke up is no longer waiting.
     let parties: Vec<u32> = world.parties.keys().copied().collect();
     let a = arena_mut(world, i);
     a.waiting.retain(|e| parties.contains(&e.party));
@@ -268,7 +224,6 @@ fn next_match(world: &mut World, i: usize) {
     }
 }
 
-/// Everyone of the two parties, or of the two teams once they fight.
 fn audience(world: &World, i: usize) -> Vec<i32> {
     let a = arena(world, i);
     a.teams
@@ -284,7 +239,6 @@ fn broadcast(world: &World, i: usize, packet: &[u8]) {
     helpers::send_to_each(world, audience(world, i), packet);
 }
 
-/// `prepareStart`: the minute before a match.
 fn count_down(world: &mut World, i: usize, left: i32) {
     let (line, number, time, wait): (_, _, _, i32) = match left {
         60 => (MATCH_BEGINS_IN_S1_MINUTES, 1, 5000, 30),
@@ -317,10 +271,8 @@ fn is_ready(world: &World, i: usize, team: usize) -> bool {
     let range = f64::from(world.cfg.character.alt_party_range);
     let members = party_members(world, entry.party);
     members.len() >= world.cfg.underground_coliseum.party_size
-        // `prepareStart` asks only the party size and that every member is
-        // within `AltPartyRange` of the manager; class, level and other
-        // events were the registration's. The port also asked those here and
-        // cancelled with the misleading "too far" line.
+        // Ask only party size and range here: the other conditions belong to
+        // registration.
         && members.iter().all(|&player| {
             pos_of(world, player).is_some_and(|(x, y, z)| {
                 crate::game_loop::space::distance::dist3d_xyz(x, y, z, at.0, at.1, at.2) <= range
@@ -328,7 +280,6 @@ fn is_ready(world: &World, i: usize, team: usize) -> bool {
         })
 }
 
-/// Second class, and of the arena's level.
 fn fits(world: &World, i: usize, player: i32) -> bool {
     let t = template(world, i);
     world
@@ -340,7 +291,6 @@ fn fits(world: &World, i: usize, player: i32) -> bool {
         })
 }
 
-/// The end of `prepareStart`, `splitMembersAndTeleport` and `startFight`.
 fn begin(world: &mut World, i: usize) {
     if !(0..2).all(|team| is_ready(world, i, team)) {
         broadcast(
@@ -399,8 +349,6 @@ fn begin(world: &mut World, i: usize) {
         }
         if let Some(&(npc_id, (x, y, z))) = template(world, i).towers.get(team) {
             let tower = npc::spawn::spawn_npc_at(world, npc_id, x, y, z, 0);
-            // `UCTower.getTeam()`: the tower wears its team's circle, which
-            // `NpcInfo` carries; the port spawned it with none.
             if let Some(oid) = tower
                 && let Some(n) = world
                     .objects
@@ -445,19 +393,13 @@ fn broadcast_kills(world: &World, i: usize) {
     broadcast(world, i, &server_packets::ex_pvp_match_user_die(blue, red));
 }
 
-// --- the fight ---------------------------------------------------------------
-
-/// `UCTeam.onKill`
 pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
     let Some(victim) = fighter(world, player) else {
         return;
     };
     let i = victim.arena;
-    // `UCTeam.onKill` counts only a kill by a player of another party: the
-    // death count and the room's opening (`UCPoint.checkPlayer`) come with
-    // it. The port counted a death and opened the room for any death (a
-    // fall, a monster, a team-mate). The tower and wipe checks below stay
-    // for every death (F264).
+    // Only a kill by a player of the other team counts a death and opens the
+    // room; the tower and wipe checks run for every death.
     if fighter(world, killer).is_some_and(|k| k.arena == i && k.team != victim.team) {
         if let Some(f) = world.objects.get_component_mut::<ColiseumFighter>(&player) {
             f.deaths += 1;
@@ -479,7 +421,6 @@ pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
     }
 }
 
-/// `UCPoint.checkPlayer`: the doors open, and everyone in there is out.
 fn open_room(world: &mut World, i: usize, room: usize) {
     set_doors(world, i, Some(room), true);
     for player in audience(world, i) {
@@ -504,7 +445,6 @@ fn set_doors(world: &mut World, i: usize, room: Option<usize>, open: bool) {
     }
 }
 
-/// A team without a tower and with nobody standing has lost.
 fn check_wiped(world: &mut World, i: usize, team: usize) {
     let a = arena(world, i);
     if !a.fighting
@@ -533,7 +473,6 @@ fn resurrect(world: &mut World, i: usize, player: i32) {
     };
     arena::raise(world, player);
     let (dx, dy) = (2 + world.roll(49), 10 + world.roll(91));
-    // `teleToLocation(..., true)`: the random offset on top.
     death::teleport_player_scattered(world, player, x + dx, y + dy, z);
     for summon in crate::game_loop::servitor::summons_of(world, player) {
         crate::game_loop::combat::attack::abort_attack(world, summon);
@@ -544,7 +483,6 @@ fn resurrect(world: &mut World, i: usize, player: i32) {
     }
 }
 
-/// The arena and team whose tower this is.
 fn tower_of(world: &World, npc: i32) -> Option<(usize, usize)> {
     world
         .events
@@ -558,18 +496,12 @@ fn tower_of(world: &World, npc: i32) -> Option<(usize, usize)> {
         })
 }
 
-/// Whether `npc` is a tower of the Coliseum (a live `UCTower`).
 pub(crate) fn is_tower(world: &World, npc: i32) -> bool {
     tower_of(world, npc).is_some()
 }
 
-/// `UCTower.reduceCurrentHp`'s `attacker.getTeam() == getTeam()`: a hit from
-/// the tower's own team does nothing. `getTeam()` is the creature's own team
-/// for a player or an NPC, its owner's for a summon or a symbol
-/// (`Summon.getTeam`, `EffectPoint.getTeam`) and its summoner's for a clone
-/// (`Doppelganger.getTeam`). The tower's is its team's colour, which it wears
-/// (`Npc::team`). Round 50: this used to be folded into `isAutoAttackable`,
-/// which is `return true` in Java.
+/// A hit from the tower's own team does nothing. A summon or symbol counts as
+/// its owner's team, a clone as its summoner's.
 pub(crate) fn tower_refuses_hit(world: &World, npc: i32, attacker: i32) -> bool {
     if !is_tower(world, npc) {
         return false;
@@ -588,7 +520,6 @@ pub(crate) fn tower_refuses_hit(world: &World, npc: i32, attacker: i32) -> bool 
     team_of(attacker) == team_of(npc)
 }
 
-/// `UCTower.doDie`
 pub(crate) fn on_npc_death(world: &mut World, npc: i32) {
     if let Some((i, team)) = tower_of(world, npc) {
         arena_mut(world, i).teams[team].tower = None;
@@ -596,7 +527,6 @@ pub(crate) fn on_npc_death(world: &mut World, npc: i32) {
     }
 }
 
-/// `generateWinner` and `removeTeams`: the winning team's index.
 fn finish(world: &mut World, i: usize) -> usize {
     let a = arena(world, i);
     let [blue, red] = &a.teams;
@@ -633,7 +563,6 @@ fn finish(world: &mut World, i: usize) -> usize {
         if helpers::is_dead(world, player) {
             arena::raise(world, player);
         }
-        // `removeTeams`: `teleToLocation(x, y, z, heading, true)`, scattered.
         if let Some((x, y, z)) = release(world, player) {
             death::teleport_player_scattered(world, player, x, y, z);
         }
@@ -651,7 +580,6 @@ fn finish(world: &mut World, i: usize) -> usize {
     winner
 }
 
-/// No fighter any more: where they stood before.
 fn release(world: &mut World, player: i32) -> Option<(i32, i32, i32)> {
     let f = fighter(world, player)?;
     world.objects.remove_component::<ColiseumFighter>(&player);
@@ -659,13 +587,11 @@ fn release(world: &mut World, player: i32) -> Option<(i32, i32, i32)> {
     Some(f.from)
 }
 
-/// `computeReward`'s modifier by wins in a row.
 fn win_modifier(wins: i32) -> f64 {
     const BY_WINS: [f64; 10] = [1.0, 1.06, 1.12, 1.18, 1.25, 1.27, 1.3, 1.32, 1.35, 1.37];
     BY_WINS.get((wins - 1).to_usize()).copied().unwrap_or(1.4)
 }
 
-/// `increaseConsecutiveWins` and `computeReward`
 fn reward(world: &mut World, i: usize, winner: usize) {
     let id = template(world, i).id;
     let beaten = arena(world, i).teams[1 - winner].party.map(|e| e.party);
@@ -716,7 +642,6 @@ fn reward(world: &mut World, i: usize, winner: usize) {
     }
 }
 
-/// Out of the arena, and back where they came from at the next login.
 pub(crate) fn on_logout(world: &mut World, player: i32) {
     let Some(f) = fighter(world, player) else {
         return;
@@ -733,9 +658,6 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
     check_wiped(world, f.arena, f.team);
 }
 
-// --- the managers ------------------------------------------------------------
-
-/// `UCHelper.onBypassFeedback`. `false`: not one of its commands.
 pub(crate) fn helper_bypass(world: &mut World, player: i32, command: &str) -> bool {
     let Some(arg) = command.strip_prefix("coliseum") else {
         return false;
@@ -752,7 +674,6 @@ pub(crate) fn helper_bypass(world: &mut World, player: i32, command: &str) -> bo
     true
 }
 
-/// `UCManager.onBypassFeedback`. `false`: not one of its commands.
 pub(crate) fn manager_bypass(
     world: &mut World,
     client_id: u32,
@@ -845,7 +766,6 @@ pub(crate) fn manager_bypass(
 
 enum Answer {
     Page(&'static str),
-    /// `wrongLevel.htm`, with the member it is about.
     WrongMember(String),
     Message(i16),
     NoArena,

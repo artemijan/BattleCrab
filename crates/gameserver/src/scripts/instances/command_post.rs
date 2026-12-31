@@ -1,16 +1,3 @@
-//! The Command Post (instance template 259) — port of
-//! `dist/game/data/scripts/instances/CommandPost/`: a floor of guards, then
-//! four cells that open one after another, then Burnstein.
-//!
-//! F249: the floors were counted by how many NPCs the instance had left,
-//! those of the first floor that need not die and the freed vanguard among
-//! them, so the second cell or the third never opened. The gates counted who
-//! had gone up: one who left, or came twice, shut the rest out, and whoever
-//! came late stayed below for good. The watch stood with one player and fell
-//! with them. Adolph and the others were freed on Burnstein's floor and told
-//! to walk to a place under it. Each step of a cell's inmates put the nearest
-//! player at the head of their hate again.
-
 use crate::game_loop::npc::ai::set_walking;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
@@ -24,7 +11,7 @@ pub const TEMPLATE_ID: i32 = 259;
 const DEVIANNE: i32 = 34089;
 const GEORK: i32 = 26135;
 const BURNSTEIN: i32 = 26136;
-/// Raider, captain, soldier, flame master: the rest may live.
+/// Only these must die on the first floor; the rest may live.
 const FIRST_FLOOR: [i32; 4] = [23595, 23596, 23597, 23600];
 
 type Spot = (i32, i32, i32);
@@ -33,12 +20,11 @@ const FLOOR_1_GATE: i32 = 25901;
 const FLOOR_2_GATE: i32 = 25902;
 const FLOOR_2: Spot = (-44037, 44009, -8097);
 const FLOOR_3: Spot = (-44035, 45439, -6971);
-/// Between the floors.
 const ABOVE_FLOOR_1: i32 = -8450;
 const ABOVE_FLOOR_2: i32 = -7500;
 const GEORK_ON_FLOOR_2: Spot = (-44035, 45365, -8031);
 
-/// The cells: who is in, the parameter with the door, where they come out.
+/// Who is in the cell, the parameter with its door, where they come out.
 const CELLS: [(&str, &str, Spot); 4] = [
     ("group_1", "firstGroupId", (-43540, 44519, -8097)),
     ("group_2", "secondGroupId", (-43514, 44116, -8097)),
@@ -46,7 +32,6 @@ const CELLS: [(&str, &str, Spot); 4] = [
     ("group_4", "fourthGroupId", (-44532, 44109, -8097)),
 ];
 
-/// The brainwashed, their own selves, and where those go.
 const VANGUARD: [(i32, &str, Spot); 5] = [
     (23590, "adolph", (-44020, 45085, -8097)),
     (23591, "barton", (-43922, 44994, -8097)),
@@ -69,14 +54,14 @@ const MOVE_FINISHED_NPCS: &[i32] = &[
 
 pub struct CommandPost;
 
-/// Untouchable until it is their turn.
 fn hold(ctx: &mut QuestCtx, npc: i32) {
     ctx.npc_set_invul(npc, true);
     ctx.npc_stay_put(npc);
     ctx.npc_set_targetable(npc, false);
 }
 
-/// Up with who stands in the gate; whether nobody alive is left below.
+/// Teleports up those standing in the gate; returns whether nobody alive is
+/// left below.
 fn gate(ctx: &mut QuestCtx, world: i32, zone: i32, to: Spot, above: i32) -> bool {
     let players = ctx.instance_players(world);
     for player in players_in_zone(ctx.world, zone) {
@@ -96,7 +81,6 @@ fn gate(ctx: &mut QuestCtx, world: i32, zone: i32, to: Spot, above: i32) -> bool
             .all(|&p| is_up(p) || pos_of(ctx.world, p).is_none() || ctx.is_oid_dead(p))
 }
 
-/// The cell's door opens and its inmates come out.
 fn open_cell(ctx: &mut QuestCtx, world: i32, cell: usize) {
     let (group, door, to) = CELLS[cell];
     let door = ctx.instance_template_int(world, door);
@@ -110,7 +94,7 @@ fn open_cell(ctx: &mut QuestCtx, world: i32, cell: usize) {
 
 fn check_status(ctx: &mut QuestCtx, world: i32) {
     let status = ctx.instance_status(world);
-    // Both gates stay open for whoever comes late.
+    // Both gates stay open for latecomers.
     if status >= 2 {
         let all_up = gate(ctx, world, FLOOR_1_GATE, FLOOR_2, ABOVE_FLOOR_1);
         if status == 2 && all_up {
@@ -149,7 +133,6 @@ fn check_status(ctx: &mut QuestCtx, world: i32) {
             }
             ctx.set_instance_status(world, 2);
         }
-        // The cell that is open, 0 to 3.
         4..=7 => {
             let cell = status.to_usize() - 4;
             if ctx.instance_group_lives(world, CELLS[cell].0) {
@@ -175,7 +158,6 @@ fn banner(ctx: &mut QuestCtx, world: i32, text: i32, ms: i32) {
 
 impl QuestScript for CommandPost {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -205,7 +187,6 @@ impl QuestScript for CommandPost {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // Its own words for one who stands off or is not due yet.
         let not_yet =
             sm_ids::YOU_HAVE_ENTERED_ANOTHER_INSTANT_ZONE_THEREFORE_YOU_CANNOT_ENTER_CORRESPONDING_DUNGEON;
         if event == "enterInstance"
@@ -235,7 +216,6 @@ impl QuestScript for CommandPost {
             ctx.cancel_timer(CHECK, 0, ctx.player);
             return;
         }
-        // Everyone's clock runs; one of those present speaks for all.
         let first = ctx
             .instance_players(world)
             .into_iter()

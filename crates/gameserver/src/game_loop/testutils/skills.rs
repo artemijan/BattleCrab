@@ -1,10 +1,7 @@
-//! Made-up skills, learning and landing them.
-
 use super::*;
 use data::model::skill::NextAction;
 
-/// The buffs on `oid`, in the order they are held — passive stat-pump markers
-/// included. None when the object has no `Buffs` component.
+/// In held order, passive stat-pump markers included.
 pub(crate) fn buffs_on(
     world: &World,
     oid: i32,
@@ -12,17 +9,14 @@ pub(crate) fn buffs_on(
     world.comp_opt::<Buffs>(oid).into_iter().flat_map(|b| &b.0)
 }
 
-/// The ids of every buff on `oid`, the passives too.
 pub(crate) fn all_buff_ids(world: &World, oid: i32) -> Vec<i32> {
     buffs_on(world, oid).map(|b| b.skill_id).collect()
 }
 
-/// Whether `skill_id`'s passive stat pump is up on `oid`.
 pub(crate) fn pumped(world: &World, oid: i32, skill_id: i32) -> bool {
     buffs_on(world, oid).any(|b| b.passive && b.skill_id == skill_id)
 }
 
-/// [`all_buff_ids`] without the passives — what a player would call "my buffs".
 pub(crate) fn live_buffs(world: &World, oid: i32) -> Vec<i32> {
     buffs_on(world, oid)
         .filter(|b| !b.passive)
@@ -30,9 +24,6 @@ pub(crate) fn live_buffs(world: &World, oid: i32) -> Vec<i32> {
         .collect()
 }
 
-/// Component peek helpers for assertions (stage-2 shape).
-/// A damage trigger with Java's constructor defaults, firing `skill_id` at
-/// level 1.
 pub(crate) fn damage_trigger(skill_id: i32) -> model::skill::effects::DamageTrigger {
     model::skill::effects::DamageTrigger {
         min_attacker_level: 1,
@@ -48,11 +39,8 @@ pub(crate) fn damage_trigger(skill_id: i32) -> model::skill::effects::DamageTrig
     }
 }
 
-/// A `SkillLearn` row: `skill_id` at `skill_level`, learnable from character
-/// level `get_level` for `level_up_sp` SP. Not auto-granted and with no item
-/// requirement — the two fields a test overrides when it is testing them.
-/// A bare skill-data entry, so a made-up tree entry names a skill that
-/// exists (`RequestAcquireSkill` drops a learn of an unknown skill).
+/// Also adds a bare skill-data entry: a learn request for an unknown skill is
+/// dropped.
 pub(crate) fn stub_skill(world: &mut World, id: i32, level: i32) {
     world.data.skill_data.insert_for_test(Skill {
         id,
@@ -80,8 +68,7 @@ pub(crate) fn skill_learn(
     }
 }
 
-/// The lines a refused cast condition sends of its own, in order — empty for
-/// a pass or a silent refusal. A plain-text line counts as `S1_2`.
+/// A plain-text line counts as `S1_2`.
 pub(crate) fn refusal_sms(
     r: &Result<(), crate::game_loop::skills::conditions::Refusal>,
 ) -> Vec<i16> {
@@ -100,7 +87,6 @@ pub(crate) fn refusal_sms(
     out
 }
 
-/// Land a buff straight onto the target, bypassing the cast pipeline.
 pub(crate) fn land_skill_on_target(world: &mut World, skill_id: i32, target: i32) {
     let skill = skill_by_id(world, skill_id, 1).expect("registered");
     effects::apply_skill_effects(world, target, target, &skill);
@@ -114,8 +100,6 @@ pub(crate) fn knows(world: &World, skill_id: i32, who: i32) -> bool {
     game_loop::skills::known_level(world, who, skill_id).is_some()
 }
 
-/// The skill every [`cast_test_world`] skill is built from with `..base`:
-/// an active, single-target, 600-range magic skill with a 4 s cast.
 /// The level of a skill an item's options give `oid`.
 pub(crate) fn option_skill(world: &World, oid: i32, id: i32) -> Option<i32> {
     let skills = world.comp_opt::<model::components::skills::OptionSkills>(oid)?;
@@ -220,7 +204,6 @@ pub(crate) fn cast_test_base_skill() -> data::model::skill::Skill {
     }
 }
 
-/// Seed [`cast_test_world`]'s castable skills, each `..base`.
 pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::skill::Skill) {
     use data::model::skill::Skill;
     use data::model::skill::effects::SkillEffect;
@@ -229,8 +212,8 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
     data.skill_data.insert_for_test(Skill {
         id: 1177,
         name: "Wind Strike".into(),
-        // ENEMY, as Wind Strike from level 2: level 1's ENEMY_ONLY refuses a
-        // neutral player even under Ctrl, and these tests nuke one.
+        // ENEMY, not ENEMY_ONLY: these tests nuke a neutral player with Ctrl,
+        // which ENEMY_ONLY refuses.
         target_type: TargetType::Enemy,
         effect_point: -92,
         blocked_in_olympiad: false,
@@ -270,7 +253,6 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         ))],
         ..base.clone()
     });
-    // Power Strike 3 — the canonical physical attack skill (`magic_type: 0`).
     data.skill_data.insert_for_test(Skill {
         id: 3,
         name: "Power Strike".into(),
@@ -295,10 +277,6 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         }],
         ..base.clone()
     });
-    // Decrease Speed 1160 — a single-target debuff: Speed -20% (PER) on an
-    // enemy. `effect_point` negative → `is_bad`. The magic-level/activate/
-    // lvl-bonus trio matches dist level 1 so the landing-rate roll and its
-    // caster-facing chance line compute the real 90 (constrained) vs a low-level mob.
     data.skill_data.insert_for_test(Skill {
         id: 1160,
         name: "Decrease Speed".into(),
@@ -323,7 +301,6 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         .collect(),
         ..base.clone()
     });
-    // Vampiric Touch 1147 — HpDrain: magic damage + 40% self-heal.
     data.skill_data.insert_for_test(Skill {
         id: 1147,
         name: "Vampiric Touch".into(),
@@ -337,7 +314,6 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         }],
         ..base.clone()
     });
-    // Backstab 30 — a dagger blow requiring a flank (backstab: true).
     data.skill_data.insert_for_test(Skill {
         id: 30,
         name: "Backstab".into(),
@@ -357,7 +333,6 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         }],
         ..base.clone()
     });
-    // Mortal Blow 16 — a FatalBlow (no flank requirement).
     data.skill_data.insert_for_test(Skill {
         id: 16,
         name: "Mortal Blow".into(),
@@ -377,7 +352,6 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         }],
         ..base.clone()
     });
-    // A slow self-buff (10 s cast) used as the interruptible victim cast.
     data.skill_data.insert_for_test(Skill {
         id: 91,
         name: "Slow Aura".into(),
@@ -394,11 +368,9 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
         ))],
         ..base.clone()
     });
-    // Venomous Poison — a *monster* skill, seeded here because quest 421's
-    // trees cast it for real. `SkillData::empty()` means an unregistered id
-    // makes `npc_cast` return false and emit nothing, which is
-    // indistinguishable from a working port that simply did not fire. Any
-    // test asserting an NPC cast needs its skill present.
+    // A monster skill for quest 421. An NPC cast of an unregistered skill sends
+    // nothing and looks like a script that did not fire, so every NPC cast
+    // under test needs its skill here.
     data.skill_data.insert_for_test(Skill {
         id: 4243,
         name: "Venomous Poison".into(),
@@ -415,13 +387,6 @@ pub(crate) fn insert_cast_test_skills(data: &mut GameData, base: data::model::sk
     });
 }
 
-/// The base every test buff starts from: landed, displayed, non-passive, never
-/// expiring, with no abnormal state, visuals or blocks. Tests name only what
-/// they care about and inherit the rest —
-/// `ActiveBuff { skill_id: FOO, ..test_buff() }`.
-///
-/// [`model::skill::active_buff::ActiveBuff::passive_pump`] is the production sibling for the
-/// synthetic stat pumps; this one is the *timed buff* shape that tests hand-roll.
 pub(crate) fn test_buff() -> model::skill::active_buff::ActiveBuff {
     model::skill::active_buff::ActiveBuff {
         displayed: true,
@@ -447,12 +412,7 @@ pub(crate) fn test_buff() -> model::skill::active_buff::ActiveBuff {
     }
 }
 
-/// Stamp a [`test_buff`] carrying `flags` straight onto an existing `Buffs`
-/// component — the state a flag gate reads, without going through a real cast.
-/// Pass `0` for a buff that is only there to be counted or snapshotted.
-///
-/// The creature must already carry `Buffs`; a target that does not (a pet, a
-/// freshly spawned mob) needs `add_components` with a built list instead.
+/// The target must already carry `Buffs`.
 pub(crate) fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: u64) {
     world
         .comp_mut::<Buffs>(oid)
@@ -464,11 +424,8 @@ pub(crate) fn give_flag_buff(world: &mut World, oid: i32, skill_id: i32, flags: 
         });
 }
 
-/// Arm `reuse` on an existing `Reuses` component under `key` — Java's reuse
-/// hash, which spans skill *and* sub-level, so it is not always the skill id.
-///
-/// The creature must already carry `Reuses`; build the map and `add_components`
-/// it for one that does not.
+/// `key` is the reuse hash, which includes the sub-level, so it is not always
+/// the skill id. The creature must already carry `Reuses`.
 pub(crate) fn arm_reuse(world: &mut World, oid: i32, key: i32, reuse: model::SkillReuse) {
     world.comp_mut::<Reuses>(oid).0.insert(key, reuse);
 }
@@ -495,8 +452,6 @@ pub(crate) fn land(world: &mut World, caster: i32, target: i32, id: i32) {
     effects::apply_skill_effects(world, caster, target, &skill);
 }
 
-/// Registers a magic skill of just the effects of `list`, aimed as `aim` says, and lands
-/// it on `target`. `magic_level` feeds the `calcProbability` gate.
 pub(crate) fn land_effects(
     world: &mut World,
     caster: i32,
@@ -523,7 +478,6 @@ pub(crate) fn affected(world: &World, oid: i32, skill_id: i32) -> bool {
     game_loop::skills::abnormal::has_buff(world, oid, skill_id)
 }
 
-/// `oid`'s copy of a buff, if it holds one.
 pub(crate) fn buff_of(
     world: &World,
     oid: i32,
@@ -532,20 +486,16 @@ pub(crate) fn buff_of(
     buffs_on(world, oid).find(|b| b.skill_id == skill_id)
 }
 
-/// The skill `oid` is casting.
 pub(crate) fn casting_skill(world: &World, oid: i32) -> Option<i32> {
     world.comp_opt::<Casting>(oid).map(|c| c.0.skill_id)
 }
 
-/// Client 1 asks for `skill_id`, forced with `ctrl`, and 3001 is casting;
-/// `what` says why they should.
 #[track_caller]
 pub(crate) fn assert_cast_starts(world: &mut World, skill_id: i32, ctrl: bool, what: &str) {
     handle_request_magic_skill_use(world, 1, &magic_skill_use_body(skill_id, ctrl));
     assert!(world.objects.has_component::<Casting>(&3001), "{what}");
 }
 
-/// Registers the datapack's skills of `list`, `(skill id, level)`.
 pub(crate) fn insert_dist_skills(world: &mut World, list: &[(i32, i32)]) {
     for &(id, level) in list {
         let skill = dist::skills().get(id, level).unwrap().clone();

@@ -1,23 +1,10 @@
-//! Proclaimer — port of `ai/others/Proclaimer`. The town proclaimers whisper
-//! to anyone not on the Dark side, show the castle owner's greeting and give
-//! Blessing of Light; a Dark-side player is turned away.
-
 use crate::game_loop::combat::pvp;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const PROCLAIMERS: [i32; 9] = [
-    36609, // Gludio
-    36610, // Dion
-    36611, // Giran
-    36612, // Oren
-    36613, // Aden
-    36614, // Innadril
-    36615, // Goddard
-    36616, // Rune
-    36617, // Schuttgart
+    36609, 36610, 36611, 36612, 36613, 36614, 36615, 36616, 36617,
 ];
 
-/// Blessing of Light.
 const XP_BUFF: (i32, i32) = (19036, 1);
 const CHAT_WHISPER: i32 = 2;
 const WHEN_THE_WORLD_PLUNGES_INTO_CHAOS: i32 = 1_300_172;
@@ -53,7 +40,6 @@ impl QuestScript for Proclaimer {
             return Some("proclaimer-01.html".to_string());
         }
         ctx.npc_say_typed_to_player(CHAT_WHISPER, WHEN_THE_WORLD_PLUNGES_INTO_CHAOS);
-        // `npc.getCastle().getOwner()`.
         let (x, y, z) = crate::game_loop::space::position::pos_of(ctx.world, ctx.npc)?;
         let castle_id = ctx.world.data.zone_data.nearest_castle_at(x, y, z)?;
         let owner = crate::game_loop::siege::owner_clan_id_opt(ctx.world, castle_id)?;

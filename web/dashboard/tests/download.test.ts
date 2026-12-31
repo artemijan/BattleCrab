@@ -1,4 +1,3 @@
-/** The download page shows every platform and opens on the visitor's own. */
 import { expect, test } from "bun:test";
 
 import { LINUX_APPIMAGE_URL, MAC_DMG_URL, WIN_SETUP_URL } from "../src/lib/links";
@@ -32,7 +31,6 @@ test("only a known hash names a platform", () => {
   expect(platformFromHash("")).toBeNull();
 });
 
-/** Opens the page and reads what is selected and which files are offered. */
 async function offered(userAgent: string, hash = "", click?: string) {
   const { page } = await openPage(`/download${hash}`, {
     userAgent,

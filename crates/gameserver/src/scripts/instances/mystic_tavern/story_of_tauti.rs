@@ -1,16 +1,3 @@
-//! The Mystic Tavern's story of Tauti (instance template 261) — port of
-//! `dist/game/data/scripts/instances/MysticTavern/StoryOfTauti/`: the
-//! archaeologist Deton leads the party past the Stakatos, the scorpions and a
-//! golem or the scarabs to the tablet that seals Tauti, and there turns out to
-//! be using them.
-//!
-//! F252: the players' doubles were counted against a number nobody set, so two
-//! came whatever the party, and each took all the players in turn; here one for
-//! each player, up to the seven places. The end hung on a Deton who had just
-//! been sent away. The angel of the first fight, cut down quickly, could play
-//! the second one's part. A scorpion or scarab that saw nobody never looked
-//! again.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::mystic_tavern::INSTANCE_TAUTI;
 use data::model::components::skills::Buffs;
@@ -47,15 +34,12 @@ const DOOR: i32 = 24_130_002;
 const ZONE_LIGHT: i32 = 24_137_770;
 const SKILL_LIGHT: i32 = 24_138_880;
 const EPIC_TAUTI_SCENE: i32 = 117;
-/// `AbnormalVisualEffect.STUN`.
 const STUN_VISUAL: i16 = 7;
-/// The places `clone_1` to `clone_7`.
 const DOUBLES: usize = 7;
 
 const TOP_CENTER: i32 = 2;
 const BOTTOM_RIGHT: i32 = 8;
 const ELAPSED_TIME: i32 = 1_911_119;
-/// `NpcStringId`s of the story count from here.
 const TEXT: i32 = 1_803_000;
 const WELCOME: i32 = TEXT + 86;
 const STAKATOS_GONE: i32 = TEXT + 107;
@@ -85,8 +69,8 @@ const TERRIFYING_SCARAB: i32 = TEXT + 244;
 const A_SEALED_TABLET: i32 = TEXT + 246;
 const LOOK_INSIDE_YOUR_BAG: i32 = TEXT + 264;
 
-/// Deton's lines that only follow one another: the timer, the line, and the
-/// next with its delay.
+/// Lines that only follow one another: the timer, the line, the next timer and
+/// its delay.
 const TALK: [(&str, i32, &str, u64); 13] = [
     ("msg_1", TEXT + 87, "msg_2", 10_000),
     ("msg_2", TEXT + 88, "msg_3", 10_000),
@@ -104,7 +88,8 @@ const TALK: [(&str, i32, &str, u64); 13] = [
 ];
 
 const Q833: &str = "Q00833_DevilsTreasureTauti";
-/// On the archangel of the last fight, above what the first one counts.
+/// Script value of the last fight's archangel, above what the first fight
+/// counts.
 const LAST: i32 = 2;
 
 const ENTER_ZONE_IDS: &[i32] = &[
@@ -119,7 +104,6 @@ const ENTER_ZONE_IDS: &[i32] = &[
 
 pub struct StoryOfTauti;
 
-/// A timer of the instance.
 fn arm(ctx: &mut QuestCtx, timer: &str, ms: u64, world: i32) {
     ctx.add_timer(&format!("{timer} {world}"), ms, 0, 0);
 }
@@ -130,7 +114,6 @@ fn deton_says(ctx: &mut QuestCtx, world: i32, line: i32) {
     }
 }
 
-/// Deton breaks into a run and does `act`.
 fn deton_runs(ctx: &mut QuestCtx, world: i32, act: impl FnOnce(&mut QuestCtx, i32)) {
     if let Some(deton) = ctx.instance_npc(world, DETON) {
         ctx.npc_set_running(deton);
@@ -151,9 +134,6 @@ fn deton_follows(ctx: &mut QuestCtx, world: i32, player: i32) {
     });
 }
 
-/// Deton goes after a party leader, or a game master, within 1000 of
-/// `around` (`forEachVisibleObjectInRange`); with several, the last he is
-/// sent after is the one he follows, as in Java.
 fn deton_finds_the_leader(ctx: &mut QuestCtx, world: i32, around: i32) {
     let asked = ctx.player;
     for player in ctx.visible_players(around, 1000) {
@@ -180,7 +160,6 @@ fn ui_event(ctx: &mut QuestCtx, world: i32, hide: bool, seconds: i32) {
     }
 }
 
-/// Quest 833 from one step to another, for everyone around.
 fn advance(ctx: &mut QuestCtx, world: i32, from: i32, to: i32) {
     for player in ctx.instance_players(world) {
         ctx.with_player_quest(player, Q833, |q| {
@@ -191,7 +170,6 @@ fn advance(ctx: &mut QuestCtx, world: i32, from: i32, to: i32) {
     }
 }
 
-/// The scorpions and the scarabs look for their prey.
 fn hunters_come(ctx: &mut QuestCtx, world: i32, group: &str) {
     for hunter in ctx.spawn_instance_group(world, group) {
         ctx.add_timer("attack_player", 2000, hunter, 0);
@@ -204,7 +182,6 @@ fn stakatos_come(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// A Stakato goes for the nearest flower that is not being eaten.
 fn check_flower(ctx: &mut QuestCtx, world: i32) {
     let stakato = ctx.npc;
     if ctx.npc_script_value() != 0 {
@@ -242,11 +219,8 @@ fn check_flower(ctx: &mut QuestCtx, world: i32) {
     ctx.add_timer("check_flower", 3000, stakato, 0);
 }
 
-/// `attack_player`: at everyone within 1500. For each living one Deton is
-/// set running and the hunter moves to a spot within 40 of him, then wants
-/// him; for each one, living or not, the hunter re-arms its own timer per
-/// player (`startQuestTimer(…, npc, pl)`, one per name/NPC/player) while it
-/// lives and is out of combat.
+/// The hunter re-arms one timer per player, dead or alive, while it lives and
+/// is out of combat.
 fn hunt(ctx: &mut QuestCtx, world: i32) {
     let hunter = ctx.npc;
     for player in ctx.instance_players(world) {
@@ -272,8 +246,6 @@ fn hunt(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// `clone_N`: the Nth player's double, and half a second on the player is in
-/// its place.
 fn bring_double(ctx: &mut QuestCtx, world: i32, n: usize) {
     let players = ctx.instance_players(world);
     let Some(&player) = players.get(n - 1).filter(|_| n <= DOUBLES) else {
@@ -285,8 +257,7 @@ fn bring_double(ctx: &mut QuestCtx, world: i32, n: usize) {
     arm(ctx, &format!("clone_{}", n + 1), 500, world);
 }
 
-/// One step a blow, as Java's `break` after each: a first blow under 60 %
-/// only has Deton speak.
+/// One step per blow: a first blow already under 60 % only makes Deton speak.
 fn strike_the_tombstone(ctx: &mut QuestCtx, world: i32) {
     let hp = ctx.npc_hp_ratio();
     match ctx.npc_script_value() {
@@ -330,7 +301,6 @@ fn strike_the_archangel(ctx: &mut QuestCtx, world: i32) {
     let last = ctx.npc_script_value() == LAST;
     match ctx.instance_status(world) {
         9 => {
-            // The first blow only speaks (Java's `break`).
             if ctx.npc_script_value() == 0 {
                 ctx.npc_say(DO_NOT_LUST);
                 ctx.add_timer("angel_msg", 6000, angel, 0);
@@ -366,7 +336,6 @@ fn strike_the_archangel(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// The timers of the instance, named by it.
 fn on_story_timer(ctx: &mut QuestCtx, world: i32, timer: &str) {
     if let Some(&(_, line, next, ms)) = TALK.iter().find(|t| t.0 == timer) {
         deton_says(ctx, world, line);
@@ -464,7 +433,6 @@ fn on_story_timer(ctx: &mut QuestCtx, world: i32, timer: &str) {
 
 impl QuestScript for StoryOfTauti {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -518,7 +486,6 @@ impl QuestScript for StoryOfTauti {
         None
     }
 
-    /// The flowers the story starts with are withered.
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, first_enter: bool) {
         if first_enter && ctx.instance_players(instance_id).len() == 1 {
             for flower in ctx.instance_alive_npcs(instance_id, FLAME_FLOWER) {
@@ -699,7 +666,6 @@ impl QuestScript for StoryOfTauti {
             return;
         }
         if ctx.npc_id == FLAME_FLOWER {
-            // Healed to the full, it is picked.
             if ctx.instance_status(world) < 5 && ctx.npc_hp_ratio() >= 1.0 {
                 let picker = ctx.player_name();
                 ctx.instance_screen_message_npc_string(
@@ -726,7 +692,6 @@ impl QuestScript for StoryOfTauti {
         };
         ctx.npc_set_hp_share(flower, 0.2);
         if crate::game_loop::space::distance::within_3d(ctx.world, flower, npc, 500.0) {
-            // `tryToEffect`: a level more than it bears.
             let borne = ctx
                 .world
                 .objects

@@ -1,15 +1,3 @@
-//! Kimerian's hideout (instance 161) — port of
-//! `dist/game/data/scripts/ai/bosses/Kimerian/KimerianCommon.java`.
-//!
-//! One player goes in with Naomi Kasheron and two Fairy Rebels; the Fairy's
-//! Leaf Flute calls four more, or eight for a healer. On the way Kimerian's
-//! images mock the player or lead into an ambush. At half his HP he goes out
-//! of reach behind five ghosts, until they fall or a minute has passed; in the
-//! end he runs, and Noeti Mimilead sees the player out.
-//!
-//! F218: the ghosts' deaths ended nothing, the third trap watched the wrong
-//! NPC, and Noeti's last page and its button did not work.
-
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
@@ -27,8 +15,6 @@ const NOETI_ENTRANCE: i32 = 33098;
 const NOETI_LEAVE: i32 = 33131;
 const NAOMI_HELPER: i32 = 32914;
 const FAIRY_REBEL: i32 = 32913;
-/// What watches the spots where an image appears. The third trap's is an NPC
-/// of its own in the template, and Java did not listen to it.
 const WATCHERS: [i32; 2] = [33137, 33396];
 const FAIRY_WARRIOR: i32 = 25735;
 const SATYR_WITCH: i32 = 25740;
@@ -38,23 +24,19 @@ const INVINCIBILITY: (i32, i32) = (14190, 1);
 const GLIMMER: i32 = 17374;
 const FLUTE: i32 = 17378;
 
-/// What each trap has in wait, 80 east, 80 north and 50 to both.
+/// What each trap has in wait, spawned 80 east, 80 north and 50 to both.
 const TRAPS: [[i32; 3]; 3] = [
     [FAIRY_WARRIOR, FAIRY_WARRIOR, SATYR_WITCH],
     [SATYR_WITCH, SATYR_WITCH, FAIRY_ROGUE],
     [FAIRY_WARRIOR, SATYR_WITCH, FAIRY_ROGUE],
 ];
 
-// NPC variables
-/// Once it has done what it does once.
 const DONE: &str = "done";
 /// Kimerian's illusion: 1 while it holds, 2 once it is over.
 const ILLUSION: &str = "illusion";
-// Instance parameter
 const GHOSTS_KILLED: &str = "GHOST_KILLED_COUNT";
 const GHOSTS: i64 = 5;
 
-// Timers
 const HELP: &str = "HELPER_TIME_ACTION";
 const ILLUSION_START: &str = "KIMERIAN_INVUL_START";
 const ILLUSION_END: &str = "KIMERIAN_INVUL_END";
@@ -65,8 +47,6 @@ const FLEEING_RUNS: &str = "KIMERIAN_RUN";
 const NOETI_COMES: &str = "KIMERIAN_SPAWN_DEFKA";
 const NOETI_SAYS: &str = "NOETI_SAY2";
 
-// NpcStringIds
-/// "They are rookie rebellions." and the three after it.
 const FIRST_TAUNT: i32 = 2_010_091;
 const PHANTOM_IMAGE: i32 = 2_010_097;
 const HOW_DARE_YOU_CHALLENGE_ME: i32 = 1_010_581;
@@ -87,13 +67,10 @@ const CREATURE_SEE_NPCS: &[i32] = &[
 
 pub struct KimerianCommon;
 
-/// A place about the player to walk to.
 fn beside(ctx: &QuestCtx, (x, y, z): (i32, i32, i32)) -> (i32, i32, i32) {
     (x + ctx.roll(201) - 100, y + ctx.roll(201) - 100, z + 50)
 }
 
-/// A helper keeps within 250 of the player, and goes for what the player
-/// fights.
 fn help(ctx: &mut QuestCtx, world: i32) {
     let npc = ctx.npc;
     let (Some(player), Some((x, y, _))) =
@@ -122,8 +99,6 @@ fn help(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// An image of Kimerian or his ghost, facing the player: it talks for six
-/// seconds and is gone.
 fn show_image(ctx: &mut QuestCtx, world: i32, image: i32, line: i32) {
     let (Some((x, y, z, _)), Some((px, py, _))) =
         (ctx.npc_location(ctx.npc), pos_of(ctx.world, ctx.player))
@@ -138,7 +113,6 @@ fn show_image(ctx: &mut QuestCtx, world: i32, image: i32, line: i32) {
     }
 }
 
-/// Kimerian can be fought again. `kimerian` goes for `player`.
 fn end_illusion(ctx: &mut QuestCtx, kimerian: i32, player: i32) {
     if ctx.npc_var_int_of(kimerian, ILLUSION) != 1 {
         return;
@@ -154,7 +128,6 @@ fn end_illusion(ctx: &mut QuestCtx, kimerian: i32, player: i32) {
 
 impl QuestScript for KimerianCommon {
     fn id(&self) -> i32 {
-        // A boss script, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -307,7 +280,8 @@ impl QuestScript for KimerianCommon {
             return;
         }
         if ctx.npc_id == GHOST {
-            // His escort are ghosts too: they count only while it holds.
+            // His escort are ghosts too: they count only while the illusion
+            // holds.
             let Some(kimerian) = ctx
                 .instance_alive_npcs(world, KIMERIAN)
                 .into_iter()
@@ -334,7 +308,6 @@ impl QuestScript for KimerianCommon {
         }
         match event {
             HELP if !ctx.is_oid_dead(npc) => help(ctx, world),
-            // Not if the ghosts fell before it.
             ILLUSION_START if ctx.npc_var_int(ILLUSION) == 1 => {
                 ctx.npc_do_cast(npc, npc, INVINCIBILITY);
                 ctx.npc_say(HOW_DARE_YOU_CHALLENGE_ME);
@@ -342,7 +315,6 @@ impl QuestScript for KimerianCommon {
             ILLUSION_END => end_illusion(ctx, npc, ctx.player),
             IMAGE_SAYS if ctx.npc_id == KIMERIAN => ctx.npc_say(THEN_TRY),
             IMAGE_SAYS => ctx.npc_say(HA_HA_HA_HA),
-            // Java has him there unseen from the start.
             FLEEING_RISES => {
                 let Some((x, y, z, _)) = ctx.npc_location(npc) else {
                     return;

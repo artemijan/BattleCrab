@@ -1,14 +1,3 @@
-//! Basic Training for Hunter Guild Member (665) — port of
-//! `dist/game/data/scripts/quests/Q00665_BasicTrainingForHunterGuildMember/`:
-//! a daily from 85 with Arcturus: one boss of seven for a new member, or
-//! two for one of amity level 4.
-//!
-//! F176 on the start button. F211: the levels were the wrong way round, so
-//! the two-boss mission was offered to new members only and its refusal
-//! answered nothing; that mission's own page had two dead buttons; the
-//! mission could be chosen again at any step; and a party's kill could fall
-//! to a member who had nothing left to hunt.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, DONE_FOR_TODAY, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
@@ -17,24 +6,12 @@ use network::server_packets::quest_sounds;
 
 const QUEST_NAME: &str = "Q00665_BasicTrainingForHunterGuildMember";
 const ARCTURUS: i32 = 34267;
-const BOSSES: [i32; 7] = [
-    19253, // Zellaka
-    19254, // Pelline
-    19255, // Kalios
-    26102, // Dark Rider
-    26136, // Burnstein
-    25876, // Maliss
-    25877, // Isadora
-];
+const BOSSES: [i32; 7] = [19253, 19254, 19255, 26102, 26136, 25876, 25877];
 const MIN_LEVEL: i32 = 85;
-/// The amity level that is offered the two-boss mission too.
 const SECOND_MISSION_LEVEL: i32 = 4;
-/// How many bosses have fallen; Java's name.
 const KILLS: &str = "AncientGhosts";
-/// `NpcStringId.COMPLETE_BASIC_TRAINING`.
 const COMPLETE_BASIC_TRAINING: i32 = 66505;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34267-00.htm")];
 
 pub struct Q00665BasicTraining;
@@ -84,7 +61,7 @@ impl QuestScript for Q00665BasicTraining {
         match event {
             "34267-02.htm" | "34267-03.htm" | "34267-05.html" | "34267-06.html" => {}
             "34267-06a.html" => {
-                // Its two buttons lack the word `Script`.
+                // These two buttons' events lack the word `Script`.
                 let page = ctx.get_htm(event);
                 return Some(page.replace(
                     &format!("bypass -h {QUEST_NAME}"),
@@ -131,12 +108,8 @@ impl QuestScript for Q00665BasicTraining {
         Some(page.to_string())
     }
 
-    /// Java's `getRandomPartyMemberState(killer, -1, 3, npc)`: one member
-    /// drawn, the killer three times over, within `AltPartyRange` (3D). The
-    /// draw is among those still hunting (cond 2 or 3) only (F211), and one
-    /// draw over both missions: drawing the basic mission's hunters first
-    /// left the intermediate ones of the party without a kill until every
-    /// basic one was done.
+    /// One draw over both missions, among members still hunting (cond 2 or 3),
+    /// with the killer in it three times; range is 3D.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let killer = ctx.player;
         let range = ctx.world.cfg.character.alt_party_range;

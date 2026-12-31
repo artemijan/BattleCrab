@@ -13,8 +13,6 @@ byteorder.workspace = true
 cipher.workspace = true
 rsa.workspace = true
 sha1.workspace = true
-# The account password hash, PBKDF2-HMAC-SHA256 (`crypt::password`). All three
-# are in the tree through sqlx and the dashboard.
 hmac = "0.13"
 sha2 = "0.11"
 subtle = "2"
@@ -33,7 +31,6 @@ strum.workspace = true
 time.workspace = true
 thiserror.workspace = true
 libc.workspace = true
-# Log search (`logsearch`): the pattern matcher and the per-line field scan.
 regex.workspace = true
 memchr.workspace = true
 

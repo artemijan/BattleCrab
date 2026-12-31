@@ -1,9 +1,5 @@
-/**
- * What the solo-play rework changes about the classes, for the changes page.
- *
- * Copied from the game server's datapack (`stats/players/skillTrees` and
- * `stats/skills`). Change them together with those files.
- */
+// Copied from the datapack (stats/players/skillTrees, stats/skills): change them
+// together.
 export const REMOVED_RACES = ["Kamael", "Ertheia"];
 
 export const REMOVED_CLASSES: { name: string; from: string }[] = [

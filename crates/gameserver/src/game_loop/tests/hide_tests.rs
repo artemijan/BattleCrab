@@ -1,9 +1,3 @@
-//! `Hide` and `Detection`, from the Essence branch.
-//!
-//! Hide (922) makes a player invisible while its `HIDE` buff is up and shakes
-//! off whoever had them targeted; Detection (933) strips `HIDE` off a hidden
-//! player outside the caster's party, clan and alliance.
-
 use super::*;
 use data::model::components::combat::TargetRef;
 use data::model::components::player::AdminFlags;
@@ -25,8 +19,6 @@ fn hidden(world: &World, oid: i32) -> bool {
     world.comp_is::<AdminFlags>(oid, |f| f.hidden)
 }
 
-/// Hide: invisible while it is up; a player targeting the hider loses the
-/// selection and a monster hating them forgets. Visible again at the end.
 #[test]
 fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
     let mut world = world();
@@ -41,7 +33,6 @@ fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
             damage: 0.0,
         },
     );
-    // …and has turned on them: its AI target is what `Hide` looks for.
     world
         .objects
         .get_component_mut::<data::model::npc::NpcAi>(&MOB)
@@ -70,7 +61,6 @@ fn hide_makes_the_player_invisible_and_shakes_off_watchers() {
     assert!(!hidden(&world, PLAYER));
 }
 
-/// Detection strips `HIDE` off a hidden stranger, not off a clanmate.
 #[test]
 fn detection_reveals_a_hidden_stranger_only() {
     let mut world = world();
@@ -95,9 +85,6 @@ fn detection_reveals_a_hidden_stranger_only() {
     ));
 }
 
-/// Hide carries `<removedOnAnyActionExceptMove>`: `Creature.doAutoAttack`'s
-/// `stopEffectsOnAction` drops it the moment the hider swings, and the hider
-/// is visible again.
 #[test]
 fn a_swing_breaks_hide() {
     let mut world = world();
@@ -110,7 +97,6 @@ fn a_swing_breaks_hide() {
     add_test_npc(&mut world, MOB, 20001, "Monster", 5, 30, 0, 0);
     land(&mut world, PLAYER, PLAYER, 922);
     assert!(hidden(&world, PLAYER));
-    // The miss roll (999 misses), so nothing else needs pinning.
     world.force_rolls([999]);
     crate::game_loop::combat::do_auto_attack(&mut world, PLAYER, MOB);
     world.clear_forced_rolls();
@@ -120,8 +106,6 @@ fn a_swing_breaks_hide() {
     assert!(!hidden(&world, PLAYER));
 }
 
-/// `SkillCaster.startCasting` calls `stopEffectsOnAction` only when the skill
-/// is not `isWithoutAction`.
 #[test]
 fn starting_a_cast_breaks_hide() {
     let mut world = world();

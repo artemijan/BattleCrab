@@ -1,9 +1,3 @@
-//! Refined Dragon Blood (905) — port of
-//! `dist/game/data/scripts/quests/Q00905_RefinedDragonBlood/`: Ten unrefined
-//! bloods of each kind from the Dragon Valley for a Separated Soul, who
-//! refines one, daily, from 85. F176 on the start button. F237: the refined
-//! blood was to be had at any step.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use network::server_packets::quest_sounds;
@@ -20,7 +14,6 @@ const MONSTERS: [i32; 10] = [
 ];
 const DRAGON_BLOOD_COUNT: i64 = 10;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32864-02.html")];
 
 pub struct Q00905RefinedDragonBlood;
@@ -59,8 +52,6 @@ impl QuestScript for Q00905RefinedDragonBlood {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // Round 22: every button wants level 85, the pay ones too, as in
-        // Java.
         if !ctx.has_qs() || ctx.player_level() < MIN_LEVEL {
             return None;
         }

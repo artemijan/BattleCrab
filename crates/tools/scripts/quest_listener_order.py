@@ -1,20 +1,12 @@
 #!/usr/bin/env python3
 """Regenerate `crates/gameserver/src/game_loop/quests/listener_order.rs`:
-each Java script's listener types in registration order, which is the order
-`Quest.getListeners()` walks (a `PriorityBlockingQueue` of equal-priority
-listeners keeps insertion order) and so the order `//quest_info` prints them.
-
-Reads the Java scripts the dist ships (`dist/game/data/scripts`, the
-368d1d560b0 sources). Run from the repo root:
+each script's listener types in registration order, which is the order
+`//quest_info` prints them. Run from the repo root:
 
     python3 crates/tools/scripts/quest_listener_order.py > \
         crates/gameserver/src/game_loop/quests/listener_order.rs
 
-Registration order: annotation listeners first (`Quest`'s constructor runs
-`initializeAnnotationListeners` before the subclass body; annotated methods
-in declaration order), then the constructors of script superclasses, then the
-script's own constructor, each in text order. Only scripts whose order, over
-the types the port lists, differs from the port's fixed order are emitted.
+Order: annotation listeners, then superclass constructors, then the script's own.
 """
 import re
 
@@ -22,9 +14,7 @@ import os
 
 ROOT = os.environ.get("L2J_DIST", "dist/game/") + "data/scripts/"
 
-# The port's fixed order (`quests::npc_listeners`, then `//quest_info`'s
-# other listeners); a script missing from the table lists its types in this
-# order.
+# A script missing from the generated table lists its types in this order.
 PORT_ORDER = [
     "ON_NPC_QUEST_START", "ON_NPC_TALK", "ON_NPC_FIRST_TALK", "ON_ATTACKABLE_KILL",
     "ON_ATTACKABLE_ATTACK", "ON_NPC_SPAWN", "ON_NPC_SKILL_SEE", "ON_NPC_SKILL_FINISHED",
@@ -139,7 +129,6 @@ def main():
         cands = by_class.get(p, [])
         if not cands:
             return None
-        # Prefer the same package.
         pkg = rel.rsplit("/", 1)[0]
         for c in cands:
             if c.rsplit("/", 1)[0] == pkg:
@@ -153,7 +142,6 @@ def main():
         s = srcs[rel]
         cls = rel.rsplit("/", 1)[-1]
         out = []
-        # Constructors: `<mods> Cls(...) {` not preceded by `new `.
         for m in re.finditer(r"(?<!new )(?<![\w.])" + re.escape(cls) + r"\s*\([^;{)]*\)\s*(?:throws[^{]*)?\{", s):
             pre = s[max(0, m.start() - 20) : m.start()]
             if re.search(r"\bnew\s+$", pre):
@@ -168,7 +156,7 @@ def main():
         if rel in seen:
             return []
         seen.add(rel)
-        # Annotation listeners: Quest's constructor, before any subclass body.
+        # Registered by the base constructor, before any subclass body.
         types = list(annotations(rel))
         chain = []
         p = parent_of(rel)

@@ -1,7 +1,3 @@
-//! The voiced commands' internals — `ChatAdmin`, the `ChatGeneral`
-//! split, `Offline`'s registration, `Banking`, `Premium`, and `AutoPlay`'s
-//! panel, pages and login/logout listeners.
-
 use super::*;
 use crate::game_loop::automation::play;
 use crate::game_loop::automation::use_items;
@@ -12,8 +8,6 @@ use data::model::components::skills::SkillBook;
 const MOD: i32 = 3001;
 const TARGET: i32 = 3002;
 
-/// A level-30 moderator on client 1 and an ordinary player on client 2, both
-/// known to `CharInfoTable` by name, with the dist's admin rights.
 fn moderation_world() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
@@ -31,9 +25,6 @@ fn moderation_world() -> (
     (world, m, t)
 }
 
-/// A level-30 moderator may `.banchat`: Java looks the bare command up in
-/// `AdminCommands.xml` (`banchat`, level 30), not `admin_banchat`. The target
-/// is told who did it and wears the `NO_CHAT` visual.
 #[test]
 fn a_level_30_moderator_chat_bans_by_the_bare_command_right() {
     let (mut world, mut m, mut t) = moderation_world();
@@ -51,7 +42,6 @@ fn a_level_30_moderator_chat_bans_by_the_bare_command_right() {
         "NO_CHAT over the head"
     );
 
-    // Lifted again with `.chatunban`.
     say(&mut world, ".chatunban P3002");
     assert!(!punishment::is_chat_banned(&world, TARGET));
     assert!(texts(&drain(&mut m)).contains(&"Player P3002 chat unbanned.".to_string()));
@@ -60,8 +50,6 @@ fn a_level_30_moderator_chat_bans_by_the_bare_command_right() {
     assert!(texts(&drain(&mut m)).contains(&"Player is not chat banned!".to_string()));
 }
 
-/// J, fixed: no minutes is "forever" and stays — Java's `now + 0` ended the
-/// ban the moment it began.
 #[test]
 fn a_chat_ban_without_minutes_is_permanent() {
     let (mut world, mut m, _t) = moderation_world();
@@ -71,7 +59,6 @@ fn a_chat_ban_without_minutes_is_permanent() {
     assert!(punishment::is_chat_banned(&world, TARGET), "still banned");
 }
 
-/// `ChatAdmin`'s refusals, in Java's words.
 #[test]
 fn chat_admin_refuses_in_javas_words() {
     let (mut world, mut m, _t) = moderation_world();
@@ -92,7 +79,6 @@ fn chat_admin_refuses_in_javas_words() {
         reply(&mut world, &mut m, ".banchat Gone"),
         vec!["Player not online!".to_string()]
     );
-    // A fellow moderator holds the same right.
     world.player_mut(TARGET).access_level = 30;
     assert_eq!(
         reply(&mut world, &mut m, ".banchat P3002"),
@@ -101,7 +87,6 @@ fn chat_admin_refuses_in_javas_words() {
     assert!(!punishment::is_chat_banned(&world, TARGET));
 }
 
-/// Without the right the line does nothing at all: no reply, and not said.
 #[test]
 fn a_player_without_the_right_gets_nothing() {
     let (mut world, _m, mut t) = moderation_world();
@@ -115,8 +100,6 @@ fn a_player_without_the_right_gets_nothing() {
     assert!(!punishment::is_chat_banned(&world, MOD));
 }
 
-/// `ChatGeneral`'s split: with one token the command is the whole line after
-/// the dot, so `.online ` names no command; `. online` names the empty one.
 #[test]
 fn the_voiced_split_is_chat_generals() {
     let (mut world, ..) = test_world();
@@ -134,8 +117,6 @@ fn the_voiced_split_is_chat_generals() {
     assert!(online(&drain(&mut rx)), "params after one delimiter");
 }
 
-/// `Offline` is registered only with `EnableOfflineCommand` and an offline
-/// mode on; otherwise `.offline` is said aloud and nothing answers it.
 #[test]
 fn offline_is_unregistered_without_its_switches() {
     let (mut world, ..) = test_world();
@@ -154,7 +135,6 @@ fn offline_is_unregistered_without_its_switches() {
         say(&mut world, ".offline");
         let out = drain(&mut rx);
         let case = format!("command {command}, trade {trade}, craft {craft}");
-        // Without a store open the handler answers just this.
         assert_eq!(
             has_sm(&out, server_packets::sm_ids::PRIVATE_STORE_ALREADY_CLOSED),
             registered,
@@ -168,10 +148,6 @@ fn offline_is_unregistered_without_its_switches() {
     }
 }
 
-/// `.deposit` / `.withdraw` swap adena for goldbars at the configured rate, and
-/// say so when the player is short. J, fixed: Java's banking add sends no
-/// `InventoryUpdate`; here the new goldbar reaches the client with one (after
-/// the adena's own).
 #[test]
 fn banking_swaps_adena_for_goldbars() {
     const ADENA: i32 = 57;
@@ -180,7 +156,6 @@ fn banking_swaps_adena_for_goldbars() {
     world.cfg.banking.enabled = true;
     world.cfg.banking.adena = 1_000_000;
     world.cfg.banking.goldbars = 1;
-    // The goldbar is a new item: it needs an object id and its template.
     world.id_pool = 0x4000_0000..0x4000_0100;
     world.data.item_data = data::dist::items_owned();
     let mut rx = ingame_player(&mut world, 1, MOD, 0, 0, 0);
@@ -205,7 +180,6 @@ fn banking_swaps_adena_for_goldbars() {
     assert_eq!(held(&world), (1_000_000, 0), "the round trip is lossless");
 }
 
-/// The html page the player's `line` opens.
 #[track_caller]
 fn page_said_for(
     world: &mut World,
@@ -215,7 +189,6 @@ fn page_said_for(
     html_among(&seen_after(world, rx, |world| say(world, line))).expect("an html page")
 }
 
-/// `.premium` prints Java's `float`s ("x1.0", "x2.0") and its raw `&`.
 #[test]
 fn the_premium_panel_prints_javas_floats() {
     let (mut world, ..) = test_world();
@@ -235,15 +208,11 @@ fn the_premium_panel_prints_javas_floats() {
 
 fn play_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = auto_play_player(MOD);
-    // The panel and page templates are the dist's `mods/AutoPlay/*.htm`.
     world.data.root = data::DIST_GAME.to_string();
-    // Only the skills a test teaches are on the skill page.
     world.comp_mut::<SkillBook>(MOD).0.clear();
     (world, rx)
 }
 
-/// `AutoPlayPremium` answers a non-premium player with a screen message, the
-/// same line in chat and `ActionFailed`.
 #[test]
 fn the_premium_gate_explains_itself() {
     let (mut world, mut rx) = play_world();
@@ -261,8 +230,6 @@ fn the_premium_gate_explains_itself() {
     );
 }
 
-/// The main panel carries Java's button blocks: the potion block's HP-percent
-/// box shows the current percentage.
 #[test]
 fn the_main_panel_has_the_percent_box() {
     let (mut world, mut rx) = play_world();
@@ -287,8 +254,6 @@ fn learn(world: &mut World, id: i32, operate: &str) {
     learn_skill(world, MOD, &skill);
 }
 
-/// The skill page lists seven a page without passives, toggles and siege
-/// skills, and a row's button carries the page it was pressed on.
 #[test]
 fn the_skill_page_filters_and_pages() {
     let (mut world, mut rx) = play_world();
@@ -319,11 +284,9 @@ fn the_skill_page_filters_and_pages() {
     assert!(html.contains("bypass voice .playskills 2 5009"), "{html}");
     assert_eq!(use_items::settings(&world, MOD).buffs, vec![5009]);
 
-    // A passive is not on the page, so it cannot be added.
     say(&mut world, ".playskills 1 5100");
     assert_eq!(use_items::settings(&world, MOD).buffs, vec![5009]);
     drain(&mut rx);
-    // A page past the last shows the last.
     say(&mut world, ".playskills 9");
     assert!(
         served_html(&mut rx)
@@ -332,7 +295,6 @@ fn the_skill_page_filters_and_pages() {
     );
 }
 
-/// With `EnableAutoSkill` off the page still opens; a press changes nothing.
 #[test]
 fn a_switched_off_page_opens_but_does_not_toggle() {
     let (mut world, mut rx) = play_world();
@@ -348,8 +310,6 @@ fn a_switched_off_page_opens_but_does_not_toggle() {
     commons::assert_empty!(use_items::settings(&world, MOD).buffs);
 }
 
-/// Supply items are etc items with a continuous, non-`HP_RECOVER` skill;
-/// potions those with an `HP_RECOVER` one.
 #[test]
 fn the_item_pages_filter_by_skill_kind() {
     let (mut world, mut rx) = play_world();
@@ -391,10 +351,6 @@ fn the_item_pages_filter_by_skill_kind() {
     assert_eq!(use_items::settings(&world, MOD).supply_items, vec![7001]);
 }
 
-/// `ON_PLAYER_LOGOUT` writes the panel to `PlayerVariables`, `ON_PLAYER_LOGIN`
-/// reads it back, and `ResumeAutoPlay` restarts a player who left playing.
-/// J, fixed: the potion chosen in the session is the one kept. Without
-/// `ResumeAutoPlay` the panel comes back but the loop does not.
 #[test]
 fn the_panel_survives_a_relog() {
     let (mut world, mut rx) = play_world();

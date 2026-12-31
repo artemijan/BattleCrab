@@ -1,9 +1,3 @@
-//! `data/ItemAuctions.xml` — the item-auction auctioneer instances (G30.5, Java
-//! `ItemAuctionManager.parseDocument` + `ItemAuctionInstance`'s XML constructor).
-//! Each `<instance>` is one auctioneer NPC with a schedule and a rotating list
-//! of `<item>`s to auction. This dist ships one: Giran's auctioneer 34328,
-//! Saturdays at 17:00, rotating 21 items.
-
 use crate::xml;
 use crate::xml::attr_i32_trimmed as attr_i32;
 use commons::number::ToNumber;
@@ -12,45 +6,32 @@ use tracing::info;
 
 pub const ITEM_AUCTIONS_FILE: &str = "data/ItemAuctions.xml";
 
-/// One item an auctioneer can put up (Java `AuctionItem`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AuctionItem {
-    /// `auctionItemId` — the auctioneer-local id of this catalogue entry.
     pub auction_item_id: i32,
-    /// `auctionLength` in minutes (must be ≥ 1).
     pub auction_length_min: i32,
-    /// `auctionInitBid` — the minimum opening bid, in adena.
     pub auction_init_bid: i64,
-    /// `itemId` / `itemCount` — the reward handed to the winner.
     pub item_id: i32,
     pub item_count: i64,
-    /// `<extra enchant_level>` — the enchant to stamp on the won item (0 if none).
     pub enchant_level: i32,
 }
 
-/// The schedule of an auctioneer instance (Java `AuctionDateGenerator` config):
-/// either a fixed weekday or a recurring day interval, plus the time of day.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct AuctionSchedule {
-    /// `interval` in days (recurring), or `None` when a fixed weekday is used.
     pub interval_days: Option<i32>,
-    /// `day_of_week` normalized to `Mon=0..=Sun=6` (the XML uses `1=Mon..7=Sun`),
-    /// or `None` when an interval is used.
+    /// `Mon=0..=Sun=6`; the XML uses `1=Mon..7=Sun`.
     pub weekday: Option<u32>,
     pub hour: u32,
     pub minute: u32,
 }
 
-/// One auctioneer NPC's config (Java `ItemAuctionInstance`, the data half).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct AuctionInstanceCfg {
-    /// `id` — the auctioneer NPC id.
     pub instance_id: i32,
     pub schedule: AuctionSchedule,
     pub items: Vec<AuctionItem>,
 }
 
-/// Every auctioneer instance, by NPC id (Java `ItemAuctionManager._managerInstances`).
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ItemAuctionData {
     by_id: rustc_hash::FxHashMap<i32, AuctionInstanceCfg>,
@@ -99,7 +80,6 @@ impl ItemAuctionData {
     }
 }
 
-/// Parse `<list><instance …><item …><extra …/></item></instance></list>`.
 fn parse(content: &str) -> Vec<AuctionInstanceCfg> {
     let mut out = Vec::new();
     let mut cur: Option<AuctionInstanceCfg> = None;
@@ -117,7 +97,6 @@ fn parse(content: &str) -> Vec<AuctionInstanceCfg> {
                     }
                 }
                 "extra" => {
-                    // `<extra enchant_level=…>` belongs to the last-parsed item.
                     if let Some(lvl) = attr_i32(&e, "enchant_level")
                         && let Some(item) = cur.as_mut().and_then(|c| c.items.last_mut())
                     {
@@ -127,7 +106,6 @@ fn parse(content: &str) -> Vec<AuctionInstanceCfg> {
                 _ => {}
             },
             Event::End(e) if e.name().as_ref() == "instance" => {
-                // Java drops an instance with no items ("No items defined").
                 if let Some(cfg) = cur.take()
                     && !cfg.items.is_empty()
                 {
@@ -149,13 +127,12 @@ fn parse_instance(e: &BytesStart) -> Option<AuctionInstanceCfg> {
         .unwrap_or(0)
         .clamp(0, 59)
         .to_u32();
-    // Either an interval (days) or a fixed weekday (XML `1=Mon..7=Sun`).
     let interval_days = attr_i32(e, "interval").filter(|&i| i >= 1);
     let weekday = attr_i32(e, "day_of_week")
         .filter(|&d| (1..=7).contains(&d))
-        .map(|d| (d - 1).to_u32()); // → Mon=0..Sun=6
+        .map(|d| (d - 1).to_u32());
     if interval_days.is_none() && weekday.is_none() {
-        return None; // Java throws; we skip the malformed instance.
+        return None;
     }
     Some(AuctionInstanceCfg {
         instance_id,
@@ -211,7 +188,6 @@ mod tests {
 
     #[test]
     fn parses_a_weekday_instance_and_normalizes_the_day() {
-        // XML `day_of_week=7` is Sunday → normalized to Mon=0..Sun=6 → 6.
         let xml = r#"<list>
             <instance id="1" day_of_week="7" hour_of_day="19" minute_of_hour="0">
                 <item auctionItemId="1" itemId="57" itemCount="1" auctionInitBid="1" auctionLength="10" />

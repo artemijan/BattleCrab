@@ -1,6 +1,3 @@
-//! The wire: login server, lobby, and a connection split into a reader task and
-//! a writer, the way the real client talks to both servers.
-
 use commons::number::ToNumber;
 use std::net::SocketAddr;
 use std::time::Duration;
@@ -13,30 +10,23 @@ use tokio::sync::mpsc;
 type Reader = ReadHalf<tls::Stream>;
 type Writer = WriteHalf<tls::Stream>;
 
-/// Salvation.
 const PROTOCOL: i32 = 140;
 
 #[derive(Clone)]
 pub struct Account {
     pub login: SocketAddr,
-    /// The fingerprint of the servers' key.
     pub server_key: String,
     pub server_id: u8,
-    /// The account's login.
     pub name: String,
     pub password: String,
 }
 
-/// A game connection before the world is entered: request and reply in turn.
 pub struct Lobby {
     read: Reader,
     write: Writer,
-    /// The last `CharacterSelectionInfo`.
     pub selection: Vec<u8>,
 }
 
-/// A connection in the world. Packets arrive on `packets`; the channel closes
-/// with the connection.
 pub struct Link {
     write: Writer,
     pub packets: mpsc::UnboundedReceiver<Vec<u8>>,
@@ -53,8 +43,6 @@ impl Link {
 }
 
 impl Lobby {
-    /// Logs in, picks the server by its id, connects to the address the server
-    /// list gives for it, and reaches the character selection.
     pub async fn open(a: &Account) -> Result<Self, String> {
         let (game, (lo1, lo2, po1, po2)) = login(a).await?;
         let stream = tls::connect(game, &a.server_key)
@@ -132,7 +120,6 @@ impl Lobby {
         w.write_i32(race);
         w.write_i32(i32::from(female));
         w.write_i32(class);
-        // Six base stats, hair style, hair colour, face.
         for _ in 0..9 {
             w.write_i32(0);
         }
@@ -140,8 +127,6 @@ impl Lobby {
         self.expect(0x0F, "CharCreateOk").await.map(|_| ())
     }
 
-    /// Selects a character and enters the world. Returns the link and the
-    /// `CharacterSelected` body.
     pub async fn enter(mut self, slot: i32) -> Result<(Link, Vec<u8>), String> {
         let mut w = PacketWriter::new();
         w.write_u8(0x12);
@@ -152,8 +137,7 @@ impl Lobby {
         w.write_i32(0);
         self.send(&w.into_bytes()).await?;
         let selected = self.expect(0x0B, "CharacterSelected").await?;
-        // RequestKeyMapping, then EnterWorld with its trace-route body, which
-        // Java refuses when short.
+        // The server refuses an `EnterWorld` without its full trace-route body.
         self.send(&[0xD0, 0x21, 0x00]).await?;
         let mut enter = vec![0x11u8];
         enter.extend_from_slice(&[0u8; 104]);
@@ -178,7 +162,8 @@ impl Lobby {
     }
 }
 
-/// Returns the game server's address and (loginOk1, loginOk2, playOk1, playOk2).
+/// Returns the game server's address and (loginOk1, loginOk2, playOk1,
+/// playOk2).
 async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String> {
     async fn recv(r: &mut Reader) -> Result<Vec<u8>, String> {
         let frame = read_frame(r, 8192).await.map_err(|e| e.to_string())?;
@@ -229,8 +214,7 @@ async fn login(t: &Account) -> Result<(SocketAddr, (i32, i32, i32, i32)), String
     ))
 }
 
-/// The address the server list gives for a server: count, last server, then 21
-/// bytes a server (id, ip, port, age, pvp, online, max, up, type, brackets).
+/// Server list layout: count, last server, then 21 bytes a server.
 fn server_address(list: &[u8], id: u8) -> Result<SocketAddr, String> {
     let count = usize::from(list[1]);
     let rows = &list[3..];

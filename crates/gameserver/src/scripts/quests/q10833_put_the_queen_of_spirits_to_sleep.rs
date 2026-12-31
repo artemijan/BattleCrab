@@ -1,9 +1,3 @@
-//! Put The Queen Of Spirits To Sleep (10833) — port of
-//! `dist/game/data/scripts/quests/Q10833_PutTheQueenOfSpiritsToSleep/`:
-//! Isabella, the queen of the spirits, put to sleep for Ferin, once, from 102
-//! after "Energy of Sadness and Anger", for those the Unworldly Visitors
-//! trust. F176 on the start button. F237: the last button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -24,14 +18,12 @@ const ELCYUM_CRYSTAL: i32 = 36514;
 const GIANTS_CODEX: i32 = 46152;
 const MIN_LEVEL: i32 = 102;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34054-00.htm"),
     (Finished("Q10832_EnergyOfSadnessAndAnger"), "34054-00.htm"),
     (FactionLevel(Faction::UnworldlyVisitors, 6), "34054-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34054-02.htm", Show),
     ("34054-03.htm", Show),
@@ -51,7 +43,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34054-01.htm"),
     (ANY, At(1), "34054-05.html"),

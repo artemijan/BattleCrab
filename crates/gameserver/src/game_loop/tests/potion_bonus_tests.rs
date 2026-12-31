@@ -1,6 +1,3 @@
-//! `AdditionalPotionHp`/`Mp`/`Cp`, from the Essence branch: a heal whose
-//! skill came from a potion or elixir adds the drinker's bonus.
-
 use super::*;
 use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
@@ -11,8 +8,8 @@ const PLAYER: i32 = 3001;
 const CID: u32 = 1;
 const POTION_OID: i32 = 0x4000_0001;
 
-/// A timed buff granting `stat` +`amount`, so the bonus survives the stat
-/// rebuild a landing buff triggers.
+/// A timed buff, so the bonus survives the stat rebuild that a landing buff
+/// triggers.
 fn grant(world: &mut World, stat: Stat, amount: f64) {
     let buff = Skill {
         id: 9791,
@@ -40,7 +37,6 @@ fn low_hp(world: &mut World) {
     (v.max_hp, v.cur_hp) = (100_000, 10.0);
 }
 
-/// `HealPercent` adds the bonus only when the skill came from a potion.
 #[test]
 fn an_instant_heal_adds_the_bonus_only_from_a_potion() {
     let (mut world, ..) = combat_test_world();
@@ -64,13 +60,11 @@ fn an_instant_heal_adds_the_bonus_only_from_a_potion() {
     assert_eq!(hp(&world), 10.0 + 1000.0 + 25.0);
 }
 
-/// Level 1 of the datapack's `skill_id`, put into a test world.
 pub(super) fn copy_dist_skill(world: &mut World, skill_id: i32) {
     let skill = dist::skills().get(skill_id, 1).unwrap().clone();
     world.data.skill_data.insert_for_test(skill);
 }
 
-/// What one tick of the potion's buff gives a player low on HP.
 fn healed_by_a_tick(world: &mut World) -> f64 {
     low_hp(world);
     let before = hp_of(world, PLAYER);
@@ -79,9 +73,6 @@ fn healed_by_a_tick(world: &mut World) -> f64 {
     hp_of(world, PLAYER) - before
 }
 
-/// Drinking Major Healing Potion: the regeneration buff remembers the potion,
-/// `ExRegenMax` shows `power + bonus / ticks`, and each tick heals that much
-/// more.
 #[test]
 fn a_healing_potion_regenerates_with_the_bonus() {
     let (mut world, ..) = combat_test_world();
@@ -96,7 +87,6 @@ fn a_healing_potion_regenerates_with_the_bonus() {
     items::handle_use_item(&mut world, CID, &use_item_body(POTION_OID));
     let from_potion = buff_of(&world, PLAYER, 2037).map(|b| b.item_potion);
     assert_eq!(from_potion, Some(true));
-    // `ExRegenMax(15, 3, 50 + 30 / 3)`.
     let regen = drain(&mut rx)
         .into_iter()
         .find(|p| p[0] == 0xFE && i16::from_le_bytes([p[1], p[2]]) == 0x01)
@@ -106,7 +96,6 @@ fn a_healing_potion_regenerates_with_the_bonus() {
     assert_eq!(&regen[11..15], &3i32.to_le_bytes());
     assert_eq!(f64::from_le_bytes(regen[15..23].try_into().unwrap()), 60.0);
 
-    // One tick with the potion's bonus, one without: 60 against 50.
     let with_bonus = healed_by_a_tick(&mut world);
     for b in &mut world.comp_mut::<Buffs>(PLAYER).0 {
         b.item_potion = false;

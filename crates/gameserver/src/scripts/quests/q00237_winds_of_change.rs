@@ -1,15 +1,3 @@
-//! Winds of Change (237) — port of
-//! `dist/game/data/scripts/quests/Q00237_WindsOfChange/`: Flauen's letter
-//! to Iason Heine, errands to Roman and Morelyn, then Iason's choice:
-//! Doskozer's letter to Helvetica (on to 238) or Athenia's letter to
-//! Athenia (on to 239). F176: the start button checked nothing and gave
-//! another letter on every press; the port checks level and state. F205:
-//! Helvetica's and Athenia's reward buttons paid at any step, and again
-//! after the quest was done; the port pays only the player carrying that
-//! NPC's letter (cond 5 or 6). Round 9: every page is the NPC's own
-//! (its name starts with that NPC's id) and is answered only there; Java
-//! moved the quest and paid at whichever NPC the player stood by.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -28,7 +16,6 @@ pub const VICINITY_OF_FOS: i32 = 14865;
 pub const SUPPORT_CERTIFICATE: i32 = 14866;
 const MIN_LEVEL: i32 = 82;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30899-00.html")];
 
 pub struct Q00237WindsOfChange;
@@ -61,7 +48,6 @@ impl QuestScript for Q00237WindsOfChange {
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
-        // The cond a step needs, and the cond it moves to.
         let step = |ctx: &mut QuestCtx, from: i32, to: i32| {
             if !ctx.is_cond(from) {
                 return false;

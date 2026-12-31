@@ -1,7 +1,3 @@
-//! `ai/areas/FrozenLabyrinth` — striking a Pronghorn or Frost Buffalo with
-//! a physical *skill* shatters it into six spirit/lost copies that swarm
-//! the attacker.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const PRONGHORN_SPIRIT: i32 = 22087;
@@ -39,7 +35,6 @@ impl QuestScript for FrozenLabyrinth {
         if ctx.npc_script_value() != 0 {
             return;
         }
-        // Java: `(skill != null) && !skill.isMagic()` — a physical skill blow.
         let Some(skill_id) = ctx.attack_skill_id() else {
             return;
         };
@@ -66,7 +61,6 @@ impl QuestScript for FrozenLabyrinth {
         } else {
             LOST_BUFFALO
         };
-        // Java's `diff` walk: six copies staggered east then north.
         let mut diff = 0;
         for _ in 0..6 {
             let x = if diff < 60 { pos.0 + diff } else { pos.0 };

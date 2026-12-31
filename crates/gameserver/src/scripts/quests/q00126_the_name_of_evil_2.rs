@@ -1,26 +1,10 @@
-//! The Name of Evil - 2 (126) — `quests/Q00126_TheNameOfEvil2`. The level-77
-//! conclusion of the Primeval Isle story (after
-//! [`Q125`](crate::scripts::quests::q00125_the_name_of_evil_1)): Asamah leads the player back
-//! through the three singing Kaimu pillars, then to the Warrior's Grave to play
-//! three melodies (a musical variant of Q125's letter puzzle) that raise the
-//! Bone Powder, which Shilen's Stone Statue reads — earning an A-grade Weapon
-//! Enchant, Adena and exp. Completing it unlocks
-//! [`Q641 Attack Sailren`](crate::scripts::quests::q00641_attack_sailren).
-//!
-//! F65: Java's Bone Powder event (`32122-7.html`) and Mushika's reward event
-//! (`32114-3.html`) check nothing, so a replayed bypass hands out more
-//! powder, or the whole reward again, even after the quest is completed
-//! (`getQuestState(player, false)` returns the completed state). Here they
-//! answer only at the cond whose page carries their button: 17 and 23.
+//! The Bone Powder and Mushika's reward answer only at conds 17 and 23, or a
+//! replayed bypass pays again.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::name_of_evil;
 use network::server_packets::quest_sounds;
 
-// NPCs
-/// Skill 5089 — the Warrior's Grave flourish `npc.broadcastPacket(new
-/// MagicSkillUse(npc, player, 5089, 1, 1000, 0))`. Same effect and same
-/// caller→target shape as the prequel's `PUZZLE_FLOURISH` in Q125.
 const GRAVE_FLOURISH: i32 = 5089;
 const SHILENS_STONE_STATUE: i32 = 32109;
 const MUSHIKA: i32 = 32114;
@@ -29,15 +13,11 @@ const ULU_KAIMU: i32 = 32119;
 const BALU_KAIMU: i32 = 32120;
 const CHUTA_KAIMU: i32 = 32121;
 const WARRIORS_GRAVE: i32 = 32122;
-// Items
 const GAZKH_FRAGMENT: i32 = 8782;
 const BONE_POWDER: i32 = 8783;
-// Reward
 const ENCHANT_WEAPON_A: i32 = 729;
-// Misc
 const MIN_LEVEL: i32 = 77;
 const PREREQ: &str = "Q00125_TheNameOfEvil1";
-// Elroki flute cues (only FULL is in quest_sounds).
 const SONG_1ST: &str = "EtcSound.elcroki_song_1st";
 const SONG_2ND: &str = "EtcSound.elcroki_song_2nd";
 const SONG_3RD: &str = "EtcSound.elcroki_song_3rd";
@@ -46,9 +26,7 @@ fn has(ctx: &QuestCtx, item: i32) -> bool {
     ctx.quest_items_count(item) > 0
 }
 
-/// A melody's final note: set it, and if all five notes of the melody are now
-/// held **and** the quest is at `active_cond`, advance to `active_cond + 1`.
-/// Always clears the melody afterward. Returns the success or retry html.
+/// The melody is cleared whether or not it was complete.
 fn finish_melody(
     ctx: &mut QuestCtx,
     last: &str,
@@ -125,12 +103,8 @@ impl QuestScript for Q00126TheNameOfEvil2 {
             .to_string(),
             _ => ctx.no_quest_html(),
         };
-        // Java broadcasts the flourish from each of the three Kaimu brothers
-        // the moment their `-2` page is served (three separate
-        // `npc.broadcastPacket(new MagicSkillUse(npc, player, 5089, 1, 1000, 0))`
-        // calls). Keyed on the **page** rather than the cond on purpose: each
-        // brother's page sits at a different cond here (2 / 5 / 8), so a
-        // cond-based check would silently miss two of the three.
+        // Keyed on the page, not the cond: each brother's page sits at a
+        // different cond.
         if matches!(
             html.as_str(),
             "32119-2.html" | "32120-2.html" | "32121-2.html"
@@ -144,7 +118,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
         if !ctx.has_qs() {
             return Some(ctx.no_quest_html());
         }
-        // Linear cond advances gated on the current cond.
         let advance: &[(&str, i32, i32)] = &[
             ("32115-1b.html", 1, 2),
             ("32119-3.html", 2, 3),
@@ -175,7 +148,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 name_of_evil::start_after(ctx, MIN_LEVEL, PREREQ)?;
                 Some(event.to_string())
             }
-            // The Kaimu flute cues (cosmetic).
             "32119-4a.html" | "32119-5b.html" => {
                 ctx.play_sound(SONG_1ST);
                 Some(event.to_string())
@@ -188,7 +160,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 ctx.play_sound(SONG_3RD);
                 Some(event.to_string())
             }
-            // Chuta hands over the Gazkh Fragment.
             "32121-5.html" => {
                 if ctx.is_cond(10) {
                     ctx.give_items(GAZKH_FRAGMENT, 1);
@@ -196,7 +167,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 }
                 Some(event.to_string())
             }
-            // Warrior's Grave: the flourish plays on the grave toward the player.
             "32122-2a.html" => {
                 ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000, 0);
                 Some(event.to_string())
@@ -205,7 +175,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 ctx.take_items(GAZKH_FRAGMENT, -1);
                 Some(event.to_string())
             }
-            // --- Melody 1 (cond 14): DO-MI-FA-SOL-FA2 ---
             "DO_One" => {
                 ctx.set_var("DO", "1");
                 Some("32122-4d.html".to_string())
@@ -236,7 +205,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 }
                 Some(event.to_string())
             }
-            // --- Melody 2 (cond 15): FA-SOL-TI-SOL2-FA2 ---
             "FA_Two" => {
                 ctx.set_var("FA", "1");
                 Some("32122-5a.html".to_string())
@@ -267,7 +235,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 }
                 Some(event.to_string())
             }
-            // --- Melody 3 (cond 16): SOL-FA-MI-FA2-MI2 ---
             "SOL_Three" => {
                 ctx.set_var("SOL", "1");
                 Some("32122-6a.html".to_string())
@@ -298,9 +265,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 }
                 Some(event.to_string())
             }
-            // The grave yields the Bone Powder, with the same flourish. Java's
-            // order is give → sound → flourish; kept, since the sound and the
-            // cast are both broadcast and a reader diffing the two will look.
             "32122-7.html" => {
                 if !ctx.is_cond(17) {
                     return None;
@@ -310,7 +274,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 ctx.cast_visual_at(ctx.npc, ctx.player, GRAVE_FLOURISH, 1, 1000, 0);
                 Some(event.to_string())
             }
-            // Shilen's Stone Statue reads the powder.
             "32109-3.html" => {
                 if ctx.is_cond(19) {
                     ctx.take_items(BONE_POWDER, -1);
@@ -318,7 +281,6 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 }
                 Some(event.to_string())
             }
-            // Mushika's reward.
             "32114-3.html" => {
                 if !ctx.is_cond(23) {
                     return None;
@@ -339,9 +301,8 @@ impl QuestScript for Q00126TheNameOfEvil2 {
     }
 }
 
-/// What Balu and Chuta say: they wait for their turn, which takes the three
-/// conds from `turn` on. `part` ends the names of the pages of its second and
-/// third step.
+/// A brother's turn takes the three conds from `turn` on; `part` ends the page
+/// names of its second and third step.
 fn brother_page(brother: i32, cond: i32, turn: i32, part: char) -> String {
     if (1..turn).contains(&cond) {
         return format!("{brother}-1.html");
@@ -374,7 +335,6 @@ fn grave_talk(ctx: &mut QuestCtx, cond: i32) -> String {
     match cond {
         1..=10 => "32122-1.html".to_string(),
         11 => {
-            // Talking here advances the quest and opens the melody sequence.
             ctx.set_cond(12, true);
             "32122-2.html".to_string()
         }

@@ -1,5 +1,3 @@
-//! Nornil's Garden, from the Boz Core to the death of Spicula Zero.
-
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
@@ -48,7 +46,6 @@ fn targetable(world: &World, npc: i32) -> bool {
         .is_some_and(|f| f.untargetable)
 }
 
-/// Into the garden with a mate at step 2 of Soulless One.
 pub(super) fn enter() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, mut rx) = ti_world(95);
     world.cfg.general.instance_finish_time_min = 5;
@@ -81,8 +78,6 @@ fn three_halls_and_spicula_zero() {
     let doors = |world: &World| DOORS.map(|d| door_open(world, id, d));
     assert_eq!(doors(&world), [false; 3]);
 
-    // The first generator: clones once it sees somebody, and again when they
-    // are gone, and only then can it be hit.
     let boz = living_of(&world, 19298..=19298)[0];
     assert!(!targetable(&world, boz), "F220");
     pass(&mut world, 30);
@@ -107,7 +102,6 @@ fn three_halls_and_spicula_zero() {
     pass(&mut world, 41);
     assert_eq!(clones(&world), 0, "no more of them");
 
-    // The second hall: each of four generators leaves a wave.
     let second: Vec<i32> = living_of(&world, 19305..=19305)
         .into_iter()
         .filter(|&o| pos_of(&world, o).unwrap().0 > -116_000)
@@ -128,7 +122,6 @@ fn three_halls_and_spicula_zero() {
     pass(&mut world, 16);
     assert_eq!(clones(&world), 9, "once");
 
-    // The third.
     slay_kinds(&mut world, 19403..=19403);
     pass(&mut world, 11);
     assert!(!doors(&world)[2]);
@@ -154,7 +147,6 @@ fn three_halls_and_spicula_zero() {
     assert!(world.instances.get(id).is_none());
 }
 
-/// The skill by the chance and by how hurt he is.
 #[test]
 fn spicula_zeros_skills() {
     let (mut world, _rx, _) = enter();

@@ -1,6 +1,3 @@
-//! The Seed of Hellfire's dailies (754–756), Sizrak's trade (782) and the
-//! second audience with Tauti (10705).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     MATE, PLAYER, complete, kill, kill_until, mate_on, new_day, npc_here, talk_page, ti_world,
@@ -22,7 +19,6 @@ const Q10383: &str = "Q10383_FergasonsOffer";
 const Q10384: &str = "Q10384_AnAudienceWithTauti";
 const Q10705: &str = "Q10705_BottleOfTautisSoul";
 
-/// Five of each, the assistant pays, and the next day it is there again.
 #[test]
 fn q754_assisting_the_rebel_forces() {
     let (mut world, mut rx) = ti_world(97);
@@ -53,7 +49,6 @@ fn q754_assisting_the_rebel_forces() {
     assert_eq!(quest_cond(&world, PLAYER, Q754), Some(1), "and counts anew");
 }
 
-/// Aku's minion takes fifty, and leaves what Sizrak's trade gave.
 #[test]
 fn q755_in_need_of_petras() {
     let (mut world, mut rx) = ti_world(97);
@@ -75,7 +70,6 @@ fn q755_in_need_of_petras() {
     assert!(talk_page(&mut world, &mut rx, aku, Q755).contains("sofa_aku_q0755_03.html"));
 }
 
-/// A Lesser Zahak's petra, one to each of the party, and Aku's Mark for it.
 #[test]
 fn q756_top_quality_petra() {
     let (mut world, mut rx) = ti_world(97);
@@ -124,7 +118,6 @@ fn q756_top_quality_petra() {
     assert_eq!(quest_cond(&world, PLAYER, Q756), Some(1));
 }
 
-/// Fifty at least, five hundred at most, for the party, again and again.
 #[test]
 fn q782_utilize_the_darkness() {
     let (mut world, mut rx) = ti_world(97);
@@ -147,7 +140,6 @@ fn q782_utilize_the_darkness() {
     assert!(talk_page(&mut world, &mut rx, sizrak, Q782).contains("sofa_sizraku_q0782_03.htm"));
 }
 
-/// A bottle for another audience, which pays a bottle and no adena.
 #[test]
 fn q10705_bottle_of_tautis_soul() {
     let (mut world, mut rx) = ti_world(97);

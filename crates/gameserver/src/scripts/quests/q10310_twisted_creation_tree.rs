@@ -1,8 +1,3 @@
-//! Twisted Creation Tree (10310) — port of
-//! `dist/game/data/scripts/quests/Q10310_TwistedCreationTree/`: Selina sends
-//! the player to Horpina, who wants ten each of five of the Garden of
-//! Genesis' creatures dead. F216.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -19,18 +14,15 @@ pub const QUEST_NAME: &str = "Q10310_TwistedCreationTree";
 
 const SELINA: i32 = 33032;
 const HORPINA: i32 = 33031;
-/// Garden Sentry, Scout, Commander, Outdoor Gardener and Destroyer.
 const CREATURES: [i32; 5] = [22947, 22948, 22949, 22950, 22951];
 const KILLS_NEEDED: i32 = 10;
 const MIN_LEVEL: i32 = 90;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33032-00.htm"),
     (Finished(SHADOW_AND_RUMORS), "33032-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SELINA, Created, "33032-01.htm"),
     (SELINA, At(1), "33032-05.html"),

@@ -1,22 +1,3 @@
-//! Monsters with something of their own to do — port of the small scripts of
-//! `dist/game/data/scripts/ai/areas/`: Dragon Valley and the Lair of
-//! Antharas, the Windy Hill, the Orc Barracks, the Enchanted Valley, the Isle
-//! of Prayer, the Gardens of Genesis and of Spirits, the Mithril Mines and the
-//! Bloody Swampland. With them the wisps of Anghel Waterfall and those who
-//! call out to whoever comes near.
-//!
-//! F255: the leopard dragons were told to attack without hating anybody, and
-//! stood still. A Fury Kiku came to every member of the party, wherever in
-//! the world that was. Namo, Rakun and the Mercenary Captain, once they had
-//! seen somebody, went on every three seconds for good. Masa took no notice of
-//! those first seen from afar. The traps of the Garden of Genesis were gone
-//! before their spell was cast.
-//!
-//! Round 20:
-//! the risen knights and the called dead go for the killing player, as Java's
-//! `killer` is, not for a summon; they, and the Fury Kikus, appear as ones
-//! summoned (`isSummonSpawn`).
-
 use crate::game_loop::combat::has_attack_stance;
 use crate::game_loop::npc::{death::despawn_npc_by_oid, minions};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -29,7 +10,6 @@ const TOP_CENTER: i32 = 2;
 const ERTHEIA: i32 = 6;
 const A_POWERFUL_MONSTER_HAS_COME: i32 = 1_802_608;
 
-// Dragon Valley
 const GRAVE_WARRIORS_AND_CAVE_SERVANTS: [i32; 4] = [23441, 23442, 23436, 23437];
 const THE_DEAD_ARE_CALLING: i32 = 1_802_533;
 const HATCHLING: i32 = 23434;
@@ -43,20 +23,17 @@ const VORTICES: [(i32, i32, i32); 4] = [
     (122_040, 115_493, -3648),
 ];
 
-// The Lair of Antharas
 const KNORIKS: i32 = 22857;
 const DRAGON_KNIGHT: i32 = 22844;
 const DRAGON_KNIGHT_2: i32 = 22845;
 const ELITE_DRAGON_KNIGHT: i32 = 22846;
 const DRAGON_GUARD: i32 = 22852;
 const DRAGON_MAGE: i32 = 22853;
-/// A Lair guard's or mage's spawn heading (`getSpawn().getHeading()`).
 const SPAWN_HEADING: &str = "spawnHeading";
 const WHOS_THERE: i32 = 1_811_137;
 const SHALL_NOT_LEAVE_ALIVE: i32 = 1_911_116;
 const IF_YOU_WISH_TO_SEE_HELL: i32 = 1_911_118;
 
-// The Windy Hill and the Orc Barracks
 const WIND_VORTEX: i32 = 23417;
 const GIANT_WINDIMA: i32 = 23419;
 const IMMENSE_WINDIMA: i32 = 23420;
@@ -76,15 +53,12 @@ const BARRACKS: [i32; 9] = [
     23418,
 ];
 
-// The Enchanted Valley and the Garden of Spirits
 const FLOWER_BUD: i32 = 19600;
 const FLOWERS: [i32; 4] = [23582, 23583, 23584, 23585];
 const FURY_KIKU: i32 = 23545;
 const FURY_SYLPHS: [i32; 2] = [23544, 23553];
 
-// The Isle of Prayer
 const EVAS_GIFT_BOX: i32 = 32342;
-/// What the Kiss of Eva (1073) is.
 const KISS_OF_EVA: &str = "MAX_BREATH_UP";
 const RED_CORAL: i32 = 9692;
 const CRYSTAL_FRAGMENT: i32 = 9693;
@@ -111,7 +85,6 @@ const SHARDS: [(i32, i32, i32); 15] = [
     (22271, BLUE_SHARD, 1008),
 ];
 
-// The Garden of Genesis, the Mithril Mines, the Bloody Swampland
 const GARDEN_WATCHMAN: i32 = 22952;
 const GENESIS_TRAPS: [i32; 2] = [18985, 18986];
 const TRAP_SETUP: (i32, i32) = (14418, 1);
@@ -124,13 +97,11 @@ const GRAVE_ROBBERS: [i32; 2] = [22678, 22679];
 const CORPSE_COLLECTOR: i32 = 23171;
 const COLLECTORS_SPELL: (i32, i32) = (14635, 1);
 
-// Anghel Waterfall
 const WISP: i32 = 32915;
 const LARGE_WISP: i32 = 32916;
 const WISP_HEAL: (i32, i32) = (14064, 1);
 const LARGE_WISP_HEAL: (i32, i32) = (14065, 1);
 
-// Who calls out to those who come near
 const MERCENARY_CAPTAIN: i32 = 33970;
 const RAKUN: i32 = 33972;
 const NAMO: i32 = 33973;
@@ -143,13 +114,10 @@ const YOU_MAY_FALL_INTO_DANGER: i32 = 1_802_418;
 
 const DONE: &str = "done";
 
-/// A timer that finds its way without the NPC, which is gone by then; the NPC
-/// only tells it from the others'.
 fn at(event: &str, (x, y, z): (i32, i32, i32), npc: i32) -> String {
     format!("{event} {x} {y} {z} {npc}")
 }
 
-/// One of another kind for an Ertheia: the first for fighters.
 fn ambush_ertheia(ctx: &mut QuestCtx, (fighter, mage): (i32, i32), stays_ms: u64) {
     let Some((x, y, z, heading)) = ctx.npc_location(ctx.npc) else {
         return;
@@ -167,8 +135,6 @@ fn nearest_vortex(ctx: &QuestCtx) -> Option<((i32, i32, i32), f64)> {
         .min_by(|a, b| a.1.total_cmp(&b.1))
 }
 
-/// `addSpawn(…, isSummonSpawn = true)`: those near see `npc` appear as one
-/// summoned.
 pub(crate) fn appears_summoned(ctx: &mut QuestCtx, npc: i32) {
     if let Some(n) = ctx
         .world
@@ -180,9 +146,8 @@ pub(crate) fn appears_summoned(ctx: &mut QuestCtx, npc: i32) {
     ctx.npc_broadcast_info(npc);
 }
 
-/// A knight falls, a stronger one stands up in their place and goes for the
-/// player whose side killed it (Java's `killer`, the owner when a summon
-/// struck).
+/// The new knight goes for the player whose side killed it: the owner when a
+/// summon struck.
 fn rises_again(ctx: &mut QuestCtx, as_npc: i32, line: i32) {
     let Some((x, y, z, heading)) = ctx.npc_location(ctx.npc) else {
         return;
@@ -277,7 +242,6 @@ impl QuestScript for AreaMonsters {
         let npc = ctx.npc;
         match ctx.npc_id {
             DRAGON_GUARD | DRAGON_MAGE => {
-                // `getSpawn().getHeading()`, kept for the home check.
                 let heading = ctx.npc_heading(npc);
                 ctx.set_npc_var_int(SPAWN_HEADING, heading);
                 ctx.add_repeating_timer("CHECK_HOME", 10_000, npc, 0);
@@ -397,8 +361,7 @@ impl QuestScript for AreaMonsters {
     }
 
     fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
-        // `Wisp.onCreatureSee`: `creature.isPlayer() || creature.isFakePlayer()`;
-        // the others see players only.
+        // The wisps react to fake players as well; the others see players only.
         let seen = if ctx.player != 0 {
             ctx.player
         } else if matches!(ctx.npc_id, WISP | LARGE_WISP)
@@ -500,10 +463,8 @@ impl QuestScript for AreaMonsters {
                     return;
                 }
                 if away > 10.0 {
-                    // `npc.asAttackable().returnHome()`: no change of gait.
                     ctx.npc_return_home(npc);
                 } else if heading != spawn_heading {
-                    // `setHeading(spawn heading)` + `ValidateLocation`.
                     ctx.npc_set_heading(npc, spawn_heading);
                     let pkt =
                         network::server_packets::validate_location(npc, x, y, z, spawn_heading);

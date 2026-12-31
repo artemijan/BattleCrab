@@ -1,27 +1,11 @@
-/**
- * The arithmetic behind the hand-rolled SVG charts (`components/LineChart`).
- *
- * Kept free of React and the DOM so it is unit-testable, and because this is
- * where chart bugs actually live: an axis that never reaches its data, a line
- * drawn straight across an outage, a rate computed over the wrong interval.
- * See docs/MONITORING.md §5 for the series shapes this consumes.
- */
-
-/** Linear map from `[d0, d1]` to `[r0, r1]`. A zero-width domain maps to the
- *  range's midpoint rather than dividing by zero. */
+/** A zero-width domain maps to the range's midpoint. */
 export function scale(d0: number, d1: number, r0: number, r1: number): (v: number) => number {
   const span = d1 - d0;
   if (span === 0) return () => (r0 + r1) / 2;
   return (v) => r0 + ((v - d0) / span) * (r1 - r0);
 }
 
-/**
- * "Nice" tick values covering `[0, max]`, for a value axis: steps of 1, 2 or 5
- * times a power of ten, the last tick at or above `max`, so the line never
- * leaves the plot. Value axes always start at 0 — every series charted here is
- * a rate, a count or a size, and a baseline that floats with the data turns a
- * 2% wobble into what looks like a cliff.
- */
+/** From 0; the last tick is at or above `max`. */
 export function niceTicks(max: number, target = 4): number[] {
   if (!(max > 0) || !Number.isFinite(max)) return [0, 1];
   const rough = max / target;
@@ -33,11 +17,6 @@ export function niceTicks(max: number, target = 4): number[] {
   return ticks;
 }
 
-/**
- * Time ticks: epoch-ms values at a round step (minutes, hours, days) that puts
- * roughly `target` ticks across `[from, to]`. Aligned to local midnight for
- * day steps so a week reads as days.
- */
 export function timeTicks(from: number, to: number, target = 5): number[] {
   const MIN = 60_000;
   const HOUR = 60 * MIN;
@@ -46,7 +25,7 @@ export function timeTicks(from: number, to: number, target = 5): number[] {
   if (!(span > 0)) return [];
   const step =
     steps.find((s) => span / s <= target) ?? 24 * HOUR * Math.ceil(span / (24 * HOUR) / target);
-  // Align to the local clock, so ticks land on :00/:15 and on midnight.
+  // Aligned to the local clock, not UTC.
   const offset = new Date(from).getTimezoneOffset() * MIN;
   let t = Math.ceil((from - offset) / step) * step + offset;
   const out: number[] = [];
@@ -54,12 +33,7 @@ export function timeTicks(from: number, to: number, target = 5): number[] {
   return out;
 }
 
-/**
- * SVG path data for one series, broken into separate runs wherever the data
- * is missing: a `null` value, or a jump in `ts` larger than `maxGapMs`. A
- * stopped server must show as a hole, not as a straight line from its last
- * sample to its first after restart.
- */
+/** The line breaks at a `null` value or a `ts` jump over `maxGapMs`. */
 export function linePath(
   ts: number[],
   values: Array<number | null>,
@@ -77,8 +51,7 @@ export function linePath(
       continue;
     }
     const join = prevTs !== null && t - prevTs <= maxGapMs;
-    // A new run opens with a zero-length segment: with round line caps it
-    // renders as a dot, so a lone sample between two gaps is still visible.
+    // A zero-length segment draws as a dot, so a lone sample stays visible.
     d += join
       ? `L${x(t).toFixed(1)},${y(v).toFixed(1)}`
       : `M${x(t).toFixed(1)},${y(v).toFixed(1)}l0,0`;
@@ -87,11 +60,7 @@ export function linePath(
   return d;
 }
 
-/**
- * Per-second rate of a summed delta series: each bucket's sum over the real
- * time it covered. `intervalMs` is the bucket's summed sample intervals, which
- * is what keeps a bucket with a missing sample from reading as a dip.
- */
+/** `intervalMs` is the time actually sampled, so a missing sample is no dip. */
 export function perSecond(
   values: Array<number | null>,
   intervalMs: number[],
@@ -102,7 +71,7 @@ export function perSecond(
   });
 }
 
-/** CPU use as a percentage of one core: CPU-µs over wall-µs. */
+/** Percent of one core. */
 export function cpuPercent(
   cpuMicros: Array<number | null>,
   intervalMs: number[],
@@ -125,7 +94,6 @@ export function ratio(
   });
 }
 
-/** The largest finite value across series, for the y-axis. */
 export function seriesMax(series: Array<Array<number | null>>): number {
   let max = 0;
   for (const s of series)
@@ -133,7 +101,7 @@ export function seriesMax(series: Array<Array<number | null>>): number {
   return max;
 }
 
-/** Index of the bucket nearest `t` (by timestamp), or -1 for no data. */
+/** -1 when there is no data. */
 export function nearestIndex(ts: number[], t: number): number {
   if (ts.length === 0) return -1;
   let lo = 0;
@@ -147,8 +115,6 @@ export function nearestIndex(ts: number[], t: number): number {
   return lo;
 }
 
-/* ------------------------------- Formatting ------------------------------- */
-
 const UNITS = ["B", "KB", "MB", "GB", "TB"];
 
 export function formatBytes(v: number): string {
@@ -161,7 +127,6 @@ export function formatBytes(v: number): string {
   return `${trim(n)} ${UNITS[i]}`;
 }
 
-/** 1234 → "1.23k", 0.5 → "0.5". Short enough for an axis label. */
 export function formatCount(v: number): string {
   const abs = Math.abs(v);
   if (abs >= 1e9) return `${trim(v / 1e9)}G`;
@@ -185,7 +150,6 @@ export function formatDuration(seconds: number): string {
   return `${m}m`;
 }
 
-/** Axis label for a time tick: clock time within a day, date beyond. */
 export function formatTimeTick(t: number, spanMs: number): string {
   const date = new Date(t);
   if (spanMs > 36 * 3_600_000) {

@@ -1,9 +1,3 @@
-//! Facing Sadness (10812) — port of
-//! `dist/game/data/scripts/quests/Q10812_FacingSadness/`: eight thousand
-//! proofs from the monsters of Hellbound and the Raider's Crossroads, for
-//! Elikia's certificate, once, from 99 while Lionel's first test is on. F176
-//! on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Begun, Holds, MinLevel},
@@ -29,19 +23,15 @@ const PROOF_OF_DISPOSAL_NEEDED: i64 = 8000;
 
 const MAIN: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31620-09.htm"),
     (Begun(MAIN), "31620-06.htm"),
     (Holds(LIONEL_HUNTERS_LIST_PART_1.0, 1), "noItem.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31620-02.htm", Show),
     ("31620-03.htm", Show),
-    // Java's case: the page, and a start, while the hunter's list is held
-    // (J, fixed: a re-press starts nothing again).
     ("31620-04.html", AcceptHolding(LIONEL_HUNTERS_LIST_PART_1.0)),
     (
         "31620-08.html",
@@ -102,8 +92,6 @@ impl QuestScript for Q10812FacingSadness {
         if let Some(page) = talk::offer_or_completed(ctx, "31620-01.htm") {
             return Some(page);
         }
-        // Java shows Elikia's page at cond 2 only with every proof in the
-        // bag, the no-quest page otherwise.
         let all_proofs = ctx.quest_items_count(PROOF_OF_DISPOSAL) >= PROOF_OF_DISPOSAL_NEEDED;
         match ctx.cond() {
             1 => Some("31620-05.html".to_string()),

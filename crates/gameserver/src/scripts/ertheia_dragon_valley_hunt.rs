@@ -1,10 +1,3 @@
-//! The logic of Namo's two Dragon Valley hunts for Ertheia, Strange Things
-//! Afoot in the Valley (10799) and Reconnaissance at Dragon Valley (10800):
-//! 200 kills in one half of the valley, for 30 of a stone of the player's
-//! choice.
-//!
-//! Each quest is a `const` of [`ErtheiaDragonValleyHunt`] in its own file.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, TalkPage,
     When::{At, Completed, Created, Started},
@@ -13,12 +6,10 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 
 const NAMO: i32 = 33973;
-/// The stones `33973-07.html` offers.
 const STONES: [i32; 6] = [9546, 9547, 9548, 9549, 9550, 9551];
 const ERTHEIA: i32 = 6;
 const KILLS: i32 = 200;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33973-01.htm"),
     (ANY, At(1), "33973-05.html"),
@@ -26,27 +17,22 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// What differs between the northern hunt and the southern one.
 pub(super) struct ErtheiaDragonValleyHunt {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The monsters of this half of the valley.
     pub monsters: &'static [i32],
     pub min_level: i32,
     pub max_level: i32,
-    /// The page for the other races.
     pub no_ertheia_page: &'static str,
-    /// The page for a player outside the levels.
     pub no_level_page: &'static str,
-    /// The quest that must be completed first, and the page for a player
-    /// who has not; checked after race and level.
+    /// The quest to finish first and the page shown without it; checked after
+    /// race and level.
     pub previous: Option<(&'static str, &'static str)>,
-    /// The quest variable that counts the kills.
     pub count_var: &'static str,
-    /// The `NpcString` of the kill counter in the quest log.
+    /// `NpcString` id of the kill counter in the quest log.
     pub subjugation: i32,
-    /// The SP of the reward; the experience is the same.
+    /// The SP of the reward; the experience is the same number.
     pub sp: i64,
 }
 
@@ -83,8 +69,6 @@ impl QuestScript for ErtheiaDragonValleyHunt {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // 10800's Java answers an event without a quest state with the
-        // no-quest page; 10799's with nothing.
         let is_10800 = self.id == 10800;
         if !ctx.has_qs() {
             return is_10800.then(|| ctx.no_quest_html());
@@ -92,17 +76,12 @@ impl QuestScript for ErtheiaDragonValleyHunt {
         match event {
             "33973-02.htm" | "33973-03.htm" | "33973-07.html" => {}
             "33973-04.htm" => {
-                // 10800's Java `startQuest` does nothing past CREATED and the
-                // page still shows; a failed offer is refused (J, fixed: Java
-                // starts).
                 if !ctx.is_created() {
                     return is_10800.then(|| event.to_string());
                 }
                 if self.start_condition_html(ctx).is_some() {
                     return None;
                 }
-                // 10799's Java case starts the quest and returns null, so no
-                // page shows (F204, J, fixed: the page is shown, as 10800's).
                 ctx.start_quest();
             }
             _ => {

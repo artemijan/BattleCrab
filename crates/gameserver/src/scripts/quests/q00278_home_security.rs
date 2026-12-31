@@ -1,11 +1,3 @@
-//! Home Security (278) — port of
-//! `dist/game/data/scripts/quests/Q00278_HomeSecurity/`: Tunatun's
-//! repeatable from 82: 300 Sel Mahum Manes from the Beast Farm's raiders
-//! for enchant scrolls or Water Crystals. F176: the start button checked
-//! nothing; the port checks level and state. F206: the reward button paid
-//! at any step; the port pays for the 300 manes. Round 9: the buttons are
-//! answered only at Tunatun.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00278_HomeSecurity";
@@ -17,7 +9,7 @@ const BEAST_DEVOURER: i32 = 18907;
 const SEL_MAHUM_MANE: i32 = 15531;
 const MANE_COUNT: i64 = 300;
 const MIN_LEVEL: i32 = 82;
-/// The reward by a roll of 100: the roll it stays under, item, count.
+/// (roll of 100 it stays under, item, count).
 const REWARDS: [(i32, i32, i64); 13] = [
     (10, 960, 1),
     (19, 960, 2),
@@ -68,8 +60,6 @@ impl QuestScript for Q00278HomeSecurity {
             "31537-02.htm" if !old_enough => return Some("31537-03.html".to_string()),
             "31537-02.htm" => {}
             "31537-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if !old_enough {
                         return None;

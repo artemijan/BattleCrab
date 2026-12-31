@@ -1,31 +1,3 @@
-//! Krateis' Cube: the port of `managers/games/KrateisCubeManager`,
-//! `KrateiArena`, the Entrance Manager (32503), the Match Managers
-//! (32504–32506) and `ai/areas/FantasyIsle/KrateisCube`.
-//!
-//! Twice an hour, at :00 and :30, everyone for themselves in one of three
-//! cubes by level. Registration closes three minutes before. The registered
-//! who stand by the Entrance Manager go to the waiting room, and ten seconds
-//! later into the cube for twenty minutes: three points for a player, one for
-//! a monster, and the fallen come back to the waiting room after ten seconds.
-//! The doors change every 25 seconds and the watchmen every 30. At the end
-//! Fantasy Isle Coins, XP and SP by rank, from ten points on.
-//!
-//! F263, fixed here:
-//! - nobody was let go at the end: whoever had fought once could register for
-//!   no event at all until they logged in again, and the fallen were sent off
-//!   dead;
-//! - who registered during a match was put into that match, and lost their
-//!   registration when it ended;
-//! - who stood by the manager when too few had come stayed on the list but
-//!   never counted again;
-//! - the limit of 25 was never looked at;
-//! - the doors went on turning for ever after the first match;
-//! - logging out left the player on the list;
-//! - a respawn begun in the last seconds of a match pulled the player back
-//!   into the waiting room after it;
-//! - a pet or servitor never got the buffs, or lost them;
-//! - the manager always spoke of 27 or 57 minutes, however many were left.
-
 use super::arena::{self, send_page};
 use crate::game_loop::combat::death;
 use crate::game_loop::helpers;
@@ -41,7 +13,6 @@ use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self, SmParam, sm_ids};
 
 const ENTRANCE_MANAGER: i32 = 32503;
-/// Kratei's Watchman, the two kinds.
 const WATCHERS: [i32; 2] = [18601, 18602];
 const OUTSIDE: (i32, i32, i32) = (-70381, -70937, -1428);
 const FANTASY_ISLE: (i32, i32, i32) = (-59193, -56893, -2034);
@@ -62,7 +33,6 @@ fn state(world: &mut World, i: usize) -> &mut KrateisArenaState {
     &mut world.events.krateis.arenas[i]
 }
 
-/// The arena whose running match holds the player.
 pub(crate) fn match_of(world: &World, player: i32) -> Option<usize> {
     world
         .events
@@ -72,7 +42,6 @@ pub(crate) fn match_of(world: &World, player: i32) -> Option<usize> {
         .position(|a| a.players.iter().any(|&(oid, _)| oid == player))
 }
 
-/// The arena the player is registered for or fights in (`getKrateiArena`).
 fn arena_of(world: &World, player: i32) -> Option<usize> {
     match_of(world, player).or_else(|| {
         world
@@ -84,8 +53,6 @@ fn arena_of(world: &World, player: i32) -> Option<usize> {
     })
 }
 
-/// `_manager.broadcastPacket(new CreatureSay(_manager, NPC_SHOUT, …))`,
-/// with the one `addStringParameter` where Java adds it.
 fn shout(world: &World, npc_string: i32, param: Option<i64>) {
     let Some(manager) = find_spawned(world, ENTRANCE_MANAGER) else {
         return;
@@ -101,9 +68,6 @@ fn shout(world: &World, npc_string: i32, param: Option<i64>) {
     );
 }
 
-// --- the clock ---------------------------------------------------------------
-
-/// `KrateisCubeManager.load`
 pub(crate) fn start(world: &mut World) {
     let count = world.data.arena_events.krateis.len();
     if count == 0 {
@@ -132,11 +96,9 @@ pub(crate) fn until_close(now: i64) -> i64 {
         .unwrap_or(1_800_000)
 }
 
-/// `recalcEventTime`
 fn open_registration(world: &mut World) {
     world.events.krateis.registering = true;
     world.events.krateis.clock += 1;
-    // The window the client is shown: tests pin it via `forced_now_millis`.
     let left = until_close(world.now_millis());
     shout(
         world,
@@ -152,7 +114,6 @@ fn open_registration(world: &mut World) {
     schedule(world, left, KrateisClock::Close);
 }
 
-/// `ScheduledTask::KrateisClock`
 pub(crate) fn on_clock(world: &mut World, seq: u32, what: KrateisClock) {
     if seq != world.events.krateis.clock {
         return;
@@ -166,14 +127,12 @@ pub(crate) fn on_clock(world: &mut World, seq: u32, what: KrateisClock) {
             };
             shout(world, line, None);
         }
-        // `closeRegistration`
         KrateisClock::Close => {
             world.events.krateis.registering = false;
             shout(world, THE_MATCH_WILL_BEGIN_IN_S1_MINUTES, Some(3));
             schedule(world, 180_000, KrateisClock::Prepare);
         }
         KrateisClock::Prepare => prepare(world),
-        // `startEvent`
         KrateisClock::Start => {
             for i in 0..world.events.krateis.arenas.len() {
                 let a = &world.events.krateis.arenas[i];
@@ -187,7 +146,6 @@ pub(crate) fn on_clock(world: &mut World, seq: u32, what: KrateisClock) {
     }
 }
 
-/// `prepareEvent`: who is near the manager goes to the waiting room.
 fn prepare(world: &mut World) {
     let mut any = false;
     for i in 0..world.events.krateis.arenas.len() {
@@ -235,8 +193,6 @@ fn is_at_manager(world: &World, player: i32) -> bool {
     })
 }
 
-// --- the match ---------------------------------------------------------------
-
 fn step_in(world: &mut World, i: usize, delay_ms: u64, step: KrateisStep) {
     let game = world.events.krateis.arenas[i].game;
     world.scheduler.schedule(
@@ -267,7 +223,6 @@ fn to_waiting_room(world: &mut World, i: usize, player: i32) {
     }
 }
 
-/// Into the cube, whole and with the arena's buffs (`addEffects`).
 fn to_battle(world: &mut World, i: usize, player: i32) {
     if let Some((x, y, z)) = one_of(world, &template(world, i).battle) {
         death::teleport_player_scattered(world, player, x, y, z);
@@ -283,7 +238,6 @@ fn to_battle(world: &mut World, i: usize, player: i32) {
     crate::game_loop::character::player_info::broadcast_user_info(world, player);
 }
 
-/// The scoreboard, best first.
 fn record(world: &World, i: usize, kind: i32) -> Vec<u8> {
     let mut rows: Vec<(String, i32)> = world.events.krateis.arenas[i]
         .players
@@ -295,7 +249,6 @@ fn record(world: &World, i: usize, kind: i32) -> Vec<u8> {
     server_packets::ex_pvp_match_cc_record(kind, &rows)
 }
 
-/// `KrateiArena.startEvent`
 fn start_match(world: &mut World, i: usize) {
     let a = state(world, i);
     a.active = true;
@@ -303,24 +256,18 @@ fn start_match(world: &mut World, i: usize) {
     a.watcher_flip = false;
     turn_doors(world, i);
     turn_watchers(world, i);
-    // J, fixed: Java's `teleportAllPlayers` sends the board as UPDATE and
-    // `checkRewardPlayers` as INITIALIZE; the port opens with INITIALIZE and
-    // closes with FINISH, as the packet's states mean (and TvT does).
     let board = record(world, i, server_packets::PVP_MATCH_INITIALIZE);
     for player in players(world, i) {
-        // Fallen in the waiting room's last second, or logged in dead.
         arena::raise(world, player);
         to_battle(world, i, player);
         helpers::send_to_player(world, player, server_packets::ex_pvp_match_cc_my_record(0));
         helpers::send_to_player(world, player, board.clone());
     }
-    // `schedule(this::timeLeftInfo, time - 11000)`: "10" at 1189 s, "1" at
-    // 1198 s, the end at 1200 s. The port counted down a second late.
+    // The "10" is shown 11 s before the end, so that "1" falls 2 s before it.
     step_in(world, i, MATCH_MS - 11_000, KrateisStep::EndsIn(10));
     step_in(world, i, MATCH_MS, KrateisStep::End);
 }
 
-/// `changeDoorStatus(true)`: one half of the doors opens, the other closes.
 fn turn_doors(world: &mut World, i: usize) {
     let a = state(world, i);
     let first = a.doors_flip;
@@ -342,7 +289,6 @@ fn set_doors(world: &mut World, doors: &[i32], open: bool) {
     }
 }
 
-/// `changeWatchers`: all of them change kind.
 fn turn_watchers(world: &mut World, i: usize) {
     remove_watchers(world, i);
     let a = state(world, i);
@@ -371,7 +317,6 @@ fn remove_watchers(world: &mut World, i: usize) {
     }
 }
 
-/// `ScheduledTask::KrateisMatch`
 pub(crate) fn on_step(world: &mut World, i: usize, game: u32, step: KrateisStep) {
     if world
         .events
@@ -408,7 +353,6 @@ fn count_down(world: &World, i: usize, message: i16, left: i32) {
     }
 }
 
-/// `Player.doDie`: the killer scores, the fallen waits to get up.
 pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
     let Some(i) = match_of(world, player) else {
         return;
@@ -421,7 +365,6 @@ pub(crate) fn on_player_death(world: &mut World, player: i32, killer: i32) {
     }
 }
 
-/// `RespawnTask`
 fn respawn(world: &mut World, i: usize, player: i32, left: i32) {
     if match_of(world, player) != Some(i) || !helpers::is_dead(world, player) {
         return;
@@ -434,22 +377,19 @@ fn respawn(world: &mut World, i: usize, player: i32, left: i32) {
             &[SmParam::Int(left)],
         );
         let left = left - 1;
-        // `RespawnTask.run`: the run that says "1" also raises the fallen
-        // (`_time > 0` reschedules, `else` respawns); the port waited one
-        // more second.
+        // The run that says "1" also raises the fallen.
         if left > 0 {
             step_in(world, i, 1000, KrateisStep::Respawn { player, left });
             return;
         }
     }
     arena::strip(world, player);
-    // `respawnEffects`: `doRevive(100.)`, the config respawn shares (65 % HP
-    // on the stock config) and all the XP back; not a full heal.
+    // Not a full heal: a revive gives the configured HP shares and all the XP
+    // back.
     death::do_revive_power(world, player, 100.0);
     to_waiting_room(world, i, player);
 }
 
-/// The script's `onKill`: a monster of the cube fell to the player.
 pub(crate) fn on_monster_kill(world: &mut World, player: i32) {
     if let Some(i) = match_of(world, player) {
         let points = template(world, i).point_per_mob;
@@ -481,7 +421,6 @@ fn add_points(world: &mut World, i: usize, player: i32, points: i32) {
     }
 }
 
-/// `KrateiArena.endEvent`
 fn end_match(world: &mut World, i: usize) {
     let board = record(world, i, server_packets::PVP_MATCH_FINISH);
     remove_watchers(world, i);
@@ -501,8 +440,6 @@ fn end_match(world: &mut World, i: usize) {
     for &(player, _) in &ranking {
         arena::set_registered(world, player, false);
         arena::strip(world, player);
-        // `endEvent` heals nobody; only the dead are raised (F263), so the
-        // living leave as they are.
         if helpers::is_dead(world, player) {
             arena::raise(world, player);
         }
@@ -514,7 +451,6 @@ fn end_match(world: &mut World, i: usize) {
     reward(world, i, &ranking);
 }
 
-/// `checkRewardPlayers`
 fn reward(world: &mut World, i: usize, ranking: &[(i32, i32)]) {
     let t = template(world, i).clone();
     let mut share = 0.05;
@@ -542,7 +478,6 @@ fn reward(world: &mut World, i: usize, ranking: &[(i32, i32)]) {
     }
 }
 
-/// `KrateiArena.removePlayer`
 pub(crate) fn leave(world: &mut World, player: i32) -> bool {
     let Some(i) = arena_of(world, player) else {
         return false;
@@ -554,7 +489,6 @@ pub(crate) fn leave(world: &mut World, player: i32) -> bool {
     true
 }
 
-/// Out of a match by the door or by an escape scroll.
 pub(crate) fn walk_out(world: &mut World, player: i32) {
     let fought = match_of(world, player).is_some();
     if leave(world, player) && fought {
@@ -572,9 +506,6 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
     }
 }
 
-// --- the managers ------------------------------------------------------------
-
-/// `getHtmlPath` of both managers.
 pub(crate) fn page(npc_id: i32, value: i32) -> String {
     match value {
         0 => format!("krateisCube/{npc_id}.htm"),
@@ -582,7 +513,6 @@ pub(crate) fn page(npc_id: i32, value: i32) -> String {
     }
 }
 
-/// `KrateisCubeManager.onBypassFeedback`. `false`: not one of its commands.
 pub(crate) fn entrance_bypass(
     world: &mut World,
     client_id: u32,
@@ -622,11 +552,9 @@ pub(crate) fn entrance_bypass(
     true
 }
 
-/// `Register N`: the page to show, unless a message already said no.
 fn register(world: &mut World, player: i32, id: i32) -> Option<i32> {
     let refuse = |message: i16| helpers::send_sm_bare_to_player(world, player, message);
-    // `(getInventoryLimit() * 0.8) <= getInventory().getSize()`: every item,
-    // quest items too, and refused at 80 % exactly (not `isInventoryUnder80`).
+    // Every item counts, quest items too, and exactly 80 % is refused.
     let (size, limit) = crate::game_loop::olympiad::matches::inventory_fill(world, player);
     if f64::from(limit) * 0.8 <= size.to_f64() {
         refuse(sm_ids::YOU_CAN_PROCEED_ONLY_WHEN_THE_INVENTORY_WEIGHT_IS_BELOW_80_PERCENT_AND_THE_QUANTITY_IS_BELOW_90_PERCENT);
@@ -670,7 +598,6 @@ fn register(world: &mut World, player: i32, id: i32) -> Option<i32> {
     Some(3)
 }
 
-/// `KrateisMatchManager.onBypassFeedback`. `false`: not one of its commands.
 pub(crate) fn match_bypass(
     world: &mut World,
     client_id: u32,

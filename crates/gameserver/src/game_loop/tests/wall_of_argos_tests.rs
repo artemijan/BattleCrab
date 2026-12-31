@@ -1,8 +1,3 @@
-//! Levels 70–75 at the Wall of Argos: Kekropus's letters (10414 fighters,
-//! 10415 mages), the Eye of Argos and Daimon (10416, 10417), and the Ertheia
-//! line (10795–10797); and the Goddard-side dailies and repeatables (476,
-//! 485, 621, 763).
-
 use super::quest_kills_tests::{generous_champions, kill_as_champion};
 use super::*;
 use crate::game_loop::testutils::story::{
@@ -29,7 +24,6 @@ fn sp(world: &World) -> i64 {
     world.player(PLAYER).sp
 }
 
-/// Kekropus's letter for one class and not the other, from Andrei to Janitt.
 fn kekropus_letter(world: &mut World, class: i32, (id, quest): (i32, &str), other: (i32, &str)) {
     set_level_race_class(world, PLAYER, 70, 0, class);
     assert_letter_is_for_the_class(world, (id, quest), other);
@@ -48,7 +42,6 @@ fn q10415_kekropus_letter_with_wisdom_is_for_mages() {
     kekropus_letter(&mut world, 94, (10415, Q10415), (10414, Q10414));
 }
 
-/// 10414 → 10416 → 10417. F195: a level 70 player is paid 10417's exp.
 #[test]
 fn q10414_to_q10417_the_eye_of_argos() {
     let (mut world, _rx) = ti_world(70);
@@ -88,7 +81,6 @@ fn q10414_to_q10417_the_eye_of_argos() {
     assert!(sp(&world) > before, "F195: level 70 is paid");
 }
 
-/// 10795 → 10796 → 10797: Daimon counts only after the hundred beasts.
 #[test]
 fn q10795_to_q10797_the_ertheia_at_the_wall_of_argos() {
     let (mut world, _rx) = ti_world(70);
@@ -139,8 +131,6 @@ const Q621: &str = "Q00621_EggDelivery";
 const Q763: &str = "Q00763_ADauntingTask";
 const ADVENTURER: i32 = 32327;
 
-/// 476: forty-five of each beast, Andrei pays, and he has no more work
-/// today.
 #[test]
 fn q476_plain_mission() {
     let (mut world, mut rx) = ti_world(65);
@@ -162,7 +152,6 @@ fn q476_plain_mission() {
     assert!(any_html(&mut rx).contains("three times a day"));
 }
 
-/// 485: forty samples, then Walderal pays.
 #[test]
 fn q485_hot_spring_water() {
     let (mut world, _rx) = ti_world(70);
@@ -179,9 +168,6 @@ fn q485_hot_spring_water() {
     assert_eq!(item_count(&world, PLAYER, 19497), 0);
 }
 
-/// Round 6: Java's 485 (and 488, 489, and eleven other scripts) calls the
-/// `giveItemRandomly` overload that passes no NPC, so a champion's kill
-/// brings one sample, not the champion's multiple.
 #[test]
 fn q485_drop_takes_no_champion_bonus() {
     let (mut world, _rx) = ti_world(70);
@@ -195,7 +181,6 @@ fn q485_drop_takes_no_champion_bonus() {
     assert_eq!(item_count(&world, PLAYER, 19497), 1);
 }
 
-/// 621: five eggs out, five prices back, and Valentine's reward.
 #[test]
 fn q621_egg_delivery() {
     let (mut world, _rx) = ti_world(67);
@@ -224,8 +209,6 @@ fn q621_egg_delivery() {
     );
 }
 
-/// 763, F196: Janitt's button works only at Janitt and only before the
-/// hunt, and Andrei's reminder page exists.
 #[test]
 fn q763_a_daunting_task() {
     let (mut world, mut rx) = ti_world(70);

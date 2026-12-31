@@ -1,9 +1,3 @@
-//! Gift For You (10554) — port of
-//! `dist/game/data/scripts/quests/Q10554_GiftForYou/`: `McCoy`'s list of
-//! supplies taken round the Balthus Knights' camp, for the box of a knight,
-//! once after "What Matters More Than Ability". F176 on the start button.
-//! F237: the camp's buttons worked at any step, and the last one paid.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::Finished,
@@ -29,13 +23,11 @@ const OPEN_YOUR_INVENTORY_AND_DOUBLE_CLICK_THE_BALTHUS_KNIGHT_SUPPLY_BOX_NTO_CHE
 const OPEN_YOUR_INVENTORY_AND_DOUBLE_CLICK_THE_BALTHUS_KNIGHT_SUPPLY_BOX_NTO_CHECK_THE_SOULSHOTS:
     i32 = 1_717_899;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(
     Finished("Q10553_WhatMattersMoreThanAbility"),
     "mccoy_q10554_02.htm",
 )];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (MCCOY, Created, "mccoy_q10554_01.htm"),
     (MCCOY, Started, "mccoy_q10554_06.htm"),
@@ -93,8 +85,6 @@ impl QuestScript for Q10554GiftForYou {
         }
         match event {
             "quest_accept" => {
-                // J, fixed: Java's re-press gives another supply list; the
-                // screen message replays, as in Java.
                 if ctx.accept_quest()? {
                     ctx.give_items(BK_SUPPLY_ITEM_LIST, 1);
                 }

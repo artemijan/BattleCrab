@@ -1,8 +1,3 @@
-//! Attack The Command Post (824) — port of
-//! `dist/game/data/scripts/quests/Q00824_AttackTheCommandPost/`: Burnstein's
-//! death for Devianne, paid by Elikia, daily, from 100. F176 on the start
-//! button. F237: the reward button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::MinLevel,
@@ -22,10 +17,8 @@ const BURNSTEIN: i32 = 26136;
 const ADEN_VANGUARD_SUPPLY_BOX: i32 = 46283;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34089-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34089-02.htm", Show),
     ("34089-03.htm", Show),
@@ -43,7 +36,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (DEVIANNE, Created, "34089-01.htm"),
     (DEVIANNE, At(1), "34089-05.html"),

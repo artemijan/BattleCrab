@@ -1,6 +1,3 @@
-//! Java's `scripts/instances/`: the instance zones, one file per Java
-//! instance folder.
-
 pub(in crate::scripts) mod advent_of_delusion;
 pub(in crate::scripts) mod altar_of_shilen;
 pub(in crate::scripts) mod ashen_shadow_revolutionaries;

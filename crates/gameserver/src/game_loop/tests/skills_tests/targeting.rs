@@ -1,12 +1,8 @@
-//! Picking and keeping a target: walking into range, retargeting, the cast
-//! queue, mid-swing and mid-cast interruptions, and line of sight.
-
 use super::*;
 use crate::game_loop::tests::cast_intention_tests::{
     assert_the_walk_became_a_cast, nuke_out_of_range,
 };
 
-/// A monster at `x` with the HP to outlive the nukes thrown at it.
 fn tough_monster(world: &mut World, oid: i32, npc_id: i32, x: i32) {
     add_test_npc(world, oid, npc_id, "Monster", 5, x, 0, 0);
     let v = world.vitals_mut(oid);
@@ -14,13 +10,11 @@ fn tough_monster(world: &mut World, oid: i32, npc_id: i32, x: i32) {
     v.cur_hp = 100_000.0;
 }
 
-/// A shift-click cast out of range (Java `dontMove`) is cancelled with
-/// SM 748 — no walk-into-range, nothing announced.
 #[test]
 fn shift_cast_out_of_range_cancelled_without_moving() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    let mut b_rx = ingame_caster(&mut world, 2, 3002, 700, 0); // castRange 600
+    let mut b_rx = ingame_caster(&mut world, 2, 3002, 700, 0);
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -40,16 +34,13 @@ fn shift_cast_out_of_range_cancelled_without_moving() {
     assert!(!world.objects.has_component::<Movement>(&3001));
 }
 
-/// The launch-phase `effectRange` re-check: a target who got away between
-/// start and launch cancels the cast quietly (SM 748, no cancel packet —
-/// Java `stopCasting(false)`).
 #[test]
 fn effect_range_recheck_cancels_when_target_moves_away() {
     let (mut world, [mut a_rx, mut b_rx]) = casting_skill_at_another(1177, true);
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    world.position_mut(3002).x = 5000; // > effectRange 1100
+    world.position_mut(3002).x = 5000;
 
     world.tick += 40;
     apply_due_tasks(&mut world);
@@ -66,10 +57,6 @@ fn effect_range_recheck_cancels_when_target_moves_away() {
     assert_eq!(pvit(&world, 3002).cur_hp, 100.0);
 }
 
-/// A skill clicked during a cast is queued (`Player._queuedSkill`) and fires
-/// when the cast stops, resolved against the player's *current* target — so
-/// re-targeting mid-cast redirects the queued skill (Java `stopCasting` →
-/// `useMagic`, which re-resolves the target).
 #[test]
 fn skill_queued_during_cast_replays_on_current_target() {
     use model::components::combat::QueuedAction;
@@ -78,13 +65,11 @@ fn skill_queued_during_cast_replays_on_current_target() {
     let _c_rx = ingame_caster(&mut world, 3, 3003, 150, 0);
     world.vitals_mut(3003).cur_hp = 50.0;
 
-    // A nukes B (hit 3500 + finish 500 ms = 40 ticks).
     handle_action(&mut world, 1, &action_body(3002, 0));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert!(world.objects.has_component::<Casting>(&3001));
     drain(&mut a_rx);
 
-    // Mid-cast: select C, then click Battle Heal → rejected but queued.
     handle_action(&mut world, 1, &action_body(3003, 0));
     drain(&mut a_rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));
@@ -106,7 +91,6 @@ fn skill_queued_during_cast_replays_on_current_target() {
         "the running cast is untouched"
     );
 
-    // The nuke finishes → the queued heal starts by itself, aimed at C.
     advance_ticks(&mut world, 45);
     let cast = world.comp::<Casting>(3001);
     assert_eq!(cast.0.skill_id, 1015);
@@ -119,7 +103,6 @@ fn skill_queued_during_cast_replays_on_current_target() {
         "queue consumed"
     );
 
-    // Heal phases (hit 500 + finish 500 ms): C's HP goes up.
     advance_ticks(&mut world, 12);
     assert!(
         pvit(&world, 3003).cur_hp > 50.0,
@@ -127,31 +110,19 @@ fn skill_queued_during_cast_replays_on_current_target() {
     );
 }
 
-/// A Ctrl-click (force attack) mid-cast on a *new* target switches the
-/// target and is refused: `CreatureAI.onIntentionAttack` answers
-/// `ActionFailed` while `isCastingNow()`, and `PlayerAI` saves a next
-/// intention only when a non-offensive cast starts, so nothing swings once
-/// the cast ends. (Before round 10 the port parked the attack to fire after
-/// the cast; that field-report behaviour was dropped for Java's on
-/// 2026-12-23.)
 #[test]
 fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // Nuke victim + the mob we force-attack next (in melee reach at x=20).
     add_test_npc(&mut world, NPC_OID + 90, 45001, "Monster", 5, 60, 0, 0);
     add_test_npc(&mut world, NPC_OID + 91, 45002, "Monster", 5, 20, 0, 0);
     let cast_target = NPC_OID + 90;
     let next = NPC_OID + 91;
 
-    // Start a nuke on the first monster.
     handle_action(&mut world, 1, &action_body(cast_target, 0));
     assert_cast_starts(&mut world, 1177, false, "nuke is casting");
     drain(&mut a_rx);
 
-    // A single Ctrl-click on the second monster mid-cast: `AttackRequest` on
-    // an unselected target is `target.onAction` — it only switches the
-    // target; no attack is started.
     send(&mut world, 1, cop::ATTACK, attack_request_body(next));
     assert_eq!(
         world.comp::<TargetRef>(3001).0,
@@ -174,7 +145,6 @@ fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
         "the running nuke is untouched"
     );
 
-    // When the nuke finishes, nothing swings at the new mob.
     let hp_before = nvit(&world, next).cur_hp;
     world.force_rolls(std::iter::repeat_n([0i32, 99, 10], 12).flatten());
     advance_world(&mut world, 55);
@@ -185,9 +155,6 @@ fn force_attack_mid_cast_switches_target_but_does_not_swing_after_cast() {
     );
 }
 
-/// A skill clicked mid-swing (`isAttackingNow`) queues and fires when the
-/// swing period ends (Java `thinkAttack`'s queued-skill check /
-/// `EVT_READY_TO_ACT`), leaving the attack intent alive to resume after.
 #[test]
 fn skill_mid_swing_is_queued_until_swing_end() {
     use model::components::combat::QueuedAction;
@@ -199,7 +166,6 @@ fn skill_mid_swing_is_queued_until_swing_end() {
     let swing_end = swing_under_way(&mut world, &mut a_rx, npc_oid);
     assert!(swing_end > world.tick, "swing in flight");
 
-    // Mid-swing skill click: rejected, queued, intent intact.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
@@ -218,29 +184,22 @@ fn skill_mid_swing_is_queued_until_swing_end() {
         "skill click keeps the attack intent"
     );
 
-    // Swing period over (`AttackFinish`): the queued cast starts.
     let remaining = swing_end - world.tick;
     advance_ticks(&mut world, remaining);
     let cast = world.comp::<Casting>(3001);
     assert_eq!(cast.0.skill_id, 91);
-    // `PlayerAI.changeIntention` / `SkillCaster.startCasting`: the cast takes
-    // the intention over. Whether the player swings again afterwards is the
-    // skill's `nextAction` or a queued order, not the old attack loop.
     assert!(
         !world.objects.has_component::<Intent>(&3001),
         "the cast replaces the attack intention"
     );
 }
 
-/// The target-handler geodata check: a wall between caster and target
-/// fails the cast with SM 181 (`CANNOT_SEE_TARGET`); with the target on
-/// the caster's side the same cast starts normally.
 #[test]
 fn cast_blocked_by_wall_sends_cannot_see_target() {
     let (mut world, ..) = cast_test_world();
     install_wall_region(&mut world);
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 8, 8);
-    let _b_rx = ingame_caster(&mut world, 2, 3002, 328, 8); // across the wall
+    let _b_rx = ingame_caster(&mut world, 2, 3002, 328, 8);
 
     assert_a_nuke_cannot_see(&mut world, &mut a_rx, 3002);
     assert_eq!(
@@ -248,18 +207,13 @@ fn cast_blocked_by_wall_sends_cannot_see_target() {
         server_packets::opcodes::ACTION_FAIL
     );
 
-    // Same side of the wall: the cast starts.
-    world.position_mut(3002).x = 72; // cell 4
+    world.position_mut(3002).x = 72;
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert!(world.objects.has_component::<Casting>(&3001));
 }
 
-/// An out-of-range cast walks the caster into cast range (Java `useMagic` →
-/// CAST intention → `thinkCast`/`maybeMoveToPawn`) and only then starts the
-/// cast at the snapshotted target.
 #[test]
 fn cast_out_of_range_walks_into_range_then_casts() {
-    // 700 away — castRange 600 + collision 9 + 10 leaves ~81 units to walk.
     let (mut world, mut a_rx, npc_oid) = nuke_out_of_range();
     let packets = drain(&mut a_rx);
     assert!(
@@ -277,7 +231,6 @@ fn cast_out_of_range_walks_into_range_then_casts() {
     assert!(world.objects.has_component::<Intent>(&3001));
     assert!(!world.objects.has_component::<Casting>(&3001));
 
-    // ~81 units at run speed 115 ⇒ in range in ~8 ticks.
     advance_world(&mut world, 15);
     assert_the_walk_became_a_cast(&world);
     assert!(
@@ -289,7 +242,6 @@ fn cast_out_of_range_walks_into_range_then_casts() {
         server_packets::opcodes::MAGIC_SKILL_USE
     ));
 
-    // Launch (35 ticks) + finish (5): the nuke lands on the walked-to monster.
     advance_world(&mut world, 45);
     assert!(
         nvit(&world, npc_oid).cur_hp < 5000.0,
@@ -297,8 +249,6 @@ fn cast_out_of_range_walks_into_range_then_casts() {
     );
 }
 
-/// 3001 has a monster 100 away targeted; another stands 900 away, outside Wind
-/// Strike's range of 600. The world, what the caster is sent, and the two.
 fn near_target_and_far_monster() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let (near, far) = (NPC_OID + 70, NPC_OID + 71);
@@ -307,19 +257,13 @@ fn near_target_and_far_monster() -> (World, UnboundedReceiver<bytes::Bytes>, i32
     (world, a_rx, near, far)
 }
 
-/// Repro for "cast on a monster, mid-cast select a far monster and click the
-/// same skill again → the click is forgotten": the queued skill must replay at
-/// cast end against the new target and, being out of range, start the
-/// walk-to-cast leg (Java `stopCasting` → `useMagic` → CAST intention →
-/// `thinkCast`/`maybeMoveToPawn`).
 #[test]
 fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
     use model::components::combat::QueuedAction;
 
     let (mut world, mut a_rx, near, far) = near_target_and_far_monster();
-    // The nuked monster hits back, and a swing already in the air when it is
-    // called off below still lands: now and then hard enough to kill the
-    // 100 HP caster on the walk. The retaliation is not what is measured.
+    // The nuked monster hits back and can kill the 100 HP caster on the walk,
+    // so the caster is protected: the retaliation is not under test.
     world.objects.add_components(
         &3001,
         AdminFlags {
@@ -328,16 +272,13 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
         },
     );
 
-    // Nuke the near monster (hit 3500 + finish 500 ms = 40 ticks), with the
-    // dist Wind Strike's reuse, which expires while the cast is still running:
-    // the second click must reach the queue slot, not the reuse gate.
+    // The reuse expires while the cast is still running, so the second click
+    // reaches the queue slot, not the reuse gate.
     let mut wind_strike = skill_by_id(&world, 1177, 1).expect("fixture");
     wind_strike.reuse_delay = 1200;
     world.data.skill_data.insert_for_test(wind_strike);
     assert_cast_starts(&mut world, 1177, false, "first cast running");
 
-    // Mid-cast, with the reuse over: select the far monster and click the same
-    // skill again.
     advance_world(&mut world, 15);
     assert!(
         world.objects.has_component::<Casting>(&3001),
@@ -355,7 +296,6 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
     );
     drain(&mut a_rx);
 
-    // Cast end → replay → out of range → walk-to-cast toward the far monster.
     advance_world(&mut world, 30);
     assert!(
         matches!(
@@ -375,15 +315,9 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
         "MoveToPawn broadcast for the walk"
     );
 
-    // The nuked monster survived and is after the caster: call it off, so the
-    // walk-to-cast is what is being measured.
     world.comp_mut::<AggroList>(near).0.clear();
     world.comp_mut::<NpcAi>(near).intention = NpcIntention::Active;
 
-    // ~300 units at run speed ⇒ in range, then the cast starts on the far mob.
-    // 40 ticks is the bare arrival time, with no slack for a tick lost to the
-    // walk's start, so allow a couple more — the cast has 40 ticks of its own
-    // to run, which leaves plenty of window to observe it.
     advance_world(&mut world, 45);
     let cast = world.comp::<Casting>(3001);
     assert_eq!(
@@ -392,17 +326,12 @@ fn queued_skill_on_far_retarget_walks_into_range_after_cast() {
     );
 }
 
-/// Same scenario through the real client packet sequence: switching targets
-/// sends `RequestTargetCanceld` (aborting the running cast) before the
-/// `Action` click, so the second skill click must start the walk-to-cast
-/// immediately.
 #[test]
 fn far_retarget_after_target_cancel_walks_into_range() {
     let (mut world, mut a_rx, _near, far) = near_target_and_far_monster();
 
     assert_cast_starts(&mut world, 1177, false, "first cast running");
 
-    // Client target switch: TargetCanceld (aborts the cast) + Action(far).
     advance_world(&mut world, 15);
     if let Some(reuses) = world.objects.get_component_mut::<Reuses>(&3001) {
         reuses.0.clear();
@@ -440,18 +369,10 @@ fn far_retarget_after_target_cancel_walks_into_range() {
     );
 }
 
-/// G19 `TargetType::EnemyNot`: the "any friendly selected target" gate
-/// `targethandlers/EnemyNot.java` backs (34 instances, 4 learnable, including
-/// "Restore Life" itself). Unmodeled it fell through to `Other`, on which
-/// `use_magic_on` silently no-ops (no packet, no cast). It is the exact inverse
-/// of `Enemy`'s gate: a hostile target is refused outright (no ctrl/force-use
-/// override, unlike `Enemy`), and Restore Life (1258, real dist data) heals its
-/// share of max HP on a friendly player.
 #[test]
 fn enemy_not_targets_a_friendly_player_but_refuses_a_hostile_one() {
     let (mut world, mut a_rx) = mystic_knowing(5401, 1258);
 
-    // A real dist monster (20001 Gremlin) is auto-attackable.
     let gremlin = NPC_OID + 1;
     add_test_npc(&mut world, gremlin, 20001, "Monster", 1, 50, 0, 0);
     handle_action(&mut world, 1, &action_body(gremlin, 0));
@@ -468,13 +389,11 @@ fn enemy_not_targets_a_friendly_player_but_refuses_a_hostile_one() {
     );
 
     let mut b_rx = ingame_player_access(&mut world, 2, 5402, 0);
-    // Distinct position from the caster's default (1, 2, 3).
     world.position_mut(5402).x = 50;
     let max_hp = f64::from(pvit(&world, 5402).max_hp);
     let half = max_hp * 0.5;
     world.vitals_mut(5402).cur_hp = half;
     handle_action(&mut world, 1, &action_body(5402, 0));
-    // A player anyone may attack is as hostile as a monster.
     world.player_mut(5402).reputation = -100;
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1258, false));
     assert!(
@@ -485,7 +404,7 @@ fn enemy_not_targets_a_friendly_player_but_refuses_a_hostile_one() {
     drain(&mut a_rx);
     drain(&mut b_rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1258, false));
-    advance_world(&mut world, 200); // hitTime 8000 ms at a Mystic's casting speed
+    advance_world(&mut world, 200);
 
     let power = skill_by_id(&world, 1258, 1)
         .expect("Restore Life")

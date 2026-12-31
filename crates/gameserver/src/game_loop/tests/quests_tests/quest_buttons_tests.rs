@@ -1,21 +1,15 @@
-//! The quests' buttons: each answers only at the NPC whose page carries it,
-//! and what single buttons of the Seven Signs, Freya and level 84 lines do.
-
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, SPOT, beside, created, give_quest, inner, kill, npc_here, ti_world, warp_to_npc,
 };
 
-/// An NPC none of these quests talks through.
 const BELKADHI: i32 = 30485;
 const ADENA: i32 = 57;
 
-/// Where a quest stands.
 #[derive(Clone, Copy, Debug, PartialEq)]
 enum At {
     Cond(i32),
     Completed,
-    /// No state left: a repeatable quest paid out.
     Gone,
 }
 
@@ -27,12 +21,10 @@ fn stands(world: &World, quest: &str) -> At {
     }
 }
 
-/// A button, pressed by hand at the NPC `wrong` and then at `own`.
 struct Press {
     button: &'static str,
     wrong: i32,
     own: i32,
-    /// Where it leaves the quest.
     to: At,
     /// What it gives and takes; what it takes is in the bag from the start.
     items: &'static [(i32, i64)],
@@ -46,7 +38,6 @@ struct Line {
     presses: Vec<Press>,
 }
 
-/// A player of `level` on `quest` at `cond`.
 fn on(level: i32, quest: &'static str, cond: &'static str) -> Line {
     Line {
         level,
@@ -80,7 +71,6 @@ impl Line {
         self
     }
 
-    /// Every button in turn. The world, and the last button's own NPC.
     fn run(self) -> (World, i32) {
         let (mut world, _rx) = ti_world(self.level);
         give_quest(&mut world, PLAYER, self.quest, self.cond);
@@ -102,8 +92,6 @@ impl Line {
     }
 }
 
-/// At the wrong NPC nothing moves, nothing is paid or taken, nobody comes
-/// and the NPC is not claimed; at its own the button works.
 fn press_at_both(world: &mut World, quest: &str, press: &Press) -> i32 {
     let label = format!("{quest} {}", press.button);
     let before = stands(world, quest);
@@ -127,7 +115,7 @@ fn press_at_both(world: &mut World, quest: &str, press: &Press) -> i32 {
     assert_eq!(claimed, 0, "{label}: {place} claimed");
 
     let own = npc_here(world, press.own);
-    world.force_rolls([0]); // 278's and 464's draw
+    world.force_rolls([0]);
     event(world, own, quest, press.button);
     world.clear_forced_rolls();
     let place = press.own;
@@ -153,19 +141,14 @@ const ELCADIA: i32 = 32784;
 const ERIS: i32 = 32792;
 const SOLINA: i32 = 32793;
 
-/// The Seven Signs: Java takes a button at any NPC; the port only at the NPC
-/// whose page carries it (J, fixed).
 #[test]
 fn seven_signs_buttons_answer_only_at_their_npc() {
     use At::{Completed, Cond};
     let lines = [
-        // Colin takes Athebaldt's Introduction and casts a disguise.
         on(80, Q194, "3").press("32571-05.html", (30760, 32571), Cond(4), &[(13818, -1)]),
-        // Franz takes the Sculpture of Doubt.
         on(80, Q198, "2").press("32597-11.html", (WOOD, FRANZ), Cond(3), &[(14355, -1)]),
         on(81, Q10292, "1").press("32597-07.html", (HARDIN, FRANZ), Cond(2), &[]),
         on(81, Q10292, "2").press("32784-03.html", (HARDIN, ELCADIA), Cond(3), &[]),
-        // Elcadia takes the ten marks.
         on(81, Q10292, "4").press("32784-08.html", (HARDIN, ELCADIA), Cond(5), &[(17226, -10)]),
         on(81, Q10292, "6").press("32784-14.html", (HARDIN, ELCADIA), Cond(7), &[]),
         on(81, Q10292, "7").press("30832-02.html", (WOOD, HARDIN), Cond(8), &[]),
@@ -173,12 +156,10 @@ fn seven_signs_buttons_answer_only_at_their_npc() {
         on(81, Q10293, "3").press("32861-08.html", (HARDIN, SOPHIA), Cond(4), &[]),
         on(81, Q10293, "4").press("32785-07.html", (HARDIN, 32785), Cond(5), &[]),
         on(81, Q10293, "5").press("32861-11.html", (HARDIN, SOPHIA), Cond(6), &[]),
-        // Solina's biography comes only from the first pile of books.
         on(81, Q10293, "6").press("32809-02.html", (SOPHIA, 32809), Cond(7), &[(17213, 1)]),
         on(81, Q10294, "1").press("32792-03.html", (HARDIN, ERIS), Cond(2), &[]),
         on(81, Q10296, "3").press("32784-03.html", (HARDIN, ELCADIA), Cond(4), &[]),
         on(81, Q10296, "4").press("30832-03.html", (WOOD, HARDIN), Cond(5), &[]),
-        // Franz pays with a certificate.
         on(81, Q10296, "5").press("32597-03.html", (WOOD, FRANZ), Completed, &[(17265, 1)]),
     ];
     for line in lines {
@@ -186,7 +167,6 @@ fn seven_signs_buttons_answer_only_at_their_npc() {
     }
 }
 
-/// The rest of the single buttons, as above.
 #[test]
 fn buttons_answer_only_at_their_npc() {
     use At::{Completed, Cond, Gone};
@@ -199,7 +179,6 @@ fn buttons_answer_only_at_their_npc() {
             &[],
         ),
         on(40, Q134, "1").press("30067-06.html", (31418, 30067), Cond(2), &[]),
-        // Luka's reward.
         on(45, "Q00186_ContractExecution", "2").memo("3").press(
             "31437-06.html",
             (30673, 31437),
@@ -237,7 +216,6 @@ fn buttons_answer_only_at_their_npc() {
             Cond(2),
             &[(15538, -1)],
         ),
-        // Rafforty buys the crystals; the ice shelf does not.
         on(60, "Q00648_AnIceMerchantsDream", "2").press(
             "REWARD",
             (32023, RAFFORTY),
@@ -250,7 +228,6 @@ fn buttons_answer_only_at_their_npc() {
             Gone,
             &[],
         ),
-        // Jeronin's reward.
         on(83, "Q10418_TheImmortalPirateKing", "2").press(
             "30121-07.html",
             (HARDIN, 30121),
@@ -275,8 +252,6 @@ fn buttons_answer_only_at_their_npc() {
     }
 }
 
-/// 10776: the destroyed device's button, as above; the device is claimed for
-/// the player who wakes Narsides.
 #[test]
 fn narsides_wakes_only_at_the_device() {
     let (world, device) = on(46, "Q10776_TheWrathOfTheGiants", "1")
@@ -293,9 +268,6 @@ const SIRRA: i32 = 32762;
 const Q10284: &str = "Q10284_AcquisitionOfDivineSword";
 const Q10285: &str = "Q10285_MeetingSirra";
 
-/// 10285–10288, step by step: Jinia's call for Sirra at Rafforty brings no
-/// Sirra into the open world, Sirra's cores come from Sirra alone, and
-/// Greymore's pay from Greymore.
 #[test]
 fn the_steps_of_freyas_line_move_only_at_their_npc() {
     use At::{Completed, Cond};
@@ -318,7 +290,6 @@ fn the_steps_of_freyas_line_move_only_at_their_npc() {
         .press("32760-03.html", (KEGOR, JINIA), Cond(3), &[])
         .press("32761-03.html", (JINIA, KEGOR), Cond(4), &[])
         .run();
-    // The letter is Greymore's to take.
     on(82, "Q10288_SecretMission", "1")
         .press("32780-03.html", (31350, 32780), Cond(2), &[])
         .press(
@@ -330,15 +301,11 @@ fn the_steps_of_freyas_line_move_only_at_their_npc() {
         .run();
 }
 
-// The Seven Signs.
-
 const Q192: &str = "Q00192_SevenSignsSeriesOfDoubt";
 const Q193: &str = "Q00193_SevenSignsDyingMessage";
 const Q197: &str = "Q00197_SevenSignsTheSacredBookOfSeal";
 const Q10295: &str = "Q10295_SevenSignsSolinasTomb";
 
-/// 192: under level 79 the Unidentified Body (a start NPC) answers its own
-/// requirement page, not Croop's "Off with ye"; Croop still answers his.
 #[test]
 fn q192_body_refuses_with_its_own_page() {
     let (mut world, mut rx) = ti_world(78);
@@ -354,23 +321,18 @@ fn q192_body_refuses_with_its_own_page() {
     assert!(any_html(&mut rx).contains("Off with ye"));
 }
 
-/// 193: Cain's fight puts Java's 999 hate on the player, once (the port
-/// added 999 and then `addAttackPlayerDesire`'s 999 on top).
 #[test]
 fn q193_evil_thoughts_hate_the_player_999() {
     let (mut world, _rx) = ti_world(80);
     give_quest(&mut world, PLAYER, Q193, "4");
     let cain = npc_here(&mut world, 32569);
-    world.force_rolls([0]); // the first heal in 30 s
+    world.force_rolls([0]);
     event(&mut world, cain, Q193, "fight");
     let monsters = living(&world, 27343);
     assert_eq!(monsters.len(), 1, "one Shilen's Evil Thoughts");
     assert_eq!(hate_on(&world, monsters[0], PLAYER), 999.0);
 }
 
-/// 197: Lawrence's fight button shows his cry (`32595-04.html`, which
-/// Java forgot to return) and calls one monster with 999 hate; pressed
-/// again while it lives, it shows his busy page and calls no second one.
 #[test]
 fn q197_lawrence_fight_shows_his_page() {
     let (mut world, mut rx) = ti_world(80);
@@ -390,7 +352,6 @@ fn q197_lawrence_fight_shows_his_page() {
     assert_eq!(living(&world, 27396).len(), 1, "no second monster");
 }
 
-/// The player in a monastery of their own (Odd Globe), on 10295 at `cond`.
 fn in_monastery(cond: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ti_world(81);
     give_quest(&mut world, PLAYER, Q10295, cond);
@@ -399,8 +360,6 @@ fn in_monastery(cond: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// 10295: an altar's relic comes with Java's item sound and its page; a
-/// second press gives nothing and says nothing.
 #[test]
 fn q10295_altar_relic_comes_once_with_its_sound() {
     const STAFF_RELIC: i32 = 17231;
@@ -425,8 +384,6 @@ fn q10295_altar_relic_comes_once_with_its_sound() {
     assert!(!out.iter().any(|p| decode_any_html(p).is_some()), "no page");
 }
 
-/// 10295: Solina's two step buttons, sent by hand at Eris, do nothing; at
-/// Solina they move the quest.
 #[test]
 fn q10295_solinas_buttons_only_at_solina() {
     let (mut world, _rx) = in_monastery("1");
@@ -451,10 +408,6 @@ fn q10295_solinas_buttons_only_at_solina() {
     }
 }
 
-// Rafforty's line to Freya.
-
-/// 10284: Jinia's story and farewell buttons, sent by hand at Rafforty, do
-/// nothing; at Jinia they tell the story and end the hideout step.
 #[test]
 fn q10284_jinias_buttons_only_at_jinia() {
     let (mut world, _rx) = ti_world(82);
@@ -476,7 +429,6 @@ fn q10284_jinias_buttons_only_at_jinia() {
     assert_eq!(quest_cond(&world, PLAYER, Q10284), Some(3));
 }
 
-/// 10285: "Leave the Hall" shows Jinia's farewell page, at Jinia only.
 #[test]
 fn q10285_leave_the_hall_shows_the_farewell() {
     let (mut world, mut rx) = ti_world(82);
@@ -491,16 +443,12 @@ fn q10285_leave_the_hall_shows_the_farewell() {
     assert!(any_html(&mut rx).contains("Good luck to you!"));
 }
 
-// The rest.
-
 const Q452: &str = "Q00452_FindingtheLostSoldiers";
 const Q457: &str = "Q00457_LostAndFound";
 const Q663: &str = "Q00663_SeductiveWhispers";
 const Q134: &str = "Q00134_TempleMissionary";
 const Q139: &str = "Q00139_ShadowFoxPart1";
 
-/// 240 and 455: the start button, sent by hand at another NPC, does not
-/// start the quest; at the quest's NPC it does.
 #[test]
 fn start_buttons_answer_only_at_their_npc() {
     // (quest, the button, its NPC)
@@ -527,8 +475,6 @@ fn start_buttons_answer_only_at_their_npc() {
     }
 }
 
-/// 452: the corpse search, sent by hand at another NPC, neither searches
-/// nor deletes that NPC; at a corpse it does both.
 #[test]
 fn q452_search_only_at_a_corpse() {
     let (mut world, _rx) = ti_world(85);
@@ -547,8 +493,6 @@ fn q452_search_only_at_a_corpse() {
     assert_eq!(npc_count(&mut world, 32769), 0, "the corpse is gone");
 }
 
-/// 457: Gumiel finds the exit marker by flat distance, however far above
-/// him it stands, and pays.
 #[test]
 fn q457_gumiel_finds_the_exit_flat() {
     let (mut world, _rx) = ti_world(85);
@@ -570,8 +514,6 @@ fn q457_gumiel_finds_the_exit_flat() {
     assert_eq!(item_count(&world, PLAYER, 15716), 1, "the Packaged Book");
 }
 
-/// 134 and 141: Glyvka's and Natools's go-ahead no longer sends a quest past
-/// it (141: a finished hunt) back to cond 2.
 #[test]
 fn a_go_ahead_does_not_take_a_quest_back() {
     for (quest, npc_id, button) in [
@@ -586,8 +528,6 @@ fn a_go_ahead_does_not_take_a_quest_back() {
     }
 }
 
-/// 139: Mia's "talk" flag cannot be set at the hunt, so her reward button
-/// stays shut until the fragments are handed in.
 #[test]
 fn q139_no_reward_without_the_fragments() {
     let (mut world, _rx) = ti_world(40);
@@ -599,9 +539,8 @@ fn q139_no_reward_without_the_fragments() {
     assert_eq!(item_count(&world, PLAYER, ADENA), 0, "nothing paid");
 }
 
-/// Java's `setCond(0); setCond(3, true)` in Gerkenshtein's step of 10370, his
-/// report in 10372 and the Cursed Giant Akum's kill in 10709: the step flags
-/// are stored (steps 1 and 3, step 2 skipped).
+/// Going through `cond` 0 to 3 stores the step flags: steps 1 and 3, step 2
+/// skipped.
 #[test]
 fn a_step_through_cond_zero_stores_the_flags() {
     const GERKENSHTEIN: i32 = 33648;
@@ -633,14 +572,10 @@ fn a_step_through_cond_zero_stores_the_flags() {
     }
 }
 
-/// A variable of 663, `None` when unset.
 fn q663_var(world: &World, name: &str) -> Option<String> {
     quest_of(world, PLAYER, Q663).and_then(|qs| qs.vars.get(name).cloned())
 }
 
-/// 663: a win's streak survives the next 50-bead deal, as in Java ("play
-/// on" leads to the buy-in), so two wins in a row pay the two-win prize;
-/// the port wiped the streak at every buy-in.
 #[test]
 fn q663_a_streak_runs_over_successive_deals() {
     let (mut world, _rx) = ti_world(50);
@@ -651,7 +586,7 @@ fn q663_a_streak_runs_over_successive_deals() {
     give_item(&mut world, PLAYER, 990_663, 8766, 100);
 
     event(&mut world, wilbert, Q663, "30846-15.html");
-    world.force_rolls([8]); // the moon 5: a win on the first draw
+    world.force_rolls([8]);
     event(&mut world, wilbert, Q663, "30846-16.html");
     assert_eq!(q663_var(&world, "winCount").as_deref(), Some("1"));
     assert!(q663_var(&world, "game").is_none(), "the deal is over");
@@ -659,7 +594,7 @@ fn q663_a_streak_runs_over_successive_deals() {
     event(&mut world, wilbert, Q663, "30846-15.html");
     assert_eq!(item_count(&world, PLAYER, 8766), 0, "two buy-ins paid");
     assert_eq!(q663_var(&world, "winCount").as_deref(), Some("1"));
-    world.force_rolls([9]); // the sun 5
+    world.force_rolls([9]);
     event(&mut world, wilbert, Q663, "30846-16.html");
     assert_eq!(q663_var(&world, "winCount").as_deref(), Some("2"));
 

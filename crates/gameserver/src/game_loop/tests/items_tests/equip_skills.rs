@@ -1,13 +1,10 @@
-//! An equipped item's own skills — `Inventory.ItemSkillsListener` and the
-//! enter-world `giveSkillsToOwner` pass.
-
 use super::*;
 use data::model::components::skills::OptionSkills;
 
-const WEIGHT_LOSS_RING: i32 = 9899; // NORMAL passive 3406
-const STEALTH_RING: i32 = 9900; // NORMAL A2 3407, equip_reuse_delay 30 s
-const BEC_DE_CORBIN: i32 = 94; // C grade, NORMAL passive 3599
-const MAPHRS_SHIRT: i32 = 23307; // ON_ENCHANT 9369: lv 1 at +7/+8, lv 2 at +9/+10
+const WEIGHT_LOSS_RING: i32 = 9899;
+const STEALTH_RING: i32 = 9900;
+const BEC_DE_CORBIN: i32 = 94;
+const MAPHRS_SHIRT: i32 = 23307;
 
 const PLAYER: i32 = 8910;
 
@@ -41,8 +38,6 @@ fn set_enchant(world: &mut World, item_oid: i32, level: i32) {
     world.bag_mut(PLAYER).set_item_enchant(item_oid, level);
 }
 
-/// A `NORMAL` skill is held while the item is worn, and kept while another
-/// copy of the same item still is.
 #[test]
 fn a_worn_item_grants_its_skill_until_the_last_copy_comes_off() {
     let (mut world, _rx) = world_with_dist();
@@ -63,9 +58,6 @@ fn a_worn_item_grants_its_skill_until_the_last_copy_comes_off() {
     assert_eq!(granted(&world, 3406), None);
 }
 
-/// Over-grade gear's listener grants nothing (`notifyEquiped` returns
-/// first), but the equip's `setItemLocation(PAPERDOLL)` has already run
-/// `giveSkillsToOwner`, which puts the passives on with no grade check.
 #[test]
 fn over_grade_gear_still_gets_its_passives() {
     let (mut world, _rx) = world_with_dist();
@@ -75,8 +67,6 @@ fn over_grade_gear_still_gets_its_passives() {
     assert_eq!(granted(&world, 3599), Some(1));
 }
 
-/// An active item skill starts locked for the item's `equip_reuse_delay`,
-/// then takes the skill's own reuse (or `ItemEquipActiveSkillReuse`).
 #[test]
 fn an_active_item_skill_starts_on_reuse() {
     let (mut world, _rx) = world_with_dist();
@@ -105,7 +95,6 @@ fn an_active_item_skill_starts_on_reuse() {
     );
 }
 
-/// `ON_ENCHANT` skills follow the item's enchant: the highest line it reaches.
 #[test]
 fn on_enchant_skills_follow_the_enchant_level() {
     let (mut world, _rx) = world_with_dist();
@@ -124,8 +113,6 @@ fn on_enchant_skills_follow_the_enchant_level() {
     assert_eq!(granted(&world, 9369), None, "taken off");
 }
 
-/// Java's `//set<slot>` takes the item off and puts it back on, so the
-/// listener sees both levels.
 #[test]
 fn the_admin_enchant_re_equips() {
     let (mut world, _rx) = world_with_dist();
@@ -140,8 +127,6 @@ fn the_admin_enchant_re_equips() {
     assert_eq!(granted(&world, 9369), None);
 }
 
-/// At enter-world the restore's listener pass runs with expertise `NONE`, so
-/// over-grade gear only gets its passives back, through `giveSkillsToOwner`.
 #[test]
 fn enter_world_gives_worn_gear_its_passives_back() {
     let (mut world, _rx) = world_with_dist();
@@ -160,15 +145,12 @@ fn enter_world_gives_worn_gear_its_passives_back() {
     );
 }
 
-/// A charm's `ON_EQUIP` skill summons its agathion (`SummonAgathion`), and its
-/// `ON_UNEQUIP` Release Seal sends it back; the owner is told with
-/// `ExUserInfoCubic`.
 #[test]
 fn a_charm_summons_its_agathion_while_worn() {
     use data::model::components::stats::StatModifiers;
     use data::model::stats::Stat;
 
-    const VIRGO_CHARM: i32 = 48048; // ON_EQUIP 28118 → npc 13553
+    const VIRGO_CHARM: i32 = 48048;
     let (mut world, mut rx) = world_with_dist();
     world
         .comp_mut::<StatModifiers>(PLAYER)

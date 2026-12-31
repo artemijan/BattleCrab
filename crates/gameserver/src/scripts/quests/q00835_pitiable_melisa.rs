@@ -1,9 +1,3 @@
-//! Pitiable Melisa (835) — port of
-//! `dist/game/data/scripts/quests/Q00835_PitiableMelisa/`: the story of Freya,
-//! lived again in the Mystic Tavern: it starts before Kanna's eyes and is paid
-//! by Settlen. The story itself (`StoryOfFreya`), which sets the other steps,
-//! is R17's. F237: the reward button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Press::Do,
@@ -21,13 +15,11 @@ const MONSTERS: [i32; 2] = [23686, 23687];
 const ICE_CRYSTAL_SHARD: i32 = 46594;
 const MOVIE_EPIC_FREYA_SLIDE: i32 = 112;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, At(5), "34180-01.html"),
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[(
     "34180-02.html",
     Do(

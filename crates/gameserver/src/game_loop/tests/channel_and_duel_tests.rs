@@ -1,5 +1,3 @@
-//! Command channels, duel requests and the duel panel, the Alchemy Cube.
-
 use super::command_channel_tests::parties_of_two;
 use super::*;
 use crate::game_loop::character::inventory;
@@ -10,13 +8,10 @@ use network::server_packets::{opcodes, sm_ids};
 const STRATEGY_GUIDE: i32 = 8871;
 const CLAN_IMPERIUM: i32 = 391;
 
-/// Three two-man parties: A = 3001 + 3002, B = 3003 + 3004, C = 3005 + 3006,
-/// leaders first. Returns the six receivers in that order.
 fn three_parties(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
     parties_of_two(world, &[3001, 3003, 3005])
 }
 
-/// 3001 invites the party of `name`; the client `answer_cid` accepts.
 fn invite_and_accept(world: &mut World, name: &str, answer_cid: u32) {
     send_ex(
         world,
@@ -39,8 +34,7 @@ fn sm_count(pkts: &[Vec<u8>], id: i16) -> usize {
         .count()
 }
 
-/// `getPledgeClass() >= 5` with Clan Imperium gives the right to form a
-/// channel; Java reads the player's own rank and needs no clan.
+/// Pledge class 5 with Clan Imperium may form a channel, even without a clan.
 #[test]
 fn a_baron_with_clan_imperium_may_form_a_channel_without_a_clan() {
     let (mut world, ..) = test_world();
@@ -62,7 +56,6 @@ fn a_baron_with_clan_imperium_may_form_a_channel_without_a_clan() {
     );
 }
 
-/// J, fixed: forming and joining tell each side once, not twice.
 #[test]
 fn forming_and_joining_a_channel_say_so_once() {
     let (mut world, ..) = test_world();
@@ -86,7 +79,6 @@ fn forming_and_joining_a_channel_say_so_once() {
         1
     );
 
-    // A third party joins the standing channel.
     invite_and_accept(&mut world, "P3005", 5);
     assert_eq!(
         sm_count(
@@ -107,8 +99,6 @@ fn forming_and_joining_a_channel_say_so_once() {
     );
 }
 
-/// J, fixed: the channel leader naming his own party member ousted his own
-/// party in Java.
 #[test]
 fn the_leader_cannot_oust_his_own_party() {
     let (mut world, ..) = test_world();
@@ -139,15 +129,9 @@ fn the_leader_cannot_oust_his_own_party() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Duels
-// ---------------------------------------------------------------------------
-
 const A: i32 = 2001;
 const B: i32 = 2002;
 
-/// `DuelManager.doSurrender` asks `isInDuel()`: a surrender during the
-/// countdown does nothing.
 #[test]
 fn no_surrender_before_the_duel_begins() {
     let (mut world, _db, _l) = cast_test_world();
@@ -159,21 +143,19 @@ fn no_surrender_before_the_duel_begins() {
 
     advance_ticks(&mut world, 260);
     duel::handle_request_duel_surrender(&mut world, 2);
-    // The surrender is decided at the next 1 s check and the duel
-    // ends 5 s after that.
+    // The surrender is decided at the next 1 s check and the duel ends 5 s
+    // after that.
     advance_ticks(&mut world, 61);
     assert!(world.duels.is_empty(), "a live duel can be given up");
 }
 
-/// "In duel MP updated only with CP or HP": the opponent's panel does not
-/// follow an MP-only change.
 #[test]
 fn the_duel_panel_ignores_an_mp_only_change() {
     let (mut world, _db, _l) = cast_test_world();
     let (mut oa, mut ob) = accepted_duel(&mut world, A, B);
     advance_ticks(&mut world, 260);
     assert!(world.duels.values().all(|d| d.countdown <= 0));
-    // Whatever regeneration moved since the start shows once first.
+    // Flushes whatever regeneration has moved since the start.
     crate::game_loop::party::notify_party_vitals(&mut world, A);
     drain(&mut oa);
     drain(&mut ob);
@@ -194,13 +176,6 @@ fn the_duel_panel_ignores_an_mp_only_change() {
     assert!(!panel(&drain(&mut ob)), "nothing moved: no panel");
 }
 
-// ---------------------------------------------------------------------------
-// Alchemy Cube
-// ---------------------------------------------------------------------------
-
-/// `RequestAlchemyTryMixCube`: an object id the bag does not hold ends the
-/// request with no answer (Java returns before any `ExTryMixCube`). Once the
-/// bag holds it, the same request is answered.
 #[test]
 fn the_cube_does_not_answer_for_an_item_not_held() {
     const ME: i32 = 8401;

@@ -1,24 +1,8 @@
-//! Port of `model/stats/Stat.java` (`BaseStat`/`Stat` enums) — scoped to the
-//! subset G6 actually computes/modifies. Java's `Stat` has ~230 entries and
-//! `BaseStat` wraps 8 of them (`STR`/`INT`/`DEX`/`WIT`/`CON`/`MEN`/`CHA`/`LUC`);
-//! grow both as later milestones need more names, exactly like the existing
-//! `UserInfoType`/`InventorySlot` enums in `enums.rs`.
-
 use commons::util::lookup;
 use enum_ordinalize::Ordinalize;
 
-/// The eight primary stats (Java `BaseStat`).
-///
-/// `SkillMastery` round-trips a stat through a stored number, so this enum
-/// needs an ordinal both ways — but **this enum's**, not Java's. `Ordinalize`
-/// derives the pair from the declaration, which is what keeps the two halves
-/// of that round trip from disagreeing if a variant is ever inserted.
-///
-/// A `SkillMastery` effect's `<stat>` is read **by name, never by ordinal**:
-/// Java's `BaseStat` is `STR, INT, DEX, WIT, CON, MEN, CHA, LUC`, and
-/// `calcSkillMastery` reads the stored one back with `BaseStat.values()[val]`,
-/// so copying Java's number across would silently select the wrong stat —
-/// Skill Mastery 331 (INT) would come out as DEX.
+/// `SkillMastery` stores a stat as this enum's ordinal and reads its `<stat>`
+/// by name: the datapack's numbering differs.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize, strum::EnumString, strum::IntoStaticStr,
 )]
@@ -38,7 +22,6 @@ pub enum BaseStat {
 }
 
 impl BaseStat {
-    /// Java's `BaseStat.values()`.
     const JAVA_ORDER: [BaseStat; 8] = [
         BaseStat::Str,
         BaseStat::Int,
@@ -50,20 +33,17 @@ impl BaseStat {
         BaseStat::Luc,
     ];
 
-    /// Java's `BaseStat.values()[ordinal]`; `None` outside it.
     #[must_use]
     pub fn from_java_ordinal(ordinal: i32) -> Option<BaseStat> {
         let index = usize::try_from(ordinal).ok()?;
         Self::JAVA_ORDER.get(index).copied()
     }
 
-    /// Java's `BaseStat.ordinal()`.
     pub(crate) fn java_ordinal(self) -> Option<usize> {
         Self::JAVA_ORDER.iter().position(|&stat| stat == self)
     }
 }
 
-/// One value for each base stat: a creature's own, or what an item adds.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct BaseStatValues<T> {
     pub str_: T,
@@ -104,9 +84,6 @@ impl<T: std::ops::AddAssign> std::ops::AddAssign for BaseStatValues<T> {
     }
 }
 
-/// A modifiable creature stat (Java `Stat`). Each variant that has a Java
-/// "finalizer" gets a `Player::recalculate_stats` case; the rest are only
-/// targets of buff effects (`StatModifierEffect`) for now.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum Stat {
     PhysicalAttack,
@@ -131,218 +108,76 @@ pub enum Stat {
     MaxHp,
     MaxMp,
     MaxCp,
-    /// Java `Stat.ATTACK_CANCEL` ("cancel") — modifies the chance a hit
-    /// interrupts the target's cast (`Formulas.calcAtkBreak`). Concentration
-    /// (`ReduceCancel`) lowers it.
     AttackCancel,
-    /// Java `Stat.SHIELD_DEFENCE_RATE` ("rShld") — the shield block chance.
-    /// Blessed Shield (`ShieldDefenceRate`) and Shield Mastery (153) raise it;
-    /// folded into `game_loop::combat::shield_stats` before the CON-bonus
-    /// multiply, matching `ShieldDefenceRateFinalizer`'s `defaultValue(base *
-    /// mul + add)` over the shield's own `rShld`.
     ShieldDefenceRate,
-    /// Java `Stat.SHIELD_DEFENCE` ("sDef") — the flat defence added to pDef on
-    /// a successful shield block (`Formulas.calcShldUse`'s `SHIELD_SUCCEED`
-    /// branch). `ShieldDefence` (153 Shield Mastery, 322 Shield Fortress, 429
-    /// Knighthood, …) raises it; folded the same way as `ShieldDefenceRate`,
-    /// over the shield's own `sDef` (`ShieldDefenceFinalizer`'s
-    /// `calcWeaponPlusBaseValue`).
     ShieldDefence,
-    /// Java `Stat.ATTACK_COUNT_MAX` ("atkCountMax") — how many creatures one
-    /// swing may hit. 1 by default; Polearm Mastery 216 (`HitNumber`) raises it
-    /// to 5, which is what turns a polearm into a sweep weapon.
     AttackCountMax,
-    /// Java `Stat.HEAL_EFFECT` ("healEffect", multiplicative) and
-    /// `HEAL_EFFECT_ADD` ("healEffectAdd", additive) — how much healing the
-    /// *recipient* actually receives. `Heal` applies them as
-    /// `amount = amount * HEAL_EFFECT + HEAL_EFFECT_ADD`. Touch of Life 341
-    /// (`+30 PER`) raises it; Touch of Death 342 (`-30 PER`) cuts it.
     HealEffect,
     HealEffectAdd,
-    /// Java `Stat.RESIST_ABNORMAL_DEBUFF` ("debuffVuln") — a **multiplier on
-    /// incoming debuff landing chance** (`Formulas.calcEffectSuccess`'s
-    /// `buffDebuffMod`). Below 1 = resistant (Guts `amount=-50` → ×0.5), above
-    /// 1 = vulnerable (Touch of Death `amount=+30` → ×1.3).
+    /// Multiplier on the landing chance of incoming debuffs: below 1 resists.
     ResistAbnormalDebuff,
-    /// Java `Stat.ABNORMAL_RESIST_PHYSICAL` / `_MAGICAL` — read by
-    /// `Formulas.getAbnormalResist` and subtracted from a mesmerizing debuff's
-    /// base landing chance. Fed by the `PhysicalAbnormalResist` /
-    /// `MagicalAbnormalResist` effects. Neither has a **learnable** source; each
-    /// has three carriers, all six of them items —
-    /// Sayha's Ring (27658), Maphr's Ring (27664) and the 13311/13312 armour
-    /// special abilities (G34 S2).
-    /// Java `Stat.BREATH` — how long a swimmer can hold their breath, in ms,
-    /// against a base of 60 000 (`Player.startWaterTask`'s
-    /// `getValue(Stat.BREATH, 60000)`). Boost Breath (195) and Eva's Kiss
-    /// (1073) are the learnable sources; the Doom armour set adds 19 more.
-    /// Java `Stat.PHYSICAL_SKILL_POWER` / `MAGICAL_SKILL_POWER` — a flat
-    /// multiplier on a *skill's* damage, applied last. Java reads the physical
-    /// one from each `PhysicalAttack`-family effect handler
-    /// (`damage *= getValue(PHYSICAL_SKILL_POWER, 1)`) and the magical one
-    /// inside `calcMagicDam`. Focus Skill Mastery (334) is the learnable
-    /// source of the first; the second is item-only here.
-    /// Java `Stat.HATE_ATTACK` — multiplies the hate an **auto-attack**
-    /// generates on an `Attackable` (`reduceCurrentHp`'s `if (skill == null)`
-    /// branch). Sword/Blunt Weapon Mastery (217) is the learnable source, and
-    /// the skill-exclusion is the point: it helps a tank hold aggro through
-    /// ordinary swings, not through taunts.
-    /// Java `Stat.DAMAGE_ZONE_VULN` — a **vulnerability** percentage on
-    /// damage-zone ticks: `multiplier = 1 + (value / 100)`. Iron Body (295)
-    /// and Dance of Protection (311) grant it *negative* (−40 / −30), so the
-    /// stat's name notwithstanding, the learnable sources are mitigation.
-    /// Java has no `Stat` for this — `EnlargeAbnormalSlot` calls
-    /// `setMaxBuffCount(getMaxBuffCount() + slots)` directly. Modelled as a
-    /// stat here **on purpose**: `apply_buff` rebuilds `StatModifiers` from the
-    /// surviving buffs on every change, so the bonus is *derived* rather than
-    /// accumulated and cannot drift the way an add/subtract pair can when a
-    /// buff is dropped by some other path. Divine Inspiration (1405) is the
-    /// learnable source (+1..+6 slots).
-    /// Java `Stat.SKILL_MASTERY` — **not a magnitude**: `SkillMastery` stores
-    /// the *ordinal of the `BaseStat`* that drives the proc chance (STR for
-    /// Skill Mastery 330, INT for 331), and `calcSkillMastery` reads it back
-    /// with `BaseStat.values()[val]`. `-1` (absent) means no mastery at all.
+    /// Not a magnitude: the ordinal of the `BaseStat` that drives the proc
+    /// chance; -1 = no mastery.
     SkillMastery,
-    /// Java `Stat.SKILL_MASTERY_RATE` — the multiplier on that chance
-    /// (Focus Skill Mastery 334).
     SkillMasteryRate,
-    /// Java `Stat.MAX_RECOVERABLE_HP` / `_CP` — the ceiling a **heal** may
-    /// restore to, `getValue(stat, getMaxHp())` so identity is the full pool.
-    /// Noblesse Harmony (1326) and Symphony (1327) grant them **negative**
-    /// (`PER −30` / `−40`), so under those auras you can only be healed back to
-    /// 70 % HP / 60 % CP — the name is literal, and the learnable sources are
-    /// restrictions rather than bonuses.
+    /// The ceiling a heal may restore to, based on max HP/CP; skills mostly
+    /// lower it.
     MaxRecoverableHp,
     MaxRecoverableCp,
-    /// Java `MAX_RECOVERABLE_MP` (`LimitMp`: Seal of Limit 1509, Seal of
-    /// Extortion 11603) — the MP twin.
     MaxRecoverableMp,
-    /// Java `Stat.MAX_CUBIC` — how many cubics a player may hold, read by
-    /// `SummonCubic` with a base of 1 and raised by the `CubicMastery` effect.
     MaxCubic,
-    /// How many talisman, brooch-jewel and agathion slots are open. Java keeps
-    /// talismans in a plain counter (`PlayerStat._talismanSlots`, bumped by
-    /// `TalismanSlot` on start and back on exit) and the other two as the
-    /// stats `BROOCH_JEWELS` / `AGATHION_SLOTS`. All three are flat sums of
-    /// what is currently pumped, so one additive stat each says the same.
     TalismanSlots,
     BroochJewels,
     AgathionSlots,
-    /// Java `Stat.CRAFT_RATE` / `CRAFTING_CRITICAL`: a flat bonus to a craft's
-    /// success chance, and the chance (percent) that a successful craft gives
-    /// its product twice. Crafting Mastery (10312) carries the critical.
     CraftRate,
     CraftingCritical,
     MaxBuffSlots,
     DamageZoneVuln,
-    /// Java `Stat.TRANSFER_DAMAGE_SUMMON_PERCENT` — the share of incoming
-    /// player damage redirected to a nearby servitor (Transfer Pain 1262).
     TransferDamageSummonPercent,
-    /// Java `Stat.VENGEANCE_SKILL_PHYSICAL_DAMAGE` — the *chance* (not a
-    /// multiplier) that a **melee physical skill** hitting its bearer is
-    /// countered (Shield of Revenge 439 at 20 %, Counterattack 447 at 90 %).
+    /// A chance, not a multiplier, that a melee physical skill on the bearer is
+    /// countered.
     VengeanceSkillPhysicalDamage,
-    /// Essence `VENGEANCE_SKILL_MAGIC_DAMAGE` (`ReflectMagic`) — the chance a
-    /// magic skill hitting its bearer lands on the caster instead.
+    /// The chance that a magic skill on the bearer lands on its caster instead.
     VengeanceSkillMagicDamage,
-    /// Java `MANA_SHIELD_PERCENT` (`MpShield`, Arcane Shield 1556).
     ManaShieldPercent,
-    /// Java `MAX_SUMMON_POINTS` (`SummonPoints`, Superior Summon Mastery).
     MaxSummonPoints,
-    /// Java `TRANSFER_DAMAGE_TO_PLAYER` — the share of the bearer's damage
-    /// sent to the player whose buff set it.
     TransferDamageToPlayer,
-    /// Java `Stat.DAMAGE_LIMIT` ("damageCap") — `reduceCurrentHp` caps every
-    /// hit at it when positive, unless the attacker is a GM. Fed by
-    /// `GetDamageLimit`.
+    /// Caps every hit when positive, unless the attacker is a GM.
     DamageLimit,
-    /// Java `Stat.PVP_DAMAGE_TAKEN` / `PVE_DAMAGE_TAKEN` /
-    /// `PVE_DAMAGE_TAKEN_MONSTER` / `PVE_DAMAGE_TAKEN_RAID` — percentage
-    /// adjustments `reduceCurrentHp` applies to a hit after the damage events,
-    /// each floored at -80. Fed by `DamageByAttack`.
+    /// Percent adjustments to damage taken, each floored at -80.
     PvpDamageTaken,
     PveDamageTaken,
     PveDamageTakenMonster,
     PveDamageTakenRaid,
-    /// Java `Stat.MAX_MOMENTUM` — the Force cap `FocusMomentum`,
-    /// `FocusMaxMomentum` and `GetMomentum` read. Base 0; fed by the
-    /// `FocusEnergy` passives (Sonic/Force Mastery, …).
     MaxMomentum,
-    /// Java `Stat.MAX_SOULS` — the soul cap `FocusSouls`, `SoulEating` and
-    /// `OpSoulMax` read. Base 0; fed only by `SoulEating`'s pump.
     MaxSouls,
     HateAttack,
-    /// Java `AUTO_ATTACK_DAMAGE_BONUS` — `calcAutoAttackDamage`'s last
-    /// multiplier, the attacker's `getMul` (`AutoAttackDamageBonus`).
     AutoAttackDamageBonus,
-    /// Java `ADD_MAX_MAGIC_CRITICAL_RATE` (`AddMaxMagicCriticalRate`),
-    /// raising the playable `MaxMCritRate` cap in `MCritRateFinalizer`.
     AddMaxMagicCriticalRate,
-    /// Java `BONUS_DROP_RATE`, `BONUS_DROP_AMOUNT` and `BONUS_DROP_ADENA`
-    /// (`getMul`): the killer's death-drop chance, drop amount and adena
-    /// amount, also shown by the drop views.
     BonusDropRate,
     BonusDropAmount,
     BonusDropAdena,
-    /// Java `BONUS_SPOIL_RATE` (`getMul`), the killer's spoil chance.
     BonusSpoilRate,
-    /// Java `BONUS_RAID_POINTS` (`getValue(…, 1)`), each earner's raid points.
     BonusRaidPoints,
-    /// Java `FISHING_EXP_SP_BONUS` (`getMul`), a fishing reward's XP and SP.
     FishingExpSpBonus,
-    /// Java `REAR_DAMAGE_RATE` (`RearDamage`), `doAttack`'s from-behind
-    /// multiplier.
     RearDamageRate,
-    /// Java `REAL_DAMAGE_RESIST`, the `RealDamage` effect's resistance.
     RealDamageResist,
-    /// Java `INSTANT_KILL_RESIST`: the percent chance `Lethal` is evaded
-    /// outright, a flat add from the `InstantKillResist` effect.
     InstantKillResist,
-    /// Java `REFLECT_DAMAGE_PERCENT_DEFENSE` (`DamageShieldResist`), read off
-    /// the attacker and subtracted from the target's reflect percent.
     ReflectDamagePercentDefense,
-    /// Java `ENCHANT_RATE` (`EnchantRate`), percent added to a graded item's
-    /// enchant chance.
     EnchantRate,
-    /// Java `ADDITIONAL_POTION_HP` / `_MP` / `_CP`: added to a heal whose
-    /// skill came from a potion or elixir.
     AdditionalPotionHp,
     AdditionalPotionMp,
     AdditionalPotionCp,
     PhysicalSkillPower,
     MagicalSkillPower,
-    /// Java `Stat.SKILL_POWER_ADD` — flat power added to a damage skill's
-    /// `power` before the formula runs. Read by `calcMagicDam`,
-    /// `calcBlowDamage`, `PhysicalDamage`, `PhysicalDamageHpLink`,
-    /// `PhysicalSoulDamage` and `EnergyDamage`. Fed by `SkillPowerAdd` (the R
-    /// weapons' special abilities) and by a `DIFF` `PhysicalSkillPower` /
-    /// `MagicalSkillPower`, which this dist never declares.
     SkillPowerAdd,
-    /// Java `Stat.PHYSICAL_SKILL_CRITICAL_DAMAGE` and its defence twin — the
-    /// crit multiplier for a *physical skill*, which `Formulas.calcCritDamage`
-    /// reads instead of `CRITICAL_DAMAGE` when a skill is involved. Heroic
-    /// Berserker (396) is the learnable source.
     PhysicalSkillCriticalDamage,
     DefencePhysicalSkillCriticalDamage,
-    /// `PHYSICAL_SKILL_CRITICAL_DAMAGE_ADD` and its defence twin — the flat
-    /// pair `calcCritDamageAdd` reads for a physical skill; `PhysicalDamage`
-    /// adds `max(0, add − defAdd)` to a critical hit.
     PhysicalSkillCriticalDamageAdd,
     DefencePhysicalSkillCriticalDamageAdd,
-    /// Java `Stat.CRITICAL_RATE_SKILL` ("physicalSkillCriticalRate") — the
-    /// physical-skill crit rate, finalized by `PSkillCritRateFinalizer` from the
-    /// template's `basePSkillCritRate` (5) and fed by `PhysicalSkillCriticalRate`.
     CriticalRateSkill,
-    /// Java's PvP/PvE damage balance stats, read by one function each —
-    /// `Formulas.calculatePvpPveBonus`, which is a term in *every* damage
-    /// formula. All of them are `AbstractStatPercentEffect`s, so they merge as
-    /// **muls** (`amount 5` → ×1.05) and the bonus is
-    /// `max(0.05, 1 + (attackerMul − targetMul))` — a difference of
-    /// multipliers added to 1, not a product.
-    ///
-    /// The branch is picked by *who* is fighting and *how*: playable-vs-playable
-    /// takes the PVP triple, anything involving an `Attackable` takes the PVE
-    /// one, and inside each, a magic skill / a physical skill / an auto-attack
-    /// (Java's `skill == null`) read a different pair.
+    /// Multipliers; the bonus is `max(0.05, 1 + (attacker - target))`, a
+    /// difference rather than a product.
     PvpPhysicalAttackDamage,
     PvpPhysicalAttackDefence,
     PvpPhysicalSkillDamage,
@@ -355,235 +190,87 @@ pub enum Stat {
     PvePhysicalSkillDefence,
     PveMagicalSkillDamage,
     PveMagicalSkillDefence,
-    /// The raid trio. Java reads all three off the **attacker** — including the
-    /// `*_DEFENCE` half, which is almost certainly an upstream slip (every
-    /// other defence term reads the target) but is ported as written, and is
-    /// inert here regardless: the only carriers are three item skills, and
-    /// they are only consulted when the attacker `isRaid()`.
+    /// All three are read off the attacker, the defence one included.
     PveRaidPhysicalAttackDefence,
     PveRaidPhysicalSkillDefence,
     PveRaidMagicalSkillDefence,
-    /// Java `Stat.DRAGON_WEAPON_DEFENCE` — the target's multiplier on the `PvP`
-    /// bonus when the attacker's weapon `isDragonWeapon()`. `DragonWeaponDefence`
-    /// declares it; no skill on this dist carries that effect, so it is 1.
     DragonWeaponDefence,
-    /// Java `Stat.PHYSICAL_POLEARM_TARGET_SINGLE` — read in exactly one place,
-    /// `Creature.generateAttackTargetData`, which skips the whole polearm
-    /// sweep while `getValue(stat, 0) > 0`. Focus Attack (317) is the only
-    /// source on this dist; Java grants it as an `addFixedValue` of 1, which
-    /// is an additive 1 here since nothing else touches the stat.
     PhysicalPolearmTargetSingle,
-    /// Java's death-penalty reduction stats, granted by `ReduceDropPenalty`
-    /// and keyed on **what killed you**: a raid, an ordinary monster, or a
-    /// playable. `calculateDeathExpPenalty` multiplies the lost-exp percentage
-    /// by whichever one matches (`getValue(stat, 1)`, so identity is 1.0).
-    ///
     ReduceExpLostByMob,
     ReduceExpLostByPvp,
     ReduceExpLostByRaid,
-    /// The `REDUCE_DEATH_PENALTY_BY_*` twins the same handler grants, keyed
-    /// the same way: they scale the Shilen's Breath chance
-    /// (`Player.calculateShilensBreathDebuffLevel`).
     ReduceDeathPenaltyByMob,
     ReduceDeathPenaltyByPvp,
     ReduceDeathPenaltyByRaid,
-    /// Java `Stat.SPHERIC_BARRIER_RANGE`, from `SphericBarrier` (Spallation):
-    /// a debuff cast from farther away is resisted (`calcEffectSuccess`).
     SphericBarrierRange,
     Breath,
-    /// Java `Stat.FALL` ("fall") — despite the name of its only effect
-    /// (`SafeFallHeight`), this modifies the **damage** a fall deals, not the
-    /// height you may fall safely: the safe height is
-    /// `PlayerTemplate.getSafeFallHeight()`, which no stat touches.
-    /// `Formulas.calcFallDam` reads it as
-    /// `getValue(FALL, fallHeight * maxHp / 1000)`, so Acrobatics (173) —
-    /// `DIFF -60` / `-100` — subtracts a flat 60 or 100 from the damage.
-    /// The datapack's own comment ("Increases the maximum height user can fall
-    /// without taking damage by 60") describes the intent; Java computes the
-    /// other thing, and that is what is ported
-    /// ([[l2r-port-behaviour-not-intent]]).
+    /// Changes the damage a fall deals, not the safe fall height.
     Fall,
-    /// Java `Stat.VITALITY_CONSUME_RATE` — a **multiplier on vitality loss**
-    /// (`PlayerStat.updateVitalityPoints` scales a negative delta by it and
-    /// bails out entirely at `<= 0`). The Vitality Replenishing Herb family
-    /// grants it at -10 %; the golems that drop those herbs are spawned in
-    /// Schuttgart on this dist, so it is reachable content, not Gracia-only
-    /// data.
+    /// Multiplier on vitality loss; `<= 0` means no loss.
     VitalityConsumeRate,
-    /// Java `VITALITY_EXP_RATE`: scales the vitality exp/sp multiplier.
     VitalityExpRate,
-    /// Java `Stat.WEIGHT_LIMIT` / `WEIGHT_PENALTY` — `Creature.getMaxLoad()`
-    /// (`getValue(WEIGHT_LIMIT, CON bonus × 69000 × config)`) and
-    /// `getBonusWeightPenalty()` (`getValue(WEIGHT_PENALTY, 1)`), the extra
-    /// penalty *bands* a skill grants before the overload steps bite.
+    /// `WeightPenalty` counts extra penalty bands.
     WeightLimit,
     WeightPenalty,
     AbnormalResistPhysical,
     AbnormalResistMagical,
-    /// Java `Stat.RESIST_DISPEL_BUFF` ("cancelVuln") — the same shape for being
-    /// *dispelled*: Ultimate Defense (`amount=-80`) makes its buffs ×0.2 as
-    /// likely to be cancelled.
+    /// Lower is more resistant to being dispelled.
     ResistDispelBuff,
-    /// Java `Stat.CRITICAL_DAMAGE` ("cAtk", multiplicative) — the crit-damage
-    /// multiplier. Death Whisper (`CriticalDamage`, `mode=PER`) raises it.
     CriticalDamage,
-    /// Java `Stat.CRITICAL_DAMAGE_ADD` ("cAtkAdd", additive) — the flat
-    /// crit-damage bonus that `CriticalDamage` effects with `mode=DIFF` feed
-    /// (the same handler picks this stat over `CRITICAL_DAMAGE` for diff mode).
     CriticalDamageAdd,
-    /// Java `Stat.MAGIC_SUCCESS_RES` ("magicSuccRes") — the target's general
-    /// magic resistance, read by `Formulas.calcMagicSuccess` as
-    /// `getMul(MAGIC_SUCCESS_RES, 1)`. It multiplies the *failure* term, so a
-    /// value above 1 lowers the attacker's success rate.
-    ///
-    /// Granted by Anti Magic 146 and M. Def. 147 (`ResistDDMagic`, an
-    /// `AbstractStatPercentEffect`, so it merges multiplicatively and
-    /// `getMul` does see it).
+    /// The target's multiplier on the failure term: above 1 lowers the
+    /// attacker's success.
     MagicSuccessRes,
-    /// Java `Stat.DEFENCE_CRITICAL_RATE` / `DEFENCE_CRITICAL_RATE_ADD` — the
-    /// **defender's** modifier on an incoming autoattack's crit *chance*
-    /// (Light Armor Mastery 233 at `-15% PER`, Pa'agrio's Eye 1364 at `-30%`).
-    ///
-    /// Read as `getValue(DEFENCE_CRITICAL_RATE, attackerRate)` — the two-arg
-    /// form, so the defender's multiplier scales the *attacker's* rate rather
-    /// than standing alone.
+    /// The defender's modifier on the attacker's auto-attack crit rate.
     DefenceCriticalRate,
     DefenceCriticalRateAdd,
-    /// Java `Stat.DEFENCE_CRITICAL_DAMAGE` — the **target-side** crit-damage
-    /// multiplier (`DefenceCriticalDamage`, an `AbstractStatEffect` over the
-    /// same mul/add pair as `CriticalDamage`). Read off the victim in
-    /// `calcCritDamage`'s autoattack branch.
     DefenceCriticalDamage,
-    /// Java `Stat.DEFENCE_CRITICAL_DAMAGE_ADD` — its flat twin.
     DefenceCriticalDamageAdd,
-    /// Java `Stat.MAGIC_CRITICAL_DAMAGE` — the magic-crit multiplier
-    /// (Prophecy of Wind 1357, Victories of Pa'agrio 1414), read in
-    /// `calcCritDamage`'s `skill.isMagic()` branch.
     MagicCriticalDamage,
-    /// Java `Stat.DEFENCE_MAGIC_CRITICAL_DAMAGE` — the target-side twin. No
-    /// learnable skill grants it on this dist (7 non-learnable ones do), so it
-    /// is folded for completeness and reads as the 1.0 default in practice.
     DefenceMagicCriticalDamage,
-    /// `MAGIC_CRITICAL_DAMAGE_ADD` and its defence twin — `calcMagicDam` adds
-    /// `max(0, add − defAdd)` to a magic crit (`critMagicAdd`).
     MagicCriticalDamageAdd,
     DefenceMagicCriticalDamageAdd,
-    /// Java `Stat.DEFENCE_MAGIC_CRITICAL_RATE` / `_ADD` — the defender's side of
-    /// the magic-crit roll for a skill with a negative effect.
     DefenceMagicCriticalRate,
     DefenceMagicCriticalRateAdd,
-    /// Java `Stat.REFLECT_SKILL_PHYSIC` / `REFLECT_SKILL_MAGIC` — the percent
-    /// chance that an incoming **debuff** is bounced back onto its caster
-    /// (Riposte Stance 340, Physical Mirror 350, Magical Mirror 351). Additive,
-    /// read off the *target* in `Formulas.calcBuffDebuffReflection`. Which of
-    /// the two applies is decided by the incoming skill's `isMagic`, not by the
-    /// defender.
+    /// The incoming skill's magic flag, not the defender, picks which of the
+    /// two applies to a debuff.
     ReflectSkillPhysic,
     ReflectSkillMagic,
-    /// Java `Stat.REFLECT_DAMAGE_PERCENT` — the percentage of *damage taken*
-    /// bounced back at the attacker, granted by `DamageShield` (Reflect Damage
-    /// 86, Riposte Stance 340, Blazing/Freezing Skin 1232/1238, Chant of
-    /// Revenge 1284, Song of Vengeance 305). Additive, read off the **target**
-    /// in `Creature.doAttack` — not to be confused with
-    /// [`Stat::ReflectSkillPhysic`], which bounces a whole *debuff* rather than
-    /// damage.
+    /// Bounces damage back; [`Stat::ReflectSkillPhysic`] bounces a whole
+    /// debuff.
     ReflectDamagePercent,
-    /// Java `Stat.ABSORB_DAMAGE_PERCENT` — the share of melee damage dealt that
-    /// comes back as HP (`VampiricAttack`: Vampiric Rage 1268, Dance of the
-    /// Vampire 310, Chant of Vampire 1310, Prophecy of Wind 1357). Java stores
-    /// the effect's `amount / 100`, so a `<amount>8</amount>` reads as 0.08.
+    /// Stored as `amount / 100`: 8 reads as 0.08.
     AbsorbDamagePercent,
-    /// Java's `CreatureStat._vampiricSum` — **not** a `Stat` upstream but a
-    /// hand-managed accumulator fed by the same effect (`amount · chance`).
-    /// Kept here so both halves ride the ordinary modifier machinery; the pair
-    /// is what `VampiricChanceFinalizer` turns into an actual chance:
-    /// `min(1, vampiricSum / (absorbPercent · 100) / 100)`, i.e. the
-    /// absorb-weighted mean of the contributing buffs' own chances.
+    /// Sum of `amount * chance`. The proc chance is `min(1, VampiricSum /
+    /// (AbsorbDamagePercent * 100) / 100)`.
     VampiricSum,
-    /// Java `Stat.ABSORB_MANA_DAMAGE_PERCENT` + the `mpVampiricSum` accumulator
-    /// — the MP twin of [`Self::AbsorbDamagePercent`]/[`Self::VampiricSum`],
-    /// granted by `MpVampiricAttack` (Weapon Mastery 250). The chance is
-    /// `min(1, mpVampiricSum / (percent × 100) / 100)`, exactly as the HP one.
     AbsorbManaDamagePercent,
     MpVampiricSum,
-    /// Java `Stat.ABSORB_DAMAGE_DEFENCE` (`absorbDamDefence`) — read off the
-    /// **victim** in `Creature.reduceCurrentHp`'s vampiric block and multiplied
-    /// into the amount the attacker drains:
-    ///
-    /// ```java
-    /// absorbDamage *= target.getStat().getValue(Stat.ABSORB_DAMAGE_DEFENCE, 1);
-    /// ```
-    ///
-    /// Granted by `VampiricDefence`, an `AbstractStatPercentEffect`, so a
-    /// declared `20` merges as `mergeMul(stat, 1.2)`. Note the **direction is
-    /// Java's and it is backwards**: the only carrier is *Blood Siphon
-    /// Resistance* (14765, "Strong against Blood Siphon"), yet multiplying the
-    /// drained amount by 1.2…2.0 makes the "resistant" target *better* to drain.
-    /// Ported as written — the datapack's intent is not the shipped behaviour.
-    ///
-    /// It is live: 891 NPC templates carry 14765 and four of them are spawned —
-    /// Queen Shyeed (25514), Plague Golem (25523), Flamestone Giant (25524) and
-    /// Uruka (25527).
+    /// Multiplies the HP the attacker drains, so a higher value makes the
+    /// holder easier to drain, despite the name.
     AbsorbDamageDefence,
-    /// Java `Stat.MANA_CHARGE` ("manaCharge") — a flat bonus on the amount a
-    /// *recharge* skill restores, granted by Higher Mana Gain 285 (`ManaCharge`,
-    /// `mode=DIFF`, +22..81 by level). Read off the **recipient** by
-    /// `ManaHeal`/`ManaHealByLevel` as `getValue(MANA_CHARGE, amount)` —
-    /// i.e. `mul * amount + add`, so a DIFF grant is a flat addition.
+    /// Flat bonus on recharges, read off the recipient.
     ManaCharge,
-    /// Java `Stat.INVENTORY_NORMAL` ("inventoryLimit") — a flat bonus on top
-    /// of the race-based inventory-slot base. Expand Inventory (1372,
-    /// `EnlargeSlot` with no `<type>`, which defaults to this) raises it.
     InventoryNormal,
-    /// Java `Stat.STORAGE_PRIVATE` ("whLimit") — private-warehouse slot bonus.
-    /// Expand Warehouse (1371, `EnlargeSlot` `type=STORAGE_PRIVATE`) raises it.
     StoragePrivate,
-    /// Java `Stat.TRADE_SELL`/`TRADE_BUY` ("tradeSellLimit"/"tradeBuyLimit") —
-    /// private-store listing slot bonuses. Expand Trade (1370) carries two
-    /// `EnlargeSlot` effects, one per stat.
     TradeSell,
     TradeBuy,
-    /// Java `Stat.RECIPE_DWARVEN`/`RECIPE_COMMON` ("dwarfRecipeLimit"/
-    /// "commonRecipeLimit") — recipe-book slot bonuses. Expand Dwarven Craft
-    /// (1368) and Expand Common Craft (1369) raise them.
     RecipeDwarven,
     RecipeCommon,
-    /// Java `Stat.PHYSICAL_ATTACK_RANGE` ("pAtkRange") — the melee/bow reach
-    /// added on top of the equipped weapon's own range (`PRangeFinalizer`).
-    /// Archery 431/Snipe 972 (`DIFF`, bow-conditioned) raise it; Long Shot 113
-    /// too (level-scaled DIFF); Rapid Fire 413 cuts it (`PER -50`, a stance
-    /// trading range for reload speed) — all four gated on `<weaponType>BOW`.
     PhysicalAttackRange,
-    /// Java `Stat.BLOW_RATE` ("blowRate", multiplicative) — a factor on the
-    /// `Blow`/`FatalBlow` landing roll (`Formulas.calcBlowSuccess`). Focus
-    /// Death 355, Critical Blow 409, Mortal Strike 410 and Assassination 432
-    /// (`FatalBlowRate`, all `PER`) raise it. `Stat.BLOW_RATE_DEFENCE`
-    /// (`FatalBlowRateDefence`) is *not* ported — grepped the whole datapack,
-    /// nothing grants it, matching `INSTANT_KILL_RESIST`/`MAX_MOMENTUM`'s
-    /// established "dead in Java too" pattern.
     BlowRate,
-    /// The elemental attack values — Java `Stat.FIRE_POWER`… (`AttributeFinalizer`,
-    /// `PLAN_G19_ATTRIBUTES.md`). Fed by `AttackAttribute` effects (Holy Weapon
-    /// 1043's `HOLY +20`); read by `Formulas.calcAttributeBonus`'s attack side.
     FirePower,
     WaterPower,
     WindPower,
     EarthPower,
     HolyPower,
     DarkPower,
-    /// The elemental defence values — Java `Stat.FIRE_RES`…. Base comes from
-    /// the NPC template's `<attribute><defence …/>`; `DefenceAttribute`
-    /// effects (the Resist Fire family, Day of Doom's −50s) merge on top.
     FireRes,
     WaterRes,
     WindRes,
     EarthRes,
     HolyRes,
     DarkRes,
-    /// Java `STAT_STR` … `STAT_CHA` (`BaseStatFinalizer`): the `StatUp`
-    /// modifiers on the eight base stats, folded by [`BaseStats::refinalize`].
-    ///
-    /// [`BaseStats::refinalize`]: crate::model::components::stats::BaseStats::refinalize
     StatStr,
     StatDex,
     StatCon,
@@ -592,25 +279,17 @@ pub enum Stat {
     StatMen,
     StatLuc,
     StatCha,
-    /// Java `BONUS_EXP` / `BONUS_SP` (`ExpModify` / `SpModify`), percent
-    /// added to `getExpBonusMultiplier` / `getSpBonusMultiplier`.
     BonusExp,
     BonusSp,
-    /// Java `STAT_BONUS_SKILL_CRITICAL`: the Java `BaseStat` **ordinal**
-    /// (`STR, INT, DEX, WIT, CON, MEN, CHA, LUC`) whose bonus replaces STR's
-    /// in the physical skill-crit roll. `StatBonusSkillCritical` adds it.
+    /// A `BaseStat` number in datapack order (STR, INT, DEX, WIT, CON, MEN,
+    /// CHA, LUC): its bonus replaces STR's in the skill-crit roll.
     StatBonusSkillCritical,
-    /// Java `STAT_BONUS_SPEED`: the `BaseStat` ordinal (Java order) whose
-    /// value over 55 `SpeedFinalizer` adds to the base speeds.
-    /// `StatBonusSpeed` adds it.
+    /// A `BaseStat` number in datapack order: that stat's value over 55 adds to
+    /// the base speeds.
     StatBonusSpeed,
-    /// Java `WORLD_CHAT_POINTS` (`WorldChatPoints`), around the daily quota
-    /// in `Player.getWorldChatPoints`.
     WorldChatPoints,
 }
 
-/// Java `AttributeType` minus `NONE` (represented as `Option<Element>`): the
-/// six combat elements. Order matches the client ids (`findByClientId`).
 #[derive(
     Debug,
     Clone,
@@ -643,7 +322,6 @@ impl Element {
         Element::Dark,
     ];
 
-    /// `AttributeType.findByClientId` for the six elements.
     #[must_use]
     pub fn from_index(index: i32) -> Option<Self> {
         usize::try_from(index)
@@ -652,22 +330,17 @@ impl Element {
             .copied()
     }
 
-    /// `AttributeType.getOpposite`: fire/water, wind/earth, holy/dark.
     #[must_use]
     pub fn opposite(self) -> Self {
         let i = self.index();
         Self::ALL[if i.is_multiple_of(2) { i + 1 } else { i - 1 }]
     }
 
-    /// Index into per-element arrays (client-id order).
     #[must_use]
     pub fn index(self) -> usize {
         self as usize
     }
 
-    /// `Stat.valueOf(attribute + (defence ? "_RES" : "_POWER"))` — every caller
-    /// picks between the two sides off the same `defence` flag, so the pair is
-    /// one lookup in client-id order rather than two parallel matches.
     #[must_use]
     pub fn attribute_stat(self, defence: bool) -> Stat {
         let (power, res) = match self {
@@ -683,13 +356,6 @@ impl Element {
 }
 
 impl Stat {
-    /// Java `Stat.valueOf(name)` — the datapack's `<stat>` element name.
-    ///
-    /// Java's enum covers all ~200 stats; only the names the dist's
-    /// `<stat>` elements and `ServitorShare`'s param names use are mapped.
-    /// An unmapped name yields `None` and the effect is dropped, matching
-    /// Java's own behaviour on an unknown enum constant (`getEnum` throws and
-    /// the handler is skipped with a log).
     #[must_use]
     pub fn from_xml(name: &str) -> Option<Self> {
         const NAMES: [(&str, Stat); 14] = [
@@ -712,12 +378,6 @@ impl Stat {
     }
 }
 
-/// Java `model/stats/MoveType` — the creature's current locomotion state,
-/// which `StatByMoveType` effects are conditioned on.
-///
-/// Derived, not stored: Java computes it fresh in `Creature.getMoveType`
-/// (`isMoving() && isRunning()` → `Running`, `isMoving()` → `Walking`, else
-/// `Standing`), with `Player` overriding it to return `Sitting` while seated.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, strum::EnumString,
 )]
@@ -725,45 +385,21 @@ impl Stat {
 pub enum MoveType {
     Walking,
     Running,
-    /// Derived from `Player.sitting` (the seated branch wins over movement, as
-    /// in Java). The only skill in this dist that *conditions* on it is a
-    /// non-learnable belt-item skill (13200), but the move-type also drives the
-    /// seated regen bonus, which every character gets.
     Sitting,
     Standing,
 }
 
-/// A condition narrowing *when* a [`StatModifierEffect`](crate::model::skill::effects::StatModifierEffect)
-/// contributes. Java keeps one map per kind on `CreatureStat`, each with its
-/// own merge function and identity — which is why these stay two maps on
-/// [`StatModifiers`](crate::model::components::stats::StatModifiers) rather than one:
-///
-/// | variant | Java map | merge | identity |
-/// |---|---|---|---|
-/// | [`Self::MoveType`] | `_moveTypeStats` | `MathUtil::add` | `0.0` |
-/// | [`Self::Position`] | `_positionTypeStats` | `MathUtil::mul` | `1.0` |
-///
-/// Both are read at finalize time against the creature's *live* state, so the
-/// value swings as they move or as the attacker circles the target, with no
-/// stat recompute anywhere.
+/// Read against live state at finalize time; move type adds (identity 0),
+/// position multiplies (identity 1).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize)]
 pub enum StatQualifier {
-    /// `StatByMoveType` — counts only in this locomotion state.
     MoveType(MoveType),
-    /// `CriticalDamagePosition` — counts only when the *attacker* stands in
-    /// this position relative to the target (Focus Death 355, Focus Power 357).
     Position(crate::model::movement::Position),
-    /// `AttackAttributeAdd`: the contribution goes to this element's power
-    /// only if it is the one the `pump` picks — the strictly highest positive
-    /// `getAttackElementValue` in `AttributeType` order over what is folded so
-    /// far, or `FIRE` when none is positive. One qualified contribution per
-    /// element stands in for Java's single computed `mergeAdd`; unlike the
-    /// other two it merges into the ordinary `add` map.
+    /// Counts only for the element with the strictly highest positive attack
+    /// value so far (FIRE when none); merges into the ordinary `add` map.
     StrongestAttackAttribute(Element),
 }
 
-/// Java `StatModifierType` (`AbstractStatAddEffect`/`AbstractStatPercentEffect`):
-/// a buff either adds a flat amount or multiplies by `1 + amount/100`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum StatModifierType {
     Diff,
@@ -774,17 +410,13 @@ pub enum StatModifierType {
 mod tests {
     use super::*;
 
-    /// `SkillMastery` stores a `BaseStat` as a number and `calc_skill_mastery`
-    /// reads it back, so the two halves must agree. The numbers are **this**
-    /// enum's, deliberately not Java's — see [`BaseStat`].
     #[test]
     fn base_stat_ordinals_round_trip() {
         for name in ["STR", "DEX", "CON", "INT", "WIT", "MEN", "CHA", "LUC"] {
             let stat = name.parse::<BaseStat>().expect(name);
             assert_eq!(BaseStat::from_ordinal(stat.ordinal()), Some(stat), "{name}");
         }
-        // Java's order is STR, INT, DEX, WIT, CON, MEN — if it were ever copied
-        // across, INT would come out as DEX. Ordinal 1 must stay DEX.
+        // Ordinal 1 must stay DEX; in the datapack's order it is INT.
         assert_eq!(BaseStat::from_ordinal(1), Some(BaseStat::Dex));
         assert_eq!(BaseStat::Men.ordinal(), 5);
         assert_eq!(BaseStat::from_ordinal(8), None);

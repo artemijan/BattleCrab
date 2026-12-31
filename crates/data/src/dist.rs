@@ -1,43 +1,14 @@
-//! The dist catalogues, loaded once per test binary.
-//!
-//! `load_from` walks `dist/game/data` and parses the XML from scratch every
-//! call — 627 ms for `SkillData`, ~170 ms each for `ItemData` and `NpcData`,
-//! 1.15 s for a whole `GameData` — and several hundred call sites across these
-//! tests were each paying that again. So the first load in each process goes
-//! through [`snapshot`](snapshot): the parse happens once for the whole suite
-//! and every later process decodes the result (627 ms → 85 ms for `SkillData`).
-//!
-//! nextest gives every test its own process, so even the decode is paid once
-//! per test — about 1200 of them. Two rules keep that to what a test uses:
-//!
-//! * **Decode a table only when a test reads it.** Every accessor hands out a
-//!   handle onto a `LazyLock`; nothing is decoded until the first read, and
-//!   `GameData` is snapshotted one catalogue per file, so a test that reads
-//!   the quests' NPCs and items never decodes the 35 MB of skills.
-//! * **Copy a table only when a test writes it.** The `*_owned` accessors and
-//!   [`game_data_owned`] return [`Catalogue`] handles — the type `GameData`
-//!   holds its tables in — which copy the shared table on the first write
-//!   (`insert_for_test`, a GM reload) and never otherwise. Moving one into
-//!   `world.data` costs nothing.
-//!
-//! `LazyLock` decodes on first use, so a filtered `cargo test` run that
-//! touches none of these still pays nothing.
-
 use crate::{Catalogue, GameData, snapshot};
 use std::sync::LazyLock;
 
 const DIST: &str = crate::DIST_GAME;
 
-/// Defines a catalogue's shared parse, its borrowing accessor, and — given a
-/// third name — the accessor that hands out a [`Catalogue`] of it. Catalogues
-/// no test needs to own stay borrow-only.
 macro_rules! cached {
     ($cell:ident, $borrow:ident, $ty:ty) => {
         static $cell: LazyLock<$ty> = LazyLock::new(|| {
             snapshot::cached(stringify!($borrow), DIST, || <$ty>::load_from(DIST))
         });
 
-        /// The shared parse — for tests that only read.
         pub fn $borrow() -> &'static $ty {
             &$cell
         }
@@ -45,8 +16,6 @@ macro_rules! cached {
     ($cell:ident, $borrow:ident, $owned:ident, $ty:ty) => {
         cached!($cell, $borrow, $ty);
 
-        /// A handle of the test's own — to mutate (copied on the first write)
-        /// or to move into a world (free).
         pub fn $owned() -> Catalogue<$ty> {
             Catalogue::snapshot(&$cell)
         }
@@ -72,25 +41,17 @@ cached!(
 cached!(SPAWNS, spawns, crate::spawn_data::SpawnData);
 cached!(KARMA, karma, crate::karma_loss_data::KarmaLossData);
 
-/// The whole datapack, as `GameData::load_from(DIST)` builds it — for tests
-/// that only read.
 #[must_use]
 pub fn game_data() -> &'static GameData {
     static CELL: LazyLock<GameData> = LazyLock::new(game_data_handles);
     &CELL
 }
 
-/// A `GameData` of the test's own: every table is a handle onto the shared
-/// parse, so this costs a pointer copy per table; a table is decoded when the
-/// test first reads it and copied when it first writes it.
 #[must_use]
 pub fn game_data_owned() -> GameData {
     game_data().clone()
 }
 
-/// The real parse, for a process that found a catalogue's snapshot missing or
-/// stale. It writes every catalogue's snapshot while it is at it, so the miss
-/// is paid once for the suite rather than once per catalogue.
 fn parsed_game_data() -> &'static GameData {
     static CELL: LazyLock<GameData> = LazyLock::new(|| {
         let data = GameData::load_from(DIST);
@@ -100,15 +61,6 @@ fn parsed_game_data() -> &'static GameData {
     &CELL
 }
 
-/// `GameData`'s catalogues, one snapshot file each.
-///
-/// `shared` lists the catalogues `GameData::load_from` builds with exactly the
-/// call a standalone accessor above makes (same loader, same arguments, no
-/// later fix-up in `load_from_with`), so they point at that accessor's parse
-/// and a test that reads both decodes it once. Everything else — including
-/// `item_data` (option-attached and skill-fixed after its load), `npc_data`
-/// (loaded with the skills) and `player_templates` (sized by the experience
-/// table) — is snapshotted from the real `GameData` parse.
 macro_rules! game_data_catalogues {
     (
         shared { $($shared:ident: $cell:ident),* $(,)? }
@@ -124,8 +76,6 @@ macro_rules! game_data_catalogues {
                     });
                     Catalogue::snapshot(&CELL)
                 },)*
-                // What `load_from_with` sets these to: the root it was given,
-                // and the defaults `main.rs` overwrites from the config.
                 root: DIST.to_string(),
                 combat_caps: crate::CombatCaps::default(),
                 gm: crate::GmSettings::default(),
@@ -222,9 +172,6 @@ game_data_catalogues! {
     }
 }
 
-/// Run `load` on a throwaway datapack root (ending in `/`, as the loaders
-/// expect) that holds just `files`, each a path below the root and its text.
-///
 /// # Panics
 ///
 /// When a file cannot be written.
@@ -257,15 +204,6 @@ mod tests {
         );
     }
 
-    /// The premise of `game_data_catalogues!`'s `shared` list: each of those
-    /// catalogues is the same table whether `GameData::load_from` builds it or
-    /// the standalone accessor's loader does. If a fix-up in `load_from_with`
-    /// ever starts touching one of them, this fails and the catalogue moves to
-    /// `own`, rather than tests silently reading the unfixed table.
-    ///
-    /// Both sides are fresh parses, not snapshot decodes: a decoded hash map
-    /// can iterate in another order than the parsed one, so only two parses
-    /// are sure to encode to the same bytes.
     #[test]
     fn shared_catalogues_match_the_game_data_parse() {
         use crate::{SkillData, SkillTreeData, karma_loss_data::KarmaLossData};

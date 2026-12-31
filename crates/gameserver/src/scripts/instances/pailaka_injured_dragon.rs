@@ -1,19 +1,3 @@
-//! Pailaka - Injured Dragon (instance 45) — port of
-//! `dist/game/data/scripts/instances/PailakaInjuredDragon/`: the Varka's hold
-//! on the Ketra altar in quest 144. Ten rooms of guards, each shutting the way
-//! on until they are dead; wizards who show themselves only to strike; and
-//! Latana, with the scene of her waking.
-//!
-//! F245: the second step was given even to those the entry refused; everything
-//! Latana and the wizards did hung on the player they had seen first and ended
-//! when that player left; a room cleared with nobody inside never opened its
-//! way; the cameras, the target of her scene and the flames she lays at a
-//! player's feet were told to go and stayed; a wizard who healed another hated
-//! them for it.
-//!
-//! Not ported: the guard against blows from afar (`LongRangeGuardRate`), which
-//! none of these Varka has in the data.
-
 use crate::game_loop::npc::{ai, cast};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::zones;
@@ -51,8 +35,7 @@ const RISE_OF_LATANA: (i32, i32) = (5759, 1);
 
 const SHIELD: i32 = 13032;
 const HEALING_POTION: i32 = 13033;
-/// What the rooms' guards held: the scroll, and the rooms any of which may
-/// give it, once.
+/// The scroll, and the rooms any one of which may give it, once only.
 const UPGRADES: [(i32, &[i32]); 2] = [
     (13056, &[2_316_001, 2_316_002, 2_316_003]),
     (13057, &[2_316_007, 2_316_008]),
@@ -63,8 +46,8 @@ const SUPPORTER_AT: (i32, i32, i32, i32) = (105_974, -41794, -1784, 32768);
 
 const SEEN: &str = "creatureSeen";
 
-/// A shot: the timer that takes it, its eleven numbers after the camera, and
-/// what comes after how long.
+/// The timer that takes the shot, its eleven camera numbers, the next timer and
+/// its delay.
 type Shot = (&'static str, [i32; 11], &'static str, u64);
 
 const SHOTS: [Shot; 14] = [
@@ -155,12 +138,10 @@ const SHOTS: [Shot; 14] = [
 ];
 const LAST_SHOT: [i32; 11] = [450, 200, 3, 0, 15000, 10000, -15, 20, 1, 1, 1];
 
-/// The NPC leaves.
 const GO: &str = "SUICIDE";
 
 pub struct PailakaInjuredDragon;
 
-/// One of the two skills in the Varka's parameters, at the attacker.
 fn cast_own_skill(world: &mut World, varka: i32, target: i32) {
     let name = *world.pick(&["Skill01_ID", "Skill02_ID"]);
     let skill = crate::game_loop::npc::npc_template(world, varka)
@@ -171,8 +152,6 @@ fn cast_own_skill(world: &mut World, varka: i32, target: i32) {
     }
 }
 
-/// A warrior struck, or called by another who was: at hand it fights on, from
-/// farther it casts, one time in three.
 pub(crate) fn strike_back(world: &mut World, warrior: i32, attacker: i32) {
     if crate::game_loop::space::distance::distance_2d(world, warrior, attacker)
         .is_some_and(|d| d < 40.0)
@@ -193,7 +172,6 @@ fn shoot(ctx: &mut QuestCtx, s: [i32; 11]) {
     }
 }
 
-/// Whoever is in the instance and alive.
 fn prey(ctx: &QuestCtx) -> Option<i32> {
     let world = ctx.npc_instance();
     ctx.instance_players(world)
@@ -201,14 +179,12 @@ fn prey(ctx: &QuestCtx) -> Option<i32> {
         .find(|&p| !ctx.is_oid_dead(p))
 }
 
-/// `addSkillCastDesire` at a player.
 fn cast_at(ctx: &mut QuestCtx, player: i32, skill: (i32, i32), desire: f64) {
     let npc = ctx.npc;
     ctx.npc_add_damage_hate(npc, player, 0.0, desire);
     ctx.npc_do_cast(npc, player, skill);
 }
 
-/// The room's guards are dead: its way opens, and what they held falls.
 fn clear_room(ctx: &mut QuestCtx) {
     let (trap, world) = (ctx.npc, ctx.npc_instance());
     let guards = ctx.npc_param(trap, "control_maker").unwrap_or_default();
@@ -238,8 +214,6 @@ fn clear_room(ctx: &mut QuestCtx) {
     ctx.delete_npc();
 }
 
-/// Latana meets a player of the quest: the scene, or, for one who has killed
-/// her before, the supporter in her place.
 fn wake(ctx: &mut QuestCtx, player: i32, first_shot: &str) {
     let latana = ctx.npc;
     if ctx.npc_var_int(SEEN) != 0 {
@@ -294,7 +268,7 @@ fn latana_attacks(ctx: &mut QuestCtx) {
 
 impl QuestScript for PailakaInjuredDragon {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
+        // -1: an instance script, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

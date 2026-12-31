@@ -1,7 +1,3 @@
-//! Environment / GM-effect broadcast packets: the atmosphere and screen-shake
-//! effects the `AdminEffects` handler fires. Ported 1:1 from
-//! `serverpackets/{Earthquake,SunRise,SunSet,ExRedSky,PlaySound}`.
-
 use super::opcodes;
 use commons::network::{
     Field::{I32, Str},
@@ -9,48 +5,34 @@ use commons::network::{
 };
 use commons::number::ToNumber;
 
-/// Port of `serverpackets/Earthquake` — a localised screen-shake centred on
-/// `(x, y, z)`. Broadcast to the caster's surrounding regions.
-/// Java's trailing int is left out: no client uses it.
 #[must_use]
 pub fn earthquake(x: i32, y: i32, z: i32, intensity: i32, duration: i32) -> Vec<u8> {
     opcodes::EARTHQUAKE.ints(&[x, y, z, intensity, duration])
 }
 
-/// Port of `serverpackets/SunRise` (day) — a bodyless static packet.
 #[must_use]
 pub fn sun_rise() -> Vec<u8> {
     vec![opcodes::SUN_RISE]
 }
 
-/// Port of `serverpackets/SunSet` (night) — a bodyless static packet.
 #[must_use]
 pub fn sun_set() -> Vec<u8> {
     vec![opcodes::SUN_SET]
 }
 
-/// Port of `serverpackets/ExRedSky` — the blood-red sky, `duration` seconds.
 #[must_use]
 pub fn ex_red_sky(duration: i32) -> Vec<u8> {
     opcodes::EX_RED_SKY.ints(&[duration])
 }
 
-/// Port of `serverpackets/ExChangeClientEffectInfo`: `kind` 0 is the zone's
-/// state (the Ice Queen's throne hall whole, 1, or in ruins, 2).
+/// `kind` 0 is the zone's state: 1 the Ice Queen's throne hall whole, 2 in
+/// ruins.
 #[must_use]
 pub fn ex_change_client_effect_info(kind: i32, key: i32, value: i32) -> Vec<u8> {
     opcodes::EX_CHANGE_CLIENT_EFFECT_INFO.ints(&[kind, key, value])
 }
 
-/// `ExShowScreenMessage(String text, int position, int time)` — an on-screen
-/// banner of free text for `time` ms at `position` (`TOP_CENTER = 2`).
-///
-/// The `MULTILANG_ENABLE` localisation branch is skipped (off by default), so
-/// this is the plain `writeImpl`: the fixed field block then, since
-/// `npcString == -1`, the raw text. `type = 2`, `sysMessageId = -1`; the
-/// font, colour, shadow, effect and fade fields are the `(text, time)`
-/// constructor's defaults (all 0/false). For a client-side string see
-/// [`ex_show_screen_message_npc_string`].
+/// `time` is in milliseconds; `position` 2 is top centre.
 #[must_use]
 pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
     let mut w = screen_message_header(position, time, -1, false);
@@ -58,10 +40,6 @@ pub fn ex_show_screen_message(text: &str, position: i32, time: i32) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExShowScreenMessage(String text, int position, int time, int size,
-/// boolean fade, boolean showEffect)` — the **type 1** banner the `PvP` events
-/// and the Happy Hours coin grant send: free text with its own size, fade and
-/// effect flags.
 #[must_use]
 pub fn ex_show_screen_message_styled(
     text: &str,
@@ -72,24 +50,22 @@ pub fn ex_show_screen_message_styled(
     show_effect: bool,
 ) -> Vec<u8> {
     opcodes::EX_SHOW_SCREEN_MESSAGE.packet(&[
-        I32(1),  // type
-        I32(-1), // sysMessageId
+        I32(1),
+        I32(-1),
         I32(position),
-        I32(size),                   // FontSize
-        I32(0),                      // FontType
-        I32(0),                      // MsgColor: 0 is drawn white
-        I32(0),                      // ShadowType
-        I32(i32::from(show_effect)), // BackgroundType
+        I32(size),
+        I32(0),
+        I32(0),
+        I32(0),
+        I32(i32::from(show_effect)),
         I32(time),
         I32(i32::from(fade)),
-        I32(-1), // npcString
+        I32(-1),
         Str(text),
     ])
 }
 
-/// Everything up to and including the `npcString` field — the whole packet but
-/// its tail, which is the only part the two `ExShowScreenMessage` constructors
-/// disagree on. `npc_string_id` of `-1` selects the free-text form.
+/// An `npc_string_id` of -1 selects the free-text form.
 fn screen_message_header(
     position: i32,
     time: i32,
@@ -97,29 +73,22 @@ fn screen_message_header(
     effect: bool,
 ) -> PacketWriter {
     let mut w = opcodes::EX_SHOW_SCREEN_MESSAGE.writer();
-    w.write_i32(2); // type
-    w.write_i32(-1); // sysMessageId
+    w.write_i32(2);
+    w.write_i32(-1);
     w.write_i32(position);
-    w.write_i32(0); // FontSize
-    w.write_i32(0); // FontType
-    w.write_i32(0); // MsgColor: 0 is drawn white
-    w.write_i32(0); // ShadowType
-    w.write_i32(i32::from(effect)); // BackgroundType
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(i32::from(effect));
     w.write_i32(time);
-    w.write_i32(0); // fade (false)
+    w.write_i32(0);
     w.write_i32(npc_string_id);
     w
 }
 
-/// `ExShowScreenMessage(NpcStringId npcString, int position, int time,
-/// String... params)` — the same banner, but the text comes from the client's
-/// own string table instead of the wire.
-///
-/// The field block is identical to [`ex_show_screen_message`]; only the tail
-/// differs, and it is an either/or, not both: Java writes the free text **only
-/// when `npcString == -1`**, and otherwise writes the parameter strings. So a
-/// caller must not expect to send an npcString *and* a literal — passing an
-/// empty `params` is the no-substitution case and writes nothing at all.
+/// The text comes from the client's string table: the parameters are written in
+/// place of a literal, never both.
 #[must_use]
 pub fn ex_show_screen_message_npc_string(
     npc_string_id: i32,
@@ -130,8 +99,6 @@ pub fn ex_show_screen_message_npc_string(
     ex_show_screen_message_npc_string_effect(npc_string_id, position, time, false, params)
 }
 
-/// The `ExShowScreenMessage(npcString, position, time, showEffect, params)`
-/// overload: [`ex_show_screen_message_npc_string`] with the effect flag.
 #[must_use]
 pub fn ex_show_screen_message_npc_string_effect(
     npc_string_id: i32,
@@ -147,19 +114,16 @@ pub fn ex_show_screen_message_npc_string_effect(
     w.into_bytes()
 }
 
-/// `ExPVPMatchCCRecord` states (Java constants).
 pub const PVP_MATCH_INITIALIZE: i32 = 0;
 pub const PVP_MATCH_UPDATE: i32 = 1;
 pub const PVP_MATCH_FINISH: i32 = 2;
 
-/// `ExPVPMatchCCRecord(state, players)` — the `TvT` / command-channel scoreboard
-/// (G28). `state` is 0 initialize / 1 update / 2 finish. `players` is
-/// `(name, score)`, capped at the client's 25 slots and pre-sorted by the caller
-/// (Java `Util.sortByValue(scores, descending)`).
+/// `state`: 0 initialize, 1 update, 2 finish. `players` are `(name, score)`,
+/// sorted by the caller; the client has 25 slots.
 #[must_use]
 pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_PVP_MATCH_CCRECORD.writer();
-    w.write_i32(state); // 0 initialize, 1 update, 2 finish
+    w.write_i32(state);
     w.write_i32(players.len().min(25).to_i32());
     for (name, score) in players.iter().take(25) {
         w.write_string(name);
@@ -168,24 +132,20 @@ pub fn ex_pvp_match_cc_record(state: i32, players: &[(&str, i32)]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExPVPMatchCCMyRecord`: the player's own points.
 #[must_use]
 pub fn ex_pvp_match_cc_my_record(points: i32) -> Vec<u8> {
     opcodes::EX_PVP_MATCH_CCMY_RECORD.ints(&[points])
 }
 
-/// `ExPVPMatchCCRetire`: the scoreboard goes away.
 #[must_use]
 pub fn ex_pvp_match_cc_retire() -> Vec<u8> {
     opcodes::EX_PVP_MATCH_CCRETIRE.packet(&[])
 }
 
-/// One team on [`ex_pvp_match_record`]: its kills, and each member's name,
-/// kills and deaths.
+/// A team's kills, then each member's name, kills and deaths.
 pub type MatchTeam = (i32, Vec<(String, i32, i32)>);
 
-/// `ExPVPMatchRecord`: the Underground Coliseum's scoreboard, blue first.
-/// `state` is one of the `PVP_MATCH_*`; `winner` is 1 blue, 2 red, 0 nobody.
+/// Blue team first. `winner`: 1 blue, 2 red, 0 nobody.
 #[must_use]
 pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> Vec<u8> {
     let mut w = opcodes::EX_PVP_MATCH_RECORD.writer();
@@ -207,29 +167,18 @@ pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> V
     w.into_bytes()
 }
 
-/// `ExPVPMatchUserDie`: the two kill counts, blue first.
 #[must_use]
 pub fn ex_pvp_match_user_die(blue: i32, red: i32) -> Vec<u8> {
     opcodes::EX_PVP_MATCH_USER_DIE.ints(&[blue, red])
 }
 
-// `PlaySound` for the GM `//play_sound` reuses the quest-sound builder
-// (`server_packets::play_sound`) — identical wire form.
-
-/// A raw `MagicSkillUse` for the `//effect` / `//npc_use_skill` admin command,
-/// where the animation source (`caster`) may be an NPC — so the
-/// [`super::magic_skill_use`] builder, which takes a `&Player`, does not apply.
-/// Java calls `new MagicSkillUse(target, activeChar, skill, level, hittime,
-/// reuseDelay)`: the GM's *target* creature plays the animation and the *GM*
-/// is the packet's target. `reuse_group = -1` and `actionId = -1` are the
-/// 6-arg constructor's defaults (no action id); `reuse_delay` is the caller's
-/// own `reuseDelay` argument.
-/// `ground` is the caster's `getCurrentSkillWorldPosition()`, which the
-/// constructor reads for every player caster (`None` for anyone else).
+/// The `caster` creature plays the animation and `target` is the packet's
+/// target. `ground` is the skill's world position, `None` for a non-player
+/// caster.
 #[must_use]
 pub fn magic_skill_use_raw(
-    caster: (i32, i32, i32, i32), // animation source: (object_id, x, y, z)
-    target: (i32, i32, i32, i32), // packet target: (object_id, x, y, z)
+    caster: (i32, i32, i32, i32), // `(object_id, x, y, z)`
+    target: (i32, i32, i32, i32), // `(object_id, x, y, z)`
     skill_id: i32,
     skill_level: i32,
     hit_time: i32,
@@ -249,10 +198,8 @@ pub fn magic_skill_use_raw(
     )
 }
 
-/// [`magic_skill_use_raw`] with Java's full constructor: the reuse group and
-/// the trailing `actionId` (a summon's cast names the action-bar button,
-/// `ActionData.getSkillActionId`, so the owner's client shows that button's
-/// reuse; `-1`, anyone else, writes `0, 0`).
+/// `action_id` names the action-bar button of a summon's cast, so the owner's
+/// client shows its reuse; -1 writes none.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn magic_skill_use_with_action(
@@ -267,7 +214,7 @@ pub fn magic_skill_use_with_action(
     ground: Option<(i32, i32, i32)>,
 ) -> Vec<u8> {
     let mut w = opcodes::MAGIC_SKILL_USE.writer();
-    w.write_i32(0); // casting bar: NORMAL
+    w.write_i32(0);
     w.write_i32(caster.0);
     w.write_i32(target.0);
     w.write_i32(skill_id);
@@ -278,7 +225,7 @@ pub fn magic_skill_use_with_action(
     w.write_i32(caster.1);
     w.write_i32(caster.2);
     w.write_i32(caster.3);
-    w.write_i16(0); // isGroundTargetSkill ? 65535 : 0
+    w.write_i16(0);
     match ground {
         None => w.write_i16(0),
         Some((x, y, z)) => {
@@ -291,12 +238,11 @@ pub fn magic_skill_use_with_action(
     w.write_i32(target.1);
     w.write_i32(target.2);
     w.write_i32(target.3);
-    w.write_i32(i32::from(action_id >= 0)); // actionId used
-    w.write_i32(action_id.max(0)); // actionId
+    w.write_i32(i32::from(action_id >= 0));
+    w.write_i32(action_id.max(0));
     w.into_bytes()
 }
 
-/// `ExBrBroadcastEventState(event, state)`: an event's badge by the map.
 #[must_use]
 pub fn ex_br_broadcast_event_state(event: i32, state: i32) -> Vec<u8> {
     let mut w = opcodes::EX_BR_BROADCAST_EVENT_STATE.writer();

@@ -1,25 +1,6 @@
-//! `grandboss_data.currentHP`/`currentMP` become `double`, so SQLite stores
-//! them as REAL.
-//!
-//! The columns shipped as `decimal(30,15)`, which gives them **NUMERIC**
-//! affinity: SQLite keeps such a value as INTEGER whenever it converts
-//! losslessly. Baium's stock 4068372 HP is one of those, and so is the `0.0`
-//! that `on_grand_boss_killed` writes for every boss it kills. sqlx then
-//! refuses INTEGER → `f64` ("mismatched types"), which fails the *whole*
-//! `SELECT` — one integral row takes every other row with it. The loader
-//! swallowed that error and returned no bosses at all, so nothing spawned:
-//! no Queen Ant in the Ant Nest, no Orfen, no Antharas (GitHub #19).
-//!
-//! `double` has REAL affinity, which converts an integral value to a float on
-//! the way in instead. That is what `npc_respawns.currentHp` has always used —
-//! the same column, one table over, and the reason raid bosses never broke this
-//! way.
-//!
-//! The values already stored as INTEGER stay INTEGER until they are rewritten,
-//! so the rebuild `CAST`s them. SQLite cannot change a column type in place;
-//! this is the same create-copy-drop-rename dance as
-//! [`super::m20260801_000003_master_accounts`], and likewise skipped outright
-//! when the column is already `double` (a fresh database, or a re-run).
+//! SQLite stores an integral `decimal(30,15)` value as INTEGER, which sqlx
+//! refuses to read as `f64`, failing the whole `SELECT`. `double` converts to
+//! REAL; values already stored need the `CAST`.
 
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
@@ -27,7 +8,6 @@ use sea_orm_migration::sea_orm::{ConnectionTrait, DatabaseBackend, Statement};
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// `grandboss_data` columns, in dist order.
 const CARRIED: &[&str] = &[
     "boss_id",
     "loc_x",
@@ -40,8 +20,6 @@ const CARRIED: &[&str] = &[
     "status",
 ];
 
-/// The declared type of `grandboss_data.currentHP`, or `None` if the table or
-/// the column is not there.
 async fn hp_column_type(manager: &SchemaManager<'_>) -> Result<Option<String>, DbErr> {
     let rows = manager
         .get_connection()
@@ -58,8 +36,6 @@ async fn hp_column_type(manager: &SchemaManager<'_>) -> Result<Option<String>, D
     Ok(None)
 }
 
-/// Build `grandboss_data_new` with `currentHP`/`currentMP` declared as `ty`,
-/// copy every row across casting those two, then swap it into place.
 async fn rebuild(manager: &SchemaManager<'_>, ty: &str, cast: &str) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -156,16 +132,12 @@ async fn rebuild(manager: &SchemaManager<'_>, ty: &str, cast: &str) -> Result<()
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
     async fn up(&self, manager: &SchemaManager) -> Result<(), DbErr> {
-        // A repair of SQLite storage classes. PostgreSQL databases are built
-        // by the baseline with `DOUBLE PRECISION` from the start.
         if manager.get_database_backend() != DatabaseBackend::Sqlite {
             return Ok(());
         }
         let Some(ty) = hp_column_type(manager).await? else {
-            return Ok(()); // no table yet — the baseline builds it as `double`
+            return Ok(());
         };
-        // Any REAL-affinity spelling counts as done; only the shipped
-        // `decimal(30,15)` needs the rebuild.
         if ty.to_uppercase().contains("DOUB") {
             return Ok(());
         }
@@ -182,9 +154,8 @@ impl MigrationTrait for Migration {
         if !ty.to_uppercase().contains("DOUB") {
             return Ok(());
         }
-        // `CAST(… AS NUMERIC)` is what a NUMERIC-affinity column would have
-        // applied on insert, so rolling back restores the storage classes the
-        // old schema produced — integral values included.
+        // `CAST(… AS NUMERIC)` restores the storage classes of the old column,
+        // integral values included.
         rebuild(manager, "decimal(30,15)", "NUMERIC").await
     }
 }

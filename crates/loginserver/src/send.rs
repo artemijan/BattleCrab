@@ -1,14 +1,9 @@
-//! Writing to a peer that may have stopped reading. Once its buffers are full a
-//! write waits, and with it the whole connection task.
-
 use std::io::{Error, ErrorKind, Result};
 use std::time::Duration;
 
 use commons::network::write_frame;
 use tokio::io::AsyncWrite;
 
-/// How long one packet may take. They are small: this only runs out when the
-/// peer reads nothing at all.
 pub const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 
 /// [`write_frame`], or a `TimedOut` error after `limit`. Close the connection
@@ -36,7 +31,6 @@ mod tests {
         let (mut ours, _theirs) = tokio::io::duplex(8);
         let limit = Duration::from_millis(50);
         write_frame_within(&mut ours, &[0; 4], limit).await.unwrap();
-        // Bounded here too, so that a missing limit fails instead of hanging.
         let sent = write_frame_within(&mut ours, &[0; 100], limit);
         let sent = tokio::time::timeout(Duration::from_secs(5), sent)
             .await

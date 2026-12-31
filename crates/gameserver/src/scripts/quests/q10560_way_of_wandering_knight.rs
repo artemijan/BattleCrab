@@ -1,13 +1,3 @@
-//! Way of the Wandering Knight (10560) — port of
-//! `dist/game/data/scripts/quests/Q10560_WayOfWanderingKnight/`: Herphah's
-//! first lesson. Clans, the guide's buffs, and the first amity level with the
-//! Adventure Guild.
-//!
-//! F176 on the start button. F223: the buttons worked at any step, the reward
-//! among them; Herphah and Penny had nothing to say at four steps, so a
-//! window closed at the wrong moment ended the quest; and the guide had no
-//! buff for a Sword Muse or a Spectral Dancer.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::LevelIn,
@@ -19,12 +9,10 @@ use data::enums::Faction;
 
 pub const QUEST_NAME: &str = "Q10560_WayOfWanderingKnight";
 
-/// Herphah, and Penny of the Adventure Guild, in the Town of Aden.
 pub const HERPHAH: i32 = 34362;
 pub const PENNY: i32 = 34413;
 const ADVENTURERS_GUIDE: i32 = 32327;
 
-/// The melodies and sonatas everyone gets.
 const GROUP_BUFFS: [i32; 7] = [15642, 15643, 15644, 15645, 15651, 15652, 15653];
 const KNIGHTS_HARMONY: i32 = 15648;
 const WARRIORS_HARMONY: i32 = 15649;
@@ -35,13 +23,10 @@ pub const BLESSED_SPIRITSHOT_R: i32 = 22434;
 pub const PA_ART_OF_SEDUCTION: i32 = 37928;
 const ELEMENTARY_SEED_BRACELET: i32 = 48072;
 
-/// The levels of 10560 to 10562.
 pub const LEVELS: std::ops::RangeInclusive<i32> = 85..=97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(LevelIn(LEVELS), "noLevel.html")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (HERPHAH, Created, "34362-01.htm"),
     (HERPHAH, At(1), "34362-04.htm"),
@@ -89,7 +74,7 @@ impl QuestScript for Q10560WayOfWanderingKnight {
             ("34362-04.htm", _) => {
                 ctx.accept_quest()?;
             }
-            // The client's help on joining a clan, and on creating one.
+            // The client's help page on joining and creating a clan.
             ("34362-05.html", 1) => ctx.tutorial_show_id(46),
             ("34362-06.html", 1) => ctx.tutorial_show_id(22),
             ("34362-07.html", 1) => ctx.set_cond(2, true),

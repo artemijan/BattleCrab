@@ -1,11 +1,3 @@
-//! Kamael Disarray (10537) — port of
-//! `dist/game/data/scripts/quests/Q10537_KamaelDisarray/`: the kamael among
-//! the giants' trackers: thirty lesser giants raised with Retbach's shine
-//! stone, his report to Krenaht, and his end, once, from 100 with the Giant
-//! Trackers' trust. F176 on the start button. F237: every button of Retbach's
-//! and Krenaht's worked at any step, and his last scene, with the killers it
-//! calls, could be played over and over.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, MinLevel},
     StartRule,
@@ -28,24 +20,18 @@ const ELEXIR_OF_MIND: i32 = 37098;
 const ELEXIR_OF_CP: i32 = 37099;
 const INJECT_SHINE_ENERGY: i32 = 18583;
 const MIN_LEVEL: i32 = 100;
-/// The `NpcString` of the counter in the quest log.
 const LOG: (i32, bool) = (553_706, true);
 
-/// How many giants, under the name the log has always kept them.
 const KILLED: &str = "AncientGhosts";
 const NEEDED: i32 = 30;
 const SCENE_MS: u64 = 15_000;
 const RAISED_MS: u64 = 60_000;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (FactionLevel(Faction::GiantTrackers, 2), "34237-00.htm"),
     (MinLevel(MIN_LEVEL), "34237-00.htm"),
 ];
 
-/// Shine energy injected into a giant's root by a player at `cond`: at three in
-/// ten it rises as a lesser giant soldier and strikes. Also Giants' Evolution
-/// (10538).
 pub(in crate::scripts) fn raise_giant(ctx: &mut QuestCtx, skill_id: i32, cond: i32) {
     if skill_id != INJECT_SHINE_ENERGY || !ctx.has_qs() || !ctx.is_cond(cond) {
         return;

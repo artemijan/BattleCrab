@@ -1,8 +1,3 @@
-//! Reports from Cruma Tower, Part 1 (10772) — port of
-//! `dist/game/data/scripts/quests/Q10772_ReportsFromCrumaTowerPart1/`:
-//! Janssen's report goes to Queen Navari by a magic owl summoned in Cruma
-//! Tower.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, MinLevel, Race},
@@ -22,7 +17,6 @@ const MIN_LEVEL: i32 = 45;
 const ERTHEIA: i32 = 6;
 pub(in crate::scripts) const TO_QUEEN_NAVARI_OF_FAERON: i32 = 1_802_541;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "30484-00.htm"),
     (MinLevel(MIN_LEVEL), "30484-00.htm"),
@@ -32,7 +26,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (JANSSEN, Created, "30484-01.htm"),
     (JANSSEN, At(1), "30484-07.html"),
@@ -43,15 +36,12 @@ const TALK: &[TalkPage] = &[
 
 pub struct Q10772ReportsFromCrumaTowerPart1;
 
-/// No magic owl within 700 of the player.
 pub(in crate::scripts) fn no_owl_near(ctx: &QuestCtx) -> bool {
     !ctx.visible_npcs(ctx.player, Some(700))
         .into_iter()
         .any(|n| crate::game_loop::npc::npc_id_of(ctx.world, n) == Some(MAGIC_OWL))
 }
 
-/// The `DESPAWN_OWL` timer, here and in Part 2: the magic owl it was set on
-/// goes.
 pub(in crate::scripts) fn despawn_owl(ctx: &mut QuestCtx, event: &str) {
     if event == "DESPAWN_OWL"
         && ctx.npc != 0
@@ -100,8 +90,8 @@ impl QuestScript for Q10772ReportsFromCrumaTowerPart1 {
             }
             "despawn_owl" => {
                 let owl = ctx.npc;
-                // Only at the owl (round 8, as 10777): sent by hand at
-                // Janssen it finished the step with no owl.
+                // Only at the owl: a bypass sent at Janssen would finish the
+                // step with no owl.
                 if ctx.is_cond(1) && ctx.npc_id == MAGIC_OWL {
                     ctx.add_timer("DESPAWN_OWL", 4000, owl, 0);
                     ctx.npc_say_of(owl, TO_QUEEN_NAVARI_OF_FAERON);

@@ -1,30 +1,20 @@
-//! The sub-pledges — academy, royal guard and knights: creating and joining
-//! one, graduation and its reward, sponsors, rename and reorganise.
-
 use super::*;
 
-/// Pair (1) or unpair (0) the sponsor and the academy member P3003.
 fn mentor_body(set: i32, sponsor: &str) -> Vec<u8> {
     packet_body(&[&set, &sponsor, &"P3003"])
 }
 
 fn reorganize_body(member_name: &str, new_pledge_type: i32, selected_member: &str) -> Vec<u8> {
     let mut w = PacketWriter::new();
-    w.write_i32(1); // isMemberSelected
+    w.write_i32(1);
     w.write_string(member_name);
     w.write_i32(new_pledge_type);
     w.write_string(selected_member);
     w.into_bytes()
 }
 
-/// Salvation founds a unit on the first join (`Player.setPledgeType` →
-/// `createSubPledge`): inviting into the academy creates an "ELITE" unit led
-/// by the clan leader. The accept gives pledge type -1, power grade 9 and
-/// pledge class 1 (the academy branch, from clan level 6). A type that is no
-/// `SUBUNIT_*` is dropped.
-///
-/// Joining also stamps the level the graduation reward is computed from. It is
-/// the *joining* level, so it has to be captured here and outlive the session.
+/// The first academy join founds the unit, led by the clan leader, and stamps
+/// the joining level that the graduation reward is computed from.
 #[test]
 fn academy_join_founds_the_unit() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -81,7 +71,6 @@ fn academy_join_founds_the_unit() {
         1
     );
 
-    // A main-pledge recruit is not an academy member.
     let _c_rx = ingame_player(&mut world, 3, 3004, 0, 0, 0);
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3004, 0));
     clans::handle_request_answer_join_pledge(&mut world, 3, &int_body(1));
@@ -89,8 +78,6 @@ fn academy_join_founds_the_unit() {
     assert_eq!((c.clan_id, c.lvl_joined_academy), (5000, 0));
 }
 
-/// Reorganize moves one member, founding the unit it names; a departing
-/// captain vacates their unit's leader slot.
 #[test]
 fn reorganize_founds_the_unit_and_a_leaving_captain_vacates_it() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -101,8 +88,7 @@ fn reorganize_founds_the_unit_and_a_leaving_captain_vacates_it() {
     world.clans.get_mut(&5000).unwrap().level = 7;
     drain_db(&mut db_rx);
 
-    // Salvation moves only the named member (P3003 → 100); the selected
-    // member (P3005) keeps its type.
+    // Only the named member moves; the selected member keeps its type.
     let p3005_type = world.clans[&5000].member(3005).unwrap().pledge_type;
     clans::handle_request_pledge_reorganize_member(
         &mut world,
@@ -117,7 +103,6 @@ fn reorganize_founds_the_unit_and_a_leaving_captain_vacates_it() {
     let unit = &world.clans[&5000].sub_pledges[&100];
     assert_eq!((unit.name.as_str(), unit.leader_id), ("ELITE", 3001));
 
-    // A captain (P3005) leaves the clan: Java clears the vacated captaincy.
     world
         .clans
         .get_mut(&5000)
@@ -143,9 +128,6 @@ fn reorganize_founds_the_unit_and_a_leaving_captain_vacates_it() {
     )));
 }
 
-// --- G18 slice 7: crests ---
-
-/// Put `oid` into clan 5000's academy at `joined_level`, as a real accept would.
 fn put_in_academy(world: &mut World, oid: i32, joined_level: i32) {
     if let Some(c) = world.clans.get_mut(&5000)
         && let Some(m) = c.members.iter_mut().find(|m| m.char_id == oid)
@@ -160,9 +142,6 @@ fn put_in_academy(world: &mut World, oid: i32, joined_level: i32) {
     }
 }
 
-/// **Graduation is the whole point of the academy**: the 2nd class transfer
-/// pays the clan on a sliding scale, expels the graduate with *no* rejoin
-/// penalty, and hands over the circlet.
 #[test]
 fn graduating_pays_the_clan_and_frees_the_graduate() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -181,8 +160,8 @@ fn graduating_pays_the_clan_and_frees_the_graduate() {
     drain(&mut b_rx);
     drain_db(&mut db_rx);
 
-    // Class 2 (gladiator) is in THIRD_CLASS_GROUP — Java's name for the
-    // *2nd*-transfer classes.
+    // Class 2 (gladiator) is a second-transfer class, in the category named
+    // `THIRD_CLASS_GROUP`.
     assert!(subclass::set_class_id(&mut world, 3003, 2));
 
     // 650 - (20 - 16) * 20 = 570.
@@ -220,8 +199,6 @@ fn graduating_pays_the_clan_and_frees_the_graduate() {
     );
 }
 
-/// The reward brackets, at their edges. Java's three arms are not a clamp —
-/// the middle formula would give a different number at both ends.
 #[test]
 fn the_graduation_reward_brackets_are_javas() {
     for (joined, expected) in [
@@ -253,9 +230,6 @@ fn the_graduation_reward_brackets_are_javas() {
     }
 }
 
-/// **An academy member is a second-class citizen**: they cannot be re-ranked,
-/// cannot be nominated leader, and their kills and deaths don't count for a
-/// clan war. A full member (P3005) passes each time.
 #[test]
 fn academy_members_are_barred_from_rank_leadership_and_war() {
     use server_packets::sm_ids::THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER;
@@ -310,7 +284,7 @@ fn academy_members_are_barred_from_rank_leadership_and_war() {
         model::clan::ClanWarState::Mutual,
         1,
     ));
-    // A mutual war counts victims above level 4 only.
+    // A mutual war counts only victims above level 4.
     for oid in [3003, 3005, ENEMY] {
         set_level(&mut world, oid, 40);
     }
@@ -326,8 +300,6 @@ fn academy_members_are_barred_from_rank_leadership_and_war() {
     assert_eq!(kills(&world), (1, 1), "a full member's do");
 }
 
-/// Sponsor pairing: the packet names the two players in either order and the
-/// academy side becomes the apprentice. Both rows are written immediately.
 #[test]
 fn a_sponsor_can_be_paired_and_unpaired() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -340,7 +312,8 @@ fn a_sponsor_can_be_paired_and_unpaired() {
     drain(&mut b_rx);
     drain_db(&mut db_rx);
 
-    // Deliberately "wrong" order: the sponsor first, the apprentice second.
+    // Sent in the "wrong" order on purpose: the sponsor first, the apprentice
+    // second.
     academy::handle_set_academy_master(&mut world, 1, &mentor_body(1, "P3001"));
 
     let sponsor = world.player(3001);
@@ -368,7 +341,6 @@ fn a_sponsor_can_be_paired_and_unpaired() {
         server_packets::sm_ids::S2_HAS_BEEN_DESIGNATED_AS_THE_APPRENTICE_OF_CLAN_MEMBER_S1
     ));
 
-    // The apprentice cannot take a second sponsor while the first stands.
     drain(&mut a_rx);
     academy::handle_set_academy_master(&mut world, 1, &mentor_body(1, "P3005"));
     assert_eq!(
@@ -384,7 +356,6 @@ fn a_sponsor_can_be_paired_and_unpaired() {
     assert_eq!(links(&world, 3005), (0, 0), "not paired");
     assert!(drain_db(&mut db_rx).is_empty(), "and nothing is stored");
 
-    // Unpair.
     academy::handle_set_academy_master(&mut world, 1, &mentor_body(0, "P3001"));
     let sponsor = world.player(3001);
     let apprentice = world.player(3003);
@@ -392,8 +363,6 @@ fn a_sponsor_can_be_paired_and_unpaired() {
     assert_eq!((apprentice.apprentice, apprentice.sponsor), (0, 0));
 }
 
-/// Leaving the clan clears the academy trio — otherwise a graduate's next clan
-/// would inherit a phantom sponsor, and `isAcademyMember()` would stay true.
 #[test]
 fn leaving_the_clan_clears_the_academy_state() {
     let (mut world, mut db_rx, [_a_rx, mut b_rx]) = clan_of_two(3003);
@@ -414,8 +383,6 @@ fn leaving_the_clan_clears_the_academy_state() {
     );
 }
 
-/// The pairing refusal reads an offline member's links from the roster
-/// (`ClanMember.getSponsor()`), not as empty.
 #[test]
 fn an_offline_members_sponsor_link_blocks_a_new_pairing() {
     let (mut world, _db, _l) = quest_test_world();

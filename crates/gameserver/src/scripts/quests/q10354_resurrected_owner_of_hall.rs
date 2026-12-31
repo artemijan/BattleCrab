@@ -1,9 +1,3 @@
-//! Resurrected Owner of Hall (10354) — port of
-//! `dist/game/data/scripts/quests/Q10354_ResurrectedOwnerOfHall/`: the extreme
-//! Octavis for Lydia, and his soul in a bottle. F176 on the start button.
-//! F228: only the killer's party was counted, and 10704's second run paid
-//! everything again.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -21,13 +15,11 @@ const OCTAVIS: i32 = 29212;
 const BOTTLE_OF_OCTAVIS_SOUL: i32 = 34884;
 const MIN_LEVEL: i32 = 95;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32892-00.htm"),
     (Finished(q10351_owner_of_hall::QUEST_NAME), "32892-00a.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32892-01.htm"),
     (ANY, At(2), "32892-06.html"),
@@ -71,7 +63,7 @@ impl QuestScript for Q10354ResurrectedOwnerOfHall {
                 ctx.accept_quest()?;
             }
             "32892-07.html" if ctx.is_cond(2) => {
-                // 10704 gives the quest again for the bottle alone.
+                // 10704 gives this quest again, for the bottle alone.
                 if ctx.memo_state() < 1 {
                     ctx.give_adena(23_655_000, false);
                     ctx.add_exp_and_sp(897_850_000, 215_484);

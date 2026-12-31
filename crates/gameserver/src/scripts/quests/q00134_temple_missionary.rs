@@ -1,41 +1,24 @@
-//! Temple Missionary (134) — port of
-//! `dist/game/data/scripts/quests/Q00134_TempleMissionary/`: Glyvka sends
-//! the player to Rouke; Cruma Marshlands fragments make experimental tools,
-//! a tool used on a kill draws out a traitor, and three traitors' reports
-//! earn the Temple Missionary's badge (for 137).
-//!
-//! F169: a kill credits a random party member on cond 3 but Java gives the
-//! drops to the killer and moves the member's cond by the killer's reports;
-//! here both are the member's.
-//! Round 22: the go-ahead buttons take their own step only, and every page
-//! answers at its own NPC.
-//! F170: Rouke's report button skips the hunt and Glyvka's reward button
-//! pays at any step; here they need the reports handed in.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00134_TempleMissionary";
 
-// NPCs
 const GLYVKA: i32 = 30067;
 const ROUKE: i32 = 31418;
-// Items
 const GIANTS_EXPERIMENTAL_TOOL_FRAGMENT: i32 = 10335;
 const GIANTS_EXPERIMENTAL_TOOL: i32 = 10336;
 const GIANTS_TECHNOLOGY_REPORT: i32 = 10337;
 const ROUKES_REPORT: i32 = 10338;
 const BADGE_TEMPLE_MISSIONARY: i32 = 10339;
-// Monsters
 const CRUMA_MARSHLANDS_TRAITOR: i32 = 27339;
 const MOBS: [(i32, i32); 7] = [
-    (20157, 78), // Marsh Stakato
-    (20229, 75), // Stinger Wasp
-    (20230, 86), // Marsh Stakato Worker
-    (20231, 83), // Toad Lord
-    (20232, 81), // Marsh Stakato Soldier
-    (20233, 95), // Marsh Spider
-    (20234, 96), // Marsh Stakato Drone
+    (20157, 78),
+    (20229, 75),
+    (20230, 86),
+    (20231, 83),
+    (20232, 81),
+    (20233, 95),
+    (20234, 96),
 ];
 const KILL_IDS: [i32; 8] = [
     CRUMA_MARSHLANDS_TRAITOR,
@@ -84,8 +67,6 @@ impl QuestScript for Q00134TempleMissionary {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // Each page is its NPC's: a button sent by hand at the other NPC
-        // does nothing (J, fixed: Java acts on whichever NPC was last talked to).
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
@@ -93,8 +74,6 @@ impl QuestScript for Q00134TempleMissionary {
         match event {
             "30067-05.html" | "30067-09.html" | "31418-07.html" => {}
             "30067-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;
@@ -102,8 +81,6 @@ impl QuestScript for Q00134TempleMissionary {
                     ctx.start_quest();
                 }
             }
-            // J, fixed: Java moves these from any step, so a player with the
-            // reports in hand could send the quest back to the start.
             "30067-06.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "31418-03.html" if ctx.is_cond(2) => ctx.set_cond(3, true),
             "31418-08.html" if ctx.is_cond(4) && talked => {

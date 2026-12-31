@@ -1,7 +1,3 @@
-//! The castle treasury (`Castle.addToTreasury` / `addToTreasuryNoTax`) and the
-//! paths that move money through it: merchant/multisell tax inside a `TaxZone`,
-//! manor seed sales, and the chamberlain's vault console.
-
 use super::*;
 use crate::game_loop::character::inventory;
 use commons::number::ToNumber;
@@ -30,7 +26,6 @@ fn castle(id: i32, name: &str, side: CastleSide) -> Castle {
     }
 }
 
-/// Gludio + Aden — the vassal/liege pair Java's `addToTreasury` switch names.
 fn with_castles(world: &mut World) {
     world.castles = vec![
         castle(GLUDIO, "Gludio", CastleSide::Neutral),
@@ -38,15 +33,12 @@ fn with_castles(world: &mut World) {
     ];
 }
 
-/// Give a castle an owner clan (Java `_ownerId > 0`), without touching any
-/// player's membership — the treasury only cares that *someone* holds it.
 fn own(world: &mut World, castle_id: i32, clan_id: i32) {
     let mut clan = test_clan(clan_id, 0);
     clan.castle_id = castle_id;
     world.clans.insert(clan_id, clan);
 }
 
-/// A `castle_id` zone of `kind` over the whole test neighbourhood.
 fn insert_castle_zone(world: &mut World, kind: ZoneKind, castle_id: i32) {
     world.data.zone_data.insert(Zone {
         castle_id,
@@ -54,14 +46,8 @@ fn insert_castle_zone(world: &mut World, kind: ZoneKind, castle_id: i32) {
     });
 }
 
-// ------------------------------------------------------------------- vault
-
-/// **An unowned castle has no vault**: Java returns early on `_ownerId <= 0`,
-/// so income aimed at a castle nobody holds is lost. An owned one banks what
-/// fits under `MaxAdena` (the overflow branch assigns the ceiling and still
-/// reports success) and refuses an overdraw before touching `_treasury`.
-/// Every accepted change writes the row (`UPDATE castle SET treasury`), a
-/// refused one nothing.
+/// An unowned castle loses its income; a deposit over `MaxAdena` is capped yet
+/// reports success.
 #[test]
 fn the_vault_refuses_an_overdraw_clamps_at_the_ceiling_and_writes_each_change() {
     let (mut world, mut db, _link) = quest_test_world();
@@ -100,11 +86,8 @@ fn the_vault_refuses_an_overdraw_clamps_at_the_ceiling_and_writes_each_change() 
     }
 }
 
-/// **Tax income pays the liege castle first.** Gludio feeds Aden (Java's name
-/// `switch`), so a neutral Aden's 15 % takes 150 of a 1000 income and Gludio
-/// keeps 850. Java subtracts `adenTax` *outside* the `getOwnerId() > 0` check,
-/// so an unowned Aden's cut disappears rather than staying with the vassal —
-/// kept verbatim. `addToTreasuryNoTax` bypasses the cascade entirely.
+/// The liege's cut is taken even when the liege castle is unowned, and then it
+/// vanishes; `addToTreasuryNoTax` skips the cascade.
 #[test]
 fn tax_income_pays_the_liege_castle_even_an_unowned_one() {
     for (aden_owned, cut) in [(true, 150), (false, 0)] {
@@ -130,8 +113,6 @@ fn tax_income_pays_the_liege_castle_even_an_unowned_one() {
     }
 }
 
-/// **The tax percent follows the castle's side** (`Feature.ini`: neutral 15,
-/// light 0, dark 30), and an unknown castle taxes nothing.
 #[test]
 fn tax_percent_follows_the_castle_side() {
     let (mut world, ..) = quest_test_world();
@@ -147,21 +128,8 @@ fn tax_percent_follows_the_castle_side() {
     assert_eq!(tax_percent(&world, 42, TaxType::Buy), 0, "unknown castle");
 }
 
-// ------------------------------------------------------------ merchant tax
-
-/// **A purchase from a merchant inside a tax zone feeds that castle's vault**,
-/// through the liege cascade. `shop_world`'s merchant sits at (100, 0, 0) and
-/// item 41 costs 100, so at Gludio's neutral 15 %:
-///
-/// - charged `(long)(100 × 1.15)` = **114** — Java's `(long)` cast truncates,
-///   and `100 × 1.15` is `114.99999999999999` in double, so the buyer pays 114
-///   rather than the arithmetically expected 115. Quirk kept deliberately.
-/// - taxed `(long)(114 × 0.15)` = **17**, of which Aden (Gludio's liege) takes
-///   `(long)(17 × 0.15)` = **2** and Gludio keeps **15**.
-///
-/// The rate comes from the zone the merchant stands in, not from the nearest
-/// castle, and off the *side*: ownership only decides whether it is banked, so
-/// the buyer pays the same to an unowned castle.
+/// `100 * 1.15` is 114.999... and truncates to 114; the tax is 17, of which the
+/// liege takes 2. The rate follows the zone's castle side, owned or not.
 #[test]
 fn a_purchase_in_a_tax_zone_feeds_the_treasury() {
     for (label, zone, owned, price, gludio, aden) in [
@@ -184,7 +152,7 @@ fn a_purchase_in_a_tax_zone_feeds_the_treasury() {
             "{label}"
         );
 
-        world.tick += 20; // past the Transaction flood protector
+        world.tick += 20; // Past the `Transaction` flood protector.
         shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1)]));
 
         assert_eq!(adena_of(&world, 3001), 1_000 - price, "{label}: the price");
@@ -194,9 +162,6 @@ fn a_purchase_in_a_tax_zone_feeds_the_treasury() {
     }
 }
 
-// ----------------------------------------------------------- multisell tax
-
-/// A one-entry list: `adena_cost` adena → one item 41.
 fn insert_taxed_multisell(world: &mut World, list_id: i32, adena_cost: i64, apply_taxes: bool) {
     world.data.multisells.insert_for_test(MultisellList {
         apply_taxes,
@@ -204,13 +169,8 @@ fn insert_taxed_multisell(world: &mut World, list_id: i32, adena_cost: i64, appl
     });
 }
 
-/// **A taxed multisell charges the castle's cut on its adena ingredient and
-/// pays it into the vault.** Java rounds here (`Math.round`) instead of
-/// truncating like the shop, so 100 adena at Gludio's neutral 15 % costs
-/// **115** and the tax is **15** — of which Aden takes 2 and Gludio keeps 13.
-/// The remaining 100 is the exchange's own price and simply vanishes: Java
-/// banks the tax slice only. A list that doesn't `applyTaxes` is untaxed even
-/// inside a tax zone (`getTaxRate()` returns 0).
+/// A multisell rounds where the shop truncates: 115 charged, 15 tax. Only the
+/// tax is banked; the other 100 vanishes.
 #[test]
 fn a_multisell_feeds_the_treasury_only_when_it_applies_taxes() {
     for (apply_taxes, price, gludio, aden) in [(true, 115, 13, 2), (false, 100, 0, 0)] {
@@ -241,11 +201,6 @@ fn a_multisell_feeds_the_treasury_only_when_it_applies_taxes() {
     }
 }
 
-// ------------------------------------------------------ the chamberlain vault
-
-/// Player 100, holding `adena`, before Gludio's chamberlain (35100, object
-/// 701) as the leader of clan 500, which owns Gludio — a leader holds every
-/// clan privilege, including `CS_TAXES`.
 fn lord_at_chamberlain(adena: i64) -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, mut db, _link) = quest_test_world();
     with_castles(&mut world);
@@ -262,12 +217,10 @@ fn lord_at_chamberlain(adena: i64) -> (World, db::CmdRx, UnboundedReceiver<bytes
     (world, db, rx)
 }
 
-/// A click on one of the chamberlain's links.
 fn chamberlain(world: &mut World, link: &str) {
     event(world, 701, "CastleChamberlain", link);
 }
 
-/// The page the chamberlain answers a click on this link with.
 #[track_caller]
 fn chamberlain_page(
     world: &mut World,
@@ -278,9 +231,6 @@ fn chamberlain_page(
     served_html(rx).expect("a page is served")
 }
 
-/// **Deposit then withdraw through the chamberlain.** The adena moves both
-/// ways, and the vault page shows the balance grouped into thousands
-/// (`Util.formatAdena`).
 #[test]
 fn the_chamberlain_deposits_and_withdraws() {
     let (mut world, _db, mut rx) = lord_at_chamberlain(200_000);
@@ -335,9 +285,6 @@ fn a_deposit_leaves_the_purse_before_it_reaches_the_vault() {
     assert_payer_saved_first(&mut db, 50_000);
 }
 
-/// **An amount the payer does not have moves nothing.** Withdrawing more than
-/// the vault holds serves the "not enough balance" page; depositing more than
-/// the purse holds is Java's "not enough adena" message.
 #[test]
 fn the_vault_and_the_purse_refuse_more_than_they_hold() {
     let (mut world, _db, mut rx) = lord_at_chamberlain(100);
@@ -365,13 +312,11 @@ fn the_vault_and_the_purse_refuse_more_than_they_hold() {
     );
 }
 
-/// **The vault is gated on owning *this* castle.** A clan leader who owns Dion
-/// gets the refusal page at Gludio's chamberlain, and no adena moves.
 #[test]
 fn the_vault_gates_on_ownership() {
     let (mut world, _db, mut rx) = lord_at_chamberlain(10_000);
-    world.clans.get_mut(&500).unwrap().castle_id = 2; // Dion, not Gludio
-    own(&mut world, GLUDIO, 501); // Gludio belongs to someone else
+    world.clans.get_mut(&500).unwrap().castle_id = 2;
+    own(&mut world, GLUDIO, 501);
 
     chamberlain(&mut world, "deposit 5000");
 
@@ -381,16 +326,10 @@ fn the_vault_gates_on_ownership() {
     assert!(!page.is_empty(), "the refusal page is served");
 }
 
-// ------------------------------------------ the chamberlain console (G24/G26)
-
-/// Renting a castle function: `set_func` takes the lease from the buyer, the
-/// renewal task charges the clan warehouse each period, and a warehouse that
-/// can't pay loses the function (Java `CastleFunction.FunctionTask`).
 #[test]
 fn castle_functions_buy_renew_and_lapse() {
     let (mut world, _db, _rx) = lord_at_chamberlain(50_000);
 
-    // Buy HP-regen level 300 (fee 12,000 from Feature.ini defaults).
     chamberlain(&mut world, "set_func 2 300");
     assert_eq!(
         adena_of(&world, 100),
@@ -400,12 +339,11 @@ fn castle_functions_buy_renew_and_lapse() {
     let func = castle_function(&world, GLUDIO, FUNC_RESTORE_HP).expect("function active");
     assert_eq!(func.level, 300);
 
-    // The immediate post-purchase run stamps the end time without charging.
+    // The run right after a purchase stamps the end time without charging.
     advance_ticks(&mut world, 2);
     let func = castle_function(&world, GLUDIO, FUNC_RESTORE_HP).unwrap();
     assert!(func.end_time > 0, "rental period stamped");
 
-    // A period later the clan warehouse pays…
     world.clans.get_mut(&500).unwrap().warehouse.0.add_item(
         &world.data.item_data,
         9_000_001,
@@ -419,7 +357,6 @@ fn castle_functions_buy_renew_and_lapse() {
         "the renewal charged the warehouse"
     );
 
-    // …and a warehouse that can't pay loses the function.
     let func = castle_function(&world, GLUDIO, FUNC_RESTORE_HP).unwrap();
     handle_function_renew(&mut world, GLUDIO, FUNC_RESTORE_HP, true, func.end_time);
     assert!(
@@ -428,14 +365,10 @@ fn castle_functions_buy_renew_and_lapse() {
     );
 }
 
-/// Java `updateFunctions` pays through `destroyItemByItemId` → `reduceAdena`:
-/// all or nothing. A purse short of the lease keeps its adena, gets the "not
-/// enough adena" message and the refusal page, and no function is rented.
 #[test]
 fn set_func_with_a_short_purse_takes_nothing() {
     let (mut world, _db, mut rx) = lord_at_chamberlain(5_000);
 
-    // HP regen 300 costs 12,000 (Feature.ini default).
     chamberlain(&mut world, "set_func 2 300");
     let out = drain(&mut rx);
     assert!(has_sm(
@@ -453,8 +386,6 @@ fn set_func_with_a_short_purse_takes_nothing() {
     );
 }
 
-/// Only the levels on the console's pages are for rent: the level is the percent
-/// of regeneration or of the exp given back, and a typed link named any.
 #[test]
 fn a_function_level_the_console_does_not_offer_is_refused() {
     let (mut world, _db, _rx) = lord_at_chamberlain(5_000_000);
@@ -465,21 +396,16 @@ fn a_function_level_the_console_does_not_offer_is_refused() {
     assert_eq!(adena_of(&world, 100), 5_000_000, "nothing was taken");
 }
 
-/// Java's `goto` gate requires two more tokens; a short bypass gets the
-/// refusal page, not the "not activated" one of a function not rented.
 #[test]
 fn goto_without_a_location_is_refused() {
     let (mut world, _db, mut rx) = lord_at_chamberlain(0);
     let page = chamberlain_page(&mut world, &mut rx, "goto tel1");
     assert!(page.contains("You are not authorized"), "{page}");
 
-    // With both tokens the gate lets him by, and the missing rental answers.
     let page = chamberlain_page(&mut world, &mut rx, "goto tel1 0");
     assert!(page.contains("has not been activated"), "{page}");
 }
 
-/// The buffer page is gated on the rented SUPPORT function: disabled page
-/// without it, the level's buff menu with it.
 #[test]
 fn the_buffer_needs_the_rented_support_function() {
     let (mut world, _db, mut rx) = lord_at_chamberlain(100_000);
@@ -492,7 +418,6 @@ fn the_buffer_needs_the_rented_support_function() {
     );
     assert!(castle_function(&world, GLUDIO, FUNC_SUPPORT).is_none());
 
-    // Rent support level 5 (49,000) and ask again.
     chamberlain(&mut world, "set_func 5 5");
     assert_eq!(adena_of(&world, 100), 51_000);
     chamberlain(&mut world, "buffer");
@@ -503,9 +428,6 @@ fn the_buffer_needs_the_rented_support_function() {
     );
 }
 
-/// Trap (flame-tower) upgrades: the confirm pays and stores the level
-/// (persisted through a global var), and a level already reached serves the
-/// "already at" page instead of charging again.
 #[test]
 fn trap_upgrade_pays_once_and_remembers_the_level() {
     let (mut world, _db, mut rx) = lord_at_chamberlain(10_000_000);
@@ -515,8 +437,6 @@ fn trap_upgrade_pays_once_and_remembers_the_level() {
     assert_eq!(trap_upgrade_level(&world, GLUDIO, 0), 2);
     drain(&mut rx);
 
-    // Asking for the same level again charges nothing and serves the
-    // "already at this level" page.
     chamberlain(&mut world, "upgrade_trap_confirm 0 2");
     assert_eq!(adena_of(&world, 100), 6_000_000);
     assert!(
@@ -526,7 +446,7 @@ fn trap_upgrade_pays_once_and_remembers_the_level() {
     assert_eq!(trap_upgrade_level(&world, GLUDIO, 0), 2, "level unchanged");
 }
 
-/// The regen consumer: HP level 300 → ×3, MP level 40 → ×1.4 (F260).
+/// HP level 300 multiplies regen by 3, MP level 40 by 1.4.
 #[test]
 fn the_rented_functions_speed_up_recovery_in_the_castle() {
     let (mut world, _db, _rx) = lord_at_chamberlain(0);
@@ -542,7 +462,6 @@ fn the_rented_functions_speed_up_recovery_in_the_castle() {
     assert_eq!(mp, 1.4, "F260: level 40 is 40% more, not nothing");
 }
 
-/// The lord's crown is handed out once, with the presentation page.
 #[test]
 fn the_crown_is_granted_once() {
     let (mut world, _db, _rx) = lord_at_chamberlain(0);
@@ -554,17 +473,10 @@ fn the_crown_is_granted_once() {
     assert_eq!(world.bag(100).count_of(6841), 1, "only ever one");
 }
 
-/// `RequestBuyItem`'s slot gate — the "same G5 deferral as `shop.rs`" that both
-/// the shop and multisell module docs used to describe as absent.
-///
-/// The refusal must land **before** the charge: a purchase that cannot be
-/// carried leaves the adena untouched, which is what separates a real gate from
-/// one that takes the money and drops the goods.
 #[test]
 fn a_purchase_that_does_not_fit_is_refused_before_charging() {
     let (mut world, _db, _rx) = shop_world();
 
-    // Squeeze the bag shut: one free slot short of what the buy needs.
     let used = world
         .bag(3001)
         .non_quest_size(&world.data.item_data)
@@ -572,7 +484,7 @@ fn a_purchase_that_does_not_fit_is_refused_before_charging() {
     world.cfg.character.inventory_max_no_dwarf = used;
 
     let before = adena_of(&world, 3001);
-    world.tick += 20; // past the Transaction flood protector
+    world.tick += 20; // Past the `Transaction` flood protector.
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1)]));
 
     assert_eq!(
@@ -586,10 +498,8 @@ fn a_purchase_that_does_not_fit_is_refused_before_charging() {
         "and nothing charged — the gate runs before `reduceAdena`"
     );
 
-    // One more slot and the identical purchase goes through, so the refusal
-    // above was the capacity gate and not some unrelated guard.
     world.cfg.character.inventory_max_no_dwarf = used + 1;
-    world.tick += 20; // past the Transaction flood protector
+    world.tick += 20; // Past the `Transaction` flood protector.
     shop::handle_request_buy_item(&mut world, 1, &buy_body(3, &[(41, 1)]));
     assert_eq!(count_of_item(&world, 3001, 41), 1, "fits now");
     assert!(adena_of(&world, 3001) < before, "and was charged");

@@ -1,7 +1,3 @@
-//! The Salvation awakening: Seize Your Destiny (10338), its instance Harnak
-//! Underground Ruins (195) and the Awakening Masters, on the real templates
-//! and htmls.
-
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::page_after;
@@ -19,7 +15,6 @@ const SIGEL_MASTER: i32 = 33397;
 const TYRR_MASTER: i32 = 33398;
 pub(super) const HARNAKS_WRAITH: i32 = 27445;
 const POWER_SOURCES: [i32; 3] = [33501, 33556, 33557];
-/// The first room's guards, in the order they are called up.
 const FIRST_ROOM: [i32; 8] = [27440, 27437, 27442, 27438, 27441, 27443, 27439, 27454];
 pub(super) const KRAKIA_BATHUS: i32 = 27437;
 pub(super) const SEAL_CONTROL_DEVICE: i32 = 33548;
@@ -34,19 +29,18 @@ const ERTHEIA: i32 = 6;
 const DUELIST: i32 = 88;
 const TYRR_DUELIST: i32 = 152;
 const POWER_STRIKE: i32 = 3;
-const RACE_SKILLS: [i32; 2] = [1901, 1902]; // Aim, Mental Fortress
+const RACE_SKILLS: [i32; 2] = [1901, 1902];
 
 const ZONE_ROOM_2: i32 = 200_032;
 const ZONE_ROOM_3: i32 = 200_033;
 
 const SPOT: (i32, i32, i32) = (-114_962, 226_564, -2_864);
 
-/// A level-85 Human Duelist.
 fn destiny_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = quest_test_world();
     world.data = dist::game_data_owned();
-    // The dist's `MaximumPlayerLevel = 110`, incremented; the config
-    // default is still 81, which would cap Harnak's level-85 entry.
+    // `maximum_player_level` is the cap plus one; the default 81 would block
+    // Harnak's level-85 entry.
     world.cfg.character.maximum_player_level = 111;
     let rx = ingame_player(&mut world, 1, PLAYER, SPOT.0, SPOT.1, SPOT.2);
     set_level_race_class(&mut world, PLAYER, 85, HUMAN, DUELIST);
@@ -60,13 +54,11 @@ fn spawn(world: &mut World, npc_id: i32) -> i32 {
         .expect("spawned")
 }
 
-/// The player steps up to `npc` and presses the button.
 pub(super) fn event_beside(world: &mut World, npc: i32, script: &str, button: &str) {
     stand_by(world, PLAYER, npc);
     event(world, npc, script, button);
 }
 
-/// The player steps up to `npc` and asks about Q10338.
 fn talk_beside(world: &mut World, npc: i32) {
     stand_by(world, PLAYER, npc);
     talk(world, npc, Q10338);
@@ -80,7 +72,6 @@ fn master_page(file: &str, npc: i32) -> String {
     script_page("ai/areas/TalkingIsland/AwakeningMaster", file, npc)
 }
 
-/// The page `master` answers `awakening` with, empty when there is none.
 fn awakening_page(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -93,7 +84,6 @@ pub(super) fn cond(world: &World) -> Option<i32> {
     quest_cond(world, PLAYER, Q10338)
 }
 
-/// Strike `npc` at `hp_percent` of its HP (`onAttack`).
 pub(super) fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
     let v = world.vitals_mut(npc);
     v.cur_hp = f64::from(v.max_hp) * hp_percent / 100.0;
@@ -101,7 +91,6 @@ pub(super) fn strike_at(world: &mut World, npc: i32, hp_percent: f64) {
     quests::notify_attack(world, PLAYER, npc, npc_id, None, false, 1.0);
 }
 
-/// Q10338 at cond 2: Cellphine's start and Hadel's errand.
 pub(super) fn started_at_cond_2() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = destiny_world();
     let cellphine = spawn(&mut world, CELLPHINE);
@@ -118,7 +107,6 @@ pub(super) fn started_at_cond_2() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// Hadel's `enter_instance`: the player is in a fresh Harnak world.
 pub(super) fn enter_harnak(world: &mut World) -> i32 {
     let hadel = spawn(world, HADEL);
     event_beside(world, hadel, HARNAK, "enter_instance");
@@ -133,7 +121,6 @@ pub(super) fn enter_harnak(world: &mut World) -> i32 {
     id
 }
 
-/// Harnak at status 3: the opening's timer has spawned the Wraith's room.
 pub(super) fn at_the_wraith(world: &mut World, id: i32) -> i32 {
     quests::dispatch::notify_enter_zone(world, PLAYER, ZONE_ROOM_3);
     advance_ticks(world, 300);
@@ -141,8 +128,6 @@ pub(super) fn at_the_wraith(world: &mut World, id: i32) -> i32 {
     alive(world, id, HARNAKS_WRAITH)[0]
 }
 
-/// Cellphine: an Ertheia gets `-08`, a level 84 `-07`, and a level-85
-/// fourth class her `-01.htm` as a plain chat window.
 #[test]
 fn cellphine_gates_on_race_level_and_class() {
     let (mut world, mut rx) = destiny_world();
@@ -164,11 +149,6 @@ fn cellphine_gates_on_race_level_and_class() {
     );
 }
 
-/// The start conditions with an empty page: a Judicator, a subclass and a
-/// dual class (`addCondIsNotSubClassActive` is
-/// `!isSubClassActive() && !isDualClassActive()`) get no window at all; a
-/// level-85 third class gets `-07`. None of them starts the quest by the
-/// button's bypass.
 #[test]
 fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
     const JUDICATOR: i32 = 136;
@@ -219,15 +199,11 @@ fn cellphine_turns_away_judicators_subclasses_and_third_classes() {
     assert_eq!(cond(&world), Some(1));
 }
 
-/// The whole quest: Harnak's three rooms on a Duelist (the warrior wave is
-/// Krakia Bathus), the Wraith's fall (cond 3) and Hermuncus, then the
-/// Scroll of Afterlife.
 #[test]
 fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
     let (mut world, _rx) = started_at_cond_2();
     let id = enter_harnak(&mut world);
 
-    // `onEnter`'s 10 s timer brings the first room, Rakzan first.
     advance_ticks(&mut world, 101);
     assert_eq!(status(&world, id), 1);
     assert_eq!(world.instances.get_var(id, "currentNpc"), 27440);
@@ -242,7 +218,6 @@ fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
         assert_eq!(alive(&world, id, source).len(), 1, "power source {source}");
     }
 
-    // The second room: three waves of the warrior monster.
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, ZONE_ROOM_2);
     assert_eq!(status(&world, id), 2);
     advance_ticks(&mut world, 52);
@@ -253,7 +228,6 @@ fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
         advance_ticks(&mut world, 2);
     }
 
-    // The third room: the Wraith's thresholds, then its fall.
     let wraith = at_the_wraith(&mut world, id);
     strike_at(&mut world, wraith, 70.0);
     assert_eq!(status(&world, id), 3);
@@ -269,8 +243,6 @@ fn a_duelist_frees_hermuncus_and_gets_the_scroll() {
     assert!(!quest_started(&world, PLAYER, Q10338));
 }
 
-/// Hitting a guard other than the one called up turns the whole first room
-/// on the player; clearing it still opens the way.
 #[test]
 fn striking_out_of_turn_rouses_the_first_room() {
     let (mut world, _rx) = started_at_cond_2();
@@ -287,31 +259,25 @@ fn striking_out_of_turn_rouses_the_first_room() {
     assert_eq!(alive(&world, id, POWER_SOURCES[0]).len(), 1);
 }
 
-/// Into Harnak and on to the Wraith struck below half HP, which brings out the
-/// seals in two ticks. Returns the instance.
 pub(super) fn wraith_at_half_hp(world: &mut World) -> i32 {
     let id = enter_harnak(world);
-    // Skip ahead to the second room cleared.
     advance_ticks(world, 101);
     world.instances.set_status(id, 2);
     let wave = i64::from(KRAKIA_BATHUS);
     world.instances.set_var(id, "waveNpcId", wave);
     let wraith = at_the_wraith(world, id);
-    // One message per strike: below 80, below 60, then the seals.
     for hp in [70.0, 55.0, 45.0] {
         strike_at(world, wraith, hp);
     }
     id
 }
 
-/// The Wraith at half HP exposes the seals on a 60 s clock; letting it run
-/// out clears the room and ends the instance.
 #[test]
 fn the_seal_clock_running_out_fails_the_instance() {
     let (mut world, _rx) = started_at_cond_2();
     let id = wraith_at_half_hp(&mut world);
     assert_eq!(status(&world, id), 4);
-    // The first room's Krakia Bathus is still standing in this shortcut.
+    // This shortcut leaves the first room's Krakia Bathus standing.
     let before = alive(&world, id, KRAKIA_BATHUS).len();
     advance_ticks(&mut world, 2);
     assert_eq!(alive(&world, id, SEAL_CONTROL_DEVICE).len(), 2);
@@ -324,8 +290,6 @@ fn the_seal_clock_running_out_fails_the_instance() {
     assert_eq!(cond(&world), Some(2));
 }
 
-/// The masters' `awakening`: no scroll is `-no.htm`, the wrong category's
-/// master `-no_class.htm`, and the right one sends the awakening dialog.
 #[test]
 fn the_masters_answer_by_scroll_and_category() {
     let (mut world, mut rx) = destiny_world();
@@ -355,9 +319,6 @@ fn the_masters_answer_by_scroll_and_category() {
     );
 }
 
-/// Accepting the dialog: a Tyrr Duelist, the scroll spent, the Tyrr power
-/// and two Chaos Pomanders, the Duelist skills gone for the race ones, and
-/// the closing video 10 s later.
 #[test]
 fn accepting_the_dialog_awakens_a_duelist() {
     let (mut world, mut rx) = destiny_world();
@@ -397,8 +358,6 @@ fn accepting_the_dialog_awakens_a_duelist() {
     assert_eq!(i32::from_le_bytes(usm[3..7].try_into().unwrap()), 10);
 }
 
-/// The refusals: a declined dialog is `ActionFailed`, a hero and a rider
-/// get their messages, and none of them changes the class.
 #[test]
 fn awakening_refuses_heroes_riders_and_a_declined_dialog() {
     let (mut world, mut rx) = destiny_world();
@@ -429,9 +388,6 @@ fn awakening_refuses_heroes_riders_and_a_declined_dialog() {
     assert_eq!(item_count(&world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
 }
 
-/// This server's Earth Lord awakens at the Feoh master, not the Iss one: a
-/// Feoh Earth Lord with the Feoh power, his self-buffs kept and his third-class
-/// skills gone.
 #[test]
 fn an_earth_lord_awakens_as_feoh() {
     const ORC: i32 = 3;
@@ -471,8 +427,6 @@ fn an_earth_lord_awakens_as_feoh() {
     assert!(knows(&world, COUNTER_CRITICAL, PLAYER));
 }
 
-/// The master answers with `page`, and the awakening dialog accepted all the
-/// same leaves the player `class` and the scroll in the bag.
 #[track_caller]
 fn assert_turned_away(
     world: &mut World,
@@ -489,7 +443,6 @@ fn assert_turned_away(
     assert_eq!(item_count(world, PLAYER, SCROLL_OF_AFTERLIFE), 1);
 }
 
-/// A retired support class does not awaken: the masters send it to Raina.
 #[test]
 fn a_retired_support_does_not_awaken() {
     const HIEROPHANT: i32 = 98;
@@ -500,14 +453,12 @@ fn a_retired_support_does_not_awaken() {
     assert_turned_away(&mut world, &mut rx, iss, "retired_class.htm", HIEROPHANT);
 }
 
-/// `AwakeningEnabled = False`: the master, the quest and an accepted dialog
-/// all turn the player away, and nothing is taken.
 #[test]
 fn closed_awakening_leaves_a_fourth_class_as_it_is() {
     let (mut world, mut rx) = destiny_world();
     world.cfg.character.awakening_enabled = false;
 
-    // The quest first: a held scroll would refuse it as well.
+    // The quest is started first: a held scroll would refuse it.
     let cellphine = spawn(&mut world, CELLPHINE);
     drain(&mut rx);
     talk_beside(&mut world, cellphine);

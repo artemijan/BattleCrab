@@ -1,6 +1,3 @@
-//! `CharacterSelect` enters the world with the character's row as it stands
-//! after its last save, never with the copy the lobby read for its list.
-
 use super::lobby_tests::at_lobby;
 use super::*;
 use crate::game_loop::character::inventory;
@@ -14,8 +11,6 @@ const OWNER: i32 = 9810;
 const OTHER: i32 = 9811;
 const CRYSTAL: i32 = 1458;
 
-/// OWNER (client 1) holds 10 Crystal D, OTHER (client 2) a purse of adena.
-/// Also OWNER's row as a list read now would show it.
 fn two_players() -> (
     World,
     db::CmdRx,
@@ -44,8 +39,6 @@ fn crystals_in(chr: &CharData) -> i64 {
         .sum()
 }
 
-/// Play the DB thread for one select: `listed` with the items of the last
-/// save queued before the read, handed back as the answer.
 fn run_select(world: &mut World, db_rx: &mut db::CmdRx, client_id: u32, listed: &CharData) {
     let mut row = listed.clone();
     let mut answer = None;
@@ -82,16 +75,12 @@ fn one_int(op: u8, v: i32) -> Vec<u8> {
     packet_body(&[&op, &v])
 }
 
-/// Client 3 selects its first slot, shown as `listed`, and enters the world.
 fn enter_as(world: &mut World, db_rx: &mut db::CmdRx, listed: &CharData) {
     handle_character_select(world, 3, &int_body(0));
     run_select(world, db_rx, 3, listed);
     handle_enter_world(world, 3);
 }
 
-/// **Item copy by reconnecting.** Trade everything away, drop the connection
-/// mid-fight, be back at the character list before the combat time is over
-/// and select after it: the list was read before the save.
 #[test]
 fn items_traded_away_do_not_come_back_through_a_reconnect() {
     let (mut world, mut db_rx, listed, _rx) = two_players();
@@ -124,9 +113,6 @@ fn items_traded_away_do_not_come_back_through_a_reconnect() {
     assert_eq!(item_count(&world, OTHER, CRYSTAL), 10);
 }
 
-/// The same through an offline shop: its owner sits at the character list
-/// while it sells out and leaves, or (`OfflineDisconnectSameAccount`) while
-/// the list itself, read before the save, evicts it.
 #[test]
 fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
     for same_account in [false, true] {
@@ -157,8 +143,6 @@ fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
         handle_logout(&mut world, 1);
         assert!(world.offline_traders.contains_key(&OWNER));
 
-        // With the setting on the shop goes as the list arrives, so it can
-        // only have sold before; with it off it sells out under the list.
         let sold = if same_account { 4 } else { 10 };
         let _out = at_lobby(&mut world, 3, vec![]);
         if !same_account {
@@ -190,8 +174,6 @@ fn items_sold_by_an_offline_shop_do_not_come_back_to_its_owner() {
     }
 }
 
-/// One read to a select: a second packet meanwhile asks for nothing, and a
-/// list still on its way from before is a list, not the select's answer.
 #[test]
 fn only_its_own_answer_resumes_a_select() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
@@ -205,7 +187,6 @@ fn only_its_own_answer_resumes_a_select() {
         .count();
     assert_eq!(reads, 1);
 
-    // The late list has lost the first character: 556 is at slot 0 now.
     on_characters_loaded(&mut world, 1, "bob", chars[1..].to_vec(), true);
     assert!(is_pending(&world, 1));
     assert_eq!(drain(&mut out)[0][0], opcodes::CHARACTER_SELECTION_INFO);
@@ -226,9 +207,6 @@ fn only_its_own_answer_resumes_a_select() {
     assert!(is_entering(&world, 1), "a repeated answer changes nothing");
 }
 
-/// A character that is gone, unreadable, another account's or past its
-/// deletion date is not entered from the lobby's copy: the client gets a
-/// fresh list and may select again.
 #[test]
 fn a_failed_read_goes_back_to_the_list() {
     let mut foreign = dummy_char(555, "Hero");
@@ -256,7 +234,6 @@ fn a_failed_read_goes_back_to_the_list() {
     }
 }
 
-/// A character deleted, or a client gone, while the row is read.
 #[test]
 fn a_delete_or_a_disconnect_drops_the_select() {
     let handler = crate::game_loop::client::lobby::select::on_selected_character_loaded;
@@ -276,7 +253,6 @@ fn a_delete_or_a_disconnect_drops_the_select() {
     assert_eq!(world.objects.count::<Player>(), 0);
 }
 
-/// The ban gate reads the fresh row: one set while the list was open counts.
 #[test]
 fn a_ban_since_the_list_is_seen() {
     let (mut world, _db_tx, _db_rx, _link) = test_world();
@@ -290,7 +266,6 @@ fn a_ban_since_the_list_is_seen() {
     assert_eq!(world.objects.count::<Player>(), 0, "nobody entered");
 }
 
-/// Five crystals for OWNER's bag, from somebody who found them away.
 fn deliver_crystals(world: &mut World) {
     let mut parcel = Inventory::default();
     parcel.insert_instance(&world.data.item_data, 0x4100_0000, CRYSTAL, 5, 0, -1);
@@ -303,9 +278,6 @@ fn crystal_world() -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
-/// Items stored while the character is being read may be missing from the
-/// answer. It is read again: entering with the first copy, the next save wiped
-/// them. A delivery to somebody else changes nothing.
 #[test]
 fn a_delivery_during_the_select_reads_the_character_again() {
     let (mut world, mut db_rx) = crystal_world();
@@ -343,9 +315,6 @@ fn a_delivery_during_the_select_reads_the_character_again() {
     assert_eq!(item_count(&world, OWNER, CRYSTAL), 5);
 }
 
-/// Items stored while the client loads the world, before its `EnterWorld`, go
-/// into the waiting character: it is saved from what it holds, whether it
-/// enters or its client drops.
 #[test]
 fn a_delivery_before_enter_world_is_kept() {
     let (mut world, mut db_rx) = crystal_world();

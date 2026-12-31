@@ -1,10 +1,3 @@
-//! Leaders Grace (10876) — port of
-//! `dist/game/data/scripts/quests/Q10876_LeadersGrace/`: fifty special fish
-//! stews and eighty R-grade gemstones for Santiago's certificate, once, from
-//! 103 while Lionel's fourth test is on. F176 on the start button. F237: every
-//! gemstone of the player's was taken, as the quest's own. Nothing gives the
-//! stew, in Java either: its recipe is missing.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, Holds, MinLevel},
@@ -28,14 +21,12 @@ fn ready(ctx: &QuestCtx) -> bool {
         && ctx.quest_items_count(R_GRADE_GEMSTONE) >= GEMSTONES
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34138-00.htm"),
     (Begun("Q10873_ExaltedReachingAnotherLevel"), "34138-00.htm"),
     (Holds(LIONEL_HUNTERS_LIST_PART_4.0, 1), "34138-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34138-01.htm"),
     (ANY, Meets(ready), "34138-06.html"),

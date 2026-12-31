@@ -1,21 +1,10 @@
-//! Which browser origins may call this API with credentials.
-//!
-//! The rule is "`battlecrab.com` and its subdomains, nothing else". That is a
-//! suffix match, and a naive suffix match is a security hole: `ends_with(
-//! "battlecrab.com")` also accepts `evilbattlecrab.com`, which an attacker can
-//! register. Every comparison below is therefore explicit about label
-//! boundaries, scheme, and ports, and the tests are written adversarially.
-//!
-//! Getting this wrong is not a cosmetic bug — an accepted origin can drive a
-//! logged-in user's account, because CORS here is credentialed.
+//! The CORS here is credentialed, so an accepted origin can drive a user's
+//! account: a domain match must respect label boundaries
+//! (`evilbattlecrab.com`), scheme and port.
 
-/// One entry from `AllowedOrigins`.
 #[derive(Debug, Clone, PartialEq)]
 pub enum OriginRule {
-    /// A full origin, matched exactly (`http://localhost:3000`).
     Exact(String),
-    /// A registrable domain: matches the domain itself and any subdomain,
-    /// over HTTPS only (`battlecrab.com`).
     Domain(String),
 }
 
@@ -25,11 +14,6 @@ pub struct OriginPolicy {
 }
 
 impl OriginPolicy {
-    /// Parses a comma-separated list.
-    ///
-    /// An entry containing `://` is an exact origin; anything else is a domain
-    /// (a leading `*.` is accepted and ignored, since `*.battlecrab.com` is the
-    /// obvious way to write it).
     pub fn parse(raw: &str) -> Self {
         let rules = raw
             .split(',')
@@ -47,9 +31,6 @@ impl OriginPolicy {
         Self { rules }
     }
 
-    /// Adds one exact origin to the policy. Exact rules never widen to
-    /// subdomains or other ports, which is what makes this safe to call for
-    /// dev-only origins.
     pub fn push_exact(&mut self, origin: &str) {
         self.rules.push(OriginRule::Exact(
             origin.trim_end_matches('/').to_ascii_lowercase(),
@@ -66,11 +47,11 @@ impl OriginPolicy {
         &self.rules
     }
 
-    /// Whether an `Origin` header value is allowed.
     #[must_use]
     pub fn allows(&self, origin: &str) -> bool {
         let origin = origin.trim();
-        // "null" is what a sandboxed iframe or a file:// page sends. Never trust it.
+        // "null" comes from sandboxed iframes and file:// pages: never trust
+        // it.
         if origin.is_empty() || origin.eq_ignore_ascii_case("null") {
             return false;
         }
@@ -83,17 +64,12 @@ impl OriginPolicy {
     }
 }
 
-/// `https://<domain>` or `https://<label>.<domain>`, with an optional port.
-///
-/// HTTPS only: allowing `http://battlecrab.com` would let anyone who can
-/// intercept plaintext present themselves as a trusted origin.
+/// HTTPS only: a plaintext origin could be forged by an interceptor.
 fn matches_domain(origin: &str, domain: &str) -> bool {
     let Some(host_port) = origin.strip_prefix("https://") else {
         return false;
     };
 
-    // An Origin is scheme + host + port and nothing else. Anything with a path,
-    // query, fragment, or credentials is malformed — reject rather than parse.
     if host_port.is_empty()
         || host_port.contains('/')
         || host_port.contains('?')
@@ -103,23 +79,17 @@ fn matches_domain(origin: &str, domain: &str) -> bool {
         return false;
     }
 
-    // Strip a port, but only when it really is one: `:` followed by digits.
-    // (An IPv6 literal would contain brackets; those never match a domain, and
-    // the bracket check below rejects them outright.)
     if host_port.contains('[') || host_port.contains(']') {
         return false;
     }
     let host = match host_port.rsplit_once(':') {
         Some((host, port)) if !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) => host,
-        Some(_) => return false, // a colon that isn't a valid port
+        Some(_) => return false,
         None => host_port,
     };
 
-    // Every DNS label must be non-empty. One check covers a leading dot
-    // (".battlecrab.com"), a trailing dot ("battlecrab.com.", a distinct FQDN
-    // browsers never send) and doubled dots ("..battlecrab.com") — the last of
-    // which slipped past an earlier "prefix is longer than one char" version of
-    // this function.
+    // Every DNS label must be non-empty: rejects leading, trailing and doubled
+    // dots.
     if host.is_empty() || host.split('.').any(str::is_empty) {
         return false;
     }
@@ -128,9 +98,7 @@ fn matches_domain(origin: &str, domain: &str) -> bool {
         return true;
     }
 
-    // Subdomain: must end with ".<domain>". The leading dot is what keeps
-    // `evilbattlecrab.com` out — it ends with `battlecrab.com` but not with
-    // `.battlecrab.com`.
+    // The leading dot keeps `evilbattlecrab.com` out.
     host.ends_with(&format!(".{domain}"))
 }
 
@@ -160,7 +128,6 @@ mod tests {
             ("https://api.battlecrab.com:8443", true, "a port"),
             ("https://battlecrab.com:notaport", false, "not a port"),
             ("https://battlecrab.com:", false, "not a port"),
-            // The whole point: a plain ends_with() would accept these.
             ("https://evilbattlecrab.com", false, "a lookalike"),
             ("https://notbattlecrab.com", false, "a lookalike"),
             ("https://xbattlecrab.com", false, "a lookalike"),
@@ -225,11 +192,9 @@ mod tests {
         p.push_exact("http://localhost:3000/");
         assert!(p.allows("http://localhost:3000"));
         assert!(p.allows("HTTP://LOCALHOST:3000"));
-        // Still exact: no other port, scheme, or lookalike host rides along.
         assert!(!p.allows("http://localhost:3001"));
         assert!(!p.allows("https://localhost:3000"));
         assert!(!p.allows("http://localhost.evil.example:3000"));
-        // And the configured rules are untouched.
         assert!(p.allows("https://battlecrab.com"));
         assert!(!p.allows("https://evilbattlecrab.com"));
     }

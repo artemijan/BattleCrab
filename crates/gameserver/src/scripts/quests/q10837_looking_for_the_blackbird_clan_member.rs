@@ -1,9 +1,3 @@
-//! Looking For The Blackbird Clan Member (10837) — port of
-//! `dist/game/data/scripts/quests/Q10837_LookingForTheBlackbirdClanMember/`: a
-//! captain and two kinds of soldiers of Atelia Fortress, for Glenkinchie's
-//! report, once, from 101 with the Blackbird seal in the bag. F176 on the
-//! start button. F237: the last button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Holds, MinLevel},
@@ -32,13 +26,11 @@ const HUNT: [(i32, i32); 3] = [
     (ATELIA_PASSIONATE_SOLDIER, 60),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34058-00.htm"),
     (Holds(BLACKBIRD_SEAL, 1), "34058-06.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34058-02.htm", Show),
     ("34058-03.htm", Show),
@@ -57,7 +49,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ADOLF, Created, "34058-01.htm"),
     (ADOLF, Started, "34058-05.html"),

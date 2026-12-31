@@ -1,9 +1,3 @@
-//! Captive Demons (842) — port of
-//! `dist/game/data/scripts/quests/Q00842_CaptiveDemons/`: Two or four hundred
-//! of the captive demons put down for Sthor, daily, from 100 with the Giant
-//! Trackers' trust. F176 on the start button. F237: the larger missions could
-//! be taken by a forged button, or changed for another once under way.
-
 use crate::game_loop::quests::tables::Cond::{FactionLevel, MinLevel};
 use crate::scripts::faction_hunt_daily::FactionHuntDaily;
 use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};

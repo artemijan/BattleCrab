@@ -1,10 +1,5 @@
-//! Port of `org.l2jmobius.commons` — shared infrastructure for the login
-//! server, the game server crates and the dashboard: config files, logging and
-//! audit, crypto, packet framing, metrics and the monitor, the system-message
-//! table, shutdown and small utilities.
-//!
-//! The bottom of the workspace: depends on external crates only, never on
-//! another workspace crate (docs/CONVENTIONS.md).
+//! Shared infrastructure; depends on external crates only, never on another
+//! workspace crate.
 
 pub mod audit;
 pub mod config;
@@ -22,7 +17,6 @@ pub mod system_messages;
 pub mod tls;
 pub mod util;
 
-/// `assert!(x.is_empty())` that shows what `x` held.
 #[macro_export]
 macro_rules! assert_empty {
     ($held:expr $(,)?) => {

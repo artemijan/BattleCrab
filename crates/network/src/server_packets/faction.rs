@@ -1,12 +1,7 @@
-//! The factions window. The flow lives in
-//! `game_loop::character::faction`.
-
 use super::opcodes;
 use commons::network::Opcode;
 use commons::number::ToNumber;
 
-/// `ExFactionInfo`: id, amity level and progress to the next of every
-/// faction; `open` brings the window up.
 #[must_use]
 pub fn ex_faction_info(player: i32, open: bool, factions: &[(i32, i32, f32)]) -> Vec<u8> {
     let mut w = opcodes::EX_FACTION_INFO.writer();

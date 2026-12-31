@@ -1,7 +1,3 @@
-//! Items that produce other items: extractable packs and the `GiveItem` /
-//! `GiveItemRandom` item skills, including the weighted groups and the
-//! enchant rolled onto what they create.
-
 use super::*;
 use data::item_data::kinds::{ActionType, ItemHandler, ItemKind};
 use data::item_data::template::{CapsuledItem, ItemTemplate};
@@ -10,11 +6,9 @@ use data::model::skill::effects::{RestorationGroup, RestorationItem, SkillEffect
 use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 3001;
-/// The object id of the pack or scroll that is used.
 const USED: i32 = 9001;
 const PACK: i32 = 15_195;
 const SCROLL: i32 = 9_999;
-/// What comes out: two plain items, a pair of earrings, a stack and a weapon.
 const CLOTH: i32 = 15_230;
 const STAFF: i32 = 15_270;
 const EARRING: i32 = 14_966;
@@ -41,7 +35,6 @@ fn granting_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// A pack that always gives each of `contents`: `(item, count, enchant range)`.
 fn carry_pack(world: &mut World, contents: &[(i32, i64, (i32, i32))]) {
     let capsuled_items = contents
         .iter()
@@ -64,7 +57,6 @@ fn carry_pack(world: &mut World, contents: &[(i32, i64, (i32, i32))]) {
     give_item(world, PLAYER, USED, PACK, 1);
 }
 
-/// A scroll whose skill has `effect`.
 fn carry_scroll(world: &mut World, effect: SkillEffect) {
     const SKILL: i32 = 22_490;
     world.data.skill_data.insert_for_test(Skill {
@@ -85,7 +77,6 @@ fn carry_scroll(world: &mut World, effect: SkillEffect) {
     give_item(world, PLAYER, USED, SCROLL, 1);
 }
 
-/// The bag as `(item, count, enchant)` per instance, sorted.
 fn held(world: &World) -> Vec<(i32, i64, i32)> {
     let mut rows: Vec<_> = world
         .bag(PLAYER)
@@ -97,7 +88,6 @@ fn held(world: &World) -> Vec<(i32, i64, i32)> {
     rows
 }
 
-/// The "You have obtained ..." lines of `out`.
 fn obtained(out: &[Vec<u8>]) -> Vec<i16> {
     ids_after_opcode(out, server_packets::opcodes::SYSTEM_MESSAGE)
         .into_iter()
@@ -112,12 +102,6 @@ fn obtained(out: &[Vec<u8>]) -> Vec<i16> {
         .collect()
 }
 
-/// The bug this guards: `UseItem` on a non-equipable `EtcItem` used to be a
-/// silent no-op (`is_equipable() == false` → early return before any handler
-/// dispatch existed), so pack/box items like "Mage Class Equipment Set"
-/// never unpacked in-game. `ExtractableItems` destroys the pack, with its own
-/// "$s1 disappeared.", and grants its `<capsuled_items>`; `sendMessage` then
-/// runs once per instance in its `extractedItems` map.
 #[test]
 fn a_pack_is_spent_for_its_contents() {
     struct Case {
@@ -137,10 +121,6 @@ fn a_pack_is_spent_for_its_contents() {
             held: &[(CLOTH, 1, 0), (STAFF, 1, 0)],
             obtained: &[sm_ids::YOU_HAVE_OBTAINED_S1, sm_ids::YOU_HAVE_OBTAINED_S1],
         },
-        // `min == max == 2` on a non-stackable item (the real "Jewelry Pack")
-        // used to be one instance with `count == 2`, which the paperdoll can't
-        // represent: one icon in the bag, and equipping it made the pair
-        // disappear. `ItemContainer.addItem` makes an instance per unit.
         Case {
             label: "a pair of earrings",
             contents: &[(EARRING, 2, (0, 0))],
@@ -149,9 +129,6 @@ fn a_pack_is_spent_for_its_contents() {
             held: &[(EARRING, 1, 0), (EARRING, 1, 0)],
             obtained: &[sm_ids::YOU_HAVE_OBTAINED_S1, sm_ids::YOU_HAVE_OBTAINED_S1],
         },
-        // Round 8: `minEnchant`/`maxEnchant` (203 entries on this dist, e.g.
-        // the +7 shirts of pack 23087) is `Rnd.get(min, max)` per instance.
-        // The chance roll, then one enchant roll each: +3 and +7.
         Case {
             label: "an enchant range",
             contents: &[(EARRING, 2, (3, 7))],
@@ -163,8 +140,6 @@ fn a_pack_is_spent_for_its_contents() {
                 sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
             ],
         },
-        // Round 10: `RateExtractable` multiplies the product's min and max,
-        // and a stack is reported once, with its count.
         Case {
             label: "a stack at RateExtractable 2",
             contents: &[(ARROW, 2, (0, 0))],
@@ -190,7 +165,6 @@ fn a_pack_is_spent_for_its_contents() {
     }
 }
 
-/// Wearing one earring of a pack's pair must not touch (or vanish) the other.
 #[test]
 fn one_earring_of_a_packs_pair_can_be_worn() {
     let (mut world, _rx) = granting_world();
@@ -211,16 +185,10 @@ fn one_earring_of_a_packs_pair_can_be_worn() {
     assert_eq!(item_count(&world, PLAYER, EARRING), 2, "still both");
 }
 
-/// The bug this guards: `extract_item` used to grant capsule rewards with no
-/// capacity check at all, so a full inventory would silently overflow.
-/// `ExtractableItems.useItem` refuses (leaving the box untouched) once
-/// non-quest item count reaches 80% of the inventory cap
-/// (`Player.isInventoryUnder80(false)`).
 #[test]
 fn a_pack_stays_shut_when_the_bag_is_over_80_percent() {
     let (mut world, mut rx) = granting_world();
     world.cfg.character.inventory_max_no_dwarf = 80;
-    // 65 items, the pack itself included.
     for i in 0..64 {
         give_item(&mut world, PLAYER, 9100 + i, 20_000 + i, 1);
     }
@@ -239,11 +207,6 @@ fn a_pack_stays_shut_when_the_bag_is_over_80_percent() {
     );
 }
 
-/// The bug this guards: a `Restoration`-effect skill (e.g. the "Mysterious
-/// Blessed Spiritshot Pack" line, item 22599 → skill 22490) used to parse
-/// with an empty effect list — `SkillEffect::GiveItem`/`GiveItemRandom`
-/// didn't exist yet — so `use_item_skills` still consumed the pack (a skill
-/// was found and "cast") but granted nothing: the pack just disappeared.
 #[test]
 fn item_skill_give_item_grants_reward_and_consumes_pack() {
     let (mut world, mut rx) = granting_world();
@@ -264,14 +227,8 @@ fn item_skill_give_item_grants_reward_and_consumes_pack() {
     );
 }
 
-/// `RestorationRandom` (e.g. "Quiver of Arrow"-shaped skills): exactly one
-/// weighted group is picked and its items granted together, matching Java's
-/// `100 * Rnd.nextDouble()` roulette roll against the raw 0-100 `chance`
-/// values.
-///
-/// The roulette's `roll_f64` reads a forced value `v` as `v / 1_000_000`, so
-/// `600_000` → 0.6 → `100 * 0.6 = 60`. (No magic-crit roll: only the damage and
-/// heal handlers take one.)
+/// A forced `roll_f64` value `v` reads as `v / 1_000_000`, so `600_000` is a roll
+/// of 60 on the 0–100 wheel.
 #[test]
 fn item_skill_give_item_random_grants_one_weighted_group() {
     let group =
@@ -299,8 +256,6 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
             (ARROW, 1400, 0),
             sm_ids::YOU_HAVE_OBTAINED_S2_S1,
         ),
-        // `maxEnchant > 0` rolls `Rnd.get(min, max)` (inclusive) onto the
-        // created non-stackable item: 3 + 1.
         (
             "an enchant range",
             vec![group(100.0, BLADE, 1, (3, 5))],
@@ -309,7 +264,6 @@ fn item_skill_give_item_random_grants_one_weighted_group() {
             (BLADE, 1, 4),
             sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
         ),
-        // Round 8: `(long) (count * RATE_EXTRACTABLE)`, once the raw count.
         (
             "RateExtractable 2.5",
             vec![group(100.0, ARROW, 3, (0, 0))],

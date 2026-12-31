@@ -1,6 +1,3 @@
-//! The Talking Island folk, the walkers and the small
-//! shouters elsewhere (El, the Mystic Tavern employees).
-
 use super::*;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{SPOT, npc_here, open_chat, ti_world};
@@ -21,8 +18,6 @@ fn first_of(world: &mut World, npc_id: i32) -> Option<i32> {
     found
 }
 
-/// El of the Keucereus base had no port at all: every ten seconds she points
-/// out the jump board to those within 1000.
 #[test]
 fn el_points_out_the_jump_board() {
     let (mut world, mut rx) = ti_world(20);
@@ -32,8 +27,6 @@ fn el_points_out_the_jump_board() {
     assert!(says(&drain(&mut rx), 1_802_461));
 }
 
-/// The tavern employees cannot be talked to, and they call out to every
-/// player who knows of them, not only those within 1250.
 #[test]
 fn the_tavern_employees_call_to_all_who_see_them() {
     let (mut world, mut rx) = ti_world(20);
@@ -58,8 +51,6 @@ fn the_tavern_employees_call_to_all_who_see_them() {
     );
 }
 
-/// Rotina is put down 20 above Mei (Allada beside Rinne, level with her),
-/// and a companion sets off after its leader at once, not a second later.
 #[test]
 fn the_companions_start_out_at_once() {
     let (mut world, _rx) = ti_world(20);

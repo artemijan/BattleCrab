@@ -1,12 +1,3 @@
-//! Plans To Repair The Stronghold (816) — port of
-//! `dist/game/data/scripts/quests/Q00816_PlansToRepairTheStronghold/`:
-//! Materials of the Sel Mahum-held stronghold for Adolph: 200 to 800 of them,
-//! more for those the Kingdom's Royal Guards trust, daily, from 101. F176 on
-//! the start button. F237: the larger missions could be taken by a forged
-//! button, or changed for another once under way; and the largest gave two
-//! basic boxes or nothing, for all three chances read alike: it pays like the
-//! third now, twice.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};
@@ -20,10 +11,8 @@ const INTERMEDIATE_SUPPLY_BOX: i32 = 47176;
 const ADVANCED_SUPPLY_BOX: i32 = 47177;
 const MIN_LEVEL: i32 = 101;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34058-00.htm")];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::KingdomRoyalGuards,
     npc: ADOLPH,

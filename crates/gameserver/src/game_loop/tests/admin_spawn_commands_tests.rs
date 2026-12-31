@@ -1,6 +1,3 @@
-//! The admin commands that spawn and delete NPCs, and the spawn files a
-//! permanent spawn is written to.
-
 use super::admin_player_commands_tests::{
     GM, PL, aim, gm_and_player, gm_answer, gm_cmd, gm_cmd_confirmed,
 };
@@ -14,7 +11,6 @@ use network::server_packets::sm_ids;
 const MOB_ID: i32 = 90_601;
 const BOSS_ID: i32 = 90_702;
 
-/// A named Monster template.
 fn named_npc(world: &mut World, npc_id: i32, name: &str) {
     let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Monster".into();
@@ -22,7 +18,6 @@ fn named_npc(world: &mut World, npc_id: i32, name: &str) {
     world.data.npc_data.insert_for_test(t);
 }
 
-/// A [`named_npc`] with an NPC of it at each `(object id, x, y)`.
 fn named_npcs_at(world: &mut World, npc_id: i32, name: &str, places: &[(i32, i32, i32)]) {
     named_npc(world, npc_id, name);
     for &(oid, x, y) in places {
@@ -30,7 +25,6 @@ fn named_npcs_at(world: &mut World, npc_id: i32, name: &str, places: &[(i32, i32
     }
 }
 
-/// A spawn template of one `<npc>` line, with or without territories.
 fn template(
     file: &str,
     name: &str,
@@ -73,11 +67,6 @@ fn template(
     }
 }
 
-// --- AdminSpawn ----------------------------------------------------------------
-
-/// `//spawn` walks a multi-word name (the longest prefix the npc table knows)
-/// and reads the count after it; the GM is told "Created NAME on OBJECTID",
-/// the id being the anchor (the GM, with nothing targeted).
 #[test]
 fn spawn_walks_a_multi_word_name_then_reads_the_count() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -90,9 +79,6 @@ fn spawn_walks_a_multi_word_name_then_reads_the_count() {
     );
 }
 
-/// A count that does not parse is Java's catch (`spawns.htm`, nothing
-/// spawned); a count of zero is `YOUR_TARGET_CANNOT_BE_FOUND`; the old
-/// "doesnt exist" line is gone.
 #[test]
 fn spawn_failures_follow_java() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -111,8 +97,6 @@ fn spawn_failures_follow_java() {
     assert_eq!(npc_count(&mut world, 90502), 0);
 }
 
-/// `//spawnat`: a bad number opens `spawns.htm` silently; a good line spawns
-/// at the point and names the anchor.
 #[test]
 fn spawnat_parse_failure_opens_the_menu() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -127,9 +111,6 @@ fn spawnat_parse_failure_opens_the_menu() {
     assert_eq!(at(&world, oid), (10, 20, 30));
 }
 
-/// `//list_spawns`: Java's line carries `Spawn.toString()`; an unknown npc
-/// is "The specified teleport target does not exist."; a teleport says "You
-/// have been teleported." and an index past the end does nothing.
 #[test]
 fn list_spawns_lines_and_teleport() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -160,8 +141,6 @@ fn list_spawns_lines_and_teleport() {
     assert_eq!(pos(&world, GM), (300, 400));
 }
 
-/// `//top_spawn_count`: Java's header and "NAME (ID): COUNT" lines, most
-/// spawned first; zero answers nothing.
 #[test]
 fn top_spawn_count_lines() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -180,8 +159,6 @@ fn top_spawn_count_lines() {
     assert!(drain(&mut gm).is_empty(), "zero answers nothing");
 }
 
-/// `//spawn_debug_print` writes to the server log only: no line for the GM;
-/// no NPC targeted is `INVALID_TARGET`; the `_menu` form re-serves the page.
 #[test]
 fn spawn_debug_print_logs_without_a_chat_line() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -209,8 +186,6 @@ fn spawn_debug_print_logs_without_a_chat_line() {
     );
 }
 
-/// `//circlespawn` puts `count` NPCs round the GM at `radius` and answers
-/// Java's glued line; an unknown npc and a bad number have their own lines.
 #[test]
 fn circlespawn_rings_the_gm() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -240,8 +215,6 @@ fn circlespawn_rings_the_gm() {
     }
 }
 
-/// `//unspawnall`: every player gets `THE_NPC_SERVER_IS_NOT_OPERATING_AT_THIS_TIME`
-/// and the GMs "NPC unspawn completed!".
 #[test]
 fn unspawnall_tells_everyone() {
     let (mut world, _db, mut gm, mut pl) = gm_and_player();
@@ -259,8 +232,6 @@ fn unspawnall_tells_everyone() {
     assert!(texts(&drain(&mut gm)).contains(&"NPC unspawn completed!".to_string()));
 }
 
-/// `//spawn <id> 1 <delay>` comes back `delay` seconds after its corpse
-/// decays; `//spawn_once` does not.
 #[test]
 fn a_permanent_admin_spawn_respawns() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -291,8 +262,6 @@ fn a_permanent_admin_spawn_respawns() {
     );
 }
 
-/// `SpawnData.addNewSpawn` writes the `Others` tile file; `//delete` takes
-/// the line out again and drops the emptied file.
 #[test]
 fn a_permanent_admin_spawn_is_written_and_deleted() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -319,8 +288,6 @@ fn a_permanent_admin_spawn_is_written_and_deleted() {
     });
 }
 
-/// `//spawn_misc`: each template in a 200-unit grid of the misc room, rooted
-/// and without its core AI; the GM goes to the next cell.
 #[test]
 fn spawn_misc_fills_the_misc_room() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -347,10 +314,6 @@ fn spawn_misc_fills_the_misc_room() {
     assert_eq!(pos(&world, GM), (-128_270, -230_115));
 }
 
-// --- AdminDelete / AdminScan / AdminSummon -------------------------------------
-
-/// `//delete`: no NPC targeted is "Incorrect target."; a numeric range takes
-/// every NPC within it, each answered "Deleted NAME from OBJECTID.".
 #[test]
 fn delete_by_target_and_by_range() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -383,9 +346,6 @@ fn delete_by_target_and_by_range() {
     );
 }
 
-/// The scan list's Delete link: an unset id is "objectId is not set or
-/// invalid!"; a real one is "NAME has been deleted." and the list is not
-/// redrawn.
 #[test]
 fn delete_npc_by_object_id_lines() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -405,8 +365,6 @@ fn delete_npc_by_object_id_lines() {
     assert!(!has_opcode(&pkts, NPC_HTML_MESSAGE), "no redraw");
 }
 
-/// `//summon`: Java's usage and format lines; an id past 1000000 is a
-/// temporary spawn of `id - 1000000`.
 #[test]
 fn summon_lines_and_temporary_spawn() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -428,8 +386,6 @@ fn summon_lines_and_temporary_spawn() {
     assert_eq!(npc_count(&mut world, 90512), 1);
 }
 
-/// `//recall_npc` re-creates the targeted NPC at the GM, naming the old
-/// object id; a player target is `INVALID_TARGET`.
 #[test]
 fn recall_npc_recreates_the_npc_at_the_gm() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -452,9 +408,6 @@ fn recall_npc_recreates_the_npc_at_the_gm() {
     assert_eq!(pos(&world, oid), (1000, 1000));
 }
 
-/// `//delete` of a boss `DatabaseSpawnManager` holds: its record goes
-/// (`deleteSpawn(spawn, true)`) — the row deleted, nothing left to save or
-/// respawn.
 #[test]
 fn delete_of_a_db_boss_drops_its_record() {
     let (mut world, mut db, _gm, _pl) = gm_and_player();
@@ -481,9 +434,6 @@ fn delete_of_a_db_boss_drops_its_record() {
     );
 }
 
-/// `//delete` of a template-territory NPC takes its whole `<spawn>` out of
-/// the file (J, fixed: Java's line skip leaves broken XML), and the other
-/// spawns stay.
 #[test]
 fn delete_of_a_territory_npc_takes_its_spawn_out_of_the_file() {
     let (mut world, _db, _gm, _pl) = gm_and_player();

@@ -1,10 +1,3 @@
-//! For Victory (10825) — port of
-//! `dist/game/data/scripts/quests/Q10825_ForVictory/`: ten castle sieges
-//! fought to their end, for Captain Kurtiz' certificate, once, from 100 while
-//! Lionel's third test is on. F176 on the start button. F237: Java gives the
-//! quest to Merlot (34019), who stands nowhere, though its pages are Kurtiz'
-//! (30870), and it listens for the sieges where nobody calls.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, MinLevel},
@@ -23,17 +16,14 @@ const SPELLBOOK_SUMMON_BATTLE_POTION: i32 = 45927;
 const MIN_LEVEL: i32 = 100;
 
 const MAIN: &str = "Q10823_ExaltedOneWhoShattersTheLimit";
-/// Captain Kurtiz in the Town of Aden.
 const CAPTAIN: i32 = 30870;
 const MARKS: i64 = 10;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30870-02.html"),
     (Begun(MAIN), "30870-03.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30870-01.htm"),
     (ANY, Holding(MARK_OF_VALOR, MARKS), "30870-08.html"),

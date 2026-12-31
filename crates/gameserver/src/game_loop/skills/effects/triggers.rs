@@ -1,7 +1,3 @@
-//! Trigger skills: the on-magic, on-kill, on-avoid, on-damage, on-death-blow,
-//! on-HP-change and item-option triggers. `CallSkill` and the listeners of
-//! started effects live in the child modules.
-
 use crate::game_loop::combat::DamageHit;
 use crate::game_loop::skills::{has_effect, skill_by_id};
 use crate::game_loop::world::World;
@@ -24,25 +20,20 @@ fn known_buffs(buffs: &Buffs) -> Vec<(i32, i32)> {
         .collect()
 }
 
-/// Whether a trigger of `chance` percent does not fire this time. A certain one
-/// spends no roll.
 fn chance_misses(world: &World, chance: i32) -> bool {
     chance < 100 && world.roll(100) > chance
 }
 
-/// Java's `CommonSkill` enum — the ids `TriggerSkillByMagicType` refuses to
-/// react to: system casts (curses, grade penalties, crafting, transforms…)
-/// that are not the bearer *acting*.
+/// System casts (curses, grade penalties, crafting, transforms) are not the
+/// bearer acting, so magic-type triggers ignore them.
 const COMMON_SKILL_IDS: [i32; 42] = [
     4215, 4515, 246, 247, 4289, 325, 5965, 2025, 5182, 3630, 3631, 5074, 5075, 2139, 6209, 6213,
     172, 194, 239, 248, 617, 1320, 1405, 2341, 14571, 19034, 19035, 32117, 32119, 32120, 32122,
     19009, 17192, 17943, 17966, 6054, 4270, 6201, 6202, 6203, 18103, 5103,
 ];
 
-/// `OnCreatureSkillFinishCast` — every `TriggerSkillByMagicType` started on the
-/// caster hears the finished cast (`TriggerSkillByMagicType.onSkillUseEvent`).
-/// `target` is the event's target: the cast's own target for a real cast, the
-/// trigger's target for a `triggerCast`.
+/// `target` is the cast's own target for a real cast, and the trigger's target
+/// for a triggered one.
 pub(crate) fn fire_magic_type_triggers(
     world: &mut World,
     caster: i32,
@@ -77,11 +68,9 @@ pub(crate) fn fire_magic_type_triggers(
         else {
             continue;
         };
-        // `onStart` never subscribes such an effect.
         if chance == 0 || skill_id == 0 || skill_level == 0 || magic_types.is_empty() {
             continue;
         }
-        // `target == null || !target.isCreature()`.
         if crate::game_loop::skills::cast::target_state(world, target).is_none() {
             continue;
         }
@@ -96,7 +85,6 @@ pub(crate) fn fire_magic_type_triggers(
         else {
             continue;
         };
-        // Checked after the roll and the target, as Java orders it.
         if COMMON_SKILL_IDS.contains(&cast_skill.id) {
             continue;
         }
@@ -115,8 +103,6 @@ pub(crate) fn fire_magic_type_triggers(
                     crate::game_loop::skills::cast::is_skill_disabled(world, caster, &h)
                 });
                 if held_disabled {
-                    // At the cap and still cooling: the topped-out copy is
-                    // taken off rather than left to run.
                     if replace && have == skill_level_scale_to {
                         super::handle_buff_finish(
                             world,
@@ -130,8 +116,8 @@ pub(crate) fn fire_magic_type_triggers(
                 stepped
             }
         };
-        // `replace`: the target's copy comes off silently first, so the cast
-        // below restarts it instead of being refused as a non-upgrade.
+        // With `replace`, the target's copy comes off silently first, or the
+        // cast is refused as a non-upgrade instead of restarting it.
         if replace && !crate::game_loop::skills::cast::is_skill_disabled(world, caster, &fired) {
             super::handle_buff_finish(world, resolved, skill_id, super::FinishType::Silent);
         }
@@ -139,7 +125,6 @@ pub(crate) fn fire_magic_type_triggers(
     }
 }
 
-/// `TriggerSkillBySkill.onSkillUseEvent`.
 fn fire_by_skill(
     world: &mut World,
     caster: i32,
@@ -160,7 +145,6 @@ fn fire_by_skill(
     else {
         return;
     };
-    // `onStart` never subscribes such an effect.
     if chance == 0 || skill_id == 0 || skill_level == 0 || cast_skill_id == 0 {
         return;
     }
@@ -210,25 +194,14 @@ fn fire_by_skill(
             stepped
         }
     };
-    // "Remove existing effect, otherwise time will not be renewed at max
-    // level." Unlike `TriggerSkillByMagicType`, unconditionally.
+    // Removed unconditionally, unlike the magic-type trigger, or the time is
+    // not renewed at max level.
     if replace {
         super::handle_buff_finish(world, resolved, skill_id, super::FinishType::Silent);
     }
     crate::game_loop::skills::cast::trigger_cast(world, caster, resolved, fired);
 }
 
-/// The skills whose effects are *started* on `oid`, in a stable order. Java
-/// subscribes a damage trigger in its effect's `onStart`, so these are the
-/// carriers: every live non-passive buff (toggles included), and every
-/// passive skill the creature holds — `Creature.addSkill` starts a passive's
-/// effects through `applyEffects(…, passive = true)` → `EffectList.addPassive`,
-/// which checks nothing. `<passiveConditions>` gate only the stat pump
-/// (`CreatureStat.recalculateStats`), never a passive's `onStart`.
-///
-/// A player's passives come from the book plus the transient clan and augment
-/// grants; an NPC's (servitors and pets included) from its template's skill
-/// list, with no inventory to satisfy an equipment condition.
 pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
     use data::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
     use data::model::skill::target::OperateType;
@@ -254,11 +227,8 @@ pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
         held.extend(t.skill_list.iter().copied());
     }
     held.sort_unstable();
-    // J, fixed: Java's `addPassive` starts every effect of a passive
-    // unchecked, so a passive whose `<passiveConditions>` fail (a dagger-only
-    // mastery without a dagger) still listens through its trigger effects;
-    // only the stat pump re-checks. The port keeps a passive whose
-    // conditions fail out of the started set, as the conditions mean.
+    // A passive whose `<passiveConditions>` fail does not listen through its
+    // trigger effects.
     let target = crate::game_loop::skills::conditions::passive_target(world, oid);
     out.extend(held.into_iter().filter_map(|(id, level)| {
         world
@@ -274,9 +244,6 @@ pub(crate) fn started_skills(world: &World, oid: i32) -> Vec<Skill> {
     out
 }
 
-/// `OnCreatureKilled` — every `TriggerSkillByKill` started on the killer hears
-/// the kill (`TriggerSkillByKill.onCreatureKilled`). Java notifies it from
-/// `Creature.doDie` right after the victim's `OnCreatureDeath` listeners.
 pub(crate) fn fire_kill_triggers(world: &mut World, killer: i32, victim: i32) {
     let listeners: Vec<SkillEffect> = started_skills(world, killer)
         .into_iter()
@@ -296,7 +263,6 @@ pub(crate) fn fire_kill_triggers(world: &mut World, killer: i32, victim: i32) {
         if chance == 0 || skill_id == 0 || skill_level == 0 {
             continue;
         }
-        // Rolled even at 100.
         if world.roll(100) > chance {
             continue;
         }
@@ -306,14 +272,10 @@ pub(crate) fn fire_kill_triggers(world: &mut World, killer: i32, victim: i32) {
         let Some(skill) = skill_by_id(world, skill_id, skill_level) else {
             continue;
         };
-        // `triggerCast(event.getAttacker(), event.getAttacker(), …)`.
         crate::game_loop::skills::cast::trigger_cast(world, killer, killer, skill);
     }
 }
 
-/// `OnCreatureAttackAvoid` — every `TriggerSkillByAvoid` started on the
-/// dodger hears the miss (`TriggerSkillByAvoid.onAvoidEvent`). Java's only
-/// callers are the auto-attack hit timers, none of them a DOT.
 pub(crate) fn fire_avoid_triggers(world: &mut World, attacker: i32, dodger: i32) {
     let listeners: Vec<SkillEffect> = started_skills(world, dodger)
         .into_iter()
@@ -346,8 +308,6 @@ pub(crate) fn fire_avoid_triggers(world: &mut World, attacker: i32, dodger: i32)
         ) else {
             continue;
         };
-        // No disabled check and no replace: the held copy only steps the
-        // level up.
         let held = (skill_level_scale_to > 0)
             .then(|| crate::game_loop::skills::effects::maybe_buff_level(world, resolved, skill_id))
             .flatten();
@@ -362,8 +322,6 @@ pub(crate) fn fire_avoid_triggers(world: &mut World, attacker: i32, dodger: i32)
     }
 }
 
-/// The skill a trigger casts, `(id, level)`, and whom its `targetType` picks
-/// for `bearer` with `selected` as the selection.
 fn skill_and_target(
     world: &World,
     (skill_id, skill_level): (i32, i32),
@@ -377,8 +335,6 @@ fn skill_and_target(
     Some((skill, target))
 }
 
-/// Whom a damage trigger's `targetType` picks for `bearer` with `selected` as
-/// the selection, asked with its [`targeting_skill`].
 fn damage_trigger_target(
     world: &World,
     trigger: &DamageTrigger,
@@ -390,7 +346,6 @@ fn damage_trigger_target(
     resolve_handler_target(world, bearer, selected, trigger.target_type, &skill, false)
 }
 
-/// `event.getAttacker().getInstanceType().isType(_attackerType)`.
 fn attacker_type_matches(world: &World, oid: i32, wanted: AttackerType) -> bool {
     match wanted {
         AttackerType::Creature => true,
@@ -402,21 +357,17 @@ fn attacker_type_matches(world: &World, oid: i32, wanted: AttackerType) -> bool 
         AttackerType::Attackable => {
             crate::game_loop::npc::npc_template(world, oid)
             .is_some_and(data::npc_data::NpcTemplate::is_attackable_class)
-            // A summon is an NPC entity here but `Summon`, not `Attackable`,
-            // in Java's hierarchy.
+            // A summon is an NPC entity here but does not count as attackable.
             && !crate::game_loop::helpers::is_playable(world, oid)
         }
     }
 }
 
-/// `getAttacker().getLevel()` against the `min`/`maxAttackerLevel` window.
 fn attacker_level_fits(world: &World, oid: i32, trigger: &DamageTrigger) -> bool {
     let level = super::creature_level(world, oid);
     level >= trigger.min_attacker_level && level <= trigger.max_attacker_level
 }
 
-/// The skill both handlers hand to `TargetHandler.getTarget`: the plain
-/// `skillId`, or the ladder's first rung.
 fn targeting_skill(world: &World, trigger: &DamageTrigger) -> Option<Skill> {
     let (id, level) = trigger
         .trigger_skills
@@ -426,21 +377,15 @@ fn targeting_skill(world: &World, trigger: &DamageTrigger) -> Option<Skill> {
     skill_by_id(world, id, level)
 }
 
-/// The shared tail of both handlers once the target is resolved: pick the
-/// skill to fire and `triggerCast` it. `caster_of` is the one difference —
-/// the dealt side always casts as the attacker, the received side as the
-/// target when the fired skill is `SELF`-targeted.
-///
-/// Without `triggerSkills`: the target's existing copy of the skill decides —
-/// it is re-cast only at a higher level, and `skillLevelScaleTo` steps that
-/// level up one per fire. With a ladder: the target's current rung is removed
-/// silently and the next one cast; standing on the top rung fires nothing.
+/// Without a ladder, the target's copy is re-cast only at a higher level. With
+/// one, the current rung is removed and the next cast, and the top rung fires
+/// nothing.
 fn fire_trigger(
     world: &mut World,
     trigger: &DamageTrigger,
     target: i32,
-    // `Some(attacker)` on the dealt side: Java checks the attacker's
-    // `isSkillDisabled(buffInfo.getSkill())` before scaling there only.
+    // `Some(attacker)` on the dealt side only: the attacker's disabled skill is
+    // checked before scaling there.
     scale_gate: Option<i32>,
     caster_of: impl Fn(&Skill) -> i32,
 ) {
@@ -481,7 +426,6 @@ fn fire_trigger(
             let Some(&up) = ladder.get(i + 1) else {
                 return;
             };
-            // `stopSkillEffects(SkillFinishType.SILENT, id)`.
             super::handle_buff_finish(world, target, id, super::FinishType::Silent);
             next = up;
             break;
@@ -495,8 +439,6 @@ fn fire_trigger(
     crate::game_loop::skills::cast::trigger_cast(world, caster, target, skill);
 }
 
-/// `OnCreatureDamageDealt` — every `TriggerSkillByDamageDealt` started on the
-/// attacker hears the hit (`TriggerSkillByDamageDealt.onAttackEvent`).
 pub(crate) fn fire_damage_dealt_triggers(
     world: &mut World,
     attacker: i32,
@@ -551,8 +493,8 @@ pub(crate) fn fire_damage_dealt_triggers(
         {
             continue;
         }
-        // Equality, not "crits allowed": `isCritical=false` fires on
-        // non-crits only.
+        // Equality, not "crits allowed": `isCritical` false fires on non-crits
+        // only.
         if is_critical != hit.critical {
             continue;
         }
@@ -565,17 +507,13 @@ pub(crate) fn fire_damage_dealt_triggers(
         if attacker == target || !attacker_level_fits(world, attacker, &trigger) {
             continue;
         }
-        // One short-circuiting condition in Java, so the roll is spent only
-        // when the damage floor passes — and `Rnd.get(100) > chance` lets
-        // `chance` itself through.
+        // `roll > chance` lets `chance` itself through.
         if damage < f64::from(trigger.min_damage)
             || world.roll(100) > trigger.chance
             || !attacker_type_matches(world, attacker, trigger.attacker_type)
         {
             continue;
         }
-        // `getActiveWeaponItem()` is null for an NPC, so a weapon-gated
-        // trigger never fires from one.
         if allow_weapons > 0 && !attacker_weapon_allowed(world, attacker, allow_weapons) {
             continue;
         }
@@ -586,8 +524,7 @@ pub(crate) fn fire_damage_dealt_triggers(
     }
 }
 
-/// `TriggerSkillBySkillDamage.onAttackEvent`. `hit.skill_id` is the event's
-/// skill (0 for a plain swing).
+/// `hit.skill_id` is 0 for a plain swing.
 fn fire_by_skill_damage(
     world: &mut World,
     attacker: i32,
@@ -626,7 +563,6 @@ fn fire_by_skill_damage(
     ) else {
         return;
     };
-    // A scale past the last level leaves no skill to trigger.
     let fired = if trigger.skill_level_scale_to > 0
         && let Some(have) =
             crate::game_loop::skills::effects::maybe_buff_level(world, resolved, trigger.skill_id)
@@ -645,10 +581,8 @@ fn fire_by_skill_damage(
     crate::game_loop::skills::cast::trigger_cast(world, attacker, resolved, fired);
 }
 
-/// `OnCreatureDamageReceived` — every `TriggerSkillByDamageReceived` started
-/// on the victim hears the hit (`onDamageReceivedEvent`). The target handler
-/// runs from the *victim's* side with the attacker as the selection, so `SELF`
-/// is the bearer and `ENEMY` whoever hit them.
+/// The target is picked from the victim's side: `SELF` is the bearer, `ENEMY`
+/// whoever hit them.
 pub(crate) fn fire_damage_received_triggers(
     world: &mut World,
     victim: i32,
@@ -686,10 +620,8 @@ pub(crate) fn fire_damage_received_triggers(
         if chance_misses(world, trigger.chance) {
             continue;
         }
-        // `hpPercent` is an *upper* bound: the bearer must be at or below it.
-        // `getCurrentHpPercent()` is `(int) (curHp * 100 / maxHp)`, so 50.9 %
-        // still passes an `hpPercent` of 50 (round 7: the port compared the
-        // unrounded share).
+        // `hpPercent` is an upper bound on the truncated HP percent, so 50.9 %
+        // still passes 50.
         if hp_percent < 100 {
             let share = world
                 .objects
@@ -706,8 +638,6 @@ pub(crate) fn fire_damage_received_triggers(
         let Some(resolved) = damage_trigger_target(world, &trigger, victim, attacker) else {
             continue;
         };
-        // `triggerCast(triggerSkill.getTargetType() == SELF ? target :
-        // event.getAttacker(), target, triggerSkill)`.
         fire_trigger(world, &trigger, resolved, None, |fired| {
             if fired.target_type == TargetType::Self_ {
                 resolved
@@ -718,10 +648,8 @@ pub(crate) fn fire_damage_received_triggers(
     }
 }
 
-/// `TriggerSkillByDeathBlow.onDamageReceivedEvent` — on the same event as
-/// [`fire_damage_received_triggers`], for a hit of at least the bearer's
-/// current HP. Unlike the damage twins it hears `DoT` ticks too and always casts
-/// as the bearer.
+/// Unlike the damage triggers, this one hears `DoT` ticks too and always casts as
+/// the bearer.
 pub(crate) fn fire_death_blow_triggers(world: &mut World, victim: i32, attacker: i32, damage: f64) {
     let listeners: Vec<DamageTrigger> = started_skills(world, victim)
         .into_iter()
@@ -764,7 +692,6 @@ pub(crate) fn fire_death_blow_triggers(world: &mut World, victim: i32, attacker:
     }
 }
 
-/// `event.getAttacker().getActiveWeaponItem().getItemType().mask() & _allowWeapons`.
 fn attacker_weapon_allowed(world: &World, attacker_oid: i32, mask: u32) -> bool {
     let Some(inv) = world
         .objects
@@ -775,28 +702,8 @@ fn attacker_weapon_allowed(world: &World, attacker_oid: i32, mask: u32) -> bool 
     data::model::equip_conditions::weapon_condition_passes(mask, inv, &world.data.item_data)
 }
 
-/// The augment **activation** skills — Java's `_triggerSkills` map, checked at
-/// its two firing sites.
-///
-/// Java writes the same loop twice with different predicates, so this takes the
-/// predicate as `want`:
-///
-/// - `Creature.onHitTarget` (auto-attack): `ATTACK` on a **non-critical** hit,
-///   `CRITICAL` on a critical one — so the two are mutually exclusive there and
-///   a crit never fires an `ATTACK` proc.
-/// - `SkillCaster` (a finished cast, `!skill.isStatic()`): `MAGIC` when the cast
-///   skill is magic, `ATTACK` when it is physical.
-///
-/// `ATTACK` therefore fires from both sites, which is Java's shape and not a
-/// duplicate: a physical *skill* and a plain swing are different events.
-///
-/// The roll is Java's `Rnd.get(100) < chance` — an integer roll against a
-/// `double` chance, so a `chance` of 1.0 is a 1-in-100 proc, not 1-in-1.
-///
-/// Each proc is `SkillCaster.triggerCast(caster, target, skill, null, false)`:
-/// it waits in the hit target's queue, and the fired skill resolves its own
-/// `targetType` against the bearer's selection — a self-buff proc lands on
-/// the bearer, a debuff proc on whoever they have selected.
+/// `ATTACK` fires both from a plain swing and from a physical skill, which is
+/// not a duplicate. A `chance` of 1.0 is 1 in 100, not certain.
 fn fire_option_triggers(
     world: &mut World,
     caster_oid: i32,
@@ -831,7 +738,6 @@ fn fire_option_triggers(
     }
 }
 
-/// `Creature.onHitTarget`'s trigger loop — the auto-attack half.
 pub(crate) fn fire_option_attack_triggers(
     world: &mut World,
     attacker_oid: i32,
@@ -848,10 +754,6 @@ pub(crate) fn fire_option_attack_triggers(
     });
 }
 
-/// `SkillCaster.callSkill`'s trigger loop — the finished-cast half, run once
-/// per affected target before the skill's own effects land. `magic_type` is
-/// the cast skill's, so `1` is magic and `0` physical; a **static** skill (2)
-/// fires nothing, which is Java's `!skill.isStatic()` gate around the block.
 pub(crate) fn fire_option_cast_triggers(
     world: &mut World,
     caster_oid: i32,
@@ -869,11 +771,8 @@ pub(crate) fn fire_option_cast_triggers(
     });
 }
 
-/// `OnCreatureHpChange` — every `TriggerSkillByHpPercent` started on the
-/// creature hears it (`TriggerSkillByHpPercent.onHpChange`).
 pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {
     use crate::game_loop::skills::abnormal::has_buff;
-    // The common case, cheaply: nothing on the creature carries one.
     if !holds_effect(world, oid, |e| {
         matches!(e, SkillEffect::TriggerSkillByHpPercent { .. })
     }) {
@@ -914,10 +813,8 @@ pub(crate) fn fire_hp_change_triggers(world: &mut World, oid: i32) {
     }
 }
 
-/// Whether any skill [`started_skills`] could return carries an effect
-/// matching `pred` — the same sources (buffs, then the book with its clan and
-/// augment grants, or an NPC's template list), without building the list or
-/// checking passive conditions. The cheap gate for the per-event hooks.
+/// Passive conditions are not checked: a cheap gate only, which may say yes
+/// where [`started_skills`] would not.
 fn holds_effect(world: &World, oid: i32, pred: fn(&SkillEffect) -> bool) -> bool {
     use data::model::components::skills::{ClanSkills, OptionSkills, SkillBook};
     let carries = |id: i32, level: i32| has_effect(world, id, level, pred);

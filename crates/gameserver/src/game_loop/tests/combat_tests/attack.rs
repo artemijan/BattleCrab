@@ -1,15 +1,9 @@
-//! Starting a swing: the action click, ctrl and shift attack, chasing a
-//! target out of reach, and the day/night hit difference.
-
 use super::*;
 use crate::game_loop::tests::npc_tests::{
     expect_selection, next_packet, second_click_walks_there, select,
 };
 use commons::number::ToNumber;
 
-/// `Action` on a monster tints `MyTargetSelected` with the level gap; a second
-/// click on the already-targeted (out-of-range) monster starts the attack and
-/// walks toward it (`MoveToPawn`) — never a chat window.
 #[test]
 fn action_on_monster_colors_target_and_never_talks() {
     let (mut world, ..) = test_world();
@@ -24,19 +18,10 @@ fn action_on_monster_colors_target_and_never_talks() {
     second_click_walks_there(&mut world, &mut rx, "a monster");
 }
 
-/// Java's `getConditionBonus` subtracts `darkBonus` — **−10** on this dist —
-/// for the whole in-game night, and `calcHitMiss` narrows its chance through
-/// that multiplier. The port parsed the value and never applied it, on a doc
-/// comment that predated the G33 game clock.
-///
-/// The proof has to be end-to-end: the formula is swept in `formula_parity`,
-/// but what was broken was the *call site* not asking what time it is. So this
-/// swings the same attack with the same rolls at in-game noon and at in-game
-/// midnight, at a miss roll that sits between the two chances.
 #[test]
 fn a_swing_that_lands_by_day_misses_at_night() {
-    /// One in-game day is 4 real hours; the phase is measured from the epoch,
-    /// so an exact multiple is in-game midnight (night) and half past it noon.
+    /// One in-game day is 4 real hours from the epoch: an exact multiple is
+    /// midnight, half past it noon.
     const IG_DAY_MS: i64 = 14_400_000;
     let midnight = 1_800_000_000_000 - (1_800_000_000_000 % IG_DAY_MS);
 
@@ -45,15 +30,10 @@ fn a_swing_that_lands_by_day_misses_at_night() {
         world.forced_now_millis = Some(now);
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         let npc_oid = NPC_OID + 21;
-        // 100 000 HP: the swing must not kill, so the HP delta reads as
-        // "landed" or "missed" and nothing else.
         spawn_monster(&mut world, npc_oid, 30, 0, 100_000);
 
         select(&mut world, &mut a_rx, npc_oid);
 
-        // The attacker stands at (0,0) and the target faces heading 0 at
-        // (30,0), so the swing lands from BEHIND — the same position both
-        // times, which is what leaves the night term as the only difference.
         let accuracy = pcs(&world, 3001).accuracy;
         let evasion = pcs(&world, npc_oid).evasion;
         let chance = |night: bool| {
@@ -65,15 +45,15 @@ fn a_swing_that_lands_by_day_misses_at_night() {
             );
             (f64::from((80 + (2 * (accuracy - evasion))) * 10) * condition).clamp(200.0, 980.0)
         };
-        // `calcHitMiss` misses when `chance < roll`, so a roll one past the
-        // night chance misses at night and lands by day.
+        // A swing misses when `chance < roll`, so this roll misses at night and
+        // lands by day.
         let roll = chance(true).to_i32() + 1;
         assert!(
             chance(false) >= chance(true) + 2.0,
             "the two chances have to be far enough apart to sit a roll between"
         );
-        // Swing rolls: the miss roll, then no crit (99) and a ±0 random-damage
-        // delta (10) that only a landed hit consumes.
+        // Swing rolls: miss, crit, then the random-damage delta, which only a
+        // landed hit consumes.
         world.force_rolls([roll, 99, 10]);
         handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
         let before = nvit(&world, npc_oid).cur_hp;
@@ -94,13 +74,8 @@ fn a_swing_that_lands_by_day_misses_at_night() {
     );
 }
 
-/// Regression: the Ctrl-click force-attack. Java's `ClientPackets` binds *both*
-/// `ATTACK` (0x01) and `ATTACK_REQUEST` (0x32) to `AttackRequest`; the client
-/// sends 0x01 on a Ctrl-click. It must route through `on_packet` to the attack
-/// handler. `AttackRequest`: `if (player.getTarget() != target)
-/// target.onAction(player)` — the first request on an unselected target only
-/// selects it (`MyTargetSelected`); the second, on the selected target, is
-/// `onForcedAttack` (`Attack` intent + broadcast).
+/// Ctrl-click sends opcode 0x01, the same as `ATTACK_REQUEST`: on an unselected
+/// target it only selects, on the selected one it attacks.
 #[test]
 fn ctrl_click_opcode_0x01_selects_then_attacks() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -108,7 +83,6 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
     let npc_oid = NPC_OID + 30;
     spawn_monster(&mut world, npc_oid, 20, 0, 100_000);
 
-    // The first Ctrl-click with no current target: selects only.
     let ctrl_click = [vec![cop::ATTACK], attack_request_body(npc_oid)].concat();
     on_packet(&mut world, 1, &ctrl_click.clone());
     assert_eq!(
@@ -126,7 +100,6 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
         "the first request does not attack"
     );
 
-    // The second Ctrl-click on the selected target attacks.
     world.force_rolls([0, 99, 10]);
     on_packet(&mut world, 1, &ctrl_click);
     assert_attacking(&world, 3001, "the second Ctrl-click engages");
@@ -136,20 +109,14 @@ fn ctrl_click_opcode_0x01_selects_then_attacks() {
     );
 }
 
-/// **There is no `dontMove` for melee.** `AttackRequest` reads its trailing
-/// byte ("0 for simple click 1 for shift-click") into `_attackId`, a field Java
-/// marks `@SuppressWarnings("unused")` and never reads again — so a shift-click
-/// walks the target down exactly like a plain click does. The port used to
-/// refuse with SM 22 instead, which is a behaviour retail does not have.
+/// The shift-click flag of `AttackRequest` is ignored: melee has no `dontMove`,
+/// so it chases like a plain click.
 #[test]
 fn shift_attack_request_chases_because_java_discards_the_flag() {
     let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 33;
-    // 200 units away — beyond reach 20 + 0 + 10 = 30 — and selected first (a
-    // request on an unselected target only selects it).
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 200);
 
-    // Shift-attack the far mob: engages, same as a plain click.
     send(
         &mut world,
         1,
@@ -175,21 +142,14 @@ fn shift_attack_request_chases_because_java_discards_the_flag() {
         "and no out-of-range refusal — Java has no melee dontMove to refuse with"
     );
 
-    // A plain (non-shift) attack behaves identically.
     send(&mut world, 1, cop::ATTACK, attack_request_body(npc_oid));
     assert_attacking(&world, 3001, "a non-shift attack engages too");
 }
 
-/// Chasing: an `AttackRequest` from out of melee reach walks the player
-/// toward the monster (`MoveToPawn`) and only swings once in reach; the hurt
-/// monster retaliates through its AI think (run mode + `Attack` back), and
-/// its damage bites the player's HP directly (no CP soak from NPCs).
 #[test]
 fn attack_out_of_reach_chases_and_monster_retaliates() {
     let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 8;
-    // 200 units away — beyond reach 20 + 0 + 10 = 30; big HP pool so the
-    // monster survives and hits back.
     spawn_targeted_monster(&mut world, &mut a_rx, npc_oid, 200);
 
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
@@ -200,11 +160,8 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
     );
     assert!(!has_opcode(&packets, server_packets::opcodes::ATTACK));
 
-    // Player run speed 115 u/s over ~170 units ⇒ in reach in ~1.5 s. Force
-    // every swing in the window to a plain hit: each non-miss swing rolls
-    // miss(1000), shield-rate(100), shield-perfect(100), crit(100), random(2r+1)
-    // — [0, 0, 0, 99, 10] = hit / no shield / no crit / random mul 1.0. Repeated
-    // generously so all swings (player + monster) in the window stay deterministic.
+    // Each non-miss swing rolls miss, shield rate, perfect shield, crit and
+    // random damage: [0, 0, 0, 99, 10] is a plain hit.
     for _ in 0..8 {
         world.force_rolls([0, 0, 0, 99, 10]);
     }
@@ -250,10 +207,6 @@ fn attack_out_of_reach_chases_and_monster_retaliates() {
     );
 }
 
-/// `Creature.onForcedAttack`'s `!target.canBeAttacked() && !allowPeaceAttack`
-/// gate on a Ctrl-attack at a plain NPC: `Npc.canBeAttacked()` is
-/// `AltAttackableNpcs`, so a teleporter is engaged with it on and refused with
-/// it off — unless the attacker's access level has `allowPeaceAttack`.
 #[test]
 fn forced_attack_on_folk_follows_alt_attackable_npcs() {
     use data::model::components::combat::Intent;
@@ -263,7 +216,6 @@ fn forced_attack_on_folk_follows_alt_attackable_npcs() {
     let _gm = ingame_player_access(&mut world, 2, 3002, 100);
     assert!(world.data.admin.access_level(100).allow_peace_attack);
 
-    // The forced attack is a request on the selected target.
     let attacks = |world: &mut World, cid: u32, oid: i32| {
         world.objects.remove_component::<Intent>(&oid);
         set_target(world, cid, oid, Some(NPC_OID));
@@ -282,8 +234,6 @@ fn forced_attack_on_folk_follows_alt_attackable_npcs() {
     );
 }
 
-/// An `Artefact` refuses a forced attack whatever the config or access level
-/// (Java's `Artefact.onForcedAttack` is a no-op).
 #[test]
 fn forced_attack_never_reaches_an_artefact() {
     use data::model::components::combat::Intent;
@@ -297,8 +247,6 @@ fn forced_attack_never_reaches_an_artefact() {
     assert!(!world.objects.has_component::<Intent>(&3002));
 }
 
-/// A missed swing is only `notifyAttackAvoid`: the target is not put in
-/// combat stance (that comes from `doAttack` on a landed hit).
 #[test]
 fn a_miss_leaves_the_target_out_of_combat_stance() {
     use data::model::components::combat::AttackState;

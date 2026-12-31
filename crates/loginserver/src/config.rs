@@ -1,6 +1,3 @@
-//! Login-server config: Java's `LoginConfig` (`config/Server.ini`) and
-//! `DatabaseConfig` (`config/Database.ini`), reading the same keys.
-
 use commons::config::PropertiesParser;
 
 #[expect(
@@ -10,7 +7,6 @@ use commons::config::PropertiesParser;
 pub struct LoginConfig {
     pub login_bind_address: String,
     pub port_login: u16,
-    /// `TlsKeyFile`, from the folder `dist/login`.
     pub tls_key_file: std::path::PathBuf,
     pub game_server_login_host: String,
     pub game_server_login_port: u16,
@@ -20,9 +16,8 @@ pub struct LoginConfig {
 
     pub login_try_before_ban: i32,
     pub login_block_after_ban: i32,
-    /// `AcceptNewGameServer` — whether a game server the database does not know
-    /// may register. Off unless set, where Java's default is on: such a server
-    /// is sent players and may set access levels and passwords.
+    /// Off unless set: an unknown game server is sent players and may set
+    /// access levels and passwords.
     pub accept_new_gameserver: bool,
 
     pub enable_flood_protection: bool,
@@ -44,26 +39,18 @@ pub struct LoginConfig {
     pub backup_days: i32,
     pub backup_interval_hours: i32,
 
-    /// `InternalStatusBindAddress` — where the internal status channel listens.
-    /// **Loopback by default, and that is the security control**: the channel
-    /// has no authentication because the kernel will not route off-host traffic
-    /// to `127.0.0.1`. Widening this publishes account counts and server
-    /// topology to anything that can reach the port.
+    /// Security: the status channel has no authentication, only the loopback
+    /// address protects it.
     pub internal_status_bind_address: String,
-    /// `InternalStatusPort` — `0` disables the channel entirely.
+    /// 0 disables the channel.
     pub internal_status_port: u16,
 }
 
 pub const LOGIN_CONFIG_FILE: &str = "dist/login/config/Server.ini";
-/// The database keys (`URL`, pool size, backup) — Java's `DatabaseConfig`.
 pub const LOGIN_DATABASE_CONFIG_FILE: &str = "dist/login/config/Database.ini";
 
-/// The prefix of the path above: the login server addresses its files
-/// from the *repository root*, not from inside `dist/login`, which is why the
-/// systemd unit sets `WorkingDirectory` to the deployment root. Anything else
-/// that has to sit beside `Server.ini` — `Logging.ini`, the `log/`
-/// directory — must be resolved against this, or it silently lands one or two
-/// levels up from the rest of the datapack.
+/// The login server resolves its files from the repository root, so anything
+/// beside `Server.ini` must be resolved against this.
 pub const LOGIN_ROOT: &str = "dist/login/";
 
 impl LoginConfig {
@@ -75,8 +62,6 @@ impl LoginConfig {
         )
     }
 
-    /// Split out from [`load`](Self::load) so a caller (or a test) can supply
-    /// the ini bodies directly; every key and default is unchanged.
     #[must_use]
     pub fn from_parsers(p: &PropertiesParser, db: &PropertiesParser) -> Self {
         Self {
@@ -123,8 +108,6 @@ impl LoginConfig {
 mod tests {
     use super::*;
 
-    /// What a fresh checkout runs with: game servers on this machine only, and
-    /// none that the database does not know.
     #[test]
     fn the_shipped_config_keeps_the_game_server_port_closed() {
         let shipped = include_str!("../../../dist/login/config/Server.ini");

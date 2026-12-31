@@ -1,20 +1,3 @@
-//! Seductive Whispers (663) — port of
-//! `dist/game/data/scripts/quests/Q00663_SeductiveWhispers/`, a repeatable
-//! quest at 50: spirit beads from the Forest of the Dead and the Valley of
-//! Saints buy Wilbert's sun-and-moon card game. Ten cards, a sun and a moon
-//! of each number 1–5; whoever draws a 5 on their own, or makes five with a
-//! card of the other player's side, wins. Up to eight straight wins pay.
-//!
-//! F187: Java keeps the game — both cards and the win streak — in fields of
-//! the one quest object, so every player on the server shares one game:
-//! one player's wins count for another, and anyone can take the prize. Its
-//! draw buttons also never check that the game was paid for, so a player
-//! could play the real game for nothing, or the 800-adena practice game
-//! for nothing. The port keeps each player's game in their quest state and
-//! deals cards only in a game paid for; a streak runs over successive
-//! 50-bead deals until a loss or the prize button. F176: the start button checks
-//! nothing; the port checks Wilbert's level 50.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::MinLevel,
@@ -42,17 +25,13 @@ const PART_B_GRADE: [i32; 19] = [
 const ADENA: i32 = 57;
 
 const MIN_LEVEL: i32 = 50;
-/// The game in progress: "real" after the 50-bead buy-in, "practice" after
-/// the one-bead one; unset between games.
 const GAME: &str = "game";
 const PLAYER_CARD: &str = "playerCard";
 const NPC_CARD: &str = "npcCard";
 const WIN_COUNT: &str = "winCount";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30846-lvl.html")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30846-01.htm"),
     (ANY, Started, "30846-09.html"),
@@ -84,9 +63,6 @@ fn card(ctx: &QuestCtx, var: &str) -> Option<Card> {
     ctx.get_var(var)?.parse().ok().map(Card)
 }
 
-/// `getRandomCard`: any card that is neither drawn card. J, fixed: Java
-/// picks `getRandom(0, 7)` from what is left, so on Wilbert's first draw
-/// (nine left) the last of them was never dealt.
 fn random_card(ctx: &QuestCtx, player: Option<Card>, npc: Option<Card>) -> Card {
     let left: Vec<Card> = (0..10)
         .map(Card)
@@ -95,7 +71,6 @@ fn random_card(ctx: &QuestCtx, player: Option<Card>, npc: Option<Card>) -> Card 
     *ctx.pick(&left)
 }
 
-/// `isWinner`.
 fn is_winner(player: Card, npc: Option<Card>, player_last: bool) -> bool {
     match npc {
         None => player_last && player.number() == 5,
@@ -110,7 +85,6 @@ fn is_winner(player: Card, npc: Option<Card>, player_last: bool) -> bool {
     }
 }
 
-/// `reset(resetCounter)`; a reset counter also ends the game.
 fn reset(ctx: &mut QuestCtx, reset_counter: bool) {
     ctx.unset(PLAYER_CARD);
     ctx.unset(NPC_CARD);
@@ -144,7 +118,6 @@ fn give_rewards(ctx: &mut QuestCtx, wins: i32) {
     }
 }
 
-/// `play(player, isPlayerTurn, isPractice)`.
 fn play(ctx: &mut QuestCtx, player_turn: bool, practice: bool) -> String {
     let player = card(ctx, PLAYER_CARD).expect("a card is drawn before play");
     let npc = card(ctx, NPC_CARD);
@@ -216,8 +189,6 @@ fn play(ctx: &mut QuestCtx, player_turn: bool, practice: bool) -> String {
             &npc.map_or_else(|| "No such card".to_string(), Card::label),
         );
     if player_won {
-        // The deal is over; a real game's streak waits for the prize button
-        // or the next 50-bead deal.
         reset(ctx, false);
         ctx.unset(GAME);
     }
@@ -279,10 +250,8 @@ impl QuestScript for Q00663SeductiveWhispers {
                     return Some(too_few.to_string());
                 }
                 ctx.take_items(SPIRIT_BEAD, buy_in);
-                // Round 22: the buy-in keeps the streak, as in Java: after a
-                // win, "play on" (`30846-19.html`) leads here, and the next
-                // win is the streak's second. The port wiped it, so no
-                // streak ever passed one win.
+                // The buy-in keeps the win streak: "play on" after a win leads
+                // here.
                 reset(ctx, false);
                 ctx.set_var(GAME, game);
             }

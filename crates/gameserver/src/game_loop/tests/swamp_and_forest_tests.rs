@@ -1,7 +1,3 @@
-//! Level 65 in the Swamp of Screams (fighters: 10408–10410; Ertheia:
-//! 10789–10791) and the Forest of the Dead (mages: 10411–10413; Ertheia:
-//! 10792–10794), with 31, 761 and 762.
-
 use super::forsaken_plains_tests::first_of;
 use super::*;
 use crate::game_loop::testutils::story::{
@@ -29,12 +25,9 @@ const HATUBA: i32 = 33849;
 const ERTHEIA: i32 = 6;
 const MARAUDER: i32 = 184;
 const CLOUD_BREAKER: i32 = 185;
-/// Human Gladiator and Human Archmage.
 const FIGHTER: i32 = 88;
 const MAGE: i32 = 94;
 
-/// The player, put back at level 65, takes `quest` from the NPC, who gives it
-/// on the page `<npc>-04.htm`.
 fn take_from(world: &mut World, giver_oid: i32, quest: &str) {
     let giver = game_loop::npc::npc_id_of(world, giver_oid).unwrap();
     set_level(world, PLAYER, 65);
@@ -42,7 +35,6 @@ fn take_from(world: &mut World, giver_oid: i32, quest: &str) {
     event(world, giver_oid, quest, &format!("{giver}-04.htm"));
 }
 
-/// The letter, the vagabond, and 300 embryos that rise from the kills.
 fn chain(
     class: i32,
     other_letter: (i32, &str),
@@ -103,8 +95,6 @@ fn chain(
     assert!(quest_completed(&world, PLAYER, embryo_q), "{embryo_q}");
 }
 
-/// Q10408 to Q10410 in the Swamp of Screams for a fighter, Q10411 to Q10413
-/// in the Forest of the Dead for a mage.
 #[test]
 fn the_swamp_and_forest_chains_run_to_their_end() {
     for (class, other_letter, quests, giver, vagabond, monster, embryo) in [
@@ -139,8 +129,6 @@ fn the_swamp_and_forest_chains_run_to_their_end() {
     }
 }
 
-/// Navari's letter for one Ertheia class, not the other's, from Innocentin
-/// to the tracker.
 fn queen_letter(
     world: &mut World,
     class: i32,
@@ -161,9 +149,6 @@ fn queen_letter(
     tracker_oid
 }
 
-/// 10789 → 10790 → 10791. F194: a cocoon broken after the captain fell
-/// neither sets the quest back nor calls another captain; "thank" removes
-/// only Kain.
 #[test]
 fn q10789_to_q10791_the_marauder_in_the_swamp() {
     let (mut world, _rx) = ti_world(65);
@@ -246,8 +231,6 @@ fn q10789_to_q10791_the_marauder_in_the_swamp() {
     assert!(quest_completed(&world, PLAYER, Q10791));
 }
 
-/// 10792 → 10793 → 10794. F194: the Tombstone gives the box only after the
-/// hundred kills, and only itself.
 #[test]
 fn q10792_to_q10794_the_cloud_breaker_in_the_forest() {
     let (mut world, _rx) = ti_world(65);
@@ -302,7 +285,6 @@ const Q31: &str = "Q00031_SecretBuriedInTheSwamp";
 const Q761: &str = "Q00761_AssistingTheGoldenRamArmy";
 const Q762: &str = "Q00762_AnOminousRequest";
 
-/// 31: the corpse's journal, then the four monuments in order.
 #[test]
 fn q31_secret_buried_in_the_swamp() {
     let (mut world, _rx) = ti_world(66);
@@ -329,9 +311,6 @@ fn q31_secret_buried_in_the_swamp() {
     assert!(quest_completed(&world, PLAYER, Q31));
 }
 
-/// 761 and 762: fifty shells (bones) open the hand-in, talons (blood) set
-/// the pay, and the quest is done for the day. The other class group is
-/// turned away.
 fn golden_ram_daily(
     quest: &str,
     class: i32,
@@ -377,7 +356,6 @@ fn q761_assisting_the_golden_ram_army() {
     golden_ram_daily(Q761, FIGHTER, MAGE, 31553, 21508, (36668, 36669));
 }
 
-/// F196: the Requiem Priest is listed once.
 #[test]
 fn q762_an_ominous_request() {
     golden_ram_daily(Q762, MAGE, FIGHTER, 31522, 21599, (36670, 36671));

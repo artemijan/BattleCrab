@@ -1,9 +1,6 @@
-//! Fioren — port of `ai/areas/Parnassus/Fioren`: plays Balok's story.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const FIOREN: i32 = 33044;
-/// `Movie.SI_BARLOG_STORY`.
 const SI_BARLOG_STORY: i32 = 106;
 
 pub struct Fioren;

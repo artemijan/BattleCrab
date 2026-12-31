@@ -1,15 +1,3 @@
-//! Port of `data/xml/DoorData` — parses `data/DoorData.xml` (1180 doors on
-//! this dist). Java flattens every child element's attributes into one
-//! `StatSet` (`parseDoor`), so `openMethod`/`closeTime` living on
-//! `<openStatus>`, `height` on `<location>`, `targetable` on `<status>` all
-//! land in the same bag; this parser does the same.
-//!
-//! Not carried: `masterClose` (123 doors — `Door.notifyChildEvent` acts on
-//! it only for a door with a `childId`, and no door has one), `isWall` (20
-//! doors — only read by siege attackability), `isStealth` (13 doors — Java
-//! reads `stealth`, so it never takes), and the group/childId/emitter
-//! machinery Java parses but this dist's XML never uses.
-
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
@@ -20,8 +8,6 @@ use tracing::info;
 
 pub const DOOR_FILE: &str = "data/DoorData.xml";
 
-/// `enums/DoorOpenType`. `BY_CYCLE` (2 doors) is Salvation's Field Cycle
-/// hook; Java's `Door.isOpenableByCycle` has no caller, so neither does this.
 #[derive(
     Debug,
     Clone,
@@ -35,8 +21,6 @@ pub const DOOR_FILE: &str = "data/DoorData.xml";
 )]
 #[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum DoorOpenMethod {
-    /// No `openMethod` attribute — the door only moves when a script/system
-    /// calls open/close (1105 of the 1486).
     #[default]
     None,
     ByClick,
@@ -46,7 +30,6 @@ pub enum DoorOpenMethod {
     ByCycle,
 }
 
-/// Java `DoorTemplate` narrowed to the fields with data behind them.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -55,20 +38,14 @@ pub enum DoorOpenMethod {
 pub struct DoorTemplate {
     pub id: i32,
     pub name: String,
-    /// Collision polygon (`<nodes>` — always 4 points in this dist).
     pub node_x: [i32; 4],
     pub node_y: [i32; 4],
     pub node_z: i32,
-    /// Collision height above `node_z` (`<location height>`, default 150).
     pub height: i32,
-    /// `collision_radius` as `DoorData.applyCollisions` sets it: the smaller
-    /// of the x and y distances between the first two nodes, at least 20.
-    /// What attack and cast reach measure a door by.
+    /// The smaller of the x and y distances between the first two nodes, at
+    /// least 20; attack and cast reach measure a door by it.
     pub collision_radius: i32,
-    /// `isCheckCollision` (default true): a `false` door (8 on this dist)
-    /// never blocks sight or movement (`checkIfDoorsBetween` skips it).
     pub check_collision: bool,
-    /// Spawn location; Java clamps `z` to `min(z, nodeZ)`.
     pub x: i32,
     pub y: i32,
     pub z: i32,
@@ -77,17 +54,13 @@ pub struct DoorTemplate {
     pub m_def: i32,
     pub targetable: bool,
     pub show_hp: bool,
-    /// `<openStatus default>` — "open" or "close" (every door declares it).
     pub open_by_default: bool,
     pub open_method: DoorOpenMethod,
-    /// `BY_TIME` cycle (seconds): stays open `open_time`, closed `close_time`,
-    /// plus a random 0..`random_time` spread. `close_time` doubles as the
-    /// auto-close delay for script-opened doors (−1 = never).
+    /// Seconds. `close_time` doubles as the auto-close delay for script-opened
+    /// doors (-1 = never).
     pub open_time: i32,
     pub close_time: i32,
     pub random_time: i32,
-    /// `isWall` (20 castle walls on this dist): outside an instance only a
-    /// siege weapon servitor can damage it (`Door.reduceCurrentHp`).
     pub is_wall: bool,
 }
 
@@ -130,7 +103,6 @@ impl DoorData {
         Self::default()
     }
 
-    /// Test hook: register a door directly.
     pub fn insert_for_test(&mut self, door: DoorTemplate) {
         self.doors.push(door);
         self.rebuild_index();
@@ -152,7 +124,6 @@ impl DoorData {
 }
 
 fn parse_str(content: &str, out: &mut Vec<DoorTemplate>) {
-    // Flat per-door attribute bag (Java's StatSet) + the node list.
     let mut attrs: FxHashMap<String, String> = FxHashMap::default();
     let mut xs: Vec<i32> = Vec::new();
     let mut ys: Vec<i32> = Vec::new();
@@ -184,8 +155,6 @@ fn parse_str(content: &str, out: &mut Vec<DoorTemplate>) {
                 xs.push(attr_i32(&e, "x").unwrap_or(0));
                 ys.push(attr_i32(&e, "y").unwrap_or(0));
             }
-            // <nodes>/<location>/<stats>/<status>/<openStatus>/<event> — all
-            // attributes flatten into the same bag, like Java's parseDoor.
             _ if in_door => absorb_attrs(&e, &mut attrs),
             _ => {}
         }
@@ -194,7 +163,7 @@ fn parse_str(content: &str, out: &mut Vec<DoorTemplate>) {
 
 fn build_door(attrs: &FxHashMap<String, String>, xs: &[i32], ys: &[i32]) -> Option<DoorTemplate> {
     if xs.len() < 4 || ys.len() < 4 {
-        return None; // Java assumes exactly 4 collision nodes, as does the dist.
+        return None;
     }
     let get_i32 = |k: &str| attrs.get(k).and_then(|v| v.parse::<i32>().ok());
     let get_bool = |k: &str, dflt: bool| attrs.get(k).map_or(dflt, |v| v == "true");
@@ -278,7 +247,6 @@ mod tests {
         assert_eq!(gate.open_method, DoorOpenMethod::ByTime);
         assert_eq!((gate.open_time, gate.close_time), (10, 20));
 
-        // Nothing of the first door is left over in the second.
         let plain = data.get(2).unwrap();
         assert_eq!(plain.z, 10);
         assert_eq!(plain.z_max(), 200, "150 high by default");

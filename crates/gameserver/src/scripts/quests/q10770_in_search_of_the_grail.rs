@@ -1,8 +1,3 @@
-//! In Search of the Grail (10770) — port of
-//! `dist/game/data/scripts/quests/Q10770_InSearchOfTheGrail/`: Lorain sends
-//! an Ertheia after twenty Mysterious Fragments in Cruma Marshlands, for
-//! Janssen in Dion.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, Button,
     Cond::{MinLevel, Race},
@@ -17,29 +12,20 @@ use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10770_InSearchOfTheGrail";
 
-// NPCs
 const LORAIN: i32 = 30673;
 const JANSSEN: i32 = 30484;
-const MONSTERS: [i32; 5] = [
-    20213, // Porta
-    20214, // Excuro
-    20216, // Ricenseo
-    20217, // Krator
-    21036, // Shindebarn
-];
+const MONSTERS: [i32; 5] = [20213, 20214, 20216, 20217, 21036];
 const MYSTERIOUS_FRAGMENT: i32 = 39711;
 
 const MIN_LEVEL: i32 = 40;
 const DROP_RATE: f64 = 0.4;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "30673-00.htm"),
     (MinLevel(MIN_LEVEL), "30673-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30673-02.htm", Show),
     ("30673-03.htm", Show),
@@ -55,7 +41,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (LORAIN, Created, "30673-01.htm"),
     (LORAIN, At(1), "30673-06.html"),

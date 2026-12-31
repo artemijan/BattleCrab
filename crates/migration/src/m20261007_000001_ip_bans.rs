@@ -1,8 +1,3 @@
-//! `ip_bans`: addresses the servers refuse, managed from the dashboard's Audit
-//! page (`docs/MONITORING.md` §10). It replaces the boot-time `banned_ip.cfg`.
-//! The login server reads it on every new connection, so a change needs no
-//! reload. `IF NOT EXISTS`, like the baselines, so a re-run is a no-op.
-
 use sea_orm_migration::prelude::*;
 
 use crate::dialect::{dflt, ty};

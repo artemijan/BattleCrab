@@ -1,8 +1,3 @@
-//! Player-info views shared far beyond the party system: the UserInfo/CharInfo
-//! relation bitmask, the broadcast helpers that push a changed player to
-//! everyone who can see them, and the `CharInfo` state block. Extracted from
-//! `party.rs`, whose 30+ external callers only ever wanted these.
-
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers::{is_dead, send_any_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
@@ -13,10 +8,7 @@ use data::enums::UserInfoType;
 use data::model::Player;
 use data::model::components::social::PartyRef;
 use network::server_packets;
-/// Java `UserInfo.calculateRelation` — the party/clan/siege relation bitmask the
-/// `UserInfo` RELATION block carries. Party membership comes off the
-/// `PartyRef` component (absent → not in a party), clan off the `Player`.
-/// Takes `&Player` so the clan bits are correct even before the object is
+/// Takes `&Player` so that the clan bits are right before the object is
 /// registered (the enter-world burst).
 pub(crate) fn calculate_relation(world: &World, player: &Player) -> i32 {
     let mut relation = 0;
@@ -26,38 +18,27 @@ pub(crate) fn calculate_relation(world: &World, player: &Player) -> i32 {
         .copied()
         && let Some(party) = world.parties.get(&pid)
     {
-        relation |= 0x08; // party member
+        relation |= 0x08;
         if party.is_leader(player.object_id) {
-            relation |= 0x10; // party leader
+            relation |= 0x10;
         }
     }
     if player.clan_id > 0 {
-        relation |= 0x20; // clan member
+        relation |= 0x20;
         if player.clan_leader {
-            relation |= 0x40; // clan leader
+            relation |= 0x40;
         }
     }
     if pvp::is_in_siege(world, player.object_id) {
-        relation |= 0x80; // in siege — draws the siege crown (Java `isInSiege()`)
+        relation |= 0x80;
     }
     relation
 }
 
-/// Java `Player.getRelation(target)` — the bitmask the **`RelationChanged`**
-/// packet carries, as `subject` appears *to* `viewer`.
-///
-/// A different layout from [`calculate_relation`] (which is `UserInfo`'s): here
-/// clan member is `0x40` and the clan-leader bit (the one that draws the on-head
-/// crown) is `0x80`. The siege enemy/ally and clan-war bits are folded in by the
-/// caller; everything Java computes inside `getRelation` itself is here.
-///
-/// **It is viewer-dependent, and three of the bits are not obvious about it.**
-/// `RELATION_HAS_PARTY` and the whole party-slot block only appear when
-/// `party == target.getParty()` — the same party, not merely *a* party — so a
-/// stranger never learns you are grouped. `RELATION_CLAN_MATE` compares the two
-/// clans. `RELATION_ALLY_MEMBER` is the odd one out: it sits inside the
-/// `clan != null` branch but asks only whether **the subject** has an ally, so it
-/// is the same for every viewer.
+/// The `RelationChanged` bits for `subject` as `viewer` sees it, laid out
+/// differently from [`calculate_relation`]; siege and war bits are added by the
+/// caller. Party bits show only to the same party, while the ally bit asks only
+/// whether the subject has an ally.
 pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i32 {
     const RELATION_HAS_PARTY: i32 = 0x20;
     const RELATION_CLAN_MEMBER: i32 = 0x40;
@@ -85,7 +66,6 @@ pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i
     if p.clan_leader {
         relation |= RELATION_LEADER;
     }
-    // Java: `(party != null) && (party == target.getParty())`.
     let party_of = |oid: i32| world.comp_opt::<PartyRef>(oid).map(|PartyRef(pid)| *pid);
     if let Some(pid) = party_of(subject_oid)
         && party_of(viewer_oid) == Some(pid)
@@ -99,16 +79,8 @@ pub(crate) fn relation_to(world: &World, subject_oid: i32, viewer_oid: i32) -> i
     relation | crate::game_loop::events::block_checker::relation_bits(world, subject_oid)
 }
 
-/// Java `getRelation`'s party-index `switch` — the client reads the member's
-/// position in the party out of these low bits.
-///
-/// The encoding is not an index and not a bitfield: slot 0 is the leader flag
-/// `0x10`, and slots 1..=8 count **down** from `0x8` to `0x1`, so member *i*
-/// carries the value `9 - i`. Java spells all nine cases out longhand with the
-/// values written as sums (`PARTY3 + PARTY2 + PARTY1` for 7), which hides the
-/// arithmetic; the switch and this expression agree on every case, and slots
-/// past 8 fall through to no bits at all in both (`AltPartyMaxMembers` is 7, so a
-/// party never gets that far).
+/// The client reads the party position from these bits: the leader is `0x10`,
+/// member `i` (1..=8) carries `9 - i`.
 pub(crate) fn party_slot_bits(index: usize) -> i32 {
     const RELATION_PARTYLEADER: i32 = 0x10;
     match index {
@@ -118,12 +90,8 @@ pub(crate) fn party_slot_bits(index: usize) -> i32 {
     }
 }
 
-/// [`PlayerView::of`](data::model::PlayerView::of) plus the fields that need the world rather than the entity
-/// store: the cursed-weapon stage (`World.cursed_weapons`) and the
-/// water-zone flag (`World.data.zone_data`).
-///
-/// Every `UserInfo` builder goes through this; `of` alone would silently
-/// report an unwielded weapon.
+/// [`PlayerView::of`](data::model::PlayerView::of) alone reports no cursed
+/// weapon and no water zone, so every `UserInfo` builder goes through this.
 pub(crate) fn player_view(world: &World, object_id: i32) -> Option<data::model::PlayerView<'_>> {
     let mut v = data::model::PlayerView::of(&world.objects, object_id)?;
     let equipped = v.p.cursed_weapon_equipped_id;
@@ -139,9 +107,6 @@ pub(crate) fn player_view(world: &World, object_id: i32) -> Option<data::model::
     Some(v)
 }
 
-/// Build the player's own fresh `UserInfo` packet — the self half of
-/// [`broadcast_user_info`], for callers that send it alongside other packets.
-/// `None` when the player has no live view (mid-teleport, logging out).
 pub(crate) fn user_info_packet(world: &World, object_id: i32) -> Option<Vec<u8>> {
     let v = player_view(world, object_id)?;
     let relation = calculate_relation(world, v.p);
@@ -153,8 +118,6 @@ pub(crate) fn user_info_packet(world: &World, object_id: i32) -> Option<Vec<u8>>
     ))
 }
 
-/// Send the player their `ExUserInfoEquipSlot`: the one paperdoll slot
-/// `only`, or all of them.
 pub(crate) fn send_user_info_equip_slot(world: &World, object_id: i32, only: Option<usize>) {
     let (Some(inventory), Some(player)) = (
         world
@@ -177,33 +140,15 @@ pub(crate) fn send_user_info_equip_slot(world: &World, object_id: i32, only: Opt
     );
 }
 
-/// Send the player their own fresh `UserInfo` — Java's plain
-/// `sendPacket(new UserInfo(player))`, without [`broadcast_user_info`]'s
-/// `CharInfo` half.
 pub(crate) fn send_user_info(world: &World, object_id: i32) {
     send_any_to_player(world, object_id, user_info_packet(world, object_id));
 }
 
-/// Changes something about the player that others see, and shows it at once.
 pub(crate) fn edit_shown(world: &mut World, object_id: i32, edit: impl FnOnce(&mut Player)) {
     world.comp_edit(object_id, edit);
     broadcast_user_info(world, object_id);
 }
 
-/// `Player.broadcastUserInfo()` — fresh `UserInfo` to self, and Java's
-/// **coalesced** `CharInfo` to everyone who can see them:
-/// `broadcastCharInfo` never sends inline, it schedules
-/// `_broadcastCharInfoTask` 100 ms out and folds every call made in that
-/// window into one packet — which both spares onlookers a `CharInfo` per
-/// update in a burst and lands the packet *after* whatever actor swap (a
-/// `Ride`, a transform) preceded it.
-///
-/// Every stat recompute on this port ends here, so this also carries the tail
-/// of `PlayerStat.onRecalculateStats`: an owner under an `ABILITY_CHANGE`
-/// buff recomputes its servitors, whose share follows its stats.
-/// `HairAccessorySet.instant`: between live players, flip the effected's
-/// `HAIR_ACCESSORY_ENABLED` (absent = shown), broadcast the new look and say
-/// which way it went.
 pub(crate) fn toggle_hair_accessory(world: &mut World, effector: i32, effected: i32) {
     use data::model::components::player::{HAIR_ACCESSORY_ENABLED, PlayerVariables};
     if !world.objects.has_component::<Player>(&effector)
@@ -244,9 +189,6 @@ pub(crate) fn broadcast_user_info(world: &mut World, object_id: i32) {
     broadcast_user_info_of(world, object_id, &UserInfoType::VALUES);
 }
 
-/// `Player.broadcastUserInfo(UserInfoType...)`: the masked `UserInfo`
-/// carrying only `types` to self, and the coalesced `CharInfo` to onlookers.
-/// The full form is a superset of it; the partial one spares the bytes.
 pub(crate) fn broadcast_user_info_of(world: &mut World, object_id: i32, types: &[UserInfoType]) {
     let Some(v) = player_view(world, object_id) else {
         return;
@@ -259,9 +201,6 @@ pub(crate) fn broadcast_user_info_of(world: &mut World, object_id: i32, types: &
     schedule_char_info(world, object_id);
 }
 
-/// The tail of `PlayerStat.onRecalculateStats`: an owner under an
-/// `ABILITY_CHANGE` buff recomputes its servitors, whose share follows its
-/// stats.
 fn recompute_shared_servitors(world: &mut World, object_id: i32) {
     if crate::game_loop::skills::effects::has_any_abnormal(
         world,
@@ -272,16 +211,11 @@ fn recompute_shared_servitors(world: &mut World, object_id: i32) {
     }
 }
 
-/// A player's stat modifier maps (Java `CreatureStat._statsAdd` /
-/// `_statsMul`) copied before a stat change, for
-/// [`broadcast_modified_stats`] to diff against.
 pub(crate) struct StatSnapshot {
     add: rustc_hash::FxHashMap<data::model::stats::Stat, f64>,
     mul: rustc_hash::FxHashMap<data::model::stats::Stat, f64>,
 }
 
-/// `recalculateStats(true)`'s "Copy old data before wiping it out": the
-/// player's modifier maps now. `None` for anything that is not a player.
 pub(crate) fn stat_snapshot(world: &World, object_id: i32) -> Option<StatSnapshot> {
     if !world.objects.has_component::<Player>(&object_id) {
         return None;
@@ -295,8 +229,6 @@ pub(crate) fn stat_snapshot(world: &World, object_id: i32) -> Option<StatSnapsho
     })
 }
 
-/// The `UserInfo` blocks `broadcastModifiedStats` adds for one changed stat.
-/// The weight stats add none; they refresh the overload instead.
 fn modified_stat_blocks(stat: data::model::stats::Stat) -> &'static [UserInfoType] {
     use data::model::stats::Stat;
     match stat {
@@ -338,8 +270,6 @@ fn modified_stat_blocks(stat: data::model::stats::Stat) -> &'static [UserInfoTyp
     }
 }
 
-/// Whether `stat` moves the weight (`updateWeight` in `broadcastModifiedStats`):
-/// a base stat (CON carries the load) or a weight stat.
 fn modified_stat_moves_weight(stat: data::model::stats::Stat) -> bool {
     use data::model::stats::Stat;
     matches!(
@@ -355,24 +285,6 @@ fn modified_stat_moves_weight(stat: data::model::stats::Stat) -> bool {
     )
 }
 
-/// Java `Creature.broadcastModifiedStats(changed)` for a player, `changed`
-/// being the stats whose add or mul moved since `before`
-/// (`CreatureStat.recalculateStats`' diff of the old and new maps):
-/// - nothing changed, nothing is sent;
-/// - otherwise `UserInfo` with SLOTS + ENCHANTLEVEL and each changed stat's
-///   blocks, the overload refreshed when a base or weight stat moved, the
-///   expertise penalty refreshed, and the coalesced `CharInfo` to onlookers
-///   (through [`broadcast_user_info_of`], which also covers the
-///   `ABILITY_CHANGE` servitor refresh).
-///
-/// J, fixed: Java's diff also counts every stat whose old add **or** old mul
-/// was at its reset value (`addsValue.equals(reset) || mulsValue.equals(reset)
-/// || …`), which is nearly every stat, so its mask is close to full and its
-/// empty-set early-out never fires. The port counts a stat whose add or mul
-/// actually changed.
-///
-/// The `isMoving() && getMoveSpeed() <= 0` stop runs in the port's stat
-/// recompute (`recalculate_player_stats`), ahead of this.
 #[expect(
     clippy::float_cmp,
     reason = "whether a stat changed at all, by however little"
@@ -417,10 +329,8 @@ pub(crate) fn broadcast_modified_stats(
         }
     }
     if !any_changed {
-        // `PlayerStat.onRecalculateStats` runs on every recompute, whether
-        // or not a stat moved: an owner under an `ABILITY_CHANGE` buff (a
-        // Servitor Share that changes none of its own stats) still carries
-        // its servitors along.
+        // Runs even when no stat moved: an owner under an `ABILITY_CHANGE` buff
+        // still carries its servitors along.
         recompute_shared_servitors(world, object_id);
         return;
     }
@@ -431,9 +341,7 @@ pub(crate) fn broadcast_modified_stats(
     broadcast_user_info_of(world, object_id, &types);
 }
 
-/// `Player.broadcastCharInfo`.
 fn schedule_char_info(world: &mut World, object_id: i32) {
-    // `if (_broadcastCharInfoTask == null) { schedule(100ms) }`.
     let pending = world
         .objects
         .get_component::<Player>(&object_id)
@@ -450,16 +358,10 @@ fn schedule_char_info(world: &mut World, object_id: i32) {
     );
 }
 
-/// The `_broadcastCharInfoTask` body: build the `CharInfo` **now** (state can
-/// have moved since the calls that scheduled it) and send it to onlookers.
-///
-/// Java checks `isVisibleFor` per recipient, so a hidden player still reaches
-/// GMs (with the see-invisible variant) and their own party — see
-/// [`visibility::char_info_sight`]. Without that gate any `UserInfo`-
-/// broadcasting action (transform, title, store, buff…) popped a hidden GM
-/// back onto every nearby client.
-///
-/// [`visibility::char_info_sight`]: crate::game_loop::space::visibility::char_info_sight
+/// `CharInfo` calls within 100 ms are folded into this one send, built now
+/// because state may have moved since; it also lands after any actor swap
+/// (ride, transform). A hidden player still reaches only those allowed to see
+/// it.
 pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
     use crate::game_loop::space::visibility;
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
@@ -508,20 +410,11 @@ pub(crate) fn broadcast_char_info_now(world: &mut World, object_id: i32) {
             onlookers(world, object_id)
         }
     };
-    // "Update relation": each onlooker that got the `CharInfo` also gets a
-    // `RelationChanged` when the relation or attackability moved since the
-    // last one it was sent.
     for viewer in viewers {
         refresh_known_relation(world, object_id, viewer);
     }
 }
 
-/// The players `forEachVisibleObject(this, Player.class, …)` with
-/// `isVisibleFor(player)` reaches for a visible player: the onlookers in the
-/// 3×3×3 block, in the same instance, with a session — the set
-/// [`broadcast::broadcast_to_others`] sends to. For a hidden player, those
-/// [`char_info_sight`](crate::game_loop::space::visibility::char_info_sight)
-/// lets see it.
 fn onlookers(world: &World, object_id: i32) -> Vec<i32> {
     let Some(region) = crate::game_loop::space::position::region_cell_of(world, object_id) else {
         return Vec::new();
@@ -538,11 +431,6 @@ fn onlookers(world: &World, object_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// Java's `RelationCache` check, shared by `broadcastCharInfo` and
-/// `broadcastReputation`: `viewer` gets a `RelationChanged` for `object_id`
-/// (and its summons) only when `getRelation(viewer)` or
-/// `isAutoAttackable(viewer)` differs from what `getKnownRelations()` holds
-/// for it, and the new pair is remembered.
 fn refresh_known_relation(world: &mut World, object_id: i32, viewer: i32) {
     let relation = pvp::full_relation(world, object_id, viewer);
     let auto_attackable = pvp::is_player_auto_attackable(world, viewer, object_id);
@@ -562,29 +450,21 @@ fn refresh_known_relation(world: &mut World, object_id: i32, viewer: i32) {
     }
 }
 
-/// Java `Player.broadcastReputation()`, `setReputation`'s broadcast:
-/// `broadcastUserInfo(SOCIAL)`, then a `RelationChanged` at once to every
-/// onlooker whose relation or attackability moved — a karma player turns
-/// attackable for everyone the moment it goes negative, not when the next
-/// `CharInfo` lands.
+/// A karma player turns attackable the moment reputation goes negative, so
+/// `RelationChanged` goes at once, not with the next `CharInfo`.
 pub(crate) fn broadcast_reputation(world: &mut World, object_id: i32) {
     broadcast_user_info_of(world, object_id, &[UserInfoType::Social]);
     refresh_relations_to_onlookers(world, object_id);
 }
 
-/// The visible-player loop `broadcastReputation` and `updatePvPFlag` share:
-/// every onlooker `isVisibleFor` lets see `object_id` (a hidden GM's summons
-/// reach nobody else either) gets the `RelationCache`-checked
-/// `RelationChanged`.
 pub(crate) fn refresh_relations_to_onlookers(world: &mut World, object_id: i32) {
     for viewer in onlookers(world, object_id) {
         refresh_known_relation(world, object_id, viewer);
     }
 }
 
-/// Java `Player.getClanCrestLargeId()`: the large crest shows only while the
-/// clan holds a castle or a clan hall (`getCastleId() != 0 ||
-/// getHideoutId() != 0`); 0 otherwise and without a clan.
+/// The large crest shows only while the clan holds a castle or a clan hall; 0
+/// otherwise.
 pub(crate) fn clan_crest_large_id(world: &World, clan_id: i32) -> i32 {
     world
         .clans
@@ -593,9 +473,6 @@ pub(crate) fn clan_crest_large_id(world: &World, clan_id: i32) -> i32 {
         .map_or(0, |c| c.crest_large_id)
 }
 
-/// Gather the manager-sourced `CharInfo` fields Java reads inside the packet
-/// ctor (`CursedWeaponsManager`, `AttackStanceTaskManager`, the clan, death,
-/// the fishing session) — see [`server_packets::CharInfoState`].
 pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::CharInfoState {
     let p = world.objects.get_component::<Player>(&object_id);
     let clan = p
@@ -606,8 +483,7 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
         .get_component::<data::model::components::player::FishingSession>(&object_id);
     server_packets::CharInfoState {
         in_combat: crate::game_loop::combat::has_attack_stance(world, object_id),
-        // Java gates the byte on `!isInOlympiadMode()` so a downed Olympiad
-        // fighter keeps standing until the match ends.
+        // A downed Olympiad fighter keeps standing until the match ends.
         alike_dead: !world.olympiad.is_in_mode(object_id) && is_dead(world, object_id),
         cursed_weapon_level: p
             .filter(|p| p.cursed_weapon_equipped_id != 0)
@@ -643,8 +519,6 @@ pub(crate) fn char_info_state(world: &World, object_id: i32) -> server_packets::
     }
 }
 
-/// `ExStorageMaxCount`: the capacities of the player's bag, warehouse and
-/// stores.
 pub(crate) fn send_storage_max_count(world: &World, object_id: i32) {
     if let Some(v) = player_view(world, object_id) {
         let packet = storage_max_count(world, &v);

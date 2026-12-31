@@ -1,6 +1,3 @@
-//! `DamageZone` and `SwampZone` (G21 slice 9) — the last two zone types with
-//! live content on this dist.
-
 use super::*;
 
 use crate::game_loop::space::effect_zones;
@@ -13,7 +10,6 @@ const CASTLE: i32 = 5;
 
 fn damage_params(castle_id: i32) -> DamageZoneParams {
     DamageZoneParams {
-        // Java's default (`dmgHPSec` unset).
         hp_per_tick: 200,
         mp_per_tick: 0,
         initial_delay: 1000,
@@ -39,7 +35,7 @@ fn insert_damage_zone(world: &mut World, p: DamageZoneParams) {
     refresh_zone_masks(world);
 }
 
-/// Left out of the players' masks until they next move.
+/// The zone is not in the players' masks until they next move.
 fn insert_swamp_zone(world: &mut World, p: SwampZoneParams) {
     world.data.zone_data.insert(Zone {
         castle_id: p.castle_id,
@@ -56,15 +52,11 @@ fn run_speed(world: &World) -> f64 {
     world.comp::<Speeds>(PLAYER).run_spd
 }
 
-// ---------------------------------------------------------------------------
-// DamageZone.
-
 #[test]
 fn only_an_enabled_damage_zone_hurts_and_only_inside() {
     for (at, enabled, hurts, why) in [
         (0, true, true, "lava burns"),
         (5000, true, false, "outside the zone"),
-        // 22 of the dist's 35 ship like this.
         (0, false, false, "a disabled zone"),
     ] {
         let (mut world, _db, _l) = combat_test_world();
@@ -86,14 +78,11 @@ fn only_an_enabled_damage_zone_hurts_and_only_inside() {
     }
 }
 
-/// A castle trap is armed only while the siege runs, and it spares the castle's
-/// own defenders: otherwise the garrison would cook itself on its own defences.
 #[test]
 fn a_castle_trap_bites_attackers_during_a_siege_only() {
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     insert_damage_zone(&mut world, damage_params(CASTLE));
-    // Deep enough that three rounds of burning cannot empty it.
     let v = world.vitals_mut(PLAYER);
     (v.max_hp, v.cur_hp) = (1_000_000, 1_000_000.0);
     let burn = |world: &mut World| {
@@ -104,7 +93,8 @@ fn a_castle_trap_bites_attackers_during_a_siege_only() {
 
     assert_eq!(burn(&mut world), 0.0, "no siege, no trap");
 
-    // Every castle keeps a `Siege` record all the time (§2.2).
+    // Every castle keeps a `Siege` record all the time, so a record does not
+    // mean a running siege.
     world
         .sieges
         .insert(CASTLE, model::siege::Siege::new(CASTLE));
@@ -122,9 +112,6 @@ fn a_castle_trap_bites_attackers_during_a_siege_only() {
     );
     assert_eq!(burn(&mut world), 0.0, "the castle's own defenders");
 }
-
-// ---------------------------------------------------------------------------
-// SwampZone.
 
 #[test]
 fn a_swamp_slows_the_player_until_they_leave() {
@@ -159,14 +146,8 @@ fn a_castle_swamp_is_inert_outside_a_siege() {
     );
 }
 
-/// G34 S4 sub-slice 4 — `AreaDamage` → `Stat.DAMAGE_ZONE_VULN`, which Java's
-/// `DamageZone` folds in as `1 + (value / 100)`.
-///
-/// The stat's name is misleading and the datapack settles it: Iron Body (295)
-/// grants **−40** and Dance of Protection (311) **−30**, so both learnable
-/// sources are *mitigation*. Driven through the real zone tick rather than
-/// asserting the multiplier arithmetic in the test — the point is that the
-/// tick reads the stat at all.
+/// `DAMAGE_ZONE_VULN` scales zone damage by `1 + value / 100`; Iron Body's -40
+/// is mitigation.
 #[test]
 fn the_area_damage_stat_scales_zone_ticks() {
     use data::model::stats::Stat;
@@ -175,10 +156,8 @@ fn the_area_damage_stat_scales_zone_ticks() {
         let (mut world, _db, _l) = combat_test_world();
         let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
         insert_damage_zone(&mut world, damage_params(0));
-        // A deep pool: the fixture's default HP is smaller than the burn, so
-        // every variant would floor at "everything they had" and read as
-        // identical — the same clamp that made an earlier damage-multiplier
-        // test pass under sabotage.
+        // A deep HP pool: with less than the burn every variant floors at the
+        // same value and the test proves nothing.
         if let Some(v) = world.objects.get_component_mut::<Vitals>(&PLAYER) {
             v.max_hp = 1_000_000;
             v.cur_hp = 1_000_000.0;
@@ -206,8 +185,6 @@ fn the_area_damage_stat_scales_zone_ticks() {
         "Iron Body's −40 cuts the burn to 60 % ({plain} → {mitigated})"
     );
 
-    // Positive values really are vulnerability — the name is right, this
-    // dist's sources just happen to be negative.
     let worsened = burn_with(Some(100.0));
     assert!(
         (worsened - plain * 2.0).abs() < 1.0,

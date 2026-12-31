@@ -1,7 +1,3 @@
-//! `LaVieEnRose` — port of `ai/others/LaVieEnRose`: the Beauty Shop's
-//! hostess opens the shop on its change or restore page, and the shop
-//! helper calls passers-by in every five minutes.
-
 use crate::game_loop::character::beauty_shop;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -14,8 +10,6 @@ const GANGNAM_STYLE: i32 = 1_600_062;
 
 pub struct LaVieEnRose;
 
-/// Java `canUseBeautyShop`: not in or signed up for the Olympiad, not
-/// signed up for an event.
 fn can_use_beauty_shop(ctx: &mut QuestCtx) -> bool {
     let oid = ctx.player;
     if ctx.world.olympiad.in_mode.contains(&oid) || ctx.world.olympiad.is_registered(oid) {

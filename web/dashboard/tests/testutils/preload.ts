@@ -1,10 +1,5 @@
-/**
- * Loaded by `bun run test` before the test files (package.json). A hook here
- * runs once after all files, while one in a test file, or in a module it
- * imports, runs after the first of them.
- *
- * It must not import a module that uses `test`: a preload has only the hooks.
- */
+// A preload hook runs after all test files, one in a test file after the first.
+// Do not import a module that uses `test` here: a preload has only the hooks.
 import { afterAll } from "bun:test";
 
 import { atRunEnd } from "./cleanup";

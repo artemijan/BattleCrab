@@ -1,6 +1,3 @@
-//! The stadiums (Java `OlympiadStadium`, `OlympiadStadiumZone`): their
-//! instances, doors and buffers, and who hears what inside.
-
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::space::instances;
@@ -13,36 +10,28 @@ use data::model::olympiad::{CompetitionType, MatchState, OlympiadMatch};
 use network::server_packets as sp;
 use network::server_packets::sm_ids;
 
-/// One `OlympiadStadiumZone` of `zones/olympiad_stadium.xml`.
 pub(super) struct Arena {
-    /// `instanceId`: the instance template.
     template_id: i32,
-    /// `getSpawns().get(0)` and `.get(size / 2)`.
     pub(super) spawns: [(i32, i32, i32); 2],
-    /// `getSpectatorSpawns()`, one in each arena.
     pub(super) spectators: (i32, i32, i32),
 }
 
 const ARENAS: [Arena; 4] = [
-    // Grassy Arena.
     Arena {
         template_id: 147,
         spawns: [(-89597, -252_841, -3320), (-86544, -252_846, -3320)],
         spectators: (-88077, -252_849, -3020),
     },
-    // Three Bridges Arena.
     Arena {
         template_id: 148,
         spawns: [(-76949, -252_459, -7720), (-73995, -252_460, -7720)],
         spectators: (-75503, -252_463, -7400),
     },
-    // Heros's Vestiges Arena.
     Arena {
         template_id: 149,
         spawns: [(-89480, -239_358, -8450), (-86729, -239_349, -8450)],
         spectators: (-88099, -239_359, -8150),
     },
-    // Orbis Arena.
     Arena {
         template_id: 150,
         spawns: [(-76817, -239_184, -8192), (-74086, -239_183, -8192)],
@@ -50,30 +39,20 @@ const ARENAS: [Arena; 4] = [
     },
 ];
 
-/// `STADIUM_COUNT`: the stadiums take the four arenas in turn.
 pub(crate) const STADIUM_COUNT: usize = 80;
 
-/// The Olympiad Buffer. Two stand in each arena template.
 pub(crate) const OLYMPIAD_BUFFER: i32 = 36402;
 
-/// The announcer's half a second, in ticks.
 const ANNOUNCE_PERIOD: u64 = 5;
 
-/// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
-/// "Olympiad class-free individual match is going to begin in Arena $s1 in a
-/// moment."
 const CLASS_FREE_MATCH_IN_ARENA_S1: i32 = 1_300_166;
-/// "Olympiad class individual match is going to begin in Arena $s1 in a
-/// moment."
 const CLASS_MATCH_IN_ARENA_S1: i32 = 1_300_167;
 
 pub(super) fn arena_of(stadium: usize) -> &'static Arena {
     &ARENAS[stadium % ARENAS.len()]
 }
 
-/// The stadium's instance. Java makes all eighty at boot; here each is made
-/// the first time somebody needs it, and then kept.
 pub(super) fn instance_of_stadium(world: &mut World, stadium: usize) -> i32 {
     if let Some(&id) = world.olympiad.stadiums.get(&stadium)
         && world.instances.get(id).is_some()
@@ -84,12 +63,10 @@ pub(super) fn instance_of_stadium(world: &mut World, stadium: usize) -> i32 {
     let id = instances::create_from_template(world, template)
         .unwrap_or_else(|| world.instances.create(0));
     world.olympiad.stadiums.insert(stadium, id);
-    // `_buffers…forEach(Npc::deleteMe)`: they stand only before a battle.
     delete_buffers(world, stadium);
     id
 }
 
-/// The stadium whose instance `object_id` stands in.
 pub(super) fn stadium_of(world: &World, object_id: i32) -> Option<usize> {
     let instance = helpers::instance_of(world, object_id);
     if instance == 0 {
@@ -103,7 +80,6 @@ pub(super) fn stadium_of(world: &World, object_id: i32) -> Option<usize> {
         .map(|(&stadium, _)| stadium)
 }
 
-/// `_instance.getPlayers()`.
 fn players_inside(world: &World, stadium: usize) -> Vec<i32> {
     let Some(&id) = world.olympiad.stadiums.get(&stadium) else {
         return Vec::new();
@@ -114,12 +90,10 @@ fn players_inside(world: &World, stadium: usize) -> Vec<i32> {
         .collect()
 }
 
-/// `OlympiadStadium.broadcastPacket`.
 pub(super) fn broadcast(world: &World, stadium: usize, packet: &[u8]) {
     helpers::send_to_each(world, players_inside(world, stadium), packet);
 }
 
-/// `openDoors` / `closeDoors`.
 pub(super) fn set_doors(world: &mut World, stadium: usize, open: bool) {
     let instance = instance_of_stadium(world, stadium);
     let doors: Vec<i32> = world
@@ -134,7 +108,6 @@ pub(super) fn set_doors(world: &mut World, stadium: usize, open: bool) {
     }
 }
 
-/// `spawnBuffers`.
 pub(super) fn spawn_buffers(world: &mut World, stadium: usize) {
     delete_buffers(world, stadium);
     let instance = instance_of_stadium(world, stadium);
@@ -154,7 +127,6 @@ pub(super) fn spawn_buffers(world: &mut World, stadium: usize) {
     }
 }
 
-/// `deleteBuffers`.
 pub(super) fn delete_buffers(world: &mut World, stadium: usize) {
     let Some(&instance) = world.olympiad.stadiums.get(&stadium) else {
         return;
@@ -169,9 +141,6 @@ pub(super) fn delete_buffers(world: &mut World, stadium: usize) {
     crate::game_loop::npc::death::despawn_npcs(world, buffers);
 }
 
-/// `OlympiadStadium.updateZoneStatusForCharactersInside`: the arena becomes a
-/// combat zone for the fighters, or stops being one. F259: Java gives up at
-/// the first spectator it meets and leaves the rest without it.
 pub(super) fn update_zone_status(world: &mut World, stadium: usize) {
     let started = battle_started(world, stadium);
     for oid in players_inside(world, stadium) {
@@ -187,13 +156,11 @@ pub(super) fn update_zone_status(world: &mut World, stadium: usize) {
     }
 }
 
-/// What `onExit` and the end of a battle tell a player.
 pub(super) fn send_left_combat_zone(world: &World, object_id: i32) {
     helpers::send_sm_bare_to_player(world, object_id, sm_ids::YOU_HAVE_LEFT_A_COMBAT_ZONE);
     helpers::send_to_player(world, object_id, sp::ex_olympiad_match_end());
 }
 
-/// `OlympiadGameTask.isBattleStarted()` of a stadium, idle ones included.
 pub(super) fn battle_started(world: &World, stadium: usize) -> bool {
     world
         .olympiad
@@ -201,8 +168,6 @@ pub(super) fn battle_started(world: &World, stadium: usize) -> bool {
         .is_some_and(OlympiadMatch::is_battle_started)
 }
 
-/// `ZoneId.PVP` as the stadium sets it: on from the entry, off for the
-/// fighters once the battle is over.
 pub(crate) fn is_combat_zone(world: &World, object_id: i32) -> bool {
     stadium_of(world, object_id).is_some_and(|stadium| {
         world
@@ -212,8 +177,6 @@ pub(crate) fn is_combat_zone(world: &World, object_id: i32) -> bool {
     })
 }
 
-/// `OlympiadStadiumZone.onEnter`: a battle under way is announced, and who has
-/// no business there is sent to town.
 pub(crate) fn on_arrival(world: &mut World, object_id: i32) {
     let Some(stadium) = stadium_of(world, object_id) else {
         return;
@@ -239,7 +202,7 @@ pub(crate) fn on_arrival(world: &mut World, object_id: i32) {
     crate::game_loop::death::teleport_to_town(world, object_id, pick);
 }
 
-/// `ExOlympiadUserInfo` of one side. A fighter who is gone shows full.
+/// A fighter who is gone shows full bars.
 pub(super) fn user_info(world: &World, m: &OlympiadMatch, side: usize) -> Vec<u8> {
     use data::model::components::stats::{PlayerVitals, Vitals};
     let f = &m.fighters[side];
@@ -261,7 +224,6 @@ pub(super) fn user_info(world: &World, m: &OlympiadMatch, side: usize) -> Vec<u8
     )
 }
 
-/// `AbstractOlympiadGame.sendOlympiadInfo`.
 pub(super) fn send_match_info(world: &World, stadium: usize, to: i32) {
     let Some(m) = world.olympiad.match_in(stadium) else {
         return;
@@ -271,8 +233,6 @@ pub(super) fn send_match_info(world: &World, stadium: usize, to: i32) {
     }
 }
 
-/// `Player.broadcastStatusUpdate`'s Olympiad half: during the battle the
-/// spectators and the other side see a fighter's HP and CP move.
 pub(crate) fn broadcast_status(world: &World, object_id: i32) {
     if !world.olympiad.is_in_mode(object_id) {
         return;
@@ -295,7 +255,6 @@ pub(crate) fn broadcast_status(world: &World, object_id: i32) {
     }
 }
 
-/// `EffectList.updateEffectIcons`: the spectators see a fighter's effects.
 pub(crate) fn send_effects_to_observers(world: &World, object_id: i32) {
     if !world.olympiad.is_in_mode(object_id) {
         return;
@@ -322,7 +281,6 @@ pub(crate) fn send_effects_to_observers(world: &World, object_id: i32) {
     }
 }
 
-/// The next half second the managers have free is for this stadium.
 pub(super) fn announce(world: &mut World, stadium: usize) {
     if world.olympiad.to_announce.is_empty() {
         world.scheduler.schedule(
@@ -333,8 +291,6 @@ pub(super) fn announce(world: &mut World, stadium: usize) {
     world.olympiad.to_announce.push_back(stadium);
 }
 
-/// `OlympiadAnnouncer.run`: every Olympiad Manager shouts the next stadium
-/// that has filled.
 pub(crate) fn announce_next(world: &mut World) {
     let Some(stadium) = world.olympiad.to_announce.pop_front() else {
         return;

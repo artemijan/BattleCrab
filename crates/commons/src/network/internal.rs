@@ -1,19 +1,8 @@
-//! The bind rule for the internal channels — the login server's status channel
-//! and both servers' monitor channel (`docs/MONITORING.md` §4).
-//!
-//! Those channels have no authentication: the network they listen on is the
-//! control. They may span machines, but only over a private network, so an
-//! address is accepted only if it can't be an internet-facing interface:
-//! loopback or a private range. `0.0.0.0`/`::` (every interface, the public
-//! one included) and public addresses are refused, which turns "the channels
-//! never face the internet" from a convention into something a typo in an ini
-//! can't break.
+//! The internal channels have no authentication, so they may bind only to
+//! loopback or private addresses, never `0.0.0.0` or a public one.
 
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, ToSocketAddrs};
 
-/// `Ok` when every address `host` resolves to is internal. A hostname is
-/// resolved once, here, the same way the bind that follows resolves it.
-///
 /// # Errors
 ///
 /// When `host` does not resolve, or one of its addresses is not internal.
@@ -39,8 +28,7 @@ pub fn check_bind(host: &str, port: u16) -> Result<(), String> {
     }
 }
 
-/// Loopback, RFC 1918, the RFC 6598 shared range (Tailscale's `100.64/10`),
-/// and IPv6 unique-local `fc00::/7`.
+/// Loopback, RFC 1918, `100.64/10` (Tailscale) and `fc00::/7`.
 #[must_use]
 pub fn is_internal(ip: IpAddr) -> bool {
     match ip {
@@ -57,7 +45,6 @@ fn is_internal_v4(ip: Ipv4Addr) -> bool {
     ip.is_loopback() || ip.is_private() || (a == 100 && (64..128).contains(&b))
 }
 
-/// `Ipv6Addr::is_unique_local` is still unstable.
 fn is_unique_local(ip: Ipv6Addr) -> bool {
     ip.segments()[0] & 0xfe00 == 0xfc00
 }

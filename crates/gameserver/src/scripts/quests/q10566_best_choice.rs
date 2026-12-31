@@ -1,11 +1,4 @@
-//! Best Choice (10566) — port of
-//! `dist/game/data/scripts/quests/Q10566_BestChoice/`: Herphah sends a premium
-//! player for the five certificates of `best_choice_missions`.
-//!
-//! F176 on the start button. F224: the support box was handed out at any step;
-//! two pages never showed; a window closed on the last page left the quest
-//! without an end; and who gave the quest up lost certificates that cannot be
-//! earned twice. What counts here is the missions done, not the papers held.
+//! What counts is the missions done, not the certificates still held.
 
 use crate::game_loop::admin::premium::has_premium_status;
 use crate::game_loop::quests::tables::{
@@ -24,7 +17,6 @@ const HERPHAHS_MISSION_LIST: i32 = 48172;
 const HERPHAHS_SUPPORT_BOX: i32 = 48250;
 pub const MIN_LEVEL: i32 = 95;
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34362-02.htm", Show),
     ("34362-03.htm", Show),

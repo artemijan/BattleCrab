@@ -1,13 +1,3 @@
-/**
- * The account page's game accounts. Characters are fetched flat, with an
- * `accountName` each, and joined client-side onto the game-account list.
- *
- * That join is invisible to `tsc` — a wrong key produces a page that renders
- * perfectly and shows every character under the wrong login, or none at all.
- * The empty game account is the case worth pinning down: it appears in neither
- * character list, so anything driven off `/characters` alone would drop it, and
- * it is exactly the account a user has just created and wants to see.
- */
 import { describe, expect } from "bun:test";
 
 import type { Account, Character } from "../src/lib/api";
@@ -45,14 +35,9 @@ describe("game accounts", () => {
     });
     await see(page, "Warrior");
 
-    // Read back the rendered grouping: heading -> the names beneath it.
-    // Keyed off each account's region rather than by walking siblings, so
-    // wrapping the list for animation does not break the walk.
     const grouped = await page.evaluate(() => {
       const out: Record<string, string[]> = {};
       for (const region of document.querySelectorAll('[id^="game-account-"]')) {
-        // The heading is what the user actually reads the login from, so take
-        // it from there rather than from the id we generated.
         const login = region.previousElementSibling?.querySelector("p")?.textContent?.trim();
         if (!login) continue;
         out[login] = [...region.querySelectorAll("li p:first-child")].map((n) =>
@@ -66,9 +51,6 @@ describe("game accounts", () => {
       alice2: ["Mage"],
     });
 
-    // alice3 has no characters, so it gets no collapsible region and no toggle
-    // (hiding one line is a control that costs more than it saves), but it is
-    // still on the page, with its own empty state.
     const toggles = await page
       .locator("button[aria-controls]")
       .evaluateAll((buttons) => buttons.map((b) => b.getAttribute("aria-controls")));
@@ -78,8 +60,6 @@ describe("game accounts", () => {
   });
 
   browserTest("only a confirmed address is offered the create form", async () => {
-    // The server refuses an unconfirmed one anyway (403 email_not_verified);
-    // the point is not to hand the user a form that cannot succeed.
     for (const { isVerified, says, buttons } of [
       { isVerified: true, says: "You'll need one to log into the game.", buttons: 1 },
       { isVerified: false, says: "Confirm your email address first", buttons: 0 },
@@ -115,7 +95,6 @@ describe("game accounts", () => {
     const submit = page.getByRole("button", { name: "Create account" });
     await submit.click();
 
-    // A refusal keeps the form and what was typed, to change only the name.
     await see(page, "That username is already taken.");
     expect(await username.inputValue()).toBe("taken");
     await username.fill("alice2");
@@ -146,9 +125,7 @@ describe("game accounts", () => {
     expect(await toggle.getAttribute("aria-expanded")).toBe("true");
     expect(await height(region)).toBeGreaterThan(0);
 
-    // A collapse that snaps shut passes every check of the height. Recorded by
-    // the event rather than by looking for a running transition, which a slow
-    // machine can miss.
+    // Recorded by event: a slow machine can miss a running transition.
     await region.evaluate((el) => {
       const ran: string[] = [];
       Object.assign(window, { ran });
@@ -168,17 +145,13 @@ describe("game accounts", () => {
       "grid-template-rows",
     );
 
-    // The list stays in the DOM to be animated. `inert` is what carries the
-    // meaning unmounting used to: no focus, and out of the accessibility tree.
     expect(await toggle.getAttribute("aria-expanded")).toBe("false");
     expect(await region.getAttribute("inert")).not.toBeNull();
-    // The count is what is left to judge a collapsed account by, so it stays.
     expect(await toggle.textContent()).toContain("1 character");
 
     expect(await height(neighbour)).toBeGreaterThan(0);
     expect(await neighbour.getAttribute("inert")).toBeNull();
 
-    // A panel that springs back open on every visit is not really collapsible.
     await page.reload({ waitUntil: "load" });
     await see(page, "Mage");
     expect(await toggle.getAttribute("aria-expanded")).toBe("false");
@@ -186,9 +159,6 @@ describe("game accounts", () => {
   });
 
   browserTest("the account page offers no way to change the email address", async () => {
-    // The address is the account's identity and the only record of which game
-    // accounts belong to it, so the API has no endpoint to move it. A form here
-    // would be a dead control.
     const { page } = await openAccount({ gameAccounts: ["alice1"] });
     await see(page, "alice1");
     expect(await textOf(page, "header")).toContain(ALICE.email!);

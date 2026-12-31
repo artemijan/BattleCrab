@@ -1,9 +1,3 @@
-//! The Alphabet of the Giants (10399) — port of
-//! `dist/game/data/scripts/quests/Q10399_TheAlphabetOfTheGiants/`: Bacon's
-//! fifty Giant's alphabet tablets from the stakatos and Laikels.
-//!
-//! F176: Bacon's start button checks nothing; the port checks his offer.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, Levels, NotRace},
@@ -19,17 +13,13 @@ use crate::scripts::quest_kinds::kills;
 pub const QUEST_NAME: &str = "Q10399_TheAlphabetOfTheGiants";
 
 const BACON: i32 = 33846;
-pub(in crate::scripts) const STAKATO_AND_LAIKEL: [i32; 2] = [
-    23309, // Corpse Looter Stakato
-    23310, // Lesser Laikel
-];
+pub(in crate::scripts) const STAKATO_AND_LAIKEL: [i32; 2] = [23309, 23310];
 const TABLET: i32 = 36667;
 
 const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 58;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33846-08.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33846-07.htm"),
@@ -39,7 +29,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33846-02.htm", Show),
     ("33846-03.htm", Accept),
@@ -52,7 +41,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33846-01.htm"),
     (ANY, At(1), "33846-04.html"),

@@ -1,33 +1,6 @@
-//! Labyrinth of Belis (instance template 178) — port of
-//! `dist/game/data/scripts/instances/LabyrinthOfBelis/`, the instance of the
-//! first class transfer ([`crate::scripts::quests::q10331_start_of_fate`]).
-//!
-//! The Infiltration Officer (a `FriendlyNpc`) walks the player through four
-//! rooms; the instance status counts the steps:
-//!
-//! - 0 → 1: room 1 opens and six Operatives rush in. 2: all dead.
-//! - 3 → 4: room 2. Handymen drop Marks of Belis; three marks fed to the
-//!   Verification System make 5.
-//! - 5 → 6: room 3. The officer smashes the Electricity Generator while six
-//!   waves of attackers come for him; the zone shocks the player meanwhile.
-//!   7: the generator is destroyed.
-//! - 7 → 8: room 4. The opening movie, then Nemertess. Her death moves
-//!   Q10331 to cond 2 and plays the ending movie. 9: the officer walks to her
-//!   spot.
-//!
-//! The officer's death fails the instance.
-//!
-//! Gaps against Java: `generator.disableCoreAI(true)` and
-//! `npc.setTarget(generator)` have no counterpart (the generator is a Folk
-//! with no AI, and an NPC's own target is not modelled), and the attackers
-//! spawn without the summon animation (`isSummonSpawn`), which no NPC spawn
-//! shows yet.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10331_start_of_fate;
 
-// NPCs
-/// Pantheon; Java names the constant `SEBION`.
 const SEBION: i32 = 32972;
 const INFILTRATION_OFFICER: i32 = 19155;
 const BELIS_VERITIFICATION_SYSTEM: i32 = 33215;
@@ -36,13 +9,10 @@ const HANDYMAN: i32 = 22997;
 const ELECTRICITY_GENERATOR: i32 = 33216;
 const NEMERTESS: i32 = 22984;
 
-// Items
 const BELIS_MARK: i32 = 17615;
 
-// Skills
 const CURRENT_SHOCK: (i32, i32) = (14698, 1);
 
-// Locations
 const INFILTRATION_OFFICER_ROOM_2: (i32, i32, i32) = (-117_040, 212_502, -8592);
 const INFILTRATION_OFFICER_ROOM_3: (i32, i32, i32) = (-117_843, 214_230, -8592);
 const INFILTRATION_OFFICER_ROOM_3_INSIDE: (i32, i32, i32) = (-118_248, 214_676, -8590);
@@ -52,7 +22,6 @@ const GENERATOR_SPAWN: (i32, i32, i32) = (-118_333, 214_791, -8557);
 const ATTACKER_SPOT: (i32, i32, i32) = (-117_927, 214_391, -8600);
 const NEMERTESS_SPAWN: (i32, i32, i32) = (-118_336, 212_973, -8680);
 
-// Misc
 const TEMPLATE_ID: i32 = 178;
 const DOOR_ID_ROOM_1_2: i32 = 16_240_002;
 const DOOR_ID_ROOM_2_1: i32 = 16_240_003;
@@ -63,14 +32,11 @@ const DOOR_ID_ROOM_4_1: i32 = 16_240_007;
 const DOOR_ID_ROOM_4_2: i32 = 16_240_008;
 const DAMAGE_ZONE: i32 = 12014;
 
-/// `Movie.SC_TALKING_ISLAND_BOSS_OPENING` / `_ENDING`.
 const MOVIE_BOSS_OPENING: i32 = 43;
 const MOVIE_BOSS_ENDING: i32 = 44;
 
-/// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
 
-// NpcStringIds
 const MARK_OF_BELIS_CAN_BE_ACQUIRED: i32 = 1_811_199;
 const DON_T_COME_BACK_HERE: i32 = 1_811_217;
 const HEY_YOU_RE_NOT_ALL_BAD: i32 = 1_802_335;
@@ -91,13 +57,11 @@ const START_NPCS: [i32; 3] = [SEBION, INFILTRATION_OFFICER, BELIS_VERITIFICATION
 
 pub struct LabyrinthOfBelis;
 
-/// `Location` → `addSpawn`'s `(x, y, z, heading)`.
 fn at((x, y, z): (i32, i32, i32)) -> (i32, i32, i32, i32) {
     (x, y, z, 0)
 }
 
 impl LabyrinthOfBelis {
-    /// The script events the instance's htmls send.
     fn instance_event(ctx: &mut QuestCtx, world: i32, event: &str) -> Option<String> {
         let (npc, player) = (ctx.npc, ctx.player);
         match event {
@@ -180,8 +144,6 @@ impl LabyrinthOfBelis {
         None
     }
 
-    /// `ROOM_3_DONE` once the sixth wave is out and one of its attackers
-    /// falls.
     fn attacker_down(ctx: &mut QuestCtx, world: i32) {
         if ctx.instance_status(world) == 6
             && ctx.npc_script_value() == 1
@@ -192,7 +154,6 @@ impl LabyrinthOfBelis {
         }
     }
 
-    /// `world.setStatus(-1); world.finishInstance(1)`.
     fn officer_lost(ctx: &mut QuestCtx) {
         let world = ctx.npc_instance();
         if world != 0 {
@@ -201,7 +162,6 @@ impl LabyrinthOfBelis {
         }
     }
 
-    /// The `ATTACKERS` wave: one Operative or Handyman runs at the officer.
     fn spawn_attacker(ctx: &mut QuestCtx, world: i32) {
         let (npc, player) = (ctx.npc, ctx.player);
         let counter = ctx.instance_param(world, "counter") + 1;
@@ -239,7 +199,6 @@ impl LabyrinthOfBelis {
 
 impl QuestScript for LabyrinthOfBelis {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -296,7 +255,6 @@ impl QuestScript for LabyrinthOfBelis {
         Self::instance_event(ctx, world, event)
     }
 
-    // "Replace me with effect zone when support for instances are done."
     fn on_enter_zone(&self, ctx: &mut QuestCtx, creature: i32, _zone_id: i32) {
         if ctx.player == 0 || creature != ctx.player {
             return;
@@ -399,9 +357,6 @@ impl QuestScript for LabyrinthOfBelis {
             }
             INFILTRATION_OFFICER => Self::officer_lost(ctx),
             NEMERTESS => {
-                // J, fixed: Java's `qs.isCond(1)` throws for a killer without
-                // the quest, which left her corpse, played no movie and never
-                // walked the officer on to the last page.
                 ctx.with_other_quest(q10331_start_of_fate::QUEST_NAME, |qs| {
                     if qs.has_qs() && qs.is_cond(1) {
                         qs.set_cond(2, true);
@@ -420,8 +375,6 @@ impl QuestScript for LabyrinthOfBelis {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        // `setCanReturnToSpawnPoint(false)`: the FriendlyNpc AI never walks
-        // home anyway.
         let npc = ctx.npc;
         ctx.npc_set_running(npc);
         ctx.add_repeating_timer("MESSAGE", 6000, npc, 0);

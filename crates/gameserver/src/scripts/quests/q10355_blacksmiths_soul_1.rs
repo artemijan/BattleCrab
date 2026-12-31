@@ -1,13 +1,3 @@
-//! Blacksmith's Soul - 1 (10355) — port of
-//! `dist/game/data/scripts/quests/Q10355_BlacksmithsSoul1/`: the round of the
-//! blacksmiths, then five Dark Riders, five Burnsteins, five shadow ingots and
-//! 3,000 of the Enchanted Valley's monsters for Mammon, with the party, once,
-//! from 99. F176 on the start button. F237: the Burnstein of the Command Post,
-//! the one Mammon sends the player to, did not count, only his likeness in the
-//! field; both do now. Round 22: step 7 counts every monster the Enchanted
-//! Valley spawns (J, fixed: Java's list leaves half of them out), and the two
-//! leaders' kills too, as in Java.
-
 use crate::game_loop::quests::tables::{
     Button, Cond::MinLevel, NO_QUEST, Press::Accept, StartRule,
 };
@@ -28,39 +18,33 @@ const DEFEAT_COMMANDER_BURNSTEIN_2: i32 = 535_509;
 const DEFEAT_MONSTERS_IN_THE_ENCHANTED_VALLEY_2: i32 = 535_510;
 
 const BURNSTEIN_IN_POST: i32 = 26136;
-/// The leaders, then every monster of the Enchanted Valley (step 7).
-/// J, fixed: Java's `NYMPH_MONSTERS` names one level of some Nymph pairs and
-/// the other of the rest (the 103 Lily and Cosmos, the 100 Rose and Tulip)
-/// and leaves out the seeds, so half the valley's spawns never counted. The
-/// port counts every monster `spawns/Hunters/EnchantedValley.xml` places,
-/// plus Java's big Nymph Lily 23583.
+/// The leaders, then every monster the Enchanted Valley spawns, plus the big
+/// Nymph Lily 23583.
 const KILL_NPCS: [i32; 18] = [
     DARK_RIDER,
     BURNSTEIN,
     BURNSTEIN_IN_POST,
-    19600, // Flower Bud
-    23566, // Nymph Rose
-    23567, // Nymph Rose
-    23582, // Nymph Rose
-    23568, // Nymph Lily
-    23569, // Nymph Lily
-    23583, // Nymph Lily big
-    23570, // Nymph Tulip
-    23571, // Nymph Tulip
-    23572, // Nymph Cosmos
-    23573, // Nymph Cosmos
-    23578, // Nymph Guardian
-    23579, // Buoyant Seed
-    23580, // Fluttering Seed
-    23581, // Apherus
+    19600,
+    23566,
+    23567,
+    23582,
+    23568,
+    23569,
+    23583,
+    23570,
+    23571,
+    23572,
+    23573,
+    23578,
+    23579,
+    23580,
+    23581,
 ];
 const LEADERS: i32 = 5;
 const MONSTERS: i32 = 3000;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[("34095-01.htm", Accept)];
 
 pub struct Q10355BlacksmithsSoul1;

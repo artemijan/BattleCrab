@@ -1,11 +1,3 @@
-//! Assassination of the Varka Silenos Chief (10422) — port of
-//! `dist/game/data/scripts/quests/Q10422_AssassinationOfTheVarkaSilenosChief/`:
-//! after 10421, Hansen sends a non-Ertheia fighter of 76–80 after Chief
-//! Horus; Kampf, Sakum's clone, shows up for a minute when the chief falls,
-//! and the pay is fifteen of the attribute stone of the player's choice.
-//! F176: the start button checks nothing; the port checks race, class
-//! group, level and 10421.
-
 use crate::game_loop::quests::tables::NO_QUEST;
 use crate::scripts::camp_assassination::CampAssassination;
 

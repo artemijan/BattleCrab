@@ -1,13 +1,3 @@
-//! Grakon's Warehouse (10737) — port of
-//! `dist/game/data/scripts/quests/Q10737_GrakonsWarehouse/`: Katalin
-//! (fighters) or Ayanthe (wizards) sends an Apprentice Support Box to
-//! Grakon, who hands out the class's Apprentice Adventurer's weapon.
-//!
-//! F82: as in [`crate::scripts::quests::q10734_do_or_die`], the start restrictions live in
-//! Java's talk and the start buttons check nothing; they also re-give the
-//! support box on every press. Here the buttons check the restrictions and
-//! answer only while the quest is new.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10737_GrakonsWarehouse";
@@ -22,7 +12,6 @@ const APPRENTICE_ADVENTURER_FISTS: i32 = 7819;
 
 const MIN_LEVEL: i32 = 5;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const WEAPONS_HAVE_BEEN_ADDED_TO_YOUR_INVENTORY: i32 = 1_032_201;
@@ -76,7 +65,7 @@ impl QuestScript for Q10737GrakonsWarehouse {
                     && Self::meets_start_restrictions(ctx)
                 {
                     ctx.start_quest();
-                    ctx.set_cond(2, false); // arrow hack
+                    ctx.set_cond(2, false); // Cond 2 and back to 1 makes the quest arrow appear.
                     ctx.set_cond(1, false);
                     ctx.give_items(APPRENTICE_SUPPORT_BOX, 1);
                 }

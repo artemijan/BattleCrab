@@ -1,9 +1,3 @@
-//! `EffectList.addActive`'s stacking rules past plain abnormal-level
-//! replacement: herbs (`abnormalInstant`) and `irreplaceableBuff` park the
-//! buff they meet hidden, subordinate abnormals from different casters stack,
-//! and `removedOnAnyActionExceptMove` buffs end on a cast; plus the fame and
-//! clan reputation a skill costs.
-
 use super::*;
 use data::model::components::skills::ClanSkills;
 use data::model::components::skills::OptionSkills;
@@ -14,7 +8,6 @@ const MIGHT: i32 = 9401;
 const HERB: i32 = 9402;
 const OTHER: i32 = 2003;
 
-/// A self buff of abnormal type `PA_UP` adding `amount` P. Atk.
 fn pa_up(id: i32, level: i32, amount: f64) -> Skill {
     let mut s = cc_skill(id, SkillEffect::Root, "PA_UP");
     s.effects = vec![SkillEffect::StatModifier(stat_modifier(
@@ -29,12 +22,6 @@ fn pa_up(id: i32, level: i32, amount: f64) -> Skill {
     s
 }
 
-/// Java: `if ((skill.isAbnormalInstant() || existingSkill.isIrreplaceableBuff())
-/// && ids differ) existingInfo.setInUse(false)` — the herb does not erase the
-/// buff it overrides, it parks it. While parked the buff adds nothing and shows
-/// no icon; once the herb ends, `updateEffectList` puts it back in use. To the
-/// bearer it reads as removed, then as felt again (`BuffInfo.setInUse`).
-/// Without the herb flag the higher level simply replaces.
 #[test]
 fn an_herb_parks_the_buff_it_overrides_and_gives_it_back() {
     use network::server_packets::sm_ids::{
@@ -46,7 +33,6 @@ fn an_herb_parks_the_buff_it_overrides_and_gives_it_back() {
     herb.abnormal_instant = true;
     world.data.skill_data.insert_for_test(herb);
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    // One line for the buff that goes, one for the buff that comes.
     let mut removed_and_felt = || {
         let pkts = drain(&mut out);
         [THE_EFFECT_OF_S1_HAS_BEEN_REMOVED, S1_S_EFFECT_CAN_BE_FELT].map(|id| sm_count(&pkts, id))
@@ -81,9 +67,6 @@ fn an_herb_parks_the_buff_it_overrides_and_gives_it_back() {
     );
 }
 
-/// `else if (skill.isIrreplaceableBuff()) info.setInUse(false)`: a lower
-/// irreplaceable buff is not refused, it lands hidden behind the higher one
-/// and takes over when that one ends.
 #[test]
 fn a_lower_irreplaceable_buff_lands_hidden() {
     let (mut world, _db, _l) = cc2_world();
@@ -105,8 +88,6 @@ fn a_lower_irreplaceable_buff_lands_hidden() {
     assert!(buff_of(&world, CASTER, HERB).is_some_and(|b| b.in_use));
 }
 
-/// `subordinationAbnormalType`: two poisons of one abnormal type stack when
-/// different casters landed them, and replace each other when one caster did.
 #[test]
 fn subordinate_poisons_from_two_casters_stack() {
     const POISON_A: i32 = 9403;
@@ -136,8 +117,6 @@ fn subordinate_poisons_from_two_casters_stack() {
     );
 }
 
-/// `SkillCaster.startCasting` → `stopEffectsOnAction()` unless the skill is
-/// `withoutAction`: a `removedOnAnyActionExceptMove` buff ends with the cast.
 #[test]
 fn a_cast_ends_the_buffs_removed_on_any_action() {
     const STEALTH: i32 = 9405;
@@ -172,8 +151,6 @@ fn a_cast_ends_the_buffs_removed_on_any_action() {
     assert!(!has_buff(&world, CASTER, STEALTH), "any other cast ends it");
 }
 
-/// `startCasting` pays `famePointConsume` from the player's fame; short of it,
-/// the cast does not start.
 #[test]
 fn a_cast_pays_its_fame_and_refuses_without_it() {
     const FAMED: i32 = 9408;
@@ -200,9 +177,6 @@ fn a_cast_pays_its_fame_and_refuses_without_it() {
     );
 }
 
-/// A skill's `clanRepConsume` comes off the clan's score when the cast starts,
-/// with its line. A clan short of it is refused at the request, and once more
-/// at the start, should the score have dropped in between.
 #[test]
 fn a_cast_pays_its_clan_reputation_and_refuses_without_it() {
     use network::server_packets::sm_ids;
@@ -249,8 +223,6 @@ fn a_cast_pays_its_clan_reputation_and_refuses_without_it() {
     }
 }
 
-/// `Player.getSkillList` leaves out `blockActionUseSkill` skills and those
-/// with `displayInList` false.
 #[test]
 fn the_skill_list_leaves_out_blocked_and_unlisted_skills() {
     let (mut world, _db, _l) = cc2_world();
@@ -279,17 +251,12 @@ fn the_skill_list_leaves_out_blocked_and_unlisted_skills() {
     assert_eq!(i32::from_le_bytes(packet[13..17].try_into().unwrap()), 9411);
 }
 
-/// How many `SystemMessage`s with `id` are in `out`.
 fn sm_count(out: &[Vec<u8>], id: i16) -> usize {
     out.iter()
         .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE && sm_id(p) == id)
         .count()
 }
 
-/// `BuffInfo`'s lines to the bearer: "S1's effect can be felt." when a buff
-/// lands, "The effect of S1 has been removed." for the copy a re-cast
-/// replaces and for any removal, "S1 has worn off." when one runs out, and
-/// nothing at all for a skill that hides its messages.
 #[test]
 fn buff_messages_follow_buff_info() {
     use network::server_packets::sm_ids::{
@@ -364,9 +331,6 @@ fn buff_messages_follow_buff_info() {
     );
 }
 
-/// `EffectList.addActive`'s "fix for stacking trigger skills": a triggered
-/// skill already on at the same level or higher is left alone — its clock is
-/// not restarted.
 #[test]
 fn a_triggered_buff_already_on_is_not_refreshed() {
     let (mut world, _db, _l) = cc2_world();
@@ -390,8 +354,6 @@ fn a_triggered_buff_already_on_is_not_refreshed() {
     );
 }
 
-/// `SkillOperateType.isAura()` in `applyEffects`: an aura the target already
-/// holds has its abnormal time reset in place, not re-added.
 #[test]
 fn an_aura_already_on_has_its_clock_reset() {
     let (mut world, _db, _l) = cc2_world();
@@ -425,8 +387,6 @@ fn an_aura_already_on_has_its_clock_reset() {
     );
 }
 
-/// `EffectList.add`: nothing lands on the dead but a skill that stays after
-/// death.
 #[test]
 fn a_buff_does_not_land_on_the_dead_unless_it_stays_after_death() {
     let (mut world, _db, _l) = cc2_world();

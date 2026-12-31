@@ -1,10 +1,3 @@
-//! The Dwarven Nightmare Continues (759) — port of
-//! `dist/game/data/scripts/quests/Q00759_TheDwarvenNightmareContinues/`:
-//! Trasken for Daichir, once a day. F176 on the start button. F231: it waited
-//! for the death of Istina (29195), not Trasken's; the page that pays never
-//! showed; and only those within 1500 of him counted, so whoever had just
-//! destroyed his heart could be left out.
-
 use crate::game_loop::npc::bosses::grand_boss::TRASKEN;
 use crate::game_loop::quests::tables::{
     ANY,
@@ -18,22 +11,18 @@ use crate::scripts::ai::bosses::trasken::raid;
 const DAICHIR: i32 = 30537;
 const MIN_LEVEL: i32 = 98;
 const REWARDS: [i32; 18] = [
-    17623, // Earth Wyrm Heart Ring
-    35389, 35390, 35391, 35392, 35393, 35394, 35395, 35396, 35397, 35398,
-    35399, // Blessed Amaranthine fragments
-    9552, 9553, 9554, 9555, 9556, 9557, // Elemental crystals
+    17623, 35389, 35390, 35391, 35392, 35393, 35394, 35395, 35396, 35397, 35398, 35399, 9552, 9553,
+    9554, 9555, 9556, 9557,
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "daichir_priest_of_earth_q0759_02.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "daichir_priest_of_earth_q0759_03.htm"),
     (ANY, Created, "daichir_priest_of_earth_q0759_01.htm"),
     (ANY, At(2), "daichir_priest_of_earth_q0759_15.htm"),
     (ANY, Started, "daichir_priest_of_earth_q0759_09.htm"),
-    // Keeps the quest on the list after the daily reset, see `DoneToday`.
+    // Keeps the quest on the list after the daily reset.
     (ANY, Completed, "daichir_priest_of_earth_q0759_09.htm"),
 ];
 

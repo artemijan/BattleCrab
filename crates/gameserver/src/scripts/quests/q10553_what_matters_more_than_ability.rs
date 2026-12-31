@@ -1,9 +1,3 @@
-//! What Matters More Than Ability (10553) — port of
-//! `dist/game/data/scripts/quests/Q10553_WhatMattersMoreThanAbility/`: five
-//! hatchlings and four gem dragons of `McCoy`'s cage, for a Balthus Knight, once
-//! after "Challenge! Balthus Knight". F176 on the start button. The cage is
-//! `HatchlingCage`.
-
 use crate::game_loop::quests::tables::{Cond::Finished, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
@@ -22,14 +16,11 @@ fn killed(ctx: &QuestCtx, mob: i32) -> i32 {
     ctx.get_int(&format!("killed_{mob}"))
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(
     Finished("Q10552_ChallengeBalthusKnight"),
     "stig_q10553_02.htm",
 )];
 
-/// `quest_accept`, answered with `page`, and on the screen where to go next.
-/// Also Charge at Antharas (10555).
 pub(in crate::scripts) fn accept_with_hint(
     ctx: &mut QuestCtx,
     event: &str,

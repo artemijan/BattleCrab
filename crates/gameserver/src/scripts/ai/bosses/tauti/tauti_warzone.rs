@@ -1,20 +1,3 @@
-//! The Temple of Tauti (instances 218 and 219) — port of
-//! `dist/game/data/scripts/ai/bosses/Tauti/TautiWarzone.java`: the hall where
-//! the revolutionaries fight the Kunda, Zahak's guard, his key to the device,
-//! and Tauti above, who comes back with the axe alone at 15% of his HP.
-//!
-//! F226: the revolutionaries had to be killed with the Kunda, though Finaria
-//! asks for help for them; the device's buttons set the fight back at any
-//! stage, and in the common temple every click of "Go upstairs" moved everyone
-//! and called one more Tauti; and the axe never came if whoever struck the
-//! last blow had left.
-//!
-//! Java gives him no skills of his own. The first Tauti has seven listed in his
-//! `<parameters>` and the skill data has a second set that needs no walking,
-//! for the one with the axe; which he uses when is the port's choice: every ten
-//! seconds one at random of those that reach whom he hates most. The marks
-//! asked for at the entrance are in `data/instance_data.rs`.
-
 use crate::game_loop::npc::spawn_scripts::SpawnActivity;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
@@ -44,22 +27,22 @@ const MOVIE_OPENING: i32 = 70;
 const MOVIE_PHASE: i32 = 71;
 const MOVIE_ENDING: i32 = 72;
 
-/// A skill, and how near and how far whom he hates most must be.
+/// (skill, least and greatest distance to whom he hates most)
 pub type Attack = (i32, f64, f64);
 const ATTACKS: [Attack; 6] = [
-    (15042, 0.0, 150.0),   // Tauti Push
-    (15044, 0.0, 400.0),   // Tauti Whirlwind
-    (15046, 0.0, 300.0),   // Tauti Shock Wave
-    (15047, 150.0, 900.0), // Tauti Rush
-    (15048, 0.0, 300.0),   // Tauti Leap Attack
-    (15050, 0.0, 1200.0),  // Tauti Shout
+    (15042, 0.0, 150.0),
+    (15044, 0.0, 400.0),
+    (15046, 0.0, 300.0),
+    (15047, 150.0, 900.0),
+    (15048, 0.0, 300.0),
+    (15050, 0.0, 1200.0),
 ];
 const AXE_ATTACKS: [Attack; 5] = [
-    (15163, 600.0, 1500.0), // Tauti Typhoon
-    (15165, 0.0, 300.0),    // Tauti Shock Wave
-    (15167, 0.0, 300.0),    // Tauti Leap Attack
-    (15168, 300.0, 1500.0), // Tauti Ultimate Chain Strike
-    (15169, 0.0, 1500.0),   // Tauti Great Shout
+    (15163, 600.0, 1500.0),
+    (15165, 0.0, 300.0),
+    (15167, 0.0, 300.0),
+    (15168, 300.0, 1500.0),
+    (15169, 0.0, 1500.0),
 ];
 const CAST_PERIOD: u64 = 10_000;
 
@@ -69,11 +52,9 @@ const PLAY_OPENING_B: &str = "PLAY_OPENING_B_MOVIE";
 const SPAWN_TAUTI: &str = "SPAWN_TAUTI";
 const SPAWN_AXE: &str = "SPAWN_AXE";
 
-/// The count of the first five seconds is going.
 const OPENED: &str = "opened";
 const AXE_LOCATION: [&str; 4] = ["axe_x", "axe_y", "axe_z", "axe_h"];
 
-// The instance's status.
 const HALL: i32 = 1;
 const ZAHAKS_GUARD: i32 = 2;
 const DEVICE_OPEN: i32 = 3;
@@ -83,7 +64,6 @@ const WITH_THE_AXE: i32 = 6;
 
 pub struct TautiWarzone;
 
-/// One of `attacks` that reaches whom the NPC in context hates most.
 pub fn cast_something(ctx: &mut QuestCtx, attacks: &[Attack]) {
     let npc = ctx.npc;
     if ctx.is_oid_dead(npc) {
@@ -110,7 +90,6 @@ pub fn cast_something(ctx: &mut QuestCtx, attacks: &[Attack]) {
 
 impl QuestScript for TautiWarzone {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -279,14 +258,12 @@ impl QuestScript for TautiWarzone {
             return;
         }
         ctx.play_movie_in_instance(world, MOVIE_ENDING);
-        // `deleteMe`, once the quests have seen him die.
         ctx.schedule_despawn(ctx.npc, 100);
         let minutes = ctx.world.cfg.general.instance_finish_time_min;
         ctx.finish_instance(world, minutes);
     }
 }
 
-/// The teleport device before Zahak's hall.
 fn device_button(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let world = ctx.npc_instance();
     if ctx.npc_id != DEVICE || ctx.player_instance() != world {
@@ -313,7 +290,6 @@ fn device_button(ctx: &mut QuestCtx, event: &str) -> Option<String> {
             ctx.add_timer(PLAY_OPENING_B, 5000, device, 0);
             ctx.add_timer(SPAWN_TAUTI, 60_000, device, 0);
         }
-        // Whoever was left behind, or came back.
         "teleport" if status > DEVICE_OPEN => ctx.teleport_to(x, y, z),
         _ => {}
     }

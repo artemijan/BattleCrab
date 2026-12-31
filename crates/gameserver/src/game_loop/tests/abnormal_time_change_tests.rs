@@ -1,8 +1,3 @@
-//! `AbnormalTimeChange` and `Faceoff`, from the Essence branch.
-//!
-//! Reset (11783) restarts a target's debuffs; Devil's Sway (11095) only those
-//! of its slots. Faceoff (10320) keeps anyone else's heals off its bearer.
-
 use super::*;
 use data::model::components::skills::Buffs;
 use data::model::skill::Skill;
@@ -11,12 +6,10 @@ use data::model::skill::effects::SkillEffect;
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-/// Two casters 50 apart, and what each is sent.
 pub(crate) fn world() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     with_two_casters(cast_test_world().0, PLAYER, OTHER, 50)
 }
 
-/// A dispellable 30 s stat buff (or debuff) under its own id and slot.
 fn timed(world: &mut World, id: i32, abnormal_type: &str, debuff: bool) -> Skill {
     let s = Skill {
         id,
@@ -30,7 +23,6 @@ fn timed(world: &mut World, id: i32, abnormal_type: &str, debuff: bool) -> Skill
     s
 }
 
-/// When the player's `id` buff runs out.
 fn expiry(world: &World, id: i32) -> Option<u64> {
     world
         .objects
@@ -54,9 +46,6 @@ fn time_change(slots: &[&str], time: i32, debuff: bool) -> Skill {
     }
 }
 
-/// `AbnormalTimeChange` moves the expiry of the effects it is about, and of no
-/// other: `(case, caster, its effect, the other effect, slots, time, debuff,
-/// seconds left)`, ten seconds after both landed for thirty.
 #[test]
 fn a_time_change_moves_only_the_effects_it_names() {
     for (case, by, (id, slot, debuff), (other_id, other_slot), change, left) in [
@@ -77,7 +66,6 @@ fn a_time_change_moves_only_the_effects_it_names() {
             40,
         ),
         (
-            // Java's `getDebuffs()` found nothing.
             "F28: Beat Extension leaves `mode` at `DEBUFF` and names buff slots",
             PLAYER,
             (9735, "ENCHANTER_MOD", false),
@@ -104,8 +92,6 @@ fn a_time_change_moves_only_the_effects_it_names() {
     }
 }
 
-/// Faceoff: another player's `Heal` does nothing to the bearer; their own
-/// still lands.
 #[test]
 fn faceoff_refuses_someone_elses_heal() {
     let (mut world, _rx) = world();

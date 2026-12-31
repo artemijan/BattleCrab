@@ -1,12 +1,3 @@
-//! The two timestamp shapes the log files carry, as epoch milliseconds: the
-//! RFC 3339 stamp on every line (`timestamp` in diagnostic JSON, `ts` in audit
-//! NDJSON, the leading token of an `_error.log` line), and the date
-//! `tracing-appender` puts in a rotated filename. Both are UTC — the appender
-//! rotates on UTC boundaries and every writer stamps in UTC.
-//!
-//! Hand-rolled rather than a date crate: two fixed formats, and this runs on
-//! every line a search touches.
-
 const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
 
@@ -18,7 +9,6 @@ fn num(b: &[u8]) -> Option<i64> {
 }
 
 fn date(b: &[u8]) -> Option<i64> {
-    // YYYY-MM-DD
     if b.len() != 10 || b[4] != b'-' || b[7] != b'-' {
         return None;
     }
@@ -29,7 +19,6 @@ fn date(b: &[u8]) -> Option<i64> {
     Some(crate::util::days_from_civil(y, m, d) * DAY_MS)
 }
 
-/// `2026-08-14T00:18:26.402259Z` (or with a `±HH:MM` offset) → epoch ms.
 #[must_use]
 pub fn parse_rfc3339(s: &[u8]) -> Option<i64> {
     if s.len() < 20 || s[10] != b'T' || s[13] != b':' || s[16] != b':' {
@@ -47,7 +36,6 @@ pub fn parse_rfc3339(s: &[u8]) -> Option<i64> {
         if digits == 0 {
             return None;
         }
-        // Milliseconds: the first three digits, right-padded with zeros.
         let mut digits_ms = frac[..digits.min(3)].iter().map(|c| i64::from(c - b'0'));
         for _ in 0..3 {
             ms = ms * 10 + digits_ms.next().unwrap_or(0);
@@ -67,8 +55,7 @@ pub fn parse_rfc3339(s: &[u8]) -> Option<i64> {
     Some(day + h * HOUR_MS + mi * 60_000 + sec * 1000 + ms - offset_ms)
 }
 
-/// The span a rotated filename's date covers: `2026-08-14` is that UTC day,
-/// `2026-08-14-07` that UTC hour. `[start, end)` in epoch ms.
+/// `[start, end)` in epoch ms of a filename's UTC day or hour.
 #[must_use]
 pub fn file_date_span(key: &str) -> Option<(i64, i64)> {
     let b = key.as_bytes();
@@ -94,7 +81,6 @@ mod tests {
             parse_rfc3339(b"2000-03-01T00:00:00Z"),
             Some(951_868_800_000)
         );
-        // Leap day, and a value checked against `date -u -d … +%s%3N`.
         assert_eq!(
             parse_rfc3339(b"2024-02-29T12:00:00Z"),
             Some(1_709_208_000_000)

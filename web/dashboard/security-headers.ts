@@ -1,20 +1,10 @@
-/**
- * The site's security headers, written into `dist/_headers` by build.ts.
- *
- * Two servers send them: Cloudflare, which reads that file itself, and
- * dashboard_api, which embeds dist/ and reads the `/*` rule from it
- * (crates/dashboard_api/src/headers.rs).
- *
- * To use something new from another host, or a new kind of thing (a worker,
- * WebAssembly, a web font), allow it here. tests/security-headers.test.ts opens
- * the pages under this policy.
- */
+// build.ts writes these into `dist/_headers`, which Cloudflare and
+// dashboard_api (headers.rs) both read. A new host or a new kind of resource
+// must be allowed here.
 import { createHash } from "node:crypto";
 
-/** Loads and runs the Turnstile widget: a script, which then opens a frame. */
 const TURNSTILE = "https://challenges.cloudflare.com";
 
-/** Inline scripts are allowed one by one, by the hash of their exact text. */
 function inlineScriptHashes(html: string): string[] {
   return [...html.matchAll(/<script>([\s\S]*?)<\/script>/g)].map(
     ([, code = ""]) => `'sha256-${createHash("sha256").update(code).digest("base64")}'`,
@@ -26,7 +16,6 @@ function apiOrigin(apiBaseUrl: string): string[] {
   return /^https?:/.test(apiBaseUrl) ? [new URL(apiBaseUrl).origin] : [];
 }
 
-/** `html` is the built index.html: the policy names its inline scripts. */
 export function contentSecurityPolicy(html: string, apiBaseUrl: string): string {
   const directives: Record<string, string[]> = {
     "default-src": ["'self'"],
@@ -47,15 +36,9 @@ export function contentSecurityPolicy(html: string, apiBaseUrl: string): string 
 }
 
 /**
- * A Cloudflare `_headers` file. dashboard_api reads only the first rule and has
- * cache times of its own (crates/dashboard_api/src/web.rs).
- *
- * Bun puts a hash of the content in every file name except index.html, so the
- * rest can be cached for good. index.html must not be, or a deploy leaves
- * clients on an old page that asks for deleted files.
- *
- * HSTS is without includeSubDomains: that would decide for every other host
- * under the domain too.
+ * dashboard_api reads only the first rule. index.html must not be cached, or
+ * after a deploy old pages ask for deleted files. HSTS has no
+ * includeSubDomains, which would decide for every other host of the domain.
  */
 export function headersFile(html: string, apiBaseUrl: string): string {
   const forever = "Cache-Control: public, max-age=31536000, immutable";

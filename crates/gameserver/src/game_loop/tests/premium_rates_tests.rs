@@ -1,9 +1,3 @@
-//! What premium status actually *buys* (G16): per-item drop overrides and the
-//! quest-reward rates.
-//!
-//! Both blocks were parsed into `PremiumConfig` and read by nobody — a premium
-//! killer's drops and quest rewards were identical to everyone else's.
-
 use super::npc_tests::assert_shows;
 use super::*;
 
@@ -14,12 +8,9 @@ use data::config::premium::PremiumConfig;
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
 const ADENA: i32 = 57;
-/// An item the per-item maps pin to x1, and one they do not name.
 const PINNED: i32 = 6656;
 const UNLISTED: i32 = 1060;
 
-/// Flat death-drop rates of x5 chance and x3 amount; adena is x2 on both by
-/// item, [`PINNED`] x1.
 fn drop_rates() -> PremiumConfig {
     let by_id = || [(ADENA, 2.0), (PINNED, 1.0)].into_iter().collect();
     PremiumConfig {
@@ -31,8 +22,6 @@ fn drop_rates() -> PremiumConfig {
     }
 }
 
-/// What `combat_test_world`'s mob drops for the player: the level-gap roll,
-/// then the chance roll.
 fn death_drops(world: &mut World, rolls: [i32; 2]) -> Vec<(i32, i64)> {
     let t = world.data.npc_data.get(40001).unwrap().clone();
     world.force_rolls(rolls);
@@ -49,18 +38,10 @@ pub(super) fn grant_premium(world: &mut World, oid: i32) {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Per-item drop overrides
-// ---------------------------------------------------------------------------
-
-/// `PremiumRateDropChanceByItemId` / `…AmountByItemId` **replace** the flat
-/// rate rather than stacking with it: an item pinned to x1 gains nothing from
-/// premium, and one the map does not name takes the flat rate.
 #[test]
 fn the_per_item_override_replaces_the_flat_rate() {
     let (mut world, _db, _l) = cast_test_world();
     world.cfg.premium = drop_rates();
-    // The two maps are told apart by an item only one of them names.
     world.cfg.premium.rate_drop_chance_by_id.insert(1061, 4.0);
 
     for (item, chance, amount) in [
@@ -75,9 +56,6 @@ fn the_per_item_override_replaces_the_flat_rate() {
     }
 }
 
-/// **Java's herb and raid arms are empty** — a premium killer gets no bonus at
-/// all on a herb drop or a raid drop unless the item is in the map. (The two
-/// `Premium herb chance? :)` musings are Java's own.)
 #[test]
 fn herbs_and_raid_drops_get_no_premium_bonus() {
     use data::item_data::template::ItemTemplate;
@@ -103,18 +81,14 @@ fn herbs_and_raid_drops_get_no_premium_bonus() {
     }
 }
 
-/// [`PLAYER`], who has no premium yet, where it brings the [`drop_rates`].
 fn killer_without_premium() -> World {
     let (mut world, _rx) = with_caster(combat_test_world().0, PLAYER);
     world.cfg.premium = drop_rates();
     world
 }
 
-/// End to end: the same mob, killed by the same character, drops twice the
-/// adena once that character's account is premium.
 #[test]
 fn a_premium_killer_gets_the_doubled_adena_count() {
-    // Chance roll pass, amount is fixed (min == max), gap gates pass.
     let loot = |world: &mut World| death_drops(world, [0, 0]);
 
     let mut world = killer_without_premium();
@@ -131,16 +105,8 @@ fn a_premium_killer_gets_the_doubled_adena_count() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Quest reward rates
-// ---------------------------------------------------------------------------
-
-/// `PremiumRateQuestXp`/`Sp` multiply a quest turn-in **before** the server's
-/// `RateQuestReward*`.
 #[test]
 fn premium_multiplies_quest_rewards() {
-    // `combat_test_world` for its exp table — `add_exp_and_sp` needs one to
-    // place the award against a level.
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world.cfg.rates.rate_quest_reward_xp = 2.0;
@@ -161,13 +127,11 @@ fn premium_multiplies_quest_rewards() {
     assert_eq!(s2 - s1, 600);
 }
 
-/// The **chance** side, which the amount test above can't see: a drop the base
-/// rate would have missed lands once the premium multiplier doubles its chance.
 #[test]
 fn the_premium_chance_multiplier_can_turn_a_miss_into_a_drop() {
-    // The fixture mob drops adena at 70 %. Roll 0.80: a miss at 70, a hit once
-    // adena's ×2 override takes it to 140.
-    let loot = |world: &mut World| death_drops(world, [0, 800_000]); // level gap, chance
+    // The mob drops adena at 70 %: a roll of 0.80 misses at 70 and hits once
+    // adena's x2 override makes it 140.
+    let loot = |world: &mut World| death_drops(world, [0, 800_000]);
 
     let mut world = killer_without_premium();
 
@@ -181,20 +145,17 @@ fn the_premium_chance_multiplier_can_turn_a_miss_into_a_drop() {
     );
 }
 
-/// Spoil has its **own** premium pair (`PremiumRateSpoilChance`/`Amount`) and
-/// — unlike the death branch — reads no per-item overrides at all.
 #[test]
 fn spoil_uses_the_flat_premium_spoil_rates() {
     let spoil = |world: &mut World| {
         let t = world.data.npc_data.get(40001).unwrap().clone();
-        world.force_rolls([0, 800_000]); // level-gap pass, then the chance roll
+        world.force_rolls([0, 800_000]);
         roll_spoil_drops(world, &t, PLAYER)
     };
 
     let (mut world, _db, _l) = combat_test_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     world.cfg.premium = drop_rates();
-    // The fixture mob has no spoil list; give it a 70 % one worth 5.
     {
         let mut t = world.data.npc_data.get(40001).unwrap().clone();
         t.drop_list_spoil.push(data::npc_data::DropHolder {
@@ -206,8 +167,6 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
         });
         world.data.npc_data.insert_for_test(t);
     }
-    // The death-drop pair, flat or by item, would neither land the roll nor
-    // give this amount.
     world.cfg.premium.rate_spoil_chance = 1.5;
     world.cfg.premium.rate_spoil_amount = 4.0;
     world.cfg.premium.rate_drop_chance = 1.0;
@@ -226,19 +185,12 @@ fn spoil_uses_the_flat_premium_spoil_rates() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `.premium` — the account panel (G33)
-// ---------------------------------------------------------------------------
-
-/// The page `.premium` answers with.
 #[track_caller]
 fn premium_panel(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
     let answer = seen_after(world, rx, |world| say(world, ".premium"));
     html_among(&answer).expect("the panel is an NpcHtmlMessage")
 }
 
-/// **Without premium the panel advertises what premium would give**, showing
-/// the base rates as "Normal" alongside the premium ones.
 #[test]
 fn the_premium_panel_shows_normal_status_and_the_upgrade_rates() {
     let (mut world, ..) = test_world();
@@ -252,15 +204,12 @@ fn the_premium_panel_shows_normal_status_and_the_upgrade_rates() {
         &html,
         &[
             ("Normal", "no premium → Normal status"),
-            // Java multiplies the premium rate *onto* the base rate, so the
-            // page shows the effective x6, not the x3 multiplier.
             ("x2", "base rate shown"),
             ("x6", "effective premium rate shown"),
         ],
     );
 }
 
-/// **With premium it reports Premium status and the date it ends.**
 #[test]
 fn the_premium_panel_reports_status_and_expiry_when_active() {
     let (mut world, ..) = test_world();
@@ -281,10 +230,6 @@ fn the_premium_panel_reports_status_and_expiry_when_active() {
     );
 }
 
-/// **With the system off the line is said aloud, not handled** — Java only
-/// registers the handler when `EnablePremiumSystem` is on, so an unregistered
-/// voiced command falls through to chat. Sending a panel anyway would leak a
-/// feature the operator switched off.
 #[test]
 fn premium_is_not_a_command_when_the_system_is_disabled() {
     let (mut world, ..) = test_world();

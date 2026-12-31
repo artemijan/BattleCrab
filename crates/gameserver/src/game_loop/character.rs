@@ -1,11 +1,3 @@
-//! The character behind the avatar — the state a player accumulates on their
-//! own account rather than in the world around them: subclasses, henna dyes,
-//! vitality, recommendations, PC-café points and the sitting pose.
-//!
-//! Combat numbers derived from any of this live in
-//! [`crate::game_loop::stats`]; what lives here is the state itself and the
-//! packets that let a player change it.
-
 pub(crate) mod beauty_shop;
 pub(crate) mod bookmarks;
 pub(crate) mod certification;

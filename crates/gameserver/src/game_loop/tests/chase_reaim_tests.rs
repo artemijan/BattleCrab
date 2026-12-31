@@ -1,23 +1,5 @@
-//! Chase re-aim cadence — `CreatureFollowTaskManager`'s attack-follow task.
-//!
-//! `maybeMoveToPawn` hands a creature pawn to `startFollow(target, offset)`,
-//! which registers it with the **attack** follow task:
-//! `schedulePriorityTaskAtFixedRate(new CreatureFollowAttackTask(), 500, 500)`.
-//! That task — not the think — re-issues `moveToPawn` toward the pawn's live
-//! position whenever the follower is outside the follow range, and
-//! `moveToPawn`'s own `_moveToPawnTimeout` (1 s) holds a re-aim toward the same
-//! pawn at the same offset while the walk is still running.
-//!
-//! So Java re-aims once a second, on the 500 ms grid: the first re-aim after
-//! the click lands 1.0–1.5 s in (the click's own `follow()` is off the grid),
-//! every later one exactly 1 s apart. A walk that ended out of reach waits for
-//! the next grid point (0–500 ms) before it is re-issued; the port used to
-//! re-issue it on the very tick the walk ended. `ARRIVED_REVALIDATE` (2 s into
-//! a leg longer than 3 s) is a *think*, not a re-aim — it only reads the
-//! engage gate.
-//!
-//! Test-world geometry as in `chase_parity_tests`: melee reach 39, slack band
-//! (39, 139]. The grid is `world.tick % 5 == 0`.
+//! The follow task re-aims on a 500 ms grid (`world.tick % 5 == 0`) and
+//! `moveToPawn` throttles to 1 s, so a chase re-aims once a second.
 
 use super::chase_parity_tests::{assert_think_swings, attack_gremlin_on_tick};
 use super::*;
@@ -25,7 +7,6 @@ use data::model::components::space::{Following, Movement};
 
 const PLAYER_OID: i32 = 3001;
 
-/// `MoveToPawn` packets the player broadcast for itself.
 fn player_move_to_pawns(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
     drain(rx)
         .iter()
@@ -36,7 +17,6 @@ fn player_move_to_pawns(rx: &mut UnboundedReceiver<bytes::Bytes>) -> usize {
         .count()
 }
 
-/// Runs the world up to `last_tick` and returns every tick the player re-aimed.
 fn re_aim_ticks(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -52,9 +32,6 @@ fn re_aim_ticks(
     ticks
 }
 
-/// A click on a grid point: the walk is re-aimed at the live position exactly
-/// once a second for as long as the chase runs — not every 2 s, and not only on
-/// legs longer than 3 s.
 #[test]
 fn a_chase_re_aims_once_a_second() {
     let (mut world, mut rx, _npc_oid) = attack_gremlin_on_tick(2000, 0);
@@ -72,10 +49,8 @@ fn a_chase_re_aims_once_a_second() {
     );
 }
 
-/// A click between grid points: `addAttackFollow`'s immediate `follow()` paths
-/// on the click tick, but the throttle is only re-tested by the 500 ms task, so
-/// the first re-aim waits for the first grid point at least 1 s later (tick
-/// 15 for a click on tick 3, not 13) and the cadence is 1 s from there.
+/// After an off-grid click the first re-aim waits for the first grid point at
+/// least 1 s later (tick 15 for a click on tick 3).
 #[test]
 fn an_off_grid_click_re_aims_on_the_task_grid() {
     let (mut world, mut rx, _npc_oid) = attack_gremlin_on_tick(2000, 3);
@@ -83,8 +58,6 @@ fn an_off_grid_click_re_aims_on_the_task_grid() {
     assert_eq!(re_aim_ticks(&mut world, &mut rx, 36), vec![15, 25, 35]);
 }
 
-/// Re-aiming follows the pawn: after the target moves, the next re-aim's walk
-/// ends near its new position.
 #[test]
 fn a_re_aim_walks_toward_the_live_position() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_on_tick(2000, 0);
@@ -102,8 +75,6 @@ fn a_re_aim_walks_toward_the_live_position() {
     );
 }
 
-/// A walk that ended out of reach is not re-issued by the think: the follow task
-/// re-issues it at its next grid point.
 #[test]
 fn an_ended_walk_waits_for_the_next_follow_task_run() {
     let (mut world, mut rx, _npc_oid) = attack_gremlin_on_tick(1000, 0);
@@ -149,8 +120,6 @@ fn an_ended_walk_waits_for_the_next_follow_task_run() {
     assert_eq!(player_move_to_pawns(&mut rx), 1);
 }
 
-/// The grid gates only the follow task: a walk that ends inside the slack band
-/// engages on that same think, on or off the grid.
 #[test]
 fn an_ended_walk_inside_the_slack_engages_off_the_grid() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_on_tick(100, 0);

@@ -1,10 +1,4 @@
-//! Port of `loginserver/crypt/NewCrypt.java` (+ `BlowfishEngine.java`).
-//!
-//! The Java engine is standard Blowfish ECB except 32-bit words are packed
-//! little-endian (`bits32ToBytes` writes LSB first, buffers are LE), which is
-//! exactly `blowfish::Blowfish<byteorder::LE>`. All offsets/sizes below
-//! operate on a slice starting at the packet payload (every Java call site
-//! passes offset 0).
+//! Blowfish ECB with 32-bit words packed little-endian.
 
 use blowfish::Blowfish;
 use blowfish::cipher::KeyInit;
@@ -17,10 +11,6 @@ pub struct NewCrypt {
 }
 
 impl NewCrypt {
-    /// For the server's own keys; panics on a length Blowfish cannot take. A
-    /// key from the other side of a connection goes through
-    /// [`try_new`](Self::try_new).
-    ///
     /// # Panics
     ///
     /// When Blowfish cannot take a key of this length.
@@ -29,25 +19,20 @@ impl NewCrypt {
         Self::try_new(key).expect("invalid blowfish key length")
     }
 
-    /// `None` for a key outside Blowfish's 4 to 56 bytes.
     #[must_use]
     pub fn try_new(key: &[u8]) -> Option<Self> {
         let cipher = BlowfishLe::new_from_slice(key).ok()?;
         Some(Self { cipher })
     }
 
-    /// Encrypts `data` in place, block by block (ECB).
     pub fn crypt(&self, data: &mut [u8]) {
         self.cipher.encrypt_blocks(blocks(data));
     }
 
-    /// Decrypts `data` in place, block by block (ECB).
     pub fn decrypt(&self, data: &mut [u8]) {
         self.cipher.decrypt_blocks(blocks(data));
     }
 
-    /// `NewCrypt.verifyChecksum` — XOR of all LE i32 words except the last,
-    /// compared against the last word.
     #[must_use]
     pub fn verify_checksum(data: &[u8]) -> bool {
         let size = data.len();
@@ -57,21 +42,17 @@ impl NewCrypt {
         read_i32_le(data, size - 4) == checksum(data)
     }
 
-    /// `NewCrypt.appendChecksum` — writes the XOR checksum into the last word.
     pub fn append_checksum(data: &mut [u8]) {
         write_i32_le(data, data.len() - 4, checksum(data));
     }
 }
 
-/// `data` as the cipher's 8-byte blocks; panics on a length that is not a
-/// multiple of 8.
 fn blocks(data: &mut [u8]) -> &mut [Block<BlowfishLe>] {
     let (blocks, rest) = Block::<BlowfishLe>::slice_as_chunks_mut(data);
     assert!(rest.is_empty(), "Data length must be a multiple of 8 bytes");
     blocks
 }
 
-/// XOR of all LE i32 words of `data` except the last.
 fn checksum(data: &[u8]) -> i32 {
     (0..data.len() - 4)
         .step_by(4)

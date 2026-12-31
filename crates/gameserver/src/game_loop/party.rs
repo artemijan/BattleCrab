@@ -1,9 +1,3 @@
-//! Port of the party flows: `RequestJoinParty`/`RequestAnswerJoinParty`/
-//! `RequestWithDrawalParty`/`RequestOustPartyMember`/`RequestChangePartyLeader`
-//! + `Party`'s member management, loot-rule voting, the 12 s position
-//!   broadcast, and the `PartySmallWindowUpdate` vitals piggyback.
-//!   Out of scope (`PLAN_G10_SOCIAL.md)`: duels, block list.
-
 use crate::game_loop::helpers::send_to_player;
 use commons::number::ToNumber;
 
@@ -20,23 +14,13 @@ use network::server_packets::{self, PartyMemberView};
 
 use crate::game_loop::world::World;
 
-/// `Player.REQUEST_TIMEOUT` (15 s) in ticks — the clan and alliance invite
-/// timeout.
 pub(crate) const REQUEST_TIMEOUT_TICKS: u64 = 15 * 10;
-/// How much longer than the time shown to the invited player a party invite
-/// stays open, in ticks: their client declines when its bar runs out, and that
-/// answer must still find the invite for the inviter to hear of it.
+/// Extra ticks a party invite stays open past the time shown: the client
+/// declines when its bar runs out, and that answer must still find the invite.
 const PARTY_INVITE_GRACE_TICKS: u64 = 10;
-/// `PARTY_POSITION_BROADCAST_INTERVAL` (12 s) in ticks.
 const POSITION_BROADCAST_TICKS: u64 = 12 * 10;
-/// `PARTY_DISTRIBUTION_TYPE_REQUEST_TIMEOUT` (15 s) in ticks.
 const LOOT_CHANGE_TIMEOUT_TICKS: u64 = 15 * 10;
 
-// ---------------------------------------------------------------------------
-// Small lookups
-// ---------------------------------------------------------------------------
-
-/// `World.getPlayer(name)` — case-insensitive scan over in-game players.
 pub(crate) fn find_player_by_name(world: &World, name: &str) -> Option<(u32, i32)> {
     world.in_game_clients().find(|&(_, oid)| {
         world
@@ -46,13 +30,11 @@ pub(crate) fn find_player_by_name(world: &World, name: &str) -> Option<(u32, i32
     })
 }
 
-/// The party `object_id` is in, with its id.
 pub(crate) fn party_of(world: &World, object_id: i32) -> Option<(u32, &Party)> {
     let party_id = world.comp_opt::<PartyRef>(object_id)?.0;
     Some((party_id, world.parties.get(&party_id)?))
 }
 
-/// Where each member stands, as `PartyMemberPosition` lists them.
 pub(crate) fn member_positions(world: &World, party: &Party) -> Vec<(i32, i32, i32, i32)> {
     party
         .members
@@ -61,7 +43,6 @@ pub(crate) fn member_positions(world: &World, party: &Party) -> Vec<(i32, i32, i
         .collect()
 }
 
-/// The member fields the party-window packets carry.
 pub(crate) fn member_view(world: &World, object_id: i32) -> Option<PartyMemberView> {
     let p = world.objects.get_component::<Player>(&object_id)?;
     let v = world.objects.get_component::<Vitals>(&object_id)?;
@@ -83,9 +64,7 @@ pub(crate) fn member_view(world: &World, object_id: i32) -> Option<PartyMemberVi
     })
 }
 
-/// A member's pet and servitor as party-window rows (Java writes the pet
-/// first, then servitors; `getSummonType()`: pet 2, servitor 1). Reads the owner's `SummonRef` link rather than
-/// sweeping — which is what makes this callable from `&World`.
+/// The pet first, then servitors; summon type: pet 2, servitor 1.
 fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummonView> {
     use crate::game_loop::servitor::{pet_of, servitors_of};
     pet_of(world, owner_oid)
@@ -100,15 +79,11 @@ fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummo
             let npc = world.objects.get_component::<data::model::npc::Npc>(&oid)?;
             let v = world.objects.get_component::<Vitals>(&oid)?;
             let template = npc.template(&world.data);
-            // `getName()`: a pet's own name (empty until named), a servitor's
-            // template name (the summon effects `setName(template.getName())`).
             let name = crate::game_loop::servitor::pet::summon_display_name(
                 world,
                 oid,
                 template.map_or("", |t| t.name.as_str()),
             );
-            // `getLevel()`: a pet's own level (`PetStat`), a servitor's
-            // template level.
             let level = world
                 .objects
                 .get_component::<data::model::components::summons::PetOf>(&oid)
@@ -130,7 +105,6 @@ fn summon_views(world: &World, owner_oid: i32) -> Vec<server_packets::PartySummo
         .collect()
 }
 
-/// `Party.broadcastPacket` — every member, or all but `exclude`.
 pub(crate) fn broadcast_to_party(
     world: &World,
     party_id: u32,
@@ -164,7 +138,7 @@ pub(crate) use invite::{
 
 pub(crate) use loot::{
     distribute_item, handle_answer_party_loot_modification, handle_loot_change_timeout,
-    handle_request_party_loot_modification, spoil_looter,
+    handle_request_party_loot_modification, item_looter,
 };
 pub(crate) use membership::{
     LeaveType, add_party_member, handle_request_change_party_leader,
@@ -175,10 +149,6 @@ pub(crate) use rewards::distribute_xp_and_sp;
 pub(crate) use tactical::{
     apply_tactical_signs, handle_tactical_sign_target, handle_tactical_sign_use,
 };
-
-// ---------------------------------------------------------------------------
-// Position broadcast + vitals piggyback
-// ---------------------------------------------------------------------------
 
 pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u64) {
     let Some(party) = world.parties.get(&party_id) else {
@@ -195,11 +165,6 @@ pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u
     );
 }
 
-/// The `PartySmallWindowUpdate` piggyback: whenever a party member's vitals
-/// `StatusUpdate` goes out, the other members' windows refresh too (Java
-/// `Player.broadcastStatusUpdate`). Only the bars that left their pixel
-/// bracket (`needCpUpdate`/`needHpUpdate`/`needMpUpdate`) are sent, each with
-/// its max; nothing when none did.
 pub(crate) fn notify_party_vitals(world: &mut World, object_id: i32) {
     use server_packets::party_window_flags as f;
     let Some((need_combat, need_hp, need_mana)) = need_bar_updates(world, object_id) else {
@@ -221,22 +186,20 @@ pub(crate) fn notify_party_vitals(world: &mut World, object_id: i32) {
     if flags != 0 {
         notify_party_window(world, object_id, flags);
     }
-    // The Olympiad audience and, in a duel, the other side's panel hear of
-    // a CP or HP move only ("In duel MP updated only with CP or HP").
+    // The Olympiad audience and a duel opponent hear of CP or HP moves only,
+    // not MP.
     if need_combat || need_hp {
         crate::game_loop::olympiad::stadium::broadcast_status(world, object_id);
         crate::game_loop::combat::duel::broadcast_status_to_opposite_team(world, object_id);
     }
 }
 
-/// `needCpUpdate()`, `needHpUpdate()`, `needMpUpdate()` in Java's order, each
-/// moving its bracket. `None` for a non-player.
+/// Each check also moves its bracket. `None` for a non-player.
 fn need_bar_updates(world: &mut World, object_id: i32) -> Option<(bool, bool, bool)> {
     use data::model::components::stats::{BarCheck, BarUpdateChecks, PlayerVitals, Vitals};
     let vitals = *world.objects.get_component::<Vitals>(&object_id)?;
     let cp = *world.objects.get_component::<PlayerVitals>(&object_id)?;
     if !world.objects.has_component::<BarUpdateChecks>(&object_id) {
-        // The constructor's level-1, gearless maxima of the class template.
         let class_id = world
             .objects
             .get_component::<data::model::Player>(&object_id)?
@@ -280,14 +243,10 @@ fn need_bar_updates(world: &mut World, object_id: i32) -> Option<(bool, bool, bo
     Some((need_combat, need_hp, need_mana))
 }
 
-/// The all-flags variant, `PartySmallWindowUpdate(this, true)`: level changes
-/// (J, fixed: Java never refreshes the level there) and class changes.
 pub(crate) fn notify_party_all(world: &World, object_id: i32) {
     notify_party_window(world, object_id, server_packets::party_window_flags::ALL);
 }
 
-/// The vitality-only variant (`PlayerStat.setVitalityPoints` adds just the
-/// `VITALITY_POINTS` component type before broadcasting).
 pub(crate) fn notify_party_vitality_points(world: &World, object_id: i32) {
     notify_party_window(
         world,
@@ -296,9 +255,8 @@ pub(crate) fn notify_party_vitality_points(world: &World, object_id: i32) {
     );
 }
 
-/// `setPlayerClass`'s `_party.broadcastPacket(new PartySmallWindowUpdate(this,
-/// true))` reaches the changer too; the other members get theirs from
-/// [`notify_party_all`] on the `set_level` the class change runs.
+/// Only to the changer: the others get theirs from `notify_party_all` when the
+/// class change sets the level.
 pub(crate) fn notify_party_all_to_self(world: &World, object_id: i32) {
     if !world.objects.has_component::<PartyRef>(&object_id) {
         return;
@@ -323,14 +281,6 @@ fn notify_party_window(world: &World, object_id: i32, flags: u16) {
     broadcast_to_party(world, party_id, &pkt, Some(object_id));
 }
 
-// ---------------------------------------------------------------------------
-// Party chat (`ChatParty`)
-// ---------------------------------------------------------------------------
-
-/// Java `AbstractPlayerGroup.broadcastCreatureSay(cs, broadcaster)` on the
-/// party: the line goes to every member (speaker included) except those for
-/// whom `BlockList.isBlocked(member, broadcaster)`. Returns false when the
-/// speaker has no party.
 pub(crate) fn party_say(
     world: &World,
     speaker: i32,
@@ -352,17 +302,6 @@ pub(crate) fn party_say(
     true
 }
 
-/// The members of `object_id`'s party, or `None` when they are not in one.
-///
-/// The honest lookup. What "solo" *means* differs by caller and the three
-/// readings are not interchangeable, so the `Option` is deliberately left for
-/// the call site to answer:
-///
-/// - a party of one — reach for [`group_or_self`];
-/// - nobody at all — `.unwrap_or_default()`, e.g. quest kill credit, where a
-///   solo killer is already handled separately;
-/// - nothing happens — `else { return; }`, which is how Java's
-///   `if (party == null)` guards read.
 pub(crate) fn party_members(world: &World, object_id: i32) -> Option<Vec<i32>> {
     world
         .objects
@@ -371,36 +310,19 @@ pub(crate) fn party_members(world: &World, object_id: i32) -> Option<Vec<i32>> {
         .map(|p| p.members.clone())
 }
 
-/// [`party_members`], counting an unpartied player as their own party of one.
-///
-/// Java's reading wherever a group effect must still reach a solo caster — the
-/// trigger skills and the party-affect scope.
 pub(crate) fn group_or_self(world: &World, object_id: i32) -> Vec<i32> {
     party_members(world, object_id).unwrap_or_else(|| vec![object_id])
 }
 
-/// `(leader, members)` of `object_id`'s party, `None` when solo.
-///
-/// The shape the raid-entry gates want: they check the leader carries the
-/// portal item and then admit the whole group.
 pub(crate) fn leader_and_members(world: &World, object_id: i32) -> Option<(i32, Vec<i32>)> {
     let (_, party) = party_of(world, object_id)?;
     Some((party.leader(), party.members.clone()))
 }
 
-/// Whether `a` and `b` are in the same party (`Player.isInLooterParty` half —
-/// the party-membership test, minus the online/proximity filtering the caller
-/// doesn't need for the spoil-owner check).
 pub(crate) fn same_party(world: &World, a: i32, b: i32) -> bool {
     world.comp_shared::<PartyRef>(a, b)
 }
 
-/// `Party.getActualLooter(sweeper, itemId, spoil=true, corpse)` — who receives
-/// a Sweeper loot item. Solo (or a party rule that doesn't spread spoil) → the
-/// sweeper. `*_INCLUDING_SPOIL` rules pick a random / by-turn member in loot
-/// range of the corpse, falling back to the sweeper when none qualifies.
-/// The party members standing within `range` (2D) of a corpse — Java's
-/// `getPartyMembersInRange` check that gates both spoil and drop distribution.
 fn members_within(world: &World, members: &[i32], corpse: (i32, i32), range: f64) -> Vec<i32> {
     members
         .iter()

@@ -1,7 +1,3 @@
-//! Level-60 quests around Rune: Sweet Whispers (15), Divinity Protector
-//! (470), Waiting for the Summer (474), Into the Flame (618) and Heart in
-//! Search of Power (627).
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 
@@ -13,7 +9,6 @@ const Q627: &str = "Q00627_HeartInSearchOfPower";
 const ADVENTURER: i32 = 32327;
 const M_NECROMANCER: i32 = 31518;
 
-/// Vladimir, the necromancer, the Hierarch. F176: level 60.
 #[test]
 fn q15_sweet_whispers() {
     let (mut world, _rx) = ti_world(59);
@@ -31,8 +26,6 @@ fn q15_sweet_whispers() {
     assert!(quest_completed(&world, PLAYER, Q15));
 }
 
-/// Twenty ashes, Agripel pays, and the daily is done for the day. F176:
-/// the level band.
 #[test]
 fn q470_divinity_protector() {
     let (mut world, _rx) = ti_world(65);
@@ -58,7 +51,6 @@ fn q470_divinity_protector() {
     assert_eq!(item_count(&world, PLAYER, 19489), 0);
 }
 
-/// Thirty of each meat, then Vishotsky pays.
 #[test]
 fn q474_waiting_for_the_summer() {
     let (mut world, _rx) = ti_world(60);
@@ -81,8 +73,6 @@ fn q474_waiting_for_the_summer() {
     assert!(quest_completed(&world, PLAYER, Q474));
 }
 
-/// Fifty ores, Hilda smelts, Klein pays the floating stone. F188: the
-/// party member's own ore counts, not the killer's.
 #[test]
 fn q618_into_the_flame() {
     let (mut world, _rx) = ti_world(60);
@@ -107,7 +97,6 @@ fn q618_into_the_flame() {
     assert!(!quest_started(&world, PLAYER, Q618));
 }
 
-/// F189: no reward without the gem. 300 beads, the seal, the gem, cokes.
 #[test]
 fn q627_heart_in_search_of_power() {
     let (mut world, _rx) = ti_world(60);
@@ -145,8 +134,6 @@ const Q16: &str = "Q00016_TheComingDarkness";
 const Q17: &str = "Q00017_LightAndDarkness";
 const HIERARCH: i32 = 31517;
 
-/// The four saints' altars, then the five evil altars. F192: an altar
-/// without blood shows its own page, and the start gives the items once.
 #[test]
 fn q17_and_q16_the_altars() {
     let (mut world, mut rx) = ti_world(61);

@@ -1,8 +1,3 @@
-//! The Call Of Valakas (906) — port of
-//! `dist/game/data/scripts/quests/Q00906_TheCallOfValakas/`: The fragment of
-//! the alpha lavasaurus for Klein, who makes a call to Valakas of it, daily,
-//! from 85 with a floating stone. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Holds, MinLevel},
@@ -22,16 +17,13 @@ const SCROLL_VALAKAS_CALL: i32 = 21895;
 const VACUALITE_FLOATING_STONE: i32 = 7267;
 const MIN_LEVEL: i32 = 85;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31540-03.html"),
     (Holds(VACUALITE_FLOATING_STONE, 1), "31540-04.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[("31540-05.htm", Show), ("31540-06.html", Accept)];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "31540-02.html"),
     (ANY, Created, "31540-01.htm"),
@@ -39,7 +31,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Started, "31540-08.html"),
 ];
 
-/// What else happens as a page of the talk is shown.
 const TALK_STEPS: &[TalkSteps] = &[(
     "31540-08.html",
     &[Give(SCROLL_VALAKAS_CALL, 1), ItemSound, FinishDaily],
@@ -98,9 +89,6 @@ impl QuestScript for Q00906TheCallOfValakas {
                 continue;
             }
             ctx.retarget(player);
-            // Java checks only that a quest state exists, so a finished or
-            // already-done player takes another fragment and a cond-2 write
-            // (J, fixed: the fragment comes at cond 1, the step it is for).
             if ctx.is_cond(1) {
                 ctx.give_items(LAVASAURUS_ALPHA_FRAGMENT, 1);
                 ctx.play_sound(quest_sounds::ITEMGET);

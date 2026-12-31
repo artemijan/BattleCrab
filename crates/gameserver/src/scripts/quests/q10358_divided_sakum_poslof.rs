@@ -1,12 +1,3 @@
-//! Divided Sakum, Poslof (10358) — port of
-//! `dist/game/data/scripts/quests/Q10358_DividedSakumPoslof/`: Lef wants
-//! twenty Zombie Warriors and twenty-three Veelan Bugbear Warriors, then
-//! Poslof; Lef's Sakum Sketch goes to the Adventurers' Guildsman, who pays.
-//!
-//! F168: Java's kill handler sets cond 4 on any of the three monsters at
-//! cond 3, and counts a Poslof as a Veelan at cond 1. Here only Poslof
-//! finishes cond 3, and only the two hunts count at cond 1.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels},
@@ -21,19 +12,16 @@ use crate::scripts::quest_kinds::kills::{self, killed_var};
 
 pub const QUEST_NAME: &str = "Q10358_DividedSakumPoslof";
 
-// NPCs
 const LEF: i32 = 33510;
 const ADVENTURER_GUIDE: i32 = 31795;
 const ZOMBIE_WARRIOR: i32 = 20458;
-const VEELEAN: i32 = 20402; // Veelan Bugbear Warrior
+const VEELEAN: i32 = 20402;
 const POSLOF: i32 = 27452;
-// Items
 const SAKUM_SKETCH: i32 = 17585;
 
 const MIN_LEVEL: i32 = 33;
 const MAX_LEVEL: i32 = 40;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (
         Finished(super::q10337_sakums_impact::QUEST_NAME),
@@ -42,7 +30,6 @@ const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33510-09.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33510-02.htm", Show),
     ("31795-04.html", Show),
@@ -50,7 +37,6 @@ const BUTTONS: &[Button] = &[
     ("31795-05.html", Do(4, &[ExpSp(750_000, 180), Finish])),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (LEF, Created, "33510-01.htm"),
     (LEF, At(1), "33510-04.html"),
@@ -64,7 +50,6 @@ const TALK: &[TalkPage] = &[
     (ADVENTURER_GUIDE, Completed, "31795-06.html"),
 ];
 
-/// What else happens as a page of the talk is shown.
 const TALK_STEPS: &[TalkSteps] = &[("33510-05.html", &[SetCondQuietly(3), Give(SAKUM_SKETCH, 1)])];
 
 pub struct Q10358DividedSakumPoslof;

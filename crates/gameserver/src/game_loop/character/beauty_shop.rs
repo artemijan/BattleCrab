@@ -1,17 +1,3 @@
-//! The Beauty Shop — Java `RequestShowBeautyList`, `RequestRegistBeauty`,
-//! `RequestShowResetShopList` and `NotifyExitBeautyShop`, with
-//! `ExBeautyItemList` at enter-world. The shop opens from `LaVieEnRose`'s
-//! `ExShowBeautyMenu`. A changed look is the three player variables
-//! `visualHairId`, `visualHairColorId` and `visualFaceId`, which `UserInfo` and
-//! `CharInfo` draw over the character's own.
-//!
-//! - F153 (in `data::beauty_shop`): each race keeps its own lists. A race and
-//!   sex with none (Kamael women, Ertheia men) is refused, where Java throws.
-//! - F154: `RequestRegistBeauty` charges the colour whenever one is sent,
-//!   while the hair is free when unchanged, so a player changing only the
-//!   face pays for the colour they already wear. The port charges the colour
-//!   only when the hair or the colour changes.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{player_and_fields, send_any_to_player, send_to_player};
 use crate::game_loop::world::World;
@@ -20,10 +6,8 @@ use data::model::components::player::{
 };
 use network::server_packets;
 
-/// `Inventory.BEAUTY_TICKET_ID`.
 pub(crate) const BEAUTY_TICKET_ID: i32 = 36308;
 
-/// `getVisualHair()`, `getVisualHairColor()`, `getVisualFace()`.
 pub(crate) fn current_look(world: &World, oid: i32) -> (i32, i32, i32) {
     let Some(p) = world.objects.get_component::<data::model::Player>(&oid) else {
         return (0, 0, 0);
@@ -70,8 +54,6 @@ fn list(world: &World, oid: i32, kind: i32) -> Option<Vec<u8>> {
     })
 }
 
-/// `LaVieEnRose`'s `beauty-change`: the shop on its change page, with the
-/// face list.
 pub(crate) fn open_change(world: &World, oid: i32) {
     send_to_player(
         world,
@@ -88,8 +70,6 @@ pub(crate) fn open_change(world: &World, oid: i32) {
     );
 }
 
-/// `LaVieEnRose`'s `beauty-restore`: the shop on its restore page, with the
-/// character's own look.
 pub(crate) fn open_restore(world: &World, oid: i32) {
     send_to_player(
         world,
@@ -111,7 +91,6 @@ pub(crate) fn open_restore(world: &World, oid: i32) {
     );
 }
 
-/// Whether the look is changed at all (any of the three variables set).
 pub(crate) fn has_changed_look(world: &World, oid: i32) -> bool {
     world
         .objects
@@ -123,14 +102,12 @@ pub(crate) fn has_changed_look(world: &World, oid: i32) -> bool {
         })
 }
 
-/// `EnterWorld`: `ExBeautyItemList` when the race and sex have a list.
 pub(crate) fn send_item_list(world: &World, oid: i32) {
     if let Some(data) = beauty_data(world, oid) {
         send_to_player(world, oid, server_packets::ex_beauty_item_list(data));
     }
 }
 
-/// `RequestShowBeautyList`.
 pub(crate) fn handle_show_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((oid, kind)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
@@ -143,8 +120,6 @@ fn read_three(body: &[u8]) -> Option<(i32, i32, i32)> {
     Some((r.read_i32()?, r.read_i32()?, r.read_i32()?))
 }
 
-/// `RequestRegistBeauty`: price the requested hair, colour and face, take
-/// the adena and tickets, and wear them.
 pub(crate) fn handle_regist(world: &mut World, client_id: u32, body: &[u8]) {
     use crate::game_loop::helpers::set_player_var_int;
 
@@ -180,7 +155,7 @@ pub(crate) fn handle_regist(world: &mut World, client_id: u32, body: &[u8]) {
             }
             if color_id > 0 {
                 let color = hair.colors.get(&color_id)?;
-                // F154: the colour already worn on this hair is free.
+                // The colour already worn on this hair is not charged again.
                 if hair.id != cur_hair || color_id != cur_color {
                     adena += i64::from(color.adena);
                     tickets += i64::from(color.beauty_shop_ticket);
@@ -225,8 +200,6 @@ pub(crate) fn handle_regist(world: &mut World, client_id: u32, body: &[u8]) {
     send_to_player(world, oid, pkt);
 }
 
-/// `RequestShowResetShopList`: pay the reset prices and go back to the
-/// character's own look.
 pub(crate) fn handle_reset(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(oid) = world.player_oid(client_id) else {
         return;
@@ -278,8 +251,6 @@ pub(crate) fn handle_reset(world: &mut World, client_id: u32, body: &[u8]) {
     send_to_player(world, oid, pkt);
 }
 
-/// `NotifyExitBeautyShop`: `broadcastUserInfo(APPAREANCE)`, everyone sees
-/// the new look.
 pub(crate) fn handle_exit(world: &mut World, client_id: u32) {
     if let Some(oid) = world.player_oid(client_id) {
         crate::game_loop::character::player_info::broadcast_user_info_of(

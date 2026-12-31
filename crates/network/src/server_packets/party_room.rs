@@ -1,8 +1,3 @@
-//! Party matching room packets (G30) — `ListPartyWaiting` (0x9C),
-//! `PartyRoomInfo` (0x9D), `ExPartyRoomMember` (0xFE 0x08),
-//! `ExClosePartyRoom` (0xFE 0x09), `ExAskJoinPartyRoom` (0xFE 0x35) and
-//! `ExListPartyMatchingWaitingRoom` (0xFE 0x36).
-
 use super::opcodes;
 use commons::network::{
     Field::{self, I32, Str},
@@ -12,24 +7,20 @@ use commons::number::ToNumber;
 
 use data::model::matching_room::MatchingRoom;
 
-/// Java's page size for both matching lists (`NUM_PER_PAGE`).
 pub const ROOMS_PER_PAGE: usize = 64;
 
-/// One member row of a room, as the room packets need it.
 pub struct RoomMemberView {
     pub object_id: i32,
     pub name: String,
     pub class_id: i32,
     pub level: i32,
-    /// The member's community-board region (`MapRegionManager.getBBs`).
+    /// The member's community-board region.
     pub location: i32,
-    /// `MatchingMemberType` ordinal for this member.
     pub member_type: i32,
     /// `(instance template id, seconds left)` re-entry penalties.
     pub instance_times: Vec<(i32, i32)>,
 }
 
-/// One room row of the room-list packet.
 pub struct RoomListView {
     pub id: i32,
     pub title: String,
@@ -42,19 +33,16 @@ pub struct RoomListView {
     pub members: Vec<(i32, String)>,
 }
 
-/// One row of the looking-for-party list.
 pub struct WaitingPlayerView {
     pub name: String,
     pub class_id: i32,
     pub level: i32,
-    /// The template of the instance the player is in, `-1` for none.
+    /// -1 for none.
     pub instance_template_id: i32,
     /// `(instance template id, seconds left)` re-entry penalties.
     pub instance_times: Vec<(i32, i32)>,
 }
 
-/// The block both lists append per player: a count, then
-/// `(template id, seconds left)` pairs.
 fn write_instance_times(w: &mut PacketWriter, times: &[(i32, i32)]) {
     w.write_i32(times.len().to_i32());
     for &(template_id, seconds_left) in times {
@@ -63,8 +51,7 @@ fn write_instance_times(w: &mut PacketWriter, times: &[(i32, i32)]) {
     }
 }
 
-/// `ListPartyWaiting` (0x9C) — the room browser. `total` is the unpaged match
-/// count; `rooms` is the current page.
+/// `total` counts all matches; `rooms` is the current page only.
 #[must_use]
 pub fn list_party_waiting(
     total: usize,
@@ -94,7 +81,6 @@ pub fn list_party_waiting(
     w.into_bytes()
 }
 
-/// The settings of a room, as `PartyRoomInfo` and `ExMPCCRoomInfo` write them.
 pub(super) fn room_settings(room: &MatchingRoom, location: i32) -> [Field<'_>; 7] {
     [
         I32(room.id),
@@ -107,19 +93,12 @@ pub(super) fn room_settings(room: &MatchingRoom, location: i32) -> [Field<'_>; 7
     ]
 }
 
-/// `PartyRoomInfo` (0x9D) — the room's own settings panel. `location` is its
-/// leader's community-board region.
 #[must_use]
 pub fn party_room_info(room: &MatchingRoom, location: i32) -> Vec<u8> {
     opcodes::PARTY_ROOM_INFO.packet(&room_settings(room, location))
 }
 
-/// `ExPartyRoomMember` (0xFE 0x08) — the full member list. `recipient_type` is
-/// the `MatchingMemberType` of the player this copy is being sent to.
-///
-/// Java builds the packet from the *removed* player when a member leaves, so
-/// every recipient is told the leaver's type; the port passes the recipient's
-/// own type, which is what the field means.
+/// `recipient_type` is the member type of the player this copy goes to.
 #[must_use]
 pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> Vec<u8> {
     let mut w = opcodes::EX_PARTY_ROOM_MEMBER.writer();
@@ -137,19 +116,16 @@ pub fn ex_party_room_member(recipient_type: i32, members: &[RoomMemberView]) -> 
     w.into_bytes()
 }
 
-/// `ExClosePartyRoom` (0xFE 0x09) — close the room window. No body.
 #[must_use]
 pub fn ex_close_party_room() -> Vec<u8> {
     opcodes::EX_CLOSE_PARTY_ROOM.packet(&[])
 }
 
-/// `ExAskJoinPartyRoom` (0xFE 0x35) — the invite confirmation dialog.
 #[must_use]
 pub fn ex_ask_join_party_room(inviter_name: &str, room_title: &str) -> Vec<u8> {
     opcodes::EX_ASK_JOIN_PARTY_ROOM.packet(&[Str(inviter_name), Str(room_title)])
 }
 
-/// `ExListPartyMatchingWaitingRoom` (0xFE 0x36) — the looking-for-party list.
 #[must_use]
 pub fn ex_list_party_matching_waiting_room(total: usize, players: &[WaitingPlayerView]) -> Vec<u8> {
     let mut w = opcodes::EX_LIST_PARTY_MATCHING_WAITING_ROOM.writer();

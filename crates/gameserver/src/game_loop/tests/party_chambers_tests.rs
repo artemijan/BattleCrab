@@ -1,6 +1,3 @@
-//! Nightmare Kamaloka (258), the Chambers of Delusion (127–132) and Dark Cloud
-//! Mansion (9). F247.
-
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::quests::dispatch::notify_attack;
@@ -16,7 +13,6 @@ const MATE: i32 = 7_902;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// Two of `level` whom nothing can hurt, one party, the first its leader.
 fn pair(level: i32) -> (World, Rx, Rx) {
     let (mut world, rx) = ti_world(level);
     world.cfg.general.instance_finish_time_min = 5;
@@ -75,7 +71,6 @@ fn the_nightmare_kamaloka() {
     commons::assert_empty!(alive(&world, id, 26093));
     pass(&mut world, 11);
 
-    // Each with their escort, as the spawn line has it.
     for (boss, escort) in [
         (26093, vec![]),
         (26094, vec![26095]),
@@ -88,7 +83,6 @@ fn the_nightmare_kamaloka() {
             assert_eq!(alive(&world, id, minion).len(), 2, "{minion}");
         }
     }
-    // One who left comes back without the leader.
     instances::exit(&mut world, MATE);
     set_position(&mut world, MATE, SPOT);
     mate_asks(&mut world);
@@ -108,7 +102,6 @@ fn the_nightmare_kamaloka() {
     assert!(world.instances.get(id).unwrap().end_tick.unwrap() > world.tick + 3000);
     kill_all(&mut world, id, &[26102]);
     assert!(world.instances.get(id).unwrap().end_tick.unwrap() <= world.tick + 3000);
-    // Not again before half past six.
     pass(&mut world, 301);
     arrive(&mut world);
     assert!(world.instances.get(id).is_none());
@@ -119,8 +112,6 @@ fn the_nightmare_kamaloka() {
     assert_eq!(arrive(&mut world), 0);
 }
 
-/// Nightmare Kamaloka: a member still locked out is named to the others
-/// (`broadcastToPartyMembers(member, …)`), not to himself.
 #[test]
 fn nightmare_kamaloka_names_the_locked_member_to_the_others() {
     let (mut world, mut rx, mut mate_rx) = pair(99);
@@ -141,7 +132,6 @@ fn nightmare_kamaloka_names_the_locked_member_to_the_others() {
     ));
 }
 
-/// The chambers: guardian, template, script, Aenkinel, chest, managers.
 const CHAMBERS: [(i32, i32, &str, i32, i32, [i32; 2]); 6] = [
     (
         32658,
@@ -193,7 +183,6 @@ const CHAMBERS: [(i32, i32, &str, i32, i32, [i32; 2]); 6] = [
     ),
 ];
 
-/// The room's number, from 1, with both players standing in it.
 fn room(world: &World, id: i32) -> usize {
     let inst = world.instances.get(id).unwrap();
     let room = inst.vars["currentRoom"].to_usize();
@@ -228,7 +217,6 @@ fn every_chamber_of_delusion_answers_its_buttons() {
         assert_eq!(item_count(&world, PLAYER, 15311), 1);
         assert_eq!(item_count(&world, MATE, 15311), 0);
 
-        // Another room, once.
         let manager = alive(&world, id, first)[0];
         step_to(&mut world, PLAYER, manager);
         event(&mut world, manager, script, "next_room");
@@ -243,12 +231,10 @@ fn every_chamber_of_delusion_answers_its_buttons() {
         arrive(&mut world);
         room(&world, id);
 
-        // Aenkinel's chests, four however often he dies.
         let dead = alive(&world, id, aenkinel)[0];
         slay(&mut world, PLAYER, dead);
         assert_eq!(alive(&world, id, chest).len(), 4, "{script}");
 
-        // The way out is the leader's.
         step_to(&mut world, MATE, manager);
         let body = bypass_body(&format!("npc_{manager}_Script {script} go_out"));
         handle_request_bypass_to_server(&mut world, 2, &body);
@@ -273,7 +259,6 @@ fn a_small_chamber_by_the_clock() {
     arrive(&mut world);
     assert_ne!(room(&world, id), first);
 
-    // Aenkinel dead, out in a minute; and he comes back.
     let boss = alive(&world, id, 25690)[0];
     let before = room(&world, id);
     slay(&mut world, PLAYER, boss);
@@ -288,7 +273,6 @@ fn a_small_chamber_by_the_clock() {
     slay(&mut world, PLAYER, boss);
     assert_eq!(alive(&world, id, 18838).len(), 4, "F247: not eight");
 
-    // Out of the party, out of the chamber, both.
     world.objects.remove_component::<PartyRef>(&MATE);
     pass(&mut world, 61);
     assert_eq!(arrive(&mut world), 0);
@@ -321,11 +305,10 @@ fn a_big_chamber_ends_with_aenkinel() {
 }
 
 /// One blow under a tenth of a chest's HP settles all four: a roll under 25 of
-/// a hundred drops the gems, any other blows them up. They all go with it.
+/// 100 drops the gems, any other blows them up.
 #[test]
 fn the_chests_of_delusion() {
     const CHEST: i32 = 18838;
-    // The gems have their own chances: the lucky one gets every roll.
     for (rolls, gems) in [
         (vec![0; 40], vec![4042, 4043, 4044, 9628]),
         (vec![25], vec![]),
@@ -385,7 +368,6 @@ fn the_dark_cloud_mansion() {
         open_chat(world, npc);
     };
 
-    // The start, the hall, the healers, the hall again.
     for (next, door) in [(1, 24_230_001), (2, 24_230_002)] {
         assert!(!door_open(&world, id, door));
         kill_all(&mut world, id, &SUBORDINATES);
@@ -405,7 +387,6 @@ fn the_dark_cloud_mansion() {
     kill_all(&mut world, id, &SUBORDINATES);
     assert_eq!(status(&world), 4);
 
-    // Six stones in their order; a wrong one sends for a golem.
     let golems = |world: &World| [18369, 18370].map(|n| alive(world, id, n).len());
     for turn in 0..6 {
         let stones = alive(&world, id, 32324);
@@ -437,7 +418,6 @@ fn the_dark_cloud_mansion() {
     kill_all(&mut world, id, &SUBORDINATES);
     assert_eq!(status(&world), 7);
 
-    // Thirty-five columns, fourteen that nothing can break.
     let columns = alive(&world, id, 22402);
     assert_eq!(columns.len(), 35);
     let solid: Vec<i32> = columns
@@ -463,7 +443,6 @@ fn the_dark_cloud_mansion() {
     assert_eq!(status(&world), 9);
     assert!(door_open(&world, id, 24_230_006));
 
-    // The seven: a miss brings them all anew, and no more than seven.
     for _ in 0..2 {
         let all = samples(&world, id);
         assert_eq!(all.len(), 7, "F247");
@@ -510,8 +489,6 @@ fn the_dark_cloud_mansion() {
     assert_eq!(instance_of(&world, MATE), id);
 }
 
-/// `Spawn.initializeNpc`: only a monster comes with its escort, and not one
-/// that calls them in.
 #[test]
 fn who_comes_with_an_escort() {
     let (mut world, _rx) = ti_world(85);

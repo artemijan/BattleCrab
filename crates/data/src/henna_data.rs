@@ -1,11 +1,3 @@
-//! Port of `data/xml/HennaData` + `model/item/Henna` (G16): the dye symbols from
-//! `dist/game/data/stats/hennaList.xml`. The runtime flow (draw/remove windows,
-//! stat application) lives in `game_loop/character/henna.rs`.
-//!
-//! Read: the eight base-stat bonuses (STR/CON/DEX/INT/MEN/WIT/LUC/CHA), the
-//! `<duration time>` in minutes, `isPremium` (the dyes the 4th slot takes) and
-//! the `<skill>`s a worn dye grants.
-
 use crate::xml::XmlTable;
 use rustc_hash::FxHashMap;
 
@@ -15,44 +7,31 @@ use crate::model::stats::BaseStatValues;
 use crate::xml;
 use crate::xml::{attr_i32, attr_str};
 
-/// Port of `model/item/Henna` — one dye symbol.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Henna {
     pub dye_id: i32,
     pub dye_item_id: i32,
-    /// What it adds to each base stat (may be negative).
     pub stats: HennaStats,
-    /// Dyes + adena consumed to draw the symbol.
     pub wear_count: i64,
     pub wear_fee: i64,
-    /// Dyes returned + adena consumed to remove the symbol.
     pub cancel_count: i64,
     pub cancel_fee: i64,
-    /// Class ids allowed to wear this dye (`<classId>` entries).
     pub wear_classes: Vec<i32>,
-    /// `<duration time>` in minutes; -1 (Java's default) for a permanent dye.
+    /// Minutes; -1 for a permanent dye.
     pub duration: i32,
-    /// `isPremium` — drawn only into the premium (4th) slot unless
-    /// `EnableAnyHennaAtPremiumSlot`.
     #[serde(default)]
     pub is_premium: bool,
-    /// `<skill id level>`s granted while worn (`addSkill(skill, false)`).
-    /// Java files `SkillData.getSkill`, which is `null` for an unknown skill
-    /// and then ignored by `addSkill`; here such a pair is still listed and
-    /// `game_loop::character::henna` skips it.
     #[serde(default)]
     pub skills: Vec<(i32, i32)>,
 }
 
 impl Henna {
-    /// `Henna.isAllowedClass(classId)`.
     #[must_use]
     pub fn is_allowed_class(&self, class_id: i32) -> bool {
         self.wear_classes.contains(&class_id)
     }
 }
 
-/// The base-stat bonus of one dye, or summed over a player's worn dyes.
 pub type HennaStats = BaseStatValues<i32>;
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
@@ -90,7 +69,6 @@ impl XmlTable for HennaData {
                                 cancel_fee: 0,
                                 wear_classes: Vec::new(),
                                 duration: -1,
-                                // `set.getBoolean("isPremium", false)`.
                                 is_premium: attr("isPremium")
                                     .is_some_and(|v| v.eq_ignore_ascii_case("true")),
                                 skills: Vec::new(),
@@ -139,7 +117,6 @@ impl XmlTable for HennaData {
                         _ => {}
                     }
                 }
-                // `<classId>N</classId>`: the text child is the allowed class id.
                 Event::Text(t) => {
                     if let Some(h) = cur.as_mut()
                         && let s = t.into_inner()
@@ -180,14 +157,11 @@ impl HennaData {
         self.hennas.insert(henna.dye_id, henna);
     }
 
-    /// `HennaData.getHenna(id)`.
     #[must_use]
     pub fn get(&self, dye_id: i32) -> Option<&Henna> {
         self.hennas.get(&dye_id)
     }
 
-    /// `HennaData.getHennaList(classId)` — the dyes a class may draw, dye-id
-    /// order (stable so the equip/remove windows list them consistently).
     #[must_use]
     pub fn list_for_class(&self, class_id: i32) -> Vec<&Henna> {
         let mut list: Vec<&Henna> = self
@@ -199,8 +173,6 @@ impl HennaData {
         list
     }
 
-    /// Sum the eight base-stat bonuses of the worn dyes (Java `_hennaBaseStats`,
-    /// rebuilt by `recalcHennaStats`). Unknown dye ids contribute nothing.
     #[must_use]
     pub fn stat_sums(&self, slots: &[Option<i32>]) -> HennaStats {
         let mut s = HennaStats::default();

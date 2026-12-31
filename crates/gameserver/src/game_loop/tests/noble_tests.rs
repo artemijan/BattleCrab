@@ -1,13 +1,8 @@
-//! Nobless (G17 slice 1) — `//setnoble`, the noble skill tree, and the
-//! noblesse-gated content it unlocks.
-
 use super::*;
 
 const PLAYER: i32 = 2001;
 const CID: u32 = 1;
 
-/// Register a two-skill noble tree so the grant/remove is observable without
-/// depending on the datapack.
 fn noble_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     world
@@ -17,8 +12,6 @@ fn noble_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-// ---------------------------------------------------------------------------
-
 #[test]
 fn setnoble_grants_the_noble_skill_tree_and_takes_it_back() {
     let (mut world, _db, _l) = noble_world();
@@ -26,7 +19,6 @@ fn setnoble_grants_the_noble_skill_tree_and_takes_it_back() {
     for noble in [true, false] {
         crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, noble);
         assert_eq!(player(&world, PLAYER).is_noble, noble);
-        // Noblesse Blessing and Build Advanced Headquarters.
         for skill in [1323, 326] {
             assert_eq!(knows(&world, skill, PLAYER), noble, "{skill}");
         }
@@ -35,13 +27,13 @@ fn setnoble_grants_the_noble_skill_tree_and_takes_it_back() {
 
 #[test]
 fn nobless_survives_a_class_that_is_not_the_base_class() {
-    // Unlike hero status, Java does NOT gate `setNoble` on being on the base
-    // class — nobless belongs to the character, so a subclass keeps it.
+    // Nobless, unlike hero status, is not limited to the base class: a subclass
+    // keeps it.
     let (mut world, _db, _l) = noble_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     {
         let p = world.player_mut(PLAYER);
-        p.class_id = 10; // away from base_class_id
+        p.class_id = 10;
     }
 
     crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, true);
@@ -55,8 +47,6 @@ fn nobless_survives_a_class_that_is_not_the_base_class() {
 
 #[test]
 fn nobless_is_written_to_the_save() {
-    // Without this the flag is lost on restart — `characters.nobless` is read
-    // at load but was never part of the UPDATE.
     let (mut world, mut db, _l) = noble_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     crate::game_loop::admin::hero::set_noble(&mut world, PLAYER, true);

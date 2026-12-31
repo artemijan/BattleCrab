@@ -1,6 +1,3 @@
-//! Temple Champion (137, 138) and Shadow Fox (139–141): Sylvain's two
-//! quests in Giran, then Mia, Kluck and Natools.
-
 use super::*;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, ti_world};
@@ -17,7 +14,6 @@ const KLUCK: i32 = 30895;
 const XENOVIA: i32 = 30912;
 const NATOOLS: i32 = 30894;
 
-/// Kills `npc_id` until the player holds `count` of `item_id`.
 fn hunt(world: &mut World, npc_id: i32, item_id: i32, count: i64) {
     for _ in 0..500 {
         if item_count(world, PLAYER, item_id) >= count {
@@ -28,9 +24,6 @@ fn hunt(world: &mut World, npc_id: i32, item_id: i32, count: i64) {
     panic!("500 kills of {npc_id} did not give {count} of {item_id}");
 }
 
-/// 137 waits for 134 and 135; thirty fragments, then the two badges pay.
-/// Round 5: Sylvain's talk buttons set the step only at cond 1, and his pay
-/// waits for the fragments to be handed in.
 #[test]
 fn q137_temple_champion_part1() {
     let (mut world, _rx) = ti_world(35);
@@ -75,8 +68,6 @@ fn q137_temple_champion_part1() {
     assert_eq!(item_count(&world, PLAYER, 10334), 0);
 }
 
-/// Round 5: once the message is taken, the angel has no more to say about
-/// the quest (Java's no-quest page).
 #[test]
 fn q143_angel_is_silent_after_the_message() {
     const Q143: &str = "Q00143_FallenAngelRequestOfDusk";
@@ -93,7 +84,6 @@ fn q143_angel_is_silent_after_the_message() {
     assert!(!page.contains("The angel looks lost"), "{page}");
 }
 
-/// 138 round Pupina, Angus and Sla. F170: Sylvain pays only at cond 7.
 #[test]
 fn q138_temple_champion_part2() {
     let (mut world, _rx) = ti_world(36);
@@ -126,8 +116,6 @@ fn q138_temple_champion_part2() {
     assert!(quest_completed(&world, PLAYER, Q138));
 }
 
-/// Mia's chest. F169: a party kill's drop goes to the member on the quest,
-/// not the killer. F170: the reward waits for an opened chest.
 #[test]
 fn q139_shadow_fox_part1() {
     const MEMBER: i32 = 7402;
@@ -143,7 +131,6 @@ fn q139_shadow_fox_part1() {
             .or_default()
             .state = model::quest::state::COMPLETED;
     }
-    // The member takes the quest through to the hunt.
     let mia = npc_here(&mut world, MIA);
     let bypass = |world: &mut World, ev: &str| {
         handle_request_bypass_to_server(
@@ -160,7 +147,6 @@ fn q139_shadow_fox_part1() {
     bypass(&mut world, "30896-04.htm");
     bypass(&mut world, "30896-19.html");
     assert!(!quest_completed(&world, MEMBER, Q139), "F170");
-    // Round 22: -13 takes only its own step, after -11's talk.
     bypass(&mut world, "30896-11.html");
     bypass(&mut world, "30896-13.html");
     assert_eq!(quest_cond(&world, MEMBER, Q139), Some(2));
@@ -177,7 +163,6 @@ fn q139_shadow_fox_part1() {
         "F169"
     );
 
-    // Open the chest until it works (3 in 20 it breaks and eats one set).
     for _ in 0..50 {
         if quest_cond(&world, MEMBER, Q139) == Some(2)
             && world
@@ -196,7 +181,6 @@ fn q139_shadow_fox_part1() {
     assert!(quest_completed(&world, MEMBER, Q139));
 }
 
-/// Kluck and Xenovia: crystals become oxyde until the cryptogram comes out.
 #[test]
 fn q140_shadow_fox_part2() {
     let (mut world, _rx) = ti_world(37);
@@ -234,7 +218,6 @@ fn q140_shadow_fox_part2() {
     assert!(quest_completed(&world, PLAYER, Q140));
 }
 
-/// Natools's thirty reports. F170: the report button can't skip the hunt.
 #[test]
 fn q141_shadow_fox_part3() {
     let (mut world, _rx) = ti_world(37);
@@ -260,8 +243,6 @@ fn q141_shadow_fox_part3() {
 const Q134: &str = "Q00134_TempleMissionary";
 const Q135: &str = "Q00135_TempleExecutor";
 
-/// Glyvka and Rouke: fragments make tools, a tool draws out a traitor,
-/// three reports earn the badge. F170: no badge before Rouke's report.
 #[test]
 fn q134_temple_missionary() {
     let (mut world, _rx) = ti_world(35);
@@ -285,7 +266,6 @@ fn q134_temple_missionary() {
             give_item(&mut world, PLAYER, 990_501, 10336, 1);
         }
         kill(&mut world, 20234);
-        // The traitor a tool drew out.
         if let Some(&traitor) = world.npcs_by_id.get(&27339).and_then(|v| v.last()) {
             game_loop::npc::death::npc_do_die(&mut world, traitor, PLAYER);
         }
@@ -299,8 +279,6 @@ fn q134_temple_missionary() {
     assert_eq!(item_count(&world, PLAYER, 10339), 1, "the badge");
 }
 
-/// Shegfield, Alex, then cargo for Sonin, crystals for Pano and maps for
-/// Alex; Shegfield's badge.
 #[test]
 fn q135_temple_executor() {
     let (mut world, _rx) = ti_world(35);

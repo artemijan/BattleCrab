@@ -1,8 +1,3 @@
-//! Helping Others (10821) — port of
-//! `dist/game/data/scripts/quests/Q10821_HelpingOthers/`: 45,000 mentee's
-//! marks for Sir Kristof Rodemai's certificate, once, from 99 while Lionel's
-//! second test is on. F176 on the start button.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
@@ -26,13 +21,11 @@ const MIN_LEVEL: i32 = 99;
 const MAIN: &str = "Q10817_ExaltedOneWhoOvercomesTheLimit";
 const MARKS: i64 = 45_000;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30868-02.html"),
     (Begun(MAIN), "30868-03.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30868-01.htm"),
     (ANY, Holding(MENTEE_MARK, MARKS), "30868-08.html"),
@@ -40,14 +33,12 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// The other three masters' certificates.
 const OTHERS: [i32; 3] = [
     DAICHIR_SERTIFICATE,
     ISHUMA_CERTIFICATE,
     OLYMPIAD_MANAGER_CERTIFICATE,
 ];
 
-/// The steps of the hand-in; the fourth certificate gets another page.
 const HAND_IN: &[Step] = &[
     NeedLevel(MIN_LEVEL),
     Take(MENTEE_MARK, MARKS),
@@ -57,7 +48,6 @@ const HAND_IN: &[Step] = &[
     ShowIf(|ctx| ctx.holds_all(&OTHERS), "30868-10.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30868-04.htm", Show),
     ("30868-05.htm", Show),

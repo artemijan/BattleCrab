@@ -1,12 +1,7 @@
-//! Two boss timers that must not outlive their cause: an old wave chain of
-//! Antharas, and the gatekeeper of a dead Venom.
-
 use super::*;
 
 use crate::game_loop::npc::bosses::antharas;
 
-/// A beat from an earlier wave chain does nothing once a new chain is armed;
-/// the new chain's own beat calls its pair.
 #[test]
 fn a_stale_antharas_wave_beat_spawns_nothing() {
     let (mut world, ..) = admin_world();
@@ -26,7 +21,6 @@ fn a_stale_antharas_wave_beat_spawns_nothing() {
     advance_ticks(&mut world, 100);
     antharas::begin_waves(&mut world, boss);
 
-    // Five minutes from the first chain's start, and from the second's.
     advance_ticks(&mut world, 2900);
     assert!(
         world.npcs_with_id(antharas::BEHEMOTH).is_empty(),
@@ -36,8 +30,6 @@ fn a_stale_antharas_wave_beat_spawns_nothing() {
     assert_eq!(world.npcs_with_id(antharas::BEHEMOTH).len(), 1);
 }
 
-/// The gatekeeper spawned at boot, before the global variables arrived: with
-/// Venom dead, `start` takes him away as his `onSpawn` would have.
 #[test]
 fn venom_start_removes_the_gatekeeper_when_venom_is_dead() {
     const GATEKEEPER: i32 = 35506;

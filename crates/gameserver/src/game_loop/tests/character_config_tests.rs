@@ -1,16 +1,6 @@
-//! `Player.ini`'s caps and clamps (row 14).
-//!
-//! Ten keys that were hardcoded to this dist's value — several inside a
-//! comment quoting the key, which is exactly the shape the audit's "Effect in
-//! game" column describes: an operator edits the ini and nothing happens.
-//!
-//! Every test here moves the config *away* from the shipped value, because a
-//! test at the shipped value cannot tell a wired key from a constant.
-
 use super::*;
 use data::config::character::CharacterConfig;
 
-/// What Java does to a value between the ini and the field, on made-up inis.
 #[test]
 fn the_keys_java_reshapes_are_reshaped_on_the_read() {
     use data::model::punishment::IllegalActionPunishment;
@@ -44,7 +34,6 @@ fn the_keys_java_reshapes_are_reshaped_on_the_read() {
     assert_eq!(c.maximum_player_level, 51, "`PLAYER_MAXIMUM_LEVEL++`");
     assert_eq!(c.alt_clan_members_time_for_bonus_ms, 45 * 60 * 1000);
     assert_eq!(c.player_movement_block_time_ms, 3000);
-    // J, fixed: 30 days in milliseconds do not fit Java's `int` (F105).
     assert_eq!(c.mentor_penalty_for_mentee_complete, 30 * 86_400_000);
     assert_eq!(c.max_subclass, 3, "at most three");
     assert_eq!(c.alt_party_max_members, 2, "at least two");
@@ -55,7 +44,7 @@ fn the_keys_java_reshapes_are_reshaped_on_the_read() {
     assert_eq!(c.auto_loot_item_ids.len(), 2);
     assert!(c.auto_loot_item_ids.contains(&57) && c.auto_loot_item_ids.contains(&5575));
     assert_eq!(c.enchant_black_list, [10, 20, 30], "`Arrays.sort`");
-    // `Boolean.parseBoolean` does not trim: a trailing space reads as false.
+    // The boolean value is not trimmed: a trailing space reads as false.
     assert!(!c.fake_death_untarget);
     assert!(c.fake_death_damage_stand);
     assert_eq!(
@@ -64,14 +53,12 @@ fn the_keys_java_reshapes_are_reshaped_on_the_read() {
     );
     assert_eq!(c.over_enchant_punishment, IllegalActionPunishment::Kick);
     assert!(c.skill_duration_list.is_empty(), "the flag is off");
-    // One minute at least, from `General.ini`; the other file is `PVP.ini`.
+    // The store interval is at least one minute.
     assert_eq!(c.character_data_store_interval_ticks, 600);
     assert!(c.vampiric_attack_affects_pvp);
 }
 
-/// Java: `getLong("MaxSp", …) >= 0 ? value : Long.MAX_VALUE`. A negative value
-/// is "unlimited", not "no SP" — reading it literally would freeze every
-/// character's SP at zero.
+/// A negative `MaxSp` means unlimited, not zero.
 #[test]
 fn a_negative_max_sp_means_unlimited_not_zero() {
     let default = CharacterConfig::default();
@@ -88,14 +75,9 @@ fn a_negative_max_sp_means_unlimited_not_zero() {
     }
 }
 
-/// `Formulas.calcEffectLandRate`'s `constrain(rate, minChance, maxChance)`.
-/// The 10/90 pair is what stops any debuff on this dist being a certainty or
-/// an impossibility.
 #[test]
 fn the_debuff_land_rate_clamp_follows_the_config_keys() {
     use data::model::formulas::land_rate::{LandRateBounds, calc_effect_land_rate};
-    // A wildly favourable matchup clamps down to the ceiling, a hopeless one
-    // up to the floor.
     let rate = |b: LandRateBounds, target_level: i32| {
         calc_effect_land_rate(35, 80, 30, target_level, 1.0, 1.0, 1.0, 0.0, 1.0, b)
     };
@@ -110,7 +92,6 @@ fn the_debuff_land_rate_clamp_follows_the_config_keys() {
     assert_eq!(rate(widened, 5), 100.0, "a raised ceiling is honoured");
     assert_eq!(rate(widened, 80), 0.0, "a lowered floor is honoured");
 
-    // And the config feeds it.
     let mut cfg = CharacterConfig::default();
     cfg.min_abnormal_state_success_rate = 25.0;
     cfg.max_abnormal_state_success_rate = 75.0;
@@ -119,7 +100,6 @@ fn the_debuff_land_rate_clamp_follows_the_config_keys() {
     assert_eq!(rate(from_cfg, 5), 75.0);
 }
 
-/// `MaxHpFinalizer`'s `HP_LIMIT` arm: the finalized total is capped at `MaxHP`.
 #[test]
 fn player_max_hp_is_capped_by_the_config_key() {
     const DRAGON_WEAPON: i32 = 36500;
@@ -131,7 +111,6 @@ fn player_max_hp_is_capped_by_the_config_key() {
         .clone();
     let mods = model::components::stats::StatModifiers::default();
 
-    // Uncapped: raise the ceiling far above anything a level-80 can reach.
     data.combat_caps.max_hp = 10_000_000.0;
     let uncapped = model::max_vitals::calc_max_hp(
         &data,
@@ -143,7 +122,6 @@ fn player_max_hp_is_capped_by_the_config_key() {
     );
     assert!(uncapped > 0.0);
 
-    // Now drop the ceiling under it and the total lands exactly on the cap.
     data.combat_caps.max_hp = uncapped / 2.0;
     let capped = model::max_vitals::calc_max_hp(
         &data,
@@ -159,7 +137,6 @@ fn player_max_hp_is_capped_by_the_config_key() {
         "MaxHP is the ceiling MaxHpFinalizer clamps to"
     );
 
-    // An equipped dragon weapon lifts the ceiling (`shouldLiftLimit`).
     assert!(data.item_data.get(DRAGON_WEAPON).unwrap().is_dragon_weapon);
     let mut inventory = model::inventory::Inventory::default();
     inventory.add_item(&data.item_data, 0x5000_0001, DRAGON_WEAPON, 1);
@@ -179,8 +156,6 @@ fn player_max_hp_is_capped_by_the_config_key() {
     assert!(lifted > capped, "{lifted} is past the cap of {capped}");
 }
 
-/// `SummonStat`'s ceiling is its own key, not the player's: with the player's
-/// cap under the summon's, a summon passes the first and stops at the second.
 #[test]
 fn the_summon_speed_cap_is_separate_from_the_players() {
     use super::servitor_tests::{PANTHER, servitor_world};
@@ -203,13 +178,9 @@ fn the_summon_speed_cap_is_separate_from_the_players() {
     assert_eq!(run_speed(1000.0), 130.0, "MaxRunSpeedSummon holds it");
 }
 
-// ---------------------------------------------------------------------------
-// Cluster 2 — the karma gates and the arrival/teleport protection window
-// ---------------------------------------------------------------------------
-
-/// Java's boolean `teleToLocation(…, true)` passes `MAX_OFFSET_ON_TELEPORT`
-/// whatever `OffsetOnTeleportEnabled` says; the flag only adds the scatter
-/// block to an offset-0 call (round 23).
+/// A teleport with offset uses `MaxOffsetOnTeleport` whatever
+/// `OffsetOnTeleportEnabled` says; the flag only adds scatter to offset-0
+/// calls.
 #[test]
 fn the_teleport_offset_is_the_radius_whatever_the_flag() {
     let mut c = CharacterConfig::default();
@@ -220,10 +191,8 @@ fn the_teleport_offset_is_the_radius_whatever_the_flag() {
     assert_eq!(c.teleport_offset(), 0, "a negative radius is not a radius");
 }
 
-/// Entering the world arms the window; the first deliberate action ends it, or
-/// its own clock (`PlayerSpawnProtection` seconds; 0 never arms it, Java's
-/// `> 0` guard). While it holds, an aggressive monster does not notice the
-/// player at all (`Attackable.getHating`'s `isSpawnProtected` arm).
+/// 0 seconds never arms spawn protection; while it holds, aggressive monsters
+/// do not notice the player.
 #[test]
 fn spawn_protection_hides_a_new_arrival_until_they_act() {
     use crate::game_loop::combat::spawn_protection;
@@ -258,9 +227,6 @@ fn spawn_protection_hides_a_new_arrival_until_they_act() {
     check(&world, false, "the window has run out");
 }
 
-/// `PlayerTeleportProtection`: a finished teleport makes the player
-/// invulnerable (`Player.isInvul` → `isHpBlocked`), until the first
-/// deliberate action. Shipped at 0, where a teleport arms nothing.
 #[test]
 fn teleport_protection_is_invulnerability_until_the_first_action() {
     use crate::game_loop::combat::{damage_message, death as restart, spawn_protection};
@@ -286,18 +252,11 @@ fn teleport_protection_is_invulnerability_until_the_first_action() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Cluster 3 — what may be enchanted, and what may be augmented
-// ---------------------------------------------------------------------------
-
-/// The blacklist is a veto *on top of* the template flag, not a substitute for
-/// it (`binarySearch(...) < 0 && _enchantable`): the same sword, scroll and
-/// roll are refused with the sword listed, and work with it off the list.
 #[test]
 fn an_enchant_request_for_a_blacklisted_item_is_refused() {
     use data::model::components::commerce::EnchantRequest;
-    const SCROLL: i32 = 955; // Enchant Weapon (D-grade)
-    const SWORD: i32 = 69; // Bastard Sword, a D weapon
+    const SCROLL: i32 = 955;
+    const SWORD: i32 = 69;
     const SCROLL_OID: i32 = 9_000_001;
     const SWORD_OID: i32 = 9_000_002;
 
@@ -308,8 +267,7 @@ fn an_enchant_request_for_a_blacklisted_item_is_refused() {
     give_item(&mut world, 3001, SCROLL_OID, SCROLL, 1);
     give_item(&mut world, 3001, SWORD_OID, SWORD, 1);
 
-    // The window with both items in, old enough for the auto-enchant guard,
-    // and the button.
+    // The window must be old enough for the auto-enchant guard.
     let press_enchant = |world: &mut World| {
         let stamped_tick = Some(world.tick);
         world.objects.add_components(
@@ -326,7 +284,7 @@ fn an_enchant_request_for_a_blacklisted_item_is_refused() {
         let mut w = PacketWriter::new();
         w.write_u8(cop::REQUEST_ENCHANT_ITEM);
         w.write_i32(SWORD_OID);
-        w.write_i32(0); // no support item
+        w.write_i32(0);
         on_packet(world, 1, &w.into_bytes());
     };
 
@@ -342,15 +300,14 @@ fn an_enchant_request_for_a_blacklisted_item_is_refused() {
     assert!(!world.objects.has_component::<EnchantRequest>(&3001));
 
     world.cfg.character.enchant_black_list = vec![SWORD + 1];
-    world.force_roll(0); // success
+    world.force_roll(0);
     press_enchant(&mut world);
     assert_eq!(enchant_level(&world, 3001, SWORD_OID), Some(1));
     assert_eq!(count_of_item(&world, 3001, SCROLL), 0);
 }
 
-/// Java infers the three ceilings from enchant-group names: the highest range
-/// that can succeed, + 1. With no accessory group Salvation's post-pass gives
-/// accessories the armour ceiling.
+/// Each enchant ceiling is the highest range that can succeed, plus 1; with no
+/// accessory group accessories take the armor ceiling.
 #[test]
 fn the_enchant_ceilings_derive_as_salvation_does() {
     use data::item_data::{TYPE2_ACCESSORY, TYPE2_SHIELD_ARMOR, TYPE2_WEAPON};
@@ -381,14 +338,6 @@ fn the_enchant_ceilings_derive_as_salvation_does() {
     assert_eq!(ceilings(&format!("{gear}{rings}")), [21, 13, 8]);
 }
 
-// ---------------------------------------------------------------------------
-// Cluster 4 — clan and alliance timers
-// ---------------------------------------------------------------------------
-
-/// Each clan and alliance delay reads its own day key. They were constants,
-/// and the four alliance penalties one shared constant: all of them ship as
-/// one day, so every key gets a value of its own here. The alliance ones are
-/// told apart by the `ally_penalty_type` Java stamps alongside.
 #[test]
 fn each_clan_delay_reads_its_own_day_key() {
     use crate::game_loop::clans::alliance::ally_penalty_ms;
@@ -447,23 +396,17 @@ fn each_clan_delay_reads_its_own_day_key() {
     }
 }
 
-/// The over-enchant sweep destroys the offending **instance**, not every item
-/// sharing its id. A first cut of this used `destroy_item_by_id`, which would
-/// have taken the player's plain duplicate along with the `+99` one — Java
-/// passes the `Item` for exactly this reason.
+/// The sweep destroys the offending instance, not every item of that id: a
+/// plain duplicate must survive.
 #[test]
 fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     use data::model::inventory::Inventory;
-    const SWORD: i32 = 2; // Long Sword
+    const SWORD: i32 = 2;
 
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     world.data.item_data = dist::items_owned();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    // A real equipable weapon (type2 = WEAPON). `combat_test_world` carries no
-    // enchant groups, so set the ceiling directly — the *derivation* from
-    // `EnchantItemGroups.xml` is pinned by
-    // `the_enchant_ceilings_derive_as_salvation_does`.
     let ceiling = 29;
     world.data.enchant.max_weapon_enchant = ceiling;
 
@@ -475,7 +418,6 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
         inv.add_item(&data.item_data, 9_000_001, SWORD, 1);
         inv.add_item(&data.item_data, 9_000_002, SWORD, 1);
     }
-    // Push exactly one of the two past the ceiling.
     world
         .objects
         .get_component_mut::<Inventory>(&3001)
@@ -495,8 +437,6 @@ fn the_over_enchant_sweep_destroys_only_the_offending_instance() {
     );
 }
 
-/// A player of `access_level` (3001, client 1) with two Long Swords under a
-/// weapon ceiling of 30: `9_000_001` is +31, `9_000_002` is +30.
 fn over_enchanted_owner(access_level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     const SWORD: i32 = 2;
     let (mut world, ..) = admin_world();
@@ -512,8 +452,6 @@ fn over_enchanted_owner(access_level: i32) -> (World, UnboundedReceiver<bytes::B
     (world, rx)
 }
 
-/// Salvation `UseItem`: clicking an over-enchanted item destroys it and warns
-/// (two chat lines and a banner). An item at the ceiling is left alone.
 #[test]
 fn using_an_over_enchanted_item_destroys_it_and_warns() {
     use data::model::punishment::IllegalActionPunishment;
@@ -535,13 +473,11 @@ fn using_an_over_enchanted_item_destroys_it_and_warns() {
             .any(|p| is_ex(p, server_packets::opcodes::EX_SHOW_SCREEN_MESSAGE))
     );
 
-    // At the ceiling the item is left alone.
     on_packet(&mut world, 1, &use_item_packet(9_000_002));
     let inv = world.bag(3001);
     assert!(inv.by_object_id(9_000_002).is_some(), "+30 is not past 30");
 }
 
-/// `!player.isGM()`: a GM uses an over-enchanted item like any other.
 #[test]
 fn a_gm_may_use_an_over_enchanted_item() {
     use crate::game_loop::scheduler::ScheduledTask;
@@ -566,8 +502,6 @@ fn a_gm_may_use_an_over_enchanted_item() {
     );
 }
 
-/// `OverEnchantPunishment` is the punishment, not `DefaultPunish`; at `NONE`
-/// the item still goes, with no warning.
 #[test]
 fn an_over_enchanted_item_brings_the_configured_punishment() {
     use data::model::punishment::IllegalActionPunishment;
@@ -601,17 +535,9 @@ fn an_over_enchanted_item_brings_the_configured_punishment() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Cluster 5 — interruption and fake death
-// ---------------------------------------------------------------------------
-
-/// `Formulas.calcAtkBreak` starts at `init = 0` and returns `false` when it
-/// stays there. The port hardcoded the 15, so a cast was interruptible however
-/// the key was set.
 #[test]
 fn a_cast_is_only_interruptible_while_the_cast_branch_is_on() {
     use data::model::formulas::progression::calc_atk_break;
-    // A roll of 0 breaks whenever the branch applies at all.
     assert!(
         calc_atk_break(100.0, 1.0, 0, 0.0, 1.0, true),
         "with the branch on, a low roll interrupts"
@@ -622,43 +548,30 @@ fn a_cast_is_only_interruptible_while_the_cast_branch_is_on() {
     );
 }
 
-/// `EffectTickRatio` sets both the `DoT` cadence and the per-tick amount, so
-/// halving it halves the interval and the damage together.
 #[test]
 fn the_effect_tick_ratio_drives_both_cadence_and_amount() {
     use crate::game_loop::skills::effects::{dot_interval_ticks, dot_tick_damage};
-    // Curse Poison lvl 1: power 11, ticks 5 → every 5 × 666 ms for ~36.6.
+    // Power 11, 5 ticks: one hit every 5 * 666 ms for about 36.6.
     assert_eq!(
         dot_interval_ticks(5, 666),
         33,
         "3330 ms in 100 ms game ticks"
     );
     assert!((dot_tick_damage(11.0, 5, 666) - 36.63).abs() < 0.01);
-    // Halved ratio → halved both.
     assert_eq!(dot_interval_ticks(5, 333), 16);
     assert!((dot_tick_damage(11.0, 5, 333) - 18.315).abs() < 0.01);
-    // Guards.
     assert_eq!(dot_interval_ticks(0, 666), 0, "no ticks, no schedule");
     assert_eq!(dot_interval_ticks(5, 0), 0, "a zero ratio suppresses it");
 }
 
-// ---------------------------------------------------------------------------
-// Cluster 6 — cooldowns and what survives a session
-// ---------------------------------------------------------------------------
-
-/// Completing an armour set grants its active skills; Java stamps a reuse on
-/// them straight away (`Inventory.ArmorSetListener`), so the set cannot be
-/// re-equipped to refire them. The port granted the skills ready to use.
-///
-/// The skill's own reuse wins where it declares one; the config is only the
-/// fallback, and at `0` there is none (Java's `> 0` guard).
+/// Completing an armor set stamps a reuse on its actives, so re-equipping
+/// cannot refire them; the skill's own reuse wins and 0 means none.
 #[test]
 fn armour_set_actives_are_granted_on_cooldown() {
     use data::model::components::skills::Reuses;
     const OWN_REUSE: i32 = 9_401;
     const NO_REUSE: i32 = 9_402;
 
-    // Java's `> 0` guard: 0 turns the stamp off, a skill's own reuse with it.
     for (config_ms, own, fallback) in [(60_000, Some(5_000), Some(60_000)), (0, None, None)] {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
         let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -691,17 +604,6 @@ fn armour_set_actives_are_granted_on_cooldown() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Cluster 7 — character creation, and what a kill drops in your lap
-// ---------------------------------------------------------------------------
-
-/// Java's ordinary auto-loot arm carries `!item.hasExImmediateEffect()`, so a
-/// herb is excluded from plain `AutoLoot` and only `AutoLootHerbs` can pick
-/// one up. The port applied `AutoLoot` to everything, so on this dist
-/// (`AutoLoot = True`, `AutoLootHerbs = False`) herbs were vacuumed into the
-/// inventory instead of dropping for the walk-over pickup that is the point
-/// of a herb. `AutoLootItemIds` overrides every other flag, which is why Java
-/// tests it first.
 #[test]
 fn what_is_auto_looted_follows_the_flags() {
     use crate::game_loop::combat::death::auto_loots_for_test as auto_loots;
@@ -721,7 +623,6 @@ fn what_is_auto_looted_follows_the_flags() {
     for (auto_loot, herbs, listed, expected) in [
         (true, false, None, (true, false)),
         (true, true, None, (true, true)),
-        // With ordinary auto-loot off, the herb key still governs herbs.
         (false, true, None, (false, true)),
         (false, false, None, (false, false)),
         (false, false, Some(HERB), (false, true)),
@@ -736,8 +637,8 @@ fn what_is_auto_looted_follows_the_flags() {
         );
         let case = format!("loot {auto_loot}, herbs {herbs}, listed {listed:?}");
         assert_eq!(looted, expected, "{case}");
-        // `AutoLootRaids` is off: a raid's plain item drops, its herb goes by
-        // the same keys as any other.
+        // With `AutoLootRaids` off a raid's plain item drops, while its herb
+        // follows the same keys as any other.
         let from_raid = (
             auto_loots(&world, PLAIN, true),
             auto_loots(&world, HERB, true),
@@ -746,9 +647,7 @@ fn what_is_auto_looted_follows_the_flags() {
     }
 }
 
-/// `ForbiddenNames` rejects a name *containing* a listed substring, in any
-/// case, not only one equal to it, with Java's `REASON_INCORRECT_NAME` (4).
-/// Any other name goes on to the database.
+/// `ForbiddenNames` refuses any name containing a listed word, in any case.
 #[test]
 fn character_create_refuses_a_forbidden_name() {
     use crate::game_loop::client::lobby::create::handle_character_create;
@@ -758,7 +657,6 @@ fn character_create_refuses_a_forbidden_name() {
         ("annou", true),
         ("xxAnnouncexx", true),
         ("Legolas", false),
-        // The start of a listed word is not the word.
         ("anno", false),
     ] {
         let (mut world, mut db_rx, _link_rx) = combat_test_world();
@@ -781,17 +679,8 @@ fn character_create_refuses_a_forbidden_name() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Cluster 8 — subclasses, and what may be learned
-// ---------------------------------------------------------------------------
-
-/// `SubClassHolder.MAX_LEVEL` — a subclass has its own ceiling,
-/// `min(MaxSubclassLevel, table.maxLevel - 1)`, below the base class's. The
-/// port had none, so a subclass levelled to the experience table's maximum.
-///
-/// The exp cap is what enforces it, and the idiom is off by one on purpose:
-/// `exp_for_level(N) - 1` stops you at `N - 1`, so reaching level 80 means
-/// capping at `exp_for_level(81) - 1`.
+/// A subclass has a lower level ceiling; capping at `exp_for_level(N + 1) - 1`
+/// stops it at level N.
 #[test]
 fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -799,7 +688,6 @@ fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
     let table_max = i32::from(world.data.experience.max_level);
     assert!(table_max >= 5, "the fixture table needs room for both caps");
 
-    // Cap the subclass two levels under the table so the two cases differ.
     let sub_cap = table_max - 3;
     world.cfg.character.max_subclass_level = sub_cap;
 
@@ -826,14 +714,8 @@ fn a_subclass_stops_at_its_own_ceiling_and_the_base_class_does_not() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Cluster 9 — the last of Player.ini
-// ---------------------------------------------------------------------------
-
-/// `Player.setFame` clamps every write to `[0, MaxPersonalFamePoints]`
-/// (100000 on this dist; 0 disables fame). The port once added the
-/// castle-zone award unclamped, past the ceiling (and again on the next login,
-/// since even the DB restore goes through `setFame`).
+/// Every fame write is clamped to `[0, MaxPersonalFamePoints]`, including the
+/// DB restore; 0 disables fame.
 #[test]
 fn fame_is_clamped_to_max_personal_fame_points() {
     use crate::game_loop::siege::set_fame_clamped;
@@ -842,29 +724,22 @@ fn fame_is_clamped_to_max_personal_fame_points() {
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let fame = |w: &World| w.player(3001).fame;
 
-    // A 0 ceiling: the award is clamped straight back to zero.
     world.cfg.character.max_personal_fame_points = 0;
     set_fame_clamped(&mut world, 3001, |cur| cur + 125);
     assert_eq!(fame(&world), 0, "a 0 ceiling disables fame entirely");
 
-    // Raise it and the same award lands, still bounded.
     world.cfg.character.max_personal_fame_points = 200;
     set_fame_clamped(&mut world, 3001, |cur| cur + 125);
     assert_eq!(fame(&world), 125);
     set_fame_clamped(&mut world, 3001, |cur| cur + 125);
     assert_eq!(fame(&world), 200, "and stops on the ceiling, not past it");
 
-    // The lower bound is Java's too (`else if (fame < 0) newFame = 0`).
     set_fame_clamped(&mut world, 3001, |_| -50);
     assert_eq!(fame(&world), 0, "never negative");
 }
 
-// ---------------------------------------------------------------------------
-// `MaximumPlayerLevel` — the level cap (docs/SCOPE.md, "The level cap")
-// ---------------------------------------------------------------------------
-
-/// A world whose experience table ends at level 21, `MaximumPlayerLevel` + 1:
-/// nobody goes past 20.
+/// The experience table ends at level 21 (`MaximumPlayerLevel` + 1), so nobody
+/// goes past 20.
 fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     let table = (0..=21)
@@ -874,11 +749,8 @@ fn capped_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// All the exp in the world stops a character one point short of the last
-/// row's threshold (`getExpForLevel(MAX_LEVEL) - 1`). `PlayerStat.setLevel`
-/// clamps at `MAX_LEVEL - 1` for everyone who sets a level outright — the
-/// community board, the subclass swap, `//set_level` — which the exp cap
-/// cannot catch: they never go through `addExp`.
+/// Setting a level outright skips the exp cap, so it has to clamp one below the
+/// table's end itself.
 #[test]
 fn a_character_stops_one_level_below_the_table() {
     let (mut world, _db, _l) = capped_world();
@@ -888,16 +760,12 @@ fn a_character_stops_one_level_below_the_table() {
     let p = world.player(3001);
     assert_eq!((p.level, p.exp), (20, 19_999), "by experience");
 
-    // The lower bound is Java's too: `setLevel` never goes below 1.
     for (asked, level) in [(-5, 1), (120, 20)] {
         crate::game_loop::death::set_level(&mut world, 3001, asked);
         assert_eq!(world.player(3001).level, level, "set to {asked}");
     }
 }
 
-/// The shipped pair, `AutoLoot = False` with `AutoLootItemIds = 57`: adena
-/// still goes straight to the killer. It used to vanish, for the giving end
-/// looked at `AutoLoot` again.
 #[test]
 fn listed_ids_are_auto_looted_with_auto_loot_off() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -906,7 +774,6 @@ fn listed_ids_are_auto_looted_with_auto_loot_off() {
     world.cfg.character.auto_loot_item_ids.insert(57);
     add_test_npc(&mut world, NPC_OID + 40, 40001, "Monster", 5, 30, 0, 0);
     add_hate(&mut world, NPC_OID + 40, 3001, 100.0, 100.0);
-    // Every roll of the kill passes (the 70% adena line among them).
     world.force_rolls([0; 12]);
     game_loop::npc::death::npc_do_die(&mut world, NPC_OID + 40, 3001);
     assert_eq!(adena_of(&world, 3001), 5);

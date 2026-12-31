@@ -1,8 +1,3 @@
-//! Request Of The Seeker (10363) — port of
-//! `dist/game/data/scripts/quests/Q10363_RequestOfTheSeeker/`: Nagel wants 15
-//! Husk Distribution Reports from the Crawlers and Kraphers of exploration
-//! area 2; Celin pays.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, Levels},
@@ -14,13 +9,10 @@ use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10363_RequestOfTheSeeker";
 
-// NPCs
 const NAGEL: i32 = 33450;
 const CELIN: i32 = 33451;
-/// Crawler, Krapher.
 const MONSTERS: [i32; 2] = [22991, 22996];
 
-// Items
 const WOODEN_HELMET: i32 = 43;
 const HUSK_DISTRIBUTION_REPORT: i32 = 47606;
 
@@ -29,7 +21,6 @@ const MAX_LEVEL: i32 = 20;
 const TOP_CENTER: i32 = 2;
 const USE_THE_YE_SAGIRA_TELEPORT_DEVICE_TO_AREA_2: i32 = 536_233;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33450-07.html"),
     (
@@ -38,7 +29,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (NAGEL, Created, "33450-01.htm"),
     (NAGEL, Started, "33450-04.html"),

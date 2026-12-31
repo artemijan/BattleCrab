@@ -1,7 +1,3 @@
-//! An Orc in Love (10761) — port of
-//! `dist/game/data/scripts/quests/Q10761_AnOrcInLove/`: Vorbos wants thirty
-//! Turek Orcs dead.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{MinLevel, Race},
@@ -18,32 +14,20 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10761_AnOrcInLove";
 
-// NPC
 const VORBOS: i32 = 33966;
-// Monsters
 const MONSTERS: [i32; 9] = [
-    20494, // Turek War Hound
-    20495, // Turek Orc Prefect
-    20496, // Turek Orc Archer
-    20497, // Turek Orc Skirmisher
-    20498, // Turek Orc Supplier
-    20499, // Turek Orc Footman
-    20500, // Turek Orc Sentinel
-    20501, // Turek Orc Priest
-    20546, // Turek Orc Elder
+    20494, 20495, 20496, 20497, 20498, 20499, 20500, 20501, 20546,
 ];
 
 const MIN_LEVEL: i32 = 30;
 const KILL_COUNT_VAR: &str = "KillCount";
 const KILL_TUREK_ORCS: (i32, bool) = (576_111, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33966-00.htm"),
     (MinLevel(MIN_LEVEL), "33966-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33966-02.htm", Show),
     ("33966-03.htm", Show),
@@ -55,7 +39,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33966-01.htm"),
     (ANY, At(1), "33966-06.html"),
@@ -89,7 +72,7 @@ impl QuestScript for Q10761AnOrcInLove {
         START
     }
 
-    /// As in Java, the reward page shows even when its cond is not met.
+    /// The reward page shows even when its cond is not met.
     fn buttons(&self) -> &[Button] {
         BUTTONS
     }

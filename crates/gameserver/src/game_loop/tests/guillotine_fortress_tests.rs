@@ -1,6 +1,3 @@
-//! The Guillotine Fortress: its monsters' shields and proofs, and quests 751
-//! and 10377–10380.
-
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{
@@ -21,7 +18,6 @@ const Q10378: &str = "Q10378_WeedingWork";
 const Q10379: &str = "Q10379_AnUninvitedGuest";
 const Q10380: &str = "Q10380_TheExecutionersExecution";
 
-/// Each step once and in its turn, and the tombstones keep their pages (F222).
 #[test]
 fn q10377_the_three_tombstones() {
     let (mut world, mut rx) = ti_world(94);
@@ -76,7 +72,6 @@ fn q10377_the_three_tombstones() {
     assert_eq!(item_count(&world, PLAYER, 35292), 2);
 }
 
-/// Five of each for everyone near who wants them, and no pay before.
 #[test]
 fn q10378_weeding_work() {
     let (mut world, _rx) = ti_world(95);
@@ -111,7 +106,6 @@ fn q10378_weeding_work() {
     );
 }
 
-/// One of the executed in twenty calls the prey, whose death ends the hunt.
 #[test]
 fn q10379_and_q10380_endrigos_hunts() {
     let (mut world, mut rx) = ti_world(95);
@@ -154,8 +148,6 @@ fn q10379_and_q10380_endrigos_hunts() {
     assert_eq!(item_count(&world, PLAYER, 35291), 1);
 }
 
-/// 751: the fortieth piece calls Scaldisect, the party's quest keeps what it
-/// finds, and tomorrow again.
 #[test]
 fn q751_liberating_the_spirits() {
     let (mut world, mut rx) = ti_world(95);
@@ -190,8 +182,6 @@ fn q751_liberating_the_spirits() {
     assert!(talk_page(&mut world, &mut rx, roderik, Q751).contains("30631-1.htm"));
 }
 
-/// The shield goes up at the first blow and breaks at 85%, with one word of
-/// it; a Proof of Survival in the bag calls Scaldisect once in a hundred.
 #[test]
 fn shields_and_proofs() {
     let (mut world, mut rx) = ti_world(95);
@@ -229,7 +219,6 @@ fn shields_and_proofs() {
     assert_eq!(npc_count(&mut world, SCALDISECT), 1);
 }
 
-/// A spirit laments every fifty seconds.
 #[test]
 fn the_spirits_lament() {
     let (mut world, mut rx) = ti_world(95);

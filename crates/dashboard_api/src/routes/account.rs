@@ -1,13 +1,3 @@
-//! Authenticated master-account management: password, game accounts, character
-//! list.
-//!
-//! There is deliberately **no** change-email endpoint. A master account's
-//! address is its identity, its login, and the only record of which game
-//! accounts belong to it — moving it is an account migration rather than an
-//! account setting, and every game account underneath has to move in the same
-//! breath. `/email/verify` remains, but only to confirm the address a
-//! registration was made with.
-
 use axum::extract::{Path, Query, State};
 use axum::http::{HeaderMap, HeaderValue, StatusCode};
 use axum::response::IntoResponse;
@@ -58,8 +48,8 @@ async fn change_password(
     }
     tracing::info!("password changed for {subject}");
 
-    // The old cookie signed over the old hash and is now dead — including this
-    // browser's. Re-issue so the user isn't logged out of the tab they're in.
+    // The old cookie signed over the old hash is now dead, so re-issue it for
+    // this browser.
     let mut out = HeaderMap::new();
     out.insert(
         axum::http::header::SET_COOKIE,
@@ -81,16 +71,6 @@ pub struct VerifyEmailQuery {
     pub token: String,
 }
 
-/// Confirms the address a registration was made with.
-///
-/// This only ever sets `is_verified`; it never moves an account to a different
-/// address. `token::verify_email` refuses any token whose payload differs from
-/// its subject, which is what neutralises the change-email links the removed
-/// flow used to issue — those are still correctly signed and may still be
-/// sitting in inboxes.
-///
-/// Unauthenticated by design — the signed token is the credential, and the user
-/// may well open the link in a browser they are not signed in on.
 async fn verify_email(
     State(app): State<AppState>,
     Query(query): Query<VerifyEmailQuery>,
@@ -98,7 +78,6 @@ async fn verify_email(
     let subject =
         crate::auth::token::verify_email(&app.key, &query.token).ok_or(ApiError::InvalidToken)?;
 
-    // Confirm the account still exists at the address the token names.
     accounts::find_master_by_email(&app.db, &subject)
         .await?
         .ok_or(ApiError::InvalidToken)?;
@@ -125,21 +104,14 @@ pub struct CreateGameAccountResponse {
     pub login: String,
 }
 
-/// Creates a game account — a login/password the game client can use — under
-/// the signed-in master account's address.
-///
-/// The shared address is the *only* thing recording ownership (there is no
-/// foreign key), so the address written here is always taken from the session,
-/// never from the request body.
+/// The address comes from the session, never the request body: it is the only
+/// record of ownership.
 async fn create_game_account(
     SignedIn { app, account }: SignedIn,
     Json(body): Json<CreateGameAccountRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    // Ownership is derived from the address, and account recovery is delivered
-    // to it. Creating game accounts under an address nobody has proven would
-    // hand real game assets to whoever actually reads that inbox — and this is
-    // the first point where an unconfirmed address costs anything, which is
-    // what makes the verification step meaningful at all.
+    // An unconfirmed address must not own game accounts: whoever reads that
+    // inbox could recover them.
     if !account.is_verified() {
         return Err(ApiError::EmailNotVerified);
     }
@@ -147,8 +119,6 @@ async fn create_game_account(
     let login = validate_login(&body.login, app.config.max_login_length)?;
     let password = validate_password(&body.password, app.config.password_length())?;
 
-    // Same hash the login server writes, so the row is indistinguishable from
-    // one the game auto-created.
     let hash = hash_password(password).await;
     let subject = account.subject().to_string();
 
@@ -169,7 +139,6 @@ async fn create_game_account(
 }
 
 async fn list_characters(me: SignedIn) -> ApiResult<Json<Vec<characters::CharacterSummary>>> {
-    // Characters hang off game accounts, not off the master account itself.
     let chars = characters::list_for_master(&me.app.db, me.account.subject()).await?;
     Ok(Json(chars))
 }
@@ -177,24 +146,16 @@ async fn list_characters(me: SignedIn) -> ApiResult<Json<Vec<characters::Charact
 #[derive(serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ItemRow {
-    /// Row identity for React keys — stacks of the same item are distinct rows.
     pub object_id: i32,
     pub item_id: i32,
     pub name: String,
-    /// `Weapon`, `Armor`, `EtcItem` — or `Unknown` off-catalog.
     #[serde(rename = "type")]
     pub kind: String,
-    /// Lowercased icon reference, the atlas map's key. Absent when the
-    /// catalog has no icon for the item (the UI shows an empty cell).
     pub icon: Option<String>,
     pub count: i64,
     pub enchant: i32,
     pub equipped: bool,
-    /// Paperdoll slot id (`model::inventory::PaperdollSlot` numbering) for
-    /// worn items, so the UI can draw the equipment doll. Null in the bag.
     pub slot: Option<i32>,
-    /// Quest items get their own tab, as in the game client. Off-catalog
-    /// items report false.
     pub quest: bool,
 }
 
@@ -205,11 +166,8 @@ pub struct CharacterItemsResponse {
     pub warehouse: Vec<ItemRow>,
 }
 
-/// One character's inventory (worn gear included) and private warehouse,
-/// enriched with names and icons from the item catalog.
-///
-/// A character outside the session's game accounts answers 404, not 403 — the
-/// route must not confirm that a name exists to someone who does not own it.
+/// A character outside the session's accounts answers 404, not 403, so as not
+/// to confirm the name exists.
 async fn character_items(
     SignedIn { app, account }: SignedIn,
     Path(name): Path<String>,
@@ -226,7 +184,6 @@ async fn character_items(
     }
 
     let mut rows = items::for_character(&app.db, character.char_id).await?;
-    // Worn gear first in paperdoll-slot order, then the bag in its own order.
     rows.sort_by_key(|r| (r.loc != items::LOC_EQUIPPED, r.loc_data));
 
     let mut response = CharacterItemsResponse {
@@ -238,8 +195,6 @@ async fn character_items(
         let out = ItemRow {
             object_id: row.object_id,
             item_id: row.item_id,
-            // A placeholder name rather than dropping the row: an item the
-            // catalog lacks still exists and still occupies a slot.
             name: def.map_or_else(|| format!("Item {}", row.item_id), |d| d.name.clone()),
             kind: def.map_or_else(|| "Unknown".to_string(), |d| d.kind.clone()),
             icon: def.and_then(|d| d.icon.clone()),

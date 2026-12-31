@@ -1,8 +1,3 @@
-//! The quests of F237 walked from end to end by a robot that knows nothing of
-//! them: it takes up each one with a character who may have it, clicks every
-//! button the pages offer, kills what the quest hunts, and must come out with
-//! the quest finished. [`STUCK`] names those it cannot finish, and why.
-
 use super::*;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::set_position;
@@ -27,7 +22,6 @@ const BLOCK: [i32; 177] = [
     10857, 10858, 10859, 10873, 10874, 10875, 10876, 10877, 10879, 10880, 10881, 10882, 10883,
 ];
 
-/// What the robot cannot finish by buttons and kills alone.
 const STUCK: &[(i32, &str)] = &[
     (129, "goes through its instance; has its own test"),
     (144, "goes through its instance; has its own test"),
@@ -56,89 +50,88 @@ const STUCK: &[(i32, &str)] = &[
 /// Items that reach the player from outside the quest, or so many of the
 /// quest's own that the hunt is nearly over.
 const GIFTS: &[(i32, i32, i64)] = &[
-    (500, 2132, 200),     // gemstones for the manacles
-    (500, 36077, 10),     // crumbs of penitence
-    (10767, 39469, 1000), // what alchemy makes
+    (500, 2132, 200),
+    (500, 36077, 10),
+    (10767, 39469, 1000),
     (10767, 39474, 1000),
     (10767, 39479, 1000),
-    (337, 3859, 1), // the jewels' fragments
+    (337, 3859, 1),
     (337, 3860, 1),
     (337, 3861, 1),
-    (938, 47551, 40),  // the catch
-    (10356, 47896, 1), // a better shadow ingot
-    (10766, 39461, 1), // what alchemy makes
+    (938, 47551, 40),
+    (10356, 47896, 1),
+    (10766, 39461, 1),
     (10766, 39466, 1),
-    (40, 36514, 1), // an Elcyum crystal
-    (903, 3865, 1), // a portal stone
-    (906, 7267, 1), // a floating stone
+    (40, 36514, 1),
+    (903, 3865, 1),
+    (906, 7267, 1),
     (10290, 3865, 1),
     (10291, 7267, 1),
     (10504, 3865, 1),
     (10505, 7267, 1),
-    (10355, 46395, 5),   // shadow ingots
-    (10356, 46317, 1),   // a shadow weapon
-    (10356, 47899, 1),   // a shadow crystal
-    (10373, 46787, 30),  // remnants of the rift
-    (10568, 48166, 3),   // a hunter's stone in pieces
-    (10658, 47511, 100), // dimensional traces
-    (10811, 45623, 1),   // the four certificates
+    (10355, 46395, 5),
+    (10356, 46317, 1),
+    (10356, 47899, 1),
+    (10373, 46787, 30),
+    (10568, 48166, 3),
+    (10658, 47511, 100),
+    (10811, 45623, 1),
     (10811, 45624, 1),
     (10811, 45625, 1),
     (10811, 45626, 1),
-    (10812, 45627, 1), // Lionel's first list
+    (10812, 45627, 1),
     (10812, 45871, 7_900),
-    (10814, 6844, 1), // five hair accessories
+    (10814, 6844, 1),
     (10814, 8184, 1),
     (10814, 7696, 1),
     (10814, 8185, 1),
     (10814, 6846, 1),
-    (10817, 45628, 1), // the four certificates
+    (10817, 45628, 1),
     (10817, 45629, 1),
     (10817, 45630, 1),
     (10817, 45631, 1),
-    (10820, 45640, 1), // the pendant
+    (10820, 45640, 1),
     (10821, 33804, 45_000),
-    (10823, 46056, 1), // the four certificates
+    (10823, 46056, 1),
     (10823, 46057, 1),
     (10823, 45635, 1),
     (10823, 45636, 1),
-    (10824, 46058, 3), // marks of advance
-    (10831, 45840, 1), // a mark of trust
-    (10836, 46134, 1), // the four reports
+    (10824, 46058, 3),
+    (10831, 45840, 1),
+    (10836, 46134, 1),
     (10836, 46135, 1),
     (10836, 46136, 1),
     (10836, 46137, 1),
-    (10837, 46132, 1), // the Blackbird seal
+    (10837, 46132, 1),
     (10838, 46132, 1),
     (10839, 46132, 1),
     (10840, 46132, 1),
     (10849, 47189, 1_400),
-    (10873, 47830, 1), // the four certificates
+    (10873, 47830, 1),
     (10873, 47831, 1),
     (10873, 47832, 1),
     (10873, 47833, 1),
-    (10874, 47829, 1), // Lionel's fourth list
+    (10874, 47829, 1),
     (10874, 47839, 9_900),
     (10876, 47829, 1),
     (10876, 47887, 50),
     (10876, 19440, 80),
     (10877, 47829, 1),
-    (10879, 47835, 1), // the four certificates
+    (10879, 47835, 1),
     (10879, 47836, 1),
     (10879, 47837, 1),
     (10879, 47838, 1),
-    (10880, 47834, 1), // Lionel's fifth list
+    (10880, 47834, 1),
     (10880, 47843, 9_900),
     (10881, 47834, 1),
     (10882, 47834, 1),
-    (10882, 47847, 1), // the four storybooks
+    (10882, 47847, 1),
     (10882, 47848, 1),
     (10882, 47849, 1),
     (10882, 47850, 1),
     (10883, 47834, 1),
 ];
 
-/// Quests that ask for another to be under way, not finished.
 const UNDER_WAY: [&str; 5] = [
     "Q10811_ExaltedOneWhoFacesTheLimit",
     "Q10817_ExaltedOneWhoOvercomesTheLimit",
@@ -147,7 +140,6 @@ const UNDER_WAY: [&str; 5] = [
     "Q10879_ExaltedGuideToPower",
 ];
 
-/// Race and class: a human of each kind, then one of every other people.
 const BODIES: [(i32, i32); 14] = [
     (0, 88),
     (0, 94),
@@ -165,7 +157,6 @@ const BODIES: [(i32, i32); 14] = [
     (6, 188),
 ];
 
-/// The player before `npc`, for a call into the script itself.
 fn ctx_at(world: &mut World, npc: i32, script: Arc<dyn QuestScript>) -> QuestCtx<'_> {
     let npc_id = world
         .objects
@@ -185,22 +176,18 @@ struct Robot {
     script: Arc<dyn QuestScript>,
     clicked: FxHashSet<(i32, String)>,
     trail: Vec<String>,
-    /// The quest's finish sound was heard.
     finished: bool,
 }
 
 impl Robot {
     fn new(id: i32) -> Self {
         let (mut world, rx) = ti_world(99);
-        // Quest rolls (Q10844's 50 % supply box, drop chances) decide how
-        // long a walk takes; unseeded, a bad streak left the robot idle and
-        // failed CI once. Seeded, every walk is the same run.
+        // Seeded: quest rolls decide how long a walk takes, and an unseeded bad
+        // streak can leave the robot idle and fail CI.
         *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
         world.cfg.character.maximum_player_level = 111;
-        // The quests give their own items. The datapack's death drops, picked
-        // up by the test world's auto-loot, filled the bag on long hunts (3,000
-        // of Blacksmith's Soul's leaders and monsters) until every quest
-        // window answered "inventory over 80 %".
+        // No death drops: auto-loot fills the bag on long hunts until every
+        // quest window answers "inventory over 80 %".
         world.cfg.rates.death_drop_chance_multiplier = 0.0;
         world.cfg.rates.raid_drop_chance_multiplier = 0.0;
         world.cfg.rates.drop_chance_by_id.clear();
@@ -221,8 +208,6 @@ impl Robot {
         }
     }
 
-    /// Every other quest done, but for those asked for under way; every
-    /// faction won; the rest by trial.
     fn prepare(&mut self) -> bool {
         use crate::game_loop::character::faction::add_points;
         use data::enums::Faction;
@@ -273,10 +258,8 @@ impl Robot {
         self.find_body()
     }
 
-    /// What a few quests ask of the player beyond level, people and items.
     fn special(&mut self) {
         match self.script.id() {
-            // A clan of level 3 that holds the castle of the first warden.
             512 | 726 | 727 | 10748 | 10749 => {
                 super::packet_gap_tests::with_clan(&mut self.world, 77, &[PLAYER]);
                 let clan = self.world.clans.get_mut(&77).unwrap();
@@ -284,7 +267,6 @@ impl Robot {
                 clan.castle_id = self.script.start_npcs()[0] - 36402;
                 self.player().clan_id = 77;
             }
-            // A subclass under way, and a dual class of level 100.
             177 | 10369 | 10823 => {
                 let dual = self.script.id() == 10823;
                 self.player().class_index = 1;
@@ -298,9 +280,7 @@ impl Robot {
                     dual,
                 });
             }
-            // A murderer of five.
             500 => self.player().pk_kills = 5,
-            // At the head of a party.
             10290 | 10291 | 10827 => {
                 let (x, y, z) = SPOT;
                 let _rx = ingame_player(&mut self.world, 2, MATE, x, y, z);
@@ -315,9 +295,6 @@ impl Robot {
         self.world.player_mut(PLAYER)
     }
 
-    /// Everything else a quest may wait for: matches, fish, talk on the world
-    /// channel, sieges, ability points, raids, pages of the bestiary, and a
-    /// lucky hand at the enchanting table.
     fn stir(&mut self) {
         use crate::game_loop::quests::*;
         let world = &mut self.world;
@@ -351,7 +328,6 @@ impl Robot {
         }
         game_loop::npc::death::despawn_npc_by_oid(world, raid);
         match self.script.id() {
-            // The last of the errands for the Blackbirds says so.
             10836 => {
                 let script = self.script.clone();
                 script.on_event(&mut ctx_at(world, 0, script.clone()), "REPORT");
@@ -363,7 +339,6 @@ impl Robot {
         advance_ticks(world, 30);
     }
 
-    /// A body and a level the quest's start condition lets in.
     fn find_body(&mut self) -> bool {
         let starts = self.script.start_npcs().to_vec();
         let own = match self.script.id() {
@@ -379,7 +354,6 @@ impl Robot {
                     let oid = npc_here(&mut self.world, npc);
                     let mut ctx = ctx_at(&mut self.world, oid, self.script.clone());
                     if self.script.id() == 177 {
-                        // An awakened knight, with the duelist under way.
                         let player = ctx.world.objects.get_component_mut::<Player>(&PLAYER);
                         player.unwrap().base_class_id = 148;
                     }
@@ -427,7 +401,6 @@ impl Robot {
         format!("{:?} {vars:?} {items:?}", self.state())
     }
 
-    /// Follow the buttons of `html`, deeper first.
     fn follow(&mut self, npc: i32, npc_id: i32, html: &str) {
         for command in html
             .split("bypass ")
@@ -470,7 +443,6 @@ impl Robot {
             .unwrap_or_default()
     }
 
-    /// What came for the player, noting the sound of a finished quest.
     fn listen(&mut self) -> Vec<Vec<u8>> {
         let out = drain(&mut self.rx);
         self.finished |= sound_names(&out)
@@ -558,7 +530,6 @@ impl Robot {
         }
     }
 
-    /// Finished, or how far it came.
     fn walk(mut self) -> Result<(), String> {
         if !self.prepare() {
             return Err("nobody may take it".to_string());
@@ -600,9 +571,8 @@ impl Robot {
     }
 }
 
-/// How many tests the walks are dealt into, one `the_robot_walks_part_N` each.
-/// A quest is a fresh dist world, about 0.4 s on CI, and each test decodes the
-/// datapack once; 32 parts of five or six quests keep a part near 3 s.
+/// How many `the_robot_walks_part_N` tests the walks are dealt into: each test
+/// decodes the datapack once, so parts trade that against length.
 const PARTS: usize = 32;
 
 fn walk(part: usize) {

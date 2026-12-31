@@ -1,30 +1,10 @@
-//! Port of `geoengine/pathfinding` (`PathFinding` + `NodeBuffer`/`GeoNode`/
-//! `GeoLocation`) — an A* search over geo cells (g = summed step weights,
-//! h = distance to the target, the open list a binary heap ordered by f then
-//! h) and the LOS postfilter, as a pure function over `&GeoEngine`. Java's
-//! cross-thread buffer pool (`PathFindBuffers`, locking, temp-buffer
-//! overflow) is collapsed to "pick the smallest configured buffer size that
-//! fits, allocate fresh" — the search runs on the single path-worker thread
-//! (`geo::worker`), so pooling buys nothing; only the size ceiling (a too-far
-//! request finds no buffer and fails, same as Java) is preserved.
-//!
-//! The open list reproduces `java.util.PriorityQueue`'s array heap step for
-//! step (`offer`/`poll`/`remove` with its `siftUp`/`siftDown`), because nodes
-//! of equal f and h are common on a grid and the heap layout decides which of
-//! them is expanded first — and so which of several equally short routes is
-//! returned. Unlike Java it keeps each node's heap slot, so `contains` and
-//! `remove` are O(1) and O(log n) where Java scans the array.
-
 use super::{GeoEngine, GeoView};
 use super::{NSWE_EAST, NSWE_NORTH, NSWE_SOUTH, NSWE_WEST};
 use commons::number::ToNumber;
 use data::config::geoengine::PathConfig;
 
-/// `NodeBuffer.MAX_ITERATIONS`.
 const MAX_ITERATIONS: usize = 7000;
 
-/// `GeoLocation`: a geo cell with its per-direction passability and nearest
-/// height captured at node-creation z.
 #[derive(Debug, Clone, Copy)]
 struct NodeLoc {
     geo_x: i32,
@@ -62,30 +42,21 @@ impl NodeLoc {
     }
 }
 
-/// `GeoNode`, arena-allocated: `parent` is an index into
-/// `NodeBuffer.nodes` (-1 = none) instead of object references.
 #[derive(Debug, Clone, Copy)]
 struct GeoNode {
     loc: NodeLoc,
     parent: i32,
-    /// Actual cost from the start; -1 until first weighed (`resetCosts`).
     g: f64,
-    /// Heuristic: distance to the target.
     h: f64,
     f: f64,
-    /// In `_closedList`.
     closed: bool,
-    /// Slot in the open-list heap, -1 when not in it (`_openList.contains`).
     heap_pos: i32,
 }
 
-/// `NodeBuffer`: a `map_size`² window of cells centred on the from→to
-/// midpoint, holding the search state for one `find_path` call.
 struct NodeBuffer<'a> {
     geo: &'a GeoEngine,
     cfg: &'a PathConfig,
     map_size: i32,
-    /// (ax * `map_size` + ay) → node index + 1; 0 = no node yet.
     grid: Vec<u32>,
     nodes: Vec<GeoNode>,
     base_x: i32,
@@ -94,7 +65,8 @@ struct NodeBuffer<'a> {
     target_y: i32,
     target_z: i32,
     current: usize,
-    /// `_openList`: node indices in `java.util.PriorityQueue` array order.
+    /// A hand-written binary heap: its layout breaks ties between equal nodes
+    /// and so decides which of several equally short routes is returned.
     open: Vec<usize>,
 }
 
@@ -116,9 +88,7 @@ impl<'a> NodeBuffer<'a> {
         }
     }
 
-    /// `NodeBuffer.findPath` — returns the arena index of the target node.
     fn find_path(&mut self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> Option<usize> {
-        // Middle of the line (x,y)-(tx,ty) lands in the center of the buffer.
         self.base_x = x + ((tx - x - self.map_size) / 2);
         self.base_y = y + ((ty - y - self.map_size) / 2);
         self.target_x = tx;
@@ -133,13 +103,13 @@ impl<'a> NodeBuffer<'a> {
         self.offer(self.current);
 
         for _ in 0..MAX_ITERATIONS {
-            self.current = self.poll()?; // Empty open list: no path.
+            self.current = self.poll()?;
             let loc = self.nodes[self.current].loc;
             if loc.geo_x == self.target_x
                 && loc.geo_y == self.target_y
                 && (loc.geo_height - self.target_z).abs() < 64
             {
-                return Some(self.current); // Found.
+                return Some(self.current);
             }
             self.nodes[self.current].closed = true;
             self.get_neighbors();
@@ -147,7 +117,6 @@ impl<'a> NodeBuffer<'a> {
         None
     }
 
-    /// `NodeBuffer.getNeighbors`.
     fn get_neighbors(&mut self) {
         let loc = self.nodes[self.current].loc;
         if loc.can_go_none() {
@@ -179,8 +148,6 @@ impl<'a> NodeBuffer<'a> {
         if !self.cfg.advanced_diagonal_strategy {
             return;
         }
-        // The cardinal nodes' exits are fixed at node creation, so a snapshot
-        // lets the diagonal inserts below borrow `self` mutably.
         let loc_of = |n: Option<usize>| n.map(|i| self.nodes[i].loc);
         let (node_e, node_s, node_w, node_n) = (
             loc_of(node_e),
@@ -204,9 +171,7 @@ impl<'a> NodeBuffer<'a> {
         }
     }
 
-    /// `NodeBuffer.getNode`: cell → arena node, created on first visit.
-    /// Nodes are keyed by (x, y) only — a revisit at a different z reuses the
-    /// existing node, same as Java.
+    /// Nodes are keyed by (x, y) only: a revisit at another z reuses the node.
     fn get_node(&mut self, x: i32, y: i32, z: i32) -> Option<usize> {
         let ax = x - self.base_x;
         if ax < 0 || ax >= self.map_size {
@@ -236,9 +201,6 @@ impl<'a> NodeBuffer<'a> {
         }
     }
 
-    /// `NodeBuffer.addNode`: weigh the step onto a neighbour and open it, or
-    /// re-parent it when this route reaches it cheaper. Closed nodes are left
-    /// alone.
     fn add_node(&mut self, x: i32, y: i32, z: i32, diagonal: bool) -> Option<usize> {
         let new_idx = self.get_node(x, y, z)?;
         if self.nodes[new_idx].closed {
@@ -272,7 +234,6 @@ impl<'a> NodeBuffer<'a> {
             node.h = h;
             node.f = new_g + h;
             if in_open {
-                // "Update position in priority queue."
                 self.remove(new_idx);
             }
             self.offer(new_idx);
@@ -280,20 +241,9 @@ impl<'a> NodeBuffer<'a> {
         Some(new_idx)
     }
 
-    /// `NodeBuffer.isHighWeight` — is the cell beside a neighbour off the
-    /// buffer, impassable, or a step of more than 16 from `z`?
-    ///
-    /// `&mut self` despite the `is_` name, and deliberately so: [`get_node`]
-    /// *creates* the node on first touch, and for the cells one ring out from
-    /// the frontier this probe is usually what touches them first. Nodes are
-    /// keyed by (x, y) alone, while their `nswe` and `geo_height` are resolved
-    /// from whatever `z` created them ([`NodeLoc::new`]) — so a version of this
-    /// that peeked without inserting would leave those cells to be created
-    /// later, from a different `z`, and the search would see different heights
-    /// and exits there. Java allocates here too; the side effect is part of the
-    /// algorithm, not a wart to be borrowed away.
-    ///
-    /// [`get_node`]: Self::get_node
+    /// `&mut self` on purpose: probing creates the node, whose exits and height
+    /// come from the `z` that created it, so peeking without inserting would
+    /// change the search.
     fn is_high_weight(&mut self, x: i32, y: i32, z: i32) -> bool {
         match self.get_node(x, y, z) {
             None => true,
@@ -304,8 +254,6 @@ impl<'a> NodeBuffer<'a> {
         }
     }
 
-    /// `NodeBuffer.getCost` — the 3D distance to the target, z scaled down by
-    /// 16 (cells are 16 units wide).
     fn cost(&self, x: i32, y: i32, z: i32) -> f64 {
         let dx = f64::from(x - self.target_x);
         let dy = f64::from(y - self.target_y);
@@ -313,9 +261,6 @@ impl<'a> NodeBuffer<'a> {
         (dx * dx + dy * dy + (dz * dz) / 256.0).sqrt()
     }
 
-    // --- `_openList`, a `java.util.PriorityQueue` ---
-
-    /// The queue's comparator: f, then h (`Double.compare`).
     fn cmp(&self, a: usize, b: usize) -> std::cmp::Ordering {
         let (a, b) = (&self.nodes[a], &self.nodes[b]);
         a.f.total_cmp(&b.f).then(a.h.total_cmp(&b.h))
@@ -326,14 +271,12 @@ impl<'a> NodeBuffer<'a> {
         self.nodes[node].heap_pos = k.to_i32();
     }
 
-    /// `PriorityQueue.offer`.
     fn offer(&mut self, node: usize) {
         let k = self.open.len();
         self.open.push(node);
         self.sift_up(k, node);
     }
 
-    /// `PriorityQueue.poll`.
     fn poll(&mut self) -> Option<usize> {
         let result = *self.open.first()?;
         let last = self.open.pop()?;
@@ -344,7 +287,6 @@ impl<'a> NodeBuffer<'a> {
         Some(result)
     }
 
-    /// `PriorityQueue.remove(o)` → `removeAt(indexOf(o))`.
     fn remove(&mut self, node: usize) {
         let i = self.nodes[node].heap_pos.cast_unsigned() as usize;
         self.nodes[node].heap_pos = -1;
@@ -357,7 +299,6 @@ impl<'a> NodeBuffer<'a> {
         }
     }
 
-    /// `PriorityQueue.siftUpUsingComparator`.
     fn sift_up(&mut self, mut k: usize, node: usize) {
         while k > 0 {
             let parent = (k - 1) >> 1;
@@ -371,7 +312,6 @@ impl<'a> NodeBuffer<'a> {
         self.place(k, node);
     }
 
-    /// `PriorityQueue.siftDownUsingComparator`.
     fn sift_down(&mut self, mut k: usize, node: usize) {
         let n = self.open.len();
         let half = n >> 1;
@@ -391,19 +331,15 @@ impl<'a> NodeBuffer<'a> {
         self.place(k, node);
     }
 
-    /// `PathFinding.constructPath`: walk the parent chain from the target
-    /// back to the start, keeping only the points where the moving direction
-    /// changes, in start→target order as (`geo_x`, `geo_y`, `geo_height`).
     fn construct_path(&self, target: usize) -> Vec<(i32, i32, i32)> {
         let mut path = Vec::new();
         let mut previous_direction = (i32::MIN, i32::MIN);
         let mut temp = target;
         while self.nodes[temp].parent != -1 {
             let parent = self.nodes[temp].parent.cast_unsigned() as usize;
-            // The step away from the parent — and, under the plain strategy,
-            // the step away from the *grandparent* instead when those two hops
-            // form one clean diagonal, which is how Java collapses a staircase
-            // into a single route point.
+            // When the last two hops form a clean diagonal the direction is
+            // taken from the grandparent, which collapses a staircase into one
+            // route point.
             let mut direction = (
                 self.nodes[temp].loc.geo_x - self.nodes[parent].loc.geo_x,
                 self.nodes[temp].loc.geo_y - self.nodes[parent].loc.geo_y,
@@ -417,7 +353,6 @@ impl<'a> NodeBuffer<'a> {
                 }
             }
 
-            // Only add a new route point if the moving direction changes.
             if direction != previous_direction {
                 previous_direction = direction;
                 let loc = self.nodes[temp].loc;
@@ -431,8 +366,6 @@ impl<'a> NodeBuffer<'a> {
     }
 }
 
-/// The geo cell of a world location and the ground height there; `None` where
-/// no geodata is loaded.
 fn cell_with_geo(geo: &GeoEngine, (x, y, z): (i32, i32, i32)) -> Option<(i32, i32, i32)> {
     if !geo.has_geo(x, y) {
         return None;
@@ -440,13 +373,6 @@ fn cell_with_geo(geo: &GeoEngine, (x, y, z): (i32, i32, i32)) -> Option<(i32, i3
     Some((geo.get_geo_x(x), geo.get_geo_y(y), geo.get_height(x, y, z)))
 }
 
-/// `PathFinding.findPath`: the full search — buffer sizing, cell search,
-/// path construction, LOS postfilter — returning route points in world
-/// coordinates (`NodeLoc.getX()/getY()/getZ()`), or `None` when either end
-/// has no geodata, the target is farther than the largest buffer, or the
-/// search exhausts. `geo` is the view of the mover's instance;
-/// `playable` keeps its Java meaning (players get multiple postfilter
-/// passes, AI gets one).
 #[must_use]
 pub fn find_path(
     geo: GeoView<'_>,
@@ -458,7 +384,6 @@ pub fn find_path(
     let (gx, gy, gz) = cell_with_geo(&geo, from)?;
     let (gtx, gty, gtz) = cell_with_geo(&geo, to)?;
 
-    // Java `alloc`: smallest configured buffer that fits, none ⇒ no path.
     let size = 64 + 2 * (gx - gtx).abs().max((gy - gty).abs());
     let map_size = cfg.buffer_sizes.iter().copied().find(|&s| s >= size)?;
 
@@ -474,8 +399,6 @@ pub fn find_path(
         return Some(path);
     }
 
-    // LOS postfilter: drop every middle point the mover could skip by
-    // walking straight to the point after it. AI gets a single pass.
     let mut pass = 0;
     loop {
         pass += 1;
@@ -506,10 +429,6 @@ mod tests {
     use crate::tests::{BASE_GEO_Y, world};
     use crate::{synthetic_region, wall_column, wall_column_with_gap};
 
-    /// Flat ground with a north-south wall at local cell x == 10, open only
-    /// at local y ∈ [1000, 1004) — the classic walk-around case. The scene
-    /// sits ~1000 cells from the region edges so the search cannot skirt the
-    /// wall through unloaded void (see [`wall_column_with_gap`]).
     fn walled_engine() -> GeoEngine {
         let mut engine = GeoEngine::empty();
         engine.set_region(11, 10, synthetic_region(wall_column_with_gap(1000..1004)));
@@ -522,19 +441,16 @@ mod tests {
         let cfg = PathConfig::default();
         let (x0, y0) = world(&g, 5, 995);
         let (x1, y1) = world(&g, 15, 995);
-        // Sanity: the straight line is blocked.
         assert!(!g.can_move_to_target(x0, y0, 0, x1, y1, 0));
 
         let path =
             find_path(g.within(0), &cfg, (x0, y0, 0), (x1, y1, 0), true).expect("path via the gap");
         assert_ne!(path, [] as [(i32, i32, i32); 0]);
-        // The route must dip south into the gap rows.
         let gap_y = g.get_world_y(BASE_GEO_Y + 1000);
         assert!(
             path.iter().any(|&(_, py, _)| py >= gap_y),
             "path {path:?} should pass through the gap at y >= {gap_y}"
         );
-        // Every consecutive leg of the postfiltered path is walkable.
         let (mut cx, mut cy, mut cz) = (x0, y0, 0);
         for &(px, py, pz) in &path {
             assert!(
@@ -543,14 +459,10 @@ mod tests {
             );
             (cx, cy, cz) = (px, py, pz);
         }
-        // And the last point is the destination cell.
         let (lx, ly, _) = *path.last().unwrap();
         assert_eq!((lx, ly), (x1, y1));
     }
 
-    /// **The open list is `java.util.PriorityQueue`'s heap.** Polls come out
-    /// by f, then h, and a node re-weighed while open (Java's `remove` +
-    /// `add`) moves to its new place; every polled node leaves the heap.
     #[test]
     fn round12_open_list_orders_by_f_then_h() {
         fn open(buf: &mut NodeBuffer<'_>, x: i32, f: f64, h: f64) -> usize {

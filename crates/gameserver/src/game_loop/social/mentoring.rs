@@ -1,27 +1,3 @@
-//! Mentoring: Java's `MentorManager`, the five `clientpackets/mentoring`
-//! handlers, and the listener half of the `MentorGuide` script
-//! (`ai/others/MentorGuide`), whose NPC half is the `mentor_guide` script.
-//!
-//! An awakened character (`SIXTH_CLASS_GROUP`) offers to mentor someone below
-//! level 86 on their main class. Once the offer is accepted the mentee gets the
-//! mentoring buffs and a summon skill, the mentor a buff and three skills, and
-//! each level the mentee reaches can mail the mentor Mentee's Marks. The bond
-//! ends when the mentee awakens or passes level 85 (graduation), or when either
-//! side cancels it; both leave the mentor a penalty before the next mentee.
-//!
-//! Java bugs fixed here:
-//! * F103: the mentor's skills are taken away once their last mentee goes.
-//!   Java tests `getMentees(id) == null`, which an empty list never is.
-//! * F104: the graduation message to the mentee names the mentor, not the
-//!   mentee.
-//! * F106: a mentee who cancels tells the mentor the mentee's name, not the
-//!   mentor's own, and an offline mentor no longer throws.
-//! * F107: `ListMenteeWaiting` pages the candidates 64 at a time. Java writes
-//!   every candidate on page 1, nothing after it, and a count of `size % 64`.
-//! * F108: a penalty given to an offline mentor is saved.
-//! * F109: the mentoring skills reach the client's skill window when they are
-//!   granted or taken.
-
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -31,26 +7,20 @@ use data::model::mentoring::MemberInfo;
 use db::DbCommand;
 use network::server_packets::{self as sp, SmParam, sm_ids};
 
-/// The mentee's Mentor's Guidance, kept only while the mentor is online.
+/// Kept only while the mentor is online.
 pub(crate) const MENTEE_BUFFS: [i32; 1] = [9233];
-/// The mentee's songs and sonatas, kept whether or not the mentor is online.
+/// Kept whether or not the mentor is online.
 pub(crate) const MENTEE_BUFFS_WITHOUT_MENTOR_ONLINE: [i32; 7] =
     [9227, 9228, 9230, 9231, 17082, 17083, 17084];
-/// The mentor's Mentee's Appreciation.
 pub(crate) const MENTOR_BUFFS: [i32; 1] = [9256];
-/// Mentee's Mentor Summon.
 pub(crate) const MENTEE_MENTOR_SUMMON: i32 = 9379;
-/// The mentor's Knight's, Wizard's and Warrior's Harmony.
 pub(crate) const MENTOR_SKILLS: [i32; 3] = [9376, 9377, 9378];
 
 const MENTEE_CERT: i32 = 33800;
 const MENTEE_MARK: i32 = 33804;
 const MENTEE_HEADPHONE: i32 = 34759;
-/// `MAX_LEVEL`: a mentee above it graduates.
 const MAX_LEVEL: i32 = 85;
-/// `ListMenteeWaiting.PLAYERS_PER_PAGE`.
 const PLAYERS_PER_PAGE: usize = 64;
-/// The 5-minute `REMOVE_BUFFS` timer.
 const REMOVE_BUFFS_DELAY_MS: u64 = 5 * 60 * 1000;
 const MENTEE_REWARD_LV_VAR: &str = "MENTEE_REWARD_LV";
 
@@ -60,17 +30,11 @@ const MENTEE_ADDED_BODY: &str = "Greetings. This is the Mentor Guide.\n\nYou wil
 const MENTEE_GRADUATE_TITLE: &str = "Congratulations on your graduation";
 const MENTEE_GRADUATE_BODY: &str = "Greetings! This is the Mentor Guide.\nCongratulations!  Did you enjoy the time with a mentor? Here is a Mentee Certificate for graduating.\n\nFind me in town, and I'll give you a Diploma if you show me your Mentee Certificatee. You'll also get a small graduation gift!\n\nNow, on to your next Adventure!";
 
-/// Whether this skill is one of the mentoring skills the script grants with
-/// `addSkill(skill, false)`: never saved, granted again at login.
+/// These skills are never saved; they are granted again at login.
 pub(crate) fn is_mentoring_skill(skill_id: i32) -> bool {
     skill_id == MENTEE_MENTOR_SUMMON || MENTOR_SKILLS.contains(&skill_id)
 }
 
-// ---------------------------------------------------------------------------
-// MentorManager
-// ---------------------------------------------------------------------------
-
-/// `MentorManager.load`, from the boot event.
 pub(crate) fn on_loaded(
     world: &mut World,
     pairs: Vec<(i32, i32)>,
@@ -90,22 +54,20 @@ pub(crate) fn on_loaded(
     }
 }
 
-/// `Player.isMentor()`.
 pub(crate) fn is_mentor(world: &World, object_id: i32) -> bool {
     world.mentoring.is_mentor(object_id)
 }
 
-/// `Player.isMentee()`.
 pub(crate) fn is_mentee(world: &World, object_id: i32) -> bool {
     world.mentoring.is_mentee(object_id)
 }
 
-/// `Mentee.isOnline()`: in the world, offline shops included.
+/// Offline shops count as online.
 fn is_online(world: &World, object_id: i32) -> bool {
     world.objects.has_component::<Player>(&object_id)
 }
 
-/// `Mentee.isOnlineInt()`: 1 online, 2 in offline mode, 0 out.
+/// 1 online, 2 in offline mode, 0 out.
 fn online_int(world: &World, object_id: i32) -> i32 {
     if !is_online(world, object_id) {
         0
@@ -116,8 +78,6 @@ fn online_int(world: &World, object_id: i32) -> i32 {
     }
 }
 
-/// The `Mentee` view of a character: live while online, the cached row
-/// otherwise.
 fn member(world: &World, object_id: i32) -> Option<MemberInfo> {
     if let Some(p) = world.objects.get_component::<Player>(&object_id) {
         return Some(MemberInfo {
@@ -130,7 +90,6 @@ fn member(world: &World, object_id: i32) -> Option<MemberInfo> {
     world.mentoring.info(object_id).cloned()
 }
 
-/// Keep the cached row in step with an online character.
 fn remember(world: &mut World, object_id: i32) {
     if let Some(info) = member(world, object_id) {
         world.mentoring.set_info(info);
@@ -153,15 +112,11 @@ fn penalty_var(mentor: i32) -> String {
     format!("Mentor-Penalty-{mentor}")
 }
 
-/// `MentorManager.getMentorPenalty`, for an online mentor (the only one it is
-/// ever asked about).
 fn mentor_penalty(world: &World, mentor: i32) -> i64 {
     let key = penalty_var(mentor);
     world.comp_or(mentor, 0, |v: &PlayerVariables| v.get_long(&key, 0))
 }
 
-/// `MentorManager.setPenalty`. Java builds a fresh `PlayerVariables` for an
-/// offline mentor and never stores it; the row is written here (F108).
 fn set_penalty(world: &mut World, mentor: i32, penalty_ms: i64) {
     let value = (commons::util::now_millis() + penalty_ms).to_string();
     let var = penalty_var(mentor);
@@ -174,7 +129,6 @@ fn set_penalty(world: &mut World, mentor: i32, penalty_ms: i64) {
     }
 }
 
-/// `MentorManager.deleteMentor`: the row and the bond.
 fn delete_bond(world: &mut World, mentor: i32, mentee: i32) {
     let _ = world.db.send(DbCommand::DeleteMentee {
         mentor_id: mentor,
@@ -183,7 +137,6 @@ fn delete_bond(world: &mut World, mentor: i32, mentee: i32) {
     world.mentoring.remove(mentor, mentee);
 }
 
-/// `isAllMenteesOffline(mentor, menteeId)`: every mentee but this one is out.
 fn all_mentees_offline(world: &World, mentor: i32, except: i32) -> bool {
     !world
         .mentoring
@@ -200,7 +153,6 @@ fn has_online_mentees(world: &World, mentor: i32) -> bool {
         .any(|&m| is_online(world, m))
 }
 
-/// The ids of the player's live buffs whose skill `isMentoring`.
 fn mentoring_buffs(world: &World, object_id: i32) -> Vec<i32> {
     world
         .objects
@@ -219,14 +171,12 @@ fn mentoring_buffs(world: &World, object_id: i32) -> Vec<i32> {
         })
 }
 
-/// `MentorManager.cancelAllMentoringBuffs`.
 pub(crate) fn cancel_all_mentoring_buffs(world: &mut World, object_id: i32) {
     for skill_id in mentoring_buffs(world, object_id) {
         crate::game_loop::skills::effects::handle_buff_expire(world, object_id, skill_id);
     }
 }
 
-/// `skill.applyEffects(player, player)` for each of the level-1 skills.
 fn apply_self(world: &mut World, object_id: i32, skills: &[i32]) {
     if !is_online(world, object_id) {
         return;
@@ -240,11 +190,6 @@ fn apply_self(world: &mut World, object_id: i32, skills: &[i32]) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Packets
-// ---------------------------------------------------------------------------
-
-/// `new ExMentorList(player)`.
 fn mentor_list(world: &World, object_id: i32) -> Vec<u8> {
     let (kind, others): (i32, Vec<i32>) = if is_mentor(world, object_id) {
         (1, world.mentoring.mentees_of(object_id).to_vec())
@@ -285,12 +230,6 @@ fn name_of(world: &World, object_id: i32) -> String {
     member(world, object_id).map_or_default(|m| m.name)
 }
 
-// ---------------------------------------------------------------------------
-// Client packets
-// ---------------------------------------------------------------------------
-
-/// `ConfirmMenteeAdd.validate`: the checks in Java's order, each answering the
-/// mentor.
 fn validate(world: &World, mentor: i32, mentee: i32) -> bool {
     let sm = |id| helpers::send_sm_bare_to_player(world, mentor, id);
     let Some(mentee_player) = world.objects.get_component::<Player>(&mentee) else {
@@ -355,7 +294,6 @@ fn validate(world: &World, mentor: i32, mentee: i32) -> bool {
     true
 }
 
-/// `RequestMenteeAdd` (ex 0xB7): offer to mentor a player by name.
 pub(crate) fn handle_request_mentee_add(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((mentor, target)) = helpers::player_and_fields::<String>(world, client_id, body)
     else {
@@ -380,7 +318,6 @@ pub(crate) fn handle_request_mentee_add(world: &mut World, client_id: u32, body:
     }
 }
 
-/// `ConfirmMenteeAdd` (ex 0xB4): the would-be mentee's answer.
 pub(crate) fn handle_confirm_mentee_add(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((mentee, (confirmed, mentor_name))) =
         helpers::player_and_fields::<(i32, String)>(world, client_id, body)
@@ -432,11 +369,9 @@ pub(crate) fn handle_confirm_mentee_add(world: &mut World, client_id: u32, body:
         &mentor_name,
     );
     send_mentor_list(world, mentee);
-    // `OnPlayerMenteeAdd`, notified asynchronously in Java: after the above.
     on_mentee_added(world, mentor, mentee);
 }
 
-/// `RequestMentorCancel` (ex 0xB5): either side ends the bond.
 pub(crate) fn handle_request_mentor_cancel(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (confirmed, name))) =
         helpers::player_and_fields::<(i32, String)>(world, client_id, body)
@@ -478,7 +413,6 @@ pub(crate) fn handle_request_mentor_cancel(world: &mut World, client_id: u32, bo
         set_penalty(world, mentor, leave);
         delete_bond(world, mentor, player);
         on_mentee_left(world, mentor, player);
-        // F106: the mentee's name, and only to an online mentor.
         let mentee_name = name_of(world, player);
         send_named(
             world,
@@ -489,8 +423,6 @@ pub(crate) fn handle_request_mentor_cancel(world: &mut World, client_id: u32, bo
     }
 }
 
-/// `RequestMenteeWaitingList` (ex 0xB8): players in a level range who could
-/// take a mentor, one page of them (F107).
 pub(crate) fn handle_request_mentee_waiting_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((oid, [page, min_level, max_level])) =
         helpers::player_and_ints(world, client_id, body)
@@ -520,16 +452,10 @@ pub(crate) fn handle_request_mentee_waiting_list(world: &mut World, client_id: u
     );
 }
 
-// ---------------------------------------------------------------------------
-// MentorGuide's listeners
-// ---------------------------------------------------------------------------
-
-/// `handleMenteeSkills`.
 fn give_mentee_skill(world: &mut World, mentee: i32) {
     give_skills(world, mentee, &[MENTEE_MENTOR_SUMMON]);
 }
 
-/// `handleMentorSkills`: all three, unless the first is already known.
 fn give_mentor_skills(world: &mut World, mentor: i32) {
     give_skills(world, mentor, &MENTOR_SKILLS);
 }
@@ -547,7 +473,6 @@ fn give_skills(world: &mut World, oid: i32, ids: &[i32]) {
     for &id in ids {
         book.0.insert(id, 1);
     }
-    // F109: Java's `addSkill` alone leaves the skill window stale.
     crate::game_loop::admin::refresh_skill_list(world, oid);
 }
 
@@ -561,7 +486,6 @@ fn take_skills(world: &mut World, oid: i32, ids: &[i32]) {
     crate::game_loop::admin::refresh_skill_list(world, oid);
 }
 
-/// `mail(objectId, title, body, MENTOR_NPC, item × amount)`.
 fn send_mail(world: &mut World, to: i32, title: &str, body: String, item_id: i32, count: i64) {
     crate::game_loop::mail::send_system_mail(
         world,
@@ -573,7 +497,6 @@ fn send_mail(world: &mut World, to: i32, title: &str, body: String, item_id: i32
     );
 }
 
-/// `onMenteeAdded`.
 fn on_mentee_added(world: &mut World, mentor: i32, mentee: i32) {
     apply_self(world, mentor, &MENTOR_BUFFS);
     apply_self(world, mentee, &MENTEE_BUFFS);
@@ -591,18 +514,15 @@ fn on_mentee_added(world: &mut World, mentor: i32, mentee: i32) {
     );
 }
 
-/// Enter-world: `OnPlayerMenteeStatus(true)` or `OnPlayerMentorStatus(true)`.
 pub(crate) fn on_enter_world(world: &mut World, oid: i32) {
     on_status(world, oid, on_mentee_online, on_mentor_online);
 }
 
-/// Logout: `OnPlayerMenteeStatus(false)` or `OnPlayerMentorStatus(false)`,
-/// while the player is still in the world.
+/// Must run while the player is still in the world.
 pub(crate) fn on_logout(world: &mut World, oid: i32) {
     on_status(world, oid, on_mentee_offline, on_mentor_offline);
 }
 
-/// Runs the change for what `oid` is, a mentee or a mentor.
 fn on_status(
     world: &mut World,
     oid: i32,
@@ -652,13 +572,10 @@ fn on_mentee_offline(world: &mut World, mentee: i32) {
         sm_ids::YOUR_MENTEE_S1_HAS_DISCONNECTED,
         &name,
     );
-    // The leaving mentee is still in the world, so the list shows them online,
-    // as Java's (sent before `deleteMe` takes the player out) does.
     send_mentor_list(world, mentor);
 }
 
 fn on_mentor_online(world: &mut World, mentor: i32) {
-    // `cancelQuestTimer("REMOVE_BUFFS " + id)`.
     world.mentoring.removal_timers.remove(&mentor);
     let name = name_of(world, mentor);
     for mentee in world.mentoring.mentees_of(mentor).to_vec() {
@@ -679,9 +596,6 @@ fn on_mentor_online(world: &mut World, mentor: i32) {
 }
 
 fn on_mentor_offline(world: &mut World, mentor: i32) {
-    // `startQuestTimer("REMOVE_BUFFS " + id, 5 min)`; a second start while one
-    // is pending replaces it, as a quest timer of the same name would not, but
-    // both fire to the same effect.
     let seq = world.mentoring.next_timer_seq;
     world.mentoring.next_timer_seq += 1;
     world.mentoring.removal_timers.insert(mentor, seq);
@@ -704,8 +618,6 @@ fn on_mentor_offline(world: &mut World, mentor: i32) {
     }
 }
 
-/// The `REMOVE_BUFFS <mentorId>` timer: the online mentees lose Mentor's
-/// Guidance and get their list.
 pub(crate) fn handle_remove_buffs(world: &mut World, mentor: i32, seq: u64) {
     if world.mentoring.removal_timers.get(&mentor) != Some(&seq) {
         return;
@@ -722,8 +634,6 @@ pub(crate) fn handle_remove_buffs(world: &mut World, mentor: i32, seq: u64) {
     }
 }
 
-/// `onProfessionChange` (`OnPlayerProfessionChange`, fired from
-/// `setClassTemplate`).
 pub(crate) fn on_profession_change(world: &mut World, oid: i32) {
     if is_mentor(world, oid) {
         give_mentor_skills(world, oid);
@@ -738,7 +648,6 @@ pub(crate) fn on_profession_change(world: &mut World, oid: i32) {
     }
 }
 
-/// `onLevelIncreased` (`OnPlayerLevelChanged`).
 pub(crate) fn on_level_changed(world: &mut World, oid: i32) {
     if !is_mentee(world, oid) {
         return;
@@ -752,7 +661,6 @@ pub(crate) fn on_level_changed(world: &mut World, oid: i32) {
     }
 }
 
-/// `checkLevelForReward`: coins for the mentor, once per level.
 fn check_level_for_reward(world: &mut World, mentee: i32) {
     let level = helpers::level_of(world, mentee).unwrap_or(0);
     let Some(amount) = world.data.mentor_coins.get(level) else {
@@ -778,7 +686,6 @@ fn check_level_for_reward(world: &mut World, mentee: i32) {
     }
 }
 
-/// `handleGraduateMentee`.
 fn graduate(world: &mut World, mentee: i32) {
     cancel_all_mentoring_buffs(world, mentee);
     let Some(mentor) = world.mentoring.mentor_of(mentee) else {
@@ -801,10 +708,9 @@ fn graduate(world: &mut World, mentee: i32) {
         send_mentor_list(world, mentor);
     }
     take_skills(world, mentee, &[MENTEE_MENTOR_SUMMON]);
-    // Java does not take the mentor's skills here even when this was the last
-    // mentee; `onProfessionChange`/login only ever add them. Kept.
+    // The mentor's skills are deliberately not taken here, even when this was
+    // the last mentee.
     send_mentor_list(world, mentee);
-    // F104: the mentor's name, which the message asks for.
     let mentor_name = name_of(world, mentor);
     send_named(
         world,
@@ -822,10 +728,8 @@ fn graduate(world: &mut World, mentee: i32) {
     );
 }
 
-/// `onMenteeLeft`: the mentee cancelled.
 fn on_mentee_left(world: &mut World, mentor: i32, mentee: i32) {
     take_skills(world, mentee, &[MENTEE_MENTOR_SUMMON]);
-    // F103: Java's `getMentees(id) == null` is never true.
     if is_online(world, mentor) && world.mentoring.mentees_of(mentor).is_empty() {
         take_skills(world, mentor, &MENTOR_SKILLS);
         send_mentor_list(world, mentor);
@@ -833,13 +737,11 @@ fn on_mentee_left(world: &mut World, mentor: i32, mentee: i32) {
     send_mentor_list(world, mentee);
 }
 
-/// `onMenteeRemove`: the mentor cancelled.
 fn on_mentee_removed(world: &mut World, mentor: i32, mentee: i32) {
     if is_online(world, mentee) {
         take_skills(world, mentee, &[MENTEE_MENTOR_SUMMON]);
         send_mentor_list(world, mentee);
     }
-    // F103, as in `on_mentee_left`.
     if world.mentoring.mentees_of(mentor).is_empty() {
         take_skills(world, mentor, &MENTOR_SKILLS);
     }

@@ -1,7 +1,3 @@
-//! Krateis' Cube — port of `ai/areas/FantasyIsle/KrateisCube.java`: a monster
-//! of the cube is a point for whoever kills it. The match itself is
-//! [`crate::game_loop::events::krateis_cube`].
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const MONSTERS: [i32; 22] = [

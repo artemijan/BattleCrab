@@ -1,6 +1,3 @@
-//! Heroes: the boot-loaded crown, login re-apply, `claim_hero`, the
-//! season-end hero computation, the hero diary and the `ExHeroList` roll.
-
 use super::HERO_ACTION_GAINED_HERO;
 use super::HERO_SOCIAL_ACTION;
 use crate::game_loop::helpers::send_to_client;
@@ -15,7 +12,6 @@ use network::server_packets as sp;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
 use std::fmt::Write as _;
-/// Apply the boot-loaded `heroes` rows (Java `Hero.init`) into the live crown.
 pub(crate) fn apply_heroes_loaded(
     world: &mut World,
     heroes: &[HeroRow],
@@ -26,8 +22,6 @@ pub(crate) fn apply_heroes_loaded(
     world.olympiad.hero_fights.clear();
     apply_hero_fights(world, fights);
     world.olympiad.heroes = heroes.iter().map(|h| (h.char_id, h.class_id)).collect();
-    // `COMPLETE_HEROS`: the count of every hero there has been, so one who sat
-    // a round out counts on when crowned again.
     world.olympiad.hero_counts = counts.into_iter().collect();
     for h in heroes {
         world.olympiad.hero_counts.insert(h.char_id, h.count);
@@ -50,7 +44,6 @@ pub(crate) fn apply_heroes_loaded(
             )
         })
         .collect();
-    // Group the diary entries by hero (already oldest-first from the query).
     let mut hero_diary: rustc_hash::FxHashMap<i32, Vec<data::model::olympiad::DiaryEntry>> =
         rustc_hash::FxHashMap::default();
     for (char_id, time, action, param) in diary {
@@ -67,30 +60,17 @@ pub(crate) fn apply_heroes_loaded(
     tracing::info!("GameLoop: loaded {} Olympiad heroes.", heroes.len());
 }
 
-/// On enter-world, apply hero status to a crowned character (Java
-/// `Player.setHero(Hero.isHero(objectId))` — crowned **and** claimed, so a
-/// hero who has not visited the monument yet logs in without the status).
 pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
     if world.olympiad.is_hero(object_id) {
         crate::game_loop::admin::hero::set_hero(world, object_id, true);
     }
 }
 
-/// Java `Hero.claimHero`: the crowned character collects the status — at the
-/// Monument of Heroes, or through a GM's `//givehero`. Marks the crown claimed
-/// (in memory and in `heroes.claimed`), pays the clan its reputation, grants
-/// hero status/skills, plays the hero animation, and logs the deed in the diary.
-///
-/// The caller is responsible for the eligibility gate
-/// ([`OlympiadState::is_unclaimed_hero`]); Java's `claimHero` itself would
-/// happily crown a non-hero, and both of its call sites check first.
+/// Does not check eligibility: the caller must check `is_unclaimed_hero` first.
 pub(crate) fn claim_hero(world: &mut World, object_id: i32) {
     world.olympiad.claimed_heroes.insert(object_id);
     let _ = world.db.send(DbCommand::ClaimHero { char_id: object_id });
 
-    // "Clan member $c1 was named a hero. $s2 points have been added to your Clan
-    // Reputation." — clan level 5+ only, and the reputation is the clan's, not
-    // the hero's.
     let (clan_id, name) = world
         .objects
         .get_component::<Player>(&object_id)
@@ -108,19 +88,13 @@ pub(crate) fn claim_hero(world: &mut World, object_id: i32) {
     }
 
     crate::game_loop::admin::hero::set_hero(world, object_id, true);
-    // `broadcastPacket(new SocialAction(objectId, 20016))` — the hero animation.
     broadcast::broadcast_including_self(
         world,
         object_id,
         &sp::social_action(object_id, HERO_SOCIAL_ACTION),
     );
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
-    // `setHeroGained` — the diary's "gained hero" entry. Java then reloads the
-    // diary from the table (`loadDiary`); the live copy already holds every
-    // row, so appending the new one gives the same list.
     record_hero_diary(world, object_id, HERO_ACTION_GAINED_HERO, 0);
-    // `HERO_MESSAGE.put(objectId, "")`, which Java's shutdown writes back: a
-    // re-crowned hero starts with no words, as the `heroes` row is kept.
     if let Some(info) = world.olympiad.hero_info.get_mut(&object_id) {
         info.message.clear();
     }
@@ -130,9 +104,6 @@ pub(crate) fn claim_hero(world: &mut World, object_id: i32) {
     });
 }
 
-/// Java `Hero.setDiaryData` with the live half of `setRBkilled` /
-/// `setCastleTaken` / `claimHero`'s reload: write the `heroes_diary` row and
-/// append it to the diary the window reads, so it shows without a restart.
 pub(crate) fn record_hero_diary(world: &mut World, char_id: i32, action: i32, param: i32) {
     let time = commons::util::now_millis();
     let _ = world.db.send(DbCommand::SaveHeroDiary {
@@ -153,9 +124,6 @@ pub(crate) fn record_hero_diary(world: &mut World, char_id: i32, action: i32, pa
         });
 }
 
-/// `Olympiad.sortHerosToBe`: for each class of the `SIXTH_CLASS_GROUP`, the
-/// noble of that class with the most points becomes its hero: at least
-/// `OlympiadMinMatchesForPoints` matches, and one of them won.
 pub(crate) fn compute_heroes(world: &World) -> Vec<(i32, i32)> {
     let mut heroes = Vec::new();
     for hero_class in world.data.categories.ids("SIXTH_CLASS_GROUP") {
@@ -176,7 +144,6 @@ pub(crate) fn compute_heroes(world: &World) -> Vec<(i32, i32)> {
     heroes
 }
 
-/// The `olympiad_fights` of the heroes, read at boot and after each crowning.
 pub(crate) fn apply_hero_fights(world: &mut World, fights: Vec<(i32, FightRecord)>) {
     for (char_id, fight) in fights {
         world
@@ -188,8 +155,6 @@ pub(crate) fn apply_hero_fights(world: &mut World, fights: Vec<(i32, FightRecord
     }
 }
 
-/// `Hero.showHeroFights` (`_match?class=<classId>&page=<n>`): the bouts of the
-/// hero holding `classId`, oldest first.
 pub(crate) fn show_hero_fights(world: &mut World, client_id: u32, args: &str) {
     const PER_PAGE: usize = 20;
     let Some((class_id, page, char_id)) = hero_page(world, args) else {
@@ -275,21 +240,16 @@ pub(crate) fn show_hero_fights(world: &mut World, client_id: u32, args: &str) {
     send_to_client(world, client_id, sp::npc_html_message(0, &html));
 }
 
-/// `yyyy-MM-dd HH:mm`.
 fn fight_date(millis: i64) -> String {
     let (y, m, d, hour, minute, _) = commons::util::civil_from_millis(millis);
     format!("{y:04}-{m:02}-{d:02} {hour:02}:{minute:02}")
 }
 
-/// `Hero.calcFightTime`: `mm:ss`.
 fn fight_time(millis: i64) -> String {
     let seconds = millis / 1000;
     format!("{:02}:{:02}", seconds / 60 % 60, seconds % 60)
 }
 
-/// Java `Hero.showHeroDiary` (`_diary?class=<classId>&page=<n>`): render the
-/// paginated notable-deeds log of the hero holding `classId`. Java's
-/// `new NpcHtmlMessage()` carries no NPC object id (0).
 pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
     const PER_PAGE: usize = 10;
     let Some((class_id, page, char_id)) = hero_page(world, args) else {
@@ -306,7 +266,6 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
         return;
     };
 
-    // Entries newest-first; slice the requested page.
     let empty = Vec::new();
     let entries = world.olympiad.hero_diary.get(&char_id).unwrap_or(&empty);
     let total = entries.len();
@@ -331,7 +290,6 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
         color = !color;
     }
 
-    // Pagination buttons (Java's prev = older page, next = newer page).
     let prev = if total > 0 && last_shown < total - 1 {
         format!(
             "<button value=\"Prev\" action=\"bypass _diary?class={class_id}&page={}\" \
@@ -356,13 +314,12 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
         .replace("%list%", &list)
         .replace("%buttprev%", &prev)
         .replace("%buttnext%", &next)
-        // The hero's own words, as text: Java pastes them as html, so a hero could
-        // put buttons on a page that everyone reads.
+        // The hero's words are untrusted text: escape them, or a hero could put
+        // buttons on a page everyone reads.
         .replace(
             "%message%",
             &crate::game_loop::helpers::html_text(&info.message),
         );
-    // `diaryReply.disableValidation()`: the diary lines are the hero's text.
     crate::game_loop::helpers::send_html_unvalidated(
         world,
         client_id,
@@ -370,8 +327,8 @@ pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
     );
 }
 
-/// Format one diary entry's action (Java `showHeroDiary`'s three `ACTION_*`
-/// cases): 1 raid-killed (NPC name), 2 hero-gained, 3 castle-taken (castle name).
+/// Actions: 1 raid boss killed (param = NPC id), 2 became a hero, 3 castle
+/// taken (param = castle id).
 fn diary_action_text(world: &World, action: i8, param: i32) -> String {
     match action {
         1 => world
@@ -389,8 +346,6 @@ fn diary_action_text(world: &World, action: i8, param: i32) -> String {
     }
 }
 
-/// What a `?class=<classId>&page=<n>` link asks for: the class, the page (from
-/// 1) and the hero holding that class. `None` when no hero does.
 fn hero_page(world: &World, args: &str) -> Option<(i32, usize, i32)> {
     let class_id = query_param(args, "class").unwrap_or(0);
     let page = query_param(args, "page").unwrap_or(1).max(1).to_usize();
@@ -402,23 +357,17 @@ fn hero_page(world: &World, args: &str) -> Option<(i32, usize, i32)> {
     Some((class_id, page, char_id))
 }
 
-/// Read an integer `key` from a `?a=1&b=2` query string.
 fn query_param(args: &str, key: &str) -> Option<i32> {
     args.trim_start_matches('?')
         .split('&')
         .find_map(|kv| kv.strip_prefix(key)?.strip_prefix('=')?.parse().ok())
 }
 
-/// Java `SimpleDateFormat("yyyy-MM-dd HH")` on the diary timestamp (UTC, like the
-/// rest of the port). Hinnant's civil-from-days.
 fn diary_date(millis: i64) -> String {
     let (y, m, d, hour, _, _) = commons::util::civil_from_millis(millis);
     format!("{y:04}-{m:02}-{d:02} {hour:02}")
 }
 
-/// Java `ExHeroList` (`Hero.getHeroes`): send the current heroes' roll — name,
-/// class, and (resolved from the live clan registry) clan/ally names + crests +
-/// the times-been-a-hero count.
 pub(crate) fn send_hero_list(world: &World, client_id: u32) {
     let rows: Vec<sp::HeroListRow> = world
         .olympiad
@@ -451,9 +400,6 @@ pub(crate) fn send_hero_list(world: &World, client_id: u32) {
     send_to_client(world, client_id, sp::ex_hero_list(&rows));
 }
 
-/// `RequestWriteHeroWords`: a hero sets the words atop their diary, up to
-/// 300 characters. Java keeps them in `HERO_MESSAGE` and writes the
-/// `heroes` row at shutdown; this writes it at once.
 pub(crate) fn handle_request_write_hero_words(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, words)) =
         crate::game_loop::helpers::player_and_fields::<String>(world, client_id, body)
@@ -492,7 +438,6 @@ mod diary_tests {
         // 2024-01-01 00:00:00 UTC = epoch day 19723.
         let ms = 19723i64 * 86_400_000;
         assert_eq!(diary_date(ms), "2024-01-01 00");
-        // + 13h30m → hour 13, same day.
         assert_eq!(
             diary_date(ms + 13 * 3_600_000 + 30 * 60_000),
             "2024-01-01 13"

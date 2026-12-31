@@ -1,16 +1,3 @@
-//! The Man of Mystery (10791) — port of
-//! `dist/game/data/scripts/quests/Q10791_TheManOfMystery/`: after 10790,
-//! Dokara has the Marauder break five Suspicious Cocoons in the Swamp of
-//! Screams. The fifth calls up a Needle Stakato Captain, and Kain van Halter
-//! runs in to fight it. Hitting the captain calls five Needle Stakatos once.
-//!
-//! F176: the start button checks nothing; the port checks level, race, class
-//! and 10790. F194: a cocoon broken after the captain fell set the quest back
-//! a step and called up another captain, even after the quest was done; the
-//! port calls the captain only while the captain step is open. "thank"
-//! deleted whatever NPC the player was talking to; the port deletes only
-//! Kain.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Class, Finished, Levels, Race},
@@ -23,19 +10,15 @@ use crate::scripts::quests::q10790_a_mercenary_helper::{ERTHEIA, MARAUDER, MAX_L
 
 pub const QUEST_NAME: &str = "Q10791_TheManOfMystery";
 
-// NPCs
 const DOKARA: i32 = 33847;
 const KAIN_VAN_HALTER: i32 = 33993;
-// Monsters
 const SUSPICIOUS_COCOON: i32 = 27536;
 const SUSPICIOUS_COCOON1: i32 = 27537;
 const SUSPICIOUS_COCOON2: i32 = 27538;
 const NEEDLE_STAKATO_CAPTAIN: i32 = 27542;
 const NEEDLE_STAKATO: i32 = 27543;
-/// The captain's `scriptValue`: its five stakatos came already.
 const CALLED: &str = "Q10791_called";
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33847-01.htm"),
     (ANY, Between(1, 2), "33847-05.html"),
@@ -43,7 +26,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.html"),
     (Race(ERTHEIA), "noErtheia.html"),
@@ -57,8 +39,6 @@ const START: &[StartRule] = &[
 pub struct Q10791TheManOfMystery;
 
 impl Q10791TheManOfMystery {
-    /// The captain rises at the cocoon and goes for the player; Kain lands
-    /// near the player and fights it.
     fn call_captain(ctx: &mut QuestCtx) {
         let player = ctx.player;
         let (Some(at), Some((px, py, pz, _))) =
@@ -71,12 +51,10 @@ impl Q10791TheManOfMystery {
         };
         let kain_at = (px + ctx.roll(201) - 100, py + ctx.roll(201) - 100, pz, 0);
         if let Some(kain) = ctx.add_spawn(KAIN_VAN_HALTER, kain_at, true, 300_000, 0) {
-            // `kain.setRunning()`.
             ctx.npc_set_running(kain);
             ctx.npc_set_invul(kain, true);
-            // `kain.reduceCurrentHp(1, monster, null)`: the captain's point of
-            // damage (blocked by the invul) leaves its hate on Kain, who goes
-            // for it on his next think.
+            // The captain's point of damage, blocked by the invulnerability,
+            // still leaves hate on Kain, who goes for it on his next think.
             ctx.npc_reduce_current_hp(kain, 1.0, captain);
         }
         ctx.npc_attack_player_desire(captain, player);
@@ -171,9 +149,6 @@ impl QuestScript for Q10791TheManOfMystery {
             return;
         }
         Self::count_kill(ctx);
-        // Java sends the two counts from `onKill` alone (it has no
-        // `getNpcLogList`), so they show only after a kill, not at the start
-        // or after a relog.
         let log = [
             (
                 SUSPICIOUS_COCOON,

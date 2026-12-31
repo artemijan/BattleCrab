@@ -1,6 +1,3 @@
-//! A summon drawn into what its owner did: Orfen pulls it, a guard hunts it.
-//! Every roll is forced.
-
 use super::orfen_tests::heard_the_third_line;
 use super::*;
 use data::model::components::summons::{ServitorOf, SummonRef};
@@ -49,10 +46,6 @@ fn orfen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// Orfen's `onSkillSee` on a summon's cast pulls the owner's servitor onto
-/// her (`teleToLocation(npc.getLocation())`, her heading too) and names the
-/// owner; the owner stays where they are. Out of 1000 of her, the summon is
-/// left alone.
 #[test]
 fn orfen_pulls_a_casting_summon_onto_herself() {
     let (mut world, _db, _l) = orfen_world();
@@ -92,9 +85,6 @@ fn guard_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     combat_world_of(10.0, [(GUARD_ID, "Guard", 20, 500.0)])
 }
 
-/// The guard scan visits summons: the summon of a PK (`asPlayer()` is its
-/// owner) gets the guard's 1 hate even with its owner out of the 500; a clean
-/// owner's summon is let be.
 #[test]
 fn a_guard_notices_a_pks_summon() {
     for reputation in [0, -500] {

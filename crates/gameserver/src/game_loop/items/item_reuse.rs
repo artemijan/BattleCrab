@@ -1,8 +1,3 @@
-//! An item's own reuse (Java `Creature._reuseTimeStampsItems`): the stamp
-//! `UseItem` sets after a successful use, the shared-group lookup, and the
-//! messages and `ExUseSharedGroupItem` that go with them. The skills an item
-//! casts keep their own reuse besides (`skills::cast::reuse`).
-
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::skills::{ItemReuse, ItemReuses};
@@ -12,7 +7,6 @@ fn remaining(world: &World, stamp: &ItemReuse) -> i64 {
     stamp.until_tick.saturating_sub(world.tick).to_i64() * 100
 }
 
-/// Java `getItemRemainingReuseTime(itemObjId)`: ms left, 0 when none.
 pub(crate) fn remaining_ms(world: &World, owner: i32, item_object_id: i32) -> i64 {
     world
         .objects
@@ -21,8 +15,8 @@ pub(crate) fn remaining_ms(world: &World, owner: i32, item_object_id: i32) -> i6
         .map_or(0, |s| remaining(world, s))
 }
 
-/// The reuse delay of an item that may be used again, 0 for one without;
-/// `None` while it cools down.
+/// `Some(delay)` when the item may be used (0 for one without reuse); `None`
+/// while it cools down.
 pub(crate) fn ready_with(
     world: &World,
     owner: i32,
@@ -34,8 +28,6 @@ pub(crate) fn ready_with(
     (reuse <= 0 || remaining_ms(world, owner, item_object_id) <= 0).then_some(reuse)
 }
 
-/// Java `getReuseDelayOnGroup(group)`: ms left on any stamp of the group, 0
-/// when none (or `group` is 0).
 pub(crate) fn group_remaining_ms(world: &World, owner: i32, group: i32) -> i64 {
     if group <= 0 {
         return 0;
@@ -52,8 +44,6 @@ pub(crate) fn group_remaining_ms(world: &World, owner: i32, group: i32) -> i64 {
         .unwrap_or(0)
 }
 
-/// Java `addTimeStampItem(item, reuse)`, or with `remaining_ms` for a
-/// restored stamp (`addTimeStampItem(item, reuse, systime)`).
 pub(crate) fn stamp(
     world: &mut World,
     owner: i32,
@@ -82,9 +72,6 @@ pub(crate) fn stamp(
     }
 }
 
-/// `UseItem.reuseData` and `ItemSkillsTemplate.checkReuse`'s message: a name
-/// and the time left, in hours, minutes or seconds. The name is the item's,
-/// except for `checkReuse` on a non-static item skill, which names the skill.
 pub(crate) fn send_remaining_message(
     world: &World,
     client_id: u32,
@@ -118,7 +105,6 @@ pub(crate) fn send_remaining_message(
     crate::game_loop::helpers::send_sm_to_client(world, client_id, id, &params);
 }
 
-/// `UseItem.sendSharedGroupUpdate`: only for an item in a group.
 pub(crate) fn send_shared_group_update(
     world: &World,
     client_id: u32,
@@ -136,8 +122,6 @@ pub(crate) fn send_shared_group_update(
     }
 }
 
-/// `UseItem`'s reuse gate: the item's own stamp, then its group's. Answers
-/// the player and returns `true` when the item is still cooling down.
 pub(crate) fn refuses_use(
     world: &World,
     client_id: u32,
@@ -166,8 +150,6 @@ pub(crate) fn refuses_use(
     true
 }
 
-/// `UseItem` after a handler answered `true`: stamp the item and tell the
-/// client about its group.
 pub(crate) fn on_used(
     world: &mut World,
     client_id: u32,
@@ -197,10 +179,8 @@ pub(crate) fn on_used(
     send_shared_group_update(world, client_id, item_id, group, i64::from(reuse), reuse);
 }
 
-/// Fixed (F135): `restoreItemReuse` sends an `ExUseSharedGroupItem` for each
-/// restored etc item in the inventory with a group, but it runs before the
-/// client is attached, so Java's packets go nowhere and the client shows no
-/// group cooldown after a relog. The port sends them at enter-world.
+/// Sent at enter-world: during the restore no client is attached yet, and
+/// without this it shows no group cooldown after a relog.
 pub(crate) fn send_restored_groups(world: &World, client_id: u32, player: i32) {
     let Some(reuses) = world.objects.get_component::<ItemReuses>(&player) else {
         return;

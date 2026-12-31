@@ -1,8 +1,3 @@
-//! Player-to-player trade packets: the incoming request (`SendTradeRequest`),
-//! the trade window (`TradeStart`), added-item echoes (`TradeOwnAdd`/
-//! `TradeOtherAdd`), the confirm echoes (`TradePressOwnOk`/`TradePressOtherOk`),
-//! and completion (`TradeDone`). Item blocks reuse the shared writer.
-
 use super::opcodes;
 use commons::network::{Opcode, PacketWriter};
 
@@ -10,19 +5,15 @@ use crate::enter_world::{OwnerRows, write_item_entry};
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 
-/// `SendTradeRequest` (0x70): a trade ask shown to the target, naming the sender.
 #[must_use]
 pub fn send_trade_request(sender_object_id: i32) -> Vec<u8> {
     opcodes::SEND_TRADE_REQUEST.ints(&[sender_object_id])
 }
 
-/// `TradeStart` mask bit: the partner is a GM, and their level is not shown.
 pub const TRADE_MASK_GM: u8 = 0x10;
 
-/// `TradeStart` (0x14): open the trade window against `partner`, listing this
-/// player's tradeable items. Sent as `send_type` 1 (the partner, the relation
-/// `mask` and, unless they are a GM, their level) and then 2 (the items, with
-/// `owner` answering each row's available byte).
+/// Sent twice: `send_type` 1 (partner, relation `mask` and, unless a GM,
+/// level), then 2 (the items, with `owner` giving each row's available byte).
 #[must_use]
 pub fn trade_start(
     send_type: u8,
@@ -46,8 +37,7 @@ pub fn trade_start(
     w.into_bytes()
 }
 
-/// `TradeOwnAdd` (0x1A) / `TradeOtherAdd` (0x1B): one item added to the trade,
-/// echoed to the adder (`own`) or the partner, as `send_type` 1 and then 2.
+/// Sent twice, as `send_type` 1 and then 2.
 #[must_use]
 pub fn trade_add(
     send_type: u8,
@@ -65,18 +55,13 @@ pub fn trade_add(
     if send_type == 2 {
         w.write_i32(1);
     }
-    w.write_i32(1); // items added
+    w.write_i32(1);
     write_item_entry(&mut w, &as_trade_item(item), template, false);
     w.into_bytes()
 }
 
-/// The row `new ItemInfo(TradeItem)` writes: a trade item carries no mana
-/// (-1) and no time (`-9999`, so no restyle countdown either).
-///
-/// J, fixed: Java's `TradeItem(Item, …)` copies the augmentation's second
-/// option into `_augmentationOption1` as well, leaving option 2 at -1, so
-/// `ItemInfo(TradeItem)` never shows an augment in a trade row; the port keeps
-/// the item's augmentation.
+/// A trade row carries no mana (-1) and no time (-9999); it keeps the
+/// augmentation.
 pub(crate) fn as_trade_item(item: &ItemInstance) -> ItemInstance {
     let mut shown = ItemInstance {
         mana_left: -1,
@@ -87,11 +72,8 @@ pub(crate) fn as_trade_item(item: &ItemInstance) -> ItemInstance {
     shown
 }
 
-/// `TradeUpdate` (0x81): the adder's own inventory entry for an item just
-/// offered, showing what is left in the bag. Phase 1 is the bare header.
-/// `remaining` is the inventory count less the offered count; the change type
-/// is 3 (modified) while a stackable has some left, otherwise 2 (removed).
-/// Java's count overload of `writeItem` writes 1 for `customType2`.
+/// Change type 3 (modified) while a stackable still has some left in the bag,
+/// otherwise 2 (removed).
 #[must_use]
 pub fn trade_update(
     send_type: u8,
@@ -119,13 +101,11 @@ pub fn trade_update(
     w.into_bytes()
 }
 
-/// `TradeOtherDone` (0x82, `TRADE_PRESS_OTHER_OK`): the partner confirmed.
 #[must_use]
 pub fn trade_other_done() -> Vec<u8> {
     opcodes::TRADE_PRESS_OTHER_OK.packet(&[])
 }
 
-/// `TradeDone` (0x1C): `1` = the trade completed, `0` = it was cancelled.
 #[must_use]
 pub fn trade_done(success: bool) -> Vec<u8> {
     opcodes::TRADE_DONE.ints(&[i32::from(success)])

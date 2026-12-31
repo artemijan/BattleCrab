@@ -1,7 +1,3 @@
-//! Java's `scripts/quests/`: one file per Java quest folder
-//! (`Q00013_ParcelDelivery/` is `q00013_parcel_delivery.rs`), plus the files
-//! that port several quests of one family. Flat, as in Java.
-
 pub(in crate::scripts) mod adventurer_daily_hunt;
 pub mod altar_and_fairy_missions;
 pub mod best_choice_missions;

@@ -1,9 +1,5 @@
-//! Residential skills: what each castle grants, and how capturing or losing
-//! one moves them. The clan hall lease.
-
 use super::*;
 
-/// Build a clan that owns `castle` with a single online member `leader`.
 fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
     Clan {
         castle_id: castle,
@@ -12,7 +8,6 @@ fn owner_clan(id: i32, leader: i32, castle: i32) -> Clan {
     }
 }
 
-/// A residence skill 593 gated to residence 3, with no social-class gate.
 fn residence_learn() -> data::pledge_skill_tree::PledgeSkillLearn {
     data::pledge_skill_tree::PledgeSkillLearn {
         skill_id: 593,
@@ -25,7 +20,6 @@ fn residence_learn() -> data::pledge_skill_tree::PledgeSkillLearn {
     }
 }
 
-/// A world where residence 3 grants the passive skill 593.
 fn residence_world() -> (World, db::CmdRx) {
     let (mut world, db_rx, _link) = quest_test_world();
     world
@@ -39,9 +33,6 @@ fn residence_world() -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
-/// **A castle-owning clan's member gets the castle's residential skills on
-/// login, and loses them when the castle is gone** (Java `Player.enterWorld` +
-/// `AbstractResidence.removeResidentialSkills`).
 #[test]
 fn residential_skills_granted_on_login_and_stripped() {
     let (mut world, mut db_rx) = residence_world();
@@ -64,14 +55,10 @@ fn residential_skills_granted_on_login_and_stripped() {
     );
 }
 
-/// **Capturing a castle moves its residential skills** — the former owner's
-/// online member loses them, the captor's gains them (Java `Castle.setOwner`).
 #[test]
 fn capturing_a_castle_moves_residential_skills() {
     let (mut world, mut db_rx) = residence_world();
     siege_under_way(&mut world, 3, 500, 700);
-    // Defender clan 500 owns castle 3; attacker clan 700 owns nothing. Both
-    // leaders online.
     let _def = ingame_player(&mut world, 1, 8002, 0, 0, 0);
     let _atk = ingame_player(&mut world, 2, 8003, 0, 0, 0);
     world.clans.insert(500, owner_clan(500, 8002, 3));
@@ -79,7 +66,6 @@ fn capturing_a_castle_moves_residential_skills() {
     for (oid, cid) in [(8002, 500), (8003, 700)] {
         world.player_mut(oid).clan_id = cid;
     }
-    // The defender already holds the skill (granted while owning).
     clans::give_residential_skills(&mut world, 8002, 3, 500);
     assert!(
         has_clan_skill(&world, 8002, 593),
@@ -99,20 +85,12 @@ fn capturing_a_castle_moves_residential_skills() {
     );
 }
 
-// --- G18.6: academy graduation, restrictions and mentorship ----------------
-
-/// **Residential skills follow clan membership, not just login.** A member who
-/// joins a castle-owning clan gets them at once (Java `addClanMember` →
-/// `addSkillEffects`), and a member who leaves loses them with the clan
-/// (`setClan(null)` → `removeResidentialSkills`) — otherwise a one-day
-/// membership would leave the buff on them for good.
 #[test]
 fn residential_skills_follow_joining_and_leaving() {
     let (mut world, mut db_rx) = residence_world();
     let _leader = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _recruit = ingame_player(&mut world, 2, 3003, 0, 0, 0);
     install_clan(&mut world, 5000, &[3001]);
-    // The clan owns castle 3.
     world.clans.get_mut(&5000).unwrap().castle_id = 3;
     drain_db(&mut db_rx);
 
@@ -121,7 +99,6 @@ fn residential_skills_follow_joining_and_leaving() {
         "an outsider has nothing"
     );
 
-    // Join.
     clans::handle_request_join_pledge(&mut world, 1, &invite_body(3003, 0));
     clans::handle_request_answer_join_pledge(&mut world, 2, &int_body(1));
     assert!(
@@ -129,7 +106,6 @@ fn residential_skills_follow_joining_and_leaving() {
         "joining a castle-owning clan grants the residential skill immediately"
     );
 
-    // Leave.
     clans::handle_request_withdrawal_pledge(&mut world, 2);
     assert!(
         !has_clan_skill(&world, 3003, 593),
@@ -137,8 +113,6 @@ fn residential_skills_follow_joining_and_leaving() {
     );
 }
 
-/// A lease check that fires before the due date is left over from an earlier
-/// owner or arming (Java cancels it); it charges nothing.
 #[test]
 fn a_lease_check_before_the_due_date_charges_nothing() {
     const HALL: i32 = 27;

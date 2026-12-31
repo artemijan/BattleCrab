@@ -1,8 +1,8 @@
 use super::*;
 use crate::game_loop::client::shortcuts;
 
-/// Client 1 registers a shortcut. The answer is always `ShortCutRegister`, then
-/// `sendSkillList()`: `SkillList` + `AcquireSkillList`.
+/// The answer to a shortcut registration is always `ShortCutRegister`, then
+/// `SkillList` and `AcquireSkillList`.
 #[track_caller]
 fn register_shortcut(
     world: &mut World,
@@ -16,7 +16,6 @@ fn register_shortcut(
     packets
 }
 
-/// The macro "m", which does nothing.
 fn empty_macro(id: i32) -> Macro {
     Macro {
         id,
@@ -28,9 +27,6 @@ fn empty_macro(id: i32) -> Macro {
     }
 }
 
-/// Registering a skill shortcut echoes `ShortCutRegister` + a `SkillList` /
-/// `AcquireSkillList` re-send (Java's quirk) and persists; deleting it re-sends the whole
-/// (now empty) `ShortCutInit` and deletes the row.
 #[test]
 fn register_and_delete_shortcut_round_trip() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
@@ -39,7 +35,6 @@ fn register_and_delete_shortcut_round_trip() {
     let packets = register_shortcut(&mut world, &mut rx, &shortcut_reg_body(2, 13, 1177, 1));
     assert_eq!(i32_at(&packets[0], 1), 2, "SKILL type");
     assert_eq!(packets[1][0], 0x5F, "SkillList re-send");
-    // `sendSkillList()`: the `AcquireSkillList` after the `SkillList`.
     assert_eq!(packets[2][0], server_packets::opcodes::ACQUIRE_SKILL_LIST);
     let scs = player_shortcuts(&world, 3001);
     assert_eq!(scs.len(), 1);
@@ -47,8 +42,6 @@ fn register_and_delete_shortcut_round_trip() {
         (scs[0].slot, scs[0].page, scs[0].id, scs[0].level),
         (1, 1, 1177, 1)
     );
-    // Memory-first: the shortcut lives in the Shortcuts component; no per-action
-    // DB write (it persists on the next flush).
     assert!(
         drain_db(&mut db_rx).is_empty(),
         "shortcut register does not touch the DB"
@@ -70,9 +63,6 @@ fn register_and_delete_shortcut_round_trip() {
     );
 }
 
-/// An ITEM shortcut referencing an object id not in the inventory isn't
-/// stored or persisted — but the `ShortCutRegister` echo and `SkillList`
-/// still go out, exactly like Java's unconditional replies.
 #[test]
 fn item_shortcut_without_item_not_stored_but_echoed() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
@@ -83,8 +73,6 @@ fn item_shortcut_without_item_not_stored_but_echoed() {
     assert!(drain_db(&mut db_rx).is_empty(), "not persisted");
 }
 
-/// `RequestMakeMacro` validation order: each refusal answers with Java's
-/// message and stores nothing.
 #[test]
 fn make_macro_validations() {
     use server_packets::sm_ids;
@@ -115,7 +103,7 @@ fn make_macro_validations() {
         assert_eq!(sm_id(&rx.try_recv().unwrap()), refusal, "{label}");
     }
 
-    // Macro cap: with more than 48 stored, registration is refused.
+    // Registration is refused only once more than 48 macros are stored.
     {
         let macros = world.comp_mut::<Macros>(3001);
         for i in 0..49 {
@@ -137,7 +125,6 @@ fn make_macro_validations() {
         "no rejected macro persisted"
     );
 
-    // A valid macro: id 0 → allocated 1000, ADD echo, persisted.
     shortcuts::handle_request_make_macro(
         &mut world,
         1,
@@ -151,13 +138,11 @@ fn make_macro_validations() {
     let stored = world.comp::<Macros>(3001).get(1000).unwrap().clone();
     assert_eq!(stored.commands.len(), 2);
     assert_eq!(stored.commands[1].cmd, "/sit");
-    // Memory-first: the macro lives in the Macros component; no per-action write.
     assert!(
         drain_db(&mut db_rx).is_empty(),
         "macro create does not touch the DB"
     );
 
-    // Editing it (real id) → MODIFY echo, still one macro.
     shortcuts::handle_request_make_macro(
         &mut world,
         1,
@@ -169,9 +154,6 @@ fn make_macro_validations() {
     assert_eq!(world.comp::<Macros>(3001).get(1000).unwrap().name, "buffs2");
 }
 
-/// Deleting a macro removes it, cascade-deletes the panel slots holding it
-/// (each re-sending `ShortCutInit`, like Java), and echoes the DELETE
-/// `SendMacroList`.
 #[test]
 fn delete_macro_cascades_panel_slots() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
@@ -205,24 +187,18 @@ fn delete_macro_cascades_panel_slots() {
     );
     assert_eq!(packets[1][0], server_packets::opcodes::MACRO_LIST);
     assert_eq!(packets[1][1], 0, "DELETE");
-    // Memory-first: the macro removal + shortcut cascade are in-memory (asserted
-    // above); nothing is written per action.
     assert!(
         drain_db(&mut db_rx).is_empty(),
         "macro delete cascade does not touch the DB"
     );
 }
 
-/// A skill upgrade rewrites the SKILL slots holding it: new level in the
-/// component, a `ShortCutRegister` echo, and a row upsert
-/// (`ShortCuts.updateShortCuts`, called from skill learn and level-up
-/// grants).
 #[test]
 fn skill_upgrade_updates_matching_shortcuts() {
     let (mut world, _db_tx, mut db_rx, _link) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(2, 0, 1177, 1));
-    shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(3, 1, 2, 0)); // an ACTION, untouched
+    shortcuts::handle_request_short_cut_reg(&mut world, 1, &shortcut_reg_body(3, 1, 2, 0));
     drain(&mut rx);
     drain_db(&mut db_rx);
 
@@ -246,22 +222,16 @@ fn skill_upgrade_updates_matching_shortcuts() {
         1003,
         "the echo carries the sub-level"
     );
-    // Memory-first: the level bump is in the Shortcuts component; no per-action write.
     assert!(
         drain_db(&mut db_rx).is_empty(),
         "shortcut level bump does not touch the DB"
     );
 
-    // No matching slot → no traffic.
     shortcuts::update_skill_shortcuts(&mut world, 3001, 9999, 1, 0);
     commons::assert_empty!(drain(&mut rx));
     assert!(drain_db(&mut db_rx).is_empty());
 }
 
-/// `from_char` restores the panel and macros; ITEM shortcuts whose object
-/// id left the inventory are pruned (`ShortCuts.restoreMe`'s verification),
-/// so they never reach the bundle and the next flush's reconcile drops their
-/// rows (`stale_item_shortcuts` identifies them).
 #[test]
 fn from_char_restores_and_prunes_shortcuts() {
     let (world, ..) = test_world();
@@ -315,8 +285,6 @@ fn from_char_restores_and_prunes_shortcuts() {
     assert_eq!(bundle.macros.entries[0].commands[0].cmd, "/loc");
 }
 
-/// The enter-world burst carries the real `ShortCutInit` and the macro LIST
-/// packets in Java's order (macros before `ItemList`, panel after it).
 #[test]
 fn enter_world_sends_macros_and_shortcut_panel() {
     let (mut world, ..) = test_world();
@@ -357,14 +325,10 @@ fn enter_world_sends_macros_and_shortcut_panel() {
     assert_eq!(m_pkt[6], 1, "one macro in the LIST burst");
 }
 
-/// A character logged out on a subclass is sized by that class's level:
-/// Java's `getLevel()` is the active class's, so a level-80 main on a
-/// level-1 subclass comes back with level-1 HP, MP and CP.
 #[test]
 fn from_char_sizes_vitals_by_the_active_subclass_level() {
     let data = dist::game_data_owned();
     let mut base = dummy_char(3002, "Main");
-    // A Human Fighter (0) on a Warrior (1) subclass.
     base.class_id = 0;
     base.base_class_id = 0;
     base.level = 80;
@@ -381,7 +345,6 @@ fn from_char_sizes_vitals_by_the_active_subclass_level() {
         dual: false,
     }];
     let on_sub = Player::from_char(&data, &sub);
-    // The same Warrior template, at level 1 on its own.
     let mut at_one = sub.clone();
     at_one.subclasses.clear();
     at_one.level = 1;

@@ -1,11 +1,6 @@
-//! `admin/cursed_weapons.rs` — the cursed-weapon panel, giving and removing
-//! one, and the goto that follows it.
-
 use super::*;
 use data::CursedWeaponData;
 
-/// An admin world with `weapons` out of the world, as at boot: the runtime list
-/// is built from the config.
 fn cursed_weapon_world(weapons: CursedWeaponData) -> (World, db::CmdRx) {
     let (mut world, _db_tx, db_rx, _link) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
@@ -15,7 +10,6 @@ fn cursed_weapon_world(weapons: CursedWeaponData) -> (World, db::CmdRx) {
     (world, db_rx)
 }
 
-/// `//cw_info` answers with each of `lines`.
 #[track_caller]
 fn assert_cw_info_says(
     world: &mut World,
@@ -32,9 +26,6 @@ fn assert_cw_info_says(
     }
 }
 
-/// `//cw_info` lists the cursed weapons; `//cw_add` activates one on the GM
-/// (item + karma swap + cursed-weapon flag + DB persist + world announce);
-/// `//cw_remove` reverses it. Port of `AdminCursedWeapons`.
 #[test]
 fn admin_cursed_weapons_info_add_remove() {
     const BLADE: i32 = 48190;
@@ -64,12 +55,9 @@ fn admin_cursed_weapons_info_add_remove() {
     let original_rep = -120;
     world.player_mut(7001).reputation = original_rep;
 
-    // //cw_info lists the weapon by name and id: it is nowhere.
     let nowhere = ["Made-up Blade (48190)", "Don't exist in the world."];
     assert_cw_info_says(&mut world, &mut rx, &nowhere);
 
-    // //cw_add 48190 — Java marks it confirmDlg, so it prompts first; the "yes"
-    // reply then activates it on the GM (no target).
     drain_db(&mut db_rx);
     gm(&mut world, 1, "cw_add 48190");
     let prompt = drain(&mut rx);
@@ -125,10 +113,8 @@ fn admin_cursed_weapons_info_add_remove() {
         "appearance announced"
     );
 
-    // //cw_info now shows the wielder.
     assert_cw_info_says(&mut world, &mut rx, &["Player holding: P7001"]);
 
-    // //cw_remove 48190 — end of life restores the wielder + resets state.
     drain_db(&mut db_rx);
     gm(&mut world, 1, "cw_remove 48190");
     let rm_pkts = drain(&mut rx);
@@ -154,16 +140,12 @@ fn admin_cursed_weapons_info_add_remove() {
     );
 }
 
-/// Java returns from `//cw_add` and `//cw_remove` without touching the
-/// `cwinfo.htm` window, which then offers stale buttons; the port redraws it
-/// after both (J, fixed).
 #[test]
 fn cursed_weapon_panel_redraws_after_give_and_remove() {
     let (mut world, _db_rx) = cursed_weapon_world(CursedWeaponData::load_from(data::DIST_GAME));
     let mut rx = ingame_player_access(&mut world, 1, 7003, 100);
     drain(&mut rx);
 
-    // "Give to Target" → confirm → the weapon is live on the GM.
     gm_cmd_confirmed(&mut world, "cw_add 8190");
     let html = last_admin_html(&drain(&mut rx)).expect("the panel is redrawn");
     assert!(html.contains("Remove"), "the live weapon offers Remove");
@@ -184,23 +166,11 @@ fn cursed_weapon_panel_redraws_after_give_and_remove() {
     );
 }
 
-/// `//cw_add 8689` then `//cw_remove 8689` — the Akamanah passive (3629) has to
-/// be gone from the live book *and* from every list the next flush writes.
-///
-/// The live half always worked; the flush half did not. `PlayerSaveData` ships
-/// both the live `SkillBook` **and** `Player.skills_by_index`, a login-time
-/// snapshot that still carried an entry for the class being played, and
-/// `store_player` inserts both. So after a relog while cursed (which is what
-/// puts 3629 into `character_skills`, and therefore into the banked map at the
-/// next login), removing the weapon dropped the `MaxCp` pump live but the
-/// banked row put 3629 straight back on the next flush — the reported "max CP
-/// returns to the cursed value after a relog".
 #[test]
 fn cursed_weapon_skill_not_persisted_after_removal() {
     let (mut world, mut db_rx) = cursed_weapon_world(CursedWeaponData::load_from(data::DIST_GAME));
     world.data.skill_data = dist::skills_owned();
     world.data.transforms = data::TransformData::load_from(data::DIST_GAME).into();
-    // The stages come from the skill table.
     world.cursed_weapons = game_loop::items::cursed_weapon::from_config(&world.data);
     let mut rx = ingame_player_access(&mut world, 1, 7009, 100);
     drain(&mut rx);
@@ -208,7 +178,6 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
 
     let max_cp_before = world.comp::<PlayerVitals>(7009).max_cp;
 
-    // //cw_add 8689 (+ confirm).
     gm_cmd_confirmed(&mut world, "cw_add 8689");
     drain(&mut rx);
 
@@ -220,16 +189,14 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
         "curse pumps MaxCp ({max_cp_before} -> {max_cp_cursed})"
     );
 
-    // An autosave while cursed writes 3629 to `character_skills`.
     let cursed_save = build_save_data(&world, 7009).expect("snapshot");
     assert!(
         cursed_save.skills.iter().any(|(id, _, _)| *id == 3629),
         "while cursed, the flush carries 3629"
     );
 
-    // A relog *while cursed* is the state that matters: the character loads
-    // with 3629 already in `character_skills`, so `Player.skills_by_index`
-    // banks it for the active class index. Seed exactly that.
+    // A relog while cursed loads 3629 into the banked skills of the active
+    // class index; seed exactly that.
     {
         let live: Vec<(i32, i32, i32)> = world
             .comp::<SkillBook>(7009)
@@ -242,7 +209,6 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
         p.skills_by_index.insert(ci, live);
     }
 
-    // //cw_remove 8689.
     gm(&mut world, 1, "cw_remove 8689");
     drain(&mut rx);
 
@@ -250,7 +216,6 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
     let max_cp_after = world.comp::<PlayerVitals>(7009).max_cp;
     assert_eq!(max_cp_after, max_cp_before, "MaxCp back to normal live");
 
-    // The flush that follows must not carry it, or the relog reloads it.
     let clean_save = build_save_data(&world, 7009).expect("snapshot");
     let ids: Vec<i32> = clean_save.skills.iter().map(|(id, _, _)| *id).collect();
     let by_index: Vec<(i32, Vec<i32>)> = clean_save
@@ -268,13 +233,6 @@ fn cursed_weapon_skill_not_persisted_after_removal() {
     );
 }
 
-/// `//cw_goto` tries the holder first, then the dropped item, and only reports
-/// "isn't in the World" when neither has a position.
-///
-/// The fall-through is the whole behaviour: a cursed weapon can be flagged
-/// activated while its holder carries no position (offline, mid-teleport), and
-/// Java still checks the ground item before giving up. Pinned because the
-/// command has no other test and the branch order is easy to flatten.
 #[test]
 fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
     use model::components::space::Position;
@@ -284,11 +242,10 @@ fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
     let item_id = world.cursed_weapons[0].item_id;
 
     let mut gm_rx = ingame_player_access(&mut world, 1, 9101, 100);
-    // Both anchors must be *registered* objects — components attached to an
-    // unknown object id are silently dropped by the store.
+    // Both anchors must be registered objects: components on an unknown object
+    // id are silently dropped.
     let _holder_rx = ingame_player_access(&mut world, 2, HOLDER, 0);
     let _item_rx = ingame_player_access(&mut world, 3, GROUND_ITEM, 0);
-    // The holder is flagged but has NO position — the case that must fall through.
     world.objects.remove_component::<Position>(&HOLDER);
     set_position(&mut world, GROUND_ITEM, (84_000, 148_000, -3400));
     world.cursed_weapons[0].is_activated = true;
@@ -306,7 +263,6 @@ fn cw_goto_falls_through_from_the_holder_to_the_dropped_item() {
         "the GM landed on the dropped item after the position-less holder"
     );
 
-    // With neither anchor placed, the command reports the weapon as absent.
     world.cursed_weapons[0].is_dropped = false;
     world.cursed_weapons[0].dropped_item_oid = 0;
     drain(&mut gm_rx);

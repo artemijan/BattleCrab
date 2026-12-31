@@ -1,12 +1,3 @@
-//! Process-level CPU and memory readings — `docs/MONITORING.md` §4.
-//!
-//! Both are cheap enough to read every sample: one syscall for CPU, one small
-//! procfs read for RSS. No `sysinfo`: it is a large dependency tree for two
-//! numbers.
-
-/// User + system CPU time this process has consumed since it started, in
-/// microseconds. `getrusage(RUSAGE_SELF)` sums every thread on both Linux and
-/// macOS, so the game thread, the tokio workers and the writers all count.
 #[cfg(unix)]
 #[must_use]
 pub fn cpu_micros() -> u64 {
@@ -25,8 +16,6 @@ pub fn cpu_micros() -> u64 {
     micros(usage.ru_utime) + micros(usage.ru_stime)
 }
 
-/// Windows has no `getrusage`; `GetProcessTimes` gives the same all-threads
-/// user + kernel totals, in 100 ns ticks.
 #[cfg(windows)]
 pub fn cpu_micros() -> u64 {
     use windows_sys::Win32::Foundation::FILETIME;
@@ -55,8 +44,6 @@ pub fn cpu_micros() -> u64 {
     (ticks(kernel) + ticks(user)) / 10
 }
 
-/// Resident set size in bytes: `/proc/self/statm`'s second field (resident
-/// pages) times the page size.
 #[cfg(target_os = "linux")]
 #[must_use]
 pub fn rss_bytes() -> Option<u64> {
@@ -69,8 +56,6 @@ pub fn rss_bytes() -> Option<u64> {
     (page_size > 0).then(|| pages * page_size.to_u64())
 }
 
-/// No procfs off Linux. `None` is stored as SQL `NULL`, so local macOS dev
-/// shows memory as unavailable while prod (Linux) reports it.
 #[cfg(not(target_os = "linux"))]
 #[must_use]
 pub fn rss_bytes() -> Option<u64> {
@@ -84,8 +69,7 @@ mod tests {
     #[test]
     fn cpu_time_only_moves_forward() {
         let before = cpu_micros();
-        // Burn enough CPU to cross Windows' ~15.6 ms accounting tick, so the
-        // reading has something to count on every platform.
+        // Burns past Windows' ~15.6 ms CPU accounting tick.
         let start = std::time::Instant::now();
         let mut x = 0u64;
         let mut i = 0u64;

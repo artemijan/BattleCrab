@@ -1,6 +1,3 @@
-//! Levels 81–82: Kahman's Queen Shyeed (146), Kintaijin's Stakato Nest
-//! hunts (240, 310) and Freya's soul cloak (10502).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, complete, created, kill, kill_until, npc_here, ti_world,
@@ -8,8 +5,6 @@ use crate::game_loop::testutils::story::{
 
 const Q146: &str = "Q00146_TheZeroHour";
 
-/// Kahman wants 109 first; Queen Shyeed's fang pays a supply box. F176:
-/// the start button does nothing before 109.
 #[test]
 fn q146_the_zero_hour() {
     let (mut world, _rx) = ti_world(81);
@@ -33,9 +28,6 @@ fn q146_the_zero_hour() {
 const Q240: &str = "Q00240_ImTheOnlyOneYouCanTrust";
 const Q310: &str = "Q00310_OnlyWhatRemains";
 
-/// 25 fangs for Kintaijin open 310, whose 500 Dirty Beads buy an
-/// accelerator and a jewel, again and again. F176: 310's start button
-/// does nothing before 240.
 #[test]
 fn q240_and_q310_stakato_nest() {
     let (mut world, _rx) = ti_world(81);
@@ -79,7 +71,6 @@ fn q240_and_q310_stakato_nest() {
 
 const Q10502: &str = "Q10502_FreyaEmbroideredSoulCloak";
 
-/// Twenty of Freya's fragments, from either mode, buy her cloak from 82.
 #[test]
 fn q10502_freya_soul_cloak() {
     let (mut world, _rx) = ti_world(81);

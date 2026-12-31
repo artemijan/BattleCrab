@@ -1,20 +1,9 @@
-//! Last Imperial Prince (119) — port of
-//! `dist/game/data/scripts/quests/Q00119_LastImperialPrince/`: the Nameless
-//! Spirit sends a holder of the Antique Brooch to Nurse Devorin in Rune for
-//! the lullaby she once sang. F176: the start button checks nothing; the
-//! port checks level 74 and the brooch. F197: coming back without the
-//! brooch ended the quest as completed, so it could never be taken again,
-//! though the page says to try again once the brooch is found; the port
-//! drops the quest instead.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00119_LastImperialPrince";
 
-// NPCs
 const NAMELESS_SPIRIT: i32 = 31453;
 const DEVORIN: i32 = 32009;
-// Item
 const ANTIQUE_BROOCH: i32 = 7262;
 const MIN_LEVEL: i32 = 74;
 
@@ -48,8 +37,6 @@ impl QuestScript for Q00119LastImperialPrince {
         match event {
             "31453-02.htm" | "31453-03.htm" | "31453-10.html" => {}
             "31453-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL || !has_brooch(ctx) {
                         return None;

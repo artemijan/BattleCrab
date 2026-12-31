@@ -1,6 +1,3 @@
-//! Two classic quests of the 50s: Hardin's More Than Meets the Eye (136)
-//! and Reva's Shrieks of Ghosts (371).
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 
@@ -13,7 +10,6 @@ const CLAYTON: i32 = 30464;
 const REVA: i32 = 30867;
 const PATRIN: i32 = 30929;
 
-/// `kills` of `npc_id` bring quest 136 to `cond`.
 #[track_caller]
 fn assert_kills_bring_q136_to(world: &mut World, kills: usize, npc_id: i32, cond: i32) {
     for _ in 0..kills {
@@ -22,8 +18,6 @@ fn assert_kills_bring_q136_to(world: &mut World, kills: usize, npc_id: i32, cond
     assert_eq!(quest_cond(world, PLAYER, Q136), Some(cond));
 }
 
-/// F183: the last button pays nothing before the last step; the whole
-/// chain through Errickin's ectoplasm, Clayton's crystals and the seal.
 #[test]
 fn q136_more_than_meets_the_eye() {
     let (mut world, _rx) = ti_world(50);
@@ -66,8 +60,6 @@ fn q136_more_than_meets_the_eye() {
     );
 }
 
-/// F182: no start below 59 or at Patrin, no drops before the start; Reva
-/// buys the urns, Patrin appraises porcelain, and the quest repeats.
 #[test]
 fn q371_shrieks_of_ghosts() {
     let (mut world, _rx) = ti_world(59);

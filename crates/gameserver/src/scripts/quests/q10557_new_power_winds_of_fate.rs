@@ -1,9 +1,3 @@
-//! New Power Winds Of Fate (10557) — port of
-//! `dist/game/data/scripts/quests/Q10557_NewPowerWindsOfFate/`: an Ertheia of
-//! the Balthus Knights awakened by Serenia in Faeron, once after "Charge at
-//! Antharas". F176 on the start button. F237: Serenia changed anyone, into
-//! either class.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, Race},
@@ -18,9 +12,10 @@ const SERENIA: i32 = 34394;
 const SAYHAS_BOX_EVISCERATOR: i32 = 40268;
 const SAYHAS_BOX_SAYHAS_SEER: i32 = 40269;
 
-/// The ask of Serenia's pages, "Seize Your Destiny"'s.
+/// Serenia's pages send their asks under 10338.
 const AWAKENING_ASK: i32 = 10338;
-/// The two Balthus classes of the Ertheia: the class, the page's letter, the button, the class it becomes, its box.
+/// The two Ertheia Balthus classes: the class, the page's letter, the button,
+/// the class it becomes, its box.
 const CLASSES: [(i32, char, i32, i32, i32); 2] = [
     (190, 'a', 3000, 188, SAYHAS_BOX_EVISCERATOR),
     (191, 'b', 3001, 189, SAYHAS_BOX_SAYHAS_SEER),
@@ -33,13 +28,11 @@ fn page(ctx: &QuestCtx, number: &str) -> Option<String> {
     mine(ctx).map(|(_, letter, ..)| format!("stig_q10557_{number}{letter}.htm"))
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(6), NO_QUEST),
     (Finished("Q10555_ChargeAtAntharas"), "stig_q10557_02.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "stig_q10557_01.htm"),
     (ANY, Completed, ALREADY_COMPLETED),

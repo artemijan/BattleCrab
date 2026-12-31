@@ -1,14 +1,4 @@
-/**
- * `/admin/logs` — search the servers' log files (docs/MONITORING.md §6).
- *
- * Results come newest first, a page at a time; "Load older" passes the
- * server's cursor back. A page can also end because the scan hit its time or
- * size budget (`truncated`) — that is not "no more results", so it is said
- * out loud and offered as "keep searching", never shown as an end of list.
- *
- * Every request is recorded server-side in the gmaudit log, because audit
- * streams hold player chat and IP addresses; the page says so up front.
- */
+// A `truncated` page means the scan hit its budget, not the end of the results.
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { type SubmitEvent, useEffect, useMemo, useState } from "react";
 
@@ -62,7 +52,6 @@ export function Logs() {
   const [q, setQ] = useState("");
   const [regex, setRegex] = useState(false);
   const [level, setLevel] = useState("");
-  /** The search actually run — set on submit, so typing does not re-query. */
   const [submitted, setSubmitted] = useState<LogSearchParams | null>(null);
 
   const services = useMemo(
@@ -72,8 +61,6 @@ export function Logs() {
   const serviceStreams = (streams.data?.streams ?? []).filter((s) => s.service === service);
   const isAudit = stream.startsWith("audit:");
 
-  // Default the pickers to the first available choice once streams load, and
-  // keep the stream valid when the service changes.
   useEffect(() => {
     if (!service && services[0]) setService(services[0]);
   }, [service, services]);
@@ -90,8 +77,7 @@ export function Logs() {
     initialPageParam: null as string | null,
     getNextPageParam: (last) => last.cursor,
     enabled: submitted !== null,
-    // A log search is a point-in-time read: never refetch it behind the
-    // admin's back (each request is also an audit record).
+    // No automatic refetch: each search is recorded in the audit log.
     staleTime: Number.POSITIVE_INFINITY,
     gcTime: 0,
   });
@@ -235,8 +221,6 @@ export function Logs() {
           )}
 
           {last?.truncated && (
-            // Not an error: the budget is doing its job. Amber, and phrased
-            // so it cannot be read as "that's everything".
             <p
               role="status"
               className="rounded-xl border border-amber-400/40 bg-amber-500/10 px-4 py-3 text-sm
@@ -274,7 +258,6 @@ const LEVEL_STYLE: Record<string, string> = {
   INFO: "bg-brand-500/10 text-brand-600 dark:text-brand-200",
 };
 
-/** Fields the row already shows in its own slots. */
 const SHOWN = new Set(["timestamp", "ts", "level", "message", "target", "event"]);
 
 function HitRow({ hit }: { hit: LogHit }) {
@@ -334,8 +317,6 @@ function HitRow({ hit }: { hit: LogHit }) {
   );
 }
 
-/** Each server searches its own files, so one that is down lists nothing;
- *  say so, rather than let it look like a server with no logs. */
 function DownServers({ sources }: { sources: TargetAnswer[] }) {
   const down = sources.filter((s) => !s.up);
   if (down.length === 0) return null;

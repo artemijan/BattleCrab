@@ -1,8 +1,3 @@
-//! Adena distribution: a party (or command channel) leader splits adena
-//! evenly across every member. `RequestDivideAdenaStart` opens it for all,
-//! `RequestDivideAdena` pays out, `RequestDivideAdenaCancel` from anyone in
-//! it closes it for all.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{client_for_player, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::party::command_channel::{cc_id_of_party, cc_members, party_id_of};
@@ -20,8 +15,6 @@ fn send_sm(world: &World, player: i32, sm: i16) {
     }
 }
 
-/// The party, its channel, and the members a split covers — after Java's
-/// leader checks, each refusal sent to `player`.
 struct Split {
     party: u32,
     cc: Option<u32>,
@@ -73,7 +66,6 @@ fn split_of(world: &World, player: i32) -> Option<Split> {
     Some(Split { party, cc, targets })
 }
 
-/// `RequestDivideAdenaStart`.
 pub(crate) fn handle_request_divide_adena_start(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -117,14 +109,12 @@ pub(crate) fn handle_request_divide_adena_start(world: &mut World, client_id: u3
     send_to_client(world, client_id, server_packets::ex_divide_adena_start());
 }
 
-/// The player behind `client_id` and the distribution they take part in.
 fn open_distribution(world: &World, client_id: u32) -> Option<(i32, AdenaDistribution)> {
     let player = world.player_oid(client_id)?;
     let distribution = world.comp_opt::<AdenaDistribution>(player)?;
     Some((player, distribution.clone()))
 }
 
-/// `RequestDivideAdenaCancel`: byte 0 cancels; anything else does nothing.
 pub(crate) fn handle_request_divide_adena_cancel(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(&flag) = body.first() else {
         return;
@@ -138,7 +128,6 @@ pub(crate) fn handle_request_divide_adena_cancel(world: &mut World, client_id: u
     cancel(world, &request);
 }
 
-/// Java `cancelDistribution`: tell every member and drop their requests.
 fn cancel(world: &mut World, request: &AdenaDistribution) {
     for &p in &request.players {
         if !world.objects.has_component::<Player>(&p) {
@@ -152,8 +141,6 @@ fn cancel(world: &mut World, request: &AdenaDistribution) {
     }
 }
 
-/// `RequestDivideAdena`: the distributor confirms `adena_count` from stack
-/// `adena_oid`.
 pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = commons::network::PacketReader::new(body);
     let (Some(adena_oid), Some(adena_count)) = (r.read_i32(), r.read_i64()) else {
@@ -189,8 +176,8 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
     }
     let members = split.targets.len().to_i64();
     let share = adena_count / members;
-    // `reduceAdena(…, sendMessage = false)`: nothing to take (a share of 0,
-    // or a negative count from the client) succeeds without a change.
+    // A share of 0 or a negative count from the client takes nothing and still
+    // succeeds.
     let total = share * members;
     if total > 0 && !inventory::take_items(world, client_id, player, ADENA_ID, total) {
         cancel(world, &request);

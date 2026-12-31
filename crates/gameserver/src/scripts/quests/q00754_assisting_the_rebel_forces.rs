@@ -1,9 +1,3 @@
-//! Assisting the Rebel Forces (754) — port of
-//! `dist/game/data/scripts/quests/Q00754_AssistingTheRebelForces/`: fifteen
-//! Kundas a day for Sizrak and a Mark of the Resistance, which the Temple of
-//! Tauti asks for. F176 on the start button. F227: it could be done once and
-//! never again, though the page says once a day.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
@@ -12,15 +6,10 @@ const SIZRAK: i32 = 33669;
 const COMMUNICATIONS_ASSISTANT: i32 = 33676;
 const REBELS_SUPPLY_BOX: i32 = 35549;
 const MARK_OF_THE_RESISTANCE: i32 = 34909;
-const KUNDAS: [i32; 3] = [
-    23224, // Kunda Guardian
-    23225, // Kunda Berserker
-    23226, // Kunda Executor
-];
+const KUNDAS: [i32; 3] = [23224, 23225, 23226];
 const OF_EACH: i32 = 5;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "sofa_sizraku_q0754_05.html")];
 
 pub struct Q00754AssistingTheRebelForces;

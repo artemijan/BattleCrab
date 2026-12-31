@@ -1,6 +1,3 @@
-//! Reading a character back out — the selection-screen list and the full
-//! per-character row set enter-world needs.
-
 use super::super::DbEvent;
 use super::super::EventTx;
 use super::account::{load_account_var, load_account_vars};
@@ -39,23 +36,12 @@ pub(crate) async fn reload(
         send_list,
     });
 }
-/// Java `CharInfoTable` — the offline character name -> id table, with each
-/// character's stored access level (`_accessLevels`). Mail is addressed by
-/// name to characters who need not be online, and refuses a GM addressee; it
-/// is loaded once and maintained on creation/deletion and access changes.
 pub(crate) async fn load_char_ids_by_name(db: &DatabaseConnection) -> Vec<(String, i32, i32)> {
     load_or_empty(db, entity::characters::Entity::find(), |row| {
-        (
-            // The name as stored: `mail::on_loaded` lowercases it for the
-            // lookup key and keeps this spelling for display.
-            row.char_name,
-            row.char_id,
-            row.accesslevel.unwrap_or(0),
-        )
+        (row.char_name, row.char_id, row.accesslevel.unwrap_or(0))
     })
     .await
 }
-/// `RESTORE_CHAR_SUBCLASSES` — a character's subclass slots.
 async fn load_subclasses(
     db: &DatabaseConnection,
     char_id: i32,
@@ -77,7 +63,6 @@ async fn load_subclasses(
     )
     .await
 }
-/// `loadCharacterSelectInfo`: rows for an account, expired deletions purged.
 async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData> {
     let rows = match entity::characters::Entity::find()
         .filter(entity::characters::Column::AccountName.eq(account))
@@ -92,8 +77,6 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
         }
     };
 
-    // Account-scoped prime (NCoin) balance — same for every char on the
-    // account. Best-effort: absent table/row → 0 (Java `restoreMe` catch).
     let prime_points = load_account_var(db, account, "PRIME_POINTS")
         .await
         .and_then(|v| v.parse::<i32>().ok())
@@ -106,7 +89,7 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
         let delete_time = row.deletetime;
         let object_id = row.char_id;
         if delete_time > 0 && now > delete_time {
-            delete_char(db, object_id).await; // restoreChar: purge expired
+            delete_char(db, object_id).await;
             continue;
         }
         match char_data_of(db, row, slot.to_i32(), prime_points, &account_vars).await {
@@ -114,20 +97,15 @@ async fn load_characters(db: &DatabaseConnection, account: &str) -> Vec<CharData
             Err(e) => error!("DB thread: character {object_id} left off the list: {e}"),
         }
     }
-    // Java lists the characters in `createDate` order, a character marked for
-    // deletion included where it stands. Slots are the list positions the
-    // client will send back, so renumber past the purged ones.
+    // Slots are the list positions the client sends back, so renumber past the
+    // purged ones.
     for (slot, c) in out.iter_mut().enumerate() {
         c.char_slot = slot.to_i32();
     }
     out
 }
-/// Everything hanging off one `characters` row, as the `CharData` the lobby and
-/// the offline-shop restore both consume. Split out of `load_characters` so a
-/// single character can be loaded by id without going through an account.
-///
-/// A read that fails fails the whole character. Java goes on with whatever it
-/// got, and the next save then replaces the rows it could not read with nothing.
+/// A failed read fails the whole character, or the next save would replace the
+/// unread rows with nothing.
 async fn char_data_of(
     db: &DatabaseConnection,
     row: &entity::characters::Model,
@@ -142,8 +120,6 @@ async fn char_data_of(
         let skills_by_index = load_skills(db, object_id).await?;
         let subclasses = load_subclasses(db, object_id).await?;
         let class_id_now = row.classid.unwrap_or(0);
-        // Java keeps the *active* class in `characters.classid`; the index is
-        // whichever subclass slot carries it (0 when it's the base class).
         let active_index = subclasses
             .iter()
             .find(|s| s.class_id == class_id_now)
@@ -152,7 +128,6 @@ async fn char_data_of(
         let (recipe_book, dwarven_recipes_by_index) =
             load_recipe_book(db, object_id, active_index).await?;
         let variables = load_variables(db, object_id).await?;
-        // Java `AbstractDailyMissionHandler.getPlayerEntry`'s `SELECT`.
         let query = character_daily_rewards::Entity::find()
             .filter(character_daily_rewards::Column::CharId.eq(object_id));
         let daily_missions = load(db, query, |r| {
@@ -167,7 +142,6 @@ async fn char_data_of(
         let bookmarks = load_bookmarks(db, object_id).await?;
         let friends = load_friends(db, object_id).await?;
         let friend_memos = load_friend_memos(db, object_id).await?;
-        // Java `Player.loadPremiumItemList`.
         let query = character_premium_items::Entity::find()
             .filter(character_premium_items::Column::CharId.eq(object_id));
         let premium_items = load(db, query, |r| {
@@ -227,9 +201,6 @@ async fn char_data_of(
             fame: row.fame,
             bookmark_slot: row.bookmarkslot,
             bookmarks,
-            // `characters.expBeforeDeath` → the live delta. Java's `restoreExp`
-            // computes `(_expBeforeDeath - getExp())` at restore time, so the
-            // subtraction belongs here rather than at the write.
             lost_exp_on_death: (row.exp_before_death.unwrap_or(0) - row.exp.unwrap_or(0)).max(0),
             online_time: i64::from(row.onlinetime.unwrap_or(0)),
             prime_points,
@@ -241,8 +212,6 @@ async fn char_data_of(
             subclasses,
             char_slot: slot,
             items,
-            // The active class index is whichever subclass row matches the
-            // `characters.classid` we just loaded; base class → 0.
             skills: skills_by_index
                 .get(&active_index)
                 .cloned()
@@ -280,9 +249,6 @@ async fn char_data_of(
         })
     }
 }
-/// One character by id, with every child collection — the offline-shop restore
-/// needs a full `CharData` for a character it reaches through
-/// `character_offline_trade`, not through an account's list.
 pub(crate) async fn load_character(
     db: &DatabaseConnection,
     char_id: i32,
@@ -308,9 +274,6 @@ pub(crate) async fn load_character(
         .await
         .map(Some)
 }
-/// A character's `character_skills` rows (Java: `Player.restoreSkills`,
-/// called for every row shown in `CharSelectionInfo` — same treatment as
-/// `load_items`).
 async fn load_skills(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -330,8 +293,6 @@ async fn load_skills(
     }
     Ok(out)
 }
-/// A character's `character_hennas` rows (Java `Player.restoreHenna`) as
-/// `(slot, symbol_id)`. `class_index = 0` — no subclasses on this dist.
 async fn load_hennas(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -349,14 +310,8 @@ async fn load_hennas(
     }
     Ok(out)
 }
-/// A character's `character_recipebook` rows (Java `Player.restoreRecipeBook`)
-/// as recipe-*list* ids. The dwarven/common split of the active book is
-/// re-derived from `RecipeData` on the game thread, so the first list is just
-/// ids: every common row (`type != 1`, whatever its `classIndex`) and the
-/// dwarven rows (`type = 1`) of the active class index, as Java's
-/// `restoreRecipeBook(true)` picks them. The dwarven rows of the other class
-/// indexes come back keyed by index, for the class switch
-/// (`restoreRecipeBook(false)`).
+/// Returns the recipe list ids (every common row, plus the dwarven rows of the
+/// active class index), and the other indexes' dwarven rows keyed by index.
 async fn load_recipe_book(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -381,9 +336,6 @@ async fn load_recipe_book(
     }
     Ok((active, banked))
 }
-/// A character's `character_variables` rows (Java `PlayerVariables.restoreMe`)
-/// as `(var, val)` pairs. Values stay strings — the component parses on read,
-/// like Java's `StatSet` getters.
 async fn load_variables(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -397,8 +349,6 @@ async fn load_variables(
     .await
 }
 
-/// The servitor this character had out at logout, if any (Java
-/// `CharSummonTable.LOAD_SUMMON`).
 async fn load_summons(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<SummonRow>, DbErr> {
     let rows = entity::character_summons::Entity::find()
         .filter(entity::character_summons::Column::OwnerId.eq(owner_id))
@@ -415,12 +365,8 @@ async fn load_summons(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<Summ
     }
     Ok(out)
 }
-/// What this character's summons were put away with (Java
-/// `Servitor.RESTORE_SKILL_SAVE` / `Pet.RESTORE_SKILL_SAVE`, read whole at
-/// login rather than per summon): every class index's servitor rows, and the
-/// rows of the collars this character has a `pets` row for. Each list is in
-/// `buff_index` order, so the buffs come back in the order they were applied —
-/// which matters for the buff-slot cap.
+/// Each list is in `buff_index` order: the re-apply order matters for the
+/// buff-slot cap.
 async fn load_summon_effects(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -465,10 +411,6 @@ async fn load_summon_effects(
     }
     Ok(out)
 }
-/// Every pet this character owns (Java `Pet.restore`, hoisted from per-summon
-/// to per-login — see `PlayerPets`). Java reads one row by collar object id at
-/// summon time; loading the whole set here keeps the summon path off the DB
-/// thread and costs one extra query per login.
 async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<PetRow>, DbErr> {
     load(
         db,
@@ -487,8 +429,6 @@ async fn load_pets(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<PetRow>
     )
     .await
 }
-/// A character's `character_item_reuse_save` rows (Java `restoreItemReuse`'s
-/// query). Expired rows are dropped on restore, not here.
 async fn load_item_reuses(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -507,12 +447,6 @@ async fn load_item_reuses(
     .await
 }
 
-/// The cooldowns in a character's `character_skills_save` rows for the **active**
-/// class index (Java `restoreEffects`): the reuse rows (`restore_type = 1`), and
-/// the buff rows whose own cooldown was still running. Already-expired rows
-/// (`systime <= now`) are dropped here; the survivors carry the absolute
-/// `systime` and the game side converts it to a game tick when the character
-/// enters the world. The buffs are loaded by [`load_skill_buffs`].
 async fn load_skill_reuses(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -535,16 +469,9 @@ async fn load_skill_reuses(
         })
         .collect())
 }
-/// A character's `character_skills_save` **buff** rows for the **active** class
-/// index (Java `restoreEffects`, `restore_type = 0` half), in `buff_index`
-/// order so the buff bar comes back in the order it was stored.
-///
-/// No expiry filtering happens here, unlike [`load_skill_reuses`]: a buff's
-/// `remaining_time` is relative and its countdown is frozen while the character
-/// is offline, so there is no elapsed time to compare against. A row with no
-/// time left is dropped, since it would restore an already-dead buff, unless a
-/// cancel still holds its kind off; a
-/// negative one is a buff with no expiry (a necessary toggle).
+/// No expiry filter: `remaining_time` is frozen while offline. A row with no
+/// time left is dropped unless a cancel still holds its kind off; a negative
+/// time means no expiry.
 async fn load_skill_buffs(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -568,10 +495,6 @@ async fn load_skill_buffs(
         })
         .collect())
 }
-/// The `character_skills_save` rows of every class index but the active one,
-/// as `(buff rows, reuse rows)` per index: what Java's `restoreEffects` reads
-/// when `setActiveClass` switches to that index. Split as
-/// [`load_skill_buffs`] and [`load_skill_reuses`] split the active index's.
 async fn load_banked_effects(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -607,21 +530,13 @@ async fn load_banked_effects(
     }
     Ok(out)
 }
-/// A character's recommendation counters (Java `Player.loadRecommendations`).
-/// Returns `(rec_have, rec_left)`; `(0, 0)` when the row is absent, matching
-/// Java's field defaults for a character whose `character_reco_bonus` row
-/// hasn't been written yet.
+/// `(rec_have, rec_left)`
 async fn load_reco_bonus(db: &DatabaseConnection, owner_id: i32) -> Result<(i32, i32), DbErr> {
     let row = entity::character_reco_bonus::Entity::find_by_id(owner_id)
         .one(db)
         .await?;
     Ok(row.map_or((0, 0), |row| (row.rec_have, row.rec_left)))
 }
-/// A character's `character_shortcuts` rows (Java `ShortCuts.restoreMe` —
-/// the inventory verification half runs on the game thread, in
-/// `Player::from_char`). `characterType` isn't stored; restore hardcodes 1
-/// like Java. `shared_reuse_group` starts at the -1 default; `from_char`
-/// fills it for `EtcItem` shortcuts.
 async fn load_shortcuts(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -652,23 +567,10 @@ async fn load_shortcuts(
     }
     Ok(out)
 }
-/// `character_friends.relation` — the one table stores two lists. Java writes
-/// the friend rows with the column defaulted (`INSERT ... (charId, friendId)`)
-/// and the block rows with an explicit `1`.
+/// `character_friends.relation`: 0 is a friend, 1 a block. Both lists share the
+/// table, so every friend query must filter on it.
 pub(crate) const FRIEND_RELATION: i32 = 0;
-/// A character's `character_friends` rows joined with each friend's
-/// character row — the name/level/class snapshot Java reads through
-/// `CharInfoTable` on demand (`memo` unused).
-///
-/// **`relation = 0` is load-bearing**, as in Java's
-/// `SELECT friendId FROM character_friends WHERE charId=? AND relation=0`. The
-/// same table stores the *block* list at `relation = 1`
-/// ([`load_block_list`]); without the filter every blocked character would
-/// come back as a friend.
 async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<FriendInfo>, DbErr> {
-    // The join is two reads instead of one: `character_friends` declares no
-    // foreign key, so there is no relation to traverse — and a friend list is a
-    // handful of rows.
     let ids: Vec<i32> = load(
         db,
         entity::character_friends::Entity::find()
@@ -691,9 +593,6 @@ async fn load_friends(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<Frie
         })
         .collect())
 }
-/// Every memo this character wrote on a friend or a blocked character
-/// (`character_friends.memo`), run through the same filter a new memo gets
-/// (F124: Java filters only its in-memory copy).
 async fn load_friend_memos(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -710,8 +609,6 @@ async fn load_friend_memos(
         .collect())
 }
 
-/// Java `ContactList.restore`: the names behind `character_contacts`,
-/// skipping deleted characters and the owner.
 async fn load_contacts(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -736,11 +633,6 @@ async fn load_contacts(
         .collect())
 }
 
-/// A character's `character_quests` rows grouped by quest name (Java
-/// `Quest.playerEnter`): the `<state>` rows define which quests exist, the
-/// remaining rows fill each one's variable map. Vars for a quest without a
-/// state row are orphans — Java warns (or deletes with
-/// `AUTODELETE_INVALID_QUEST_DATA`); we drop them from the load.
 async fn load_quests(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -768,17 +660,6 @@ async fn load_quests(
     }
     Ok(out)
 }
-/// The `characters` rows for a set of char ids — the manual half of every
-/// `LEFT JOIN characters` Java writes.
-///
-/// There is no FK to follow here (Java reaches these fields through
-/// `CharInfoTable` for the same reason), so a loader fetches its own rows and
-/// matches in memory. A deleted character simply has no row, and every caller
-/// turns that into empty display values rather than dropping the record —
-/// which is exactly what the LEFT part of Java's join does.
-///
-/// Callers guard on an empty id set before calling: `is_in([])` is a valid
-/// query that returns nothing, but it is still a round trip.
 pub(super) async fn characters_by_id(
     db: &DatabaseConnection,
     ids: impl IntoIterator<Item = i32>,
@@ -789,8 +670,6 @@ pub(super) async fn characters_by_id(
         .await
         .unwrap_or_default()
 }
-/// A character's `character_tpbookmark` rows (Java
-/// `Player.restoreTeleportBookmark`).
 async fn load_bookmarks(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -811,8 +690,6 @@ async fn load_bookmarks(
     )
     .await
 }
-/// A character's `character_macroses` rows (Java `MacroList.restoreMe`),
-/// commands decoded from the `type,d1,d2[,cmd];…` column encoding.
 async fn load_macros(
     db: &DatabaseConnection,
     owner_id: i32,
@@ -834,15 +711,10 @@ async fn load_macros(
     )
     .await
 }
-/// A character's `items` rows (Java: `PlayerInventory.restore`, called for
-/// every row shown in `CharSelectionInfo`, not just the entered character).
 pub(super) async fn load_items(
     db: &DatabaseConnection,
     owner_id: i32,
 ) -> Result<Vec<ItemRow>, DbErr> {
-    // Java `PlayerInventory.restore` orders by `loc_data` (the saved grid
-    // slot, `RequestSaveInventoryOrder`; the slot itself reaches the client as
-    // each row's T1).
     let rows = entity::items::Entity::find()
         .filter(entity::items::Column::OwnerId.eq(owner_id))
         .filter(super::character_item_rows())
@@ -852,13 +724,11 @@ pub(super) async fn load_items(
     with_extras(db, rows).await
 }
 
-/// `items` rows with the per-object rows that ride with them (Java
-/// `Item.restoreAttributes`, `restoreSpecialAbilities`, `ItemVariables`).
 pub(super) async fn with_extras(
     db: &DatabaseConnection,
     rows: Vec<entity::items::Model>,
 ) -> Result<Vec<ItemRow>, DbErr> {
-    // Augmentations (Java `Item.restoreAttributes`): object_id → (mineral, o1, o2).
+    // object id -> (mineral, option 1, option 2)
     let variations: rustc_hash::FxHashMap<i32, (i32, i32, i32)> = load(
         db,
         entity::item_variations::Entity::find().filter(
@@ -867,11 +737,6 @@ pub(super) async fn with_extras(
         |r| (r.item_id, (r.mineral_id, r.option1, r.option2)),
     )
     .await?;
-    // Soul crystal options (Java `Item.restoreSpecialAbilities`), filed by
-    // `addSpecialAbility`'s slot bounds in `ORDER BY position`. The bounds that
-    // need the datapack — the option exists, the template has the slot, the
-    // item is equipable — are applied by `player_load::restore_item_ensoul` once the rows
-    // reach the game thread.
     let mut ensouls: rustc_hash::FxHashMap<i32, ([i32; 2], i32)> = rustc_hash::FxHashMap::default();
     for a in entity::item_special_abilities::Entity::find()
         .filter(
@@ -889,9 +754,6 @@ pub(super) async fn with_extras(
             _ => {}
         }
     }
-    // Appearance (Java `ItemVariables`: `visualId`,
-    // `visualAppearanceStoneId`, `visualAppearanceLifetime`). Other variables
-    // are not read.
     let mut appearances: rustc_hash::FxHashMap<i32, data::model::inventory::ItemAppearance> =
         rustc_hash::FxHashMap::default();
     for v in entity::item_variables::Entity::find()
@@ -907,8 +769,6 @@ pub(super) async fn with_extras(
             _ => {}
         }
     }
-    // Elemental attributes (Java `Item.restoreAttributes`), in the table's
-    // key order; a type or value of -1 is skipped.
     let mut attributes: rustc_hash::FxHashMap<i32, data::model::attributes::ItemAttributes> =
         rustc_hash::FxHashMap::default();
     for e in entity::item_elementals::Entity::find()

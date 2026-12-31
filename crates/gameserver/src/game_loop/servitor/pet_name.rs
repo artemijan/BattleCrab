@@ -1,14 +1,9 @@
-//! `RequestChangePetName`: name an unnamed pet. Java's name-taken check is a
-//! DB query, so the request goes out as `CheckPetName` and finishes in
-//! [`on_pet_name_checked`].
-
 use crate::game_loop::helpers::{player_and_fields, send_message, send_sm_bare_to_client};
 use crate::game_loop::servitor::pet::{pet_name, pet_of};
 use crate::game_loop::world::World;
 use data::model::components::summons::{PetOf, PlayerPets};
 use network::server_packets::sm_ids;
 
-/// The pet's collar object id and item id.
 fn collar_of(world: &World, pet_oid: i32, owner: i32) -> Option<(i32, i32)> {
     let collar = world
         .objects
@@ -18,15 +13,11 @@ fn collar_of(world: &World, pet_oid: i32, owner: i32) -> Option<(i32, i32)> {
     Some((collar, item_id))
 }
 
-/// `pet.getName() != null && !pet.getName().equals("")`.
 fn is_named(world: &World, owner: i32, collar: i32) -> bool {
     pet_name(world, owner, collar).is_some_and(|n| !n.is_empty())
 }
 
-/// The owner's pet and its collar, when the pet may still be named: a pet that
-/// has a name is refused with a message.
 fn unnamed_pet(world: &World, client_id: u32, owner: i32) -> Option<(i32, i32)> {
-    // `getPet()` is pets only, so Java's `!pet.isPet()` branch never runs.
     let pet_oid = pet_of(world, owner)?;
     let (collar, _) = collar_of(world, pet_oid, owner)?;
     if is_named(world, owner, collar) {
@@ -36,7 +27,6 @@ fn unnamed_pet(world: &World, client_id: u32, owner: i32) -> Option<(i32, i32)> 
     Some((pet_oid, collar))
 }
 
-/// `RequestChangePetName`, up to the DB check.
 pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((owner, name)) = player_and_fields::<String>(world, client_id, body) else {
         return;
@@ -44,7 +34,6 @@ pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, 
     let Some((pet_oid, _)) = unnamed_pet(world, client_id, owner) else {
         return;
     };
-    // `getPetItemsByNpc(pet.getTemplate().getId())`.
     let npc_id = world
         .objects
         .get_component::<data::model::npc::Npc>(&pet_oid)
@@ -62,14 +51,12 @@ pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, 
     });
 }
 
-/// Java `PetNameTable.isValidPetName`: `StringUtil.isAlphaNumeric` (not
-/// empty, letters and decimal digits of the BMP only), then `PetNameTemplate`
-/// in full (a broken pattern allows every name).
+/// Letters and digits only, then the whole `PetNameTemplate`; a broken pattern
+/// allows every name.
 fn is_valid_pet_name(world: &World, name: &str) -> bool {
     commons::util::is_alpha_numeric_matching(name, &world.cfg.server.pet_name_template)
 }
 
-/// The rest of `RequestChangePetName`, once the DB answered.
 pub(crate) fn on_pet_name_checked(world: &mut World, client_id: u32, name: String, exists: bool) {
     let Some(owner) = world.player_oid(client_id) else {
         return;
@@ -87,7 +74,6 @@ pub(crate) fn on_pet_name_checked(world: &mut World, client_id: u32, name: Strin
     }
     let len = name.encode_utf16().count();
     if !(3..=16).contains(&len) {
-        // Fixed (F127): Java sends this and names the pet anyway.
         send_message(
             world,
             client_id,
@@ -107,7 +93,6 @@ pub(crate) fn on_pet_name_checked(world: &mut World, client_id: u32, name: Strin
         );
         return;
     }
-    // `pet.setName(name)`: the stored name, and the collar flagged named.
     crate::game_loop::servitor::pet::sync_pet_row(world, owner);
     if let Some(row) = world
         .objects
@@ -117,7 +102,6 @@ pub(crate) fn on_pet_name_checked(world: &mut World, client_id: u32, name: Strin
         row.name = Some(name);
     }
     sync_collar_flag(world, owner, collar, true);
-    // `storeMe()`: saved at once.
     if let Some(row) = world
         .objects
         .get_component::<PlayerPets>(&owner)
@@ -128,12 +112,10 @@ pub(crate) fn on_pet_name_checked(world: &mut World, client_id: u32, name: Strin
             row,
         });
     }
-    // `updateAndBroadcastStatus(1)`.
     crate::game_loop::servitor::show_summon(world, owner, pet_oid);
 }
 
-/// Java `Pet.setName`'s collar half: `customType2` is 1 for a named pet, 0
-/// otherwise; a change is saved and shown.
+/// The collar's `customType2` is 1 for a named pet, else 0.
 pub(crate) fn sync_collar_flag(world: &mut World, owner: i32, collar: i32, named: bool) {
     let flag = i32::from(named);
     let current = world

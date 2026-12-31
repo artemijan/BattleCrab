@@ -1,7 +1,3 @@
-//! Salvation's damage-handler modifiers: `PhysicalDamage`'s abnormal and race
-//! terms, `MagicalDamage`'s debuff term, the two soul-damage handlers that
-//! spend charges, and the handlers that multiply a raw `generalTraitMod`.
-
 use super::*;
 use data::model::components::skills::Buffs;
 use data::model::skill::active_buff::ActiveBuff;
@@ -23,9 +19,6 @@ fn world_with_target() -> World {
     world
 }
 
-/// The HP `effect` takes off the target, cast as a copy of `base_id` carrying
-/// only that effect, with the roll queue pinned so two casts differ only in
-/// what the test changed.
 fn damage_of(
     world: &mut World,
     base_id: i32,
@@ -69,8 +62,6 @@ fn physical(
     }
 }
 
-/// Give the target one active (non-passive) buff of `skill_id` with
-/// `abnormal_type`.
 fn give_buff(world: &mut World, skill_id: i32, abnormal_type: &str) {
     let mut buff = ActiveBuff::passive_pump(skill_id, 1, Vec::new());
     buff.passive = false;
@@ -78,8 +69,6 @@ fn give_buff(world: &mut World, skill_id: i32, abnormal_type: &str) {
     world.objects.add_components(&npc_oid(), Buffs(vec![buff]));
 }
 
-/// `PhysicalDamage`'s `damageModifier` multiplies the hit only while the
-/// target carries one of the listed abnormal types.
 #[test]
 fn physical_damage_abnormal_modifier_needs_the_listed_abnormal() {
     let mut world = world_with_target();
@@ -99,7 +88,6 @@ fn physical_damage_abnormal_modifier_needs_the_listed_abnormal() {
     );
 }
 
-/// `raceModifier` applies against the listed races only.
 #[test]
 fn physical_damage_race_modifier_needs_a_listed_race() {
     let mut world = world_with_target();
@@ -134,8 +122,6 @@ fn physical_damage_race_modifier_needs_a_listed_race() {
     assert!((listed - plain * 3.0).abs() < 1.0, "{plain} → {listed}");
 }
 
-/// `MagicalDamage`'s `debuffModifier` applies while the target carries any
-/// debuff — `getDebuffCount() > 0`, which a plain buff does not raise.
 #[test]
 fn magical_damage_debuff_modifier_needs_a_debuff() {
     let mut world = world_with_target();
@@ -174,8 +160,6 @@ fn charges(world: &World) -> i32 {
     world.player(CASTER).charges
 }
 
-/// `PhysicalSoulDamage` spends `min(soulMaxConsumeCount, charges)` from the
-/// **charges** pool and scales by `1 + souls·0.048`.
 #[test]
 fn physical_soul_damage_spends_charges_as_souls() {
     let mut world = world_with_target();
@@ -199,8 +183,6 @@ fn physical_soul_damage_spends_charges_as_souls() {
     );
 }
 
-/// `MagicalSoulDamage` scales the caster's mAtk by `1 + souls·0.022` before
-/// `calcMagicDam`, which takes its square root.
 #[test]
 fn magical_soul_damage_scales_matk_by_the_souls() {
     let mut world = world_with_target();
@@ -217,9 +199,6 @@ fn magical_soul_damage_scales_matk_by_the_souls() {
     assert!((three - want).abs() < 1.0, "{none} → {three}, want {want}");
 }
 
-/// `PhysicalDamage` and `PhysicalDamageWeaponBonus` treat a trait-invulnerable
-/// target's `generalTraitMod` of 0 as 1; `PhysicalSoulDamage` multiplies it
-/// raw, so it deals nothing.
 #[test]
 fn only_the_soul_handler_multiplies_a_raw_general_trait() {
     use data::model::skill::traits::TraitType;
@@ -246,7 +225,6 @@ fn only_the_soul_handler_multiplies_a_raw_general_trait() {
     assert_eq!(soul, 0.0, "the raw one is zeroed");
 }
 
-/// The soul handlers are player-only: an NPC caster lands nothing.
 #[test]
 fn an_npc_caster_lands_no_soul_damage() {
     let mut world = world_with_target();
@@ -276,12 +254,6 @@ fn weapon_bonus(bonus: Vec<(data::item_data::kinds::WeaponType, f64)>) -> SkillE
     }
 }
 
-/// `PhysicalDamageWeaponBonus` multiplies by the bonus for the caster's
-/// attack type: the unarmed player caster here holds its fist template,
-/// whose type is NONE, so neither a FIST nor a SWORD bonus applies (round
-/// 25: FIST used to match). Without a bonus it hits like a plain
-/// `PhysicalDamage`. With a sword in hand the SWORD entry multiplies the
-/// hit, and an entry for another weapon does nothing.
 #[test]
 fn the_weapon_bonus_follows_the_attack_type() {
     use data::item_data::kinds::WeaponType;

@@ -1,5 +1,3 @@
-//! `moderation::captcha` — Java `CaptchaManager`.
-
 use super::*;
 use crate::game_loop::helpers;
 use crate::game_loop::moderation::captcha;
@@ -25,8 +23,8 @@ fn kill(world: &mut World, times: usize) {
     });
 }
 
-/// `KillCounter + Rnd.get(randomization) < count`: with 2 and a roll of 0 the
-/// third kill starts the check, which sends the picture and the notice.
+/// The check starts when `KillCounter + Rnd.get(randomization) < count`: here
+/// on the third kill.
 #[test]
 fn the_check_starts_past_the_kill_counter() {
     let (mut world, mut rx) = world_with_captcha();
@@ -50,12 +48,10 @@ fn the_check_starts_past_the_kill_counter() {
         server_packets::opcodes::NPC_HTML_MESSAGE
     ));
 
-    // Kills during a check are not counted.
     kill(&mut world, 5);
     assert!(!world.captcha.kills.contains_key(&PLAYER));
 }
 
-/// Off, nothing is counted; nor is a summon's kill its owner's.
 #[test]
 fn nothing_is_counted_when_it_is_off() {
     let (mut world, _rx) = world_with_captcha();
@@ -70,9 +66,6 @@ fn nothing_is_counted_when_it_is_off() {
     assert!(world.captcha.kills.is_empty());
 }
 
-/// The notice's button shows the picture; the right letters, in any case and
-/// with the space the button puts before them, end the check, and its timers
-/// then do nothing.
 #[test]
 fn the_right_answer_ends_the_check() {
     let (mut world, mut rx) = world_with_captcha();
@@ -98,8 +91,6 @@ fn the_right_answer_ends_the_check() {
     );
 }
 
-/// `CaptchaAttempts = 2`: the first wrong answer shows the picture again, the
-/// second is the punishment.
 #[test]
 fn wrong_answers_run_out() {
     let (mut world, mut rx) = world_with_captcha();
@@ -123,7 +114,6 @@ fn wrong_answers_run_out() {
     );
 }
 
-/// No answer in `ValidationTime` seconds is the punishment too: `2`, jail.
 #[test]
 fn silence_is_punished_when_the_time_is_up() {
     let (mut world, _rx) = world_with_captcha();

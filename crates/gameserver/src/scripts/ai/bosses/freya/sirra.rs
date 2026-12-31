@@ -1,8 +1,3 @@
-//! Sirra's first page — port of
-//! `dist/game/data/scripts/ai/bosses/Freya/Sirra/`: in the Ice Queen's
-//! Castle she offers the door, then the way in once it has closed
-//! ([`crate::scripts::ai::bosses::freya::ice_queens_castle_battle`]); elsewhere she introduces herself.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::bosses::freya::ice_queens_castle_battle::{TEMPLATE_EASY, TEMPLATE_HARD};
 

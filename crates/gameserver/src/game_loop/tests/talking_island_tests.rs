@@ -1,7 +1,3 @@
-//! Talking Island's newbie chain, first half: 10320, 10321, 10541–10544, the
-//! Museum Dungeon (182) and the Pantheon and Toyron AIs, on the real
-//! templates and htmls.
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, SPOT, complete, kill, npc_here, ti_world};
 use data::model::components::space::InMovie;
@@ -31,8 +27,6 @@ const Q10544: &str = "Q10544_SeekerSupplies";
 const SOULSHOTS: i32 = 5789;
 const BOOK: i32 = 17575;
 
-/// Pantheon to Theodore (10320), Theodore to Shannon (10321). Over level 20
-/// Pantheon turns the player away.
 #[test]
 fn q10320_and_q10321_walk_to_shannon() {
     let (mut world, mut rx) = ti_world(1);
@@ -70,8 +64,6 @@ fn q10320_and_q10321_walk_to_shannon() {
     );
 }
 
-/// Four dummies, Shannon, the guide's buffs, four more, Shannon's reward.
-/// F75: the guide's buff button does nothing before cond 3.
 #[test]
 fn q10541_trains_on_the_dummies() {
     let (mut world, _rx) = ti_world(5);
@@ -120,8 +112,6 @@ fn q10541_trains_on_the_dummies() {
     assert!(quest_completed(&world, PLAYER, Q10541));
 }
 
-/// Shannon's shots (once — F76), the Museum, Toyron (F77: his own page),
-/// the book, the thieves (skills only), and the reward.
 #[test]
 fn q10542_museum_run() {
     let (mut world, mut rx) = ti_world(10);
@@ -179,7 +169,6 @@ fn q10542_museum_run() {
         "F77: Toyron's own page"
     );
 
-    // A desk without the book, then the right one.
     let wrong = *desks.iter().find(|d| **d != book_desk[0]).unwrap();
     stand_by(&mut world, PLAYER, wrong);
     first_talk(&mut world, PLAYER, wrong);
@@ -188,7 +177,6 @@ fn q10542_museum_run() {
     drain(&mut rx);
     first_talk(&mut world, PLAYER, book_desk[0]);
     assert_eq!(quest_cond(&world, PLAYER, Q10542), Some(4));
-    // Round 6: Java's "Watch out!" banner carries the effect flag.
     let banner =
         server_packets::ex_show_screen_message_npc_string_effect(1_032_322, 2, 4500, true, &[]);
     assert!(
@@ -197,11 +185,10 @@ fn q10542_museum_run() {
     );
     assert_eq!(item_count(&world, PLAYER, BOOK), 1);
 
-    advance_world(&mut world, 20); // SPAWN_THIEFS_STAGE_1 after 1 s
+    advance_world(&mut world, 20);
     let thieves = npcs(&world, THIEF);
     assert_eq!(thieves.len(), 2, "two thieves jump out");
 
-    // A plain hit does nothing; a skill hit takes half the HP.
     let thief = thieves[0];
     let max = f64::from(nvit(&world, thief).max_hp);
     let hit = game_loop::combat::DamageHit::default();
@@ -227,8 +214,6 @@ fn q10542_museum_run() {
         "the last thief"
     );
 
-    // "Speak with Toyron in order to return to Shannon": his
-    // `museum_teleport` closes the instance and puts the player outside.
     stand_by(&mut world, PLAYER, toyron);
     event(&mut world, toyron, "Toyron", "museum_teleport");
     let (x, y, z) = SPOT;
@@ -244,7 +229,6 @@ fn q10542_museum_run() {
     );
 }
 
-/// F78: Wilford's weapons come once.
 #[test]
 fn q10543_weapons_once() {
     let (mut world, _rx) = ti_world(10);
@@ -263,12 +247,10 @@ fn q10543_weapons_once() {
     assert_eq!(item_count(&world, PLAYER, 7821), 1, "F78: once");
 }
 
-/// The four supply boxes, then the race master: an elf goes to Rivian, whose
-/// page names him. F79: boxes only in turn, the reward once.
 #[test]
 fn q10544_supply_round() {
     let (mut world, mut rx) = ti_world(10);
-    set_level_race(&mut world, PLAYER, 10, 1); // an elf
+    set_level_race(&mut world, PLAYER, 10, 1);
     complete(&mut world, Q10543);
     let wilford = npc_here(&mut world, WILFORD);
     let katerina = npc_here(&mut world, KATERINA);
@@ -317,7 +299,6 @@ fn q10544_supply_round() {
     assert_eq!(item_count(&world, PLAYER, 112), 2, "F79: the reward once");
 }
 
-/// What the player sees on talking to `npc`, whose window must open.
 #[track_caller]
 fn seen_when_talked_to(
     world: &mut World,
@@ -329,8 +310,6 @@ fn seen_when_talked_to(
     out
 }
 
-/// Pantheon asks about destiny every ten seconds, points a player who has not
-/// begun 10320 at the tutorial, and lets only level 20 into the museum.
 #[test]
 fn pantheon_points_at_the_tutorial_and_spams() {
     const DESTINY: i32 = 1_811_291;
@@ -379,8 +358,6 @@ const WALTER: i32 = 33452;
 const DEP: i32 = 33453;
 const SEBION: i32 = 32978;
 
-/// The master of the player's race offers the quest, another race's master
-/// does not. F80: Lakcis pays only after Mila.
 #[test]
 fn q10330_to_the_ruins() {
     let (mut world, mut rx) = ti_world(8);
@@ -409,7 +386,6 @@ fn q10330_to_the_ruins() {
     assert_eq!(item_count(&world, PLAYER, 875), 2, "two Rings of Knowledge");
 }
 
-/// Ten of each husk for Chesha; F81: her button does not undo cond 3.
 #[test]
 fn q10362_ten_of_each() {
     let (mut world, _rx) = ti_world(10);
@@ -433,7 +409,6 @@ fn q10362_ten_of_each() {
         kill(&mut world, 22991);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10362), Some(3));
-    // Round 6: through cond 0, as Java's `setCond(0)`: step 2 shows skipped.
     assert_eq!(
         quest_var_int(&world, PLAYER, Q10362, "__compltdStateFlags"),
         0x8000_0005u32.cast_signed()
@@ -444,11 +419,6 @@ fn q10362_ten_of_each() {
     assert!(quest_completed(&world, PLAYER, Q10362));
 }
 
-/// 10363 to 10366: the drops (topped up to the limit, where the next kill
-/// moves the quest), then the kill count. Round 5: 10364 and 10365 move on
-/// from their drops through cond 0, as Java's `setCond(0)` does, so the quest
-/// log's step flags are Java's: 10364 shows step 2 as skipped (steps 1 and 3
-/// done), 10365 steps 1 and 2.
 #[test]
 fn q10363_to_q10366_through_the_ruins() {
     const FLAGS: &str = "__compltdStateFlags";
@@ -511,7 +481,6 @@ fn q10363_to_q10366_through_the_ruins() {
     assert!(quest_completed(&world, PLAYER, Q10366));
 }
 
-/// The devices teleport; the observatory's movie plays once.
 #[test]
 fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {
     use crate::scripts::ai::areas::talking_island::ye_segira_teleport_device::on_player_create;
@@ -534,7 +503,6 @@ fn ye_sagira_devices_teleport_and_play_the_ruins_movie_once() {
         None
     );
 
-    // Watched to the end; the second trip only teleports.
     game_loop::admin::effects::handle_end_scene_player(&mut world, 1, &movie_id.to_le_bytes());
     assert!(!world.objects.has_component::<InMovie>(&PLAYER));
     set_position(&mut world, PLAYER, SPOT);

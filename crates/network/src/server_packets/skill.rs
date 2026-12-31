@@ -1,6 +1,3 @@
-//! Skill-cast packets: magic-skill use/launch/cancel, the cast gauge, and the
-//! reuse cooldown list.
-
 use super::effect::magic_skill_use_with_action;
 use super::opcodes;
 use commons::network::{
@@ -11,24 +8,15 @@ use commons::number::ToNumber;
 
 use data::model::Player;
 
-/// Port of `serverpackets/MagicSkillUse` (no `RequestActionUse` action id
-/// yet). `casting_bar_id` is `SkillCastingType.NORMAL`'s client bar id (0).
-/// `hit_time` is the client-displayed cast time (`_hitTime + _cancelTime`).
-/// Self-casts pass the caster as `target`. `reuse_group` is the skill's
-/// `reuseDelayGroup` — -1 when ungrouped (the client greys *every* icon on 0,
-/// Java's constructor default is -1).
-///
-/// `ground` is the caster's `getCurrentSkillWorldPosition()` (the
-/// `GroundSkillTarget` component). Java's constructor reads it for every
-/// player caster, whatever the skill: the field is never cleared, so once a
-/// player has aimed a ground skill every later `MagicSkillUse` of theirs
-/// carries that point.
+/// `hit_time` includes the cancel time. `reuse_group` is -1 when ungrouped: on
+/// 0 the client greys every icon. `ground` is the player's last ground-skill
+/// target, sent with every later skill, not only ground ones.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn magic_skill_use(
     caster: &Player,
     caster_pos: &data::model::components::space::Position,
-    target: (i32, i32, i32, i32), // (object_id, x, y, z) — player or NPC
+    target: (i32, i32, i32, i32), // `(object_id, x, y, z)`.
     ground: Option<(i32, i32, i32)>,
     skill_id: i32,
     skill_level: i32,
@@ -49,8 +37,6 @@ pub fn magic_skill_use(
     )
 }
 
-/// Port of `serverpackets/MagicSkillLaunched`: the launch flourish, broadcast
-/// with the resolved target list (`SkillCaster._targets`).
 #[must_use]
 pub fn magic_skill_launched(
     caster_object_id: i32,
@@ -59,7 +45,7 @@ pub fn magic_skill_launched(
     targets: &[i32],
 ) -> Vec<u8> {
     let mut w = opcodes::MAGIC_SKILL_LAUNCHED.writer();
-    w.write_i32(0); // casting bar: NORMAL
+    w.write_i32(0);
     w.write_i32(caster_object_id);
     w.write_i32(skill_id);
     w.write_i32(skill_level);
@@ -70,38 +56,27 @@ pub fn magic_skill_launched(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/MagicSkillCanceled` — stops the cast animation
-/// client-side. Broadcast (self included) by `stopCasting(aborted == true)`;
-/// never sent on a quiet stop (finish-phase failures, natural end).
+/// Only for an aborted cast, never for a quiet stop (finish-phase failure or
+/// natural end).
 #[must_use]
 pub fn magic_skill_canceld(object_id: i32) -> Vec<u8> {
     opcodes::MAGIC_SKILL_CANCELED.ints(&[object_id])
 }
 
-/// Port of `serverpackets/SetupGauge` (the cast-bar packet). `color`: 0 = blue.
+/// `color` 0 is blue.
 #[must_use]
 pub fn setup_gauge(object_id: i32, color: i32, time_ms: i32) -> Vec<u8> {
     setup_gauge_range(object_id, color, time_ms, time_ms)
 }
 
-/// `SetupGauge(objectId, color, currentTime, maxTime)` — the four-argument form,
-/// for a bar that starts part-full (the mount's feed gauge, `color` 3 = green).
+/// A bar that starts part-full; `color` 3 is green (mount feed).
 #[must_use]
 pub fn setup_gauge_range(object_id: i32, color: i32, current_ms: i32, max_ms: i32) -> Vec<u8> {
     opcodes::SETUP_GAUGE.ints(&[object_id, color, current_ms, max_ms])
 }
 
-/// Port of `serverpackets/SkillCoolTime`: every skill still on reuse
-/// (`Player.reuses` entries with time remaining), total and remaining in
-/// whole seconds. The id written is the map key — the shared reuse group when
-/// the skill has one, else the skill id (Java writes
-/// `sharedReuseGroup > 0 ? group : skillId`). Sent on enter-world and on
-/// `RequestSkillCoolTime`.
-///
-/// Java leaves out a skill whose operate type `isNotBroadcastable()` (the
-/// toggles and auras: T, TG, AU, A5, A6). The map keeps only the key, so the
-/// skill is found by `(key, level)`; a key that is a shared group resolves to
-/// no such skill and stays in.
+/// Times are in whole seconds. The id sent is the shared reuse group if the
+/// skill has one, else the skill id. Toggles and auras are left out.
 #[must_use]
 pub fn skill_cool_time(
     reuses: &data::model::components::skills::Reuses,
@@ -126,13 +101,10 @@ pub fn skill_cool_time(
                 reuse_key,
                 r.skill_level,
                 r.total_ms / 1000,
-                // `Math.max(1, remaining / 1000)`: a reuse with under a
-                // second left still shows one.
                 (remaining_ticks / 10).to_i32().max(1),
             ))
         })
         .collect();
-    // A stable order for the same map (Java's is its own map's).
     entries.sort_unstable_by_key(|e| e.0);
     let mut w = opcodes::SKILL_COOL_TIME.writer();
     w.write_i32(entries.len().to_i32());
@@ -145,17 +117,13 @@ pub fn skill_cool_time(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/AcquireSkillDone` — no body.
 #[must_use]
 pub fn acquire_skill_done() -> Vec<u8> {
     opcodes::ACQUIRE_SKILL_DONE.packet(&[])
 }
 
-/// Port of `serverpackets/ExAcquirableSkillListByClass` — the learnable-skill
-/// window for the non-class trees. Rows are `(skill_id, skill_level,
-/// get_level, level_up_sp, required_item_count)`; Java writes only the count
-/// of the required items, never the items. The SUBPLEDGE trailer (a short per
-/// row) is not written: nothing here sends a squad list.
+/// Rows are `(skill_id, skill_level, get_level, level_up_sp,
+/// required_item_count)`; only the count of required items is sent.
 #[must_use]
 pub fn ex_acquirable_skill_list_by_class(
     type_id: i16,
@@ -175,10 +143,7 @@ pub fn ex_acquirable_skill_list_by_class(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/AcquireSkillInfo` — the cost detail the client asks
-/// for (`RequestAcquireSkillInfo`) before confirming a learn: SP (or, for
-/// pledge skills, the clan-reputation price) and the required items, each as
-/// `(99, item_id, count, 50)`.
+/// Each required item goes out as `(99, item_id, count, 50)`.
 #[must_use]
 pub fn acquire_skill_info(
     skill_id: i32,
@@ -195,9 +160,6 @@ pub fn acquire_skill_info(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/ExAcquireSkillInfo` — the class-skill cost detail:
-/// SP, minimum level, dual-class level, required items, and the known skills
-/// the learn removes.
 #[must_use]
 pub fn ex_acquire_skill_info(
     skill_id: i32,
@@ -219,8 +181,6 @@ pub fn ex_acquire_skill_info(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/ExAlchemySkillList`: the alchemy skills known, then
-/// the Alchemy Cube (17943), the one entry flagged invisible.
 #[must_use]
 pub fn ex_alchemy_skill_list(known: &[(i32, i32)]) -> Vec<u8> {
     const ALCHEMY_CUBE: i32 = 17943;
@@ -235,9 +195,8 @@ pub fn ex_alchemy_skill_list(known: &[(i32, i32)]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExAcquireAPSkillList`: the ability window's state. `enable` is
-/// `(!isSubClassActive() || isDualClassActive()) && level >= 85`; `skills`
-/// the ability-tree entries known at exactly their level.
+/// `enable`: not on a subclass other than the dual class, and level 85 or
+/// above.
 #[must_use]
 pub fn ex_acquire_ap_skill_list(
     enable: bool,
@@ -255,7 +214,6 @@ pub fn ex_acquire_ap_skill_list(
     w.into_bytes()
 }
 
-/// `ExShowAPListWnd` / `ExCloseAPListWnd`: open or close the ability window.
 #[must_use]
 pub fn ex_ap_list_wnd(open: bool) -> Vec<u8> {
     let mut w = opcodes::EX.writer();
@@ -267,22 +225,17 @@ pub fn ex_ap_list_wnd(open: bool) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// Port of `serverpackets/ExSpawnEmitter` — the soul flying from `npc_oid` to
-/// `player_oid` when `SoulEating` absorbs one.
 #[must_use]
 pub fn ex_spawn_emitter(npc_oid: i32, player_oid: i32) -> Vec<u8> {
     opcodes::EX_SPAWN_EMITTER.ints(&[npc_oid, player_oid, 0])
 }
 
-/// Port of `serverpackets/ExAlterSkillRequest`: next skill, current skill,
-/// alter time in seconds.
+/// The wire order is next skill, current skill, then the alter time in seconds.
 #[must_use]
 pub fn ex_alter_skill_request(current_skill: i32, next_skill: i32, alter_time: i32) -> Vec<u8> {
     opcodes::EX_ALTER_SKILL_REQUEST.ints(&[next_skill, current_skill, alter_time])
 }
 
-/// `ExUseSharedGroupItem`: grey out a shared reuse group's items for
-/// `remaining_ms` of `total_ms`. Java sends whole seconds.
 #[must_use]
 pub fn ex_use_shared_group_item(
     item_id: i32,
@@ -298,8 +251,7 @@ pub fn ex_use_shared_group_item(
     ])
 }
 
-/// `ShortBuffStatusUpdate` (0xFA): the healing potion in the short-buff slot,
-/// or all zeros (`RESET_SHORT_BUFF`) once it is gone.
+/// All zeros once the potion is gone.
 #[must_use]
 pub fn short_buff_status_update(
     skill_id: i32,

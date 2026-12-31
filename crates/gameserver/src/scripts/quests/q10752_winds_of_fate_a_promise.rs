@@ -1,22 +1,3 @@
-//! Winds of Fate: A Promise (10752) — port of
-//! `dist/game/data/scripts/quests/Q10752_WindsOfFateAPromise/`, the Ertheia
-//! second class transfer.
-//!
-//! Katalin (fighters) or Ayanthe (mages) start it once Q10751 is done.
-//! Karla gives Navari's Mark and the machine fragment; Siegmund, Lombert,
-//! the Mysterious Wizard, the tombstone and Von Hellman's ghost lead to the
-//! Broken Bookshelf, whose page enters Fortress of the Dead
-//! (`super::fortress_of_the_dead`). The fortress's end sets cond 9 and
-//! gives Kain's fragment; Karla's `checkClass` then sends the player to
-//! Ayanthe (Stratomancer) or Katalin (Ripper).
-//!
-//! Java returns no page for its cond-advancing events (they are missing from
-//! the `htmltext = event` list), so every step answered with a blank window
-//! though each has its page in the datapack. Here a step that is taken shows
-//! its page. Java also spawns Von Hellman's ghost on every click of the
-//! tombstone's last button, whatever the cond; here only on the steps that
-//! need it, and not while the one called before still stands.
-
 use crate::game_loop::quests::tables::{
     Cond::{Category, Race},
     StartRule, Step,
@@ -29,7 +10,6 @@ use commons::number::ToNumber;
 
 pub const QUEST_NAME: &str = "Q10752_WindsOfFateAPromise";
 
-// NPCs
 const KATALIN: i32 = 33943;
 const AYANTHE: i32 = 33942;
 const KARLA: i32 = 33933;
@@ -40,7 +20,6 @@ const TOMBSTONE: i32 = 31523;
 const GHOST_OF_VON_HELLMAN: i32 = 31524;
 const BROKEN_BOOKSHELF: i32 = 31526;
 
-// Items
 const NAVARI_MARK: i32 = 39536;
 const PROPHECY_MACHINE_FRAGMENT: i32 = 39537;
 pub(in crate::scripts) const KAIN_PROPHECY_MACHINE_FRAGMENT: i32 = 39538;
@@ -49,27 +28,20 @@ const SPIRITSHOT: i32 = 3952;
 const BLESSED_SCROLL_OF_RESURRECTION: i32 = 33518;
 const PAULINAS_EQUIPMENT_SET: i32 = 46852;
 
-// Locations
 const TELEPORT_LOC: (i32, i32, i32) = (-81948, 249_635, -3371);
 const GHOST_SPAWN_LOC: (i32, i32, i32, i32) = (51483, -54407, -3160, 0);
 
-// Misc
 const MIN_LEVEL: i32 = 76;
-/// How long the called ghost stands, and the quest var holding the second it
-/// leaves at.
 const GHOST_MS: u64 = 20000;
 const GHOST_UNTIL_VAR: &str = "ghost_until";
-/// `PlayerClass.RIPPER` / `STRATOMANCER`.
 const RIPPER: i32 = 186;
 const STRATOMANCER: i32 = 187;
 
-// NpcStringIds
 const TALK_TO_THE_GHOST_OF_VON_HELLMANN: i32 = 1_802_589;
 const TIME_TO_MOVE_ONTO_THE_NEXT_PLACE: i32 = 1_802_509;
 pub(in crate::scripts) const MAGISTER_AYANTHE_HAS_SENT_A_LETTER: i32 = 1_802_611;
 pub(in crate::scripts) const MASTER_KATALIN_HAS_SENT_A_LETTER: i32 = 1_802_610;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Category("ERTHEIA_SECOND_CLASS_GROUP"), ""),
@@ -100,13 +72,12 @@ const PAYOUT: &[Step] = &[
 pub struct Q10752WindsOfFateAPromise;
 
 impl Q10752WindsOfFateAPromise {
-    /// The Stratomancer / Ripper transfer and its payout; whether it was
-    /// made.
+    /// Returns whether the transfer was made.
     fn change_class(ctx: &mut QuestCtx, cond: i32, new_class: i32) -> bool {
         transfer(ctx, cond, new_class, (24, PAYOUT))
     }
 
-    /// A step event: `from` → `from + 1`; whether the step was taken.
+    /// Moves `from` to `from + 1`; returns whether the step was taken.
     fn step(ctx: &mut QuestCtx, from: i32) -> bool {
         if ctx.is_cond(from) {
             ctx.set_cond(from + 1, true);
@@ -115,10 +86,6 @@ impl Q10752WindsOfFateAPromise {
         false
     }
 
-    /// The Created-state page of Katalin or Ayanthe: `own` for the
-    /// matching side once Q10751 is complete from level 76, else `refuse`.
-    /// Java dereferences Q10751's state unguarded, so without one the talk
-    /// dies (`None`).
     fn created_talk(ctx: &QuestCtx, own_side: bool, own: &str, refuse: &str) -> Option<String> {
         if ctx.player_level() < MIN_LEVEL {
             return Some(refuse.to_string());
@@ -133,8 +100,6 @@ impl Q10752WindsOfFateAPromise {
     }
 }
 
-/// The login and level-up letter of Q10752 and Q10753: Ayanthe's for a
-/// mage, Katalin's for a fighter, then the question mark.
 pub(in crate::scripts) fn show_side_letter(ctx: &mut QuestCtx, quest_id: i32) {
     let letter = if ctx.is_mage_class() {
         MAGISTER_AYANTHE_HAS_SENT_A_LETTER
@@ -145,9 +110,6 @@ pub(in crate::scripts) fn show_side_letter(ctx: &mut QuestCtx, quest_id: i32) {
     ctx.tutorial_show_question_mark(quest_id, 1);
 }
 
-/// The click on the question mark of `quest`, for a player who has not begun
-/// it: the side's voice line, then `popup1.html` (mage) or `popup2.html`
-/// (fighter). `part` numbers the voice lines. Also Choices (10753).
 pub(in crate::scripts) fn popup_by_mark(ctx: &mut QuestCtx, quest: i32, mark_id: i32, part: i32) {
     if mark_id != quest || ctx.has_qs() {
         return;
@@ -188,8 +150,6 @@ impl QuestScript for Q10752WindsOfFateAPromise {
         true
     }
 
-    /// `addCondRace(ERTHEIA, "")` and
-    /// `addCondInCategory(ERTHEIA_SECOND_CLASS_GROUP, "")`.
     fn start_rules(&self) -> &[StartRule] {
         START
     }
@@ -234,8 +194,8 @@ impl QuestScript for Q10752WindsOfFateAPromise {
                 }
             }
             "31523-03.html" => {
-                // The ghost is called on the step that needs it (5 → 6), and
-                // again on 6 for one who let it leave.
+                // The ghost is called on the step 5 to 6, and again on 6 for
+                // one who let it leave.
                 Self::step(ctx, 5);
                 if ctx.is_cond(6) {
                     ctx.send_screen_message_npc_string(

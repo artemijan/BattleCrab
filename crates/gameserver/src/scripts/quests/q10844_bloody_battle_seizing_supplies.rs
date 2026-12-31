@@ -1,9 +1,3 @@
-//! Bloody Battle Seizing Supplies (10844) — port of
-//! `dist/game/data/scripts/quests/Q10844_BloodyBattleSeizingSupplies/`: twenty
-//! boxes of the Embryo's supplies, half of them guarded, for Glenkinchie,
-//! once, from 101 for those the Royal Guards trust. F176 on the start button.
-//! F237: the step was passed by its link alone.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, MinLevel},
     StartRule,
@@ -23,7 +17,6 @@ const MIN_LEVEL: i32 = 101;
 const NEEDED: i64 = 20;
 const GUARDS: [i32; 3] = [FORTRESS_GUARDIAN_CAPTAIN, FORTRESS_RAIDER, FORTRESS_RAIDER];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34057-00.htm"),
     (FactionLevel(Faction::KingdomRoyalGuards, 2), "34057-00.htm"),

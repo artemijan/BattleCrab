@@ -1,13 +1,4 @@
-//! Top Quality Petra (756) — port of
-//! `dist/game/data/scripts/quests/Q00756_TopQualityPetra/`: Zahak's Petra
-//! starts it, and Aku gives his mark for it, which the extreme Temple of Tauti
-//! asks for. F227: Aku's button paid without the Petra, and a second Petra on
-//! the same day said "no quest".
-//!
-//! Not from Java: nothing there drops Zahak's Petra, whose own text says it
-//! comes from Zahak in the Seed of Hellfire. The Lesser Zahaks, the only ones
-//! outside the temple, have it here: half the time, for each of the party who
-//! can use it.
+//! Zahak's Petra has no other source, so the Lesser Zahaks drop it here.
 
 use crate::game_loop::quests::tables::{
     ANY, TalkPage,
@@ -24,7 +15,6 @@ const ZAHAKS_PETRA: i32 = 35702;
 const ZAHAKS_PETRA_CHANCE: i32 = 50;
 const MIN_LEVEL: i32 = 97;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "sofa_aku_q0756_03.html"),
     (

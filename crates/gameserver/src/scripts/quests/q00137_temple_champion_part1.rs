@@ -1,8 +1,3 @@
-//! Temple Champion - 1 (137) — port of
-//! `dist/game/data/scripts/quests/Q00137_TempleChampionPart1/`: Sylvain, at
-//! the Temple of Einhasad in Giran, wants thirty Fragments, then the
-//! Executor's and Missionary's badges from 134 and 135.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -13,17 +8,7 @@ use crate::scripts::quest_kinds::kills;
 pub const QUEST_NAME: &str = "Q00137_TempleChampionPart1";
 
 const SYLVAIN: i32 = 30070;
-const MOBS: [i32; 8] = [
-    20055, // Monster Eye Watchman
-    20147, // Hobgoblin
-    20265, // Monster Eye Searcher
-    20224, // Ol Mahum Ranger
-    20205, // Dire Wolf
-    20203, // Dion Grizzly
-    20291, // Enku Orc Hero
-    20292, // Enku Orc Shaman
-];
-// Items
+const MOBS: [i32; 8] = [20055, 20147, 20265, 20224, 20205, 20203, 20291, 20292];
 const FRAGMENT: i32 = 10340;
 const EXECUTOR: i32 = 10334;
 const MISSIONARY: i32 = 10339;
@@ -31,7 +16,6 @@ const MISSIONARY: i32 = 10339;
 const MIN_LEVEL: i32 = 35;
 const MAX_LEVEL: i32 = 41;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30070-17.html"),
     (Finished("Q00134_TempleMissionary"), "30070-18.html"),
@@ -75,15 +59,12 @@ impl QuestScript for Q00137TempleChampionPart1 {
             "30070-02.htm" => {
                 ctx.accept_quest()?;
             }
-            // Round 5: Java sets the step at any cond, which at cond 3 skips
-            // the hand-in; the pages belong to cond 1.
             "30070-05.html" if ctx.is_cond(1) => ctx.set_var("talk", "1"),
             "30070-06.html" if ctx.is_cond(1) => ctx.set_var("talk", "2"),
             "30070-08.html" if ctx.is_cond(1) => {
                 ctx.unset("talk");
                 ctx.set_cond(2, true);
             }
-            // Round 5: and only once the fragments are handed in.
             "30070-16.html"
                 if ctx.is_cond(3)
                     && ctx.get_int("talk") == 1

@@ -1,7 +1,3 @@
-//! `AdminAnnouncements`: `//announce`, `//announce_crit`, `//announce_screen`
-//! and the `//announces` pages over the announcements table
-//! ([`crate::game_loop::upkeep::announcements`]).
-
 use super::menu::show_admin_html;
 use crate::game_loop::community_board::send_cb_html;
 use crate::game_loop::helpers::send_message;
@@ -14,8 +10,6 @@ use std::fmt::Write as _;
 const ADD_SYNTAX: &str = "Syntax: //announces add <type> <delay> <repeat> <text>";
 const PER_PAGE: usize = 8;
 
-/// `//announce`, `//announce_crit` and `//announce_screen <text>`: to every
-/// player, then the GM menu again.
 pub(super) fn announce(
     world: &mut World,
     client_id: u32,
@@ -49,7 +43,6 @@ pub(super) fn announce(
     show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `StringUtil.isNumeric`: digits only.
 fn numeric(token: Option<&&str>) -> Option<i64> {
     let t = token?;
     if t.is_empty() || !t.bytes().all(|b| b.is_ascii_digit()) {
@@ -58,7 +51,6 @@ fn numeric(token: Option<&&str>) -> Option<i64> {
     t.parse().ok()
 }
 
-/// `//announces <add|edit|remove|restart|show|list> ...`.
 pub(super) fn announces(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let rest = args.get(1..).unwrap_or(&[]);
     match args.first().copied() {
@@ -92,13 +84,11 @@ pub(super) fn announces(world: &mut World, client_id: u32, object_id: i32, args:
     }
 }
 
-/// The type, initial delay, delay and repeat of an add or an edit, the
-/// delays given in seconds and kept in milliseconds; `None` once a message
+/// Delays are given in seconds and kept in milliseconds; `None` once a message
 /// has been sent.
 fn timing(world: &World, client_id: u32, args: &[&str]) -> Option<(Kind, i64, i64, i32)> {
     let kind = Kind::from_name(args.first()?);
     let syntax = || send_message(world, client_id, ADD_SYNTAX);
-    // In milliseconds, and refused when that is past an i64.
     let millis = |at: usize| numeric(args.get(at)).and_then(|secs| secs.checked_mul(1000));
     let Some(initial) = millis(1) else {
         syntax();
@@ -207,7 +197,6 @@ fn edit(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     list(world, client_id, &[]);
 }
 
-/// The announcement id a subcommand names; the usage line without one.
 fn announcement_id(world: &World, client_id: u32, args: &[&str]) -> Option<i32> {
     let id = numeric(args.first()).and_then(|i| i32::try_from(i).ok());
     if id.is_none() {
@@ -272,9 +261,8 @@ fn show(world: &mut World, client_id: u32, args: &[&str]) {
     list(world, client_id, &[]);
 }
 
-/// The add, edit and show pages, filled in as Java does. F272: the show
-/// page's Restart button reads `%id` without its closing `%`; it is filled
-/// in too, so the button restarts the announcement shown.
+/// The show page's Restart button reads `%id` without its closing `%`, so that
+/// form is filled in too.
 fn send_page(world: &World, client_id: u32, page: &str, id: Option<i32>) {
     let path = format!("{}data/html/admin/{page}", world.data.root);
     let Some(mut html) = crate::game_loop::helpers::read_htm_for_client(world, client_id, &path)
@@ -304,7 +292,6 @@ fn send_page(world: &World, client_id: u32, page: &str, id: Option<i32>) {
     send_cb_html(world, client_id, &html);
 }
 
-/// `//announces list [page=]<n>`: eight to a page on the community board.
 fn list(world: &mut World, client_id: u32, args: &[&str]) {
     let page = args
         .first()

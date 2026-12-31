@@ -1,10 +1,3 @@
-//! GM utility, comms and session commands — `AdminAdmin` (GM list, diet,
-//! world chat, trade refusal, `//checkolympiad`, the live-rates panel),
-//! `AdminOnline`, `AdminTargetSay`, `AdminMessages`, `AdminHtml`,
-//! `AdminDebug`, `AdminTest`, `AdminReload` and `AdminFakePlayers`. Round 18 compared the
-//! `AdminAdmin`/`Online`/`TargetSay`/`Messages`/`Html`/`Test`/`Reload` parts
-//! against Java.
-
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
 use crate::game_loop::net::broadcast;
@@ -17,11 +10,6 @@ use data::model::npc::Npc;
 use network::server_packets::{self, sm_ids};
 use std::fmt::Write as _;
 
-/// `AdminAdmin`'s `//gmliston` / `//gmlistoff` — register/unregister from the
-/// GM list. Both are **message-only in Java too**: neither calls `showGm` or
-/// `hideGm` (which have no callers at all), so the `hidden` flag stays whatever
-/// enter-world set it to. The list itself is served by the `/gmlist` packet —
-/// see [`super::handle_request_gm_list`].
 pub(super) fn admin_gmlist(world: &mut World, client_id: u32, on: bool) {
     send_message(
         world,
@@ -35,16 +23,8 @@ pub(super) fn admin_gmlist(world: &mut World, client_id: u32, on: bool) {
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `AdminFakePlayers`' `//fakechat <player> <fpc> <message>`: the fake
-/// player whispers the message to `player` (`FakePlayerChatManager.
-/// sendChat`). `MasterHandler` registers the command whatever
-/// `EnableFakePlayers` says; with the system off (this dist) `FakePlayerData`
-/// holds no names, so every well-formed line ends at "Fake player not found."
 pub(super) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
-    // `command.substring(15)`: Java throws on a bare `//fakechat` (14
-    // characters) and reports the exception (J, fixed: the usage line).
     let tail = full.get(15..).unwrap_or("");
-    // Java `split(" ")`: empty words kept, trailing ones dropped.
     let mut words: Vec<&str> = tail.split(' ').collect();
     while words.len() > 1 && words.last() == Some(&"") {
         words.pop();
@@ -75,19 +55,10 @@ pub(super) fn admin_fakechat(world: &mut World, client_id: u32, full: &str) {
     send_message(world, client_id, "Your message has been sent.");
 }
 
-/// The words, each followed by a space, the last one too, as Java appends them.
 fn spaced(words: &[&str]) -> String {
     words.iter().flat_map(|word| [*word, " "]).collect()
 }
 
-/// `AdminAdmin`'s `//diet [on|off]` — weight-overload immunity
-/// (`AdminFlags.diet`), honoured by `weight::penalty_level` and
-/// `weight::is_overloaded`. Anything but `on`/`off` toggles; the overload is
-/// re-evaluated and `gm_menu.htm` comes back either way.
-///
-/// **J, fixed:** Java reads a *second* token for the `off` test, so
-/// `//diet off` threw and fell into the toggle — off turned diet *on* when it
-/// was off. `off` here always turns it off.
 pub(super) fn admin_diet(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let mut flags = world
         .objects
@@ -113,9 +84,6 @@ pub(super) fn admin_diet(world: &mut World, client_id: u32, object_id: i32, args
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `AdminAdmin`'s `//worldchat shout|see|set` — speak on the world channel
-/// as the GM (to everyone who does not block him, no quota), read or set the
-/// targeted player's used count; anything else lists the three forms.
 pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     use crate::game_loop::social::chat;
     match args.first().copied().unwrap_or("") {
@@ -183,7 +151,6 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
                 );
                 return;
             };
-            // Java prints the *maximum* as the "from" value.
             send_message(
                 world,
                 client_id,
@@ -213,8 +180,6 @@ pub(super) fn admin_worldchat(world: &mut World, client_id: u32, object_id: i32,
     }
 }
 
-/// `AdminOnline`'s `//online` — Java's ten-line report over every player
-/// object, offline shops included.
 pub(super) fn admin_online(world: &mut World, client_id: u32) {
     use crate::game_loop::space::zones::has_zone_flag;
     use data::zone_data::ZoneKind;
@@ -272,10 +237,6 @@ pub(super) fn admin_online(world: &mut World, client_id: u32) {
     }
 }
 
-/// Java's once-a-second `World.MAX_CONNECTED_COUNT` update (`SystemPanel`'s
-/// timer): the peak of `World.getPlayers().size()` — offline shops included.
-/// J, fixed: Java runs it only with the GUI panel up, so a headless server
-/// reads 0; the port samples it always.
 pub(crate) fn sample_max_connected(world: &mut World) {
     let count = world.in_game_player_oids().count() + world.offline_traders.len();
     if count > world.max_connected {
@@ -286,10 +247,6 @@ pub(crate) fn sample_max_connected(world: &mut World) {
     }
 }
 
-/// `AdminTargetSay`'s `//targetsay <text>` (`substring(16)`, spaces kept) —
-/// the targeted creature says it (`GENERAL` for a player, `NPC_GENERAL` for
-/// anything else). A static object or non-creature is `INVALID_TARGET`; no
-/// target at all, or no text, is the usage line (Java's caught exceptions).
 pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     use data::model::components::space::RegionCell;
 
@@ -319,7 +276,6 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
     };
     let say = server_packets::creature_say(target, chat_type, &name, text, None);
     broadcast::broadcast_including_self(world, target, &say);
-    // `runImpl` on each receiver: the speaker and the onlookers.
     if let Some(&RegionCell(region)) = world.objects.get_component::<RegionCell>(&target) {
         let inst = helpers::instance_of(world, target);
         let receivers: Vec<i32> = world
@@ -332,8 +288,6 @@ pub(super) fn admin_targetsay(world: &mut World, client_id: u32, object_id: i32,
     }
 }
 
-/// `AdminMessages`' `//msg <id>` (`substring(10).trim()`) — the raw
-/// `SystemMessage(id)` to the GM.
 pub(super) fn admin_msg(world: &mut World, client_id: u32, full: &str) {
     let Some(id) = full.get(10..).and_then(|s| s.trim().parse::<i16>().ok()) else {
         send_message(world, client_id, "Command format: //msg <SYSTEM_MSG_ID>");
@@ -342,10 +296,6 @@ pub(super) fn admin_msg(world: &mut World, client_id: u32, full: &str) {
     send_sm_bare_to_client(world, client_id, id);
 }
 
-/// `AdminMessages`' `//msgx <id> [item:Id] [skill:Id] [npc:Id] [zone:x,y,z]
-/// [castle:Id] [str:'text']` — a system message with typed parameters. At
-/// least one parameter is required (Java: `tokens.length <= 2` is the usage
-/// line). A malformed parameter reports "Exception: …" and is skipped.
 pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
     use network::server_packets::SmParam;
     let tokens: Vec<&str> = full.split(' ').collect();
@@ -393,7 +343,6 @@ pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
         } else if let Some(v) = val.strip_prefix("castle:") {
             int(v).map(SmParam::CastleName)
         } else if val.starts_with("str:") {
-            // Java's quote scan over the whole command line.
             let from = last_pos.map_or(1, |p| p + 1);
             match full[from.min(full.len())..].find('\'').map(|i| i + from) {
                 Some(pos) => match full[pos + 1..].find('\'').map(|i| i + pos + 1) {
@@ -416,12 +365,7 @@ pub(super) fn admin_msgx(world: &mut World, client_id: u32, full: &str) {
     helpers::send_sm_to_client(world, client_id, id, &params);
 }
 
-/// `Config.GM_ANNOUNCER_NAME` (**False** here): Java's
-/// `announce = announce + " [" + activeChar.getName() + "]"`.
-///
-/// Off on this dist, so today it returns the text unchanged — the point of
-/// wiring it is that an operator who turns it on gets the attribution instead
-/// of nothing.
+/// Off by default: an operator who turns it on gets the GM's name appended.
 pub(super) fn with_announcer_name(world: &World, object_id: i32, text: String) -> String {
     if !world.cfg.general.gm_announcer_name {
         return text;
@@ -432,8 +376,6 @@ pub(super) fn with_announcer_name(world: &World, object_id: i32, text: String) -
     }
 }
 
-/// `AdminHtml`'s `//html <path>` — an admin page by path under
-/// `data/html/admin/`.
 pub(super) fn admin_html(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(path) = args.first() else {
         send_message(world, client_id, "Usage: //html path");
@@ -442,9 +384,6 @@ pub(super) fn admin_html(world: &mut World, client_id: u32, args: &[&str]) {
     super::menu::show_admin_html(world, client_id, path);
 }
 
-/// `AdminHtml`'s `//loadhtml <path>` — a page by path under the datapack
-/// root, read from disk past the cache (Java `HtmCache.loadFile`); a missing
-/// file is Java's "My text is missing" page, and so is one that is no page.
 pub(super) fn admin_loadhtml(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(path) = args.first() else {
         send_message(world, client_id, "Usage: //loadhtml path");
@@ -456,30 +395,15 @@ pub(super) fn admin_loadhtml(world: &mut World, client_id: u32, args: &[&str]) {
     super::menu::send_admin_html_content(world, client_id, &content);
 }
 
-/// Port of `AdminDebug` — `//debug [packets|doors|geodata|movement] [on|off]
-/// [menu]`. Bare `//debug` opens the four-toggle Debug panel (`debug.htm`,
-/// its `%…_status%` tokens filled from live state — Java `showMenu`; the old
-/// port routed this to a chat-text stat dump, so the panel was unreachable).
-/// The packets toggle drives `World::debug_packets` (Java flips
-/// `Config.DEBUG_*_PACKETS` for console packet logging); the
-/// doors/geodata/movement visualizers (Java `setDoorDebugging`/
-/// `setGeodataDebugging`/`setMovementDebugging` per-player draw tasks) run
-/// through `admin::debug_draw` over `ExServerPrimitive`, landed since.
-///
-/// Java lower-cases the whole line, and a value token is "on" or anything else
-/// (off): `st.nextToken().equals("on")`.
 pub(super) fn admin_debug(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let args: Vec<String> = args.iter().map(|a| a.to_lowercase()).collect();
     let Some(sub) = args.first().map(String::as_str) else {
         return show_debug_menu(world, client_id, object_id);
     };
-    // The htm buttons send e.g. `admin_debug packets on menu` — the trailing
-    // literal re-renders the panel (Java `command.contains("menu")`).
     let menu = args.iter().any(|a| a.contains("menu"));
     let value = args.get(1).map(|v| v == "on");
     match sub {
         "packet" | "packets" => {
-            // Bare `//debug packets` toggles (Java's no-token branch).
             let on = value.unwrap_or(!world.debug_packets);
             world.debug_packets = on;
             send_message(
@@ -516,9 +440,6 @@ pub(super) fn admin_debug(world: &mut World, client_id: u32, object_id: i32, arg
     }
 }
 
-/// Java `AdminDebug.showMenu` — `debug.htm` with each `%token%` pair swapped
-/// for the live state (`Disable`+`… off` when active, `Enable`+`… on` when
-/// not).
 fn show_debug_menu(world: &World, client_id: u32, object_id: i32) {
     let toggle = |on: bool, noun: &str| {
         if on {
@@ -549,13 +470,6 @@ fn show_debug_menu(world: &World, client_id: u32, object_id: i32) {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Panel commands (category-4 sweep)
-// ---------------------------------------------------------------------------
-
-/// `AdminEffects`' `//play_sounds [page]` — the jukebox pages
-/// (`songs/songs.htm`, `songs/songs2.htm`, …); each button fires the already-
-/// wired `//play_sound <name>`.
 pub(super) fn admin_play_sounds(world: &World, client_id: u32, args: &[&str]) {
     let page = args.first().copied().unwrap_or("");
     let file = if page.is_empty() {
@@ -566,20 +480,10 @@ pub(super) fn admin_play_sounds(world: &World, client_id: u32, args: &[&str]) {
     super::menu::show_admin_html(world, client_id, &file);
 }
 
-/// `//bbs` — open the community board home for the GM (Java routes it into
-/// the CB parse loop).
 pub(super) fn admin_bbs(world: &mut World, client_id: u32, object_id: i32) {
     crate::game_loop::community_board::open_home_for_admin(world, client_id, object_id);
 }
 
-// ---------------------------------------------------------------------------
-// Tail polish: tradeoff, quest_info, clanhall, reload,
-// switch_gm_buffs
-// ---------------------------------------------------------------------------
-
-/// `AdminAdmin`'s `//tradeoff [on|off]` (`substring(15)`): `on`/`off` set
-/// trade refusal, no argument toggles it, any other word changes nothing;
-/// `gm_menu.htm` follows.
 pub(super) fn admin_tradeoff(world: &mut World, client_id: u32, object_id: i32, full: &str) {
     let current = world
         .objects
@@ -608,33 +512,16 @@ pub(super) fn admin_tradeoff(world: &mut World, client_id: u32, object_id: i32, 
     super::menu::show_admin_html(world, client_id, "gm_menu.htm");
 }
 
-/// `AdminQuest`'s `//show_quests` — the quest scripts registered on the
-/// **current target**, each a link into `//quest_info`. This is the `Quests`
-/// button on the shift-click admin `npcinfo.htm` (whose `%tmplid%` argument
-/// Java ignores: it reads `activeChar.getTarget()`).
-///
-/// Java walks every `EventType`'s listeners on the target creature and
-/// dedups by quest name through a `TreeSet` (hence alphabetical); the port
-/// asks its compiled-in registry which scripts name this npc id in any of
-/// their hook lists — the same question, one indirection earlier.
-///
-/// Not to be confused with `AdminShowQuests`' `//charquestmenu`, the *player*
-/// quest-state editor — the two were aliased here, so this button used to open
-/// the player menu and answer `INVALID_TARGET` on an NPC.
 pub(super) fn admin_show_quests(world: &mut World, client_id: u32, object_id: i32) {
     let Some(target) = target::current(world, object_id) else {
         send_message(world, client_id, "Get a target first.");
         return;
     };
-    // Java's gate is `isCreature()` — an NPC or a player, not a door/item.
     let npc_id = npc::npc_id_of(world, target);
     if npc_id.is_none() && !world.objects.has_component::<Player>(&target) {
         send_message(world, client_id, "Invalid Target.");
         return;
     }
-    // A player target has no quest *listeners* in this port (quest state lives
-    // on the player, hooks live on NPCs), so the list is empty — as in Java,
-    // where a player carries listeners only in exotic cases.
     let mut rows = String::new();
     if let Some(npc_id) = npc_id {
         for name in world.quests.clone().scripts_for_npc(npc_id) {
@@ -657,20 +544,6 @@ pub(super) fn admin_show_quests(world: &mut World, client_id: u32, object_id: i3
     );
 }
 
-/// `AdminQuest`'s `//quest_info <name>` — one script's id, path, listener
-/// types, NPCs and quest items on `npc-quests.htm`, under its Reload / name /
-/// Unload links.
-///
-/// Round 21: a bare `//quest_info` listed every script (Java: nothing — its
-/// test is `startsWith("admin_quest_info ")`), and a named one opened a
-/// port-made page with a different not-found line. The listener types are
-/// the `EventType`s of the hooks the script registers, in Java's
-/// registration order (`quest.getListeners()` is a `PriorityBlockingQueue`
-/// of equal-priority listeners, which iterates in insertion order): the
-/// generated [`listener_order`](crate::game_loop::quests::java_listener_order)
-/// table carries that order for every script where it differs from the
-/// fixed one below. The Timers rows list the script's live
-/// `startQuestTimer` timers (`quest.getQuestTimers()`).
 pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str]) {
     if args.is_empty() {
         return;
@@ -698,15 +571,11 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
         .filter(|(_, ids)| !ids.is_empty())
         .copied()
         .collect();
-    // Java's first-registration order; a type the table does not name keeps
-    // its fixed place after the named ones (stable sort).
     if let Some(order) =
         crate::game_loop::quests::java_listener_order(quest.html_dir(), quest.name())
     {
         registered.sort_by_key(|(ty, _)| order.iter().position(|o| o == ty).unwrap_or(usize::MAX));
     }
-    // Java's one `counter` runs through the three lists, reset only where a
-    // list is cut short.
     let mut counter = 0;
     let mut types: Vec<&str> = Vec::new();
     for (ty, _) in &registered {
@@ -740,7 +609,6 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
     } else {
         format!("{}: {}", npc_ids.len(), npcs.join(", "))
     };
-    // `getRegisteredItemIds()` is null for a script that registers none.
     let quest_items = quest.quest_items();
     let items = if quest_items.is_empty() {
         String::new()
@@ -774,9 +642,6 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
     if !items.is_empty() {
         sb.push_str(&row("Items", &items));
     }
-    // `quest.getQuestTimers()`: each name's timers, the 11th row and on cut
-    // per name once the running counter passes 10 (Java breaks only the
-    // inner loop).
     let mut timers = String::new();
     for list in quest_timer_rows(world, name) {
         for (timer, npc) in list {
@@ -810,20 +675,14 @@ pub(super) fn admin_quest_info(world: &mut World, client_id: u32, args: &[&str])
     );
 }
 
-/// One live `QuestTimer` as `//quest_info` prints it: `toString()` (the
-/// name) and `getPlayer()` (`Player:<name>[<id>]`).
 struct TimerRow {
     name: String,
     player: String,
     seq: u64,
 }
 
-/// The script's pending `startQuestTimer` timers, grouped by name in Java's
-/// `FxHashMap<String, List<QuestTimer>>` iteration order (bucket order of
-/// `String.hashCode` at the map's capacity; same-bucket names by name), each
-/// name's timers in start order. Each row carries `getNpc()`'s
-/// `toString()` — `<Class>:<name>(<id>)[<object id>]`, `null` for none.
-/// Only one quest's timers are walked, on a GM command.
+/// Names come in the bucket order of the original's hash map, each name's
+/// timers in start order.
 fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String)>> {
     let found: Vec<(i32, String, u64, i32)> = world
         .quest_timers
@@ -833,7 +692,6 @@ fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String
     let mut by_name: std::collections::BTreeMap<String, Vec<(TimerRow, String)>> =
         std::collections::BTreeMap::new();
     for (player, name, seq, npc) in found {
-        // A timer bound to an NPC that has left the world was stopped with it.
         if npc != 0 && !world.objects.contains_id(&npc) {
             continue;
         }
@@ -851,7 +709,6 @@ fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String
         by_name.entry(name.clone()).or_default().push((
             TimerRow {
                 name,
-                // `getPlayer()`: `null` for a player-less timer.
                 player: if player == 0 {
                     "null".to_string()
                 } else {
@@ -869,7 +726,6 @@ fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String
     for (_, list) in &mut lists {
         list.sort_by_key(|(t, _)| t.seq);
     }
-    // `FxHashMap`'s table: 16 buckets, doubled while the size passes 3/4 of it.
     let mut capacity = 16usize;
     while lists.len() * 4 > capacity * 3 {
         capacity *= 2;
@@ -878,8 +734,6 @@ fn quest_timer_rows(world: &mut World, quest: &str) -> Vec<Vec<(TimerRow, String
     lists.into_iter().map(|(_, list)| list).collect()
 }
 
-/// `FxHashMap`'s bucket for a `String` key: `hashCode()` (UTF-16 code units,
-/// `31 * h + c`) spread by `h ^ (h >>> 16)`, masked to the table size.
 fn java_hash_bucket(key: &str, capacity: usize) -> usize {
     let h = key
         .encode_utf16()
@@ -891,13 +745,6 @@ fn java_hash_bucket(key: &str, capacity: usize) -> usize {
 
 const RELOAD_USAGE: &str = "Usage: //reload <config|access|npc|quest [quest_id|quest_name]|walker|htm[l] [file|directory]|multisell|buylist|teleport|skill|item|door|effect|handler|enchant|options|fishing|clanshop>";
 
-/// `AdminReload`'s `//reload <section>` — re-read a data section from disk.
-/// No section is `reload.htm` + the usage line; an unknown one the usage
-/// line. Each reload is announced to every GM ("Name: Reloaded X.") and ends
-/// with Java's warning line. Sections whose Java loader re-reads something
-/// the port compiles in (scripts, effect/handler classes) or does not hold
-/// as reloadable data (doors, zones, crests, prime shop, attendance, fake
-/// player chat, localisations) say so instead.
 pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(&what) = args.first() else {
         super::menu::show_admin_html(world, client_id, "reload.htm");
@@ -908,8 +755,6 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
     let what_lc = what.to_lowercase();
     let reloaded = match what_lc.as_str() {
         "config" => {
-            // A number that does not fit its setting panics in the loader. That
-            // stops a server that starts; a live one keeps the config it has.
             let load = || data::config::Config::load_from(&root).combat();
             let Ok(cfg) = std::panic::catch_unwind(std::panic::AssertUnwindSafe(load)) else {
                 send_message(
@@ -977,8 +822,6 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
         "item" => {
             let mut items =
                 data::ItemData::load_from_with(&root, world.cfg.general.custom_items_load);
-            // `ItemData.reload` leaves `EnchantItemOptionsData` (its own
-            // singleton, keyed by item id) as it was: carry each table over.
             for old in world.data.item_data.all() {
                 if !old.enchant_options.is_empty() {
                     items.set_enchant_options(old.item_id, old.enchant_options.clone());
@@ -1095,10 +938,6 @@ pub(super) fn admin_reload(world: &mut World, client_id: u32, object_id: i32, ar
     );
 }
 
-/// `//reload html [path]` — Java `AdminReload`'s `htm`/`html` branch. With a
-/// path, re-read that file or directory under `data/html/` into the cache;
-/// without, `HtmCache.reload()`: the eager cache reloads the whole tree, the
-/// lazy one forgets what it read.
 fn admin_reload_html(
     world: &World,
     client_id: u32,
@@ -1141,11 +980,6 @@ fn admin_reload_html(
     }
 }
 
-/// `AdminBuffs`' `//switch_gm_buffs` — when `GMGiveSpecialSkills` and
-/// `GMGiveSpecialAuraSkills` differ, swap the GM's special-skill kit for the
-/// other one: holding 7041 (a single-target kit skill) means going to the aura
-/// kit. Both are False on this dist, so the answer there is "There is nothing
-/// to switch.". Like the login grant, the kit is session-only.
 pub(super) fn admin_switch_gm_buffs(world: &mut World, client_id: u32, object_id: i32) {
     let gm = &world.data.gm;
     if gm.give_special_skills == gm.give_special_aura_skills {
@@ -1156,8 +990,6 @@ pub(super) fn admin_switch_gm_buffs(world: &mut World, client_id: u32, object_id
         .objects
         .get_component::<data::model::components::skills::SkillBook>(&object_id)
         .is_some_and(|b| b.0.contains_key(&7041));
-    // Java removes `toAura ? getGMSkillTree() : getGMAuraSkillTree()` — the
-    // kit being left — then `addSkills(gm, toAura)`.
     let leaving: Vec<(i32, i32)> = world.data.skill_trees.gm_skills(!to_aura).to_vec();
     let joining: Vec<(i32, i32)> = world.data.skill_trees.gm_skills(to_aura).to_vec();
     for (id, _) in leaving {
@@ -1181,13 +1013,6 @@ pub(super) fn admin_switch_gm_buffs(world: &mut World, client_id: u32, object_id
     );
 }
 
-/// `AdminAdmin.showConfigPage` — `//config_server`, the three-row live-rates
-/// panel: each row prints the value in force and offers an edit box that posts
-/// back through `//setconfig`.
-///
-/// The page is assembled here rather than read from `data/html/admin` because
-/// Java assembles it too: the values are interpolated into the markup, so
-/// there is no file to read.
 pub(super) fn admin_config_server(world: &World, client_id: u32) {
     let r = &world.cfg.rates;
     let row = |label: &str, value: f64, var: &str, key: &str| {
@@ -1223,16 +1048,8 @@ pub(super) fn admin_config_server(world: &World, client_id: u32) {
     super::menu::send_admin_html_content(world, client_id, &html);
 }
 
-/// `AdminAdmin`'s `//setconfig <parameter> <value>` — the setter behind the
-/// panel above, and **only** these three parameters: Java's `switch` has three
-/// cases and no default, so any other name is accepted, announced as set, and
-/// silently does nothing. Reproduced, because the panel is the only thing that
-/// posts here and it can only post these three.
-///
-/// Java validates with `Float.valueOf(pValue) == null`, which never fires (the
-/// method throws instead of returning null) — the `NumberFormatException`
-/// lands in the surrounding `catch` and prints the usage line. The port checks
-/// the parse directly, which is the same outcome by the shorter road.
+/// Only these three parameters do anything; any other name is announced as set
+/// and ignored.
 pub(super) fn admin_setconfig(world: &mut World, client_id: u32, args: &[&str]) {
     let (Some(name), Some(raw)) = (args.first(), args.get(1)) else {
         send_message(world, client_id, "Usage: //setconfig <parameter> <value>");
@@ -1246,7 +1063,6 @@ pub(super) fn admin_setconfig(world: &mut World, client_id: u32, args: &[&str]) 
         "RateXp" => world.cfg.rates.rate_xp = value,
         "RateSp" => world.cfg.rates.rate_sp = value,
         "RateDropSpoil" => world.cfg.rates.spoil_drop_chance_multiplier = value,
-        // No default arm in Java either — the message goes out regardless.
         _ => {}
     }
     send_message(
@@ -1254,23 +1070,9 @@ pub(super) fn admin_setconfig(world: &mut World, client_id: u32, args: &[&str]) 
         client_id,
         &format!("Config parameter {name} set to {raw}"),
     );
-    // Java's `finally`: the panel is re-shown whatever happened.
     admin_config_server(world, client_id);
 }
 
-/// `AdminTest`'s `//skill_test <id>` — play a skill's cast animation, from the
-/// **targeted** creature if there is one and from the GM otherwise, aimed at
-/// the GM either way. A builder's eyeball on what a skill looks like.
-///
-/// Two things about Java's version are ported as written:
-///
-/// * it only ever **animates**. The handler picks between `MagicSkillUse` and
-///   `doCast` on `command.startsWith("admin_skill_test")` — inside the branch
-///   that already matched that prefix — so the `doCast` arm is unreachable and
-///   the skill is never actually cast.
-/// * with **no target** it answers with the usage line: `activeChar.getTarget()`
-///   is null, `target.isCreature()` throws, and the surrounding `catch` prints
-///   `Command format is //skill_test <ID>`.
 pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let usage = "Command format is //skill_test <ID>";
     let target = target::current(world, object_id);
@@ -1278,8 +1080,6 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
         send_message(world, client_id, usage);
         return;
     };
-    // Java's `target.isCreature() ? target : activeChar` — a targeted *item*
-    // or door falls back to the GM as the animation's source.
     let caster_oid = if helpers::is_playable(world, target_oid)
         || crate::game_loop::combat::is_npc_oid(target_oid)
     {
@@ -1287,17 +1087,12 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
     } else {
         object_id
     };
-    // Java: an unknown skill does nothing.
     let Some(skill) = skills::skill_by_id(world, skill_id, 1) else {
         return;
     };
     let Some((caster_pos, gm_pos)) = positions_of(world, caster_oid, object_id) else {
         return;
     };
-    // `caster.setTarget(activeChar)` before the broadcast: the animation's
-    // source looks at the GM. `Creature.setTarget` is a plain assignment for
-    // an NPC and the broadcasting override for a player, so the GM-as-caster
-    // case goes through the player path.
     if caster_oid == object_id {
         target::set_target(world, client_id, object_id, Some(object_id));
     } else {
@@ -1318,10 +1113,6 @@ pub(super) fn admin_skill_test(world: &mut World, client_id: u32, object_id: i32
     broadcast::broadcast_including_self(world, caster_oid, &pkt);
 }
 
-/// Java `TimeUtil.formatDuration`, then `AdminAdmin`'s two `replaceAll`s
-/// (`",? \\d+ seconds?"`, `",? \\d+ milliseconds?"`). The patterns need a
-/// space before the number, so a seconds or milliseconds part that *leads*
-/// the string survives them.
 fn olympiad_time_left(millis: i64) -> String {
     if millis < 1 {
         return "0 milliseconds".to_string();
@@ -1338,7 +1129,6 @@ fn olympiad_time_left(millis: i64) -> String {
         }
     }
     if parts.is_empty() {
-        // Only a leading part escapes the patterns.
         if seconds > 0 {
             parts.push(unit(seconds, "second"));
         } else if ms > 0 {
@@ -1348,14 +1138,11 @@ fn olympiad_time_left(millis: i64) -> String {
     parts.join(", ")
 }
 
-/// `TimeUtil.getDateTimeString` — `dd/MM/yyyy HH:mm:ss`.
 fn date_time_string(millis: i64) -> String {
     let (year, month, day, hour, minute, second) = commons::util::civil_from_millis(millis);
     format!("{day:02}/{month:02}/{year:04} {hour:02}:{minute:02}:{second:02}")
 }
 
-/// `AdminAdmin`'s `//checkolympiad` — the period-end and weekly-change
-/// clocks on Java's built-in page.
 pub(super) fn admin_checkolympiad(world: &World, client_id: u32) {
     let now = commons::util::now_millis();
     let to_end = world.olympiad.olympiad_end - now;

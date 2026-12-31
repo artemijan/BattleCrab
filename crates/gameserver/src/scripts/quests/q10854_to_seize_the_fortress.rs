@@ -1,11 +1,3 @@
-//! To Seize The Fortress (10854) — port of
-//! `dist/game/data/scripts/quests/Q10854_ToSeizeTheFortress/`: the reports of
-//! the four strongholds of Atelia Fortress, then Geork and Hummel, then
-//! Burnstein, for Logart Van Dyke's spellbook, once, from 101 for those the
-//! Royal Guards trust most. F176 on the start button. F237: one player's
-//! report closed the stronghold to all the others; Hummel's kill was written
-//! to Geork; Burnstein's was never heard; the last button paid at any step.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{FactionLevel, MinLevel},
@@ -33,7 +25,6 @@ const RUNE_STONE: i32 = 39738;
 const SPELLBOOK_WAR_HORSE: i32 = 47149;
 const MIN_LEVEL: i32 = 101;
 
-/// Who keeps a report, the report, and the name of their pages.
 const KEEPERS: [(i32, i32, &str); 4] = [
     (BARTON, REPORT_BARTON, "barton"),
     (HAYUK, REPORT_HAYUK, "hayuk"),
@@ -44,7 +35,6 @@ fn killed(ctx: &QuestCtx, mob: i32) -> i32 {
     ctx.get_int(&format!("killed_{mob}"))
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "royal_maestre_q10854_02.htm"),
     (
@@ -53,7 +43,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[("quest_accept", AcceptAs("royal_maestre_q10854_06.htm"))];
 
 pub struct Q10854ToSeizeTheFortress;

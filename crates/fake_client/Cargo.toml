@@ -11,7 +11,6 @@ path = "src/main.rs"
 
 [dependencies]
 commons = { path = "../commons" }
-# The creatable class list, for picking a class to create.
 data = { path = "../data" }
 entities = { path = "../entities" }
 tokio.workspace = true

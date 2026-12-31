@@ -1,16 +1,3 @@
-//! The Harnak Underground Ruins outside the awakening quest — port of
-//! `dist/game/data/scripts/ai/areas/TalkingIsland/HarnakUndergroundRuinsZone/`.
-//! 300 monsters killed in one of its 24 rooms raise the alarm. Ten more
-//! within half a minute, and the demonic ones hold the room for ten minutes.
-//! Some monsters glow: another of their kind avenges them.
-//!
-//! F254: the demonic ones never came. Java looks for spawn groups by the
-//! name of the zone, and neither those names nor any demonic group is in the
-//! datapack; here each monster of the room's group gives way to its demonic
-//! twin. The zones of the third floor lie 32 700 units off its rooms, so
-//! nothing was counted there; the rooms are told by their middle instead.
-//! Kills during the ten minutes took their clock off the screen.
-
 use crate::game_loop::helpers::{instance_of, send_to_player};
 use crate::game_loop::npc::harnak_rooms::RoomId;
 use crate::game_loop::npc::spawn_scripts;
@@ -27,7 +14,8 @@ const MOBS: [i32; 9] = [
     22931, 22932, 22933, 22934, 22935, 22936, 22937, 22938, NOCTUM,
 ];
 
-/// The height of each floor and the middle of its rooms.
+/// Rooms are told by their middle, not by zone: the third floor's zones lie 32
+/// 700 units off its rooms.
 const FLOORS: [(i32, [(i32, i32); 8]); 3] = [
     (
         -7590,
@@ -76,7 +64,6 @@ const DANGER: i32 = 300;
 const DAMAGE: i32 = 10;
 const DEMONIC_MS: u64 = 600_000;
 
-/// 30, 25 … 5 seconds left.
 const SECONDS_LEFT: [i32; 6] = [
     1_600_064, 1_600_065, 1_600_067, 1_600_068, 1_600_069, 1_600_070,
 ];
@@ -92,7 +79,6 @@ fn group_name((floor, room): RoomId) -> String {
     format!("Harnak_Floor_{}_Room_{}", floor + 1, room + 1)
 }
 
-/// Who stands in for `npc_id` of the spawn group `group`.
 pub fn who_spawns(world: &World, group: Option<&str>, npc_id: i32) -> i32 {
     let demonic = MOBS.contains(&npc_id)
         && group.is_some_and(|group| {
@@ -143,8 +129,6 @@ fn count(world: &World, id: RoomId, now: i32, of: i32, line: i32) {
     }
 }
 
-/// The room's monsters give way to their twins, or the twins to them. Those
-/// without a place of their own, escorts and avengers, go with them.
 fn change_hands(world: &mut World, id: RoomId, demonic: bool) {
     let name = group_name(id);
     let spawns = &world.data.spawn_data.spawns;
@@ -249,7 +233,6 @@ impl QuestScript for HarnakUndergroundRuinsZone {
         None
     }
 
-    /// One in twenty glows.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         if ctx.roll(20) > 18 {
             ctx.npc_set_display_effect(ctx.npc, 1);
@@ -303,12 +286,9 @@ impl QuestScript for HarnakUndergroundRuinsZone {
 
 const KRAKIA: i32 = 22932;
 const SEKNUS: i32 = 22938;
-/// "I need help!", "I need heal!", "Come at me!"
 const WHEN_STRUCK: [i32; 3] = [1_622_013, 1_622_014, 1_622_011];
-/// "I'm going to back off for a bit!", "Only death awaits for the weak!"
 const WHEN_FALLING: [i32; 2] = [1_622_015, 1_622_016];
 
-/// `HurnakMobMsg`: what Noctum and her escort cry out.
 pub struct HurnakMobMsg;
 
 impl QuestScript for HurnakMobMsg {
@@ -357,9 +337,6 @@ impl QuestScript for HurnakMobMsg {
         ctx.npc_say(line);
     }
 
-    /// `onEvent("ATTACK")` says the line whatever became of the NPC: one
-    /// killed while the timer ran says it from its corpse (the timer dies
-    /// with the corpse's decay).
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
         let line = *ctx.pick(&WHEN_STRUCK);
         ctx.npc_say(line);

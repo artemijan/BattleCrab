@@ -1,18 +1,8 @@
-//! Client UI settings — the `settings/` client packets: the key layout the
-//! player customised in-game (`RequestSaveKeyMapping` ex 0x22 →
-//! `RequestKeyMapping` ex 0x21 → `ExUISetting`).
-//!
-//! Java stores the raw blob in a player variable under `StoreUISettings`
-//! (**on** for this dist) and replays it verbatim; the port does the same, so
-//! the layout survives a relogin with the character's other variables.
-
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::player::UI_KEY_MAPPING;
 
-/// Java `RequestSaveKeyMapping`: `dataSize` then that many raw bytes, stored
-/// as-is. A zero-length payload is ignored (Java's `_uiKeyMapping == null`).
 pub(crate) fn handle_save_key_mapping(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = commons::network::PacketReader::new(body);
     let Some(size) = r.read_i32().filter(|&n| n > 0) else {
@@ -24,7 +14,6 @@ pub(crate) fn handle_save_key_mapping(world: &mut World, client_id: u32, body: &
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    // Java joins the bytes with a tab (`SPLIT_VAR`) into one variable string.
     let encoded = bytes
         .iter()
         .map(|b| b.cast_signed().to_string())
@@ -33,10 +22,8 @@ pub(crate) fn handle_save_key_mapping(world: &mut World, client_id: u32, body: &
     crate::game_loop::helpers::set_player_var(world, object_id, UI_KEY_MAPPING, encoded);
 }
 
-/// The stored layout for this client's character, decoded back to raw bytes
-/// (empty when they never saved one) — Java `ExUISetting`'s payload. The
-/// client asks while still loading (`ENTERING`), before `EnterWorld`, so the
-/// character is read off the entering bundle then.
+/// The client asks while still entering, before `EnterWorld`, so the character
+/// is read off the entering bundle then.
 pub(crate) fn stored_key_mapping(world: &World, client_id: u32) -> Vec<u8> {
     match world.clients.get(&client_id) {
         Some(ClientSession::Entering(s)) => decode_key_mapping(
@@ -53,7 +40,6 @@ pub(crate) fn stored_key_mapping(world: &World, client_id: u32) -> Vec<u8> {
     }
 }
 
-/// Decode the tab-joined variable back to the raw blob the client saved.
 fn decode_key_mapping(stored: Option<&str>) -> Vec<u8> {
     stored.map_or_default(|stored| {
         stored

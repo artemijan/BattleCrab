@@ -1,17 +1,7 @@
-//! Those who serve the allies of the Ketra Orcs and of the Varka Silenos —
-//! port of `ai/areas/KetraOrcOutpust/KetraOrcSupport` and
-//! `ai/areas/VarkaSilenosBarracks/VarkaSilenosSupport`. One file for both,
-//! filed under the Ketra one.
-//!
-//! F256: the gatekeepers asked for the teleport lists of levels 4 and 5 by
-//! those numbers. The lists are called 1 and 2, so nobody ever got one.
-
 use crate::game_loop::npc::teleporter::show_teleport_list;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::components::stats::Vitals;
 
-/// Focus, Death Whisper, Might, Acumen, Berserker, Vampiric Rage, Empower and
-/// Haste, and what each costs.
 const BUFFS: [(i32, i64); 8] = [
     (4359, 2),
     (4360, 2),
@@ -23,14 +13,11 @@ const BUFFS: [(i32, i64); 8] = [
     (4357, 6),
 ];
 
-/// The page of each by the alliance's level, from none to the fifth.
 const FRIEND: [&str; 6] = ["no", "friend", "friend", "friend", "friend", "friend"];
 const BUFFER: [&str; 6] = ["03", "01", "01", "04", "04", "04"];
 const WAREHOUSE: [&str; 6] = ["no", "01", "02", "02", "02", "02"];
 const TRADER: [&str; 6] = ["no", "01", "01", "02", "02", "03"];
 const GATEKEEPER: [&str; 6] = ["no", "01", "01", "01", "02", "03"];
-/// Hierarch, messenger, soul guide, grocer, warehouse keeper, trader and
-/// gatekeeper.
 const PAGES: [[&str; 6]; 7] = [
     FRIEND, FRIEND, BUFFER, FRIEND, WAREHOUSE, TRADER, GATEKEEPER,
 ];
@@ -39,9 +26,7 @@ pub struct Outpost {
     name: &'static str,
     dir: &'static str,
     npcs: [i32; 7],
-    /// The marks of the alliance, from the first level to the fifth.
     marks: [i32; 5],
-    /// What the soul guide takes.
     price: i32,
 }
 

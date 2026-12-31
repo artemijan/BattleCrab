@@ -1,17 +1,3 @@
-//! Penny's special missions against raid bosses (571–574, 576) — port of
-//! `Q00571_SpecialMissionProofOfUnityFieldRaid`,
-//! `Q00572_SpecialMissionProofOfCourageFieldRaid`,
-//! `Q00573_SpecialMissionProofOfStrengthFieldRaid`,
-//! `Q00574_SpecialMissionNornilsGarden` and
-//! `Q00576_SpecialMissionDefeatSpezion` in
-//! `dist/game/data/scripts/quests/`: five field bosses by the player's own
-//! hand, or one boss with the party.
-//!
-//! F176 on the start buttons. F213: the reward button paid at any step;
-//! 571 and 572 showed who had outgrown their amity the refusal page and
-//! started all the same; and 574's first click on the next day said "no
-//! quest".
-
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
@@ -26,13 +12,11 @@ pub struct BossMission {
     name: &'static str,
     html_dir: &'static str,
     bosses: &'static [i32],
-    /// How many of them.
     needed: i32,
     /// The `NpcStringId` the kills are counted under; 0 for a single boss,
     /// whose kill counts for the party.
     log: i32,
     levels: (i32, i32),
-    /// Adventure Guild amity.
     amity: i32,
     kind: QuestType,
     scroll: Option<i32>,
@@ -47,11 +31,9 @@ pub const Q00571: BossMission = BossMission {
     name: "Q00571_SpecialMissionProofOfUnityFieldRaid",
     html_dir: "quests/Q00571_SpecialMissionProofOfUnityFieldRaid",
     bosses: &[
-        25944, // Earth Terakan
-        25932, // Transformed: Dartanion
-        // Altar of Evil: Gagia, Fardune, Harsia, Bedukel, Rumilla, Sasia
+        25944,
+        25932,
         26011, 26012, 26013, 26014, 26015, 26016,
-        // Gludio: Laum, Minotaur, Sarga, Hogliff, Artarot, Centaur
         26077, 26078, 26079, 26080, 26081, 26082,
     ],
     needed: 5,
@@ -71,12 +53,9 @@ pub const Q00572: BossMission = BossMission {
     name: "Q00572_SpecialMissionProofOfCourageFieldRaid",
     html_dir: "quests/Q00572_SpecialMissionProofOfCourageFieldRaid",
     bosses: &[
-        // Orc Barracks: four Amden and two Nerva Orcs
         26000, 26001, 26002, 26003, 26004, 26005,
-        25943, // Wind Cassius
-        // Elven Village: clones and embryos
+        25943,
         25989, 25990, 25991, 25992, 25993, 25994,
-        // Fairy Settlement: Ekidna's Statues
         26055, 26056, 26057, 26058, 26059, 26060,
     ],
     needed: 5,
@@ -96,12 +75,9 @@ pub const Q00573: BossMission = BossMission {
     name: "Q00573_SpecialMissionProofOfStrengthFieldRaid",
     html_dir: "quests/Q00573_SpecialMissionProofOfStrengthFieldRaid",
     bosses: &[
-        25943, // Wind Cassius
-        // Elven Village: clones and embryos
+        25943,
         25989, 25990, 25991, 25992, 25993, 25994,
-        // Fairy Settlement: Ekidna's Statues
         26055, 26056, 26057, 26058, 26059, 26060,
-        // Garden of Beasts: Radium, Typheron, Timarga, Tycepton, Tiverga, Supercium
         26066, 26067, 26068, 26069, 26070, 26071,
     ],
     needed: 5,
@@ -119,13 +95,13 @@ pub const Q00574: BossMission = BossMission {
     id: 574,
     name: "Q00574_SpecialMissionNornilsGarden",
     html_dir: "quests/Q00574_SpecialMissionNornilsGarden",
-    bosses: &[25901], // Spicula Zero
+    bosses: &[25901],
     needed: 1,
     log: 0,
     levels: (93, 96),
     amity: 5,
     kind: QuestType::Daily,
-    scroll: Some(39503), // Nornil's Cave
+    scroll: Some(39503),
     exp: 1_193_302_530,
     sp: 1_193_280,
     points: 130,
@@ -135,13 +111,13 @@ pub const Q00576: BossMission = BossMission {
     id: 576,
     name: "Q00576_SpecialMissionDefeatSpezion",
     html_dir: "quests/Q00576_SpecialMissionDefeatSpezion",
-    bosses: &[25779], // Spezion
+    bosses: &[25779],
     needed: 1,
     log: 0,
     levels: (90, 94),
     amity: 4,
     kind: QuestType::OneTime,
-    scroll: Some(39500), // Prison of Darkness
+    scroll: Some(39500),
     exp: 646_727_130,
     sp: 646_710,
     points: 125,
@@ -224,7 +200,6 @@ impl QuestScript for BossMission {
                 continue;
             }
             if self.log == 0 {
-                // 574/576: the one kill finishes the step.
                 ctx.set_cond(2, true);
                 continue;
             }
@@ -235,7 +210,6 @@ impl QuestScript for BossMission {
                 continue;
             }
             ctx.play_sound(quest_sounds::ITEMGET);
-            // 571–573 `sendNpcLogList(killer)` below the count.
             ctx.send_npc_log_list();
         }
     }

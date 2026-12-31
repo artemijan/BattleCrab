@@ -1,7 +1,3 @@
-//! Monk of Chaos AI — port of `ai/areas/TalkingIsland/MonkOfChaos`. Opens
-//! the revelation skill list for the base or the dual class, and cancels the
-//! learned revelations for 100M adena, handing back a Chaos Pomander each.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
 use commons::number::ToNumber;
@@ -99,9 +95,6 @@ impl QuestScript for MonkOfChaos {
                     .iter()
                     .map(|s| s.skill_id)
                     .collect();
-                // `player.removeSkill(skill)` for each known one: its passive
-                // effects and shortcuts go with it (the port used to drop only
-                // the book entry).
                 for id in ids {
                     ctx.remove_skill(id);
                 }

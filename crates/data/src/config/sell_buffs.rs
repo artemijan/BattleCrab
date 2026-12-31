@@ -1,34 +1,20 @@
-//! `Custom/SellBuffs.ini` — the player buff shop: a character sits down and
-//! sells casts of their own buffs for a configured currency.
-//!
-//! **Enabled on this dist** (`SellBuffEnable = True`), which is what pulls it
-//! inside the scope gate. See `docs/SCOPE.md`.
-
 use commons::config::{IniSection, PropertiesParser};
 use commons::number::ToNumber;
 
 #[derive(Debug, Clone)]
 pub struct SellBuffsConfig {
-    /// `SellBuffEnable` (True here) — the master gate. Java only registers the
-    /// voiced command and bypass handlers when it is on, so with it off the
-    /// `.sellbuff` line is *said* rather than handled.
     pub enabled: bool,
-    /// `MpCostMultipler` (1) — what a sold cast costs the **seller** in MP:
-    /// the skill's `mpConsume` times this.
+    /// What a sold cast costs the seller in MP: the skill's `mpConsume` times
+    /// this.
     pub mp_multiplier: i32,
-    /// `PaymentID` (57, adena) — the currency a buyer pays in.
     pub payment_id: i32,
-    /// `MinimumPrice` / `MaximumPrice` — the per-buff price bounds a seller
-    /// may set (100 000 … 100 000 000 here).
     pub min_price: i64,
     pub max_price: i64,
-    /// `MaxBuffs` (20) — how many entries one seller may list.
     pub max_buffs: usize,
 }
 
 impl Default for SellBuffsConfig {
     fn default() -> Self {
-        // Java `Config`'s defaults for an absent file.
         Self {
             enabled: false,
             mp_multiplier: 1,

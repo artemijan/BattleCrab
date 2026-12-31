@@ -1,8 +1,3 @@
-//! Never Forget (10740) — port of
-//! `dist/game/data/scripts/quests/Q10740_NeverForget/`: twenty Unnamed
-//! Relics from the Keen Floatos and Ratels to the Remembrance Tower, which
-//! lights up, then Sivanthe's ring and potions.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, Race},
     StartRule,
@@ -16,17 +11,14 @@ const REMEMBRANCE_TOWER: i32 = 33989;
 const UNNAMED_RELICS: i32 = 39526;
 const RING_OF_KNOWLEDGE: i32 = 875;
 const HEALING_POTION: i32 = 1060;
-/// Keen Floato, Ratel, Robust Ratel.
 const MOBS: [i32; 3] = [23449, 23450, 23451];
 
 const MIN_LEVEL: i32 = 8;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1_802_620;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33951-07.htm"),

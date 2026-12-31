@@ -1,19 +1,12 @@
-//! One number per player level, as `karmaLoss.xml` and `experienceLoss.xml`
-//! list them.
-
 use crate::xml;
 use commons::number::ToNumber;
 use quick_xml::events::Event;
 
-/// Java's array of `Config.PLAYER_MAXIMUM_LEVEL` slots, each 1.0 until a row
-/// fills it.
 #[derive(Clone, serde::Serialize, serde::Deserialize)]
 pub(crate) struct LevelTable(Vec<f64>);
 
 impl LevelTable {
-    /// The `<element level val>` rows of `content`, which the log counts under
-    /// `name`. A row at or past
-    /// `player_maximum_level` is dropped, and so is one with no value.
+    /// A row at or past `player_maximum_level` is dropped.
     pub(crate) fn load(
         name: &str,
         content: &str,
@@ -41,17 +34,14 @@ impl LevelTable {
         table
     }
 
-    /// A table without rows.
     pub(crate) fn empty() -> Self {
         Self(vec![1.0])
     }
 
-    /// The value of `level`; at or past the bound, the last slot's.
     pub(crate) fn at(&self, level: i32) -> f64 {
         self.0[level.to_usize().min(self.last())]
     }
 
-    /// The highest level with a slot.
     pub(crate) fn last(&self) -> usize {
         self.0.len() - 1
     }
@@ -91,7 +81,6 @@ mod tests {
             );
             std::fs::write(dir.join(file), xml).unwrap();
         }
-        // Slots 0 to 4.
         let karma = KarmaLossData::load_from_with(&root, 5);
         let experience = ExperienceLossData::load_from_with(&root, 5);
         let _ = std::fs::remove_dir_all(&dir);

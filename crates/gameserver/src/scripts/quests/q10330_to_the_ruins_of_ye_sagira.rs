@@ -1,12 +1,3 @@
-//! To The Ruins Of Ye Sagira (10330) — port of
-//! `dist/game/data/scripts/quests/Q10330_ToTheRuinsOfYeSagira/`: the race's
-//! master sends the player to Mila, who sends them to Lakcis at the ruins.
-//!
-//! Mila's `32169-06.html` button, dead in Java, shows its page here.
-//!
-//! F80: Java's reward button (`32977-02.html`) asks only that the quest be
-//! under way, so it pays at cond 1, before Mila. Here it pays at cond 2.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, Levels, NotRace},
     StartRule,
@@ -15,23 +6,20 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10330_ToTheRuinsOfYeSagira";
 
-// NPCs
-const FRANCO: i32 = 32153; // Human
-const RIVIAN: i32 = 32147; // Elf
-const TOOK: i32 = 32150; // Orc
-const DEVON: i32 = 32160; // Dark Elf
-const MOKA: i32 = 32157; // Dwarf
-const VALFAR: i32 = 32146; // Kamael
+const FRANCO: i32 = 32153;
+const RIVIAN: i32 = 32147;
+const TOOK: i32 = 32150;
+const DEVON: i32 = 32160;
+const MOKA: i32 = 32157;
+const VALFAR: i32 = 32146;
 const MILA: i32 = 30006;
 const LAKCIS: i32 = 32977;
 
-// Items
 const RING_OF_KNOWLEDGE: i32 = 875;
 const HEALING_POTION: i32 = 1060;
 
 const MIN_LEVEL: i32 = 7;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 
 /// Each master and the race (`Race` ordinal) it takes the quest from.
@@ -44,7 +32,6 @@ const MASTERS: [(i32, i32); 6] = [
     (VALFAR, 5),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "noRace.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "noLevel.html"),
@@ -85,10 +72,7 @@ impl QuestScript for Q10330ToTheRuinsOfYeSagira {
             "32169-02.html" | "32153-02.htm" | "32153-03.htm" | "32147-02.htm" | "32147-03.htm"
             | "32150-02.htm" | "32150-03.htm" | "32160-02.htm" | "32160-03.htm"
             | "32157-02.htm" | "32157-03.htm" | "32146-02.htm" | "32146-03.htm"
-            | "32169-05.html"
-            // Mila's last button: the page ships with the quest, but Java's
-            // event list leaves it out, so the click answered nothing.
-            | "32169-06.html" => Some(event.to_string()),
+            | "32169-05.html" | "32169-06.html" => Some(event.to_string()),
             "32153-04.htm" | "32147-04.htm" | "32150-04.htm" | "32160-04.htm" | "32157-04.htm"
             | "32146-04.htm" => {
                 ctx.accept_quest()?;

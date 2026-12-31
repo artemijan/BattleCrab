@@ -4,7 +4,7 @@ export type Theme = "light" | "dark";
 
 const STORAGE_KEY = "bc-theme";
 
-/** Mirrors the pre-paint script in index.html — keep the two in sync. */
+/** Keep in sync with the pre-paint script in index.html. */
 function initialTheme(): Theme {
   if (typeof document !== "undefined") {
     const applied = document.documentElement.dataset.theme;
@@ -31,13 +31,10 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     try {
       localStorage.setItem(STORAGE_KEY, theme);
     } catch {
-      // Private browsing or blocked storage — the theme still applies for this
-      // session, it just won't be remembered.
+      // Private browsing or blocked storage.
     }
   }, [theme]);
 
-  // Follow the OS only while the user hasn't expressed a preference of their
-  // own; an explicit choice must not be overridden by the system flipping.
   useEffect(() => {
     let stored: string | null = null;
     try {

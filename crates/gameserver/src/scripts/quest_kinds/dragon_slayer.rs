@@ -1,10 +1,6 @@
-//! The death of a dragon, remembered by a necklace: Land Dragon Conqueror
-//! (10290) and Fire Dragon Destroyer (10291).
-
 use crate::game_loop::quests::QuestCtx;
 
-/// `onKill`: everyone of the party or command channel at the kill has their
-/// `plain` necklace turned into the one that `remembers`. A lone player gets
+/// Everyone of the party or command channel gets it; a lone player gets
 /// nothing.
 pub(in crate::scripts) fn prove(ctx: &mut QuestCtx, plain: i32, remembers: i32) {
     for player in ctx.players_for_each(true, true) {

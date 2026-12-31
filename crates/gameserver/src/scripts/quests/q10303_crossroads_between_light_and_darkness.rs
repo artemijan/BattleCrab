@@ -1,10 +1,3 @@
-//! Crossroads between Light and Darkness (10303) — port of
-//! `dist/game/data/scripts/quests/Q10303_CrossroadsBetweenLightAndDarkness/`:
-//! the lesser fairies of the settlement rarely drop a Trace of Decaying
-//! Darkness, which starts it from 90. Jonah and the Mysterious Priest both
-//! want it, and each pays with a hat; one who is refused will not speak to
-//! anyone for a minute. F216.
-
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
@@ -14,15 +7,11 @@ pub const QUEST_NAME: &str = "Q10303_CrossroadsBetweenLightAndDarkness";
 
 const JONAH: i32 = 32909;
 const MYSTERIOUS_PRIEST: i32 = 33361;
-/// Fairy Warrior, Rogue and Knight, Satyr Wizard and Summoner.
 const MONSTERS: [i32; 5] = [22863, 22871, 22879, 22887, 22895];
 const TRACE: i32 = 17747;
-/// The same stone, as the quest's own item.
 const QUEST_TRACE: i32 = 17820;
 const MIN_LEVEL: i32 = 90;
-/// Clownfish, turtle, shark and penguin hats.
 const JONAHS_HATS: [i32; 4] = [13505, 16108, 16102, 16105];
-/// Brown, green, orange and black skeleton circlets.
 const PRIESTS_CIRCLETS: [i32; 4] = [16101, 16100, 16099, 16098];
 const BOTTOM_RIGHT: i32 = 8;
 const YOU_WILL_REGRET: i32 = 10_303_002;
@@ -132,9 +121,7 @@ impl QuestScript for Q10303CrossroadsBetweenLightAndDarkness {
         Some(format!("{}-{page}", ctx.npc_id))
     }
 
-    /// With or without the quest.
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandom(100) < 0.03`, on a whole number: one in a hundred.
         if ctx.roll(100) < 1 {
             ctx.give_items(TRACE, 1);
             message(ctx, CANNOT_GIVE_THEM_DECAYING_DARKNESS, BOTTOM_RIGHT);

@@ -1,11 +1,3 @@
-//! The Test For Survival (10733) — port of
-//! `dist/game/data/scripts/quests/Q10733_TheTestForSurvival/`: Gereth's
-//! recommendation goes to Dia, who sends a fighter to Katalin and a wizard to
-//! Ayanthe.
-//!
-//! Java answers any event it does not know with the event itself (it has no
-//! `default` arm), which shows the quest-folder page of that name; kept.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MaxLevel},
     StartRule,
@@ -21,7 +13,6 @@ const AYANTHE: i32 = 33942;
 const GERETH_RECOMMENDATION: i32 = 39519;
 const MAX_LEVEL: i32 = 20;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MaxLevel(MAX_LEVEL), "33932-04.htm"),
     (
@@ -62,7 +53,6 @@ impl QuestScript for Q10733TheTestForSurvival {
         }
         let mut html = event.to_string();
         match event {
-            // F85: Java hands out a recommendation on every press.
             "33932-02.htm" if ctx.is_created() && self.start_condition_html(ctx).is_none() => {
                 ctx.start_quest();
                 ctx.tutorial_show_id(11);

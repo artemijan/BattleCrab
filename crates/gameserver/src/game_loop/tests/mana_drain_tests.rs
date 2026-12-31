@@ -1,31 +1,16 @@
-//! `MagicalAttackMp` — MP drain (G19).
-//!
-//! Mana Burn 1398 and Mana Storm 1399 carry **only** this effect, so before it
-//! was ported both parsed to an empty effect list and were dropped whole: the
-//! nukes cast, played their animation and drained nothing. Aura Sink 1102 and
-//! Seal of Gloom 1210 pair it with an already-ported `ManaDamOverTime`, so they
-//! landed but did none of the up-front damage.
-
 use super::*;
 use commons::number::ToNumber;
 use data::model::formulas;
 use data::model::formulas::magic::MagicFailure;
 use data::model::skill::effects::SkillEffect;
 
-// ---------------------------------------------------------------------------
-// calcManaDam
-// ---------------------------------------------------------------------------
-
-/// `(sqrt(mAtk) * power * (targetMaxMp / 97)) / mDef`, term by term: it shares
-/// no structure with the HP magic formula. The target's max MP multiplies
-/// directly; spiritshots scale `mAtk` **before** the root (sqrt 2, not 2); a
-/// crit triples, then clamps to the skill's own `criticalLimit`; and Java's
-/// failure block only *halves* (no `damage = 1` floor on a full resist, as
-/// `calcMagicDam` has).
+/// MP damage is `sqrt(mAtk) * power * (targetMaxMp / 97) / mDef`; shots scale
+/// mAtk inside the root, a crit triples up to `criticalLimit`, a failure only
+/// halves.
 #[test]
 fn mana_dam_follows_the_java_formula() {
     use MagicFailure::{Half, None, Resisted};
-    // sqrt(100)=10, ×power 20 = 200, ×(970/97 = 10) = 2000, ÷mDef 50 = 40.
+    // sqrt(100) = 10, × power 20 = 200, × (970 / 97) = 2000, ÷ mDef 50 = 40.
     for (label, max_mp, shots, failure, crit, limit, want) in [
         ("plain", 970.0, 1.0, None, false, 7000.0, 40.0),
         ("double the pool", 1940.0, 1.0, None, false, 7000.0, 80.0),
@@ -42,13 +27,8 @@ fn mana_dam_follows_the_java_formula() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// calcMagicAffected
-// ---------------------------------------------------------------------------
-
-/// The drain's own landing roll: twice the mAtk against the mDef, plus half a
-/// gaussian, over 0 (strictly). The gaussian makes it a *roll* rather than a
-/// threshold: a big enough swing flips either verdict.
+/// The drain lands if twice the mAtk against the mDef, plus half a gaussian, is
+/// strictly over 0.
 #[test]
 fn magic_affected_compares_attack_against_defence() {
     for (label, m_atk, defence, gaussian, lands) in [
@@ -58,7 +38,8 @@ fn magic_affected_compares_attack_against_defence() {
         ("far more defence, a good draw", 10.0, 500.0, 4.0, true),
         ("no defence", 100.0, 0.0, 0.0, true),
         ("no defence, a bad draw", 100.0, 0.0, -4.0, false),
-        // Java divides by zero and compares a NaN, which is false too.
+        // With no attack this divides by zero and compares a NaN, which is
+        // false.
         ("no attack, a good draw", 0.0, 0.0, 5.0, false),
     ] {
         let got = formulas::magic::calc_magic_affected(m_atk, defence, gaussian);
@@ -66,17 +47,8 @@ fn magic_affected_compares_attack_against_defence() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The cast, end to end
-// ---------------------------------------------------------------------------
-
-/// Round 7, `calcManaDam`'s failure and the handler's tail:
-///
-/// - the failure is **one** `calcMagicSuccess` roll, not `calcMagicDam`'s pair,
-///   and its line is "damage is decreased because C1 resisted C2's magic"
-///   (2280);
-/// - a drain that took MP ends the target's `removedOnDamage` effects
-///   (`stopEffectsOnDamage`), as a hit would.
+/// A mana drain rolls for failure only once, and one that takes MP ends the
+/// target's `removedOnDamage` effects.
 #[test]
 fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
     use crate::game_loop::skills::abnormal::has_buff;
@@ -91,7 +63,6 @@ fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
     let mob = NPC_OID + 16;
     add_test_npc(&mut world, mob, 40001, "Monster", 5, 40, 0, 0);
 
-    // A sleep stand-in: any buff that `removedOnDamage` ends.
     let nap = Skill {
         id: 9930,
         level: 1,
@@ -131,11 +102,8 @@ fn a_resisted_mana_drain_rolls_once_and_wakes_its_target() {
         ..Default::default()
     };
     drain(&mut a_rx);
-    // The `calcMagicAffected` gaussian (u1 = 1e-6, u2 = 0: +5.3 sd,
-    // affected), then the failure roll: 99 is over the 97 % success rate. No
-    // shield, so no shield roll; `critical` is off, so no magic crit. The
-    // trailing 0 is the second roll `calcMagicDam`'s failure would take and
-    // `calcManaDam`'s does not.
+    // Forced: the landing gaussian (+5.3 sd), then the failure roll (99 is over
+    // the 97 % success rate); the trailing 0 must stay unused.
     world.force_rolls([1, 0, 99, 0]);
     effects::apply_skill_effects(&mut world, 3001, mob, &drain_skill);
 

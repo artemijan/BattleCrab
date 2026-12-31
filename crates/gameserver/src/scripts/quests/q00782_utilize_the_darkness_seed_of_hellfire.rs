@@ -1,8 +1,3 @@
-//! Utilize the Darkness - Seed of Hellfire (782) — port of
-//! `dist/game/data/scripts/quests/Q00782_UtilizeTheDarknessSeedOfHellfire/`:
-//! Sizrak's trade, one Petra for five Disabled ones, 50 to 500 at a time.
-//! F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::MinLevel,
@@ -13,18 +8,8 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const SIZRAK: i32 = 33669;
 const MONSTERS: [i32; 25] = [
-    23213, 23214, 23227, 23228, // Beggar Zofan
-    23215, 23216, 23229, 23230, // Zofan
-    23217, 23218, 23231, 23232, // Young Zofan
-    23219, 23233, 23234, 23237, // Engineer Zofan
-    23220, // Kunda Watchman
-    23221, // Adac the Engineer
-    23222, // Borok the Engineer
-    23223, // Koja the Engineer
-    23224, // Kunda Guardian
-    23225, // Kunda Berserker
-    23226, // Kunda Executor
-    23235, 23236, // Kunda
+    23213, 23214, 23227, 23228, 23215, 23216, 23229, 23230, 23217, 23218, 23231, 23232, 23219,
+    23233, 23234, 23237, 23220, 23221, 23222, 23223, 23224, 23225, 23226, 23235, 23236,
 ];
 const DISABLED_PETRA: i32 = 34976;
 const PETRA: i32 = 34959;
@@ -33,10 +18,8 @@ const MIN_COUNT: i64 = 50;
 const MAX_COUNT: i64 = 500;
 const RANGE: i32 = 1000;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "sofa_sizraku_q0782_02.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "sofa_sizraku_q0782_01.htm"),
     (ANY, At(1), "sofa_sizraku_q0782_05.htm"),
@@ -83,8 +66,7 @@ impl QuestScript for Q00782UtilizeTheDarknessSeedOfHellfire {
             "sofa_sizraku_q0782_04.htm" => {
                 ctx.accept_quest()?;
             }
-            // Java answers the reward button with its page even when it does
-            // not pay (`htmltext = event` by default).
+            // The reward button shows its page even when it does not pay.
             "sofa_sizraku_q0782_08.htm" if !(ctx.is_cond(2) || ctx.is_cond(3)) => {}
             "sofa_sizraku_q0782_08.htm" => {
                 if ctx.player_level() < MIN_LEVEL {

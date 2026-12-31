@@ -1,17 +1,6 @@
-//! The Wrath of the Giants (10776) — port of
-//! `dist/game/data/scripts/quests/Q10776_TheWrathOfTheGiants/`: Belkadhi's
-//! regeneration core goes into a destroyed device deep in Cruma Tower, which
-//! wakes the giant Narsides; he turns on the Ertheia with two minions and
-//! must be put down.
-//!
-//! F174: the device wakes Narsides for anyone with the quest at any step,
-//! and Narsides's two buttons work for any player, not only the one who woke
-//! him; and when the enraged Narsides dies, his two-minute despawn timer
-//! still runs and clears the device of whoever claimed it next. The port
-//! wakes him at cond 1–3, answers only his owner, and stops the timer when
-//! he dies. Round 8: the device's button, sent by hand at another NPC
-//! (Belkadhi), claimed that NPC and woke Narsides from it; the port takes
-//! it only at the device.
+//! Only the device wakes Narsides and only his owner is answered; his despawn
+//! timer must stop when he dies, or it frees the device under its next
+//! claimant.
 
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel, Race},
@@ -21,7 +10,6 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10776_TheWrathOfTheGiants";
 
-// NPCs
 const BELKADHI: i32 = 30485;
 const DESTROYED_DEVICE: i32 = 32366;
 const NARSIDES: i32 = 33992;
@@ -36,7 +24,6 @@ const MIN_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
 const CURSED_ERTHEIA_I_WILL_KILL_YOU_ALL: i32 = 1_802_542;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "30485-00.htm"),
     (MinLevel(MIN_LEVEL), "30485-00.htm"),
@@ -48,7 +35,6 @@ const START: &[StartRule] = &[
 
 pub struct Q10776TheWrathOfTheGiants;
 
-/// The device's claim cleared: no title, free to wake Narsides again.
 fn free_device(ctx: &mut QuestCtx, device: i32) {
     if device == 0 {
         return;

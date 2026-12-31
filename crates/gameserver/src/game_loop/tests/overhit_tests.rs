@@ -1,5 +1,3 @@
-//! Over-hit (G20): bonus XP for a killing blow that overshoots.
-
 use super::*;
 use crate::game_loop::skills::skill_by_id;
 use commons::number::ToNumber;
@@ -13,8 +11,6 @@ const CASTER: i32 = 2001;
 const CID: u32 = 1;
 const OVERHIT_SKILL: i32 = 8300;
 const PLAIN_SKILL: i32 = 8301;
-/// A deliberately feeble over-hit nuke, for the cases that need the target to
-/// *survive* — the 5000-power ones above hit for six figures.
 const WEAK_OVERHIT_SKILL: i32 = 8302;
 
 fn nuke(id: i32, power: f64, over_hit: bool) -> Skill {
@@ -62,46 +58,30 @@ fn overhit_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// Register a mob with a real exp reward and put it on low HP so the next blow
-/// overshoots massively.
 fn wounded_mob(world: &mut World, remaining_hp: f64) -> i32 {
     register_npc_with(world, 20500, "Monster", 5, 1000.0, |t| {
         (t.base_mp_max, t.exp, t.sp) = (100.0, 10_000.0, 100.0);
     });
     add_test_npc(world, NPC_OID, 20500, "Monster", 5, 60, 0, 0);
     {
-        // Order matters: raise the pool before the current value, or a
-        // "healthy" fixture ends up with cur_hp above max_hp and dies anyway.
+        // Raise the max before the current HP, or a "healthy" fixture ends up
+        // above its max and dies anyway.
         let v = world.vitals_mut(NPC_OID);
         v.max_hp = v.max_hp.max(remaining_hp.ceil().to_i32());
         v.cur_hp = remaining_hp;
     }
-    // The killer needs a damage share to be rewarded at all.
     add_hate(world, NPC_OID, CASTER, 100.0, 100.0);
     NPC_OID
 }
 
 fn cast(world: &mut World, skill_id: i32, target: i32) {
     let skill = skill_by_id(world, skill_id, 1).expect("registered");
-    // Pin the two rolls a `MagicalAttack` consumes: the magic crit (999 → no
-    // crit, so the exp comparisons aren't skewed by a random doubling) and the
-    // `MagicFailures` success roll (0 → lands). A resisted cast floors the
-    // damage to 1, which would leave the wounded mob alive and trip the
-    // must-kill assertion in `kill_for_exp`.
+    // Forced rolls: 999 is no magic crit, then 0 lands the magic. A resisted
+    // cast would do 1 damage and leave the mob alive.
     world.force_rolls([999, 0]);
     effects::apply_skill_effects(world, CASTER, target, &skill);
 }
 
-// ---------------------------------------------------------------------------
-//
-// Note on shape: the over-hit record is **transient by design**. A lethal blow
-// runs `apply_skill_damage` → … → `npc_do_die` → the reward path, which spends
-// the record and clears it, all inside the `cast` below. So these assert the
-// observable outcome (exp paid, notice sent) rather than the intermediate
-// component, which is already gone by the time a test could look at it.
-
-/// Exp gained by killing the wounded mob with `skill_id`, plus the packets the
-/// killer received.
 fn kill_for_exp(skill_id: i32, remaining_hp: f64) -> (i64, Vec<Vec<u8>>) {
     let (mut world, _db, _l) = overhit_world();
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -118,8 +98,6 @@ fn kill_for_exp(skill_id: i32, remaining_hp: f64) -> (i64, Vec<Vec<u8>>) {
     (gained, drain(&mut out))
 }
 
-/// **The feature:** a killing `<overHit>` blow pays more exp than the same kill
-/// without it, and announces "Over-hit!".
 #[test]
 fn overhit_kill_pays_bonus_exp_and_announces() {
     let (plain, _) = kill_for_exp(PLAIN_SKILL, 5.0);
@@ -145,8 +123,6 @@ fn overhit_kill_pays_bonus_exp_and_announces() {
     );
 }
 
-/// The bonus is capped at **25 %** of the exp share, however far the blow
-/// overshoots — a 1-HP mob hit for thousands still pays at most a quarter more.
 #[test]
 fn overhit_bonus_is_capped_at_25_percent() {
     let (plain, _) = kill_for_exp(PLAIN_SKILL, 1.0);
@@ -159,8 +135,6 @@ fn overhit_bonus_is_capped_at_25_percent() {
     );
 }
 
-/// A blow that **doesn't kill** is not an over-hit at all — no bonus is banked,
-/// so a later kill pays only the base (Java's negative-excess branch).
 #[test]
 fn non_killing_blow_banks_nothing() {
     let (mut world, _db, _l) = overhit_world();
@@ -175,9 +149,6 @@ fn non_killing_blow_banks_nothing() {
     );
 }
 
-/// `AttackableStatus.reduceHp`: an armed over-hit is settled by whatever
-/// blow reaches the HP pool next, and a blow that leaves the mob standing
-/// disarms it — an auto-attack included, not only an `<overHit>` skill.
 #[test]
 fn any_blow_that_leaves_the_mob_standing_disarms_it() {
     let (mut world, _db, _l) = overhit_world();

@@ -1,11 +1,3 @@
-//! Charge At Antharas (10555) — port of
-//! `dist/game/data/scripts/quests/Q10555_ChargeAtAntharas/`: the Balthus
-//! Knights' charge at Antharas in his nest, once after "Gift for You": gem
-//! dragons first, then the dragon, with a weapon from the ten who fight beside
-//! the player. F176 on the start button. F237: the weapons and the start of
-//! the fight were there for the asking at any step. `AntharasNest` and its
-//! Antharas carry the quest from step 3 to 16.
-
 use crate::game_loop::quests::tables::{Cond::Finished, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10553_what_matters_more_than_ability::accept_with_hint;
@@ -37,8 +29,8 @@ const EQUIP_AN_ANTHARAS_THROWER: i32 = 1_718_003;
 const NEST: &str = "AntharasNest";
 const GEM_DRAGONS: i32 = 5;
 const LEAVE: &str = "despawn_me";
-/// Who stands by the player, the step at which they call, the weapon they
-/// give, their voice, and the words on the screen.
+/// Who stands by the player, the step at which they call, the weapon they give,
+/// their voice, and the words on the screen.
 const FRIENDS: [(i32, i32, i32, &str, i32); 10] = [
     (
         ROIEN,
@@ -112,7 +104,6 @@ const FRIENDS: [(i32, i32, i32, &str, i32); 10] = [
     ),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Finished("Q10554_GiftForYou"), "stig_q10555_02.htm")];
 
 const MENU_SELECT_NPCS: &[i32] = &[

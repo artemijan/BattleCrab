@@ -1,17 +1,10 @@
-//! Java `enums/ClassId` names — the spelling the datapack uses wherever it
-//! names a class (`<classId>WARCRYER</classId>`), against the numeric id the
-//! rest of the port carries on `Player.class_id`.
-
 use commons::util::lookup;
 
-/// `ClassId.valueOf(name).getId()`. The enum carries the later-chronicle
-/// classes too (the skill data names them); `None` is a name it lacks.
 #[must_use]
 pub fn class_id_by_name(name: &str) -> Option<i32> {
     lookup(CLASS_IDS, name)
 }
 
-/// `PlayerClass.getPlayerClass(id).toString()`, the enum name.
 #[must_use]
 pub fn class_name(class_id: i32) -> Option<&'static str> {
     CLASS_IDS
@@ -20,16 +13,12 @@ pub fn class_name(class_id: i32) -> Option<&'static str> {
         .map(|&(n, _)| n)
 }
 
-/// `PlayerClass.isMage()`, the enum's own flag (`Player.isMageClass`). It is
-/// not `MAGE_GROUP`: the category also lists 143, 145 and 146, and lacks
-/// 171, 174, 175 and 191.
 #[must_use]
 pub fn is_mage(class_id: i32) -> bool {
     MAGE_CLASS_IDS.contains(&class_id)
 }
 
-/// `PlayerClass.getRace()`: the race ordinal, -1 for the eight classes the
-/// enum gives none (139–146).
+/// -1 for the classes with no race (139–146).
 #[must_use]
 pub fn class_race(class_id: i32) -> Option<i32> {
     CLASS_TREE
@@ -38,8 +27,8 @@ pub fn class_race(class_id: i32) -> Option<i32> {
         .map(|&(_, race, _)| race)
 }
 
-/// `Player.getRace()`: a character's race is its base class's. The classes the
-/// enum gives no race (139–146) leave the one the character has.
+/// A character's race is its base class's; classes 139–146 have none and leave
+/// `current`.
 #[must_use]
 pub fn race_of_base_class(base_class_id: i32, current: i32) -> i32 {
     class_race(base_class_id)
@@ -47,15 +36,14 @@ pub fn race_of_base_class(base_class_id: i32, current: i32) -> i32 {
         .unwrap_or(current)
 }
 
-/// A support class this server retired. A character who still has one plays on
-/// and may change it once at Raina. Not in Java.
+/// A character who still has one plays on and may change it once at Raina.
 #[must_use]
 pub fn is_retired_support(class_id: i32) -> bool {
     RETIRED_SUPPORT_CLASS_IDS.contains(&class_id)
 }
 
-/// A class nobody may newly take: a retired support class, or one of the
-/// Kamael and Ertheia races, which this server no longer has. Not in Java.
+/// Nobody may newly take these: a retired support class, or a Kamael or Ertheia
+/// one.
 #[must_use]
 pub fn is_retired(class_id: i32) -> bool {
     use crate::enums::Race;
@@ -64,15 +52,11 @@ pub fn is_retired(class_id: i32) -> bool {
             .is_some_and(|r| r == Race::Kamael as i32 || r == Race::Ertheia as i32)
 }
 
-/// The Earth mage line this server put in place of the Overlord: Orc Mystic,
-/// Earth Wizard, Earth Bender, Earth Lord, Feoh Earth Lord. Not in Java.
 #[must_use]
 pub fn is_earth_mage(class_id: i32) -> bool {
     matches!(class_id, 49 | 50 | 51 | 115 | 174)
 }
 
-/// What a retired support character may change to for free: the classes of the
-/// same starting class and the same transfer that are still taught.
 #[must_use]
 pub fn free_change_classes(class_id: i32) -> Vec<i32> {
     if !is_retired_support(class_id) {
@@ -87,7 +71,6 @@ pub fn free_change_classes(class_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// `PlayerClass.getParent()`.
 #[must_use]
 pub fn class_parent(class_id: i32) -> Option<i32> {
     CLASS_TREE
@@ -96,7 +79,6 @@ pub fn class_parent(class_id: i32) -> Option<i32> {
         .and_then(|&(_, _, parent)| (parent >= 0).then_some(parent))
 }
 
-/// `PlayerClass.getRootClass()`: the starting class the line descends from.
 #[must_use]
 pub fn root_class(class_id: i32) -> i32 {
     let mut id = class_id;
@@ -106,7 +88,6 @@ pub fn root_class(class_id: i32) -> i32 {
     id
 }
 
-/// `PlayerClass.level()`: how many parents the class has.
 #[must_use]
 pub fn class_level(class_id: i32) -> i32 {
     let mut level = 0;
@@ -118,8 +99,6 @@ pub fn class_level(class_id: i32) -> i32 {
     level
 }
 
-/// `PlayerClass.equalsOrChildOf(other)`: `class_id` is `other` or descends
-/// from it.
 #[must_use]
 pub fn equals_or_child_of(class_id: i32, other: i32) -> bool {
     let mut cur = Some(class_id);
@@ -132,13 +111,12 @@ pub fn equals_or_child_of(class_id: i32, other: i32) -> bool {
     false
 }
 
-/// Every `PlayerClass` id, in enum order (`PlayerClass.values()`).
 pub fn all_class_ids() -> impl Iterator<Item = i32> {
     CLASS_TREE.iter().map(|&(id, _, _)| id)
 }
 
-/// `PlayerClass`'s `(id, race, parent)`, parent -1 for none: the enum's own
-/// tree, which the skill trees' `parentClassId` does not fully cover.
+/// `(id, race, parent)`, -1 for none. The skill trees' `parentClassId` does not
+/// cover all of it.
 const CLASS_TREE: &[(i32, i32, i32)] = &[
     (0, 0, -1),
     (1, 0, 0),
@@ -297,16 +275,9 @@ const CLASS_TREE: &[(i32, i32, i32)] = &[
     (191, 6, -1),
 ];
 
-/// The support lines this server no longer teaches, with everything that
-/// descends from them: Cleric, the two Oracles, Swordsinger, Bladedancer and
-/// Warcryer.
 const RETIRED_SUPPORT_CLASS_IDS: &[i32] = &[
-    15, 16, 17, 97, 98, 171, 179, // Cleric, Bishop, Prophet
-    29, 30, 105, 180, // Elven Oracle, Elven Elder
-    42, 43, 112, 181, // Shillien Oracle, Shillien Elder
-    21, 100, 172, // Swordsinger
-    34, 107, 173, // Bladedancer
-    52, 116, 175, // Warcryer
+    15, 16, 17, 97, 98, 171, 179, 29, 30, 105, 180, 42, 43, 112, 181, 21, 100, 172, 34, 107, 173,
+    52, 116, 175,
 ];
 
 const MAGE_CLASS_IDS: &[i32] = &[
@@ -499,8 +470,6 @@ mod tests {
         assert!(free_change_classes(12).is_empty(), "Sorcerer is taught");
     }
 
-    /// A character saved with another race than its class's loads with the
-    /// class's; the classes without one keep the saved race.
     #[test]
     fn race_follows_the_base_class() {
         assert_eq!(race_of_base_class(115, 0), 3, "Earth Lord saved as Human");
@@ -508,7 +477,6 @@ mod tests {
         assert_eq!(race_of_base_class(140, 4), 4, "no race of its own");
     }
 
-    /// A line is retired as a whole: nothing taught descends from it.
     #[test]
     fn retired_lines_are_whole() {
         for c in all_class_ids().filter(|&c| !is_retired(c)) {

@@ -1,29 +1,3 @@
-//! The vitality system — port of the `PlayerStat` vitality half plus
-//! `Attackable.getVitalityPoints`.
-//!
-//! Vitality is a per-character pool (0..=140 000, `characters.vitality_points`)
-//! that monster kills drain and that multiplies exp/sp while any of it is left
-//! (`RateVitalityExpMultiplier` = ×2 on this dist). `EnableVitality = True`
-//! here, so the whole system is live.
-//!
-//! Java splits this across `PlayerStat` (the pool + the bonus multipliers) and
-//! `Attackable` (how much a given kill costs); both live here, since the Rust
-//! `Player` is a plain component rather than an object with a stat sub-object.
-//!
-//! **Verified inert, not a gap:** `Stat.VITALITY_CONSUME_RATE` (a per-player
-//! multiplier on the consumed amount) and `Stat.BONUS_EXP`/`BONUS_SP` (skill-
-//! and item-granted flat exp/sp bonuses) are not in the modelled `Stat` set, so
-//! each reads as its identity (1 / 0 / 0). **That is exact on this dist**: a
-//! sweep of `data/stats/skills` finds **zero** skills granting any of the
-//! three, so nothing could ever move them off their identity. They are noted
-//! at the two arithmetic sites for whoever ports a later chronicle, not left
-//! as TODOs — there is no work here to do.
-//!
-//! The daily (+`MAX/4`) and weekly (full) refills that
-//! `DailyTaskManager.resetVitalityDaily`/`resetVitalityWeekly` apply at 06:30
-//! land in [`reset_vitality`] (G33), driven by the `daily_tasks` scheduler — so
-//! vitality no longer only ever drains.
-
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -32,16 +6,9 @@ use data::model::stats::Stat;
 use data::model::{MAX_VITALITY_POINTS, MIN_VITALITY_POINTS, Player};
 use network::server_packets::sm_ids;
 
-/// Java `Player.isLucky()` — the newbie skill that, under level 10, exempts a
-/// character from both the death exp penalty and vitality consumption. Shared
-/// with the death path rather than reimplemented: two copies of one predicate
-/// is two places for the level bound to drift.
 use crate::game_loop::combat::death::is_lucky;
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 
-/// `PlayerStat.getVitalityPoints` — the active class's pool, clamped. The
-/// player carries the active class's pool; a subclass slot banks its own on a
-/// switch (`subclass::set_active_class`).
 pub(crate) fn vitality_points(world: &World, object_id: i32) -> i32 {
     world
         .objects
@@ -52,15 +19,7 @@ pub(crate) fn vitality_points(world: &World, object_id: i32) -> i32 {
         })
 }
 
-/// `PlayerStat.getVitalityExpBonus` — the exp/sp multiplier vitality itself
-/// contributes while any points remain, else 1: `RateVitalityExpMultiplier`
-/// scaled by the `VITALITY_EXP_RATE` buffs (Vital Stones, the vitality
-/// circlets).
-///
-/// F29: Java reads `getMul(VITALITY_EXP_RATE, RATE_VITALITY_EXP_MULTIPLIER)`,
-/// where the config value is only the default — any buff *replaces* it, so a
-/// +30% stone turns ×2 into ×1.3. Fixed as later chronicles have it:
-/// `getMul(VITALITY_EXP_RATE, 1) × rate`.
+/// A `VITALITY_EXP_RATE` buff scales the config rate; it does not replace it.
 pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
     if vitality_points(world, object_id) > 0 {
         crate::game_loop::helpers::stat_mul(world, object_id, Stat::VitalityExpRate)
@@ -70,16 +29,11 @@ pub(crate) fn vitality_exp_bonus(world: &World, object_id: i32) -> f64 {
     }
 }
 
-/// `PlayerStat.getExpBonusMultiplier`: start at 1, add the vitality bonus's
-/// and `BONUS_EXP`'s excess over 1, floor at 1, and clamp to `MaxExpBonus`
-/// when that is positive.
 pub(crate) fn exp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
     let max = world.cfg.character.max_bonus_exp;
     bonus_multiplier(world, object_id, Stat::BonusExp, max)
 }
 
-/// `PlayerStat.getSpBonusMultiplier`, the same shape over `BONUS_SP` and
-/// `MaxSpBonus`.
 pub(crate) fn sp_bonus_multiplier(world: &World, object_id: i32) -> f64 {
     let max = world.cfg.character.max_bonus_sp;
     bonus_multiplier(world, object_id, Stat::BonusSp, max)
@@ -102,22 +56,8 @@ fn bonus_multiplier(world: &World, object_id: i32, stat: Stat, max: f64) -> f64 
     bonus
 }
 
-/// `PlayerStat.setVitalityPoints(value, quiet)` — clamp, store, and (unless
-/// quiet) tell the player what changed. Returns true if the pool moved.
-///
-/// The notification set is Java's, in Java's order: the increased/decreased
-/// line first, then the at-maximum / fully-exhausted edge line, then
-/// `ExVitalityPointInfo`, the `broadcastUserInfo` pair (Java scopes it to the
-/// `VITA_FAME` component; this port resends the whole packet — the same
-/// approach the rest of the port takes to component-scoped `UserInfo` updates),
-/// and finally the party window's vitality field.
-///
-/// **Deliberate deviation, at operator request:** the `YOUR_VITALITY_HAS_DECREASED`
-/// line is *not* sent. Every monster kill drains the pool, so Java's decrease
-/// notice fires on essentially every kill and reads as chat spam. The increase
-/// line and both edge lines (at-maximum / fully-exhausted) still fire — those
-/// are rare — and the gauge/UserInfo/party updates below are untouched, so the
-/// client still tracks the drain visually.
+/// The "vitality has decreased" line is deliberately not sent: it would fire on
+/// nearly every kill.
 pub(crate) fn set_vitality_points(
     world: &mut World,
     object_id: i32,
@@ -137,8 +77,6 @@ pub(crate) fn set_vitality_points(
     }
 
     if !quiet {
-        // Java also sends `YOUR_VITALITY_HAS_DECREASED` on the `points < current`
-        // leg; suppressed here on purpose (see the doc comment above).
         if points > current {
             send_sm(world, object_id, sm_ids::YOUR_VITALITY_HAS_INCREASED);
         }
@@ -149,15 +87,12 @@ pub(crate) fn set_vitality_points(
         }
     }
 
-    // Java sends these regardless of `quiet` — the client's vitality gauge must
-    // track the pool even on a silent change (`//set_vitality` passes quiet).
+    // Sent even when `quiet`: the client's vitality gauge must track the pool.
     send_to_player(
         world,
         object_id,
         network::enter_world::ex_vitality_point_info(points),
     );
-    // Java `broadcastUserInfo(UserInfoType.VITA_FAME)`: UserInfo to self *and*
-    // CharInfo to everyone who can see them.
     super::player_info::broadcast_user_info_of(
         world,
         object_id,
@@ -167,11 +102,8 @@ pub(crate) fn set_vitality_points(
     true
 }
 
-/// `PlayerStat.updateVitalityPoints(value, useRates, quiet)` — apply a *delta*
-/// to the pool, optionally through the gain/lost rate config.
-///
-/// `value` is signed: negative consumes (a monster kill), positive restores (a
-/// vitality item, the daily refill). Returns true if the pool moved.
+/// `value` is signed: negative consumes, positive restores. Returns true if the
+/// pool moved.
 pub(crate) fn update_vitality_points(
     world: &mut World,
     object_id: i32,
@@ -189,26 +121,12 @@ pub(crate) fn update_vitality_points(
             return false;
         }
         if points < 0.0 {
-            // `double consumeRate = getMul(VITALITY_CONSUME_RATE, 1); if
-            // (consumeRate <= 0) return; points *= consumeRate;` — the
-            // Vitality Replenishing Herb family (skill 2580, -10 %) is what
-            // grants it. The note that used to sit here said no skill on this
-            // dist does; the herbs drop from the Schuttgart golems
-            // (22801-22808), which this dist spawns, so it was reachable all
-            // along.
             let rate = consume_rate(world, object_id);
             if rate <= 0.0 {
-                // Java's early return. It is **shape, not behaviour**: falling
-                // through with `points *= 0.0` reaches the same place, since a
-                // zero delta leaves the total unchanged and this function
-                // reports "nothing happened" for that. Kept so the two read
-                // alike, not because a test can tell them apart.
                 return false;
             }
             points *= rate;
         }
-        // Java's two branches read `points > 0` *after* the consume scaling, so
-        // a rate that flipped the sign would take the other branch; kept as-is.
         if points > 0.0 {
             points *= world.cfg.rates.rate_vitality_gain;
         } else {
@@ -228,12 +146,7 @@ pub(crate) fn update_vitality_points(
     set_vitality_points(world, object_id, target.to_i32(), quiet)
 }
 
-/// `Attackable.getVitalityPoints(level, exp, isBoss)` — what a kill costs, as a
-/// **negative** delta (Java returns `-points`; a zero means "no change").
-///
-/// `npc_level`/`exp_reward` are the killed monster's; `player_level` the
-/// killer's. Below level 85 the divisor is a hard-coded 1000; from 85 up it is
-/// `VitalityConsumeByMob` or `VitalityConsumeByBoss`.
+/// Returns what a kill costs as a negative delta; 0 means no change.
 pub(crate) fn kill_vitality_delta(
     world: &World,
     npc_level: i32,
@@ -254,18 +167,10 @@ pub(crate) fn kill_vitality_delta(
     } else {
         f64::from(world.cfg.npc.vitality_consume_by_mob)
     };
-    // Java: `Math.max((int) ((exp / divisor) * levelGap), 1)` — the int cast
-    // truncates before the max, so any sub-1 result still costs 1 point.
     let points = ((exp / divisor) * level_gap).to_i32();
     -points.max(1)
 }
 
-// ---------------------------------------------------------------------------
-// Local send helpers (the same shape `reco.rs` uses)
-// ---------------------------------------------------------------------------
-
-/// The `PartySmallWindowUpdate` vitality piggyback (Java adds the
-/// `VITALITY_POINTS` component type and broadcasts to the other members).
 fn notify_party_vitality(world: &World, object_id: i32) {
     if world
         .objects
@@ -277,15 +182,8 @@ fn notify_party_vitality(world: &World, object_id: i32) {
     crate::game_loop::party::notify_party_vitality_points(world, object_id);
 }
 
-/// The daily-add step (`MAX_VITALITY_POINTS / 4`, Java `resetVitalityDaily`).
 const VITALITY_DAILY_ADD: i32 = MAX_VITALITY_POINTS / 4;
 
-/// Java `DailyTaskManager.resetVitalityDaily` / `resetVitalityWeekly`: the daily
-/// refill that keeps vitality from only ever draining (G33). Called by the
-/// daily-reset task. On `weekly` the pool is set to max; otherwise `MAX/4` is
-/// added. Applies to online players (through `set_vitality_points`, so the
-/// gauge and notices update) and the offline population (a DB `CASE WHEN`).
-/// No-op unless `enable_vitality`.
 pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
     if !world.cfg.character.enable_vitality {
         return;
@@ -298,11 +196,7 @@ pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
         } else {
             vitality_points(world, oid) + VITALITY_DAILY_ADD
         };
-        // Java passes `quiet = false` — players see the vitality-increased line.
         set_vitality_points(world, oid, target, false);
-        // The banked pools: the base class's while a subclass is active, and
-        // every other slot's. F90: Java's loop also adds to the active
-        // subclass a second time; each pool gets the step once here.
         if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
             let refill = |v: i32| {
                 if weekly {
@@ -321,12 +215,9 @@ pub(crate) fn reset_vitality(world: &mut World, weekly: bool) {
         }
     }
 
-    // Offline characters + every subclass row (Java's two `CASE WHEN` UPDATEs).
     let _ = world.db.send(db::DbCommand::ResetVitality { weekly });
 }
 
-/// `getMul(Stat.VITALITY_CONSUME_RATE, 1)` — the multiplier on vitality
-/// **loss**, 1.0 for a character with no such buff up.
 fn consume_rate(world: &World, object_id: i32) -> f64 {
     let stat = Stat::VitalityConsumeRate;
     crate::game_loop::helpers::stat_value(world, object_id, stat, 1.0)

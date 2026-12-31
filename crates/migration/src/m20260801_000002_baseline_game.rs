@@ -1,14 +1,5 @@
-//! Baseline: the 96 game-server tables.
-//!
-//! Transcribed from the Java installer's SQLite DDL (`dist/db_installer`, since
-//! removed). Column types are passed through verbatim (`MEDIUMINT`, `TINYINT`,
-//! …) on SQLite, so the schema matches the one the Java installer produced; on
-//! PostgreSQL `crate::dialect` maps each to the type its entity reads. Applied
-//! databases depend on it: change the schema with a new migration, not here.
-//!
-//! Every statement is `IF NOT EXISTS`, which is what lets `l2r-migrate up`
-//! adopt the live production database: it records the migration as applied
-//! without touching a single existing table.
+//! Applied databases depend on this baseline: change the schema with a new
+//! migration, not here.
 
 use sea_orm_migration::prelude::*;
 
@@ -17,7 +8,6 @@ use crate::dialect::{dflt, ty, ty_loose_f64};
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// Dropped in reverse order by `down`.
 const TABLES: &[&str] = &[
     "account_gsdata",
     "account_premium",
@@ -234,7 +224,6 @@ impl MigrationTrait for Migration {
     }
 }
 
-/// `account_gsdata`
 async fn create_account_gsdata(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -269,7 +258,6 @@ async fn create_account_gsdata(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `account_premium`
 async fn create_account_premium(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -295,7 +283,6 @@ async fn create_account_premium(manager: &SchemaManager<'_>) -> Result<(), DbErr
     Ok(())
 }
 
-/// `airships`
 async fn create_airships(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -320,7 +307,6 @@ async fn create_airships(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `announcements`
 async fn create_announcements(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -372,7 +358,6 @@ async fn create_announcements(manager: &SchemaManager<'_>) -> Result<(), DbErr> 
     Ok(())
 }
 
-/// `auction_bid`
 async fn create_auction_bid(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -440,7 +425,6 @@ async fn create_auction_bid(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `bbs_favorites`
 async fn create_bbs_favorites(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -492,7 +476,6 @@ async fn create_bbs_favorites(manager: &SchemaManager<'_>) -> Result<(), DbErr> 
     Ok(())
 }
 
-/// `bot_reported_char_data`
 async fn create_bot_reported_char_data(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -528,7 +511,6 @@ async fn create_bot_reported_char_data(manager: &SchemaManager<'_>) -> Result<()
     Ok(())
 }
 
-/// `buffer_schemes`
 async fn create_buffer_schemes(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -563,7 +545,6 @@ async fn create_buffer_schemes(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `buylists`
 async fn create_buylists(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -603,7 +584,6 @@ async fn create_buylists(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `castle`
 async fn create_castle(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -670,7 +650,6 @@ async fn create_castle(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `castle_doorupgrade`
 async fn create_castle_doorupgrade(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -702,7 +681,6 @@ async fn create_castle_doorupgrade(manager: &SchemaManager<'_>) -> Result<(), Db
     Ok(())
 }
 
-/// `castle_functions`
 async fn create_castle_functions(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -756,7 +734,6 @@ async fn create_castle_functions(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `castle_manor_procure`
 async fn create_castle_manor_procure(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -817,7 +794,6 @@ async fn create_castle_manor_procure(manager: &SchemaManager<'_>) -> Result<(), 
     Ok(())
 }
 
-/// `castle_manor_production`
 async fn create_castle_manor_production(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -872,7 +848,6 @@ async fn create_castle_manor_production(manager: &SchemaManager<'_>) -> Result<(
     Ok(())
 }
 
-/// `castle_siege_guards`
 async fn create_castle_siege_guards(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -939,7 +914,6 @@ async fn create_castle_siege_guards(manager: &SchemaManager<'_>) -> Result<(), D
     Ok(())
 }
 
-/// `castle_trapupgrade`
 async fn create_castle_trapupgrade(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -975,7 +949,6 @@ async fn create_castle_trapupgrade(manager: &SchemaManager<'_>) -> Result<(), Db
     Ok(())
 }
 
-/// `character_contacts`
 async fn create_character_contacts(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1005,7 +978,6 @@ async fn create_character_contacts(manager: &SchemaManager<'_>) -> Result<(), Db
     Ok(())
 }
 
-/// `character_daily_rewards`
 async fn create_character_daily_rewards(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1050,7 +1022,6 @@ async fn create_character_daily_rewards(manager: &SchemaManager<'_>) -> Result<(
     Ok(())
 }
 
-/// `character_friends`
 async fn create_character_friends(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1092,7 +1063,6 @@ async fn create_character_friends(manager: &SchemaManager<'_>) -> Result<(), DbE
     Ok(())
 }
 
-/// `character_hennas`
 async fn create_character_hennas(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1157,7 +1127,6 @@ async fn create_character_hennas(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `character_instance_time`
 async fn create_character_instance_time(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1193,7 +1162,6 @@ async fn create_character_instance_time(manager: &SchemaManager<'_>) -> Result<(
     Ok(())
 }
 
-/// `character_item_reuse_save`
 async fn create_character_item_reuse_save(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1242,7 +1210,6 @@ async fn create_character_item_reuse_save(manager: &SchemaManager<'_>) -> Result
     Ok(())
 }
 
-/// `character_macroses`
 async fn create_character_macroses(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1297,7 +1264,6 @@ async fn create_character_macroses(manager: &SchemaManager<'_>) -> Result<(), Db
     Ok(())
 }
 
-/// `character_mentees`
 async fn create_character_mentees(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1322,7 +1288,6 @@ async fn create_character_mentees(manager: &SchemaManager<'_>) -> Result<(), DbE
     Ok(())
 }
 
-/// `character_offline_trade`
 async fn create_character_offline_trade(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1359,7 +1324,6 @@ async fn create_character_offline_trade(manager: &SchemaManager<'_>) -> Result<(
     Ok(())
 }
 
-/// `character_offline_trade_items`
 async fn create_character_offline_trade_items(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1415,7 +1379,6 @@ async fn create_character_offline_trade_items(manager: &SchemaManager<'_>) -> Re
     Ok(())
 }
 
-/// `character_pet_skills_save`
 async fn create_character_pet_skills_save(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1470,7 +1433,6 @@ async fn create_character_pet_skills_save(manager: &SchemaManager<'_>) -> Result
     Ok(())
 }
 
-/// `character_premium_items`
 async fn create_character_premium_items(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1528,7 +1490,6 @@ async fn create_character_premium_items(manager: &SchemaManager<'_>) -> Result<(
     Ok(())
 }
 
-/// `character_quests`
 async fn create_character_quests(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1605,7 +1566,6 @@ async fn create_character_quests(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `character_recipebook`
 async fn create_character_recipebook(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1648,7 +1608,6 @@ async fn create_character_recipebook(manager: &SchemaManager<'_>) -> Result<(), 
     Ok(())
 }
 
-/// `character_recipeshoplist`
 async fn create_character_recipeshoplist(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1690,7 +1649,6 @@ async fn create_character_recipeshoplist(manager: &SchemaManager<'_>) -> Result<
     Ok(())
 }
 
-/// `character_reco_bonus`
 async fn create_character_reco_bonus(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1737,7 +1695,6 @@ async fn create_character_reco_bonus(manager: &SchemaManager<'_>) -> Result<(), 
     Ok(())
 }
 
-/// `character_shortcuts`
 async fn create_character_shortcuts(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1812,7 +1769,6 @@ async fn create_character_shortcuts(manager: &SchemaManager<'_>) -> Result<(), D
     Ok(())
 }
 
-/// `character_skills`
 async fn create_character_skills(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1873,7 +1829,6 @@ async fn create_character_skills(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `character_skills_save`
 async fn create_character_skills_save(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -1965,7 +1920,6 @@ async fn create_character_skills_save(manager: &SchemaManager<'_>) -> Result<(),
     Ok(())
 }
 
-/// `character_subclasses`
 async fn create_character_subclasses(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2042,7 +1996,6 @@ async fn create_character_subclasses(manager: &SchemaManager<'_>) -> Result<(), 
     Ok(())
 }
 
-/// `character_summon_skills_save`
 async fn create_character_summon_skills_save(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2111,7 +2064,6 @@ async fn create_character_summon_skills_save(manager: &SchemaManager<'_>) -> Res
     Ok(())
 }
 
-/// `character_summons`
 async fn create_character_summons(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2163,7 +2115,6 @@ async fn create_character_summons(manager: &SchemaManager<'_>) -> Result<(), DbE
     Ok(())
 }
 
-/// `character_tpbookmark`
 async fn create_character_tpbookmark(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2222,7 +2173,6 @@ async fn create_character_tpbookmark(manager: &SchemaManager<'_>) -> Result<(), 
     Ok(())
 }
 
-/// `character_variables`
 async fn create_character_variables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2270,7 +2220,6 @@ async fn create_character_variables(manager: &SchemaManager<'_>) -> Result<(), D
     Ok(())
 }
 
-/// `characters`
 #[expect(
     clippy::too_many_lines,
     reason = "the generated baseline schema of one table"
@@ -2704,7 +2653,6 @@ async fn create_characters(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `clan_data`
 async fn create_clan_data(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2853,7 +2801,6 @@ async fn create_clan_data(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `clan_notices`
 async fn create_clan_notices(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2884,7 +2831,6 @@ async fn create_clan_notices(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `clan_privs`
 async fn create_clan_privs(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2927,7 +2873,6 @@ async fn create_clan_privs(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `clan_skills`
 async fn create_clan_skills(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -2976,7 +2921,6 @@ async fn create_clan_skills(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `clan_subpledges`
 async fn create_clan_subpledges(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3017,7 +2961,6 @@ async fn create_clan_subpledges(manager: &SchemaManager<'_>) -> Result<(), DbErr
     Ok(())
 }
 
-/// `clan_variables`
 async fn create_clan_variables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3045,7 +2988,6 @@ async fn create_clan_variables(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `clan_wars`
 async fn create_clan_wars(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3111,7 +3053,6 @@ async fn create_clan_wars(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `clanhall`
 async fn create_clanhall(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3153,7 +3094,6 @@ async fn create_clanhall(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `clanhall_auctions_bidders`
 async fn create_clanhall_auctions_bidders(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3195,7 +3135,6 @@ async fn create_clanhall_auctions_bidders(manager: &SchemaManager<'_>) -> Result
     Ok(())
 }
 
-/// `commission_items`
 async fn create_commission_items(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3239,7 +3178,6 @@ async fn create_commission_items(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `crests`
 async fn create_crests(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3268,7 +3206,6 @@ async fn create_crests(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `cursed_weapons`
 async fn create_cursed_weapons(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3317,7 +3254,6 @@ async fn create_cursed_weapons(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `custom_mail`
 async fn create_custom_mail(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3357,7 +3293,6 @@ async fn create_custom_mail(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `custom_teleport`
 pub(crate) async fn create_custom_teleport(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3419,7 +3354,6 @@ pub(crate) async fn create_custom_teleport(manager: &SchemaManager<'_>) -> Resul
     Ok(())
 }
 
-/// `event_schedulers`
 async fn create_event_schedulers(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3466,7 +3400,6 @@ async fn create_event_schedulers(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `fort`
 async fn create_fort(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3543,7 +3476,6 @@ async fn create_fort(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `fort_doorupgrade`
 async fn create_fort_doorupgrade(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3586,7 +3518,6 @@ async fn create_fort_doorupgrade(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `fort_functions`
 async fn create_fort_functions(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3640,7 +3571,6 @@ async fn create_fort_functions(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `fort_siege_guards`
 async fn create_fort_siege_guards(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3707,7 +3637,6 @@ async fn create_fort_siege_guards(manager: &SchemaManager<'_>) -> Result<(), DbE
     Ok(())
 }
 
-/// `fort_spawnlist`
 async fn create_fort_spawnlist(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3784,7 +3713,6 @@ async fn create_fort_spawnlist(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `fortsiege_clans`
 async fn create_fortsiege_clans(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3814,7 +3742,6 @@ async fn create_fortsiege_clans(manager: &SchemaManager<'_>) -> Result<(), DbErr
     Ok(())
 }
 
-/// `forums`
 async fn create_forums(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3880,7 +3807,6 @@ async fn create_forums(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `global_tasks`
 pub(crate) async fn create_global_tasks(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3936,7 +3862,6 @@ pub(crate) async fn create_global_tasks(manager: &SchemaManager<'_>) -> Result<(
     Ok(())
 }
 
-/// `global_variables`
 async fn create_global_variables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -3961,7 +3886,6 @@ async fn create_global_variables(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `grandboss_data`
 async fn create_grandboss_data(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4023,7 +3947,6 @@ async fn create_grandboss_data(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `heroes`
 async fn create_heroes(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4073,7 +3996,6 @@ async fn create_heroes(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `heroes_diary`
 async fn create_heroes_diary(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4109,7 +4031,6 @@ async fn create_heroes_diary(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `item_auction`
 async fn create_item_auction(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4155,7 +4076,6 @@ async fn create_item_auction(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `item_auction_bid`
 async fn create_item_auction_bid(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4188,7 +4108,6 @@ async fn create_item_auction_bid(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `item_elementals`
 async fn create_item_elementals(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4235,7 +4154,6 @@ async fn create_item_elementals(manager: &SchemaManager<'_>) -> Result<(), DbErr
     Ok(())
 }
 
-/// `item_variables`
 async fn create_item_variables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4273,7 +4191,6 @@ async fn create_item_variables(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `item_variations`
 async fn create_item_variations(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4318,7 +4235,6 @@ async fn create_item_variations(manager: &SchemaManager<'_>) -> Result<(), DbErr
     Ok(())
 }
 
-/// `items`
 async fn create_items(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4517,7 +4433,6 @@ async fn create_items(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `itemsonground`
 async fn create_itemsonground(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4585,7 +4500,6 @@ async fn create_itemsonground(manager: &SchemaManager<'_>) -> Result<(), DbErr> 
     Ok(())
 }
 
-/// `lottery`
 pub(crate) async fn create_lottery(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4669,7 +4583,6 @@ pub(crate) async fn create_lottery(manager: &SchemaManager<'_>) -> Result<(), Db
     Ok(())
 }
 
-/// `mdt_bets`
 async fn create_mdt_bets(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4695,7 +4608,6 @@ async fn create_mdt_bets(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `mdt_history`
 async fn create_mdt_history(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4733,7 +4645,6 @@ async fn create_mdt_history(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `merchant_lease`
 async fn create_merchant_lease(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4780,7 +4691,6 @@ async fn create_merchant_lease(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `messages`
 async fn create_messages(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4893,7 +4803,6 @@ async fn create_messages(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `npc_respawns`
 async fn create_npc_respawns(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4948,7 +4857,6 @@ async fn create_npc_respawns(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `olympiad_data`
 async fn create_olympiad_data(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -4998,7 +4906,6 @@ async fn create_olympiad_data(manager: &SchemaManager<'_>) -> Result<(), DbErr> 
     Ok(())
 }
 
-/// `olympiad_fights`
 async fn create_olympiad_fights(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5077,7 +4984,6 @@ async fn create_olympiad_fights(manager: &SchemaManager<'_>) -> Result<(), DbErr
     Ok(())
 }
 
-/// `olympiad_nobles`
 async fn create_olympiad_nobles(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5139,7 +5045,6 @@ async fn create_olympiad_nobles(manager: &SchemaManager<'_>) -> Result<(), DbErr
     Ok(())
 }
 
-/// `olympiad_nobles_eom`
 async fn create_olympiad_nobles_eom(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5195,7 +5100,6 @@ async fn create_olympiad_nobles_eom(manager: &SchemaManager<'_>) -> Result<(), D
     Ok(())
 }
 
-/// `party_matching_history`
 async fn create_party_matching_history(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5226,7 +5130,6 @@ async fn create_party_matching_history(manager: &SchemaManager<'_>) -> Result<()
     Ok(())
 }
 
-/// `petition_feedback`
 async fn create_petition_feedback(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5266,7 +5169,6 @@ async fn create_petition_feedback(manager: &SchemaManager<'_>) -> Result<(), DbE
     Ok(())
 }
 
-/// `pets`
 async fn create_pets(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5337,7 +5239,6 @@ async fn create_pets(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `pledge_applicant`
 async fn create_pledge_applicant(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5375,7 +5276,6 @@ async fn create_pledge_applicant(manager: &SchemaManager<'_>) -> Result<(), DbEr
     Ok(())
 }
 
-/// `pledge_recruit`
 async fn create_pledge_recruit(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5418,7 +5318,6 @@ async fn create_pledge_recruit(manager: &SchemaManager<'_>) -> Result<(), DbErr>
     Ok(())
 }
 
-/// `pledge_waiting_list`
 async fn create_pledge_waiting_list(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5441,7 +5340,6 @@ async fn create_pledge_waiting_list(manager: &SchemaManager<'_>) -> Result<(), D
     Ok(())
 }
 
-/// `posts`
 async fn create_posts(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5505,7 +5403,6 @@ async fn create_posts(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `punishments`
 async fn create_punishments(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5554,7 +5451,6 @@ async fn create_punishments(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `residence_functions`
 async fn create_residence_functions(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5593,7 +5489,6 @@ async fn create_residence_functions(manager: &SchemaManager<'_>) -> Result<(), D
     Ok(())
 }
 
-/// `siege_clans`
 async fn create_siege_clans(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -5635,7 +5530,6 @@ async fn create_siege_clans(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `topic`
 async fn create_topic(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(

@@ -1,6 +1,3 @@
-//! Lekon (32557), `ai/areas/KeucereusAllianceBase/Lekon`: sells a level 5
-//! clan's leader the Airship Summon License for 10 Energy Star Stones.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::clan_airships::{LICENSE, STARSTONE};
 use network::server_packets::sm_ids;

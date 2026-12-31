@@ -1,17 +1,3 @@
-//! A Furry Friend (10742) — port of
-//! `dist/game/data/scripts/quests/Q10742_AFurryFriend/`: Leira's Ricky ran
-//! off into one of three Kiku's Caves (picked at the start). The wrong cave
-//! sends out a Kiku; the right one brings out Ricky, who follows the player
-//! back to Leira inside two minutes, or wanders off when left more than 650
-//! away.
-//!
-//! At the start a Ricky runs Leira's route (`ricky_quest`) and leaves at its
-//! end.
-//!
-//! F89: Java's start button (`33952-03.htm`) answers at any step: pressed
-//! again it re-rolls the cave and sends another Ricky down the route. The
-//! port answers it only while the quest is new.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, Race},
     StartRule,
@@ -28,7 +14,6 @@ const RICKY_SPAWN: (i32, i32, i32, i32) = (-78119, 237_377, -3536, 0);
 
 const MIN_LEVEL: i32 = 11;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const MIDDLE_CENTER: i32 = 5;
@@ -39,7 +24,6 @@ const REMAINING_TIME: i32 = 1_811_302;
 const YOU_ARE_FAR_FROM_RICKY: i32 = 574_205;
 const RICKY_HAS_FOUND_LEIRA: i32 = 1_802_644;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33952-00.htm"),
@@ -48,7 +32,6 @@ const START: &[StartRule] = &[
 pub struct Q10742AFurryFriend;
 
 impl Q10742AFurryFriend {
-    /// `addSpawn(RICKY, …)` + `setSummoner` + `setTitle(player name)`.
     fn spawn_ricky(
         ctx: &mut QuestCtx,
         at: (i32, i32, i32, i32),
@@ -115,7 +98,6 @@ impl QuestScript for Q10742AFurryFriend {
                 let (npc, player) = (ctx.npc, ctx.player);
                 let cave_id = ctx.npc_param_int(npc, "caveId", 0);
                 if ctx.get_int("cave") != cave_id {
-                    // The wrong cave.
                     let at = ctx.npc_location(player)?;
                     if let Some(kiku) = ctx.add_spawn(KIKU, at, true, 120_000, 0) {
                         ctx.seed_npc_attack(kiku, player);
@@ -155,8 +137,8 @@ impl QuestScript for Q10742AFurryFriend {
                 if ricky == 0 || ctx.is_oid_dead(ricky) {
                     return;
                 }
-                // "Follow was breaking sometimes, making sure it doesn't
-                // happen."
+                // The follow is ordered again on every check because it
+                // sometimes breaks.
                 ctx.npc_follow_intention(ricky, player);
                 let Some(distance) = Self::distance_2d(ctx, player, ricky) else {
                     return;

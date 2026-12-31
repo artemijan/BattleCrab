@@ -1,9 +1,3 @@
-//! Primal Mother Istina (149) — port of
-//! `dist/game/data/scripts/quests/Q00149_PrimalMotherIstina/`: Istina for
-//! Rumiese, who pays a bracelet and fifteen elemental stones of one's choice.
-//! F176 on the start button. F229: only the killer's party was counted, though
-//! the cavern takes a command channel.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::istina::{self, RUMIESE, SHILENS_MARK};
@@ -17,7 +11,6 @@ const EAR: i32 = 17527;
 const STONES: [i32; 6] = [9546, 9547, 9548, 9549, 9550, 9551];
 const MIN_LEVEL: i32 = 90;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33293-00.htm")];
 
 pub struct Q00149PrimalMotherIstina;
@@ -60,8 +53,8 @@ impl QuestScript for Q00149PrimalMotherIstina {
                 if !STONES.contains(&stone) {
                     return None;
                 }
-                // Java answers a listed reward button with the reward page
-                // whether it paid or not.
+                // A listed reward button shows the reward page whether it paid
+                // or not.
                 if !ctx.is_cond(2) || !ctx.take_items(SHILENS_MARK, 1) {
                     return Some("33293-07.html".to_string());
                 }

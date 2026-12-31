@@ -1,16 +1,3 @@
-//! The instant (one-shot) skill effects — Java's `AbstractEffect.instant()`
-//! implementations, one function per [`data::model::skill::effects::SkillEffect`] variant.
-//!
-//! These were the fat arms of the instant dispatch
-//! ([`super::effects::apply_instant_effects`] and its effect families).
-//! They are pure extractions: each body is its original arm verbatim, with the
-//! loop's `continue` (skip to the next effect) rewritten as `return`, which is
-//! equivalent because the match was the last statement in the effect loop.
-//!
-//! This file keeps the shared [`CastCtx`] and the door, chest and unsummon
-//! effects; the rest is grouped by kind: [`magic`], [`physical`], [`heal`] and
-//! [`dispel`].
-
 use super::effects;
 use crate::game_loop::helpers;
 use crate::game_loop::npc::is_chest;
@@ -27,8 +14,6 @@ pub(crate) mod heal;
 pub(crate) mod magic;
 pub(in crate::game_loop::skills) mod physical;
 
-/// The per-cast state the instant effects share, computed once by
-/// `effects::cast_ctx` before `apply_instant_effects` walks the effect list.
 #[derive(Clone, Copy)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -37,29 +22,15 @@ pub(in crate::game_loop::skills) mod physical;
 pub(super) struct CastCtx {
     pub caster_oid: i32,
     pub target_oid: i32,
-    /// Whether this application may magic-crit at all: true for a cast,
-    /// false for a damage-over-time tick ("a tick never crits"). The roll
-    /// itself is [`CastCtx::roll_mcrit`], taken where each handler takes it.
     pub can_crit: bool,
-    /// Soulshot charged (physical/thrown skills).
     pub ss: bool,
-    /// Spiritshot / blessed spiritshot charged (magic skills).
     pub sps: bool,
     pub bss: bool,
-    /// The caster's `Stat.SHOTS_BONUS` (`ShotsBonusFinalizer`) — each formula
-    /// folds it into its own spiritshot multiplier.
     pub shots_bonus: f64,
-    /// Which of `Heal.instant`'s three caster arms the effector answers to —
-    /// `isPlayer() && isMageClass()`, `isSummon()` or `isNpc()`.
     pub heal_caster: formulas::heal::HealCaster,
 }
 
 impl CastCtx {
-    /// `Formulas.calcCrit(skill.getMagicCriticalRate(), effector, effected,
-    /// skill)` — rolled inside each damage/heal handler at the point Java
-    /// rolls it, so a skill with no such effect takes no roll. A magic skill
-    /// (`isMagic()`) takes the magic branch; any other takes the physical
-    /// skill-crit branch with `magicCriticalRate` as the base rate.
     pub(super) fn roll_mcrit(&self, world: &mut World, skill: &Skill) -> bool {
         if !self.can_crit {
             return false;
@@ -101,7 +72,6 @@ pub(super) fn open_door(
         .door_data
         .get(door_id)
         .is_some_and(|t| t.open_method == data::door_data::DoorOpenMethod::BySkill);
-    // `door.getFort() != null`.
     let of_fort = crate::game_loop::space::position::maybe_position(world, target_oid)
         .is_some_and(|p| world.data.zone_data.siege_fort_at(p.x, p.y, p.z).is_some());
     if of_fort || (!openable_by_skill && !is_item) {
@@ -150,7 +120,6 @@ pub(super) fn open_chest(world: &mut World, ctx: &CastCtx) {
             .objects
             .get_component::<Vitals>(&target_oid)
             .map_or(0.0, |v| f64::from(v.max_hp));
-        // `chest.reduceCurrentHp(chest.getMaxHp(), player, skill)`.
         crate::game_loop::combat::apply_physical_damage(
             world,
             caster_oid,
@@ -162,8 +131,6 @@ pub(super) fn open_chest(world: &mut World, ctx: &CastCtx) {
             },
         );
     } else {
-        // Out of band the box is a mimic: Java gives it a single
-        // point of hate and points its AI at the caster.
         effects::broadcast_social_action(world, caster_oid, 13);
         crate::game_loop::npc::minions::add_hate(world, target_oid, caster_oid, 1.0);
     }
@@ -175,10 +142,7 @@ pub(super) fn unsummon(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: 
         target_oid,
         ..
     } = *ctx;
-    // `calcSuccess`: a negative chance always lands; otherwise the
-    // magic-level gate `(effected.getLevel() - 9) <= magicLevel`
-    // has to pass first. Java never asks an instant effect's `canStart`
-    // (`isSummon()`), so this rolls against whatever the scope hit.
+    // A negative chance always lands.
     if chance >= 0 {
         let target_level = effects::creature_level(world, target_oid);
         if skill.magic_level > 0 && (target_level - 9) > skill.magic_level {
@@ -197,18 +161,13 @@ pub(super) fn unsummon(world: &mut World, ctx: &CastCtx, skill: &Skill, chance: 
             return;
         }
     }
-    // `if (effected.isServitor())`: a pet is a summon but no servitor, so
-    // Erase lands on it and does nothing. The port keys ownership the other
-    // way (owner → `SummonRef`), so the owner comes off the target's
-    // back-reference.
+    // A pet is a summon but not a servitor, so Erase does nothing to it.
     let Some(owner) = crate::game_loop::servitor::owner_of(world, target_oid) else {
         return;
     };
     if crate::game_loop::servitor::pet_of(world, owner) == Some(target_oid) {
         return;
     }
-    // `abortAttack()`, `abortCast()`, `stopAllEffects()`, `unSummon(owner)`:
-    // the despawn ends all four at once.
     crate::game_loop::servitor::unsummon(world, target_oid);
     helpers::send_sm_bare_to_player(
         world,

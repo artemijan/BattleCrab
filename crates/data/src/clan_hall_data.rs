@@ -1,6 +1,3 @@
-//! `data/residences/clanHalls/**` — the 48 clan-hall definitions, one XML per
-//! hall grouped into per-region subdirectories. Java `data/xml/ClanHallData`.
-
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
@@ -12,8 +9,6 @@ use crate::xml::{attr_i32, attr_i64};
 
 const CLAN_HALLS_DIR: &str = "data/residences/clanHalls";
 
-/// Load every clan hall, keyed by id. Ownership fields default to unowned; the
-/// `clanhall` table is overlaid at boot.
 #[must_use]
 pub fn load_clan_halls(file_path: &str) -> FxHashMap<i32, ClanHall> {
     let mut out = FxHashMap::default();
@@ -26,7 +21,6 @@ pub fn load_clan_halls(file_path: &str) -> FxHashMap<i32, ClanHall> {
     out
 }
 
-/// Every `.xml` under `root`, recursing into region subdirectories.
 fn xml_files(root: &str) -> Vec<std::path::PathBuf> {
     let mut files = Vec::new();
     let mut stack = vec![std::path::PathBuf::from(root)];
@@ -61,11 +55,9 @@ fn parse_file(content: &str, out: &mut FxHashMap<i32, ClanHall>) {
             Event::Start(e) if e.name().as_ref() == "clanHall" => {
                 current = Some(ClanHall {
                     id: attr_i32(&e, "id").unwrap_or(0),
-                    // `parseString(…, "name", "None")`.
                     name: attr(&e, "name").unwrap_or_else(|| "None".to_string()),
                     grade: xml::attr_parse(&e, "grade").unwrap_or(ClanHallGrade::None),
-                    // `parseEnum(…, ClanHallType.OTHER)`: a missing or unknown type
-                    // is OTHER, never up for auction.
+                    // A missing or unknown type is `Other`, never auctioned.
                     hall_type: xml::attr_parse(&e, "type").unwrap_or(ClanHallType::Other),
                     min_bid: 0,
                     lease: 0,
@@ -117,8 +109,6 @@ fn parse_file(content: &str, out: &mut FxHashMap<i32, ClanHall>) {
 mod tests {
     use super::*;
 
-    /// `parseEnum(…, ClanHallType.OTHER)`: a hall with no or an unknown type is
-    /// not up for auction.
     #[test]
     fn a_clan_hall_without_a_type_is_other() {
         for (attribute, want) in [

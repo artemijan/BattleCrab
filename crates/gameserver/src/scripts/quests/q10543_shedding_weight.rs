@@ -1,12 +1,3 @@
-//! Shedding Weight (10543) — port of
-//! `dist/game/data/scripts/quests/Q10543_SheddingWeight/`: Shannon gives a
-//! Novice Training Log to take to Wilford, who hands out the six Apprentice
-//! Adventurer's weapons.
-//!
-//! F78: Java's reward button (`30005-03.html`) checks nothing, so it pays
-//! the six weapons and the experience again on every press, the quest
-//! finished or not. Here it pays once, at cond 1.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, MaxLevel, NotRace},
@@ -17,22 +8,17 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10543_SheddingWeight";
 
-// NPCs
 const SHANNON: i32 = 32974;
 const WILFORD: i32 = 30005;
 
-// Items
 const NOVICE_TRAINING_LOG: i32 = 47601;
-/// Staff, Bone Club, Knife, Cestus, Bow and Long Sword.
 const APPRENTICE_ADVENTURERS_WEAPONS: [i32; 6] = [7816, 7817, 7818, 7819, 7820, 7821];
 
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const WEAPONS_HAVE_BEEN_ADDED_TO_YOUR_INVENTORY: i32 = 1_032_201;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "noRace.html"),
     (MaxLevel(MAX_LEVEL), "noLevel.html"),
@@ -42,11 +28,9 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SHANNON, Created, "32974-01.htm"),
     (SHANNON, At(1), "32974-04.html"),
-    // Java's cond-5 page; the quest never reaches cond 5.
     (SHANNON, At(5), "32974-05.html"),
     (WILFORD, At(1), "30005-01.html"),
     (ANY, Completed, ALREADY_COMPLETED),
@@ -86,7 +70,7 @@ impl QuestScript for Q10543SheddingWeight {
             "32974-02.htm" | "30005-02.html" => Some(event.to_string()),
             "32974-03.htm" => {
                 if ctx.accept_quest()? {
-                    ctx.set_cond(2, false); // arrow hack
+                    ctx.set_cond(2, false); // Cond 2 and back to 1 makes the quest arrow appear.
                     ctx.set_cond(1, false);
                     ctx.give_items(NOVICE_TRAINING_LOG, 1);
                 }

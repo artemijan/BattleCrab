@@ -1,5 +1,3 @@
-//! `CharInfo` (how a player appears to others) and `DeleteObject`.
-
 use super::opcodes;
 use commons::network::{
     Field::{I32, U8},
@@ -10,30 +8,21 @@ use commons::number::ToNumber;
 use data::model::components::stats::{Speeds, Vitals};
 use data::model::inventory::PaperdollSlot;
 
-/// Port of `serverpackets/ExNewSkillToLearnByLevelUp` — no body.
 #[must_use]
 pub fn ex_new_skill_to_learn_by_level_up() -> Vec<u8> {
     opcodes::EX_NEW_SKILL_TO_LEARN_BY_LEVEL_UP.packet(&[])
 }
 
-/// Port of `serverpackets/ExVoteSystemInfo` — the recommendation panel state.
-/// The bonus fields (`bonusTime`/`bonusVal`/`bonusType`) are always 0, as
-/// Java's constructor hard-codes them.
 #[must_use]
 pub fn ex_vote_system_info(rec_left: i32, rec_have: i32) -> Vec<u8> {
     opcodes::EX_VOTE_SYSTEM_INFO.ints(&[rec_left, rec_have, 0, 0, 0])
 }
 
-/// Port of `serverpackets/DeleteObject` — removes an object from the client's
-/// screen when it leaves the observer's known area. The last byte is Java's
-/// unexplained "c2".
 #[must_use]
 pub fn delete_object(object_id: i32) -> Vec<u8> {
     opcodes::DELETE_OBJECT.packet(&[I32(object_id), U8(0)])
 }
 
-/// `CharInfo.PAPERDOLL_ORDER` — the 12-slot equipment view other clients get
-/// (a subset of the 33-slot `UserInfo` order; `RHand` repeats for LRHAND).
 const CHAR_INFO_PAPERDOLL_ORDER: [PaperdollSlot; 12] = [
     PaperdollSlot::Under,
     PaperdollSlot::Head,
@@ -49,14 +38,12 @@ const CHAR_INFO_PAPERDOLL_ORDER: [PaperdollSlot; 12] = [
     PaperdollSlot::Hair2,
 ];
 
-/// `ServerPacket.PAPERDOLL_ORDER_AUGMENT`.
 const CHAR_INFO_PAPERDOLL_ORDER_AUGMENT: [PaperdollSlot; 3] = [
     PaperdollSlot::RHand,
     PaperdollSlot::LHand,
     PaperdollSlot::RHand,
 ];
 
-/// `ServerPacket.PAPERDOLL_ORDER_VISUAL_ID`.
 pub const CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID: [PaperdollSlot; 9] = [
     PaperdollSlot::RHand,
     PaperdollSlot::LHand,
@@ -69,63 +56,29 @@ pub const CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID: [PaperdollSlot; 9] = [
     PaperdollSlot::Hair2,
 ];
 
-/// The `CharInfo` fields Java reads off *managers* rather than off the player
-/// inside the packet ctor — the clan, `CursedWeaponsManager.getLevel`,
-/// `AttackStanceTaskManager` (`isInCombat`), death, and the fishing session.
-/// `PlayerView` cannot reach any of them (it is built from the entity store
-/// alone), so callers pass them in. Every one of these bytes used to be
-/// hard-coded to 0 here, which is what made a sitting / flagged / dead /
-/// fishing player render on *other* clients as standing, unflagged, alive and
-/// idle — their own client learns those states from dedicated packets, so the
-/// gap only showed to onlookers (worst on someone who walks up afterwards and
-/// gets nothing but this packet).
 #[derive(Default, Clone, Copy)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is a byte of the packet"
 )]
 pub struct CharInfoState {
-    /// Java `isInCombat()` — `AttackStanceTaskManager.hasAttackStanceTask`.
     pub in_combat: bool,
-    /// Java `!isInOlympiadMode() && isAlikeDead()`.
     pub alike_dead: bool,
-    /// Java `CursedWeaponsManager.getLevel(getCursedWeaponEquippedId())`; 0
-    /// when none is equipped.
     pub cursed_weapon_level: u8,
-    /// Java `getClanCrestLargeId()`.
     pub clan_crest_large_id: i32,
-    /// Java `_clan.getReputationScore()`; 0 without a clan.
     pub clan_reputation: i32,
-    /// Java `isFishing()`.
     pub is_fishing: bool,
-    /// Java `getFishing().getBaitLocation()`: the last bob, kept after the
-    /// session ends (zeros before the first cast and after a cast that found
-    /// no water).
+    /// The last bob, kept after the session ends; zeros before the first cast
+    /// and after a cast that found no water.
     pub fishing_bait: (i32, i32, i32),
-    /// Java `getInventory().getArmorMinEnchant()` — the worn armor sets' best
-    /// enchant floor, which is what draws the +6 set glow on other players.
-    /// Passed in rather than derived here because the packet builder has no
-    /// `GameData` to reach `ArmorSetData` through.
     pub armor_min_enchant: u8,
-    /// `getPaperdollItemVisualId` for [`CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID`]:
-    /// the race check needs `AppearanceData`, which the builder has no path to.
     pub visual_ids: [i32; 9],
-    /// Java `CharInfo(player, gmSeeInvis)`: the variant an invisible player is
-    /// described with to a GM — title "Invisible" and the STEALTH glow added
-    /// to the abnormal list. Per observer, unlike the rest of this struct.
+    /// Per observer, unlike the rest of this struct: how an invisible player is
+    /// described to a GM.
     pub gm_see_invis: bool,
-    /// Java `isInvisible()`, the byte after `isAlikeDead`.
     pub invisible: bool,
 }
 
-/// Port of `serverpackets/CharInfo` — how this player appears on *other*
-/// players' clients (the counterpart of `UserInfo` for the owner). A rider is
-/// placed by their seat on the vehicle. The GM-sees-invisible variant is
-/// [`CharInfoState::gm_see_invis`]; who gets which is the callers'
-/// (`visibility::char_info_sight`). `visuals` is the creature's
-/// live abnormal-visual client-id list (`game_loop::skills::abnormal::visual_effects`),
-/// passed in rather than read off the view because `PlayerView` carries no
-/// `Buffs`; `state` carries the manager-sourced fields ([`CharInfoState`]).
 #[must_use]
 pub fn char_info(
     v: &data::model::PlayerView,
@@ -146,11 +99,9 @@ pub fn char_info(
         inventory,
         ..
     } = v;
-    // Sized up front: CharInfo is the biggest packet the server broadcasts, and
-    // a crowded region sends one per observer.
     let mut w = PacketWriter::with_capacity(512);
     w.write_u8(opcodes::CHAR_INFO);
-    w.write_u8(0); // Grand Crusade
+    w.write_u8(0);
     if let Some(seat) = v.vehicle {
         w.write_i32(seat.seat_x);
         w.write_i32(seat.seat_y);
@@ -166,7 +117,6 @@ pub fn char_info(
     w.write_string(p.shown_name());
     w.write_short(p.race);
     w.write_u8(u8::from(p.is_female));
-    // `getBaseTemplate().getPlayerClass().getRootClass()`.
     w.write_i32(data::model::class_names::root_class(
         p.base_template_class(),
     ));
@@ -185,20 +135,19 @@ pub fn char_info(
         w.write_i32(visual_id);
     }
 
-    w.write_u8(v.pvp_flag); // pvp flag (Java getPvpFlag) — the purple name
+    w.write_u8(v.pvp_flag);
     w.write_i32(p.reputation);
     w.write_i32(combat.m_atk_spd);
     w.write_i32(combat.p_atk_spd);
     write_speeds(&mut w, speeds, p.is_flying());
-    w.write_f64(speeds.client_move_multiplier()); // Java getMovementSpeedMultiplier (leg-anim rate)
-    w.write_f64(combat.client_atk_speed_multiplier()); // Java getAttackSpeedMultiplier (swing-anim rate)
+    w.write_f64(speeds.client_move_multiplier());
+    w.write_f64(combat.client_atk_speed_multiplier());
     w.write_f64(collision.radius);
     w.write_f64(collision.height);
     let (hair, hair_color, face) = crate::user_info::visual_appearance(v);
     w.write_i32(hair);
     w.write_i32(hair_color);
     w.write_i32(face);
-    // `_gmSeeInvis ? "Invisible" : getVisibleTitle()`
     w.write_string(if state.gm_see_invis {
         "Invisible"
     } else if p.visible_name.is_some() {
@@ -206,92 +155,80 @@ pub fn char_info(
     } else {
         &p.title
     });
-    // Java reads these through `PlayerAppearance.getVisible*`, which blanks the
-    // whole pledge identity while a cursed weapon is held.
+    // The visible clan getters blank the whole pledge identity while a cursed
+    // weapon is held.
     w.write_i32(p.visible_clan_id());
     w.write_i32(p.visible_clan_crest_id());
     w.write_i32(p.visible_ally_id());
     w.write_i32(p.visible_ally_crest_id());
-    w.write_u8(u8::from(!p.sitting)); // Java `!isSitting()`
+    w.write_u8(u8::from(!p.sitting));
     w.write_u8(u8::from(speeds.running));
-    w.write_u8(u8::from(state.in_combat)); // Java isInCombat — sword drawn
-    w.write_u8(u8::from(state.alike_dead)); // Java !isInOlympiadMode() && isAlikeDead()
-    w.write_u8(u8::from(state.invisible)); // Java isInvisible()
-    w.write_u8(p.mount_type); // mount type (1 strider, 2 wyvern, 3 wolf, 0 none)
-    w.write_u8(p.store_type); // private store type
-    // Cubic count then one short per cubic id. This was hard-coded to 0, so a
-    // summoned cubic was invisible to every other player — the same shape as
-    // the abnormal-visual-effect count before G19 fixed it.
+    w.write_u8(u8::from(state.in_combat));
+    w.write_u8(u8::from(state.alike_dead));
+    w.write_u8(u8::from(state.invisible));
+    w.write_u8(p.mount_type); // 1 strider, 2 wyvern, 3 wolf, 0 none.
+    w.write_u8(p.store_type);
     w.write_i16(cubics.len().to_i16());
     for id in cubics {
         w.write_short(*id);
     }
-    w.write_u8(u8::from(v.in_matching_room)); // Java isInMatchingRoom (G30)
-    // Java: `insideZone(WATER) ? 1 : isFlyingMounted() ? 2 : 0`, where
-    // `isFlyingMounted()` is *transform*-based (a flying transform) — a
-    // wyvern rider stays 0 even in Java (its flight renders via the mount npc
-    // id + the fly speeds above).
+    w.write_u8(u8::from(v.in_matching_room));
+    // 1 in water, 2 flying by a flying transform; a wyvern rider stays 0.
     w.write_u8(crate::user_info::movement_kind(
         v.in_water,
         p.transform_flying,
     ));
-    w.write_short(p.rec_have); // recom have
+    w.write_short(p.rec_have);
     w.write_i32(if p.mount_npc_id == 0 {
         0
     } else {
         p.mount_npc_id + 1_000_000
-    }); // mount npc id
+    });
     w.write_i32(p.class_id);
-    w.write_i32(0); // unused: the client reads this int and drops it
-    // Java: `isMounted() ? 0 : _enchantLevel` — no weapon glow on a mount.
+    w.write_i32(0);
     w.write_byte(if p.is_mounted() {
         0
     } else {
         inventory.paperdoll_enchant_level(PaperdollSlot::RHand)
     });
-    w.write_u8(v.p.team); // team aura (`//setteam`)
+    w.write_u8(v.p.team);
     w.write_i32(if p.hides_clan() {
-        0 // `getVisibleClanLargeCrestId()` — blanked with the rest.
+        0
     } else {
         state.clan_crest_large_id
     });
-    w.write_u8(u8::from(p.is_noble) + u8::from(p.is_exalted)); // Java getNobleLevel — the nobless sparkle
-    w.write_u8(u8::from(p.hero_aura)); // hero (isHero || (isGM && GMHeroAura))
+    w.write_u8(u8::from(p.is_noble) + u8::from(p.is_exalted));
+    w.write_u8(u8::from(p.hero_aura));
     let (bait_x, bait_y, bait_z) = state.fishing_bait;
-    w.write_u8(u8::from(state.is_fishing)); // Java isFishing
+    w.write_u8(u8::from(state.is_fishing));
     w.write_i32(bait_x);
     w.write_i32(bait_y);
     w.write_i32(bait_z);
-    w.write_i32(p.name_color); // name color (from access level)
+    w.write_i32(p.name_color);
     w.write_i32(pos.heading);
-    w.write_u8(p.pledge_class); // clan rank → on-head crown (calculatePledgeClass)
-    w.write_short(p.pledge_type); // Java getPledgeType (0 = main clan)
-    w.write_i32(p.title_color); // title color (from access level)
-    w.write_u8(state.cursed_weapon_level); // cursed-weapon glow stage
+    w.write_u8(p.pledge_class);
+    w.write_short(p.pledge_type);
+    w.write_i32(p.title_color);
+    w.write_u8(state.cursed_weapon_level);
     w.write_i32(if p.visible_name.is_some() {
         0
     } else {
         state.clan_reputation
     });
-    w.write_i32(p.transform_display_id); // transformation display id
+    w.write_i32(p.transform_display_id);
     w.write_i32(p.agathion_id);
-    w.write_u8(0); // nPvPRestrainStatus
+    w.write_u8(0);
     w.write_i32(pvitals.cur_cp.round().to_i32());
     write_vitals(&mut w, vitals);
-    w.write_u8(0); // cBRLectureMark
-    // `CharInfo`: the abnormal-visual list everyone nearby sees on this
-    // character — the stun swirl, poison tint, silence mark — plus STEALTH
-    // appended when a GM sees through invisibility (`_gmSeeInvis`). As on
-    // `ExUserInfoAbnormalVisualEffect`, it is not written twice.
+    w.write_u8(0);
     let stealth = state.gm_see_invis && !visuals.contains(&STEALTH_CLIENT_ID);
     crate::user_info::write_abnormal_visuals(&mut w, visuals, stealth);
-    w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
+    w.write_u8(if p.true_hero { 100 } else { 0 });
     w.write_u8(u8::from(crate::user_info::hair_accessory_enabled(v)));
-    w.write_byte(v.ability_points_used()); // used ability points
+    w.write_byte(v.ability_points_used());
     w.into_bytes()
 }
 
-/// The most and the current HP, then the same of MP.
 fn write_vitals(w: &mut PacketWriter, vitals: &Vitals) {
     w.write_i32(vitals.max_hp);
     w.write_i32(vitals.cur_hp.round().to_i32());
@@ -299,10 +236,8 @@ fn write_vitals(w: &mut PacketWriter, vitals: &Vitals) {
     w.write_i32(vitals.cur_mp.round().to_i32());
 }
 
-/// The run, walk and swim speeds, then the fly pair, written twice (Java
-/// sends the same pair for both fly slots). They are sent divided by the move
-/// multiplier (Java `_runSpd = round(getRunSpeed() / _moveMultiplier)`); the
-/// client multiplies it back.
+/// Speeds are sent divided by the move multiplier, which the client applies
+/// again. The fly pair is written twice.
 fn write_speeds(w: &mut PacketWriter, speeds: &Speeds, flying: bool) {
     for speed in speeds.client_speed_fields() {
         w.write_i16(speed);
@@ -314,17 +249,11 @@ fn write_speeds(w: &mut PacketWriter, speeds: &Speeds, flying: bool) {
     }
 }
 
-/// Port of `serverpackets/FakePlayerInfo` — a fake player's NPC drawn as a
-/// player (`CHAR_INFO`), its equipment and appearance from the `<fakePlayer>`
-/// holder and its state from the NPC. `collision` is the NPC's current
-/// cylinder (`getCollisionRadius`/`Height`); `visuals` its abnormal visual
-/// effects. Java writes the NPC's script value as the pvp flag.
 #[must_use]
 pub fn fake_player_info(
     v: &data::model::npc::NpcView,
     t: &data::npc_data::NpcTemplate,
     fpc: &data::fake_player_data::FakePlayerInfo,
-    // `ClanTable.getClan(holder.getClanId())`.
     clan: Option<&data::model::clan::Clan>,
     collision: (f64, f64),
     visuals: &[i16],
@@ -343,17 +272,17 @@ pub fn fake_player_info(
     } = v;
     let mut w = PacketWriter::with_capacity(512);
     w.write_u8(opcodes::CHAR_INFO);
-    w.write_u8(0); // Grand Crusade
+    w.write_u8(0);
     w.write_i32(pos.x);
     w.write_i32(pos.y);
     w.write_i32(pos.z);
-    w.write_i32(0); // vehicleId
+    w.write_i32(0);
     w.write_i32(npc.object_id);
     w.write_string(&t.name);
     w.write_short(t.race.unwrap_or(0));
     w.write_u8(u8::from(t.is_female));
     w.write_i32(data::model::class_names::root_class(fpc.class_id));
-    w.write_i32(0); // Inventory.PAPERDOLL_UNDER
+    w.write_i32(0);
     for id in [
         fpc.equip_head,
         fpc.equip_rhand,
@@ -363,7 +292,7 @@ pub fn fake_player_info(
         fpc.equip_legs,
         fpc.equip_feet,
         fpc.equip_cloak,
-        fpc.equip_rhand, // dual hand
+        fpc.equip_rhand,
         fpc.equip_hair,
         fpc.equip_hair2,
     ] {
@@ -377,8 +306,8 @@ pub fn fake_player_info(
     for _ in CHAR_INFO_PAPERDOLL_ORDER_VISUAL_ID {
         w.write_i32(0);
     }
-    w.write_byte(npc.script_value); // getPvpFlag()
-    w.write_i32(npc.reputation); // getReputation()
+    w.write_byte(npc.script_value); // The NPC's script value goes in as the pvp flag.
+    w.write_i32(npc.reputation);
     let (p_atk_spd, m_atk_spd) = combat
         .map_or((t.base_p_atk_spd.to_i32(), t.base_m_atk_spd), |c| {
             (c.p_atk_spd, c.m_atk_spd)
@@ -405,15 +334,15 @@ pub fn fake_player_info(
     w.write_u8(u8::from(!fpc.sitting));
     w.write_u8(u8::from(speeds.running));
     w.write_u8(u8::from(*in_combat));
-    w.write_u8(u8::from(vitals.dead)); // isAlikeDead()
+    w.write_u8(u8::from(vitals.dead));
     w.write_u8(u8::from(*invisible));
-    w.write_u8(0); // mount type
+    w.write_u8(0);
     w.write_byte(fpc.private_store_type);
-    w.write_i16(0); // cubics
-    w.write_u8(0); // isInMatchingRoom
+    w.write_i16(0);
+    w.write_u8(0);
     w.write_u8(u8::from(*in_water));
     w.write_short(fpc.recommends);
-    w.write_i32(0); // mount npc id
+    w.write_i32(0);
     w.write_i32(fpc.class_id);
     w.write_i32(0);
     w.write_byte(fpc.weapon_enchant_level);
@@ -428,19 +357,19 @@ pub fn fake_player_info(
     w.write_i32(fpc.name_color);
     w.write_i32(pos.heading);
     w.write_byte(fpc.pledge_status);
-    w.write_i16(0); // pledge type
+    w.write_i16(0);
     w.write_i32(fpc.title_color);
-    w.write_u8(0); // cursed weapon
-    w.write_i32(0); // clan reputation
-    w.write_i32(0); // transformation display id
+    w.write_u8(0);
+    w.write_i32(0);
+    w.write_i32(0);
     w.write_i32(fpc.agathion_id);
     w.write_u8(0);
-    w.write_i32(0); // current CP
+    w.write_i32(0);
     write_vitals(&mut w, vitals);
     w.write_u8(0);
     crate::user_info::write_abnormal_visuals(&mut w, visuals, *invisible);
-    w.write_u8(0); // cocPlayer position
+    w.write_u8(0);
     w.write_u8(u8::from(fpc.hair > 0 || fpc.equip_hair2 > 0));
-    w.write_u8(0); // used ability points
+    w.write_u8(0);
     w.into_bytes()
 }

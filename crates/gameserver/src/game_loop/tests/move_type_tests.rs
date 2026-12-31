@@ -1,12 +1,3 @@
-//! `StatByMoveType` + the player regen stat pipeline (G19).
-//!
-//! Two joined gaps: `StatByMoveType` was unparsed (Vital Force 148 and Clear
-//! Mind 1297 carry *only* that effect, so both were passives that did nothing),
-//! and `regen_player` never read `StatModifiers` at all — so every
-//! `HpRegen`/`MpRegen`/`CpRegen` effect in the datapack was pumped and read by
-//! nobody. Porting the first without the second would have been pointless: the
-//! move-type term lands in the same finalizer the regen stats do.
-
 use super::*;
 
 use data::model::components::space::Movement;
@@ -20,10 +11,8 @@ const PLAYER: i32 = 4101;
 const CID: u32 = 1;
 const DIST: &str = data::DIST_GAME;
 
-/// `cast_test_world` with the **real** player templates and stat bonuses
-/// loaded. Required for anything asserting on a regen *rate*: the synthetic
-/// `GameData::for_test` templates have a zero `baseHpRegen`, so every rate
-/// would be 0 and the multiplier assertions below would pass vacuously.
+/// The synthetic test templates have zero `baseHpRegen`, so regen assertions
+/// would pass vacuously without the real ones.
 fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
     world.data.player_templates = dist::player_templates_owned();
@@ -31,7 +20,6 @@ fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// Wound the player so every regen branch has headroom to work in.
 fn wound(world: &mut World, oid: i32) {
     let v = world.vitals_mut(oid);
     v.cur_hp = 1.0;
@@ -39,13 +27,8 @@ fn wound(world: &mut World, oid: i32) {
     world.comp_mut::<PlayerVitals>(oid).cur_cp = 0.0;
 }
 
-/// Put the player in a locomotion state: `Movement` present = moving, and
-/// `Speeds.running` picks running vs walking (exactly what `move_type_of`
-/// reads, mirroring Java's `getMoveType`).
 fn set_moving(world: &mut World, oid: i32, moving: bool, running: bool) {
     if moving {
-        // Long enough that the mover never arrives mid-test and silently drops
-        // back to Standing.
         set_walking(world, oid, 0, 10_000, 1_000_000);
     } else {
         world.objects.remove_component::<Movement>(&oid);
@@ -53,14 +36,12 @@ fn set_moving(world: &mut World, oid: i32, moving: bool, running: bool) {
     world.comp_mut::<Speeds>(oid).running = running;
 }
 
-/// [`PLAYER`] standing still in a [`regen_world`].
 fn standing_player() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = with_caster(regen_world().0, PLAYER);
     set_moving(&mut world, PLAYER, false, false);
     (world, rx)
 }
 
-/// What one regen tick adds to `pool`, from a fixed wounded start.
 fn gain_per_tick(world: &mut World, pool: fn(&World, i32) -> f64) -> f64 {
     wound(world, PLAYER);
     let before = pool(world, PLAYER);
@@ -72,12 +53,6 @@ fn cp_of(world: &World, oid: i32) -> f64 {
     pcp(world, oid).cur_cp
 }
 
-// ---------------------------------------------------------------------------
-// The movement multiplier
-// ---------------------------------------------------------------------------
-
-/// `Creature.getMoveType`: moving+running → Running, moving alone → Walking,
-/// otherwise Standing.
 #[test]
 fn move_type_follows_movement_and_run_flag() {
     let (mut world, _db, _l) = cast_test_world();
@@ -97,10 +72,8 @@ fn move_type_follows_movement_and_run_flag() {
     assert_eq!(move_type_of(&world, PLAYER), MoveType::Walking);
 }
 
-/// The "Calculate Movement bonus" block, identical in all three regen
-/// finalizers. **Walking falls through every branch** and gets no multiplier,
-/// so it regenerates slower than standing still: Java as written, not a bug.
-/// The port once hard-coded the standing 1.1 for every state.
+/// Walking gets no regen multiplier at all, so it regenerates slower than
+/// standing still. This is intended.
 #[test]
 fn regen_rate_tracks_the_move_type() {
     assert_eq!(movement_regen_multiplier(MoveType::Walking), 1.0);
@@ -122,14 +95,8 @@ fn regen_rate_tracks_the_move_type() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The regen stat pipeline (`HpRegen`/`MpRegen`/`CpRegen`)
-// ---------------------------------------------------------------------------
-
-/// `regen_player` never consulted `StatModifiers`, so the regen buffs changed
-/// nothing. Java ends each of the three finalizers in `Stat.defaultValue` =
-/// `mul*base + add + moveTypeValue`: a `Per` modifier (Focus Mind 191)
-/// multiplies the base, not the flat `Diff` (Regeneration 1044) beside it.
+/// Regen is `mul * base + add + moveTypeValue`: a percent modifier multiplies
+/// the base, not the flat bonus beside it.
 #[test]
 fn regen_stat_modifiers_reach_the_regen_tick() {
     let pools: [(Stat, fn(&World, i32) -> f64); 3] = [
@@ -154,13 +121,6 @@ fn regen_stat_modifiers_reach_the_regen_tick() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// `StatByMoveType` routing and effect
-// ---------------------------------------------------------------------------
-
-/// A move-type-qualified effect must land in `by_move_type`, **not** `add` —
-/// folding it into `add` would apply it in every locomotion state instead of
-/// the one it names, which is the whole point of the effect.
 #[test]
 fn move_type_effects_route_to_their_own_map() {
     let (mut world, _db, _l) = cast_test_world();
@@ -189,9 +149,6 @@ fn move_type_effects_route_to_their_own_map() {
     );
 }
 
-/// End to end: a `RUNNING`-qualified HP-regen bonus shows up while running and
-/// vanishes when standing — the reverse of the movement multiplier's slope, so
-/// this can't be satisfied by the multiplier alone.
 #[test]
 fn stat_by_move_type_applies_only_in_its_own_state() {
     let (mut world, _db, _l) = regen_world();
@@ -222,9 +179,6 @@ fn stat_by_move_type_applies_only_in_its_own_state() {
     );
 }
 
-/// A learned passive reaches the stat maps through `Player::from_char` alone:
-/// `PER` in `mul`, `DIFF` in `add`, a move-type entry in `by_move_type` and in
-/// neither of the others. A skill that is not a passive gives nothing.
 #[test]
 fn a_learned_passive_folds_into_the_map_of_its_kind() {
     const SKILL: i32 = 9760;
@@ -263,17 +217,6 @@ fn a_learned_passive_folds_into_the_map_of_its_kind() {
     }
 }
 
-/// `Config.HP_REGEN_MULTIPLIER` and its MP/CP siblings scale player regen.
-///
-/// Java applies these in `RegenHPFinalizer` at `baseValue *= isRaid ?
-/// RAID_HP_REGEN_MULTIPLIER : HP_REGEN_MULTIPLIER` — **above** the
-/// `isPlayer()` branch, so every creature gets them. This port applied them to
-/// NPCs and pets and skipped players, and `CpRegenMultiplier` was never parsed
-/// at all.
-///
-/// All three ship at 100 (×1.0), so the omission changed nothing on this dist
-/// and nothing failed — which is precisely why it went unnoticed. The test
-/// therefore retunes them, the way the only server that would ever notice does.
 #[test]
 fn the_config_regen_multipliers_scale_player_regen() {
     let (mut world, _rx) = standing_player();

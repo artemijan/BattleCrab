@@ -1,9 +1,3 @@
-//! The guards of the castles and the fortresses and the mercenaries of the
-//! castles — `ai/others/SiegeGuards.java`.
-//! Whom they go for is in `npc/ai/think.rs`, and that they leave when the
-//! siege is over in `siege.rs`; here is how they stand, and that they
-//! bear no grudge against the defenders of another castle.
-
 use std::sync::LazyLock;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -28,7 +22,6 @@ const GUARDS: [i32; 197] = [
     35516, 35517, 35518, 35519, 35520, 35522, 35531, 35532, 35533, 35535, 35542, 35543, 35544,
     35545, 35546,
 ];
-/// `FORT_GUARDS`.
 const FORT_GUARDS: [i32; 307] = [
     35670, 35671, 35672, 35673, 35674, 35678, 35679, 35681, 35682, 35684, 35685, 35702, 35703,
     35704, 35705, 35706, 35707, 35708, 35709, 35710, 35711, 35712, 35714, 35715, 35717, 35718,
@@ -56,7 +49,6 @@ const FORT_GUARDS: [i32; 307] = [
     36372, 36380, 36381, 36383, 36384, 36386, 36389, 36468,
 ];
 static ALL_GUARDS: LazyLock<Vec<i32>> = LazyLock::new(|| [&GUARDS[..], &FORT_GUARDS[..]].concat());
-/// `Player.getSiegeState()` of a defender.
 const DEFENDER_SIDE: u8 = 2;
 
 pub struct SiegeGuards;
@@ -94,7 +86,6 @@ impl QuestScript for SiegeGuards {
         None
     }
 
-    /// None walks about; only swordsmen and pikemen leave their place.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         ctx.npc_stay_put(ctx.npc);
         let template = ctx.world.data.npc_data.get(ctx.npc_id);

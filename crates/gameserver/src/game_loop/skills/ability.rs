@@ -1,11 +1,5 @@
-//! The ability tree (`clientpackets/ability`): one point a level past 84,
-//! spent on `abilitySkillTree.xml` in three trees, reset for SP.
-//!
-//! The points spent are a per-class variable (`ABILITY_POINTS_USED` on the
-//! base class, `ABILITY_POINTS_DUAL_CLASS_USED` on the dual class); a plain
-//! subclass has no ability tree. A learn or reset holds Java's
-//! `AbilityLearnRequest` for 300 ms, until its follow-up packets go out:
-//! another learn or reset in that window is ignored.
+//! One point a level past 84. A plain subclass has no ability tree. Another
+//! learn or reset within 300 ms of one is ignored.
 
 use commons::network::PacketReader;
 use commons::number::ToNumber;
@@ -21,10 +15,8 @@ use data::model::components::skills::{AbilityLearnRequest, SkillBook};
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self, sm_ids};
 
-/// `RequestAcquireAbilityList.TREE_SIZE`.
 const TREE_SIZE: usize = 3;
 
-/// The 300 ms `ThreadPool.schedule` the learn and the reset end with.
 const FOLLOW_UP_MS: u64 = 300;
 
 const ABILITY_MIN_LEVEL: i32 = 85;
@@ -45,15 +37,10 @@ fn used_var(world: &World, oid: i32) -> &'static str {
     }
 }
 
-/// `getAbilityPointsUsed()`.
 pub(crate) fn ability_points_used(world: &World, oid: i32) -> i32 {
     helpers::player_var_int(world, oid, used_var(world, oid), 0)
 }
 
-/// `setAbilityPointsUsed(points)`: every call notifies
-/// `ON_PLAYER_ABILITY_POINTS_CHANGED` — each learned skill, the reset's zero
-/// and the delevel's. Java's notify is async, so the listener reads the new
-/// value; here it runs after the write.
 pub(crate) fn set_ability_points_used(world: &mut World, oid: i32, points: i32) {
     let var = used_var(world, oid);
     set_player_var_int(world, oid, var, points);
@@ -64,12 +51,10 @@ fn skill_level(world: &World, oid: i32, id: i32) -> i32 {
     crate::game_loop::skills::known_level(world, oid, id).unwrap_or(0)
 }
 
-/// `(isSubClassActive() && !isDualClassActive())`: a plain subclass.
 fn on_plain_subclass(world: &World, oid: i32) -> bool {
     player(world, oid).is_some_and(|p| p.is_subclass_active() && !p.is_dual_class_active())
 }
 
-/// `isAwakenedClass()`.
 fn is_awakened(world: &World, oid: i32) -> bool {
     player(world, oid).is_some_and(|p| {
         world
@@ -79,7 +64,6 @@ fn is_awakened(world: &World, oid: i32) -> bool {
     })
 }
 
-/// `new ExAcquireAPSkillList(player)`.
 pub(crate) fn send_ap_skill_list(world: &World, oid: i32) {
     let Some(p) = player(world, oid) else {
         return;
@@ -103,14 +87,11 @@ pub(crate) fn send_ap_skill_list(world: &World, oid: i32) {
     );
 }
 
-/// `Player.removeSkill(skill)`: out of the book, its effects stopped, its
-/// shortcuts gone.
 fn remove_skill(world: &mut World, oid: i32, id: i32) {
     super::remove_player_skill(world, oid, id);
     crate::game_loop::client::shortcuts::remove_skill_shortcuts(world, oid, id);
 }
 
-/// Every ability skill known, at any level, removed (`removeSkill(skill)`).
 fn remove_ability_skills(world: &mut World, oid: i32) {
     let book = super::acquire::known(world, oid);
     let mut ids: Vec<i32> = world
@@ -127,18 +108,14 @@ fn remove_ability_skills(world: &mut World, oid: i32) {
     }
 }
 
-/// The community board delevel's `DelevelRemoveAbilities`: the ability
-/// skills gone, the points unspent, the window told.
 pub(crate) fn reset_abilities(world: &mut World, oid: i32) {
     remove_ability_skills(world, oid);
     set_ability_points_used(world, oid, 0);
     send_ap_skill_list(world, oid);
 }
 
-/// `restoreSkills`' tail: more ability skills than the points spent (or than
-/// the level cap allows) drops them all. Java removes them with
-/// `store=false`, keeping the rows; here the book is what gets saved, so the
-/// rows go too, which Java's next login would have repeated anyway.
+/// More ability skills than the points spent (or the level cap allows) drops
+/// them all, rows included.
 pub(crate) fn check_ability_skill_count(world: &mut World, oid: i32) -> bool {
     let skills = world
         .data
@@ -155,7 +132,6 @@ pub(crate) fn check_ability_skill_count(world: &mut World, oid: i32) -> bool {
     false
 }
 
-/// `RequestAbilityList`.
 pub(crate) fn handle_request_ability_list(world: &mut World, client_id: u32) {
     let Some(oid) = world.player_oid(client_id) else {
         return;
@@ -171,7 +147,6 @@ pub(crate) fn handle_request_ability_list(world: &mut World, client_id: u32) {
     crate::game_loop::admin::refresh_skill_list(world, oid);
 }
 
-/// `RequestAbilityWndOpen` / `RequestAbilityWndClose`.
 pub(crate) fn handle_request_ability_wnd(world: &mut World, client_id: u32, open: bool) {
     let Some(oid) = world.player_oid(client_id) else {
         return;
@@ -188,19 +163,15 @@ pub(crate) fn handle_request_ability_wnd(world: &mut World, client_id: u32, open
     send_ap_skill_list(world, oid);
 }
 
-/// What a `RequestAcquireAbilityList` asks for.
 enum LearnList {
-    /// `(id, level)` of each skill.
     Skills(Vec<(i32, i32)>),
-    /// Java's `_skills = null`: a level under 1 or a skill sent twice.
+    /// A level under 1 or a skill sent twice.
     Malformed,
 }
 
-/// `RequestAcquireAbilityList.readImpl`: three trees of `(id, level)`. `None`
-/// is a body too short, dropped before `runImpl`.
 fn read_learn_list(body: &[u8]) -> Option<LearnList> {
     let mut r = PacketReader::new(body);
-    r.read_i32()?; // total size
+    r.read_i32()?;
     let mut skills: Vec<(i32, i32)> = Vec::new();
     for _ in 0..TREE_SIZE {
         let size = r.read_i32()?;
@@ -215,8 +186,6 @@ fn read_learn_list(body: &[u8]) -> Option<LearnList> {
     Some(LearnList::Skills(skills))
 }
 
-/// Mark the client's player as busy with a learn or a reset; `None` when it is
-/// already. [`refuse`] ends it.
 fn begin_request(world: &mut World, client_id: u32) -> Option<i32> {
     let oid = world.player_oid(client_id)?;
     if world.has::<AbilityLearnRequest>(oid) {
@@ -233,8 +202,6 @@ fn refuse(world: &mut World, oid: i32, failed: bool) {
     world.objects.remove_component::<AbilityLearnRequest>(&oid);
 }
 
-/// The olympiad and event gates the learn and the reset share. `true` when
-/// one refused.
 fn olympiad_or_event(world: &mut World, oid: i32) -> bool {
     if crate::game_loop::olympiad::matches::in_match(world, oid) {
         send_sm_to_player(
@@ -258,7 +225,6 @@ fn olympiad_or_event(world: &mut World, oid: i32) -> bool {
     false
 }
 
-/// `RequestAcquireAbilityList`.
 pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(parsed) = read_learn_list(body) else {
         return;
@@ -309,14 +275,12 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
             tracing::warn!("Skill {id} ({level}) not found!");
             return refuse(world, oid, true);
         }
-        // Java adds the *requested* level for a skill already known.
+        // For a skill already known the requested level is added.
         if skill_level(world, oid, id) > 0 {
             spent[(learn.tree_id - 1).to_usize()] += level;
         }
         to_learn.push(learn);
     }
-    // Tree, then row, then column (Java reads the column from `row`; J,
-    // fixed in `skill_tree::new_learn`).
     to_learn.sort_by_key(|l| (l.tree_id, l.row, l.column));
 
     for learn in to_learn {
@@ -346,7 +310,6 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
             return refuse(world, oid, true);
         }
         spent[tree] += cost;
-        // `addSkill(skill, true)`.
         if let Some(book) = world.objects.get_component_mut::<SkillBook>(&oid) {
             book.0.insert(learn.skill_id, learn.skill_level);
         }
@@ -365,7 +328,6 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
     );
 }
 
-/// `RequestResetAbilityPoint`.
 pub(crate) fn handle_request_reset_ability_point(world: &mut World, client_id: u32) {
     let Some(oid) = begin_request(world, client_id) else {
         return;
@@ -377,7 +339,6 @@ pub(crate) fn handle_request_reset_ability_point(world: &mut World, client_id: u
     else {
         return refuse(world, oid, false);
     };
-    // `isInStoreMode() || getActiveRequester() != null`.
     let requester = crate::game_loop::character::requests::active_requester(world, oid).is_some();
     if store_type != 0 || requester {
         return refuse(world, oid, false);
@@ -421,7 +382,6 @@ pub(crate) fn handle_request_reset_ability_point(world: &mut World, client_id: u
     );
 }
 
-/// The 300 ms follow-up of a learn (`reset == false`) or a reset.
 pub(crate) fn ability_learn_done(world: &mut World, oid: i32, reset: bool) {
     if world
         .objects

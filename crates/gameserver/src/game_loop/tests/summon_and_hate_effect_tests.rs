@@ -1,9 +1,3 @@
-//! The aggro, summoning and gathering effects: the hate effects'
-//! `isAttackable` gate, `GetAgro`'s clan call, a negative `AddHate`,
-//! `TargetCancel`'s raid immunity and NPC tail, `Unsummon`'s message,
-//! `ConsumeBody`'s own-target check, the SWEEP "earned" message, the
-//! instance gate on recalls and `SummonNpc`'s count and `singleInstance`.
-
 use super::confuse_tests::set_hate;
 use super::*;
 use data::model::npc::{AggroList, NpcAi, NpcIntention};
@@ -38,7 +32,6 @@ fn register(world: &mut World, id: i32, type_name: &str, clans: &[&str], help_ra
     });
 }
 
-/// The caster next to [`MOB`], an NPC of the class `type_name`.
 fn world_with_mob(type_name: &str) -> World {
     let (mut world, ..) = combat_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -47,9 +40,6 @@ fn world_with_mob(type_name: &str) -> World {
     world
 }
 
-/// `AddHate` is `if (!effected.isAttackable()) return`: a Folk NPC keeps an
-/// empty aggro list, and so does a servitor, which has one but is no
-/// `Attackable`.
 #[test]
 fn add_hate_skips_what_is_not_attackable() {
     let mut world = world_with_mob("Folk");
@@ -62,9 +52,6 @@ fn add_hate_skips_what_is_not_attackable() {
     }
 }
 
-/// A negative `AddHate` lowers the caster's hate (Java's double negation
-/// raised it — J, fixed), and `reduceHate`'s tail runs: with nobody left to
-/// hate, the mob clears its list and goes calm.
 #[test]
 fn a_negative_add_hate_lowers_the_hate_and_calms_the_mob() {
     let mut world = world_with_mob("Monster");
@@ -85,9 +72,6 @@ fn a_negative_add_hate_lowers_the_hate_and_calms_the_mob() {
     );
 }
 
-/// `GetAgro` calls the target's clan: every clan-mate inside the target's
-/// `clanHelpRange` takes 200 hate on the caster and attacks; one outside it
-/// does not.
 #[test]
 fn get_agro_calls_clan_mates_in_help_range() {
     let (mut world, ..) = combat_test_world();
@@ -110,13 +94,10 @@ fn get_agro_calls_clan_mates_in_help_range() {
     );
 }
 
-/// `TargetCancel` on a monster is `Attackable.setTarget(null)`: the AI
-/// target's entry is dropped, and with the list empty the mob goes calm.
 #[test]
 fn target_cancel_drops_a_mobs_top_hate() {
     let mut world = world_with_mob("Monster");
     set_hate(&mut world, MOB, CASTER, 300.0);
-    // The mob is fighting the caster: its AI target.
     world.comp_mut::<NpcAi>(MOB).target = CASTER;
 
     let bash = skill(352, SkillEffect::TargetCancel { chance: 100 });
@@ -125,7 +106,6 @@ fn target_cancel_drops_a_mobs_top_hate() {
     assert!(world.comp::<AggroList>(MOB).0.is_empty());
 }
 
-/// `if (effected.isRaid()) return;` — a raid boss is never shaken off.
 #[test]
 fn target_cancel_leaves_a_raid_boss_alone() {
     let mut world = world_with_mob("RaidBoss");
@@ -136,7 +116,6 @@ fn target_cancel_leaves_a_raid_boss_alone() {
     assert_eq!(hate_on(&world, MOB, CASTER), 300.0);
 }
 
-/// A servitor out for `owner`.
 pub(super) fn summon_bear(world: &mut World, owner: i32) -> i32 {
     const BEAR: i32 = 47310;
     register(world, BEAR, "Servitor", &[], 0);
@@ -144,8 +123,6 @@ pub(super) fn summon_bear(world: &mut World, owner: i32) -> i32 {
         .expect("summoned")
 }
 
-/// `Unsummon` (Erase) on a servitor sends it home and tells the owner
-/// "Your servitor has vanished".
 #[test]
 fn unsummon_tells_the_owner_their_servitor_vanished() {
     let (mut world, ..) = combat_test_world();
@@ -172,7 +149,6 @@ fn dead_spoiled_mob(world: &mut World) {
     npc.sweep_items = Some(vec![(57, 1)]);
 }
 
-/// A solo sweep is `addItem(SWEEP, …)`: "You have earned", not "obtained".
 #[test]
 fn a_solo_sweep_says_earned() {
     let (mut world, ..) = combat_test_world();
@@ -190,9 +166,6 @@ fn a_solo_sweep_says_earned() {
     assert!(!has_sm(&out, sm_ids::YOU_HAVE_OBTAINED_S1_ADENA));
 }
 
-/// `ConsumeBody`'s `onStart` takes only the corpse the casting player has
-/// selected (Sweeper Festival 444 hits every corpse around, but eats only
-/// the targeted one).
 #[test]
 fn consume_body_takes_only_the_selected_corpse() {
     let (mut world, ..) = combat_test_world();
@@ -219,8 +192,6 @@ fn consume_body_takes_only_the_selected_corpse() {
     );
 }
 
-/// No dist instance allows player summons, so Summon Friend cast from inside
-/// one is refused with "You may not summon from your current location".
 #[test]
 fn summon_friend_is_refused_from_inside_an_instance() {
     use crate::game_loop::skills::effects::summoning::call_pc_player;
@@ -247,8 +218,6 @@ fn summon_friend_is_refused_from_inside_an_instance() {
     );
 }
 
-/// `SummonNpc`: a zero count is refused, and `singleInstance` sends the
-/// earlier copy of the same NPC away before the new one spawns.
 #[test]
 fn summon_npc_refuses_zero_and_keeps_a_single_instance() {
     use crate::game_loop::skills::effects::summoning::summon_npc;
@@ -275,7 +244,6 @@ fn summon_npc_refuses_zero_and_keeps_a_single_instance() {
     assert_ne!(first, second);
 }
 
-/// `TargetMe` locks a summon too (`effected.isPlayable()`).
 #[test]
 fn target_me_locks_a_summon() {
     let (mut world, ..) = combat_test_world();

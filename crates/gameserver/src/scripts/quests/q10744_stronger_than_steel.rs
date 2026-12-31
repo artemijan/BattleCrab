@@ -1,8 +1,3 @@
-//! Stronger Than Steel (10744) — port of
-//! `dist/game/data/scripts/quests/Q10744_StrongerThanSteel/`: Milone sends
-//! the player to Dolkin, who wants twenty Treant leaves and fifteen Leafie
-//! leaves.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Levels, Race},
@@ -23,16 +18,13 @@ const LEAFIE_LEAF: i32 = 39531;
 
 const MIN_LEVEL: i32 = 15;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33953-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33953-02.htm", Show),
     ("33954-02.html", Show),

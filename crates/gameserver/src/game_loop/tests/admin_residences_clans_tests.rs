@@ -1,5 +1,3 @@
-//! The GM's commands over castles, forts, clan halls and clans.
-
 use super::admin_player_commands_tests::{gm_cmd_confirmed, no_teleport_scatter};
 use super::packet_gap_tests::found_clan;
 use super::*;
@@ -11,8 +9,6 @@ const GM: i32 = 8401;
 const PL: i32 = 8402;
 const OTHER: i32 = 8403;
 
-/// A level-100 GM (client 1, "P8401") and two players (clients 2 and 3,
-/// "P8402" / "P8403"), all drained.
 fn gm_and_players() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
@@ -35,15 +31,10 @@ fn aim(world: &mut World, at: Option<i32>) {
     world.objects.add_components(&GM, TargetRef(at));
 }
 
-/// Clan `id` led by `leader`, with `members` on the roster and in the clan.
 fn clan(world: &mut World, id: i32, leader: i32, members: &[i32]) {
     found_clan(world, test_clan(id, leader), members);
 }
 
-// --- AdminCastle -----------------------------------------------------------------
-
-/// `setOwner` is `Castle.setOwner`: the new owner's members get the pledge
-/// window and the victory fanfare (`updateOwnerInDB`).
 #[test]
 fn castle_set_owner_tells_the_clan() {
     let (mut world, mut gm_rx, mut pl, _) = gm_and_players();
@@ -61,7 +52,6 @@ fn castle_set_owner_tells_the_clan() {
     assert!(has_opcode(&to_owner, server_packets::opcodes::PLAY_SOUND));
     assert!(html_among(&drain(&mut gm_rx)).is_some_and(|h| h.contains("Light")));
 
-    // A side that is not LIGHT/DARK/NEUTRAL: Java threw; the port refuses.
     world.castles.push(castle_row(4, "Oren"));
     clan(&mut world, 701, OTHER, &[OTHER]);
     aim(&mut world, Some(OTHER));
@@ -70,8 +60,6 @@ fn castle_set_owner_tells_the_clan() {
     assert_eq!(sm_texts(&drain(&mut gm_rx)), vec!["Invalid parameters!!"]);
 }
 
-/// `takeCastle` is `Castle.removeOwner`: rented castle functions go, the
-/// crest flag is left alone (only `setOwner` resets it).
 #[test]
 fn castle_take_removes_functions_but_not_the_crest_flag() {
     let (mut world, mut gm_rx, mut pl, _) = gm_and_players();
@@ -100,9 +88,6 @@ fn castle_take_removes_functions_but_not_the_crest_flag() {
     drain(&mut gm_rx);
 }
 
-/// `removeAttacker` strikes the target's clan (Java passed the GM: J, fixed);
-/// the refusals of `addAttacker` / `addDeffender` go to the target; and
-/// `showRegWindow` is the `SiegeInfo` window alone.
 #[test]
 fn castle_siege_roster_actions() {
     let (mut world, mut gm_rx, mut pl, _) = gm_and_players();
@@ -112,7 +97,6 @@ fn castle_siege_roster_actions() {
     clan(&mut world, 800, GM, &[GM]);
     aim(&mut world, Some(PL));
 
-    // An NPC castle has no defence: the line goes to the target.
     gm(&mut world, 1, "castlemanage 3 addDeffender");
     assert_eq!(
         sm_texts(&drain(&mut pl)),
@@ -137,7 +121,6 @@ fn castle_siege_roster_actions() {
     assert!(!world.sieges[&3].is_registered(700), "the target's clan");
     assert!(world.sieges[&3].is_registered(800), "not the GM's");
 
-    // A clan owning another castle counts as registered (`checkIsRegistered`).
     world.clans.get_mut(&700).unwrap().castle_id = 4;
     gm(&mut world, 1, "castlemanage 3 addAttacker");
     assert!(!world.sieges[&3].is_registered(700));
@@ -157,10 +140,6 @@ fn castle_siege_roster_actions() {
     assert!(sm_texts(&pkts).is_empty(), "no roster summary line");
 }
 
-// --- AdminFortSiege --------------------------------------------------------------
-
-/// `THAT_IS_AN_INCORRECT_TARGET` (144), not `INVALID_TARGET`, and the fort
-/// list's row break after every third cell.
 #[test]
 fn fort_siege_incorrect_target_and_list_rows() {
     let (mut world, mut gm_rx, ..) = gm_and_players();
@@ -191,10 +170,6 @@ fn fort_siege_incorrect_target_and_list_rows() {
     assert!(page.contains("Hive id: 103</a></td></tr><tr>"), "{page}");
 }
 
-// --- AdminClanHall ---------------------------------------------------------------
-
-/// The list is `clanhall_list.htm`, four halls a page with the strip; one
-/// hall's page is `clanhall_detail.htm` with grade, size and functions.
 #[test]
 fn clan_hall_list_and_detail_pages() {
     let (mut world, mut gm_rx, ..) = gm_and_players();
@@ -245,9 +220,6 @@ fn clan_hall_list_and_detail_pages() {
     assert!(html_among(&pkts).is_some_and(|h| h.contains("Clan Hall List:")));
 }
 
-/// `give` needs a target in a clan without a hall; a refused give takes
-/// nothing (Java called `setOwner(null)`: J, fixed). `take`, and the
-/// teleports.
 #[test]
 fn clan_hall_give_take_and_teleport() {
     let (mut world, mut gm_rx, ..) = gm_and_players();
@@ -263,7 +235,6 @@ fn clan_hall_give_take_and_teleport() {
     assert_eq!(world.clan_halls[&21].owner_id, 700);
     drain(&mut gm_rx);
 
-    // A clan that already holds a hall is refused, and the hall stays put.
     aim(&mut world, Some(OTHER));
     gm(&mut world, 1, "clanhall id=21 action=give");
     assert_eq!(world.clan_halls[&21].owner_id, 700);
@@ -294,11 +265,6 @@ fn clan_hall_give_take_and_teleport() {
     assert_eq!(pos(&world, GM), (9000, 9000));
 }
 
-// --- AdminPledge -----------------------------------------------------------------
-
-/// Salvation's `//pledge`: the GM when the target is not a player, a leader
-/// check before every action but `create`, `info` by clan name, and the
-/// Game panel after `rep` but not after a done `setlevel`.
 #[test]
 fn pledge_targets_checks_and_panel() {
     let (mut world, mut gm_rx, ..) = gm_and_players();
@@ -310,7 +276,6 @@ fn pledge_targets_checks_and_panel() {
     assert_eq!(sm_texts(&pkts), vec!["Not allowed Action on Clan"]);
     assert!(html_among(&pkts).is_some(), "the Game panel");
 
-    // No target → the GM, who leads nothing.
     aim(&mut world, None);
     gm(&mut world, 1, "pledge setlevel 3");
     assert_eq!(
@@ -365,10 +330,6 @@ fn pledge_targets_checks_and_panel() {
     );
 }
 
-// --- AdminClan -------------------------------------------------------------------
-
-/// `getPlayer`: an object id must be online, a name must exist; the page
-/// fills the castle, reputation and alliance.
 #[test]
 fn clan_info_player_lookup_and_fields() {
     let (mut world, mut gm_rx, ..) = gm_and_players();
@@ -404,8 +365,6 @@ fn clan_info_player_lookup_and_fields() {
     assert!(page.contains("Pride"));
 }
 
-/// `//clan_changeleader` by name; an academy member is refused with the
-/// message going to that member; the GM gets no line.
 #[test]
 fn clan_changeleader_by_name_and_academy() {
     let (mut world, mut gm_rx, _pl, mut other) = gm_and_players();
@@ -429,7 +388,6 @@ fn clan_changeleader_by_name_and_academy() {
     );
 }
 
-/// `//clan_force_pending` takes digits only (`StringUtil.isNumeric`).
 #[test]
 fn clan_force_pending_needs_digits() {
     let (mut world, mut gm_rx, ..) = gm_and_players();

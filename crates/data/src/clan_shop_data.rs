@@ -1,17 +1,9 @@
-//! Port of `data/xml/ClanShopData` — `config/ClanShop.xml`, the clan shop's
-//! products (`<clan level item count adena fame>`), in file order.
-//!
-//! Java drops a product whose item has no template. A product's `TradeItem`
-//! is built with count 0, which `RequestExPledgeItemBuy`'s weight and slot
-//! checks read (see `game_loop::clans::shop`).
-
 use crate::ItemData;
 use crate::xml;
 use tracing::info;
 
 pub const CLAN_SHOP_FILE: &str = "config/ClanShop.xml";
 
-/// Java `ClanShopProductHolder`.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ClanShopProduct {
     pub clan_level: i32,
@@ -58,13 +50,11 @@ impl ClanShopData {
         Self { products }
     }
 
-    /// Java `getProducts()`.
     #[must_use]
     pub fn products(&self) -> &[ClanShopProduct] {
         &self.products
     }
 
-    /// Java `getProduct(itemId)` — the first product for the item.
     #[must_use]
     pub fn product(&self, item_id: i32) -> Option<&ClanShopProduct> {
         self.products.iter().find(|p| p.item_id == item_id)

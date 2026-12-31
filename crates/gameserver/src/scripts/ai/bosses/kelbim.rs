@@ -1,18 +1,3 @@
-//! Kelbim in the Atelia Castle, and the Teleport Devices to him and back —
-//! port of `dist/game/data/scripts/ai/bosses/Kelbim/`, a grand boss of the open
-//! world. He comes five minutes after a command channel is in; at 80, 60, 40,
-//! 20 and 5% of his health he calls more of his guards each time, and all the
-//! while he shakes the place under those who fight him.
-//!
-//! F242. Three of the four spells that shake the place were each one number
-//! off in the list, so his Ultimate Protection was cast on the raid's side in
-//! place of the Tornado Shackle, and Storm Rage in place of the Flame Thrower.
-//! How many guards come was drawn anew for each of them, so there were hardly
-//! ever the many that are meant. Members too far from the device were answered
-//! with a page whose number was missing. After a server start the doors on the
-//! way to him stayed shut while he was there. A death that was not by a
-//! player's hand was followed by nothing.
-
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::bosses::fight_state::KelbimFight;
 use crate::game_loop::npc::bosses::grand_boss;
@@ -27,11 +12,9 @@ use network::server_packets as sp;
 const SINISTRA: i32 = 26126;
 const DESTRA: i32 = 26127;
 const GUARD: i32 = 26129;
-/// Unseen, it casts his spells where somebody stands.
 const SHOUT: i32 = 19597;
 const ENTER_DEVICE: i32 = 34052;
 const EXIT_DEVICE: i32 = 34053;
-/// Everything the fight brings: what its end takes away.
 const COURT: [i32; 6] = [KELBIM, SINISTRA, DESTRA, GUARD, SHOUT, EXIT_DEVICE];
 
 const DOORS: [i32; 2] = [18_190_002, 18_190_004];
@@ -41,21 +24,15 @@ const EXIT_PLACE: (i32, i32, i32, i32) = (-54_331, 58_331, -264, 16_292);
 const FORTRESS: (i32, i32, i32) = (-55_730, 55_643, -1954);
 const QUAKE: (i32, i32, i32) = (-55_754, 59_903, -269);
 
-/// Meteor Crash, Water Drop Shackle, Tornado Shackle and Flame Thrower.
 const AREA_SPELLS: [i32; 4] = [23693, 23694, 23695, 23700];
-/// What calls more of his guards.
 const MARKS: [f64; 5] = [0.80, 0.60, 0.40, 0.20, 0.05];
-/// `Movie.SC_KELBIM_OPENING`.
 const OPENING: i32 = 81;
 
-/// `grandboss_data`'s statuses: the raid is in, and he with it.
 const WAITING: i32 = 1;
 const FIGHTING: i32 = 2;
 
-/// How long he may go without a blow.
 const IDLE_SECONDS: u64 = 900;
 const WATCH_SECONDS: u64 = 10;
-/// How long the castle stays open after his death.
 const AFTER_MS: u64 = 1_800_000;
 
 const BEGINS: &str = "stage_1_start";
@@ -85,16 +62,13 @@ fn begin(ctx: &mut QuestCtx) {
     ctx.add_timer(BEGINS, minutes * 60_000, 0, 0);
 }
 
-/// Out with everyone and everything the fight brought.
 fn end(world: &mut World) {
     world.kelbim = None;
     cancel(world);
     super::clear_raid(world, &COURT, KELBIM_CASTLE);
 }
 
-/// He is back, or the server has started with him: the way to him opens.
-/// Only his `unlock_kelbim` timer (`quake`) shakes the world; Java's
-/// constructor opens the doors and sets him ALIVE without it.
+/// `quake` shakes the world: only for his return by the `unlock_kelbim` timer.
 pub fn reset(world: &mut World, quake: bool) {
     end(world);
     for door in DOORS {
@@ -109,7 +83,6 @@ pub fn reset(world: &mut World, quake: bool) {
     }
 }
 
-/// `stage_all_spawn_minions`, the more the further he is.
 fn call_guards(ctx: &mut QuestCtx, stage: i32) {
     let Some(at) = ctx.npc_location(ctx.npc) else {
         return;
@@ -131,7 +104,6 @@ fn call_guards(ctx: &mut QuestCtx, stage: i32) {
     }
 }
 
-/// One of his spells, under more than half of them.
 fn shake(ctx: &mut QuestCtx) {
     let boss = ctx.world.kelbim.as_ref().map_or(0, |f| f.boss);
     if crate::game_loop::npc::area::npc_in_combat(ctx.world, boss) {
@@ -157,7 +129,6 @@ pub struct Kelbim;
 
 impl QuestScript for Kelbim {
     fn id(&self) -> i32 {
-        // A raid, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

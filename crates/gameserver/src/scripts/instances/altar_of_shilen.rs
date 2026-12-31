@@ -1,19 +1,3 @@
-//! The Altar of Shilen (instance template 194) — port of
-//! `dist/game/data/scripts/instances/AltarOfShilen/`: two floors where five
-//! offerings die, one every three minutes, unless the floor's guardian falls
-//! first; a third held by the Etina; and the altar, which gives Maliss and
-//! Isadora half their life back every three minutes.
-//!
-//! F248: the list of players, the count of the dead, the clock and the altar
-//! were one for every party inside; here each has its own. The offerings never
-//! left their place. From the altar on the first and the second floor only
-//! those went up who went before the captain opened the next door, and they
-//! landed up to 194 off (the template's id, given as the scatter). Each hidden
-//! spot of the third floor called six Etina for every player near, every two
-//! seconds without an end; here once, and so a door stays open when none is
-//! left to open it. Maliss rose once for every player. The last offering was
-//! announced anew every second.
-
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -28,7 +12,6 @@ const LOGART_VAN_DYKE: i32 = 34331;
 const DINFORD: i32 = 34332;
 const ISADORA: i32 = 25856;
 const MALISS: i32 = 25855;
-/// She who drops.
 const LAST_MALISS: i32 = 25876;
 const EXECUTOR_CAPTAIN: i32 = 23131;
 const ETINA_BLADESMAN: i32 = 23138;
@@ -38,15 +21,12 @@ const RITUAL_ALTAR_1: i32 = 19121;
 const RITUAL_ALTAR_2: i32 = 19122;
 const SHILLIEN_ALTAR: i32 = 19123;
 const INVISIBLE: i32 = 8561;
-/// Gospel, priest, protector, punisher, commination, dark manager.
 const ETINA: [i32; 6] = [23132, 23133, 23134, 23135, 23136, 23137];
-/// Whose death opens which door of the third floor.
 const DOOR_KEEPERS: [(i32, i32, &str); 3] = [
     (23132, 25_180_004, "CLOSE_4"),
     (23134, 25_180_005, "CLOSE_5"),
     (23135, 25_180_006, "CLOSE_6"),
 ];
-/// The offerings of the first and of the second floor.
 const OFFERINGS: [i32; 2] = [19142, 19147];
 
 const PROTECTED_ALTAR: (i32, i32) = (14496, 1);
@@ -58,7 +38,7 @@ const LAST_MALISS_AT: (i32, i32, i32, i32) = (178_146, 14356, -13688, 0);
 const SECOND_FLOOR: (i32, i32, i32) = (179_357, 13664, -9828);
 const THIRD_FLOOR: (i32, i32, i32) = (179_354, 12922, -12776);
 
-/// Seconds to an offering, and to the altar's blessing.
+/// Seconds to each offering, and between the altar's blessings.
 const ALTAR_TIME: i64 = 180;
 
 const TOP_CENTER: i32 = 2;
@@ -82,7 +62,6 @@ const HIGH_PRIEST_IS_BLESSED: i32 = 2_518_017;
 const ACTIVATED_IN_10_SECONDS: i32 = 1_034_718;
 const ACTIVATED_IN_5_SECONDS: i32 = 1_034_719;
 
-/// I need help! … Only death awaits for the weak!
 const SHOUTS: std::ops::RangeInclusive<i32> = 1_622_009..=1_622_020;
 
 const TIME: &str = "time";
@@ -116,7 +95,6 @@ fn quake(ctx: &QuestCtx, world: i32, intensity: i32) {
     }
 }
 
-/// Five offerings to a floor, and the clock on the altar.
 fn start_sacrifice(ctx: &mut QuestCtx, world: i32) {
     banner(ctx, world, STOP_THE_ALTAR, 6000);
     ctx.set_instance_param(world, VICTIMS, 5);
@@ -133,7 +111,6 @@ fn stop_sacrifice(ctx: &mut QuestCtx, world: i32) {
     bar(ctx, world, UI_REMOVE, [0; 5], -1, &[]);
 }
 
-/// `VictimDefeatTask`.
 fn sacrifice(ctx: &mut QuestCtx, world: i32) {
     let altar = ctx.npc;
     let time = ctx.instance_param(world, TIME);
@@ -175,7 +152,6 @@ fn sacrifice(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// The last altar's second.
 fn altar_tick(ctx: &mut QuestCtx, world: i32) {
     let altar = ctx.npc;
     if [MALISS, ISADORA]
@@ -218,7 +194,6 @@ fn altar_tick(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// Up, with all who stand by and live.
 fn go_up(ctx: &mut QuestCtx, world: i32, group: &str, (x, y, z): (i32, i32, i32)) {
     let altar = ctx.npc;
     for player in ctx.visible_players(altar, 1000) {
@@ -239,8 +214,6 @@ fn go_up(ctx: &mut QuestCtx, world: i32, group: &str, (x, y, z): (i32, i32, i32)
     }
 }
 
-/// A floor's guardian: three officers shield them, and their death opens the
-/// way up.
 fn guarded_floor(ctx: &mut QuestCtx, world: i32, officer: i32, guardian: i32) {
     if ctx.npc_id == officer {
         let kills = ctx.instance_param(world, KILLS) + 1;
@@ -261,7 +234,6 @@ fn guarded_floor(ctx: &mut QuestCtx, world: i32, officer: i32, guardian: i32) {
 
 impl QuestScript for AltarOfShilen {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -303,7 +275,6 @@ impl QuestScript for AltarOfShilen {
     }
 
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, _first_enter: bool) {
-        // `onInstanceCreated`.
         if ctx.instance_status(instance_id) == 0 {
             ctx.set_instance_status(instance_id, 1);
             ctx.spawn_instance_group(instance_id, "general");
@@ -384,7 +355,6 @@ impl QuestScript for AltarOfShilen {
                 };
                 ctx.cancel_timer("CHECK_PLAYER", npc, 0);
                 for id in ETINA {
-                    // `addSpawn`'s random offset: 50 to 100 off on each axis.
                     if let Some(etina) = ctx.add_spawn(id, at, true, 0, world) {
                         ctx.npc_attack_player_desire(etina, player);
                     }

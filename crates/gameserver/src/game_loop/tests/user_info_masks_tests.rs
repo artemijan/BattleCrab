@@ -1,7 +1,3 @@
-//! Which `UserInfo` a change of stats sends, masked or full, and what the
-//! grade and weight penalties add to it in game and at login. Deterministic:
-//! no roll is drawn, no wall clock is read by what is asserted.
-
 use super::clan_passive_tests::{DAY, NIGHT, clan_in_game, knowing_shadow_sense};
 use super::weight_tests::{BRICK, load_brick};
 use super::*;
@@ -18,8 +14,6 @@ const ETC_STATUS_UPDATE: u8 = 0xF9;
 const SKILL_LIST: u8 = 0x5F;
 const RUNE: i32 = 9601;
 
-/// The mask bytes `broadcastModifiedStats` builds: SLOTS + ENCHANTLEVEL and
-/// `blocks`.
 fn mask_of(blocks: &[UserInfoType]) -> [u8; 3] {
     let mut mask = [0u8; 3];
     for t in [UserInfoType::Slots, UserInfoType::EnchantLevel]
@@ -36,7 +30,6 @@ fn char_info_pending(world: &World, oid: i32) -> bool {
     world.comp_is::<Player>(oid, |p| p.char_info_pending)
 }
 
-/// A passive skill pumping `stat` by 20 %.
 fn passive(id: i32, stat: Stat) -> data::model::skill::Skill {
     let mut pump = test_stat_modifier_effect();
     pump.stat = stat;
@@ -49,10 +42,6 @@ fn passive(id: i32, stat: Stat) -> data::model::skill::Skill {
     }
 }
 
-/// The passive pump (`refresh_conditioned_passives`, the port's
-/// `recalculateStats(true)` on equip, skill and henna changes): a passive
-/// moving pAtk sends the STATS block, not the full `UserInfo`, and a re-pump
-/// that moves nothing sends none.
 #[test]
 fn a_passive_pump_sends_only_the_changed_blocks() {
     const OID: i32 = 2901;
@@ -76,8 +65,6 @@ fn a_passive_pump_sends_only_the_changed_blocks() {
     assert_eq!(last_user_info_mask(&drain(&mut rx)), None, "nothing moved");
 }
 
-/// `NightStatModify.onDayNightChange` → `recalculateStats(true)`: Shadow
-/// Sense's accuracy coming and going is the STATS block.
 #[test]
 fn the_night_flip_sends_the_stats_block() {
     const OID: i32 = 2902;
@@ -100,9 +87,6 @@ fn the_night_flip_sends_the_stats_block() {
     );
 }
 
-/// `Options.apply` / `Options.remove` end in `recalculateStats(true)`: an
-/// option moving max HP sends `MAX_HPCPMP` when it goes on and when it comes
-/// off. The port sent nothing for an option without passive skills.
 #[test]
 fn an_option_sends_the_blocks_it_moves() {
     const OID: i32 = 2903;
@@ -132,9 +116,6 @@ fn an_option_sends_the_blocks_it_moves() {
     );
 }
 
-/// `Clan.addNewSkill` → `addSkill(skill, false)` → `recalculateStats(true)`:
-/// each online member gets the blocks of the stats the clan passive moved,
-/// not the full `UserInfo` the port used to send.
 #[test]
 fn a_clan_passive_sends_only_the_changed_blocks() {
     const LEADER: i32 = 2904;
@@ -158,10 +139,6 @@ fn a_clan_passive_sends_only_the_changed_blocks() {
     }
 }
 
-// --- The grade and weight penalties -------------------------------------------
-
-/// The dist's items and skills, and a rune whose passive lifts expertise a
-/// grade.
 fn load_rune(world: &mut World) {
     world.data.item_data = dist::items_owned();
     world.data.skill_data = dist::skills_owned();
@@ -180,9 +157,6 @@ fn user_info_masks(pkts: &[Vec<u8>]) -> Vec<(usize, [u8; 3])> {
         .collect()
 }
 
-/// `refreshExpertisePenalty`: the 6209 `addSkill` → `recalculateStats(true)`
-/// sends the masked `UserInfo` (pAtk, accuracy, crit → STATS; atk. speed →
-/// MULTIPLIER + STATS) and `CharInfo`, then `EtcStatusUpdate`; no full one.
 #[test]
 fn a_grade_penalty_sends_the_masked_user_info() {
     const PLAYER: i32 = 30_001;
@@ -196,7 +170,6 @@ fn a_grade_penalty_sends_the_masked_user_info() {
     {
         let World { objects, data, .. } = &mut world;
         let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
-        // A D-grade Bastard Sword on an expertise-less character.
         inv.add_item(&data.item_data, 70_001, 69, 1);
         inv.equip_item(&data.item_data, 70_001, OpenSlots::BEFORE_ENTER_WORLD);
     }
@@ -219,9 +192,6 @@ fn a_grade_penalty_sends_the_masked_user_info() {
     assert!(char_info_pending(&world, PLAYER), "onlookers get CharInfo");
 }
 
-/// `refreshOverloaded(true)`: the 4270 `addSkill` → `recalculateStats(true)`
-/// sends the masked `UserInfo` (speed → MULTIPLIER), then `EtcStatusUpdate`
-/// and `broadcastUserInfo()`'s full one with `CharInfo`.
 #[test]
 fn a_weight_band_sends_the_masked_then_the_full_user_info() {
     const PLAYER: i32 = 30_002;
@@ -231,7 +201,6 @@ fn a_weight_band_sends_the_masked_then_the_full_user_info() {
     let max = crate::game_loop::stats::weight::max_load(&world, PLAYER);
     {
         let World { data, objects, .. } = &mut world;
-        // Past the limit: band 4, `Speed -100%`.
         objects
             .get_component_mut::<Inventory>(&PLAYER)
             .unwrap()
@@ -260,8 +229,6 @@ fn a_weight_band_sends_the_masked_then_the_full_user_info() {
     assert!(char_info_pending(&world, PLAYER), "onlookers get CharInfo");
 }
 
-/// A level-1 character (no Expertise) entering the world as client 1 with
-/// `items`; the packets of `EnterWorld`.
 fn log_in(world: &mut World, items: Vec<data::model::char_data::ItemRow>) -> Vec<Vec<u8>> {
     let mut chr = dummy_char(ME, "Me");
     chr.items = items;
@@ -275,7 +242,6 @@ fn log_in(world: &mut World, items: Vec<data::model::char_data::ItemRow>) -> Vec
     drain(&mut out_rx)
 }
 
-/// The one `EtcStatusUpdate` of the login.
 #[track_caller]
 fn burst_etc_status(pkts: &[Vec<u8>]) -> &[u8] {
     let sent = count_opcode(pkts, ETC_STATUS_UPDATE);
@@ -283,8 +249,6 @@ fn burst_etc_status(pkts: &[Vec<u8>]) -> &[u8] {
     packet_of(pkts, ETC_STATUS_UPDATE)
 }
 
-/// The weapon and armour grade penalties after a login: those kept, and those
-/// its one `EtcStatusUpdate` shows.
 #[track_caller]
 fn grade_penalty(world: &World, pkts: &[Vec<u8>]) -> ((i32, i32), (u8, u8)) {
     let kept = world.comp::<ExpertisePenalty>(ME);
@@ -292,7 +256,6 @@ fn grade_penalty(world: &World, pkts: &[Vec<u8>]) -> ((i32, i32), (u8, u8)) {
     ((kept.weapon, kept.armor), (etc[6], etc[7]))
 }
 
-/// Every `UserInfo` of the login is a full one (no `broadcastModifiedStats`).
 fn all_user_info_full(pkts: &[Vec<u8>]) -> bool {
     let full = mask_of(&UserInfoType::VALUES);
     user_info_masks(pkts).iter().all(|(_, mask)| *mask == full)
@@ -307,9 +270,6 @@ fn skill_list_has(pkt: &[u8], skill_id: i32, level: i16) -> bool {
     })
 }
 
-/// `Player.restore`'s `refreshExpertisePenalty()` has no client to send to:
-/// the login's `SkillList` and its one `EtcStatusUpdate` carry the weapon
-/// penalty, and no masked `UserInfo` goes out.
 #[test]
 fn a_grade_penalty_at_login_rides_the_enter_world_burst() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
@@ -317,7 +277,6 @@ fn a_grade_penalty_at_login_rides_the_enter_world_burst() {
     world.data.skill_data = dist::skills_owned();
     world.cfg.character.expertise_penalty = true;
 
-    // A D-grade Bastard Sword in the right hand.
     let pkts = log_in(&mut world, vec![paperdoll_row(0x3100_0001, 69, 5)]);
 
     assert_eq!(grade_penalty(&world, &pkts), ((1, 0), (1, 0)));
@@ -327,15 +286,10 @@ fn a_grade_penalty_at_login_rides_the_enter_world_burst() {
     assert!(all_user_info_full(&pkts));
 }
 
-/// `refreshOverloaded(false)` at load: the band is in place before the
-/// burst, whose one `EtcStatusUpdate` carries it, and no masked `UserInfo`
-/// goes out. `addSkill(WEIGHT_PENALTY)` puts 4270 among the skills
-/// `sendSkillList` lists: the burst's list carries the band too.
 #[test]
 fn a_weight_band_at_login_rides_the_enter_world_burst() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     load_brick(&mut world);
-    // Past any level-1 limit: band 4.
     let pkts = log_in(
         &mut world,
         vec![item_row_at(0x3100_0002, BRICK, 1_000_000, "INVENTORY", 0)],
@@ -351,11 +305,6 @@ fn a_weight_band_at_login_rides_the_enter_world_burst() {
     assert!(all_user_info_full(&pkts));
 }
 
-/// A D-grade Expertise Rune in the bag lifts a level-1 character's
-/// expertise a grade, so the D-grade sword in hand carries no penalty. Java's
-/// restore grants the rune passive before `refreshExpertisePenalty`: the
-/// burst lists the rune skill and no 6209, its one `EtcStatusUpdate` shows
-/// no penalty, and no masked `UserInfo` or second skill list follows.
 #[test]
 fn an_expertise_rune_at_login_is_in_place_before_the_penalty() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
@@ -378,8 +327,6 @@ fn an_expertise_rune_at_login_is_in_place_before_the_penalty() {
     assert!(all_user_info_full(&pkts));
 }
 
-/// In game the list follows the band: 4270 at the band's level while one is
-/// on, gone without.
 #[test]
 fn the_in_game_skill_list_follows_the_weight_band() {
     let (mut world, _db, _l) = combat_test_world();
@@ -404,9 +351,6 @@ fn the_in_game_skill_list_follows_the_weight_band() {
     assert!(!(1..=4).any(|l| has_4270(&world, l)));
 }
 
-/// `OfflineTraderTable` loads the shop with `Player.load`, which runs the
-/// whole `Player.restore`: an item skill (here a rune's passive) is in
-/// place on the restored shop.
 #[test]
 fn a_restored_offline_trader_has_its_item_skills() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();

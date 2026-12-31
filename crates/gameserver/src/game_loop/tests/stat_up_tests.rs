@@ -1,9 +1,3 @@
-//! `StatUp` and the `BaseStatFinalizer` (back-ported from the Essence branch).
-//!
-//! Salvation's `handlers/skill/effects/StatUp.java` merges a flat add onto
-//! `STAT_<stat>` for each listed stat, whatever the `<mode>`. The eight base
-//! stats then finalize as `mul × base + add`, validated to `1..=200`.
-
 use super::*;
 use data::model::components::stats::{BaseStats, CombatStats, StatModifiers};
 use data::model::skill::Skill;
@@ -18,7 +12,6 @@ fn base_of(world: &World, oid: i32) -> BaseStats {
     *world.comp::<BaseStats>(oid)
 }
 
-/// STR 40 → 43 doubles its bonus, CHA 41 → 47 makes it half as much again.
 fn made_up_stat_bonus() -> data::stat_bonus::StatBonus {
     let root = std::env::temp_dir().join(format!("l2r_stat_up_{}", std::process::id()));
     let file = root.join(data::stat_bonus::STAT_BONUS_FILE);
@@ -36,10 +29,8 @@ fn made_up_stat_bonus() -> data::stat_bonus::StatBonus {
     bonus
 }
 
-/// A `StatUp` buff moves the finalized base stats, and what they feed, and
-/// they fall back when it ends. LUC and CHA are Salvation's own two. The
-/// test template gets a real CHA: at 0 the finalizer's floor of 1 would itself
-/// move P. Atk, which multiplies by the CHA bonus.
+/// The test template gets a real CHA: at 0 the finalizer's floor of 1 would
+/// itself move P. Atk.
 #[test]
 fn a_stat_up_buff_raises_the_base_stats_while_it_is_on() {
     const BUFF: i32 = 9710;
@@ -99,7 +90,6 @@ fn a_stat_up_buff_raises_the_base_stats_while_it_is_on() {
     assert_eq!(p_atk(&world), atk_before);
 }
 
-/// `BaseStatFinalizer` validates to `1..=MAX_STAT_VALUE - 1` (200).
 #[test]
 fn base_stats_are_clamped_once_modified() {
     let mut mods = StatModifiers::default();

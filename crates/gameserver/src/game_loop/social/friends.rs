@@ -1,8 +1,3 @@
-//! Port of the friend system: `clientpackets/friend/*` (invite, answer,
-//! delete, list, message, detail, memo), `RequestExFriendListExtended` and
-//! the enter/leave-world notifications. The block list lives in
-//! [`block_list`]; its detail and memo packets share this file's code.
-
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers::{
     client_for_player, player_and_fields, player_name_or_empty, send_message, send_sm_to_player,
@@ -24,8 +19,6 @@ fn is_online(world: &World, object_id: i32) -> bool {
     client_for_player(world, object_id).is_some()
 }
 
-/// A friend snapshot → the packet entry (live online flag; live level/class
-/// when the friend is in the world).
 fn entry_of(world: &World, info: &FriendInfo) -> FriendEntry {
     let online = is_online(world, info.char_id);
     let (level, class_id) = world
@@ -41,7 +34,6 @@ fn entry_of(world: &World, info: &FriendInfo) -> FriendEntry {
     }
 }
 
-/// The live `FriendInfo` snapshot of an in-world player.
 fn info_of(world: &World, object_id: i32) -> Option<FriendInfo> {
     world
         .objects
@@ -54,19 +46,12 @@ fn info_of(world: &World, object_id: i32) -> Option<FriendInfo> {
         })
 }
 
-/// The `L2FriendList` packet for a player's current snapshot.
 pub(crate) fn l2_friend_list_packet(world: &World, friends: &Friends) -> Vec<u8> {
     let entries: Vec<FriendEntry> = friends.0.iter().map(|f| entry_of(world, f)).collect();
     server_packets::l2_friend_list(&entries)
 }
 
-// ---------------------------------------------------------------------------
-// Enter / leave world notifications
-// ---------------------------------------------------------------------------
-
-/// `EnterWorld`'s friend block: SM 503 "your friend just logged in" to each
-/// online friend. Java sends it after the clan and sponsor notices and before
-/// `onPlayerEnter`, whose `notifyFriends(MODE_ONLINE)` is [`notify_online`].
+/// Sent after the clan and sponsor notices and before [`notify_online`].
 pub(crate) fn on_enter_world(world: &World, object_id: i32) {
     let name = player_name_or_empty(world, object_id);
     let sm = server_packets::system_message_with(
@@ -76,21 +61,17 @@ pub(crate) fn on_enter_world(world: &World, object_id: i32) {
     send_to_online_friends(world, object_id, &sm);
 }
 
-/// `Player.onPlayerEnter` → `notifyFriends(FriendStatus.MODE_ONLINE)`, after
-/// `revalidateZone(true)` and before the zones' `onPlayerLoginInside`.
+/// Runs after `revalidateZone` and before the zones' login-inside hooks.
 pub(crate) fn notify_online(world: &World, object_id: i32) {
     notify_friends(world, object_id, friend_status_mode::ONLINE, 0);
 }
 
-/// `Player.notifyFriends(mode)`: `FriendStatus`, with the level or the class
-/// for the modes that carry one.
 fn notify_friends(world: &World, object_id: i32, mode: i32, value: i32) {
     let name = player_name_or_empty(world, object_id);
     let status = server_packets::friend_status(mode, &name, value);
     send_to_online_friends(world, object_id, &status);
 }
 
-/// `packet` to each of `object_id`'s friends who is online.
 fn send_to_online_friends(world: &World, object_id: i32, packet: &[u8]) {
     let Some(friends) = world.objects.get_component::<Friends>(&object_id) else {
         return;
@@ -102,22 +83,17 @@ fn send_to_online_friends(world: &World, object_id: i32, packet: &[u8]) {
     }
 }
 
-/// `PlayerStat.addLevel` → `notifyFriends(FriendStatus.MODE_LEVEL)`: every
-/// online friend's list picks up the new level.
 pub(crate) fn on_level_up(world: &World, object_id: i32) {
     let level = world.comp_or(object_id, 0, |p: &Player| p.level);
     notify_friends(world, object_id, friend_status_mode::LEVEL, level);
 }
 
-/// `Player.setPlayerClass` → `notifyFriends(FriendStatus.MODE_CLASS)`: every
-/// online friend's list picks up the new class.
 pub(crate) fn on_class_change(world: &World, object_id: i32) {
     let class_id = world.comp_or(object_id, 0, |p: &Player| p.class_id);
     notify_friends(world, object_id, friend_status_mode::CLASS, class_id);
 }
 
-/// `Player.deleteMe` → `notifyFriends(MODE_OFFLINE)`. Runs before despawn
-/// (needs the leaver's components).
+/// Runs before the despawn: it needs the leaver's components.
 pub(crate) fn on_leave_world(world: &World, object_id: i32) {
     let Some(friends) = world.objects.get_component::<Friends>(&object_id) else {
         return;
@@ -131,10 +107,6 @@ pub(crate) fn on_leave_world(world: &World, object_id: i32) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Invite / answer
-// ---------------------------------------------------------------------------
-
 pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -143,8 +115,6 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         return;
     };
 
-    // `FakePlayerData.isTalkable(_name)`: the request is shown sent (with
-    // the name as typed) and fails ten seconds later.
     if crate::game_loop::npc::fake_player::talkable_name(world, &name).is_some() {
         use crate::game_loop::npc::fake_player;
         if requests::is_processing_request(world, player) {
@@ -208,16 +178,11 @@ pub(crate) fn handle_request_friend_invite(world: &mut World, client_id: u32, bo
         );
         return;
     }
-    // Java `RequestFriendInvite` checks **both** lists, in this order and
-    // *before* the already-a-friend test, with deliberately different answers:
-    // being blocked *by* the target is a literal line that does not name them,
-    // while having blocked the target names them.
     if block_list::is_blocked(world, friend, player) {
         send_message(world, client_id, "You are in target's block list.");
         return;
     }
     if block_list::is_blocked(world, player, friend) {
-        // `sm.addString(friend.getName())` — the stored name, not the typed one.
         send_sm_to_player(
             world,
             player,
@@ -315,8 +280,6 @@ pub(crate) fn handle_request_answer_friend_invite(world: &mut World, client_id: 
     requests::on_transaction_response(world, requestor);
 }
 
-/// `RequestAnswerFriendInvite`'s accept: the DB pair, both lists, the
-/// messages and the online entries.
 fn add_friend_pair(world: &mut World, requestor: i32, player: i32) {
     let (Some(player_info), Some(requestor_info)) =
         (info_of(world, player), info_of(world, requestor))
@@ -352,7 +315,6 @@ fn add_friend_pair(world: &mut World, requestor: i32, player: i32) {
         sm_ids::S1_HAS_JOINED_AS_A_FRIEND,
         &[SmParam::Text(requestor_info.name.clone())],
     );
-    // Both sides' client lists learn the new (online) friend.
     send_to_player(
         world,
         player,
@@ -365,10 +327,6 @@ fn add_friend_pair(world: &mut World, requestor: i32, player: i32) {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Delete / list / message
-// ---------------------------------------------------------------------------
-
 pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -377,9 +335,6 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
         return;
     };
 
-    // Java resolves the name through `CharInfoTable` (works offline); our
-    // loaded snapshot carries every friend's name — not on the list and
-    // unknown names answer the same SM 171.
     let friend = world
         .objects
         .get_component::<Friends>(&player)
@@ -413,7 +368,6 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
         server_packets::friend_remove(&friend.name, 1),
     );
 
-    // The (online) ex-friend's side updates too.
     if is_online(world, friend.char_id) {
         let player_name = player_name_or_empty(world, player);
         if let Some(fl) = world.objects.get_component_mut::<Friends>(&friend.char_id) {
@@ -425,8 +379,6 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
             server_packets::friend_remove(&player_name, 1),
         );
     }
-    // `CharInfoTable.removeFriendMemo(player, id)`: the remover's memo on the
-    // ex-friend goes too, so adding them back starts with an empty one.
     if let Some(memos) = world.objects.get_component_mut::<FriendMemos>(&player) {
         memos.0.remove(&friend.char_id);
     }
@@ -461,7 +413,6 @@ pub(crate) fn handle_request_send_friend_msg(world: &mut World, client_id: u32, 
     if pkt.message.is_empty() || pkt.message.chars().count() > 300 {
         return;
     }
-    // The receiver must be online and have the *sender* on their list.
     let receiver = find_player_by_name(world, &pkt.receiver)
         .map(|(_, oid)| oid)
         .filter(|&oid| {
@@ -475,7 +426,6 @@ pub(crate) fn handle_request_send_friend_msg(world: &mut World, client_id: u32, 
         return;
     };
     let sender_name = player_name_or_empty(world, player);
-    // Java `RequestSendFriendMsg` `Config.LOG_CHAT`: "PRIV_MSG [a to b] text".
     if world.cfg.general.log_chat {
         commons::audit::record(
             commons::audit::Category::Chat,
@@ -495,11 +445,6 @@ pub(crate) fn handle_request_send_friend_msg(world: &mut World, client_id: u32, 
     );
 }
 
-// ---------------------------------------------------------------------------
-// Detail, memo and the extended list (R12)
-// ---------------------------------------------------------------------------
-
-/// `RequestExFriendListExtended`: the `FriendList` packet, when mail is on.
 pub(crate) fn handle_request_ex_friend_list_extended(world: &mut World, client_id: u32) {
     if !world.cfg.general.allow_mail {
         return;
@@ -514,8 +459,6 @@ pub(crate) fn handle_request_ex_friend_list_extended(world: &mut World, client_i
     send_to_player(world, player, server_packets::friend_list(&entries));
 }
 
-/// `RequestFriendDetailInfo` / `RequestBlockDetailInfo`: both answer the
-/// same `ExFriendDetailInfo` for any character name.
 pub(crate) fn handle_request_detail_info(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, name)) = player_and_fields::<String>(world, client_id, body) else {
         return;
@@ -523,8 +466,6 @@ pub(crate) fn handle_request_detail_info(world: &mut World, client_id: u32, body
     send_detail(world, client_id, player, &name);
 }
 
-/// `RequestUpdateFriendMemo` / `RequestBlockMemo` (Java
-/// `Player.updateFriendMemo` + the detail packet).
 pub(crate) fn handle_request_update_memo(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (name, memo))) =
         player_and_fields::<(String, String)>(world, client_id, body)
@@ -535,10 +476,7 @@ pub(crate) fn handle_request_update_memo(world: &mut World, client_id: u32, body
     send_detail(world, client_id, player, &name);
 }
 
-/// Java `updateFriendMemo`: over 50 characters does nothing; otherwise the
-/// row is updated and the memo cached. F124: the filter runs before the
-/// write, so the stored memo is the one shown (Java stores the raw text and
-/// filters only its cache).
+/// The filter runs before the write, so the stored memo is the one shown.
 fn update_memo(world: &mut World, player: i32, name: &str, memo: &str) {
     if memo.encode_utf16().count() > 50 {
         return;
@@ -561,7 +499,6 @@ fn memo_of(world: &World, owner: i32, other: i32) -> String {
     world.comp_or(owner, String::new(), |m: &FriendMemos| m.of(other))
 }
 
-/// The clan half of the detail packet: id, crest, name, alliance.
 fn clan_fields(world: &World, clan_id: i32) -> (i32, i32, String, i32, i32, String) {
     match world.clans.get(&clan_id) {
         Some(c) => (
@@ -576,8 +513,6 @@ fn clan_fields(world: &World, clan_id: i32) -> (i32, i32, String, i32, i32, Stri
     }
 }
 
-/// `YYYY-MM-DD` → (month, day); Java's `Calendar.MONTH + 1` and
-/// `DAY_OF_MONTH`.
 fn month_day(date: &str) -> (u8, u8) {
     let mut parts = date
         .split('-')
@@ -586,10 +521,6 @@ fn month_day(date: &str) -> (u8, u8) {
     (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
 }
 
-/// Build and send `ExFriendDetailInfo`. A character in the world answers at
-/// once; an offline one goes through the DB (`CharInfoTable`) and answers in
-/// [`on_char_detail_loaded`]. An unknown name sends nothing (Java throws
-/// building the packet).
 fn send_detail(world: &mut World, client_id: u32, player: i32, name: &str) {
     let Some(char_id) = crate::game_loop::mail::char_id_by_name(world, name) else {
         return;
@@ -620,8 +551,6 @@ fn send_detail(world: &mut World, client_id: u32, player: i32, name: &str) {
         ally_name,
         create_month,
         create_day,
-        // F123: Java sends the wall clock truncated to an int here for a
-        // character in the world; the delay since its last access is 0.
         last_access_delay: 0,
         memo: memo_of(world, player, char_id),
     };
@@ -632,7 +561,6 @@ fn send_detail(world: &mut World, client_id: u32, player: i32, name: &str) {
     );
 }
 
-/// `DbEvent::CharDetailLoaded`: the offline half of [`send_detail`].
 pub(crate) fn on_char_detail_loaded(
     world: &mut World,
     client_id: u32,

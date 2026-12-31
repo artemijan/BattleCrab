@@ -1,19 +1,6 @@
-//! A column an entity reads as `f64` must have REAL affinity in SQLite.
-//!
-//! SQLite types a *value*, not a column: a `decimal(…)` column has **NUMERIC**
-//! affinity, which stores a losslessly-integral value as INTEGER, and sqlx then
-//! refuses INTEGER → `f64`. One such value fails the entire `SELECT`, taking
-//! every other row of the table with it.
-//!
-//! That is how GitHub #19 happened. `grandboss_data.currentHP` shipped as
-//! `decimal(30,15)`; the `0.0` written when a grand boss dies landed as
-//! INTEGER; the boot load then failed outright and the server came up with no
-//! grand bosses at all — no Queen Ant in the Ant Nest, no Orfen — and said
-//! nothing about it. Declaring the column `double` gives it REAL affinity, so
-//! SQLite converts on the way in and the value can never come back an integer.
-//!
-//! The first test is the general rule; the second is the round trip that
-//! actually broke.
+//! A column read as `f64` must be declared `double`: SQLite's `decimal` has
+//! NUMERIC affinity, stores whole values as INTEGER, and one such row fails the
+//! whole `SELECT`.
 
 #[macro_use]
 mod common;
@@ -25,8 +12,6 @@ use entities::sea_orm::{
 };
 use migration::testing::migrated_in_memory;
 
-/// SQLite's column-affinity rules (datatype.html §3.1), which decide the
-/// storage class a value gets on the way in.
 fn affinity(declared: &str) -> &'static str {
     let t = declared.to_uppercase();
     if t.contains("INT") {
@@ -42,8 +27,6 @@ fn affinity(declared: &str) -> &'static str {
     }
 }
 
-/// Columns read through `entities::value::LooseF64`, which takes an INTEGER as
-/// well: whole and fractional values live side by side in them.
 const LOOSE: [(&str, &str); 5] = [
     ("characters", "curHp"),
     ("characters", "curCp"),
@@ -52,7 +35,6 @@ const LOOSE: [(&str, &str); 5] = [
     ("pets", "curMp"),
 ];
 
-/// The columns this entity reads as `f64`.
 fn double_columns<E: EntityTrait>(entity: E) -> Vec<String> {
     let statement: TableCreateStatement =
         Schema::new(DatabaseBackend::Sqlite).create_table_from_entity(entity);
@@ -64,7 +46,6 @@ fn double_columns<E: EntityTrait>(entity: E) -> Vec<String> {
         .collect()
 }
 
-/// `column name -> declared type`, out of the migrated database.
 async fn declared_types(db: &DatabaseConnection, table: &str) -> Vec<(String, String)> {
     db.query_all_raw(Statement::from_string(
         DatabaseBackend::Sqlite,
@@ -82,7 +63,6 @@ async fn declared_types(db: &DatabaseConnection, table: &str) -> Vec<(String, St
     .collect()
 }
 
-/// Holds the `f64` columns of one entity to REAL affinity. Returns their number.
 async fn check<E: EntityTrait>(db: &DatabaseConnection, entity: E, table: &str) -> usize {
     let doubles = double_columns(entity);
     let types = declared_types(db, table).await;
@@ -104,9 +84,6 @@ async fn check<E: EntityTrait>(db: &DatabaseConnection, entity: E, table: &str) 
     doubles.len()
 }
 
-/// Every `f64` column in every entity, checked against the schema the
-/// migrations build. `grandboss_data` is the one that was wrong; this keeps
-/// another from being added as `decimal`.
 #[tokio::test]
 async fn f64_columns_have_real_affinity() {
     let db = migrated_in_memory().await;
@@ -123,20 +100,15 @@ async fn f64_columns_have_real_affinity() {
     assert!(checked > 0, "no f64 column found, so nothing was checked");
 }
 
-/// The round trip that broke: a grand boss killed by players has `0.0` written
-/// to `currentHP`/`currentMP`, and reading the table back must still work.
 #[tokio::test]
 async fn a_dead_grand_boss_row_still_loads() {
     use entities::entity::grandboss_data;
 
     let db = migrated_in_memory().await;
-    // The Salvation migration seeds every boss; start from an empty table so
-    // the three rows below are the whole of it.
     db.execute_unprepared("DELETE FROM `grandboss_data`")
         .await
         .unwrap();
 
-    // Queen Ant, alive and wounded to a fractional HP.
     grandboss_data::ActiveModel {
         boss_id: Set(29001),
         loc_x: Set(-21610),
@@ -152,8 +124,6 @@ async fn a_dead_grand_boss_row_still_loads() {
     .await
     .unwrap();
 
-    // Orfen, just killed: `on_grand_boss_killed` zeroes the stored vitals.
-    // Under NUMERIC affinity this row is what poisoned the whole `SELECT`.
     grandboss_data::ActiveModel {
         boss_id: Set(29014),
         loc_x: Set(55024),
@@ -169,8 +139,6 @@ async fn a_dead_grand_boss_row_still_loads() {
     .await
     .unwrap();
 
-    // Baium's stock HP is an exact integer even before anyone touches him, so
-    // a freshly installed database hits this without a single boss dying.
     db.execute_unprepared(
         "INSERT INTO `grandboss_data` VALUES (29020, 116033, 17447, 10107, -25348, 0, 4068372, 39960, 0)",
     )

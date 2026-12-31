@@ -1,9 +1,3 @@
-//! Waiting for the Summer (474) — port of
-//! `dist/game/data/scripts/quests/Q00474_WaitingForTheSummer/`, a daily
-//! quest for levels 60–64: thirty each of buffalo, ursus and yeti meat from
-//! the Frozen Labyrinth for Vishotsky. F176: the start button checks
-//! nothing; the port checks the level band.
-
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quests::adventurer_daily_hunt::{self, ADVENTURER};
@@ -23,7 +17,6 @@ const MIN_LEVEL: i32 = 60;
 const MAX_LEVEL: i32 = 64;
 const DROP_CHANCE: f64 = 0.16;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "")];
 
 const KILL_NPCS: &[i32] = &[

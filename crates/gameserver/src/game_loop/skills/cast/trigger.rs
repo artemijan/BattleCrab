@@ -1,6 +1,3 @@
-//! `SkillCaster.triggerCast` — an instant, cost-free cast an effect fires on
-//! someone's behalf, queued per object.
-
 use super::lifecycle::{activate_on_target, apply_self_effects};
 use super::reuse::{disable_skill, is_skill_disabled};
 use crate::game_loop::helpers;
@@ -15,17 +12,13 @@ use data::model::skill::target::OperateType;
 use network::server_packets;
 use std::collections::VecDeque;
 
-/// `SkillCaster.triggerCast(creature, target, skill)` — the three-argument
-/// form: no item, and `ignoreTargetType = true`, so `target` is used as given
-/// rather than re-resolved through the skill's own `targetType`.
+/// Ignores the skill's `targetType`: `target` is used as given.
 pub(crate) fn trigger_cast(world: &mut World, caster_oid: i32, target_oid: i32, skill: Skill) {
     enqueue(world, caster_oid, target_oid, skill, true);
 }
 
-/// `SkillCaster.triggerCast(creature, target, skill, null, false)` — the
-/// augment option triggers' form: the fired skill re-resolves its own
-/// `targetType` against the caster's current selection, and `target` only
-/// names the queue it waits in.
+/// The fired skill resolves its own `targetType` against the caster's
+/// selection; `target` only names the queue it waits in.
 pub(crate) fn trigger_cast_at_own_target(
     world: &mut World,
     caster_oid: i32,
@@ -35,11 +28,8 @@ pub(crate) fn trigger_cast_at_own_target(
     enqueue(world, caster_oid, target_oid, skill, false);
 }
 
-/// Java offers the cast to the target's `WorldObject._triggerCastQueue` and
-/// drains that queue under an `AtomicBoolean`: a trigger whose effects set off
-/// another trigger aimed at the same object does not run inside the first, it
-/// runs after it. [`World::trigger_casts`] is that queue — a key present means
-/// the object is draining.
+/// A trigger set off by a trigger on the same object runs after it, not inside
+/// it; a key present means the queue is draining.
 fn enqueue(
     world: &mut World,
     caster_oid: i32,
@@ -63,7 +53,6 @@ fn enqueue(
     world.trigger_casts.remove(&target_oid);
 }
 
-/// `SkillCaster.triggerCast(TriggerCastInfo)` — one dequeued cast.
 fn run(
     world: &mut World,
     caster_oid: i32,
@@ -71,12 +60,9 @@ fn run(
     skill: &Skill,
     ignore_target_type: bool,
 ) {
-    // `creature == null`: the caster left the world while this sat queued.
     if maybe_position(world, caster_oid).is_none() {
         return;
     }
-    // `skill.checkCondition(creature, target)`, whose refusal lines reach a
-    // player caster; there is no `ActionFailed`, nothing was requested.
     if let Err(refusal) = conditions::check_cast(world, caster_oid, skill, target_oid) {
         if let Some(client_id) = helpers::client_for_player(world, caster_oid) {
             conditions::send_refusal_lines(
@@ -88,14 +74,12 @@ fn run(
     if is_skill_disabled(world, caster_oid, skill) {
         return;
     }
-    // The raw `getReuseDelay()` into `disableSkill` — no reuse-rate stats, no
-    // Skill Mastery, no timestamp.
+    // The raw reuse delay: no reuse stats, no Skill Mastery, no timestamp.
     if skill.reuse_delay > 0 {
         disable_skill(world, caster_oid, skill, skill.reuse_delay);
     }
 
-    // `skill.getTarget(creature, false, false, false)` against the caster's
-    // own selection. The reuse above is already spent when this refuses.
+    // The reuse is already spent when this refuses.
     let mut current_target = target_oid;
     if !ignore_target_type {
         let selected = crate::game_loop::combat::target::current(world, caster_oid).unwrap_or(0);
@@ -122,8 +106,6 @@ fn run(
         && !is_channeling(world, caster_oid)
         && let Some((from, to)) = positions_of(world, caster_oid, current_target)
     {
-        // `new MagicSkillUse(creature, currentTarget, displayId, level, 0, 0)`
-        // through `broadcastSkillPacket`, which is a plain `broadcastPacket`.
         let pkt = server_packets::magic_skill_use_raw(
             (caster_oid, from.x, from.y, from.z),
             (current_target, to.x, to.y, to.z),
@@ -136,32 +118,24 @@ fn run(
         broadcast::broadcast_including_self(world, caster_oid, &pkt);
     }
 
-    // `skill.activateSkill(creature, item, targets)`.
     for t in targets {
         activate_on_target(world, caster_oid, t, skill);
     }
     apply_self_effects(world, caster_oid, skill);
-    // `activateSkill`'s tail spends the shot for a trigger cast as well, by
-    // the same `useSpiritShot()` / `useSoulShot()` rule.
     crate::game_loop::skills::effects::shots::uncharge_cast_shot(world, caster_oid, skill);
 
-    // `OnCreatureSkillFinishCast`, carrying the target the trigger was aimed
-    // at — `target`, not the re-resolved `currentTarget`.
+    // Carries the target the trigger was aimed at, not the re-resolved one.
     crate::game_loop::skills::effects::fire_magic_type_triggers(
         world, caster_oid, target_oid, skill,
     );
 }
 
-/// The skill of the creature's running cast.
 pub(crate) fn skill_being_cast(world: &World, oid: i32) -> Option<&Skill> {
     let cast = world.comp_opt::<Casting>(oid)?;
     let skills = &world.data.skill_data;
     skills.get(cast.0.skill_id, cast.0.skill_level)
 }
 
-/// Java `Creature.isChanneling()` — the `SkillChannelizer` runs from
-/// `startCasting` (`if (_skill.isChanneling())`) until the cast stops, so it is
-/// the life of a channeling skill's `Casting` slot.
 pub(crate) fn is_channeling(world: &World, oid: i32) -> bool {
     skill_being_cast(world, oid).is_some_and(|s| s.operate_type == OperateType::Channeling)
 }

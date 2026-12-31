@@ -1,6 +1,3 @@
-//! Command channels (MPCC): the ask/accept/oust flow, the propagation rules,
-//! CC chat, and the MPCC matching rooms.
-
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::items::ground_items;
@@ -13,15 +10,13 @@ use network::server_packets::sm_ids;
 
 const STRATEGY_GUIDE: i32 = 8871;
 
-/// A party of two for each of `leaders`, whose member has the next object id.
-/// The receivers go leader, member, party by party, on clients 1 and up;
-/// nothing waits in them.
+/// The receivers go leader then member, party by party, on clients 1 and up.
 pub(super) fn parties_of_two(
     world: &mut World,
     leaders: &[i32],
 ) -> Vec<UnboundedReceiver<bytes::Bytes>> {
-    // Item object ids for the Strategy Guide `add_inventory_item` (the bare
-    // `test_world` pool is empty).
+    // The bare `test_world` id pool is empty, and `add_inventory_item` needs
+    // ids.
     world.id_pool = 0x2000_0000..0x2000_1000;
     let players = leaders.iter().flat_map(|&leader| [leader, leader + 1]);
     let mut rxs: Vec<_> = (1..)
@@ -37,14 +32,10 @@ pub(super) fn parties_of_two(
     rxs
 }
 
-/// Two two-man parties: A = 3001 (leader) + 3002, B = 3003 (leader) + 3004.
-/// Returns the four receivers in that order.
 fn two_parties(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
     parties_of_two(world, &[3001, 3003])
 }
 
-/// A world where the [`two_parties`] are in a channel led by 3001; nothing
-/// waits in the receivers.
 fn world_with_a_channel() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
     let (mut world, ..) = test_world();
     let mut rxs = two_parties(&mut world);
@@ -55,8 +46,6 @@ fn world_with_a_channel() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
     (world, rxs)
 }
 
-/// Invite B (via its member P3004 — the dialog must land on leader P3003) and
-/// accept, forming a channel led by 3001.
 fn form_channel(world: &mut World) {
     inventory::add_inventory_item(world, 3001, STRATEGY_GUIDE, 1);
     send_ex(
@@ -78,7 +67,6 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     let (mut world, ..) = test_world();
     let mut rxs = two_parties(&mut world);
 
-    // Without the forming right: SM 1574, no invite lands.
     send_ex(
         &mut world,
         1,
@@ -88,7 +76,6 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     assert!(has_sm(&drain(&mut rxs[0]), sm_ids::COMMAND_CHANNELS_CAN_ONLY_BE_FORMED_BY_A_PARTY_LEADER_WHO_IS_ALSO_THE_LEADER_OF_A_LEVEL_5_CLAN));
     commons::assert_empty!(drain(&mut rxs[2]));
 
-    // A non-leader inviter: SM 1593.
     send_ex(
         &mut world,
         2,
@@ -100,8 +87,6 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
         sm_ids::YOU_DO_NOT_HAVE_AUTHORITY_TO_INVITE_SOMEONE_TO_THE_COMMAND_CHANNEL
     ));
 
-    // With the Strategy Guide, inviting through *member* P3004: the dialog
-    // goes to B's leader P3003.
     inventory::add_inventory_item(&mut world, 3001, STRATEGY_GUIDE, 1);
     send_ex(
         &mut world,
@@ -125,7 +110,6 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
         "the clicked member gets nothing"
     );
 
-    // Accept: the channel forms around A, B joins.
     send_ex(
         &mut world,
         3,
@@ -137,8 +121,6 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
     assert_eq!(cc.leader, 3001);
     assert_eq!(cc.parties.len(), 2);
 
-    // A's side: formation SM + open window; the joining party's add was
-    // announced to the pre-existing channel (party A) via ExMPCCPartyInfoUpdate.
     let a_pkts = drain(&mut rxs[0]);
     assert!(has_sm(&a_pkts, sm_ids::THE_COMMAND_CHANNEL_HAS_BEEN_FORMED));
     assert!(a_pkts.iter().any(|p| is_ex(p, opcodes::EX_OPEN_MPCC)));
@@ -147,12 +129,10 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
             .iter()
             .any(|p| is_ex(p, opcodes::EX_MPCC_PARTY_INFO_UPDATE))
     );
-    // B's side: joined SM + open window.
     let b_pkts = drain(&mut rxs[2]);
     assert!(has_sm(&b_pkts, sm_ids::YOU_HAVE_JOINED_THE_COMMAND_CHANNEL));
     assert!(b_pkts.iter().any(|p| is_ex(p, opcodes::EX_OPEN_MPCC)));
 
-    // Re-inviting an already-channelled party: SM 1594.
     send_ex(
         &mut world,
         1,
@@ -169,7 +149,6 @@ fn ask_accept_forms_a_channel_with_the_right_packets() {
 fn ousting_the_second_party_disbands_the_channel() {
     let (mut world, mut rxs) = world_with_a_channel();
 
-    // A non-CC-leader oust: SM 50.
     send_ex(
         &mut world,
         3,
@@ -182,8 +161,6 @@ fn ousting_the_second_party_disbands_the_channel() {
     ));
     assert_eq!(world.command_channels.len(), 1);
 
-    // The CC leader ousts B (named by its member): both parties' windows
-    // close and the channel dies (fewer than two parties remain).
     send_ex(
         &mut world,
         1,
@@ -209,8 +186,6 @@ fn ousting_the_second_party_disbands_the_channel() {
 fn party_collapse_of_the_leading_party_kills_the_channel() {
     let (mut world, mut rxs) = world_with_a_channel();
 
-    // 3002 leaves party A → A collapses (2 members) → the CC leader's party
-    // is gone → the whole channel disbands.
     party::remove_party_member(&mut world, 1, 3002, party::LeaveType::Left);
     assert!(world.command_channels.is_empty());
     assert!(
@@ -246,7 +221,6 @@ fn cc_chat_channels_gate_on_leadership() {
     let commander = data::enums::ChatType::PartyroomCommander.client_id();
     let all = data::enums::ChatType::PartyroomAll.client_id();
 
-    // Channel 15: only the CC leader; every member of every party hears it.
     chat::handle_say2(&mut world, 1, &say2_body("go", commander, None));
     for rx in &mut rxs {
         assert!(
@@ -260,7 +234,6 @@ fn cc_chat_channels_gate_on_leadership() {
         "a party leader who isn't the CC leader can't use channel 15"
     );
 
-    // Channel 16: any party leader, but not a plain member.
     chat::handle_say2(&mut world, 3, &say2_body("ok", all, None));
     assert!(drain(&mut rxs[1]).iter().any(|p| p[0] == opcodes::SAY2));
     for rx in &mut rxs {
@@ -279,8 +252,6 @@ fn party_match_config() -> Vec<u8> {
     w.into_bytes()
 }
 
-/// A channel led by 3001 and, last of the receivers, the partyless 3005 on
-/// client 5.
 fn channel_and_a_solo_player(world: &mut World) -> Vec<UnboundedReceiver<bytes::Bytes>> {
     let mut rxs = two_parties(world);
     form_channel(world);
@@ -291,7 +262,6 @@ fn channel_and_a_solo_player(world: &mut World) -> Vec<UnboundedReceiver<bytes::
     rxs
 }
 
-/// The matching room's window was sent: its info and its member list.
 #[track_caller]
 fn assert_sees_the_room(pkts: &[Vec<u8>]) {
     for (sub, what) in [
@@ -302,21 +272,17 @@ fn assert_sees_the_room(pkts: &[Vec<u8>]) {
     }
 }
 
-/// Only the channel's leader has the matching screen; opening it creates the
-/// channel's room, which the party-room browser does not show.
 #[test]
 fn opening_the_board_creates_the_channels_room() {
     let (mut world, ..) = test_world();
     let mut rxs = channel_and_a_solo_player(&mut world);
 
-    // A channelled non-CC-leader may not use the matching screen.
     on_packet(&mut world, 3, &party_match_config());
     assert!(has_sm(
         &drain(&mut rxs[2]),
         sm_ids::THE_COMMAND_CHANNEL_AFFILIATED_PARTY_S_PARTY_MEMBER_CANNOT_USE_THE_MATCHING_SCREEN
     ));
 
-    // The CC leader opening the board creates the MPCC room.
     on_packet(&mut world, 1, &party_match_config());
     let leader_pkts = drain(&mut rxs[0]);
     assert!(has_sm(
@@ -324,8 +290,8 @@ fn opening_the_board_creates_the_channels_room() {
         sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CREATED
     ));
     assert_sees_the_room(&leader_pkts);
-    // `CommandChannelMatchingRoom`'s constructor runs `addMember(leader)`
-    // (room info, member list) before `onRoomCreation`'s message.
+    // Creating the room adds the leader (room info, member list) before the
+    // creation message.
     let at = |found: &dyn Fn(&Vec<u8>) -> bool| leader_pkts.iter().position(found);
     let created =
         at(&|p| sysmsg_id(p) == Some(sm_ids::THE_COMMAND_CHANNEL_MATCHING_ROOM_WAS_CREATED));
@@ -342,7 +308,6 @@ fn opening_the_board_creates_the_channels_room() {
         "hardcoded CC-room cap"
     );
 
-    // The CC room is invisible to the party-room browser…
     commons::assert_empty!(world.matching_rooms.find_rooms(
         -1,
         model::matching_room::RoomLevelFilter::All,
@@ -350,7 +315,6 @@ fn opening_the_board_creates_the_channels_room() {
         |_| 0
     ));
 
-    // …and shows in the MPCC browser (exact-location match).
     let leader_location = rooms::location_of(&world, 3001);
     on_packet(
         &mut world,
@@ -379,7 +343,6 @@ fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
     drain(&mut rxs[0]);
     let room_id = world.matching_rooms.room_id_of(3001).expect("room exists");
 
-    // A solo player joins: add-row + SM 3003 to the room, window to joiner.
     send_ex(
         &mut world,
         5,
@@ -399,7 +362,7 @@ fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
         sm_ids::C1_ENTERED_THE_COMMAND_CHANNEL_MATCHING_ROOM
     ));
 
-    // The member-type rows: leader = 3 (CC leader), solo joiner = 6 (no party).
+    // Member types: 3 is the CC leader, 6 a player with no party.
     let member_pkt = joiner_pkts
         .iter()
         .find(|p| is_ex(p, opcodes::EX_MPCC_ROOM_MEMBER))
@@ -408,7 +371,6 @@ fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
     assert_eq!(r.read_i32().unwrap(), 6, "recipient type: no party");
     assert_eq!(r.read_i32().unwrap(), 2, "two in the room");
 
-    // Withdraw: SM 2997 and back on the waiting list.
     send_ex(
         &mut world,
         5,
@@ -422,7 +384,6 @@ fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
     assert!(world.matching_rooms.is_waiting(3005));
     drain(&mut rxs[0]);
 
-    // Dismiss: SM 2994 + ExDissmissMPCCRoom, room gone.
     send_ex(
         &mut world,
         1,
@@ -441,7 +402,6 @@ fn a_solo_player_joins_the_channels_room_until_it_is_dismissed() {
     assert!(world.matching_rooms.room_id_of(3001).is_none());
 }
 
-/// Register `npc_id` with one guaranteed drop of `drop_item` and spawn it.
 fn spawn_dropper(
     world: &mut World,
     npc_oid: i32,
@@ -482,7 +442,6 @@ fn spawn_dropper(
     add_test_npc(world, npc_oid, template_id, type_name, 20, 0, 0, 0);
 }
 
-/// `killer` strikes `npc` dead: the one drop on the ground and its row.
 #[track_caller]
 fn kill_for_the_drop(
     world: &mut World,
@@ -505,10 +464,8 @@ fn the_ground_item(world: &World) -> i32 {
     ids[0]
 }
 
-/// A ≥`RaidLootRightsCCSize` command channel that strikes a raid boss first
-/// claims looting rights ("You have looting rights!" on channel 16), the kill
-/// drops to the ground owned by the CC leader (`AutoLootRaids` off overrides
-/// `AutoLoot` on), and only channel members may pick the drop up.
+/// `AutoLootRaids` off overrides `AutoLoot` on, so a raid's drop lies on the
+/// ground, owned by the channel leader.
 #[test]
 fn raid_loot_rights_protect_the_drop_for_the_channel() {
     let (mut world, ..) = test_world();
@@ -524,7 +481,6 @@ fn raid_loot_rights_protect_the_drop_for_the_channel() {
     }
     drain(&mut outsider_rx);
 
-    // First CC hit: the claim + the announcement to every channel member.
     combat::npc_receive_damage(&mut world, 9100, 3004, 10.0, combat::DamageHit::SKILL);
     assert_eq!(
         command_channel::loot_rights_cc(&world, 9100),
@@ -543,8 +499,6 @@ fn raid_loot_rights_protect_the_drop_for_the_channel() {
         assert_eq!(text, "You have looting rights!");
     }
 
-    // Kill: the drop lands on the ground (AutoLootRaids=False beats
-    // AutoLoot=True) owned by the CC leader.
     let (ground, g) = kill_for_the_drop(&mut world, 9100, 3004);
     assert_eq!(g.owner_id, 3001, "owned by the CC leader");
     assert!(g.owner_until_tick > world.tick);
@@ -552,7 +506,6 @@ fn raid_loot_rights_protect_the_drop_for_the_channel() {
         drain(rx);
     }
 
-    // An outsider may not take it: ActionFailed + SM 56, item stays.
     ground_items::pickup_ground_item(&mut world, 5, 3005, ground);
     let pkts = drain(&mut outsider_rx);
     assert!(pkts.iter().any(|p| p[0] == opcodes::ACTION_FAIL));
@@ -564,7 +517,6 @@ fn raid_loot_rights_protect_the_drop_for_the_channel() {
             .is_some()
     );
 
-    // A member of the *other* CC party may (isInLooterParty via the channel).
     ground_items::pickup_ground_item(&mut world, 4, 3004, ground);
     assert!(
         world
@@ -575,9 +527,6 @@ fn raid_loot_rights_protect_the_drop_for_the_channel() {
     assert_eq!(count_of_item(&world, 3004, 9550), 1);
 }
 
-/// An ordinary kill with `AutoLoot` off drops killer-owned loot: strangers are
-/// refused for 15 s, party members and the owner pass, and the protection
-/// lapses afterwards.
 #[test]
 fn ordinary_drop_is_killer_protected_for_15s() {
     let (mut world, ..) = test_world();
@@ -593,25 +542,16 @@ fn ordinary_drop_is_killer_protected_for_15s() {
     assert_eq!(g.owner_id, 3001, "killer-owned");
     assert_eq!(g.owner_until_tick, world.tick + 150, "15 s protection");
 
-    // The stranger is refused while protected…
     ground_items::pickup_ground_item(&mut world, 2, 3002, ground);
     assert!(has_sm(
         &drain(&mut stranger_rx),
         sm_ids::YOU_HAVE_FAILED_TO_PICK_UP_S1
     ));
-    // …and succeeds once the 15 s lapse.
     advance_ticks(&mut world, 151);
     ground_items::pickup_ground_item(&mut world, 2, 3002, ground);
     assert_eq!(count_of_item(&world, 3002, 9551), 1);
 }
 
-/// `AltCommandChannelFriends` — "Same Command Channel are friends". Java places
-/// the check immediately after the peace-zone arm of `Player.isAutoAttackable`,
-/// *ahead* of the flag/PK arms, so two parties raiding together cannot hit each
-/// other even when one of them is a criminal.
-///
-/// The port had no such check at all: the key is `True` on this dist, so the
-/// omission was live.
 #[test]
 fn same_command_channel_members_cannot_attack_each_other() {
     use crate::game_loop::combat::pvp::is_player_auto_attackable;
@@ -619,8 +559,8 @@ fn same_command_channel_members_cannot_attack_each_other() {
     let (mut world, ..) = test_world();
     let _rxs = two_parties(&mut world);
 
-    // Make 3003 a PK so the baseline answer is "attackable" for a reason that
-    // has nothing to do with zones or parties.
+    // 3003 is a PK, so he is attackable for a reason unrelated to zones or
+    // parties.
     world
         .objects
         .get_component_mut::<Player>(&3003)
@@ -636,7 +576,6 @@ fn same_command_channel_members_cannot_attack_each_other() {
         !is_player_auto_attackable(&world, 3001, 3003),
         "two parties in the same command channel are friends"
     );
-    // …and it really is the *channel*, not the PK flag going away.
     world.cfg.character.alt_command_channel_friends = false;
     assert!(
         is_player_auto_attackable(&world, 3001, 3003),

@@ -1,23 +1,9 @@
-//! The Hierarch's two rounds of altars: The Coming Darkness (16) and Light
-//! and Darkness (17), ports of `dist/game/data/scripts/quests/Q0001N_*/`.
-//!
-//! Each is the same quest: after another quest, the Hierarch gives one item
-//! for each altar of a round, the altars take them one by one in order, and
-//! the Hierarch pays in experience. They differ in the altars, the item,
-//! the level, the quest before and the pay.
-//!
-//! The altars' pages are named `<npc id>-<page>`.
-//!
-//! Each quest file holds its `HierarchAltarRound` as `QUEST`; the logic is
-//! here once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk::givers_offer_or_completed;
 use commons::number::ToNumber;
 
 pub(in crate::scripts) const HIERARCH: i32 = 31517;
 
-/// What one of the two differs from the other in.
 pub(in crate::scripts) struct HierarchAltarRound {
     pub id: i32,
     pub name: &'static str,
@@ -27,10 +13,8 @@ pub(in crate::scripts) struct HierarchAltarRound {
     /// The altars in the order they are visited; altar `i` takes the quest
     /// from cond `i + 1` to `i + 2`.
     pub altars: &'static [i32],
-    /// The item the Hierarch gives one of for each altar.
     pub item: i32,
     pub min_level: i32,
-    /// The name of the quest that must be finished first.
     pub previous: &'static str,
     pub reward_exp: i64,
     pub reward_sp: i64,
@@ -45,8 +29,6 @@ impl HierarchAltarRound {
             .map(|i| i.to_i32() + 1)
     }
 
-    /// How many altars the round has: the items given at the start, and the
-    /// last cond an altar is still waiting in.
     fn altar_count(&self) -> i32 {
         self.altars.len().to_i32()
     }
@@ -84,13 +66,11 @@ impl QuestScript for HierarchAltarRound {
             return Some(event.to_string());
         }
         if event == "31517-03.htm" {
-            // J, fixed: Java's re-press gives the altar items again.
             if ctx.accept_quest()? {
                 ctx.give_items(self.item, i64::from(self.altar_count()));
             }
             return Some(event.to_string());
         }
-        // "<altar>-02.htm": the altar takes one item and moves the quest on.
         let Some(step) = self.altar_step(ctx.npc_id) else {
             return Some(event.to_string());
         };

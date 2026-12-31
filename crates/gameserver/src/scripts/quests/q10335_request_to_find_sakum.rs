@@ -1,9 +1,3 @@
-//! Request to Find Sakum (10335) — port of
-//! `dist/game/data/scripts/quests/Q10335_RequestToFindSakum/`: Bathis sends
-//! the player to Kallesin in the Ruins of Agony, who wants ten Skeleton
-//! Trackers, ten Skeleton Bowmen, fifteen Ruin Spartoi and fifteen Ruin
-//! Zombies; Zenath pays.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Levels, NotRace},
@@ -18,7 +12,6 @@ use crate::scripts::quest_kinds::kills::{self, killed_var};
 
 pub const QUEST_NAME: &str = "Q10335_RequestToFindSakum";
 
-// NPCs
 const BATHIS: i32 = 30332;
 const KALLESIN: i32 = 33177;
 const ZENATH: i32 = 33509;
@@ -40,13 +33,11 @@ const COUNTERS: [(i32, i32); 4] = [
     (RUIN_ZOMBIE, 15),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "30332-08.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "30332-07.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30332-02.htm", Show),
     ("33509-03.html", Show),
@@ -55,7 +46,6 @@ const BUTTONS: &[Button] = &[
     ("33509-04.html", Do(3, &[ExpSp(350_000, 84), Finish])),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (BATHIS, Created, "30332-01.htm"),
     (BATHIS, At(1), "30332-04.html"),

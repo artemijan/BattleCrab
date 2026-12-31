@@ -1,14 +1,6 @@
-//! Boot load, the char-name index, and the write-through persistence of
-//! messages, flags and attachments.
-
-// ---------------------------------------------------------------------------
-// Boot
-// ---------------------------------------------------------------------------
-
 use super::schedule_all_expiries;
 use crate::game_loop::world::World;
 use data::model::Player;
-/// `DbEvent::MailLoaded` — Java `MailManager.load` + `CharInfoTable`.
 use data::model::inventory::Inventory;
 use data::model::mail::MailManager;
 use data::model::mail::Message;
@@ -51,7 +43,6 @@ pub(crate) fn on_loaded(
     schedule_all_expiries(world);
 }
 
-/// Keep the `CharInfoTable` equivalent current as characters come and go.
 pub(crate) fn on_character_created(world: &mut World, name: &str, object_id: i32) {
     world
         .char_ids_by_name
@@ -66,17 +57,11 @@ pub(crate) fn on_character_deleted(world: &mut World, name: &str) {
     }
 }
 
-/// Java `CharInfoTable.getIdByName` — works for offline characters, which is
-/// the whole point (mail is addressed by name).
-#[allow(dead_code)] // consumed by the send/read/attachment flows (slices 4-5)
+#[allow(dead_code)]
 pub(crate) fn char_id_by_name(world: &World, name: &str) -> Option<i32> {
     world.char_ids_by_name.get(&name.to_lowercase()).copied()
 }
 
-/// Java `CharInfoTable.getNameById` — the reverse lookup for display. Online
-/// players win (their name is authoritative); otherwise the name as stored,
-/// from [`World::char_names_by_id`]. The scan of the lowercased index is only
-/// the fallback for an id that was registered there without a stored name.
 pub(crate) fn char_name_by_id(world: &World, object_id: i32) -> String {
     if let Some(p) = world.objects.get_component::<Player>(&object_id) {
         return p.name.clone();
@@ -91,14 +76,7 @@ pub(crate) fn char_name_by_id(world: &World, object_id: i32) -> String {
         .map_or_else(String::new, |(name, _)| name.clone())
 }
 
-// ---------------------------------------------------------------------------
-// Persistence helpers — every mutation writes through
-//
-// Consumed by the send/read/delete flows (slice 4) and the attachment flows
-// (slice 5); defined here with the store they belong to.
-// ---------------------------------------------------------------------------
-
-#[allow(dead_code)] // consumed by the send/read/attachment flows (slices 4-5)
+#[allow(dead_code)]
 pub(crate) fn persist_message(world: &World, message_id: i32) {
     let Some(m) = world.mail.get(message_id) else {
         return;
@@ -125,7 +103,7 @@ pub(crate) fn persist_message(world: &World, message_id: i32) {
     });
 }
 
-#[allow(dead_code)] // consumed by the send/read/attachment flows (slices 4-5)
+#[allow(dead_code)]
 pub(crate) fn persist_flags(world: &World, message_id: i32) {
     let Some(m) = world.mail.get(message_id) else {
         return;
@@ -139,7 +117,7 @@ pub(crate) fn persist_flags(world: &World, message_id: i32) {
     });
 }
 
-#[allow(dead_code)] // consumed by the send/read/attachment flows (slices 4-5)
+#[allow(dead_code)]
 pub(crate) fn persist_attachments(world: &World, message_id: i32) {
     let owner_id = world.mail.get(message_id).map_or(0, |m| m.sender_id);
     let items = world
@@ -154,8 +132,7 @@ pub(crate) fn persist_attachments(world: &World, message_id: i32) {
     });
 }
 
-/// Drop a message everywhere — memory, its row, and its attachment rows.
-#[allow(dead_code)] // consumed by the send/read/attachment flows (slices 4-5)
+#[allow(dead_code)]
 pub(crate) fn delete_message(world: &mut World, message_id: i32) {
     world.mail.remove(message_id);
     let _ = world.db.send(db::DbCommand::DeleteMail { message_id });

@@ -1,22 +1,16 @@
-//! The refusal flags: debuff, control and buff block, the passive flag, the
-//! shield angle, and the abnormal slot cap.
-
 use super::super::stealth_tests::register_watcher;
 use super::*;
 
-/// `DEBUFF_BLOCK` refuses incoming debuffs outright while leaving buffs alone.
 #[test]
 fn debuff_block_refuses_incoming_debuffs() {
     let (mut world, _db, _l) = cc2_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
 
-    // Baseline: the stun lands.
     land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(abnormal::is_blocked_from_actions(&world, VICTIM));
     effects::handle_buff_expire(&mut world, VICTIM, STUN_ID);
 
-    // Under debuff block it does not.
     land(&mut world, CASTER, VICTIM, DBLOCK_ID);
     land(&mut world, CASTER, VICTIM, STUN_ID);
     assert!(
@@ -24,7 +18,6 @@ fn debuff_block_refuses_incoming_debuffs() {
         "a debuff-blocked target refuses the stun entirely"
     );
 
-    // A *buff* still lands (1068 is the Might-like buff, not a debuff).
     let buff = skill_by_id(&world, 1068, 1).expect("might");
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &buff);
     assert!(
@@ -33,8 +26,6 @@ fn debuff_block_refuses_incoming_debuffs() {
     );
 }
 
-/// `isDebuffBlocked()` is `isInvul() || isAffected(DEBUFF_BLOCK)`: a GM in
-/// `//invul` shrugs the stun off without any blocking buff.
 #[test]
 fn an_invulnerable_target_is_debuff_blocked() {
     let (mut world, _db, _l) = cc2_world();
@@ -52,7 +43,6 @@ fn an_invulnerable_target_is_debuff_blocked() {
     assert!(!abnormal::is_blocked_from_actions(&world, VICTIM));
 }
 
-/// `BLOCK_CONTROL` refuses item use (Java's `UseItem` gate), silently.
 #[test]
 fn control_block_refuses_item_use() {
     use data::item_data::SLOT_R_HAND;
@@ -74,8 +64,6 @@ fn control_block_refuses_item_use() {
     assert!(drain(&mut out).is_empty(), "Java answers with nothing");
 }
 
-/// `BLOCK_CONTROL` refuses a move click too: `MoveToLocation`'s "Can't move
-/// if character is confused" answers with a bare `ActionFailed` and no walk.
 #[test]
 fn control_block_refuses_a_move_click() {
     let (mut world, _db, _l) = cc2_world();
@@ -106,11 +94,6 @@ const BUFFBLOCK_ID: i32 = 9321;
 
 const PACIFY_ID: i32 = 9322;
 
-/// `BUFF_BLOCK` is the mirror of `DEBUFF_BLOCK`, and the asymmetry matters:
-/// Java's `EffectList.add` refuses on `isBuffBlocked() && !skill.isBad()`, so a
-/// **buff** is stopped and a **debuff** still lands. It also has **no
-/// self-cast exemption**, unlike the debuff-block gate — Dance of Medusa stops
-/// its victim buffing themselves, which is the whole point of it.
 #[test]
 fn buff_block_refuses_buffs_and_lets_debuffs_through() {
     let (mut world, _db, _l) = cc2_world();
@@ -119,8 +102,6 @@ fn buff_block_refuses_buffs_and_lets_debuffs_through() {
         SkillEffect::BuffBlock,
         "BUFF_BLOCK",
     ));
-    // A plain good skill (effectPoint ≥ 0) to be refused, and a bad one to
-    // prove debuffs are unaffected.
     let mut good = cc_skill(9324, SkillEffect::SilentMove, "SILENT_MOVE");
     good.effect_point = 100;
     good.is_debuff = false;
@@ -136,7 +117,6 @@ fn buff_block_refuses_buffs_and_lets_debuffs_through() {
         "a buff cannot land on a buff-blocked target — not even their own"
     );
 
-    // A debuff is explicitly *not* blocked by this flag.
     land(&mut world, CASTER, CASTER, ROOT_ID);
     assert!(
         has_buff(&world, CASTER, ROOT_ID),
@@ -144,11 +124,6 @@ fn buff_block_refuses_buffs_and_lets_debuffs_through() {
     );
 }
 
-/// `PASSIVE` — Java `Monster.isAggressive()` is
-/// `getTemplate().isAggressive() && !isAffected(EffectFlag.PASSIVE)`, so a
-/// pacified mob stops aggroing whatever its template says. Veil (106) and
-/// Requiem (1049) are the learnable sources. The mob's own aggro scan runs
-/// here: a player in its range is let be until the buff drops.
 #[test]
 fn the_passive_flag_pacifies_an_aggressive_monster() {
     const WATCHER: i32 = 45_000;
@@ -162,9 +137,7 @@ fn the_passive_flag_pacifies_an_aggressive_monster() {
     add_test_npc(&mut world, NPC_OID, WATCHER, "Monster", 20, 100, 0, 0);
     ai_intention_test(&mut world, NPC_OID, NpcIntention::Active);
 
-    // On itself: the caster of a debuff would be hated for it.
     land_skill_on_target(&mut world, PACIFY_ID, NPC_OID);
-    // Past the calm of a struck monster, which would hold it back as well.
     world
         .objects
         .get_component_mut::<NpcAi>(&NPC_OID)
@@ -182,10 +155,6 @@ fn the_passive_flag_pacifies_an_aggressive_monster() {
     );
 }
 
-/// `PHYSICAL_SHIELD_ANGLE_ALL` (Aegis) widens Java's `degreeside` from 120° to
-/// 360°, which in practice means the back-attack exemption in `calcShldUse`
-/// simply stops applying — a shield can block a backstab. The real check runs
-/// here, on a shield that always blocks, with the attacker behind its bearer.
 #[test]
 fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
     use data::item_data::{SLOT_L_HAND, kinds::ItemKind, template::ItemStats};
@@ -213,15 +182,14 @@ fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let _behind = ingame_caster(&mut world, VICTIM_CID, VICTIM, -50, 0);
     grant_and_equip(&mut world, CASTER, CID, SHIELD);
-    // Facing +x, away from the attacker.
     world
         .objects
         .get_component_mut::<Position>(&CASTER)
         .unwrap()
         .heading = 0;
 
-    // Two zeros: the block roll, then the perfect-block one, which 0 fails.
-    // Java returns before either when the attacker is outside the arc.
+    // Two zeros: the block roll, then the perfect-block roll, which 0 fails;
+    // outside the arc neither is drawn.
     let attacked = |world: &mut World| {
         world.clear_forced_rolls();
         world.force_rolls([0, 0]);
@@ -242,20 +210,11 @@ fn the_shield_angle_flag_lets_a_shield_block_from_behind() {
     );
 }
 
-/// G34 S4 sub-slice 5 — `EnlargeAbnormalSlot` (Divine Inspiration 1405) raises
-/// the **good-buff** slot cap, and only that pool: Java's `setMaxBuffCount` is
-/// read by `EffectList` for buffs, never for dances.
-///
-/// Modelled as a `Stat` rather than Java's setter on purpose — `apply_buff`
-/// rebuilds `StatModifiers` from the surviving buffs on every change, so the
-/// bonus is *derived* and cannot drift the way an add/subtract pair can when a
-/// buff leaves by some other path. The expiry case is asserted for exactly
-/// that reason.
 #[test]
 fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
     use data::model::stats::{Stat, StatModifierType};
     let (mut world, _db, _l) = cc2_world();
-    world.data.combat_caps.max_buff_count = 2; // small enough to observe
+    world.data.combat_caps.max_buff_count = 2;
     world.data.combat_caps.max_dance_count = 1;
     let mut boost = cc_skill(9361, SkillEffect::Root, "SLOT_BOOST");
     boost.effects = vec![SkillEffect::StatModifier(stat_modifier(
@@ -266,8 +225,6 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
     boost.effect_point = 100;
     boost.is_debuff = false;
     world.data.skill_data.insert_for_test(boost);
-    // Four ordinary buffs, so the cap is what decides how many survive, and
-    // two dances, whose cap is their own.
     for id in 9371..9377 {
         let mut b = cc_skill(id, SkillEffect::Root, &format!("B{id}"));
         b.effect_point = 100;
@@ -296,11 +253,9 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
         }
     };
 
-    // Without the boost the cap holds at 2.
     land_three(&mut world);
     assert_eq!(buff_count(&world), 2, "the base cap of 2 holds");
 
-    // With it, four fit (2 base + 2 granted) — the boost itself occupies one.
     land(&mut world, CASTER, CASTER, 9361);
     land_three(&mut world);
     assert_eq!(
@@ -317,17 +272,12 @@ fn enlarge_abnormal_slot_raises_the_buff_cap_and_gives_it_back() {
     );
     assert_eq!(buff_count(&world), 4, "and it takes no buff's slot");
 
-    // The slots go with the boost: the next buff finds the cap at 2.
     effects::handle_buff_expire(&mut world, CASTER, 9361);
     land(&mut world, CASTER, CASTER, 9374);
     assert_eq!(buff_count(&world), 2, "given back");
     assert!(has_buff(&world, CASTER, 9374));
 }
 
-/// `DispelBySlotMyself` (Flames of Invincibility 1427) strips the bearer's own
-/// buffs of the listed abnormal types — but **spares an `irreplaceableBuff`**,
-/// which `DispelBySlot` does not. Both halves asserted, since a version that
-/// dispelled everything would look correct against ordinary buffs.
 #[test]
 fn dispel_by_slot_myself_spares_irreplacable_buffs() {
     let (mut world, _db, _l) = cc2_world();
@@ -336,8 +286,6 @@ fn dispel_by_slot_myself_spares_irreplacable_buffs() {
     stance.is_debuff = false;
     world.data.skill_data.insert_for_test(stance);
 
-    // Same abnormal type, but flagged to survive death — Java's
-    // `isIrreplacableBuff()`, which the port folds into `stay_after_death`.
     let mut protected = cc_skill(9382, SkillEffect::Root, "MAGICAL_STANCE");
     protected.effect_point = 100;
     protected.is_debuff = false;
@@ -368,9 +316,6 @@ fn dispel_by_slot_myself_spares_irreplacable_buffs() {
     );
 }
 
-/// `AbnormalShield` (Soul Protection 1925): `times` debuffs are resisted
-/// outright, one block spent per debuff (`calcEffectSuccess`), and the next
-/// lands. The blocks leave with the buff.
 #[test]
 fn an_abnormal_shield_spends_one_block_per_debuff() {
     use data::model::components::combat::AbnormalShieldBlocks;
@@ -403,9 +348,6 @@ fn an_abnormal_shield_spends_one_block_per_debuff() {
     assert!(!world.objects.has_component::<AbnormalShieldBlocks>(&VICTIM));
 }
 
-/// `Skill.getBuffType()`'s ladder: triggered skills and debuffs fill pools of
-/// their own (`MaxTriggeredBuffAmount`, a fixed 24), and a healing potion
-/// (`HP_RECOVER`) takes no slot at all.
 #[test]
 fn trigger_and_debuff_pools_are_capped_and_a_healing_potion_is_not() {
     let (mut world, _db, _l) = cc2_world();
@@ -418,7 +360,6 @@ fn trigger_and_debuff_pools_are_capped_and_a_healing_potion_is_not() {
         b.is_triggered_skill = true;
         world.data.skill_data.insert_for_test(b);
     }
-    // Two ordinary buffs fill the buff pool of 2; the potion is a third.
     for (id, abnormal) in [(9394, "B9394"), (9395, "B9395"), (9396, "HP_RECOVER")] {
         let mut b = cc_skill(id, SkillEffect::Root, abnormal);
         b.effect_point = 100;
@@ -446,7 +387,6 @@ fn trigger_and_debuff_pools_are_capped_and_a_healing_potion_is_not() {
     );
     assert_eq!(held(&world, 9391..9394), 2, "nor does it touch the procs");
 
-    // 25 debuffs: the 25th pushes the oldest out.
     let _v = ingame_caster(&mut world, VICTIM_CID, VICTIM, 50, 0);
     for id in 9500..9525 {
         world

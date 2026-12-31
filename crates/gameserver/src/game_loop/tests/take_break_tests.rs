@@ -1,11 +1,7 @@
-//! `WarnUserTakeBreakTask`: the hourly "You have played for $s1 hr." notice.
-
 use super::*;
 
 const PLAYER: i32 = 9811;
 
-/// The hours parameter of the take-break `SystemMessage` among `out`, if one
-/// was sent (one `TYPE_LONG_NUMBER` parameter).
 fn take_break_hours(out: &[Vec<u8>]) -> Option<i64> {
     out.iter()
         .find(|p| {
@@ -18,8 +14,6 @@ fn take_break_hours(out: &[Vec<u8>]) -> Option<i64> {
         })
 }
 
-/// The first notice an hour after entering, then one each hour, counting the
-/// hours online.
 #[test]
 fn the_take_break_notice_comes_every_hour_online() {
     const HOUR: u64 = 36_000;
@@ -40,8 +34,6 @@ fn the_take_break_notice_comes_every_hour_online() {
     assert_eq!(take_break_hours(&drain(&mut rx)), Some(2));
 }
 
-/// A firing left over from an earlier session on the same object id is
-/// stale (Java cancels the task on logout).
 #[test]
 fn a_previous_sessions_take_break_task_is_stale() {
     let (mut world, ..) = test_world();

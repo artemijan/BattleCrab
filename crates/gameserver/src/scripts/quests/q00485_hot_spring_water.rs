@@ -1,27 +1,12 @@
-//! Hot Spring Water (485) — port of
-//! `dist/game/data/scripts/quests/Q00485_HotSpringWater/`, a daily quest for
-//! levels 70–74: forty Hot Springs Water Samples from the Hot Springs
-//! monsters for Walderal. F176: the start button checks nothing; the port
-//! checks the level band.
-
 use crate::scripts::quests::adventurer_daily_hunt::{ADVENTURER, AdventurerDailyHunt};
 
 pub const QUEST_NAME: &str = "Q00485_HotSpringWater";
 
 const WALDERAL: i32 = 30844;
 const MONSTERS: [i32; 10] = [
-    21314, // Hot Springs Bandersnatchling
-    21315, // Hot Springs Buffalo
-    21316, // Hot Springs Flava
-    21317, // Hot Springs Atroxspawn
-    21318, // Hot Springs Antelope
-    21319, // Hot Springs Nepenthes
-    21320, // Hot Springs Yeti
-    21321, // Hot Springs Atrox
-    21322, // Hot Springs Bandersnatch
-    21323, // Hot Springs Grendel
+    21314, 21315, 21316, 21317, 21318, 21319, 21320, 21321, 21322, 21323,
 ];
-const WATER: i32 = 19497; // Hot Springs Water Sample
+const WATER: i32 = 19497;
 
 pub(in crate::scripts) const QUEST: AdventurerDailyHunt = AdventurerDailyHunt {
     id: 485,

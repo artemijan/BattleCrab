@@ -1,5 +1,3 @@
-//! Buff commands: give, list, view, cancel, remove reuse and stop.
-
 use crate::game_loop::admin::guard::{Guard, OrReject};
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::player_name_or_empty;
@@ -17,10 +15,6 @@ use super::{first_bad, java_parse_error};
 use crate::game_loop::admin::send_message;
 use crate::game_loop::combat::target;
 
-/// `AdminBuffs`'s `//buff <skillId> [level]` — Java `skill.applyEffects(gm,
-/// target)` (instant and continuous effects) on the GM's **creature target**
-/// (`THAT_IS_AN_INCORRECT_TARGET` without one). The level defaults to the
-/// skill's highest; "Admin buffing NAME (id,level)".
 pub(in crate::game_loop::admin) fn admin_buff(
     world: &mut World,
     client_id: u32,
@@ -89,14 +83,11 @@ pub(in crate::game_loop::admin) fn admin_buff(
     crate::game_loop::skills::effects::apply_skill_effects(world, object_id, target, &skill);
 }
 
-/// Java `AdminBuffs.PAGE_LIMIT`.
 const BUFF_PAGE_SIZE: usize = 7;
 
-/// `PageBuilder`'s window over `total` entries: the clamped current page,
-/// the page count, and the first entry index.
 fn buff_page(page: i32, total: usize) -> (i32, i32, usize) {
     let pages = total.div_ceil(BUFF_PAGE_SIZE).to_i32();
-    // Java's clamp tests `>`, not `>=` (see `flags::show_ave_menu`).
+    // A page equal to the count runs off the end.
     let current = if page > pages { pages - 1 } else { page.max(0) };
     let start = (BUFF_PAGE_SIZE.to_i32() * current).to_usize();
     (current, pages, start)
@@ -113,9 +104,6 @@ fn pager_html(bypass: &str, current: i32, pages: i32) -> String {
     }
 }
 
-/// Java `AdminBuffs.showBuffs`: the target's buffs (or passives) **grouped
-/// by skill**, seven to a page, each linking to `//viewskilleffects` and
-/// carrying an `X` cancel button, in `getbuff_skills.htm`.
 pub(in crate::game_loop::admin) fn show_buffs(
     world: &mut World,
     client_id: u32,
@@ -123,8 +111,6 @@ pub(in crate::game_loop::admin) fn show_buffs(
     args: &[&str],
     passive: bool,
 ) {
-    // `//getbuffs <playername> [page]` wins over the target; otherwise any
-    // Creature target (the shift-click NPC window's `Buffs` button).
     let target = match args.first() {
         Some(name) => {
             if let Some(oid) = crate::game_loop::admin::lookup::find_online_player(world, name) {
@@ -158,13 +144,11 @@ pub(in crate::game_loop::admin) fn show_buffs(
     show_buffs_of(world, client_id, target, page, passive);
 }
 
-/// The body of Java `showBuffs` for a resolved creature.
 fn show_buffs_of(world: &mut World, client_id: u32, target: i32, page: i32, passive: bool) {
     let name = helpers::player_or_npc_name(world, target).unwrap_or_default();
     let now = world.tick;
 
-    // `Map<Skill, Integer>`: one entry per skill (id and level), holding the
-    // longest remaining time among its entries (F19).
+    // One entry per skill (id and level), holding the longest remaining time.
     let mut skills: Vec<(i32, i32, u64)> = Vec::new();
     if let Some(buffs) = world.objects.get_component::<Buffs>(&target) {
         for b in buffs.0.iter().filter(|x| x.passive == passive) {
@@ -251,9 +235,6 @@ fn show_buffs_of(world: &mut World, client_id: u32, target: i32, page: i32, pass
     );
 }
 
-/// `AdminBuffs`'s `//viewskilleffects[_ps] <objectId> <skillId> <skillLevel>
-/// [page]`: one row per effect of that skill's entries on the target, in
-/// `getbuff_effects.htm`.
 pub(in crate::game_loop::admin) fn admin_viewskilleffects(
     world: &mut World,
     client_id: u32,
@@ -298,7 +279,6 @@ pub(in crate::game_loop::admin) fn admin_viewskilleffects(
     let sname = skill.map_or_default(|s| s.name.clone());
     let effect_names: Vec<String> = skill.map_or_default(|s| s.effect_names.clone());
     let op = skill.map(|s| s.operate_type);
-    // The matching entries (Java `BuffInfo`s); each lists every effect.
     let entries: Vec<u64> = world
         .objects
         .get_component::<Buffs>(&target)
@@ -369,8 +349,6 @@ pub(in crate::game_loop::admin) fn admin_viewskilleffects(
     );
 }
 
-/// `AdminBuffs`'s `//areacancel <radius>` — clear every timed buff from all
-/// players within `radius` (Java `Creature::stopAllEffects`).
 pub(in crate::game_loop::admin) fn admin_areacancel(
     world: &mut World,
     client_id: u32,
@@ -393,16 +371,12 @@ pub(in crate::game_loop::admin) fn admin_areacancel(
     );
 }
 
-/// `AdminBuffs`'s `//removereuse [name]` — clear all skill reuse timers for the
-/// targeted or named player and resend `SkillCoolTime`.
 pub(in crate::game_loop::admin) fn admin_removereuse(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     args: &[&str],
 ) -> Guard<()> {
-    // The two lookups refuse differently: a named player who is offline gets
-    // free text, an unresolved selection gets THAT_IS_AN_INCORRECT_TARGET.
     let target = match args.first() {
         Some(name) => crate::game_loop::admin::lookup::find_online_player(world, name)
             .or_msg(format!("The player {name} is not online."))?,
@@ -434,11 +408,6 @@ pub(in crate::game_loop::admin) fn admin_removereuse(
     Ok(())
 }
 
-/// `AdminBuffs`'s `//stopbuff <objectId> <skillId>` (the `X` buttons of the
-/// buff windows) — stop that skill's effects on the creature with that object
-/// id ("Removed skill ID: N effects from NAME (oid)." when it had them), then
-/// reopen its buff window. A bad or missing number is Java's "Failed removing
-/// effect: …" and the usage line; an unknown object id does nothing.
 pub(in crate::game_loop::admin) fn admin_stopbuff(
     world: &mut World,
     client_id: u32,
@@ -473,8 +442,6 @@ pub(in crate::game_loop::admin) fn admin_stopbuff(
     show_buffs_of(world, client_id, target, 0, false);
 }
 
-/// The `<objectId>` of `//command`. Without a valid one the GM reads that
-/// `doing` failed, Java's reason and the usage line.
 fn object_id_arg(
     world: &World,
     client_id: u32,
@@ -491,9 +458,6 @@ fn object_id_arg(
     target
 }
 
-/// `AdminBuffs`'s `//stopallbuffs <objectId>` (confirmDlg) — `stopAllEffects`
-/// on that creature (passive pumps are kept), "Removed all effects from NAME
-/// (oid)", then its buff window.
 pub(in crate::game_loop::admin) fn admin_stopallbuffs(
     world: &mut World,
     client_id: u32,
@@ -520,8 +484,6 @@ pub(in crate::game_loop::admin) fn admin_stopallbuffs(
     show_buffs_of(world, client_id, target, 0, false);
 }
 
-/// `AdminBuffs`'s `//viewblockedeffects <objectId>` — the abnormal types the
-/// creature's live `BlockAbnormalSlot` effects block, as Java's built page.
 pub(in crate::game_loop::admin) fn admin_viewblockedeffects(
     world: &mut World,
     client_id: u32,
@@ -544,7 +506,6 @@ pub(in crate::game_loop::admin) fn admin_viewblockedeffects(
         );
         return;
     };
-    // Java's `Set<AbnormalType>` has no order; sorted here.
     let mut blocked: Vec<String> = world
         .objects
         .get_component::<Buffs>(&target)

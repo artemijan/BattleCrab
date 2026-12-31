@@ -1,32 +1,20 @@
-//! `ClanTrader` — port of `ai/others/ClanTrader`. Mulia and Ilia turn a
-//! clan's Blood Alliance, Blood Oaths and Knight's Epaulettes into clan
-//! reputation, for the leader or a member with the `MEMBER_FAME` right.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::clan::CL_MEMBER_FAME;
 use network::server_packets::sm_ids;
 
-const CLAN_TRADERS: [i32; 2] = [
-    32024, // Mulia
-    32025, // Ilia
-];
+const CLAN_TRADERS: [i32; 2] = [32024, 32025];
 
 const BLOOD_ALLIANCE: (i32, i64) = (9911, 1);
 const BLOOD_OATH: (i32, i64) = (9910, 10);
 const KNIGHTS_EPAULETTE: (i32, i64) = (9912, 100);
 
-/// `giveReputation`: the items for `points` of reputation, or the
-/// not-enough page.
 fn give_reputation(
     ctx: &mut QuestCtx,
     points: i32,
     (item_id, count): (i32, i64),
 ) -> Option<String> {
     let clan = ctx.player_clan_id();
-    // `player.getClan()` is null for a clanless player: Java throws.
     ctx.world.clans.get(&clan)?;
-    // J, fixed: Java trades for any member who sends the bypass; only the
-    // leader and a `MEMBER_FAME` holder are shown the trade (`onFirstTalk`).
     if !may_trade(ctx) {
         return Some(format!("{}-06.html", ctx.npc_id));
     }
@@ -42,7 +30,6 @@ fn give_reputation(
     Some(format!("{}-04.html", ctx.npc_id))
 }
 
-/// `isClanLeader() || hasAccess(MEMBER_FAME)`.
 fn may_trade(ctx: &QuestCtx) -> bool {
     ctx.is_clan_leader() || ctx.has_clan_privilege(CL_MEMBER_FAME)
 }

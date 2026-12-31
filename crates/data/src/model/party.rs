@@ -1,18 +1,9 @@
-//! Port of `model/Party` (the state; the packet flows live in
-//! `game_loop/party.rs`) and the pure party XP-split math from
-//! `Party.distributeXpAndSp`. Duels are out of scope — see `PLAN_G10_SOCIAL.md`.
-
 use commons::number::ToNumber;
 use rustc_hash::FxHashSet;
 use std::collections::BTreeMap;
 
 use enum_ordinalize::Ordinalize;
 
-/// Java `PartyDistributionType` (client id + the sysstring-e.dat name id the
-/// loot-change SMs display).
-///
-/// The client id is the Java ordinal, so `Ordinalize` derives both directions
-/// from the declaration (see `enums::Race`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ordinalize)]
 #[repr(i32)]
 #[ordinalize(ordinal(pub const fn id, doc = "Java `getId()` — the client id, which is the ordinal."))]
@@ -26,7 +17,6 @@ pub enum LootRule {
 }
 
 impl LootRule {
-    /// `getSysStringId` — for `REQUESTING_APPROVAL…`/`PARTY_LOOT_WAS_CHANGED…`.
     #[must_use]
     pub fn sys_string_id(self) -> i32 {
         match self {
@@ -38,9 +28,6 @@ impl LootRule {
         }
     }
 
-    /// Random/by-turn looter selection; the `*_INCLUDING_SPOIL` variants share
-    /// the same selection for normal drops and additionally spread spoil loot
-    /// (see `includes_spoil`).
     #[must_use]
     pub fn is_random(self) -> bool {
         matches!(self, Self::Random | Self::RandomIncludingSpoil)
@@ -50,10 +37,6 @@ impl LootRule {
         matches!(self, Self::ByTurn | Self::ByTurnIncludingSpoil)
     }
 
-    /// Whether Sweeper (spoil) loot is distributed among the party rather than
-    /// kept by the sweeper. Java `getActualLooter(spoil=true)` only assigns a
-    /// party looter for the `*_INCLUDING_SPOIL` types; every other rule leaves
-    /// spoil loot with the caster.
     #[must_use]
     pub fn includes_spoil(self) -> bool {
         matches!(
@@ -63,37 +46,27 @@ impl LootRule {
     }
 }
 
-/// A leader's pending loot-rule change (`Party._changeRequestDistributionType`
-/// + `_changeDistributionTypeAnswers`): every other member must agree within
-///   15 s.
+/// Every other member must agree to the new loot rule within 15 s.
 #[derive(Debug, Clone)]
 pub struct LootChangeRequest {
     pub rule: LootRule,
     pub answers: FxHashSet<i32>,
 }
 
-/// One party. Keyed by `World.parties` id; members are player object ids,
-/// **leader first** (Java's `_members.get(0)`).
+/// Members are player object ids, leader first.
 #[derive(Debug, Clone)]
 pub struct Party {
     pub members: Vec<i32>,
     pub distribution: LootRule,
-    /// An `AskJoinParty` is outstanding (`_pendingInvitation`); expires
-    /// with the invite itself (`PartyInviteTimeout`) when left unanswered.
     pub pending_invitation: bool,
     pub pending_invite_expiry_tick: u64,
-    /// `_itemLastLoot` — the by-turn loot cursor.
     pub item_last_loot: usize,
     pub loot_change: Option<LootChangeRequest>,
-    /// Generation counter for this party's scheduled tasks (position
-    /// broadcast, loot-change timeout): a task with a stale seq no-ops, and
-    /// bumping it on disband kills every outstanding task.
+    /// A scheduled task with a stale seq does nothing; bumping it on disband
+    /// kills every outstanding task.
     pub seq: u64,
-    /// `_tacticalSigns` — sign id (1..=4) → the creature wearing it. Java
-    /// allocates the map lazily and treats "absent" and "empty" alike, so a
-    /// plain map matches it; `BTreeMap` only fixes the iteration order its
-    /// `ConcurrentHashMap` leaves open, which is what makes
-    /// `game_loop::party::apply_tactical_signs` reproducible.
+    /// Sign id (1..=4) to the creature wearing it; a `BTreeMap` keeps the apply
+    /// order reproducible.
     pub tactical_signs: BTreeMap<i32, i32>,
 }
 
@@ -128,11 +101,9 @@ impl Party {
     }
 }
 
-/// `Party.BONUS_EXP_SP` — the party-size XP/SP bonus ladder (index =
-/// member count − 1, capped).
+/// Party-size XP/SP bonus, indexed by member count - 1, capped.
 pub const BONUS_EXP_SP: [f64; 9] = [1.0, 1.3, 1.35, 1.4, 1.55, 1.6, 1.7, 1.8, 2.0];
 
-/// `getBaseExpSpBonus(membersCount)`.
 #[must_use]
 pub fn base_exp_sp_bonus(members_count: usize) -> f64 {
     if members_count < 2 {
@@ -141,8 +112,6 @@ pub fn base_exp_sp_bonus(members_count: usize) -> f64 {
     BONUS_EXP_SP[(members_count - 1).min(BONUS_EXP_SP.len() - 1)]
 }
 
-/// `getExpBonus`/`getSpBonus` (no instances): base bonus × the party rate for
-/// parties of 2+, plain base bonus solo.
 #[must_use]
 pub fn exp_sp_bonus(members_count: usize, party_rate: f64) -> f64 {
     if members_count < 2 {
@@ -152,10 +121,8 @@ pub fn exp_sp_bonus(members_count: usize, party_rate: f64) -> f64 {
     }
 }
 
-/// `calculateExpSpPartyCutoff`'s "highfive" gap table: percentage of the
-/// reward a member keeps, by their level gap to the top rewarded level.
-/// `gaps` are inclusive `(from, to)` ranges paired with `percents`; a gap
-/// outside every range keeps **nothing** (Java only rewards inside a range).
+/// `gaps` are inclusive `(from, to)` level gaps paired with `percents`; a gap
+/// outside every range keeps nothing.
 #[must_use]
 pub fn highfive_cutoff_percent(
     level_diff: i32,
@@ -168,9 +135,7 @@ pub fn highfive_cutoff_percent(
         .map(|(_, &p)| p)
 }
 
-/// `getValidMembers` — which rewarded members share the split, per
-/// `PartyXpCutoffMethod`. Takes `(object_id, level)` pairs; returns the
-/// valid subset's object ids.
+/// Takes `(object_id, level)` pairs and returns the ids that share the split.
 #[must_use]
 pub fn valid_members(
     members: &[(i32, i32)],
@@ -213,8 +178,6 @@ pub fn valid_members(
                 .map(|&(id, _)| id)
                 .collect()
         }
-        // "highfive" and "none" keep everyone (the highfive gap table is
-        // applied per member afterwards).
         _ => members.iter().map(|&(id, _)| id).collect(),
     }
 }

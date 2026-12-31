@@ -1,9 +1,3 @@
-//! Nottingale (32627), `ai/areas/KeucereusAllianceBase/Nottingale`: the
-//! airship guide. The airship pages (02–04) are for a clan that can summon
-//! its ship now, or for whoever has finished Q10273 (Good Day to Fly);
-//! anyone else is pointed at Lekon's corner. Pages 05–10 mark a place on the
-//! radar.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::clan_airships;
 use network::server_packets;
@@ -11,7 +5,6 @@ use network::server_packets;
 const NOTTINGALE: i32 = 32627;
 const GOOD_DAY_TO_FLY: &str = "Q10273_GoodDayToFly";
 
-/// `RADARS`: page number → `RadarControl(0, type, x, y, z)`.
 fn radar(page: i32) -> Option<(i32, (i32, i32, i32))> {
     Some(match page {
         2 => (2, (-184_545, 243_120, 1581)),

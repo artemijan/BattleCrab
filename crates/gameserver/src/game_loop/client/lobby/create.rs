@@ -1,6 +1,3 @@
-//! Character creation: the name check, `CharacterCreate` and the template's
-//! starting items and shortcuts.
-
 use crate::game_loop::helpers::send_to_client;
 use commons::number::ToNumber;
 
@@ -12,8 +9,6 @@ use network::client_packets as cp;
 use network::client_packets::session::CharacterCreate;
 use network::server_packets;
 
-/// Port of `RequestCharacterNameCreatable.runImpl`: validate the name, then ask
-/// the DB whether it already exists; the reply is `ExIsCharNameCreatable`.
 pub(crate) fn handle_request_character_name_creatable(
     world: &mut World,
     client_id: u32,
@@ -28,8 +23,6 @@ pub(crate) fn handle_request_character_name_creatable(
     let Some(name) = cp::session::read_name_creatable(ex_body) else {
         return;
     };
-    // INVALID_NAME=4 (Java `isAlphaNumeric` + template) is decided here; the
-    // name-exists / length checks need the DB.
     if !is_valid_char_name(world, &name) {
         send_to_client(
             world,
@@ -38,9 +31,6 @@ pub(crate) fn handle_request_character_name_creatable(
         );
         return;
     }
-    // `FakePlayerData.getProperName(_name) != null` → NAME_ALREADY_EXISTS=2.
-    // Java tests it after the DB's name-exists check, which answers the same
-    // 2, and before the length check, so it can be decided here.
     if world.data.npc_data.fake_player_proper_name(&name).is_some() {
         send_to_client(
             world,
@@ -54,19 +44,12 @@ pub(crate) fn handle_request_character_name_creatable(
         .send(db::DbCommand::CheckNameCreatable { client_id, name });
 }
 
-/// Java's `StringUtil.isAlphaNumeric(name) && isValidName(name)`, shared by
-/// `CharacterCreate` and `RequestCharacterNameCreatable`: letters and decimal
-/// digits only, and the whole name matches `CnameTemplate` (a broken pattern
-/// falls back to `.*`, as `ServerConfig` does).
 fn is_valid_char_name(world: &World, name: &str) -> bool {
     commons::util::is_alpha_numeric_matching(name, &world.cfg.server.char_name_template)
 }
 
-/// Port of `NewCharacter.runImpl`: offer the creatable templates that exist.
-///
-/// Deliberate difference: Java lists every race whatever
-/// `Custom/AllowedPlayerRaces.ini` says. Here a race that is off is left out,
-/// and our client shows only the races and classes of this list.
+/// A race that is turned off is left out of the list; our client shows only the
+/// races and classes listed here.
 pub(crate) fn handle_new_character(world: &mut World, client_id: u32) {
     if !matches!(
         world.clients.get(&client_id),
@@ -92,8 +75,6 @@ pub(crate) fn handle_new_character(world: &mut World, client_id: u32) {
     );
 }
 
-/// Port of `CharacterCreate.runImpl`: cheap validation on the game thread, then
-/// hand the insert (name-uniqueness + count) to the DB thread.
 pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &[u8]) {
     use network::server_packets::char_create_fail as fail;
 
@@ -106,11 +87,8 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let Some(pkt) = CharacterCreate::read(body) else {
         return;
     };
-    // Fail reasons: 16-chars=3, incorrect-name=4, creation-failed=0.
-    // Java's `_name.length()` counts UTF-16 units.
-    // `ForbiddenNames`: Java rejects a name *containing* any listed substring,
-    // case-insensitively — the shipped list is announcement lookalikes, so the
-    // rule is about what the name reads as in chat, not what it equals.
+    // `ForbiddenNames` rejects a name that contains a listed substring,
+    // ignoring case: the rule is about what the name reads as in chat.
     let lowered = pkt.name.to_ascii_lowercase();
     let forbidden = world
         .cfg
@@ -118,8 +96,6 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         .forbidden_names
         .iter()
         .any(|bad| lowered.contains(bad.as_str()));
-    // `FakePlayerData.getProperName(_name) != null` — a fake player's name,
-    // any case, is INCORRECT_NAME. Bites only with `EnableFakePlayers` on.
     let fake = world
         .data
         .npc_data
@@ -148,10 +124,9 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         Some(ClientSession::InLobby(s)) => s.account().to_string(),
         _ => return,
     };
-    // Every check from here to the template runs, in Java, inside the
-    // `CharInfoTable` lock *after* the account count and the name: a refusal
-    // goes to the DB thread, which answers TOO_MANY / NAME_EXISTS first and
-    // CREATION_FAILED otherwise.
+    // The checks from here to the template come after the account count and the
+    // name: a refusal goes to the DB thread, which answers too-many or
+    // name-exists first and creation-failed otherwise.
     let refuse = |world: &World, account: String, name: String| {
         let _ = world.db.send(db::DbCommand::RefuseCharacterCreate {
             client_id,
@@ -162,9 +137,6 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     if !(0..=6).contains(&pkt.race) {
         return refuse(world, account, pkt.name);
     }
-    // Only base (creatable) classes; template must exist. F253: Java asks for
-    // the premium account of `BalthusKnightsEnabled = 1` on the selection
-    // screen alone.
     let balthus = world
         .data
         .categories
@@ -180,13 +152,8 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let Some(race) = race else {
         return refuse(world, account, pkt.name);
     };
-    // `Custom/AllowedPlayerRaces.ini` — Java's per-race `switch` in
-    // `CharacterCreate`, each arm sending `REASON_CREATION_FAILED`. It
-    // switches on the race the client sent, and its Ertheia arm also refuses
-    // a male character. The dist turns Kamael and Ertheia off.
-    //
-    // J, fixed: the race of the class is asked too. The character gets that one,
-    // so a client that names another race would create a closed one.
+    // The class's race is checked too: the character gets that one, so a client
+    // naming another race would create a closed one.
     let ertheia = data::enums::Race::Ertheia.ordinal();
     let races = [pkt.race, race.ordinal()];
     if races.iter().any(|&r| !world.cfg.allowed_races.allows(r))
@@ -197,11 +164,6 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let Some(template) = world.data.player_templates.get(pkt.class_id) else {
         return refuse(world, account, pkt.name);
     };
-    // `initNewChar`: with `StartingLocation.ini`'s `CustomStartingLocation`
-    // every new character starts at its point; else with
-    // `EnableFactionSystem` at `StartingLocation`; otherwise
-    // `PlayerTemplate.getCreationPoint`, one of the template's points at
-    // random (five per starting class). Both customs are off on the dist.
     let spawn = if world.cfg.custom_misc.custom_starting_location_enabled {
         world.cfg.custom_misc.custom_starting_location
     } else if world.cfg.custom_misc.faction_system_enabled {
@@ -218,9 +180,6 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     } else {
         1
     };
-    // Created character starts at full HP/MP (Java: setCurrentHp(getMaxHp())).
-    // No equipped gear yet (initial items are added below, then equipped at
-    // enter-world where `from_char` recomputes max with the paperdoll).
     let no_mods = data::model::components::stats::StatModifiers::default();
     let stats = data::model::components::stats::BaseStats::from_template(template);
     let max_hp =
@@ -229,7 +188,6 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
     let max_mana =
         data::model::max_vitals::calc_max_mp(&world.data, template, &stats, level, None, &no_mods)
             .to_i32();
-    // Initial skills for the class (Java: getAvailableSkills at its level).
     let skills = world.data.skill_trees.initial_skills(pkt.class_id);
     let items = resolve_initial_items(world, pkt.class_id);
     let (shortcuts, macros) = resolve_initial_shortcuts(world, pkt.class_id, &skills);
@@ -253,8 +211,6 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         items,
         shortcuts,
         macros,
-        // `CharacterCreate`: only seeded when the system is on, and capped at
-        // the pool maximum. 0 on this dist — a fresh character starts drained.
         vitality_points: if world.cfg.character.enable_vitality {
             world
                 .cfg
@@ -264,13 +220,11 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         } else {
             0
         },
-        // The scripts' `ON_PLAYER_CREATE` listeners.
         variables: world
             .script_hooks
             .player_create_listeners
             .iter()
             .flat_map(|listener| listener(race.ordinal()))
-            // `initNewChar`: `if (SHOW_INTRO_VIDEO) vars.set(INTRO_VIDEO, true)`.
             .chain(
                 world
                     .cfg
@@ -285,11 +239,6 @@ pub(crate) fn handle_character_create(world: &mut World, client_id: u32, body: &
         .send(db::DbCommand::CreateCharacter { client_id, data });
 }
 
-/// Port of `CharacterCreate.initNewChar`'s equipment loop: replay
-/// `initialEquipment.xml` for `class_id` through a scratch `Inventory` (adding
-/// starting adena too), so slot-conflict resolution matches
-/// `Inventory::equip_item` by construction, then read the final state back out
-/// as DB-ready rows.
 pub(crate) fn resolve_initial_items(world: &World, class_id: i32) -> Vec<db::NewItem> {
     use data::item_data;
     use data::model::inventory::Inventory;
@@ -327,13 +276,6 @@ pub(crate) fn resolve_initial_items(world: &World, class_id: i32) -> Vec<db::New
         .collect()
 }
 
-/// Port of `InitialShortcutData.registerAllShortcuts`' filtering half —
-/// global + class `initialShortcuts.xml` entries, minus SKILL slots the new
-/// character won't know and MACRO slots without an (enabled) preset; the
-/// referenced presets ride along for `character_macroses`. ITEM entries keep
-/// their item id — the DB thread resolves the created item's object id (and
-/// drops entries whose item the class didn't receive), see
-/// `db::create_character`.
 pub(crate) fn resolve_initial_shortcuts(
     world: &World,
     class_id: i32,

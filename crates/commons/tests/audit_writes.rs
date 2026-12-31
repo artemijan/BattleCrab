@@ -1,8 +1,4 @@
-//! End-to-end check on the audit sink: records in, NDJSON on disk out.
-//!
-//! **One `init` per process.** The sink lives in a `OnceLock`, and the repo
-//! runs tests under `cargo nextest`, which is process-per-test — so this file
-//! deliberately contains exactly one test.
+//! One test only: the sink is once per process.
 
 mod common;
 
@@ -12,9 +8,8 @@ use serde_json::Value;
 
 #[test]
 fn writes_ndjson_per_category() {
-    // Run from inside the temp dir with a relative audit directory — the same
-    // shape the servers use (`dist/game/log/audit`), and the only condition
-    // under which a bad symlink target shows up.
+    // A relative audit directory, as the servers use: the only condition under
+    // which a bad symlink target shows up.
     let scratch = ScratchCwd::enter("audit");
 
     let config = AuditConfig {
@@ -37,8 +32,6 @@ fn writes_ndjson_per_category() {
 
     let audit_dir = std::path::PathBuf::from("log/audit");
 
-    // Each category gets its own file — a chat record must not land in the GM
-    // file, which is the whole point of separate categories.
     let chat = wait_for_contents(&find_file(&audit_dir, "chat", "ndjson"), "\n");
     assert!(chat.contains("Tester"), "chat record missing: {chat}");
     assert!(
@@ -49,13 +42,10 @@ fn writes_ndjson_per_category() {
     let gm = wait_for_contents(&find_file(&audit_dir, "gmaudit", "ndjson"), "\n");
     assert!(gm.contains("//help"), "gm record missing: {gm}");
 
-    // NDJSON: one complete JSON object per line, with the timestamp the sink
-    // adds so no call site has to remember one.
     let first = chat.lines().next().expect("at least one line");
     let parsed: Value =
         serde_json::from_str(first).unwrap_or_else(|e| panic!("not valid JSON ({e}): {first}"));
     assert_eq!(parsed["char_name"], "Tester");
-    // Escaped in the file, the same text to whoever parses it.
     assert!(!first.contains(['\u{85}', '\u{2028}']), "{first}");
     assert_eq!(parsed["text"], "hello\u{85}\u{2028}");
     assert!(

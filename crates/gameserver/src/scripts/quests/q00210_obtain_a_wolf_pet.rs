@@ -1,13 +1,3 @@
-//! Obtain a Wolf Pet (210) — port of
-//! `dist/game/data/scripts/quests/Q00210_ObtainAWolfPet/`. A pure dialog
-//! chain: Lundy (30827, Gludin) sends you round three NPCs — Bella (30256)
-//! → Bynn (30335) → Sydnia (30321) — and back to Lundy, who hands over the
-//! **Wolf Collar** (2375), the summon item for the starter wolf pet (G29).
-//!
-//! One-time (`exitQuest(false)`), minimum level 15. The named
-//! `Quest Q00210_ObtainAWolfPet` bypass drives every button, so the html
-//! filenames are load-bearing.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::MinLevel,
@@ -23,10 +13,8 @@ const SYDNIA: i32 = 30321;
 const WOLF_COLLAR: i32 = 2375;
 const MIN_LEVEL: i32 = 15;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "no_level.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (LUNDY, Created, "30827-01.htm"),
     (LUNDY, Between(1, 2), "30827-07.html"),
@@ -56,7 +44,6 @@ impl QuestScript for Q00210ObtainAWolfPet {
         &[LUNDY, BELLA, BYNN, SYDNIA]
     }
 
-    /// `addCondMinLevel(15, "no_level.htm")`.
     fn start_rules(&self) -> &[StartRule] {
         START
     }
@@ -70,7 +57,6 @@ impl QuestScript for Q00210ObtainAWolfPet {
             return None;
         }
         match event {
-            // `30827-04.htm` is listed in Java but no file by that name ships.
             "30827-02.htm" | "30827-04.htm" | "30256-02.html" => {}
             "30827-03.htm" => {
                 ctx.accept_quest()?;

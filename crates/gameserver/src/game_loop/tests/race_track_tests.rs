@@ -1,5 +1,3 @@
-//! The Monster Race: whose lane wins, what the track hears, the tickets.
-
 use super::monster_race_tests::race_world_db;
 use super::*;
 use crate::game_loop::activities::monster_race;
@@ -8,9 +6,8 @@ use commons::number::ToNumber;
 use data::model::monster_race::{HistoryInfo, RaceState};
 use network::server_packets::{opcodes, sm_ids};
 
-/// The Monster Race reads a monster's lane as its index plus one, as Java's
-/// every reader does: the dialog names `getMonsters()[lane - 1]`, so the
-/// winner's lane must be the fastest index plus one (ties to the later lane).
+/// A monster's lane is its index plus one, so the winning lane is the fastest
+/// index plus one; ties go to the later lane.
 #[test]
 fn the_winning_lane_is_the_fastest_monsters_index_plus_one() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -28,8 +25,6 @@ fn the_winning_lane_is_the_fastest_monsters_index_plus_one() {
     assert_eq!(world.monster_race.first, (index.to_i32() + 1, best));
 }
 
-/// The race track hears the race through system messages (816, 824, …) and
-/// the start through the two sounds, as Java's `Announcement` sends them.
 #[test]
 fn the_race_track_hears_system_messages_and_the_start_sounds() {
     let (mut world, _db, _l) = quest_test_world();
@@ -80,8 +75,6 @@ fn has_item(world: &World, oid: i32) -> bool {
     world.bag(100).items().iter().any(|i| i.object_id == oid)
 }
 
-/// `CalculateWin`: "$s1 disappeared.", "You have earned $s1 adena.", and the
-/// first page again; a ticket of the race still running is not cashed.
 #[test]
 fn cashing_a_ticket_speaks_and_a_running_races_ticket_is_kept() {
     let (mut world, mut rx) = race();
@@ -109,8 +102,7 @@ fn cashing_a_ticket_speaks_and_a_running_races_ticket_is_kept() {
     assert!(has_opcode(&out, opcodes::NPC_HTML_MESSAGE));
 }
 
-/// Lanes are 1–8 and prices 11–18 (Java takes 9 and overruns at 19); and the
-/// verbs belong to the Race Manager only.
+/// Lanes are 1-8 and price choices 11-18.
 #[test]
 fn a_ticket_names_a_real_lane_at_the_race_manager_only() {
     let (mut world, _rx) = race();

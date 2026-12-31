@@ -1,10 +1,3 @@
-//! Port of `data/Fishing.xml` + `model/fishing/{FishingBait,FishingCatch,
-//! FishingRod}` (G32). This dist runs the **new** single-action fishing system
-//! (the old Pumping/Reeling minigame skills 1312–1314 are flagged "Unused"):
-//! equip a fishing rod, hook a bait in the off-hand, cast in a fishing zone, and
-//! after a wait the line reels in on the bait's win chance — a hit rolls the
-//! bait's catch table for a fish (or a treasure box).
-
 use rustc_hash::FxHashMap;
 
 use crate::xml;
@@ -14,29 +7,22 @@ use tracing::info;
 
 const FISHING_FILE: &str = "data/Fishing.xml";
 
-/// One entry in a bait's catch table (`<catch>`).
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct FishingCatch {
     pub item_id: i32,
-    /// Weight within the bait's table (the `<catch chance>` values sum to 100).
     pub chance: i32,
-    /// Java `getMultiplier` — scales the XP/SP the catch is worth.
     pub multiplier: i32,
 }
 
-/// A bait/lure (`<bait>`): what it can catch, how long a cast takes, and the
-/// per-cast win chance.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct FishingBait {
     pub min_player_level: i32,
     pub max_player_level: i32,
-    /// Percent chance a cast lands a catch (Java `getChance`, doubled by fish
-    /// soulshots).
     pub chance: i32,
-    /// Time-to-reel window (ms); `max` defaults to `min` when the XML omits it.
+    /// Milliseconds.
     pub time_min: i32,
     pub time_max: i32,
-    /// Post-reel wait before the line auto-recasts (ms).
+    /// Milliseconds.
     pub wait_min: i32,
     pub wait_max: i32,
     pub premium_only: bool,
@@ -44,9 +30,7 @@ pub struct FishingBait {
 }
 
 impl FishingBait {
-    /// Java `FishingBait.getRandom`: pick a catch weighted by its `chance`.
-    /// `roll` is a caller-supplied `0..100` value (so the RNG stays testable).
-    /// A roll past a table whose chances sum below 100 (Practice Bait's 70)
+    /// `roll` is `0..100`; a roll past a table whose chances sum below 100
     /// catches nothing.
     #[must_use]
     pub fn pick_catch(&self, roll: i32) -> Option<&FishingCatch> {
@@ -58,7 +42,6 @@ impl FishingBait {
     }
 }
 
-/// A fishing rod (`<rod>`): shaves the reel time and can boost XP/SP.
 #[derive(Debug, Clone, Copy, Default, serde::Serialize, serde::Deserialize)]
 pub struct FishingRod {
     pub reduce_fishing_time: i32,
@@ -227,7 +210,6 @@ mod tests {
             </list>"#,
         );
         let bait = data.bait(1).unwrap();
-        // The rolls past the 90 the two add up to catch nothing.
         for (roll, want) in [
             (0, Some(10)),
             (59, Some(10)),
@@ -241,7 +223,6 @@ mod tests {
             (bait.catches[0].multiplier, bait.catches[1].multiplier),
             (3, 1)
         );
-        // A missing maximum is the minimum.
         assert_eq!((bait.time_min, bait.time_max), (500, 500));
         assert_eq!((bait.wait_min, bait.wait_max), (100, 300));
         assert_eq!((data.xp_rate_min, data.xp_rate_max), (2.0, 2.0));

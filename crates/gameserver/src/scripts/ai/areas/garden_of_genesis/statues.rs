@@ -1,17 +1,12 @@
-//! Statues — port of `ai/areas/GardenOfGenesis/Statues`: each of the garden's
-//! three statues calls its keeper once every 15 minutes; the dead keeper
-//! leaves the Blessing of Garden behind.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 
-const STATUE_1: i32 = 33138; // Genesis Angel Statue
-const STATUE_2: i32 = 33139; // Fountain of Genesis
-const STATUE_3: i32 = 33140; // Genesis Goddess Statue
+const STATUE_1: i32 = 33138;
+const STATUE_2: i32 = 33139;
+const STATUE_3: i32 = 33140;
 const STATUES: [i32; 3] = [STATUE_1, STATUE_2, STATUE_3];
-/// Angel Statue Keeper, Fountain Keeper, Goddess Statue Keeper.
 const KEEPERS: [i32; 3] = [23038, 23039, 23040];
-const BUFF_NPC: i32 = 19073; // Genesis Transparent
-const REWARD_BUFF: (i32, i32) = (14200, 1); // Blessing of Garden
+const BUFF_NPC: i32 = 19073;
+const REWARD_BUFF: (i32, i32) = (14200, 1);
 const LOCS: [(i32, i32, i32, i32); 3] = [
     (210_049, 119_367, -1352, 0),
     (217_785, 110_621, -1344, 0),

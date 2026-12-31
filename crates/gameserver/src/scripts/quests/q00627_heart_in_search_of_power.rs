@@ -1,16 +1,3 @@
-//! Heart in Search of Power (627) — port of
-//! `dist/game/data/scripts/quests/Q00627_HeartInSearchOfPower/`, a
-//! repeatable quest at 60: three hundred beads of obedience from the Valley
-//! of Saints buy the Mysterious Necromancer's Seal of Light, which Enfeux
-//! trades for a Gem of Saints, which the necromancer pays for.
-//!
-//! F189: the necromancer's two reward buttons check nothing — not the cond,
-//! not the gem — and end the quest, so a player could start it, press one
-//! and take 6,400 adena and 28 cokes or a low-grade armor piece, then start
-//! again and repeat without end. The seal button skipped the cond as well.
-//! The port pays only on cond 4 with the gem, and seals only on cond 2.
-//! F176: the start button checks nothing; the port checks level 60.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::keys_of;
@@ -23,28 +10,27 @@ const BEAD_OF_OBEDIENCE: i32 = 7171;
 const GEM_OF_SAINTS: i32 = 7172;
 const COKES: i32 = 36561;
 const LOW_GRADE_ARMOR: i32 = 36551;
-/// Monster, bead chance out of 1000.
+/// (monster, bead chance out of 1000).
 const MONSTERS: [(i32, i32); 14] = [
-    (21520, 661), // Eye of Splendor
-    (21523, 668), // Flash of Splendor
-    (21524, 714), // Blade of Splendor
-    (21525, 714), // Blade of Splendor
-    (21526, 796), // Wisdom of Splendor
-    (21529, 659), // Soul of Splendor
-    (21530, 704), // Victory of Splendor
-    (21531, 791), // Punishment of Splendor
-    (21532, 820), // Shout of Splendor
-    (21535, 827), // Signet of Splendor
-    (21536, 798), // Crown of Splendor
-    (21539, 875), // Wailing of Splendor
-    (21540, 875), // Wailing of Splendor
-    (21658, 791), // Punishment of Splendor
+    (21520, 661),
+    (21523, 668),
+    (21524, 714),
+    (21525, 714),
+    (21526, 796),
+    (21529, 659),
+    (21530, 704),
+    (21531, 791),
+    (21532, 820),
+    (21535, 827),
+    (21536, 798),
+    (21539, 875),
+    (21540, 875),
+    (21658, 791),
 ];
 const MONSTER_IDS: [i32; 14] = keys_of(&MONSTERS);
 const MIN_LEVEL: i32 = 60;
 const BEADS_REQUIRED: i64 = 300;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31518-00.htm")];
 
 pub struct Q00627HeartInSearchOfPower;

@@ -1,15 +1,3 @@
-//! Monsters of the Stakato Nest, the Silent Valley, the Plains of the
-//! Lizardmen, Mimir's Forest, the Orbis Temple and the Cemetery — port of
-//! `ai/areas/StakatoNest/StakatoNest`, `SilentValley`, `PlainsOfLizardman`,
-//! `IsleOfSouls/HillsOfGold`, `OrbisTemple/OrbisTempleStatues` and
-//! `Aden/CemeteryMonsters`.
-//!
-//! F256: the Stakato leader's feast healed whoever fought it. A cocoon went to
-//! every member of the party, wherever in the world they were. Of the gifts of
-//! a lizardman only the first was given. The spiculas were told to attack the golems without hating them, and
-//! stood still. The experience for a quartermaster was drawn between fifteen
-//! million and two.
-
 use crate::game_loop::npc::minions::live_pack;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -19,7 +7,6 @@ use data::model::components::combat::Immobilized;
 use data::model::components::stats::Vitals;
 use network::server_packets::ex_show_screen_message_npc_string;
 
-// The Stakato Nest
 const COCOONS: [i32; 6] = [18793, 18794, 18795, 18796, 18797, 18798];
 const STAKATO_LEADER: i32 = 22625;
 const NURSE: i32 = 22630;
@@ -37,7 +24,6 @@ const LARGE_COCOON: i32 = 14834;
 const DEVOUR: i32 = 4484;
 const CALLS: i32 = 2046;
 
-// The Silent Valley
 const BETRAYAL: (i32, i32) = (6033, 1);
 const BLAZE: (i32, i32) = (4157, 10);
 const TREASURE_SACK: i32 = 13799;
@@ -46,7 +32,6 @@ const CHEST_GUARD: i32 = 18694;
 const CHEST_GUARD_CAPTAIN: i32 = 18695;
 const YOU_WILL_BE_CURSED: i32 = 1_800_218;
 
-// The Plains of the Lizardmen
 const GIVER: i32 = 18919;
 const TANTA_GUARD: i32 = 18862;
 const FANTASY_MUSHROOM: i32 = 18864;
@@ -59,7 +44,6 @@ const TANTA_SUMMONER: i32 = 22774;
 const DEMOTIVATION_HEX: (i32, i32) = (6425, 1);
 const MUSHROOM_SPORES: (i32, i32) = (6427, 1);
 const STUN: i32 = 6622;
-/// Energy of Life, its Power and its Highest Power, and the same of Mana.
 const LIFE: [i32; 3] = [6625, 6626, 6627];
 const MANA: [i32; 3] = [6628, 6629, 6630];
 const POWER: i32 = 6631;
@@ -71,13 +55,11 @@ const BANE_OF_AURAS: i32 = 6639;
 const ENERGIZING_AURA: i32 = 6640;
 const RANGE: i32 = 6674;
 
-// Mimir's Forest
 const SPICULAS: [i32; 2] = [23246, 23247];
 const YIN_FRAGMENT: i32 = 19308;
 const SPICULA_ELITE_GUARD: i32 = 23303;
 const WORKING_GOLEMS: [i32; 3] = [19309, 19310, 19312];
 
-// The Orbis Temple
 const ORBIS_HERO: i32 = 22925;
 const ORBIS_THROWERS: [i32; 3] = [22917, 22918, 22919];
 const ORBIS_SWORD: i32 = 15280;
@@ -85,7 +67,6 @@ const ORBIS_SPEAR: i32 = 17372;
 const ORBIS_SPAWN: i32 = 14277;
 const ORBIS_DESPAWN: i32 = 14278;
 
-// The Cemetery
 const QUARTERMASTERS: [i32; 2] = [23296, 23298];
 const PERSONAL_MAGICIAN: i32 = 23291;
 const ADEN_RAIDER: i32 = 19455;
@@ -100,19 +81,14 @@ const CEMETERY_LINES: [i32; 34] = [
 ];
 
 const DONE: &str = "done";
-/// How far a member of the party may be and still have their share.
 const PARTY_RANGE: i32 = 1500;
 
-/// A spell that takes effect at once, whatever else the caster is at.
 fn bestow(ctx: &mut QuestCtx, from: i32, to: i32, skill: i32) {
     if let Some(skill) = skill_by_id(ctx.world, skill, 1) {
         cast::trigger_cast(ctx.world, from, to, skill);
     }
 }
 
-/// `count` of `npc` around `place` who fall upon whoever is acting.
-/// `count` of `npc` on `around`'s spot, facing as `around` does unless
-/// `heading` says otherwise, each set on the player.
 fn ambush(
     ctx: &mut QuestCtx,
     npc: i32,
@@ -134,7 +110,6 @@ fn ambush(
     }
 }
 
-/// The wounded leader eats one of its own.
 fn devour(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     let Some(&prey) = live_pack(ctx.world, npc).first() else {
@@ -154,7 +129,6 @@ fn devour(ctx: &mut QuestCtx) {
     ctx.delete_npc_of(prey);
 }
 
-/// What a lizardman leaves to whoever killed it.
 fn lizardmans_gifts(ctx: &mut QuestCtx) {
     let Some(place) = ctx.npc_location(ctx.npc) else {
         return;
@@ -196,7 +170,6 @@ fn lizardmans_gifts(ctx: &mut QuestCtx) {
     }
 }
 
-/// One of the plants bursts, and leaves its spell on whoever struck it.
 fn bursts(ctx: &mut QuestCtx, spell: i32) {
     let Some(place) = ctx.npc_location(ctx.npc) else {
         return;
@@ -373,7 +346,6 @@ impl QuestScript for WildAreas {
                     .objects
                     .get_component::<data::model::npc::Npc>(&npc)
                     .map_or(0, |n| n.respawn_secs.to_u64() * 1000);
-                // `attacker.getHeading() + 32500`, unwrapped as Java sends it.
                 let heading = ctx.npc_location(player).map(|(.., h)| h + 32_500);
                 ambush(ctx, SPICULA_ELITE_GUARD, 4, npc, stays, heading);
                 ctx.delete_npc();
@@ -390,7 +362,6 @@ impl QuestScript for WildAreas {
                     ctx.npc_say_known_of(npc, line);
                 }
             }
-            // The statues of the Orbis Temple wake.
             id => {
                 if ctx.world.objects.has_component::<Immobilized>(&npc) {
                     ctx.npc_set_immobilized(npc, false);
@@ -456,7 +427,6 @@ impl QuestScript for WildAreas {
                 }
             }
             22768..=22774 => {
-                // `addSpawn(TANTA_GUARD, npc)`: on the very spot.
                 if ctx.roll(1000) == 0
                     && let Some(place) = ctx.npc_location(npc)
                     && let Some(guard) = ctx.add_spawn(TANTA_GUARD, place, false, 0, 0)
@@ -488,8 +458,8 @@ impl QuestScript for WildAreas {
         }
     }
 
-    /// `creature.isPlayable()`: a summon seen counts for its owner, and the
-    /// curse is looked for on the one seen.
+    /// A summon seen counts for its owner, but the curse is looked for on the
+    /// one seen.
     fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
         let npc = ctx.npc;
         let player = match ctx.player {
@@ -507,7 +477,6 @@ impl QuestScript for WildAreas {
         }
     }
 
-    /// A statue that has woken puts its weapon down when it is home.
     fn on_move_finished(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         let unarmed = npc_template(ctx.world, npc).is_some_and(|t| t.rhand == 0);
@@ -524,7 +493,6 @@ impl QuestScript for WildAreas {
         let Some((x, y, z, _)) = ctx.npc_location(npc) else {
             return;
         };
-        // `calculateHeadingFrom(npc, caster)`: the chief faces the caster.
         let heading = ctx.npc_location(ctx.player).map_or(0, |(px, py, ..)| {
             data::model::movement::calculate_heading(f64::from(px - x), f64::from(py - y))
         });
@@ -575,7 +543,6 @@ impl QuestScript for WildAreas {
                         .is_some_and(data::npc_data::NpcTemplate::is_monster)
                         && !ctx.is_oid_dead(oid)
                 });
-                // One stun takes everybody around the mushroom.
                 if let Some(&monster) = near.first() {
                     bestow(ctx, npc, monster, STUN);
                 }

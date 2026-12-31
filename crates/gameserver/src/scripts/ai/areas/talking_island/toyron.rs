@@ -1,13 +1,7 @@
-//! Toyron AI — port of `dist/game/data/scripts/ai/areas/TalkingIsland/Toyron/`.
-//! The Museum's curator: his chat window follows
-//! [`crate::scripts::quests::q10542_searching_for_new_power`] inside the Museum Dungeon, and his
-//! `museum_teleport` takes the player back out.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10542_searching_for_new_power as q10542;
 
 const TOYRON: i32 = 33004;
-/// The Museum Dungeon's template.
 const TEMPLATE_ID: i32 = 182;
 const MUSEUM_OUT: (i32, i32, i32) = (-111_464, 255_828, -1440);
 

@@ -1,29 +1,13 @@
-//! The item catalog: id → name / type / icon, read from the datapack.
-//!
-//! `dist/game/data/stats/items/*.xml` is the game server's own item source, so
-//! the dashboard reading the same files can never disagree with the game about
-//! what item 12000 is called. Loaded once at boot and kept in memory — the
-//! files change only on deploy.
-//!
-//! Parsing is line-oriented rather than a full XML walk, matching how these
-//! generated files are actually shaped (`tools`' `npc_xml` takes the same view):
-//! every `<item …>` opening tag sits on one line with `id`, `name` and `type`
-//! as its first attributes, and the icon is a `<set name="icon" …/>` line
-//! inside the element. A malformed file degrades to fewer catalog entries, not
-//! a boot failure — the endpoint falls back to placeholder names.
+//! Parsing is line-oriented: each `<item …>` opening tag is one line with `id`,
+//! `name`, `type` first.
 
 use std::collections::HashMap;
 use std::path::Path;
 
 pub struct ItemDef {
     pub name: String,
-    /// `Weapon`, `Armor` or `EtcItem` — the tag's own `type` attribute.
     pub kind: String,
-    /// Icon reference as the grp files spell it (`icon.weapon_arcana_mace_i00`),
-    /// lowercased to match the web's atlas map keys.
     pub icon: Option<String>,
-    /// `is_questitem` — the client lists these on their own inventory tab,
-    /// and the dashboard mirrors that split.
     pub quest: bool,
 }
 
@@ -33,12 +17,6 @@ pub struct Catalog {
 }
 
 impl Catalog {
-    /// Reads every item XML under `<game_data_dir>/data/stats/items`.
-    ///
-    /// Missing directory (fresh checkout, tests, or the key set empty) is a
-    /// warning and an empty catalog, never an error: the dashboard must come
-    /// up even where the datapack is absent.
-    ///
     /// # Panics
     ///
     /// When one of the patterns here is not a valid regex.
@@ -58,9 +36,7 @@ impl Catalog {
             }
         };
 
-        // `additionalName` is the soul-crystal / special-ability suffix
-        // ("Arcana Mace" + "Acumen") and sits between `name` and `type` on
-        // 14k+ items — optional here, joined into the display name below.
+        // `additionalName` is optional and sits between `name` and `type`.
         let item_tag = regex::Regex::new(
             r#"<item id="(\d+)" name="([^"]*)"(?: additionalName="([^"]*)")? type="(\w+)""#,
         )
@@ -101,8 +77,6 @@ impl Catalog {
                 } else if let Some(c) = icon_set.captures(line)
                     && let Some(def) = current.and_then(|id| items.get_mut(&id))
                 {
-                    // A property line belongs to the item tag most recently
-                    // opened; files never interleave items.
                     def.icon = Some(c[1].to_lowercase());
                 } else if line.contains(quest_set)
                     && let Some(def) = current.and_then(|id| items.get_mut(&id))
@@ -123,8 +97,6 @@ impl Catalog {
     }
 }
 
-/// The five XML character entities. Item names carry `&amp;` and the odd
-/// `&lt;`; anything fancier would be a datapack bug worth seeing raw.
 fn unescape(text: &str) -> String {
     text.replace("&amp;", "&")
         .replace("&lt;", "<")
@@ -137,9 +109,6 @@ fn unescape(text: &str) -> String {
 mod tests {
     use super::*;
 
-    /// The tag shapes the item files have: a plain item, one whose
-    /// `additionalName` sits between `name` and `type` (skipping those dropped
-    /// 14k+ items), a quest item, and one with no icon.
     #[test]
     fn reads_the_item_files() {
         let root = std::env::temp_dir().join(format!("dashboard_items_{}", std::process::id()));

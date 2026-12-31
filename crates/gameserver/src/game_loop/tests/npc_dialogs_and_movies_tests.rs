@@ -1,9 +1,3 @@
-//! NPC dialogs, quests, html, messages and scenes —
-//! `AbstractHtmlPacket.setHtml`, `RequestLinkHtml`, the `RequestBypassToServer`
-//! routes (`link`/`script` by first word, `come_here`), `NpcSay`'s display id
-//! and 1250 radius, the type-1 `ExShowScreenMessage`, `SystemMessage`'s byte
-//! parameter, the shared `MovieHolder` escape vote and the `Movie` table.
-
 use super::*;
 
 use data::model::components::space::InMovie;
@@ -17,13 +11,6 @@ fn html_of(pkt: &[u8]) -> String {
     decode_npc_html(pkt).expect("an NpcHtmlMessage")
 }
 
-// ---------------------------------------------------------------------------
-// AbstractHtmlPacket.setHtml
-// ---------------------------------------------------------------------------
-
-/// A body with no `<html` in it is wrapped in `<html><body>…</body></html>`;
-/// a document, a client page (`..\L2…`) and the never-set empty html are sent
-/// as they are.
 #[test]
 fn set_html_wraps_a_bare_body() {
     let bare = server_packets::npc_html_message(5, "You are too far away.");
@@ -41,12 +28,6 @@ fn set_html_wraps_a_bare_body() {
     assert_eq!(r.read_string().as_deref(), Some("..\\L2Text\\QT_001.htm"));
 }
 
-// ---------------------------------------------------------------------------
-// RequestLinkHtml
-// ---------------------------------------------------------------------------
-
-/// A page that does not exist answers `setFile`'s "My Text is missing"
-/// window instead of nothing.
 #[test]
 fn link_html_to_a_missing_page_says_so() {
     let (mut world, ..) = quest_test_world();
@@ -64,8 +45,6 @@ fn link_html_to_a_missing_page_says_so() {
     );
 }
 
-/// The player at `SPOT`, who last spoke to the merchant 100 units away; his
-/// object id.
 fn beside_a_merchant() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = quest_test_world();
     register_npc_kind(&mut world, 30001, "Merchant");
@@ -78,8 +57,6 @@ fn beside_a_merchant() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, npc)
 }
 
-/// The origin check is `isInsideRangeOfObjectId` — distance only: a seated
-/// player next to the NPC still gets the page, one 300 away does not.
 #[test]
 fn link_html_checks_range_only() {
     let (mut world, mut rx, _npc) = beside_a_merchant();
@@ -94,12 +71,6 @@ fn link_html_checks_range_only() {
     assert!(served_html(&mut rx).is_none(), "out of range");
 }
 
-// ---------------------------------------------------------------------------
-// RequestBypassToServer
-// ---------------------------------------------------------------------------
-
-/// `BypassHandler` keys on the lower-cased first word: `link <page>` reaches
-/// the Link handler with the last-clicked NPC as its origin, like `Link`.
 #[test]
 fn lower_case_link_bypass_keeps_its_npc() {
     let (mut world, mut rx, npc) = beside_a_merchant();
@@ -115,8 +86,6 @@ fn lower_case_link_bypass_keeps_its_npc() {
     assert_eq!(i32::from_le_bytes(pkt[1..5].try_into().unwrap()), npc);
 }
 
-/// A GM's `come_here` makes the targeted NPC walk over; an ordinary
-/// player's does nothing.
 #[test]
 fn come_here_calls_the_targeted_npc_over() {
     let (mut world, ..) = quest_test_world();
@@ -136,11 +105,6 @@ fn come_here_calls_the_targeted_npc_over() {
     assert_eq!(intention(&world, npc), NpcIntention::MoveTo);
 }
 
-// ---------------------------------------------------------------------------
-// NpcSay
-// ---------------------------------------------------------------------------
-
-/// `NpcSay(npc, …)` names the speaker by the template's display id.
 #[test]
 fn npc_say_uses_the_display_id() {
     let (mut world, ..) = quest_test_world();
@@ -157,9 +121,6 @@ fn npc_say_uses_the_display_id() {
     assert_eq!(npc_say_ids(&drain(&mut rx)), vec![1_000_000 + 22_228]);
 }
 
-/// `broadcastSay(NPC_GENERAL, npcStringId)` reaches the known players within
-/// 1250 only; a shout, and `broadcastPacket(new NpcSay(…))`, reach every known
-/// player.
 #[test]
 fn how_far_an_npcs_line_carries() {
     use game_loop::npc::say::{npc_say, npc_say_known, npc_say_typed};
@@ -192,12 +153,6 @@ fn how_far_an_npcs_line_carries() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// ExShowScreenMessage / SystemMessage
-// ---------------------------------------------------------------------------
-
-/// The `(text, position, time, size, fade, showEffect)` overload is type 1
-/// with its own size, effect and fade fields.
 #[test]
 fn styled_screen_message_layout() {
     let p = server_packets::ex_show_screen_message_styled("Go!", 2, 5000, 1, true, true);
@@ -209,24 +164,16 @@ fn styled_screen_message_layout() {
     assert_eq!(r.read_string().as_deref(), Some("Go!"));
 }
 
-/// `addByte` is parameter type 20 with a one-byte value.
 #[test]
 fn byte_parameter_is_one_byte() {
     let p = server_packets::system_message_with(3749, &[SmParam::Byte(10)]);
     assert_eq!(&p[3..], &[1, 20, 10]);
 }
 
-// ---------------------------------------------------------------------------
-// Movies
-// ---------------------------------------------------------------------------
-
 fn in_movie(world: &World, oid: i32) -> bool {
     world.objects.has_component::<InMovie>(&oid)
 }
 
-/// A movie shared by three players stops for all of them once two have
-/// pressed Esc (`votes * 100 / players >= 50`), not on the first press; a
-/// second press by the same player does not count twice.
 #[test]
 fn shared_movie_ends_on_half_the_votes() {
     let (mut world, ..) = quest_test_world();
@@ -245,14 +192,11 @@ fn shared_movie_ends_on_half_the_votes() {
     assert!(players.iter().all(|&p| !in_movie(&world, p)), "2 of 3");
 }
 
-/// A solo movie stops on its viewer's own Esc; a non-escapable one does not.
-/// The Ramona, Helios, Messiah and Antharas movies (119 and up) are in the
-/// table, so they are escapable like Java's `Movie` rows say.
 #[test]
 fn a_solo_movie_stops_on_esc_if_it_is_escapable() {
     let (mut world, ..) = quest_test_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, SPOT.0, SPOT.1, SPOT.2);
-    game_loop::admin::effects::play_movie(&mut world, PLAYER, 15); // SC_BOSS_FREYA_OPENING
+    game_loop::admin::effects::play_movie(&mut world, PLAYER, 15);
     game_loop::admin::effects::handle_escape_scene(&mut world, CID);
     assert!(in_movie(&world, PLAYER), "not escapable");
     world.objects.remove_component::<InMovie>(&PLAYER);

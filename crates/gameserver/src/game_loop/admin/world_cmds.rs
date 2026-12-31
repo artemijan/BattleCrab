@@ -1,13 +1,3 @@
-//! World-feature commands — `AdminDoorControl` (open/close doors),
-//! `AdminZone`/`AdminZones` (zone inspection), `AdminShop` (`//buy`/`//gmshop`),
-//! `AdminClan`'s `//clan_info`, `AdminGeodata`'s read-only queries and
-//! `AdminPathNode`'s `//path_find`. The geodata *editor* half lives in
-//! [`super::geo_editor`].
-//!
-//! `AdminFence` is [`super::fences`]. Quest-script reload / clan leadership ops / pledge editing likewise need
-//! systems (script engine, clan mutation) that are only partially present, so
-//! those siblings stay on the not-implemented path.
-
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
@@ -23,13 +13,8 @@ use network::server_packets;
 
 use crate::game_loop::combat::target;
 use crate::game_loop::space::position;
-/// `Inventory.ADENA_ID` — Java's zone visualiser drops adena as its marker.
 use data::item_data::ADENA_ID;
 
-/// `AdminDoorControl`'s `//open`/`//close [doorId]` and `//openall`/`//closeall`
-/// — toggle one door (by template id, or the targeted door) or every door.
-/// Java answers only a missing target ("Incorrect target."); a door id that
-/// does not parse, an unknown id and the all-doors forms are silent.
 pub(super) fn admin_door(
     world: &mut World,
     client_id: u32,
@@ -39,7 +24,6 @@ pub(super) fn admin_door(
     args: &[&str],
 ) {
     if all {
-        // `command.equals(...)`: anything after the word misses the arm.
         if !args.is_empty() {
             return;
         }
@@ -55,7 +39,6 @@ pub(super) fn admin_door(
         }
         return;
     }
-    // No id → the targeted door.
     let Some(target) =
         target::current(world, object_id).filter(|oid| world.objects.has_component::<Door>(oid))
     else {
@@ -73,7 +56,6 @@ fn toggle(world: &mut World, door_oid: i32, open: bool) {
     }
 }
 
-/// Java's `%FLAG%` value: a highlighted YES, or NO.
 fn yes_no(on: bool) -> String {
     if on {
         "<font color=\"LEVEL\">YES</font>".to_string()
@@ -82,11 +64,6 @@ fn yes_no(on: bool) -> String {
     }
 }
 
-/// `AdminZone.showHtml` — `zone.htm`: one YES/NO per zone kind the GM stands
-/// in, and the zones themselves (name and id below 300000, else the bare id).
-///
-/// Java also lists the spawn territories covering the GM; the port keeps
-/// those in `SpawnData`, not the zone index, so they are left out.
 fn show_zone_html(world: &World, client_id: u32, object_id: i32) {
     use crate::game_loop::space::zones::in_zone;
     let Some(pos) = maybe_position(world, object_id) else {
@@ -124,7 +101,6 @@ fn show_zone_html(world: &World, client_id: u32, object_id: i32) {
             ("WATER", flag(ZoneKind::Water)),
             ("FISHING", flag(ZoneKind::Fishing)),
             ("SWAMP", flag(ZoneKind::Swamp)),
-            // `ZoneId.DANGER_AREA` is what the damage and effect zones set.
             (
                 "DANGER",
                 yes_no(
@@ -140,17 +116,6 @@ fn show_zone_html(world: &World, client_id: u32, object_id: i32) {
     );
 }
 
-/// `AdminZone`'s `//zone_check` — `zone.htm`, then the map region, the geo
-/// region, the closest town and (outside an instance) the restart points.
-///
-/// The castle, clan hall and siege-flag restarts are Java's
-/// `getTeleToLocation` for those types, each only for a GM in a clan who is
-/// not flying: the clan's hall `ownerRestartPoint`; the clan's castle (or
-/// the one it defends where the GM stands, its siege running) residence
-/// point, the chaotic one under negative reputation; the clan's siege camp
-/// at a running siege. Anything else falls back to the town point. Java's
-/// spawn-territory lines (`ZoneManager.getSpawnTerritories`, the
-/// `NpcSpawnTerritory` zones) list nothing: this dist has no such zone.
 pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32) {
     show_zone_html(world, client_id, object_id);
     let Some(pos) = maybe_position(world, object_id) else {
@@ -186,21 +151,16 @@ pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32
     };
     let town = crate::game_loop::combat::death::restart::town_location(world, object_id, pick)
         .unwrap_or((pos.x, pos.y, pos.z));
-    // `getTeleToLocation`'s residence arms run for `clan != null &&
-    // !isFlyingMounted() && !isFlying()`.
     let clan_id = world
         .objects
         .get_component::<data::model::Player>(&object_id)
         .filter(|p| p.clan_id != 0 && !p.is_flying())
         .map(|p| p.clan_id);
-    // `CLANHALL` → `getClanHallByClan(clan).getOwnerLocation()`.
     let hall = clan_id.and_then(|c| world.clan_halls.values().find(|h| h.owner_id == c));
     let clan_hall = hall.map_or(town, |h| h.owner_restart);
-    // `CASTLE` → the residence zone's spawn point.
     let castle = clan_id
         .and_then(|_| crate::game_loop::combat::death::restart::castle_restart(world, object_id))
         .unwrap_or(town);
-    // `SIEGEFLAG` → one of the clan's flags at the running siege.
     let flag = clan_id
         .and_then(|_| crate::game_loop::combat::death::restart::camp_restart(world, object_id))
         .unwrap_or(town);
@@ -218,25 +178,11 @@ pub(super) fn admin_zone_check(world: &mut World, client_id: u32, object_id: i32
     }
 }
 
-/// `AdminZone`'s `//zone_visual <id|all>` — drop a line of adena along each
-/// zone boundary so a GM can *see* where a zone actually is.
-///
-/// Java's `ZoneForm.visualizeZone(z)`, one implementation per shape, all
-/// stepping 10 units and dropping `ADENA_ID` ×1 at the GM's own Z. `all`
-/// visualises every zone covering the GM; a numeric argument visualises that
-/// zone by id.
-///
-/// SKIP(census): Java also walks `getSpawnTerritories(activeChar)` on `all` —
-/// the spawn-territory polygons out of `spawns.xml`. The port keeps those in
-/// `SpawnData` rather than in the zone list, and they are not what the command
-/// is for; the zones themselves are.
 pub(super) fn admin_zone_visual(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(pos) = maybe_position(world, object_id) else {
         return;
     };
     let Some(arg) = args.first() else {
-        // Java's `st.nextToken()` throws here; the handler's caller catches
-        // nothing, so the command simply does not run.
         return;
     };
 
@@ -260,7 +206,6 @@ pub(super) fn admin_zone_visual(world: &mut World, client_id: u32, object_id: i3
             .iter()
             .find(|z| z.id == zone_id)
             .map(|z| z.territory.form.clone());
-        // `getZoneById(id).visualizeZone(...)` throws on an unknown id.
         let Some(form) = form else {
             return;
         };
@@ -283,14 +228,11 @@ pub(super) fn admin_zone_visual(world: &mut World, client_id: u32, object_id: i3
         );
         world.zone_debug_items.push(oid);
     }
-    // Java re-serves `zone.htm` after `all`; a single zone answers nothing.
     if all {
         show_zone_html(world, client_id, object_id);
     }
 }
 
-/// `//zone_visual_clear` → `ZoneManager.clearDebugItems()`: every marker this
-/// GM session dropped decays, and `zone.htm` is served again.
 pub(super) fn admin_zone_visual_clear(world: &mut World, client_id: u32, object_id: i32) {
     let markers = std::mem::take(&mut world.zone_debug_items);
     for oid in markers {
@@ -301,7 +243,6 @@ pub(super) fn admin_zone_visual_clear(world: &mut World, client_id: u32, object_
     show_zone_html(world, client_id, object_id);
 }
 
-/// `ZoneForm.visualizeZone`, one arm per shape. `STEP` is Java's 10.
 fn border_points(form: &data::spawn_data::ZoneForm, out: &mut Vec<(i32, i32)>) {
     use data::spawn_data::ZoneForm;
     const STEP: i32 = 10;
@@ -354,30 +295,20 @@ fn border_points(form: &data::spawn_data::ZoneForm, out: &mut Vec<(i32, i32)>) {
     }
 }
 
-/// `AdminShop`'s `//buy <buyListId>` — open a buy window for a merchant buy-list
-/// (admin path skips the npc-allowed check Java also bypasses). No id is
-/// "Please specify buylist."; an id that does not parse or names no list is
-/// a bare `ActionFailed` (Java logs it).
 pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     if args.is_empty() {
         send_message(world, client_id, "Please specify buylist.");
         return;
     }
-    // `Integer.parseInt(command.substring(10))`: the rest of the line.
     let list_id = args.join(" ").parse::<i32>().unwrap_or(-1);
     if world.data.buy_lists.get(list_id).is_none() {
         tracing::warn!("no buylist with id:{list_id}");
         send_to_client(world, client_id, server_packets::action_failed());
         return;
     }
-    // Java `AdminShop`: `new BuyList(buyList, activeChar, 0)` — no castle tax.
     crate::game_loop::commerce::shop::send_buy_window(world, client_id, object_id, list_id, 0.0);
 }
 
-/// `AdminShop`'s `//multisell <listId>` / `//exc_multisell <listId>` — open a
-/// multisell list with no NPC (`separateAndSend(listId, player, null, …)`),
-/// the `exc` form inventory-only. No or a bad id is "Please specify multisell
-/// list ID.".
 pub(super) fn admin_multisell(
     world: &mut World,
     client_id: u32,
@@ -399,7 +330,6 @@ pub(super) fn admin_multisell(
     );
 }
 
-/// The GM's position and the geo cell it lies in.
 fn gm_geo_cell(
     world: &World,
     object_id: i32,
@@ -409,11 +339,6 @@ fn gm_geo_cell(
     Some((pos, geo.get_geo_x(pos.x), geo.get_geo_y(pos.y)))
 }
 
-/// `AdminGeodata`'s read-only queries: `//geo_pos` / `//geo_spawn_pos` (report
-/// the GM's geo coordinates + height) and `//geo_can_move` / `//geo_can_see`
-/// (line-of-sight from the GM to the current target).
-///
-/// Both read `getHeight` — `//geo_spawn_pos` is a copy of `//geo_pos` in Java.
 pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32) {
     let Some((pos, gx, gy)) = gm_geo_cell(world, object_id) else {
         return;
@@ -434,10 +359,6 @@ pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32) {
     );
 }
 
-/// `//geo_can_move` asks the same line-of-sight question as `//geo_can_see`
-/// and answers "Can move beeline." / "Can not move beeline!"; `//geo_can_see`
-/// answers "Can see target." or `CANNOT_SEE_TARGET`. No target is
-/// `INVALID_TARGET`.
 pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i32, can_move: bool) {
     let Some(target) = target::current(world, object_id) else {
         send_sm_bare_to_client(world, client_id, server_packets::sm_ids::INVALID_TARGET);
@@ -458,8 +379,6 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
     }
 }
 
-/// `AdminGeodata`'s `//geomap` — the geodata tile (region file) the GM stands in
-/// plus that tile's world bounds.
 pub(super) fn admin_geomap(world: &mut World, client_id: u32, object_id: i32) {
     report_geomap(world, client_id, object_id);
 }
@@ -481,8 +400,6 @@ pub(super) fn report_geomap(
     Some(((min_x, min_y), (max_x, max_y)))
 }
 
-/// `AdminGeodata`'s `//geocell` — the geo cell (geoX/geoY), its nearest Z and
-/// the cell-center world coords at the GM's position.
 pub(super) fn admin_geocell(world: &mut World, client_id: u32, object_id: i32) {
     let Some((pos, gx, gy)) = gm_geo_cell(world, object_id) else {
         return;
@@ -497,9 +414,6 @@ pub(super) fn admin_geocell(world: &mut World, client_id: u32, object_id: i32) {
     );
 }
 
-/// `AdminPathNode`'s `//path_find` — run the cell pathfinder from the GM to
-/// their target and dump every node of the route, Java's `PathFinding.findPath`
-/// with `playable = true`.
 pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32) {
     if world.path_finding < 1 {
         send_message(world, client_id, "PathFinding is disabled.");
@@ -528,17 +442,10 @@ pub(super) fn admin_path_find(world: &mut World, client_id: u32, object_id: i32)
     }
 }
 
-// ---------------------------------------------------------------------------
-// `AdminShutdown` + `AdminLogin` (category-4 sweep)
-// ---------------------------------------------------------------------------
-
-/// Java's `Shutdown` countdown announce marks (seconds).
 const SHUTDOWN_MARKS: &[u64] = &[
     540, 480, 420, 360, 300, 240, 180, 120, 60, 30, 10, 5, 4, 3, 2, 1,
 ];
 
-/// `Shutdown.sendServerQuit`: "The server will be coming down in $s1 sec.
-/// Please find a safe place to log out." to everyone online.
 fn send_server_quit(world: &World, seconds: u64) {
     let packet = server_packets::system_message_with(
         server_packets::sm_ids::THE_SERVER_WILL_BE_COMING_DOWN_IN_S1_SEC_PLEASE_FIND_A_SAFE_PLACE_TO_LOG_OUT,
@@ -547,8 +454,6 @@ fn send_server_quit(world: &World, seconds: u64) {
     world.broadcast_to_all_online(&packet);
 }
 
-/// `LoginServerThread.setServerStatus`: push the listing status to the login
-/// server and remember it (`getServerStatus` reads it back).
 fn set_server_status(world: &mut World, value: i32) {
     use network::loginlink::{LoginLinkCommand, status};
     world.login.server_status = value;
@@ -557,8 +462,6 @@ fn set_server_status(world: &mut World, value: i32) {
     });
 }
 
-/// `Shutdown.countdown`'s "Prevent players from logging in": with a minute or
-/// less to go the server is listed as down.
 fn close_logins_near_the_end(world: &mut World, remaining_secs: u64) {
     use network::loginlink::status;
     if remaining_secs <= 60 && world.login.server_status != status::STATUS_DOWN {
@@ -566,19 +469,12 @@ fn close_logins_near_the_end(world: &mut World, remaining_secs: u64) {
     }
 }
 
-/// Java `StringUtil.isNumeric`: non-empty, every char a digit.
 pub(super) fn is_numeric(s: &str) -> bool {
     !s.is_empty() && s.chars().all(|c| c.is_ascii_digit())
 }
 
-/// `AdminShutdown`'s `//server_shutdown <sec>` / `//server_restart <sec>`
-/// (`substring(22)` / `substring(21)`): a number starts the countdown (Java
-/// `Shutdown.startShutdown(activeChar, …)`); anything else is the usage line
-/// and the form; nothing at all is the form alone (`shutdown.htm`).
-///
-/// The final tick requests the game thread's graceful stop, which runs the
-/// save-all path `main` already wires; under systemd a "restart" is the same
-/// stop with the service manager bringing the process back.
+/// A restart is the same graceful stop; the service manager brings the process
+/// back.
 pub(super) fn admin_server_shutdown(
     world: &mut World,
     client_id: u32,
@@ -603,7 +499,6 @@ pub(super) fn admin_server_shutdown(
         send_shutdown_form(world, client_id);
         return;
     }
-    // `Integer.parseInt` past `i32` throws out of the handler: nothing.
     let Ok(seconds) = val.parse::<i32>() else {
         return;
     };
@@ -619,7 +514,6 @@ pub(super) fn admin_server_shutdown(
     begin_shutdown(world, seconds, restart);
 }
 
-/// An hour of the day on the 12-hour clock.
 pub(super) fn clock_12h(hour: i64) -> (i64, &'static str) {
     match hour {
         0 => (12, "AM"),
@@ -629,9 +523,6 @@ pub(super) fn clock_12h(hour: i64) -> (i64, &'static str) {
     }
 }
 
-/// `AdminShutdown.sendHtmlForm` — `shutdown.htm` with the player count and
-/// the game clock (`h:mm a`). Java's `%used%` is the JVM heap in use, which
-/// has no counterpart here.
 fn send_shutdown_form(world: &World, client_id: u32) {
     let t = data::model::game_time::game_time_minutes();
     let (h, m) = (t / 60, t % 60);
@@ -649,25 +540,14 @@ fn send_shutdown_form(world: &World, client_id: u32) {
     );
 }
 
-/// `Shutdown.startShutdown(null, seconds, restart)` — the countdown itself,
-/// shared by `//server_shutdown`, the scheduled restart and the watchdog, so
-/// all three announce alike and all three are cancelled by `//server_abort`.
-///
-/// Java announces the start once: `startShutdown` itself for a count that is
-/// not one of the marks, the countdown's first beat for one that is. Either
-/// way one message, now, which is what this sends.
-///
-/// A countdown started over a running one replaces it (Java aborts the old
-/// counter thread). The old chain's beats carry the old deadline and die on
-/// it; one started in the same tick for the same length keeps the chain it
-/// already has rather than running two.
+/// A countdown started over a running one replaces it: the old chain's beats
+/// carry the old deadline and die. One of the same length started in the same
+/// tick keeps the existing chain.
 pub(crate) fn begin_shutdown(world: &mut World, seconds: i32, restart: bool) {
     let secs = seconds.to_u64();
     let deadline = world.tick + secs * 10;
     let same_chain = world.pending_shutdown.is_some_and(|(d, _)| d == deadline);
     world.pending_shutdown = Some((deadline, restart));
-    // `startShutdown(0)` still says "0 sec" (0 is not a mark), but the
-    // countdown loop, which is what lists the server as down, never runs.
     send_server_quit(world, secs);
     if secs > 0 {
         close_logins_near_the_end(world, secs);
@@ -677,18 +557,8 @@ pub(crate) fn begin_shutdown(world: &mut World, seconds: i32, restart: bool) {
     }
 }
 
-/// `//server_abort` — cancel a running countdown (Java `Shutdown.abort`):
-/// "Server aborts shutting down|restarting and continues normal operation!"
-/// as an announcement, and the listing back from "down".
-///
-/// **J, fixed:** Java's countdown restores `STATUS_GM_ONLY` or `STATUS_AUTO`
-/// by `ServerGMOnly`, and then `run()`'s `ABORT` case sets `STATUS_AUTO`
-/// unconditionally, so aborting a countdown on a GM-only server opened it to
-/// everyone (even an abort before the last minute, when nothing had changed).
-/// Only the restore is kept.
 pub(super) fn admin_server_abort(world: &mut World, object_id: i32) {
     use network::loginlink::status;
-    // Java's `abort` with no counter running only logs.
     let Some((_, restart)) = world.pending_shutdown.take() else {
         return;
     };
@@ -722,8 +592,6 @@ pub(super) fn admin_server_abort(world: &mut World, object_id: i32) {
     );
 }
 
-/// Schedule the next countdown beat: the next Java announce mark, or the
-/// deadline itself.
 fn schedule_shutdown_tick(world: &mut World) {
     let Some((deadline, _)) = world.pending_shutdown else {
         return;
@@ -741,14 +609,12 @@ fn schedule_shutdown_tick(world: &mut World) {
     );
 }
 
-/// The countdown beat — announce the mark, or stop the server at 0. Java says
-/// nothing at 0: the last line players see is the 1-second warning.
 pub(crate) fn server_shutdown_tick(world: &mut World, beat_deadline: u64) {
     let Some((deadline, restart)) = world.pending_shutdown else {
-        return; // aborted — stale beat
+        return;
     };
     if deadline != beat_deadline {
-        return; // a replaced countdown's beat
+        return;
     }
     if world.tick >= deadline {
         if let Some(signal) = &world.shutdown_signal {
@@ -770,16 +636,12 @@ pub(crate) fn server_shutdown_tick(world: &mut World, beat_deadline: u64) {
     schedule_shutdown_tick(world);
 }
 
-/// Push login-server attributes and remember the ones `//server_login`'s
-/// page reads back (Java keeps them on `LoginServerThread`).
 fn push_server_status(world: &mut World, attrs: Vec<(i32, i32)>) {
     use network::loginlink::{LoginLinkCommand, status};
     for &(attr, value) in &attrs {
         match attr {
             status::SERVER_LIST_STATUS => {
                 world.login.server_status = value;
-                // `GeneralConfig.SERVER_GMONLY`: what a cancelled shutdown
-                // later lists the server as.
                 world.cfg.general.server_gm_only = value == status::STATUS_GM_ONLY;
             }
             status::MAX_PLAYERS => world.login.max_players = value,
@@ -792,7 +654,6 @@ fn push_server_status(world: &mut World, attrs: Vec<(i32, i32)>) {
         .send(LoginLinkCommand::ServerStatus { attrs });
 }
 
-/// `AdminLogin`'s `//server_gm_only` and `//server_all`.
 pub(super) fn admin_server_gm_only(world: &mut World, client_id: u32, gm_only: bool) {
     use network::loginlink::status;
     let value = if gm_only {
@@ -813,8 +674,6 @@ pub(super) fn admin_server_gm_only(world: &mut World, client_id: u32, gm_only: b
     admin_server_login(world, client_id);
 }
 
-/// A command's one number. The GM reads `usage` when it is missing and
-/// `not_a_number` when it does not parse.
 fn number_arg(
     world: &World,
     client_id: u32,
@@ -833,7 +692,6 @@ fn number_arg(
     number
 }
 
-/// `AdminLogin`'s `//server_max_player <n>`.
 pub(super) fn admin_server_max_player(world: &mut World, client_id: u32, args: &[&str]) {
     let usage = "Format is server_max_player <max>";
     let not_a_number = "Max players must be a number.";
@@ -845,8 +703,6 @@ pub(super) fn admin_server_max_player(world: &mut World, client_id: u32, args: &
     admin_server_login(world, client_id);
 }
 
-/// `AdminLogin`'s `//server_list_type <n | name…>` — a number is the bitmask,
-/// otherwise the words are `ServerConfig.getServerTypeId`'s.
 pub(super) fn admin_server_list_type(world: &mut World, client_id: u32, args: &[&str]) {
     if args.is_empty() {
         send_message(
@@ -880,11 +736,6 @@ pub(super) fn admin_server_list_type(world: &mut World, client_id: u32, args: &[
     admin_server_login(world, client_id);
 }
 
-/// `AdminLogin`'s `//server_list_age <n>`.
-///
-/// **J, fixed:** Java compares against `SERVER_LIST_AGE` but then writes the
-/// age into `SERVER_LIST_TYPE`, so the listing type was clobbered and every
-/// later run of the same age said "changed" again. The age is stored here.
 pub(super) fn admin_server_list_age(world: &mut World, client_id: u32, args: &[&str]) {
     let usage = "Format is server_list_age <number>";
     let Some(age) = number_arg(world, client_id, args, usage, "Age must be a number") else {
@@ -900,12 +751,8 @@ pub(super) fn admin_server_list_age(world: &mut World, client_id: u32, args: &[&
     admin_server_login(world, client_id);
 }
 
-/// `AdminLogin.showMainPage` — `//server_login`, the Server Management Menu.
-/// `data/html/admin/login.htm` is the page the five `//server_*` commands
-/// above are buttons on; without this it was a file nothing served.
 pub(super) fn admin_server_login(world: &World, client_id: u32) {
     use network::loginlink::status;
-    // `ServerStatus.STATUS_STRING[_status]`.
     let status_name = match world.login.server_status {
         status::STATUS_AUTO => "Auto",
         1 => "Good",
@@ -932,8 +779,6 @@ pub(super) fn admin_server_login(world: &World, client_id: u32) {
     );
 }
 
-/// `AdminLogin.getServerTypeName` — the `ServerListType` bitmask spelled out,
-/// `+`-joined in bit order.
 fn server_type_name(server_type: i32) -> String {
     const NAMES: [(i32, &str); 7] = [
         (0x01, "Normal"),

@@ -1,7 +1,3 @@
-//! The `<condition>` gates on a passive skill's stat modifiers — Java's
-//! `ConditionUsingItemType` / `ConditionUsingSlotType` armour and weapon
-//! checks, applied when composing a creature's modifier set.
-
 use crate::GameData;
 use crate::skill_tree::KnownSkills;
 
@@ -12,11 +8,8 @@ use super::skill::active_buff::ActiveBuff;
 use super::skill::condition::SkillCondition;
 use super::skill::effects::StatModifierEffect;
 
-/// Port of `ConditionUsingItemType.testImpl`'s armor branch, Salvation's form.
-/// A worn chest counts only with matching legs (or as full armor); a chest
-/// with bare or mismatched legs reads as `ArmorType::NONE`, as do two bare
-/// slots. Legs with no chest fall through to the worn mask, every equipped
-/// armor's type OR-ed together.
+/// A chest counts only with matching legs, or as full armor; bare or mismatched
+/// legs read as `NONE`. Legs with no chest fall through to the worn mask.
 pub(crate) fn armor_condition_passes(
     mask: u8,
     inventory: &Inventory,
@@ -52,9 +45,7 @@ pub(crate) fn armor_condition_passes(
     }
 }
 
-/// Java `Inventory.getWearedMask` over the armor bits: the type of every
-/// equipped armor, where an untyped left-hand armor is a `SHIELD`
-/// (`Armor`'s constructor). Weapon bits never meet an armor mask.
+/// An untyped left-hand armor counts as a `SHIELD`.
 fn worn_armor_mask(inventory: &Inventory, items: &crate::item_data::ItemData) -> u8 {
     use crate::item_data::SLOT_L_HAND;
     use crate::item_data::kinds::{ArmorType, ItemKind};
@@ -70,16 +61,8 @@ fn worn_armor_mask(inventory: &Inventory, items: &crate::item_data::ItemData) ->
         .fold(0, |m, ty| m | ty.mask_bit())
 }
 
-/// Whether a skill effect's `<weaponType>` condition (`mask`, an OR of
-/// `WeaponType::mask_bit`s) is satisfied by the currently equipped weapon. No
-/// weapon (or a type not in the mask) → `false`, so e.g. Weapon Mastery 249's
-/// `-30% MagicalAttackSpeed` only bites a BOW/POLE user, not a staff caster.
-/// Java `ConditionUsingSlotType(ItemTemplate.SLOT_LR_HAND)` — the equipped
-/// weapon occupies **both** hands.
-///
-/// Read off the weapon template's `bodypart`, which is how the datapack marks
-/// a two-hander, rather than by inferring it from the left hand being empty
-/// (that would also match an unarmed or shield-less one-hander).
+/// Two-handedness is read from the weapon's `bodypart`: an empty left hand
+/// would also match a one-hander with no shield.
 pub(crate) fn two_handed_weapon_equipped(
     inventory: &Inventory,
     items: &crate::item_data::ItemData,
@@ -104,8 +87,6 @@ pub fn weapon_condition_passes(
     mask & items.weapon_type(weapon.item_id).mask_bit() != 0
 }
 
-/// Whether an effect's own conditions hold: the tests Java makes in the
-/// effect's `pump` and `canPump`, for a passive and for a live buff alike.
 pub(crate) fn effect_counts(
     m: &StatModifierEffect,
     inventory: &Inventory,
@@ -115,42 +96,14 @@ pub(crate) fn effect_counts(
     (m.armor_condition == 0 || armor_condition_passes(m.armor_condition, inventory, items))
         && (m.weapon_condition == 0
             || weapon_condition_passes(m.weapon_condition, inventory, items))
-        // `ConditionUsingSlotType(SLOT_LR_HAND)` — a *separate* axis from the
-        // weapon type: the same blunt bonus is off while a one-handed mace is
-        // equipped.
         && (!m.two_handed || two_handed_weapon_equipped(inventory, items))
-        // `AbstractConditionalHpEffect.canPump`:
-        // `(_hpPercent <= 0) || (effected.getCurrentHpPercent() <= _hpPercent)`.
         && (m.hp_percent <= 0 || hp_percent_now <= m.hp_percent)
 }
 
-/// The passive buffs a player's skill book contributes **right now**, with each
-/// effect's own conditions evaluated against the state they name.
-///
-/// `grants` are the `store = false` sets, `skill_id → level`, each with the
-/// sub-levels it grants at (only option grants have any: a talisman's
-/// variant): the item /
-/// augment / soul crystal grants ([`OptionSkills`]) and the clan, residence
-/// and siege grants ([`ClanSkills`]). Java keeps them in the same `_skills`
-/// map, so their passives are gated and pumped exactly like learned ones. On
-/// a shared id the book's level wins, then the earlier set's.
-///
-/// [`OptionSkills`]: crate::model::components::skills::OptionSkills
-/// [`ClanSkills`]: crate::model::components::skills::ClanSkills
-///
-/// `hp_percent_now` is Java's `effected.getCurrentHpPercent()` —
-/// `(int) ((currentHp * 100) / maxHp)` — read by the
-/// `AbstractConditionalHpEffect` family. It is a parameter rather than a
-/// component read because this runs from `Player::from_char`, before the
-/// entity exists.
-///
-/// `night` is `GameTimeTaskManager.isNight()`, read by `NightStatModify.pump`
-/// (Shadow Sense 294): its grants join the effects only at night.
-///
-/// `passive_gate` is the skill's own `checkConditions(PASSIVE, …)`: the
-/// world-aware `gameserver::game_loop::skills::conditions::passive_stat_gate`
-/// from the live pump, the equipment-only `passive_equipment_gate` from
-/// `Player::from_char`, which has no world.
+/// `grants` are the unsaved sets (item options, clan, residence and siege
+/// skills). On a shared id the book's level wins, then the earlier set's.
+/// `hp_percent_now` and `passive_gate` are parameters because this also runs
+/// before the player is in the world.
 pub fn conditioned_passive_buffs(
     data: &GameData,
     skills: &SkillBook,
@@ -177,23 +130,15 @@ pub fn conditioned_passive_buffs(
     });
     let book = skills.0.iter().map(|(id, level)| (id, level, 0));
     for (&skill_id, &level, sub) in book.chain(granted_only) {
-        // A grant at a sub-level (a talisman's variant) pumps that instance;
-        // a book entry never has one here.
         let Some(skill) = data.skill_data.get_enchanted(skill_id, level, sub) else {
             continue;
         };
         if skill.operate_type != OperateType::Passive {
             continue;
         }
-        // Java `checkConditions(PASSIVE, …)` — a passive whose own
-        // `<passiveConditions>` don't hold contributes nothing (G34 S1).
         if !passive_gate(skill) {
             continue;
         }
-        // Every `pump` the skill carries, including the handlers kept as their
-        // own variants (`VampiricAttack`, `DamageShield`, `ReflectSkill`,
-        // `ReduceDropPenalty`, `SphericBarrier`, `PolearmSingleTarget`): Java
-        // pumps a passive's effects exactly as a buff's.
         let night_grants = skill.night_stat_effects().filter(|_| night);
         let applicable: Vec<StatModifierEffect> = skill
             .stat_modifier_effects()
@@ -209,14 +154,8 @@ pub fn conditioned_passive_buffs(
     out
 }
 
-/// The world-less half of `gameserver::game_loop::skills::conditions::passive_stat_gate`,
-/// for the one caller that runs
-/// before the creature is in the world: `Player::from_char`'s first stat fold
-/// (`model::player_load`). It answers the equipment conditions, the only ones
-/// an `Inventory` can, and passes the rest; enter-world's
-/// `refresh_conditioned_passives` re-runs the full gate before the player
-/// acts, so a passive this lets through is taken off there if its other
-/// conditions fail.
+/// Answers only the equipment conditions and passes the rest; enter-world's
+/// `refresh_conditioned_passives` runs the full gate before the player acts.
 pub(crate) fn passive_equipment_gate(
     skill: &Skill,
     inventory: &Inventory,
@@ -239,12 +178,10 @@ pub(crate) fn passive_equipment_gate(
     })
 }
 
-/// The inventory-only half, for [`passive_equipment_gate`].
 fn weapon_mask_of(inv: &Inventory, items: &crate::item_data::ItemData) -> Option<(u32, bool)> {
     weapon_mask_of_id(inv.paperdoll_item_id(PaperdollSlot::RHand), items)
 }
 
-/// The weapon `rhand`'s type mask and two-handedness; `None` for no weapon.
 #[must_use]
 pub fn weapon_mask_of_id(rhand: i32, items: &crate::item_data::ItemData) -> Option<(u32, bool)> {
     if rhand == 0 {
@@ -258,8 +195,8 @@ pub fn weapon_mask_of_id(rhand: i32, items: &crate::item_data::ItemData) -> Opti
     ))
 }
 
-/// `EquipArmorSkillCondition`: the chest must be of a listed type; a full-body
-/// chest settles it, otherwise the legs must match too.
+/// A full-body chest settles it; otherwise the legs must be of a listed type
+/// too.
 #[must_use]
 pub fn wears_armor_of(inv: &Inventory, items: &crate::item_data::ItemData, mask: u8) -> bool {
     let chest = inv.paperdoll_item_id(PaperdollSlot::Chest);
@@ -276,7 +213,6 @@ pub fn wears_armor_of(inv: &Inventory, items: &crate::item_data::ItemData, mask:
     legs != 0 && items.armor_type(legs).mask_bit() & mask != 0
 }
 
-/// `caster.getSecondaryWeaponItem().getItemType() == ArmorType.SIGIL`.
 #[must_use]
 pub fn holds_sigil(inv: &Inventory, items: &crate::item_data::ItemData) -> bool {
     let lhand = inv.paperdoll_item_id(PaperdollSlot::LHand);

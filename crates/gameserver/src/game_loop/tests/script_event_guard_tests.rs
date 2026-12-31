@@ -1,14 +1,9 @@
-//! What a client may press: a script answers only through its own NPCs or the
-//! page that carries its button, the tutorial window only what its page
-//! offered, and no script shows a page the client made up.
-
 use super::*;
 use crate::game_loop::quests::{self, process_script_event};
 use data::model::components::player::{LastFolkNpc, LastQuestNpc};
 use std::sync::Mutex;
 
 const PLAYER: i32 = 3001;
-/// The script's own NPC, and one it has nothing to do with.
 const OWN: i32 = 900_001;
 const FOREIGN: i32 = 900_002;
 const OWN_ID: i32 = 30001;
@@ -16,8 +11,6 @@ const FOREIGN_ID: i32 = 30002;
 
 type Log = Arc<Mutex<Vec<String>>>;
 
-/// Logs every event with its NPC and, like many shipped scripts, answers with
-/// the event itself as the page to show.
 struct Echo(Log);
 
 impl quests::QuestScript for Echo {
@@ -62,7 +55,6 @@ fn take(log: &Log) -> Vec<String> {
     std::mem::take(&mut *log.lock().unwrap())
 }
 
-/// The server shows the player a page.
 fn show(world: &World, packet: Vec<u8>) {
     crate::game_loop::helpers::send_to_client(world, 1, packet);
 }
@@ -78,7 +70,6 @@ fn a_script_does_not_answer_through_a_foreign_npc() {
     process_script_event(&mut world, 1, PLAYER, "EchoTest", "ping");
     assert!(take(&log).is_empty(), "not its NPC");
 
-    // The one talked to before it is, and stands in range too.
     world.objects.add_components(&PLAYER, LastQuestNpc(OWN));
     process_script_event(&mut world, 1, PLAYER, "EchoTest", "ping");
     assert_eq!(take(&log), [format!("ping {OWN}")]);
@@ -88,8 +79,6 @@ fn a_script_does_not_answer_through_a_foreign_npc() {
     assert_eq!(take(&log), [format!("ping {OWN}")]);
 }
 
-/// Quest pages and default chat pages carry other scripts' buttons (an
-/// instance's entrance, say): the NPC whose page it was answers for them.
 #[test]
 fn a_page_may_carry_another_scripts_button() {
     let (mut world, _rx, log) = echo_world();
@@ -133,7 +122,6 @@ fn tutorial_presses_charge_the_bypass_window() {
     world.objects.add_components(&PLAYER, LastFolkNpc(OWN));
     let page = "<a action=\"bypass -h Script EchoTest ping\">x</a>";
     show(&world, server_packets::tutorial_show_html(page));
-    // One that no page offered charges nothing.
     tutorial_press(&mut world, "Script EchoTest pong");
     tutorial_press(&mut world, "Script EchoTest ping");
     tutorial_press(&mut world, "Script EchoTest ping");
@@ -156,8 +144,6 @@ fn an_event_is_never_shown_as_html_nor_leaves_the_scripts_folder() {
     assert!(!any_html(&mut rx).is_empty(), "a page of its own opens");
 }
 
-/// Each asked for a page one of its buttons opens, then for one it shows only
-/// by its own choice.
 #[test]
 fn menu_scripts_show_only_the_pages_their_buttons_open() {
     for (script, npc_id, offered, hidden) in [

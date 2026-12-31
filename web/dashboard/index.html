@@ -9,20 +9,8 @@
       content="BattleCrab is a custom Lineage II server built on the Salvation chronicle and written from scratch in Rust. Now in early alpha and open to everyone — create your account and play."
     />
     <!--
-      Link previews.
-
-      The phase named in these descriptions is duplicated from src/lib/status.ts,
-      which this file cannot import. tests/link-preview.test.ts fails if they
-      drift apart.
-
-      og:image MUST be an absolute URL — crawlers do not resolve a relative path
-      the way a browser does, and a relative one is the usual reason a card
-      renders with no picture. The host is hardcoded rather than built from the
-      current origin because these tags are read by bots that never run JS.
-
-      og-image.jpg is copied verbatim by build.ts, deliberately unhashed: a
-      content-hashed name would change on every rebuild and invalidate the URL
-      already cached by every platform that has scraped it.
+      The phase in these descriptions repeats src/lib/status.ts. og:image must
+      be an absolute URL with a stable name: crawlers cache it.
     -->
     <meta property="og:title" content="BattleCrab — custom Lineage II Salvation server" />
     <meta
@@ -41,8 +29,7 @@
       content="BattleCrab — the world of Lineage II, made our own. A custom server written from scratch in Rust."
     />
 
-    <!-- Twitter reads og:* for everything except the card type, and without
-         this it renders a small square thumbnail instead of the wide card. -->
+    <!-- Without this Twitter shows a small square thumbnail. -->
     <meta name="twitter:card" content="summary_large_image" />
 
     <meta name="theme-color" content="#0057b7" />
@@ -51,8 +38,8 @@
     <link rel="apple-touch-icon" href="./assets/apple-touch-icon.png" />
 
     <script>
-      // Applied before first paint so a dark-theme visitor never sees a white
-      // flash. Mirrors the logic in src/lib/theme.tsx — keep the two in sync.
+      // Before first paint, to avoid a white flash. Keep in sync with
+      // src/lib/theme.tsx.
       (function () {
         try {
           var stored = localStorage.getItem("bc-theme");

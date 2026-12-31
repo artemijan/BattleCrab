@@ -1,8 +1,3 @@
-//! Levels 46–57 in the Outlaw Forest and the Sea of Spores: the subclass
-//! hunt 745, Leo's warning fires (10707), Kekropus's and Navari's letters to
-//! Andy (10397, 10779) and the badge, alphabet and barrier quests after them
-//! (10398, 10399, 10708; 10780, 10781).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, complete, kill, kill_until, letter, npc_here, stand_at, ti_world,
@@ -29,8 +24,6 @@ const BACON: i32 = 33846;
 const HOLINT: i32 = 30191;
 const BARRIER_ENFORCER: i32 = 33960;
 
-/// 745 needs a subclass; Kelios's button works only at the first step
-/// (F177); Mouen pays for 20 + 50 + 80 drops.
 #[test]
 fn q745_the_outlaws_are_incoming() {
     let (mut world, _rx) = ti_world(46);
@@ -77,8 +70,6 @@ fn q745_the_outlaws_are_incoming() {
     assert!(quest_completed(&world, PLAYER, Q745));
 }
 
-/// Leo's warning fire calls up a vengeful spirit; five marks. F178: the
-/// fire's button does nothing at Leo.
 #[test]
 fn q10707_flames_of_sorrow() {
     let (mut world, _rx) = ti_world(46);
@@ -103,8 +94,6 @@ fn q10707_flames_of_sorrow() {
     assert!(quest_completed(&world, PLAYER, Q10707));
 }
 
-/// Kekropus's letter to Andy, the badges, the alphabet and the barrier key.
-/// F176: no start out of order; F178: the key works only at the Enforcer.
 #[test]
 fn q10397_to_q10708_the_giants_alphabet() {
     let (mut world, mut rx) = ti_world(52);
@@ -171,8 +160,6 @@ fn q10397_to_q10708_the_giants_alphabet() {
     assert!(quest_completed(&world, PLAYER, Q10708));
 }
 
-/// The Ertheia side: Navari's letter to Andy, the eighty kills and the
-/// eighty fragments. 10398 is not offered to Ertheia.
 #[test]
 fn q10779_to_q10781_the_ertheia_barrier() {
     let (mut world, mut rx) = ti_world(52);

@@ -1,6 +1,3 @@
-//! The Seven Signs story: 192–198 from level 79, 10292 from 81, and the
-//! instances they pass through.
-
 use super::freya_line_tests::inner_talk;
 use super::*;
 use crate::game_loop::testutils::story::{
@@ -15,8 +12,6 @@ fn disguise(world: &mut World, form: i32) {
 
 const Q192: &str = "Q00192_SevenSignsSeriesOfDoubt";
 
-/// 192: the movie, Hector, Stan, the body, the letter. F203: `back` is the
-/// movie's timer, not a button.
 #[test]
 fn q192_series_of_doubt() {
     let (mut world, _rx) = ti_world(78);
@@ -55,8 +50,6 @@ fn q192_series_of_doubt() {
 
 const Q193: &str = "Q00193_SevenSignsDyingMessage";
 
-/// 193: one necklace, one fight at a time; the monster leaves after five
-/// minutes and Cain can call it again. F176, F203.
 #[test]
 fn q193_dying_message() {
     let (mut world, _rx) = ti_world(79);
@@ -95,8 +88,6 @@ fn q193_dying_message() {
 
 const Q194: &str = "Q00194_SevenSignsMammonsContract";
 
-/// 194: three disguises, three items. F203: the frog keeps its bead from a
-/// player out of disguise.
 #[test]
 fn q194_mammons_contract() {
     let (mut world, _rx) = ti_world(79);
@@ -149,7 +140,6 @@ fn q194_mammons_contract() {
 
 const Q195: &str = "Q00195_SevenSignsSecretRitualOfThePriests";
 
-/// 195: the card, the disguise, the password device's teleport, the shelf.
 #[test]
 fn q195_secret_ritual_of_the_priests() {
     let (mut world, _rx) = ti_world(79);
@@ -181,8 +171,6 @@ fn q195_secret_ritual_of_the_priests() {
 
 const Q196: &str = "Q00196_SevenSignsSealOfTheEmperor";
 
-/// 196: Iason's merchant serves the player he spoke to first. F203: his
-/// buttons do nothing from Iason, and the staff comes once.
 #[test]
 fn q196_seal_of_the_emperor() {
     let (mut world, _rx) = ti_world(79);
@@ -239,7 +227,6 @@ fn q196_seal_of_the_emperor() {
 
 const Q197: &str = "Q00197_SevenSignsTheSacredBookOfSeal";
 
-/// 197: Lawrence's fight, one at a time (F203), and Sophia's text.
 #[test]
 fn q197_the_sacred_book_of_seal() {
     let (mut world, _rx) = ti_world(79);
@@ -267,8 +254,6 @@ fn q197_the_sacred_book_of_seal() {
     assert!(quest_completed(&world, PLAYER, Q197));
 }
 
-/// Iason's merchant nobody turns to, and Lawrence's monster nobody beats, say
-/// a last line and leave when their time is up.
 #[test]
 fn the_merchant_and_the_monster_leave_when_their_time_is_up() {
     type Summon = (&'static str, i32, &'static str, &'static str);
@@ -297,7 +282,6 @@ const Q198: &str = "Q00198_SevenSignsEmbryo";
 const HIDEOUT: &str = "SSQHideoutOfTheDawn";
 const EVIL_THOUGHTS: i32 = 27346;
 
-/// Wood's hideout, Franz, the monster, and its sculpture read. F176, F209.
 #[test]
 fn q198_embryo() {
     let (mut world, _rx) = ti_world(79);
@@ -313,7 +297,6 @@ fn q198_embryo() {
     event(&mut world, franz, Q198, "fight");
     assert_eq!(inner(&world, EVIL_THOUGHTS).len(), 1, "F209: one at a time");
 
-    // F209: whoever's hideout closed on the fight finds Franz ready again.
     let instance = inside(&world);
     game_loop::space::instances::destroy(&mut world, instance);
     warp_to_npc(&mut world, wood);
@@ -335,8 +318,6 @@ fn q198_embryo() {
     assert_eq!(item_count(&world, PLAYER, 15312), 1);
 }
 
-/// Franz heals the fighter while the monster lives, which leaves after five
-/// minutes; he does not go on without it. F209.
 #[test]
 fn q198_franz_stands_by() {
     let (mut world, _rx) = ti_world(79);
@@ -361,8 +342,8 @@ fn q198_franz_stands_by() {
     assert!(heals(&mut world, 31), "a heal within half a minute");
     seconds(&mut world, 270);
     assert!(inner(&world, EVIL_THOUGHTS).is_empty(), "it has left");
-    // A heal begun in the monster's last second is still being cast (2 s)
-    // when it goes, once in a couple of hundred runs: let that one run out.
+    // A heal begun in the monster's last second is still being cast (2 s) when
+    // it goes, in rare runs: let it run out.
     seconds(&mut world, 3);
     assert!(!heals(&mut world, 60), "F209: and Franz rests");
     assert_eq!(quest_cond(&world, PLAYER, Q198), Some(1));
@@ -371,7 +352,6 @@ fn q198_franz_stands_by() {
 const Q10292: &str = "Q10292_SevenSignsGirlOfDoubt";
 const TENT: &str = "SSQElcadiasTent";
 
-/// Franz, Elcadia's two tests and Hardin. F176, F209.
 #[test]
 fn q10292_girl_of_doubt() {
     let (mut world, mut rx) = ti_world(81);
@@ -435,13 +415,11 @@ fn q10292_girl_of_doubt() {
     assert!(quest_completed(&world, PLAYER, Q10292));
     let elcadia = inner(&world, 32784)[0];
     talk(&mut world, elcadia, TENT);
-    // F209: a look at the next quest does not shut the tent.
     warp_to_npc(&mut world, man);
     talk(&mut world, man, TENT);
     assert_ne!(inside(&world), 0, "the next quest starts there");
 }
 
-/// Franz's button only sends on a player he has not sent yet. F209.
 #[test]
 fn q10292_franz_does_not_turn_the_quest_back() {
     let (mut world, _rx) = ti_world(81);

@@ -1,6 +1,3 @@
-//! Servers of the run's own: a migrated throwaway database, the login and game
-//! server binaries beside this one, and ports nothing else uses.
-
 use std::net::{SocketAddr, TcpListener};
 use std::path::PathBuf;
 use std::process::{Child, Command, Stdio};
@@ -9,7 +6,6 @@ use std::time::{Duration, Instant};
 pub struct Servers {
     pub login: SocketAddr,
     pub db_url: String,
-    /// The fingerprint of the key both servers use.
     pub key: String,
     pub dir: PathBuf,
     children: Vec<Child>,
@@ -68,8 +64,8 @@ impl Servers {
                 .env(format!("{prefix}DATABASE_URL"), &s.db_url)
                 .env(format!("{prefix}MONITOR_INTERNALMONITORPORT"), "0")
                 .env(format!("{prefix}SERVER_TLSKEYFILE"), &key_file)
-                // The console output below is the log; files would land in the
-                // datapack, beside those of a server that is up there.
+                // File logs are off: they would land in the datapack, beside
+                // those of a server running from it.
                 .env(format!("{prefix}LOGGING_FILEENABLE"), "False")
                 .env(format!("{prefix}LOGGING_ERRORFILEENABLE"), "False")
                 .env(format!("{prefix}LOGGING_AUDITENABLE"), "False")
@@ -84,16 +80,13 @@ impl Servers {
             "loginserver",
             "DIST_LOGIN_CONFIG_",
             &[
-                // A scenario's `login NAME` is a new account.
                 ("AUTOCREATEACCOUNTS", "True".into()),
                 ("LOGINSERVERHOSTNAME", "127.0.0.1".into()),
                 ("LOGINSERVERPORT", login.to_string()),
                 ("LOGINHOSTNAME", "127.0.0.1".into()),
                 ("LOGINPORT", link.to_string()),
-                // The database is new, so the game server is not in it yet.
                 ("ACCEPTNEWGAMESERVER", "True".into()),
                 ("INTERNALSTATUSPORT", "0".into()),
-                // Every client of the run comes from one address.
                 ("ENABLEFLOODPROTECTION", "False".into()),
             ],
         )?;
@@ -135,7 +128,6 @@ impl Servers {
             .map_or_default(|b| String::from_utf8_lossy(&b).into_owned())
     }
 
-    /// Warnings, errors and panics the game server logged once it was up.
     pub fn complaints(&self) -> Vec<String> {
         self.game_log()
             .lines()
@@ -146,7 +138,6 @@ impl Servers {
     }
 }
 
-/// A log line without its colours.
 fn plain(line: &str) -> String {
     let mut out = String::new();
     let mut chars = line.chars();

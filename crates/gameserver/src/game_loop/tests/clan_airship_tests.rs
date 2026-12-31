@@ -1,7 +1,3 @@
-//! Clan airships (`ControllableAirShip`, `AirShipManager`,
-//! `AirShipController`, `AirshipAction`, `MoveToLocationAirShip`,
-//! `RefuelAirship`, Lekon), from Salvation's Java.
-
 use super::*;
 use crate::game_loop::space::airships::{self, AirShip};
 use crate::game_loop::space::clan_airships::{self, DOCKS, LICENSE, STARSTONE};
@@ -10,7 +6,6 @@ use network::server_packets::sm_ids;
 
 pub(super) const LEADER: i32 = 3001;
 const CLAN: i32 = 700;
-/// Keucereus North: dock 2.
 const NORTH: usize = 2;
 const STONE_OID: i32 = 90_001;
 const LICENSE_OID: i32 = 90_002;
@@ -25,7 +20,6 @@ pub(super) struct Fixture {
     controller: i32,
 }
 
-/// The fuel last sent to the database for the clan's ship.
 fn saved_fuel(f: &mut Fixture) -> Option<i32> {
     drain_db(&mut f.db).iter().rev().find_map(|c| match *c {
         db::DbCommand::SaveAirShip {
@@ -89,7 +83,6 @@ fn the_ship(world: &World) -> Option<i32> {
         .find(|s| ship_state(world, *s).owner_id != 0)
 }
 
-/// Run the world until `done` holds, collecting what the leader was sent.
 fn run_until(f: &mut Fixture, mut done: impl FnMut(&World) -> bool) -> Vec<Vec<u8>> {
     let mut seen = Vec::new();
     for _ in 0..100_000 {
@@ -106,7 +99,6 @@ fn licensed(f: &mut Fixture) {
     f.world.air_ship_licenses.insert(CLAN, 600);
 }
 
-/// Summon, and wait until the ship has docked.
 pub(super) fn summoned_and_docked(f: &mut Fixture) -> i32 {
     licensed(f);
     give_item(&mut f.world, LEADER, STONE_OID, STARSTONE, 5);
@@ -134,7 +126,6 @@ fn steer(f: &mut Fixture, command: i32, p1: i32, p2: i32) {
     send_ex(&mut f.world, 1, 0x35, &w.into_bytes());
 }
 
-/// Aboard, at the helm, holding it.
 pub(super) fn captain(f: &mut Fixture, ship: i32) {
     ask_controller(f, "board");
     walk_on_deck(f, ship, (0x16e, 0, 0x6b));
@@ -184,7 +175,6 @@ fn registering_a_license() {
     );
     assert!(!f.world.air_ship_licenses.contains_key(&CLAN));
 
-    // With the licence item, a small clan is still refused.
     give_item(&mut f.world, LEADER, LICENSE_OID, LICENSE, 1);
     f.world.clans.get_mut(&CLAN).unwrap().level = 4;
     assert!(answered_with(
@@ -225,7 +215,6 @@ fn summoning_flies_in_docks_and_leaves_after_five_minutes() {
         (DOCKS[NORTH].zone_id, DOCKS[NORTH].oust)
     );
 
-    // Another summon at the same dock.
     drain(&mut f.rx);
     ask_controller(&mut f, "summon");
     assert!(has_sm(
@@ -233,17 +222,15 @@ fn summoning_flies_in_docks_and_leaves_after_five_minutes() {
         sm_ids::THE_CLAN_OWNED_AIRSHIP_ALREADY_EXISTS
     ));
 
-    // Five minutes later the empty ship takes off, and the dock is free.
     run_until(&mut f, |w| w.air_ship_docks[NORTH].docked.is_none());
     assert!(!f.world.air_ship_docks[NORTH].busy);
-    // Empty and away from a dock, it is gone at the next check.
     run_until(&mut f, |w| {
         w.air_ships.iter().all(|s| ship_state(w, *s).owner_id == 0)
     });
 }
 
-/// The client names its own seat. The square of this one does not fit an
-/// `i32`: it turned negative, which counted as near.
+/// The seat comes from the client: its squared distance must not overflow
+/// `i32`, or a forged seat counts as near.
 #[test]
 fn the_helm_is_out_of_reach_from_a_forged_seat() {
     let mut f = fixture();
@@ -289,11 +276,9 @@ fn taking_the_helm() {
         "the captain"
     );
 
-    // "Exit Airship" from the helm only lets go of it.
     clan_airships::airship_action(&mut f.world, LEADER, 4);
     assert_eq!(ship_state(&f.world, ship).captain, 0);
     assert!(f.world.objects.has_component::<InVehicle>(&LEADER));
-    // Docked, a second time gets the rider off.
     clan_airships::airship_action(&mut f.world, LEADER, 4);
     assert!(!f.world.objects.has_component::<InVehicle>(&LEADER));
 }
@@ -317,7 +302,6 @@ fn a_dock_destination_costs_fuel_and_jumps() {
     );
     assert_eq!(i32::from_le_bytes(list[7..11].try_into().unwrap()), 3);
 
-    // Seed of Destruction: entry 1 (fuel 100).
     let fuel = ship_state(&f.world, ship).fuel;
     steer(&mut f, 4, 1, 0);
     assert_eq!(ship_state(&f.world, ship).fuel, fuel - 100);
@@ -333,7 +317,6 @@ fn a_dock_destination_costs_fuel_and_jumps() {
     let me = maybe_position(&f.world, LEADER).unwrap();
     assert_eq!((me.x, me.y), (at.x, at.y), "the captain came along");
 
-    // Too little fuel for another.
     f.world
         .objects
         .get_component_mut::<AirShip>(&ship)
@@ -353,10 +336,8 @@ fn steering_turning_and_stopping_mid_flight() {
     let mut f = fixture();
     let ship = summoned_and_docked(&mut f);
     captain(&mut f, ship);
-    // Docked, the helm does not steer.
     steer(&mut f, 2, 0, 0);
     assert!(!airships::is_moving(&f.world, ship));
-    // Off the dock: take the first destination (no fuel), then steer.
     steer(&mut f, 4, -1, 0);
     run_until(&mut f, |w| {
         ship_state(w, ship).path.is_none() && !airships::is_moving(w, ship)
@@ -364,7 +345,7 @@ fn steering_turning_and_stopping_mid_flight() {
     let start = maybe_position(&f.world, ship).unwrap();
     steer(&mut f, 0, start.x - 2800, start.y);
     assert!(airships::is_moving(&f.world, ship));
-    advance_ticks(&mut f.world, 50); // 5 s at 280: 1400 units
+    advance_ticks(&mut f.world, 50);
     drain(&mut f.rx);
     steer(&mut f, 1, 0, 0);
     let out = drain(&mut f.rx);
@@ -376,11 +357,9 @@ fn steering_turning_and_stopping_mid_flight() {
         at.x
     );
     assert!(!airships::is_moving(&f.world, ship));
-    // Up: 300 higher.
     steer(&mut f, 2, 0, 0);
     run_until(&mut f, |w| !airships::is_moving(w, ship));
     assert_eq!(maybe_position(&f.world, ship).unwrap().z, start.z + 300);
-    // A point east of Gracia's edge is ignored.
     steer(&mut f, 0, -166_000, start.y);
     assert!(!airships::is_moving(&f.world, ship));
 }
@@ -396,7 +375,6 @@ fn landing_with_riders_sets_them_down_and_keeps_the_fuel() {
     });
     f.world.comp_mut::<AirShip>(ship).fuel = 321;
     drain_db(&mut f.db);
-    // Fly back into the North dock.
     let land = DOCKS[NORTH].arrival[1];
     steer(&mut f, 0, land.x, land.y);
     run_until(&mut f, |w| !w.air_ships.contains(&ship));
@@ -404,7 +382,7 @@ fn landing_with_riders_sets_them_down_and_keeps_the_fuel() {
     let me = maybe_position(&f.world, LEADER).unwrap();
     assert_eq!((me.x, me.y), (DOCKS[NORTH].oust.0, DOCKS[NORTH].oust.1));
     assert!(f.world.air_ship_docks[NORTH].docked.is_none());
-    // F55: the ship's own fuel is stored, not the licence's old value.
+    // The ship's own fuel is stored, not the licence's old value.
     assert_eq!(f.world.air_ship_licenses.get(&CLAN), Some(&321));
     assert_eq!(saved_fuel(&mut f), Some(321));
 }
@@ -442,7 +420,6 @@ fn energy_star_stones_refuel_from_on_board() {
     let mut f = fixture();
     let ship = summoned_and_docked(&mut f);
     give_item(&mut f.world, LEADER, STONE_OID, STARSTONE, 3);
-    // Not aboard: the condition refuses.
     items::handle_use_item(&mut f.world, 1, &use_item_body(STONE_OID));
     assert_eq!(item_count(&f.world, LEADER, STARSTONE), 3);
 
@@ -458,7 +435,6 @@ fn energy_star_stones_refuel_from_on_board() {
     );
     assert_eq!(item_count(&f.world, LEADER, STARSTONE), 2);
 
-    // No room for 25 more.
     f.world
         .objects
         .get_component_mut::<AirShip>(&ship)
@@ -470,7 +446,6 @@ fn energy_star_stones_refuel_from_on_board() {
     assert_eq!(item_count(&f.world, LEADER, STARSTONE), 2);
 }
 
-/// An `npc_id` appears where the leader stands, who has just spoken to it.
 fn meet(f: &mut Fixture, npc_id: i32) {
     let me = maybe_position(&f.world, LEADER).unwrap();
     let npc = crate::game_loop::npc::spawn::spawn_npc_at(&mut f.world, npc_id, me.x, me.y, me.z, 0)
@@ -480,13 +455,11 @@ fn meet(f: &mut Fixture, npc_id: i32) {
         .add_components(&LEADER, data::model::components::player::LastFolkNpc(npc));
 }
 
-/// What the player is sent for a click on `link`.
 fn click(f: &mut Fixture, link: &str) -> Vec<Vec<u8>> {
     bypass(&mut f.world, 1, link);
     drain(&mut f.rx)
 }
 
-/// Whether an html page sent to the player says `text` (UTF-16 on the wire).
 fn page_says(out: &[Vec<u8>], text: &str) -> bool {
     out.iter().any(|p| contains_utf16(p, text))
 }
@@ -535,7 +508,6 @@ fn nottingale_sends_those_without_a_ship_to_lekon() {
 
     licensed(&mut f);
     assert!(page_says(&ask(&mut f), "chief enemies"));
-    // While the clan's ship is out, it is Lekon again.
     clan_airships::spawn(&mut f.world, CLAN, DOCKS[NORTH].spawn);
     assert!(page_says(&ask(&mut f), "go meet Engineer Lekon"));
 }

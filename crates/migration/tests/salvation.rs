@@ -1,7 +1,3 @@
-//! `m20261028_000001_salvation` against a database that already holds
-//! Interlude rows: the two rebuilt tables keep their data, and the grand boss
-//! seed never overwrites a live boss's state.
-
 use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;
@@ -48,7 +44,6 @@ async fn an_interlude_database_keeps_its_rows() {
         "INSERT INTO character_shortcuts (charId, slot, page, type, shortcut_id, level, class_index) \
          VALUES (1, 0, 0, 2, 56, NULL, 0), (1, 1, 0, 2, 3, 7, 0)",
         "INSERT INTO buffer_schemes (object_id, scheme_name, skills) VALUES (1, 'pve', '1204,1040')",
-        // Queen Ant mid-respawn on the live server.
         "INSERT INTO grandboss_data (boss_id, loc_x, loc_y, loc_z, heading, respawn_time, \
          currentHP, currentMP, status) VALUES (29001, 1, 2, 3, 0, 999, 10.5, 1.0, 3)",
     ] {

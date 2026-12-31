@@ -1,9 +1,3 @@
-//! Pantheon AI — port of `dist/game/data/scripts/ai/areas/TalkingIsland/Pantheon/`.
-//! Talking Island's first guide: he points a player who has not begun
-//! [`crate::scripts::quests::q10320_lets_go_to_the_central_square`] at the tutorial quests,
-//! sends players of level 20 and up to the Museum, and every ten seconds
-//! asks whether it is better to end destiny or start it.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const PANTHEON: i32 = 32972;
@@ -11,7 +5,6 @@ const MUSEUM: (i32, i32, i32) = (-114_711, 243_911, -7968);
 const MIN_LEVEL: i32 = 20;
 const TOP_CENTER: i32 = 2;
 
-// NpcStringIds
 const IS_IT_BETTER_TO_END_DESTINY_OR_START_DESTINY: i32 = 1_811_291;
 const BEGIN_TUTORIAL_QUESTS: i32 = 1_600_026;
 

@@ -1,10 +1,3 @@
-//! Grave Robber Rescue (450) — port of
-//! `dist/game/data/scripts/quests/Q00450_GraveRobberRescue/`: Kanemika's
-//! daily from 80. The grave robber warriors hand over the Evidence of
-//! Migration two times in three and walk off; the third turns on the player,
-//! filled with dark energy. F176: the start button checks nothing; the port
-//! checks level and state.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::talk;
 use network::server_packets::quest_sounds;
@@ -19,7 +12,6 @@ const MIN_LEVEL: i32 = 80;
 const GRUNT_WHATS_WRONG_WITH_ME: i32 = 1_800_828;
 const GRUNT_OH: i32 = 1_800_829;
 const THE_WARRIOR_IS_ATTACKING_YOU: i32 = 1_800_830;
-/// `ExShowScreenMessage` position 5, as Java passes it.
 const MIDDLE_CENTER: i32 = 5;
 
 fn first_page(ctx: &QuestCtx) -> String {
@@ -55,8 +47,6 @@ impl QuestScript for Q00450GraveRobberRescue {
         match event {
             "32650-04.htm" | "32650-05.htm" | "32650-06.html" => {}
             "32650-07.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;
@@ -70,7 +60,8 @@ impl QuestScript for Q00450GraveRobberRescue {
     }
 
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
-        // `despawn`, keyed by the warrior so two in a row both leave.
+        // The despawn timer is keyed by the warrior, so two in a row both
+        // leave.
         let Some(warrior) = name.strip_prefix("despawn_").and_then(|n| n.parse().ok()) else {
             return;
         };

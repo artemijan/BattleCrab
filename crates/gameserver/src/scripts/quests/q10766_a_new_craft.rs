@@ -1,11 +1,5 @@
-//! A New Craft (10766) — port of
-//! `dist/game/data/scripts/quests/Q10766_ANewCraft/`: an Ertheia's first
-//! potion and air stone, made by alchemy, for Zephyra, once, from 85; the
-//! fighters hear of it from Katalin, the mystics from Ayanthe. F176 on the
-//! start button. Round 22: making the stone or the potion by alchemy moves the
-//! quest on at once (Java's `ON_ITEM_CREATE`); Zephyra still looks at what was
-//! made when the player comes back, for Java fires only when a new stack is
-//! made.
+//! The item-created event fires only for a new stack, so Zephyra also checks
+//! what was made when the player returns.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -20,7 +14,6 @@ const MIN_LEVEL: i32 = 85;
 const EXP_REWARD: i32 = 168_000;
 const SP_REWARD: i32 = 40;
 
-/// Fifty of each potion.
 const REWARDS: [(i32, i64); 2] = [WINDY_HEALING_POTION, WINDY_QUICK_HEALING_POTION];
 pub struct Q10766ANewCraft;
 

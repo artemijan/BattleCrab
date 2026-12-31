@@ -1,9 +1,3 @@
-//! Don't Know, Don't Care (456) — port of
-//! `dist/game/data/scripts/quests/Q00456_DontKnowDontCare/`: the essences of
-//! the three leaders of the Dragon Valley, for a Separated Soul, daily, from
-//! 80; a command channel of eighteen has to bring each down, and all who
-//! fought may take from the corpse. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -39,7 +33,7 @@ const SCROLL_ENCHANT_WEAPON_S: i32 = 959;
 const GEMSTONE_S: i32 = 2134;
 const S1_RECEIVED_A_S2_ITEM_AS_A_REWARD_FROM_THE_SEPARATED_SOUL: i32 = 45650;
 
-/// The leaders' corpses, in the order of the leaders' ids, and what is in them.
+/// In the order of the leaders' ids.
 const CORPSES: [i32; 3] = [
     DRAKE_LORD_CORPSE,
     BEHEMOTH_LEADER_CORPSE,
@@ -76,10 +70,8 @@ fn reward(ctx: &mut QuestCtx) {
     );
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32864-03.html")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32864-04.htm", Show),
     ("32864-05.htm", Show),

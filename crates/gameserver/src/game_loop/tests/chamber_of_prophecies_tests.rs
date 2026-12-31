@@ -1,6 +1,3 @@
-//! The class-transfer chamber, the incubator and the Labyrinth of Belis: what
-//! an entry does to its quest, on the real templates and htmls.
-
 use super::*;
 use crate::game_loop::space::instances;
 use crate::game_loop::testutils::story::give_quest;
@@ -58,7 +55,6 @@ fn chamber_page(file: &str, npc: i32) -> String {
     script_page("instances/ChamberOfProphecies", file, npc)
 }
 
-/// An Ertheia Stratomancer at Gereth with Q10753 on `cond`.
 fn at_gereth(level: i32, cond: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = world_at(FAERON, level, ERTHEIA, STRATOMANCER);
     give_quest(&mut world, PLAYER, Q10753, &cond.to_string());
@@ -67,7 +63,6 @@ fn at_gereth(level: i32, cond: i32) -> (World, UnboundedReceiver<bytes::Bytes>, 
     (world, rx, gereth)
 }
 
-/// Kain, asked how things stand, shows the page `file`.
 #[track_caller]
 fn assert_kains_page(
     world: &mut World,
@@ -80,9 +75,8 @@ fn assert_kains_page(
     assert_eq!(served_html(rx), Some(chamber_page(file, kain)));
 }
 
-/// Kain's farewell (`exit`, cond 17) waits for the wizard's last page: Java
-/// offered it from status 5, before the Grail, and a player who took it left
-/// without the Atelia Queen Navari asks for.
+/// Kain's farewell waits for the wizard's last page: leaving earlier loses the
+/// Atelia that Queen Navari asks for.
 #[test]
 fn kains_farewell_waits_for_the_wizard() {
     let (mut world, mut rx, gereth) = at_gereth(85, 14);
@@ -111,11 +105,8 @@ fn kains_farewell_waits_for_the_wizard() {
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(17));
 }
 
-/// Gereth's entry moves the quest to cond 16 only from his step and only
-/// when the chamber lets the player in.
 #[test]
 fn the_chamber_entry_sets_cond_16_only_when_it_lets_in() {
-    // Outside, the step and the machine stay.
     for (label, level, cond) in [
         ("past Gereth", 85, 17),
         ("refused by the template's level 85", 84, 14),
@@ -131,7 +122,6 @@ fn the_chamber_entry_sets_cond_16_only_when_it_lets_in() {
     }
 }
 
-/// The Vanguard Member's entry sets cond 5 only when the player gets in.
 #[test]
 fn the_incubator_entry_refused_keeps_the_step() {
     let (mut world, _rx) = world_at(GIRAN, 76, 0, 2);
@@ -144,8 +134,6 @@ fn the_incubator_entry_refused_keeps_the_step() {
     assert_eq!(quest_cond(&world, PLAYER, Q10341), Some(4));
 }
 
-/// Nemertess killed by a player without Q10331 still leaves, plays the
-/// ending and sends the officer on (Java threw on the missing quest).
 #[test]
 fn nemertess_falls_the_same_without_the_quest() {
     let (mut world, _rx) = world_at(BELIS_OUTSIDE, 20, 0, 0);

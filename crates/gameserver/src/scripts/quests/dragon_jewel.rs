@@ -1,35 +1,18 @@
-//! The two dragon jewel quests: Jewel Of Antharas (10504) and Jewel Of
-//! Valakas (10505), ports of
-//! `dist/game/data/scripts/quests/Q1050N_JewelOf*/`.
-//!
-//! The dragon's energy caught in a crystal at its death, by every one of
-//! the party near it, for its jewel, once, from 85 with the stone that
-//! opens the way to the dragon. They differ in the NPC, the dragon, the
-//! crystals, the jewel and the stone.
-//!
-//! The pages are named `<npc id>-<page>`.
-//!
-//! Each quest file holds its `DragonJewel` as `QUEST`; the logic is here
-//! once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 const MIN_LEVEL: i32 = 85;
 
-/// What one of the two differs from the other in.
 pub(in crate::scripts) struct DragonJewel {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The start and talk NPC; its id also prefixes every page.
     pub npc: i32,
     pub dragon: i32,
     /// The crystal the NPC hands over, then the same filled with the
     /// dragon's energy.
     pub crystals: [i32; 2],
     pub jewel: i32,
-    /// The stone that opens the way to the dragon; the quest wants one.
     pub stone: i32,
 }
 
@@ -79,7 +62,6 @@ impl QuestScript for DragonJewel {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // Round 22: every button wants the level and the stone, as in Java.
         if !ctx.has_qs() || self.start_condition_html(ctx).is_some() {
             return None;
         }
@@ -87,7 +69,6 @@ impl QuestScript for DragonJewel {
         match event.strip_prefix(&self.page(""))? {
             "05.htm" | "06.htm" => {}
             "07.html" => {
-                // J, fixed: Java's re-press gives another crystal.
                 if ctx.is_created() {
                     ctx.start_quest();
                     ctx.give_items(empty_crystal, 1);
@@ -136,7 +117,6 @@ impl QuestScript for DragonJewel {
             if ctx.is_cond(1) {
                 ctx.take_items(empty_crystal, -1);
                 ctx.give_items(filled_crystal, 1);
-                // Round 22: Java plays the item sound before the step's.
                 ctx.play_sound(quest_sounds::ITEMGET);
                 ctx.set_cond(2, true);
             }

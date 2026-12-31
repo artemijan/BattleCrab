@@ -1,23 +1,15 @@
-//! `FloodProtector.ini` end-to-end: the dispatch gate, the GM bypass and the
-//! punishment arms, driven through `on_packet` rather than the counter's own
-//! API — the counter is unit-tested in `game_loop::client::flood`, what these pin is
-//! that it is actually *wired* to every packet Java protects.
-
 use super::*;
 use crate::game_loop::client::flood;
 use data::config::flood_protector::FloodAction;
 use data::model::punishment::{PunishmentAffect, PunishmentType};
 use network::client_packets::ex_opcodes as exop;
 
-/// A long interval makes the window deterministic regardless of how fast the
-/// test runs: 6000 ticks = 10 minutes, so both packets land inside it.
+/// In ticks: 6000 is 10 minutes, so both packets land in one window however
+/// slowly the test runs.
 const LONG_WINDOW: &str = "FloodProtectorPlayerActionInterval = 6000\n";
 
-/// Player 5001's NPC to click on.
 const FOLK: i32 = 9001;
 
-/// Player 5001 on client 1 beside [`FOLK`], under these `FloodProtector.ini`
-/// lines, and nothing sent yet.
 fn by_a_folk(config: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     set_flood_config(&mut world, config);
@@ -27,8 +19,6 @@ fn by_a_folk(config: &str) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// The gate is reached from `on_packet`: two `Action` clicks inside one
-/// interval, and only the first is answered.
 #[test]
 fn a_second_action_inside_the_window_is_dropped() {
     let (mut world, mut rx) = by_a_folk(LONG_WINDOW);
@@ -46,7 +36,6 @@ fn a_second_action_inside_the_window_is_dropped() {
     );
 }
 
-/// Java's `isGM()` escape hatch — a GM is never rate-limited.
 #[test]
 fn a_gm_is_exempt_from_the_gate() {
     let (mut world, ..) = admin_world();
@@ -64,8 +53,6 @@ fn a_gm_is_exempt_from_the_gate() {
     }
 }
 
-/// Slots are independent end-to-end, not just in the counter: flooding
-/// `PlayerAction` must not spend the `Transaction` budget.
 #[test]
 fn flooding_one_slot_does_not_gate_another() {
     let (mut world, mut rx) = by_a_folk(
@@ -76,9 +63,6 @@ fn flooding_one_slot_does_not_gate_another() {
     send(&mut world, 1, cop::ACTION, action_body(FOLK, 0));
     drain(&mut rx);
 
-    // A Transaction-slot packet still gets through on its own fresh window,
-    // and that window is live — the *second* one is refused, which is what
-    // separates "independent slot" from "gate not running at all".
     assert_eq!(
         flood::action_for_opcode(cop::REQUEST_HENNA_EQUIP),
         Some(FloodAction::Transaction)
@@ -93,8 +77,6 @@ fn flooding_one_slot_does_not_gate_another() {
     );
 }
 
-/// `PunishmentType = kick` closes the connection once `PunishmentLimit`
-/// refusals pile up inside one interval (Java `kickPlayer`).
 #[test]
 fn the_kick_punishment_drops_the_session() {
     let (mut world, _rx) = by_a_folk(
@@ -106,21 +88,19 @@ fn the_kick_punishment_drops_the_session() {
     let click = |world: &mut World| {
         send(world, 1, cop::ACTION, action_body(FOLK, 0));
     };
-    click(&mut world); // allowed
-    click(&mut world); // refusal 1
+    click(&mut world);
+    click(&mut world);
     assert!(
         world.clients.contains_key(&1),
         "under the limit, the client stays connected"
     );
-    click(&mut world); // refusal 2 == limit
+    click(&mut world);
     assert!(
         !world.clients.contains_key(&1),
         "reaching the punishment limit kicks the client"
     );
 }
 
-/// `PunishmentType = ban` records an ACCOUNT/BAN punishment for the flooding
-/// account (Java `banAccount`), for `PunishmentTime` minutes.
 #[test]
 fn the_ban_punishment_records_an_account_ban() {
     let (mut world, _rx) = by_a_folk(
@@ -147,8 +127,6 @@ fn the_ban_punishment_records_an_account_ban() {
     );
 }
 
-/// `PunishmentType = jail` jails the character, not the account (Java
-/// `jailChar`), and leaves them connected. No time set means forever.
 #[test]
 fn the_jail_punishment_jails_the_character() {
     let (mut world, _rx) = by_a_folk(
@@ -171,14 +149,11 @@ fn the_jail_punishment_jails_the_character() {
     assert_eq!(task.expiration, 0, "forever");
 }
 
-/// The extended (`0xD0`) path is gated too: the sub-opcode decides the slot,
-/// and a refused bid is told so.
 #[test]
 fn the_ex_packet_path_is_gated_by_sub_opcode() {
     let (mut world, ..) = test_world();
     set_flood_config(&mut world, "FloodProtectorTransactionInterval = 6000\n");
     let mut rx = ingame_player(&mut world, 1, 5006, 0, 0, 0);
-    // instance id, bid
     let body = [&1i32.to_le_bytes()[..], &100i64.to_le_bytes()[..]].concat();
     let mut refused = |world: &mut World| {
         drain(&mut rx);
@@ -196,9 +171,6 @@ fn the_ex_packet_path_is_gated_by_sub_opcode() {
     assert!(!refused(&mut world), "an interval later one passes again");
 }
 
-/// The protectors hang off the connection, not the player: Java keeps them on
-/// `GameClient`, so bouncing to character select and back must not hand the
-/// client a fresh budget.
 #[test]
 fn the_flood_budget_survives_a_state_transition() {
     let (mut world, ..) = test_world();
@@ -208,7 +180,6 @@ fn the_flood_budget_survives_a_state_transition() {
     assert!(flood::gate(&mut world, 1, FloodAction::CharacterSelect));
     assert!(!flood::gate(&mut world, 1, FloodAction::CharacterSelect));
 
-    // InGame → Authenticated, the `RequestRestart` path.
     let ClientSession::InGame(session) = world.clients.remove(&1).unwrap() else {
         panic!("in-game session expected");
     };
@@ -223,10 +194,6 @@ fn the_flood_budget_survives_a_state_transition() {
     );
 }
 
-/// The limit on chat, a slot Java lacks: a macro no longer than the burst
-/// reaches everyone, the flood behind it does not and its sender is told, and
-/// an interval later the next line passes. Every channel draws on the same
-/// budget.
 #[test]
 fn a_macro_of_chat_lines_passes_and_a_flood_does_not() {
     use data::enums::ChatType::{General, Shout};
@@ -267,8 +234,6 @@ fn a_macro_of_chat_lines_passes_and_a_flood_does_not() {
     assert_eq!(say(&mut world, General, 2), (1, 1), "one line per interval");
 }
 
-/// The limit on the clan entry board, the other slot Java lacks: a burst of
-/// searches at once, then one per interval.
 #[test]
 fn a_flood_of_clan_searches_is_cut_off() {
     let (mut world, ..) = test_world();

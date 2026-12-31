@@ -1,5 +1,3 @@
-//! Earth Wyrm Trasken's cave, Daichir at its door, and quest 759.
-
 use super::anakim_and_lilith_tests::gather;
 use super::helios_tests::{assert_led_by_its_leader, assert_shut_while_busy};
 use super::*;
@@ -55,7 +53,6 @@ fn trasken_status(world: &World) -> i32 {
     grand_boss::status(world, TRASKEN).unwrap()
 }
 
-/// In through Daichir, and down to the wyrm himself.
 fn to_trasken(world: &mut World, daichir: i32) -> i32 {
     event(world, daichir, "Daichir", "enterEarthWyrnCave");
     appear(world);
@@ -82,7 +79,6 @@ fn to_trasken(world: &mut World, daichir: i32) -> i32 {
     living(world, TRASKEN)[0]
 }
 
-/// Struck below 40%, he faints as soon as he is done with what he was casting.
 fn faint(world: &mut World, trasken: i32, by: &[i32], at: (i32, i32, i32)) {
     for _ in 0..60 {
         for &member in by {
@@ -114,7 +110,6 @@ fn daichir_refuses_until_the_raid_is_right() {
     event(&mut world, daichir, "Daichir", "enterEarthWyrnCave");
     appear(&mut world);
     assert_eq!(within(&world, LAIR), RAID.len());
-    // The way out, for one.
     let device = game_loop::npc::spawn::spawn_npc_at(&mut world, DEVICE, 75445, -182_112, -9880, 0);
     event(&mut world, device.unwrap(), SCRIPT, "exitEarthWyrnCave");
     appear(&mut world);
@@ -122,7 +117,6 @@ fn daichir_refuses_until_the_raid_is_right() {
     set_position(&mut world, PLAYER, SPOT);
     assert!(page_after(&mut world, &mut rx, ask).contains("active siege"));
 
-    // Tentacles drag or root whoever comes near.
     let tie = living(&world, TIE)[0];
     let at = pos_of(&world, tie).unwrap();
     game_loop::death::teleport_player(&mut world, RAID[1], at.0 + 100, at.1, at.2);
@@ -134,8 +128,6 @@ fn daichir_refuses_until_the_raid_is_right() {
     assert!(casting);
 }
 
-/// Everyone leaves: a quarter of an hour later he can be challenged again,
-/// and the cave's own people are still there.
 #[test]
 fn a_cave_left_alone_or_aborted_opens_again() {
     let (mut world, _rx, daichir) = cave();
@@ -150,7 +142,6 @@ fn a_cave_left_alone_or_aborted_opens_again() {
     assert_eq!(trasken_status(&world), 0);
     assert!(living(&world, TIE).is_empty() && living(&world, HEART).is_empty());
     assert_eq!(living(&world, DEVICE).len(), 1);
-    // The second fight goes as the first did.
     to_trasken(&mut world, daichir);
     assert!(admin_abort(&mut world).contains("aborted"));
     appear(&mut world);
@@ -170,7 +161,6 @@ fn the_heart_kills_trasken() {
     let beside = (CENTER.0 + 500, CENTER.1, CENTER.2);
     gather(&mut world, far);
     faint(&mut world, trasken, &[PLAYER], beside);
-    // Only who stands by him, and only half of a raid of fourteen.
     assert_eq!(within(&world, HEART_HALL), 1);
     gather(&mut world, beside);
     let hall = (88110, -173_795, -15980);
@@ -191,7 +181,6 @@ fn the_heart_kills_trasken() {
     assert_eq!(trasken_status(&world), 3);
     assert_eq!(within(&world, LAIR), RAID.len());
     commons::assert_empty!(living(&world, LARVA));
-    // Nothing of the fight goes on.
     pass(&mut world, 600);
     commons::assert_empty!(living(&world, TEREDOR));
     assert_eq!(
@@ -207,8 +196,6 @@ fn the_heart_kills_trasken() {
     assert!(living(&world, TRASKEN).is_empty(), "he waits for a raid");
 }
 
-/// Quest 759 around the fight: taken at 98, paid once the wyrm is dead, and
-/// again the next day.
 #[test]
 fn q759_is_a_daily_for_the_wyrms_death() {
     let (mut world, mut rx, daichir) = cave();
@@ -244,8 +231,8 @@ fn trasken_hides_strikes_and_dies_of_blows_too() {
     let trasken = to_trasken(&mut world, daichir);
     let beside = (CENTER.0 + 500, CENTER.1, CENTER.2);
     gather(&mut world, beside);
-    // Each blow may leave a puddle — whose poison an invulnerable player
-    // would block (`isDebuffBlocked`): this one only cannot die.
+    // Each blow may leave a puddle, and an invulnerable player would block its
+    // poison, so this one only cannot die.
     world.objects.add_components(
         &PLAYER,
         AdminFlags {
@@ -262,7 +249,6 @@ fn trasken_hides_strikes_and_dies_of_blows_too() {
     assert!(poisoned);
     assert_eq!(pos_of(&world, trasken).unwrap(), CENTER);
 
-    // He goes under, and comes up elsewhere or here, as hurt as he was.
     game_loop::quests::timers::add(&mut world, SCRIPT, "spawn_rnd", 100, trasken, 0, false);
     pass(&mut world, 2);
     assert!(!is_targetable(&world, trasken));
@@ -280,7 +266,6 @@ fn trasken_hides_strikes_and_dies_of_blows_too() {
     assert!(living(&world, CLOUD).is_empty() && living(&world, HEART).is_empty());
 }
 
-/// Nine minutes by the heart, then everyone is out.
 #[test]
 fn a_raid_too_slow_by_the_heart() {
     let (mut world, _rx, daichir) = cave();

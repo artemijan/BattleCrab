@@ -16,8 +16,7 @@ path = "src/main.rs"
 [dependencies]
 sea-orm-migration.workspace = true
 async-trait = "0.1"
-# Binary only, but Cargo has no per-target dependency for a bin in the same
-# crate: commons gives the CLI the servers' URL parsing, tokio the runtime.
+# For the binary only: Cargo has no per-target dependencies.
 commons = { path = "../commons" }
 tokio.workspace = true
 tracing-subscriber.workspace = true

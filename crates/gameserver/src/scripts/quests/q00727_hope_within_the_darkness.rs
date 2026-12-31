@@ -1,9 +1,3 @@
-//! Hope Within The Darkness (727) — port of
-//! `dist/game/data/scripts/quests/Q00727_HopeWithinTheDarkness/`: A castle's
-//! dungeon emptied for its warden, who forgives a kill for it, from 90. The
-//! castle's Pailaka sets the second step (`pailaka_rune_castle`). F176 on the
-//! start button, which also asks for the castle now (F237).
-
 use crate::scripts::under_foot::holds_castle;
 use crate::scripts::within_the_darkness::WithinTheDarkness;
 

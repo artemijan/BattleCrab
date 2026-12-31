@@ -1,5 +1,3 @@
-//! Public server status. No auth.
-
 use std::time::Duration;
 
 use axum::Json;
@@ -10,32 +8,18 @@ use tokio::io::AsyncReadExt;
 use crate::error::ApiResult;
 use crate::state::AppState;
 
-/// How long to wait on the status channel. It is a loopback read of one short
-/// line, so anything approaching this means the login server is wedged — which
-/// is a kind of "down" the caller should hear about promptly rather than wait
-/// out. This is also what stops a stuck login server from tying up dashboard
-/// workers on a public, unauthenticated endpoint.
 const PROBE_TIMEOUT: Duration = Duration::from_millis(500);
 
-/// A cap on the response body. The channel is trusted — loopback, our own
-/// process — but trusted is not unbounded: without a limit, anything wedged or
-/// misconfigured on that port could stream forever into our allocator.
+/// Caps the body: a wedged process on that port could stream forever.
 const MAX_PROBE_BYTES: u64 = 64 * 1024;
 
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ServerStatus {
-    /// Whether players can actually get in: the login server answered **and**
-    /// at least one game server is linked to it.
     pub online: bool,
-    /// Accounts in game, summed across linked game servers.
-    ///
-    /// This is the login server's live view, not `characters.online` — those
-    /// rows survive a crash, so the count this endpoint used to return kept
-    /// ticking for a server that had died.
+    /// The login server's live view, not `characters.online`, whose rows
+    /// survive a crash.
     pub players_online: i64,
-    /// Per-server detail, so a multi-server setup is not flattened into one
-    /// misleading boolean. Empty when the login server is unreachable.
     pub servers: Vec<GameServerStatus>,
 }
 
@@ -49,17 +33,13 @@ pub struct GameServerStatus {
     pub max_players: i64,
 }
 
-/// `/server/status`.
-///
 /// # Errors
 ///
 /// Never: a server that does not answer is shown as down.
 pub async fn status(State(app): State<AppState>) -> ApiResult<Json<ServerStatus>> {
     let servers = probe(&app.config.status_channel_address).await;
-    // `online` requires a *game* server, not merely a reachable login server:
-    // with login up and nothing linked, the client shows a server list nobody
-    // can enter, and reporting "online" there would be the same lie in a new
-    // place.
+    // `online` needs a linked game server: a reachable login server alone lets
+    // nobody in.
     let online = servers.iter().any(|s| s.up);
     let players_online = servers.iter().filter(|s| s.up).map(|s| s.players).sum();
     Ok(Json(ServerStatus {
@@ -69,11 +49,7 @@ pub async fn status(State(app): State<AppState>) -> ApiResult<Json<ServerStatus>
     }))
 }
 
-/// Read the login server's one-line status snapshot.
-///
-/// Every failure — refused, timed out, malformed — collapses to the same
-/// answer: no servers, therefore offline. A status probe must never be able to
-/// turn a dead game server into a dashboard 500.
+/// Every failure reads as offline, never a 500.
 async fn probe(address: &str) -> Vec<GameServerStatus> {
     if address.trim().is_empty() {
         return Vec::new();
@@ -94,8 +70,6 @@ async fn probe(address: &str) -> Vec<GameServerStatus> {
     parse_servers(&body)
 }
 
-/// Pull the `servers` array out of a snapshot line. Split out so the wire
-/// contract is testable without a live login server.
 pub(crate) fn parse_servers(body: &serde_json::Value) -> Vec<GameServerStatus> {
     let Some(rows) = body.get("servers").and_then(|s| s.as_array()) else {
         return Vec::new();
@@ -124,7 +98,6 @@ pub(crate) fn parse_servers(body: &serde_json::Value) -> Vec<GameServerStatus> {
         .collect()
 }
 
-/// Liveness for the container orchestrator — does not touch the DB.
 pub async fn health() -> &'static str {
     "ok"
 }
@@ -133,10 +106,8 @@ pub async fn health() -> &'static str {
 mod tests {
     use super::*;
 
-    /// The wire contract between the login server's status channel and this
-    /// route. If either side renames a field, this fails rather than silently
-    /// reporting a dead server as up (every getter here defaults, so a rename
-    /// degrades to `up: false` / `players: 0` instead of erroring).
+    /// Every getter defaults, so a renamed field degrades to `up: false`
+    /// instead of erroring; this test catches it.
     #[test]
     fn a_snapshot_line_parses_into_per_server_status() {
         let line = r#"{"login":"up","servers":[
@@ -158,7 +129,6 @@ mod tests {
         );
     }
 
-    /// A malformed or unexpected body degrades to "offline", never to a panic.
     #[test]
     fn a_malformed_snapshot_reports_offline() {
         for line in [r"{}", r#"{"servers":"nope"}"#, r#"{"servers":[{}]}"#] {

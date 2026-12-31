@@ -14,38 +14,20 @@ pub type AppState = Arc<App>;
 pub struct App {
     pub db: DatabaseConnection,
     pub config: DashboardConfig,
-    /// Item id → name/type/icon from the datapack, for the character-items
-    /// endpoint. Empty when `GameDataDir` is unset or absent.
     pub items: crate::items::Catalog,
     pub key: SigningKey,
-    /// Which browser origins may call the API (see `cors`).
     pub origin_policy: OriginPolicy,
-    /// Sends verification / reset links. A no-op that logs when SMTP is
-    /// unconfigured, so local development needs no mail server.
     pub mailer: Mailer,
     pub login_limiter: RateLimiter,
-    /// Login attempts of one address on one account: what a good login takes
-    /// back, and what is still allowed on an account under attack.
     pub login_pair_limiter: RateLimiter,
     pub register_limiter: RateLimiter,
-    /// Throttles `/auth/forgot-password`, which sends email: without a cap one
-    /// host could bomb an inbox and burn the SES sender reputation.
     pub forgot_limiter: RateLimiter,
-    /// Throttle `/auth/resend-verification`, which sends email too: one budget
-    /// per account, and a wider one per address for a caller with many accounts.
     pub resend_account_limiter: RateLimiter,
     pub resend_ip_limiter: RateLimiter,
-    /// Verifies Turnstile tokens. A pass-everything no-op when the secret is
-    /// unconfigured, so local development needs no Cloudflare account.
     pub turnstile: TurnstileVerifier,
-    /// Whether to mark cookies `Secure`. Off for plain-HTTP local dev, since a
-    /// `Secure` cookie is silently dropped by the browser over http://.
+    /// A `Secure` cookie is silently dropped by the browser over http.
     pub secure_cookies: bool,
-    /// Server monitoring (`docs/MONITORING.md`): the poller and `metrics.db`.
-    /// `None` when disabled; `/admin/monitor` then answers 503.
     pub monitor: Option<Arc<crate::monitor::Monitor>>,
-    /// Log search (`docs/MONITORING.md` §6). `None` when `LogSearchEnabled` is
-    /// off; `/admin/logs` then answers 503.
     pub log_search: Option<Arc<crate::logsearch::LogSearch>>,
 }
 
@@ -54,11 +36,8 @@ impl App {
     pub fn new(db: DatabaseConnection, config: DashboardConfig) -> Self {
         let key = SigningKey::new(&config.session_secret);
         let mut origin_policy = OriginPolicy::parse(&config.allowed_origins);
-        // Debug builds whitelist the local dev server, so an SPA on :3000 can
-        // call the API cross-origin without editing AllowedOrigins. Exact
-        // origins only — no scheme/port wiggle room — and `cfg!` compiles this
-        // out of release builds entirely, so production config stays the only
-        // authority there.
+        // Debug builds only: `cfg!` keeps the dev origins out of release
+        // builds.
         if cfg!(debug_assertions) {
             origin_policy.push_exact("http://localhost:3000");
             origin_policy.push_exact("http://127.0.0.1:3000");
@@ -66,12 +45,8 @@ impl App {
         let mailer = Mailer::from_config(&config);
         let login_limiter =
             RateLimiter::new(config.login_rate_limit, config.login_rate_window_secs);
-        // Enough for the owner's typos, little for each address of a botnet.
         let login_pair_limiter = RateLimiter::new(3, config.login_rate_window_secs);
-        // Registration is rarer than login; a tighter budget over a longer
-        // window keeps one host from farming accounts.
         let register_limiter = RateLimiter::new(5, 3600);
-        // Same shape and rationale as registration: each request sends a mail.
         let forgot_limiter = RateLimiter::new(5, 3600);
         let resend_account_limiter = RateLimiter::new(3, 3600);
         let resend_ip_limiter = RateLimiter::new(10, 3600);
@@ -99,10 +74,6 @@ impl App {
         }
     }
 
-    /// Why this server must not run in production: the captcha or email does not
-    /// work, and nobody said it should be off. `main` asks in release builds; a
-    /// debug build runs without either.
-    ///
     /// # Errors
     ///
     /// What is missing, and how to set it or turn it off.
@@ -133,15 +104,12 @@ impl App {
         }
     }
 
-    /// Replace log search — for tests pointing it at a scratch directory.
     #[must_use]
     pub fn with_log_search(mut self, log_search: Option<Arc<crate::logsearch::LogSearch>>) -> Self {
         self.log_search = log_search;
         self
     }
 
-    /// Attach a running monitor. Separate from [`App::new`] because opening
-    /// `metrics.db` is async and optional.
     #[must_use]
     pub fn with_monitor(mut self, monitor: Option<Arc<crate::monitor::Monitor>>) -> Self {
         self.monitor = monitor;

@@ -1,8 +1,3 @@
-//! Healer trainer AI — port of `ai/others/HealerTrainer`. Teaches a healer of
-//! the fourth class or above, level 76+, the transfer skills its class can
-//! pass on, and for a fee takes them back and refunds their items once the
-//! class's transfer book is used up.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
 use data::skill_tree::AcquireSkillType;
@@ -22,8 +17,6 @@ const ALLOWED_CATEGORIES: [&str; 3] = [
 ];
 const ADENA: i32 = 57;
 
-/// `hasTransferSkillItems`: the class's transfer book (Cardinal, Eva's
-/// Saint, Shillien Saint).
 fn transfer_item(class_id: i32) -> i32 {
     match class_id {
         97 => 15307,
@@ -106,9 +99,6 @@ impl QuestScript for HealerTrainer {
                     .collect();
                 let mut had_skills = false;
                 for (id, items) in tree {
-                    // `player.removeSkill(skill)`: out of the book with its
-                    // effects and shortcuts (the port used to drop only the
-                    // book entry).
                     let known = ctx
                         .world
                         .objects

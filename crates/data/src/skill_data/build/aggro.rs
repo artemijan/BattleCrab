@@ -1,5 +1,3 @@
-//! Hate and target-me effects.
-
 use super::effect::Cx;
 use crate::model::skill;
 use commons::number::ToNumber;
@@ -19,10 +17,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             let chance = cx.int_param("chance", 100);
             vec![skill::effects::SkillEffect::TargetCancel { chance }]
         }
-        // Aggression 28/18, Judgment 401, Tribunal 400: no params.
         "GetAgro" => vec![skill::effects::SkillEffect::GetAgro],
-        // Charm 15, Lure 51: `power` (default 0, Java always
-        // instantiates the handler even with no param).
         "AddHate" => {
             vec![skill::effects::SkillEffect::AddHate {
                 power: param("power").unwrap_or(0.0),

@@ -1,11 +1,5 @@
-//! Q00210 — obtaining a wolf pet. Not a trial; it sits in this block only
-//! because its quest number falls between them.
-
 use super::super::*;
 
-/// Q00210 Obtain a Wolf Pet: the four-NPC dialog chain (Lundy → Bella → Bynn
-/// → Sydnia → Lundy) advances cond 1→4 and hands over the Wolf Collar (2375),
-/// one-time.
 #[test]
 fn quest_q00210_wolf_pet_chain() {
     let [lundy, bella, bynn, sydnia] = npc_oids();
@@ -24,7 +18,6 @@ fn quest_q00210_wolf_pet_chain() {
     let q = "Q00210_ObtainAWolfPet";
     accept_quest(&mut world, lundy, q, "30827-03.htm");
 
-    // An out-of-order click is refused: Bynn (cond 2) while still at cond 1.
     event(&mut world, bynn, q, "30335-02.html");
     assert_eq!(
         quest_cond(&world, 3001, q),
@@ -52,8 +45,6 @@ fn quest_q00210_wolf_pet_chain() {
     );
 }
 
-/// Q00210 refuses a starter below level 15 with `no_level.htm` and does not
-/// start (Java `addCondMinLevel(15, "no_level.htm")`).
 #[test]
 fn quest_q00210_refused_below_level_15() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -65,8 +56,8 @@ fn quest_q00210_refused_below_level_15() {
 
     let q = "Q00210_ObtainAWolfPet";
     talk(&mut world, lundy, q);
-    // `no_level.htm` is a `.htm` file, so it ships as ExNpcQuestHtmlMessage
-    // (the quest window), not a plain NpcHtmlMessage.
+    // A `.htm` page is sent as `ExNpcQuestHtmlMessage` (the quest window), not
+    // a plain `NpcHtmlMessage`.
     let html = drain(&mut rx)
         .iter()
         .find_map(|p| decode_quest_html(p))
@@ -75,7 +66,5 @@ fn quest_q00210_refused_below_level_15() {
         html.contains("level requirements") || html.contains("level 15"),
         "the level gate, got: {html}"
     );
-    // The talk creates a CREATED state (Java `getQuestState(player, true)`) but
-    // the gate keeps it un-started (cond 0, never `startQuest`).
     assert!(!quest_started(&world, 3001, q), "the quest never started");
 }

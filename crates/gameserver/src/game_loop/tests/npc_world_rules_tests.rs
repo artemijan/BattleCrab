@@ -1,6 +1,3 @@
-//! The NPC world (`Guard`, `Monster`, `MinionList`,
-//! `RaidBoss`, `Chest`, `MpRewardTask`).
-
 use super::minion_tests::minions_of;
 use super::*;
 
@@ -17,7 +14,6 @@ const MINION_ID: i32 = 43003;
 const CHEST_ID: i32 = 43004;
 pub(super) const LEADER_OID: i32 = NPC_OID;
 
-/// An NPC of level 20.
 fn register(world: &mut World, id: i32, type_name: &str) {
     register_npc_with(world, id, type_name, 20, 1000.0, |t| {
         t.name = format!("Npc {id}");
@@ -25,8 +21,6 @@ fn register(world: &mut World, id: i32, type_name: &str) {
     });
 }
 
-/// A world with a plain leader and a raid leader, each with an escort, and
-/// the runtime allocator set past the hand-placed leader.
 pub(super) fn npc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     register(&mut world, MINION_ID, "Monster");
@@ -50,8 +44,6 @@ pub(super) fn place_leader(world: &mut World, npc_id: i32) {
     minions::spawn_minions(world, LEADER_OID);
 }
 
-/// `Guard.addDamage`: the struck guard and every other guard within 500 take
-/// 10 hate on the attacker; one further out is left alone.
 #[test]
 fn a_struck_guard_brings_the_guards_around_it() {
     let (mut world, _db, _l) = combat_test_world();
@@ -79,10 +71,6 @@ fn a_struck_guard_brings_the_guards_around_it() {
     );
 }
 
-/// `Monster.doCast`: the AI's own cast of a buff at a player is refused; a
-/// debuff with a positive effect point still goes off (J, fixed), and a
-/// script's deliberate cast (`start_cast` straight, as `npc_do_cast` does) is
-/// not stopped (J, fixed: the Maguen's plasma).
 #[test]
 fn a_monster_aimed_at_a_player_casts_no_buff() {
     use crate::game_loop::npc::cast::monster_buff_on_player;
@@ -106,8 +94,6 @@ fn a_monster_aimed_at_a_player_casts_no_buff() {
     );
 }
 
-/// `Monster.deleteMe` → `onMasterDie(true)`: a deleted leader takes its
-/// escort along even when it is no raid; a decaying corpse does not.
 #[test]
 fn a_deleted_leader_takes_its_escort_but_a_corpse_does_not() {
     let (mut world, _db, _l) = npc_world();
@@ -124,7 +110,6 @@ fn a_deleted_leader_takes_its_escort_but_a_corpse_does_not() {
         );
     }
 
-    // The same leader again, this time left as a corpse that decays.
     let (mut world, _db, _l) = npc_world();
     place_leader(&mut world, LEADER_ID);
     let escort = minions_of(&mut world, LEADER_OID);
@@ -137,8 +122,6 @@ fn a_deleted_leader_takes_its_escort_but_a_corpse_does_not() {
     }
 }
 
-/// `MinionRespawnTask`: a minion coming back to a leader in a fight takes the
-/// leader's aggro list and attacks.
 #[test]
 fn a_respawned_minion_takes_up_its_leaders_fight() {
     let (mut world, _db, _l) = npc_world();
@@ -163,7 +146,6 @@ fn a_respawned_minion_takes_up_its_leaders_fight() {
 
     minions::handle_minion_respawn(&mut world, LEADER_OID, gone);
 
-    // `MinionRespawnTask` revives the very minion that died.
     let back: Vec<i32> = minions_of(&mut world, LEADER_OID)
         .into_iter()
         .filter(|&m| m == gone)
@@ -186,7 +168,6 @@ fn a_respawned_minion_takes_up_its_leaders_fight() {
     );
 }
 
-/// `Chest.isMovementDisabled()` is always true.
 #[test]
 fn a_chest_never_moves() {
     let (mut world, _db, _l) = npc_world();
@@ -197,8 +178,6 @@ fn a_chest_never_moves() {
     ));
 }
 
-/// `RaidBoss.onSpawn`: the players around hear its `RaidSpawnMusic`
-/// (`Rm01_A` by default); an ordinary monster plays nothing.
 #[test]
 fn a_raid_boss_spawns_to_its_music() {
     let (mut world, _db, _l) = npc_world();
@@ -232,8 +211,8 @@ fn a_raid_boss_spawns_to_its_music() {
     );
 }
 
-/// `MpRewardTask`: a `DIFF` reward's tick is Java's `int / int` — 53 over 10
-/// ticks pays 5 a tick.
+/// A `DIFF` reward's tick is an integer division: 53 over 10 ticks pays 5 a
+/// tick.
 #[test]
 fn a_diff_mp_reward_pays_whole_points_a_tick() {
     let (mut world, ..) = test_world();
@@ -262,8 +241,6 @@ fn a_diff_mp_reward_pays_whole_points_a_tick() {
     assert_eq!(mp(&world), 50.0, "all ten ticks, then it stops");
 }
 
-/// `TerrainObject.onAction`: a click on a terrain object is answered with an
-/// `ActionFailed` and selects nothing.
 #[test]
 fn a_terrain_object_cannot_be_selected() {
     let (mut world, _db, _l) = combat_test_world();

@@ -1,6 +1,3 @@
-//! Sell buffs (`Custom/SellBuffs.ini`) — the player buff shop: listing, the
-//! price/count gates, the transaction, and who pays what.
-
 use super::*;
 use crate::game_loop::character::inventory::count_of;
 
@@ -9,10 +6,8 @@ use data::model::components::skills::SkillBook;
 const SELLER: i32 = 3001;
 const BUYER: i32 = 3002;
 const ADENA: i32 = 57;
-/// A cheap buff the seller knows and the whitelist allows.
 const BUFF: i32 = 1204;
 
-/// A world with the feature on, both players in range, and one sellable buff.
 fn sell_world() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
@@ -45,7 +40,6 @@ fn sell_world() -> (
     let seller_rx = ingame_player(&mut world, 1, SELLER, 0, 0, 0);
     let buyer_rx = ingame_player(&mut world, 2, BUYER, 50, 0, 0);
     world.comp_mut::<SkillBook>(SELLER).0.insert(BUFF, 1);
-    // The seller needs a peace zone to open in and MP to spend.
     for oid in [SELLER, BUYER] {
         world
             .comp_mut::<model::components::space::ZoneFlags>(oid)
@@ -57,7 +51,6 @@ fn sell_world() -> (
     (world, seller_rx, buyer_rx)
 }
 
-/// A button of the shop, pressed by the seller (client 1) or the buyer.
 fn shop_bypass(world: &mut World, client_id: u32, cmd: &str) {
     let (c, rest) = cmd.split_once(' ').unwrap_or((cmd, ""));
     let oid = if client_id == 1 { SELLER } else { BUYER };
@@ -68,13 +61,11 @@ fn listed(world: &World) -> Vec<(i32, i64)> {
     world.player(SELLER).sell_buff_list.clone()
 }
 
-/// The price bounds and the list cap, each with its own refusal.
 #[test]
 fn listing_a_buff_respects_the_price_and_count_limits() {
     let (mut world, mut rx, _b) = sell_world();
     drain(&mut rx);
 
-    // Under the minimum, over the maximum.
     for (price, refusal) in [(50, "Too small price"), (99_999, "Too big price")] {
         let command = format!("sellbuffaddskill {BUFF} {price}");
         shop_bypass(&mut world, 1, &command);
@@ -82,16 +73,14 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
         assert!(told(&mut rx, refusal), "{refusal}");
     }
 
-    // Just right.
     shop_bypass(&mut world, 1, &format!("sellbuffaddskill {BUFF} 500"));
     assert_eq!(listed(&world), vec![(BUFF, 500)]);
 
-    // A skill the seller doesn't know is refused outright.
     shop_bypass(&mut world, 1, "sellbuffaddskill 9999 500");
     assert_eq!(listed(&world).len(), 1, "unknown skill ignored");
 
-    // Re-pricing works within the same bounds (J: Java checked none, so a seller could
-    // ask a negative price and take the buyer's whole stack).
+    // Re-pricing keeps the same bounds: a negative price would take the buyer's
+    // whole stack.
     shop_bypass(&mut world, 1, &format!("sellbuffchangeprice {BUFF} 700"));
     assert_eq!(listed(&world), vec![(BUFF, 700)], "re-priced");
     drain(&mut rx);
@@ -105,11 +94,9 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
         assert!(told(&mut rx, refusal), "{refusal}");
     }
 
-    // Removing empties the list again.
     shop_bypass(&mut world, 1, &format!("sellbuffremove {BUFF}"));
     commons::assert_empty!(listed(&world));
 
-    // `MaxBuffs` (2 here) caps the list; the next one is told so.
     for id in [BUFF + 1, BUFF + 2] {
         let skill = Skill {
             id,
@@ -131,13 +118,10 @@ fn listing_a_buff_respects_the_price_and_count_limits() {
     assert!(told(&mut rx, "Max buffs is: 2"));
 }
 
-/// The shop opens only with a non-empty list, and opening seats the seller and
-/// sets the package-sell store type other clients render.
 #[test]
 fn starting_the_shop_seats_the_seller() {
     let (mut world, mut rx, _b) = sell_world();
 
-    // Empty list → refusal, no shop.
     shop_bypass(&mut world, 1, "sellbuffstart My Shop");
     assert!(!crate::game_loop::commerce::sell_buffs::is_selling(
         &world, SELLER
@@ -153,15 +137,12 @@ fn starting_the_shop_seats_the_seller() {
     assert!(p.sitting, "a seller sits");
     assert_eq!(p.store_type, 8, "PACKAGE_SELL");
 
-    // …and stopping puts it all back.
     shop_bypass(&mut world, 1, "sellbuffstop");
     let p = world.player(SELLER);
     assert!(!p.selling_buffs && p.store_type == 0);
     assert_eq!(listed(&world).len(), 1, "the list survives a stop");
 }
 
-/// The transaction: the **buyer** pays the price, the **seller** pays the MP,
-/// and the buff lands on the buyer.
 #[test]
 fn buying_a_buff_moves_money_mana_and_the_skill() {
     let (mut world, _s, mut buyer_rx) = sell_world();
@@ -184,7 +165,6 @@ fn buying_a_buff_moves_money_mana_and_the_skill() {
     );
     assert_eq!(mp_of(&world), 450.0, "the seller paid the MP");
 
-    // A seller out of mana refuses with a message rather than casting.
     world.vitals_mut(SELLER).cur_mp = 10.0;
     drain(&mut buyer_rx);
     shop_bypass(
@@ -196,8 +176,6 @@ fn buying_a_buff_moves_money_mana_and_the_skill() {
     assert!(told(&mut buyer_rx, "no enough mana"));
 }
 
-/// Out of interaction range, the shop is not reachable at all — neither the
-/// menu nor the purchase.
 #[test]
 fn a_distant_buyer_cannot_reach_the_shop() {
     let (mut world, _s, mut buyer_rx) = sell_world();
@@ -230,8 +208,6 @@ fn a_distant_buyer_cannot_reach_the_shop() {
     );
 }
 
-/// A buff seller may not also open an ordinary private store — Java's
-/// `canOpenPrivateStore` reads `!_isSellingBuffs`.
 #[test]
 fn a_buff_seller_cannot_open_a_normal_store() {
     let (mut world, ..) = sell_world();
@@ -244,8 +220,6 @@ fn a_buff_seller_cannot_open_a_normal_store() {
     );
 }
 
-/// The page index comes from the client: the next page after the last possible
-/// one overflowed.
 #[test]
 fn the_buff_menu_takes_any_page_index() {
     let (mut world, mut rx, _buyer) = sell_world();

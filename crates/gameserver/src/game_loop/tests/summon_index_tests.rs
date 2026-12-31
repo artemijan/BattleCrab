@@ -1,6 +1,3 @@
-//! `World::summons_visible_from`: the summon index behind the aggro scans
-//! follows a summon through every way of moving or leaving.
-
 use super::*;
 use data::model::components::space::RegionCell;
 
@@ -27,7 +24,6 @@ fn the_summon_index_follows_the_summon() {
     world.set_summon_owner(SUMMON, link);
     assert_eq!(seen_from(&world, start), [SUMMON]);
 
-    // A teleport (`relocate_npc`).
     crate::game_loop::npc::relocate_npc(&mut world, SUMMON, 20_000, 0, 0, 0);
     let far = cell_of(&world, SUMMON);
     assert_ne!(far, start);
@@ -35,7 +31,6 @@ fn the_summon_index_follows_the_summon() {
     assert_eq!(seen_from(&world, far), [SUMMON]);
     world.debug_check_summon_regions();
 
-    // A walk over a cell border (`update_npc_region`).
     world.position_mut(SUMMON).x = 0;
     crate::game_loop::space::visibility::update_npc_region(&mut world, SUMMON);
     assert_eq!(seen_from(&world, start), [SUMMON]);

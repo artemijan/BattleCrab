@@ -1,18 +1,10 @@
-//! Kekropus' Letter: With Wisdom (10415) — port of
-//! `dist/game/data/scripts/quests/Q10415_KekropusLetterWithWisdom/`,
-//! a `LetterQuest` for mages of the other races at 70–75: Kekropus's letter sends
-//! the player to Andrei in Goddard, who sends them on to Janitt at the Wall
-//! of Argos. Only mages get it; fighters get 10414.
-
 use crate::scripts::kekropus_letters::KekropusLetter;
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10415_KekropusLetterWithWisdom";
 
-// NPCs
 const ANDREI: i32 = 31292;
 const JANITT: i32 = 33851;
-// Items
 const SOE_TOWN_OF_GODDARD: i32 = 37119;
 const SOE_WALL_OF_ARGOS: i32 = 37032;
 

@@ -1,11 +1,3 @@
-//! The recommendation ("vote") system: recommending another player
-//! (`RequestVoteNew`), the over-time grant of recommendations-to-give
-//! (`RecoGiveTask`), and the daily reset (`DailyTaskManager.resetRecommends`).
-//!
-//! Recommendation counts live on the `Player` component (`rec_have`/`rec_left`)
-//! and are persisted in `character_reco_bonus` by the memory-first autosave; see
-//! `db::load_reco_bonus` / `store_player_tx` / `create_character`.
-
 use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_player;
@@ -16,19 +8,13 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// Java `RecoGiveTask` initial delay: 2 h (`scheduleAtFixedRate(…, 7_200_000,
-/// …)`), in 100 ms ticks.
 pub(crate) const RECO_GIVE_INITIAL_DELAY: u64 = 72_000;
-/// Java `RecoGiveTask` period: 1 h (`…, 3_600_000`), in 100 ms ticks.
 const RECO_GIVE_PERIOD: u64 = 36_000;
 
-/// Java `Player.setRecomHave`/`setRecomLeft`: clamp to `0..=255`.
 pub(crate) fn clamp_reco(value: i32) -> i32 {
     value.clamp(0, 255)
 }
 
-/// Java `Player.updateUserInfo()` — a fresh `UserInfo` to the player themselves
-/// (no `CharInfo` broadcast; that's `broadcastUserInfo`).
 fn update_user_info(world: &World, object_id: i32) {
     super::player_info::send_user_info(world, object_id);
 }
@@ -45,8 +31,7 @@ pub(crate) fn send_ex_vote(world: &World, object_id: i32) {
     );
 }
 
-/// How many recommendations the player can still give; `None` when there are
-/// none left, which is said.
+/// Tells the player when there are none left, and returns `None`.
 fn recommendations_left(world: &World, player: i32) -> Option<i32> {
     let left = world.comp_or(player, 0, |p: &Player| p.rec_left);
     if left <= 0 {
@@ -61,24 +46,18 @@ fn recommendations_left(world: &World, player: i32) -> Option<i32> {
     Some(left)
 }
 
-/// Port of `clientpackets/RequestVoteNew` — recommend the targeted player.
 pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, target_id)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
 
-    // `player.getTarget()`.
     let target = crate::game_loop::combat::target::current(world, player);
     let Some(target) = target else {
-        // Java: `object == null` → SELECT_TARGET.
         send_sm(world, player, sm_ids::SELECT_TARGET, &[]);
         return;
     };
-    // Java: `object instanceof Player`. A non-player target (NPC) falls to the
-    // else branch → THAT_IS_AN_INCORRECT_TARGET.
-    // `object.isFakePlayer() && FakePlayerData.isTalkable(object.getName())`:
-    // recommending a talkable fake player spends a recommendation with no
-    // one to credit.
+    // Recommending a talkable fake player spends a recommendation that credits
+    // no one.
     if crate::game_loop::npc::fake_player::info(world, target).is_some()
         && let Some(name) = crate::game_loop::npc::fake_player::object_name(world, target)
             .and_then(|n| crate::game_loop::npc::fake_player::talkable_name(world, &n))
@@ -86,9 +65,6 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         let Some(rec_left) = recommendations_left(world, player) else {
             return;
         };
-        // Java fills `$s2` before `setRecomLeft(getRecomLeft() - 1)`, one
-        // more than are left (J, fixed: the count after this one, as the
-        // player path says).
         send_sm(
             world,
             player,
@@ -107,7 +83,6 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         return;
     }
 
-    // `target.getObjectId() != _targetId` → silent drop (stale packet).
     if target != target_id {
         return;
     }
@@ -132,7 +107,6 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         return;
     }
 
-    // `player.giveRecom(target)`: target.incRecomHave() + player.decRecomLeft().
     if let Some(t) = world.objects.get_component_mut::<Player>(&target)
         && t.rec_have < 255
     {
@@ -149,7 +123,6 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         p.rec_left
     };
 
-    // "You have recommended $c1. You have $s2 recommendations left."
     let target_name = player_name_or_empty(world, target);
     send_sm(
         world,
@@ -160,7 +133,6 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
             SmParam::Int(player_rec_left),
         ],
     );
-    // "You have been recommended by $c1." to the target.
     let player_name = player_name_or_empty(world, player);
     send_sm(
         world,
@@ -175,17 +147,12 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
     send_ex_vote(world, target);
 }
 
-/// Port of `handlers/effecthandlers/GiveRecommendation.instant` — grant the
-/// effected player up to `amount` recommendations received (`rec_have`, capped
-/// at 255). When the target is already maxed, the effector is told "Nothing
-/// happened."
 pub(crate) fn apply_give_recommendation(
     world: &mut World,
     effector_oid: i32,
     effected_oid: i32,
     amount: i32,
 ) {
-    // Java: only players receive recommendations.
     let Some(rec_have) = world
         .objects
         .get_component::<Player>(&effected_oid)
@@ -219,12 +186,7 @@ pub(crate) fn apply_give_recommendation(
     }
 }
 
-/// `ScheduledTask::RecoGive` — Java `RecoGiveTask.run`. Hands out 10
-/// recommendations-to-give on the first firing (2 h online), then 1 each
-/// subsequent hour, and reschedules itself while the player stays online.
 pub(crate) fn handle_reco_give(world: &mut World, player_object_id: i32, seq: u64) {
-    // Stale (logged out, or relogged with a fresh seq) → no-op, cancelling the
-    // per-session fixed-rate task.
     let Some(p) = world.objects.get_component::<Player>(&player_object_id) else {
         return;
     };
@@ -237,7 +199,6 @@ pub(crate) fn handle_reco_give(world: &mut World, player_object_id: i32, seq: u6
             .objects
             .get_component_mut::<Player>(&player_object_id)
             .expect("checked");
-        // 10 to give out after 2 h logged in, then 1 more every hour.
         let amount = if p.reco_two_hours_given {
             1
         } else {
@@ -265,9 +226,6 @@ pub(crate) fn handle_reco_give(world: &mut World, player_object_id: i32, seq: u6
     );
 }
 
-/// Start the per-player `RecoGiveTask` at enter-world (Java `restore` →
-/// `startRecoGiveTask`). A fresh `reco_give_seq` invalidates any task left over
-/// from a previous session on this object id.
 pub(crate) fn start_reco_give_task(world: &mut World, player_object_id: i32) {
     let seq = world.next_reco_give_seq();
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_object_id) {
@@ -282,15 +240,9 @@ pub(crate) fn start_reco_give_task(world: &mut World, player_object_id: i32) {
     );
 }
 
-/// Java `DailyTaskManager.resetRecommends`: zero `rec_left` and decay `rec_have` for
-/// online players (in memory, plus a packet refresh) and offline characters (via
-/// a DB command). One sub-step of the daily reset (`daily_tasks`).
 pub(crate) fn reset_recommends(world: &mut World) {
-    // Offline population (Java's two UPDATE statements).
     let _ = world.db.send(db::DbCommand::ResetRecommends);
 
-    // Online players: `setRecomLeft(0)`, `setRecomHave(rec_have - 20)`, then
-    // ExVoteSystemInfo + broadcastUserInfo.
     let online: Vec<i32> = world.in_game_player_oids().collect();
     for oid in online {
         if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {

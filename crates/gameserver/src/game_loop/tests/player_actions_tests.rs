@@ -1,12 +1,3 @@
-//! `RequestActionUse` — the `ActionData.xml` handler table and the two
-//! handlers this slice ported, `SocialAction` and `RunWalk`.
-//!
-//! The bug these guard against is a *silence*: the dispatch used to be an
-//! allow-list of seven ids, so an emote or a `/walk` produced no packet, no
-//! message and no log line. Every assertion here is therefore about something
-//! reaching the wire — an emote that broadcasts nothing looks exactly like the
-//! old behaviour.
-
 use super::*;
 use crate::game_loop::client::actions;
 use data::action_data::ActionData;
@@ -15,10 +6,8 @@ use network::server_packets::opcodes;
 
 const DIST: &str = data::DIST_GAME;
 
-/// `ActionData.xml` id 12 → `SocialAction` option 2 (`/socialhello`).
 const ACTION_HELLO: i32 = 12;
 const SOCIAL_HELLO: i32 = 2;
-/// `ActionData.xml` id 1 → `RunWalk`.
 const ACTION_RUN_WALK: i32 = 1;
 
 fn press(world: &mut World, client_id: u32, action_id: i32) {
@@ -37,7 +26,6 @@ fn insert_hello(world: &mut World) {
         .insert_row_for_test(ACTION_HELLO, "SocialAction", SOCIAL_HELLO);
 }
 
-/// The social id a `SocialAction` packet carries, if that is what this is.
 fn social_id_of(packet: &[u8]) -> Option<i32> {
     (packet[0] == opcodes::SOCIAL_ACTION).then(|| {
         let mut r = commons::network::PacketReader::new(&packet[1..]);
@@ -46,13 +34,6 @@ fn social_id_of(packet: &[u8]) -> Option<i32> {
     })
 }
 
-// ---------------------------------------------------------------------------
-// SocialAction
-// ---------------------------------------------------------------------------
-
-/// An emote reaches **both** the actor and the bystanders — Java's
-/// `broadcastPacket(packet)` defaults to `includeSelf = true`, so a player who
-/// bows sees themselves bow.
 #[test]
 fn an_emote_broadcasts_to_the_actor_and_the_bystanders() {
     let (mut world, ..) = test_world();
@@ -78,10 +59,6 @@ fn an_emote_broadcasts_to_the_actor_and_the_bystanders() {
     );
 }
 
-/// `Player.canMakeSocialAction()` wants an idle player: one on the move is
-/// refused silently. A dead one is refused before the handler is even reached
-/// (`RequestActionUse.runImpl`'s first guard), and gets `ActionFailed` for it;
-/// the old dispatcher returned without that packet.
 #[test]
 fn an_emote_is_refused_to_the_moving_and_the_dead() {
     for dead in [false, true] {
@@ -118,14 +95,6 @@ fn an_emote_is_refused_to_the_moving_and_the_dead() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// RunWalk
-// ---------------------------------------------------------------------------
-
-/// `RunWalk` toggles the gait, and `Creature.setRunning` broadcasts
-/// `ChangeMoveType` so the client animates the change. Players spawn running,
-/// so the first press walks them. The movement maths reads the same flag
-/// (`Speeds::move_speed`), or the toggle would be a cosmetic packet.
 #[test]
 fn run_walk_toggles_the_gait_and_broadcasts_it() {
     let (mut world, ..) = test_world();
@@ -154,13 +123,6 @@ fn run_walk_toggles_the_gait_and_broadcasts_it() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The table itself
-// ---------------------------------------------------------------------------
-
-/// Guard: every option the shipped `SocialAction` rows carry has an arm in the
-/// handler (an unknown one warns instead of playing), and the id the code
-/// hard-codes for sitting is the `SitStand` row.
 #[test]
 fn the_shipped_action_rows_match_the_hard_coded_ones() {
     let data = ActionData::load_from(DIST);
@@ -181,9 +143,6 @@ fn the_shipped_action_rows_match_the_hard_coded_ones() {
     );
 }
 
-/// `SocialAction.useAction`: options 2-15 and 28-30 play the emote of their
-/// own number, and 30 (Show Off) alone re-sends the character's info. An
-/// option Java has no case for plays nothing.
 #[test]
 fn every_plain_emote_plays_its_own_number() {
     let (mut world, ..) = test_world();
@@ -210,18 +169,10 @@ fn every_plain_emote_plays_its_own_number() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// TacticalSignUse / TacticalSignTarget
-// ---------------------------------------------------------------------------
-
-/// `ActionData.xml` ids 78..=81 → `TacticalSignUse` options 1..=4, and 82..=85
-/// → `TacticalSignTarget`. The tests press the first of each family and one
-/// more.
 const ACTION_SIGN_1: i32 = 78;
 const ACTION_SIGN_2: i32 = 79;
 const ACTION_TARGET_SIGN_1: i32 = 82;
 
-/// Register the rows the tactical tests press, mirroring the dist.
 fn insert_tactical_rows(world: &mut World) {
     world
         .data
@@ -237,8 +188,6 @@ fn insert_tactical_rows(world: &mut World) {
         .insert_row_for_test(ACTION_TARGET_SIGN_1, "TacticalSignTarget", 1);
 }
 
-/// The `(target, token)` pair of an `ExTacticalSign` (0xFE:0x100), if that is
-/// what this packet is.
 fn tactical_sign_of(pkt: &[u8]) -> Option<(i32, i32)> {
     (pkt[0] == opcodes::EX
         && pkt.len() >= 11
@@ -261,12 +210,9 @@ fn signs_of(world: &World, party_id: u32) -> Vec<(i32, i32)> {
         .collect()
 }
 
-/// A sign is party state: a press marks the target for every member, not just
-/// the presser (Java broadcasts to `_members`), and placing it is announced
-/// (`$c1 used $s3 on $c2`) while lifting it is silent. The same star again is
-/// a toggle, a star moved to someone else clears the old wearer first (or the
-/// client is left with two stars for one token), and a creature wears one sign
-/// at a time (`_tacticalSigns.values().remove(target)`).
+/// A star moved to another target must be cleared from the old wearer first, or
+/// the client shows two stars for one token; a creature wears one sign at a
+/// time.
 #[test]
 fn a_tactical_sign_marks_the_target_for_the_whole_party() {
     const ME: i32 = 7301;
@@ -287,7 +233,7 @@ fn a_tactical_sign_marks_the_target_for_the_whole_party() {
             vec![(MATE, 1)],
             vec![(1, MATE)],
         ),
-        // Token 0 is how a marker is taken off.
+        // Token 0 takes a marker off.
         ("lifted", MATE, ACTION_SIGN_1, vec![(MATE, 0)], vec![]),
         (
             "placed anew",
@@ -311,7 +257,6 @@ fn a_tactical_sign_marks_the_target_for_the_whole_party() {
             vec![(THIRD, 2)],
             vec![(2, THIRD)],
         ),
-        // A player is a Creature, which is all `TacticalSignUse` checks.
         (
             "on the presser",
             ME,
@@ -342,11 +287,6 @@ fn a_tactical_sign_marks_the_target_for_the_whole_party() {
     }
 }
 
-/// **The reported case.** A player with no party presses a star and nothing
-/// appears — because tactical signs are party state and Java's handler bails
-/// with a bare `ActionFailed` before touching anything. Worth pinning: the
-/// port used to fail here for a different reason (no handler at all), and the
-/// two are indistinguishable from the client.
 #[test]
 fn a_solo_player_pressing_a_star_gets_nothing() {
     let (mut world, ..) = test_world();
@@ -369,9 +309,6 @@ fn a_solo_player_pressing_a_star_gets_nothing() {
     );
 }
 
-/// The recall half: `/targettacticalsign1` selects whoever wears sign 1. An
-/// unused sign recalls nothing, and says nothing: Java returns on a null map
-/// entry without a packet.
 #[test]
 fn the_recall_action_selects_the_signed_creature() {
     let (mut world, ..) = test_world();
@@ -394,9 +331,6 @@ fn the_recall_action_selects_the_signed_creature() {
     assert_eq!(target(&world), Some(7363), "now B's target");
 }
 
-/// The signs belong to the party, so a latecomer is handed the ones already
-/// set, and someone who leaves has their markers wiped — while the party keeps
-/// them for whoever stays (`applyTacticalSigns(player, remove)`).
 #[test]
 fn signs_follow_party_membership_in_and_out() {
     let (mut world, ..) = test_world();
@@ -434,12 +368,6 @@ fn signs_follow_party_membership_in_and_out() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// InstanceZoneInfo, TeleportBookmark (round 7)
-// ---------------------------------------------------------------------------
-
-/// `/instancezone` from the action bar (`ActionData.xml` id 90 →
-/// `InstanceZoneInfo`): `ExInzoneWaiting(player, false)`, the window shown.
 #[test]
 fn the_instance_zone_action_opens_the_inzone_waiting_window() {
     let (mut world, ..) = test_world();
@@ -457,8 +385,6 @@ fn the_instance_zone_action_opens_the_inzone_waiting_window() {
     assert_eq!(pkt[3], 1, "hide = false: the window is shown");
 }
 
-/// `/myteleport` (`ActionData.xml` id 64 → `TeleportBookmark`): Java's
-/// handler body is empty, so the server answers nothing at all.
 #[test]
 fn the_teleport_bookmark_action_sends_nothing() {
     let (mut world, ..) = test_world();

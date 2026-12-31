@@ -1,6 +1,3 @@
-//! One error type for every handler, rendered as the envelope the SPA expects:
-//! `{"error": {"code": "...", "message": "..."}}`.
-
 use axum::Json;
 use axum::http::StatusCode;
 use axum::response::{IntoResponse, Response};
@@ -11,8 +8,7 @@ pub enum ApiError {
     #[error("{0}")]
     BadRequest(String),
 
-    /// Deliberately vague at the edge: never distinguish "no such account" from
-    /// "wrong password" (DASHBOARD.md §5.2).
+    /// Never distinguish "no such account" from "wrong password".
     #[error("invalid credentials")]
     InvalidCredentials,
 
@@ -22,33 +18,25 @@ pub enum ApiError {
     #[error("username is already taken")]
     LoginTaken,
 
-    /// Yes, this lets someone probe which addresses are registered. So does
-    /// `LoginTaken`, and the alternative — "check your inbox" for an address
-    /// that already has an account — strands users who forgot they signed up.
-    /// The password-reset flow stays non-enumerating; this one does not.
+    /// Reveals which addresses are registered, knowingly; the password-reset
+    /// flow stays non-enumerating.
     #[error("an account already exists for that email address")]
     EmailTaken,
 
-    /// The address on file has not been confirmed, and the endpoint requires it.
     #[error("please confirm your email address first")]
     EmailNotVerified,
 
-    /// The master account already owns as many game accounts as it may.
     #[error("you can have at most {0} game accounts")]
     TooManyGameAccounts(usize),
 
     #[error("registration is currently disabled")]
     RegistrationDisabled,
 
-    /// Authenticated, but not allowed to do this — the admin gate, and the
-    /// peer-protection rule (an admin cannot touch an account at or above their
-    /// own level).
     #[error("you don't have permission to do that")]
     Forbidden,
 
-    /// The account exists and the password was right, but `accessLevel < 0`.
-    /// Only ever returned *after* the password verified, so it is not an
-    /// enumeration oracle.
+    /// Only returned after the password verified, so it cannot enumerate
+    /// accounts.
     #[error("this account is suspended")]
     AccountBanned,
 
@@ -58,26 +46,18 @@ pub enum ApiError {
     #[error("too many attempts, try again later")]
     RateLimited,
 
-    /// The endpoint demands a captcha and none was sent. Distinct from
-    /// `RateLimited` so the SPA knows to render the widget and retry.
     #[error("please complete the captcha and try again")]
     CaptchaRequired,
 
-    /// A captcha token was sent but did not verify — stale, mangled, replayed,
-    /// or siteverify was unreachable (we fail closed; the split lives in logs).
     #[error("captcha verification failed, please try again")]
     CaptchaFailed,
 
     #[error("this link is invalid or has expired")]
     InvalidToken,
 
-    /// A feature that is switched off or could not start — server
-    /// monitoring when `MonitorTargets` is empty. 503 rather than 404, so a
-    /// client can tell "off" from "no such route".
     #[error("{0}")]
     Unavailable(&'static str),
 
-    /// A game or login server this request needed did not answer.
     #[error("{0}")]
     Upstream(String),
 
@@ -85,7 +65,6 @@ pub enum ApiError {
     Internal(#[from] anyhow_lite::Error),
 }
 
-/// Minimal stand-in so we don't pull `anyhow` in just for opaque internals.
 pub mod anyhow_lite {
     #[derive(Debug, thiserror::Error)]
     #[error("{0}")]
@@ -94,7 +73,7 @@ pub mod anyhow_lite {
 
 impl From<entities::sea_orm::DbErr> for ApiError {
     fn from(e: entities::sea_orm::DbErr) -> Self {
-        // The message is logged, never returned — it can carry SQL and paths.
+        // The message is logged, never returned: it can carry SQL and paths.
         tracing::error!("database error: {e}");
         ApiError::Internal(anyhow_lite::Error("database error".into()))
     }
@@ -113,7 +92,7 @@ impl From<crate::turnstile::CaptchaError> for ApiError {
 
 impl From<sqlx::Error> for ApiError {
     fn from(e: sqlx::Error) -> Self {
-        // The message is logged, never returned — it can carry SQL and paths.
+        // The message is logged, never returned: it can carry SQL and paths.
         tracing::error!("database error: {e}");
         ApiError::Internal(anyhow_lite::Error("database error".into()))
     }

@@ -1,21 +1,9 @@
-//! What a worn armor set amounts to, read off the gear alone — Java's
-//! `ArmorSet` piece/enchant counting and the two `PaperdollCache`
-//! derivations that read sets (`getBaseStatValue`, `getMaxSetEnchant`), plus
-//! the skills the worn sets grant.
-//!
-//! Pure functions of the inventory and the datapack, so the login path
-//! (`Player::from_char`) and the packet builders can use them without a
-//! world. Applying the result — the skill diff, the stat recompute, the
-//! client refresh — is `game_loop::items::armor_sets`'s.
-
 use crate::appearance_data::{AppearanceData, AppearanceType};
 use crate::armor_set_data::{ArmorSetData, ArmorSetStats};
 use crate::model::inventory::{Inventory, ItemInstance, PaperdollSlot};
 use commons::number::ToNumber;
 
-/// Java `ArmorSet.ARMORSET_SLOTS` — the five slots `getLowestSetEnchant` walks.
-/// Deliberately *not* every paperdoll slot: the shield is an optional item and
-/// never contributes to the set's enchant floor.
+/// Only these five slots set the set's enchant floor; the shield never does.
 const ARMOR_SET_SLOTS: [PaperdollSlot; 5] = [
     PaperdollSlot::Chest,
     PaperdollSlot::Legs,
@@ -24,18 +12,10 @@ const ARMOR_SET_SLOTS: [PaperdollSlot; 5] = [
     PaperdollSlot::Feet,
 ];
 
-/// Java `ArmorSet.getPiecesCountById` — how many *equipped* items are required
-/// pieces of this set.
-///
-/// Counts paperdoll slots, not inventory stacks, and a full-armor item occupies
-/// only `Chest` (Java's `SLOT_FULL_ARMOR` case sets `Legs` to null), so a
-/// one-piece body armor counts once rather than twice.
 fn pieces_count(inv: &Inventory, required: &[i32]) -> i32 {
     pieces_count_by(inv, required, |it| it.item_id)
 }
 
-/// `ArmorSet.getPieceCount(player, idProvider)`: [`pieces_count`] matching each
-/// worn item by `id` (its item id, or its visual id for a visual set).
 fn pieces_count_by(inv: &Inventory, required: &[i32], id: impl Fn(&ItemInstance) -> i32) -> i32 {
     inv.equipped_items()
         .iter()
@@ -44,12 +24,8 @@ fn pieces_count_by(inv: &Inventory, required: &[i32], id: impl Fn(&ItemInstance)
         .to_i32()
 }
 
-/// Java `ArmorSet.getLowestSetEnchant` — 0 unless the set is complete, else the
-/// **lowest** enchant among the required pieces in the five armor slots.
-///
-/// Java seeds the search with `Byte.MAX_VALUE` and maps "nothing matched" back
-/// to 0; a `min()` over the matching slots is the same thing without the
-/// sentinel.
+/// The lowest enchant among the set pieces in the five armor slots; 0 unless
+/// the set is complete.
 fn lowest_set_enchant(inv: &Inventory, required: &[i32], minimum_pieces: i32) -> i32 {
     if pieces_count(inv, required) < minimum_pieces {
         return 0;
@@ -63,8 +39,6 @@ fn lowest_set_enchant(inv: &Inventory, required: &[i32], minimum_pieces: i32) ->
         .unwrap_or(0)
 }
 
-/// Java `ArmorSet.hasOptionalEquipped` — is one of the set's optional items
-/// (the shield) worn?
 fn has_optional_equipped(
     inv: &Inventory,
     optional: &[i32],
@@ -75,19 +49,9 @@ fn has_optional_equipped(
         .any(|it| optional.contains(&id(it)))
 }
 
-/// The skills every worn set should be granting right now, as `(id, level)`.
-///
-/// Java's per-skill gates in `validateConditions`, in its order: enough pieces,
-/// then the set's enchant floor, then the optional item. Where two sets grant
-/// the same skill id, the higher level wins — Java reaches the same place by
-/// skipping a grant when the player already has `>=` that level, and this way
-/// the outcome doesn't depend on which set is visited first.
-///
-/// Java's listener runs twice per item: by item id, and — when the item's look
-/// comes from a FIXED appearance stone — by visual id, with every worn item
-/// then counted by its own visual id. The set's enchant floor is read by item
-/// id in both (`getSetEnchant(player)`). A `visual="true"` set is otherwise an
-/// ordinary set: Java never reads the flag, so wearing its real pieces counts.
+/// Where two sets grant the same skill, the higher level wins. A fixed
+/// appearance look also counts sets by visual id, but the enchant floor is
+/// always read by item id.
 #[must_use]
 pub fn granted_skills_for(
     data: &ArmorSetData,
@@ -97,9 +61,6 @@ pub fn granted_skills_for(
 ) -> Vec<(i32, i32)> {
     let mut best: std::collections::BTreeMap<i32, i32> = std::collections::BTreeMap::new();
     let visual_id = |it: &ItemInstance| appearance.visual_id(&it.appearance, race);
-    // Only sets some equipped item belongs to can qualify — Java's
-    // `getSets(item.getId())` per paperdoll item. Visiting sets rather than
-    // items keeps a set from being evaluated once per worn piece.
     let mut seen_sets = std::collections::BTreeSet::new();
     let mut seen_visual_sets = std::collections::BTreeSet::new();
     for it in inv.equipped_items() {
@@ -143,11 +104,8 @@ pub fn granted_skills_for(
                 {
                     continue;
                 }
-                // SKIP(census): Java's `applySkills` also arms an equip reuse
-                // delay and re-sends `SkillCoolTime` for *active* set skills.
-                // All 84 skills on the 37 sets a player can assemble on this
-                // dist are `operateType="P"`, so no reachable set has an active
-                // to arm. Re-census before adding one.
+                // Only passive set skills are handled: an active one would also
+                // need an equip reuse delay and `SkillCoolTime`.
                 let e = best.entry(skill.skill_id).or_insert(skill.level);
                 *e = (*e).max(skill.level);
             }
@@ -156,9 +114,6 @@ pub fn granted_skills_for(
     best.into_iter().collect()
 }
 
-/// `game_loop::items::armor_sets::set_stat_sums` against borrowed data — for
-/// the login path, where neither the `Inventory` nor a `World` is available
-/// yet.
 #[must_use]
 pub fn set_stat_sums_for(data: &ArmorSetData, inv: &Inventory) -> ArmorSetStats {
     let mut total = ArmorSetStats::default();
@@ -182,8 +137,6 @@ pub fn set_stat_sums_for(data: &ArmorSetData, inv: &Inventory) -> ArmorSetStats 
     total
 }
 
-/// `game_loop::items::armor_sets::max_set_enchant` against borrowed data
-/// (packet builders hold an `Inventory` and a `GameData`, but no `World`).
 #[must_use]
 pub fn max_set_enchant_for(data: &ArmorSetData, inv: &Inventory) -> i32 {
     let mut best = 0;

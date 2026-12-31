@@ -1,5 +1,3 @@
-//! Party packets (G10).
-
 use super::opcodes;
 use commons::network::{
     Field::{I32, I64, Str, U8},
@@ -7,8 +5,6 @@ use commons::network::{
 };
 use commons::number::ToNumber;
 
-/// The per-member fields the party-window packets write, gathered from the
-/// member's components by `game_loop/party.rs`.
 #[derive(Debug, Clone)]
 pub struct PartyMemberView {
     pub object_id: i32,
@@ -23,17 +19,16 @@ pub struct PartyMemberView {
     pub level: i32,
     pub class_id: i32,
     pub race: i32,
-    /// The member's pet and servitors, in Java's order (pet first).
+    /// The pet comes first.
     pub summons: Vec<PartySummonView>,
 }
 
-/// One summon row inside a party-window member entry.
 #[derive(Debug, Clone)]
 pub struct PartySummonView {
     pub object_id: i32,
-    /// Java writes `getId() + 1000000` — the client's summon-template space.
+    /// Sent as the template id + 1000000.
     pub npc_id: i32,
-    /// `getSummonType()`: 1 = servitor, 2 = pet (as `PetSummonInfo`).
+    /// 1 servitor, 2 pet.
     pub summon_type: u8,
     pub name: String,
     pub hp: i32,
@@ -43,7 +38,6 @@ pub struct PartySummonView {
     pub level: i32,
 }
 
-/// Java's offset into the client's summon-template space.
 const SUMMON_TEMPLATE_OFFSET: i32 = 1_000_000;
 
 fn write_summons(w: &mut PacketWriter, summons: &[PartySummonView]) {
@@ -61,17 +55,13 @@ fn write_summons(w: &mut PacketWriter, summons: &[PartySummonView]) {
     }
 }
 
-/// `serverpackets/AskJoinParty`, plus the seconds the invite waits for its
-/// answer: our client shows them as a bar; a client that does not know the
-/// field ignores it.
+/// Also carries the seconds the invite waits, which our client shows as a bar;
+/// other clients ignore it.
 #[must_use]
 pub fn ask_join_party(requestor_name: &str, loot_rule_id: i32, timeout_secs: i32) -> Vec<u8> {
     opcodes::ASK_JOIN_PARTY.packet(&[Str(requestor_name), I32(loot_rule_id), I32(timeout_secs)])
 }
 
-/// `serverpackets/JoinParty` — the answer echoed to the requestor. The
-/// trailing int is a field Java labels "Find me!" and does not identify;
-/// written 0 there too.
 #[must_use]
 pub fn join_party(response: i32) -> Vec<u8> {
     opcodes::JOIN_PARTY.ints(&[response, 0])
@@ -91,8 +81,7 @@ fn write_party_member(w: &mut PacketWriter, m: &PartyMemberView) {
     w.write_short(m.class_id);
 }
 
-/// `serverpackets/PartySmallWindowAll` — the receiver's full party window
-/// (every member **except the receiver**, leader first).
+/// Lists every member except the receiver, leader first.
 #[must_use]
 pub fn party_small_window_all(
     leader_object_id: i32,
@@ -102,20 +91,19 @@ pub fn party_small_window_all(
     let mut w = opcodes::PARTY_SMALL_WINDOW_ALL.writer();
     w.write_i32(leader_object_id);
     w.write_byte(loot_rule_id);
-    // `AltPartyMaxMembers` may be set past what the count's byte holds.
+    // The count is one byte on the wire.
     let others = &others[..others.len().min(255)];
     w.write_u8(others.len().to_u8());
     for m in others {
         write_party_member(&mut w, m);
-        w.write_u8(1); // unused: the client drops this byte and the race
+        w.write_u8(1);
         w.write_short(m.race);
         write_summons(&mut w, &m.summons);
     }
     w.into_bytes()
 }
 
-/// `serverpackets/PartySmallWindowAdd` — one new member for existing members'
-/// windows (note: loot rule is an **int** here, a byte in `…All`).
+/// The loot rule is an int here but a byte in `PartySmallWindowAll`.
 #[must_use]
 pub fn party_small_window_add(
     leader_object_id: i32,
@@ -131,20 +119,18 @@ pub fn party_small_window_add(
     w.into_bytes()
 }
 
-/// `serverpackets/PartySmallWindowDelete`.
 #[must_use]
 pub fn party_small_window_delete(object_id: i32, name: &str) -> Vec<u8> {
     opcodes::PARTY_SMALL_WINDOW_DELETE.packet(&[I32(object_id), Str(name)])
 }
 
-/// `serverpackets/PartySmallWindowDeleteAll`.
 #[must_use]
 pub fn party_small_window_delete_all() -> Vec<u8> {
     vec![opcodes::PARTY_SMALL_WINDOW_DELETE_ALL]
 }
 
-/// `PartySmallWindowUpdateType` masks — **natural** bit values written as one
-/// short (`writeShort(_flags)`), NOT the reversed-array masked-packet scheme.
+/// Plain bit values written as one short, not the reversed bit array of the
+/// masked packets.
 pub mod party_window_flags {
     pub const CURRENT_CP: u16 = 1;
     pub const MAX_CP: u16 = 2;
@@ -156,14 +142,10 @@ pub mod party_window_flags {
     pub const CLASS_ID: u16 = 128;
     pub const PARTY_SUBSTITUTE: u16 = 256;
     pub const VITALITY_POINTS: u16 = 512;
-    /// The CP/HP/MP block `broadcastStatusUpdate` sends.
     pub const VITALS: u16 = CURRENT_CP | MAX_CP | CURRENT_HP | MAX_HP | CURRENT_MP | MAX_MP;
-    /// `PartySmallWindowUpdate(member, true)` — every component.
     pub const ALL: u16 = VITALS | LEVEL | CLASS_ID | PARTY_SUBSTITUTE | VITALITY_POINTS;
 }
 
-/// `serverpackets/PartySmallWindowUpdate` — masked member-field refresh for
-/// the other members' windows.
 #[must_use]
 pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
     use party_window_flags as f;
@@ -197,7 +179,6 @@ pub fn party_small_window_update(m: &PartyMemberView, flags: u16) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `serverpackets/PartyMemberPosition` — the 12 s member-location refresh.
 #[must_use]
 pub fn party_member_position(locations: &[(i32, i32, i32, i32)]) -> Vec<u8> {
     opcodes::PARTY_MEMBER_POSITION.rows(locations, |&(object_id, x, y, z)| {
@@ -205,35 +186,29 @@ pub fn party_member_position(locations: &[(i32, i32, i32, i32)]) -> Vec<u8> {
     })
 }
 
-/// `serverpackets/ExAskModifyPartyLooting` — the leader wants a new loot rule.
 #[must_use]
 pub fn ex_ask_modify_party_looting(leader_name: &str, loot_rule_id: i32) -> Vec<u8> {
     opcodes::EX_ASK_MODIFY_PARTY_LOOTING.packet(&[Str(leader_name), I32(loot_rule_id)])
 }
 
-/// `serverpackets/ExSetPartyLooting` — the loot-rule change verdict.
 #[must_use]
 pub fn ex_set_party_looting(result: i32, loot_rule_id: i32) -> Vec<u8> {
     opcodes::EX_SET_PARTY_LOOTING.ints(&[result, loot_rule_id])
 }
 
-/// `serverpackets/ExTacticalSign` — put token `token_id` over `target`'s head,
-/// or clear whatever token it wears with `token_id = 0`. There is no "clear
-/// everything" form: each sign is removed by naming its target again.
+/// `token_id` 0 clears the target's token. There is no clear-all: each sign is
+/// removed by naming its target again.
 #[must_use]
 pub fn ex_tactical_sign(target: i32, token_id: i32) -> Vec<u8> {
     opcodes::EX_TACTICAL_SIGN.ints(&[target, token_id])
 }
 
-/// `ExInzoneWaiting` — the `/instancezone` re-enter window: the template id of
-/// the instance the player is standing in (`-1` for the overworld) and one
-/// `(templateId, secondsLeft)` pair per instance still on cooldown. Java's
-/// leading byte is `!hide`: the user command always passes `hide = false`,
-/// `RequestInzoneWaitingTime` passes what the client asked.
+/// `current_template_id` is -1 in the overworld; `reuse` holds `(templateId,
+/// secondsLeft)`.
 #[must_use]
 pub fn ex_inzone_waiting(show: bool, current_template_id: i32, reuse: &[(i32, i32)]) -> Vec<u8> {
     let mut w = opcodes::EX_INZONE_WAITING_INFO.writer();
-    w.write_u8(u8::from(show)); // !hide
+    w.write_u8(u8::from(show));
     w.write_i32(current_template_id);
     w.write_rows(reuse, |&(template_id, seconds)| {
         [I32(template_id), I32(seconds)]
@@ -241,25 +216,21 @@ pub fn ex_inzone_waiting(show: bool, current_template_id: i32, reuse: &[(i32, i3
     w.into_bytes()
 }
 
-/// `ExRequestPartyMatchingHistory`: `(title, leader)` of the last rooms.
 #[must_use]
 pub fn ex_party_matching_room_history(rows: &[(String, String)]) -> Vec<u8> {
     opcodes::EX_PARTY_MATCHING_ROOM_HISTORY.rows(rows, |(title, leader)| [Str(title), Str(leader)])
 }
 
-/// `ExDivideAdenaStart`: open the distributor's split window.
 #[must_use]
 pub fn ex_divide_adena_start() -> Vec<u8> {
     opcodes::EX_DIVIDE_ADENA_START.packet(&[])
 }
 
-/// `ExDivideAdenaCancel`: close the split window.
 #[must_use]
 pub fn ex_divide_adena_cancel() -> Vec<u8> {
     opcodes::EX_DIVIDE_ADENA_CANCEL.packet(&[U8(0)])
 }
 
-/// `ExDivideAdenaDone`: the split's result, as one member sees it.
 #[must_use]
 pub fn ex_divide_adena_done(
     is_party_leader: bool,
@@ -279,11 +250,8 @@ pub fn ex_divide_adena_done(
     ])
 }
 
-/// `PartySpelled` (0xF4): the buff icons of a party member, or of a summon
-/// for its party or owner (`EffectList.updateEffectIcons`). `kind` is Java's
-/// `isServitor() ? 2 : isPet() ? 1 : 0`; `buffs` are the rows Java added
-/// (displayed, not a toggle, not a healing potion). The `addSkill(Skill)`
-/// list Java also writes is never filled on this dist.
+/// `kind`: 2 servitor, 1 pet, 0 party member. `buffs` holds the displayed
+/// effects only, without toggles and healing potions.
 #[must_use]
 pub fn party_spelled(
     kind: i32,
@@ -296,7 +264,6 @@ pub fn party_spelled(
     w.write_i32(object_id);
     w.write_i32(buffs.len().to_i32());
     for buff in buffs {
-        // Sub level 0 and the plain `getTime()`, aura or not.
         crate::enter_world::write_spelled_buff(&mut w, buff, now_tick, 0, false);
     }
     w.into_bytes()

@@ -1,18 +1,3 @@
-//! Penny's missions with a guide on the way (562, 565, 566) — port of
-//! `Q00562_BasicMissionAltarOfEvil`, `Q00565_BasicMissionFairySettlementWest`
-//! and `Q00566_BasicMissionFairySettlementEast` in
-//! `dist/game/data/scripts/quests/`, the same script three times: the way by
-//! Elisa, another gatekeeper and the Dark Elf Village's teleport device, or
-//! straight there, and the host's two dailies.
-//!
-//! F176 on the start buttons. F212 (562) and F213 (565, 566): yesterday's
-//! dailies counted for today; the host's page gave a scroll of escape with
-//! every click, and using it took the player's own as well; the teleport
-//! device and the host set the quest back at any step, as did the buttons of
-//! the way; and Penny's reminders at conds 2 to 4 were a missing page and the
-//! reward's. The fairies' pages describe the way to the Altar of Evil (they
-//! are 562's), so the host takes a player who has skipped the rest of it.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::kartia_missions::guild_refusal;
@@ -24,7 +9,6 @@ const ELISA: i32 = 30848;
 const DE_VILLAGE_TELEPORT_DEVICE: i32 = 30134;
 const SCROLL_OF_ESCAPE_TOWN_OF_ADEN: i32 = 48413;
 const TOWN_OF_ADEN: (i32, i32, i32) = (146_632, 26760, -2213);
-/// The host has given the scroll home.
 const SCROLL_GIVEN: &str = "scroll";
 
 pub struct GuidedMission {
@@ -32,12 +16,10 @@ pub struct GuidedMission {
     name: &'static str,
     html_dir: &'static str,
     levels: (i32, i32),
-    /// Adventure Guild amity.
     amity: i32,
     /// Penny, the host, Elisa, the second gatekeeper, the teleport device.
     npcs: [i32; 5],
     dailies: [&'static str; 2],
-    /// The scroll of escape to the place.
     scroll: i32,
     exp: i64,
     sp: i64,
@@ -50,7 +32,6 @@ pub const Q00562: GuidedMission = GuidedMission {
     html_dir: "quests/Q00562_BasicMissionAltarOfEvil",
     levels: (85, 88),
     amity: 0,
-    // Lapathia; Bella.
     npcs: [PENNY, 34414, ELISA, 30256, DE_VILLAGE_TELEPORT_DEVICE],
     dailies: [
         swampland_dailies::Q00581.name,
@@ -68,7 +49,6 @@ pub const Q00565: GuidedMission = GuidedMission {
     html_dir: "quests/Q00565_BasicMissionFairySettlementWest",
     levels: (88, 92),
     amity: 3,
-    // The Fairy Citizen; Rada.
     npcs: [PENNY, 32921, ELISA, 33100, DE_VILLAGE_TELEPORT_DEVICE],
     dailies: [
         fairy_settlement_dailies::Q00585.name,
@@ -86,7 +66,6 @@ pub const Q00566: GuidedMission = GuidedMission {
     html_dir: "quests/Q00566_BasicMissionFairySettlementEast",
     levels: (90, 94),
     amity: 4,
-    // Nerupa; Rada.
     npcs: [PENNY, 30370, ELISA, 33100, DE_VILLAGE_TELEPORT_DEVICE],
     dailies: [
         fairy_settlement_dailies::Q00586.name,
@@ -99,7 +78,6 @@ pub const Q00566: GuidedMission = GuidedMission {
 };
 
 impl GuidedMission {
-    /// The host has been seen and both dailies are done.
     fn is_done(&self, ctx: &QuestCtx) -> bool {
         ctx.cond() >= 7
             || ctx.is_cond(6) && self.dailies.iter().all(|q| ctx.other_quest_done_today(q))
@@ -161,7 +139,6 @@ impl QuestScript for GuidedMission {
                 return None;
             }
             "34413-07.html" if !self.is_done(ctx) => {
-                // Java's answer to a click before the host is done.
                 return ctx.is_started().then(|| "34413-08.html".to_string());
             }
             "34413-07.html" => {

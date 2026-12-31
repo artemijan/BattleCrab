@@ -1,8 +1,3 @@
-//! Divided Sakum, Kanilov (10336) — port of
-//! `dist/game/data/scripts/quests/Q10336_DividedSakumKanilov/`: Zenath wants
-//! Kanilov dead; back with Zenath the player gets Sakum's Sketch for the
-//! Adventurers' Guildsman, who pays.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels},
@@ -16,17 +11,14 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10336_DividedSakumKanilov";
 
-// NPCs
 const ZENATH: i32 = 33509;
 const ADVENTURE_GUILDSMAN: i32 = 31795;
 const KANILOV: i32 = 27451;
-// Items
 const SAKUM_SKETCH: i32 = 17584;
 
 const MIN_LEVEL: i32 = 27;
 const MAX_LEVEL: i32 = 40;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33509-08.html"),
     (
@@ -35,7 +27,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33509-02.htm", Show),
     ("31795-05.html", Show),
@@ -43,7 +34,6 @@ const BUTTONS: &[Button] = &[
     ("31795-06.html", Do(3, &[ExpSp(500_000, 120), Finish])),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ZENATH, Created, "33509-01.htm"),
     (ZENATH, At(1), "33509-04.html"),
@@ -57,7 +47,6 @@ const TALK: &[TalkPage] = &[
     (ADVENTURE_GUILDSMAN, Completed, "31795-07.html"),
 ];
 
-/// What else happens as a page of the talk is shown.
 const TALK_STEPS: &[TalkSteps] = &[("33509-05.html", &[SetCondQuietly(3), Give(SAKUM_SKETCH, 1)])];
 
 pub struct Q10336DividedSakumKanilov;

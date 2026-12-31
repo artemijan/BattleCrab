@@ -1,21 +1,8 @@
-//! Start of Fate (10331) — port of
-//! `dist/game/data/scripts/quests/Q10331_StartOfFate/`, the Salvation first
-//! class transfer.
-//!
-//! Sebion sends the player into the Labyrinth of Belis ([`crate::scripts::instances::labyrinth_of_belis`]),
-//! whose boss kill moves cond 1 to 2. Back at Sebion the player gets Saril's
-//! Necklace and a race-specific cond (3–8), and the race's master offers the
-//! first classes. The `classChange;<id>` event changes the class and pays out.
-//!
-//! From level 18, the login and the level-up show question mark 10331, whose
-//! click opens the race's popup.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10331_StartOfFate";
 
-// NPCs
 const FRANCO: i32 = 32153;
 const RIVIAN: i32 = 32147;
 const DEVON: i32 = 32160;
@@ -24,7 +11,6 @@ const MOKA: i32 = 32157;
 const VALFAR: i32 = 32146;
 const SEBION: i32 = 32978;
 
-// Items
 const SARIL_NECKLACE: i32 = 17580;
 const SOE: i32 = 736;
 const SOULSHOT: i32 = 1463;
@@ -34,7 +20,6 @@ const PROOF_OF_COURAGE: i32 = 17821;
 
 const MIN_LEVEL: i32 = 18;
 
-// `Race` ordinals.
 const HUMAN: i32 = 0;
 const ELF: i32 = 1;
 const DARK_ELF: i32 = 2;
@@ -43,7 +28,6 @@ const DWARF: i32 = 4;
 const KAMAEL: i32 = 5;
 const ERTHEIA: i32 = 6;
 
-// `PlayerClass` ids of the classes the masters talk to.
 const FIGHTER: i32 = 0;
 const MAGE: i32 = 10;
 const ELVEN_FIGHTER: i32 = 18;
@@ -55,55 +39,46 @@ const ORC_MAGE: i32 = 49;
 const MALE_SOLDIER: i32 = 123;
 const FEMALE_SOLDIER: i32 = 124;
 
-/// The `classChange;<id>` switch: each first class and its master's page.
 const CLASS_CHANGE_HTML: [(i32, &str); 20] = [
-    (1, "32153-15.htm"),   // WARRIOR
-    (4, "32153-16.htm"),   // KNIGHT
-    (7, "32153-17.htm"),   // ROGUE
-    (11, "32153-18.htm"),  // WIZARD
-    (15, "32153-19.htm"),  // CLERIC
-    (19, "32147-14.htm"),  // ELVEN_KNIGHT
-    (22, "32147-15.htm"),  // ELVEN_SCOUT
-    (26, "32147-16.htm"),  // ELVEN_WIZARD
-    (29, "32147-17.htm"),  // ORACLE
-    (32, "32160-14.htm"),  // PALUS_KNIGHT
-    (35, "32160-15.htm"),  // ASSASSIN
-    (39, "32160-16.htm"),  // DARK_WIZARD
-    (42, "32160-17.htm"),  // SHILLIEN_ORACLE
-    (45, "32150-13.htm"),  // ORC_RAIDER
-    (47, "32150-14.htm"),  // ORC_MONK
-    (50, "32150-15.htm"),  // ORC_SHAMAN
-    (54, "32157-11.htm"),  // SCAVENGER
-    (56, "32157-12.htm"),  // ARTISAN
-    (125, "32146-12.htm"), // TROOPER
-    (126, "32146-13.htm"), // WARDER
+    (1, "32153-15.htm"),
+    (4, "32153-16.htm"),
+    (7, "32153-17.htm"),
+    (11, "32153-18.htm"),
+    (15, "32153-19.htm"),
+    (19, "32147-14.htm"),
+    (22, "32147-15.htm"),
+    (26, "32147-16.htm"),
+    (29, "32147-17.htm"),
+    (32, "32160-14.htm"),
+    (35, "32160-15.htm"),
+    (39, "32160-16.htm"),
+    (42, "32160-17.htm"),
+    (45, "32150-13.htm"),
+    (47, "32150-14.htm"),
+    (50, "32150-15.htm"),
+    (54, "32157-11.htm"),
+    (56, "32157-12.htm"),
+    (125, "32146-12.htm"),
+    (126, "32146-13.htm"),
 ];
 
 pub struct Q10331StartOfFate;
 
 impl Q10331StartOfFate {
-    /// `addCondInCategory(FIRST_CLASS_GROUP, "")` plus the race and level
-    /// checks the login and level-up marks share.
     fn may_see_mark(ctx: &QuestCtx) -> bool {
         ctx.player_race() != ERTHEIA && ctx.is_in_category("FIRST_CLASS_GROUP")
     }
 
-    /// The `classChange;<id>` event.
     fn class_change(ctx: &mut QuestCtx, arg: &str) -> Option<String> {
         if ctx.quest_items_count(SARIL_NECKLACE) < 1 {
             return None;
         }
-        // `PlayerClass.getPlayerClass` throws on a non-number and answers
-        // null for an unknown id; either way the event dies before the check.
         let new_class = arg.parse::<i32>().ok()?;
         ctx.world.data.player_templates.get(new_class)?;
         let current = ctx.player_class_id();
-        // Java asks `newClassId.childOf(current)`, which any descendant
-        // passes, and `(cond < 3) && (cond > 8)`, which is never true: a typed
-        // `classChange;<id>` took a starting class straight to its third or
-        // awakened class at any step. Only what the masters' menus offer goes
-        // through here: a first-transfer class whose parent is the current
-        // class, on the steps where the masters talk (cond 3 to 8).
+        // A typed `classChange;<id>` must not skip classes: only a
+        // first-transfer class whose parent is the current class, at cond 3 to
+        // 8.
         let direct_child = data::model::class_names::class_parent(new_class) == Some(current)
             && CLASS_CHANGE_HTML.iter().any(|&(id, _)| id == new_class);
         if !direct_child || !(3..=8).contains(&ctx.cond()) {
@@ -131,8 +106,6 @@ impl Q10331StartOfFate {
         html
     }
 
-    /// A master's STARTED page: the class menu for the race's cond, else
-    /// the "not my race" page.
     fn master_page(
         ctx: &QuestCtx,
         race: i32,
@@ -197,8 +170,7 @@ impl QuestScript for Q10331StartOfFate {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        // `addCondInCategory(FIRST_CLASS_GROUP, "")`: an empty html, which
-        // also keeps the quest out of the chooser.
+        // An empty page also keeps the quest out of the chooser.
         (!ctx.is_in_category("FIRST_CLASS_GROUP")).then(String::new)
     }
 
@@ -214,7 +186,6 @@ impl QuestScript for Q10331StartOfFate {
                 (3..=8).contains(&ctx.cond()).then(|| event.to_string())
             }
             "32978-03.htm" => {
-                // F176: also Sebion's level 18, which his talk checks.
                 if !ctx.is_created()
                     || self.start_condition_html(ctx).is_some()
                     || ctx.player_level() < MIN_LEVEL
@@ -296,7 +267,6 @@ impl QuestScript for Q10331StartOfFate {
         }
     }
 
-    /// `ON_PLAYER_PRESS_TUTORIAL_MARK`: mark 10331 opens the race's popup.
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
         if mark_id != self.id() {
             return;
@@ -313,7 +283,6 @@ impl QuestScript for Q10331StartOfFate {
         ctx.tutorial_show_html_file(&format!("popup-{race}.htm"));
     }
 
-    /// `ON_PLAYER_LEVEL_CHANGED`: reaching exactly level 18 shows the mark.
     fn on_level_changed(&self, ctx: &mut QuestCtx, old_level: i32, new_level: i32) {
         if ctx.world.cfg.character.disable_tutorial {
             return;
@@ -328,7 +297,6 @@ impl QuestScript for Q10331StartOfFate {
         }
     }
 
-    /// `ON_PLAYER_LOGIN`: from level 18 on, the mark until the quest starts.
     fn on_login(&self, ctx: &mut QuestCtx) {
         if ctx.world.cfg.character.disable_tutorial {
             return;

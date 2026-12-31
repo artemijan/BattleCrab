@@ -1,6 +1,3 @@
-//! `Say2`'s own pre-dispatch guards — the ones that run before any
-//! `handlers/chathandlers/*` handler sees the line.
-
 use super::clans_tests::install_clan;
 use super::visibility_tests::players_at;
 use super::*;
@@ -10,12 +7,10 @@ use data::model::Player;
 use network::server_packets::{opcodes, sm_ids};
 
 fn line(ty: ChatType, text: &str) -> Vec<u8> {
-    // Whisper carries a target name; every other channel does not.
     let target = (ty == ChatType::Whisper).then_some("P2002");
     say2_body(text, ty.client_id(), target)
 }
 
-/// Two players in earshot of each other, both high enough for world chat.
 fn two_players(
     world: &mut World,
 ) -> (
@@ -33,8 +28,6 @@ fn two_players(
     (speaker, listener)
 }
 
-/// The system messages the speaker is answered with on saying `text` in `ty`.
-/// The listener hears nothing.
 #[track_caller]
 fn refused(
     world: &mut World,
@@ -50,25 +43,14 @@ fn refused(
     sm_ids_of(&drain(speaker))
 }
 
-/// Whether the listener hears the speaker say "hi" in `ty`.
 fn heard(world: &mut World, listener: &mut UnboundedReceiver<bytes::Bytes>, ty: ChatType) -> bool {
     drain(listener);
     chat::handle_say2(world, 1, &line(ty, "hi"));
     has_opcode(&drain(listener), opcodes::SAY2)
 }
 
-/// `Say2`'s jail gate — the sibling of the one `world_chat` applies, and
-/// deliberately **not** a copy of it. Java silences a prisoner on exactly four
-/// channels (whisper, shout, trade, hero voice), leaves ordinary/party/clan
-/// chat open, and answers with a literal `sendMessage` line rather than a
-/// `SystemMessage`.
-///
-/// The channel *set* is the whole point. Asserting only that a jailed player is
-/// refused somewhere would pass just as well if the gate covered every channel,
-/// which is the plausible way to get this wrong — so the open channel is
-/// asserted too.
-///
-/// `JailDisableChat` ships `True`; with it off a prisoner chats freely.
+/// `Say2`'s jail gate silences only whisper, shout, trade and hero voice, and
+/// only while `JailDisableChat` is on.
 #[test]
 fn jail_silences_four_channels_and_leaves_the_rest_open() {
     let (mut world, ..) = test_world();
@@ -81,8 +63,8 @@ fn jail_silences_four_channels_and_leaves_the_rest_open() {
         ChatType::Trade,
         ChatType::HeroVoice,
     ] {
-        // Java answers with `sendMessage(String)`, which is SM `S1_2` — not
-        // one of the prohibition SystemMessages the chat-ban path sends.
+        // The jail answer is a literal line (SM `S1_2`), not a chat-ban system
+        // message.
         assert_eq!(
             refused(&mut world, [&mut rx, &mut listener_rx], ty, "hello"),
             vec![sm_ids::S1_2],
@@ -90,7 +72,6 @@ fn jail_silences_four_channels_and_leaves_the_rest_open() {
         );
     }
 
-    // GENERAL is absent from Java's list: a prisoner may still talk locally.
     assert!(
         heard(&mut world, &mut listener_rx, ChatType::General),
         "ordinary chat stays open in jail"
@@ -103,7 +84,7 @@ fn jail_silences_four_channels_and_leaves_the_rest_open() {
             "JailDisableChat = False opens {ty:?}"
         );
     }
-    // The speaker is no hero, so the handler refuses; the jail gate does not.
+    // The speaker is no hero, so the handler refuses, not the jail gate.
     drain(&mut rx);
     chat::handle_say2(&mut world, 1, &line(ChatType::HeroVoice, "hi"));
     assert_eq!(
@@ -112,16 +93,13 @@ fn jail_silences_four_channels_and_leaves_the_rest_open() {
     );
 }
 
-/// `Say2`'s olympiad gate: no chat on **any** channel while in a bout or merely
-/// registered, and no GM exemption. Contrast the jail gate above, which is
-/// per-channel — porting one as a copy of the other would be wrong twice.
+/// The olympiad gate silences every channel, for GMs too, and registration
+/// alone is enough.
 #[test]
 fn the_olympiad_gate_silences_every_channel() {
     let (mut world, ..) = test_world();
     let (mut rx, mut listener_rx) = two_players(&mut world);
 
-    // Registration alone is enough — Java checks `isInOlympiadMode() ||
-    // isRegistered()`, so no match need be running.
     world.olympiad.non_class_registers.insert(2001);
 
     for ty in [ChatType::General, ChatType::Shout, ChatType::World] {
@@ -139,7 +117,6 @@ fn the_olympiad_gate_silences_every_channel() {
     );
 }
 
-/// The dist's `BanChatChannels`; the fixture default is an empty list.
 fn dist_ban_channels(world: &mut World) {
     world.cfg.chat_filter = data::config::chat_filter::ChatFilterConfig::from_parts(
         &commons::config::PropertiesParser::from_content(
@@ -165,8 +142,7 @@ fn chat_ban(world: &mut World, oid: i32) {
 
 const CHAT_BAN_NOTICE: i16 = sm_ids::CHATTING_IS_CURRENTLY_PROHIBITED_IF_YOU_TRY_TO_CHAT_BEFORE_THE_PROHIBITION_IS_REMOVED_THE_PROHIBITION_TIME_WILL_INCREASE_EVEN_FURTHER_CHATTING_BAN_TIME_REMAINING_S1_SEC;
 
-/// A chat-banned speaker is told with SM 966, and a line that starts with "."
-/// does not get past the ban: `Say2` lets it through, each channel handler
+/// A line starting with "." does not get past a chat ban: each channel handler
 /// repeats the test.
 #[test]
 fn a_chat_ban_holds_against_a_dot_line_and_answers_966() {
@@ -193,8 +169,6 @@ fn a_chat_ban_holds_against_a_dot_line_and_answers_966() {
     }
 }
 
-/// The handlers' own jail test: party and clan chat are closed to a prisoner
-/// with SM 147, and a GM is exempt.
 #[test]
 fn jail_closes_party_and_clan_chat_except_for_a_gm() {
     let (mut world, ..) = test_world();
@@ -219,12 +193,9 @@ fn jail_closes_party_and_clan_chat_except_for_a_gm() {
     );
 }
 
-/// `ChatGeneral` goes through `forEachVisibleObjectInRange`: same instance,
-/// and a 3D distance of at most 1250.
 #[test]
 fn general_chat_counts_height_and_stays_in_its_instance() {
     let (mut world, ..) = test_world();
-    // 1000 across and 1000 up: 1414 away in 3D, though 1000 in 2D.
     let too_high = (1000, 0, 1000);
     let spots = [(0, 0, 0), (1000, 0, 0), too_high, (1000, 0, 0)];
     let [_speaker, mut near, mut above, mut instanced] = players_at(&mut world, 2001, spots);
@@ -238,8 +209,6 @@ fn general_chat_counts_height_and_stays_in_its_instance() {
     assert!(drain(&mut instanced).is_empty(), "another instance");
 }
 
-/// Shout and Trade compare `getMapRegionLocId`, which several regions share,
-/// and require the speaker's instance.
 #[test]
 fn shout_and_trade_reach_every_region_of_the_same_loc_id() {
     use data::map_region::{MapRegion, MapRegionData};
@@ -251,7 +220,8 @@ fn shout_and_trade_reach_every_region_of_the_same_loc_id() {
         respawn_points: Vec::new(),
         tiles: vec![tile],
     };
-    // World x 0, 40000 and 80000 fall on map tiles 20, 21 and 22 (y 0 = 18).
+    // World x 0, 40000 and 80000 fall on map tiles 20, 21 and 22; y 0 is tile
+    // 18.
     world.data.map_region = MapRegionData::from_regions(vec![
         region("first", 910, (20, 18)),
         region("second", 910, (21, 18)),
@@ -280,22 +250,18 @@ fn shout_and_trade_reach_every_region_of_the_same_loc_id() {
     }
 }
 
-/// The one system message among `pkts` is the literal line `text`.
 #[track_caller]
 fn assert_only_told(pkts: &[Vec<u8>], text: &str) {
     assert_eq!(sm_ids_of(pkts), [sm_ids::S1_2], "{text}");
     assert!(pkts.iter().any(|p| contains_utf16(p, text)), "{text}");
 }
 
-/// `ChatWhisper`'s receiver tests, in Java's order: jailed, chat-banned,
-/// offline shop.
 #[test]
 fn a_whisper_checks_the_receiver_before_it_is_delivered() {
     let (mut world, ..) = test_world();
     let (mut rx, mut listener_rx) = two_players(&mut world);
     let whisper = line(ChatType::Whisper, "psst");
 
-    // Jailed receiver: a literal line.
     world
         .objects
         .get_component_mut::<Player>(&2002)
@@ -308,7 +274,6 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
     commons::assert_empty!(drain(&mut listener_rx));
     world.player_mut(2002).jailed = false;
 
-    // Chat-banned receiver: the message-refusal notice, on any channel list.
     chat_ban(&mut world, 2002);
     drain(&mut listener_rx);
     chat::handle_say2(&mut world, 1, &whisper);
@@ -324,7 +289,6 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
         data::model::punishment::PunishmentType::ChatBan
     ));
 
-    // An offline shop: the `Player` is in the world, its client is gone.
     world.clients.remove(&2);
     world.offline_traders.insert(
         2002,
@@ -336,8 +300,6 @@ fn a_whisper_checks_the_receiver_before_it_is_delivered() {
     assert_only_told(&drain(&mut rx), "Player is in offline mode.");
 }
 
-/// `MinimumChatLevel` on whispers: a low character cannot start a
-/// conversation but may answer someone who whispered to them.
 #[test]
 fn a_low_level_character_may_answer_a_whisper_but_not_start_one() {
     let (mut world, ..) = test_world();
@@ -351,7 +313,6 @@ fn a_low_level_character_may_answer_a_whisper_but_not_start_one() {
         vec![sm_ids::NON_PREMIUM_USERS_LV_S1_OR_LOWER_CAN_RESPOND_TO_A_WHISPER_BUT_CANNOT_INITIATE_IT]
     );
 
-    // 2002 whispers first; 2001 is now free to answer.
     chat::handle_say2(
         &mut world,
         2,
@@ -363,8 +324,6 @@ fn a_low_level_character_may_answer_a_whisper_but_not_start_one() {
     );
 }
 
-/// `ChatPetition` outside a consultation answers SM 745 instead of dropping
-/// the line in silence.
 #[test]
 fn petition_chat_outside_a_consultation_is_answered() {
     let (mut world, ..) = test_world();

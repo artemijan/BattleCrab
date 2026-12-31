@@ -1,8 +1,3 @@
-//! Conspiracy Behind Door (10388) — port of
-//! `dist/game/data/scripts/quests/Q10388_ConspiracyBehindDoor/`: the whisper
-//! passed from Elia to Kargos, Hichen and Razden of the Pagans, once, from 97.
-//! F176 on the start button. F237: any of the buttons paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::MinLevel,
@@ -18,14 +13,8 @@ const RAZDEN: i32 = 33803;
 const VISITORS_BADGE: i32 = 8064;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
-const START: &[StartRule] = &[
-    // `addCondMinLevel(MIN_LEVEL, getNoQuestMsg(null))`: the no-quest page
-    // answers first, so the talk's own `nolvl.html` never shows.
-    (MinLevel(MIN_LEVEL), NO_QUEST),
-];
+const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ELIA, Created, "start.htm"),
     (ELIA, At(1), "go.html"),

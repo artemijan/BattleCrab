@@ -1,14 +1,3 @@
-//! The dailies of the Altar of Evil and the Bloody Swampland (581–584) —
-//! port of `Q00581_ThePurificationRitual`, `Q00582_WashBloodWithBlood`,
-//! `Q00583_MeaningOfSurvival` and `Q00584_NeverSayGoodBye` in
-//! `dist/game/data/scripts/quests/`, the same script four times: a hundred
-//! kills and a hundred trophies for Lapathia or Vollodos. Penny's missions
-//! 562 and 563 each want a pair of them.
-//!
-//! F176 on the start buttons. F212: "I'll check the Adventure Guild's
-//! mission" answered nothing, the reward page thanked at any step, and a
-//! party's kill could fall to a member who had finished.
-
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::{
@@ -30,14 +19,11 @@ pub struct SwamplandDaily {
     monsters: &'static [i32],
     trophy: [i32; 1],
     levels: (i32, i32),
-    /// The quest that comes first.
     after: Option<&'static str>,
-    /// Penny's mission that this is part of.
     mission: &'static str,
     exp: i64,
     sp: i64,
     adena: i64,
-    /// `NpcStringId`s of the trophies and the kills.
     log: (i32, i32),
 }
 
@@ -46,13 +32,8 @@ pub const Q00581: SwamplandDaily = SwamplandDaily {
     name: "Q00581_ThePurificationRitual",
     html_dir: "quests/Q00581_ThePurificationRitual",
     npc: [LAPATHIA],
-    monsters: &[
-        23174, // Arbitor of Darkness
-        23175, // Altar of Evil Spirit Offering Box
-        23177, // Dartanion
-        23179, // Dimensional Rifter
-    ],
-    trophy: [48377], // Traces of Evil Spirit
+    monsters: &[23174, 23175, 23177, 23179],
+    trophy: [48377],
     levels: (85, 95),
     after: None,
     mission: altar_and_fairy_missions::ALTAR_OF_EVIL,
@@ -67,13 +48,8 @@ pub const Q00582: SwamplandDaily = SwamplandDaily {
     name: "Q00582_WashBloodWithBlood",
     html_dir: "quests/Q00582_WashBloodWithBlood",
     npc: [LAPATHIA],
-    monsters: &[
-        23176, // Mutated Cerberos
-        23178, // Insane Phions
-        23180, // Hellgate Fighting Dog
-        23179, // Dimensional Rifter
-    ],
-    trophy: [48378], // Monster Fragment
+    monsters: &[23176, 23178, 23180, 23179],
+    trophy: [48378],
     levels: (85, 95),
     after: Some(Q00581.name),
     mission: altar_and_fairy_missions::ALTAR_OF_EVIL,
@@ -88,14 +64,8 @@ pub const Q00583: SwamplandDaily = SwamplandDaily {
     name: "Q00583_MeaningOfSurvival",
     html_dir: "quests/Q00583_MeaningOfSurvival",
     npc: [VOLLODOS],
-    monsters: &[
-        23162, // Corpse Devourer
-        23163, // Corpse Absorber
-        23166, // Contaminated Rotten Root
-        23167, // Decayed Spore
-        23171, // Corpse Collector
-    ],
-    trophy: [48379], // Putrefied Extracts
+    monsters: &[23162, 23163, 23166, 23167, 23171],
+    trophy: [48379],
     levels: (86, 96),
     after: None,
     mission: q00563_basic_mission_bloody_swampland::QUEST_NAME,
@@ -110,14 +80,8 @@ pub const Q00584: SwamplandDaily = SwamplandDaily {
     name: "Q00584_NeverSayGoodBye",
     html_dir: "quests/Q00584_NeverSayGoodBye",
     npc: [VOLLODOS],
-    monsters: &[
-        23164, // Corpse Shredder
-        23168, // Swamp Tracker
-        23169, // Swamp Assassin
-        23170, // Swamp Watcher
-        23172, // Delegate of Blood
-    ],
-    trophy: [48380], // Rotten Blood
+    monsters: &[23164, 23168, 23169, 23170, 23172],
+    trophy: [48380],
     levels: (86, 96),
     after: Some(Q00583.name),
     mission: q00563_basic_mission_bloody_swampland::QUEST_NAME,
@@ -204,7 +168,7 @@ impl QuestScript for SwamplandDaily {
         }
         let trophy = self.trophy[0];
         ctx.give_item_randomly(trophy, 1, NEEDED.into(), 1.0, true);
-        // The count stops one short: the last kill is the one that comes
+        // The stored count stops one short: the last kill is the one that comes
         // with the last trophy.
         let kills = ctx.get_int(KILL_COUNT) + 1;
         if kills < NEEDED {

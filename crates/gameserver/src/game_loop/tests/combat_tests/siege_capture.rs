@@ -1,12 +1,7 @@
-//! Taking a castle: the ownership transfer and endsiege, the reputation cap,
-//! blood alliance, the ticket reset, the noble diary entry, and the crest a
-//! tax-zone NPC then wears.
-
 use super::*;
 use commons::number::ToNumber;
 
-/// A level-5 clan holding `castle` (0 for none), led by a `leader` whose roster
-/// row passes the siege gates.
+/// `castle` is 0 for none; the leader's roster row passes the siege gates.
 fn siege_clan(id: i32, name: &str, leader: i32, castle: i32) -> Clan {
     Clan {
         name: name.into(),
@@ -16,8 +11,6 @@ fn siege_clan(id: i32, name: &str, leader: i32, castle: i32) -> Clan {
     }
 }
 
-/// Castle 3, owned by clan 500 (leader 8002) and attacked by clan 700 (leader
-/// 8003); the siege has not started.
 fn siege_world_for_capture() -> (World, UnboundedReceiver<db::DbCommand>) {
     use model::siege::{Siege, SiegeClanType};
     let (mut world, _db_tx, db_rx, _link) = test_world();
@@ -35,14 +28,11 @@ fn siege_world_for_capture() -> (World, UnboundedReceiver<db::DbCommand>) {
     (world, db_rx)
 }
 
-/// Mid-siege capture transfers castle ownership to the attacker and reshuffles
-/// siege roles; endSiege then declares the new owner victorious. Port of Java
-/// Siege capture (midVictory) + endSiege victory determination.
 #[test]
 fn siege_capture_transfers_ownership_and_endsiege_declares_victor() {
     use model::siege::SiegeClanType;
     let (mut world, mut db_rx) = siege_world_for_capture();
-    let mut rx = ingame_player(&mut world, 1, 8002, 0, 0, 0); // hears the announcements
+    let mut rx = ingame_player(&mut world, 1, 8002, 0, 0, 0);
     drain(&mut rx);
 
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
@@ -53,7 +43,6 @@ fn siege_capture_transfers_ownership_and_endsiege_declares_victor() {
     drain(&mut rx);
     drain_db(&mut db_rx);
 
-    // Capture by attacker clan 700.
     crate::game_loop::siege::capture(&mut world, 3, 700);
     assert_eq!(world.clans[&700].castle_id, 3, "captor now owns the castle");
     assert_eq!(world.clans[&500].castle_id, 0, "old owner lost the castle");
@@ -89,11 +78,8 @@ fn siege_capture_transfers_ownership_and_endsiege_declares_victor() {
         "old owner cleared"
     );
 
-    // Give the former owner some reputation, so the settlement below has
-    // something to take and to cap against.
     world.clans.get_mut(&500).unwrap().reputation_score = 2000;
 
-    // endSiege → the captor (owner changed) is declared victorious.
     crate::game_loop::siege::end_siege(&mut world, 3);
     assert!(!world.sieges[&3].in_progress, "siege ended");
     assert!(
@@ -104,12 +90,8 @@ fn siege_capture_transfers_ownership_and_endsiege_declares_victor() {
         "victor announced"
     );
 
-    // `Castle.updateClansReputation`: the former owner is docked
-    // `LooseCastlePoints` (3000) and the captor gains
-    // `min(TakeCastlePoints, what the loser had)` — 1500 vs 2000, so the full
-    // 1500. **Clan reputation goes negative**: Java's `setReputationScore`
-    // has an explicit arm for crossing below zero (it strips the clan skills),
-    // so 2000 - 3000 = -1000 rather than a floor at 0.
+    // The captor gains at most what the loser had, and clan reputation may go
+    // negative.
     assert_eq!(
         world.clans[&500].reputation_score, -1000,
         "former owner docked LooseCastlePoints, into the negative"
@@ -120,8 +102,6 @@ fn siege_capture_transfers_ownership_and_endsiege_declares_victor() {
     );
 }
 
-/// [`siege_world_for_capture`] with `tickets` mercenaries placed and the siege
-/// started, so `first_owner_clan_id == 500`.
 fn siege_end_world(tickets: i32) -> (World, UnboundedReceiver<db::DbCommand>) {
     let (mut world, db_rx) = siege_world_for_capture();
     world.castles[0].ticket_buy_count = tickets;
@@ -130,14 +110,9 @@ fn siege_end_world(tickets: i32) -> (World, UnboundedReceiver<db::DbCommand>) {
     (world, db_rx)
 }
 
-/// **When the defenders hold their castle, the owner gets the blood-alliance
-/// reward and the ticket count is left alone** (Java `endSiege`'s
-/// owner-unchanged branch). The reward is 0 on this dist, so the count stays 0;
-/// the untouched ticket count is what distinguishes this from the capture path.
 #[test]
 fn siege_defenders_hold_awards_blood_alliance() {
     let (mut world, mut db_rx) = siege_end_world(5);
-    // No capture — clan 500 still owns castle 3 at the end.
     crate::game_loop::siege::end_siege(&mut world, 3);
 
     assert_eq!(
@@ -157,9 +132,6 @@ fn siege_defenders_hold_awards_blood_alliance() {
     );
 }
 
-/// **When an attacker captures the castle, its mercenary ticket count is reset
-/// to 0** (Java `endSiege`'s owner-changed branch → `setTicketBuyCount(0)`), and
-/// the captor gets no blood-alliance reward.
 #[test]
 fn siege_capture_resets_ticket_count() {
     let (mut world, mut db_rx) = siege_end_world(5);
@@ -187,14 +159,10 @@ fn siege_capture_resets_ticket_count() {
     );
 }
 
-/// **When a castle is captured, the captor's online noble members get a
-/// `heroes_diary` "castle taken" entry** (Java `endSiege` → `Hero.setCastleTaken`).
-/// A non-noble member gets nothing (the `isNoble` gate).
 #[test]
 fn capturing_a_castle_diaries_only_the_captors_nobles() {
     for noble in [true, false] {
         let (mut world, mut db_rx) = siege_end_world(0);
-        // Clan 700's leader is online.
         let _rx = ingame_player(&mut world, 9, 8003, 0, 0, 0);
         world.player_mut(8003).is_noble = noble;
 
@@ -225,24 +193,19 @@ fn capturing_a_castle_diaries_only_the_captors_nobles() {
     }
 }
 
-/// **Mid-victory's tail** (Java `Siege.midVictory`): the capture does not just
-/// swap ownership. The new attackers are thrown out of the castle, the captor's
-/// own base camp comes down (`removeDefenderFlags` runs *after* the reshuffle,
-/// so the flags it strips are the new defenders' — i.e. the captor's), and the
-/// control/flame towers are torn down and rebuilt with the count reset to 0.
+/// The defender flags are removed after the sides are reshuffled, so it is the
+/// captor's own base camp that comes down.
 #[test]
 fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
     use model::siege::SiegeSpawn;
     const ROOT: &str = data::DIST_GAME;
 
     let (mut world, mut db_rx) = siege_world_for_capture();
-    // The eviction lands the player in a town, so the real region table has to
-    // be there — an empty one resolves no respawn point and nobody moves.
+    // The eviction needs the real region table: an empty one resolves no
+    // respawn point and nobody moves.
     world.data.map_region = data::MapRegionData::load_from(ROOT).into();
-    // Both players stand on the field: Java evicts the attackers *in the zone*.
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
 
-    // One control tower and one flame tower for castle 3.
     let tower = |npc_id| SiegeSpawn::tower(npc_id, (100, 100, 0));
     for (npc_id, ty) in [(13007, "ControlTower"), (13004, "FlameTower")] {
         let mut t = data::npc_data::default_template(npc_id);
@@ -256,19 +219,18 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
         .insert(3, vec![tower(13007), tower(13004)]);
 
     world.sieges.get_mut(&3).unwrap().in_progress = true;
-    // A tower set is standing, and the attacker has a base camp planted.
     crate::game_loop::siege::spawn_towers_for_test(&mut world, 3);
     let before: Vec<i32> = world.sieges[&3].spawned_npcs.clone();
     assert_eq!(before.len(), 2, "two towers stand");
     assert_eq!(world.sieges[&3].control_tower_count, 1);
-    // Leave a *stale, non-zero* count going in: only an explicit reset to 0
-    // before the respawn brings it back to one tower rather than adding to it.
+    // A stale non-zero tower count: it must be reset to 0 before the respawn,
+    // or the towers accumulate.
     world.sieges.get_mut(&3).unwrap().control_tower_count = 5;
     world.sieges.get_mut(&3).unwrap().flags.push((700, 91_001));
 
-    let mut rx = ingame_player(&mut world, 1, 8003, 0, 0, 0); // the captor's leader
+    let mut rx = ingame_player(&mut world, 1, 8003, 0, 0, 0);
     world.player_mut(8003).clan_id = 700;
-    let mut def_rx = ingame_player(&mut world, 2, 8002, 0, 0, 0); // a defender, inside
+    let mut def_rx = ingame_player(&mut world, 2, 8002, 0, 0, 0);
     world.player_mut(8002).clan_id = 500;
     drain(&mut rx);
     drain(&mut def_rx);
@@ -276,13 +238,10 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
 
     crate::game_loop::siege::capture(&mut world, 3, 700);
 
-    // The captor's base camp is gone — you don't keep an HQ once you own the
-    // castle.
     assert!(
         world.sieges[&3].flags.is_empty(),
         "removeDefenderFlags stripped the captor's flag"
     );
-    // Towers rebuilt, and the count restarted from 0 rather than accumulating.
     let after: Vec<i32> = world.sieges[&3].spawned_npcs.clone();
     assert_eq!(after.len(), 2, "a fresh tower set stands");
     assert!(
@@ -293,7 +252,6 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
         world.sieges[&3].control_tower_count, 1,
         "the count was reset to 0 before the respawn, not added to"
     );
-    // The ex-defender (now an attacker) was evicted.
     assert!(
         drain(&mut def_rx)
             .iter()
@@ -302,12 +260,6 @@ fn siege_capture_evicts_the_new_attackers_and_rebuilds_the_towers() {
     );
 }
 
-/// The castle-crest chain (`Npc.onSpawn` → `NpcInfo` CLAN): a Folk NPC
-/// spawning in an owned castle's TAX zone records the owner clan when the
-/// display is on (`castle.show_npc_crest` here), and `npc_clan_block`
-/// resolves the crest ids only inside a peace zone. Off = the dist default:
-/// nothing recorded at all. A capture resets the flag like
-/// `Castle.setOwner`.
 #[test]
 fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
     use crate::game_loop;
@@ -366,7 +318,6 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         "NpcInfo's CLAN block resolves the crest ids"
     );
 
-    // The dist default: display off → nothing recorded at spawn.
     world.castles[0].show_npc_crest = false;
     let (_, crest) = spawn_with_crest(&mut world, 10, 10);
     assert_eq!(
@@ -374,7 +325,6 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
         "with both gate halves off (the dist default) no crest is recorded"
     );
 
-    // A change of hands resets the flag, like `Castle.setOwner`.
     world.castles[0].show_npc_crest = true;
     let mut siege = model::siege::Siege::new(3);
     siege.in_progress = true;
@@ -386,12 +336,6 @@ fn tax_zone_npc_wears_owner_crest_when_display_is_on() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Third parity audit: `Siege.midVictory` and `Castle.setOwner`
-// ---------------------------------------------------------------------------
-
-/// An NPC castle 3 under siege by the given `(clan, ally)` attackers, the zone
-/// spanning ±1000.
 fn npc_castle_siege(attackers: &[(i32, i32)]) -> World {
     use model::siege::{Siege, SiegeClanType};
     let (mut world, ..) = test_world();
@@ -409,17 +353,14 @@ fn npc_castle_siege(attackers: &[(i32, i32)]) -> World {
     world
 }
 
-/// `clan_id`'s headquarters flag at `(x, y)`, in the siege of castle 3.
 fn plant_flag(world: &mut World, clan_id: i32, spot: (i32, i32)) {
     let flag = spawn_plain(world, 35062, spot);
     let siege = world.sieges.get_mut(&3).unwrap();
     siege.add_flag(clan_id, flag);
 }
 
-/// Taking an NPC castle ends the siege at once when the captor was its only
-/// attacker, or when every attacker is in the captor's alliance (audit 3.1).
-/// With an unallied attacker left it goes on, and the captor's allies among the
-/// attackers move to its defence (audit 3.2).
+/// Taking an NPC castle ends the siege at once if no unallied attacker is left;
+/// the captor's allies move to its defence.
 #[test]
 fn a_captors_allies_do_not_fight_it() {
     use model::siege::SiegeClanType;
@@ -445,9 +386,6 @@ fn a_captors_allies_do_not_fight_it() {
     assert_eq!(siege_role(&world, 3, 702), Some(SiegeClanType::Attacker));
 }
 
-/// Audit 3.3: on a capture the attackers *standing in the zone* go to their
-/// headquarters (or town without one) and the spectators in the zone to town;
-/// a member of an attacking clan elsewhere in the world is not moved.
 #[test]
 fn a_capture_moves_only_the_field() {
     use model::siege::SiegeClanType;
@@ -461,15 +399,14 @@ fn a_capture_moves_only_the_field() {
     let siege = world.sieges.get_mut(&3).unwrap();
     siege.in_progress = true;
     siege.add_clan(701, SiegeClanType::Attacker);
-    // 701's headquarters, out on the field.
     plant_flag(&mut world, 701, (300, 300));
 
     let players = [
-        (8002, 500, (10, 10)),         // old owner, on the field
-        (8007, 500, (50_000, 50_000)), // old owner, far away
-        (8003, 700, (20, 20)),         // the captor
-        (8006, 701, (30, 30)),         // another attacker, on the field
-        (8008, 0, (40, 40)),           // a spectator
+        (8002, 500, (10, 10)),
+        (8007, 500, (50_000, 50_000)),
+        (8003, 700, (20, 20)),
+        (8006, 701, (30, 30)),
+        (8008, 0, (40, 40)),
     ];
     let mut rxs = Vec::new();
     for (i, &(oid, clan, (x, y))) in players.iter().enumerate() {
@@ -499,17 +436,12 @@ fn a_capture_moves_only_the_field() {
     );
 }
 
-/// Audits 3.4, 3.5, 3.6: a capture unspawns the garrison and spends the old
-/// owner's mercenaries, strips the castle's door and trap upgrades and its
-/// functions, and gives the captor the refreshed pledge window and the
-/// victory fanfare.
 #[test]
 fn a_capture_clears_the_old_owners_castle() {
     use data::door_data::DoorOpenMethod;
     let (mut world, mut db_rx) = siege_world_for_capture();
     world.sieges.get_mut(&3).unwrap().in_progress = true;
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
-    // A standing guard.
     let guard = spawn_plain(&mut world, 35085, (50, 50));
     {
         let siege = world.sieges.get_mut(&3).unwrap();
@@ -528,7 +460,6 @@ fn a_capture_clears_the_old_owners_castle() {
         });
         siege.spawned_npcs.push(guard);
     }
-    // An upgraded gate, an armed trap and a rented function.
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(24_190_001, DoorOpenMethod::None),
@@ -593,20 +524,16 @@ fn a_capture_clears_the_old_owners_castle() {
     );
 }
 
-/// `Castle.updateClansReputation` as the siege closes, told to both clans
-/// (audit 3.7). The former owner is docked `LooseCastlePoints` (3000) and the
-/// captor gains `TakeCastlePoints` (1500), but no more than `maxreward` — the
-/// former owner's score *before* it is docked: **taking a castle off a bankrupt
-/// clan pays nothing**, where without the cap the captor would be paid 1500
-/// out of thin air. Java's `else`, when the owner has not changed, pays the
-/// defence `CastleDefendedPoints` (750).
+/// The captor's gain is capped at the former owner's score before the docking,
+/// so a bankrupt clan pays nothing.
 #[test]
 fn a_siege_settles_the_reputation_of_both_clans() {
     use server_packets::sm_ids::{
         SINCE_YOUR_CLAN_EMERGED_VICTORIOUS_FROM_THE_SIEGE_S1_POINT_S_HAVE_BEEN_ADDED_TO_YOUR_CLAN_REPUTATION as WON,
         SINCE_YOUR_CLAN_WAS_DEFEATED_IN_A_SIEGE_S1_POINT_S_HAVE_BEEN_DEDUCTED_FROM_YOUR_CLAN_REPUTATION_AND_GIVEN_TO_THE_OPPOSING_CLAN as LOST,
     };
-    // The castle is taken?, the owner's points before; both clans' after.
+    // Whether the castle is taken, the owner's points before, then both clans'
+    // points after.
     for (taken, before, owner_after, attacker_after) in [
         (true, 5000, 2000, 1500),
         (true, 0, -3000, 0),
@@ -641,12 +568,6 @@ fn a_siege_settles_the_reputation_of_both_clans() {
     }
 }
 
-/// Round 8: `RegenHPFinalizer`'s siege arm — an attacker standing in the
-/// siege zone of a castle under siege, within `200 + both collision radii` of
-/// its own clan's headquarters flag, regenerates HP ×1.5
-/// (`SiegeManager.getSiegeRegenModifier`-equivalent `isInsideRadius3D`
-/// check). Another clan's flag, a stop outside the zone or a siege not in
-/// progress leaves it at ×1.
 #[test]
 fn an_attacker_beside_its_own_flag_regenerates_half_again() {
     use crate::game_loop::stats::regen::siege_regen_modifier;

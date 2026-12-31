@@ -1,7 +1,3 @@
-//! Elemental attributes (G19, `PLAN_G19_ATTRIBUTES.md)`: `calcAttributeBonus`'s
-//! arithmetic and the damage behavior —
-//! resistance reduces, Surrender-style debuffs restore, Holy Weapon elects.
-
 use super::*;
 use data::model::formulas::land_rate::LandRateBounds;
 
@@ -16,8 +12,6 @@ use data::model::stats::{Element, Stat, StatModifierType};
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
 
-/// A template with a chosen fire resistance, sturdy enough to survive the
-/// comparisons (deep HP, real m.def so a test nuke doesn't one-shot).
 fn register_mob(world: &mut World, npc_id: i32, fire_res: i32) {
     let mut t = data::npc_data::default_template(npc_id);
     t.type_name = "Monster".into();
@@ -50,8 +44,6 @@ fn fire_nuke(id: i32) -> Skill {
     }
 }
 
-/// One cast with a pinned RNG tape, returning the HP it removed. Both sides
-/// of every comparison use the same tape, so crit/failure rolls cancel out.
 fn cast_damage(world: &mut World, caster: i32, target: i32, skill: &Skill) -> f64 {
     let before = hp(world, target);
     world.clear_forced_rolls();
@@ -61,13 +53,6 @@ fn cast_damage(world: &mut World, caster: i32, target: i32, skill: &Skill) -> f6
     before - hp(world, target)
 }
 
-// ---------------------------------------------------------------------------
-// The formula
-// ---------------------------------------------------------------------------
-
-/// `calcAttributeBonus`'s curve: 1.0 at parity, ≈1.031 at +20, ≈0.969 at −20,
-/// hard caps 1.25 / 0.75 far out. The land-rate factor multiplies before the
-/// clamp like every other mod.
 #[test]
 fn attribute_bonus_curve_and_caps() {
     assert_eq!(calc_attribute_bonus(0.0, 0.0), 1.0);
@@ -77,8 +62,6 @@ fn attribute_bonus_curve_and_caps() {
     assert_eq!(calc_attribute_bonus(300.0, 0.0), 1.25, "capped above");
     assert_eq!(calc_attribute_bonus(0.0, 300.0), 0.75, "capped below");
 
-    // The land-rate element factor: a fire debuff vs a fire-weak target
-    // (element_mod > 1) lands more often than vs a resistant one.
     let weak = formulas::land_rate::calc_effect_land_rate(
         40,
         50,
@@ -106,13 +89,6 @@ fn attribute_bonus_curve_and_caps() {
     assert!(weak > strong);
 }
 
-// ---------------------------------------------------------------------------
-// Behavior
-// ---------------------------------------------------------------------------
-
-/// A FIRE nuke does less to a fire-resistant mob than to a neutral one, and a
-/// Surrender-style `DefenceAttribute` debuff on the resistant mob brings the
-/// damage back up.
 #[test]
 fn fire_resistance_reduces_and_surrender_restores() {
     let (mut world, _db, _l) = cast_test_world();
@@ -122,7 +98,6 @@ fn fire_resistance_reduces_and_surrender_restores() {
     let (neutral, resistant) = (NPC_OID, NPC_OID + 1);
     add_test_npc(&mut world, neutral, 91400, "Monster", 5, 100, 0, 0);
     add_test_npc(&mut world, resistant, 91401, "Monster", 5, 200, 0, 0);
-    // add_test_npc spawns with 100/50 vitals regardless of template; deepen.
     for oid in [neutral, resistant] {
         let v = world.vitals_mut(oid);
         v.max_hp = 100_000;
@@ -138,9 +113,6 @@ fn fire_resistance_reduces_and_surrender_restores() {
         "60 fire res beats the nuke's FIRE 20: {vs_resistant} vs {vs_neutral}"
     );
 
-    // Surrender to Fire's shape: FireRes −80 as a live debuff on the mob —
-    // folded on read (NPCs keep no StatModifiers), so damage climbs past the
-    // neutral case (net res −20 vs the skill's attack 20).
     if let Some(b) = world.objects.get_component_mut::<Buffs>(&resistant) {
         b.0.clear();
     }
@@ -162,9 +134,6 @@ fn fire_resistance_reduces_and_surrender_restores() {
     );
 }
 
-/// Holy Weapon's election: an attribute-**less** skill still gets the bonus
-/// once the caster carries a POWER stat — the strongest element is elected
-/// (Java `getAttackElement`'s scan).
 #[test]
 fn holy_weapon_colors_an_attributeless_skill() {
     let (mut world, _db, _l) = cast_test_world();
@@ -186,16 +155,10 @@ fn holy_weapon_colors_an_attributeless_skill() {
     );
 }
 
-/// **`calcAutoAttackDamage` multiplies by `calcAttributeBonus(attacker,
-/// target, null)`** — with no skill to name an element, the attacker's
-/// strongest POWER stat elects one. So a Holy Weapon-style buff colours plain
-/// swings, not just skills; the port had been applying the elemental term on
-/// the skill paths only.
 #[test]
 fn an_elemental_buff_reaches_plain_auto_attacks() {
-    /// One swing with its rolls forced: it lands (0) and is no crit (999). A
-    /// crit in one of two samples would move the ratio by far more than the
-    /// 5% the element is worth.
+    /// A crit in only one of the two samples would move the ratio far more than
+    /// the element does, so both rolls are forced.
     fn damage_of(elemental: bool) -> f64 {
         let (mut world, _db, _l) = combat_test_world();
         let _rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -218,7 +181,6 @@ fn an_elemental_buff_reaches_plain_auto_attacks() {
     let fiery = damage_of(true);
     assert!(plain > 0.0, "the swing landed");
 
-    // 60 attack vs 0 defence — the same ladder `calc_attribute_bonus` walks.
     let expected = calc_attribute_bonus(60.0, 0.0);
     assert!(expected > 1.0, "the fixture's element must actually pay");
     let ratio = fiery / plain;

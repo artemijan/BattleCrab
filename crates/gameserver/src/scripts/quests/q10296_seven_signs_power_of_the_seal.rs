@@ -1,15 +1,3 @@
-//! Seven Signs, One Who Seeks the Power of the Seal (10296) — port of
-//! `dist/game/data/scripts/quests/Q10296_SevenSignsOneWhoSeeksThePowerOfTheSeal/`:
-//! after 10295, from 81, Eris sends the player to Etis van Etina
-//! ([`crate::scripts::instances::ssq_monastery_of_silence`]); with Etis dead, Elcadia, Hardin
-//! and Franz close the story.
-//!
-//! F176 on the start button. F210: the fight's timers were buttons too, so
-//! the player could go to Etis without the movie; the way out worked with
-//! Etis alive; the quest went back to cond 2 whenever the fight began; and a
-//! player refused by Eris was shown nothing. Round 9: Elcadia's, Hardin's and
-//! Franz's step buttons (Franz's pays) work only at their own NPC.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     NO_QUEST, StartRule,
@@ -30,17 +18,15 @@ const FRANZ: i32 = 32597;
 const UNKNOWN_LOC: (i32, i32, i32) = (76707, -241_022, -10832);
 const CERTIFICATE_OF_DAWN: i32 = 17265;
 const MIN_LEVEL: i32 = 81;
-/// `Movie.SSQ2_BOSS_OPENING` and `SSQ2_BOSS_CLOSING`.
 const BOSS_OPENING: i32 = 29;
 const BOSS_CLOSING: i32 = 30;
-/// Java's name: it is Etis who has been killed.
+/// Despite the key's name, it records that Etis has been killed.
 const ETIS_KILLED: &str = "erisKilled";
 
 const TO_UNKNOWN: &str = "teleport_to_unknown";
 const SPAWN_ETIS: &str = "spawn_etis";
 const RESPAWN_ELCADIA: &str = "respawn_elcadia";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), NO_QUEST),
     (

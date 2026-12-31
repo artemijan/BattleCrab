@@ -1,10 +1,3 @@
-//! `Distrust` — Curse Discord (1163) turns a monster on a random neighbour.
-//!
-//! Salvation's `handlers/skill/effects/Distrust.java` and `ai/DistrustAI.java`.
-//! `onStart` picks a living monster within 1100 (no chest, raid or raid
-//! minion) and swaps in an AI whose `thinkAttack` swings at that monster and
-//! nothing else; `onExit` restores the plain AI and sends the mob ACTIVE.
-
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
 use data::model::components::combat::DistrustTarget;
@@ -45,7 +38,6 @@ fn forced(world: &World, oid: i32) -> Option<i32> {
     world.comp_opt::<DistrustTarget>(oid).map(|t| t.0)
 }
 
-/// The caster, a monster by it and a second one further on.
 fn caster_and_two_mobs() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = distrust_world();
     let rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -54,13 +46,11 @@ fn caster_and_two_mobs() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// Aggro `npc` onto the caster, the way the debuff's landing would.
 fn hate_caster(world: &mut World, npc: i32) {
     world.comp_mut::<NpcAi>(npc).intention = NpcIntention::Attack;
     add_hate(world, npc, CASTER, 500.0, 0.0);
 }
 
-/// The distrusted mob swings at its neighbour, not at the caster it hates.
 #[test]
 fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
     let (mut world, _c) = caster_and_two_mobs();
@@ -74,9 +64,6 @@ fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
 
     hate_caster(&mut world, A);
     let caster_hp = world.vitals(CASTER).cur_hp;
-    // Every roll of the fight is pinned low, so each swing lands: the walk
-    // leaves room for a handful of swings, and left to chance they all miss
-    // about once in a hundred runs.
     world.force_rolls(std::iter::repeat_n(0, 10_000));
     advance_moving(&mut world, 100);
     assert!(world.forced_rolls_len() > 0, "the whole fight was pinned");
@@ -96,8 +83,6 @@ fn a_distrusted_mob_attacks_its_neighbour_instead_of_the_caster() {
     );
 }
 
-/// Chests, raids and monsters beyond 1100 are never picked; with nothing
-/// left, no forced target is set.
 #[test]
 fn chests_raids_and_far_monsters_are_never_picked() {
     let (mut world, _db, _l) = distrust_world();
@@ -111,7 +96,6 @@ fn chests_raids_and_far_monsters_are_never_picked() {
     assert_eq!(forced(&world, A), None);
 }
 
-/// A raid boss as the effected creature answers the caster `INVALID_TARGET`.
 #[test]
 fn a_raid_target_is_invalid() {
     let (mut world, _db, _l) = distrust_world();
@@ -128,8 +112,6 @@ fn a_raid_target_is_invalid() {
     ));
 }
 
-/// `DistrustAI.thinkAttack`: once the forced target is dead the mob goes
-/// ACTIVE, and while the debuff lasts it attacks nobody else.
 #[test]
 fn a_dead_forced_target_sends_the_mob_active() {
     let (mut world, _c) = caster_and_two_mobs();
@@ -142,7 +124,6 @@ fn a_dead_forced_target_sends_the_mob_active() {
     assert_eq!(forced(&world, A), Some(B), "the debuff still holds");
 }
 
-/// `Distrust.onExit`: the forced target goes and the mob returns to ACTIVE.
 #[test]
 fn expiry_clears_the_forced_target() {
     let (mut world, _c) = caster_and_two_mobs();

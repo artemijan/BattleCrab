@@ -1,9 +1,3 @@
-//! Exalted One Who Overcomes The Limit (10817) — port of
-//! `dist/game/data/scripts/quests/Q10817_ExaltedOneWhoOvercomesTheLimit/`:
-//! Lionel Hunter's second test, once, from 99 after the first: level 100 and
-//! the certificates of four who test in their turn (10818-10821). F176 on the
-//! start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, MinLevel},
@@ -32,12 +26,10 @@ const CERTIFICATES: [i32; 4] = [
     ISHUMA_CERTIFICATE,
     SIR_KRISTOF_RODEMAI_CERTIFICATE,
 ];
-/// Every test is passed, and the level is there.
 fn passed(ctx: &QuestCtx) -> bool {
     exalted::passed(ctx, MIN_COMPLETE_LEVEL, &CERTIFICATES)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33907-07.html"),
     (
@@ -46,7 +38,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33907-03.htm", Show),
     ("33907-04.htm", Show),

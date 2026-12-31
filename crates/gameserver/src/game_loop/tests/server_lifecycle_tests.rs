@@ -1,12 +1,8 @@
-//! The server's life: the shutdown countdown, what the login server is told,
-//! the client's route trace, the durations of schedules.
-
 use super::*;
 
 use network::loginlink::status;
 use network::server_packets::{opcodes, sm_ids};
 
-/// Every `SERVER_LIST_STATUS` value pushed over the login link, in order.
 fn pushed_statuses(link_rx: &mut UnboundedReceiver<LoginLinkCommand>) -> Vec<i32> {
     drain_rx(link_rx)
         .into_iter()
@@ -20,12 +16,6 @@ fn pushed_statuses(link_rx: &mut UnboundedReceiver<LoginLinkCommand>) -> Vec<i32
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// Shutdown
-// ---------------------------------------------------------------------------
-
-/// `Shutdown.sendServerQuit` is system message 1 with the seconds as its
-/// `$s1`, at the start and at each mark; nothing more is said at 0.
 #[test]
 fn the_countdown_speaks_in_system_message_1_and_is_silent_at_zero() {
     let (mut world, _db, _db_rx, _link_rx) = admin_world();
@@ -56,9 +46,6 @@ fn the_countdown_speaks_in_system_message_1_and_is_silent_at_zero() {
     );
 }
 
-/// With a minute or less to go the server is listed as down on the login
-/// server; an abort lists it as it was (GM-only here), says so as an
-/// announcement naming the mode, and does not open a GM-only server.
 #[test]
 fn the_last_minute_lists_the_server_down_and_an_abort_restores_it() {
     let (mut world, _db, _db_rx, mut link_rx) = admin_world();
@@ -96,8 +83,6 @@ fn the_last_minute_lists_the_server_down_and_an_abort_restores_it() {
     );
 }
 
-/// A countdown started over a running one replaces it: the old one's beats
-/// say nothing.
 #[test]
 fn a_replaced_countdown_does_not_keep_beating() {
     let (mut world, _db, _db_rx, _link_rx) = admin_world();
@@ -107,7 +92,6 @@ fn a_replaced_countdown_does_not_keep_beating() {
     advance_ticks(&mut world, 20);
     crate::game_loop::admin::begin_shutdown(&mut world, 300, false);
     drain(&mut rx);
-    // The first countdown's 30 s mark would have fallen here.
     advance_ticks(&mut world, 100);
     assert_eq!(
         count_system_messages(&drain(&mut rx)),
@@ -116,11 +100,6 @@ fn a_replaced_countdown_does_not_keep_beating() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Login link
-// ---------------------------------------------------------------------------
-
-/// `AuthResponse`: the login server is told who is in game here.
 #[test]
 fn registration_reports_the_players_in_game() {
     let (mut world, _db, _db_rx, mut link_rx) = test_world();
@@ -143,9 +122,6 @@ fn registration_reports_the_players_in_game() {
     );
 }
 
-/// `doKickPlayer` for an account that is not in game only answers
-/// `PlayerLogout`; a client of that account still waiting on its auth keeps
-/// waiting.
 #[test]
 fn a_kick_for_an_account_not_in_game_leaves_its_waiting_client() {
     let (mut world, _db, _db_rx, mut link_rx) = test_world();
@@ -169,8 +145,8 @@ fn a_kick_for_an_account_not_in_game_leaves_its_waiting_client() {
     ));
 }
 
-/// `TimeUtil.parseDuration`: weeks, months (30 days) and years (365) count
-/// at this revision; no unit, or an unknown one, is an error.
+/// Months count as 30 days and years as 365; no unit or an unknown one is an
+/// error.
 #[test]
 fn durations_parse_every_unit_java_names() {
     use commons::util::parse_duration_ms;
@@ -184,8 +160,6 @@ fn durations_parse_every_unit_java_names() {
     assert_eq!(parse_duration_ms("5fortnights"), None);
 }
 
-/// `EnterWorld` → `sendClientTracert`: the five addresses the client sent,
-/// the first its own, to the login server.
 #[test]
 fn entering_the_world_sends_the_clients_tracert() {
     let (mut world, _db, _db_rx, mut link_rx) = test_world();

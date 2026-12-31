@@ -1,12 +1,3 @@
-//! Fade to Black (10289) — port of
-//! `dist/game/data/scripts/quests/Q10289_FadeToBlack/`: after Secret Mission
-//! (10288), from 82, Greymore wants the raid boss Anays's Mark of Splendor
-//! and trades it for a Moirai recipe. In a party one member gets it, the
-//! others a Mark of Darkness (worth extra exp). F176, and F207: a member
-//! given the Darkness mark could never earn the Splendor one, the Leather
-//! Boots recipe was the Boots one, and the ring, earring and necklace
-//! recipes were Vesper helmets.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -23,31 +14,30 @@ const MARK_OF_SPLENDOR: i32 = 15527;
 const MARK_OF_DARKNESS: i32 = 15528;
 const MIN_LEVEL: i32 = 82;
 
-/// `(recipe, adena)` for the buttons `11`–`30`, in 32757-08.html's order.
+/// `(recipe, adena)` for the buttons `11`–`30`, in the order of 32757-08.html.
 const REWARDS: [(i32, i64); 20] = [
-    (15775, 420_920), // Helmet
-    (15776, 420_920), // Leather Helmet
-    (15777, 420_920), // Circlet
-    (15778, 0),       // Breastplate
-    (15779, 168_360), // Leather Breastplate
-    (15780, 168_360), // Tunic
-    (15781, 252_540), // Gaiters
-    (15782, 357_780), // Leather Leggings
-    (15783, 357_780), // Stockings
-    (15784, 505_100), // Gauntlets
-    (15785, 505_100), // Leather Gloves
-    (15786, 505_100), // Gloves
-    (15787, 505_100), // Boots
-    (15788, 505_100), // Leather Boots
-    (15789, 505_100), // Shoes
-    (15790, 496_680), // Sigil
-    (15791, 496_680), // Shield
-    (15812, 563_860), // Ring
-    (15813, 509_040), // Earring
-    (15814, 454_240), // Necklace
+    (15775, 420_920),
+    (15776, 420_920),
+    (15777, 420_920),
+    (15778, 0),
+    (15779, 168_360),
+    (15780, 168_360),
+    (15781, 252_540),
+    (15782, 357_780),
+    (15783, 357_780),
+    (15784, 505_100),
+    (15785, 505_100),
+    (15786, 505_100),
+    (15787, 505_100),
+    (15788, 505_100),
+    (15789, 505_100),
+    (15790, 496_680),
+    (15791, 496_680),
+    (15812, 563_860),
+    (15813, 509_040),
+    (15814, 454_240),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32757-00.htm"),
     (
@@ -56,7 +46,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32757-01.htm"),
     (ANY, At(1), "32757-04.html"),
@@ -66,7 +55,6 @@ const TALK: &[TalkPage] = &[
 
 pub struct Q10289FadeToBlack;
 
-/// One member's mark for Anays. `ctx` is this quest's context for them.
 fn give_mark(ctx: &mut QuestCtx, lucky: bool) {
     if !ctx.has_qs() || !ctx.is_started() || !(1..3).contains(&ctx.cond()) {
         return;
@@ -152,9 +140,8 @@ impl QuestScript for Q10289FadeToBlack {
         TALK
     }
 
-    /// `getRandomPartyMemberState(killer, -1, 3, anays)` with
-    /// `checkPartyMember` (cond below 3) picks one member, who must stand in
-    /// party range; the whole party is then rewarded.
+    /// One member still below cond 3 is drawn and must be in party range; then
+    /// the whole party is rewarded.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let killer = ctx.player;
         let party = ctx.party_members();

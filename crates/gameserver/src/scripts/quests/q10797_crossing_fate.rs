@@ -1,9 +1,3 @@
-//! Crossing Fate (10797) — port of
-//! `dist/game/data/scripts/quests/Q10797_CrossingFate/`: after 10796, the
-//! Eye of Argos has an Ertheia kill a hundred beasts of the valley and then
-//! Daimon the White-Eyed. F176: the start button checks nothing; the port
-//! checks level, race and 10796.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels, Race},
@@ -18,12 +12,10 @@ use crate::scripts::quests::q10796_the_eye_that_defied_the_gods::{ERTHEIA, MAX_L
 
 pub const QUEST_NAME: &str = "Q10797_CrossingFate";
 
-// NPCs
 const EYE_OF_ARGOS: i32 = 31683;
 const DAIMON_THE_WHITE_EYED: i32 = 27499;
 const KILL_COUNT: &str = "KillCount";
 const DEFEAT_THE_BEASTS_OF_THE_VALLEY_4: (i32, bool) = (579_711, true);
-/// The valley's beasts and Daimon.
 const KILL_NPCS: [i32; 9] = {
     let mut ids = [DAIMON_THE_WHITE_EYED; 9];
     let mut i = 0;
@@ -34,7 +26,6 @@ const KILL_NPCS: [i32; 9] = {
     ids
 };
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31683-02.htm", Show),
     ("31683-03.htm", Show),
@@ -53,7 +44,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.html"),
     (Race(ERTHEIA), "noErtheia.html"),

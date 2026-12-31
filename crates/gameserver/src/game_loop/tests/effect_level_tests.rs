@@ -1,25 +1,5 @@
-//! Per-effect level gating — `fromLevel`/`toLevel`/`subLevel` on `<effect>`
-//! elements (G19).
-//!
-//! Java's `SkillData.forEachNamedParamInfoParam` only attaches an effect to the
-//! skill levels its declared range covers. The port ignored those attributes
-//! entirely, so **775 level-gated effect elements** were live at every level of
-//! their skill — Frenzy 176's `PAtk`/`CriticalRate` (`fromLevel="6"
-//! toLevel="9"`) were already boosting a level-1 Frenzy, and the enchant-only
-//! effects (`fromSubLevel="2001"`) applied to unenchanted skills.
-//!
-//! Unlike most G19 slices this fixes *already-ported* effects behaving wrongly
-//! rather than adding new ones.
-
-/// `forEachNamedParamInfoParam`'s gate over every attribute form: a
-/// `fromLevel`/`toLevel` range, `level` (both bounds at once), a range with
-/// one bound (matches nothing), and the sub-level pair, which only the
-/// enchanted instances meet. Each effect is a `Heal` whose power names it.
-///
-/// An effect without the attributes is the bulk of the datapack: it applies at
-/// every level, whatever is dropped beside it (Guts 139). Sub-level ranges are
-/// the enchant routes (1001+/2001+): Frenzy 176's `Heal` must not reach an
-/// unenchanted Frenzy, even at the levels where its level clause passes.
+/// A level range with only one bound matches nothing, and sub-level ranges
+/// apply only to enchanted skills.
 #[test]
 fn each_level_attribute_gates_its_own_effect() {
     let skills = crate::game_loop::testutils::skills_from_xml(

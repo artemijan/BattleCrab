@@ -1,20 +1,4 @@
-//! `ai/others/Servitors` and `ai/others/DivineBeast`: what a few summons do
-//! once they are out.
-//!
-//! - `ClanFlag` — the Clan Flag blesses its summoner's clan and curses the
-//!   clans at war with it, every 3 s for 30 minutes, and falls when the
-//!   summoner or their clan is gone.
-//! - `GateOfUnlimitedSummoning` — the Death Gates root (by gate level) and
-//!   pull around themselves for 30 s.
-//! - `TreeOfLife` — the trees heal their owner's party every 8 s.
-//! - `DivineBeast` — the Divine Beast leaves when its owner stops being the
-//!   transformation that called it.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-
-// ---------------------------------------------------------------------------
-// ClanFlag
-// ---------------------------------------------------------------------------
 
 const CLAN_FLAG: i32 = 19269;
 const CLAN_RISING: (i32, i32) = (15095, 1);
@@ -95,10 +79,6 @@ fn clan_of(ctx: &QuestCtx, oid: i32) -> Option<i32> {
     crate::game_loop::clans::clan_of(ctx.world, oid)
 }
 
-// ---------------------------------------------------------------------------
-// GateOfUnlimitedSummoning
-// ---------------------------------------------------------------------------
-
 /// The four Death Gates and their Gate Root level.
 const DEATH_GATES: [(i32, i32); 4] = [(14927, 1), (15200, 2), (15201, 3), (15202, 4)];
 const DEATH_GATE_IDS: [i32; 4] = [14927, 15200, 15201, 15202];
@@ -172,10 +152,6 @@ impl QuestScript for GateOfUnlimitedSummoning {
     }
 }
 
-// ---------------------------------------------------------------------------
-// TreeOfLife
-// ---------------------------------------------------------------------------
-
 const TREES_OF_LIFE: [i32; 5] = [14933, 14943, 15010, 15011, 15154];
 
 pub struct TreeOfLife;
@@ -213,7 +189,6 @@ impl QuestScript for TreeOfLife {
         if event != "HEAL" || owner == 0 {
             return;
         }
-        // `player.getFirstServitor()`.
         let Some(tree) = crate::game_loop::servitor::servitors_of(ctx.world, owner)
             .first()
             .copied()
@@ -238,10 +213,6 @@ impl QuestScript for TreeOfLife {
         ctx.add_timer("HEAL", 8000, 0, owner);
     }
 }
-
-// ---------------------------------------------------------------------------
-// DivineBeast
-// ---------------------------------------------------------------------------
 
 const DIVINE_BEAST: i32 = 14870;
 const DIVINE_BEAST_TRANSFORMATION: i32 = 258;

@@ -1,15 +1,10 @@
-//! Jinia at the gate of the Ice Queen's Castle — port of
-//! `dist/game/data/scripts/ai/bosses/Freya/Jinia/`: her pages before the
-//! fight with Freya ([`crate::scripts::ai::bosses::freya::ice_queens_castle_battle`]), and one Frozen
-//! Core for a player who has none.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const JINIA: i32 = 32781;
 const FROZEN_CORE: i32 = 15469;
 const BLACK_FROZEN_CORE: i32 = 15470;
 const MIN_LEVEL: i32 = 82;
-/// The pages her pages open. Java answers with whatever it is asked for.
+/// Only these pages are opened, whatever the client asks for.
 const PAGES: [&str; 6] = [
     "32781-05.html",
     "32781-06.html",

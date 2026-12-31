@@ -1,7 +1,3 @@
-//! Levels 56–61 in the Forsaken Plains: Kekropus's and Navari's letters
-//! (10401, 10782), Eblune's and Novian's quests after them (10402, 10403,
-//! 10709; 10783, 10784) and Paterson's repeatable hunt (747).
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, kill, letter, npc_here, stand_at, ti_world};
 
@@ -27,9 +23,6 @@ pub(super) fn first_of(world: &World, id: i32) -> Option<i32> {
     world.npcs_by_id.get(&id).and_then(|v| v.first().copied())
 }
 
-/// Kekropus's letter to Eblune, a hundred kills, the Guardian Giant (who
-/// goes for the player) and the stolen seed. F178: the device's button does
-/// nothing at Novian.
 #[test]
 fn q10401_to_q10709_the_guardian_giant() {
     let (mut world, mut rx) = ti_world(56);
@@ -94,8 +87,6 @@ fn q10401_to_q10709_the_guardian_giant() {
     assert_eq!(item_count(&world, PLAYER, 46851), 1, "Paulina's set");
 }
 
-/// The Ertheia side: Navari's letter to Novian, the embryo predators'
-/// scraps and the broken device. F179: no reward right after the start.
 #[test]
 fn q10782_to_q10784_the_ertheia_plains() {
     let (mut world, mut rx) = ti_world(56);
@@ -147,8 +138,6 @@ fn q10782_to_q10784_the_ertheia_plains() {
     assert!(quest_completed(&world, PLAYER, Q10784));
 }
 
-/// Paterson's hunt: main class only, both pages shown (F172), 200 + 200
-/// marks, and it repeats.
 #[test]
 fn q747_defending_the_forsaken_plains() {
     let (mut world, mut rx) = ti_world(56);

@@ -1,19 +1,3 @@
-//! Faeron Training Grounds (instance templates 251 and 252) — port of
-//! `dist/game/data/scripts/instances/FaeronTrainingGrounds1/` (wizards,
-//! Ayanthe, [`crate::scripts::quests::q10735_a_special_power::Q10735`]) and
-//! `FaeronTrainingGrounds2/` (fighters, Katalin, `Q10736`), two copies that
-//! differ in NPC, quest and shots.
-//!
-//! The teacher's double spawns two Floatos (cond 2), then hands out shots
-//! and spawns two more Floatos (cond 4), then two Ratels (cond 6). Two kills
-//! move each stage on. A skill hit on a Ratel takes half its HP more.
-//!
-//! F84: the stage's monsters spawn only as the stage begins, so a player
-//! who leaves at cond 2, 4 or 6 (or whose empty instance closes) comes back
-//! to a new instance with nothing to kill, and the quest is stuck. Here
-//! talking to the teacher at such a stage respawns its pair when none of it
-//! is alive.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10735_a_special_power::KILL_COUNT;
 use network::server_packets::quest_sounds;
@@ -31,12 +15,10 @@ const AUTOMATE_SOULSHOT_AS_SHOWN_IN_THE_TUTORIAL: i32 = 1_032_350;
 pub struct FaeronTrainingGrounds {
     name: &'static str,
     html_dir: &'static str,
-    /// The teacher's double inside.
     teacher: [i32; 1],
     template_id: [i32; 1],
     quest: &'static str,
     shots: i32,
-    /// "Talk to Ayanthe/Katalin to leave the training grounds."
     leave_msg: i32,
 }
 
@@ -60,7 +42,6 @@ pub const FAERON_TRAINING_GROUNDS_2: FaeronTrainingGrounds = FaeronTrainingGroun
     leave_msg: 1_802_618,
 };
 
-/// Each stage's cond, monster and spawn group.
 const STAGES: [(i32, i32, &str); 3] = [
     (2, FLOATO, "Floato"),
     (4, FLOATO2, "Floato2"),
@@ -72,13 +53,11 @@ impl FaeronTrainingGrounds {
         format!("{}-{suffix}", self.teacher[0])
     }
 
-    /// The player's quest cond, `None` without a quest state.
     fn cond(&self, ctx: &mut QuestCtx) -> Option<i32> {
         ctx.with_other_quest(self.quest, |qs| qs.has_qs().then(|| qs.cond()))
             .flatten()
     }
 
-    /// `onKillStateChange`.
     fn kill_counted(&self, ctx: &mut QuestCtx) {
         ctx.with_other_quest(self.quest, |qs| {
             let mut kills = qs.memo_state_ex(KILL_COUNT) + 1;
@@ -97,7 +76,6 @@ impl FaeronTrainingGrounds {
 
 impl QuestScript for FaeronTrainingGrounds {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -180,7 +158,8 @@ impl QuestScript for FaeronTrainingGrounds {
                 self.page("01.html")
             }
             2 | 4 | 6 => {
-                // F84: a stage whose pair is gone comes back.
+                // Respawn the stage's pair when none of it is alive, or a
+                // player who left and came back is stuck.
                 if let Some(&(_, mob, group)) = STAGES.iter().find(|s| s.0 == cond)
                     && world != 0
                     && ctx.instance_alive_npcs(world, mob).is_empty()
@@ -224,8 +203,8 @@ impl QuestScript for FaeronTrainingGrounds {
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
-        // The port's `onAttack` comes after the hit lands, so a Ratel the
-        // hit itself killed (0 HP, not yet dead) is left alone too.
+        // `on_attack` runs after the hit lands: leave alone a Ratel the hit
+        // itself killed (0 HP, not yet dead).
         if ctx.attack_skill_id().is_some()
             && ctx.npc_id == RATEL
             && !ctx.is_oid_dead(npc)

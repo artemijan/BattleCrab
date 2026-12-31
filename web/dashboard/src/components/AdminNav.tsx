@@ -1,16 +1,10 @@
-/**
- * The admin section's own tabs. The header keeps a single "Admin" entry; the
- * sections under it live here, so the top bar does not grow with every admin
- * feature.
- */
 import { Link, useLocation } from "react-router-dom";
 
 import { cx } from "./ui";
 
 const SECTIONS = [
-  // Each tab decides "current" itself rather than through NavLink: Accounts
-  // owns both the list and the per-account pages, which NavLink's matching
-  // cannot express (and NavLink would override `aria-current` with its own).
+  // Not NavLink: Accounts also owns the per-account pages, and NavLink would
+  // override `aria-current`.
   {
     to: "/admin",
     label: "Accounts",
@@ -32,8 +26,7 @@ const SECTIONS = [
 export function AdminNav() {
   const { pathname } = useLocation();
   return (
-    // Wraps rather than scrolls on the narrowest phones: a scroll box clips
-    // on both axes, which would cut the active tab's aura off.
+    // Wraps: a scroll box would clip the active tab's aura.
     <nav aria-label="Admin sections" className="flex flex-wrap gap-1">
       {SECTIONS.map((s) => (
         <Link

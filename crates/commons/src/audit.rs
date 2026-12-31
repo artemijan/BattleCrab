@@ -1,42 +1,3 @@
-//! Audit records — the never-dropped half of the logging story.
-//!
-//! Port of the category loggers in the Java server's `log.cfg`: `accounting`,
-//! `chat`, `item`, `enchant.items` / `enchant.skills`, `olympiad`, `audit` and
-//! the separate `GMAudit` writer. Java gave each its own rotating file; so do
-//! we, as newline-delimited JSON under `log/audit/`.
-//!
-//! ## Why this is not [`crate::logging`]
-//!
-//! Diagnostics are droppable: when the server is busy enough to fill the write
-//! buffer, losing lines is the correct trade against tick budget. Audit records
-//! are the opposite kind of object. They are *records* — low-volume,
-//! high-value, and read months later to answer "this player says his +12
-//! weapon vanished". Routing them through a lossy sink would discard precisely
-//! the evidence a busy server is most likely to be asked for, so this sink
-//! never drops:
-//!
-//! * the queue is bounded, but a full queue makes the caller **wait** rather
-//!   than discarding the record (see [`record`]). Audit volume is a rounding
-//!   error next to diagnostics, so in practice the queue never fills; if it
-//!   ever does, a brief stall is the lesser harm.
-//! * the writer thread is joined on shutdown, so nothing queued is lost.
-//!
-//! ## Why files rather than the game database
-//!
-//! `salvation.db` is opened by the login server, the game server and
-//! the dashboard at once. SQLite allows one writer per *file*, and the
-//! connection string sets `busy_timeout=5000` — so an audit insert contending
-//! with a player-persistence flush does not fail fast, it parks the caller for
-//! up to five seconds. Retention would be worse: pruning rows needs `VACUUM` to
-//! return space, and `VACUUM` takes an exclusive lock on the whole database.
-//! Separate NDJSON files make retention a file deletion instead.
-//!
-//! ## Denormalised on purpose
-//!
-//! Records carry `char_name` / `account` inline rather than an id to join on.
-//! An audit record must read as it did *then*: a later rename, or a deleted
-//! character, must not rewrite history.
-
 use std::collections::HashMap;
 use std::io::Write;
 use std::sync::OnceLock;
@@ -52,32 +13,16 @@ use crate::config::{IniSection, PropertiesParser};
 use crate::logging::{LineFormat, escape_line};
 use crate::number::ToNumber;
 
-/// The audit categories, one file each. Names match the Java logger names so
-/// an operator moving from the Java server finds the same filenames.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, strum::IntoStaticStr)]
 #[strum(serialize_all = "lowercase")]
 pub enum Category {
-    /// Connect, disconnect, login, logout, character create/delete/restore.
     Accounting,
-    /// Public and private chat (Java: `Say2`, `RequestSendFriendMsg`).
     Chat,
-    /// Item ownership and count changes (Java: `Item.setOwnerId`/`changeCount`).
     Item,
-    /// Item and skill enchant attempts (Java: `enchant.items`/`enchant.skills`).
     Enchant,
-    /// Olympiad match results.
     Olympiad,
-    /// Illegal-action reports (Java: `IllegalPlayerActionTask`, whose logger is
-    /// plain `audit`).
-    ///
-    /// Written by the game server's illegal-action task
-    /// (`game_loop::moderation::punishment::on_illegal_action_punish`, the port of Java's
-    /// `IllegalPlayerActionTask`) 5 seconds after a packet-validation guard
-    /// trips, alongside the configured `DefaultPunish` kick/ban/jail.
     #[strum(serialize = "audit")]
     Illegal,
-    /// GM command usage (Java: `GMAudit.auditGMAction`), and every ban or
-    /// punishment placed or lifted, whoever did it.
     GmAudit,
 }
 
@@ -92,24 +37,17 @@ impl Category {
         Self::GmAudit,
     ];
 
-    /// Filename stem, matching the Java logger/handler names.
     #[must_use]
     pub fn file_stem(self) -> &'static str {
         self.into()
     }
 }
 
-/// Everything the `Audit*` keys in `Logging.ini` control.
 #[derive(Debug, Clone)]
 pub struct AuditConfig {
     pub enable: bool,
-    /// Directory for the NDJSON files, relative to the datapack root.
     pub directory: String,
-    /// How many rotated files to keep. Rotation is daily, so this is a window
-    /// in days — deliberately far longer than the diagnostic retention, since
-    /// these are the records a support question reaches for.
     pub retention: usize,
-    /// Bounded queue depth before a writer stall starts blocking callers.
     pub queue_capacity: usize,
 }
 
@@ -125,8 +63,6 @@ impl Default for AuditConfig {
 }
 
 impl IniSection for AuditConfig {
-    /// The same `Logging.ini` the diagnostic pipeline reads: one file for the
-    /// whole logging story, its `Audit*` keys here.
     const FILE: &'static str = crate::logging::LOGGING_CONFIG_FILE;
 
     fn from_parser(p: &PropertiesParser) -> Self {
@@ -154,24 +90,16 @@ struct Sink {
 
 static SINK: OnceLock<Sink> = OnceLock::new();
 
-/// Counts how many times a caller had to wait for the writer. Non-zero means
-/// the queue filled — worth surfacing, because the cost of never dropping is
-/// paid here rather than in lost records. Charted by the dashboard's
-/// monitoring page, like every other registered metric.
 fn blocked() -> &'static crate::metrics::Counter {
     static C: OnceLock<crate::metrics::Counter> = OnceLock::new();
     C.get_or_init(|| crate::metrics::counter("audit_blocked"))
 }
 
-/// Records written to disk since start.
 fn written() -> &'static crate::metrics::Counter {
     static C: OnceLock<crate::metrics::Counter> = OnceLock::new();
     C.get_or_init(|| crate::metrics::counter("audit_written"))
 }
 
-/// Joins the writer thread on drop so queued records reach disk.
-///
-/// Hold it for the life of the process, exactly like the logging guard.
 #[must_use = "dropping the guard stops the audit writer and loses queued records"]
 pub struct AuditGuard {
     handle: Option<JoinHandle<()>>,
@@ -180,8 +108,6 @@ pub struct AuditGuard {
 impl Drop for AuditGuard {
     fn drop(&mut self) {
         if let Some(sink) = SINK.get() {
-            // Best-effort: if the writer already died the send fails and the
-            // join below returns immediately.
             let _ = sink.tx.send(Msg::Shutdown);
         }
         if let Some(handle) = self.handle.take() {
@@ -190,15 +116,11 @@ impl Drop for AuditGuard {
     }
 }
 
-/// Starts the audit writer. Call once, after [`crate::logging::init`] so that
-/// any complaint here has somewhere to go.
 pub fn init(root: &str, config: &AuditConfig) -> AuditGuard {
     if !config.enable {
         tracing::info!("audit: disabled by AuditEnable");
         return AuditGuard { handle: None };
     }
-    // Registered up front so both series read `0` from the first sample
-    // rather than appearing only once something happens.
     written();
     blocked();
 
@@ -207,9 +129,6 @@ pub fn init(root: &str, config: &AuditConfig) -> AuditGuard {
         tracing::error!("audit: could not create {relative_dir}: {e} — audit records are OFF");
         return AuditGuard { handle: None };
     }
-    // Absolute, for the same reason as the diagnostic log: `tracing-appender`
-    // joins the directory onto the symlink target, so a relative directory
-    // yields a dangling link.
     let dir = std::fs::canonicalize(&relative_dir)
         .map(|p| p.display().to_string())
         .unwrap_or(relative_dir);
@@ -248,7 +167,6 @@ pub fn init(root: &str, config: &AuditConfig) -> AuditGuard {
                     written().incr();
                 }
             }
-            // Drain whatever is still queued behind the shutdown marker.
             while let Ok(Msg::Line(category, line)) = rx.try_recv() {
                 if let Some(file) = files.get_mut(&category) {
                     let _ = writeln!(file, "{line}");
@@ -266,14 +184,8 @@ pub fn init(root: &str, config: &AuditConfig) -> AuditGuard {
     AuditGuard { handle }
 }
 
-/// Writes one record. A no-op when the sink was never started, so tests and
-/// tools can call audited code paths without wiring anything up.
-///
-/// `value` should be a JSON object; a `ts` field is added here so no caller has
-/// to remember one.
-///
-/// **This can block.** A full queue waits for the writer instead of discarding
-/// the record — the whole point of the category. See the module docs.
+/// Can block: a full queue waits for the writer instead of dropping the record.
+/// A no-op when the sink was never started; a `ts` field is added here.
 pub fn record(category: Category, mut value: Value) {
     let Some(sink) = SINK.get() else {
         return;
@@ -281,16 +193,12 @@ pub fn record(category: Category, mut value: Value) {
     if let Value::Object(map) = &mut value {
         map.insert("ts".to_string(), Value::String(timestamp()));
     }
-    // JSON escapes a line break itself, but not every character that some
-    // reader takes for one.
     let line = escape_line(&value.to_string(), LineFormat::Json).into_owned();
     match sink.tx.try_send(Msg::Line(category, line)) {
-        // Sent, or the writer is gone and there is nothing useful left to do.
         Ok(()) | Err(TrySendError::Disconnected(_)) => {}
         Err(TrySendError::Full(msg)) => {
             blocked().incr();
-            // Deliberately blocking. Dropping here would silently lose exactly
-            // the record someone will ask for later.
+            // Blocking on purpose: an audit record is never dropped.
             let _ = sink.tx.send(msg);
         }
     }
@@ -318,20 +226,15 @@ fn timestamp() -> String {
         .unwrap_or_else(|_| "unknown".to_string())
 }
 
-/// Reading back what the code under test recorded, for this crate's users.
 pub mod testing {
     use super::{AuditConfig, AuditGuard, Category, Value, init};
 
-    /// The audit sink, writing to a directory of its own. One per process, as
-    /// the sink is: nextest gives each test a process.
     pub struct Recording {
         root: std::path::PathBuf,
         guard: AuditGuard,
     }
 
     impl Recording {
-        /// Starts the sink in a temporary folder named after `tag`.
-        ///
         /// # Panics
         ///
         /// When the temporary folder cannot be made.
@@ -344,8 +247,6 @@ pub mod testing {
             Self { root, guard }
         }
 
-        /// Stops the sink and returns the records of `category`, oldest first.
-        ///
         /// # Panics
         ///
         /// When the audit files cannot be read or a line is not JSON.
@@ -390,7 +291,6 @@ mod tests {
         let count = stems.len();
         stems.dedup();
         assert_eq!(stems.len(), count, "two categories share a filename");
-        // The Java logger names, which operators will be looking for.
         assert!(stems.contains(&"accounting"));
         assert!(stems.contains(&"gmaudit"));
         assert!(stems.contains(&"audit"));
@@ -398,7 +298,6 @@ mod tests {
 
     #[test]
     fn record_without_init_is_a_no_op() {
-        // Must not panic: most tests never start the sink.
         record(Category::Chat, serde_json::json!({"msg": "hello"}));
     }
 
@@ -414,7 +313,6 @@ mod tests {
         assert_eq!(config.queue_capacity, 1);
     }
 
-    /// Read back the way the log search reads it.
     #[test]
     fn a_timestamp_is_the_time_now_in_rfc3339() {
         let before = crate::util::now_millis();

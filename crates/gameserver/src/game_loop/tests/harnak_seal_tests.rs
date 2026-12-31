@@ -1,12 +1,9 @@
-//! Harnak Underground Ruins: the two seals after the Wraith's half HP.
-
 use super::awakening_tests::{
     HARNAK, HARNAKS_WRAITH, HERMUNCUS, PLAYER, SEAL_CONTROL_DEVICE, cond, event_beside,
     started_at_cond_2, wraith_at_half_hp,
 };
 use super::*;
 
-/// The Wraith at half HP: the seals are out.
 fn seals_out() -> (World, UnboundedReceiver<bytes::Bytes>, i32, Vec<i32>) {
     let (mut world, rx) = started_at_cond_2();
     let id = wraith_at_half_hp(&mut world);
@@ -16,8 +13,6 @@ fn seals_out() -> (World, UnboundedReceiver<bytes::Bytes>, i32, Vec<i32>) {
     (world, rx, id, seals)
 }
 
-/// J, fixed: a seal's first talk shows its release page, and releasing
-/// both frees Hermuncus (Q10338 cond 3).
 #[test]
 fn releasing_both_seals_frees_hermuncus() {
     let (mut world, mut rx, id, seals) = seals_out();
@@ -39,7 +34,6 @@ fn releasing_both_seals_frees_hermuncus() {
     assert_eq!(alive(&world, id, HERMUNCUS).len(), 1);
 }
 
-/// J, fixed: each seal counts its own clock down, one step per line.
 #[test]
 fn each_seal_counts_its_clock_down() {
     let (mut world, _rx, _id, seals) = seals_out();

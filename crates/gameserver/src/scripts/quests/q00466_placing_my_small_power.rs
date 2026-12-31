@@ -1,9 +1,3 @@
-//! Placing My Small Power (466) — port of
-//! `dist/game/data/scripts/quests/Q00466_PlacingMySmallPower/`: Asterios'
-//! daily from 90. Noeti Mimilead wants what the Fairy Settlement's large
-//! cocoons and the fairies out of them leave, for the recipe of Timiniel's
-//! Tonic, and five tonics made from it. F216.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use network::server_packets::quest_sounds;
@@ -22,7 +16,6 @@ const CERTIFICATE_OF_PROMISE: i32 = 30384;
 const NEEDED: i64 = 5;
 const MIN_LEVEL: i32 = 90;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30154-00.htm")];
 
 #[rustfmt::skip]
@@ -34,8 +27,7 @@ const KILL_NPCS: &[i32] = &[
 
 pub struct Q00466PlacingMySmallPower;
 
-/// What a monster leaves, and how often in a hundred: the cocoon itself, the
-/// fairies out of it, or the enraged ones of a powerful attack.
+/// (what the monster leaves, chance in a hundred).
 fn ingredient(npc_id: i32) -> (i32, i32) {
     match npc_id {
         LARGE_CONTAMINATED_COCOON => (COCOON_FRAGMENT, 7),
@@ -117,7 +109,6 @@ impl QuestScript for Q00466PlacingMySmallPower {
             }
             (_, 4) if ctx.quest_items_count(TIMINIELS_TONIC) < NEEDED => "32895-06.html",
             (_, 4) => {
-                // Java's `setCond(5)`, without the sound.
                 ctx.set_cond(5, false);
                 "32895-07.html"
             }

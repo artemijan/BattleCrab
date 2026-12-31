@@ -1,10 +1,3 @@
-//! Retrieving The Chaos Fragment (775) — port of
-//! `dist/game/data/scripts/quests/Q00775_RetrievingTheChaosFragment/`:
-//! Fragments of chaos for Leona Blackbird: 250 to 750 of them, daily, from 99
-//! after "Elikia's Letter". F176 on the start button. F237: the larger
-//! missions could be taken by a forged button, or changed for another once
-//! under way.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -22,17 +15,13 @@ const MIN_LEVEL: i32 = 99;
 const CHAOS_FRAGMENT: i32 = 37766;
 const INTERMEDIATE_SUPPLY_BOX: i32 = 47173;
 const ADVANCED_SUPPLY_BOX: i32 = 47174;
-/// Java pays `CHAOS_FRAGMENT` in this box's place, a quest item that the
-/// `exitQuest` right after takes away again.
 const BASIC_SUPPLY_BOX: i32 = 47172;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31595-00.htm"),
     (Finished("Q10455_ElikiasLetter"), "31595-00.htm"),
 ];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::BlackbirdClan,
     npc: LEONA_BLACKBIRD,

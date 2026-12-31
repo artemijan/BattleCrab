@@ -1,15 +1,3 @@
-//! Jinia Guild Hideouts 1 to 4 (instance templates 140, 141, 145, 146) — port of
-//! `dist/game/data/scripts/instances/JiniaGuildHideout1/` to `…4/`, the same
-//! script for 10284 to 10287: Rafforty lets the player into a hideout of
-//! their own, and the first entry makes the quest's cond 2.
-//!
-//! F207: the world closes when the player leaves, and hideout 1 took only
-//! cond 1, so whoever left before Jinia's last page could never go back; the
-//! others put the quest back to cond 2 on every return, and 2 and 3 had no
-//! Sirra for a player who had already called her. The port lets the player back in
-//! while the quest's hideout talk is on, sets cond 2 only once and brings
-//! Sirra again.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::{
     quests::q10284_acquisition_of_divine_sword as q10284, quests::q10285_meeting_sirra as q10285,
@@ -47,7 +35,6 @@ pub const HIDEOUT_4: JiniaGuildHideout = JiniaGuildHideout {
 
 impl QuestScript for JiniaGuildHideout {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

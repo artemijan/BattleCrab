@@ -1,10 +1,3 @@
-//! Bloody Good Time (10376) — port of
-//! `dist/game/data/scripts/quests/Q10376_BloodyGoodTime/`: the bloody vein in
-//! the Advent of Delusion, for Zenya and Casca of the Hierarchs, and what
-//! Agnes and Andrei make of it, once, from 80 after "Succubus Disciples". F176
-//! on the start button. The instance is [`crate::scripts::instances::advent_of_delusion`]. F237:
-//! the last two pages' buttons worked at any step, and paid.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -24,7 +17,6 @@ const REWARD_MAGIC_RUNE_CLIP: (i32, i64) = (32700, 1);
 const RETURN_LOC: (i32, i32, i32) = (178_648, -84903, -7216);
 const WELL_DONE_I_WAS_RIGHT_TO_ENTRUST_THIS_TO_YOU: i32 = 537_651;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "noLevel.html"),
     (Finished("Q10375_SuccubusDisciples"), "restriction.html"),

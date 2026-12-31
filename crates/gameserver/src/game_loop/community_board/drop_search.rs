@@ -1,5 +1,3 @@
-//! The drop-search board: item search, drop tables and NPC trace.
-
 use super::read_html;
 use super::send_cb_html;
 use crate::game_loop::helpers::send_message;
@@ -9,15 +7,10 @@ use commons::number::ToNumber;
 use network::server_packets as sp;
 use std::fmt::Write as _;
 use tracing::warn;
-/// Port of `DropSearchBoard.parseCommunityBoardCommand`. Java splits the raw
-/// command on spaces and switches on `params[0]`, so the nav "Search" button
-/// (`_bbs_search_item;`, trailing `;`, no space) matches no case and just
-/// renders the empty search page.
 pub(super) fn do_drop_search(world: &mut World, client_id: u32, command: &str) {
     let params: Vec<&str> = command.split(' ').collect();
     match params[0] {
         "_bbs_search_item" => {
-            // `buildItemName` joins params[1..] with spaces (empty = match all).
             let item_name = params[1..].join(" ");
             let result = build_item_search_result(world, &item_name);
             render_drop_search(world, client_id, |html| {
@@ -27,17 +20,12 @@ pub(super) fn do_drop_search(world: &mut World, client_id: u32, command: &str) {
         "_bbs_search_drop" => do_search_drop(world, client_id, &params),
         "_bbs_npc_trace" => {
             do_npc_trace(world, client_id, &params);
-            // Java re-renders the (bare) main.html afterwards — the search-result
-            // tokens are left unreplaced, exactly as in the datapack.
             render_drop_search(world, client_id, |html| html);
         }
-        // The nav `_bbs_search_item;` and any unknown tail: the empty page.
         _ => render_drop_search(world, client_id, |html| html),
     }
 }
 
-/// Read `dropsearch/main.html`, apply the caller's result-token substitution,
-/// inject the navigation panel (Java replaces `%navigation%` last), and send.
 pub(super) fn render_drop_search(world: &World, client_id: u32, f: impl FnOnce(String) -> String) {
     let Some(html) = read_html(
         world,
@@ -57,9 +45,6 @@ pub(super) fn render_drop_search(world: &World, client_id: u32, f: impl FnOnce(S
     send_cb_html(world, client_id, &html);
 }
 
-/// Port of `DropSearchBoard.buildItemSearchResult`: the ≤14 lowest-id items
-/// whose name contains `item_name` and that appear in the drop index, rendered
-/// as a 2-per-row icon grid padded to 7 rows.
 pub(super) fn build_item_search_result(world: &World, item_name: &str) -> String {
     let index = world.data.npc_data.drop_index();
     let needle = item_name.to_lowercase();
@@ -70,7 +55,6 @@ pub(super) fn build_item_search_result(world: &World, item_name: &str) -> String
         .filter(|it| index.contains_key(&it.item_id))
         .filter(|it| it.name.to_lowercase().contains(&needle))
         .collect();
-    // Java iterates the id-indexed template array (id-ascending) and stops at 14.
     items.sort_by_key(|it| it.item_id);
     items.truncate(14);
 
@@ -79,7 +63,7 @@ pub(super) fn build_item_search_result(world: &World, item_name: &str) -> String
     }
 
     let mut sb = String::new();
-    let mut col = 0; // Java's `i`, cycling 1,2 across the two columns.
+    let mut col = 0;
     let mut rows = 0;
     for it in &items {
         col += 1;
@@ -108,9 +92,6 @@ pub(super) fn build_item_search_result(world: &World, item_name: &str) -> String
     sb
 }
 
-/// Port of `DropSearchBoard`'s `_bbs_search_drop` branch: the paged drop/spoil
-/// list for one item, each row at the searching player's real-time rates
-/// ([`drop_view_rates`](crate::game_loop::npc::view::drop_view_rates)).
 pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
     let (Some(item_id), Some(page)) = (
         params.get(1).and_then(|s| s.parse::<i32>().ok()),
@@ -129,11 +110,6 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
         return;
     };
 
-    // 14 rows a page. Java's page count is `size / 14` rounded down, so the
-    // rows past the last full page sit on a page no link reaches, and its
-    // row loop runs `start ..= start + 14`, so a full page shows a 15th row
-    // that the next page repeats — two Java bugs, fixed: the count rounds up
-    // and a page is exactly its own 14 rows.
     let pages = list.len().div_ceil(14).max(1);
     let start = (page.max(1).to_usize() - 1) * 14;
     let mut result = String::new();
@@ -174,9 +150,8 @@ pub(super) fn do_search_drop(world: &World, client_id: u32, params: &[&str]) {
     });
 }
 
-/// Java appends `min * rate` / `max * rate` as a raw double
-/// (`Double.toString`): `1.0`, `2.5`, and `1.0E7` from ten million up (or
-/// below 0.001).
+/// The amount is shown as a raw double: `1.0`, `2.5`, and `1.0E7` from ten
+/// million up or below 0.001.
 pub(crate) fn fmt_amount(v: f64) -> String {
     let a = v.abs();
     if a == 0.0 || (1e-3..1e7).contains(&a) {
@@ -192,8 +167,7 @@ pub(crate) fn fmt_amount(v: f64) -> String {
     }
 }
 
-/// Java's `DecimalFormat("0.00##")` for the chance column: at least two
-/// decimals, at most four.
+/// At least two decimals, at most four.
 pub(super) fn fmt_chance(v: f64) -> String {
     let mut text = format!("{v:.4}");
     for _ in 0..2 {
@@ -204,10 +178,6 @@ pub(super) fn fmt_chance(v: f64) -> String {
     text
 }
 
-/// A uniformly random point inside a spawn territory at its middle height
-/// (Java `ZoneForm.getRandomPoint`, without the geodata height and
-/// line-of-sight retries of `NpcSpawnTemplate.getSpawnLocation` — the point
-/// only places a map marker).
 fn territory_point(world: &World, territory: &data::spawn_data::Territory) -> (i32, i32, i32) {
     let (min_x, max_x, min_y, max_y) = territory.bounds();
     let z = territory.mid_z();
@@ -221,16 +191,6 @@ fn territory_point(world: &World, territory: &data::spawn_data::Territory) -> (i
     (min_x + (max_x - min_x) / 2, min_y + (max_y - min_y) / 2, z)
 }
 
-/// Port of `DropSearchBoard`'s `_bbs_npc_trace` branch: pick a random spawn
-/// line of the NPC out of the spawn data (`SpawnData.getNpcSpawns` — the
-/// datapack's lines, whether or not the NPC is alive right now), open the
-/// world map and drop a marker on the line's spawn location, or message the
-/// player when the NPC has no line (bosses / instance mobs).
-///
-/// Java sends the marker 500 ms after the map
-/// ([`ScheduledTask::NpcTraceMarker`](crate::game_loop::scheduler::ScheduledTask)). It
-/// also picks the spawn in that delayed task; the pick is made here and the
-/// point carried, which the player cannot tell apart.
 pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     let Some(npc_id) = params.get(1).and_then(|s| s.parse::<i32>().ok()) else {
         return;
@@ -258,10 +218,6 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     let template = &world.data.spawn_data.spawns[template_at];
     let group = &template.groups[group_at];
     let line = &group.npcs[line_at];
-    // `NpcSpawnTemplate.getSpawnLocation`: a chance location list first, then
-    // a random point of one of the territories, then the fixed point. Where
-    // no chance location matches Java returns null and the trace dies on it;
-    // the first location stands in.
     let loc = if !line.locations.is_empty() {
         let roll = 100.0 * world.roll_f64();
         let mut cumulative = 0.0;
@@ -292,8 +248,6 @@ pub(super) fn do_npc_trace(world: &mut World, client_id: u32, params: &[&str]) {
     let Some((x, y, z)) = loc else {
         return;
     };
-    // `ShowMiniMap(-1)` at once; the marker and the radar follow 500 ms later
-    // (`ThreadPool.schedule(…, 500)`).
     send_to_client(world, client_id, sp::show_mini_map(-1));
     let Some(object_id) = world.player_oid(client_id) else {
         return;

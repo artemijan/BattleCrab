@@ -1,8 +1,3 @@
-//! Thwarting Mimir's Plan (10540) — port of
-//! `dist/game/data/scripts/quests/Q10540_ThwartingMimirsPlan/`: Mimir's death
-//! for Krenaht, for every one of the party near it, once, from 100. F176 on
-//! the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::MinLevel,
@@ -20,10 +15,8 @@ const MIMIR: i32 = 26137;
 const MIN_LEVEL: i32 = 100;
 const GIANTS_SCROLL_R_GRADE_WEAPON: i32 = 36386;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34237-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34237-02.htm", Show),
     ("34237-03.htm", Show),
@@ -41,7 +34,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34237-01.htm"),
     (ANY, At(1), "34237-04.htm"),

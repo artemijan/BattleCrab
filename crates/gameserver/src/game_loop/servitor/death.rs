@@ -1,5 +1,3 @@
-//! Pet death: the death penalty, exp restore, and corpse decay.
-
 use super::PetInfoKind;
 use super::notify_owner;
 use super::npc_template_id;
@@ -13,10 +11,6 @@ use commons::number::ToNumber;
 use data::model;
 use data::model::components::summons::PetOf;
 use data::model::inventory::Inventory;
-/// Java `Pet.doDie` — the pet-specific half, called from the NPC death path
-/// once a dying NPC turns out to be a pet.
-///
-/// Returns the owner so the caller can finish its own bookkeeping.
 pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
     use network::server_packets::sm_ids;
     let owner = super::owner_of(world, pet_oid)?;
@@ -24,12 +18,8 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
         .objects
         .get_component::<data::model::components::summons::PetOf>(&pet_oid)?;
 
-    // `SinEater`'s `ON_CREATURE_DEATH` bark: on every death, a duel or an
-    // arena one included (round 20: it sat inside the penalty gate below).
     (world.script_hooks.on_pet_death)(world, pet_oid);
 
-    // `if (owner != null && !owner.isInDuel() && (!isInsideZone(PVP) || isInsideZone(SIEGE)))`
-    // — no exp is lost to a duel or an arena death.
     let in_arena =
         crate::game_loop::space::zones::in_zone(world, pet_oid, data::zone_data::ZoneKind::Pvp);
     let in_siege = crate::game_loop::combat::pvp::active_siege_residence(world, pet_oid).is_some();
@@ -37,22 +27,12 @@ pub(crate) fn pet_do_die(world: &mut World, pet_oid: i32) -> Option<i32> {
         pet_death_penalty(world, owner, pet_oid);
     }
 
-    // `stopFeed()` — the food clock stops with the pet. The scheduled tick
-    // checks `dead` and ends its own chain, so there is nothing to cancel.
     notify_owner(world, owner, sm_ids::THE_PET_HAS_BEEN_KILLED_IF_YOU_DON_T_RESURRECT_IT_WITHIN_24_HR_THE_PET_S_BODY_WILL_DISAPPEAR_ALONG_WITH_ALL_THE_PET_S_ITEMS, &[]);
-    // The pet's state is captured now: the corpse can decay or be resurrected,
-    // but either way the exp penalty is already what should persist.
     sync_pet_row(world, owner);
     send_pet_info(world, owner, pet_oid, PetInfoKind::Default);
     Some(owner)
 }
 
-/// Java `Pet.deathPenalty`, whose own comment admits the penalty is a guess
-/// ("Need Correct Penalty") — ported as written.
-///
-/// `percentLost = -0.07 × level + 6.5`, applied to the size of the pet's
-/// *current* level band — so the loss is a share of one level's worth of exp,
-/// and it shrinks as the pet levels.
 fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
     let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
@@ -74,17 +54,11 @@ fn pet_death_penalty(world: &mut World, owner: i32, pet_oid: i32) {
         .objects
         .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
     {
-        // Captured *before* the penalty — `restoreExp` gives back a share of
-        // the gap between this and the post-penalty total.
         p.exp_before_death = p.exp;
     }
-    // `getStat().addExp(-lostExp)`: the level follows the exp down, as far
-    // as the species' first row.
     super::exp::add_exp(world, owner, pet_oid, -lost);
 }
 
-/// Java `Pet.restoreExp(restorePercent)` — hand back a share of what the death
-/// penalty took. Called from the resurrection path with the skill's power.
 pub(crate) fn pet_restore_exp(world: &mut World, pet_oid: i32, restore_percent: f64) {
     let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
@@ -95,8 +69,6 @@ pub(crate) fn pet_restore_exp(world: &mut World, pet_oid: i32, restore_percent: 
     let regained = (((pet.exp_before_death - pet.exp).to_f64() * restore_percent) / 100.0)
         .round()
         .to_i64();
-    // `getStat().addExp(...)`: a level lost to the penalty comes back with
-    // the exp.
     if let Some(owner) = super::owner_of(world, pet_oid) {
         super::exp::add_exp(world, owner, pet_oid, regained);
     }
@@ -104,29 +76,12 @@ pub(crate) fn pet_restore_exp(world: &mut World, pet_oid: i32, restore_percent: 
         .objects
         .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
     {
-        // One resurrection consumes the record — a second revive restores
-        // nothing, as in Java.
         p.exp_before_death = 0;
     }
 }
 
-/// `Summon.onDecay` → `unSummon(owner)` + `Pet.deleteMe(owner)` for a pet whose
-/// corpse has decayed.
-///
-/// **This destroys the pet permanently.** Java's `deleteMe` is:
-///
-/// ```java
-/// _inventory.transferItemsToOwner();
-/// super.deleteMe(owner);
-/// destroyControlItem(owner, false); // "this should also delete the pet from the db"
-/// ```
-///
-/// So letting a dead pet rot costs the player the collar *and* everything the
-/// pet was carrying stays only because the inventory is handed back first. The
-/// corpse lasts `DefaultCorpseTime` — **7 seconds** on this dist, since no pet
-/// NPC template overrides `corpseTime` and `DecayTaskManager` has no pet
-/// branch. (The "24 hours" in the death message is flavour text that does not
-/// match the mechanic; checked against the datapack rather than trusted.)
+/// Destroys the pet for good: the collar and its saved row go, so the pet's bag
+/// is handed back first.
 pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
     let Some(owner) = super::owner_of(world, pet_oid) else {
         return;
@@ -135,9 +90,6 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
         return;
     };
 
-    // `_inventory.transferItemsToOwner()` — the pet's bag is handed back
-    // before the collar goes, so its contents are not lost with it. The
-    // instances themselves move (`Pet.transferItem`), enchant and all.
     let carried: Vec<model::inventory::ItemInstance> = world
         .objects
         .get_component::<data::model::inventory::PetInventory>(&owner)
@@ -154,7 +106,6 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
             break;
         };
         let World { data, objects, .. } = world;
-        // As `RequestGetItemFromPet` (F131): the owner is always told.
         if let Some(inv) = objects.get_component_mut::<model::inventory::Inventory>(&owner) {
             changes.extend(inv.receive_moved(&data.item_data, oid, &item, item.count));
         }
@@ -170,9 +121,6 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
         inventory::send_inventory_update(world, owner, &changes);
     }
 
-    // `destroyControlItem` — the collar is consumed, and with it the pet's
-    // identity: the saved row is keyed by that object id. The owner is told
-    // (`S1_DISAPPEARED`), then `InventoryUpdate` and `broadcastUserInfo`.
     let collar = pet.collar_object_id;
     let collar_item_id = inventory::item_id_of(world, owner, collar);
     let removed = inventory::remove_inventory_item_change(world, owner, collar, 1);
@@ -196,15 +144,12 @@ pub(crate) fn pet_decay(world: &mut World, pet_oid: i32) {
         collar_object_id: collar,
     });
 
-    // The owner has no pet any more.
     set_pet_link(world, owner, None);
     send_pet_item_list(world, owner);
 }
 
-/// Java `Summon.doDie`'s head and `Playable.doDie`'s effect block: a summon
-/// under Noblesse Blessing loses only that buff and is remembered with the
-/// rest (`storeEffect(true)`); any other death leaves it remembered with
-/// nothing (`storeEffect(false)`). Then the death itself stops its buffs.
+/// Under Noblesse Blessing only that buff is lost and the rest are remembered;
+/// any other death remembers nothing.
 pub(crate) fn store_effects_on_death(world: &mut World, summon_oid: i32) {
     use data::model::skill::effect_flag;
     if !world
@@ -221,17 +166,11 @@ pub(crate) fn store_effects_on_death(world: &mut World, summon_oid: i32) {
         & effect_flag::NOBLESS_BLESSING
         != 0;
     if blessed {
-        // `stopEffects(EffectFlag.NOBLESS_BLESSING)`.
         crate::game_loop::skills::effects::expire_buffs_where(world, summon_oid, |_, buff| {
             !buff.passive && buff.effect_flags & effect_flag::NOBLESS_BLESSING != 0
         });
     }
     super::restore::store_effects(world, summon_oid, blessed);
-    // `Playable.doDie`: the blessing is already gone, so only Resurrection
-    // Special still spares the buffs (`stopEffects(RESURRECTION_SPECIAL)`);
-    // otherwise everything but the effects that outlast death stops
-    // (`stopAllEffectsExceptThoseThatLastThroughDeath`). What survives is what
-    // the decay's `unSummon` → `storeEffect(true)` records next.
     crate::game_loop::skills::effects::stop_effects_on_death(
         world,
         summon_oid,
@@ -239,11 +178,6 @@ pub(crate) fn store_effects_on_death(world: &mut World, summon_oid: i32) {
     );
 }
 
-/// Java `Summon.doDie`'s tail: every live `Attackable` that can see the dead
-/// summon and has it on its aggro list adds that entry's damage and hate to
-/// the owner (`addDamageHate(_owner, info.getDamage(), info.getHate())`), so
-/// the monsters the summon was tanking turn on its master instead of
-/// forgetting the fight.
 pub(crate) fn hand_hate_to_owner(world: &mut World, summon_oid: i32) {
     use data::model::npc::AggroList;
     let Some(owner) = super::owner_of(world, summon_oid) else {

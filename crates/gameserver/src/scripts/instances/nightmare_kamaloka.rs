@@ -1,11 +1,3 @@
-//! Nightmare Kamaloka (instance template 258) — port of
-//! `dist/game/data/scripts/instances/NightmareKamaloka/`: Mino, Sola, Ariarc
-//! and Sirra, each behind the last one's door, and the Dark Rider at the end.
-//!
-//! F247: only the party's leader could press the button, so a member who had
-//! left could not come back by themselves. Java has the Dark Rider's breath
-//! (16574) commented out, and so it stays out here.
-
 use crate::game_loop::helpers::{is_gm, player_name_or_empty, send_message, send_sm_to_player};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
@@ -16,20 +8,19 @@ pub const TEMPLATE_ID: i32 = 258;
 const KURTIZ: i32 = 30870;
 const INVISIBLE_NPC: i32 = 18919;
 
-/// Each guardian, and the door their death opens; the Dark Rider ends it.
 const GUARDIANS: [(i32, Option<i32>); 5] = [
-    (26093, Some(18_170_002)), // Mino
-    (26094, Some(18_170_004)), // Sola
-    (26096, Some(18_170_006)), // Ariarc
-    (26099, Some(18_170_008)), // Sirra
-    (26102, None),             // Dark Rider
+    (26093, Some(18_170_002)),
+    (26094, Some(18_170_004)),
+    (26096, Some(18_170_006)),
+    (26099, Some(18_170_008)),
+    (26102, None),
 ];
 
 pub struct NightmareKamaloka;
 
-/// What the template's own conditions do not ask of a party. Whoever has the
-/// instance already comes back as they please. `too_far` follows a member's
-/// name when they stand off; `not_yet` names one whose time has not come.
+/// Whoever already has the instance comes back as they please. `too_far`
+/// follows a member's name when they stand off; `not_yet` names one whose time
+/// has not come.
 pub(in crate::scripts) fn may_enter(
     ctx: &mut QuestCtx,
     template_id: i32,
@@ -69,7 +60,6 @@ pub(in crate::scripts) fn may_enter(
         }
         let now = ctx.world.now_millis();
         if instances::instance_time(ctx.world, member, template_id).is_some_and(|t| now < t) {
-            // `broadcastToPartyMembers(member, msg)`: the others are told.
             for &to in members.iter().filter(|&&to| to != member) {
                 let name = SmParam::Text(name.clone());
                 send_sm_to_player(ctx.world, to, not_yet, &[name]);
@@ -82,7 +72,6 @@ pub(in crate::scripts) fn may_enter(
 
 impl QuestScript for NightmareKamaloka {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

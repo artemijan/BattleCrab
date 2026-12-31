@@ -1,47 +1,7 @@
-//! Kartia's Labyrinth (instance templates 205–210) — port of
-//! `KartiasLabyrinth` and `KartiaBoss` in
-//! `dist/game/data/scripts/instances/KartiasLabyrinth/`: levels 85, 90 and
-//! 95, each for one player with helpers ([`crate::scripts::instances::kartia_helpers`]) or for a
-//! party.
-//!
-//! - Room 1: three stages of three waves (a party: five), each wave 30
-//!   seconds after the last or 5 after it is cleared. They run at the
-//!   prisoners' steps, and the prisoners alive at the end get away. Alone,
-//!   the Life Plunderer comes last, and leaves by itself after 3 minutes.
-//! - Room 2: the Watchman and his guard; his death opens the third door.
-//! - Room 3: three stages (a party: five), 36 seconds apart, with the
-//!   prisoners who got away as support; the last one wakes the boss.
-//!
-//! The instance's parameters `ROOM`, `STAGE` and `WAVE` say what comes next.
-//!
-//! F214. Java's labyrinth cannot be finished: its monsters spawn untargetable
-//! and invulnerable, and the code that changes it when they see someone asks
-//! for a script value that nothing sets. Also:
-//! - Its timers had no instance in their key, so two labyrinths running at
-//!   once cancelled each other's; here the key has the world's id.
-//! - The `MONITOR_WAVE` timer outlived the last wave of room 1, and then
-//!   opened room 2, or began room 3, by itself.
-//! - The Life Plunderer stayed after its "has disappeared", and could be
-//!   beaten for another step; one blow could kill it with no step at all.
-//! - The party's last wave of room 1 did not move, and its fifth stage of
-//!   room 3 spawned the fourth's monsters again.
-//! - A Watchman left over from room 1 reopened the third door when the
-//!   third room began.
-//! - Whoever was late for a door stayed behind it: the flags for zones that
-//!   bring them in (`TELEPORT_2_ENABLED`, `TELEPORT_3_ENABLED`) were set, the
-//!   zones and places are in the datapack, and nothing read them.
-//! - The boss's death counted for the quests only by a player's last blow,
-//!   which the helpers often take ([`crate::scripts::quests::kartia_incarnations`]).
-//!
-//! Left out: the Watchman who flees at half HP (`BOSS_CAN_ESCAPE` is never
-//! true in Java). A monster at its route's end takes up the walk about, as in
-//! Java; with no one in sight its idle think walks it back to its spawn.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::kartia_helpers;
 use commons::number::ToNumber;
 
-// NPCs
 const KARTIA_RESEARCHER: i32 = 33647;
 const BOZ_ENERGY: i32 = 18830;
 const ADOLPH: [i32; 3] = [33608, 33619, 33630];
@@ -49,63 +9,54 @@ const TALKERS: [i32; 16] = [
     KARTIA_RESEARCHER,
     33608,
     33619,
-    33630, // Adolph
+    33630,
     33610,
     33621,
-    33632, // Barton
+    33632,
     33612,
     33623,
-    33634, // Hayuk
+    33634,
     33614,
     33625,
-    33636, // Eliyah
+    33636,
     33616,
     33627,
-    33638, // Elise
+    33638,
 ];
 /// Guard, Watchman and Dimensional Watchman: alone at 85, 90 and 95, then
 /// with a party.
 const MONSTERS: [i32; 18] = [
-    19220, 19221, 19222, 19223, 19224, 19225, 19226, 19227, 19228, //
-    19229, 19230, 19231, 19232, 19233, 19234, 19235, 19236, 19237,
+    19220, 19221, 19222, 19223, 19224, 19225, 19226, 19227, 19228, 19229, 19230, 19231, 19232,
+    19233, 19234, 19235, 19236, 19237,
 ];
 const MINI_BOSSES: [i32; 6] = [19222, 19225, 19228, 19231, 19234, 19237];
-/// Zellaka, Pelline and Kalios: alone, then with a party.
 pub const BOSSES: [i32; 6] = [19253, 19254, 19255, 25882, 25883, 25884];
 const MIRRORS: [i32; 3] = [33798, 33799, 33800];
 const PRISONERS: [i32; 3] = [33641, 33643, 33645];
 
-/// What the script watches from its spawn on.
 const SPAWNS: [i32; 25] = [
-    BOZ_ENERGY, //
-    19220, 19221, 19222, 19223, 19224, 19225, 19226, 19227, 19228, //
-    19229, 19230, 19231, 19232, 19233, 19234, 19235, 19236, 19237, //
-    19253, 19254, 19255, 25882, 25883, 25884,
+    BOZ_ENERGY, 19220, 19221, 19222, 19223, 19224, 19225, 19226, 19227, 19228, 19229, 19230, 19231,
+    19232, 19233, 19234, 19235, 19236, 19237, 19253, 19254, 19255, 25882, 25883, 25884,
 ];
 const DEATHS: [i32; 12] = [
-    19222, 19225, 19228, 19231, 19234, 19237, //
-    19253, 19254, 19255, 25882, 25883, 25884,
+    19222, 19225, 19228, 19231, 19234, 19237, 19253, 19254, 19255, 25882, 25883, 25884,
 ];
 
-// Skills
 const BURNING_BLOOD: i32 = 15401;
 const WISP_HEAL: i32 = 14065;
 const BOSS_STONE: i32 = 15155;
 const PRISONER_HOLD: i32 = 14988;
-/// Dimension Poison, at 85; 90 and 95 have the next two.
+/// The level 85 poison; 90 and 95 use the next two ids.
 const PRISONER_POISON: i32 = 14989;
 const PRISONER_CLEANSE: i32 = 14992;
 
 /// Alone at 85, 90, 95, then with a party.
 const TEMPLATES: [i32; 6] = [205, 206, 207, 208, 209, 210];
-/// The detection zones in rooms 2 and 3, and the ones at their doors, by
-/// level.
 const DETECT_ROOM_2: [i32; 3] = [12020, 12025, 12030];
 const DETECT_ROOM_3: [i32; 3] = [12021, 12026, 12031];
 const DOOR_ROOM_2: [i32; 3] = [12023, 12028, 12033];
 const ZONES: [i32; 12] = [
-    12020, 12025, 12030, 12021, 12026, 12031, //
-    12023, 12028, 12033, 12024, 12029, 12034,
+    12020, 12025, 12030, 12021, 12026, 12031, 12023, 12028, 12033, 12024, 12029, 12034,
 ];
 /// Exp and SP for the player alone: the base, and up to so much more.
 const SOLO_REWARD: [[i32; 4]; 3] = [
@@ -114,12 +65,9 @@ const SOLO_REWARD: [[i32; 4]; 3] = [
     [970_000_000, 6_305_195, 8_500_000, 39_112],
 ];
 
-/// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
-/// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
 
-// NpcStringIds
 const STAGE_S1: i32 = 9;
 const THE_LIFE_PLUNDERER_S_TRUE_FORM_IS_REVEALED: i32 = 1_802_104;
 const BURNING_BLOOD_S_EFFECT_IS_FELT: i32 = 1_802_106;
@@ -131,7 +79,7 @@ const NO_HOW_COULD_THIS_BE: i32 = 1_801_327;
 
 pub struct KartiasLabyrinth;
 
-/// The labyrinth's place in the tables by level: 0, 1, 2; `None` outside.
+/// 0, 1, 2 for levels 85, 90 and 95; `None` outside.
 fn tier(ctx: &QuestCtx, world: i32) -> Option<usize> {
     let template = ctx.instance_template(world);
     TEMPLATES.iter().position(|&t| t == template).map(|i| i % 3)
@@ -141,7 +89,6 @@ fn is_solo(ctx: &QuestCtx, world: i32) -> bool {
     TEMPLATES[..3].contains(&ctx.instance_template(world))
 }
 
-/// A timer of the world's own.
 fn world_timer(ctx: &mut QuestCtx, event: &str, delay_ms: u64, world: i32) {
     ctx.add_timer(&format!("{event} {world}"), delay_ms, 0, 0);
 }
@@ -165,13 +112,11 @@ fn alive(ctx: &QuestCtx, world: i32, ids: &[i32]) -> Vec<i32> {
         .collect()
 }
 
-/// A point within `spread` of `(x, y, z)` on each axis.
 fn around(ctx: &QuestCtx, (x, y, z): (i32, i32, i32), spread: i32) -> (i32, i32, i32) {
     let offset = || ctx.roll(spread * 2 + 1) - spread;
     (x + offset(), y + offset(), z)
 }
 
-/// To the middle of a room, the template's `key`.
 fn run_to_middle(ctx: &mut QuestCtx, world: i32, npc: i32, key: &str, spread: i32) {
     let Some((x, y, z, _)) = ctx.instance_template_location(world, key) else {
         return;
@@ -181,7 +126,6 @@ fn run_to_middle(ctx: &mut QuestCtx, world: i32, npc: i32, key: &str, spread: i3
     ctx.npc_move_to(npc, to);
 }
 
-/// `setTargetable` and `setInvul`.
 fn set_shielded(ctx: &mut QuestCtx, npc: i32, value: bool) {
     ctx.npc_set_targetable(npc, !value);
     ctx.npc_set_invul(npc, value);
@@ -191,7 +135,6 @@ fn is_monster_class(ctx: &QuestCtx, npc: i32) -> bool {
     ctx.npc_is_attackable_class(npc) && !ctx.npc_is_friendly(npc)
 }
 
-/// `manageProgressInInstance`.
 fn progress(ctx: &mut QuestCtx, world: i32) {
     let param = |ctx: &QuestCtx, key| ctx.instance_param(world, key).max(1);
     let (room, stage, wave) = (param(ctx, "ROOM"), param(ctx, "STAGE"), param(ctx, "WAVE"));
@@ -253,7 +196,6 @@ fn room_1_wave(ctx: &mut QuestCtx, world: i32, stage: i64, wave: i64) {
     }
 }
 
-/// `manageWaves`: the next wave early, once this one is down.
 fn monitor_wave(ctx: &mut QuestCtx, world: i32) {
     if alive(ctx, world, &MONSTERS).is_empty() {
         cancel_world_timer(ctx, "NEXT_WAVE_DELAY", world);
@@ -332,7 +274,6 @@ fn room_3_stage(ctx: &mut QuestCtx, world: i32, stage: i64) {
     }
 }
 
-/// The door closes behind them, and what is left of the rooms before dies.
 fn start_room_3(ctx: &mut QuestCtx, world: i32) {
     door(ctx, world, "thirdDoorId", false);
     ctx.set_instance_param(world, "TELEPORT_3_ENABLED", 1);
@@ -342,7 +283,6 @@ fn start_room_3(ctx: &mut QuestCtx, world: i32) {
     world_timer(ctx, "CALL_PROGRESS", 1000, world);
 }
 
-/// Adolph has been told whom to send: in, with the others.
 fn teleport_in(ctx: &mut QuestCtx, world: i32) {
     door(ctx, world, "firstDoorId", false);
     ctx.set_instance_status(world, 1);
@@ -358,12 +298,8 @@ fn teleport_in(ctx: &mut QuestCtx, world: i32) {
     progress(ctx, world);
 }
 
-/// `KartiaBoss.spawnMinions`: three guards and three watchmen, picked by the
-/// boss's `cartia_level` and `party_type` parameters — the two ids before the
-/// Dimensional Watchman of that labyrinth.
-///
-/// Datapack quirk, kept: only the solo bosses carry the parameters, so the
-/// party bosses (25882–25884) call no one.
+/// Only the solo bosses carry `cartia_level` and `party_type`, so the party
+/// bosses call no one.
 fn spawn_boss_minions(ctx: &mut QuestCtx, world: i32) {
     let npc = ctx.npc;
     let tier = match ctx.npc_param_int(npc, "cartia_level", 0) {
@@ -403,7 +339,6 @@ fn on_boss_death(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for KartiasLabyrinth {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -511,7 +446,6 @@ impl QuestScript for KartiasLabyrinth {
         Some("adolph-04.html".to_string())
     }
 
-    /// `onInstanceCreated`, with the first player in.
     fn on_instance_enter(&self, ctx: &mut QuestCtx, world: i32, _first_enter: bool) {
         if ctx.instance_param(world, "CREATED") != 0 {
             return;
@@ -566,7 +500,6 @@ impl QuestScript for KartiasLabyrinth {
         }
         match event {
             "TELEPORT_PLAYER" if ctx.player_instance() == world => teleport_in(ctx, world),
-            // One that has met somebody on the way has better things to do.
             "MOVE_TO_MIDDLE" if ctx.npc_script_value() == 0 => {
                 run_to_middle(ctx, world, npc, "middlePointRoom1", 100);
                 ctx.add_timer("START_MOVE", 12_000, npc, 0);
@@ -592,7 +525,6 @@ impl QuestScript for KartiasLabyrinth {
         }
     }
 
-    /// The Life Plunderer.
     fn on_attack(&self, ctx: &mut QuestCtx) {
         let (world, npc, player) = (ctx.npc_instance(), ctx.npc, ctx.player);
         if world == 0 || ctx.npc_script_value() != 0 || ctx.npc_hp_ratio() >= 0.1 {
@@ -607,7 +539,6 @@ impl QuestScript for KartiasLabyrinth {
         ctx.add_timer("SUICIDE", 5000, npc, 0);
     }
 
-    /// The boss calls for help at three, two and one quarter of its HP.
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,
@@ -643,7 +574,6 @@ impl QuestScript for KartiasLabyrinth {
         }
     }
 
-    /// A monster that sees somebody is in the fight.
     fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
         let npc = ctx.npc;
         let somebody = creature == ctx.player
@@ -661,7 +591,6 @@ impl QuestScript for KartiasLabyrinth {
         ctx.npc_attack_desire(npc, creature);
     }
 
-    /// The escaped prisoners mill about, and are gone.
     fn on_move_finished(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         if ctx.npc_instance() == 0 {
@@ -678,8 +607,6 @@ impl QuestScript for KartiasLabyrinth {
         }
     }
 
-    /// At its route's end a monster takes up the walk about
-    /// (`setRandomWalking(true)`) and steps aside.
     fn on_route_finished(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         if ctx.npc_instance() != 0
@@ -696,7 +623,6 @@ impl QuestScript for KartiasLabyrinth {
         if ctx.player == 0 || creature != ctx.player || tier(ctx, world).is_none() {
             return;
         }
-        // Once each: the first to come in starts the clock.
         let once = |ctx: &mut QuestCtx, key: &str, event: &str, delay: u64| {
             if ctx.instance_param(world, key) == 0 {
                 ctx.set_instance_param(world, key, 1);

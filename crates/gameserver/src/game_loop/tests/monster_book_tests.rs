@@ -1,5 +1,3 @@
-//! The Monster Book (R21), on the shipped cards.
-
 use super::*;
 use crate::game_loop::character::monster_book;
 use commons::number::ToNumber;
@@ -8,7 +6,6 @@ use network::server_packets::{opcodes, sm_ids};
 const KILLER: i32 = 8411;
 const FRIEND: i32 = 8412;
 const FAR: i32 = 8413;
-/// Card 1, of the Blackbird Clan.
 const MONSTER: i32 = 23812;
 
 fn hunters() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
@@ -43,7 +40,6 @@ fn a_kill_counts_for_the_party_near_and_pays_four_times() {
     let kills = |world: &World, oid: i32| {
         game_loop::helpers::player_var_int(world, oid, "MONSTER_BOOK_KILLS_1", 0)
     };
-    // The first reward is due with the first kill.
     assert_eq!(rewards[0].kills, 1);
     reward(&mut world, 1);
     assert!(!got(&drain(&mut rxs[0]), opcodes::EX_MONSTER_BOOK), "early");
@@ -66,7 +62,6 @@ fn a_kill_counts_for_the_party_near_and_pays_four_times() {
     let out = drain(&mut rxs[0]);
     assert!(!got(&out, opcodes::EX_MONSTER_BOOK_REWARD_ICON), "far off");
 
-    // To the last reward, after which neither a kill nor a request counts.
     game_loop::helpers::set_player_var_int(
         &mut world,
         KILLER,
@@ -80,7 +75,6 @@ fn a_kill_counts_for_the_party_near_and_pays_four_times() {
     assert_eq!(kills(&world, KILLER), rewards[3].kills);
     let all: i32 = rewards.iter().map(|r| r.points).sum();
     assert_eq!(points(&world), all);
-    // No such card: no answer, where Java threw.
     reward(&mut world, 9999);
 }
 

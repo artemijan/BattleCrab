@@ -1,15 +1,5 @@
-//! The numbers the client and the server must agree on, checked against
-//! Java's own tables: packet opcodes and system-message ids.
-//!
-//! Both are hand-kept constants in the game server, and a wrong one is silent:
-//! the packet still goes out, and the client shows another message or reads
-//! another packet. `sm_ids` had two such ids left over from the Interlude
-//! table (636 and 1142) when this test was written.
-//!
-//! The opcode tables under `tests/data` are snapshots of Java's enums at the
-//! parity revision, so the test needs no Java checkout and cannot skip.
-//! System messages are checked against `commons::system_messages::generated`,
-//! which matches Java's `SystemMessageId` name for name.
+//! A wrong opcode or system-message id is silent: the client shows another
+//! message or reads another packet.
 
 use std::collections::BTreeMap;
 
@@ -18,8 +8,6 @@ const CLIENT_OPCODES: &str = include_str!("../../network/src/client_packets/opco
 const CLIENT_EX_OPCODES: &str = include_str!("../../network/src/client_packets/ex_opcodes.rs");
 const SYSTEM_MESSAGES: &str = include_str!("../../network/src/server_packets/system_message.rs");
 
-/// `pub const NAME: <ty> = <int>;` lines of a source file, for the given
-/// integer types.
 fn rust_consts(source: &str, types: &[&str]) -> Vec<(String, i64)> {
     let mut out = Vec::new();
     for line in source.lines() {
@@ -47,7 +35,6 @@ fn rust_consts(source: &str, types: &[&str]) -> Vec<(String, i64)> {
     out
 }
 
-/// A `NAME 0xID` snapshot under `tests/data`.
 fn java_table(text: &str) -> BTreeMap<&str, i64> {
     text.lines()
         .filter(|l| !l.starts_with('#') && !l.is_empty())
@@ -59,8 +46,6 @@ fn java_table(text: &str) -> BTreeMap<&str, i64> {
         .collect()
 }
 
-/// Every Rust constant is Java's constant of the same name, or of the name
-/// `renamed` gives for it, and carries Java's id.
 fn assert_matches_java(
     what: &str,
     rust: &[(String, i64)],
@@ -89,7 +74,6 @@ fn assert_matches_java(
     assert!(wrong.is_empty(), "{what}:\n  {}", wrong.join("\n  "));
 }
 
-/// Server opcodes the port names differently from Java's `ServerPackets`.
 const SERVER_RENAMED: &[(&str, &str)] = &[
     ("CHAR_SELECTED", "CHARACTER_SELECTED"),
     ("CHAR_CREATE_SUCCESS", "CHARACTER_CREATE_SUCCESS"),
@@ -100,11 +84,9 @@ const SERVER_RENAMED: &[(&str, &str)] = &[
     ("GM_HENNA_INFO", "GMHENNA_INFO"),
     ("SHOW_MINI_MAP", "SHOW_MINIMAP"),
     ("LIST_PARTY_WAITING", "LIST_PARTY_WATING"),
-    // The 0xFE prefix byte of every extended packet.
     ("EX", "DUMMY3"),
 ];
 
-/// Extended server opcodes the port names differently.
 const SERVER_EX_RENAMED: &[(&str, &str)] = &[
     ("EX_SHOW_RECEIVED_POST", "EX_REPLY_RECEIVED_POST"),
     ("EX_SHOW_SENT_POST", "EX_REPLY_SENT_POST"),
@@ -129,7 +111,6 @@ const SERVER_EX_RENAMED: &[(&str, &str)] = &[
     ("EX_SEND_UI_EVENT", "EX_SEND_UIEVENT"),
 ];
 
-/// Client opcodes the port names differently from Java's `ClientPackets`.
 const CLIENT_RENAMED: &[(&str, &str)] = &[(
     "REQUEST_REPLY_START_PLEDGE_WAR",
     "REQUEST_REPLY_START_PLEDGE",
@@ -171,8 +152,6 @@ fn opcodes_are_javas() {
     }
 }
 
-/// Extended client opcodes the port names differently from Java's
-/// `ExClientPackets`.
 const CLIENT_EX_RENAMED: &[(&str, &str)] = &[
     ("REQUEST_PROCURE_CROP_LIST", "REQUEST_PROCEDURE_CROP_LIST"),
     ("REQUEST_DUEL_ANSWER_START", "REQUEST_DUAL_ANSWER_START"),
@@ -181,7 +160,6 @@ const CLIENT_EX_RENAMED: &[(&str, &str)] = &[
     ("REQUEST_BUY_SELL_UI_CLOSE", "REQUEST_BUI_SELL_UI_CLOSE"),
 ];
 
-/// Every `sm_ids` constant has Java's `SystemMessageId` name and its id.
 #[test]
 fn system_message_ids_are_javas() {
     let rust = rust_consts(SYSTEM_MESSAGES, &["i16"]);

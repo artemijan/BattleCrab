@@ -1,6 +1,3 @@
-//! Orfen's `onSkillSee` (`ai/bosses/Orfen`); the rest of her script is
-//! [`orfen`](crate::game_loop::npc::bosses::orfen).
-
 use crate::game_loop::npc::bosses::orfen::ORFEN;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

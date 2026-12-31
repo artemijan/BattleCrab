@@ -1,31 +1,16 @@
-# Shared by deploy.sh and deploy-dashboard.sh: the env file, SSH to each
-# service's host, the user the services run as and their systemd units, and the topology — which services share a machine, and the
-# addresses the internal channels use between them. Sourced, never run.
+# Sourced, never run.
 #
-# Each service may live on its own host (LOGIN_HOST, GAME_HOST,
-# DASHBOARD_HOST, each defaulting to REMOTE_HOST). Whether two of them share a
-# machine is decided by the machine itself, not by the names: two hosts with
-# the same /etc/machine-id are one box reached two ways, and are treated as
-# one. Co-located services talk over loopback, as they always have. Services
-# on different machines talk over a private network (docs/MONITORING.md §4):
-#
-#   LOGIN_PRIVATE_ADDRESS  the login machine's private address — where the
-#                          game server's link (LoginPort) and the dashboard's
-#                          monitor/status polls reach it
-#   GAME_PRIVATE_ADDRESS   the game machine's private address — where the
-#                          dashboard's monitor polls reach it
-#
-# Each is required only when some other service is on another machine, and
-# must be a private-range address: these ports have no authentication.
+# Hosts with the same /etc/machine-id are one machine and talk over loopback.
+# Otherwise LOGIN_PRIVATE_ADDRESS / GAME_PRIVATE_ADDRESS are needed, and must be
+# private: the internal ports have no authentication.
 
 # shellcheck shell=bash
 
 # shellcheck source=deploy-output.sh
 source "$SCRIPT_DIR/deploy-output.sh"
 
-# --- Temporary files, and the output of a run in CI -----------------------------
-# Removed on exit. bash keeps one EXIT trap, so the scripts add their paths here
-# instead of setting their own.
+# bash keeps one EXIT trap: scripts put temporary files in here instead of
+# setting their own.
 DEPLOY_TMP="$(mktemp -d)"
 deploy_on_exit() {
     local status=$?
@@ -36,9 +21,8 @@ deploy_on_exit() {
 }
 trap deploy_on_exit EXIT
 
-# `deploy_keep_log STATUS`: in CI, says where a failed deploy stopped, and leaves
-# the full output on the server. In REMOTE_USER's home, not in REMOTE_PATH: there
-# a service could have put a link in its place.
+# The log goes to REMOTE_USER's home, not REMOTE_PATH: there a service could
+# have put a link in its place.
 deploy_keep_log() {
     local status="$1" file
     file="l2-$(basename "$0" .sh).log"
@@ -61,7 +45,6 @@ deploy_keep_log() {
     say "    script from a workstation."
 }
 
-# --- Env file -------------------------------------------------------------------
 deploy_load_env() {
     deploy_output_start "$DEPLOY_TMP/output.log"
     ENV_FILE="${1:-$SCRIPT_DIR/deploy.env}"
@@ -91,7 +74,6 @@ deploy_load_env() {
     done
     SSH_PORT="${SSH_PORT:-22}"
 
-    # The user the services run as (deploy_service_user).
     SERVICE_USER="${SERVICE_USER:-l2}"
     if [[ ! "$SERVICE_USER" =~ ^[a-z_][a-z0-9_-]*$ || "$SERVICE_USER" == root || "$SERVICE_USER" == "$REMOTE_USER" ]]; then
         say "error: SERVICE_USER = $SERVICE_USER ($ENV_FILE) must be a plain user name, and neither root" >&2
@@ -99,8 +81,8 @@ deploy_load_env() {
         exit 1
     fi
 
-    # A host is only talked to when its key is one we already know. Asking the
-    # network for the key at deploy time would accept whoever answers.
+    # Only known host keys: fetching one at deploy time would accept whoever
+    # answers.
     SSH_OPTS=(-p "$SSH_PORT" -o StrictHostKeyChecking=yes)
     RSYNC_SSH="ssh -p $SSH_PORT -o StrictHostKeyChecking=yes"
     local known_hosts=""
@@ -119,8 +101,8 @@ deploy_load_env() {
     fi
 }
 
-# `deploy_require_known_host HOST FILE`: HOST's key is in FILE, or without one in
-# this machine's own known_hosts.
+# `deploy_require_known_host HOST FILE`: an empty FILE means this machine's own
+# known_hosts.
 deploy_require_known_host() {
     local name file files=()
     # What ssh itself will look the key up as: ~/.ssh/config may name the host.
@@ -144,11 +126,7 @@ deploy_require_known_host() {
     exit 1
 }
 
-# --- SSH ------------------------------------------------------------------------
-# `on HOST cmd args...` runs one command on HOST. ssh flattens argv into a
-# single string with plain spaces before handing it to the remote shell, so any
-# arg containing a space (the sed scripts) would be word-split remotely unless
-# it is re-quoted here.
+# ssh joins argv with spaces for the remote shell, so each argument is re-quoted.
 on() {
     local host="$1" cmd
     shift
@@ -156,12 +134,11 @@ on() {
     ssh "${SSH_OPTS[@]}" "$REMOTE_USER@$host" "$cmd"
 }
 
-# `at HOST PATH` is an rsync destination on HOST.
 at() {
     printf '%s@%s:%s' "$REMOTE_USER" "$1" "$2"
 }
 
-# `push HOST rsync-args... DEST-PATH` rsyncs to DEST-PATH on HOST.
+# `push HOST rsync-args... DEST-PATH`
 push() {
     local host="$1"
     shift
@@ -172,10 +149,8 @@ push() {
     rsync -avz -e "$RSYNC_SSH" "${args[@]}" "$(at "$host" "$dest")"
 }
 
-# `set_ini HOST FILE KEY VALUE` sets KEY in FILE on HOST, appending it when the
-# file lacks it. A plain sed against a missing key changes nothing and still
-# exits 0, which is how a deploy once reported success while leaving a setting
-# at its default.
+# `set_ini HOST FILE KEY VALUE` appends a missing key: a plain sed would change
+# nothing and still exit 0.
 set_ini() {
     # shellcheck disable=SC2016
     on "$1" sh -c '
@@ -186,13 +161,10 @@ set_ini() {
         fi' _ "$3" "$4" "$2"
 }
 
-# `ini_value FILE KEY` reads KEY from a local ini file.
 ini_value() {
     sed -n "s/^$2[[:space:]]*=[[:space:]]*//p" "$1" | tail -n 1 | tr -d '\r'
 }
 
-# --- Remote prerequisites and target -------------------------------------------
-# rsync on each distinct host.
 deploy_require_rsync() {
     local host
     for host in "$@"; do
@@ -217,8 +189,6 @@ triple_of() {
     esac
 }
 
-# One build serves every host, so they must agree on the target. Pinning
-# TARGET_TRIPLE skips the probe (and its round-trips) entirely.
 deploy_resolve_triple() {
     if [[ -n "${TARGET_TRIPLE:-}" ]]; then
         return
@@ -236,30 +206,14 @@ deploy_resolve_triple() {
     done
 }
 
-# --- Service user ---------------------------------------------------------------
-# The services run as SERVICE_USER, a system user without a shell, a home or
-# sudo. REMOTE_USER, who deploys and may use sudo, keeps the binaries, the
-# datapack and the config: a service can read what it runs but not replace it.
-# What the services write themselves is theirs:
+# The services run as SERVICE_USER, without sudo, and own only what they write.
+# REMOTE_USER owns binaries, datapack and config, so a service cannot replace
+# what it runs.
 #
-#   salvation.db, metrics.db    and their -wal/-shm files
-#   dist/{login,game}/log       logs and audit records
-#   dist/backup                 the login server's database backups
-#   dist/game/saves             //geosave
-#   dist/game/data/spawns       spawns a GM adds or deletes (shared: also synced)
-#   dist/game/data/zones        zones a GM draws (shared: also synced)
-#   dist/game/config/hexid.txt  the game server's key (shared: also synced)
-#
-# dist/tls.key, the key that clients know the servers by, they only read.
-#
-# SQLite creates files next to the database, so REMOTE_PATH itself has to be
-# writable for SERVICE_USER. Its sticky bit keeps the rest of it safe: there, a
-# user can only rename or delete files of their own. The other side of it: Linux
-# (fs.protected_regular) then lets nobody else, not even root, open the database
-# the way SQLite does. Whatever uses it runs as SERVICE_USER
-# (deploy_run_as_service).
+# SQLite needs REMOTE_PATH writable for SERVICE_USER, so it is sticky. Linux
+# (fs.protected_regular) then lets no other user, not even root, open the
+# database as SQLite does: use deploy_run_as_service.
 
-# `deploy_service_user HOST`: sudo works there, and SERVICE_USER exists.
 deploy_service_user() {
     local host="$1"
     if ! on "$host" sudo -n true; then
@@ -280,9 +234,7 @@ deploy_service_user() {
         fi' _ "$SERVICE_USER"
 }
 
-# `deploy_require_tls_key HOST...`: stops the deploy, before it changes anything,
-# when a host has no key file: the servers would not start without it. It is
-# never made or sent from here, because clients trust one certain key.
+# The TLS key is never made or sent from here: clients trust one certain key.
 deploy_require_tls_key() {
     local host
     for host in "$@"; do
@@ -295,8 +247,7 @@ deploy_require_tls_key() {
     done
 }
 
-# `deploy_own_synced HOST`: before a sync of dist/game, REMOTE_USER owns the
-# files in it that the game server may have written.
+# Call before syncing dist/game: the game server may own some of its files.
 deploy_own_synced() {
     # shellcheck disable=SC2016
     on "$1" sudo sh -c '
@@ -307,10 +258,8 @@ deploy_own_synced() {
         done' _ "$REMOTE_USER" "$REMOTE_PATH"
 }
 
-# `deploy_grant_service HOST PATH...` hands the listed paths, relative to
-# REMOTE_PATH, to SERVICE_USER; missing ones are skipped. Run it while the
-# services that use them are stopped. The group of databases, logs and backups
-# is REMOTE_USER's, who can then read the logs and copy the backups.
+# `deploy_grant_service HOST PATH...`: paths are relative to REMOTE_PATH, missing
+# ones are skipped. Run it while the services that use them are stopped.
 deploy_grant_service() {
     local host="$1"
     shift
@@ -347,8 +296,7 @@ deploy_grant_service() {
         done' _ "$SERVICE_USER" "$REMOTE_USER" "$REMOTE_PATH" "$@"
 }
 
-# `deploy_unit_user HOST UNIT` prints the user UNIT runs as; nothing when it is
-# not installed.
+# Prints nothing when the unit is not installed.
 deploy_unit_user() {
     # shellcheck disable=SC2016
     on "$1" sh -c '
@@ -357,9 +305,6 @@ deploy_unit_user() {
         echo "${user:-root}"' _ "$2"
 }
 
-# The [Service] lines every unit shares. The whole file system is read-only
-# except REMOTE_PATH, where the ownership above decides, and /home is empty
-# but for it: no ~/.ssh, and REMOTE_USER's home can stay closed to others.
 # AF_NETLINK is for listing the network interfaces (ipconfig.xml).
 deploy_unit_sandbox() {
     cat <<EOF
@@ -394,9 +339,8 @@ SystemCallErrorNumber=EPERM
 EOF
 }
 
-# `deploy_run_as_service HOST COMMAND...` runs a command as SERVICE_USER, with
-# the same view of the files as the services. Not `sudo -u`: SERVICE_USER may
-# not be able to enter REMOTE_USER's home, where REMOTE_PATH can be.
+# Not `sudo -u`: SERVICE_USER may be unable to enter REMOTE_USER's home, where
+# REMOTE_PATH can be.
 deploy_run_as_service() {
     local host="$1" line options=(-p "WorkingDirectory=$REMOTE_PATH")
     shift
@@ -409,24 +353,19 @@ deploy_run_as_service() {
     on "$host" sudo systemd-run --quiet --pipe --wait --collect "${options[@]}" "$@"
 }
 
-# `deploy_install_unit HOST UNIT <FILE` installs and enables a systemd unit. It
-# goes through stdin, not a file in /tmp that another user could have put there.
+# `deploy_install_unit HOST UNIT <FILE`: through stdin, because another user
+# could plant a file in /tmp.
 deploy_install_unit() {
     on "$1" sudo install -o root -g root -m 644 /dev/stdin "/etc/systemd/system/$2"
     on "$1" sudo systemctl daemon-reload
     on "$1" sudo systemctl enable "$2"
 }
 
-# --- Topology -------------------------------------------------------------------
-# What identifies the machine behind HOST: its machine-id, or its hostname
-# where there is none.
 machine_of() {
     on "$1" sh -c 'cat /etc/machine-id 2>/dev/null || hostname' | tr -d '[:space:]'
 }
 
-# Loopback, RFC 1918, RFC 6598 (100.64/10, Tailscale) and IPv6 unique-local —
-# the same ranges the servers accept for their internal channels
-# (commons::network::internal).
+# Must match the ranges in commons::network::internal. 100.64/10 is Tailscale.
 is_private_address() {
     local a="$1" o1 o2 rest
     case "$a" in
@@ -455,14 +394,6 @@ require_private_address() {
     fi
 }
 
-# Sets LOGIN_MACHINE / GAME_MACHINE / DASHBOARD_MACHINE, then every address the
-# services use to reach each other:
-#
-#   GS_LINK_ADDRESS        login's LoginHostname (where it listens for game
-#                          servers) and game's LoginHost (where it connects)
-#   LOGIN_CHANNEL_ADDRESS  where login binds its monitor and status channels,
-#                          and where the dashboard reaches them
-#   GAME_CHANNEL_ADDRESS   the same for the game server's monitor channel
 deploy_resolve_topology() {
     LOGIN_MACHINE="$(machine_of "$LOGIN_HOST")"
     if [[ "$GAME_HOST" == "$LOGIN_HOST" ]]; then
@@ -504,7 +435,7 @@ deploy_resolve_topology() {
         GAME_CHANNEL_ADDRESS="$GAME_PRIVATE_ADDRESS"
     fi
 
-    # Ports as the repo configures them: the deploy syncs these very files.
+    # Local files are right: the deploy syncs these very files.
     LOGIN_LINK_PORT="$(ini_value dist/login/config/Server.ini LoginPort)"
     LOGIN_STATUS_PORT="$(ini_value dist/login/config/Server.ini InternalStatusPort)"
     LOGIN_MONITOR_PORT="$(ini_value dist/login/config/Monitor.ini InternalMonitorPort)"
@@ -513,8 +444,6 @@ deploy_resolve_topology() {
     deploy_check_database
 }
 
-# SQLite is one file on one disk: login, game and dashboard can share it only
-# on one machine. A database server (the URL in each service's ini) lifts that.
 deploy_check_database() {
     DB_URL="$(ini_value dist/login/config/Database.ini URL)"
     local f url
@@ -540,7 +469,6 @@ deploy_check_database() {
     fi
 }
 
-# " (same machine as NAME)" when machine A is machine B.
 same_note() {
     [[ "$1" == "$2" ]] && printf '  (same machine as %s)' "$3"
     return 0
@@ -559,15 +487,10 @@ deploy_print_topology() {
     echo "    dashboard -> game     $GAME_CHANNEL_ADDRESS:$GAME_MONITOR_PORT (monitor)"
 }
 
-# --- Database password ----------------------------------------------------------
-# A PostgreSQL password does not go in an .ini (they are committed). It comes
-# from DATABASE_PASSWORD in deploy.env and reaches the servers as
-# L2_DATABASE_PASSWORD (commons::db::PASSWORD_ENV), from a chmod-600 file the
-# units load. Written on every deploy — empty when unset — so a removed
-# password does not linger.
+# The database password never goes in an .ini (they are committed). The file is
+# written even when it is unset, so a removed password does not linger.
 DATABASE_ENV_FILE_NAME=database.env
 
-# `deploy_database_env HOST` writes $REMOTE_PATH/database.env on HOST.
 deploy_database_env() {
     local host="$1" tmp
     case "${DATABASE_PASSWORD:-}" in

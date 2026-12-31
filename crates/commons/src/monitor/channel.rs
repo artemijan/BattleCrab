@@ -1,29 +1,8 @@
-//! The internal monitor channel — `docs/MONITORING.md` §4.
-//!
-//! One line in, NDJSON out, close:
-//!
-//! ```text
-//! $ printf 'since 1759000000000\n' | nc 127.0.0.1 7779
-//! {"service":"game_server","ts":1759000005000,"started":1758990000000,"interval_ms":5000,…}
-//! ```
-//!
-//! `since <epoch_ms>` returns every buffered sample stamped strictly after
-//! that instant, oldest first; an empty line returns the whole ring.
-//! `clients` returns one [`ClientRecord`] line per open connection, as of now
-//! (§10). `kick <id> <connected_ms>` closes that connection and answers one
-//! `{"kicked":true|false}` line — `false` when no such connection is open.
-//! `logs streams` lists this server's log streams, one
-//! [`StreamInfo`](logsearch::StreamInfo) line each, and
-//! `logs search <json>` runs one [`SearchRequest`] over this server's own files
-//! and answers with one [`Outcome`](logsearch::Outcome) line (§6).
-//! Anything else gets one `{"error":…}` line and a close.
-//!
-//! Same security model as the login server's status channel: it binds to
-//! loopback by default and that bind is the control. `InternalMonitorBindAddress`
-//! may name a private-network address, for a dashboard on another machine,
-//! and nothing wider (`crate::network::internal`): whoever can reach the port
-//! sees traffic volumes, process memory, every connected player's address and
-//! the server's logs, and can disconnect any player.
+//! One request line in, NDJSON out, close. Requests: `since <ms>`, empty (whole
+//! ring), `clients`, `kick <id> <connected_ms>`, `logs streams`, `logs search
+//! <json>`. There is no authentication: the bind address (loopback or private
+//! only) is the control, as the port exposes players' addresses and logs and
+//! can disconnect anyone.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -38,22 +17,12 @@ use super::clients::{ClientRecord, ProviderSlot};
 use crate::logsearch::{self, SearchRequest, Source};
 use crate::network::answer_connections;
 
-/// The longest request is `logs search` with its JSON: a pattern of at most
-/// `logsearch::MAX_QUERY_LEN` bytes, which JSON escaping can grow several
-/// times over, plus a cursor. Anything longer is not one.
 const MAX_REQUEST_BYTES: u64 = 8 * 1024;
 
-/// Log searches this server runs at once. Each holds a blocking thread and
-/// reads this machine's disk; the dashboard caps its own too
-/// (`LogSearchConcurrency`), so this only matters if something else asks.
 const SEARCH_CONCURRENCY: usize = 2;
 
-/// A client that connects and says nothing must not hold a task forever.
 const REQUEST_TIMEOUT: Duration = Duration::from_secs(2);
 
-/// How long a `clients` or `kick` request waits for the server to answer. The
-/// game server answers from the game loop, which drains its events every tick;
-/// a loop stuck for this long has bigger problems than the Audit page.
 #[cfg(not(test))]
 const CLIENTS_TIMEOUT: Duration = Duration::from_secs(2);
 #[cfg(test)]
@@ -68,14 +37,10 @@ enum Request {
     LogSearch(Box<SearchRequest>),
 }
 
-/// What one server's channel answers from.
 pub(crate) struct Channel {
-    /// The server's logging name, stamped on every line served.
     pub service: &'static str,
     pub ring: Arc<Ring>,
     pub clients: &'static ProviderSlot,
-    /// This server's own log files. `None` answers `logs` requests with an
-    /// error line.
     pub logs: Option<Arc<Source>>,
     searches: Arc<Semaphore>,
 }
@@ -97,7 +62,6 @@ impl Channel {
     }
 }
 
-/// Serve the channel until the process exits.
 pub(crate) async fn accept_loop(listener: TcpListener, channel: Arc<Channel>) {
     answer_connections(listener, "monitor channel", channel, answer).await;
 }
@@ -110,8 +74,7 @@ async fn answer(channel: Arc<Channel>, read: OwnedReadHalf) -> String {
     }
 }
 
-/// Reads at most [`MAX_REQUEST_BYTES`]: a longer "line" is cut there and
-/// fails to parse, rather than growing a buffer for whoever is sending it.
+/// A longer line is cut at [`MAX_REQUEST_BYTES`] and fails to parse.
 async fn read_request<R: tokio::io::AsyncRead + Unpin>(read: R) -> Option<String> {
     let mut line = String::new();
     BufReader::new(read.take(MAX_REQUEST_BYTES))
@@ -121,7 +84,6 @@ async fn read_request<R: tokio::io::AsyncRead + Unpin>(read: R) -> Option<String
     Some(line)
 }
 
-/// What the channel writes back for one request line.
 async fn respond(line: &str, channel: &Channel) -> String {
     let (service, clients) = (channel.service, channel.clients);
     match parse_request(line) {
@@ -172,10 +134,6 @@ async fn respond(line: &str, channel: &Channel) -> String {
     }
 }
 
-/// One `logs search`: validated here too, since the dashboard is not the only
-/// thing that could connect, then run on a blocking thread. The answer is
-/// stamped with `service`, like every other line served, so an asker can tell
-/// it reached the server it meant to.
 async fn search_logs(
     service: &str,
     source: Arc<Source>,
@@ -186,8 +144,8 @@ async fn search_logs(
         Ok(v) => v,
         Err(e) => return error_line(&e),
     };
-    // Refuse rather than queue, as the dashboard does: a queued search would
-    // hold the asker's connection open past any useful wait.
+    // Refuse rather than queue: a queued search would hold the asker's
+    // connection open.
     let Ok(permit) = permits.clone().try_acquire_owned() else {
         return error_line("too many log searches are running; try again shortly");
     };
@@ -216,10 +174,6 @@ fn client_lines(service: &str, records: Vec<ClientRecord>) -> String {
         .collect()
 }
 
-/// `since <ms>` → `Since(ms)`; an empty line → `Since(0)` (everything);
-/// `clients` → `Clients`; `kick <id> <connected_ms>` → `Kick`;
-/// `logs streams` → `LogStreams`; `logs search <json>` → `LogSearch`;
-/// anything else → `None`.
 fn parse_request(line: &str) -> Option<Request> {
     let line = line.trim();
     if line.is_empty() {
@@ -319,7 +273,6 @@ mod tests {
         Box::leak(Box::new(ProviderSlot::new()))
     }
 
-    /// A channel of `service` with one sample at each of `timestamps`.
     async fn serve_samples(service: &'static str, timestamps: &[u64]) -> std::net::SocketAddr {
         let ring = Arc::new(Ring::new(10));
         for &ts in timestamps {
@@ -367,7 +320,6 @@ mod tests {
 
         let bad = ask(addr, b"hello\n").await;
         assert!(bad.contains("\"error\""), "got {bad:?}");
-        // The listener survived it.
         assert_eq!(ask(addr, b"since 0\n").await.lines().count(), 1);
     }
 
@@ -397,7 +349,6 @@ mod tests {
             Channel::new("game_server", Arc::new(Ring::new(1)), slot, None),
         ));
 
-        // No provider yet: an error line, not a hang.
         assert!(ask(addr, b"clients\n").await.contains("\"error\""));
 
         assert!(slot.set_for_test(Provider {
@@ -409,14 +360,12 @@ mod tests {
         assert_eq!((record.service.as_str(), record.id), ("game_server", 3));
 
         assert_eq!(ask(addr, b"kick 3 1\n").await, "{\"kicked\":true}\n");
-        // Same id, another connection: refused, not kicked.
         assert_eq!(ask(addr, b"kick 3 2\n").await, "{\"kicked\":false}\n");
     }
 
     #[tokio::test]
     async fn a_provider_that_never_answers_times_out_with_an_error() {
         let slot = no_provider();
-        // The sender is leaked, so the reply never resolves and never errors.
         assert!(slot.set_for_test(super::super::clients::Provider {
             list: Box::new(|| {
                 let (tx, rx) = tokio::sync::oneshot::channel();
@@ -468,7 +417,6 @@ mod tests {
             ("game_server", "diagnostic")
         );
 
-        // 2026-08-14 UTC, as epoch ms.
         let request = |extra: &str| {
             format!(
                 "logs search {{\"stream\":\"diagnostic\",\"from\":1786665600000,\"to\":1786752000000,\

@@ -1,27 +1,19 @@
-//! `TrainingCamp.ini` (Java `TrainingCampConfig`): the Royal Training Camp
-//! (`game_loop::character::training_camp`). On in this dist, premium only.
-
 use commons::ini_settings;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrainingCampConfig {
-    /// `TrainingCampEnable`.
     pub enabled: bool,
-    /// `TrainingCampPremiumOnly`: only premium accounts may enter.
     pub premium_only: bool,
-    /// `TrainingCampDuration`: the daily allowance, in seconds.
+    /// Seconds per day.
     pub max_duration: i64,
-    /// `TrainingCampMinLevel`: a character must be above it.
+    /// Exclusive: a character must be above it.
     pub min_level: i32,
-    /// `TrainingCampMaxLevel`: a character must be below it.
+    /// Exclusive: a character must be below it.
     pub max_level: i32,
-    /// `TrainingCampExpMultiplier`.
     pub exp_multiplier: f64,
-    /// `TrainingCampSpMultiplier`.
     pub sp_multiplier: f64,
 }
 
-// Java's defaults for an absent file.
 ini_settings!(TrainingCampConfig, "config/TrainingCamp.ini", {
     enabled: get_bool("TrainingCampEnable", false),
     premium_only: get_bool("TrainingCampPremiumOnly", false),

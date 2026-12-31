@@ -1,23 +1,3 @@
-//! Recertification of Value (482) — port of
-//! `dist/game/data/scripts/quests/Q00482_RecertificationOfValue/`, the daily
-//! repeat of 10353: Rieyi (33406) sends the player back to Kyuori for ten
-//! more Tower of Insolence kills, and buffs or teleports them on request.
-//!
-//! Neither NPC spawns anywhere in Salvation's data (see 10353).
-//!
-//! F180: the Java script cannot be finished. Rieyi offers nothing to a
-//! player without a state; the hunt counts only before Kyuori's go-ahead,
-//! each monster kind on its own, and never reaches its last step (it checks
-//! for ten inside the branch for fewer than ten); Kyuori's waiting page reads
-//! the count of one kind only; her talk at the last step shows the reward
-//! page without the reward, and her reward button checks no step. Rieyi's
-//! "once a day" and offer pages are swapped, and her buffs land on herself.
-//! The port: Rieyi offers the quest, the ten kills of any kind count after
-//! Kyuori's go-ahead, Kyuori pays at the last step only, and the buffs go to
-//! the player and their summons. Round 22: Kyuori's `04` page opens, her
-//! buttons answer at her only, and the offer after the reset checks the
-//! start conditions.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -42,7 +22,6 @@ const TOWER_OF_INSOLENCE: (i32, i32, i32) = (114_312, 13413, -5096);
 const MIN_LEVEL: i32 = 48;
 const KILL_COUNT_VAR: &str = "KillCount";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "liason_starter2_q0482_02.htm"),
     (
@@ -59,7 +38,6 @@ fn reward(ctx: &mut QuestCtx) {
     ctx.give_items(TOKEN_OF_INSOLENCE_TOWER, 1);
 }
 
-/// The haste a level gets: 4327 at 6–39, 5632 at 40–75.
 fn haste_for(level: i32) -> Option<i32> {
     match level {
         6..=39 => Some(HASTE),
@@ -107,8 +85,6 @@ impl QuestScript for Q00482RecertificationOfValue {
                 }
                 Some(event.to_string())
             }
-            // J, fixed: Kyuori's `02` page links to `04`, which Java's switch
-            // does not list, so the button closed the window.
             "oman_cuori_q0482_04.htm" if ctx.npc_id == KYUORI => Some(event.to_string()),
             "oman_cuori_q0482_02.htm"
                 if ctx.npc_id == KYUORI && ctx.is_started() && ctx.is_cond(1) =>
@@ -176,8 +152,6 @@ impl QuestScript for Q00482RecertificationOfValue {
                 return Some(page.to_string());
             }
             ctx.set_state(data::model::quest::state::CREATED);
-            // The offer after the reset reads the start conditions, as the
-            // dispatcher does for every other new quest (round 7's 764).
             if ctx.npc_id == RIEYI
                 && let Some(html) = self.start_condition_html(ctx)
             {

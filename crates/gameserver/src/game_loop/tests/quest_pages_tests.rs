@@ -1,6 +1,3 @@
-//! Which page a quest answers with: by its state, the player's level and
-//! class, what they carry, and buttons pressed out of their turn.
-
 use super::penny_missions_tests::PENNY;
 use super::*;
 use crate::game_loop::testutils::story::{
@@ -32,7 +29,6 @@ const Q10704: &str = "Q10704_BottleOfOctavisSoul";
 const Q10800: &str = "Q10800_ReconnaissanceAtDragonValley";
 const Q10373: &str = "Q10373_ExploringTheDimensionSealingTheDimension";
 
-/// `quest` in the state `st`, at `cond` unless it is 0; the others stay.
 fn put_quest(world: &mut World, quest: &str, st: u8, cond: i32) {
     let mut vars = rustc_hash::FxHashMap::default();
     if cond > 0 {
@@ -44,7 +40,6 @@ fn put_quest(world: &mut World, quest: &str, st: u8, cond: i32) {
         .insert(quest.to_string(), QuestState { state: st, vars });
 }
 
-/// The page a button is answered with.
 fn event_page(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -57,8 +52,6 @@ fn event_page(
     any_html(rx)
 }
 
-/// Zenya turns away all but the third class before she looks at the quest:
-/// so too for a quest not yet taken or already done.
 #[test]
 fn zenya_turns_away_other_classes_in_any_state() {
     let (mut world, mut rx) = ti_world(85);
@@ -72,13 +65,11 @@ fn zenya_turns_away_other_classes_in_any_state() {
     let page = talk_page(&mut world, &mut rx, zenya, Q10375);
     assert!(page.contains("3rd Class Transfer"), "{page}");
 
-    // The third class sees the quest's own answer.
     set_level_class(&mut world, PLAYER, 85, DUELIST);
     let page = talk_page(&mut world, &mut rx, zenya, Q10375);
     assert!(!page.contains("3rd Class Transfer"), "{page}");
 }
 
-/// Keucereus has a word only while the player is still to find Kbaldir.
 #[test]
 fn keucereus_is_silent_once_kbaldir_is_found() {
     let (mut world, mut rx) = ti_world(97);
@@ -91,7 +82,6 @@ fn keucereus_is_silent_once_kbaldir_is_found() {
     assert!(page.contains(NO_QUEST), "{page}");
 }
 
-/// Fergason's last page wants Tauti's fragment in the bag.
 #[test]
 fn fergason_wants_the_fragment() {
     let (mut world, mut rx) = ti_world(97);
@@ -102,15 +92,10 @@ fn fergason_wants_the_fragment() {
     give_item(&mut world, PLAYER, 990_001, TAUTIS_FRAGMENT, 1);
     let page = talk_page(&mut world, &mut rx, fergason, Q10384);
     assert!(page.contains("Finally I get"), "{page}");
-    // An event no page names is answered with the no-quest page.
     let page = event_page(&mut world, &mut rx, fergason, Q10384, "nonsense");
     assert!(page.contains(NO_QUEST), "{page}");
 }
 
-/// What the no-quest page answers: an event for a quest the player has no
-/// state of (10373, 10800), a soul bottle's hand-in button outside its step
-/// (10704), and in 10380 an event it does not know and the reward before the
-/// Guillotine is down. 10379 answers an unknown event with nothing.
 #[test]
 fn an_event_out_of_place_gets_the_no_quest_page() {
     // (quest, level, its state and cond, NPC, event, what the page says)
@@ -170,11 +155,6 @@ fn an_event_out_of_place_gets_the_no_quest_page() {
     }
 }
 
-/// An accept button pressed again once the quest is under way shows its
-/// page (Java's `startQuest` is a no-op past CREATED) and changes nothing. 13
-/// and 451 give no second gift (Java gives one at every press: J, fixed);
-/// 485 is a daily of the shared `adventurer_daily_hunt.rs`; Lionel (10876)
-/// answers only while the hunter's list is held, as Java's `hasItem` case.
 #[test]
 fn a_stale_accept_shows_its_page_only() {
     const HUNTERS_LIST: i32 = 47829;
@@ -251,8 +231,6 @@ fn a_stale_accept_shows_its_page_only() {
     }
 }
 
-/// 129, 144, 10282: what an NPC tells a player who is done, as in Java; the
-/// port answered "no quest".
 #[test]
 fn a_finished_quest_has_a_page_of_its_own() {
     for (quest, level, npc_id, says) in [
@@ -263,7 +241,6 @@ fn a_finished_quest_has_a_page_of_its_own() {
             "occupied Devil's Isle",
         ),
         (Q144, 75, 32502, "I no longer sense the dark energy"),
-        // Klemis, as Kbaldir does.
         (
             "Q10282_ToTheSeedOfAnnihilation",
             85,
@@ -279,7 +256,6 @@ fn a_finished_quest_has_a_page_of_its_own() {
     }
 }
 
-/// 144: a spent officer's buff button shows nothing.
 #[test]
 fn q144_a_spent_officer_shows_nothing() {
     let (mut world, mut rx) = ti_world(75);
@@ -291,10 +267,6 @@ fn q144_a_spent_officer_shows_nothing() {
     assert!(served_any_html(&mut rx).is_none(), "no page once spent");
 }
 
-/// The first talk after the daily reset offers the quest again (Java reset
-/// the state and showed nothing, or the no-quest page: F201), by the start
-/// conditions: a player who has left the level band since (762, 764) is
-/// turned away, not offered a quest the start button refuses.
 #[test]
 fn the_talk_after_a_daily_reset_checks_the_offer() {
     const Q764: &str = "Q00764_WeakeningTheVarkaSilenosForces";
@@ -326,10 +298,6 @@ fn the_talk_after_a_daily_reset_checks_the_offer() {
     }
 }
 
-/// Three pages that came up blank: 184's low-level offer (Java named
-/// `30621-02.html`, the file is `.htm`), 371's refusal under 59 (Java named
-/// `30867-03.htm`, the file is `.html`), and the page after Kyuori's `02` in
-/// 482 (Java's switch had no case for it).
 #[test]
 fn a_page_java_misnamed_opens() {
     const Q482: &str = "Q00482_RecertificationOfValue";
@@ -358,7 +326,7 @@ fn a_page_java_misnamed_opens() {
         ),
     ] {
         let (mut world, mut rx) = ti_world(level);
-        complete(&mut world, "Q00183_RelicExploration"); // 184 follows it
+        complete(&mut world, "Q00183_RelicExploration");
         let npc = npc_here(&mut world, npc_id);
         let page = if let Some(button) = button {
             put_quest(&mut world, quest, state::STARTED, 2);
@@ -370,9 +338,6 @@ fn a_page_java_misnamed_opens() {
     }
 }
 
-/// Penny's reward button before the mission is done answers with Java's "not
-/// yet" page, the way to the host, and pays nothing; before the mission is
-/// taken it has no page at all.
 #[test]
 fn pennys_reward_too_early_answers_not_yet() {
     const LAPATHIA: &str = "Do the mission that Lapathia gives";
@@ -437,9 +402,6 @@ fn pennys_reward_too_early_answers_not_yet() {
     }
 }
 
-/// 488's Adventurer at cond 2 says "The hero returns!" (32327-06), as 476,
-/// 485 and 489 do: Java's script sends the cond 1 reminder (32327-05)
-/// there, and its 32327-06 is never shown.
 #[test]
 fn q488_adventurer_greets_the_returning_hunter_at_cond_2() {
     let (mut world, mut rx) = ti_world(76);
@@ -451,9 +413,6 @@ fn q488_adventurer_greets_the_returning_hunter_at_cond_2() {
     assert!(html.contains("The hero returns!"), "{html}");
 }
 
-/// 146: the chooser names The Zero Hour by Java's `NpcString` block 640, where
-/// a quest is otherwise named by its own number (109 beside it). Kahman lists
-/// 146, too hard for a level 20 ("01"), and the finished 109 ("03").
 #[test]
 fn q146_names_itself_by_block_640() {
     let (mut world, mut rx) = ti_world(20);
@@ -472,13 +431,11 @@ fn q146_names_itself_by_block_640() {
     );
 }
 
-/// 10504: Theodric's briefing pages want the level and the portal stone.
 #[test]
 fn q10504_briefing_wants_the_stone() {
     const Q10504: &str = "Q10504_JewelOfAntharas";
     let (mut world, mut rx) = ti_world(85);
     let theodric = npc_here(&mut world, 30755);
-    // The first talk, stone in the bag, gives the quest its state.
     give_item(&mut world, PLAYER, 990_504, 3865, 1);
     talk(&mut world, theodric, Q10504);
     world.bag_mut(PLAYER).remove_item(3865, 1);
@@ -491,8 +448,6 @@ fn q10504_briefing_wants_the_stone() {
     assert!(any_html(&mut rx).contains("Clear Crystal"));
 }
 
-/// At cond 2 Kaysia offers 817's reward page only to a holder of
-/// the powder, as Java's `onTalk` does; without it she has the no-quest page.
 #[test]
 fn kaysia_wants_the_powder_for_the_reward_page() {
     const RESEARCH: &str = "Q00817_BlackAteliaResearch";
@@ -510,9 +465,6 @@ fn kaysia_wants_the_powder_for_the_reward_page() {
     assert!(page.contains("34051-07.html"), "{page}");
 }
 
-/// After the hundredth trace closes 928 for good, Lias answers with
-/// Java's "already completed" page, not the daily-reset notice; a day's
-/// mission still gets the daily notice.
 #[test]
 fn lias_after_the_hundredth_trace() {
     const SUBJUGATION: &str = "Q00928_100DaySubjugationOperation";
@@ -534,8 +486,6 @@ fn lias_after_the_hundredth_trace() {
     }
 }
 
-/// 827–831: the quest's report NPCs in the field, with the first line of the
-/// report page and of the start NPC's day's-done page.
 const GLUDIN_DAILIES: [(&str, i32, &str, &str); 5] = [
     (
         "Q00827_EinhasadsOrder",
@@ -569,9 +519,6 @@ const GLUDIN_DAILIES: [(&str, i32, &str, &str); 5] = [
     ),
 ];
 
-/// In 827–831 the field NPC asks for the report at any step, as
-/// Java's does (its button still pays at cond 2 only), and answers a quest
-/// done for the day with the day's-done page, not the no-quest page.
 #[test]
 fn gludin_dailies_field_npc_answers_every_step() {
     for (quest, field_id, report, done) in GLUDIN_DAILIES {
@@ -598,8 +545,6 @@ fn gludin_dailies_field_npc_answers_every_step() {
     }
 }
 
-/// Elikia's cond-2 page is there only with all eight thousand proofs; short
-/// of them, Java answers with the no-quest page.
 #[test]
 fn q10812_elikia_waits_for_every_proof() {
     const PROOF_OF_DISPOSAL: i32 = 45871;
@@ -616,9 +561,6 @@ fn q10812_elikia_waits_for_every_proof() {
     assert!(any_html(&mut rx).contains("Are you done?"));
 }
 
-/// 10774 and 10779 (`letters_from_the_queen.rs`): the town NPC's `-03`
-/// step after it is done answers nothing and gives no second scroll, as
-/// F194 made 10792's; the `-02` page still answers.
 #[test]
 fn a_letter_step_after_the_step_answers_nothing() {
     // (quest, town NPC, step, the scroll the step gives)
@@ -659,8 +601,6 @@ const Q10791: &str = "Q10791_TheManOfMystery";
 const Q10794: &str = "Q10794_InvestigateTheForest";
 const Q10797: &str = "Q10797_CrossingFate";
 
-/// Which refusal page the three Ertheia quests answer with, in Java's order of
-/// their start conditions; the last one is the quest before not being done.
 #[test]
 fn ertheia_refusals_name_the_condition_that_failed() {
     const ERTHEIA: i32 = 6;
@@ -716,8 +656,6 @@ fn ertheia_refusals_name_the_condition_that_failed() {
     }
 }
 
-/// 10388's `addCondMinLevel(…, getNoQuestMsg)` answers a low-level player
-/// with the no-quest page, not the quest's own `nolvl.html`.
 #[test]
 fn conspiracy_behind_door_refuses_low_levels_with_the_no_quest_page() {
     const Q10388: &str = "Q10388_ConspiracyBehindDoor";
@@ -729,8 +667,6 @@ fn conspiracy_behind_door_refuses_low_levels_with_the_no_quest_page() {
     assert!(page.contains(NO_QUEST), "{page}");
 }
 
-/// 149's reward button answers with the reward page even when it does not
-/// pay.
 #[test]
 fn istinas_reward_button_shows_its_page_without_pay() {
     const Q149: &str = "Q00149_PrimalMotherIstina";
@@ -746,8 +682,6 @@ fn istinas_reward_button_shows_its_page_without_pay() {
     assert_eq!(quest_cond(&world, PLAYER, Q149), Some(1));
 }
 
-/// 468's level refusal names `32892-00a.html`, which the datapack lacks: as in
-/// Java a missing page shows nothing, not even the no-quest page.
 #[test]
 fn mysterious_scent_level_refusal_shows_nothing() {
     const Q468: &str = "Q00468_BeLostInTheMysteriousScent";

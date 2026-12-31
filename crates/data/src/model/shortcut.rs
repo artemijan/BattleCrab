@@ -1,12 +1,5 @@
-//! Port of `model/Shortcut`/`ShortCuts` and `model/Macro`/`MacroCmd`/
-//! `MacroList` — the shortcut panel and server-stored macros (G9.6, plan:
-//! `PLAN_MACROS_SHORTCUTS.md`). The registry logic lives here as methods
-//! on the [`Shortcuts`]/[`Macros`] components (declared in
-//! `model/components.rs` with the rest of the player component set); DB I/O
-//! and packet echoes stay in the handlers (`game_loop/client/shortcuts.rs`).
-//!
-//! Macro *execution* is client-side (the client replays each command as
-//! ordinary packets); the server only stores macros and echoes them back.
+//! Macros are executed by the client; the server only stores them and echoes
+//! them back.
 
 use commons::number::ToNumber;
 use std::collections::BTreeMap;
@@ -16,18 +9,11 @@ use enum_ordinalize::Ordinalize;
 
 use super::components::player::{Macros, Shortcuts};
 
-/// `ShortCuts.MAX_SHORTCUTS_PER_BAR` — the slot/page → storage-key factor and
-/// the client wire encoding (`slot + page * 12`).
 pub const MAX_SHORTCUTS_PER_BAR: i32 = 12;
 
-/// First macro id handed out (`MacroList._macroId` starts at 1000).
 pub const FIRST_MACRO_ID: i32 = 1000;
 
-/// `enums/ShortcutType` — wire value / DB `type` column = Java ordinal.
-///
-/// `#[repr(i32)]` fixes the ordinal type the client reads; `Ordinalize` derives
-/// both directions from the declaration, so a variant's number lives in exactly
-/// one place.
+/// The number is both the wire value and the DB `type` column.
 #[derive(
     Debug,
     Clone,
@@ -54,17 +40,14 @@ pub enum ShortcutType {
 }
 
 impl ShortcutType {
-    /// `values()[ordinal]`, out-of-range → `None` (both `RequestShortCutReg`'s
-    /// `(typeId < 1) || (typeId > 6) ? 0 : typeId` clamp and a lenient DB
-    /// restore land here).
     #[must_use]
     pub fn from_ordinal(v: i32) -> Self {
         Self::checked_from_ordinal(v).unwrap_or(Self::None)
     }
 }
 
-/// `enums/MacroType` — wire value / `commands` encoding = Java ordinal (see
-/// [`ShortcutType`] for the derive).
+/// The number is both the wire value and the value stored in the `commands`
+/// column.
 #[derive(
     Debug,
     Clone,
@@ -91,59 +74,45 @@ pub enum MacroType {
 }
 
 impl MacroType {
-    /// `values()[ordinal]`, out-of-range → `None` (`RequestMakeMacro`'s
-    /// `(type < 1) || (type > 6) ? 0 : type` clamp).
     #[must_use]
     pub fn from_ordinal(v: i32) -> Self {
         Self::checked_from_ordinal(v).unwrap_or(Self::None)
     }
 }
 
-/// `model/Shortcut` — one panel slot.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Shortcut {
-    /// Slot 0-11 within the page.
     pub slot: i32,
-    /// Page 0-9 in the UI (handlers accept 0-19, like Java).
+    /// 0-9 in the UI, but 0-19 is accepted.
     pub page: i32,
     pub kind: ShortcutType,
-    /// Item *object id* / skill id / action id / macro id.
     pub id: i32,
-    /// Skill level (SKILL type only).
     pub level: i32,
-    /// Skill enchant sub-level (SKILL type only).
     pub sub_level: i32,
-    /// 1 player, 2 summon (stored, nothing consumes it — no pets).
+    /// 1 player, 2 summon.
     pub character_type: i32,
-    /// -1 ungrouped; ITEM registration and restore copy the item template's
-    /// `shared_reuse_group`.
+    /// -1 = ungrouped.
     pub shared_reuse_group: i32,
 }
 
 impl Shortcut {
-    /// The client wire encoding and the `Shortcuts` map key.
     #[must_use]
     pub fn client_slot(&self) -> i32 {
         self.slot + self.page * MAX_SHORTCUTS_PER_BAR
     }
 }
 
-/// `model/MacroCmd` — one command of a macro.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct MacroCmd {
-    /// Position within the macro (Java `_entry`; only the DB round-trip and
-    /// re-numbering use it — the packet writes its own running index).
     pub entry: i32,
     pub kind: MacroType,
-    /// Skill id / action id / page (SHORTCUT) / item id / delay seconds.
+    /// Skill id, action id, page (SHORTCUT), item id or delay in seconds.
     pub d1: i32,
-    /// Skill level / slot (SHORTCUT).
+    /// Skill level, or slot (SHORTCUT).
     pub d2: i32,
-    /// The typed command (TEXT), empty otherwise.
     pub cmd: String,
 }
 
-/// `model/Macro` — one macro.
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct Macro {
     pub id: i32,
@@ -154,7 +123,6 @@ pub struct Macro {
     pub commands: Vec<MacroCmd>,
 }
 
-/// `enums/MacroUpdateType` — the `SendMacroList` header byte.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum MacroUpdateType {
     Add,
@@ -169,14 +137,10 @@ impl Shortcuts {
         self.0.get(&(slot + page * MAX_SHORTCUTS_PER_BAR))
     }
 
-    /// `ShortCuts.registerShortCut`'s map put (the ITEM inventory check and
-    /// DB write live in the handler, which has the inventory/db channel).
-    /// Returns the replaced shortcut, if any.
     pub fn put(&mut self, sc: Shortcut) -> Option<Shortcut> {
         self.0.insert(sc.client_slot(), sc)
     }
 
-    /// `ShortCuts.deleteShortCut`'s map remove.
     pub fn remove(&mut self, slot: i32, page: i32) -> Option<Shortcut> {
         self.0.remove(&(slot + page * MAX_SHORTCUTS_PER_BAR))
     }
@@ -185,8 +149,6 @@ impl Shortcuts {
         self.0.values()
     }
 
-    /// The panel slots holding a given macro — `MacroList.deleteMacro`'s
-    /// cascade scan.
     #[must_use]
     pub fn slots_of_macro(&self, macro_id: i32) -> Vec<(i32, i32)> {
         self.0
@@ -219,8 +181,8 @@ impl Macros {
         self.entries.iter().find(|m| m.id == id)
     }
 
-    /// `MacroList.registerMacro`: id 0 = a new macro (allocate the next free
-    /// id ≥ 1000) → `Add`; a real id = replace-in-place → `Modify`.
+    /// Id 0 is a new macro (next free id, `Add`); any other id replaces in
+    /// place (`Modify`).
     pub fn register(&mut self, mut macro_: Macro) -> (i32, MacroUpdateType) {
         if macro_.id == 0 {
             while self.entries.iter().any(|m| m.id == self.next_id) {
@@ -235,22 +197,18 @@ impl Macros {
             let id = macro_.id;
             match self.entries.iter_mut().find(|m| m.id == id) {
                 Some(slot) => *slot = macro_,
-                // Java `LinkedHashMap.put` inserts unknown ids too (still
-                // reported as MODIFY — the client sent a concrete id).
+                // An unknown id is inserted and still reported as `Modify`.
                 None => self.entries.push(macro_),
             }
             (id, MacroUpdateType::Modify)
         }
     }
 
-    /// `MacroList.deleteMacro`'s map remove (shortcut cascade + packets in
-    /// the handler).
     pub fn delete(&mut self, id: i32) -> Option<Macro> {
         let idx = self.entries.iter().position(|m| m.id == id)?;
         Some(self.entries.remove(idx))
     }
 
-    /// Restore from DB rows, keeping insertion order (Java `LinkedHashMap`).
     #[must_use]
     pub fn from_list(entries: Vec<Macro>) -> Self {
         Self {
@@ -260,10 +218,8 @@ impl Macros {
     }
 }
 
-/// `MacroList.registerMacroInDb`'s `commands` column encoding:
-/// `type_ordinal,d1,d2[,cmd];` per command, the whole string truncated at 255
-/// chars (Java `sb.setLength(255)` — kept for round-trip parity, even though
-/// the column holds 500).
+/// `type,d1,d2[,cmd];` per command, the whole string cut at 255 characters
+/// although the column holds 500.
 #[must_use]
 pub fn encode_commands(commands: &[MacroCmd]) -> String {
     let mut s = String::with_capacity(300);
@@ -275,19 +231,16 @@ pub fn encode_commands(commands: &[MacroCmd]) -> String {
         }
         s.push(';');
     }
-    // `setLength(255)` counts characters, not bytes: a byte cut could land
-    // inside a multi-byte name character, which `String::truncate` panics on.
+    // Cut by characters, not bytes: `String::truncate` panics inside a
+    // multi-byte character.
     if let Some((cut, _)) = s.char_indices().nth(255) {
         s.truncate(cut);
     }
     s
 }
 
-/// `MacroList.restoreMe`'s tokenizer: split on `;`, then `,`; entries with
-/// fewer than 3 fields are skipped; the command text is the 4th `,`-token
-/// only (a comma inside a TEXT command truncates it — Java stores the raw
-/// text unescaped and re-reads it with the same tokenizer, so this is the
-/// same data loss).
+/// Entries with fewer than 3 fields are skipped; only the 4th field is the
+/// command text, so a comma inside it truncates it.
 #[must_use]
 pub fn decode_commands(s: &str) -> Vec<MacroCmd> {
     let mut out = Vec::new();
@@ -329,10 +282,6 @@ mod tests {
         }
     }
 
-    /// The ordinals are the client wire values and the stored `type` column, so
-    /// they are pinned here against Java's two enums rather than left to the
-    /// declaration order: renumbering a variant silently re-labels every saved
-    /// shortcut and macro command.
     #[test]
     fn ordinals_match_java_and_round_trip() {
         let shortcuts = [
@@ -361,7 +310,6 @@ mod tests {
             assert_eq!(kind.ordinal(), ordinal, "{kind:?}");
             assert_eq!(MacroType::from_ordinal(ordinal), kind);
         }
-        // Java's `(v < 1) || (v > 6) ? 0 : v` clamp: out of range reads as None.
         for v in [i32::MIN, -1, 7, 100, i32::MAX] {
             assert_eq!(ShortcutType::from_ordinal(v), ShortcutType::None, "{v}");
             assert_eq!(MacroType::from_ordinal(v), MacroType::None, "{v}");
@@ -387,7 +335,6 @@ mod tests {
 
     #[test]
     fn decode_skips_malformed_entries() {
-        // Missing fields and junk are skipped, valid entries survive.
         let decoded = decode_commands("1,10;;garbage;2,20,0;");
         assert_eq!(decoded.len(), 1);
         assert_eq!(decoded[0].kind, MacroType::Action);
@@ -415,7 +362,6 @@ mod tests {
         let (id, update) = macros.register(m.clone());
         assert_eq!(id, 1001);
         assert_eq!(update, MacroUpdateType::Add);
-        // Re-registering with the real id modifies in place.
         let (id2, update2) = macros.register(Macro {
             id: 1001,
             name: "edited".into(),

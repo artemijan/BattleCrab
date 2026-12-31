@@ -1,19 +1,3 @@
-//! The scripts of `events/` that answer while a `LongTimeEvent` runs
-//! (`game_loop::events::long_time_event` keeps its dates, NPCs and drops), the
-//! town shrines, and Alegria, who comes on a birthday all year round.
-//!
-//! F262, what Java had wrong here:
-//! - Heavy Medal threw an exception for who held the last badge.
-//! - Hunt for Santa paid its marks for the three blessings it had refused, and
-//!   of a party it blessed only the leader got them.
-//! - Lovers' Jubilee answered poverty with a page that does not exist, and a
-//!   hand-made bypass took either necklace without end.
-//! - Freya wanted two Adena for one, and Master Yogi one more than his prices.
-//!   Under a minute before his scrolls were due again he sold them.
-//! - Rudolph's reward answered with the word `reward`.
-//! - Jack Sage's Memories broke off at the first one still being cast.
-//! - Alegria was counted out twice: by the hat and by her timer.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
@@ -27,16 +11,12 @@ use network::server_packets::{self, SmParam, sm_ids};
 pub(in crate::scripts) const ADENA: i32 = 57;
 const HOUR_MS: i64 = 3_600_000;
 
-/// The events whose NPCs have a first page, some pages that open from it and
-/// buttons, and nothing more.
 pub struct TownEvent {
     name: &'static str,
     html_dir: &'static str,
     npcs: &'static [i32],
     first_page: fn(npc_id: i32) -> String,
-    /// The pages a button may name: Java's `case "….htm": htmltext = event`
-    /// list. `None`: the script answers with whatever page it is asked for
-    /// (`String htmltext = event`).
+    /// The pages a button may name; `None` answers whatever page is asked for.
     pages: Option<&'static [&'static str]>,
     press: fn(&mut QuestCtx, event: &str) -> Option<String>,
 }
@@ -72,7 +52,6 @@ impl QuestScript for TownEvent {
     )]
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event.ends_with(".htm") {
-            // Round 20: a page off the script's own list answers nothing.
             let listed = self.pages.is_none_or(|pages| pages.contains(&event));
             return listed.then(|| event.to_string());
         }
@@ -192,13 +171,12 @@ pub const TOWN_EVENTS: [TownEvent; 11] = [
     },
 ];
 
-/// Takes `price` Adena, if it is there.
 pub(in crate::scripts) fn pay(ctx: &mut QuestCtx, price: i64) -> bool {
     ctx.quest_items_count(ADENA) >= price && ctx.take_items(ADENA, price)
 }
 
-/// Says how long until `what` is to be had again, and whether that is so.
-/// The variable holds the time.
+/// Says how long until `what` is to be had again and returns whether it is
+/// still waited for; `variable` holds that time.
 fn still_waiting(ctx: &QuestCtx, variable: &str, what: SmParam) -> bool {
     let until: i64 = ctx
         .player_var(variable)
@@ -231,8 +209,6 @@ fn cast_on_self(ctx: &mut QuestCtx, (id, level): (i32, i32)) {
         crate::game_loop::skills::cast::trigger_cast(ctx.world, ctx.player, ctx.player, skill);
     }
 }
-
-// Birth of Draco
 
 fn birth_of_draco(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     const LYN_DRACO: i32 = 33828;
@@ -267,8 +243,6 @@ fn birth_of_draco(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     }
 }
 
-// Gift of Vitality
-
 fn gift_of_vitality(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     const GIFT_OF_VITALITY: (i32, i32) = (23179, 1);
     const JOY_OF_VITALITY: (i32, i32) = (23180, 1);
@@ -278,7 +252,6 @@ fn gift_of_vitality(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         5627, 5628, 5637, 5629, 5633, 5630, 5634, 5631, 5635, 5632, 5636,
     ];
     const REUSE: &str = "GiftOfVitality_reuse";
-    /// "Only characters level 76 or more can receive the Memories".
     const MIN_LEVEL: i32 = 76;
     let page = match event {
         "vitality" => {
@@ -326,8 +299,6 @@ fn gift_of_vitality(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     Some(page.to_string())
 }
 
-// Heavy Medal
-
 fn heavy_medal(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     const GLITTERING_MEDAL: i32 = 6393;
     const STAKES: [i64; 4] = [5, 10, 20, 40];
@@ -347,8 +318,7 @@ fn heavy_medal(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         ("heads" | "tails", Some(stake)) => {
             ctx.take_items(GLITTERING_MEDAL, stake);
             let mut reached = 0;
-            // `getRandom(100) > WIN_CHANCE` loses: a roll of 50 still wins,
-            // 51 in 100 (round 20).
+            // A roll of 50 still wins: 51 in 100.
             if ctx.roll(100) <= 50 {
                 if level > 0 {
                     ctx.take_items(BADGES[level - 1], -1);
@@ -362,8 +332,6 @@ fn heavy_medal(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         _ => None,
     }
 }
-
-// Hungry Horse
 
 fn hungry_horse(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     const CARROT: i32 = 40363;
@@ -393,8 +361,6 @@ fn hungry_horse(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     None
 }
 
-// Letter Collector
-
 fn letter_collector(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     const A: i32 = 3875;
     const C: i32 = 3876;
@@ -410,9 +376,7 @@ fn letter_collector(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     const S: i32 = 3886;
     const T: i32 = 3887;
     const II: i32 = 3888;
-    /// Tauti's axes.
     const TAUTI: [i32; 2] = [34998, 35001];
-    /// Blessed Specter weapons and Blessed Seraph armor.
     const SPECTER: std::ops::Range<i32> = 18035..18049;
     const SERAPH: std::ops::Range<i32> = 18049..18066;
     const OTHER: [(i32, i64); 23] = [
@@ -469,8 +433,6 @@ fn letter_collector(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     Some("33873-1.htm".to_string())
 }
 
-// Love Your Gatekeeper
-
 fn love_your_gatekeeper(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     const TRANSFORMATION_STICK: i32 = 12814;
     const TRANSFORM_GATEKEEPER: (i32, i32) = (5655, 1);
@@ -495,8 +457,6 @@ fn love_your_gatekeeper(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     }
     None
 }
-
-// Master of Enchanting
 
 const YOGI_STAFF: i32 = 13539;
 const YOGI_SCROLL: i32 = 13540;
@@ -539,7 +499,6 @@ fn master_of_enchanting(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     Some(page.to_string())
 }
 
-/// Every six hours, and not to who was born during the event.
 fn twenty_four_scrolls(ctx: &mut QuestCtx) -> &'static str {
     const REUSE: &str = "MasterOfEnchanting";
     let begun = ctx
@@ -588,7 +547,6 @@ fn yogi_rewards(ctx: &QuestCtx, enchant: i32) -> Vec<(i32, i64)> {
     const LARGE_FIREWORK: i32 = 6407;
     const SHADOW_HATS: [i32; 3] = [13074, 13075, 13076];
     const EVENT_HATS: [i32; 3] = [13518, 13519, 13522];
-    /// The soul crystals of stage 14.
     const CRYSTALS: [i32; 3] = [9570, 9571, 9572];
     const TOP_LIFE_STONE: i32 = 8762;
     let any = |of: [i32; 3]| (*ctx.pick(&of), 1);
@@ -597,7 +555,6 @@ fn yogi_rewards(ctx: &QuestCtx, enchant: i32) -> Vec<(i32, i64)> {
         5 => vec![(FIREWORK, 2), (LARGE_FIREWORK, 1)],
         6 => vec![(FIREWORK, 3), (LARGE_FIREWORK, 2)],
         7 => vec![any(SHADOW_HATS)],
-        // Enchant scrolls, weapon and armor: D, C, B and A.
         8 => vec![(955, 1)],
         9 => vec![(955, 1), (956, 1)],
         10 => vec![(951, 1)],
@@ -605,7 +562,6 @@ fn yogi_rewards(ctx: &QuestCtx, enchant: i32) -> Vec<(i32, i64)> {
         12 => vec![(948, 1)],
         13 => vec![(729, 1)],
         14 => vec![any(EVENT_HATS)],
-        // The S-grade accessory, armor and weapon chests.
         15 => vec![(13992, 1)],
         16 => vec![(TOP_LIFE_STONE, 1)],
         17 => vec![(959, 1)],
@@ -613,16 +569,12 @@ fn yogi_rewards(ctx: &QuestCtx, enchant: i32) -> Vec<(i32, i64)> {
         19 => vec![(13990, 1)],
         20 => vec![any(CRYSTALS)],
         21 => vec![(TOP_LIFE_STONE, 1), (8752, 1), any(CRYSTALS)],
-        // S80.
         22 => vec![(13989, 1)],
         _ => vec![(13988, 1)],
     }
 }
 
-// The Power of Love
-
 fn the_power_of_love(ctx: &mut QuestCtx, event: &str) -> Option<String> {
-    /// Each with its transformation and its summon.
     const GIFTS: [(&str, [i32; 3], &str); 3] = [
         ("ct", [37705, 37708, 37711], "33893-5.htm"),
         ("ch", [37706, 37709, 37712], "33893-6.htm"),
@@ -643,7 +595,6 @@ fn the_power_of_love(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     Some(page.to_string())
 }
 
-/// Dandy's Dragon Weapons. His 120 PC Café points nobody has.
 pub struct DandysDragonWeapons;
 
 impl QuestScript for DandysDragonWeapons {
@@ -707,7 +658,6 @@ impl QuestScript for DandysDragonWeapons {
     }
 }
 
-/// Eve's pupil, who calls out beside her.
 pub struct Jayce;
 
 impl QuestScript for Jayce {
@@ -736,16 +686,12 @@ impl QuestScript for Jayce {
         ctx.add_repeating_timer("JAYCE_SHOUT", 45_000, ctx.npc, 0);
     }
     fn on_timer_event(&self, ctx: &mut QuestCtx, _event: &str) {
-        /// `I_LOOK_WEST` and the two after it.
         const LINES: [i32; 3] = [2_000_155, 2_000_156, 2_000_157];
         let line = *ctx.pick(&LINES);
-        // `Broadcast.toKnownPlayersInRadius(npc, …, 1000)` (round 20: was the
-        // 1250 of `broadcastSay`).
         crate::game_loop::npc::say::npc_say_within(ctx.world, ctx.npc, line, 1000.0);
     }
 }
 
-/// Freya Celebration.
 pub struct FreyaCelebration;
 
 impl QuestScript for FreyaCelebration {
@@ -795,15 +741,12 @@ impl QuestScript for FreyaCelebration {
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, targets: &[i32]) {
         const FREYA_GIFT: i32 = 17138;
         const DEAR_S1_THINK_OF_THIS_AS_MY_APPRECIATION: i32 = 1_801_195;
-        /// What she says of the bouquets that earn nothing.
         const LINES: std::ops::Range<i32> = 1_801_190..1_801_195;
         if !(9150..=9156).contains(&skill_id) || !targets.contains(&ctx.npc) {
             return;
         }
         if ctx.roll(100) < 5 {
             let name = ctx.player_name();
-            // Both lines are `npc.broadcastPacket(new CreatureSay(npc,
-            // NPC_GENERAL, …))`.
             ctx.npc_creature_say(DEAR_S1_THINK_OF_THIS_AS_MY_APPRECIATION, &[&name]);
             ctx.give_items(FREYA_GIFT, 1);
         } else if ctx.roll(10) < 2 {
@@ -813,12 +756,10 @@ impl QuestScript for FreyaCelebration {
     }
 }
 
-/// Happy Hours.
 pub struct HappyHours;
 
 const REWARD_SIBI_COINS: &str = "REWARD_SIBI_COINS";
 
-/// `startEvent`: Sibi's coins every hour.
 pub(crate) fn start_happy_hours(world: &mut World) {
     let period = HOUR_MS as u64 + 1000;
     timers::add(world, "HappyHours", REWARD_SIBI_COINS, period, 0, 0, true);
@@ -864,7 +805,6 @@ impl QuestScript for HappyHours {
         }
         None
     }
-    /// For all who wear the Balthus Knight's shape.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         const BALTHUS_KNIGHT: i32 = 39171;
         const SIBIS_COIN: i32 = 49783;
@@ -897,10 +837,8 @@ impl QuestScript for HappyHours {
     }
 }
 
-/// Hunt for Santa: each blessing borne to its end leaves a mark.
 pub struct HuntForSanta;
 
-/// The Stocking, the Tree and the Snowman.
 const BLESSINGS: [(i32, &str); 3] = [
     (16419, "rewardBuffStocking"),
     (16420, "rewardBuffTree"),
@@ -923,7 +861,6 @@ impl HuntForSanta {
         }
     }
 
-    /// All three are for a party of seven, or of three races, by its leader.
     fn bless_party(ctx: &mut QuestCtx) -> &'static str {
         if !ctx.is_in_party() {
             return "34008-3.htm";
@@ -1001,7 +938,6 @@ impl QuestScript for HuntForSanta {
         const SANTAS_MARK: i32 = 40313;
         ctx.give_items(SANTAS_MARK, 1);
     }
-    /// The blessings still on go on counting.
     fn on_login(&self, ctx: &mut QuestCtx) {
         for (skill, timer) in BLESSINGS {
             let left = ctx
@@ -1017,7 +953,6 @@ impl QuestScript for HuntForSanta {
     }
 }
 
-/// Lovers' Jubilee.
 pub struct LoversJubilee;
 
 impl QuestScript for LoversJubilee {
@@ -1068,7 +1003,6 @@ impl QuestScript for LoversJubilee {
         let page = match button {
             1 if tested => "4305-010.htm",
             1 => "4305-002.htm",
-            // A bud, or ten: red, blue and white.
             2..=7 => {
                 let count = if button < 5 { 1 } else { 10 };
                 if !pay(ctx, count * 500) {
@@ -1105,7 +1039,6 @@ impl QuestScript for LoversJubilee {
     }
 }
 
-/// Rudolph's Blessing.
 pub struct RudolphsBlessing;
 
 const RUDOLPH_EAT: &str = "rudolph_eat";
@@ -1143,7 +1076,6 @@ impl QuestScript for RudolphsBlessing {
         const BRACELET_RUDOLPH: i32 = 21709;
         const ICE_CANDY_PIECE: i32 = 21915;
         const TREASURE_BOX: i32 = 21873;
-        /// "2019 adena", in its pages.
         const PRICE: i64 = 2019;
         let page = match event {
             "rudolph" if ctx.quest_items_count(BRACELET_RUDOLPH) > 0 => "13285-05.htm",
@@ -1179,7 +1111,6 @@ impl QuestScript for RudolphsBlessing {
             ctx.cancel_quest_timer_on(RUDOLPH_EAT, 0);
         }
     }
-    /// Two Fresh Herbs each time, for his thanks.
     fn on_timer(&self, ctx: &mut QuestCtx, _name: &str) {
         const FRESH_HERB: i32 = 21872;
         const CUTE_TRICK: (i32, i32) = (23181, 1);
@@ -1193,11 +1124,9 @@ impl QuestScript for RudolphsBlessing {
     }
 }
 
-/// `EventShrines`: the light of a town's shrine, lit while an event that has
-/// them runs.
 pub struct EventShrines;
 
-/// The town's zone and what lights its shrine; two more puts it out.
+/// The town's zone and what lights its shrine; that value plus 2 puts it out.
 const SHRINES: [(i32, i32); 14] = [
     (11030, 23_206_292),
     (11031, 24_186_292),
@@ -1257,8 +1186,6 @@ impl QuestScript for EventShrines {
     }
 }
 
-/// `CharacterBirthday`: a gatekeeper calls Alegria, who changes the Explorer
-/// Hat for a Birthday Hat. (The gift by mail is `upkeep::birthday`.)
 pub struct CharacterBirthday;
 
 const ALEGRIA: i32 = 32600;
@@ -1298,8 +1225,6 @@ impl QuestScript for CharacterBirthday {
         }
         let (x, y, z, _) = ctx.npc_location(ctx.player)?;
         let alegria = ctx.add_spawn(ALEGRIA, (x + 10, y + 10, z + 20, 0), false, 0, 0)?;
-        // `addSpawn(…, isSummonSpawn = true)`: she appears as one summoned
-        // (round 20).
         if let Some(n) = ctx
             .world
             .objects

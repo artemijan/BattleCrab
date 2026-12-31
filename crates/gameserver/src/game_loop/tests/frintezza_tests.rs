@@ -1,5 +1,3 @@
-//! Frintezza (Last Imperial Tomb) slice 1: entry + the room-crawl status machine.
-
 use super::*;
 use commons::number::ToNumber;
 use std::collections::HashMap;
@@ -14,34 +12,26 @@ use data::model::door::Door;
 
 const HALL_ALARM: i32 = 18328;
 const TRASH: i32 = 18329;
-/// One of the `FIRST_ROOM_DOORS` the crawl opens when the alarm falls.
 const FIRST_ROOM_DOOR: i32 = 17_130_051;
-/// The first door of each group: the first room's, its route's, the second
-/// room's and its route's.
 const DOORS: [i32; 4] = [FIRST_ROOM_DOOR, 17_130_042, 17_130_061, 17_130_045];
 
-/// A minimal template 136 (the real one has ~50 mobs per room) with `room_size`
-/// mobs per room — 1 makes the crawl advance on a single kill per room.
 pub(super) fn seed_frintezza(world: &mut World) {
     seed_frintezza_rooms(world, 1);
 }
 
 fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
-    // Crawl mobs + the intro ensemble (Frintezza, Scarlet, demons, portraits,
-    // cube) so their spawns resolve.
     for id in [
         HALL_ALARM, TRASH, 29045, 29046, 29047, 29048, 29049, 29050, 29051, 29061,
-        // 29052/29053 are the invisible camera dummies the cinematic anchors on.
+        // 29052 and 29053 are the invisible camera dummies the cinematic
+        // anchors on.
         29052, 29053,
     ] {
         if world.data.npc_data.get(id).is_none() {
             let mut t = data::npc_data::default_template(id);
-            t.base_hp_max = 100_000.0; // so HP-fraction morph thresholds are meaningful
+            t.base_hp_max = 100_000.0;
             world.data.npc_data.insert_for_test(t);
         }
     }
-    // Door templates so the instance's copies resolve (closed by default; the
-    // crawl opens them).
     for id in DOORS {
         if world.data.door_data.get(id).is_some() {
             continue;
@@ -107,7 +97,6 @@ fn seed_frintezza_rooms(world: &mut World, room_size: usize) {
         });
 }
 
-/// Player 100 inside a tomb of one-mob rooms.
 fn entered(world: &mut World) -> (i32, UnboundedReceiver<bytes::Bytes>) {
     seed_frintezza(world);
     let rx = ingame_player(world, 1, 100, 1000, 1000, 0);
@@ -138,14 +127,12 @@ fn entry_builds_the_instance_and_spawns_the_alarm() {
 #[test]
 fn a_room_advances_only_once_every_mob_is_dead() {
     let (mut world, _tx, _db, _l) = test_world();
-    seed_frintezza_rooms(&mut world, 3); // three mobs per room
+    seed_frintezza_rooms(&mut world, 3);
     let _rx = ingame_player(&mut world, 1, 100, 1000, 1000, 0);
     frintezza::try_enter(&mut world, 100);
     let iid = instance_of(&world, 100);
 
-    // The alarm falls → status 1, room1 populated.
     frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM);
-    // room1, room2_part1 and room2_part2; 4 is ready for Frintezza.
     for room in 1..=3 {
         for left in (0..3).rev() {
             assert_eq!(world.instances.status(iid), room, "{} mobs left", left + 1);
@@ -155,23 +142,20 @@ fn a_room_advances_only_once_every_mob_is_dead() {
     }
 }
 
-/// Find a spawned room guard (a `TRASH` mob) inside the instance.
 fn a_room_guard(world: &World, iid: i32) -> i32 {
     *alive(world, iid, TRASH)
         .first()
         .expect("a room guard was spawned")
 }
 
-/// Player 100 in the first room (status 1) and one of its guards.
 fn room_with_a_guard() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = test_world();
     let (iid, rx) = entered(&mut world);
-    frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM); // spawn room1 + nudge
+    frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM);
     let mob = a_room_guard(&world, iid);
     (world, rx, mob)
 }
 
-/// The demons there are after a spawn pass that finds `before` of them.
 fn demons_after_a_pass(world: &mut World, iid: i32, before: i64) -> i64 {
     world.instances.set_var(iid, "demonCount", before);
     frintezza::fight::handle_demon_spawn(world, iid);
@@ -181,7 +165,6 @@ fn demons_after_a_pass(world: &mut World, iid: i32, before: i64) -> i64 {
 #[test]
 fn a_spawned_room_immediately_aggros_the_intruder() {
     let (world, _rx, mob) = room_with_a_guard();
-    // Round 6: Java `attackPlayer` — 500 hate on a random living member.
     assert_eq!(
         hate_on(&world, mob, 100),
         500.0,
@@ -193,8 +176,7 @@ fn a_spawned_room_immediately_aggros_the_intruder() {
 fn crawl_trash_can_drop_a_dewdrop_of_destruction() {
     let (mut world, _rx, mob) = room_with_a_guard();
 
-    // Force the 5% drop roll to hit; the trash kill then drops item 8556.
-    world.force_roll(3); // < 5
+    world.force_roll(3);
     frintezza::on_monster_killed(&mut world, 100, mob, TRASH);
 
     assert!(
@@ -208,12 +190,10 @@ fn killing_the_alarm_opens_the_first_room_doors() {
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, _rx) = entered(&mut world);
 
-    // The instance's door copy starts closed.
     let door = *world.instances.get(iid).unwrap().doors.first().unwrap();
     assert!(!world.comp::<InstanceDoorOpen>(door).0);
     assert_eq!(world.comp::<Door>(door).door_id, FIRST_ROOM_DOOR);
 
-    // The alarm's death opens FIRST_ROOM_DOORS.
     frintezza::on_monster_killed(&mut world, 100, 0, HALL_ALARM);
     assert!(
         world.comp::<InstanceDoorOpen>(door).0,
@@ -226,8 +206,6 @@ fn the_intro_freezes_players_then_spawns_the_ensemble_and_hands_control_back() {
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, _rx) = entered(&mut world);
 
-    // The steps mirror Java's `FRINTEZZA_INTRO_START`/`_1`..`_20` one for one.
-    // `_2` is the beat that freezes the party and raises Frintezza.
     for step in 0..=2 {
         frintezza::intro::handle_intro_step(&mut world, iid, step);
     }
@@ -245,7 +223,6 @@ fn the_intro_freezes_players_then_spawns_the_ensemble_and_hands_control_back() {
         "Frintezza is on the field"
     );
 
-    // Run the rest: the camera work, Scarlet, the portraits, the hand-back.
     for step in 3..=20 {
         frintezza::intro::handle_intro_step(&mut world, iid, step);
     }
@@ -264,15 +241,12 @@ fn the_intro_freezes_players_then_spawns_the_ensemble_and_hands_control_back() {
         "the fight is on"
     );
     assert!(!paralyzed(&world, 100), "control returns to the players");
-    // All four portraits and demons were recorded.
     for i in 0..4 {
         assert_ne!(world.instances.get_var(iid, &format!("portrait{i}")), 0);
         assert_ne!(world.instances.get_var(iid, &format!("demon{i}")), 0);
     }
 }
 
-/// Drive the crawl + intro so Scarlet1 is on the field, returning `(iid,
-/// scarlet1_oid)`.
 fn arena_with_scarlet(world: &mut World) -> (i32, i32, UnboundedReceiver<bytes::Bytes>) {
     let (iid, rx) = entered(world);
     for step in 0..=20 {
@@ -282,15 +256,14 @@ fn arena_with_scarlet(world: &mut World) -> (i32, i32, UnboundedReceiver<bytes::
     (iid, scarlet1, rx)
 }
 
-/// Skill ids of every `MagicSkillUse` in a drained batch.
 pub(super) fn cast_ids(pkts: &[Vec<u8>]) -> Vec<i32> {
     pkts.iter()
         .filter(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
         .filter_map(|p| {
             let mut r = commons::network::PacketReader::new(&p[1..]);
-            r.read_i32()?; // cast bar
-            r.read_i32()?; // caster
-            r.read_i32()?; // target
+            r.read_i32()?;
+            r.read_i32()?;
+            r.read_i32()?;
             r.read_i32()
         })
         .collect()
@@ -302,7 +275,6 @@ fn set_hp_fraction(world: &mut World, oid: i32, frac: f64) {
     }
 }
 
-/// A bare skill for the casts these tests watch.
 fn insert_skill(world: &mut World, id: i32, level: i32, cast_range: i32) {
     world.data.skill_data.insert_for_test(Skill {
         id,
@@ -321,11 +293,6 @@ pub(crate) fn invul(world: &World, oid: i32) -> bool {
     world.comp_is::<AdminFlags>(oid, |f| f.invul)
 }
 
-/// Round 6: the morphs as Java runs them — the first a real cast of 5017 and
-/// a song; the second freezes everyone, then `SCARLET_SECOND_MORPH_CAMERA_1`
-/// .. `_9`: Frintezza's gesture and prelude, the turn to Scarlet, her death
-/// by her own hand, the final form (left hand 7903) rising where she fell,
-/// and only at `_9` the hand-back and a song.
 #[test]
 fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     use data::model::components::combat::Casting;
@@ -338,7 +305,6 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
         "FIRST_SCARLET_WEAPON"
     );
 
-    // Above 80 %: no morph.
     set_hp_fraction(&mut world, scarlet1, 0.90);
     frintezza::fight::on_scarlet_attack(&mut world, scarlet1, frintezza::SCARLET1);
     let script_value = |world: &World, oid: i32| world.comp::<model::npc::Npc>(oid).script_value;
@@ -348,7 +314,6 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
         "healthy Scarlet has not morphed"
     );
 
-    // Crossing 80 % arms the first morph: a real cast, and a song.
     set_hp_fraction(&mut world, scarlet1, 0.79);
     frintezza::fight::on_scarlet_attack(&mut world, scarlet1, frintezza::SCARLET1);
     assert_eq!(script_value(&world, scarlet1), 1);
@@ -366,7 +331,6 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     );
     world.objects.remove_component::<Casting>(&scarlet1);
 
-    // Crossing 20 %: everyone freezes, and no song yet.
     set_hp_fraction(&mut world, scarlet1, 0.19);
     frintezza::fight::on_scarlet_attack(&mut world, scarlet1, frintezza::SCARLET1);
     drain(&mut arena_rx);
@@ -428,8 +392,6 @@ fn scarlet_morphs_at_eighty_then_twenty_percent_into_its_final_form() {
     );
 }
 
-/// Round 6: one blow from above 80 % to below 20 % arms both morphs, as
-/// Java's two separate checks do.
 #[test]
 fn one_heavy_blow_arms_both_morphs() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -450,8 +412,6 @@ fn one_heavy_blow_arms_both_morphs() {
     assert!(steps.contains(&1) && steps.contains(&2), "{steps:?}");
 }
 
-/// Round 6: the second morph cancels the song timer and starts it over, so
-/// the older one plays nothing; a song's name goes up as its `NpcString`.
 #[test]
 fn the_second_morph_restarts_the_song_clock() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -472,7 +432,7 @@ fn the_second_morph_restarts_the_song_clock() {
         "the old timer is stale"
     );
     world.tick = u64::try_from(first_due + 100).unwrap();
-    world.force_rolls([1]); // the second song: Rondo of Solitude
+    world.force_rolls([1]);
     frintezza::fight::handle_song(&mut world, iid);
     let pkts = drain(&mut arena_rx);
     assert!(cast_ids(&pkts).contains(&5007), "the new one plays");
@@ -484,7 +444,6 @@ fn the_second_morph_restarts_the_song_clock() {
     );
 }
 
-/// Round 6: Scarlet wakes at `INTRO_20` casting 5004.
 #[test]
 fn scarlet_wakes_casting_her_intro_skill() {
     use data::model::components::combat::Casting;
@@ -501,9 +460,6 @@ fn scarlet_wakes_casting_her_intro_skill() {
     );
 }
 
-/// Round 6: Java's `getSkillAI` — a target in the skill's reach is kept from
-/// one beat to the next while she goes after it, and once within the
-/// skill's cast range she stops, casts, and lets the target go.
 #[test]
 fn scarlet_keeps_her_target_and_follows_it_into_range() {
     use crate::game_loop::space::position::set_position;
@@ -520,7 +476,8 @@ fn scarlet_keeps_her_target_and_follows_it_into_range() {
     set_position(&mut world, 100, (at.x + 140, at.y, at.z));
     frintezza::fight::on_scarlet_attack(&mut world, scarlet1, frintezza::SCARLET1);
 
-    // 0 < 30: pick; 50/50/50: the plain attack (5014 lv 2); the one candidate.
+    // Rolls: 0 < 30 picks a target, 50/50/50 gives the plain attack (5014 lv
+    // 2), then the one candidate.
     world.force_rolls([0, 50, 50, 50, 0]);
     frintezza::scarlet_ai::handle_scarlet_skill(&mut world, iid);
     assert_eq!(
@@ -533,7 +490,6 @@ fn scarlet_keeps_her_target_and_follows_it_into_range() {
         "out of cast range"
     );
 
-    // 99: no new pick; the target is kept.
     world.force_rolls([99]);
     frintezza::scarlet_ai::handle_scarlet_skill(&mut world, iid);
     assert_eq!(world.instances.get_var(iid, "scarletTarget"), 100, "kept");
@@ -557,7 +513,6 @@ fn each_standing_portrait_emits_a_demon_capped_at_the_maximum() {
     let (mut world, _tx, _db, _l) = test_world();
     let (iid, _scarlet1, _arena_rx) = arena_with_scarlet(&mut world);
 
-    // Four intro demons seeded the count; a spawn pass adds one per portrait.
     assert_eq!(world.instances.get_var(iid, "demonCount"), 4);
     frintezza::fight::handle_demon_spawn(&mut world, iid);
     assert_eq!(
@@ -566,7 +521,6 @@ fn each_standing_portrait_emits_a_demon_capped_at_the_maximum() {
         "each of the four portraits emitted a demon"
     );
 
-    // At the cap, no more spawn.
     let demons = demons_after_a_pass(&mut world, iid, 24);
     assert_eq!(demons, 24, "capped at MAX_DEMONS");
 }
@@ -584,7 +538,6 @@ fn a_downed_portrait_stops_feeding_demons() {
         "its slot is cleared"
     );
 
-    // Only the three survivors emit demons now.
     let demons = demons_after_a_pass(&mut world, iid, 0);
     assert_eq!(demons, 3, "three portraits left → three demons");
 }
@@ -595,8 +548,6 @@ fn the_dewdrop_of_destruction_makes_a_portrait_suicide() {
     let (iid, _scarlet1, _arena_rx) = arena_with_scarlet(&mut world);
     let portrait0 = world.instances.get_var(iid, "portrait0").to_i32();
 
-    // A normal skill seen does nothing; the Dewdrop (2276) seen kills it
-    // (Java `onSkillSee`, whatever the cast's target).
     let id = npc_id_of(&world, portrait0).unwrap();
     crate::game_loop::quests::notify_skill_see(&mut world, 100, portrait0, id, 1234, 1, &[], false);
     assert!(!world.vitals(portrait0).dead);
@@ -626,11 +577,9 @@ fn scarlet_wakes_its_skill_ai_when_struck_and_stops_it_when_slain() {
         "dormant at first"
     );
 
-    // The first blow arms the skill AI (Java's ATTACK/RANDOM_TARGET timers).
     frintezza::fight::on_scarlet_attack(&mut world, scarlet1, frintezza::SCARLET1);
     assert_eq!(world.instances.get_var(iid, "scarletAi"), 1, "AI armed");
 
-    // Once Scarlet is dead, the tick shuts the AI down.
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&scarlet1) {
         v.dead = true;
     }
@@ -642,9 +591,6 @@ fn scarlet_wakes_its_skill_ai_when_struck_and_stops_it_when_slain() {
     );
 }
 
-/// Java's `getRndSkills`: a chain of rolls per form, each taken only when the
-/// one before it missed. The final form's two ranged skills are out of the
-/// chain for a minute after either.
 #[test]
 fn scarlets_rolls_pick_her_daemon_skill() {
     use frintezza::{SCARLET1, SCARLET2};
@@ -683,8 +629,8 @@ fn scarlets_rolls_pick_her_daemon_skill() {
         assert_eq!(pick(&mut world, SCARLET2, rolls), skill, "{rolls:?}");
     }
 
-    // Field or morph, the other waits a minute with it: the fourth roll is
-    // the yoke's meanwhile.
+    // Field and morph share a one-minute wait, so meanwhile the fourth roll is
+    // the yoke's.
     for ranged in [&[10, 10, 10, 9][..], &[10, 10, 10, 10, 9]] {
         world.tick = 10_000;
         world.instances.set_var(iid, "scarletRanged", 0);
@@ -696,13 +642,9 @@ fn scarlets_rolls_pick_her_daemon_skill() {
     }
 }
 
-/// Round 6: the finish as Java runs it — the portraits and demons die at
-/// once and the instance is set to close; then `FINISH_CAMERA_1` .. `_5`:
-/// Frintezza dies (not removed) at `_2`, and the doors open at `_5`.
 #[test]
 fn killing_the_final_form_runs_the_finish_cinematic() {
     let (mut world, _tx, _db, _l) = test_world();
-    // Java's `DefaultFinishTime`, so the instance outlives the cinematic.
     world.cfg.general.instance_finish_time_min = 5;
     let (iid, _scarlet1, mut arena_rx) = arena_with_scarlet(&mut world);
     let frintezza_oid = world.instances.get_var(iid, "frintezza").to_i32();
@@ -723,7 +665,6 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
     assert_eq!(demons(&world), 4, "the intro's demons");
     let doors = |world: &World| DOORS.map(|door| door_open(world, iid, door));
 
-    // Player 100 (inside the instance) lands the killing blow on Scarlet2.
     frintezza::fight::on_scarlet_killed(&mut world, 100);
     assert_eq!(world.instances.get_var(iid, "fightActive"), 0);
     assert_eq!(
@@ -778,11 +719,7 @@ fn killing_the_final_form_runs_the_finish_cinematic() {
     );
 }
 
-/// Every `SpecialCamera` in a drained batch, as
-/// `(target_oid, force, angle1, angle2, time, duration)` — the six fields the
-/// choreography is actually written in terms of.
 fn cameras(pkts: &[Vec<u8>]) -> Vec<(i32, i32, i32, i32, i32, i32)> {
-    // Opcode plus the eleven ints the wire carries.
     const CAMERA_LEN: usize = 1 + 11 * 4;
     pkts.iter()
         .filter(|p| p[0] == 0xD6 && p.len() >= CAMERA_LEN)
@@ -793,13 +730,8 @@ fn cameras(pkts: &[Vec<u8>]) -> Vec<(i32, i32, i32, i32, i32, i32)> {
         .collect()
 }
 
-/// **The heart of the cinematic.** Java's intro fires 34 `SpecialCamera` shots
-/// off five invisible dummy actors; the port used to send two and skip the
-/// dummies entirely, so the camera sat on Frintezza throughout.
-///
-/// The assertion that matters is the **duration**, the fifth number a shot is
-/// written with: a 0 there and the client would cut the shot instantly. The
-/// numbers after it keep their places too (F232): every shot is wide-screen.
+/// A shot's fifth number is its duration; 0 makes the client cut the shot at
+/// once.
 #[test]
 fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -808,7 +740,6 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     for step in 0..=2 {
         frintezza::intro::handle_intro_step(&mut world, iid, step);
     }
-    // The camera anchors exist. Without them the shots have nothing to hang off.
     for key in [
         "frintezzaDummy",
         "overheadDummy",
@@ -824,9 +755,6 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     }
     let overhead = world.instances.get_var(iid, "overheadDummy").to_i32();
 
-    // INTRO_2's own two shots, both anchored on the overhead dummy. The second
-    // is the order's witness: written `(…, 6500, 7000, 0, …)`, it must reach the
-    // wire as time 6500 / duration 7000, not duration 0.
     let pkts = drain(&mut rx);
     for shot in pkts.iter().filter(|p| p[0] == 0xD6) {
         let wide = i32::from_le_bytes(shot[1 + 8 * 4..5 + 8 * 4].try_into().unwrap());
@@ -842,10 +770,8 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
         "the 7 s hold — a 0 here means the order was missed: {shots:?}"
     );
 
-    // Run the rest, counting per step against Java's own tally. Written out
-    // rather than as a total so a shot moving between beats is caught too.
-    // `_8` is two because `sendPacketX` sends one of its pair to each player,
-    // twice; `_6`, `_7`, `_19` and `_20` carry no camera at all.
+    // `_8` counts two because one of its pair goes to each player twice; `_6`,
+    // `_7`, `_19` and `_20` have no camera.
     let expected: [(u8, usize); 18] = [
         (3, 1),
         (4, 1),
@@ -872,8 +798,6 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
         assert_eq!(got, want, "INTRO_{step} fires {want} camera shot(s)");
     }
 
-    // The dummies are cleaned up as their last shot lands — Java deletes each
-    // one explicitly, and a leftover invisible NPC would linger in the arena.
     for key in [
         "frintezzaDummy",
         "portraitDummy1",
@@ -889,9 +813,6 @@ fn the_intro_plays_its_full_camera_choreography_off_the_dummies() {
     }
 }
 
-/// The Hall Keeper Patrols (18332) are room 1's: their deaths count, or the
-/// room could never be cleared, and the Guide and the cube show their own
-/// pages rather than acting on the click.
 #[test]
 fn the_tomb_script_hears_the_patrols_and_leaves_the_pages_alone() {
     let world = test_world().0;
@@ -907,7 +828,6 @@ fn the_tomb_script_hears_the_patrols_and_leaves_the_pages_alone() {
     assert!(world.quests.first_talk_quests(frintezza::CUBE).is_empty());
 }
 
-/// A first entry takes every Dewdrop of Destruction carried in.
 #[test]
 fn a_first_entry_gives_up_the_dewdrops_carried_in() {
     let (mut world, _tx, _db, _l) = test_world();

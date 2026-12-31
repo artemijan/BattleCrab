@@ -1,5 +1,3 @@
-//! Things looked up by a name somebody typed.
-
 use crate::model::castle::Castle;
 use crate::model::char_data::FriendInfo;
 use crate::model::clan::{Clan, ClanMember};
@@ -21,8 +19,6 @@ macro_rules! named {
 
 named!(Castle, Clan, ClanMember, FriendInfo, NpcTemplate);
 
-/// The first of `items` called `name`, whatever the case: Java compares the
-/// names players type with `equalsIgnoreCase`.
 pub fn find_named<'a, T: Named>(
     items: impl IntoIterator<Item = &'a T>,
     name: &str,

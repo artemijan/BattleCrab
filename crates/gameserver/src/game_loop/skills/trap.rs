@@ -1,13 +1,6 @@
-//! Player traps — the Kamael traps, from Salvation's Java (Essence has none).
-//!
-//! Java: `model/actor/instance/Trap.java`, its three tasks under
-//! `model/actor/tasks/npc/trap/`, and the `SummonTrap`, `TrapDetect` and
-//! `TrapRemove` effect handlers. A trap is an ordinary NPC carrying a [`Trap`]
-//! component and a [`SummonerRef`] to its owner, so the friend/foe sweeps act
-//! as the owner (`Trap.asPlayer()` returns `_owner`).
-//!
-//! Hidden: until it goes off, only [`can_be_seen`] viewers get its `NpcInfo`
-//! and its packets (`Trap.sendInfo`/`broadcastPacket`).
+//! A trap is an NPC with a [`Trap`] component and a [`SummonerRef`], so
+//! friend/foe checks act as its owner. Until it goes off, only [`can_be_seen`]
+//! viewers get its packets.
 
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -23,10 +16,8 @@ use data::model::skill::target::{AffectObject, AffectScope};
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self, sm_ids};
 
-/// `TrapTask.TICK`.
 const TICK_MS: i32 = 1000;
 
-/// `Player.getTrap()`: the first live trap among the player's summoned NPCs.
 pub(crate) fn trap_of(world: &World, player_oid: i32) -> Option<i32> {
     world
         .objects
@@ -37,25 +28,19 @@ pub(crate) fn trap_of(world: &World, player_oid: i32) -> Option<i32> {
         .find(|oid| world.objects.has_component::<Trap>(oid))
 }
 
-/// Java `isTrap()`.
 pub(crate) fn is_trap(world: &World, oid: i32) -> bool {
     world.objects.has_component::<Trap>(&oid)
 }
 
-/// The attacker is a trap that has gone off — `Attackable.addDamageHate`'s
-/// "traps does not cause aggro" (F43: Java asks whether the attacker's
-/// *owner* has a triggered trap, so the owner's own hits made no hate either
-/// for the half-second the trap was going off).
+/// A triggered trap's damage makes no hate.
 pub(crate) fn is_triggered_trap(world: &World, oid: i32) -> bool {
     world.comp_is::<Trap>(oid, |t| t.triggered)
 }
 
-/// `SummonTrap.instant`.
 pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: i32) {
     if npc_id <= 0 {
         return;
     }
-    // `!effected.isPlayer() || effected.isAlikeDead()` — feigning death counts.
     let alive_player = world.objects.has_component::<Player>(&effected)
         && !helpers::is_alike_dead(world, effected);
     if !alive_player
@@ -89,14 +74,12 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
     ) else {
         return;
     };
-    // `fullRestore()` is the spawn's own full HP/MP; `setInvul(true)`.
     let in_arena = world
         .data
         .zone_data
         .zones_at(pos.x, pos.y, pos.z)
         .any(|z| z.kind == data::zone_data::ZoneKind::Pvp)
         && crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_none();
-    // `_hasLifeTime = lifeTime >= 0`, `_lifeTime = lifeTime != 0 ? lifeTime : 30000`.
     let life_time_ms = if despawn_ms != 0 { despawn_ms } else { 30_000 };
     world.objects.add_components(
         &oid,
@@ -112,8 +95,6 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
                 in_arena,
             },
             SummonerRef(effected),
-            // `setTarget(target)` at trigger time needs somewhere to land;
-            // a plain NPC carries none.
             data::model::components::combat::TargetRef(None),
             AdminFlags {
                 invul: true,
@@ -121,7 +102,6 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
             },
         ),
     );
-    // `Creature.getTitle()`: a trap wears its owner's name.
     let owner_name = helpers::player_name_or_empty(world, effected);
     crate::game_loop::npc::set_npc_title(world, oid, owner_name);
     crate::game_loop::npc::add_summoned_npc(world, effected, oid);
@@ -136,8 +116,7 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
     }
 }
 
-/// `Script.addTrap(trapId, x, y, z, heading, instanceId)`: a trap of nobody's,
-/// which waits for good and hides from everyone.
+/// A trap with no owner waits for good and is hidden from everyone.
 pub(crate) fn lay(
     world: &mut World,
     npc_id: i32,
@@ -175,7 +154,6 @@ pub(crate) fn lay(
     Some(oid)
 }
 
-/// `Trap.canBeSeen(creature)`.
 pub(crate) fn can_be_seen(world: &World, trap_oid: i32, viewer: i32) -> bool {
     let Some(trap) = world.objects.get_component::<Trap>(&trap_oid) else {
         return true;
@@ -190,15 +168,11 @@ pub(crate) fn can_be_seen(world: &World, trap_oid: i32, viewer: i32) -> bool {
         return true;
     }
     if world.objects.has_component::<Player>(&viewer) {
-        // `inObserverMode()`: either kind of spectator.
         if crate::game_loop::space::observation::is_observing(world, viewer)
             || crate::game_loop::olympiad::is_observing(world, viewer)
         {
             return false;
         }
-        // Olympiad: a competitor on the other side never sees it
-        // (`getOlympiadSide() != owner side`). One on the same side number —
-        // only ever in another stadium, 1v1 — falls through as Java does.
         let side = |oid| world.olympiad.match_of(oid).and_then(|m| m.side_of(oid));
         if crate::game_loop::olympiad::matches::in_match(world, owner)
             && crate::game_loop::olympiad::matches::in_match(world, viewer)
@@ -210,9 +184,6 @@ pub(crate) fn can_be_seen(world: &World, trap_oid: i32, viewer: i32) -> bool {
     trap.in_arena || crate::game_loop::party::same_party(world, owner, viewer)
 }
 
-/// Whether `npc_oid` is described to `viewer` at all: every NPC is, a trap
-/// only once triggered or to those who can see it (`Trap.sendInfo`), and one
-/// made invisible to GMs alone (`WorldObject.isVisibleFor`).
 pub(crate) fn shown_to(world: &World, npc_oid: i32, viewer: i32) -> bool {
     if world
         .objects
@@ -227,7 +198,6 @@ pub(crate) fn shown_to(world: &World, npc_oid: i32, viewer: i32) -> bool {
         .is_none_or(|t| t.triggered || can_be_seen(world, npc_oid, viewer))
 }
 
-/// `Trap.broadcastPacket`: the players around who are shown the trap.
 pub(crate) fn send_to_viewers(world: &World, trap_oid: i32, packet: &bytes::Bytes) {
     let Some(region) = world.objects.get_component::<RegionCell>(&trap_oid) else {
         return;
@@ -248,7 +218,6 @@ pub(crate) fn send_to_viewers(world: &World, trap_oid: i32, packet: &bytes::Byte
     }
 }
 
-/// `TrapTask.run`, once a second until the trap goes off.
 pub(crate) fn handle_tick(world: &mut World, trap_oid: i32) {
     let Some(trap) = world.objects.get_component::<Trap>(&trap_oid).cloned() else {
         return;
@@ -280,21 +249,9 @@ pub(crate) fn handle_tick(world: &mut World, trap_oid: i32) {
     );
 }
 
-/// `!skill.getTargetsAffected(trap, trap).isEmpty()` — and whom to aim at.
-///
-/// The area traps (Poison, Slow, Flash, Frost, Gravity) are `SELF` +
-/// `POINT_BLANK` + `NOT_FRIEND`: they go off at themselves once a non-friend
-/// is inside the affect range.
-///
-/// F41: the single-target traps (Fire, Binding, Oblivion, Explosion:
-/// `ENEMY` + `SINGLE`) ask Java's `Single` scope about the trap itself, which
-/// always answers with the trap, so they went off a second after being laid
-/// and their `ENEMY` cast at themselves failed. Here they wait for the nearest
-/// non-friend within the template's aggro range and are cast at it.
-///
-/// F235: a trap of nobody's goes off for players and their summons alone. In
-/// Java a monster sets it off too, and the fortresses' traps lie among theirs;
-/// and one without a skill, which calls monsters instead, never went off.
+/// Area traps go off at themselves once a non-friend is in range; single-target
+/// traps wait for the nearest non-friend in aggro range and cast at it. An
+/// ownerless trap goes off only for players and their summons.
 fn trigger_target(world: &mut World, trap_oid: i32) -> Option<i32> {
     if world
         .objects
@@ -331,8 +288,8 @@ fn trigger_target(world: &mut World, trap_oid: i32) -> Option<i32> {
         .map(|(_, oid)| oid)
 }
 
-/// The nearest living player or summon within reach of a trap of nobody's: its
-/// skill's affect range, or its template's aggro range without one.
+/// Reach is the skill's affect range, or the template's aggro range without
+/// one.
 fn intruder(world: &World, trap_oid: i32) -> Option<i32> {
     let trap = world.objects.get_component::<Trap>(&trap_oid)?;
     let skill = trap
@@ -370,7 +327,6 @@ fn intruder(world: &World, trap_oid: i32) -> Option<i32> {
     })
 }
 
-/// `Trap.triggerTrap(target)`: shown to everyone, aimed, cast in 500 ms.
 pub(crate) fn trigger(world: &mut World, trap_oid: i32, target: i32) {
     let Some(t) = world.objects.get_component_mut::<Trap>(&trap_oid) else {
         return;
@@ -387,8 +343,6 @@ pub(crate) fn trigger(world: &mut World, trap_oid: i32, target: i32) {
     );
 }
 
-/// `TrapTriggerTask.run`: cast the trap skill at the target, and go once the
-/// cast is over (`hitTime + 300`).
 pub(crate) fn handle_trigger(world: &mut World, trap_oid: i32) {
     let skill = world
         .objects
@@ -407,7 +361,6 @@ pub(crate) fn handle_trigger(world: &mut World, trap_oid: i32) {
     );
 }
 
-/// `Trap.unSummon`: the owner lets go and the trap leaves the world.
 pub(crate) fn unsummon(world: &mut World, trap_oid: i32) {
     let Some(trap) = world.objects.get_component_mut::<Trap>(&trap_oid) else {
         return;
@@ -421,13 +374,11 @@ pub(crate) fn unsummon(world: &mut World, trap_oid: i32) {
     }
 }
 
-/// `Trap.setDetected(detector)`.
 fn set_detected(world: &mut World, trap_oid: i32, detector: i32) {
     let Some(trap) = world.objects.get_component::<Trap>(&trap_oid) else {
         return;
     };
     if !trap.in_arena {
-        // Only a flagged or PK owner's trap can be found.
         let innocent = trap.owner.is_some_and(|o| {
             let flag = world
                 .objects
@@ -457,7 +408,6 @@ fn set_detected(world: &mut World, trap_oid: i32, detector: i32) {
     }
 }
 
-/// `TrapDetect.instant`: a live trap of level `power` or below is found.
 pub(crate) fn detect(world: &mut World, effector: i32, effected: i32, power: i32) {
     if !is_trap(world, effected) || helpers::is_dead(world, effected) {
         return;
@@ -467,8 +417,6 @@ pub(crate) fn detect(world: &mut World, effector: i32, effected: i32, power: i32
     }
 }
 
-/// `TrapRemove.instant`: a seen live trap of level `power` or below is
-/// disarmed.
 pub(crate) fn remove(world: &mut World, effector: i32, effected: i32, power: i32) {
     if !is_trap(world, effected) || helpers::is_dead(world, effected) {
         return;

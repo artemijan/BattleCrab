@@ -1,33 +1,3 @@
-//! Minigame — port of `ai/others/Minigame`: Sumiel's furnace game in the
-//! Monastery of Silence. Sumiel lights nine furnaces in a pattern, the player
-//! repeats it with Torch Light, and three misses end the try; getting all
-//! nine wins an Abbey Treasure Chest.
-//!
-//! Java's `MinigameRoom` lives on Sumiel as NPC variables: `started`,
-//! `attempt`, `pot`, `participant`, `armed` and `order0`–`order8`. The
-//! furnaces are the nine nearest within 1000 (`initRoom`), looked up when
-//! needed so their spawn order against Sumiel does not matter.
-//!
-//! - F148: Java adds a skill-finish listener each time the pattern ends and
-//!   removes `ON_CREATURE_SKILL_USE` listeners, a different event, so none is
-//!   ever removed. After a retry each Torch Light counts once per listener,
-//!   moving two pots or spending two attempts; hits in the 4 s after a win or
-//!   the last miss still count; and a later Torch Light from the same player,
-//!   with the room cleared, throws on its null room. The port checks each
-//!   cast once, only while `armed` (between the pattern's end and the try's
-//!   end).
-//! - F149: the order rolls `getRandom(8)`, so the ninth furnace never shows
-//!   in a pattern. The port rolls all nine.
-//! - F150: `onEvent` returns the event name, and `showResult` sends a bare
-//!   string as a chat line, so `teleport1`/`teleport2` tell the player
-//!   "teleport1". The port sends nothing.
-//! - F151: `restart` leaves `currentPot` where the last miss left it, so a
-//!   retry's pattern shows only from that pot on. The port starts at the
-//!   first.
-//! - F152: a lit furnace calls `doCast(Mirage)` with no target, and the
-//!   `ENEMY` handler gives nothing for a null target, so Mirage never lands.
-//!   The port puts it on the player who lit the furnace.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 
@@ -55,8 +25,6 @@ const FAILED: i32 = 60007;
 
 pub struct Minigame;
 
-/// The room's furnaces: up to nine, within 1000 of Sumiel (2D), in spawn
-/// order.
 fn burners(ctx: &QuestCtx, manager: i32) -> Vec<i32> {
     use data::model::components::space::Position;
     let Some(&Position { x, y, .. }) = ctx.world.objects.get_component::<Position>(&manager) else {
@@ -91,14 +59,12 @@ fn attempt(ctx: &QuestCtx, manager: i32) -> i32 {
     var(ctx, manager, "attempt").max(1)
 }
 
-/// `burnThemAll`: every furnace lit.
 fn burn_them_all(ctx: &mut QuestCtx, manager: i32) {
     for burner in burners(ctx, manager) {
         ctx.npc_set_display_effect(burner, 1);
     }
 }
 
-/// The Sumiel whose game `player` is playing.
 fn room_of(ctx: &QuestCtx, player: i32) -> Option<i32> {
     ctx.world
         .npcs_with_id(SUMIEL)
@@ -171,7 +137,6 @@ impl QuestScript for Minigame {
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         match ctx.npc_id {
-            // `initRoom`: the furnaces take Torch Light.
             SUMIEL => {
                 for burner in burners(ctx, npc) {
                     ctx.npc_set_auto_attackable(burner);
@@ -200,7 +165,6 @@ impl QuestScript for Minigame {
                 ctx.take_items(UNLIT_TORCHLIGHT, 1);
                 ctx.give_items(TORCHLIGHT, 1);
                 ctx.npc_say_of(manager, START_FURNACE);
-                // Furnaces spawned after Sumiel join here.
                 for burner in burners(ctx, manager) {
                     ctx.npc_set_auto_attackable(burner);
                 }
@@ -208,9 +172,9 @@ impl QuestScript for Minigame {
                 set(ctx, manager, "participant", player);
                 set(ctx, manager, "started", 1);
                 set(ctx, manager, "armed", 0);
-                set(ctx, manager, "pot", 0); // F151
+                set(ctx, manager, "pot", 0);
                 for i in 0..POTS {
-                    let pot = ctx.roll(POTS.to_i32()); // F149
+                    let pot = ctx.roll(POTS.to_i32());
                     set(ctx, manager, &format!("order{i}"), pot);
                 }
                 cancel_clock(ctx, manager);
@@ -299,8 +263,6 @@ impl QuestScript for Minigame {
         }
     }
 
-    /// Java's `onSkillUse` listener: Torch Light on one of the room's
-    /// furnaces.
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, targets: &[i32]) {
         let burner = ctx.npc;
         if skill_id != SKILL_TORCH_LIGHT || targets.first() != Some(&burner) {
@@ -317,7 +279,8 @@ impl QuestScript for Minigame {
         let Some(pos) = room.iter().position(|&b| b == burner) else {
             return;
         };
-        // F152: Mirage on the player who lit it.
+        // Mirage needs a target or it never lands: cast it on the player who
+        // lit the furnace.
         ctx.cast_visual_at(burner, player, TRIGGER_MIRAGE, 1, 0, 0);
         ctx.apply_skill_effects(TRIGGER_MIRAGE, 1, burner, player);
         let pot = var(ctx, manager, "pot");

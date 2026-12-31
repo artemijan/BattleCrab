@@ -1,13 +1,6 @@
-//! What a summon's actions do to its owner's `PvP` state: flagging, karma,
-//! duels, and the clan-war credit a summon kill earns.
-
 use super::*;
 use std::cell::RefCell;
 
-/// Java `Creature.doAttack` flags `getActingPlayer()`, and `Summon`'s is its
-/// **owner**, so setting your pet on another player flags *you*; else a player
-/// could attack through their summon and never go purple. The owner enters
-/// combat stance too: theirs is what blocks their own sit and logout.
 #[test]
 fn a_real_summon_swing_flags_the_owner_and_draws_them_into_combat() {
     use model::components::combat::{AttackState, PvpState};
@@ -28,16 +21,11 @@ fn a_real_summon_swing_flags_the_owner_and_draws_them_into_combat() {
         "the owner is in combat stance"
     );
 
-    // A summon's stance is its owner's on every other road too, a cast's say.
     world.comp_mut::<AttackState>(OWNER).stance_until_tick = 0;
     combat::refresh_attack_stance(&mut world, servitor);
     assert!(world.comp::<AttackState>(OWNER).stance_until_tick > world.tick);
 }
 
-/// The counterpart guard: a **plain monster** hitting a player must still flag
-/// nobody. Moving the flag/stance block out of the player-only branch is only
-/// safe because `acting_player` resolves a mob to itself, and a mob is not a
-/// player.
 #[test]
 fn a_monster_attacking_a_player_flags_nobody() {
     let (mut world, _db, _l) = servitor_world();
@@ -63,35 +51,24 @@ fn a_monster_attacking_a_player_flags_nobody() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Summon kill credit (slice 22)
-// ---------------------------------------------------------------------------
-
-/// Java resolves every damage dealer to `getActingPlayer()` when handing out
-/// rewards, so a **summon's killing blow credits its owner**. Without that a
-/// player whose pet lands the last hit gets no exp — the core summoner loop.
 #[test]
 fn a_summon_killing_blow_credits_its_owner() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 1, 1200, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, PANTHER + 1, "Monster", 20, 60, 0, 0);
-    // `default_template` awards nothing, so without this the assertion would
-    // be vacuous — it would read 0 exp whether or not the credit worked.
+    // `default_template` awards nothing, so set a reward or the assertion is
+    // vacuous.
     {
         let mut t = world.data.npc_data.get(PANTHER + 1).unwrap().clone();
         t.exp = 1000.0;
-        // Within the level window of the level 5 owner: eleven levels
-        // apart pays nothing.
+        // Within the level window of the level 5 owner: eleven levels apart
+        // pays nothing.
         t.level = 5;
         t.sp = 100.0;
         world.data.npc_data.insert_for_test(t);
     }
 
-    // Rewards are shares of the aggro list's recorded damage. Seeded directly
-    // rather than by swinging, because a real swing lands on a *scheduled*
-    // tick — this test is about who the damage is credited to, not about
-    // attack timing.
     world
         .comp_mut::<AggroList>(FOE)
         .0
@@ -108,10 +85,6 @@ fn a_summon_killing_blow_credits_its_owner() {
     );
 }
 
-/// A player who fights *alongside* their summon appears twice in the aggro
-/// list once both resolve to them. Their shares must merge, not double-count —
-/// otherwise fighting with a pet would inflate the owner's slice of a
-/// contested kill against everyone else.
 #[test]
 fn an_owner_and_their_summon_share_one_slice() {
     let rival = OWNER + 9;
@@ -120,13 +93,12 @@ fn an_owner_and_their_summon_share_one_slice() {
     {
         let mut t = world.data.npc_data.get(PANTHER + 1).unwrap().clone();
         t.exp = 1000.0;
-        // Within the level window of the level 5 owner: eleven levels
-        // apart pays nothing.
+        // Within the level window of the level 5 owner: eleven levels apart
+        // pays nothing.
         t.level = 5;
         world.data.npc_data.insert_for_test(t);
     }
 
-    // Owner 100 + their summon 100 = 200; the rival also does 200.
     {
         let aggro = &mut world.comp_mut::<AggroList>(FOE).0;
         aggro.entry(OWNER).or_default().damage = 100.0;
@@ -151,13 +123,6 @@ fn an_owner_and_their_summon_share_one_slice() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// getActingPlayer audit, part 2 (slice 23)
-// ---------------------------------------------------------------------------
-
-/// Java's PK/karma block reads `killer.getActingPlayer()`, so killing a player
-/// **with your pet** carries the same consequences as killing them yourself.
-/// Without it, a pet kill is a free kill: no PK counter, no karma.
 #[test]
 fn a_summon_killing_a_player_gives_its_owner_the_karma() {
     let victim = OWNER + 7;
@@ -167,26 +132,21 @@ fn a_summon_killing_a_player_gives_its_owner_the_karma() {
 
     let owner = world.player(OWNER);
     assert_eq!(owner.pk_kills, 1, "the owner took the PK");
-    // `Formulas.calculateKarmaGain(0)`: (0 × 0.5 + 1) × 60 × 12.
+    // Karma for a first kill: (0 × 0.5 + 1) × 60 × 12.
     assert_eq!(owner.reputation, -720, "and the karma of a first one");
 }
 
-/// **A duel never kills** (G20's invariant). Round 9: `PlayerStatus.reduceHp`
-/// stops any lethal blow on a duellist at 1 HP, a summon's included, and
-/// reports the defeat — the summon side wins on the next condition check.
 #[test]
 fn a_summons_blow_cannot_kill_a_duel_opponent() {
     let foe_player = OWNER + 7;
     let (mut world, servitor) = servitor_and_player(foe_player, 60);
 
-    // Put the two players in a duel with each other.
     world
         .objects
         .add_components(&OWNER, model::components::social::DuelRef(1));
     world
         .objects
         .add_components(&foe_player, model::components::social::DuelRef(1));
-    // The snapshot the end-of-duel restore puts back: both at full.
     let snap = |world: &World, oid: i32| {
         let v = world.vitals(oid);
         (f64::from(v.max_hp), f64::from(v.max_mp), 0.0)
@@ -215,7 +175,6 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
     );
     world.vitals_mut(foe_player).cur_hp = 50.0;
 
-    // Far past CP and HP together, through the real damage path.
     combat::apply_physical_damage(
         &mut world,
         servitor,
@@ -230,9 +189,6 @@ fn a_summons_blow_cannot_kill_a_duel_opponent() {
     assert_eq!(world.duels[&1].defeated, vec![foe_player]);
 }
 
-/// The clan-war kill counter also follows the acting player: a kill by the
-/// enemy's pet is still a kill for the war score, and a lawful one for its
-/// owner.
 #[test]
 fn a_summon_kill_counts_for_the_clan_war() {
     use data::model::clan::{ClanWar, ClanWarState};

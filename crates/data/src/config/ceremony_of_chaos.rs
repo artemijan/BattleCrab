@@ -1,17 +1,13 @@
-//! `CeremonyOfChaos.ini`.
-
 use commons::config::{IniSection, PropertiesParser};
 use commons::number::ToNumber;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CeremonyOfChaosConfig {
-    /// `CoCCompetitionDays`, converted from Java's `Calendar` numbering
-    /// (Sunday = 1 … Saturday = 7) to 0-indexed days.
+    /// 0-indexed days with Sunday as 0; the ini counts from Sunday = 1.
     pub competition_days: Vec<i64>,
-    /// `CoCStartTime`: the hour from which matches are held, until midnight.
+    /// Matches run from this hour until midnight.
     pub start_hour: i64,
     pub min_players: usize,
-    /// `CoCMaxPlayers`, of one arena.
     pub max_players: usize,
     pub max_arenas: usize,
     /// `(item id, count)` pairs.

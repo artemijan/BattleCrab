@@ -1,5 +1,3 @@
-//! Herphah's six lessons for the Adventure Guild's amity (10560–10565).
-
 use super::penny_missions_tests::PENNY;
 use super::*;
 use crate::game_loop::quests;
@@ -17,7 +15,6 @@ fn set_guild_points(world: &mut World, points: i32) {
     game_loop::helpers::set_player_var_int(world, PLAYER, "ADVENTURE_GUILD", points);
 }
 
-/// Each button at its step, each step with a `talk_page`, and the guide's buffs.
 #[test]
 fn q10560_way_of_the_wandering_knight() {
     let (mut world, mut rx) = ti_world(98);
@@ -57,7 +54,6 @@ fn q10560_way_of_the_wandering_knight() {
     assert_eq!(item_count(&world, PLAYER, 48072), 1);
 }
 
-/// Penny's 200 points come once, not at every word and not for starting anew.
 #[test]
 fn q10561_across_the_death_line() {
     let (mut world, mut rx) = ti_world(85);
@@ -118,8 +114,6 @@ fn q10562_take_up_arms() {
     assert_eq!(item_count(&world, PLAYER, 38767), 1);
 }
 
-/// 10563–10565, by the menu's rows: the fourth, fifth and sixth level. Who
-/// lacks the lesson before is told so, not that it is over (F223).
 #[test]
 fn herphahs_last_lessons() {
     const LAST: &str = "Q10565_NothingIsImpossible";

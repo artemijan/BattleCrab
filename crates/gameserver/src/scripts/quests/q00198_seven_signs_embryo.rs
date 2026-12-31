@@ -1,15 +1,3 @@
-//! Seven Signs, Embryo (198) — port of
-//! `dist/game/data/scripts/quests/Q00198_SevenSignsEmbryo/`: after 197, Wood
-//! sends the player to Franz in the hideout
-//! ([`crate::scripts::instances::ssq_hideout_of_the_dawn`]), where Shilen's Evil Thoughts
-//! attack; Franz reads the Sculpture of Doubt it drops.
-//!
-//! F176 on the start button. F209: the fight marked Franz busy in every
-//! player's hideout at once, and for good when a hideout closed on it; he
-//! is busy while the monster in his own lives, and no second one can be
-//! called. His healing went on for ever once the monster had left.
-//! Round 9: Franz's buttons work only at Franz.
-
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
@@ -30,7 +18,6 @@ const ANCIENT_ADENA: i32 = 5575;
 const MIN_LEVEL: i32 = 79;
 const NPC_HEAL: (i32, i32) = (4065, 8);
 const MONSTER_AT: (i32, i32, i32, i32) = (-23734, -9184, -5384, 0);
-/// `Movie.SSQ_EMBRYO`.
 const SSQ_EMBRYO: i32 = 14;
 
 const NEXT_TIME_YOU_WILL_NOT_ESCAPE: i32 = 19305;
@@ -40,7 +27,6 @@ const YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM: i32 = 19806;
 const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1_800_845;
 const LOOK_HERE_DON_T_FALL_TOO_FAR_BEHIND: i32 = 1_800_846;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32593-03.html"),
     (
@@ -51,7 +37,6 @@ const START: &[StartRule] = &[
 
 pub struct Q00198SevenSignsEmbryo;
 
-/// The monster loose in the player's hideout.
 fn monster(ctx: &QuestCtx) -> Option<i32> {
     ctx.instance_alive_npcs(ctx.player_instance(), SHILENS_EVIL_THOUGHTS)
         .first()
@@ -123,9 +108,8 @@ impl QuestScript for Q00198SevenSignsEmbryo {
         if !ctx.has_qs() {
             return None;
         }
-        // Franz's buttons: `32597-11.html` has `npc` say his farewell, so
-        // sent by hand elsewhere Java had another NPC say it. Java means
-        // Franz.
+        // Franz's buttons answer only at Franz: the NPC in context says the
+        // farewell.
         if event.starts_with("32597-") && ctx.npc_id != FRANZ {
             return None;
         }
@@ -168,7 +152,7 @@ impl QuestScript for Q00198SevenSignsEmbryo {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)`, then the range check.
+        // The member is picked first and range-checked after.
         if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }

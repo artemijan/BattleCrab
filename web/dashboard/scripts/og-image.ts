@@ -1,32 +1,14 @@
-/**
- * Regenerates `assets/og-image.jpg`, the link-preview card crawlers show when
- * the site is shared.
- *
- *     bun run og-image
- *
- * The image is committed, so neither the build nor CI needs a browser — this
- * only runs when the artwork changes. It exists, so the image is reproducible and
- * reviewable as code: the alternative is a binary nobody can regenerate or
- * confidently edit.
- *
- * 1200x630 is the size Facebook, LinkedIn, and Slack all scale from, and is the
- * 1.91:1 ratio Twitter's `summary_large_image` expects. Below 600x315 several
- * of them fall back to a small square card instead.
- */
+// `bun run og-image` regenerates the committed `assets/og-image.jpg`.
+// Platforms expect 1200x630; below 600x315 several show a small square card.
 import { chromium } from "playwright";
 
-// JPEG, not PNG: the artwork is a photographic gradient, which PNG stores at
-// roughly four times the size for no visible gain at this scale. The card has
-// no transparency to preserve, and every crawler that reads og:image handles
-// JPEG. Smaller matters — this is fetched on every share and unfurl.
 const OUT = new URL("../assets/og-image.jpg", import.meta.url).pathname;
 const LOGO = new URL("../assets/logo.webp", import.meta.url).pathname;
 
 const WIDTH = 1200;
 const HEIGHT = 630;
 
-// Inlined as a data URI rather than referenced by path: the page is loaded via
-// setContent, which has no base URL for a relative src to resolve against.
+// A data URI: a page loaded with setContent has no base URL for a relative src.
 const logo = await Bun.file(LOGO).arrayBuffer();
 const logoDataUri = `data:image/webp;base64,${Buffer.from(logo).toString("base64")}`;
 
@@ -100,18 +82,14 @@ const html = `<!doctype html>
   </body>
 </html>`;
 
-// The system Chrome, matching tests/ — CI needn't download a browser build.
 const browser = await chromium.launch({ channel: "chrome" });
 const page = await browser.newPage({
   viewport: { width: WIDTH, height: HEIGHT },
-  // Crawler thumbnails are served at 1x; rendering at 2x would only quadruple
-  // the bytes every share has to download.
   deviceScaleFactor: 1,
 });
 
 await page.setContent(html, { waitUntil: "load" });
-// The logo is a data URI, so it decodes rather than downloads — but `load` can
-// still fire before the first paint composites it.
+// `load` can fire before the logo is painted.
 await page.waitForTimeout(300);
 await page.screenshot({ path: OUT, type: "jpeg", quality: 90 });
 

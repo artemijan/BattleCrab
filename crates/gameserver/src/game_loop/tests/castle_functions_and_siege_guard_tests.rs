@@ -1,6 +1,3 @@
-//! Castle and fortress rules: residential skills, castle functions, control
-//! towers, siege guards and gate upgrades.
-
 use super::*;
 use crate::game_loop::siege::treasury;
 use commons::number::ToNumber;
@@ -17,10 +14,6 @@ fn put_in_clan(world: &mut World, oid: i32, clan_id: i32, leader: bool) {
     (p.clan_id, p.clan_leader) = (clan_id, leader);
 }
 
-/// `Castle.giveResidentialSkills`: the leader gets the knight title and the
-/// protection of the castle's side, a plain member the protection only; a
-/// Dark castle gives the Darkness pair. `removeResidentialSkills` takes all
-/// four.
 #[test]
 fn castle_owners_get_the_side_titles() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -59,14 +52,10 @@ fn castle_owners_get_the_side_titles() {
     );
     assert!(!has_clan_skill(&world, PLAYER, 32117));
 
-    // A fortress gives no side titles.
     crate::game_loop::clans::give_residential_skills(&mut world, OTHER, 101, 500);
     assert!(!has_clan_skill(&world, OTHER, 32122));
 }
 
-/// `CastleFunction.dbSave` / `Castle.removeFunction`: a rented function is
-/// written to `castle_functions` and deleted with it; `loadFunctions` puts it
-/// back at boot with its renewal armed.
 #[test]
 fn castle_functions_are_saved_and_come_back_after_a_restart() {
     let (mut world, _tx, mut db, _l) = test_world();
@@ -113,9 +102,6 @@ fn castle_functions_are_saved_and_come_back_after_a_restart() {
     );
 }
 
-/// A renewal armed for a period that a costlier level replaced does nothing:
-/// the clan pays once per period (J, fixed: Java's old `FunctionTask` keeps
-/// charging).
 #[test]
 fn a_replaced_castle_function_period_is_not_charged() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -135,7 +121,8 @@ fn a_replaced_castle_function_period_is_not_charged() {
         .end_time;
     assert!(old_due > 0);
 
-    // A costlier level starts a new period; the old period's run is stale.
+    // A costlier level starts a new period, so the old period's scheduled run
+    // is stale.
     treasury::update_castle_function(&mut world, CASTLE, 2, 400, 20_000, 86_400_000);
     treasury::handle_function_renew(&mut world, CASTLE, 2, true, old_due);
     let adena = |w: &World| {
@@ -177,8 +164,6 @@ fn tower_world() -> (World, db::CmdRx, i32) {
     (world, db, tower)
 }
 
-/// `Tower.isAutoAttackable`: only a player of a registered attacker clan may
-/// attack a control tower; the defenders and the unregistered may not.
 #[test]
 fn only_a_registered_attacker_may_attack_a_control_tower() {
     let (mut world, _db, tower) = tower_world();
@@ -208,8 +193,6 @@ fn only_a_registered_attacker_may_attack_a_control_tower() {
 const GUARD_ID: i32 = 43100;
 const GUARD_OID: i32 = NPC_OID;
 
-/// `Defender.addDamage`: the other `Defender`s within 500 take 10 hate on the
-/// attacker; one 800 away does not.
 #[test]
 fn a_struck_siege_guard_brings_the_guards_around_it() {
     let (mut world, _db, _l) = combat_test_world();
@@ -248,8 +231,6 @@ fn a_struck_siege_guard_brings_the_guards_around_it() {
     assert_eq!(hate_on(&world, GUARD_OID + 2, PLAYER), 0.0, "800 away");
 }
 
-/// `hasRandomAnimation()` is false for `Defender`, `FortCommander` and
-/// `FortLogistics`.
 #[test]
 fn siege_guards_and_fortress_officers_never_idle_animate() {
     let (mut world, _db, _l) = combat_test_world();
@@ -279,7 +260,6 @@ fn siege_guards_and_fortress_officers_never_idle_animate() {
     }
 }
 
-/// `Defender.isAutoAttackable`: a monster never opens on a siege guard.
 #[test]
 fn a_monster_cannot_open_on_a_siege_guard() {
     let (mut world, _db, _l) = combat_test_world();
@@ -300,8 +280,6 @@ fn a_monster_cannot_open_on_a_siege_guard() {
     ));
 }
 
-/// `Castle.spawnDoor` revives a broken gate at `getMaxHp()`, which carries
-/// the castle's door upgrade.
 #[test]
 fn an_upgraded_gate_comes_back_upgraded() {
     use data::door_data::DoorOpenMethod;

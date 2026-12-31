@@ -1,7 +1,3 @@
-//! Port of `GameServerThread`: one task per connected game server.
-//! State machine: CONNECTED → (`BlowFishKey`) → `BF_CONNECTED` →
-//! (`GameServerAuth`) → AUTHED.
-
 use std::sync::Arc;
 
 use commons::crypt::NewCrypt;
@@ -20,11 +16,8 @@ use crate::gs_table::{GsCommand, login_server_fail};
 use crate::send::{SEND_TIMEOUT, write_frame_within};
 use crate::session::SessionKey;
 
-/// `LoginServer.PROTOCOL_REV`.
 const PROTOCOL_REV: i32 = 0x0106;
 const MAX_PAYLOAD: usize = 65533;
-/// The longest hexid a game server may register with. A generated one has 16
-/// bytes.
 const MAX_HEXID: usize = 64;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -47,7 +40,6 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
 
     let (cmd_tx, mut cmd_rx) = mpsc::channel::<GsCommand>(32);
 
-    // InitLS goes out immediately, under the static key.
     if send(
         &mut write,
         &crypt,
@@ -71,7 +63,6 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                 let Some(opcode) = r.read_u8() else { break };
 
                 match (state, opcode) {
-                    // BlowFishKey
                     (GameServerState::Connected, 0x00) => {
                         let Some(size) = r.read_i32() else { break };
                         let Ok(size) = usize::try_from(size) else { break };
@@ -86,7 +77,6 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                         crypt = session_crypt;
                         state = GameServerState::BfConnected;
                     }
-                    // GameServerAuth
                     (GameServerState::BfConnected, 0x01) => {
                         match handle_game_server_auth(&ctx, &mut r, cmd_tx.clone()).await {
                             Ok((id, name)) => {
@@ -98,13 +88,11 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                                 }
                             }
                             Err(reason) => {
-                                // forceClose(reason)
                                 let _ = send(&mut write, &crypt, packets::login_server_fail(reason)).await;
                                 break;
                             }
                         }
                     }
-                    // PlayerInGame
                     (GameServerState::Authed, 0x02) => {
                         let Some(count) = r.read_i16() else { break };
                         let Some(count) = line_count(&r, count.into(), 2) else { break };
@@ -117,20 +105,17 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                         }
                         ctx.controller.tell(Msg::PlayerInGame { server_id: server_id.unwrap_or(-1), accounts }).await;
                     }
-                    // PlayerLogout
                     (GameServerState::Authed, 0x03) => {
                         if let Some(account) = r.read_string() {
                             ctx.controller.tell(Msg::PlayerLogout { server_id: server_id.unwrap_or(-1), account }).await;
                         }
                     }
-                    // ChangeAccessLevel
                     (GameServerState::Authed, 0x04) => {
                         if let (Some(level), Some(account)) = (r.read_i32(), r.read_string()) {
                             change_access_level(&ctx, server_id.unwrap_or(-1), &account, level)
                                 .await;
                         }
                     }
-                    // PlayerAuthRequest
                     (GameServerState::Authed, 0x05) => {
                         let (Some(account), Some(play1), Some(play2), Some(login1), Some(login2)) =
                             (r.read_string(), r.read_i32(), r.read_i32(), r.read_i32(), r.read_i32())
@@ -146,7 +131,6 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                             break;
                         }
                     }
-                    // ServerStatus
                     (GameServerState::Authed, 0x06) => {
                         let Some(count) = r.read_i32() else { break };
                         let Some(count) = line_count(&r, count, 8) else { break };
@@ -158,7 +142,6 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                         }
                         ctx.controller.tell(Msg::SetServerStatus { server_id: server_id.unwrap_or(-1), attributes }).await;
                     }
-                    // PlayerTracert
                     (GameServerState::Authed, 0x07) => {
                         let (Some(account), Some(pc_ip), Some(hop1), Some(hop2), Some(hop3), Some(hop4)) = (
                             r.read_string(),
@@ -178,7 +161,6 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                         )
                         .await;
                     }
-                    // ReplyCharacters
                     (GameServerState::Authed, 0x08) => {
                         let (Some(account), Some(chars), Some(chars_to_del)) =
                             (r.read_string(), r.read_u8(), r.read_u8())
@@ -186,13 +168,12 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                             break;
                         };
                         for _ in 0..chars_to_del {
-                            let _ = r.read_i64(); // deletion timestamps — unused by Interlude ServerList
+                            let _ = r.read_i64();
                         }
                         ctx.controller
                             .tell(Msg::SetCharactersOnServer { server_id: server_id.unwrap_or(-1), account, chars: chars.into() })
                             .await;
                     }
-                    // RequestTempBan
                     (GameServerState::Authed, 0x0A) => {
                         let (Some(account), Some(ban_ip), Some(ban_time), Some(have_reason)) =
                             (r.read_string(), r.read_string(), r.read_i64(), r.read_u8())
@@ -200,11 +181,10 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                             break;
                         };
                         if have_reason != 0 {
-                            let _ = r.read_string(); // _banReason (unused in Java too)
+                            let _ = r.read_string();
                         }
                         ctx.controller.tell(Msg::TempBan { account, ip: ban_ip, ban_time }).await;
                     }
-                    // ChangePassword
                     (GameServerState::Authed, 0x0B) => {
                         let (Some(account), Some(character), Some(current), Some(new)) =
                             (r.read_string(), r.read_string(), r.read_string(), r.read_string())
@@ -213,7 +193,6 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
                         };
                         ctx.controller.change_password(account, character, current, new);
                     }
-                    // RequestSendMail (0x09) — commented out in Java as well.
                     (GameServerState::Authed, 0x09) => {}
                     _ => {
                         warn!("Unknown Opcode (0x{opcode:02X}) in state {state:?} from GameServer, closing connection.");
@@ -249,8 +228,7 @@ pub async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
     info!("GameServer connection from {ip} closed.");
 }
 
-/// `ChangeAccessLevel.java`: a negative level bans the account, zero lifts the
-/// ban.
+/// A negative level bans the account, zero lifts the ban.
 async fn change_access_level(ctx: &LoginContext, server_id: i32, account: &str, level: i32) {
     match accounts::set(&ctx.db, account, [(Column::AccessLevel, level.into())]).await {
         Ok(()) => {
@@ -267,15 +245,13 @@ async fn change_access_level(ctx: &LoginContext, server_id: i32, account: &str, 
     }
 }
 
-/// A list's length as the peer sent it, or `None` when it is negative or the
-/// bytes left cannot hold that many lines of at least `min_line` bytes. Java
-/// allocates whatever the peer asks for.
+/// `None` when the peer's count is negative or the bytes left cannot hold that
+/// many lines: it must not size an allocation unchecked.
 fn line_count(r: &PacketReader<'_>, count: i32, min_line: usize) -> Option<usize> {
     let count = usize::try_from(count).ok()?;
     (count <= r.remaining() / min_line).then_some(count)
 }
 
-/// `GameServerAuth` parse + registration via the controller.
 async fn handle_game_server_auth(
     ctx: &LoginContext,
     r: &mut PacketReader<'_>,

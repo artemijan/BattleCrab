@@ -1,27 +1,18 @@
-//! When an effect fires and stops: next-action chaining, a caster shrugging
-//! one off, and end-effect firing.
-
 use super::*;
 use data::model::skill::NextAction;
 
-/// The caster with a level-20 monster 60 away.
 fn caster_and_mob() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, out) = with_caster(cc2_world().0, CASTER);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 20, 60, 0, 0);
     (world, out, NPC_OID)
 }
 
-/// A skill whose `<nextAction>` is `next`.
 fn next_action_skill(id: i32, next: NextAction) -> Skill {
     let mut skill = cc_skill(id, SkillEffect::Root, "ROOT");
     skill.next_action = next;
     skill
 }
 
-/// `<nextAction>ATTACK`, `SkillCaster.finishSkill`'s "attack target after skill
-/// use" block: a finished cast leaves the caster attacking its target. Without
-/// it every offensive skill ends the fight. A cast with shift held does not:
-/// the ATTACK arm asks `!_shiftPressed`.
 #[test]
 fn a_next_action_attack_cast_starts_the_attack_unless_shift_is_held() {
     let (mut world, _out, mob) = caster_and_mob();
@@ -44,9 +35,6 @@ fn a_next_action_attack_cast_starts_the_attack_unless_shift_is_held() {
     }
 }
 
-/// `NextActionType.CAST`: the same skill goes out again on the same target
-/// (Elemental Spike, Hydro Attack), unless the player queued something else
-/// while casting.
 #[test]
 fn finishing_a_next_action_cast_casts_the_skill_again() {
     let (mut world, _out, mob) = caster_and_mob();
@@ -62,7 +50,6 @@ fn finishing_a_next_action_cast_casts_the_skill_again() {
     resume_action_after_cast_for_test(&mut world, CASTER, mob, 9451, 1, 0, false);
     assert_eq!(casting(&world), Some((9451, mob)), "cast again");
 
-    // A move clicked during the cast wins over the repeat.
     world.objects.add_components(
         &CASTER,
         data::model::components::combat::QueuedAction::Move { x: 500, y: 0, z: 0 },
@@ -71,10 +58,6 @@ fn finishing_a_next_action_cast_casts_the_skill_again() {
     assert_eq!(casting(&world), None, "the queued move ended the chain");
 }
 
-/// **`<abnormalResists>`** — `calcEffectSuccess`'s first resist clause: a
-/// target part-way through a cast whose skill names this abnormal type shrugs
-/// the debuff off outright, before any roll. That is what makes the long-ritual
-/// skills uninterruptible; 176 skills on this dist declare a list.
 #[test]
 fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
     let (mut world, _db, _l) = cc2_world();
@@ -82,11 +65,9 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
     let victim = CASTER + 1;
     let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
 
-    // The ritual the victim is casting: immune to STUN while it runs.
     let mut ritual = cc_skill(9451, SkillEffect::Root, "NONE");
     ritual.abnormal_resists = vec!["STUN".into()];
     world.data.skill_data.insert_for_test(ritual);
-    // The stun aimed at them.
     let mut stun = cc_skill(
         9452,
         SkillEffect::BlockActions {
@@ -100,13 +81,11 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
 
     let stunned = |world: &World| has_buff(world, victim, 9452);
 
-    // Not casting: the stun lands.
     world.clear_forced_rolls();
     world.force_rolls([0; 8]);
     effects::apply_skill_effects(&mut world, CASTER, victim, &stun);
     assert!(stunned(&world), "an idle target takes the stun");
 
-    // Mid-ritual: shrugged off before any roll.
     effects::handle_buff_expire(&mut world, victim, 9452);
     world
         .objects
@@ -120,8 +99,6 @@ fn a_caster_shrugs_off_an_abnormal_its_own_cast_resists() {
     );
 }
 
-/// A `CallSkill` in `<endEffects>` lands when the buff that carries it expires:
-/// Anchor (1170) roots its target for five seconds, then paralyzes it.
 #[test]
 fn an_end_effect_call_skill_lands_on_expiry() {
     let (mut world, _db, _l) = cc2_world();
@@ -129,7 +106,6 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     let victim = CASTER + 1;
     let _v = ingame_player(&mut world, CID + 1, victim, 40, 0, 0);
 
-    // The second stage, and a first stage whose *end* calls it.
     world
         .data
         .skill_data
@@ -152,15 +128,11 @@ fn an_end_effect_call_skill_lands_on_expiry() {
     effects::handle_buff_expire(&mut world, victim, 9460);
 
     assert!(!has(&world, 9460), "the first stage is gone");
-    // The second stage has a 100 ms `hitTime`: `CallSkill` plays it and
-    // lands it once that has run out.
     assert!(!has(&world, 9461), "not before its hit time");
     advance_ticks(&mut world, data::model::ticks::ms_to_ticks(100));
     assert!(has(&world, 9461), "and its expiry fired the second");
 }
 
-/// The `<endEffects>` are those of the level that was cast: each level of
-/// Shilen's Breath steps down to the one below it.
 #[test]
 fn an_end_effect_is_read_at_the_level_that_was_cast() {
     let (mut world, _db, _l) = cc2_world();
@@ -198,9 +170,6 @@ fn an_end_effect_is_read_at_the_level_that_was_cast() {
     }
 }
 
-/// `BuffInfo.onTick` runs the effects only while `_isInUse`: a poison parked
-/// behind a stronger one does no damage on its ticks, and bites again once
-/// it is back in use.
 #[test]
 fn a_parked_damage_over_time_does_not_tick() {
     let (mut world, _db, _l) = cc2_world();
@@ -226,7 +195,6 @@ fn a_parked_damage_over_time_does_not_tick() {
             .unwrap()
             .in_use = in_use;
     };
-    // HP and CP together, so the test does not care which one a tick drains.
     let hp =
         |world: &World| world.vitals(VICTIM).cur_hp + world.comp::<PlayerVitals>(VICTIM).cur_cp;
     let chain = effects::damage::tick_chain(&world, VICTIM, 9453);

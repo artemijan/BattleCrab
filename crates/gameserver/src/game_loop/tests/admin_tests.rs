@@ -1,6 +1,3 @@
-//! GM command tests, split to mirror the `game_loop::admin` modules they
-//! exercise; the helpers more than one area needs live here.
-
 mod castle;
 mod character;
 mod cursed_weapons;
@@ -24,29 +21,24 @@ use crate::game_loop::admin;
 use crate::game_loop::character::inventory;
 use crate::game_loop::space::position::set_position;
 
-/// What a GM (7005) alone in the world is sent for `command`.
 fn gm_told(command: &str) -> Vec<Vec<u8>> {
     let (mut world, mut gm_rx) = gm_with_pages(7005);
     gm(&mut world, 1, command);
     drain(&mut gm_rx)
 }
 
-/// `oid` enters as a GM (access 100) on client 1; nothing waits in the queue.
 fn gm_enters(world: &mut World, oid: i32) -> UnboundedReceiver<bytes::Bytes> {
     let mut gm_rx = ingame_player_access(world, 1, oid, 100);
     drain(&mut gm_rx);
     gm_rx
 }
 
-/// A GM (access 100) alone in a world on the datapack's pages; nothing waits
-/// in the queue.
 fn gm_with_pages(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (world, mut gm_rx) = player_with_pages(oid, 100);
     drain(&mut gm_rx);
     (world, gm_rx)
 }
 
-/// [`with_gm_and_other`] on the datapack's pages.
 fn gm_and_other_with_pages(
     gm: i32,
     other: i32,
@@ -60,8 +52,6 @@ fn gm_and_other_with_pages(
     (world, gm_rx, other_rx)
 }
 
-/// An [`admin_world`] with `players`, as `(object id, access level)`, on the
-/// clients from 1 up; nothing waits in any queue.
 fn admin_world_with<const N: usize>(
     players: [(i32, i32); N],
 ) -> (World, [UnboundedReceiver<bytes::Bytes>; N]) {
@@ -70,7 +60,6 @@ fn admin_world_with<const N: usize>(
     (world, queues)
 }
 
-/// The window the GM's `command` opens; fails when it opens none.
 #[track_caller]
 fn window_of(
     world: &mut World,
@@ -82,20 +71,18 @@ fn window_of(
     window.unwrap_or_else(|| panic!("//{command} opens a window"))
 }
 
-/// What the level window reads of a player.
 fn set_progress(world: &mut World, oid: i32, level: i32, exp: i64, sp: i64) {
     let p = world.player_mut(oid);
     (p.level, p.exp, p.sp) = (level, exp, sp);
 }
 
-/// The html body of the most recent `NpcHtmlMessage` in `packets`, if any.
 fn last_admin_html(packets: &[Vec<u8>]) -> Option<String> {
     let pkt = packets
         .iter()
         .rev()
         .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)?;
     let mut r = commons::network::PacketReader::new(&pkt[1..]);
-    r.read_i32()?; // object id (0 for admin pages)
+    r.read_i32()?;
     r.read_string()
 }
 

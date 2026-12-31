@@ -1,8 +1,3 @@
-//! Damage to towers and doors: `UCTower.reduceCurrentHp`
-//! in full, `Artefact.reduceCurrentHp`, `Door.reduceCurrentHp`'s wall gate and
-//! `DoorStatus`, and `Door.isAutoAttackable` for a script-attackable door.
-//! Deterministic: no roll and no wall clock is read.
-
 use super::*;
 use crate::game_loop::combat::{DamageHit, apply_door_damage, apply_physical_damage};
 use data::door_data::DoorOpenMethod;
@@ -18,7 +13,6 @@ fn world_with_me() -> (World, UnboundedReceiver<bytes::Bytes>) {
     with_caster(combat_test_world().0, ME)
 }
 
-/// A red Coliseum tower (team 2) of a registered arena, and `ME` on `team`.
 fn coliseum_tower(world: &mut World, my_team: u8) {
     add_test_npc(world, NPC, NPC_ID, "UCTower", 45, 100, 0, 0);
     world.comp_mut::<model::npc::Npc>(NPC).team = 2;
@@ -28,7 +22,6 @@ fn coliseum_tower(world: &mut World, my_team: u8) {
     world.events.underground_coliseum.arenas.push(arena);
 }
 
-/// `ME` hits the NPC: no HP cut, no damage message.
 #[track_caller]
 fn assert_my_hit_does_nothing(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
     let start = hp(world, NPC);
@@ -38,8 +31,6 @@ fn assert_my_hit_does_nothing(world: &mut World, rx: &mut UnboundedReceiver<byte
     assert_eq!(count_system_messages(&drain(rx)), 0);
 }
 
-/// `UCTower.reduceCurrentHp`: an enemy's hit comes off the HP whole — under
-/// `//invul` too — with no damage message and no hate.
 #[test]
 fn a_coliseum_tower_takes_the_raw_hit_without_a_message() {
     let (mut world, mut rx) = world_with_me();
@@ -63,7 +54,6 @@ fn a_coliseum_tower_takes_the_raw_hit_without_a_message() {
     );
 }
 
-/// `attacker.getTeam() == getTeam()`: its own team's hit does nothing.
 #[test]
 fn a_coliseum_tower_ignores_its_own_team() {
     let (mut world, mut rx) = world_with_me();
@@ -71,9 +61,6 @@ fn a_coliseum_tower_ignores_its_own_team() {
     assert_my_hit_does_nothing(&mut world, &mut rx);
 }
 
-/// `if (amountValue < getCurrentHp()) setCurrentHp(…) else doDie(attacker)`:
-/// a hit just short of the HP leaves a sliver standing (the generic path's
-/// `< 0.5` death does not apply), and a hit equal to it fells the tower.
 #[test]
 fn a_coliseum_tower_falls_only_to_a_hit_of_its_whole_hp() {
     let (mut world, _rx) = world_with_me();
@@ -92,7 +79,6 @@ fn a_coliseum_tower_falls_only_to_a_hit_of_its_whole_hp() {
     );
 }
 
-/// `Artefact.reduceCurrentHp` is empty: no HP cut, no damage message.
 #[test]
 fn an_artefact_takes_no_damage() {
     let (mut world, mut rx) = world_with_me();
@@ -104,8 +90,6 @@ fn door_hp(world: &World, door: i32) -> i32 {
     world.comp::<Door>(door).current_hp
 }
 
-/// `Door.reduceCurrentHp`: a wall's refused hit never reaches
-/// `Creature.reduceCurrentHp`, so no damage message either.
 #[test]
 fn a_wall_refuses_a_player_without_a_message() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -119,8 +103,6 @@ fn a_wall_refuses_a_player_without_a_message() {
     assert!(!has_sm(&drain(&mut rx), sm_ids::YOU_HIT_FOR_S1_DAMAGE));
 }
 
-/// `DoorStatus` is `CreatureStatus`: a door under `//invul` keeps its HP,
-/// and the attacker still gets the damage message.
 #[test]
 fn an_invul_door_keeps_its_hp() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -140,8 +122,6 @@ fn an_invul_door_keeps_its_hp() {
     );
 }
 
-/// `Door.isAutoAttackable`: `if (_isAttackableDoor) return true;`, broken or
-/// not. A swing that lands on it once it is broken drops (`isDead()`).
 #[test]
 fn a_broken_script_door_stays_attackable_but_takes_no_swing() {
     let (mut world, _tx, _db, _l) = test_world();

@@ -1,11 +1,3 @@
-//! `AdminFence` — put up a fence where the GM stands, open, close, hide or
-//! remove it, list them all and go to one.
-//!
-//! Java bugs fixed here (**F267**): the list links
-//! every page but the last, so the eleventh fence cannot be reached. After a
-//! removal it is empty when that page has gone. A fence without a name is
-//! called "null". `//gofence` goes to any object.
-
 use crate::game_loop::helpers::{instance_of, nth_arg, send_message};
 use crate::game_loop::space::fences::{self, Fence};
 use crate::game_loop::space::position::maybe_position;
@@ -93,7 +85,6 @@ pub(super) fn admin_fence(
                 }
             }
         }
-        // Java's catch: an id that does not parse (or is missing).
         "admin_removefence" | "admin_gofence" if arg(0).is_none() => {
             send_message(
                 world,

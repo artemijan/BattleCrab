@@ -1,8 +1,3 @@
-//! To Revive The Fishing Guild (937) — port of
-//! `dist/game/data/scripts/quests/Q00937_ToReviveTheFishingGuild/`: A hundred
-//! fish landed for the fishing guild, again and again, from 85. F176 on the
-//! start button.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
@@ -29,7 +24,6 @@ const BATIDAE: i32 = 31989;
 const EINDARKNER: i32 = 31697;
 const GALBA: i32 = 32007;
 const SANTIAGO: i32 = 34138;
-/// The fishing guild's members, who give out both guild dailies (937, 938).
 pub(in crate::scripts) const FISHERMEN: [i32; 19] = [
     OFULLE, LINNAEUS, PERELIN, BLEAKER, CYANO, PAMFUS, LANOSCO, HUFS, MONAKAN, BERIX, LITULON,
     WILLIE, HILGENDORF, PLATIS, KLAUS, BATIDAE, EINDARKNER, GALBA, SANTIAGO,
@@ -42,7 +36,6 @@ const FISHING: (i32, bool) = (93705, true);
 
 const FISH: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.htm")];
 
 pub struct Q00937ToReviveTheFishingGuild;

@@ -1,6 +1,3 @@
-//! Item reuse (R12f): `UseItem`'s stamp and group gates, the handlers that
-//! decide whether a stamp is taken, the kept daily box, and the restore.
-
 use super::*;
 use data::item_data::kinds::{ActionType, ItemHandler, ItemKind};
 use data::item_data::template::{CapsuledItem, ItemTemplate};
@@ -16,8 +13,6 @@ const POTION_MATE: i32 = 10167;
 const BOX: i32 = 47387;
 const MARK: i32 = 47385;
 
-/// Two group-11 potions with a 5-minute reuse, healing through an item skill
-/// as the dist's Hot Springs CP Potion does.
 fn potions(world: &mut World) {
     for (item_id, skill_id) in [(POTION, 9201), (POTION_MATE, 9202)] {
         let mut t = spent_skill_item(item_id, skill_id);
@@ -36,7 +31,6 @@ fn potions(world: &mut World) {
     }
 }
 
-/// The Balthus Knights' supply box: three marks, once a day.
 fn supply_box(world: &mut World) {
     let mut t = ItemTemplate::default();
     t.item_id = BOX;
@@ -64,9 +58,6 @@ fn supply_box(world: &mut World) {
     world.data.item_data.insert_for_test(mark);
 }
 
-/// A used potion is stamped and its group announced; a second click within
-/// the reuse is refused with the time left, and once it runs out the potion
-/// works again.
 #[test]
 fn a_potion_cannot_be_drunk_again_until_its_reuse_runs_out() {
     let (mut world, ..) = test_world();
@@ -102,7 +93,6 @@ fn a_potion_cannot_be_drunk_again_until_its_reuse_runs_out() {
     assert_eq!(item_count(&world, PLAYER, POTION), 3, "usable again");
 }
 
-/// Another item of the same shared group waits on the first one's stamp.
 #[test]
 fn a_group_mate_waits_on_the_shared_reuse() {
     let (mut world, ..) = test_world();
@@ -125,8 +115,6 @@ fn a_group_mate_waits_on_the_shared_reuse() {
     ));
 }
 
-/// The daily box is opened but kept, its reuse is what limits it, and the
-/// daily reset clears that reuse.
 #[test]
 fn the_daily_supply_box_is_kept_and_reset_daily() {
     let (mut world, ..) = test_world();
@@ -160,15 +148,12 @@ fn the_daily_supply_box_is_kept_and_reset_daily() {
     assert_eq!(item_count(&world, PLAYER, MARK), 6);
 }
 
-/// A refused handler takes no stamp: a box opened with a full bag can be
-/// tried again straight away.
 #[test]
 fn a_refused_use_takes_no_stamp() {
     let (mut world, ..) = test_world();
     supply_box(&mut world);
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     give_item(&mut world, PLAYER, 60_003, BOX, 1);
-    // Over 80% of the slots: `isInventoryUnder80` refuses.
     for i in 0..200 {
         let mut t = ItemTemplate::default();
         t.item_id = MARK + 1000 + i;
@@ -185,8 +170,6 @@ fn a_refused_use_takes_no_stamp() {
     );
 }
 
-/// `restoreItemReuse`: a stored stamp re-arms on the inventory item of its
-/// id, else on the warehouse one; one with 10 ms or less left is dropped.
 #[test]
 fn stored_stamps_re_arm_on_restore() {
     let (mut world, ..) = test_world();

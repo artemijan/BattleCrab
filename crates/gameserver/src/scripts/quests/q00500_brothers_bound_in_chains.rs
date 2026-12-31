@@ -1,9 +1,3 @@
-//! Brothers Bound In Chains (500) — port of
-//! `dist/game/data/scripts/quests/Q00500_BrothersBoundInChains/`: The Dark
-//! Judge's penance for a murderer, from 85: while a Sin Eater watches, one
-//! kill in twenty leaves a crumb of penitence, and ten of them forgive up to
-//! ten kills, daily. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ANY, NO_QUEST, TalkPage,
     When::{At, Created, DoneToday, Started},
@@ -22,7 +16,6 @@ const MIN_LEVEL: i32 = 85;
 const CRUMBS_NEEDED: i64 = 10;
 const BUFF: &str = "buff";
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, NO_QUEST),
     (ANY, Created, "30981-01.htm"),

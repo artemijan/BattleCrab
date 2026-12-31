@@ -1,6 +1,3 @@
-//! What a `TvT` and a party duel leave behind: their timers and their arena.
-//! Deterministic: every roll that matters is forced.
-
 use super::tvt_tests::fighting_arena;
 use super::*;
 use crate::game_loop::combat::duel;
@@ -8,7 +5,6 @@ use crate::game_loop::events::tvt;
 use crate::game_loop::scheduler::{ScheduledTask, Scheduler};
 use data::model::components::space::InstanceId;
 
-/// `cancel_where` drops exactly the tasks its predicate picks.
 #[test]
 fn cancel_where_drops_only_the_picked_tasks() {
     let mut s = Scheduler::new();
@@ -41,8 +37,6 @@ fn is_tvt_task(t: &ScheduledTask) -> bool {
     )
 }
 
-/// A stopped `TvT` leaves none of its phase timers behind to fire into the
-/// next event (Java cancels them with the event).
 #[test]
 fn a_stopped_tvt_leaves_no_phase_timer_behind() {
     let (mut world, _oids) = fighting_arena(4);
@@ -65,8 +59,6 @@ fn a_stopped_tvt_leaves_no_phase_timer_behind() {
     );
 }
 
-/// Two two-member parties, and a party duel challenged and accepted, at the
-/// accept.
 fn party_duel_accepted(world: &mut World) {
     let _ra = ingame_caster(world, 1, 2001, 0, 0);
     let _ra2 = ingame_caster(world, 2, 2002, 50, 0);
@@ -79,14 +71,11 @@ fn party_duel_accepted(world: &mut World) {
     accepted_challenge(world, 2003, 3, true);
 }
 
-/// `teleportPlayers`: each team lands on a spot of its half of the arena
-/// zone's spawn list; the arena closes as the duel is decided, 5 s before
-/// the teleport home.
 #[test]
 fn a_party_duel_spawns_in_each_half_and_closes_its_arena_when_decided() {
     let (mut world, ..) = test_world();
     party_duel_accepted(&mut world);
-    // Three Bridges (148); team A spot 2 of 0..3, team B spot 1 of 3..6.
+    // Rolls: Three Bridges (148), team A spot 2 of 0..3, team B spot 1 of 3..6.
     world.force_rolls([1, 2, 1]);
     advance_ticks(&mut world, 31);
     let inst = world.duels.values().next().unwrap().instance_id;
@@ -107,7 +96,6 @@ fn a_party_duel_spawns_in_each_half_and_closes_its_arena_when_decided() {
     let duel_id = *world.duels.keys().next().unwrap();
     assert!(duel::duel_lethal_guard(&mut world, 2004, 1e9));
     assert!(duel::duel_lethal_guard(&mut world, 2003, 1e9));
-    // The next condition check decides it: the arena goes at once.
     advance_ticks(&mut world, 10);
     assert!(world.duels.contains_key(&duel_id), "the end is 5 s away");
     assert!(

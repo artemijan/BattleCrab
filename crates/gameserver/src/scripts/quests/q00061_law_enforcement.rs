@@ -1,12 +1,3 @@
-//! Law Enforcement (61) — port of
-//! `dist/game/data/scripts/quests/Q00061_LawEnforcement/`: the Kamael
-//! Inspector's transfer to Judicator at 76. Liane sends the player through
-//! Pantheon to the museum, where Kekropus and Eindburgh hear the case.
-//! F176: the start button checks nothing; the port checks level, race and
-//! class. F201: Eindburgh made whatever class was active a Judicator, so a
-//! player who had switched to a subclass since starting lost that class;
-//! the port transfers only an active Inspector.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00061_LawEnforcement";

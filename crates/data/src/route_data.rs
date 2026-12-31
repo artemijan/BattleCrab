@@ -1,37 +1,20 @@
-//! `Routes.xml` — port of `WalkingManager`'s loader.
-//!
-//! 197 routes on this dist with 227 `<target>`s over 61 npc ids. A target
-//! names a spawn point as well as an npc id (`spawnX/Y/Z`), and 19 ids walk
-//! several routes — the Antharas' Lair patrols send one monster id down three
-//! paths — so a route is chosen per spawn point, as Java's `NpcRoutesHolder`
-//! does, not per npc id.
-//!
-//! `repeatStyle` is `back` (152), `cycle` (23), `none` (18) or `conveyor`
-//! (4); `random` is parsed for shape but never selected by this datapack.
-
 use crate::xml;
 use quick_xml::events::Event;
 use rustc_hash::FxHashMap;
 use tracing::info;
 
-/// Java `WalkingManager.REPEAT_*`.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
 )]
 #[strum(serialize_all = "lowercase")]
 pub enum RepeatStyle {
-    /// `back` — walk to the last node, then retrace to the first.
     #[strum(serialize = "back")]
     GoBack,
-    /// `cycle` — walk to the last node, then head straight for the first.
     #[strum(serialize = "cycle")]
     GoFirst,
-    /// `conveyor` — like `cycle`, but *teleport* back to the first node.
     #[strum(serialize = "conveyor")]
     TeleportFirst,
-    /// `random` — hop between nodes in no order.
     Random,
-    /// No `repeat` — stop at the last node.
     None,
 }
 
@@ -40,11 +23,9 @@ pub struct WalkNode {
     pub x: i32,
     pub y: i32,
     pub z: i32,
-    /// Seconds to pause on arrival before setting off again.
+    /// Seconds.
     pub delay: i32,
-    /// Walk or run this leg.
     pub run: bool,
-    /// `<point ... string="…">` — shouted on arrival. Empty for most nodes.
     pub chat: String,
 }
 
@@ -59,10 +40,8 @@ pub struct WalkRoute {
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct RouteData {
     pub routes: Vec<WalkRoute>,
-    /// Java `_routesToAttach`: npc id → spawn point → index into
-    /// [`Self::routes`] (`NpcRoutesHolder._correspondences`, keyed there by
-    /// the `"x-y-z"` string). A later target on the same point wins, as the
-    /// Java map put does.
+    /// npc id -> spawn point -> index into [`Self::routes`]: a route is chosen
+    /// per spawn point, and a later target on the same point wins.
     by_npc: FxHashMap<i32, FxHashMap<(i32, i32, i32), usize>>,
 }
 
@@ -99,7 +78,8 @@ impl RouteData {
                         && let Some(r) = cur.take()
                     {
                         if r.nodes.is_empty() {
-                            // Its targets walk nothing, rather than the next route.
+                            // A dropped route's targets must walk nothing, not
+                            // the next route.
                             for points in by_npc.values_mut() {
                                 points.retain(|_, &mut idx| idx < routes.len());
                             }
@@ -125,8 +105,6 @@ impl RouteData {
                     });
                 }
                 "target" => {
-                    // Java parses all four with `Integer.parseInt` and skips the
-                    // target on any failure.
                     let num = |k: &str| xml::attr_str_ci(&e, k).and_then(|v| v.parse::<i32>().ok());
                     if let (Some(id), Some(x), Some(y), Some(z)) =
                         (num("id"), num("spawnX"), num("spawnY"), num("spawnZ"))
@@ -161,9 +139,6 @@ impl RouteData {
         Self { routes, by_npc }
     }
 
-    /// `WalkingManager.onSpawn` → `NpcRoutesHolder.getRouteName(npc)`: the
-    /// route a spawn of `npc_id` at `spawn_loc` walks. An id that is targeted
-    /// but spawned somewhere no target names walks nothing.
     #[must_use]
     pub fn route_for_spawn(
         &self,
@@ -174,7 +149,6 @@ impl RouteData {
         Some((idx, self.routes.get(idx)?))
     }
 
-    /// `WalkingManager.isTargeted(npc)` — any route names this npc id.
     #[must_use]
     pub fn is_targeted(&self, npc_id: i32) -> bool {
         self.by_npc.contains_key(&npc_id)
@@ -185,7 +159,6 @@ impl RouteData {
         self.routes.get(idx)
     }
 
-    /// Test hook: attach `npc_id` spawned at `spawn_loc` to a route index.
     #[doc(hidden)]
     pub fn attach_for_test(&mut self, npc_id: i32, spawn_loc: (i32, i32, i32), route_idx: usize) {
         self.by_npc
@@ -210,8 +183,6 @@ fn attr_i(e: &quick_xml::events::BytesStart, key: &str) -> i32 {
 mod tests {
     use super::*;
 
-    /// One npc id walks a different route from each spawn point; a target
-    /// missing a coordinate is skipped, and attribute names match in any case.
     #[test]
     fn a_route_is_chosen_by_the_spawn_point() {
         let d = RouteData::parse_str(
@@ -267,8 +238,6 @@ mod tests {
         }
     }
 
-    /// A route without points is dropped, and so is the target that names it:
-    /// it must not fall to the route that follows.
     #[test]
     fn the_target_of_an_empty_route_walks_nothing() {
         let d = RouteData::parse_str(

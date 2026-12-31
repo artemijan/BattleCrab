@@ -1,19 +1,9 @@
-//! Fortuna (instance 179), the fortress of the forgotten heroes — port of
-//! `dist/game/data/scripts/instances/Fortuna/Fortuna.java`: a party of seven
-//! against twenty-seven waves, seven bosses among them and Ron at the end.
-//!
-//! F221: Mukshu was announced with Hornafi and never came, though For
-//! Forgotten Heroes (10304) wants them both; and a player who left and came
-//! back through the first button set a second count of the waves going, which
-//! called some of them twice.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
 
 const TEMPLATE: i32 = 179;
 const FULL: usize = 7;
 
-/// Izael in the Ancient City of Arcan, and inside.
 const ARCAN_IZAEL: i32 = 32894;
 const IZAEL: i32 = 33153;
 const RON: i32 = 25825;
@@ -22,7 +12,7 @@ const MUKSHU_SPOT: (i32, i32, i32, i32) = (41904, -175_320, -7974, 26675);
 
 const CHECK: &str = "check_fortuna_status";
 const BOSS_PAUSE: &str = "boss_pause";
-/// The waves after which there is a pause of half a minute.
+/// A half-minute pause follows these waves.
 const BOSS_WAVES: [i32; 6] = [10, 15, 18, 22, 25, 26];
 const MUKSHU_AND_HORNAFI: i32 = 25;
 const LAST_WAVE: i32 = 27;
@@ -35,24 +25,23 @@ const I_NOW_HAVE_TO_GO_AND_HANDLE_IT: i32 = 8_888_010;
 
 pub struct Fortuna;
 
-/// What is said when a wave comes.
 fn wave_line(wave: i32) -> Option<i32> {
     Some(match wave {
-        1 => 8_888_002,  // Who dare to interrupt our rest...
-        4 => 8_888_003,  // Those who came here looking for cursed ones... welcome.
-        6 => 8_888_005,  // Let's see how much you can endure...
-        10 => 8_888_027, // Weeping Yui appears.
-        11 => 8_888_004, // Bloodsucking creatures! Absorb the light ...
-        15 => 8_888_029, // Enraged Master Kinen appears.
-        16 => 8_888_013, // We need a little more...
-        18 => 8_888_031, // Magical Warrior Konyar appears.
-        19 => 8_888_016, // Bloodsucking creatures! Wake the soldiers now!
-        20 => 8_888_007, // This is only the start.
-        22 => 8_888_030, // Sir Lesyinda of the Black Shadow appears.
+        1 => 8_888_002,
+        4 => 8_888_003,
+        6 => 8_888_005,
+        10 => 8_888_027,
+        11 => 8_888_004,
+        15 => 8_888_029,
+        16 => 8_888_013,
+        18 => 8_888_031,
+        19 => 8_888_016,
+        20 => 8_888_007,
+        22 => 8_888_030,
         23 => DARKNESS_SWALLOW_EVERYTHING_AWAY,
-        25 => 8_888_028, // Mukshu the Coward and Blind Hornafi appears.
+        25 => 8_888_028,
         26 => I_NOW_HAVE_TO_GO_AND_HANDLE_IT,
-        27 => 8_888_033, // Ron appears.
+        27 => 8_888_033,
         _ => return None,
     })
 }
@@ -61,7 +50,6 @@ fn say(ctx: &mut QuestCtx, world: i32, line: i32) {
     ctx.instance_screen_message_npc_string(world, line, TOP_CENTER, 10_000, true, &[]);
 }
 
-/// The next wave, with its line; the bosses' names stand at the bottom.
 fn next_wave(ctx: &mut QuestCtx, world: i32) {
     let wave = ctx.instance_status(world) + 1;
     ctx.set_instance_status(world, wave);
@@ -84,7 +72,7 @@ fn next_wave(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for Fortuna {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
+        // -1: an instance script, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -125,7 +113,6 @@ impl QuestScript for Fortuna {
             "request_enter_fortuna" if ctx.npc_id == ARCAN_IZAEL => {
                 ctx.enter_instance(TEMPLATE);
             }
-            // Back to the party, if one of them is inside.
             "request_re_enter_fortuna" if ctx.npc_id == ARCAN_IZAEL => {
                 let world = ctx
                     .party_members()
@@ -143,7 +130,6 @@ impl QuestScript for Fortuna {
         None
     }
 
-    /// A minute's grace from the party's coming in.
     fn on_instance_enter(&self, ctx: &mut QuestCtx, world: i32, _first_enter: bool) {
         if let Some(izael) = ctx.instance_npc(world, IZAEL)
             && ctx.npc_script_value_of(izael) == 0
@@ -166,7 +152,7 @@ impl QuestScript for Fortuna {
             return;
         }
         let wave = ctx.instance_status(world);
-        // Nobody but Izael.
+        // Cleared when only Izael is left alive.
         let cleared = ctx.instance_all_alive_npcs(world).len() == 1;
         if cleared && BOSS_WAVES.contains(&wave) {
             match wave {
@@ -188,7 +174,6 @@ impl QuestScript for Fortuna {
         ctx.add_timer(CHECK, delay, izael, 0);
     }
 
-    /// Ron.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let world = ctx.npc_instance();
         if ctx.instance_template(world) == TEMPLATE {

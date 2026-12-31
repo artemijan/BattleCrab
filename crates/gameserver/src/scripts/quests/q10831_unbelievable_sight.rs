@@ -1,10 +1,3 @@
-//! Unbelievable Sight (10831) — port of
-//! `dist/game/data/scripts/quests/Q10831_UnbelievableSight/`: a hundred
-//! charges of unbalanced energy from El Floato, whom the falling spirits call,
-//! for Belas, once, from 100 after "The Lost Garden of Spirits", with a mark
-//! of trust in the bag. F176 on the start button. F237: the last button paid
-//! at any step.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Holds, MinLevel},
@@ -31,14 +24,12 @@ const SPIRIT_EVIL_TOUGHT_PIACE: i32 = 46130;
 const SOE: i32 = 46158;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34056-00.htm"),
     (Finished("Q10830_TheLostGardenOfSpirits"), "34056-00.htm"),
     (Holds(MARK_OF_TRUST_LOW_GRADE, 1), "noItem.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34056-02.htm", Show),
     ("34056-03.htm", Show),

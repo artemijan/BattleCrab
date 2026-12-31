@@ -1,13 +1,6 @@
-//! `AdenReconstructorManager` — port of `ai/others/AdenReconstructorManager`.
-//! Moe and Eeny call for donations every five minutes: three lines, a
-//! second apart.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-const NPCS: [i32; 2] = [
-    33584, // Moe
-    33581, // Eeny
-];
+const NPCS: [i32; 2] = [33584, 33581];
 
 const THE_LAND_OF_ADEN_IS_IN_NEED_OF_MATERIALS: i32 = 1_811_313;
 const PLEASE_DONATE_ANY_UNUSED_MATERIALS: i32 = 1_811_314;

@@ -1,8 +1,3 @@
-//! Jewel Of Valakas (10505) — port of
-//! `dist/game/data/scripts/quests/Q10505_JewelOfValakas/`: Valakas' energy
-//! caught in a crystal at its death, by every one of the party near it, for
-//! its jewel, once, from 85 with a floating stone. F176 on the start button.
-
 use crate::scripts::quests::dragon_jewel::DragonJewel;
 
 const KLEIN: i32 = 31540;

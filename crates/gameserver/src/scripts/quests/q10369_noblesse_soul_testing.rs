@@ -1,11 +1,3 @@
-//! Noblesse Soul Testing (10369) — port of
-//! `dist/game/data/scripts/quests/Q10369_NoblesseSoulTesting/`: the noblesse's
-//! trial on a subclass, from Cerenas' dream to Eva's Avatar: water, leather,
-//! fire and a fossil for the spirit Lanya, and a seed of help planted, once,
-//! from 75. F176 on the start button. Eva's Hidden Space is
-//! [`crate::scripts::instances::evas_hidden_space`]. F237: at 75 itself the quest could be taken
-//! but never moved on; the party's luck fell on members at another step.
-
 use crate::game_loop::quests::tables::{
     Cond::{MinLevel, Subclass},
     StartRule,
@@ -59,7 +51,6 @@ const CLICK_ON_THE_SUMMONING_STONE_TO_TALK_TO_LANYA_THE_WATER_SPIRIT: i32 = 1_80
 
 const BOTTLE_HINT: &str = "bottle_hint";
 const HELPING_TREE_MS: u64 = 300_000;
-/// The two places of the helping tree, and how near its device stands.
 const TREES: [(i32, i32, i32, i32); 2] = [(148_223, 14869, -1368, 23), (22036, -49785, -1296, 23)];
 const TREE_RANGE: f64 = 2000.0;
 fn can_progress(ctx: &QuestCtx) -> bool {
@@ -73,10 +64,9 @@ fn call_lanya(ctx: &QuestCtx) {
     );
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
-    // `addCondIsSubClassActive("")`: an empty page, so the quest is
-    // not listed for a main class and a click on it shows nothing.
+    // The empty page for a main class keeps the quest unlisted, and a click on
+    // it shows nothing.
     (MinLevel(MIN_LEVEL), "31281-13.htm"),
     (Subclass, ""),
 ];
@@ -184,10 +174,6 @@ impl QuestScript for Q10369NoblesseSoulTesting {
                 ctx.play_movie(player, MOVIE_SC_NOBLE_OPENING);
                 return None;
             }
-            // Lanya's spare bottle, for one who lost it before filling it.
-            // Java asks for cond 5, a step before the first bottle is handed
-            // out, so the button could never give one; cond 6 is the step
-            // the bottle belongs to.
             "bottle" => {
                 if ctx.is_cond(6)
                     && can_progress(ctx)
@@ -295,9 +281,9 @@ impl QuestScript for Q10369NoblesseSoulTesting {
                 ctx.give_items(STEEL_COIN, 87);
                 ctx.add_exp_and_sp(12_625_440, 0);
                 ctx.exit_quest(false, true);
-                // `player.setNobleLevel(1)`, after the exit and only once the
-                // quest is really completed: the quest window's simulated
-                // talk reaches this arm too, and its exit changes nothing.
+                // Noble level only after the exit, once the quest is really
+                // completed: the quest window's simulated talk reaches this arm
+                // too, and its exit changes nothing.
                 if ctx.is_completed() {
                     crate::game_loop::admin::hero::set_noble(ctx.world, player, true);
                 }

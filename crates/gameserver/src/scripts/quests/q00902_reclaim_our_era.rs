@@ -1,12 +1,3 @@
-//! Reclaim Our Era (902) — port of
-//! `dist/game/data/scripts/quests/Q00902_ReclaimOurEra/`: Mathias' daily
-//! from 80. The player picks a mark to bring back: the bones of the Varka
-//! or Ketra hero, the claw of a Cannibalistic Stakato Chief, or Anais'
-//! scroll; party members in range share the kill. F202: whichever of the
-//! bosses fell counted for any route, or before one was chosen, so the
-//! dearest pay was had from the cheapest pick; the port counts only the
-//! bosses of the route chosen.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, NO_QUEST, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::talk;
@@ -20,13 +11,13 @@ const ANAIS_SCROLL: i32 = 21999;
 const PROOF_OF_CHALLENGE: i32 = 21750;
 /// Each boss, its drop, and the cond of the route it belongs to.
 const BOSSES: [(i32, i32, i32); 7] = [
-    (25309, SHATTERED_BONES, 2), // Varka's Hero Shadith
-    (25299, SHATTERED_BONES, 2), // Ketra's Hero Hekaton
-    (25667, STAKATO_CLAW, 3),    // Cannibalistic Stakato Chief
+    (25309, SHATTERED_BONES, 2),
+    (25299, SHATTERED_BONES, 2),
+    (25667, STAKATO_CLAW, 3),
     (25668, STAKATO_CLAW, 3),
     (25669, STAKATO_CLAW, 3),
     (25670, STAKATO_CLAW, 3),
-    (25701, ANAIS_SCROLL, 4), // Anais - Master of Splendor
+    (25701, ANAIS_SCROLL, 4),
 ];
 const KILL_NPCS: [i32; 7] = [25309, 25299, 25667, 25668, 25669, 25670, 25701];
 /// Each mark: the proofs and adena it pays.
@@ -37,7 +28,6 @@ const PAY: [(i32, i64, i64); 3] = [
 ];
 const MIN_LEVEL: i32 = 80;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
 
 pub struct Q00902ReclaimOurEra;
@@ -102,8 +92,7 @@ impl QuestScript for Q00902ReclaimOurEra {
         let range = ctx.world.cfg.character.alt_party_range;
         for member in ctx.players_for_each(true, false) {
             ctx.retarget(member);
-            // Round 22: `checkIfInRange(..., false)` leaves the height out;
-            // the port measured in 3D.
+            // The range check is 2D: height is ignored.
             if ctx.has_qs()
                 && ctx.is_started()
                 && ctx.is_cond(route)

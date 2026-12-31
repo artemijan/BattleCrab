@@ -1,6 +1,3 @@
-//! Belas — port of `ai/areas/GardenOfSpirits/Belas`: teleports the holders
-//! of a Mark of Trust to either side of the Garden of Spirits.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BELAS: i32 = 34056;

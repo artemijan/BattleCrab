@@ -1,4 +1,3 @@
-/** The API client's `request()` (`src/lib/api.ts`), over a fake `fetch`. */
 import { afterEach, describe, expect, test } from "bun:test";
 
 import { ApiError, api } from "../src/lib/api";
@@ -8,7 +7,6 @@ afterEach(() => {
   globalThis.fetch = realFetch;
 });
 
-/** Answers every request with `response`, and returns the requests. */
 function answer(response: Response) {
   const sent: Array<{ url: string; init: RequestInit }> = [];
   globalThis.fetch = (async (url: string, init: RequestInit) => {
@@ -18,7 +16,6 @@ function answer(response: Response) {
   return sent;
 }
 
-/** What a call that must fail throws. */
 async function failure(call: Promise<unknown>): Promise<unknown> {
   try {
     await call;
@@ -55,7 +52,6 @@ describe("request", () => {
     expect(error).toMatchObject({ code: "login_taken", message: "taken", status: 409 });
   });
 
-  /** A proxy in front of the API answers in HTML when the API is down. */
   test("an error whose body is not JSON is still an ApiError with its status", async () => {
     answer(new Response("<html>502 Bad Gateway</html>", { status: 502 }));
     const error = await failure(api.me());

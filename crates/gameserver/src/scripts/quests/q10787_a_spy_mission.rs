@@ -1,14 +1,5 @@
-//! A Spy Mission (10787) — port of
-//! `dist/game/data/scripts/quests/Q10787_ASpyMission/`: after 10786, Shuvann
-//! sends an Ertheia to search the suspicious boxes of the Fields of
-//! Massacre for the embryos' missives; each box opened rouses the embryo
-//! purifiers around it and vanishes.
-//!
-//! F191: the box's search button checks nothing about where it is pressed,
-//! so a player could press it at Shuvann again and again, each press a 30%
-//! chance at the missive, without going near a box. The port searches only
-//! at a box. F176: the start button checks nothing; the port checks race,
-//! level and 10786.
+//! The search button is taken only at a box, or it could be pressed anywhere
+//! for another chance at the missive.
 
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
@@ -29,7 +20,6 @@ const MAX_LEVEL: i32 = 65;
 const ERTHEIA: i32 = 6;
 const ITEMGET_CHANCE: i32 = 30;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33867-00.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33867-01.htm"),
@@ -39,7 +29,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SHUVANN, Created, "33867-02.htm"),
     (SHUVANN, At(1), "33867-06.html"),

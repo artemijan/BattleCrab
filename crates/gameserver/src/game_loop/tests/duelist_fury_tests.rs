@@ -1,6 +1,3 @@
-//! `DuelistFury` (from Salvation's Java; Essence has no carrier),
-//! `ModifyVital` and `MagicalDamageByAbnormalSlot` (from the Essence branch).
-
 use super::*;
 use data::model::components::stats::PlayerVitals;
 use data::model::skill::Skill;
@@ -33,8 +30,8 @@ fn faceoff() -> Skill {
     timed(9798, "FACEOFF_TEST", SkillEffect::Faceoff, false)
 }
 
-/// Lands `skill` on `oid`, then puts both players back at 4000/5000 HP and no
-/// CP: a landing buff rebuilds the max pools from the template.
+/// The pools are reset after landing, as a landing buff rebuilds the max pools
+/// from the template.
 fn grant(world: &mut World, oid: i32, skill: &Skill) {
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_continuous_effects(world, oid, oid, skill, None);
@@ -58,8 +55,6 @@ fn two_players() -> (World, tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>) 
     (world, rx)
 }
 
-/// The bearer takes no damage from an attacker without Faceoff, and the
-/// attacker reads "blocked"; Faceoff gets through.
 #[test]
 fn duelist_fury_blocks_damage_unless_faced_off() {
     let (mut world, mut rx) = two_players();
@@ -79,18 +74,11 @@ fn duelist_fury_blocks_damage_unless_faced_off() {
     assert_eq!(hp(&world, B), 3500.0);
 }
 
-/// A player without the fury lands no debuff and no `ModifyVital` on a
-/// bearer; one with it does.
 #[test]
 fn duelist_fury_shuts_out_players_without_it() {
     let (mut world, _rx) = two_players();
     grant(&mut world, B, &fury());
-    let debuff = timed(
-        9799,
-        "PD_DOWN",
-        SkillEffect::DuelistFury, // any body: the gate is what's tested
-        true,
-    );
+    let debuff = timed(9799, "PD_DOWN", SkillEffect::DuelistFury, true);
     world.data.skill_data.insert_for_test(debuff.clone());
     let has = |w: &World| crate::game_loop::skills::abnormal::has_buff(w, B, 9799);
     effects::apply_continuous_effects(&mut world, A, B, &debuff, None);
@@ -117,8 +105,6 @@ fn duelist_fury_shuts_out_players_without_it() {
     assert_eq!(hp(&world, B), 1.0);
 }
 
-/// `PER` is a share of the max. Java's `int / 100` moved only whole
-/// hundreds (J, fixed, round 12); the result clamps to the pool.
 #[test]
 fn modify_vital_percent_is_a_share_of_the_max() {
     let (mut world, _rx) = two_players();
@@ -139,8 +125,6 @@ fn modify_vital_percent_is_a_share_of_the_max() {
     assert_eq!(hp(&world, B), 5000.0, "+100 % of the max, clamped");
 }
 
-/// Sword Wave's shape: the nuke lands only on a target carrying one of its
-/// abnormal types.
 #[test]
 fn magical_damage_by_abnormal_slot_needs_the_abnormal() {
     let (mut world, _rx) = two_players();

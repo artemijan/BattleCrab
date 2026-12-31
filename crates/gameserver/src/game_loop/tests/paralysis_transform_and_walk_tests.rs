@@ -1,6 +1,3 @@
-//! Paralysis, a transformed summon, and what a walk or a position report
-//! announces. Deterministic: no roll, no wall clock.
-
 use super::*;
 use network::server_packets::opcodes;
 
@@ -9,10 +6,6 @@ const OTHER: i32 = 24_102;
 const MOB: i32 = 24_201;
 const PET: i32 = 24_301;
 
-// --- §1: onActionBlocked ----------------------------------------------------
-
-/// `startParalyze` → `onActionBlocked`: `AutoAttackStop` and the stance task
-/// gone, for a player and for an NPC alike.
 #[test]
 fn a_paralysis_drops_the_attack_stance() {
     let (mut world, ..) = test_world();
@@ -36,10 +29,6 @@ fn a_paralysis_drops_the_attack_stance() {
     assert!(!crate::game_loop::combat::has_attack_stance(&world, MOB));
 }
 
-// --- §4: SummonInfo transformation -------------------------------------------
-
-/// A transform on a summon is the display id alone (`getTemplate` is null for
-/// a summon): no z lift, and `SummonInfo` grows by the 4-byte block.
 #[test]
 fn a_transformed_summon_shows_its_form_and_nothing_else_changes() {
     use data::model::components::summons::{ServitorOf, SummonTransform};
@@ -76,10 +65,6 @@ fn a_transformed_summon_shows_its_form_and_nothing_else_changes() {
     assert!(!world.objects.has_component::<SummonTransform>(&PET));
 }
 
-// --- §6: CharacterCreate check order ------------------------------------------
-
-/// A race out of range is refused only after the account count and the name:
-/// the game thread sends the refusal to the DB thread instead of answering.
 #[test]
 fn a_bad_race_waits_for_the_count_and_name_checks() {
     let (mut world, mut db, _link) = combat_test_world();
@@ -99,10 +84,6 @@ fn a_bad_race_waits_for_the_count_and_name_checks() {
     assert_eq!(refusal, Some(("acct".to_string(), "Forged".to_string())));
 }
 
-// --- §2, §8: MoveToLocation z and the arrival broadcast -------------------------
-
-/// The click's z is taken as sent (no collision-height lift), and arrival
-/// re-announces the mover where it stopped.
 #[test]
 fn a_walk_keeps_the_clicked_z_and_announces_its_arrival() {
     let (mut world, ..) = test_world();
@@ -134,10 +115,6 @@ fn a_walk_keeps_the_clicked_z_and_announces_its_arrival() {
     assert_eq!(&last[1..4], &last[4..7], "standing at the destination");
 }
 
-// --- §9: ValidatePosition zone revalidation ------------------------------------
-
-/// A report that snaps the server within the same zone-grid cell leaves the
-/// zones alone (Java's `setXYZ` revalidates only on a zone-region change).
 #[test]
 fn a_snap_inside_one_zone_cell_does_not_revalidate_zones() {
     use data::model::components::space::ZoneFlags;

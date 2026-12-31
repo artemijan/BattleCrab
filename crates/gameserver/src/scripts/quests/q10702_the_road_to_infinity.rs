@@ -1,8 +1,3 @@
-//! The Road To Infinity (10702) — port of
-//! `dist/game/data/scripts/quests/Q10702_TheRoadToInfinity/`: Keucereus'
-//! introduction carried to Tepios at the Seed of Infinity, once, from 95. F176
-//! on the start button.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, Button,
@@ -19,10 +14,8 @@ const TEPIOS: i32 = 32603;
 const KEUCEREUS_INTRODUCTION_SOI: i32 = 38578;
 const MIN_LEVEL: i32 = 95;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32548-06.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32548-02.htm", Show),
     ("32548-03.htm", Show),
@@ -36,7 +29,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KEUCEREUS, Created, "32548-01.htm"),
     (KEUCEREUS, Started, "32548-05.html"),

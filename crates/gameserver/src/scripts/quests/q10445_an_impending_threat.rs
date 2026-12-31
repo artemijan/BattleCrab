@@ -1,8 +1,3 @@
-//! An Impending Threat (10445) — port of
-//! `dist/game/data/scripts/quests/Q10445_AnImpendingThreat/`: Mathias' letter
-//! to Tuska and the patrol's badge to Bruener, once, from 97. F176 on the
-//! start button.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, Button,
@@ -26,10 +21,8 @@ const BSSR: i32 = 34616;
 const SOE: i32 = 37017;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31340-06.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31340-02.htm", Show),
     ("31340-03.htm", Show),
@@ -56,7 +49,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (MATHIAS, Created, "31340-01.htm"),
     (MATHIAS, At(1), "31340-05.html"),

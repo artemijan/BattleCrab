@@ -1,6 +1,3 @@
-//! Quests and raids with one player at one spot. Imported by name: its
-//! helpers know who the player is.
-
 use super::*;
 use commons::number::ToNumber;
 use data::model::command_channel::CommandChannel;
@@ -12,7 +9,6 @@ pub(crate) const PLAYER: i32 = 7401;
 
 pub(crate) const SPOT: (i32, i32, i32) = (-114_500, 255_000, -1440);
 
-/// An NPC next to the player.
 pub(crate) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn::spawn_npc_at(world, npc_id, SPOT.0 + 50, SPOT.1, SPOT.2, 0)
         .expect("spawned")
@@ -24,8 +20,6 @@ pub(crate) fn ti_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// The player at `level`, of `race` and `class`, having spoken to `npc_id`
-/// next to them.
 pub(crate) fn at_folk(
     npc_id: i32,
     level: i32,
@@ -39,7 +33,6 @@ pub(crate) fn at_folk(
     (world, rx, npc)
 }
 
-/// Kill `npc_id` next to the player.
 pub(crate) fn kill(world: &mut World, npc_id: i32) {
     let mob = npc_here(world, npc_id);
     game_loop::npc::death::npc_do_die(world, mob, PLAYER);
@@ -58,7 +51,6 @@ pub(crate) fn give_quest(world: &mut World, player: i32, quest: &str, cond: &str
     world.objects.add_components(&player, quests);
 }
 
-/// The player's blow that leaves `ratio` of the HP.
 pub(crate) fn strike(world: &mut World, npc: i32, ratio: f64) {
     let vitals = world.vitals_mut(npc);
     vitals.cur_hp = f64::from(vitals.max_hp) * ratio;
@@ -71,7 +63,6 @@ pub(crate) const RAID: [i32; 14] = [
     7_917,
 ];
 
-/// A command channel of fourteen before Sizrak, none of whom can be hurt.
 pub(crate) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(97);
     world.cfg.general.instance_finish_time_min = 5;
@@ -94,8 +85,6 @@ pub(crate) fn raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, sizrak)
 }
 
-/// A [`raid`] at `level` before `npc_id`, who takes it to the grand boss
-/// `boss`; `limits` says how many it must be.
 pub(crate) fn raid_before(
     npc_id: i32,
     boss: i32,
@@ -118,11 +107,8 @@ pub(crate) fn appear(world: &mut World) {
     }
 }
 
-/// The boss's casts over `seconds`, the raid keeping `off` from him, or
-/// standing where it is.
 pub(crate) fn casts(world: &mut World, boss: i32, off: Option<i32>, seconds: u64) -> Vec<i32> {
     let mut seen = Vec::new();
-    // One begun before does not count.
     let mut casting = casting_skill(world, boss);
     for _ in 0..seconds * 10 {
         if let Some(off) = off {
@@ -145,7 +131,6 @@ pub(crate) fn open_chat(world: &mut World, npc: i32) {
     handle_request_bypass_to_server(world, 1, &bypass_body(&format!("npc_{npc}_Chat 0")));
 }
 
-/// The `talk_page` `quest` answers a talk with.
 pub(crate) fn talk_page(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -155,7 +140,6 @@ pub(crate) fn talk_page(
     page_after(world, rx, |w| talk(w, npc, quest))
 }
 
-/// The page `act` is answered with, whatever was sent before it.
 pub(crate) fn page_after(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -171,7 +155,6 @@ pub(crate) fn guild_points(world: &World) -> i32 {
     game_loop::helpers::player_var_int(world, PLAYER, "ADVENTURE_GUILD", 0)
 }
 
-/// A new NPC wherever the player now stands.
 pub(crate) fn beside(world: &mut World, npc_id: i32) -> i32 {
     let (x, y, z) = at(world, PLAYER);
     game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + 30, y, z, 0).expect("spawned")
@@ -183,7 +166,6 @@ pub(crate) fn warp_to_npc(world: &mut World, npc: i32) {
     game_loop::death::handle_appearing(world, 1);
 }
 
-/// The live NPCs of `npc_id` in the player's instance.
 pub(crate) fn inner(world: &World, npc_id: i32) -> Vec<i32> {
     let Some(instance) = world.instances.get(inside(world)) else {
         return Vec::new();
@@ -204,14 +186,12 @@ pub(crate) fn inner(world: &World, npc_id: i32) -> Vec<i32> {
     npcs
 }
 
-/// The player's instance, 0 outside.
 pub(crate) fn inside(world: &World) -> i32 {
     game_loop::helpers::instance_of(world, PLAYER)
 }
 
 pub(crate) const MATE: i32 = 7402;
 
-/// A party mate holding `quest` at `cond`, standing `offset` from the player.
 pub(crate) fn mate_on(world: &mut World, quest: &str, cond: i32, offset: i32) {
     let p = world.position(PLAYER);
     let (x, y, z) = (p.x + offset, p.y, p.z);
@@ -235,14 +215,11 @@ pub(crate) fn new_day(world: &mut World, quest: &str) {
         .insert(model::quest::RESTART_VAR.into(), "0".into());
 }
 
-/// A quest state left CREATED, as by an earlier talk while eligible: the
-/// start button then reaches the script's own checks.
 pub(crate) fn created(world: &mut World, quest: &str) {
     let qs = world.comp_mut::<model::components::social::Quests>(PLAYER);
     qs.0.entry(quest.to_string()).or_default().state = model::quest::state::CREATED;
 }
 
-/// Kills `npc_id` until the quest leaves `cond` (the drops are rolled).
 pub(crate) fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32) {
     for _ in 0..2000 {
         if quest_cond(world, PLAYER, quest) != Some(cond) {
@@ -253,7 +230,6 @@ pub(crate) fn kill_until(world: &mut World, quest: &str, npc_id: i32, cond: i32)
     panic!("{quest} stuck at cond {cond}");
 }
 
-/// A kill where every roll comes out as `roll`.
 pub(crate) fn kill_rolling(world: &mut World, npc_id: i32, roll: i32) {
     let mob = npc_here(world, npc_id);
     world.force_rolls([roll; 200]);
@@ -271,8 +247,6 @@ pub(crate) fn letter(world: &mut World, id: i32) {
     );
 }
 
-/// The player's class takes the letter `(id, quest)`, which leaves its quest at
-/// cond 2, and not `other`, which is for another class.
 #[track_caller]
 pub(crate) fn assert_letter_is_for_the_class(
     world: &mut World,
@@ -286,8 +260,6 @@ pub(crate) fn assert_letter_is_for_the_class(
     assert_eq!(quest_cond(world, PLAYER, quest), Some(2));
 }
 
-/// [`ti_world`] with the player shielded by `shield`, [`make_invul`] or
-/// [`make_undying`].
 fn shielded_world(
     level: i32,
     shield: fn(&mut World, i32),
@@ -302,22 +274,17 @@ pub(crate) fn unhurt_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes
     shielded_world(level, make_invul)
 }
 
-/// [`unhurt_world`] whose NPCs look about them and whose instances last 5
-/// minutes once finished.
 pub(crate) fn hardy(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = unhurt_world(level);
     world.cfg.general.instance_finish_time_min = 5;
-    // The sweep that boot starts; it goes on by itself.
     game_loop::quests::handle_creature_see_sweep(&mut world);
     (world, rx)
 }
 
-/// A player who only cannot die, so that monsters go on hating him.
 pub(crate) fn undying_world(level: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     shielded_world(level, make_undying)
 }
 
-/// The player kills each of `npcs`.
 pub(crate) fn slay_all(world: &mut World, npcs: &[i32]) {
     for &npc in npcs {
         slay(world, PLAYER, npc);

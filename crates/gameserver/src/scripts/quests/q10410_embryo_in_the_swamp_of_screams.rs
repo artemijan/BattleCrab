@@ -1,9 +1,3 @@
-//! Embryo in the Swamp of Screams (10410) — port of
-//! `dist/game/data/scripts/quests/Q10410_EmbryoInTheSwampOfScreams/`: after 10409, Dokara wants
-//! three hundred embryos killed; every stakato monster a player on the quest
-//! kills calls one up to avenge it. F176: the start button checks nothing;
-//! the port checks race, class group, level and 10409.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Category, Finished, Levels, NotRace},
@@ -20,25 +14,14 @@ pub const QUEST_NAME: &str = "Q10410_EmbryoInTheSwampOfScreams";
 const DOKARA: i32 = 33847;
 const EMBRYO: i32 = 27508;
 const MONSTERS: [i32; 10] = [
-    21508, // Splinter Stakato
-    21509, // Splinter Stakato Worker
-    21510, // Splinter Stakato Soldier
-    21511, // Splinter Stakato Drone
-    21513, // Needle Stakato
-    21514, // Needle Stakato Worker
-    21515, // Needle Stakato Soldier
-    21516, // Needle Stakato Drone
-    21517, // Needle Stakato Drone
-    21518, // Frenzied Stakato Soldier
+    21508, 21509, 21510, 21511, 21513, 21514, 21515, 21516, 21517, 21518,
 ];
 const MIN_LEVEL: i32 = 65;
 const MAX_LEVEL: i32 = 70;
 const ERTHEIA: i32 = 6;
 const HUNT: EmbryoHunt = EmbryoHunt { embryo: EMBRYO };
-/// The kill list: the zone's monsters and the embryo.
 const KILL_NPCS: [i32; 11] = kill_list(&MONSTERS, EMBRYO);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33847-09.html"),
     (Category("FIGHTER_GROUP"), "33847-08.htm"),
@@ -49,7 +32,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33847-02.htm", Show),
     ("33847-03.htm", Show),

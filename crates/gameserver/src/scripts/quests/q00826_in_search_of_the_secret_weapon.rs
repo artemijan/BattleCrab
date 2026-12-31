@@ -1,8 +1,3 @@
-//! In Search Of The Secret Weapon (826) — port of
-//! `dist/game/data/scripts/quests/Q00826_InSearchOfTheSecretWeapon/`: Eight
-//! certificates off the Ashen Shadow's commanders for Neti, daily, from 100.
-//! F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::MinLevel,
@@ -23,10 +18,8 @@ const ASHEN_CERTIFICATE: i32 = 46371;
 const SHADOW_WEAPON_COUPON: i32 = 46376;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34095-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34095-02.htm", Show),
     ("34095-03.htm", Show),
@@ -37,7 +30,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "34095-08.html"),
     (ANY, Created, "34095-01.htm"),

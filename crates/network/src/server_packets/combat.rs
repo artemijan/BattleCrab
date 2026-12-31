@@ -1,5 +1,3 @@
-//! Attack, death/revive, combat-stance and social-action packets.
-
 use super::opcodes;
 use commons::network::{
     Field::{I32, Str, U8},
@@ -7,8 +5,6 @@ use commons::network::{
 };
 use commons::number::ToNumber;
 
-/// One rolled hit inside an `Attack` packet (Java `model/Hit`): flag bits
-/// from `enums/AttackType` (miss 0x01 within flags... see `hit_flags`).
 #[derive(Debug, Clone, Copy)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -19,20 +15,14 @@ pub struct AttackHit {
     pub damage: i32,
     pub miss: bool,
     pub crit: bool,
-    /// A charged soulshot was spent on this hit (`SHOT_USED` flag + `getGrade`):
-    /// the client plays the soulshot swing animation.
     pub soulshot: bool,
-    /// `Hit.getGrade()` — the weapon's `ItemGrade` ordinal (NONE 0 … S 5,
-    /// R 6), set once a soulshot has been spent on the swing (0 otherwise).
+    /// The weapon's grade ordinal (none 0 to S 5, R 6); 0 unless a soulshot was
+    /// spent on the swing.
     pub ss_grade: i32,
-    /// `(target.isHpBlocked()) || (shld > 0)`: the hit landed on a shield
-    /// block or an HP-blocked target.
+    /// The hit landed on a shield block or an HP-blocked target.
     pub blocked: bool,
 }
 
-/// Java `enums/AttackType` masks folded by `Hit`'s constructor: `MISSED` =
-/// 0x01 (and nothing else), `BLOCKED` = 0x02, `CRITICAL` = 0x04, `SHOT_USED`
-/// = 0x08 (a charged soulshot was spent).
 fn hit_flags(hit: &AttackHit) -> i32 {
     if hit.miss {
         return 0x01;
@@ -47,13 +37,8 @@ fn hit_flags(hit: &AttackHit) -> i32 {
     flags
 }
 
-/// Port of `serverpackets/Attack`: one swing, which may land **several
-/// hits**: a dual weapon strikes twice, and a polearm sweep adds one hit per
-/// extra target (Java `Attack.addHit`). `hits` must be non-empty; the first is
-/// written inline and the rest follow the `writeShort(size - 1)` count.
-/// `soulshot_visual` is Java's `_soulshotVisualSubstitute`: the item id of a
-/// player attacker's active ruby, else sapphire, else 0
-/// (`brooch_jewel::soulshot_visual_substitute`).
+/// `hits` must not be empty. `soulshot_visual` is the item id of a player
+/// attacker's active ruby, else sapphire, else 0.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn attack(
@@ -74,10 +59,10 @@ pub fn attack(
     w.write_u8(opcodes::ATTACK);
     w.write_i32(attacker_object_id);
     w.write_i32(first.target_object_id);
-    w.write_i32(soulshot_visual); // Ertheia: brooch jewel substitute
+    w.write_i32(soulshot_visual);
     w.write_i32(first.damage);
     w.write_i32(hit_flags(first));
-    w.write_i32(first.ss_grade); // Hit.getGrade() — weapon crystal grade on a soulshot hit
+    w.write_i32(first.ss_grade);
     w.write_i32(ax);
     w.write_i32(ay);
     w.write_i32(az);
@@ -94,40 +79,24 @@ pub fn attack(
     w.into_bytes()
 }
 
-/// Which restart buttons the death window offers (Java `Die`'s constructor).
-///
-/// These are not cosmetic: the client only *sends* a `RequestRestartPoint` for
-/// a button it was told exists, so a flag left false makes the matching branch
-/// of `death::handle_request_restart_point` unreachable — which is exactly what
-/// had happened to the siege ones.
+/// The client only sends `RequestRestartPoint` for a button it was told exists,
+/// so a flag left false makes that restart unreachable.
 #[derive(Debug, Clone, Copy, Default)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "each is a button of the death window"
 )]
 pub struct DieOptions {
-    /// `canRevive() && !isPendingRevive()`.
     pub to_village: bool,
-    /// `clan != null && clan.getHideoutId() > 0`.
     pub to_clan_hall: bool,
-    /// `(clan != null && clan.getCastleId() > 0) || isInCastleDefense`.
     pub to_castle: bool,
-    /// `siegeClan != null && !isInCastleDefense && !siegeClan.getFlag().isEmpty()`
-    /// — an attacker with a base camp still standing.
     pub to_outpost: bool,
-    /// `(clan != null && clan.getFortId() > 0) || isInFortDefense`.
     pub to_fortress: bool,
-    /// `isAttackable() && isSweepActive()` — the corpse carries spoiled loot.
     pub sweepable: bool,
-    /// `getAccessLevel().allowFixedRes() || haveItemForSelfResurrection()` —
-    /// the fixed-resurrection button.
+    /// The fixed-resurrection button.
     pub use_feather: bool,
 }
 
-/// Port of `serverpackets/Die` — broadcast on any creature's death.
-///
-/// `opts.use_feather` is the fixed-resurrection button; the adventurer's-song
-/// flag stays false, as Java writes it.
 #[must_use]
 pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
     opcodes::DIE.packet(&[
@@ -135,20 +104,18 @@ pub fn die(object_id: i32, opts: DieOptions) -> Vec<u8> {
         I32(i32::from(opts.to_village)),
         I32(i32::from(opts.to_clan_hall)),
         I32(i32::from(opts.to_castle)),
-        I32(i32::from(opts.to_outpost)), // siege HQ / base camp
+        I32(i32::from(opts.to_outpost)),
         I32(i32::from(opts.sweepable)),
         I32(i32::from(opts.use_feather)),
         I32(i32::from(opts.to_fortress)),
-        I32(0), // disables feather button timer
-        I32(0), // adventure's song
-        U8(0),  // hide die animation
-        I32(0), // items enabled
-        I32(0), // item count
+        I32(0),
+        I32(0),
+        U8(0),
+        I32(0),
+        I32(0),
     ])
 }
 
-/// `ChangeWaitType`'s `newMoveType` constants. Only the fake-death pair is
-/// used here; the sitting/standing pair is sent by `game_loop::character::sit_stand`.
 pub mod wait_type {
     pub const _SITTING: i32 = 0;
     pub const _STANDING: i32 = 1;
@@ -156,57 +123,43 @@ pub mod wait_type {
     pub const STOP_FAKEDEATH: i32 = 3;
 }
 
-/// Port of `serverpackets/ChangeWaitType` (0x29) — tells every observing
-/// client to drop the character into (or out of) the fake-death pose. Carries
-/// the position so late-arriving observers place the body correctly.
 #[must_use]
 pub fn change_wait_type(object_id: i32, move_type: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
     opcodes::CHANGE_WAIT_TYPE.ints(&[object_id, move_type, x, y, z])
 }
 
-/// Port of `serverpackets/ChairSit` — the player sits on the static object
-/// whose template id (`StaticObject.getId()`, not its object id) is
-/// `static_object_id`.
+/// `static_object_id` is the object's template id, not its object id.
 #[must_use]
 pub fn chair_sit(object_id: i32, static_object_id: i32) -> Vec<u8> {
     opcodes::CHAIR_SIT.ints(&[object_id, static_object_id])
 }
 
-/// Port of `serverpackets/Revive`.
 #[must_use]
 pub fn revive(object_id: i32) -> Vec<u8> {
     opcodes::REVIVE.ints(&[object_id])
 }
 
-/// Port of `serverpackets/AutoAttackStart` — combat stance begins.
 #[must_use]
 pub fn auto_attack_start(object_id: i32) -> Vec<u8> {
     opcodes::AUTO_ATTACK_START.ints(&[object_id])
 }
 
-/// Port of `serverpackets/AutoAttackStop` — combat stance ends (15 s after
-/// the last swing, `AttackStanceTaskManager.COMBAT_TIME`).
 #[must_use]
 pub fn auto_attack_stop(object_id: i32) -> Vec<u8> {
     opcodes::AUTO_ATTACK_STOP.ints(&[object_id])
 }
 
-/// Port of `serverpackets/Dice` — the die lands at `(x, y, z)` showing
-/// `number`. Broadcast to the roller and everyone who can see them.
 #[must_use]
 pub fn dice(object_id: i32, item_id: i32, number: i32, x: i32, y: i32, z: i32) -> Vec<u8> {
     opcodes::DICE.ints(&[object_id, item_id, number, x, y, z])
 }
 
-/// Port of `serverpackets/SocialAction` (also carries the level-up effect,
-/// `SocialAction.LEVEL_UP` = 2122).
 pub const SOCIAL_ACTION_LEVEL_UP: i32 = 2122;
 #[must_use]
 pub fn social_action(object_id: i32, action_id: i32) -> Vec<u8> {
     opcodes::SOCIAL_ACTION.ints(&[object_id, action_id, 0])
 }
 
-/// `ExMagicAttackInfo` types (Java's `ExMagicAttackInfo` constants).
 pub mod magic_attack_info {
     pub const CRITICAL: i32 = 1;
     pub const CRITICAL_HEAL: i32 = 2;
@@ -214,41 +167,31 @@ pub mod magic_attack_info {
     pub const RESISTED: i32 = 6;
 }
 
-/// `ExMagicAttackInfo` — the popup `type` over `target`, as `caster` sees it.
 #[must_use]
 pub fn ex_magic_attack_info(caster: i32, target: i32, kind: i32) -> Vec<u8> {
     opcodes::EX_MAGIC_ATTACK_INFO.ints(&[caster, target, kind])
 }
 
-// ---------------------------------------------------------------------------
-// Duels (G20)
-// ---------------------------------------------------------------------------
-
-/// `ExDuelAskStart` — "X challenges you to a duel" prompt.
 #[must_use]
 pub fn ex_duel_ask_start(requestor_name: &str, party_duel: i32) -> Vec<u8> {
     opcodes::EX_DUEL_ASK_START.packet(&[Str(requestor_name), I32(party_duel)])
 }
 
-/// `ExDuelReady` — the countdown finished; the client shows "ready".
 #[must_use]
 pub fn ex_duel_ready(party_duel: i32) -> Vec<u8> {
     opcodes::EX_DUEL_READY.ints(&[party_duel])
 }
 
-/// `ExDuelStart` — the duel is live.
 #[must_use]
 pub fn ex_duel_start(party_duel: i32) -> Vec<u8> {
     opcodes::EX_DUEL_START.ints(&[party_duel])
 }
 
-/// `ExDuelEnd` — closes the duel UI.
 #[must_use]
 pub fn ex_duel_end(party_duel: i32) -> Vec<u8> {
     opcodes::EX_DUEL_END.ints(&[party_duel])
 }
 
-/// `ExDuelUpdateUserInfo` — the opponent's bars in the duel panel.
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn ex_duel_update_user_info(
@@ -277,13 +220,11 @@ pub fn ex_duel_update_user_info(
     ])
 }
 
-/// `ExAskCoupleAction`: `requester` asks for couple social `action_id`.
 #[must_use]
 pub fn ex_ask_couple_action(requester: i32, action_id: i32) -> Vec<u8> {
     opcodes::EX_ASK_COUPLE_ACTION.ints(&[action_id, requester])
 }
 
-/// `ExRotation`: the character turns to `heading`.
 #[must_use]
 pub fn ex_rotation(object_id: i32, heading: i32) -> Vec<u8> {
     opcodes::EX_ROTATION.ints(&[object_id, heading])

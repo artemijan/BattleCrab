@@ -1,6 +1,3 @@
-//! Lobby / character-management handlers: the `AuthLogin` → `EnterWorld` stretch
-//! (character list, name check, create/delete/restore/select).
-
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::{WaitingClient, World};
 use network::client_packets::session::AuthLogin;
@@ -12,21 +9,16 @@ pub(crate) mod delete;
 pub(crate) mod enter_world;
 pub(crate) mod select;
 
-/// `PlayerVariables.INTRO_VIDEO`: set on a new character under
-/// `ShowIntroVideo`, consumed by its first `EnterWorld`.
 const INTRO_VIDEO_VAR: &str = "INTRO_VIDEO";
 
-/// Port of `clientpackets/AuthLogin.runImpl`: register the account on this game
-/// server and ask the login server to validate the session key.
 pub(crate) fn handle_auth_login(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = AuthLogin::read(body) else {
         return;
     };
     if pkt.login_name.is_empty() {
-        world.clients.remove(&client_id); // closeNow
+        world.clients.remove(&client_id);
         return;
     }
-    // Only valid once, from a still-connecting client (Java: accountName == null).
     if !matches!(
         world.clients.get(&client_id),
         Some(ClientSession::Connecting(_))
@@ -34,9 +26,8 @@ pub(crate) fn handle_auth_login(world: &mut World, client_id: u32, body: &[u8]) 
         return;
     }
     let account = pkt.login_name;
-    // addGameServerLogin: reject a duplicate login for the account.
     if world.login.accounts_in_gameserver.contains_key(&account) {
-        world.clients.remove(&client_id); // close(null)
+        world.clients.remove(&client_id);
         return;
     }
     world

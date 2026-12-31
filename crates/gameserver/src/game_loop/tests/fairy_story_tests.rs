@@ -1,6 +1,3 @@
-//! The story of the Ancient City of Arcan: quests 466, 10301–10307 and
-//! 10310–10312.
-
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{
@@ -25,8 +22,6 @@ const Q10310: &str = "Q10310_TwistedCreationTree";
 const Q10311: &str = "Q10311_PeacefulDaysAreOver";
 const Q10312: &str = "Q10312_AbandonedGodsCreature";
 
-/// Lada's letter comes with the mark once, its `talk_page` starts the quest, and the
-/// crystals come once. The wisp is paid for with a stone off the `talk_page` only.
 #[test]
 fn q10301_shadow_of_terror() {
     let (mut world, mut rx) = ti_world(88);
@@ -95,9 +90,6 @@ fn q10301_shadow_of_terror() {
     );
 }
 
-/// 10302 goes round Arcan step by step and ends with the Old Roll of Paper,
-/// which a double click turns into 10304 at 90, though it is a quest item
-/// with no `talk_page` (F216).
 #[test]
 fn q10302_and_the_old_roll_of_paper() {
     let (mut world, mut rx) = ti_world(88);
@@ -153,8 +145,6 @@ fn q10302_and_the_old_roll_of_paper() {
     assert!(talk_page(&mut world, &mut rx, izael, Q10304).contains("32894-02.htm"));
 }
 
-/// 10303: one kill in a hundred leaves a Trace, a double click starts it, the
-/// refused one keeps silent for a minute, and only one of the two pays.
 #[test]
 fn q10303_crossroads() {
     let (mut world, mut rx) = ti_world(90);
@@ -195,8 +185,6 @@ fn q10303_crossroads() {
     );
 }
 
-/// 10304: a party of seven to go, the bosses in their order for everyone near,
-/// and Ron's death ends it, which in Java it did not (F216).
 #[test]
 fn q10304_for_forgotten_heroes() {
     let (mut world, mut rx) = ti_world(90);
@@ -257,9 +245,6 @@ fn q10304_for_forgotten_heroes() {
     );
 }
 
-/// 10305 counts the cocoons broken, however it is done, but not a client's
-/// word for it; then Kimerian twice. 10307's `talk_page` sends on to its next step
-/// (F216).
 #[test]
 fn q10305_to_q10307() {
     let (mut world, mut rx) = ti_world(90);
@@ -313,8 +298,6 @@ fn q10305_to_q10307() {
     assert_eq!(item_count(&world, PLAYER, 17527), 7);
 }
 
-/// 10310 wants ten of every kind, the Outdoor Gardener with them (F216); the
-/// party kills Apherus for 10312, and 10311 follows that.
 #[test]
 fn q10310_to_q10312() {
     let (mut world, _rx) = ti_world(90);
@@ -359,7 +342,6 @@ fn q10310_to_q10312() {
     assert!(quest_completed(&world, PLAYER, Q10311));
 }
 
-/// 466: five of each, then five tonics, then the certificate, once a day.
 #[test]
 fn q466_placing_my_small_power() {
     let (mut world, mut rx) = ti_world(90);

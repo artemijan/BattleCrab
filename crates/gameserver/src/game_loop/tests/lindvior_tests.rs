@@ -1,5 +1,3 @@
-//! Lindvior at the Altar of Sacrifice, Kato Sicanus, and quest 10453.
-
 use super::helios_tests::{assert_led_by_its_leader, assert_shut_while_busy};
 use super::*;
 use crate::game_loop::helpers::{in_zone, is_dead};
@@ -40,7 +38,6 @@ fn lindvior_status(world: &World) -> i32 {
     grand_boss::status(world, LINDVIOR).unwrap()
 }
 
-/// In through Kato Sicanus, up to the four generators.
 fn to_generators(world: &mut World, kato: i32) -> Vec<i32> {
     event(world, kato, "KatoSicanus", "teleport");
     appear(world);
@@ -60,11 +57,9 @@ fn activate(world: &mut World, generators: &[i32]) {
     }
 }
 
-/// Three by each generator, until he falls.
 fn to_lindvior(world: &mut World, kato: i32) -> i32 {
     let generators = to_generators(world, kato);
     activate(world, &generators);
-    // None of his brood gets to them.
     for &generator in &generators {
         make_invul(world, generator);
     }
@@ -108,7 +103,6 @@ fn kato_refuses_until_the_raid_is_right() {
     );
 }
 
-/// The raid leaves; his brood comes on, and does not keep the place shut.
 #[test]
 fn an_altar_left_alone_opens_again() {
     let (mut world, _rx, kato) = altar();
@@ -169,7 +163,6 @@ fn lindvior_flies_lands_and_falls() {
     for member in RAID {
         stand(&mut world, member, (CENTER.0 + 900, CENTER.1, CENTER.2));
     }
-    // Down to a quarter at one blow: every form still has its turn.
     for (form, ratio) in [(AIR, 0.79), (GROUND, 0.2), (AIR, 0.2), (LINDVIOR, 0.2)] {
         strike(&mut world, dragon, ratio);
         let now = living(&world, form);
@@ -192,7 +185,6 @@ fn lindvior_flies_lands_and_falls() {
     assert!(waits);
 }
 
-/// Lindvior in the air at 79 %, and the raid well away from him.
 fn to_the_air(world: &mut World, kato: i32) -> i32 {
     let dragon = to_lindvior(world, kato);
     for member in RAID {
@@ -202,7 +194,6 @@ fn to_the_air(world: &mut World, kato: i32) -> i32 {
     living(world, AIR)[0]
 }
 
-/// The small one throws whoever is near, and is spent; the rest stay.
 #[test]
 fn a_small_whirlwind_throws_whoever_is_near() {
     let (mut world, _rx, kato) = altar();
@@ -238,7 +229,6 @@ fn a_small_whirlwind_throws_whoever_is_near() {
     assert!(is_dead(&world, vortex) || pos_of(&world, vortex).is_none());
 }
 
-/// The great one leaves a fifth, and never heals.
 #[test]
 fn the_giant_whirlwind_leaves_a_fifth() {
     let (mut world, _rx, kato) = altar();
@@ -252,7 +242,6 @@ fn the_giant_whirlwind_leaves_a_fifth() {
     for (member, share) in [(PLAYER, 1.0), (RAID[1], 0.05)] {
         let v = world.vitals_mut(member);
         v.cur_hp = f64::from(v.max_hp) * share;
-        // Nothing but the giant may move their HP here.
         game_loop::helpers::update_admin_flags(&mut world, member, |f| f.invul = true);
     }
     handle_creature_see_sweep(&mut world);

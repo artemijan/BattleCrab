@@ -1,25 +1,18 @@
-//! Effects that move or refuse a target: target cancel and the resistances
-//! that lower it, target me, locked targets, untargetable, the undead aura.
-
 use super::*;
 
-/// `TargetCancel` drops the victim's target and aborts what they were doing.
 #[test]
 fn target_cancel_clears_the_target_and_aborts() {
     let (mut world, _db, _l) = cc2_world();
     let (_out, mut vout) = caster_and_victim(&mut world);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 60, 0, 0);
 
-    // The victim is targeting the mob and casting.
     world.comp_mut::<TargetRef>(VICTIM).0 = Some(NPC_OID);
     use_magic(&mut world, VICTIM_CID, VICTIM, 91, false, false);
     assert!(world.objects.has_component::<Casting>(&VICTIM));
     drain(&mut vout);
 
-    // `TargetCancel` rolls through `calcProbability` (`magicLevel + chance −
-    // targetLevel`), so even a 100-chance skill has a threshold below 100 and
-    // an unforced roll makes this flaky. Force the magic-crit throwaway and a
-    // winning probability roll.
+    // `TargetCancel` rolls `magicLevel + chance - targetLevel`, so even 100
+    // chance can fail: force the magic-crit throwaway and a winning roll.
     world.force_rolls([0, 0]);
     land(&mut world, CASTER, VICTIM, TCANCEL_ID);
     assert_eq!(
@@ -33,9 +26,6 @@ fn target_cancel_clears_the_target_and_aborts() {
     );
 }
 
-/// What the victim, who had the mob selected, has selected after a 100 %
-/// `TargetCancel` whose roll came out as `roll`. `prepare` may change the
-/// victim and the skill first.
 fn selected_after_cancel(roll: i32, prepare: impl FnOnce(&mut World, &mut Skill)) -> Option<i32> {
     let (mut world, _db, _l) = cc2_world();
     let _rx = caster_and_victim(&mut world);
@@ -48,12 +38,6 @@ fn selected_after_cancel(roll: i32, prepare: impl FnOnce(&mut World, &mut Skill)
     world.comp::<TargetRef>(VICTIM).0
 }
 
-/// What no roll gets past. The abnormals of an invincible target veto
-/// `TargetCancel.calcSuccess` before the chance is rolled, and the roll goes
-/// through `Formulas.calcProbability` (`magicLevel + chance − targetLevel`),
-/// not against the raw percentage — so the victim's level counts, and the same
-/// 100 %-on-paper Shield Bash slides off a target far above the skill's magic
-/// level (0 here).
 #[test]
 fn target_cancel_is_refused_by_invincibility_a_zero_chance_and_a_high_level() {
     assert_eq!(selected_after_cancel(0, |_, _| {}), None, "nothing refuses");
@@ -63,7 +47,6 @@ fn target_cancel_is_refused_by_invincibility_a_zero_chance_and_a_high_level() {
         "INVINCIBILITY",
     ] {
         let kept = selected_after_cancel(0, |world, _| {
-            // A buff whose only relevant property is its abnormal type.
             let shield = cc_skill(9320, SkillEffect::BlockControl, abnormal);
             world.data.skill_data.insert_for_test(shield);
             land(world, CASTER, VICTIM, 9320);
@@ -78,16 +61,11 @@ fn target_cancel_is_refused_by_invincibility_a_zero_chance_and_a_high_level() {
     assert_eq!(kept, Some(NPC_OID), "a level-100 target");
 }
 
-/// `calcProbability` multiplies the threshold (`0 + 100 - 5` here) by
-/// `calcAttributeBonus` and `calcGeneralTraitBonus(…, ignoreResistance =
-/// false)`: a victim resisting the skill's element or trait shrugs off a
-/// `TargetCancel` that would otherwise land on the same roll.
 #[test]
 fn a_trait_or_element_resistance_lowers_the_target_cancel_chance() {
     use data::model::skill::traits::TraitType;
     use data::model::stats::Element;
 
-    // A 50 % resistance halves the threshold: a roll of 60 separates them.
     let shock = |resist: bool| {
         selected_after_cancel(60, |world, skill| {
             skill.trait_type = TraitType::Shock;
@@ -96,7 +74,8 @@ fn a_trait_or_element_resistance_lowers_the_target_cancel_chance() {
             }
         })
     };
-    // `calcAttributeBonus` floors at 0.75: ~71 against ~95, so a roll of 80.
+    // The attribute bonus floors at 0.75: about 71 against 95, so a roll of 80
+    // separates them.
     let fire = |resist: bool| {
         selected_after_cancel(80, |world, skill| {
             skill.attribute_type = Some(Element::Fire);
@@ -116,11 +95,6 @@ fn a_trait_or_element_resistance_lowers_the_target_cancel_chance() {
     }
 }
 
-/// `UNTARGETABLE` and `TARGETING_DISABLED` are the two halves of Java's one
-/// gate in `Action`/`AttackRequest`: `(!obj.isTargetable() ||
-/// player.isTargetingDisabled())`. The first sits on the *clicked* object, the
-/// second on the *clicker*; each alone refuses the click, and ends with its
-/// buff.
 #[test]
 fn untargetable_sits_on_the_target_and_targeting_disabled_on_the_clicker() {
     let (mut world, _db, _l) = cc2_world();
@@ -136,7 +110,6 @@ fn untargetable_sits_on_the_target_and_targeting_disabled_on_the_clicker() {
     ));
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    // What a click on the mob selects, from nothing selected.
     let click = |world: &mut World| {
         world.comp_mut::<TargetRef>(CASTER).0 = None;
         handle_action(world, CID, &action_body(NPC_OID, 0));
@@ -158,15 +131,11 @@ fn untargetable_sits_on_the_target_and_targeting_disabled_on_the_clicker() {
     }
     assert_eq!(click(&mut world), Some(NPC_OID), "and both end");
 
-    // The wrong way round neither stops the click.
     land(&mut world, CASTER, NPC_OID, 9326);
     land(&mut world, CASTER, CASTER, 9325);
     assert_eq!(click(&mut world), Some(NPC_OID));
 }
 
-/// `DisableTargeting.onStart`: the bearer drops its own target and its
-/// attack order. `Untargetable.onStart` (a player bearer): whoever had the
-/// bearer selected lets go.
 #[test]
 fn targeting_effects_drop_the_selections_they_forbid() {
     let (mut world, _db, _l) = cc2_world();
@@ -211,14 +180,6 @@ fn targeting_effects_drop_the_selections_they_forbid() {
     );
 }
 
-/// G34 S4 sub-slice 3 — `TargetMe` (Aggression 28, Aggression Aura 18) and
-/// `TargetMeProbability` (Vengeance 368).
-///
-/// **Both are `if (effected.isPlayable())` in Java**, so taunting a *monster*
-/// through them does nothing — a mob's aggro comes from the `AddHate`/`GetAgro`
-/// effects the same skills carry. That is why Aggression declares both, and
-/// why this asserts the monster case explicitly: implementing `TargetMe` as
-/// "force any target" would look right in every player-vs-player test.
 #[test]
 fn target_me_locks_a_playable_and_ignores_a_monster() {
     let (mut world, _db, _l) = cc2_world();
@@ -231,7 +192,6 @@ fn target_me_locks_a_playable_and_ignores_a_monster() {
     let victim = 5951;
     let _v = ingame_player_access(&mut world, 2, victim, 0);
 
-    // A monster: nothing happens, no lock.
     land(&mut world, CASTER, NPC_OID, 9331);
     assert!(
         !world
@@ -240,7 +200,6 @@ fn target_me_locks_a_playable_and_ignores_a_monster() {
         "Java's isPlayable() guard means a mob is never locked by TargetMe"
     );
 
-    // A player: target forced to the caster and locked there.
     land(&mut world, CASTER, victim, 9331);
     assert_eq!(
         world.comp::<TargetRef>(victim).0,
@@ -256,7 +215,6 @@ fn target_me_locks_a_playable_and_ignores_a_monster() {
         "…and locked"
     );
 
-    // `TargetMe.onExit` — the lock goes with the buff.
     effects::handle_buff_expire(&mut world, victim, 9331);
     assert!(
         !world
@@ -266,11 +224,6 @@ fn target_me_locks_a_playable_and_ignores_a_monster() {
     );
 }
 
-/// `TargetMe` is a continuous effect: its target swap and lock are `onStart`,
-/// which runs only once the debuff lands. A debuff-blocked victim refuses the
-/// taunt, so nothing is locked — before round 12 the swap ran as an instant
-/// effect, ahead of the land roll, and a resisted taunt locked the victim with
-/// no buff left to lift it.
 #[test]
 fn a_resisted_target_me_locks_nothing() {
     let (mut world, _db, _l) = cc2_world();
@@ -296,10 +249,6 @@ fn a_resisted_target_me_locks_nothing() {
     );
 }
 
-/// The lock's whole purpose: `Npc.canTarget` refuses a *different NPC* while it
-/// holds ("Failed to change enmity"). `PlayerClick` and the summon, trap and
-/// decoy clicks refuse the same way (round 10); items, doors and static
-/// objects can still be clicked, so it is not a blanket targeting freeze.
 #[test]
 fn a_locked_target_cannot_click_a_different_npc() {
     let (mut world, _db, _l) = cc2_world();
@@ -312,7 +261,6 @@ fn a_locked_target_cannot_click_a_different_npc() {
     let other_npc = NPC_OID + 1;
     add_test_npc(&mut world, other_npc, 20001, "Monster", 5, 120, 0, 0);
 
-    // Lock the caster onto the first mob, then try to click the second.
     world
         .objects
         .add_components(&CASTER, model::components::combat::LockedTarget(NPC_OID));
@@ -329,7 +277,6 @@ fn a_locked_target_cannot_click_a_different_npc() {
         "and the selection did not move"
     );
 
-    // The locked NPC itself is still clickable.
     handle_action(&mut world, CID, &action_body(NPC_OID, 0));
     assert_eq!(
         world.comp::<TargetRef>(CASTER).0,
@@ -338,9 +285,6 @@ fn a_locked_target_cannot_click_a_different_npc() {
     );
 }
 
-/// **A locked target cannot be cancelled either.** `RequestTargetCanceld`
-/// refuses with "Failed to remove enmity." while `isLockedTarget()`, before it
-/// touches the cast or the selection.
 #[test]
 fn a_locked_target_cannot_be_cancelled() {
     let (mut world, _db, _l) = cc2_world();
@@ -368,11 +312,6 @@ fn a_locked_target_cannot_be_cancelled() {
     );
 }
 
-/// **`UNDEAD_REAL_ENEMY`** — the priest anti-undead auras (Sanctuary 97, Holy
-/// Aura 107, Repose 1034, Requiem 1049) are `SELF` + `POINT_BLANK`, so without
-/// this filter they sweep *everything* nearby: friendly players and every
-/// non-undead mob alike. That is what made it the one live correctness bug on
-/// the affect axis rather than a missing nicety.
 #[test]
 fn an_undead_aura_spares_the_living_and_the_caster() {
     let (mut world, _db, _l) = cc2_world();
@@ -406,9 +345,6 @@ fn an_undead_aura_spares_the_living_and_the_caster() {
     );
 }
 
-/// **`OTHERS`** (Battle Stance 426, Spell Stance 427, Summon Friend 1403) — the
-/// current selection, with exactly one rule: it may not be you, and Java
-/// refuses with its own message rather than the generic invalid-target one.
 #[test]
 fn the_others_target_type_refuses_the_caster_with_its_own_message() {
     const STANCE: i32 = 9335;

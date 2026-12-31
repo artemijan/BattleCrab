@@ -1,6 +1,3 @@
-//! Ertheia's newbie chain, first half: 10732–10739 and the Faeron Training
-//! Grounds (251, 252), on the real templates and htmls.
-
 use super::*;
 use crate::game_loop::testutils::story::{self, beside, complete};
 
@@ -60,14 +57,12 @@ pub(super) fn npc_here(world: &mut World, npc_id: i32) -> i32 {
     game_loop::npc::spawn::spawn_npc_at(world, npc_id, p.x + 50, p.y, p.z, 0).expect("spawned")
 }
 
-/// Next to `npc`, by a real teleport (the region cell follows).
+/// A real teleport, so the region cell follows.
 fn teleport_by(world: &mut World, npc: i32) {
     let p = *world.position(npc);
     crate::game_loop::death::teleport_player(world, PLAYER, p.x + 30, p.y, p.z);
 }
 
-/// Navari to Gereth, Gereth's recommendation (once — F85) through Dia to
-/// Ayanthe for a wizard; a human never sees any of it.
 #[test]
 fn q10732_and_q10733_lead_a_wizard_to_ayanthe() {
     let (mut world, mut rx) = ertheia_world(1, ERTHEIA_WIZARD);
@@ -106,7 +101,6 @@ fn q10732_and_q10733_lead_a_wizard_to_ayanthe() {
         "quest item gone"
     );
 
-    // Another race: the quest is not offered.
     let (mut world, _rx) = ertheia_world(1, ERTHEIA_WIZARD);
     set_level_race(&mut world, PLAYER, 1, 0);
     let navari = beside(&mut world, NAVARI);
@@ -115,9 +109,6 @@ fn q10732_and_q10733_lead_a_wizard_to_ayanthe() {
     assert_eq!(quest_cond(&world, PLAYER, Q10732), None);
 }
 
-/// A fighter's Do Or Die: conds 1, 3, 5, 6, 8; the guide's buffs; F82 (the
-/// start button checks the restrictions) and F83 (`other_buffs` only at the
-/// guide's step), F86 (all eight buffs land).
 #[test]
 fn q10734_fighter_beats_two_dummies() {
     let (mut world, _rx) = ertheia_world(2, ERTHEIA_FIGHTER);
@@ -169,9 +160,6 @@ fn q10734_fighter_beats_two_dummies() {
     assert!(quest_completed(&world, PLAYER, Q10734));
 }
 
-/// The wizard's training grounds: Floatos, shots, more Floatos, Ratels and
-/// Ayanthe's reward. Leaving at cond 4 and coming back finds the stage's
-/// pair respawned (F84).
 #[test]
 fn q10735_runs_the_faeron_training_grounds() {
     let (mut world, mut rx) = ertheia_world(5, ERTHEIA_WIZARD);
@@ -211,7 +199,6 @@ fn q10735_runs_the_faeron_training_grounds() {
     assert_eq!(item_count(&world, PLAYER, SPIRITSHOTS), 150, "shots once");
     assert_eq!(alive(&world, id, FLOATO2).len(), 2);
 
-    // Leave mid-stage; the new instance has no Floatos until the talk.
     event(
         &mut world,
         teacher,
@@ -246,8 +233,6 @@ fn q10735_runs_the_faeron_training_grounds() {
     }
     assert_eq!(quest_cond(&world, PLAYER, Q10735), Some(7));
 
-    // "Talk to Ayanthe to leave the training grounds": her `exit_instance`
-    // takes the player out before the report outside.
     event(
         &mut world,
         teacher,
@@ -259,7 +244,6 @@ fn q10735_runs_the_faeron_training_grounds() {
     assert!(quest_completed(&world, PLAYER, Q10735));
     assert_eq!(item_count(&world, PLAYER, SPIRITSHOTS), 650);
 
-    // Q10736 is the fighter's; a wizard is not offered it.
     let katalin = beside(&mut world, KATALIN);
     talk(&mut world, katalin, Q10736);
     event(&mut world, katalin, Q10736, "33943-02.htm");
@@ -267,8 +251,6 @@ fn q10735_runs_the_faeron_training_grounds() {
     let _ = SOULSHOTS;
 }
 
-/// A fighter's 10737–10739: the support box (once — F82) to Grakon for
-/// fists, the note to Evna, the four boxes and Sivanthe's gear.
 #[test]
 fn q10737_to_q10739_equip_a_fighter() {
     let (mut world, _rx) = ertheia_world(6, ERTHEIA_FIGHTER);
@@ -323,10 +305,6 @@ fn q10737_to_q10739_equip_a_fighter() {
     assert_eq!(item_count(&world, PLAYER, ACCESSORY_BOX), 0);
 }
 
-// ---------------------------------------------------------------------------
-// Batch 7: 10740–10746, the Remembrance Tower, Karaphon Habitat (253).
-// ---------------------------------------------------------------------------
-
 const Q10740: &str = "Q10740_NeverForget";
 const Q10741: &str = "Q10741_ADraughtForTheCold";
 const Q10742: &str = "Q10742_AFurryFriend";
@@ -345,14 +323,11 @@ const KEEN_HONEYBEE: i32 = 23460;
 const KEEN_GROWLER: i32 = 23461;
 const KARLA: i32 = 33933;
 
-/// Kills a new `npc_id` next to wherever the player stands.
 pub(super) fn kill_beside(world: &mut World, npc_id: i32) {
     let mob = beside(world, npc_id);
     slay(world, PLAYER, mob);
 }
 
-/// Sivanthe's relics, the tower lighting up for 3 s (its emitter on and
-/// off), Sivanthe's ring.
 #[test]
 fn q10740_lights_the_remembrance_tower() {
     let (mut world, mut rx) = ertheia_world(8, ERTHEIA_FIGHTER);
@@ -385,7 +360,6 @@ fn q10740_lights_the_remembrance_tower() {
     assert_eq!(item_count(&world, PLAYER, 875), 2);
 }
 
-/// Ten jars (once — F85), honey from the bees, meat from the Kikus.
 #[test]
 fn q10741_fills_ten_honey_jars() {
     let (mut world, _rx) = ertheia_world(10, ERTHEIA_FIGHTER);
@@ -408,9 +382,6 @@ fn q10741_fills_ten_honey_jars() {
     assert!(quest_completed(&world, PLAYER, Q10741));
 }
 
-/// Ricky's run: the start Ricky on Leira's route (once — F89), leaving at
-/// its end; the caves' own `caveId`s; the wrong cave's Kiku; Ricky following
-/// the player back to Leira.
 #[test]
 fn q10742_brings_ricky_home() {
     let (mut world, mut rx) = ertheia_world(11, ERTHEIA_FIGHTER);
@@ -431,7 +402,6 @@ fn q10742_brings_ricky_home() {
     advance_world(&mut world, 15);
     assert!(living(&world, RICKY).is_empty(), "gone at the route's end");
 
-    // The three caves, from their spawn lines.
     let mut caves = Vec::new();
     let lines: Vec<(usize, usize, usize)> = world
         .data
@@ -486,10 +456,8 @@ fn q10742_brings_ricky_home() {
     event(&mut world, right, Q10742, "spawn_ricky");
     assert_eq!(living(&world, RICKY).len(), 1, "only one follows");
 
-    // Back at Leira's, with Ricky beside.
     teleport_by(&mut world, leira);
     let me = *world.position(PLAYER);
-    // As if Ricky had walked along: drop the leg in flight, then place him.
     world
         .objects
         .remove_component::<model::components::space::Movement>(&ricky[0]);
@@ -506,8 +474,6 @@ fn q10742_brings_ricky_home() {
     assert!(quest_completed(&world, PLAYER, Q10742));
 }
 
-/// Every third Growler brings out an Evolved Growler on the player; ten
-/// spores from those.
 #[test]
 fn q10743_evolves_every_third_growler() {
     let (mut world, _rx) = ertheia_world(13, ERTHEIA_FIGHTER);
@@ -526,9 +492,6 @@ fn q10743_evolves_every_third_growler() {
     assert_eq!(quest_cond(&world, PLAYER, Q10743), Some(2));
 }
 
-/// Karaphon Habitat: the Quest and Reenter entry conditions, the
-/// Karaphon's ingredients (cond 1 only — F87), the 12 h 45 min penalty and
-/// its SM, Dolkin's double once (F88), the report and Karla's box.
 #[test]
 fn q10745_runs_the_karaphon_habitat() {
     let (mut world, mut rx) = ertheia_world(17, ERTHEIA_WIZARD);
@@ -592,7 +555,6 @@ fn q10745_runs_the_karaphon_habitat() {
     advance_world(&mut world, 10);
     teleport_by(&mut world, dolkin);
 
-    // Back at cond 1 (by hand), the penalty still bars the way.
     set_quest_var(&mut world, PLAYER, Q10745, "cond", "1");
     drain(&mut rx);
     event(&mut world, dolkin, "KaraphonHabitat", "enter_instance");
@@ -616,8 +578,6 @@ fn q10745_runs_the_karaphon_habitat() {
     assert_eq!(item_count(&world, PLAYER, 40263), 1, "the mage's box");
 }
 
-/// `calculateReenterTime`: the next of a template's daily and weekly resets, in
-/// UTC and strictly after now; a fixed delay beats them all.
 #[test]
 fn reenter_times_follow_the_template() {
     const MINUTE: i64 = 60_000;
@@ -686,7 +646,6 @@ fn reenter_times_follow_the_template() {
     assert_eq!(reenter_time(""), -1, "no reset: no penalty");
 }
 
-/// Karla to Astiel, the trip to Gludin, Levian's equipment set.
 #[test]
 fn q10746_sends_the_player_to_gludin() {
     let (mut world, _rx) = ertheia_world(19, ERTHEIA_FIGHTER);

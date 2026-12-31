@@ -1,8 +1,3 @@
-//! Parity round 10, `Player` lines 1-4000 and `PlayerStat`: the lines
-//! `useEquippableItem` sends, the `MaxAdena` cap, `destroyItemByItemId` for
-//! adena and for "all", `removeExpAndSp`, and the reputation setter's
-//! message and relation broadcast.
-
 use super::*;
 use crate::game_loop::character::inventory;
 use data::item_data::ADENA_ID;
@@ -14,13 +9,10 @@ const PLAYER: i32 = 3101;
 const VIEWER: i32 = 3102;
 const CID: u32 = 1;
 const VIEWER_CID: u32 = 2;
-/// Synthetic agathion charms, with no skills to summon anything.
 const CHARM_A: i32 = 9_700_001;
 const CHARM_B: i32 = 9_700_002;
 const CHARM_C: i32 = 9_700_003;
-/// A plain stackable etc item.
 const PEBBLE: i32 = 9_700_010;
-/// A chest piece on the dist (what `equip_effect_tests` wears).
 const CHEST: i32 = 23;
 
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
@@ -32,8 +24,8 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         t.name = "Charm".into();
         t.kind = ItemKind::Armor;
         t.body_part = data::item_data::SLOT_AGATHION;
-        // No mana and no time limit (`ItemTemplate::default()` has 0 mana,
-        // which `on_item_equipped` would burn out on the spot).
+        // `ItemTemplate::default()` has 0 mana, which `on_item_equipped` would
+        // burn out on the spot; -1 means no time limit.
         t.duration = -1;
         t.time = -1;
         world.data.item_data.insert_for_test(t);
@@ -55,7 +47,6 @@ fn use_now(world: &mut World, item_oid: i32) {
     crate::game_loop::items::use_equippable_item_now(world, CID, PLAYER, item_oid);
 }
 
-/// The system message ids in a batch, in order, that fall in `range`.
 fn sms_in(out: &[Vec<u8>], range: std::ops::RangeInclusive<i16>) -> Vec<i16> {
     out.iter()
         .filter(|p| p[0] == server_packets::opcodes::SYSTEM_MESSAGE)
@@ -64,8 +55,6 @@ fn sms_in(out: &[Vec<u8>], range: std::ops::RangeInclusive<i16>) -> Vec<i16> {
         .collect()
 }
 
-/// `useEquippableItem`: "You have equipped your $s1." on, "$s1 has been
-/// unequipped." off. The port sent neither.
 #[test]
 fn equipping_and_taking_off_say_so() {
     let (mut world, mut rx) = world();
@@ -81,10 +70,6 @@ fn equipping_and_taking_off_say_so() {
     assert!(has_sm(&drain(&mut rx), sm_ids::S1_HAS_BEEN_UNEQUIPPED));
 }
 
-/// An agathion into an empty first slot is the primary one (its power
-/// unlocked, then "summoned as a Primary Agathion"); the next one is a
-/// secondary; taking one off seals its power. With no slot open, "No
-/// equipment slot available."
 #[test]
 fn agathions_are_primary_then_secondary_and_sealed() {
     let (mut world, mut rx) = world();
@@ -133,8 +118,6 @@ fn agathions_are_primary_then_secondary_and_sealed() {
     assert!(world.bag(PLAYER).paperdoll_slot_of(c).is_none());
 }
 
-/// `Player.addAdena`: a gain is held to `MaxAdena - getAdena()`, and a full
-/// purse takes nothing.
 #[test]
 fn adena_gains_stop_at_max_adena() {
     let (mut world, _rx) = world();
@@ -147,8 +130,6 @@ fn adena_gains_stop_at_max_adena() {
     assert_eq!(inventory::adena(&world, PLAYER), held + 1000);
 }
 
-/// `destroyItemByItemId` hands adena to `reduceAdena` (its own messages),
-/// and a negative count takes everything of the item.
 #[test]
 fn destroy_by_item_id_adena_and_all() {
     let (mut world, mut rx) = world();
@@ -180,9 +161,6 @@ fn destroy_by_item_id_adena_and_all() {
     assert!(has_sm(&drain(&mut rx), sm_ids::S2_S1_S_DISAPPEARED));
 }
 
-/// `PlayerStat.removeExpAndSp`: both "decreased" lines, and no delevel at or
-/// under `DelevelMinimum` (85 on the dist): the loss stops at the level's
-/// threshold. Above it the level follows the exp down.
 #[test]
 fn remove_exp_and_sp_keeps_the_level_under_delevel_minimum() {
     let (mut world, mut rx) = world();
@@ -215,9 +193,6 @@ fn remove_exp_and_sp_keeps_the_level_under_delevel_minimum() {
     assert!(!has_sm(&out, sm_ids::YOUR_XP_HAS_DECREASED_BY_S1), "quiet");
 }
 
-/// Exp worked off a PK's karma goes through `setReputation`: "Your
-/// reputation has been changed to $s1.", and a `RelationChanged` to whoever
-/// can see them.
 #[test]
 fn karma_worked_off_by_exp_is_announced() {
     let (mut world, mut rx) = world();

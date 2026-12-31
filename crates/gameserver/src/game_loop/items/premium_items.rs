@@ -1,6 +1,3 @@
-//! The Dimensional Merchant's item mailbox (`character_premium_items`):
-//! `ExGetPremiumItemList` shows it, `RequestWithDrawPremiumItem` takes from it.
-
 use crate::game_loop::helpers::{player_and_fields, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -8,7 +5,6 @@ use data::model::components::social::PremiumItems;
 use data::model::inventory::Inventory;
 use network::server_packets::{self, sm_ids};
 
-/// The merchant's `getDimensonalItem` event: the list, or "no more items".
 pub(crate) fn show_list(world: &World, client_id: u32, player: i32) {
     match world.objects.get_component::<PremiumItems>(&player) {
         Some(items) if !items.0.is_empty() => send_to_client(
@@ -24,7 +20,6 @@ pub(crate) fn show_list(world: &World, client_id: u32, player: i32) {
     }
 }
 
-/// `EnterWorld`: `ExNotifyPremiumItem` when the mailbox holds anything.
 pub(crate) fn on_enter_world(world: &World, client_id: u32, player: i32) {
     if world
         .objects
@@ -35,7 +30,6 @@ pub(crate) fn on_enter_world(world: &World, client_id: u32, player: i32) {
     }
 }
 
-/// `isInventoryUnder90(false)`: non-quest items at most 90 % of the limit.
 pub(crate) fn inventory_under_90(world: &World, player: i32) -> bool {
     let size = world
         .objects
@@ -45,7 +39,6 @@ pub(crate) fn inventory_under_90(world: &World, player: i32) -> bool {
     size.to_f64() <= f64::from(limit) * 0.9
 }
 
-/// `RequestWithDrawPremiumItem`.
 pub(crate) fn handle_request_withdraw_premium_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (item_num, char_id, count))) =
         player_and_fields::<(i32, i32, i64)>(world, client_id, body)
@@ -137,10 +130,6 @@ pub(crate) fn handle_request_withdraw_premium_item(world: &mut World, client_id:
     show_list(world, client_id, player);
 }
 
-/// `player.addItem(TRANSFER, itemId, count, target, true)`: the "You have
-/// obtained" message, then the item, dropped at the player's feet when the
-/// bag is now over its slot limit. Left: the herb arm (an `exImmediateEffect`
-/// etc item is cast, not kept); no Dimensional Merchant item is a herb.
 fn give(world: &mut World, client_id: u32, player: i32, item_id: i32, count: i64) {
     let Some(template) = world.data.item_data.get(item_id) else {
         return;

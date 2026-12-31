@@ -1,7 +1,3 @@
-//! The lobby: which names a new character may take, where it starts, the PIN
-//! window, and what goes over the login link for them.
-//! Deterministic: no roll, the clock pinned where it is read.
-
 use super::*;
 use crate::game_loop::client::secondary_auth;
 
@@ -14,9 +10,6 @@ fn lobby(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     rx
 }
 
-// --- A new character ---------------------------------------------------------------
-
-/// What a client in the [`lobby`] is sent when `handler` gets `body` from it.
 fn lobby_answer(
     world: &mut World,
     handler: fn(&mut World, u32, &[u8]),
@@ -27,21 +20,17 @@ fn lobby_answer(
     drain(&mut rx)
 }
 
-/// The lobby's answer to creating a character called `name`; nothing once the
-/// name has gone on to the DB.
 fn create(world: &mut World, name: &str) -> Vec<Vec<u8>> {
     let body = character_create_body(name, 0);
     lobby_answer(world, handle_character_create, &body)
 }
 
-/// The same for `RequestCharacterNameCreatable`.
 fn probe(world: &mut World, name: &str) -> Vec<Vec<u8>> {
     let handler = handle_request_character_name_creatable;
     lobby_answer(world, handler, &name_body(name))
 }
 
-/// `CharacterCreate`: `StringUtil.isAlphaNumeric` (letters and decimal
-/// digits of the BMP), then `CnameTemplate` in full; the 16 limit counts
+/// Names are letters and digits matching the template; the 16 limit counts
 /// UTF-16 units.
 #[test]
 fn character_names_take_is_alpha_numeric_and_the_name_template() {
@@ -63,12 +52,10 @@ fn character_names_take_is_alpha_numeric_and_the_name_template() {
     world.cfg.server.char_name_template = "[A-Z][a-z]*".into();
     assert_eq!(create(&mut world, "lower"), vec![fail(4)]);
     commons::assert_empty!(create(&mut world, "Upper"));
-    // A broken pattern falls back to `.*`.
     world.cfg.server.char_name_template = "[".into();
     commons::assert_empty!(create(&mut world, "lower"));
 }
 
-/// `RequestCharacterNameCreatable` runs the same two checks.
 #[test]
 fn the_name_creatable_probe_takes_the_same_checks() {
     let (mut world, ..) = combat_test_world();
@@ -80,9 +67,6 @@ fn the_name_creatable_probe_takes_the_same_checks() {
     assert!(probe(&mut world, "Upper").is_empty(), "asked of the DB");
 }
 
-/// `FakePlayerData.getProperName(_name) != null`: a fake player's name, any
-/// case, is `INCORRECT_NAME` at creation and `NAME_ALREADY_EXISTS` at the probe.
-/// Only a kept `<fakePlayer>` template (`EnableFakePlayers` on) names one.
 #[test]
 fn a_fake_players_name_is_refused() {
     use network::server_packets::char_create_fail as fail;
@@ -99,7 +83,6 @@ fn a_fake_players_name_is_refused() {
         probe(&mut world, "EVI"),
         vec![server_packets::ex_is_char_name_creatable(2)]
     );
-    // The 16-character limit is still tested first.
     world
         .data
         .npc_data
@@ -107,8 +90,6 @@ fn a_fake_players_name_is_refused() {
     assert_eq!(create(&mut world, "Abcdefghijklmnopq"), vec![fail(3)]);
 }
 
-/// `initNewChar`: `StartingLocation.ini`'s point comes first, then, with the
-/// faction system on, its `StartingLocation`; neither on the dist.
 #[test]
 fn a_new_character_starts_at_the_custom_then_the_faction_start() {
     const CUSTOM: (i32, i32, i32) = (1, 2, 3);
@@ -133,8 +114,6 @@ fn a_new_character_starts_at_the_custom_then_the_faction_start() {
     assert_eq!(start(false, true), FACTION, "the faction system on");
     assert_eq!(start(true, true), CUSTOM, "both: the custom point wins");
 }
-
-// --- The login link: SecondaryAuth and ChangePassword -------------------------
 
 fn sa_world() -> (
     World,
@@ -172,7 +151,6 @@ fn pin_vars(db_rx: &mut db::CmdRx) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The PIN check answers OK, and nothing stops the character select.
 #[track_caller]
 fn assert_let_through(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
     secondary_auth::handle_check(world, 9);
@@ -180,10 +158,6 @@ fn assert_let_through(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes
     assert!(!secondary_auth::gate_character_select(world, 9));
 }
 
-/// With `SecondaryAuth.xml` on, `CharacterSelect` opens the PIN window
-/// instead of selecting: NEW without a stored PIN. A forbidden or short PIN
-/// is a `WRONG_PATTERN` ack; a good one is stored hashed and acked. A wrong
-/// PIN counts a try, the right one authes the client and the select goes on.
 #[test]
 fn the_pin_gates_character_select() {
     let (mut world, mut db_rx, _link, mut rx) = sa_world();
@@ -218,7 +192,6 @@ fn the_pin_gates_character_select() {
     let hash = commons::crypt::sha1_password("246813");
     assert_eq!(pin_vars(&mut db_rx), vec![("secauth_pwd".into(), hash)]);
 
-    // A set PIN prompts.
     select_slot_0(&mut world);
     assert_eq!(
         drain(&mut rx),
@@ -244,13 +217,9 @@ fn the_pin_gates_character_select() {
         vec![("secauth_wte".into(), "0".into())]
     );
 
-    // Authed: the check answers OK and the select is no longer stopped.
     assert_let_through(&mut world, &mut rx);
 }
 
-/// The `maxAttempts`-th wrong PIN bans the account and the IP at the login
-/// server for `banTime` minutes, sends the `SATempBan` mail, and closes the
-/// client with `PASSWORD_BAN`.
 #[test]
 fn the_last_wrong_pin_bans_at_the_login_server() {
     let (mut world, mut db_rx, mut link, mut rx) = sa_world();
@@ -287,8 +256,6 @@ fn the_last_wrong_pin_bans_at_the_login_server() {
     )));
 }
 
-/// With the system off, which is the default, the check answers OK and nothing
-/// is gated.
 #[test]
 fn the_pin_is_off_by_default_and_lets_the_lobby_through() {
     let (mut world, ..) = admin_world();
@@ -297,9 +264,6 @@ fn the_pin_is_off_by_default_and_lets_the_lobby_through() {
     assert_let_through(&mut world, &mut rx);
 }
 
-/// `.changepassword` (registered with `AllowChangePassword`): the three
-/// tokens are checked here and sent to the login server; its
-/// `ChangePasswordResponse` line reaches the named player.
 #[test]
 fn change_password_goes_to_the_login_server() {
     let (mut world, _db_tx, _db_rx, mut link) = admin_world();
@@ -350,7 +314,6 @@ fn change_password_goes_to_the_login_server() {
     );
 }
 
-/// The three login-link packets, byte for byte as Java writes them.
 #[test]
 fn the_login_link_packets_are_javas() {
     use network::loginlink::packets;
@@ -384,9 +347,6 @@ fn the_login_link_packets_are_javas() {
     );
 }
 
-/// A `CharacterSelect` (or a `RequestEx2ndPasswordCheck`) before the PIN rows
-/// are in opens the window once they arrive, as Java's synchronous read
-/// opens it at once.
 #[test]
 fn the_pin_window_waits_for_the_rows() {
     let (mut world, ..) = admin_world();

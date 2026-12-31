@@ -1,6 +1,3 @@
-//! Dinford — port of `ai/areas/GardenOfSpirits/Dinford`: the Unworldly
-//! Visitors' trader, with two faction shops behind `menu_select`.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const DINFORD: i32 = 34236;

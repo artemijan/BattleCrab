@@ -1,5 +1,3 @@
-//! Salvation clan missions (pledge V2 ex 0x142 / 0x143).
-
 use super::mission_handlers::{claim, test_mission};
 use super::*;
 use crate::game_loop::clans::mission::{self, DAILY_MISSION_COUNT, DAILY_MISSION_ONE_TIME};
@@ -10,8 +8,8 @@ use network::client_packets::ex_opcodes as exop;
 const CLAN: i32 = 5000;
 const A: i32 = 3001;
 const TOKEN: i32 = 45811;
-/// The dist's missions start at 99; the test world's experience table stops
-/// at 81, so these use 80.
+/// The dist's missions start at level 99 but the test experience table stops at
+/// 81, so these use 80.
 const MISSION_LEVEL: i32 = 80;
 
 fn level_mission(id: i32, min_level: i32, dual: bool) -> DailyMission {
@@ -51,7 +49,6 @@ fn count(pkts: &[Vec<u8>]) -> Option<(i32, i32)> {
     ))
 }
 
-/// Whether A's mission 3001 was sent to the database with `status`.
 fn stored_with_status(db_rx: &mut db::CmdRx, status: i32) -> bool {
     drain_db(db_rx).iter().any(|c| {
         matches!(c, db::DbCommand::StoreDailyMission { char_id: A, reward_id: 3001, status: s, .. }
@@ -59,9 +56,6 @@ fn stored_with_status(db_rx: &mut db::CmdRx, status: i32) -> bool {
     })
 }
 
-/// The window lists the main-class mission (the dual one stays hidden),
-/// locked below its level; the count reads 0 of 16. F14: the claim then pays
-/// nothing (Java paid every level mission at any level).
 #[test]
 fn a_mission_is_locked_below_its_level() {
     let (mut world, _db, mut a) = setup(79);
@@ -79,9 +73,6 @@ fn a_mission_is_locked_below_its_level() {
     assert_eq!(info(&pkts), Some(vec![(3001, 80, 1)]));
 }
 
-/// Reaching the level makes the entry available (saved, row and count
-/// sent). The claim then pays reputation, fame and the item once, records
-/// the one-time list and completes the entry; a second claim pays nothing.
 #[test]
 fn level_up_then_claim_once() {
     let (mut world, mut db_rx, mut a) = setup(79);
@@ -110,13 +101,11 @@ fn level_up_then_claim_once() {
     assert!(e.recently_completed);
     assert!(stored_with_status(&mut db_rx, 3));
 
-    // Still listed (recently completed), but claimed: nothing more.
     claim(&mut world, 1, 3001);
     assert_eq!(world.clans[&CLAN].reputation_score, 300);
     assert_eq!(count_of_item(&world, A, TOKEN), 1);
 }
 
-/// Without a clan the window gets only the count, and a claim is ignored.
 #[test]
 fn clanless_player_gets_only_the_count() {
     let (mut world, _db, mut a) = setup(80);
@@ -130,7 +119,6 @@ fn clanless_player_gets_only_the_count() {
     assert_eq!(count_of_item(&world, A, TOKEN), 0);
 }
 
-/// Wednesday clears the weekly claim count, online and in the DB.
 #[test]
 fn weekly_reset_clears_the_count() {
     let (mut world, mut db_rx, _a) = setup(80);

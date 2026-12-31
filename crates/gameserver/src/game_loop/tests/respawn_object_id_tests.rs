@@ -1,6 +1,3 @@
-//! `Spawn.respawnNpc(oldNpc)`: a decayed NPC comes back as the same object,
-//! under its old id, from a spawn line, a fort or a castle's garrison.
-
 use super::*;
 use crate::game_loop::scheduler::ScheduledTask;
 use data::model::fort::{Fort, FortNpc, FortRole};
@@ -20,8 +17,6 @@ fn spot() -> SiegeSpawn {
     }
 }
 
-/// After its 60 s delay the decayed `oid` is back under its own id, and no new
-/// id was drawn.
 #[track_caller]
 fn assert_returns_under_its_id(world: &mut World, oid: i32) {
     let next_before = world.next_npc_object_id;
@@ -30,8 +25,6 @@ fn assert_returns_under_its_id(world: &mut World, oid: i32) {
     assert_eq!(world.next_npc_object_id, next_before, "no new id drawn");
 }
 
-/// `Spawn.respawnNpc(oldNpc)`: the decayed NPC comes back as the same object,
-/// under its old id, so a selection kept out of view points at it again.
 #[test]
 fn a_respawn_keeps_the_object_id() {
     let (mut world, ..) = admin_world();
@@ -65,8 +58,6 @@ fn a_respawn_keeps_the_object_id() {
     );
 }
 
-/// `Spawn.respawnNpc(oldNpc)` for a fortress NPC: it comes back under its
-/// own object id, and no new id is drawn.
 #[test]
 fn a_fortress_respawn_keeps_the_object_id() {
     let (mut world, ..) = test_world();
@@ -114,8 +105,6 @@ fn a_fortress_respawn_keeps_the_object_id() {
     );
 }
 
-/// `Spawn.respawnNpc(oldNpc)` for a castle garrison guard: the slot's guard
-/// comes back under its own object id.
 #[test]
 fn a_siege_guard_respawn_keeps_the_object_id() {
     let (mut world, ..) = test_world();

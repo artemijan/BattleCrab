@@ -1,6 +1,3 @@
-//! The Dimensional Warp (250), Makkum in the Dimension (10658) and the Tainted
-//! Dimension (192). F250.
-
 use super::crystal_caverns_tests::{MATE, arrive, step_to};
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
@@ -17,7 +14,6 @@ const PART_1: &str = "Q10801_TheDimensionalWarpPart1";
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// `n` of the sixth class before Resed, a hundred crystals on each.
 fn squad(n: i32) -> (World, Vec<Rx>, i32) {
     let (mut world, rx) = ti_world(99);
     world.cfg.general.instance_finish_time_min = 5;
@@ -62,7 +58,6 @@ fn monsters(world: &World, id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// Every monster of the floor falls to the player, and no imp comes.
 fn slay_wave(world: &mut World, id: i32) {
     world.instances.set_var(id, "chance", 0);
     for npc in monsters(world, id) {
@@ -100,7 +95,6 @@ fn only_the_sixth_class_and_the_leader_enter_the_warp() {
 #[test]
 fn a_floor_of_the_warp() {
     let (mut world, mut all, id, einster) = warp(2);
-    // Two hundred and forty are 120 each, and nobody has that many.
     drain(&mut all[1]);
     event(&mut world, einster, WARP, "240_warp_crystals");
     assert!(any_html(&mut all[1]).contains("120 Warp Crystals"));
@@ -116,7 +110,6 @@ fn a_floor_of_the_warp() {
     pass_with_sweeps(&mut world, 4);
     assert_eq!(monsters(&world, id).len(), 3);
     assert_eq!(alive(&world, id, 19556).len(), 1);
-    // The first one out: the floors go on without them.
     game_loop::space::instances::exit(&mut world, PLAYER);
     assert_eq!(instance_of(&world, PLAYER), 0);
     slay_wave(&mut world, id);
@@ -165,11 +158,9 @@ fn einster_sends_up_those_who_finished_the_quest() {
     pass_with_sweeps(&mut world, 8);
     let wave = monsters(&world, id).len();
     assert_eq!(wave, 3, "the sixth's first");
-    // The first floor's second wave does not come.
     pass_with_sweeps(&mut world, 30);
     assert_eq!(monsters(&world, id).len(), wave);
 
-    // Back below, and up again: the floor is left as it is.
     step_to(&mut world, einster);
     event(&mut world, einster, WARP, "send_6_f");
     assert_eq!(monsters(&world, id).len(), wave, "F250");
@@ -185,7 +176,6 @@ fn imps_the_abyss_and_the_end_of_the_warp() {
     event(&mut world, einster, WARP, "12_warp_crystals");
     world.instances.set_status(id, 20);
     pass_with_sweeps(&mut world, 4);
-    // Two Einsters on the twentieth floor.
     let upstairs = alive(&world, id, 33975)[1];
     step_to(&mut world, upstairs);
     drain(&mut all[0]);
@@ -219,7 +209,6 @@ fn imps_the_abyss_and_the_end_of_the_warp() {
 fn the_traps_of_the_warp() {
     let (mut world, _all, _resed) = squad(2);
     let at = |world: &mut World, id| npc_here(world, id);
-    // The nearer pair of eyes: 50 away, and a hundred.
     let weak = at(&mut world, 19559);
     let _strong = at(&mut world, 19562);
     let p = pos_of(&world, weak).unwrap();
@@ -232,12 +221,9 @@ fn the_traps_of_the_warp() {
     for player in [PLAYER, MATE] {
         stand(&mut world, player, (p.0 + 20, p.1, p.2));
     }
-    // The eye rolls one of its two skills for each player in turn, and both
-    // have a 10 s reuse: the second player is hit only when the roll picks
-    // the other skill. Left to chance, the same one is skipped five rounds
-    // running about three times in a hundred. The round is pinned: the stun
-    // for the first (0), then its land roll, and the poison for the second
-    // (9), then its cast's two rolls.
+    // The eye picks one of two skills per player, both on a 10 s reuse, so the
+    // rolls are pinned: stun, its land roll, poison (9), then its cast's two
+    // rolls.
     world.force_rolls([0, 0, 9, 0, 0]);
     let mut hit = [false; 2];
     for _ in 0..12 {
@@ -293,7 +279,6 @@ fn makkum_is_gone_after_seven_minutes() {
     commons::assert_empty!(alive(&world, id, 26195));
 }
 
-/// Through the waterfall: to the city, or first into the scene.
 #[test]
 fn the_anghel_waterfall() {
     let (mut world, mut rx) = ti_world(99);

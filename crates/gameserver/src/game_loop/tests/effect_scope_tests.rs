@@ -1,9 +1,3 @@
-//! Effect scopes — `<selfEffects>`, `<pveEffects>`, `<pvpEffects>` (G19).
-//!
-//! The parser read only the default `<effects>` block, so every effect declared
-//! in another scope silently never loaded. Found by the `BlockMove` slice, where
-//! Vengeance 368's immobilise sat in `<selfEffects>` and did nothing.
-
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
@@ -13,12 +7,6 @@ use data::model::skill::effects::SkillEffect;
 const CASTER: i32 = 9501;
 const CID: u32 = 1;
 
-// ---------------------------------------------------------------------------
-// Parsing
-// ---------------------------------------------------------------------------
-
-/// Java keeps one effect list per `EffectScope`: every block fills its own
-/// list and no other, and a block that names no scope fills none.
 #[test]
 fn each_scope_loads_into_its_own_list() {
     let skills = skills_from_xml(
@@ -52,14 +40,6 @@ fn each_scope_loads_into_its_own_list() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Application
-// ---------------------------------------------------------------------------
-
-/// `Skill.activateSkill`'s SELF scope at the end of a real cast: the general
-/// effect lands on the target, the self effect on the **caster**. A re-cast
-/// takes the held copy off first (`stopSkillEffects(REMOVED, id)`), so the new
-/// one lands even where the stacking would weigh it against a stronger copy.
 #[test]
 fn a_self_effect_lands_on_the_caster() {
     const TARGET: i32 = 9502;
@@ -93,8 +73,8 @@ fn a_self_effect_lands_on_the_caster() {
         "the caster got the self-effect"
     );
 
-    // The held copy outranks the skill: weighed against it, the re-cast's
-    // would be refused.
+    // The held copy outranks the skill, so a re-cast weighed against it would
+    // be refused.
     world
         .objects
         .get_component_mut::<Buffs>(&CASTER)

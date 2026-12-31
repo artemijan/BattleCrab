@@ -1,14 +1,3 @@
-/**
- * `/admin/monitor` — per-server traffic, connections and pressure
- * (docs/MONITORING.md §5).
- *
- * One tab per server. Charts are derived client-side from the
- * API's bucketed series: `sum` series become per-second rates over each
- * bucket's real `intervalMs`, so a bucket that lost a sample does not read as
- * a dip. The current range refetches on the server's poll interval; a longer
- * range refetches less often, since a 5 s change is invisible at a week's
- * resolution.
- */
 import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 
@@ -43,7 +32,6 @@ const TABS: Array<{ id: MonitorService; label: string }> = [
   { id: "login_server", label: "Login server" },
 ];
 
-/** Points per chart. Charts are ~600-900 px wide; more would be sub-pixel. */
 const MAX_POINTS = 360;
 
 const C1 = "var(--chart-1)";
@@ -73,7 +61,6 @@ export function Monitoring() {
     refetchInterval: 5_000,
   });
   const pollMs = (services.data?.pollSeconds ?? 5) * 1000;
-  // Roughly one refetch per bucket, never faster than the server polls.
   const refetchMs = Math.max(pollMs, Math.round(rangeMs / MAX_POINTS));
 
   const series = useQuery({
@@ -85,8 +72,8 @@ export function Monitoring() {
     },
     refetchInterval: refetchMs,
     placeholderData: (previous, previousQuery) =>
-      // Keep the old chart while the same tab loads a new range; a different
-      // tab's data under this tab's titles would be wrong, not just stale.
+      // Keep the old data only for the same tab: another server's data under
+      // this tab's titles would be wrong.
       previousQuery?.queryKey[2] === tab ? previous : undefined,
   });
 
@@ -104,7 +91,6 @@ export function Monitoring() {
 
       {services.isError && <Alert kind="error">{errorText(services.error)}</Alert>}
 
-      {/* The status cards double as the server tabs. */}
       <ServiceCards
         statuses={services.data?.services}
         checking={services.isPending}
@@ -144,10 +130,7 @@ export function Monitoring() {
   );
 }
 
-/**
- * One card per server, rendered from `TABS` rather than from the status
- * response so the tabs exist while the status is loading or unavailable.
- */
+// From `TABS`, not the status response, so the tabs exist without it.
 function ServiceCards({
   statuses,
   checking,
@@ -248,9 +231,6 @@ function ServiceCharts({ data, game }: { data: MonitorSeries; game: boolean }) {
       ? "TCP connections to the game server right now, in any stage. The stages beside it add up to this."
       : "TCP connections to the login server right now. Handshaking + Logged in add up to this.",
   };
-  // Where each open connection is in its lifecycle. A client goes
-  // login server → (closes) → game server, so a player who just pressed
-  // "Play" shows up on the game server's chart, not here.
   const connections: ChartLine[] = game
     ? [
         open,
@@ -344,9 +324,6 @@ function ServiceCharts({ data, game }: { data: MonitorSeries; game: boolean }) {
         ]}
       />
       <LineChart title="Connections" {...p} format={formatCount} lines={connections} />
-      {/* Its own chart: a rate of a few per second on the open-connections
-          axis is a flat line along the bottom. A spike here with flat open
-          connections is a connect flood, which is exactly what to spot. */}
       <LineChart
         title="New connections"
         {...p}
@@ -440,8 +417,6 @@ function ServiceCharts({ data, game }: { data: MonitorSeries; game: boolean }) {
         />
       )}
       {game && (
-        // The mean hides spikes; this is where they show. A count per
-        // bucket, not a rate: one overrun is already worth seeing.
         <LineChart
           title="Game loop — ticks over 50 ms"
           {...p}
@@ -474,7 +449,6 @@ function ServiceCharts({ data, game }: { data: MonitorSeries; game: boolean }) {
         />
       )}
       {game && (
-        // Counts per bucket: all three belong at zero.
         <LineChart
           title="Failures"
           {...p}
@@ -503,9 +477,8 @@ function ServiceCharts({ data, game }: { data: MonitorSeries; game: boolean }) {
           ]}
         />
       )}
-      {/* `audit_blocked` should be a flat zero: the audit sink never drops,
-          so a full queue stalls the caller instead, and this is where that
-          cost shows. */}
+      {/* The audit sink never drops: `audit_blocked` above zero means callers
+          stalled on a full queue. */}
       <LineChart
         title="Audit records"
         {...p}

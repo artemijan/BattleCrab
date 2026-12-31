@@ -1,24 +1,6 @@
-//! Raina AI — port of `dist/game/data/scripts/ai/areas/TalkingIsland/Raina/`.
-//! The Subclass/Dual Class Master in Talking Island village: adds, replaces
-//! and changes subclasses, gives an awakened Ertheia a dual class, reawakens a
-//! dual class, and (with `AltDualClassWithoutQuest`) upgrades a subclass to
-//! the dual class.
-//!
-//! The pages list classes as `<fstring p1="ask" p2="reply">`, which the client
-//! turns into `menu_select?ask=…&reply=…`; those land in [`Raina::on_menu_select`].
-//!
-//! F91: Java checks a menu's gates (transformed, summon, race, quest, levels,
-//! inventory, certificate) only when it opens the class list, and the steps
-//! behind it take whatever `ask`/`reply` the client sends. Adding a subclass
-//! (`ask=1`) then skipped the quest and level-75 gates, and replacing or
-//! changing one (`ask=4`, `ask=9`) took any class id at all, an awakened or
-//! Ertheia class included. Each step here re-runs its menu's gates, and a
-//! replacement class must be one the menu would have listed.
-//!
-//! F92: Java's replace and change menus list the dual class's slot too, and
-//! replacing it there (`modifySubClass(…, false)`) turns the dual class into
-//! an ordinary subclass, though the page says dual classes can't be reset.
-//! The port lists and takes only the ordinary subclass slots.
+//! The client can send any `ask`/`reply`: every step re-runs its menu's gates
+//! and takes only a class and slot that menu would list (never the dual class's
+//! slot).
 
 use crate::game_loop::character::subclass;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -29,33 +11,29 @@ use std::fmt::Write as _;
 
 const RAINA: i32 = 33491;
 
-// Items
 const SUBCLASS_CERTIFICATE: i32 = 30433;
 const CHAOS_POMANDER: i32 = 37375;
 const ADENA: i32 = 57;
 
-/// `SocialAction.LEVEL_UP`.
 const LEVEL_UP: i32 = 2122;
 
 const ERTHEIA: i32 = 6;
 const KAMAEL: i32 = 5;
 
-/// `PlayerClass.OVERLORD` (the Earth Bender here), `WARSMITH`: never offered as subclasses.
 const NEVER_SUBCLASSED: [i32; 2] = [51, 57];
 const MALE_SOULBREAKER: i32 = 128;
 const FEMALE_SOULBREAKER: i32 = 129;
 const INSPECTOR: i32 = 135;
 
-/// `subclassSetMap`: a class's sister classes, which it may not take.
+/// A class may not take a sister class from its own set as a subclass.
 const SUBCLASS_SETS: [&[i32]; 5] = [
-    &[6, 5, 20, 33], // Dark Avenger, Paladin, Temple Knight, Shillien Knight
-    &[8, 36, 23],    // Treasure Hunter, Abyss Walker, Plains Walker
-    &[9, 24, 37],    // Hawkeye, Silver Ranger, Phantom Ranger
-    &[14, 28, 41],   // Warlock, Elemental Summoner, Phantom Summoner
-    &[12, 27, 40],   // Sorcerer, Spellsinger, Spellhowler
+    &[6, 5, 20, 33],
+    &[8, 36, 23],
+    &[9, 24, 37],
+    &[14, 28, 41],
+    &[12, 27, 40],
 ];
 
-/// `classCloak` / `powerItem`, by awakened group.
 const CLASS_ITEMS: [(&str, i32, i32); 8] = [
     ("SIXTH_SIGEL_GROUP", 30310, 32264),
     ("SIXTH_TIR_GROUP", 30311, 32265),
@@ -67,18 +45,12 @@ const CLASS_ITEMS: [(&str, i32, i32); 8] = [
     ("SIXTH_EOLH_GROUP", 30317, 32271),
 ];
 
-/// `dualClassList`: the awakened classes a dual class may be, less the ones
-/// this server retired (all of Iss and Aeore, and the Kamael classes).
 const DUAL_CLASS_LIST: [i32; 22] = [
-    148, 149, 150, 151, // Sigel
-    152, 153, 154, 155, // Tyrr
-    158, 159, 160, 161, // Othell
-    162, 163, 164, // Yul
-    166, 167, 168, 169, // Feoh
-    176, 177, 178, // Wynn
+    148, 149, 150, 151, 152, 153, 154, 155, 158, 159, 160, 161, 162, 163, 164, 166, 167, 168, 169,
+    176, 177, 178,
 ];
 
-/// `REAWAKEN_PRICE`, by level from 85 (the last entry for 94 and above).
+/// By level from 85; the last entry serves 94 and above.
 const REAWAKEN_PRICE: [i64; 10] = [
     100_000_000,
     90_000_000,
@@ -92,7 +64,6 @@ const REAWAKEN_PRICE: [i64; 10] = [
     10_000_000,
 ];
 
-/// `11170000 + classId`: the class's name `NpcString`.
 const CLASS_NAME_NPC_STRING: i32 = 11_170_000;
 
 pub struct Raina;
@@ -277,7 +248,6 @@ impl QuestScript for Raina {
 
     fn on_menu_select(&self, ctx: &mut QuestCtx, ask: i32, reply: i32) {
         match ask {
-            // Add subclass: confirm, then add.
             0 | 1 => {
                 if add_gate(ctx).is_some() || !is_valid_new_subclass(ctx, reply) {
                     return;
@@ -295,21 +265,18 @@ impl QuestScript for Raina {
                 }
                 enter_new_subclass(ctx, total + 1);
             }
-            // Replace a subclass: the class list, confirm, replace.
             2..=4 => {
                 if remove_gate(ctx).is_some() {
                     return;
                 }
                 replace_step(ctx, ask - 2, reply, false);
             }
-            // Change a subclass, keeping its level: the same three steps.
             7..=9 => {
                 if change_gate(ctx).is_some() {
                     return;
                 }
                 replace_step(ctx, ask - 7, reply, true);
             }
-            // Reawaken the dual class.
             5 => {
                 if ctx.is_transformed() || ctx.has_summon() || !reawaken_ok(ctx) {
                     return;
@@ -322,8 +289,8 @@ impl QuestScript for Raina {
                     send_page(ctx, "reawakenNoFee.html", &[("%price%", price)]);
                     return;
                 }
-                // Java takes the fee and the cloak before `modifySubClass` and
-                // keeps them when it fails; here they go once it succeeded.
+                // Take the fee and the cloak only after `modifySubClass`
+                // succeeded.
                 let price = reawaken_price(ctx);
                 let cloak = cloak_id(ctx);
                 let index = current_index(ctx);
@@ -338,19 +305,15 @@ impl QuestScript for Raina {
                     );
                     send_page(ctx, "reawakenSuccess.html", &[]);
                     refresh_dual_skills(ctx);
-                    // `giveItems(player, getCloakId(player), 1)`: the cloak of
-                    // the class just taken.
                     let new_cloak = cloak_id(ctx);
                     ctx.give_items(new_cloak, 1);
                     ctx.take_items(CHAOS_POMANDER, -1);
                     ctx.give_items(CHAOS_POMANDER, 2);
                 }
             }
-            // An Ertheia's dual class.
             6 => {
-                // Java re-checks only the dual class and the quest here, so a
-                // typed `ask=6` gave any character an awakened dual class. The
-                // menu's whole gate runs again: an awakened Ertheia of 85+.
+                // `ask=6` can be typed by hand, so the menu's whole gate runs
+                // again.
                 if ctx.is_transformed() || ctx.has_summon() || !ertheia_dual_ok(ctx) {
                     return;
                 }
@@ -373,9 +336,8 @@ impl QuestScript for Raina {
     }
 }
 
-/// The replace (`keep_progress` false) and change (true) menus' three steps:
-/// 0 lists the classes for the picked slot, 1 confirms the picked class, 2
-/// replaces the slot.
+/// `step` 0 lists the classes for the picked slot, 1 confirms the class, 2
+/// replaces the slot; `keep_progress` marks the change menu.
 fn replace_step(ctx: &mut QuestCtx, step: i32, reply: i32, keep_progress: bool) {
     let (list_ask, confirm_ask) = if keep_progress { (8, 9) } else { (3, 4) };
     let key = format!("SUBCLASS_INDEX_{}", ctx.player);
@@ -428,8 +390,6 @@ fn replace_step(ctx: &mut QuestCtx, step: i32, reply: i32, keep_progress: bool) 
             }
             after_replace(ctx);
             if keep_progress {
-                // The change menu asks for a Subclass Certificate and Java
-                // never takes it; the change costs one here.
                 ctx.take_items(SUBCLASS_CERTIFICATE, 1);
                 subclass::carry_progress(ctx.world, ctx.player, old.level, old.exp);
             }
@@ -444,14 +404,10 @@ fn replace_step(ctx: &mut QuestCtx, step: i32, reply: i32, keep_progress: bool) 
     }
 }
 
-/// `abortCast()`, `stopAllEffects…()`, `stopCubics()` after a replace;
-/// `modify_subclass` already stopped the cast and the buffs.
 fn after_replace(ctx: &mut QuestCtx) {
     crate::game_loop::skills::cubic::stop_cubics(ctx.world, ctx.player);
 }
 
-/// `cleanSkillUponAwakening`, `restoreDualSkills`, `AcquireSkillList`,
-/// `sendSkillList`.
 fn refresh_dual_skills(ctx: &mut QuestCtx) {
     ctx.clean_skills_upon_awakening();
     subclass::restore_dual_skills(ctx.world, ctx.player);
@@ -459,7 +415,6 @@ fn refresh_dual_skills(ctx: &mut QuestCtx) {
     ctx.send_skill_list();
 }
 
-/// `upgradeSubClassToDualClass`: the active subclass becomes the dual class.
 pub(in crate::scripts) fn upgrade_to_dual(ctx: &mut QuestCtx) {
     let class_id = ctx.player_class_id();
     if let Some(p) = ctx
@@ -485,13 +440,9 @@ pub(in crate::scripts) fn upgrade_to_dual(ctx: &mut QuestCtx) {
     ctx.broadcast_social_action(LEVEL_UP);
 }
 
-// --- free class change ------------------------------------------------------
+// A character with a retired support class may leave it once per class slot;
+// the new class is not retired, so the change spends itself.
 
-// Not in Java: this server retired its support classes. A character who still
-// has one may leave it, once per class slot, for a class of the same line and
-// transfer. The change is spent by itself: the new class is not a retired one.
-
-/// The free change's refusals.
 fn free_change_gate(ctx: &QuestCtx) -> Option<&'static str> {
     if ctx.is_transformed() {
         Some("noTransform.html")
@@ -513,7 +464,6 @@ fn free_change_gate(ctx: &QuestCtx) -> Option<&'static str> {
     }
 }
 
-/// The classes on offer: none the character already has in another slot.
 fn free_changes(ctx: &QuestCtx) -> Vec<i32> {
     let held: Vec<i32> = ctx
         .world
@@ -547,8 +497,6 @@ fn skill_book(ctx: &QuestCtx) -> data::model::components::skills::SkillBook {
     book.cloned().unwrap_or_default()
 }
 
-/// The change: the class, then the skills only the old class taught go, and
-/// the SP they cost comes back.
 fn free_change(ctx: &mut QuestCtx, new_class: i32) {
     let old_class = ctx.player_class_id();
     let awakened = ctx.is_in_category("SIXTH_CLASS_GROUP");
@@ -586,7 +534,7 @@ fn free_change(ctx: &mut QuestCtx, new_class: i32) {
             .sum()
     };
     if refund > 0 {
-        // Straight to the SP: `addExpAndSp` would also touch the exp and level.
+        // Set SP directly: `addExpAndSp` would also touch exp and level.
         let ceiling = ctx.world.cfg.character.sp_ceiling();
         if let Some(p) = ctx
             .world
@@ -608,9 +556,6 @@ fn free_change(ctx: &mut QuestCtx, new_class: i32) {
     crate::game_loop::character::player_info::broadcast_user_info(ctx.world, ctx.player);
 }
 
-// --- gates ------------------------------------------------------------------
-
-/// The `addSubclass` menu's refusals, in Java's order.
 fn add_gate(ctx: &QuestCtx) -> Option<&'static str> {
     if ctx.is_transformed() {
         Some("noTransform.html")
@@ -631,7 +576,6 @@ fn add_gate(ctx: &QuestCtx) -> Option<&'static str> {
     }
 }
 
-/// The `removeSubclass` menu's refusals.
 fn remove_gate(ctx: &QuestCtx) -> Option<&'static str> {
     if ctx.is_transformed() {
         Some("noTransform.html")
@@ -648,7 +592,6 @@ fn remove_gate(ctx: &QuestCtx) -> Option<&'static str> {
     }
 }
 
-/// The `changeSubclass` menu's refusals.
 fn change_gate(ctx: &QuestCtx) -> Option<&'static str> {
     if ctx.is_transformed() {
         Some("noTransform.html")
@@ -667,8 +610,6 @@ fn change_gate(ctx: &QuestCtx) -> Option<&'static str> {
     }
 }
 
-/// `ertheiaDualClass`'s gate: an awakened Ertheia of 85+, without a dual
-/// class, with Q10472 done.
 fn ertheia_dual_ok(ctx: &QuestCtx) -> bool {
     let has_dual = ctx.has_dual_class();
     ctx.player_race() == ERTHEIA
@@ -678,7 +619,6 @@ fn ertheia_dual_ok(ctx: &QuestCtx) -> bool {
         && have_done_quest(ctx, true)
 }
 
-/// `hasDualClass() && isDualClassActive() && isAwakenedClass()`.
 fn reawaken_ok(ctx: &QuestCtx) -> bool {
     ctx.world
         .objects
@@ -704,8 +644,6 @@ fn reawaken_price(ctx: &QuestCtx) -> i64 {
     REAWAKEN_PRICE[index]
 }
 
-/// `haveDoneQuest`: Q10385 (Q10472 for an Ertheia) completed, or
-/// `AltSubClassWithoutQuests`.
 fn have_done_quest(ctx: &QuestCtx, ertheia: bool) -> bool {
     let quest = if ertheia {
         crate::scripts::quests::q10472_winds_of_fate_encroaching_shadows::QUEST_NAME
@@ -715,15 +653,12 @@ fn have_done_quest(ctx: &QuestCtx, ertheia: bool) -> bool {
     ctx.other_quest_completed(quest) || ctx.world.cfg.character.alt_sub_class_without_quests
 }
 
-/// `hasAllSubclassLeveled`: every subclass at 75 or above.
 fn all_subclasses_leveled(ctx: &QuestCtx) -> bool {
     ctx.world
         .objects
         .get_component::<data::model::Player>(&ctx.player)
         .is_none_or(|p| p.live_subclasses().iter().all(|s| s.level >= 75))
 }
-
-// --- class lists ------------------------------------------------------------
 
 fn subclass_count(ctx: &QuestCtx) -> i32 {
     ctx.world
@@ -739,7 +674,6 @@ fn current_index(ctx: &QuestCtx) -> i32 {
         .map_or(0, |p| p.class_index)
 }
 
-/// The slot index stored by the list step, if it names a held slot.
 fn slot_index(ctx: &QuestCtx, key: &str) -> Option<i32> {
     let held = ctx
         .world
@@ -757,10 +691,6 @@ fn slot_index(ctx: &QuestCtx, key: &str) -> Option<i32> {
         .map(|_| held)
 }
 
-/// `getSubclasses(player, classId)`: the third-class set less the class
-/// itself, Ertheia classes, other races' Kamael classes, the wrong-gender
-/// Soulbreaker, the Inspector before slot 2 reaches 75, the class's sister
-/// classes and anything the current class descends from.
 fn subclasses_for(ctx: &QuestCtx, class_id: i32) -> Vec<i32> {
     let cats = &ctx.world.data.categories;
     if !cats.contains("THIRD_CLASS_GROUP", class_id)
@@ -805,11 +735,8 @@ fn subclasses_for(ctx: &QuestCtx, class_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// The base class, or its second-class ancestor once it has advanced past it.
-///
-/// Java steps up one parent only, which lands an awakened base on its
-/// third-class parent: that class is in no sister set, so the base's own
-/// sister classes were offered. The walk goes on up to the second class.
+/// Walk up to the second class, not one parent: an awakened base's third-class
+/// parent is in no sister set.
 fn base_for_subclassing(ctx: &QuestCtx) -> i32 {
     let mut base = ctx
         .world
@@ -833,8 +760,6 @@ fn base_for_subclassing(ctx: &QuestCtx) -> i32 {
     base
 }
 
-/// The class just added at `index` becomes the active one, and the player is
-/// told of it.
 fn enter_new_subclass(ctx: &mut QuestCtx, index: i32) {
     subclass::set_active_class(ctx.world, ctx.player, index);
     subclass::send_subjob_info(
@@ -846,8 +771,6 @@ fn enter_new_subclass(ctx: &mut QuestCtx, index: i32) {
     send_page(ctx, "addSuccess.html", &[]);
 }
 
-/// `getAvailableSubClasses`: [`subclasses_for`] the base, less every class a
-/// held subclass is or descends from.
 fn available_subclasses(ctx: &QuestCtx) -> Vec<i32> {
     let held = ctx.subclass_class_ids();
     subclasses_for(ctx, base_for_subclassing(ctx))
@@ -856,13 +779,10 @@ fn available_subclasses(ctx: &QuestCtx) -> Vec<i32> {
         .collect()
 }
 
-/// `isValidNewSubClass`.
 fn is_valid_new_subclass(ctx: &QuestCtx, class_id: i32) -> bool {
     available_subclasses(ctx).contains(&class_id)
 }
 
-/// `getDualClasses(player, cType)`: the list less the base and current class,
-/// filtered to the group when one is named.
 fn dual_classes(ctx: &QuestCtx, group: Option<&str>) -> Vec<i32> {
     let (base, current) = ctx
         .world
@@ -877,7 +797,6 @@ fn dual_classes(ctx: &QuestCtx, group: Option<&str>) -> Vec<i32> {
         .collect()
 }
 
-/// The cloak and the power item of the player's class group, 0 without one.
 fn class_items(ctx: &QuestCtx) -> (i32, i32) {
     CLASS_ITEMS
         .iter()
@@ -893,9 +812,6 @@ fn power_item_id(ctx: &QuestCtx) -> i32 {
     class_items(ctx).1
 }
 
-// --- pages ------------------------------------------------------------------
-
-/// `<fstring p1="ask" p2="classId">11170000+classId</fstring>` per class.
 fn class_rows(classes: &[i32], ask: i32) -> String {
     classes.iter().fold(String::new(), |mut rows, &c| {
         let name = CLASS_NAME_NPC_STRING + c;
@@ -904,7 +820,6 @@ fn class_rows(classes: &[i32], ask: i32) -> String {
     })
 }
 
-/// One row per held ordinary subclass slot, keyed by its index (F92).
 fn slot_rows(ctx: &QuestCtx, ask: i32) -> String {
     ctx.world
         .objects
@@ -925,14 +840,12 @@ fn slot_rows(ctx: &QuestCtx, ask: i32) -> String {
         })
 }
 
-/// One awakened-look button per dual class, `menu_select?ask=<ask>`.
 fn dual_class_rows(ctx: &QuestCtx, group: Option<&str>, ask: i32) -> String {
     class_name_rows(ctx, dual_classes(ctx, group), |c| {
         format!("menu_select?ask={ask}&reply={c}")
     })
 }
 
-/// One awakened-look button per class, each with its own bypass.
 fn class_name_rows(ctx: &QuestCtx, classes: Vec<i32>, bypass: impl Fn(i32) -> String) -> String {
     classes.into_iter().fold(String::new(), |mut rows, c| {
         let name = ctx.world.data.class_list.class_name(c).unwrap_or_default();
@@ -946,7 +859,6 @@ fn class_name_rows(ctx: &QuestCtx, classes: Vec<i32>, bypass: impl Fn(i32) -> St
     })
 }
 
-/// `getNpcHtmlMessage(…)` with its replacements, sent.
 fn send_page(ctx: &mut QuestCtx, file: &str, replacements: &[(&str, String)]) {
     let mut html = ctx.get_htm(file);
     if html.is_empty() {

@@ -1,6 +1,3 @@
-//! The Adventurers' Guide (`ai/others/AdventurersGuide`) and the Black Judge
-//! (`ai/others/BlackJudge`): newbie buffs and weakening Shilen's Breath.
-
 use super::*;
 use crate::game_loop::combat::death::shilens_breath;
 use crate::game_loop::quests;
@@ -34,8 +31,6 @@ fn breathe(world: &mut World, levels: usize) {
     beats(world, levels, |w| shilens_breath::increase(w, PLAYER));
 }
 
-/// "Weaken the breath" at `npc` (object id, script) shows `shown` and leaves
-/// level 2.
 #[track_caller]
 fn assert_weakens_to_two(
     world: &mut World,
@@ -48,8 +43,8 @@ fn assert_weakens_to_two(
     assert_eq!(shilens_breath::level(world, PLAYER), 2);
 }
 
-/// F96: the judge's "weaken" really leaves level 2. Java applies level 2 on
-/// top, and the irreplaceable breath kept the higher level in force.
+/// Weakening must really replace the higher breath level, which is
+/// irreplaceable and would otherwise stay in force.
 #[test]
 fn the_black_judge_weakens_a_breath_of_three_or_more_to_two() {
     let (mut world, mut rx, judge) = world_with(BLACK_JUDGE);
@@ -66,8 +61,6 @@ fn the_black_judge_weakens_a_breath_of_three_or_more_to_two() {
     assert_weakens_to_two(&mut world, &mut rx, npc, page("30981-01.html"));
 }
 
-/// The three sets of buffs; the blessing (5182) goes to a first-class character
-/// under 40 only, and past 94 there are no buffs at all.
 #[test]
 fn the_guide_buffs_by_choice_class_and_level() {
     let (mut world, mut rx, guide) = world_with(GUIDE);
@@ -95,7 +88,6 @@ fn the_guide_buffs_by_choice_class_and_level() {
     }
     assert!(!has_buff(&world, PLAYER, 15648), "only the chosen harmony");
 
-    // Past 94: no buffs.
     set_level_race_class(&mut world, PLAYER, 95, HUMAN, GLADIATOR);
     drain(&mut rx);
     event(&mut world, guide, "AdventurersGuide", "knight");

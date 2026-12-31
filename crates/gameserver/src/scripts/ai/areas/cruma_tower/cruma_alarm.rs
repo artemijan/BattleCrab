@@ -1,17 +1,3 @@
-//! The Giant's alarm in Cruma Tower — port of
-//! `dist/game/data/scripts/ai/areas/CrumaTower/Alarm/Alarm.java`, the device
-//! quests 184 and 185 set off. It counts down two minutes; the player who
-//! set it off can enter its passcode (three right answers) for the
-//! metallograph (memo 4), or it crushes the recorder and leaves broken
-//! pieces (memo 5).
-//!
-//! F175 (with [`nikola_contract`](crate::scripts::quests::nikola_contract)): Java checks the
-//! owner only on the first passcode page, so another player on the same step
-//! could answer an alarm that was not theirs; and when the recorder is
-//! crushed it moves 184 to memo 5 whenever the player has *any* 184 state
-//! (a finished 184 left 185 stuck at memo 3). The port answers only the
-//! owner and moves the quest that is at memo 3.
-
 use crate::game_loop::quests::{DamageReturn, QuestCtx, QuestScript};
 use crate::scripts::quests::nikola_contract::{ALARM_OF_GIANT, SPAWNED};
 use crate::scripts::{
@@ -26,7 +12,6 @@ const RECORDER_CRUSHED: i32 = 18455;
 
 pub struct CrumaAlarm;
 
-/// The quest `player` has at memo 3, with its page prefix.
 fn at_the_alarm(ctx: &mut QuestCtx, player: i32) -> Option<(&'static str, &'static str)> {
     [(q184::QUEST_NAME, "184"), (q185::QUEST_NAME, "185")]
         .into_iter()
@@ -83,7 +68,6 @@ impl QuestScript for CrumaAlarm {
         )
     }
 
-    /// Java's `Alarm` has no `onTalk`; everything starts at the first talk.
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
         None
     }
@@ -174,21 +158,12 @@ impl QuestScript for CrumaAlarm {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CrumaTower (`ai/areas/CrumaTower/CrumaTower.java`)
-// ---------------------------------------------------------------------------
-
-/// Carsus, at the tower's entrance.
 const CARSUS: i32 = 30483;
-/// The teleport devices of the lower floors.
 const TELEPORT_DEVICE: i32 = 33157;
-/// "You can go to Underground Lv. 3 using the elevator in the back."
 const YOU_CAN_GO_TO_UNDERGROUND_LV_3: i32 = 1_802_656;
 const MESSAGE: &str = "MESSAGE";
 const MESSAGE_MS: u64 = 15_000;
 
-/// Carsus points at the elevator every 15 s; a struck teleport device sends
-/// its attacker to the spot its `teleport` parameter names.
 pub struct CrumaTower;
 
 impl QuestScript for CrumaTower {
@@ -231,9 +206,8 @@ impl QuestScript for CrumaTower {
         ctx.add_timer(MESSAGE, MESSAGE_MS, npc, ctx.player);
     }
 
-    /// `onCreatureDamageReceived`: the device's `teleport` parameter is
-    /// `x;y;z`. None of this dist's devices carries one, so Java's lookup
-    /// throws, is caught and logged, and nobody moves; the same here.
+    /// No device in the datapack carries a `teleport` parameter (`x;y;z`), so
+    /// nobody moves.
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,

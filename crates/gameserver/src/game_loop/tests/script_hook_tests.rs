@@ -1,8 +1,3 @@
-//! The script hooks the class-quest instances run on: `getTimers()` (one-shot
-//! and repeating holders keyed by event, NPC and player), `onMoveFinished`,
-//! `onEnterZone` / `onExitZone`, `ON_CREATURE_DEATH` whatever the killer, and
-//! `ON_PLAYER_LEVEL_CHANGED`.
-
 use super::*;
 use crate::game_loop::quests;
 use commons::number::ToNumber;
@@ -11,10 +6,8 @@ use std::sync::Mutex;
 const PLAYER: i32 = 3001;
 const NPC: i32 = 900_001;
 const NPC_ID: i32 = 30001;
-/// A made-up script zone.
 const SCRIPT_ZONE: i32 = 930;
 
-/// Records every hook call as a line in `log`.
 struct Recorder {
     log: Arc<Mutex<Vec<String>>>,
 }
@@ -114,7 +107,6 @@ fn hook_world(
     (world, rx, log)
 }
 
-/// `name` pressed on [`Recorder`]'s NPC.
 fn press(world: &mut World, name: &str) {
     event(world, NPC, "HookTest", name);
 }
@@ -123,8 +115,6 @@ fn take(log: &Arc<Mutex<Vec<String>>>) -> Vec<String> {
     std::mem::take(&mut *log.lock().unwrap())
 }
 
-/// `addTimer` fires once with its NPC and player; adding the same key again
-/// replaces the pending holder instead of stacking a second one.
 #[test]
 fn a_one_shot_timer_fires_once_and_a_same_key_add_replaces_it() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
@@ -142,7 +132,6 @@ fn a_one_shot_timer_fires_once_and_a_same_key_add_replaces_it() {
     assert!(take(&log).is_empty(), "one-shot");
 }
 
-/// `addRepeatingTimer` keeps firing at its period until `cancelTimer`.
 #[test]
 fn a_repeating_timer_fires_at_its_period_until_cancelled() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
@@ -154,8 +143,6 @@ fn a_repeating_timer_fires_at_its_period_until_cancelled() {
     commons::assert_empty!(take(&log));
 }
 
-/// `Npc.onDecay` → `stopTimerHolders`: the task dies with the NPC, but the
-/// holder stays in the executor, so `hasTimer` still answers for it.
 #[test]
 fn an_npc_despawn_stops_its_timers_but_keeps_the_holder() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
@@ -166,7 +153,6 @@ fn an_npc_despawn_stops_its_timers_but_keeps_the_holder() {
     assert_eq!(world.script_timers.len(), 1);
 }
 
-/// `onActionArrived`'s `ON_NPC_MOVE_FINISHED` fires when the walk ends.
 #[test]
 fn an_npc_reaching_its_destination_fires_move_finished() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
@@ -177,7 +163,6 @@ fn an_npc_reaching_its_destination_fires_move_finished() {
     assert_eq!(take(&log), [format!("moved {NPC}")]);
 }
 
-/// Entry and exit fire on the edges only.
 #[test]
 fn zone_enter_and_exit_fire_on_the_edges() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
@@ -205,7 +190,6 @@ fn zone_enter_and_exit_fire_on_the_edges() {
     assert_eq!(take(&log), [format!("exit {SCRIPT_ZONE} {PLAYER}")]);
 }
 
-/// `ON_CREATURE_DEATH` runs whoever landed the blow — here another NPC.
 #[test]
 fn creature_death_fires_for_an_npc_killer() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
@@ -214,8 +198,6 @@ fn creature_death_fires_for_an_npc_killer() {
     assert_eq!(take(&log), [format!("death {NPC} killer={}", NPC + 1)]);
 }
 
-/// `PlayerStat.addLevel`: an exp gain that crosses levels reports the old
-/// and new level once.
 #[test]
 fn an_exp_gain_across_levels_reports_the_level_change() {
     let (mut world, _rx, log) = hook_world(0, 0, 0);
@@ -224,8 +206,6 @@ fn an_exp_gain_across_levels_reports_the_level_change() {
     assert_eq!(take(&log), ["level 1->5"]);
 }
 
-/// `playMovie(player, movie)` starts the player's movie; `setDisplayEffect`
-/// keeps the NPC's state for later `NpcInfo`s.
 #[test]
 fn a_script_plays_a_movie_and_sets_a_display_effect() {
     let (mut world, mut rx, _log) = hook_world(0, 0, 0);
@@ -249,9 +229,6 @@ fn a_script_plays_a_movie_and_sets_a_display_effect() {
     );
 }
 
-/// `processScriptEvent`: a bare `Script <name> <event>` goes to the last folk
-/// NPC when it is within 2D interaction distance, else to the last quest-talk
-/// NPC, else is dropped.
 #[test]
 fn a_bare_script_event_resolves_its_npc_like_process_script_event() {
     use data::model::components::player::{LastFolkNpc, LastQuestNpc};

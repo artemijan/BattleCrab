@@ -1,24 +1,10 @@
-//! `AddSkillBySkill` — the ability passives (Guardian's Guidance 19244,
-//! Berserker's Eagle 19264, Magician's Sight 19281) that raise the revelation
-//! skills Unbind, Prevision, Disparition, … from level 1 to 2.
-//!
-//! Java's `pump` runs on every stat recalc: a player, not transformed, who
-//! knows the existing skill at exactly `existingSkillLevel` is given the added
-//! skill with `addSkill(skill, false)` — unsaved. [`refresh`] is that pass,
-//! run from `recompute_conditioned_passives`, the port's recalc.
-//!
-//! F34: Java's `onExit` calls `removeSkill(addedSkill)`, which takes the
-//! skill out of the book whatever its level, so dropping the ability passive
-//! loses Unbind itself until the next login reads the level-1 row back. It
-//! also fires with no pump behind it. The port records each raise and its exit
-//! restores the level the skill had before, and only undoes a raise it made.
+//! The raises are not saved, and removing the passive restores the level the
+//! skill had before, undoing only a raise made here.
 
 use crate::game_loop::world::World;
 use data::model::components::skills::{AddedSkill, SkillBook, SkillsAddedBySkill};
 use data::model::skill::effects::SkillEffect;
 
-/// Pump and exit `AddSkillBySkill` against the started skills. Returns
-/// whether the book changed; a change sends the skill list.
 pub(crate) fn refresh(world: &mut World, object_id: i32) -> bool {
     let Some(transformed) = world
         .objects
@@ -31,7 +17,7 @@ pub(crate) fn refresh(world: &mut World, object_id: i32) -> bool {
         .objects
         .get_component::<SkillsAddedBySkill>(&object_id)
         .is_some_and(|a| !a.0.is_empty());
-    // The carriers: (carrier id, existing id, existing level, added id, added level).
+    // (carrier id, existing id, existing level, added id, added level)
     let carriers: Vec<(i32, i32, i32, i32, i32)> =
         crate::game_loop::skills::effects::started_skills(world, object_id)
             .iter()
@@ -62,8 +48,6 @@ pub(crate) fn refresh(world: &mut World, object_id: i32) -> bool {
         .unwrap_or_default();
     let mut changed = false;
 
-    // `onExit`: a carrier no longer started gives its raises back — when the
-    // raise is still what the book holds.
     added.0.retain(|a| {
         if carriers
             .iter()
@@ -81,7 +65,6 @@ pub(crate) fn refresh(world: &mut World, object_id: i32) -> bool {
         false
     });
 
-    // `pump`, behind `canPump`.
     if !transformed {
         for &(carrier, existing_id, existing_level, added_id, added_level) in &carriers {
             if book.0.get(&existing_id) != Some(&existing_level)
@@ -109,8 +92,8 @@ pub(crate) fn refresh(world: &mut World, object_id: i32) -> bool {
     changed
 }
 
-/// The level the save writes for a book entry at `level`: the level before a
-/// raise, or `None` (no row) for a skill a raise brought in.
+/// The level the save writes: the level before a raise, or `None` (no row) for
+/// a skill the raise brought in.
 pub(crate) fn saved_level(world: &World, object_id: i32, skill_id: i32, level: i32) -> Option<i32> {
     match world
         .objects

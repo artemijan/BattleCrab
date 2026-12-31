@@ -1,24 +1,5 @@
-//! Shuttles — the port of `Shuttle`, `ShuttleAI`, `ShuttleEngine` and the
-//! `Vehicle` half they use: the two lifts of Magmeld and the one between the
-//! entrance of Cruma Tower and its depths.
-//!
-//! A lift stands at a landing for 15 s with that landing's door open, shuts
-//! it, leaves a second later for the other landing, opens that one's door,
-//! and so on for ever. The client says when a player walks on or off, and
-//! walks them about inside; riders carry the same [`InVehicle`] as those of
-//! ferries and airships and are where the lift is. Java does not count a lift
-//! among what forbids bookmarks, couple actions or enchanting.
-//!
-//! Java bugs fixed here:
-//! - **F266** The way off is any point the client names, however far: a free
-//!   teleport to anywhere. It must be as near as the way on (1000). Who
-//!   teleports away from a lift stays in its list of passengers, and can never
-//!   get on it again. Who logs out in a lift comes back in the middle of the
-//!   shaft and falls; they wake outside the door of the landing it was going
-//!   to. Everyone is told that a newcomer stands in the middle, for the packet
-//!   goes out before the place is noted. A lift that comes into view on its
-//!   way stands still until it arrives. A step inside a lift by someone not in
-//!   one is an exception in the log.
+//! Lifts cycle for ever between two landings. A rider may get off only as near
+//! as they may get on, or getting off would be a free teleport.
 
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
@@ -36,28 +17,21 @@ use data::model::region::region_of;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets as sp;
 
-/// `ShuttleEngine.DELAY`, and the second between the door and the start.
 const WAIT_MS: u64 = 15_000;
 const START_MS: u64 = 1_000;
-/// `new VehiclePathPoint(loc)`.
 const MOVE_SPEED: i32 = 350;
 const ROTATION_SPEED: i32 = 4000;
-/// `RequestShuttleGetOn`: how near one must be.
 const REACH: f64 = 1000.0;
-/// How far outside a landing's door someone who logged out wakes.
 const OUTSIDE: f64 = 120.0;
-/// How often riders are moved along on the way, in ticks.
 const STEP: u64 = 10;
 
 type Point = (i32, i32, i32);
 
 #[derive(Debug, Clone, Default, Component)]
 pub(crate) struct Shuttle {
-    /// `ShuttleData.xml` id.
     pub id: i32,
-    /// `ShuttleEngine._cycle`: the next thing to do.
     pub cycle: u8,
-    /// `ShuttleStop._isOpen`, and the tick it last changed.
+    /// Per landing: whether the door is open, and the tick it last changed.
     pub stops: [(bool, u64); 2],
     /// The way it is on: from, to, since when and for how long.
     pub way: Option<Way>,
@@ -71,7 +45,6 @@ pub(crate) struct Way {
     ticks: u64,
 }
 
-/// `ShuttleData.init`.
 pub(crate) fn spawn_all(world: &mut World) {
     for i in 0..world.data.shuttles.shuttles.len() {
         let t = &world.data.shuttles.shuttles[i];
@@ -104,7 +77,6 @@ fn run_engine(world: &mut World, shuttle: i32, ms: u64) {
     world.schedule_in(ms_to_ticks(ms), task);
 }
 
-/// `ShuttleEngine.run`.
 pub(crate) fn run_schedule(world: &mut World, shuttle: i32) {
     let Some(cycle) = world
         .objects
@@ -146,7 +118,6 @@ fn template(world: &World, shuttle: i32) -> Option<&data::shuttle_data::ShuttleT
     world.data.shuttles.get(s.id)
 }
 
-/// The landings' doors, the lift's own, and `broadcastShuttleInfo`.
 fn set_doors(world: &mut World, shuttle: i32, open: [bool; 2]) {
     let ids = template(world, shuttle).map_or_else(Vec::new, |t| t.doors.clone());
     for (id, open) in ids.into_iter().zip(open) {
@@ -169,7 +140,6 @@ fn broadcast_near(world: &World, shuttle: i32, packet: &[u8]) {
     }
 }
 
-/// `executePath`: every route is a single point.
 fn depart(world: &mut World, shuttle: i32, to: Point) {
     let Some(at) = maybe_position(world, shuttle) else {
         return;
@@ -206,8 +176,6 @@ fn schedule_step(world: &mut World, shuttle: i32) {
     }
 }
 
-/// `Vehicle.updatePosition`: the lift and everyone in it are a bit further,
-/// or there.
 pub(crate) fn handle_step(world: &mut World, shuttle: i32) {
     let Some(way) = way(world, shuttle) else {
         return;
@@ -220,8 +188,8 @@ pub(crate) fn handle_step(world: &mut World, shuttle: i32) {
         along(way.from.2, way.to.2),
     );
     set_position(world, shuttle, at);
-    // `setXYZ` moves the lift into the world region of its new height (the
-    // Cruma lift spans four 2000-unit layers).
+    // The Cruma lift spans several world regions in height, so its region cell
+    // must follow it.
     if let Some(c) = world.objects.get_component_mut::<RegionCell>(&shuttle) {
         c.0 = region_of(at.0, at.1, at.2);
     }
@@ -236,7 +204,6 @@ pub(crate) fn handle_step(world: &mut World, shuttle: i32) {
     run_schedule(world, shuttle);
 }
 
-/// `ExShuttleInfo`.
 fn info(world: &World, shuttle: i32) -> Vec<u8> {
     let at = maybe_position(world, shuttle).map_or((0, 0, 0), |p| (p.x, p.y, p.z));
     let heading = world
@@ -258,7 +225,6 @@ fn info(world: &World, shuttle: i32) -> Vec<u8> {
     sp::ex_shuttle_info(shuttle, at, heading, t.id, &stops)
 }
 
-/// `Shuttle.sendInfo`, and where it is going.
 pub(crate) fn description(world: &World, shuttle: i32) -> Vec<Vec<u8>> {
     let mut out = vec![info(world, shuttle)];
     out.extend(way(world, shuttle).map(|way| moving(shuttle, way.to)));
@@ -269,12 +235,10 @@ pub(crate) fn is_shuttle(world: &World, oid: i32) -> bool {
     world.objects.has_component::<Shuttle>(&oid)
 }
 
-/// `Player.getShuttle()`.
 pub(crate) fn shuttle_of(world: &World, player: i32) -> Option<i32> {
     boats::vehicle_of(world, player).filter(|&v| is_shuttle(world, v))
 }
 
-/// `isInBoat() || isInAirShip()`.
 pub(crate) fn in_boat_or_air_ship(world: &World, player: i32) -> bool {
     world.objects.has_component::<InVehicle>(&player) && shuttle_of(world, player).is_none()
 }
@@ -283,8 +247,6 @@ fn distance(world: &World, shuttle: i32, (x, y, z): Point) -> f64 {
     maybe_position(world, shuttle).map_or(f64::MAX, |p| dist3d_xyz(p.x, p.y, p.z, x, y, z))
 }
 
-/// `RequestShuttleGetOn` (ex 0x7C): onto the nearest lift, at that place in
-/// it.
 pub(crate) fn handle_get_on(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (_, (x, y, z)))) =
         helpers::player_and_fields::<(i32, Point)>(world, client_id, body)
@@ -333,7 +295,6 @@ fn put(world: &mut World, player: i32, at: Point) {
     zones::revalidate_zone(world, player, true);
 }
 
-/// `RequestShuttleGetOff` (ex 0x7D): off, at that place in the world.
 pub(crate) fn handle_get_off(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (_, (x, y, z)))) =
         helpers::player_and_fields::<(i32, Point)>(world, client_id, body)
@@ -371,7 +332,6 @@ fn heading(world: &World, oid: i32) -> i32 {
     world.comp_or(oid, 0, |p: &Position| p.heading)
 }
 
-/// `MoveToLocationInShuttle` (ex 0x7E).
 pub(crate) fn handle_move(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (_, to, from))) =
         helpers::player_and_fields::<boats::DeckWalk>(world, client_id, body)
@@ -392,7 +352,6 @@ pub(crate) fn handle_move(world: &mut World, client_id: u32, body: &[u8]) {
         helpers::send_to_player(world, player, stop);
         return;
     }
-    // The bow swing, then `isSitting() || isMovementDisabled()`.
     if crate::game_loop::space::boats::deck_walk_refused(world, player) {
         helpers::send_action_failed(world, client_id);
         return;
@@ -405,7 +364,6 @@ pub(crate) fn handle_move(world: &mut World, client_id: u32, body: &[u8]) {
     );
 }
 
-/// `CannotMoveAnymoreInShuttle` (ex 0x7F).
 pub(crate) fn handle_cannot_move(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [shuttle, x, y, z, heading])) =
         helpers::player_and_ints(world, client_id, body)
@@ -426,8 +384,6 @@ pub(crate) fn handle_cannot_move(world: &mut World, client_id: u32, body: &[u8])
     );
 }
 
-/// `Player.deleteMe` → `oustPlayer`: they wake outside the door of the landing
-/// the lift stands at or goes to.
 pub(crate) fn on_logout(world: &mut World, player: i32) {
     let Some(shuttle) = shuttle_of(world, player) else {
         return;
@@ -443,7 +399,6 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
     set_position(world, player, at);
 }
 
-/// Beyond the door that opens at this height, as seen from the lift.
 fn outside(world: &World, shuttle: i32, landing: Point) -> Option<Point> {
     let door = template(world, shuttle)?
         .doors

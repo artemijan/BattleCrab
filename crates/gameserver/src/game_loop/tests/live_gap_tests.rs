@@ -1,12 +1,3 @@
-//! G34 S9 — the effects and conditions the *live-reachability* pass surfaced.
-//!
-//! The coverage census ranks its residue by "reachable", i.e. referenced
-//! anywhere in the datapack XML. Most of what that leaves is later-chronicle
-//! content the dist carries but this server can never hand a player. Ranking
-//! instead by what is genuinely obtainable — a spawned NPC, a drop off one, a
-//! buylist/multisell/recipe/quest reward — left a short list of real Interlude
-//! content, and these are its tests.
-
 use super::*;
 use crate::game_loop;
 use data::model::components::skills::{Buffs, SkillBook};
@@ -20,7 +11,6 @@ use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetT
 const CASTER: i32 = 4101;
 const CID: u32 = 1;
 
-/// A minimal instant skill carrying exactly one effect.
 fn instant(id: i32, effect: SkillEffect) -> Skill {
     Skill {
         id,
@@ -39,15 +29,7 @@ fn apply(world: &mut World, skill: &Skill, caster: i32, target: i32) {
     effects::apply_skill_effects(world, caster, target, skill);
 }
 
-// ---------------------------------------------------------------------------
-// Escape — the residence destinations
-// ---------------------------------------------------------------------------
-
-/// The Scrolls of Escape to a residence. Clan Hall (2040) goes to the hall's
-/// `<ownerRestartPoint>` (inert until S9: only `escapeType=TOWN` had an arm),
-/// Castle (1830) to the castle's respawn, or its **chaotic** list once the
-/// reputation is negative. `getTeleToLocation` returns early only when it
-/// *resolves* a residence, so owning none is a town escape, not a refusal.
+/// Owning no residence makes a residence escape a town escape, not a refusal.
 #[test]
 fn a_residence_escape_lands_at_the_owned_one_or_in_town() {
     const CLAN: i32 = 77;
@@ -60,7 +42,6 @@ fn a_residence_escape_lands_at_the_owned_one_or_in_town() {
         ("no castle", Castle, false, 0, (5000, 6000)),
     ] {
         let (mut world, ..) = cast_test_world();
-        // Pin the landing: `teleToLocation(loc, true, null)` scatters.
         world.cfg.character.offset_on_teleport_enabled = false;
         world.cfg.character.max_offset_on_teleport = 0;
         with_town(&mut world);
@@ -94,20 +75,12 @@ fn a_residence_escape_lands_at_the_owned_one_or_in_town() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// DispelAll — skill 4177 Cancellation
-// ---------------------------------------------------------------------------
-
-/// `stopAllEffects()` strips the buff bar wholesale, but spares an
-/// `irreplaceableBuff`. Until S9 the raid bosses that cast Cancellation stripped
-/// nothing at all.
 #[test]
 fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
 
-    // Two buffs: an ordinary one and one Java would keep (the port folds
-    // `<irreplaceableBuff>` into `stay_after_death`).
+    // `<irreplaceableBuff>` is folded into `stay_after_death`.
     for (id, stays) in [(9401, false), (9402, true)] {
         let mut s = instant(id, SkillEffect::StatModifier(StatModifierEffect::default()));
         s.abnormal_type = format!("T{id}");
@@ -131,12 +104,6 @@ fn dispel_all_strips_every_buff_but_spares_the_irreplacable_ones() {
     assert_eq!(left, vec![9402], "only the irreplacable buff survives");
 }
 
-// ---------------------------------------------------------------------------
-// GiveSp — SP Scrolls, Primeval Isle crystals
-// ---------------------------------------------------------------------------
-
-/// The scroll's flat grant. Java's guard is `effected.isAlikeDead()`: a corpse
-/// gets nothing, and the effector is not paid for casting at one.
 #[test]
 fn give_sp_credits_the_living_only() {
     let (mut world, ..) = cast_test_world();
@@ -150,15 +117,10 @@ fn give_sp_credits_the_living_only() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// SetSkill — the Ancient Book: Divine Inspiration family
-// ---------------------------------------------------------------------------
-
 #[test]
 fn set_skill_grants_the_skill_and_never_downgrades_it() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-    // `SetSkill` grants only what `SkillData` holds.
     for level in [1, 3] {
         world
             .data
@@ -168,7 +130,6 @@ fn set_skill_grants_the_skill_and_never_downgrades_it() {
 
     for (book, skill_level, what) in [
         (9216, 3, "Divine Inspiration granted at the book's level"),
-        // A lower-level book must not undo it (Java's `addSkill` replaces by id).
         (9214, 1, "the higher level is kept"),
     ] {
         let effect = SkillEffect::SetSkill {
@@ -187,16 +148,10 @@ fn set_skill_grants_the_skill_and_never_downgrades_it() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Conditions
-// ---------------------------------------------------------------------------
-
 fn refuses(world: &World, caster: i32, skill: &Skill, target: i32) -> bool {
     conditions::check_cast(world, caster, skill, target).is_err()
 }
 
-/// `OpHome` is the blessed scrolls' gate: unlike the plain scroll they refuse
-/// outright rather than falling through to town.
 #[test]
 fn op_home_gates_on_actually_owning_the_residence() {
     let (mut world, ..) = cast_test_world();
@@ -228,8 +183,6 @@ fn op_home_gates_on_actually_owning_the_residence() {
     );
 }
 
-/// `OpAlignment` on the caster — the race-village Scrolls of Escape are
-/// `LAWFUL`-only, so a PK cannot scroll home.
 #[test]
 fn op_alignment_reads_the_casters_reputation() {
     let (mut world, ..) = cast_test_world();
@@ -250,9 +203,6 @@ fn op_alignment_reads_the_casters_reputation() {
     assert!(refuses(&world, CASTER, &lawful, CASTER), "a PK is refused");
 }
 
-/// `OpSkill` asks the caster's own book for an **exact** level, and its
-/// negative form is "not at that level" rather than "absent" — which is what
-/// keeps an Ancient Book usable at every level below the one it grants.
 #[test]
 fn op_skill_matches_an_exact_level_on_the_casters_own_book() {
     let (mut world, ..) = cast_test_world();
@@ -270,18 +220,13 @@ fn op_skill_matches_an_exact_level_on_the_casters_own_book() {
         has_learned: false,
     }];
 
-    // Not known at all → "not at level 4" → the book may be used.
     assert!(!refuses(&world, CASTER, &book, CASTER));
-    // Known at 3 → still not level 4 → still usable.
     world.comp_mut::<SkillBook>(CASTER).0.insert(1405, 3);
     assert!(!refuses(&world, CASTER, &book, CASTER));
-    // Known at exactly 4 → the book is spent, and refuses.
     world.comp_mut::<SkillBook>(CASTER).0.insert(1405, 4);
     assert!(refuses(&world, CASTER, &book, CASTER));
 }
 
-/// `OpCompanion` with `PET` wants an actual collar pet: not a player, and not
-/// a servitor either.
 #[test]
 fn op_companion_pet_requires_a_pet_target() {
     use super::servitor_tests::{OWNER, PANTHER, servitor_world, summoned_pet};
@@ -309,22 +254,15 @@ fn op_companion_pet_requires_a_pet_target() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Grow — the NPC swell on Might / Ultimate Buff / Berserker Spirit
-// ---------------------------------------------------------------------------
-
-/// `Grow.onStart` swells the cylinder, `onExit` puts it back. It is not merely
-/// cosmetic: the collision radius feeds every reach test, so a grown mob really
-/// does swing from further out.
 #[test]
 fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
     use crate::game_loop;
     use data::model::components::space::Collision;
-    // A template with both cylinders, shaped like Timak Orc Prefect (20588),
-    // registered before `add_test_npc` so it is not overwritten by the default.
+    // Registered before `add_test_npc`, so that the default template does not
+    // overwrite it.
     const NPC: i32 = 20588;
-    // NPC object ids live above `FIRST_NPC_OBJECT_ID`; a player-range id
-    // makes `is_npc_oid` take the player branch and the buff never lands.
+    // NPC object ids start at `FIRST_NPC_OBJECT_ID`; with a player-range id the
+    // NPC is treated as a player and the buff never lands.
     const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 501;
 
     let (mut world, ..) = cast_test_world();
@@ -341,8 +279,8 @@ fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
         world.data.npc_data.insert_for_test(tpl);
     }
     add_test_npc(&mut world, MOB, NPC, "Monster", 40, 0, 0, 0);
-    // `Npc::for_test` hard-codes its cylinder; start from the template's, the
-    // way a real spawn does.
+    // `Npc::for_test` hard-codes its collision cylinder; a real spawn takes the
+    // template's.
     {
         let c = world.comp_mut::<Collision>(MOB);
         c.radius = 12.0;
@@ -365,20 +303,12 @@ fn grow_swaps_the_npc_collision_cylinder_and_restores_it() {
     assert_eq!((c.radius, c.height), (12.0, 24.0), "restored on exit");
 }
 
-// ---------------------------------------------------------------------------
-// TeleportToTarget — skill 4671, the Splendor mobs' gap-closer
-// ---------------------------------------------------------------------------
-
-/// The caster lands 25 units **behind** the target — the target's own heading,
-/// flipped. With the target facing +x (heading 0) that puts the caster 25 units
-/// *down* the x axis from it, not on top of it and not in front.
 #[test]
 fn teleport_to_target_puts_the_caster_behind_its_target() {
     const MOB: i32 = game_loop::npc::FIRST_NPC_OBJECT_ID + 601;
     let (mut world, ..) = cast_test_world();
     add_test_npc(&mut world, MOB, 21524, "Monster", 60, 3000, 0, 0);
     let _rx = ingame_player(&mut world, CID, CASTER, 0, 0, 0);
-    // Heading 0 = facing +x, so "behind" is -x.
     world
         .objects
         .get_component_mut::<Position>(&CASTER)
@@ -390,17 +320,9 @@ fn teleport_to_target_puts_the_caster_behind_its_target() {
 
     let (x, y) = pos(&world, MOB);
     assert_eq!((x, y), (-25, 0), "25 units behind a target facing +x");
-    // And the target itself has not moved — this is a dash, not a swap.
     assert_eq!(pos(&world, CASTER), (0, 0));
 }
 
-// ---------------------------------------------------------------------------
-// Row 18: the live tail after S9 — the appearance potions, the clan message,
-// the vitality-loss rate, and the five conditions behind them.
-// ---------------------------------------------------------------------------
-
-/// `ChangeFace` / `ChangeHairStyle` / `ChangeHairColor` — the Facelifting, Hair
-/// Style Change and Dye potions, all Interlude items whose skills did nothing.
 #[test]
 fn the_appearance_potions_change_the_head_and_say_so() {
     use data::model::skill::effects::AppearancePart;
@@ -420,7 +342,6 @@ fn the_appearance_potions_change_the_head_and_say_so() {
         let got = [p.face, p.hair_style, p.hair_color][read];
         assert_eq!(got, value, "{part:?} written");
     }
-    // `broadcastUserInfo()` — without it the client keeps drawing the old head.
     assert!(
         drain(&mut rx)
             .iter()
@@ -429,15 +350,14 @@ fn the_appearance_potions_change_the_head_and_say_so() {
     );
 }
 
-/// `SendSystemMessageToClan` — Clan Gate (3632) tells the whole clan.
 #[test]
 fn a_clan_message_effect_reaches_every_online_member() {
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let mut b_rx = ingame_caster(&mut world, CID + 1, CASTER + 1, 20, 0);
     let mut clan = test_clan(90, 0);
-    // `broadcastToOnlineMembers` walks the **roster**, so the two have to be
-    // on it — being in-world with a matching `clan_id` is not enough.
+    // The message walks the clan roster, so both must be on it, not just carry
+    // the clan id.
     clan.members = [CASTER, CASTER + 1]
         .iter()
         .map(|&oid| clan_member_p(oid))
@@ -459,8 +379,6 @@ fn a_clan_message_effect_reaches_every_online_member() {
     assert!(has_system_message(&drain(&mut b_rx), 1524), "and the clan");
 }
 
-/// `VitalityPointsRate` — the herb's -10 % scales vitality **loss** only, and
-/// a rate that reaches 0 stops the loss entirely (Java returns early).
 #[test]
 fn the_vitality_consume_rate_scales_only_the_loss() {
     use data::model::stats::Stat;
@@ -475,7 +393,6 @@ fn the_vitality_consume_rate_scales_only_the_loss() {
         (None, -1000, 9_000, "no buff: the loss lands in full"),
         (Some(0.5), -1000, 9_500, "-50 %: half of it"),
         (Some(0.5), 1000, 11_000, "the rate is loss-only"),
-        // Bails out before anything is spent.
         (Some(0.0), -1000, 10_000, "no consumption at all"),
     ] {
         if let Some(rate) = rate {

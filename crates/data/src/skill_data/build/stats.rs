@@ -1,6 +1,3 @@
-//! Stat-modifier effects — the `<effect>` names that reduce to one or more
-//! `StatModifier`s, plus the shield/reflect stats built the same way.
-
 use super::super::{effect_magic_type, value_at};
 use super::effect::Cx;
 use crate::model::movement::Position;
@@ -22,9 +19,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     Some(match xml_name.as_str() {
         "StatByMoveType" => stat_by_move_type(cx),
         "ResistAbnormalByCategory" => resist_abnormal_by_category(cx),
-        // Ultimate Defense (110) / Ultimate Evasion (111): the same
-        // shape for resisting *dispel*. Java only implements the
-        // BUFF slot.
         "ResistDispelByCategory" => {
             let slot = value_at(params, "slot", level).unwrap_or("BUFF");
             param("amount")
@@ -35,8 +29,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .into_iter()
                 .collect()
         }
-        // `InstantKillResist.pump`: `mergeAdd(INSTANT_KILL_RESIST, amount)`
-        // whatever the `<mode>`.
         "InstantKillResist" => vec![flat_add(
             cx,
             Stat::InstantKillResist,
@@ -44,9 +36,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         )],
         "EnlargeAbnormalSlot" => enlarge_abnormal_slot(cx),
         "EnlargeSlot" => enlarge_slot(cx),
-        // `pump`: `mergeAdd` onto the element stat the effected is strongest
-        // in — one qualified contribution per element, of which the fold
-        // keeps exactly one (see `StatQualifier::StrongestAttackAttribute`).
+        // One contribution per element; the fold keeps only the one for the
+        // strongest attack element.
         "AttackAttributeAdd" => Element::ALL
             .into_iter()
             .map(|el| {
@@ -60,11 +51,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .collect(),
         "StatBonusSkillCritical" | "StatBonusSpeed" => stat_bonus_ordinal(cx),
         "SkillMastery" => skill_mastery(cx),
-        // `VampiricDefence` is an `AbstractStatPercentEffect`,
-        // so it merges as `mergeMul(stat, (amount/100)+1)`
-        // **regardless of any declared `<mode>`** — hence an
-        // explicit `Per` here rather than the registry path,
-        // which would honour the (absent) mode and read `Diff`.
+        // Always `PER`, whatever `<mode>` says.
         "VampiricDefence" => param("amount")
             .map(|amount| {
                 cx.fixed_stat_mod(
@@ -77,24 +64,17 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .into_iter()
             .collect(),
         "MpVampiricAttack" => mp_vampiric_attack(cx),
-        // Vampiric Rage (1268): Java `VampiricAttack` grants a chance
-        // to absorb a % of melee damage as HP. The melee-absorb path
-        // isn't modeled, so carry an icon-only marker rather than
-        // dropping the buff.
+        // Melee HP absorb is not implemented; the marker keeps the buff from
+        // being dropped.
         "VampiricAttack" => vec![skill::effects::SkillEffect::VampiricAttack {
             amount: param("amount").unwrap_or(0.0),
             chance: param("chance").unwrap_or(0.0),
         }],
         "AttackAttribute" | "DefenceAttribute" => attack_defence_attribute(cx),
-        // The equipment-slot counters: `AgathionSlot` and `JewelSlot` are
-        // `AbstractStatAddEffect`s, which add whatever `<mode>` says;
-        // `TalismanSlot` adds its `slots` to a counter. The bracelet and
-        // brooch item skills carry them.
         "TalismanSlot" => param("slots")
             .map(|n| flat_add(cx, Stat::TalismanSlots, n))
             .into_iter()
             .collect(),
-        // `CraftRate` / `CraftingCritical`: `AbstractStatAddEffect`s too.
         "CraftRate" => param("amount")
             .map(|n| flat_add(cx, Stat::CraftRate, n))
             .into_iter()
@@ -112,17 +92,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             .into_iter()
             .collect(),
         "DamageByAttack" => damage_by_attack(cx),
-        // Polearm Mastery 216: `HitNumber` is a plain
-        // AbstractStatEffect over ATTACK_COUNT_MAX (amount 5).
         "HitNumber" => param("amount")
             .map(|amount| stat_mod(Stat::AttackCountMax, amount))
             .into_iter()
             .collect(),
-        // G34 S3 — flag-only effects. Each maps to one
-        // `effect_flag` bit; see `Skill::effect_flags`.
-        // `SkillEvasion` is *not* a plain stat: Java keys it by
-        // `magicType` in a separate map, so a skill-dodge buff
-        // dodges only its own bucket (0 = physical skills).
+        // Keyed by `magicType`: it dodges only skills of its own bucket (0 =
+        // physical).
         "SkillEvasion" => vec![skill::effects::SkillEffect::SkillEvasion {
             magic_type: cx.int_param("magicType", 0),
             amount: param("amount").unwrap_or(0.0),
@@ -133,20 +108,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         }],
         "Speed" => speed(cx),
-        // Death Whisper (1242) & co.: Java `CriticalDamage extends
-        // AbstractStatEffect(params, CRITICAL_DAMAGE, CRITICAL_DAMAGE_ADD)`
-        // — a two-stat effect that pumps the multiplicative
-        // `CRITICAL_DAMAGE` in `PER` mode and the additive
-        // `CRITICAL_DAMAGE_ADD` in `DIFF` mode. The 1-name→1-stat
-        // `EFFECT_REGISTRY` can't express that, so pick the stat by
-        // mode here (like `Speed`). Without this the effect fell
-        // through, produced no modifier, and the buff was dropped
-        // whole (community-board "Death Whisper doesn't apply").
-        // The `AbstractStatEffect` crit-damage family: one handler,
-        // two stats, picked by mode (PER → the multiplier, DIFF →
-        // the flat add). Every one of these was parsed *before* this
-        // slice and pumped a stat that nothing read — see
-        // `formulas::crit_damage_multiplier`.
         "CriticalDamage" => cx.stat_mod_by_mode(Stat::CriticalDamage, Stat::CriticalDamageAdd),
         "DefenceCriticalRate" => {
             cx.stat_mod_by_mode(Stat::DefenceCriticalRate, Stat::DefenceCriticalRateAdd)
@@ -154,9 +115,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "DefenceCriticalDamage" => {
             cx.stat_mod_by_mode(Stat::DefenceCriticalDamage, Stat::DefenceCriticalDamageAdd)
         }
-        // Prophecy of Wind (1357), Victories of Pa'agrio (1414). The
-        // `_ADD` halves are read by `calcCritDamageAdd`, which Salvation's
-        // `calcMagicDam` and `PhysicalDamage` add to a critical hit.
         "MagicCriticalDamage" => {
             cx.stat_mod_by_mode(Stat::MagicCriticalDamage, Stat::MagicCriticalDamageAdd)
         }
@@ -179,17 +137,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "CriticalRatePositionBonus" | "CriticalDamagePosition" => position_bonus(cx),
         "TwoHandedBluntBonus" | "TwoHandedSwordBonus" => two_handed_bonus(cx),
         "NightStatModify" => night_stat_modify(cx),
-        // `MagicMpCost` / `Reuse` — a percentage on one
-        // `magicType` bucket. Java's handlers read `magicType`
-        // (default 0 = physical) and `amount`; the `<mode>PER`
-        // that every carrier also declares is decorative, the
-        // handlers never read it. `amount` can be per level
-        // (Clarity 1397, Quick Recovery 164), hence `value_at`.
-        //
-        // A missing/unparsable `amount` yields a factor of 1
-        // downstream rather than dropping the buff — `Holy
-        // Squad` (615) really does carry `0` for its first two
-        // levels.
+        // The declared `<mode>` is ignored.
         "MagicMpCost" => vec![skill::effects::SkillEffect::MagicMpCost {
             magic_type: effect_magic_type(params, level),
             amount: value_at(params, "amount", level)
@@ -206,20 +154,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "PhysicalShieldAngleAll" => {
             vec![skill::effects::SkillEffect::PhysicalShieldAngleAll]
         }
-        // `Lucky` (194) is an **empty effect** in Java — its
-        // handler has only a `canStart` guard. The mechanic
-        // lives in `Player.isLucky()`, which asks whether the
-        // *buff* is present, so all this has to do is land.
+        // No modifier of its own: luck is just the buff being present.
         "Lucky" => vec![skill::effects::SkillEffect::Lucky],
-        // `params.getEnum("grade", ItemGrade.class)`.
         "Crystallize" => vec![skill::effects::SkillEffect::Crystallize {
             grade: cx.parsed("grade").unwrap_or_default(),
         }],
         "ReduceDropPenalty" => reduce_drop_penalty(cx),
-        // Sonic Focus (8), Focus Force (50), Sonic Rage (345), …:
-        // without this arm the effect fell through to
-        // `EFFECT_REGISTRY`, wasn't found, and the "build Force"
-        // toggle/skill did nothing.
         "FocusMomentum" => vec![skill::effects::SkillEffect::FocusMomentum {
             amount: param("amount").unwrap_or(1.0).to_i32(),
             max_charges: param("maxCharges").unwrap_or(0.0).to_i32(),
@@ -228,7 +168,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "GetMomentum" => vec![skill::effects::SkillEffect::GetMomentum {
             ticks: cx.int_param("ticks", 0),
         }],
-        // `AbstractStatAddEffect`s: always additive, whatever `<mode>` says.
+        // Always additive, whatever `<mode>` says.
         "ExpModify" | "SpModify" => vec![cx.fixed_stat_mod(
             if xml_name == "ExpModify" {
                 Stat::BonusExp
@@ -242,8 +182,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "FocusSouls" => vec![skill::effects::SkillEffect::FocusSouls {
             charge: cx.int_param("charge", 0),
         }],
-        // `pump` merges `maxSouls` into `MAX_SOULS`; the marker keeps the
-        // `ON_PLAYABLE_EXP_CHANGED` listener's threshold.
         "SoulEating" => {
             let mut effects: Vec<_> = param("maxSouls")
                 .map(|n| flat_add(cx, Stat::MaxSouls, n))
@@ -254,39 +192,18 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             });
             effects
         }
-        // Blessing of Protection (5182): PK-damage immunity
-        // (`pvp::protection_blessing_blocks`). No stat
-        // modifier, so it would otherwise fall through to an empty
-        // effect list and never land as a buff — carry a marker so
-        // `apply_skill_effects` still creates the icon-only timed buff.
         "ProtectionBlessing" => {
             vec![skill::effects::SkillEffect::ProtectionBlessing]
         }
-        // Noblesse Blessing (1323): no params, no stat modifier —
-        // the whole mechanic is the `NOBLESS_BLESSING` flag the
-        // death path reads. Without this arm the effect fell through
-        // to `EFFECT_REGISTRY`, wasn't found, and the buff was
-        // dropped whole (the skill cast but nothing landed).
         "NoblesseBless" => vec![skill::effects::SkillEffect::NoblesseBless],
-        // Song of Vengeance (305): the combat damage-reflect
-        // path isn't modeled, so carry an icon-only marker
-        // (like `VampiricAttack`) rather than dropping the buff
-        // whole at the empty-effects guard — it must still show
-        // and expire.
+        // Damage reflect is not implemented; the marker keeps the buff from
+        // being dropped.
         "SphericBarrier" => vec![skill::effects::SkillEffect::SphericBarrier {
             amount: param("amount").unwrap_or(0.0),
         }],
         "DamageShield" => vec![skill::effects::SkillEffect::DamageShield {
             amount: param("amount").unwrap_or(0.0),
         }],
-        // Celestial Shield (1418), Flames of Invincibility (1427),
-        // Dance of Medusa (367), Sonic/Force Barrier (442/443): a
-        // skill carries two of these, one `BLOCK_HP` and one
-        // `BLOCK_MP` (`<effect name="DamageBlock"><type>BLOCK_HP
-        // </type></effect>`, a plain string param, not `param()`'s
-        // f64). Without this arm the effect fell through to
-        // `EFFECT_REGISTRY`, wasn't found, and these short
-        // invulnerability shields did nothing.
         "DamageBlock" => {
             let ty = value_at(params, "type", level);
             vec![skill::effects::SkillEffect::DamageBlock {
@@ -294,20 +211,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 block_mp: ty == Some("BLOCK_MP"),
             }]
         }
-        // `type` picks the Java stat: PHYSICAL (the default) or
-        // MAGICAL. Physical Mirror 350 and Magical Mirror 351 carry
-        // *only* this effect, so both were dropped whole before it.
-        // `type` is a `BasicProperty`: `NONE`, `PHYSICAL` (the
-        // default) or **`MAGIC`** — not "MAGICAL", which is the
-        // spelling this port first guessed and which would have
-        // silently routed every magic reflect into the physical
-        // stat. Both Mirrors carry one effect of each kind.
-        //
-        // Their `<armorTYpe>SHIELD</armorTYpe>` gate is a datapack
-        // typo (10 occurrences against 220 correct `<armorType>`).
-        // Java matches element names exactly too, so the condition
-        // is inert on both sides and is faithfully reproduced by
-        // not special-casing it.
+        // `type` is `NONE`, `PHYSICAL` (the default) or `MAGIC`, not `MAGICAL`.
+        // The datapack's `<armorTYpe>` typo is deliberately left without
+        // effect.
         "ReflectSkill" => vec![skill::effects::SkillEffect::ReflectSkill {
             magic: value_at(params, "type", level) == Some("MAGIC"),
             amount: param("amount").unwrap_or(0.0),
@@ -316,9 +222,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             vec![skill::effects::SkillEffect::PolearmSingleTarget]
         }
         "Passive" => vec![skill::effects::SkillEffect::Passive],
-        // `AbstractStatEffect(params, mulStat, SKILL_POWER_ADD)`: `PER`
-        // multiplies the skill-power stat (the registry path), `DIFF` adds to
-        // `SKILL_POWER_ADD` instead.
         "PhysicalSkillPower" | "MagicalSkillPower"
             if cx.modifier_mode == StatModifierType::Diff =>
         {
@@ -329,7 +232,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         }
         "StatUp" => stat_up(cx),
         "ServitorShare" => servitor_share(cx),
-        // `AbstractStatAddEffect`s.
         "SummonPoints" => vec![cx.fixed_stat_mod(
             Stat::MaxSummonPoints,
             StatModifierType::Diff,
@@ -355,8 +257,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     })
 }
 
-/// [`Cx::stat_mod`] with its mode forced to `Diff`: Java's `mergeAdd`,
-/// whatever the `<mode>` says.
 fn flat_add(cx: &Cx<'_>, stat: Stat, amount: f64) -> skill::effects::SkillEffect {
     match cx.stat_mod(stat, amount) {
         skill::effects::SkillEffect::StatModifier(m) => {
@@ -369,18 +269,7 @@ fn flat_add(cx: &Cx<'_>, stat: Stat, amount: f64) -> skill::effects::SkillEffect
     }
 }
 
-/// `StatByMoveType` — Vital Force (148), Esprit (171), Acrobatic Move (225),
-/// Clear Mind (1297): a flat stat bonus that only counts
-/// while the creature is in the named locomotion state.
-/// Java names its own `<stat>`/`<type>`/`<value>` rather
-/// than using the generic `amount`/`mode` pair, and merges
-/// into `_moveTypeStats` — always additive, never percent —
-/// so `modifier_mode` is deliberately not consulted.
-///
-/// Before this arm the effect fell through to
-/// `EFFECT_REGISTRY`, wasn't found, and was dropped: Vital
-/// Force and Clear Mind carry *only* `StatByMoveType`, so
-/// both were passives that did precisely nothing.
+/// Always additive: `<mode>` is not consulted.
 fn stat_by_move_type(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let stat = value_at(cx.params, "stat", cx.level).and_then(Stat::from_xml);
     let move_type = cx.parsed("type");
@@ -397,17 +286,8 @@ fn stat_by_move_type(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     }
 }
 
-/// `ResistAbnormalByCategory` — Guts (139) / Touch of Life (341) / Touch of
-/// Death (342): a multiplier on how likely an incoming *debuff* is to
-/// land. Java `mergeMul(RESIST_ABNORMAL_DEBUFF,
-/// 1 + amount/100)` — which is exactly what `Per` mode does
-/// here — so the mode is forced rather than read from the
-/// XML (these effects carry no `<mode>`, which would default
-/// to DIFF and silently mean something else entirely).
-///
-/// Java's handler switches on `<slot>` and only implements
-/// DEBUFF ("only this one is in use it seems"); a different
-/// slot pumps nothing, so it is skipped here too.
+/// Always `PER` (these effects carry no `<mode>`), and only the `DEBUFF` slot
+/// does anything.
 fn resist_abnormal_by_category(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let slot = value_at(cx.params, "slot", cx.level).unwrap_or("DEBUFF");
     cx.param("amount")
@@ -424,9 +304,6 @@ fn resist_abnormal_by_category(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> 
         .collect()
 }
 
-/// `EnlargeAbnormalSlot` reads `<slots>`, not the
-/// `<amount>` the generic registry expects, so it needs
-/// its own arm to become a stat modifier.
 fn enlarge_abnormal_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     value_at(cx.params, "slots", cx.level)
         .and_then(|v| v.parse::<f64>().ok())
@@ -446,16 +323,6 @@ fn enlarge_abnormal_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
         })
 }
 
-/// `EnlargeSlot` — Expand Inventory/Warehouse/Trade/Common Craft/Dwarven
-/// Craft (1368-1372, the craftsman-guild storage passives):
-/// Java `EnlargeSlot extends AbstractStatEffect` reads
-/// `amount` + a `type` string picking one of 6 `Stat`s; an
-/// absent `type` (Expand Inventory) defaults to
-/// `INVENTORY_NORMAL`. Expand Trade carries two effect blocks
-/// per level, one `TRADE_BUY` one `TRADE_SELL`. The 1-name-1-stat
-/// `EFFECT_REGISTRY` can't express the type-selected stat, so
-/// without this arm the effect fell through and these
-/// passives did nothing.
 fn enlarge_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     const TYPES: [(&str, Stat); 5] = [
         ("STORAGE_PRIVATE", Stat::StoragePrivate),
@@ -467,19 +334,14 @@ fn enlarge_slot(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let stat = value_at(cx.params, "type", cx.level)
         .and_then(|name| lookup(&TYPES, name))
         .unwrap_or(Stat::InventoryNormal);
-    // `mergeAdd` whatever `<mode>` says.
     cx.param("amount")
         .map(|amount| flat_add(cx, stat, amount))
         .into_iter()
         .collect()
 }
 
-/// `StatBonusSkillCritical`: `mergeAdd(STAT_BONUS_SKILL_CRITICAL,
-/// stat.ordinal())`, Java's
-/// ordinal (`STR, INT, DEX, WIT, CON, MEN, CHA, LUC`), default DEX;
-/// the `armorType` condition rides the usual armor mask.
-/// `StatBonusSpeed` is the same shape: a Java `BaseStat` ordinal,
-/// DEX by default, merged as a flat add under the armor condition.
+/// The amount is a base stat index, not a magnitude, in the order STR, INT,
+/// DEX, WIT, CON, MEN, CHA, LUC (default DEX).
 fn stat_bonus_ordinal(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let name = value_at(cx.params, "stat", cx.level).unwrap_or("DEX");
     let Some(ordinal) = name.parse().ok().and_then(BaseStat::java_ordinal) else {
@@ -493,17 +355,14 @@ fn stat_bonus_ordinal(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     vec![cx.fixed_stat_mod(stat, StatModifierType::Diff, ordinal.to_f64(), None)]
 }
 
-/// `SkillMastery` stores the **`BaseStat` ordinal**, not a
-/// magnitude — `calcSkillMastery` reads it back through
-/// `BaseStat.values()[val]` to pick which stat's bonus
-/// drives the proc chance.
+/// Stores the `BaseStat` ordinal, not a magnitude.
 fn skill_mastery(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     vec![skill::effects::SkillEffect::StatModifier(
         skill::effects::StatModifierEffect {
             stat: Stat::SkillMastery,
             mode: StatModifierType::Diff,
-            // The **Rust** discriminant, parsed by name — see
-            // `BaseStat` for why the Java ordinal must not be copied across.
+            // This code's `BaseStat` discriminant, parsed by name; do not copy
+            // ordinals from any other ordering.
             amount: f64::from(cx.parsed("stat").unwrap_or(BaseStat::Str).ordinal()),
             armor_condition: 0,
             weapon_condition: 0,
@@ -514,14 +373,9 @@ fn skill_mastery(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     )]
 }
 
-/// `MpVampiricAttack` pumps **two** values from one
-/// `<amount>`: the percentage (÷100) and a `sum`
-/// (`amount × chance`) that the chance finalizer divides
-/// back out. Java at 368d1d560b0 reads
-/// `params.getDouble("chance", 100)`; the "Classic: 30%"
-/// default is a later revision's. Weapon Mastery (250), the
-/// one carrier, declares no `chance`, so it drains on every
-/// qualifying hit.
+/// Pumps two values from one `<amount>`: the percentage / 100, and `amount *
+/// chance`, which the chance finalizer divides back out. `chance` defaults to
+/// 100.
 fn mp_vampiric_attack(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     cx.param("amount").map_or_default(|amount| {
         let chance = cx.param("chance").unwrap_or(100.0);
@@ -542,11 +396,6 @@ fn mp_vampiric_attack(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     })
 }
 
-/// `AttackAttribute` / `DefenceAttribute` — the elemental attribute pair
-/// (`PLAN_G19_ATTRIBUTES.md)`:
-/// one flat `StatModifier` per element named in the
-/// (comma-separable) `attribute` param, default FIRE —
-/// Java's `Stat.valueOf(attribute + "_POWER"/"_RES")`.
 fn attack_defence_attribute(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let Some(amount) = cx.param("amount") else {
         return Vec::new();
@@ -556,13 +405,10 @@ fn attack_defence_attribute(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
         .unwrap_or("FIRE")
         .split(',')
         .filter_map(|n| n.trim().parse::<Element>().ok())
-        // `mergeAdd` whatever `<mode>` says.
         .map(|el| flat_add(cx, el.attribute_stat(defence), amount))
         .collect()
 }
 
-/// `DamageByAttack` adds its `amount` to the damage-taken stat its
-/// `type` names; `NONE` (the default) pumps nothing.
 fn damage_by_attack(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     const TYPES: [(&str, Stat); 4] = [
         ("PK", Stat::PvpDamageTaken),
@@ -580,25 +426,8 @@ fn damage_by_attack(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
         .collect()
 }
 
-/// `Speed` pumps four move-speed stats at once (Java
-/// `Speed.pump`); the 1-name→1-stat `EFFECT_REGISTRY` can't
-/// express that, so expand it here. Without this, movement
-/// buffs (Wind Walk, Agility) loaded with an empty effect
-/// list and did nothing — server or client.
-/// `Speed.pump` merges the amount onto **six** speed
-/// stats: RUN/WALK, `SWIM_RUN/SWIM_WALK` and
-/// `FLY_RUN/FLY_WALK`. The two fly stats are dropped here
-/// and the drop is inert: nothing on this port reads
-/// `FLY_RUN_SPEED`, because `UserInfo` derives a rider's
-/// flight speed from the *run* speed
-/// (`isFlying() ? runSpd : 0`, Java's own shape) — so a
-/// Speed buff already reaches a wyvern rider through the
-/// stat that is modelled.
-///
-/// The handler's `weaponType` gate (`ConditionUsingItemType`)
-/// is not dropped: it rides `weapon_condition` on the
-/// effect, which `stat_mod` copies and
-/// `conditioned_passive_buffs` filters on.
+/// The two fly speeds are not pumped: a rider's flight speed is derived from
+/// run speed.
 fn speed(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     match cx.param("amount") {
         Some(amount) => [
@@ -614,25 +443,13 @@ fn speed(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     }
 }
 
-/// `CriticalDamagePosition` — Focus Death (355), Focus Power (357): a
-/// crit-damage
-/// multiplier that applies only from a given attack
-/// position. Java merges `(amount/100)+1` multiplicatively
-/// into `_positionTypeStats` — a different map, merge and
-/// identity from the move-type one, so the qualifier routes
-/// it accordingly. Read only by the *autoattack* branch of
-/// `calcCritDamage`, matching Java.
-/// `CriticalRatePositionBonus` (Focus Chance 356) — the
-/// crit-*rate* twin of `CriticalDamagePosition`, and the
-/// only skill on this dist that declares all three
-/// positions at once (−30 front, +30 side, +60 back).
+/// Read only by the autoattack branch of the critical damage formula.
 fn position_bonus(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let stat = if cx.xml_name == "CriticalRatePositionBonus" {
         Stat::CriticalRate
     } else {
         Stat::CriticalDamage
     };
-    // Java `params.getEnum("position", Position.class, Position.FRONT)`.
     let position = cx.parsed("position").unwrap_or(Position::Front);
     cx.param("amount")
         .map(|amount| {
@@ -647,21 +464,6 @@ fn position_bonus(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
         .collect()
 }
 
-/// `TwoHandedBluntBonus` / `TwoHandedSwordBonus` — Rage 94, Frenzy 176,
-/// Two-handed Weapon Mastery 293, the
-/// two-handed sword special abilities 3840-3845. Java's handler
-/// carries eleven stat/mode pairs, each pumped only when its
-/// amount is non-zero: a `DIFF` merges the add, a `PER` merges
-/// `(amount/100)+1` (the crit-damage pairs split into the `_ADD`
-/// stat for `DIFF` and the multiplier for `PER`). `speedAmount`
-/// pumps `MOVE_SPEED`, which nothing in Java reads and no
-/// carrier sets, so that pair is not built.
-///
-/// Two conditions, both from Java's static fields:
-/// `ConditionUsingItemType(BLUNT|SWORD)` — expressed through
-/// the existing `weapon_condition` mask — and
-/// `ConditionUsingSlotType(SLOT_LR_HAND)`, the new
-/// `two_handed` axis.
 fn two_handed_bonus(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let (params, level) = (cx.params, cx.level);
     let weapon = if cx.xml_name == "TwoHandedBluntBonus" {
@@ -758,16 +560,8 @@ fn two_handed_bonus(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     .collect()
 }
 
-/// `NightStatModify` — unlike every other stat effect, this one names its
-/// target with Java's **`Stat` enum name** in a `<stat>`
-/// child rather than through the effect name, so it
-/// needs its own lookup. `ACCURACY_COMBAT` is the only
-/// one on this dist (Shadow Sense 294); an unknown name
-/// yields no effect and is recorded as a gap.
-///
-/// The grant is night-gated and lands through
-/// `game_loop::stats::night_stats`, not the ordinary stat
-/// pipeline — see the variant's docs.
+/// Night-gated: applied through `game_loop::stats::night_stats`, not the
+/// ordinary stat pipeline.
 fn night_stat_modify(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     match value_at(cx.params, "stat", cx.level) {
         Some("ACCURACY_COMBAT") => {
@@ -781,11 +575,6 @@ fn night_stat_modify(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     }
 }
 
-/// `MpConsumePerLevel` — fighter-class toggle upkeep (Accuracy 256, Guard
-/// Stance 288, War Frenzy 424, Super Haste 7029, …): without this
-/// arm the effect fell through to `EFFECT_REGISTRY`, wasn't
-/// found, and the toggle's *stat* half (parsed separately)
-/// landed as a free buff with no MP cost at all.
 fn mp_consume_per_level(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     match (
         cx.param("power"),
@@ -798,19 +587,14 @@ fn mp_consume_per_level(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     }
 }
 
-/// `ReduceDropPenalty`: the exp and death-penalty multipliers for the
-/// `type` of death it covers.
 fn reduce_drop_penalty(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     vec![skill::effects::SkillEffect::ReduceDropPenalty {
-        // Java `mergeMul(stat, amount/100 + 1)`.
         exp_mul: cx.param("exp").unwrap_or(0.0) / 100.0 + 1.0,
         death_penalty_mul: cx.param("deathPenalty").unwrap_or(0.0) / 100.0 + 1.0,
         kind: cx.parsed("type").unwrap_or_default(),
     }]
 }
 
-/// `StatUp.pump`: `mergeAdd(STAT_<stat>, amount)` for each listed
-/// stat, whatever the `<mode>`; an unknown name fails `Stat.valueOf`.
 fn stat_up(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let names = value_at(cx.params, "stat", cx.level).unwrap_or("STR");
     let stats = super::super::registry::stat_up_stats(names);
@@ -822,8 +606,6 @@ fn stat_up(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
         .collect()
 }
 
-/// `ServitorShare`: every param is `Stat.valueOf(name)` → percent; an
-/// unknown stat throws and the effect doesn't load.
 fn servitor_share(cx: &Cx<'_>) -> Vec<skill::effects::SkillEffect> {
     let mut shares = Vec::new();
     for key in cx.params.keys() {

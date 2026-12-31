@@ -1,8 +1,3 @@
-//! Unsettling Shadow and Rumors (10302) — port of
-//! `dist/game/data/scripts/quests/Q10302_UnsettlingShadowAndRumors/`:
-//! Kantarubis wants to know who Josephina is, and the player asks around the
-//! Ancient City of Arcan. It ends with the Old Roll of Paper of 10304. F216.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -23,16 +18,16 @@ const KITT: i32 = 32902;
 const OLD_ROLL_OF_PAPER: i32 = 34033;
 const MIN_LEVEL: i32 = 88;
 
-/// `giveReward_<item>`: one of the six attribute stones the page offers. Java
-/// gives whatever item the client names.
+/// Only the six offered attribute stones are accepted: the client names the
+/// item in the event.
 pub(in crate::scripts) fn chosen_stone(event: &str) -> Option<i32> {
     let stone = event.strip_prefix("giveReward_")?.parse().ok()?;
     (9546..=9551).contains(&stone).then_some(stone)
 }
 
-/// The end of this quest and of Unstoppable Futile Efforts (10305) at `cond`:
-/// `adena`, fifteen of the [`chosen_stone`] and the `rest`, then `page`. A player
-/// below the level of both is told so; `None` for another event or step.
+/// Ends this quest and 10305 at `cond`: `adena`, fifteen of the chosen stone
+/// and the `rest`, then `page`. A player below the level is told so; `None` for
+/// another event or step.
 pub(in crate::scripts) fn pay_in_stones(
     ctx: &mut QuestCtx,
     event: &str,
@@ -52,13 +47,11 @@ pub(in crate::scripts) fn pay_in_stones(
     ctx.run(rest).or_else(|| Some(page.to_string()))
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32898-10.html"),
     (Finished(BLACKISH_RED_FOG), "32898-10.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KANTARUBIS, Created, "32898-01.htm"),
     (KANTARUBIS, Between(1, 5), "32898-04.html"),

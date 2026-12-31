@@ -1,5 +1,3 @@
-//! Queen Ramona in the controller room, and quests 10858 and 10569.
-
 use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::death::npc_do_die;
@@ -42,7 +40,6 @@ fn room() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, controller)
 }
 
-/// The raid breaks the Controller; the Queen in her first form.
 fn to_queen(world: &mut World, controller: i32) -> i32 {
     put(world, &RAID, BESIDE);
     handle_creature_see_sweep(world);
@@ -78,13 +75,11 @@ fn seven_open_the_fight() {
     put(&mut world, &RAID[6..7], BESIDE);
     pass(&mut world, 11);
     assert!(!invul(&world));
-    // One more comes into its sight.
     put(&mut world, &RAID[7..8], BESIDE);
     handle_creature_see_sweep(&mut world);
     pass(&mut world, 11);
     assert!(!invul(&world), "F241");
 
-    // Nobody does anything: out with them, and it waits again.
     pass(&mut world, 900);
     appear(&mut world);
     let zone = world.data.zone_data.by_id(ROOM).unwrap();
@@ -107,7 +102,6 @@ fn the_queen_changes_twice_and_falls() {
     assert!(!world.geo.doors.is_open(DOOR), "the door shuts");
     strike(&mut world, first, 0.8);
     assert_eq!(living(&world, FIRST), [first]);
-    // Far below both marks at one blow: every form still has its turn.
     strike(&mut world, first, 0.2);
     pass(&mut world, 2);
     let second = living(&world, SECOND)[0];
@@ -120,7 +114,6 @@ fn the_queen_changes_twice_and_falls() {
         let hated = world.objects.get_component::<model::npc::AggroList>(g);
         hated.is_some_and(|a| !a.0.is_empty())
     }));
-    // Killed outright, and not by a player.
     npc_do_die(&mut world, second, 0);
     pass(&mut world, 2);
     let third = living(&world, RAMONA)[0];
@@ -141,7 +134,6 @@ fn the_queen_changes_twice_and_falls() {
     assert_eq!(living(&world, IMAGE).len(), 1);
     let zone = world.data.zone_data.by_id(ROOM).unwrap();
     assert!(!RAID.iter().any(|&m| in_zone(&world, m, zone)));
-    // A restart before her day, and one after it.
     ramona::start(&mut world);
     commons::assert_empty!(living(&world, CONTROLLER));
     global_vars::set(&mut world, "RamonaRespawn", &1);
@@ -189,7 +181,6 @@ fn her_blows_are_those_of_her_form() {
     for (next, count, health) in [(SECOND, 3, 0.9), (RAMONA, 4, 0.7), (0, 6, 0.4)] {
         strike(&mut world, queen, health);
         let mut seen = casts(&mut world, queen, None, 90);
-        // Those of her template come from the ordinary monster AI.
         seen.retain(|s| !(16674..=16676).contains(s));
         assert!(seen.len() > 4, "she goes on by herself: {seen:?}");
         assert!(seen.iter().all(|s| blows[..count].contains(s)), "{seen:?}");

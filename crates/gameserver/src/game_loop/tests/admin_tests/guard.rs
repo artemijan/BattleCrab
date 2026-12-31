@@ -1,10 +1,5 @@
-//! `admin/guard.rs`, `admin/menu.rs`, `admin/moderation.rs`,
-//! `admin/premium.rs` — who may run a command, the confirm dialog, the admin
-//! menu, and the punishment console.
-
 use super::*;
 
-/// A non-GM issuing an admin command is silently ignored (Java `isGM` gate).
 #[test]
 fn admin_command_ignored_for_non_gm() {
     let (mut world, [mut user_rx]) = admin_world_with([(5002, 0)]);
@@ -16,20 +11,12 @@ fn admin_command_ignored_for_non_gm() {
     );
 }
 
-/// A GM whose tier lacks the required access level is refused with the Java
-/// message. We synthesize a right the master tier's childAccess cannot reach by
-/// using a real command but a mid-tier GM: `admin_heal` needs level 100 (and
-/// has no `confirmDlg`), and a level-70 Admin's chain descends (never ascends)
-/// so it is denied.
 #[test]
 fn admin_command_access_denied_for_insufficient_level() {
-    // Level 70 ("Admin") is a GM (isGM=true) but its childAccess chain runs
-    // 70→60→…→0, never reaching 100, so a level-100 command is refused.
     let (mut world, [mut rx]) = admin_world_with([(5003, 70)]);
 
     gm(&mut world, 1, "heal");
     let pkts = drain(&mut rx);
-    // One system message: the "no access rights" refusal, nothing from heal.
     assert_eq!(
         count_system_messages(&pkts),
         1,
@@ -37,10 +24,6 @@ fn admin_command_access_denied_for_insufficient_level() {
     );
 }
 
-/// What a command outside `AdminCommands.xml` answers depends on the GM: the
-/// highest access level is granted every unlisted command (Java
-/// `AdminData.hasAccess`), so it reaches the dispatch and is "not implemented
-/// yet"; for anyone lower it "does not exist". A listed command runs.
 #[test]
 fn admin_unknown_and_known_commands_answer_differently() {
     let (mut world, [mut master_rx, mut admin_rx]) = admin_world_with([(5004, 100), (5005, 70)]);
@@ -56,10 +39,6 @@ fn admin_unknown_and_known_commands_answer_differently() {
         ["The command 'totally_made_up' does not exist!"]
     );
 
-    // In AdminCommands.xml (admin_fakechat, level 100): a bare `//fakechat`
-    // answers its usage (Java throws in `substring(15)`; J, fixed). The
-    // command has to be one without `confirmDlg`, or the reply is a
-    // ConfirmDlg rather than a system message.
     gm(&mut world, 1, "fakechat");
     assert_eq!(
         texts(&drain(&mut master_rx)),
@@ -67,8 +46,6 @@ fn admin_unknown_and_known_commands_answer_differently() {
     );
 }
 
-/// A GM's name/title color comes from the access-level table; a normal player
-/// keeps the client defaults, whatever the table says about level 0.
 #[test]
 fn access_level_colors_applied() {
     let (mut world, ..) = admin_world();
@@ -90,14 +67,11 @@ fn access_level_colors_applied() {
     assert_eq!(gm.player.name_color, 0x12_3456);
     assert_eq!(gm.player.title_color, 0x65_4321);
 
-    // Level 0 keeps the client defaults (real-capture parity).
     let user = Player::from_char(&world.data, &dummy_char(6002, "Joe"));
     assert_eq!(user.player.name_color, model::DEFAULT_NAME_COLOR);
     assert_eq!(user.player.title_color, model::DEFAULT_TITLE_COLOR);
 }
 
-/// A `confirmDlg` command (`//givehero`) asks with a `ConfirmDlg` and does not
-/// run; "yes" runs it once, "no" drops it silently.
 #[test]
 fn a_confirm_dialog_command_runs_once_on_yes_and_never_on_no() {
     let (mut world, ..) = admin_world();
@@ -113,7 +87,6 @@ fn a_confirm_dialog_command_runs_once_on_yes_and_never_on_no() {
     assert_eq!(pkts.len(), 1, "only the question, nothing ran yet");
     assert_eq!(pkts[0][0], server_packets::opcodes::CONFIRM_DLG);
 
-    // Nobody is targeted, so the command itself answers one refusal.
     answer(&mut world, 1);
     assert_eq!(count_system_messages(&drain(&mut rx)), 1, "ran on yes");
     answer(&mut world, 1);
@@ -127,8 +100,6 @@ fn a_confirm_dialog_command_runs_once_on_yes_and_never_on_no() {
     assert!(drain(&mut rx).is_empty(), "and forgotten");
 }
 
-/// `//admin` opens the main menu page — the real `main_menu.htm` is served (not
-/// the missing-file placeholder) through an `NpcHtmlMessage`.
 #[test]
 fn admin_menu_serves_main_page() {
     let (mut world, mut rx) = gm_with_pages(6431);
@@ -140,7 +111,6 @@ fn admin_menu_serves_main_page() {
         .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
         .expect("an NpcHtmlMessage was sent");
 
-    // Decode: object_id (0) then the UTF-16 html string.
     let mut r = commons::network::PacketReader::new(&html[1..]);
     assert_eq!(r.read_i32().unwrap(), 0, "admin menu is not NPC-scoped");
     let content = r.read_string().unwrap();
@@ -154,17 +124,12 @@ fn admin_menu_serves_main_page() {
     );
 }
 
-/// `UserInfo`'s `BASIC_INFO` `isGM` byte is `player.isGM()` (Java `UserInfo` L147).
-/// This is what tells the client to enable the `//command` bar — with a
-/// hardcoded 0 the client never sends `SendBypassBuildCmd`, so no `//` command
-/// ever reaches the server. A GM's `UserInfo` must carry `isGM=1`.
 #[test]
 fn user_info_isgm_byte_reflects_access_level() {
     let (mut world, ..) = admin_world();
 
-    // Offset to the isGM byte: opcode(1) + object_id(4) + init_size(4) +
-    // mask-count(2) + mask(3) + relation(4) + basic_info-len(2) +
-    // name-len(2) + name(2·units) — the next byte is isGM.
+    // Skips opcode, object id, init size, mask count, mask, relation, block
+    // length and the name to reach the isGM byte.
     let isgm_byte = |world: &World, oid: i32, name: &str| -> u8 {
         let view = model::PlayerView::of(&world.objects, oid).unwrap();
         let pkt = network::user_info::user_info(&view, &world.data, &world.cfg.character, 0);
@@ -172,7 +137,6 @@ fn user_info_isgm_byte_reflects_access_level() {
         pkt[off]
     };
 
-    // Master GM (level 100) → isGM = 1.
     let _gm = ingame_player_access(&mut world, 1, 6461, 100);
     assert_eq!(
         isgm_byte(&world, 6461, "P6461"),
@@ -180,12 +144,10 @@ fn user_info_isgm_byte_reflects_access_level() {
         "GM UserInfo enables the //command bar"
     );
 
-    // Normal player (level 0) → isGM = 0.
     let _user = ingame_player_access(&mut world, 2, 6462, 0);
     assert_eq!(isgm_byte(&world, 6462, "P6462"), 0, "non-GM stays isGM=0");
 }
 
-/// `//kill` (Java `doDie` path) and `//setinvul` land on the targeted player.
 #[test]
 fn kill_and_setinvul_land_on_the_targeted_player() {
     let commands: [(&str, fn(&World) -> bool); 2] = [
@@ -203,30 +165,18 @@ fn kill_and_setinvul_land_on_the_targeted_player() {
     }
 }
 
-/// **`//kill` on a monster has to pay out.** Java's `AdminKill.kill` deals
-/// `maxHp + 1` *as damage* (`reduceCurrentHp(…, activeChar, null)`), so the GM
-/// lands in the victim's aggro list and the reward split — which reads exactly
-/// that list — finds a damage dealer. The port used to call the death path
-/// straight, so a GM killing a mob with a full drop table got no exp and no
-/// loot, which is the one thing `//kill` is used to check.
 #[test]
 fn admin_kill_on_a_monster_awards_its_drops() {
     let (mut world, ..) = admin_world();
-    // The fixture's empty experience table caps every exp gain at nothing.
     world.data.experience =
         data::ExperienceData::from_table(vec![0, 0, 1000, 5000, 20_000], 4).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7103, 100);
     drain(&mut gm_rx);
 
-    // `AutoLoot` is on in this dist, which is what puts the drop straight in
-    // the killer's inventory instead of on the ground — and the loot needs the
-    // real item catalogue to become an inventory row.
     world.cfg.character.auto_loot = true;
     world.data.item_data = dist::items_owned();
-    // Auto-loot mints an item instance, which needs object ids to hand out.
     world.id_pool = 0x4300_0000..0x4300_0100;
 
-    // A monster whose whole drop list is one guaranteed line, at the GM's feet.
     let npc_oid = NPC_OID + 41;
     let template_id = 90101;
     let mut template = data::npc_data::default_template(template_id);
@@ -242,8 +192,8 @@ fn admin_kill_on_a_monster_awards_its_drops() {
         lucky: false,
     }];
     world.data.npc_data.insert_for_test(template);
-    // At the GM's feet: the reward split drops any dealer outside
-    // `RewardRange` of the corpse, so the fixture has to stand next to it.
+    // At the GM's feet: a dealer outside `RewardRange` of the corpse gets no
+    // reward.
     let gm_pos = *world.position(7103);
     add_test_npc(
         &mut world,
@@ -256,8 +206,8 @@ fn admin_kill_on_a_monster_awards_its_drops() {
         gm_pos.z,
     );
 
-    // `dummy_char` spawns with an empty HP bar, and a dead earner is skipped
-    // by the reward loop (Java's `if (!attacker.isDead())`).
+    // `dummy_char` has no HP, and a dead attacker is skipped by the reward
+    // loop.
     {
         let v = world.vitals_mut(7103);
         v.max_hp = 1000;
@@ -270,12 +220,9 @@ fn admin_kill_on_a_monster_awards_its_drops() {
         .add_components(&7103, TargetRef(Some(npc_oid)));
     gm(&mut world, 1, "kill");
 
-    // Death consequences run on the tick after the blow.
     advance_world(&mut world, 2);
 
     assert!(nvit(&world, npc_oid).dead, "the monster died");
-    // The GM landed in the aggro list, which is the whole mechanism: the
-    // reward split reads it, and reads nothing else.
     let damage_dealt = world
         .objects
         .get_component::<data::model::npc::AggroList>(&npc_oid)
@@ -297,7 +244,6 @@ fn admin_kill_on_a_monster_awards_its_drops() {
     );
 }
 
-/// `//kill` with no target tells the GM to select one and kills nothing.
 #[test]
 fn admin_kill_without_target_warns() {
     assert_eq!(
@@ -307,9 +253,6 @@ fn admin_kill_without_target_warns() {
     );
 }
 
-/// `//add_exp_sp_to_character` opens the real `expsp.htm` window
-/// (`NpcHtmlMessage`) for the targeted player with its level/xp/sp filled in —
-/// not chat text — matching Java's `addExpSp`.
 #[test]
 fn admin_add_exp_sp_to_character_opens_menu() {
     let (mut world, mut gm_rx) = gm_with_pages(7301);
@@ -334,8 +277,6 @@ fn admin_add_exp_sp_to_character_opens_menu() {
     );
 }
 
-/// `//changelvl <name> <level>` promotes a player, updates `colors/is_gm`, and
-/// queues the persisting DB update.
 #[test]
 fn admin_changelvl_sets_access_and_persists() {
     let (mut world, _db_tx, mut db_rx, _link) = admin_world();
@@ -355,7 +296,6 @@ fn admin_changelvl_sets_access_and_persists() {
     );
 }
 
-/// `//gm` deactivates the caller's own GM access for the session (not persisted).
 #[test]
 fn admin_gm_deactivates_own_access() {
     let (mut world, ..) = admin_world();
@@ -369,10 +309,6 @@ fn admin_gm_deactivates_own_access() {
     assert!(!p.is_gm(&world.data), "no longer GM");
 }
 
-/// **The `AdminPunishment` console round-trips.** `//punishment` renders with
-/// the type/affect combos filled; `//punishment_add` starts a real punishment
-/// through the generic engine (a jail actually confines); `//punishment info`
-/// lists it; `//punishment_remove` lifts it.
 #[test]
 fn punishment_console_add_info_remove() {
     use model::punishment::{PunishmentAffect, PunishmentType};
@@ -405,8 +341,6 @@ fn punishment_console_add_info_remove() {
     let html = served_html(&mut gm_rx).expect("punishment-info.htm served");
     assert!(html.contains("JAIL"), "the active jail is listed: {html}");
 
-    // A CHARACTER key is the name (`CharInfoTable.doesCharNameExist`),
-    // the same one the info page's Remove link carries.
     gm_cmd_confirmed(
         &mut world,
         &format!("punishment_remove {victim_name} CHARACTER JAIL"),
@@ -421,8 +355,6 @@ fn punishment_console_add_info_remove() {
     );
 }
 
-/// **`//setcharquest` edits a quest state var and `//charquestmenu` lists
-/// it**; `state DELETE` removes the state.
 #[test]
 fn setcharquest_and_menu_roundtrip() {
     let (mut world, ..) = admin_world();
@@ -432,7 +364,6 @@ fn setcharquest_and_menu_roundtrip() {
     drain(&mut gm_rx);
     drain(&mut p_rx);
 
-    // The by-number page's "Create Quest": started at cond 1.
     gm(
         &mut world,
         1,
@@ -444,8 +375,6 @@ fn setcharquest_and_menu_roundtrip() {
         1,
         &format!("setcharquest {name} Q00903_TheCallOfAntharas cond 3"),
     );
-    // Java closes setQuestVar with QuestList + ExShowQuestMark on the edited
-    // player: the journal must move without a relog.
     let to_target = drain(&mut p_rx);
     assert!(
         to_target
@@ -460,10 +389,6 @@ fn setcharquest_and_menu_roundtrip() {
         assert_eq!(st.state, model::quest::state::STARTED);
     }
     drain(&mut gm_rx);
-    // Java's menu is three pages deep. The bare command lands on the first:
-    // buttons for CREATED/STARTED/COMPLETED/All, no quest list yet. "All" (`3`)
-    // lists the quests, each linking to its own editor, which carries the
-    // quest's state and every var with Set/Del.
     let pages: [(&str, &str, &[&str]); 3] = [
         (
             "the landing menu",
@@ -508,14 +433,11 @@ fn setcharquest_and_menu_roundtrip() {
     );
 }
 
-/// The `CharInfo` of `oid` among `pkts`.
 fn char_info_of(pkts: Vec<Vec<u8>>, oid: i32) -> Option<Vec<u8>> {
     pkts.into_iter()
         .find(|p| p[0] == server_packets::opcodes::CHAR_INFO && char_info_object_id(p) == oid)
 }
 
-/// **A hidden GM is described to a GM observer and to no one else** —
-/// `WorldObject.isVisibleFor`'s `!isInvisible() || player.isGM()`.
 #[test]
 fn a_hidden_gm_is_described_only_to_a_gm() {
     let (mut world, [mut gm_rx, mut watcher_rx, mut player_rx]) =
@@ -538,15 +460,9 @@ fn a_hidden_gm_is_described_only_to_a_gm() {
     );
 }
 
-/// The two halves Java's `isVisibleFor` and `CharInfo(player, gmSeeInvis)`
-/// add on top of [`a_hidden_gm_is_described_only_to_a_gm`]: a GM sees the
-/// hidden GM with the see-invisible variant (title "Invisible", the invisible
-/// byte, STEALTH appended), and the hidden GM's own party still sees them —
-/// with the plain packet.
 #[test]
 fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     use data::model::skill::abnormal::STEALTH_CLIENT_ID;
-    // The whole title, up to its closing NUL.
     const INVISIBLE_TITLE: &str = "Invisible\0";
     let (mut world, [mut gm_rx, mut watcher_rx, mut mate_rx]) =
         admin_world_with([(7921, 100), (7922, 100), (7923, 0)]);
@@ -565,9 +481,6 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
         contains_utf16(&seen_by_gm, INVISIBLE_TITLE),
         "the GM variant's title"
     );
-    // Against the plain packet (an empty own title): "Invisible" in the
-    // title, and one more abnormal-visual short — STEALTH, appended last
-    // before the three trailing bytes.
     let plain = visibility::char_info_bytes(&world, 7921, false).unwrap();
     assert_eq!(seen_by_gm.len(), plain.len() + "Invisible".len() * 2 + 2);
     let stealth_at = seen_by_gm.len() - 3 - 2;
@@ -586,8 +499,6 @@ fn a_hidden_gm_reaches_gms_with_the_invisible_variant_and_the_party_plainly() {
     );
 }
 
-/// `UserInfo`: `if (player.isGM() && player.isInvisible()) _title =
-/// "[Invisible]"` — the hidden GM reads it off their own title bar.
 #[test]
 fn a_hidden_gms_own_user_info_titles_them_invisible() {
     let (mut world, ..) = admin_world();
@@ -607,9 +518,6 @@ fn a_hidden_gms_own_user_info_titles_them_invisible() {
     assert!(title(&world), "hidden: [Invisible]");
 }
 
-/// **The premium commands fall back to the target** (GitHub #5). Java takes an
-/// account name and nothing else; with a character selected and no argument —
-/// which is what the menu's own buttons send — the target's account is used.
 #[test]
 fn premium_commands_use_the_target_when_no_account_is_given() {
     let (mut world, ..) = admin_world();
@@ -620,8 +528,6 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
     let account = world.player(7404).account.clone();
     world.objects.add_components(&7403, TargetRef(Some(7404)));
 
-    // `admin_premium_add1` is `confirmDlg="true"` in AdminCommands.xml, so the
-    // command is held until the GM answers the dialog.
     gm_cmd_confirmed(&mut world, "premium_add1");
     assert!(
         crate::game_loop::admin::premium::has_premium_status(&world, 7404),
@@ -629,9 +535,6 @@ fn premium_commands_use_the_target_when_no_account_is_given() {
     );
 }
 
-/// The four commands that hand out rights, items, a class or the hero status
-/// ask first (Java's `AdminCommands.xml` leaves them out): neither the typed
-/// `//command` nor a panel button acts before the "yes".
 #[test]
 fn granting_commands_ask_before_acting() {
     for command in [

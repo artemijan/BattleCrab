@@ -1,9 +1,3 @@
-//! Plain Mission (476) — port of
-//! `dist/game/data/scripts/quests/Q00476_PlainMission/`, a daily quest for
-//! levels 65–69: forty-five each of antelopes, bandersnatches, buffalo and
-//! grendels in the Garden of Beasts, for Captain Andrei. F176: the start
-//! button checks nothing; the port checks the level band.
-
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
@@ -13,8 +7,7 @@ use data::model::quest::state;
 pub const QUEST_NAME: &str = "Q00476_PlainMission";
 
 const ANDREI: i32 = 31292;
-/// Antelopes, bandersnatches, buffalo and grendels: each group's first id
-/// names its kill counter.
+/// Each group's first id names its kill counter.
 const GROUPS: [[i32; 3]; 4] = [
     [21278, 21279, 21280],
     [21282, 21283, 21284],
@@ -32,7 +25,6 @@ fn counter(group: &[i32; 3]) -> String {
     format!("killed_{}", group[0])
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "")];
 
 pub struct Q00476PlainMission;

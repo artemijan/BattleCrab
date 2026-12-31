@@ -1,13 +1,9 @@
-//! Alchemist manager AI — port of `ai/others/AlchemistManager`: Zephyra and
-//! Veruti teach an Ertheia the alchemy skills.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::skills::acquire;
 use data::skill_tree::AcquireSkillType;
 
 const ALCHEMISTS: [i32; 2] = [33978, 33977];
 const ERTHEIA: i32 = 6;
-/// `ExTutorialShowId(26)`: the alchemy tutorial.
 const ALCHEMY_TUTORIAL: i32 = 26;
 
 pub struct AlchemistManager;

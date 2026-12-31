@@ -1,6 +1,3 @@
-//! `EtcItem` "use" handlers: the `ItemHandler` dispatch, seeds, item skills,
-//! consume checks and extractables.
-
 use super::charge_fish_shot;
 use super::charge_shot;
 use super::destroy_item_by_id;
@@ -20,11 +17,6 @@ use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
 use tracing::warn;
 
-/// The `EtcItem` branch of `UseItem.runImpl` (Java:
-/// `ItemHandler.getInstance().getHandler(etcItem)`). Dispatches on
-/// `ItemTemplate.handler`; only `ExtractableItems` (pack/box items) is
-/// implemented so far. Anything else is consumed as a no-op, matching Java's
-/// "Unmanaged Item handler" branch (logged, no visible effect to the player).
 pub(crate) fn use_etc_item(
     world: &mut World,
     client_id: u32,
@@ -39,14 +31,9 @@ pub(crate) fn use_etc_item(
         .item_data
         .get(item_id)
         .map_or_default(|t| t.handler);
-    // Java `IItemHandler.onItemUse`'s answer, which decides the item's reuse
-    // stamp. The handlers whose items carry a `reuse_delay` (ItemSkills,
-    // ExtractableItems, RollingDice, SummonItems) answer as Java does; the
-    // rest answer `true` once they have run.
+    // The handler's answer decides whether the item's reuse is stamped.
     match handler {
         ItemHandler::ExtractableItems => extract_item(world, client_id, object_id, item_object_id),
-        // `ItemSkills` (and `Elixir`, its subclass): no item use in an
-        // Olympiad match.
         ItemHandler::ItemSkills | ItemHandler::Elixir => {
             if crate::game_loop::olympiad::in_match(world, object_id) {
                 helpers::send_sm_bare_to_client(
@@ -72,8 +59,6 @@ pub(crate) fn use_etc_item(
             }
             true
         }
-        // `BeastSoulShot` / `BeastSpiritShot.onItemUse`: clicked by hand, a
-        // Beast shot charges the pet and every living servitor.
         ItemHandler::BeastSoulShot | ItemHandler::BeastSpiritShot => {
             match inventory::item_id_of(world, object_id, item_object_id) {
                 Some(item_id) => super::shots::use_beast_shot(world, object_id, item_id, handler),
@@ -106,7 +91,6 @@ pub(crate) fn use_etc_item(
             );
             true
         }
-        // Java `NicknameColor`: open the color dialog for this item.
         ItemHandler::NicknameColor => {
             if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) {
                 crate::game_loop::helpers::send_to_client(
@@ -126,8 +110,6 @@ pub(crate) fn use_etc_item(
             );
             true
         }
-        // A fishing shot used by hand charges immediately (the fishing engine
-        // otherwise charges it on cast via `rechargeShots(fish=true)`).
         ItemHandler::FishShots => {
             let item_id = inventory::item_id_of(world, object_id, item_object_id);
             if let Some(item_id) = item_id {
@@ -135,10 +117,6 @@ pub(crate) fn use_etc_item(
             }
             true
         }
-        // `SummonItems extends ItemSkillsTemplate` — the guards, then the same
-        // cast. `use_item_skills` is what parks the collar as Java's
-        // `PetItemHolder`, so the delegation is not a shortcut: it is where the
-        // summon effect gets the item it needs.
         ItemHandler::SummonItems => {
             summon_item_allowed(world, client_id, object_id)
                 && use_item_skills(world, client_id, object_id, item_object_id)
@@ -178,8 +156,6 @@ pub(crate) fn use_etc_item(
             super::support_boxes::use_paulinas_box(world, client_id, object_id, item_object_id)
         }
         ItemHandler::Harvester => use_harvester(world, client_id, object_id, item_object_id),
-        // `Maps`, `Calculator` and `SpecialXMas`: open a client window keyed
-        // by the item's id.
         ItemHandler::Maps | ItemHandler::Calculator | ItemHandler::SpecialXMas => {
             let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
                 return false;
@@ -192,9 +168,8 @@ pub(crate) fn use_etc_item(
             helpers::send_to_client(world, client_id, packet);
             true
         }
-        // No handler: Java's `handler == null` branch, nothing used. F216: an
-        // item that starts a quest and has no page for its link (17747, 34033
-        // and 35702) starts it at once.
+        // An item that starts a quest and has no page for its link starts the
+        // quest at once.
         ItemHandler::None => {
             if let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id)
                 && world
@@ -212,8 +187,6 @@ pub(crate) fn use_etc_item(
     }
 }
 
-/// `CharmOfCourage.onItemUse`: the charm's grade must reach the user's level
-/// band; then it is spent and the charm flag set until the next death.
 fn use_charm_of_courage(
     world: &mut World,
     client_id: u32,
@@ -259,8 +232,6 @@ fn use_charm_of_courage(
     true
 }
 
-/// `Harvester.onItemUse`: manor on, and the target a dead monster; then the
-/// item's skill (Harvesting, 2098) is cast like any item skill.
 fn use_harvester(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     if !world.cfg.general.allow_manor {
         return false;
@@ -281,10 +252,6 @@ fn use_harvester(world: &mut World, client_id: u32, object_id: i32, item_object_
     use_item_skills(world, client_id, object_id, item_object_id)
 }
 
-/// `handlers/itemhandlers/SummonItems`' guard block, in Java's order.
-///
-/// `isAllSkillsDisabled()` is `all_skills_disabled`, and an in-flight cast is
-/// the `Casting` component.
 fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> bool {
     use network::server_packets::sm_ids;
     if !crate::game_loop::client::flood::gate(
@@ -294,11 +261,9 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
     ) {
         return false;
     }
-    // `player.getBlockCheckerArena() != -1`.
     if crate::game_loop::events::block_checker::arena_of(world, object_id).is_some() {
         return false;
     }
-    // `player.inObserverMode()` — either kind of spectator.
     if crate::game_loop::space::observation::is_observing(world, object_id)
         || crate::game_loop::olympiad::is_observing(world, object_id)
     {
@@ -315,8 +280,6 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_MOVE_WHILE_SITTING);
         return false;
     }
-    // `player.hasPet() || player.isMounted()` — one summon at a time, and a
-    // rider is already using theirs.
     let mounted = world
         .objects
         .get_component::<data::model::Player>(&object_id)
@@ -336,19 +299,15 @@ fn summon_item_allowed(world: &mut World, client_id: u32, object_id: i32) -> boo
     true
 }
 
-/// `handlers/itemhandlers/Book` — show `data/html/help/<itemId>.htm`.
-///
-/// The book is **not** consumed, and Java answers with `ActionFailed` after the
-/// page so the client stops waiting on the use.
+/// The book is not consumed; the `ActionFailed` after the page stops the client
+/// waiting.
 fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
         return;
     };
     let path = format!("{}data/html/help/{item_id}.htm", world.data.root);
-    // Java's missing-file branch says so in the window rather than staying
-    // silent, which is how a datapack gap gets noticed. Only that branch
-    // builds `NpcHtmlMessage(0, itemId)`; the page itself goes out as a plain
-    // `new NpcHtmlMessage()`, item id 0.
+    // Only the missing-file window carries the item id; a real help page goes
+    // out with item id 0.
     let packet = match crate::game_loop::helpers::read_htm_for(world, object_id, &path) {
         Some(html) => server_packets::npc_html_message(0, &html),
         None => server_packets::npc_html_message_item(
@@ -363,8 +322,7 @@ fn read_book(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     helpers::send_action_failed(world, client_id);
 }
 
-/// `handlers/items/Bypass`: the item's own page, `%itemId%` standing for its
-/// object id.
+/// `%itemId%` in the page stands for the item's object id.
 fn show_item_html(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
         return;
@@ -382,8 +340,6 @@ fn show_item_html(world: &mut World, client_id: u32, object_id: i32, item_object
     );
 }
 
-/// `handlers/itemhandlers/RollingDice` — roll 1–6 and land the die in front of
-/// the roller.
 fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     use network::server_packets::sm_ids;
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
@@ -397,8 +353,6 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
         );
         return false;
     }
-    // Java's `rollDice` returns 0 when the flood protector refuses, and the
-    // caller turns that into the "try again later" message.
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
@@ -411,11 +365,8 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
         );
         return false;
     }
-    // `Rnd.get(1, 6)`.
     let number = world.roll(6) + 1;
 
-    // "Retail dice position land calculation": 40 units along the heading,
-    // then geo-validated so the die cannot land through a wall.
     let Some(pos) = maybe_position(world, object_id) else {
         return false;
     };
@@ -456,19 +407,12 @@ fn roll_dice(world: &mut World, client_id: u32, object_id: i32, item_object_id: 
     true
 }
 
-/// `handlers/itemhandlers/PetFood`'s **player** branch: a mounted rider eating
-/// the food their mount takes.
-///
-/// The pet-eats-from-its-own-bag branch is a different packet entirely
-/// (`RequestPetUseItem` → `servitor::handle_pet_use_item`), which was ported
-/// with G29; only this half was missing.
 fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id: i32) {
     use network::server_packets::sm_ids;
     let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
         return;
     };
-    // `skills.forEach(holder -> useFood(...))`: each of the food's skills is
-    // its own bite, with its own item spent, animation and effects.
+    // Each of the food's skills spends its own item.
     for (skill_id, skill_level) in item_skills(world, item_id) {
         let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
             continue;
@@ -484,14 +428,12 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
                 .pet_data
                 .get(mount_npc_id)
                 .is_some_and(|t| t.food.contains(&item_id));
-        // `player.destroyItem(NONE, objectId, 1, null, false)`.
         let changes = if eats {
             destroy_item_by_id(world, object_id, item_id, 1)
         } else {
             Vec::new()
         };
         if changes.is_empty() {
-            // Java's fall-through for every other case, mount or not.
             helpers::send_sm_to_player(
                 world,
                 object_id,
@@ -501,8 +443,6 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
             continue;
         }
         inventory::send_inventory_update(world, object_id, &changes);
-        // `player.broadcastSkillPacket(new MagicSkillUse(player, player,
-        // skillId, skillLevel, 0, 0), player)`.
         if let Some(pos) = maybe_position(world, object_id) {
             let at = (object_id, pos.x, pos.y, pos.z);
             broadcast::broadcast_including_self(
@@ -523,42 +463,8 @@ fn feed_mount(world: &mut World, _client_id: u32, object_id: i32, item_object_id
     }
 }
 
-/// Port of `handlers/itemhandlers/ItemSkillsTemplate.useItem` (potions, buff
-/// scrolls, escape scrolls, …). Each of the item's `<skills>` entries takes
-/// one of Java's two branches:
-///
-/// * **instant** (`SkillCaster.triggerCast`) when the skill is
-///   `withoutAction` or the item carries `immediate_effect`/
-///   `ex_immediate_effect` — the effects land at once, no cast bar. This is
-///   the potion/herb/capsule path.
-/// * **cast** (`playable.useMagic(itemSkill, item, …)`) otherwise — a real
-///   cast bar of the skill's own `hitTime`, interruptible by damage. This is
-///   the scroll path: a Scroll of Escape (736 → 2013) casts for 20 s, a
-///   Scroll: Might (3933 → 2057) for 4 s.
-///
-/// Consumption follows `checkConsume` (see [`check_consume`]) and, as in
-/// Java, happens as soon as the branch *starts* — a scroll is spent even if
-/// the cast is interrupted, since `useMagic` returning true is what sets
-/// `successfulUse`.
-///
-/// `<cond>` gating is **not** a narrowing any more: `UseItem` runs
-/// `ItemTemplate.checkCondition` (`items::conditions`) before it reaches this
-/// dispatch, which is exactly where Java's `UseItem` runs it — so an etc item
-/// whose conditions fail never gets here. Java's pet and Olympiad legs are not
-/// narrowings either — both subsystems landed (G29, G25) — but this path has
-/// never routed to them; wiring them is the open half, not their absence.
-/// A timed item skill that meets a running cast or swing is dropped, as in
-/// Java, which never queues a skill that came from an item (an
-/// immediate-effect item, a potion, never raced: its branch bypasses
-/// `Casting` entirely).
-/// Port of `handlers/itemhandlers/Seed.useItem` — sow a manor seed on the
-/// player's targeted monster: validate the target, flag the mob with the seed
-/// (`Attackable.setSeeded(seed, player)`), then cast the item's Sow skill (which
-/// runs [`skills::effects`]'s `Sow`). The `Sow` effect spends the seed, as in
-/// Java.
-///
-/// The sow-location gate (`seed.getCastleId() == target.getTaxCastle()`) is
-/// honored, `THIS_SEED_MAY_NOT_BE_SOWN_HERE` included.
+/// Sows a manor seed on the targeted monster by casting the item's Sow skill,
+/// whose effect spends the seed.
 fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
     use data::model::npc::Npc;
     use network::server_packets::sm_ids;
@@ -578,15 +484,12 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
         );
     };
 
-    // The seeded target is the player's current target, an NPC.
     let Some(target_oid) = crate::game_loop::combat::target::current(world, object_id)
         .filter(|oid| crate::game_loop::combat::is_npc_oid(*oid))
     else {
         send(world, sm_ids::INVALID_TARGET);
         return;
     };
-    // `!tgt.isMonster() || isRaid() || (tgt instanceof Chest)`. Whether the
-    // monster can be sown at all is the Sow effect's question, not this one.
     let sowable_kind = npc::npc_template(world, target_oid)
         .is_some_and(|t| t.is_monster() && !t.is_raid() && t.type_name != "Chest");
     if !sowable_kind {
@@ -609,31 +512,23 @@ fn use_seed_item(world: &mut World, client_id: u32, object_id: i32, item_object_
         helpers::send_action_failed(world, client_id);
         return;
     }
-    // The seed must be in the catalogue (Java `getSeed(itemId)`)…
     let Some(seed_castle) = world.data.manor.seed_by_id(item_id).map(|s| s.castle_id) else {
         return;
     };
-    // …and it may only be sown inside its own castle's territory (Java
-    // `(taxCastle == null) || (seed.getCastleId() != taxCastle.getResidenceId())`).
     if crate::game_loop::siege::treasury::npc_tax_castle(world, target_oid) != Some(seed_castle) {
         send(world, sm_ids::THIS_SEED_MAY_NOT_BE_SOWN_HERE);
         return;
     }
 
-    // Flag the mob (Java `setSeeded(seed, player)` — sets seed + seeder, not the
-    // seeded state; the Sow effect sets that on success).
+    // Sets the seed and seeder only; the Sow effect marks the mob seeded on
+    // success.
     if let Some(npc) = world.objects.get_component_mut::<Npc>(&target_oid) {
         npc.seed_id = item_id;
         npc.seeder_object_id = object_id;
     }
-    // Cast the item's Sow skill (its `Sow` effect spends the seed).
     use_item_skills(world, client_id, object_id, item_object_id);
 }
 
-/// Use one carried etc item through its handler, on the player's own behalf:
-/// what Java's auto-use and auto-potion tasks do
-/// (`ItemHandler.getHandler(etcItem).onItemUse(player, item, false)`).
-/// `true` when the handler did.
 pub(crate) fn use_item_by_object_id(
     world: &mut World,
     player_oid: i32,
@@ -645,7 +540,6 @@ pub(crate) fn use_item_by_object_id(
     use_etc_item(world, client_id, player_oid, item_object_id)
 }
 
-/// `ItemSkillsTemplate.onItemUse`: `true` when a skill was used.
 fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     use crate::game_loop::skills::cast::{resolve_cast_target, set_skill_reuse, start_casting};
     use crate::game_loop::skills::effects::apply_skill_effects;
@@ -670,8 +564,6 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             ),
         )
     };
-    // `checkReuse(playable, null, item)`: the item's own stamp, before any
-    // skill is looked at.
     let item_left =
         crate::game_loop::items::item_reuse::remaining_ms(world, object_id, item_object_id);
     if item_left > 0 {
@@ -686,10 +578,8 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
     if item_skills.is_empty() {
         return false;
     }
-    // Java's `SummonItems` handler attaches a `PetItemHolder` to the player
-    // before casting, because the `SummonPet` effect never receives the item.
-    // Park the collar's object id the same way; the effect *takes* it, so an
-    // unused one cannot linger into an unrelated cast.
+    // The `SummonPet` effect never receives the item: the collar's id is parked
+    // here and taken by the effect, so it cannot linger into another cast.
     {
         let is_collar = inventory::item_id_of(world, object_id, item_object_id)
             .is_some_and(|item_id| world.data.pet_data.is_pet_collar(item_id));
@@ -703,15 +593,13 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
     }
 
     let mut used = false;
-    // `hasConsumeSkill` — Java sets it for every listed skill, *before* any of
-    // the per-skill `continue`s, so a skill that never fires still counts.
+    // Set for every listed skill before any `continue`, so a skill that never
+    // fires still counts.
     let mut has_consume_skill = false;
     for (skill_id, skill_level) in item_skills {
         let Some(skill) = skills::skill_by_id(world, skill_id, skill_level) else {
             continue;
         };
-        // `hasEffectType(EXTRACT_ITEM)` with a bag past 80 %: the whole use
-        // stops.
         if skill.has_extract_item_effect()
             && !crate::game_loop::stats::weight::is_inventory_under_80(world, object_id)
         {
@@ -725,9 +613,6 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
         if skill.item_consume_id > 0 {
             has_consume_skill = true;
         }
-        // `!hasEffectType(SUMMON_PET) && !checkCondition(playable,
-        // playable.getTarget())`: the skill's own conditions, against the
-        // current target, before anything else about the cast.
         let summons_pet = skill
             .effects
             .iter()
@@ -743,11 +628,6 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 continue;
             }
         }
-        // `checkReuse(playable, itemSkill, item)`: the skill's own stamp, told
-        // as the time left under the item's name for a static skill and the
-        // skill's otherwise, with no `ActionFailed` and no short-reuse
-        // variant; then `isSkillDisabled` (a bare lock, a stun) skips the
-        // skill in silence.
         let skill_left_ms = world
             .objects
             .get_component::<data::model::components::skills::Reuses>(&object_id)
@@ -786,21 +666,15 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 Err(_) => continue,
             }
         };
-        // `SkillCaster.run`'s `instantCast` also covers `isAbnormalInstant()`
-        // (the herbs): such a skill reaching `useMagic` is trigger-cast at once.
         if skill.without_action || skill.abnormal_instant || immediate_effect || ex_immediate_effect
         {
             world.skill_item_potion = item_potion;
             apply_skill_effects(world, object_id, target_oid, &skill);
             world.skill_item_potion = false;
-            // `triggerCast` → `activateSkill`'s tail: a shot is spent only by
-            // `useSpiritShot()` / `useSoulShot()`, which a potion or a buff
-            // scroll never answers.
             crate::game_loop::skills::effects::shots::uncharge_cast_shot(world, object_id, &skill);
             set_skill_reuse(world, object_id, &skill);
-            // Java's `triggerCast` tells no NPC of the skill, so one that
-            // waits for an item used on it (the cannons of the Emerald
-            // Square) never learnt of it. F248: the one aimed at does.
+            // A trigger-cast tells no NPC, yet one waiting for an item used on
+            // it must hear of it.
             if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, target_oid) {
                 crate::game_loop::quests::notify_skill_see(
                     world,
@@ -814,12 +688,8 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 );
             }
         } else {
-            // A timed item skill that meets a running cast or swing is
-            // dropped, not held back: `ItemSkillsTemplate` skips it outright
-            // mid-cast unless the item is a potion, elixir or scroll, and
-            // `Player.useMagic` never queues a skill that came from an item
-            // ("Do not queue skill if called by an item") — it answers
-            // `ActionFailed` and that is all.
+            // A timed item skill that meets a running cast or swing is dropped,
+            // never queued.
             let casting = world.objects.has_component::<Casting>(&object_id);
             let mid_swing = world
                 .objects
@@ -834,9 +704,6 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 }
                 continue;
             }
-            // `useMagic` → `SkillCaster.checkUseConditions`: the air ship and
-            // the event leg (an escape scroll in TvT). The message, then
-            // `doCast`'s `ActionFailed`.
             if skills::cast::refused_on_air_ship(world, client_id, object_id, &skill)
                 || skills::cast::refused_on_event(world, client_id, object_id, &skill)
             {
@@ -848,9 +715,6 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
             if item_potion {
                 skills::cast::set_cast_item_potion(world, object_id);
             }
-            // Java `SkillCaster(caster, target, skill, item, …)`: a
-            // `SKILL_REDUCE_ON_SKILL_SUCCESS` item rides the cast and is spent
-            // by `finishSkill` only if it lands.
             if default_action == ActionType::SkillReduceOnSkillSuccess {
                 skills::cast::set_cast_trigger_item(world, object_id, item_object_id);
             }
@@ -864,26 +728,17 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
     used
 }
 
-/// Port of `ItemSkillsTemplate.checkConsume`: whether the *item handler* is
-/// the one that destroys the item.
+/// `true` when the item handler is the one that destroys the item.
 pub(crate) fn check_consume(
     default_action: ActionType,
     has_consume_skill: bool,
     immediate_effect: bool,
 ) -> bool {
     match default_action {
-        // Java: `if (!hasConsumeSkill && hasImmediateEffect()) return true;`
-        // then falls out of the switch to `return hasConsumeSkill`.
         ActionType::Capsule | ActionType::SkillReduce => has_consume_skill || immediate_effect,
-        // Java returns false for `SkillReduceOnSkillSuccess`: these are
-        // destroyed by `SkillCaster.finishSkill` when the cast actually
-        // *lands* — the cast carries the item
-        // (`CastState.trigger_item_object_id`) and the finish phase spends
-        // `itemConsumeCount` of it, so an interrupted cast costs nothing.
-        //
-        // Summon shots are never consumed by the item-use tail: the Beast
-        // shot handler spends the stack itself, in the count the summons'
-        // per-hit costs demand.
+        // Not destroyed here: the cast spends these when it lands, so an
+        // interrupted cast costs nothing. Summon shots are spent by the Beast
+        // shot handler.
         ActionType::SkillReduceOnSkillSuccess
         | ActionType::SummonSoulshot
         | ActionType::SummonSpiritshot => false,
@@ -891,8 +746,6 @@ pub(crate) fn check_consume(
     }
 }
 
-/// Destroys one unit of a used etc item and notifies the client — the
-/// consume tail shared by `ExtractableItems` and `ItemSkills`.
 pub(super) fn destroy_used_item(world: &mut World, object_id: i32, item_object_id: i32) {
     let Some(destroyed) = ({
         let Some(inventory) = world.objects.get_component_mut::<Inventory>(&object_id) else {
@@ -902,22 +755,9 @@ pub(super) fn destroy_used_item(world: &mut World, object_id: i32, item_object_i
     }) else {
         return;
     };
-    // Memory-first: the count decrement / removal already applied to the
-    // `Inventory` component; it persists on the next flush.
     inventory::send_inventory_update(world, object_id, &[destroyed]);
 }
 
-/// Port of `handlers/itemhandlers/ExtractableItems.useItem`: destroys the
-/// used item, then rolls its `<capsuled_items>` list and grants what hits.
-/// `extractableCountMin == 0` (every currently-loaded pack/box item) takes a
-/// single pass over the list; `> 0` re-rolls the whole list until at least
-/// that many entries have been granted, mirroring Java's `while` loop (used
-/// by "pick one of N" reward boxes) — capped at a generous iteration count
-/// so a misconfigured item (chances that can never sum to the minimum)
-/// can't hang the single-threaded game loop the way it could a Java
-/// per-client thread. `RateExtractable` scales each product's min and max,
-/// and the "You have obtained" lines go out per item instance once
-/// everything is in the bag.
 fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     let (capsules, count_min, count_max) = {
         let Some((_, template)) = held_item(world, object_id, item_object_id) else {
@@ -933,13 +773,6 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         return false;
     }
 
-    // Port of `Player.isInventoryUnder80(false)`, the gate
-    // `ExtractableItems.useItem` checks before touching the item: refuse
-    // (leaving the box and inventory untouched) if the bag is already too
-    // full for the reward roll to have anywhere to go.
-    // The canonical `Player.isInventoryUnder80` — the hand-rolled copy this
-    // replaces read the plain race cap, dropping the GM cap and the
-    // `EnlargeSlot` passive bonus `weight::inventory_limit` folds in.
     if !crate::game_loop::stats::weight::is_inventory_under_80(world, object_id) {
         helpers::send_to_client(
             world,
@@ -949,10 +782,8 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         return false;
     }
 
-    // `DailyResetManager.RESET_ITEMS` (the Balthus Knights supply box) is
-    // kept: its reuse is what limits it, and the daily reset clears that.
-    // Everything else goes through `destroyItem(FEE, objectId, 1, player,
-    // true)`, whose `sendMessage` is the "$s1 disappeared." line.
+    // The Balthus Knights supply box is not consumed: its reuse limits it, and
+    // the daily reset clears that.
     let item_id = inventory::item_id_of(world, object_id, item_object_id).unwrap_or(0);
     if !crate::game_loop::upkeep::daily_tasks::RESET_ITEMS.contains(&item_id) {
         destroy_used_item(world, object_id, item_object_id);
@@ -964,17 +795,12 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
         );
     }
 
-    // Java's `extractedItems` map: one entry per item instance the box put
-    // into the bag, with the count it received. Its size, not the number of
-    // products that hit, is what `extractableCountMin`/`Max` compare against:
-    // a stackable product rolled twice is one entry, a non-stackable product
-    // of three is three.
+    // `extractableCountMin`/`Max` count entries here, not product hits: a
+    // stackable rolled twice is one entry.
     let rate = world.cfg.rates.rate_extractable;
     let mut extracted: Vec<(i32, i32, i64)> = Vec::new();
-    // `extractableCountMin > 0` re-rolls the whole list until the map holds
-    // that many entries. Java's `while` can spin for ever on a list that
-    // cannot reach the minimum; the single game thread stops after 1000
-    // passes instead.
+    // Stops after 1000 passes: a list that cannot reach the minimum would hang
+    // the game thread.
     let mut passes = 0;
     loop {
         for product in &capsules {
@@ -984,8 +810,6 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             if world.roll(100_000) > product.chance {
                 continue;
             }
-            // `(long) (expi.getMin() * RATE_EXTRACTABLE)`, and the same for
-            // the max.
             let min = (product.min.to_f64() * rate).to_i64();
             let max = (product.max.to_f64() * rate).to_i64();
             let amount = if max == min {
@@ -996,7 +820,6 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             if amount == 0 {
                 continue;
             }
-            // "Do not extract the same item", only on the re-rolling branch.
             if count_min > 0
                 && extracted.iter().any(|e| e.1 == product.item_id)
                 && capsules.len().to_i32() >= count_max
@@ -1019,10 +842,6 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
                 );
                 continue;
             };
-            // `if (expi.getMaxEnchant() > 0) newItem.setEnchantLevel(Rnd.get(
-            // minEnchant, maxEnchant))`, once per instance created: a
-            // stackable (or a single item) is one instance, a non-stackable
-            // count one each.
             if product.max_enchant > 0 {
                 for &(oid, _) in &added {
                     let level = product.min_enchant
@@ -1055,8 +874,6 @@ fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_i
             server_packets::system_message_with(sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE, &[]),
         );
     }
-    // `sendMessage`, per instance and after everything is in the bag: the
-    // count when more than one, else the enchant level when there is one.
     for (oid, product_id, count) in extracted {
         let enchant = world
             .objects

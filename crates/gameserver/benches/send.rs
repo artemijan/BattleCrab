@@ -1,19 +1,3 @@
-//! What sending costs: the CPU time that a crowd's packets take between the
-//! game thread's `send` and the sockets.
-//!
-//! The real accept loop and connection tasks serve loopback clients, which
-//! live in a child process so that their reading is not counted. A thread in
-//! the game thread's place hands out the packets of `benches/mass_pvp.rs`: the
-//! same number and size per client and tick, each buffer shared by its
-//! recipients. Two timings:
-//!
-//! - **spread**: about half the packets go out one by one through the tick, as
-//!   the players' orders arrive and are handled; the rest at the boundary.
-//!   This is what the server does.
-//! - **grouped**: the whole tick's packets go out at once.
-//!
-//! Loopback TCP is not a network card: read the figures as proportions.
-//!
 //! Run: `cargo bench -p gameserver --bench send`. It needs two open files per
 //! client; raise `ulimit -n` if connecting fails.
 use commons::number::ToNumber;
@@ -32,20 +16,17 @@ static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 const TICK: Duration = Duration::from_millis(100);
 const WARM_UP: u32 = 5;
 const MEASURED: u32 = 30;
-/// Mean packet body in the crowd.
 const BODY: usize = 29;
 const PROTOCOL: i32 = 1;
 
 #[derive(Clone, Copy)]
 struct Case {
     clients: usize,
-    /// Packets to each client in a tick, by themselves and at the boundary.
     alone: u32,
     together: u32,
 }
 
 fn case(clients: usize, spread: bool) -> Case {
-    // `mass_pvp`: 160, 457 and 745 packets a second to each player.
     let packets = (clients.to_u32() * 15).div_ceil(100);
     let alone = if spread { packets / 2 } else { 0 };
     Case {
@@ -55,7 +36,6 @@ fn case(clients: usize, spread: bool) -> Case {
     }
 }
 
-/// The child: connect, say hello, then read and forget until the server closes.
 async fn clients(port: u16, server_key: &str, count: usize) {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
     let mut tasks = Vec::new();
@@ -77,7 +57,6 @@ async fn clients(port: u16, server_key: &str, count: usize) {
 }
 
 struct Cost {
-    /// CPU of the whole process and time inside `send`, per tick.
     cpu: Duration,
     sending: Duration,
 }
@@ -157,7 +136,6 @@ fn run(case: Case) -> Cost {
         std::thread::sleep(boundary.saturating_duration_since(Instant::now()));
         sending += send_all(case.together);
     }
-    // Let the last boundary's packets out.
     std::thread::sleep(TICK);
     let cpu = Duration::from_micros(cpu_micros() - cpu);
     let expected = u64::from((case.alone + case.together) * MEASURED) * case.clients as u64;

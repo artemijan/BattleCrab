@@ -1,5 +1,3 @@
-//! `MagicalDamageByAbnormal` and `TriggerSkill`, from the Essence branch.
-
 use super::*;
 use data::model::skill::Skill;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
@@ -22,8 +20,6 @@ fn timed_buff(id: i32, bad: bool) -> Skill {
     }
 }
 
-/// The damage a `MagicalDamageByAbnormal` hit does to `OTHER` carrying
-/// `good` buffs and one debuff, on fixed rolls.
 fn damage_with_buffs(good: i32) -> f64 {
     let (mut world, ..) = combat_test_world();
     let _a = ingame_caster(&mut world, 1, PLAYER, 0, 0);
@@ -38,7 +34,6 @@ fn damage_with_buffs(good: i32) -> f64 {
         let v = world.vitals_mut(OTHER);
         (v.max_hp, v.cur_hp) = (10_000_000, 10_000_000.0);
     }
-    // No CP to soak part of the hit.
     world
         .objects
         .get_component_mut::<data::model::components::stats::PlayerVitals>(&OTHER)
@@ -57,8 +52,6 @@ fn damage_with_buffs(good: i32) -> f64 {
     10_000_000.0 - world.vitals(OTHER).cur_hp
 }
 
-/// Each good buff adds 0.3 to the `(n · 0.3 + 1.3) / 4` multiplier; a
-/// debuff counts for nothing.
 #[test]
 fn magical_damage_by_abnormal_grows_with_the_targets_buffs() {
     let (none, two) = (damage_with_buffs(0), damage_with_buffs(2));
@@ -67,8 +60,6 @@ fn magical_damage_by_abnormal_grows_with_the_targets_buffs() {
     assert!((ratio - 1.9 / 1.3).abs() < 0.01, "{ratio}");
 }
 
-/// Arcana's Call's shape: a player's `TriggerSkill` casts the skill on the
-/// effected; an NPC's does nothing.
 #[test]
 fn trigger_skill_casts_for_a_player_only() {
     let (mut world, ..) = combat_test_world();

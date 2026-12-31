@@ -1,24 +1,12 @@
-//! Salvation's 37-slot paperdoll (`Inventory.PAPERDOLL_*`). The five agathion
-//! slots take indices 17–21, so every slot Interlude stored from 17 up (the
-//! six talismans, cloak, belt, brooch and six brooch jewels) moves up by 5.
-//! An equipped item's slot is `items.loc_data` on a `PAPERDOLL` row; no other
-//! table stores a paperdoll index, and pet gear never reaches slot 17.
-//!
-//! The shift runs once, under the migration tracker; it is not idempotent on
-//! its own, because a row at 22 cannot tell whether it was shifted already.
-//!
-//! `down` shifts back. Anything worn in an agathion slot has no Interlude slot
-//! to return to, so it goes back to the bag (`INVENTORY`, `loc_data` 0, which
-//! is how Interlude stores an unequipped item).
+//! Not idempotent by itself: a row at 22 cannot tell whether it was shifted.
+//! `down` moves anything worn in an agathion slot back to the bag.
 
 use sea_orm_migration::prelude::*;
 
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// `PAPERDOLL_AGATHION1`, the first index that moves.
 const FIRST_MOVED: i32 = 17;
-/// How many agathion slots were inserted.
 const SHIFT: i32 = 5;
 
 #[async_trait::async_trait]

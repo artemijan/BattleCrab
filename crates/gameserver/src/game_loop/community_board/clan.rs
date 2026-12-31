@@ -1,6 +1,3 @@
-//! The retail clan and region boards: clan list, clan home and the clan
-//! notice page.
-
 use super::read_html;
 use super::send_cb_html;
 use crate::game_loop::clans;
@@ -9,15 +6,10 @@ use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use std::fmt::Write as _;
 
-/// The `<a>` to a clan's home page that `RegionBoard` puts in its owning-clan
-/// cells.
 fn clan_home_link(clan_id: i32, clan_name: &str) -> String {
     format!("<a action=\"bypass _bbsclan_clanhome;{clan_id}\">{clan_name}</a>")
 }
 
-/// A region's owning clan (a link to its home page), that clan's alliance and
-/// the castle's buy tax in percent. No owner reads "NPC" / "None"; an owner
-/// outside any alliance "None".
 fn region_cells(world: &World, castle_id: i32) -> (String, String, i32) {
     let owner = crate::game_loop::siege::owner_clan_id_opt(world, castle_id)
         .and_then(|id| world.clans.get(&id));
@@ -33,11 +25,8 @@ fn region_cells(world: &World, castle_id: i32) -> (String, String, i32) {
     (clan_cell, ally_cell, tax)
 }
 
-/// `RegionBoard.onCommand`: `_bbsloc` renders the nine regions off the
-/// castles — name fstring, owning clan (a link to its home page) + alliance,
-/// buy-tax — and `_bbsloc;<id>` the detail page of one region.
 pub(super) fn show_region_board(world: &mut World, client_id: u32, object_id: i32, command: &str) {
-    // The region-name npcstring ids, castle 1..=9 (Java `REGIONS`).
+    // NpcString ids of the region names, castles 1 to 9.
     const REGIONS: [i32; 9] = [1049, 1052, 1053, 1057, 1060, 1059, 1248, 1247, 1056];
 
     if let Some(id) = command.strip_prefix("_bbsloc;") {
@@ -75,15 +64,10 @@ pub(super) fn show_region_board(world: &mut World, client_id: u32, object_id: i3
     send_cb_html(world, client_id, &html.replace("%region_list%", &rows));
 }
 
-/// `RegionBoard`'s `_bbsloc;<id>` branch: `region_show.html` for the castle
-/// `id + 1` — lord, owning clan, alliance, tax and the next siege date — and
-/// the region's clan hall table.
 fn show_region(world: &mut World, client_id: u32, object_id: i32, command: &str, id: &str) {
     world
         .cb_last_bypass
         .insert(object_id, ("Region>".to_string(), command.to_string()));
-    // `StringUtil.isNumeric`: digits only, then the range check against the
-    // castle count. Both failures are Java's warn and nothing sent.
     let region_id = if !id.is_empty() && id.chars().all(|c| c.is_ascii_digit()) {
         id.parse::<usize>().ok()
     } else {
@@ -113,8 +97,6 @@ fn show_region(world: &mut World, client_id: u32, object_id: i32, command: &str,
         .and_then(|id| world.clans.get(&id));
     let lord = owner.map_or("NPC".to_string(), |c| c.leader_name().to_string());
     let (clan_cell, ally_cell, tax) = region_cells(world, castle_id);
-    // `SimpleDateFormat("dd-MM-yyyy HH:mm")`; UTC here, like the port's other
-    // date formatters.
     let (year, month, day, hour, minute, _) = commons::util::civil_from_millis(siege_date);
     let siege_date = format!("{day:02}-{month:02}-{year:04} {hour:02}:{minute:02}");
     let Some(html) = read_html(
@@ -124,11 +106,7 @@ fn show_region(world: &mut World, client_id: u32, object_id: i32, command: &str,
     ) else {
         return;
     };
-    // The clan hall table. Java fills it from `SELECT id, name, ownerId,
-    // location FROM clanhall WHERE location = ?`, but this dist's `clanhall`
-    // table has neither a `name` nor a `location` column, so the query fails
-    // and every region shows the empty line. The port has no hall-to-region
-    // mapping either, so it renders that same outcome.
+    // There is no hall-to-region data, so every region shows the empty line.
     let halls_list = "<br><br><table width=610 bgcolor=A7A19A><tr><td width=5></td>\
          <td width=200>Clan Hall Name</td><td width=200>Owning Clan</td>\
          <td width=200>Clan Leader Name</td><td width=5></td></tr></table><br1>\
@@ -144,10 +122,6 @@ fn show_region(world: &mut World, client_id: u32, object_id: i32, command: &str,
     send_cb_html(world, client_id, &html);
 }
 
-/// `ClanBoard.onCommand`: the clan list, the clan home page, and the notice
-/// edit/enable/disable flow. Every `_bbsclan*` command lands here, as Java's
-/// prefix lookup sends it; one that matches no branch gets Java's "need
-/// development" page.
 pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32, command: &str) {
     let my_clan = clans::clan_of(world, object_id);
     let add_bypass = |world: &mut World, title: &str| {
@@ -155,7 +129,6 @@ pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32,
             .cb_last_bypass
             .insert(object_id, (title.to_string(), command.to_string()));
     };
-    // `Integer.parseInt(command.split(";")[1])`.
     let arg = command
         .split(';')
         .nth(1)
@@ -174,14 +147,10 @@ pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32,
         if command == "_bbsclan_clanlist" {
             clan_list(world, client_id, object_id, 1);
         } else if command.starts_with("_bbsclan_clanlist;") {
-            // A page that does not parse is Java's page 1.
             clan_list(world, client_id, object_id, arg.unwrap_or(1));
         }
     } else if command.starts_with("_bbsclan_clanhome") {
         add_bypass(world, "Clan Home");
-        // `clanHome(player)` for the bare command and for an id that does not
-        // parse: the viewer's own clan (nothing for a clanless viewer, where
-        // Java throws).
         let target = if command == "_bbsclan_clanhome" {
             my_clan
         } else if command.starts_with("_bbsclan_clanhome;") {
@@ -207,15 +176,10 @@ pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32,
                 "Clan Notice Disable"
             },
         );
-        // Only the leader toggles the notice. Java's `setNoticeEnabled` here
-        // has no leader check, so any member could switch the clan's login
-        // popup on or off — a Java bug, fixed.
         let leads = my_clan
             .and_then(|id| world.clans.get(&id))
             .is_some_and(|c| c.leader_id == object_id);
         if let Some(clan_id) = my_clan.filter(|_| leads) {
-            // `storeNotice(getNotice(), enabled)`: the row is rewritten with
-            // the sanitised text.
             let text = world
                 .clan_notices
                 .get(&clan_id)
@@ -239,12 +203,7 @@ pub(super) fn show_clan_board(world: &mut World, client_id: u32, object_id: i32,
     }
 }
 
-/// `ClanBoard.writeCommunityBoardCommand` — `Write Notice Set _ Content
-/// Content Content`: the leader stores `arg3` as the clan notice
-/// (`Clan.setNotice`, cut at 8192 characters) and gets SM 1556.
 pub(super) fn write_clan_notice(world: &mut World, client_id: u32, object_id: i32, text: &str) {
-    // Java `SystemMessageId.YOUR_CLAN_NOTICE_HAS_BEEN_SAVED` (1556); not in
-    // `sm_ids` yet.
     use network::server_packets::sm_ids::YOUR_CLAN_NOTICE_HAS_BEEN_SAVED;
     let Some(clan_id) = clans::clan_of(world, object_id) else {
         return;
@@ -273,17 +232,8 @@ pub(super) fn write_clan_notice(world: &mut World, client_id: u32, object_id: i3
     );
 }
 
-/// Rows per page of the clan list.
 const CLANS_PER_PAGE: i32 = 7;
 
-/// Java `ClanBoard.clanList` — the breadcrumb, the GO TO MY CLAN bar, 7 clans
-/// per page, the page strip and the search row.
-///
-/// Three Java bugs are fixed here rather than copied: its row window runs
-/// from `(page-1)*7` through `(page+1)*7`, so a page shows up to 15 rows and
-/// overlaps the next two; its page count divides by 8 while the pages step by
-/// 7, so the last clans can sit on a page the strip never links; and its
-/// "previous" button omits the `bypass` word, so it does nothing.
 pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page: i32) {
     let page = page.max(1);
     let my_clan = clans::clan_of_or_zero(world, object_id);
@@ -348,7 +298,6 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
             page - 1
         );
     }
-    // The page count: the clans over the page size, rounded up.
     let pages = (clans.len().to_i32() + CLANS_PER_PAGE - 1) / CLANS_PER_PAGE;
     for i in 1..=pages {
         if i == page {
@@ -385,8 +334,6 @@ pub(super) fn clan_list(world: &mut World, client_id: u32, object_id: i32, page:
     send_cb_html(world, client_id, &html);
 }
 
-/// Java's level-2 refusal, shared by `clanHome` and `clanNotice`: SM 1050,
-/// then `onCommand("_bbsclan_clanlist")`.
 fn refuse_below_level_2(world: &mut World, client_id: u32, object_id: i32) {
     send_to_client(
         world,
@@ -399,9 +346,6 @@ fn refuse_below_level_2(world: &mut World, client_id: u32, object_id: i32) {
     show_clan_board(world, client_id, object_id, "_bbsclan_clanlist");
 }
 
-/// Java `ClanBoard.clanHome` — the clan info page (level ≥ 2, else back to
-/// the list with SM 1050): breadcrumb, the announcement / bulletin / mail /
-/// notice links, and the name, level, members, leader and alliance rows.
 pub(super) fn clan_home(world: &mut World, client_id: u32, object_id: i32, clan_id: i32) {
     let Some((name, level, members, leader, ally)) = world.clans.get(&clan_id).map(|c| {
         (
@@ -451,10 +395,8 @@ pub(super) fn clan_home(world: &mut World, client_id: u32, object_id: i32, clan_
     send_cb_html(world, client_id, &html);
 }
 
-/// Java `ClanBoard.clanNotice` — the leader's edit form (the on/off toggle
-/// and the `Write Notice Set` `MultiEdit`, pre-filled with the current notice)
-/// or the member's read view. The notice text is `Clan.getNotice()` in both:
-/// sanitised, so a stored notice cannot put markup on the page.
+/// Both views show the sanitised notice, so a stored notice cannot put markup
+/// on the page.
 pub(super) fn clan_notice_page(world: &mut World, client_id: u32, object_id: i32) {
     let Some(clan_id) = clans::clan_of(world, object_id) else {
         return;
@@ -504,11 +446,8 @@ pub(super) fn clan_notice_page(world: &mut World, client_id: u32, object_id: i32
              width=65 height=20 fore=\"l2ui_ch3.smallbutton2\" ></td><td align=center FIXWIDTH=45></td>\
              <td align=center FIXWIDTH=500></td></tr></table></center></body></html>",
         );
-        // `HtmlUtil.sendCBHtml(player, html, fillMultiEdit)`: the page goes
-        // out as the single `1001` packet, followed by `fillMultiEditContent`
-        // — the `1002` argument list that puts the current notice in the
-        // edit box (`ShowBoard(List<String>)`: each argument followed by
-        // `\u0008`).
+        // The page goes out as one `1001` packet, followed by a `1002` argument
+        // list that puts the notice in the edit box.
         super::record_cb_html(world, client_id, &html);
         send_to_client(
             world,

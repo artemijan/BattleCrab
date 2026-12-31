@@ -1,11 +1,3 @@
-//! The Oath of the Wind (10758) — port of
-//! `dist/game/data/scripts/quests/Q10758_TheOathOfTheWind/`: Pio summons a
-//! Windima (for 3 min) for the player to beat.
-//!
-//! F167: Java's "Summon it, and do it right." button spawns another Windima
-//! on every press, so a player could farm as many as they liked. Here a
-//! press while the player's last Windima is still alive does nothing.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, MinLevel, Race},
@@ -17,19 +9,15 @@ use crate::scripts::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 
 pub const QUEST_NAME: &str = "Q10758_TheOathOfTheWind";
 
-// NPC
 const PIO: i32 = 33963;
-// Monster
 const WINDIMA: i32 = 27522;
 
 const MIN_LEVEL: i32 = 28;
 const WINDIMA_SPAWN: (i32, i32, i32, i32) = (-93427, 89595, -3216, 0);
-/// F167: the object id of the player's live Windima.
 const WINDIMA_VAR: &str = "windima";
 const ARGHH: i32 = 1_802_504;
 const I_AM_LOYAL_TO_YOU_MASTER_OF_THE_WINDS: i32 = 1_802_621;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33963-00.htm"),
     (MinLevel(MIN_LEVEL), "33963-00.htm"),
@@ -39,7 +27,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33963-01.htm"),
     (ANY, At(1), "33963-04.html"),
@@ -76,7 +63,7 @@ impl QuestScript for Q10758TheOathOfTheWind {
         START
     }
 
-    /// As in Java, the reward page shows even when its cond is not met.
+    /// The reward page shows even when its cond is not met.
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
             return None;
@@ -126,7 +113,6 @@ impl QuestScript for Q10758TheOathOfTheWind {
 }
 
 impl Q10758TheOathOfTheWind {
-    /// F167: whether the Windima this player last summoned is still up.
     fn windima_alive(ctx: &QuestCtx) -> bool {
         let oid = ctx.get_int(WINDIMA_VAR);
         oid != 0

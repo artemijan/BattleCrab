@@ -1,15 +1,3 @@
-//! Purgatory Volvere (10372) — port of
-//! `dist/game/data/scripts/quests/Q10372_PurgatoryVolvere/`: after 10371,
-//! Gerkenshtein wants ten Succubus Essences from the Bloody Succubi, and
-//! sends his report to Andrei, who pays fifteen of the attribute stone the
-//! player picks. F176: the start button checks nothing; the port checks
-//! level, 10371 and class. F200: the report button worked from any step,
-//! skipping the essences, and Andrei's reward button gave fifteen of
-//! whatever item id the bypass named; the port takes the report at step 2
-//! and pays only the six stones the page offers. The level refusal named
-//! `no_level.html`, not in the folder; the port shows `no_level.htm`.
-//! Round 7b: the report step goes through cond 0, as Java's does.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, Levels},
     StartRule,
@@ -24,12 +12,10 @@ const ANDREI: i32 = 31292;
 const BLOODY_SUCCUBUS: i32 = 23185;
 const SUCCUBUS_ESSENCE: i32 = 34766;
 const GERKENSHTEINS_REPORT: i32 = 34767;
-/// The stones `31292-03.html` offers (`giveReward_<id>`).
 const STONES: [i32; 6] = [9552, 9553, 9554, 9555, 9556, 9557];
 const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 81;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.htm"),
     (
@@ -83,8 +69,8 @@ impl QuestScript for Q10372PurgatoryVolvere {
             "33648-07.html" if ctx.is_started() && ctx.is_cond(2) => {
                 ctx.take_items(SUCCUBUS_ESSENCE, -1);
                 ctx.give_items(GERKENSHTEINS_REPORT, 1);
-                // Through 0, as Java does: the quest log's step flags
-                // (`__compltdStateFlags`) come from that jump.
+                // Goes through 0: that jump sets the quest log's completed-step
+                // flags.
                 ctx.set_cond(0, false);
                 ctx.set_cond(3, true);
             }

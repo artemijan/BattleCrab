@@ -1,12 +1,3 @@
-//! Recruiter (4378), `ai/others/TrainingCamp`: enter the Royal Training
-//! Camp, check the training done, and turn it into exp and sp. The state the
-//! camp keeps is in [`crate::game_loop::character::training_camp`].
-//!
-//! Java bug fixed (F120): the `finish` timer went through `onEvent`, whose
-//! entry checks run first, so a trainee who no longer passed them (a party
-//! joined, a servitor out) was never let out when the time ran out. The port
-//! ends the training without the entry checks.
-
 use crate::game_loop::character::training_camp::{
     self as camp, TrainingHolder, admission, exp_gained, holder_of, sp_gained,
 };
@@ -19,7 +10,6 @@ const RECRUITER: i32 = 4378;
 
 pub struct TrainingCamp;
 
-/// `checkConditions(player)`.
 fn check_conditions(ctx: &mut QuestCtx) -> bool {
     let world = &*ctx.world;
     let oid = ctx.player;
@@ -42,8 +32,6 @@ fn check_conditions(ctx: &mut QuestCtx) -> bool {
         ctx.send_sm_int(sm_ids::LV_S1_OR_BELOW, cfg.max_level);
         return false;
     }
-    // `isFlyingMounted()` is a flying transformation, so `isTransformed()`
-    // covers both.
     if transformed {
         ctx.send_sm(
             sm_ids::YOU_CANNOT_ENTER_THE_TRAINING_CAMP_WITH_A_MOUNT_OR_IN_A_TRANSFORMED_STATE,
@@ -101,7 +89,6 @@ fn enter(ctx: &mut QuestCtx) -> Option<String> {
     None
 }
 
-/// The holder of this character's own training, if any.
 fn own_holder(ctx: &QuestCtx) -> Option<TrainingHolder> {
     holder_of(ctx.world, ctx.player).filter(|h| h.object_id == ctx.player)
 }
@@ -113,7 +100,6 @@ fn same_class(ctx: &QuestCtx, holder: &TrainingHolder) -> bool {
         .is_some_and(|p| p.class_index == holder.class_index)
 }
 
-/// `4378-04.htm`: the training so far.
 fn report(ctx: &mut QuestCtx) -> Option<String> {
     let Some(holder) = own_holder(ctx) else {
         return Some("4378-05.htm".to_string());
@@ -144,7 +130,6 @@ fn report(ctx: &mut QuestCtx) -> Option<String> {
     )
 }
 
-/// `calculate`: pay the training out and close it.
 fn calculate(ctx: &mut QuestCtx) {
     let Some(holder) = own_holder(ctx) else {
         return;
@@ -173,7 +158,6 @@ fn calculate(ctx: &mut QuestCtx) {
     camp::remove_holder(ctx.world, oid);
 }
 
-/// `finish`: the time is up.
 fn finish(ctx: &mut QuestCtx) {
     if let Some(holder) = own_holder(ctx) {
         camp::release(ctx.world, ctx.player, holder);
@@ -239,16 +223,14 @@ impl QuestScript for TrainingCamp {
         }
     }
 
-    /// F120: the time running out ends the training whatever the entry
-    /// checks say.
+    /// Time running out ends the training whatever the entry checks say, or a
+    /// trainee who fails them is never let out.
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
         if name == "finish" {
             finish(ctx);
         }
     }
 
-    /// `onPlayerLogin`: a training still under way resumes where the
-    /// character logged in, or ends if the day's time ran out meanwhile.
     fn on_login(&self, ctx: &mut QuestCtx) {
         let oid = ctx.player;
         let Some(mut holder) = holder_of(ctx.world, oid) else {

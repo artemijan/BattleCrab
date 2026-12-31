@@ -1,9 +1,3 @@
-//! The Zero Hour (146) — port of
-//! `dist/game/data/scripts/quests/Q00146_TheZeroHour/`: Kahman, from 81
-//! and after In Search of the Nest (109), wants a fang of Queen Shyeed;
-//! a party member on the quest gets it when she dies. F176: the start
-//! button checked nothing; the port checks state, level and 109.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -18,7 +12,6 @@ const KAHMANS_SUPPLY_BOX: i32 = 14849;
 const FANG: i32 = 14859;
 const MIN_LEVEL: i32 = 81;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31554-02.htm"),
     (
@@ -39,8 +32,8 @@ impl QuestScript for Q00146TheZeroHour {
     fn html_dir(&self) -> &'static str {
         "quests/Q00146_TheZeroHour"
     }
-    /// Round 22: Java's `getNpcStringId()` override, so the chooser's
-    /// button reads "The Zero Hour" (64001–64003), not the missing 146xx.
+    /// The quest's strings are 64001 to 64003, so the chooser's button does not
+    /// read the missing 146xx.
     fn npc_string_id(&self) -> i32 {
         640
     }

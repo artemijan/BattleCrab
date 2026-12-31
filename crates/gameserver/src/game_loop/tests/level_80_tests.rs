@@ -1,7 +1,3 @@
-//! Levels 78–80: the soul cloaks of Zaken and Frintezza (10501, 10503),
-//! Gilmore's dragons (254), the Dragon Valley and Hellbound dailies (450,
-//! 451, 455, 492, 645, 902).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     MATE, PLAYER, kill, kill_until, mate_on, new_day, npc_here, ti_world,
@@ -10,8 +6,6 @@ use crate::game_loop::testutils::story::{
 const Q10501: &str = "Q10501_ZakenEmbroideredSoulCloak";
 const Q10503: &str = "Q10503_FrintezzaEmbroideredSoulCloak";
 
-/// 10501: Zaken's fragments for the whole party in range; twenty buy the
-/// cloak. 10503 the same at Scarlet van Halisha.
 #[test]
 fn q10501_and_q10503_soul_cloaks() {
     let (mut world, _rx) = ti_world(80);
@@ -35,8 +29,6 @@ fn q10501_and_q10503_soul_cloaks() {
 
 const Q254: &str = "Q00254_LegendaryTales";
 
-/// 254: one skull a dragon, seven for a Vesper. F202: a mate out of range
-/// gets nothing.
 #[test]
 fn q254_legendary_tales() {
     let (mut world, _rx) = ti_world(80);
@@ -61,14 +53,12 @@ fn q254_legendary_tales() {
 
 const Q450: &str = "Q00450_GraveRobberRescue";
 
-/// 450: the warriors give evidence or turn hostile; ten pieces pay.
 #[test]
 fn q450_grave_robber_rescue() {
     let (mut world, _rx) = ti_world(80);
     let kanemika = npc_here(&mut world, 32650);
     talk(&mut world, kanemika, Q450);
     event(&mut world, kanemika, Q450, "32650-07.htm");
-    // The first of them turns hostile; the rest as chance has it.
     world.force_rolls([99, 0]);
     for _ in 0..500 {
         if quest_cond(&world, PLAYER, Q450) == Some(2) {
@@ -85,7 +75,6 @@ fn q450_grave_robber_rescue() {
 
 const Q451: &str = "Q00451_LuciensAltar";
 
-/// 451: five altars, one bead each. F176: the start gives five beads once.
 #[test]
 fn q451_luciens_altar() {
     let (mut world, _rx) = ti_world(80);
@@ -109,7 +98,6 @@ fn q451_luciens_altar() {
 
 const Q455: &str = "Q00455_WingsOfSand";
 
-/// 455: two baby dragons buy two rolls. F202: a finished quest gets none.
 #[test]
 fn q455_wings_of_sand() {
     let (mut world, _rx) = ti_world(80);
@@ -129,7 +117,6 @@ fn q455_wings_of_sand() {
 
 const Q492: &str = "Q00492_TombRaiders";
 
-/// 492: fifty relics a day. F202: it comes back the next day.
 #[test]
 fn q492_tomb_raiders() {
     let (mut world, _rx) = ti_world(80);
@@ -148,8 +135,6 @@ fn q492_tomb_raiders() {
 
 const Q645: &str = "Q00645_GhostsOfBatur";
 
-/// 645: the burial items go to the member on the quest. F202: not to a
-/// killer without it.
 #[test]
 fn q645_ghosts_of_batur() {
     let (mut world, _rx) = ti_world(80);
@@ -163,8 +148,6 @@ fn q645_ghosts_of_batur() {
 
 const Q902: &str = "Q00902_ReclaimOurEra";
 
-/// 902: the route picked decides the boss. F202: Anais does not count on
-/// the bones route.
 #[test]
 fn q902_reclaim_our_era() {
     let (mut world, _rx) = ti_world(80);

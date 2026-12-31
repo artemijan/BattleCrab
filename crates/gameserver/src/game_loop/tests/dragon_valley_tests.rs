@@ -1,6 +1,3 @@
-//! Levels 81–84: the Dragon Valley letters and hunts (10530–10532, 10534,
-//! 10798–10800), Namo's daily (787) and Sally's mushrooms (10452).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, created, kill, kill_until, letter, new_day, npc_here, stand_at, ti_world,
@@ -17,8 +14,6 @@ fn as_(world: &mut World, (race, class): (i32, i32), level: i32) {
 const Q10530: &str = "Q10530_KekropusLetterTheDragonsTransition";
 const Q10798: &str = "Q10798_LettersFromTheQueenDragonValley";
 
-/// Kekropus' letter for the other races, Navari's for Ertheia, both on to
-/// Namo.
 #[test]
 fn dragon_valley_letters() {
     for (who, (id, quest), other, (giver, ext)) in [
@@ -58,9 +53,6 @@ fn dragon_valley_letters() {
 const Q10531: &str = "Q10531_OddHappeningsAtDragonValley";
 const Q10532: &str = "Q10532_UncoveringTheConspiracy";
 
-/// Two hundred kills in each half of the valley. F204: the level-50
-/// Headless Knight and the northern Emerald Dragon do not count in the
-/// wrong half.
 #[test]
 fn q10531_and_q10532_valley_hunts() {
     let (mut world, _rx) = ti_world(81);
@@ -89,7 +81,6 @@ fn q10531_and_q10532_valley_hunts() {
 
 const Q10534: &str = "Q10534_HatchlingResearch";
 
-/// Fifty hatchling flashes for Stena.
 #[test]
 fn q10534_hatchling_research() {
     let (mut world, _rx) = ti_world(81);
@@ -106,8 +97,6 @@ fn q10534_hatchling_research() {
 const Q10799: &str = "Q10799_StrangeThingsAfootInTheValley";
 const Q10800: &str = "Q10800_ReconnaissanceAtDragonValley";
 
-/// The Ertheia pair: 10799 opens 10800. F204: Namo pays one of his six
-/// stones and nothing else.
 #[test]
 fn q10799_and_q10800_ertheia_hunts() {
     let (mut world, _rx) = ti_world(81);
@@ -141,8 +130,6 @@ fn q10799_and_q10800_ertheia_hunts() {
 
 const Q10452: &str = "Q10452_IsItEdible";
 
-/// One of each mushroom's spores and a leaf pouch. F204: Sally pays at the
-/// end only, and a mushroom gives its own spore and no other.
 #[test]
 fn q10452_is_it_edible() {
     let (mut world, _rx) = ti_world(81);
@@ -174,8 +161,6 @@ fn q10452_is_it_edible() {
 
 const Q787: &str = "Q00787_TheRoleOfAWatcher";
 
-/// Namo's Ertheia daily: 50 dust, then every hundred fragments adds a box.
-/// F176: the start button does nothing for other races.
 #[test]
 fn q787_the_role_of_a_watcher() {
     let (mut world, _rx) = ti_world(81);

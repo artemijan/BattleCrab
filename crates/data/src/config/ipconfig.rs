@@ -1,12 +1,3 @@
-//! Port of `Config.IPConfigData` — the game server's network configuration:
-//! the (subnet, host) pairs advertised to the login server so it can hand each
-//! client the right game-server address for its network (`ServerList`).
-//!
-//! Manual mode: `config/ipconfig.xml` (copy of the shipped `ipconfig-default.xml`)
-//! lists `<define subnet="a.b.c.d/n" address="x.x.x.x"/>` entries plus a default
-//! `<gameserver address="...">`. Automatic mode (no file): enumerate the host's
-//! network interfaces into subnet→address pairs and add `0.0.0.0/0` → external IP.
-
 use std::io::{Read, Write};
 use std::net::{Ipv4Addr, TcpStream, ToSocketAddrs};
 use std::time::Duration;
@@ -18,7 +9,6 @@ use tracing::{info, warn};
 
 pub const IPCONFIG_FILE: &str = "config/ipconfig.xml";
 
-/// Parallel subnet/host lists, exactly like Java's `_subnets`/`_hosts`.
 pub struct IpConfig {
     subnets: Vec<String>,
     hosts: Vec<String>,
@@ -46,7 +36,6 @@ impl IpConfig {
         cfg
     }
 
-    /// (subnet, host) pairs for `AuthRequest`; Java's empty-list fallbacks apply.
     #[must_use]
     pub fn pairs(&self) -> Vec<(String, String)> {
         if self.subnets.is_empty() {
@@ -59,7 +48,6 @@ impl IpConfig {
             .collect()
     }
 
-    /// Java `IPConfigData.getHosts()`: the advertised host per subnet.
     #[must_use]
     pub fn hosts(&self) -> &[String] {
         &self.hosts
@@ -72,7 +60,6 @@ impl IpConfig {
         }
     }
 
-    /// `parseDocument`: `<gameserver address="..."><define subnet address/></gameserver>`.
     fn parse(&mut self, content: &str) {
         let mut reader = Reader::from_str(content);
         let mut default_address: Option<String> = None;
@@ -101,7 +88,6 @@ impl IpConfig {
                 _ => {}
             }
         }
-        // The default (catch-all) server address.
         if let Some(addr) = default_address {
             self.hosts.push(addr);
         } else {
@@ -111,7 +97,6 @@ impl IpConfig {
         self.subnets.push("0.0.0.0/0".to_string());
     }
 
-    /// `autoIpConfig`: derive subnets from local interfaces + external IP.
     fn auto_ip_config(&mut self) {
         let external_ip = fetch_external_ip().unwrap_or_else(|| "127.0.0.1".to_string());
 
@@ -141,18 +126,14 @@ impl IpConfig {
     }
 }
 
-/// Count the leading one-bits of an IPv4 netmask → prefix length.
 fn mask_to_prefix(mask: Ipv4Addr) -> u8 {
     u32::from(mask).count_ones().to_u8()
 }
 
-/// `ip & mask` as a dotted-quad string.
 fn mask_network(ip: Ipv4Addr, mask: Ipv4Addr) -> Ipv4Addr {
     Ipv4Addr::from(u32::from(ip) & u32::from(mask))
 }
 
-/// Best-effort external IP (Java uses `https://checkip.amazonaws.com/`). We use
-/// plain HTTP with a short timeout so boot never hangs; `None` on any failure.
 fn fetch_external_ip() -> Option<String> {
     let timeout = Duration::from_millis(1500);
     let addr = ("checkip.amazonaws.com", 80)
@@ -168,7 +149,6 @@ fn fetch_external_ip() -> Option<String> {
     let mut response = String::new();
     stream.read_to_string(&mut response).ok()?;
     let body = response.split("\r\n\r\n").nth(1)?.trim();
-    // Validate it parses as an IPv4 address before trusting it.
     body.parse::<Ipv4Addr>().ok().map(|ip| ip.to_string())
 }
 
@@ -202,8 +182,6 @@ mod tests {
         );
     }
 
-    /// The defines keep their order, and the gameserver address (localhost when
-    /// there is none) closes the list as the catch-all subnet.
     #[test]
     fn manual_config_resolves_per_subnet() {
         for (attribute, catch_all) in [

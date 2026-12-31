@@ -1,15 +1,5 @@
-//! `AdminFightCalculator`: `//fight_calculator` picks two NPC templates by
-//! level, and `//fight_calculator_show <id> <id>` (alias `//fcs`) rolls 10 000
-//! auto-attacks each way between them, or with no ids between the GM and the
-//! target, and tabulates miss, shield, crit, damage, regen and time to die.
-//!
-//! The `shld` and `got dmg` rows read crosswise on purpose: each column is
-//! what happened *to* that side (its own blocks, the damage it took).
-//!
-//! **F165:** two Java slips, fixed here. The first side's average pAtk *adds*
-//! the random damage multiplier where the second side multiplies by it; here
-//! both multiply. A template id that doesn't exist throws on
-//! `new Monster(null)`; here nothing is shown.
+//! The `shld` and `got dmg` rows read crosswise on purpose: each column is what
+//! happened to that side (its own blocks, the damage it took).
 
 use crate::game_loop::combat::attack::roll_landed_hit;
 use crate::game_loop::combat::{combatant, target};
@@ -23,7 +13,6 @@ use std::fmt::Write as _;
 
 const ROUNDS: i32 = 10_000;
 
-/// `onCommand`: `_show`/`fcs` first, as Java tests them.
 pub(super) fn admin_fight_calculator(
     world: &mut World,
     client_id: u32,
@@ -38,8 +27,6 @@ pub(super) fn admin_fight_calculator(
     }
 }
 
-/// The page of all mobs of `level`, each a link back to the command with that
-/// mob picked; `picks` gives the two ids the link carries.
 fn mob_choice(
     npc_data: &data::npc_data::NpcData,
     level: i32,
@@ -60,8 +47,6 @@ fn mob_choice(
     sb
 }
 
-/// `handleStart`: `lvl1 <n> lvl2 <n> mid1 <id> mid2 <id>` pairs, in any order;
-/// a value that isn't a number counts as 0.
 fn handle_start(world: &World, client_id: u32, args: &[&str]) {
     let (mut lvl1, mut lvl2, mut mid1, mut mid2) = (0, 0, 0, 0);
     let mut it = args.iter();
@@ -101,7 +86,6 @@ fn handle_start(world: &World, client_id: u32, args: &[&str]) {
     super::menu::send_admin_html_content(world, client_id, &html);
 }
 
-/// One side's 10 000 swings at the other.
 #[derive(Default)]
 struct Tally {
     miss: i32,
@@ -112,9 +96,7 @@ struct Tally {
     dmg: f64,
 }
 
-/// Roll `ROUNDS` auto-attacks of `a` at `b`, as Java's loop does: miss,
-/// shield and crit counted on every round, damage only on a hit, no
-/// soulshot. `shield` counts the *defender's* blocks.
+/// `shield` counts the defender's blocks.
 fn simulate(world: &mut World, a: i32, b: i32) -> Option<Tally> {
     let att = combatant(world, a)?;
     let def = combatant(world, b)?;
@@ -154,7 +136,6 @@ fn simulate(world: &mut World, a: i32, b: i32) -> Option<Tally> {
     Some(t)
 }
 
-/// `handleShow`.
 fn handle_show(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let ids: Option<(i32, i32)> = match args {
         [] => None,
@@ -166,7 +147,6 @@ fn handle_show(world: &mut World, client_id: u32, object_id: i32, args: &[&str])
     };
     let (oid1, oid2, names) = match ids {
         None => {
-            // `target.asCreature()`: a door is a `Creature` too.
             let Some(t) = target::current(world, object_id).filter(|&t| {
                 crate::game_loop::npc::is_creature(world, t)
                     || world.objects.has_component::<data::model::door::Door>(&t)
@@ -215,22 +195,17 @@ fn report(
             100_000 / formulas::timing::calculate_time_between_attacks(c.p_atk_spd).max(1)
         })
     };
-    // Attacks per 100 seconds.
     let (s_atk1, s_atk2) = (spd(oid1), spd(oid2));
     let pct = |n: i32| n / 100;
     let avg = |v: f64| v / f64::from(ROUNDS);
     let (dmg1, dmg2) = (avg(side1.dmg), avg(side2.dmg));
-    // Damage dealt per 100 seconds.
     let tdmg1 = (f64::from(s_atk1) * dmg1).to_i32();
     let tdmg2 = (f64::from(s_atk2) * dmg2).to_i32();
-    // HP regenerated per 100 seconds: rate × 100000 / the 3000 ms period.
+    // HP regenerated per 100 seconds: rate x 100000 / the 3000 ms period.
     let regen = |oid: i32| {
         (crate::game_loop::stats::regen::hp_regen_rate(world, oid) * 100_000.0 / 3000.0).to_i32()
     };
     let (hp1, hp2) = (regen(oid1), regen(oid2));
-    // A door's `getMaxHp()` is its template HP times the castle's upgrade
-    // ratio; its HP regen is 0 (`baseHpReg` unset), which `hp_regen_rate`
-    // already answers for an object that is neither player nor NPC.
     let max_hp = |oid: i32| {
         if world.objects.has_component::<data::model::door::Door>(&oid) {
             return f64::from(crate::game_loop::npc::doors::door_max_hp_of(world, oid));
@@ -266,8 +241,6 @@ fn report(
          <tr><td>had HP</td><td>{}</td><td>{}</td></tr><tr><td>die</td>",
         pct(side1.miss),
         pct(side2.miss),
-        // Each column is how often that side's own shield blocked: side 2's
-        // swings are the ones side 1 blocks.
         pct(side2.shield),
         pct(side1.shield),
         pct(side1.crit),

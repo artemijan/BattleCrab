@@ -1,9 +1,6 @@
-//! Q00600s — the high-level area quests.
-
 use super::*;
 use crate::game_loop::testutils::story::give_quest;
 
-/// `button` of `npc` pays the player `adena`.
 #[track_caller]
 fn assert_button_pays(world: &mut World, npc: i32, quest: &str, button: &str, adena: i64) {
     let before = item_count(world, 3001, 57);
@@ -24,12 +21,9 @@ fn quest_q00623_the_finest_food() {
             (6849, "Ring of Aurakyra", false),
         ],
     );
-    // Thermal Antelope (21318) drops Horn of Antelope.
     register_npc(&mut world, 21318, "Monster", 71);
     let q = "Q00623_TheFinestFood";
     accept_quest(&mut world, NPC_OID, q, "31521-03.htm");
-    // Two ingredients full and horn one short, so a single antelope kill tops
-    // horn to its cap and flips cond → 2.
     assert_last_kill_ends_step(
         &mut world,
         (q, 2),
@@ -44,7 +38,6 @@ fn quest_q00623_the_finest_food() {
         ),
         "antelope tops horn to 100, all three ingredients → cond 2",
     );
-    // Turn in: force reward roll 0 (< 120) → Ring of Aurakyra + 25000 adena, exit.
     world.force_roll(0);
     assert_button_pays(&mut world, NPC_OID, q, "31521-06.html", 25000);
     assert_eq!(item_count(&world, 3001, 6849), 1, "ring reward");
@@ -59,10 +52,7 @@ fn quest_q00623_the_finest_food() {
 fn quest_q00617_gather_the_flames() {
     let (mut world, mut rx) = quest_world(
         74,
-        &[
-            (NPC_OID, 31539),     // Vulcan
-            (NPC_OID + 1, 32049), // Rooney
-        ],
+        &[(NPC_OID, 31539), (NPC_OID + 1, 32049)],
         &[
             (7264, "Torch", true),
             (6881, "Recipe A", false),
@@ -70,7 +60,6 @@ fn quest_q00617_gather_the_flames() {
         ],
     );
     let q = "Q00617_GatherTheFlames";
-    // Kill 22634 (threshold 639): roll(1000)=0 < 639 → 2 torches (plain giveItems).
     assert_first_kill_brings(
         &mut world,
         (q, "31539-03.htm"),
@@ -78,22 +67,18 @@ fn quest_q00617_gather_the_flames() {
         (7264, 2),
         "22634 drops 2 torches on a low roll",
     );
-    // Vulcan: 1000 torches → one random S-grade recipe (force index 0 → 6881).
     give_item(&mut world, 3001, 0x7264_0000, 7264, 998);
-    // F67: "I don't want to trade right now" keeps the torches.
     event(&mut world, NPC_OID, q, "31539-06.html");
     assert_eq!(
         item_count(&world, 3001, 7264),
         1000,
         "declining pays nothing"
     );
-    world.force_roll(0); // getRandomEntry index
+    world.force_roll(0);
     event(&mut world, NPC_OID, q, "31539-07.html");
     assert_eq!(item_count(&world, 3001, 6881), 1, "random S-grade recipe");
     assert_eq!(item_count(&world, 3001, 7264), 0, "1000 torches consumed");
-    // Rooney: 1200 torches → the chosen recipe 6883.
     give_item(&mut world, 3001, 0x7264_0001, 7264, 1200);
-    // F67: "Receive reward again" reopens Rooney's list; it sells nothing.
     drain(&mut rx);
     event(&mut world, NPC_OID + 1, q, "32049-02.html");
     assert_eq!(item_count(&world, 3001, 7264), 1200, "no random sale");
@@ -110,13 +95,10 @@ fn quest_q00617_gather_the_flames() {
 fn quest_q00688_defeat_the_elrokian_raiders() {
     let (mut world, _rx) = quest_world(
         75,
-        &[
-            (NPC_OID, 32105), // Dinn
-        ],
+        &[(NPC_OID, 32105)],
         &[(8785, "Dinosaur Fang Necklace", true)],
     );
     let q = "Q00688_DefeatTheElrokianRaiders";
-    // Kill Elroki: DROP_RATE 448 folded into the threshold, roll(1000)=0 < 448.
     assert_first_kill_brings(
         &mut world,
         (q, "32105-03.html"),
@@ -124,11 +106,9 @@ fn quest_q00688_defeat_the_elrokian_raiders() {
         (8785, 1),
         "Elroki drops a necklace",
     );
-    // Per-necklace turn-in: 10 necklaces → 30000 adena.
     give_item(&mut world, 3001, 0x0688_0000, 8785, 9);
     assert_button_pays(&mut world, NPC_OID, q, "32105-06.html", 30000);
     assert_eq!(item_count(&world, 3001, 8785), 0, "necklaces consumed");
-    // Donation: 100 necklaces, roll(1000)=0 < 500 → 450000 adena.
     give_item(&mut world, 3001, 0x0688_0001, 8785, 100);
     world.force_roll(0);
     assert_button_pays(&mut world, NPC_OID, q, "donation", 450_000);
@@ -162,7 +142,6 @@ fn quest_q00622_specialty_liquor_delivery() {
         5,
         "Jeremy hands over 5 drinks"
     );
-    // Deliver to the five bartenders in order (Boelin, Kuber, Crocus, Naff, Pulin).
     walk_dialog(
         &mut world,
         q,
@@ -179,10 +158,8 @@ fn quest_q00622_specialty_liquor_delivery() {
         [0, 5],
         "all drinks delivered, five payment slips collected"
     );
-    // Jeremy takes the five slips → cond 7.
     walk_dialog(&mut world, q, &[(jeremy, "31521-06.html", 7)]);
     assert_eq!(item_count(&world, 3001, 7198), 0, "slips consumed");
-    // Lietta: roll(1000)=0 < 800 → Quick Step Potion + 18800 adena, exit.
     world.force_roll(0);
     assert_button_pays(&mut world, lietta, q, "31267-02.html", 18800);
     assert_eq!(item_count(&world, 3001, 734), 1, "Quick Step Potion reward");
@@ -197,16 +174,13 @@ fn quest_q00622_specialty_liquor_delivery() {
 fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
     let (mut world, _rx) = quest_world(
         75,
-        &[
-            (NPC_OID, 32106), // Singsing
-        ],
+        &[(NPC_OID, 32106)],
         &[
             (8776, "Bones of a Plains Dinosaur", true),
             (8712, "Sirra's Blade Edge", false),
         ],
     );
     let q = "Q00643_RiseAndFallOfTheElrokiTribe";
-    // MOBS1 always pays; roll(1000)=0 < 116 → 2 bones.
     assert_first_kill_brings(
         &mut world,
         (q, "quest_accept"),
@@ -214,7 +188,6 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
         (8776, 2),
         "a MOBS1 dinosaur drops 2 bones",
     );
-    // Sell at Singsing (32106-09): 1374 adena per bone.
     let a = item_count(&world, 3001, 57);
     event(&mut world, NPC_OID, q, "32106-09.html");
     assert_eq!(
@@ -223,7 +196,6 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
         "2 bones → 2748 adena"
     );
     assert_eq!(item_count(&world, 3001, 8776), 0, "bones consumed");
-    // Exchange 300 bones for 5 of a random weapon piece (force index 0 → 8712).
     give_item(&mut world, 3001, 0x0643_0000, 8776, 300);
     world.force_roll(0);
     event(&mut world, NPC_OID, q, "exchange");
@@ -235,12 +207,11 @@ fn quest_q00643_rise_and_fall_of_the_elroki_tribe() {
     assert_eq!(item_count(&world, 3001, 8776), 0, "300 bones consumed");
 }
 
-/// F66: Karakawei introduces himself once to each player, not once per server.
 #[test]
 fn q00643_karakawei_intro_is_per_player() {
     let (mut world, _db, _l) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 32106, "Folk", 75, 100, 0, 0); // Singsing
-    add_test_npc(&mut world, NPC_OID + 1, 32117, "Folk", 75, 100, 0, 0); // Karakawei
+    add_test_npc(&mut world, NPC_OID, 32106, "Folk", 75, 100, 0, 0);
+    add_test_npc(&mut world, NPC_OID + 1, 32117, "Folk", 75, 100, 0, 0);
     let mut rx1 = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let mut rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     let q = "Q00643_RiseAndFallOfTheElrokiTribe";
@@ -271,7 +242,7 @@ fn q00643_karakawei_intro_is_per_player() {
 #[test]
 fn quest_q00642_a_powerful_primeval_creature() {
     const DINN: i32 = 32105;
-    const TISSUE_MOB: i32 = 22196; // Velociraptor (0.309)
+    const TISSUE_MOB: i32 = 22196;
     const ANCIENT_EGG: i32 = 18344;
     const DINOSAUR_TISSUE: i32 = 8774;
     const DINOSAUR_EGG: i32 = 8775;
@@ -289,19 +260,16 @@ fn quest_q00642_a_powerful_primeval_creature() {
     let q = "Q00642_APowerfulPrimevalCreature";
 
     talk(&mut world, dinn, q);
-    // Dinn's explanation pages are plain navigation events.
     drain(&mut rx);
     event(&mut world, dinn, q, "32105-03.htm");
     assert!(!any_html(&mut rx).is_empty(), "32105-03.htm opens");
-    event(&mut world, dinn, q, "32105-05.html"); // accept
+    event(&mut world, dinn, q, "32105-05.html");
     assert_eq!(
         quest_state(&world, 3001, q),
         Some(model::quest::state::STARTED),
         "started"
     );
 
-    // Loot: a Velociraptor drops Tissue (0.309, forced roll 0.0 passes), the
-    // Ancient Egg always drops a Dinosaur Egg.
     let mut mob = NPC_OID + 20;
     for _ in 0..3 {
         mob += 1;
@@ -316,7 +284,6 @@ fn quest_q00642_a_powerful_primeval_creature() {
         "Dinosaur Egg from Ancient Egg"
     );
 
-    // Turn in the tissue for adena (5000 each), consuming it.
     let adena_before = item_count(&world, 3001, ADENA);
     event(&mut world, dinn, q, "32105-09.html");
     assert_eq!(
@@ -329,7 +296,6 @@ fn quest_q00642_a_powerful_primeval_creature() {
         "paid for tissue"
     );
 
-    // Exit (repeatable): the quest state is removed so it can be retaken.
     event(&mut world, dinn, q, "exit");
     assert!(
         quest_cond(&world, 3001, q).is_none(),
@@ -353,8 +319,6 @@ fn quest_q00641_attack_sailren() {
     register_npc_hp(&mut world, RAPTOR, "Monster", 78, 100.0);
     let q = "Q00641_AttackSailren";
 
-    // Prereq: without The Name of Evil 2 complete, the statue shows 32109-0b
-    // (no accept button to 32109-1).
     talk(&mut world, statue, q);
     let html = any_html(&mut rx);
     assert!(
@@ -362,17 +326,14 @@ fn quest_q00641_attack_sailren() {
         "no accept without prereq: {html}"
     );
 
-    // Mark The Name of Evil 2 (126) complete → the accept page opens.
     complete_quest(&mut world, 3001, "Q00126_TheNameOfEvil2");
     talk(&mut world, statue, q);
     let html = any_html(&mut rx);
-    // The 0a page (prereq met) leads on to 0c → the accept; 0b (unmet) does not.
     assert!(
         html.contains("32109-0c"),
         "accept path opens with prereq: {html}"
     );
 
-    // Accept, grind 30 Gazkh Fragments (100% per raptor).
     event(&mut world, statue, q, "32109-1.html");
     assert_eq!(quest_cond(&world, 3001, q), Some(1), "started at cond 1");
     let mut mob = NPC_OID + 20;
@@ -388,7 +349,6 @@ fn quest_q00641_attack_sailren() {
         "30th fragment → cond 2"
     );
 
-    // Fuse the fragments into a Gazkh; repeatable exit.
     event(&mut world, statue, q, "32109-2a.html");
     assert_eq!(item_count(&world, 3001, GAZKH), 1, "Gazkh forged");
     assert_eq!(
@@ -402,10 +362,6 @@ fn quest_q00641_attack_sailren() {
     );
 }
 
-/// Four Goblets (620): the Imperial Tomb quest — accept, farm a tomb undead for
-/// Relics/Grave Pass/Sealed Box, slay the four bosses for their goblets, redeem
-/// them for the Antique Brooch, open a Sealed Box, and trade 1,000 Relics for a
-/// Sealed recipe.
 #[test]
 fn quest_q00620_four_goblets() {
     const NAMELESS: i32 = 31453;
@@ -445,11 +401,9 @@ fn quest_q00620_four_goblets() {
     }
     let q = "Q00620_FourGoblets";
 
-    // Accept (level 74-80) → Entrance Pass, cond 1.
     accept_quest(&mut world, nameless, q, "accept");
     assert_eq!(item_count(&world, 3001, ENTRANCE_PASS), 1, "Entrance Pass");
 
-    // Kill a tomb undead: Relic + Grave Pass, and (forced 15% roll) a Sealed Box.
     add_test_npc(
         &mut world,
         NPC_OID + 20,
@@ -460,7 +414,7 @@ fn quest_q00620_four_goblets() {
         200,
         0,
     );
-    world.force_roll(0); // roll(100) < 15 → Sealed Box
+    world.force_roll(0);
     npc::death::npc_do_die(&mut world, NPC_OID + 20, 3001);
     assert_eq!(item_count(&world, 3001, RELIC), 1, "Relic dropped");
     assert_eq!(
@@ -474,7 +428,6 @@ fn quest_q00620_four_goblets() {
         "Sealed Box dropped"
     );
 
-    // Slay the four bosses for the four goblets.
     let mut boss_oid = NPC_OID + 30;
     for (i, &boss) in BOSSES.iter().enumerate() {
         boss_oid += 1;
@@ -487,7 +440,6 @@ fn quest_q00620_four_goblets() {
         );
     }
 
-    // Redeem the four goblets for the Antique Brooch (cond 2).
     event(&mut world, nameless, q, "12");
     assert_eq!(
         item_count(&world, 3001, ANTIQUE_BROOCH),
@@ -501,8 +453,7 @@ fn quest_q00620_four_goblets() {
     );
     assert_eq!(item_count(&world, 3001, GOBLETS[0]), 0, "goblets consumed");
 
-    // Open the Sealed Box (forced roll 0 → the 10,000 Adena reward).
-    world.force_roll(0); // roll(5) == 0
+    world.force_roll(0);
     event(&mut world, wigoth2, q, "11");
     assert_eq!(item_count(&world, 3001, SEALED_BOX), 0, "box consumed");
     assert!(
@@ -510,7 +461,6 @@ fn quest_q00620_four_goblets() {
         "Adena from the box"
     );
 
-    // Trade 1,000 Relics for a Sealed recipe.
     give_item(&mut world, 3001, 0x0620_1000, RELIC, 1000);
     event(&mut world, wigoth2, q, "6881");
     assert_eq!(
@@ -521,14 +471,12 @@ fn quest_q00620_four_goblets() {
     assert!(item_count(&world, 3001, RELIC) <= 1, "relics consumed");
 }
 
-/// Quest 662 (A Game of Cards) — chip drops, staking 50 chips to deal a hand,
-/// flipping all five cards, and scoring a pair for its prize.
 #[test]
 fn quest_q00662_a_game_of_cards() {
     const KLUMP: i32 = 30845;
     const RED_GEM: i32 = 8765;
-    const DEATH_AGENT: i32 = 20958; // chip value 283
-    const ONE_PAIR_PRIZE: i32 = 956; // i6 == 10 pays 2× item 956
+    const DEATH_AGENT: i32 = 20958;
+    const ONE_PAIR_PRIZE: i32 = 956;
     let q = "Q00662_AGameOfCards";
 
     let klump = NPC_OID;
@@ -547,17 +495,16 @@ fn quest_q00662_a_game_of_cards() {
 
     let get_var = |w: &World, v: &str| quest_var_int(w, 3001, q, v);
 
-    // Accept.
     talk(&mut world, klump, q);
     event(&mut world, klump, q, "30845-03.htm");
-    // F71: back at Klump with no hand dealt, the gem-count menu.
     drain(&mut rx);
     talk(&mut world, klump, q);
     assert!(any_html(&mut rx).contains("haven't collected 50"));
 
-    // A Death Agent kill (value 283 < forced roll 999) drops a chip.
-    world.force_roll(0); // the pick among [killer, killer]
-    world.force_roll(999); // roll(1000) → 999 > 283
+    // A chip drops when the forced roll (999) is above the Death Agent's value
+    // (283).
+    world.force_roll(0);
+    world.force_roll(999);
     quests::notify_kill(&mut world, 3001, mob, DEATH_AGENT, false);
     assert_eq!(
         item_count(&world, 3001, RED_GEM),
@@ -565,14 +512,13 @@ fn quest_q00662_a_game_of_cards() {
         "a kill dropped a chip"
     );
 
-    // Stake 50 chips and deal a forced hand: raw [1,15,2,3,4] folds to values
-    // [1,1,2,3,4] — a single pair (i1 == i2).
-    give_item(&mut world, 3001, 0x0066_2000, RED_GEM, 49); // top up to 50
+    // The raw cards [1,15,2,3,4] fold to values [1,1,2,3,4]: a single pair.
+    give_item(&mut world, 3001, 0x0066_2000, RED_GEM, 49);
     drain(&mut rx);
     talk(&mut world, klump, q);
     assert!(any_html(&mut rx).contains("Ready to play some cards"));
     for r in [0, 14, 1, 2, 3] {
-        world.force_roll(r); // roll(70)+1 → the five raw cards
+        world.force_roll(r);
     }
     event(&mut world, klump, q, "30845-11.html");
     assert_eq!(item_count(&world, 3001, RED_GEM), 0, "50 chips staked");
@@ -583,7 +529,6 @@ fn quest_q00662_a_game_of_cards() {
     );
     assert_eq!(get_var(&world, "ExMemoState"), 4, "the fifth card is 4");
 
-    // Flip all five cards; the fifth flip triggers scoring.
     for card in ["turncard1", "turncard2", "turncard3", "turncard4"] {
         event(&mut world, klump, q, card);
     }
@@ -605,9 +550,6 @@ fn quest_q00662_a_game_of_cards() {
     );
 }
 
-/// The drop goes to the party member picked, the one on the quest's step and
-/// near the monster, not to a killer who is not on the quest: 620's goblet
-/// (F72), 34's Spinneret (F58), 125's claw (F63).
 #[test]
 fn a_drop_goes_to_the_member_picked_not_the_killer() {
     // (quest, the member's cond, monster, its item)
@@ -619,7 +561,7 @@ fn a_drop_goes_to_the_member_picked_not_the_killer() {
         let (mut world, _db, _l) = quest_test_world();
         add_quest_items(&mut world, &[(item, "q", true)]);
         register_npc_hp(&mut world, monster, "Monster", 78, 100.0);
-        let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0); // the killer, questless
+        let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
         let _rx2 = ingame_player(&mut world, 2, 3005, 40, 0, 0);
         give_quest(&mut world, 3005, q, cond);
         make_party(&mut world, &[3001, 3005], LootRule::FindersKeepers);
@@ -633,13 +575,12 @@ fn a_drop_goes_to_the_member_picked_not_the_killer() {
     }
 }
 
-/// F74: the Chamberlain opens no box that isn't there.
 #[test]
 fn q00620_no_box_no_treasure() {
     let q = "Q00620_FourGoblets";
     let (mut world, _db, _l) = quest_test_world();
     add_quest_items(&mut world, &[(7255, "Sealed Box", true)]);
-    add_test_npc(&mut world, NPC_OID, 31919, "Folk", 78, 100, 0, 0); // Chamberlain
+    add_test_npc(&mut world, NPC_OID, 31919, "Folk", 78, 100, 0, 0);
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     give_quest(&mut world, 3001, q, "1");
     // A first roll of 0 would be the 10,000 Adena prize.

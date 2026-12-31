@@ -1,14 +1,3 @@
-//! **The skill coverage gate**: `SkillGaps` (gameserver `data/skill_data`)
-//! records what the skill parser dropped while it read the real datapack, and
-//! nothing may be on it. Every entry would be a skill that loads and then
-//! behaves wrongly: an effect that does nothing, or a condition Java would have
-//! refused the cast on.
-//!
-//! Lives in the `tools` crate with the rest of the datapack tooling because it
-//! is a measurement over the datapack, not server code — and like every other
-//! tool here it links the server's own parser, so a verdict here is a verdict
-//! in game.
-
 use std::path::Path;
 
 use data::skill_data::{RECORDED_OUT_OF_SCOPE, SkillData};
@@ -16,11 +5,6 @@ use data::skill_data::{RECORDED_OUT_OF_SCOPE, SkillData};
 mod common;
 use common::{DIST, learnable};
 
-/// Nothing in the datapack names an effect, scope, condition, target or operate
-/// type the port does not handle. A name that shows up came with a datapack
-/// change: port it, or, for a skill a player can learn, record it in
-/// `skill_data::RECORDED_OUT_OF_SCOPE` with its reason. Without either, the
-/// server warns about it on every load.
 #[test]
 fn datapack_skill_coverage_census() {
     let sd = SkillData::load_from(DIST);
@@ -35,12 +19,10 @@ fn datapack_skill_coverage_census() {
             "<{label}>: unhandled name → skill ids: {unhandled:?}"
         );
     }
-    // An entry left behind would excuse a gap that no longer exists.
     let stale: Vec<_> = RECORDED_OUT_OF_SCOPE.iter().collect();
     assert!(stale.is_empty(), "ported, so take off the list: {stale:?}");
 }
 
-/// Every `.rs` file under `dir`, build output aside.
 fn sources(dir: &Path, out: &mut Vec<String>) {
     for entry in std::fs::read_dir(dir).expect("readable").flatten() {
         let path = entry.path();

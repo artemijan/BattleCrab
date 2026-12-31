@@ -1,6 +1,3 @@
-//! Private store setup as Java has it: the `PrivateStore` user action, the
-//! two manage packets, `SetPrivateStoreListSell` / `Buy` and the quits.
-
 use super::*;
 use crate::game_loop::commerce::private_store;
 use commons::number::ToNumber;
@@ -11,11 +8,9 @@ use network::server_packets::sm_ids;
 const OWNER: i32 = 9900;
 
 fn shopkeeper() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    // Crystals D and adena.
     carrying(OWNER, &[(1458, 10), (57, 1000)])
 }
 
-/// The shopkeeper right after offering `count` of its 10 crystals.
 fn selling(count: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = shopkeeper();
     let crystal = item_oid(&world, OWNER, 1458);
@@ -26,7 +21,7 @@ fn selling(count: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
 fn sell_list(lines: &[(i32, i64, i64)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(cop::SET_PRIVATE_STORE_LIST_SELL);
-    w.write_i32(0); // not a package
+    w.write_i32(0);
     w.write_i32(lines.len().to_i32());
     for &(oid, count, price) in lines {
         w.write_i32(oid);
@@ -47,8 +42,6 @@ fn sell_items(world: &World) -> usize {
         .map_or(0, |s| s.items.len())
 }
 
-/// The three ways in: the store action opens the sell window, the buy packet
-/// flags its own state, and the sell packet does nothing at all.
 #[test]
 fn only_the_action_and_the_buy_packet_start_managing() {
     let (mut world, mut rx) = shopkeeper();
@@ -85,7 +78,7 @@ fn a_malformed_sell_list_resets_the_store_type() {
     private_store::handle_store_action(&mut world, 1, 1);
     drain(&mut rx);
     let mut body = sell_list(&[(item_oid(&world, OWNER, 1458), 4, 100)]);
-    body.push(0); // a byte past the lines
+    body.push(0);
     on_packet(&mut world, 1, &body);
     assert!(has_sm(&drain(&mut rx), sm_ids::INCORRECT_ITEM_COUNT));
     assert_eq!(store_type(&world), 0);
@@ -123,10 +116,8 @@ fn quitting_keeps_the_list_until_the_action_clears_it() {
     assert_eq!(store_type(&world), 0);
     assert_eq!(sell_items(&world), 1, "the sell list outlives the store");
 
-    // From NONE the action opens the window over the old list…
     private_store::handle_store_action(&mut world, 1, 1);
     assert_eq!((store_type(&world), sell_items(&world)), (2, 1));
-    // …and from SELL_MANAGE it clears the list and reopens.
     private_store::handle_store_action(&mut world, 1, 1);
     assert_eq!((store_type(&world), sell_items(&world)), (2, 0));
 }
@@ -179,8 +170,6 @@ fn a_slot_overflow_clears_the_wanted_list() {
     assert_eq!(store.title, "old");
 }
 
-/// `Player.isAlikeDead()`: neither the dead nor those who only play dead get
-/// the windows of a store.
 #[test]
 fn the_dead_and_those_playing_dead_open_no_store() {
     for feigning in [false, true] {

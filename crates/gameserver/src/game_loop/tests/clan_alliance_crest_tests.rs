@@ -1,15 +1,9 @@
-//! Alliances and crests: `AskJoinAlly`'s alliance name, the ally window's
-//! message run, ally-crest persistence and dissolution, crest replacement and
-//! length handling.
-
 use super::clans_tests::{install_clan, two_clans};
 use super::*;
 
 use crate::game_loop::clans;
 use commons::network::PacketReader;
 
-/// Put `clans` into one alliance led by the first, the online members' ally
-/// fields included.
 fn ally(world: &mut World, clans: &[i32]) {
     for &cid in clans {
         let c = world.clans.get_mut(&cid).unwrap();
@@ -24,10 +18,6 @@ fn ally(world: &mut World, clans: &[i32]) {
     }
 }
 
-/// `AskJoinAlly` names the inviter's alliance in its second field. Accepting
-/// stores the inherited ally crest on the joining clan's row
-/// (`changeAllyCrest(id, true)`), and the inviter hears the alliance line, not
-/// Java's placeholder friend-list message.
 #[test]
 fn an_alliance_invite_is_asked_and_accepted() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = two_clans();
@@ -63,7 +53,6 @@ fn an_alliance_invite_is_asked_and_accepted() {
     ));
 }
 
-/// Leaving clears the ally crest on the leaver's stored row too.
 #[test]
 fn leaving_an_alliance_clears_the_stored_ally_crest() {
     let (mut world, mut db_rx, _rxs) = two_clans();
@@ -88,8 +77,6 @@ fn leaving_an_alliance_clears_the_stored_ally_crest() {
     )));
 }
 
-/// `RequestAllyInfo`: "Clan Information" once, an `EMPTY_4` rule between
-/// clans, `EMPTY_5` to close; outside an alliance, SM 465.
 #[test]
 fn the_ally_window_lists_clans_between_rules() {
     let (mut world, _db, _l) = quest_test_world();
@@ -122,8 +109,6 @@ fn the_ally_window_lists_clans_between_rules() {
     assert_eq!(ids.last(), Some(&server_packets::sm_ids::EMPTY_5));
 }
 
-/// Dissolving drops the alliance crest from the table and from every former
-/// member, not only the leader clan.
 #[test]
 fn dissolving_an_alliance_drops_its_crest_everywhere() {
     let (mut world, mut db_rx, _rxs) = two_clans();
@@ -161,8 +146,6 @@ fn dissolving_an_alliance_drops_its_crest_everywhere() {
     )));
 }
 
-/// `changeClanCrest`/`changeLargeCrest`/`changeAllyCrest` drop the crest they
-/// replace.
 #[test]
 fn replacing_a_crest_drops_the_old_one() {
     let (mut world, _db, _l) = quest_test_world();
@@ -191,10 +174,6 @@ fn replacing_a_crest_drops_the_old_one() {
     assert!(!world.crests.contains_key(&first), "ally crest replaced");
 }
 
-/// A crest whose length is off changes nothing. A negative one throws in
-/// Java's `readImpl`: the packet is dropped (the port read it as an empty
-/// crest, i.e. a delete). An oversized pledge or ally crest is answered with
-/// its size message (Java's `runImpl` sees the length its `readImpl` skipped).
 #[test]
 fn a_crest_of_a_bad_length_changes_nothing() {
     use server_packets::sm_ids as sm;

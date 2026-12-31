@@ -1,6 +1,3 @@
-//! `Item.isAvailable()` — the "available" byte of the item rows, red for an
-//! item whose conditions fail — and the condition classes' `isPlayer()` gates.
-
 use super::*;
 use commons::network::PacketReader;
 use data::item_cond::{Cond, CondMessage, ItemCondition};
@@ -10,20 +7,15 @@ use data::item_data::template::ItemTemplate;
 const ITEM_LIST: u8 = 0x11;
 const INVENTORY_UPDATE: u8 = 0x21;
 const PLAYER: i32 = 9900;
-/// "Kamaelic Circlet": one `<cond>` block, `races="KAMAEL"`.
 const KAMAELIC_CIRCLET: i32 = 9396;
 const SWORD: i32 = 2551;
-/// A plain (mask 0) item row: mask through the two protocol-140 bytes.
 const ROW: usize = 43;
-/// The "available" byte's offset inside a row.
 const AVAILABLE_AT: usize = 40;
 
-/// A Human holding a sword and the Kamaelic Circlet, on the real item data.
 fn circlet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     carrying(PLAYER, &[(SWORD, 1), (KAMAELIC_CIRCLET, 1)])
 }
 
-/// `(object id, available)` of `n` mask-0 rows, each behind `prefix` bytes.
 fn rows(r: &mut PacketReader, n: usize, prefix: usize) -> Vec<(i32, u8)> {
     (0..n)
         .map(|_| {
@@ -36,7 +28,6 @@ fn rows(r: &mut PacketReader, n: usize, prefix: usize) -> Vec<(i32, u8)> {
         .collect()
 }
 
-/// The `ItemList` that carries the rows, the second of the two.
 #[track_caller]
 pub(super) fn item_list_phase_2(out: &[Vec<u8>]) -> &[u8] {
     let mut lists = out.iter().filter(|p| p[0] == ITEM_LIST);
@@ -59,7 +50,6 @@ fn inventory_update_rows(pkt: &[u8]) -> Vec<(i32, u8)> {
     rows(&mut r, n, 2)
 }
 
-/// An `InventoryUpdate` has come with one row: this item, unavailable.
 #[track_caller]
 fn assert_red_row_sent(rx: &mut UnboundedReceiver<bytes::Bytes>, item_oid: i32) {
     let out = drain(rx);
@@ -67,10 +57,6 @@ fn assert_red_row_sent(rx: &mut UnboundedReceiver<bytes::Bytes>, item_oid: i32) 
     assert_eq!(inventory_update_rows(iu), vec![(item_oid, 0)]);
 }
 
-/// `AbstractItemPacket` writes `Item.isAvailable()`: the circlet's race gate
-/// fails for a Human, so its row is red (0) and the sword's is not; for a
-/// Kamael the same row is available. `InventoryUpdate` rows are
-/// `ItemInfo(Item)` too, so they carry the flag.
 #[test]
 fn an_item_whose_conditions_fail_is_written_unavailable() {
     let (mut world, mut rx) = circlet_world();
@@ -92,8 +78,6 @@ fn an_item_whose_conditions_fail_is_written_unavailable() {
     assert!(shown.contains(&(circlet, 1)), "a Kamael may wear it");
 }
 
-/// The enter-world lists go out before the player is in the world store, so
-/// the red rows follow once spawned — and nothing follows when none is red.
 #[test]
 fn entering_the_world_resends_the_red_rows() {
     let (mut world, mut rx) = circlet_world();
@@ -122,7 +106,6 @@ fn gated(world: &mut World, item_id: i32, node: Cond) -> ItemTemplate {
     t
 }
 
-/// A summon of `PLAYER`'s, enough for `getActingPlayer()`/`isSummon()`.
 fn summon(world: &mut World) -> i32 {
     const SUMMON: i32 = 7_700_001;
     add_test_npc(world, SUMMON, 12077, "Servitor", 5, 100, 0, 0);
@@ -130,8 +113,6 @@ fn summon(world: &mut World) -> i32 {
     SUMMON
 }
 
-/// `Player.isFlyingMounted()` is a flying transform; a wyvern rider
-/// (`isFlying()`) passes `flyMounted="false"`.
 #[test]
 fn a_wyvern_rider_is_not_fly_mounted() {
     let (mut world, _rx) = circlet_world();
@@ -147,9 +128,6 @@ fn a_wyvern_rider_is_not_fly_mounted() {
     );
 }
 
-/// The residence and class conditions open with `effector.isPlayer()`, so a
-/// pet fails them whatever its owner holds; `flyMounted` passes any
-/// non-player.
 #[test]
 fn a_summon_does_not_borrow_its_owner_for_the_is_player_conditions() {
     let (mut world, _rx) = circlet_world();
@@ -178,15 +156,11 @@ fn a_summon_does_not_borrow_its_owner_for_the_is_player_conditions() {
     );
 }
 
-/// `checkCondition`'s Olympiad gate sits inside `if (creature.isPlayer())`:
-/// the owner's match does not bar a pet from a hero item.
 #[test]
 fn a_pet_is_not_held_to_its_owner_s_olympiad_match() {
     let (mut world, _rx) = circlet_world();
     let pet = summon(&mut world);
     world.olympiad.in_mode.insert(PLAYER);
-    // The hero id range, without the weapon's own `isHero` block: only the
-    // Olympiad gate is under test.
     let mut hero = world.data.item_data.get(6611).expect("hero weapon").clone();
     hero.pre_conditions.clear();
     assert!(!items::check_condition(&world, PLAYER, &hero, false));

@@ -1,10 +1,3 @@
-//! Mercenary posting (`handlers/itemhandlers/MercTicket` +
-//! `SiegeGuardManager`'s hired half).
-//!
-//! The 499 posting tickets across the nine castles were inert: `MercTicket` was
-//! not in `ItemHandler`'s name match, so a ticket used on your own castle
-//! grounds was consumed as a no-op and no defender ever appeared.
-
 use super::*;
 use crate::game_loop::character::inventory;
 
@@ -17,18 +10,14 @@ const CASTLE: i32 = 3;
 const LORD: i32 = 9601;
 const CID: u32 = 1;
 const CLAN: i32 = 77;
-/// Gludio's "Greater Mercenary Posting Ticket (Sword/Stationary)" pair.
 const TICKET: i32 = 6038;
 const GUARD_NPC: i32 = 35030;
 
-/// A castle owned by `CLAN`, its siege zone, one guard row, and a lord standing
-/// inside with a ticket and the `CS_MERCENARIES` privilege.
 fn merc_world(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (world, rx, _db) = merc_world_db(max_npc_amount);
     (world, rx)
 }
 
-/// [`merc_world`], keeping the DB command receiver.
 fn merc_world_db(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();
     world.data.item_data = dist::items_owned();
@@ -45,8 +34,6 @@ fn merc_world_db(max_npc_amount: i32) -> (World, UnboundedReceiver<bytes::Bytes>
             stationary: true,
         });
     world.castles = vec![castle_row(CASTLE, "Giran")];
-    // Ownership lives on the clan (`Clan.castle_id`), which is what the
-    // handler's `owns` check reads.
     let clan = Clan {
         castle_id: CASTLE,
         ..test_clan(CLAN, LORD)
@@ -71,9 +58,6 @@ fn place(world: &mut World) {
     handle_mercenary_confirm(world, LORD, true);
 }
 
-/// **The posting loop.** Using a ticket asks for confirmation; answering yes
-/// records the mercenary, drops the ticket that marks the spot, and spends one
-/// from the bag.
 #[test]
 fn a_confirmed_ticket_posts_a_mercenary() {
     let (mut world, mut rx) = merc_world(5);
@@ -105,8 +89,6 @@ fn a_confirmed_ticket_posts_a_mercenary() {
     assert_eq!(world.bag(LORD).count_of(TICKET), 4, "one ticket spent");
 }
 
-/// Declining leaves everything as it was — Java destroys the item only on the
-/// yes branch.
 #[test]
 fn a_declined_ticket_is_kept() {
     let (mut world, _rx) = merc_world(5);
@@ -128,14 +110,12 @@ fn a_declined_ticket_is_kept() {
     );
 }
 
-/// `isTooCloseToAnotherTicket` — 25 units. Two postings cannot share a spot.
 #[test]
 fn mercenaries_cannot_be_posted_on_top_of_each_other() {
     let (mut world, _rx) = merc_world(5);
     place(&mut world);
     assert_eq!(world.mercenaries[&CASTLE].len(), 1);
 
-    // Same position → refused.
     place(&mut world);
     assert_eq!(
         world.mercenaries[&CASTLE].len(),
@@ -143,14 +123,11 @@ fn mercenaries_cannot_be_posted_on_top_of_each_other() {
         "the second posting is too close"
     );
 
-    // 30 units away → accepted.
     world.position_mut(LORD).x = 30;
     place(&mut world);
     assert_eq!(world.mercenaries[&CASTLE].len(), 2, "far enough apart");
 }
 
-/// Round 10: `MercTicket`'s answer runs the too-close check before it looks
-/// at the answer, so a "no" given next to another ticket still hears it.
 #[test]
 fn a_no_next_to_another_ticket_still_hears_it_is_too_close() {
     let (mut world, mut rx) = merc_world(5);
@@ -170,8 +147,6 @@ fn a_no_next_to_another_ticket_still_hears_it_is_too_close() {
     assert_eq!(world.mercenaries[&CASTLE].len(), 1);
 }
 
-/// `isAtNpcLimit` — the `<guard>` row's `npcMaxAmount` caps how many of that
-/// ticket a castle may field.
 #[test]
 fn the_guard_row_caps_how_many_can_be_posted() {
     let (mut world, _rx) = merc_world(1);
@@ -187,8 +162,6 @@ fn the_guard_row_caps_how_many_can_be_posted() {
     );
 }
 
-/// Only the owning clan, and only with `CS_MERCENARIES`: a member without it is
-/// refused whatever else their rank allows, and one with it alone may post.
 #[test]
 fn posting_needs_the_owning_clan_and_the_privilege() {
     use data::model::clan::CS_MERCENARIES;
@@ -199,7 +172,6 @@ fn posting_needs_the_owning_clan_and_the_privilege() {
         ("a member with it", CLAN, CS_MERCENARIES, true),
     ] {
         let (mut world, mut rx) = merc_world(5);
-        // The leader has every privilege, so somebody else leads.
         world.clans.get_mut(&CLAN).unwrap().leader_id = LORD + 1;
         world.clans.insert(CLAN + 1, test_clan(CLAN + 1, LORD + 2));
         if let Some(p) = world.objects.get_component_mut::<Player>(&LORD) {
@@ -232,7 +204,6 @@ fn posting_needs_the_owning_clan_and_the_privilege() {
     }
 }
 
-/// `castle.getSiege().isInProgress()` — postings are a between-sieges activity.
 #[test]
 fn mercenaries_cannot_be_posted_once_the_siege_starts() {
     let (mut world, _rx) = merc_world(5);
@@ -250,9 +221,6 @@ fn mercenaries_cannot_be_posted_once_the_siege_starts() {
     );
 }
 
-/// **The payoff.** A posting is only a row and a ticket on the ground until the
-/// siege starts; then the mercenary stands up beside the stationed garrison
-/// (`SiegeGuardManager.spawnSiegeGuard`'s hired half).
 #[test]
 fn posted_mercenaries_spawn_when_the_siege_starts() {
     let (mut world, _rx) = merc_world(5);
@@ -262,8 +230,8 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
     t.level = 60;
     t.base_hp_max = 3000.0;
     world.data.npc_data.insert_for_test(t);
-    // `start_siege` is a no-op without a registered siege for the castle,
-    // and calls the siege off without an attacker.
+    // `start_siege` does nothing without a registered siege for the castle, and
+    // calls the siege off without an attacker.
     world.sieges.insert(CASTLE, siege_with_attacker(CASTLE));
     place(&mut world);
     let spot = *world.position(LORD);
@@ -276,8 +244,8 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
         before + 1,
         "the hired mercenary is on the field"
     );
-    // `loadSiegeGuard`'s `spawn.setXYZ(row)` — the `z + 20` lift belongs to the
-    // 3-second preview at posting time, not to the siege spawn.
+    // The siege spawn uses the row's z: the `z + 20` lift belongs only to the
+    // preview at posting time.
     let mut placed = None;
     world
         .objects
@@ -295,10 +263,6 @@ fn posted_mercenaries_spawn_when_the_siege_starts() {
     assert_eq!(placed.z, spot.z, "at the posted height");
 }
 
-/// A change of ownership in a siege wipes the former lord's postings — the
-/// tickets on the ground and the map entry (`deleteTickets` +
-/// `removeSiegeGuards`; the database rows are in
-/// `a_capture_clears_the_old_owners_castle`).
 #[test]
 fn a_change_of_ownership_clears_the_postings() {
     let (mut world, _rx) = merc_world(5);
@@ -311,8 +275,6 @@ fn a_change_of_ownership_clears_the_postings() {
         "the ticket is on the ground"
     );
 
-    // The bell would already have cleared the tickets, so the siege is put
-    // under way by hand.
     let mut siege = siege_with_attacker(CASTLE);
     siege.add_clan(CLAN, model::siege::SiegeClanType::Owner);
     siege.in_progress = true;
@@ -339,10 +301,6 @@ fn a_change_of_ownership_clears_the_postings() {
     );
 }
 
-/// Audits 4.1, 4.3, 4.4: a player-held castle is defended by its posted
-/// mercenaries only — not the NPC garrison (`isHired = ownerId > 0`) — the
-/// stationary ones stand still, the tickets leave the ground at the bell, and
-/// the hired rows are spent when the siege ends.
 #[test]
 fn an_owned_castle_fights_with_its_mercenaries_alone() {
     const GARRISON_NPC: i32 = 35085;
@@ -388,7 +346,6 @@ fn an_owned_castle_fights_with_its_mercenaries_alone() {
             .has_component::<model::components::commerce::GroundItem>(&ticket),
         "the ticket left the ground"
     );
-    // A mercenary does not respawn.
     assert!(!world.sieges[&CASTLE].guards[0].do_respawn);
 
     drain_db(&mut db_rx);

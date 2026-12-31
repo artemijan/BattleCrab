@@ -1,16 +1,5 @@
-//! Fence collision — the port of `FenceData.checkIfFenceBetween`, which Java
-//! runs next to the door check in every geodata query. Fences come and go
-//! while the server runs, so the list sits behind a lock the path worker
-//! reads too.
-//!
-//! Java bug fixed here (**F267**): `crossLinePart`
-//! takes a side of the fence for an endless line, and the crossing for good if
-//! either coordinate lies within the fence. A line past a corner is thus
-//! barred, though it never touches the fence. Here it must cross a side.
-
 use std::sync::RwLock;
 
-/// `FenceData.MAX_Z_DIFF`.
 const MAX_Z_DIFF: i32 = 100;
 
 #[derive(Debug, Clone, Copy)]
@@ -22,7 +11,6 @@ pub struct FenceShape {
     pub z: i32,
 }
 
-/// The fences that bar the way right now.
 #[derive(Default)]
 pub struct FenceGrid {
     closed: RwLock<Vec<FenceShape>>,
@@ -42,11 +30,8 @@ impl FenceGrid {
         }
     }
 
-    /// Does the way from `from` to `to` cross a closed fence of `instance`?
-    /// Like Java, only the fences known to the start point's region count: a
-    /// fence registers into its own region (its centre's) and the 8 around it
-    /// (`WorldRegion.addVisibleObject`), so a way that starts further off
-    /// passes through.
+    /// Only fences in the start point's region or the 8 around it count, so a
+    /// way that starts further off passes through.
     pub fn check_between(&self, instance: i32, from: (i32, i32, i32), to: (i32, i32, i32)) -> bool {
         let region = |x: i32, y: i32| {
             (
@@ -57,7 +42,6 @@ impl FenceGrid {
         let start = region(from.0, from.1);
         self.closed.read().is_ok_and(|all| {
             all.iter().any(|f| {
-                // `min`/`max` are the centre less/plus the same half extent.
                 let home = region(
                     i32::midpoint(f.min.0, f.max.0),
                     i32::midpoint(f.min.1, f.max.1),
@@ -77,8 +61,7 @@ impl FenceShape {
             return false;
         }
         let (dx, dy) = (f64::from(tx - x), f64::from(ty - y));
-        // A side at `side` on one axis, from `lo` to `hi` on the other. Whoever
-        // stands on the fence itself may leave it either way.
+        // Whoever stands on the fence itself may leave it either way.
         let crosses = |at: i32, d: f64, side: i32, other: i32, od: f64, lo: i32, hi: i32| {
             if d == 0.0 {
                 return false;
@@ -125,7 +108,6 @@ mod tests {
         assert!(!g.check_between(0, (-50, 50, 0), (50, 50, 0)), "gone");
     }
 
-    /// F267: past the corner, where Java saw the side's extension crossed.
     #[test]
     fn the_way_past_a_corner_is_free() {
         assert!(!grid().check_between(0, (-100, 50, 0), (50, -110, 0)));

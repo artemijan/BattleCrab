@@ -1,7 +1,3 @@
-//! The Flight Devices of `vehicles/AirShipGludioGracia` (32607 Keucereus,
-//! 32609 Gludio): their page, and its "Board the airship" button. The ship
-//! itself is `game_loop::space::airships`.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::airships;
 
@@ -31,7 +27,6 @@ impl QuestScript for AirShipGludioGracia {
         None
     }
 
-    /// `onEvent`: whatever the event, board.
     fn on_event(&self, ctx: &mut QuestCtx, _event: &str) -> Option<String> {
         airships::board_from_device(ctx.world, ctx.player);
         None

@@ -1,13 +1,3 @@
-//! The Hatchling Nest (instance template 269) and the Hatchling Cage (270) —
-//! port of `dist/game/data/scripts/instances/BalthusKnights/HatchlingNest.java`,
-//! `HatchlingCage.java` and the cage's half of
-//! `ai/others/BalthusKnights/Monsters/GemDragon/`: where a Balthus Knight
-//! begins (10552), and five hatchlings and four gem dragons in the knights'
-//! yoke, which only a skill breaks (10553).
-//!
-//! F253: the yoke never held, its spell having no effects.
-//! Round 20: the yoke and the halving hold only on 10553's third step.
-
 use crate::game_loop::quests::{DamageReturn, QuestCtx, QuestScript};
 use crate::game_loop::skills::expertise;
 use data::model::components::skills::SkillBook;
@@ -18,13 +8,12 @@ const NEST_QUEST: &str = "Q10552_ChallengeBalthusKnight";
 const CAGE_QUEST: &str = "Q10553_WhatMattersMoreThanAbility";
 const HATCHLING: i32 = 24089;
 const GEM_DRAGON: i32 = 24097;
-/// Expertise S.
 const EXPERTISE: (i32, i32) = (239, 5);
 const YOKE: (i32, i32) = (32167, 1);
 const YOKE_RELEASE: (i32, i32) = (32168, 1);
 
-/// The yoke's spell has no effects in the datapack, so the script keeps it,
-/// and shows the dragon as stone.
+/// The yoke's spell has no effects in the datapack, so the script tracks the
+/// yoke and shows the dragon as stone.
 const YOKED: &str = "yoked";
 const FLESH_STONE: i16 = 12;
 
@@ -98,7 +87,6 @@ impl QuestScript for HatchlingNest {
         attack_a_hatchling(ctx, instance_id);
     }
 
-    /// The last of the three dead, a fourth comes running.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let world = ctx.npc_instance();
         if ctx.instance_template(world) != NEST
@@ -166,8 +154,7 @@ impl QuestScript for HatchlingCage {
         attack_a_hatchling(ctx, instance_id);
     }
 
-    /// What has fallen says what comes next; the quest counts for itself, and
-    /// may have done so already.
+    /// The quest counts this kill itself and may or may not have done so yet.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let world = ctx.npc_instance();
         let id = ctx.npc_id;
@@ -179,7 +166,7 @@ impl QuestScript for HatchlingCage {
             ctx.send_screen_message_npc_string(OPEN_THE_SKILL_WINDOW, TOP_CENTER, 8000);
             ctx.add_timer(&format!("GEM_DRAGONS {world}"), 5000, 0, 0);
         } else {
-            // The quest has to count the last one yet.
+            // Delayed: the quest has yet to count the last kill.
             ctx.add_timer(&format!("LEAVE {world}"), 1000, 0, 0);
         }
     }
@@ -196,8 +183,6 @@ impl QuestScript for HatchlingCage {
             return None;
         }
         let yoked = ctx.npc_var_int(YOKED) == 1;
-        // `GemDragon.onAttack`'s word comes on any blow at a yoked dragon; the
-        // yoke and the halving only while the quest is on its third step.
         if ctx.with_other_quest(CAGE_QUEST, |q| q.is_cond(3)) != Some(true) {
             if yoked && !skill {
                 ctx.send_screen_message_npc_string(USE_A_SKILL, TOP_CENTER, 5000);

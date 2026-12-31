@@ -1,8 +1,3 @@
-//! GS↔LS link packets from the **game server side**: builders for
-//! `loginserverpackets/game/*` (GS→LS) and parsers for
-//! `loginserverpackets/login/*` (LS→GS). Payload crypto is
-//! `commons::crypt::gs_link`.
-
 use commons::crypt::RsaPublicModulus;
 use commons::network::{
     Field::{self, I32, I64, Str, U8},
@@ -12,10 +7,8 @@ use commons::number::ToNumber;
 
 use super::SessionKey;
 
-// ---- GS → LS (builders) ----
-
-/// `BlowFishKey` (0x00): the session Blowfish key, RSA-`nopadding`-encrypted
-/// with the LS modulus from `InitLS`.
+/// The session Blowfish key is RSA-encrypted without padding, with the modulus
+/// from `InitLS`.
 #[must_use]
 pub fn blowfish_key(blowfish_key: &[u8], modulus: &RsaPublicModulus) -> Vec<u8> {
     let encrypted = modulus.encrypt_raw(blowfish_key);
@@ -25,7 +18,6 @@ pub fn blowfish_key(blowfish_key: &[u8], modulus: &RsaPublicModulus) -> Vec<u8> 
     w.into_bytes()
 }
 
-/// `AuthRequest` (0x01).
 #[allow(clippy::too_many_arguments)]
 #[must_use]
 pub fn auth_request(
@@ -53,8 +45,6 @@ pub fn auth_request(
     w.into_bytes()
 }
 
-/// `PlayerTracert` (0x07): the client's address and the four hops before it,
-/// as `EnterWorld` read them, for the login server's account row.
 #[must_use]
 pub fn player_tracert(account: &str, pc_ip: &str, hops: &[String; 4]) -> Vec<u8> {
     let mut w = 0x07_u8.writer();
@@ -66,7 +56,6 @@ pub fn player_tracert(account: &str, pc_ip: &str, hops: &[String; 4]) -> Vec<u8>
     w.into_bytes()
 }
 
-/// A list with a byte for its count, behind the `head` fields.
 fn counted<'a>(
     opcode: u8,
     head: [Field<'a>; 2],
@@ -74,33 +63,27 @@ fn counted<'a>(
 ) -> Vec<u8> {
     let mut fields = head.to_vec();
     fields.push(U8(rows.len().to_u8()));
-    // No more than the byte can count.
     fields.extend(rows.take(255));
     opcode.packet(&fields)
 }
 
-/// `SendMail` (0x09): the account, the mail template id and its arguments
-/// (a byte count, then each string).
 #[must_use]
 pub fn send_mail(account: &str, mail_id: &str, args: &[String]) -> Vec<u8> {
     let args = args.iter().map(|a| Str(a));
     counted(0x09, [Str(account), Str(mail_id)], args)
 }
 
-/// `TempBan` (0x0A): account, IP, the ban's end in epoch milliseconds, and
-/// no reason (`writeByte(0x00)`).
+/// The ban's end in epoch milliseconds; the reason is left empty.
 #[must_use]
 pub fn temp_ban(account: &str, ip: &str, until_millis: i64) -> Vec<u8> {
     0x0A_u8.packet(&[Str(account), Str(ip), I64(until_millis), U8(0x00)])
 }
 
-/// `ChangePassword` (0x0B): account, character, old and new password.
 #[must_use]
 pub fn change_password(account: &str, character: &str, old: &str, new: &str) -> Vec<u8> {
     0x0B_u8.packet(&[Str(account), Str(character), Str(old), Str(new)])
 }
 
-/// `PlayerInGame` (0x02).
 #[must_use]
 pub fn player_in_game(accounts: &[String]) -> Vec<u8> {
     let mut w = 0x02_u8.writer();
@@ -111,21 +94,18 @@ pub fn player_in_game(accounts: &[String]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `PlayerLogout` (0x03).
 #[must_use]
 pub fn player_logout(account: &str) -> Vec<u8> {
     0x03_u8.packet(&[Str(account)])
 }
 
-/// `ChangeAccessLevel` (0x04, G31): set an account's access level on the login
-/// server — a negative level bans it (`LoginController.setAccountAccessLevel`),
-/// so the login server refuses that account's next login.
+/// A negative level bans the account.
 #[must_use]
 pub fn change_access_level(account: &str, level: i32) -> Vec<u8> {
     0x04_u8.packet(&[I32(level), Str(account)])
 }
 
-/// `PlayerAuthRequest` (0x05). Note the field order: playOk first, then loginOk.
+/// Field order: playOk first, then loginOk.
 #[must_use]
 pub fn player_auth_request(account: &str, key: &SessionKey) -> Vec<u8> {
     0x05_u8.packet(&[
@@ -137,22 +117,17 @@ pub fn player_auth_request(account: &str, key: &SessionKey) -> Vec<u8> {
     ])
 }
 
-/// `ServerStatus` (0x06): a list of (attribute id, value) pairs.
 #[must_use]
 pub fn server_status(attributes: &[(i32, i32)]) -> Vec<u8> {
     0x06_u8.rows(attributes, |&(id, value)| [I32(id), I32(value)])
 }
 
-/// `ReplyCharacters` (0x08): character count on this server + deletion times.
 #[must_use]
 pub fn reply_characters(account: &str, chars: u8, del_times: &[i64]) -> Vec<u8> {
     let times = del_times.iter().map(|&t| I64(t));
     counted(0x08, [Str(account), U8(chars)], times)
 }
 
-// ---- LS → GS (parsers) ----
-
-/// `InitLS` (0x00): protocol revision + RSA modulus bytes.
 pub struct InitLs {
     pub revision: i32,
     pub rsa_key: Vec<u8>,
@@ -169,7 +144,6 @@ impl InitLs {
     }
 }
 
-/// `AuthResponse` (0x02): assigned server id + name.
 pub struct AuthResponse {
     pub server_id: i32,
     pub server_name: String,
@@ -188,16 +162,13 @@ impl AuthResponse {
     }
 }
 
-/// `PlayerAuthResponse` (0x03).
 pub struct PlayerAuthResponse {
     pub account: String,
-    /// The key of the [`player_auth_request`] this answers. Not Java: `None`
-    /// from a login server that does not send it.
+    /// `None` from a login server that does not send it.
     pub key: Option<SessionKey>,
     pub authed: bool,
 }
 
-/// The four numbers of a [`SessionKey`].
 const SESSION_KEY_LEN: usize = 16;
 
 impl PlayerAuthResponse {
@@ -206,8 +177,8 @@ impl PlayerAuthResponse {
         let mut r = PacketReader::new(after_opcode);
         let account = r.read_string()?;
         let authed = r.read_u8()? != 0;
-        // Without a key there are still the link's checksum and padding here,
-        // at most 11 bytes.
+        // Without a key only the checksum and padding remain here, at most 11
+        // bytes.
         let key = if r.remaining() >= SESSION_KEY_LEN {
             let (play1, play2) = (r.read_i32()?, r.read_i32()?);
             let (login1, login2) = (r.read_i32()?, r.read_i32()?);
@@ -223,26 +194,22 @@ impl PlayerAuthResponse {
     }
 }
 
-/// A single account-name field (`KickPlayer` 0x04, `RequestCharacters` 0x05).
 #[must_use]
 pub fn read_account(after_opcode: &[u8]) -> Option<String> {
     PacketReader::new(after_opcode).read_string()
 }
 
-/// `ChangePasswordResponse` (0x06): the character's name and the line for it.
 #[must_use]
 pub fn read_change_password_response(after_opcode: &[u8]) -> Option<(String, String)> {
     let mut r = PacketReader::new(after_opcode);
     Some((r.read_string()?, r.read_string()?))
 }
 
-/// `LoginServerFail` (0x01): reason code.
 #[must_use]
 pub fn read_login_server_fail(after_opcode: &[u8]) -> Option<u8> {
     PacketReader::new(after_opcode).read_u8()
 }
 
-/// `LoginServerFail` reason strings (index by reason code).
 pub const FAIL_REASONS: [&str; 8] = [
     "None",
     "Reason: ip banned",

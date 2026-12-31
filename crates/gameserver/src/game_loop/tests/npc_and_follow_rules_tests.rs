@@ -1,14 +1,9 @@
-//! Following a player, who the monster AI and its targets take in (`Doorman`,
-//! `FriendlyMob`), a raid's loot claim and a clone's flag.
-
 use super::*;
 use data::model::PlayerIntent;
 use data::model::command_channel::CommandChannel;
 use data::model::components::commerce::RaidLootRights;
 use data::model::party::LootRule;
 
-/// `PlayerClick`: the second click on a player who can't be attacked is
-/// `setIntention(FOLLOW, target)`.
 #[test]
 fn a_second_click_on_a_peaceful_player_follows_him() {
     let (mut world, _db, _l) = combat_test_world();
@@ -32,7 +27,6 @@ fn a_second_click_on_a_peaceful_player_follows_him() {
     );
 }
 
-/// A follower whose target walks off past 3000 gives up (`IDLE`).
 #[test]
 fn a_follower_gives_up_past_three_thousand() {
     let (mut world, _db, _l) = combat_test_world();
@@ -54,7 +48,6 @@ fn a_follower_gives_up_past_three_thousand() {
     assert!(world.objects.get_component::<Intent>(&8903).is_none());
 }
 
-/// `Doorman.isAutoAttackable`: open to a monster, as the merchants are.
 #[test]
 fn a_doorman_is_fair_game_for_a_monster() {
     const DOORMAN: i32 = 99_201;
@@ -68,8 +61,6 @@ fn a_doorman_is_fair_game_for_a_monster() {
     ));
 }
 
-/// `FriendlyMob extends Attackable`: it runs `AttackableAI`, so a struck
-/// pixie hits back at an attacker within its reach. A `Folk` does not.
 #[test]
 fn a_friendly_mob_runs_the_attackable_ai() {
     let hits_back = |npc_id: i32, type_name: &str| {
@@ -87,9 +78,8 @@ fn a_friendly_mob_runs_the_attackable_ai() {
     assert!(!hits_back(99_205, "Folk"), "a folk NPC has no such AI");
 }
 
-/// `CommandChannelTimer` looks at the claim 10 s after it was made and every
-/// 10 s after that: a claim lasts until the first look that finds more than
-/// the interval since the last hit, not to the interval exactly.
+/// The claim is checked every 10 s from when it was made, so it lasts until the
+/// first check past the interval, not exactly the interval.
 #[test]
 fn the_loot_claim_lapses_on_the_ten_second_poll() {
     let (mut world, ..) = test_world();
@@ -128,8 +118,6 @@ fn the_loot_claim_lapses_on_the_ten_second_poll() {
     );
 }
 
-/// `Doppelganger.getPvpFlag()` is the summoner's, read live: a clone carries
-/// the flag its summoner takes after the spawn.
 #[test]
 fn a_clone_carries_its_summoners_new_flag() {
     use data::model::components::summons::{Doppelganger, SummonedNpcs};

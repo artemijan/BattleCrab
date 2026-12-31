@@ -16,7 +16,6 @@ use db::DbCommand;
 use network::server_packets;
 use network::server_packets::sm_ids;
 
-/// `CrestTable.createCrest`: allocate the next id, store the bitmap, persist.
 fn create_crest(world: &mut World, data: &[u8], kind: i32) -> i32 {
     let id = world.next_crest_id;
     world.next_crest_id += 1;
@@ -36,11 +35,8 @@ fn create_crest(world: &mut World, data: &[u8], kind: i32) -> i32 {
     id
 }
 
-/// `CrestTable.load`, run once the clans are in: keep the crests a clan uses,
-/// delete the rest (all but the newest id, which is never reused), drop rows
-/// of an unknown type, then clear any clan crest id whose bitmap is gone
-/// (`changeClanCrest(0)` / `changeLargeCrest(0)` / `changeAllyCrest(0, true)`;
-/// no member is online at boot, so only the rows are written).
+/// Crests no clan uses are deleted, except the newest id, which is never
+/// reused.
 pub(crate) fn load_crests(world: &mut World, crests: Vec<clan::Crest>) {
     let in_use: rustc_hash::FxHashSet<i32> = world
         .clans
@@ -49,7 +45,6 @@ pub(crate) fn load_crests(world: &mut World, crests: Vec<clan::Crest>) {
         .filter(|&id| id != 0)
         .collect();
     world.crests.clear();
-    // `_nextId` is one past the highest stored id, kept or not.
     world.next_crest_id = crests.iter().map(|c| c.id + 1).max().unwrap_or(1).max(1);
     for crest in crests {
         if !in_use.contains(&crest.id) && crest.id != world.next_crest_id - 1 {
@@ -103,9 +98,8 @@ pub(crate) fn load_crests(world: &mut World, crests: Vec<clan::Crest>) {
     }
 }
 
-/// `CrestTable.removeCrest`: drop the bitmap, but never delete (or let a
-/// caller reuse) the most recently allocated id — Java's guard against a
-/// stale client cache showing the wrong image for a brand-new crest.
+/// Never delete or reuse the most recently allocated id, or a stale client
+/// cache shows the wrong image for a new crest.
 pub(super) fn remove_crest(world: &mut World, crest_id: i32) {
     world.crests.remove(&crest_id);
     if crest_id == world.next_crest_id - 1 {
@@ -114,9 +108,6 @@ pub(super) fn remove_crest(world: &mut World, crest_id: i32) {
     let _ = world.db.send(DbCommand::DeleteCrest { id: crest_id });
 }
 
-/// Sync every online member's denormalized `Player.clan_crest_id` /
-/// `clan_crest_large_id` with the clan and re-broadcast their
-/// UserInfo/CharInfo — `Clan.changeClanCrest`'s `for (member : getOnlineMembers()) broadcastUserInfo()`.
 fn refresh_clan_crest_on_members(world: &mut World, clan_id: i32) {
     sync_members(world, clan_id, |player, clan| {
         player.clan_crest_id = clan.crest_id;
@@ -124,9 +115,8 @@ fn refresh_clan_crest_on_members(world: &mut World, clan_id: i32) {
     });
 }
 
-/// The crest bitmap after its length. A negative length is `None`: Java's
-/// `readBytes(new byte[length])` throws in `readImpl`, so the packet is
-/// dropped (the port used to read it as an empty crest, i.e. a delete).
+/// A negative length is `None` and the packet is dropped; it must not read as
+/// an empty crest, which means delete.
 fn read_crest_data(r: &mut PacketReader, length: i32) -> Option<Vec<u8>> {
     match length {
         ..0 => None,
@@ -135,8 +125,6 @@ fn read_crest_data(r: &mut PacketReader, length: i32) -> Option<Vec<u8>> {
     }
 }
 
-/// The bitmap sent and the player's clan; `None` when the bitmap is not whole
-/// or the player has no clan.
 fn crest_and_clan(
     world: &World,
     player: i32,
@@ -148,10 +136,6 @@ fn crest_and_clan(
     Some((data, clan_id))
 }
 
-/// The gate `RequestSetPledgeCrest` and `RequestExSetPledgeCrestLarge` open
-/// with, in Java's order: a clan scheduled for dissolution may not touch its
-/// crest at all, and the actor needs `CL_REGISTER_CREST`. `false` means the
-/// request is refused and its system message has already gone out.
 fn may_edit_crest(world: &mut World, player: i32, clan_id: i32) -> bool {
     let Some(clan) = world.clans.get(&clan_id) else {
         return false;
@@ -168,14 +152,11 @@ fn may_edit_crest(world: &mut World, player: i32, clan_id: i32) -> bool {
     !refuse_if_unauthorized(world, player, clan::CL_REGISTER_CREST)
 }
 
-/// `RequestSetPledgeCrest` (0x09): the small (≤256-byte) clan crest.
 pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, length, mut r)) = player_fields_and_rest::<i32>(world, client_id, body)
     else {
         return;
     };
-    // Java's `readImpl` skips the bytes of an oversized crest, then `runImpl`
-    // refuses it before looking at the clan.
     if length > 256 {
         send_sm_with(
             world,
@@ -221,7 +202,6 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
     }
     let old = clan.crest_id;
     let crest_id = create_crest(world, &data, clan::CREST_TYPE_PLEDGE);
-    // `changeClanCrest` drops the crest it replaces.
     if old != 0 {
         remove_crest(world, old);
     }
@@ -240,14 +220,10 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
     );
 }
 
-/// `RequestPledgeCrest` (0x67): answer with the small crest's bitmap.
 pub(crate) fn handle_request_pledge_crest(world: &World, client_id: u32, body: &[u8]) {
     answer_crest_query(world, client_id, body, server_packets::pledge_crest);
 }
 
-/// The crest queries' shared body: read the crest id, answer with its bitmap
-/// (or none) through `build` — to an in-game player only, as Java's
-/// `getPlayer()` guard.
 fn answer_crest_query(
     world: &World,
     client_id: u32,
@@ -261,8 +237,6 @@ fn answer_crest_query(
     send_to_client(world, client_id, build(world.server_id(), crest_id, data));
 }
 
-/// `RequestExSetPledgeCrestLarge` (ex 0x11): the large (≤2176-byte) crest,
-/// shown on clan-hall/castle items.
 pub(crate) fn handle_request_ex_set_pledge_crest_large(
     world: &mut World,
     client_id: u32,
@@ -305,10 +279,6 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
                 clan_id,
                 crest_large_id: 0,
             });
-            // Java broadcasts UserInfo to every online member here too, even
-            // though the large crest id isn't part of that packet (only
-            // fetched on demand via `RequestExPledgeCrestLarge`) — kept
-            // faithful; it's a no-op refresh for everyone but the actor.
             for oid in online_members(world, clan_id) {
                 crate::game_loop::character::player_info::broadcast_user_info(world, oid);
             }
@@ -326,7 +296,6 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
         return;
     }
     let crest_id = create_crest(world, &data, clan::CREST_TYPE_PLEDGE_LARGE);
-    // `changeLargeCrest` drops the crest it replaces.
     if old != 0 {
         remove_crest(world, old);
     }
@@ -348,9 +317,6 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
     );
 }
 
-/// `RequestExPledgeCrestLarge` (ex 0x10): answer with the large crest's
-/// bitmap, chunked into ≤14336-byte `ExPledgeEmblem` packets (always a single
-/// chunk on this dist's 2176-byte cap, but the loop stays general).
 pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32, ex_body: &[u8]) {
     const CHUNK: usize = 14_336;
 
@@ -380,16 +346,11 @@ pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32
     }
 }
 
-/// `RequestSetAllyCrest` (0x91): the alliance crest (≤192 bytes) — only the
-/// alliance leader (the leader-clan's own clan leader) may set it.
 pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, length, mut r)) = player_fields_and_rest::<i32>(world, client_id, body)
     else {
         return;
     };
-    // Java's `readImpl` skips the bytes of an oversized crest and `runImpl`
-    // answers it below; a negative length throws in `readImpl` (dropped), so
-    // Java's "File transfer error." line for it is never reached.
     let data = if length > 192 {
         Vec::new()
     } else {
@@ -433,7 +394,6 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
     }
     let old = world.clans.get(&clan_id).map_or(0, |c| c.ally_crest_id);
     let crest_id = create_crest(world, &data, clan::CREST_TYPE_ALLY);
-    // `changeAllyCrest(id, false)` drops the crest it replaces.
     if old != 0 {
         remove_crest(world, old);
     }
@@ -446,8 +406,6 @@ pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, b
     );
 }
 
-/// `Clan.changeAllyCrest(id, onlyThisClan=false)`: push the crest id to every
-/// clan in the alliance and refresh their online members.
 fn set_alliance_crest(world: &mut World, ally_id: i32, crest_id: i32) {
     let clan_ids = ally_clan_ids(world, ally_id);
     for cid in &clan_ids {
@@ -469,9 +427,6 @@ fn set_alliance_crest(world: &mut World, ally_id: i32, crest_id: i32) {
     }
 }
 
-/// `RequestAllyCrest` (0x92): answer with the alliance crest's bitmap.
 pub(crate) fn handle_request_ally_crest(world: &World, client_id: u32, body: &[u8]) {
     answer_crest_query(world, client_id, body, server_packets::ally_crest);
 }
-
-// --- G18 slice 8: recruitment registry (ClanEntryManager) ------------------

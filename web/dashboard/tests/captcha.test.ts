@@ -1,14 +1,3 @@
-/**
- * The captcha's contracts with the API, driven through a real browser:
- *
- * - Register and forgot-password always carry a Turnstile token.
- * - Login starts widget-free; a `captcha_required` answer makes the widget
- *   appear, and the retry then carries the token.
- * - A token is single-use, so a failed submit asks for a new one.
- *
- * The widget itself is stubbed (`testutils/turnstile.ts`) — these tests are
- * about the forms' behavior around it, not about Cloudflare.
- */
 import { describe, expect } from "bun:test";
 import type { Page } from "playwright";
 
@@ -20,14 +9,12 @@ import { captchaToken, solveCaptcha } from "./testutils/turnstile";
 
 const PASSWORD = "correct-horse";
 
-/** The form's button waits for a token; solves the captcha and presses it. */
 async function submitWithCaptcha(page: Page, name: string) {
   // Scoped to the form: the page header has a "Create account" button too.
   const button = page.locator("form").getByRole("button", { name, exact: true });
   await button.waitFor();
   expect(await button.isDisabled(), `${name}, before the captcha is solved`).toBe(true);
   await solveCaptcha(page);
-  // Clicking waits until the button is enabled.
   await button.click();
 }
 
@@ -67,7 +54,6 @@ describe("captcha", () => {
     await submitWithCaptcha(page, "Send reset link");
     await see(page, "The check didn't pass.");
     await submitWithCaptcha(page, "Send reset link");
-    // Says the same whether or not the address has an account.
     await see(page, "If an account uses that address, a reset link is on its way.");
 
     expect(calls(FORGOT).map((call) => call.body)).toEqual([

@@ -1,6 +1,3 @@
-//! Who holds a fortress, what it earns them and what they rent
-//! (`Fort.setOwner`, `FortUpdater`, `FortFunction`).
-
 use super::{FortTimer, announce, npcs, save, schedule};
 use crate::game_loop::clans;
 use crate::game_loop::fort::is_under_siege;
@@ -14,7 +11,7 @@ use network::server_packets::{self, SmParam, sm_ids};
 
 const HOUR_MS: i64 = 3_600_000;
 
-/// `Clan.getFortId()`: the fortress the clan holds, 0 for none.
+/// 0 for none.
 pub(crate) fn fort_of(world: &World, clan_id: i32) -> i32 {
     if clan_id == 0 {
         return 0;
@@ -26,7 +23,6 @@ pub(crate) fn fort_of(world: &World, clan_id: i32) -> i32 {
         .map_or(0, |f| f.id)
 }
 
-/// `Fort.setFortState`.
 fn set_state(world: &mut World, fort_id: i32, state: i32, castle_id: i32) {
     if let Some(fort) = world.forts.get_mut(&fort_id) {
         fort.state = state;
@@ -35,8 +31,6 @@ fn set_state(world: &mut World, fort_id: i32, state: i32, castle_id: i32) {
     }
 }
 
-/// `CastleAmbassador`'s `signed` and `rejected`: the owner's answer, after
-/// which the envoys leave.
 pub(crate) fn decide_contract(world: &mut World, fort_id: i32, state: i32, castle_id: i32) {
     if npcs::undecided(world, fort_id) {
         set_state(world, fort_id, state, castle_id);
@@ -44,8 +38,8 @@ pub(crate) fn decide_contract(world: &mut World, fort_id: i32, state: i32, castl
     }
 }
 
-/// `Fort.setOwner(clan, updateClansReputation)`. `false` when the clan has a
-/// castle: the rebels take the fortress back and the siege goes on.
+/// `false` when the clan has a castle: the rebels take the fortress back and
+/// the siege goes on.
 pub(crate) fn set_owner(world: &mut World, fort_id: i32, clan_id: i32, reputation: bool) -> bool {
     let Some(old) = world.forts.get(&fort_id).map(|f| f.owner_id) else {
         return false;
@@ -110,8 +104,6 @@ pub(crate) fn set_owner(world: &mut World, fort_id: i32, clan_id: i32, reputatio
     true
 }
 
-/// `Fort.removeOwner` and, as every caller but a new owner does or means,
-/// `setFortState(0, 0)`.
 pub(crate) fn remove_owner(world: &mut World, fort_id: i32) {
     let Some(clan_id) = world.forts.get(&fort_id).map(|f| f.owner_id) else {
         return;
@@ -163,10 +155,8 @@ fn start_updater(world: &mut World, fort_id: i32, first_ms: i64, own_time_ms: i6
     }
 }
 
-/// `Fort.load`'s updaters, in step with when the fortress was taken. One kept
-/// too long goes back to the rebels after a minute, with no periodic update
-/// before that (Java schedules the `MAX_OWN_TIME` check alone; the port also
-/// ran the update, which could add a Blood Oath in that minute).
+/// A fortress held too long goes back to the rebels after a minute, with no
+/// periodic update before that, which could add a Blood Oath.
 pub(super) fn resume_updater(world: &mut World, fort_id: i32) {
     let Some(since) = world.forts.get(&fort_id).map(|f| f.last_owned_time) else {
         return;
@@ -192,7 +182,6 @@ pub(super) fn resume_updater(world: &mut World, fort_id: i32) {
     start_updater(world, fort_id, frequency - owned % frequency, HOUR_MS);
 }
 
-/// `FortUpdaterType.PERIODIC_UPDATE`.
 pub(super) fn periodic_update(world: &mut World, fort_id: i32, seq: u64) {
     let frequency = update_ms(world);
     let next = world.tick + data::model::ticks::ms_to_ticks(frequency);
@@ -220,7 +209,6 @@ pub(super) fn periodic_update(world: &mut World, fort_id: i32, seq: u64) {
     schedule(world, fort_id, frequency, FortTimer::Update { seq });
 }
 
-/// `Clan.increaseBloodOathCount` / `resetBloodOathCount`.
 pub(super) fn set_blood_oaths(world: &mut World, clan_id: i32, f: impl Fn(i32) -> i32) {
     let Some(clan) = world.clans.get_mut(&clan_id) else {
         return;
@@ -232,7 +220,6 @@ pub(super) fn set_blood_oaths(world: &mut World, clan_id: i32, f: impl Fn(i32) -
         .send(DbCommand::UpdateClanBloodOath { clan_id, count });
 }
 
-/// `FortUpdaterType.MAX_OWN_TIME`.
 pub(super) fn check_max_own_time(world: &mut World, fort_id: i32, seq: u64) {
     let hours = world.cfg.feature.fortress_max_own_hours;
     let owned = world
@@ -246,7 +233,6 @@ pub(super) fn check_max_own_time(world: &mut World, fort_id: i32, seq: u64) {
     }
 }
 
-/// `Fort.getTimeTillRebelArmy()`, in seconds.
 pub(crate) fn seconds_till_rebels(world: &World, fort_id: i32) -> i32 {
     let hours = i64::from(world.cfg.feature.fortress_max_own_hours);
     match world.forts.get(&fort_id).map(|f| f.last_owned_time) {
@@ -255,7 +241,6 @@ pub(crate) fn seconds_till_rebels(world: &World, fort_id: i32) -> i32 {
     }
 }
 
-/// `Fort.getTimeTillNextFortUpdate()`, in seconds.
 pub(crate) fn seconds_till_next_update(world: &World, fort_id: i32) -> i64 {
     world.forts.get(&fort_id).map_or(0, |f| {
         f.next_update_tick.saturating_sub(world.tick).to_i64()
@@ -270,7 +255,6 @@ fn take_from_warehouse(world: &mut World, clan_id: i32, amount: i64) -> bool {
     taken
 }
 
-/// `Fort.removeFunction`.
 pub(crate) fn remove_function(world: &mut World, fort_id: i32, func_type: i32) {
     if let Some(fort) = world.forts.get_mut(&fort_id)
         && fort.functions.remove(&func_type).is_some()
@@ -281,8 +265,8 @@ pub(crate) fn remove_function(world: &mut World, fort_id: i32, func_type: i32) {
     }
 }
 
-/// `Fort.updateFunctions`. The caller took the fee. A better function starts a
-/// new period; a cheaper one keeps the one that is paid.
+/// The caller has taken the fee. A better function starts a new period; a
+/// cheaper one keeps the paid one.
 pub(crate) fn update_function(
     world: &mut World,
     fort_id: i32,
@@ -344,7 +328,6 @@ fn start_period(world: &mut World, fort_id: i32, func_type: i32, mut func: Castl
     );
 }
 
-/// `loadFunctions`: each period runs on.
 pub(super) fn resume_functions(world: &mut World, fort_id: i32) {
     let Some(fort) = world.forts.get(&fort_id) else {
         return;
@@ -364,8 +347,6 @@ pub(super) fn resume_functions(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `FunctionTask`: the clan warehouse pays for the next period, or the
-/// function is gone.
 pub(super) fn function_period_ended(world: &mut World, fort_id: i32, func_type: i32, due: i64) {
     let Some(fort) = world.forts.get(&fort_id) else {
         return;

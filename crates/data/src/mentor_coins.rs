@@ -1,13 +1,9 @@
-//! `config/MentorCoins.xml` — the `MentorGuide` script's `MENTEE_COINS`: for
-//! each mentee level, how many Mentee's Marks the mentor is mailed.
-
 use crate::xml;
 use rustc_hash::FxHashMap;
 use tracing::info;
 
 pub const MENTOR_COINS_FILE: &str = "config/MentorCoins.xml";
 
-/// Mentee level → coins.
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct MentorCoins(pub FxHashMap<i32, i32>);
 

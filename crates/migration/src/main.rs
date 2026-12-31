@@ -1,22 +1,5 @@
-//! `l2r-migrate` — apply, inspect and roll back the database migrations.
-//!
-//! ```text
-//! l2r-migrate status               # which migrations are applied
-//! l2r-migrate up                   # apply everything pending (safe on a live DB)
-//! l2r-migrate up -n 1              # apply one
-//! l2r-migrate down -n 1            # roll one back
-//! l2r-migrate backup -o FILE       # copy the database (SQLite, safe on a live DB)
-//! l2r-migrate fresh --yes          # DROP EVERYTHING and rebuild (dev only)
-//! ```
-//!
-//! The URL comes from `-u/--url` or `$DATABASE_URL`, and may be the same
-//! JDBC-style string the servers use (`jdbc:sqlite:salvation.db?…`), so
-//! an operator can paste the line out of `Database.ini`. A relative path
-//! resolves against **this executable's** directory, exactly as it does for the
-//! servers — deploy them side by side and one string is correct for all of them.
-//!
-//! No clap: the whole surface is seven verbs and four flags, and the servers'
-//! dependency tree is not the place to grow an argument parser.
+//! A relative database path resolves against this executable's directory, as it
+//! does for the servers.
 
 use migration::{Migrator, MigratorTrait};
 use sea_orm_migration::sea_orm::DatabaseConnection;
@@ -77,10 +60,6 @@ fn parse_args() -> Result<Args, String> {
 }
 
 async fn connect(url: &str) -> Result<DatabaseConnection, String> {
-    // Goes through `commons::db` rather than `Database::connect` so the CLI and
-    // the servers agree on how a URL is read: the JDBC prefix, SQLite's
-    // `journal_mode` and `busy_timeout` parameters, executable-relative paths,
-    // and a PostgreSQL password from the environment.
     commons::db::connect(url, 1)
         .await
         .map_err(|e| e.to_string())
@@ -88,8 +67,7 @@ async fn connect(url: &str) -> Result<DatabaseConnection, String> {
 
 #[tokio::main]
 async fn main() -> std::process::ExitCode {
-    // SeaORM reports what it applied through `tracing`; without a subscriber
-    // the tool runs silently, which for `status` means printing nothing at all.
+    // Without a subscriber `status` prints nothing.
     tracing_subscriber::fmt()
         .with_target(false)
         .without_time()

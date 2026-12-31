@@ -20,12 +20,8 @@ use network::server_packets;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
 
-/// `AcquireSkillType.PLEDGE` on the wire (skill lists + acquire packets).
 const ACQUIRE_TYPE_PLEDGE: i16 = 2;
 
-/// `VillageMaster.onBypassFeedback`'s `increase_clan_level` branch: on a
-/// successful [`level_up_clan`], the level-up flourish (`MagicSkillUse(player,
-/// 5103, 1, 0, 0)` + `MagicSkillLaunched`) broadcast from the leader.
 pub(crate) fn handle_increase_clan_level(world: &mut World, client_id: u32, player_oid: i32) {
     if !level_up_clan(world, client_id, player_oid) {
         return;
@@ -46,8 +42,6 @@ pub(crate) fn handle_increase_clan_level(world: &mut World, client_id: u32, play
     }
 }
 
-/// `RequestExPledgeLevelUp` (ex 0x141): the clan window's level-up button —
-/// `levelUpClan` with no flourish. A clanless sender is dropped silently.
 pub(crate) fn handle_ex_pledge_level_up(world: &mut World, client_id: u32) {
     let Some(player_oid) = world.player_oid(client_id) else {
         return;
@@ -61,11 +55,6 @@ pub(crate) fn handle_ex_pledge_level_up(world: &mut World, client_id: u32) {
     }
 }
 
-/// Java `Clan.levelUpClan` (Salvation): leader and not-dissolving gates, then
-/// below level 15 the `ClanLevelData` exp for the current level is taken from
-/// the clan's reputation (SM 1787 with the amount), `changeLevel(level + 1)`
-/// runs, and the leader gets `ExPledgeShowInfoUpdate`. Anything short of that
-/// answers SM 1790.
 fn level_up_clan(world: &mut World, client_id: u32, player_oid: i32) -> bool {
     let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
         return false;
@@ -100,8 +89,6 @@ fn level_up_clan(world: &mut World, client_id: u32, player_oid: i32) -> bool {
         );
         return false;
     }
-    // `setReputationScore(_reputationScore - requiredReputation)`; the score
-    // stays >= 0, so no clan-skill (de)activation crossing.
     add_clan_reputation(world, clan_id, -required);
     helpers::send_sm_to_player(
         world,
@@ -117,8 +104,6 @@ fn level_up_clan(world: &mut World, client_id: u32, player_oid: i32) -> bool {
     true
 }
 
-/// `RequestAcquireSkillInfo`'s PLEDGE branch: the leader clicked a skill in the
-/// pledge list — answer with the reputation cost (`AcquireSkillInfo`).
 pub(crate) fn handle_request_pledge_skill_info(
     world: &World,
     client_id: u32,
@@ -151,12 +136,8 @@ pub(crate) fn handle_request_pledge_skill_info(
     );
 }
 
-// --- G18 slice 3: ranks & power grades + delegated leader transfer ---------
-
 use data::model::clan::{CL_MANAGE_RANKS, RANK9_PRIVS_MASK};
 
-/// Java `Clan.broadcastClanStatus` — reset every online member's clan window
-/// (`DeleteAll` + a fresh `MemberListAll`).
 pub(crate) fn broadcast_clan_status(world: &World, clan_id: i32) {
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
@@ -176,14 +157,6 @@ pub(crate) fn broadcast_clan_status(world: &World, clan_id: i32) {
     }
 }
 
-/// `RequestPledgePower` (0xCC): the rank-privilege editor. Every request is
-/// answered with `ManagePledgePower`; `action == 2` from the leader stores the
-/// edited mask (`Clan.setRankPrivs`) — rank 9 (academy) clamped to the
-/// bestowable subset — and refreshes online members holding that rank.
-///
-/// Java stores any rank number the client names, and one outside the nine
-/// `initializePrivs` ranks becomes a tenth row of the grade list; the port
-/// stores ranks 1–9 only (J, fixed).
 pub(crate) fn handle_request_pledge_power(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (rank, action), mut r)) =
         helpers::player_fields_and_rest::<(i32, i32)>(world, client_id, body)
@@ -218,9 +191,6 @@ pub(crate) fn handle_request_pledge_power(world: &mut World, client_id: u32, bod
     );
 }
 
-/// Java `Clan.setRankPrivs`: store + persist the rank's mask, push it onto
-/// every online member holding that grade (bitmask + `UserInfo`), then reset the
-/// clan windows.
 fn set_rank_privs(world: &mut World, clan_id: i32, rank: i32, privs: i32) {
     let Some(clan) = world.clans.get_mut(&clan_id) else {
         return;
@@ -251,8 +221,6 @@ fn set_rank_privs(world: &mut World, clan_id: i32, rank: i32, privs: i32) {
     broadcast_clan_status(world, clan_id);
 }
 
-/// `RequestPledgePowerGradeList` (ex 0x13): the rank list — Java sends all 9
-/// initialized ranks regardless of stored rows.
 pub(crate) fn handle_request_pledge_power_grade_list(world: &World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -268,16 +236,12 @@ pub(crate) fn handle_request_pledge_power_grade_list(world: &World, client_id: u
     );
 }
 
-/// Resolve a named member of the acting player's clan; `None` when the player
-/// is clanless or the name is not in the roster.
 fn clan_member_by_name(world: &World, player: i32, name: &str) -> Option<(i32, ClanMember)> {
     let clan_id = clans::clan_of(world, player)?;
     let clan = world.clans.get(&clan_id)?;
     clan.member_by_name(name).map(|m| (clan_id, m.clone()))
 }
 
-/// `RequestPledgeMemberPowerInfo` (ex 0x14): one member's rank + that rank's
-/// current privilege mask.
 pub(crate) fn handle_request_pledge_member_power_info(
     world: &World,
     client_id: u32,
@@ -291,7 +255,6 @@ pub(crate) fn handle_request_pledge_member_power_info(
     let Some((clan_id, member)) = clan_member_by_name(world, player, &name) else {
         return;
     };
-    // The live grade for an online member (roster snapshots refresh lazily).
     let grade = world
         .objects
         .get_component::<Player>(&member.char_id)
@@ -307,10 +270,6 @@ pub(crate) fn handle_request_pledge_member_power_info(
     );
 }
 
-/// `RequestPledgeMemberList` (0x4D): the clan window asking for the roster
-/// again — Java `PledgeShowMemberListAll.sendAllTo(player)`, the same
-/// one-packet-per-sub-unit fan-out login uses. A clanless player is answered
-/// with nothing at all (Java's `if (clan != null)` has no else).
 pub(crate) fn handle_request_pledge_member_list(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -331,7 +290,6 @@ pub(crate) fn handle_request_pledge_member_list(world: &mut World, client_id: u3
     }
 }
 
-/// `RequestPledgeMemberInfo` (ex 0x16): the member-detail pane.
 pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, ex_body: &[u8]) {
     let Some((player, (_unk, name))) =
         helpers::player_and_fields::<(i32, String)>(world, client_id, ex_body)
@@ -341,7 +299,6 @@ pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, e
     let Some((clan_id, mut member)) = clan_member_by_name(world, player, &name) else {
         return;
     };
-    // Live title/grade for online members.
     if let Some(p) = world.objects.get_component::<Player>(&member.char_id) {
         member.title = p.title.clone();
         member.power_grade = p.power_grade;
@@ -355,13 +312,10 @@ pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, e
     );
 }
 
-/// The ranks a clan stores privileges for: 1 is the highest, 9 the academy's.
 const RANKS: std::ops::RangeInclusive<i32> = 1..=9;
 
-/// Whether `player`, holding `privs`, may move `member` to rank `grade`. The
-/// leader may do anything. Anyone else stays at or below their own standing:
-/// neither the member's rank nor the new one may be higher than their own or
-/// carry a privilege they lack, and they cannot re-rank themselves.
+/// The leader may do anything. Anyone else cannot re-rank themselves, nor touch
+/// a rank above their own or carrying a privilege they lack.
 fn may_set_rank(clan: &Clan, player: i32, privs: i32, member: &ClanMember, grade: i32) -> bool {
     if clan.leader_id == player {
         return true;
@@ -372,17 +326,6 @@ fn may_set_rank(clan: &Clan, player: i32, privs: i32, member: &ClanMember, grade
     member.char_id != player && within_own(member.power_grade) && within_own(grade)
 }
 
-/// `RequestPledgeSetMemberPowerGrade` (ex 0x15): a `CL_MANAGE_RANKS` holder
-/// re-ranks a member (never the leader).
-///
-/// Java's `Player.setPowerGrade` changes only the number: an online member
-/// keeps the old rank's privileges until they relog (login reads
-/// `getRankPrivs(powerGrade)`). The port gives them the new rank's mask now,
-/// with a `UserInfo`, as `Clan.setRankPrivs` does for a rank edit (J, fixed).
-///
-/// Java also lets the privilege's holder give any rank to anyone, themselves
-/// included, and stores any number as a rank. Here [`may_set_rank`] and
-/// [`RANKS`] bound both (J, fixed).
 pub(crate) fn handle_request_pledge_set_member_power_grade(
     world: &mut World,
     client_id: u32,
@@ -411,7 +354,6 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
     if member.char_id == leader_id {
         return;
     }
-    // Java: an academy member cannot be re-ranked out of rank 9.
     if academy::member_is_academy(world, clan_id, member.char_id) {
         helpers::send_sm_bare_to_player(
             world,
@@ -473,10 +415,6 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
     broadcast_clan_status(world, clan_id);
 }
 
-/// Java `Clan.createSubPledge`, as `Player.setPledgeType` runs it: a
-/// non-main pledge type the clan lacks is founded on the spot, named "ELITE"
-/// ("For now only elite exists.") and led by the clan leader. Salvation has
-/// no other way to found a unit.
 pub(crate) fn found_sub_pledge(world: &mut World, clan_id: i32, pledge_type: i32) {
     let Some(c) = world.clans.get_mut(&clan_id) else {
         return;
@@ -501,15 +439,8 @@ pub(crate) fn found_sub_pledge(world: &mut World, clan_id: i32, pledge_type: i32
     });
 }
 
-/// Salvation `RequestPledgeReorganizeMember` (ex 0x2C): a `MODIFY_RANKS` holder
-/// moves **one** member (`member_name`) into `new_pledge_type`. The packet's
-/// selected flag and second name are read and ignored (Interlude swapped the
-/// two members). The target type's `ClanLevelData` cap gates the move. No
-/// sub-unit check: `ClanMember.setPledgeType` on an online member runs
-/// `Player.setPledgeType`, whose `Clan.createSubPledge` founds an "ELITE" unit
-/// (led by the clan leader) for any non-main type the clan lacks. An offline
-/// member's type goes straight to the DB. Ends with `broadcastClanStatus`; Java
-/// sends no `UserInfo`.
+/// The packet's selected flag and second member name are ignored: only one
+/// member moves.
 pub(crate) fn handle_request_pledge_reorganize_member(
     world: &mut World,
     client_id: u32,
@@ -575,8 +506,6 @@ pub(crate) fn handle_request_pledge_reorganize_member(
     if let Some(mp) = world.objects.get_component_mut::<Player>(&member_oid) {
         mp.pledge_type = new_pledge_type;
     }
-    // Java writes `subpledge` now only for an offline member; an online one's
-    // lands with the next character store. One write covers both.
     let _ = world.db.send(DbCommand::UpdateCharPledgeType {
         char_id: member_oid,
         pledge_type: new_pledge_type,
@@ -584,12 +513,8 @@ pub(crate) fn handle_request_pledge_reorganize_member(
     broadcast_clan_status(world, clan_id);
 }
 
-/// `VillageMaster`'s `change_clan_leader <name>` bypass. With
-/// `AltClanLeaderInstantActivation` on, `setNewLeader` runs at once; otherwise
-/// (the dist's `False`) the delegated transfer flow:
-/// stamp `new_leader_id` + the confirmation html. The `setNewLeader` half runs
-/// at the **Wednesday** daily reset (`daily_tasks::clan_leader_apply`, Java
-/// `DailyTaskManager.clanLeaderApply`), so the stamp can wait up to a week.
+/// Unless `AltClanLeaderInstantActivation` is on, the nomination is only
+/// stamped and the crown moves at the Wednesday reset.
 pub(crate) fn handle_change_clan_leader(
     world: &mut World,
     client_id: u32,
@@ -598,7 +523,6 @@ pub(crate) fn handle_change_clan_leader(
     args: &str,
 ) {
     let name = args.trim();
-    // Java's first test, ahead of the leader check.
     if name.is_empty() {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::PLEASE_CREATE_YOUR_CLAN_NAME);
         return;
@@ -638,7 +562,6 @@ pub(crate) fn handle_change_clan_leader(
         );
         return;
     }
-    // Java: an academy member cannot be nominated clan leader.
     if academy::member_is_academy(world, clan_id, member.char_id) {
         helpers::send_sm_bare_to_player(
             world,
@@ -647,7 +570,6 @@ pub(crate) fn handle_change_clan_leader(
         );
         return;
     }
-    // `AltClanLeaderInstantActivation`: the crown moves at once, no page.
     if world.cfg.character.alt_clan_leader_instant_activation {
         super::force_new_leader(world, clan_id, member.char_id);
         return;
@@ -671,7 +593,6 @@ pub(crate) fn handle_change_clan_leader(
     send_clan_master_html(world, client_id, npc_oid, file);
 }
 
-/// `VillageMaster`'s `cancel_clan_leader_change` bypass.
 pub(crate) fn handle_cancel_clan_leader_change(
     world: &mut World,
     client_id: u32,
@@ -711,8 +632,6 @@ pub(crate) fn handle_cancel_clan_leader_change(
     }
 }
 
-/// Serve a `data/scripts/village_master/ClanMaster/<file>` page through the
-/// clicked NPC (the leader-transfer confirmations live with the script htmls).
 fn send_clan_master_html(world: &World, client_id: u32, npc_oid: i32, file: &str) {
     let html = crate::game_loop::helpers::read_npc_page(
         world,
@@ -730,18 +649,8 @@ fn send_clan_master_html(world: &World, client_id: u32, npc_oid: i32, file: &str
     );
 }
 
-// --- G18 slice 4: clan wars ------------------------------------------------
-
-/// `RequestGiveNickName` (0x0B) — grant a title, either to a clan member or
-/// (for a noble) to yourself.
-///
-/// The self-branch is checked **first and unconditionally**: a noble typing
-/// their own name gets the title with no clan, privilege or level test at all,
-/// which is what makes nobless a personal cosmetic rather than a clan one.
-/// Everyone else goes through `CL_GIVE_TITLE` + clan level 3.
-///
-/// Both success paths message the **recipient**, not the granter — a leader
-/// retitling a member sees nothing.
+/// A noble naming themselves gets the title with no clan or privilege test.
+/// Both success paths message the recipient only.
 pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (target, title))) =
         helpers::player_and_fields::<(String, String)>(world, client_id, body)
@@ -754,7 +663,6 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
         None => return,
     };
 
-    // "Noblesse can bestow a title to themselves".
     if is_noble && target.eq_ignore_ascii_case(&own_name) {
         set_title_and_broadcast(world, player, &title);
         return;
@@ -768,8 +676,6 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
         );
         return;
     }
-    // Java reads `getClan().getLevel()` unguarded here; the privilege check
-    // above already returned for a clanless player, so it cannot be null.
     let level = world.clans.get(&clan_id).map_or(0, |c| c.level);
     if level < 3 {
         helpers::send_sm_bare_to_client(
@@ -780,9 +686,6 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
         return;
     }
 
-    // `getClan().getClanMember(_target)` — membership is decided by the
-    // roster, so an offline member is "in the clan but not online" and a
-    // non-member is a different message entirely.
     let member_id = world
         .clans
         .get(&clan_id)
@@ -799,10 +702,8 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
     set_title_and_broadcast(world, member_id, &title);
 }
 
-/// `member.setTitle(t)` + `broadcastTitleInfo()` — a `UserInfo` to the wearer
-/// and a `NicknameChanged` to everyone who can see them.
 fn set_title_and_broadcast(world: &mut World, oid: i32, title: &str) {
-    // `setTitle`: over 21 characters keeps the first 20.
+    // A title over 21 characters keeps the first 20.
     let title = data::model::player_title(title);
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
         p.title.clone_from(&title);

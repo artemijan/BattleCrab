@@ -1,5 +1,3 @@
-//! Couple socials and adena distribution (R12).
-
 use super::*;
 use data::item_data::ADENA_ID;
 use data::model::components::social::{AdenaDistribution, MultiSocial};
@@ -58,7 +56,6 @@ fn a_couple_social_asks_the_partner() {
 fn a_couple_social_is_refused() {
     let place = sm_ids::THE_REQUEST_CANNOT_BE_COMPLETED_BECAUSE_THE_TARGET_DOES_NOT_MEET_LOCATION_REQUIREMENTS;
     let busy = sm_ids::C1_IS_ALREADY_PARTICIPATING_IN_A_COUPLE_ACTION_AND_CANNOT_BE_REQUESTED_FOR_ANOTHER_COUPLE_ACTION;
-    // (the case, how far off, the partner in another couple action, why not)
     for (label, distance, taken, message) in [
         ("too close", 10, false, place),
         ("too far", 200, false, place),
@@ -93,7 +90,6 @@ fn accepting_plays_both_sides_facing_each_other() {
     assert_eq!(rotations, 2);
     assert!(subject_ids(&seen, server_packets::opcodes::SOCIAL_ACTION).contains(&A));
     assert!(subject_ids(&seen, server_packets::opcodes::SOCIAL_ACTION).contains(&B));
-    // B faces A: due west.
     let heading = world.position(B).heading;
     assert_eq!(
         heading,
@@ -161,10 +157,6 @@ fn a_moving_requester_asks_on_arrival() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Adena distribution
-// ---------------------------------------------------------------------------
-
 fn party_of_three() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
     let (mut world, ..) = quest_test_world();
     insert_adena_template(&mut world);
@@ -216,7 +208,6 @@ fn only_a_party_leader_may_start() {
     let (mut world, mut rxs) = party_of_three();
     let mut alone = ingame_player(&mut world, 4, C + 1, 0, 0, 0);
     drain(&mut alone);
-    // (who asks, what they are told)
     for (client, rx, message) in [
         (
             2,

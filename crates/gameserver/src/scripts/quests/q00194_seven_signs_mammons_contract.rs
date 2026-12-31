@@ -1,14 +1,3 @@
-//! Seven Signs, Mammon's Contract (194) — port of
-//! `dist/game/data/scripts/quests/Q00194_SevenSignsMammonsContract/`: after
-//! 193, Sir Gustav's movie, then Colin's three disguises: as a frog for the
-//! Frog King's bead, as a child for Granny Tess' candy pouch, and as a
-//! native for Kuta's glove; Claudia pays. F176: the start button checks
-//! nothing; the port checks level, 193 and state. F203: the frog, Tess and
-//! Kuta handed over their items to a player out of disguise (their talk
-//! asks for it, their buttons did not); the port asks the disguise there
-//! too. Round 9: Colin's buttons work only at Colin, who casts the
-//! disguises.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -30,7 +19,6 @@ const ATHEBALDTS_INTRODUCTION: i32 = 13818;
 const MIN_LEVEL: i32 = 79;
 const SSQ_CONTRACT_OF_MAMMON: i32 = 10;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30760-05.html"),
     (
@@ -39,19 +27,15 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// One of Colin's disguises.
 struct Disguise {
-    /// The step the player spends in it.
     cond: i32,
     skill: i32,
     form: i32,
-    /// What the one it fools hands over.
     item: i32,
     giver: i32,
-    /// The giver's pages: before the step, for a player in the disguise, for one
-    /// out of it, and with the item handed over.
+    /// The giver's pages: before the step, in the disguise, out of it, and with
+    /// the item handed over.
     giver_pages: [&'static str; 4],
-    /// Colin's buttons: put it on again, take it off, hand the item in.
     again: &'static str,
     off: &'static str,
     hand_in: &'static str,
@@ -62,7 +46,7 @@ const DISGUISES: [Disguise; 3] = [
         cond: 4,
         skill: 6201,
         form: 111,
-        item: 13820, // Frog King's Bead
+        item: 13820,
         giver: FROG,
         giver_pages: [
             "32572-01.html",
@@ -78,7 +62,7 @@ const DISGUISES: [Disguise; 3] = [
         cond: 7,
         skill: 6202,
         form: 112,
-        item: 13821, // Granny Tess' Candy Pouch
+        item: 13821,
         giver: TESS,
         giver_pages: [
             "32573-01.html",
@@ -94,7 +78,7 @@ const DISGUISES: [Disguise; 3] = [
         cond: 10,
         skill: 6203,
         form: 124,
-        item: 13819, // Native's Glove
+        item: 13819,
         giver: KUTA,
         giver_pages: [
             "32574-01.html",
@@ -109,8 +93,6 @@ const DISGUISES: [Disguise; 3] = [
 ];
 
 impl Disguise {
-    /// What its giver says at `cond` to a player in `form`, `holding` the item
-    /// or not.
     fn giver_page(&self, cond: i32, form: i32, holding: bool) -> Option<&'static str> {
         let [before, fooled, not_fooled, handed_over] = self.giver_pages;
         if (1..self.cond).contains(&cond) {
@@ -144,7 +126,6 @@ const TALK_NPCS: &[i32] = &[
 pub struct Q00194SevenSignsMammonsContract;
 
 impl Q00194SevenSignsMammonsContract {
-    /// Colin puts the disguise of `cond` on the player.
     fn disguise(ctx: &mut QuestCtx, cond: i32) {
         if let Some(d) = disguise(cond) {
             let (npc, player) = (ctx.npc, ctx.player);
@@ -181,16 +162,14 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
         if !ctx.has_qs() {
             return None;
         }
-        // Colin's buttons cast his disguise from `npc` (Java `npc.doCast`)
-        // and move the step; sent by hand at another NPC, Java has that NPC
-        // cast it. Java means Colin.
+        // Colin's buttons answer only at Colin: the NPC in context is the one
+        // that casts the disguise.
         if event.starts_with("32571-") && ctx.npc_id != COLIN {
             return None;
         }
         let cond = ctx.cond();
         let form = ctx.transform_id();
         let has = |ctx: &QuestCtx, item| ctx.quest_items_count(item) > 0;
-        // Colin's buttons for the disguise of the step.
         for d in &DISGUISES {
             let holding = has(ctx, d.item);
             if event == d.again && cond == d.cond && form != d.form && !holding {
@@ -210,7 +189,6 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
                 return Some(event.to_string());
             }
         }
-        // The ones each disguise fools; F203: only in it.
         let fooled = |giver: i32| {
             DISGUISES
                 .iter()

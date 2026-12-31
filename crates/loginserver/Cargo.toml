@@ -9,15 +9,12 @@ commons = { path = "../commons" }
 entities = { path = "../entities" }
 tokio.workspace = true
 tracing.workspace = true
-# Audit records are NDJSON, built at the call site with `json!`.
 serde_json.workspace = true
 quick-xml.workspace = true
 
 [dev-dependencies]
 migration = { path = "../migration" }
-# The client's half of the login encryption (`login_cipher`).
 fake_client = { path = "../fake_client" }
-# RSA key fixtures in the tests; the crate itself does not use it.
 num-bigint-dig.workspace = true
 
 [lints]

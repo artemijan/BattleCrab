@@ -1,6 +1,3 @@
-//! Player traps (`SummonTrap`, `TrapDetect`, `TrapRemove`), from Salvation's
-//! Java (Essence has none), on the real dist skills and trap templates.
-
 use super::*;
 use crate::game_loop::skills::trap;
 use data::model::components::summons::Trap;
@@ -11,8 +8,6 @@ const STRANGER: i32 = 3002;
 const MATE: i32 = 3003;
 const MOB: i32 = NPC_OID + 40;
 
-/// Fire Trap (514, single target) → 13037 / Trap Explosion 5267;
-/// Poison Trap (515, area) → 13046 / 5268.
 const FIRE_TRAP: i32 = 514;
 const POISON_TRAP: i32 = 515;
 
@@ -22,8 +17,6 @@ struct Rx {
     mate: UnboundedReceiver<bytes::Bytes>,
 }
 
-/// The owner at the origin, a party mate and a stranger 300 away, and every
-/// skill and template the traps need.
 fn trap_world() -> (World, Rx) {
     let (mut world, ..) = combat_test_world();
     let owner = ingame_caster(&mut world, 1, OWNER, 0, 0);
@@ -39,9 +32,8 @@ fn trap_world() -> (World, Rx) {
         (624, 1),
     ] {
         let mut skill = dist::skills().get(id, level).unwrap().clone();
-        // The poison lands 80 times in 100 on the dist. These tests are about
-        // the trap, and one of them asserts the poison: no roll here (-1), or
-        // it fails one run in five of the unlucky ones.
+        // The poison lands 80 times in 100 on the dist; -1 skips the roll so
+        // the assertion on it is not flaky.
         if id == 5268 {
             assert_eq!(skill.activate_rate, 80, "the dist's rate");
             skill.activate_rate = -1;
@@ -68,13 +60,10 @@ fn lay(world: &mut World, skill_id: i32) -> i32 {
     trap::trap_of(world, OWNER).expect("a trap")
 }
 
-/// Whether the NPC was shown to the player.
 fn saw(rx: &mut UnboundedReceiver<bytes::Bytes>, oid: i32) -> bool {
     drain(rx).iter().any(|p| is_for(p, opcodes::NPC_INFO, oid))
 }
 
-/// A laid trap is shown to its owner and their party, not to a stranger; it
-/// wears the owner's name and a second one replaces the first.
 #[test]
 fn a_trap_is_hidden_from_strangers() {
     let (mut world, mut rx) = trap_world();
@@ -100,8 +89,6 @@ fn a_trap_is_hidden_from_strangers() {
     );
 }
 
-/// The area trap waits for a non-friend inside its 200 range, goes off for
-/// everyone to see, poisons the monster and leaves.
 #[test]
 fn an_area_trap_goes_off_on_a_monster_in_range() {
     let (mut world, mut rx) = trap_world();
@@ -128,10 +115,6 @@ fn an_area_trap_goes_off_on_a_monster_in_range() {
     assert!(trap::trap_of(&world, OWNER).is_none());
 }
 
-/// F41: the single-target Fire Trap does not go off on itself; it waits for
-/// a non-friend within its aggro range (100) and blasts it, and the owner
-/// hears the damage under the trap's name. The monster takes no hate toward
-/// the trap.
 #[test]
 fn fire_trap_waits_for_a_victim() {
     let (mut world, mut rx) = trap_world();
@@ -154,8 +137,6 @@ fn fire_trap_waits_for_a_victim() {
     assert_eq!(hate_on(&world, MOB, oid), 0.0);
 }
 
-/// Unprovoked, a trap lives 30 s, dances for its last 15 to those who can see
-/// it, then goes off and goes.
 #[test]
 fn an_idle_trap_expires() {
     let (mut world, mut rx) = trap_world();
@@ -174,14 +155,10 @@ fn an_idle_trap_expires() {
     assert!(!world.objects.has_component::<Trap>(&oid));
 }
 
-/// F42: Find Trap's `INVISIBLE` sweep finds a flagged owner's trap and
-/// shows it to the detector; an innocent owner's stays hidden.
 #[test]
 fn detect_trap_reveals_a_flagged_owners_trap() {
     let (mut world, mut rx) = trap_world();
     let oid = lay(&mut world, POISON_TRAP);
-    // Find Trap (power 78) — Detect Trap's first levels can't reach a
-    // level-49 trap.
     let detect = dist::skills().get(623, 1).unwrap().clone();
     crate::game_loop::npc::relocate_npc(&mut world, oid, 250, 0, 0, 0);
 
@@ -205,7 +182,6 @@ fn detect_trap_reveals_a_flagged_owners_trap() {
     assert!(trap::can_be_seen(&world, oid, STRANGER));
 }
 
-/// Remove Trap: a seen trap is stopped; an unseen one is an invalid target.
 #[test]
 fn defuse_needs_to_see_the_trap() {
     let (mut world, mut rx) = trap_world();

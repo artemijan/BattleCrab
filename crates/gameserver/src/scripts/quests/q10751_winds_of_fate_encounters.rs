@@ -1,18 +1,3 @@
-//! Winds of Fate: Encounters (10751) — port of
-//! `dist/game/data/scripts/quests/Q10751_WindsOfFateEncounters/`, the
-//! Ertheia first class transfer.
-//!
-//! Queen Navari sends a fighter to Katalin and a mage to Ayanthe, who both
-//! send the player on to Raymond in Gludio. After five skeletons fall,
-//! Telesha appears beside the last one; her `SPAWN_WIZZARD` replaces her with
-//! the Mysterious Wizard, whose page (served by
-//! `super::mysterious_wizard`) gives the second relic. Raymond then sends
-//! the player back to Katalin (Marauder) or Ayanthe (Cloud Breaker).
-//!
-//! From level 38 the login and the level-up show question mark 10751; its
-//! popup's `Q10751_teleport` link goes through `tutorial_teleport`, which
-//! Q10752 and Q10753 share.
-
 use crate::game_loop::quests::tables::{
     Cond::{Category, MinLevel, Race},
     StartRule, Step,
@@ -22,7 +7,6 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10751_WindsOfFateEncounters";
 
-// NPCs
 const NAVARI: i32 = 33931;
 const AYANTHE: i32 = 33942;
 const KATALIN: i32 = 33943;
@@ -30,34 +14,23 @@ const RAYMOND: i32 = 30289;
 const MYSTERIOUS_WIZARD: i32 = 33980;
 const TELESHA: i32 = 33981;
 
-// Monsters
-const MONSTERS: [i32; 2] = [
-    27528, // Skeleton Warrior
-    27529, // Skeleton Archer
-];
+const MONSTERS: [i32; 2] = [27528, 27529];
 
-// Items
 const WIND_SPIRIT_REALMS_RELIC: i32 = 39535;
 const MAJOR_HEALING_POTION: i32 = 1061;
 const SOULSHOT: i32 = 1464;
 const SPIRITSHOT: i32 = 3949;
 const PAULINA_EQUIPMENT_SET: i32 = 46850;
 
-// Location
 const TELEPORT_LOC: (i32, i32, i32) = (-80565, 251_763, -3080);
 
-// Misc
 const MIN_LEVEL: i32 = 38;
 const KILL_COUNT_VAR: &str = "KillCount";
-/// `Race.ERTHEIA` ordinal.
 pub(in crate::scripts) const ERTHEIA: i32 = 6;
-/// `PlayerClass.MARAUDER` / `CLOUD_BREAKER`.
 const MARAUDER: i32 = 184;
 const CLOUD_BREAKER: i32 = 185;
-/// `ExShowScreenMessage.TOP_CENTER`.
 pub(in crate::scripts) const TOP_CENTER: i32 = 2;
 
-// NpcStringIds
 const TALK_TO_THE_MYSTERIOUS_WIZARD_2: i32 = 1_802_507;
 const RETURN_TO_RAYMOND_OF_THE_TOWN_OF_GLUDIO: i32 = 1_802_623;
 const CHECK_ON_TELESHA: i32 = 1_802_506;
@@ -70,10 +43,8 @@ const YOU_CANNOT_TELEPORT_IN_COMBAT: i32 = 1_811_241;
 const YOU_CANNOT_TELEPORT_WHILE_IN_A_TRANSFORMED_STATE: i32 = 1_802_488;
 const YOU_CANNOT_TELEPORT_WHILE_YOU_ARE_DEAD: i32 = 1_811_318;
 
-/// The `Q1075x_teleport` / `Q1075x_close` popup links the three Winds of
-/// Fate quests share (`onPlayerBypass`): only while the player has no state
-/// for `quest_id`. `_teleport` refuses with a screen message during any
-/// siege, in a party or an instance, in combat, transformed or dead.
+/// Handles the `_teleport` / `_close` popup links of the three Winds of Fate
+/// quests, only while the player has no state for `quest_id`.
 pub(in crate::scripts) fn tutorial_bypass(
     ctx: &mut QuestCtx,
     quest_id: i32,
@@ -104,9 +75,7 @@ pub(in crate::scripts) fn tutorial_bypass(
     }
 }
 
-/// `player.teleToLocation(loc)` behind Java's tutorial-teleport refusals
-/// (siege, party, instance, combat, transformed, dead), each answered with
-/// its screen message. Whether the player was moved.
+/// Returns whether the player was moved; a refusal sends its screen message.
 pub(in crate::scripts) fn tutorial_teleport(
     ctx: &mut QuestCtx,
     (x, y, z): (i32, i32, i32),
@@ -131,8 +100,6 @@ pub(in crate::scripts) fn tutorial_teleport(
     false
 }
 
-/// `newClass.childOf(player.getPlayerClass())`: the current class is a
-/// strict ancestor of `new_class`.
 pub(in crate::scripts) fn is_child_of_current(ctx: &QuestCtx, new_class: i32) -> bool {
     let current = ctx.player_class_id();
     ctx.world
@@ -144,8 +111,6 @@ pub(in crate::scripts) fn is_child_of_current(ctx: &QuestCtx, new_class: i32) ->
         .any(|&c| c == current)
 }
 
-/// `npc.setSummoner(player)`, `setTitle(player's name)` and
-/// `broadcastInfo()`: a quest NPC that wears its summoner's name.
 pub(in crate::scripts) fn mark_as_summoned_by(ctx: &mut QuestCtx, npc: i32, player: i32) {
     ctx.set_npc_summoner(npc, player);
     let name = ctx.player_name();
@@ -153,7 +118,6 @@ pub(in crate::scripts) fn mark_as_summoned_by(ctx: &mut QuestCtx, npc: i32, play
     ctx.npc_broadcast_info(npc);
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Category("FIRST_CLASS_GROUP"), ""),
@@ -179,8 +143,7 @@ const PAYOUT: &[Step] = &[
     Step::Finish,
 ];
 
-/// The class transfer a quest at `cond` ends in, with its social action and
-/// payout; whether it was made. Also A Promise (10752).
+/// Returns whether the transfer was made.
 pub(in crate::scripts) fn transfer(
     ctx: &mut QuestCtx,
     cond: i32,
@@ -200,12 +163,10 @@ pub(in crate::scripts) fn transfer(
 pub struct Q10751WindsOfFateEncounters;
 
 impl Q10751WindsOfFateEncounters {
-    /// The Marauder / Cloud Breaker transfer and its payout.
     fn change_class(ctx: &mut QuestCtx, cond: i32, new_class: i32) {
         transfer(ctx, cond, new_class, (23, PAYOUT));
     }
 
-    /// The login and level-up letter: the screen message and the mark.
     fn show_letter(&self, ctx: &mut QuestCtx) {
         ctx.send_screen_message_npc_string(QUEEN_NAVARI_HAS_SENT_A_LETTER, TOP_CENTER, 10000);
         ctx.tutorial_show_question_mark(self.id(), 1);
@@ -245,8 +206,6 @@ impl QuestScript for Q10751WindsOfFateEncounters {
         true
     }
 
-    /// `addCondRace(ERTHEIA, "")`, `addCondInCategory(FIRST_CLASS_GROUP, "")`
-    /// and `addCondMinLevel(38, "33931-00.htm")`, in order.
     fn start_rules(&self) -> &[StartRule] {
         START
     }
@@ -261,10 +220,6 @@ impl QuestScript for Q10751WindsOfFateEncounters {
             | "33943-05.html" | "33943-06.html" | "33943-07.html" | "33943-08.html"
             | "33943-09.html" | "33943-10.html" => {}
             "33931-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a reset
-                // step) and a failed offer is refused (J, fixed: once, from
-                // CREATED).
                 if ctx.accept_quest()? {
                     if ctx.is_mage_class() {
                         ctx.set_cond(0, false);
@@ -336,8 +291,6 @@ impl QuestScript for Q10751WindsOfFateEncounters {
         Some(event.to_string())
     }
 
-    /// Only Telesha is registered; Java's wizard branch here is never
-    /// reached (the wizard's page comes from `MysteriousWizard`).
     fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
         Some("33981-01.html".to_string())
     }
@@ -419,8 +372,6 @@ impl QuestScript for Q10751WindsOfFateEncounters {
         Vec::new()
     }
 
-    /// `ON_PLAYER_PRESS_TUTORIAL_MARK`: Navari's letter, until the quest is
-    /// talked about.
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
         if mark_id == self.id() && !ctx.has_qs() {
             ctx.play_voice("Npcdialog1.serenia_quest_12");

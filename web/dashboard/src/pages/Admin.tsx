@@ -1,16 +1,4 @@
-/**
- * Admin pages: the master-account list (`/admin`) and one account's detail
- * (`/admin/accounts/:email`).
- *
- * Everything here is a thin view over `/api/v1/admin/*` — authorization lives
- * entirely server-side. Two properties of that API shape this UI:
- *
- * - Access levels only ever go DOWN from the dashboard (0 restores, negative
- *   bans; the server refuses anything positive), so the only controls offered
- *   are Ban / Unban — a "promote" control could only ever collect a 400.
- * - Characters are read-only (live state is memory-first in the game server),
- *   so they are displayed and nothing more.
- */
+// The API refuses positive access levels, so only Ban and Unban are offered.
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type SubmitEvent } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
@@ -29,7 +17,7 @@ import { Alert, Button, Field, Panel, Spinner, StatusBadge, cx } from "../compon
 
 const PAGE_SIZE = 25;
 
-/** The value written by the Ban button. -100 mirrors the game's own ban level. */
+/** The game's own ban level. */
 const BAN_LEVEL = -100;
 
 function formatLastActive(millis: number): string {
@@ -44,10 +32,6 @@ function errorMessage(error: unknown): string {
   return error.message;
 }
 
-/* -------------------------------------------------------------------------- */
-/* Shared bits                                                                */
-/* -------------------------------------------------------------------------- */
-
 function MasterBadges({ master }: { master: AdminMasterSummary }) {
   return (
     <>
@@ -58,12 +42,6 @@ function MasterBadges({ master }: { master: AdminMasterSummary }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* /admin — the account list                                                  */
-/* -------------------------------------------------------------------------- */
-
-/** Column definitions: label + which direction a fresh click starts with.
- *  Text sorts open ascending, count/date sorts open with the biggest first. */
 const COLUMNS: Array<{ key: AdminSortKey; label: string; firstDir: AdminSortDir }> = [
   { key: "email", label: "Email", firstDir: "asc" },
   { key: "accessLevel", label: "Level", firstDir: "desc" },
@@ -76,22 +54,18 @@ const COLUMNS: Array<{ key: AdminSortKey; label: string; firstDir: AdminSortDir 
 
 export function AdminAccounts() {
   const navigate = useNavigate();
-  // `?q=` pre-fills the search: the Audit page links here to find the owner
-  // of a connected game account.
+  // The Audit page links here with `?q=`.
   const [params] = useSearchParams();
   const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [offset, setOffset] = useState(0);
   const [sort, setSort] = useState<AdminSortKey>("created");
   const [dir, setDir] = useState<AdminSortDir>("desc");
-  // The create form opens above the list from the table's "+" button.
   const [creating, setCreating] = useState(false);
   const [created, setCreated] = useState(false);
 
   const list = useQuery({
     queryKey: ["admin", "accounts", query, offset, sort, dir],
     queryFn: () => api.admin.accounts(query, offset, PAGE_SIZE, sort, dir),
-    // Typing a new search resets paging; keeping the previous page on screen
-    // while the next loads stops the list from flashing empty.
     placeholderData: (previous) => previous,
   });
 
@@ -156,14 +130,11 @@ export function AdminAccounts() {
         <Alert kind="error">{errorMessage(list.error)}</Alert>
       ) : (
         <>
-          {/* The table scrolls inside the panel on narrow screens rather than
-              stretching the page. */}
           <Panel className="overflow-x-auto">
             <table className="w-full min-w-176 text-sm">
               <thead>
                 <tr className="border-b border-(--surface-border) text-left">
-                  {/* First, not last: the table scrolls sideways on a phone,
-                      and a trailing column would start off-screen. */}
+                  {/* First: a trailing column is off-screen on a phone. */}
                   <th className="w-px py-1.5 pr-0 pl-3">
                     <CreateGameAccountButton
                       disabled={creating}
@@ -211,8 +182,6 @@ export function AdminAccounts() {
                   >
                     <td aria-hidden />
                     <td className="max-w-64 px-4 py-3">
-                      {/* A real link so middle-click / copy address work; the
-                          row onClick covers the rest of the row. */}
                       <Link
                         to={`/admin/accounts/${encodeURIComponent(master.email)}`}
                         onClick={(e) => e.stopPropagation()}
@@ -284,11 +253,6 @@ export function AdminAccounts() {
 
 const CREATE_HINT = "Create a GM game account under your master account";
 
-/**
- * The "+" that opens `CreateGameAccountPanel`. The label lives in a tooltip
- * (hover or keyboard focus) and in the accessible name, so the table header
- * stays a single compact row.
- */
 function CreateGameAccountButton({
   onClick,
   disabled,
@@ -321,8 +285,7 @@ function CreateGameAccountButton({
           <path d="M12 5v14M5 12h14" />
         </svg>
       </button>
-      {/* To the right, over the header labels: below would be clipped by the
-          table's scroll box when the list is a single row. */}
+      {/* To the right: below, the table's scroll box clips it. */}
       <span
         aria-hidden
         className="pointer-events-none absolute top-1/2 left-full z-10 ml-2
@@ -338,11 +301,6 @@ function CreateGameAccountButton({
   );
 }
 
-/**
- * Creates a game account under the admin's own master address. The server
- * copies the admin's accessLevel onto it, so what comes out is a GM game
- * account — hence the explicit warning in the form.
- */
 function CreateGameAccountPanel({
   onCreated,
   onCancel,
@@ -417,10 +375,6 @@ function CreateGameAccountPanel({
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* /admin/accounts/:email — one account                                       */
-/* -------------------------------------------------------------------------- */
-
 export function AdminAccountDetail() {
   const { email = "" } = useParams();
 
@@ -481,7 +435,6 @@ export function AdminAccountDetail() {
   );
 }
 
-/** Invalidate both the detail view and any cached list pages after a change. */
 function useInvalidateAdmin() {
   const queryClient = useQueryClient();
   return () => queryClient.invalidateQueries({ queryKey: ["admin"] });
@@ -628,11 +581,8 @@ function GameAccountCard({
   );
 }
 
-/**
- * Admin password reset for a game account — the support path for "player lost
- * access". Masters have no equivalent on purpose: their recovery goes through
- * the email flow, which proves inbox control instead of trusting an admin.
- */
+// Masters have no admin reset on purpose: their recovery goes through email,
+// which proves inbox control.
 function ResetPasswordRow({ login }: { login: string }) {
   const [open, setOpen] = useState(false);
   const [password, setPassword] = useState("");

@@ -1,8 +1,3 @@
-//! `isAutoAttackable` and `canBeAttacked` by NPC class: `VillageMaster`,
-//! `SiegeFlag`, `UCTower`, `Tower`, `Artefact`, `Defender`, `FortCommander`,
-//! `FriendlyMob`, and `Npc`'s own answers to a summon, a hated NPC and
-//! `isTargetable`. Deterministic: no roll and no wall clock is read.
-
 use super::*;
 use crate::game_loop::combat::target::{
     attackable::is_auto_attackable, attackable::npc_can_be_attacked,
@@ -27,8 +22,6 @@ fn add_summon(world: &mut World) {
     world.set_summon_owner(SUMMON, servitor_of(ME));
 }
 
-/// `VillageMaster.isAutoAttackable`: `attacker.isMonster()` → true, like a
-/// merchant; a player gets the plain NPC's answer (no).
 #[test]
 fn a_village_master_is_open_to_a_monster() {
     let mut world = world_with_me();
@@ -38,14 +31,11 @@ fn a_village_master_is_open_to_a_monster() {
     assert!(!is_auto_attackable(&world, ME, NPC));
 }
 
-/// `SiegeFlag.isAutoAttackable` / `canBeAttacked`: `!isInvul()`, for a
-/// player, a monster and a summon alike; an invulnerable flag is shut to all.
 #[test]
 fn a_siege_flag_is_open_to_anyone_while_not_invul() {
     let mut world = world_with_me();
     add_summon(&mut world);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 100, 0, 0);
-    // The HQ template (35062) is typed `Monster`.
     add_test_npc(&mut world, NPC, NPC_ID, "Monster", 1, 200, 0, 0);
     let mut siege = data::model::siege::Siege::new(CASTLE);
     siege.add_flag(700, NPC);
@@ -69,8 +59,6 @@ fn a_siege_flag_is_open_to_anyone_while_not_invul() {
     assert!(!npc_can_be_attacked(&world, NPC));
 }
 
-/// `Tower`, `Artefact`, `Defender` and `FortCommander` answer without
-/// `super`: a guard that hates one does not find it open (no siege runs).
 #[test]
 fn the_classes_without_super_ignore_an_attackables_hate() {
     for (i, type_name) in [
@@ -100,8 +88,6 @@ fn the_classes_without_super_ignore_an_attackables_hate() {
     }
 }
 
-/// `Tower.canBeAttacked`: while its castle's siege runs, for anyone — the
-/// Ctrl-attack gate. Outside the siege it is shut.
 #[test]
 fn a_siege_tower_can_be_attacked_while_its_siege_runs() {
     let mut world = world_with_me();
@@ -112,12 +98,9 @@ fn a_siege_tower_can_be_attacked_while_its_siege_runs() {
     assert!(!npc_can_be_attacked(&world, NPC));
     world.sieges.get_mut(&CASTLE).unwrap().in_progress = true;
     assert!(npc_can_be_attacked(&world, NPC));
-    // `isAutoAttackable` stays the attackers' alone: a clanless player is
-    // not one.
     assert!(!is_auto_attackable(&world, ME, NPC));
 }
 
-/// `UCTower.canBeAttacked`: `return true`, whatever `AltAttackableNpcs`.
 #[test]
 fn a_coliseum_tower_can_always_be_attacked() {
     let mut world = world_with_me();
@@ -126,8 +109,6 @@ fn a_coliseum_tower_can_always_be_attacked() {
     assert!(npc_can_be_attacked(&world, NPC));
 }
 
-/// `FriendlyMob.isAutoAttackable`: a player only while its reputation is
-/// below zero.
 #[test]
 fn a_friendly_mob_is_open_to_a_pk_only() {
     let mut world = world_with_me();
@@ -137,9 +118,6 @@ fn a_friendly_mob_is_open_to_a_pk_only() {
     assert!(is_auto_attackable(&world, ME, NPC));
 }
 
-/// `Npc.isAutoAttackable`'s `!isTargetable()` closes the
-/// `_isAutoAttackable` leg too: a player finds an untargetable monster shut,
-/// while a summon still takes it ("Summons can attack NPCs." comes first).
 #[test]
 fn an_untargetable_monster_is_shut_to_a_player() {
     let mut world = world_with_me();
@@ -153,9 +131,6 @@ fn an_untargetable_monster_is_shut_to_a_player() {
     assert!(is_auto_attackable(&world, SUMMON, MOB));
 }
 
-/// `Npc.isAutoAttackable`'s "Summons can attack NPCs.": a summon may attack
-/// a guard, a merchant or any folk, not only a monster — but not the classes
-/// that answer without `super` (`Defender`, `Artefact`, the siege towers).
 #[test]
 fn a_summon_may_attack_any_npc_whose_class_reaches_npc() {
     for (i, (type_name, open)) in [
@@ -180,9 +155,6 @@ fn a_summon_may_attack_any_npc_whose_class_reaches_npc() {
     }
 }
 
-/// A guard hating a hidden NPC: `isAutoAttackable` answers no, and the
-/// `getHating` write-back strikes the entry off once settled; a dead one
-/// keeps its entry with the hate stopped.
 #[test]
 fn is_auto_attackable_owes_the_get_hating_write_back() {
     use crate::game_loop::npc::ai::hate::settle_hate_write_backs;

@@ -1,10 +1,6 @@
-//! Port of `data/xml/FenceData`'s file — `data/FenceData.xml`: the fences that
-//! stand from the start. The live ones are `game_loop::space::fences`.
-
 use crate::xml::XmlTable;
 use crate::xml::{self, attr_str};
 
-/// `FenceState`, in Java's order (`//setfencestate` takes the number).
 #[derive(
     Debug,
     Clone,
@@ -29,7 +25,6 @@ pub enum FenceState {
 impl FenceState {
     pub const ALL: [Self; 4] = [Self::Hidden, Self::Opened, Self::Closed, Self::ClosedHidden];
 
-    /// `getClientId`: nothing, the posts, or the whole fence.
     #[must_use]
     pub fn client_id(self) -> i32 {
         match self {
@@ -39,7 +34,6 @@ impl FenceState {
         }
     }
 
-    /// `isGeodataEnabled`: does it bar the way?
     #[must_use]
     pub fn blocks(self) -> bool {
         matches!(self, Self::Closed | Self::ClosedHidden)
@@ -54,7 +48,6 @@ pub struct FenceTemplate {
     pub z: i32,
     pub width: i32,
     pub length: i32,
-    /// How many fences stand on top of each other.
     pub height: i32,
     pub state: FenceState,
 }

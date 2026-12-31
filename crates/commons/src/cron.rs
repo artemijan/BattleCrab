@@ -1,36 +1,7 @@
-//! Cron-style scheduling patterns — the port of `commons/time/SchedulingPattern`.
-//!
-//! A pattern is one or more expressions joined by `|` (any of them firing
-//! fires the pattern). Each expression is five space-separated fields, in the
-//! order the event configs document them: `minute (0-59) hour (0-23)
-//! day-of-month (1-31) month (1-12 or jan-dec) day-of-week (0-6 or sun-sat)`,
-//! and an optional sixth `+N`: the whole expression shifted by N weeks. Each
-//! field accepts `*`, a value, an `a-b` range (one that runs past the end,
-//! such as `22-2` or `fri-mon`, wraps round), an `a,b,c` list and a `/n` step.
-//! The day of month also takes `L`, its last day. The minute, hour and day
-//! fields may carry a modifier before a colon: `~N:` adds a random 0..=N
-//! minutes (minute field) or hours (hour field) to each firing, `+N:` shifts
-//! the expression by N hours (hour field) or days (day field). Java parses a
-//! `+N:` on the minute field and a `~N:` on the day field and ignores them;
-//! so does this.
-//!
-//! **Times are evaluated in UTC**, where Java uses the server's local zone —
-//! the same convention the rest of this port's wall-clock work follows.
-//!
-//! Java bugs fixed here:
-//! - **J** The shifts (`+N` weeks, `+N:` hours/days) are applied twice: the
-//!   search finds the first minute whose shifted-back time matches, which is
-//!   already the shifted firing, and then shifts it forward again. "The first
-//!   Monday of the month, plus a week" (`0 0 1-7 * mon +1`) fired on the third
-//!   Monday. Each shift is applied once.
-//! - **J** A `/0` step loops forever at parse time; it is refused.
-//! - **J** `7` for Sunday (as Unix cron writes it, and as the event configs'
-//!   own comments allow) never matched, Java's days of week being 0-6. It is
-//!   Sunday.
-//! - Values outside a field's range (minute `60`, hour `24`), which Java
-//!   accepts and then never matches, and `L` outside the day-of-month field,
-//!   are refused, so a typo is a logged error rather than a schedule that
-//!   silently never fires.
+//! A pattern is expressions joined by `|`, each `minute hour day-of-month month
+//! day-of-week [+N weeks]`, evaluated in UTC. `L` is the month's last day;
+//! `~N:` adds random minutes or hours, `+N:` shifts by hours (hour field) or
+//! days (day field), and is ignored elsewhere. 7 is Sunday too.
 
 use crate::number::ToNumber;
 
@@ -39,35 +10,26 @@ const HOUR: i64 = 60 * MINUTE;
 const DAY: i64 = 24 * HOUR;
 const WEEK: i64 = 7 * DAY;
 
-/// `MONTH_ALIASES`.
 const MONTHS: [&str; 12] = [
     "jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec",
 ];
-/// `DAY_ALIASES` (Sunday = 0).
 const DAYS: [&str; 7] = ["sun", "mon", "tue", "wed", "thu", "fri", "sat"];
 
-/// One parsed field of an expression.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Field {
-    /// Allowed values, already expanded (small sets: ≤ 60 entries).
     values: Vec<u32>,
-    /// `L` in the day-of-month field: the month's last day matches too.
     last_day: bool,
 }
 
-/// What a field may hold: its range, its name aliases, whether `L` is
-/// allowed.
 struct Spec {
     min: u32,
     max: u32,
     aliases: &'static [&'static str],
-    /// Where alias index 0 lands (months start at 1, days at 0).
     alias_base: u32,
     last_day: bool,
 }
 
 impl Field {
-    /// `parseField` + `parseFieldPart`.
     fn parse(spec_str: &str, spec: &Spec) -> Option<Self> {
         let mut values = Vec::new();
         let mut last_day = false;
@@ -92,13 +54,10 @@ impl Field {
                 if lo <= hi {
                     values.extend((lo..=hi).step_by(step));
                 } else {
-                    // Java: from the start to the field's end, then from its
-                    // beginning to the end value, each stepped on its own.
                     values.extend((lo..=spec.max).step_by(step));
                     values.extend((spec.min..=hi).step_by(step));
                 }
             } else {
-                // A single value ignores its step, as in Java.
                 values.push(value(range, spec)?);
             }
         }
@@ -115,7 +74,6 @@ impl Field {
     }
 }
 
-/// `parseValue`: a number or a name alias, inside the field's range.
 fn value(text: &str, spec: &Spec) -> Option<u32> {
     let text = text.trim();
     let v = match spec
@@ -129,8 +87,6 @@ fn value(text: &str, spec: &Spec) -> Option<u32> {
     (spec.min..=spec.max).contains(&v).then_some(v)
 }
 
-/// `parseExtendedField`: `"<modifier>:<field>"`, the modifier `~N`, `+N` or
-/// empty. Returns the field and the `(random, add)` amounts.
 fn extended(field: &str) -> Option<(&str, u32, i64)> {
     let Some((modifier, pattern)) = field.split_once(':') else {
         return Some((field, 0, 0));
@@ -149,7 +105,6 @@ fn extended(field: &str) -> Option<(&str, u32, i64)> {
     }
 }
 
-/// One `|`-separated expression (Java `CronExpression`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct Expression {
     minute: Field,
@@ -159,7 +114,7 @@ struct Expression {
     day_of_week: Field,
     minute_random: u32,
     hour_random: u32,
-    /// The expression's whole shift: weeks, `+N:` days and `+N:` hours.
+    /// Weeks, days and hours together; applied once.
     shift: i64,
 }
 
@@ -193,7 +148,6 @@ impl Expression {
                 last_day: false,
             },
         )?;
-        // 7 is Sunday (J, fixed — see the module notes).
         if day_of_week.values.contains(&7) {
             day_of_week.values.retain(|&d| d != 7);
             if !day_of_week.values.contains(&0) {
@@ -230,8 +184,6 @@ impl Expression {
         })
     }
 
-    /// `CronExpression.matches`: the fields of `millis` taken back by the
-    /// expression's shift.
     fn matches(&self, millis: i64) -> bool {
         let t = millis - self.shift;
         let (year, month, day, hour, minute, _) = crate::util::civil_from_millis(t);
@@ -243,9 +195,6 @@ impl Expression {
             && self.day_of_week.matches(day_of_week(t), false)
     }
 
-    /// `CronExpression.getNextMatch`: the first matching minute after
-    /// `millis` (already the shifted firing: J, fixed), plus the random
-    /// minutes and hours. `None` past four years.
     fn next_after(&self, millis: i64, rnd: &mut dyn FnMut(u32) -> u32) -> Option<i64> {
         let mut t = (millis.div_euclid(MINUTE) + 1) * MINUTE;
         let limit = millis + 4 * 366 * DAY;
@@ -266,15 +215,12 @@ impl Expression {
     }
 }
 
-/// A parsed scheduling pattern (Java `SchedulingPattern`).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct SchedulingPattern {
     expressions: Vec<Expression>,
 }
 
 impl SchedulingPattern {
-    /// Parse a pattern; `None` when it is malformed (Java throws, which the
-    /// loader logs and skips).
     #[must_use]
     pub fn parse(pattern: &str) -> Option<Self> {
         let expressions = pattern
@@ -284,16 +230,13 @@ impl SchedulingPattern {
         Some(Self { expressions })
     }
 
-    /// Java `match(millis)` — does this minute match any expression?
     #[must_use]
     pub fn matches(&self, millis: i64) -> bool {
         self.expressions.iter().any(|e| e.matches(millis))
     }
 
-    /// Java `next(millis)` — the earliest firing strictly after `millis`, at
-    /// minute granularity, random modifiers rolled with `rnd(n)` (0..n).
-    /// `None` for a pattern no date satisfies within four years (e.g.
-    /// `0 0 30 2 *`).
+    /// The first firing strictly after `millis`, random modifiers rolled with
+    /// `rnd(n)` in 0..n; `None` when nothing matches within four years.
     pub fn next_after(&self, millis: i64, rnd: &mut dyn FnMut(u32) -> u32) -> Option<i64> {
         self.expressions
             .iter()
@@ -302,8 +245,6 @@ impl SchedulingPattern {
             .min()
     }
 
-    /// Java `getDelayToNextFromNow()` — milliseconds until the next firing,
-    /// random modifiers rolled with Java's `Rnd`.
     #[must_use]
     pub fn delay_from(&self, now_millis: i64) -> Option<i64> {
         let mut rnd = |n: u32| crate::util::rnd::get(n.to_i32()).to_u32();
@@ -312,13 +253,11 @@ impl SchedulingPattern {
     }
 }
 
-/// Day of week in UTC, `0` = Sunday (epoch day 0 was a Thursday).
 fn day_of_week(millis: i64) -> u32 {
     let days = millis.div_euclid(DAY);
     (days + 4).rem_euclid(7).to_u32()
 }
 
-/// `Calendar.getActualMaximum(DAY_OF_MONTH)`.
 fn days_in_month(year: i64, month: i64) -> i64 {
     match month {
         2 if (year % 4 == 0 && year % 100 != 0) || year % 400 == 0 => 29,
@@ -350,7 +289,6 @@ mod tests {
         assert!(SchedulingPattern::parse("0 20 * * * | 30 8 * * sat").is_some());
         assert!(SchedulingPattern::parse("0 0 1-7 * mon +1").is_some());
         assert!(SchedulingPattern::parse("~30:0 +2:20 * * *").is_some());
-        // Wrong field count, out-of-range values and junk are refused.
         assert!(SchedulingPattern::parse("0 20 * *").is_none());
         assert!(SchedulingPattern::parse("60 20 * * *").is_none());
         assert!(SchedulingPattern::parse("0 24 * * *").is_none());
@@ -362,7 +300,6 @@ mod tests {
 
     #[test]
     fn matches_the_named_minute() {
-        // The dist's commented-out example: 20:00 every day.
         let p = SchedulingPattern::parse("0 20 * * *").unwrap();
         assert!(p.matches(20 * HOUR));
         assert!(!p.matches(20 * HOUR + MINUTE));
@@ -373,16 +310,13 @@ mod tests {
     #[test]
     fn next_after_finds_the_following_slot() {
         let p = SchedulingPattern::parse("0 20 * * *").unwrap();
-        // From 19:30 on epoch day 0 → 20:00 the same day.
         assert_eq!(next(&p, 19 * HOUR + 30 * MINUTE), Some(20 * HOUR));
-        // From 20:00 exactly → tomorrow (strictly after).
         assert_eq!(next(&p, 20 * HOUR), Some(DAY + 20 * HOUR));
         assert_eq!(p.delay_from(19 * HOUR), Some(HOUR));
     }
 
     #[test]
     fn day_of_week_and_sunday_aliasing() {
-        // Epoch day 0 (1970-01-01) was a Thursday = 4; day 3 is Sunday.
         assert_eq!(day_of_week(0), 4);
         assert_eq!(day_of_week(3 * DAY), 0);
         let sunday_0 = SchedulingPattern::parse("0 0 * * 0").unwrap();
@@ -396,12 +330,10 @@ mod tests {
 
     #[test]
     fn a_range_past_the_end_wraps() {
-        // 22-2: 22, 23, 0, 1, 2.
         let p = SchedulingPattern::parse("0 22-2 * * *").unwrap();
         assert!(p.matches(23 * HOUR));
         assert!(p.matches(HOUR));
         assert!(!p.matches(12 * HOUR));
-        // fri-mon from a Thursday (day 0): Friday is day 1.
         let w = SchedulingPattern::parse("0 0 * * fri-mon").unwrap();
         assert!(!w.matches(0));
         assert!(w.matches(DAY) && w.matches(4 * DAY));
@@ -425,8 +357,6 @@ mod tests {
                 Some(20 * HOUR),
                 "the one left today",
             ),
-            // The first Monday of January 1970 is the 5th (day 4). Java's
-            // twice-applied shift gave the third Monday.
             (
                 "0 0 1-7 * mon +1",
                 0,
@@ -434,7 +364,6 @@ mod tests {
                 "a week shift, applied once",
             ),
             ("0 +2:20 * * *", 0, Some(22 * HOUR), "an hour shift"),
-            // Java's search gives up after 4 years.
             ("0 0 30 2 *", 0, None, "30 February never happens"),
         ] {
             let p = SchedulingPattern::parse(pattern).unwrap();

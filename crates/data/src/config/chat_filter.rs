@@ -1,20 +1,5 @@
-//! The `Say2` chat filters — `General.ini`'s `UseChatFilter` /
-//! `ChatFilterChars` / `BanChatChannels`, plus the word list in
-//! `config/chatfilter.txt`.
-//!
-//! Two unrelated things share this module because Java reads them from the same
-//! block of `Config.java`:
-//!
-//! * the **say filter**, which rewrites matched words in an outgoing line
-//!   (`Say2.checkText`), and
-//! * **`BanChatChannels`**, which decides only which channels a chat-*banned*
-//!   player gets the prohibition message on. Java's ban itself covers every
-//!   channel — the `return` in `Say2` is unconditional — so this list changes
-//!   what the player is *told*, not what gets through.
-//!
-//! The say filter ships **off** on this dist (`UseChatFilter = False`); it is
-//! ported anyway, per the standing rule that a disabled flag is not a reason to
-//! skip a port.
+//! `BanChatChannels` only picks the channels where a chat-banned player is told
+//! so; the ban itself covers every channel.
 
 use super::general::general_ini;
 use rustc_hash::FxHashSet;
@@ -24,24 +9,13 @@ use regex::Regex;
 
 use crate::enums::ChatType;
 
-/// Java `Config.CHAT_FILTER_FILE`.
 pub const CHAT_FILTER_FILE: &str = "config/chatfilter.txt";
 
 #[derive(Debug, Clone, Default)]
 pub struct ChatFilterConfig {
-    /// `UseChatFilter` (Java's field is `USE_SAY_FILTER` — the key and the
-    /// field disagree upstream; the *key* is what an operator sets).
     pub use_say_filter: bool,
-    /// `ChatFilterChars` — what a matched word is replaced with (`^_^` here).
     pub filter_chars: String,
-    /// The compiled `chatfilter.txt` patterns, in file order.
-    ///
-    /// Java compiles each line per message, inside `String.replaceAll("(?i)" +
-    /// pattern, chars)`. Compiling once at load is the same match semantics,
-    /// and it turns a malformed pattern from "every chat line by every player
-    /// throws" into one warning at boot — the one deliberate deviation here.
     pub patterns: Vec<Regex>,
-    /// `BanChatChannels`.
     pub ban_chat_channels: FxHashSet<ChatType>,
 }
 
@@ -65,9 +39,6 @@ impl ChatFilterConfig {
         }
     }
 
-    /// Java `Say2.checkText`: replace every match of every pattern, in file
-    /// order, case-insensitively. Returns `None` when nothing changed, so the
-    /// common case allocates nothing.
     #[must_use]
     pub fn filter(&self, text: &str) -> Option<String> {
         if !self.use_say_filter || self.patterns.is_empty() {
@@ -88,11 +59,9 @@ impl ChatFilterConfig {
     }
 }
 
-/// Java: trim, drop blanks and `#` comments, keep the rest as regexes.
 fn compile_patterns(body: &str) -> Vec<Regex> {
     body.lines()
         .map(str::trim)
-        // A UTF-8 BOM on the first line would otherwise make it a non-comment.
         .map(|l| l.trim_start_matches('\u{feff}'))
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .filter_map(|word| match Regex::new(&format!("(?i){word}")) {
@@ -105,10 +74,6 @@ fn compile_patterns(body: &str) -> Vec<Regex> {
         .collect()
 }
 
-/// `GENERAL;SHOUT;WORLD;…` — Java `Enum.valueOf(ChatType.class, name)`.
-///
-/// A name this port has no variant for is skipped with a warning rather than
-/// aborting the load.
 fn parse_ban_channels(raw: &str) -> FxHashSet<ChatType> {
     raw.split(';')
         .map(str::trim)
@@ -132,7 +97,6 @@ mod tests {
         ChatFilterConfig::from_parts(&PropertiesParser::from_content("General.ini", ini), words)
     }
 
-    /// The dist's own word list and replacement string.
     #[test]
     fn matched_words_are_replaced_case_insensitively() {
         let c = cfg(
@@ -148,17 +112,12 @@ mod tests {
         assert_eq!(c.filter("perfectly fine"), None, "no match → no allocation");
     }
 
-    /// Java matches a bare word anywhere in the line, substring included —
-    /// `replaceAll` is not word-anchored. Pinned because it is surprising and
-    /// an operator's list depends on it.
     #[test]
     fn a_pattern_matches_inside_a_longer_word() {
         let c = cfg("UseChatFilter = True\n", "ass\n");
         assert_eq!(c.filter("classic").as_deref(), Some("cl^_^ic"));
     }
 
-    /// `UseChatFilter = False` (what this dist ships) leaves every line alone,
-    /// even with a loaded word list.
     #[test]
     fn the_filter_is_inert_while_disabled() {
         let c = cfg("UseChatFilter = False\n", "suck\n");
@@ -166,9 +125,6 @@ mod tests {
         assert_eq!(c.filter("you suck"), None);
     }
 
-    /// A comment, a blank line and a bad pattern are skipped, and do not take
-    /// the rest of the list with them; a BOM must not turn the first comment
-    /// into a pattern.
     #[test]
     fn a_line_that_is_no_pattern_is_skipped() {
         for (words, patterns, said, shown) in [
@@ -186,9 +142,6 @@ mod tests {
         }
     }
 
-    /// Every name resolves, `WORLD` included, and one with no `ChatType` is
-    /// skipped rather than fatal: the deviation from Java, which throws an
-    /// uncaught `IllegalArgumentException` out of `Enum.valueOf`.
     #[test]
     fn ban_channels_resolve_by_name_and_unknown_ones_are_skipped() {
         let c = cfg(

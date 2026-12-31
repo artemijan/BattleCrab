@@ -1,8 +1,3 @@
-//! `ItemCrystallizationData` (`data/CrystallizableItems.xml`): what
-//! crystallizing an item yields beyond its crystals. Per-item lists come from
-//! the file; every other crystallizable weapon and armor gets its grade's
-//! template with the chances scaled by its crystal count.
-
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
@@ -14,7 +9,6 @@ use crate::xml;
 
 const FILE: &str = "data/CrystallizableItems.xml";
 
-/// Java `ItemChanceHolder`: an item id, a percent chance and a count.
 #[derive(Clone, Copy, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct ChanceItem {
     pub id: i32,
@@ -24,7 +18,6 @@ pub struct ChanceItem {
 
 #[derive(Clone, Debug, Default, serde::Serialize, serde::Deserialize)]
 pub struct ItemCrystallizationData {
-    /// Java `_items`: the per-item reward lists, read and generated.
     items: FxHashMap<i32, Vec<ChanceItem>>,
 }
 
@@ -47,7 +40,6 @@ impl ItemCrystallizationData {
             Item(i32),
         }
 
-        // `(grade, weapon?)` → the template rewards.
         let mut templates: FxHashMap<(CrystalType, bool), Vec<ChanceItem>> = FxHashMap::default();
         let mut items: FxHashMap<i32, Vec<ChanceItem>> = FxHashMap::default();
         let mut cur = Cur::None;
@@ -91,7 +83,6 @@ impl ItemCrystallizationData {
                 _ => {}
             }
         }
-        // `generateCrystallizationData`.
         for t in item_data.all() {
             let weapon = match t.kind {
                 ItemKind::Weapon => true,
@@ -105,7 +96,6 @@ impl ItemCrystallizationData {
                 let rewards = template
                     .iter()
                     .map(|r| {
-                        // `calculateCrystallizeRewards`.
                         let mut chance = r.chance * f64::from(t.crystal_count);
                         let mut count = r.count;
                         if chance > 100.0 {
@@ -126,9 +116,8 @@ impl ItemCrystallizationData {
         Self { items }
     }
 
-    /// Java `getCrystallizationRewards(item)`: the grade's crystals at 100 %
-    /// (`crystal_count` already counts the enchant bonus), unless the item's
-    /// own list names them, then that list.
+    /// The grade's crystals at 100% unless the item's own list names them, then
+    /// that list; `crystal_count` already counts the enchant bonus.
     #[must_use]
     pub fn rewards(&self, item_id: i32, crystal_item: i32, crystal_count: i64) -> Vec<ChanceItem> {
         let base = ChanceItem {
@@ -165,8 +154,6 @@ mod tests {
         }
     }
 
-    /// A listed item keeps its own list, any other takes its grade's template
-    /// scaled by its crystal count, and with neither it yields only crystals.
     #[test]
     fn listed_generated_and_bare_rewards() {
         const CRYSTAL: i32 = 1461;
@@ -204,7 +191,6 @@ mod tests {
             "names the crystals itself"
         );
         assert_eq!(rewards(3), [crystals, (729, 50.0, 2)], "weapon template");
-        // 250 % is three times the count at a third of it.
         assert_eq!(rewards(4), [crystals, (729, 250.0 / 3.0, 6)]);
         assert_eq!(rewards(5), [crystals, (730, 25.0, 1)], "armor template");
         assert_eq!(rewards(6), [crystals], "no template of its grade");

@@ -1,22 +1,3 @@
-//! Who fights beside the player in Kartia's Labyrinth — port of the
-//! `KartiaHelper*` and `KartiaSupportTroop` scripts in
-//! `dist/game/data/scripts/instances/KartiasLabyrinth/`.
-//!
-//! In the solo labyrinth, Adolph (tank), Barton (warrior), Hayuk (archer),
-//! Eliyah (summoner) with three Guardian Spirits, and Elise (healer), less
-//! the one sent off as messenger. [`crate::scripts::instances::kartias_labyrinth`] sets each to
-//! work with the `start` event, where Java's listen for the instance's status
-//! 1. In both labyrinths, the prisoners who lived come back as support troops.
-//!
-//! Every 3 seconds a helper keeps up with its leader (Adolph with the player,
-//! a spirit with Eliyah, the others with Adolph) or joins the leader's fight;
-//! every 6 seconds it uses a skill. Adolph's death ends the instance.
-//!
-//! Java has a helper learn its leader from `onCreatureSee`, within 200; here
-//! it looks them up, so no one is left standing who never came that close.
-//! F214: the spirits are spawned by the very event that starts their timers,
-//! and could miss it.
-
 use crate::game_loop::helpers::is_playable;
 use crate::game_loop::npc::{npc_id_of, npc_template};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -24,24 +5,20 @@ use commons::number::ToNumber;
 use data::instance_data::TemplateParam;
 
 pub const NAME: &str = "KartiaHelpers";
-/// The event that sets a helper or a support troop to work.
 pub const START: &str = "start";
 
-/// The helpers' ids by the labyrinth's level: 85, 90, 95.
+/// Indexed by the labyrinth's level: 85, 90, 95.
 const ADOLPH: [i32; 3] = [33609, 33620, 33631];
 const ELIYAH: [i32; 3] = [33615, 33626, 33637];
 const HELPERS: [i32; 18] = [
-    33609, 33611, 33613, 33615, 33617, 33618, // 85
-    33620, 33622, 33624, 33626, 33628, 33629, // 90
-    33631, 33633, 33635, 33637, 33639, 33640, // 95
+    33609, 33611, 33613, 33615, 33617, 33618, 33620, 33622, 33624, 33626, 33628, 33629, 33631,
+    33633, 33635, 33637, 33639, 33640,
 ];
 const MIRRORS: [i32; 3] = [33798, 33799, 33800];
 
-/// Whom Eliyah has his spirits attack.
 const PREY: &str = "prey";
 const GUARDIANS: &str = "GUARDIANS";
 
-// NpcStringIds
 const FOR_THE_GODDESS: i32 = 1_801_273;
 const YOU_WILL_DIE: i32 = 1_801_275;
 const YOU_WILL_BE_DESTROYED: i32 = 1_801_276;
@@ -78,8 +55,7 @@ impl Role {
         })
     }
 
-    /// The template's skills and the line that goes with each. The first is
-    /// twice as likely as the others.
+    /// The first skill is twice as likely as the others.
     fn skills(self) -> &'static [(&'static str, i32)] {
         match self {
             Role::Adolph => &[
@@ -109,14 +85,11 @@ impl Role {
 
 pub struct KartiaHelpers;
 
-/// The first living NPC of one of `ids` in `world`.
 fn alive(ctx: &QuestCtx, world: i32, ids: &[i32]) -> Option<i32> {
     ids.iter()
         .find_map(|&id| ctx.instance_alive_npcs(world, id).first().copied())
 }
 
-/// A monster it may attack: not a mirror, and neither untargetable nor out
-/// of sight.
 fn is_prey(ctx: &QuestCtx, npc: i32, target: i32) -> bool {
     npc_template(ctx.world, target).is_some_and(data::npc_data::NpcTemplate::is_monster)
         && !npc_id_of(ctx.world, target).is_some_and(|id| MIRRORS.contains(&id))
@@ -125,7 +98,6 @@ fn is_prey(ctx: &QuestCtx, npc: i32, target: i32) -> bool {
         && ctx.can_see(npc, target)
 }
 
-/// One of the monsters in sight, or within `range`.
 fn random_prey(ctx: &QuestCtx, npc: i32, range: Option<i32>) -> Option<i32> {
     let prey: Vec<i32> = ctx
         .visible_npcs(npc, range)
@@ -158,7 +130,6 @@ fn keep_up(ctx: &mut QuestCtx, npc: i32, leader: i32, spread: i32) -> bool {
     true
 }
 
-/// `CHECK_ACTION`.
 fn check_action(ctx: &mut QuestCtx, world: i32, role: Role) {
     let npc = ctx.npc;
     let adolph = alive(ctx, world, &ADOLPH);
@@ -209,9 +180,8 @@ fn check_action(ctx: &mut QuestCtx, world: i32, role: Role) {
     }
 }
 
-/// `healFriends`: several below 80% (and above 1%) are healed by a fifth of their HP, the
-/// skill itself being for show; one gets Radiant Heal; with none, the player
-/// is recharged below half MP.
+/// The group heal is applied by hand, a fifth of max HP to each; the skill is
+/// only for show.
 fn heal(ctx: &mut QuestCtx, world: i32) {
     let npc = ctx.npc;
     let player = ctx.instance_first_player(world);
@@ -220,8 +190,7 @@ fn heal(ctx: &mut QuestCtx, world: i32) {
         .into_iter()
         .filter(|&o| npc_id_of(ctx.world, o).is_some_and(|id| HELPERS.contains(&id)))
         .chain(player)
-        // `(percent < 80) && (percent > 1)` on the whole-number
-        // `getCurrentHpPercent`: a friend at 1% or less is not healed.
+        // A friend at 1% HP or less is not healed.
         .filter(|&o| {
             let percent = (ctx.hp_fraction_of(o) * 100.0).to_i32();
             !ctx.is_oid_dead(o) && percent < 80 && percent > 1
@@ -259,7 +228,6 @@ fn heal(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// `USE_SKILL`.
 fn use_skill(ctx: &mut QuestCtx, world: i32, role: Role) {
     let npc = ctx.npc;
     let Some(prey) = ctx.npc_prey(npc) else {
@@ -306,7 +274,7 @@ const SUPPORT_TROOPS: [i32; 3] = [33642, 33644, 33646];
 
 impl QuestScript for KartiaHelpers {
     fn id(&self) -> i32 {
-        // An AI, not a quest.
+        // -1: an AI, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -333,7 +301,7 @@ impl QuestScript for KartiaHelpers {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // Only a script sends it: a player's bypass has a player.
+        // Only a script may start a helper: a player's bypass carries a player.
         if event != START || ctx.player != 0 {
             return None;
         }
@@ -376,7 +344,6 @@ impl QuestScript for KartiaHelpers {
         }
     }
 
-    /// A monster's blow: hit back, if it is not fighting already.
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,
@@ -412,7 +379,6 @@ impl QuestScript for KartiaHelpers {
             return;
         }
         match Role::of(ctx.npc_id) {
-            // "Kartia can't continue without Adolph."
             Some(Role::Adolph) => ctx.destroy_instance(world),
             Some(Role::Eliyah) => ctx.despawn_instance_group(world, GUARDIANS),
             _ => {}

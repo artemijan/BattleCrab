@@ -1,7 +1,3 @@
-//! The waiting lists: `OlympiadManager.registerNoble` / `unRegisterNoble` and
-//! their refusal messages. Who may ask at all is the Olympiad Manager's
-//! business (`scripts/ai/others/oly_manager.rs`).
-
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::world::World;
@@ -12,12 +8,10 @@ use data::model::olympiad::REG_CLOSE_BEFORE_END_MS;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
 
-/// `isRegisteredInComp`: waiting, or drawn for a bout that is not over.
 pub(crate) fn is_registered_in_comp(world: &World, object_id: i32) -> bool {
     world.olympiad.is_registered(object_id) || world.olympiad.is_in_competition(object_id)
 }
 
-/// Whether the competition period is on, with the refusal when it is not.
 fn in_comp_period(world: &World, object_id: i32) -> bool {
     if !world.olympiad.in_comp_period {
         send_sm(
@@ -29,9 +23,6 @@ fn in_comp_period(world: &World, object_id: i32) -> bool {
     world.olympiad.in_comp_period
 }
 
-/// `OlympiadManager.registerNoble` — join a match waiting list. Returns whether
-/// the character is now registered, sending the appropriate system message
-/// either way (Java's behaviour).
 pub(crate) fn register(world: &mut World, object_id: i32, kind: CompetitionType) -> bool {
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return false;
@@ -62,7 +53,6 @@ pub(crate) fn register(world: &mut World, object_id: i32, kind: CompetitionType)
         );
         return false;
     }
-    // `isRegistered` names the list it found, `isInCompetition` the bout.
     let waits_for = if world.olympiad.non_class_registers.contains(&object_id) {
         Some(CompetitionType::NonClassed)
     } else if world.olympiad.is_registered(object_id) {
@@ -125,7 +115,6 @@ pub(crate) fn register(world: &mut World, object_id: i32, kind: CompetitionType)
     true
 }
 
-/// `OlympiadManager.unRegisterNoble` — leave the waiting list.
 pub(crate) fn unregister(world: &mut World, object_id: i32) -> bool {
     if !in_comp_period(world, object_id) {
         return false;
@@ -163,7 +152,6 @@ pub(crate) fn unregister(world: &mut World, object_id: i32) -> bool {
     true
 }
 
-/// Send a system message with a single integer argument (the countdown seconds).
 pub(super) fn send_sm_int(world: &World, object_id: i32, sm_id: i16, value: i32) {
     send_sm_to_player(world, object_id, sm_id, &[SmParam::Int(value)]);
 }

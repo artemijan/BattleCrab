@@ -1,29 +1,9 @@
-//! The compiled-in scripts — the Rust counterpart of
-//! `dist/game/data/scripts/**.java` (which Java compiles at boot; here each
-//! script is a module registering a `QuestScript` trait object in
-//! [`build_registry`]). Framework in `game_loop/quests.rs`; this module is
-//! only the content.
-//!
-//! The folders mirror Java's, in snake case, down to the folder that holds
-//! the class; a class folder becomes the file (`ai/bosses/Anais/` is
-//! `ai/bosses/anais.rs`, `quests/Q00013_ParcelDelivery/` is
-//! `quests/q00013_parcel_delivery.rs`). The files at this level, and
-//! `quest_kinds/`, are Rust-only code several scripts share.
-
-/// The 60 village masters that the clan and alliance dialogs both attach to —
-/// Java's identical `NPCS` array in `ClanMaster` and `AllianceMaster`.
-///
-/// One list, because it is one fact: these are *the village masters*. Both
-/// scripts serve every one of them from a single page set numbered against a
-/// virtual npc id (`9000-NN` / `9001-NN`), so a master present in one list and
-/// absent from the other would answer one dialog and silently ignore the other.
 pub(crate) const VILLAGE_MASTERS: [i32; 60] = [
-    30026, 30031, 30037, 30066, 30070, 30109, 30115, 30120, 30154, 30174, //
-    30175, 30176, 30187, 30191, 30195, 30288, 30289, 30290, 30297, 30358, //
-    30373, 30462, 30474, 30498, 30499, 30500, 30503, 30504, 30505, 30508, //
-    30511, 30512, 30513, 30520, 30525, 30565, 30594, 30595, 30676, 30677, //
-    30681, 30685, 30687, 30689, 30694, 30699, 30704, 30845, 30847, 30849, //
-    30854, 30857, 30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
+    30026, 30031, 30037, 30066, 30070, 30109, 30115, 30120, 30154, 30174, 30175, 30176, 30187,
+    30191, 30195, 30288, 30289, 30290, 30297, 30358, 30373, 30462, 30474, 30498, 30499, 30500,
+    30503, 30504, 30505, 30508, 30511, 30512, 30513, 30520, 30525, 30565, 30594, 30595, 30676,
+    30677, 30681, 30685, 30687, 30689, 30694, 30699, 30704, 30845, 30847, 30849, 30854, 30857,
+    30862, 30865, 30894, 30897, 30900, 30905, 30910, 30913,
 ];
 pub mod ai;
 mod camp_assassination;
@@ -54,23 +34,16 @@ use std::sync::Arc;
 use crate::game_loop::quests::{QuestRegistry, QuestScript};
 use crate::game_loop::world::World;
 
-/// The object id a script stored in an instance's or a global variable. A
-/// number that does not fit is no object (0), never another one.
+/// A stored number that does not fit is no object (0), never another one.
 pub(crate) fn object_id(stored: i64) -> i32 {
     i32::try_from(stored).unwrap_or(0)
 }
 
-/// Put the scripts in a world fresh from `World::new`: the full registry
-/// ([`build_registry`]) and the engine's hooks (`hooks::HOOKS`). The boot
-/// passes it to `game_loop::spawn` (`GameThreadChannels::install_scripts`);
-/// the test fixtures and the bench world call it the same way.
 pub fn install(world: &mut World) {
     world.quests = Arc::new(build_registry());
     world.script_hooks = &hooks::HOOKS;
 }
 
-/// Java's `ScriptEngineManager.executeScriptList()` + the `Quest`
-/// constructor self-registration, collapsed into one boot-time list.
 #[expect(
     clippy::too_many_lines,
     reason = "one ordered list of every script; its order is the registration order"
@@ -360,8 +333,9 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::fairy_settlement_dailies::Q00773ToCalmTheFlood),
         Arc::new(quests::fairy_settlement_dailies::Q00774),
         Arc::new(ai::areas::fairy_settlement::large_cocoon::LargeCocoon),
-        // Before the labyrinth, whose script may close it on the boss's death.
-        // Ahead of the fights below, whose end clears the field they count in.
+        // Order matters: before the labyrinth, whose script may close it on the
+        // boss's death, and ahead of the fights below, whose end clears the
+        // field they count in.
         Arc::new(quests::q00040_a_special_order::Q00040ASpecialOrder),
         Arc::new(quests::q00128_pailaka_song_of_ice_and_fire::Q00128PailakaSongOfIceAndFire),
         Arc::new(quests::q00129_pailaka_devils_legacy::Q00129PailakaDevilsLegacy),
@@ -585,7 +559,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q10316_undecaying_memory_of_the_past::Q10316UndecayingMemoryOfThePast),
         Arc::new(quests::q10317_orbis_witch::Q10317OrbisWitch),
         Arc::new(quests::q10318_decaying_darkness::Q10318DecayingDarkness),
-        // Garden of Genesis and Fairy Settlement bosses (R18, R19).
         Arc::new(ai::areas::garden_of_genesis::apherus::Apherus),
         Arc::new(ai::areas::garden_of_genesis::apherus::ApherusLookout),
         Arc::new(ai::bosses::kimerian::KimerianCommon),
@@ -640,7 +613,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(quests::q00459_the_villain_of_the_underground_mine_teredor::Q00459TheVillainOfTheUndergroundMineTeredor),
         Arc::new(quests::q00460_precious_research_material::Q00460PreciousResearchMaterial),
         Arc::new(ai::bosses::teredor::teredor_warzone::TeredorWarzone),
-        // 759 counts who is in the cave before the raid is moved about.
+        // Order matters: 759 counts who is in the cave before the raid is moved
+        // about.
         Arc::new(quests::q00759_the_dwarven_nightmare_continues::Q00759TheDwarvenNightmareContinues),
         Arc::new(ai::bosses::trasken::Trasken),
         Arc::new(ai::bosses::trasken::Daichir),
@@ -653,7 +627,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ai::bosses::ramona::Ramona),
         Arc::new(ai::bosses::anais::Anais),
         Arc::new(ai::bosses::queen_shyeed::QueenShyeed),
-        // The Pailakas (R17).
         Arc::new(instances::pailaka_song_of_ice_and_fire::PailakaSongOfIceAndFire),
         Arc::new(instances::pailaka_devils_legacy::PailakaDevilsLegacy),
         Arc::new(instances::pailaka_injured_dragon::PailakaInjuredDragon),
@@ -662,7 +635,8 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ai::bosses::anakim_and_lilith::Necropolis::anakim()),
         Arc::new(ai::bosses::anakim_and_lilith::Necropolis::lilith()),
         Arc::new(ai::bosses::beleth::Beleth),
-        // 777 counts who is in reach of Tiat before her fortress is emptied.
+        // Order matters: 777 counts who is in reach of Tiat before her fortress
+        // is emptied.
         Arc::new(quests::q00777_slay_dark_lord_tiat::Q00777SlayDarkLordTiat),
         Arc::new(quests::q00779_utilize_the_darkness_seed_of_destruction::Q00779UtilizeTheDarknessSeedOfDestruction),
         Arc::new(ai::bosses::tiat::seed_of_destruction::SeedOfDestruction),
@@ -847,7 +821,6 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ai::areas::cruma_tower::cruma_alarm::CrumaAlarm),
         Arc::new(ai::areas::cruma_tower::cruma_alarm::CrumaTower),
         Arc::new(ai::areas::talking_island::awakening_master::AwakeningMaster),
-        // Salvation S8 — the Ertheia class transfers and their instances.
         Arc::new(quests::q10751_winds_of_fate_encounters::Q10751WindsOfFateEncounters),
         Arc::new(ai::others::mysterious_wizard::MysteriousWizard),
         Arc::new(ai::areas::fantasy_isle::handys_block_checker::HandysBlockChecker),
@@ -902,36 +875,22 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ai::others::valakas_teleporters::ValakasTeleporters),
         Arc::new(ai::others::teleport_with_charm::TeleportWithCharm),
         Arc::new(custom::events::team_vs_team::tvt::Tvt),
-        // ai/areas — slice 1: talk/teleporter NPCs.
         Arc::new(ai::areas::primeval_isle::elroki_teleporters::ElrokiTeleporters),
         Arc::new(ai::areas::pagan_temple::pagan_teleporters::PaganTeleporters),
         Arc::new(ai::areas::beast_farm::tunatun::Tunatun),
-        // ai/areas — slice 2: the small combat scripts.
         Arc::new(ai::areas::frozen_labyrinth::FrozenLabyrinth),
         Arc::new(ai::areas::pagan_temple::pagan_keys::PaganKeys),
         Arc::new(ai::areas::hot_springs::HotSprings),
         Arc::new(ai::areas::plains_of_dion::PlainsOfDion),
-        // ai/areas — slice 3: Den of Evil's Ragna Orcs (the zone's own
-        // Kasha-eye script is @Disabled on this dist with no eye spawns).
         Arc::new(ai::areas::den_of_evil::RagnaOrcLeaders),
         Arc::new(ai::areas::den_of_evil::FrightenedRagnaOrc),
-        // ai/areas — slice 4: the allied-tribe service NPCs (mirror pair).
-        // ai/areas — slice 5.
         Arc::new(ai::areas::forge_of_the_gods::ForgeOfTheGods),
         Arc::new(ai::areas::forge_of_the_gods::Rooney),
-        // ai/areas — slice 6: the Beast Farm feeding chain (BeastFarm.java's
-        // Gracia revamp NPCs never spawn on this dist — dead content).
         Arc::new(ai::areas::beast_farm::BeastFarm),
-        // ai/areas — slice 7: Primeval Isle (MonasteryOfSilence.java is dead
-        // content on this dist — none of its Gracia-era NPCs spawn).
         Arc::new(ai::areas::primeval_isle::PrimevalIsle),
-        // ai/areas — slice 8: the Four Sepulchers party dungeon.
         Arc::new(ai::areas::imperial_tomb::four_sepulchers::FourSepulchers),
         Arc::new(ai::areas::imperial_tomb::four_sepulchers::FourSepulchersBosses),
-        // ai/others — slice 1: the three wandering Mammon merchants (their
-        // 30-minute relocation beat lives in `game_loop::area_npcs`).
         Arc::new(ai::others::mammons::Mammons),
-        // ai/others — slice 2: the castle staff and the side banner.
         Arc::new(ai::others::castle_services::CastleSideEffect),
         Arc::new(ai::others::castle_services::CastleBlacksmith),
         Arc::new(ai::others::castle_services::CastleWarehouse),
@@ -945,21 +904,17 @@ pub fn build_registry() -> QuestRegistry {
         Arc::new(ai::others::fortress_services::SupportUnitCaptain),
         Arc::new(ai::others::fortress_services::CastleAmbassador),
         Arc::new(ai::others::fortress_services::Ballista),
-        // ai/others — slice 3: the small combat behaviours.
         Arc::new(ai::others::mob_behaviours::PolymorphingOnAttack),
         Arc::new(ai::others::mob_behaviours::TimakOrcTroopLeader),
         Arc::new(ai::others::mob_behaviours::FleeMonsters),
         Arc::new(ai::others::mob_behaviours::FairyTrees),
         Arc::new(ai::others::mob_behaviours::NonLethalableNpcs),
         Arc::new(ai::others::mob_behaviours::Scarecrow),
-        // ai/others — slice 5: the talk/utility tail.
         Arc::new(ai::others::misc_npcs::ArenaManager),
         Arc::new(ai::others::misc_npcs::ToIVortex),
         Arc::new(ai::others::misc_npcs::SymbolMaker),
         Arc::new(ai::others::misc_npcs::RandomWalkingGuards),
-        // ai/others — the Royal Training Camp recruiter (R11).
         Arc::new(ai::others::training_camp::TrainingCamp),
-        // ai/areas — round 7.
         Arc::new(ai::areas::gainak_underground::gainak_siege::GainakSiege),
         Arc::new(ai::areas::wastelands::Wastelands),
         Arc::new(ai::areas::seed_of_hellfire::zofan::Zofan),

@@ -1,17 +1,10 @@
-//! Letters from the Queen: Forsaken Plains (10782) — port of
-//! `dist/game/data/scripts/quests/Q10782_LettersFromTheQueenForsakenPlains/`,
-//! the Ertheia `LetterQuest` at 56–60: Navari's letter sends the player
-//! to Orven in Aden, who sends them on to Novian in the Forsaken Plains.
-
 use crate::scripts::letters_from_the_queen::{Answers, QueenLetter};
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10782_LettersFromTheQueenForsakenPlains";
 
-// NPCs
 const ORVEN: i32 = 30857;
 const NOVIAN: i32 = 33866;
-// Items
 const SOE_ADEN: i32 = 39576;
 const SOE_FORSAKEN_PLAINS: i32 = 39577;
 

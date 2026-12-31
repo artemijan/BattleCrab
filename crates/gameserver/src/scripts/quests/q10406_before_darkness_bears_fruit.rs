@@ -1,8 +1,3 @@
-//! Before Darkness Bears Fruit (10406) — port of
-//! `dist/game/data/scripts/quests/Q10406_BeforeDarknessBearsFruit/`: after
-//! Kartia's Seed, Shuvann wants ten of Kartia's flowers cut down. F176: the
-//! start button checks nothing; the port checks race, level and 10405.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels, NotRace},
@@ -23,7 +18,6 @@ const MAX_LEVEL: i32 = 65;
 const ERTHEIA: i32 = 6;
 const KILLED_COUNT: &str = "KILLED_COUNT";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33867-08.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33867-09.htm"),
@@ -33,7 +27,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33867-02.htm", Show),
     ("33867-03.htm", Show),

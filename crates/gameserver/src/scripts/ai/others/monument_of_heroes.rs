@@ -1,10 +1,5 @@
-//! Monument of Heroes NPCs — port of
-//! `dist/game/data/scripts/ai/others/MonumentOfHeroes/MonumentOfHeroes.java`:
-//! the certification of a new hero, an Infinity weapon and the Wings of Destiny
-//! Circlet for a hero, and a cloak for the first three of each class.
-//!
-//! **F259:** Java hands out the weapon of a `give_` bypass to anyone who sends
-//! one, as often as they like; here the gates of the weapon list hold for it.
+//! A `give_` bypass can be sent by anyone at any time, so the weapon list's
+//! checks must apply to it too.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::sm_ids;
@@ -15,11 +10,8 @@ const MONUMENTS: &[i32] = &[31690, 31769, 31770, 31771, 31772];
 const HERO_CLOAK: i32 = 30372;
 const GLORIOUS_CLOAK: i32 = 30373;
 const WINGS_OF_DESTINY_CIRCLET: i32 = 6842;
-/// `MonumentOfHeroes.WEAPONS`: the Infinity weapons, 30392 to 30405.
 const HERO_WEAPONS: std::ops::RangeInclusive<i32> = 30392..=30405;
-/// The first of the "a new hero" lines, one a class.
 const HERO_LINE_OF_CLASS_0: i32 = 13357;
-/// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
 
 impl QuestScript for MonumentOfHeroes {
@@ -102,8 +94,6 @@ fn send_inventory_full(ctx: &QuestCtx) {
     ctx.send_sm(sm_ids::UNABLE_TO_PROCESS_THIS_REQUEST_UNTIL_YOUR_INVENTORY_S_WEIGHT_AND_SLOT_COUNT_ARE_LESS_THAN_80_PERCENT_OF_CAPACITY);
 }
 
-/// `heroWeapon`: a hero opens the Infinity-weapon list (or the "already have
-/// one" page), gated on the inventory-80 % check.
 fn hero_weapon(ctx: &QuestCtx) -> Option<String> {
     if !is_hero(ctx) {
         return Some("MonumentOfHeroes-weaponNo.html".to_string());
@@ -122,7 +112,6 @@ fn hero_weapon(ctx: &QuestCtx) -> Option<String> {
     )
 }
 
-/// `heroCirclet`: a hero receives the Wings of Destiny Circlet once.
 fn hero_circlet(ctx: &mut QuestCtx) -> Option<String> {
     if !is_hero(ctx) {
         return Some("MonumentOfHeroes-circletNo.html".to_string());
@@ -138,8 +127,6 @@ fn hero_circlet(ctx: &mut QuestCtx) -> Option<String> {
     None
 }
 
-/// `receiveCloak`: the first of the player's class on the leaderboard gets the
-/// Hero Cloak, the second and third the Glorious Cloak.
 fn receive_cloak(ctx: &mut QuestCtx) -> Option<String> {
     let name = ctx.player_name();
     let place = crate::game_loop::olympiad::class_leader_board(ctx.world, ctx.player_class_id())
@@ -162,9 +149,6 @@ fn receive_cloak(ctx: &mut QuestCtx) -> Option<String> {
     None
 }
 
-/// `heroCertification`: the crowned-but-unclaimed noble is offered the
-/// certification, an already-claimed hero the "already certified" page, and
-/// everyone else the "not a hero" page.
 fn hero_certification(ctx: &QuestCtx) -> &'static str {
     if ctx.world.olympiad.is_unclaimed_hero(ctx.player) {
         "MonumentOfHeroes-heroCertification.html"
@@ -175,9 +159,6 @@ fn hero_certification(ctx: &QuestCtx) -> &'static str {
     }
 }
 
-/// `heroConfirm` — the button on `MonumentOfHeroes-heroCertification.html`: a
-/// crowned-but-unclaimed noble on their **base** class, level 85+, collects
-/// hero status here (Java `Hero.claimHero` plus its fanfare).
 fn hero_confirm(ctx: &mut QuestCtx) -> &'static str {
     if !ctx.world.olympiad.is_unclaimed_hero(ctx.player) {
         return "MonumentOfHeroes-heroCertificationNo.html";

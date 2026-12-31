@@ -1,19 +1,10 @@
-//! An Obvious Lie (32) — `quests/Q00032_AnObviousLie`. A level-45 errand:
-//! Maximilian sends the player to Gentler, whose "map" (an obvious lie) routes
-//! them via Miki the Cat and back; along the way Gentler asks for Medicinal
-//! Herbs (farmed from Alligators), Spirit Ore, and finally Armor Fragments +
-//! Gems — for which he crafts a pair of animal Ears (Cat, Raccoon, or Rabbit).
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 
-// NPCs
 const MAXIMILIAN: i32 = 30120;
 const GENTLER: i32 = 30094;
 const MIKI_THE_CAT: i32 = 31706;
-// Monster
 const ALLIGATOR: i32 = 20135;
-// Items
 const MAP_OF_GENTLER: i32 = 7165;
 const MEDICINAL_HERB: i32 = 7166;
 const MEDICINAL_HERB_COUNT: i64 = 20;
@@ -23,11 +14,9 @@ const ARMOR_FRAGMENTS: i32 = 36551;
 const ARMOR_FRAGMENTS_COUNT: i64 = 70;
 const GEMS: i32 = 36556;
 const GEMS_COUNT: i64 = 145;
-// Rewards
 const CAT_EARS: i32 = 6843;
 const RACCOON_EARS: i32 = 7680;
 const RABBIT_EARS: i32 = 7683;
-// Misc
 const MIN_LEVEL: i32 = 45;
 
 fn count(ctx: &QuestCtx, item: i32) -> i64 {
@@ -205,9 +194,7 @@ impl QuestScript for Q00032AnObviousLie {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMemberState(killer, 3, 3, npc)`: a cond-3 member near
-        // the Alligator, the killer three times as likely. Farm Medicinal Herbs
-        // to 20, then cond 4 (silently: the drop already played its sound).
+        // Cond 4 is set without its sound: the drop has already played one.
         if !ctx.retarget_random_party_member(3, 3) {
             return;
         }

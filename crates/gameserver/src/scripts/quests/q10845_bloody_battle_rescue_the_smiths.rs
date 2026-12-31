@@ -1,11 +1,3 @@
-//! Bloody Battle - Rescue the Smiths (10845) — port of
-//! `dist/game/data/scripts/quests/Q10845_BloodyBattleRescueTheSmiths/`: the
-//! five captive blacksmiths of Atelia Fortress set free, for Hurak, once, from
-//! 101 after "Seizing Supplies" for those the Royal Guards trust. F176 on the
-//! start button. F237: no page of the captives has the button that frees them,
-//! and three have no page at all; who has the quest now gets one. A captive
-//! was freed by anyone, at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -39,10 +31,8 @@ const CAPTIVES: [(i32, i32, i32); 5] = [
     (CAPTIVE_BLACKSMITH_SUMARI, 34149, RESCUING_SUMARI),
     (CAPTIVE_BLACKSMITH_TRAINEE_LANSIA, 34150, RESCUING_LANSIA),
 ];
-/// Bronk, whom nobody asks for.
 const FREED_BRONK: i32 = 34147;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "blackbird_hurak_q10845_02.htm"),
     (
@@ -55,10 +45,8 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[("quest_accept", AcceptAs("blackbird_hurak_q10845_05.htm"))];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "blackbird_hurak_q10845_01.htm"),
     (ANY, At(1), "blackbird_hurak_q10845_06.htm"),

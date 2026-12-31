@@ -1,7 +1,5 @@
-//! `character_skills_save.suppressed_time`: the seconds a cancelled buff stays
-//! switched off, so that logging out is no way around a cancel. Not a column
-//! of the Java schema, where a cancel removes the buff. Zero, the default, is
-//! a buff that works.
+//! `suppressed_time` is the seconds a cancelled buff stays switched off, so
+//! that logging out does not get around a cancel; 0 is a buff that works.
 
 use sea_orm_migration::prelude::*;
 

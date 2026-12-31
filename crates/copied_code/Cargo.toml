@@ -9,8 +9,7 @@ description = "Counts the statements copied between the workspace's functions"
 name = "copied_code"
 path = "src/lib.rs"
 
-# Nothing of the workspace: the pre-commit hook runs this crate's tests, and
-# must not wait for the game server to build.
+# No workspace dependencies: the pre-commit hook runs this crate's tests.
 [dev-dependencies]
 proc-macro2 = { version = "1", features = ["span-locations"] }
 quote = "1"

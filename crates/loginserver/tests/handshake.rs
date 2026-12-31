@@ -1,5 +1,3 @@
-//! What a client can get wrong before and after its login, and the limits on it.
-
 mod common;
 
 use std::time::Duration;
@@ -7,7 +5,6 @@ use std::time::Duration;
 use common::{Client, login, start_server, start_server_with, test_config};
 use loginserver::context::Timeouts;
 
-/// The server list and the choice of a server want the key of the login.
 #[tokio::test]
 async fn a_wrong_session_key_gets_login_fail() {
     let server = start_server(test_config()).await;
@@ -21,17 +18,15 @@ async fn a_wrong_session_key_gets_login_fail() {
         client.send(&request).await;
         let fail = client.recv().await.expect("an answer");
         assert_eq!(fail[..2], [0x01, 0x15], "{user}: REASON_ACCESS_FAILED");
-        // Java close(reason): the connection ends after the packet.
         assert!(client.recv().await.is_none(), "{user}: and closed");
     }
 }
 
-/// Nothing but a login is answered before the login, and it has to be whole.
 #[tokio::test]
 async fn a_connection_starts_with_a_whole_login() {
     let server = start_server(test_config()).await;
     let mut early = Client::connect(server.addr).await;
-    early.send(&[0x05, 0, 0, 0, 0, 0, 0, 0, 0]).await; // RequestServerList
+    early.send(&[0x05, 0, 0, 0, 0, 0, 0, 0, 0]).await;
     early.send(&fake_client::auth_login("early", "pw")).await;
     let reply = early.recv().await.expect("an answer");
     assert_eq!(reply[0], 0x03, "LoginOk is the first answer");
@@ -42,7 +37,6 @@ async fn a_connection_starts_with_a_whole_login() {
     assert!(cut.recv().await.is_none(), "closed without an answer");
 }
 
-/// The length alone closes the connection: nothing is read into memory.
 #[tokio::test]
 async fn a_packet_longer_than_any_login_is_refused() {
     use tokio::io::AsyncWriteExt;
@@ -54,8 +48,6 @@ async fn a_packet_longer_than_any_login_is_refused() {
     assert!(closed.expect("closed at once").is_none());
 }
 
-/// Each of these packets is answered, so without a limit one connection keeps
-/// the server busy for as long as it likes.
 #[tokio::test]
 async fn a_client_that_sends_too_many_packets_is_closed() {
     let server = start_server(test_config()).await;
@@ -64,7 +56,7 @@ async fn a_client_that_sends_too_many_packets_is_closed() {
 
     let mut answered = 0;
     let last = loop {
-        client.send(&[0x0E, 1, 0, 0, 0]).await; // RequestPIAgreementCheck
+        client.send(&[0x0E, 1, 0, 0, 0]).await;
         let reply = client.recv().await.expect("an answer");
         if reply[0] == 0x01 || answered == 500 {
             break reply;
@@ -76,8 +68,6 @@ async fn a_client_that_sends_too_many_packets_is_closed() {
     assert!(client.recv().await.is_none(), "and closed");
 }
 
-/// A client that never sends its login is hung up on; one that is logged in may
-/// think about the server list for longer.
 #[tokio::test]
 async fn a_client_that_does_not_log_in_is_closed() {
     let timeouts = Timeouts {
@@ -92,7 +82,6 @@ async fn a_client_that_does_not_log_in_is_closed() {
     let closed = tokio::time::timeout(Duration::from_secs(10), idle.recv()).await;
     assert!(closed.expect("the idle client is closed").is_none());
 
-    // The player connected first, so the limit is over for that connection too.
     let mut request = vec![0x05];
     request.extend_from_slice(&reply[1..9]);
     player.send(&request).await;
@@ -100,8 +89,6 @@ async fn a_client_that_does_not_log_in_is_closed() {
     assert_eq!(list[0], 0x04, "ServerList opcode");
 }
 
-/// The login server's answer to a client that is no client of ours: none, and
-/// the connection is closed.
 #[tokio::test]
 async fn only_tls_with_the_right_key_gets_in() {
     use tokio::io::{AsyncReadExt, AsyncWriteExt};
@@ -111,7 +98,6 @@ async fn only_tls_with_the_right_key_gets_in() {
     let refused = fake_client::tls::connect(server.addr, &other_key).await;
     assert!(refused.is_err(), "the client does not know this key");
 
-    // A client from before TLS.
     let mut plain = tokio::net::TcpStream::connect(server.addr).await.unwrap();
     plain.write_all(&[24, 0, 7, 0, 0, 0, 0, 0]).await.unwrap();
     let mut answer = Vec::new();

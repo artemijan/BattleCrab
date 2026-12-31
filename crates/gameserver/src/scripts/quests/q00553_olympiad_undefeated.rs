@@ -1,17 +1,9 @@
-//! Olympiad Undefeated (553) — port of
-//! `dist/game/data/scripts/quests/Q00553_OlympiadUndefeated/`: the Grand
-//! Olympiad Manager's daily for nobles of level 75 and up. Two, five and ten
-//! wins in a row bring a confirmation each; a loss takes them all back.
-//! F176: the start button checks nothing, and pressed again it restarted the
-//! quest; the port checks level and nobility and starts once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::olympiad_daily;
 
 pub const QUEST_NAME: &str = "Q00553_OlympiadUndefeated";
 
 const MANAGER: i32 = 31688;
-// Items
 const WIN_CONF_2: i32 = 17244;
 const WIN_CONF_5: i32 = 17245;
 const WIN_CONF_10: i32 = 17246;

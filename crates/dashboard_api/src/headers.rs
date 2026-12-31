@@ -1,10 +1,3 @@
-//! The security headers of every response (DASHBOARD.md §9).
-//!
-//! The website's own, above all its Content-Security-Policy, come from the
-//! website's build: `web/dashboard/security-headers.ts` writes them into
-//! `dist/_headers`, which Cloudflare applies where it serves the site and
-//! [`crate::web::site_headers`] reads here.
-
 use axum::extract::{Request, State};
 use axum::http::{HeaderName, HeaderValue, header};
 use axum::middleware::Next;
@@ -19,8 +12,6 @@ const COMMON: [(&str, &str); 4] = [
     ("strict-transport-security", "max-age=31536000"),
 ];
 
-/// The API answers with JSON: nothing in it may be run, loaded or framed, and
-/// no cache keeps what belongs to one account.
 const API: [(&str, &str); 2] = [
     (
         "content-security-policy",
@@ -51,7 +42,8 @@ pub async fn add_security_headers(
         }
     }
 
-    // Only for https (RFC 6797 §7.2). `secure_cookies` is the same question.
+    // HSTS is only for https (RFC 6797 §7.2); `secure_cookies` answers the same
+    // question.
     if !app.secure_cookies {
         headers.remove(header::STRICT_TRANSPORT_SECURITY);
     }

@@ -1,5 +1,3 @@
-//! R13: the `ai/others` NPC services, on the real templates and htmls.
-
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::space::position;
@@ -8,7 +6,6 @@ use commons::number::ToNumber;
 
 const SPOT: (i32, i32, i32) = (43000, -47700, -792);
 
-/// The real data, and the player in Rune.
 fn rune_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     dist_player(PLAYER, SPOT)
 }
@@ -18,8 +15,6 @@ fn near(world: &World, (x, y, _): (i32, i32, i32), radius: i32) -> bool {
     (px - x).abs() <= radius && (py - y).abs() <= radius
 }
 
-/// The Pathfinder Worker sends a player into the hall and a seal guardian
-/// sends them back, to Rune since no worker names a town.
 #[test]
 fn delusion_teleport_goes_in_and_comes_back() {
     let (mut world, _rx) = rune_world();
@@ -43,9 +38,6 @@ fn delusion_teleport_goes_in_and_comes_back() {
     );
 }
 
-/// A gatekeeper sends a player to the isle and Paddies returns them to that
-/// gatekeeper; without a remembered gatekeeper, Paddies says so and sends
-/// them to Rune.
 #[test]
 fn teleport_to_fantasy_returns_to_the_gatekeeper() {
     let (mut world, mut rx) = rune_world();
@@ -68,8 +60,6 @@ fn teleport_to_fantasy_returns_to_the_gatekeeper() {
     assert!(says(&drain(&mut rx), 1_600_019));
 }
 
-/// Moe calls for donations five minutes after spawning, three lines a
-/// second apart.
 #[test]
 fn aden_reconstructor_calls_for_donations() {
     let (mut world, mut rx) = rune_world();
@@ -83,8 +73,6 @@ fn aden_reconstructor_calls_for_donations() {
     assert!(says(&drain(&mut rx), 1_811_315));
 }
 
-/// Ancient adena for adena, one for one, with the bad-number and
-/// not-enough pages.
 #[test]
 fn the_black_marketeer_exchanges_ancient_adena() {
     let (mut world, mut rx) = rune_world();
@@ -117,13 +105,10 @@ fn the_black_marketeer_exchanges_ancient_adena() {
     assert_eq!(item_count(&world, PLAYER, 57), 40);
 }
 
-/// The device page follows its `device_place`, and `teleport_N` moves the
-/// player to the N-th point.
 #[test]
 fn the_nornil_device_teleports_by_number() {
     let (mut world, mut rx) = rune_world();
     let device = beside(&mut world, 33790);
-    // A device offers every place but its own.
     for (place, own, other) in [
         ("2", "teleport_2", "teleport_3"),
         ("3", "teleport_3", "teleport_2"),
@@ -142,8 +127,6 @@ fn the_nornil_device_teleports_by_number() {
     assert!(near(&world, (-87839, 49803, 0), 10), "no sixth point");
 }
 
-/// Star Stone Collection at level 3 on a red stone: a first roll under 33
-/// gives two stones; the stone is gone either way.
 #[test]
 fn collecting_a_star_stone() {
     let (mut world, mut rx) = rune_world();
@@ -172,9 +155,6 @@ fn collecting_a_star_stone() {
     );
 }
 
-/// A neutral player gets the whisper and the castle owner's greeting, and
-/// the button casts Blessing of Light; a player whose clan holds a Dark
-/// castle is turned away.
 #[test]
 fn the_proclaimer_greets_and_blesses() {
     let (mut world, mut rx) = rune_world();
@@ -207,8 +187,6 @@ fn the_proclaimer_greets_and_blesses() {
     assert!(!says(&out, 1_300_172), "no whisper for the Dark side");
 }
 
-/// Clanless, plain member and leader see their pages; the leader trades ten
-/// Blood Oaths for the configured reputation.
 #[test]
 fn the_clan_trader_buys_blood_oaths() {
     let (mut world, mut rx) = rune_world();
@@ -235,12 +213,10 @@ fn the_clan_trader_buys_blood_oaths() {
     assert_eq!(item_count(&world, PLAYER, 9910), 2, "two are not ten");
 }
 
-/// 5000 fame takes one PK off a second-class level-40 player; without PKs
-/// the manager says so.
 #[test]
 fn the_fame_manager_trades_fame_for_a_pk() {
     let (mut world, mut rx) = rune_world();
-    set_level_class(&mut world, PLAYER, 40, 2); // Gladiator
+    set_level_class(&mut world, PLAYER, 40, 2);
     {
         let p = world.player_mut(PLAYER);
         p.fame = 6000;
@@ -264,17 +240,11 @@ fn the_fame_manager_trades_fame_for_a_pk() {
     assert_eq!((p.fame, p.pk_kills), (6000, 0), "nothing to pay for");
 }
 
-// ---------------------------------------------------------------------------
-// R13b
-// ---------------------------------------------------------------------------
-
-/// The player joins clan 77, led by `leader`.
 fn join_clan(world: &mut World, leader: i32) {
     world.clans.insert(77, test_clan(77, leader));
     world.player_mut(PLAYER).clan_id = 77;
 }
 
-/// An NPC `dist` units east of the player.
 fn npc_east(world: &mut World, npc_id: i32, dist: i32) -> i32 {
     let (x, y, z) = position::pos_of(world, PLAYER).unwrap();
     game_loop::npc::spawn::spawn_npc_at(world, npc_id, x + dist, y, z, 0).expect("spawned")
@@ -285,12 +255,10 @@ fn attack(world: &mut World, npc: i32) {
     crate::game_loop::quests::notify_attack(world, PLAYER, npc, npc_id, None, false, 1.0);
 }
 
-/// Whether the object is there at all: a despawn takes it, a death does not.
 fn still_there(world: &World, oid: i32) -> bool {
     world.objects.has_component::<data::model::npc::Npc>(&oid)
 }
 
-/// A Prison Guard hates only racers: `onNpcHate` answers by the Event Timer.
 #[test]
 fn prison_guards_hate_only_racers() {
     let (mut world, _rx) = rune_world();
@@ -304,8 +272,6 @@ fn prison_guards_hate_only_racers() {
     assert!(hate(&mut world));
 }
 
-/// The Divine Beast leaves when its owner is not the Divine Beast
-/// transformation.
 #[test]
 fn the_divine_beast_leaves_an_untransformed_owner() {
     let (mut world, _rx) = rune_world();
@@ -315,8 +281,6 @@ fn the_divine_beast_leaves_an_untransformed_owner() {
     commons::assert_empty!(crate::game_loop::servitor::servitors_of(&world, PLAYER));
 }
 
-/// The Clan Flag blesses its summoner's clan; with a clanless summoner it
-/// falls at once.
 #[test]
 fn the_clan_flag_blesses_the_clan() {
     let (mut world, _rx) = rune_world();
@@ -333,8 +297,6 @@ fn the_clan_flag_blesses_the_clan() {
     assert!(!still_there(&world, flag), "no clan, no flag");
 }
 
-/// A Death Gate a player summoned closes after 30 s; one nobody summoned
-/// does nothing.
 #[test]
 fn a_death_gate_closes_after_thirty_seconds() {
     let (mut world, _rx) = rune_world();
@@ -347,7 +309,6 @@ fn a_death_gate_closes_after_thirty_seconds() {
     assert!(still_there(&world, stray));
 }
 
-/// The Dimensional Rifter pulls a far attacker to itself.
 #[test]
 fn the_dimensional_rifter_pulls_its_attacker() {
     let (mut world, mut rx) = rune_world();
@@ -359,7 +320,6 @@ fn the_dimensional_rifter_pulls_its_attacker() {
     assert!(says(&drain(&mut rx), 1_811_218));
 }
 
-/// Crimson Hatu Otis shouts once under 30 % HP.
 #[test]
 fn crimson_hatu_otis_rages_under_thirty_percent() {
     let (mut world, mut rx) = rune_world();
@@ -375,10 +335,6 @@ fn crimson_hatu_otis_rages_under_thirty_percent() {
     assert!(!says(&drain(&mut rx), 1_800_178), "only once");
 }
 
-// ---------------------------------------------------------------------------
-// R13c
-// ---------------------------------------------------------------------------
-
 const TICKET: i32 = 23622;
 const TICKET_OID: i32 = 0x3000_0001;
 
@@ -391,7 +347,6 @@ fn ticket_bypass(world: &mut World, name: &str) {
     bypass(world, 1, &rename);
 }
 
-/// The ticket's page carries its own object id in the rename button.
 #[test]
 fn the_name_change_ticket_opens_its_page() {
     let (mut world, mut rx) = rune_world();
@@ -404,9 +359,6 @@ fn the_name_change_ticket_opens_its_page() {
     );
 }
 
-/// A free alphanumeric name is taken and the ticket spent; a taken or
-/// non-alphanumeric one is refused and the ticket kept. Without a ticket the
-/// bypass does nothing.
 #[test]
 fn the_name_change_ticket_renames_its_holder() {
     let (mut world, mut rx) = rune_world();
@@ -439,8 +391,6 @@ fn the_name_change_ticket_renames_its_holder() {
     );
 }
 
-/// A caught monster with no player targeted vanishes after 2 s; one aimed at
-/// a player goes for them and leaves 50 s later.
 #[test]
 fn a_caught_monster_turns_on_its_target_then_leaves() {
     let (mut world, _rx) = rune_world();
@@ -459,16 +409,13 @@ fn a_caught_monster_turns_on_its_target_then_leaves() {
 }
 
 fn awaken(world: &mut World, level: i32) {
-    // Sigel Phoenix Knight (148): `SIXTH_CLASS_GROUP`.
     set_level_class(world, PLAYER, level, 148);
 }
 
-/// The minion lists the level 85 places, the level 90 ones from 90, never
-/// its own; a non-awakened player is turned away.
 #[test]
 fn hermuncus_minion_lists_by_level() {
     let (mut world, mut rx) = rune_world();
-    let minion = beside(&mut world, 33560); // stands at Schuttgart
+    let minion = beside(&mut world, 33560);
     set_level_class(&mut world, PLAYER, 90, 88);
     event(&mut world, minion, "HermuncusMinion", "teleportList");
     assert!(!any_html(&mut rx).contains("Script HermuncusMinion teleport "));
@@ -488,8 +435,6 @@ fn hermuncus_minion_lists_by_level() {
     assert!(any_html(&mut rx).contains("teleport 1010724"));
 }
 
-/// F137: a level 90 place is refused below 90 even by hand; at 85 a listed
-/// one costs 150 000.
 #[test]
 fn hermuncus_minion_answers_only_its_list() {
     let (mut world, _rx) = rune_world();
@@ -505,21 +450,19 @@ fn hermuncus_minion_answers_only_its_list() {
     assert!(near(&world, (-15826, 30477, 0), 200));
 }
 
-/// F138: exactly the fee unseals; the roll picks the grade.
 #[test]
 fn weaver_olf_unseals_for_exactly_the_fee() {
     let (mut world, _rx) = rune_world();
     let olf = beside(&mut world, 32610);
     give_item(&mut world, PLAYER, 0x3000_0002, 57, 3200);
     give_item(&mut world, PLAYER, 0x3000_0003, 13898, 1);
-    world.force_rolls([5]); // high grade
+    world.force_rolls([5]);
     event(&mut world, olf, "WeaverOlf", "0_grade_pin");
     assert_eq!(item_count(&world, PLAYER, 57), 0);
     assert_eq!(item_count(&world, PLAYER, 13898), 0);
     assert_eq!(item_count(&world, PLAYER, 13904), 1);
 }
 
-/// Without the sealed item, or the fee, Olf says so.
 #[test]
 fn weaver_olf_refuses_without_the_item_or_fee() {
     let (mut world, mut rx) = rune_world();
@@ -533,8 +476,6 @@ fn weaver_olf_refuses_without_the_item_or_fee() {
     assert_eq!(item_count(&world, PLAYER, 14905), 1);
 }
 
-/// A slain dragon is announced, Tersi's Heralds stand in the nine towns,
-/// shout every five minutes, buff, and leave after four hours.
 #[test]
 fn tersis_heralds_celebrate_a_dragon() {
     let (mut world, mut rx) = rune_world();
@@ -543,8 +484,6 @@ fn tersis_heralds_celebrate_a_dragon() {
     assert!(says(&drain(&mut rx), 901_900_151));
     assert_eq!(world.npcs_with_id(4326).len(), 9);
 
-    // Stand next to the Rune herald (44153, -48520): `broadcastSay(NPC_GENERAL)`
-    // reaches 1250.
     game_loop::death::teleport_player(&mut world, PLAYER, 44100, -48520, -792);
     advance_ticks(&mut world, 3001);
     let out = drain(&mut rx);
@@ -554,7 +493,6 @@ fn tersis_heralds_celebrate_a_dragon() {
             .any(|&m| says(&out, m)),
         "the Rune herald shouts"
     );
-    // A herald at hand (the towns' ones are out of reach of the test spot).
     let rune = beside(&mut world, 4326);
     event(&mut world, rune, "TersisHerald", "giveBuff");
     advance_ticks(&mut world, 30);
@@ -566,8 +504,6 @@ fn tersis_heralds_celebrate_a_dragon() {
 
 const VALAKAS_ID: i32 = 29028;
 
-/// A provisional hall's members enter through Kerry and leave through the
-/// maid, back where they stood.
 #[test]
 fn a_provisional_hall_is_entered_and_left() {
     let (mut world, mut rx) = rune_world();
@@ -586,14 +522,12 @@ fn a_provisional_hall_is_entered_and_left() {
     assert!(near(&world, SPOT, 100), "back where they stood");
 }
 
-/// When the lease runs out the hall is free again.
 #[test]
 fn a_provisional_lease_runs_out() {
     let (mut world, _rx) = rune_world();
     let gv = |w: &mut World, k: &str, v: i64| crate::game_loop::upkeep::global_vars::set(w, k, &v);
     gv(&mut world, "PCH_OWNER_190", 77);
     gv(&mut world, "PCH_TIME_190", 1);
-    // A lease still running is left alone.
     gv(&mut world, "PCH_OWNER_191", 78);
     gv(&mut world, "PCH_TIME_191", commons::util::now_millis());
     crate::scripts::ai::others::provisional_halls::restore_resets(&mut world);
@@ -611,7 +545,6 @@ fn set_pc_points(world: &mut World, points: i32) {
     world.player_mut(PLAYER).pccafe_points = points;
 }
 
-/// F140: the Harp and Lute buttons work, and the set gives all six.
 #[test]
 fn the_guildsman_plays_all_six_melodies() {
     let (mut world, _rx) = rune_world();
@@ -624,15 +557,12 @@ fn the_guildsman_plays_all_six_melodies() {
 
     event(&mut world, guildsman, "AdventureGuildsman", "buff_group");
     advance_ticks(&mut world, 5);
-    // Guitar (9277) and Lute (9275) share `BUFF_SPECIAL_MOVE` at one level:
-    // Lute, cast after it, takes the slot.
     for melody in [9273, 9274, 9275, 9276, 9278] {
         assert!(has_buff(&world, PLAYER, melody), "{melody}");
     }
     assert_eq!(pc_points(&world), 60);
 }
 
-/// F141: one lottery ticket a day; the daily reset hands out the next.
 #[test]
 fn one_pc_lottery_ticket_a_day() {
     let (mut world, mut rx) = rune_world();
@@ -661,7 +591,6 @@ fn one_pc_lottery_ticket_a_day() {
     assert_eq!(item_count(&world, PLAYER, 15358), 2);
 }
 
-/// A prize ticket pays its points, and the client's counter hears of it.
 #[test]
 fn a_prize_ticket_pays_pc_points() {
     let (mut world, mut rx) = rune_world();
@@ -679,8 +608,6 @@ fn a_prize_ticket_pays_pc_points() {
     );
 }
 
-/// The talisman multisell follows the class group; a seal needs an
-/// awakened class.
 #[test]
 fn the_guildsman_trades_by_class() {
     let (mut world, mut rx) = rune_world();
@@ -695,7 +622,6 @@ fn the_guildsman_trades_by_class() {
     assert_eq!(item_count(&world, PLAYER, 17743), 20);
     assert_eq!(item_count(&world, PLAYER, 17739), 0);
 
-    // Sigel (148) has the first list of a grade, Tyrr (152) the second.
     for (class, r_grade, r90_grade) in [(148, 735, 743), (152, 736, 744)] {
         set_level_class(&mut world, PLAYER, 85, class);
         for (grade, list) in [("R", r_grade), ("R90", r90_grade)] {
@@ -707,7 +633,6 @@ fn the_guildsman_trades_by_class() {
     }
 }
 
-/// A court magician in the castle the player's clan holds.
 fn court_magician(world: &mut World) -> i32 {
     let magician = beside(world, 35648);
     let castle = world
@@ -737,7 +662,6 @@ fn the_court_magician_serves_only_the_castle_clan() {
     assert_eq!(item_count(&world, PLAYER, 34925), 0);
 }
 
-/// The castle's side picks the cloak, once.
 #[test]
 fn the_court_magician_hands_out_the_castles_cloak() {
     let (mut world, mut rx) = rune_world();
@@ -751,7 +675,6 @@ fn the_court_magician_hands_out_the_castles_cloak() {
     assert!(!any_html(&mut rx).is_empty(), "courtmagician-08.html");
 }
 
-/// F143: an 85 asking for active talismans gets the active list.
 #[test]
 fn the_court_magician_opens_the_active_r85_list() {
     let (mut world, mut rx) = rune_world();
@@ -796,7 +719,6 @@ fn the_court_magician_trades_epaulettes_for_a_talisman() {
     assert_eq!(item_count(&world, PLAYER, 9914), 1);
 }
 
-/// No Clan Gate on the lord: the "not now" page.
 #[test]
 fn the_clan_gate_jump_needs_the_lords_gate() {
     let (mut world, mut rx) = rune_world();
@@ -807,7 +729,6 @@ fn the_clan_gate_jump_needs_the_lords_gate() {
     assert!(near(&world, SPOT, 100));
 }
 
-/// The lord's Clan Gate (3632) is up: the member lands where the lord stands.
 #[test]
 fn the_clan_gate_jump_goes_to_the_lord() {
     const LORD: i32 = 7602;
@@ -830,8 +751,6 @@ fn summoned_here(world: &mut World, npc_id: i32) -> i32 {
         .expect("spawned")
 }
 
-/// F144: the cake from 22034 casts its own buff, 22035, on those around; one
-/// nobody set down stays idle.
 #[test]
 fn the_birthday_cake_casts_its_own_buff() {
     let (mut world, _rx) = rune_world();
@@ -844,13 +763,10 @@ fn the_birthday_cake_casts_its_own_buff() {
     assert!(has_buff(&world, PLAYER, 22035));
 }
 
-/// F145: a one-creature buff goes to the summoner, and the stone raises it
-/// a level each reuse up to three.
 #[test]
 fn the_protection_stone_raises_its_summoners_buff() {
     let (mut world, _rx) = rune_world();
     summoned_here(&mut world, 13423);
-    // First cast at 3 s, landing after its 1.5 s hit time; then every 4 s.
     advance_ticks(&mut world, 50);
     let level = |w: &World| effects::maybe_buff_level(w, PLAYER, 11360);
     assert_eq!(level(&world), Some(1));
@@ -860,7 +776,6 @@ fn the_protection_stone_raises_its_summoners_buff() {
     assert_eq!(level(&world), Some(3), "capped at three");
 }
 
-/// Sumiel with her nine furnaces in a row east of the player.
 fn furnace_room(world: &mut World) -> (i32, Vec<i32>) {
     let (x, y, z) = position::pos_of(world, PLAYER).unwrap();
     let burners: Vec<i32> = (0..9)
@@ -892,14 +807,11 @@ fn torch(world: &mut World, burner: i32) {
     );
 }
 
-/// Start the game and sit through the pattern (1 s + 4 s + nine 3 s pots).
 fn play_pattern(world: &mut World, sumiel: i32) {
     event(world, sumiel, "Minigame", "restart");
     advance_ticks(world, 330);
 }
 
-/// The furnaces take Torch Light; the pattern uses all nine (F149); lighting
-/// it in order wins the chest, which does not fight.
 #[test]
 fn lighting_the_furnaces_in_order_wins_the_chest() {
     let (mut world, mut rx) = rune_world();
@@ -933,8 +845,6 @@ fn lighting_the_furnaces_in_order_wins_the_chest() {
     );
 }
 
-/// F148: a miss costs one attempt, the next hit carries on, and nothing
-/// counts before the pattern ends or after the try is over.
 #[test]
 fn a_miss_costs_one_attempt_and_play_goes_on() {
     let (mut world, mut rx) = rune_world();
@@ -975,7 +885,6 @@ fn a_miss_costs_one_attempt_and_play_goes_on() {
     assert_eq!(pot(&world), Some(0));
 }
 
-/// F150: the teleport sends no chat line.
 #[test]
 fn sumiels_teleport_says_nothing() {
     use network::server_packets::opcodes::{NPC_SAY, SAY2};
@@ -1003,7 +912,6 @@ fn ex_sub(p: &[u8]) -> Option<i16> {
 
 fn beauty_result(out: &[Vec<u8>]) -> Option<i32> {
     use network::server_packets::opcodes::EX_RESPONSE_BEAUTY_REGIST_RESET;
-    // adena (8), tickets (8), type (4), then the result.
     out.iter()
         .find(|p| ex_sub(p) == Some(EX_RESPONSE_BEAUTY_REGIST_RESET))
         .map(|p| i32::from_le_bytes(p[23..27].try_into().unwrap()))
@@ -1013,7 +921,6 @@ fn look(world: &World) -> (i32, i32, i32) {
     crate::game_loop::character::beauty_shop::current_look(world, PLAYER)
 }
 
-/// The hostess opens the shop on its change page with the face list.
 #[test]
 fn la_vie_en_rose_opens_the_beauty_shop() {
     use network::server_packets::opcodes::{EX_RESPONSE_BEAUTY_LIST, EX_SHOW_BEAUTY_MENU};
@@ -1031,8 +938,6 @@ fn la_vie_en_rose_opens_the_beauty_shop() {
     assert!(!any_html(&mut rx).is_empty(), "33825-norestore.html");
 }
 
-/// A new hair and colour for tickets and adena; then the same hair and
-/// colour with a new face charges only the face (F154); then the reset.
 #[test]
 fn the_beauty_shop_changes_and_restores_the_look() {
     use network::client_packets::ex_opcodes as exop;
@@ -1056,7 +961,6 @@ fn the_beauty_shop_changes_and_restores_the_look() {
     assert_eq!(look(&world).2, 20001);
     assert_eq!(item_count(&world, PLAYER, 57), 15_000_000, "the face only");
 
-    // Restore: hair 1M + colour 0 + face 0.5M.
     beauty_send(
         &mut world,
         exop::REQUEST_SHOW_RESET_SHOP_LIST,
@@ -1069,8 +973,6 @@ fn the_beauty_shop_changes_and_restores_the_look() {
     ));
 }
 
-/// Not enough tickets, or a race and sex with no list of its own (F153):
-/// refused, nothing taken.
 #[test]
 fn the_beauty_shop_refuses_and_takes_nothing() {
     use network::client_packets::ex_opcodes as exop;
@@ -1095,8 +997,6 @@ fn the_beauty_shop_refuses_and_takes_nothing() {
     }
 }
 
-/// The player, of `level` and `class`, beside a new `npc_id`; nothing waits in
-/// the queue.
 fn beside_as(npc_id: i32, level: i32, class: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, mut rx) = rune_world();
     let npc = beside(&mut world, npc_id);
@@ -1105,8 +1005,6 @@ fn beside_as(npc_id: i32, level: i32, class: i32) -> (World, UnboundedReceiver<b
     (world, rx, npc)
 }
 
-/// R14: the Proof of Courage master (Gludio's 32153) turns away a base class
-/// and a class it doesn't serve, and opens multisell 717 to a Warrior.
 #[test]
 fn proof_of_courage_serves_its_classes() {
     let (mut world, mut rx, npc) = beside_as(32153, 20, 0);
@@ -1130,8 +1028,6 @@ fn proof_of_courage_serves_its_classes() {
     assert!(drain(&mut rx).iter().any(|p| p[0] == 0xD0), "multisell");
 }
 
-/// R14: the Proof of Justice master wants the proof in the bag as well as a
-/// second-transfer class it serves.
 #[test]
 fn proof_of_justice_wants_the_proof() {
     let (mut world, mut rx, npc) = beside_as(30288, 40, 2);
@@ -1143,8 +1039,6 @@ fn proof_of_justice_wants_the_proof() {
     assert!(drain(&mut rx).iter().any(|p| p[0] == 0xD0), "multisell");
 }
 
-/// Franco answers the first-transfer question by race and calling, and his
-/// mystic page's own links lead on.
 #[test]
 fn franco_explains_the_first_transfer() {
     let (mut world, mut rx, npc) = beside_as(32153, 1, 10);
@@ -1160,7 +1054,6 @@ fn franco_explains_the_first_transfer() {
         "its sub-page"
     );
 
-    // An elf is sent elsewhere.
     world.player_mut(PLAYER).race = 1;
     set_level_class(&mut world, PLAYER, 1, 25);
     drain(&mut rx);
@@ -1171,8 +1064,6 @@ fn franco_explains_the_first_transfer() {
     );
 }
 
-/// Round 9: Devon's fighter page links the Assassin pages `32160-10` and
-/// `32160-11`, which Java's `onEvent` list leaves out; both open.
 #[test]
 fn devon_serves_the_assassin_pages() {
     let (mut world, mut rx) = rune_world();
@@ -1189,7 +1080,6 @@ fn devon_serves_the_assassin_pages() {
     }
 }
 
-/// Zenya's and Belas's teleports: Belas wants a Mark of Trust first.
 #[test]
 fn area_teleporters_send_the_player_on() {
     let (mut world, mut rx) = rune_world();
@@ -1207,7 +1097,6 @@ fn area_teleporters_send_the_player_on() {
     assert!(near(&world, (-59485, 79782, 0), 100), "the west side");
 }
 
-/// Alexandria takes the whole material set for an agathion, or nothing.
 #[test]
 fn alexandria_trades_materials_for_an_agathion() {
     let (mut world, mut rx) = rune_world();
@@ -1236,7 +1125,6 @@ fn alexandria_trades_materials_for_an_agathion() {
     assert_eq!(agathions, 1, "one agathion");
 }
 
-/// A Genesis statue calls its keeper once, then waits out its reuse.
 #[test]
 fn a_genesis_statue_calls_its_keeper_once() {
     let (mut world, mut rx) = rune_world();
@@ -1251,8 +1139,6 @@ fn a_genesis_statue_calls_its_keeper_once() {
     assert!(!any_html(&mut rx).is_empty(), "the wait page");
 }
 
-/// A party enters the level 29 labyrinth through a captain, weakens the boss
-/// by killing the shaman, and is locked out once the boss is dead.
 #[test]
 fn a_party_runs_a_kamaloka_labyrinth() {
     use crate::game_loop::space::instances;
@@ -1261,7 +1147,6 @@ fn a_party_runs_a_kamaloka_labyrinth() {
     let _rx2 = ingame_player(&mut world, 2, MATE, SPOT.0 + 40, SPOT.1, SPOT.2);
     let captain = beside(&mut world, 30332);
 
-    // Alone, then with a party of the wrong level: no way in.
     set_level_class(&mut world, PLAYER, 29, 1);
     event(&mut world, captain, "Kamaloka", "2");
     assert_eq!(
@@ -1299,7 +1184,6 @@ fn a_party_runs_a_kamaloka_labyrinth() {
     assert_eq!(of(&world, 25616).len(), 1, "the miniboss");
     assert_eq!(of(&world, 32496).len(), 1, "the way out");
 
-    // A minion comes back; the shaman's death stops that and marks the boss.
     let shaman = world.instances.get_var(instance, "shaman").to_i32();
     let minion = of(&world, 22486)
         .into_iter()

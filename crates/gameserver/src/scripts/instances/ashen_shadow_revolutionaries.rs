@@ -1,11 +1,3 @@
-//! The Ashen Shadow Revolutionaries (instance template 260) — port of
-//! `dist/game/data/scripts/instances/AshenShadowRevolutionaries/`: Gludin,
-//! occupied. One of five townsfolk waits in a chest by the gate with a task;
-//! two signalmen call two commanders, and with the second the town is free.
-//!
-//! F249: whoever had left could not come back, and each member's entry was
-//! asked of the template again.
-
 use crate::game_loop::npc::spawn_scripts::{SpawnActivity, random_animation_enabled};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
@@ -33,7 +25,6 @@ const ENTER: (i32, i32, i32) = (-77684, 155_984, -3194);
 const QUEST_GIVER_AT: (i32, i32, i32, i32) = (-77648, 155_665, -3190, 21220);
 const COMMANDER_AT: [(i32, i32, i32, i32); 2] =
     [(-81911, 154_244, -3177, 0), (-83028, 150_866, -3128, 0)];
-/// The magic shop, the smithy, the grocery.
 const SPY_DWARF_AT: [(i32, i32, i32, i32); 3] = [
     (-81313, 152_102, -3124, 21220),
     (-83168, 155_408, -3175, 64238),
@@ -46,7 +37,6 @@ const MAGIC_SQUARE: i16 = 24;
 const TOP_CENTER: i32 = 2;
 const THERE_S_NO_ONE_RIGHT: i32 = 83113;
 const OPEN_THIS_BOX: i32 = 1_802_975;
-/// How did you know I was here? … I only helped for a little!
 const SPY_DWARF_FIRST_LINE: i32 = 1_802_982;
 const SPY_DWARF_LINES: i32 = 6;
 const KEEP_THE_FORMATION: i32 = 1_802_988;
@@ -119,7 +109,6 @@ fn open_box(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for AshenShadowRevolutionaries {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -252,7 +241,6 @@ impl QuestScript for AshenShadowRevolutionaries {
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
-        // `setRandomWalking(false)`; the animation stays the template's.
         let animates = ctx
             .world
             .objects
@@ -270,10 +258,9 @@ impl QuestScript for AshenShadowRevolutionaries {
         }
     }
 
-    /// `onExitZone`: a player leaving Gludin's zone inside the instance goes
-    /// back to the entrance at once, dead or alive — not the Pailakas'
-    /// `send_back` (a second later, the living only). On the next tick, out
-    /// of the zone pass; not one already teleporting (out of the instance).
+    /// Leaving Gludin's zone sends the player, dead or alive, back to the
+    /// entrance on the next tick, outside the zone pass; one already
+    /// teleporting is left alone.
     fn on_exit_zone(&self, ctx: &mut QuestCtx, creature: i32, _zone_id: i32) {
         let teleporting = ctx
             .world

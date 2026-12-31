@@ -1,7 +1,3 @@
-//! `m20261029_000001_paperdoll_37` against Interlude rows: every equipped item
-//! from slot 17 up moves past the five new agathion slots, and nothing else
-//! moves.
-
 use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;
@@ -63,7 +59,6 @@ async fn interlude_slots_from_17_move_past_the_agathions() {
         ]
     );
 
-    // An agathion worn on Salvation has nowhere to go on the way down.
     sqlx::query(
         "INSERT INTO items (owner_id, object_id, item_id, count, enchant_level, loc, loc_data) \
          VALUES (1, 8, 107, 1, 0, 'PAPERDOLL', 19)",
@@ -71,7 +66,6 @@ async fn interlude_slots_from_17_move_past_the_agathions() {
     .execute(&pool)
     .await
     .unwrap();
-    // Roll back through the paperdoll migration and every one after it.
     let after = migration::Migrator::migrations().len().to_u32() - paperdoll;
     migration::Migrator::down(&db, Some(after)).await.unwrap();
     assert_eq!(

@@ -1,11 +1,3 @@
-//! Endrigo's two hunts in the Guillotine Fortress (10379, 10380) — port of
-//! `Q10379_AnUninvitedGuest` and `Q10380_TheExecutionersExecution` in
-//! `dist/game/data/scripts/quests/`: one of the executed in twenty calls
-//! Scaldisect the Furious, then the Guillotine of Death himself.
-//!
-//! F176 on the start buttons. F222: 10380 paid at any step; both counts were
-//! always sent as none; and the line at Scaldisect's coming lacked the name.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::areas::guillotine_fortress::{EXECUTED, SCALDISECT};
 use crate::scripts::quests::q10377_the_invaded_execution_grounds::QUEST_NAME as EXECUTION_GROUNDS;
@@ -34,11 +26,9 @@ pub struct EndrigosHunt {
     after: &'static str,
     prey: i32,
     prey_stays_ms: u64,
-    /// The cond its death brings; the one before is when it counts.
+    /// The cond the death brings; kills count at the one before.
     done: i32,
-    /// What the kills that count are: the executed, and the prey.
     kills: [i32; 12],
-    /// The page of the start button's, the reward's, and the ones between.
     start: &'static str,
     reward: &'static str,
     pages: &'static [&'static str],
@@ -127,8 +117,6 @@ impl QuestScript for EndrigosHunt {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // 10380's answer is the no-quest page unless an event names another;
-        // 10379's is none.
         let refused = |ctx: &QuestCtx| (self.id == Q10380.id).then(|| ctx.no_quest_html());
         if !ctx.has_qs() {
             return refused(ctx);
@@ -185,7 +173,6 @@ impl QuestScript for EndrigosHunt {
             }
             ctx.retarget(member);
             if ctx.npc_id == self.prey {
-                // Scaldisect has to have been called; the Guillotine not.
                 if ctx.is_cond(self.done - 1) {
                     ctx.set_var(&self.prey.to_string(), "1");
                     ctx.send_npc_log_list();

@@ -1,6 +1,3 @@
-//! Handy's Block Checker (`HandysBlockCheckerManager`, `BlockCheckerManager`,
-//! `Block`, `FlipBlock`), from Salvation's Java.
-
 use super::*;
 use crate::game_loop::events::block_checker;
 use commons::number::ToNumber;
@@ -9,7 +6,6 @@ use data::model::components::player::BlockCheckerPlayer;
 use network::client_packets as cp;
 use network::server_packets::sm_ids;
 
-/// Clients 1..=5, objects 3001..=3005, all by Handy.
 const P: [i32; 5] = [3001, 3002, 3003, 3004, 3005];
 const MANAGER: i32 = 32521;
 const BLOCK_LIST: i16 = 0x98;
@@ -74,7 +70,6 @@ fn change_team(world: &mut World, oid: i32, team: i32) {
     send_two(world, oid, opcode, [-1, team]);
 }
 
-/// Four players in, three ready: the match is on.
 fn started(world: &mut World) {
     for oid in &P[..4] {
         join(world, *oid);
@@ -83,8 +78,8 @@ fn started(world: &mut World) {
         ready(world, *oid);
     }
     assert!(arena(world).started);
-    // The clients land (`Appearing` → `onTeleported`): zones are revalidated
-    // only once the teleport completes.
+    // Zones are revalidated only once the teleport completes, so the clients
+    // have to land first.
     for oid in P {
         if let Some(client) = crate::game_loop::helpers::client_for_player(world, oid) {
             crate::game_loop::death::handle_appearing(world, client);
@@ -92,9 +87,6 @@ fn started(world: &mut World) {
     }
 }
 
-/// Players alternate sides, red first; each join is announced to the arena
-/// and the newcomer gets the roster. With two a side, everyone is asked
-/// whether they are ready.
 #[test]
 fn joining_fills_the_sides() {
     let (mut world, mut rx) = world();
@@ -114,7 +106,6 @@ fn joining_fills_the_sides() {
             .any(|p| is_ex(p, BLOCK_LIST) && p[3..7] == 4i32.to_le_bytes())
     );
 
-    // Joining twice is refused.
     drain(&mut rx[1]);
     join(&mut world, P[1]);
     assert!(has_sm(
@@ -123,8 +114,6 @@ fn joining_fills_the_sides() {
     ));
 }
 
-/// Leaving takes ten seconds to forgive. F49: a side emptied in the lobby
-/// sends nobody anywhere.
 #[test]
 fn leaving_the_lobby() {
     let (mut world, mut rx) = world();
@@ -148,7 +137,6 @@ fn leaving_the_lobby() {
     assert_eq!(arena(&world).blue, vec![P[1]]);
 }
 
-/// F50: only a rostered player changes side or votes, and once.
 #[test]
 fn outsiders_neither_vote_nor_join_by_packet() {
     let (mut world, _rx) = world();
@@ -170,14 +158,12 @@ fn outsiders_neither_vote_nor_join_by_packet() {
     assert!(arena(&world).started);
 }
 
-/// F51: with fair play, four against one becomes three against two.
 #[test]
 fn fair_play_moves_half_the_difference() {
     let (mut world, mut rx) = world();
     for oid in P {
         join(&mut world, oid);
     }
-    // Red 3001, 3003, 3005; blue 3002, 3004. Move 3004 to red.
     change_team(&mut world, P[3], 0);
     assert_eq!((arena(&world).red.len(), arena(&world).blue.len()), (4, 1));
     drain(&mut rx[0]);
@@ -192,8 +178,6 @@ fn fair_play_moves_half_the_difference() {
     ));
 }
 
-/// The start: 16 blocks, eight a side, players in the arena on their side's
-/// mark, frozen, in a `PvP` zone, with the side's team aura.
 #[test]
 fn the_match_starts() {
     let (mut world, _rx) = world();
@@ -219,17 +203,13 @@ fn the_match_starts() {
             &world, oid, 6034
         ));
     }
-    // Red reads as an enemy, blue as an ally.
     assert_eq!(block_checker::relation_bits(&world, P[0]) & 0x1000, 0x1000);
     assert_eq!(block_checker::relation_bits(&world, P[1]) & 0x800, 0x800);
-    // A block is attackable only from inside the match.
     let block = arena(&world).blocks[0];
     assert!(crate::game_loop::combat::target::attackable::is_auto_attackable(&world, P[0], block));
     assert!(!crate::game_loop::combat::target::attackable::is_auto_attackable(&world, P[4], block));
 }
 
-/// Flip Block turns an enemy block and scores; a block of one's own colour
-/// stays.
 #[test]
 fn flipping_scores() {
     let (mut world, mut rx) = world();
@@ -254,10 +234,8 @@ fn flipping_scores() {
         (9, 7)
     );
     assert_eq!(arena(&world).red_scores[&P[0]], 1);
-    // Both sides hear the score.
     assert!(drain(&mut rx[1]).iter().any(|p| is_ex(p, BLOCK_STATE)));
 
-    // Blue flips it back.
     effects::apply_skill_effects(&mut world, P[1], blue, &skill);
     assert_eq!(color(&world, blue), 0);
     assert_eq!(
@@ -266,9 +244,7 @@ fn flipping_scores() {
     );
 }
 
-/// Rounds two and three bring 20 and 14 blocks; at five minutes the side with
-/// more blocks wins. Ten flips earn 2 coins, and the winners' best two get 8
-/// and 5 more. Everyone goes back to Handy as they were.
+/// Ten flips earn 2 coins, and the winners' best two get 8 and 5 more.
 #[test]
 fn the_match_ends_and_pays() {
     let (mut world, mut rx) = world();
@@ -278,7 +254,6 @@ fn the_match_ends_and_pays() {
     advance_ticks(&mut world, 600);
     assert_eq!(arena(&world).blocks.len(), 50);
     let a = &mut world.events.block_checker.arenas[0];
-    // P0 and P2 red, P1 and P3 blue.
     a.red_points = 30;
     a.blue_points = 20;
     a.red_scores.insert(P[0], 12);
@@ -309,8 +284,6 @@ fn the_match_ends_and_pays() {
     );
 }
 
-/// A side emptied mid-match ends it without pay. F53: a lobby player who
-/// logs out leaves the roster.
 #[test]
 fn logging_out() {
     let (mut world, _rx) = world();

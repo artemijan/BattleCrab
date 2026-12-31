@@ -1,11 +1,3 @@
-//! For The Searchdog King (10365) — port of
-//! `dist/game/data/scripts/quests/Q10365_ForTheSearchdogKing/`: Dep wants 20
-//! King's Tonics from the husks of exploration area 4; Sebion pays.
-//!
-//! Java's Ye Sagira teleport device sends this quest a
-//! `TELEPORT_TO_NEXT_STAGE` event that it has no case for; it is dropped
-//! here too.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels},
@@ -18,10 +10,8 @@ use crate::scripts::quests::q10364_obligations_of_the_seeker::search_ruins;
 
 pub const QUEST_NAME: &str = "Q10365_ForTheSearchdogKing";
 
-// NPCs
 const DEP: i32 = 33453;
 const SEBION: i32 = 32978;
-// Monsters
 const EYESAROCH: i32 = 23122;
 const CRITTER: i32 = 22993;
 const RIDER: i32 = 22995;
@@ -32,7 +22,6 @@ const MAX_LEVEL: i32 = 25;
 const TOP_CENTER: i32 = 2;
 const USE_THE_DEVICE_TO_AREA_5: i32 = 536_505;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33453-06.html"),
     (
@@ -41,7 +30,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33453-02.htm", Show),
     ("33453-03.htm", Show),

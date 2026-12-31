@@ -1,6 +1,3 @@
-//! The end of the Seven Signs story, 10293–10296, in the Library of Sages
-//! and the Monastery of Silence.
-
 use super::freya_line_tests::inner_talk;
 use super::*;
 use crate::game_loop::testutils::story::{
@@ -20,7 +17,6 @@ const MONASTERY: &str = "SSQMonasteryOfSilence";
 const ELCADIA: i32 = 32787;
 const ERIS: i32 = 32792;
 
-/// What the one NPC of `npc_id` in the player's instance says to a click.
 fn click(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, npc_id: i32) -> String {
     let npc = inner(world, npc_id)[0];
     warp_to_npc(world, npc);
@@ -29,8 +25,6 @@ fn click(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, npc_id: i3
     any_html(rx)
 }
 
-/// The player next to the NPC of `npc_id` in their instance, its button
-/// pressed.
 fn press(world: &mut World, npc_id: i32, script: &str, button: &str) {
     let npc = inner(world, npc_id)[0];
     warp_to_npc(world, npc);
@@ -41,7 +35,6 @@ fn set_subclass(world: &mut World, index: i32) {
     world.player_mut(PLAYER).class_index = index as _;
 }
 
-/// The movie the player is watching, which then ends.
 fn movie(world: &mut World) -> Option<i32> {
     let movie = world
         .objects
@@ -66,7 +59,6 @@ fn script_ctx<R>(
     ))
 }
 
-/// Sophia, Elcadia, Solina's biography. F176, F210.
 #[test]
 fn q10293_forbidden_book() {
     let (mut world, mut rx) = ti_world(81);
@@ -120,8 +112,6 @@ fn q10293_forbidden_book() {
     assert_eq!(item_count(&world, PLAYER, 17213), 0);
 }
 
-/// Elcadia talks every ten seconds and comes along; whoever comes back finds
-/// one of her, not two. F210.
 #[test]
 fn elcadia_keeps_up_in_the_library() {
     let (mut world, mut rx) = ti_world(81);
@@ -145,7 +135,6 @@ fn elcadia_keeps_up_in_the_library() {
     assert_eq!(inner(&world, 32785), vec![elcadia], "F210: one Elcadia");
     assert_eq!(pos(&world, elcadia), pos(&world, PLAYER));
 
-    // Sent off in mid-stride, she does not walk on from where she was.
     let (x, y) = pos(&world, PLAYER);
     game_loop::death::teleport_player(&mut world, PLAYER, x - 250, y, -1128);
     let walking = |world: &World| {
@@ -169,14 +158,12 @@ fn elcadia_keeps_up_in_the_library() {
     );
 }
 
-/// Through the Odd Globe.
 fn to_monastery(world: &mut World) {
     let globe = beside(world, 32815);
     talk(world, globe, MONASTERY);
     assert_ne!(inside(world), 0, "in the monastery");
 }
 
-/// The books of the four rooms. F176, F210.
 #[test]
 fn q10294_to_the_monastery_of_silence() {
     let (mut world, mut rx) = ti_world(81);
@@ -193,7 +180,6 @@ fn q10294_to_the_monastery_of_silence() {
         assert!(html.contains("bypass"), "F210: {dead} answers: {html}");
     }
 
-    // F210: the blessing is the player's.
     let blessed = |world: &World, oid| {
         world
             .objects
@@ -247,7 +233,6 @@ fn q10294_to_the_monastery_of_silence() {
     inner_talk(&mut world, 32803, Q10294);
     assert_eq!(quest_cond(&world, PLAYER, Q10294), Some(3));
 
-    // F210: whoever leaves now may come back.
     press(&mut world, ERIS, MONASTERY, "EXIT");
     assert_eq!(inside(&world), 0);
     let globe = beside(&mut world, 32815);
@@ -263,7 +248,6 @@ fn q10294_to_the_monastery_of_silence() {
     assert!(quest_completed(&world, PLAYER, Q10294));
 }
 
-/// What Elcadia says as she goes depends on the tomb; in a fight she helps.
 #[test]
 fn elcadia_in_the_monastery() {
     let (mut world, mut rx) = ti_world(81);
@@ -338,7 +322,6 @@ fn barrier(world: &World, guardian: i32) -> (bool, bool) {
     )
 }
 
-/// Relics, guardians, the trap, Solina. F176, F210.
 #[test]
 fn q10295_solinas_tomb() {
     let (mut world, mut rx) = ti_world(81);
@@ -398,7 +381,6 @@ fn q10295_solinas_tomb() {
     assert_eq!(trap.len(), 28, "F210: sprung once");
     assert!(door_open_inside(&world, 21_100_101));
 
-    // Starting the room over empties it.
     press(&mut world, 32837, Q10295, "teleport_to_room");
     commons::assert_empty!(inner(&world, 27403));
     assert!(!door_open_inside(&world, 21_100_101));
@@ -432,8 +414,6 @@ fn q10295_solinas_tomb() {
     assert!(quest_completed(&world, PLAYER, Q10295));
 }
 
-/// A new monastery has a new tomb: relics and guardians start over, but
-/// four dead guardians stay done. F210.
 #[test]
 fn q10295_a_new_tomb_starts_over() {
     let (mut world, _rx) = ti_world(81);
@@ -451,7 +431,6 @@ fn q10295_a_new_tomb_starts_over() {
     let kills = |world: &mut World| script_ctx(world, Q10295, |ctx| ctx.get_int("guardianKills"));
     assert_eq!(kills(&mut world), 1);
 
-    // The same monastery keeps it all.
     let instance = inside(&world);
     game_loop::quests::dispatch::notify_instance_enter(&mut world, PLAYER, instance, false);
     assert_eq!(item_count(&world, PLAYER, 17230), 1);
@@ -472,7 +451,6 @@ fn q10295_a_new_tomb_starts_over() {
     );
 }
 
-/// Etis, and the way out. F176, F210.
 #[test]
 fn q10296_power_of_the_seal() {
     let (mut world, mut rx) = ti_world(81);
@@ -523,8 +501,6 @@ fn q10296_power_of_the_seal() {
     assert_eq!(item_count(&world, PLAYER, 17265), 1);
 }
 
-/// A player who leaves while Elcadia is away after the fight finds her when
-/// they come back. F210.
 #[test]
 fn q10296_elcadia_comes_back() {
     let (mut world, _rx) = ti_world(81);

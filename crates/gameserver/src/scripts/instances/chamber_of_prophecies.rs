@@ -1,20 +1,5 @@
-//! Chamber of Prophecies (instance 255) — port of
-//! `dist/game/data/scripts/instances/ChamberOfProphecies/`, Q10753's solo
-//! instance.
-//!
-//! Gereth's page enters it (Q10753 cond 16). Kain Van Halter's `teleport`
-//! brings the helper Kain and Ferin into the first room, and a 7-second
-//! `CHECK_STATUS` loop walks the world status through the rooms (0 → 5):
-//! each cleared room opens the next door and spawns its wave while the two
-//! helpers banter and fight. At the end the Grail's page gives the Atelia
-//! and the Mysterious Wizard appears; his last page sets status 6, and
-//! Kain's `exit` sets cond 17 and closes the instance.
-//!
-//! Timers keep Java's `QuestTimer` identity, (name, npc, player), and its
-//! refusal of a duplicate. A cancel naming another NPC does nothing, so
-//! `OPEN_DOOR1` / `OPEN_DOOR2` (run on Kain) never stop the helper's
-//! `ATTACK` / `ATTACK1`, as in Java. `setCanReturnToSpawnPoint(false)` is not
-//! modelled.
+//! A cancel naming another NPC does nothing, so `OPEN_DOOR1` / `OPEN_DOOR2`
+//! (run on Kain) never stop the helper's `ATTACK` / `ATTACK1`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
@@ -23,26 +8,21 @@ use crate::scripts::quests::q10753_winds_of_fate_choices::{
 };
 use network::server_packets::sm_ids;
 
-// NPCs
 const KAIN_VAN_HALTER: i32 = 31639;
 const GRAIL: i32 = 33996;
 const MYSTERIOUS_WIZARD: i32 = 33980;
 
-// Helper NPCs
 const HELPER_VAN_HALTER: i32 = 33999;
 const HELPER_FERIN: i32 = 34001;
 
-// Misc
 const DOOR_2: i32 = 17_230_102;
 const DOOR_3: i32 = 17_230_103;
 const DOOR_4: i32 = 17_230_104;
 const TEMPLATE_ID: i32 = 255;
 const FIRST_ROOM_LOC: (i32, i32, i32, i32) = (-88503, 184_754, -10440, 48891);
 const THIRD_ROOM_LOC: (i32, i32, i32, i32) = (-88506, 177_151, -10445, 48891);
-/// `ExShowUsm.USM_Q015_E`.
 const USM_Q015_E: i32 = 15;
 
-// NpcStringIds
 const TALK_TO_THE_MYSTERIOUS_WIZARD: i32 = 575_214;
 const THIS_CHOICE_CANNOT_BE_REVERSED: i32 = 1_802_668;
 const THAT_GUY_KAIN_HAS_A_SMARMY_FACE: i32 = 1_802_636;
@@ -55,14 +35,11 @@ const GO_NOW_KAIN_CAN_HANDLE_THIS: i32 = 1_802_647;
 const LEAVE_THIS_TO_ME_GO: i32 = 1_802_646;
 const LEAVE_THIS_PLACE_TO_KAIN_NGO_TO_THE_NEXT_ROOM: i32 = 1_802_614;
 
-/// The status the Mysterious Wizard's last page sets: the Atelia is the
-/// player's and the chamber is done.
 const WIZARD_DONE: i32 = 6;
 
 pub struct ChamberOfProphecies;
 
-/// Q10753 at Gereth's step: cond 14 (his first page), or 15/16 (his page
-/// for a way back in).
+/// Cond 14 is Gereth's first page, 15 and 16 his page for a way back in.
 fn on_gereths_step(ctx: &mut QuestCtx) -> bool {
     ctx.with_other_quest(q10753::QUEST_NAME, |qs| {
         qs.has_qs() && qs.is_started() && (14..=16).contains(&qs.cond())
@@ -70,8 +47,8 @@ fn on_gereths_step(ctx: &mut QuestCtx) -> bool {
     .unwrap_or(false)
 }
 
-/// `startQuestTimer(name, time, npc, player[, repeating])`: refused while a
-/// same-key timer lives.
+/// A timer is keyed by (name, npc, player); starting one while it lives is
+/// refused.
 fn start_timer(ctx: &mut QuestCtx, name: &str, delay_ms: u64, npc: i32, repeating: bool) {
     let player = ctx.player;
     if ctx.has_timer(name, npc, player) {
@@ -85,17 +62,16 @@ fn start_timer(ctx: &mut QuestCtx, name: &str, delay_ms: u64, npc: i32, repeatin
 }
 
 impl ChamberOfProphecies {
-    /// `player.getInstanceWorld()` when it is this template, else 0.
+    /// 0 when the player is not in an instance of this template.
     fn world_of_player(ctx: &QuestCtx) -> i32 {
         ctx.instance_of_template(ctx.player_instance(), TEMPLATE_ID)
     }
 
-    /// `world.getNpc(id)`, 0 for Java's `null`.
+    /// 0 when the instance has no such NPC.
     fn npc_of(ctx: &QuestCtx, world: i32, npc_id: i32) -> i32 {
         ctx.instance_npc(world, npc_id).unwrap_or(0)
     }
 
-    /// The helper's line and, when given, the voice the player hears.
     fn helper_say(ctx: &mut QuestCtx, helper: i32, line: i32, voice: Option<&str>) {
         if ctx.npc_id != helper {
             return;
@@ -107,7 +83,6 @@ impl ChamberOfProphecies {
         }
     }
 
-    /// The `CHECK_STATUS` beat: room by room on the world status.
     fn check_status(ctx: &mut QuestCtx, world: i32) {
         let npc = ctx.npc;
         let ferin = Self::npc_of(ctx, world, HELPER_FERIN);
@@ -159,9 +134,6 @@ impl ChamberOfProphecies {
         }
     }
 
-    /// `ATTACK` / `ATTACK1` / `ATTACK2` on a helper: follow the player
-    /// once the rooms are clear (and the helper has not stood down), else
-    /// go after every monster in sight.
     fn helper_attack(ctx: &mut QuestCtx, world: i32) {
         let (npc, player) = (ctx.npc, ctx.player);
         ctx.npc_set_running(npc);
@@ -197,8 +169,6 @@ impl ChamberOfProphecies {
         start_timer(ctx, "CHECK_STATUS", 7000, kain, false);
     }
 
-    /// `CLOSE`: once the player stands within 390 of the Grail, shut the
-    /// last door behind them and clear the helpers and room 4.
     fn close(ctx: &mut QuestCtx, world: i32) {
         let player = ctx.player;
         let near_grail = ctx.instance_npc(world, GRAIL).is_some_and(|grail| {
@@ -224,7 +194,6 @@ impl ChamberOfProphecies {
 
 impl QuestScript for ChamberOfProphecies {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -265,8 +234,6 @@ impl QuestScript for ChamberOfProphecies {
                 );
                 return Some(event.to_string());
             }
-            // J, fixed: Java set cond 16 for any state of the quest, even when
-            // the entry was refused (level 85) or the quest long past Gereth.
             "enterInstance" => {
                 if on_gereths_step(ctx) && ctx.enter_instance(TEMPLATE_ID).is_some() {
                     if ctx.quest_items_count(PROPHECY_MACHINE) > 0 {
@@ -339,8 +306,6 @@ impl QuestScript for ChamberOfProphecies {
                 }
                 ctx.cancel_timer("BROADCAST_TEXT", npc, player);
             }
-            // J, fixed: Java let `exit` (and its cond 17) through from anywhere,
-            // at any step; see `status`.
             "exit" if world != 0 && ctx.instance_status(world) >= WIZARD_DONE => {
                 start_timer(ctx, "finish", 3000, npc, false);
                 ctx.send_sm_int(
@@ -353,9 +318,9 @@ impl QuestScript for ChamberOfProphecies {
                     }
                 });
             }
-            // Everything below needs the player inside this instance.
             _ if world == 0 => {}
-            // A second touch of a Grail already gone gives no second Atelia.
+            // The Grail must still be there, or a second touch gives a second
+            // Atelia.
             "33996-02.html" if ctx.instance_npc(world, GRAIL).is_some() => {
                 ctx.open_close_instance_door(world, DOOR_4, false);
                 ctx.instance_show_usm(world, USM_Q015_E);
@@ -372,11 +337,8 @@ impl QuestScript for ChamberOfProphecies {
                 return Some(event.to_string());
             }
             "teleport" => Self::teleport(ctx, world),
-            // J, fixed: Java offered Kain's farewell (`exit`, cond 17) from
-            // status 5, which room 3's second wave already sets, before the
-            // Grail was touched: the player left without the Atelia and Queen
-            // Navari never took the quest further. The farewell waits for the
-            // wizard's last page (status 6).
+            // Kain's farewell waits for the wizard's last page: status 5 is
+            // already reached before the Grail is touched.
             "status" => {
                 let html = if ctx.instance_status(world) < WIZARD_DONE {
                     "31639-01.html"
@@ -424,7 +386,6 @@ impl QuestScript for ChamberOfProphecies {
         None
     }
 
-    /// `startQuestTimer(...)` lands in `onEvent`.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         self.on_event(ctx, event);
     }

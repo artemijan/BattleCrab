@@ -1,11 +1,3 @@
-//! Per-connection tokio task + the acceptor. Replaces Async-mmocore's AIO
-//! read/write handlers (`THREADING_MODEL` §1).
-//!
-//! One task per socket owns the TLS stream and the [`Transport`] state. It
-//! reads a frame and either answers the transport handshake (`ProtocolVersion`
-//! → `KeyPacket`) itself, or forwards the body to the game thread. Outbound
-//! packet bodies queued by the game thread are framed and encrypted here.
-
 use rustc_hash::FxHashMap;
 use std::net::{IpAddr, SocketAddr};
 use std::sync::Arc;
@@ -28,82 +20,40 @@ use super::client_packets::session::ProtocolVersion;
 use super::server_packets::key_packet;
 use super::{ConnectionState, NetEvent, NetEventTx, note_connection_opened, note_outbound_batch};
 
-/// Frame payloads never exceed the 16-bit length header.
 const MAX_PAYLOAD: usize = u16::MAX as usize;
 
-/// Stop coalescing outbound packets once the batch reaches this size and get
-/// it on the wire; whatever is still queued rides the next wakeup. Bounds the
-/// per-connection buffer against a pathological burst without capping the
-/// common case (a tick's worth of packets is far below this).
 const OUT_BATCH_SOFT_LIMIT: usize = 32 * 1024;
 
-/// Capacity the outbound batch buffer is allowed to retain between wakeups.
-/// Anything larger was a one-off burst and is released rather than held per
-/// connection for the rest of the session.
 const OUT_BATCH_KEEP_CAPACITY: usize = 8 * 1024;
 
-/// After a write, packets gather this long before the next one. A lone packet
-/// still goes out at once; in a crowd, where one arrives every few
-/// milliseconds, each would otherwise cost every onlooker's task a wakeup and a
-/// socket write of its own (`benches/send.rs`).
+/// After a write, packets gather this long: in a crowd each would otherwise
+/// cost a wakeup and a socket write. A lone packet still goes out at once.
 const OUT_GATHER: Duration = Duration::from_millis(10);
 
-/// How long the goodbye at the end of a connection may take.
 const CLOSE_TIMEOUT: Duration = Duration::from_secs(1);
 
-/// The handshake-relevant config, resolved once from `ServerConfig`.
 pub struct NetworkConfig {
-    /// Serves TLS under the server's key (`Server.ini` `TlsKeyFile`).
     pub tls: TlsAcceptor,
     pub protocol_list: Vec<i32>,
     pub server_id: i32,
     pub is_classic: bool,
-    /// `Security.ini` — the transport-level flood limits.
     pub security: SecurityConfig,
-    /// `Network.ini` `DropPackets` — the outbound drop policy switch.
     pub drop_packets: bool,
-    /// `Network.ini` `DropPacketThreshold` — outbound queue depth above which
-    /// disposable packets are dropped.
     pub drop_packet_threshold: usize,
 }
 
-/// Inbound packets one connection may have *queued at the game thread* before
-/// its socket stops being read (the read task blocks on a permit, so TCP flow
-/// control pushes back to the client). Bounds what one connection can put in
-/// flight during a game-thread stall to a constant, where the per-second rate
-/// limit above alone would let the backlog grow for as long as the stall
-/// lasts. Not config: like the frame-size limit, it is a structural bound far
-/// above anything a real client queues (a tick drains the whole backlog), not
-/// an operator tunable. Java has no equivalent — its unbounded instant pool
-/// queue is one of the defects `THREADING_MODEL` §3 lists.
+/// Inbound packets one connection may have queued at the game thread before its
+/// socket stops being read, so a stall cannot grow the backlog.
 const MAX_PACKETS_IN_FLIGHT: usize = 256;
 
-/// Java `FloodProtectedListener.ForeignConnection`: what one address is doing.
 struct ForeignConnection {
-    /// Live connections from this address.
     connection_number: i32,
     last_connection: Instant,
-    /// Java's `isFlooding` latch — log the onset and the recovery, not each
-    /// refused packet.
     is_flooding: bool,
 }
 
-/// Java: `ConnectionBuilder<>(addr, GameClient::new, GamePacketHandler, ...).build().start()`.
-///
-/// Plus the per-IP accept rules Java keeps in `FloodProtectedListener` (which
-/// upstream wires only to the game-server↔login listener, never to players).
-///
-/// `bans` is the database the IP ban list (`ip_bans`) is read from, once per
-/// accepted connection — the same check the login server makes, so a ban
-/// placed on the dashboard or by the authentication deadline
-/// (`game_loop::net::auth_guard`) applies here at once. `None` skips it.
-///
-/// The per-address table is owned **solely by this task** and connections
-/// report their close over a channel, rather than sharing a `Mutex`: the game
-/// server deliberately holds exactly one lock process-wide
-/// (`geo::GeoEngine::nswe_overrides`), which is the standing argument for not
-/// needing Java's deadlock detector, and a second lock would cost that argument
-/// for no benefit here.
+/// The per-address table is owned by this task alone and closes are reported
+/// over a channel: do not add a lock. `bans` of `None` skips the IP ban check.
 pub async fn accept_loop(
     listener: TcpListener,
     net_tx: NetEventTx,
@@ -116,8 +66,6 @@ pub async fn accept_loop(
 
     loop {
         tokio::select! {
-            // Java `removeFloodProtection`: drop the address once its last
-            // connection is gone, so the table tracks live clients only.
             Some(ip) = closed_rx.recv() => {
                 if let Some(entry) = per_ip.get_mut(&ip) {
                     entry.connection_number -= 1;
@@ -131,8 +79,6 @@ pub async fn accept_loop(
                     if cfg.security.enable_connection_flood_protection
                         && refuse_connection(&mut per_ip, addr.ip(), &cfg.security, Instant::now())
                     {
-                        // Dropping the stream closes it, as Java's
-                        // `connection.close()` does.
                         continue;
                     }
                     let client_id = NEXT_ID.fetch_add(1, Ordering::Relaxed);
@@ -141,8 +87,6 @@ pub async fn accept_loop(
                     let closed_tx = closed_tx.clone();
                     let bans = bans.clone();
                     tokio::spawn(async move {
-                        // In the connection's own task, so a slow lookup
-                        // holds up this connection and not the acceptor.
                         if let Some(db) = &bans
                             && is_banned(db, addr.ip()).await
                         {
@@ -172,9 +116,7 @@ pub async fn accept_loop(
     }
 }
 
-/// Whether `ip_bans` covers `ip` right now. A database error lets the client
-/// through, as on the login server: the ban list is not worth refusing every
-/// player over.
+/// A database error lets the client through.
 async fn is_banned(db: &entities::sea_orm::DatabaseConnection, ip: IpAddr) -> bool {
     match entities::repo::ip_bans::active_for(db, &ip.to_string(), commons::util::now_millis())
         .await
@@ -187,9 +129,6 @@ async fn is_banned(db: &entities::sea_orm::DatabaseConnection, ip: IpAddr) -> bo
     }
 }
 
-/// Java `FloodProtectedListener.run`'s accept test, verbatim in structure:
-/// count the new connection first, then refuse when *any* of the three rules
-/// trips. Returns `true` when the connection must be dropped.
 fn refuse_connection(
     per_ip: &mut FxHashMap<IpAddr, ForeignConnection>,
     ip: IpAddr,
@@ -216,8 +155,8 @@ fn refuse_connection(
     let too_many = entry.connection_number > cfg.max_connections_per_ip;
 
     if too_many_too_fast || too_fast || too_many {
-        // Java updates `lastConnection` on the *refused* attempt too, so a
-        // client hammering the port keeps pushing its own window out.
+        // A refused attempt also sets `last_connection`, so a hammering client
+        // keeps pushing its own window out.
         entry.last_connection = now;
         entry.connection_number -= 1;
         if !entry.is_flooding {
@@ -235,14 +174,8 @@ fn refuse_connection(
     false
 }
 
-/// A fixed one-second window of inbound packets for one connection.
-///
-/// The game thread's inbound queue is unbounded, so without this a single
-/// socket can put an unbounded amount of work in flight between two 100 ms
-/// ticks. This is a transport backstop — per-*action* limits are
-/// `FloodProtector.ini`'s job — so it only trips far above any real client,
-/// and it closes the connection rather than silently dropping packets, which
-/// would desynchronise the client's view of its own requests.
+/// A one-second window. Over the limit the connection closes: dropping packets
+/// instead would desync the client.
 struct PacketRateLimiter {
     window_start: Instant,
     count: u32,
@@ -258,7 +191,6 @@ impl PacketRateLimiter {
         }
     }
 
-    /// `true` when this packet is over the limit and the connection should die.
     fn is_over_limit(&mut self, now: Instant) -> bool {
         if now.duration_since(self.window_start) >= Duration::from_secs(1) {
             self.window_start = now;
@@ -269,15 +201,12 @@ impl PacketRateLimiter {
     }
 }
 
-/// The connection task's end of the outbound queue.
 struct Outbound {
     rx: super::OutboundRx,
     queue: Arc<super::OutboundQueue>,
     stats: Arc<ConnectionStats>,
 }
 
-/// One connection from accept to close: announces it to the game thread,
-/// serves it, and reports its end however it came.
 async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
     mut stream: S,
     addr: SocketAddr,
@@ -287,15 +216,12 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
 ) -> std::io::Result<()> {
     let (out_tx, rx) = tokio::sync::mpsc::unbounded_channel::<bytes::Bytes>();
     let out = super::OutboundTx::new(out_tx, cfg.drop_packets, cfg.drop_packet_threshold);
-    // The decrement side of the fill level; the game thread's sends increment
-    // it inside `OutboundTx::send`.
     let queue = out.queue_handle();
     let outbound = Outbound {
         rx,
         queue: queue.clone(),
         stats: out.stats_handle(),
     };
-    // Tell the game thread this client exists (registry, later broadcast).
     if net_tx
         .send(NetEvent::Connected {
             client_id,
@@ -304,15 +230,15 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
         })
         .is_err()
     {
-        return Ok(()); // game thread gone
+        return Ok(());
     }
 
-    // A client that stops reading leaves `serve` waiting inside a socket
-    // write, so the overflow is watched from outside: it cancels `serve`
-    // wherever that waits, and the socket closes with it.
+    // A client that stops reading leaves `serve` waiting inside a socket write,
+    // so the overflow is watched from outside and cancels it.
     let result = tokio::select! {
         result = serve(&mut stream, addr, client_id, &net_tx, &cfg, outbound) => {
-            // Says goodbye, so that the client can tell the end from a cut line.
+            // Shuts TLS down properly, so that the client can tell the end from
+            // a cut line.
             let _ = tokio::time::timeout(CLOSE_TIMEOUT, stream.shutdown()).await;
             result
         }
@@ -329,8 +255,6 @@ async fn handle<S: AsyncRead + AsyncWrite + Unpin>(
     result
 }
 
-/// Moves packets both ways until the connection ends.
-/// How far one connection's transport handshake is.
 struct Transport {
     client_id: u32,
     state: ConnectionState,
@@ -350,8 +274,6 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
         queue,
         stats,
     } = outbound;
-    // The inbound in-flight bound (`MAX_PACKETS_IN_FLIGHT`): each forwarded
-    // packet carries a permit the game thread releases by dropping the event.
     let in_flight = Arc::new(tokio::sync::Semaphore::new(MAX_PACKETS_IN_FLIGHT));
 
     let mut client = Transport {
@@ -360,15 +282,12 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
         protocol_ok: false,
     };
     let mut frames = FrameReader::default();
-    // Reused across wakeups so the steady state allocates nothing to send.
     let mut out_batch: Vec<u8> = Vec::with_capacity(OUT_BATCH_KEEP_CAPACITY);
     let mut rate = cfg
         .security
         .enable_packet_rate_limit
         .then(|| PacketRateLimiter::new(cfg.security.max_packets_per_second));
 
-    // Runs while packets gather (`OUT_GATHER`). The queue is not polled then,
-    // so the game thread's sends wake nobody.
     let gather = tokio::time::sleep(Duration::ZERO);
     tokio::pin!(gather);
     let mut gathering = false;
@@ -379,13 +298,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
             frame = frames.next(stream, MAX_PAYLOAD) => {
                 match frame {
                     Ok(Some(payload)) => {
-                        // Counted before the rate limiter: this is "what
-                        // arrived on the wire", not "what a handler saw" —
-                        // `game_loop::net::packets_handled` is that number.
                         note_inbound_frame(&stats, payload.len());
-                        // Charged before decoding: the cost this bounds is
-                        // the work the frame is about to create, and a frame
-                        // that fails to decode has already consumed a read.
                         if let Some(rate) = rate.as_mut()
                             && rate.is_over_limit(Instant::now())
                         {
@@ -401,24 +314,18 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
                         }
                         match on_packet(&mut client, stream, &stats, net_tx, cfg, &in_flight, payload).await {
                             Ok(true) => {}
-                            Ok(false) => break Ok(()), // clean close requested by a handler
+                            Ok(false) => break Ok(()),
                             Err(e) => break Err(e),
                         }
                     }
-                    Ok(None) => break Ok(()),          // clean EOF
-                    Err(e) => break Err(e),            // framing/IO error
+                    Ok(None) => break Ok(()),
+                    Err(e) => break Err(e),
                 }
             }
             out = out_rx.recv(), if !gathering => {
                 match out {
                     Some(first) => {
                         queue.note_dequeued(first.len());
-                        // Coalesce every packet already queued into one write.
-                        // A game tick hands this task a burst (CharInfo +
-                        // StatusUpdate + MoveToLocation + …), and with
-                        // TCP_NODELAY each `write_frame` would be its own
-                        // syscall and its own TCP segment. Draining with
-                        // `try_recv` costs nothing when only one is waiting.
                         out_batch.clear();
                         let mut body = first;
                         let mut batched: u64 = 0;
@@ -426,8 +333,6 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
                             if append_packet(client_id, &mut out_batch, &body) {
                                 batched += 1;
                             }
-                            // Bound the buffer so a pathological burst can't
-                            // grow it without limit — flush and come back.
                             if out_batch.len() >= OUT_BATCH_SOFT_LIMIT {
                                 break;
                             }
@@ -440,7 +345,7 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
                             }
                         }
                         if batched == 0 {
-                            continue; // nothing but packets that do not fit
+                            continue;
                         }
                         if let Err(e) = stream.write_all(&out_batch).await {
                             break Err(e);
@@ -448,36 +353,24 @@ async fn serve<S: AsyncRead + AsyncWrite + Unpin>(
                         if let Err(e) = stream.flush().await {
                             break Err(e);
                         }
-                        // One add per socket write, not per packet: `batched`
-                        // packets rode this one write_all.
                         note_outbound_batch(&stats, batched, out_batch.len());
-                        // A batch cut short by the soft limit goes on at once.
                         if out_batch.len() < OUT_BATCH_SOFT_LIMIT {
                             gather.as_mut().reset(tokio::time::Instant::now() + OUT_GATHER);
                             gathering = true;
                         }
-                        // Keep the steady-state buffer small: only a burst
-                        // should hold a large allocation, and only until the
-                        // next one.
                         if out_batch.capacity() > OUT_BATCH_KEEP_CAPACITY {
                             out_batch = Vec::with_capacity(OUT_BATCH_KEEP_CAPACITY);
                         }
                     }
-                    None => break Ok(()),              // all senders dropped
+                    None => break Ok(()),
                 }
             }
         }
     }
 }
 
-/// Frames one packet onto the end of `batch`.
-///
-/// The packet arrives as shared, immutable `Bytes` (one broadcast, many
-/// recipients); this copy into the connection's own batch happens on a tokio
-/// worker, rather than on the game thread.
-///
-/// A body too long for the 16-bit length is logged and left out, and returns
-/// `false`.
+/// `false` for a body too long for the 16-bit length; it is logged and left
+/// out.
 fn append_packet(client_id: u32, batch: &mut Vec<u8>, body: &[u8]) -> bool {
     let Ok(total) = u16::try_from(body.len() + HEADER_SIZE) else {
         warn!(
@@ -492,9 +385,6 @@ fn append_packet(client_id: u32, batch: &mut Vec<u8>, body: &[u8]) -> bool {
     true
 }
 
-/// Dispatch one packet body (opcode + payload). Returns `Ok(false)`
-/// when the connection should close. Mirrors `GamePacketHandler` for the
-/// transport handshake; everything else is forwarded to the game thread.
 async fn on_packet<W: AsyncWrite + Unpin>(
     client: &mut Transport,
     write: &mut W,
@@ -506,7 +396,6 @@ async fn on_packet<W: AsyncWrite + Unpin>(
 ) -> std::io::Result<bool> {
     let opcode = body[0];
     match (client.state, opcode) {
-        // Port of clientpackets/ProtocolVersion.runImpl.
         (ConnectionState::Connected, cop::PROTOCOL_VERSION) => {
             let pv = ProtocolVersion::read(&body[1..]);
             if pv.version == -2 {
@@ -518,7 +407,6 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                     "Wrong protocol version {} from client {}",
                     pv.version, client.client_id
                 );
-                // `LOGGER_ACCOUNTING.warning("Wrong protocol version " + …)`.
                 commons::audit::record(
                     commons::audit::Category::Accounting,
                     serde_json::json!({
@@ -530,11 +418,9 @@ async fn on_packet<W: AsyncWrite + Unpin>(
                 client.protocol_ok = false;
                 let refusal = key_packet(0, cfg.server_id, cfg.is_classic);
                 send(write, stats, &refusal).await?;
-                return Ok(false); // Java: close(KeyPacket) → disconnect
+                return Ok(false);
             }
             client.protocol_ok = true;
-            // `client.setProtocolVersion(_version)`: the game thread's copy,
-            // read by `//editchar` and the client monitor.
             if net_tx
                 .send(NetEvent::ProtocolVersion {
                     client_id: client.client_id,
@@ -552,25 +438,18 @@ async fn on_packet<W: AsyncWrite + Unpin>(
             );
             Ok(true)
         }
-        // Before an accepted `ProtocolVersion` only `AuthLogin` and
-        // `ProtocolVersion` are valid (`ConnectionState.CONNECTED`), and
-        // `AuthLogin` refuses a client whose protocol is not ok with
-        // `closeNow()`. Anything else is not handled (`GamePacketHandler`
-        // returns null).
+        // Before an accepted `ProtocolVersion`, `AuthLogin` closes the
+        // connection and other packets are ignored.
         _ if !client.protocol_ok => Ok(opcode != cop::AUTH_LOGIN),
-        // Past the handshake: hand the body to the game thread.
         _ => {
-            // Waits when `MAX_PACKETS_IN_FLIGHT` packets are already queued —
-            // which stops this task reading the socket, so the client is
-            // backpressured by TCP instead of growing the game thread's
-            // queue. The permit rides the event; the game thread releases it
-            // by dropping the handled event.
+            // Waits while `MAX_PACKETS_IN_FLIGHT` packets are queued, so TCP
+            // pushes back on the client. The game thread releases the permit by
+            // dropping the event.
             let permit = in_flight
                 .clone()
                 .acquire_owned()
                 .await
                 .expect("the in-flight semaphore is never closed");
-            // A closed channel means the game thread is gone: stop reading.
             Ok(net_tx
                 .send(NetEvent::Received {
                     client_id: client.client_id,
@@ -582,15 +461,12 @@ async fn on_packet<W: AsyncWrite + Unpin>(
     }
 }
 
-/// Frame and send one packet body.
 async fn send<W: AsyncWrite + Unpin>(
     write: &mut W,
     stats: &ConnectionStats,
     body: &[u8],
 ) -> std::io::Result<()> {
     write_frame(write, body).await?;
-    // The KeyPacket path — written here, not through the outbound arm's
-    // batch, so it is counted here too.
     note_outbound_batch(stats, 1, body.len() + HEADER_SIZE);
     Ok(())
 }
@@ -607,8 +483,6 @@ mod tests {
         SecurityConfig::default()
     }
 
-    /// A first connection from an unseen address is always allowed, whatever
-    /// the rules say — there is nothing to compare it against.
     #[test]
     fn the_first_connection_from_an_address_is_allowed() {
         let mut per_ip = FxHashMap::default();
@@ -617,8 +491,6 @@ mod tests {
         assert_eq!(per_ip[&ip(1)].connection_number, 1);
     }
 
-    /// `FastConnectionTime`: two connections closer together than 350 ms are
-    /// refused outright, and the refusal does not leak a connection slot.
     #[test]
     fn a_second_connection_within_the_fast_window_is_refused() {
         let mut per_ip = FxHashMap::default();
@@ -635,7 +507,6 @@ mod tests {
             1,
             "a refused attempt must not count as a live connection"
         );
-        // Past the window it is allowed again.
         assert!(!refuse_connection(
             &mut per_ip,
             ip(1),
@@ -645,8 +516,6 @@ mod tests {
         assert_eq!(per_ip[&ip(1)].connection_number, 2);
     }
 
-    /// `MaxConnectionsPerIP` is the hard ceiling: even perfectly paced
-    /// connections stop at the cap.
     #[test]
     fn the_per_ip_ceiling_holds_however_slowly_they_arrive() {
         let mut per_ip = FxHashMap::default();
@@ -665,15 +534,12 @@ mod tests {
         );
     }
 
-    /// `FastConnectionLimit` + `NormalConnectionTime`: past 15 live
-    /// connections, an address must also slow down to one per 700 ms.
     #[test]
     fn past_the_fast_limit_the_pace_requirement_tightens() {
         let mut per_ip = FxHashMap::default();
         let cfg = cfg();
         let mut t = Instant::now();
-        // Build up to exactly the fast limit, paced past the *fast* window
-        // (350 ms) but inside the *normal* one (700 ms).
+        // Paced past the 350 ms fast window but inside the 700 ms normal one.
         for _ in 0..cfg.fast_connection_limit {
             assert!(!refuse_connection(&mut per_ip, ip(2), &cfg, t));
             t += Duration::from_millis(400);
@@ -688,7 +554,6 @@ mod tests {
         );
     }
 
-    /// Addresses are independent — one flooder must not lock anyone else out.
     #[test]
     fn addresses_do_not_share_a_budget() {
         let mut per_ip = FxHashMap::default();
@@ -701,8 +566,6 @@ mod tests {
         );
     }
 
-    /// A connection served by [`handle`]: the client's end of the socket, the
-    /// game thread's sender and the events that reach the game thread.
     async fn served_connection() -> (
         tokio::net::TcpStream,
         crate::OutboundTx,
@@ -747,13 +610,10 @@ mod tests {
     const ROUND: usize = 16;
     const LARGE_BODY: usize = 60_000;
 
-    /// A client that stops reading is closed, and the game thread is told, even
-    /// though the task sits in a socket write that never ends.
     #[tokio::test]
     async fn a_client_that_stops_reading_is_closed() {
         let (_client, out, events) = served_connection().await;
         let body = bytes::Bytes::from(vec![7; LARGE_BODY]);
-        // Far more than the queue limit and any socket buffers together.
         for _ in 0..64 {
             for _ in 0..ROUND {
                 out.send(body.clone());
@@ -766,7 +626,6 @@ mod tests {
         panic!("still connected with 60 MB unread");
     }
 
-    /// One that reads stays, though it is sent several times the limit.
     #[tokio::test]
     async fn a_client_that_reads_is_never_closed() {
         use tokio::io::AsyncReadExt;
@@ -786,8 +645,6 @@ mod tests {
         assert!(!disconnected(&events));
     }
 
-    /// The longest packet a frame holds still goes out. One byte more is left
-    /// out whole, and the packets around it stay whole.
     #[test]
     fn a_packet_too_long_for_a_frame_is_left_out() {
         use commons::network::MAX_FRAME_PAYLOAD;
@@ -810,7 +667,6 @@ mod tests {
         assert!(batch == want, "the frames differ");
     }
 
-    /// The packet limiter counts within a one-second window and resets after.
     #[test]
     fn the_packet_rate_limiter_trips_only_over_the_limit() {
         let mut rl = PacketRateLimiter::new(3);

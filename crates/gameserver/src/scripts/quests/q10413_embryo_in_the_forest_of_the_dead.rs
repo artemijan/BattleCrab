@@ -1,9 +1,3 @@
-//! Embryo in the Forest of the Dead (10413) — port of
-//! `dist/game/data/scripts/quests/Q10413_EmbryoInTheForestOfTheDead/`: after 10412, Hatuba wants
-//! three hundred embryos killed; every Forest of the Dead monster a player on the quest
-//! kills calls one up to avenge it. F176: the start button checks nothing;
-//! the port checks race, class group, level and 10412.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Category, Finished, Levels, NotRace},
@@ -28,10 +22,8 @@ const MIN_LEVEL: i32 = 65;
 const MAX_LEVEL: i32 = 70;
 const ERTHEIA: i32 = 6;
 const HUNT: EmbryoHunt = EmbryoHunt { embryo: EMBRYO };
-/// The kill list: the zone's monsters and the embryo.
 const KILL_NPCS: [i32; 39] = kill_list(&MONSTERS, EMBRYO);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33849-08.html"),
     (Category("MAGE_GROUP"), "33849-09.htm"),
@@ -42,7 +34,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33849-02.htm", Show),
     ("33849-03.htm", Show),

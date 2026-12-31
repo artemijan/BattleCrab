@@ -1,6 +1,3 @@
-//! Nikola's Cooperation (185) — port of `dist/game/data/scripts/quests/Q00185_NikolasCooperation/`, one of the
-//! two choices at the end of Relic Exploration; see `nikola_contract`.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::nikola_contract::{
     Contract, DESTROYED_DEVICE, MAESTRO_NIKOLA, RESEARCHER_LORAIN,

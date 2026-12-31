@@ -1,10 +1,5 @@
-/**
- * Thin API client.
- *
- * Auth rides on an HttpOnly session cookie, so every request needs
- * `credentials: "include"` and there is no token for JS to hold — the cookie is
- * deliberately unreadable from here.
- */
+// Auth is an HttpOnly session cookie: every request needs
+// `credentials: "include"`.
 
 export type ApiErrorCode =
   | "bad_request"
@@ -22,9 +17,9 @@ export type ApiErrorCode =
   | "captcha_required"
   | "captcha_failed"
   | "invalid_token"
-  /** A feature switched off server-side (monitoring, log search): 503. */
+  /** 503: a feature switched off on the server. */
   | "unavailable"
-  /** A game or login server the request needed did not answer: 502. */
+  /** 502: a game or login server did not answer. */
   | "upstream"
   | "internal";
 
@@ -39,22 +34,15 @@ export class ApiError extends Error {
   }
 }
 
-/**
- * The signed-in *master* account. It has no game login of its own — the address
- * is the identity — and owns zero or more game accounts (`GameAccount`).
- */
 export type Account = {
   email: string | null;
   isVerified: boolean;
-  /** Grants the /admin routes. Enforced server-side; this only shapes the UI. */
   isAdmin: boolean;
 };
 
-/** A game account's login name, as typed into the game client. */
 export type GameAccount = string;
 
 export type Character = {
-  /** Which of the master's game accounts this character sits on. */
   accountName: string;
   name: string;
   level: number;
@@ -71,22 +59,18 @@ export type ServerStatus = {
   playersOnline: number;
 };
 
-/** One row of a character's belongings — a stack, a worn piece, or a deposit. */
 export type CharacterItem = {
-  /** Unique per row; stacks of the same item are distinct rows. */
   objectId: number;
   itemId: number;
   name: string;
-  /** `Weapon`, `Armor`, `EtcItem` — or `Unknown` when the item is off-catalog. */
+  /** `Weapon`, `Armor`, `EtcItem`, or `Unknown` when off-catalog. */
   type: string;
-  /** Atlas key for `ItemIcon`; null when the catalog has no icon for it. */
   icon: string | null;
   count: number;
   enchant: number;
   equipped: boolean;
-  /** Paperdoll slot id for worn items (see `PaperdollSlot` server-side); null in the bag. */
+  /** Server `PaperdollSlot` id; null in the bag. */
   slot: number | null;
-  /** Quest items get their own tab, as in the game client. */
   quest: boolean;
 };
 
@@ -95,8 +79,6 @@ export type CharacterItems = {
   inventory: CharacterItem[];
   warehouse: CharacterItem[];
 };
-
-/* ----------------------------- Admin types ------------------------------ */
 
 export type AdminMasterSummary = {
   email: string;
@@ -143,21 +125,16 @@ export type AdminAccountDetail = {
   characters: Character[];
 };
 
-/* --------------------------- Monitoring types ---------------------------- */
-/* Shapes of /admin/monitor/* — docs/MONITORING.md §5. */
-
 export type MonitorService = "game_server" | "login_server";
 
 export type MonitorServiceStatus = {
   service: MonitorService;
   address: string;
-  /** The dashboard's last poll of this server succeeded. */
   up: boolean;
   lastPollMs: number | null;
   lastSampleTs: number | null;
   startedMs: number | null;
   lastError: string | null;
-  /** Null while down. */
   uptimeSeconds: number | null;
 };
 
@@ -184,11 +161,6 @@ export type MonitorSeries = {
   series: Record<string, Array<number | null>>;
 };
 
-/* ----------------------------- Audit types ------------------------------ */
-/* Shape of /admin/monitor/clients — docs/MONITORING.md §10. */
-
-/** Login: handshaking → logged_in → joining_game. Game: authenticating →
- *  lobby → entering → in_game. Unknown keys render as-is. */
 export type ClientStage =
   | "handshaking"
   | "logged_in"
@@ -207,7 +179,6 @@ export type ClientTraffic = {
   lastPacketMs: number | null;
 };
 
-/** One open connection. `details` is server-specific; see `ClientDetails`. */
 export type ConnectedClient = {
   service: MonitorService;
   /** Unique per server process; pair with `service` for a key. */
@@ -218,7 +189,7 @@ export type ConnectedClient = {
   stage: ClientStage | string;
   account: string | null;
   character: string | null;
-  /** The MAC address from RequestHardWareInfo — null when never reported. */
+  /** MAC address; null when the client never reported it. */
   hwid: string | null;
   traffic: ClientTraffic;
   details: ClientDetails;
@@ -265,19 +236,14 @@ export type ClientDetails = {
   joiningServer?: number;
 };
 
-/** How one server answered a request the dashboard asked of every server. */
 export type TargetAnswer = { service: MonitorService; up: boolean; error: string | null };
 
 export type ConnectedClients = {
-  /** The dashboard's clock when it answered; durations are measured from it. */
+  /** The dashboard's clock; measure durations from it. */
   nowMs: number;
   clients: ConnectedClient[];
-  /** One per monitored server, in MonitorTargets order. */
   sources: TargetAnswer[];
 };
-
-/* ----------------------------- IP ban types ------------------------------ */
-/* Shapes of /admin/ip-bans — docs/MONITORING.md §10. */
 
 export type IpBan = {
   /** An address; trailing `.0` octets make it a range (10.1.2.0 = 10.1.2.*). */
@@ -285,15 +251,12 @@ export type IpBan = {
   /** Epoch ms; null for a permanent ban. */
   expiresAt: number | null;
   reason: string;
-  /** The admin's master address, or the server that placed an automatic
-   *  ban: `login_server` (wrong passwords, a game server's temp ban) or
-   *  `game_server` (connections that kept failing to authenticate). */
+  /** The admin's address, or `login_server` / `game_server` for automatic bans. */
   bannedBy: string;
   createdAt: number;
 };
 
 export type IpBans = {
-  /** The dashboard's clock, to tell expired bans from active ones. */
   nowMs: number;
   bans: IpBan[];
 };
@@ -302,14 +265,9 @@ export type IpBanInput = { ip: string; expiresAt: number | null; reason: string 
 
 export type IpBanCreated = {
   ban: IpBan;
-  /** Connections closed because the ban was placed with `disconnect`. */
   disconnected: number;
-  /** Servers that could not be asked to disconnect, with why. */
   disconnectErrors: string[];
 };
-
-/* --------------------------- Log search types ---------------------------- */
-/* Shapes of /admin/logs/* — docs/MONITORING.md §6. */
 
 export type LogStreamInfo = {
   service: string;
@@ -321,10 +279,7 @@ export type LogStreamInfo = {
 };
 
 export type LogStreams = {
-  /** The servers' streams, listed by each server over its monitor channel,
-   *  then the dashboard's own. */
   streams: LogStreamInfo[];
-  /** One per monitored server; one that is down lists no streams. */
   sources: TargetAnswer[];
 };
 
@@ -342,7 +297,6 @@ export type LogSearchResult = {
   from: number;
   to: number;
   hits: LogHit[];
-  /** Present when there is more to read; pass back to continue. */
   cursor: string | null;
   stopped: "limit" | "maxBytes" | "deadline" | null;
   /** The scan hit a time or size budget before covering the range. */
@@ -365,22 +319,9 @@ export type LogSearchParams = {
   cursor?: string;
 };
 
-/**
- * Where the API lives.
- *
- * `__API_BASE__` is substituted at build time from the `API_BASE_URL` env var
- * (see `build.ts`), defaulting to the production API on its own subdomain. When
- * it is absent — `bun run dev`, which applies no defines — this falls back to a
- * same-origin relative path, which the dev server proxies to a local backend
- * and which therefore needs no CORS at all.
- *
- * It must be a bare identifier rather than `process.env.X`. `process` does not
- * exist in the browser, so any `typeof process` guard around it short-circuits
- * to the fallback at runtime and the substituted value is never read — the
- * absolute URL sits in the bundle looking correct while every request quietly
- * goes to the site's own origin. `typeof` on an *undeclared* identifier is
- * safe, so this form works whether or not the define was applied.
- */
+// Substituted by build.ts; absent under `bun run dev`, which proxies the
+// relative path. It must be a bare identifier: a `typeof process` guard is false
+// in the browser, and the substituted value would silently never be read.
 declare const __API_BASE__: string | undefined;
 
 const BASE = (typeof __API_BASE__ !== "undefined" && __API_BASE__) || "/api/v1";
@@ -391,8 +332,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
     credentials: "include",
     headers: {
       "Content-Type": "application/json",
-      // The server requires this on mutations; with SameSite=Lax it is what
-      // stops a cross-site form post from counting as an authenticated request.
+      // CSRF protection: the server requires it on mutations.
       "X-Requested-With": "XMLHttpRequest",
       ...init?.headers,
     },
@@ -406,7 +346,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   try {
     body = text ? JSON.parse(text) : null;
   } catch (error) {
-    // A proxy's own error page is no JSON: the status says enough.
+    // A proxy's error page is not JSON.
     if (response.ok) throw error;
   }
 
@@ -433,8 +373,6 @@ export const api = {
   register: (email: string, password: string, captchaToken: string | null) =>
     post<Account>("/auth/register", { email, password, captchaToken }),
 
-  // The token is optional: the server only demands one once the rate limiter
-  // has started rejecting this client (error code `captcha_required`).
   login: (email: string, password: string, captchaToken?: string | null) =>
     post<Account>("/auth/login", { email, password, captchaToken }),
 
@@ -453,41 +391,22 @@ export const api = {
   changePassword: (currentPassword: string, newPassword: string) =>
     post<void>("/account/password", { currentPassword, newPassword }),
 
-  // There is deliberately no changeEmail: the address is the account's identity
-  // and the only record of which game accounts belong to it, so moving it is an
-  // account migration rather than a setting. The API has no endpoint for it.
-
-  // GET with the token in the query string, and deliberately no session
-  // required: the link is clicked from an inbox, often in a different browser
-  // from the one that requested it.
+  // No session required: the emailed link may open in another browser.
   verifyEmail: (token: string) =>
     request<void>(`/account/email/verify?token=${encodeURIComponent(token)}`),
 
   gameAccounts: () => request<GameAccount[]>("/account/game-accounts"),
 
-  /**
-   * Creates a game account under the signed-in master account. The address is
-   * taken from the session server-side — there is deliberately no way to name
-   * a different owner from here.
-   */
   createGameAccount: (login: string, password: string) =>
     post<{ login: string }>("/account/game-accounts", { login, password }),
 
   characters: () => request<Character[]>("/account/characters"),
 
-  /** Inventory and warehouse of one of the session's own characters. */
   characterItems: (name: string) =>
     request<CharacterItems>(`/account/characters/${encodeURIComponent(name)}/items`),
 
   status: () => request<ServerStatus>("/server/status"),
 
-  /**
-   * The `/admin` surface. Every call 403s for a non-admin session — the
-   * `isAdmin` flag on `Account` only decides whether the UI offers these.
-   *
-   * Access levels only ever go to 0 (restore) or negative (ban) from here; the
-   * server refuses anything positive, so there is deliberately no "promote".
-   */
   admin: {
     accounts: (q: string, offset: number, limit: number, sort: AdminSortKey, dir: AdminSortDir) =>
       request<AdminAccountList>(
@@ -507,8 +426,7 @@ export const api = {
     searchGameAccounts: (q: string, limit: number) =>
       request<AdminGameAccount[]>(`/admin/game-accounts?q=${encodeURIComponent(q)}&limit=${limit}`),
 
-    /** Creates a game account under the admin's own master, at the admin's
-     *  access level — a GM game account. */
+    /** The account gets the admin's access level: a GM account. */
     createGameAccount: (login: string, password: string) =>
       post<void>(`/admin/game-accounts`, { login, password }),
 
@@ -528,7 +446,7 @@ export const api = {
 
       clients: () => request<ConnectedClients>("/admin/monitor/clients"),
 
-      /** Closes one connection; 404 when it already left. Recorded in gmaudit. */
+      /** 404 when the connection already left. */
       disconnect: (c: ConnectedClient) =>
         post<void>("/admin/monitor/clients/disconnect", {
           service: c.service,
@@ -539,12 +457,10 @@ export const api = {
         }),
     },
 
-    /** The login server's IP ban list. Every change is recorded in gmaudit. */
     ipBans: {
       list: () => request<IpBans>("/admin/ip-bans"),
 
-      /** Bans `ip` (replacing a ban already on it); with `disconnect`, also
-       *  closes every connection it covers, on both servers. */
+      /** Replaces a ban already on `ip`. */
       create: (ban: IpBanInput, disconnect: boolean) =>
         post<IpBanCreated>("/admin/ip-bans", { ...ban, disconnect }),
 
@@ -557,7 +473,6 @@ export const api = {
     logs: {
       streams: () => request<LogStreams>("/admin/logs/streams"),
 
-      /** Every call is recorded server-side in the gmaudit log. */
       search: (p: LogSearchParams) => {
         const qs = new URLSearchParams({
           service: p.service,

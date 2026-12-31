@@ -1,7 +1,3 @@
-//! The 3D world regions, `MinionRespawnTask`
-//! reviving the same minion, a ground-item target released when the item
-//! leaves, `TradeStart`'s available byte and Balok's cell for a dead player.
-
 use super::balok_tests::{crowd_beside_balok, lock_one_up};
 use super::minion_tests::{decay_a_minion, kill, minions_of};
 use super::npc_world_rules_tests::{LEADER_OID, RAID_LEADER_ID, npc_world, place_leader};
@@ -12,8 +8,6 @@ use crate::game_loop::testutils::story::RAID;
 use data::model::npc::Npc;
 use data::model::region::{region_of, region_z, regions_adjacent};
 
-/// `World.calculateRegionZ`: 2000-unit layers from -16000, the ends clamped.
-/// z = 16000 is the top layer (J, fixed: Java indexes one past its array).
 #[test]
 fn world_regions_have_two_thousand_unit_z_layers() {
     assert_eq!(region_z(-16_000), 0);
@@ -26,14 +20,11 @@ fn world_regions_have_two_thousand_unit_z_layers() {
     assert_eq!(region_z(30_000), 15);
     assert_eq!(region_of(4096, -1, -3_600), (2, -1, 6));
 
-    // `isSurroundingRegion`: ±1 on z as on x and y.
     let here = region_of(0, 0, 0);
     assert!(regions_adjacent(here, region_of(0, 0, -1_500)));
     assert!(!regions_adjacent(here, region_of(0, 0, -4_500)));
 }
 
-/// A creature two layers below stands outside the surrounding block, so it
-/// is not in the player's visible set; one layer below still is.
 #[test]
 fn an_npc_two_layers_below_is_out_of_sight() {
     let (mut world, ..) = combat_test_world();
@@ -55,9 +46,6 @@ fn an_npc_two_layers_below_is_out_of_sight() {
     assert!(!seen.contains(&(NPC_OID + 1)), "two layers down is not");
 }
 
-/// `MinionRespawnTask` holds the minion object: its corpse decays out of the
-/// world (no region, not indexed) and the very same minion comes back beside
-/// its leader at full HP.
 #[test]
 fn a_decayed_minion_is_revived_as_the_same_object() {
     let (mut world, _db, _l) = npc_world();
@@ -85,8 +73,6 @@ fn a_decayed_minion_is_revived_as_the_same_object() {
     assert_eq!(v.cur_hp, f64::from(v.max_hp));
 }
 
-/// A task that finds the corpse still lying there does nothing ("Minion can
-/// be already spawned"); the corpse then decays for good.
 #[test]
 fn a_respawn_task_leaves_a_corpse_that_is_still_spawned() {
     let (mut world, _db, _l) = npc_world();
@@ -108,8 +94,6 @@ fn a_respawn_task_leaves_a_corpse_that_is_still_spawned() {
     );
 }
 
-/// Java `World.removeVisibleObject`'s sweep: a player holding a ground item as
-/// the target is released (`TargetUnselected`) when the item leaves.
 #[test]
 fn a_ground_item_target_is_released_when_the_item_leaves() {
     let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
@@ -134,7 +118,6 @@ fn a_ground_item_target_is_released_when_the_item_leaves() {
     );
 }
 
-/// `TradeStart`'s rows write the viewer's `isAvailable()`, not a constant 1.
 #[test]
 fn trade_start_rows_carry_the_available_byte() {
     let item = data::model::inventory::ItemInstance::detached(700, 57, 1, 0);
@@ -156,7 +139,6 @@ fn trade_start_rows_carry_the_available_byte() {
     assert_eq!(diff, [(1, 0)]);
 }
 
-/// `imprission_minions` teleports the player even when dead by then.
 #[test]
 fn balok_locks_up_a_player_dead_by_then() {
     let (mut world, _rx, balok, at) = crowd_beside_balok();

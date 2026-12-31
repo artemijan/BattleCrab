@@ -1,9 +1,3 @@
-//! Hatchling Research (10534) — port of
-//! `dist/game/data/scripts/quests/Q10534_HatchlingResearch/`: Stena wants 50
-//! hatchling flashes from Dragon Valley's hatchlings and leopard dragons,
-//! from players of 81–84. F176: the start button checks nothing; the port
-//! checks level and state.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Press::{Accept, Do, Show},
@@ -23,7 +17,6 @@ const HATCHLING_FLASH: i32 = 46735;
 const MIN_LEVEL: i32 = 81;
 const MAX_LEVEL: i32 = 84;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34221-01.htm"),
     (ANY, At(1), "34221-05.html"),
@@ -31,7 +24,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34221-02.htm", Show),
     ("34221-03.htm", Show),

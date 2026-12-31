@@ -1,6 +1,3 @@
-//! The utility effects (`build/utility.rs`): scrolls and escapes, the class
-//! change, the bot-report flag, `SetSkill` and fame.
-
 use super::potion_bonus_tests::copy_dist_skill;
 use super::*;
 use data::model::components::space::ZoneFlags;
@@ -19,14 +16,11 @@ fn instant(effect: SkillEffect) -> Skill {
     }
 }
 
-/// The Player.ini scatter: on, 50 either way.
 fn scatter_on(world: &mut World) {
     world.cfg.character.offset_on_teleport_enabled = true;
     world.cfg.character.max_offset_on_teleport = 50;
 }
 
-/// `Teleport.instant` is `teleToLocation(loc, true, null)`: a destination scroll
-/// lands within `MaxOffsetOnTeleport` of its point, not on it.
 #[test]
 fn a_teleport_scroll_lands_scattered_around_its_point() {
     let (mut world, ..) = combat_test_world();
@@ -37,18 +31,14 @@ fn a_teleport_scroll_lands_scattered_around_its_point() {
         y: -4000,
         z: 0,
     });
-    // `Rnd.get(-50, 50)` on x, then on y: +50, +50 (70 from the point, past
-    // the collision floor, so nothing re-rolls).
-    // Only the scatter's two: the magic crit is rolled by the damage and
-    // heal handlers alone.
+    // Rolls +50 on x, then on y (70 from the point, past the collision floor,
+    // so nothing re-rolls).
     world.force_rolls([100, 100]);
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &scroll);
     assert_eq!(pos(&world, PLAYER), (3000 + 50, -4000 + 50));
     assert_eq!(world.forced_rolls_len(), 0, "both rolls were spent");
 }
 
-/// `Escape` to an owned clan hall is `teleToLocation(TeleportWhereType,
-/// null)`, which scatters like any typed teleport.
 #[test]
 fn a_clan_hall_escape_lands_scattered_around_the_restart_point() {
     let (mut world, ..) = combat_test_world();
@@ -59,7 +49,6 @@ fn a_clan_hall_escape_lands_scattered_around_the_restart_point() {
         .clan_halls
         .insert(21, hall(21, 77, (-100, -200, -300)));
     scatter_on(&mut world);
-    // x, then y (no magic-crit roll for an escape).
     world.force_rolls([0, 100]);
     effects::apply_skill_effects(
         &mut world,
@@ -74,9 +63,6 @@ fn a_clan_hall_escape_lands_scattered_around_the_restart_point() {
     assert_eq!((x, y), (-150, -150));
 }
 
-/// `getTeleToLocation` skips every residence branch for a flier
-/// (`!isFlyingMounted() && !isFlying()`): a wyvern rider's hall scroll is a
-/// town escape.
 #[test]
 fn a_flying_player_escapes_to_town_not_to_the_hall() {
     let (mut world, ..) = combat_test_world();
@@ -102,8 +88,6 @@ fn a_flying_player_escapes_to_town_not_to_the_hall() {
     assert_eq!(pos(&world, PLAYER), (5000, 6000), "the town, not the hall");
 }
 
-/// `TeleportToNpc` hops only when strictly closer than 900
-/// (`isInsideRadius2D` is `<`): at exactly 900 it teleports.
 #[test]
 fn teleport_to_npc_hops_inside_900_and_teleports_at_900() {
     use data::model::components::summons::SummonerRef;
@@ -112,7 +96,6 @@ fn teleport_to_npc_hops_inside_900_and_teleports_at_900() {
         let (mut world, ..) = combat_test_world();
         world.data.npc_data = dist::npcs_owned();
         let mut rx = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-        // Power of Sayha (9373) and its T-shirt Portal (13354).
         let sayha = dist::skills().get(9373, 1).unwrap().clone();
         let portal =
             crate::game_loop::npc::spawn::spawn_npc_at(&mut world, 13354, distance, 0, 0, 0)
@@ -132,8 +115,6 @@ fn teleport_to_npc_hops_inside_900_and_teleports_at_900() {
     }
 }
 
-/// `TeleportToTarget`: the caster moved, so its zones are revalidated at the
-/// landing (Java revalidates the target, which stood still).
 #[test]
 fn teleport_to_target_revalidates_the_casters_zones() {
     let (mut world, ..) = combat_test_world();
@@ -151,7 +132,6 @@ fn teleport_to_target_revalidates_the_casters_zones() {
     assert_eq!(flags.last_validate, (p.x, p.y, p.z));
 }
 
-/// The class change sends `ExAcquireAPSkillList` ahead of `AcquireSkillDone`.
 #[test]
 fn the_class_change_sends_the_ability_list() {
     use network::server_packets::opcodes;
@@ -162,7 +142,6 @@ fn the_class_change_sends_the_ability_list() {
     drain(&mut rx);
     let change = dist::skills().get(1566 + index, 1).unwrap().clone();
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &change);
-    // The switch runs 500 ms after the skill (`ClassChange.instant`).
     advance_world(&mut world, 6);
     let out = drain(&mut rx);
     let ap = out.iter().position(|p| {
@@ -177,8 +156,6 @@ fn the_class_change_sends_the_ability_list() {
     assert!(ap < done, "the ability list comes first");
 }
 
-/// Report Status (6040), the bot-report `Flag`: the debuff lands, its
-/// `onStart` raises the `PvP` flag, and its exit drops it.
 #[test]
 fn the_flag_debuff_lands_and_holds_the_pvp_flag() {
     let (mut world, ..) = combat_test_world();
@@ -194,7 +171,6 @@ fn the_flag_debuff_lands_and_holds_the_pvp_flag() {
             .iter()
             .any(|e| matches!(e, SkillEffect::PvpFlag))
     );
-    // The exit looks the skill up by id.
     world.data.skill_data.insert_for_test(report.clone());
     effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &report);
     assert!(crate::game_loop::skills::abnormal::has_buff(
@@ -205,7 +181,6 @@ fn the_flag_debuff_lands_and_holds_the_pvp_flag() {
     assert_eq!(flag(&world), 0);
 }
 
-/// `SetSkill` of a skill `SkillData` does not hold returns: no book entry.
 #[test]
 fn set_skill_of_an_unknown_skill_adds_nothing() {
     let (mut world, ..) = combat_test_world();
@@ -223,7 +198,6 @@ fn set_skill_of_an_unknown_skill_adds_nothing() {
     assert!(!book.0.contains_key(&999_999));
 }
 
-/// The fame scroll (9439, +10,000) refreshes the character window.
 #[test]
 fn a_fame_scroll_sends_user_info() {
     let (mut world, ..) = combat_test_world();
@@ -239,8 +213,6 @@ fn a_fame_scroll_sends_user_info() {
     );
 }
 
-/// `ClassChange.instant` switches the class 500 ms after the cast, not at
-/// once.
 #[test]
 fn class_change_waits_half_a_second() {
     let (mut world, ..) = combat_test_world();

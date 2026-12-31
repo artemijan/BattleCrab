@@ -1,10 +1,3 @@
-//! Immortal Honor (10883) — port of
-//! `dist/game/data/scripts/quests/Q10883_ImmortalHonor/`: Camille and Kain van
-//! Halter felled, for Admiral Keucereus' certificate, once, from 104 while
-//! Lionel's fifth test is on. F176 on the start button. F237: the step was
-//! never passed, so the last button did nothing; the certificate was Settlen's
-//! (47837). Waits for the two fights: neither stands anywhere yet.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Begun, Holds, MinLevel},
@@ -23,22 +16,17 @@ const KAIN_VAN_HALTER: i32 = 26235;
 const LIONEL_HUNTERS_LIST_PART_5: (i32, i64) = (47834, 1);
 const MIN_LEVEL: i32 = 104;
 
-/// "Keucereus' Certificate".
 const CERTIFICATE: i32 = 47838;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32548-00.htm"),
     (Begun("Q10879_ExaltedGuideToPower"), "32548-00.htm"),
     (Holds(LIONEL_HUNTERS_LIST_PART_5.0, 1), "noItem.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32548-02.htm", Show),
     ("32548-03.htm", Show),
-    // Java's case: the page, and a start, while the hunter's list is held
-    // (J, fixed: a re-press starts nothing again, nor clears the two kills).
     ("32548-04.html", AcceptHolding(LIONEL_HUNTERS_LIST_PART_5.0)),
     (
         "32548-07.html",
@@ -54,7 +42,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32548-01.htm"),
     (ANY, At(1), "32548-05.html"),
@@ -116,9 +103,8 @@ impl QuestScript for Q10883ImmortalHonor {
             let done = [CAMILLE, KAIN_VAN_HALTER]
                 .iter()
                 .all(|boss| ctx.get_int(&boss.to_string()) > 0);
-            // Each member's list once: the kill dispatch's tail already sends
-            // the killer's while the step lasts. The last kill's full list
-            // goes after the `cond` write's empty one, so the tracker keeps it.
+            // The last kill's full list must go after the `cond` write's empty
+            // one, so the tracker keeps it.
             if done {
                 let log = self.npc_log_list(ctx);
                 ctx.set_cond(2, true);

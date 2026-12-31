@@ -1,7 +1,3 @@
-//! The arenas of Krateis' Cube (`data/KrateisCube.xml`) and of the Underground
-//! Coliseum (`data/UndergroundColiseum.xml`): who may enter each, where they
-//! stand, which doors move and what is paid.
-
 use crate::xml;
 use crate::xml::attr_str;
 use commons::util::parse_list;
@@ -11,8 +7,7 @@ use tracing::{info, warn};
 const KRATEIS_FILE: &str = "data/KrateisCube.xml";
 const COLISEUM_FILE: &str = "data/UndergroundColiseum.xml";
 
-/// `KrateisReward` / `UCReward`. The id −100 is PA points, −200 clan
-/// reputation and −300 fame.
+/// Id -100 is PA points, -200 clan reputation, -300 fame.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct ArenaReward {
     pub item_id: i32,
@@ -20,11 +15,9 @@ pub struct ArenaReward {
     pub use_modifier: bool,
 }
 
-/// `KrateiArena`'s template half.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct KrateisArena {
     pub id: i32,
-    /// The Match Manager in the waiting room.
     pub manager: i32,
     pub min_level: i32,
     pub max_level: i32,
@@ -47,20 +40,17 @@ pub struct KrateisArena {
     pub respawn_secs: i32,
 }
 
-/// `UCPoint`: a room of the Underground Coliseum and the doors out of it.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ColiseumRoom {
     pub doors: Vec<i32>,
     pub at: (i32, i32, i32),
 }
 
-/// `UCArena`'s template half.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ColiseumArena {
     pub id: i32,
     pub min_level: i32,
     pub max_level: i32,
-    /// The Entrance Manager.
     pub curator: i32,
     /// `(npc id, place)`, the blue team's first.
     pub towers: Vec<(i32, (i32, i32, i32))>,
@@ -206,8 +196,6 @@ fn parse_coliseum(content: &str) -> Vec<ColiseumArena> {
 mod tests {
     use super::*;
 
-    /// A `<point>` belongs to the last list opened, and every child to the
-    /// last arena.
     #[test]
     fn points_go_to_the_list_they_stand_in() {
         let arenas = parse_krateis(

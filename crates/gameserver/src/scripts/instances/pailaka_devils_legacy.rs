@@ -1,17 +1,3 @@
-//! Pailaka - Devil's Legacy (instance 44) — port of
-//! `dist/game/data/scripts/instances/PailakaDevilsLegacy/`: Devil's Isle in
-//! quest 129. Powder kegs tear at whatever stands by, chests hold potions and
-//! keys, and Lematan, half beaten, takes to his ship, where eight of his crew
-//! feed him their strength.
-//!
-//! F245: Lematan never boarded: Java compared his place with the deck's by
-//! reference, and he stood there with his mind off until he died. A keg that
-//! killed one of the quest's three took the scroll or the step with it. Whoever
-//! strayed into the sea once Lematan was gone stayed there. Entry asked for no
-//! quest, and a quest given up and taken again in an instance still open never
-//! got its second step. Everyone's tigress in sight went when one player left
-//! the isle.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::pailaka_song_of_ice_and_fire::{on_quest, send_back};
 
@@ -46,13 +32,11 @@ const DEVILS_ISLE: i32 = 200_000;
 const TIGRESSES: [i32; 2] = [14916, 14917];
 
 const ON_SHIP: &str = "ON_SHIP";
-/// Lematan keeps making for the gangway.
 const TO_SHIP: &str = "TO_SHIP";
 
 pub struct PailakaDevilsLegacy;
 
-/// What stands by the keg burns, and turns on it. The blow that kills is the
-/// shooter's.
+/// The keg's killing blow is credited to the shooter.
 fn blow_up(ctx: &mut QuestCtx) {
     let (keg, world) = (ctx.npc, ctx.npc_instance());
     let monsters = ctx.instance_alive_monsters(world);
@@ -64,7 +48,6 @@ fn blow_up(ctx: &mut QuestCtx) {
         let damage = f64::from(500 + ctx.roll(201));
         let left = ctx.hp_fraction_of(monster) * ctx.npc_max_hp(monster);
         let by = if left <= damage { ctx.player } else { keg };
-        // `monster.reduceCurrentHp(500 + getRandom(0, 200), npc, BOOM.getSkill())`.
         ctx.npc_reduce_current_hp_by_skill(monster, damage, by, BOOM_UP);
     }
     ctx.npc_do_cast(keg, keg, BOOM_UP);
@@ -83,7 +66,6 @@ fn open_box(ctx: &mut QuestCtx) {
     ctx.drop_item_from_npc(item, count);
 }
 
-/// Aboard, with his crew.
 fn board(ctx: &mut QuestCtx) {
     let lematan = ctx.npc;
     ctx.cancel_timer(TO_SHIP, lematan, 0);
@@ -105,7 +87,7 @@ fn board(ctx: &mut QuestCtx) {
 
 impl QuestScript for PailakaDevilsLegacy {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
+        // -1: an instance script, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

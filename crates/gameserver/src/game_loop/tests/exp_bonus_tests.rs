@@ -1,16 +1,10 @@
-//! `ExpModify` and `SpModify`, from the Essence branch.
-//!
-//! Both are `AbstractStatAddEffect`s on `BONUS_EXP` / `BONUS_SP`, which
-//! `PlayerStat.getExpBonusMultiplier` / `getSpBonusMultiplier` add on top of
-//! the vitality bonus.
+//! `BONUS_EXP` and `BONUS_SP` are added on top of the vitality bonus.
 
 use super::*;
 use crate::game_loop::character::vitality::{exp_bonus_multiplier, sp_bonus_multiplier};
 
 const PLAYER: i32 = 3001;
 
-/// Each multiplier reads its own stat, and `MaxExpBonus` clamps when
-/// positive.
 #[test]
 fn bonus_exp_and_sp_feed_their_own_multipliers() {
     let (mut world, ..) = cast_test_world();

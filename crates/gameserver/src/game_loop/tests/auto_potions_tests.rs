@@ -1,17 +1,12 @@
-//! Auto potions (`Custom/AutoPotions.ini`) — the `.apon` loop: who joins it,
-//! when it drinks, which potion it picks, and who it drops.
-
 use super::*;
 
 use crate::game_loop::automation::potions;
 
 const PLAYER: i32 = 3001;
-/// Two HP potions, in preference order, plus one MP potion.
 const HP_GOOD: i32 = 1540;
 const HP_CHEAP: i32 = 1061;
 const MP_POTION: i32 = 728;
 
-/// A world with the loop configured and the player holding potions.
 fn potion_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.id_pool = 0x4B00_0000..0x4B00_0100;
@@ -26,7 +21,6 @@ fn potion_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     cfg.mp.item_ids = vec![MP_POTION];
     cfg.cp.enabled = false;
 
-    // Potions that restore through an item skill, like the real ones.
     for (item_id, skill_id) in [(HP_GOOD, 9101), (HP_CHEAP, 9102), (MP_POTION, 9103)] {
         insert_skill_item(&mut world, item_id, skill_id);
     }
@@ -42,7 +36,6 @@ fn potion_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `.apon` joins the loop, `.apoff` leaves it, and the level gate refuses.
 #[test]
 fn the_voiced_commands_toggle_membership() {
     let (mut world, mut rx) = potion_world();
@@ -60,7 +53,6 @@ fn the_voiced_commands_toggle_membership() {
     say(&mut world, ".apoff");
     assert!(!world.auto_potion_players.contains(&PLAYER), "left");
 
-    // Below the minimum level, the command is refused.
     world.cfg.auto_potions.minimum_level = 50;
     drain(&mut rx);
     say(&mut world, ".apon");
@@ -73,8 +65,6 @@ fn the_voiced_commands_toggle_membership() {
     );
 }
 
-/// The tick drinks only when the pool is actually low, and takes the **first**
-/// carried item from the preference list.
 #[test]
 fn the_tick_drinks_the_preferred_potion_when_low() {
     let (mut world, mut rx) = potion_world();
@@ -84,8 +74,6 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
     world.auto_potion_players.insert(PLAYER);
     drain(&mut rx);
 
-    // Full pools: nothing is drunk, and the "out of potions" line stays quiet
-    // because the player *carries* some.
     potions::tick(&mut world);
     assert_eq!(
         item_count(&world, PLAYER, HP_GOOD),
@@ -100,7 +88,6 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
         "carrying potions keeps it quiet"
     );
 
-    // Drop below 70 % HP: the preferred potion goes first.
     world.vitals_mut(PLAYER).cur_hp = 500.0;
     potions::tick(&mut world);
     assert_eq!(
@@ -114,7 +101,6 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
         "the fallback is untouched"
     );
 
-    // With the preferred one gone, the fallback is used.
     world.bag_mut(PLAYER).remove_item(HP_GOOD, 4);
     world.vitals_mut(PLAYER).cur_hp = 500.0;
     potions::tick(&mut world);
@@ -124,7 +110,6 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
         "falls through the list"
     );
 
-    // MP has its own, lower threshold: 50 % is fine, 20 % is not.
     world.vitals_mut(PLAYER).cur_mp = 250.0;
     potions::tick(&mut world);
     assert_eq!(
@@ -137,8 +122,6 @@ fn the_tick_drinks_the_preferred_potion_when_low() {
     assert_eq!(item_count(&world, PLAYER, MP_POTION), 4, "20 % is below it");
 }
 
-/// **Java's noisy message, kept verbatim:** carrying no configured potion at
-/// all is reported every tick, whether or not anything needed restoring.
 #[test]
 fn an_empty_bag_is_reported_every_tick() {
     let (mut world, mut rx) = potion_world();
@@ -154,8 +137,6 @@ fn an_empty_bag_is_reported_every_tick() {
     }
 }
 
-/// The sweep **drops** a dead player rather than skipping them, so reviving
-/// does not silently resume the loop.
 #[test]
 fn death_removes_the_player_from_the_loop() {
     let (mut world, _rx) = potion_world();
@@ -169,13 +150,11 @@ fn death_removes_the_player_from_the_loop() {
         "dropped, not skipped"
     );
 
-    // Reviving does not put them back.
     world.vitals_mut(PLAYER).dead = false;
     potions::tick(&mut world);
     assert!(!world.auto_potion_players.contains(&PLAYER));
 }
 
-/// `AutoPotionsInOlympiad = false` here: a player entering a match is dropped.
 #[test]
 fn an_olympiad_competitor_is_dropped() {
     let (mut world, _rx) = potion_world();
@@ -187,8 +166,8 @@ fn an_olympiad_competitor_is_dropped() {
     potions::tick(&mut world);
     assert!(!world.auto_potion_players.contains(&PLAYER));
 
-    // With the flag on, the same player stays, but the potion's own
-    // handler lets nobody drink in the arena.
+    // With the flag on the player stays in the loop, but the potion's own
+    // handler still lets nobody drink in the arena.
     world.cfg.auto_potions.in_olympiad = true;
     world.auto_potion_players.insert(PLAYER);
     world.vitals_mut(PLAYER).cur_hp = 100.0;
@@ -201,7 +180,6 @@ fn an_olympiad_competitor_is_dropped() {
     );
 }
 
-/// CP is watched too, through its own component and its own threshold.
 #[test]
 fn cp_has_its_own_pool() {
     const CP_POTION: i32 = 5592;

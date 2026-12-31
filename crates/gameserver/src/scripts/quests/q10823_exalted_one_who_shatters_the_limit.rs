@@ -1,9 +1,3 @@
-//! Exalted One Who Shatters The Limit (10823) — port of
-//! `dist/game/data/scripts/quests/Q10823_ExaltedOneWhoShattersTheLimit/`:
-//! Lionel Hunter's third test, once, from 100 after the second: a dual class
-//! of level 100 and the certificates of four who test in their turn
-//! (10824-10827). Who passes is one of the Exalted. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -30,7 +24,6 @@ const CERTIFICATES: [i32; 4] = [
     MAMMON_CERTIFICATE,
     GUSTAV_CERTIFICATE,
 ];
-/// Every test is passed, and the level is there.
 fn passed(ctx: &QuestCtx) -> bool {
     ctx.dual_class_level() >= MIN_DUALCLASS_LEVEL
         && CERTIFICATES
@@ -38,7 +31,6 @@ fn passed(ctx: &QuestCtx) -> bool {
             .all(|&item| ctx.quest_items_count(item) > 0)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33907-07.html"),
     (

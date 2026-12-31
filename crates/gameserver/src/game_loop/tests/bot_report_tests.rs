@@ -1,6 +1,3 @@
-//! Bot reporting (`BotReportTable`) + the `Say2` chat filters, driven through
-//! the real entry points: the `/AutoHuntingReport` player action and `Say2`.
-
 use super::*;
 use crate::game_loop::moderation::bot_report::{self, DAILY_POINTS};
 use commons::config::PropertiesParser;
@@ -10,8 +7,6 @@ use data::model::components::combat::TargetRef;
 use data::zone_data::ZoneKind;
 use network::server_packets::sm_ids;
 
-/// A world with bot reporting on, two players out in the open, and the
-/// reporter targeting the other.
 pub(super) fn report_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.cfg.bot_report = BotReportConfig {
@@ -21,16 +16,13 @@ pub(super) fn report_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
         allow_reports_from_same_clan_members: false,
         punishments: Vec::new(),
     };
-    // The report arrives as `RequestActionUse`, which dispatches through
-    // `ActionData.xml`'s handler table; the fixture world ships an empty one.
     world
         .data
         .action_data
         .insert_row_for_test(bot_report::BOT_REPORT_ACTION_ID, "BotReport", 0);
     let rx = ingame_player(&mut world, 1, 6001, 0, 0, 0);
     let _bot_rx = ingame_player(&mut world, 2, 6002, 50, 0, 0);
-    // Java refuses a target with zero exp ("has not acquired any XP after
-    // connecting"), so the suspect needs some.
+    // A target with zero exp cannot be reported.
     if let Some(p) = world.objects.get_component_mut::<Player>(&6002) {
         p.exp = 100_000;
     }
@@ -45,7 +37,6 @@ fn reports_against(world: &World, bot: i32) -> usize {
     )
 }
 
-/// The happy path, through the real action button.
 #[test]
 fn the_report_button_registers_a_report_and_spends_a_point() {
     let (mut world, mut rx) = report_world();
@@ -71,8 +62,6 @@ fn the_report_button_registers_a_report_and_spends_a_point() {
     );
 }
 
-/// `EnableBotReportButton = False` — Java's handler answers "This feature is
-/// disabled." and never touches the table.
 #[test]
 fn a_disabled_button_records_nothing() {
     let (mut world, mut rx) = report_world();
@@ -89,9 +78,6 @@ fn a_disabled_button_records_nothing() {
     assert_eq!(texts(&drain(&mut rx)), ["This feature is disabled."]);
 }
 
-/// Every refusal of `reportBot`: its own message, no report recorded and no
-/// point spent. (The per-reporter cooldown is
-/// `moderation_services_tests::the_report_cooldown_names_the_minutes_left`.)
 #[test]
 fn a_refused_report_names_its_reason_and_costs_nothing() {
     let cases: [(&str, fn(&mut World), i16); 9] = [
@@ -206,7 +192,6 @@ fn add_report(world: &mut World, bot: i32, reporter: i32) {
         .insert(reporter, 1);
 }
 
-/// Forget when 6001 and its address last reported, so another rule answers.
 fn clear_cooldowns(world: &mut World) {
     world.bot_reports.ip_registry.clear();
     if let Some(r) = world.bot_reports.reporters.get_mut(&6001) {
@@ -214,8 +199,6 @@ fn clear_cooldowns(world: &mut World) {
     }
 }
 
-/// The punishment ladder: an exact-count row fires at exactly that count, a
-/// negative ("range") row fires at |n| and above.
 #[test]
 fn the_punishment_ladder_picks_exact_and_range_rows() {
     const AT_ONE: i32 = 90_001;
@@ -243,7 +226,6 @@ fn the_punishment_ladder_picks_exact_and_range_rows() {
     assert!(bot_report::report_bot(&mut world, 1, 6001));
     assert_eq!(all_buff_ids(&world, 6002), [AT_ONE, FROM_ONE], "one report");
 
-    // The second report comes from somebody else.
     world.objects.add_components(&6002, Buffs::default());
     clear_cooldowns(&mut world);
     let _second = ingame_player(&mut world, 3, 6003, 60, 0, 0);
@@ -256,7 +238,6 @@ fn the_punishment_ladder_picks_exact_and_range_rows() {
     );
 }
 
-/// The daily reset hands everybody their 7 points back.
 #[test]
 fn the_daily_reset_restores_every_budget() {
     let (mut world, _rx) = report_world();
@@ -271,9 +252,6 @@ fn the_daily_reset_restores_every_budget() {
     assert_eq!(world.bot_reports.reporters[&6001].points, DAILY_POINTS);
 }
 
-/// Boot load: a report made *after* the last daily reset has already cost its
-/// reporter a point, so the budget is rebuilt from the rows rather than
-/// starting fresh (Java `loadReportedCharData`'s second half).
 #[test]
 fn loading_rebuilds_the_reporter_budget_from_recent_rows() {
     let (mut world, _rx) = report_world();
@@ -281,9 +259,9 @@ fn loading_rebuilds_the_reporter_budget_from_recent_rows() {
     bot_report::on_loaded(
         &mut world,
         vec![
-            (6002, 6001, last_reset + 500), // after the reset → costs a point
-            (6003, 6001, last_reset + 600), // and another
-            (6004, 7777, last_reset - 500), // before it → free
+            (6002, 6001, last_reset + 500),
+            (6003, 6001, last_reset + 600),
+            (6004, 7777, last_reset - 500),
         ],
         last_reset,
     );
@@ -299,7 +277,6 @@ fn loading_rebuilds_the_reporter_budget_from_recent_rows() {
     assert_eq!(reports_against(&world, 6002), 1);
 }
 
-/// `BotReportPointsResetHour` → the most recent occurrence of that time.
 #[test]
 fn the_last_reset_stamp_walks_back_a_day_before_the_hour() {
     let cfg = BotReportConfig {
@@ -307,13 +284,12 @@ fn the_last_reset_stamp_walks_back_a_day_before_the_hour() {
         ..Default::default()
     };
     let day = 86_400_000i64;
-    // 03:00 on day 10 — the last 06:00 was on day 9.
+    // The reset is at 06:00, so at 03:00 on day 10 the last one was on day 9.
     let now = 10 * day + 3 * 3_600_000;
     assert_eq!(
         bot_report::last_reset_millis(&cfg, now),
         9 * day + 6 * 3_600_000
     );
-    // 09:00 on day 10 — today's 06:00 has passed.
     let now = 10 * day + 9 * 3_600_000;
     assert_eq!(
         bot_report::last_reset_millis(&cfg, now),
@@ -321,12 +297,6 @@ fn the_last_reset_stamp_walks_back_a_day_before_the_hour() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Say2 chat filter
-// ---------------------------------------------------------------------------
-
-/// The filter rewrites the *broadcast* line, end to end through `Say2`; with it
-/// off (the dist default) the line goes out untouched.
 #[test]
 fn the_say_filter_rewrites_a_broadcast_line_only_when_enabled() {
     for (config, rewritten) in [
@@ -351,16 +321,13 @@ fn the_say_filter_rewrites_a_broadcast_line_only_when_enabled() {
     }
 }
 
-/// `BanChatChannels` decides only what a chat-banned player is *told*: the ban
-/// itself covers every channel (Java's `return` in `Say2` is unconditional).
-/// Both halves matter — a listed channel must explain itself, an unlisted one
-/// must stay silent — and the *block* must hold either way.
+/// `BanChatChannels` only decides whether a banned player is told; the ban
+/// itself blocks every channel.
 #[test]
 fn ban_chat_channels_gates_the_notice_not_the_block() {
     use data::model::punishment::{PunishmentAffect, PunishmentType};
 
     let (mut world, ..) = test_world();
-    // Only GENERAL is listed, so a Shout must be blocked *silently*.
     world.cfg.chat_filter = ChatFilterConfig::from_parts(
         &PropertiesParser::from_content("General.ini", "BanChatChannels = GENERAL\n"),
         "",

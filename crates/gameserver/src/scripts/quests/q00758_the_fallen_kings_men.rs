@@ -1,8 +1,3 @@
-//! The Fallen King's Men (758) — port of
-//! `dist/game/data/scripts/quests/Q00758_TheFallenKingsMen/`: A hundred of
-//! Travis' marks from the Field of Silence for the intendant, and up to three
-//! hundred souls for more, daily, from 97. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::MinLevel,
@@ -24,10 +19,8 @@ const MOBS: [i32; 12] = [
 ];
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33407-00.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "33407-08.htm"),
     (ANY, Created, "33407-01.htm"),
@@ -35,7 +28,6 @@ const TALK: &[TalkPage] = &[
     (ANY, At(2), "33407-05.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33407-02.htm", Show),
     ("33407-07.html", Show),
@@ -46,7 +38,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// Once, and once more for every hundred souls up to three.
 fn pay(ctx: &mut QuestCtx) {
     let share = 1 + (ctx.quest_items_count(REPATRIAT_SOUL) / 100).min(3);
     ctx.add_exp_and_sp(3_015_185_490 * share, 7_236_360 * share);

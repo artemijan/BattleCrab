@@ -1,11 +1,3 @@
-//! Precious Research Material (460) — port of
-//! `dist/game/data/scripts/quests/Q00460_PreciousResearchMaterial/`: Amer, who
-//! lies at the entrance of Teredor's dwelling, asks for twenty fragments of its
-//! eggs to be taken to Filaur, once a day. He gives it without a question.
-//! F230: Filaur's button paid at any step; and a fragment for the quest of
-//! someone in the party went to whoever broke the egg. Round 22: Filaur
-//! takes the fragments only with all twenty in the bag, as Java's talk asks.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
@@ -18,14 +10,11 @@ const TEREDOR_EGG_FRAGMENT: i32 = 17735;
 const FRAGMENTS: i64 = 20;
 const MIN_LEVEL: i32 = 85;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30535-00.html")];
 
 pub struct Q00460PreciousResearchMaterial;
 
 impl Q00460PreciousResearchMaterial {
-    /// Filaur's talk test: cond 2 and the twenty fragments. Java's button
-    /// tests nothing (F230); it is held to the same.
     fn ready(ctx: &mut QuestCtx) -> bool {
         ctx.is_cond(2) && ctx.quest_items_count(TEREDOR_EGG_FRAGMENT) >= FRAGMENTS
     }

@@ -1,7 +1,3 @@
-//! The Corrupted Leader (10306) — port of
-//! `dist/game/data/scripts/quests/Q10306_TheCorruptedLeader/`: Naomi Kasheron
-//! goes against Kimerian, and the player with her. F216.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -17,17 +13,14 @@ pub const QUEST_NAME: &str = "Q10306_TheCorruptedLeader";
 const NAOMI_KASHERON: i32 = 32896;
 const KIMERIAN: i32 = 25745;
 const ENCHANT_ARMOR_R: i32 = 17527;
-/// The six attribute crystals, 9552 to 9557.
 const FIRST_CRYSTAL: i32 = 9552;
 const MIN_LEVEL: i32 = 90;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32896-08.htm"),
     (Finished(FUTILE_EFFORTS), "32896-08.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32896-01.htm"),
     (ANY, At(1), "32896-04.html"),

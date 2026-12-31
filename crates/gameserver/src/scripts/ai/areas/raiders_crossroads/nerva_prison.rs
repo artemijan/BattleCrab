@@ -1,11 +1,3 @@
-//! Nerva's temporary prisons at the Raiders' Crossroads, and the treasure
-//! dealer Kaysen in each — port of `ai/areas/RaidersCrossroads/Kaysen` and
-//! `NervasTemporaryPrison`.
-//!
-//! F256: once freed and left standing, Kaysen never called for help again when
-//! the prison had shut. Whoever knew the button had their answer through the
-//! bars.
-
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::doors::{close_door, door_open_state, open_door};
 use crate::game_loop::npc::{introduce_npc, spawn::spawn_npc_at};
@@ -64,8 +56,6 @@ pub(crate) fn spawn_at_boot(world: &mut World) {
     }
 }
 
-/// The doors within reach of this NPC, in its own instance only (Java
-/// `World.getVisibleObjectsInRange` sees one instance's objects).
 fn doors(ctx: &mut QuestCtx) -> Vec<(i32, i32)> {
     let mut doors = Vec::new();
     ctx.world
@@ -78,7 +68,6 @@ fn doors(ctx: &mut QuestCtx) -> Vec<(i32, i32)> {
     doors
 }
 
-/// A timer for an NPC that is gone, which comes back where it stood.
 fn comes_back(ctx: &mut QuestCtx) {
     if let Some((x, y, z, heading)) = ctx.npc_location(ctx.npc) {
         ctx.add_timer(&format!("BACK {x} {y} {z} {heading}"), HOUR_MS, 0, 0);

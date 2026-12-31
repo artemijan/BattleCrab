@@ -1,7 +1,3 @@
-//! The keys of `NPC.ini` on whom an NPC picks: guards on aggressive monsters,
-//! corpses camped, minions by their dead target, fake players in a quiet zone.
-//! Deterministic: no roll decides an assertion, and no wall clock is read.
-
 use super::*;
 use crate::game_loop::npc::fake_player;
 use data::NpcData;
@@ -18,8 +14,6 @@ const MOB: i32 = NPC_OID + 4_702;
 const PASSIVE: i32 = NPC_OID + 4_703;
 const LEADER: i32 = NPC_OID + 4_704;
 
-/// A guard, an aggressive and a passive monster within its 500, a player
-/// further off.
 fn guard_world(guard_attack_aggro_mob: bool) -> World {
     let (mut world, ..) = combat_test_world();
     world.cfg.npc.guard_attack_aggro_mob = guard_attack_aggro_mob;
@@ -44,16 +38,10 @@ fn guard_world(guard_attack_aggro_mob: bool) -> World {
     world
 }
 
-/// `GuardAttackAggroMob` (False on the dist): a guard's scan hates the
-/// aggressive monsters within its 500 (`Monster.isAutoAttackable`'s guard
-/// arm), not the passive ones it does not hate yet.
 #[test]
 fn a_guard_hunts_aggressive_monsters_only_with_the_key() {
     for on in [false, true] {
         let mut world = guard_world(on);
-        // Unhated, the monster is open to the guard only through the key's
-        // arm (`Npc.isAutoAttackable`'s hate test, not the
-        // template's flag).
         assert_eq!(
             crate::game_loop::combat::target::attackable::is_auto_attackable(
                 &world, GUARD_OID, MOB
@@ -72,7 +60,6 @@ fn a_guard_hunts_aggressive_monsters_only_with_the_key() {
     }
 }
 
-/// And every other guard within 500 adds 10 hate on the monster it takes.
 #[test]
 fn a_guard_taking_a_monster_draws_the_guards_around() {
     let mut world = guard_world(true);
@@ -84,8 +71,6 @@ fn a_guard_taking_a_monster_draws_the_guards_around() {
     assert_eq!(hate_on(&world, GUARD2_OID, PASSIVE), 0.0);
 }
 
-/// A monster whose AI target is the player it killed, dragged past
-/// `MaxDriftRange`.
 fn corpse_world(camp: bool, dead: bool) -> World {
     let (mut world, ..) = combat_test_world();
     world.cfg.npc.attackables_camp_player_corpses = camp;
@@ -97,8 +82,6 @@ fn corpse_world(camp: bool, dead: bool) -> World {
     world
 }
 
-/// `thinkActive`'s walk home: a corpse as the AI target stops it only with
-/// `AttackablesCampPlayerCorpses` (False on the dist).
 #[test]
 fn a_mob_camps_a_corpse_only_with_the_key() {
     for camp in [false, true] {
@@ -114,8 +97,6 @@ fn a_mob_camps_a_corpse_only_with_the_key() {
     }
 }
 
-/// "Do not leave dead player": a minion whose AI target is a corpse does not
-/// follow its leader; with a living target it does.
 #[test]
 fn a_minion_stays_by_its_dead_target() {
     for dead in [false, true] {
@@ -134,10 +115,6 @@ fn a_minion_stays_by_its_dead_target() {
     }
 }
 
-/// `isAggressiveTowards`' monster arm for a target with no player behind it:
-/// without `AltMobAgroInPeaceZone` a monster leaves alone a fake player in a
-/// peace zone that is also `NO_PVP`; peace alone, or the key on (the dist),
-/// does not spare it.
 #[test]
 fn a_monster_spares_a_fake_player_in_a_peaceful_no_pvp_zone() {
     const SIEGFIELD: i32 = 81_001;

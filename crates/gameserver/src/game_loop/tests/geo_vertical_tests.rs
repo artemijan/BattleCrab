@@ -1,13 +1,3 @@
-//! Vertical-movement parity for aggressive mobs — the "tower glide" bug,
-//! where a mob whose hated target moved to another floor engaged straight
-//! through the geometry. Java's protections, all ported here: the aggro scan
-//! is a 3D sphere (`calculateDistance3D`) gated by geodata LOS,
-//! `thinkAttack` refuses to engage a target it cannot see and walks a
-//! geo-validated route instead, a chase runs through the same geodata clamp
-//! + path worker as any other walk, hate zeroes for targets outside the 3×3
-//!   surrounding regions (`AggroInfo.checkHate`), and a timed-out fighting
-//!   monster teleports back to its spawn.
-
 use super::*;
 use data::npc_data::AiType;
 
@@ -29,8 +19,6 @@ fn aggressive_template(world: &mut World, aggro_range: i32) {
     });
 }
 
-/// Put a mob straight into the attack loop on `target`, as if it had been
-/// fighting (hate seeded, calm-after-spawn over, timeout far away).
 fn force_attack(world: &mut World, npc: i32, target: i32) {
     add_hate(world, npc, target, 100.0, 0.0);
     ai_intention_test(world, npc, NpcIntention::Attack);
@@ -43,8 +31,6 @@ fn attack_packets(packets: &[Vec<u8>], attacker: i32) -> usize {
         .count()
 }
 
-/// World coords of the centre of local cell (cx, cy) of synthetic test
-/// region (11, 10) — the same anchor `geo::tests` uses.
 fn cell_world(g: &geo::GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
     (
         g.get_world_x(11 * geo::region::REGION_CELLS_X + cx),
@@ -52,18 +38,13 @@ fn cell_world(g: &geo::GeoEngine, cx: i32, cy: i32) -> (i32, i32) {
     )
 }
 
-/// An observable path channel in place of the worker (requests pile up in
-/// the receiver, no replies arrive — exactly what a blocked mob sees within
-/// one think).
+/// Stands in for the path worker: requests pile up and no reply comes.
 pub(crate) fn observe_paths(world: &mut World) -> std::sync::mpsc::Receiver<PathRequest> {
     let (tx, rx) = std::sync::mpsc::channel();
     world.path = tx;
     rx
 }
 
-/// A mob fighting [`PLAYER`] ten cells away for one think, `barrier` being the
-/// column of cells between them. Returns the world, what the player was sent
-/// and the routes asked for.
 fn think_across(
     barrier: impl Fn(i32, i32) -> (i16, u8),
 ) -> (World, Vec<Vec<u8>>, Vec<PathRequest>) {
@@ -83,16 +64,10 @@ fn think_across(
     force_attack(&mut world, NPC_OID, PLAYER);
     drain(&mut rx);
 
-    advance_world(&mut world, 10); // one think
+    advance_world(&mut world, 10);
     (world, drain(&mut rx), requests(&prx))
 }
 
-// ---------------------------------------------------------------------------
-
-/// `World.forEachVisibleObjectInRange` measures in 3D: a player 380 units
-/// above a mob's head is outside its 300 aggro range even while horizontally
-/// on top of it — with no geodata loaded at all, so the distance metric (not
-/// LOS) is what decides.
 #[test]
 fn the_aggro_range_is_a_3d_sphere_not_a_cylinder() {
     let (mut world, _db, _l) = combat_test_world();
@@ -102,11 +77,9 @@ fn the_aggro_range_is_a_3d_sphere_not_a_cylinder() {
         v.max_hp = 5000;
         v.cur_hp = 5000.0;
     }
-    // 150 away horizontally (inside 300) but 380 below the player: 3D ≈ 409.
     add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, 150, 0, 380);
     drain(&mut rx);
 
-    // Past the 10-think calm-down and well into scan territory.
     advance_world(&mut world, 140);
     assert_eq!(
         intention(&world, NPC_OID),
@@ -115,7 +88,6 @@ fn the_aggro_range_is_a_3d_sphere_not_a_cylinder() {
     );
     assert_eq!(hate_on(&world, NPC_OID, PLAYER), 0.0);
 
-    // Control: same horizontal offset on the mob's own level does aggro.
     add_test_npc(&mut world, NPC_OID + 1, MOB_ID, "Monster", 20, 150, 0, 0);
     advance_world(&mut world, 140);
     assert_eq!(
@@ -125,8 +97,6 @@ fn the_aggro_range_is_a_3d_sphere_not_a_cylinder() {
     );
 }
 
-/// The mob of [`think_across`] walks nowhere: it has asked the path worker for
-/// one route.
 #[track_caller]
 fn assert_waits_for_a_route(world: &World, reqs: &[PathRequest]) {
     assert!(
@@ -140,9 +110,6 @@ fn assert_waits_for_a_route(world: &World, reqs: &[PathRequest]) {
     assert_eq!(reqs.len(), 1);
 }
 
-/// `thinkAttack`'s geodata gate: a mob whose hated target is behind a tall
-/// wall neither swings nor walks through it — it asks the path worker for a
-/// route to the target (Java `moveTo(target)`) and stands until one arrives.
 #[test]
 fn a_mob_refuses_to_engage_a_target_it_cannot_see() {
     let (world, packets, reqs) = think_across(geo::wall_column);
@@ -159,14 +126,8 @@ fn a_mob_refuses_to_engage_a_target_it_cannot_see() {
     );
 }
 
-/// The chase leg itself is geodata-clamped: over a low fence the mob *can*
-/// see its target (48-unit see-over) but cannot walk the line, so the chase
-/// must re-route through the path worker instead of walking through the
-/// fence — before this slice `chase()` wrote a straight-line `Movement` with
-/// no geodata at all.
 #[test]
 fn a_chase_with_sight_but_no_walkable_line_asks_for_a_route() {
-    // A fence: seen over, not stepped through.
     let (world, packets, reqs) = think_across(geo::fence_column);
     assert_eq!(attack_packets(&packets, NPC_OID), 0, "out of reach");
     assert_eq!(
@@ -177,22 +138,18 @@ fn a_chase_with_sight_but_no_walkable_line_asks_for_a_route() {
     assert_waits_for_a_route(&world, &reqs);
 }
 
-/// `AggroInfo.checkHate`: a hated target that left the NPC's 3×3
-/// surrounding-region block weighs zero — the mob drops out of the attack
-/// loop instead of chasing across the world.
 #[test]
 fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
     let (mut world, _db, _l) = combat_test_world();
     aggressive_template(&mut world, 300);
-    // An observer outside aggro range keeps the mob's region active after
-    // the victim is gone.
+    // An observer outside aggro range keeps the mob's region active after the
+    // victim is gone.
     let _obs = ingame_player(&mut world, 2, 3002, 900, 0, 0);
     let mut rx = ingame_player(&mut world, CID, PLAYER, 100, 0, 0);
     add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, 0, 0, 0);
     force_attack(&mut world, NPC_OID, PLAYER);
     drain(&mut rx);
 
-    // The victim vanishes far away (teleport): 40 000 is ~19 regions out.
     if let Some(p) = world.objects.get_component_mut::<Position>(&PLAYER) {
         p.x = 40_000;
     }
@@ -211,18 +168,14 @@ fn hate_zeroes_for_a_target_that_left_the_neighbourhood() {
     );
 }
 
-/// `thinkAttack`'s timeout opens with `setIntention(ACTIVE)`, whose
-/// `clientStopAutoAttack` drops the auto-attack flag that `isInCombat()`
-/// reads: a monster that was still swinging, with a player in view, does
-/// not teleport to its spawn — it stays where the chase left it.
 #[test]
 fn a_timed_out_swinging_monster_in_view_does_not_teleport() {
     let (mut world, _db, _l) = combat_test_world();
     aggressive_template(&mut world, 300);
     let mut rx = ingame_player(&mut world, CID, PLAYER, 200, 0, 0);
     add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, 0, 0, 0);
-    // Dragged from home mid-fight — but within the AggroDistanceCheck leash
-    // (1500), so the timeout branch (not the leash) is what fires here.
+    // Still within the `AggroDistanceCheck` leash (1500), so the timeout fires
+    // here, not the leash.
     world
         .objects
         .get_component_mut::<model::npc::Npc>(&NPC_OID)
@@ -230,10 +183,10 @@ fn a_timed_out_swinging_monster_in_view_does_not_teleport() {
         .spawn_loc = (800, 800, 0);
     force_attack(&mut world, NPC_OID, PLAYER);
     let tick = world.tick;
-    world.comp_mut::<NpcAi>(NPC_OID).attack_timeout_tick = tick; // expired
+    world.comp_mut::<NpcAi>(NPC_OID).attack_timeout_tick = tick;
     {
         let st = world.comp_mut::<AttackState>(NPC_OID);
-        st.stance_until_tick = tick + 150; // swung moments ago → `isInCombat()`
+        st.stance_until_tick = tick + 150;
         st.auto_attacking = true;
     }
     drain(&mut rx);
@@ -248,9 +201,6 @@ fn a_timed_out_swinging_monster_in_view_does_not_teleport() {
     assert_ne!(intention(&world, NPC_OID), NpcIntention::Attack);
 }
 
-/// The other half of the timeout condition: a monster that never got to
-/// fight (`!isInCombat()`) with players still around does not teleport — it
-/// just falls back to the scan loop where it stands.
 #[test]
 fn a_timed_out_idle_monster_with_company_stays_put() {
     let (mut world, _db, _l) = combat_test_world();
@@ -260,7 +210,7 @@ fn a_timed_out_idle_monster_with_company_stays_put() {
     world.comp_mut::<model::npc::Npc>(NPC_OID).spawn_loc = (800, 800, 0);
     force_attack(&mut world, NPC_OID, PLAYER);
     let tick = world.tick;
-    world.comp_mut::<NpcAi>(NPC_OID).attack_timeout_tick = tick; // expired, but it never swung
+    world.comp_mut::<NpcAi>(NPC_OID).attack_timeout_tick = tick;
     drain(&mut rx);
 
     advance_world(&mut world, 10);
@@ -280,13 +230,6 @@ fn test_ai_type(world: &mut World, ai_type: AiType) {
     world.data.npc_data.insert_for_test(t);
 }
 
-/// `thinkAttack`'s archer range override: `if (npc.getAiType() == AIType.ARCHER)
-/// range = 850 + combinedCollision`.
-///
-/// A bow mob engages from its flat bow range, not from the `<attack range>` on
-/// its template (40 on essentially all of them). Without the override all 220
-/// `ARCHER` templates on this dist walked into melee before loosing a shot,
-/// which is not how an archer mob fights. The same mob as a FIGHTER closes in.
 #[test]
 fn an_archer_mob_shoots_from_bow_range_instead_of_closing() {
     for (label, ai_type, shoots) in [
@@ -296,13 +239,12 @@ fn an_archer_mob_shoots_from_bow_range_instead_of_closing() {
         let (mut world, _db, _l) = combat_test_world();
         aggressive_template(&mut world, 300);
         test_ai_type(&mut world, ai_type);
-        // 400 units: far outside the 40-unit melee reach, well inside 850.
         let mut rx = ingame_player(&mut world, CID, PLAYER, 400, 0, 0);
         add_test_npc(&mut world, NPC_OID, MOB_ID, "Monster", 20, 0, 0, 0);
         force_attack(&mut world, NPC_OID, PLAYER);
         drain(&mut rx);
 
-        advance_world(&mut world, 10); // one think
+        advance_world(&mut world, 10);
 
         assert_eq!(
             attack_packets(&drain(&mut rx), NPC_OID) > 0,

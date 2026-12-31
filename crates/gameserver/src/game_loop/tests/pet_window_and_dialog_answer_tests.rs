@@ -1,8 +1,3 @@
-//! The pet window packets (`PetItemList`,
-//! `PetSummonInfo`), `ExPCCafePointInfo` on entering the world, the
-//! `DlgAnswer` routing (the mercenary listener, the zone save, the offline
-//! exit gate) and `MailType.PRIME_SHOP_GIFT`.
-
 use super::*;
 use network::enter_world::OwnerRows;
 
@@ -13,11 +8,9 @@ use data::model::inventory::{Inventory, OpenSlots};
 const OWNER: i32 = 9301;
 const CID: u32 = 1;
 
-const SHORT_SWORD: i32 = 1; // rhand
+const SHORT_SWORD: i32 = 1;
 const ADENA: i32 = 57;
 
-/// `PetItemList` writes each row through `ItemInfo(item)`, whose equipped
-/// short is `isEquipped()`: what the pet wears shows worn, the rest does not.
 #[test]
 fn a_pets_worn_gear_is_listed_equipped() {
     let (mut world, _db, _l) = combat_test_world();
@@ -32,15 +25,14 @@ fn a_pets_worn_gear_is_listed_equipped() {
     let pkt = server_packets::pet_item_list(&inv, data, &OwnerRows::default());
     assert_eq!(pkt[0], 0xB3);
     assert_eq!(i16::from_le_bytes([pkt[1], pkt[2]]), 2);
-    // Row: mask u8, object id, item id, T1 u8, count i64, type2 u8,
-    // customType1 u8, then the equipped short.
+    // Row: mask u8, object id, item id, T1 u8, count i64, type2 u8, customType1
+    // u8, then the equipped short.
     let mut at = 3;
     let mut seen = Vec::new();
     for _ in 0..2 {
         let oid = i32_at(&pkt, at + 1);
         let equipped = i16::from_le_bytes([pkt[at + 20], pkt[at + 21]]);
         seen.push((oid, equipped));
-        // The fixed part of a row with no masked blocks.
         at += 1 + 4 + 4 + 1 + 8 + 1 + 1 + 2 + 8 + 1 + 1 + 4 + 4 + 1 + 2;
     }
     seen.sort_unstable();
@@ -55,10 +47,6 @@ fn summon_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     made
 }
 
-/// `PetSummonInfo` divides the speeds by `getMovementSpeedMultiplier()` (the
-/// live speed over the template base) and writes that multiplier, as
-/// `SummonInfo` does: a hasted servitor's owner saw it at double speed with
-/// its legs at the base cadence.
 #[test]
 fn pet_info_divides_speeds_by_the_live_move_multiplier() {
     let (mut world, _db, _l) = summon_world();
@@ -105,9 +93,6 @@ fn pccafe_packets(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<Vec<u8>> {
     drain_ex(rx, server_packets::opcodes::EX_PCCAFE_POINT_INFO)
 }
 
-/// With `PcCafeEnabled`, `EnterWorld` shows the counter: the points held
-/// (period 1), or the all-zero packet (period 0) for none. Off (this dist's
-/// setting), nothing is sent.
 #[test]
 fn the_pc_cafe_counter_shows_on_entering_the_world() {
     let (mut world, _db, _l) = combat_test_world();
@@ -143,11 +128,6 @@ fn answer(world: &mut World, message_id: i32, yes: bool) {
     );
 }
 
-/// `MercTicket`'s `OnPlayerDlgAnswer` listener runs on every answer, ahead of
-/// `DlgAnswer`'s own branches and without stopping them: answering any dialog
-/// settles a pending placement, and the dialog's own branch still runs. The
-/// port used to let the Summon Friend branch claim the answer first, leaving
-/// the ticket pending.
 #[test]
 fn any_dialog_answer_settles_a_pending_mercenary_placement() {
     let (mut world, _db, _l) = combat_test_world();
@@ -173,8 +153,6 @@ fn any_dialog_answer_settles_a_pending_mercenary_placement() {
     assert!(p.summon_request.is_none(), "and so did the dialog's branch");
 }
 
-/// The zone save is Java's `S1_3` branch: an answer to any other dialog does
-/// not consume it.
 #[test]
 fn a_zone_save_waits_for_its_own_dialog() {
     let (mut world, _db, _l) = combat_test_world();
@@ -187,7 +165,6 @@ fn a_zone_save_waits_for_its_own_dialog() {
         },
     );
 
-    // `.offline`'s exit dialog, with offline trade off: no branch takes it.
     world.cfg.offline_trade.trade_enable = false;
     world.cfg.offline_trade.craft_enable = false;
     answer(
@@ -225,10 +202,6 @@ fn enable_offline_with_a_store(world: &mut World) {
     world.player_mut(OWNER).store_type = 1;
 }
 
-/// `DlgAnswer`'s exit branch refuses `isInVehicle()` (a boat, airship or
-/// shuttle) and `!canLogout()` (an open item window keeps the player in): the
-/// port checked only the instance and the attack stance, so a shop could go
-/// offline aboard a boat.
 #[test]
 fn the_offline_exit_is_refused_aboard_a_vehicle_or_with_an_item_window_open() {
     use data::model::boat::InVehicle;
@@ -273,9 +246,6 @@ fn custom_row(items: &str) -> db::CustomMailRow {
     }
 }
 
-/// `CustomMailManager` sends a row carrying items as `PRIME_SHOP_GIFT`
-/// (ordinal 7), a system type: no sender name, and its attachments cannot be
-/// sent back. One without items stays `REGULAR`.
 #[test]
 fn a_custom_mail_with_items_is_a_prime_shop_gift() {
     use data::model::mail::MailType;

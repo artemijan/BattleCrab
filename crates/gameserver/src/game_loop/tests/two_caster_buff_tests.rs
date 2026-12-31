@@ -1,6 +1,3 @@
-//! One `BuffInfo` per (skill, effector): two casters' copies of a subordinate
-//! abnormal stack, run out, tick and come off on their own.
-
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 use data::model::skill::effects::SkillEffect;
@@ -13,8 +10,6 @@ const VICTIM: i32 = 2603;
 const POISON: i32 = 9_2601;
 const SNARE: i32 = 9_2602;
 
-/// A 9 s debuff of abnormal type `POISON`; `subordinate` gives it the
-/// `POISON` subordination type the dist's poisons carry.
 fn debuff(id: i32, subordinate: bool) -> Skill {
     Skill {
         id,
@@ -34,8 +29,6 @@ fn debuff(id: i32, subordinate: bool) -> Skill {
     }
 }
 
-/// The world, its DB and login-link receivers, the victim's outbound packets,
-/// and the casters' (kept open for the test's life).
 type Three = (
     World,
     db::CmdRx,
@@ -54,17 +47,11 @@ fn world_with_three() -> Three {
     (world, db, l, victim_rx, [a_rx, b_rx])
 }
 
-/// The effectors of the victim's entries of `skill_id`, in list order.
 fn effectors(world: &World, skill_id: i32) -> Vec<i32> {
     let held = buffs_on(world, VICTIM).filter(|b| b.skill_id == skill_id);
     held.map(|b| b.effector_oid).collect()
 }
 
-/// `EffectList.addActive`: a subordinate abnormal from another caster is
-/// skipped by the stacking walk even when it is the very same skill, so two
-/// casters' copies of one poison are two `BuffInfo`s; the same caster's
-/// re-cast still replaces its own copy. Without a subordination type the last
-/// one in replaces: "Effects of the same abnormal type don't stack."
 #[test]
 fn only_a_subordinate_debuff_keeps_one_entry_per_caster() {
     let (mut world, _db, _l, _rx, _casters) = world_with_three();
@@ -83,8 +70,6 @@ fn only_a_subordinate_debuff_keeps_one_entry_per_caster() {
     assert_eq!(effectors(&world, SNARE), vec![CASTER_B], "not subordinate");
 }
 
-/// Each `BuffInfo` has its own `BuffFinishTask`: the first caster's copy runs
-/// out at its own time and leaves the second's, which runs out later.
 #[test]
 fn each_casters_copy_runs_out_on_its_own() {
     let (mut world, _db, _l, _rx, _casters) = world_with_three();
@@ -102,8 +87,6 @@ fn each_casters_copy_runs_out_on_its_own() {
     assert!(!has_buff(&world, VICTIM, POISON), "B's ran out too");
 }
 
-/// Taking one copy off by its effector leaves the other; by skill id alone
-/// (`stopSkillEffects`) the first `BuffInfo` of the skill goes.
 #[test]
 fn removing_one_copy_leaves_the_other() {
     let (mut world, _db, _l, _rx, _casters) = world_with_three();
@@ -128,8 +111,6 @@ fn removing_one_copy_leaves_the_other() {
     );
 }
 
-/// Each copy owns its tick chain: removing one ends its chain and leaves the
-/// other caster's ticking.
 #[test]
 fn each_copy_ticks_on_its_own_chain() {
     let (mut world, _db, _l, _rx, _casters) = world_with_three();
@@ -162,9 +143,6 @@ fn each_copy_ticks_on_its_own_chain() {
     ));
 }
 
-/// The bearer's lines follow the `BuffInfo`: a second caster's copy landing
-/// beside the first removes nothing, so "The effect of S1 has been removed."
-/// is not sent.
 #[test]
 fn a_second_casters_copy_sends_no_removal_line() {
     let (mut world, _db, _l, mut rx, _casters) = world_with_three();

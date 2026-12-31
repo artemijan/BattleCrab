@@ -1,10 +1,3 @@
-//! Obtaining Ferins Trust (790) — port of
-//! `dist/game/data/scripts/quests/Q00790_ObtainingFerinsTrust/`: Souls of the
-//! mutated spirits for Cyphona: 200 to 600 of them, more for those the
-//! Unworldly Visitors trust, daily, from 102. F176 on the start button. F237:
-//! the larger missions could be taken by a forged button, or changed for
-//! another once under way.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};
@@ -21,10 +14,8 @@ const UNWORLDLY_VISITORS_BASIC_SUPPLY_BOX: i32 = 47181;
 const UNWORLDLY_VISITORS_INTERMEDIATE_SUPPLY_BOX: i32 = 47182;
 const UNWORLDLY_VISITORS_ADVANCED_SUPPLY_BOX: i32 = 47183;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34055-00.htm")];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::UnworldlyVisitors,
     npc: CYPHONA,

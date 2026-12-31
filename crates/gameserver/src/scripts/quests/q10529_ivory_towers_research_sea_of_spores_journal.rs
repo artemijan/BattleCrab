@@ -1,10 +1,3 @@
-//! Ivory Tower's Research: Sea of Spores Journal (10529) — port of
-//! `dist/game/data/scripts/quests/Q10529_IvoryTowersResearchSeaOfSporesJournal/`:
-//! a hundred pages of a journal from the Sea of Spores, then the energy of
-//! Arminus and of Arima, one after the other, for Bacon, once, from 106. F176
-//! on the start button. F237: Bacon had no page for the energy once it was all
-//! there, so the quest could not be ended.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::MinLevel,
@@ -27,13 +20,10 @@ const MIN_LEVEL: i32 = 106;
 const ITEM_COUNT_PART_1: i32 = 100;
 const ITEM_COUNT_PART_2: i32 = 2;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "disciple_bacon_q10529_02.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[("quest_accept", AcceptAs("disciple_bacon_q10529_05.htm"))];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "disciple_bacon_q10529_01.htm"),
     (ANY, At(1), "disciple_bacon_q10529_06.htm"),

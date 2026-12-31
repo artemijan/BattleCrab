@@ -1,53 +1,19 @@
-//! The castle treasury — port of `Castle.addToTreasury` /
-//! `Castle.addToTreasuryNoTax` / `Castle.getTaxPercent` (Java
-//! `model/siege/Castle`).
-//!
-//! The treasury (`castle.treasury`) is the castle owner's vault. Money reaches
-//! it three ways, all of them routed through this module:
-//!
-//! - **tax** on purchases made inside the castle's `TaxZone`
-//!   ([`add_to_treasury`], which pays the liege castle its cut first),
-//! - **manor** seed sales at the Manor Manager ([`add_to_treasury_no_tax`]),
-//! - the owner's **chamberlain deposits** (also no-tax).
-//!
-//! It drains through chamberlain withdrawals and (once the manor settlement
-//! lands) the period's manor cost. Java persists on *every* change with a
-//! single-row `UPDATE castle SET treasury = ?`, before which nothing is
-//! cached — the port does the same through [`DbCommand::UpdateCastleTreasury`],
-//! so a crash can lose at most the in-flight command.
-//!
-//! **An unowned castle has no treasury**: Java's `_ownerId <= 0` guard makes
-//! every add a no-op returning `false`, so seed money spent at a castle nobody
-//! holds simply vanishes (and the tax cascade skips a liege with no owner).
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::castle::TaxType;
 use db::DbCommand;
 
-/// Java `Castle.getTaxPercent(type)` by castle id — [`Castle::tax_percent`]
-/// for the castle's current side. An unknown castle taxes nothing.
-///
-/// [`Castle::tax_percent`]: data::model::castle::Castle::tax_percent
 pub(crate) fn tax_percent(world: &World, castle_id: i32, tax_type: TaxType) -> i32 {
     world
         .castle(castle_id)
         .map_or(0, |castle| castle.tax_percent(&world.cfg.feature, tax_type))
 }
 
-/// Java `Castle.getTaxRate(type)` — [`tax_percent`] as a fraction. The buy rate
-/// is what a merchant standing in the castle's tax zone adds to its prices.
 pub(crate) fn tax_rate(world: &World, castle_id: i32, tax_type: TaxType) -> f64 {
     f64::from(tax_percent(world, castle_id, tax_type)) / 100.0
 }
 
-/// Java `Npc.getTaxCastle()` — the castle whose `TaxZone` this NPC stands in,
-/// or `None` when it stands in none (most of the map). Java latches the zone
-/// onto the NPC when it spawns/enters (`setTaxZone`) and never recomputes it;
-/// NPCs don't wander between tax zones, so resolving it by geometry at sale
-/// time gives the same answer. An NPC inside an instance has no tax castle in
-/// Java (`setTaxZone` ignores the zone) — the same gate applies here.
 pub(crate) fn npc_tax_castle(world: &World, npc_oid: i32) -> Option<i32> {
     if crate::game_loop::helpers::instance_of(world, npc_oid) != 0 {
         return None;
@@ -62,15 +28,10 @@ pub(crate) fn npc_tax_castle(world: &World, npc_oid: i32) -> Option<i32> {
         .filter(|&id| id > 0)
 }
 
-/// Java `Npc.getCastleTaxRate(TaxType.BUY)` — the buy-tax fraction a merchant
-/// adds to its prices, or 0 when it stands outside every tax zone.
 pub(crate) fn npc_tax_rate(world: &World, npc_oid: i32) -> f64 {
     npc_tax_castle(world, npc_oid).map_or(0.0, |id| tax_rate(world, id, TaxType::Buy))
 }
 
-/// Java `Npc.handleTaxPayment(amount)` — pay this NPC's castle its tax, through
-/// the liege cascade. A non-positive amount, an NPC outside every tax zone, or
-/// an unowned castle all make it a no-op.
 pub(crate) fn handle_tax_payment(world: &mut World, npc_oid: i32, amount: i64) {
     if amount <= 0 {
         return;
@@ -80,28 +41,19 @@ pub(crate) fn handle_tax_payment(world: &mut World, npc_oid: i32, amount: i64) {
     }
 }
 
-/// Java `Castle.getTreasury()`; 0 for an unknown castle.
 pub(crate) fn treasury(world: &World, castle_id: i32) -> i64 {
     world.castle(castle_id).map_or(0, |c| c.treasury)
 }
 
-/// Java `Castle.addToTreasury(amount)` — credit tax income, paying the castle's
-/// **liege** its own buy-tax cut off the top first.
-///
-/// The liege map is Java's `switch (getName().toLowerCase())`, verbatim: the two
-/// north-eastern castles feed Rune, the five original ones feed Aden, and Aden /
-/// Rune themselves (and Schuttgart's own liege chain) keep everything. Note the
-/// asymmetry Java has and the port keeps: the cut is **subtracted from the
-/// payer regardless** of whether the liege is owned — an unowned Aden makes that
-/// tax evaporate rather than staying with the vassal.
+/// The liege's cut comes off the payer's tax even when the liege castle is
+/// unowned: it then evaporates.
 pub(crate) fn add_to_treasury(world: &mut World, castle_id: i32, amount: i64) {
-    // Java's first check: an unowned castle takes nothing (and pays no liege).
     if !is_owned(world, castle_id) {
         return;
     }
     let mut amount = amount;
     if let Some(liege_id) = liege_castle_id(world, castle_id) {
-        // Java uses the *liege's* BUY rate, whatever the payer's side is.
+        // The liege's buy rate, whatever side the payer is.
         let liege_tax = (amount.to_f64() * tax_rate(world, liege_id, TaxType::Buy)).to_i64();
         if is_owned(world, liege_id) {
             add_to_treasury(world, liege_id, liege_tax);
@@ -111,10 +63,8 @@ pub(crate) fn add_to_treasury(world: &mut World, castle_id: i32, amount: i64) {
     add_to_treasury_no_tax(world, castle_id, amount);
 }
 
-/// Java `Castle.addToTreasuryNoTax(amount)`. Returns `false` (changing nothing)
-/// when the castle is unowned, or when a withdrawal (negative `amount`) is
-/// larger than the balance. A credit that would overflow is **clamped to
-/// `MaxAdena`**, not rejected. Persists on every change, like Java.
+/// Returns false, changing nothing, for an unowned castle or a withdrawal above
+/// the balance. A credit above `MaxAdena` is clamped.
 pub(crate) fn add_to_treasury_no_tax(world: &mut World, castle_id: i32, amount: i64) -> bool {
     if !is_owned(world, castle_id) {
         return false;
@@ -142,9 +92,8 @@ pub(crate) fn add_to_treasury_no_tax(world: &mut World, castle_id: i32, amount: 
     true
 }
 
-/// [`add_to_treasury_no_tax`] for money `player_oid` has just paid. The vault
-/// is written at once, so the player is saved first: a crash in between can
-/// lose the money but not leave it with both.
+/// The vault is written at once, so the player is saved first: a crash in
+/// between can lose the money but not leave it with both.
 pub(crate) fn add_from_player(world: &mut World, player_oid: i32, castle_id: i32, amount: i64) {
     if is_owned(world, castle_id) {
         crate::game_loop::net::store_player_now(world, player_oid);
@@ -152,14 +101,10 @@ pub(crate) fn add_from_player(world: &mut World, player_oid: i32, castle_id: i32
     }
 }
 
-/// Java `_ownerId > 0` — a clan holds this castle.
 fn is_owned(world: &World, castle_id: i32) -> bool {
     crate::game_loop::siege::owner_clan_id_opt(world, castle_id).is_some()
 }
 
-/// The castle whose buy tax is skimmed off this castle's tax income, from
-/// Java's name `switch` in `addToTreasury`. Names are matched case-insensitively
-/// against the `castle` table, exactly as Java does.
 fn liege_castle_id(world: &World, castle_id: i32) -> Option<i32> {
     let name = world
         .castles
@@ -175,11 +120,9 @@ fn liege_castle_id(world: &World, castle_id: i32) -> Option<i32> {
     data::model::named::find_named(&world.castles, liege).map(|c| c.id)
 }
 
-/// Java `CastleManager._castleCirclets` — castle id → its circlet item id.
-/// Index 0 is unused (castle ids are 1..=9), exactly as Java's array is.
+/// Indexed by castle id (1..=9); index 0 is unused.
 const CASTLE_CIRCLETS: [i32; 10] = [0, 6838, 6835, 6839, 6837, 6840, 6834, 6836, 8182, 8183];
 
-/// Java `CastleManager.getCircletByCastleId` — `0` for anything outside 1..=9.
 pub(crate) fn circlet_of(castle_id: i32) -> i32 {
     if (1..10).contains(&castle_id) {
         CASTLE_CIRCLETS[castle_id.to_usize()]
@@ -188,11 +131,6 @@ pub(crate) fn circlet_of(castle_id: i32) -> i32 {
     }
 }
 
-/// Java `CastleManager.removeCirclet(ClanMember, castleId)` — take this
-/// castle's circlet off one character, unequipping it first if worn.
-///
-/// An online member (one whose inventory is loaded) loses it in place; for an
-/// offline one the `items` rows go, as Java's offline branch does.
 pub(crate) fn remove_circlet(world: &mut World, member_oid: i32, castle_id: i32) {
     let circlet_id = circlet_of(castle_id);
     if circlet_id == 0 {
@@ -208,9 +146,8 @@ pub(crate) fn remove_circlet(world: &mut World, member_oid: i32, castle_id: i32)
         });
         return;
     }
-    // `if (circlet.isEquipped()) unEquipItemInSlot(...)` — a worn circlet is
-    // taken off before it is destroyed, so the paperdoll does not keep
-    // referencing a deleted object.
+    // A worn circlet is unequipped before it is destroyed, so the paperdoll
+    // keeps no deleted object.
     let equipped_oid = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&member_oid)
@@ -232,13 +169,9 @@ pub(crate) fn remove_circlet(world: &mut World, member_oid: i32, castle_id: i32)
         return;
     }
     inventory::send_inventory_update(world, member_oid, &changes);
-    // Java's `broadcastUserInfo()` after removal — the circlet is a
-    // head-slot item, so onlookers must stop drawing it.
     crate::game_loop::character::player_info::broadcast_user_info(world, member_oid);
 }
 
-/// Java `CastleManager.removeCirclet(Clan, castleId)` — every member of the
-/// clan, gated by the caller on `RemoveCastleCirclets`.
 pub(crate) fn remove_circlets_from_clan(world: &mut World, clan_id: i32, castle_id: i32) {
     if !world.cfg.character.remove_castle_circlets {
         return;
@@ -252,21 +185,13 @@ pub(crate) fn remove_circlets_from_clan(world: &mut World, clan_id: i32, castle_
     }
 }
 
-// ---------------------------------------------------------------------------
-// Castle functions (Java `Castle.CastleFunction` + `updateFunctions`) — the
-// rentable teleport / support / regen services the chamberlain console sells.
-// ---------------------------------------------------------------------------
-
 use crate::game_loop::scheduler::ScheduledTask;
 use data::model::castle::CastleFunc;
 
-/// The active function of `func_type` on a castle, if rented.
 pub(crate) fn castle_function(world: &World, castle_id: i32, func_type: i32) -> Option<CastleFunc> {
     world.castle_functions.get(&(castle_id, func_type)).copied()
 }
 
-/// Java `Castle.removeFunction`: gone from the castle and from
-/// `castle_functions`.
 pub(crate) fn remove_castle_function(world: &mut World, castle_id: i32, func_type: i32) {
     if world
         .castle_functions
@@ -280,9 +205,6 @@ pub(crate) fn remove_castle_function(world: &mut World, castle_id: i32, func_typ
     }
 }
 
-/// The function in memory and `CastleFunction.dbSave`. Java wrote the row
-/// and read it back at boot; the port kept castle functions in memory only,
-/// so a restart cleared every rented one.
 fn put_castle_function(world: &mut World, castle_id: i32, func_type: i32, func: CastleFunc) {
     world.castle_functions.insert((castle_id, func_type), func);
     let _ = world.db.send(DbCommand::SaveCastleFunction {
@@ -292,18 +214,14 @@ fn put_castle_function(world: &mut World, castle_id: i32, func_type: i32, func: 
     });
 }
 
-/// `Castle.loadFunctions`: the persisted functions, stored. Their tasks are
-/// armed by [`arm_castle_function_renewals`] once the clans are known.
 pub(crate) fn store_castle_functions(world: &mut World, functions: Vec<(i32, i32, CastleFunc)>) {
     for (castle_id, func_type, func) in functions {
         world.castle_functions.insert((castle_id, func_type), func);
     }
 }
 
-/// Each stored function's `initializeTask`: the period runs on, and one
-/// already over is paid for (or lost) at once. The payment reads the owning
-/// clan's warehouse, and Java loads `ClanTable` before `CastleManager`, so the
-/// boot arms these after the clans have landed.
+/// Armed after the clans have loaded: an overdue period is paid from the clan
+/// warehouse at once.
 pub(crate) fn arm_castle_function_renewals(world: &mut World) {
     let now = commons::util::now_millis();
     let mut funcs: Vec<((i32, i32), CastleFunc)> = world
@@ -325,13 +243,9 @@ pub(crate) fn arm_castle_function_renewals(world: &mut World) {
     }
 }
 
-/// Java `Castle.updateFunctions`' bookkeeping half (the caller has already
-/// taken the lease from the buyer — `QuestCtx::take_items` sends the
-/// inventory packets). `lvl == 0` deactivates. A *fresh* purchase schedules
-/// its first renewal immediately with `charge_warehouse = false` (Java's
-/// `endDate = 0` task), which stamps the real end time without charging
-/// twice; a cheaper/equal level change rides the already-paid period (Java's
-/// `diffLease <= 0` arm), a costlier one restarts the cycle.
+/// `lvl == 0` deactivates. The caller has already taken the lease. A fresh
+/// purchase stamps the end time without charging; a cheaper or equal level
+/// rides the paid period, a costlier one restarts it.
 pub(crate) fn update_castle_function(
     world: &mut World,
     castle_id: i32,
@@ -346,7 +260,6 @@ pub(crate) fn update_castle_function(
     }
     let existing = castle_function(world, castle_id, func_type);
     match existing {
-        // A cheaper/equal change rides the already-paid period.
         Some(old) if lease <= old.lease => {
             put_castle_function(
                 world,
@@ -360,8 +273,6 @@ pub(crate) fn update_castle_function(
                 },
             );
         }
-        // Fresh purchase (`endDate` 0), or a raise to a costlier level
-        // (`endDate` -1): (re)start the cycle.
         _ => {
             let end_time = if existing.is_some() { -1 } else { 0 };
             put_castle_function(
@@ -388,10 +299,8 @@ pub(crate) fn update_castle_function(
     }
 }
 
-/// Java `CastleFunction.FunctionTask.run`: at the end of a rental period,
-/// charge the owning clan's warehouse the lease and extend; a warehouse that
-/// can't pay loses the function. The immediate post-purchase run
-/// (`charge_warehouse == false`) only stamps the end time and re-arms.
+/// With `charge_warehouse == false` (right after a purchase) only the end time
+/// is stamped.
 pub(crate) fn handle_function_renew(
     world: &mut World,
     castle_id: i32,
@@ -404,7 +313,7 @@ pub(crate) fn handle_function_renew(
         return;
     };
     let Some(owner_id) = crate::game_loop::siege::owner_clan_id_opt(world, castle_id) else {
-        return; // Java: `_ownerId <= 0` → the task dies silently
+        return;
     };
     let can_pay = world
         .clans
@@ -437,13 +346,6 @@ pub(crate) fn handle_function_renew(
     );
 }
 
-// ---------------------------------------------------------------------------
-// Door + trap (flame-tower) upgrades — persisted through `global_vars` (the
-// behaviourally-equivalent home for Java's `castle_doorupgrade` /
-// `castle_trapupgrade` rows; the storage layout differs, the round trip
-// doesn't).
-// ---------------------------------------------------------------------------
-
 fn door_upgrade_key(door_id: i32) -> String {
     format!("CastleDoorUpgrade_{door_id}")
 }
@@ -452,36 +354,24 @@ fn trap_upgrade_key(castle_id: i32, tower_index: i32) -> String {
     format!("CastleTrapUpgrade_{castle_id}_{tower_index}")
 }
 
-/// The door's upgrade HP ratio (Java `DoorStat.getUpgradeHpRatio`, 1 = base).
 pub(crate) fn door_upgrade_ratio(world: &World, door_id: i32) -> i32 {
     crate::game_loop::upkeep::global_vars::get_i64(world, &door_upgrade_key(door_id), 1)
         .max(1)
         .to_i32()
 }
 
-/// The door object carrying `door_id`, for the HP-upgrade stamp.
-///
-/// Unlike [`crate::game_loop::npc::doors::find_shared_door`] this does **not** skip
-/// instance door copies. That is preserved from the code this replaced rather
-/// than chosen: whether a castle door id can ever appear in an instance
-/// template's doorlist is untested, and quietly changing it here would be a
-/// behaviour change hidden inside a deduplication.
+/// Unlike `find_shared_door`, this does not skip instance door copies.
 fn find_upgradable_door(world: &World, door_id: i32) -> Option<i32> {
     let mut doors = world.door_regions.values().flatten().copied();
     doors.find(|&oid| crate::game_loop::npc::doors::has_door_id(world, oid, door_id))
 }
 
-/// Java `Castle.setDoorUpgrade(doorId, ratio, save)`: record the ratio and
-/// re-derive the door's max HP (healing it to full, as Java's
-/// `setCurrentHp(getMaxHp())` does on upgrade).
 pub(crate) fn set_door_upgrade(world: &mut World, door_id: i32, ratio: i32) {
     crate::game_loop::upkeep::global_vars::set(world, &door_upgrade_key(door_id), &ratio);
     apply_door_upgrade(world, door_id, ratio);
 }
 
-/// Stamp an upgrade ratio onto the live door: HP becomes `base × ratio`, full.
-/// A ratio below 1 would *shrink* the door, so it clamps — Java's upgrade path
-/// can only ever raise it.
+/// A ratio below 1 is clamped: an upgrade never shrinks a door.
 fn apply_door_upgrade(world: &mut World, door_id: i32, ratio: i32) {
     let base = world.data.door_data.get(door_id).map_or(0, |t| t.hp_max);
     let oid = find_upgradable_door(world, door_id);
@@ -494,9 +384,6 @@ fn apply_door_upgrade(world: &mut World, door_id: i32, ratio: i32) {
     }
 }
 
-/// Boot re-apply (Java `loadDoorUpgrade`): the doors spawned with base HP
-/// before the `global_variables` table landed; stamp every upgraded door's
-/// max back on. Runs once, from the boot load event.
 pub(crate) fn apply_door_upgrades_at_boot(world: &mut World) {
     let upgraded: Vec<(i32, i32)> = world
         .global_vars
@@ -512,7 +399,6 @@ pub(crate) fn apply_door_upgrades_at_boot(world: &mut World) {
     }
 }
 
-/// The trap (flame-tower damage zone) upgrade level of one tower slot.
 pub(crate) fn trap_upgrade_level(world: &World, castle_id: i32, tower_index: i32) -> i32 {
     crate::game_loop::upkeep::global_vars::get_i64(
         world,
@@ -522,9 +408,7 @@ pub(crate) fn trap_upgrade_level(world: &World, castle_id: i32, tower_index: i32
     .to_i32()
 }
 
-/// Java `Castle.setTrapUpgrade`. The level is stored and reported by the
-/// chamberlain console; the flame towers read it when they next spawn
-/// (`battlefield::spawn_towers`), as Java's `TowerSpawn.getUpgradeLevel` does.
+/// The flame towers read the level when they next spawn.
 pub(crate) fn set_trap_upgrade(world: &mut World, castle_id: i32, tower_index: i32, level: i32) {
     crate::game_loop::upkeep::global_vars::set(
         world,
@@ -533,9 +417,6 @@ pub(crate) fn set_trap_upgrade(world: &mut World, castle_id: i32, tower_index: i
     );
 }
 
-/// Java `Castle.removeUpgrade()`: the door upgrades (`removeDoorUpgrade` —
-/// each door back to ratio 1, its HP cut to the plain maximum), the trap
-/// upgrades (`removeTrapUpgrade`), and every rented castle function.
 pub(crate) fn remove_upgrade(world: &mut World, castle_id: i32) {
     for oid in super::doors::castle_door_oids(world, castle_id) {
         let Some(door_id) = world
@@ -579,7 +460,6 @@ pub(crate) fn remove_upgrade(world: &mut World, castle_id: i32) {
     }
 }
 
-/// Java `Castle.banishForeigners` → `CastleZone.banishForeigners(ownerId)`.
 pub(crate) fn banish_foreigners(world: &mut World, castle_id: i32) {
     let owner = crate::game_loop::siege::owner_clan_id_opt(world, castle_id).unwrap_or(0);
     crate::game_loop::space::zones::banish_foreigners(world, castle_id, owner);

@@ -1,15 +1,3 @@
-//! The Mystic Tavern — port of
-//! `dist/game/data/scripts/instances/MysticTavern/MysticTavern.java`: a party
-//! of five, seated around one of the five summoning crystals, presses it; an
-//! employee walks over, says three things, and the party is inside one of the
-//! stories.
-//!
-//! F252: the whole party went in, wherever its members had got to while the
-//! employee talked, even into another story or dead; here those still in the
-//! room. They also kept the buffs the story takes from whoever pressed. An
-//! employee already on the way could be sent for by another party.
-
-// The rest of Java's `instances/MysticTavern/`.
 pub(in crate::scripts) mod story_of_freya;
 pub(in crate::scripts) mod story_of_tauti;
 
@@ -25,25 +13,20 @@ pub const INSTANCE_FREYA: i32 = 263;
 const GRAND_OPENING: &str = "Q10297_GrandOpeningComeToOurPub";
 const COND_LEVEL: i32 = 99;
 const COND_MEMBERS: usize = 5;
-/// `PlayerConfig.ALT_PARTY_RANGE` is the room.
 const SEATED_WITHIN: f64 = 500.0;
 
 struct Employee {
     npc: i32,
-    /// The zone of the crystal, and the light above it.
     zone: i32,
     light: i32,
-    /// Where the story is told.
     at: (i32, i32, i32),
     heading: i32,
-    /// The first of three lines, its voice, and how long the walk takes.
     line: i32,
     voice: &'static str,
     walk_ms: u64,
 }
 
 const EMPLOYEES: [Employee; 5] = [
-    // Brodien
     Employee {
         npc: 34184,
         zone: 80019,
@@ -54,7 +37,6 @@ const EMPLOYEES: [Employee; 5] = [
         voice: "brodien",
         walk_ms: 16_000,
     },
-    // Lupia
     Employee {
         npc: 34185,
         zone: 80020,
@@ -65,7 +47,6 @@ const EMPLOYEES: [Employee; 5] = [
         voice: "rupia",
         walk_ms: 12_000,
     },
-    // Mei
     Employee {
         npc: 34186,
         zone: 80021,
@@ -76,7 +57,6 @@ const EMPLOYEES: [Employee; 5] = [
         voice: "mae",
         walk_ms: 8000,
     },
-    // Lollia
     Employee {
         npc: 34182,
         zone: 80022,
@@ -87,7 +67,6 @@ const EMPLOYEES: [Employee; 5] = [
         voice: "lollia",
         walk_ms: 10_000,
     },
-    // Hanna
     Employee {
         npc: 34183,
         zone: 80023,
@@ -99,16 +78,13 @@ const EMPLOYEES: [Employee; 5] = [
         walk_ms: 12_000,
     },
 ];
-/// Each line's delay after the first.
 const LINES_MS: [u64; 3] = [0, 7000, 15_000];
 
-/// On an employee: the story to tell and who asked for it.
 const STORY: &str = "story";
 const ASKED_BY: &str = "askedBy";
 
 pub struct MysticTavern;
 
-/// What keeps the party from a story, or the story.
 fn choose_story(ctx: &mut QuestCtx) -> Result<i32, &'static str> {
     let mut stories = vec![INSTANCE_FREYA, INSTANCE_TAUTI];
     let leader = ctx.player;
@@ -153,8 +129,6 @@ fn choose_story(ctx: &mut QuestCtx) -> Result<i32, &'static str> {
     Ok(*ctx.pick(&stories))
 }
 
-/// `start_story` of either story: the asker, then those of the party still in
-/// the room.
 fn begin(ctx: &mut QuestCtx, story: i32) {
     let range = ctx.world.cfg.character.alt_party_range;
     sit_stand::stand_up(ctx.world, ctx.player);
@@ -179,7 +153,6 @@ fn begin(ctx: &mut QuestCtx, story: i32) {
 
 impl QuestScript for MysticTavern {
     fn id(&self) -> i32 {
-        // A `Script`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -263,8 +236,8 @@ impl QuestScript for MysticTavern {
                     .map(|n| (n.spawn_loc, n.spawn_ref, n.npc_id));
                 if let Some((home, (s, g, n), npc_id)) = home {
                     ctx.npc_move_to(teller, home);
-                    // `setHeading(getSpawn().getHeading())` after the order:
-                    // the heading it keeps once home.
+                    // Set after the order: this is the heading it keeps once
+                    // home.
                     let heading = ctx
                         .world
                         .data
@@ -286,8 +259,6 @@ impl QuestScript for MysticTavern {
                     return;
                 };
                 let n: i32 = n;
-                // `_brodien.broadcastPacket(new NpcSay(…))`: every known
-                // player, not `broadcastSay`'s 1250.
                 let npc = ctx.npc;
                 ctx.npc_say_known_of(npc, employee.line + n);
                 let voice = format!("Npcdialog1.{}_inzone_{}", employee.voice, n + 1);

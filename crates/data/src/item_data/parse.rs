@@ -1,6 +1,3 @@
-//! Reading `data/stats/items/*.xml` into [`ItemTemplate`]s — the port
-//! of Java's `DocumentItem`.
-
 use super::kinds::{
     ActionType, ArmorType, COMMISSION_ITEM_TYPES, COMMISSION_OTHER_ITEM, ItemHandler, ItemKind,
     WeaponType,
@@ -27,8 +24,7 @@ use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;
 use std::str::FromStr;
 
-/// `damage_range` is `a;b;radius;angle`; Java only reads it when all four parts
-/// parse, otherwise falling back to 40/0.
+/// `damage_range` is `a;b;radius;angle`, read only when all four parse.
 fn damage_range_part(raw: Option<&String>, index: usize, fallback: i32) -> i32 {
     let Some(raw) = raw else { return fallback };
     let parts: Vec<&str> = raw.split(';').collect();
@@ -41,30 +37,20 @@ fn damage_range_part(raw: Option<&String>, index: usize, fallback: i32) -> i32 {
         .unwrap_or(fallback)
 }
 
-/// `StatSet.getBoolean(key, default)`: `Boolean.parseBoolean` once the key is
-/// present, so only a case-insensitive "true" counts.
 fn flag(attrs: &FxHashMap<String, String>, key: &str, default: bool) -> bool {
     attrs
         .get(key)
         .map_or(default, |v| v.eq_ignore_ascii_case("true"))
 }
 
-/// `StatSet.getInt`/`getLong(key, default)`. Java throws on a value that is
-/// not a number, losing the item; every value on this dist parses, and the
-/// port takes the default instead.
 fn number<T: FromStr>(attrs: &FxHashMap<String, String>, key: &str, default: T) -> T {
     parsed(attrs, key).unwrap_or(default)
 }
 
-/// A set value as a number or as an enum's name; `None` when it is absent or
-/// not one.
 fn parsed<T: FromStr>(attrs: &FxHashMap<String, String>, key: &str) -> Option<T> {
     attrs.get(key)?.parse().ok()
 }
 
-/// `Weapon`'s `reduced_soulshot` / `reduced_mp_consume`, both "chance,count":
-/// `String.split(",")` (trailing empty parts dropped) read only when it gives
-/// exactly two parts, `(0, 0)` otherwise.
 fn chance_count(attrs: &FxHashMap<String, String>, key: &str) -> (i32, i32) {
     let Some(raw) = attrs.get(key) else {
         return (0, 0);
@@ -146,7 +132,6 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                 if cur_id.is_none() {
                     continue;
                 }
-                // `parseBeanSet` trims both the name and the value.
                 if let (Some(name), Some(val)) = (attr_str(&e, "name"), attr_str(&e, "val")) {
                     attrs.insert(name.trim().to_string(), val.trim().to_string());
                 }
@@ -192,10 +177,6 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                     });
                 }
             }
-            // `<conditions msgId="113" addName="1"><and><player …/></and>
-            // </conditions>` — Java `DocumentItem`'s `conditions` arm
-            // (Interlude's `<cond>`). The block's message lives on the
-            // `<conditions>` element; the tree is assembled by [`CondBuilder`].
             Event::Start(e) if e.name().as_ref() == "conditions" => {
                 conds.begin(item_cond::message_from(
                     attr_str(&e, "msg"),
@@ -208,16 +189,11 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                     cur_conditions.push(condition);
                 }
             }
-            Event::Start(e) if conds.is_open() => {
-                match e.name().as_ref() {
-                    // A `<player>`/`<target>` written with an explicit end tag
-                    // rather than self-closed. None on this dist, but the two
-                    // spellings are the same element.
-                    "player" => conds.push_leaf(item_cond::player_condition(&attr_pairs(&e))),
-                    "target" => conds.push_leaf(item_cond::target_condition(&attr_pairs(&e))),
-                    name => conds.open_group(name),
-                }
-            }
+            Event::Start(e) if conds.is_open() => match e.name().as_ref() {
+                "player" => conds.push_leaf(item_cond::player_condition(&attr_pairs(&e))),
+                "target" => conds.push_leaf(item_cond::target_condition(&attr_pairs(&e))),
+                name => conds.open_group(name),
+            },
             Event::Empty(e) if conds.is_open() => match e.name().as_ref() {
                 "player" => conds.push_leaf(item_cond::player_condition(&attr_pairs(&e))),
                 "target" => conds.push_leaf(item_cond::target_condition(&attr_pairs(&e))),
@@ -229,13 +205,8 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                 }
             }
             Event::End(e) if e.name().as_ref() == "item" => {
-                // An id a file earlier in name order already defined is
-                // skipped whole. Java adds both templates to an identity
-                // set and keeps whichever it meets last, an order that
-                // changes run to run; the only such id on the dist, 48133,
-                // is then the agathion of `48100-48199.xml`, as its
-                // neighbours there are, not the bracelet copy of the
-                // one-item `48100-48999.xml`. A rule picked on purpose.
+                // An id already defined by a file earlier in name order is
+                // skipped whole; a rule picked on purpose.
                 if let Some(item_id) = cur_id.take()
                     && !data.by_id.contains_key(&item_id)
                 {
@@ -249,9 +220,8 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                         std::mem::take(&mut cur_conditions),
                     );
                     template.attributes = std::mem::take(&mut cur_attributes);
-                    // `Armor.set`: a non-accessory left-hand armor with no
-                    // `armor_type` is a SHIELD. No item on this dist declares
-                    // SHIELD, so this is where every shield gets its type.
+                    // A non-accessory left-hand armor with no `armor_type` is a
+                    // SHIELD: this is where every shield gets its type.
                     let declared = parsed(&attrs, "armor_type").unwrap_or_default();
                     let armor_type = match declared {
                         ArmorType::None
@@ -281,8 +251,6 @@ pub(super) fn parse_file(path: &std::path::Path, data: &mut ItemData) {
                     {
                         data.weapon_types.insert(item_id, wt);
                     }
-                    // `Weapon._soulShotCount`/`_spiritShotCount` — only weapons
-                    // declaring a non-zero count can charge that shot kind.
                     if cur_kind == ItemKind::Weapon {
                         let ss = number(&attrs, "soulshots", 0);
                         let sps = number(&attrs, "spiritshots", 0);
@@ -329,7 +297,6 @@ fn make_template(
 
     let (type1, type2) = match kind {
         ItemKind::Weapon => (TYPE1_WEAPON_RING_EARRING_NECKLACE, TYPE2_WEAPON),
-        // `Armor.set`: the nine jewellery body parts, compared whole.
         ItemKind::Armor => match part {
             SLOT_NECK | SLOT_L_EAR | SLOT_R_EAR | SLOT_LR_EAR | SLOT_L_FINGER | SLOT_R_FINGER
             | SLOT_LR_FINGER | SLOT_R_BRACELET | SLOT_L_BRACELET => {
@@ -349,15 +316,13 @@ fn make_template(
         }
     };
 
-    // `EtcItem` alone reads `handler` (`ItemHandler.getHandler(EtcItem)`), so
-    // the 33 hair accessories that also declare `ItemSkills` have none.
+    // Only `EtcItem` reads `handler`.
     let handler = if kind == ItemKind::Etc {
         parsed(attrs, "handler").unwrap_or_default()
     } else {
         ItemHandler::None
     };
 
-    // The `Weapon.set` keys below are read for weapons only, as in Java.
     let is_weapon = kind == ItemKind::Weapon;
     let (reduced_soulshot, reduced_mp_consume) = if is_weapon {
         (
@@ -368,7 +333,6 @@ fn make_template(
         ((0, 0), (0, 0))
     };
     let damage_range = attrs.get("damage_range").filter(|_| is_weapon);
-    // `Weapon.set`: a ranged weapon with no `reuse_delay` gets 1500 ms.
     let reuse_delay = match number(attrs, "reuse_delay", 0i32) {
         0 if is_weapon
             && matches!(
@@ -412,10 +376,6 @@ fn make_template(
             dropable: flag(attrs, "is_dropable", true),
             tradable: flag(attrs, "is_tradable", true),
             destroyable: flag(attrs, "is_destroyable", true),
-            // Java reads the tag (default true) with `CustomDepositableEnabled`
-            // off, as on this dist; a quest item is kept out of every deposit
-            // list anyway by `Item.isAvailable` (TYPE2_QUEST). The port folds
-            // that exclusion in here.
             depositable: !is_quest_item && flag(attrs, "is_depositable", true),
         },
         time: number(attrs, "time", -1),
@@ -452,7 +412,6 @@ fn make_template(
         pre_conditions,
         is_oly_restricted: flag(attrs, "is_oly_restricted", false),
         is_event_restricted: flag(attrs, "is_event_restricted", false),
-        // `set.getEnum("commissionItemType", …, OTHER_ITEM)`.
         commission_item_type: attrs
             .get("commissionItemType")
             .and_then(|v| lookup(&COMMISSION_ITEM_TYPES, v.as_str()))
@@ -470,8 +429,6 @@ fn make_template(
     }
 }
 
-/// `ItemTemplate.addFunctionTemplate`: a `<stat>` of an element's power or
-/// resistance also sets the template's attribute of that element.
 const ATTRIBUTE_STATS: [(&str, Element); 12] = [
     ("firePower", Element::Fire),
     ("fireRes", Element::Fire),
@@ -487,10 +444,6 @@ const ATTRIBUTE_STATS: [(&str, Element); 12] = [
     ("darkRes", Element::Dark),
 ];
 
-/// The engine [`Stat`] each item `<stat type="..">` feeds. Not here are the
-/// kinds the finalizers don't compute yet (`moveSpeed`, …): those are dropped
-/// rather than silently miscredited to a related stat. `pAtkRange`/
-/// `randomDamage` are handled by the parser (they aren't `Stat`s).
 const ITEM_STATS: [(&str, Stat); 14] = [
     ("pAtk", Stat::PhysicalAttack),
     ("mAtk", Stat::MagicalAttack),

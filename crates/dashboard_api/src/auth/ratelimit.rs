@@ -1,17 +1,6 @@
-//! In-memory fixed-window limiter, keyed by an arbitrary string.
-//!
-//! This is load-bearing, not decorative: throttling is the primary defence
-//! against online password guessing (DASHBOARD.md §5.2). Login is limited per-IP *and*
-//! per-account, so one attacker cannot spread a spray across many IPs against
-//! one account, nor walk many accounts from one IP.
-//!
-//! Deliberately in-process: a single dashboard instance is the deployment shape
-//! (it must share a host with the game server anyway — §9). If this ever runs
-//! multi-instance, this becomes per-instance and needs rethinking.
-//!
-//! The keys come from whoever calls, so their number is bounded. A full table
-//! refuses keys it does not hold and never drops one that is still counting:
-//! evicting would let an attacker push out their own spent budget.
+//! A primary defence against password guessing. A full table refuses new keys
+//! and never drops one still counting: eviction would let an attacker push out
+//! their own spent budget.
 
 use std::collections::HashMap;
 use std::sync::Mutex;
@@ -19,12 +8,9 @@ use std::time::{Duration, Instant};
 
 use commons::util::lock;
 
-/// Keys one limiter holds. An address or an account takes at most a few hundred
-/// bytes, so a full table stays in the tens of megabytes.
 const MAX_KEYS: usize = 50_000;
 
-/// How often a full table looks for expired keys. A sweep visits every key, so
-/// it must not run on each request that finds the table full.
+/// A sweep visits every key, so it must not run on each request.
 const FULL_SWEEP_EVERY: Duration = Duration::from_secs(1);
 
 pub struct RateLimiter {
@@ -35,7 +21,6 @@ pub struct RateLimiter {
 }
 
 struct Table {
-    /// Key → when its window started, and the attempts in it.
     hits: HashMap<String, (Instant, u32)>,
     last_sweep: Instant,
 }
@@ -54,14 +39,12 @@ impl RateLimiter {
         }
     }
 
-    /// Records an attempt. Returns false when the caller should be rejected:
-    /// the key is over its limit, or it is new and the table is full.
     pub fn check(&self, key: &str) -> bool {
         self.check_at(key, true, Instant::now())
     }
 
-    /// [`check`](Self::check) for a key that is only counted if it already is:
-    /// a new one passes and leaves nothing behind.
+    /// Counts only a key already held: a new one passes and leaves nothing
+    /// behind.
     pub fn check_known(&self, key: &str) -> bool {
         self.check_at(key, false, Instant::now())
     }
@@ -98,13 +81,11 @@ impl RateLimiter {
         self.limit >= 1
     }
 
-    /// Clears a key's budget and returns the attempts it had spent.
     pub fn take(&self, key: &str) -> u32 {
         let mut table = lock(&self.table);
         table.hits.remove(key).map_or(0, |(_, spent)| spent)
     }
 
-    /// Gives a key back `attempts` of those it has spent.
     pub fn refund(&self, key: &str, attempts: u32) {
         let mut table = lock(&self.table);
         if let Some((_, spent)) = table.hits.get_mut(key) {
@@ -136,8 +117,6 @@ mod tests {
         assert!(rl.check_at("a", true, t0 + Duration::from_secs(61)));
     }
 
-    /// Filling the table neither grows it past its size nor buys anyone a fresh
-    /// budget, and it takes new keys again once the old ones have expired.
     #[test]
     fn a_full_table_refuses_new_keys_and_keeps_the_old_counts() {
         let rl = RateLimiter {
@@ -158,7 +137,6 @@ mod tests {
         assert_eq!(rl.table.lock().unwrap().hits.len(), 1);
     }
 
-    /// Expired keys go even when the table never fills.
     #[test]
     fn expired_keys_are_dropped_with_time() {
         let rl = RateLimiter::new(1, 60);

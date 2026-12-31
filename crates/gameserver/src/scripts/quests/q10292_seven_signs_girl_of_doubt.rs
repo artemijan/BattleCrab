@@ -1,16 +1,3 @@
-//! Seven Signs, Girl of Doubt (10292) — port of
-//! `dist/game/data/scripts/quests/Q10292_SevenSignsGirlOfDoubt/`: after 198,
-//! from 81, Wood and Franz ([`crate::scripts::instances::ssq_hideout_of_the_dawn`]) send the
-//! player to Elcadia in her tent ([`crate::scripts::instances::ssq_elcadias_tent`]), who asks
-//! for ten marks, then for two creatures killed within a minute, then for
-//! news of Embryo from Hardin.
-//!
-//! F176 on the start button. F209: one player's two creatures made Elcadia
-//! busy in every tent; Franz's last button set the quest back to cond 2 at
-//! any time; and Wood's page for a player who is done does not exist under
-//! the name asked for. Round 9: the step buttons work only at the NPC whose
-//! page carries them.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -32,10 +19,8 @@ const CREATURE_OF_THE_DUSK1: i32 = 27422;
 const CREATURE_OF_THE_DUSK2: i32 = 27424;
 const MIN_LEVEL: i32 = 81;
 const CREATURE_TIME_MS: u64 = 60_000;
-/// How many of the two creatures have fallen.
 const FELLED: &str = "ex";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32593-03.htm"),
     (
@@ -46,7 +31,6 @@ const START: &[StartRule] = &[
 
 pub struct Q10292SevenSignsGirlOfDoubt;
 
-/// Whether the creatures are loose in the player's tent.
 fn under_test(ctx: &QuestCtx) -> bool {
     let world = ctx.player_instance();
     [CREATURE_OF_THE_DUSK1, CREATURE_OF_THE_DUSK2]
@@ -92,8 +76,6 @@ impl QuestScript for Q10292SevenSignsGirlOfDoubt {
         }
         let cond = ctx.cond();
         let marks = cond == 4 && ctx.quest_items_count(ELCADIAS_MARK) >= MARK_COUNT;
-        // Java takes a step's button at any NPC; each belongs to the NPC
-        // whose page carries it.
         let at_elcadia = ctx.npc_id == ELCADIA;
         match event {
             "32593-04.htm" | "32593-06.htm" | "32597-02.html" | "32597-06.html" => {}

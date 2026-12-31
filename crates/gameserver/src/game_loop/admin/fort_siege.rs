@@ -1,8 +1,3 @@
-//! `AdminFortSiege` — the fortress pages and their buttons. "List Clans" is
-//! not implemented in Java either. Java's `Integer.parseInt` on the fort token
-//! throws on a non-number (no page at all); the port shows the fort list, as
-//! for an unknown id (J, fixed).
-
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::combat::target;
 use crate::game_loop::fort::{self, Registration};
@@ -84,8 +79,6 @@ pub(super) fn admin_fort_siege(
     );
 }
 
-/// `showFortSelectPage`: three to a row, Java's row break written after
-/// every third cell (so a multiple of three ends on an empty `<tr>`).
 fn show_forts(world: &mut World, client_id: u32) {
     let mut cells = String::new();
     for (i, fort) in world.forts.values().enumerate() {

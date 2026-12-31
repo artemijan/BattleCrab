@@ -1,7 +1,3 @@
-//! Freya's Steward — port of
-//! `dist/game/data/scripts/ai/bosses/Freya/FreyasSteward/`: takes a player
-//! of 82 to Jinia at the castle gate.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const FREYAS_STEWARD: i32 = 32029;

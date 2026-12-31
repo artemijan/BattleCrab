@@ -1,12 +1,3 @@
-//! Forgotten Power Start Of Fate (10556) — port of
-//! `dist/game/data/scripts/quests/Q10556_ForgottenPowerStartOfFate/`: a
-//! Balthus Knight's awakening: Stig Mach sends each to the place of their own
-//! god's power, whose keeper makes them what their people may become, once
-//! after "Charge at Antharas", for all but the Ertheia. F176 on the start
-//! button. F237: the keepers changed anyone into any class, at any step. Java
-//! calls the first gift a griffin agathion, but its number is the chaos
-//! pomander's. The eight places are those of `scripts/instances/balthus_knights/balthus_powers.rs`.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, NotRace},
@@ -40,7 +31,8 @@ const LEISTER_POWER: i32 = 32270;
 const LAKCIS_POWER: i32 = 32271;
 const TALK_TO_THE_MONK_OF_CHAOS_NYOU_CAN_LEARN_ABOUT_THE_REVELATION_SKILLS: i32 = 1_803_438;
 
-/// The place of each god's power and the Balthus class it is for; the button is 272 + the place, the step 2 + the place.
+/// The place of each god's power and the Balthus class it is for; the button is
+/// 272 + the place, the step 2 + the place.
 const PLACES: [(&str, i32); 8] = [
     ("PowerOfAbelius", 139),
     ("PowerOfSapyros", 140),
@@ -51,8 +43,8 @@ const PLACES: [(&str, i32); 8] = [
     ("PowerOfSoltkreig", 143),
     ("PowerOfLakcis", 146),
 ];
-/// The button, the race, the class it gives, less the support classes this
-/// server retired. An Orc mage becomes a Feoh Earth Lord.
+/// (button, race, class it gives), without the support classes this server
+/// retired. An Orc mage becomes a Feoh Earth Lord.
 const AWAKENINGS: [(i32, i32, i32); 27] = [
     (1, 0, 148),
     (1, 1, 150),
@@ -82,17 +74,14 @@ const AWAKENINGS: [(i32, i32, i32); 27] = [
     (7, 1, 177),
     (7, 2, 178),
 ];
-/// Where the player's class has its power.
 fn place(ctx: &QuestCtx) -> Option<usize> {
     let class = ctx.player_class_id();
     PLACES.iter().position(|(_, of)| *of == class)
 }
-/// The page of the player's class: a to h, in the order of the places.
 fn page(ctx: &QuestCtx, number: &str) -> Option<String> {
     let letter = char::from(b'a' + place(ctx)?.to_u8());
     Some(format!("stig_q10556_{number}{letter}.htm"))
 }
-/// The power of the god of an awakened class.
 fn power(class_id: i32) -> i32 {
     match class_id {
         148..=151 => ABELIUS_POWER,
@@ -105,9 +94,7 @@ fn power(class_id: i32) -> i32 {
         _ => LAKCIS_POWER,
     }
 }
-/// `CommonSkill.PRODUCTION_CLAN_TRANSFER`: the awakening's flash.
 const PRODUCTION_CLAN_TRANSFER: i32 = 5103;
-/// `changeBalthusClass`: the awakened class, its gifts with `power` among them, and a minute to leave.
 pub(in crate::scripts) fn change_balthus_class(ctx: &mut QuestCtx, class_id: i32, power: i32) {
     let player = ctx.player;
     ctx.set_class_id(class_id);
@@ -118,7 +105,6 @@ pub(in crate::scripts) fn change_balthus_class(ctx: &mut QuestCtx, class_id: i32
         5000,
         true,
     );
-    // `MagicSkillUse(player, PRODUCTION_CLAN_TRANSFER, 1, 1000, 0)`.
     ctx.cast_visual_at(player, player, PRODUCTION_CLAN_TRANSFER, 1, 1000, 0);
     ctx.broadcast_social_action(20);
     ctx.give_items(AGATHION_GRIFFIN, 1);
@@ -135,9 +121,8 @@ pub(in crate::scripts) fn change_balthus_class(ctx: &mut QuestCtx, class_id: i32
         ctx.finish_instance(instance, 1);
     }
 }
-/// The ask of the keepers' pages, "Seize Your Destiny"'s.
+/// The keepers' pages send their asks under 10338.
 const AWAKENING_ASK: i32 = 10338;
-/// The powers, in the order of the places.
 const POWERS: [i32; 8] = [
     ABELIUS_POWER,
     SAPYROS_POWER,
@@ -149,7 +134,6 @@ const POWERS: [i32; 8] = [
     LAKCIS_POWER,
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(6), NO_QUEST),
     (Finished("Q10555_ChargeAtAntharas"), "stig_q10556_02.htm"),
@@ -167,7 +151,6 @@ const MENU_SELECT_NPCS: &[i32] = &[
     MASTER_HEALER,
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "stig_q10556_01.htm"),
     (ANY, Completed, ALREADY_COMPLETED),

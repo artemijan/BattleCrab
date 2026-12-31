@@ -1,6 +1,3 @@
-//! `ai/areas/BeastFarm/Tunatun` — Beast Herder Tunatun hands a Beast
-//! Handler's Whip to level-82 tamers (once), plus his info pages.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const TUNATUN: i32 = 31537;

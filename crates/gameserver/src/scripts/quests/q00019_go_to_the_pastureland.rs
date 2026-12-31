@@ -1,11 +1,3 @@
-//! Go to the Pastureland (19) — port of
-//! `dist/game/data/scripts/quests/Q00019_GoToThePastureland/`: Vladimir
-//! sends a level-82 player with a veal to Tunatun at the Beast Farm. F176:
-//! the start button checked nothing and gave another veal on every press;
-//! the port checks level and state. F205: Tunatun's reward button paid
-//! whoever held the quest's meat, started or not; the port pays only on
-//! the quest.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED,
     Cond::MinLevel,
@@ -22,10 +14,8 @@ const VEAL: i32 = 15532;
 const YOUNG_WILD_BEAST_MEAT: i32 = 7547;
 const MIN_LEVEL: i32 = 82;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31302-03.html")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (VLADIMIR, Created, "31302-01.html"),
     (VLADIMIR, Started, "31302-04.html"),
@@ -64,7 +54,6 @@ impl QuestScript for Q00019GoToThePastureland {
             return Some(ctx.no_quest_html());
         }
         if event.eq_ignore_ascii_case("31302-02.htm") {
-            // J, fixed: Java's re-press gives another veal.
             if ctx.accept_quest()? {
                 ctx.give_items(VEAL, 1);
             }

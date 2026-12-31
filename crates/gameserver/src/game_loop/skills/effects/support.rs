@@ -17,13 +17,6 @@ use data::model::skill::effects::{RestorationGroup, SkillEffect};
 use data::model::{Player, formulas};
 use network::server_packets;
 
-/// `handlers/effecthandlers/Restoration.java` — instant single-item grant.
-/// Backs item-use skills wrapping a fixed pack/box reward (spiritshot packs,
-/// jewelry boxes, …): the item's `<skills>` entry casts a skill with this
-/// effect, and *that* is where the actual reward comes from — before this
-/// was ported, such skills loaded with an empty effect list, so the item was
-/// still consumed (`items::use_item_skills` destroys it once any skill
-/// "lands") but granted nothing.
 pub(crate) fn give_item(
     world: &mut World,
     target_oid: i32,
@@ -37,7 +30,6 @@ pub(crate) fn give_item(
         send_sm(world, target_oid, sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE);
         return;
     }
-    // Java `Restoration`: `if (_itemEnchantmentLevel > 0) setEnchantLevel(...)`.
     grant_and_notify(
         world,
         target_oid,
@@ -45,8 +37,7 @@ pub(crate) fn give_item(
     );
 }
 
-/// `GiveItemByExp.onExperienceReceived`, for each started carrier: the gain
-/// adds to the shared tally, and reaching `exp` resets it and pays one item.
+/// All carriers share one tally; reaching `exp` resets it and pays one item.
 pub(crate) fn on_exp_gained(world: &mut World, player_oid: i32, exp: i64) {
     use data::model::components::skills::GiveItemByExpProgress;
     if exp < 1 {
@@ -79,11 +70,6 @@ pub(crate) fn on_exp_gained(world: &mut World, player_oid: i32, exp: i64) {
     }
 }
 
-/// `handlers/effecthandlers/RestorationRandom.java` — one weighted roulette
-/// pick among reward groups: walk `groups` accumulating `chance` until the
-/// roll falls in a slice's `[chance_from, chance_from + chance)` range, then
-/// grant every item in that slice's group together (Java: `100 *
-/// Rnd.nextDouble()` against the raw 0-100 XML percentages).
 pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[RestorationGroup]) {
     use server_packets::sm_ids;
 
@@ -101,10 +87,6 @@ pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[Res
         send_sm(world, target_oid, sm_ids::THERE_WAS_NOTHING_FOUND_INSIDE);
         return;
     };
-    // Java `RestorationRandom`: the count scaled by `RateExtractable`
-    // (`(long) (count * RATE_EXTRACTABLE)`), and `Rnd.get(minEnchant,
-    // maxEnchant)` (inclusive) per created item when `maxEnchant > 0`, else no
-    // enchant.
     let rate = world.cfg.rates.rate_extractable;
     let grants: Vec<(i32, i64, i32)> = items
         .iter()
@@ -121,9 +103,6 @@ pub(crate) fn give_item_random(world: &mut World, target_oid: i32, groups: &[Res
     grant_and_notify(world, target_oid, &grants);
 }
 
-/// Shared grant + `InventoryUpdate` + "You have obtained…" messaging tail for
-/// `give_item`/`give_item_random` (Java: `Player.addItem` plus the
-/// `sendMessage` helper both `Restoration` variants duplicate).
 pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i32, i64, i32)]) {
     use data::model::inventory::Inventory;
     use server_packets::{SmParam, sm_ids};
@@ -133,9 +112,8 @@ pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i3
         else {
             continue;
         };
-        // Stamp the rolled/fixed enchant onto the freshly created item(s). Only
-        // non-stackable items carry an enchant; a stackable grant returns an
-        // existing stack's oid, which must not be touched.
+        // A stackable grant returns an existing stack's oid, which must not be
+        // enchanted.
         if enchant > 0
             && !world
                 .data
@@ -148,11 +126,10 @@ pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i3
                 inv.set_item_enchant(oid, enchant);
             }
         }
-        // Snapshot after the enchant stamp, so the packet carries the `+N`.
+        // Snapshot after the enchant stamp, so that the packet carries the
+        // `+N`.
         let changes = inventory::added_changes(world, target_oid, &added);
         if let Some(client_id) = helpers::client_for_player(world, target_oid) {
-            // Java `RestorationRandom.sendMessage`: count>1 → "obtained S2 S1";
-            // single enchanted → "obtained a +S1 S2"; else "obtained S1".
             let sm = if amount <= 1 && enchant > 0 {
                 server_packets::system_message_with(
                     sm_ids::YOU_HAVE_OBTAINED_A_S1_S2,
@@ -167,17 +144,11 @@ pub(crate) fn grant_and_notify(world: &mut World, target_oid: i32, grants: &[(i3
     }
 }
 
-/// `Creature.broadcastSocialAction` — a playable's emote goes to everyone in
-/// range *including* itself (`broadcastPacket`), unlike the quest engine's
-/// self-only `sendPacket` variant.
 pub(crate) fn broadcast_social_action(world: &mut World, oid: i32, action_id: i32) {
     let pkt = server_packets::social_action(oid, action_id);
     broadcast::broadcast_from(world, oid, &pkt);
 }
 
-/// Resolve `Formulas.calcMagicSuccess`' inputs for a cast. `penalty` is the
-/// caller-owned backing store for the config penalty table (the struct borrows
-/// it), since `world` is re-borrowed mutably for the roll.
 fn magic_success_input<'a>(
     world: &World,
     caster_oid: i32,
@@ -185,9 +156,8 @@ fn magic_success_input<'a>(
     skill: &Skill,
     penalty: &'a [f64],
 ) -> formulas::magic::MagicSuccess<'a> {
-    // Java `attacker.isAttackable() || target.isAttackable()`. `isAttackable()`
-    // is the `Attackable` class test (monsters, guards, defenders), not
-    // `isAutoAttackable` — a peaceful Folk on either side takes the PvP branch.
+    // This is the `Attackable` class test, not auto-attackability: a peaceful
+    // NPC on either side takes the `PvP` branch.
     let is_attackable = |oid: i32| {
         crate::game_loop::combat::is_npc_oid(oid)
             && npc::npc_template(world, oid)
@@ -199,9 +169,6 @@ fn magic_success_input<'a>(
         .get_component::<data::model::Player>(&caster_oid)
         .map(|p| p.level);
 
-    // `target.isRaid() || target.isRaidMinion()` — a minion counts as a raid
-    // only when its leader is one (Java sets `_isRaidMinion` from the spawning
-    // raid boss, not from the minion's own template).
     let target_is_raid = npc::is_raid_npc(world, target_oid)
         || world
             .objects
@@ -225,8 +192,6 @@ fn magic_success_input<'a>(
         target_is_raid,
         min_npc_level_for_magic_penalty: world.cfg.npc.min_npc_level_for_magic_penalty,
         skill_chance_penalty: penalty,
-        // `target.getStat().getMul(MAGIC_SUCCESS_RES, 1)` — read off the
-        // *target*, and 1.0 for anyone without Anti Magic / M. Def.
         res_modifier: helpers::stat_mul(
             world,
             target_oid,
@@ -243,8 +208,6 @@ fn magic_success_input<'a>(
     }
 }
 
-/// `Formulas.calcMagicSuccess`, one roll of it — also the `calcSuccess` of
-/// `Spoil` and `Plunder`.
 pub(super) fn magic_succeeds(
     world: &mut World,
     caster_oid: i32,
@@ -260,16 +223,9 @@ pub(super) fn magic_succeeds(
     formulas::magic::calc_magic_success(&input, world.roll(100))
 }
 
-/// `Formulas.calcMagicDam`'s `ALT_GAME_MAGICFAILURES` block: roll
-/// `calcMagicSuccess`, and on a miss roll it a *second* time to pick between
-/// half damage and a flat 1, messaging both sides the way Java does.
-///
-/// Two Java quirks are load-bearing here and deliberately preserved:
-/// 1. The second roll — and therefore the damage reduction — only happens when
-///    the attacker is a player. An NPC caster that fails the first roll deals
-///    **full** damage; only the player target's "You resisted" line is sent.
-/// 2. Both the attacker-side and target-side messages fire on the same failure,
-///    so a resisted `PvP` nuke messages caster and victim.
+/// A failed roll is rolled a second time to pick half damage or a flat 1. Only
+/// a player attacker gets the reduction: an NPC caster that fails still deals
+/// full damage.
 pub(crate) fn roll_magic_failure(
     world: &mut World,
     caster_oid: i32,
@@ -293,13 +249,7 @@ pub(crate) fn roll_magic_failure(
         .is_some();
 
     let outcome = if caster_is_player {
-        // Java re-runs `calcMagicSuccess` here — an independent second roll,
-        // not a reuse of the first one's result.
         if magic_succeeds(world, caster_oid, target_oid, skill) {
-            // Salvation's `calcMagicDam` says `YOUR_ATTACK_HAS_FAILED` for the
-            // halved hit (round 7: the port said 2280, which is
-            // `calcManaDam`'s line — see [`roll_mana_failure`]); a drain says
-            // its own.
             send_sm(
                 world,
                 caster_oid,
@@ -321,7 +271,6 @@ pub(crate) fn roll_magic_failure(
             formulas::magic::MagicFailure::Resisted
         }
     } else {
-        // NPC caster: Java leaves `damage` untouched.
         formulas::magic::MagicFailure::None
     };
 
@@ -342,10 +291,8 @@ pub(crate) fn roll_magic_failure(
     outcome
 }
 
-/// `Formulas.calcManaDam`'s own `ALT_GAME_MAGICFAILURES` block, which is not
-/// [`roll_magic_failure`]'s: **one** `calcMagicSuccess` roll and no flat-1
-/// branch. A failed roll halves the drain only for a player attacker, who is
-/// told whose resistance did it; a player target hears it was weak.
+/// Unlike [`roll_magic_failure`]: one roll and no flat-1 branch, and only a
+/// player attacker's drain is halved.
 pub(crate) fn roll_mana_failure(
     world: &mut World,
     caster_oid: i32,
@@ -382,22 +329,13 @@ pub(crate) fn roll_mana_failure(
     }
 }
 
-// --- arms extracted from the `apply_skill_effects` match -------------------
-
-/// `GiveSp.instant` — SP Scrolls and the Primeval Isle crystals.
-///
-/// Java credits the **effector**, guards on both ends being players and on
-/// the effected not being alike-dead, and calls the plain two-arg
-/// `addExpAndSp` — which is `useBonuses = false`, so no vitality or rate
-/// multiplier applies to a scroll.
+/// The SP goes to the effector, with no vitality or rate bonus.
 pub(crate) fn give_sp(world: &mut World, caster_oid: i32, target_oid: i32, sp: i64) {
     if players_and_effected_alive(world, caster_oid, target_oid) {
         crate::game_loop::death::add_exp_and_sp(world, caster_oid, 0.0, sp.to_f64(), false);
     }
 }
 
-/// The guard `GiveSp` and `GiveXp` share: both ends players, the effected
-/// not `isAlikeDead()`.
 fn players_and_effected_alive(world: &World, caster_oid: i32, target_oid: i32) -> bool {
     world
         .objects
@@ -408,8 +346,7 @@ fn players_and_effected_alive(world: &World, caster_oid: i32, target_oid: i32) -
         && !helpers::is_alike_dead(world, target_oid)
 }
 
-/// `GiveXp.instant`: below `level` the scroll pays `xp / 100.0 ·
-/// percentage`, otherwise `xp`, through the two-argument `addExpAndSp`.
+/// Below `level` the scroll pays `xp / 100 * percentage`, otherwise `xp`.
 pub(crate) fn give_xp(
     world: &mut World,
     caster_oid: i32,
@@ -430,8 +367,6 @@ pub(crate) fn give_xp(
     crate::game_loop::death::add_exp_and_sp(world, caster_oid, amount, 0.0, false);
 }
 
-/// `PkCount.instant`: a player with PK kills moves by `amount`, floored at
-/// 0, then `updateUserInfo`. A clean record is left alone.
 pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
     let Some(p) = world
         .objects
@@ -445,8 +380,6 @@ pub(crate) fn pk_count(world: &mut World, target_oid: i32, amount: i32) {
     }
 }
 
-/// `KarmaCount.instant`: only a player with negative reputation; `DIFF`
-/// adds `amount` capped at 0, `RESET` sets 0, both through `setReputation`.
 pub(crate) fn karma_count(world: &mut World, target_oid: i32, amount: i32, reset: bool) {
     let Some(reputation) = world
         .objects
@@ -466,7 +399,6 @@ pub(crate) fn karma_count(world: &mut World, target_oid: i32, amount: i32, reset
     crate::game_loop::combat::pvp::set_reputation(world, target_oid, value);
 }
 
-/// `OpenCommonRecipeBook`/`OpenDwarfRecipeBook.instant`: players only.
 pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool) {
     if world
         .objects
@@ -476,21 +408,16 @@ pub(crate) fn open_recipe_book(world: &mut World, caster_oid: i32, dwarven: bool
     }
 }
 
-/// `(int) getStat().getValue(Stat.MAX_MOMENTUM)` — base 0, raised by the
-/// `FocusEnergy` passives.
 fn max_momentum(world: &World, player_oid: i32) -> i32 {
     let stat = data::model::stats::Stat::MaxMomentum;
     crate::game_loop::helpers::stat_value(world, player_oid, stat, 0.0).to_i32()
 }
 
-/// `Player.setCharges` — which also restarts the decay clock.
 fn set_charges(world: &mut World, player_oid: i32, charges: i32) {
     world.comp_edit(player_oid, |p: &mut Player| p.charges = charges);
     arm_charge_decay(world, player_oid, true);
 }
 
-/// The shared tail of `FocusMomentum`/`GetMomentum`: SM 324 at the cap, else
-/// SM 323 with the new count, then `EtcStatusUpdate`.
 fn send_force_level(world: &World, player_oid: i32, new_charge: i32, max: i32) {
     use server_packets::{SmParam, sm_ids};
     let Some(client_id) = helpers::client_for_player(world, player_oid) else {
@@ -513,8 +440,6 @@ fn send_force_level(world: &World, player_oid: i32, new_charge: i32, max: i32) {
     helpers::send_etc_status_update(world, player_oid);
 }
 
-/// `FocusMomentum.instant` — the "Force" charge gain (Force Meditation and
-/// friends), capped at `min(maxCharges, MAX_MOMENTUM)`.
 pub(crate) fn focus_momentum(
     world: &mut World,
     target_oid: i32,
@@ -547,8 +472,6 @@ pub(crate) fn focus_momentum(
     send_force_level(world, target_oid, new_charge, max);
 }
 
-/// `FocusMaxMomentum.instant` — charges straight to `MAX_MOMENTUM`. Always
-/// SM 323, even when that is the cap.
 pub(crate) fn focus_max_momentum(world: &mut World, target_oid: i32) {
     use server_packets::{SmParam, sm_ids};
     if !world
@@ -570,9 +493,6 @@ pub(crate) fn focus_max_momentum(world: &mut World, target_oid: i32) {
     }
 }
 
-/// `GetMomentum.onActionTime` — one charge per tick, up to `MAX_MOMENTUM`.
-/// Unlike `FocusMomentum` there is no early refusal: at the cap it still
-/// re-sets the count and sends SM 324.
 pub(crate) fn get_momentum(world: &mut World, target_oid: i32) {
     let Some(current) = world
         .objects
@@ -587,10 +507,6 @@ pub(crate) fn get_momentum(world: &mut World, target_oid: i32) {
     send_force_level(world, target_oid, new_charge, max);
 }
 
-/// `ChangeFace` / `ChangeHairStyle` / `ChangeHairColor` — the appearance
-/// potions. Players only (`effected.isPlayer()`), and the re-broadcast is what
-/// makes the change visible: the value lives in `UserInfo`/`CharInfo`, so
-/// without it the client would keep drawing the old head until relog.
 pub(crate) fn change_appearance(
     world: &mut World,
     target_oid: i32,
@@ -612,8 +528,6 @@ pub(crate) fn change_appearance(
     crate::game_loop::character::player_info::broadcast_user_info(world, target_oid);
 }
 
-/// `SendSystemMessageToClan.instant` — `clan.broadcastToOnlineMembers(msg)`.
-/// A clanless caster is a no-op, as in Java.
 pub(crate) fn send_system_message_to_clan(world: &mut World, target_oid: i32, message_id: i16) {
     let clan_id = world
         .objects
@@ -628,12 +542,6 @@ pub(crate) fn send_system_message_to_clan(world: &mut World, target_oid: i32, me
     }
 }
 
-/// `Creature.getRandomDamageMultiplier()` — `1 + Rnd.get(-random, random)/100`
-/// over the caster's own `RANDOM_DAMAGE`.
-///
-/// The auto-attack path rolls this inline because it already holds the
-/// attacker's `CombatStats`; the skill paths need it by object id, and Java
-/// reads it in `calcMagicDam` and `PhysicalAttack` alike.
 pub(crate) fn random_damage_multiplier_of(world: &mut World, oid: i32) -> f64 {
     let r = world
         .objects
@@ -646,9 +554,6 @@ pub(crate) fn random_damage_multiplier_of(world: &mut World, oid: i32) -> f64 {
     data::model::formulas::physical::random_damage_multiplier(roll)
 }
 
-/// `VitalityPointUp.instant`: a player only (`canStart`), the rate-free,
-/// not-quiet `updateVitalityPoints`, then the `VITA_FAME` `UserInfo`. Essence's
-/// item refresh a second on is Essence-only.
 pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) {
     if !world
         .objects
@@ -662,12 +567,6 @@ pub(crate) fn vitality_point_up(world: &mut World, target_oid: i32, value: i32) 
     crate::game_loop::character::player_info::send_user_info(world, target_oid);
 }
 
-/// `ResetInstanceEntry.instant`: per id, `deleteInstanceTime` (the
-/// re-entry penalty, in memory and in the database) and
-/// `"<name> entry has been reset."` — `getInstanceName` of an id missing from
-/// `InstanceNames.xml` is `null`, which Java's concatenation prints as the
-/// word. Java's `effector.asPlayer()` throws for a non-player; nothing
-/// happens here.
 pub(crate) fn reset_instance_entry(world: &mut World, caster_oid: i32, instance_ids: &[i32]) {
     if !world
         .objects

@@ -1,21 +1,3 @@
-//! Log search over a service's own files — `docs/MONITORING.md` §6.
-//!
-//! Each service searches its own files, on its own machine: the game and
-//! login servers answer `logs` requests on their monitor channel
-//! (`crate::monitor`), and the dashboard searches its own logs in-process.
-//! Nothing reads another machine's disk.
-//!
-//! **No client-supplied paths, by construction.** A request names a
-//! [`Stream`] (a closed enum). The service maps it to a directory and a
-//! filename prefix it derived itself at boot, and enumerates that directory. A cursor carries a filename, but
-//! it is only ever *compared* against that enumeration, never joined onto a
-//! path — so traversal is unrepresentable rather than defended against.
-//!
-//! The scan is bounded every way it can run away: bytes read, wall-clock
-//! time, results returned, and concurrent searches. Hitting a bound returns
-//! what was found so far, `truncated`, and a cursor that resumes exactly
-//! where it stopped — never a silently partial answer.
-
 pub mod reverse;
 pub mod time;
 
@@ -30,44 +12,27 @@ use serde::{Deserialize, Serialize};
 use crate::audit::Category;
 use reverse::ReverseLines;
 
-/// Most results one request may return.
 pub const MAX_LIMIT: usize = 500;
 
-/// Longer than any sensible search; a cap so a pattern cannot be a payload.
 pub const MAX_QUERY_LEN: usize = 512;
 
-/// Compiled-program and lazy-DFA caps: `regex` is linear-time, and these
-/// keep a pathological pattern from costing memory instead.
 const REGEX_SIZE_LIMIT: usize = 1 << 20;
 
-/// Matching line bytes one response may carry. Results stop there as at
-/// `limit`, with a cursor, so a page of very long lines can't become a
-/// response nobody should be sending over a socket.
 pub const MAX_HIT_BYTES: usize = 8 << 20;
 
-/// Ceilings on what a request may ask for. The asker sets its own budget
-/// (`LogSearchMaxBytes`, `LogSearchTimeoutMs`); the service that runs the scan
-/// still caps it, since the scan costs that service's machine.
 pub const MAX_SCAN_BYTES: u64 = 1 << 30;
 pub const MAX_DEADLINE: Duration = Duration::from_secs(30);
 
-/// Lines a little older than `from` may sit after newer ones: lines are
-/// stamped on the emitting thread and written by one writer thread, so the
-/// file is ordered to within a few ms. The scan stops only once lines are
-/// this far before `from`.
+/// Files are ordered only to within a few ms (stamped by one thread, written by
+/// another), so the scan goes this far past `from` before stopping.
 const ORDER_SLACK_MS: i64 = 5_000;
 
-/// How often the deadline is checked, in lines.
 const DEADLINE_EVERY: usize = 256;
 
-/// What a service writes, by kind.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Stream {
-    /// `<service>.<date>.json` — the diagnostic log, JSON lines.
     Diagnostic,
-    /// `<service>_error.<date>.log` — WARN+ only, plain text.
     Error,
-    /// `<stem>.<date>.ndjson` in the audit directory.
     Audit(Category),
 }
 
@@ -95,12 +60,10 @@ impl Stream {
         }
     }
 
-    /// Lines are JSON (and returned parsed) rather than plain text.
     fn is_json(self) -> bool {
         !matches!(self, Self::Error)
     }
 
-    /// Lines carry a level a search can filter on.
     #[must_use]
     pub fn has_level(self) -> bool {
         !matches!(self, Self::Audit(_))
@@ -113,8 +76,6 @@ impl Stream {
     }
 }
 
-/// One service's log locations, resolved at boot from its datapack's own
-/// `Logging.ini` — the same file the service reads to decide where to write.
 #[derive(Debug, Clone)]
 pub struct Source {
     pub service: String,
@@ -123,9 +84,7 @@ pub struct Source {
 }
 
 impl Source {
-    /// The service's files under `root` (a datapack root, as a path prefix
-    /// like `logging::init` takes): the log directory from its
-    /// `Logging.ini`, and `audit_dir`, which is where its audit sink writes.
+    /// `root` is a datapack root used as a path prefix.
     #[must_use]
     pub fn resolve(service: &str, root: &str, audit_dir: &str) -> Self {
         let root_slash = if root.is_empty() || root.ends_with('/') {
@@ -141,7 +100,6 @@ impl Source {
         }
     }
 
-    /// A server's files, audit directory from its own `Logging.ini`.
     #[must_use]
     pub fn of_server(service: &str, root: &str) -> Self {
         let audit = crate::audit::AuditConfig::load_from(root);
@@ -160,10 +118,8 @@ impl Source {
         }
     }
 
-    /// The stream's files, newest first: `(filename, covered span)`. Dated
-    /// files are `<prefix>.<date>.<suffix>`. The undated `<prefix>.<suffix>`
-    /// is the "latest" symlink to one of them and is skipped — unless it is a
-    /// real file, which is what `Rotation = never` writes, covering all time.
+    /// Newest first. The undated file is the "latest" symlink and is skipped,
+    /// unless it is a real file (no rotation), which covers all time.
     pub fn files(&self, stream: Stream) -> Vec<LogFile> {
         let (dir, prefix, suffix) = self.locate(stream);
         let Ok(entries) = std::fs::read_dir(&dir) else {
@@ -203,11 +159,9 @@ impl Source {
 pub struct LogFile {
     pub path: PathBuf,
     pub name: String,
-    /// `[start, end)` epoch ms the filename's date covers.
     pub span: (i64, i64),
 }
 
-/// Minimum-level filter. Ordered so `>=` means "at least as severe".
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
 pub enum Level {
     Trace,
@@ -231,8 +185,6 @@ impl Level {
     }
 }
 
-/// Where a search stopped: the file, and the offset of the oldest line it
-/// consumed. Opaque to clients (base64), so nobody is tempted to build one.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Cursor {
     pub file: String,
@@ -264,7 +216,6 @@ pub struct Query {
     pub stream: Stream,
     pub from: i64,
     pub to: i64,
-    /// Compiled from `q`; `None` matches every line.
     pub pattern: Option<regex::bytes::Regex>,
     pub level: Option<Level>,
     pub limit: usize,
@@ -276,9 +227,6 @@ pub struct Bounds {
     pub deadline: Duration,
 }
 
-/// A search as it travels: what the dashboard's `/admin/logs/search` resolved
-/// its defaults to, sent as-is over a monitor channel or validated in-process.
-/// [`SearchRequest::validate`] is the one check both paths run.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct SearchRequest {
@@ -287,22 +235,16 @@ pub struct SearchRequest {
     pub to: i64,
     #[serde(default)]
     pub q: String,
-    /// `q` is a regular expression rather than literal text.
     #[serde(default)]
     pub regex: bool,
-    /// Minimum level (`warn` = WARN and ERROR). Not for audit streams.
     pub level: Option<String>,
     pub limit: usize,
     pub cursor: Option<String>,
-    /// The asker's budget; capped at [`MAX_SCAN_BYTES`] and [`MAX_DEADLINE`].
     pub max_bytes: u64,
     pub timeout_ms: u64,
 }
 
 impl SearchRequest {
-    /// Everything about a request that can be refused before a file is
-    /// touched. The message is the client's to read.
-    ///
     /// # Errors
     ///
     /// When a field is not valid; the message says which.
@@ -349,9 +291,6 @@ impl SearchRequest {
     }
 }
 
-/// A literal `q` matches case-insensitively, as a search box is expected to;
-/// a regex is taken as written (`(?i)` opts back in).
-///
 /// # Errors
 ///
 /// When `q` is too long or not a valid regex.
@@ -376,8 +315,6 @@ pub fn compile(q: &str, regex: bool) -> Result<Option<regex::bytes::Regex>, Stri
         .map_err(|e| format!("invalid regex: {e}"))
 }
 
-/// A matching line. JSON streams come back parsed, as a pass-through value —
-/// span fields are the point of the format and a fixed DTO would drop them.
 #[derive(Debug, Serialize)]
 pub struct Hit {
     pub file: String,
@@ -396,12 +333,8 @@ pub enum Line {
 #[derive(Debug, Serialize, PartialEq, Eq, Clone, Copy)]
 #[serde(rename_all = "camelCase")]
 pub enum StopReason {
-    /// `limit` results (or [`MAX_HIT_BYTES`] of them) found; more may follow
-    /// from the cursor.
     Limit,
-    /// `LogSearchMaxBytes` read.
     MaxBytes,
-    /// `LogSearchTimeoutMs` elapsed.
     Deadline,
 }
 
@@ -409,22 +342,16 @@ pub enum StopReason {
 #[serde(rename_all = "camelCase")]
 pub struct Outcome {
     pub hits: Vec<Hit>,
-    /// Present whenever the scan stopped before exhausting the range.
     pub cursor: Option<String>,
     pub stopped: Option<StopReason>,
-    /// The scan hit a resource bound rather than the result limit: the range
-    /// was not fully searched, and `cursor` resumes it.
     pub truncated: bool,
     pub scanned_bytes: u64,
     pub files_scanned: Vec<String>,
-    /// Lines over `reverse::MAX_LINE`, skipped rather than buffered.
     pub skipped_oversized: u64,
 }
 
-/// The cheap timestamp: a byte search for the stamp field rather than a JSON
-/// parse, because it runs on every line the scan touches, matching or not.
-/// An escaped quote inside a string value is `\"`, so `"ts":"` cannot match
-/// inside one.
+/// A byte search, not a JSON parse, since it runs on every line. An escaped
+/// quote inside a string is `\"`, so `"ts":"` cannot match there.
 fn line_ts(line: &[u8], json: bool) -> Option<i64> {
     if !json {
         let end = memchr::memchr(b' ', line).unwrap_or(line.len());
@@ -440,9 +367,6 @@ fn line_ts(line: &[u8], json: bool) -> Option<i64> {
     None
 }
 
-/// The cheap level, for the same reason as [`line_ts`]: a level filter must
-/// not cost a JSON parse per line. Plain-text `_error.log` lines carry it as
-/// the token after the stamp.
 fn line_level(line: &[u8], json: bool) -> Option<Level> {
     let token = if json {
         let key = b"\"level\":\"";
@@ -457,7 +381,7 @@ fn line_level(line: &[u8], json: bool) -> Option<Level> {
     Level::parse(std::str::from_utf8(token).ok()?)
 }
 
-/// Run one search. Blocking file I/O — callers run it on `spawn_blocking`.
+/// Blocking file I/O: callers use `spawn_blocking`.
 #[must_use]
 pub fn search(source: &Source, q: &Query, bounds: &Bounds) -> Outcome {
     let started = Instant::now();
@@ -471,9 +395,8 @@ pub fn search(source: &Source, q: &Query, bounds: &Bounds) -> Outcome {
         skipped_oversized: 0,
     };
     let files = source.files(q.stream);
-    // With a cursor, start at its file; a cursor naming no current file
-    // (rotated away since) starts nowhere — the range it pointed into is
-    // gone, and answering "no more results" is the truth.
+    // A cursor naming a file rotated away since returns nothing: the range it
+    // pointed into is gone.
     let start_index = match &q.cursor {
         Some(c) => match files.iter().position(|f| f.name == c.file) {
             Some(i) => i,
@@ -485,8 +408,6 @@ pub fn search(source: &Source, q: &Query, bounds: &Bounds) -> Outcome {
     let mut hit_bytes = 0usize;
 
     'files: for file in &files[start_index..] {
-        // Rotation dates the filenames: skip files wholly outside the range
-        // without opening them.
         if file.span.0 >= q.to {
             continue;
         }
@@ -496,9 +417,8 @@ pub fn search(source: &Source, q: &Query, bounds: &Bounds) -> Outcome {
         let Ok(handle) = File::open(&file.path) else {
             continue;
         };
-        // The length at open: a live file keeps growing, and lines appended
-        // during the scan are newer than anything this search is paging
-        // backwards through.
+        // The length at open: lines appended during the scan are newer than
+        // anything this search pages back through.
         let Ok(len) = handle.metadata().map(|m| m.len()) else {
             continue;
         };
@@ -546,9 +466,8 @@ pub fn search(source: &Source, q: &Query, bounds: &Bounds) -> Outcome {
                     continue;
                 }
             }
-            // A line with no readable level (a multi-line panic's
-            // continuation in `_error.log`) is kept: it belongs to the entry
-            // above it, which passed.
+            // A line with no readable level is a continuation of the entry
+            // above it, and is kept.
             if let Some(min) = q.level
                 && line_level(&bytes, json).is_some_and(|l| l < min)
             {
@@ -603,16 +522,12 @@ fn resume<R>(file: &LogFile, lines: &ReverseLines<R>, end: u64) -> String {
     .encode()
 }
 
-/// What `/admin/logs/streams` lists: a stream that has files, and the dates
-/// they cover.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StreamInfo {
     pub service: String,
     pub stream: String,
     pub files: usize,
-    /// Start of the oldest file's span, epoch ms. `None` for an undated
-    /// (never-rotated) file, which covers all time.
     pub oldest: Option<i64>,
     pub newest_end: Option<i64>,
 }

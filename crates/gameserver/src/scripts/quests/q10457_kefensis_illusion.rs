@@ -1,10 +1,3 @@
-//! Kefensis Illusion (10457) — port of
-//! `dist/game/data/scripts/quests/Q10457_KefensisIllusion/`: the three signs
-//! of Kefensis in the desert of Hellbound for Devianne: a thirst, a viper's
-//! shape, and the viper itself, once, from 99 with the Blackbird Clan's trust
-//! after "Elikia's Letter". F176 on the start button. F237: the pay was there
-//! for the button alone.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -34,14 +27,12 @@ const MIN_LEVEL: i32 = 99;
 
 const VIPER_MS: u64 = 120_000;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31590-00.htm"),
     (Finished("Q10455_ElikiasLetter"), "31590-00.htm"),
     (FactionLevel(Faction::BlackbirdClan, 4), "31590-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31590-02.htm", Show),
     ("31590-03.htm", Show),
@@ -55,7 +46,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "31590-01.htm"),
     (ANY, At(4), "31590-06.html"),

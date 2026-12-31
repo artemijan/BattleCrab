@@ -1,23 +1,10 @@
-//! In This Quiet Place (489) — port of
-//! `dist/game/data/scripts/quests/Q00489_InThisQuietPlace/`, a daily quest for
-//! levels 75–79: seventy-seven Traces of Evil Spirit from the scarabs, ants
-//! and shrine guards for Bestian. F176: the start button checks nothing; the
-//! port checks the level band.
-
 use crate::scripts::quests::adventurer_daily_hunt::{ADVENTURER, AdventurerDailyHunt};
 
 pub const QUEST_NAME: &str = "Q00489_InThisQuietPlace";
 
 const BESTIAN: i32 = 31280;
-const MONSTERS: [i32; 6] = [
-    21646, // Grave Scarab
-    21647, // Scavenger Scarab
-    21648, // Grave Ant
-    21649, // Scavenger Ant
-    21650, // Shrine Knight
-    21651, // Shrine Guard
-];
-const EVIL_SPIRIT: i32 = 19501; // Trace of Evil Spirit
+const MONSTERS: [i32; 6] = [21646, 21647, 21648, 21649, 21650, 21651];
+const EVIL_SPIRIT: i32 = 19501;
 
 pub(in crate::scripts) const QUEST: AdventurerDailyHunt = AdventurerDailyHunt {
     id: 489,

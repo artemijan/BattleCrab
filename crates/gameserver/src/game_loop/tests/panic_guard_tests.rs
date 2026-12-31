@@ -1,6 +1,3 @@
-//! `game_loop::panic_guard`: a panic costs the work it happened in and nothing
-//! else, and a stream of them stops the server.
-
 use super::*;
 use crate::game_loop::panic_guard;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -12,8 +9,6 @@ static BAD_HOOKS: ScriptHooks = ScriptHooks {
     ..ScriptHooks::NONE
 };
 
-/// A bad timer (here a script hook) must not take the timers due after it in
-/// the same tick.
 #[test]
 fn a_panicking_timer_costs_only_itself() {
     let (mut world, ..) = combat_test_world();
@@ -33,8 +28,6 @@ fn a_panicking_timer_costs_only_itself() {
     assert!(!world.panics.tripped());
 }
 
-/// In the unit tests a panic stays a failure, or the guards would hide bugs
-/// from the whole suite.
 #[test]
 #[should_panic(expected = "a bad script")]
 fn a_contained_panic_still_fails_a_test() {
@@ -42,8 +35,6 @@ fn a_contained_panic_still_fails_a_test() {
     panic_guard::contain(&mut world, String::new, |_| panic!("a bad script"));
 }
 
-/// One NPC failing on every 1 s think stays under the limit for good; a step
-/// failing every tick reaches it in ten seconds.
 #[test]
 fn only_a_stream_of_panics_stops_the_server() {
     let fail = |world: &mut World| {

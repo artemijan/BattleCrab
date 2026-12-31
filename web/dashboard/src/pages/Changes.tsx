@@ -232,7 +232,6 @@ function Soultaker() {
   );
 }
 
-/** How this server's classes differ from the original game. */
 export function Changes() {
   return (
     <div>

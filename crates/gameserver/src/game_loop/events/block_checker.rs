@@ -1,43 +1,3 @@
-//! Handy's Block Checker — the port of `HandysBlockCheckerManager`,
-//! `ArenaParticipantsHolder`, `BlockCheckerManager`, the `Block` NPC,
-//! `FlipBlock` and the `HandysBlockCheckerEvent` script (Salvation's Java).
-//!
-//! Four arenas on Fantasy Isle, each with an Entrance Manager (32521–32524).
-//! Talking to one puts the player on the smaller side of that arena's roster
-//! (red on a tie), up to six a side. Once both sides have
-//! `BlockCheckerMinTeamMembers`, everyone is asked whether they are ready;
-//! more than half answering yes starts the match:
-//! - players are frozen for 10 s, transformed into their side's Smidge, put
-//!   in the arena (a `PvP` zone for them) and lose their buffs and summons;
-//! - 16 blocks appear, half red and half blue, then 20 more after a minute
-//!   and 14 after two; a side's score is the number of blocks in its colour;
-//! - Flip Block turns an enemy-coloured block to the flipper's colour, scoring
-//!   a point for them; 30% of flips drop a Bond or a Land Mine;
-//! - after five minutes the side with more blocks wins. Everyone with ten
-//!   flips gets 2 Block Checker Coins, and the winning side's two best get 8
-//!   and 5 more. A tie pays nothing.
-//!
-//! Java bugs fixed here:
-//! - **F49** a side emptying in the lobby, before any match, ran `EndEvent`:
-//!   everyone still queued lost their buffs and was teleported out. Only a
-//!   running match ends now.
-//! - **F50** the ready vote counted any `RequestExCubeGameReadyAnswer`, from
-//!   anyone, any number of times, and `RequestExCubeGameChangeTeam` added
-//!   anyone to a side, skipping every registration check. Only a rostered
-//!   player votes, once, or changes side.
-//! - **F51** `checkAndShuffle` moved one player too many, so it unbalanced
-//!   the sides the other way, and read a list it was shrinking, which threw
-//!   and stopped the match from starting. It now moves half the difference.
-//! - **F52** `ExCubeGameEnd` named the previous match's winner after a tie or
-//!   an abandoned match. A match that nobody won names neither.
-//! - **F53** only a player in a running match was taken off the roster on
-//!   logout; one waiting in the lobby stayed listed, and the match started
-//!   with them. Lobby players are dropped too.
-//!
-//! The block's colour is not on the wire: Salvation's `NpcInfo` has no colour
-//! field, so Java's `broadcastPacket(new NpcInfo(this))` after a flip sends
-//! nothing new. The port sends the same packet.
-
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -48,7 +8,6 @@ use data::model::event::BlockCheckerArena;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// Entrance Manager, arena 1; the others follow.
 pub(crate) const MANAGER_1: i32 = 32521;
 const BLOCK: i32 = 18672;
 const GIRL: i32 = 18676;
@@ -58,15 +17,13 @@ const COIN: i32 = 13067;
 const FREEZE: i32 = 6034;
 const TRANSFORM_RED: i32 = 6035;
 const TRANSFORM_BLUE: i32 = 6036;
-/// `Block._colorEffect` of a red block; blue is 0.
+/// Colour effect of a red block; blue is 0.
 pub(crate) const RED_BLOCK: i32 = 0x53;
 const TEAM_SIZE: usize = 6;
 const MATCH_MS: u64 = 300_000;
 const PENALTY_MS: u64 = 10_000;
-/// `Team.BLUE` / `Team.RED` on `Player.team`.
 const TEAM_BLUE: u8 = 1;
 const TEAM_RED: u8 = 2;
-/// Handy, where everyone is sent back.
 const BACK: (i32, i32, i32) = (-57478, -60367, -2370);
 const Z: i32 = -2405;
 /// Per arena: the red start, the blue start, the centre.
@@ -77,7 +34,6 @@ const COORDS: [[i32; 6]; 4] = [
     [-57200, -62727, -56584, -62115, -56850, -62391],
 ];
 
-/// The arena a Block Checker match holds the player in.
 pub(crate) fn arena_of(world: &World, oid: i32) -> Option<usize> {
     world.comp_opt::<BlockCheckerPlayer>(oid).map(|b| b.arena)
 }
@@ -90,7 +46,7 @@ fn arena_mut(world: &mut World, i: usize) -> &mut BlockCheckerArena {
     &mut world.events.block_checker.arenas[i]
 }
 
-/// `getPlayerTeam`: 0 red, 1 blue.
+/// 0 is red, 1 is blue.
 fn team_of(a: &BlockCheckerArena, oid: i32) -> Option<usize> {
     if a.red.contains(&oid) {
         Some(0)
@@ -105,7 +61,6 @@ fn everyone(a: &BlockCheckerArena) -> Vec<i32> {
     a.red.iter().chain(&a.blue).copied().collect()
 }
 
-/// `broadCastPacketToTeam`: both sides.
 fn broadcast(world: &World, i: usize, pkt: &[u8]) {
     for oid in everyone(arena(world, i)) {
         helpers::send_to_player(world, oid, pkt.to_vec());
@@ -116,7 +71,6 @@ fn seconds_left(world: &World, i: usize) -> i32 {
     (arena(world, i).ends_at_tick.saturating_sub(world.tick) / ms_to_ticks(1000u64)).to_i32()
 }
 
-/// `HandysBlockCheckerEvent.onFirstTalk`.
 pub(crate) fn on_manager_first_talk(world: &mut World, player: i32, npc_id: i32) {
     if !world.cfg.general.enable_block_checker_event {
         return;
@@ -164,7 +118,6 @@ pub(crate) fn on_manager_first_talk(world: &mut World, player: i32, npc_id: i32)
     }
 }
 
-/// `addPlayerToArena`.
 fn add_player(world: &mut World, player: i32, i: usize) -> bool {
     let bc = &world.events.block_checker;
     if bc
@@ -244,17 +197,15 @@ fn add_player(world: &mut World, player: i32, i: usize) -> bool {
     true
 }
 
-/// `RequestExCubeGameChangeTeam`: `team` 0 or 1 swaps sides, -1 leaves.
-/// `arena` is the client's (-1-based) number.
+/// `team` 0 or 1 swaps sides, -1 leaves.
 pub(crate) fn handle_change_team(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, i, team)) = read_arena_request(world, client_id, body) else {
         return;
     };
-    // Do not move anyone once the match is on.
     if arena(world, i).in_use {
         return;
     }
-    // F50: only a rostered player.
+    // Only a rostered player: anyone else would skip the registration checks.
     let Some(current) = team_of(arena(world, i), player) else {
         return;
     };
@@ -265,8 +216,7 @@ pub(crate) fn handle_change_team(world: &mut World, client_id: u32, body: &[u8])
     }
 }
 
-/// `RequestExCubeGameReadyAnswer`: 1 is "ready" (or the timer ran out), 0
-/// "cancel".
+/// 1 is "ready" (or the timer ran out), 0 is "cancel".
 pub(crate) fn handle_ready_answer(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, i, answer)) = read_arena_request(world, client_id, body) else {
         return;
@@ -276,8 +226,7 @@ pub(crate) fn handle_ready_answer(world: &mut World, client_id: u32, body: &[u8]
     }
 }
 
-/// A lobby packet: the player, the arena (sent as a -1-based number) and the
-/// value that follows it.
+/// The arena is sent as a -1-based number.
 fn read_arena_request(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, usize, i32)> {
     let (player, [arena_no, value]) = helpers::player_and_ints(world, client_id, body)?;
     Some((player, arena_index(arena_no.checked_add(1)?)?, value))
@@ -287,7 +236,6 @@ fn arena_index(n: i32) -> Option<usize> {
     (0..4).contains(&n).then_some(n.to_usize())
 }
 
-/// `changePlayerToTeam`.
 fn change_team(world: &mut World, player: i32, i: usize) {
     let a = arena(world, i);
     let from_red = a.red.contains(&player);
@@ -313,8 +261,7 @@ fn change_team(world: &mut World, player: i32, i: usize) {
     );
 }
 
-/// `removePlayer`: off the roster, a 10 s registration penalty, and a running
-/// match ends if that emptied a side (F49: only a running one).
+/// A side emptying ends only a running match, never a lobby.
 fn remove_player(world: &mut World, player: i32, i: usize, team: usize) {
     let a = arena_mut(world, i);
     if team == 0 {
@@ -345,7 +292,7 @@ fn remove_player(world: &mut World, player: i32, i: usize, team: usize) {
         .insert(player, until);
 }
 
-/// `increaseArenaVotes` (F50: rostered players, once each).
+/// Only rostered players vote, once each.
 fn vote(world: &mut World, player: i32, i: usize) {
     let a = arena_mut(world, i);
     if team_of(a, player).is_none() {
@@ -365,7 +312,6 @@ fn vote(world: &mut World, player: i32, i: usize) {
     start_match(world, i);
 }
 
-/// `checkAndShuffle` (F51: half the difference moves, from the front).
 fn shuffle(world: &mut World, i: usize) {
     let a = arena(world, i);
     let (big, small) = if a.red.len() > a.blue.len() {
@@ -390,10 +336,6 @@ fn shuffle(world: &mut World, i: usize) {
     }
 }
 
-/// `StartEvent.run`. Java runs the first `SpawnRound` and `setUpPlayers` on
-/// separate threads and stamps the end time last; here the end time comes
-/// first, then the blocks, then the players, which is what Java's threads
-/// mostly do.
 fn start_match(world: &mut World, i: usize) {
     let ends_at = world.tick + ms_to_ticks(MATCH_MS);
     let a = arena_mut(world, i);
@@ -407,7 +349,6 @@ fn start_match(world: &mut World, i: usize) {
     set_up_players(world, i);
 }
 
-/// `setUpPlayers`.
 fn set_up_players(world: &mut World, i: usize) {
     let a = arena_mut(world, i);
     a.red_points = (a.blocks.len() / 2).to_i32();
@@ -468,7 +409,6 @@ fn set_up_players(world: &mut World, i: usize) {
             world
                 .objects
                 .add_components(&player, BlockCheckerPlayer { arena: i });
-            // `setInsideZone(ZoneId.PVP, true)`.
             crate::game_loop::space::zones::revalidate_zone(world, player, true);
             helpers::send_to_player(world, player, initial.clone());
             helpers::send_to_player(world, player, server_packets::ex_cube_game_close_ui());
@@ -478,14 +418,12 @@ fn set_up_players(world: &mut World, i: usize) {
     }
 }
 
-/// `skill.applyEffects(player, player)`.
 fn cast_on_self(world: &mut World, player: i32, skill_id: i32) {
     if let Some(skill) = crate::game_loop::skills::skill_by_id(world, skill_id, 1) {
         crate::game_loop::skills::effects::apply_skill_effects(world, player, player, &skill);
     }
 }
 
-/// `broadcastRelationChanged(plr)`: how `plr` stands to each arena player.
 fn broadcast_relation(world: &World, i: usize, plr: i32) {
     for viewer in everyone(arena(world, i)) {
         helpers::send_to_player(
@@ -496,8 +434,6 @@ fn broadcast_relation(world: &World, i: usize, plr: i32) {
     }
 }
 
-/// `SpawnRound`: the round's blocks, the Block-Carrying Girl in rounds 1 and
-/// 2, the next round (or the end) scheduled, and the new score.
 pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
     let state = arena(world, i);
     if state.game != game || !state.started {
@@ -541,7 +477,6 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
         else {
             continue;
         };
-        // Red first, then alternating.
         world.objects.add_components(
             &oid,
             data::model::components::combat::BlockColor(if n % 2 == 0 { RED_BLOCK } else { 0 }),
@@ -568,14 +503,10 @@ pub(crate) fn spawn_round(world: &mut World, i: usize, game: u32, round: u8) {
     );
 }
 
-/// `CarryingGirlUnspawn`'s delay: the girl's 9 s.
 const GIRL_STAY_MS: u64 = 9000;
 
-/// The girl's `Spawn.setRespawnDelay(1)`.
 const GIRL_RESPAWN_MS: u64 = 1000;
 
-/// A Block-Carrying Girl: her `Spawn`'s spot and when `CarryingGirlUnspawn`
-/// stops it.
 #[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
 pub struct CarryingGirl {
     x: i32,
@@ -583,8 +514,6 @@ pub struct CarryingGirl {
     leaves_tick: u64,
 }
 
-/// The girl's `Spawn.init()` (and each respawn): she stands at her spot until
-/// `leaves_tick`.
 pub(crate) fn spawn_girl(world: &mut World, x: i32, y: i32, leaves_tick: u64) {
     if world.tick >= leaves_tick {
         return;
@@ -604,8 +533,6 @@ pub(crate) fn spawn_girl(world: &mut World, x: i32, y: i32, leaves_tick: u64) {
     );
 }
 
-/// `Spawn.decreaseCount` for a killed girl: she comes back 1 s later at the
-/// same spot, unless `CarryingGirlUnspawn` (`stopRespawn`) runs first.
 pub(crate) fn on_girl_death(world: &mut World, npc_oid: i32) {
     let Some(girl) = world
         .objects
@@ -627,15 +554,12 @@ pub(crate) fn on_girl_death(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `CarryingGirlUnspawn`: `getLastSpawn().deleteMe()` — the living girl goes;
-/// a killed one's corpse is left to its decay.
 pub(crate) fn girl_leaves(world: &mut World, npc_oid: i32) {
     if !helpers::is_dead(world, npc_oid) {
         crate::game_loop::npc::death::despawn_npc_by_oid(world, npc_oid);
     }
 }
 
-/// `FlipBlock.instant`: a player flips an enemy-coloured block.
 pub(crate) fn flip(world: &mut World, player: i32, block: i32) {
     let Some(color) = world
         .objects
@@ -655,7 +579,6 @@ pub(crate) fn flip(world: &mut World, player: i32, block: i32) {
     }
 }
 
-/// `Block.changeColor`.
 fn change_color(world: &mut World, player: i32, block: i32, i: usize, team: usize) {
     if let Some(c) = world
         .objects
@@ -670,7 +593,6 @@ fn change_color(world: &mut World, player: i32, block: i32, i: usize, team: usiz
         crate::game_loop::net::broadcast::broadcast_near_region(world, region, &info);
     }
     score(world, player, i, team);
-    // 30% to drop an item.
     let roll = world.roll(100);
     let item = match roll {
         70..=84 => Some(BOND),
@@ -696,7 +618,6 @@ fn change_color(world: &mut World, player: i32, block: i32, i: usize, team: usiz
     }
 }
 
-/// `increasePlayerPoints` and `increaseTeamPointsAndSend`.
 fn score(world: &mut World, player: i32, i: usize, team: usize) {
     let a = arena_mut(world, i);
     let mine = if team == 0 {
@@ -731,7 +652,6 @@ fn score(world: &mut World, player: i32, i: usize, team: usize) {
     );
 }
 
-/// The scheduled `EndEvent` of match `game`.
 pub(crate) fn end_match(world: &mut World, i: usize, game: u32) {
     if arena(world, i).game != game || !arena(world, i).started {
         return;
@@ -739,7 +659,6 @@ pub(crate) fn end_match(world: &mut World, i: usize, game: u32) {
     end(world, i, false);
 }
 
-/// `endEventAbnormally`: no rewards.
 fn end_abnormally(world: &mut World, i: usize) {
     let a = arena_mut(world, i);
     a.started = false;
@@ -748,7 +667,6 @@ fn end_abnormally(world: &mut World, i: usize) {
     end(world, i, true);
 }
 
-/// `EndEvent.run`.
 fn end(world: &mut World, i: usize, abnormal: bool) {
     if !abnormal {
         reward(world, i);
@@ -758,7 +676,6 @@ fn end(world: &mut World, i: usize, abnormal: bool) {
     arena_mut(world, i).started = false;
 }
 
-/// `rewardPlayers`.
 fn reward(world: &mut World, i: usize) {
     let a = arena(world, i);
     if a.red_points == a.blue_points {
@@ -777,8 +694,6 @@ fn reward(world: &mut World, i: usize) {
     } else {
         (sorted(&a.blue_scores), sorted(&a.red_scores))
     };
-    // `rewardAsWinner`: 2 for ten flips, then 8 and 5 to the best two of
-    // those.
     let qualified: Vec<(i32, i32)> = winners.into_iter().filter(|&(_, p)| p >= 10).collect();
     for &(player, _) in &qualified {
         give_coins(world, player, 2);
@@ -798,7 +713,6 @@ fn reward(world: &mut World, i: usize) {
     if let Some(p) = second.1 {
         give_coins(world, p, 5);
     }
-    // `rewardAsLooser`.
     for (player, points) in losers {
         if points >= 10 {
             give_coins(world, player, 2);
@@ -815,8 +729,6 @@ fn reward(world: &mut World, i: usize) {
     );
 }
 
-/// `addItem(QUEST, 13067, n, player, true)`; a player who has logged out gets
-/// nothing.
 fn give_coins(world: &mut World, player: i32, count: i64) {
     if let Some(client_id) = helpers::client_for_player(world, player) {
         crate::game_loop::character::inventory::give_item_with_earned_message(
@@ -825,7 +737,6 @@ fn give_coins(world: &mut World, player: i32, count: i64) {
     }
 }
 
-/// The match's buffs and the team aura go, the summons' aura with them.
 fn leave_team(world: &mut World, player: i32) {
     crate::game_loop::skills::effects::expire_active_buffs(world, player);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
@@ -834,7 +745,6 @@ fn leave_team(world: &mut World, player: i32) {
     crate::game_loop::servitor::broadcast_team_to_summons(world, player);
 }
 
-/// `setPlayersBack`.
 fn set_players_back(world: &mut World, i: usize) {
     let end = server_packets::ex_cube_game_end(arena(world, i).red_won);
     for player in everyone(arena(world, i)) {
@@ -858,7 +768,6 @@ fn set_players_back(world: &mut World, i: usize) {
     }
 }
 
-/// Bonds and Land Mines do not leave the arena.
 fn take_event_items(world: &mut World, player: i32) {
     let Some(client_id) = helpers::client_for_player(world, player) else {
         return;
@@ -873,7 +782,6 @@ fn take_event_items(world: &mut World, player: i32) {
     }
 }
 
-/// `EndEvent.clearMe`.
 fn clear(world: &mut World, i: usize) {
     let a = arena_mut(world, i);
     a.red.clear();
@@ -885,14 +793,11 @@ fn clear(world: &mut World, i: usize) {
     let blocks = std::mem::take(&mut a.blocks);
     let drops = std::mem::take(&mut a.drops);
     crate::game_loop::npc::death::despawn_npcs(world, blocks);
-    // A drop someone picked up is theirs to keep until they leave.
     for drop in drops {
         crate::game_loop::items::ground_items::handle_ground_item_decay(world, drop);
     }
 }
 
-/// `Player.deleteMe` → `HandysBlockCheckerManager.onDisconnect`, and F53:
-/// a lobby player leaves the roster too.
 pub(crate) fn on_logout(world: &mut World, player: i32) {
     if !world.cfg.general.enable_block_checker_event {
         return;
@@ -916,8 +821,6 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
     }
 }
 
-/// `Player.getRelation`'s Block Checker part: in a match, red reads as an
-/// enemy and blue as an ally, whoever looks.
 pub(crate) fn relation_bits(world: &World, player: i32) -> i32 {
     use crate::game_loop::combat::pvp::{
         RELATION_ALLY, RELATION_ATTACKER, RELATION_ENEMY, RELATION_INSIEGE,
@@ -933,12 +836,10 @@ pub(crate) fn relation_bits(world: &World, player: i32) -> i32 {
     RELATION_INSIEGE | side | RELATION_ATTACKER
 }
 
-/// `Block.isAutoAttackable`: a player only from inside a match.
 pub(crate) fn block_attackable_by(world: &World, attacker: i32) -> bool {
     !world.objects.has_component::<Player>(&attacker) || arena_of(world, attacker).is_some()
 }
 
-/// Is this NPC one of the blocks?
 pub(crate) fn is_block(world: &World, oid: i32) -> bool {
     crate::game_loop::npc::npc_template(world, oid).is_some_and(|t| t.type_name == "Block")
 }

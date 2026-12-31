@@ -1,10 +1,3 @@
-//! The instant-effect families behind [`super::apply_instant_effects`]: its
-//! effect `match` routes each [`SkillEffect`] to one of these by kind, and
-//! each runs that effect's arm. The arms are the original ones verbatim, with
-//! the loop's `continue` (skip to the next effect) rewritten as `return`,
-//! which is equivalent because the match was the last statement in the
-//! effect loop.
-
 use super::aggro::{self, HateOf, add_hate, delete_hate, randomize_hate, target_me};
 use super::control::{
     self, blink, bluff, confuse_chance_passes, knock_back, pull_back, random_bystander,
@@ -35,8 +28,6 @@ use data::model::components::stats::StatModifiers;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 
-/// The damage effects: the magic and physical attacks, blows, drains,
-/// `Lethal` and `RealDamage`.
 pub(super) fn instant_damage(
     world: &mut World,
     ctx: &CastCtx,
@@ -82,11 +73,6 @@ pub(super) fn instant_damage(
             power,
             shield_def_percent,
         } => instant::magic::magical_attack_range(world, ctx, skill, *power, *shield_def_percent),
-        // `MagicalAttackMp.instant()` — drain the target's **MP**, not HP.
-        // Distinct from `MagicalAttack` in three ways: its own
-        // `calcManaDam` formula (target max MP is a multiplier), a
-        // per-skill `criticalLimit` cap on a crit, and its own
-        // `calcSuccess` gate (`calcMagicAffected`).
         SkillEffect::MagicalDamageMp {
             power,
             critical,
@@ -150,9 +136,6 @@ pub(super) fn instant_damage(
             *ignore_shield_defence,
             PhysicalSkill::HpLink,
         ),
-        // `_weaponBonus.get(effector.getAttackType())`: a bare-handed
-        // player's attack type is its fist template's NONE, an unarmed
-        // NPC's its `<attack type>`.
         SkillEffect::PhysicalDamageWeaponBonus {
             power,
             p_def_mod,
@@ -197,10 +180,8 @@ pub(super) fn instant_damage(
             *ignore_shield_defence,
             PhysicalSkill::SaveHp { save_hp: *save_hp },
         ),
-        // `PhysicalSoulDamage.instant` — player casters only; the souls
-        // come out of the **charges** pool (`min(soulMaxConsumeCount,
-        // getCharges())`), and a refused `decreaseCharges` reports the
-        // skill unusable and lands nothing.
+        // The souls come out of the charges pool, and a refused
+        // `decrease_charges` lands nothing.
         SkillEffect::PhysicalSoulDamage {
             power,
             critical_chance,
@@ -230,8 +211,6 @@ pub(super) fn instant_damage(
             abnormals,
             abnormal_power,
         } => {
-            // `FatalBlow`: `power += abnormalPower` against a target
-            // carrying any of its abnormal types.
             let power = if has_any_abnormal(world, target_oid, abnormals) {
                 *power + *abnormal_power
             } else {
@@ -254,10 +233,6 @@ pub(super) fn instant_damage(
         SkillEffect::HpDrain { power, percentage } => {
             instant::heal::hp_drain(world, ctx, skill, *power, *percentage);
         }
-        // `DeathLink.instant` — Curse Death Link (1159). The power scales
-        // with how close the **caster** is to death:
-        // `power × (2 − 2·curHp/maxHp)` — ×2 at 0 HP, ×0 at full, so
-        // casting it healthy does literally nothing.
         SkillEffect::DeathLink { power } => instant::magic::death_link(world, ctx, skill, *power),
         SkillEffect::EnergyDamage {
             power,
@@ -291,8 +266,6 @@ pub(super) fn instant_damage(
     }
 }
 
-/// The restoring effects: the HP/MP/CP heals, the MP-restore family, the
-/// revive proposal and the HP rebalances.
 pub(super) fn instant_vitals(
     world: &mut World,
     ctx: &CastCtx,
@@ -312,14 +285,11 @@ pub(super) fn instant_vitals(
                 vitals::modify_vital(world, target_oid, *mode, *hp, *mp, *cp);
             }
         }
-        // The heals another player's Faceoff refuses.
         SkillEffect::ManaHeal { .. }
         | SkillEffect::ManaHealByLevel { .. }
         | SkillEffect::HpCpHeal { .. }
         | SkillEffect::Heal { .. }
             if faced_off(world, caster_oid, target_oid) => {}
-        // The MP-restore family (`ManaHeal`, `ManaHealByLevel`,
-        // `ManaHealPercent`, `Mp`) — see `control::mana_heal`/`restore_mp`.
         SkillEffect::ManaHeal { power } => {
             mana_heal(
                 world,
@@ -353,10 +323,8 @@ pub(super) fn instant_vitals(
         SkillEffect::MpRestore { amount, percent } => {
             mp_restore(world, caster_oid, target_oid, *amount, *percent);
         }
-        // `Resurrection.instant` → `Player.reviveRequest`: this does not
-        // revive anyone. It *proposes* a revive and puts a `ConfirmDlg` on
-        // the corpse's screen; the actual revive happens in the answer
-        // handler (`death::handle_revive_answer`).
+        // This only proposes a revive; the revive happens in
+        // `death::handle_revive_answer`.
         SkillEffect::Resurrection {
             power,
             hp_percent,
@@ -375,10 +343,7 @@ pub(super) fn instant_vitals(
                 skill.affect_range,
             );
         }
-        // `CpHealPercent.instant` — a share of the target's **max CP**,
-        // clamped by `getMaxRecoverableCp()`. Java bails on a dead target,
-        // a door and an HP-blocked one (the last is not a typo: the CP heal
-        // reads `isHpBlocked`).
+        // The CP heal is refused by the HP block flag too.
         SkillEffect::CpHealPercent { power } => instant::heal::cp_heal_percent(world, ctx, *power),
         SkillEffect::CpHeal { power } => instant::heal::cp_heal(world, ctx, *power),
         SkillEffect::HpByLevel { power } => hp_by_level(world, caster_oid, *power),
@@ -395,23 +360,9 @@ pub(super) fn instant_vitals(
                 crate::game_loop::combat::death::shilens_breath::decrease(world, target_oid);
             }
         }
-        // `Hp.instant` — a raw HP change. Java's guards are dead / door /
-        // `isHpBlocked` / **isRaid**, the last of which the `Heal` family
-        // does not have; the gain is clamped to the recoverable headroom
-        // (`MAX_RECOVERABLE_HP`, so a Noblesse Harmony aura caps it), and a
-        // `PER` amount is a share of **max** HP.
-        //
-        // Java also folds in `ADDITIONAL_POTION_HP` when the effect came
-        // from a potion or elixir item; no skill on this dist grants that
-        // stat, so the term is 1:1 with 0 and is not modelled.
         SkillEffect::Hp { amount, percent } => {
             instant::heal::hp(world, ctx, skill, *amount, *percent);
         }
-        // `RebalanceHP.instant` — Balance Life (1043). Pool the HP of every
-        // living party member (and their pets/servitors) inside the skill's
-        // affect range, take the party's average HP *percentage*, and set
-        // everyone to it. A redistribution, not a heal: the total is
-        // unchanged, so it robs the healthy to save the dying.
         SkillEffect::RebalanceHp => {
             rebalance_party_hp(world, caster_oid, skill);
         }
@@ -423,8 +374,6 @@ pub(super) fn instant_vitals(
     }
 }
 
-/// Summons of every kind (servitors, pets, cubics, agathions, traps, NPCs,
-/// mounts), pet food, and sending servitors away.
 pub(super) fn instant_summon(
     world: &mut World,
     ctx: &CastCtx,
@@ -437,19 +386,15 @@ pub(super) fn instant_summon(
         ..
     } = *ctx;
     match effect {
-        // Pet food. Java branches on the *effected*: a pet's own bar is
-        // filled through `servitor::apply_food_skill` (which targets the
-        // pet, so it never arrives here), while a **player** — necessarily
-        // a mounted one, since that is the only player-side food bar —
-        // tops up the mount's gauge, by the `wyvern` param on a wyvern and
-        // `ride` on anything else.
+        // Only a mounted player gets here: a pet's own food goes through
+        // `servitor::apply_food_skill`.
         SkillEffect::Feed { ride, wyvern, .. } => {
             let mount_type = world
                 .objects
                 .get_component::<data::model::Player>(&target_oid)
                 .map_or(0, |p| p.mount_type);
             if mount_type != 0 {
-                // `MountType.WYVERN` is ordinal 2 (see `mounts::Mount`).
+                // Mount type 2 is the wyvern.
                 let amount = if mount_type == 2 { *wyvern } else { *ride };
                 let current = world
                     .objects
@@ -521,18 +466,12 @@ pub(super) fn instant_summon(
                 *summon_spawn,
             );
         }
-        // `UnsummonServitors.instant`: each of the effector's servitors
-        // aborts its swing and cast, drops its effects and is unsummoned.
-        // Despawning the entity ends all four at once.
         SkillEffect::UnsummonServitors => {
             for servitor in crate::game_loop::servitor::servitors_of(world, caster_oid) {
                 crate::game_loop::servitor::unsummon(world, servitor);
             }
         }
         SkillEffect::Ride { npc_id } => {
-            // `if (!effected.isPlayer()) return; mount(_npcId, 0, false)`;
-            // the mount type is `MountType.findByNpcId`, NONE for an id
-            // in no mount category.
             if world
                 .objects
                 .has_component::<data::model::Player>(&target_oid)
@@ -544,7 +483,6 @@ pub(super) fn instant_summon(
                 );
             }
         }
-        // `SummonPet.instant` — the collar is already parked on the player.
         SkillEffect::SummonPet => {
             crate::game_loop::servitor::summon_pet(world, target_oid);
         }
@@ -565,9 +503,6 @@ pub(super) fn instant_summon(
                 *summon_points,
             );
         }
-        // `Summon.instant` — bring out a servitor. Java re-summons over any
-        // existing one rather than stacking, which `summon_servitor`
-        // handles.
         SkillEffect::Summon {
             npc_id,
             life_time,
@@ -584,14 +519,8 @@ pub(super) fn instant_summon(
                 *consume_item_count,
             );
         }
-        // `Unsummon.instant` — Erase (1395). `canStart` requires the
-        // *effected* to be a summon, so the skill is aimed at the pet
-        // rather than its owner, and the chance defaults to **-1**
-        // ("always") rather than 100.
+        // A chance of -1 means always.
         SkillEffect::Unsummon { chance } => instant::unsummon(world, ctx, skill, *chance),
-        // `SacrificeSummon`: `canStart` wants a summon as the effected;
-        // then each of the effector's servitors drops its swing, cast and
-        // effects and dies by its own hand, and the effector is told.
         SkillEffect::SacrificeSummon => {
             if crate::game_loop::servitor::owner_of(world, target_oid).is_none() {
                 return;
@@ -609,8 +538,6 @@ pub(super) fn instant_summon(
     }
 }
 
-/// Confusion, bluff, target cancel, skill turning, detection and the hate
-/// effects.
 pub(super) fn instant_control(
     world: &mut World,
     ctx: &CastCtx,
@@ -623,16 +550,8 @@ pub(super) fn instant_control(
         ..
     } = *ctx;
     match effect {
-        // `Confuse.instant` — the victim turns on a random bystander.
-        //
-        // Java sets the victim's target and `AI_INTENTION_ATTACK` directly.
-        // The ported NPC AI derives its attack target fresh from
-        // `AggroList::most_hated` each think tick (no cached "current
-        // target" to override), so — exactly as `GetAgro` already does —
-        // the faithful equivalent is making the chosen bystander's hate
-        // dominant. A confused *player* just gets their target swapped;
-        // Java's player-side gate lives behind the `CONFUSED` flag, which
-        // is unreachable on this dist (see `effect_flag::CONFUSED`).
+        // The NPC AI picks its target from the most hated on each think, so
+        // confusing it means making the bystander's hate dominant.
         SkillEffect::Confuse { chance } => {
             if !confuse_chance_passes(world, caster_oid, target_oid, skill, *chance) {
                 return;
@@ -652,10 +571,6 @@ pub(super) fn instant_control(
             aggro::transfer_hate(world, caster_oid, target_oid, skill, *chance);
         }
         SkillEffect::Detection => control::detection(world, caster_oid, target_oid),
-        // `TargetCancel.instant` — roll `chance`, then drop the victim's
-        // target and abort whatever they were doing (Java also sets the AI
-        // to IDLE; the ported AI reaches the same state once the intent is
-        // cleared).
         SkillEffect::TargetCancel { chance } => {
             instant::dispel::target_cancel(world, ctx, skill, *chance);
         }
@@ -702,8 +617,6 @@ pub(super) fn instant_control(
     }
 }
 
-/// The effects that move someone: knock-back, pull, blink, fly-away,
-/// escape, the teleports and the party/player calls.
 pub(super) fn instant_movement(
     world: &mut World,
     ctx: &CastCtx,
@@ -716,10 +629,7 @@ pub(super) fn instant_movement(
         ..
     } = *ctx;
     match effect {
-        // `KnockBack.instant` — the plain push, behind `calcSuccess`'s
-        // `Formulas.calcProbability(100, …)`. The knock-down form is not
-        // instant: it fires from `apply_continuous_effects` when the
-        // skill lands.
+        // The knock-down form is not instant: it fires when the skill lands.
         SkillEffect::KnockBack {
             distance,
             knock_down,
@@ -732,7 +642,6 @@ pub(super) fn instant_movement(
                 );
             }
         }
-        // `PullBack.instant`, behind `calcProbability(100, …)`.
         SkillEffect::PullBack { fly_type, timing } => {
             if confuse_chance_passes(world, caster_oid, target_oid, skill, 100) {
                 pull_back(world, caster_oid, target_oid, *fly_type, *timing);
@@ -747,10 +656,6 @@ pub(super) fn instant_movement(
             blink(world, target_oid, *angle, *range, *fly_type, *timing);
         }
         SkillEffect::BlinkSwap => summoning::blink_swap(world, caster_oid, target_oid),
-        // `CallParty.instant` — Chant of Gate (1429). Every *other* party
-        // member is pulled to the caster, each gated by CallPc's shared
-        // `checkSummonTargetStatus`. Note there is no `ConfirmDlg` here:
-        // unlike Summon Friend, Java teleports them outright.
         SkillEffect::CallParty => {
             call_party(world, caster_oid);
         }
@@ -761,7 +666,6 @@ pub(super) fn instant_movement(
         SkillEffect::TeleportToNpc { npc_id, party } => {
             summoning::teleport_to_npc(world, caster_oid, target_oid, *npc_id, *party);
         }
-        // `TeleportToTarget.instant` — the caster dashes behind the target.
         SkillEffect::TeleportToTarget => {
             teleport_to_target(world, caster_oid, target_oid);
         }
@@ -771,8 +675,6 @@ pub(super) fn instant_movement(
         SkillEffect::TeleportToSummon { max_distance } => {
             summoning::teleport_to_summon(world, caster_oid, target_oid, *max_distance);
         }
-        // `Escape.instant()` → `teleToLocation(TeleportWhereType)`. Players
-        // only — nothing else carries the effect.
         SkillEffect::Escape { dest } => {
             if world
                 .objects
@@ -782,10 +684,6 @@ pub(super) fn instant_movement(
                 escape_to(world, target_oid, *dest);
             }
         }
-        // `Teleport.instant` — `teleToLocation(loc, true, null)`: out of the
-        // instance, the landing scattered by `MaxOffsetOnTeleport`. The
-        // destination Scrolls of Escape; players only, since nothing else
-        // carries the effect.
         SkillEffect::Teleport { x, y, z } => {
             if world
                 .objects
@@ -808,8 +706,6 @@ pub(super) fn instant_movement(
     }
 }
 
-/// The effects that cast another skill, touch a reuse or an abnormal's time,
-/// and the dispels.
 pub(super) fn instant_skill_call(
     world: &mut World,
     ctx: &CastCtx,
@@ -838,8 +734,6 @@ pub(super) fn instant_skill_call(
         } => {
             dispel::abnormal_time_change(world, target_oid, slots, *time, *debuff);
         }
-        // `effector.getKnownSkill(_skillId)` → `triggerCast`. The known
-        // skill is the enchanted instance when it is enchanted.
         SkillEffect::CallLearnedSkill { skill_id } => {
             let known =
                 crate::game_loop::skills::cast::known_skill_level(world, caster_oid, *skill_id)
@@ -897,8 +791,6 @@ pub(super) fn instant_skill_call(
     }
 }
 
-/// Grants to a character: items, exp/sp, fame, vitality, karma and PK counts,
-/// momentum and souls, appearance, skills, slots and points.
 pub(super) fn instant_grant(world: &mut World, ctx: &CastCtx, skill: &Skill, effect: &SkillEffect) {
     let CastCtx {
         caster_oid,
@@ -906,8 +798,6 @@ pub(super) fn instant_grant(world: &mut World, ctx: &CastCtx, skill: &Skill, eff
         ..
     } = *ctx;
     match effect {
-        // `ClassChange.instant`: on a player, the switch runs 500 ms later
-        // (`ThreadPool.schedule(…, 500)`).
         SkillEffect::ClassChange { index } => {
             if world
                 .objects
@@ -922,11 +812,7 @@ pub(super) fn instant_grant(world: &mut World, ctx: &CastCtx, skill: &Skill, eff
                 );
             }
         }
-        // `GiveFame.instant`: both sides players, the effected not alike
-        // dead, and the fame goes to the **effector**. `setFame` clamps
-        // to `0..=MaxPersonalFamePoints`. Java sends nothing, so the fame
-        // scroll's gain stays off the character window until some other
-        // `UserInfo`; fixed: the effector gets one.
+        // The fame goes to the caster, not the target.
         SkillEffect::GiveFame { fame } => {
             let is_player = |oid: i32| world.objects.has_component::<data::model::Player>(&oid);
             if is_player(caster_oid)
@@ -984,11 +870,9 @@ pub(super) fn instant_grant(world: &mut World, ctx: &CastCtx, skill: &Skill, eff
         SkillEffect::ResetInstanceEntry { instance_ids } => {
             reset_instance_entry(world, caster_oid, instance_ids);
         }
-        // The appearance potions: one field, then `broadcastUserInfo`.
         SkillEffect::ChangeAppearance { part, value } => {
             change_appearance(world, target_oid, *part, *value);
         }
-        // `SendSystemMessageToClan.instant` — the whole clan hears it.
         SkillEffect::SendSystemMessageToClan { message_id } => {
             send_system_message_to_clan(world, target_oid, *message_id);
         }
@@ -998,8 +882,6 @@ pub(super) fn instant_grant(world: &mut World, ctx: &CastCtx, skill: &Skill, eff
         SkillEffect::AddPcCafePoints { amount } => {
             crate::game_loop::character::pc_cafe::add_points(world, target_oid, *amount);
         }
-        // `SetSkill.instant` — `addSkill(skill, true)`: granted and stored,
-        // exactly as if it had been learned from a trainer.
         SkillEffect::SetSkill {
             skill_id,
             skill_level,
@@ -1018,8 +900,6 @@ pub(super) fn instant_grant(world: &mut World, ctx: &CastCtx, skill: &Skill, eff
     }
 }
 
-/// Unlock (doors and chests) and the gathering effects: spoil, sweep,
-/// plunder, sow, harvest and consume body.
 pub(super) fn instant_gathering(
     world: &mut World,
     ctx: &CastCtx,
@@ -1032,15 +912,9 @@ pub(super) fn instant_gathering(
         ..
     } = *ctx;
     match effect {
-        // `OpenDoor.instant` — the lock-picking half of Unlock (27).
         SkillEffect::OpenDoor { chance, is_item } => {
             instant::open_door(world, ctx, skill, *chance, *is_item);
         }
-        // `OpenChest.instant` — the treasure-box half of Unlock (27), and a
-        // *level* check rather than a chance roll: within 6 levels (5 above
-        // 77) the box opens, otherwise it turns on you. Opening it kills the
-        // chest with `setSpecialDrop()` + `setMustRewardExpSp(false)`, so it
-        // rolls its own drop list and pays no exp.
         SkillEffect::OpenChest => instant::open_chest(world, ctx),
         SkillEffect::Spoil => {
             apply_spoil(world, caster_oid, target_oid, skill);
@@ -1064,7 +938,6 @@ pub(super) fn instant_gathering(
     }
 }
 
-/// The siege, fortress and Block Checker effects.
 pub(super) fn instant_siege(world: &mut World, ctx: &CastCtx, skill: &Skill, effect: &SkillEffect) {
     let CastCtx {
         caster_oid,
@@ -1076,10 +949,6 @@ pub(super) fn instant_siege(world: &mut World, ctx: &CastCtx, skill: &Skill, eff
             crate::game_loop::events::block_checker::flip(world, caster_oid, target_oid);
         }
         SkillEffect::CreateHeadquarter { advanced } => {
-            // `HeadquarterCreate.instant`: the effector (an attacker clan
-            // leader) plants the HQ flag. All the siege/leader/attacker/
-            // flag-cap checks live in the engine (mirrors the effect body +
-            // `BuildCampSkillCondition`).
             crate::game_loop::siege::place_siege_flag(world, caster_oid, *advanced);
         }
         SkillEffect::TakeCastleStart => crate::game_loop::siege::doors::announce_engraving_start(
@@ -1098,8 +967,6 @@ pub(super) fn instant_siege(world: &mut World, ctx: &CastCtx, skill: &Skill, eff
     }
 }
 
-/// The effects whose start this port runs at instant time: night stats,
-/// skill evasion, damage transfer and sitting down.
 pub(super) fn instant_on_start(
     world: &mut World,
     ctx: &CastCtx,
@@ -1112,22 +979,15 @@ pub(super) fn instant_on_start(
         ..
     } = *ctx;
     match effect {
-        // `NightStatModify` grants nothing at instant time; the buff's
-        // stored modifiers are (re)written by `night_stats::refresh_one`,
-        // which runs here so a cast made *at* night takes effect at once
-        // rather than at the next dawn.
+        // The night modifiers are written by `night_stats::refresh_one`, run
+        // here so that a cast at night takes effect at once.
         SkillEffect::NightStatModify { .. } => {
             let night = data::model::game_time::is_night_at(commons::util::now_millis());
             crate::game_loop::stats::night_stats::refresh_one(world, target_oid, night);
         }
-        // `SkillEvasion.onStart` — `addSkillEvasionTypeValue(magicType,
-        // amount)`. A per-bucket dodge chance, merged onto the *effected*
-        // and unmerged by `handle_buff_expire`.
         SkillEffect::SkillEvasion { magic_type, amount } => {
-            // A plain `if let … get_component_mut` would **silently
-            // no-op** on a target that has no `StatModifiers` yet — NPCs
-            // do not all carry one ([[l2r-conditional-writes-fail-open]]).
-            // Insert-then-merge instead.
+            // An NPC may have no `StatModifiers`: insert one first, or the
+            // write is silently lost.
             let mut mods = world
                 .objects
                 .get_component::<StatModifiers>(&target_oid)
@@ -1139,8 +999,6 @@ pub(super) fn instant_on_start(
                 .push(*amount);
             world.objects.add_components(&target_oid, mods);
         }
-        // `TransferDamageToPlayer.onStart`: a playable under a player's
-        // buff starts sending its share to that player.
         SkillEffect::TransferDamageToPlayer => {
             if crate::game_loop::helpers::is_playable(world, target_oid)
                 && world
@@ -1153,12 +1011,7 @@ pub(super) fn instant_on_start(
                 );
             }
         }
-        // `Relax.onStart` — the toggle seats its holder. Java calls
-        // `sitDown(false)`: the un-toggleable form, so the player cannot
-        // stand straight back up while the effect is running.
-        // `Relax.onStart` / `ChameleonRest.onStart` — both sit the holder
-        // down. (Java's NPC branch sets `AI_INTENTION_REST`; no NPC on this
-        // dist carries either skill, so there is nothing to route there.)
+        // The holder cannot stand up while the effect runs.
         SkillEffect::Relax { .. } | SkillEffect::ChameleonRest { .. } => {
             if world
                 .objects
@@ -1172,8 +1025,6 @@ pub(super) fn instant_on_start(
     }
 }
 
-/// `(effected != effector) && effected.isAffected(EffectFlag.FACEOFF)`: the
-/// heals that refuse a gripped player someone else's healing.
 fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
     caster_oid != target_oid
         && world
@@ -1184,16 +1035,8 @@ fn faced_off(world: &World, caster_oid: i32, target_oid: i32) -> bool {
             != 0
 }
 
-/// `SetSkill.instant` — `effected.getActingPlayer().addSkill(skill, true)`.
-///
-/// Java's `addSkill(skill, store = true)` writes the skill to the character and
-/// persists it; the *client* only learns about it on the next `sendSkillList()`,
-/// which Java leaves to whatever ran the effect. This port sends it here
-/// instead of relying on a caller to remember, because the alternative is a
-/// skill that is real server-side but invisible in the window until relog.
+/// The skill list is sent here, or the new skill stays invisible until relog.
 fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32) {
-    // `SkillData.getSkill(id, level) == null` returns: no book entry for a
-    // skill that does not exist (id 0, the parser's default, included).
     if world.data.skill_data.get(skill_id, skill_level).is_none() {
         return;
     }
@@ -1201,13 +1044,8 @@ fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32
         .objects
         .get_component_mut::<data::model::components::skills::SkillBook>(&player_oid)
     else {
-        // Not a player — Java's `if (!effected.isPlayer()) return`.
         return;
     };
-    // Java's `addSkill` replaces by id, so a lower-level grant would *downgrade*
-    // a skill the player already has further. Nothing on this dist can hit that
-    // (the Ancient Books each gate on `OpSkill` for the preceding level), and
-    // the guard is cheap insurance against a re-read book undoing progress.
     if book
         .0
         .get(&skill_id)
@@ -1216,7 +1054,6 @@ fn set_skill(world: &mut World, player_oid: i32, skill_id: i32, skill_level: i32
         return;
     }
     book.0.insert(skill_id, skill_level);
-    // A granted passive has to start contributing now, not at the next login.
     crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, player_oid);
     refresh_skill_list(world, player_oid);
 }

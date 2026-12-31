@@ -1,11 +1,3 @@
-//! Levels 74–79: the Antique Brooch's lullaby (119), Fundin's parcel (13),
-//! Lekon's flying lessons (10273, 10274), and the Adventurer's dailies for
-//! Dolphren and Bestian (488, 489); the Olympiad dailies (551, 553); and
-//! the war on Varka and Ketra, Kekropus' (10419–10422, 10424–10427) and
-//! Navari's (10521–10528); Gerkenshtein's succubi (10370–10372) and Sirik's
-//! daily (491); the Judicator transfer (61), the Varka and Ketra dailies
-//! (764, 765) and Rooney's lavasauruses (901).
-
 use super::sakum_tests::kill_each;
 use super::*;
 use crate::game_loop::testutils::story::{
@@ -21,8 +13,6 @@ const Q10274: &str = "Q10274_CollectingInTheAir";
 const ADVENTURER: i32 = 32327;
 const LEKON: i32 = 32557;
 
-/// 13: one package, delivered once. F176: a second press of the start
-/// button gives no second package.
 #[test]
 fn q13_parcel_delivery() {
     let (mut world, _rx) = ti_world(74);
@@ -36,8 +26,6 @@ fn q13_parcel_delivery() {
     assert!(quest_completed(&world, PLAYER, Q13));
 }
 
-/// 119, F197: coming back without the brooch drops the quest, so it can be
-/// taken again once the brooch is back.
 #[test]
 fn q119_last_imperial_prince() {
     let (mut world, _rx) = ti_world(74);
@@ -68,7 +56,6 @@ fn q119_last_imperial_prince() {
     assert!(quest_completed(&world, PLAYER, Q119));
 }
 
-/// 10273 → 10274. F197: the bird forms are offered only while 10273 runs.
 #[test]
 fn q10273_and_q10274_lekons_lessons() {
     let (mut world, _rx) = ti_world(75);
@@ -119,7 +106,6 @@ fn q10273_and_q10274_lekons_lessons() {
     assert!(quest_completed(&world, PLAYER, Q10274));
 }
 
-/// 488 and 489: the Adventurer's dailies.
 fn adventurer_daily(quest: &str, payer: i32, monster: i32, (item, needed): (i32, i64)) {
     let (mut world, _rx) = ti_world(75);
     let adventurer = npc_here(&mut world, ADVENTURER);
@@ -138,7 +124,6 @@ fn adventurer_daily(quest: &str, payer: i32, monster: i32, (item, needed): (i32,
     assert_eq!(item_count(&world, PLAYER, item), 0);
 }
 
-/// 488 and 489: the adventurer sends them out, the other NPC pays.
 #[test]
 fn the_adventurers_dailies() {
     adventurer_daily(Q488, 32880, 20965, (19500, 50));
@@ -157,8 +142,6 @@ fn match_result(world: &mut World, won: bool) {
     crate::game_loop::quests::notify_olympiad_match_result(world, PLAYER, Some(won));
 }
 
-/// 551: ten matches, won or lost, bring the three certificates; the full
-/// reward ends it for the day. F176: only a noble starts it.
 #[test]
 fn q551_olympiad_starter() {
     let (mut world, _rx) = ti_world(76);
@@ -182,7 +165,6 @@ fn q551_olympiad_starter() {
     assert_eq!(item_count(&world, PLAYER, 21874), 5);
 }
 
-/// A noble who has just taken 553 from the Olympiad manager, and that manager.
 fn noble_on_q553() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(76);
     ennoble(&mut world);
@@ -192,7 +174,6 @@ fn noble_on_q553() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, manager)
 }
 
-/// 553: a loss takes the streak back; ten wins in a row pay in full.
 #[test]
 fn q553_olympiad_undefeated() {
     let (mut world, _rx, manager) = noble_on_q553();
@@ -211,8 +192,6 @@ fn q553_olympiad_undefeated() {
     assert_eq!(item_count(&world, PLAYER, 17169), 4);
 }
 
-/// The hook fires from a real match: the opponent falls, the match
-/// resolves, and 553 counts the win.
 #[test]
 fn q553_counts_a_won_olympiad_match() {
     use data::model::olympiad::{DEFAULT_POINTS, MatchState, NobleStats};
@@ -257,8 +236,6 @@ const HANSEN: i32 = 33853;
 const LUGONNES: i32 = 33852;
 const KAMPF: i32 = 27516;
 
-/// The letter for one class and not the other, from Andrei or Gregory on
-/// to the giant's minion at the front.
 fn front_letter(
     world: &mut World,
     (race, class, giver): (i32, i32, i32),
@@ -280,9 +257,6 @@ fn front_letter(
     assert!(quest_completed(world, PLAYER, quest));
 }
 
-/// A hundred each of the two embryos; every other kill calls one up, a
-/// wizard for the casters, until that hundred is in (Kekropus') or for good
-/// (Navari's: `keep_coming`).
 fn embryos(
     world: &mut World,
     quest: &str,
@@ -312,8 +286,6 @@ fn embryos(
     assert_eq!(quest_cond(world, PLAYER, quest), Some(2));
 }
 
-/// 10419 → 10420 → 10421 → 10422 for a fighter, paid in the stone of his
-/// choice.
 #[test]
 fn q10419_to_q10422_the_varka_silenos() {
     let (mut world, _rx) = ti_world(76);
@@ -355,8 +327,6 @@ fn q10419_to_q10422_the_varka_silenos() {
     assert_eq!(item_count(&world, PLAYER, 9547), 15);
 }
 
-/// 10424 → 10425 → 10426 → 10427 for a wizard. F198: 10427 turned away a
-/// player who skipped 10426 with Hansen's page, missing from its folder.
 #[test]
 fn q10424_to_q10427_the_ketra_orcs() {
     let (mut world, mut rx) = ti_world(76);
@@ -414,8 +384,6 @@ const Q10528: &str = "Q10528_TheAssassinationOfTheKetraOrcChief";
 const GREGORY: i32 = 31279;
 const ERTHEIA: i32 = 6;
 
-/// Navari's 10521 → 10522 → 10523 → 10524 for a Ripper; Horus calls Kampf
-/// as he falls.
 #[test]
 fn q10521_to_q10524_the_ertheia_at_varka() {
     let (mut world, _rx) = ti_world(76);
@@ -452,9 +420,6 @@ fn q10521_to_q10524_the_ertheia_at_varka() {
     assert!(quest_completed(&world, PLAYER, Q10524));
 }
 
-/// Navari's 10525 → 10526 → 10527 → 10528 for a Stratomancer; Brakki calls
-/// Belos. F199: 10527 turned away a player who skipped 10526 with a page
-/// missing from its folder.
 #[test]
 fn q10525_to_q10528_the_ertheia_at_ketra() {
     let (mut world, mut rx) = ti_world(76);
@@ -502,8 +467,6 @@ const Q10371: &str = "Q10371_GraspThyPower";
 const Q10372: &str = "Q10372_PurgatoryVolvere";
 const GERKENSHTEIN: i32 = 33648;
 
-/// 10370 → 10371 → 10372 for a human Duelist. F200: no step is skipped,
-/// the 10371 reward is paid once, and Andrei pays only the stones offered.
 #[test]
 fn q10370_to_q10372_gerkenshtein() {
     let (mut world, _rx) = ti_world(76);
@@ -565,7 +528,6 @@ fn q10370_to_q10372_gerkenshtein() {
     assert_eq!(item_count(&world, PLAYER, 9552), 15);
 }
 
-/// 491: fifty fragments a day for the awakened, paid once. F200.
 #[test]
 fn q491_in_nomine_patris() {
     let (mut world, _rx) = ti_world(76);
@@ -589,8 +551,6 @@ const Q764: &str = "Q00764_WeakeningTheVarkaSilenosForces";
 const Q765: &str = "Q00765_WeakeningTheKetraOrcForces";
 const Q901: &str = "Q00901_HowLavasaurusesAreMade";
 
-/// 61: Liane, Pantheon's museum, Kekropus, then Eindburgh makes the
-/// Inspector a Judicator. F201: not while another class is active.
 #[test]
 fn q61_law_enforcement() {
     let (mut world, _rx) = ti_world(76);
@@ -618,8 +578,6 @@ fn q61_law_enforcement() {
     assert_eq!(class.class_id, 136, "a Judicator");
 }
 
-/// 764 for a fighter: 150 General's Badges make tier 2. F201: after the
-/// reset, the first talk offers it again.
 #[test]
 fn q764_weakening_the_varka_silenos_forces() {
     let (mut world, mut rx) = ti_world(76);
@@ -636,7 +594,6 @@ fn q764_weakening_the_varka_silenos_forces() {
     assert_eq!(item_count(&world, PLAYER, 37393), 2, "tier 2");
     new_day(&mut world, Q764);
     drain(&mut rx);
-    // The reward's exp may lift him out of 76-80; the offer checks the band.
     set_level_race_class(&mut world, PLAYER, 76, 0, 88);
     talk(&mut world, hansen, Q764);
     assert!(
@@ -645,7 +602,6 @@ fn q764_weakening_the_varka_silenos_forces() {
     );
 }
 
-/// 765 is the mages' Ketra daily; a fighter is sent away.
 #[test]
 fn q765_weakening_the_ketra_orc_forces() {
     let (mut world, _rx) = ti_world(76);
@@ -663,8 +619,6 @@ fn q765_weakening_the_ketra_orc_forces() {
     assert_eq!(item_count(&world, PLAYER, 37393), 1);
 }
 
-/// 901: ten of each fragment, one totem a day. F201: the totem buttons pay
-/// once.
 #[test]
 fn q901_how_lavasauruses_are_made() {
     let (mut world, _rx) = ti_world(76);
@@ -678,8 +632,6 @@ fn q901_how_lavasauruses_are_made() {
             kill(&mut world, lavasaurus);
         }
     }
-    // Round 7: the fortieth fragment closes the count (Java waited for one
-    // kill more).
     assert_eq!(quest_cond(&world, PLAYER, Q901), Some(2));
     talk(&mut world, rooney, Q901);
     assert_eq!(item_count(&world, PLAYER, 21909), 0, "fragments taken");

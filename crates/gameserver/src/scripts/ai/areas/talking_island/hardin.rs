@@ -1,18 +1,3 @@
-//! Hardin (Agent of Chaos) AI — port of `ai/areas/TalkingIsland/Hardin`.
-//! Re-awakens an awakened base or dual class into another awakened class
-//! for a Chaos Essence, handing out two Chaos Pomanders. The first base-class
-//! re-awakening records the original class (`OriginalClass`), which keeps
-//! naming the base template: the root class the client is told and the
-//! collision box.
-//!
-//! F94: Java's `try_<classId>` takes any class id the client sends: the list
-//! it offers is not checked again, so a hand-made bypass re-awakens into a
-//! class of another group, an unawakened class, or the class already held.
-//! The port takes only a class the list would offer.
-//!
-//! Unlike Java, the list leaves out the classes this server retired, and the
-//! Feoh Earth Lord (174) belongs to the Feoh group.
-
 use crate::game_loop::character::subclass;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::class_names;
@@ -33,7 +18,6 @@ const FEOH_ARCHMAGE: i32 = 166;
 
 pub struct Hardin;
 
-/// The player fields the dialogue reads.
 struct State {
     race: i32,
     class_id: i32,
@@ -56,7 +40,6 @@ fn state(ctx: &QuestCtx) -> Option<State> {
     })
 }
 
-/// `getHtmlMessage`: the refusals, in Java's order.
 fn refusal(ctx: &QuestCtx, s: &State) -> Option<&'static str> {
     let cfg = &ctx.world.cfg.character;
     if s.race == ERTHEIA {
@@ -98,11 +81,10 @@ fn refusal(ctx: &QuestCtx, s: &State) -> Option<&'static str> {
     None
 }
 
-/// The name before the first `_`, less its last letter: Java's
-/// `substring(0, indexOf('_') - 1)`, which drops one letter too many but
-/// does so on both sides of the comparison.
+/// Cuts one letter more than the name before `_`, which is harmless because
+/// both sides of the comparison are cut alike.
 fn awaken_group(class_id: i32) -> String {
-    // Its enum name is still `ISS_DOMINATOR`.
+    // Feoh Earth Lord's enum name is still `ISS_DOMINATOR`.
     let class_id = if class_id == FEOH_EARTH_LORD {
         FEOH_ARCHMAGE
     } else {
@@ -115,7 +97,6 @@ fn awaken_group(class_id: i32) -> String {
     }
 }
 
-/// The `list` event's classes, in `PlayerClass` order.
 fn offered_classes(ctx: &QuestCtx, s: &State) -> Vec<i32> {
     let cfg = &ctx.world.cfg.character;
     let current_race = class_names::class_race(s.class_id).unwrap_or(-1);
@@ -154,7 +135,6 @@ fn offered_classes(ctx: &QuestCtx, s: &State) -> Vec<i32> {
         .collect()
 }
 
-/// The `try_<classId>` re-awakening.
 fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
     ctx.take_items(
         if s.dual_active {
@@ -190,7 +170,6 @@ fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
             );
         }
     }
-    // Ertheias can only be female.
     if class_names::class_race(new_class) == Some(ERTHEIA)
         && class_names::class_race(s.class_id) != Some(ERTHEIA)
         && let Some(p) = ctx
@@ -200,7 +179,6 @@ fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
     {
         p.is_female = true;
     }
-    // `setPlayerClass`, then the dual slot or the base class follows.
     subclass::set_class_id(ctx.world, oid, new_class);
     ctx.clean_skills_upon_awakening();
     ctx.add_race_skills();
@@ -212,7 +190,6 @@ fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
         .get(&new_class)
         .cloned()
         .unwrap_or_default();
-    // `removeSkill(skill)`: the effects stopped and the shortcuts gone too.
     for id in removed {
         ctx.remove_skill(id);
     }
@@ -221,7 +198,6 @@ fn reawaken(ctx: &mut QuestCtx, s: &State, new_class: i32) {
     crate::game_loop::character::player_info::broadcast_user_info(ctx.world, oid);
     ctx.send_skill_list();
     subclass::send_subjob_info(ctx.world, oid, network::enter_world::SUBJOB_CLASS_CHANGED);
-    // `ExUserInfoInvenWeight`.
     let max_load = crate::game_loop::stats::weight::max_load(ctx.world, oid);
     if let Some(inv) = ctx
         .world
@@ -286,7 +262,7 @@ impl QuestScript for Hardin {
             );
         }
         if event.contains("try") {
-            // F94: only a class the list offers.
+            // Take only a class the list offers: the client can send any id.
             let new_class = event.replace("try_", "").parse::<i32>().ok()?;
             if !offered_classes(ctx, &s).contains(&new_class) {
                 return None;

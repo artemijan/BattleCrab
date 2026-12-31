@@ -1,10 +1,3 @@
-/**
- * The landing page's calls to action depend on whether anyone is signed in.
- *
- * Offering "Create your account" to someone who is already signed in is the
- * specific bug this pins: nothing in the type checker can see it, because both
- * branches are perfectly valid JSX.
- */
 import { describe, expect } from "bun:test";
 
 import {
@@ -42,17 +35,13 @@ describe("landing page", () => {
       const { page } = await openPage("/", { account });
       await see(page, invites);
 
-      // Both buttons, the one at the top and the "Ready to play?" one. By
-      // href, which catches a button whose label was changed while it still
-      // leads to the sign-up flow.
+      // By href: a relabelled button could still lead to sign-up.
       const links = await hrefs(page, "main");
       expect(links.filter((href) => href === to)).toHaveLength(2);
       expect(await hrefs(page)).not.toContain(notTo);
       const body = await textOf(page);
       for (const text of never) expect(body).not.toContain(text);
 
-      // The rest sits outside the blocks that depend on the session, where a
-      // rearrangement could drop it for one audience only.
       for (const href of [
         WIN_SETUP_URL,
         MAC_DMG_URL,
@@ -72,8 +61,6 @@ describe("landing page", () => {
 });
 
 browserTest("every page can reach the issue tracker from the footer", async () => {
-  // The landing page argues the case at length, but a bug is far more likely
-  // to be found somewhere else.
   for (const [path, account] of [
     ["/", null],
     ["/login", null],

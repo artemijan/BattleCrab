@@ -1,6 +1,3 @@
-//! Penny's basic missions for the Adventure Guild (561–563) and the dailies
-//! they want (580–584).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     MATE, PLAYER, guild_points, kill, mate_on, new_day, npc_here, talk_page, ti_world,
@@ -22,7 +19,6 @@ const Q582: &str = "Q00582_WashBloodWithBlood";
 const Q583: &str = "Q00583_MeaningOfSurvival";
 const Q584: &str = "Q00584_NeverSayGoodBye";
 
-/// Runs 580 to its reward.
 fn beyond_the_memories(world: &mut World, hadel: i32) {
     // `set_level` leaves the exp behind, so the reward works the level out
     // again from next to nothing.
@@ -43,7 +39,6 @@ fn beyond_the_memories(world: &mut World, hadel: i32) {
     set_level(world, PLAYER, before);
 }
 
-/// Runs one of 581–584 to its reward.
 fn swampland_daily(world: &mut World, npc: i32, npc_id: i32, quest: &str, monsters: &[i32]) {
     // `set_level` leaves the exp behind, so the reward works the level out
     // again from next to nothing.
@@ -62,8 +57,6 @@ fn swampland_daily(world: &mut World, npc: i32, npc_id: i32, quest: &str, monste
     set_level(world, PLAYER, before);
 }
 
-/// 561 the long way: Elisa, Milia, Hadel, 580 and the scroll home. F212:
-/// each step's button works at its step, and the reward at the end only.
 #[test]
 fn q561_by_the_gatekeepers() {
     let (mut world, mut rx) = ti_world(84);
@@ -119,8 +112,6 @@ fn q561_by_the_gatekeepers() {
     assert_eq!(item_count(&world, PLAYER, 39496), 1);
 }
 
-/// 561 straight to Hadel on the next day: yesterday's 580 does not count
-/// (F212), today's does, without another word with Hadel.
 #[test]
 fn q561_next_day() {
     let (mut world, mut rx) = ti_world(85);
@@ -150,8 +141,6 @@ fn q561_next_day() {
     }
 }
 
-/// 580's door into the ruins is for who has the quest, and a kill of the
-/// party's goes to a member who still hunts (F212).
 #[test]
 fn q580_door_and_party() {
     let (mut world, _rx) = ti_world(85);
@@ -175,9 +164,6 @@ fn q580_door_and_party() {
     assert_eq!(x(&world), -114_700);
 }
 
-/// 562 the long way, with Lapathia's two quests. F212: one scroll however
-/// often her `talk_page` is opened, using it takes no more than it, and neither
-/// she nor the teleport device sets the quest back.
 #[test]
 fn q562_altar_of_evil() {
     let (mut world, mut rx) = ti_world(85);
@@ -233,7 +219,6 @@ fn q562_altar_of_evil() {
     assert_eq!(item_count(&world, PLAYER, SWAMPLAND_SCROLL), 1);
 }
 
-/// 563 with Vollodos's two quests; yesterday's do not count (F212).
 #[test]
 fn q563_bloody_swampland() {
     let (mut world, mut rx) = ti_world(85);
@@ -270,9 +255,6 @@ fn q563_bloody_swampland() {
     assert_eq!(guild_points(&world), 220);
 }
 
-/// 581's window counts trophies and kills, its last `talk_page` depends on Penny's
-/// mission, and its other button answers (F212). A finished mate is passed
-/// over.
 #[test]
 fn q581_window_and_pages() {
     let (mut world, mut rx) = ti_world(96);
@@ -307,9 +289,6 @@ fn q581_window_and_pages() {
     assert!(!talk_page(&mut world, &mut rx, lapathia, Q581).contains("34414-07.html"));
 }
 
-/// `Teleporter.getHtmlPath`: while 562 is at one of a gatekeeper's conds
-/// (Elisa 2 and 4, Bella 3, the teleport device 4) her landing `talk_page` is the
-/// mission's, and her own at every other step.
 #[test]
 fn q562_gatekeepers_recommend_the_mission() {
     use crate::game_loop::npc::teleporter::quest_recommendation_page;
@@ -328,8 +307,6 @@ fn q562_gatekeepers_recommend_the_mission() {
         assert_eq!(quest_recommendation_page(&world, gatekeeper, PLAYER), None);
     }
 
-    // The step that moves the mission on, its cond, what Elisa, Bella and the
-    // device then recommend, and the page one of them opens with.
     for (npc, reply, cond, recommended, asked, opens_with) in [
         (
             penny,
@@ -337,7 +314,6 @@ fn q562_gatekeepers_recommend_the_mission() {
             2,
             [Some("30848-Q561-Q562"), None, None],
             bella,
-            // Her own page.
             "showTeleports",
         ),
         (
@@ -377,7 +353,6 @@ fn q562_gatekeepers_recommend_the_mission() {
     }
 }
 
-/// With the trophies in hand early, the hundred kills are still owed.
 #[test]
 fn q583_wants_the_kills_too() {
     let (mut world, _rx) = ti_world(86);

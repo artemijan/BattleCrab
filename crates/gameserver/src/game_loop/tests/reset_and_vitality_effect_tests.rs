@@ -1,6 +1,3 @@
-//! `ResetInstanceEntry`, `VitalityPointUp` and `VitalityExpRate`, from the
-//! Essence branch, and `RecoverVitalityInPeaceZone`.
-
 use super::*;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -9,10 +6,6 @@ use data::model::stats::Stat;
 const PLAYER: i32 = 3001;
 const CID: u32 = 1;
 
-/// `ResetInstanceEntry` deletes the re-entry penalty of each listed instance
-/// (`deleteInstanceTime`), in memory and in the database, and leaves the
-/// others alone. It says `"<name> entry has been reset."` per id, the name
-/// from `InstanceNames.xml` and `null` for an id it lacks.
 #[test]
 fn reset_instance_entry_lifts_and_names_each_listed_penalty() {
     const HALL_OF_THE_ABYSS: i32 = 57;
@@ -58,7 +51,6 @@ fn reset_instance_entry_lifts_and_names_each_listed_penalty() {
     );
 }
 
-/// The potion adds its points without the gain rate.
 #[test]
 fn vitality_point_up_fills_the_pool_without_rates() {
     let (mut world, ..) = combat_test_world();
@@ -76,8 +68,6 @@ fn vitality_point_up_fills_the_pool_without_rates() {
     assert_eq!(points(&world), 1500);
 }
 
-/// F29: a `VITALITY_EXP_RATE` buff scales the configured multiplier rather
-/// than replacing it.
 #[test]
 fn vitality_exp_rate_scales_the_configured_multiplier() {
     let (mut world, ..) = combat_test_world();
@@ -88,14 +78,10 @@ fn vitality_exp_rate_scales_the_configured_multiplier() {
     assert_eq!(bonus(&world), 2.0);
     set_mul_modifier(&mut world, PLAYER, Stat::VitalityExpRate, 1.3);
     assert!((bonus(&world) - 2.6).abs() < 1e-9);
-    // No points, no bonus, buff or not.
     world.player_mut(PLAYER).vitality_points = 0;
     assert_eq!(bonus(&world), 1.0);
 }
 
-/// `RecoverVitalityInPeaceZone`'s `amount × 100` lands when the buff runs its
-/// course (J, fixed: Java's lookup in `onExit` always misses); a dispelled
-/// carrier pays nothing.
 #[test]
 fn the_vitality_bonus_is_paid_only_when_the_buff_runs_out() {
     const BUFF: i32 = 9871;

@@ -1,9 +1,5 @@
-//! `Fear` — forced flight (G19).
-//!
-//! Java `handlers/effecthandlers/Fear.java`. The whole mechanic is movement:
-//! `EffectFlag.FEAR` has no reader anywhere in the Java tree and `EVT_AFRAID`
-//! has no handler, so a feared creature is *not* gated out of acting — it is
-//! simply shoved 500 units away on landing and again on every 5-tick beat.
+//! `Fear` is movement only: the victim is not barred from acting, just shoved
+//! 500 away on landing and on every 5-tick beat.
 
 use super::*;
 use crate::game_loop::skills::effects::handle_buff_expire;
@@ -18,16 +14,12 @@ const VICTIM: i32 = 3002;
 const CID: u32 = 1;
 const VICTIM_CID: u32 = 2;
 
-/// A `Fear`-only skill, so the assertions can't be satisfied by some other
-/// effect on the same skill. The real dist skills pair `Fear` with
-/// `BlockControl` (and sometimes `Lethal`).
 fn fear_skill(id: i32) -> Skill {
     Skill {
         id,
         name: format!("Fear{id}"),
         target_type: TargetType::Enemy,
         magic_type: 1,
-        // Long enough that natural expiry never races the tick assertions.
         abnormal_time: 600,
         abnormal_level: 1,
         abnormal_type: format!("FEAR{id}"),
@@ -37,8 +29,6 @@ fn fear_skill(id: i32) -> Skill {
     }
 }
 
-/// A caster at the origin and a victim 100 east of them, with the
-/// [`fear_skill`] `id` there to land.
 fn fear_world(id: i32) -> World {
     let (mut world, ..) = cast_test_world();
     world.data.skill_data.insert_for_test(fear_skill(id));
@@ -52,19 +42,10 @@ fn dest(world: &World, oid: i32) -> Option<(i32, i32)> {
     moving.map(|Movement(m)| (m.dest_x, m.dest_y))
 }
 
-/// One fear beat is `5 * 666 ms` ≈ 3330 ms ≈ 34 game ticks. A 500-unit leg
-/// takes a little longer than that at ordinary run speed, so a beat generally
-/// lands mid-leg and re-aims it — which is exactly Java's behaviour.
+/// A beat is `5 * 666 ms`, about 34 ticks, shorter than a 500-unit leg, so it
+/// usually re-aims mid-leg.
 const ONE_BEAT: u64 = 40;
 
-// ---------------------------------------------------------------------------
-// The shove itself
-// ---------------------------------------------------------------------------
-
-/// `Fear.onStart` → `fearAction(effector, effected)`: the victim runs *directly
-/// away from the caster*, 500 units along the caster→victim bearing. With the
-/// caster at the origin and the victim due east of them, that is straight
-/// further east — same y, x + 500.
 #[test]
 fn fear_shoves_the_victim_directly_away_from_the_caster() {
     let mut world = fear_world(9600);
@@ -86,10 +67,6 @@ fn fear_shoves_the_victim_directly_away_from_the_caster() {
     );
 }
 
-/// `onActionTime` passes `null` for the effector, so each repeat steers by the
-/// victim's **own heading** rather than re-aiming away from the caster. The
-/// heading was set by the first shove, so the victim keeps going the same way:
-/// each beat moves them further out, monotonically.
 #[test]
 fn fear_keeps_pushing_the_victim_further_each_beat() {
     let mut world = fear_world(9601);
@@ -97,7 +74,6 @@ fn fear_keeps_pushing_the_victim_further_each_beat() {
     land_skill_on_target(&mut world, 9601, VICTIM);
     let start_x = pos(&world, VICTIM).0;
 
-    // Let the first leg run out, then take a reading after each of two beats.
     advance_moving(&mut world, ONE_BEAT * 2);
     let after_one = pos(&world, VICTIM).0;
     advance_moving(&mut world, ONE_BEAT * 2);
@@ -117,9 +93,6 @@ fn fear_keeps_pushing_the_victim_further_each_beat() {
     );
 }
 
-/// The chain is the buff's: once the fear expires nothing reschedules, so the
-/// victim stops where they are. (The tick handler bails on a missing buff — the
-/// same contract the `DoT` chain has.)
 #[test]
 fn fear_stops_pushing_once_the_buff_is_gone() {
     let mut world = fear_world(9602);
@@ -128,8 +101,7 @@ fn fear_stops_pushing_once_the_buff_is_gone() {
     advance_moving(&mut world, ONE_BEAT * 2);
     handle_buff_expire(&mut world, VICTIM, 9602);
 
-    // Let the leg that was already in flight run itself out — expiry doesn't
-    // teleport anyone to a halt, it just stops arming new legs.
+    // Expiry does not halt the leg in flight; it only stops arming new ones.
     for _ in 0..1_000 {
         if !world.objects.has_component::<Movement>(&VICTIM) {
             break;
@@ -141,16 +113,11 @@ fn fear_stops_pushing_once_the_buff_is_gone() {
         "the in-flight leg finished"
     );
 
-    // Well past several beats' worth: nothing shoves the victim again.
     let settled = pos(&world, VICTIM);
     advance_moving(&mut world, ONE_BEAT * 4);
     assert_eq!(pos(&world, VICTIM), settled, "no buff, no more shoves");
 }
 
-/// `Fear.onStart` runs only for a fear that landed. (The first shove used to
-/// fire from the instant pass, ahead of the land roll, so a resisted fear still
-/// threw its victim.) One out-stacked by a stronger buff of the same abnormal
-/// type is refused (`EffectList.addActive`), and starts nothing either.
 #[test]
 fn a_fear_that_does_not_land_moves_nobody() {
     use crate::game_loop::skills::abnormal::has_buff;
@@ -192,14 +159,6 @@ fn a_fear_that_does_not_land_moves_nobody() {
     assert!(dest(&world, VICTIM).is_none(), "and shoves nobody");
 }
 
-// ---------------------------------------------------------------------------
-// canStart
-// ---------------------------------------------------------------------------
-
-/// `Fear.canStart`: a raid boss is never feared, the same immunity `Mute` has
-/// (a single fear would walk it out of its lair). Of the NPCs only an
-/// `Attackable` or a summon is, and of those neither a castle's stationed
-/// defenders nor a siege weapon, which are `Attackable`s too.
 #[test]
 fn fear_moves_only_the_npcs_that_can_be_feared() {
     const SIEGE_WEAPON: Option<i32> = Some(data::enums::Race::SiegeWeapon as i32);
@@ -242,27 +201,15 @@ fn fear_moves_only_the_npcs_that_can_be_feared() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The NPC AI half
-// ---------------------------------------------------------------------------
-
-/// The load-bearing bit of the NPC port: `AttackableAI.onEvtThink`'s switch has
-/// no `AI_INTENTION_MOVE_TO` case, so a fleeing mob thinks about nothing while
-/// it runs. Without that gate the next think tick re-issues a chase and the mob
-/// simply walks back to its victim — the flee would be invisible.
-///
-/// `onEvtArrived` then puts it back on `Active` and thinks at once, which picks
-/// up the hate again.
 #[test]
 fn feared_mob_stops_thinking_until_it_arrives() {
     let (mut world, _db, _l) = cast_test_world();
     let mut skill = fear_skill(9606);
-    // The next beat (40 s) comes long after the end of the first leg.
+    // 60 effect ticks put the next beat 40 s on, long after the first leg ends.
     skill.effects = vec![SkillEffect::Fear { ticks: 60 }];
     world.data.skill_data.insert_for_test(skill);
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 90030, "Monster", 40, 100, 0, 0);
-    // Aggroed onto the caster: this is what would drag it back mid-flight.
     ai_intention_test(&mut world, NPC_OID, NpcIntention::Attack);
     add_hate(&mut world, NPC_OID, CASTER, 100.0, 0.0);
 
@@ -270,7 +217,6 @@ fn feared_mob_stops_thinking_until_it_arrives() {
     let (run_x, _) = dest(&world, NPC_OID).expect("the fear starts it running");
     assert!(run_x > 100, "away from the caster, got {run_x}");
 
-    // 500 units at an NPC's walk are some 85 ticks.
     let mut ticks = 0;
     while world.objects.has_component::<Movement>(&NPC_OID) {
         assert_eq!(intention(&world, NPC_OID), NpcIntention::MoveTo);
@@ -287,10 +233,6 @@ fn feared_mob_stops_thinking_until_it_arrives() {
     );
 }
 
-/// `Fear.onExit`: `if (!effected.isPlayer()) notifyEvent(EVT_THINK)` — a mob
-/// whose fear runs out mid-flight is still parked on `MoveTo`, whose think arm
-/// does nothing. Without the re-think it would finish its last leg before ever
-/// re-engaging.
 #[test]
 fn fear_expiry_returns_the_mob_to_active() {
     let (mut world, _db, _l) = cast_test_world();

@@ -1,8 +1,3 @@
-//! The MP a monster's death pays out (`<mpReward>`, Java `MpRewardTask`): a
-//! share of MP dripped to the killer over a number of effect ticks, to the
-//! killer's servitors, and for a `PARTY` reward to the party members in range
-//! and theirs.
-
 use crate::game_loop::combat::pvp;
 use crate::game_loop::helpers;
 use crate::game_loop::party;
@@ -14,9 +9,6 @@ use data::model::components::stats::Vitals;
 use data::model::ticks::ms_to_ticks;
 use data::npc_data::MpReward;
 
-/// `Npc.doDie`'s "Apply Mp Rewards": start a drip for the killing player,
-/// their servitors and, for a party reward, each member within
-/// `AltPartyRange` of the corpse and their servitors.
 pub(crate) fn on_npc_death(world: &mut World, npc_oid: i32, killer_oid: i32) {
     let Some(reward) = super::npc_template(world, npc_oid).and_then(|t| t.mp_reward) else {
         return;
@@ -46,12 +38,8 @@ pub(crate) fn on_npc_death(world: &mut World, npc_oid: i32, killer_oid: i32) {
     }
 }
 
-/// `new MpRewardTask(creature, npc)`: the per-tick amount is fixed at the
-/// start — `PER` from the receiver's max MP in doubles, `DIFF` as Java's
-/// `int / int`, so 53 over 10 ticks pays 5 a tick.
-///
-/// Java's `run` counts down before it pays (`if (--_count <= 0) cancel`),
-/// so a reward of N ticks pays N − 1 of them; the port pays all N (J, fixed).
+/// The per-tick amount is fixed at the start; `DIFF` uses integer division. All
+/// N ticks are paid.
 fn start(world: &mut World, receiver: i32, reward: MpReward) {
     let Some(max_mp) = world
         .objects
@@ -80,8 +68,6 @@ fn schedule(world: &mut World, receiver: i32, ticks_left: i32, per_tick: f64) {
     );
 }
 
-/// One run of the task: `setCurrentMp(getCurrentMp() + value)`, then the next
-/// tick unless this was the last or the receiver is gone.
 pub(crate) fn tick(world: &mut World, receiver: i32, ticks_left: i32, per_tick_bits: u64) {
     let per_tick = f64::from_bits(per_tick_bits);
     let Some(vitals) = world.objects.get_component_mut::<Vitals>(&receiver) else {

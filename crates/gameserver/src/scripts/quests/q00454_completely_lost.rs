@@ -1,28 +1,5 @@
-//! Completely Lost (454) — port of
-//! `dist/game/data/scripts/quests/Q00454_CompletelyLost/`: an Injured
-//! Soldier in the Seed of Annihilation asks a player of 84, and their party,
-//! to lead him to General Ermian within eleven minutes, for a Vesper recipe
-//! or three pieces, once a day. Falling a thousand behind for three checks
-//! ends the escort.
-//!
-//! Java's soldier "rushes" at the players he sees until he is struck: on a
-//! Folk that is only the switch to running (his `CreatureAI` never acts on
-//! the ATTACK intention), which the port does. A blow (`ON_CREATURE_ATTACKED`,
-//! a forced attack under `AltAttackableNpcs`) calms him and he gasps.
-//!
-//! His script value is Java's: 0 rushing, 1 struck, 2 on the way, 3 at
-//! Ermian's side (a blow on the way no longer stops him: J, fixed).
-//!
-//! F176 on the start button. F209, against Java:
-//! - a soldier promised to someone who then logged out or gave the quest up
-//!   was nobody else's until the server restarted, and his former companions
-//!   kept a quest they could not finish. He is free again, whoever still has
-//!   the quest may take up any free soldier, and an escort that ended
-//!   without its member counts as failed for them;
-//! - a party made after the quest was taken, which is what the soldier asks
-//!   a lone player for, was left behind when it set out;
-//! - each party member who agreed restarted his clock;
-//! - the second prize of each list dropped in 1% of cases, not 11%.
+//! The soldier's script value: 0 rushing, 1 struck, 2 on the way, 3 at Ermian's
+//! side.
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
@@ -35,27 +12,20 @@ const ERMIAN: i32 = 32736;
 const MIN_LEVEL: i32 = 84;
 const BY_ERMIAN: (i32, i32, i32) = (-180_219, 186_341, -10600);
 
-/// On the soldier: who leads him, how often he has been left behind, and
-/// 1 while he is on his way.
 const LEADER: &str = "leader";
 const LEFT_BEHIND: &str = "whisper";
 const ON_THE_WAY: &str = "quest_escort";
-/// On the player: the soldier they promised to help.
 const SOLDIER: &str = "soldier";
 
-// Memo states.
 const PROMISED: i32 = 1;
 const ESCORTING: i32 = 2;
 const FAILED: i32 = 3;
 const SAVED: i32 = 4;
 
-/// `ChatType.NPC_GENERAL`.
 const NPC_GENERAL: i32 = 22;
 const SOB_TO_SEE_ERMIAN_AGAIN: i32 = 1_801_177;
 const GASP: i32 = 1_620_046;
-/// What he whispers each time he is left behind, the last time for good.
 const LEFT_BEHIND_LINES: [i32; 3] = [1_801_174, 1_801_175, 1_801_176];
-/// What he whispers as time runs out: a minute in, then every 150 seconds.
 const TIME_LINES: [i32; 5] = [1_801_169, 1_801_170, 1_801_171, 1_801_172, 1_801_173];
 const TIMERS: [&str; 6] = [
     "CHECK_TIMER",
@@ -66,8 +36,8 @@ const TIMERS: [&str; 6] = [
     "TIME_LIMIT5",
 ];
 
-/// Heavy, light and robe: the recipes, the pieces, and each prize's chance
-/// but the last's, which has the rest.
+/// Heavy, light and robe: (recipes, pieces, chance); the last prize's chance is
+/// whatever is left.
 const PRIZES: [(&[i32], &[i32], i32); 3] = [
     (
         &[
@@ -94,12 +64,10 @@ const PRIZES: [(&[i32], &[i32], i32); 3] = [
     ),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32738-03.htm")];
 
 pub struct Q00454CompletelyLost;
 
-/// Whether the player promised to help `soldier` and has not turned in yet.
 fn helps(ctx: &QuestCtx, soldier: i32) -> bool {
     ctx.has_qs()
         && ctx.is_started()
@@ -107,14 +75,12 @@ fn helps(ctx: &QuestCtx, soldier: i32) -> bool {
         && ctx.get_int(SOLDIER) == soldier
 }
 
-/// Who leads the soldier, while they are online and on the quest.
 fn leader(ctx: &mut QuestCtx) -> Option<i32> {
     let (soldier, player) = (ctx.npc, ctx.npc_var_int(LEADER));
     (player != 0 && ctx.with_player_quest(player, QUEST_NAME, |q| helps(q, soldier)) == Some(true))
         .then_some(player)
 }
 
-/// The leader and their party.
 fn group_of(ctx: &mut QuestCtx, leader: i32) -> Vec<i32> {
     ctx.with_player_quest(leader, QUEST_NAME, |q| q.party_members())
         .filter(|party| !party.is_empty())
@@ -125,7 +91,6 @@ fn on_the_way(ctx: &QuestCtx, soldier: i32) -> bool {
     ctx.npc_var_int_of(soldier, ON_THE_WAY) == 1
 }
 
-/// A page that names the leader.
 fn page_of(ctx: &QuestCtx, page: &str, leader: i32) -> String {
     let name = crate::game_loop::helpers::player_name(ctx.world, leader).unwrap_or_default();
     ctx.get_htm(page)
@@ -133,14 +98,12 @@ fn page_of(ctx: &QuestCtx, page: &str, leader: i32) -> String {
         .replace("%name%", &ctx.player_name())
 }
 
-/// The player becomes this free soldier's leader.
 fn claim(ctx: &mut QuestCtx) {
     let (soldier, player) = (ctx.npc, ctx.player);
     ctx.set_npc_var_int(LEADER, player);
     ctx.set_var(SOLDIER, soldier.to_string());
 }
 
-/// `SCE_A_SEED_ESCORT_QUEST_START`.
 fn depart(ctx: &mut QuestCtx, leader: i32) {
     let soldier = ctx.npc;
     if on_the_way(ctx, soldier) {
@@ -153,8 +116,6 @@ fn depart(ctx: &mut QuestCtx, leader: i32) {
     ctx.add_timer("TIME_LIMIT1", 60_000, soldier, 0);
 }
 
-/// Everyone escorting the soldier comes to memo state `memo`, and he stops
-/// following.
 fn finish(ctx: &mut QuestCtx, memo: i32) {
     let soldier = ctx.npc;
     for member in leader(ctx).map_or_default(|l| group_of(ctx, l)) {
@@ -170,7 +131,6 @@ fn finish(ctx: &mut QuestCtx, memo: i32) {
     ctx.npc_stop_follow(soldier);
 }
 
-/// `SCE_A_SEED_ESCORT_QUEST_FAILURE`: he is gone, and another comes later.
 fn lose(ctx: &mut QuestCtx) {
     finish(ctx, FAILED);
     ctx.delete_npc();
@@ -181,8 +141,6 @@ fn whisper(ctx: &mut QuestCtx, leader: i32, line: i32) {
     ctx.npc_say_typed_to_player(NPC_GENERAL, line);
 }
 
-/// `SCE_A_SEED_ESCORT_QUEST_SUCCESS` once Ermian is near (`isScriptValue(2)`;
-/// a blow on the way leaves value 2, see `on_damage_received`).
 fn arrive(ctx: &mut QuestCtx) -> bool {
     let soldier = ctx.npc;
     if ctx.npc_script_value() != 2 || ctx.npcs_near(ERMIAN, 300).is_empty() {
@@ -207,7 +165,6 @@ fn check(ctx: &mut QuestCtx) {
         let between = |min: i32, max: i32| {
             !ctx.in_range_of_npc(leader, min, false) && ctx.in_range_of_npc(leader, max - 1, false)
         };
-        // The seed's own teleports: he comes through after the leader.
         if between(5000, 6900) || between(31_000, 32_000) {
             if let Some((x, y, z)) = crate::game_loop::space::position::pos_of(ctx.world, leader) {
                 let soldier = ctx.npc;
@@ -268,17 +225,9 @@ impl QuestScript for Q00454CompletelyLost {
         &[INJURED_SOLDIER]
     }
 
-    /// `onAttacked` (`ON_CREATURE_ATTACKED`, fired by an auto-attack hit only,
-    /// `onHitTarget`): script value 1, `setIntention(IDLE)` then `ACTIVE`
-    /// (he stops where he is), and the gasp two seconds later. Its
-    /// `TerminateReturn` goes to `notifyEvent`, which drops it: the blow
-    /// lands (and a Folk keeps his HP).
-    ///
-    /// J, fixed: Java does the same on the way (script value 2), which drops
-    /// the follow and fails `onMoveFinished`'s `isScriptValue(2)`, so a
-    /// soldier struck mid-escort never arrives and the escort runs out of
-    /// time. The blow is meant to calm the rushing soldier (value 0); on the
-    /// way he only gasps, keeps value 2 and keeps following.
+    /// The blow is meant to calm the rushing soldier (script value 0). On the
+    /// way (2) he only gasps and keeps following: changing the value would keep
+    /// him from ever arriving.
     fn on_damage_received(
         &self,
         ctx: &mut QuestCtx,
@@ -301,10 +250,6 @@ impl QuestScript for Q00454CompletelyLost {
         None
     }
 
-    /// `onCreatureSee`: `addAttackPlayerDesire(npc, player, 10)` while the
-    /// soldier is unclaimed. On a Folk that is `setRunning()` and an ATTACK
-    /// intention his plain `CreatureAI` never acts on (`onActionThink` does
-    /// nothing), so only the run shows.
     fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
         if ctx.player != 0 && ctx.npc_script_value() == 0 {
             let npc = ctx.npc;

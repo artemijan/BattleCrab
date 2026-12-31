@@ -1,13 +1,5 @@
-//! Flames of Sorrow (10707) — port of
-//! `dist/game/data/scripts/quests/Q10707_FlamesOfSorrow/`: after 10395, Leo
-//! sends the player to the warning fires in the Outlaw Forest, each of which
-//! calls up a vengeful spirit; five spirits' marks of gratitude go back to
-//! Leo.
-//!
-//! F178: the fire's button deletes whichever NPC the player last talked to,
-//! so sent by hand near Leo it deletes Leo. The port answers it only at a
-//! warning fire. F176: Leo's start button checks nothing; the port checks
-//! his offer.
+//! The fire's button deletes the NPC last talked to, so it is answered only at
+//! a warning fire.
 
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED,
@@ -20,12 +12,10 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10707_FlamesOfSorrow";
 
-// NPCs
 const LEO: i32 = 33863;
 const WARNING_FIRE: i32 = 19545;
 const VENGEFUL_SPIRIT: i32 = 27518;
 const SPIRIT: i32 = 33959;
-// Items
 const MARK: i32 = 39508;
 
 const MIN_LEVEL: i32 = 46;
@@ -34,7 +24,6 @@ const WE_WILL_NOT_TURN_BACK: i32 = 1_802_667;
 const THE_WAR_IS_NOT_YET_OVER: i32 = 1_802_666;
 const THANK_YOU_DELIVER_THIS_MARK_OF_GRATITUDE_TO_LEO: i32 = 1_802_659;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33863-07.htm"),
     (
@@ -43,7 +32,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (LEO, Created, "33863-01.htm"),
     (LEO, At(1), "33863-04.html"),

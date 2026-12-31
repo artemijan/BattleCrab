@@ -1,6 +1,3 @@
-//! Pets — the collar-summoned half: collar/owner links, DB row sync,
-//! summoning from a collar, and pet equipment.
-
 use super::PetInfoKind;
 use super::SIN_EATER_DISPLAY_ID;
 use super::broadcast_summon_info;
@@ -20,12 +17,6 @@ use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 use data::model::components::summons::{PetOf, ServitorOf};
 use network::server_packets;
-/// The object id of the collar that summoned the player's currently-out pet.
-///
-/// Java reads this as `player.getPet().getControlObjectId()` at each use site;
-/// here it is one lookup so the sell/trade lists cannot drift apart. `None`
-/// when no pet is out — which is also the case for a *servitor* owner, since a
-/// skill-summoned servitor has no collar.
 pub(crate) fn active_pet_collar(world: &World, owner_oid: i32) -> Option<i32> {
     let pet = pet_of(world, owner_oid)?;
     world
@@ -34,7 +25,6 @@ pub(crate) fn active_pet_collar(world: &World, owner_oid: i32) -> Option<i32> {
         .map(|p| p.collar_object_id)
 }
 
-/// Java `Player.getPet()` — a player has at most one.
 pub(crate) fn pet_of(world: &World, owner_oid: i32) -> Option<i32> {
     let oid = world
         .objects
@@ -45,14 +35,7 @@ pub(crate) fn pet_of(world: &World, owner_oid: i32) -> Option<i32> {
         .get_component::<data::model::npc::Npc>(&oid)
         .map(|_| oid)
 }
-/// Fold a live pet's state back into its owner's `PlayerPets` map (Java
-/// `Pet.storeMe`, minus the DB write — the row rides out with the character's
-/// next flush).
-///
-/// Called before every character save and on unsummon. A no-op when the player
-/// has no pet out, which is the common case, so it is cheap to call
-/// unconditionally rather than tracking a dirty flag.
-/// The pet's name (Java `Summon.getName()`): `None` until named.
+/// `None` until the pet is named.
 pub(crate) fn pet_name(world: &World, owner_oid: i32, collar_object_id: i32) -> Option<String> {
     world
         .objects
@@ -61,7 +44,6 @@ pub(crate) fn pet_name(world: &World, owner_oid: i32, collar_object_id: i32) -> 
         .and_then(|r| r.name.clone())
 }
 
-/// [`pet_name`] for a live summon, `None` for a servitor or an unnamed pet.
 pub(crate) fn summon_pet_name(world: &World, summon_oid: i32) -> Option<String> {
     let pet = world
         .objects
@@ -73,8 +55,6 @@ pub(crate) fn summon_pet_name(world: &World, summon_oid: i32) -> Option<String> 
     pet_name(world, owner, pet.collar_object_id)
 }
 
-/// The name a summon shows: a pet's own name (none if unnamed), else the
-/// servitor template's name.
 pub(crate) fn summon_display_name(world: &World, summon_oid: i32, template_name: &str) -> String {
     let is_pet = world
         .objects
@@ -99,7 +79,6 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         .objects
         .get_component::<Vitals>(&pet_oid)
         .map_or((0.0, 0.0), |v| (v.cur_hp, v.cur_mp));
-    // Java stores `getName()`: NULL until the owner names the pet.
     let name = pet_name(world, owner_oid, pet.collar_object_id);
     let row = data::model::rows::PetRow {
         collar_object_id: pet.collar_object_id,
@@ -110,10 +89,8 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
         exp: pet.exp,
         sp: pet.sp,
         fed: pet.fed,
-        // Java `Pet.storeMe` writes `_restoreSummon`, which `Summon.onSpawn`
-        // clears: a pet stored mid-session (unsummon, death, a name change,
-        // the autosave) stays in its collar at the next login. Only the
-        // owner leaving the world sets it — see `mark_pet_for_restore`.
+        // Only the owner leaving the world sets this; a pet stored mid-session
+        // stays in its collar at the next login.
         restore: false,
     };
     if let Some(pets) = world
@@ -124,12 +101,7 @@ pub(crate) fn sync_pet_row(world: &mut World, owner_oid: i32) {
     }
 }
 
-/// Java `Player.deleteMe`: `pet.setRestoreSummon(true)` ahead of the unsummon
-/// that stores it, so the pet that was out at logout comes back at login
-/// (`Pet.storeMe` drops the flag again without `RestorePetOnReconnect`).
-///
-/// Called after [`sync_pet_row`] on the paths where the owner leaves the
-/// world with the pet still out.
+/// Must run after [`sync_pet_row`], which stores the flag as false.
 pub(crate) fn mark_pet_for_restore(world: &mut World, owner_oid: i32) {
     let Some(collar) = active_pet_collar(world, owner_oid) else {
         return;
@@ -144,25 +116,14 @@ pub(crate) fn mark_pet_for_restore(world: &mut World, owner_oid: i32) {
     }
 }
 
-/// `SummonPet.instant` — bring out the pet bound to the collar the player just
-/// used.
-///
-/// The collar arrives through `Player.pending_pet_collar` (Java's
-/// `PetItemHolder`) and is **taken**, so a stale value can never summon a
-/// second pet. Every stat comes from `PetData`, keyed by the collar's *item*
-/// id; the collar's *object* id becomes the pet's identity.
-///
-/// A pet reuses [`ServitorOf`] for the owner link and follow state, so it
-/// inherits follow/attack/leash from the servitor AI — "owned summon" is the
-/// same relationship whether it came from a skill or a collar. Its own state
-/// (collar, food bar) lives in `PetOf`.
+/// The pending collar is taken, so a stale one can never summon a second pet.
+/// The collar's object id is the pet's identity.
 pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     use network::server_packets::sm_ids;
 
     world
         .objects
         .get_component::<data::model::Player>(&owner_oid)?;
-    // `if (player.hasPet() || player.isMounted())` → "You already have a pet."
     if pet_of(world, owner_oid).is_some()
         || world
             .objects
@@ -172,20 +133,15 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         helpers::send_sm_bare_to_player(world, owner_oid, sm_ids::YOU_ALREADY_HAVE_A_PET);
         return None;
     }
-    // Java logs and bails when the holder is missing — the effect was reached
-    // without going through the item handler.
     let collar_object_id = world
         .objects
         .get_component_mut::<data::model::Player>(&owner_oid)
         .and_then(|p| p.pending_pet_collar.take())?;
 
-    // The collar must still be in the owner's inventory (Java re-checks).
     let collar_item_id = inventory::item_id_of(world, owner_oid, collar_object_id)?;
 
     let npc_id = world.data.pet_data.by_item_id(collar_item_id)?.npc_id;
 
-    // Java `Pet.restore`: the saved row keyed by this collar, or a fresh pet.
-    // Here the row is already in memory (`PlayerPets`, loaded at login).
     let saved = world
         .objects
         .get_component::<data::model::components::summons::PlayerPets>(&owner_oid)
@@ -203,18 +159,13 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
 
     let level = match &saved {
         Some(row) => row.level,
-        // `new Pet(template, owner, control)`: the Sin Eater (display id 12564)
-        // is summoned at its *owner's* level; every other species starts at its
-        // template level.
         None if display_id == SIN_EATER_DISPLAY_ID => owner_level,
         None => template_level,
     };
     let mut synced = false;
     let (level, max_fed, exp_floor) = {
         let t = world.data.pet_data.by_item_id(collar_item_id)?;
-        // `Math.max(level, getPetMinLevel(id))` — see `PetTemplate::min_level`.
         let level = level.max(t.min_level());
-        // `Pet.spawnPet`: a level-synced species takes its owner's level.
         let level = if t.sync_level && level != owner_level {
             synced = true;
             t.synced_level(owner_level)
@@ -224,7 +175,6 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         (level, t.max_meal(level), t.exp_for_level(level))
     };
 
-    // Java spawns the pet beside its owner, not on top of them.
     let pos = maybe_position(world, owner_oid)?;
     let pet_oid = crate::game_loop::npc::spawn::spawn_npc_at(
         world,
@@ -239,8 +189,6 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         pet_oid,
         ServitorOf {
             owner_object_id: owner_oid,
-            // A pet is not tied to a skill and never expires or pays upkeep —
-            // it is fed instead, which `PetOf` tracks.
             reference_skill: 0,
             expires_at_tick: u64::MAX,
             life_time_secs: 0,
@@ -259,12 +207,8 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
             fed: saved.as_ref().map_or(max_fed, |r| r.fed.min(max_fed)),
             max_fed,
             level,
-            // "DS: update experience based by level. Avoiding pet delevels due
-            // to exp per level values changed." — a stored exp below what this
-            // level now costs is raised to the level's floor, so a retuned
-            // datapack curve can't demote a pet the player already levelled.
-            // A synced level brings its own exp
-            // (`setExp(getExpForLevel(availableLevel))`).
+            // A stored exp below the level's floor is raised to it, so a
+            // retuned exp curve can't demote a pet.
             exp: saved
                 .as_ref()
                 .filter(|_| !synced)
@@ -274,13 +218,10 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         },
     );
 
-    // Stats first: they set max HP/MP, which the vitals below are measured
-    // against. A pet's stats come from its per-level pet row, not the NPC
-    // template, so this must run before either branch.
+    // Stats first: they set the max HP/MP the vitals below are measured
+    // against.
     recalculate_pet_stats(world, pet_oid);
 
-    // A fresh pet spawns full; a restored one keeps the vitals it was stored
-    // with (Java `setCurrentHp/Mp` from the row).
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
         if let Some(row) = &saved {
             v.cur_hp = row.cur_hp.min(f64::from(v.max_hp));
@@ -290,9 +231,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
             v.cur_mp = f64::from(v.max_mp);
         }
     }
-    // Java's restore marks a pet stored with `curHp < 1` as dead
-    // (`setDead(true)` + `stopHpMpRegeneration()`) and summons the corpse.
-    // Reachable now that pets can die (slice 14).
+    // A pet stored with less than 1 HP comes back dead.
     if saved.as_ref().is_some_and(|r| r.cur_hp < 1.0)
         && let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid)
     {
@@ -300,26 +239,13 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
         v.cur_hp = 0.0;
     }
     set_pet_link(world, owner_oid, Some(pet_oid));
-    // `collar.setEnchantLevel(pet.getLevel())` — at every summon, not only
-    // on a level-up.
     super::sync_collar_enchant(world, owner_oid, pet_oid);
-    // Java `PetInventory.restore`'s tail: "check for equipped items from other
-    // pets" — every worn item is re-judged against the *summoned* pet and
-    // unequipped if it fails, which is what stops a strider's saddle staying on
-    // a wolf. It runs here rather than at character load because the port keeps
-    // the pet inventory on the owner: there is no pet to judge against until
-    // this point. The link above must already exist for the conditions to see
-    // the pet as a summon at all.
+    // Must run after the owner link above, or the conditions don't see the pet
+    // as a summon.
     unequip_items_this_pet_cannot_wear(world, owner_oid, pet_oid);
-    // `Summon.onSpawn` → `updateAndBroadcastStatus(0)` → `refreshOverloaded`.
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
-    // `spawnMe` → `Summon.onSpawn` → `restoreEffects()`: the buffs this
-    // collar's pet was last put away with.
     super::restore::restore_effects(world, pet_oid);
-    // Java `Pet.spawnMe` → `startFeed()`: the food clock runs from summon.
     start_feed(world, pet_oid);
-    // `Pet.restore` → `setName(rset.getString("name"))`: the collar's named
-    // flag follows the saved name. A fresh pet never calls `setName`.
     if let Some(row) = &saved {
         crate::game_loop::servitor::pet_name::sync_collar_flag(
             world,
@@ -331,7 +257,6 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Summoned);
     broadcast_summon_info(world, pet_oid, true);
     send_pet_item_list(world, owner_oid);
-    // `SinEater.onSummonSpawn` and `BabyPets.onSummonSpawn`.
     (world.script_hooks.on_pet_summoned)(world, pet_oid);
     if let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, pet_oid) {
         crate::game_loop::quests::dispatch::notify_summon_spawn(world, owner_oid, pet_oid, npc_id);
@@ -339,15 +264,7 @@ pub(crate) fn summon_pet(world: &mut World, owner_oid: i32) -> Option<i32> {
     Some(pet_oid)
 }
 
-/// Equip or unequip an item in the pet's own paperdoll.
-///
-/// `PetInventory` wraps the ordinary `Inventory`, which already owns a
-/// paperdoll and all the slot-displacement rules — so a pet's armour reuses the
-/// player's equip logic wholesale rather than growing a second copy. Java does
-/// the same: `PetInventory extends Inventory`.
-///
-/// Toggling matches Java's `useEquippableItem`: clicking a worn item takes it
-/// off.
+/// Using a worn item takes it off.
 pub(crate) fn equip_pet_item(world: &mut World, owner_oid: i32, pet_oid: i32, object_id: i32) {
     let World { data, objects, .. } = world;
     let Some(pi) = objects.get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
@@ -364,32 +281,21 @@ pub(crate) fn equip_pet_item(world: &mut World, owner_oid: i32, pet_oid: i32, ob
             data::model::inventory::OpenSlots::NONE,
         );
     }
-    // `ItemSkillsListener` returns for a non-player owner.
+    // Pet gear grants the owner no item skills: the paperdoll events are
+    // dropped.
     pi.0.take_paperdoll_events();
-    // Gear changes the pet's defences, so its stats and the client's view of
-    // them both have to be rebuilt.
     recalculate_pet_stats(world, pet_oid);
     send_pet_item_list(world, owner_oid);
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
     broadcast_summon_info(world, pet_oid, false);
 }
 
-/// `Npc.INTERACTION_DISTANCE`-ish reach for a pet lifting an item — Java's
-/// `thinkPickUp` uses `maybeMoveToPawn(target, 36)`, the same 36 units the
-/// player path uses.
 const PET_PICKUP_RANGE: f64 = 36.0;
 
-/// `RequestPetGetItem` (0x98) — order the pet to fetch a ground item.
-///
-/// Every guard here is Java's, in Java's order, and each answers with
-/// `ActionFailed` rather than a message except the hunger one. A
-/// fortress' combat flag and a mercenary ticket lying in a castle's grounds may
-/// not be pocketed by a pet.
 pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((owner_oid, item_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
-    // `!player.hasPet()` — a servitor is not a pet and cannot fetch.
     let Some(pet_oid) = pet_of(world, owner_oid) else {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
@@ -402,9 +308,6 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     };
-    // `CastleManager.getCastle(item)` + `getSiegeGuardByItem(castle, item)` —
-    // a mercenary posting ticket lying on castle ground stays where it was
-    // dropped, pet or no pet.
     let on_castle_ticket = crate::game_loop::siege::doors::castle_grounds_at(world, item_oid)
         .is_some_and(|castle_id| {
             world
@@ -417,15 +320,12 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
-    // `pet.isDead() || pet.isControlBlocked()`.
     if helpers::is_dead(world, pet_oid)
         || crate::game_loop::skills::abnormal::is_control_blocked(world, pet_oid)
     {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
-    // `pet.isUncontrollable()` — a starved pet takes no orders, and this one
-    // *does* get told why.
     if is_uncontrollable(world, pet_oid) {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -435,9 +335,6 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
         return;
     }
 
-    // `setIntention(AI_INTENTION_PICK_UP, item)`: stop trailing the owner and
-    // walk. The follow flag comes back when the errand ends, which is what
-    // Java's `getFollowStatus()` save/restore around `doPickupItem` does.
     if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&pet_oid) {
         l.following = false;
     }
@@ -447,15 +344,11 @@ pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, bod
             item_object_id: item_oid,
         },
     );
-    // Think once now so a pet already standing on the item lifts it without
-    // waiting a tick — the same reason the player path thinks synchronously.
     pet_pickup_think(world, pet_oid);
 }
 
-/// The `SummonPickup` half of the summon think: walk, then lift.
-///
-/// Returns `true` while the errand is still running, which tells the caller to
-/// skip the follow tick — an errand outranks trailing the owner.
+/// Returns `true` while the errand is running, so the caller skips the follow
+/// tick.
 pub(crate) fn pet_pickup_think(world: &mut World, pet_oid: i32) -> bool {
     let Some(order) = world
         .objects
@@ -465,7 +358,6 @@ pub(crate) fn pet_pickup_think(world: &mut World, pet_oid: i32) -> bool {
         return false;
     };
     let item_oid = order.item_object_id;
-    // `checkTargetLost` — someone else lifted it, or it decayed.
     let gone = !world
         .objects
         .has_component::<data::model::components::commerce::GroundItem>(&item_oid);
@@ -486,13 +378,10 @@ pub(crate) fn pet_pickup_think(world: &mut World, pet_oid: i32) -> bool {
     false
 }
 
-/// Drop the errand and go back to trailing the owner (Java restores
-/// `getFollowStatus()` after `doPickupItem`).
 fn end_pickup(world: &mut World, pet_oid: i32) {
     world
         .objects
         .remove_component::<data::model::components::summons::SummonPickup>(&pet_oid);
-    // Java puts back the follow status it saved: a pet on Hold stays put.
     let hold = world
         .objects
         .has_component::<data::model::components::summons::SummonHold>(&pet_oid);
@@ -501,7 +390,6 @@ fn end_pickup(world: &mut World, pet_oid: i32) {
     }
 }
 
-/// Put `count` of `item` into the pet's bag under the object id `item_oid`.
 pub(super) fn put_in_pet_bag(
     world: &mut World,
     owner_oid: i32,
@@ -516,12 +404,7 @@ pub(super) fn put_in_pet_bag(
     }
 }
 
-/// `Pet.doPickupItem` — the pet's own version of the lift.
-///
-/// The loot rules are the **owner's**: drop protection is checked against the
-/// player, because Java passes `getOwner()` into the looter-party test and the
-/// pet has no party of its own. In a party that is not finders-keepers the
-/// item goes to the party's distribution instead of the pet's bag.
+/// Loot protection and party distribution are judged by the owner, not the pet.
 fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     use data::model::components::commerce::GroundItem;
     use network::server_packets::{SmParam, sm_ids};
@@ -538,7 +421,6 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     else {
         return;
     };
-    // "Cursed weapons" — a pet never lifts one.
     if crate::game_loop::items::cursed_weapon::is_cursed_item(world, g.item_id) {
         crate::game_loop::helpers::send_sm_to_client(
             world,
@@ -548,11 +430,9 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         );
         return;
     }
-    // `FortSiegeManager.isCombat(target.getId())`.
     if g.item_id == data::model::fort::COMBAT_FLAG {
         return;
     }
-    // `getDropProtection().tryPickUp(this)` → `tryPickUp(getOwner())`.
     if !crate::game_loop::items::ground_items::drop_protection_allows(world, &g, owner_oid) {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         crate::game_loop::helpers::send_sm_to_client(
@@ -563,8 +443,6 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         );
         return;
     }
-    // The owner's party, when its loot rule hands a lifted item to the party
-    // (anything but finders-keepers).
     let sharing_party = world
         .objects
         .get_component::<data::model::components::social::PartyRef>(&owner_oid)
@@ -574,9 +452,6 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
                 !matches!(p.distribution, data::model::party::LootRule::FindersKeepers)
             })
         });
-    // `_inventory.validateCapacity(target)` — the pet's own bag, not the
-    // owner's, and its own refusal message. Only asked when the item is
-    // going into that bag.
     if sharing_party.is_none() && !pet_inventory_has_room(world, owner_oid, g.item_id) {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         crate::game_loop::helpers::send_sm_bare_to_client(
@@ -586,7 +461,6 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         );
         return;
     }
-    // Loot protection, measured against the owner exactly as Java does.
     if g.owner_id != 0
         && world.tick < g.owner_until_tick
         && g.owner_id != owner_oid
@@ -617,7 +491,6 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     let Some(region) = position::region_cell_of(world, item_oid) else {
         return;
     };
-    // "Remove from the ground!" — `target.pickupMe(this)` shows the lift.
     if let Some(at) = maybe_position(world, item_oid) {
         crate::game_loop::net::broadcast::broadcast_near_region_in(
             world,
@@ -632,8 +505,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         data::model::inventory::ItemInstance::detached(0, g.item_id, g.count, g.enchant)
     });
 
-    // "Herbs": used on the spot through the item's handler, then destroyed
-    // whatever the handler answered.
+    // A herb is destroyed whatever its handler answers.
     let herb_handler = world
         .data
         .item_data
@@ -649,7 +521,6 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         {
             pi.0.remove_by_object_id(item_oid, g.count);
         }
-        // `broadcastStatusUpdate()`.
         send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
         return;
     }
@@ -680,9 +551,6 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     };
     crate::game_loop::helpers::send_sm_to_client(world, client_id, id, &params);
 
-    // "If owner is in party and it is not finders keepers, distribute the
-    // item instead of stealing it" — `Party.distributeItem(owner, target)`,
-    // measured from the owner.
     let owner_at = maybe_position(world, owner_oid).map(|p| (p.x, p.y));
     if let (Some(party_id), Some(owner_at)) = (sharing_party, owner_at) {
         if g.item_id == data::item_data::ADENA_ID {
@@ -713,8 +581,6 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
 
-/// `PetInventory.validateCapacity(item)` — a stackable the pet already holds,
-/// or a herb (`hasExImmediateEffect`), needs no new slot; anything else does.
 pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32) -> bool {
     let Some(pi) = world
         .objects
@@ -731,12 +597,6 @@ pub(crate) fn pet_inventory_has_room(world: &World, owner_oid: i32, item_id: i32
     pi.0.items().len() + slots <= world.cfg.npc.inventory_maximum_pet
 }
 
-/// `PetInventory.restore`'s validation pass: strip the equipped items whose
-/// `<cond>` the summoned pet does not satisfy.
-///
-/// Java's `unEquipItemInSlot` here is silent — no message, no packet — because
-/// the `PetItemList` that `summon_pet` sends next carries the corrected
-/// paperdoll anyway.
 fn unequip_items_this_pet_cannot_wear(world: &mut World, owner_oid: i32, pet_oid: i32) {
     let worn: Vec<(i32, i32)> = world
         .objects
@@ -766,7 +626,8 @@ fn unequip_items_this_pet_cannot_wear(world: &mut World, owner_oid: i32, pet_oid
         for object_id in failing {
             pi.0.unequip_item(object_id);
         }
-        // `ItemSkillsListener` returns for a non-player owner.
+        // Pet gear grants the owner no item skills: the paperdoll events are
+        // dropped.
         pi.0.take_paperdoll_events();
     }
     recalculate_pet_stats(world, pet_oid);

@@ -1,15 +1,9 @@
-//! Terrifying Chertuba (10763) — port of
-//! `dist/game/data/scripts/quests/Q10763_TerrifyingChertuba/`: Vorbos wants
-//! the Magic Chain Key off a Chertuba's Mirage or Illusion.
-
 use crate::scripts::chain_key_quest::ChainKeyQuest;
 
 pub const QUEST_NAME: &str = "Q10763_TerrifyingChertuba";
 
-// Monsters
 const CHERTUBA_MIRAGE: i32 = 23421;
 const CHERTUBA_ILLUSION: i32 = 23422;
-// Items
 const MAGIC_CHAIN_KEY: i32 = 39489;
 
 pub(in crate::scripts) const QUEST: ChainKeyQuest = ChainKeyQuest {

@@ -1,15 +1,3 @@
-//! Endless Revenge (748) — port of
-//! `dist/game/data/scripts/quests/Q00748_EndlessRevenge/`, a repeatable
-//! quest for 61–64 on the main class: Paterson sends the player to Shuvann,
-//! who wants two hundred Slaughterer's Marks from the Fields of Massacre;
-//! Captain Mathias pays.
-//!
-//! F193: Paterson's accept button and Shuvann's go-ahead button do their
-//! work but show no page (Java returns nothing for them), so the dialog
-//! just closed. The port shows the pages the buttons name. F176: the start
-//! button checks nothing; the port checks the level band and the subclass.
-//! Round 22: Shuvann's and Mathias's buttons answer at their own NPC.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, MainClass},
     StartRule,
@@ -26,7 +14,6 @@ const SLAUGHTERER_MARK: i32 = 47053;
 const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 64;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "petterzan_q0748_02.htm"),
     (MainClass, "petterzan_q0748_03.htm"),
@@ -73,8 +60,6 @@ impl QuestScript for Q00748EndlessRevenge {
                 }
                 ctx.start_quest();
             }
-            // J, fixed: Java acts on whichever NPC was last talked to; this button
-            // answers at its own NPC only.
             "schwann_q0748_03.htm"
                 if ctx.npc_id == SHUVANN && ctx.is_started() && ctx.is_cond(1) =>
             {

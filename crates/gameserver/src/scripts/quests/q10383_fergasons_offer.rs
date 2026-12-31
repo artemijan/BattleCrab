@@ -1,9 +1,3 @@
-//! Fergason's Offer (10383) — port of
-//! `dist/game/data/scripts/quests/Q10383_FergasonsOffer/`: twenty Unstable
-//! Petras for Aku. F176 on the start button. F226: it paid at any step, the
-//! Zofan of the southern district, where Fergason sends the player, had no
-//! petra, and Aku and Fergason were silent at a step each.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -20,25 +14,12 @@ const SIZRAK: i32 = 33669;
 const AKU: i32 = 33671;
 const FERGASON: i32 = 33681;
 const MONSTERS: [i32; 14] = [
-    23213, // Beggar Zofan
-    23214, // Beggar Zofan
-    23215, // Zofan
-    23216, // Zofan
-    23217, // Young Zofan
-    23218, // Young Zofan
-    23219, // Engineer Zofan
-    23227, // Beggar Zofan
-    23228, // Beggar Zofan
-    23229, // Zofan
-    23230, // Zofan
-    23231, // Young Zofan
-    23232, // Young Zofan
-    23237, // Engineer Zofan
+    23213, 23214, 23215, 23216, 23217, 23218, 23219, 23227, 23228, 23229, 23230, 23231, 23232,
+    23237,
 ];
 const UNSTABLE_PETRA: i32 = 34958;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "sofa_sizraku_q10383_04.html"),
     (
@@ -47,7 +28,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SIZRAK, Created, "sofa_sizraku_q10383_01.htm"),
     (SIZRAK, Started, "sofa_sizraku_q10383_06.html"),

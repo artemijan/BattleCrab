@@ -1,13 +1,3 @@
-//! Contract Execution (186) — port of
-//! `dist/game/data/scripts/quests/Q00186_ContractExecution/`: after 184,
-//! Lorain's certificate buys a metallograph research report for Nikola, a
-//! Leto Lizardman accessory goes to Luka, and Luka pays.
-//!
-//! F176: Lorain's start button checks the level and the certificate but not
-//! that 184 is done (185 gives the same certificate); the port checks what
-//! her offer checks.
-//! Round 22: every page answers at its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::nikola_chain::finish;
 use network::server_packets::quest_sounds;
@@ -17,18 +7,17 @@ pub const QUEST_NAME: &str = "Q00186_ContractExecution";
 const MAESTRO_NIKOLA: i32 = 30621;
 const RESEARCHER_LORAIN: i32 = 30673;
 const BLUEPRINT_SELLER_LUKA: i32 = 31437;
-// Items
 const LORAINES_CERTIFICATE: i32 = 10362;
 const METALLOGRAPH_RESEARCH_REPORT: i32 = 10366;
 const LETO_LIZARDMAN_ACCESSORY: i32 = 10367;
-// Monsters and their chance.
+// (monster, chance).
 const MONSTERS: [(i32, i32); 6] = [
-    (20577, 40),  // Leto Lizardman
-    (20578, 44),  // Leto Lizardman Archer
-    (20579, 46),  // Leto Lizardman Soldier
-    (20580, 88),  // Leto Lizardman Warrior
-    (20581, 50),  // Leto Lizardman Shaman
-    (20582, 100), // Leto Lizardman Overlord
+    (20577, 40),
+    (20578, 44),
+    (20579, 46),
+    (20580, 88),
+    (20581, 50),
+    (20582, 100),
 ];
 const MONSTER_IDS: [i32; 6] = [
     MONSTERS[0].0,
@@ -44,7 +33,6 @@ const MAX_LEVEL_FOR_EXP_SP: i32 = 47;
 
 pub struct Q00186ContractExecution;
 
-/// Lorain's offer: 184 done and her certificate held.
 fn offered(ctx: &QuestCtx) -> bool {
     ctx.other_quest_completed(crate::scripts::quests::q00184_art_of_persuasion::QUEST_NAME)
         && ctx.quest_items_count(LORAINES_CERTIFICATE) > 0
@@ -74,8 +62,6 @@ impl QuestScript for Q00186ContractExecution {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }

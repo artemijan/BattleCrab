@@ -1,7 +1,3 @@
-//! Crystallization (R12): the estimate opens the window, the crystallize
-//! needs it, rolls each extra and closes it, cancel closes it, and the grade
-//! gate and enchant bonus follow Java.
-
 use super::*;
 use data::item_data::kinds::{CrystalType, ItemKind};
 use data::model::components::player::InCrystallize;
@@ -77,7 +73,7 @@ fn the_estimate_lists_the_rewards_and_cancel_closes_it() {
         .iter()
         .find(|p| is_ex(p, server_packets::opcodes::EX_GET_CRYSTALIZING_ESTIMATION))
         .expect("estimation");
-    // Crystals plus the A weapon template's four extras.
+    // 5 entries: crystals plus the A weapon template's four extras.
     assert_eq!(i32::from_le_bytes(pkt[3..7].try_into().unwrap()), 5);
     assert_eq!(i32::from_le_bytes(pkt[7..11].try_into().unwrap()), 1461);
     assert!(world.objects.has_component::<InCrystallize>(&PLAYER));
@@ -101,8 +97,6 @@ fn crystallizing_rolls_each_extra() {
     let oid = give(&mut world, weapon);
     estimate(&mut world, oid);
     drain(&mut rx);
-    // Crystals always land; the first extra (Scroll: Enchant Weapon (A),
-    // 729) hits on a 0 roll; the other three miss.
     world
         .forced_rolls
         .borrow_mut()
@@ -121,14 +115,11 @@ fn enchant_past_three_adds_crystals() {
     let (world, _rx) = crystal_world();
     let weapon = a_weapon(&world);
     let t = world.data.item_data.get(weapon).unwrap();
-    // From +1 to +3 each step adds the bonus once.
     assert_eq!(t.crystal_count_at(3), t.crystal_count + 145 * 3);
-    // A weapon: 145 per step, 2e − 3 at +5.
+    // An A-grade weapon gets 145 crystals per step, `2e - 3` steps at +5.
     assert_eq!(t.crystal_count_at(5), t.crystal_count + 145 * 7);
 }
 
-/// The per-grade skill gate, one level short and just enough, and the crystal
-/// each grade melts into.
 #[test]
 fn each_grade_asks_its_own_skill_level() {
     const ITEM: i32 = 90_500;
@@ -178,7 +169,6 @@ fn each_grade_asks_its_own_skill_level() {
             crystal,
             "{grade:?}"
         );
-        // Ready for the next grade.
         world.objects.remove_component::<InCrystallize>(&PLAYER);
         world.bag_mut(PLAYER).remove_item(ITEM, 1);
     }

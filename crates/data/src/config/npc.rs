@@ -1,198 +1,73 @@
-//! `NPC.ini` — port of the `NPC_CONFIG_FILE` block of `Config.java`, scoped
-//! to the keys the G9 combat/AI slice consumes.
-
 use super::character::CHARACTER_CONFIG_FILE;
 use super::general::general_ini;
 use commons::config::PropertiesParser;
 use commons::number::ToNumber;
 
 pub const NPC_CONFIG_FILE: &str = "config/NPC.ini";
-/// The random-animation bounds live in `General.ini` in Java, not `NPC.ini`.
 
 #[derive(Debug, Clone)]
 #[expect(clippy::struct_excessive_bools, reason = "the on/off keys of NPC.ini")]
 pub struct NpcConfig {
-    /// `DefaultCorpseTime` (seconds) — decay delay for NPCs whose template
-    /// carries no `<corpseTime>`.
     pub default_corpse_time: i32,
-    /// `MaxDriftRange` — how far a monster may wander/chase from its spawn
-    /// before AI walks it back home.
     pub max_drift_range: i32,
-    /// `Min/MaxNpcAnimation` (seconds) — random social-animation interval for
-    /// non-attackable NPCs. `MaxNpcAnimation <= 0` disables animations
-    /// entirely (Java `hasRandomAnimation`).
     pub min_npc_animation: i32,
     pub max_npc_animation: i32,
-    /// `Min/MaxMonsterAnimation` (seconds) — same, for attackable NPCs.
     pub min_monster_animation: i32,
     pub max_monster_animation: i32,
-    /// `AltGameViewNpc` — when set, a *non-GM* player shift-clicking an NPC
-    /// opens the `NpcViewMod` info window (Java `Action` case 1 →
-    /// `Npc.onActionShift`) instead of a plain re-target.
+    /// Applies to non-GM players only.
     pub alt_game_view_npc: bool,
-    /// `ShowCrestWithoutQuest` — tax-zone NPCs fly the owning clan's crest
-    /// even when the castle's own `showNpcCrest` flag is off. `False` on this
-    /// dist, and nothing in Java ever sets the castle flag true, so the crest
-    /// display is operator-only.
     pub show_crest_without_quest: bool,
-    /// `ShowNpcLevel` — prefix every monster's title with `Lv <level>`
-    /// (Java `Creature.getTitle()`'s custom-title branch). True on this dist.
     pub show_npc_level: bool,
-    /// `ShowNpcAggression` — append `[A]` (aggressive) / `[G]` (calls clan
-    /// help) to every monster's title. True on this dist.
     pub show_npc_aggression: bool,
-    /// `EnableRandomEnchantEffect` — a custom rule giving every NPC's weapon a
-    /// random *visual* enchant level, i.e. the glow on a mob's blade (Java
-    /// `Npc` ctor: `Rnd.get(4, 21)`, rolled once per instance). Off in Java's
-    /// own default, **True on this dist**. When off the NPC shows its
-    /// template's `<equipment weaponEnchant>` instead.
     pub enable_random_enchant_effect: bool,
-    /// `AggroDistanceCheckEnabled` — the chase leash (`AttackableAI.thinkAttack`):
-    /// a monster dragged farther than the range below from its spawn drops
-    /// aggro and returns home. **True on this dist.**
     pub aggro_distance_check_enabled: bool,
-    /// `AggroDistanceCheckRange` — leash radius for a normal monster. Overridden
-    /// per spawn line by `<npc chaseRange="…">` (see [`crate::model::npc::Npc`]).
     pub aggro_distance_check_range: i32,
-    /// `AggroDistanceCheckRaids` — apply the leash to raid bosses too.
     pub aggro_distance_check_raids: bool,
-    /// `AggroDistanceCheckRaidRange` — leash radius when the monster is a raid.
     pub aggro_distance_check_raid_range: i32,
-    /// `AggroDistanceCheckInstances` — apply the leash inside instances too.
-    /// False on this dist (and in Java's default): an instanced monster is
-    /// already boxed in by the instance itself, so it is never leashed.
     pub aggro_distance_check_instances: bool,
-    /// `AggroDistanceCheckRestoreLife` — heal to full HP/MP on returning home.
     pub aggro_distance_check_restore_life: bool,
-    /// `RaidChaosTime` / `GrandChaosTime` / `MinionChaosTime` — how many think
-    /// ticks a raid boss, grand boss or minion must spend in combat before
-    /// `thinkAttack`'s target-chaos block starts rolling to lunge at somebody
-    /// other than whoever it is currently on. 10 apiece on this dist.
     pub raid_chaos_time: i32,
     pub grand_chaos_time: i32,
     pub minion_chaos_time: i32,
-    /// `VitalityConsumeByMob` / `VitalityConsumeByBoss` — the divisors in
-    /// `Attackable.getVitalityPoints` (2250 / 1125 on this dist). Only used at
-    /// level 85+; below that Java hard-codes 1000.
     pub vitality_consume_by_mob: i32,
     pub vitality_consume_by_boss: i32,
-    /// `RaidMinionRespawnTime` (ms, 300000 here) — how long a *raid* boss's
-    /// minion stays dead. A non-raid leader's minions don't come back at all
-    /// unless overridden below (Java's `respawnTime < 0 ? isRaid ? cfg : 0`).
+    /// Milliseconds. Minions of a non-raid leader don't respawn unless listed
+    /// in the custom times.
     pub raid_minion_respawn_time: i32,
-    /// `CustomMinionsRespawnTime` — per-npc-id overrides in *seconds*
-    /// (`22450,30;22371,120;…`, 23 entries on this dist). Present ids bypass
-    /// the raid-only rule entirely, so a `0` here means "never respawn" even
-    /// for a raid minion.
+    /// Per-npc-id overrides in seconds; listed ids bypass the raid-only rule,
+    /// so 0 means never respawn even for a raid minion.
     pub custom_minions_respawn_time: rustc_hash::FxHashMap<i32, i32>,
-    /// `ForceDeleteMinions` (False here) — despawn a leader's minions when it
-    /// dies even if it isn't a raid boss.
     pub force_delete_minions: bool,
-    /// `RaidHpRegenMultiplier` / `RaidMpRegenMultiplier` as fractions (Java
-    /// divides the percentage by 100). Both 100 % on this dist.
     pub raid_hp_regen_multiplier: f64,
     pub raid_mp_regen_multiplier: f64,
-    /// `HpRegenMultiplier` / `MpRegenMultiplier` from `Player.ini`, applied
-    /// to non-raid NPCs (Java reads the same globals for players and NPCs).
     pub hp_regen_multiplier: f64,
-    /// `PetHpRegenMultiplier` / `PetMpRegenMultiplier` — Java's
-    /// `RegenHPFinalizer`/`RegenMPFinalizer` pet branch applies these to the
-    /// pet's own per-level regen, not the NPC multipliers above. Both 100
-    /// (×1.0) on this dist, so they only matter to a server that retunes them —
-    /// which is exactly why they should not be silently inlined as 1.0.
-    /// `DisableRaidCurse` — turns the anti-farming raid curse off entirely.
-    /// **False** on this dist (and in Java's default), so the curse is live.
+    /// Pets use their own multipliers on per-level regen, not the NPC ones.
     pub disable_raid_curse: bool,
     pub pet_hp_regen_multiplier: f64,
     pub pet_mp_regen_multiplier: f64,
     pub mp_regen_multiplier: f64,
-    /// `CpRegenMultiplier` (`Player.ini`) — players only, since only players
-    /// have CP. Java applies it in `RegenCPFinalizer` exactly as its HP/MP
-    /// siblings do; it was the one of the three this port never parsed.
     pub cp_regen_multiplier: f64,
-    /// `MinNPCLevelForMagicPenalty` (78) — the Gracia rule "when a character is
-    /// 3+ levels below a level-78+ monster, that monster resists magic more
-    /// often". Below this NPC level `Formulas.calcMagicSuccess` leaves its
-    /// `targetModifier` at 1.0, so below it the bare `1.3^levelDiff` term is
-    /// the whole penalty.
     pub min_npc_level_for_magic_penalty: i32,
-    /// `SkillChancePenaltyForLvLDifferences` — multiplier on the magic-failure
-    /// term for -3 … -6 level differences, indexed by
-    /// `targetLevel - casterLevel - 2` and clamped to the last entry.
+    /// Indexed by `targetLevel - casterLevel - 2`, clamped to the last entry.
     pub skill_chance_penalty_for_lvl_differences: Vec<f64>,
-    /// `MinNPCLevelForDmgPenalty` / `SkillDmgPenaltyForLvLDifferences` — the
-    /// **damage** counterpart, read by `Formulas.calculatePvpPveBonus`'s `PvE`
-    /// branch: hitting a non-raid NPC of at least this level that is 2+ levels
-    /// above you multiplies the damage by the table entry at
-    /// `levelDiff - 1` (clamped to the last).
-    ///
-    /// This dist ships an eight-entry table running down to **×0.25**, much
-    /// steeper than Mobius' four-entry default. Its two siblings —
-    /// `DmgPenaltyForLvLDifferences` and `CritDmgPenaltyForLvLDifferences` —
-    /// are parsed by Java's `Config` and then read by nothing at all, so they
-    /// are deliberately not modelled here.
+    /// The table entry is picked at `levelDiff - 1`, clamped to the last.
     pub min_npc_level_for_dmg_penalty: i32,
     pub skill_dmg_penalty_for_lvl_differences: Vec<f64>,
-    /// `AnnounceMammonSpawn` — shout a server-wide line naming the nearest
-    /// castle each time one of the three Mammon merchants relocates
-    /// (`ai/others/Mammons/*`). **True** on this dist; Java defaults it false.
     pub announce_mammon_spawn: bool,
 
-    // --- NPC.ini's remaining live keys (row 14) ---------------------------
-    /// `MaximumSlotsForPet` (Java `INVENTORY_MAXIMUM_PET`) — the pet bag's
-    /// slot count, and the limit the `GMViewItemList` header carries.
     pub inventory_maximum_pet: usize,
-    /// `Raid{P,M}{Attack,Defence}Multiplier`, already divided by 100 — Java
-    /// stores `getDouble(key, 100) / 100`, so the shipped `100` is **×1.0**
-    /// and reading the raw number as a multiplier would buff every raid boss
-    /// a hundredfold.
+    /// Already divided by 100: an ini value of 100 is x1.0.
     pub raid_p_atk_multiplier: f64,
     pub raid_m_atk_multiplier: f64,
     pub raid_p_def_multiplier: f64,
     pub raid_m_def_multiplier: f64,
-    /// `RaidMinRespawnMultiplier` / `RaidMaxRespawnMultiplier` — scale a raid
-    /// boss's respawn window. Both 1.0 here.
     pub raid_min_respawn_multiplier: f64,
     pub raid_max_respawn_multiplier: f64,
-    /// `SpoiledCorpseExtendTime` (seconds) — a spoiled corpse lingers this
-    /// much longer before decaying, so the sweeper has time to reach it.
     pub spoiled_corpse_extend_time: i32,
-    /// `CorpseConsumeSkillAllowedTimeBeforeDecay` (ms) — a corpse this close
-    /// to decaying is too old to sweep or harvest.
     pub corpse_consume_skill_allowed_time_before_decay: i32,
-    // All four are wired; at the shipped values the other three (all but
-    // `AltAttackableNpcs`) leave their Java branches inert.
-    //
-    /// `AltMobAgroInPeaceZone` — **True**. `AttackableAI:169` reads
-    /// `if (!ALT_MOB_AGRO_IN_PEACEZONE && target.isInsideZone(PEACE) &&
-    /// target.isInsideZone(NO_PVP))`, so with it on the skip never fires and
-    /// mobs aggro everywhere. Java asks it only in `isAggressiveTowards`'s
-    /// monster arm for a target with no player behind it (a fake player), and
-    /// only inside a `NO_PVP` zone, which only a `NoPvPZone` sets — the
-    /// datapack defines none. Read by `fake_player::notice_fake_players`
-    /// (round 47).
     pub alt_mob_agro_in_peace_zone: bool,
-    /// `AltAttackableNpcs` — **False** on this dist (Java/retail default
-    /// `True`). It feeds `Npc.canBeAttacked()`, not
-    /// `isAttackable()`, and the one caller is `Creature.onForcedAttack`'s
-    /// `!target.canBeAttacked() && !allowPeaceAttack` refusal — so with it on
-    /// that refusal never fires for an NPC. Read by
-    /// `combat::target::attackable::npc_can_be_attacked` on the Ctrl-attack path; skills
-    /// never consult it (Java's `Enemy.java` doesn't either).
     pub alt_attackable_npcs: bool,
-    /// `AttackablesCampPlayerCorpses` — **False**: `AttackableAI:486` folds
-    /// `(target.isPlayer() && !ATTACKABLES_CAMP_PLAYER_CORPSES &&
-    /// target.isAlikeDead())` into the drift-home test, so a mob that killed
-    /// someone out past `MaxDriftRange` walks back instead of standing over
-    /// the body; with it on the mob stays by the corpse (the AI target a kill
-    /// leaves behind, `NpcAi.target`). Read by `npc::ai::think::think_active`.
     pub attackables_camp_player_corpses: bool,
-    /// `GuardAttackAggroMob` — **False**. `Monster:79` reads
-    /// `if (GUARD_ATTACK_AGGRO_MOB && getTemplate().isAggressive() &&
-    /// (attacker instanceof Guard))`, and `AttackableAI:412` has a guard's
-    /// scan hate the monsters that answer open to it. Read by
-    /// `combat::target::attackable::is_auto_attackable` and
-    /// `npc::ai::perception::guard_mob_scan`.
     pub guard_attack_aggro_mob: bool,
 }
 
@@ -233,14 +108,10 @@ impl Default for NpcConfig {
             mp_regen_multiplier: 1.0,
             vitality_consume_by_boss: 1125,
             min_npc_level_for_magic_penalty: 78,
-            // Java's `Config` default for this key is the string "unknown",
-            // which `parseConfigLine` turns into an empty array; this dist sets
-            // it explicitly, so mirror the dist value as the default.
             skill_chance_penalty_for_lvl_differences: vec![2.5, 3.0, 3.25, 3.5],
             min_npc_level_for_dmg_penalty: 78,
             skill_dmg_penalty_for_lvl_differences: vec![0.8, 0.7, 0.65, 0.62],
             announce_mammon_spawn: false,
-            // These thirteen match the dist as well as Java's own fallbacks.
             inventory_maximum_pet: 12,
             raid_p_atk_multiplier: 1.0,
             raid_m_atk_multiplier: 1.0,
@@ -272,8 +143,6 @@ impl NpcConfig {
         Self::from_parsers(&p, &g, &c)
     }
 
-    /// `p` is `NPC.ini`, `g` `General.ini` (the idle animations) and `c` the
-    /// character file (the regen multipliers).
     #[must_use]
     pub fn from_parsers(p: &PropertiesParser, g: &PropertiesParser, c: &PropertiesParser) -> Self {
         let d = Self::default();
@@ -345,7 +214,6 @@ impl NpcConfig {
             inventory_maximum_pet: p
                 .get_int("MaximumSlotsForPet", d.inventory_maximum_pet.to_i32())
                 .to_usize(),
-            // Java stores these already divided by 100 — see the field docs.
             raid_p_atk_multiplier: f64::from(p.get_float("RaidPAttackMultiplier", 100.0)) / 100.0,
             raid_m_atk_multiplier: f64::from(p.get_float("RaidMAttackMultiplier", 100.0)) / 100.0,
             raid_p_def_multiplier: f64::from(p.get_float("RaidPDefenceMultiplier", 100.0)) / 100.0,
@@ -376,10 +244,6 @@ impl NpcConfig {
     }
 }
 
-/// Java `Config.parseConfigLine` — a comma-separated float list. An unparseable
-/// or empty value falls back to the default rather than failing the boot (Java
-/// would hand back an empty array; an empty penalty table is indistinguishable
-/// from "no penalty", which is the same outcome as the fallback on this dist).
 fn parse_config_line(raw: &str, fallback: Vec<f64>) -> Vec<f64> {
     let parsed: Vec<f64> = raw
         .split(',')

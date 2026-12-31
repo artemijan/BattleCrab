@@ -1,8 +1,3 @@
-//! Taking a castle the way Java does: the attacking clan's leader casts an
-//! Imprint on the throne-room Holy Artifact (`HOLYTHING` target →
-//! `PossessHolything` → `TakeCastle` → `Castle.engrave`). Plus the other
-//! selection-testing target types that share its resolver.
-
 use super::*;
 use crate::game_loop::skills::cast::target::selection_fits;
 use crate::game_loop::skills::cast::{resolve_cast_target, use_magic_on};
@@ -15,11 +10,9 @@ const LEADER: i32 = 8003;
 const CID: u32 = 1;
 const ARTIFACT: i32 = NPC_OID + 20;
 const IMPRINT_OF_LIGHT: i32 = 19034;
-/// `hitTime` 120 000 ms, and a little over.
+/// The Imprint's `hitTime` is 120 000 ms, and a little over.
 const IMPRINT_CAST_TICKS: u64 = 1300;
 
-/// Castle 3 under siege by clan 700, whose leader stands 50 units from the
-/// Holy Artifact with Imprint of Light — the real dist skill — in their book.
 fn engrave_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = cast_test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
@@ -69,8 +62,6 @@ fn cast_imprint(world: &mut World) {
     advance_ticks(world, IMPRINT_CAST_TICKS);
 }
 
-/// The whole path: the leader's finished cast hands the castle to their clan
-/// on the Imprint's side, and the siege roles flip.
 #[test]
 fn engraving_the_holy_artifact_takes_the_castle() {
     let (mut world, mut rx) = engrave_world();
@@ -92,8 +83,6 @@ fn engraving_the_holy_artifact_takes_the_castle() {
     );
 }
 
-/// Clicking the artifact is just a click — Java's `Artefact` has no
-/// `onAction` of its own, and the castle used to change hands right here.
 #[test]
 fn touching_the_holy_artifact_takes_nothing() {
     let (mut world, _rx) = engrave_world();
@@ -102,17 +91,13 @@ fn touching_the_holy_artifact_takes_nothing() {
     assert_eq!(world.clans[&500].castle_id, 3);
 }
 
-/// `PossessHolything` turns away everyone but an attacking clan's leader
-/// standing at the artifact.
 #[test]
 fn only_an_attacking_leader_at_the_artifact_may_engrave() {
-    // A clan member who is not the leader.
     let (mut world, _rx) = engrave_world();
     world.clans.get_mut(&700).unwrap().leader_id = 9999;
     cast_imprint(&mut world);
     assert_eq!(world.clans[&700].castle_id, 0, "not the leader");
 
-    // A leader whose clan is not attacking this castle.
     let (mut world, _rx) = engrave_world();
     world
         .sieges
@@ -123,13 +108,11 @@ fn only_an_attacking_leader_at_the_artifact_may_engrave() {
     cast_imprint(&mut world);
     assert_eq!(world.clans[&700].castle_id, 0, "not an attacker");
 
-    // No siege running.
     let (mut world, _rx) = engrave_world();
     world.sieges.get_mut(&3).unwrap().in_progress = false;
     cast_imprint(&mut world);
     assert_eq!(world.clans[&700].castle_id, 0, "no siege in progress");
 
-    // Too far from the artifact (`castRange` 85).
     let (mut world, mut rx) = engrave_world();
     world.position_mut(ARTIFACT).x = 600;
     drain(&mut rx);
@@ -141,8 +124,6 @@ fn only_an_attacking_leader_at_the_artifact_may_engrave() {
     ));
 }
 
-/// `HOLYTHING` accepts a Holy Artifact and nothing else, with Java's
-/// "incorrect target" rather than the generic invalid-target line.
 #[test]
 fn holything_resolves_only_to_an_artifact() {
     let (mut world, _rx) = engrave_world();
@@ -165,15 +146,13 @@ fn holything_resolves_only_to_an_artifact() {
     assert_eq!(resolve(None), Err(sm_ids::THAT_IS_AN_INCORRECT_TARGET));
 }
 
-/// `ARTILLERY` — the Swoop Cannon's shots: a standing, HP-showing door of a
-/// castle under siege, attacked by someone outside the owning clan.
 #[test]
 fn artillery_accepts_only_a_besieged_enemy_gate() {
     use data::door_data::DoorOpenMethod;
 
     let (mut world, _rx) = engrave_world();
-    // Before the doors: a door takes the next runtime object id, and a
-    // fixture NPC placed on that id afterwards would replace it.
+    // Placed before the doors: a door takes the next runtime object id, and a
+    // fixture NPC put on that id later would replace it.
     let mob = NPC_OID + 21;
     add_test_npc(&mut world, mob, 20001, "Monster", 5, 60, 0, 0);
     let gate_template = |id: i32, y: i32, show_hp: bool| {
@@ -210,7 +189,6 @@ fn artillery_accepts_only_a_besieged_enemy_gate() {
     assert!(!fits(&world, LEADER, ARTIFACT));
     assert!(!fits(&world, mob, gate), "doors can't be attacked by NPCs");
 
-    // The owning clan's own cannon does not fire on its own gate.
     world
         .objects
         .get_component_mut::<Player>(&LEADER)
@@ -219,9 +197,6 @@ fn artillery_accepts_only_a_besieged_enemy_gate() {
     assert!(!fits(&world, LEADER, gate));
 }
 
-/// The rest of the family: an outpost for `ADVANCE_BASE`, nothing at all for
-/// `FORTRESS_FLAGPOLE` (the caster stands in no fortress), and the three handlers that
-/// resolve to null.
 #[test]
 fn the_remaining_narrow_target_types() {
     let (mut world, _rx) = engrave_world();
@@ -258,9 +233,6 @@ fn the_remaining_narrow_target_types() {
     assert!(!TargetType::HolyThing.resolves_to_nothing());
 }
 
-/// The Imprint's `<startEffects>`: as the cast begins, the castle's defenders
-/// (the owner here) hear "The opposing clan has started Imprint of Light".
-/// The attackers do not.
 #[test]
 fn starting_an_imprint_warns_the_defenders() {
     let (mut world, mut rx) = engrave_world();
@@ -288,10 +260,6 @@ fn starting_an_imprint_warns_the_defenders() {
     assert!(world.clans[&700].castle_id != 3, "nothing engraved yet");
 }
 
-/// `Castle.setSide` → `ExCastleState` to everyone and `spawnSideNpcs`: the
-/// castle's own NPCs of the light side stand while it is on that side, the dark
-/// one's when it turns. `CastleSideEffect` repeats every castle's side to a
-/// player entering a castle town.
 #[test]
 fn a_castle_side_has_its_npcs_and_its_banner() {
     use crate::game_loop::siege::side;
@@ -299,7 +267,6 @@ fn a_castle_side_has_its_npcs_and_its_banner() {
     const PROCLAIMER: i32 = 81_002;
     const CHAMBERLAIN_OF_DARKNESS: i32 = 81_003;
     const ANOTHER_CASTLES: i32 = 81_004;
-    /// One of the towns the script names.
     const GIRAN_TOWN_ZONE: i32 = 11020;
 
     let (mut world, _db, _l) = quest_test_world();
@@ -337,7 +304,6 @@ fn a_castle_side_has_its_npcs_and_its_banner() {
     };
     let standing = |world: &World, id: i32| world.npcs_with_id(id).len();
 
-    // Neutral: nobody.
     side::spawn_side_npcs(&mut world, 3);
     assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 0);
 
@@ -352,7 +318,6 @@ fn a_castle_side_has_its_npcs_and_its_banner() {
     );
     assert!(drain(&mut rx).contains(&state(1)), "light, to all online");
 
-    // The same side again changes nothing and says nothing.
     side::set_side(&mut world, 3, CastleSide::Light);
     assert_eq!(standing(&world, CHAMBERLAIN_OF_LIGHT), 1);
     assert!(!drain(&mut rx).contains(&state(1)));

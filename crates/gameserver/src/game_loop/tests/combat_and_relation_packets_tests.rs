@@ -1,6 +1,3 @@
-//! Attack stances, `PvP` relations, HP bars and other packets sent around a
-//! fight. Deterministic: no roll, no wall clock.
-
 use super::*;
 use data::model::components::stats::BarCheck;
 use network::server_packets::opcodes;
@@ -9,11 +6,6 @@ const ME: i32 = 23_101;
 const OTHER: i32 = 23_102;
 const MOB: i32 = 23_201;
 
-// --- §4: NPC attack stance --------------------------------------------------
-
-/// `clientStartAutoAttack`: the first hit broadcasts `AutoAttackStart`, a
-/// second while the flag is up does not; `clientStopAutoAttack` (the ACTIVE
-/// intention) broadcasts `AutoAttackStop` once.
 #[test]
 fn an_npc_broadcasts_its_attack_stance_once() {
     let (mut world, ..) = test_world();
@@ -41,10 +33,6 @@ fn an_npc_broadcasts_its_attack_stance_once() {
     assert!(!crate::game_loop::combat::has_attack_stance(&world, MOB));
 }
 
-// --- §5: teleport packet order ----------------------------------------------
-
-/// `teleToLocation`: `ActionFailed` on the second casting bar ahead of the
-/// `TeleportToLocation`.
 #[test]
 fn a_teleport_sends_the_second_bar_action_failed_first() {
     let (mut world, ..) = test_world();
@@ -61,8 +49,6 @@ fn a_teleport_sends_the_second_bar_action_failed_first() {
     assert!(tele_at.is_some(), "TeleportToLocation sent");
     assert!(bar_at < tele_at);
 }
-
-// --- §10, §11: AbnormalStatusUpdate sub-level and aura time -----------------
 
 #[test]
 fn abnormal_status_update_writes_the_sub_level_and_an_untimed_aura() {
@@ -92,8 +78,6 @@ fn abnormal_status_update_writes_the_sub_level_and_an_untimed_aura() {
     assert_eq!(aura_time, -1, "an aura reads -1");
 }
 
-// --- §22: MagicSkillUse ground point -----------------------------------------
-
 #[test]
 fn a_raw_magic_skill_use_carries_the_ground_point() {
     let with = server_packets::magic_skill_use_raw(
@@ -116,17 +100,13 @@ fn a_raw_magic_skill_use_carries_the_ground_point() {
     );
 }
 
-// --- §24: onActionRequest after the packet's refusals -----------------------
-
-/// An unknown skill is refused by `RequestMagicSkillUse` itself, before
-/// `onActionRequest`: the spawn protection stands.
 #[test]
 fn a_refused_unknown_skill_keeps_the_spawn_protection() {
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, ME, 1000, 1000, 0);
     world.player_mut(ME).spawn_protect_end_tick = world.tick + 6_000;
     let mut w = PacketWriter::new();
-    w.write_i32(999_999); // no such skill
+    w.write_i32(999_999);
     w.write_i32(0);
     w.write_u8(0);
     crate::game_loop::skills::cast::handle_request_magic_skill_use(&mut world, 1, &w.into_bytes());
@@ -135,10 +115,6 @@ fn a_refused_unknown_skill_keeps_the_spawn_protection() {
     ));
 }
 
-// --- §28, §31: relation loop ------------------------------------------------
-
-/// `updatePvPFlag`'s visible-player loop skips an onlooker the hidden GM is
-/// not visible for — its summons' entries included.
 #[test]
 fn a_hidden_gm_flag_change_tells_no_onlooker() {
     let (mut world, ..) = test_world();
@@ -150,8 +126,6 @@ fn a_hidden_gm_flag_change_tells_no_onlooker() {
     assert_eq!(drain_count(&mut other, opcodes::RELATION_CHANGED), 0);
 }
 
-/// The same loop records what the onlooker now knows, so a later check with
-/// nothing changed sends no second `RelationChanged`.
 #[test]
 fn a_flag_change_records_the_onlookers_relation() {
     let (mut world, ..) = test_world();
@@ -165,10 +139,7 @@ fn a_flag_change_records_the_onlookers_relation() {
     assert_eq!(drain_count(&mut other, opcodes::RELATION_CHANGED), 0);
 }
 
-// --- §30: party window bar brackets -----------------------------------------
-
-/// `needHpUpdate`: a bar seeded at 352 points moves one bracket per point;
-/// a change inside the bracket is not news, leaving it is.
+/// The bar is 352 points wide: a change inside one bracket sends nothing.
 #[test]
 fn a_bar_update_waits_for_the_bar_to_leave_its_bracket() {
     let mut bar = BarCheck::new(352.0);
@@ -180,9 +151,7 @@ fn a_bar_update_waits_for_the_bar_to_leave_its_bracket() {
     assert!(bar.need(200.0, 300.0), "a bar under 352 points always");
 }
 
-// --- §34: trade rows ----------------------------------------------------------
-
-/// `new ItemInfo(TradeItem)`: no mana (-1), no time (-9999).
+/// A trade row carries no mana (-1) and no time (-9999).
 #[test]
 fn a_trade_row_carries_no_mana_or_time() {
     let (mut world, ..) = test_world();

@@ -1,14 +1,8 @@
-//! `handlers/items/FatedSupportBox` and `PaulinasSupportBox`: boxes that
-//! open into a class-appropriate box or gear set. The choice is a table on
-//! race and class category, so each handler reduces to "pick the rewards,
-//! then swap the box for them".
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use network::server_packets::{SmParam, sm_ids, system_message_with};
 
-// `Race` ordinals.
 const HUMAN: i32 = 0;
 const ELF: i32 = 1;
 const DARK_ELF: i32 = 2;
@@ -17,7 +11,6 @@ const DWARF: i32 = 4;
 const KAMAEL: i32 = 5;
 const ERTHEIA: i32 = 6;
 
-// `PlayerClass` ids the tables single out.
 const GLADIATOR: i32 = 2;
 const WARLORD: i32 = 3;
 const DUELIST: i32 = 88;
@@ -27,7 +20,6 @@ const TYRR_DREADNOUGHT: i32 = 153;
 const TYRR_TITAN: i32 = 154;
 const TYRR_GRAND_KHAVATARI: i32 = 155;
 
-/// What the tables read about the opener.
 struct Opener {
     race: i32,
     class_id: i32,
@@ -54,8 +46,6 @@ impl Opener {
     }
 }
 
-/// How both handlers begin: who opens the box and the box's item id. `None`
-/// without them, or with a bag too full, which is said.
 fn opening(
     world: &World,
     client_id: u32,
@@ -67,8 +57,6 @@ fn opening(
     (!inventory_full(world, client_id, player)).then_some((opener, item_id))
 }
 
-/// The shared tail of both handlers: `isInventoryUnder80(false)`, then the
-/// box is destroyed and each reward added with its "You have earned" line.
 fn swap_box(
     world: &mut World,
     client_id: u32,
@@ -108,7 +96,6 @@ fn unsuitable(world: &World, client_id: u32, item_id: i32) {
     );
 }
 
-/// `FatedSupportBox.onItemUse` (item 37314).
 pub(super) fn use_fated_box(
     world: &mut World,
     client_id: u32,
@@ -128,8 +115,6 @@ pub(super) fn use_fated_box(
     let Some((o, item_id)) = opening(world, client_id, player, item_object_id) else {
         return false;
     };
-    // "Characters that have gone through their 2nd class transfer/1st
-    // liberation will be able to open the Fated Support Box at level 40."
     if o.level < 40
         || o.cat(world, "FIRST_CLASS_GROUP")
         || (o.race != ERTHEIA && o.cat(world, "SECOND_CLASS_GROUP"))
@@ -137,7 +122,7 @@ pub(super) fn use_fated_box(
         unsuitable(world, client_id, item_id);
         return false;
     }
-    // Past level 84 the box goes and nothing comes out; Java's own text.
+    // Past level 84 the box is consumed and nothing comes out.
     if o.level > 84 {
         super::etc_item::destroy_used_item(world, player, item_object_id);
         helpers::send_message(
@@ -173,14 +158,12 @@ pub(super) fn use_fated_box(
     true
 }
 
-/// The five `PaulinasSupportBox` boxes, D to R.
 const BOX_D_GRADE: i32 = 46849;
 const BOX_C_GRADE: i32 = 46850;
 const BOX_A_GRADE: i32 = 46851;
 const BOX_S_GRADE: i32 = 46852;
 const BOX_R_GRADE: i32 = 46919;
 
-/// One grade's reward ids, in Java's constant names.
 struct Grade {
     heavy: i32,
     light: i32,
@@ -281,7 +264,6 @@ const S: Grade = Grade {
     bolts: (9637, 5000),
 };
 
-/// The D-grade table: Java's own branches, by the `RECOM_*` categories.
 fn d_grade_rewards(world: &World, o: &Opener) -> Vec<(i32, i64)> {
     let g = &D;
     match o.race {
@@ -310,8 +292,6 @@ fn d_grade_rewards(world: &World, o: &Opener) -> Vec<(i32, i64)> {
     }
 }
 
-/// The C, A and S tables share one shape; only the two "named class" checks
-/// move (Gladiator/Warlord for C and A, Duelist/Dreadnought for S).
 fn mid_grade_rewards(
     world: &World,
     o: &Opener,
@@ -355,9 +335,6 @@ fn mid_grade_rewards(
     }
 }
 
-/// Orcs, D to S. **F156:** Java's C-grade branch hands an Orc mystic the
-/// *light* armor box with the staff; D, A and S all give the robe, so C does
-/// here too.
 fn orc_rewards(world: &World, o: &Opener, g: &Grade) -> Vec<(i32, i64)> {
     if o.cat(world, "RECOM_ORCM_GROUP") {
         vec![(g.robe, 1), (g.staff, 1)]
@@ -376,7 +353,6 @@ fn ertheia_rewards(o: &Opener, g: &Grade) -> Vec<(i32, i64)> {
     }
 }
 
-/// The R-grade table: sorted by the sixth-class (awakened) groups.
 fn r_grade_rewards(world: &World, o: &Opener) -> Vec<(i32, i64)> {
     const HEAVY: i32 = 46924;
     const LIGHT: i32 = 46925;
@@ -444,12 +420,8 @@ fn r_grade_rewards(world: &World, o: &Opener) -> Vec<(i32, i64)> {
     }
 }
 
-/// `PaulinasSupportBox.onItemUse`.
-///
-/// **F155:** Java destroys the box before it looks at the class, so a class
-/// no branch names (the D box's six base classes, an un-awakened Orc with
-/// the R box) loses the box and gets nothing. Here the rewards are picked
-/// first and an empty pick refuses the use, box kept.
+/// Rewards are picked before the box is destroyed: a class that no branch names
+/// keeps the box.
 pub(super) fn use_paulinas_box(
     world: &mut World,
     client_id: u32,

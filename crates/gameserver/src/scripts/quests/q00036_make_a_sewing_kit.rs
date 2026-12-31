@@ -1,35 +1,17 @@
-//! Make a Sewing Kit (36) — `quests/Q00036_MakeASewingKit`, Salvation's
-//! level-85 version. Head Blacksmith Ferris wants five Reinforced Iron from
-//! Reinforced Iron Golems, then 180 Iron Ore and 360 Cokes, for the Sewing
-//! Kit.
-//!
-//! As in Java, the events check no cond and the quest has no prerequisite.
-//! F58 (see `q00034_in_search_of_cloth`): the iron goes to the party member
-//! picked, not to the killer.
-//!
-//! F59: Java asks for 180 Iron Ore and 360 Cokes (its pages and its
-//! `takeItems`) but checks for only 10 of each, so ten of each made the kit
-//! and took what there was. The port checks for 180 and 360.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills::{self, PartyDrop};
 
-// NPC
 const FERRIS: i32 = 30847;
-// Monster
 const REINFORCED_IRON_GOLEM: i32 = 20566;
-// Items
 const IRON_ORE: i32 = 36521;
 const COKES: i32 = 36561;
 const SEWING_KIT: i32 = 7078;
 const REINFORCED_IRON: i32 = 7163;
-// Misc
 const MIN_LEVEL: i32 = 85;
 const IRON_COUNT: i64 = 5;
 const IRON_ORE_COUNT: i64 = 180;
 const COKES_COUNT: i64 = 360;
 
-/// A coin flip decides.
 const DROPS: &[PartyDrop] = &[PartyDrop {
     from: &[REINFORCED_IRON_GOLEM],
     cond: 1,
@@ -93,8 +75,6 @@ impl QuestScript for Q00036MakeASewingKit {
         }
         match event {
             "30847-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;

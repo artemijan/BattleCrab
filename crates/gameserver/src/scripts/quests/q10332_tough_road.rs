@@ -1,10 +1,3 @@
-//! Tough Road (10332) — port of `dist/game/data/scripts/quests/Q10332_ToughRoad/`:
-//! after Start of Fate, Pa'agrio Lord Kakai sends the player to Bathis.
-//!
-//! The first walk into the Ruins of Ye Sagira exit zone (12016) by a player
-//! who could take the quest plays `SI_ILLUSION_04_QUE` once, and 11 s later
-//! "Pa'agrio Lord Kakai is calling for you."
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, Levels, NotRace},
@@ -15,7 +8,6 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10332_ToughRoad";
 
-// NPCs
 const KAKAI: i32 = 30565;
 const BATHIS: i32 = 30332;
 
@@ -23,13 +15,11 @@ const MIN_LEVEL: i32 = 20;
 const MAX_LEVEL: i32 = 40;
 const ZONE_ID: i32 = 12016;
 const MOVIE_VAR: &str = "Q10332_MOVIE";
-/// `Movie.SI_ILLUSION_04_QUE`.
 const SI_ILLUSION_04_QUE: i32 = 107;
 const PA_AGRIO_LORD_KAKAI_IS_CALLING_FOR_YOU: i32 = 1_811_225;
 const TOP_CENTER: i32 = 2;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "30565-05.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "30565-04.html"),
@@ -39,7 +29,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KAKAI, Created, "30565-01.htm"),
     (KAKAI, Started, "30565-06.html"),
@@ -94,8 +83,6 @@ impl QuestScript for Q10332ToughRoad {
         }
     }
 
-    /// The `SCREEN_MSG` timer: Java's `onEvent` shows it only while the
-    /// player still has no quest state.
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
         if name == "SCREEN_MSG" && !ctx.has_qs() {
             ctx.send_screen_message_npc_string(

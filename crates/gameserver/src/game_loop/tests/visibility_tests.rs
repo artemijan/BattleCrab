@@ -2,9 +2,6 @@ use super::*;
 use crate::game_loop::net::broadcast::broadcast_to_others;
 use commons::number::ToNumber;
 
-/// Leaving the world (logout here; restart/disconnect share the path)
-/// broadcasts `DeleteObject` to everyone watching and drops their target
-/// (Java `deleteMe` → `World.removeVisibleObject`).
 #[test]
 fn leave_world_sends_delete_object_to_watchers() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
@@ -30,9 +27,6 @@ fn leave_world_sends_delete_object_to_watchers() {
     assert!(far_rx.try_recv().is_err());
 }
 
-/// A clan leader coming into view sends the observer a `RelationChanged` with
-/// the `RELATION_LEADER` (0x80) crown bit — even with no siege — because
-/// `CharInfo` carries no is-leader field (Java `Player.sendInfo`).
 #[test]
 fn clan_leader_crown_relation_sent_on_entering_view() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
@@ -43,7 +37,6 @@ fn clan_leader_crown_relation_sent_on_entering_view() {
         p.clan_leader = true;
     }
     let mut obs_rx = ingame_player(&mut world, 2, 6402, 200, 0, 0);
-    // The observer's knownlist add exchanges CharInfo + RelationChanged.
     visibility::on_enter_world(&world, 2, 6402);
     // `SEND_MULTI` (0x04): opcode, mask, count, then the first entry.
     let saw_crown = drain(&mut obs_rx).iter().any(|p| {
@@ -58,8 +51,6 @@ fn clan_leader_crown_relation_sent_on_entering_view() {
     );
 }
 
-/// Players `first`, `first + 1`, … on clients 1, 2, …, one at each of `spots`;
-/// nothing waits in their queues.
 pub(super) fn players_at<const N: usize>(
     world: &mut World,
     first: i32,
@@ -75,22 +66,10 @@ pub(super) fn players_at<const N: usize>(
     rxs
 }
 
-/// `World.player_regions` is what scopes every broadcast now, so the scoping
-/// itself is asserted here rather than only implied by the packets other tests
-/// happen to observe: a broadcast reaches the 3×3 block around the sender and
-/// stops there.
 #[test]
 fn a_broadcast_reaches_the_surrounding_block_and_nothing_beyond_it() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
-    let spots = [
-        (0, 0, 0),
-        // Same cell.
-        (100, 100, 0),
-        // Adjacent cell (region is 2048 units): still inside the 3×3 block.
-        (3000, 0, 0),
-        // Two cells out: outside the block.
-        (9000, 0, 0),
-    ];
+    let spots = [(0, 0, 0), (100, 100, 0), (3000, 0, 0), (9000, 0, 0)];
     let [_sender_rx, mut same_rx, mut adjacent_rx, mut far_rx] =
         players_at(&mut world, 6401, spots);
 
@@ -105,14 +84,10 @@ fn a_broadcast_reaches_the_surrounding_block_and_nothing_beyond_it() {
     );
 }
 
-/// Crossing a region boundary has to move the index with the player, or they
-/// keep receiving the broadcasts of the cell they left and miss the one they
-/// entered. `World::set_player_region` is the only thing that may do it.
 #[test]
 fn crossing_a_region_boundary_moves_who_hears_a_broadcast() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let _sender_rx = ingame_player(&mut world, 1, 6411, 0, 0, 0);
-    // Starts four cells away — out of range of the sender.
     let mut mover_rx = ingame_player(&mut world, 2, 6412, 9000, 0, 0);
     drain(&mut mover_rx);
 
@@ -123,7 +98,6 @@ fn crossing_a_region_boundary_moves_who_hears_a_broadcast() {
         "out of range to begin with"
     );
 
-    // Walk into the sender's own cell.
     world
         .objects
         .get_component_mut::<Position>(&6412)
@@ -140,28 +114,19 @@ fn crossing_a_region_boundary_moves_who_hears_a_broadcast() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `RelationChanged`'s viewer-dependent bits (Java `Player.getRelation(target)`)
-// ---------------------------------------------------------------------------
-
-/// Java's party-index `switch` written out, so the port's arithmetic is checked
-/// against the table rather than against itself. Slot 0 is the leader flag
-/// `0x10`; slots 1..=8 count **down** from `0x8`, which is the part that looks
-/// like a bug until you read the switch.
 #[test]
 fn party_slot_bits_match_javas_switch_table() {
     use crate::game_loop::character::player_info::party_slot_bits;
-    // (index, value) straight off `Player.getRelation`'s cases.
     let java = [
-        (0, 0x10), // RELATION_PARTYLEADER
-        (1, 0x8),  // PARTY4
-        (2, 0x7),  // PARTY3 + PARTY2 + PARTY1
-        (3, 0x6),  // PARTY3 + PARTY2
-        (4, 0x5),  // PARTY3 + PARTY1
-        (5, 0x4),  // PARTY3
-        (6, 0x3),  // PARTY2 + PARTY1
-        (7, 0x2),  // PARTY2
-        (8, 0x1),  // PARTY1
+        (0, 0x10),
+        (1, 0x8),
+        (2, 0x7),
+        (3, 0x6),
+        (4, 0x5),
+        (5, 0x4),
+        (6, 0x3),
+        (7, 0x2),
+        (8, 0x1),
     ];
     for (index, expected) in java {
         assert_eq!(
@@ -170,14 +135,9 @@ fn party_slot_bits_match_javas_switch_table() {
             "party slot {index} encodes as {expected:#x}"
         );
     }
-    // Java's switch has no case past 8, so a 10th member contributes nothing.
     assert_eq!(party_slot_bits(9), 0, "no case past 8 in Java's switch");
 }
 
-/// Java gates the party block on `party == target.getParty()` — the *same*
-/// party, not merely being in one. The port hoisted the relation out of its
-/// per-viewer loop, so every bystander was told a player was grouped, and a
-/// party member's slot number never arrived at all.
 #[test]
 fn party_bits_reach_only_the_players_own_party() {
     use crate::game_loop::character::player_info::relation_to;
@@ -191,9 +151,6 @@ fn party_bits_reach_only_the_players_own_party() {
     let _leader_rx = ingame_player(&mut world, 1, 6501, 0, 0, 0);
     let _member_rx = ingame_player(&mut world, 2, 6502, 100, 0, 0);
     let _loner_rx = ingame_player(&mut world, 3, 6503, 200, 0, 0);
-    // A viewer in a *different* party — the case that separates Java's
-    // `party == target.getParty()` from a mere "is in a party" test. Without
-    // them, weakening the gate to `is_some()` leaves this test green.
     let _other_party_rx = ingame_player(&mut world, 4, 6504, 300, 0, 0);
 
     let mut party = Party::new(6501, LootRule::FindersKeepers, 0);
@@ -206,7 +163,6 @@ fn party_bits_reach_only_the_players_own_party() {
         .insert(43, Party::new(6504, LootRule::FindersKeepers, 0));
     world.objects.add_components(&6504, PartyRef(43));
 
-    // Leader as seen by their own party member: in a party, and slot 0.
     let seen_by_member = relation_to(&world, 6501, 6502);
     assert_eq!(seen_by_member & HAS_PARTY, HAS_PARTY, "same party");
     assert_eq!(
@@ -215,13 +171,10 @@ fn party_bits_reach_only_the_players_own_party() {
         "leader occupies slot 0"
     );
 
-    // The second member, as seen by the leader: slot 1 → 0x8, and NOT 0x10.
     let member_seen = relation_to(&world, 6502, 6501);
     assert_eq!(member_seen & 0xF, 0x8, "slot 1 encodes as 0x8");
     assert_eq!(member_seen & PARTY_LEADER, 0, "a member is not the leader");
 
-    // Neither a partyless bystander nor someone in another party learns
-    // anything — the second is the one that matters.
     for outsider in [6503, 6504] {
         assert_eq!(
             relation_to(&world, 6501, outsider) & (HAS_PARTY | PARTY_LEADER | 0xF),
@@ -231,11 +184,6 @@ fn party_bits_reach_only_the_players_own_party() {
     }
 }
 
-/// `RELATION_CLAN_MATE` (`0x100`) compares the two clans, while
-/// `RELATION_CLAN_MEMBER` (`0x40`) only asks whether the subject has one — and
-/// `RELATION_ALLY_MEMBER` (`0x10000`) is the trap: it sits inside the same
-/// `clan != null` branch but reads only the **subject's** ally, so unlike its
-/// neighbours it is identical for every viewer.
 #[test]
 fn clan_mate_is_viewer_relative_but_ally_member_is_not() {
     use crate::game_loop::character::player_info::relation_to;
@@ -271,7 +219,6 @@ fn clan_mate_is_viewer_relative_but_ally_member_is_not() {
     );
     assert_eq!(by_mate & ALLY_MEMBER, ALLY_MEMBER, "and it is set");
 
-    // No clan at all → none of the three, even with an ally id set.
     world
         .objects
         .get_component_mut::<Player>(&6511)

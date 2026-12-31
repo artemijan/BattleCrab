@@ -1,8 +1,3 @@
-//! `accounts.password` for a salted hash (`commons::crypt::hash_password`), 87
-//! characters, where Java's SHA-1 took 28. Only PostgreSQL holds a column to its
-//! declared length; SQLite stores any, and there a new type would mean
-//! rebuilding the table for nothing.
-
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::{ConnectionTrait, DatabaseBackend};
 

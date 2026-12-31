@@ -1,21 +1,3 @@
-//! Istina's Cavern (instances 169 and 170) — port of
-//! `dist/game/data/scripts/ai/bosses/Istina/`: Istina, who cannot be killed;
-//! worn down to her last percent she is bound, and the raid has half a minute
-//! to charge the ballista. The more it holds, the likelier it kills her. And
-//! Rumiese, who lets a command channel in.
-//!
-//! F229: the charge overflowed above 21.4 million points, 71% of the common
-//! ballista and 7% of the extreme one, and turned into nonsense; an Istina
-//! whom the ballista missed died all the same and paid like one it had hit,
-//! though Rumiese says she got away; the reflection was announced but not cast
-//! when it fell due during another cast, as the first one did, or on the walk;
-//! and if whoever had done the most damage had left, she could not be killed
-//! for anyone. A ballista nobody had charged still had one chance in a hundred.
-//!
-//! Java never finished it, and neither is it finished here: the three zones of
-//! her Authority are not in the data, so it only warns; and her frenzy (14220),
-//! the seal (14216) and her order are named in comments alone.
-
 use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
@@ -36,7 +18,6 @@ const CREATION: i32 = 23125;
 const ISTINA: i32 = 29195;
 const ISTINA_EXTREME: i32 = 29196;
 
-// Her skills are the same in both `<parameters>`.
 const AUTHORITY: [(i32, i32); 3] = [(14212, 1), (14213, 1), (14214, 1)];
 const REFRACTION: (i32, i32) = (14215, 1);
 const MARK: (i32, i32) = (14218, 1);
@@ -59,13 +40,11 @@ const MOVIE_KILLED: i32 = 32;
 const MOVIE_ESCAPED: i32 = 33;
 const MOVIE_BRIDGE: i32 = 34;
 
-/// Points that charge the ballista to the full.
 const FULL_COMMON: i64 = 30_000_000;
 const FULL_EXTREME: i64 = 300_000_000;
 const CHARGE_SECONDS: i32 = 30;
 const UI_ISTINA: i32 = 2;
 
-/// 1811138, red; blue and green follow.
 const SOUL_STONE_IN_RED: i32 = 1_811_138;
 const REFLECTING_SHEET: i32 = 1_811_148;
 const BALLISTA_STARTS_IN: i32 = 1_811_155;
@@ -83,7 +62,6 @@ const REFLECT_CHECK: &str = "REFLECT_CHECK_TIMER";
 const LOW_ERUPTION_TIMER: &str = "LOW_ERUPTION_TIMER";
 const ERUPTION_TIMER: &str = "ERUPTION_TIMER";
 const AUTHORITY_TIMER: &str = "AUTHORITY_TIMER";
-/// A cast that waits for the one under way.
 const CAST_TIMER: &str = "CAST_TIMER";
 const FIGHT_TIMERS: [&str; 8] = [
     CAST_TIMER,
@@ -100,19 +78,15 @@ const BALLISTA_CHECK: &str = "BALLISTA_CHECK_TIMER";
 const BALLISTA_END: &str = "BALLISTA_END_TIMER";
 const INSTANCE_FINISH: &str = "INSTANCE_FINISH_TIMER";
 
-/// How far the fight has come, on Istina.
 const STAGE: &str = "ISTINA_STAGE";
 const ERUPTION_TARGET: &str = "ERUPTION_TARGET";
-// On the ballista.
 const COUNTDOWN: &str = "HELP_COUNT_DOWN";
 const COUNTING: &str = "COUNTING_ENABLED";
 const HALF_SECOND: &str = "HALF_SECOND";
-// On the instance.
 const SCORE: &str = "SCORE_VAL";
 const KILLER: &str = "REWARD_PLAYER";
 const REWARD_DAMAGE: &str = "REWARD_DAMAGE";
 
-// The instance's status.
 const FIGHT: i32 = 1;
 const CHARGING: i32 = 2;
 const KILLED: i32 = 3;
@@ -134,7 +108,6 @@ fn banner(ctx: &mut QuestCtx, world: i32, text: i32, position: i32, time: i32, p
     ctx.instance_screen_message_npc_string(world, text, position, time, false, params);
 }
 
-/// Acid comes up within `spread` of `target`.
 fn erupt(ctx: &mut QuestCtx, world: i32, target: i32, spread: i32) {
     let Some((x, y, z, heading)) = ctx.npc_location(target) else {
         return;
@@ -147,7 +120,7 @@ fn erupt(ctx: &mut QuestCtx, world: i32, target: i32, spread: i32) {
     }
 }
 
-/// Whom Istina hates: object id, hate, damage.
+/// (object id, hate, damage)
 fn haters(ctx: &QuestCtx) -> Vec<(i32, f64, f64)> {
     ctx.world
         .objects
@@ -161,7 +134,6 @@ fn is_player(ctx: &QuestCtx, oid: i32) -> bool {
 
 impl QuestScript for IstinaCavern {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -215,7 +187,6 @@ impl QuestScript for IstinaCavern {
         }
         match event {
             "leaveInstance" => instances::exit(ctx.world, ctx.player),
-            // Java teleports in any status.
             "battleTeleport" => {
                 let (x, y, z) = BATTLE;
                 teleport_player(ctx.world, ctx.player, x, y, z);
@@ -336,7 +307,6 @@ impl QuestScript for IstinaCavern {
     }
 }
 
-/// The Energy Control Device, to one who has none.
 fn give_device(ctx: &mut QuestCtx) -> bool {
     if ctx.quest_items_count(CONTROL_DEVICE) > 0 {
         return false;
@@ -345,8 +315,6 @@ fn give_device(ctx: &mut QuestCtx) -> bool {
     true
 }
 
-/// The blow's damage, half as much again for a skill and once more for a
-/// hostile one, and twice that from a fighter.
 fn charge_ballista(ctx: &mut QuestCtx, world: i32, extreme: bool) {
     let score = ctx.instance_param(world, SCORE);
     if ctx.npc_var_int(COUNTING) == 0 || charged_percent(score, extreme) >= 100 {
@@ -371,15 +339,11 @@ fn charge_ballista(ctx: &mut QuestCtx, world: i32, extreme: bool) {
     ctx.set_instance_param(world, SCORE, score + points.to_i64());
 }
 
-/// At her last percent: Istina is bound and the ballista comes.
 fn bind_istina(ctx: &mut QuestCtx, world: i32) {
     let istina = ctx.npc;
     let range = ctx.world.cfg.character.alt_party_range;
-    // Java `setPlayerRewardInfo`: the aggro list holds one entry per player,
-    // so its per-player sum is the entry's own damage; a strict `>` keeps the
-    // first of equal dealers. The map has no order of its own, so the walk
-    // goes by object id to be the same every time. Java's `REWARD_DAMAGE`
-    // (their summed damage) is the size of the final blow.
+    // Walk by object id so the choice is the same every time; the strict `>`
+    // keeps the first of equal dealers.
     let mut dealers: Vec<(i32, f64)> = haters(ctx)
         .into_iter()
         .filter(|&(o, _, damage)| {
@@ -432,8 +396,6 @@ fn bind_istina(ctx: &mut QuestCtx, world: i32) {
     ctx.finish_instance(world, 15);
 }
 
-/// Whether the cast began: none does out of reach, on the walk or during
-/// another.
 fn begins_cast(ctx: &mut QuestCtx, target: i32, skill: (i32, i32)) -> bool {
     let npc = ctx.npc;
     let casting = |ctx: &QuestCtx| {
@@ -451,7 +413,6 @@ fn begins_cast(ctx: &mut QuestCtx, target: i32, skill: (i32, i32)) -> bool {
     casting(ctx)
 }
 
-/// `addSkillCastDesire`: now, or as soon as it can be.
 fn cast_in_turn(ctx: &mut QuestCtx, target: i32, skill: (i32, i32)) {
     let npc = ctx.npc;
     if !begins_cast(ctx, target, skill) {
@@ -461,7 +422,6 @@ fn cast_in_turn(ctx: &mut QuestCtx, target: i32, skill: (i32, i32)) {
     }
 }
 
-/// Tries what waits, until none does.
 fn cast_waiting(ctx: &mut QuestCtx, world: i32) {
     let npc = ctx.npc;
     let own = [REFRACTION, MARK, DEATH_BLOW, ISTINA_ERUPTION, ERUPTION_2];
@@ -500,7 +460,6 @@ fn istina_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
         CAST_TIMER => cast_waiting(ctx, world),
         DEATH_TIMER => {
             if let Some(hated) = hated {
-                // A tank is marked first; anyone else is struck at once.
                 let marks = tank(ctx, hated) && !ctx.is_affected_by_skill(hated, MARK.0);
                 cast_in_turn(ctx, hated, if marks { MARK } else { DEATH_BLOW });
             }
@@ -586,7 +545,6 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
             banner(ctx, world, START_CHARGING, MIDDLE_CENTER, 4000, &[]);
             ctx.add_timer(BALLISTA_CHECK, 1000, ballista, 0);
         }
-        // Every half second; the count and the gauge every other time.
         BALLISTA_CHECK => {
             let half = ctx.npc_var_int(HALF_SECOND);
             ctx.set_npc_var_int(HALF_SECOND, 1 - half);
@@ -622,7 +580,6 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
             ctx.play_movie_in_instance(world, movie);
             ctx.set_instance_status(world, status);
             ctx.add_timer(INSTANCE_FINISH, wait, ballista, 0);
-            // Out of sight while the movie plays.
             for istina in ctx.instance_alive_npcs(world, istinas) {
                 ctx.npc_teleport(istina, ENTRANCE);
                 let pkt = server_packets::delete_object(istina);
@@ -644,12 +601,8 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
                 if ctx.instance_status(world) == KILLED {
                     ctx.npc_teleport(istina, BOUND);
                     ctx.npc_set_undying(istina, false);
-                    // `istina.reduceCurrentHp(REWARD_DAMAGE, REWARD_PLAYER,
-                    // null)`: the summed damage lands on her as the top
-                    // dealer's blow (his damage message, his share of the
-                    // reward). F229: should it leave her standing (the
-                    // dealers were out of range, so the sum is small), she
-                    // dies all the same.
+                    // The summed damage lands as the top dealer's blow; if that
+                    // leaves her standing, she dies all the same.
                     let damage = ctx.instance_param(world, REWARD_DAMAGE).to_f64();
                     if killer != 0 {
                         ctx.npc_reduce_current_hp(istina, damage, killer);
@@ -666,12 +619,10 @@ fn ballista_timer(ctx: &mut QuestCtx, world: i32, extreme: bool, event: &str) {
     }
 }
 
-/// Rumiese at the cavern's door.
 pub struct Rumiese;
 
 impl QuestScript for Rumiese {
     fn id(&self) -> i32 {
-        // An NPC's pages, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

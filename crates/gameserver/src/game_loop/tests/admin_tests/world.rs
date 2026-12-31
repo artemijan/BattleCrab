@@ -1,22 +1,10 @@
-//! `admin/world_cmds.rs`, `admin/instance.rs`, `admin/geo_editor.rs`,
-//! `admin/debug_draw.rs`, `admin/pforge.rs` — server-wide commands, the
-//! instance panel, the geo and debug overlays.
-
 use super::*;
 use commons::config::IniSection;
 
-/// A command that opens a window answers with its page and no chat line:
-/// `//serverinfo` with Java's `serverinfo.htm`, tokens filled; `//tele` with
-/// `html/admin/move.htm`. That one is the "Additional Movement Options" button
-/// of `teleports.htm`: the nudge pad, the click-to-move mode row, the GM speed
-/// row and the tele/walk box. The port used to alias `admin_tele` onto the
-/// *coordinate* teleport, so the button answered "Usage: //teleport <x> <y>
-/// <z>" and the window never opened.
 #[test]
 fn window_commands_answer_with_their_page_alone() {
     let commands: [(&str, &[&str]); 2] = [
         ("serverinfo", &[]),
-        // move.htm, not teleports.htm.
         ("tele", &["Teleport Menu", "admin_instant_move"]),
     ];
     for (command, holds) in commands {
@@ -30,8 +18,6 @@ fn window_commands_answer_with_their_page_alone() {
     }
 }
 
-/// An instance template called `name`. Its default group is empty, so it needs
-/// no NPC data.
 fn add_instance_template(world: &mut World, id: i32, name: &str) {
     let template = data::instance_data::InstanceTemplate {
         name: Some(name.into()),
@@ -40,12 +26,9 @@ fn add_instance_template(world: &mut World, id: i32, name: &str) {
     world.data.instance_templates.insert_for_test(template);
 }
 
-/// `//instancelist id=<t>` (G27) serves the real detail html with the live
-/// instances of that template, each carrying teleport/destroy bypasses.
 #[test]
 fn admin_instance_detail_lists_live_instances() {
     let (mut world, mut rx) = gm_with_pages(6440);
-    // A template and a live copy.
     add_instance_template(&mut world, 900, "Test Arena");
     let iid = crate::game_loop::space::instances::create_from_template(&mut world, 900)
         .expect("template");
@@ -72,7 +55,6 @@ fn admin_instance_detail_lists_live_instances() {
     );
 }
 
-/// `//instancecreate <t>` builds the instance and moves the GM into it (Alone).
 #[test]
 fn admin_instancecreate_enters_the_gm() {
     let (mut world, _rx) = gm_with_pages(6441);
@@ -89,8 +71,6 @@ fn admin_instancecreate_enters_the_gm() {
     );
 }
 
-/// `//gmchat` reaches every online GM (including the sender) but no normal
-/// player.
 #[test]
 fn admin_gmchat_broadcasts_to_gms_only() {
     let (mut world, [mut gm1, mut gm2, mut user]) =
@@ -112,7 +92,6 @@ fn admin_gmchat_broadcasts_to_gms_only() {
     );
 }
 
-/// `//announce` reaches every online player.
 #[test]
 fn admin_announce_reaches_all_players() {
     let (mut world, [_gm_rx, mut u1, mut u2]) =
@@ -133,7 +112,6 @@ fn admin_announce_reaches_all_players() {
     );
 }
 
-/// The chat type and text of each `CreatureSay` in a batch.
 fn chat_lines(pkts: &[Vec<u8>]) -> Vec<(i32, String)> {
     pkts.iter()
         .filter(|p| p[0] == server_packets::opcodes::SAY2)
@@ -148,9 +126,6 @@ fn chat_lines(pkts: &[Vec<u8>]) -> Vec<(i32, String)> {
         .collect()
 }
 
-/// `//announces add`: a normal one is kept and greets whoever enters; an
-/// auto critical one is said to everybody after its initial delay, then on
-/// its delay, as many times as asked. Edit, restart and remove work on them.
 #[test]
 fn stored_announcements_greet_and_repeat() {
     let (mut world, mut gm_rx, mut user) = gm_and_other_with_pages(7701, 7702);
@@ -206,8 +181,6 @@ fn stored_announcements_greet_and_repeat() {
     commons::assert_empty!(chat_lines(&drain(&mut user)));
 }
 
-/// `//geo_pos` with no geodata loaded answers the "no geodata" line (does not
-/// crash on the empty geo engine).
 #[test]
 fn admin_geo_pos_no_geodata() {
     assert_eq!(
@@ -216,8 +189,6 @@ fn admin_geo_pos_no_geodata() {
     );
 }
 
-/// `//event_trigger` fans the 0xCF packet out (self included); `//playmovie`
-/// sends the cinematic starter to the GM.
 #[test]
 fn admin_event_trigger_and_playmovie_send_their_packets() {
     let (mut world, mut rx) = gm_with_pages(6495);
@@ -237,18 +208,13 @@ fn admin_event_trigger_and_playmovie_send_their_packets() {
             && p[3..7] == 101i32.to_le_bytes()),
         "ExStartScenePlayer with the movie id"
     );
-    // `Player.isMovementDisabled()` ORs `_movieHolder != null`.
     assert!(crate::game_loop::skills::abnormal::is_movement_disabled(
         &world, 6495
     ));
 }
 
-/// `//announce_screen <msg>` puts the text on every player's screen as an
-/// `ExShowScreenMessage` (top-centre, free text); `//announce_crit` stays a
-/// plain system-message line, not a banner.
 #[test]
 fn admin_announce_screen_broadcasts_a_banner() {
-    /// Decode `ExShowScreenMessage`: the 11-int field block, then the text.
     fn decode_screen(pkt: &[u8]) -> Option<(i32, i32, i32, String)> {
         if pkt[0] != server_packets::opcodes::EX
             || i16::from_le_bytes([pkt[1], pkt[2]])
@@ -258,10 +224,10 @@ fn admin_announce_screen_broadcasts_a_banner() {
         }
         let mut r = commons::network::PacketReader::new(&pkt[3..]);
         let msg_type = r.read_i32()?;
-        r.read_i32()?; // sysMessageId
+        r.read_i32()?;
         let position = r.read_i32()?;
         for _ in 0..7 {
-            r.read_i32()?; // unk1, size, unk2, unk3, effect, time, fade
+            r.read_i32()?;
         }
         let npc_string = r.read_i32()?;
         Some((msg_type, position, npc_string, r.read_string()?))
@@ -278,7 +244,6 @@ fn admin_announce_screen_broadcasts_a_banner() {
     assert_eq!(position, 2, "TOP_CENTER");
     assert_eq!(npc_string, -1, "free text, no NpcString");
 
-    // //announce_crit is a chat line, not a screen banner.
     drain(&mut user);
     gm(&mut world, 1, "announce_crit red alert");
     assert!(
@@ -287,13 +252,10 @@ fn admin_announce_screen_broadcasts_a_banner() {
     );
 }
 
-/// `AbstractHtmlPacket.setHtml`'s guard, ported to the packet builder: an
-/// oversized html is clipped to 17 200 chars instead of crashing the client.
 #[test]
 fn oversized_html_is_clipped_to_java_limit() {
     let big = "a".repeat(20_000);
     let pkt = server_packets::npc_html_message_item(0, 1, &big);
-    // Clipped and not wrapped.
     assert_eq!(
         decode_npc_html(&pkt).expect("html packet"),
         "a".repeat(17_200)
@@ -301,22 +263,12 @@ fn oversized_html_is_clipped_to_java_limit() {
 
     let small = "b".repeat(100);
     let pkt = server_packets::npc_html_message_item(0, 1, &small);
-    // Under the limit, a body without `<html` is wrapped (`setHtml`'s else
-    // branch).
     assert_eq!(
         decode_npc_html(&pkt).unwrap(),
         format!("<html><body>{small}</body></html>")
     );
 }
 
-// ---------------------------------------------------------------------------
-// GM invisibility (`admin_invis` family) + the Debug panel
-// ---------------------------------------------------------------------------
-
-/// **The Debug button opens the real Debug panel.** `admin_debug` used to
-/// dump chat text; Java serves `debug.htm` with every `%…_status%` token
-/// substituted. The packets toggle round-trips through `World::debug_packets`
-/// and re-renders the panel with the flipped label.
 #[test]
 fn debug_menu_renders_and_packet_toggle_works() {
     let (mut world, mut gm_rx) = gm_with_pages(7141);
@@ -350,14 +302,6 @@ fn debug_menu_renders_and_packet_toggle_works() {
     assert!(!world.debug_packets, "packet debugging disabled again");
 }
 
-// ---------------------------------------------------------------------------
-// Category-4 sweep: punishment console, clan leader override, spawn controls
-// ---------------------------------------------------------------------------
-
-/// **`//server_shutdown` runs a real countdown** — announce on start, marks
-/// while ticking, and the final beat requests the game-thread stop
-/// (`shutdown_signal`) with the exit status of a shutdown, not a restart.
-/// `//server_abort` cancels a pending countdown: its deadline stops nothing.
 #[test]
 fn server_shutdown_countdown_and_abort() {
     let (mut world, ..) = admin_world();
@@ -373,7 +317,6 @@ fn server_shutdown_countdown_and_abort() {
         "start announcement"
     );
 
-    // Run past the 10s / 5..1s marks, then the deadline.
     advance_ticks(&mut world, 295);
     assert!(!stop.is_requested(), "still counting down");
     advance_ticks(&mut world, 25);
@@ -396,8 +339,6 @@ fn server_shutdown_countdown_and_abort() {
     assert!(!stop.is_requested(), "the aborted deadline stops nothing");
 }
 
-/// **`//server_gm_only` pushes a `ServerStatus` over the login link**: the
-/// GM-only listing, and `//server_all` the automatic one again.
 #[test]
 fn server_gm_only_sends_server_status() {
     use network::loginlink::{LoginLinkCommand, status};
@@ -425,8 +366,6 @@ fn server_gm_only_sends_server_status() {
     }
 }
 
-/// **`//tradeoff on` refuses incoming trade requests** (Java
-/// `getTradeRefusal` in `TradeRequest`).
 #[test]
 fn tradeoff_refuses_trade_requests() {
     use model::components::combat::TargetRef;
@@ -436,7 +375,6 @@ fn tradeoff_refuses_trade_requests() {
     gm(&mut world, 1, "tradeoff on");
     assert!(world.player(7901).trade_refusal);
 
-    // 7902 asks 7901 to trade — refused, no pending request lands.
     let mut body = Vec::new();
     body.extend_from_slice(&7901i32.to_le_bytes());
     crate::game_loop::commerce::trade::handle_request(&mut world, 2, &body);
@@ -453,7 +391,6 @@ fn tradeoff_refuses_trade_requests() {
     );
 }
 
-/// **`//reload config` re-reads the ini values from disk.**
 #[test]
 fn reload_config_rereads_ini() {
     let (mut world, ..) = admin_world();
@@ -463,7 +400,7 @@ fn reload_config_rereads_ini() {
 
     let in_the_ini =
         data::config::FeatureConfig::load_from(data::DIST_GAME).allow_ride_wyvern_always;
-    world.cfg.feature.allow_ride_wyvern_always = !in_the_ini; // drift from the ini
+    world.cfg.feature.allow_ride_wyvern_always = !in_the_ini;
     gm_cmd_confirmed(&mut world, "reload config");
     assert_eq!(
         world.cfg.feature.allow_ride_wyvern_always, in_the_ini,
@@ -471,7 +408,6 @@ fn reload_config_rereads_ini() {
     );
 }
 
-/// A number that does not fit its setting refuses the whole reload.
 #[test]
 fn reload_config_with_a_number_out_of_range_changes_nothing() {
     let (mut world, mut gm_rx) = gm_with_pages(7922);
@@ -487,13 +423,6 @@ fn reload_config_with_a_number_out_of_range_changes_nothing() {
     assert!(!told.iter().any(|t| t.contains("Reloaded")), "{told:?}");
 }
 
-// ---------------------------------------------------------------------------
-// Debug panel drawing toggles
-// ---------------------------------------------------------------------------
-
-/// **All four Debug-panel toggles are live.** The geodata toggle draws the
-/// NSWE arrow grid as `ExServerPrimitive` (FE:11) packets and redraws after
-/// the GM moves; toggling off erases; the panel reflects each state.
 #[test]
 fn debug_panel_geodata_toggle_draws_grid() {
     let (mut world, mut gm_rx) = gm_with_pages(7951);
@@ -513,7 +442,6 @@ fn debug_panel_geodata_toggle_draws_grid() {
     );
     assert!(admin::debug_draw::flags(&world, 7951).1, "geo flag set");
 
-    // Moving > 15 units redraws on the next beat (15 ticks).
     world.position_mut(7951).x += 100;
     drain(&mut gm_rx);
     advance_ticks(&mut world, 16);
@@ -533,7 +461,6 @@ fn debug_panel_geodata_toggle_draws_grid() {
     );
 }
 
-/// The length of each `ExServerPrimitive` waiting on `rx`. Drains the queue.
 fn primitive_lengths(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<usize> {
     drain(rx)
         .iter()
@@ -542,8 +469,6 @@ fn primitive_lengths(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<usize> {
         .collect()
 }
 
-/// The [`primitive_lengths`] of the grid `command` sends: the 41×41 cells, 40
-/// to a packet, make 43 of them.
 #[track_caller]
 fn grid_after(
     world: &mut World,
@@ -560,12 +485,8 @@ fn grid_after(
     grid
 }
 
-/// **`//geogrid` draws the NSWE grid, `//geogrid off` erases it.** Java's
-/// `AdminGeodata.admin_geogrid` is one-shot (`GeoUtils.debugGrid` /
-/// `hideDebugGrid`): it arms no redraw beat and leaves the Debug panel's
-/// `geodata` flag untouched. Draw frames carry 40 cells × 16 arrow lines;
-/// the erase frames carry one zero-length line, so the two are told apart by
-/// packet size, not just by count.
+/// Draw frames carry 40 cells of 16 lines; erase frames carry one zero-length
+/// line.
 #[test]
 fn admin_geogrid_draws_and_erases_grid() {
     let (mut world, ..) = admin_world();
@@ -582,7 +503,6 @@ fn admin_geogrid_draws_and_erases_grid() {
         "one-shot draw must not set the Debug panel's geodata flag"
     );
 
-    // No redraw loop: moving and letting the geo beat (15 ticks) pass is quiet.
     world.position_mut(7955).x += 500;
     advance_ticks(&mut world, 20);
     assert!(
@@ -597,14 +517,6 @@ fn admin_geogrid_draws_and_erases_grid() {
     );
 }
 
-/// **`//world_missing_htmls`** lists talkable NPCs with no dialog page of
-/// their own — the datapack audit a builder runs before shipping content.
-///
-/// The three exclusions are the point, and each is a different reason to skip:
-/// a **monster** is not folk, a **non-talkable** NPC has no chat window to
-/// miss, and an NPC whose chat window is supplied by a **script**
-/// (`ON_NPC_FIRST_TALK`) needs no file at all. A sweep that only checked "is
-/// there a .htm" would report all three as broken.
 #[test]
 fn missing_htmls_reports_folk_without_a_page_and_skips_the_three_exclusions() {
     use crate::game_loop::quests;
@@ -637,18 +549,13 @@ fn missing_htmls_reports_folk_without_a_page_and_skips_the_three_exclusions() {
     let (mut world, ..) = admin_world();
     world.quests = Arc::new(quests::QuestRegistry::new(vec![Arc::new(FirstTalkScript)]));
 
-    // A talkable Folk with no `data/html/default/<id>.htm` — the real finding.
-    // 90501 is synthetic, so no dist file can exist for it.
     add_test_npc(&mut world, 7001, 90501, "Folk", 20, 100, 0, 0);
-    // A monster: excluded regardless of html.
     add_test_npc(&mut world, 7002, 90502, "Monster", 20, 120, 0, 0);
-    // A non-talkable Folk: nothing to open.
     add_test_npc(&mut world, 7003, 90503, "Folk", 20, 140, 0, 0);
     let mut mute = world.data.npc_data.get(90503).unwrap().clone();
     mute.talkable = false;
     world.data.npc_data.insert_for_test(mute);
 
-    // A talkable Folk whose window a script supplies.
     add_test_npc(&mut world, 7004, 90504, "Folk", 20, 160, 0, 0);
 
     let found: Vec<i32> = admin::missing_htmls::scan_for_test(&mut world, None)
@@ -674,14 +581,11 @@ fn missing_htmls_reports_folk_without_a_page_and_skips_the_three_exclusions() {
     );
 }
 
-/// The geomap-scoped sweep only reports NPCs inside the GM's own geodata tile
-/// — that is the whole difference between it and the world sweep.
 #[test]
 fn geomap_missing_htmls_is_scoped_to_the_tile() {
     let (mut world, ..) = admin_world();
     add_test_npc(&mut world, 7010, 90511, "Folk", 20, 100, 0, 0);
 
-    // A box around the near NPC includes it; a far-away box does not.
     let near = admin::missing_htmls::scan_for_test(&mut world, Some((-1000, -1000, 1000, 1000)));
     let far =
         admin::missing_htmls::scan_for_test(&mut world, Some((500_000, 500_000, 600_000, 600_000)));
@@ -696,15 +600,8 @@ fn geomap_missing_htmls_is_scoped_to_the_tile() {
     );
 }
 
-/// **`//forge_send sc`** puts the forged bytes on the GM's own socket — the
-/// whole point of the tool, and the half that unit tests of the encoder cannot
-/// see.
-///
-/// `$oid` is resolved before the operand is written, so the packet carries the
-/// GM's object id rather than the literal token.
 #[test]
 fn forge_send_sc_writes_the_forged_packet_to_the_gm() {
-    // opcode 0x2F, one dword operand: the GM's own object id.
     let pkts = gm_told("forge_send sc 0x2F d $oid");
     let forged = pkts
         .iter()
@@ -717,9 +614,6 @@ fn forge_send_sc_writes_the_forged_packet_to_the_gm() {
     );
 }
 
-/// `cs` refuses rather than forging an inbound packet — matching Java, whose
-/// branch throws `UnsupportedOperationException` into the catch that prints
-/// the send usage and re-opens the main page.
 #[test]
 fn forge_send_cs_refuses_like_java() {
     let pkts = gm_told("forge_send cs 0x2F");
@@ -733,12 +627,6 @@ fn forge_send_cs_refuses_like_java() {
     );
 }
 
-/// `//playmovie` carries Java's `MovieHolder` bookkeeping: the state is
-/// remembered, a second movie is refused while one plays, `EndScenePlayer`
-/// only clears on the matching id, Esc (`RequestExEscapeScene`) ends an
-/// escapable movie with `ExStopScenePlayer` but is ignored for a
-/// non-escapable one, and an id outside the `Movie` table is refused
-/// outright (Java's `findByClientId` → catch → usage).
 #[test]
 fn playmovie_movie_holder_bookkeeping() {
     use model::components::space::InMovie;
@@ -764,26 +652,21 @@ fn playmovie_movie_holder_bookkeeping() {
         })
     };
 
-    // 39 is a hole in the Movie enum — refused, no state.
     play(&mut world, "39");
     assert_eq!(in_movie(&world), None, "an unknown id never starts a movie");
 
-    play(&mut world, "101"); // SI_ILLUSION_01_QUE, escapable
+    play(&mut world, "101");
     assert_eq!(in_movie(&world), Some((101, true)));
     drain(&mut rx);
 
-    // A second movie while one is playing is Java's `_movieHolder != null`
-    // refusal.
     play(&mut world, "102");
     assert_eq!(in_movie(&world), Some((101, true)), "still the first movie");
 
-    // The end notice must echo the running movie's id to count.
     send_ex(&mut world, 1, 0x58, &102i32.to_le_bytes());
     assert_eq!(in_movie(&world), Some((101, true)), "wrong id ignored");
     send_ex(&mut world, 1, 0x58, &101i32.to_le_bytes());
     assert_eq!(in_movie(&world), None, "matching id ends the movie");
 
-    // Esc ends an escapable movie (single viewer: the vote passes at once)…
     play(&mut world, "101");
     drain(&mut rx);
     send_ex(&mut world, 1, 0x90, &[]);
@@ -793,7 +676,6 @@ fn playmovie_movie_holder_bookkeeping() {
         "ExStopScenePlayer answers the escape"
     );
 
-    // …but a non-escapable one ignores it (15 = SC_BOSS_FREYA_OPENING).
     play(&mut world, "15");
     assert_eq!(in_movie(&world), Some((15, false)));
     send_ex(&mut world, 1, 0x90, &[]);
@@ -804,8 +686,6 @@ fn playmovie_movie_holder_bookkeeping() {
     );
 }
 
-/// `//instancedestroy` warns everyone inside with the "destroyed by Game
-/// Master" screen banner before the teleport-out, like Java's `AdminInstance`.
 #[test]
 fn admin_instancedestroy_warns_the_players_inside() {
     let (mut world, _gm_rx, mut inhabitant) = gm_and_other_with_pages(6441, 6442);
@@ -825,8 +705,6 @@ fn admin_instancedestroy_warns_the_players_inside() {
     assert!(world.instances.get(iid).is_none(), "the instance is gone");
 }
 
-/// `AdminZone`'s visualiser: adena markers every 10 units along each boundary
-/// of every zone covering the GM, and a clear that removes exactly those.
 #[test]
 fn zone_visual_outlines_the_zone_and_clears_it_again() {
     use data::zone_data::{Zone, ZoneKind};
@@ -834,8 +712,6 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.next_npc_object_id = 0x6000_0000;
     let mut gm_rx = ingame_player_access(&mut world, 1, 5401, 100);
-    // A 200x200 cuboid around the origin: its border is 4 × (200/10) = 80
-    // markers.
     world.data.zone_data.insert(Zone {
         id: 4242,
         name: "test_visual".into(),
@@ -882,16 +758,12 @@ fn zone_visual_outlines_the_zone_and_clears_it_again() {
     );
 }
 
-/// A numeric argument visualises that one zone by id, not the others that
-/// cover the GM; an unknown id drops nothing (Java's null zone throws, so it
-/// answers nothing either).
 #[test]
 fn zone_visual_takes_a_zone_id() {
     use data::zone_data::ZoneKind;
     let (mut world, ..) = admin_world();
     world.next_npc_object_id = 0x6100_0000;
     let mut gm_rx = ingame_player_access(&mut world, 1, 5402, 100);
-    // Both around the GM: a border of 80 markers and one of 40.
     for (id, half) in [(4301, 100), (4302, 50)] {
         insert_zone(&mut world, ZoneKind::Peace, -half, half, -half, half);
         world.data.zone_data.zones.last_mut().unwrap().id = id;
@@ -909,12 +781,6 @@ fn zone_visual_takes_a_zone_id() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Row 16: the last commands that were absent against ported systems
-// ---------------------------------------------------------------------------
-
-/// `//config_server` draws the live rates, and `//setconfig` writes them back —
-/// the only three parameters Java's `switch` has cases for.
 #[test]
 fn admin_setconfig_edits_the_three_live_rates() {
     let (mut world, ..) = admin_world();
@@ -946,8 +812,6 @@ fn admin_setconfig_edits_the_three_live_rates() {
     assert_eq!(world.cfg.rates.rate_sp, 2.5);
     assert_eq!(world.cfg.rates.spoil_drop_chance_multiplier, 4.0);
 
-    // A parameter Java has no case for is announced and does nothing; a
-    // non-numeric value is the usage line.
     drain(&mut rx);
     gm(&mut world, 1, "setconfig RateDropItems 9");
     assert_eq!(world.cfg.rates.rate_xp, 3.0, "nothing else moved");
@@ -955,14 +819,12 @@ fn admin_setconfig_edits_the_three_live_rates() {
     assert_eq!(world.cfg.rates.rate_xp, 3.0, "not a number, not applied");
 }
 
-/// `//server_login` serves the Server Management Menu — the page every other
-/// `//server_*` command is a button on, and which nothing served before.
 #[test]
 fn admin_server_login_draws_the_management_page() {
     let (mut world, mut rx) = gm_with_pages(7406);
     world.login.server_name = Some("Bartz".into());
     world.login.max_players = 100;
-    world.cfg.server.server_list_type = 0x01 | 0x40; // Normal+Free
+    world.cfg.server.server_list_type = 0x01 | 0x40;
 
     let page = window_of(&mut world, &mut rx, "server_login");
     assert!(page.contains("Server Management Menu"));
@@ -971,8 +833,6 @@ fn admin_server_login_draws_the_management_page() {
     assert!(page.contains("Normal+Free"), "the type mask spelled out");
     assert!(page.contains("100"), "max players");
 
-    // The status commands remember what they pushed and redraw the page with
-    // it — Java's `showMainPage` at the end of every branch.
     let page = window_of(&mut world, &mut rx, "server_gm_only");
     assert!(page.contains("Gm Only"), "the pushed status is shown back");
 
@@ -985,13 +845,8 @@ fn admin_server_login_draws_the_management_page() {
     );
 }
 
-/// **`//find_dualbox` renders the panel** (GitHub #6). Java fills
-/// `dualbox.htm`'s `%multibox%` / `%results%` and sends it; the port printed the
-/// hits to system chat, losing both the `admin_find_ip` links and the
-/// re-run buttons.
 #[test]
 fn find_dualbox_sends_the_panel_not_chat_lines() {
-    // Every test client connects from 127.0.0.1.
     let (mut world, mut gm_rx, _second) = gm_and_other_with_pages(7702, 7703);
 
     gm(&mut world, 1, "find_dualbox");
@@ -1012,7 +867,6 @@ fn find_dualbox_sends_the_panel_not_chat_lines() {
     );
 }
 
-/// A delay or a repeat that is too large is the syntax line, not a cut value.
 #[test]
 fn announcements_refuse_numbers_that_do_not_fit() {
     let (mut world, mut gm_rx, _user) = gm_and_other_with_pages(7701, 7702);

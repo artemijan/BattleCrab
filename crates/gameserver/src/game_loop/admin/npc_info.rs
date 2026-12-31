@@ -1,22 +1,3 @@
-//! Port of `handlers/actionshifthandlers/NpcActionShift`'s **GM branch** — the
-//! `data/html/admin/npcinfo.htm` window a GM gets from shift-clicking an NPC.
-//!
-//! Java routes the shift-click through `Action` case 1: a GM always reaches
-//! `Npc.onActionShift` → `NpcActionShift`, whose first branch (`player.isGM()`)
-//! targets the NPC and serves the admin html; only a non-GM falls through to
-//! the `ALT_GAME_VIEWNPC` player view
-//! ([`npc_view`](crate::game_loop::npc::view)).
-//!
-//! Scope vs. Java: the basic stats (`%str%`…) come off the template rather
-//! than a finalized stat pipeline. NPCs carry no `BaseStats` component here,
-//! and no npc template lists a passive skill that changes the base stats, so
-//! the two agree.
-//!
-//! Every button on the window is live: `Kill`/`Delete`/`Recall`/`Buffs` reach
-//! their admin commands, `Quests` is `AdminQuest`'s `//show_quests` (the NPC
-//! script listing — *not* `//charquestmenu`), and `NpcView`/`Skills`/
-//! `AggroList` bypass into [`npc_view`](crate::game_loop::npc::view).
-
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::model::components::space::Position;
@@ -24,9 +5,6 @@ use data::model::components::stats::{CombatStats, Speeds, Vitals};
 use data::model::npc::{Npc, NpcAi, NpcIntention};
 use data::npc_data::{AiType, NpcTemplate};
 
-/// `NpcActionShift.action`'s GM branch. The caller has already set the
-/// player's target (Java does it inside this branch, before building the
-/// html).
 pub(crate) fn send_npc_info(
     world: &World,
     client_id: u32,
@@ -53,7 +31,6 @@ pub(crate) fn send_npc_info(
     let run_spd = world
         .objects
         .get_component::<Speeds>(&npc_object_id)
-        // `getRunSpeed()`: the run stat (swim run in water), walking or not.
         .map_or(t.base_run_spd, |s| if s.swimming { s.swim_run_spd } else { s.run_spd } * s.move_multiplier);
 
     let (d2d, d3d) = match world.objects.get_component::<Position>(&viewer_object_id) {
@@ -68,7 +45,6 @@ pub(crate) fn send_npc_info(
     let (ele_atk, ele_atk_value, ele_def) =
         crate::game_loop::skills::effects::damage::element_readout(world, npc_object_id);
 
-    // `ClanHallData.getClanHallByNpcId` — the hall this NPC is an agent of.
     let clan_hall = world
         .data
         .clan_halls
@@ -79,9 +55,6 @@ pub(crate) fn send_npc_info(
     let (spawn_file, spawn_name, spawn_group, spawn_ai) = spawn_line_labels(world, npc, t);
     let replacements: Vec<(&str, String)> = vec![
         ("objid", npc_object_id.to_string()),
-        // Java prints the runtime class simple name; the template `type` *is*
-        // that class name (`Monster`, `Folk`, …), "Fake Player - " first for
-        // a fake player.
         (
             "class",
             if t.fake_player.is_some() {
@@ -116,7 +89,6 @@ pub(crate) fn send_npc_info(
         ("accu", stats.accuracy.to_string()),
         ("evas", stats.evasion.to_string()),
         ("crit", stats.crit_hit.to_i64().to_string()),
-        // `getRunSpeed()` is a double: Java prints "120.0".
         ("rspd", format!("{run_spd:?}")),
         ("aspd", stats.p_atk_spd.to_string()),
         ("cspd", stats.m_atk_spd.to_string()),
@@ -130,7 +102,6 @@ pub(crate) fn send_npc_info(
         ("men", t.base_men.to_string()),
         ("loc", format!("{} {} {}", pos.x, pos.y, pos.z)),
         ("heading", pos.heading.to_string()),
-        // `getFCollisionRadius/Height()` are floats: "10.0", "23.5".
         (
             "collision_radius",
             format!("{:?}", t.collision_radius.to_f32()),
@@ -188,10 +159,6 @@ pub(crate) fn send_npc_info(
             ),
         ),
         ("resp", respawn_text(npc)),
-        // Java reads these three off `Npc.getSpawn()`, which exists for every
-        // spawned NPC (admin and quest spawns build one too) — here they live
-        // on the `Npc` component itself, so the `spawn == null` fallback branch
-        // is unreachable.
         ("chaseRange", npc.chase_range.to_string()),
         ("route", route_row(world, npc_object_id)),
     ];
@@ -201,15 +168,10 @@ pub(crate) fn send_npc_info(
     super::menu::show_admin_html_replace(world, client_id, "npcinfo.htm", &replacements);
 }
 
-/// Java's `<font color=FF0000>--</font>` placeholder for the spawn fields it
-/// cannot resolve.
 const MISSING: &str = "<font color=FF0000>--</font>";
 
-/// `Spawn.getNpcSpawnTemplate()`'s file/name/group/AI labels. `Npc.spawn_ref`
-/// is `(0, 0, 0)` for runtime spawns (minions, quest and `//spawn` NPCs), which
-/// would otherwise read an unrelated spawn line — so the reference only counts
-/// when the line it points at actually declares this npc id, mirroring Java's
-/// `getNpcSpawnTemplate() == null` fallback.
+/// `spawn_ref` is `(0, 0, 0)` for runtime spawns, so it counts only when that
+/// spawn line declares this npc id.
 fn spawn_line_labels(
     world: &World,
     npc: &Npc,
@@ -234,23 +196,15 @@ fn spawn_line_labels(
             MISSING.to_string(),
         );
     };
-    // Java uses `String.valueOf` on both — an unnamed template/group prints
-    // "null", not an empty cell.
     let name = template.name.clone().unwrap_or_else(|| "null".to_string());
     let group_name = group.name.clone().unwrap_or_else(|| "null".to_string());
     let ai = match &template.ai {
-        // Java links the AI to `admin_quest_info` when the name resolves to a
-        // loaded script; ours are Rust `NpcScript`s with no such registry
-        // lookup, so the name shows as the plain red label Java falls back to.
         Some(ai) => format!("<font color=FF0000>{ai}</font>"),
         None => "<font color=FF0000>null</font>".to_string(),
     };
     (template.file.clone(), name, group_name, ai)
 }
 
-/// `NpcActionShift`'s respawn line: `None` when the line never respawns, else
-/// `min-max sec` (randomised) or `min sec`. Java prints seconds here — unlike
-/// `NpcViewMod`, which picks a coarser unit.
 fn respawn_text(npc: &Npc) -> String {
     if npc.respawn_secs == 0 {
         return "None".to_string();
@@ -263,8 +217,6 @@ fn respawn_text(npc: &Npc) -> String {
     format!("{} sec", npc.respawn_secs)
 }
 
-/// `WalkingManager.getRouteName(npc)` — the route this NPC is walking (its
-/// `_activeRoutes` entry, here the `WalkState`), or nothing.
 fn route_row(world: &World, npc_object_id: i32) -> String {
     let route = world
         .objects
@@ -280,8 +232,6 @@ fn route_row(world: &World, npc_object_id: i32) -> String {
     }
 }
 
-/// The five `%ai*%` rows, present only when the NPC has an AI (Java
-/// `npc.hasAI()`) — a plain `Folk` shows none of them.
 fn ai_rows(world: &World, npc_object_id: i32, t: &NpcTemplate) -> Vec<(&'static str, String)> {
     let Some(ai) = world.objects.get_component::<NpcAi>(&npc_object_id) else {
         return vec![
@@ -303,7 +253,6 @@ fn ai_rows(world: &World, npc_object_id: i32, t: &NpcTemplate) -> Vec<(&'static 
             "ai_intention",
             row(true, "Intention:", &intention_name(ai.intention)),
         ),
-        // Every AI-driven NPC here runs the one `AttackableAI` port.
         ("ai", row(false, "AI", "AttackableAI")),
         ("ai_type", row(true, "AIType", ai_type_name(t.ai_type))),
         (
@@ -325,7 +274,6 @@ fn ai_rows(world: &World, npc_object_id: i32, t: &NpcTemplate) -> Vec<(&'static 
     ]
 }
 
-/// One `%ai*%` table row; the shaded rows alternate exactly as in Java.
 fn row(shaded: bool, label: &str, value: &str) -> String {
     let bg = if shaded { " bgcolor=131210" } else { "" };
     format!(
@@ -334,7 +282,6 @@ fn row(shaded: bool, label: &str, value: &str) -> String {
     )
 }
 
-/// `Intention.name()` for the intentions the NPC AI port models.
 fn intention_name(i: NpcIntention) -> String {
     match i {
         NpcIntention::Active => "ACTIVE",
@@ -344,7 +291,6 @@ fn intention_name(i: NpcIntention) -> String {
     .to_string()
 }
 
-/// `AIType.name()`.
 fn ai_type_name(t: AiType) -> &'static str {
     match t {
         AiType::Fighter => "FIGHTER",
@@ -356,8 +302,6 @@ fn ai_type_name(t: AiType) -> &'static str {
     }
 }
 
-/// `NpcTemplate.getRace().toString()` — the `Race` enum constant name. Java
-/// prints a bare `null` for the templates that declare no race.
 pub(super) fn race_name(t: &NpcTemplate) -> &'static str {
     use data::enums::Race;
 

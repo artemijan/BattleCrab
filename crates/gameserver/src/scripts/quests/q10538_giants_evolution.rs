@@ -1,9 +1,3 @@
-//! Giants Evolution (10538) — port of
-//! `dist/game/data/scripts/quests/Q10538_GiantsEvolution/`: a hundred traces
-//! from the giants' roots and essences for Retbach, whose shine energy raises
-//! some of them, once, from 100 with the Giant Trackers' trust. F176 on the
-//! start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, MinLevel},
@@ -25,13 +19,11 @@ const DEMON_TRACE: i32 = 46755;
 const GINATS_ENERGY: i32 = 35563;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (FactionLevel(Faction::GiantTrackers, 2), "34218-00.htm"),
     (MinLevel(MIN_LEVEL), "34218-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34218-02.htm", Show),
     ("34218-03.htm", Show),
@@ -50,7 +42,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34218-01.htm"),
     (ANY, At(1), "34218-04.htm"),

@@ -1,12 +1,7 @@
-//! Combat and skill packets: skill use, action and attack requests, the
-//! target/dispel/restart follow-ups, and the duel invites.
-
 use commons::network::PacketReader;
 
-/// Port of `clientpackets/RequestMagicSkillUse` (`cdc`). `shift_pressed` is
-/// Java's `dontMove`: an out-of-range shift-cast is cancelled (SM 748)
-/// instead of walking into range. Ground targeting still waits on a later
-/// milestone.
+/// `shift_pressed`: an out-of-range cast is cancelled instead of walking into
+/// range.
 pub struct RequestMagicSkillUse {
     pub magic_id: i32,
     pub ctrl_pressed: bool,
@@ -28,8 +23,6 @@ impl RequestMagicSkillUse {
     }
 }
 
-/// Port of `clientpackets/RequestExMagicSkillUseGround` (ex 0x41) — a
-/// `targetType GROUND` cast aimed at a world position (format `dddddc`).
 pub struct RequestExMagicSkillUseGround {
     pub x: i32,
     pub y: i32,
@@ -57,10 +50,6 @@ impl RequestExMagicSkillUseGround {
     }
 }
 
-/// Port of `clientpackets/RequestAcquireSkill`. `sub_type` is only meaningful
-/// for `AcquireSkillType::Subpledge` (id `3`) — out of scope here (see the G6
-/// plan's "only `CLASS`" note), read anyway to keep the reader positioned
-/// correctly if the client ever sends it.
 pub struct RequestAcquireSkill {
     pub skill_id: i32,
     pub skill_level: i32,
@@ -79,7 +68,7 @@ impl RequestAcquireSkill {
         let skill_level = r.read_i32()?;
         let acquire_type = r.read_i32()?;
         if acquire_type == Self::SUBPLEDGE {
-            r.read_i32()?; // sub_type — unused (see doc comment)
+            r.read_i32()?;
         }
         Some(Self {
             skill_id,
@@ -89,17 +78,12 @@ impl RequestAcquireSkill {
     }
 }
 
-/// The body `Action` and `AttackRequest` share: the object clicked, the
-/// client's own position, which nothing uses, and a closing byte.
 fn read_click(body: &[u8]) -> Option<(i32, u8)> {
     let mut r = PacketReader::new(body);
     let [object_id, _origin_x, _origin_y, _origin_z] = r.read_i32_array()?;
     Some((object_id, r.read_u8()?))
 }
 
-/// Port of `clientpackets/Action` (`cdddc`). Origin x/y/z are the client's own
-/// echoed position — Java reads them but never uses them (`@SuppressWarnings
-/// ("unused")` on all three), so they're dropped here too.
 pub struct Action {
     pub object_id: i32,
     pub action_id: u8,
@@ -116,11 +100,8 @@ impl Action {
     }
 }
 
-/// Port of `clientpackets/AttackRequest` (`cddddc`) — the client clicking an
-/// attackable creature. The origin coordinates are read and discarded like
-/// Java's unused fields; the trailing `attackId` byte (`0` = simple click, `1`
-/// = shift-click) is Java's `dontMove` flag — Java ignores it, but we honour it
-/// so a shift-attack refuses to chase (see `start_attack_intent`).
+/// The trailing `attackId` byte is 1 on a shift-click: such an attack does not
+/// chase.
 pub struct AttackRequest {
     pub object_id: i32,
     pub shift: bool,
@@ -135,9 +116,7 @@ impl AttackRequest {
     }
 }
 
-/// Port of `clientpackets/RequestRestartPoint` (`cd`) — the death dialog's
-/// revive choice (0 = to village; the clan-hall/castle/fixed variants need
-/// systems that don't exist yet).
+/// 0 = to village.
 pub struct RequestRestartPoint {
     pub point_type: i32,
 }
@@ -150,8 +129,7 @@ impl RequestRestartPoint {
     }
 }
 
-/// Port of `clientpackets/RequestTargetCanceld` (`ch`): a single flag, nonzero
-/// meaning "the client wants its target cleared".
+/// A nonzero flag asks for the target to be cleared.
 pub struct RequestTargetCanceld {
     pub target_lost: bool,
 }
@@ -165,9 +143,7 @@ impl RequestTargetCanceld {
     }
 }
 
-/// Port of `clientpackets/RequestDispel` (ex `dddhh`): the alt+click buff-cancel
-/// on a buff icon. `object_id` is whose buff (self, pet, or servitor);
-/// `skill_id`/`skill_level`/`skill_sub_level` identify the buff to strip.
+/// `object_id` is whose buff it is: the player, the pet or a servitor.
 pub struct RequestDispel {
     pub object_id: i32,
     pub skill_id: i32,
@@ -176,8 +152,7 @@ pub struct RequestDispel {
 }
 
 impl RequestDispel {
-    /// `readImpl`: readInt objectId, readInt skillId, readShort skillLevel,
-    /// readShort skillSubLevel. Called with the body after the 2-byte sub-opcode.
+    /// `ex_body` is the body after the 2-byte sub-opcode.
     #[must_use]
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
@@ -194,14 +169,11 @@ impl RequestDispel {
     }
 }
 
-/// The single-int henna packets (`RequestHennaEquip`/`Remove`/`ItemInfo`/
-/// `ItemRemoveInfo`): one int `symbolId`.
 #[must_use]
 pub fn read_symbol_id(body: &[u8]) -> Option<i32> {
     PacketReader::new(body).read_i32()
 }
 
-/// `RequestDuelStart` — the challenged player's name and the party-duel flag.
 #[must_use]
 pub fn read_duel_start(body: &[u8]) -> Option<(String, i32)> {
     let mut r = PacketReader::new(body);
@@ -210,9 +182,8 @@ pub fn read_duel_start(body: &[u8]) -> Option<(String, i32)> {
     Some((name, party_duel))
 }
 
-/// `RequestDuelAnswerStart` — `(partyDuel, response)`, with an unused field
-/// between them. The response is 1 to accept, -1 for an automatic refusal,
-/// anything else to decline.
+/// `(partyDuel, response)`, with an unused field between them. Response 1
+/// accepts, -1 is an automatic refusal, anything else declines.
 #[must_use]
 pub fn read_duel_answer(body: &[u8]) -> Option<(i32, i32)> {
     let mut r = PacketReader::new(body);
@@ -221,8 +192,6 @@ pub fn read_duel_answer(body: &[u8]) -> Option<(i32, i32)> {
     Some((party_duel, r.read_i32()?))
 }
 
-/// Port of `clientpackets/RequestActionUse` — the action bar's non-skill
-/// buttons (sit/stand, socials, and the servitor commands).
 #[derive(Debug, Clone, Copy)]
 pub struct RequestActionUse {
     pub action_id: i32,

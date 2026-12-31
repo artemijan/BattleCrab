@@ -1,7 +1,3 @@
-//! Final Embryo Apostle (10454) — port of
-//! `dist/game/data/scripts/quests/Q10454_FinalEmbryoApostle/`: Camille's death
-//! for Erda, for the whole party, once, from 102. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -19,10 +15,8 @@ const SCROLL_ENCHANT_R_GRADE_WEAPON: i32 = 19447;
 const SCROLL_ENCHANT_R_GRADE_ARMOR: i32 = 19448;
 const MIN_LEVEL: i32 = 102;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34319-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34319-02.htm", Show),
     ("34319-03.htm", Show),

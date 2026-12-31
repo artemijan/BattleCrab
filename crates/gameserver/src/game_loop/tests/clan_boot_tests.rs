@@ -1,15 +1,7 @@
-//! What boot does with the clans' rows: crests, the recruitment board and clan
-//! hall leases; and two timers, a duel's status bars and the Olympiad's
-//! half-hour save.
-
 use super::*;
 
 use data::model::clan::{CREST_TYPE_ALLY, CREST_TYPE_PLEDGE, CREST_TYPE_PLEDGE_LARGE, Crest};
 use data::model::clan_entry::PledgeRecruitInfo;
-
-// ---------------------------------------------------------------------------
-// CrestTable.load
-// ---------------------------------------------------------------------------
 
 fn crest(id: i32, kind: i32) -> Crest {
     Crest {
@@ -19,9 +11,6 @@ fn crest(id: i32, kind: i32) -> Crest {
     }
 }
 
-/// A crest no clan uses is deleted (all but the newest id), a row of an
-/// unknown type is dropped, and a clan pointing at a crest that is not there
-/// has the id cleared and saved.
 #[test]
 fn boot_drops_unused_crests_and_clears_missing_ones() {
     let (mut world, mut db_rx, _l) = quest_test_world();
@@ -89,12 +78,6 @@ fn boot_drops_unused_crests_and_clears_missing_ones() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// ClanEntryManager.load
-// ---------------------------------------------------------------------------
-
-/// A recruiting entry for a clan that is gone is dropped and its row deleted
-/// (`removeFromClanList`).
 #[test]
 fn boot_deletes_recruit_rows_of_missing_clans() {
     let (mut world, mut db_rx, _l) = quest_test_world();
@@ -125,18 +108,11 @@ fn boot_deletes_recruit_rows_of_missing_clans() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// DuelManager.broadcastToOppositTeam
-// ---------------------------------------------------------------------------
-
 const A: i32 = 2001;
 const B: i32 = 2002;
 const A_CID: u32 = 1;
 const B_CID: u32 = 2;
 
-/// Once the duel is live, a duellist's status update reaches the opponent as
-/// `ExDuelUpdateUserInfo`; during the countdown it does not, and the sender
-/// never gets its own.
 #[test]
 fn a_duellists_bars_reach_the_opponent() {
     let (mut world, _db, _l) = cast_test_world();
@@ -146,7 +122,7 @@ fn a_duellists_bars_reach_the_opponent() {
     accepted_challenge(&mut world, B, B_CID, false);
     drain(&mut ob);
 
-    // Countdown: not in the duel yet (`isInDuel` is false).
+    // During the countdown the player is not in the duel yet.
     crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(
         !drain(&mut ob)
@@ -163,7 +139,7 @@ fn a_duellists_bars_reach_the_opponent() {
     drain(&mut oa);
     drain(&mut ob);
 
-    // The panel follows a CP or HP move (not an MP-only one).
+    // The duel panel follows a CP or HP move, not an MP-only one.
     world.vitals_mut(A).cur_hp -= 10.0;
     crate::game_loop::party::notify_party_vitals(&mut world, A);
     assert!(
@@ -180,12 +156,6 @@ fn a_duellists_bars_reach_the_opponent() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// DailyResetManager.onSave
-// ---------------------------------------------------------------------------
-
-/// The 30-minute save writes the Olympiad's rows during the competition
-/// period only, and re-arms itself either way.
 #[test]
 fn the_half_hour_save_stores_the_olympiad_in_its_period() {
     use crate::game_loop::scheduler::ScheduledTask;
@@ -220,9 +190,6 @@ fn the_half_hour_save_stores_the_olympiad_in_its_period() {
     );
 }
 
-/// Java loads `ClanTable` before `ClanHallData`: a lease already due at boot
-/// is checked against a known clan. The port arms the lease checks (and the
-/// other residence payments) when the clans land, not with the halls.
 #[test]
 fn a_hall_lease_check_waits_for_the_clans() {
     let (mut world, _db, _l) = combat_test_world();

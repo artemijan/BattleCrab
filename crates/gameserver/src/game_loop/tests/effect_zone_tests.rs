@@ -1,6 +1,3 @@
-//! `EffectZone` (G21 slice 5): zones that periodically cast on the players
-//! standing in them.
-
 use super::*;
 
 use crate::game_loop::space::effect_zones;
@@ -13,7 +10,6 @@ const CID: u32 = 1;
 const BURN_ID: i32 = 8500;
 const BUFF_ID: i32 = 8501;
 
-/// A skill the zone casts; a debuff of `abnormal`'s type unless that is empty.
 fn zone_skill(id: i32, effect: SkillEffect, abnormal: &str) -> Skill {
     let skill = Skill {
         id,
@@ -43,7 +39,6 @@ fn params(skills: Vec<(i32, i32)>) -> EffectZoneParams {
         skills,
         chance: 100,
         initial_delay: 0,
-        // 6000 ms is the shortest reuse in the datapack.
         reuse: 6000,
         enabled: true,
         casts_on_players: true,
@@ -60,8 +55,6 @@ fn insert_effect_zone(world: &mut World, p: EffectZoneParams) {
     refresh_zone_masks(world);
 }
 
-/// The player at `(x, 0)`, and two zone skills: a flat 50-damage burn, and a
-/// stat buff with an abnormal type.
 fn zone_world(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = combat_test_world();
     let burn = SkillEffect::MagicalDamage {
@@ -81,14 +74,10 @@ fn zone_world(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, out)
 }
 
-/// Run the effect-zone sweep `n` times at its real period.
 fn sweep(world: &mut World, n: usize) {
     zone_sweeps(world, n, effect_zones::effect_zone_tick);
 }
 
-// ---------------------------------------------------------------------------
-
-/// `ApplySkill.run` over 20 s, several 6 s reuses: who is burned.
 #[test]
 fn a_damage_zone_burns_the_living_players_inside_it() {
     let burn = || params(vec![(BURN_ID, 1)]);
@@ -97,8 +86,6 @@ fn a_damage_zone_burns_the_living_players_inside_it() {
         ("outside the cuboid", 5000, false, burn(), false),
         ("a corpse", 0, true, burn(), false),
         (
-            // `default_enabled="false"`, e.g. the siege traps: it waits for a
-            // script to enable it.
             "disabled",
             0,
             false,
@@ -109,8 +96,8 @@ fn a_damage_zone_burns_the_living_players_inside_it() {
             false,
         ),
         (
-            // 27 zones on this dist declare it. Java tracks only NPCs as inside,
-            // then the tick requires `isPlayer()` — so they reach no one.
+            // A `targetClass=Npc` zone reaches no one: only NPCs are tracked
+            // inside, yet the tick affects only players.
             "targetClass=Npc",
             0,
             false,
@@ -142,14 +129,12 @@ fn a_damage_zone_burns_the_living_players_inside_it() {
     }
 }
 
-/// `scheduleAtFixedRate(task, reuse)`: the sweep runs every second, the 6 s
-/// zone acts on one in six, counted from the sweep that first saw it occupied.
+/// The sweep runs every second; a zone acts once per its own reuse, counted
+/// from the sweep that first saw it occupied.
 #[test]
 fn the_zone_fires_on_its_own_reuse_not_every_sweep() {
     const HEAL_ID: i32 = 8502;
     let (mut world, _out) = zone_world(0);
-    // A heal far below the missing HP: every application shows, no roll can
-    // hide one.
     world.data.skill_data.insert_for_test(Skill {
         effect_point: 100,
         ..zone_skill(HEAL_ID, SkillEffect::Heal { power: 10.0 }, "")
@@ -173,8 +158,8 @@ fn the_zone_fires_on_its_own_reuse_not_every_sweep() {
 
 #[test]
 fn a_buff_zone_grants_its_buff_once_not_repeatedly() {
-    // The Hot Springs trio: without Java's `getAffectedSkillLevel < level`
-    // guard the zone would re-cast every reuse forever.
+    // Without the check against the level already held, the zone would re-cast
+    // every reuse forever.
     let (mut world, _out) = zone_world(0);
     insert_effect_zone(&mut world, params(vec![(BUFF_ID, 1)]));
 
@@ -188,8 +173,8 @@ fn a_buff_zone_grants_its_buff_once_not_repeatedly() {
 #[test]
 fn multiple_skills_all_land_in_one_tick() {
     let (mut world, _out) = zone_world(0);
-    // The burn lands first, and nothing lands on the dead
-    // (`EffectList.add`): this player only cannot die.
+    // The burn lands first because nothing lands on the dead; this player only
+    // cannot die.
     world.objects.add_components(
         &PLAYER,
         AdminFlags {
@@ -210,18 +195,14 @@ fn multiple_skills_all_land_in_one_tick() {
     );
 }
 
-/// Move `PLAYER` to `(x, 0)` and revalidate its zones, returning what its
-/// client was sent.
 fn walk_to(world: &mut World, out: &mut UnboundedReceiver<bytes::Bytes>, x: i32) -> Vec<Vec<u8>> {
     world.position_mut(PLAYER).x = x;
     crate::game_loop::space::zones::revalidate_zone(world, PLAYER, false);
     drain(out)
 }
 
-/// `EffectZone.onEnter/onExit`: the danger-area icon (`EtcStatusUpdate` bit
-/// 0x02) lights on entering and clears on leaving, and the compass reads
-/// ALTERED (0x08) inside — `Player.revalidateZone` checks the effect zone
-/// before anything else.
+/// `EtcStatusUpdate` bit 0x02 is the danger-area icon, and compass 0x08 is
+/// ALTERED.
 #[test]
 fn an_effect_zone_lights_the_danger_icon_and_the_altered_compass() {
     let (mut world, mut out) = zone_world(5000);
@@ -250,8 +231,6 @@ fn an_effect_zone_lights_the_danger_icon_and_the_altered_compass() {
     );
 }
 
-/// `showDangerIcon="false"`: still an ALTERED zone for the compass, but no
-/// danger icon and so no `EtcStatusUpdate`.
 #[test]
 fn an_effect_zone_without_the_danger_icon_sends_no_etc_status() {
     let (mut world, mut out) = zone_world(5000);

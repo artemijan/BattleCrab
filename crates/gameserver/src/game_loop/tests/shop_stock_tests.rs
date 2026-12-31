@@ -1,9 +1,3 @@
-//! Buy-list stock and pricing (row 17) — the parts of `model/buylist/Product`
-//! that are not in the XML: the price an undeclared `price` resolves to, and
-//! the `count`/`restock_delay` shelf behind `decreaseCount`/`restock`.
-//!
-//! They run on one made-up list, read by the real loader.
-
 use super::*;
 use crate::game_loop::commerce::shop;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -14,16 +8,11 @@ use db::DbEvent;
 
 const MERCHANT: i32 = 39001;
 const LIST: i32 = 3_900_100;
-/// No `price` in the list, reference price 7000, non-stackable.
 const FANG: i32 = 50001;
-/// Limited stock, no `price` either.
 const SCROLL: i32 = 50002;
 const SCROLL_STOCK: i64 = 5;
-/// 60 minutes at ten ticks a second.
 const RESTOCK_TICKS: u64 = 36_000;
-/// Unlimited, with a `price` of its own.
 const SHIELD: i32 = 50003;
-/// A mercenary posting ticket (`etcitem_type="CASTLE_GUARD"`).
 const TICKET: i32 = 50004;
 
 const LIST_XML: &str = r#"<list baseTax="20">
@@ -34,7 +23,6 @@ const LIST_XML: &str = r#"<list baseTax="20">
     <item id="50004" />
 </list>"#;
 
-/// `quest_test_world` with [`MERCHANT`] serving [`LIST_XML`] to a rich player.
 fn stock_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, db_rx, _link_rx) = quest_test_world();
     for (item_id, price, is_stackable, etc_item_type) in [
@@ -64,8 +52,6 @@ fn stock_world() -> (World, db::CmdRx, UnboundedReceiver<bytes::Bytes>) {
     (world, db_rx, rx)
 }
 
-/// The player buys `[(item, count)]` off the list, clear of the Transaction
-/// flood protector.
 fn buy(world: &mut World, lines: &[(i32, i64)]) {
     world.tick += 20;
     shop::handle_request_buy_item(world, 1, &buy_body(LIST, lines));
@@ -81,7 +67,8 @@ fn stock_of(world: &World, list_id: i32, item_id: i32) -> i64 {
     shop::stock_left(world, list_id, product)
 }
 
-/// `BuyListTaskManager`'s product sweep (1 s, then every 60 s) after `due`.
+/// The restock sweep runs after 1 s, then every 60 s: a deadline is met at the
+/// first sweep after it.
 fn restock_beat(due: u64) -> u64 {
     crate::game_loop::scheduler::next_sweep_tick(due, 10, 600)
 }
@@ -90,12 +77,8 @@ fn restock_tasks(world: &World) -> usize {
     armed_tasks(world, |t| matches!(t, ScheduledTask::BuyListRestock { .. }))
 }
 
-/// **A line with no `price` sells at the item's reference price.**
-///
-/// Java resolves this in `Product`'s constructor, not in the parser, so it is
-/// easy to read `BuyListData.parseDocument` and conclude a bare `<item
-/// id="2505" />` has no price. Thousands of the shipped lines are bare, so
-/// treating -1 as "unbuyable" would empty those shelves.
+/// A buy list line with no `price` (-1) sells at the item's reference price; it
+/// is not unbuyable.
 #[test]
 fn a_line_with_no_declared_price_sells_at_the_reference_price() {
     let (mut world, _db, _rx) = stock_world();
@@ -112,8 +95,6 @@ fn a_line_with_no_declared_price_sells_at_the_reference_price() {
     );
 }
 
-/// **A limited product sells down to nothing, and the empty shelf disappears
-/// from the window rather than showing a zero.**
 #[test]
 fn a_limited_product_sells_out_and_leaves_the_buy_window() {
     let (mut world, _db, mut rx) = stock_world();
@@ -123,14 +104,11 @@ fn a_limited_product_sells_out_and_leaves_the_buy_window() {
     assert_eq!(count_of_item(&world, 3001, SCROLL), SCROLL_STOCK);
     assert_eq!(stock_of(&world, LIST, SCROLL), 0, "shelf emptied");
 
-    // One more is refused outright — nothing delivered, nothing charged.
     let adena = adena_of(&world, 3001);
     buy(&mut world, &[(SCROLL, 1)]);
     assert_eq!(count_of_item(&world, 3001, SCROLL), SCROLL_STOCK, "no sale");
     assert_eq!(adena_of(&world, 3001), adena, "and no charge");
 
-    // And the window drops the line entirely (`getCount() > 0 ||
-    // !hasLimitedStock()`), rather than offering a 0-quantity entry.
     drain(&mut rx);
     shop::show_buy_window(&mut world, 1, 3001, NPC_OID, LIST);
     let offered = buy_tab(&drain(&mut rx)).expect("a buy tab went out");
@@ -138,20 +116,18 @@ fn a_limited_product_sells_out_and_leaves_the_buy_window() {
         !offered.iter().any(|&(id, _)| id == SCROLL),
         "the sold-out product is not offered, got {offered:?}"
     );
-    // The shield on the same list is unlimited and still there — and
-    // reads as quantity 0, which is what `getCount()` returns for it.
+    // An unlimited line reads as quantity 0.
     assert!(
         offered.contains(&(SHIELD, 0)),
         "the unlimited line is still offered, got {offered:?}"
     );
 }
 
-/// The `(item id, quantity)` pairs of the buy tab (`ExBuySellList` type 0),
-/// parsed rather than scanned for — the sell tab that follows it lists what
-/// the player is holding, so a byte scan finds the item either way.
+/// Parsed, not byte-scanned: the sell tab that follows lists what the player
+/// holds.
 fn buy_tab(packets: &[Vec<u8>]) -> Option<Vec<(i32, i64)>> {
-    /// mask, oid, id, T1, count, type2, ct1, equipped, bodypart, enchant,
-    /// ct2, mana, time, available, the two protocol-140 bytes, price.
+    /// mask, oid, id, T1, count, type2, ct1, equipped, bodypart, enchant, ct2,
+    /// mana, time, available, the two protocol-140 bytes, price.
     const PRODUCT_LEN: usize = 1 + 4 + 4 + 1 + 8 + 1 + 1 + 2 + 8 + 1 + 1 + 4 + 4 + 1 + 2 + 8;
     /// 0xFE, 0x00B8, type, money, list id, slots, entry count.
     const HEADER_LEN: usize = 1 + 2 + 4 + 8 + 4 + 4 + 2;
@@ -182,14 +158,12 @@ fn buy_tab(packets: &[Vec<u8>]) -> Option<Vec<(i32, i64)>> {
     )
 }
 
-/// **The shelf refills after `restock_delay`.**
 #[test]
 fn stock_comes_back_after_the_restock_delay() {
     let (mut world, _db, _rx) = stock_world();
     buy(&mut world, &[(SCROLL, 2)]);
     assert_eq!(stock_of(&world, LIST, SCROLL), 3);
 
-    // The first 60 s sweep beat after the deadline.
     let at = restock_beat(world.tick + RESTOCK_TICKS);
     let wait = at - world.tick - 1;
     advance_ticks(&mut world, wait);
@@ -204,20 +178,12 @@ fn stock_comes_back_after_the_restock_delay() {
     assert_eq!(restock_tasks(&world), 0, "and the timer is spent");
 }
 
-/// **The restock clock starts at the first sale since the last restock, not
-/// at the most recent one.**
-///
-/// `BuyListTaskManager.add` is a `containsKey` no-op, so a shop that is bought
-/// from steadily still restocks on schedule. Pushing the deadline forward on
-/// each sale — the reasonable-looking alternative — would let a busy merchant
-/// stay empty forever.
 #[test]
 fn the_restock_clock_starts_at_the_first_sale_not_the_last() {
     let (mut world, _db, _rx) = stock_world();
     buy(&mut world, &[(SCROLL, 1)]);
     let at = restock_beat(world.tick + RESTOCK_TICKS);
 
-    // Half the delay later, buy again.
     advance_ticks(&mut world, RESTOCK_TICKS / 2);
     buy(&mut world, &[(SCROLL, 1)]);
     assert_eq!(stock_of(&world, LIST, SCROLL), 3);
@@ -227,7 +193,6 @@ fn the_restock_clock_starts_at_the_first_sale_not_the_last() {
         "the second sale did not arm a second timer"
     );
 
-    // The remaining half of the *original* delay is enough.
     let wait = at - world.tick;
     advance_ticks(&mut world, wait);
     assert_eq!(
@@ -237,8 +202,6 @@ fn the_restock_clock_starts_at_the_first_sale_not_the_last() {
     );
 }
 
-/// **A shelf that was part-sold before the shutdown comes back part-sold, and
-/// resumes the remainder of its delay.**
 #[test]
 fn boot_restores_saved_stock_and_resumes_its_timer() {
     let (mut world, _db, _rx) = stock_world();
@@ -246,7 +209,6 @@ fn boot_restores_saved_stock_and_resumes_its_timer() {
     handle_db_event(
         &mut world,
         DbEvent::BuyListStockLoaded {
-            // Two left, restocking in half an hour.
             rows: vec![(LIST, SCROLL, 2, now + 30 * 60_000)],
         },
     );
@@ -260,17 +222,8 @@ fn boot_restores_saved_stock_and_resumes_its_timer() {
     assert_eq!(stock_of(&world, LIST, SCROLL), SCROLL_STOCK);
 }
 
-/// **Saved rows that leave a full shelf and no timer behind at boot.**
-///
-/// A deadline that expired while the server was down restocks at once instead
-/// of waiting out a fresh delay (`restartRestockTask`'s `else`). A row whose
-/// product the datapack no longer declares is dropped, not resurrected as a
-/// phantom shelf: Java warns and `continue`s; the port does the lookup on the
-/// game thread, where the lists are. A row already at full stock is skipped,
-/// which is also what drops a stale deadline: a full product has no timer.
 #[test]
 fn boot_drops_or_restocks_rows_that_need_no_timer() {
-    // Label, list, item, count saved, deadline from now.
     let rows = [
         ("the deadline passed", LIST, SCROLL, 1, -1),
         ("no such product", LIST, 999_999, 1, 60_000),
@@ -293,13 +246,6 @@ fn boot_drops_or_restocks_rows_that_need_no_timer() {
     }
 }
 
-/// **`RateSiegeGuardsPrice` scales a `CASTLE_GUARD` item's price, and only
-/// that item's.**
-///
-/// The rate ships as 1, so nothing notices by default; the multiply is
-/// carried because it is the one knob between a server that raises it and a
-/// garrison that costs nothing. Asserted at a rate of 3 so the arithmetic is
-/// actually exercised rather than confirmed to be an identity.
 #[test]
 fn the_siege_guard_rate_scales_only_castle_guard_items() {
     let (mut world, _db, _rx) = stock_world();
@@ -314,7 +260,6 @@ fn the_siege_guard_rate_scales_only_castle_guard_items() {
         "50 000 × 3, plus the list's 20% baseTax"
     );
 
-    // A plain item on the same list is untouched by the rate.
     let before = adena_of(&world, 3001);
     buy(&mut world, &[(FANG, 1)]);
     assert_eq!(
@@ -324,8 +269,8 @@ fn the_siege_guard_rate_scales_only_castle_guard_items() {
     );
 }
 
-/// `ItemInfo(Product)`: the custom types are the template's type1/type2, the
-/// mana -1 and the time -9999.
+/// A buy list row has the template's type1/type2 as custom types, mana -1 and
+/// time -9999.
 #[test]
 fn a_buy_list_row_writes_the_product_item_info() {
     let (mut world, ..) = test_world();
@@ -348,18 +293,16 @@ fn a_buy_list_row_writes_the_product_item_info() {
     let p = network::trade::buy_list(&list, &inv, &world.data, 0.0, 1.0, |_| 0);
     // ex opcode (1 + 2), type 4, adena 8, list id 4, slots 4, count 2.
     let row = 3 + 4 + 8 + 4 + 4 + 2;
-    // mask 1, oid 4, item id 4, T1 1, count 8 → type2 at +18.
+    // mask 1, oid 4, item id 4, T1 1, count 8: type2 at +18.
     assert_eq!(p[row + 18], 5, "type2");
     assert_eq!(p[row + 19], 4, "custom type 1 = template type1");
-    // equipped 2, body part 8, enchant 1 → custom type 2 at +31.
+    // equipped 2, body part 8, enchant 1: custom type 2 at +31.
     assert_eq!(p[row + 31], 5, "custom type 2 = template type2");
     let i32_at = |o: usize| i32::from_le_bytes(p[o..o + 4].try_into().unwrap());
     assert_eq!(i32_at(row + 32), -1, "mana");
     assert_eq!(i32_at(row + 36), -9999, "time");
 }
 
-/// `ItemsAutoDestroyTaskManager` (5 s) and `BuyListTaskManager` (1 s first,
-/// then 60 s): a deadline is met at the first sweep after it.
 #[test]
 fn sweeps_meet_a_deadline_on_their_beat() {
     use crate::game_loop::scheduler::next_sweep_tick;

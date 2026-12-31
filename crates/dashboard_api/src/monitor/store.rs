@@ -1,11 +1,5 @@
-//! `metrics.db` — the dashboard-owned sample store (`docs/MONITORING.md` §3).
-//!
-//! Its own SQLite file, never the game database: it is derived data (losing it
-//! costs the graphs and nothing else), the poller is its only writer, and
-//! hourly pruning would otherwise contend with the game servers for one lock.
-//!
-//! Schema lives here, not in the `migration` crate — that crate is wired to
-//! the game database, and this file must stay droppable on its own.
+//! `metrics.db` is derived data in its own file; its schema lives here, not in
+//! the `migration` crate, which targets the game database.
 
 use std::collections::BTreeMap;
 use std::fmt::Write as _;
@@ -18,25 +12,17 @@ use sqlx::{AssertSqlSafe, Row, SqlitePool};
 
 use super::wire::WireSample;
 
-/// How a column folds into a bucket.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Agg {
-    /// Per-interval deltas: a bucket's value is their sum, and a rate is that
-    /// sum over the bucket's summed `interval_ms`.
     Sum,
-    /// Instantaneous readings: a bucket reports its peak, because pressure is
-    /// about the worst moment, and an average hides it.
     Max,
 }
 
-/// One queryable `metric_sample` column. The name is both the column and the
-/// API's metric name, and is the whitelist dynamic SQL is built from — a
-/// client string is only ever *looked up* here, never interpolated.
+/// The whitelist dynamic SQL is built from: a client string is only looked up
+/// here, never interpolated.
 pub struct Column {
     pub name: &'static str,
     pub agg: Agg,
-    /// Where the value comes from in a sample: the registry series of this
-    /// name, or `None` for the sampler's fixed fields.
     pub registry: bool,
 }
 
@@ -48,9 +34,7 @@ const fn col(name: &'static str, agg: Agg, registry: bool) -> Column {
     }
 }
 
-/// Every series `/admin/monitor/series` can return. Registry series not listed
-/// here are still stored, in `extra` (JSON), so a new counter is recorded from
-/// day one and promoting it to a column later loses no history.
+/// Registry series not listed here are still stored, in `extra` (JSON).
 pub const COLUMNS: &[Column] = &[
     col("cpu_micros", Agg::Sum, false),
     col("rss_bytes", Agg::Max, false),
@@ -61,10 +45,8 @@ pub const COLUMNS: &[Column] = &[
     col("bytes_out", Agg::Sum, true),
     col("connections_accepted", Agg::Sum, true),
     col("connections_open", Agg::Max, true),
-    // Login server only — NULL on the game server's rows.
     col("sessions_handshaking", Agg::Max, true),
     col("sessions_logged_in", Agg::Max, true),
-    // Game server only — NULL on the login server's rows.
     col("sessions_authenticating", Agg::Max, true),
     col("sessions_lobby", Agg::Max, true),
     col("sessions_entering", Agg::Max, true),
@@ -105,21 +87,13 @@ fn schema_v1() -> String {
     )
 }
 
-/// v2 retired the dashboard's own host sampling: machine-level load, memory
-/// and disk belong to an external host monitor, which sees every machine
-/// rather than just the dashboard's.
 const SCHEMA_V2: &str = "DROP TABLE IF EXISTS host_sample;";
 
-/// One bucketed query result, columnar: `ts[i]` pairs with `series[name][i]`.
 #[derive(Debug, Default, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct Buckets {
     pub ts: Vec<i64>,
-    /// How many raw samples fell in each bucket — fewer than expected means a
-    /// gap (server or dashboard down), which a chart should show, not smooth.
     pub samples: Vec<i64>,
-    /// Summed real elapsed time per bucket; divide a `Sum` series by it for a
-    /// rate.
     pub interval_ms: Vec<i64>,
     pub series: BTreeMap<String, Vec<Option<f64>>>,
 }
@@ -129,10 +103,6 @@ pub struct MetricsDb {
 }
 
 impl MetricsDb {
-    /// Opens (creating if needed) the file at `path` and brings its schema up
-    /// to date. WAL plus `synchronous = NORMAL`: a crash can lose the last
-    /// few samples, which for derived data is the right trade.
-    ///
     /// # Errors
     ///
     /// When the file cannot be opened or its schema cannot be updated.
@@ -150,8 +120,7 @@ impl MetricsDb {
         Self::from_pool(pool).await
     }
 
-    /// A private in-memory store — for tests. One connection, because each
-    /// connection to `:memory:` is its own empty database.
+    /// One connection: each connection to `:memory:` is its own database.
     ///
     /// # Errors
     ///
@@ -170,8 +139,6 @@ impl MetricsDb {
         Ok(db)
     }
 
-    /// `PRAGMA user_version` is the whole migration ledger: this file has one
-    /// writer and no history worth more than that.
     async fn migrate(&self) -> Result<(), sqlx::Error> {
         let (version,): (i64,) = sqlx::query_as("PRAGMA user_version")
             .fetch_one(&self.pool)
@@ -194,10 +161,7 @@ impl MetricsDb {
         self.add_missing_columns().await
     }
 
-    /// Promoting a series to a [`COLUMNS`] entry adds a column to a store
-    /// created before it. Additive and idempotent, so it runs on every open
-    /// rather than as a numbered step; older rows read NULL there (their
-    /// value, if any, is still in `extra`).
+    /// Additive and idempotent, so it runs on every open; older rows read NULL.
     async fn add_missing_columns(&self) -> Result<(), sqlx::Error> {
         let existing: Vec<String> =
             sqlx::query_scalar("SELECT name FROM pragma_table_info('metric_sample')")
@@ -216,10 +180,6 @@ impl MetricsDb {
         Ok(())
     }
 
-    /// The newest stored sample for `service` — where a poller resumes, so a
-    /// dashboard restart backfills from the server's ring instead of leaving
-    /// a gap.
-    ///
     /// # Errors
     ///
     /// When the database query fails.
@@ -232,9 +192,6 @@ impl MetricsDb {
         Ok(ts)
     }
 
-    /// Stores one poll's samples in one transaction. `OR IGNORE`: a sample
-    /// already stored (an overlapping re-poll) is not an error.
-    ///
     /// # Errors
     ///
     /// When the database query fails.
@@ -278,9 +235,6 @@ impl MetricsDb {
         Ok(stored)
     }
 
-    /// Deletes everything stamped before `before_ms`. No `VACUUM`: the row
-    /// count is steady, so freed pages are reused and the file plateaus.
-    ///
     /// # Errors
     ///
     /// When the database query fails.
@@ -292,9 +246,8 @@ impl MetricsDb {
             .rows_affected())
     }
 
-    /// `service`'s samples in `[from, to)`, folded into `bucket_ms` buckets
-    /// aligned to the epoch. `metrics` must already be validated against
-    /// [`COLUMNS`] — this builds SQL from their names.
+    /// `metrics` must already be validated against [`COLUMNS`]: SQL is built
+    /// from their names.
     ///
     /// # Errors
     ///
@@ -352,9 +305,6 @@ impl MetricsDb {
         Ok(out)
     }
 
-    /// The `extra` JSON of one stored row — for tests and for checking what a
-    /// promoted column would have held.
-    ///
     /// # Errors
     ///
     /// When the database query fails.
@@ -399,7 +349,6 @@ mod tests {
             .unwrap()
     }
 
-    /// A store turned into an older one by `sql`, then migrated.
     async fn migrated_after(sql: &'static str) -> MetricsDb {
         let db = MetricsDb::in_memory().await.unwrap();
         sqlx::raw_sql(sql).execute(&db.pool).await.unwrap();

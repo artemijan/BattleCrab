@@ -1,11 +1,3 @@
-//! Port of `data/xml/ClanMasteryData` — `data/ClanMasteryData.xml`, the
-//! 16-node clan mastery tree (`<clan mastery skill1Id skill1Level …
-//! clanLevel clanReputation previousMastery previousMasteryAlt>`).
-//!
-//! A node grants up to four clan skills. Java resolves each one through
-//! `SkillData` and drops the whole node when a skill is missing; the same
-//! check runs here.
-
 use crate::SkillData;
 use crate::xml;
 use std::collections::BTreeMap;
@@ -13,11 +5,10 @@ use tracing::info;
 
 pub const CLAN_MASTERY_FILE: &str = "data/ClanMasteryData.xml";
 
-/// Java `ClanMasteryHolder`.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 pub struct ClanMastery {
     pub id: i32,
-    /// `(skill id, level)`, skill1 through skill4 in that order.
+    /// `(skill id, level)`, skill1 to skill4 in order.
     pub skills: Vec<(i32, i32)>,
     pub clan_level: i32,
     pub clan_reputation: i32,
@@ -25,9 +16,7 @@ pub struct ClanMastery {
     pub previous_mastery_alt: i32,
 }
 
-/// Java keeps the nodes in a `FxHashMap<Integer, …>`. For ids 1–16 that
-/// iterates in ascending order, which `ExPledgeMasteryInfo` writes, so a
-/// `BTreeMap` keeps that order.
+/// A `BTreeMap`: `ExPledgeMasteryInfo` writes the nodes in ascending id order.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ClanMasteryData {
     masteries: BTreeMap<i32, ClanMastery>,
@@ -51,7 +40,6 @@ impl ClanMasteryData {
             let mut list = Vec::new();
             for n in 1..=4 {
                 let skill_id = xml::attr_i32(&e, &format!("skill{n}Id")).unwrap_or(0);
-                // skill1 is mandatory; 2–4 only when their id is set.
                 if n > 1 && skill_id <= 0 {
                     continue;
                 }
@@ -83,12 +71,10 @@ impl ClanMasteryData {
         Self { masteries }
     }
 
-    /// Java `getMasteries()`.
     pub fn masteries(&self) -> impl Iterator<Item = &ClanMastery> {
         self.masteries.values()
     }
 
-    /// Java `getClanMastery(id)`.
     #[must_use]
     pub fn get(&self, id: i32) -> Option<&ClanMastery> {
         self.masteries.get(&id)
@@ -115,8 +101,6 @@ mod tests {
     use super::*;
     use crate::model::skill::Skill;
 
-    /// One missing skill drops the whole node; skills 2 to 4 are optional, and
-    /// the nodes come out by id.
     #[test]
     fn a_node_needs_all_the_skills_it_names() {
         let mut skills = SkillData::empty();

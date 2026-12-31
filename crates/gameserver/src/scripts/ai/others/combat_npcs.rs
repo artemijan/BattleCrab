@@ -1,16 +1,3 @@
-//! `ai/others` monsters with a scripted trick:
-//!
-//! - `AltarOfEvil` — the Dimensional Rifter pulls a far-off attacker or
-//!   hater to itself, once.
-//! - `SummonPc` — Porta and Perum pull a distant attacker to them.
-//! - `CrimsonHatuOtis` — the boss's Spinning Slasher every minute once
-//!   fought, and Haste below 30 % HP.
-//! - `PrisonGuards` — the Prison Guards of the race event: anyone without the
-//!   Event Timer is petrified or silenced; the head guard hands racers a
-//!   stamp now and then.
-//! - `Gordon` — the walking raid boss goes for anyone wielding a cursed
-//!   weapon, and never walks back to his spawn point.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::npc::AggroList;
 
@@ -32,10 +19,6 @@ fn teleport_to_npc(ctx: &mut QuestCtx, npc: i32) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// AltarOfEvil
-// ---------------------------------------------------------------------------
-
 const DIMENSIONAL_RIFTER: i32 = 23179;
 const RIFTER_SUMMON: (i32, i32) = (14643, 1);
 const DIMENSIONAL_RIFTER_SUMMONED_YOU: i32 = 1_811_218;
@@ -43,8 +26,6 @@ const DIMENSIONAL_RIFTER_SUMMONED_YOU: i32 = 1_811_218;
 pub struct AltarOfEvil;
 
 impl AltarOfEvil {
-    /// `teleportPlayer`: a player more than 200 away is pulled, once per
-    /// Rifter.
     fn pull(ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         if ctx.npc_script_value() == 0 && distance(ctx, npc, ctx.player, true) > 200.0 {
@@ -102,10 +83,6 @@ impl QuestScript for AltarOfEvil {
     }
 }
 
-// ---------------------------------------------------------------------------
-// SummonPc
-// ---------------------------------------------------------------------------
-
 const PORTA: i32 = 20213;
 const PERUM: i32 = 20221;
 const SUMMON_PC: (i32, i32) = (4161, 1);
@@ -139,10 +116,6 @@ impl QuestScript for SummonPc {
         None
     }
 
-    /// Java's far branch calls `doCast` twice, the second time setting
-    /// `attacked`; the second call finds the NPC already casting, so the
-    /// outcome is one cast that marks the NPC. The MP / HP / reuse checks
-    /// it repeats are `doCast`'s own, which is what `npc_cast` answers.
     fn on_attack(&self, ctx: &mut QuestCtx) {
         let chance = ctx.roll(100);
         if ctx.npc_var_int(ATTACKED) != 0 {
@@ -179,10 +152,6 @@ impl QuestScript for SummonPc {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// CrimsonHatuOtis
-// ---------------------------------------------------------------------------
 
 const CRIMSON_HATU_OTIS: i32 = 18558;
 const BOSS_SPINNING_SLASH: (i32, i32) = (4737, 1);
@@ -245,8 +214,6 @@ impl QuestScript for CrimsonHatuOtis {
                 if crate::game_loop::helpers::is_dead(ctx.world, npc) {
                     return;
                 }
-                // Spinning Slasher is a SELF / POINT_BLANK sweep: Java's
-                // `setTarget(player)` with no player does not aim it.
                 ctx.npc_cast(npc, npc, BOSS_SPINNING_SLASH.0, BOSS_SPINNING_SLASH.1);
                 ctx.add_timer("SKILL", 60_000, npc, 0);
             }
@@ -263,10 +230,6 @@ impl QuestScript for CrimsonHatuOtis {
         ctx.cancel_timer("BUFF", npc, 0);
     }
 }
-
-// ---------------------------------------------------------------------------
-// PrisonGuards
-// ---------------------------------------------------------------------------
 
 const GUARD_HEAD: i32 = 18367;
 const GUARD: i32 = 18368;
@@ -340,8 +303,6 @@ impl QuestScript for PrisonGuards {
         match event {
             "CLEAR_STATUS" => ctx.set_npc_script_value_of(npc, 0),
             "CHECK_HOME" => {
-                // `!npc.isInCombat()`: the attack stance, which a cast raises
-                // as a swing does.
                 if from_spawn_2d(ctx, npc) > 10.0
                     && !crate::game_loop::combat::has_attack_stance(ctx.world, npc)
                     && !crate::game_loop::helpers::is_dead(ctx.world, npc)
@@ -384,7 +345,6 @@ impl QuestScript for PrisonGuards {
         }
     }
 
-    /// The guard forgets everyone once its petrify or silence lands.
     fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
         if skill_id == SILENCE.0 || skill_id == PETRIFICATION.0 {
             let npc = ctx.npc;
@@ -423,10 +383,6 @@ impl QuestScript for PrisonGuards {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Gordon
-// ---------------------------------------------------------------------------
-
 const GORDON: i32 = 29095;
 
 pub struct Gordon;
@@ -457,8 +413,6 @@ impl QuestScript for Gordon {
         None
     }
 
-    /// `onCreatureSee`: a player with a cursed weapon equipped draws
-    /// `addAttackPlayerDesire` (999 hate, run, attack).
     fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
         let (npc, player) = (ctx.npc, ctx.player);
         if player != 0 && crate::game_loop::items::cursed_weapon::is_cursed(ctx.world, player) {
@@ -466,8 +420,6 @@ impl QuestScript for Gordon {
         }
     }
 
-    /// `onSpawn`: `setCanReturnToSpawnPoint(false)` — his route is his way
-    /// home.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         ctx.npc_stay_put(npc);

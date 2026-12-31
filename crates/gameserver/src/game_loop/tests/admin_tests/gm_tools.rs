@@ -1,7 +1,3 @@
-//! The GM tools of `AdminGoto`, `AdminHelp`, `AdminCamera`, `AdminRegions`,
-//! `AdminEvents`, `AdminOlympiad`, `AdminZoneBuild` and
-//! `AdminFightCalculator`.
-
 use super::*;
 use data::enums::AdminTeleportType;
 
@@ -11,7 +7,6 @@ fn gm_in_game(world: &mut World, client_id: u32, oid: i32) -> UnboundedReceiver<
     rx
 }
 
-/// `(name, shape count)` of every `ExServerPrimitive` in `pkts`.
 fn primitives(pkts: &[Vec<u8>]) -> Vec<(String, i32)> {
     pkts.iter()
         .filter(|p| {
@@ -57,8 +52,6 @@ fn goto_takes_an_area_then_a_player() {
     );
 }
 
-/// Seven made-up commands, out of alphabetical order, with one access level
-/// that may use them all.
 fn seven_commands() -> data::AdminData {
     let root = std::env::temp_dir().join(format!("l2r_seven_commands_{}", std::process::id()));
     std::fs::create_dir_all(root.join("config")).unwrap();
@@ -80,7 +73,6 @@ fn seven_commands() -> data::AdminData {
     admin
 }
 
-/// The `//commands` a page lists, in its order.
 fn listed_commands(html: &str) -> Vec<&str> {
     html.split("<font color=\"LEVEL\">//")
         .skip(1)
@@ -122,8 +114,7 @@ fn commands_pages_five_rights_in_file_order_from_the_first() {
     assert!(last_admin_html(&drain(&mut rx)).is_some());
 }
 
-/// `//cam` sends Java's 11-argument constructor: the typed range lands in the
-/// duration slot (F160: ten numbers, as its usage says).
+/// The client's packet takes the typed range in the duration slot.
 #[test]
 fn cam_needs_a_creature_target_and_swaps_range_into_duration() {
     let (mut world, ..) = admin_world();
@@ -170,7 +161,6 @@ fn region_draws_the_surrounding_boxes_and_clear_erases() {
     );
 }
 
-/// One Start and one Stop button for every event the engine registers.
 #[test]
 fn event_menu_lists_start_and_stop_per_event() {
     use crate::game_loop::events::{EVENTS, Event};
@@ -188,8 +178,6 @@ fn event_menu_lists_start_and_stop_per_event() {
     }
 }
 
-/// F164: `//setolypoints N` sets N (Java stored old − N) and refuses above
-/// 1000; the commands want a noble target and a number.
 #[test]
 fn olympiad_points_commands_edit_the_targeted_noble() {
     let (mut world, ..) = admin_world();
@@ -275,7 +263,6 @@ fn zone_build_records_clicks_and_saves_the_polygon() {
         "clicks while drawing don't walk"
     );
 
-    // F162: dropping to ten points erases the second packet.
     gm(&mut world, 1, "zone_build_delete 3");
     gm(&mut world, 1, "zone_build_delete 3");
     let names: Vec<String> = primitives(&drain(&mut rx))

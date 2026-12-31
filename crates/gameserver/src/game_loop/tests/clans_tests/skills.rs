@@ -1,13 +1,7 @@
-//! Clan skills: granting and purging them, siege skills, reapplying on
-//! login, the reputation a pledge skill costs, and what each does to the
-//! member's max HP/MP/CP.
-
 use super::*;
 use commons::number::ToNumber;
 use data::pledge_skill_tree::PledgeSkillLearn;
 
-/// Clan `id` of level 8, led by the first of `members`, who are all online,
-/// knowing `skills` at level 1.
 fn level_8_clan(world: &mut World, id: i32, members: &[i32], skills: &[i32]) {
     world.clans.insert(
         id,
@@ -23,8 +17,6 @@ fn level_8_clan(world: &mut World, id: i32, members: &[i32], skills: &[i32]) {
     }
 }
 
-/// Registers clan skill `id` (level 1, no other cost or gate) for a clan of
-/// level 3 and members of `social_class` and up.
 fn register_pledge_skill(world: &mut World, id: i32, social_class: Option<u8>) {
     let skill = passive_clan_test_skill(id);
     world.data.skill_data.insert_for_test(skill);
@@ -40,9 +32,7 @@ fn register_pledge_skill(world: &mut World, id: i32, social_class: Option<u8>) {
     world.data.pledge_skill_trees.insert_for_test(learn, false);
 }
 
-/// Skill 370 gated at HEIR (ordinal 3) and 371 at COUNT (8), given to a
-/// level-8 clan of leader 3001 (pledge class 8 → social 9) and member 3002
-/// (pledge class 5 → social 6), both online.
+/// Pledge class 8 is social class 9, pledge class 5 is social class 6.
 fn clan_given_two_skills() -> (World, db::CmdRx, i32, usize) {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
     register_pledge_skill(&mut world, 370, Some(3));
@@ -56,8 +46,6 @@ fn clan_given_two_skills() -> (World, db::CmdRx, i32, usize) {
     (world, db_rx, clan_id, given)
 }
 
-/// `//give_clan_skills` (Java `adminGiveClanSkills`): the clan learns every
-/// pledge skill it qualifies for at its level, and they persist.
 #[test]
 fn give_clan_skills_teaches_and_stores_what_the_clan_qualifies_for() {
     let (world, mut db_rx, clan_id, given) = clan_given_two_skills();
@@ -75,9 +63,6 @@ fn give_clan_skills_teaches_and_stores_what_the_clan_qualifies_for() {
     }
 }
 
-/// A clan skill applies to the online members its social class lets in, lands
-/// as a passive buff and shows in the merged `SkillList`. Dispersing the clan
-/// strips it again.
 #[test]
 fn clan_skills_reach_the_members_of_the_social_class_until_the_clan_goes() {
     let (mut world, _db_rx, clan_id, _) = clan_given_two_skills();
@@ -91,7 +76,6 @@ fn clan_skills_reach_the_members_of_the_social_class_until_the_clan_goes() {
         assert_eq!(pumped(&world, oid, id), gets, "{who}, {id}: buff");
     }
 
-    // The leader's merged SkillList (opcode 0x5F).
     let pkt = helpers::skill_list_packet(&world, 3001).expect("skill list");
     assert_eq!(pkt[0], 0x5F);
     let count_in_list = i32::from_le_bytes(pkt[1..5].try_into().unwrap());
@@ -104,11 +88,6 @@ fn clan_skills_reach_the_members_of_the_social_class_until_the_clan_goes() {
     }
 }
 
-/// `//give_clan_skills` self-heal: a clan carrying a residence skill (stored by
-/// a pre-fix grant that read the wrong attribute) has it purged — removed from
-/// the clan, reverted on online members, DB row deleted — while the grant
-/// (re-)applies the real clan skills immediately and reports the clan's actual
-/// skill count (not 0) even when it already owned them.
 #[test]
 fn give_clan_skills_purges_residence_and_reapplies() {
     use data::model::components::skills::ClanSkills;
@@ -133,8 +112,6 @@ fn give_clan_skills_purges_residence_and_reapplies() {
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain_db(&mut db_rx);
     let clan_id = 0x3000_0056;
-    // The clan already "owns" 370 and a residence 590 (as a pre-fix grant left it),
-    // and the residence skill is applied to the online leader.
     level_8_clan(&mut world, clan_id, &[3001], &[370, 590]);
     world.objects.add_components(
         &3001,
@@ -143,7 +120,6 @@ fn give_clan_skills_purges_residence_and_reapplies() {
 
     let count = clans::give_clan_skills(&mut world, clan_id, false);
 
-    // Residence skill purged from the clan and the member; real skill re-applied.
     assert!(
         !world.clans[&clan_id].skills.contains_key(&590),
         "residence skill purged from clan"
@@ -161,17 +137,11 @@ fn give_clan_skills_purges_residence_and_reapplies() {
         leader_skills.0.contains_key(&370),
         "real clan skill applied immediately (no relog)"
     );
-    // DB row deleted so a relog can't re-apply it.
     let cmds = drain_db(&mut db_rx);
     assert!(cmds.iter().any(|c| matches!(c, db::DbCommand::DeleteClanSkill { clan_id: c, skill_id: 590 } if *c == clan_id)), "residence DB row deleted");
-    // Saturated clan still reports its real (non-residence) skill count, not 0.
     assert_eq!(count, 1, "reports the clan's applied skill count");
 }
 
-/// `Max{Hp,Mp,Cp}Finalizer`: the buff `mul`/`add` modifiers apply as
-/// `mul·(base·statBonus) + add`, with equipped-item bonuses added *after* the
-/// mul (Java doesn't scale item bonuses by the buff). Regression for the G7 gap
-/// where these finalizers ignored buff modifiers entirely.
 #[test]
 fn max_vitals_finalizers_apply_buff_modifiers() {
     use data::model::components::stats::StatModifiers;
@@ -202,14 +172,9 @@ fn max_vitals_finalizers_apply_buff_modifiers() {
     );
     assert!((mp - (2.0 * mp_base)).abs() < 1e-6, "MaxMp = mul*base");
     assert!((cp - (1.2 * cp_base)).abs() < 1e-6, "MaxCp = mul*base");
-    // Empty mods leave the base untouched (mul=1, add=0).
     assert!((max_hp(&StatModifiers::default()) - hp_base).abs() < 1e-6);
 }
 
-/// The admin `//superhaste 4` case: a buff with a percent `MaxMp` effect must
-/// raise the MP bar through the active-buff path (`apply_skill_effects` →
-/// `recompute_max_vitals`). This is the modifier that was missing from the
-/// Archmage's MP (Java applied it, Rust didn't recompute the vitals for it).
 #[test]
 fn superhaste_maxmp_doubles_mp() {
     use data::model::skill::effects::{SkillEffect, StatModifierEffect};
@@ -243,11 +208,6 @@ fn superhaste_maxmp_doubles_mp() {
     assert_eq!(max_mp(&world), base_mp, "and it shrinks back");
 }
 
-/// Login path: a passive skill in the character's book that carries a `MaxMp`
-/// modifier (a mystic's MP passives — most of an Archmage's MP pool) is folded
-/// into the vitals at load. Regression: `from_char` computed the vitals before
-/// applying the passive skills, so the boosted MP never reached the first
-/// `UserInfo` (the character showed only its base MP).
 #[test]
 fn passive_max_mp_skill_boosts_mp_at_login() {
     use data::model::components::stats::StatModifiers;
@@ -256,7 +216,6 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
     use data::model::stats::{Stat, StatModifierType};
 
     let (mut world, _db_rx, _link_rx) = quest_test_world();
-    // A passive skill that doubles MaxMp (+100%), like a stacked mage MP passive.
     let mut s = passive_clan_test_skill(9001);
     s.operate_type = OperateType::Passive;
     s.effects = vec![SkillEffect::StatModifier(stat_modifier(
@@ -286,11 +245,6 @@ fn passive_max_mp_skill_boosts_mp_at_login() {
     );
 }
 
-/// End-to-end: clan skills carrying `MaxHp`/`MaxMp`/`MaxCp` modifiers (Clan
-/// Health / Clan Mind, the Archmage clan-leader case) now move the HP/MP/CP bar
-/// immediately — `%` modifiers stack multiplicatively, flat ones add. Regression
-/// for the bug where these clan skills applied as buffs but never changed the
-/// vitals (the finalizers ignored the modifier maps).
 #[test]
 fn clan_skills_move_max_hp_mp_cp() {
     use data::model::components::stats::{PlayerVitals, StatModifiers};
@@ -299,7 +253,6 @@ fn clan_skills_move_max_hp_mp_cp() {
 
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
 
-    // Skill 370: +100% MaxMp and +300 flat MaxHp. Skill 371: +50% MaxMp, +20% MaxCp.
     for (id, effs) in [
         (
             370,
@@ -330,7 +283,6 @@ fn clan_skills_move_max_hp_mp_cp() {
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain_db(&mut db_rx);
 
-    // Exact pre-buff maxima (empty modifier maps).
     let (base_hp, base_mana, base_combat) = {
         let p = world.player(3001);
         let t = world
@@ -355,19 +307,17 @@ fn clan_skills_move_max_hp_mp_cp() {
 
     let v = *world.vitals(3001);
     let pv = *world.comp::<PlayerVitals>(3001);
-    // MaxMp: two % buffs stack multiplicatively (2.0 * 1.5 = 3.0).
+    // Two percent buffs on MaxMp stack multiplicatively: 2.0 * 1.5 = 3.0.
     assert_eq!(
         v.max_mp,
         (base_mana * 3.0).to_i32(),
         "MaxMp % buffs stacked onto the bar"
     );
-    // MaxHp: flat +300.
     assert_eq!(
         v.max_hp,
         (base_hp + 300.0).to_i32(),
         "flat MaxHp buff applied"
     );
-    // MaxCp: +20%.
     assert_eq!(
         pv.max_cp,
         (base_combat * 1.2).to_i32(),
@@ -375,11 +325,6 @@ fn clan_skills_move_max_hp_mp_cp() {
     );
 }
 
-/// Siege/leader skills (Java `SiegeManager.addSiegeSkills`): a clan leader gains
-/// Build Headquarters (247) + Imprint of Light/Darkness (19034/19035) once the
-/// clan reaches level 5, the two Outpost skills (844/845) only with a castle;
-/// regular members get none. Delivered through the transient [`ClanSkills`]
-/// channel so they show in the merged `SkillList` without persisting.
 #[test]
 fn siege_skills_granted_to_level5_clan_leader_only() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -389,14 +334,12 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
     level_8_clan(&mut world, clan_id, &[3001, 3002], &[]);
     world.clans.get_mut(&clan_id).unwrap().level = 4;
 
-    // Level 4: below the siege min level — the leader gets no siege skills.
     clans::on_enter_world(&mut world, 1, 3001);
     assert!(
         !has_clan_skill(&world, 3001, 247),
         "no siege skills below clan level 5"
     );
 
-    // Reaching level 5 grants the three core siege skills to the online leader.
     clans::set_clan_level(&mut world, clan_id, 5);
     for id in [247, 19034, 19035] {
         assert!(
@@ -404,19 +347,17 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
             "leader gains siege skill {id} at clan level 5"
         );
     }
-    // A regular member never gets siege skills.
     clans::on_enter_world(&mut world, 2, 3002);
     assert!(
         !has_clan_skill(&world, 3002, 247),
         "non-leader member gets no siege skills"
     );
 
-    // A castle adds nothing: Salvation's siege set has no Outpost skills.
+    // The siege skill set has no Outpost skills, so a castle adds nothing.
     world.clans.get_mut(&clan_id).unwrap().castle_id = 3;
     clans::on_enter_world(&mut world, 1, 3001);
     assert!(!has_clan_skill(&world, 3001, 844) && !has_clan_skill(&world, 3001, 845));
 
-    // Back below level 5: the online leader loses them (`removeSiegeSkills`).
     clans::set_clan_level(&mut world, clan_id, 4);
     for id in [247, 19034, 19035] {
         assert!(
@@ -425,15 +366,12 @@ fn siege_skills_granted_to_level5_clan_leader_only() {
         );
     }
 
-    // A leader change at level 5 moves them to the new leader.
     clans::set_clan_level(&mut world, clan_id, 5);
     assert!(clans::force_new_leader(&mut world, clan_id, 3002));
     assert!(!has_clan_skill(&world, 3001, 247), "ex-leader loses them");
     assert!(has_clan_skill(&world, 3002, 247), "new leader gains them");
 }
 
-/// A member logging in re-derives the clan's skills (Java `addSkillEffects` on
-/// enter-world), gated by social class — nothing is persisted on the player.
 #[test]
 fn clan_skills_reapply_on_member_login() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -441,16 +379,13 @@ fn clan_skills_reapply_on_member_login() {
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain_db(&mut db_rx);
     let clan_id = 0x3000_0066;
-    // The clan already knows skill 370 (as if loaded from clan_skills).
     level_8_clan(&mut world, clan_id, &[3001], &[370]);
 
-    // Simulate the leader's login → clan skills re-applied from the clan.
     clans::on_enter_world(&mut world, 1, 3001);
     assert!(
         has_clan_skill(&world, 3001, 370),
         "clan skills re-derived on login"
     );
-    // Nothing was written to the player's own persisted skill book.
     assert!(
         world
             .objects
@@ -460,10 +395,6 @@ fn clan_skills_reapply_on_member_login() {
     );
 }
 
-/// Java has no PLEDGE learn: `RequestAcquireSkill`'s switch has no PLEDGE arm
-/// (warning default) and nothing serves a `learn_clan_skills` bypass; clan
-/// skills come from `RequestExPledgeMasterySet`. `RequestAcquireSkillInfo`
-/// does answer PLEDGE, leader-only and behind the trainer gate.
 #[test]
 fn pledge_skill_has_info_but_no_learn() {
     use crate::game_loop::skills::acquire::handle_request_acquire_skill_info;
@@ -495,15 +426,12 @@ fn pledge_skill_has_info_but_no_learn() {
     world.clans.get_mut(&5000).unwrap().reputation_score = 10_000;
     drain_db(&mut db_rx);
 
-    // No `learn_clan_skills` bypass.
     bypass(&mut world, 1, &format!("npc_{NPC_OID}_learn_clan_skills"));
     assert!(
         !drain(&mut a_rx).iter().any(|p| is_ex(p, 0xFA)),
         "no pledge list"
     );
 
-    // The info: nothing without a trainer, then the cost for the leader only.
-    // (The bypass above made the NPC the last one talked to; forget it.)
     world.objects.remove_component::<LastFolkNpc>(&3001);
     world.objects.remove_component::<LastFolkNpc>(&3002);
     handle_request_acquire_skill_info(&world, 1, 370, 1, PLEDGE);
@@ -519,7 +447,6 @@ fn pledge_skill_has_info_but_no_learn() {
     handle_request_acquire_skill_info(&world, 2, 370, 1, PLEDGE);
     commons::assert_empty!(drain(&mut b_rx));
 
-    // The learn request does nothing.
     handle_request_acquire_skill(&mut world, 1, &acquire_skill_body(370, 1, PLEDGE));
     assert!(world.clans[&5000].skills.is_empty());
     assert_eq!(world.clans[&5000].reputation_score, 10_000);

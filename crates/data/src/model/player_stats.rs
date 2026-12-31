@@ -1,7 +1,3 @@
-//! `Player::recalculate_stats` — the per-recalc pass that turns base stats,
-//! equipment and active modifiers into the cached `CombatStats`/`Speeds` —
-//! plus the equipment bonus table it reads.
-
 use crate::GameData;
 use crate::player_template::PlayerTemplate;
 use commons::number::ToNumber;
@@ -14,14 +10,6 @@ use super::stat_finalize::{
 };
 use super::stats::{BaseStat, Stat};
 
-/// Equipped-gear contributions to the combat finalizers, summarized from the
-/// paperdoll once per recompute — Java re-reads item `getStats(...)` inside
-/// each finalizer, but the numbers are the same. Two families, matching the
-/// Java stat finalizers (see [`crate::item_data::template::ItemStats`]):
-///   * **weapon-replace** bases (`None` ⇒ fall back to the class template
-///     base) — `calcWeaponBaseValue`, the equipped weapon only;
-///   * **sum-add** contributions (0.0 when nothing equipped adds them) —
-///     summed across every equipped piece.
 struct EquippedBonuses {
     weapon_p_atk: Option<f64>,
     weapon_m_atk: Option<f64>,
@@ -35,40 +23,31 @@ struct EquippedBonuses {
     magic_accuracy: f64,
     evasion: f64,
     magic_evasion: f64,
-    /// `mCritRate` summed over every piece — `MCritRateFinalizer` reads
-    /// `calcWeaponPlusBaseValue`, so R-grade leggings add theirs to the class
-    /// base rather than a weapon replacing it.
+    /// Summed over every piece: armor adds to the class base, a weapon does not
+    /// replace it.
     m_crit: f64,
-    /// `calcEnchantBodyPart` per finalizer — see
-    /// [`crate::model::enchant_bonus::body_part_enchant_bonus`]. `body_p_atk`
-    /// and `body_m_atk` count the chest **twice**: Java asks for `CHEST` and
-    /// `FULL_ARMOR`, and both resolve to the chest slot.
+    /// `body_p_atk` and `body_m_atk` count the chest twice.
     body_p_atk: f64,
     body_m_atk: f64,
     body_crit: f64,
     body_accuracy: f64,
     body_evasion: f64,
     body_speed: f64,
-    /// Sum of `getBaseDefBySlot` over the *occupied* pDef/mDef slots — the naked
-    /// slot defenses the P/MDefenseFinalizer subtracts so worn gear replaces
-    /// (not stacks on) the class base. See the finalizer loops in Java's
-    /// `PDefenseFinalizer`/`MDefenseFinalizer`.
+    /// Naked defense of the occupied slots, subtracted so worn gear replaces
+    /// the class base instead of stacking on it.
     p_def_slot_sub: f64,
     m_def_slot_sub: f64,
-    /// `calcEnchantedItemBonus` per stat — the extra attack/defence an
-    /// **enchanted** piece contributes on top of its own declared value. Java
-    /// folds each into its finalizer *before* the stat bonus and level mod, so
-    /// they are carried separately rather than merged into `p_def`/`weapon_p_atk`.
+    /// Kept apart from `p_def`/`weapon_p_atk`: added before the stat bonus and
+    /// level mod.
     enchant_p_atk: f64,
     enchant_m_atk: f64,
     enchant_p_def: f64,
     enchant_m_def: f64,
-    /// `ShotsBonusFinalizer` — `1 + enchantLevel·0.007` off the equipped weapon.
     shots_bonus: f64,
 }
 
-/// Hand-written rather than derived: `shots_bonus`'s identity is **1**, and a
-/// derived `0.0` would silently delete every soulshot's damage bonus.
+/// Hand-written because `shots_bonus` must default to 1; a derived 0.0 would
+/// remove every soulshot's damage bonus.
 impl Default for EquippedBonuses {
     fn default() -> Self {
         Self {
@@ -113,13 +92,9 @@ impl EquippedBonuses {
         use crate::model::inventory::PaperdollSlot;
         let mut eq = EquippedBonuses::default();
 
-        // P/MDefenseFinalizer's slot loops: for every occupied armor slot,
-        // subtract the class template's naked defense for that slot. The pDef
-        // legs slot also counts when a full-armor chest covers the legs (its
-        // `isPaperdollSlotEmpty(LEGS) || (CHEST is FULL_ARMOR)` guard).
+        // The pDef legs slot also counts as occupied when a full-armor chest
+        // covers the legs.
         let occupied = |slot: PaperdollSlot| inventory.paperdoll_item(slot).is_some();
-        // `transform.getBaseDefBySlot(player, slot)` while transformed: the
-        // form's `<defense>`/`<magicDefense>` value, else the class's.
         let slot_def = |slot: PaperdollSlot| {
             f64::from(
                 tf.and_then(|tt| tt.base_def_by_slot.get(&(slot as usize)).copied())
@@ -158,12 +133,9 @@ impl EquippedBonuses {
             }
         }
 
-        // `ShotsBonusFinalizer`: `1 + enchantLevel·0.007`, read off the active
-        // weapon instance. Java's `getActiveWeaponInstance()` is the right hand.
         if let Some(weapon) = inventory.paperdoll_item(PaperdollSlot::RHand) {
             eq.shots_bonus = crate::model::enchant_bonus::shots_bonus(weapon.enchant_level);
         }
-        // …plus the brooch jewel's: a mage caster's sapphire, anyone else's ruby.
         let jewel = if mage_caster {
             crate::model::brooch_jewel::active_sapphire(inventory)
         } else {
@@ -171,11 +143,6 @@ impl EquippedBonuses {
         };
         eq.shots_bonus += jewel.map_or(0.0, |j| j.bonus);
 
-        // `calcEnchantedItemBonus`, run once over the paperdoll instead of once
-        // per finalizer: Java calls it from `PAttackFinalizer`,
-        // `MAttackFinalizer`, `PDefenseFinalizer` and `MDefenseFinalizer`, each
-        // asking about its own stat, and the per-item gate differs by stat only
-        // through `enchant_bonus_applies`.
         for item in inventory
             .equipped_items()
             .into_iter()
@@ -194,8 +161,6 @@ impl EquippedBonuses {
                     .is_some_and(|st| st.bonuses.iter().any(|&(s, v)| s == stat && v > 0.0))
             };
             let body_part = tpl.body_part;
-            // `stat == PHYSICAL_ATTACK && equippedItem.isWeapon()` — the extra
-            // weapon test Java applies only on this arm.
             if tpl.kind == crate::item_data::kinds::ItemKind::Weapon
                 && enchant_bonus_applies(body_part, declares(Stat::PhysicalAttack), false)
             {
@@ -221,8 +186,6 @@ impl EquippedBonuses {
             }
         }
 
-        // Weapon-replace stats come from the right-hand slot only (Java
-        // `calcWeaponBaseValue`); a two-handed weapon also lives in RHand.
         if let Some(weapon) = inventory.paperdoll_item(PaperdollSlot::RHand)
             && let Some(stats) = data.item_data.item_stats(weapon.item_id)
         {
@@ -239,9 +202,6 @@ impl EquippedBonuses {
             eq.weapon_random_dmg = stats.random_damage;
         }
 
-        // Sum-add stats are summed across every equipped piece (Java's
-        // finalizer paperdoll loop / `calcWeaponPlusBaseValue`). `accCombat`
-        // lives on weapons too, so this deliberately includes the weapon.
         for item in inventory.equipped_items() {
             let Some(stats) = data.item_data.item_stats(item.item_id) else {
                 continue;
@@ -255,16 +215,14 @@ impl EquippedBonuses {
                     Stat::EvasionRate => eq.evasion += val,
                     Stat::MagicEvasionRate => eq.magic_evasion += val,
                     Stat::MagicCriticalRate => eq.m_crit += val,
-                    // maxHp/maxMp item bonuses are folded in by
-                    // `calc_max_hp`/`calc_max_mp` themselves
-                    // (`equipped_stat_sum`) — adding them here would count
-                    // them twice.
+                    // maxHp/maxMp item bonuses are added by
+                    // `calc_max_hp`/`calc_max_mp`; adding them here counts them
+                    // twice.
                     _ => {}
                 }
             }
         }
 
-        // `calcEnchantBodyPart`: one slot per finalizer, R grade at +4 and up.
         {
             use crate::model::enchant_bonus::{
                 BODY_PART_ACCURACY_EVASION, BODY_PART_CRIT, BODY_PART_M_ATK, BODY_PART_P_ATK,
@@ -297,17 +255,9 @@ impl EquippedBonuses {
 }
 
 impl Player {
-    /// Java `CreatureStat.recalculateStats` narrowed to the combat stats G6
-    /// computes. Re-derives from the class template's base values (not from
-    /// `self`, so it's idempotent) × `BaseStat` bonus × level mod, folds in the
-    /// equipped gear's `<stats>` contributions, then `stats_add`/`stats_mul`
-    /// (buffs). Call after any level/buff/gear change. Gear applies in two
-    /// ways, matching the Java finalizers (see `EquippedBonuses`): the
-    /// weapon's pAtk/mAtk/atk-speed/crit *replace* the naked class base before
-    /// the STR/level multipliers; armor/jewel pDef/mDef/accuracy/evasion are
-    /// *summed* on top. maxHp/maxMp gear bonuses are **not** missing: they are
-    /// computed on a separate path, `calc_max_hp`/`calc_max_mp`, which folds the
-    /// same `equipped_stat_sum` for `Stat::MaxHp`/`MaxMp`.
+    /// Re-derives from the class template, not from `self`, so it is
+    /// idempotent: call after any level, buff or gear change. Weapon stats
+    /// replace the class base; armor and jewel stats are summed on top.
     pub fn recalculate_stats(
         &self,
         data: &GameData,
@@ -336,48 +286,25 @@ impl Player {
         let dex_bonus = sb.bonus(BaseStat::Dex, base.dex);
         let int_bonus = sb.bonus(BaseStat::Int, base.int_);
         let wit_bonus = sb.bonus(BaseStat::Wit, base.wit);
-        // Salvation's `chaBonus`, a player-only factor in the P/M attack,
-        // P/M defence and both attack-speed finalizers.
         let cha_bonus = sb.bonus(BaseStat::Cha, base.cha);
-        // Java's stat display getters (`getPAtk`/`getPDef`/…) return `(int)
-        // getValue()` — a truncation toward zero, *not* a round. The engine
-        // stores the finalized double and the packet layer truncates (`as i32`
-        // in `user_info`), so nothing here rounds; the `as i32`/`.trunc()`
-        // casts below match Java's display exactly.
+        // The client shows these truncated, not rounded, so nothing here
+        // rounds.
 
-        // Java `IStatFunction.calcWeaponBaseValue`: a transform's `<base>` block
-        // stands in for the equipped weapon — but only for the forms the weapon
-        // branch *excludes*. That `else if` fires when the player is
-        // untransformed **or** the form is `COMBAT`/`MODE_CHANGE`, and it
-        // overwrites whatever the transform contributed; so a COMBAT form keeps
-        // swinging its real weapon, and every other form (NON_COMBAT,
-        // RIDING_MODE, PURE_STAT, FLYING, CURSED) fights with the template's
-        // numbers instead. `None` here means "weapon rules apply as usual".
-        //
-        // Live on both transforms a player can actually enter on this dist —
-        // 105 (NON_COMBAT) and 20008 (RIDING_MODE); see the reachability census
-        // in `data::transform_data`.
+        // A transform's `<base>` stands in for the weapon, except in `COMBAT`
+        // and `MODE_CHANGE` forms, which keep the real weapon. `None` means the
+        // weapon rules apply.
         let tf_base = (self.transform_id != 0)
             .then(|| data.transforms.get(self.transform_id))
             .flatten()
             .filter(|tf| !tf.kind.weapon_overrides_base())
             .and_then(|tf| tf.template(self.is_female).base.as_ref());
-        // Each field falls back to the *class* template value, never to the
-        // weapon's: Java's `getStats(stat, baseTemplateValue)` hands back the
-        // template default for any key the transform doesn't set.
-        //
-        // J, fixed: Java's `Transform.getStats` then overwrites the form's
-        // value with `data.getStats(stat, defaultValue)` whenever the
-        // player's level has a `<level>` row (levels 1–99 on most forms), and
-        // those rows carry only hp/mp/cp and regen — so the class base comes
-        // back for every stat here. The port keeps the form's value, as the
-        // NPC path does (`npc_transformed_template`).
+        // A value the transform does not set falls back to the class template,
+        // never to the weapon; `<level>` rows do not override the form's
+        // values.
         let tf_or = |tf: Option<f64>, weapon: Option<f64>, class_base: f64| {
             if tf_base.is_some() { tf } else { weapon }.unwrap_or(class_base)
         };
 
-        // PAttackFinalizer / MAttackFinalizer: the equipped weapon's pAtk/mAtk
-        // replaces the naked base (`calcWeaponBaseValue`) before STR/level.
         let p_atk_base = tf_or(
             tf_base.and_then(|b| b.p_atk),
             eq.weapon_p_atk,
@@ -389,13 +316,9 @@ impl Player {
             f64::from(t.base_m_atk),
         );
         let caps = &data.combat_caps;
-        // Every max cap below goes through Java's `validateValue`, which holds
-        // a GM to it like anyone else (the `!creature.isGM()` exemption is
-        // commented out); only the run-speed cap is raised for a GM.
+        // A GM is held to every max cap too; only the run-speed cap is raised
+        // for one.
         let cap = |max: f64| max;
-        // Java adds `calcEnchantedItemBonus` to the weapon base *before* the
-        // stat bonus and level mod, so an enchant on a level-80 character is
-        // worth far more than the flat table suggests.
         combat.p_atk = validate(
             mods,
             Stat::PhysicalAttack,
@@ -420,10 +343,6 @@ impl Player {
             cap(caps.max_m_atk),
         );
 
-        // P/MDefenseFinalizer: (naked base + summed gear def − the naked defense
-        // of every occupied slot) × CHA bonus × levelMod (mDef also × MEN
-        // bonus), then the `defaultValue` mul(≥0.5)/add and the `base × 0.2`
-        // floor.
         let p_def_pre = (f64::from(t.base_p_def) + eq.enchant_p_def + eq.p_def - eq.p_def_slot_sub)
             * cha_bonus
             * level_mod;
@@ -449,10 +368,8 @@ impl Player {
             f64::from(t.base_m_def) * 0.2,
         );
 
-        // P/MAttackSpeedFinalizer: weapon replaces base; `mul` floors at 0.7.
-        // `<base attackSpeed=…>` feeds `Stat.PHYSICAL_ATTACK_SPEED` only —
-        // no transform block sets a magic attack speed, so `m_atk_spd` below
-        // keeps the class base under every form.
+        // No transform sets a magic attack speed, so `m_atk_spd` keeps the
+        // class base under every form.
         let p_atk_spd_base = tf_or(
             tf_base.and_then(|b| b.attack_speed),
             eq.weapon_p_atk_spd,
@@ -483,12 +400,8 @@ impl Player {
         )
         .to_i32();
 
-        // P/MCritRateFinalizer (in per-mille, ×10). Only the *physical* rate
-        // goes through `calcWeaponBaseValue` (the weapon replaces the base, and
-        // an armour piece's `critRate` is never read); `MCritRateFinalizer` uses
-        // `calcWeaponPlusBaseValue`, the class base plus every piece's
-        // `mCritRate`, which a transform's `<base>` never sets. Both add the
-        // R-grade leggings bonus.
+        // Per mille. A weapon replaces only the physical base; magic crit adds
+        // every piece's `mCritRate` to the class base.
         let crit_base = tf_or(
             tf_base.and_then(|b| b.crit_rate),
             eq.weapon_crit,
@@ -502,7 +415,6 @@ impl Player {
             0.0,
             cap(caps.max_p_crit_rate),
         );
-        // A playable's cap is `MaxMCritRate + getValue(ADD_MAX_MAGIC_CRITICAL_RATE, 0)`.
         combat.m_crit_hit = validate(
             mods,
             Stat::MagicCriticalRate,
@@ -514,10 +426,6 @@ impl Player {
             0.0,
             cap(caps.max_m_crit_rate) + finalize(mods, Stat::AddMaxMagicCriticalRate, 0.0),
         );
-        // `PSkillCritRateFinalizer`: `calcWeaponPlusBaseValue` (no item on this
-        // dist declares `physicalSkillCriticalRate`, so the template's
-        // `basePSkillCritRate` alone) plus the leggings bonus, × STR bonus, then
-        // the buff mul/add, clamped to `[0, MaxPSkillCritRate]`.
         let skill_crit_str_bonus = if base.str_ > 0 { str_bonus } else { 1.0 };
         combat.p_skill_crit_rate = validate(
             mods,
@@ -531,11 +439,6 @@ impl Player {
             cap(caps.max_p_skill_crit_rate),
         );
 
-        // P/MAccuracyFinalizer, P/MEvasionRateFinalizer. Gear accuracy/evasion
-        // sums add on top (`calcWeaponPlusBaseValue`). `as i32` truncates toward
-        // zero, matching Java's `(int)` display getter. The high-level +N steps
-        // above level 69 apply only to the *physical* P{Accuracy,EvasionRate}
-        // finalizers for players (the M-variants for players have no steps).
         let level = f64::from(self.level);
         let acc_ev_step = add_high_level_steps(0.0, self.level);
         combat.accuracy = finalize(
@@ -550,11 +453,7 @@ impl Player {
             f64::from(base.wit).sqrt() * 3.0 + level * 2.0 + eq.magic_accuracy + eq.body_accuracy,
         )
         .to_i32();
-        // `PEvasionRateFinalizer` ends on `validateValue(…, Double.NEGATIVE_INFINITY,
-        // MAX_EVASION)` — a **ceiling only**. Evasion is allowed to go negative,
-        // and 309 skills on this dist carry a `PhysicalEvasion` effect reaching
-        // −60, which is more than a low-level character's whole base; flooring
-        // it at 0 would hand them evasion they should not have.
+        // Evasion has a ceiling but no floor: debuffs may take it negative.
         combat.evasion = validate(
             mods,
             Stat::EvasionRate,
@@ -571,9 +470,6 @@ impl Player {
             cap(caps.max_evasion),
         )
         .to_i32();
-        // `MEvasionRateFinalizer` runs the **same** `validateValue` ceiling as its
-        // physical twin — `MAX_EVASION` (250 here), which a level-80 caster's
-        // `sqrt(WIT)·3 + level·2` base can pass once buffs pile on.
         combat.magic_evasion = validate(
             mods,
             Stat::MagicEvasionRate,
@@ -587,12 +483,6 @@ impl Player {
         )
         .to_i32();
 
-        // Weapon range / damage spread replace the class template constants
-        // while a weapon is equipped (`PRangeFinalizer` / `RandomDamageFinalizer`).
-        // `PRangeFinalizer` is a plain `defaultValue(base*mul+add)` finalizer —
-        // Archery 431/Long Shot 113/Rapid Fire 413/Snipe 972 (`PhysicalAttackRange`,
-        // all `<weaponType>BOW</weaponType>`-conditioned) previously had no stat
-        // to land on here at all.
         combat.atk_range = finalize(
             mods,
             Stat::PhysicalAttackRange,
@@ -603,51 +493,20 @@ impl Player {
             ),
         )
         .to_i32();
-        // `RandomDamageFinalizer` is `calcWeaponBaseValue` too, so a
-        // transform's `randomDamage` replaces the weapon's spread the same way.
-        // The bare `10` is the class-template stand-in Java reads from the
-        // player template's own RANDOM_DAMAGE default.
         combat.random_dmg = tf_or(
             tf_base.and_then(|b| b.random_damage),
             eq.weapon_random_dmg.map(f64::from),
             10.0,
         )
         .to_i32();
-        // `ShotsBonusFinalizer`. Nothing on this dist declares a `shotBonus`
-        // stat modifier, so `Stat.defaultValue`'s mul/add pair is the identity
-        // and the weapon enchant and the brooch jewel are the whole of it.
         combat.shots_bonus_add = eq.shots_bonus - 1.0;
 
         self.recalculate_speeds(data, base, mods, &t, &eq, speeds);
     }
 
-    /// The speed half of [`Self::recalculate_stats`].
-    ///
-    /// `SpeedFinalizer`: every player speed stat gets `Config.RUN_SPD_BOOST`
-    /// added in `getBaseSpeed` (35 on this dist — see `CombatCaps`).
-    /// Buffs (Speed effect) apply through the add/mul maps like the combat
-    /// stats above; stored as f64 (Speeds is shared with NPCs, whose
-    /// templates don't take the player boost). The `as i16` in `user_info`
-    /// truncates for display, matching Java's `(int)` getter.
-    /// `SpeedFinalizer.getBaseSpeed`, in Java's order:
-    ///
-    /// 1. `calcWeaponPlusBaseValue` — the class template's speed, or a
-    ///    non-stance transform's `<moving>` value in its place;
-    /// 2. a mounted player's base speeds are the mount's `speed_on_ride` row
-    ///    (looked up at the *mount's* level), halved when the mount is 10+
-    ///    levels above the rider — the step-1 value only stands in when the
-    ///    species has no row (Java gets null back);
-    /// 3. `+ RUN_SPD_BOOST` for every player, a transformed one included;
-    /// 4. `× SwampZone.getMoveBonus()` inside a swamp.
-    ///
-    /// `calc` then adds the R-grade boots bonus, and only after all of that
-    /// do the buff mul/add apply — so a swamp slows the base, not the buffs.
-    ///
-    /// Java halves again on `player.isHungry()`, which is **inert** for a
-    /// rider — the predicate requires `hasPet()` and `mount()` unsummons the
-    /// pet a line after starting the feed, so it can never be true. See
-    /// `game_loop::admin::mounts::is_hungry`; omitted here deliberately
-    /// rather than "not ported".
+    /// Order: base speed (class, transform or mount), `RUN_SPD_BOOST`, swamp,
+    /// R-grade boots, then buffs, so a swamp slows only the base. Mount speeds
+    /// halve when the mount is 10+ levels above the rider.
     fn recalculate_speeds(
         &self,
         data: &GameData,
@@ -670,19 +529,14 @@ impl Player {
         } else {
             1.0
         };
-        // The form's `<moving>` speeds (`calcWeaponPlusBaseValue` →
-        // `Transform.getStats`). J, fixed: the same level-row shadowing as
-        // the `<base>` values above would put the class speeds back; the
-        // form's speeds are kept.
         let moving = (self.transform_id != 0)
             .then(|| data.transforms.get(self.transform_id))
             .flatten()
             .filter(|tf| !tf.kind.is_stance())
             .map(|tf| tf.template(self.is_female));
         let swamp = speeds.swamp_multiplier;
-        // `SpeedFinalizer`'s `STAT_BONUS_SPEED` term (Superior Light Armor
-        // Mastery): `getAdd(STAT_BONUS_SPEED, -1)` names a `BaseStat`, and its
-        // value over 55 adds to every base speed after the boots bonus.
+        // `STAT_BONUS_SPEED`: the named base stat's value over 55 adds to every
+        // base speed, after the boots bonus.
         let stat_bonus_speed = mods
             .add
             .get(&Stat::StatBonusSpeed)
@@ -734,8 +588,6 @@ impl Player {
             ),
         );
 
-        // SpeedFinalizer's `validateValue`: players clamp to [1, MaxRunSpeed]
-        // (300 on this dist), a GM to [1, 10000].
         let speed_cap = if self.is_gm(data) {
             10_000.0
         } else {

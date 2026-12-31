@@ -1,8 +1,3 @@
-//! A Draught For The Cold (10741) — port of
-//! `dist/game/data/scripts/quests/Q10741_ADraughtForTheCold/`: ten jars of
-//! honey from the Honey Bees (each fills an empty jar) and ten cuts of meat
-//! from the Kikus, for Leira.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED,
     Cond::{Levels, Race},
@@ -25,16 +20,13 @@ const ROBUST_HONEY_BEE: i32 = 23484;
 
 const MIN_LEVEL: i32 = 10;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33951-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SIVANTHE, Created, "33951-01.htm"),
     (SIVANTHE, At(1), "33951-04.html"),
@@ -77,7 +69,6 @@ impl QuestScript for Q10741ADraughtForTheCold {
         }
         match event {
             "33951-02.htm" => {}
-            // F85: Java hands out ten more jars on every press.
             "33951-03.htm" => {
                 if ctx.is_created() && self.start_condition_html(ctx).is_none() {
                     ctx.start_quest();

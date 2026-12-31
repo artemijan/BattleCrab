@@ -1,14 +1,5 @@
-//! Chance-on-event effects: skill evasion and turning, counter physical,
-//! mirage, fatal counter, dance of shadows and hate attack.
-
 use super::*;
 
-/// `HATE_ATTACK` (Sword/Blunt Weapon Mastery 217) multiplies the hate an
-/// **auto-attack** generates — Java scales it inside
-/// `Attackable.reduceCurrentHp`'s `if (skill == null)` branch only. The
-/// skill-exclusion is the point: the mastery helps a tank hold aggro through
-/// ordinary swings and does nothing for their taunts, so both cases are
-/// asserted.
 #[test]
 fn hate_attack_scales_auto_attack_hate_only() {
     use data::model::stats::Stat;
@@ -16,7 +7,6 @@ fn hate_attack_scales_auto_attack_hate_only() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
 
-    // Unbuffed auto-attack: the plain `damage·100 / (level + 7)`.
     combat::npc_receive_damage(
         &mut world,
         NPC_OID,
@@ -24,15 +14,12 @@ fn hate_attack_scales_auto_attack_hate_only() {
         10.0,
         combat::DamageHit::default(),
     );
-    // Less `onActionAttacked`'s first-contact 1, which the second blow
-    // does not bring.
     let first = hate_on(&world, NPC_OID, CASTER);
     let plain = first - 1.0;
     assert!(plain > 0.0, "baseline hate: {plain}");
 
     set_mul_modifier(&mut world, CASTER, Stat::HateAttack, 3.0);
 
-    // Same damage, now tripled…
     combat::npc_receive_damage(
         &mut world,
         NPC_OID,
@@ -46,7 +33,6 @@ fn hate_attack_scales_auto_attack_hate_only() {
         "an auto-attack's hate is tripled ({plain} → {after_auto})"
     );
 
-    // …but a *skill*'s hate is untouched, which is Java's `skill == null` gate.
     let before = hate_on(&world, NPC_OID, CASTER);
     combat::npc_receive_damage(&mut world, NPC_OID, CASTER, 10.0, combat::DamageHit::SKILL);
     let after_skill = hate_on(&world, NPC_OID, CASTER) - before;
@@ -56,20 +42,9 @@ fn hate_attack_scales_auto_attack_hate_only() {
     );
 }
 
-/// `SkillEvasion` (Ultimate Evasion 111, Evasion 446).
-///
-/// Java keeps this in a **per-`magicType` map**, not a `Stat`: both learnable
-/// sources are bucket 0 (physical skills), so the buff must dodge those and
-/// leave magic alone. Each bucket is a `LinkedList`, read by its **last**
-/// amount (`peekLast`) rather than a sum, and `onExit` removes the expiring
-/// effect's own amount. The port summed the bucket and removed the level-1
-/// amount whatever level had landed, so Ultimate Evasion level 2 (40) left a
-/// permanent 15 % dodge behind it.
 #[test]
 fn skill_evasion_dodges_its_own_magic_type_by_the_last_source() {
     let (mut world, _db, _l) = cc2_world();
-    // Ultimate Evasion and Evasion sit in different abnormal slots, so both
-    // stay up. The second always dodges: the roll is not the variable.
     for (id, level, amount, abnormal) in [
         (9344, 1, 25.0, "AVOID_UP_SPECIAL"),
         (9344, 2, 40.0, "AVOID_UP_SPECIAL"),
@@ -100,11 +75,10 @@ fn skill_evasion_dodges_its_own_magic_type_by_the_last_source() {
         },
         "NONE",
     );
-    strike.magic_type = 0; // the bucket the buffs cover
+    strike.magic_type = 0;
     world.data.skill_data.insert_for_test(strike);
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
-    // The physical-skill bucket and the magic one.
     let evasion = |world: &World| {
         let mods = world.comp::<model::components::stats::StatModifiers>(NPC_OID);
         [0, 1].map(|bucket| {
@@ -119,14 +93,10 @@ fn skill_evasion_dodges_its_own_magic_type_by_the_last_source() {
     land(&mut world, CASTER, NPC_OID, 9341);
     assert_eq!(evasion(&world), [100.0, 0.0], "the last source, not 140");
 
-    // The merge is only half of it — the *roll* has to consume the map, or the
-    // buff is a number nobody reads.
     let hp_before = hp(&world, NPC_OID);
     land(&mut world, CASTER, NPC_OID, 9343);
     assert_eq!(hp(&world, NPC_OID), hp_before, "a 100 % dodge");
 
-    // `onExit` unmerges: a per-bucket map has no `Stat` recompute to fall back
-    // on, so without it the dodge would be permanent.
     effects::handle_buff_expire(&mut world, NPC_OID, 9341);
     assert_eq!(evasion(&world), [40.0, 0.0], "back to the one still up");
     effects::handle_buff_expire(&mut world, NPC_OID, 9344);
@@ -139,9 +109,6 @@ fn skill_evasion_dodges_its_own_magic_type_by_the_last_source() {
     assert!(hp(&world, NPC_OID) < hp_before, "and nothing dodges now");
 }
 
-/// `SkillTurning` — Spell Turning (1412). The name suggests a reflect; the
-/// handler is an offensive `ENEMY_ONLY` instant that **breaks the target's
-/// cast**. Java bails on a self-cast and on raid bosses.
 #[test]
 fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
     let (mut world, _db, _l) = cc2_world();
@@ -157,7 +124,6 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
     let victim = 5961;
     let _v = ingame_player_access(&mut world, 2, victim, 0);
 
-    // A self-cast is a no-op even at 100 % — Java returns before the break.
     use_magic(&mut world, CID, CASTER, 91, false, false);
     land(&mut world, CASTER, CASTER, 9342);
     assert!(
@@ -165,7 +131,6 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
         "the caster's own cast goes on"
     );
 
-    // Of two monsters casting the same spell, the raid boss keeps it.
     let (raid, mob) = (NPC_OID, NPC_OID + 1);
     register_npc_vitals(&mut world, 20050, "RaidBoss", 40, 5000.0, 500.0);
     add_test_npc(&mut world, raid, 20050, "RaidBoss", 40, 100, 0, 0);
@@ -185,8 +150,6 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
         "an ordinary monster is not"
     );
 
-    // Against another caster it breaks the cast. `canAbortCast()`: only one
-    // that has not launched yet can be broken.
     world
         .objects
         .add_components(&victim, Casting(cast_of(1177, CASTER)));
@@ -197,13 +160,6 @@ fn skill_turning_breaks_the_targets_cast_but_not_a_raids() {
     );
 }
 
-/// `CounterPhysicalSkill` — Shield of Revenge (439) at 20 %, Counterattack
-/// (447) at 90 %. The effect grants a **chance**, not a multiplier, and Java
-/// runs the counter from `reduceCurrentHp` *before* the damage lands.
-///
-/// Two guards decide whether it can fire at all, and both are asserted because
-/// dropping either would look correct in a melee-only test: **magic skills
-/// cannot be countered**, and neither can anything with `castRange > 40`.
 #[test]
 fn counter_physical_skill_answers_melee_skills_only() {
     use data::model::stats::Stat;
@@ -211,7 +167,6 @@ fn counter_physical_skill_answers_melee_skills_only() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 100, 0, 0);
 
-    // 100 % counter on the mob, and enough P.Atk for the counter to bite.
     let mut mods = model::components::stats::StatModifiers::default();
     mods.add.insert(Stat::VengeanceSkillPhysicalDamage, 100.0);
     world.objects.add_components(&NPC_OID, mods);
@@ -225,20 +180,16 @@ fn counter_physical_skill_answers_melee_skills_only() {
         "a melee skill draws a counter ({before} → {after})"
     );
 
-    // Magic never is, however high the chance.
     let (before, after) = hp_around_a_strike(&mut world, 9352, 1, 40);
     assert_eq!(
         after, before,
         "magic is not counterable — Java bails on skill.isMagic()"
     );
 
-    // Nor is a ranged skill: `castRange > MELEE_ATTACK_RANGE` (40).
     let (before, after) = hp_around_a_strike(&mut world, 9353, 0, 600);
     assert_eq!(after, before, "only melee-range skills can be countered");
 }
 
-/// The caster's HP before and after 1 damage of a skill of this magic type
-/// (0 physical, 1 magic) and cast range to the mob.
 fn hp_around_a_strike(
     world: &mut World,
     skill_id: i32,
@@ -260,13 +211,6 @@ fn hp_around_a_strike(
     (before, hp_of(world, CASTER))
 }
 
-/// **`PhysicalAttackHpLink`** (Fatal Counter 314, Fatal Arrow 10905) — the
-/// physical twin of `DeathLink`: the same `−(curHp·2 / maxHp) + 2` multiplier
-/// on the **caster's** missing HP, so a healthy archer's Fatal Counter does
-/// nothing and a dying one's hits for double. The skill's own description says
-/// as much ("the power of the attack increases as your HP decreases"), and a
-/// port that shared `PhysicalAttack`'s arm without the tail would look right at
-/// every HP except the two ends.
 #[test]
 fn fatal_counter_scales_with_the_archers_missing_hp() {
     let (mut world, _db, _l) = cc2_world();
@@ -287,15 +231,6 @@ fn fatal_counter_scales_with_the_archers_missing_hp() {
     assert_harder_the_closer_to_death(&mut world, 9413, 0.0, "no damage");
 }
 
-/// **`TriggerSkillByDamageReceived`** (Mirage 445) — the mirror of
-/// `TriggerSkillByDamageDealt`: it fires when the bearer **takes** a hit, and
-/// with `targetType=ENEMY` casts back at the attacker.
-///
-/// Two gates matter here: `attackerType` (Mirage takes `Playable` only, so a
-/// monster hitting you never sets it off) and the requirement that the carrier
-/// actually be *up* — Mirage is a timed buff. `ENEMY` also wants the attacker
-/// auto-attackable from the bearer's side, which a player who just hit you is
-/// (their `PvP` flag).
 #[test]
 fn mirage_fires_back_at_a_player_attacker_but_not_a_monster() {
     let (mut world, _db, _l) = cc2_world();
@@ -304,12 +239,10 @@ fn mirage_fires_back_at_a_player_attacker_but_not_a_monster() {
     let _a = ingame_player(&mut world, CID + 1, attacker, 40, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 20, 60, 0, 0);
 
-    // The trigger the carrier fires.
     world
         .data
         .skill_data
         .insert_for_test(cc_skill(9416, SkillEffect::Root, "ROOT"));
-    // The carrier: Playable attackers only, always rolls, casts at the enemy.
     let mut carrier = cc_skill(
         9415,
         SkillEffect::TriggerSkillByDamageReceived {
@@ -334,13 +267,9 @@ fn mirage_fires_back_at_a_player_attacker_but_not_a_monster() {
         },
     );
 
-    // Not cast yet: nothing to listen, so nothing triggers. (Java attaches the
-    // listener to the *buff*, which is why this is the meaningful negative —
-    // knowing Mirage and being under it are different things.)
     combat::apply_attack_damage(&mut world, attacker, CASTER, 50.0, false, false, None, 0);
     assert!(!has(&world, attacker), "no Mirage buff up, no counter-cast");
 
-    // Now put it up. A *monster* hitting us must still not set it off.
     land(&mut world, CASTER, CASTER, 9415);
     combat::apply_attack_damage(&mut world, NPC_OID, CASTER, 50.0, false, false, None, 0);
     assert!(
@@ -348,7 +277,6 @@ fn mirage_fires_back_at_a_player_attacker_but_not_a_monster() {
         "attackerType=Playable: a monster never triggers it"
     );
 
-    // A player hitting us does.
     combat::apply_attack_damage(&mut world, attacker, CASTER, 50.0, false, false, None, 0);
     assert!(
         has(&world, attacker),
@@ -356,10 +284,6 @@ fn mirage_fires_back_at_a_player_attacker_but_not_a_monster() {
     );
 }
 
-/// **`TriggerSkillByMagicType`** (Dance of Shadows 366) — fires when the bearer
-/// *finishes casting* a skill whose `magicType` is listed. That is how the
-/// dance's stealth ends the moment you act: any ordinary cast fires Cancel
-/// Shadow Move on the party.
 #[test]
 fn dance_of_shadows_cancels_itself_on_a_listed_magic_type() {
     let (mut world, _db, _l) = cc2_world();
@@ -376,17 +300,13 @@ fn dance_of_shadows_cancels_itself_on_a_listed_magic_type() {
 
     let has = |world: &World| has_buff(world, CASTER, 9418);
 
-    // A cast whose magicType is *not* listed changes nothing.
     effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(7, 0));
     assert!(!has(&world), "an unlisted magicType does not fire it");
 
-    // One that is listed does.
     effects::fire_magic_type_triggers(&mut world, CASTER, CASTER, &cast_skill(2, 0));
     assert!(has(&world), "a listed magicType fires the trigger");
 }
 
-/// A magic-type trigger on types 1 and 2 firing `skill_id`, with Java's other
-/// defaults (`replace` on, no level scaling).
 fn magic_type_trigger(skill_id: i32, target_type: TargetType) -> SkillEffect {
     SkillEffect::TriggerSkillByMagicType {
         magic_types: vec![1, 2],
@@ -399,8 +319,6 @@ fn magic_type_trigger(skill_id: i32, target_type: TargetType) -> SkillEffect {
     }
 }
 
-/// The finished cast as the event carries it: only its id and magic type
-/// matter to the handler.
 fn cast_skill(magic_type: i32, id: i32) -> model::skill::Skill {
     model::skill::Skill {
         id,
@@ -409,7 +327,6 @@ fn cast_skill(magic_type: i32, id: i32) -> model::skill::Skill {
     }
 }
 
-/// Bearer of a passive magic-type trigger, plus the 60 s buff it fires.
 fn magic_type_world(
     effect: SkillEffect,
 ) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
@@ -420,9 +337,8 @@ fn magic_type_world(
         fired.level = level;
         fired.abnormal_level = level;
         fired.target_type = TargetType::Self_;
-        // Outside the trigger's own list: a fired skill that is itself a
-        // listed type re-fires the trigger, which real carriers bound by
-        // reuse, chance or dispelling their own carrier.
+        // Outside the trigger's own list: a fired skill of a listed type would
+        // re-fire the trigger.
         fired.magic_type = 4;
         world.data.skill_data.insert_for_test(fired);
     }
@@ -432,9 +348,6 @@ fn magic_type_world(
     (world, db, l)
 }
 
-/// `replace` (the default) takes the target's copy off before re-casting, so
-/// a fire lands even under a higher-level copy; with `replace=false` the
-/// abnormal stacking decides, and it keeps the higher level.
 #[test]
 fn magic_type_replace_restarts_the_buff() {
     let expiry = |world: &World| buff_of(world, CASTER, 9418).map(|b| b.expires_at_tick);
@@ -471,7 +384,6 @@ fn magic_type_replace_restarts_the_buff() {
     }
 }
 
-/// `skillLevelScaleTo` steps the target's copy one level per fire, to the cap.
 #[test]
 fn magic_type_scale_to_steps_up_to_the_cap() {
     let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillByMagicType {
@@ -491,8 +403,6 @@ fn magic_type_scale_to_steps_up_to_the_cap() {
     assert_eq!(seen, vec![Some(1), Some(2), Some(3), Some(3)]);
 }
 
-/// A `CommonSkill` cast (here the weight penalty, 4270) is a system cast, not
-/// the bearer acting, and fires nothing.
 #[test]
 fn magic_type_ignores_common_skills() {
     let (mut world, _db, _l) = magic_type_world(magic_type_trigger(9418, TargetType::Self_));
@@ -503,8 +413,6 @@ fn magic_type_ignores_common_skills() {
     );
 }
 
-/// The default `TARGET` resolves from the caster onto the finished cast's own
-/// target.
 #[test]
 fn magic_type_default_target_is_the_casts_target() {
     let (mut world, _db, _l) = magic_type_world(magic_type_trigger(9418, TargetType::Target));
@@ -517,11 +425,6 @@ fn magic_type_default_target_is_the_casts_target() {
     assert!(!has_buff(&world, CASTER, 9418), "not on the caster");
 }
 
-// ---------------------------------------------------------------------------
-// `CallSkill`
-// ---------------------------------------------------------------------------
-
-/// The 9418 ladder (levels 1–3, no hit time) and a carrier that calls it.
 fn call_skill_world(
     skill_level: i32,
     skill_level_scale_to: i32,
@@ -553,8 +456,6 @@ fn call_skill_world(
     (world, db, l, carrier)
 }
 
-/// `skillLevelScaleTo` steps the effected's existing copy one level up per
-/// call, and stops at the cap.
 #[test]
 fn call_skill_scale_to_steps_the_targets_copy_up() {
     let (mut world, _db, _l, carrier) = call_skill_world(1, 3);
@@ -570,8 +471,6 @@ fn call_skill_scale_to_steps_the_targets_copy_up() {
     }
 }
 
-/// `carrier` calls nothing while the caster does not know 9418, and `level` of
-/// it once they do; `settle` lets the call come through.
 #[track_caller]
 fn assert_calls_the_learned_level(
     world: &mut World,
@@ -603,16 +502,12 @@ fn assert_calls_the_learned_level(
     );
 }
 
-/// `skillLevel 0` is Mobius's "the effector's own learned level", and calls
-/// nothing for an effector who has not learned the skill.
 #[test]
 fn call_skill_level_zero_uses_the_effectors_learned_level() {
     let (mut world, _db, _l, carrier) = call_skill_world(0, 0);
     assert_calls_the_learned_level(&mut world, &carrier, 2, |_| ());
 }
 
-/// A called skill with a `hitTime` is refused while it is on reuse, before
-/// any animation plays.
 #[test]
 fn a_delayed_call_skill_is_refused_while_disabled() {
     let (mut world, _db, _l, carrier) = call_skill_world(1, 0);
@@ -629,8 +524,6 @@ fn a_delayed_call_skill_is_refused_while_disabled() {
     assert_eq!(effects::maybe_buff_level(&world, victim, 9418), None);
 }
 
-/// `CallLearnedSkill` fires the effector's own known level of the skill,
-/// and nothing when it is not learned.
 #[test]
 fn call_learned_skill_fires_the_effectors_known_level() {
     let (mut world, _db, _l, _) = call_skill_world(1, 0);
@@ -639,16 +532,9 @@ fn call_learned_skill_fires_the_effectors_known_level() {
         SkillEffect::CallLearnedSkill { skill_id: 9418 },
         "NONE",
     );
-    // The called skill lands on a timer of its own.
     assert_calls_the_learned_level(&mut world, &carrier, 3, |world| advance_ticks(world, 5));
 }
 
-// ---------------------------------------------------------------------------
-// `TriggerSkillBySkill` / `TriggerSkillBySkillDamage`
-// ---------------------------------------------------------------------------
-
-/// `TriggerSkillBySkill` fires on its `castSkillId` only, and at
-/// `castSkillLevel` when that is set.
 #[test]
 fn by_skill_fires_on_its_cast_skill_only() {
     let by_skill = |cast_skill_level| SkillEffect::TriggerSkillBySkill {
@@ -682,8 +568,6 @@ fn by_skill_fires_on_its_cast_skill_only() {
     }
 }
 
-/// `TriggerSkillBySkillDamage` fires on damage its `attackSkillId` deals,
-/// not on a swing or another skill.
 #[test]
 fn by_skill_damage_fires_on_its_attack_skill_only() {
     let (mut world, _db, _l) = magic_type_world(SkillEffect::TriggerSkillBySkillDamage {
@@ -708,10 +592,6 @@ fn by_skill_damage_fires_on_its_attack_skill_only() {
     assert!(has_buff(&world, CASTER, 9418));
 }
 
-// ---------------------------------------------------------------------------
-// `TriggerSkillByKill`
-// ---------------------------------------------------------------------------
-
 fn by_kill(victim_type: model::skill::effects::AttackerType) -> SkillEffect {
     SkillEffect::TriggerSkillByKill {
         chance: 100,
@@ -721,8 +601,6 @@ fn by_kill(victim_type: model::skill::effects::AttackerType) -> SkillEffect {
     }
 }
 
-/// A kill fires the trigger on the killer when the victim is the wanted
-/// `victimType`; a monster is no `Player`.
 #[test]
 fn by_kill_fires_when_the_bearer_kills_its_victim_type() {
     use model::skill::effects::AttackerType;
@@ -740,11 +618,6 @@ fn by_kill_fires_when_the_bearer_kills_its_victim_type() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `TriggerSkillByAvoid`
-// ---------------------------------------------------------------------------
-
-/// The caster fires 9418 on every dodge; a level-5 mob stands 60 away.
 fn dodge_trigger_world(skill_level_scale_to: i32) -> World {
     let (mut world, ..) = magic_type_world(SkillEffect::TriggerSkillByAvoid {
         chance: 100,
@@ -757,8 +630,6 @@ fn dodge_trigger_world(skill_level_scale_to: i32) -> World {
     world
 }
 
-/// A dodged swing fires the trigger: `SELF` resolves to the dodger, and the
-/// attacker is the one casting.
 #[test]
 fn by_avoid_fires_on_a_dodged_swing() {
     let mut world = dodge_trigger_world(0);
@@ -772,8 +643,6 @@ fn by_avoid_fires_on_a_dodged_swing() {
     assert!(!has_buff(&world, NPC_OID, 9418));
 }
 
-/// `skillLevelScaleTo` steps the dodger's held copy up one level per dodge,
-/// up to the cap.
 #[test]
 fn by_avoid_scales_the_held_level() {
     let mut world = dodge_trigger_world(2);

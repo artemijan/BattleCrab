@@ -1,7 +1,3 @@
-//! Small rules of the server with no larger file to belong to: config parsing,
-//! rows cleaned at restore, an item's grid slot, dualbox search, the walk block after
-//! a talk.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -12,7 +8,6 @@ use data::model::inventory::OpenSlots;
 const ME: i32 = 41_101;
 const SWORD: i32 = 2551;
 
-/// `PathFindBuffers` keeps file order, and one bad entry leaves no buffer.
 #[test]
 fn path_buffers_keep_file_order_and_a_bad_entry_drops_them_all() {
     assert_eq!(
@@ -24,7 +19,6 @@ fn path_buffers_keep_file_order_and_a_bad_entry_drops_them_all() {
     ));
 }
 
-/// The drop search prints amounts as Java's `Double.toString`.
 #[test]
 fn drop_search_amounts_print_like_java_doubles() {
     use crate::game_loop::community_board::drop_search::fmt_amount;
@@ -34,9 +28,6 @@ fn drop_search_amounts_print_like_java_doubles() {
     assert_eq!(fmt_amount(12_500_000.0), "1.25E7");
 }
 
-/// The decay timers' tokens come from one world-wide counter: the ten-minute
-/// soul decay armed before a relog finds the new session's timer, not its own,
-/// and leaves the new souls alone.
 #[test]
 fn a_decay_timer_from_before_a_relog_does_not_touch_the_new_session() {
     use crate::game_loop::skills::effects::souls::increase_souls;
@@ -56,8 +47,6 @@ fn a_decay_timer_from_before_a_relog_does_not_touch_the_new_session() {
     assert_eq!(souls(&world), 0, "its own ten minutes are up");
 }
 
-/// A Broadcasting Tower spectator has its actions blocked
-/// (`setObserving(true)` → `setBlockActions(true)`).
 #[test]
 fn an_observer_is_blocked_from_actions() {
     let (mut world, ..) = test_world();
@@ -74,8 +63,6 @@ fn an_observer_is_blocked_from_actions() {
     ));
 }
 
-/// `Clan.restore`: an ally penalty already past and a character penalty
-/// more than `DaysBeforeJoinAClan` past its stamp are zeroed; live ones stay.
 #[test]
 fn expired_clan_penalties_are_zeroed_at_restore() {
     let (mut world, ..) = test_world();
@@ -99,9 +86,6 @@ fn expired_clan_penalties_are_zeroed_at_restore() {
     assert_eq!(l.char_penalty_expiry_time, now - 1000);
 }
 
-/// `SubClassHolder.setLevel`/`setExp` at restore: a stored row outside
-/// `[BaseSubclassLevel, MaxSubclassLevel]` is pulled back; a dual class is
-/// only raised to the floor.
 #[test]
 fn restored_subclass_rows_are_clamped() {
     let (mut world, ..) = test_world();
@@ -129,9 +113,6 @@ fn restored_subclass_rows_are_clamped() {
     assert_eq!((subs[2].level, subs[2].exp), (95, i64::MAX / 2));
 }
 
-/// `NpcTalkBlockingTime`: after a talk, a non-GM's walk is refused with the
-/// "one moment" message until the block runs out; with the key at 0 nothing
-/// is refused, and a GM never is.
 #[test]
 fn a_talk_blocks_the_next_walk_while_the_key_is_set() {
     use data::model::components::player::NotMoveUntil;
@@ -140,7 +121,6 @@ fn a_talk_blocks_the_next_walk_while_the_key_is_set() {
     let (mut world, ..) = admin_world();
     let mut rx = ingame_player_access(&mut world, 1, TALKER, 0);
     let mut gm_rx = ingame_player_access(&mut world, 2, GM, 100);
-    // Asks to walk; whether the "one moment" line came back.
     let mut refused = |world: &mut World, client: u32| {
         let rx = if client == 1 { &mut rx } else { &mut gm_rx };
         drain(rx);
@@ -163,15 +143,12 @@ fn a_talk_blocks_the_next_walk_while_the_key_is_set() {
     );
     assert!(!refused(&mut world, 2), "a GM walks on");
 
-    // The minute is over.
     world
         .objects
         .add_components(&TALKER, NotMoveUntil(commons::util::now_millis() - 1));
     assert!(!refused(&mut world, 1), "the block ran out");
 }
 
-/// `//strict_find_dualbox` counts two characters together only when their
-/// route traces match as well as their IP.
 #[test]
 fn strict_dualbox_splits_by_route_trace() {
     use crate::game_loop::admin::moderation::dualbox_ips;
@@ -190,7 +167,6 @@ fn strict_dualbox_splits_by_route_trace() {
     );
 }
 
-/// The T1 byte of each `ItemList` phase-2 row, in row order.
 fn item_list_t1s(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<u8> {
     crate::game_loop::items::handle_request_item_list(world, 1);
     let out = drain(rx);
@@ -208,10 +184,6 @@ fn item_list_t1s(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) ->
         .collect()
 }
 
-/// `RequestSaveInventoryOrder` sets each bag item's `_locData`, which every
-/// later item row carries as T1 and the flush stores in `loc_data`; a worn
-/// item is skipped. Equipping makes it the paperdoll slot, and taking the
-/// item off resets it to 0 (`setItemLocation(getBaseLocation())`).
 #[test]
 fn the_saved_grid_slot_is_the_rows_t1() {
     let (mut world, ..) = admin_world();
@@ -246,7 +218,6 @@ fn the_saved_grid_slot_is_the_rows_t1() {
     inv.equip_item(&catalog, sword, OpenSlots::BEFORE_ENTER_WORLD);
     let worn = inv.paperdoll_slot_of(sword).expect("worn").to_i32();
     assert_eq!(inv.by_object_id(sword).unwrap().loc_data, worn);
-    // A worn item is not the grid's: the order packet leaves it alone.
     inv.unequip_item(sword);
     assert_eq!(inv.by_object_id(sword).unwrap().loc_data, 0, "back at 0");
 }

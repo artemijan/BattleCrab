@@ -1,8 +1,3 @@
-//! `ManorManager` — port of `ai/others/ManorManager`. The castles' Manor
-//! Managers: their greeting and help pages. The manor menu itself (seed shop,
-//! crop sale, harvester shop) is the `manor_menu_select` bypass in
-//! [`crate::game_loop::manor`].
-
 use crate::game_loop::manor::MANOR_MANAGERS;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -54,7 +49,6 @@ impl QuestScript for ManorManager {
             .objects
             .get_component::<data::model::Player>(&ctx.player)
             .map_or((false, 0), |p| (p.is_gm(&ctx.world.data), p.clan_id));
-        // `player.getClan().getCastleId()`: the castle the clan holds.
         let lord = !is_gm
             && ctx.is_clan_leader()
             && clan_id != 0

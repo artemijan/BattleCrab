@@ -10,7 +10,6 @@ function levelRange(skill: TreeSkill): string {
   return skill.ranks > 1 ? `${levels} · ${skill.ranks} ranks` : levels;
 }
 
-/** One skill of a tree: icon, id, the levels it is learned at, what it does. */
 export function SkillTile({ skill, note }: { skill: TreeSkill; note?: string }) {
   return (
     <li

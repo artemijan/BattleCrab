@@ -1,24 +1,11 @@
-//! The Zofans of the Seed of Hellfire — port of
-//! `ai/areas/SeedOfHellfire/Zofan.java`: a Zofan placed by its spawn line
-//! brings the family that line names (`i_adult1_sil` … `i_child6_sil`), unless
-//! it guards the children's garden.
-//!
-//! Java asks `npc.getSpawn() != null`, which a minion (no spawn of its own)
-//! fails. Here the family is read from the spawn line's parameters alone: a
-//! minion, or any NPC placed at run time, has no line, and the templates name
-//! no family, so it brings nobody either.
+//! A Zofan's family comes from its spawn line's parameters only, so a minion or
+//! an NPC placed at run time brings nobody.
 
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::minions::add_minion;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-const ZOFANS: [i32; 5] = [
-    23215, // Zofan
-    23216, // Zofan
-    23227, // Beggar Zofan
-    23229, // Zofan
-    23237, // Engineer Zofan
-];
+const ZOFANS: [i32; 5] = [23215, 23216, 23227, 23229, 23237];
 
 const FAMILY: [&str; 9] = [
     "i_adult1_sil",

@@ -1,9 +1,3 @@
-//! Port of `commons/util/PropertiesParser.java`.
-//!
-//! Reads Java-style `.properties`/`.ini` files and, like the Java version,
-//! lets environment variables override file values. The env key is derived
-//! from the file path: `config/Server.ini` → `CONFIG_SERVER_<KEY>`.
-
 use std::collections::HashMap;
 use std::num::IntErrorKind;
 use std::path::Path;
@@ -17,32 +11,22 @@ pub struct PropertiesParser {
     properties: HashMap<String, String>,
 }
 
-/// A set of settings read from one ini file.
 pub trait IniSection: Sized {
-    /// The file, relative to the datapack root.
     const FILE: &'static str;
 
     fn from_parser(p: &PropertiesParser) -> Self;
 
-    /// Reads [`Self::FILE`] under `root`, a prefix joined straight onto it: it
-    /// ends in `/`, or is empty for the working directory.
     #[must_use]
     fn load_from(root: &str) -> Self {
         Self::from_parser(&PropertiesParser::load_rel(root, Self::FILE))
     }
 
-    /// The settings an in-memory ini body gives, for tests and for callers
-    /// that assemble a config without a file on disk.
     #[must_use]
     fn from_content(content: &str) -> Self {
         Self::from_parser(&PropertiesParser::from_content(Self::FILE, content))
     }
 }
 
-/// The settings of one ini file as a table, a row for each field: how it is
-/// read, its key, and the default for a file or key that is absent. Writes the
-/// struct's [`IniSection`] and its `Default`, so that a default stands in one
-/// place.
 #[macro_export]
 macro_rules! ini_settings {
     ($settings:ident, $file:expr, { $($field:ident: $get:ident($key:literal, $default:expr),)+ }) => {
@@ -63,8 +47,6 @@ macro_rules! ini_settings {
 }
 
 impl PropertiesParser {
-    /// Derives the environment-override prefix from a config path:
-    /// `config/Server.ini` → `CONFIG_SERVER`.
     fn env_prefix(path: &Path) -> String {
         path.to_string_lossy()
             .replace("./", "")
@@ -75,13 +57,8 @@ impl PropertiesParser {
             .to_uppercase()
     }
 
-    /// Loads `{root}{relative}` while deriving the env-override prefix from
-    /// `relative` **alone**.
-    ///
-    /// Without this the variable name follows the datapack location: started
-    /// inside `dist/game` the key is `CONFIG_DATABASE_URL`, started from the repo
-    /// root it becomes `DIST_GAME_CONFIG_DATABASE_URL`. An override that works in
-    /// one deployment would then silently do nothing in the other.
+    /// Derives the env-override prefix from `relative` alone, so the variable
+    /// name does not change with the datapack location.
     #[must_use]
     pub fn load_rel(root: &str, relative: &str) -> Self {
         let mut parser = Self::load(format!("{root}{relative}"));
@@ -89,9 +66,6 @@ impl PropertiesParser {
         parser
     }
 
-    /// Builds a parser over an in-memory ini body, for tests and for callers
-    /// that assemble config without a file on disk. `name` only ever shows up
-    /// in the missing-key / invalid-value warnings.
     #[must_use]
     pub fn from_content(name: &str, content: &str) -> Self {
         let mut properties = HashMap::new();
@@ -136,11 +110,8 @@ impl PropertiesParser {
         self.properties.contains_key(key)
     }
 
-    /// The raw value as `java.util.Properties` holds it: leading whitespace
-    /// stripped, **trailing whitespace kept**. Each getter then trims (or not)
-    /// exactly as its `ConfigReader` counterpart's parse does, so a stray
-    /// trailing space changes the result the way it does in Java. An env
-    /// override is trimmed outright, since it never came from the file.
+    /// The raw value: leading whitespace stripped, trailing kept, so each
+    /// getter decides whether to trim. An env override is trimmed outright.
     fn value(&self, key: &str) -> Option<String> {
         let env_key = format!("{}_{}", self.env_path_prefix, key.to_uppercase());
         std::env::var(env_key)
@@ -159,9 +130,6 @@ impl PropertiesParser {
         }
     }
 
-    /// The values of a `separator`-separated list, each read with
-    /// [`list_entry`]. `default` is the list's text for an absent key.
-    ///
     /// # Panics
     /// On a number that does not fit `T`.
     #[must_use]
@@ -177,8 +145,6 @@ impl PropertiesParser {
             .collect()
     }
 
-    /// The pairs of an `a,b;a,b` list, each half read with [`list_entry`].
-    ///
     /// # Panics
     /// On a number that does not fit its half.
     #[must_use]
@@ -195,10 +161,8 @@ impl PropertiesParser {
         )
     }
 
-    /// `Boolean.parseBoolean`: `true` only for `"true"` in any case, and
-    /// **`false` for everything else**, `"True "` included — silently, since
-    /// `parseBoolean` never throws and Java never falls back to the default
-    /// for a present value.
+    /// `true` only for "true" in any case; anything else present, "True "
+    /// included, is `false`, not the default.
     #[must_use]
     pub fn get_bool(&self, key: &str, default: bool) -> bool {
         if let Some(v) = self.value(key) {
@@ -214,9 +178,6 @@ impl PropertiesParser {
         self.get_number(key, default)
     }
 
-    /// A whole number of whatever type the setting has, read with
-    /// [`parse_number`]. Text that is not a number gives the default.
-    ///
     /// # Panics
     /// On a number that does not fit `T`: the config has to be corrected before
     /// the server runs with it.
@@ -230,9 +191,6 @@ impl PropertiesParser {
         self.get_number(key, default)
     }
 
-    /// [`get_int`](Self::get_int) times `factor`: a setting in seconds that is
-    /// kept in milliseconds, say.
-    ///
     /// # Panics
     /// On a number that does not fit, before or after the multiplication.
     #[must_use]
@@ -247,8 +205,8 @@ impl PropertiesParser {
         })
     }
 
-    /// `Float.parseFloat` trims surrounding whitespace, unlike the integer
-    /// parsers (`"5 "` is a `NumberFormatException` for `getInt`).
+    /// Trims surrounding whitespace, unlike the integer getters, which refuse
+    /// "5 ".
     ///
     /// # Panics
     /// On a number too large for an `f32`, which would be read as infinity.
@@ -266,20 +224,13 @@ impl PropertiesParser {
         })
     }
 
-    /// Java `PropertiesParser.getDuration` + `TimeUtil.parseDuration`, in
-    /// **seconds**: a `<integer><unit>` pattern such as `20secs`, falling back
-    /// to `default_secs` when the key is absent or the pattern is malformed.
-    ///
-    /// Units are [`crate::util::parse_duration_ms`]'s: `sec(s)` up to
-    /// `year(s)`. (An older Java built `week(s)`/`month(s)`/`year(s)` with
-    /// `Duration.of`, which rejects them; the reference revision uses
-    /// `Duration.ofDays`, so they are live.)
+    /// A `<integer><unit>` duration such as `20secs`, in seconds;
+    /// `default_secs` when the key is absent or malformed.
     pub fn get_duration_secs(&self, key: &str, default_secs: i64) -> i64 {
         let Some(raw) = self.value(key) else {
             self.warn_missing(key, default_secs);
             return default_secs;
         };
-        // More than Java's `int` is refused, not replaced by the default.
         let digits = raw.trim().split(|c: char| !c.is_ascii_digit()).next();
         let _ = digits.and_then(|digits| parse_number::<i32>(key, digits));
         if let Some(ms) = crate::util::parse_duration_ms(raw.trim()) {
@@ -294,18 +245,8 @@ impl PropertiesParser {
         }
     }
 
-    /// Like [`get_int`](Self::get_int), but an **absent** key yields `None`
-    /// instead of a missing-property warning.
-    ///
-    /// For the handful of keys the reference server does not read either, so
-    /// their absence from the shipped `.ini` is the expected state rather than
-    /// config drift — `GrandBoss.ini`'s missing `RandomOfBaiumSpawn` is the
-    /// motivating case. Reach for this only when the *reference* omits the key
-    /// too; using it to quiet a key that genuinely should be present is how the
-    /// missing-property warning stops being worth reading.
-    ///
-    /// A present-but-unparseable value still warns, since that is drift, and a
-    /// number that does not fit panics as in [`get_number`](Self::get_number).
+    /// `None` for an absent key, without the missing-property warning. Only for
+    /// keys that are expected to be absent from the shipped ini.
     pub fn get_int_opt(&self, key: &str) -> Option<i32> {
         let raw = self.value(key)?;
         let parsed = parse_number(key, &raw);
@@ -318,8 +259,6 @@ impl PropertiesParser {
         parsed
     }
 
-    /// The value under `key` as `parse` reads it; `default`, with a warning, when
-    /// the key is absent or `parse` refuses its value.
     fn get_with<T: std::fmt::Display>(
         &self,
         key: &str,
@@ -347,8 +286,6 @@ impl PropertiesParser {
     }
 }
 
-/// Minimal `java.util.Properties` line format: `#`/`!` comments, `key = value`
-/// (also `:` separator), trailing-backslash line continuation.
 fn parse_properties(content: &str, out: &mut HashMap<String, String>) {
     let mut logical = String::new();
     for line in content.lines() {
@@ -368,8 +305,6 @@ fn parse_properties(content: &str, out: &mut HashMap<String, String>) {
 
         if let Some(sep) = logical.find(['=', ':']) {
             let key = logical[..sep].trim().to_string();
-            // `Properties.load` strips the whitespace after the separator
-            // but keeps a value's trailing whitespace.
             let value = logical[sep + 1..].trim_start().to_string();
             if !key.is_empty() {
                 out.insert(key, value);
@@ -379,9 +314,7 @@ fn parse_properties(content: &str, out: &mut HashMap<String, String>) {
     }
 }
 
-/// The type of a whole-number setting.
 pub trait ConfigNumber: TryFrom<i64> + std::fmt::Display {
-    /// The smallest and the largest value, for the message.
     const LIMITS: (Self, Self);
 }
 
@@ -395,8 +328,6 @@ macro_rules! config_numbers {
 
 config_numbers!(u8, u16, u32, u64, usize, i32, i64);
 
-/// The number in the setting `name`; `None` when `value` is not a number.
-///
 /// # Panics
 /// On a number that does not fit `T`: cut to size it would be another setting
 /// than the one written.
@@ -422,9 +353,6 @@ pub fn parse_number<T: ConfigNumber>(name: &str, value: &str) -> Option<T> {
     number
 }
 
-/// One value of the list setting `name`; `None`, which leaves it out, for text
-/// that is not a number.
-///
 /// # Panics
 /// On a number that does not fit `T`, as in [`parse_number`].
 #[must_use]
@@ -493,10 +421,6 @@ mod tests {
         assert_eq!(map.get("Flag").unwrap(), "True");
     }
 
-    /// `Properties.load` keeps a value's trailing whitespace, and each
-    /// `ConfigReader` getter parses it as Java's own parser would. Salvation
-    /// ships `FakeDeathUntarget = True ` (trailing space), which Java reads as
-    /// **false**.
     #[test]
     fn trailing_whitespace_is_parsed_the_java_way() {
         let p = PropertiesParser::from_content(

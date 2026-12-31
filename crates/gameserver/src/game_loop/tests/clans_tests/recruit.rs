@@ -1,13 +1,6 @@
-//! Recruitment: the board, applicants, rejections, the draft list, and
-//! open-joining sign-in.
-
 use super::*;
 use commons::number::ToNumber;
 
-/// The clan-entry queries the clan window fires on open (ex 0xD3/0xDE):
-/// `ExPledgeRecruitInfo` echoes the clan summary with an empty sub-pledge
-/// list, `ExPledgeRecruitApplyInfo` always answers DEFAULT until the G18
-/// `ClanEntryManager` lands, and an unknown clan id stays silent.
 #[test]
 fn clan_entry_queries() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -25,12 +18,10 @@ fn clan_entry_queries() {
         },
     );
 
-    // ExPledgeRecruitApplyInfo: status DEFAULT (0) — nothing is registered.
     clans::handle_request_pledge_recruit_apply_info(&world, 1);
     let apply = find_ex_opcode(&mut rx, 0x0140).expect("ExPledgeRecruitApplyInfo");
     assert_eq!(&apply[3..7], &0i32.to_le_bytes());
 
-    // ExPledgeRecruitInfo: name, leader name, level, member count, 0 sub-pledges.
     clans::handle_request_pledge_recruit_info(&world, 1, &clan_id.to_le_bytes());
     let info = find_ex_opcode(&mut rx, 0x013f).expect("ExPledgeRecruitInfo");
     let mut r = commons::network::PacketReader::new(&info[3..]);
@@ -40,18 +31,14 @@ fn clan_entry_queries() {
     assert_eq!(r.read_i32().unwrap(), 2); // member count
     assert_eq!(r.read_i32().unwrap(), 0); // sub-pledge count
 
-    // Unknown clan id: Java's ClanTable miss returns without an answer.
     clans::handle_request_pledge_recruit_info(&world, 1, &0x7999_9999i32.to_le_bytes());
     commons::assert_empty!(drain(&mut rx));
 }
-
-// --- G18 slice 1: membership lifecycle ---
 
 fn draft_list_apply_body(apply_type: i32, karma: i32) -> Vec<u8> {
     packet_body(&[&apply_type, &karma])
 }
 
-/// Any role and name, sorted ascending by the column `sort_by`.
 fn draft_search_body(min_level: i32, max_level: i32, sort_by: i32) -> Vec<u8> {
     packet_body(&[&min_level, &max_level, &0, &"", &sort_by, &1])
 }
@@ -61,8 +48,8 @@ fn board_access_body(apply_type: i32, karma: i32, info: &str, detail: &str, kind
     packet_body(&[&apply_type, &karma, &info, &detail, &kind, &0])
 }
 
-/// Clan 5000 goes on the board: 1 to be joined at once, 0 for the leader to
-/// approve.
+/// `application_type` 1 lets anyone join at once, 0 needs the leader's
+/// approval.
 #[track_caller]
 fn list_clan(world: &mut World, application_type: i32) {
     let body = board_access_body(1, 0, "Open", "Join us", application_type);
@@ -78,34 +65,27 @@ fn accept_body(accept: i32, player_id: i32, clan_id: i32) -> Vec<u8> {
     packet_body(&[&accept, &player_id, &clan_id])
 }
 
-/// The clan window's default "show all" search, at `page`.
 fn board_search_body(page: i32) -> Vec<u8> {
     board_query_body(0, "", page)
 }
 
 fn board_query_body(search_type: i32, query: &str, page: i32) -> Vec<u8> {
-    // Any clan level, any karma; no sort; any application type.
     packet_body(&[&-1, &-1, &search_type, &query, &0, &1, &page, &0])
 }
 
-/// A board search's answer as ints. Only the first four mean anything: page,
-/// total pages, clans on this page, the first clan's id.
+/// Only the first four ints mean anything: page, total pages, clans on this
+/// page, first clan's id.
 #[track_caller]
 fn board_page(world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>, search: &[u8]) -> Vec<i32> {
     clans::handle_request_pledge_recruit_board_search(world, 1, search);
     i32s(&find_ex_opcode(rx, 0x0141).expect("ExPledgeRecruitBoardSearch")[3..])
 }
 
-/// A clan leader registers/updates/removes the clan on the recruitment
-/// board: privilege gate, the re-registration lock after cancelling, and a
-/// search that answers one `ExPledgeRecruitBoardSearch` page, empty at first,
-/// and then finds the listing.
 #[test]
 fn recruit_board_register_update_remove_and_search() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = clan_of_two(3003);
     world.clans.get_mut(&5000).unwrap().level = 4;
 
-    // Nothing listed: 0 total pages, 0 clans, the requested page echoed.
     drain(&mut a_rx);
     let search = board_search_body(3);
     let page = board_page(&world, &mut a_rx, &search);
@@ -115,12 +95,10 @@ fn recruit_board_register_update_remove_and_search() {
         "page echoed, total pages, clans on it"
     );
 
-    // Truncated packet (missing the page int): dropped silently.
     let short = &search[..search.len() - 8];
     clans::handle_request_pledge_recruit_board_search(&world, 1, short);
     commons::assert_empty!(drain(&mut a_rx));
 
-    // A plain member without CL_MANAGE_RANKS cannot register the clan.
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         2,
@@ -130,7 +108,6 @@ fn recruit_board_register_update_remove_and_search() {
         has_sm(&drain(&mut b_rx), server_packets::sm_ids::ONLY_THE_CLAN_LEADER_OR_SOMEONE_WITH_RANK_MANAGEMENT_AUTHORITY_MAY_REGISTER_THE_CLAN)
     );
 
-    // The leader registers.
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         1,
@@ -146,7 +123,6 @@ fn recruit_board_register_update_remove_and_search() {
             .any(|c| matches!(c, db::DbCommand::InsertPledgeRecruit { clan_id: 5000, .. }))
     );
 
-    // A search with no filters finds it.
     let page = board_page(&world, &mut a_rx, &board_search_body(1));
     assert_eq!(
         page[..4],
@@ -154,7 +130,6 @@ fn recruit_board_register_update_remove_and_search() {
         "page, total pages, clans on it, the clan"
     );
 
-    // By the clan's name (type 1) or its leader's.
     world.clans.get_mut(&5000).unwrap().name = "Crabs".into();
     let leader = world.clans[&5000].leader_name().to_string();
     assert!(!leader.is_empty() && !leader.contains("rab"));
@@ -165,12 +140,10 @@ fn recruit_board_register_update_remove_and_search() {
         (0, "crab", 0),
     ] {
         let body = board_query_body(search_type, query, 1);
-        // Past the page and the total of pages.
         let count = board_page(&world, &mut a_rx, &body)[2];
         assert_eq!(count, found, "type {search_type}: {query}");
     }
 
-    // The detail pane.
     clans::handle_request_pledge_recruit_board_detail(&world, 1, &int_body(5000));
     let detail = find_ex_opcode(&mut a_rx, 0x0142).expect("board detail");
     let mut r = commons::network::PacketReader::new(&detail[3..]);
@@ -178,7 +151,6 @@ fn recruit_board_register_update_remove_and_search() {
     assert_eq!(r.read_i32().unwrap(), 3);
     assert_eq!(r.read_string().unwrap(), "LookingForMembers");
 
-    // A listed clan cannot register a second time, only update its row.
     let row = |world: &World| {
         let r = &world.recruit_clans[&5000];
         (
@@ -211,12 +183,10 @@ fn recruit_board_register_update_remove_and_search() {
             if information == "Updated"
     )));
 
-    // ApplyInfo now answers ORDERED for the leader.
     clans::handle_request_pledge_recruit_apply_info(&world, 1);
     let apply = find_ex_opcode(&mut a_rx, 0x0140).expect("ExPledgeRecruitApplyInfo");
     assert_eq!(&apply[3..7], &1i32.to_le_bytes(), "ORDERED");
 
-    // Remove, then re-register is locked for 5 minutes.
     clans::handle_request_pledge_recruit_board_access(
         &mut world,
         1,
@@ -234,8 +204,6 @@ fn recruit_board_register_update_remove_and_search() {
     );
 }
 
-/// A clanless player applies to a specific clan; the leader gets the alarm,
-/// views the queue, and accepts — reusing the shared join path.
 #[test]
 fn recruit_applicant_apply_and_accept() {
     let (mut world, mut db_rx, [mut a_rx, mut b_rx]) = leader_and_clanless(3003);
@@ -270,20 +238,17 @@ fn recruit_applicant_apply_and_accept() {
         }
     )));
 
-    // The applicant checks their own status.
     clans::handle_request_pledge_waiting_applied(&world, 2);
     let applied = find_ex_opcode(&mut b_rx, 0x0143).expect("applied");
     let mut r = commons::network::PacketReader::new(&applied[3..]);
     assert_eq!(r.read_i32().unwrap(), 5000);
 
-    // The leader views the queue.
     clans::handle_request_pledge_waiting_list(&world, 1, &int_body(5000));
     let list = find_ex_opcode(&mut a_rx, 0x0144).expect("waiting list");
     let mut r = commons::network::PacketReader::new(&list[3..]);
     assert_eq!(r.read_i32().unwrap(), 1);
     assert_eq!(r.read_i32().unwrap(), 3003);
 
-    // Accept: the applicant joins through the shared path, and the queue empties.
     clans::handle_request_pledge_waiting_user_accept(&mut world, 1, &accept_body(1, 3003, 5000));
     assert_eq!(world.player(3003).clan_id, 5000);
     assert!(
@@ -298,7 +263,6 @@ fn recruit_applicant_apply_and_accept() {
     ));
 }
 
-/// Rejecting an applicant just drops the row.
 #[test]
 fn a_rejected_applicant_leaves_the_queue_and_does_not_join() {
     let (mut world, _db_rx, _rxs) = leader_and_clanless(3003);
@@ -318,8 +282,6 @@ fn a_rejected_applicant_leaves_the_queue_and_does_not_join() {
     assert_eq!(world.player(3003).clan_id, 0, "rejected, not joined");
 }
 
-/// The draft list (global "looking for clan" registry): add, search, remove,
-/// and the 5-minute re-registration lock.
 #[test]
 fn draft_list_lifecycle() {
     let (mut world, _db_rx, [mut a_rx, mut b_rx]) = leader_and_clanless(3003);
@@ -350,9 +312,8 @@ fn draft_list_lifecycle() {
     );
 }
 
-/// Open-joining sign-in: instant self-join on an open listing, gated on the
-/// usual clan-full/penalty checks. J, fixed: a listing that wants the leader's
-/// approval (`application_type` 0) takes nobody this way.
+/// A listing that wants the leader's approval (`application_type` 0) takes
+/// nobody through open joining.
 #[test]
 fn open_joining_sign_in() {
     use server_packets::sm_ids as sm;
@@ -405,8 +366,8 @@ fn open_joining_sign_in() {
     assert!(has_sm(&drain(&mut b_rx), sm::ENTERED_THE_CLAN));
 }
 
-/// A list of players to recruit: the count, the first one's object id and
-/// name, and the `N` numbers after the name.
+/// The count, the first entry's object id and name, and the `N` ints after the
+/// name.
 fn first_listed<const N: usize>(list: &[u8]) -> ((i32, i32, String), [i32; N]) {
     let mut r = commons::network::PacketReader::new(&list[3..]);
     let count = r.read_i32().unwrap();
@@ -416,9 +377,8 @@ fn first_listed<const N: usize>(list: &[u8]) -> ((i32, i32, String), [i32; N]) {
     ((count, player, name), numbers)
 }
 
-/// `ExPledgeWaitingList` writes the applicant's class and level as
-/// `PledgeApplicantInfo`'s getters read them: from the player while online.
-/// The port wrote class 0 and the level at apply time.
+/// The applicant's class and level are read from the live player while online,
+/// not stored at apply time.
 #[test]
 fn waiting_list_reads_an_online_applicants_class_and_level() {
     let (mut world, _db_rx, [mut a_rx, mut b_rx]) = leader_and_clanless(3003);
@@ -438,8 +398,8 @@ fn waiting_list_reads_an_online_applicants_class_and_level() {
     assert_eq!(first_listed(&list), (renamed, [88, 77]), "class id, level");
 }
 
-/// `RequestPledgeDraftListSearch` clamps both level bounds to 0..=107 and
-/// filters on the waiting player's live level.
+/// Both level bounds are clamped to 0..=107, and the filter uses the waiting
+/// player's live level.
 #[test]
 fn draft_search_clamps_bounds_and_reads_the_live_level() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -461,14 +421,12 @@ fn draft_search_clamps_bounds_and_reads_the_live_level() {
         p.class_id = 93;
     }
     let search = |min: i32, max: i32| draft_search_body(min, max, 3);
-    // A max of 999 is read as 107; level 90 (not the stored 20) matches.
     clans::handle_request_pledge_draft_list_search(&world, 1, &search(50, 999));
     let found = find_ex_opcode(&mut a_rx, 0x0146).expect("ExPledgeDraftListSearch");
     let waiting = (1, 3003, "P3003".to_string());
     let expected = (waiting, [0, 93, 90]);
     assert_eq!(first_listed(&found), expected, "karma, class id, level");
 
-    // A negative min is read as 0, and a max below the level excludes him.
     clans::handle_request_pledge_draft_list_search(&world, 1, &search(-5, 30));
     let found = find_ex_opcode(&mut a_rx, 0x0146).expect("ExPledgeDraftListSearch");
     assert_eq!(
@@ -477,8 +435,6 @@ fn draft_search_clamps_bounds_and_reads_the_live_level() {
     );
 }
 
-/// `ClanTable.destroyClan` → `ClanEntryManager.removeFromClanList`: a
-/// dissolved clan's listing leaves the board and its row is deleted.
 #[test]
 fn a_dissolved_clan_leaves_the_recruitment_board() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -496,9 +452,6 @@ fn a_dissolved_clan_leaves_the_recruitment_board() {
     );
 }
 
-/// Who may accept an application, and which. J, fixed: Java lets any member
-/// accept or reject, joins whichever clanless player the packet names, and
-/// skips the clan-side checks of the open-joining sign-in.
 #[test]
 fn a_refused_accept_keeps_the_application() {
     use server_packets::sm_ids as sm;
@@ -578,9 +531,6 @@ fn a_refused_accept_keeps_the_application() {
     }
 }
 
-/// A plain member with the invite privilege may accept. Joining withdraws the
-/// player's other application, or that clan could take them on it once they
-/// leave this one.
 #[test]
 fn an_accepted_applicant_has_no_other_application_left() {
     let (mut world, _rxs) = applicant_world();
@@ -597,8 +547,6 @@ fn an_accepted_applicant_has_no_other_application_left() {
     );
 }
 
-/// Clan 5000 of 3001 (client 1) and 3002 (client 2, no privileges), clan 5001
-/// of an offline leader, and the clanless 3003 (client 3).
 fn applicant_world() -> (World, [UnboundedReceiver<bytes::Bytes>; 3]) {
     let (mut world, ..) = quest_test_world();
     let rxs = [1, 2, 3].map(|n| ingame_player(&mut world, n, 3000 + n.to_i32(), 0, 0, 0));
@@ -607,7 +555,6 @@ fn applicant_world() -> (World, [UnboundedReceiver<bytes::Bytes>; 3]) {
     (world, rxs)
 }
 
-/// 3003 applies to `clan_id`.
 fn apply_to(world: &mut World, clan_id: i32) {
     clans::handle_request_pledge_waiting_apply(world, 3, &waiting_apply_body(0, clan_id, "hi"));
     assert!(world.recruit_applicants[&clan_id].contains_key(&3003));

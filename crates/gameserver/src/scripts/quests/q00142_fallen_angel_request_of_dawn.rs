@@ -1,12 +1,3 @@
-//! Fallen Angel - Request of Dawn (142) — port of
-//! `dist/game/data/scripts/quests/Q00142_FallenAngelRequestOfDawn/`: a
-//! cryptogram carried from Natools to Raymond, his order to Casian, and the
-//! fallen angel called up at the weathered rock. F237: Natools sent the player
-//! to a script that is not in the datapack (`Q00998_FallenAngelSelect`), so
-//! neither request could ever be taken: both are offered by him now once
-//! "Shadow Fox - 3" is done, and one closes the other. The angel is remembered
-//! by the rock, not by the server.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, NotTaken},
     NO_QUEST, StartRule,
@@ -24,7 +15,7 @@ const PROPHECY_FRAGMENT: i32 = 10352;
 const FALLEN_ANGEL_BLOOD: i32 = 10353;
 const MAX_REWARD_LEVEL: i32 = 43;
 
-/// The chance in a thousand of a fragment, by monster.
+/// (monster, fragment chance in a thousand).
 const MOBS: [(i32, i32); 10] = [
     (20079, 338),
     (20080, 363),
@@ -38,7 +29,6 @@ const MOBS: [(i32, i32); 10] = [
     (20090, 917),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Finished("Q00141_ShadowFoxPart3"), NO_QUEST),
     (NotTaken("Q00143_FallenAngelRequestOfDusk"), NO_QUEST),

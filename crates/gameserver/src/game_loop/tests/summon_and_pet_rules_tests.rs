@@ -1,6 +1,3 @@
-//! Summons and pets, the smaller rules: the Freya tamed beast, the pet manager's verbs, the mount feed's wyvern
-//! leg, a pet's revive, the owner's re-show and `SummonStat`'s speed boost.
-
 use super::servitor_tests::{CID, OWNER, PANTHER, servitor_world, summoned_pet};
 use super::*;
 
@@ -8,16 +5,8 @@ use crate::game_loop::servitor::{summon_servitor, unsummon};
 use data::model::components::stats::Speeds;
 use network::server_packets::sm_ids;
 
-/// The pet manager the verbs are asked of (Lundy).
 const MANAGER: i32 = NPC_OID + 30;
 
-// ---------------------------------------------------------------------------
-// TamedBeast (the Freya beast)
-// ---------------------------------------------------------------------------
-
-/// `TamedBeast.isAutoAttackable` is `!_isFreyaBeast`, and its `onAction`
-/// answers a second click on a beast nobody may auto-attack with an
-/// `ActionFailed` — it neither talks nor is attacked.
 #[test]
 fn a_freya_beast_is_never_auto_attackable_and_never_talks() {
     let (mut world, _db, _l) = combat_test_world();
@@ -63,13 +52,6 @@ fn a_freya_beast_is_never_auto_attackable_and_never_talks() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// PetManager
-// ---------------------------------------------------------------------------
-
-/// `exchange` belongs to `PetManager.onBypassFeedback`: another NPC ignores
-/// it. At the manager the ticket goes with its disappear message, the collar
-/// comes with "You have obtained", and the manager's page is shown again.
 #[test]
 fn the_ticket_exchange_is_the_pet_managers_and_says_so() {
     let (mut world, _db, _l) = servitor_world();
@@ -120,12 +102,6 @@ fn the_ticket_exchange_is_the_pet_managers_and_says_so() {
     assert_eq!(count_of(&world, 6650), 1, "no ticket, no collar");
 }
 
-// ---------------------------------------------------------------------------
-// PetFeedTask
-// ---------------------------------------------------------------------------
-
-/// `PetFeedTask`: a wyvern that runs out of feed in the air dismounts its
-/// rider and drops them in the nearest town.
 #[test]
 fn a_wyvern_out_of_feed_lands_its_rider_in_town() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -179,11 +155,6 @@ fn a_wyvern_out_of_feed_lands_its_rider_in_town() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Pet.doRevive
-// ---------------------------------------------------------------------------
-
-/// `Pet.doRevive` → `Creature.doRevive`: `broadcastPacket(new Revive(this))`.
 #[test]
 fn a_revived_pet_stands_up_for_its_viewers() {
     let (mut world, _db, _l) = servitor_world();
@@ -211,12 +182,6 @@ fn a_revived_pet_stands_up_for_its_viewers() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Summon.sendInfo
-// ---------------------------------------------------------------------------
-
-/// `Summon.sendInfo(owner)`: `PetSummonInfo(isDead() ? 0 : 1)` and, for a
-/// pet, `PetItemList` — no status window, no party rows.
 #[test]
 fn the_owner_re_sees_a_pet_with_its_bag_and_nothing_else() {
     let (mut world, _db, _l) = servitor_world();
@@ -229,8 +194,6 @@ fn the_owner_re_sees_a_pet_with_its_bag_and_nothing_else() {
     let opcodes: Vec<u8> = pkts.iter().map(|p| p[0]).collect();
     assert_eq!(opcodes, vec![server_packets::opcodes::PET_INFO, 0xB3]);
 
-    // A dead one goes out with the value 0 (the byte after the three
-    // weapon/armour ints, which follow the two collision doubles).
     let alive_value = value_byte(&pkts[0]);
     assert_eq!(alive_value, 1);
     world.vitals_mut(pet).dead = true;
@@ -239,18 +202,12 @@ fn the_owner_re_sees_a_pet_with_its_bag_and_nothing_else() {
     assert_eq!(value_byte(&pkts[0]), 0);
 }
 
-/// `PetSummonInfo`'s `value` byte: opcode, type, then 6 ints, 2 ints of
+/// `PetSummonInfo` before the `value` byte: opcode, type, 6 ints, 2 ints of
 /// attack speed, 8 shorts of speed, 4 doubles, 3 ints.
 fn value_byte(p: &[u8]) -> u8 {
     p[1 + 1 + 4 * 6 + 4 * 2 + 2 * 8 + 8 * 4 + 4 * 3]
 }
 
-// ---------------------------------------------------------------------------
-// SummonStat
-// ---------------------------------------------------------------------------
-
-/// `SummonStat.getRunSpeed`/`getWalkSpeed`: `RunSpeedBoost` on top of the
-/// finalizer, then the `MaxRunSpeedSummon` cap again.
 #[test]
 fn a_summon_takes_the_run_speed_boost_under_its_cap() {
     let (mut world, _db, _l) = servitor_world();

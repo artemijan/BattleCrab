@@ -1,10 +1,3 @@
-//! Collecting in the Air (10274) — port of
-//! `dist/game/data/scripts/quests/Q10274_CollectingInTheAir/`: after 10273,
-//! Lekon hands over eight Star Stone Collection Scrolls; read at a red, blue
-//! or green Star Stone, each breaks it for its colour. F176: the start button
-//! checks nothing and gave eight scrolls on every press; the port checks
-//! level 75 and 10273, and starts once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10273_good_day_to_fly::MIN_LEVEL;
 use network::server_packets::quest_sounds;
@@ -12,18 +5,13 @@ use network::server_packets::quest_sounds;
 pub const QUEST_NAME: &str = "Q10274_CollectingInTheAir";
 
 const LEKON: i32 = 32557;
-// Items
 const SCROLL: i32 = 13844;
 const RED: i32 = 13858;
 const BLUE: i32 = 13859;
 const GREEN: i32 = 13860;
-/// Red, blue and green Star Stones.
 const MOBS: [i32; 9] = [
-    18684, 18685, 18686, // Red Star Stone
-    18687, 18688, 18689, // Blue Star Stone
-    18690, 18691, 18692, // Green Star Stone
+    18684, 18685, 18686, 18687, 18688, 18689, 18690, 18691, 18692,
 ];
-/// The collection scroll's skill.
 const COLLECT: i32 = 2630;
 
 pub struct Q10274CollectingInTheAir;
@@ -62,7 +50,6 @@ impl QuestScript for Q10274CollectingInTheAir {
         if !ctx.has_qs() {
             return Some(ctx.no_quest_html());
         }
-        // J, fixed: Java's re-press gives eight more scrolls.
         if event == "32557-03.html" && ctx.is_created() {
             if !Self::may_start(ctx) {
                 return None;

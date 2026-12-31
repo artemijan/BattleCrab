@@ -1,7 +1,3 @@
-//! Skill conditions (`skills::conditions`). The casts at the top run against
-//! the **real dist skills**, whose own `<conditions>` blocks gate them; the
-//! single conditions below are built in the test.
-
 use super::skills_tests::arm;
 use super::*;
 use crate::game_loop::skills::cast::handle_request_magic_skill_use;
@@ -14,17 +10,11 @@ use network::server_packets::sm_ids;
 const CID: u32 = 1;
 const CASTER: i32 = 5901;
 
-/// Long Sword (SWORD), Bone Dagger (DAGGER) — two weapon types the dist's
-/// `EquipWeapon` conditions discriminate between.
 const LONG_SWORD: i32 = 2;
 const BONE_DAGGER: i32 = 11;
 
-/// Sonic Focus: `EquipWeapon` DUAL/DUALBLUNT/SWORD/BLUNT + `OpEnergyMax`.
 const SONIC_FOCUS: i32 = 8;
-/// Sonic Mastery: the `FocusEnergy` passive (`EquipWeapon` DUAL/SWORD/BLUNT)
-/// whose `MAX_MOMENTUM` Sonic Focus is capped by — 1 at level 1.
 const SONIC_MASTERY: i32 = 992;
-/// Revival: `RemainHpPer` `LESS 10` on the **caster**.
 const REVIVAL: i32 = 181;
 
 fn dist_world() -> (World, impl Sized, impl Sized, impl Sized) {
@@ -42,8 +32,6 @@ fn cast(world: &mut World, skill_id: i32) {
     advance_world(world, 30);
 }
 
-/// A player of `access_level` casts Sonic Focus with no weapon: the world, their
-/// queue, and what they were sent for the cast.
 fn bare_handed_sonic_focus(
     access_level: i32,
 ) -> (World, UnboundedReceiver<bytes::Bytes>, Vec<Vec<u8>>) {
@@ -54,13 +42,8 @@ fn bare_handed_sonic_focus(
     (world, rx, sent)
 }
 
-/// `EquipWeapon` (88 learnable skills — the largest single condition on this
-/// dist): Sonic Focus refuses bare-handed and with the wrong weapon class, and
-/// lands with a sword. Java `EquipWeaponSkillCondition` tests the *equipped*
-/// weapon's type mask, so a dagger is not "a weapon" for a sword skill.
 #[test]
 fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
-    // Bare-handed: refused, and told why.
     let (mut world, mut rx, refused) = bare_handed_sonic_focus(0);
     assert!(
         has_system_message(&refused, sm_ids::S1_CANNOT_BE_USED_DUE_TO_UNSUITABLE_TERMS),
@@ -68,7 +51,6 @@ fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
     );
     assert_eq!(world.player(CASTER).charges, 0, "…and builds no Force");
 
-    // A dagger is a weapon, but not one of DUAL/DUALBLUNT/SWORD/BLUNT.
     arm(&mut world, CASTER, BONE_DAGGER);
     drain(&mut rx);
     cast(&mut world, SONIC_FOCUS);
@@ -78,7 +60,6 @@ fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
         "a dagger does not satisfy a SWORD/BLUNT/DUAL condition"
     );
 
-    // The listed type does. Sonic Mastery supplies the `MAX_MOMENTUM` cap.
     arm(&mut world, CASTER, LONG_SWORD);
     teach(&mut world, SONIC_MASTERY);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(&mut world, CASTER);
@@ -91,16 +72,13 @@ fn equip_weapon_refuses_the_wrong_weapon_and_bare_hands() {
     );
 }
 
-/// `OpEnergyMax` is the *inverse* of `EnergySaved`: it refuses once the caster
-/// is **at** the cap, and sends its own "force has reached maximum capacity"
-/// ahead of the generic refusal — Java sends both.
 #[test]
 fn op_energy_max_refuses_at_the_cap_with_its_own_message() {
     let (mut world, _a, _b, _c) = dist_world();
     let mut rx = ingame_player_access(&mut world, CID, CASTER, 0);
     teach(&mut world, SONIC_FOCUS);
     arm(&mut world, CASTER, LONG_SWORD);
-    world.player_mut(CASTER).charges = 1; // the level-1 cap
+    world.player_mut(CASTER).charges = 1;
 
     drain(&mut rx);
     cast(&mut world, SONIC_FOCUS);
@@ -116,9 +94,6 @@ fn op_energy_max_refuses_at_the_cap_with_its_own_message() {
     assert_eq!(world.player(CASTER).charges, 1, "no further Force gained");
 }
 
-/// `RemainHpPer` with `percentType LESS` / `affectType CASTER`: Revival is the
-/// emergency self-heal and Java refuses it above 10 % HP. The port used to cast
-/// it at any HP, which is what made it an unconditional full heal.
 #[test]
 fn remain_hp_per_gates_revival_on_the_casters_own_hp() {
     let (mut world, _a, _b, _c) = dist_world();
@@ -126,7 +101,6 @@ fn remain_hp_per_gates_revival_on_the_casters_own_hp() {
     teach(&mut world, REVIVAL);
     let max_hp = f64::from(pvit(&world, CASTER).max_hp);
 
-    // 20 % — above the threshold, so Java refuses and no healing happens.
     world.vitals_mut(CASTER).cur_hp = max_hp * 0.2;
     drain(&mut rx);
     cast(&mut world, REVIVAL);
@@ -136,7 +110,6 @@ fn remain_hp_per_gates_revival_on_the_casters_own_hp() {
         pvit(&world, CASTER).cur_hp
     );
 
-    // 5 % — inside the band, the heal lands.
     world.vitals_mut(CASTER).cur_hp = max_hp * 0.05;
     drain(&mut rx);
     cast(&mut world, REVIVAL);
@@ -147,11 +120,6 @@ fn remain_hp_per_gates_revival_on_the_casters_own_hp() {
     );
 }
 
-/// The GM bypass: Java's `checkCondition` returns `true` outright for a GM
-/// (`isGM() && !GM_SKILL_RESTRICTION`), so a GM
-/// casts a sword skill bare-handed. Guards against the engine being wired in
-/// ahead of that check. With no Sonic Mastery `MAX_MOMENTUM` is 0, so the
-/// landed `FocusMomentum` reports the cap (SM 324) rather than adding Force.
 #[test]
 fn a_gm_skips_every_skill_condition() {
     let (_world, _rx, packets) = bare_handed_sonic_focus(100);
@@ -165,42 +133,10 @@ fn a_gm_skips_every_skill_condition() {
     );
 }
 
-// `<passiveConditions>`: the observable case is Sonic Mastery (992), whose
-// `FocusEnergy` carries no `<weaponType>` of its own — the passive's
-// `EquipWeapon` is all that ties its `MAX_MOMENTUM` to a weapon. Covered by
-// `skills_tests::souls::focus_max_momentum_fills_to_max_momentum`.
-//
-// Two other carriers, noted when this was the Interlude datapack:
-//
-// * **Sword/Blunt Weapon Mastery (205)** — `EquipWeapon` SWORD/BLUNT. Its
-//   `PAtk` effect *also* carries its own `<weaponType>SWORD,BLUNT`, which the
-//   effect-level `weapon_condition` filter has honoured since G14. The skill
-//   condition is therefore redundant here: disabling `passive_stat_gate`
-//   entirely changes no stat on this datapack (verified by sabotage — the
-//   dagger delta stayed 0 either way). An earlier version of this test claimed
-//   the block was "the only thing tying the bonus to a sword"; that came from a
-//   grep truncated before the `<weaponType>` at the end of the effect.
-// * **Inner Rhythm (428)** — `TargetMyParty` in a passive block, which Java's
-//   own handler answers against the selection (`getTarget()`), so the passive
-//   is off whenever no party member is selected. Deliberately not reproduced;
-//   see `passive_stat_gate`'s note.
-//
-// Neither of those two makes the gate observable.
-
-// ---------------------------------------------------------------------------
-// `CallPc.checkSummonTargetStatus` — the recall gate
-// ---------------------------------------------------------------------------
-
-/// Every branch of Java's gate, in Java's order.
-///
-/// The order is the point. Several of these states co-occur, and Java resolves
-/// them by position, not by precedence rules: a **rooted player inside a
-/// running olympiad match** reads the *combat* line, because the root branch
-/// comes first. Fold the branches together and that message silently changes.
-///
-/// Also pinned: the two "in an area which blocks" strings are different ids
-/// (1895 zone, 1908 observer) carrying the same text, and Java feeds them
-/// `addString` where the first three branches use `addPcName`.
+/// The order of the branches matters: several states co-occur and the first
+/// decides the message (a rooted player in an olympiad match reads the combat
+/// line). 1895 (zone) and 1908 (observer) carry the same text under different
+/// ids.
 #[test]
 fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
     use crate::game_loop::skills::effects::summoning::check_summon_target_status;
@@ -227,19 +163,15 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
         world.objects.add_components(&MEMBER, buffs);
     }
 
-    // A healthy party member passes — the zero case, without which every
-    // assertion below would hold for a gate that refused unconditionally.
     let mut world = world_with_member();
     assert!(check_summon_target_status(&world, MEMBER).is_none());
 
-    // Dead.
     world.vitals_mut(MEMBER).dead = true;
     assert_eq!(
         check_summon_target_status(&world, MEMBER).map(|(id, _)| id),
         Some(sm_ids::C1_IS_DEAD_AT_THE_MOMENT_AND_CANNOT_BE_SUMMONED_OR_TELEPORTED)
     );
 
-    // Faking it counts as dead — Java's `isAlikeDead()`, not `isDead()`.
     let mut world = world_with_member();
     flag(&mut world, effect_flag::FAKE_DEATH);
     assert_eq!(
@@ -248,8 +180,6 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
         "fake death blocks the recall too"
     );
 
-    // Rooted reads the *combat* line, and does so even mid-olympiad: the root
-    // branch sits above the olympiad one.
     let mut world = world_with_member();
     flag(&mut world, effect_flag::ROOTED);
     start_olympiad_match(&mut world, MEMBER, 999);
@@ -259,7 +189,6 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
         "root wins over the olympiad — Java's branch order, not a precedence rule"
     );
 
-    // In a match, unrooted: now the olympiad line, and with no parameters.
     let mut world = world_with_member();
     start_olympiad_match(&mut world, MEMBER, 999);
     let (id, params) = check_summon_target_status(&world, MEMBER).expect("refused");
@@ -269,7 +198,6 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
     );
     assert!(params.is_empty(), "Java sends this one with no name");
 
-    // Merely *registered* is a different message from being in a match.
     let mut world = world_with_member();
     world.olympiad.non_class_registers.insert(MEMBER);
     let (id, params) = check_summon_target_status(&world, MEMBER).expect("refused");
@@ -282,7 +210,6 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
         "addString, not addPcName — a real wire difference: {params:?}"
     );
 
-    // Jailed stands in for the JAIL zone, and takes the *other* id of the pair.
     let mut world = world_with_member();
     world.player_mut(MEMBER).jailed = true;
     let (id, params) = check_summon_target_status(&world, MEMBER).expect("refused");
@@ -293,7 +220,6 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
     );
     assert!(matches!(params.first(), Some(SmParam::Text(_))));
 
-    // On a wyvern: the area line, no name.
     let mut world = world_with_member();
     world.player_mut(MEMBER).mount_type = 2;
     let (id, params) = check_summon_target_status(&world, MEMBER).expect("refused");
@@ -303,7 +229,6 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
     );
     commons::assert_empty!(params);
 
-    // …but a strider is not flying, so it does not block.
     let mut world = world_with_member();
     world.player_mut(MEMBER).mount_type = 1;
     assert!(
@@ -312,16 +237,8 @@ fn the_recall_gate_refuses_each_state_with_javas_message_and_order() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Summon Friend (`CallPc`, the player half)
-// ---------------------------------------------------------------------------
-
-/// Summon Friend 1403: charge the target a Summoning Crystal, prompt them, and
-/// teleport only if they say yes to *this* summoner.
-///
-/// The order is Java's and is worth pinning: the toll is charged to the
-/// **target** and charged *before* the prompt, so declining still costs the
-/// item. Charging on accept would make a declined summon free.
+/// The toll is charged to the target before the prompt, so declining still
+/// costs the item.
 #[test]
 fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     use crate::game_loop::skills::effects::summoning::{accept_summon_request, call_pc_player};
@@ -330,7 +247,6 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
 
     const TARGET: i32 = 5931;
     const TCID: u32 = 2;
-    /// Summoning Crystal, the toll Summon Friend declares.
     const CRYSTAL: i32 = 8615;
 
     let build = |crystals: i64| {
@@ -342,12 +258,9 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
             inv.add_item(&world.data.item_data, 0x7700_0000, CRYSTAL, crystals);
             world.objects.add_components(&TARGET, inv);
         }
-        // Somewhere distinct, so a teleport is visible.
         set_position(&mut world, CASTER, (15_000, 15_000, -2_000));
         (world, crx, trx)
     };
-    // The accept is `teleToLocation(summoner, true)`: scattered within the
-    // teleport offset of the cast site.
     let at_caster = |w: &World| {
         let p = w.position(TARGET);
         let o = w.cfg.character.teleport_offset();
@@ -355,7 +268,6 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     };
     let prompted = |packets: &[Vec<u8>]| packets.iter().any(|p| p[0] == opcodes::CONFIRM_DLG);
 
-    // No crystal: refused, told so, and no prompt.
     let (mut world, _crx, mut trx) = build(0);
     drain(&mut trx);
     call_pc_player(&mut world, CASTER, TARGET, CRYSTAL, 1);
@@ -366,7 +278,6 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     );
     assert!(!prompted(&out), "and nothing is asked of them");
 
-    // With the crystal: charged up front, then prompted.
     let (mut world, _crx, mut trx) = build(1);
     drain(&mut trx);
     call_pc_player(&mut world, CASTER, TARGET, CRYSTAL, 1);
@@ -379,37 +290,31 @@ fn summon_friend_charges_the_target_prompts_them_and_teleports_on_accept() {
     );
     assert!(!at_caster(&world), "nobody has moved yet");
 
-    // Answering someone else's prompt does nothing…
     assert!(accept_summon_request(&mut world, TARGET, CASTER + 99, true));
     assert!(
         !at_caster(&world),
         "the echoed requester id has to match the stashed summoner"
     );
 
-    // …and the request is consumed either way, so the right answer now finds
-    // nothing — a stale prompt cannot be replayed.
+    // The request is consumed either way, so a stale prompt cannot be replayed.
     assert!(!accept_summon_request(&mut world, TARGET, CASTER, true));
     assert!(!at_caster(&world));
 
-    // The accepting path.
     let (mut world, _crx, _trx) = build(1);
     call_pc_player(&mut world, CASTER, TARGET, CRYSTAL, 1);
     assert!(accept_summon_request(&mut world, TARGET, CASTER, true));
     assert!(at_caster(&world), "yes teleports them to the cast site");
 
-    // Declining consumes the request and moves nobody.
     let (mut world, _crx, _trx) = build(1);
     call_pc_player(&mut world, CASTER, TARGET, CRYSTAL, 1);
     assert!(accept_summon_request(&mut world, TARGET, CASTER, false));
     assert!(!at_caster(&world), "no means no");
 }
 
-/// A world without the datapack: the condition is built in the test.
 fn light_world() -> World {
     with_caster(cast_test_world().0, CASTER).0
 }
 
-/// `OpMainjob` — the summon spellbooks refuse on a subclass.
 #[test]
 fn op_mainjob_wants_the_base_class() {
     let mut world = light_world();
@@ -423,8 +328,6 @@ fn op_mainjob_wants_the_base_class() {
     );
 }
 
-/// `CannotUseInTransform` — with no id it means "not transformed at all"; with
-/// one it bars only that transformation.
 #[test]
 fn cannot_use_in_transform_reads_the_id_when_it_has_one() {
     let mut world = light_world();
@@ -445,7 +348,6 @@ fn cannot_use_in_transform_reads_the_id_when_it_has_one() {
     );
 }
 
-/// `OpPledge` — a clan of at least the given level.
 #[test]
 fn op_pledge_wants_a_clan_of_that_level() {
     let mut world = light_world();
@@ -469,8 +371,6 @@ fn op_pledge_wants_a_clan_of_that_level() {
     assert!(check_for_test(&world, CASTER, CASTER, &conds));
 }
 
-/// `OpCheckResidence` — the clan's **hall**, with `isWithin` choosing which
-/// way round the membership test reads.
 #[test]
 fn op_check_residence_reads_the_clans_hall() {
     let mut world = light_world();
@@ -483,8 +383,7 @@ fn op_check_residence_reads_the_clans_hall() {
         is_within: false,
     }];
 
-    // No clan at all: refused **both** ways — Java returns false before it
-    // ever looks at `isWithin`.
+    // No clan at all is refused both ways, whatever `isWithin` says.
     assert!(!check_for_test(&world, CASTER, CASTER, &within));
     assert!(!check_for_test(&world, CASTER, CASTER, &without));
 
@@ -494,7 +393,6 @@ fn op_check_residence_reads_the_clans_hall() {
     assert!(check_for_test(&world, CASTER, CASTER, &within), "owns 36");
     assert!(!check_for_test(&world, CASTER, CASTER, &without));
 
-    // A hall outside the list flips both answers.
     world.clan_halls.clear();
     world.clan_halls.insert(51, hall(51, 77, (0, 0, 0)));
     assert!(!check_for_test(&world, CASTER, CASTER, &within));
@@ -538,15 +436,10 @@ fn can_summon_is_refused_while_spawn_protected() {
         "spawn-protected, Java returns before every other test"
     );
 
-    // The first deliberate action ends the window and the summon is allowed
-    // again — Java's `onActionRequest`.
     world.player_mut(CASTER).spawn_protect_end_tick = 0;
     assert!(check_for_test(&world, CASTER, CASTER, &conds));
 }
 
-/// `CanSummonPet` — the collar gate, with the refusal that belongs to each
-/// blocked state: a line for a pet already out, a trade or store, and combat;
-/// silence for teleporting and mounted.
 #[test]
 fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
     use data::model::components::commerce::{EnchantRequest, Trade};
@@ -557,7 +450,6 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
         conditions: vec![SkillCondition::CanSummonPet],
         ..Default::default()
     };
-    // `None`: allowed. `Some(ids)`: refused with these lines.
     let refusal = |world: &World| {
         let r = crate::game_loop::skills::conditions::check_cast(world, CASTER, &skill, CASTER);
         r.is_err().then(|| refusal_sms(&r))
@@ -568,7 +460,6 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
     let trading = [sm_ids::YOU_CANNOT_SUMMON_DURING_A_TRADE_OR_WHILE_USING_A_PRIVATE_STORE];
     assert_eq!(refusal(&world), None, "clear");
 
-    // A pet already out.
     add_test_npc(&mut world, NPC_OID, 12077, "Pet", 1, 50, 0, 0);
     world.objects.add_components(
         &CASTER,
@@ -586,7 +477,6 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
     );
     world.objects.remove_component::<SummonRef>(&CASTER);
 
-    // Mid-trade, with an enchant window open, with a private store.
     world.objects.add_components(&CASTER, Trade::default());
     assert_eq!(refusal(&world), Some(trading.to_vec()), "trading");
     world.objects.remove_component::<Trade>(&CASTER);
@@ -599,7 +489,6 @@ fn can_summon_pet_refuses_each_blocked_state_with_its_own_line() {
     assert_eq!(refusal(&world), Some(trading.to_vec()), "a store");
     set_player(&mut world, |p| p.store_type = 0);
 
-    // Teleporting, and mounted: no line.
     set_player(&mut world, |p| p.teleporting = true);
     assert_eq!(refusal(&world), Some(Vec::new()), "teleporting");
     set_player(&mut world, |p| {

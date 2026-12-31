@@ -1,6 +1,3 @@
-//! Item auction (G30.5) — the schedule math, the config gate, the boot load
-//! (slice 1), and the auction lifecycle + scheduling state machine (slice 2).
-
 use super::*;
 use crate::game_loop::character::inventory;
 
@@ -13,12 +10,10 @@ use db::DbCommand;
 const DAY: i64 = 86_400_000;
 const HOUR: i64 = 3_600_000;
 
-/// An enabled world with one synthetic auctioneer instance (a daily interval).
 fn world_with_instance(instance_id: i32) -> World {
     world_with_instance_db(instance_id).0
 }
 
-/// [`world_with_instance`], keeping what it sends to the database.
 fn world_with_instance_db(instance_id: i32) -> (World, db::CmdRx) {
     let (mut world, _tx, rx, _link) = test_world();
     world.cfg.general.alt_item_auction_enabled = true;
@@ -47,25 +42,22 @@ fn world_with_instance_db(instance_id: i32) -> (World, db::CmdRx) {
 
 #[test]
 fn next_date_interval_rolls_forward_to_the_next_occurrence() {
-    // "Every day at 20:00." From 2024-01-01 10:00 UTC → the same day 20:00.
-    let base = 19723 * DAY; // 2024-01-01 00:00 UTC (epoch day 19723)
+    let base = 19723 * DAY;
     let now = base + 10 * HOUR;
     let got = next_date(now, None, Some(1), 20, 0);
     assert_eq!(got, base + 20 * HOUR);
-    // From 21:00 (past today's 20:00) → tomorrow 20:00.
     let got2 = next_date(base + 21 * HOUR, None, Some(1), 20, 0);
     assert_eq!(got2, base + DAY + 20 * HOUR);
 }
 
 #[test]
 fn next_date_weekday_lands_on_the_target_weekday() {
-    // 1970-01-01 was Thursday (weekday 3 in Mon=0..Sun=6). Ask for Monday (0).
-    let now = 0; // epoch
+    // Weekdays count from Monday = 0; the epoch day, 1970-01-01, was a Thursday
+    // (3).
+    let now = 0;
     let got = next_date(now, Some(0), None, 12, 0);
-    // The next Monday at 12:00 is epoch day 4 (1970-01-05).
     assert_eq!(got, 4 * DAY + 12 * HOUR);
     assert_eq!((got.rem_euclid(DAY)) / HOUR, 12);
-    // And it is indeed a Monday: (day + 3) % 7 == 0.
     assert_eq!((got / DAY + 3).rem_euclid(7), 0);
 }
 
@@ -75,7 +67,7 @@ fn a_disabled_auction_house_stays_inert() {
     world.cfg.general.alt_item_auction_enabled = false;
     item_auction::on_loaded(&mut world, 5, vec![]);
     assert!(!world.item_auctions.enabled);
-    assert_eq!(world.item_auctions.next_auction_id, 0); // untouched
+    assert_eq!(world.item_auctions.next_auction_id, 0);
 }
 
 #[test]
@@ -88,7 +80,6 @@ fn boot_load_seeds_the_allocator_and_the_live_auctions() {
     assert!(world.item_auctions.enabled);
     assert_eq!(world.item_auctions.next_auction_id, 8);
     assert!(world.item_auctions.auctions.contains_key(&7));
-    // The allocator hands out the loaded next id, then advances.
     assert_eq!(world.item_auctions.alloc_auction_id(), 8);
     assert_eq!(world.item_auctions.alloc_auction_id(), 9);
 }
@@ -104,7 +95,7 @@ fn highest_bid_ignores_canceled_bids() {
     a.bids.push(ItemAuctionBid {
         player_obj_id: 20,
         last_bid: -1,
-    }); // canceled
+    });
     a.bids.push(ItemAuctionBid {
         player_obj_id: 30,
         last_bid: 300,
@@ -115,14 +106,11 @@ fn highest_bid_ignores_canceled_bids() {
     assert_eq!(a.highest_bid().unwrap().player_obj_id, 10);
 }
 
-// --- Lifecycle + scheduling (slice 2) ---
-
 #[test]
 fn boot_with_no_auctions_creates_a_next_auction_and_arms_it() {
     let mut world = world_with_instance(31113);
     item_auction::on_loaded(&mut world, 1, vec![]);
 
-    // One CREATED auction, tracked as the instance's `next`, with a state task.
     assert_eq!(world.item_auctions.auctions.len(), 1);
     let (&id, a) = world.item_auctions.auctions.iter().next().unwrap();
     assert_eq!(a.state, AuctionState::Created);
@@ -144,7 +132,6 @@ fn state_task_runs_created_to_started_to_finished() {
     item_auction::on_loaded(&mut world, 1, vec![]);
     let id = *world.item_auctions.auctions.keys().next().unwrap();
 
-    // CREATED → STARTED, and a fresh next auction is created + tracked.
     item_auction::run_state_task(&mut world, id);
     assert_eq!(
         world.item_auctions.auctions[&id].state,
@@ -157,7 +144,6 @@ fn state_task_runs_created_to_started_to_finished() {
         "a next auction was created"
     );
 
-    // STARTED → FINISHED (no bids → no extension), and re-pick current/next.
     item_auction::run_state_task(&mut world, id);
     assert_eq!(
         world.item_auctions.auctions[&id].state,
@@ -173,25 +159,18 @@ fn a_started_auction_at_boot_becomes_current() {
     item_auction::on_loaded(&mut world, 8, vec![started]);
 
     assert_eq!(world.item_auctions.instances[&31113].current, Some(7));
-    // A next auction was created alongside the running one.
     assert!(world.item_auctions.instances[&31113].next.is_some());
     assert!(world.item_auctions.auctions.len() >= 2);
 }
 
-// --- Bidding + cancel/refund (slice 3) ---
-
-/// An enabled world with one instance, a live STARTED auction (id 1), and an
-/// in-game bidder (oid `player`) holding `adena`.
 fn bidding_world(player: i32, adena: i64) -> World {
     bidding_world_rx(player, adena).0
 }
 
-/// [`bidding_world`], keeping the bidder's (client 1) packet receiver.
 fn bidding_world_rx(player: i32, adena: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let mut world = world_with_instance(31113);
     world.id_pool = 0x4000_0000..0x4000_0100;
     insert_adena_template(&mut world);
-    // A live auction of catalogue item 1 (init bid 100000), far from ending.
     let now = commons::util::now_millis();
     let a = ItemAuction::new(
         1,
@@ -216,14 +195,12 @@ fn bidding_world_rx(player: i32, adena: i64) -> (World, UnboundedReceiver<bytes:
     (world, rx)
 }
 
-/// The bid is held in escrow and leads. Java `reduceItemCount` →
-/// `Player.reduceAdena(…, true)`: it says how much adena went.
 #[test]
 fn a_bid_escrows_adena_and_becomes_highest() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
     drain(&mut rx);
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
-    assert_eq!(adena_of(&world, 100), 350_000); // 500k - 150k escrowed
+    assert_eq!(adena_of(&world, 100), 350_000);
     let a = &world.item_auctions.auctions[&1];
     assert_eq!(a.highest_bid().unwrap().last_bid, 150_000);
     let out = drain(&mut rx);
@@ -237,8 +214,8 @@ fn a_bid_escrows_adena_and_becomes_highest() {
 #[test]
 fn a_bid_below_the_init_bid_is_rejected() {
     let mut world = bidding_world(100, 500_000);
-    item_auction::register_bid(&mut world, 31113, 1, 100, 50_000); // < 100000 init
-    assert_eq!(adena_of(&world, 100), 500_000); // untouched
+    item_auction::register_bid(&mut world, 31113, 1, 100, 50_000);
+    assert_eq!(adena_of(&world, 100), 500_000);
     assert!(world.item_auctions.auctions[&1].highest_bid().is_none());
 }
 
@@ -247,7 +224,7 @@ fn raising_your_own_bid_charges_only_the_delta() {
     let mut world = bidding_world(100, 500_000);
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
     item_auction::register_bid(&mut world, 31113, 1, 100, 200_000);
-    assert_eq!(adena_of(&world, 100), 300_000); // 500k - 150k - 50k delta
+    assert_eq!(adena_of(&world, 100), 300_000);
     assert_eq!(
         world.item_auctions.auctions[&1]
             .highest_bid()
@@ -257,20 +234,17 @@ fn raising_your_own_bid_charges_only_the_delta() {
     );
 }
 
-/// Java `increaseItemCount` → `Player.addAdena(…, true)`: the refund shows
-/// and is announced.
 #[test]
 fn canceling_a_losing_bid_refunds_the_adena() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
     let _rx2 = second_bidder(&mut world, 200, 500_000);
-    // 100 bids 150k, then 200 outbids with 200k → 100 is a loser.
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
     item_auction::register_bid(&mut world, 31113, 2, 200, 200_000);
     assert_eq!(adena_of(&world, 100), 350_000);
     drain(&mut rx);
 
     assert!(item_auction::cancel_bid(&mut world, 1, 1, 100));
-    assert_eq!(adena_of(&world, 100), 500_000); // fully refunded
+    assert_eq!(adena_of(&world, 100), 500_000);
     assert!(
         world.item_auctions.auctions[&1]
             .bid_of(100)
@@ -286,9 +260,9 @@ fn canceling_a_losing_bid_refunds_the_adena() {
 fn the_highest_bidder_cannot_cancel() {
     let mut world = bidding_world(100, 500_000);
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
-    // Returns true (Java's reserve-not-met branch) but does not refund.
+    // With the reserve not met, `cancel_bid` returns true but refunds nothing.
     assert!(item_auction::cancel_bid(&mut world, 1, 1, 100));
-    assert_eq!(adena_of(&world, 100), 350_000); // still escrowed
+    assert_eq!(adena_of(&world, 100), 350_000);
     assert!(
         !world.item_auctions.auctions[&1]
             .bid_of(100)
@@ -300,7 +274,6 @@ fn the_highest_bidder_cannot_cancel() {
 #[test]
 fn a_last_minute_bid_extends_the_ending_time() {
     let mut world = bidding_world(100, 500_000);
-    // Move the end to 5 minutes out (inside the 10-min extend window).
     let now = commons::util::now_millis();
     world
         .item_auctions
@@ -317,8 +290,6 @@ fn a_last_minute_bid_extends_the_ending_time() {
     assert_eq!(a.ending_time, before + 5 * 60_000);
 }
 
-// --- Finish: delivery + expiry (slice 4) ---
-
 fn warehouse_count(world: &World, oid: i32, item_id: i32) -> i64 {
     let warehouse = world.comp_opt::<model::inventory::Warehouse>(oid);
     warehouse.map_or(0, |wh| wh.0.count_of(item_id))
@@ -327,7 +298,7 @@ fn warehouse_count(world: &World, oid: i32, item_id: i32) -> i64 {
 #[test]
 fn a_finished_auction_with_no_bids_just_closes() {
     let mut world = bidding_world(100, 500_000);
-    item_auction::run_state_task(&mut world, 1); // no bids
+    item_auction::run_state_task(&mut world, 1);
     assert_eq!(
         world.item_auctions.auctions[&1].state,
         AuctionState::Finished
@@ -340,14 +311,12 @@ fn canceled_bids_are_cleared_when_the_auction_finishes() {
     let mut world = bidding_world(100, 500_000);
     register_reward_template(&mut world);
     let _rx2 = second_bidder(&mut world, 200, 500_000);
-    // 100 bids, 200 outbids, 100 cancels (a canceled losing bid remains as a row).
     item_auction::register_bid(&mut world, 31113, 1, 100, 150_000);
     item_auction::register_bid(&mut world, 31113, 1, 200, 200_000);
     item_auction::cancel_bid(&mut world, 1, 1, 100);
     assert_eq!(world.item_auctions.auctions[&1].bids.len(), 2);
 
-    item_auction::run_state_task(&mut world, 1); // finish → clear canceled
-    // The canceled bid is gone; the winner's bid remains.
+    item_auction::run_state_task(&mut world, 1);
     let bids = &world.item_auctions.auctions[&1].bids;
     assert_eq!(bids.len(), 1);
     assert_eq!(bids[0].player_obj_id, 200);
@@ -358,7 +327,7 @@ fn an_expired_finished_auction_is_dropped_at_boot() {
     let mut world = world_with_instance(31113);
     world.cfg.general.alt_item_auction_expired_after_days = 14;
     let now = commons::util::now_millis();
-    let old = now - 30 * DAY; // 30 days ago, past the 14-day window
+    let old = now - 30 * DAY;
     let expired = ItemAuction::new(7, 31113, 1, old, old + HOUR, AuctionState::Finished);
     item_auction::on_loaded(&mut world, 8, vec![expired]);
     assert!(
@@ -367,12 +336,9 @@ fn an_expired_finished_auction_is_dropped_at_boot() {
     );
 }
 
-// --- Round 4 parity fixes ---
-
 use network::client_packets::ex_opcodes as exop;
 use network::server_packets::sm_ids;
 
-/// A second in-game bidder on client 2 holding `adena`.
 fn second_bidder(world: &mut World, player: i32, adena: i64) -> UnboundedReceiver<bytes::Bytes> {
     let rx = ingame_player(world, 2, player, 0, 0, 0);
     inventory::add_inventory_item(world, player, 57, adena);
@@ -396,8 +362,6 @@ fn bid_body(instance_id: i32, bid: i64) -> Vec<u8> {
     packet_body(&[&instance_id, &bid])
 }
 
-/// Short of adena: Java's "not enough adena", then the bid refusal (which
-/// Java repeats; once here).
 #[test]
 fn a_bid_without_the_adena_is_refused_once() {
     let (mut world, mut rx) = bidding_world_rx(100, 120_000);
@@ -413,8 +377,6 @@ fn a_bid_without_the_adena_is_refused_once() {
     assert_eq!(adena_of(&world, 100), 120_000);
 }
 
-/// Java `onPlayerBid`: a bid equal to the highest is taken but does not lead;
-/// the earlier bidder stays in front and is not told they were outbid.
 #[test]
 fn an_equal_bid_leaves_the_earlier_bidder_in_front() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
@@ -429,7 +391,6 @@ fn an_equal_bid_leaves_the_earlier_bidder_in_front() {
         &drain(&mut rx),
         sm_ids::YOU_WERE_OUTBID_THE_NEW_HIGHEST_BID_IS_S1_ADENA
     ));
-    // A higher bid does take the lead, and says so.
     item_auction::register_bid(&mut world, 31113, 2, 200, 160_000);
     assert_eq!(
         world.item_auctions.auctions[&1]
@@ -444,8 +405,6 @@ fn an_equal_bid_leaves_the_earlier_bidder_in_front() {
     ));
 }
 
-/// Java `onAuctionFinished`: "auction has ended" to every bidder, a canceled
-/// one included, and the winner is told where the item went.
 #[test]
 fn the_end_of_an_auction_is_told_to_bidders_and_the_winner() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
@@ -474,8 +433,6 @@ fn the_end_of_an_auction_is_told_to_bidders_and_the_winner() {
     assert_eq!(warehouse_count(&world, 200, 9901), 1);
 }
 
-/// `ItemAuctionLink` "show" outside an auction: Java adds when the next one
-/// begins. The command word is matched case-insensitively.
 #[test]
 fn the_auctioneer_names_the_next_auction_outside_the_auction_hour() {
     let mut world = world_with_instance(31113);
@@ -500,8 +457,6 @@ fn the_auctioneer_names_the_next_auction_outside_the_auction_hour() {
     );
 }
 
-/// Java `ItemAuctionLink` with `AltItemAuctionEnabled` off: any NPC answers
-/// that it is not an auction period.
 #[test]
 fn with_auctions_off_the_link_says_it_is_not_an_auction_period() {
     let (mut world, _tx, _rx, _link) = test_world();
@@ -513,8 +468,6 @@ fn with_auctions_off_the_link_says_it_is_not_an_auction_period() {
     assert!(has_sm(&drain(&mut rx), sm_ids::IT_IS_NOT_AN_AUCTION_PERIOD));
 }
 
-/// Java `isItemAuctionPolling`: for two seconds after `RequestInfoItemAuction`
-/// answered with the window, the "show" link is refused.
 #[test]
 fn the_show_link_waits_while_the_window_polls() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
@@ -526,13 +479,13 @@ fn the_show_link_waits_while_the_window_polls() {
     item_auction::link_bypass(&mut world, 1, 100, NPC_OID, "ItemAuction show");
     assert_eq!(auction_infos(&drain(&mut rx)), 0, "refused while polling");
 
-    world.tick += 20; // 2 s
+    world.tick += 20;
     item_auction::link_bypass(&mut world, 1, 100, NPC_OID, "ItemAuction show");
     assert_eq!(auction_infos(&drain(&mut rx)), 1);
 }
 
-/// `RequestBidItemAuction` drops only bids past `MaxAdena`; one above Java's
-/// 100 bn bid cap but under it gets the cap message.
+/// A bid past `MaxAdena` is dropped silently; one over the 100 bn bid cap but
+/// under `MaxAdena` gets the cap message.
 #[test]
 fn a_bid_past_the_bid_cap_is_told_so() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
@@ -545,7 +498,6 @@ fn a_bid_past_the_bid_cap_is_told_so() {
     ));
 }
 
-/// `RequestBidItemAuction`'s transaction flood check answers in words.
 #[test]
 fn bidding_too_fast_is_told() {
     let (mut world, mut rx) = bidding_world_rx(100, 500_000);
@@ -578,9 +530,6 @@ fn bidding_too_fast_is_told() {
     );
 }
 
-/// Java `loadAuction`: a configured instance's auction whose times are
-/// inverted or whose catalogue item is gone is dropped at boot; another
-/// instance's auctions are never looked at.
 #[test]
 fn a_broken_auction_is_dropped_at_boot() {
     let mut world = world_with_instance(31113);
@@ -593,7 +542,6 @@ fn a_broken_auction_is_dropped_at_boot() {
     assert!(world.item_auctions.auctions.contains_key(&9));
 }
 
-/// What was stored for `owner`, who is away, as (loc, item id, count, mana).
 fn stored_for(cmds: &[DbCommand], owner: i32) -> Vec<(&'static str, i32, i64, i32)> {
     cmds.iter()
         .filter_map(|c| match c {
@@ -612,8 +560,6 @@ fn stored_for(cmds: &[DbCommand], owner: i32) -> Vec<(&'static str, i32, i64, i3
         .collect()
 }
 
-/// Auction 7 with bids of 150,000 (100), 200,000 (200, the highest) and a
-/// canceled one (300), loaded at boot. What the boot then writes.
 fn boot_with_bids(state: AuctionState, item: i32, start: i64) -> Vec<DbCommand> {
     let (mut world, mut db_rx) = world_with_instance_db(31113);
     world.id_pool = 0x4000_0000..0x4000_1000;
@@ -633,8 +579,6 @@ fn boot_with_bids(state: AuctionState, item: i32, start: i64) -> Vec<DbCommand> 
     drain_db(&mut db_rx)
 }
 
-/// Java deletes the bids with the auction: a loser who had not come back to
-/// cancel lost the adena behind the bid. The winner's paid for the item.
 #[test]
 fn an_auction_dropped_at_boot_pays_its_losers_back() {
     let old = commons::util::now_millis() - 30 * DAY;
@@ -654,7 +598,6 @@ fn an_auction_dropped_at_boot_pays_its_losers_back() {
     );
 }
 
-/// An auction whose item is gone before it finished has no winner.
 #[test]
 fn a_broken_auction_pays_everybody_back() {
     let now = commons::util::now_millis();
@@ -664,8 +607,6 @@ fn a_broken_auction_pays_everybody_back() {
     commons::assert_empty!(stored_for(&cmds, 300));
 }
 
-/// The winner may be away, or on the way in: the prize is stored, with the mana
-/// of a shadow item, and handed to the character who is about to enter.
 #[test]
 fn an_absent_winner_gets_the_prize() {
     let (mut world, mut db_rx) = world_with_instance_db(31113);

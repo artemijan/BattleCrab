@@ -1,5 +1,3 @@
-//! Abnormal resistance, blocking and probabilistic dispel (G19).
-
 use super::*;
 use crate::game_loop::helpers::stat_mul;
 use crate::game_loop::skills::abnormal::has_buff;
@@ -10,8 +8,6 @@ use data::model::skill::effects::SkillEffect;
 use data::model::skill::target::{AffectObject, AffectScope, OperateType, TargetType};
 use data::model::stats::{Stat, StatModifierType};
 
-/// A stand-in attacker with no `AttackTraits` of its own — these tests are
-/// about the *defence* side, and Java's `getAttackTrait` identity is 1.0.
 const ATTACKER_NO_TRAITS: i32 = 2999;
 const CASTER: i32 = 2001;
 const VICTIM: i32 = 2002;
@@ -66,14 +62,9 @@ fn base_skill(id: i32, effects: Vec<SkillEffect>) -> Skill {
         ..Default::default()
     }
 }
-// ---------------------------------------------------------------------------
-// Debuff resistance
-// ---------------------------------------------------------------------------
 
-/// `ResistAbnormalByCategory` pumps a **multiplier** on incoming debuff chance:
-/// a negative amount makes you resistant, a positive one vulnerable. This is
-/// the parse-level guarantee that the PER mode is forced (a DIFF read would
-/// make Guts' `-50` mean "-50 percentage points" instead of "×0.5").
+/// `ResistAbnormalByCategory` multiplies the incoming debuff chance: -50 means
+/// x0.5 (resistant), not -50 percentage points; positive makes vulnerable.
 #[test]
 fn resist_buff_pumps_a_multiplier() {
     let (mut world, _db, _l) = cast_test_world();
@@ -93,15 +84,12 @@ fn resist_buff_pumps_a_multiplier() {
     assert!((mul - 0.5).abs() < 1e-9, "-50 PER → x0.5, got {mul}");
 }
 
-/// The multiplier reaches the landing formula: the same debuff is half as
-/// likely to land on a resistant target, and the clamp is applied *after* the
-/// multiply (Java's `constrain(baseMod * buffDebuffMod, min, max)`).
 #[test]
 fn resist_multiplier_lowers_the_landing_rate() {
     use data::model::formulas::land_rate::calc_effect_land_rate;
 
-    // magic_level 40 vs target level 40, activate_rate 50, lvl_bonus 0
-    // → base_mod = 3*0 + 50 + 30 = 80.
+    // magic_level 40 vs target level 40, activate_rate 50, lvl_bonus 0:
+    // base_mod = 3*0 + 50 + 30 = 80.
     for (resistance, expected, why) in [
         (1.0, 80.0, "unresisted"),
         (0.5, 40.0, "Guts: 80 * 0.5"),
@@ -113,8 +101,6 @@ fn resist_multiplier_lowers_the_landing_rate() {
         assert!((got - expected).abs() < 1e-9, "{why}: got {got}");
     }
 
-    // An always-lands debuff (`activate_rate == -1`) ignores resistance
-    // entirely, as in Java (the early return precedes the whole formula).
     assert_eq!(
         calc_effect_land_rate(
             40,
@@ -132,11 +118,6 @@ fn resist_multiplier_lowers_the_landing_rate() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// BlockAbnormalSlot
-// ---------------------------------------------------------------------------
-
-/// A buff of type `abnormal` that raises P. Atk. by `percent`.
 fn p_atk_buff(id: i32, abnormal: &str, percent: f64) -> Skill {
     let raise = stat_modifier(Stat::PhysicalAttack, StatModifierType::Per, percent);
     let mut buff = base_skill(id, vec![SkillEffect::StatModifier(raise)]);
@@ -144,9 +125,6 @@ fn p_atk_buff(id: i32, abnormal: &str, percent: f64) -> Skill {
     buff
 }
 
-/// A live `BlockAbnormalSlot` refuses any buff of a blocked abnormal type —
-/// the mechanic behind the Prophecies being mutually exclusive — while leaving
-/// everything else alone.
 #[test]
 fn blocked_abnormal_types_cannot_land() {
     let (mut world, _db, _l) = cast_test_world();
@@ -160,7 +138,6 @@ fn blocked_abnormal_types_cannot_land() {
     blocker.abnormal_type = "PROPHECY".into();
     world.data.skill_data.insert_for_test(blocker);
 
-    // A buff of the blocked type, and one of a different type.
     for (id, abnormal) in [(9411, "BUFF_SPECIAL_ATTACK"), (9412, "SOMETHING_ELSE")] {
         let buff = p_atk_buff(id, abnormal, 10.0);
         world.data.skill_data.insert_for_test(buff);
@@ -168,7 +145,6 @@ fn blocked_abnormal_types_cannot_land() {
 
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
 
-    // Baseline: with no blocker up, the buff lands.
     let lands = |world: &mut World, skill_id| {
         land_skill_on_target(world, skill_id, CASTER);
         has_buff(world, CASTER, skill_id)
@@ -179,7 +155,6 @@ fn blocked_abnormal_types_cannot_land() {
     );
     handle_buff_expire(&mut world, CASTER, 9411);
 
-    // With the blocker up it is refused, while the unrelated buff still lands.
     assert!(lands(&mut world, 9410), "the blocker itself lands");
     assert!(
         !lands(&mut world, 9411),
@@ -187,21 +162,14 @@ fn blocked_abnormal_types_cannot_land() {
     );
     assert!(lands(&mut world, 9412), "an unblocked type is unaffected");
 
-    // Once the blocker goes, the previously blocked buff lands again.
     handle_buff_expire(&mut world, CASTER, 9410);
     assert!(lands(&mut world, 9411), "blocking ends with the buff");
 }
 
-// ---------------------------------------------------------------------------
-// DispelBySlotProbability
-// ---------------------------------------------------------------------------
-
 fn seed_dispel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
-    // Two dispellable buffs plus one that is not on the list. The two must
-    // carry *distinct* abnormal types — same-type buffs replace each other via
-    // the abnormal stacking rules, which would mask what the dispel did.
-    // Both types below are on the real Warrior Bane list.
+    // The two buffs need distinct abnormal types: same-type buffs replace each
+    // other, which would mask the dispel.
     for (id, abnormal) in [
         (9421, "SPEED_UP"),
         (9422, "IMPROVE_SPEED_AVOID_UP"),
@@ -213,9 +181,6 @@ fn seed_dispel_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>
     (world, db, l)
 }
 
-/// At `rate = 100` the Bane strips every matching buff and nothing else. At 0
-/// it strips nothing — proving the roll is actually consulted rather than the
-/// dispel being unconditional.
 #[test]
 fn a_dispel_strips_the_listed_buffs_at_its_rate() {
     for (rate, stripped) in [(100, true), (0, false)] {
@@ -250,10 +215,8 @@ fn a_dispel_strips_the_listed_buffs_at_its_rate() {
     }
 }
 
-/// Java's predicate is `!irreplaceable && Rnd.get(100) < rate && listed`: the
-/// roll comes before the type test, so **every** replaceable effect spends one,
-/// listed or not. The port rolled only for listed types, which shifted every
-/// roll after the first unlisted buff.
+/// A dispel rolls for every replaceable effect before the type test, listed or
+/// not.
 #[test]
 fn a_probability_dispel_rolls_for_unlisted_buffs_too() {
     let (mut world, _db, _l) = seed_dispel_world();
@@ -269,37 +232,17 @@ fn a_probability_dispel_rolls_for_unlisted_buffs_too() {
     for id in [9421, 9422, 9423] {
         land_skill_on_target(&mut world, id, VICTIM);
     }
-    // Passives are not walked (Java keeps them out of `_actives`), so the
-    // roll count is these three buffs'.
     assert_eq!(live_buffs(&world, VICTIM).len(), 3);
 
-    // One losing roll per buff — 9423 (unlisted) included — and a sentinel
-    // that must be left over (a dispel rolls no magic crit).
     world.force_rolls([99, 99, 99, 0]);
     land_skill_on_target(&mut world, 9420, VICTIM);
     assert_eq!(world.forced_rolls_len(), 1, "three buffs, three rolls");
     assert_eq!(live_buffs(&world, VICTIM).len(), 3, "every roll lost");
 }
 
-// ---------------------------------------------------------------------------
-// Trait resistances (G16 sweep) — `DefenceTrait` vs a debuff's `<trait>`
-// ---------------------------------------------------------------------------
-
-/// **Stun Resistance actually resists stuns now.** The dist pairs a debuff's
-/// `<trait>` (304 skills declare `SHOCK`) with `DefenceTrait`'s per-trait
-/// percentages; before this the buff landed icon-only and changed nothing.
-///
-/// Levels 1..4 of Stun Resistance (1259) grant 15/20/30/40 %, and the bonus is
-/// Java's `max(1.0 - defence, 0.05)` multiplier on the landing chance.
-///
-/// Two resistance buffs **stack additively** (Java `mergeDefenceTrait` sums),
-/// and a value of 100+ in the XML is not "100 % resist" but outright
-/// invulnerability — which is a different code path, and returns 0.
-///
-/// `removeDefenceTrait` forgets a trait only when its sum is back to exactly
-/// 0: a vulnerability (the dist's negative `DefenceTrait` values) that
-/// outlasts a resistance stays negative. The port dropped any sum at or below
-/// zero, so the vulnerability vanished with the resistance.
+/// Defence traits add up, and 100 or more is outright invulnerability. A trait
+/// is forgotten only when its sum is back to exactly 0, so a vulnerability
+/// (negative) that outlasts a resistance stays.
 #[test]
 fn defence_traits_add_up_and_leave_one_by_one() {
     use crate::game_loop::skills::effects::{
@@ -320,7 +263,6 @@ fn defence_traits_add_up_and_leave_one_by_one() {
         "an unprotected target resists nothing"
     );
 
-    // Stun Resistance level 3 = 30 %.
     let level_3 = [(TraitType::Shock, 0.30)];
     merge_defence_traits(&mut world, 3001, &level_3);
     assert!(
@@ -352,7 +294,6 @@ fn defence_traits_add_up_and_leave_one_by_one() {
         "removing one leaves the other"
     );
 
-    // Invulnerability is its own branch (`>= 1.0` → `mergeInvulnerableTrait`).
     merge_defence_traits(&mut world, 3001, &[(TraitType::Hold, 1.0)]);
     assert_eq!(
         chance(&world, TraitType::Hold),
@@ -375,12 +316,8 @@ fn defence_traits_add_up_and_leave_one_by_one() {
     );
 }
 
-/// Only Java's **group 3** traits are resisted *through the landing roll*. A
-/// weapon-type trait (group 1) passes through at 1.0 here, and so does the
-/// `*_WEAKNESS` family (group 2) unless the attacker carries the matching
-/// `AttackTrait`. Both groups do bite elsewhere — the damage formulas read them
-/// through `calcWeaponTraitBonus`/`calcWeaknessBonus` — this is only about the
-/// landing roll.
+/// Only group 3 traits are resisted through the landing roll; weapon-type and
+/// `*_WEAKNESS` traits act in the damage formulas instead.
 #[test]
 fn only_the_resistable_trait_group_is_scaled() {
     use crate::game_loop::skills::effects::{calc_general_trait_bonus, merge_defence_traits};
@@ -417,8 +354,8 @@ fn only_the_resistable_trait_group_is_scaled() {
         1.0
     );
 
-    // …but **invulnerability** is tested before the group switch, so it does
-    // reach a group-2 trait. Java's clause order, not an accident.
+    // Invulnerability is tested before the group switch, so it does reach a
+    // group 2 trait.
     merge_defence_traits(
         &mut world,
         3001,
@@ -437,11 +374,6 @@ fn only_the_resistable_trait_group_is_scaled() {
     );
 }
 
-/// End to end: casting a `DefenceTrait` buff **installs** the resistance and
-/// letting it expire **takes it back**. Java does this in
-/// `DefenceTrait.onStart`/`onExit` (`mergeDefenceTrait` / `removeDefenceTrait`),
-/// and the buff carries no stat modifier of its own — so it also has to survive
-/// the empty-effects guard that drops icon-only buffs.
 #[test]
 fn a_defence_trait_buff_installs_and_removes_its_resistance() {
     use crate::game_loop::skills::effects::calc_general_trait_bonus;

@@ -1,14 +1,9 @@
-//! The drop, raid-point, fishing, rear-damage, reflect-resist and
-//! enchant-rate stat effects, from the Essence branch, with Salvation's
-//! consumers.
-
 use super::*;
 use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-/// `RearDamage` multiplies a hit from behind only, and never a `DoT` tick.
 #[test]
 fn rear_damage_counts_from_behind() {
     use crate::game_loop::combat::do_attack_multipliers;
@@ -20,7 +15,6 @@ fn rear_damage_counts_from_behind() {
     let face = |world: &mut World, heading| {
         world.position_mut(OTHER).heading = heading;
     };
-    // Facing away from the attacker (+x): the attacker is behind.
     face(&mut world, 0);
     assert_eq!(
         do_attack_multipliers(&world, PLAYER, OTHER, 100.0, false),
@@ -30,7 +24,6 @@ fn rear_damage_counts_from_behind() {
         do_attack_multipliers(&world, PLAYER, OTHER, 100.0, true),
         100.0
     );
-    // Facing the attacker: no bonus.
     face(&mut world, 0x8000);
     assert_eq!(
         do_attack_multipliers(&world, PLAYER, OTHER, 100.0, false),
@@ -38,8 +31,6 @@ fn rear_damage_counts_from_behind() {
     );
 }
 
-/// The drop views fold in the viewer's bonuses: chance and amount on a
-/// death drop, the adena one on adena only, the spoil one on spoil.
 #[test]
 fn the_drop_views_show_the_players_bonuses() {
     use crate::game_loop::npc::view::drop_view_rates;

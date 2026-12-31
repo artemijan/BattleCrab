@@ -1,7 +1,5 @@
-//! Raw ("RSA/ECB/nopadding") RSA keypair for the GS↔LS link
-//! (`GameServerTable.initRSAKeys`: 512-bit, F4). The modulus travels to the
-//! game server as `BigInteger.toByteArray()` — big-endian two's complement,
-//! so a leading 0x00 appears when the top bit is set.
+//! The modulus travels as signed big-endian bytes, so a leading 0x00 appears
+//! when the top bit is set.
 
 use num_bigint_dig::BigUint;
 use rsa::RsaPrivateKey;
@@ -16,8 +14,6 @@ pub struct RawRsaKeyPair {
 use crate::util::rnd;
 
 impl RawRsaKeyPair {
-    /// A new key pair.
-    ///
     /// # Panics
     ///
     /// When no key of `bits` bits can be made.
@@ -44,7 +40,6 @@ impl RawRsaKeyPair {
         &self.n
     }
 
-    /// `BigInteger.toByteArray()` of the modulus.
     #[must_use]
     pub fn modulus_java_bytes(&self) -> Vec<u8> {
         let mut bytes = self.n.to_bytes_be();
@@ -54,15 +49,12 @@ impl RawRsaKeyPair {
         bytes
     }
 
-    /// Raw block decrypt: `block^d mod n`, output zero-padded to block size.
     #[must_use]
     pub fn decrypt_raw(&self, block: &[u8]) -> Vec<u8> {
         modpow_padded(block, &self.d, &self.n, self.block_size)
     }
 }
 
-/// `block^exponent mod modulus`, big-endian, left-padded with zeros to
-/// `size` bytes: `RSA/ECB/nopadding` in either direction.
 pub(super) fn modpow_padded(
     block: &[u8],
     exponent: &BigUint,
@@ -84,10 +76,8 @@ mod tests {
     #[test]
     fn rsa512_roundtrip_with_zero_stripping() {
         let pair = RawRsaKeyPair::generate(512);
-        // Simulate the GS side: RSA-encrypt a 16-byte blowfish key in a
-        // 64-byte block, then the LS decrypts and strips leading zeros.
         let mut key = [0u8; 16];
-        key[0] = 0x5a; // ensure no accidental leading zero in the key itself
+        key[0] = 0x5a;
         commons_fill(&mut key[1..]);
         let mut plain = vec![0u8; 64];
         plain[48..].copy_from_slice(&key);

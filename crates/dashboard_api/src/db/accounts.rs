@@ -1,22 +1,8 @@
-//! Player-facing writes. Confined to `accounts.login`, `accounts.password`,
-//! `accounts.email` and `accounts.is_verified` (DASHBOARD.md §5.5).
-//!
-//! Never touch `accessLevel` from a player-facing path (privilege escalation) —
-//! the single, ban-only exception is `admin::set_access_level`, which refuses
-//! any value above 0. `lastIP`/`pcIp`/`hop*` and `lastServer` stay the login
-//! server's alone.
-//!
-//! # Master accounts vs game accounts
-//!
-//! One table serves two kinds of row, told apart by `login`:
-//!
-//! * **master account** — `login IS NULL`. This is the dashboard identity: it
-//!   is keyed by `email`, carries `is_verified` 0 or 1, and can never log into
-//!   the game, because every login-server query is `WHERE login = ?` and no
-//!   NULL row matches that.
-//! * **game account** — `login` is the name typed into the game client. Its
-//!   `email` is a copy of its master's, which is what links the two, and its
-//!   `is_verified` is NULL.
+//! Player-facing writes only `login`, `password`, `email` and `is_verified`,
+//! never `accessLevel` (the one exception, `admin::set_access_level`, only
+//! bans). A master account has `login IS NULL`, is keyed by `email` and can
+//! never log into the game; a game account copies its master's `email` and has
+//! NULL `is_verified`.
 
 use commons::number::ToNumber;
 use entities::entity::accounts::{ActiveModel, Column, Entity, Model};
@@ -31,7 +17,6 @@ use crate::error::{ApiError, ApiResult};
 
 #[derive(Debug, Clone)]
 pub struct Account {
-    /// `None` for a master account — see the module docs.
     pub login: Option<String>,
     pub password: String,
     pub email: Option<String>,
@@ -40,8 +25,6 @@ pub struct Account {
 }
 
 impl Account {
-    /// The subject a session cookie or one-time token is issued for. A master
-    /// account has no login, so its address is the only stable handle it has.
     #[must_use]
     pub fn subject(&self) -> &str {
         self.email.as_deref().unwrap_or_default()
@@ -68,35 +51,22 @@ fn to_account(model: Model) -> Account {
     }
 }
 
-/// `lower(email) = lower(?)` — the address, case-insensitively.
-///
-/// Addresses are normalised to lowercase on the way in, but rows written before
-/// that rule existed — and rows the game server wrote — are not, so the match
-/// ignores case. Spelled with `lower()` rather than SQLite's `COLLATE NOCASE`,
-/// which PostgreSQL does not have; for ASCII the two agree.
+/// Matched case-insensitively with `lower()`: some rows are not stored
+/// lowercase, and PostgreSQL has no `COLLATE NOCASE`.
 pub(crate) fn email_eq(email: &str) -> Expr {
     Expr::expr(Func::lower(Expr::col(Column::Email))).eq(email.to_lowercase())
 }
 
-/// Logins are matched case-insensitively and stored lowercase, matching
-/// `loginserver::dao` (`AccountInfo` lowercases, and the game keys its authed
-/// clients on the lowercase form).
 #[must_use]
 pub fn normalize_login(login: &str) -> String {
     commons::crypt::trim_credential(login).to_lowercase()
 }
 
-/// Addresses are stored lowercased and compared case-insensitively. The local
-/// part is technically case-sensitive per RFC 5321, but no mail provider in
-/// practice treats it that way, and users do not recall how they capitalised it.
 #[must_use]
 pub fn normalize_email(email: &str) -> String {
     commons::crypt::trim_credential(email).to_lowercase()
 }
 
-/// Looks up a game account by login name. Cannot return a master account:
-/// `login = ?` never matches a NULL login.
-///
 /// # Errors
 ///
 /// When the database query fails.
@@ -108,11 +78,8 @@ pub async fn find_by_login(db: &DatabaseConnection, login: &str) -> ApiResult<Op
         .map(to_account))
 }
 
-/// Looks up the master account for an address — the dashboard's login path.
-///
-/// The `login IS NULL` predicate is what makes this the *master* lookup. Game
-/// accounts carry their master's address, so without it a sub-account row could
-/// be returned here and authenticated against.
+/// `login IS NULL` matters: game accounts carry their master's address and must
+/// not be authenticated against.
 ///
 /// # Errors
 ///
@@ -129,12 +96,8 @@ pub async fn find_master_by_email(
         .map(to_account))
 }
 
-/// Creates a master account: NULL login, address as identity, unverified.
-///
-/// Leans on the `accounts_master_email` partial unique index rather than a
-/// check-then-insert, so two concurrent registrations for one address cannot
-/// both succeed. (MariaDB cannot express that index — see the note in its
-/// `accounts.sql`; the dashboard only runs on SQLite today.)
+/// Relies on the `accounts_master_email` unique index, so concurrent
+/// registrations cannot both succeed.
 ///
 /// # Errors
 ///
@@ -173,16 +136,9 @@ pub async fn create_master(
     }
 }
 
-/// Creates a game account under a master's address. `is_verified` stays NULL,
-/// which is what marks the row as a sub-account rather than an identity.
-///
-/// The column set matches `loginserver::dao`'s auto-create so a
-/// dashboard-created row is indistinguishable from one the game made.
-///
-/// `max_per_master` caps how many a single master may own. The count and the
-/// insert share one transaction that no other create for the same master can
-/// interleave with — otherwise two concurrent requests could both read
-/// `max - 1` and both insert.
+/// The count and the insert share one transaction that no other create for the
+/// same master can interleave with, or two requests could both pass
+/// `max_per_master`.
 ///
 /// # Errors
 ///
@@ -217,8 +173,6 @@ pub async fn create_game_account(
     }
 }
 
-/// PostgreSQL: a transaction-scoped advisory lock on the address serialises
-/// creates for one master, without blocking anyone else's.
 async fn create_game_account_postgres(
     db: &DatabaseConnection,
     login: String,
@@ -256,8 +210,6 @@ async fn create_game_account_postgres(
     };
     match Entity::insert(row).exec_without_returning(&txn).await {
         Ok(_) => {}
-        // A login taken by *anyone*, including another master's game account
-        // — the column is globally unique, as the login server needs.
         Err(e) if is_unique_violation(&e) => return Err(ApiError::LoginTaken),
         Err(e) => return Err(e.into()),
     }
@@ -265,7 +217,6 @@ async fn create_game_account_postgres(
     Ok(())
 }
 
-/// SQLite: `BEGIN IMMEDIATE` takes the write lock up front.
 async fn create_game_account_sqlite(
     db: &DatabaseConnection,
     login: String,
@@ -274,11 +225,8 @@ async fn create_game_account_sqlite(
     now_millis: i64,
     max_per_master: usize,
 ) -> ApiResult<()> {
-    // `BEGIN IMMEDIATE` takes the write lock up front, so the count cannot be
-    // read against a snapshot another writer is already invalidating. SeaORM's
-    // `begin()` is always DEFERRED — under which the losing request fails with
-    // a busy error instead of a clean "too many game accounts" — so this one
-    // transaction is driven through the pool underneath the connection.
+    // `BEGIN IMMEDIATE` takes the write lock before the count; SeaORM's
+    // `begin()` is deferred and would fail the loser with a busy error.
     let pool = db.get_sqlite_connection_pool();
     let mut tx = pool.begin_with("BEGIN IMMEDIATE").await?;
 
@@ -306,8 +254,6 @@ async fn create_game_account_sqlite(
 
     match result {
         Ok(_) => {}
-        // Covers a login taken by *anyone*, including another master's game
-        // account — the column is globally unique, as the login server needs.
         Err(sqlx::Error::Database(e)) if e.is_unique_violation() => {
             return Err(ApiError::LoginTaken);
         }
@@ -318,8 +264,6 @@ async fn create_game_account_sqlite(
     Ok(())
 }
 
-/// Every game account belonging to a master address.
-///
 /// # Errors
 ///
 /// When the database query fails.
@@ -338,9 +282,8 @@ pub async fn game_accounts_for_master(
         .collect())
 }
 
-/// Stores a master's new password in place of `old_hash`, the one the caller
-/// checked the password or the reset link against. Returns whether it did:
-/// hashing takes a while, and a password set in the meantime must not be undone.
+/// Writes only if the hash is still `old_hash`: hashing takes a while, and a
+/// password set meanwhile must not be undone.
 ///
 /// # Errors
 ///
@@ -361,8 +304,8 @@ pub async fn replace_master_password(
     Ok(updated.rows_affected > 0)
 }
 
-/// Changes a game account's password. Callers must first confirm the account
-/// belongs to the authenticated master — this helper does not check.
+/// Does not check ownership: callers must first confirm the account belongs to
+/// the signed-in master.
 ///
 /// # Errors
 ///
@@ -380,15 +323,10 @@ pub async fn set_game_account_password(
     Ok(())
 }
 
-// There is deliberately no `change_master_email`. A master's address is the
-// only record of which game accounts belong to it, so moving one would have to
-// rewrite every game account row in the same transaction — and the address is
-// simultaneously the account's login. That makes it an account migration
-// rather than a settable field, and the dashboard does not offer it.
+// There is deliberately no way to change a master's email: it alone records
+// which game accounts belong to it.
 
-/// Written *only* by the verification-link handler. Registration now stores the
-/// address up front, so `is_verified` — not the mere presence of `email` — is
-/// what records that the address was proven (superseding DASHBOARD.md §5.4).
+/// Written only by the verification-link handler.
 ///
 /// # Errors
 ///
@@ -403,8 +341,6 @@ pub async fn mark_verified(db: &DatabaseConnection, email: &str) -> ApiResult<()
     Ok(())
 }
 
-/// Whether a failed write was a unique-index collision — the signal that an
-/// address or login is already taken, as opposed to a real database fault.
 fn is_unique_violation(e: &DbErr) -> bool {
     matches!(e.sql_err(), Some(SqlErr::UniqueConstraintViolation(_)))
 }

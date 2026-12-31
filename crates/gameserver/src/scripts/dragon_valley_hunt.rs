@@ -1,9 +1,3 @@
-//! The logic of Namo's two Dragon Valley hunts, Odd Happenings at Dragon
-//! Valley (10531) and Uncovering the Conspiracy (10532): 200 kills in one
-//! half of the valley, from players of 81–84, for experience and SP.
-//!
-//! Each quest is a `const` of [`DragonValleyHunt`] in its own file.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
 
@@ -13,16 +7,14 @@ const MAX_LEVEL: i32 = 84;
 const KILLS: i32 = 200;
 const COUNT: &str = "KILLED_COUNT";
 
-/// What differs between the northern hunt and the southern one.
 pub(super) struct DragonValleyHunt {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The monsters of this half of the valley.
     pub monsters: &'static [i32],
-    /// The `NpcString` of the kill counter in the quest log.
+    /// `NpcString` id of the kill counter in the quest log.
     pub subjugation: i32,
-    /// The SP of the reward; the experience is the same.
+    /// The SP of the reward; the experience is the same number.
     pub sp: i64,
 }
 

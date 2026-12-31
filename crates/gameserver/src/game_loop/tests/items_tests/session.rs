@@ -1,11 +1,5 @@
-//! What leaving the world stores: restart, logout and disconnect, and the
-//! saved key mapping.
-
 use super::*;
 
-/// `RequestRestart`: the player is stored + removed, the client gets
-/// `RestartResponse(true)`, drops back to `Authenticated`, and the reloaded
-/// character list flows through the normal lobby path.
 #[test]
 fn restart_stores_player_and_returns_to_lobby() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
@@ -18,8 +12,8 @@ fn restart_stores_player_and_returns_to_lobby() {
 
     handle_request_restart(&mut world, 1);
 
-    // storeMe: the snapshot carries the live (not the loaded) state, and
-    // is queued before the character-list reload.
+    // The save must carry the live state and be queued before the
+    // character-list reload.
     let save = expect_store_player(&mut db_rx);
     assert_eq!(
         (save.base.object_id, save.base.exp, save.base.x),
@@ -32,7 +26,6 @@ fn restart_stores_player_and_returns_to_lobby() {
         _ => panic!("expected a LoadCharacters DB command after the store"),
     }
 
-    // deleteMe + setConnectionState(AUTHENTICATED) + RestartResponse.TRUE.
     assert_eq!(world.objects.count::<Player>(), 0);
     assert!(matches!(
         world.clients.get(&1),
@@ -42,15 +35,9 @@ fn restart_stores_player_and_returns_to_lobby() {
     assert_eq!(pkt[0], server_packets::opcodes::RESTART_RESPONSE);
     assert_eq!(pkt[1], 1, "RestartResponse.TRUE");
 
-    // The reload result lands like any character-list load: InLobby +
-    // CharSelectionInfo.
     assert_list_opens_lobby(&mut world, &mut out_rx, dummy_char(5001, "P5001"));
 }
 
-/// Either way out stores the player, removes it and drops the session. Logout
-/// answers with `LeaveWorld`; dropping the session is what closes the socket.
-/// An unexpected disconnect is Java's `GameClient.onDisconnection` →
-/// `Disconnection.storeMe().deleteMe()`.
 #[test]
 fn logout_and_disconnect_store_and_remove_the_player() {
     for logout in [true, false] {
@@ -76,9 +63,6 @@ fn logout_and_disconnect_store_and_remove_the_player() {
     }
 }
 
-/// `Disconnection.onDisconnection`: a client that drops while its player may
-/// not log out (fighting) leaves the player in the world for `COMBAT_TIME`;
-/// only then is it stored and removed.
 #[test]
 fn disconnect_in_combat_lingers_for_the_combat_time() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
@@ -110,8 +94,6 @@ fn disconnect_in_combat_lingers_for_the_combat_time() {
     );
 }
 
-/// `Player.canLogout`'s `isRegisteredOnEvent()`: signed up for an event, the
-/// player may not log out.
 #[test]
 fn logout_refused_while_registered_on_an_event() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
@@ -123,27 +105,21 @@ fn logout_refused_while_registered_on_an_event() {
     assert_still_playing(&world, 5005);
 }
 
-/// Client 1 asks for its key layout; the `ExUISetting` it is sent.
 #[track_caller]
 fn requested_key_mapping(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<u8> {
     send_ex(world, 1, cp::ex_opcodes::REQUEST_KEY_MAPPING, &[]);
     find_ex_opcode(rx, server_packets::opcodes::EX_UI_SETTING).expect("the UI setting packet")
 }
 
-/// **The client's key layout survives a relogin.** `RequestSaveKeyMapping`
-/// stores the blob in a player variable (Java's `UI_KEY_MAPPING`), and
-/// `RequestKeyMapping` replays it verbatim.
 #[test]
 fn the_saved_key_mapping_round_trips() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
 
-    // Nothing saved yet: Java's empty payload.
     let empty = requested_key_mapping(&mut world, &mut rx);
     assert_eq!(i32_at(&empty, 3), 0, "no stored layout");
 
-    // Save three bytes, then ask for them back.
     let mut w = PacketWriter::new();
     w.write_i32(3);
     for b in [7u8, 0, 200] {

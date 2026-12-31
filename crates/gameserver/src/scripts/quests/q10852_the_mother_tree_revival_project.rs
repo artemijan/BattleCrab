@@ -1,9 +1,3 @@
-//! The Mother Tree Revival Project (10852) — port of
-//! `dist/game/data/scripts/quests/Q10852_TheMotherTreeRevivalProject/`: three
-//! hundred of each flower nymph and a hundred sentinels, for Irene's
-//! spellbook, once, from 102 for those the Mother Tree Guardians trust. F176
-//! on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, MinLevel},
@@ -27,7 +21,6 @@ const RUNE_STONE: i32 = 39738;
 const SPELLBOOK_PEGASUS: i32 = 47150;
 const MIN_LEVEL: i32 = 102;
 
-/// The kind, what counts for it, and how many.
 const HUNT: [(i32, &[i32], i32); 5] = [
     (TULIP[0], &TULIP, 300),
     (COSMOS[0], &COSMOS, 300),
@@ -39,7 +32,6 @@ fn killed(ctx: &QuestCtx, kind: i32) -> i32 {
     ctx.get_int(&format!("killed_{kind}"))
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34233-00.htm"),
     (
@@ -48,7 +40,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34233-02.htm", Show),
     ("34233-03.htm", Show),
@@ -69,7 +60,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34233-01.htm"),
     (ANY, At(1), "34233-06.html"),

@@ -1,22 +1,13 @@
-//! Embryo's avengers: every monster a player on the quest kills calls up one
-//! of Embryo's creatures to avenge it, and the quest counts those.
-
 use super::kills;
 use super::kills::count_kill;
 use crate::game_loop::quests::QuestCtx;
 use network::server_packets::quest_sounds;
 
-/// "You dare interfere with Embryo? Surely you wish for death!"
 const YOU_DARE_INTERFERE_WITH_EMBRYO: i32 = 1_802_372;
 
-/// The kill count of [`EmbryoHunt`].
 const KILL_COUNT: &str = "KillCount";
-/// How many embryos [`EmbryoHunt`] wants.
 const EMBRYOS_NEEDED: i32 = 300;
 
-/// Embryo in the Swamp of Screams (10410) and Embryo in the Forest of the
-/// Dead (10413): three hundred of one embryo, which every other monster on
-/// the kill list calls up.
 pub(in crate::scripts) struct EmbryoHunt {
     pub embryo: i32,
 }
@@ -45,8 +36,7 @@ impl EmbryoHunt {
     }
 }
 
-/// The kill list of an [`EmbryoHunt`]: the zone's `monsters`, then the embryo.
-/// `M` is one more than `N`.
+/// The zone's `monsters`, then the embryo: `M` is `N + 1`.
 pub(in crate::scripts) const fn kill_list<const N: usize, const M: usize>(
     monsters: &[i32; N],
     embryo: i32,
@@ -60,13 +50,9 @@ pub(in crate::scripts) const fn kill_list<const N: usize, const M: usize>(
     ids
 }
 
-/// How many of each backup [`DarkSecret`] wants.
 const BACKUPS_NEEDED: i32 = 100;
 
-/// The Dark Secret of Varka Silenos (10522) and The Dark Secret of the Ketra
-/// Orcs (10526): a hundred each of Embryo's backup shooters and wizards; a
-/// caster killed calls up a wizard, a soldier a shooter, and they keep coming
-/// after the count is full.
+/// The backups keep coming after the count is full.
 pub(in crate::scripts) struct DarkSecret {
     pub backup_shooter: i32,
     pub backup_wizard: i32,
@@ -74,7 +60,6 @@ pub(in crate::scripts) struct DarkSecret {
     pub casters: &'static [i32],
 }
 
-/// The kill count of one backup.
 fn killed(embryo: i32) -> String {
     format!("killed_{embryo}")
 }

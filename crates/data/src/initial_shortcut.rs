@@ -1,9 +1,3 @@
-//! Port of `data/xml/InitialShortcutData` — the shortcut panel a freshly
-//! created character starts with (`data/stats/players/initialShortcuts.xml`): global
-//! pages, per-classId pages, and the macro presets MACRO slots reference.
-//! Applied at character creation (`game_loop/client/lobby.rs`); persistence only —
-//! there's no in-world session to echo packets to at that point.
-
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
@@ -16,9 +10,6 @@ use crate::xml::{attr_i32, attr_parse, attr_str};
 
 pub const INITIAL_SHORTCUTS_FILE: &str = "data/stats/players/initialShortcuts.xml";
 
-/// One `<slot>` line — like Java's reuse of the `Shortcut` DTO but keeping
-/// the item *id* semantics explicit (ITEM entries hold an item id until
-/// creation resolves the created item's object id).
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct InitialShortcut {
     pub slot: i32,
@@ -59,19 +50,16 @@ impl InitialShortcutData {
 
     fn parse(&mut self, content: &str) {
         let mut reader = Reader::from_str(content);
-        // <shortcuts> scope: Some(None) = global, Some(Some(id)) = class list.
         let mut cur_class: Option<Option<i32>> = None;
         let mut cur_page = 0;
-        // In-flight <macro>: (macro, enabled).
         let mut cur_macro: Option<(Macro, bool)> = None;
-        // In-flight <command …> waiting for its text content.
         let mut cur_cmd: Option<MacroCmd> = None;
         loop {
             let event = reader.read_event();
             match event {
                 Ok(Event::Start(ref e) | Event::Empty(ref e)) => {
-                    // A self-closing element gets no End event — flush the
-                    // in-flight command at the bottom of this arm.
+                    // A self-closing element gets no End event, so flush the
+                    // in-flight command here.
                     let self_closing = matches!(event, Ok(Event::Empty(_)));
                     match e.name().as_ref() {
                         "shortcuts" => cur_class = Some(attr_i32(e, "classId")),
@@ -115,7 +103,6 @@ impl InitialShortcutData {
                                 continue;
                             };
                             let kind = attr_parse(e, "type").unwrap_or(MacroType::None);
-                            // The Java `parseMacros` d1/d2 switch.
                             let (d1, d2) = match kind {
                                 MacroType::Skill => (
                                     attr_i32(e, "skillId").unwrap_or(0),
@@ -240,8 +227,6 @@ mod tests {
         assert!(data.for_class(11).is_empty());
     }
 
-    /// `parseMacros` skips a preset with `enabled="false"`, so the slot that
-    /// names it resolves to nothing. Each command type reads its own numbers.
     #[test]
     fn disabled_macro_preset_is_skipped() {
         let data = parse(

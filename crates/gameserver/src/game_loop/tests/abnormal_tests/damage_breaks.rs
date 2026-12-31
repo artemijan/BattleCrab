@@ -1,7 +1,3 @@
-//! What a hit shakes off in `CreatureStatus.reduceHp` / `PlayerStatus.reduceHp`:
-//! a stun (`calcStunBreak`) and a Real Target mark (`calcRealTargetBreak`), on
-//! a monster as on a player.
-
 use super::*;
 
 const REAL_TARGET_ID: i32 = 9320;
@@ -25,8 +21,6 @@ fn caster_strikes(world: &mut World, target: i32) {
     combat::apply_physical_damage(world, CASTER, target, 1.0, combat::DamageHit::default());
 }
 
-/// `CreatureStatus.reduceHp` breaks a stun on any creature: a monster rolling
-/// `Rnd.get(14) == 0` is freed, as a player is.
 #[test]
 fn a_hit_can_break_a_monsters_stun() {
     let (mut world, _db, _l) = breaks_world();
@@ -35,7 +29,6 @@ fn a_hit_can_break_a_monsters_stun() {
     land(&mut world, CASTER, NPC_OID, STUN_ID);
     assert!(abnormal::is_blocked_from_actions(&world, NPC_OID));
 
-    // The stun roll misses (1), then the Real Target roll (50).
     world.force_rolls([1, 50]);
     caster_strikes(&mut world, NPC_OID);
     assert!(has_buff(&world, NPC_OID, STUN_ID), "13 in 14 hits leave it");
@@ -49,15 +42,11 @@ fn a_hit_can_break_a_monsters_stun() {
     assert!(!abnormal::is_blocked_from_actions(&world, NPC_OID));
 }
 
-/// `calcStunBreak`'s `info.getTime() <= info.getSkill().getAbnormalTime()`: a
-/// stun a Skill Mastery proc doubled survives the winning roll until it has
-/// burned back down to its normal length.
 #[test]
 fn a_mastery_doubled_stun_holds_until_it_is_back_to_normal_length() {
     let (mut world, _db, _l) = breaks_world();
     let _rx = caster_and_victim(&mut world);
     land(&mut world, CASTER, VICTIM, STUN_ID);
-    // 18 s left on a 9 s stun: the doubled duration.
     let now = world.tick;
     for b in &mut world.comp_mut::<Buffs>(VICTIM).0 {
         if b.skill_id == STUN_ID {
@@ -71,15 +60,12 @@ fn a_mastery_doubled_stun_holds_until_it_is_back_to_normal_length() {
         "18 s left > the stun's 9 s"
     );
 
-    // Ten seconds on, 8 s remain — within the normal length.
     world.tick += 100;
     world.force_rolls([0, 50]);
     caster_strikes(&mut world, VICTIM);
     assert!(!has_buff(&world, VICTIM, STUN_ID));
 }
 
-/// `calcRealTargetBreak`: `Rnd.get(100) <= 3` strips the mark, on a player and
-/// on a monster; a `DoT` tick never rolls.
 #[test]
 fn a_hit_can_strip_a_real_target_mark() {
     let (mut world, _db, _l) = breaks_world();
@@ -110,17 +96,14 @@ fn a_hit_can_strip_a_real_target_mark() {
         has_buff(&world, NPC_OID, REAL_TARGET_ID),
         "a DoT tick does not roll"
     );
-    // The tick woke the monster, whose think in the blow may have drawn the
-    // pinned roll; pin it again for the hit.
+    // The tick woke the monster, whose think may have used up the pinned roll;
+    // pin it again.
     world.clear_forced_rolls();
     world.force_rolls([0]);
     caster_strikes(&mut world, NPC_OID);
     assert!(!has_buff(&world, NPC_OID, REAL_TARGET_ID));
 }
 
-/// `PlayerStatus.reduceHp` returns on `DUELIST_FURY` without `FACEOFF` before
-/// it reaches `calcStunBreak` / `calcRealTargetBreak`: a hit the Fury soaks
-/// rolls nothing and strips nothing.
 #[test]
 fn an_unfaced_duelist_fury_keeps_its_real_target_mark() {
     let (mut world, _db, _l) = breaks_world();
@@ -132,7 +115,6 @@ fn an_unfaced_duelist_fury_keeps_its_real_target_mark() {
         10319,
         data::model::skill::effect_flag::DUELIST_FURY,
     );
-    // 0 would strip the mark, were it rolled.
     world.force_rolls([0]);
     caster_strikes(&mut world, VICTIM);
     assert!(

@@ -1,14 +1,3 @@
-//! Everything that reads or changes a player's bag, in one place: the
-//! inventory reads, the `InventoryUpdate` change builders that turn a delta
-//! into a packet, the `Player.addItem` stack-or-create mutation core, the item
-//! audit trail, and the quest-style give/take with its "You have earned"
-//! messages.
-//!
-//! The container itself is [`data::model::inventory`]; what lives here is the
-//! `World`-aware layer over it. Gear equip/unequip and the `EtcItem` "use"
-//! dispatch stay in [`crate::game_loop::items`], which is about what an item
-//! *does* rather than about the bag holding it.
-
 use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::send_to_player;
@@ -23,14 +12,6 @@ use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
 use tracing::warn;
 
-// ---------------------------------------------------------------------------
-// Reads and the `InventoryUpdate` change builders.
-// ---------------------------------------------------------------------------
-
-/// Java `Player.sendItemList`: `ItemList` 1 and 2, `ExQuestItemList` 1 and 2,
-/// then `updateAdenaAndWeight` (the adena counter and the weight bar). Java
-/// debounces both steps (250 ms and 800 ms, the last call winning); here they
-/// go out at once.
 pub(crate) fn send_inventory_item_list(world: &World, player: i32) {
     let max_load = crate::game_loop::stats::weight::max_load(world, player);
     if let Some(inv) = world.objects.get_component::<Inventory>(&player) {
@@ -51,7 +32,6 @@ pub(crate) fn send_inventory_item_list(world: &World, player: i32) {
     }
 }
 
-/// Runs `apply(world, player, item)` for each worn item.
 pub(crate) fn for_each_equipped(
     world: &mut World,
     player_oid: i32,
@@ -72,7 +52,6 @@ pub(crate) fn get_inventory_items_oids(world: &World, player_oid: i32) -> Vec<i3
 pub(crate) fn count_of(world: &World, player_oid: i32, item_id: i32) -> i64 {
     world.comp_or(player_oid, 0, |inv: &Inventory| inv.count_of(item_id))
 }
-/// A copy of the `player`'s item `object_id`, when they hold it.
 pub(crate) fn item_copy(
     world: &World,
     player: i32,
@@ -84,7 +63,6 @@ pub(crate) fn item_copy(
         .copied()
 }
 
-/// The item and what the datapack says of its kind; `None` without either.
 pub(crate) fn item_and_template(
     world: &World,
     player: i32,
@@ -98,7 +76,6 @@ pub(crate) fn item_and_template(
     Some((item, template))
 }
 
-/// The `player`'s item `object_id`, when they wear it.
 pub(crate) fn worn_item(
     world: &World,
     player: i32,
@@ -109,8 +86,6 @@ pub(crate) fn worn_item(
     inv.by_object_id(object_id)
 }
 
-/// How much adena `object_id` is carrying — Java `Inventory.getAdena`. Zero for
-/// anything with no [`Inventory`] at all, which is what every caller wants.
 pub(crate) fn adena(world: &World, object_id: i32) -> i64 {
     world
         .objects
@@ -118,12 +93,8 @@ pub(crate) fn adena(world: &World, object_id: i32) -> i64 {
         .map_or(0, data::model::inventory::Inventory::adena)
 }
 
-/// The object id of a **usable** instance of `item_id` the player is carrying,
-/// or `None` when they have none.
-///
-/// "Usable" is the `count > 0` filter: a stack that has been spent down to
-/// zero is still in the bag until the next inventory flush, and the auto-use
-/// scans must not keep firing at it.
+/// A stack spent down to zero stays in the bag until the next flush and does
+/// not count.
 pub(crate) fn carried_item(world: &World, player_oid: i32, item_id: i32) -> Option<i32> {
     world
         .objects
@@ -136,20 +107,14 @@ pub(crate) fn carried_item(world: &World, player_oid: i32, item_id: i32) -> Opti
         })
 }
 
-/// The item id of one inventory instance, found by its object id. `None` if the
-/// owner has no [`Inventory`] or is not holding that instance — the two cases
-/// callers treat alike, since both mean "not theirs to act on".
 pub(crate) fn item_id_of(world: &World, owner_object_id: i32, item_object_id: i32) -> Option<i32> {
     world
         .comp_opt::<Inventory>(owner_object_id)
         .and_then(|inv| inv.by_object_id(item_object_id).map(|it| it.item_id))
 }
 
-/// Java `Player.sendInventoryUpdate`: an `InventoryUpdate` never travels alone —
-/// it's always followed by the adena counter (`ExAdenaInvenCount`) and the
-/// weight bar (`ExUserInfoInvenWeight`), so any inventory change refreshes both.
-/// Ported paths that only sent the bare `InventoryUpdate` left the adena display
-/// stale (e.g. `//create_coin Adena`). `iu` is the already-built `InventoryUpdate`.
+/// An `InventoryUpdate` must be followed by the adena counter and the weight
+/// bar, or the client shows them stale.
 pub(crate) fn send_inventory_update(
     world: &World,
     player_id: i32,
@@ -160,7 +125,6 @@ pub(crate) fn send_inventory_update(
     };
     let max_load = crate::game_loop::stats::weight::max_load(world, player_id);
     let inventory = world.objects.get_component::<Inventory>(&player_id);
-    // `ItemInfo(Item)` writes `isAvailable()`; a removed row's flag is moot.
     let unavailable = items::conditions::owner_rows(
         world,
         player_id,
@@ -190,11 +154,6 @@ pub(crate) fn send_inventory_update(
     }
 }
 
-/// Snapshot still-carried instances as [`ItemChange::Modified`] — the adapter
-/// for the paths that know their delta only as object ids of items that stayed
-/// in the bag (equip/unequip, an enchant landing, a mana tick). Ids no longer
-/// in the inventory are skipped: nothing coherent can be told to the client
-/// about an instance this path believes still exists.
 pub(crate) fn modified_changes(
     world: &World,
     owner: i32,
@@ -210,11 +169,8 @@ pub(crate) fn modified_changes(
         .collect()
 }
 
-/// Snapshot the result of `add_inventory_item_tracked` as [`ItemChange`]s:
-/// a freshly minted instance becomes `Added` (the client must create the
-/// slot), a grown stack `Modified`. Taken *after* any post-add stamping
-/// (quest/skill grants set the enchant level between the add and the send),
-/// so the packet carries the final state.
+/// Call after any post-add stamping (enchant level), so that the packet carries
+/// the final state.
 pub(crate) fn added_changes(
     world: &World,
     owner: i32,
@@ -237,10 +193,6 @@ pub(crate) fn added_changes(
         .collect()
 }
 
-/// `add_inventory_item_tracked` + [`added_changes`] in one step, for the
-/// gain paths with nothing to stamp between the add and the
-/// `InventoryUpdate`. `None` means the add itself failed (object-id pool
-/// exhausted), exactly as `add_inventory_item` reports it.
 pub(crate) fn add_inventory_item_changes(
     world: &mut World,
     owner: i32,
@@ -251,19 +203,12 @@ pub(crate) fn add_inventory_item_changes(
     Some(added_changes(world, owner, &added))
 }
 
-/// Java `Player.addItem`'s inventory half: the add with its
-/// `InventoryUpdate`, then the over-capacity drop — a non-GM whose bag is now
-/// past its slot limit drops the item just created at their feet
-/// (`dropItem(DROP, createdItem, null, true)`: its `InventoryUpdate` and "You
-/// have dropped $s1."), unless it may not be dropped or is a stackable that
-/// merged into a stack already held.
 pub(crate) fn add_item_dropping_overflow(world: &mut World, player: i32, item_id: i32, count: i64) {
     let Some(added) = add_inventory_item_tracked(world, player, item_id, count) else {
         return;
     };
     let changes = added_changes(world, player, &added);
     send_inventory_update(world, player, &changes);
-    // Java returns the last instance it created.
     let Some(&(oid, is_new)) = added.last() else {
         return;
     };
@@ -304,12 +249,6 @@ pub(crate) fn add_item_dropping_overflow(world: &mut World, player: i32, item_id
     );
 }
 
-/// The loss counterpart of [`add_inventory_item_changes`]: take `count` off the
-/// instance `item_object_id` in `owner`'s bag and report it as the
-/// [`ItemChange`](model::inventory::ItemChange) the `InventoryUpdate` needs
-/// (`Removed` when the stack ran out, `Modified` when it shrank). `None` when
-/// the object holds no inventory or the instance can't cover the count —
-/// nothing was taken in that case, so callers can treat it as a failed removal.
 pub(crate) fn remove_inventory_item_change(
     world: &mut World,
     owner: i32,
@@ -326,13 +265,9 @@ pub(crate) fn remove_inventory_item_change(
         .and_then(|inv| inv.remove_by_object_id(item_object_id, count))
 }
 
-/// The receiving half of every player-to-player transfer (trade, private
-/// sell store, private buy store): `count` of the sender's instance `src`
-/// (already taken from them) under a newly-allocated object id, never the
-/// sender's. The item moves whole, as Java's `transferItem` moves the `Item`:
-/// enchant, augmentation, soul crystals, appearance and attributes.
-///
-/// A no-op when object ids are exhausted or `receiver` holds no inventory.
+/// The item moves whole (enchant, augmentation, crystals, appearance,
+/// attributes) under a new object id, never the sender's. A no-op when object
+/// ids run out.
 pub(crate) fn give_transferred_item(
     world: &mut World,
     receiver: i32,
@@ -347,19 +282,9 @@ pub(crate) fn give_transferred_item(
     if let Some(new_oid) = world.alloc_object_id()
         && let Some(inv) = world.objects.get_component_mut::<Inventory>(&receiver)
     {
-        // `transferItem`'s `targetitem`: the receiver's own stack, if any.
         let merged = stackable && inv.first_of_item(src.item_id).is_some();
         inv.insert_moved(&world.data.item_data, new_oid, src, count);
-        // The giver's half is noted by the removal; this is the other side
-        // of the same audit trail.
         record_item_change(world, receiver, src.item_id, count, "transfer");
-        // Java's `transferItem`: a stack the receiver already holds only
-        // grows (`changeCount`, no event). Otherwise it ends in the
-        // receiver's `addItem`, which fires `ON_PLAYER_ITEM_ADD` for its
-        // `actor`, the giver, whose own quest the listener then checks
-        // (J, fixed: the receiver's). A stackable item arrives there as a
-        // new instance (`addItem(itemId)` → `ItemManager.createItem`, so
-        // `ON_ITEM_CREATE` too); a non-stackable one moves whole.
         if !merged && world.quests.has_item_listener(src.item_id) {
             world
                 .pending_item_events
@@ -368,30 +293,9 @@ pub(crate) fn give_transferred_item(
     }
 }
 
-// ---------------------------------------------------------------------------
-// The mutation core (`Player.addItem`) and the item audit trail.
-// ---------------------------------------------------------------------------
-
-/// The stack-or-create core of `Player.addItem`: merge into an existing
-/// stack (persisting the new count) or allocate an object id and insert a
-/// fresh instance. Non-stackable items get one instance *per unit*, mirroring
-/// `ItemContainer.addItem`'s `for (i = 0; i < count; i++)` split under
-/// `MultipleItemDrop` (**True** here, and Java's default). Getting this
-/// wrong is exactly the "2 earrings become 1 that vanishes on equip" class of
-/// bug: a non-stackable item with count > 1 crammed into a single instance
-/// is a state the paperdoll (one object id per slot) can't represent.
-///
-/// The key used to be hard-coded to this dist's value behind a comment naming
-/// it. Reading it exposes Java's **off** branch, which is worth stating
-/// plainly because it is not the intuitive one: `break`ing out of that loop on
-/// the first pass creates *one instance of 1* and silently discards the other
-/// `count - 1` units. It is a lossy setting, not a stacking setting.
-/// Returns every object id created/touched; `None` only on id-pool
-/// exhaustion (any already-created units stay, matching Java's partial
-/// completion when `createItem` fails mid-loop). Shared by the auto-loot
-/// path (`death::give_item`), quest rewards (`quests`), the shop (`shop`),
-/// and pack/box extraction (`extract_item` below); the caller owns
-/// messaging/`InventoryUpdate`.
+/// Non-stackables get one instance per unit; with `MultipleItemDrop` off only
+/// one unit is created and the rest is lost. `None` only when object ids run
+/// out, keeping what was already created.
 pub(crate) fn add_inventory_item(
     world: &mut World,
     player_oid: i32,
@@ -402,20 +306,8 @@ pub(crate) fn add_inventory_item(
         .map(|added| added.into_iter().map(|(oid, _)| oid).collect())
 }
 
-/// [`add_inventory_item`] with the flag every `InventoryUpdate` builder needs:
-/// whether each returned object id is a **freshly created** instance or an
-/// existing stack that merely grew. Java decides the same thing inline in
-/// `PlayerInventory.addItem`:
-///
-/// ```java
-/// if (item.isStackable() && (item.getCount() > count)) playerIU.addModifiedItem(item);
-/// else                                                 playerIU.addNewItem(item);
-/// ```
-///
-/// and the distinction is load-bearing — change type 1 (add) tells the client
-/// to create the inventory slot, change type 2 (modify) only refreshes one it
-/// already has. See [`network::enter_world::inventory_update_changes`]
-/// and the [`added_changes`] adapter that feeds it.
+/// The flag is true for a newly created instance and false for a stack that
+/// only grew.
 pub(crate) fn add_inventory_item_tracked(
     world: &mut World,
     player_oid: i32,
@@ -423,14 +315,10 @@ pub(crate) fn add_inventory_item_tracked(
     count: i64,
 ) -> Option<Vec<(i32, bool)>> {
     let added = add_inventory_item_inner(world, player_oid, item_id, count);
-    // Java records ownership changes down in `Item.setOwnerId`/`changeCount`,
-    // which every path funnels through. This wrapper is the equivalent choke
-    // point: recording here rather than at each caller is what stops a new item
-    // source from silently escaping the audit.
+    // The audit is recorded here, not in the callers, so that no item source
+    // escapes it.
     if let Some(added) = &added {
         record_item_change(world, player_oid, item_id, count, "add");
-        // Java `PlayerInventory.addItem` / `ItemManager.createItem`: the
-        // template's script listeners, run at the end of the tick.
         if world.quests.has_item_listener(item_id) {
             let created = added.iter().any(|&(_, new)| new);
             world
@@ -441,8 +329,6 @@ pub(crate) fn add_inventory_item_tracked(
     added
 }
 
-/// The body of [`add_inventory_item_tracked`], split out so the audit record in
-/// its wrapper covers every one of the three return paths below.
 fn add_inventory_item_inner(
     world: &mut World,
     player_oid: i32,
@@ -461,9 +347,8 @@ fn add_inventory_item_inner(
             .and_then(|inv| inv.first_of_item(item_id).map(|i| i.object_id));
 
         if let Some(stack_oid) = existing_stack {
-            // `Player.addAdena`: `count` is held to `MaxAdena - getAdena()`, and
-            // nothing is added once the purse is full. Every adena gain comes
-            // through here, so the cap is kept here.
+            // Every adena gain comes through here, so the `MaxAdena` cap is
+            // kept here.
             let count = if item_id == ADENA_ID {
                 let held = adena(world, player_oid);
                 let room = (world.cfg.character.max_adena - held).max(0);
@@ -474,8 +359,6 @@ fn add_inventory_item_inner(
             } else {
                 count
             };
-            // Memory-first: the stack grows in memory; the new count persists on
-            // the next flush, not here.
             let inv = world
                 .objects
                 .get_component_mut::<Inventory>(&player_oid)
@@ -494,8 +377,6 @@ fn add_inventory_item_inner(
         return Some(vec![(new_oid, true)]);
     }
 
-    // `MultipleItemDrop` off → Java breaks after the first pass, so exactly one
-    // unit is created and the remainder is lost.
     let units = if world.cfg.general.multiple_item_drop {
         count.max(1)
     } else {
@@ -511,13 +392,7 @@ fn add_inventory_item_inner(
     Some(created)
 }
 
-/// One item-audit record, honouring Java's three-way gate: `LogItems` for
-/// everything, plus the small-log and id-list *overrides*, which admit their
-/// own items even when the broad switch is off (see
-/// [`GeneralConfig::should_log_item`](data::config::general::GeneralConfig::should_log_item)).
-///
-/// `count` is signed by convention: positive for a gain, negative for a loss,
-/// so one query over the file reconstructs a balance.
+/// `count` is positive for a gain and negative for a loss.
 pub(crate) fn record_item_change(
     world: &World,
     player_oid: i32,
@@ -525,9 +400,6 @@ pub(crate) fn record_item_change(
     count: i64,
     process: &str,
 ) {
-    // Java `ItemManager.createItem`/`destroyItem` and `Item.changeCount`:
-    // `actor.isGM() && Config.GMAUDIT` records the same change in the GM
-    // audit, whatever the item switches say.
     if world.cfg.general.gm_audit && crate::game_loop::helpers::is_gm(world, player_oid) {
         let gm = world
             .objects
@@ -574,18 +446,9 @@ pub(crate) fn record_item_change(
     );
 }
 
-/// Turns the losses noted on every player's [`Inventory`] into audit records.
-///
-/// This is the other half of the item audit. Gains have one choke point
-/// ([`add_inventory_item_tracked`]); losses have ~43, all of them holding a
-/// `&mut Inventory` borrow that a `World`-aware call could not coexist with. So
-/// the removal methods note what left, and this runs once per tick where the
-/// config gate, the item names and the owning player are all reachable.
-///
-/// Draining per tick rather than per removal also means a burst of consumption
-/// in one tick costs one pass, not one lookup per item.
+/// Removal methods only note what left, because their callers hold `&mut
+/// Inventory`; this turns the notes into audit records once per tick.
 pub(crate) fn drain_item_audit(world: &mut World) {
-    // Cheap common case: nothing was removed this tick from anyone.
     let owners: Vec<i32> = world
         .in_game_player_oids()
         .filter(|oid| {
@@ -602,29 +465,13 @@ pub(crate) fn drain_item_audit(world: &mut World) {
             continue;
         };
         for (item_id, count) in pending {
-            // Negative by the convention `record_item_change` documents: one
-            // query over the file reconstructs a balance.
             record_item_change(world, oid, item_id, -count, "consume");
         }
     }
 }
 
-// ---------------------------------------------------------------------------
-// Quest-style item give/take with the "You have earned" message — shared by
-// many non-quest modules.
-// ---------------------------------------------------------------------------
-
-/// `Player.addItem("Quest", …)` + `sendItemGetMessage`: SM 52/53/54 ("You
-/// have earned …") + `InventoryUpdate`.
-///
-/// Deliberately **no** `ExQuestItemList` here, matching Java: that packet is
-/// only ever sent by `EnterWorld` and by `Player.sendItemList`, which always
-/// puts a full `ItemList` in front of it. The client treats it as a list to
-/// append to the inventory it was just handed, not as a standalone refresh, so
-/// firing it bare on every quest item gain appends the whole quest tab again —
-/// one visible duplicate row per gain, surviving until the next relog rebuilds
-/// the inventory from `ItemList`. The `InventoryUpdate` below is the entire
-/// client-side refresh Java performs (`PlayerInventory.addItem`).
+/// No `ExQuestItemList` here: the client appends it to the list it has, so
+/// sending it without a full `ItemList` duplicates the whole quest tab.
 pub(crate) fn give_item_with_earned_message(
     world: &mut World,
     client_id: u32,
@@ -636,16 +483,8 @@ pub(crate) fn give_item_with_earned_message(
     give_item_with_earned_message_carrying(world, client_id, player, item_id, count, &src);
 }
 
-/// As [`give_item_with_earned_message`], but giving what `src` carries
-/// (enchant, augmentation, soul crystals, appearance, attributes) to what it
-/// creates.
-///
-/// **Java never needs this.** An item keeps all of that across a drop and
-/// pickup there because both move the *same* `Item` instance between
-/// containers; this port mints a fresh instance on the give path, so it has to
-/// be carried across explicitly. It must be stamped *before* the
-/// `InventoryUpdate` below is built, or the client is told about a `+0` item
-/// the server considers enchanted.
+/// What `src` carries is stamped on the new instance before the
+/// `InventoryUpdate` is built, or the client sees a +0 item.
 pub(crate) fn give_item_with_earned_message_carrying(
     world: &mut World,
     client_id: u32,
@@ -655,9 +494,6 @@ pub(crate) fn give_item_with_earned_message_carrying(
     src: &data::model::inventory::ItemInstance,
 ) {
     if item_id == ADENA_ID {
-        // `Player.addAdena(…, sendMessage = true)`: the gain is held to
-        // `MaxAdena`; nothing earned says "failed to earn", and a full purse
-        // adds the out-of-pocket line after the update.
         let room = (world.cfg.character.max_adena - adena(world, player)).max(0);
         let earned = count.min(room);
         if earned == 0 && count > 0 {
@@ -691,7 +527,6 @@ pub(crate) fn give_item_with_earned_message_carrying(
     give_item_carrying(world, client_id, player, item_id, count, src, sm);
 }
 
-/// "You have earned $s1.", with the number for more than one.
 pub(crate) fn earned_line(item_id: i32, count: i64) -> Vec<u8> {
     if count > 1 {
         server_packets::system_message_with(
@@ -706,10 +541,6 @@ pub(crate) fn earned_line(item_id: i32, count: i64) -> Vec<u8> {
     }
 }
 
-/// The add behind [`give_item_with_earned_message_carrying`], with the
-/// message `sm` the caller picked: the add, what `src` carries, `sm`, then the
-/// `InventoryUpdate`. A pickup says "You have obtained …" where a quest
-/// reward says "You have earned …".
 pub(crate) fn give_item_carrying(
     world: &mut World,
     client_id: u32,
@@ -724,23 +555,15 @@ pub(crate) fn give_item_carrying(
         return;
     };
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
-        // What the item carries (enchant and the rest) lives only on
-        // non-stackables, so this is exactly one freshly-created instance.
         for &(oid, _) in &added {
             inv.carry_extras(oid, src);
         }
     }
-    // Snapshot after the carry, so the packet carries the `+N`.
     let changes = added_changes(world, player, &added);
     send_to_client(world, client_id, sm);
-    // `InventoryUpdate` + adena counter + weight bar (Java `sendInventoryUpdate`),
-    // so the status-bar adena count refreshes on adena gains (`//create_coin`).
     send_inventory_update(world, player, &changes);
 }
 
-/// Java `Player.reduceAdena(…, sendMessage = true)`: refused with
-/// `YOU_DO_NOT_HAVE_ENOUGH_ADENA` when short, else taken with its
-/// `InventoryUpdate` and `S1_ADENA_DISAPPEARED`.
 pub(crate) fn reduce_adena(world: &mut World, client_id: u32, player: i32, count: i64) -> bool {
     if count > adena(world, player) {
         crate::game_loop::helpers::send_sm_bare_to_client(
@@ -764,9 +587,6 @@ pub(crate) fn reduce_adena(world: &mut World, client_id: u32, player: i32, count
     true
 }
 
-/// The game-loop half of `takeItems`: `Inventory::remove_item` + DB deletes/
-/// count updates + `InventoryUpdate` (with removed entries) + quest-tab
-/// refresh.
 pub(crate) fn take_items(
     world: &mut World,
     client_id: u32,
@@ -778,11 +598,8 @@ pub(crate) fn take_items(
         let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) else {
             return false;
         };
-        // Java's `Inventory.removeItem` unequips whatever it takes out of the
-        // bag; here the paperdoll clearing is silent, so note which worn
-        // instances the removal took. A quest item can be equipment — Q229
-        // `Test of Witchcraft` registers the Sword of Seal (a weapon), and its
-        // `exitQuest` sweep destroys it while it is still in the player's hand.
+        // `remove_item` clears the paperdoll silently, so note which worn
+        // instances it took: a quest item can be a weapon in hand.
         let equipped_before = inv.equipped_object_ids();
         let changes = inv.remove_item(item_id, count);
         let unequipped = items::unequipped_by_removal(&equipped_before, &changes);
@@ -791,25 +608,13 @@ pub(crate) fn take_items(
     if changes.is_empty() {
         return false;
     }
-    // Memory-first: the count decrements / removals already applied to the
-    // `Inventory` component; they persist on the next flush.
-    //
-    // Java unequips *before* the destroy's `InventoryUpdate` goes out (the
-    // `ExUserInfoEquipSlot` comes from inside `setPaperdollItem`), so this
-    // runs first — without it the client keeps rendering a destroyed weapon.
+    // Unequip before the `InventoryUpdate` goes out, or the client keeps
+    // rendering the destroyed item.
     items::finish_equipped_item_destroyed(world, client_id, player, &unequipped);
-    // As in `give_item_with_earned_message`, no bare `ExQuestItemList` — Java's
-    // `takeItems` → `destroyItemByItemId` sends only the `InventoryUpdate`, and
-    // the change-type-3 entries below are what retire the client's rows.
     send_inventory_update(world, player, &changes);
     true
 }
 
-// ---------------------------------------------------------------------------
-// The inventory-refresh block.
-// ---------------------------------------------------------------------------
-
-/// The `sendMessage` half of `destroyItem`: what left the bag.
 pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, count: i64) {
     if count > 1 {
         crate::game_loop::helpers::send_sm_to_client(
@@ -828,11 +633,8 @@ pub(crate) fn send_disappeared(world: &World, client_id: u32, item_id: i32, coun
     }
 }
 
-/// `Player.destroyItemByItemId(…, count, …, sendMessage = true)`: adena is
-/// `reduceAdena`, with its own messages; a negative count takes all there is;
-/// too few (for several of a non-stackable, too few unworn) is
-/// `INCORRECT_ITEM_COUNT_2`; otherwise the `InventoryUpdate` and the
-/// disappear message.
+/// A negative `count` takes all there is. Several of a non-stackable are taken
+/// only from unworn copies, all or nothing.
 pub(crate) fn destroy_item_by_item_id(
     world: &mut World,
     player: i32,
@@ -843,15 +645,11 @@ pub(crate) fn destroy_item_by_item_id(
     if item_id == ADENA_ID {
         return reduce_adena(world, client_id, player, count);
     }
-    // `removeCount = count < 0 ? itemCount : count`.
     let count = if count < 0 {
         count_of(world, player, item_id)
     } else {
         count
     };
-    // `PlayerInventory.destroyItemByItemId`: several of a non-stackable are
-    // taken only from the unworn copies, and only when there are enough of
-    // them; otherwise nothing is destroyed.
     let stackable = world
         .data
         .item_data
@@ -888,12 +686,7 @@ pub(crate) fn destroy_item_by_item_id(
     true
 }
 
-/// Java `Player.setInventoryBlockingStatus(true)` — suppress inventory
-/// refreshes for this player, and schedule the 1500 ms `InventoryEnableTask`
-/// that lifts it.
-///
-/// Called wherever Java calls it: opening a merchant buy list, a private or
-/// clan warehouse, and the "wear" (try-on) shop.
+/// Suppresses this player's inventory refreshes for 1500 ms.
 pub(crate) fn block_inventory(world: &mut World, object_id: i32) {
     world.inventory_blocked.insert(object_id);
     world.scheduler.schedule(

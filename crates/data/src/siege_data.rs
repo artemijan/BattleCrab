@@ -1,8 +1,3 @@
-//! Siege control/flame tower spawns, parsed from `config/Siege.ini` (Java
-//! `SiegeManager.load`'s `<Castle>ControlTowerN` / `<Castle>FlameTowerN =
-//! x,y,z,npcId[,hp,zoneIds]` keys), keyed by castle id. Spawned onto the
-//! battlefield at siege start alongside the guards.
-
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
@@ -14,26 +9,20 @@ use crate::xml::attr_str;
 
 const SIEGE_CONFIG_FILE: &str = "config/Siege.ini";
 
-/// `SiegeManager.load`'s scalar settings from `Siege.ini`, with Java's
-/// defaults.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct SiegeSettings {
-    /// `AttackerMaxClans`.
     pub attacker_max_clans: usize,
-    /// `DefenderMaxClans`.
     pub defender_max_clans: usize,
-    /// `MaxFlags`: headquarters a clan may have standing at once.
+    /// Headquarters a clan may have standing at once.
     pub max_flags: i32,
-    /// `SiegeClanMinLevel`: to register, and for the leader's siege skills.
+    /// Needed to register, and for the leader's siege skills.
     pub siege_clan_min_level: i32,
-    /// `SiegeLength`, in minutes.
     pub siege_length: i32,
-    /// `BloodAllianceReward`: what an owner that holds its castle gains.
     pub blood_alliance_reward: i32,
-    /// `SiegeCycle`: weeks between a castle's sieges.
+    /// In weeks.
     pub siege_cycle: i32,
-    /// `AttackerRespawn`, in ms: how long an attacker who fell on a running
-    /// siege waits before `RequestRestartPoint` moves them.
+    /// In ms: how long an attacker who fell in a running siege waits before a
+    /// restart request moves them.
     pub attacker_respawn: i32,
 }
 
@@ -73,8 +62,7 @@ impl SiegeSettings {
     }
 }
 
-/// The nine castles, in `castle` table id order (the config keys are
-/// prefixed with the castle name).
+/// In `castle` table id order.
 const CASTLE_NAMES: [(&str, i32); 9] = [
     ("Gludio", 1),
     ("Dion", 2),
@@ -91,8 +79,6 @@ fn siege_config(file_path: &str) -> PropertiesParser {
     PropertiesParser::load(format!("{file_path}{SIEGE_CONFIG_FILE}"))
 }
 
-/// Load the control + flame tower spawns per castle. Each `<Castle><Kind>Tower<N>`
-/// value is `x,y,z,npcId[,…]`; we take the first four fields.
 #[must_use]
 pub fn load_siege_towers(file_path: &str) -> FxHashMap<i32, Vec<SiegeSpawn>> {
     siege_towers(&siege_config(file_path))
@@ -105,7 +91,7 @@ fn siege_towers(p: &PropertiesParser) -> FxHashMap<i32, Vec<SiegeSpawn>> {
             for n in 1..20 {
                 let key = format!("{name}{kind}{n}");
                 if !p.contains_key(&key) {
-                    break; // towers are numbered contiguously from 1
+                    break; // Towers are numbered from 1 without a gap.
                 }
                 let nums: Vec<i32> = p.get_list(&key, "", ',');
                 if let [x, y, z, npc_id, ..] = nums[..] {
@@ -118,9 +104,8 @@ fn siege_towers(p: &PropertiesParser) -> FxHashMap<i32, Vec<SiegeSpawn>> {
     out
 }
 
-/// The trap zones of each castle's flame towers, in `Siege.ini` order (the
-/// `towerIndex` the chamberlain sells upgrades by): every field after the
-/// first four of `<Castle>FlameTower<N>` (Java `TowerSpawn.getZoneList`).
+/// Trap zones per flame tower, in config order: the `towerIndex` the
+/// chamberlain sells upgrades by.
 #[must_use]
 pub fn load_flame_tower_zones(file_path: &str) -> FxHashMap<i32, Vec<Vec<i32>>> {
     flame_tower_zones(&siege_config(file_path))
@@ -146,15 +131,9 @@ fn flame_tower_zones(p: &PropertiesParser) -> FxHashMap<i32, Vec<Vec<i32>>> {
     out
 }
 
-// ---------------------------------------------------------------------------
-// The weekly siege calendar (`config/SiegeSchedule.xml`, Java
-// `SiegeScheduleData`). G24 slice 1, PLAN_G24_SIEGE_SCHEDULE.md.
-// ---------------------------------------------------------------------------
-
 const SIEGE_SCHEDULE_FILE: &str = "config/SiegeSchedule.xml";
 
-/// One castle's siege slot: the weekday (`Mon=0..Sun=6`), the hour of day, and
-/// whether sieges are enabled for it.
+/// The weekday is `Mon=0..Sun=6`.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct SiegeScheduleEntry {
     pub weekday: u32,
@@ -162,7 +141,6 @@ pub struct SiegeScheduleEntry {
     pub enabled: bool,
 }
 
-/// `data/xsd`-validated `<schedule castleId day hour siegeEnabled …/>` rows.
 #[must_use]
 pub fn load_siege_schedule(file_path: &str) -> FxHashMap<i32, SiegeScheduleEntry> {
     let path = format!("{file_path}{SIEGE_SCHEDULE_FILE}");
@@ -203,7 +181,6 @@ fn parse_str(content: &str) -> FxHashMap<i32, SiegeScheduleEntry> {
     out
 }
 
-/// Day name → `Mon=0..Sun=6` (the convention `next_siege_millis` uses).
 fn weekday_from_name(name: &str) -> Option<u32> {
     Some(match name.to_ascii_uppercase().as_str() {
         "MONDAY" => 0,
@@ -221,9 +198,6 @@ fn weekday_from_name(name: &str) -> Option<u32> {
 mod tests {
     use super::*;
 
-    /// Towers are numbered from 1 without a gap: the first missing number ends
-    /// the list, a broken line is skipped. What follows a flame tower's first
-    /// four fields is its trap zones.
     #[test]
     fn towers_and_their_trap_zones_come_from_the_castles_keys() {
         let p = PropertiesParser::from_content(
@@ -255,8 +229,6 @@ mod tests {
         assert_eq!(zones[&2], [vec![70020]]);
     }
 
-    /// `siegeEnabled` is on unless the row says otherwise, the day's case does
-    /// not matter, and a row with an unknown day or no hour is skipped.
     #[test]
     fn a_schedule_row_needs_a_castle_a_day_and_an_hour() {
         let schedule = parse_str(

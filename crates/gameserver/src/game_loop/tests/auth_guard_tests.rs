@@ -1,14 +1,9 @@
-//! The authentication deadline (`game_loop::net::auth_guard`): a connection
-//! that has not authenticated in time is dropped, and an address that keeps
-//! doing it lands on the IP ban list.
-
 use super::*;
 
 use crate::game_loop::net::auth_guard::{arm, strike};
 use crate::game_loop::world::WaitingClient;
 use db::DbCommand;
 
-/// A test world with the shipped `Security.ini` deadline switched on.
 fn guarded_world() -> (
     World,
     db::CmdTx,
@@ -20,8 +15,6 @@ fn guarded_world() -> (
     (world, db_tx, db_rx, link_rx)
 }
 
-/// Connects client `id` the way `NetEvent::Connected` does: a session, and
-/// its deadline armed.
 fn connect_guarded(world: &mut World, id: u32) -> UnboundedReceiver<bytes::Bytes> {
     let out = connect(world, id);
     arm(world, id);
@@ -99,7 +92,6 @@ fn the_fifth_strike_in_the_window_bans_the_address() {
     let ip: std::net::IpAddr = "203.0.113.9".parse().unwrap();
     let t0 = 1_759_000_000_000;
 
-    // One strike from long ago has aged out of the 10-minute window.
     strike(&mut world, ip, t0 - 11 * 60_000);
     for i in 0..4 {
         strike(&mut world, ip, t0 + i);
@@ -128,14 +120,12 @@ fn a_timed_ban_and_the_switches() {
     strike(&mut world, ip, 1_000);
     assert_eq!(ban_commands(&mut db_rx)[0].1, 1_000 + 3_600_000);
 
-    // 0 strikes: drop, never ban.
     world.auth_guard.cfg.unauthenticated_strikes_before_ban = 0;
     for t in 0..10 {
         strike(&mut world, ip, t);
     }
     commons::assert_empty!(ban_commands(&mut db_rx));
 
-    // 0 timeout: no deadline at all.
     world.auth_guard.cfg.unauthenticated_timeout_ms = 0;
     let _c = connect_guarded(&mut world, 9);
     advance_ticks(&mut world, 100);

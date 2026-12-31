@@ -1,14 +1,3 @@
-//! The MP-restore family — `ManaHeal`, `ManaHealByLevel`, `ManaHealPercent`,
-//! `Mp` (G19).
-//!
-//! Recharge 1013, Servitor Recharge 1126 and Mass Recharge 1428 each carry
-//! **only** `ManaHealByLevel`, so all three parsed to an empty effect list and
-//! were dropped whole — the core mage-support skill restored nothing.
-//!
-//! This slice also closes the G19 deferral the `MagicalAttackMp` slice left:
-//! all four of these handlers read `isMpBlocked()`, the flag that had been
-//! mis-documented as dead.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -24,29 +13,20 @@ const TARGET: i32 = 6002;
 const CID: u32 = 1;
 const TCID: u32 = 2;
 
-/// Drain the target so there is headroom to restore into.
 fn empty_mp(world: &mut World, oid: i32) {
     world.vitals_mut(oid).cur_mp = 0.0;
 }
 
-/// Give the target a pool big enough that the overheal clamp can't mask what a
-/// test is actually measuring — the level-5 fixture's ~50 MP silently capped
-/// both halves of the penalty comparison at max and made them look equal.
+/// The level-5 fixture's ~50 MP would clamp both sides of the penalty
+/// comparison at max and make them look equal.
 fn roomy_mp(world: &mut World, oid: i32) {
     set_mp_pool(world, oid, 0.0, 1000);
 }
 
-// ---------------------------------------------------------------------------
-// The level-gap penalty
-// ---------------------------------------------------------------------------
-
-/// `ManaHealByLevel`'s ladder: unpenalised to a 5-level gap, then 10% less per
-/// level, and **nothing at all** from 15 up. Java writes it as nine `else if`
-/// branches; this pins every one of them against the arithmetic that replaced
-/// them.
+/// No penalty up to a 5-level gap, then 10 % less per level, and nothing from
+/// 15 up.
 #[test]
 fn recharge_level_penalty_matches_javas_ladder() {
-    // No penalty at or below a 5-level gap (including the target being lower).
     for diff in [-10, 0, 5] {
         assert_eq!(
             recharge_level_penalty(30 + diff, 30),
@@ -54,7 +34,6 @@ fn recharge_level_penalty_matches_javas_ladder() {
             "gap {diff} is unpenalised"
         );
     }
-    // Java's explicit branches, 6..=14.
     for (diff, expected) in [
         (6, 0.9),
         (7, 0.8),
@@ -72,7 +51,6 @@ fn recharge_level_penalty_matches_javas_ladder() {
             "gap {diff} → {expected}, got {got}"
         );
     }
-    // 15 and beyond: zero, not a small number.
     for diff in [15, 16, 40] {
         assert_eq!(
             recharge_level_penalty(30 + diff, 30),
@@ -82,8 +60,6 @@ fn recharge_level_penalty_matches_javas_ladder() {
     }
 }
 
-/// The MP that `skill`, `(id, magic level)`, brings the target: a recharge of
-/// 100 into an empty pool.
 fn recharged_by(world: &mut World, skill: (i32, i32)) -> f64 {
     roomy_mp(world, TARGET);
     let recharge = vec![SkillEffect::ManaHealByLevel { power: 100.0 }];
@@ -91,26 +67,21 @@ fn recharged_by(world: &mut World, skill: (i32, i32)) -> f64 {
     mp_of(world, TARGET)
 }
 
-/// End to end: the same skill on the same target restores less once the target
-/// outlevels it far enough, and nothing at all past the cliff.
 #[test]
 fn a_high_level_target_is_recharged_less() {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let _t = ingame_caster(&mut world, TCID, TARGET, 0, 0);
 
-    // Target level 5 (the `ingame_caster` default); skill magicLevel 5 → no gap.
     let unpenalised = recharged_by(&mut world, (9700, 5));
     assert!(unpenalised > 0.0, "sanity: the recharge lands");
 
-    // Same skill, magicLevel 5 lower than the target by 10 → ×0.5.
     let penalised = recharged_by(&mut world, (9701, 5 - 10));
     assert!(
         (penalised - unpenalised * 0.5).abs() < 1e-6,
         "a 10-level gap halves it: {unpenalised} -> {penalised}"
     );
 
-    // And past the cliff, nothing.
     assert_eq!(
         recharged_by(&mut world, (9702, 5 - 20)),
         0.0,
@@ -118,18 +89,12 @@ fn a_high_level_target_is_recharged_less() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The shared apply path
-// ---------------------------------------------------------------------------
-
-/// "Prevents overheal": the restore is clamped to the headroom, never past max.
 #[test]
 fn restore_never_overheals() {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CASTER, 0, 0);
     let max_mp = f64::from(world.vitals(CASTER).max_mp);
 
-    // Leave 5 MP of headroom, then try to restore 10_000.
     world
         .objects
         .get_component_mut::<Vitals>(&CASTER)
@@ -146,9 +111,6 @@ fn restore_never_overheals() {
     assert_eq!(mp_of(&world, CASTER), max_mp, "clamped exactly to full");
 }
 
-/// `isMpBlocked()` refuses the restore outright — the gate this slice closes
-/// what the previous one left open. Without it, MP-block would stop drains but not
-/// heals, which is exactly backwards from Java.
 #[test]
 fn mp_block_refuses_a_restore() {
     let (mut world, _db, _l) = cast_test_world();
@@ -172,7 +134,6 @@ fn mp_block_refuses_a_restore() {
     );
 }
 
-/// A dead target is not recharged (Java's `effected.isDead()` bail).
 #[test]
 fn a_dead_target_is_not_recharged() {
     let (mut world, _db, _l) = cast_test_world();
@@ -192,8 +153,6 @@ fn a_dead_target_is_not_recharged() {
     assert_eq!(mp_of(&world, TARGET), 0.0, "the dead are not recharged");
 }
 
-/// `Stat::MANA_CHARGE` — Higher Mana Gain 285's flat bonus, read off the
-/// **recipient**, not the caster.
 #[test]
 fn mana_charge_adds_to_the_recharged_amount() {
     let (mut world, _db, _l) = cast_test_world();
@@ -211,7 +170,6 @@ fn mana_charge_adds_to_the_recharged_amount() {
     );
     let bare = mp_of(&world, TARGET);
 
-    // The bonus belongs to the *recipient*: put it on the target, not the caster.
     set_add_modifier(&mut world, TARGET, Stat::ManaCharge, 22.0);
     empty_mp(&mut world, TARGET);
     land_effects(
@@ -228,7 +186,6 @@ fn mana_charge_adds_to_the_recharged_amount() {
         mp_of(&world, TARGET)
     );
 
-    // And it does nothing when it sits on the caster instead.
     world
         .objects
         .get_component_mut::<StatModifiers>(&TARGET)
@@ -251,7 +208,6 @@ fn mana_charge_adds_to_the_recharged_amount() {
     );
 }
 
-/// `ManaHealPercent` and `Mp`'s `PER` mode both scale off **max** MP.
 #[test]
 fn percent_restores_scale_off_max_mp() {
     let (mut world, _db, _l) = cast_test_world();
@@ -284,13 +240,12 @@ fn percent_restores_scale_off_max_mp() {
         TargetType::Target,
         CASTER,
     );
-    // Java's `(getMaxMp() * basicAmount) / 100` is int arithmetic.
+    // The percent restore is integer arithmetic.
     assert!(
         (mp_of(&world, CASTER) - f64::from(max_mp.to_i32() * 50 / 100)).abs() < 1e-9,
         "Mp PER is also a share of max, truncated"
     );
 
-    // DIFF mode is the flat reading of the same field.
     empty_mp(&mut world, CASTER);
     land_effects(
         &mut world,

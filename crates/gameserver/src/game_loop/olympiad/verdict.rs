@@ -1,6 +1,3 @@
-//! `OlympiadGameNormal.validateWinner`: who won a bout, and what it costs and
-//! pays.
-
 use super::matches::is_online;
 use super::stadium;
 use crate::game_loop::helpers;
@@ -12,10 +9,9 @@ use db::DbCommand;
 use network::server_packets as sp;
 use network::server_packets::{SmParam, sm_ids};
 
-/// How a bout ended.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Verdict {
-    /// Never began: the sides that were not fit to fight.
+    /// Never began: true marks a side that was not fit to fight.
     Default([bool; 2]),
     /// The winner's index; the other side left the world.
     Crash(usize),
@@ -24,8 +20,6 @@ enum Verdict {
     Tie,
 }
 
-/// Settle the bout of `arena`: points, records, rewards, the result window,
-/// the listeners and the fight history.
 pub(super) fn validate_winner(world: &mut World, arena: usize) {
     let Some(m) = world.olympiad.match_in(arena).cloned() else {
         return;
@@ -41,7 +35,7 @@ pub(super) fn validate_winner(world: &mut World, arena: usize) {
     let stake = (points[0].min(points[1]) / divider).clamp(1, max_points);
     record(world, &m, verdict, stake);
 
-    // What each side's points change by; `None` keeps it out of the result.
+    // Points change per side; `None` leaves the side out of the result.
     let change: [Option<i32>; 2] = match verdict {
         Verdict::Default(unfit) => {
             std::array::from_fn(|i| unfit[i].then(|| -(points[i] / 3).min(max_points)))
@@ -83,9 +77,6 @@ pub(super) fn validate_winner(world: &mut World, arena: usize) {
                 sm_ids::THERE_IS_NO_VICTOR_THE_MATCH_ENDS_IN_A_TIE,
                 &[],
             );
-            // J: Java's fought-out tie never calls `updateStat(COMP_DRAWN, 1)`
-            // (only an unreachable both-offline branch does), so
-            // `competitions_drawn` stays 0. The port counts the draw.
             for side in 0..2 {
                 update(world, &m, side, |n| n.comp_drawn += 1);
             }
@@ -141,7 +132,6 @@ fn verdict(world: &World, m: &OlympiadMatch) -> Verdict {
     }
 }
 
-/// HP and CP together; nothing for the dead and for less than half a point.
 fn hp_and_cp(world: &World, oid: i32) -> f64 {
     let Some(v) = world.objects.get_component::<Vitals>(&oid) else {
         return 0.0;
@@ -168,8 +158,6 @@ fn update(world: &mut World, m: &OlympiadMatch, side: usize, f: impl FnOnce(&mut
     }
 }
 
-/// `addPointsToParticipant` / `removePointsFromParticipant`: both fighters
-/// read about it.
 fn change_points(world: &mut World, m: &OlympiadMatch, side: usize, change: i32) {
     update(world, m, side, |n| n.points = (n.points + change).max(0));
     let sm = if change > 0 {
@@ -194,8 +182,6 @@ fn broadcast_sm(world: &World, arena: usize, sm: i16, params: &[SmParam]) {
     stadium::broadcast(world, arena, &sp::system_message_with(sm, params));
 }
 
-/// `rewardParticipant`: the winner's marks, and the loser's after a bout
-/// fought to the end.
 fn reward(world: &mut World, m: &OlympiadMatch, verdict: Verdict) {
     let (winner, loser_too) = match verdict {
         Verdict::Win(w) => (w, true),
@@ -221,9 +207,6 @@ fn give(world: &mut World, object_id: i32, rewards: &[(i32, i64)]) {
     }
 }
 
-/// `ON_OLYMPIAD_MATCH_RESULT` and `rewardQuests`. F259: Java raises the event
-/// twice more without a winner after every crash, which counts the winner's
-/// bout again and ends their run of wins, and never raises it for a tie.
 fn notify(world: &mut World, m: &OlympiadMatch, verdict: Verdict) {
     let ids = [m.fighters[0].object_id, m.fighters[1].object_id];
     let results: Vec<(i32, Option<bool>)> = match verdict {
@@ -248,11 +231,9 @@ fn notify(world: &mut World, m: &OlympiadMatch, verdict: Verdict) {
     }
 }
 
-/// `saveResults`.
 fn save_fight(world: &mut World, m: &OlympiadMatch, verdict: Verdict) {
     let time = commons::util::now_millis() - m.start_time;
     let classed = m.kind == CompetitionType::Classed;
-    // A hero's page shows it without a restart.
     for side in 0..2 {
         let (own, opponent) = (&m.fighters[side], &m.fighters[1 - side]);
         if world.olympiad.is_crowned(own.object_id) {
@@ -283,9 +264,8 @@ fn save_fight(world: &mut World, m: &OlympiadMatch, verdict: Verdict) {
     });
 }
 
-/// `ExOlympiadMatchResult`. A side with no change is the one that was ready
-/// when the other defaulted: it has no row, but it is named (F259: Java reads
-/// the first row of the winners' empty list and sends nothing).
+/// A side with no change (ready while the other defaulted) is named but gets no
+/// row.
 fn result_window(
     m: &OlympiadMatch,
     verdict: Verdict,
@@ -298,7 +278,7 @@ fn result_window(
         Verdict::Default([false, true]) => Some(0),
         _ => None,
     };
-    // `winside` stays 2 when both defaulted.
+    // `win_side` stays 2 when both defaulted.
     let win_side = match verdict {
         Verdict::Default([true, true]) => 2,
         _ => winner.map_or(0, |w| w.to_i32() + 1),
@@ -328,8 +308,8 @@ fn result_window(
     )
 }
 
-/// Java's `olympiad` logger. Match outcomes decide hero status, so they are
-/// kept whatever the diagnostic settings (Java asks `OlympiadLogFights`).
+/// Match outcomes decide hero status, so they are logged whatever the
+/// diagnostic settings.
 fn record(world: &World, m: &OlympiadMatch, verdict: Verdict, stake: i32) {
     let side = |i: usize| {
         let f = &m.fighters[i];

@@ -1,6 +1,3 @@
-//! Pet feeding: hunger state, the feed tick, and the give/get/use
-//! pet-inventory packets.
-
 use super::PetInfoKind;
 use super::equip_pet_item;
 use super::notify_owner;
@@ -18,18 +15,13 @@ use crate::game_loop::time::TICKS_PER_SECOND;
 use crate::game_loop::world::World;
 use data::model::components::summons::PetOf;
 use network::server_packets;
-/// Java `Pet.FeedTask`'s fixed period: `scheduleAtFixedRate(..., 10000, 10000)`.
 const FEED_TICK_SECS: u64 = 10;
 
-/// Arm the feed chain for a freshly summoned pet (Java `startFeed`).
 pub(crate) fn start_feed(world: &mut World, pet_oid: i32) {
     let task = crate::game_loop::scheduler::ScheduledTask::PetFeedTick { pet_oid };
     world.schedule_in(FEED_TICK_SECS * TICKS_PER_SECOND, task);
 }
 
-/// Java `Pet.isHungry()` — below `hungryLimit`% of the level's `maxMeal`.
-/// A hungry pet is what triggers auto-eating; it is *not* the same as
-/// [`is_uncontrollable`].
 pub(crate) fn is_hungry(world: &World, pet_oid: i32) -> bool {
     let Some(pet) = world
         .objects
@@ -43,7 +35,6 @@ pub(crate) fn is_hungry(world: &World, pet_oid: i32) -> bool {
     f64::from(pet.fed) < (f64::from(limit) / 100.0) * f64::from(pet.max_fed)
 }
 
-/// Java `Pet.isUncontrollable()` — a starving (empty-bar) pet stops obeying.
 pub(crate) fn is_uncontrollable(world: &World, pet_oid: i32) -> bool {
     world.comp_is::<PetOf>(pet_oid, |p| p.fed <= 0)
 }
@@ -52,17 +43,11 @@ pub(super) fn npc_template_id(world: &World, oid: i32) -> Option<i32> {
     npc_id_of(world, oid)
 }
 
-/// `ExChangeNpcState` states `Pet.setCurrentFed` sends: the starving look
-/// when the bar reaches 0, and its removal when the bar leaves 0.
 const NPC_STATE_STARVING: i32 = 0x64;
 const NPC_STATE_FED: i32 = 0x65;
 
-/// Java `Pet.setCurrentFed(num)`: `ExChangeNpcState` to the owner when the
-/// bar reaches or leaves 0, then the value clamped at `getMaxFed()`.
-///
-/// The hunger penalties are read at use in Java (`Pet.getRunSpeed`,
-/// `PetStat.getPAtkSpd`); here they are folded into the stored stats, so a
-/// change of the hungry or the starving state recomputes them.
+/// The hunger penalties are folded into the stored stats, so a change of the
+/// hungry or starving state must recompute them.
 pub(crate) fn set_current_fed(world: &mut World, pet_oid: i32, num: i32) {
     let Some(old_fed) = world.comp_opt::<PetOf>(pet_oid).map(|p| p.fed) else {
         return;
@@ -94,16 +79,10 @@ pub(crate) fn set_current_fed(world: &mut World, pet_oid: i32, num: i32) {
         super::recalculate_pet_stats(world, pet_oid);
     }
     if starving_changed {
-        // The halved speed is what other players see the pet move at.
         super::broadcast_summon_info(world, pet_oid, false);
     }
 }
 
-/// `effecthandlers/Feed.instant` for a pet: `setCurrentFed(fed + normal * rate)`.
-///
-/// `setCurrentFed` clamps at `getMaxFed()`, so over-feeding is capped rather
-/// than banked — that clamp is why a "feeding restores N" test must measure
-/// from a bar with room in it.
 pub(crate) fn apply_feed(world: &mut World, pet_oid: i32, normal: i32) {
     let rate = world.cfg.rates.pet_food_rate;
     let Some(fed) = world.comp_opt::<PetOf>(pet_oid).map(|p| p.fed) else {
@@ -113,16 +92,13 @@ pub(crate) fn apply_feed(world: &mut World, pet_oid: i32, normal: i32) {
     set_current_fed(world, pet_oid, fed);
 }
 
-/// The Owl Monk: when it leaves its starving owner it takes `Rnd.get(1, 6)`
-/// off their PK count.
+/// The Owl Monk: leaving its starving owner, it takes 1 to 6 off their PK
+/// count.
 const OWL_MONK_NPC_ID: i32 = 16050;
 
-/// Java `Pet.FeedTask.run()` — burn one interval's food, then let the pet eat
-/// from its own inventory if it's hungry.
 pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
     use network::server_packets::{SmParam, sm_ids};
 
-    // "dead or gone → the chain ends", the same contract the life tick uses.
     let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
@@ -133,15 +109,12 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
         return;
     };
 
-    // `_curFed > getFeedConsume() ? fed - consume : 0` — note Java burns the
-    // *battle* rate while attacking.
     let (normal_cost, battle_cost) = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
         .and_then(|t| t.levels.get(&pet.level))
         .map_or((0, 0), |l| {
             (l.consume_meal_in_normal, l.consume_meal_in_battle)
         });
-    // Java's `isAttackingNow()` — the battle rate applies mid-swing.
     let attacking = world
         .objects
         .get_component::<data::model::components::combat::AttackState>(&pet_oid)
@@ -152,11 +125,10 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
         pet_oid,
         if pet.fed > cost { pet.fed - cost } else { 0 },
     );
-    // `broadcastStatusUpdate()`.
     send_pet_info(world, owner, pet_oid, PetInfoKind::Default);
 
-    // A pet at 0 leaves on 30 % of the ticks and otherwise only sulks: it
-    // never eats on its own from here.
+    // A starving pet leaves on 30% of the ticks; it never eats on its own from
+    // here.
     if is_uncontrollable(world, pet_oid) {
         if world.roll(100) < 30 {
             if npc_template_id(world, pet_oid) == Some(OWL_MONK_NPC_ID) {
@@ -174,7 +146,6 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
                 sm_ids::YOUR_PET_IS_TIRED_OF_STARVING_AND_HAS_LEFT_YOU,
                 &[],
             );
-            // `unSummon(getOwner())` + `stopFeed()`: the chain ends here.
             sync_pet_row(world, owner);
             unsummon(world, pet_oid);
             return;
@@ -205,8 +176,6 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
         return;
     }
 
-    // "Try to find food in pet inventory." — the food lives in the *pet's*
-    // inventory, not the owner's.
     let food = world
         .objects
         .get_component::<data::model::inventory::PetInventory>(&owner)
@@ -221,7 +190,6 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
             sm_ids::YOUR_PET_WAS_HUNGRY_SO_IT_ATE_S1,
             &[SmParam::ItemName(food_id)],
         );
-        // `handler.onItemUse(pet, food, false)` → destroy one, apply the skill.
         eat_food(world, owner, pet_oid, food_id);
         send_pet_item_list(world, owner);
     }
@@ -238,8 +206,6 @@ pub(crate) fn handle_feed_tick(world: &mut World, pet_oid: i32) {
     start_feed(world, pet_oid);
 }
 
-/// `PetItemList` for the owner — the pet's inventory is only ever shown to the
-/// player who owns it.
 pub(crate) fn send_pet_item_list(world: &World, owner_oid: i32) {
     let Some(pi) = world
         .objects
@@ -255,10 +221,6 @@ pub(crate) fn send_pet_item_list(world: &World, owner_oid: i32) {
     );
 }
 
-/// `PetInventoryUpdate` for the owner: `Pet.destroyItem`,
-/// `destroyItemByItemId` and `transferItem` send what changed in the pet's bag
-/// (`Pet.sendPacket` reaches the owner). Nothing goes out when nothing moved,
-/// as Java returns before building the packet.
 fn send_pet_inventory_update(
     world: &World,
     owner_oid: i32,
@@ -290,12 +252,8 @@ fn send_pet_inventory_update(
     );
 }
 
-/// `PetFood.useFood` for a pet: one item is destroyed, the skill's animation
-/// is shown and its effects applied, the status is refreshed, and a pet that
-/// is still hungry says so.
 fn eat_food(world: &mut World, owner: i32, pet_oid: i32, food_id: i32) {
     use network::server_packets::sm_ids;
-    // `pet.destroyItem(…)`, which sends the `PetInventoryUpdate`.
     let changes = world
         .objects
         .get_component_mut::<data::model::inventory::PetInventory>(&owner)
@@ -305,7 +263,6 @@ fn eat_food(world: &mut World, owner: i32, pet_oid: i32, food_id: i32) {
     for (skill_id, skill_level) in item_skills(world, food_id) {
         apply_food_skill(world, pet_oid, skill_id, skill_level);
     }
-    // `pet.broadcastStatusUpdate()`.
     send_pet_info(world, owner, pet_oid, PetInfoKind::Default);
     if is_hungry(world, pet_oid) {
         notify_owner(
@@ -317,15 +274,10 @@ fn eat_food(world: &mut World, owner: i32, pet_oid: i32, food_id: i32) {
     }
 }
 
-/// Run one food skill's effects on the pet. Only `Feed` is meaningful today;
-/// going through the skill (rather than hard-coding a bar bump) is what lets a
-/// food item that also heals work when those effects land.
 fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level: i32) {
     let Some(skill) = world.data.skill_data.get(skill_id, skill_level) else {
         return;
     };
-    // `pet.broadcastSkillPacket(new MagicSkillUse(pet, pet, skillId,
-    // skillLevel, 0, 0), pet)`.
     if let Some(pos) = crate::game_loop::space::position::maybe_position(world, pet_oid) {
         let at = (pet_oid, pos.x, pos.y, pos.z);
         let pkt = server_packets::magic_skill_use_raw(at, at, skill_id, skill_level, 0, 0, None);
@@ -338,7 +290,6 @@ fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level:
     }
 }
 
-/// An item on its way between a player and their pet.
 struct PetTransfer {
     owner: i32,
     pet_oid: i32,
@@ -346,9 +297,6 @@ struct PetTransfer {
     amount: i64,
 }
 
-/// How both transfer packets, `(objectId: i32, count: i64)`, begin: the pet is
-/// out, the Transaction flood gate lets the request through (`too_fast` is its
-/// refusal) and no item window is open. `None` when the request goes no further.
 fn requested_transfer(
     world: &mut World,
     client_id: u32,
@@ -372,10 +320,6 @@ fn requested_transfer(
     })
 }
 
-/// `RequestGiveItemToPet` (0x95) — move an item from the owner's inventory into
-/// the pet's. This is how food reaches the pet at all: Java's `PetFood` handler
-/// refuses an unmounted *player*, so the owner cannot eat it on the pet's
-/// behalf.
 pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &[u8]) {
     use network::server_packets::sm_ids;
     let Some(PetTransfer {
@@ -447,7 +391,6 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
         );
         return;
     }
-    // `PetInventory.validateCapacity(item)` and `validateWeight(item, count)`.
     let Some(pet_load) = world
         .objects
         .get_component::<data::model::inventory::PetInventory>(&owner)
@@ -475,9 +418,6 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
         );
         return;
     }
-    // `player.transferItem`: `checkItemManipulation(objectId, count,
-    // "transfer")`, then the inventory's transfer, which takes a worn item
-    // off first (`Inventory.removeItem`).
     if crate::game_loop::items::item_lock::check_item_manipulation(world, owner, object_id, amount)
         .is_none()
     {
@@ -498,8 +438,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
 
-/// `RequestGetItemFromPet` (0x2C) — the reverse transfer. Java's
-/// `Pet.transferItem` makes no weight or slot check on the owner.
+/// There is deliberately no weight or slot check on the owner.
 pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(PetTransfer {
         owner,
@@ -531,12 +470,9 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
         );
         return;
     }
-    // The pet inventory's transfer takes a worn item off first.
     if worn {
         equip_pet_item(world, owner, pet_oid, object_id);
     }
-    // `Pet.transferItem`: the pet's stack is modified, or removed when it all
-    // left — exactly what `remove_by_object_id` reports.
     let pet_change = world
         .objects
         .get_component_mut::<data::model::inventory::PetInventory>(&owner)
@@ -545,24 +481,18 @@ pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: 
         return;
     };
     let World { data, objects, .. } = world;
-    // F131: Java sends the owner an `InventoryUpdate` only when the item
-    // merged into a stack they already held, so a new item stays out of the
-    // client's bag until the next full list. The port always sends it.
     let changes = objects
         .get_component_mut::<data::model::inventory::Inventory>(&owner)
         .and_then(|inv| inv.receive_moved(&data.item_data, next_oid, &item, amount))
         .into_iter()
         .collect::<Vec<_>>();
-    // `transferItem` sends the pet's update ahead of the owner's.
+    // The pet's inventory update goes ahead of the owner's.
     send_pet_inventory_update(world, owner, pet_change.as_slice());
     inventory::send_inventory_update(world, owner, &changes);
     send_pet_item_list(world, owner);
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }
 
-/// `RequestPetUseItem` (0x94) — the owner clicks an item in the pet's window.
-/// Only the `PetFood` handler is ported; anything else is ignored rather than
-/// silently consumed.
 pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]) {
     use data::item_data::kinds::ItemHandler;
     use network::server_packets::sm_ids;
@@ -576,7 +506,6 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     let Some(pet_oid) = pet_of(world, owner) else {
         return;
     };
-    // `canUseItem()`, after the no-pet return.
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
@@ -592,16 +521,11 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     };
 
-    // `if (!item.getTemplate().isForNpc())` — Java's first gate on this
-    // packet, and the reason the pet window cannot be used to feed a pet
-    // anything at all: 508 items on this dist declare `for_npc`, and nothing
-    // else may be handed over.
     if !world.data.item_data.get(item_id).is_some_and(|t| t.for_npc) {
         notify_owner(world, owner, sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM, &[]);
         return;
     }
 
-    // `player.isAlikeDead() || pet.isDead()`.
     if crate::game_loop::helpers::is_alike_dead(world, owner)
         || crate::game_loop::helpers::is_dead(world, pet_oid)
     {
@@ -613,18 +537,12 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    // The pet's own stamp: a use still cooling down is dropped silently.
     let Some(reuse) =
         crate::game_loop::items::item_reuse::ready_with(world, pet_oid, object_id, item_id)
     else {
         return;
     };
 
-    // `if (!item.isEquipped() && !item.getTemplate().checkCondition(pet, pet,
-    // true))` — evaluated against the **pet**, which is what makes
-    // `categoryType="STRIDER"` on a saddle mean the wearer and not the owner.
-    // A failing block answers with `THIS_PET_CANNOT_USE_THIS_ITEM` rather than
-    // its own message (`checkCondition`'s `isSummon` arm).
     let worn = world
         .objects
         .get_component::<data::model::inventory::PetInventory>(&owner)
@@ -637,16 +555,11 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
-    // Java `RequestPetUseItem`: an **equippable** item is worn rather than
-    // consumed (`useEquippableItem`), which is how a battle pet gets its
-    // armour. 96 pet-armour items ship on this dist.
     if template
         .as_ref()
         .is_some_and(data::item_data::template::ItemTemplate::is_equipable)
     {
-        // `useItem`'s own gate: pet gear is *defined* by carrying conditions,
-        // so an equippable item with none is refused outright — the port had
-        // been equipping any equippable item the pet window offered.
+        // An equippable item without conditions is not pet gear and is refused.
         if !template
             .as_ref()
             .is_some_and(crate::game_loop::items::is_condition_attached)
@@ -654,8 +567,6 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
             notify_owner(world, owner, sm_ids::THIS_PET_CANNOT_USE_THIS_ITEM, &[]);
             return;
         }
-        // `YOUR_PET_TOOK_OFF_S1` / `YOUR_PET_PUT_ON_S1`, ahead of the
-        // `PetItemList` the equip sends.
         notify_owner(
             world,
             owner,
@@ -670,9 +581,6 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
-    // The handler, as Java's `useItem` dispatches it for a pet: food, the
-    // item-skill family, and the player-only shot handlers, which answer
-    // "cannot carry". An item with no handler "cannot use".
     match template.as_ref().map(|t| t.handler) {
         Some(ItemHandler::PetFood) => {}
         Some(
@@ -683,7 +591,6 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
                 .get_component::<data::model::inventory::PetInventory>(&owner)
                 .and_then(|pi| pi.0.by_object_id(object_id).copied());
             if super::pet_items::use_item(world, owner, pet_oid, object_id, h) {
-                // The handler's `pet.destroyItem(…, 1)` sends the pet's update.
                 let after = world
                     .objects
                     .get_component::<data::model::inventory::PetInventory>(&owner)
@@ -710,7 +617,6 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
         }
     }
 
-    // `if (playable.isPet() && !canEatFoodId(item.getId()))` → refuse.
     let eats = npc_template_id(world, pet_oid)
         .and_then(|id| world.data.pet_data.get(id))
         .is_some_and(|t| t.food.contains(&item_id));
@@ -723,8 +629,6 @@ pub(crate) fn handle_pet_use_item(world: &mut World, client_id: u32, body: &[u8]
     finish_pet_use(world, owner, pet_oid, object_id, item_id, reuse);
 }
 
-/// `useItem` after a handler answered `true`: the reuse stamp, `PetItemList`
-/// and `updateAndBroadcastStatus`.
 fn finish_pet_use(
     world: &mut World,
     owner: i32,
@@ -733,8 +637,6 @@ fn finish_pet_use(
     item_id: i32,
     reuse: i32,
 ) {
-    // Fixed (F134): Java stamps the owner, while the check above reads the
-    // pet, so a pet's item reuse never held. The stamp goes on the pet.
     if reuse > 0 {
         crate::game_loop::items::item_reuse::stamp(
             world,

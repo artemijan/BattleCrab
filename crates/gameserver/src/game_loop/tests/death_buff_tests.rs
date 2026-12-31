@@ -1,6 +1,3 @@
-//! Buffs and death (`Playable.doDie`): dying strips the buff list, unless
-//! Noblesse Blessing is up — then the blessing is the only thing lost.
-
 use super::*;
 use crate::game_loop::combat::death;
 use crate::game_loop::skills::abnormal;
@@ -14,12 +11,8 @@ const KILLER: i32 = 2002;
 const VICTIM_CID: u32 = 1;
 const KILLER_CID: u32 = 2;
 
-/// Might-like buff (a real stat pump, so its removal is observable in the
-/// modifier maps too).
 const MIGHT_ID: i32 = 1068;
-/// Noblesse-Blessing-like: no stat modifier, the mechanic is the flag.
 const BLESS_ID: i32 = 9401;
-/// A `<stayAfterDeath>` buff — survives an ordinary death.
 const LASTING_ID: i32 = 9402;
 
 fn buff_skill(id: i32, effect: SkillEffect) -> Skill {
@@ -37,7 +30,6 @@ fn buff_skill(id: i32, effect: SkillEffect) -> Skill {
     }
 }
 
-/// The three buffs registered, and the victim beside its killer.
 fn death_buff_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = cast_test_world();
     let pump = || {
@@ -62,9 +54,6 @@ fn death_buff_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, victim)
 }
 
-// ---------------------------------------------------------------------------
-
-/// The plain case: death takes every buff with it.
 #[test]
 fn death_without_noblesse_strips_all_buffs() {
     let (mut world, _victim) = death_buff_world();
@@ -85,9 +74,6 @@ fn death_without_noblesse_strips_all_buffs() {
     );
 }
 
-/// Noblesse Blessing up: every other buff rides through death, and the
-/// blessing itself is the one casualty (`Playable.doDie`). It is single-use, not
-/// a standing exemption: the next death clears the survivors.
 #[test]
 fn noblesse_blessing_keeps_buffs_and_consumes_itself() {
     let (mut world, _victim) = death_buff_world();
@@ -112,7 +98,6 @@ fn noblesse_blessing_keeps_buffs_and_consumes_itself() {
         "and its flag went with it"
     );
 
-    // Revive so the second `doDie` isn't the already-dead no-op.
     let v = world.vitals_mut(VICTIM);
     v.dead = false;
     v.cur_hp = 1.0;
@@ -120,8 +105,6 @@ fn noblesse_blessing_keeps_buffs_and_consumes_itself() {
     assert!(live_buffs(&world, VICTIM).is_empty(), "the second death");
 }
 
-/// `<stayAfterDeath>` buffs are the other exemption, and they don't need the
-/// blessing (`stopAllEffectsExceptThoseThatLastThroughDeath`).
 #[test]
 fn stay_after_death_buffs_survive_an_unblessed_death() {
     let (mut world, _victim) = death_buff_world();
@@ -138,9 +121,6 @@ fn stay_after_death_buffs_survive_an_unblessed_death() {
     );
 }
 
-/// `Creature.doDie`'s `setTarget(null)` tells the dead player's client, or it
-/// keeps showing a target the server no longer has (`//kill` after a death:
-/// "Invalid target").
 #[test]
 fn death_clears_the_target_on_the_client_too() {
     let (mut world, mut victim) = death_buff_world();

@@ -1,11 +1,3 @@
-//! Tarti (34365) at the player's side in the Hatchling Nest (269), the
-//! Hatchling Cage (270) and Antharas' Nest (271) — port of
-//! `dist/game/data/scripts/ai/others/BalthusKnights/Helper/TartiFriend/`.
-//!
-//! F253: Tarti's third line in the nest and the second in the cage were never
-//! heard, the dice going from nothing. The spell was cast from wherever Tarti
-//! stood, and stopped them on their way to the target.
-
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::balthus_knights::antharas_nest::{
@@ -17,9 +9,7 @@ use crate::scripts::instances::balthus_knights::hatchling_nests::{CAGE, NEST};
 const TARTI: i32 = 34365;
 const HYDRO_ATTACK: i32 = 32131;
 
-/// "Who'll be surprised the most if we become the Balthus Knights?" and two more.
 const NEST_LINES: i32 = 1_717_915;
-/// "It looks just like the hatchling we saw before, doesn't it?" and one more.
 const CAGE_LINES: i32 = 1_717_918;
 const I_LL_PROTECT_YOU: i32 = 1_717_920;
 const COULD_POLYMORPH: i32 = 1_717_921;

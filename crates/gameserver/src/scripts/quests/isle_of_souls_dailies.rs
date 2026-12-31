@@ -1,16 +1,3 @@
-//! The Isle of Souls' dailies (587, 588, 752, 753) — port of
-//! `Q00587_MoreAggressiveOperation`, `Q00588_HeadOnCrash`,
-//! `Q00752_UncoverTheSecret` and `Q00753_ReactingToACrisis` in
-//! `dist/game/data/scripts/quests/`: two by Hesed, two by Verna. Penny's
-//! missions 567 and 568 ([`crate::scripts::quests::isle_of_souls_missions`]) want a pair each.
-//!
-//! F176 on the start buttons. F215: 588, 752 and 753 paid at any step; 588's
-//! first click on the next day said "no quest"; and 753 finished again, with
-//! its sound, at every kill after the last.
-//!
-//! Nothing in the datapack spawns 588's Spicula Larva, in this chronicle or
-//! any other of Java's.
-
 use crate::game_loop::quests::tables::{
     Button,
     Press::{Accept, AcceptWith, Do, Show},
@@ -26,7 +13,6 @@ const HESED: i32 = 33780;
 const VERNA: i32 = 33796;
 const SCROLL_OF_ESCAPE_ISLE_OF_SOULS_HARBOR: i32 = 36082;
 
-/// The talk all four have: done today, the offer, under way, ready.
 fn daily_talk(
     script: &dyn QuestScript,
     ctx: &mut QuestCtx,
@@ -56,7 +42,6 @@ fn daily_talk(
     page.to_string()
 }
 
-/// 752 and 753: level 93, and the Mysterious Journey behind them.
 fn after_the_journey(ctx: &QuestCtx) -> Option<String> {
     if ctx.player_level() < 93 {
         Some("lvl.htm".to_string())
@@ -71,7 +56,6 @@ pub const MORE_AGGRESSIVE_OPERATION: &str = "Q00587_MoreAggressiveOperation";
 const BERSERK_CONTROL_GOLEM: i32 = 24130;
 const CONTROL_GOLEM: i32 = 23261;
 const CONTROL_MODULE: i32 = 48383;
-/// Around the tents: Yin Spicula, Spiculas 1 to 6, and the golems.
 #[rustfmt::skip]
 const TENT_KILLS: [i32; 17] = [
     23254, 23246, 23247, 23248, 23249, 23250, 23251,
@@ -81,10 +65,8 @@ const TENT_KILLS: [i32; 17] = [
 const TENT_KILLED: &str = "killed_23254";
 const TENT_NEEDED: i32 = 400;
 const MODULES_NEEDED: i64 = 4;
-/// `NpcStringId.DEFEAT_MONSTERS_AROUND_THE_TENT`.
 const DEFEAT_MONSTERS_AROUND_THE_TENT: i32 = 58711;
 
-/// The buttons on its pages.
 const BUTTONS_587: &[Button] = &[
     ("33780-02.htm", Show),
     ("33780-03.htm", Show),
@@ -143,7 +125,6 @@ impl QuestScript for Q00587MoreAggressiveOperation {
         }
         let player = ctx.player;
         match ctx.npc_id {
-            // Half of them go berserk, and one of those may have a module.
             CONTROL_GOLEM => {
                 if ctx.roll(100) < 50
                     && let Some((x, y, z, _)) = ctx.npc_location(ctx.npc)
@@ -186,10 +167,8 @@ impl QuestScript for Q00587MoreAggressiveOperation {
 pub const HEAD_ON_CRASH: &str = "Q00588_HeadOnCrash";
 const SPICULA_LARVA: i32 = 23304;
 const KILL_COUNT: &str = "KillCount";
-/// `NpcStringId.DEFEATED_SPICULA_LARVA`.
 const DEFEATED_SPICULA_LARVA: i32 = 58811;
 
-/// The buttons on its pages.
 const BUTTONS_588: &[Button] = &[
     ("33796-02.htm", Accept),
     (
@@ -258,15 +237,12 @@ impl QuestScript for Q00588HeadOnCrash {
 pub const UNCOVER_THE_SECRET: &str = "Q00752_UncoverTheSecret";
 const YINS_TRACE: i32 = 36074;
 const YINS_ENIGMATIC_TRACE: i32 = 36075;
-/// Yin Spicula, Spicula Elite Guard and Soldier have Yin's Trace; Spiculas 1
-/// to 6 and the golems (Twosword, Screw, Light, Broken-bodied) the other.
 #[rustfmt::skip]
 const TRACED: [i32; 13] = [
     23254, 23303, 23262,
     23246, 23247, 23248, 23249, 23250, 23251, 23257, 23267, 23255, 23259,
 ];
 
-/// The buttons on its pages.
 const BUTTONS_752: &[Button] = &[
     ("33780-02.htm", Show),
     ("33780-03.htm", Show),
@@ -346,9 +322,7 @@ impl QuestScript for Q00752UncoverTheSecret {
 pub const REACTING_TO_A_CRISIS: &str = "Q00753_ReactingToACrisis";
 const GOLEM_GENERATOR: i32 = 19296;
 const BATTLE_GOLEM: i32 = 23269;
-/// Patrol Fighter and Archer, Spicula Fighter and Archer; then the three who
-/// may have a Golem Generator with them: Spicula Elite Captain, Spicula
-/// Captain, Chief Scout.
+/// The last three may have a Golem Generator with them.
 const CRISIS_KILLS: [i32; 8] = [
     23270,
     23271,
@@ -363,17 +337,13 @@ const OFFICERS: [i32; 3] = [23274, 23275, 23276];
 const RED_GATE_KEY: i32 = 36054;
 const KEYS_NEEDED: i64 = 30;
 const VERNAS_VACCINE: i32 = 36065;
-/// Its skill: half a Golem Generator's HP.
 const VACCINE: i32 = 9584;
 const GENERATORS_DOWN: &str = "19296";
 const GENERATORS_NEEDED: i32 = 5;
-// NpcStringIds
 const THE_GOLEM_GENERATOR_HAS_APPEARED: i32 = 1_802_298;
 const USE_VACCINE_ON_GOLEM_GENERATOR: (i32, bool) = (539_354, true);
-/// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
 
-/// The buttons on its pages.
 const BUTTONS_753: &[Button] = &[
     ("33796-02.htm", AcceptWith(&[Give(VERNAS_VACCINE, 1)])),
     (
@@ -432,8 +402,7 @@ impl QuestScript for Q00753ReactingToACrisis {
 
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {
         let (npc, player) = (ctx.npc, ctx.player);
-        // Java asks whether the generator is the caster's target now
-        // (`player.getTarget() == npc`), not whether the skill struck it.
+        // This asks for the caster's current target, not whom the skill struck.
         if skill_id == VACCINE && ctx.player_target() == Some(npc) && !ctx.is_oid_dead(npc) {
             let half = ctx.npc_max_hp(npc) * 0.5;
             ctx.npc_reduce_current_hp(npc, half, player);
@@ -441,7 +410,6 @@ impl QuestScript for Q00753ReactingToACrisis {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // With or without the quest.
         if OFFICERS.contains(&ctx.npc_id)
             && ctx.roll(100) < 10
             && let Some((x, y, z, _)) = ctx.npc_location(ctx.npc)
@@ -477,8 +445,6 @@ impl QuestScript for Q00753ReactingToACrisis {
         }
     }
 
-    /// Java sends the count only with a generator's death, so it was gone
-    /// after a relog.
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {
         kills::log_begun(ctx, 1, USE_VACCINE_ON_GOLEM_GENERATOR, GENERATORS_DOWN)
     }

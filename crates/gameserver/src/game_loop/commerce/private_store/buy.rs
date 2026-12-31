@@ -1,8 +1,5 @@
-//! The buy store, the mirror image of the sell store: the owner posts what
-//! they *want* and sits on the adena; a customer walks up and sells into it. The
-//! wanted lines are keyed by item id (the owner holds nothing yet), and the
-//! owner's adena is checked when the store opens and again per sale (Java
-//! re-checks because the owner can spend elsewhere while the store stands).
+//! Wanted lines are keyed by item id; the owner's adena is checked at store
+//! opening and again per sale, since it can be spent elsewhere.
 
 use super::{
     buy_store_limit, can_open_private_store, close_store, in_no_store_zone, instance,
@@ -24,8 +21,6 @@ use network::server_packets::{self as sp, StoreLine};
 pub(super) const STORE_TYPE_BUY: u8 = 3;
 pub(super) const STORE_TYPE_BUY_MANAGE: u8 = 4;
 
-/// `RequestPrivateStoreManageBuy` (0x99): a dead or Olympiad player is
-/// ignored; anyone else goes through `Player.tryOpenPrivateBuyStore`.
 pub(crate) fn open_manage_buy(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -55,9 +50,6 @@ pub(crate) fn open_manage_buy(world: &mut World, client_id: u32) {
     }
 }
 
-/// Re-send `PrivateStoreManageListBuy` **without** touching the store type —
-/// what Java does on every `SetPrivateStoreListBuy` refusal (the player is
-/// already in `BUY_MANAGE` from opening the window).
 pub(super) fn send_manage_buy_window(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -66,16 +58,14 @@ pub(super) fn send_manage_buy_window(world: &mut World, client_id: u32) {
         let Some(inv) = world.objects.get_component::<Inventory>(&owner) else {
             return;
         };
-        // Java `getUniqueItems(false, true, true)`: one line per item id, no
-        // adena, and only items `isAvailable(owner, false, false)`.
         let mut seen = rustc_hash::FxHashSet::default();
         let inventory: Vec<StoreLine> = inv
             .unequipped_with_templates(&world.data.item_data)
             .filter(|(it, t)| {
                 crate::game_loop::items::item_lock::is_available(world, owner, it, t, false, false)
             })
-            // The duplicate check runs on what was kept, so an equipped first
-            // copy doesn't hide a spare one.
+            // Dedupe after filtering, so an equipped first copy does not hide a
+            // spare one.
             .filter(|(it, _)| seen.insert(it.item_id))
             .map(|(it, t)| StoreLine {
                 item: *it,
@@ -97,7 +87,6 @@ pub(super) fn send_manage_buy_window(world: &mut World, client_id: u32) {
     }
 }
 
-/// `SetPrivateStoreListBuy` (0x9A): open the buy store.
 pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -138,7 +127,7 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
         send_to_client(world, client_id, sp::action_failed());
         return;
     }
-    // `tradeList.clear()` comes before the slot check; the title stays.
+    // The list is cleared before the slot check; the title stays.
     let title = world
         .objects
         .get_component::<PrivateBuyStore>(&owner)
@@ -173,15 +162,13 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
             );
             return;
         }
-        // `addItemByItemId`'s silent refusals; the line counts toward the
-        // total either way.
+        // A silently refused line still counts toward the total.
         let accepted = world.data.item_data.get(line.item_id).is_some_and(|t| {
             t.is_tradable() && !t.is_quest_item && (t.is_stackable || line.count <= 1)
         });
         if accepted && let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner)
         {
-            // `new TradeItem(template, count, price)`: the packet's enchant
-            // is not kept, a wanted line is always +0.
+            // A wanted line is always +0: the packet's enchant is not kept.
             store.items.push(WantedItem {
                 item_id: line.item_id,
                 count: line.count,
@@ -216,11 +203,8 @@ pub(crate) fn handle_set_list_buy(world: &mut World, client_id: u32, body: &[u8]
     broadcast::broadcast_including_self(world, owner, &sp::msg_buy(owner, &title));
 }
 
-/// A customer clicked a buy-store owner: show them what is wanted — Java
-/// `PrivateStoreListBuy(viewer, owner)`. Every wanted line goes out, in list
-/// order, so the slot the client sends back indexes the full list;
-/// `PlayerInventory.adjustAvailableItem` only fills in the viewer's side of
-/// each line.
+/// Every wanted line goes out in list order, because the slot the client sends
+/// back indexes the full list.
 pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, owner: i32) {
     if world
         .objects
@@ -230,8 +214,6 @@ pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, o
     {
         return;
     }
-    // "Update SellList for case inventory content has changed": Java
-    // refreshes the owner's *sell* list here.
     update_sell_items(world, owner);
     let packet = {
         let viewer_inv = world.objects.get_component::<Inventory>(&viewer);
@@ -240,11 +222,6 @@ pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, o
             .map(|mut line| {
                 let wanted = line.item.count;
                 let item_id = line.item.item_id;
-                // `adjustAvailableItem`: the line is fillable when the viewer
-                // holds a copy that is not equipable or not worn. It then
-                // takes the object id and enchant of the viewer's first copy
-                // (`getItemByItemId`) and no more than that copy's count;
-                // otherwise its count is 0.
                 let sellable = viewer_inv.is_some_and(|inv| {
                     inv.items().iter().any(|it| {
                         it.item_id == item_id
@@ -271,10 +248,6 @@ pub(crate) fn open_seller_view(world: &mut World, client_id: u32, viewer: i32, o
     send_to_client(world, client_id, packet);
 }
 
-/// `RequestPrivateStoreSell` (0x9F): a customer fills `owner`'s buy store —
-/// items customer → owner, adena owner → customer. Ends
-/// `setPrivateStoreType(NONE)` + `broadcastUserInfo` once every line is
-/// filled.
 pub(crate) fn handle_store_sell(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::PrivateStoreItemList::read_store_sell(body) else {
         return;
@@ -333,15 +306,14 @@ fn lock_buy_store(world: &mut World, owner: i32) {
     world.comp_edit(owner, |store: &mut PrivateBuyStore| store.locked = true);
 }
 
-/// Java `TradeList.privateStoreSell`: true once at least one line moved.
 fn private_store_sell(
     world: &mut World,
     seller: i32,
     owner: i32,
     mut requested: Vec<cp::commerce::StoreSellLine>,
 ) -> bool {
-    // Java's `sellerItems` snapshot: the slots index it, so it keeps its
-    // length for the whole request.
+    // The client's slots index this list, so it keeps its length for the whole
+    // request.
     let Some(mut store) = world
         .objects
         .get_component::<PrivateBuyStore>(&owner)
@@ -357,13 +329,8 @@ fn private_store_sell(
     let mut ok = false;
     let mut total_price: i64 = 0;
     for item in &mut requested {
-        // The first wanted line with this item id; only a matching price
-        // with something left to take counts as found.
-        //
-        // Java bug, fixed: Java clamps every request line against the
-        // snapshot's untouched counts, so a request repeating a line sold the
-        // store more than it wanted. Each sale below is taken off the
-        // snapshot too, and a line already filled is passed over.
+        // Each sale is taken off the snapshot too, or a repeated request line
+        // sells the store more than it wanted.
         let found = match store
             .items
             .iter()
@@ -400,9 +367,6 @@ fn private_store_sell(
         if store.items[slot.to_usize() - 1].item_id != item.item_id {
             continue;
         }
-        // Java tries the wanted line's object id first; a buy list holds item
-        // templates, whose object id is 0, so it always falls back to the
-        // seller's first instance of the item id.
         let Some(object_id) = world
             .objects
             .get_component::<Inventory>(&seller)
@@ -427,7 +391,6 @@ fn private_store_sell(
         }
         world.unsaved_moves.link(seller, owner);
         inventory::give_transferred_item(world, owner, &old, item.count);
-        // `removeItem(-1, itemId, count)`.
         if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner)
             && let Some(i) = store.items.iter().position(|w| w.item_id == item.item_id)
         {
@@ -469,7 +432,6 @@ fn private_store_sell(
     ok
 }
 
-/// Whether the object is a buy-store owner (for `Action` routing).
 pub(crate) fn is_buy_store_owner(world: &World, oid: i32) -> bool {
     world
         .objects
@@ -478,8 +440,6 @@ pub(crate) fn is_buy_store_owner(world: &World, oid: i32) -> bool {
         == Some(STORE_TYPE_BUY)
 }
 
-/// The wanted lines as packet rows. The item block wants an instance, so each
-/// line is described by a synthetic one (object id 0 — nothing owns it yet).
 fn wanted_lines(world: &World, owner: i32) -> Vec<StoreLine<'_>> {
     world
         .objects

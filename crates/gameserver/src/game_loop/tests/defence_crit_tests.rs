@@ -1,18 +1,9 @@
-//! `DefenceCriticalRate` — the defender's side of the autoattack crit roll
-//! (G19).
-//!
-//! Salvation's `Formulas.calcCrit` reads it as a **reduction**: `(rate −
-//! DEFENCE_CRITICAL_RATE_ADD) · (1 − min(0.8, DEFENCE_CRITICAL_RATE − 1))`.
-//! A positive amount pushes the stat above 1 and strips that share of the
-//! attacker's rate. The roll is `Rnd.get(1000)`.
-
 use super::*;
 
 use data::model::formulas::physical::calc_auto_attack_crit;
 use data::model::movement::Position;
 use data::model::stats::Stat;
 
-/// `MaxPCritRate`'s default.
 const CAP: f64 = 500.0;
 
 fn crits(stat: f64, def_rate: f64, def_add: f64, lvl: i32, tlvl: i32, roll: i32) -> bool {
@@ -31,8 +22,6 @@ fn crits(stat: f64, def_rate: f64, def_add: f64, lvl: i32, tlvl: i32, roll: i32)
     )
 }
 
-/// What `auto_attack_crit_rate`, beside the formula, leaves out: each case is
-/// the last roll that crits, front position.
 #[test]
 fn the_defence_terms_in_combination() {
     for (why, stat, def_rate, def_add, lvl, tlvl, last) in [
@@ -82,9 +71,6 @@ fn the_defence_terms_in_combination() {
     }
 }
 
-/// Light Armor Mastery's shape: a passive whose defence-crit modifier Java
-/// gates on `<armorType>LIGHT</armorType>`. It folds only while the matching
-/// armour is worn, not on a naked character nor under heavy armour.
 #[test]
 fn an_armor_conditioned_passive_folds_only_with_that_armor() {
     use data::item_data::kinds::{ArmorType, ItemKind};

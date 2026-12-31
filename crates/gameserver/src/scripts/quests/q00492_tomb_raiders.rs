@@ -1,11 +1,3 @@
-//! Tomb Raiders (492) — port of
-//! `dist/game/data/scripts/quests/Q00492_TombRaiders/`: Zenya's daily from
-//! 80, fifty Relics of the Empire from the apparitions, paid in exp by
-//! level. Zenya turns away a player whose main class is awakened. F176: the
-//! start button checks nothing; the port checks level and state. F202: the
-//! quest ended as a daily but Zenya never offered it again, so it could be
-//! done once; the port takes it back up once the day is over.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -22,18 +14,11 @@ pub const QUEST_NAME: &str = "Q00492_TombRaiders";
 
 const ZENYA: i32 = 32140;
 const RELICS_OF_THE_EMPIRE: i32 = 34769;
-const MONSTERS: [i32; 4] = [
-    23193, // Apparition Destroyer
-    23194, // Apparition Assassin
-    23195, // Apparition Sniper
-    23196, // Apparition Wizard
-];
+const MONSTERS: [i32; 4] = [23193, 23194, 23195, 23196];
 const MIN_LEVEL: i32 = 80;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.html")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[("32140-02.htm", Show), ("32140-03.htm", Accept)];
 
 pub struct Q00492TombRaiders;

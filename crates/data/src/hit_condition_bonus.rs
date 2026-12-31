@@ -1,9 +1,3 @@
-//! Port of `data/xml/HitConditionBonusData` — the auto-attack hit-chance
-//! modifiers from `data/stats/hitConditionBonus.xml`. The `rain` term is
-//! parsed but never applied: there is no weather (Java's rain check is
-//! commented out upstream too). The `dark` term **is** applied — the caller
-//! passes `game_time::is_night_at`, the same clock the night spawns use.
-
 use crate::xml;
 use quick_xml::events::Event;
 
@@ -20,7 +14,6 @@ pub struct HitConditionBonusData {
 }
 
 impl Default for HitConditionBonusData {
-    /// The stock XML values, doubling as the no-file default.
     fn default() -> Self {
         Self {
             front_bonus: 0.0,
@@ -66,12 +59,6 @@ impl HitConditionBonusData {
         out
     }
 
-    /// `getConditionBonus`, minus the rain term (no weather): 100 base,
-    /// ± elevation (z-diff > 50), + `dark` at night, + position bonus, as a
-    /// multiplier (Java divides by 100), floored at 0.
-    ///
-    /// `is_night` is Java's `GameTimeTaskManager.isNight()`, passed in rather
-    /// than read here so the data layer stays clock-free.
     #[must_use]
     pub fn condition_bonus(
         &self,
@@ -104,8 +91,6 @@ mod tests {
     use super::*;
     use crate::model::movement::Position;
 
-    /// Percent points on a base of 100: the height past 50, the night, and
-    /// where the attacker stands.
     #[test]
     fn height_night_and_position_add_up() {
         let data = HitConditionBonusData {
@@ -116,7 +101,6 @@ mod tests {
             low_bonus: -16.0,
             dark_bonus: -32.0,
         };
-        // (attacker's height over the target, position, night, percent)
         for (dz, position, night, want) in [
             (0, Position::Front, false, 101.0),
             (50, Position::Side, false, 102.0),

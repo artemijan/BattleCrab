@@ -1,22 +1,3 @@
-//! `bypasshandlers/Observation` — the Broadcasting Tower's spectator seats, and
-//! `Player.enterObserverMode` / `leaveObserverMode` behind them.
-//!
-//! A tower sells a view: pay the fee, get teleported to a fixed camera point
-//! and put into free-look mode until the client asks to come back. Java uses it
-//! for three things — the Coliseum stands, the nine castle siege overlooks, and
-//! the Oracle Dusk/Dawn galleries — all off one table of 31 positions.
-//!
-//! Exactly one `BroadcastingTower` npc ships (31031). Its htmls under
-//! `data/html/observation/` bind all three verbs: `observe 18`-`20` (the
-//! Coliseum), `observeSiege 0`-`17` (the castle overlooks, refused outside a
-//! running siege) and `observeOracle 21`-`30` (the Dusk/Dawn galleries).
-//!
-//! This is the **plain** observer mode, not the Olympiad's
-//! (`olympiad::observer`). Java keeps one `_observerMode` flag for both but two
-//! enter/leave pairs and two client packets, so the port keeps two components
-//! for the same reason — the Olympiad viewer is scoped into a match instance
-//! and answers `ExOlympiadMode`, this one is not and answers `ObservationMode`.
-
 use crate::game_loop::helpers::{
     send_action_failed, send_message, send_sm_bare_to_client, send_to_client,
 };
@@ -25,48 +6,35 @@ use crate::game_loop::world::World;
 use data::model::components::player::Observing;
 use network::server_packets::{self, sm_ids};
 
-/// Java's `LOCATIONS` table: `(x, y, z, cost)`. The index is the bypass's
-/// second token, so the order is load-bearing — a shifted row sells the wrong
-/// view.
+/// (x, y, z, cost). The index is the bypass's second token, so a shifted row
+/// sells the wrong view.
 const LOCATIONS: &[(i32, i32, i32, i64)] = &[
-    // Gludio
     (-18347, 114_000, -2360, 500),
     (-18347, 113_255, -2447, 500),
-    // Dion
     (22321, 155_785, -2604, 500),
     (22321, 156_492, -2627, 500),
-    // Giran
     (112_000, 144_864, -2445, 500),
     (112_657, 144_864, -2525, 500),
-    // Innadril
     (116_260, 244_600, -775, 500),
     (116_260, 245_264, -721, 500),
-    // Oren
     (78100, 36950, -2242, 500),
     (78744, 36950, -2244, 500),
-    // Aden
     (147_457, 9601, -233, 500),
     (147_457, 8720, -252, 500),
-    // Goddard
     (147_542, -43543, -1328, 500),
     (147_465, -45259, -1328, 500),
-    // Rune
     (20598, -49113, -300, 500),
     (18702, -49150, -600, 500),
-    // Schuttgart
     (77541, -147_447, 353, 500),
     (77541, -149_245, 353, 500),
-    // Coliseum — indexes 18, 19, 20, the only three this dist's htmls bind.
     (148_416, 46724, -3000, 80),
     (149_500, 46724, -3000, 80),
     (150_511, 46724, -3000, 80),
-    // Dusk (Seven Signs)
     (-77200, 88500, -4800, 500),
     (-75320, 87135, -4800, 500),
     (-76840, 85770, -4800, 500),
     (-76840, 85770, -4800, 500),
     (-79950, 85165, -4800, 500),
-    // Dawn (Seven Signs)
     (-79185, 112_725, -4300, 500),
     (-76175, 113_330, -4300, 500),
     (-74305, 111_965, -4300, 500),
@@ -74,7 +42,6 @@ const LOCATIONS: &[(i32, i32, i32, i64)] = &[
     (-78930, 110_005, -4300, 500),
 ];
 
-/// `Observation.useBypass`. `verb` is already lower-cased by the bypass router.
 pub(crate) fn handle_bypass(
     world: &mut World,
     client_id: u32,
@@ -83,12 +50,9 @@ pub(crate) fn handle_bypass(
     verb: &str,
     args: &str,
 ) {
-    // `if (!(target instanceof BroadcastingTower)) return false` — the seats
-    // are the tower's, and a bypass forged at another NPC buys nothing.
     if !crate::game_loop::npc::is_of_type(world, npc_object_id, "BroadcastingTower") {
         return;
     }
-    // A summon would be left behind by the teleport.
     if crate::game_loop::servitor::first_servitor(world, player_oid).is_some()
         || crate::game_loop::servitor::pet_of(world, player_oid).is_some()
     {
@@ -108,8 +72,6 @@ pub(crate) fn handle_bypass(
         return;
     }
 
-    // `Integer.parseInt(command.split(" ")[1])` — Java logs and bails on a
-    // non-numeric tail, and range-checks the index against the table.
     let Some(param) = args
         .split_whitespace()
         .next()
@@ -135,9 +97,6 @@ pub(crate) fn handle_bypass(
     do_observe(world, client_id, player_oid, x, y, z, cost);
 }
 
-/// Java's `doObserve`: charge the fee, and only on success enter the mode.
-/// `ActionFailed` goes out either way — the click is answered whether or not
-/// the player could afford it.
 fn do_observe(
     world: &mut World,
     client_id: u32,
@@ -147,22 +106,14 @@ fn do_observe(
     z: i32,
     cost: i64,
 ) {
-    // `reduceAdena(FEE, cost, npc, true)`: "not enough adena" when short, the
-    // inventory update and "$s1 Adena disappeared" when paid.
     if crate::game_loop::character::inventory::reduce_adena(world, client_id, player_oid, cost) {
         enter_observer_mode(world, client_id, player_oid, x, y, z);
-        // `player.sendItemList(false)` — the fee left the bag.
         crate::game_loop::items::handle_request_item_list(world, client_id);
     }
     send_action_failed(world, client_id);
 }
 
-/// `Player.enterObserverMode(loc)`: `setLastLocation`, Hide comes off,
-/// `setObserving(true)` (target dropped, invulnerable, invisible), then
-/// `ObservationMode`, the teleport and `UserInfo`. Left: `setBlockActions`,
-/// whose gates the observer's own checks (`Action`, `useMagic`) cover.
 fn enter_observer_mode(world: &mut World, client_id: u32, player_oid: i32, x: i32, y: i32, z: i32) {
-    // `setLastLocation()` — where `leaveObserverMode` puts them back.
     let Some(here) = maybe_position(world, player_oid) else {
         return;
     };
@@ -185,14 +136,6 @@ fn enter_observer_mode(world: &mut World, client_id: u32, player_oid: i32, x: i3
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
-/// `ObserverReturn` (0xC1) → `Player.leaveObserverMode`: back to where they
-/// started, out of free-look, and (a GM excepted) visible and vulnerable
-/// again.
-///
-/// A player who is not observing is ignored, exactly as Java's
-/// `if (player.inObserverMode())` guard does — which matters because the
-/// Olympiad viewer answers a *different* packet and must not be dropped by
-/// this one.
 pub(crate) fn handle_observer_return(world: &mut World, client_id: u32, player_oid: i32) {
     let Some(observing) = world
         .objects
@@ -219,13 +162,10 @@ pub(crate) fn handle_observer_return(world: &mut World, client_id: u32, player_o
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
-/// Java `Player.inObserverMode()` for the plain flavour.
 pub(crate) fn is_observing(world: &World, player_oid: i32) -> bool {
     world.objects.has_component::<Observing>(&player_oid)
 }
 
-/// Whether the player is a spectator, here or of the Olympiad, who may not do
-/// what they asked for; they are told so.
 pub(crate) fn refuse_spectator(world: &World, client_id: u32, player_oid: i32) -> bool {
     let refused = is_observing(world, player_oid)
         || crate::game_loop::olympiad::is_observing(world, player_oid);
@@ -240,11 +180,6 @@ pub(crate) fn refuse_spectator(world: &World, client_id: u32, player_oid: i32) -
     refused
 }
 
-/// `BroadcastingTower.showChatWindow`: the tower's own pages under
-/// `data/html/observation/`, the `-Oracle` set for a tower standing within 50
-/// (2D) of one of the four Oracle spots. The port showed the generic
-/// `default/` page (missing, so `npcdefault.htm`), and the `observe` links
-/// were out of reach.
 pub(crate) fn tower_page(world: &World, npc_oid: i32, template_id: i32, value: i32) -> String {
     const ORACLE: [(i32, i32); 4] = [
         (-79884, 86529),

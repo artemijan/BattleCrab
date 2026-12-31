@@ -1,23 +1,16 @@
-//! A folder for the logging sinks to write in, and reading back what they wrote.
-
-// Compiled as a test binary of its own as well, where nothing uses these.
 #![allow(dead_code)]
 
 use std::path::{Path, PathBuf};
 use std::time::{Duration, Instant};
 
-/// An empty folder that is the process's cwd until [`ScratchCwd::leave`].
-///
-/// Changing the process-wide cwd is safe only because each of these test
-/// binaries holds exactly one test and nextest runs it in its own process.
+/// Changing the cwd is safe only because each of these test binaries holds one
+/// test, in its own process.
 pub struct ScratchCwd {
     dir: PathBuf,
     original_cwd: PathBuf,
 }
 
 impl ScratchCwd {
-    /// Makes an empty temporary folder and enters it.
-    ///
     /// # Panics
     ///
     /// When the folder cannot be made or entered.
@@ -31,18 +24,12 @@ impl ScratchCwd {
         Self { dir, original_cwd }
     }
 
-    /// Leaves the cwd as it was before removing the folder underneath it.
     pub fn leave(self) {
         let _ = std::env::set_current_dir(&self.original_cwd);
         let _ = std::fs::remove_dir_all(&self.dir);
     }
 }
 
-/// Reads `path` until it contains `needle`, or the deadline passes.
-///
-/// A sink's guard joins the writer thread when it drops, so the content is
-/// normally there immediately; the retry only keeps the test off a knife edge
-/// if the flush and the filesystem disagree about timing.
 #[must_use]
 pub fn wait_for_contents(path: &Path, needle: &str) -> String {
     let deadline = Instant::now() + Duration::from_secs(5);
@@ -57,11 +44,7 @@ pub fn wait_for_contents(path: &Path, needle: &str) -> String {
     last
 }
 
-/// The one file of `dir` named `<stem>.….<extension>`.
-///
-/// Symlinks are skipped so the "latest" link cannot stand in for the real
-/// file: [`read_latest`] checks it separately, and picking it up by `read_dir`
-/// order would make a test pass with a dangling link.
+/// Skips symlinks, so the "latest" link cannot stand in for the real file.
 ///
 /// # Panics
 ///
@@ -85,14 +68,6 @@ pub fn find_file(dir: &Path, stem: &str, extension: &str) -> PathBuf {
     dir.join(found)
 }
 
-/// What the stable path an operator tails leads to.
-///
-/// Rotation dates the real filenames. `tracing-appender` builds the link target
-/// by joining the log directory onto the filename and then places the link
-/// *inside* that same directory, so the target only resolves when the directory
-/// handed to the appender is absolute. Hand it a relative one and every link
-/// dangles, which is exactly what this fails on.
-///
 /// # Panics
 ///
 /// When there is no link or it leads nowhere.

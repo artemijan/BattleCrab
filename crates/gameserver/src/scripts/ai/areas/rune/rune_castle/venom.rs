@@ -1,15 +1,3 @@
-//! Venom, the prisoner below Rune Castle — port of
-//! `ai/areas/Rune/RuneCastle/Venom/Venom.java`. For a day before the siege
-//! the gatekeeper lets people in to him; when all but one of the life control
-//! towers have fallen he breaks out and takes the throne, and sends whoever
-//! strikes him all over the castle.
-//!
-//! F257: nobody ever put him there, and after his death no siege brought him
-//! back, though the castle had him down as alive again. The dungeon opened
-//! two hours and a half before the siege, not a day, and only if the server
-//! was started in that time. Of the twelve places he sends people to he never
-//! chose the last.
-
 use crate::game_loop::combat::death::teleport_to_town;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::{introduce_npc, relocate_npc, spawn::spawn_npc_at};
@@ -36,7 +24,7 @@ const THRONE: (i32, i32, i32) = (11_025, -49_152, -537);
 const DUNGEON: (i32, i32, i32) = (11_882, -49_216, -3008);
 const DUNGEON_ENTRANCE: (i32, i32, i32) = (12_589, -49_044, -3008);
 const CUBE_PLACE: (i32, i32, i32, i32) = (12_047, -49_211, -3009, 0);
-/// All over the castle, with how far from the spot it may be.
+/// (x, y, z, how far from the spot one may land)
 const PLACES: [(i32, i32, i32, i32); 12] = [
     (12_860, -49_158, 976, 650),
     (14_878, -51_339, 1024, 100),
@@ -63,13 +51,11 @@ const WHO_DARES_TO_COVET: i32 = 1_010_623;
 const IT_S_NOT_OVER_YET: i32 = 1_010_626;
 const THE_DEFENSES_HAVE_FAILED: i32 = 1_010_632;
 
-/// He is at the throne, not in his prison.
 const FREE: &str = "free";
-/// How many are marked for the mass teleport (`_targets`); each is the
-/// variable `"marked {i}"`.
+/// How many are marked for the mass teleport; each is the variable `"marked
+/// {i}"`.
 const MARKED: &str = "marked";
 const MAX_MARKED: i32 = 10;
-/// The gatekeeper's deletion while Venom is dead.
 const KEEPER_GONE: &str = "keeper_gone";
 
 fn siege_goes_on(world: &World) -> bool {
@@ -93,8 +79,6 @@ fn imprison(world: &mut World) {
     }
 }
 
-/// `disableSkill(VENOM_TELEPORT / RANGE_TELEPORT, -1)` outside a siege and
-/// `enableSkill` in one: his own AI knows both from the template.
 fn lock_teleports(world: &mut World, venom: i32, locked: bool) {
     let ids = [TELEPORT.0, MASS_TELEPORT.0];
     if locked {
@@ -104,16 +88,13 @@ fn lock_teleports(world: &mut World, venom: i32, locked: bool) {
     }
 }
 
-/// Once the global variables are known.
+/// Call only once the global variables are loaded.
 pub(crate) fn start(world: &mut World) {
     if global_vars::get_i64(world, STATUS, ALIVE) == ALIVE {
         imprison(world);
     } else {
-        // Java places the spawns (`SpawnData.init`) after the global
-        // variables load, so the gatekeeper's `onSpawn` sees Venom dead and
-        // deletes him. The port's boot spawn runs before the variables
-        // arrive, when `on_spawn` read the default (alive): his removal is
-        // taken here instead.
+        // The boot spawn runs before the global variables load, when `on_spawn`
+        // still read Venom as alive: the gatekeeper is removed here instead.
         for keeper in world.npcs_with_id(GATEKEEPER).to_vec() {
             timers::add(world, NAME, KEEPER_GONE, 0, keeper, 0, false);
         }
@@ -141,8 +122,6 @@ pub(crate) fn on_siege_finish(world: &mut World, castle_id: i32) {
     }
     global_vars::set(world, STATUS, &ALIVE);
     restore_keepers(world);
-    // `changeLocation(PRISON)`: the living one goes back as he is, wounds and
-    // all; a fallen one comes back (F257).
     let Some(venom) = venom(world) else {
         imprison(world);
         return;
@@ -158,8 +137,6 @@ pub(crate) fn on_siege_finish(world: &mut World, castle_id: i32) {
     }
 }
 
-/// The gatekeeper's spawn lines, placed again when none of him stands: his
-/// deletion while Venom was dead stopped their respawn.
 fn restore_keepers(world: &mut World) {
     if !world.npcs_with_id(GATEKEEPER).is_empty() {
         return;
@@ -181,7 +158,6 @@ fn restore_keepers(world: &mut World) {
     }
 }
 
-/// Everyone he sends away he forgets.
 fn send_away(ctx: &mut QuestCtx, player: i32) {
     if ctx.is_oid_dead(player) {
         return;
@@ -261,8 +237,6 @@ impl QuestScript for Venom {
         &[VENOM]
     }
 
-    /// `onAggroRangeEnter`: in a siege one in three who come into his sight
-    /// is marked for the mass teleport, ten at the most.
     fn on_aggro_range_enter(&self, ctx: &mut QuestCtx) {
         let marked = ctx.npc_var_int(MARKED);
         if !siege_goes_on(ctx.world) || marked >= MAX_MARKED || ctx.roll(3) >= 1 {
@@ -277,12 +251,8 @@ impl QuestScript for Venom {
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {
-        // `onSpawn`'s tail: with Venom dead the gatekeeper is deleted. J,
-        // fixed: Java's `deleteMe` leaves his spawn line running, so he comes
-        // back every 60 s to be deleted again; here the deletion stops the
-        // respawn and a siege's end, which has Venom alive, brings him back
-        // (`restore_keepers`). On the next tick: the spawn is still
-        // registering him while the hook runs.
+        // The deletion waits for the next tick: the spawn is still registering
+        // him while the hook runs.
         if ctx.npc_id == GATEKEEPER {
             if global_vars::get_i64(ctx.world, STATUS, ALIVE) == DEAD {
                 ctx.add_timer(KEEPER_GONE, 0, ctx.npc, 0);
@@ -301,7 +271,8 @@ impl QuestScript for Venom {
         }
         match event {
             KEEPER_GONE => {
-                // `stopRespawn` before the delete (J, fixed: see `on_spawn`).
+                // Stop the respawn before the delete, or he comes back every 60
+                // s.
                 if let Some(n) = ctx.world.objects.get_component_mut::<Npc>(&npc) {
                     n.respawn_secs = 0;
                 }
@@ -359,9 +330,8 @@ impl QuestScript for Venom {
             return;
         }
         if skill_id == MASS_TELEPORT.0 {
-            // Those marked who stand within 250 of the target go with him.
-            // J, fixed: Java measures after the target is gone, from where
-            // he lands, so nobody went along.
+            // Measure who stands near the target before the target is
+            // teleported away.
             let centre = pos_of(ctx.world, player);
             let marked = ctx.npc_var_int(MARKED);
             let mut near = Vec::new();

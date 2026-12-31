@@ -1,17 +1,3 @@
-//! Seven Signs, Seal of the Emperor (196) — port of
-//! `dist/game/data/scripts/quests/Q00196_SevenSignsSealOfTheEmperor/`: after
-//! 195, Iason Heine summons the Merchant of Mammon, who sends the player to
-//! Shunaiman in the Disciples' Necropolis for the four Seals of Binding;
-//! Wood pays. F176: the start button checks nothing; the port checks level,
-//! 195 and state. F203: the merchant's buttons worked from any NPC, so
-//! `32584-05.html` pressed at Iason deleted Iason; they also worked for any
-//! player on the step, not just the one the merchant spoke to, and
-//! `DESPAWN` was a plain event. The Court Magician handed out another staff
-//! on every press. The port takes the merchant's buttons from the merchant
-//! and the player he claimed only, runs `DESPAWN` only as his timer, and
-//! gives one staff at a time. Java's script-wide busy flag is Iason's: he
-//! is busy while the merchant he summoned stands.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -36,15 +22,12 @@ const MIN_LEVEL: i32 = 79;
 const MERCHANT_AT: (i32, i32, i32, i32) = (109_743, 219_975, -3512, 0);
 const THE_ANCIENT_PROMISE_HAS_BEEN_FULFILLED: i32 = 19605;
 const WHO_DARES_SUMMON_THE_MERCHANT: i32 = 19624;
-/// Iason's var: the merchant he summoned.
 const MERCHANT: &str = "merchant";
 
-/// Whether `npc` is still in the world.
 fn present(ctx: &QuestCtx, npc: i32) -> bool {
     npc != 0 && ctx.npc_location(npc).is_some()
 }
 
-/// The two lines Shunaiman's weapons come with.
 fn einhasad_lines(ctx: &QuestCtx) {
     ctx.send_sm(sm_ids::BY_USING_THE_SKILL_OF_EINHASAD_S_HOLY_SWORD_DEFEAT_THE_EVIL_LILIMS);
     ctx.send_sm(
@@ -52,7 +35,6 @@ fn einhasad_lines(ctx: &QuestCtx) {
     );
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30969-08.html"),
     (
@@ -119,7 +101,8 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
         }
         let cond = ctx.cond();
         let seals = ctx.quest_items_count(SEAL_OF_BINDING);
-        // F203: the merchant's buttons, from him and for his player only.
+        // The merchant's buttons work only from him and only for the player he
+        // claimed.
         let at_merchant = ctx.npc_id == MERCHANT_OF_MAMMON
             && ctx.npc_script_value_of(ctx.npc) == ctx.player
             && cond == 1;
@@ -138,7 +121,6 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
                 {
                     ctx.set_npc_var_int_of(iason, MERCHANT, merchant);
                     ctx.npc_say_of(merchant, WHO_DARES_SUMMON_THE_MERCHANT);
-                    // `startQuestTimer("DESPAWN", 120000, merchant, null)`.
                     ctx.start_quest_timer_full("DESPAWN", 120_000, merchant, 0, false);
                 }
                 return Some("30969-06.html".to_string());
@@ -176,7 +158,6 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
                 return Some(seven_signs::finish_chapter(ctx, MIN_LEVEL, "32593-02.html"));
             }
             "32598-02.html" if cond == 3 || cond == 4 => {
-                // F203: one staff at a time.
                 if ctx.quest_items_count(COURT_MAGICIANS_MAGIC_STAFF) == 0 {
                     ctx.give_items(COURT_MAGICIANS_MAGIC_STAFF, 1);
                 }

@@ -1,5 +1,3 @@
-//! `PvP` / PK kill consequences (G20): counters, karma, and the zone exemptions.
-
 use super::*;
 
 use crate::game_loop::combat::death::add_exp_and_sp;
@@ -17,7 +15,6 @@ fn two_players(world: &mut World) {
     let _v = ingame_caster(world, VICTIM_CID, VICTIM, 50, 0);
 }
 
-/// `(pvp kills, pk kills, reputation)` of `oid`.
 fn record(world: &World, oid: i32) -> (i32, i32, i32) {
     let p = player(world, oid);
     (p.pvp_kills, p.pk_kills, p.reputation)
@@ -39,7 +36,6 @@ fn kill(world: &mut World) {
     pvp::on_kill_update_pvp_reputation(world, KILLER, VICTIM);
 }
 
-/// `Formulas.calculateKarmaGain`'s three brackets.
 #[test]
 fn karma_gain_follows_the_pk_count_brackets() {
     // < 99: ((pk * 0.5 + 1) * 60) * 12
@@ -51,13 +47,9 @@ fn karma_gain_follows_the_pk_count_brackets() {
     // >= 180: flat.
     assert_eq!(pvp::calculate_karma_gain(180), 43_200);
     assert_eq!(pvp::calculate_karma_gain(500), 43_200);
-    // Karma rises with the body count.
     assert!(pvp::calculate_karma_gain(50) > pvp::calculate_karma_gain(10));
 }
 
-/// Killing a **flagged** player, a **PK** or a member of a clan whose castle is
-/// on the dark side (`checkIfPvP`'s `target.isOnDarkSide()`) is lawful: a `PvP`
-/// kill, no karma. A PK's killer earns `ReputationIncrease` instead.
 #[test]
 fn a_lawful_kill_is_a_pvp_kill_without_karma() {
     for victim in ["flagged", "a PK", "on the dark side"] {
@@ -85,8 +77,6 @@ fn a_lawful_kill_is_a_pvp_kill_without_karma() {
     }
 }
 
-/// Killing a **clean** player with positive reputation and no prior PKs is the
-/// "first offence": reputation resets to 0 rather than going negative.
 #[test]
 fn first_offence_resets_positive_reputation() {
     let (mut world, _db, _l) = cast_test_world();
@@ -95,17 +85,13 @@ fn first_offence_resets_positive_reputation() {
 
     kill(&mut world);
 
-    // Reset, not driven negative.
     assert_eq!(record(&world, KILLER), (0, 1, 0));
 }
 
-/// Otherwise a clean kill is a **PK**: karma is taken and the counter rises.
-/// A second PK costs more, from the now-higher pk count.
 #[test]
 fn killing_a_clean_player_costs_karma() {
     let (mut world, _db, _l) = cast_test_world();
     two_players(&mut world);
-    // Reputation 0 → falls past the first-offence branch (which needs > 0).
 
     kill(&mut world);
     let first = -pvp::calculate_karma_gain(0);
@@ -116,8 +102,6 @@ fn killing_a_clean_player_costs_karma() {
     assert_eq!(record(&world, KILLER), (0, 2, second));
 }
 
-/// Inside a PVP zone nothing is counted at all — neither side takes karma or
-/// gains a kill ("Do nothing when in PVP zone").
 #[test]
 fn pvp_zone_kills_count_for_nothing() {
     let (mut world, _db, _l) = cast_test_world();
@@ -131,7 +115,6 @@ fn pvp_zone_kills_count_for_nothing() {
     assert_eq!(record(&world, KILLER), (0, 0, 0));
 }
 
-/// A monster killer moves none of this (the block is player-on-player only).
 #[test]
 fn monster_kills_move_no_counters() {
     let (mut world, _db, _l) = cast_test_world();
@@ -144,8 +127,6 @@ fn monster_kills_move_no_counters() {
     assert_eq!((p.pk_kills, p.reputation), (0, 0));
 }
 
-/// `check_if_pvp` itself: flagged and PK targets are lawful, a clean one is
-/// not, and self never is.
 #[test]
 fn check_if_pvp_classifies_targets() {
     let (mut world, _db, _l) = cast_test_world();
@@ -171,11 +152,6 @@ fn check_if_pvp_classifies_targets() {
     assert!(pvp::check_if_pvp(&world, KILLER, VICTIM), "a PK is lawful");
 }
 
-/// Blessing of Protection (`PlayableAI`'s pair): a chaotic character 10+
-/// levels above a blessed newbie can't start an attack on them — refused with
-/// `INCORRECT_TARGET`, no intent — and the shield is symmetric (the blessed
-/// newbie can't engage the PK either). A clean attacker of the same level gap
-/// engages normally, and a PVP zone suspends the protection.
 #[test]
 fn blessing_of_protection_blocks_the_pk_both_ways() {
     use data::model::components::combat::Intent;
@@ -187,7 +163,7 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
     {
         let p = world.player_mut(KILLER);
         p.level = 30;
-        p.reputation = -500; // chaotic
+        p.reputation = -500;
     }
     set_level(&mut world, VICTIM, 15);
     world.objects.add_components(
@@ -201,21 +177,18 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
         }]),
     );
 
-    // The PK can't engage the blessed newbie.
     combat::start_attack_intent(&mut world, KILLER_CID, KILLER, VICTIM);
     assert!(
         !world.objects.has_component::<Intent>(&KILLER),
         "the chaotic attacker is refused"
     );
 
-    // …and the blessed newbie can't engage the PK.
     combat::start_attack_intent(&mut world, VICTIM_CID, VICTIM, KILLER);
     assert!(
         !world.objects.has_component::<Intent>(&VICTIM),
         "the shield is symmetric"
     );
 
-    // A clean high-level attacker engages normally.
     world.player_mut(KILLER).reputation = 0;
     combat::start_attack_intent(&mut world, KILLER_CID, KILLER, VICTIM);
     assert!(
@@ -224,7 +197,6 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
     );
     world.objects.remove_component::<Intent>(&KILLER);
 
-    // Back to chaotic, but inside a PVP zone the protection is suspended.
     world.player_mut(KILLER).reputation = -500;
     stand_in_an_arena(&mut world, VICTIM);
     combat::start_attack_intent(&mut world, KILLER_CID, KILLER, VICTIM);
@@ -234,11 +206,7 @@ fn blessing_of_protection_blocks_the_pk_both_ways() {
     );
 }
 
-/// Give the world a karma table and put `oid` at `level` with `reputation`.
 fn pk_at(world: &mut World, oid: i32, level: i32, reputation: i32) {
-    // Two rows far enough apart to show the divisor doing its job: level 10 is
-    // cheap redemption, level 70 is ~100x dearer, both taken from the shape of
-    // the shipped table rather than its exact values.
     world.data.karma.insert_for_test(10, 2.0);
     world.data.karma.insert_for_test(70, 200.0);
     let p = world.player_mut(oid);
@@ -246,15 +214,7 @@ fn pk_at(world: &mut World, oid: i32, level: i32, reputation: i32) {
     p.reputation = reputation;
 }
 
-/// **The mechanic this row was about.** A PK grinding experience works their
-/// reputation back toward 0; before this there was no path back at all short
-/// of dying. 30 · 2.0 · 6000 = 360 000 exp buys 6000 karma back at level 10.
-///
-/// - `Math.min(reputation + karmaLost, 0)`: redemption stops at clean.
-/// - `getReputation() < 0` is a gate: that same `min` would drag a player with
-///   *positive* reputation down to 0 rather than leave them alone.
-/// - `!player.isCursedWeaponEquipped()`: the bearer's karma belongs to the
-///   weapon and is cleared when it leaves, so hunting must not chip at it.
+/// 30 * 2.0 * 6000 = 360 000 exp buys 6000 karma back at level 10.
 #[test]
 fn hunting_works_a_pks_karma_off() {
     for (label, before, cursed_weapon, after) in [
@@ -274,8 +234,6 @@ fn hunting_works_a_pks_karma_off() {
     }
 }
 
-/// The per-level divisor is the whole point of `pcKarmaIncrease.xml`: the same
-/// hunt buys a high-level PK far less redemption.
 #[test]
 fn karma_decay_slows_down_with_level() {
     let redeemed = |level: i32| {
@@ -294,9 +252,6 @@ fn karma_decay_slows_down_with_level() {
     );
 }
 
-/// The arena exemption: an ordinary player grinding inside a `PvP` zone works
-/// nothing off, but Java's `isGM() ||` short-circuits ahead of the zone test,
-/// so a GM does.
 #[test]
 fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
     let in_arena_redeems = |gm: bool| {
@@ -305,9 +260,8 @@ fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
         pk_at(&mut world, KILLER, 10, -50_000);
         stand_in_an_arena(&mut world, KILLER);
         if gm {
-            // `is_gm` resolves the access level through `AccessLevels.xml`,
-            // which the fixture world ships empty — without the real table a
-            // level-100 character is not a GM and the branch never runs.
+            // `is_gm` needs `AccessLevels.xml`, which the fixture world ships
+            // empty; without it the branch never runs.
             world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
             world.player_mut(KILLER).access_level = 100;
         }
@@ -318,9 +272,8 @@ fn a_pvp_zone_exempts_an_ordinary_player_but_not_a_gm() {
     assert!(in_arena_redeems(true), "a GM is exempt from the exemption");
 }
 
-/// `RateKarmaLost` divides the experience *before* the per-level divisor, so a
-/// server that leaves it at `-1` (this dist → `RateXp`) sees the two cancel:
-/// raising the XP rate does not make karma cheaper to shed.
+/// `RateKarmaLost` -1 means `RateXp`: it divides the exp before the per-level
+/// divisor, so the XP rate cancels out.
 #[test]
 fn the_xp_rate_does_not_make_redemption_cheaper() {
     let redeemed = |rate: f64| {
@@ -328,7 +281,6 @@ fn the_xp_rate_does_not_make_redemption_cheaper() {
         two_players(&mut world);
         world.cfg.rates.rate_karma_lost = rate;
         pk_at(&mut world, KILLER, 10, -1_000_000);
-        // The hunt yields `rate` times as much exp on a `rate`-times server.
         add_exp_and_sp(&mut world, KILLER, 360_000.0 * rate, 0.0, false);
         player(&world, KILLER).reputation + 1_000_000
     };
@@ -340,16 +292,12 @@ fn the_xp_rate_does_not_make_redemption_cheaper() {
     );
 }
 
-/// **The flag timers come from `PvPVsNormalTime`/`PvPVsPvPTime`, not from
-/// constants.** Both were hardcoded to the shipped 120 s / 60 s; an operator
-/// editing PVP.ini changed nothing.
 #[test]
 fn pvp_flag_durations_follow_the_config() {
     let (mut world, _db, _l) = cast_test_world();
     two_players(&mut world);
-    // A clean target: the *normal* timer applies.
-    world.cfg.pvp.pvp_normal_time_ms = 30_000; // 300 ticks
-    world.cfg.pvp.pvp_pvp_time_ms = 5_000; // 50 ticks
+    world.cfg.pvp.pvp_normal_time_ms = 30_000;
+    world.cfg.pvp.pvp_pvp_time_ms = 5_000;
     world.tick = 1_000;
 
     pvp::update_pvp_status_target(&mut world, KILLER, VICTIM);
@@ -361,7 +309,6 @@ fn pvp_flag_durations_follow_the_config() {
         "the clean-target flag lasts PvPVsNormalTime"
     );
 
-    // A flagged target shortens it to PvPVsPvPTime.
     world.comp_mut::<PvpState>(VICTIM).flag = 1;
     world.tick = 2_000;
     pvp::update_pvp_status_target(&mut world, KILLER, VICTIM);
@@ -372,18 +319,12 @@ fn pvp_flag_durations_follow_the_config() {
     );
 }
 
-/// **`MaxReputation` is the ceiling reputation cannot pass**, and it was
-/// hardcoded as `.min(0)` in the karma-recovery path. The shipped 0 is what
-/// keeps reputation from ever going positive on this dist; raising it is what
-/// an operator would do to restore retail behaviour.
 #[test]
 fn reputation_is_clamped_to_the_configured_maximum() {
     let (mut world, _db, _l) = cast_test_world();
     two_players(&mut world);
     world.cfg.pvp.reputation_increase = 500;
     world.cfg.pvp.max_reputation = 100;
-    // A PK victim, a clean killer within ten levels: the lawful branch pays
-    // `reputation_increase` — and the clamp caps it.
     world.player_mut(VICTIM).reputation = -1;
 
     kill(&mut world);

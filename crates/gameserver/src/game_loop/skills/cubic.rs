@@ -1,12 +1,5 @@
-//! Cubics (G29) — port of `model/cubic/Cubic` + `effecthandlers/SummonCubic`.
-//!
-//! A cubic is a satellite that periodically casts a skill for its owner. Unlike
-//! a servitor it is **not a world object**: it has no template, no position and
-//! no AI, and lives entirely on the player as a [`Cubics`] component. Other
-//! players see it only as an id in the owner's `CharInfo`.
-//!
-//! 12 of the 28 `SummonCubic` skills are learnable on this dist — which is what
-//! put cubics ahead of agathions (166 skills, none of them learnable).
+//! A cubic is not a world object: it lives on the player as a `Cubics`
+//! component, and others see only its id in `CharInfo`.
 
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::is_dead;
@@ -21,10 +14,6 @@ use data::cubic_data::{CubicSkill, CubicTargetType, CubicTemplate};
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 
-/// `SummonCubic`'s `player.getStat().getValue(Stat.MAX_CUBIC, 1)`: one cubic,
-/// plus what the `CubicMastery` effect adds (Cubic Mastery 143, Superior Cubic
-/// Mastery 10075, Superior Summon Mastery 11254, Superior Heavy Armor Mastery
-/// 10002).
 fn max_cubics(world: &World, owner_oid: i32) -> usize {
     use data::model::stats::Stat;
     let allowed = world
@@ -34,44 +23,24 @@ fn max_cubics(world: &World, owner_oid: i32) -> usize {
             (1.0 + mods.add.get(&Stat::MaxCubic).copied().unwrap_or(0.0))
                 * mods.mul.get(&Stat::MaxCubic).copied().unwrap_or(1.0)
         });
-    // Java compares the count with the double; a fraction allows one more.
+    // A fraction allows one more.
     allowed.ceil().to_usize()
 }
 
-/// One live cubic on a player.
 #[derive(Debug, Clone, Copy)]
 pub struct ActiveCubic {
     pub id: i32,
     pub level: i32,
-    /// Written at summon time; no reader until the cubic display packet
-    /// (`ExUserInfoCubic`-shaped) stops hard-coding its count.
     #[allow(dead_code)]
     pub slot: i32,
-    /// Java `isGivenByOther()`: somebody else's skill summoned it.
     pub given_by_other: bool,
-    /// The cubic's own object id.
-    ///
-    /// Java's `Cubic extends Creature`, and **the cubic — not its owner — is
-    /// the caster**: `skill.activateSkill(this, target)`, with the cubic's
-    /// `getBasePAtk()`/`getBaseMAtk()` both returning the template's
-    /// `power / 10`. Passing the owner instead scaled cubic damage off the
-    /// *player's* m.atk, which for a levelled mage is many times the intended
-    /// value (Storm Cubic level 1 is `power=282` → m.atk **28.2**).
-    ///
-    /// So the cubic gets a real entity carrying `CombatStats` and `Vitals`,
-    /// but **no `Npc`, `Player`, `RegionCell` or `Movement`** — every store
-    /// sweep in the server is anchored on one of those, so it stays invisible
-    /// to visibility, targeting, movement and AI while still being a valid
-    /// caster for the damage formulas.
+    /// The cubic, not its owner, is the caster, so damage scales off its own
+    /// m.atk. Its entity has no `Npc`, `Player`, `RegionCell` or `Movement`, so
+    /// it stays invisible to visibility, targeting and AI.
     pub caster_oid: i32,
-    /// Absolute tick the cubic expires (`duration` seconds after summon).
-    /// Java's `maxCount` is read into the template and never consulted, so a
-    /// cubic lives out its duration however often it acts.
     pub expires_at_tick: u64,
 }
 
-/// Java `Player.getCubics()` — keyed by cubic id so re-summoning the same cubic
-/// replaces rather than stacks.
 #[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
 pub struct Cubics(pub Vec<ActiveCubic>);
 
@@ -81,13 +50,7 @@ impl Cubics {
     }
 }
 
-/// `effecthandlers/SummonCubic.instant`.
-///
-/// Java refuses when the owner is dead, mounted or observing. Re-summoning a
-/// cubic the player already has **refuses outright if the existing one is a
-/// higher level** ("What do we do in such case?" in the Java, which returns);
-/// otherwise it replaces it.
-///
+/// Re-summoning is refused when the existing cubic has a higher level.
 /// `source_oid` is who cast the summoning skill.
 pub(crate) fn summon_cubic(
     world: &mut World,
@@ -99,8 +62,6 @@ pub(crate) fn summon_cubic(
     if cubic_id < 0 {
         return;
     }
-    // `!effected.isPlayer() || effected.isAlikeDead()`, then
-    // `inObserverMode() || isMounted()`.
     let Some(mounted) = world
         .objects
         .get_component::<data::model::Player>(&owner_oid)
@@ -115,8 +76,6 @@ pub(crate) fn summon_cubic(
     {
         return;
     }
-    // Java looks the template up only after making room, so a missing one
-    // would cost the player a cubic for nothing (J, fixed): it is asked first.
     let Some(template) = world.data.cubic_data.get(cubic_id, cubic_level).cloned() else {
         return;
     };
@@ -126,14 +85,11 @@ pub(crate) fn summon_cubic(
         .get_component::<Cubics>(&owner_oid)
         .and_then(|c| c.0.iter().find(|c| c.id == cubic_id).copied());
     if let Some(old) = existing {
-        // A higher-level cubic is not downgraded by re-casting a weaker one.
         if old.level > cubic_level {
             return;
         }
         remove_cubic(world, owner_oid, cubic_id);
     } else {
-        // At the cap, Java drops a random existing cubic:
-        // `skip((int) (count * Rnd.nextDouble()))`.
         let count = world
             .objects
             .get_component::<Cubics>(&owner_oid)
@@ -168,9 +124,7 @@ pub(crate) fn summon_cubic(
         c.0.push(active);
     }
 
-    // Java's `activate()` schedules at a *fixed rate starting immediately*
-    // (`scheduleAtFixedRate(..., 0, delay)`), so the cubic acts on the same
-    // tick it is summoned rather than after one delay.
+    // The cubic acts on the tick it is summoned.
     schedule_action(world, owner_oid, cubic_id, world.tick);
     broadcast_cubic_change(world, owner_oid);
 }
@@ -185,40 +139,30 @@ fn schedule_action(world: &mut World, owner_oid: i32, cubic_id: i32, at_tick: u6
     );
 }
 
-/// The cubic's stats-only caster entity.
-///
-/// `power / 10` is Java's, in `CubicTemplate`'s constructor — the XML value is
-/// ten times the base attack, and dropping the divide would overstate every
-/// cubic hit tenfold.
+/// The template's `power` is ten times the base attack.
 fn spawn_cubic_caster(world: &mut World, owner_oid: i32, template: &CubicTemplate) -> Option<i32> {
     let oid = world.alloc_object_id()?;
     let atk = template.power / 10.0;
     let mut stats = data::model::components::stats::CombatStats::default();
     stats.p_atk = atk;
     stats.m_atk = atk;
-    // `spawn` first — `add_components` silently no-ops on an id the store has
-    // never seen, which is how the first draft of this ended up with a caster
-    // that had no stats at all.
+    // `spawn` first: `add_components` silently does nothing on an unknown id.
     world.objects.spawn(oid, stats);
-    // The level link — see `CubicOf`. Without it every cast is resisted.
+    // Without the level link every cast is resisted.
     world.objects.add_components(
         &oid,
         data::model::components::summons::CubicOf {
             owner_object_id: owner_oid,
         },
     );
-    // A cubic is never attacked, but the damage path reads the caster's
-    // vitals; give it something alive rather than a zeroed corpse.
+    // The damage path reads the caster's vitals, so they must be alive.
     world.objects.add_components(&oid, Vitals::hp_full(1, 1));
-    // Position is read for range/aggro bookkeeping; the cubic floats at its
-    // owner, and follows them because it is re-read at cast time.
     if let Some(pos) = maybe_position(world, owner_oid) {
         world.objects.add_components(&oid, pos);
     }
     Some(oid)
 }
 
-/// Java `Cubic.deactivate()` — drop it and tell everyone.
 pub(crate) fn remove_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
     let caster = world
         .objects
@@ -227,19 +171,16 @@ pub(crate) fn remove_cubic(world: &mut World, owner_oid: i32, cubic_id: i32) {
     if let Some(c) = world.objects.get_component_mut::<Cubics>(&owner_oid) {
         c.0.retain(|c| c.id != cubic_id);
     }
-    // The caster entity dies with the cubic, or it leaks one entity per summon.
     if let Some(caster) = caster {
         world.objects.despawn(&caster);
     }
     broadcast_cubic_change(world, owner_oid);
 }
 
-/// Java `Player.stopCubics()`: every cubic deactivates.
 pub(crate) fn stop_cubics(world: &mut World, owner_oid: i32) {
     stop_cubics_where(world, owner_oid, |_| true);
 }
 
-/// Java `Player.stopCubicsByOthers()`.
 pub(crate) fn stop_cubics_by_others(world: &mut World, owner_oid: i32) {
     stop_cubics_where(world, owner_oid, |c| c.given_by_other);
 }
@@ -254,8 +195,6 @@ fn stop_cubics_where(world: &mut World, owner_oid: i32, stops: impl Fn(&ActiveCu
     }
 }
 
-/// Cubics do not survive their owner leaving the world (Java drops them in
-/// `deleteMe`); nothing persists them. Their caster entities go with them.
 pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {
     let casters: Vec<i32> = world
         .objects
@@ -266,22 +205,16 @@ pub(crate) fn on_owner_leave_world(world: &mut World, owner_oid: i32) {
     }
 }
 
-/// `Cubic.readyToUseSkill` — one action attempt, then reschedule.
-///
-/// Java runs the action at a fixed rate and expires the cubic on a timer of
-/// its own (`_expireTask` after `duration`); here the next action is pulled
-/// forward to the expiry tick when it would fall past it, so the cubic goes
-/// at its duration and not up to one `delay` late.
+/// The last action is pulled forward to the expiry tick, so the cubic leaves on
+/// time.
 pub(crate) fn handle_cubic_action(world: &mut World, owner_oid: i32, cubic_id: i32) {
     let Some(active) = world
         .objects
         .get_component::<Cubics>(&owner_oid)
         .and_then(|c| c.0.iter().find(|c| c.id == cubic_id).copied())
     else {
-        return; // deactivated — the chain ends.
+        return;
     };
-    // `Player.doDie` deactivates every cubic; this covers an owner that died
-    // by a path that skipped it.
     if is_dead(world, owner_oid) || world.tick >= active.expires_at_tick {
         remove_cubic(world, owner_oid, cubic_id);
         return;
@@ -316,8 +249,6 @@ pub(crate) fn handle_cubic_action(world: &mut World, owner_oid: i32, cubic_id: i
     schedule_action(world, owner_oid, cubic_id, next.min(active.expires_at_tick));
 }
 
-/// `Cubic.actionToCurrentTarget`: the chosen skill at whatever the owner has
-/// selected.
 fn action_to_current_target(
     world: &mut World,
     owner_oid: i32,
@@ -330,8 +261,6 @@ fn action_to_current_target(
     }
 }
 
-/// `Cubic.actionToTargetBySkill`: the nested skill's own `target` decides; a
-/// HEAL skill runs `actionHeal`, which walks the skills afresh.
 fn action_to_target_by_skill(
     world: &mut World,
     owner_oid: i32,
@@ -346,7 +275,6 @@ fn action_to_target_by_skill(
             try_to_use_skill(world, owner_oid, caster_oid, owner_oid, template, &skill);
         }
         CubicTargetType::Heal => action_heal(world, owner_oid, caster_oid, template),
-        // Java's switch has no BY_SKILL arm: such a skill does nothing.
         CubicTargetType::BySkill => {}
         CubicTargetType::Target => {
             if let Some(target) = target::current(world, owner_oid) {
@@ -356,12 +284,8 @@ fn action_to_target_by_skill(
     }
 }
 
-/// `Cubic.tryToUseSkill`. Unless the skill aims at the master, the target
-/// goes through `skill.getTarget(owner, target, false, false, false)`: an
-/// ENEMY skill needs a live target the owner may attack, so a cubic never
-/// strikes a friendly player or a Folk NPC the owner has selected. A door
-/// needs `canUseOnStaticObjects`; then the template's and the skill's
-/// conditions and the `successRate` roll.
+/// A skill that does not aim at the master goes through the owner's target
+/// rules, so a cubic never strikes a friendly player or Folk NPC.
 fn try_to_use_skill(
     world: &mut World,
     owner_oid: i32,
@@ -405,12 +329,8 @@ fn try_to_use_skill(
     }
 }
 
-/// `Cubic.actionHeal`: one `triggerRate` roll walked over **every** skill, so
-/// a skill whose `successRate` roll fails hands over to the next one. Each
-/// tries the most wounded of the owner, the party and their summons that meets
-/// the conditions — the Life Cubic's three heals cover the 60–90, 30–60 and
-/// 0–30 % bands at 13, 33 and 53 % — and heals with chance `1 − hp share`
-/// (`Rnd.nextDouble() > currentHp / maxHp`).
+/// One `triggerRate` roll is walked over every skill, so a failed `successRate`
+/// hands over to the next. The heal chance is `1 - hp share`.
 fn action_heal(world: &mut World, owner_oid: i32, caster_oid: i32, template: &CubicTemplate) {
     let roll = world.roll(100);
     let mut cumulative = 0;
@@ -430,8 +350,6 @@ fn action_heal(world: &mut World, owner_oid: i32, caster_oid: i32, template: &Cu
     }
 }
 
-/// `CubicTemplate.validateConditions`: the template's `<conditions>`, each
-/// read against the target.
 fn template_conditions_ok(
     world: &World,
     owner_oid: i32,
@@ -448,8 +366,6 @@ fn template_conditions_ok(
     )
 }
 
-/// `CubicSkill.validateConditions`: `targetDebuff` wants a debuffed target,
-/// then the skill's own conditions, read as the template's are.
 fn skill_conditions_ok(world: &World, owner_oid: i32, target: i32, skill: &CubicSkill) -> bool {
     (crate::game_loop::skills::instant::magic::has_debuff(world, target) || !skill.target_debuff)
         && conditions_ok(
@@ -462,9 +378,6 @@ fn skill_conditions_ok(world: &World, owner_oid: i32, target: i32, skill: &Cubic
         )
 }
 
-/// The three `ICubicCondition`s. `HpCondition` and `HealthCondition` read the
-/// **target**'s `getCurrentHpPercent()` (an int); `RangeCondition` is the
-/// owner's 2D distance to it.
 fn conditions_ok(
     world: &World,
     owner_oid: i32,
@@ -484,9 +397,7 @@ fn conditions_ok(
         && health.is_none_or(|(min, max)| pct > min && pct < max)
 }
 
-/// `Cubic.chooseSkill` — cumulative `triggerRate` weights over a single
-/// `Rnd.nextDouble() * 100`, so the weights are shares of 100 rather than
-/// independent rolls.
+/// The `triggerRate` weights are shares of 100, not independent rolls.
 fn choose_skill(world: &mut World, template: &CubicTemplate) -> Option<CubicSkill> {
     let roll = world.roll(100);
     let mut cumulative = 0;
@@ -499,17 +410,8 @@ fn choose_skill(world: &mut World, template: &CubicTemplate) -> Option<CubicSkil
     None
 }
 
-/// `Cubic.actionHeal`'s candidates. In a party: every live creature of that
-/// party within `ALT_PARTY_RANGE` (the members and their summons, whose
-/// `getParty()` is their owner's); alone: the owner's servitors and pet,
-/// wherever they are. The owner joins last, and the most wounded by
-/// `getCurrentHpPercent()` that passes the template's and the skill's
-/// conditions wins, the first on a tie.
-///
-/// Java sorts the dead in too and then heals nobody when one of them comes
-/// out lowest ("Life Cubic should not try to heal dead targets"), so a
-/// fallen member would starve the living; the dead are skipped here (J,
-/// fixed).
+/// The most wounded wins, the first on a tie; the dead are skipped so a fallen
+/// member does not starve the living.
 fn heal_target(
     world: &World,
     owner_oid: i32,
@@ -545,10 +447,8 @@ fn heal_target(
         .min_by_key(|oid| crate::game_loop::helpers::current_hp_percent(world, *oid))
 }
 
-/// `Cubic.activateCubicSkill` — nothing while the owner holds a reuse for the
-/// skill; otherwise the cast animation is broadcast **from the owner**, since
-/// the cubic has no object id of its own, the effects land with the cubic as
-/// caster, and the owner takes the skill's reuse (`addTimeStamp`).
+/// The animation is broadcast from the owner (the cubic has no visible object),
+/// and the owner takes the reuse.
 fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_skill: &CubicSkill) {
     let Some(skill) = skill_by_id(world, cubic_skill.skill_id, cubic_skill.skill_level) else {
         return;
@@ -580,30 +480,22 @@ fn cast(world: &mut World, owner_oid: i32, caster_oid: i32, target: i32, cubic_s
         );
         broadcast::broadcast_including_self(world, owner_oid, &pkt);
     }
-    // The cubic floats with its owner — keep its position current so range and
-    // aggro bookkeeping resolve from where the owner actually is.
     if let Some(pos) = maybe_position(world, owner_oid)
         && let Some(p) = world.objects.get_component_mut::<Position>(&caster_oid)
     {
         *p = pos;
     }
-    // `skill.activateSkill(this, target)` — **the cubic** is the caster, so the
-    // damage scales off the template's power, not the owner's m.atk.
     crate::game_loop::skills::effects::apply_skill_effects(world, caster_oid, target, &skill);
-    // A zero reuse stamps nothing Java's `hasSkillReuse` would ever see.
     if skill.reuse_delay > 0 {
         crate::game_loop::skills::cast::add_time_stamp(world, owner_oid, &skill, skill.reuse_delay);
     }
 }
 
 fn broadcast_cubic_change(world: &mut World, owner_oid: i32) {
-    // Java: `ExUserInfoCubic` to the owner, then `broadcastCharInfo` for the
-    // players around, whose `CharInfo` carries the cubic id list.
     send_user_info_cubic(world, owner_oid);
     crate::game_loop::space::visibility::refresh_char_info(world, owner_oid);
 }
 
-/// `player.sendPacket(new ExUserInfoCubic(player))`.
 pub(crate) fn send_user_info_cubic(world: &World, owner_oid: i32) {
     let Some(client_id) = crate::game_loop::helpers::client_for_player(world, owner_oid) else {
         return;
@@ -633,8 +525,6 @@ fn set_agathion(world: &mut World, player_oid: i32, npc_id: i32) -> bool {
     }
 }
 
-/// `effects/SummonAgathion.instant`: a player target gets the agathion, and
-/// is shown it with `ExUserInfoCubic` and `broadcastCharInfo`.
 pub(crate) fn summon_agathion(world: &mut World, player_oid: i32, npc_id: i32) {
     if set_agathion(world, player_oid, npc_id) {
         broadcast_cubic_change(world, player_oid);
@@ -642,7 +532,6 @@ pub(crate) fn summon_agathion(world: &mut World, player_oid: i32, npc_id: i32) {
     }
 }
 
-/// `effects/UnsummonAgathion.instant` on the caster: only when one is out.
 pub(crate) fn unsummon_agathion(world: &mut World, player_oid: i32) {
     let out = world
         .objects
@@ -654,8 +543,6 @@ pub(crate) fn unsummon_agathion(world: &mut World, player_oid: i32) {
     }
 }
 
-/// `setAgathionId(0)` with no packet of its own, as `doDie` and the Olympiad's
-/// `cleanEffects` do it.
 pub(crate) fn clear_agathion(world: &mut World, player_oid: i32) {
     set_agathion(world, player_oid, 0);
 }

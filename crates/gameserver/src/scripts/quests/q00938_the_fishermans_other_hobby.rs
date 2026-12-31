@@ -1,8 +1,3 @@
-//! The Fishermans Other Hobby (938) — port of
-//! `dist/game/data/scripts/quests/Q00938_TheFishermansOtherHobby/`: Forty
-//! nimble fish for the fishing guild, again and again, from 85. F176 on the
-//! start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -23,10 +18,8 @@ const NIMBLE_FISH: i32 = 47551;
 
 const NIMBLE_FISH_NEEDED: i64 = 40;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("Guild-02.htm", Show),
     ("Guild-03.htm", Show),

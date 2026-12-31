@@ -1,10 +1,6 @@
-//! Every entity module, for the tests that hold all of them to the schema.
-
 // Compiled as a test binary of its own as well, where nothing uses the macro.
 #![allow(unused_macros)]
 
-/// `every_entity!(check)` is `check!(account_data, accounts, …)`, with every
-/// module of `entities::entity`. `the_entity_list_is_complete` keeps it so.
 macro_rules! every_entity {
     ($check:ident) => {
         $check!(

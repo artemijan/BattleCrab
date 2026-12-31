@@ -1,10 +1,3 @@
-//! Superion Appears (10856) — port of
-//! `dist/game/data/scripts/quests/Q10856_SuperionAppears/`: Kekropus' alarm
-//! about the Superion, carried to Meldina and back, then to Histy on board,
-//! once, from 102. F176 on the start button. F237: a finished quest was wiped
-//! at the next visit, and with it the way to 10857, 10858 and 10859; one link
-//! misspells its page; the steps were passed by their links alone.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::MinLevel,
@@ -18,10 +11,8 @@ const MELDINA: i32 = 32214;
 const HISTY: i32 = 34243;
 const MIN_LEVEL: i32 = 102;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "level_check.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KEKROPUS, Created, "34222-01.htm"),
     (KEKROPUS, At(1), "34222-09.htm"),

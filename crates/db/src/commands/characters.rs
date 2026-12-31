@@ -1,6 +1,3 @@
-//! Character, account and sub-class writes — the `DbCommand` arms that
-//! touch a player's own rows.
-
 use crate::{
     DbCommand, DbEvent, EventTx, count_characters, delete, delete_char, insert, name_exists,
     reload, store_player, store_players, update, update_by_id, upsert, warn_err,
@@ -16,8 +13,6 @@ use entities::entity::{
 use entities::sea_orm::sea_query::{CaseStatement, Expr};
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 
-/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
-/// those here.
 pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbCommand) {
     let written = match cmd {
         DbCommand::MarkDelete {
@@ -119,8 +114,7 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
             var,
             value,
         } => {
-            // The table has no unique key, so replace by delete + insert
-            // (Java `REMOVE_UNCLAIMED_POINTS` then `INSERT_UNCLAIMED_POINTS`).
+            // The table has no unique key, so replace by delete and insert.
             warn_err(delete::<character_variables::Entity>(db, char_var(char_id, &var)).await);
             let row = character_variables::Model {
                 char_id,
@@ -136,9 +130,6 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
         }
         DbCommand::ResetRecommends => return reset_recommends(db).await,
         DbCommand::ResetWorldChatPoints => {
-            // Java `resetWorldChatPoints`:
-            // `UPDATE character_variables SET val = 0 WHERE var = ?`,
-            // unfiltered by character exactly as upstream.
             use character_variables::Column;
             let used = [Column::Var.eq(WORLD_CHAT_USED)];
             update::<character_variables::Entity>(db, [(Column::Val, "0".into())], used).await
@@ -167,8 +158,6 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
     warn_err(written);
 }
 
-/// The other half of [`handle`]: what belongs to an account, and the buffer
-/// schemes and favorites.
 async fn write_account(
     db: &DatabaseConnection,
     event_tx: &EventTx,
@@ -280,8 +269,7 @@ async fn check_name_creatable(
     client_id: u32,
     name: String,
 ) {
-    // RequestCharacterNameCreatable: NAME_ALREADY_EXISTS=2,
-    // INVALID_LENGTH=3, creatable=-1 (validity was checked already).
+    // Reply codes: 2 = name already exists, 3 = invalid length, -1 = creatable.
     let result = if name_exists(db, &name).await {
         2
     } else if name.chars().count() > 16 {
@@ -310,7 +298,6 @@ async fn delete_skill_save(
     delete::<character_skills_save::Entity>(db, rows).await
 }
 
-/// The rows of one character variable.
 fn char_var(char_id: i32, var: &str) -> [Expr; 2] {
     use character_variables::Column;
     [Column::CharId.eq(char_id), Column::Var.eq(var)]
@@ -341,12 +328,10 @@ async fn wipe_subclass_slot(
         character_shortcuts::Column::ClassIndex.eq(class_index),
     ];
     warn_err(delete::<character_shortcuts::Entity>(db, of_slot).await);
-    // `DELETE_SKILL_SAVE`: the slot's stored effects and reuses.
     warn_err(delete_skill_save(db, char_id, class_index).await);
-    // The slot's dwarven recipe book. Java leaves these rows behind, so the
-    // class that replaces the slot inherits the old class's dwarven recipes:
-    // a Java bug, fixed here. A subclass index is never 0, so the common
-    // recipes (`classIndex = 0`) are out of reach.
+    // Delete the slot's dwarven recipes, or the class that replaces the slot
+    // inherits them. A subclass index is never 0, so common recipes are out of
+    // reach.
     let dwarven = [
         Recipe::CharId.eq(char_id),
         Recipe::ClassIndex.eq(class_index),
@@ -355,10 +340,6 @@ async fn wipe_subclass_slot(
     warn_err(delete::<character_recipebook::Entity>(db, dwarven).await);
 }
 
-/// `SecondaryPasswordAuth.loadPassword`: `SELECT var, value FROM
-/// account_gsdata WHERE account_name=? AND var LIKE 'secauth_%'`, keeping the
-/// two rows it reads. An unreadable table answers with neither, as Java's
-/// catch leaves the fields at their defaults.
 async fn load_secondary_auth(
     db: &DatabaseConnection,
     event_tx: &EventTx,
@@ -381,13 +362,12 @@ async fn load_secondary_auth(
 }
 
 async fn reset_recommends(db: &DatabaseConnection) {
-    // `ExprTrait` is imported here rather than at module scope: it
-    // adds `min`/`max`/`add` to *every* type, which shadows the
-    // `Ord` ones everywhere else in this file.
+    // `ExprTrait` is imported locally: it adds `min`/`max`/`add` to every type
+    // and would shadow the `Ord` ones.
     use character_reco_bonus::{Column, Entity};
     use entities::sea_orm::sea_query::ExprTrait as _;
-    // Java `DailyTaskManager.resetRecommends`: rec_left → 0 for
-    // everyone; rec_have → 0 for those at/under 20, else -20.
+    // `rec_left` becomes 0; `rec_have` becomes 0 at 20 or below, else drops by
+    // 20.
     for (have, who) in [
         (0.into(), Column::RecHave.lte(20)),
         (Expr::col(Column::RecHave).sub(20), Column::RecHave.gt(20)),
@@ -398,16 +378,12 @@ async fn reset_recommends(db: &DatabaseConnection) {
 }
 
 async fn reset_vitality(db: &DatabaseConnection, weekly: bool) {
-    // Java `resetVitalityDaily`/`resetVitalityWeekly` — both the
-    // `characters` and `character_subclasses` rows. `MAX/4` is added
-    // uncapped (as Java does); the read-side clamp hides any overflow.
+    // A quarter of the cap is added uncapped; the read side clamps the
+    // overflow.
     const MAX: i32 = 140_000;
-    // `ExprTrait` is imported here rather than at module scope: it
-    // adds `min`/`max`/`add` to *every* type, which shadows the
-    // `Ord` ones everywhere else in this file.
+    // `ExprTrait` is imported locally: it adds `min`/`max`/`add` to every type
+    // and would shadow the `Ord` ones.
     use entities::sea_orm::sea_query::ExprTrait as _;
-    // Daily adds a quarter of the cap unless the pool is already
-    // full; weekly refills it outright.
     fn refill<C: ColumnTrait>(col: C, weekly: bool) -> Expr {
         if weekly {
             Expr::value(MAX)
@@ -426,8 +402,6 @@ async fn reset_vitality(db: &DatabaseConnection, weekly: bool) {
     warn_err(update::<character_subclasses::Entity>(db, cols, []).await);
 }
 
-/// `AdminTeleport.changeCharacterPosition`: move an offline character's
-/// stored position, and report whether any row changed.
 async fn move_offline_character(
     db: &DatabaseConnection,
     event_tx: &EventTx,
@@ -453,8 +427,6 @@ async fn move_offline_character(
     });
 }
 
-/// Java `AdminRepairChar`, verbatim. Best-effort: each statement is
-/// independent, keyed by name / resolved id.
 async fn repair_character(db: &DatabaseConnection, char_name: &str) {
     let town = [
         (Char::X, (-84318).into()),
@@ -471,9 +443,8 @@ async fn repair_character(db: &DatabaseConnection, char_name: &str) {
     };
     let shortcuts = [character_shortcuts::Column::CharId.eq(char_id)];
     warn_err(delete::<character_shortcuts::Entity>(db, shortcuts).await);
-    // J, fixed: Java's `UPDATE items SET loc="INVENTORY" WHERE owner_id=?`
-    // also pulls the warehouse, freight and mail items into the bag;
-    // the repair is for the equipped ones.
+    // Only equipped items go back to the bag: warehouse, freight and mail rows
+    // must stay where they are.
     let worn = [
         items::Column::OwnerId.eq(char_id),
         items::Column::Loc.eq("PAPERDOLL"),

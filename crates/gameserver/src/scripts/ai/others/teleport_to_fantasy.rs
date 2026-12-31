@@ -1,8 +1,3 @@
-//! `TeleportToFantasy` — port of `ai/others/TeleportToFantasy`. The town
-//! gatekeepers send a player to Fantasy Isle and remember which of them it
-//! was; Paddies sends them back to that gatekeeper, or to Rune when the
-//! player arrived some other way.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::lookup;
 
@@ -16,19 +11,18 @@ const ISLE_LOCATIONS: [(i32, i32, i32); 4] = [
     (-59720, -55921, -2032),
 ];
 
-/// `TELEPORTER_LOCATIONS`: each gatekeeper and where Paddies returns to.
 const TELEPORTERS: [(i32, (i32, i32, i32)); 11] = [
-    (30320, (-80826, 149_775, -3043)),  // Richlin
-    (30256, (-12672, 122_776, -3116)),  // Bella
-    (30059, (15670, 142_983, -2705)),   // Trisha
-    (30080, (83400, 147_943, -3404)),   // Clarissa
-    (30899, (111_409, 219_364, -3545)), // Flauen
-    (30177, (82956, 53162, -1495)),     // Valentina
-    (30848, (146_331, 25762, -2018)),   // Elisa
-    (30233, (116_819, 76994, -2714)),   // Esmeralda
-    (31320, (43835, -47749, -792)),     // Ilyana
-    (31275, (147_930, -55281, -2728)),  // Tatiana
-    (31964, (87386, -143_246, -1293)),  // Bilia
+    (30320, (-80826, 149_775, -3043)),
+    (30256, (-12672, 122_776, -3116)),
+    (30059, (15670, 142_983, -2705)),
+    (30080, (83400, 147_943, -3404)),
+    (30899, (111_409, 219_364, -3545)),
+    (30177, (82956, 53162, -1495)),
+    (30848, (146_331, 25762, -2018)),
+    (30233, (116_819, 76994, -2714)),
+    (31320, (43835, -47749, -792)),
+    (31275, (147_930, -55281, -2728)),
+    (31964, (87386, -143_246, -1293)),
 ];
 const NPCS: [i32; 12] = [
     PADDIES, 30320, 30256, 30059, 30080, 30899, 30177, 30848, 30233, 31320, 31275, 31964,

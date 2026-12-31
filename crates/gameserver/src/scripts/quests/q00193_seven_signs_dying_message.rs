@@ -1,17 +1,3 @@
-//! Seven Signs, Dying Message (193) — port of
-//! `dist/game/data/scripts/quests/Q00193_SevenSignsDyingMessage/`: after
-//! 192, Hollint sends Jacob's necklace to Cain; Eric's herb, the movie, and
-//! a fight with Shilen's Evil Thoughts, with Cain healing from the side,
-//! for the Sculpture of Doubt Sir Gustav pays for. F176: the start button
-//! checks nothing, and gave another necklace on every press; the port
-//! checks level, 192 and state. F203: the fight button spawned another
-//! Shilen's Evil Thoughts on every press, each with a heal loop of its own;
-//! Cain's heal went on every 10–30 s for good after the monster left
-//! without dying; and `heal` and `despawn` were plain events a hand-made
-//! bypass could fire. The port runs one fight at a time, ends the heals with
-//! the fight, and runs both only as timers. Java's script-wide busy flag is
-//! Cain's fight: he is busy while the monster he called lives.
-
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
@@ -39,12 +25,10 @@ const NEXT_TIME_YOU_WILL_NOT_ESCAPE: i32 = 19305;
 const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1_800_845;
 const DONT_FALL_TOO_FAR_BEHIND: i32 = 1_800_846;
 
-/// Ten to thirty seconds to the next heal.
 fn heal_delay(ctx: &QuestCtx) -> u64 {
     (30000 - ctx.roll(20000)).to_u64()
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30191-03.html"),
     (
@@ -116,10 +100,6 @@ impl QuestScript for Q00193SevenSignsDyingMessage {
         let has = |ctx: &QuestCtx, item| ctx.quest_items_count(item) > 0;
         let shown = match event {
             "30191-02.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
                 if ctx.is_created() {
                     if self.start_condition_html(ctx).is_some() {
                         return None;

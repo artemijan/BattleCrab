@@ -1,8 +1,3 @@
-//! Mysterious Suggestion - 2 (10749) — port of
-//! `dist/game/data/scripts/quests/Q10749_MysteriousSuggestion2/`: five fights
-//! in the Ceremony of Chaos for the Butler, for 3000 fame and two mysterious
-//! relics, daily, from 85 in a clan of level 3. F176 on the start button.
-
 use crate::scripts::quests::mysterious_suggestion::MysteriousSuggestion;
 
 const TOURNAMENT_REMNANTS_II: i32 = 35551;

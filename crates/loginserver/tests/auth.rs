@@ -1,7 +1,3 @@
-//! M3 acceptance: `RequestAuthLogin` against SQLite — auto-create, wrong
-//! password, temp/permanent bans, double login, failed-attempt IP ban, and
-//! the dashboard's `ip_bans` list.
-
 mod common;
 
 use common::{assert_login_fail, login, login_in_use, login_ok, start_server, test_config};
@@ -16,15 +12,12 @@ async fn auto_create_and_login_ok() {
 
     assert_ne!(login_ok(&reply), [0, 0], "session key should be random");
 
-    // Account was created with a salted hash.
     let password = common::account(&server.db, "newuser").await.password;
     let password = password.expect("a password");
     assert!(verify_password("secret", &password));
     assert!(!password_needs_upgrade(&password), "salted from the start");
 }
 
-/// A no-break space (Option+Space on a Mac) is not `<= ' '`: Java's trim let
-/// it through, and " tester" auto-created a second, empty account.
 #[tokio::test]
 async fn blanks_around_the_credentials_are_ignored() {
     let server = start_server(test_config()).await;
@@ -40,8 +33,6 @@ async fn blanks_around_the_credentials_are_ignored() {
     assert!(rows.unwrap().is_none(), "no second account");
 }
 
-/// The GM pages' account buttons take a name up to its first space, so an
-/// account called "victim x" would have its owner's ban land on "victim".
 #[tokio::test]
 async fn a_name_of_two_words_is_not_auto_created() {
     let server = start_server(test_config()).await;
@@ -57,7 +48,7 @@ async fn wrong_password_gets_access_failed() {
     let (_c, reply) = login(server.addr, "bob", "right").await;
     assert_eq!(reply[0], 0x03);
 
-    // Java: bad password → retriveAccountInfo null → REASON_ACCESS_FAILED (0x15).
+    // 0x15 is "access failed".
     let (_c2, reply) = login(server.addr, "bob", "wrong").await;
     assert_login_fail(&reply, 0x15, "REASON_ACCESS_FAILED");
 }
@@ -89,7 +80,7 @@ async fn banned_account_gets_account_kicked() {
 async fn temp_ban_via_account_data() {
     let server = start_server(test_config()).await;
     common::insert_account(&server.db, "tempban", &hash_password("pw"), 0).await;
-    // ban_temp in the future → accessLevel reads as -1.
+    // A temporary ban in the future reads as access level -1.
     let future = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap()
@@ -109,10 +100,9 @@ async fn double_login_kicks_first_client() {
     let (mut first, reply) = login(server.addr, "dual", "pw").await;
     assert_eq!(reply[0], 0x03, "first login succeeds");
 
-    // Second login on the same account: Java kicks both with ACCOUNT_IN_USE.
+    // A second login on an account kicks both with "account in use".
     let _second = login_in_use(server.addr, "dual").await;
 
-    // First client receives the kick packet.
     let kick = first.recv().await.expect("kick packet");
     assert_login_fail(&kick, 0x07, "REASON_ACCOUNT_IN_USE");
     assert!(
@@ -136,11 +126,8 @@ async fn failed_attempts_ban_ip() {
         assert_eq!(reply[0], 0x01);
     }
 
-    // IP now banned: next connection gets LoginFail(REASON_NOT_AUTHED).
     assert_refused(server.addr).await;
 
-    // On the ban list in the database, so it survives a restart and shows on
-    // the dashboard — for `LoginBlockAfterBan` from now.
     let ban = common::only_ip_ban(&server.db).await;
     assert_eq!(ban.ip, "127.0.0.1");
     let (expires_at, banned_by, reason) = (ban.expires_at, ban.banned_by, ban.reason);
@@ -165,8 +152,6 @@ async fn failed_attempts_ban_ip() {
     assert_eq!(records[0]["expires_at"], expires_at);
 }
 
-/// An account from before the salted hashes logs in with its password, and has
-/// a salted one afterwards. A wrong password changes nothing.
 #[tokio::test]
 async fn an_old_hash_still_logs_in_and_is_replaced() {
     let server = start_server(test_config()).await;
@@ -185,13 +170,10 @@ async fn an_old_hash_still_logs_in_and_is_replaced() {
     assert!(!password_needs_upgrade(&stored), "salted now");
     assert!(verify_password("secret", &stored));
 
-    // The new hash is good for the next login: the password was right, the
-    // account is just still in use.
     let (_c, reply) = login(server.addr, "veteran", "secret").await;
     assert_eq!(reply[..2], [0x01, 0x07], "REASON_ACCOUNT_IN_USE");
 }
 
-/// Logging in to an account of one's own does not buy more guesses at others.
 #[tokio::test]
 async fn a_login_does_not_forgive_wrong_passwords_on_other_accounts() {
     let mut config = test_config();
@@ -211,7 +193,6 @@ async fn a_login_does_not_forgive_wrong_passwords_on_other_accounts() {
     assert_refused(server.addr).await;
 }
 
-/// Typos before the right password do not add up over several logins.
 #[tokio::test]
 async fn a_login_forgives_wrong_passwords_on_its_own_account() {
     let mut config = test_config();
@@ -232,7 +213,6 @@ async fn a_login_forgives_wrong_passwords_on_its_own_account() {
     }
 }
 
-/// The end of a connection frees its own login, not a newer one on the account.
 #[tokio::test]
 async fn a_late_hang_up_leaves_the_next_login_alone() {
     let server = start_server(test_config()).await;
@@ -257,7 +237,6 @@ async fn a_late_hang_up_leaves_the_next_login_alone() {
     assert_eq!(controller.session_key("bob").await, None);
 }
 
-/// Hashing takes a while: a password set in the meantime is not overwritten.
 #[tokio::test]
 async fn a_password_is_only_replaced_while_it_is_the_checked_one() {
     use entities::repo::accounts::replace_password;
@@ -282,8 +261,6 @@ async fn assert_refused(addr: std::net::SocketAddr) {
     assert_login_fail(&first, 0x06, "REASON_NOT_AUTHED");
 }
 
-/// The dashboard writes `ip_bans`; the login server reads it per connection,
-/// so a row takes effect on the next connect with no reload.
 #[tokio::test]
 async fn an_ip_bans_row_refuses_the_address_until_it_expires() {
     let server = start_server(test_config()).await;
@@ -293,16 +270,13 @@ async fn an_ip_bans_row_refuses_the_address_until_it_expires() {
         .as_millis()
         .to_i64();
 
-    // Expired: no effect.
     common::insert_ip_ban(&server.db, "127.0.0.0", now - 1000).await;
     let (_c, reply) = login(server.addr, "subnet", "pw").await;
     assert_eq!(reply[0], 0x03, "an expired ban lets the client in");
 
-    // In force, on the subnet: refused.
     common::set_ip_ban_expiry(&server.db, now + 60_000).await;
     assert_refused(server.addr).await;
 
-    // Permanent works the same way.
     common::set_ip_ban_expiry(&server.db, 0).await;
     assert_refused(server.addr).await;
 }

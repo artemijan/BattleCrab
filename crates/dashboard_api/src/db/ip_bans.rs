@@ -1,9 +1,5 @@
-//! `ip_bans` — the address bans the Audit page manages and the login server
-//! enforces on every new connection (`entities::repo::ip_bans`).
-//!
-//! The servers read it per connection, so nothing here has to tell a running
-//! server about a change. Besides `/admin/ip-bans`, the game server writes it
-//! when an address keeps connecting without authenticating.
+//! The login server reads the bans on every new connection, so a change needs
+//! no notification. The game server writes the table too.
 
 use entities::entity::ip_bans::{ActiveModel, Column, Entity, Model};
 use entities::sea_orm::ActiveValue::Set;
@@ -13,7 +9,6 @@ use entities::sea_orm::{
 
 use crate::error::{ApiError, ApiResult};
 
-/// One ban as the Audit page shows it.
 #[derive(Debug, Clone, PartialEq, serde::Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct IpBan {
@@ -21,7 +16,6 @@ pub struct IpBan {
     /// Epoch ms; `None` for a permanent ban.
     pub expires_at: Option<i64>,
     pub reason: String,
-    /// The admin's master address.
     pub banned_by: String,
     pub created_at: i64,
 }
@@ -38,7 +32,6 @@ impl From<Model> for IpBan {
     }
 }
 
-/// What an admin sets on a ban.
 #[derive(Debug, Clone)]
 pub struct BanFields {
     pub ip: String,
@@ -46,8 +39,6 @@ pub struct BanFields {
     pub reason: String,
 }
 
-/// Every ban, expired ones included, newest first.
-///
 /// # Errors
 ///
 /// When the database query fails.
@@ -72,9 +63,6 @@ fn row(fields: &BanFields, banned_by: &str, now: i64) -> ActiveModel {
     }
 }
 
-/// Bans `fields.ip`, replacing any ban already on it
-/// (`entities::repo::ip_bans::ban`).
-///
 /// # Errors
 ///
 /// When the database query fails.
@@ -96,10 +84,6 @@ pub async fn upsert(
     .into())
 }
 
-/// Rewrites the ban on `ip` — its address too, when `fields.ip` differs. The
-/// edit is attributed to the admin making it. 404 when there is no such ban;
-/// 400 when the new address already has a ban of its own.
-///
 /// # Errors
 ///
 /// `NotFound` and `BadRequest` as above; else when the database query fails.
@@ -135,8 +119,6 @@ pub async fn update(
     Ok(model.into())
 }
 
-/// Lifts the ban on `ip`. 404 when there is none.
-///
 /// # Errors
 ///
 /// `NotFound` as above; else when the database query fails.

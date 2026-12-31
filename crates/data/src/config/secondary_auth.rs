@@ -1,28 +1,17 @@
-//! `config/SecondaryAuth.xml` — port of `data/xml/SecondaryAuthData`: the
-//! character-select PIN (`SecondaryPasswordAuth`). Off on this dist
-//! (`<enabled>false</enabled>`); the whole path runs when an operator turns
-//! it on.
-
 use rustc_hash::FxHashSet;
 
 pub const SECONDARY_AUTH_FILE: &str = "config/SecondaryAuth.xml";
 
 #[derive(Debug, Clone)]
 pub struct SecondaryAuthConfig {
-    /// `<enabled>` — `CharacterSelect` asks for the PIN first.
     pub enabled: bool,
-    /// `<maxAttempts>` — the wrong tries that end in a temporary ban.
     pub max_attempts: i32,
-    /// `<banTime>` — that ban, in minutes (`sendTempBan`).
     pub ban_time: i32,
-    /// `<recoveryLink>` — passed to the login server's ban mail.
     pub recovery_link: String,
-    /// `<forbiddenPasswords>` — PINs `validatePassword` refuses.
     pub forbidden_passwords: FxHashSet<String>,
 }
 
 impl Default for SecondaryAuthConfig {
-    /// `SecondaryAuthData`'s field initialisers (the file absent).
     fn default() -> Self {
         Self {
             enabled: false,
@@ -45,15 +34,13 @@ impl SecondaryAuthConfig {
         }
     }
 
-    /// `SecondaryAuthData.parseDocument`: the children of `<list>`, by their
-    /// text content. A value that does not parse stops the read there, as
-    /// Java's single `try` around the walk does, keeping what came before.
+    /// A value that does not parse stops the read there, keeping what came
+    /// before.
     pub fn parse(xml: &str) -> Self {
         use quick_xml::events::Event;
         let mut out = Self::default();
         let mut reader = quick_xml::Reader::from_str(xml);
         let mut buf = Vec::new();
-        // Whether the text being read sits in `<forbiddenPasswords>`.
         let mut in_forbidden = false;
         let mut text = String::new();
         loop {
@@ -73,7 +60,6 @@ impl SecondaryAuthConfig {
                     let value = text.trim().to_string();
                     let ok = match name.as_str() {
                         "enabled" => {
-                            // `Boolean.parseBoolean`: "true" in any case, else false.
                             out.enabled = value.eq_ignore_ascii_case("true");
                             true
                         }
@@ -111,7 +97,6 @@ impl SecondaryAuthConfig {
         out
     }
 
-    /// `SecondaryAuthData.isForbiddenPassword`.
     #[must_use]
     pub fn is_forbidden_password(&self, password: &str) -> bool {
         self.forbidden_passwords.contains(password)
@@ -122,8 +107,6 @@ impl SecondaryAuthConfig {
 mod tests {
     use super::*;
 
-    /// A bad number stops the read there and keeps what came before; a
-    /// `<password>` counts only inside `<forbiddenPasswords>`.
     #[test]
     fn the_read_stops_at_a_bad_value_and_keeps_what_came_before() {
         let c = SecondaryAuthConfig::parse(

@@ -1,16 +1,9 @@
-//! `LimitMp` and `WorldChatPoints`, from the Essence branch.
-//!
-//! Seal of Limit (1509) lowers `MAX_RECOVERABLE_MP`, the ceiling every MP
-//! restore stops at; Dignity of the Exalted (19222) adds to the world chat
-//! quota.
-
 use super::*;
 use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
 
-/// A mana heal stops at `MAX_RECOVERABLE_MP`.
 #[test]
 fn an_mp_restore_stops_at_the_recoverable_cap() {
     let (mut world, ..) = cast_test_world();
@@ -30,7 +23,6 @@ fn an_mp_restore_stops_at_the_recoverable_cap() {
     assert_eq!(world.vitals(PLAYER).cur_mp, 500.0);
 }
 
-/// `getWorldChatPoints`: `(WorldChatPointsPerDay + add) × mul`.
 #[test]
 fn world_chat_points_add_to_the_daily_quota() {
     let (mut world, ..) = cast_test_world();

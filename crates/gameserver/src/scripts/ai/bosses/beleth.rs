@@ -1,18 +1,3 @@
-//! Beleth and the Wormhole that leads to him — port of
-//! `dist/game/data/scripts/ai/bosses/Beleth/`, a grand boss of the open world.
-//! Five minutes after the first player is in his chamber he shows himself,
-//! then thirty-two of his likenesses fill the hall. One of them is the right
-//! one: its death takes the others away. After the fifth, Beleth himself comes.
-//!
-//! F232. The fight was called off a quarter of an hour after it began, struck
-//! or not: no blow was ever noted. A fight called off left the way in shut for
-//! the rest of the server's run, and what was still to come of it came into the
-//! next one. The statuses were a row of their own, so the administrator's page
-//! showed a dead Beleth as fighting. Whoever left during a scene stayed
-//! spellbound, and an administrator lost their own protection in it. The
-//! priestess answered with the coffin's page, and gave its ring. Too many at
-//! the Wormhole were told that they were too few.
-
 use crate::game_loop::helpers::read_htm_for;
 use crate::game_loop::helpers::{instance_of, is_dead, send_to_player, update_admin_flags};
 use crate::game_loop::npc::bosses::fight_state::BelethChamber;
@@ -40,14 +25,11 @@ const CAMERA_2: i32 = 29121;
 const CAMERA_3: i32 = 29122;
 const CAMERA_4: i32 = 29123;
 
-/// Everything a fight brings; the priestess and the coffin stay until the next.
 const FIGHT: [i32; 7] = [
     BELETH, LIKENESS, WHIRLPOOL, CAMERA_1, CAMERA_2, CAMERA_3, CAMERA_4,
 ];
 
 const ENTRY_DOOR: i32 = 20_240_001;
-/// Both stand between the hall and the coffin. The first shuts itself again,
-/// the second is open by its data.
 const INNER_DOORS: [i32; 2] = [20_240_002, 20_240_003];
 
 const ENTRANCE: (i32, i32, i32) = (16_327, 209_228, -9357);
@@ -59,22 +41,18 @@ const BLEED: (i32, i32) = (5495, 1);
 const FIREBALL: (i32, i32) = (5496, 1);
 const HORN_OF_RISING: (i32, i32) = (5497, 1);
 const LIGHTNING: (i32, i32) = (5499, 1);
-/// Only shown.
 const SUMMONING: i32 = 5532;
 const SELF_DESTRUCTION: i32 = 5533;
 
 const RING: i32 = 10_314;
-/// Who may take the ring, kept over a restart (F270).
 const HEIR_VAR: &str = "BelethRingHeir";
 
-/// `grandboss_data`'s statuses of the bosses with four.
 const WAITING: i32 = 1;
 const FIGHTING: i32 = 2;
 
 const LIKENESSES_TO_KILL: i32 = 5;
 const WAVE_MS: u64 = 60_000;
 const WATCH_MS: u64 = 60_000;
-/// A quarter of an hour without a blow ends the fight, in ticks.
 const UNSTRUCK_TICKS: u64 = 9000;
 
 const SCENE: &str = "SCENE";
@@ -84,17 +62,14 @@ const WATCH: &str = "CHECK_ATTACK";
 const AFTER_CAST: &str = "AFTER_CAST";
 const CHASED: &str = "CAST";
 
-/// Java's `SPAWN24`, the last of the first scene.
 const CURTAIN: i32 = 24;
-/// The second scene runs from here to `SPAWN31`.
 const FALL: i32 = 26;
 const END: i32 = 31;
 
-/// The eye's npc, then `SpecialCamera`'s force, two angles, time, duration,
-/// turn, rise, wide screen, relative angle and the unknown one.
+/// (camera npc, [force, two angles, time, duration, turn, rise, wide screen,
+/// relative angle, unknown])
 type Shot = (i32, [i32; 10]);
 
-/// Each step's shots and how long until the next one.
 #[expect(clippy::match_same_arms, reason = "one row per step of the scene")]
 fn step(number: i32) -> (&'static [Shot], u64) {
     match number {
@@ -205,7 +180,6 @@ fn broadcast(world: &World, pkt: &[u8]) {
     }
 }
 
-/// The one standing in the chamber, dead or alive.
 fn there(world: &World, npc_id: i32) -> Option<i32> {
     let all = world.npcs_with_id(npc_id);
     all.iter().copied().find(|&n| instance_of(world, n) == 0)
@@ -221,7 +195,6 @@ fn remove(world: &mut World, npc_ids: &[i32]) {
     }
 }
 
-/// `deleteAll()`: the corpses go in their own time.
 fn remove_likenesses(world: &mut World) {
     world.beleth.right = 0;
     for npc in crate::game_loop::npc::bosses::common::living_npcs(world, LIKENESS) {
@@ -229,7 +202,6 @@ fn remove_likenesses(world: &mut World) {
     }
 }
 
-/// Everyone in the chamber only watches from now on.
 fn hold(ctx: &mut QuestCtx) {
     for player in inside(ctx.world) {
         ctx.retarget(player);
@@ -254,7 +226,6 @@ fn spellbind(world: &mut World, oid: i32) {
         .add_components(&oid, (SkillsDisabled, Immobilized));
 }
 
-/// The scene is over, also for those who are no longer there.
 fn release(world: &mut World) {
     for (oid, before) in std::mem::take(&mut world.beleth.held) {
         if !world.objects.has_component::<Immobilized>(&oid) {
@@ -266,7 +237,6 @@ fn release(world: &mut World) {
     }
 }
 
-/// One who is only seen: neither struck nor striking.
 fn show(
     ctx: &mut QuestCtx,
     npc_id: i32,
@@ -316,7 +286,6 @@ fn music(world: &World, camera: i32, track: &str) {
     }
 }
 
-/// On a circle around (`SHOWN_AT.0`, `y`), as Java cuts it to whole units.
 fn on_circle(radius: f64, angle: f64, y: i32) -> (i32, i32) {
     (
         (radius * angle.cos() + f64::from(SHOWN_AT.0)).to_i32(),
@@ -381,7 +350,6 @@ fn play(ctx: &mut QuestCtx, number: i32) {
             if let Some(beleth) = there(ctx.world, BELETH) {
                 ctx.npc_do_die(beleth, 0);
             }
-            // `new Location(16323, 213170, -9357)`: heading 0, not the centre's.
             ctx.add_spawn(CAMERA_3, (CENTER.0, CENTER.1, CENTER.2, 0), false, 0, 0);
             music(ctx.world, CAMERA_3, "BS07_D");
         }
@@ -416,8 +384,6 @@ fn play(ctx: &mut QuestCtx, number: i32) {
     ctx.world.beleth.scene = 0;
 }
 
-/// Sixteen around the middle, every second of them rooted; then the corners of
-/// a square, the middles of its sides, rooted too, and the points between.
 fn wave(ctx: &mut QuestCtx) {
     let mut places = Vec::with_capacity(32);
     for i in 0..16 {
@@ -450,7 +416,6 @@ fn wave(ctx: &mut QuestCtx) {
     }
 }
 
-/// Nobody has struck for too long: the chamber is as it was before.
 fn call_off(ctx: &mut QuestCtx) {
     for timer in [SCENE, WAVE, WATCH] {
         ctx.cancel_timer(timer, 0, 0);
@@ -464,7 +429,6 @@ fn call_off(ctx: &mut QuestCtx) {
     reset(ctx.world);
 }
 
-/// He may be challenged: also at the server's start, and on his return.
 pub(crate) fn reset(world: &mut World) {
     world.beleth = BelethChamber {
         heir: world.beleth.heir,
@@ -476,7 +440,6 @@ pub(crate) fn reset(world: &mut World) {
     set_door_by_id(world, ENTRY_DOOR, true);
 }
 
-/// The ring's heir, in the chamber and in the global variables.
 fn set_heir(world: &mut World, heir: i32) {
     world.beleth.heir = heir;
     if heir == 0 {
@@ -486,8 +449,6 @@ fn set_heir(world: &mut World, heir: i32) {
     }
 }
 
-/// At the server's start: a ring nobody took is in its coffin again, for the
-/// same heir. Java forgets both (F270).
 pub(crate) fn restore_coffin(world: &mut World) {
     let heir = crate::game_loop::upkeep::global_vars::get_i64(world, HEIR_VAR, 0);
     let heir = crate::scripts::object_id(heir);
@@ -505,7 +466,6 @@ fn fighting(ctx: &QuestCtx) -> bool {
     ctx.world.beleth.scene == 0 && ctx.npc_instance() == 0
 }
 
-/// Begins a cast unless he is busy with one; he stands still for it.
 fn cast(ctx: &mut QuestCtx, npc: i32, target: i32, skill: (i32, i32)) {
     if ctx.is_oid_dead(npc)
         || ctx.is_oid_dead(target)
@@ -517,14 +477,12 @@ fn cast(ctx: &mut QuestCtx, npc: i32, target: i32, skill: (i32, i32)) {
     ctx.npc_do_cast(npc, target, skill);
 }
 
-/// The first living player within reach.
 fn near(ctx: &QuestCtx, npc: i32, range: i32) -> Option<i32> {
     let mut players = ctx.visible_players(npc, range);
     players.retain(|&p| !is_dead(ctx.world, p));
     players.first().copied()
 }
 
-/// What follows a cast of his.
 fn go_on(ctx: &mut QuestCtx) {
     let (npc, player) = (ctx.npc, ctx.player);
     if ctx.world.objects.has_component::<Casting>(&npc) {
@@ -540,8 +498,6 @@ fn go_on(ctx: &mut QuestCtx) {
                 crate::game_loop::space::distance::distance_2d_xy(from.0, from.1, to.0, to.1)
                     - 890.0;
             ctx.npc_start_follow(npc, player);
-            // `npc.isRunning() ? getRunSpeed() : getWalkSpeed()`: the live
-            // speed, buffs and debuffs included, read after the follow starts.
             let speed = ctx
                 .world
                 .objects
@@ -564,7 +520,6 @@ fn go_on(ctx: &mut QuestCtx) {
     }
 }
 
-/// `skill.hasEffectType(EffectType.HEAL)`.
 fn heals(world: &World, skill: i32, level: i32) -> bool {
     let data = world.data.skill_data.get(skill, level);
     data.is_some_and(|s| {
@@ -583,7 +538,6 @@ pub struct Beleth;
 
 impl QuestScript for Beleth {
     fn id(&self) -> i32 {
-        // A raid, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -623,12 +577,10 @@ impl QuestScript for Beleth {
         &[BELETH_CHAMBER]
     }
 
-    /// The priestess has no page of her own.
     fn on_first_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
         None
     }
 
-    /// The coffin's lid.
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         if ctx.npc_id != STONE_COFFIN {
             return None;
@@ -706,7 +658,7 @@ impl QuestScript for Beleth {
         }
     }
 
-    /// He still holds the cast that has just ended, so what follows waits.
+    /// He still holds the cast that has just ended, so what follows must wait.
     fn on_spell_finished(&self, ctx: &mut QuestCtx, _skill_id: i32) {
         if fighting(ctx) {
             let (npc, player) = (ctx.npc, ctx.player);
@@ -772,7 +724,6 @@ impl QuestScript for Beleth {
         set_heir(ctx.world, heir);
         ctx.world.beleth.killed = 0;
         remove_likenesses(ctx.world);
-        // His body lies in the middle of the hall, for all to see.
         ctx.world.beleth.scene = FALL - 1;
         hold(ctx);
         ctx.add_timer(FELLED, 100, 0, 0);
@@ -831,7 +782,6 @@ impl QuestScript for Wormhole {
             return Some(with_limits(ctx, "33901-2.html"));
         }
         if count > cfg.beleth_max_players {
-            // The page that names both limits.
             return Some(with_limits(ctx, "33901-1.html"));
         }
         let (x, y, z) = ENTRANCE;

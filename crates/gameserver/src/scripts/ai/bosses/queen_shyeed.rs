@@ -1,13 +1,3 @@
-//! Queen Shyeed in the Stakato Nest — port of
-//! `dist/game/data/scripts/ai/bosses/QueenShyeed/`. She stays three hours and
-//! comes back 12 to 24 hours after she dies or leaves. While she is there her
-//! cry is heard all over the nest; killed, she leaves Full Authority to
-//! everyone in it until she returns.
-//!
-//! F244. The blessing she leaves was gone after a server restart, with her
-//! still dead. A death that was not by a player's hand was followed by nothing:
-//! no return, no blessing.
-
 use crate::game_loop::npc::{death::delete_me, introduce_npc, spawn::spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
 use crate::game_loop::upkeep::global_vars;
@@ -17,12 +7,9 @@ use commons::number::ToNumber;
 pub const SHYEED: i32 = 25671;
 const PLACE: (i32, i32, i32, i32) = (79_634, -55_428, -6104, 0);
 
-/// Her cry, for those who hear it. The one that strengthens the monsters
-/// (200103) is commented out in Java.
 pub const CRY_ZONE: i32 = 200_104;
 pub const BLESSING_ZONE: i32 = 200_105;
 
-/// `NpcStringId.SHYEED_S_CRY_IS_STEADILY_DYING_DOWN`.
 const DYING_DOWN: i32 = 1_800_850;
 
 const RESPAWN_MS: i32 = 86_400_000;
@@ -32,13 +19,11 @@ const STAYS_MS: u64 = 10_800_000;
 const COMES: &str = "respawn";
 const LEAVES: &str = "despawn";
 
-/// When she returns, and whether she was killed: global variables.
 const RETURN: &str = "QueenShyeedRespawn";
 const KILLED: &str = "QueenShyeedKilled";
 
 const SCRIPT: &str = "QueenShyeed";
 
-/// `zone.setEnabled(on)`.
 fn set_zone(world: &mut World, id: i32, on: bool) {
     let zone = world.data.zone_data.zones.iter_mut().find(|z| z.id == id);
     if let Some(effect) = zone.and_then(|z| z.effect.as_mut()) {
@@ -46,7 +31,6 @@ fn set_zone(world: &mut World, id: i32, on: bool) {
     }
 }
 
-/// `spawnShyeed`, at the server's start and when her time has come.
 pub fn start(world: &mut World) {
     for task in [COMES, LEAVES] {
         world.script_timers.cancel(SCRIPT, task);
@@ -68,7 +52,6 @@ pub fn start(world: &mut World) {
     set_zone(world, CRY_ZONE, true);
 }
 
-/// `startRespawn`.
 fn gone(world: &mut World, killed: bool) {
     let back = RESPAWN_MS - world.roll(RANDOM_RESPAWN_MS);
     let at = commons::util::now_millis() + i64::from(back);
@@ -84,7 +67,6 @@ pub struct QueenShyeed;
 
 impl QuestScript for QueenShyeed {
     fn id(&self) -> i32 {
-        // A raid, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

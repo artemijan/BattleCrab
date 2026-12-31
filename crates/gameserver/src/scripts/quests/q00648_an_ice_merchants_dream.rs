@@ -1,15 +1,3 @@
-//! An Ice Merchant's Dream (648) — port of
-//! `dist/game/data/scripts/quests/Q00648_AnIceMerchantsDream/`, a repeatable
-//! quest at 53: Rafforty buys the Frozen Labyrinth's silver and black ice
-//! crystals, and after 115 the silver hemocytes too; the ice shelf turns
-//! silver crystals into black ones by a guessing game.
-//!
-//! F185: Rafforty's start button checks nothing (his page asks for level
-//! 53), and his "ask" and "later" buttons read a player who never took 115
-//! as one who finished it, unlike his talk. The port checks the level and
-//! reads 115 the same way everywhere. F176 as before. Round 22: each
-//! button answers at its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::{keys_of, lookup};
 use network::server_packets::quest_sounds;
@@ -26,25 +14,25 @@ const MIN_LEVEL: i32 = 53;
 const EX: &str = "ex";
 /// Monster, then its silver ice crystal chance and silver hemocyte chance.
 const MONSTERS: [(i32, (f64, f64)); 19] = [
-    (22080, (0.285, 0.048)), // Massive Maze Bandersnatch
-    (22081, (0.443, 0.0)),   // Lost Watcher
-    (22082, (0.510, 0.0)),   // Elder Lost Watcher
-    (22083, (0.477, 0.049)), // Baby Panthera
-    (22084, (0.477, 0.049)), // Panthera
-    (22085, (0.420, 0.043)), // Lost Gargoyle
-    (22086, (0.490, 0.050)), // Lost Gargoyle Youngling
-    (22087, (0.787, 0.081)), // Pronghorn Spirit
-    (22088, (0.480, 0.049)), // Pronghorn
-    (22089, (0.550, 0.056)), // Ice Tarantula
-    (22090, (0.570, 0.058)), // Frost Tarantula
-    (22091, (0.623, 0.0)),   // Lost Iron Golem
-    (22092, (0.623, 0.0)),   // Frost Iron Golem
-    (22093, (0.910, 0.093)), // Lost Buffalo
-    (22094, (0.553, 0.057)), // Frost Buffalo
-    (22095, (0.593, 0.061)), // Ursus Cub
-    (22096, (0.593, 0.061)), // Ursus
-    (22097, (0.693, 0.071)), // Lost Yeti
-    (22098, (0.717, 0.074)), // Frost Yeti
+    (22080, (0.285, 0.048)),
+    (22081, (0.443, 0.0)),
+    (22082, (0.510, 0.0)),
+    (22083, (0.477, 0.049)),
+    (22084, (0.477, 0.049)),
+    (22085, (0.420, 0.043)),
+    (22086, (0.490, 0.050)),
+    (22087, (0.787, 0.081)),
+    (22088, (0.480, 0.049)),
+    (22089, (0.550, 0.056)),
+    (22090, (0.570, 0.058)),
+    (22091, (0.623, 0.0)),
+    (22092, (0.623, 0.0)),
+    (22093, (0.910, 0.093)),
+    (22094, (0.553, 0.057)),
+    (22095, (0.593, 0.061)),
+    (22096, (0.593, 0.061)),
+    (22097, (0.693, 0.071)),
+    (22098, (0.717, 0.074)),
 ];
 const MONSTER_IDS: [i32; 19] = keys_of(&MONSTERS);
 
@@ -78,9 +66,6 @@ impl QuestScript for Q00648AnIceMerchantsDream {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to, so the
-        // shelf's game paid at Rafforty and his crystal purchase at the shelf.
-        // Each button answers at its own NPC.
         let owner = if event.starts_with("32023-") || event.starts_with("REPLY") {
             ICE_SHELF
         } else {
@@ -96,10 +81,6 @@ impl QuestScript for Q00648AnIceMerchantsDream {
         let pick = |a: &'static str, b: &'static str| Some(if done115 { b } else { a }.to_string());
         match event {
             "ACCEPT" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a reset
-                // step) and a failed offer is refused (J, fixed: once, from
-                // CREATED).
                 if ctx.is_created() {
                     if ctx.npc_id != RAFFORTY || ctx.player_level() < MIN_LEVEL {
                         return None;

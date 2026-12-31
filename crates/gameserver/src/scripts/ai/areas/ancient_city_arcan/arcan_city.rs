@@ -1,8 +1,3 @@
-//! Ancient Arcan City — port of
-//! `ai/areas/AncientCityArcan/AncientArcanCity.java`: the ceremony held there
-//! every other half hour, and the scene at one's first visit. The waterfall
-//! that leads to the city is in `scripts/instances/tainted_dimension.rs`.
-
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::introduce_npc;
 use crate::game_loop::npc::spawn_scripts::{despawn_group, spawn_group};
@@ -17,7 +12,6 @@ const CEREMONIAL_CAT: i32 = 33093;
 const CITY: i32 = 23600;
 const CEREMONY: &str = "ArcanCeremony";
 const HALF_AN_HOUR_MS: u64 = 1_800_000;
-/// What the city shows while all is quiet, and during the ceremony.
 const QUIET: i32 = 262_001;
 const DARK: i32 = 262_003;
 const THE_GROUND_SHAKES: i32 = 8_888_106;
@@ -97,7 +91,6 @@ impl QuestScript for AncientArcanCity {
         for player in players_in_zone(ctx.world, CITY) {
             show_lights(ctx.world, player);
             if begins {
-                // `showOnScreenMsg(…, TOP_CENTER, 5000, true)`: with the effect.
                 let line =
                     ex_show_screen_message_npc_string_effect(THE_GROUND_SHAKES, 2, 5000, true, &[]);
                 send_to_player(ctx.world, player, line);

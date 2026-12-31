@@ -1,8 +1,3 @@
-//! `ReflectSkill` + `BlockMove` — two defensive-stance effects (G19).
-//!
-//! `ReflectSkill` sends a debuff back to its caster; `BlockMove` is what sets
-//! Java's `_isImmobilized`.
-
 use super::*;
 
 use data::model::skill::effect_flag;
@@ -12,14 +7,6 @@ use data::model::stats::Stat;
 const PLAYER: i32 = 9001;
 const CID: u32 = 1;
 
-// ---------------------------------------------------------------------------
-// BlockMove
-// ---------------------------------------------------------------------------
-
-/// `setImmobilized(true)` — the creature can no longer move. This is the
-/// `_isImmobilized` term Java's `isMovementDisabled()` ORs and the port had no
-/// source for. Unlike a stun, it leaves the creature free to **act** — that is
-/// the whole point of Ultimate Defense and Snipe. Only the movement gate closes.
 #[test]
 fn block_move_stops_movement_and_nothing_else() {
     let (mut world, _db, _l) = cast_test_world();
@@ -40,20 +27,11 @@ fn block_move_stops_movement_and_nothing_else() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// ReflectSkill
-// ---------------------------------------------------------------------------
-
-/// The reflect stat is read off the **defender**, but which of the two applies
-/// is decided by the *incoming skill's* magic flag: a defender holding only
-/// the physical chance bounces a physical debuff and takes a magic one, and
-/// the other way round.
 #[test]
 fn the_incoming_skill_picks_which_reflect_stat_is_read() {
     const FOE: i32 = 9002;
     const PHYSICAL: i32 = 0;
     const MAGIC: i32 = 1;
-    // Who carries the debuff after the cast: (caster, target).
     let cast = |stat: Stat, magic_type: i32| {
         let (mut world, _db, _l) = cast_test_world();
         let _c = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -73,7 +51,6 @@ fn the_incoming_skill_picks_which_reflect_stat_is_read() {
             ..Default::default()
         };
         world.data.skill_data.insert_for_test(skill.clone());
-        // Reflect 100 beats a 0, and the land rate (floored at 10) lands on one.
         world.force_rolls([0; 32]);
         crate::game_loop::skills::cast::activate_on_target(&mut world, PLAYER, FOE, &skill);
         let holds = |oid: i32| game_loop::skills::abnormal::has_buff(&world, oid, skill.id);
@@ -87,10 +64,6 @@ fn the_incoming_skill_picks_which_reflect_stat_is_read() {
     assert_eq!(cast(Stat::ReflectSkillMagic, PHYSICAL), landed);
 }
 
-/// `activateSkill`'s reflection branch, as its comment means it: "instant
-/// effects should be casted on target and continuous effects on caster". A
-/// reflected nuke-plus-debuff still hurts the target, and its debuff lands on
-/// the caster alone — the caster takes no damage of its own.
 #[test]
 fn a_reflected_debuff_lands_on_the_caster_and_the_damage_on_the_target() {
     const FOE: i32 = 9002;
@@ -122,8 +95,6 @@ fn a_reflected_debuff_lands_on_the_caster_and_the_damage_on_the_target() {
     world.data.skill_data.insert_for_test(skill.clone());
     let hp = |world: &World, oid: i32| world.vitals(oid).cur_hp;
     let (caster_before, foe_before) = (hp(&world, PLAYER), hp(&world, FOE));
-    // Reflect 100 beats a 0, and the land rate (floored at 10) lands on one;
-    // the queue covers every roll either half takes.
     world.force_rolls([0; 32]);
     crate::game_loop::skills::cast::activate_on_target(&mut world, PLAYER, FOE, &skill);
 

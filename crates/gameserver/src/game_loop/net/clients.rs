@@ -1,12 +1,3 @@
-//! The game server's answer to the monitor channel's `clients` and `kick`
-//! requests (`docs/MONITORING.md` §10): one record per session in
-//! `world.clients`, built on the game thread, which owns them; and the
-//! dashboard's "disconnect" button.
-//!
-//! The request arrives as a [`GameEvent::Monitor`](crate::game_loop::channel::GameEvent)
-//! and is answered in the same drain, so the dashboard pays one event's latency
-//! and the game thread pays nothing while nobody is looking.
-
 use commons::monitor::clients::ClientRecord;
 use commons::number::ToNumber;
 use serde_json::{Map, Value, json};
@@ -20,7 +11,6 @@ use data::model::components;
 use network::client_packets::session::HardwareInfo;
 
 pub(crate) fn answer(world: &mut World, request: MonitorRequest) {
-    // The channel may have given up waiting; nothing to do about that here.
     match request {
         MonitorRequest::Clients(reply) => {
             let _ = reply.send(client_records(world));
@@ -35,8 +25,6 @@ pub(crate) fn answer(world: &mut World, request: MonitorRequest) {
     }
 }
 
-/// The dashboard's disconnect: the same teardown as a flood-protector kick.
-/// The dashboard records who asked for it in the GM audit log.
 pub(crate) fn kick(world: &mut World, id: u64, connected_ms: u64) -> bool {
     let Ok(client_id) = u32::try_from(id) else {
         return false;
@@ -73,7 +61,6 @@ fn record(world: &World, session: &ClientSession) -> ClientRecord {
     if let Some(hw) = hardware {
         details.insert("hardware".into(), hardware_details(hw));
     }
-    // The same split as the `sessions_*` gauges (`refresh_session_gauges`).
     let (stage, character) = match session {
         ClientSession::Connecting(_) | ClientSession::Authenticated(_) => ("authenticating", None),
         ClientSession::InLobby(s) => {
@@ -114,8 +101,6 @@ fn record(world: &World, session: &ClientSession) -> ClientRecord {
     }
 }
 
-/// What `RequestHardWareInfo` reported. The MAC address is the HWID itself
-/// and is on the record already.
 fn hardware_details(hw: &HardwareInfo) -> Value {
     json!({
         "cpu": hw.cpu_name,
@@ -133,8 +118,6 @@ fn hardware_details(hw: &HardwareInfo) -> Value {
     })
 }
 
-/// The in-world character, roughly what `//charinfo` shows a GM: who it is,
-/// where it stands and how it's doing.
 fn character_details(world: &World, object_id: i32) -> Option<Value> {
     let p = world.objects.get_component::<Player>(&object_id)?;
     let clan = (p.clan_id != 0).then(|| {

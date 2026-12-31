@@ -1,9 +1,3 @@
-//! The Reason For Not Being Able To Get Out (10838) — port of
-//! `dist/game/data/scripts/quests/Q10838_TheReasonForNotBeingAbleToGetOut/`: a
-//! hundred and fifty of the Embryo and ten naturalizers of dark Atelia, for
-//! Hurak's report, once, from 101 with the Blackbird seal in the bag. F176 on
-//! the start button. F237: the last button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Holds, MinLevel},
@@ -28,13 +22,11 @@ const DEFEAT_THE_EMBRYO: (i32, bool) = (583_811, true);
 
 const NEEDED: i32 = 150;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34064-00.htm"),
     (Holds(BLACKBIRD_SEAL, 1), "34064-03.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34064-02.htm", Show),
     ("34064-04.htm", Show),
@@ -53,7 +45,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34064-01.htm"),
     (ANY, At(1), "34064-06.html"),

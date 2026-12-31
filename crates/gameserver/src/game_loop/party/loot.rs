@@ -1,10 +1,3 @@
-//! Loot: the loot-rule voting flow, the spoil looter pick and item/adena
-//! distribution.
-
-// ---------------------------------------------------------------------------
-// Loot-rule voting (`requestLootChange` / `answerLootChangeRequest`)
-// ---------------------------------------------------------------------------
-
 use super::LOOT_CHANGE_TIMEOUT_TICKS;
 use super::broadcast_to_party;
 use super::members_within;
@@ -105,7 +98,6 @@ pub(crate) fn handle_loot_change_timeout(world: &mut World, party_id: u32, seq: 
     }
 }
 
-/// `finishLootRequest`.
 pub(super) fn finish_loot_change(world: &mut World, party_id: u32, success: bool) {
     let Some(party) = world.parties.get_mut(&party_id) else {
         return;
@@ -134,9 +126,6 @@ pub(super) fn finish_loot_change(world: &mut World, party_id: u32, success: bool
     broadcast_to_party(world, party_id, &sm, None);
 }
 
-/// `PlayerInventory.validateCapacityByItemId(itemId)`: room for one more
-/// stack of it — a slot is needed unless the item stacks and is already held;
-/// a quest item is measured against the quest inventory's own limit.
 fn has_room_for(world: &World, member: i32, item_id: i32) -> bool {
     let quest = world
         .data
@@ -147,22 +136,11 @@ fn has_room_for(world: &World, member: i32, item_id: i32) -> bool {
     crate::game_loop::stats::weight::validate_capacity_of(world, member, slots, quest)
 }
 
-/// `Party.getActualLooter(player, itemId, spoil, target)` — who receives an
-/// item the party loots: a drop, an item picked up from the ground
-/// (`spoil = false`) or a Sweeper item (`spoil = true`). `origin` is where
-/// `target` stands: the corpse, or the player who picked the item up.
-///
-/// Finders-keepers leaves it with `player`. The random and by-turn rules pick
-/// a member for drops, and only their `*_INCLUDING_SPOIL` variants for spoil.
-/// `getCheckedRandomMember`/`getCheckedNextLooter` take only a member with
-/// **room for the item** (`validateCapacityByItemId`) within
-/// `ALT_PARTY_RANGE` of the target; when nobody qualifies it stays with
+/// Who receives an item the party loots, `origin` being the corpse or the
+/// picker. Random and by-turn rules pick a member with room for it in range
+/// (for spoil only the `*_INCLUDING_SPOIL` variants); otherwise it stays with
 /// `player`.
-///
-/// Solo, this is `player`. The name is the one `party` exports; the function
-/// has served every loot path since ground pickups and drops started asking
-/// it too.
-pub(crate) fn spoil_looter(
+pub(crate) fn item_looter(
     world: &mut World,
     player: i32,
     item_id: i32,
@@ -179,7 +157,6 @@ pub(crate) fn spoil_looter(
     actual_looter(world, party_id, player, item_id, spoil, origin)
 }
 
-/// [`spoil_looter`] for a party already looked up.
 fn actual_looter(
     world: &mut World,
     party_id: u32,
@@ -201,7 +178,7 @@ fn actual_looter(
         rule.is_random() || rule.is_by_turn()
     };
     if !picks {
-        return player; // FINDERS_KEEPERS, or spoil under a rule that keeps it
+        return player;
     }
     let range = f64::from(world.cfg.character.alt_party_range);
     let eligible: Vec<i32> = members_within(world, &members, origin, range)
@@ -209,14 +186,11 @@ fn actual_looter(
         .filter(|&m| has_room_for(world, m, item_id))
         .collect();
     if rule.is_random() {
-        // `getCheckedRandomMember`.
         if eligible.is_empty() {
             return player;
         }
         *world.pick(&eligible)
     } else {
-        // `getCheckedNextLooter`: advance the cursor over the member list,
-        // skipping members out of range or out of room.
         let mut cursor = last_loot;
         let mut picked = player;
         for _ in 0..members.len() {
@@ -233,12 +207,8 @@ fn actual_looter(
     }
 }
 
-/// `Party.distributeItem`/`distributeAdena` for an auto-looted drop. The
-/// corpse position gates the in-range member set (`ALT_PARTY_RANGE`).
-///
-/// Adena is always split, whatever the loot rule — and whoever asks: a
-/// sweeper's adena and adena picked up from the ground come here too, with
-/// the sweeper's corpse or the picker's own position as `corpse`.
+/// Adena is always split, whatever the loot rule, also when swept or picked up
+/// from the ground.
 pub(crate) fn distribute_item(
     world: &mut World,
     party_id: u32,
@@ -255,9 +225,6 @@ pub(crate) fn distribute_item(
     };
 
     if item_id == ADENA_ID {
-        // `distributeAdena`: an even split over the in-range members, and the
-        // remainder handed out one adena each from a random member on, so no
-        // coin is lost and a pile smaller than the party still pays someone.
         let in_range = members_within(world, &members, corpse, range);
         if in_range.is_empty() || count <= 0 {
             return;
@@ -271,7 +238,6 @@ pub(crate) fn distribute_item(
             0
         };
         for (i, m) in in_range.into_iter().enumerate() {
-            // Members `first`, `first + 1`, … (wrapping) take the remainder.
             let takes_extra = (i + n - first) % n < remainder;
             let amount = base_share + i64::from(takes_extra);
             if amount > 0 {
@@ -285,7 +251,6 @@ pub(crate) fn distribute_item(
 
     crate::game_loop::death::give_item(world, looter, item_id, count);
 
-    // "C1 has obtained …" to the rest of the party.
     crate::game_loop::items::ground_items::announce_party_loot(
         world, party_id, looter, item_id, count,
     );

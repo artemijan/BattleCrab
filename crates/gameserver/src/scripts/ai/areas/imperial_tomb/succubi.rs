@@ -1,7 +1,3 @@
-//! The succubi of the Imperial Tomb and the Shrine of Loyalty — port of
-//! `ai/areas/ImperialTomb/BloodySuccubus.java`: what they say once struck,
-//! every few seconds, and what they say at the end.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 
@@ -12,31 +8,26 @@ struct Succubus {
 }
 
 const SUCCUBI: [Succubus; 5] = [
-    // The Bloody Succubus
     Succubus {
         npc: 23185,
         fights: &[1_802_521, 1_801_235, 1_801_237, 1_801_236, 1_801_239],
         falls: &[1_800_095, 1_801_242, 1_801_241, 1_801_243],
     },
-    // of Death
     Succubus {
         npc: 23191,
         fights: &[1_801_245, 1_801_248, 1_801_246, 1_801_249, 1_801_247],
         falls: &[1_801_252, 1_801_250, 1_801_251],
     },
-    // of Darkness
     Succubus {
         npc: 23192,
         fights: &[1_801_256, 1_801_253, 1_801_254, 1_801_257],
         falls: &[1_801_260, 1_801_259, 1_801_261, 1_801_258],
     },
-    // of Lunacy
     Succubus {
         npc: 23197,
         fights: &[1_801_263, 1_801_266, 1_801_267, 1_801_264, 1_801_267],
         falls: &[1_801_270, 1_801_265, 1_801_269, 1_801_268],
     },
-    // of Silence
     Succubus {
         npc: 23198,
         fights: &[

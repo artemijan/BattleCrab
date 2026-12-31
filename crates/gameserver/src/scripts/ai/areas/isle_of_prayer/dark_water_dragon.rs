@@ -1,8 +1,3 @@
-//! The Dark Water Dragons of the Isle of Prayer — port of
-//! `ai/areas/IsleOfPrayer/DarkWaterDragon.java`: the shades that come to one's
-//! aid, and the poisoned Fafurion Kindred it leaves behind, who must be healed
-//! for two minutes while his detractors set upon him.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 
@@ -11,7 +6,6 @@ const SHADES: [i32; 2] = [22268, 22269];
 const FAFURION_KINDRED: i32 = 18482;
 const DETRACTORS: [i32; 2] = [22270, 22271];
 const AROUND: [(i32, i32); 4] = [(100, 100), (100, -100), (-100, 100), (-100, -100)];
-/// How often the dragon has called for shades.
 const CALLS: &str = "calls";
 
 pub struct DarkWaterDragon;
@@ -84,7 +78,6 @@ impl QuestScript for DarkWaterDragon {
         for i in 0..4 {
             detractor(ctx, i, 1);
         }
-        // Each comes again every 40 seconds, from 2, 4, 8 and 10 seconds on.
         for (i, after) in [2000, 4000, 8000, 10_000].into_iter().enumerate() {
             ctx.add_timer(&format!("DETRACTOR {i}"), after + 40_000, npc, 0);
         }
@@ -99,8 +92,6 @@ impl QuestScript for DarkWaterDragon {
         }
         match event {
             "POISON" => ctx.npc_reduce_current_hp(npc, 500.0, npc),
-            // Java drops the items of NPC 18485 for whoever slew the dragon;
-            // the datapack gives that one none.
             "SAVED" => ctx.delete_npc(),
             _ => {
                 let i = event.strip_prefix("DETRACTOR ");

@@ -1,8 +1,3 @@
-//! What a player may ask of a fake player with `EnableFakePlayers` on: whispers,
-//! the look, party, friend, duel, trade and couple requests, mail, a vote.
-//! Deterministic: the world rng is seeded and every answer drawn from it is
-//! checked against its whole set.
-
 use super::mail_tests::send_post_body;
 use super::*;
 use crate::game_loop::combat::duel;
@@ -25,10 +20,8 @@ fn text(s: &str) -> SmParam {
     SmParam::Text(s.to_string())
 }
 
-/// The system on, the chat on, Evi (`custom/fpc_passive.xml`) kept and
-/// standing 100 from the player.
 fn fake_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
-    // The admin world: `//fakechat` needs the GM access data.
+    // The admin world, because `//fakechat` needs the GM access data.
     let (mut world, ..) = admin_world();
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     world.cfg.custom_misc.fake_players_enabled = true;
@@ -47,9 +40,6 @@ fn whisper(world: &mut World, to: &str, line: &str) {
     send(world, 1, cop::SAY2, say2_body(line, 2, Some(to)));
 }
 
-/// `ChatWhisper`'s fake branch: the sender gets the `->Evi` echo (mask 0 and
-/// level), and 5 to 15 s later Evi whispers back one of the answers of the
-/// matching `FakePlayerChatData.xml` row, as the NPC, with its level.
 #[test]
 fn a_whisper_to_a_fake_player_is_answered() {
     let (mut world, mut rx) = fake_world();
@@ -81,7 +71,6 @@ fn a_whisper_to_a_fake_player_is_answered() {
     assert!(["hello", "hi", "hi there", "hello there"].contains(&answer.as_str()));
 }
 
-/// The one line Evi whispers back, in time, to `line`.
 #[track_caller]
 fn evi_answers(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, line: &str) -> String {
     whisper(world, "Evi", line);
@@ -92,8 +81,6 @@ fn evi_answers(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, line
     parse_creature_say(&out[0]).3
 }
 
-/// "can you see me": within 3000 and in sight, one of the yes lines; past
-/// 3000, one of the no lines.
 #[test]
 fn can_you_see_me() {
     let (mut world, mut rx) = fake_world();
@@ -105,8 +92,6 @@ fn can_you_see_me() {
     assert!(["nope, can't see you", "nope", "no"].contains(&answer.as_str()));
 }
 
-/// `FakePlayerChat` off: message refusal; a `fakePlayerTalkable="false"`
-/// one: not online; with the system off the name is no one's.
 #[test]
 fn a_whisper_the_fake_player_does_not_take() {
     let (mut world, mut rx) = fake_world();
@@ -143,9 +128,6 @@ fn a_whisper_the_fake_player_does_not_take() {
     );
 }
 
-/// `FakePlayerInfo`: the fake player is drawn with `CHAR_INFO` — its name,
-/// its race, the root of its class and the holder's equipment — on every
-/// `NpcInfo` path; a store type with a message adds the store title.
 #[test]
 fn a_fake_player_is_drawn_as_a_player() {
     let (mut world, _rx) = fake_world();
@@ -194,9 +176,6 @@ fn duel_body(name: &str) -> Vec<u8> {
     packet_body(&[&name, &0])
 }
 
-/// Party, friend, duel, trade and couple action against a talkable fake
-/// player: each shows the request sent, refuses it ten seconds later and frees
-/// the request clock for the next. The friend request names him as typed.
 #[test]
 fn a_request_to_a_fake_player_is_declined_ten_seconds_later() {
     type Request = fn(&mut World);
@@ -264,8 +243,6 @@ fn a_request_to_a_fake_player_is_declined_ten_seconds_later() {
     }
 }
 
-/// A second party invitation while the first waits: shown again, then "waiting
-/// for another reply"; still one refusal.
 #[test]
 fn a_second_party_invitation_waits_for_the_first() {
     let (mut world, mut rx) = fake_world();
@@ -284,7 +261,6 @@ fn a_second_party_invitation_waits_for_the_first() {
     );
 }
 
-/// `RequestBlock` on a fake player is done at once, under his own name.
 #[test]
 fn blocking_a_fake_player() {
     let (mut world, mut rx) = fake_world();
@@ -305,7 +281,7 @@ fn blocking_a_fake_player() {
     );
 }
 
-/// `RequestDuelStart` past 250, and `TradeRequest` past 150: out of range.
+/// A duel request is out of range past 250, a trade request past 150.
 #[test]
 fn a_fake_player_out_of_reach() {
     let (mut world, mut rx) = fake_world();
@@ -325,8 +301,6 @@ fn a_fake_player_out_of_reach() {
     );
 }
 
-/// `RequestVoteNew` on a talkable fake player spends a recommendation and
-/// reports what is left after it (J, fixed: Java reports one more).
 #[test]
 fn recommending_a_fake_player() {
     let (mut world, mut rx) = fake_world();
@@ -342,7 +316,6 @@ fn recommending_a_fake_player() {
     assert_eq!(world.player(ME).rec_left, 2);
 }
 
-/// `RequestSendPost` to a talkable fake player: "has blocked you".
 #[test]
 fn mail_to_a_fake_player() {
     let (mut world, mut rx) = fake_world();
@@ -358,8 +331,6 @@ fn mail_to_a_fake_player() {
     );
 }
 
-/// `//fakechat`: the fake player whispers the words after its name, each
-/// followed by a space, and the GM is told it went.
 #[test]
 fn fakechat_whispers_as_the_fake_player() {
     let (mut world, mut rx) = fake_world();

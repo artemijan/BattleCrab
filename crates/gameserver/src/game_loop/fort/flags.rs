@@ -1,7 +1,3 @@
-//! The combat flags (`CombatFlag`, `FortSiegeManager`): they lie in the
-//! fortress once every barracks is taken, and a clan leader carries one to the
-//! pole.
-
 use crate::game_loop::clans;
 use crate::game_loop::fort::is_under_siege;
 use crate::game_loop::helpers::{
@@ -16,7 +12,6 @@ use data::model::fort::COMBAT_FLAG;
 use data::model::inventory::Inventory;
 use network::server_packets::{SmParam, sm_ids};
 
-/// `CombatFlag.spawnMe` of those nobody carries and that lie nowhere.
 pub(super) fn spawn(world: &mut World, fort_id: i32) {
     let count = world.forts.get(&fort_id).map_or(0, |f| f.flags.len());
     for i in 0..count {
@@ -35,7 +30,6 @@ pub(super) fn spawn(world: &mut World, fort_id: i32) {
             flag.y,
             flag.z,
             0,
-            // It lies until the siege is over.
             DropSource::CursedWeapon,
         );
         if let Some(fort) = world.forts.get_mut(&fort_id) {
@@ -44,7 +38,6 @@ pub(super) fn spawn(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `unSpawnFlags`, at the end of the siege.
 pub(super) fn unspawn(world: &mut World, fort_id: i32) {
     let Some(flags) = world.forts.get(&fort_id).map(|f| f.flags.clone()) else {
         return;
@@ -67,8 +60,8 @@ pub(super) fn unspawn(world: &mut World, fort_id: i32) {
     }
 }
 
-/// `FortSiegeManager.checkIfCanPickup`. F260: a rider picked the flag up and
-/// then could not hold it, so it sat in the bag; the rider is refused before.
+/// A rider is refused here: they could not hold the flag and it would sit in
+/// the bag.
 pub(crate) fn can_pick_up(world: &World, player_oid: i32) -> bool {
     if has_combat_flag(world, player_oid) {
         return false;
@@ -120,8 +113,6 @@ pub(crate) fn can_pick_up(world: &World, player_oid: i32) -> bool {
     true
 }
 
-/// `activateCombatFlag`, with the flag just put in the bag: it goes into the
-/// carrier's hands and everyone in the battle hears of it.
 pub(crate) fn picked_up(world: &mut World, player_oid: i32, ground_oid: i32) {
     let Some((fort_id, index)) = world.forts.values().find_map(|f| {
         f.flags
@@ -151,7 +142,6 @@ pub(crate) fn picked_up(world: &mut World, player_oid: i32, ground_oid: i32) {
     );
 }
 
-/// `CombatFlag.dropIt`: out of the hands and gone.
 fn take_away(world: &mut World, player_oid: i32) {
     let item = world
         .objects
@@ -166,9 +156,6 @@ fn take_away(world: &mut World, player_oid: i32) {
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
-/// `dropCombatFlag` and what Java does with a flag outside a fortress: the
-/// player no longer has one, and while the siege runs it lies at its place
-/// again. Nothing happens to a player without a flag.
 pub(crate) fn drop_flag(world: &mut World, player_oid: i32) {
     if !has_combat_flag(world, player_oid) {
         return;
@@ -196,14 +183,12 @@ pub(crate) fn drop_flag(world: &mut World, player_oid: i32) {
     }
 }
 
-/// `FortManager.getFort(player)`.
 fn fort_around(world: &World, player_oid: i32) -> Option<i32> {
     let p = maybe_position(world, player_oid)?;
     let fort_id = world.data.zone_data.siege_fort_at(p.x, p.y, p.z)?;
     world.forts.contains_key(&fort_id).then_some(fort_id)
 }
 
-/// `TakeFort.instant`: the flag is on the pole, the fortress is the clan's.
 pub(crate) fn display(world: &mut World, player_oid: i32) {
     let clan_id = clans::clan_of_or_zero(world, player_oid);
     if let Some(fort_id) = fort_around(world, player_oid)
@@ -213,7 +198,6 @@ pub(crate) fn display(world: &mut World, player_oid: i32) {
     }
 }
 
-/// `TakeFortStart.instant`: both sides hear whose clan is at the pole.
 pub(crate) fn announce_display(world: &World, player_oid: i32) {
     let clan_id = clans::clan_of_or_zero(world, player_oid);
     if let Some(fort_id) = fort_around(world, player_oid)
@@ -228,8 +212,6 @@ pub(crate) fn announce_display(world: &World, player_oid: i32) {
     }
 }
 
-/// `SiegeZone.onExit` of a flag carrier: the flag goes back, and so do the
-/// siege golems.
 pub(crate) fn leave_field(world: &mut World, player_oid: i32) {
     if !has_combat_flag(world, player_oid) {
         return;

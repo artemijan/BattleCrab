@@ -1,11 +1,3 @@
-//! The small `config/Custom/*.ini` files — one struct per file, grouped here
-//! because none of them is more than a handful of keys.
-//!
-//! Each is enabled on this dist and live in Java, which is what pulls it back
-//! inside the scope gate (`docs/SCOPE.md`) ("the Mobius `config/Custom/*` features are
-//! out of scope **except any the operator explicitly enables**"). See
-//! `PLAN_G33_CUSTOM_INI_AUDIT.md` for the audit that found them.
-
 use commons::config::{IniSection, PropertiesParser, list_entry};
 use commons::ini_settings;
 
@@ -20,13 +12,10 @@ pub const PVP_ANNOUNCE_CONFIG_FILE: &str = "config/Custom/PvpAnnounce.ini";
 pub const FACTION_SYSTEM_CONFIG_FILE: &str = "config/Custom/FactionSystem.ini";
 pub const STARTING_LOCATION_CONFIG_FILE: &str = "config/Custom/StartingLocation.ini";
 
-/// `Custom/CustomMailManager.ini` — the inbound `custom_mail` table poll.
 #[derive(Debug, Clone)]
 pub struct CustomMailConfig {
-    /// `CustomMailManagerEnabled` (**True** here).
     pub enabled: bool,
-    /// `DatabaseQueryDelay` (30) — seconds between polls. Java multiplies it by
-    /// 1000 for its millisecond scheduler; kept in seconds here.
+    /// Seconds, not milliseconds.
     pub query_delay_secs: i32,
 }
 
@@ -35,13 +24,10 @@ ini_settings!(CustomMailConfig, "config/Custom/CustomMailManager.ini", {
     query_delay_secs: get_int("DatabaseQueryDelay", 30),
 });
 
-/// `Custom/AllowedPlayerRaces.ini` — which races may be created. Java's dist
-/// allows all seven; this one turns Kamael and Ertheia off. Creation refuses a
-/// race that is off, and `NewCharacterSuccess` doesn't offer it.
 #[derive(Debug, Clone)]
 pub struct AllowedRacesConfig {
-    /// Indexed by Java's `Race` ordinal: 0 human, 1 elf, 2 dark elf, 3 orc,
-    /// 4 dwarf, 5 kamael, 6 ertheia. Java's own defaults are all `true`.
+    /// Indexed by race id: 0 human, 1 elf, 2 dark elf, 3 orc, 4 dwarf, 5
+    /// kamael, 6 ertheia.
     allowed: [bool; 7],
 }
 
@@ -52,15 +38,12 @@ impl Default for AllowedRacesConfig {
 }
 
 impl AllowedRacesConfig {
-    /// Test seam: build a config with an explicit allow-list.
     #[must_use]
     pub fn with_allowed_for_test(allowed: [bool; 7]) -> Self {
         Self { allowed }
     }
 
-    /// Whether `race` (a Java `Race` ordinal) may be created. An unknown
-    /// ordinal is allowed — Java's `switch` has no `default` arm that refuses,
-    /// so a race it does not name falls through to creation.
+    /// An unknown race id is allowed.
     #[must_use]
     pub fn allows(&self, race: i32) -> bool {
         usize::try_from(race)
@@ -88,28 +71,19 @@ impl IniSection for AllowedRacesConfig {
     }
 }
 
-/// `Custom/Banking.ini` — the `.deposit` / `.withdraw` voiced commands that
-/// swap adena for goldbars at a fixed rate.
 #[derive(Debug, Clone)]
 pub struct BankingConfig {
-    /// `BankingEnabled` (**True** here; Java's default is false).
     pub enabled: bool,
-    /// `BankingGoldbarCount` — goldbars one deposit yields (1 here).
     pub goldbars: i64,
-    /// `BankingAdenaCount` — adena one deposit costs (1 000 000 000 here).
     pub adena: i64,
 }
 
-// Java `Config`'s defaults for an absent file.
 ini_settings!(BankingConfig, "config/Custom/Banking.ini", {
     enabled: get_bool("BankingEnabled", false),
     goldbars: get_long("BankingGoldbarCount", 1),
     adena: get_long("BankingAdenaCount", 500_000_000),
 });
 
-/// `Custom/BossAnnouncements.ini` — the server-wide "X has spawned!" lines.
-/// Every flag ships `false` on this dist, so the whole feature is off; only
-/// the spawn arm is ported (the defeat arm waits until a flag needs it).
 #[derive(Debug, Clone, Default)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -122,9 +96,6 @@ pub struct BossAnnouncementsConfig {
     pub grandboss_spawn: bool,
     pub grandboss_defeat: bool,
     pub grandboss_instance: bool,
-    /// `RaidbossExcludedFromSpawnAnnouncements` /
-    /// `RaidbossExcludedFromDefeatAnnouncements` — npc ids never announced.
-    /// Both empty here.
     pub excluded_from_spawn: rustc_hash::FxHashSet<i32>,
     pub excluded_from_defeat: rustc_hash::FxHashSet<i32>,
 }
@@ -146,137 +117,61 @@ impl IniSection for BossAnnouncementsConfig {
     }
 }
 
-/// `Custom/OnlineInfo.ini` + `Custom/PrivateStoreRange.ini` +
-/// `Custom/WalkerBotProtection.ini` — one key each.
 #[derive(Debug, Clone)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the on/off keys of the small Custom/*.ini files"
 )]
 pub struct CustomMiscConfig {
-    /// `EnableOnlineCommand` — the `.online` player count.
     pub online_command: bool,
-    /// `ShopMinRangeFromPlayer` (50) — how close another **seated** player may
-    /// be when you open a private store. Java reads it through
-    /// `Player.getMinShopDistance`, which returns it only while sitting, so it
-    /// spaces shops out rather than blocking on any bystander.
+    /// Applies only to players who are seated, so it spaces shops out rather
+    /// than blocking on any bystander.
     pub shop_min_range_from_player: i32,
-    /// `ShopMinRangeFromNpc` (100) — the same distance from any NPC.
     pub shop_min_range_from_npc: i32,
-    /// `L2WalkerProtection` — refuse a whisper whose text opens with an
-    /// `L2Walker` bot-client command, and punish the sender.
     pub walker_protection: bool,
-    /// `SchemeBuffer.ini`'s `BufferMaxSchemesPerChar` (4 here) — the
-    /// community board's scheme cap.
     pub buffer_max_schemes: usize,
-    /// `BufferItemId` (57) / `BufferStaticCostPerBuff` (-1, i.e. per-buff
-    /// prices) — the `SchemeBuffer` NPC's fee. Read but inert: that NPC's
-    /// dialog is not ported.
+    /// -1 means per-buff prices.
     pub buffer_item_id: i32,
     pub buffer_static_cost_per_buff: i32,
-    /// `SayuneForAll.ini`'s `FreeJumpsForAll` — Sayune for every class, not
-    /// only the Awakened (`SIXTH_CLASS_GROUP`). False on this dist.
     pub free_jumps_for_all: bool,
-    /// `FakePlayers.ini`'s `EnableFakePlayers` (`FakePlayersConfig.
-    /// FAKE_PLAYERS_ENABLED`) — whether `NpcData` keeps the `<fakePlayer>`
-    /// templates (and so `FakePlayerData` learns their names). False on this
-    /// dist.
     pub fake_players_enabled: bool,
-    /// `FakePlayers.ini`'s `FakePlayerChat` (`FAKE_PLAYER_CHAT`): a whisper
-    /// to a talkable fake player is echoed and answered from
-    /// `FakePlayerChatData.xml`; off, it is refused as message refusal. True
-    /// on this dist (behind `EnableFakePlayers`).
     pub fake_player_chat: bool,
-    /// `FakePlayerUseShots` (`FAKE_PLAYER_USE_SHOTS`): a fake player charges
-    /// soulshots / spiritshots on every attack and cast (`Npc.rechargeShots`).
     pub fake_player_use_shots: bool,
-    /// `FakePlayerKillsRewardPvP` (`FAKE_PLAYER_KILL_PVP`): killing a flagged
-    /// fake player counts a `PvP` kill (`Npc.doDie`).
     pub fake_player_kill_pvp: bool,
-    /// `FakePlayerUnflaggedKillsKarma` (`FAKE_PLAYER_KILL_KARMA`): killing an
-    /// unflagged fake player costs karma and counts a PK (`Npc.doDie`), and a
-    /// fake player killing an unflagged player loses 150 reputation
-    /// (`Player.doDie`).
     pub fake_player_kill_karma: bool,
-    /// `FakePlayerAutoAttackable` (`FAKE_PLAYER_AUTO_ATTACKABLE`): a fake
-    /// player can be attacked without a `PvP` flag, and attacking one flags no
-    /// one.
     pub fake_player_auto_attackable: bool,
-    /// `FakePlayerAggroMonsters` / `FakePlayerAggroPlayers` /
-    /// `FakePlayerAggroFPC`: what an aggressive fake player picks a fight
-    /// with (`AttackableAI.thinkActive`); the last also lets fake players hurt
-    /// and hate each other.
     pub fake_player_aggro_monsters: bool,
     pub fake_player_aggro_players: bool,
     pub fake_player_aggro_fpc: bool,
-    /// `FakePlayerCanDropItems` (`FAKE_PLAYER_CAN_DROP_ITEMS`): a monster a
-    /// fake player kills drops its loot (`Attackable.doItemDrop`).
     pub fake_player_can_drop_items: bool,
-    /// `FakePlayerCanPickup` (`FAKE_PLAYER_CAN_PICKUP`): the fake player then
-    /// walks over and picks that loot up (`AttackableAI.thinkActive`).
     pub fake_player_can_pickup: bool,
-    /// `PasswordChange.ini`'s `AllowChangePassword` — `MasterHandler`
-    /// registers the `.changepassword` voiced command. False on this dist.
     pub allow_change_password: bool,
-    /// `PvpAnnounce.ini`'s `AnnouncePkPvP` (`PvpAnnounceConfig.ANNOUNCE_PK_PVP`):
-    /// a PK or `PvP` kill (of a player, or of a fake player) is told to everyone
-    /// online. False on this dist.
     pub announce_pk_pvp: bool,
-    /// `AnnouncePkPvPNormalMessage` (True): as the `$s1` system message (1987);
-    /// off, as an announcement-channel line.
     pub announce_pk_pvp_normal_message: bool,
-    /// `AnnouncePkMsg` / `AnnouncePvpMsg`: the lines, with `$killer` and
-    /// `$target` replaced by the two names.
     pub announce_pk_msg: String,
     pub announce_pvp_msg: String,
-    /// `FactionSystem.ini`'s `EnableFactionSystem`
-    /// (`FactionSystemConfig.FACTION_SYSTEM_ENABLED`): the Good-vs-Evil
-    /// custom (`game_loop::character::good_evil`). False on this dist.
     pub faction_system_enabled: bool,
-    /// `StartingLocation` (85332,16199,-1252): where every new character
-    /// starts while the system is on.
     pub faction_starting_location: (i32, i32, i32),
-    /// `ManagerSpawnLocation` (85712,15974,-1260,26808): the faction
-    /// manager's (npc 500) spawn, x, y, z, heading.
     pub faction_manager_location: (i32, i32, i32, i32),
-    /// `GoodBaseLocation` / `EvilBaseLocation`: where choosing a side sends a
-    /// player, and where they respawn (`RespawnAtFactionBase`).
     pub faction_good_base_location: (i32, i32, i32),
     pub faction_evil_base_location: (i32, i32, i32),
-    /// `EnableFactionGuards` (True): a guard whose template carries the other
-    /// side's team name as a clan is open to, and attacks, a faction player.
     pub faction_guards_enabled: bool,
-    /// `GoodTeamName` / `EvilTeamName` ("Good" / "Evil"): the team names, which
-    /// a faction guard's `<clanList>` names.
     pub faction_good_team_name: String,
     pub faction_evil_team_name: String,
-    /// `GoodNameColor` / `EvilNameColor` (`00FF00` / `0000FF`, BBGGRR): the
-    /// name and title colour of each side.
+    /// `00FF00` / `0000FF` are read as BBGGRR, not RGB.
     pub faction_good_name_color: i32,
     pub faction_evil_name_color: i32,
-    /// `RespawnAtFactionBase` (True): a dead or escaping player goes to their
-    /// side's base, not the nearest town.
     pub faction_respawn_at_base: bool,
-    /// `FactionAutoNobless` (False): choosing a side makes the player noble.
     pub faction_auto_nobless: bool,
-    /// `EnableFactionChat` (True): the chat channels keep the sides apart.
     pub faction_specific_chat: bool,
-    /// `BalanceOnlinePlayers` (True) / `BalancePlayerExceedLimit` (20): a
-    /// side with that many more players online than the other takes no one.
     pub faction_balance_online_players: bool,
     pub faction_balance_player_exceed_limit: i32,
-    /// `StartingLocation.ini`'s `CustomStartingLocation`
-    /// (`StartingLocationConfig.CUSTOM_STARTING_LOC`): every new character
-    /// starts at `CustomStartingLocX/Y/Z`, ahead of the faction system's
-    /// point. False on this dist.
     pub custom_starting_location_enabled: bool,
-    /// `CustomStartingLocX/Y/Z` (50821, 186527, -3625, Giran Harbor).
     pub custom_starting_location: (i32, i32, i32),
 }
 
 impl Default for CustomMiscConfig {
     fn default() -> Self {
-        // Java's defaults for absent files.
         Self {
             online_command: false,
             shop_min_range_from_player: 50,
@@ -424,8 +319,6 @@ impl CustomMiscConfig {
     }
 }
 
-/// `FactionSystemConfig`'s `"x,y,z[,heading]"` split. A missing or unparsable
-/// value keeps the default (Java would throw at load); a missing heading is 0.
 fn location(raw: &str, default: (i32, i32, i32, i32)) -> (i32, i32, i32, i32) {
     let parts: Vec<Option<i32>> = raw
         .split(',')
@@ -446,15 +339,10 @@ fn no_heading((x, y, z): (i32, i32, i32)) -> (i32, i32, i32, i32) {
     (x, y, z, 0)
 }
 
-/// `Integer.decode("0x" + value)` on a `BBGGRR` string; unparsable keeps the
-/// default.
 fn hex_color(raw: &str, default: i32) -> i32 {
     i32::from_str_radix(raw.trim(), 16).unwrap_or(default)
 }
 
-/// Java `Say2.WALKER_COMMAND_LIST` — the `L2Walker` bot client announces itself
-/// by whispering these verbs, so a whisper *starting with* one is taken as
-/// proof of an emulator rather than a player typing.
 pub const WALKER_COMMAND_LIST: [&str; 8] = [
     "USESKILL", "USEITEM", "BUYITEM", "SELLITEM", "SAVEITEM", "LOADITEM", "MSG", "SET",
 ];
@@ -463,8 +351,6 @@ pub const WALKER_COMMAND_LIST: [&str; 8] = [
 mod tests {
     use super::*;
 
-    /// `FactionSystem.ini`'s points: the heading is optional, and a value that
-    /// does not read whole keeps the default.
     #[test]
     fn a_location_takes_an_optional_heading_or_keeps_the_default() {
         let default = (1, 2, 3, 4);
@@ -485,8 +371,6 @@ mod tests {
         assert_eq!(hex_color("green", 7), 7);
     }
 
-    /// An unknown race ordinal falls through to allowed — Java's `switch` has
-    /// no refusing `default` arm.
     #[test]
     fn an_unknown_race_is_allowed() {
         let races = AllowedRacesConfig {

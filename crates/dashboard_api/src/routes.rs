@@ -30,19 +30,13 @@ pub fn api_router() -> Router<AppState> {
         .route("/health", axum::routing::get(status::health))
 }
 
-/// Resolves the session cookie to the master account that owns the session.
-///
-/// Re-reads the account on every request so the cookie's signature can be
-/// checked against the *current* password hash — that check is what makes a
-/// password change invalidate outstanding sessions (DASHBOARD.md §5.3).
-///
-/// The lookup goes through `find_master_by_email`, so a game account can never
-/// become the subject of a session even if one is forged into the cookie.
+/// Re-reads the account on every request to check the cookie against the
+/// current password hash. Looks up master accounts only, so a game account can
+/// never own a session.
 async fn current_account(app: &AppState, headers: &HeaderMap) -> ApiResult<Account> {
     let raw = cookie::extract(headers).ok_or(ApiError::Unauthorized)?;
 
-    // The address inside the cookie is untrusted until the HMAC verifies; it is
-    // used only to find which account's hash to verify against.
+    // The address in the cookie is untrusted until the HMAC verifies.
     let hint = raw.split('|').next().unwrap_or_default();
     if hint.is_empty() {
         return Err(ApiError::Unauthorized);
@@ -54,9 +48,7 @@ async fn current_account(app: &AppState, headers: &HeaderMap) -> ApiResult<Accou
 
     cookie::authenticate(&app.key, &raw, &account.password).ok_or(ApiError::Unauthorized)?;
 
-    // A banned master's sessions die here, on the next request — which is the
-    // instant revocation the signed-cookie design otherwise lacks, and it works
-    // exactly because the account is re-read every time.
+    // A banned master's sessions end here, on the next request.
     if account.access_level < 0 {
         return Err(ApiError::Unauthorized);
     }
@@ -64,8 +56,6 @@ async fn current_account(app: &AppState, headers: &HeaderMap) -> ApiResult<Accou
     Ok(account)
 }
 
-/// The signed-in master account a request comes from; without a valid session
-/// the request is refused as unauthorized before its body is read.
 pub struct SignedIn {
     pub app: AppState,
     pub account: Account,
@@ -81,12 +71,8 @@ impl FromRequestParts<AppState> for SignedIn {
     }
 }
 
-/// `current_account`, plus the admin gate: the session's master account must
-/// carry `accessLevel >= AdminAccessLevel`.
-///
-/// The check runs per request against the *stored* level, so demoting an admin
-/// takes effect on their next call — there is no admin flag baked into the
-/// cookie to go stale.
+/// The level is checked per request against the stored value, so a demotion
+/// takes effect at once.
 ///
 /// # Errors
 ///
@@ -99,8 +85,6 @@ pub async fn require_admin(app: &AppState, headers: &HeaderMap) -> ApiResult<Acc
     Ok(account)
 }
 
-/// The GM audit record (DASHBOARD.md §16.5) of what an admin did here:
-/// `details`, with who and what kind of event it was.
 pub fn audit_admin(event: &str, actor: &Account, mut details: serde_json::Value) {
     details["event"] = event.into();
     details["source"] = "dashboard".into();
@@ -108,12 +92,10 @@ pub fn audit_admin(event: &str, actor: &Account, mut details: serde_json::Value)
     commons::audit::record(commons::audit::Category::GmAudit, details);
 }
 
-/// The longest address mail can be sent to (RFC 5321), and so the longest one
-/// an account can have.
 pub const MAX_EMAIL_LENGTH: usize = 254;
 
-/// Text from a client as it may go into a log line: escaped, so that it cannot
-/// start a line of its own, and cut short.
+/// Client text for a log line: escaped so it cannot forge a line, and cut
+/// short.
 pub fn log_safe(text: &str) -> String {
     const MAX_CHARS: usize = 80;
     let mut out: String = text
@@ -127,17 +109,9 @@ pub fn log_safe(text: &str) -> String {
     out
 }
 
-/// The real client address, for rate-limit keys and Turnstile's `remoteip`.
-///
-/// Production runs behind a Cloudflare Tunnel: `cloudflared` dials out and
-/// forwards to a loopback bind, so the TCP peer is always `127.0.0.1` and
-/// keying anything on it collapses every visitor into one bucket. Cloudflare
-/// sets `CF-Connecting-IP` on every request it proxies.
-///
-/// The header is trusted **only when the peer is loopback** — that is what
-/// makes it safe: on the tunnel deployment nothing but `cloudflared` can reach
-/// the socket, while a directly exposed instance keeps using the TCP peer and
-/// ignores whatever headers a client invents.
+/// Behind a Cloudflare Tunnel the peer is always loopback, so
+/// `CF-Connecting-IP` is used, and trusted only from a loopback peer: anyone
+/// else could invent it.
 #[must_use]
 pub fn client_ip(headers: &HeaderMap, peer: &std::net::SocketAddr) -> String {
     if peer.ip().is_loopback()
@@ -151,9 +125,6 @@ pub fn client_ip(headers: &HeaderMap, peer: &std::net::SocketAddr) -> String {
     peer.ip().to_string()
 }
 
-/// Account names must survive the round trip into the game client's login box.
-/// Restricting to ASCII alphanumerics keeps us inside what the client accepts.
-///
 /// # Errors
 ///
 /// `BadRequest` when the login is too short, too long or has other characters.
@@ -178,11 +149,8 @@ pub fn validate_login(login: &str, max_length: usize) -> ApiResult<String> {
     Ok(normalized)
 }
 
-/// Length is the meaningful lever here: the salted hash (DASHBOARD.md §5.2)
-/// makes each guess at a leaked table slow, but a short password needs few.
-///
-/// Returns the password without the blanks around it, which is what gets
-/// hashed: the login server trims what the client sends.
+/// Returns the password without surrounding blanks, which is what gets hashed:
+/// the login server trims too.
 ///
 /// # Errors
 ///
@@ -202,8 +170,7 @@ pub fn validate_password(password: &str, length: RangeInclusive<usize>) -> ApiRe
         )));
     }
     if !password.is_ascii() {
-        // The client's login box is not UTF-8 friendly; a non-ASCII password
-        // would hash fine here and then be untypeable in the game.
+        // The game client cannot type a non-ASCII password.
         return Err(ApiError::BadRequest(
             "password must use ASCII characters only".into(),
         ));
@@ -211,14 +178,6 @@ pub fn validate_password(password: &str, length: RangeInclusive<usize>) -> ApiRe
     Ok(password)
 }
 
-/// Shape check only — real validation is still "the verification mail arrived".
-/// It is deliberately not an RFC 5322 parser; the goal is to reject typos and
-/// non-addresses (the address is now the account identity), not to litigate
-/// exotic-but-legal forms.
-///
-/// Returns the normalized (trimmed, lowercased) address, which is what gets
-/// stored and compared.
-///
 /// # Errors
 ///
 /// `BadRequest` when it does not look like an address.
@@ -233,12 +192,9 @@ pub fn validate_email(email: &str) -> ApiResult<String> {
 
     let (local, domain) = email.split_once('@').ok_or_else(reject)?;
 
-    // A second '@' lands in `domain`; catching it here also rejects "a@@b".
     if local.is_empty() || domain.contains('@') {
         return Err(reject());
     }
-    // Require a dotted domain with non-empty labels: "user@localhost" and
-    // "user@example." cannot receive the verification mail this flow depends on.
     let labels: Vec<&str> = domain.split('.').collect();
     if labels.len() < 2 || labels.iter().any(|l| l.is_empty()) {
         return Err(reject());
@@ -258,10 +214,6 @@ mod tests {
         assert_eq!(log_safe(&"a".repeat(5000)), "a".repeat(80) + "…");
     }
 
-    /// A login must be typeable in the client. A password is trimmed before it
-    /// is measured, and ASCII for the same reason. The whole flow hangs on a
-    /// verification mail arriving, so an address that cannot receive one is
-    /// rejected up front; its shape is checked loosely.
     #[test]
     fn credentials_are_normalized_bounded_and_checked() {
         type Check = fn(&str) -> Option<String>;

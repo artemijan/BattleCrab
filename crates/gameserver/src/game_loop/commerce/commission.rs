@@ -1,14 +1,3 @@
-//! The auction house (R9): Java's `ItemCommissionManager`, the commission
-//! manager NPC's `show_commission`, and the `RequestCommission*` packets
-//! (ex 0x98–0xA0). The listings are world state in
-//! [`data::model::commission::Commission`].
-//!
-//! Departures from Java, each on the plan's F-list:
-//! - a registration spends every voucher it used, where Java's single
-//!   `switch` spent only one of an extension and a discount used together;
-//! - an item is not refused while the player casts a skill that does not
-//!   consume it (`Item.isAvailable`'s inverted casting test).
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::items::item_lock;
@@ -31,8 +20,6 @@ fn send_sm(world: &World, client_id: u32, id: i16) {
     helpers::send_sm_bare_to_client(world, client_id, id);
 }
 
-/// `ItemCommissionManager.isPlayerAllowedToInteract`: the last folk NPC the
-/// player spoke to is a commission manager within 250.
 fn allowed_to_interact(world: &World, player: i32) -> bool {
     let Some(&LastFolkNpc(npc)) = world.objects.get_component::<LastFolkNpc>(&player) else {
         return false;
@@ -43,8 +30,6 @@ fn allowed_to_interact(world: &World, player: i32) -> bool {
             .is_some_and(|d| d <= model::INTERACTION_DISTANCE)
 }
 
-/// The gate every commission packet opens with: a player out of reach of a
-/// commission manager gets the window closed.
 fn interacting_player(world: &World, client_id: u32) -> Option<i32> {
     let player = world.player_oid(client_id)?;
     if !allowed_to_interact(world, player) {
@@ -54,14 +39,11 @@ fn interacting_player(world: &World, client_id: u32) -> Option<i32> {
     Some(player)
 }
 
-/// [`interacting_player`] and the listing their packet names. A packet too short
-/// to name one is dropped before the gate.
 fn chosen_listing(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, i64)> {
     let commission_id = commons::network::PacketReader::new(body).read_i64()?;
     Some((interacting_player(world, client_id)?, commission_id))
 }
 
-/// `!player.isInventoryUnder80(false) || player.getWeightPenalty() >= 3`.
 fn too_burdened(world: &World, player: i32) -> bool {
     !crate::game_loop::stats::weight::is_inventory_under_80(world, player)
         || crate::game_loop::stats::weight::current_penalty(world, player) >= 3
@@ -73,18 +55,11 @@ fn line<'a>(world: &'a World, c: &'a CommissionItem) -> Option<CommissionLine<'a
         price_per_unit: c.price_per_unit,
         duration_days: c.duration_days,
         end_seconds: (c.end_millis() / 1000).to_i32(),
-        // `new ItemInfo(item)` at listing: the visual id the seller answers.
         item: crate::game_loop::items::conditions::with_owner_visual(world, c.owner_id, c.item),
         template: world.data.item_data.get(c.item.item_id)?,
     })
 }
 
-// ---------------------------------------------------------------------------
-// Boot and expiry.
-// ---------------------------------------------------------------------------
-
-/// `ItemCommissionManager`'s constructor: every listing back, the ones whose
-/// time ran out while the server was down expired at once.
 pub(crate) fn on_loaded(world: &mut World, rows: Vec<db::CommissionItemRow>) {
     let now = commons::util::now_millis();
     for row in rows {
@@ -116,14 +91,10 @@ fn schedule_expiry(world: &mut World, commission_id: i64, delay_ms: i64) {
     );
 }
 
-/// `ScheduledTask::CommissionExpire`. A listing bought or cancelled first is
-/// gone, which is what Java's cancelled sale-end task amounts to.
 pub(crate) fn handle_expiry(world: &mut World, commission_id: i64) {
     expire_sale(world, commission_id);
 }
 
-/// `expireSale`: the listing comes down and its item goes back to the seller
-/// in a `COMMISSION_ITEM_RETURNED` letter.
 fn expire_sale(world: &mut World, commission_id: i64) {
     let Some(listing) = world.commission.remove(commission_id) else {
         return;
@@ -154,9 +125,6 @@ fn delete_from_db(world: &World, listing: &CommissionItem) {
     });
 }
 
-/// Java `new MailMessage(ownerId, item, mailType)` with its attachments
-/// created: a system letter to the seller named after the item, the sold
-/// item's preview on a sale letter. Returns its message id.
 fn new_letter(world: &mut World, listing: &CommissionItem, mail_type: MailType) -> Option<i32> {
     let message_id = world.alloc_object_id()?;
     let template = world.data.item_data.get(listing.item.item_id);
@@ -181,8 +149,6 @@ fn new_letter(world: &mut World, listing: &CommissionItem, mail_type: MailType) 
     Some(message_id)
 }
 
-/// The six attribute values a sale letter shows, by client id: an armor's
-/// defences, or a weapon's attack attribute.
 fn sale_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i32; 6] {
     use data::item_data::kinds::ItemKind;
     use data::model::stats::Element;
@@ -203,16 +169,10 @@ fn sale_elementals(item: &ItemInstance, template: &ItemTemplate) -> [i32; 6] {
     out
 }
 
-// ---------------------------------------------------------------------------
-// The window.
-// ---------------------------------------------------------------------------
-
-/// `CommissionManager.onBypassFeedback("show_commission")`.
 pub(crate) fn show_commission(world: &World, client_id: u32) {
     send(world, client_id, sp::ex_show_commission());
 }
 
-/// `RequestCommissionRegistrableItemList`: the items the player could list.
 pub(crate) fn handle_registrable_item_list(world: &mut World, client_id: u32, _body: &[u8]) {
     let Some(player) = interacting_player(world, client_id) else {
         return;
@@ -242,8 +202,6 @@ pub(crate) fn handle_registrable_item_list(world: &mut World, client_id: u32, _b
     );
 }
 
-/// `RequestCommissionInfo`: the form's preset for an item, from the player's
-/// last registration of that item id.
 pub(crate) fn handle_info(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(object_id) = commons::network::PacketReader::new(body).read_i32() else {
         return;
@@ -261,10 +219,8 @@ pub(crate) fn handle_info(world: &mut World, client_id: u32, body: &[u8]) {
     send(world, client_id, sp::ex_response_commission_info(preset));
 }
 
-/// `RequestCommissionCancel`: Java reads nothing and does nothing.
 pub(crate) fn handle_cancel(_world: &mut World, _client_id: u32, _body: &[u8]) {}
 
-/// `RequestCommissionList`: the listings matching a category, grade and name.
 pub(crate) fn handle_list(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = commons::network::PacketReader::new(body);
     let (Some(depth), Some(item_type), Some(_kind), Some(grade), Some(query)) = (
@@ -279,7 +235,6 @@ pub(crate) fn handle_list(world: &mut World, client_id: u32, body: &[u8]) {
     if interacting_player(world, client_id).is_none() {
         return;
     }
-    // `_type` 0 (general) and 1 (rare) filter nothing in Java.
     let tree = (depth == 1).then(|| model::tree_type(item_type)).flatten();
     let leaf = (depth == 2 && model::is_item_type(item_type)).then_some(item_type);
     let grade = grade_filter(grade);
@@ -313,7 +268,7 @@ pub(crate) fn handle_list(world: &mut World, client_id: u32, body: &[u8]) {
     }
     let now = (commons::util::now_millis() / 1000).to_i32();
     let chunks = lines.len().div_ceil(model::MAX_CHUNK_SIZE);
-    // Java sends the chunks last first.
+    // The chunks are sent last first.
     for i in (0..chunks).rev() {
         let pkt = sp::ex_response_commission_list(
             sp::COMMISSION_LIST_AUCTIONS,
@@ -326,8 +281,6 @@ pub(crate) fn handle_list(world: &mut World, client_id: u32, body: &[u8]) {
     }
 }
 
-/// `RequestCommissionList`'s `_grade`: 0–9 pick a crystal type, anything else
-/// filters nothing.
 fn grade_filter(grade: i32) -> Option<data::item_data::kinds::CrystalType> {
     use data::item_data::kinds::CrystalType;
     Some(match grade {
@@ -345,8 +298,6 @@ fn grade_filter(grade: i32) -> Option<data::item_data::kinds::CrystalType> {
     })
 }
 
-/// `RequestCommissionRegisteredItem` → `showPlayerAuctions`: the player's own
-/// listings, at most ten.
 pub(crate) fn handle_registered_item(world: &mut World, client_id: u32, _body: &[u8]) {
     let Some(player) = interacting_player(world, client_id) else {
         return;
@@ -366,7 +317,6 @@ pub(crate) fn handle_registered_item(world: &mut World, client_id: u32, _body: &
     send(world, client_id, pkt);
 }
 
-/// `RequestCommissionBuyInfo`: the listing about to be bought.
 pub(crate) fn handle_buy_info(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, commission_id)) = chosen_listing(world, client_id, body) else {
         return;
@@ -397,13 +347,6 @@ pub(crate) fn handle_buy_info(world: &mut World, client_id: u32, body: &[u8]) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Register.
-// ---------------------------------------------------------------------------
-
-/// `RequestCommissionRegister`. A malformed discount or duration, or a voucher
-/// the player does not hold, is dropped without an answer, as Java logs and
-/// returns.
 pub(crate) fn handle_register(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = commons::network::PacketReader::new(body);
     let (
@@ -458,7 +401,6 @@ fn register_failed(world: &World, client_id: u32, message: i16) {
     send(world, client_id, sp::ex_response_commission_register(0));
 }
 
-/// `ItemCommissionManager.registerItem`.
 #[allow(clippy::too_many_arguments)]
 fn register_item(
     world: &mut World,
@@ -478,8 +420,8 @@ fn register_item(
         );
         return;
     }
-    // Fixed: Java's product wraps, so a huge or negative unit price could pass
-    // as a small total.
+    // Checked multiply: a wrapped product would let a huge or negative unit
+    // price pass as a small total.
     let Some(total_price) = count
         .checked_mul(price_per_unit)
         .filter(|&total| total > model::MIN_REGISTRATION_AND_SALE_FEE)
@@ -532,8 +474,6 @@ fn register_item(
                 * f64::from(duration_days.min(7)),
         )
         .to_i64();
-    // `getInventory().reduceAdena`: no packet of its own; the item list the
-    // detach sends shows it.
     if registration_fee <= 0 || inventory::adena(world, player) < registration_fee {
         register_failed(
             world,
@@ -542,8 +482,6 @@ fn register_item(
         );
         return;
     }
-    // `detachItem(…, COMMISSION, …)`: a part of a stack leaves under a new
-    // object id, a whole one under its own.
     let listed_oid = if count < item.count {
         if let Some(id) = world.alloc_object_id() {
             id
@@ -567,9 +505,6 @@ fn register_item(
     listed.count = count;
     inventory::send_inventory_item_list(world, player);
 
-    // The vouchers: Java's one `switch (max(durationType, discount))` spends a
-    // single voucher when an extension and a discount are used together; each
-    // is spent here (F113).
     match duration_type {
         4 => {
             inventory::destroy_item_by_item_id(world, player, model::EXTENSION_15_DAYS, 1);
@@ -598,8 +533,7 @@ fn register_item(
         duration_days,
         discount_percent: discount,
     };
-    // The listing is stored at once, so the seller is first: item, fee and
-    // vouchers have left them.
+    // The seller is stored at once: item, fee and vouchers have left them.
     crate::game_loop::net::store_player_now(world, player);
     let _ = world.db.send(db::DbCommand::InsertCommissionItem {
         row: db::CommissionItemRow {
@@ -640,9 +574,6 @@ fn register_item(
     send(world, client_id, sp::ex_response_commission_register(1));
 }
 
-/// `getInventory().addItem(process, item, player, null)` for an instance coming
-/// back whole: merged into a held stack or put back under its own object id,
-/// then the one-line `InventoryUpdate`.
 fn take_back(world: &mut World, player: i32, item: ItemInstance) {
     let catalog = &world.data.item_data;
     let merged = catalog.get(item.item_id).is_some_and(|t| t.is_stackable)
@@ -662,11 +593,6 @@ fn take_back(world: &mut World, player: i32, item: ItemInstance) {
     inventory::send_inventory_update(world, player, &[change]);
 }
 
-// ---------------------------------------------------------------------------
-// Delete and buy.
-// ---------------------------------------------------------------------------
-
-/// `RequestCommissionDelete` → `deleteItem`: the seller takes a listing down.
 pub(crate) fn handle_delete(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, commission_id)) = chosen_listing(world, client_id, body) else {
         return;
@@ -715,8 +641,6 @@ pub(crate) fn handle_delete(world: &mut World, client_id: u32, body: &[u8]) {
     send(world, client_id, sp::ex_response_commission_delete(1));
 }
 
-/// `RequestCommissionBuyItem` → `buyItem`: the buyer pays, the seller gets the
-/// price less the sale fee by mail.
 pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, commission_id)) = chosen_listing(world, client_id, body) else {
         return;
@@ -743,14 +667,11 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
         failed(world);
         return;
     }
-    // A total past `i64` is more than anyone has (0 is refused below).
     let total_price = listing
         .item
         .count
         .checked_mul(listing.price_per_unit)
         .unwrap_or(0);
-    // `getInventory().reduceAdena`: silent, as in Java; the update the
-    // bought item sends carries the adena count.
     if total_price <= 0 || inventory::adena(world, player) < total_price {
         send_sm(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
         failed(world);
@@ -772,13 +693,12 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
         client_id,
         sp::ex_response_commission_buy_item(Some(bought)),
     );
-    // The listing is gone, then the buyer has paid and holds the item, then the
-    // seller gets the money (Java mails the seller first): a crash in between
-    // leaves neither the item nor the adena in two places.
+    // Order matters: the listing goes, then the buyer pays and gets the item,
+    // then the money is mailed, so a crash never leaves item or adena in two
+    // places.
     take_back(world, player, listing.item);
     crate::game_loop::net::store_player_now(world, player);
 
-    // The fees, in Java's own float arithmetic.
     let discount_fee = listing.discount_percent.to_f32() / 100.0;
     let sale_fee = model::MIN_REGISTRATION_AND_SALE_FEE
         .to_f64()
@@ -803,8 +723,6 @@ pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
     }
 }
 
-/// Java `ItemCommissionManager.hasCommissionItems` as `markToDeleteChar`
-/// means it: whether the character has anything listed (F115).
 pub(crate) fn has_listings(world: &World, char_id: i32) -> bool {
     world.commission.owned_by(char_id).next().is_some()
 }

@@ -1,6 +1,3 @@
-//! `m20261220_000001_fort_seed`: every fortress with its people, and a second
-//! run that leaves an owner alone.
-
 use commons::number::ToNumber;
 use sea_orm_migration::MigratorTrait;
 use sea_orm_migration::sea_orm::SqlxSqliteConnector;

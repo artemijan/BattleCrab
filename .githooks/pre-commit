@@ -1,12 +1,5 @@
 #!/bin/sh
-# Pre-commit: formatting and lints, scoped to what is actually staged.
-#
 # Activate once per clone:   git config core.hooksPath .githooks
-# Bypass in an emergency:    git commit --no-verify
-#
-# Checks fail the commit rather than rewriting files — a hook that edits the
-# tree behind your back turns every commit into a surprise. Run the printed
-# command, restage, commit again.
 
 set -e
 
@@ -20,36 +13,15 @@ fail() {
     exit 1
 }
 
-# ---- Rust ------------------------------------------------------------------
-
 if echo "$staged" | grep -q '\.rs$'; then
     cargo fmt --check --quiet 2>/dev/null \
         || fail "rustfmt found unformatted code" "cargo fmt && git add -u"
 
-    # `--all-targets` for two reasons, and dropping it broke both:
-    #
-    #  * it lints **tests and benches**, not just the lib. Without it a warning
-    #    in a `#[cfg(test)]` module sails through the hook and fails CI.
-    #  * it matches what rust-analyzer runs on save. The IDE and this hook
-    #    share ./target, so the same flags mean the hook finds a warm cache and
-    #    returns in seconds; different flags mean a different unit set, so it
-    #    rebuilds *and* queues behind the IDE's lock.
-    #
-    # `--all-features` because the benches need `bench-api`; without it neither
-    # they nor `bench_api.rs` are compiled at all.
-    #
-    # No `--quiet` here on purpose. Cargo suppresses "Blocking waiting for file
-    # lock on build directory" under `--quiet`, so a hook waiting on
-    # rust-analyzer looked exactly like a hung commit. A few "Checking" lines
-    # are a fair price for knowing why it is waiting.
-    #
-    # -D warnings so a warning fails the commit rather than scrolling past.
+    # `--all-targets` matches rust-analyzer, so the two share a build cache. No
+    # `--quiet`: it hides "waiting for file lock" and the commit looks hung.
     cargo clippy --workspace --all-targets --all-features -- -D warnings \
         || fail "clippy found lint errors" "cargo clippy --workspace --all-targets --all-features  (then fix or #[allow] with a reason)"
 
-    # Duplicate code, against dupes.toml. A new group is merged; there is no
-    # list of exceptions. Skipped where the tool is not installed
-    # (`cargo install cargo-dupes`).
     if command -v cargo-dupes >/dev/null 2>&1; then
         cargo dupes check >/dev/null 2>&1 \
             || fail "cargo dupes found duplicated code" "cargo dupes report  (merge the copies)"
@@ -60,16 +32,10 @@ if echo "$staged" | grep -q '\.rs$'; then
         || fail "statements were copied" "give the copies listed above one owner"
 fi
 
-# ---- Frontend --------------------------------------------------------------
-
 if echo "$staged" | grep -q '^web/dashboard/'; then
-    # --staged limits Biome to the files in this commit; formatter + linter in
-    # one pass. bun x resolves the pinned version from node_modules.
     (cd web/dashboard && bun x biome check --staged --no-errors-on-unmatched) \
         || fail "biome found format/lint errors in web/dashboard" "cd web/dashboard && bun x biome check --write --staged && git add -u"
 
-    # Tailwind class linting (conflicts, typos, non-canonical forms) — ESLint
-    # exists in this repo for these rules only; Biome cannot check them.
     (cd web/dashboard && bun x eslint .) \
         || fail "tailwind class lint errors in web/dashboard" "cd web/dashboard && bun x eslint --fix . && git add -u"
 fi

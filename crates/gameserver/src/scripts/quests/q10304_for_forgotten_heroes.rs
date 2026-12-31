@@ -1,9 +1,3 @@
-//! For Forgotten Heroes (10304) — port of
-//! `dist/game/data/scripts/quests/Q10304_ForForgottenHeroes/`: the Old Roll
-//! of Paper starts it from 90, and Izael sends a party of seven into Fortuna
-//! against Ron and those who serve him. F216; F221: the Konyar it waited for
-//! (25845) is not the one who stands in Fortuna (25843).
-
 use crate::game_loop::quests::tables::{
     ANY, TalkPage,
     When::{At, Between, Completed},
@@ -19,7 +13,6 @@ const QUEST_NAME: &str = "Q10304_ForForgottenHeroes";
 const IZAEL: i32 = 32894;
 const YUI: i32 = 25837;
 const KINEN: i32 = 25840;
-/// Magical Warrior Konyar, in each of his shapes.
 const KONYAR_1: i32 = 25843;
 const KONYAR_2: i32 = 25844;
 const KONYAR_3: i32 = 25845;
@@ -37,7 +30,6 @@ const MIN_LEVEL: i32 = 90;
 const PARTY_SIZE: usize = 7;
 const YOU_CAN_USE_THE_OLD_ROLL_OF_PAPER: i32 = 530_400;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, At(1), "32894-01.htm"),
     (ANY, Between(2, 8), "32894-03.htm"),
@@ -96,7 +88,6 @@ impl QuestScript for Q10304ForForgottenHeroes {
             "32894-02.htm" | "32894-03.htm" => {}
             "32894-08.html" if ctx.is_cond(9) => {}
             "condition" => {
-                // The leader of a party of seven.
                 let members = ctx.party_members();
                 let ready = ctx.is_in_party()
                     && members.first() == Some(&ctx.player)

@@ -1,35 +1,19 @@
-//! A mass `PvP` in one place, measured as whole ticks.
-//!
-//! 100, 300 and 500 level-85 players stand in one crowd in the open field and
-//! fight, through the real packet dispatch: a third walk somewhere else in the
-//! crowd and a third cast, each once a second; a third swing at a neighbour,
-//! picking a new one every five seconds. The live loop's own tick steps run
-//! after the packets. A tick's time is what the game
-//! thread spends of its 100 ms budget: the packets' handling plus the steps.
-//!
-//! Not in the figure: encryption and the socket writes (network threads),
-//! the database, pathfinding (its own thread, off here). HP, MP and CP are topped
-//! up between ticks, so nobody dies and the crowd stays the same size.
-//!
-//! Run: `cargo bench -p gameserver --features bench-api --bench mass_pvp`,
-//! with a crowd size after `--` for that one alone.
+//! Run: `cargo bench -p gameserver --features bench-api --bench mass_pvp`, with
+//! a crowd size after `--` for that one alone.
 use commons::number::ToNumber;
 use std::time::{Duration, Instant};
 
 use gameserver::game_loop::bench_api as api;
 
-/// Open field between Giran and its castle.
 const FIELD: (i32, i32, i32) = (104_000, 146_000, -3_400);
 const FIRST_OID: i32 = 1_000_000;
-/// Units between neighbours of the crowd's grid.
 const SPACING: i32 = 45;
-/// Ticks run before the measuring starts: everyone is in the fight by then.
 const WARM_UP: usize = 50;
 const MEASURED: usize = 200;
 const BUDGET: Duration = Duration::from_millis(100);
 
-const HUMAN_FIGHTER: i32 = 88; // Duelist
-const HUMAN_MAGE: i32 = 94; // Archmage
+const HUMAN_FIGHTER: i32 = 88;
+const HUMAN_MAGE: i32 = 94;
 const HYDRO_BLAST: (i32, i32) = (1235, 28);
 const AURA_FLASH: (i32, i32) = (1417, 5);
 
@@ -38,7 +22,6 @@ const ATTACK_REQUEST: u8 = 0x32;
 const MAGIC_SKILL_USE: u8 = 0x39;
 const MOVE_TO_LOCATION: u8 = 0x0F;
 
-/// What the fight must show the clients, or it is not one.
 const SENT_IN_A_FIGHT: [(u8, &str); 3] = [
     (0x2F, "MoveToLocation"),
     (0x33, "Attack"),
@@ -57,7 +40,6 @@ fn packet(opcode: u8, ints: &[i32], tail: &[u8]) -> Vec<u8> {
 struct Crowd {
     world: api::BenchWorld,
     size: i32,
-    /// A fixed xorshift, so every run gives the same orders.
     seed: u64,
 }
 
@@ -102,7 +84,6 @@ impl Crowd {
         (self.seed % u64::from(n.unsigned_abs())).to_i32()
     }
 
-    /// The packets of the players whose turn this tick is: a tenth of them.
     fn orders(&mut self, tick: usize) -> Vec<(u32, Vec<u8>)> {
         let mut out = Vec::new();
         for i in (tick.to_i32() % 10..self.size).step_by(10) {
@@ -111,8 +92,6 @@ impl Crowd {
             let Some((x, y, z)) = api::position_of(&self.world.world, me) else {
                 continue;
             };
-            // Someone next in line, never oneself: a fighter picks one of the
-            // two nearest casters, who stand still, a caster anyone.
             let ahead = if i % 3 == 1 {
                 1 + 3 * self.below(2)
             } else {
@@ -130,7 +109,6 @@ impl Crowd {
                         packet(MOVE_TO_LOCATION, &[tx, ty, tz, x, y, z, 1], &[]),
                     ));
                 }
-                // The swings go on by themselves until the next pick.
                 1 if (tick.to_i32() / 10 + i / 10) % 5 != 0 => {}
                 1 => {
                     out.push((client, select));
@@ -210,7 +188,6 @@ fn measure(size: i32) {
         println!("    {name:<16} {:>8.3}", ms(*total) / MEASURED.to_f64());
     }
     let total: u64 = sent.iter().sum();
-    // Bodies only: no frame headers, no TCP/IP.
     println!(
         "  sent to each player: {:.0} packets and {:.1} KB a second; to all: {:.1} MB a second",
         total.to_f64() * 10.0 / MEASURED.to_f64() / f64::from(size),
@@ -229,7 +206,6 @@ fn measure(size: i32) {
 }
 
 fn main() {
-    // Cargo passes `--bench`; a number picks one crowd size.
     let only: Vec<i32> = std::env::args().filter_map(|a| a.parse().ok()).collect();
     let sizes = if only.is_empty() {
         vec![100, 300, 500]

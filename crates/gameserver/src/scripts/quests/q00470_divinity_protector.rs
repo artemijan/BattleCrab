@@ -1,9 +1,3 @@
-//! Divinity Protector (470) — port of
-//! `dist/game/data/scripts/quests/Q00470_DivinityProtector/`, a daily quest
-//! for levels 60–64: the Adventurers' Guide sends the player to cleanse the
-//! Valley of Saints for Agripel, twenty Remnant Ashes. F176: the start
-//! button checks nothing; the port checks the level band.
-
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
@@ -12,32 +6,13 @@ use data::model::quest::state;
 
 const AGRIPEL: i32 = 31348;
 const MONSTERS: [i32; 20] = [
-    21520, // Eye of Splendor
-    21521, // Claws of Splendor
-    21523, // Flash of Splendor
-    21524, // Blade of Splendor
-    21526, // Wisdom of Splendor
-    21542, // Pilgrim's Disciple
-    21543, // Page of Pilgrim
-    21527, // Fury of Splendor
-    21529, // Soul of Splendor
-    21541, // Pilgrim of Splendor
-    21530, // Victory of Splendor
-    21532, // Shout of Splendor
-    21533, // Alliance of Splendor
-    21535, // Signet of Splendor
-    21536, // Crown of Splendor
-    21545, // Judge of Fire
-    21546, // Judge of Light
-    21537, // Fang of Splendor
-    21539, // Wailing of Splendor
-    21544, // Judge of Splendor
+    21520, 21521, 21523, 21524, 21526, 21542, 21543, 21527, 21529, 21541, 21530, 21532, 21533,
+    21535, 21536, 21545, 21546, 21537, 21539, 21544,
 ];
 const ASH: i32 = 19489;
 const MIN_LEVEL: i32 = 60;
 const MAX_LEVEL: i32 = 64;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "")];
 
 pub struct Q00470DivinityProtector;

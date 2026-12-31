@@ -5,7 +5,6 @@ import { ApiError, api, type Character } from "../lib/api";
 import { CharacterItemsDialog } from "../components/CharacterItemsDialog";
 import { Alert, Button, Field, Panel, Spinner, cx } from "../components/ui";
 
-/** Salvation's seven playable races; the ids are the datapack's own. */
 const RACES = ["Human", "Elf", "Dark Elf", "Orc", "Dwarf", "Kamael", "Ertheia"] as const;
 
 function raceName(race: number): string {
@@ -33,8 +32,6 @@ export function AccountPage() {
 
       <GameAccountsSection />
 
-      {/* One card, so no grid — a two-column grid would strand it at half
-          width now that the email card beside it is gone. */}
       <section>
         <ChangePasswordCard />
       </section>
@@ -42,23 +39,14 @@ export function AccountPage() {
   );
 }
 
-/**
- * Which accounts the user has collapsed, by login.
- *
- * Stored rather than held in component state so a collapse survives navigating
- * away and back — a panel that springs open again on every visit is not really
- * collapsible. Storing the *collapsed* set (rather than the expanded one) means
- * an account the user has never seen defaults to open, including one they just
- * created.
- */
+// The collapsed logins are stored, not the expanded ones, so new accounts start
+// open.
 const COLLAPSED_KEY = "battlecrab:collapsed-game-accounts";
 
 function readCollapsed(): Set<string> {
   try {
     const raw = localStorage.getItem(COLLAPSED_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
-    // Anything else in this key is someone else's data or a corrupted write;
-    // fall back to "nothing collapsed" rather than throwing during render.
     return new Set(Array.isArray(parsed) ? parsed.filter((v) => typeof v === "string") : []);
   } catch {
     // Private-mode Safari throws on access, and malformed JSON throws here.
@@ -77,21 +65,13 @@ function useCollapsedAccounts() {
     try {
       localStorage.setItem(COLLAPSED_KEY, JSON.stringify([...next]));
     } catch {
-      // Storage unavailable or full — the toggle still works for this visit.
+      // Storage unavailable or full.
     }
   };
 
   return [collapsed, toggle] as const;
 }
 
-/**
- * Game accounts, each with the characters that live on it.
- *
- * The two lists are fetched separately and joined here rather than server-side:
- * a game account with no characters has to appear too (it is the thing you have
- * just created and want to log in with), so the character list alone cannot
- * drive this view.
- */
 function GameAccountsSection() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const gameAccounts = useQuery({ queryKey: ["gameAccounts"], queryFn: api.gameAccounts });
@@ -181,15 +161,6 @@ function Chevron({ expanded }: { expanded: boolean }) {
   );
 }
 
-/**
- * One game account and its characters, collapsible.
- *
- * Only an account that *has* characters gets a toggle: collapsing an empty one
- * would hide a single line of "log in to create a character", which is a
- * control that costs more than it saves. The character count stays in the
- * header either way — collapsed, it is the only thing left to judge the account
- * by.
- */
 function GameAccountPanel({
   login,
   characters,
@@ -228,9 +199,6 @@ function GameAccountPanel({
     </>
   );
 
-  // The bottom border is a divider, so it only belongs there when something is
-  // actually below it — on a collapsed panel it reads as a stray line. It fades
-  // rather than blinking off, so it keeps pace with the collapse itself.
   const headerClass = cx(
     "flex w-full flex-wrap items-center justify-between gap-2 border-b px-5 py-3.5 text-left",
     "transition-colors duration-300",
@@ -259,22 +227,8 @@ function GameAccountPanel({
           first character.
         </p>
       ) : (
-        /*
-         * Animated by transitioning grid-template-rows between 0fr and 1fr.
-         *
-         * The alternative — a max-height guess — either clips a long roster or
-         * spends most of the transition animating empty space, because the
-         * duration is spread over the guess rather than the real height. This
-         * costs no measurement and lands exactly on the content's own height.
-         *
-         * The list stays mounted so there is something to animate, so `inert`
-         * carries the "collapsed" meaning that unmounting used to: it drops the
-         * rows out of the accessibility tree and makes them unfocusable, rather
-         * than leaving them silently readable at zero height.
-         *
-         * Reduced motion needs no branch here — globals.css zeroes every
-         * transition-duration under that query, so this becomes instant.
-         */
+        /* Grid rows 0fr to 1fr animates to the content's own height. The list
+         * stays mounted, so `inert` hides it from focus and screen readers. */
         <div
           id={listId}
           inert={!expanded}
@@ -283,9 +237,8 @@ function GameAccountPanel({
             expanded ? "grid-rows-[1fr]" : "grid-rows-[0fr]",
           )}
         >
-          {/* Both are required for the row track to actually shrink: a grid
-              item's min-height defaults to auto, which refuses to go below the
-              content's height. */}
+          {/* Both classes are needed: a grid item's min-height is auto, so the
+              row would not shrink. */}
           <ul className="min-h-0 overflow-hidden divide-y divide-(--surface-border)">
             {characters.map((character) => (
               <CharacterRow key={character.name} character={character} />
@@ -321,7 +274,6 @@ function CharacterRow({ character }: { character: Character }) {
               </span>
             )}
           </div>
-          {/* The owning account is the panel heading now, so it is not repeated. */}
           <p className="mt-0.5 truncate text-sm text-(--text-muted)">
             Level {character.level} · {raceName(character.race)} · {playtime(character.onlineTime)}
           </p>
@@ -342,12 +294,6 @@ function CharacterRow({ character }: { character: Character }) {
   );
 }
 
-/**
- * Creating a game account requires a confirmed address: ownership of everything
- * created here is recorded only by the shared address, so the server refuses
- * until it is proven. Saying so up front beats letting the user fill the form
- * and collect a 403.
- */
 function CreateGameAccountCard({ isVerified, count }: { isVerified: boolean; count: number }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -450,18 +396,12 @@ function createErrorMessage(error: unknown): string {
       return "That username is already taken. Try another.";
     case "email_not_verified":
       return "Confirm your email address before creating game accounts.";
-    // too_many_game_accounts and bad_request both carry a message naming the
-    // actual limit or rule, which beats anything restated here.
+    // The server's message names the limit or rule.
     default:
       return error.message;
   }
 }
 
-/**
- * An unverified address can still sign in, so nothing blocks the user — but it
- * is the account's only identity and its only password-recovery route, which
- * makes leaving it unconfirmed worth being loud about.
- */
 function UnverifiedEmailBanner() {
   const me = useQuery({ queryKey: ["me"], queryFn: api.me });
   const resend = useMutation({ mutationFn: api.resendVerification });
@@ -508,8 +448,7 @@ function ChangePasswordCard() {
     onSuccess: () => {
       setCurrent("");
       setNext("");
-      // The server re-issued this browser's cookie, but any other session is
-      // now dead — refetch so the UI reflects reality if that included us.
+      // All other sessions are now dead: check that this one survived.
       queryClient.invalidateQueries({ queryKey: ["me"] });
     },
   });

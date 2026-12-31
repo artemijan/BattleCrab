@@ -1,28 +1,19 @@
-//! The castle's defences during a siege: doors (targeting, breaching, and
-//! the click that does nothing outside a siege), control towers, the
-//! artifact, the stationed guards, and the attacker's headquarters flag.
-
 use super::*;
 
-/// Castle doors during a siege: start closes the gates (full HP), a breach
-/// (damage to 0) leaves the gate shut but dead and passable (`Door.doDie`),
-/// and endSiege revives it. Port
-/// of Castle.spawnDoor + the door-breach engine.
 #[test]
 fn siege_doors_close_on_start_and_breach_on_damage() {
     use data::door_data::DoorOpenMethod;
     use model::door::Door;
     let (mut world, ..) = test_world();
-    insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the door at (100, 0)
+    insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
     world.sieges.insert(3, siege_with_attacker(3));
     let door = crate::game_loop::npc::doors::spawn_door_for_test(
         &mut world,
         test_door(24_190_001, DoorOpenMethod::None),
-    ); // closed, hp 1000
+    );
     crate::game_loop::npc::doors::open_door(&mut world, door);
     assert!(world.geo.doors.is_open(24_190_001), "door starts open");
 
-    // start_siege → the castle gate is closed at full HP.
     crate::game_loop::siege::start_siege(&mut world, 3, 0);
     assert!(
         !world.geo.doors.is_open(24_190_001),
@@ -30,8 +21,6 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
     );
     assert_eq!(world.comp::<Door>(door).current_hp, 1000, "gate at full HP");
 
-    // Breach: damage to 0 → the gate is destroyed; it stays shut, and a dead
-    // door blocks nobody.
     assert!(
         crate::game_loop::siege::damage_door(&mut world, door, 1000),
         "breached this hit"
@@ -48,21 +37,17 @@ fn siege_doors_close_on_start_and_breach_on_damage() {
             .check_doors_between(0, (90, 0, -50), (110, 0, -50), false),
         "a broken gate lets everyone through"
     );
-    // A second hit on the dead gate does nothing.
     assert!(
         !crate::game_loop::siege::damage_door(&mut world, door, 500),
         "already breached"
     );
 
-    // endSiege → spawnDoor revives the gate to full HP + closes it.
     crate::game_loop::siege::end_siege(&mut world, 3);
     let d = world.comp::<Door>(door);
     assert_eq!(d.current_hp, 1000, "revived to full HP");
     assert!(!world.geo.doors.is_open(24_190_001), "and closed");
 }
 
-/// Castle 3's gate at (100, 0) with `hp` left, inside its siege zone; the siege
-/// runs or there is none.
 fn gate_in_the_siege_zone(siege_runs: bool, hp: i32) -> (World, i32) {
     let (mut world, ..) = combat_test_world();
     insert_siege_zone(&mut world, 3, 0, 2000, -1000, 1000);
@@ -79,9 +64,6 @@ fn gate_in_the_siege_zone(siege_runs: bool, hp: i32) -> (World, i32) {
     (world, gate)
 }
 
-/// [`gate_in_the_siege_zone`] with 50 HP — a few swings to breach — in a siege,
-/// selected by player 3001 who stands at `(x, 0)` and has been sent nothing
-/// since.
 #[track_caller]
 fn gate_selected_from(x: i32) -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, gate) = gate_in_the_siege_zone(true, 50);
@@ -91,24 +73,17 @@ fn gate_selected_from(x: i32) -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     (world, gate, rx)
 }
 
-/// Player 3001's first click on the gate selects it.
 #[track_caller]
 fn select_the_gate(world: &mut World, gate: i32) {
     handle_action(world, 1, &action_body(gate, 0));
     assert_eq!(world.comp::<TargetRef>(3001).0, Some(gate), "door targeted");
 }
 
-/// `DoorAction` end to end: click a siege door to target it, then attack it —
-/// the swing damages the gate and eventually breaks it. Makes
-/// `siege::damage_door` reachable in-game.
 #[test]
 fn siege_door_can_be_targeted_and_breached_by_attack() {
     use model::door::Door;
-    // Click the door from within melee reach → it becomes the target.
     let (mut world, door, mut rx) = gate_selected_from(80);
 
-    // Attack it → the first swing is broadcast; the damage lands at
-    // `timeToHit`, like a creature swing.
     handle_attack_request(&mut world, 1, &attack_request_body(door));
     let pkts = drain(&mut rx);
     assert!(
@@ -121,8 +96,6 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
         "gate took damage at hit time"
     );
 
-    // The attack loop auto-repeats each swing period (no re-clicking) until the
-    // gate breaches.
     let broken = |world: &World| world.comp::<Door>(door).current_hp == 0;
     for _ in 0..40 {
         if broken(&world) {
@@ -137,16 +110,12 @@ fn siege_door_can_be_targeted_and_breached_by_attack() {
     );
 }
 
-/// Door chase: attacking a gate from out of melee reach walks the player to it
-/// (`AI_INTENTION_ATTACK` → `maybeMoveToPawn`) instead of failing with
-/// "out of range", then the auto-repeat swing loop breaches it on arrival.
 #[test]
 fn siege_door_out_of_reach_chases_and_breaches() {
     use model::components::space::Movement;
     use model::door::Door;
-    let (mut world, door, mut rx) = gate_selected_from(900); // well out of reach
+    let (mut world, door, mut rx) = gate_selected_from(900);
 
-    // Ctrl-attack from out of reach → a chase begins, no out-of-range message.
     handle_attack_request(&mut world, 1, &attack_request_body(door));
     let start_x = world.position(3001).x;
     assert!(
@@ -167,7 +136,6 @@ fn siege_door_out_of_reach_chases_and_breaches() {
         "no out-of-range message — the player walks instead",
     );
 
-    // Walk in and swing until the gate breaches.
     for _ in 0..80 {
         if world.comp::<Door>(door).current_hp == 0 {
             break;
@@ -186,24 +154,18 @@ fn siege_door_out_of_reach_chases_and_breaches() {
     );
 }
 
-/// A plain double-click engages a siege gate: the first `Action` selects it,
-/// the second (already targeted, non-shift) starts the swing — the
-/// `DoorAction` attack path, not just the Ctrl-forced `AttackRequest`. Outside
-/// a siege the second click just re-selects it, never attacks.
 #[test]
 fn a_second_click_attacks_a_door_only_under_siege() {
     use model::door::Door;
     for siege_runs in [true, false] {
         let (mut world, door) = gate_in_the_siege_zone(siege_runs, 5000);
         let hp = |world: &World| world.comp::<Door>(door).current_hp;
-        let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0); // within melee reach
+        let mut rx = ingame_caster(&mut world, 1, 3001, 80, 0);
 
-        // First click just selects — no damage.
         select_the_gate(&mut world, door);
         assert_eq!(hp(&world), 5000, "selecting doesn't damage");
         let swung = |pkts: &[Vec<u8>]| pkts.iter().any(|p| p[0] == server_packets::opcodes::ATTACK);
         assert!(!swung(&drain(&mut rx)), "nor swings");
-        // What offensive skills ask before they pick the door.
         assert_eq!(
             crate::game_loop::combat::target::attackable::is_auto_attackable(&world, 3001, door),
             siege_runs,
@@ -216,8 +178,6 @@ fn a_second_click_attacks_a_door_only_under_siege() {
             siege_runs,
             "a swing on the second click only with a siege on: {siege_runs}"
         );
-        // The damage lands at `timeToHit`, not at swing start (Java `doAttack`
-        // schedules `onHitTimeNotDual`).
         assert_eq!(hp(&world), 5000, "nothing lands at swing start");
         advance_ticks(&mut world, 20);
         assert_eq!(
@@ -228,8 +188,6 @@ fn a_second_click_attacks_a_door_only_under_siege() {
     }
 }
 
-/// Castle 3, with one attacker for its siege and one tower to spawn at (100, 0)
-/// when that starts.
 fn castle_with_a_tower(npc_id: i32, type_name: &str) -> World {
     let (mut world, ..) = test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
@@ -248,8 +206,6 @@ fn castle_with_a_tower(npc_id: i32, type_name: &str) -> World {
     world
 }
 
-/// Control towers are attackable during a siege; destroying one decrements the
-/// siege's control-tower count (Java ControlTower.onDeath → Siege.killedCT).
 #[test]
 fn siege_control_tower_destruction_decrements_the_count() {
     use crate::game_loop::npc;
@@ -261,7 +217,6 @@ fn siege_control_tower_destruction_decrements_the_count() {
         "one control tower counted at spawn"
     );
     let tower = *world.sieges[&3].spawned_npcs.last().expect("tower spawned");
-    // `Tower.isAutoAttackable`: a player of a registered attacker clan.
     let _rx = ingame_player(&mut world, 77, 0x1000_0077, 50, 0, 0);
     world.player_mut(0x1000_0077).clan_id = SIEGE_FIXTURE_ATTACKER;
     assert!(
@@ -269,7 +224,6 @@ fn siege_control_tower_destruction_decrements_the_count() {
         "attackable during the siege"
     );
 
-    // Destroy it → the count drops.
     npc::death::npc_do_die(&mut world, tower, 0);
     assert_eq!(
         world.sieges[&3].control_tower_count, 0,
@@ -277,18 +231,14 @@ fn siege_control_tower_destruction_decrements_the_count() {
     );
 }
 
-/// Castle 3 under siege by clan 700, whose leader 3001 stands on ground that may
-/// carry a headquarters; what the leader is sent.
 fn before_the_hq_is_planted() -> (World, UnboundedReceiver<bytes::Bytes>) {
     use model::siege::{Siege, SiegeClanType};
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     insert_siege_zone(&mut world, 3, -1000, 1000, -1000, 1000);
-    // `BuildCampSkillCondition`'s HQ patch — the camp may only go up in one.
     world.data.zone_data.insert(data::zone_data::Zone {
         castle_id: 3,
         ..cuboid_zone(data::zone_data::ZoneKind::Hq, (-1000, 1000), (-1000, 1000))
     });
-    // The HQ flag NPC.
     register_npc_hp(&mut world, 35062, "Folk", 85, 100.0);
     let mut siege = Siege::new(3);
     siege.in_progress = true;
@@ -299,22 +249,17 @@ fn before_the_hq_is_planted() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// The clan leader of an attacker plants an HQ flag; it becomes attackable (a
-/// defender can destroy it) and the attacker's "to siege HQ" respawn point.
-/// Java `HeadquarterCreate` + `Siege.getFlag`/`killedFlag`.
 #[test]
 fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     use crate::game_loop::npc;
     let (mut world, _rx) = before_the_hq_is_planted();
 
-    // Leader plants the flag (HeadquarterCreate).
     assert!(
         crate::game_loop::siege::place_siege_flag(&mut world, 3001, false),
         "leader plants the HQ"
     );
     let flag = world.sieges[&3].flag_of(700).expect("flag registered");
     assert_eq!(world.sieges[&3].flag_count(700), 1);
-    // A second flag is refused (MaxFlags = 1).
     assert!(
         !crate::game_loop::siege::place_siege_flag(&mut world, 3001, false),
         "flag cap enforced"
@@ -324,7 +269,6 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
         "flag is attackable"
     );
 
-    // The attacker respawns at the flag on "to siege HQ" (type 4).
     world.vitals_mut(3001).dead = true;
     let flag_pos = *world.position(flag);
     let (x, y, _) = restart_at(&mut world, 4);
@@ -334,7 +278,6 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
         "attacker respawns at the HQ flag"
     );
 
-    // A defender destroys the flag → it stops being a respawn point.
     npc::death::npc_do_die(&mut world, flag, 0);
     assert_eq!(world.sieges[&3].flag_of(700), None, "killed flag removed");
     assert!(!crate::game_loop::siege::attackable_siege_flag(
@@ -342,8 +285,6 @@ fn siege_attacker_hq_flag_is_respawn_point_and_destructible() {
     ));
 }
 
-/// A running siege of castle 3, its roster empty, and one siege guard
-/// (`Defender`, npc 35085) at `(gx, gy)`.
 fn setup_siege_with_guard(world: &mut World, guard_oid: i32, gx: i32, gy: i32) {
     use model::siege::Siege;
     insert_siege_zone(world, 3, -2000, 2000, -2000, 2000);
@@ -361,7 +302,6 @@ fn setup_siege_with_guard(world: &mut World, guard_oid: i32, gx: i32, gy: i32) {
     add_test_npc(world, guard_oid, 35085, "Defender", 75, gx, gy, 0);
 }
 
-/// Clan 700 "Attackers", which owns no castle, led by `player_oid`.
 fn attacker_clan(world: &mut World, player_oid: i32) {
     world.clans.insert(
         700,
@@ -374,8 +314,6 @@ fn attacker_clan(world: &mut World, player_oid: i32) {
     world.player_mut(player_oid).clan_id = 700;
 }
 
-/// The combat world with [`setup_siege_with_guard`]'s guard at `(guard_x, 0)` and,
-/// at the origin, 3001 who leads the attackers.
 fn attacker_before_a_guard(
     guard_oid: i32,
     guard_x: i32,
@@ -387,9 +325,6 @@ fn attacker_before_a_guard(
     (world, rx)
 }
 
-/// A stationed guard is attackable by an attacker (no Ctrl) but not by a
-/// defender, and clicking it starts an attack instead of a chat window (Java
-/// `Defender.isAutoAttackable` / `onAction`).
 #[test]
 fn siege_guard_attackable_by_attacker_not_defender() {
     let guard = NPC_OID + 40;
@@ -399,7 +334,6 @@ fn siege_guard_attackable_by_attacker_not_defender() {
         crate::game_loop::siege::attackable_siege_guard(&world, guard, 3001),
         "guard attackable by an attacker"
     );
-    // If that clan instead owns the castle it is a defender → not attackable.
     world.clans.get_mut(&700).unwrap().castle_id = 3;
     assert!(
         !crate::game_loop::siege::attackable_siege_guard(&world, guard, 3001),
@@ -407,16 +341,11 @@ fn siege_guard_attackable_by_attacker_not_defender() {
     );
     world.clans.get_mut(&700).unwrap().castle_id = 0;
 
-    // Clicking the already-targeted guard attacks it (not a menu).
     set_target(&mut world, 1, 3001, Some(guard));
     interact_with_npc(&mut world, 1, 3001, guard);
     assert_attacking(&world, 3001, "click starts an attack on the guard");
 }
 
-/// `DoorAI.onActionAttacked`: a struck gate calls the siege guards standing
-/// within their own `clanHelpRange` of it onto the attacker (15 hate and the
-/// attack intention); a guard beyond its range and a plain monster beside the
-/// gate stay put.
 #[test]
 fn a_struck_door_calls_defenders_in_clan_help_range() {
     use data::door_data::DoorOpenMethod;
@@ -425,13 +354,13 @@ fn a_struck_door_calls_defenders_in_clan_help_range() {
     let near = NPC_OID + 42;
     let far = NPC_OID + 43;
     let monster = NPC_OID + 44;
-    setup_siege_with_guard(&mut world, near, 40, 0); // ~117 from the gate at (100, 0, -100)
+    setup_siege_with_guard(&mut world, near, 40, 0);
     let mut t = data::npc_data::default_template(35085);
     t.type_name = "Defender".into();
     t.base_hp_max = 500.0;
     t.clan_help_range = 300;
     world.data.npc_data.insert_for_test(t);
-    add_test_npc(&mut world, far, 35085, "Defender", 75, 700, 0, -100); // 600 away
+    add_test_npc(&mut world, far, 35085, "Defender", 75, 700, 0, -100);
     let mut m = data::npc_data::default_template(20001);
     m.type_name = "Monster".into();
     m.clan_help_range = 300;
@@ -459,14 +388,11 @@ fn a_struck_door_calls_defenders_in_clan_help_range() {
     assert_eq!(hate(&world, monster), None, "only Defenders answer a door");
 }
 
-/// A guard defends the castle: it aggros an intruding attacker within its aggro
-/// range and switches to the attack intent (Java `SiegeGuardAI` aggro scan).
 #[test]
 fn siege_guard_aggros_intruding_attacker() {
     use model::npc::{AggroList, NpcAi, NpcIntention};
     let guard = NPC_OID + 41;
-    let (mut world, _rx) = attacker_before_a_guard(guard, 120); // in its aggro range
-    // Skip the spawn-calm so a single think acts.
+    let (mut world, _rx) = attacker_before_a_guard(guard, 120);
     world
         .objects
         .get_component_mut::<NpcAi>(&guard)
@@ -486,15 +412,8 @@ fn siege_guard_aggros_intruding_attacker() {
     );
 }
 
-/// **An advanced HQ takes half damage** — skill 326's flag versus skill 247's.
-///
-/// Java's `SiegeFlagStatus.reduceHp` omits an `else`, so upstream the advanced
-/// camp takes `value/2 + value` — 1.5x, making the noble-only skill *worse*
-/// than the basic one. The port halves: a Java bug fixed (plan F16).
-///
-/// The halving is inside the status, so `Creature.reduceCurrentHp` still
-/// reports the whole hit: `sendDamageMessage((int) amount)` reads the unhalved
-/// amount.
+/// An advanced headquarters takes half damage, but the damage message still
+/// reports the whole hit.
 #[test]
 fn an_advanced_headquarters_takes_half_damage_and_reports_it_whole() {
     use model::components::player::AdvancedHeadquarter;
@@ -519,13 +438,6 @@ fn an_advanced_headquarters_takes_half_damage_and_reports_it_whole() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Third parity audit: garrison, traps and headquarters
-// ---------------------------------------------------------------------------
-
-/// Audit 4.2: an NPC castle's garrison respawns on its row's delay — until the
-/// guard's nearest control tower falls (`ControlTower.doDie` →
-/// `stopRespawn`).
 #[test]
 fn the_garrison_respawns_until_its_control_tower_falls() {
     use model::siege::{SiegeSpawn, StationedGuard};
@@ -561,7 +473,6 @@ fn the_garrison_respawns_until_its_control_tower_falls() {
         "answers to the tower"
     );
 
-    // Killed and decayed: back after its 60 s.
     npc::death::on_decay(&mut world, guard);
     assert_eq!(world.sieges[&3].guards[0].oid, 0);
     advance_ticks(&mut world, 599);
@@ -573,7 +484,6 @@ fn the_garrison_respawns_until_its_control_tower_falls() {
         "respawned"
     );
 
-    // The tower falls: the next death is final.
     npc::death::npc_do_die(&mut world, tower, 0);
     npc::death::on_decay(&mut world, back);
     advance_ticks(&mut world, 700);
@@ -583,8 +493,8 @@ fn the_garrison_respawns_until_its_control_tower_falls() {
     );
 }
 
-/// Audit 4.5: a flame tower arms `level * 2` of its `castle_trap.xml` zones
-/// while it stands, at the level the owner bought; its fall disarms them.
+/// A flame tower arms `level * 2` of its `castle_trap.xml` zones while it
+/// stands.
 #[test]
 fn a_bought_trap_arms_with_its_flame_tower() {
     use data::zone_data::{DamageZoneParams, Zone, ZoneKind};
@@ -641,8 +551,6 @@ fn a_bought_trap_arms_with_its_flame_tower() {
     assert!(armed(&world).is_empty(), "its fall disarms them");
 }
 
-/// Audit 5.2: the headquarters wears its clan's name, and a blow to it warns
-/// the clan — then not again for 20 s.
 #[test]
 fn the_headquarters_names_its_clan_and_calls_for_help() {
     let (mut world, mut rx) = before_the_hq_is_planted();

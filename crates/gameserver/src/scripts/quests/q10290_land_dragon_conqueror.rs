@@ -1,10 +1,3 @@
-//! Land Dragon Conqueror (10290) — port of
-//! `dist/game/data/scripts/quests/Q10290_LandDragonConqueror/`: Antharas'
-//! death for Theodric, whose shabby necklace remembers it, for the party or
-//! the command channel at the kill, once, from 85 with a portal stone. F176 on
-//! the start button. F237: only the necklace of the one who struck last was
-//! looked at and changed, as often as the party had members.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Holds, MinLevel},
@@ -25,21 +18,17 @@ const MIRACLE_NECKLACE: i32 = 15523;
 const ANTHARAS_SLAYER_CIRCLET: i32 = 8568;
 const MIN_LEVEL: i32 = 85;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30755-00.htm"),
     (Holds(PORTAL_STONE, 1), "30755-01.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30755-03.html", Show),
     ("30755-04.htm", Show),
-    // J, fixed: Java's re-press gives another necklace.
     ("30755-05.htm", AcceptWith(&[Give(SHABBY_NECKLACE, 1)])),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30755-02.htm"),
     (ANY, HoldingAt(1, SHABBY_NECKLACE, 1), "30755-06.html"),
@@ -48,7 +37,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, "30755-09.html"),
 ];
 
-/// What else happens as a page of the talk is shown.
 const TALK_STEPS: &[TalkSteps] = &[
     ("30755-07.html", &[Give(SHABBY_NECKLACE, 1)]),
     (

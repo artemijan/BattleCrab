@@ -1,6 +1,3 @@
-//! What a click does on a clan hall's door, an artefact, a dead monster and,
-//! under a taunt, another player.
-
 use super::*;
 use data::door_data::DoorOpenMethod;
 
@@ -10,9 +7,6 @@ fn click(world: &mut World, oid: i32) {
     handle_action(world, 1, &action_body(oid, 0));
 }
 
-/// `DoorClick`: a member of the clan that owns the door's clan hall is asked
-/// whether to open the (closed) gate on the second click, and a yes opens it.
-/// Someone outside the owning clan gets no question.
 #[test]
 fn only_the_clan_hall_owner_is_asked_to_open_the_gate() {
     const GATE: i32 = 9001;
@@ -56,7 +50,6 @@ fn only_the_clan_hall_owner_is_asked_to_open_the_gate() {
     }
 }
 
-/// `ArtefactClick`: the second click on a near artefact opens no chat window.
 #[test]
 fn an_artefact_click_opens_no_window() {
     let (mut world, ..) = test_world();
@@ -75,9 +68,6 @@ fn an_artefact_click_opens_no_window() {
     );
 }
 
-/// `NpcClick`: an auto-attackable corpse is neither attacked nor talked to
-/// (a talk turns the player to the NPC first, `MoveToPawn`). Alive, the same
-/// click attacks.
 #[test]
 fn a_dead_monster_is_not_attacked_on_click() {
     let (mut world, ..) = test_world();
@@ -115,7 +105,6 @@ fn a_dead_monster_is_not_attacked_on_click() {
     );
 }
 
-/// `PlayerClick`: a taunted player cannot click away onto another player.
 #[test]
 fn a_locked_target_cannot_click_a_player() {
     let (mut world, ..) = test_world();

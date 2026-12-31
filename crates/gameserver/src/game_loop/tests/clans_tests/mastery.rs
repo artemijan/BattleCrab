@@ -1,6 +1,3 @@
-//! Salvation clan mastery: the tree, development points and the timed
-//! mastery skills (pledge V2 ex 0x144–0x148).
-
 use super::*;
 use crate::game_loop::clans::mastery;
 use data::clan_mastery_data::ClanMastery;
@@ -22,9 +19,6 @@ fn node(id: i32, skill: i32, clan_level: i32, rep: i32, prev: i32, alt: i32) -> 
     }
 }
 
-/// A clan at `level` with `rep` reputation, leader on client 1 and a member
-/// on client 2, and a three-node tree: 1 (level 5), 2 after 1, and 4 after
-/// 9 or 14.
 fn setup(
     level: i32,
     rep: i32,
@@ -51,7 +45,6 @@ fn setup(
     (world, db_rx, a, b)
 }
 
-/// The texts `client`, reading `rx`, is sent on trying to learn node `id`.
 fn learn_says(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -82,7 +75,6 @@ fn set(world: &mut World, client: u32, id: i32) {
     send_ex_int(world, client, exop::EX_PLEDGE_MASTERY_SET, id);
 }
 
-/// The info packet: points (level 6 → 2 total) and each node's state.
 #[test]
 fn mastery_info_reports_points_and_node_states() {
     let (mut world, _db, mut a, _b) = setup(6, 0);
@@ -92,9 +84,6 @@ fn mastery_info_reports_points_and_node_states() {
     assert_eq!(nodes, vec![(1, 1), (2, 0), (4, 0)]);
 }
 
-/// Learning node 1: reputation, the flag, a point and the skill, each
-/// persisted; then the info shows 1 learned and 2 learnable. A second try
-/// is refused, as is a node whose prerequisite is missing.
 #[test]
 fn mastery_set_learns_a_node() {
     let (mut world, mut db_rx, mut a, _b) = setup(6, 25_000);
@@ -119,9 +108,6 @@ fn mastery_set_learns_a_node() {
     );
 }
 
-/// The refusals, in Java's order (non-leader, points, level, reputation,
-/// prerequisites, the either-of wording for an alt pair), after the node
-/// lookup (F1). An unknown id ends silently, even with no points.
 #[test]
 fn mastery_set_refusals() {
     let (mut world, _db, mut a, mut b) = setup(5, 0);
@@ -129,24 +115,20 @@ fn mastery_set_refusals() {
         learn_says(&mut world, &mut b, 2, 1),
         ["You do not have enough privileges to take this action."]
     );
-    // Level 5: one point. Reputation 0 < 10000.
     assert_eq!(
         learn_says(&mut world, &mut a, 1, 1),
         ["Your clan reputation is lower than the requirement."]
     );
-    // Node 2 needs level 6.
     assert_eq!(
         learn_says(&mut world, &mut a, 1, 2),
         ["Your clan level is lower than the requirement."]
     );
-    // Level 4: no points at all.
     world.clans.get_mut(&CLAN).unwrap().level = 4;
     assert_eq!(
         learn_says(&mut world, &mut a, 1, 1),
         ["Your clan development points are not sufficient."]
     );
     commons::assert_empty!(learn_says(&mut world, &mut a, 1, 99));
-    // Node 4 with neither 9 nor 14.
     {
         let c = world.clans.get_mut(&CLAN).unwrap();
         c.level = 11;
@@ -156,14 +138,12 @@ fn mastery_set_refusals() {
         learn_says(&mut world, &mut a, 1, 4),
         ["You need to learn a previous mastery."]
     );
-    // Node 2 without node 1.
     assert_eq!(
         learn_says(&mut world, &mut a, 1, 2),
         ["You need to learn the previous mastery."]
     );
 }
 
-/// Reset: 10000 reputation, every flag and skill gone, the points back to 0.
 #[test]
 fn mastery_reset_clears_the_tree() {
     let (mut world, _db, mut a, _b) = setup(6, 30_000);
@@ -204,8 +184,6 @@ fn activate(world: &mut World, skill: i32) {
     );
 }
 
-/// 19538 needs node 4 and 40000 reputation; it runs 15 days, shows its
-/// seconds left, and is removed when its timer fires.
 #[test]
 fn mastery_skill_activates_and_expires() {
     let (mut world, mut db_rx, mut a, _b) = setup(11, 30_000);
@@ -254,7 +232,6 @@ fn mastery_skill_activates_and_expires() {
     assert_eq!(state, 2);
     assert!((1_295_990..=1_296_000).contains(&secs));
 
-    // The timer fires.
     world.clans.get_mut(&CLAN).unwrap().mastery_skill_tasks[0].1 = 0;
     mastery::sweep(&mut world);
     let c = &world.clans[&CLAN];
@@ -263,9 +240,6 @@ fn mastery_skill_activates_and_expires() {
     commons::assert_empty!(c.mastery_skill_tasks);
 }
 
-/// Switching a running skill off removes it at once, with no refund, even
-/// without the activation price (F2), and answers the skill info. Its timer
-/// goes with it (F3), so a later activation runs its full term.
 #[test]
 fn mastery_skill_switch_off_cancels_the_timer() {
     let (mut world, _db, mut a, _b) = setup(11, 100_000);
@@ -296,8 +270,6 @@ fn mastery_skill_switch_off_cancels_the_timer() {
     assert_eq!(world.clans[&CLAN].skills.get(&19538), Some(&1));
 }
 
-/// At load every stored end time gets a timer. One that ran out while the
-/// server was down is due at once, and the first sweep removes it (F4).
 #[test]
 fn mastery_tasks_restore_at_load() {
     let (mut world, _db, _a, _b) = setup(11, 0);

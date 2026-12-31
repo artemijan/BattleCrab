@@ -1,6 +1,3 @@
-//! What a new character of a class starts with: `initialEquipment.xml` replayed
-//! through a scratch inventory.
-
 use super::*;
 use crate::game_loop::client::lobby::create::resolve_initial_items;
 use data::initial_equipment::{INITIAL_EQUIPMENT_FILE, InitialEquipmentData};
@@ -8,9 +5,6 @@ use data::item_data::template::ItemTemplate;
 use data::item_data::{SLOT_CHEST, SLOT_LR_EAR, SLOT_R_HAND};
 use data::model::inventory::PaperdollSlot as Slot;
 
-/// A line marked `equipped` is worn in its own slot, the second of a pair in the
-/// other one; every other line lies in the bag, and so does the adena. Each
-/// class has its own list.
 #[test]
 fn equipped_lines_are_worn_and_the_rest_is_carried() {
     const GEAR: &str = r#"<list>

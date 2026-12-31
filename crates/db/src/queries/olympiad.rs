@@ -1,5 +1,3 @@
-//! Olympiad and hero reads.
-
 use super::super::DbEvent;
 use super::super::HeroRow;
 use super::super::OlympiadNobleRow;
@@ -13,11 +11,6 @@ use entities::entity;
 use entities::sea_orm::DatabaseConnection;
 use entities::sea_orm::{ColumnTrait, Condition, EntityTrait, QueryFilter, QueryOrder};
 
-/// `GrandBossManager.init`: every `grandboss_data` row. The NPC-template
-/// filter (`NpcData.getTemplate != null`) runs on the game thread, which owns
-/// the datapack; here we just read the table.
-/// `Olympiad.load` — the single `olympiad_data` row (defaults if absent: cycle
-/// 1, period 0) plus every `olympiad_nobles` record.
 pub(crate) async fn load_olympiad(db: &DatabaseConnection) -> DbEvent {
     let data = entity::olympiad_data::Entity::find()
         .filter(entity::olympiad_data::Column::Id.eq(0))
@@ -33,7 +26,6 @@ pub(crate) async fn load_olympiad(db: &DatabaseConnection) -> DbEvent {
             r.validation_end,
             r.next_weekly_change,
         ),
-        // Java's defaults for a database with no olympiad row yet.
         None => (1, 0, 0, 0, 0),
     };
     let rows = entity::olympiad_nobles::Entity::find()
@@ -72,9 +64,6 @@ pub(crate) async fn load_olympiad(db: &DatabaseConnection) -> DbEvent {
         eom: load_olympiad_eom(db).await,
     }
 }
-/// `Olympiad.getClassLeaderBoard`'s source table — the previous cycle's
-/// snapshot, joined to `characters` for the display names exactly as Java's
-/// `GET_EACH_CLASS_LEADER` does. Ranking happens in memory at read time.
 async fn load_olympiad_eom(db: &DatabaseConnection) -> Vec<OlympiadEomRow> {
     let rows = entity::olympiad_nobles_eom::Entity::find()
         .all(db)
@@ -87,8 +76,6 @@ async fn load_olympiad_eom(db: &DatabaseConnection) -> Vec<OlympiadEomRow> {
     rows.into_iter()
         .map(|r| OlympiadEomRow {
             class_id: r.class_id,
-            // Java's join drops a row whose character is gone; an empty name is
-            // the same thing one step later, and keeps the count honest.
             name: chars
                 .iter()
                 .find(|c| c.char_id == r.char_id)
@@ -99,12 +86,7 @@ async fn load_olympiad_eom(db: &DatabaseConnection) -> Vec<OlympiadEomRow> {
         })
         .collect()
 }
-/// `Hero.init` — the currently-crowned heroes (`heroes` rows with `played = 1`),
-/// and `GET_ALL_HEROES`' `(charId, count)` of every row, past heroes included
-/// (`COMPLETE_HEROS`), so a hero crowned again counts on from it.
 pub(crate) async fn load_heroes(db: &DatabaseConnection) -> (Vec<HeroRow>, Vec<(i32, i32)>) {
-    // The name/clan half of the row lives on `characters`; Java reads it
-    // through `CharInfoTable` for the same reason there is no FK to follow.
     let (heroes, past): (Vec<_>, Vec<_>) = entity::heroes::Entity::find()
         .all(db)
         .await
@@ -131,16 +113,13 @@ pub(crate) async fn load_heroes(db: &DatabaseConnection) -> (Vec<HeroRow>, Vec<(
                 name: c.map_or_default(|c| c.char_name.clone()),
                 clan_id: c.and_then(|c| c.clanid).unwrap_or(0),
                 message: h.message,
-                // Java `Boolean.parseBoolean(rset.getString(CLAIMED))` — anything
-                // but "true" reads false.
                 claimed: h.claimed == "true",
             }
         })
         .collect();
     (rows, counts)
 }
-/// Every hero-diary entry (Java `Hero.loadDiary` per hero, batched here into one
-/// query), oldest first: `(charId, time, action, param)`.
+/// `(charId, time, action, param)`, oldest first.
 pub(crate) async fn load_hero_diary(db: &DatabaseConnection) -> Vec<(i32, i64, i8, i32)> {
     load_or_empty(
         db,
@@ -150,10 +129,6 @@ pub(crate) async fn load_hero_diary(db: &DatabaseConnection) -> Vec<(i32, i64, i
     .await
 }
 
-/// `Hero.loadFights`: every bout of each of these characters, oldest first. A
-/// bout against somebody deleted since is left out, as in Java. F259: Java
-/// reads only those from before the current month, so a hero's page stays
-/// empty for what they fought since.
 pub(crate) async fn load_hero_fights(
     db: &DatabaseConnection,
     char_ids: &[i32],

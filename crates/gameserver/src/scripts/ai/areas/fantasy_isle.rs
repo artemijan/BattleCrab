@@ -1,12 +1,3 @@
-//! The shows of Fantasy Isle — port of `ai/areas/FantasyIsle/Parade.java`
-//! and `TalentShow.java`: the parade, every hour, and the evening with
-//! Leyla Mira and the circus.
-//!
-//! F257: the evening was reckoned as if an hour of the game were an hour of
-//! ours, so it began at whatever time the server's start made of that. It
-//! begins at 20:30.
-
-// The rest of Java's `ai/areas/FantasyIsle/`.
 pub(in crate::scripts) mod handys_block_checker;
 pub(crate) mod krateis_cube;
 
@@ -26,11 +17,9 @@ const NPC_SHOUT: i32 = 23;
 const PARADE: &str = "Parade";
 const HOUR_MS: u64 = 3_600_000;
 const ROW_MS: u64 = 5000;
-/// Seven minutes after the start whoever is left goes.
 const PARADE_MS: u64 = 420_000;
 const GOAL: &str = "goal";
 
-/// Who walks, three abreast, row by row.
 const ACTORS: [[i32; 3]; 60] = [
     [32379, 0, 32379],
     [32379, 0, 32379],
@@ -129,7 +118,6 @@ static MARCHERS: LazyLock<Vec<i32>> = LazyLock::new(|| {
     ids
 });
 
-/// `timeLeftMilli(8, 0, 0)` and `scheduleTimer()`.
 pub(crate) fn start(world: &mut World) {
     let now = commons::util::now_millis();
     let parade = ms_until(now, 8 * 60);
@@ -215,14 +203,12 @@ impl QuestScript for Parade {
 }
 
 const TALENT_SHOW: &str = "TalentShow";
-/// A day of the game.
 const EVERY_MS: u64 = 4 * HOUR_MS;
 
 const MC: i32 = 32433;
 const LEYLA_MIRA: i32 = 32431;
 const DANCER: i32 = 32432;
 const VOLUNTEERS: [i32; 3] = [32439, 32440, 32441];
-/// The five at the end, and where they stand.
 const FINALE: [(i32, Place); 5] = [
     (32424, (-56_672, -56_406, -2000, 32_768)),
     (32425, (-56_648, -56_368, -2000, 32_768)),
@@ -238,7 +224,6 @@ const DANCERS: [Place; 6] = [
     (-56_580, -56_203, -2008, 36_863),
     (-56_606, -56_157, -2008, 36_863),
 ];
-/// The circus: who, where, and when the dance begins; each has its round.
 const CIRCUS: [(i32, (i32, i32), u64); 9] = [
     (32442, (-56_495, -56_375), 3000),
     (32442, (-56_491, -56_289), 3000),
@@ -371,15 +356,12 @@ const THANK_YOU_LEYLA: i32 = 1_800_088;
 const A_VERY_TALENTED_GROUP: i32 = 1_800_092;
 const SOMETHING_MORE_EXCITING: i32 = 1_800_097;
 const WE_LOVE_YOU_ALL: i32 = 1_800_104;
-/// What the master of ceremonies only says: at which cue, what, and the next
-/// cue with its time.
 const TALKS: [(&str, i32, &str, u64); 18] = [
     ("1", 1_800_082, "2", 1000),
     ("2", 1_800_083, "3", 6000),
     ("3", 1_800_084, "4", 4000),
     ("4", 1_800_085, "5", 5000),
     ("5", 1_800_086, "6", 3000),
-    // F257: Java has this line and never says it.
     ("7b", 1_800_089, "8", 5000),
     ("8", 1_800_090, "9", 5000),
     ("9", 1_800_091, "10", 5000),
@@ -527,7 +509,6 @@ impl QuestScript for TalentShow {
                 ctx.add_timer("29", 1800, npc, 0);
             }
             "28" => {
-                // `autoChat(npc, MESSAGES[23], NPC_GENERAL)`: `broadcastPacket`.
                 ctx.npc_say_known_of(npc, WE_LOVE_YOU_ALL);
                 ctx.npc_social_action(npc, 1);
             }
@@ -541,7 +522,6 @@ impl QuestScript for TalentShow {
     }
 }
 
-/// Somebody from the audience who wishes to perform, and what comes after.
 fn volunteer(ctx: &mut QuestCtx, who: usize, (x, y): (i32, i32), stays: u64, next: (&str, u64)) {
     let at = (x, y, STAGE_Z, 32_768);
     if let Some(oid) = ctx.add_spawn(VOLUNTEERS[who], at, false, stays, 0) {

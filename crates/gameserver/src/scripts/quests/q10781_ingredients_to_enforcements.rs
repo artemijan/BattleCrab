@@ -1,9 +1,3 @@
-//! Ingredients to Enforcements (10781) — port of
-//! `dist/game/data/scripts/quests/Q10781_IngredientsToEnforcements/`, the
-//! Ertheia counterpart of 10399: Bacon's eighty wind spirit fragments.
-//!
-//! F176: Bacon's start button checks nothing; the port checks his offer.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, Levels, Race},
@@ -26,7 +20,6 @@ const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 58;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33846-00.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33846-01.htm"),
@@ -36,7 +29,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33846-03.htm", Show),
     ("33846-04.htm", Show),
@@ -47,7 +39,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33846-02.htm"),
     (ANY, At(1), "33846-06.html"),

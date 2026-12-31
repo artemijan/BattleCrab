@@ -1,26 +1,5 @@
-//! Time-limited items — `Item.scheduleLifeTimeTask` / `Item.endOfLife` /
-//! `taskmanager.ItemLifeTimeTaskManager`.
-//!
-//! An item whose template declares `<set name="time">` (minutes) is born with
-//! an expiry stamp ([`ItemInstance::time`], epoch milliseconds) and is
-//! destroyed when it passes, worn or not, with `$s1 has expired.`
-//!
-//! Java keeps one manager entry per `Item` and looks at them every second
-//! (`currentTime > endTime`, so up to a second late). Here each online player
-//! has one [`ScheduledTask::ItemLifeTimeCheck`]: it expires what is due and
-//! re-arms for the nearest stamp left, but never more than [`IDLE_CHECK_MS`]
-//! (Java's one-second beat) away, which is how an item that arrives later
-//! with little time left is still noticed within the second.
-//!
-//! The owner's private warehouse and pet bag are looked at with the bag, as
-//! Java's manager holds every restored `Item` wherever it lies: what runs out
-//! in the warehouse is destroyed there (`player.getWarehouse().destroyItem`),
-//! with the same message. For the pet bag Java's `endOfLife` calls
-//! `player.getInventory().destroyItem`, which fails for an item that is not in
-//! the player's own bag: the message goes out and the item stays (J, fixed:
-//! it is destroyed from the pet bag). A clan warehouse item has a clan for
-//! owner and a mail attachment lies in the mail, so `endOfLife` never reaches
-//! either; they are not swept here either.
+//! Time-limited items expire worn or not, also in the private warehouse and pet
+//! bag; clan warehouse and mail items never expire.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
@@ -31,22 +10,18 @@ use data::model::inventory::{Inventory, ItemInstance, PetInventory, Warehouse};
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{SmParam, sm_ids};
 
-/// The longest wait between two looks: Java's manager runs every second.
+/// An item that arrives later with little time left is still noticed within
+/// this.
 const IDLE_CHECK_MS: i64 = 1_000;
 
-/// `EnterWorld`'s `item.scheduleLifeTimeTask()` sweep: what ran out while the
-/// player was away goes now, and the check is armed.
 pub(crate) fn on_enter_world(world: &mut World, player_oid: i32) {
     check(world, player_oid);
 }
 
-/// The armed check dies with the session; a firing still in flight no longer
-/// matches and is dropped.
 pub(crate) fn on_player_leave_world(world: &mut World, player_oid: i32) {
     world.item_life_checks.remove(&player_oid);
 }
 
-/// A [`ScheduledTask::ItemLifeTimeCheck`] firing.
 pub(crate) fn on_check(world: &mut World, player_oid: i32) {
     if world.item_life_checks.get(&player_oid) != Some(&world.tick) {
         return;
@@ -54,7 +29,7 @@ pub(crate) fn on_check(world: &mut World, player_oid: i32) {
     check(world, player_oid);
 }
 
-/// The items whose time is up, as (object id, item id, count).
+/// `(object id, item id, count)`.
 fn run_out(items: &[ItemInstance], now: i64) -> Vec<(i32, i32, i64)> {
     items
         .iter()
@@ -114,7 +89,6 @@ fn check(world: &mut World, player_oid: i32) {
                 &[SmParam::ItemName(item_id)],
             );
         }
-        // The bag window is the summoned pet's only.
         if crate::game_loop::servitor::pet_of(world, player_oid).is_some() {
             crate::game_loop::servitor::send_pet_item_list(world, player_oid);
         }
@@ -130,7 +104,6 @@ fn check(world: &mut World, player_oid: i32) {
     );
 }
 
-/// `Item.endOfLife`: take it off, destroy it, tell the owner.
 fn end_of_life(world: &mut World, player_oid: i32, item_oid: i32, item_id: i32) {
     let client_id = helpers::client_for_player(world, player_oid).unwrap_or(0);
     items::unequip_if_worn(world, client_id, player_oid, item_oid);

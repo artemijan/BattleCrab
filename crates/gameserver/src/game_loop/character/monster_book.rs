@@ -1,6 +1,3 @@
-//! The Monster Book: `Player.updateMonsterBook` and its neighbours, the script
-//! `MonsterBook` and `clientpackets/monsterbook`.
-
 use crate::game_loop::helpers::{
     level_of, player_and_fields, player_var_int, send_sm_to_player, send_to_player,
     set_player_var_int,
@@ -19,7 +16,6 @@ fn kills(world: &World, player: i32, card: i32) -> i32 {
     player_var_int(world, player, &format!("MONSTER_BOOK_KILLS_{card}"), 0)
 }
 
-/// The rewards taken, of four.
 fn rewarded(world: &World, player: i32, card: i32) -> usize {
     player_var_int(world, player, &format!("MONSTER_BOOK_LEVEL_{card}"), 0).to_usize()
 }
@@ -30,7 +26,6 @@ fn may_reward(world: &World, player: i32, card: &Card) -> bool {
         .is_some_and(|r| kills(world, player, card.id) >= r.kills)
 }
 
-/// `MonsterBook.onKill`: everyone of the killer's party or channel nearby.
 pub(crate) fn on_kill(world: &mut World, killer: i32, npc_id: i32) {
     let Some(card) = world.data.monster_book.by_monster(npc_id).cloned() else {
         return;
@@ -51,7 +46,6 @@ pub(crate) fn on_kill(world: &mut World, killer: i32, npc_id: i32) {
     }
 }
 
-/// `Player.updateMonsterBook`, up to what the last reward asks for.
 fn count(world: &mut World, player: i32, card: &Card) {
     let killed = kills(world, player, card.id);
     if card.rewards.last().is_none_or(|r| killed >= r.kills) {
@@ -59,7 +53,6 @@ fn count(world: &mut World, player: i32, card: &Card) {
     }
     let name = format!("MONSTER_BOOK_KILLS_{}", card.id);
     set_player_var_int(world, player, &name, killed + 1);
-    // "in case it is open"
     send_bare(world, player, opcodes::EX_MONSTER_BOOK_CLOSE_FORCE);
     if may_reward(world, player, card) {
         send_bare(world, player, opcodes::EX_MONSTER_BOOK_REWARD_ICON);
@@ -85,7 +78,6 @@ fn send_book(world: &World, player: i32) {
     send_to_player(world, player, server_packets::ex_monster_book(&cards));
 }
 
-/// `RequestMonsterBookOpen` (ex 0x12D).
 pub(crate) fn handle_open(world: &World, client_id: u32) {
     if let Some(player) = world.player_oid(client_id) {
         send_to_player(
@@ -97,15 +89,12 @@ pub(crate) fn handle_open(world: &World, client_id: u32) {
     }
 }
 
-/// `RequestMonsterBookClose` (ex 0x12E).
 pub(crate) fn handle_close(world: &World, client_id: u32) {
     if let Some(player) = world.player_oid(client_id) {
         send_bare(world, player, opcodes::EX_MONSTER_BOOK_CLOSE_FORCE);
     }
 }
 
-/// `RequestMonsterBookReward` (ex 0x12F) → `Player.rewardMonsterBook`. F261: a
-/// card without one, or with all four taken, threw an exception.
 pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, card_id)) = player_and_fields::<i16>(world, client_id, body) else {
         return;

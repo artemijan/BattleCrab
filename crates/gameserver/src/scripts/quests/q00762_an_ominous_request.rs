@@ -1,13 +1,3 @@
-//! An Ominous Request (762) — port of
-//! `dist/game/data/scripts/quests/Q00762_AnOminousRequest/`: the Mysterious
-//! Wizard's daily for non-Ertheia mages at 65–70 in the Forest of the Dead.
-//! Fifty Monster Bones open the hand-in, and every Monster Blood gathered
-//! after them raises the pay. F176: the start button checks nothing; the
-//! port checks race, level and class group. F196: Java lists the Requiem
-//! Priest twice, so each one killed rolled the drop twice; the port lists it
-//! once. Round 22: the offer after the daily reset checks the start
-//! conditions.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Category, Levels, NotRace},
@@ -25,72 +15,29 @@ pub const QUEST_NAME: &str = "Q00762_AnOminousRequest";
 
 const MYSTERIOUS_WIZARD: i32 = 31522;
 const MONSTERS: [i32; 38] = [
-    21547, // Corrupted Knight
-    21551, // Resurrected Royal Guard
-    21553, // Trampled Man
-    21557, // Bone Snatcher
-    21559, // Bone Maker
-    21561, // Sacrificed Man
-    21563, // Bone Collector
-    21565, // Bone Animator
-    21567, // Bone Slayer
-    21570, // Ghost of Betrayer
-    21572, // Bone Sweeper
-    21574, // Bone Grinder
-    21578, // Behemoth Zombie
-    21580, // Bone Caster
-    21581, // Bone Puppeteer
-    21583, // Bone Scavenger
-    21587, // Vampire Warrior
-    21590, // Vampire Magister
-    21593, // Vampire Warlord
-    21596, // Requiem Lord
-    21599, // Requiem Priest
-    21549, // Corrupted Royal Guard
-    21555, // Slaughter Executioner
-    21560, // Bone Shaper
-    21562, // Guillotine's Ghost
-    21564, // Skull Collector
-    21566, // Skull Animator
-    21568, // Devil Bat
-    21571, // Ghost of Rebel Soldier
-    21573, // Atrox
-    21576, // Ghost of Guillotine
-    21579, // Ghost of Rebel Leader
-    21582, // Vampire Soldier
-    21585, // Vampire Magician
-    21586, // Vampire Adept
-    21588, // Vampire Wizard
-    21591, // Vampire Magister
-    21595, // Vampire Warlord
+    21547, 21551, 21553, 21557, 21559, 21561, 21563, 21565, 21567, 21570, 21572, 21574, 21578,
+    21580, 21581, 21583, 21587, 21590, 21593, 21596, 21599, 21549, 21555, 21560, 21562, 21564,
+    21566, 21568, 21571, 21573, 21576, 21579, 21582, 21585, 21586, 21588, 21591, 21595,
 ];
-// Items
-const BONE: i32 = 36670; // Monster Bone
-const BLOOD: i32 = 36671; // Monster Blood
+const BONE: i32 = 36670;
+const BLOOD: i32 = 36671;
 const MAX_LEVEL: i32 = 70;
 const ERTHEIA: i32 = 6;
 const CLASS_GROUP: &str = "MAGE_GROUP";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "31522-10.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "31522-11.htm"),
     (Category(CLASS_GROUP), "31522-11.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // Java offers `01` straight after the reset, past the start
-    // conditions (race, level band, mage group) the dispatcher reads
-    // for every other new quest; the port reads them here too, as
-    // round 7 did for 764.
     (ANY, DoneToday, DONE_FOR_TODAY),
     (ANY, Created, "31522-01.htm"),
     (ANY, At(1), "31522-05.html"),
     (ANY, Started, "31522-06.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31522-02.htm", Show),
     ("31522-03.htm", Show),

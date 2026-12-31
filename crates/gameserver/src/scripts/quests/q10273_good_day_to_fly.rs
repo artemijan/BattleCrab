@@ -1,21 +1,10 @@
-//! Good Day to Fly (10273) — port of
-//! `dist/game/data/scripts/quests/Q10273_GoodDayToFly/`: Lekon turns the
-//! player into a falcon or an owl to bring down five Vulture Riders over the
-//! Seed of Destruction's sky. F176: the start button checks nothing; the
-//! port checks level 75. F197: the falcon and owl buttons worked from any
-//! state, so a player could take either form at will after the quest was
-//! done; the port offers them only while it runs.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10273_GoodDayToFly";
 
 const LEKON: i32 = 32557;
-const MOBS: [i32; 2] = [
-    22614, // Vulture Rider
-    22615, // Vulture Rider
-];
+const MOBS: [i32; 2] = [22614, 22615];
 const MARK: i32 = 13856;
 const AURA_BIRD_FALCON: i32 = 5982;
 const AURA_BIRD_OWL: i32 = 5983;
@@ -60,8 +49,6 @@ impl QuestScript for Q10273GoodDayToFly {
         }
         match event {
             "32557-06.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;

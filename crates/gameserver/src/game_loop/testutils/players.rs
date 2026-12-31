@@ -1,5 +1,3 @@
-//! Players: getting one in, and what is true of them.
-
 use super::*;
 
 pub(crate) fn connect(world: &mut World, id: u32) -> UnboundedReceiver<bytes::Bytes> {
@@ -12,7 +10,7 @@ pub(crate) fn connect(world: &mut World, id: u32) -> UnboundedReceiver<bytes::By
 }
 
 pub(crate) fn auth_login_body(name: &str, key: SessionKey) -> Vec<u8> {
-    // readImpl order: name, playKey2, playKey1, loginKey1, loginKey2.
+    // Field order: name, playKey2, playKey1, loginKey1, loginKey2.
     let mut w = PacketWriter::new();
     w.write_string(name);
     w.write_i32(key.play_ok2);
@@ -26,8 +24,6 @@ pub(crate) fn pvit(world: &World, oid: i32) -> Vitals {
     *world.vitals(oid)
 }
 
-/// `oid`'s current HP, or `0.0` once it has no `Vitals` — a corpse that has
-/// been cleaned up reads as dead rather than panicking.
 pub(crate) fn hp_of(world: &World, oid: i32) -> f64 {
     world.comp_opt::<Vitals>(oid).map_or(0.0, |v| v.cur_hp)
 }
@@ -40,18 +36,9 @@ pub(crate) fn nvit(world: &World, oid: i32) -> Vitals {
     *world.vitals(oid)
 }
 
-/// Pin a swinger's auto-attack damage to a single number: no crit, no random
-/// spread, and as little miss as the formula permits.
-///
-/// **Accuracy cannot buy a certain hit.** `Formulas.calcHitMiss` clamps its
-/// chance to `980/1000`, so ~2 % of swings miss whatever the accuracy reads —
-/// a test that samples one swing and compares it to another will flake about
-/// once in fifty runs. Sample defensively (min or mean over several swings)
-/// rather than trusting a single hit.
-///
-/// `crit_hit` is likewise only pinned until the next stat recompute, which
-/// restores it from the class template — so a test that buffs or equips
-/// between measurements has to re-apply this.
+/// About 2 % of swings miss whatever the accuracy, so sample several;
+/// `crit_hit` is restored by the next stat recompute, so re-apply after buffing
+/// or equipping.
 pub(crate) fn pin_swing_damage(world: &mut World, oid: i32) {
     let p = world.comp_mut::<CombatStats>(oid);
     p.crit_hit = 0.0;
@@ -67,8 +54,6 @@ pub(crate) fn dummy_char(object_id: i32, name: &str) -> CharData {
     CharData::for_test(object_id, name, "bob", (1, 2, 3))
 }
 
-/// The database's answer with bob's one character puts client 1 in the lobby and
-/// shows the character list.
 pub(crate) fn assert_list_opens_lobby(
     world: &mut World,
     out_rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -84,23 +69,22 @@ pub(crate) fn assert_list_opens_lobby(
 }
 
 pub(crate) fn character_create_body(name: &str, class_id: i32) -> Vec<u8> {
-    // readImpl: name, race, isFemale, classId, 6 stat ints, hairStyle, hairColor, face.
+    // Field order: name, race, isFemale, classId, 6 stat ints, hairStyle,
+    // hairColor, face.
     let mut w = PacketWriter::new();
     w.write_string(name);
-    w.write_i32(0); // race
-    w.write_i32(0); // isFemale
+    w.write_i32(0);
+    w.write_i32(0);
     w.write_i32(class_id);
     for _ in 0..6 {
         w.write_i32(0);
     }
-    w.write_i32(0); // hairStyle
-    w.write_i32(0); // hairColor
-    w.write_i32(0); // face
+    w.write_i32(0);
+    w.write_i32(0);
+    w.write_i32(0);
     w.into_bytes()
 }
 
-/// A session authenticated as `account` and sitting in the lobby with `chars`
-/// on the list — the first two rungs every test session climbs.
 pub(crate) fn lobby_session(
     client_id: u32,
     out_tx: UnboundedSender<bytes::Bytes>,
@@ -112,7 +96,6 @@ pub(crate) fn lobby_session(
         .into_lobby(chars)
 }
 
-/// The database's answer to the select `client_id` has pending.
 pub(crate) fn answer_select(world: &mut World, client_id: u32, chr: Option<CharData>) {
     let Some(ClientSession::InLobby(s)) = world.clients.get(&client_id) else {
         panic!("client {client_id} is not in the lobby");
@@ -123,13 +106,11 @@ pub(crate) fn answer_select(world: &mut World, client_id: u32, chr: Option<CharD
     );
 }
 
-/// Whether the client chose a character and is loading into the world.
 pub(crate) fn is_entering(world: &World, client_id: u32) -> bool {
     let client = world.clients.get(&client_id);
     matches!(client, Some(ClientSession::Entering(_)))
 }
 
-/// `CharacterSelect` whose row in the database is still what the list shows.
 pub(crate) fn select_unchanged(world: &mut World, client_id: u32, slot: i32) {
     let Some(ClientSession::InLobby(s)) = world.clients.get(&client_id) else {
         panic!("client {client_id} is not in the lobby");
@@ -143,8 +124,6 @@ pub(crate) fn select_unchanged(world: &mut World, client_id: u32, slot: i32) {
     answer_select(world, client_id, chr);
 }
 
-/// The next rung: entering the world as `bundle`. `chars` only matters to the
-/// tests that read the account's character list back.
 pub(crate) fn entering_session(
     client_id: u32,
     out_tx: UnboundedSender<bytes::Bytes>,
@@ -162,8 +141,6 @@ pub(crate) fn get_test_session(
     entering_session(client_id, out_tx, vec![], bundle)
 }
 
-/// The last rung: `bundle` in-game as `client_id` — session, spawn and client
-/// map — with its outbound queue handed back.
 pub(crate) fn ingame_bundle(
     world: &mut World,
     client_id: u32,
@@ -179,8 +156,6 @@ pub(crate) fn ingame_bundle(
     out_rx
 }
 
-/// An `InGame` level-5 player knowing every `cast_test_world` skill, with
-/// full MP/CP.
 pub(crate) fn ingame_caster(
     world: &mut World,
     client_id: u32,
@@ -202,7 +177,6 @@ pub(crate) fn ingame_caster(
     out_rx
 }
 
-/// [`dummy_char`], named after its id and standing at `(x, y, z)`.
 fn char_at(object_id: i32, (x, y, z): (i32, i32, i32)) -> CharData {
     let mut chr = dummy_char(object_id, &format!("P{object_id}"));
     chr.x = x;
@@ -211,9 +185,6 @@ fn char_at(object_id: i32, (x, y, z): (i32, i32, i32)) -> CharData {
     chr
 }
 
-/// Puts a bare `Player` (built from `dummy_char`) straight into `InGame`,
-/// the same session-transition chain the other tests use, and returns its
-/// outbound packet receiver.
 pub(crate) fn ingame_player(
     world: &mut World,
     client_id: u32,
@@ -227,13 +198,11 @@ pub(crate) fn ingame_player(
     ingame_bundle(world, client_id, vec![], bundle)
 }
 
-/// `world` with an [`ingame_player`] on client 1 at the origin.
 pub(crate) fn with_player(mut world: World, oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let rx = ingame_player(&mut world, 1, oid, 0, 0, 0);
     (world, rx)
 }
 
-/// A quest world with `oid` on client 1, away from the origin.
 pub(crate) fn one_player(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = quest_test_world();
     let mut rx = ingame_player(&mut world, 1, oid, 1000, 1000, -3000);
@@ -241,7 +210,6 @@ pub(crate) fn one_player(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// [`with_player`] on the dist's items.
 pub(crate) fn with_dist_items(
     mut world: World,
     oid: i32,
@@ -250,14 +218,11 @@ pub(crate) fn with_dist_items(
     with_player(world, oid)
 }
 
-/// `world` with an [`ingame_caster`] on client 1 at the origin.
 pub(crate) fn with_caster(mut world: World, oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let rx = ingame_caster(&mut world, 1, oid, 0, 0);
     (world, rx)
 }
 
-/// [`with_caster`], and `other` on client 2 `apart` from the first; what each
-/// is sent.
 pub(crate) fn with_two_casters(
     world: World,
     oid: i32,
@@ -269,8 +234,6 @@ pub(crate) fn with_two_casters(
     (world, [rx, other_rx])
 }
 
-/// The next queued DB command, which must be a `StorePlayer`; returns its
-/// full save payload.
 pub(crate) fn expect_store_player(db_rx: &mut db::CmdRx) -> db::PlayerSaveData {
     match db_rx.try_recv() {
         Ok(db::DbCommand::StorePlayer { save }) => *save,
@@ -278,9 +241,6 @@ pub(crate) fn expect_store_player(db_rx: &mut db::CmdRx) -> db::PlayerSaveData {
     }
 }
 
-/// A client in the `Entering` state (post-CharSelected), ready for
-/// `handle_enter_world` — unlike `ingame_player`, which skips the enter-world
-/// packet path entirely.
 pub(crate) fn entering_player(
     world: &mut World,
     client_id: u32,
@@ -293,7 +253,6 @@ pub(crate) fn entering_player(
     entering_char(world, client_id, &chr)
 }
 
-/// [`entering_player`] for a character of the test's own.
 pub(crate) fn entering_char(
     world: &mut World,
     client_id: u32,
@@ -312,7 +271,6 @@ pub(crate) fn player_shortcuts(world: &World, oid: i32) -> Vec<Shortcut> {
     world.comp::<Shortcuts>(oid).iter().copied().collect()
 }
 
-/// Directly install a formed party (the invite flow has its own tests).
 pub(crate) fn make_party(world: &mut World, members: &[i32], rule: LootRule) -> u32 {
     let id = world.next_party_id;
     world.next_party_id += 1;
@@ -328,8 +286,6 @@ pub(crate) fn make_party(world: &mut World, members: &[i32], rule: LootRule) -> 
     id
 }
 
-/// Put `oid` and `opponent` into the arena of stadium 0 before the battle: the
-/// fixture the `isInOlympiadMode` gates are tested against.
 pub(crate) fn start_olympiad_match(world: &mut World, oid: i32, opponent: i32) {
     use model::olympiad::{CompetitionType, Fighter, MatchState, OlympiadMatch};
     let [one, two] = [oid, opponent].map(|id| {
@@ -360,8 +316,6 @@ pub(crate) fn seed_friendship(world: &mut World, a: i32, b: i32) {
     world.comp_mut::<Friends>(b).0.push(ia);
 }
 
-/// Changes `object_id`'s stat modifiers. A no-op when the object has none,
-/// which in these fixtures means it was never spawned.
 fn edit_modifiers<R>(
     world: &mut World,
     object_id: i32,
@@ -372,41 +326,30 @@ fn edit_modifiers<R>(
     }
 }
 
-/// Write a flat stat modifier onto `object_id` — the `add` map
-/// `StatModifiers` keeps, as a landed buff would.
 pub(crate) fn set_add_modifier(world: &mut World, object_id: i32, stat: Stat, value: f64) {
     edit_modifiers(world, object_id, |m| m.add.insert(stat, value));
 }
 
-/// [`set_add_modifier`] for the multiplicative `mul` map.
 pub(crate) fn set_mul_modifier(world: &mut World, object_id: i32, stat: Stat, value: f64) {
     edit_modifiers(world, object_id, |m| m.mul.insert(stat, value));
 }
 
-/// Stack a multiplier onto whatever `stat` already carries in the `mul` map
-/// (identity 1.0) — what a second buff of the same kind does, rather than
-/// replacing the first like [`set_mul_modifier`].
 pub(crate) fn stack_mul_modifier(world: &mut World, object_id: i32, stat: Stat, factor: f64) {
     edit_modifiers(world, object_id, |m| {
         *m.mul.entry(stat).or_insert(1.0) *= factor;
     });
 }
 
-/// Set a spawned player's level in place, leaving everything else alone.
 #[track_caller]
 pub(crate) fn set_level(world: &mut World, object_id: i32, level: i32) {
     world.player_mut(object_id).level = level;
 }
 
-/// Retune a spawned player's level and race in place, leaving the class as
-/// spawned — the setup every race-gated dialogue test needs.
 pub(crate) fn set_level_race(world: &mut World, object_id: i32, level: i32, race: i32) {
     set_level(world, object_id, level);
     world.player_mut(object_id).race = race;
 }
 
-/// Level and class, with `base_class_id` following `class_id` — every caller
-/// that sets one sets the other. Race is left as spawned.
 pub(crate) fn set_level_class(world: &mut World, object_id: i32, level: i32, class_id: i32) {
     set_level(world, object_id, level);
     let p = world.player_mut(object_id);
@@ -414,7 +357,6 @@ pub(crate) fn set_level_class(world: &mut World, object_id: i32, level: i32, cla
     p.base_class_id = class_id;
 }
 
-/// Level, race and class together — the class-quest / class-transfer setup.
 pub(crate) fn set_level_race_class(
     world: &mut World,
     object_id: i32,
@@ -426,7 +368,6 @@ pub(crate) fn set_level_race_class(
     set_level_class(world, object_id, level, class_id);
 }
 
-/// Like [`ingame_player`] but with a chosen access level (0 = user).
 pub(crate) fn ingame_player_access(
     world: &mut World,
     client_id: u32,
@@ -439,15 +380,11 @@ pub(crate) fn ingame_player_access(
     ingame_bundle(world, client_id, vec![], bundle)
 }
 
-/// Switch off a caster's random-damage spread (`Stat.RANDOM_DAMAGE`, 10 on
-/// every class template). Java multiplies both swings **and** nukes by
-/// `1 + Rnd.get(-r, r)/100`, so any test that compares two hits has to remove
-/// it or compare a distribution.
+/// Every class template has a random damage spread of 10, for swings and nukes,
+/// so a test comparing two hits must switch it off.
 pub(crate) fn zero_random_damage(world: &mut World, oid: i32) {
     world.comp_edit(oid, |cs: &mut CombatStats| cs.random_dmg = 0);
 }
-
-// Helpers several test files used to carry their own copy of.
 
 pub(crate) fn hp(world: &World, oid: i32) -> f64 {
     world.vitals(oid).cur_hp
@@ -498,8 +435,6 @@ pub(crate) fn stand(world: &mut World, player: i32, at: (i32, i32, i32)) {
     world.set_player_region(player, data::model::region::region_of(at.0, at.1, at.2));
 }
 
-/// Drop two players into one party directly — the invite/accept packet dance
-/// is exercised in `social_tests`; here only the resulting state matters.
 pub(crate) fn put_in_party(world: &mut World, leader: i32, member: i32) {
     use data::model::components::social::PartyRef;
     use data::model::party::{LootRule, Party};
@@ -513,7 +448,6 @@ pub(crate) fn put_in_party(world: &mut World, leader: i32, member: i32) {
     world.objects.add_components(&member, PartyRef(party_id));
 }
 
-/// `oid` under the admin flags `set` turns on, and no others.
 fn set_admin_flags(world: &mut World, oid: i32, set: impl FnOnce(&mut AdminFlags)) {
     let mut flags = AdminFlags::default();
     set(&mut flags);
@@ -524,19 +458,17 @@ pub(crate) fn make_invul(world: &mut World, oid: i32) {
     set_admin_flags(world, oid, |f| f.invul = true);
 }
 
-/// One who only cannot die: an invulnerable one is struck off a mob's
-/// hate list when it weighs its targets (`Attackable.getHating`).
+/// Only cannot die: an invulnerable target would be struck off a mob's hate
+/// list when it weighs its targets.
 pub(crate) fn make_undying(world: &mut World, oid: i32) {
     set_admin_flags(world, oid, |f| f.undying = true);
 }
 
-/// `oid` at `cur` of `max` HP.
 pub(crate) fn set_hp_pool(world: &mut World, oid: i32, cur: f64, max: i32) {
     let v = world.vitals_mut(oid);
     (v.max_hp, v.cur_hp) = (max, cur);
 }
 
-/// `oid` at `cur` of `max` MP.
 pub(crate) fn set_mp_pool(world: &mut World, oid: i32, cur: f64, max: i32) {
     let v = world.vitals_mut(oid);
     (v.max_mp, v.cur_mp) = (max, cur);
@@ -546,7 +478,6 @@ pub(crate) fn set_vitality(world: &mut World, oid: i32, points: i32) {
     world.player_mut(oid).vitality_points = points;
 }
 
-/// `oid` a moment after setting off along the x axis, `ticks` from arriving.
 pub(crate) fn set_walking(world: &mut World, oid: i32, from_x: i32, to_x: i32, ticks: u64) {
     let walk = model::movement::MoveData {
         start_x: from_x,
@@ -567,21 +498,18 @@ pub(crate) fn set_walking(world: &mut World, oid: i32, from_x: i32, to_x: i32, t
         .add_components(&oid, model::components::space::Movement(walk));
 }
 
-/// The move `oid` is on; fails when they stand.
 #[track_caller]
 pub(crate) fn move_of(world: &World, oid: i32) -> model::movement::MoveData {
     let movement = world.comp_opt::<model::components::space::Movement>(oid);
     movement.expect("they are moving").0.clone()
 }
 
-/// `oid` runs, at `speed`.
 pub(crate) fn set_running(world: &mut World, oid: i32, speed: f64) {
     let speeds = world.comp_mut::<model::components::stats::Speeds>(oid);
     speeds.run_spd = speed;
     speeds.running = true;
 }
 
-/// Full HP and MP for everyone in `oids`.
 pub(crate) fn heal_up(world: &mut World, oids: &[i32]) {
     for &oid in oids {
         let v = world.vitals_mut(oid);
@@ -590,8 +518,6 @@ pub(crate) fn heal_up(world: &mut World, oids: &[i32]) {
     }
 }
 
-/// Client 1 challenges `rival`, who plays on `rival_client` and accepts. A
-/// party duel is between the two parties they lead.
 pub(crate) fn accepted_challenge(
     world: &mut World,
     rival: i32,
@@ -606,8 +532,6 @@ pub(crate) fn accepted_challenge(
     combat::duel::handle_request_duel_answer(world, rival_client, &yes);
 }
 
-/// An [`admin_world`] with `gm` (access 100) on client 1 and the plain player
-/// `other` on client 2; nothing waits in either queue.
 pub(crate) fn with_gm_and_other(
     gm: i32,
     other: i32,
@@ -621,7 +545,6 @@ pub(crate) fn with_gm_and_other(
     (world, gm_rx, other_rx)
 }
 
-/// [`with_gm_and_other`], the GM having `other` targeted.
 pub(crate) fn with_gm_targeting(
     gm: i32,
     other: i32,
@@ -636,8 +559,6 @@ pub(crate) fn with_gm_targeting(
     (world, gm_rx, other_rx)
 }
 
-/// Each `(object id, access level)` in game, on clients 1 and up; nothing waits
-/// in their queues.
 pub(crate) fn enter_with_access<const N: usize>(
     world: &mut World,
     players: [(i32, i32); N],
@@ -653,7 +574,6 @@ pub(crate) fn enter_with_access<const N: usize>(
     queues
 }
 
-/// Two healthy players 100 apart, `a` having challenged `b`, who accepted.
 pub(crate) fn accepted_duel(
     world: &mut World,
     a: i32,
@@ -669,8 +589,6 @@ pub(crate) fn accepted_duel(
     (a_rx, b_rx)
 }
 
-/// `oid`'s client drops while they fight: Java leaves the player in the world
-/// for the rest of the combat time, here `ticks`.
 #[track_caller]
 pub(crate) fn drop_while_fighting(world: &mut World, client_id: u32, oid: i32, ticks: u64) {
     let until = world.tick + ticks;
@@ -681,7 +599,6 @@ pub(crate) fn drop_while_fighting(world: &mut World, client_id: u32, oid: i32, t
     assert!(here, "fighting: the character stays for the combat time");
 }
 
-/// `oid` is in the world and client 1 plays.
 #[track_caller]
 pub(crate) fn assert_still_playing(world: &World, oid: i32) {
     let here = world.objects.has_component::<Player>(&oid);
@@ -690,7 +607,6 @@ pub(crate) fn assert_still_playing(world: &World, oid: i32) {
     assert!(matches!(session, Some(ClientSession::InGame(_))));
 }
 
-/// `oid` means to attack; `what` says why they should.
 #[track_caller]
 pub(crate) fn assert_attacking(world: &World, oid: i32, what: &str) {
     let intent = world.comp_opt::<Intent>(oid).map(|i| &i.0);
@@ -698,7 +614,6 @@ pub(crate) fn assert_attacking(world: &World, oid: i32, what: &str) {
     assert!(attacking, "{what}");
 }
 
-/// An [`ingame_player`] on client 1 who runs at 100.
 pub(crate) fn ingame_runner(
     world: &mut World,
     oid: i32,

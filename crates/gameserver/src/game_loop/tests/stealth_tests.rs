@@ -1,13 +1,3 @@
-//! `SilentMove` + `FakeDeath` — the two ways a playable drops off an aggro
-//! scan (G19).
-//!
-//! Java checks both on adjacent lines of `AttackableAI.isAggressiveTowards`,
-//! which is why they land together. Before this slice the port's aggro scan
-//! carried a literal comment saying "invisibility/silent-move/GM states don't
-//! exist": Silent Move 221 and Stealth 411 gave their stat bonuses but never
-//! actually hid anyone, and Fake Death 60 — whose only two effects are these —
-//! parsed to an empty effect list and was **dropped whole**.
-
 use super::*;
 
 use data::model::skill::effect_flag;
@@ -19,7 +9,6 @@ const MOB_ID: i32 = 45000;
 const RAID_ID: i32 = 45001;
 const MOB_OID: i32 = NPC_OID;
 
-/// An aggressive monster that would notice anyone in range.
 pub(super) fn register_watcher(world: &mut World, id: i32, type_name: &str) {
     register_npc_with(world, id, type_name, 20, 500.0, |t| {
         t.name = format!("Watcher {id}");
@@ -37,22 +26,10 @@ fn stealth_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// Long enough for the aggro scan to actually run. `NpcAi.global_aggro` starts
-/// at **-10** and creeps up by 1 per think tick (every 10 game ticks), and the
-/// generic scan is gated on it reaching 0 — so a monster needs ~100 ticks of
-/// existence before it notices anybody. Guards' PK scan waits on it too.
+/// `NpcAi.global_aggro` starts at -10 and rises by 1 per think tick (every 10
+/// game ticks); a monster notices nobody until it reaches 0, about 100 ticks.
 const AGGRO_WARMUP: u64 = 120;
 
-// ---------------------------------------------------------------------------
-// The aggro gate
-// ---------------------------------------------------------------------------
-
-/// Whom an aggressive monster 300 units away notices. `SILENT_MOVE` hides from
-/// the scan (Silent Move 221, Stealth 411), but a raid boss sees through it
-/// (`!me.isRaid()` in Java's condition). `FAKE_DEATH` folds into
-/// `isAlikeDead()`, the *first* check in `isAggressiveTowards`, and from that a
-/// raid boss is **not** exempt. A guard runs the same check (`Guard extends
-/// Attackable`) in a scan of its own, here after a PK.
 #[test]
 fn the_aggro_scan_and_the_two_ways_to_hide_from_it() {
     const GUARD_ID: i32 = 45002;
@@ -84,14 +61,11 @@ fn the_aggro_scan_and_the_two_ways_to_hide_from_it() {
     }
 }
 
-/// Round 9: `AggroInfo.checkHate` asks `isAlikeDead()`, so a grudge the mob
-/// already held stops when the player feigns death — hate to 0, the entry
-/// kept. The port's check asked only for a real corpse.
 #[test]
 fn feigning_death_stops_a_grudge_already_held() {
     let (mut world, _db, _l) = stealth_world();
-    // The mob's idle rolls (random walk, return home) could drop the entry
-    // now and then; seeded so the run is the same every time.
+    // Seeded: the mob's idle rolls (random walk, return home) could drop the
+    // hate entry.
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     add_test_npc(&mut world, MOB_OID, MOB_ID, "Monster", 20, 300, 0, 0);
@@ -106,14 +80,6 @@ fn feigning_death_stops_a_grudge_already_held() {
     assert_eq!(held, Some(0.0), "the entry stays, its hate stopped");
 }
 
-// ---------------------------------------------------------------------------
-// Fake death: getting up
-// ---------------------------------------------------------------------------
-
-/// `Creature.reduceCurrentHp`'s fake-death branch (`FakeDeathDamageStand =
-/// True` on this dist): taking a hit ends the act outright — effect removed,
-/// not just the pose — so a rogue can't soak a fight from the floor. Java gates
-/// on `amount > 0`: a missed swing must not stand the player up.
 #[test]
 fn damage_breaks_fake_death_but_a_miss_does_not() {
     let (mut world, _db, _l) = stealth_world();
@@ -135,8 +101,6 @@ fn damage_breaks_fake_death_but_a_miss_does_not() {
     }
 }
 
-/// Standing up sends the client `ChangeWaitType(WT_STOP_FAKEDEATH)` **and**
-/// `Revive` — Java sends both, the second working around a client quirk.
 #[test]
 fn standing_up_sends_change_wait_type_and_revive() {
     let (mut world, _db, _l) = stealth_world();
@@ -160,9 +124,6 @@ fn standing_up_sends_change_wait_type_and_revive() {
     );
 }
 
-/// The buff itself carries both halves: a skill of `FakeDeath` and
-/// `SilentMove` lands, though neither is a stat, lays the player down and hides
-/// them, and both flags go with it.
 #[test]
 fn a_fake_death_skill_sets_both_flags_while_it_lasts() {
     const FEIGN: i32 = 9850;
@@ -201,9 +162,6 @@ fn a_fake_death_skill_sets_both_flags_while_it_lasts() {
     assert_eq!(abnormal::flags_of(&world, PLAYER) & both, 0);
 }
 
-/// The sit/stand action on a fake-dead player is `SitStand`'s
-/// `stopEffects(FAKE_DEATH)`: the effect comes off, not only the pose, so the
-/// server stops treating them as alike-dead — and they are not sat down.
 #[test]
 fn the_sit_stand_toggle_ends_fake_death() {
     let (mut world, _db, _l) = stealth_world();

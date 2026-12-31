@@ -1,6 +1,3 @@
-//! Observer mode (spectating): the match list, enter/leave observer and the
-//! spectator flags.
-
 use super::stadium;
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::{send_sm_bare_to_client, send_to_client};
@@ -15,10 +12,8 @@ use data::model::olympiad::{CompetitionType, MatchState, OLYMPIAD_MANAGER_NPC};
 use network::server_packets as sp;
 use network::server_packets::sm_ids;
 
-/// How near the Olympiad Manager a spectator must stand to be let in.
 const MANAGER_RADIUS: f64 = 300.0;
 
-/// `ExOlympiadMatchList`: every bout whose fighters are in the arena.
 pub(crate) fn send_match_list(world: &World, client_id: u32) {
     let rows: Vec<sp::OlympiadMatchRow> = world
         .olympiad
@@ -35,7 +30,6 @@ pub(crate) fn send_match_list(world: &World, client_id: u32) {
     send_to_client(world, client_id, sp::ex_olympiad_match_list(&rows));
 }
 
-/// `OlyManager.onCommand("watchmatch")`.
 pub(crate) fn watch_match(world: &World, client_id: u32) {
     if !world.olympiad.in_comp_period {
         send_sm_bare_to_client(
@@ -48,8 +42,6 @@ pub(crate) fn watch_match(world: &World, client_id: u32) {
     send_match_list(world, client_id);
 }
 
-/// `OlyManager.onCommand("arenachange <n>")`: any of the eighty stadiums, with
-/// a bout in it or not.
 pub(crate) fn change_arena(world: &mut World, client_id: u32, player_oid: i32, arena: usize) {
     if !is_at_manager(world, player_oid) {
         return;
@@ -87,8 +79,6 @@ pub(crate) fn change_arena(world: &mut World, client_id: u32, player_oid: i32, a
     }
 }
 
-/// The last NPC talked to is the Olympiad Manager, and it is near, unless the
-/// player is in the stands already.
 fn is_at_manager(world: &World, player_oid: i32) -> bool {
     let Some(&LastFolkNpc(npc)) = world.objects.get_component::<LastFolkNpc>(&player_oid) else {
         return false;
@@ -105,7 +95,6 @@ fn is_at_manager(world: &World, player_oid: i32) -> bool {
     f64::from(a.0 - b.0).hypot(f64::from(a.1 - b.1)) < MANAGER_RADIUS
 }
 
-/// `Player.enterOlympiadObserverMode`.
 pub(crate) fn enter_observer(world: &mut World, client_id: u32, player_oid: i32, arena: usize) {
     if let Some(pet) = servitor::pet_of(world, player_oid) {
         servitor::unsummon(world, pet);
@@ -121,7 +110,6 @@ pub(crate) fn enter_observer(world: &mut World, client_id: u32, player_oid: i32,
     crate::game_loop::character::sit_stand::stand_up(world, player_oid);
 
     let (x, y, z) = stadium::arena_of(arena).spectators;
-    // On first entry, remember where to return to (Java `setLastLocation`).
     let return_pos = world
         .objects
         .get_component::<OlympiadObserver>(&player_oid)
@@ -146,7 +134,6 @@ pub(crate) fn enter_observer(world: &mut World, client_id: u32, player_oid: i32,
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
-/// `setInvul` + `setInvisible`, leaving any other admin flag untouched.
 fn set_observer_flags(world: &mut World, player_oid: i32, on: bool) {
     helpers::update_admin_flags(world, player_oid, |f| {
         f.invul = on;
@@ -154,16 +141,6 @@ fn set_observer_flags(world: &mut World, player_oid: i32, on: bool) {
     });
 }
 
-/// `updateZoneInfoForObservers`: every spectator of the stadium enters
-/// observer mode again (`enterOlympiadObserverMode`: back to the stand, mode 3
-/// re-sent) and gets the new pair's bars (`sendOlympiadInfo`). Round 23: the
-/// port re-sent the bars only.
-///
-/// J, fixed: Java's loop over the instance's players `return`s at the first
-/// one not observing, and by now the two fighters stand in the same instance,
-/// so whether any spectator is refreshed depends on set order. Every
-/// spectator is refreshed here, as the loop means (F259 had kept the bars
-/// half).
 pub(super) fn refresh_observers(world: &mut World, arena: usize) {
     let mut spectators = Vec::new();
     for oid in world.in_game_player_oids() {
@@ -184,7 +161,6 @@ pub(super) fn refresh_observers(world: &mut World, arena: usize) {
     }
 }
 
-/// Ends the player's observer state; `None` when they were not watching.
 fn take_observer(world: &mut World, player_oid: i32) -> Option<OlympiadObserver> {
     let observer = *world
         .objects
@@ -195,7 +171,6 @@ fn take_observer(world: &mut World, player_oid: i32) -> Option<OlympiadObserver>
     Some(observer)
 }
 
-/// `Player.leaveOlympiadObserverMode`.
 pub(crate) fn leave_observer(world: &mut World, client_id: u32, player_oid: i32) {
     let Some(observer) = take_observer(world, player_oid) else {
         return;
@@ -204,8 +179,6 @@ pub(crate) fn leave_observer(world: &mut World, client_id: u32, player_oid: i32)
     send_to_client(world, client_id, sp::ex_olympiad_mode(0));
     world.objects.remove_component::<InstanceId>(&player_oid);
     let (x, y, z) = observer.return_pos;
-    // `teleToLocation(_lastLoc, true)`: the return is one of Java's four
-    // scattering teleports.
     crate::game_loop::death::teleport_player_scattered(world, player_oid, x, y, z);
     if !helpers::is_gm(world, player_oid) {
         set_observer_flags(world, player_oid, false);
@@ -213,7 +186,6 @@ pub(crate) fn leave_observer(world: &mut World, client_id: u32, player_oid: i32)
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
-/// A spectator who logs out is saved where they came from.
 pub(super) fn on_leave_world(world: &mut World, player_oid: i32) {
     let Some(observer) = take_observer(world, player_oid) else {
         return;
@@ -221,7 +193,6 @@ pub(super) fn on_leave_world(world: &mut World, player_oid: i32) {
     super::matches::leave_stadium_to(world, player_oid, Some(observer.return_pos));
 }
 
-/// Whether the player is currently spectating a match.
 pub(crate) fn is_observing(world: &World, player_oid: i32) -> bool {
     world.objects.has_component::<OlympiadObserver>(&player_oid)
 }

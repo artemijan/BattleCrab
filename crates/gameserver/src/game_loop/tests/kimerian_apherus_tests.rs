@@ -1,6 +1,3 @@
-//! Kimerian's hideout from the door to Noeti's thanks, and Apherus' prison
-//! with the keys to it.
-
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests;
@@ -20,7 +17,6 @@ const KEY: i32 = 17373;
 const DOOR: i32 = 26_210_041;
 const ZONE: i32 = 60060;
 
-/// Teleported there and arrived, so the instance and its zones notice.
 fn teleport_onto(world: &mut World, npc: i32) {
     let p = *world.position(npc);
     game_loop::combat::death::teleport_player(world, PLAYER, p.x, p.y, p.z);
@@ -31,7 +27,6 @@ fn untargetable(world: &World, npc: i32) -> bool {
     world.comp_is::<AdminFlags>(npc, |f| f.untargetable)
 }
 
-/// In, as the quest's button sends the player.
 fn enter(world: &mut World) {
     complete(world, "Q10305_UnstoppableFutileEfforts");
     let naomi = npc_here(world, 32896);
@@ -40,8 +35,6 @@ fn enter(world: &mut World) {
     event(world, naomi, SCRIPT, "enterInstance");
 }
 
-/// Every line without coordinates stands in its own territory, Kimerian has
-/// his escort, and a party is turned away.
 #[test]
 fn kimerian_the_way_in() {
     let (mut world, mut rx) = ti_world(92);
@@ -79,7 +72,6 @@ fn kimerian_the_way_in() {
     assert_eq!(inner(&world, GHOST).len(), 4, "the escort");
 }
 
-/// Glimmer once, the flute's four fairies once, and the images on the way.
 #[test]
 fn kimerian_help_and_traps() {
     let (mut world, mut rx) = ti_world(92);
@@ -128,15 +120,12 @@ fn kimerian_help_and_traps() {
         pass_with_sweeps(&mut world, 8);
         assert_eq!(inner(&world, GHOST).len(), ghosts, "gone");
     }
-    // The helpers came along.
     let rebel = inner(&world, 32913)[0];
     assert!(crate::game_loop::space::distance::within_2d(
         &world, PLAYER, rebel, 1100.0
     ));
 }
 
-/// Half his HP gone, five ghosts; their end is the illusion's (F218), and a
-/// minute is too. Then he runs, and Noeti sees the player out.
 #[test]
 fn kimerian_illusion_and_flight() {
     for by_kills in [true, false] {
@@ -187,7 +176,6 @@ fn kimerian_illusion_and_flight() {
     }
 }
 
-/// Three packages from a Lookout, a key in a lucky one.
 #[test]
 fn apherus_lookout_packages() {
     let (mut world, _rx) = ti_world(92);
@@ -209,8 +197,6 @@ fn apherus_lookout_packages() {
     assert_eq!(npc_count(&mut world, 19001), 0);
 }
 
-/// A key that breaks brings four guards; one that fits opens the prison for
-/// everyone, once (F218), and Apherus can be hurt.
 #[test]
 fn apherus_prison() {
     let (mut world, mut rx) = ti_world(92);
@@ -234,7 +220,6 @@ fn apherus_prison() {
         .iter()
         .map(|&id| npc_count(&mut world, id))
         .sum();
-    // A royal guard brings four of his own.
     let royal = npc_count(&mut world, 25776);
     assert_eq!(guards, 4 + 4 * royal);
     assert_eq!(item_count(&world, PLAYER, KEY), 2);

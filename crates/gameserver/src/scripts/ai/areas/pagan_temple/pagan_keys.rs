@@ -1,7 +1,3 @@
-//! `ai/areas/PaganTemple/PaganKeys` — the temple key drops: Zombie Workers
-//! drop the Anteroom Key, Triol's Laypersons the Chapel Key, Triol's
-//! Priests the Key of Darkness — 10% each, honoring `AutoLoot`.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const ANTEROOM_KEY: i32 = 8273;
@@ -54,8 +50,6 @@ impl QuestScript for PaganKeys {
             ctx.give_items(key, 1);
             return;
         }
-        // Java `npc.dropItem(killer, key, 1)`: on the ground within 70 of
-        // the corpse, with the killer's pickup protection.
         ctx.drop_item_from_npc(key, 1);
     }
 }

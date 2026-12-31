@@ -1,6 +1,3 @@
-//! Auto play (`Custom/AutoPlay.ini`) slice 1 — the panel's toggles and the
-//! play loop: target acquisition, the mode filter, respectful hunting and loot.
-
 use super::*;
 use crate::game_loop::automation::{play, use_items};
 
@@ -22,12 +19,10 @@ fn set(world: &mut World, f: impl FnOnce(&mut AutoPlaySettings)) {
     world.objects.add_components(&PLAYER, s);
 }
 
-/// `.play <toggle>` flips exactly the setting it names, and `percent` clamps.
 #[test]
 fn the_panel_toggles_each_setting() {
     let (mut world, mut rx) = auto_play_player(PLAYER);
 
-    // `AutoPlaySettingsHolder`'s initial values.
     assert!(settings_of(&world).pickup, "loot starts on");
     assert_eq!(settings_of(&world).next_target_mode, 1, "monsters");
     assert_eq!(settings_of(&world).potion_percent, 50);
@@ -36,7 +31,6 @@ fn the_panel_toggles_each_setting() {
     say(&mut world, ".play loot");
     assert!(settings_of(&world).pickup, "and back on");
 
-    // Java's auto actions start empty, so the attack box starts unticked.
     assert!(!settings_of(&world).auto_attack, "attack starts off");
     say(&mut world, ".play attack");
     assert!(settings_of(&world).auto_attack);
@@ -51,7 +45,6 @@ fn the_panel_toggles_each_setting() {
 
     say(&mut world, ".play percent 250");
     assert_eq!(settings_of(&world).potion_percent, 100, "clamped high");
-    // `StringUtil.isNumeric` takes digits only, so a sign is not a number.
     say(&mut world, ".play percent -5");
     assert_eq!(settings_of(&world).potion_percent, 100, "not numeric: kept");
     say(&mut world, ".play percent 0");
@@ -64,7 +57,6 @@ fn the_panel_toggles_each_setting() {
     drain(&mut rx);
 }
 
-/// The loop finds the **nearest** valid monster and attacks it.
 #[test]
 fn the_loop_targets_the_nearest_monster() {
     let (mut world, _rx) = auto_play_player(PLAYER);
@@ -81,7 +73,6 @@ fn the_loop_targets_the_nearest_monster() {
     );
 }
 
-/// A dead target is dropped and replaced on the next pass.
 #[test]
 fn a_dead_target_is_released() {
     let (mut world, _rx) = auto_play_player(PLAYER);
@@ -100,13 +91,11 @@ fn a_dead_target_is_released() {
     );
 }
 
-/// `isRespectfulHunting`: a mob already fighting someone else is skipped.
 #[test]
 fn respectful_hunting_skips_a_busy_mob() {
     let (mut world, _rx) = auto_play_player(PLAYER);
     add_mob(&mut world, 4001, 20001, 200, 0);
     add_mob(&mut world, 4002, 20002, 400, 0);
-    // The near mob is fighting somebody else.
     world.objects.add_components(&4001, TargetRef(Some(9999)));
     set(&mut world, |s| {
         s.active = true;
@@ -120,9 +109,8 @@ fn respectful_hunting_skips_a_busy_mob() {
         "the busy one is left alone"
     );
 
-    // Without the setting, the nearer (busy) mob is fair game again. The
-    // current target has to go first: a *valid* target ends the pass early, so
-    // the loop never re-scans while one is held.
+    // A valid target ends the pass before any re-scan, so the held one has to
+    // be cleared first.
     world.objects.add_components(&PLAYER, TargetRef(None));
     set(&mut world, |s| {
         s.active = true;
@@ -132,7 +120,6 @@ fn respectful_hunting_skips_a_busy_mob() {
     assert_eq!(combat::target::current(&world, PLAYER), Some(4001));
 }
 
-/// `isShortRange` halves the scan: a mob at 900 units is out of reach.
 #[test]
 fn short_range_limits_the_scan() {
     let (mut world, _rx) = auto_play_player(PLAYER);
@@ -157,7 +144,6 @@ fn short_range_limits_the_scan() {
     );
 }
 
-/// Mode 3 wants NPCs, so a monster no longer qualifies.
 #[test]
 fn the_target_mode_filters_what_counts() {
     let (mut world, _rx) = auto_play_player(PLAYER);
@@ -176,8 +162,6 @@ fn the_target_mode_filters_what_counts() {
     );
 }
 
-/// With `doPickup`, loot in reach is taken instead of a mob being chased; an
-/// item listed in `IgnoredAutoPickItems` is left where it lies.
 #[test]
 fn loot_in_reach_is_picked_up_unless_ignored() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};
@@ -185,7 +169,6 @@ fn loot_in_reach_is_picked_up_unless_ignored() {
     let (mut world, _rx) = auto_play_player(PLAYER);
     insert_adena_template(&mut world);
     world.cfg.auto_play.ignored_pickup_items.insert(57);
-    // Unowned loot 30 units away — inside the 70-unit reach.
     spawn_ground_item(&mut world, 57, 100, 0, 30, 0, 0, 0, DropSource::Npc);
     set(&mut world, |s| {
         s.active = true;
@@ -199,10 +182,6 @@ fn loot_in_reach_is_picked_up_unless_ignored() {
     play::tick(&mut world);
     assert_eq!(item_count(&world, PLAYER, 57), 100, "the loop looted it");
 }
-
-// ---------------------------------------------------------------------------
-// Auto use (slice 2)
-// ---------------------------------------------------------------------------
 
 use data::model::components::player::AutoUseSettings;
 
@@ -225,8 +204,6 @@ fn auto_use(world: &World) -> AutoUseSettings {
     use_items::settings(world, PLAYER)
 }
 
-/// A supply item is used; one the player no longer carries is **dropped from
-/// the list** rather than retried forever.
 #[test]
 fn supply_items_are_used_and_missing_ones_forgotten() {
     let (mut world, _rx) = use_world();
@@ -243,7 +220,6 @@ fn supply_items_are_used_and_missing_ones_forgotten() {
     use_items::tick(&mut world);
     assert_eq!(item_count(&world, PLAYER, SHOT), 1, "one was used");
 
-    // Run the bag dry, then tick again: the id leaves the list.
     world.bag_mut(PLAYER).remove_item(SHOT, 1);
     use_items::tick(&mut world);
     assert!(
@@ -252,8 +228,6 @@ fn supply_items_are_used_and_missing_ones_forgotten() {
     );
 }
 
-/// The potion drinks below the configured percentage, and the slot clears when
-/// the potion runs out.
 #[test]
 fn the_potion_drinks_below_the_threshold() {
     let (mut world, _rx) = use_world();
@@ -270,7 +244,6 @@ fn the_potion_drinks_below_the_threshold() {
         },
     );
 
-    // Full HP: nothing happens.
     use_items::tick(&mut world);
     assert_eq!(item_count(&world, PLAYER, POTION), 1);
 
@@ -282,13 +255,10 @@ fn the_potion_drinks_below_the_threshold() {
         "drunk at 50 % of 1000"
     );
 
-    // With none left, the slot empties itself.
     use_items::tick(&mut world);
     assert_eq!(auto_use(&world).potion_item, 0);
 }
 
-/// A peace zone stops supply items **and** buffs (Java's "fixes start area
-/// issue" break in the buff loop); outside it the same pass does both.
 #[test]
 fn a_peace_zone_stops_items_and_buffs() {
     let (mut world, _rx) = use_world();
@@ -330,7 +300,6 @@ fn a_peace_zone_stops_items_and_buffs() {
         .mask &= !data::zone_data::ZoneKind::Peace.bit();
     use_items::tick(&mut world);
     assert_eq!(item_count(&world, PLAYER, SHOT), 1, "a shot outside");
-    // The buff is cast on this pass or, behind the shot, on one of the next.
     for _ in 0..20 {
         advance_ticks(&mut world, 5);
         use_items::tick(&mut world);
@@ -341,8 +310,6 @@ fn a_peace_zone_stops_items_and_buffs() {
     );
 }
 
-/// A skill the player has forgotten leaves its list, buff or attack; a known
-/// one stays.
 #[test]
 fn unknown_skills_are_forgotten() {
     const KNOWN_BUFF: i32 = 1068;
@@ -366,9 +333,6 @@ fn unknown_skills_are_forgotten() {
     assert_eq!(auto_use(&world).skills, [KNOWN_ATTACK]);
 }
 
-/// `.playskills <page> <id>` files a skill without a negative effect under buffs and
-/// one with (`effectPoint < 0`) under attack skills, and a second press
-/// removes it.
 #[test]
 fn the_skill_page_sorts_buffs_from_attack_skills() {
     let (mut world, _rx) = use_world();
@@ -402,14 +366,10 @@ fn the_skill_page_sorts_buffs_from_attack_skills() {
         "→ attack skill"
     );
 
-    // Pressing the same row again removes it.
     say(&mut world, &format!(".playskills 1 {BUFF_SKILL}"));
     assert!(auto_use(&world).buffs.is_empty(), "toggled back off");
 }
 
-/// The potion page is a single slot: choosing a second potion replaces the
-/// first, and choosing the current one clears it. Only an etc item with an
-/// `HP_RECOVER` skill is on the page, so a shot cannot be chosen.
 #[test]
 fn the_potion_page_is_one_slot() {
     const POTION_2: i32 = 1539;
@@ -437,8 +397,6 @@ fn the_potion_page_is_one_slot() {
     assert_eq!(auto_use(&world).potion_item, 0, "same row clears it");
 }
 
-/// `AutoPlayTaskManager.startAutoPlay` is the player's own action, so it ends
-/// spawn protection; `Player.onTeleported` stops the loop.
 #[test]
 fn starting_ends_spawn_protection_and_a_teleport_stops_the_loop() {
     use crate::game_loop::automation::play::is_auto_playing;

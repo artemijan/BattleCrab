@@ -1,14 +1,3 @@
-//! Port of `data/xml/CubicData` + `model/cubic/CubicTemplate` (G29): the cubic
-//! templates in `dist/game/data/stats/cubics/*.xml`.
-//!
-//! A cubic is a floating satellite that periodically casts a skill on its
-//! owner's behalf. It is **not** a world object — it lives on the player, which
-//! is why this needs no NPC template and no spawn.
-//!
-//! 12 of the 28 `SummonCubic` skills are learnable on this dist, which is what
-//! made cubics the next slice ahead of agathions (166 `SummonAgathion` skills,
-//! **zero** of them on any skill tree).
-
 use rustc_hash::FxHashMap;
 
 use quick_xml::Reader;
@@ -17,8 +6,6 @@ use tracing::info;
 
 const CUBICS_DIR: &str = "data/stats/cubics";
 
-/// Java `CubicTargetType`. `MASTER` exists in the enum but no template on this
-/// dist uses it at the template level (only nested skills do).
 #[derive(
     Debug,
     Clone,
@@ -32,77 +19,51 @@ const CUBICS_DIR: &str = "data/stats/cubics";
 )]
 #[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum CubicTargetType {
-    /// Whatever the owner currently has targeted — the attack cubics.
     #[default]
     Target,
-    /// The nested skill's own target type decides.
     BySkill,
-    /// The most-wounded of the owner, their party, and their summons.
     Heal,
-    /// The owner themselves.
     Master,
 }
 
-/// One `<skill>` a cubic can cast.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct CubicSkill {
     pub skill_id: i32,
     pub skill_level: i32,
-    /// `successRate` — rolled as `Rnd.get(100) < rate` *after* the skill is
-    /// chosen, so it gates the cast rather than the choice.
+    /// Rolled after the skill is chosen, so it gates the cast, not the choice.
     pub success_rate: i32,
-    /// `triggerRate` — the cumulative weight used to *choose* between a
-    /// cubic's skills. Absent means 100 (a lone skill always wins the roll).
+    /// Cumulative weight for choosing among a cubic's skills; absent means 100,
+    /// so a lone skill always wins.
     pub trigger_rate: i32,
-    /// `canUseOnStaticObjects` — whether a door is a valid target.
     pub can_use_on_static_objects: bool,
-    /// The skill's `target` attribute (Java `set.getEnum("target", …,
-    /// TARGET)`), consulted only when the template's own type is `BY_SKILL`.
     pub target_type: Option<CubicTargetType>,
-    /// `targetDebuff="true"`: the skill wants a target carrying a debuff
-    /// (`CubicSkill.validateConditions`), the Cubic Cure of cubics 10 and 11.
     pub target_debuff: bool,
-    /// The skill's own `<conditions>`, nested in its `<skill>` element. Java
-    /// means them for the skill (`CubicSkill` is an `ICubicConditionHolder`);
-    /// its `parseSkills` looks for them on the `<skills>` node and so never
-    /// registers one. Kept on the skill here, not lifted to the template.
     pub hp_condition: Option<HpCondition>,
     pub range: Option<i32>,
     pub health_percent: Option<(i32, i32)>,
 }
 
-/// `<hp type="GREATER" percent="33"/>` — the owner must be above (or below)
-/// this share of max HP for the cubic to act.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct HpCondition {
     pub percent: i32,
-    /// `type="GREATER"` (the only value on this dist) vs `LESSER` (Java
-    /// `HpConditionType`).
     pub greater: bool,
 }
 
-/// One cubic template — `(id, level)` keyed, exactly as Java stores them.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct CubicTemplate {
     pub id: i32,
     pub level: i32,
-    /// Which of the owner's cubic slots this occupies (display position).
     pub slot: i32,
-    /// Seconds the cubic lives before expiring.
     pub duration: i32,
-    /// Seconds between action attempts.
     pub delay: i32,
-    /// How many times it may act before going away. 0 = unlimited.
+    /// 0 means unlimited.
     pub max_count: i32,
     pub power: f64,
     pub target_type: CubicTargetType,
     pub skills: Vec<CubicSkill>,
-    /// `<hp>` condition on the **owner**.
     pub hp_condition: Option<HpCondition>,
-    /// `<range value="1000"/>` — max distance to the target.
     pub range: Option<i32>,
-    /// `<healthPercent min max/>` — a condition on the **target**'s HP share,
-    /// used by the debuff cubics to focus wounded enemies.
+    /// A condition on the target's HP share, not the owner's.
     pub health_percent: Option<(i32, i32)>,
 }
 
@@ -117,7 +78,6 @@ impl CubicData {
         Self::default()
     }
 
-    /// Java `CubicData.getCubicTemplate(id, level)`.
     #[must_use]
     pub fn get(&self, id: i32, level: i32) -> Option<&CubicTemplate> {
         self.by_key.get(&(id, level))
@@ -169,7 +129,6 @@ impl CubicData {
         reader.config_mut().trim_text(true);
         let mut buf = Vec::new();
         let mut cur: Option<CubicTemplate> = None;
-        // Inside an open `<skill>`: its `<conditions>` belong to that skill.
         let mut in_skill = false;
 
         loop {
@@ -199,8 +158,6 @@ impl CubicData {
                                     .unwrap_or_default(),
                                 ..Default::default()
                             };
-                            // `<cubic .../>` self-closing would end here; the
-                            // real files always nest, but don't assume it.
                             if matches!(reader.read_event_into(&mut Vec::new()), Ok(Event::Eof)) {
                                 self.by_key.insert((t.id, t.level), std::mem::take(&mut t));
                                 break;
@@ -217,8 +174,6 @@ impl CubicData {
                                     success_rate: attr("successRate")
                                         .and_then(|v| v.parse().ok())
                                         .unwrap_or(100),
-                                    // A lone skill with no triggerRate must
-                                    // still win the cumulative roll.
                                     trigger_rate: attr("triggerRate")
                                         .and_then(|v| v.parse().ok())
                                         .unwrap_or(100),
@@ -235,8 +190,6 @@ impl CubicData {
                         }
                         "hp" | "range" | "healthPercent" => {
                             if let Some(t) = cur.as_mut() {
-                                // The condition's holder: the open skill, else
-                                // the template.
                                 let (hp, range, health) = match t.skills.last_mut() {
                                     Some(s) if in_skill => {
                                         (&mut s.hp_condition, &mut s.range, &mut s.health_percent)
@@ -334,9 +287,6 @@ mod tests {
         assert!(data.get(1, 1).is_none());
     }
 
-    /// Round 8: a skill's `target` attribute (not `targetType`) and
-    /// `targetDebuff` are read, and the `<conditions>` nested in a `<skill>`
-    /// stay on that skill instead of being lifted to the template.
     #[test]
     fn skill_targets_and_conditions_stay_on_the_skill() {
         let data = parse(

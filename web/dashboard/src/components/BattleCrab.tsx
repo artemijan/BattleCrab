@@ -8,14 +8,7 @@ import room from "../../assets/server-room.webp";
 import { cx } from "./ui";
 
 /**
- * The 3D scene on the landing page: the Battle Crab, idle with its glowing +16
- * sword, on the platform of the server room picture. The view rises
- * over it as the page scrolls down, and dragging turns the crab.
- *
- * The still picture is what paints first, and what stays when WebGL is missing
- * or the model does not load. three.js is imported on demand so no other page
- * pays for it (build.ts has `splitting` on for this).
- *
+ * The still picture stays when WebGL is missing or the model does not load.
  * src/lib/battle-crab.ts, src/lib/glow-data.ts and the model are written by the
  * game client's tools/custom_npc_web.py.
  */
@@ -50,7 +43,6 @@ export function BattleCrab({ className }: { className?: string }) {
   return (
     <div
       className={cx("relative aspect-3/2 sm:aspect-video", className)}
-      // an oval that fades into the page, whatever the theme
       style={{ maskImage: `url(${oval})`, maskSize: "100% 100%" }}
     >
       <picture>

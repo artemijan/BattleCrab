@@ -1,6 +1,3 @@
-//! The siege packet handlers (`RequestJoinSiege` family) and the
-//! attacker/defender list builders.
-
 use super::RegisterOutcome;
 use super::approve_defender;
 use super::broadcast_sm;
@@ -24,13 +21,6 @@ use db::DbCommand;
 use network::server_packets;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
-/// The `SystemMessage` for a refusal, or `None` when nothing is said.
-///
-/// Two outcomes are absent on purpose. `Approved` says nothing (Java's success
-/// path sends the updated window, not a message), and `DefendingNpcCastle` is
-/// not a `SystemMessage` at all: Java uses `player.sendMessage(...)` with a
-/// hand-built string naming the castle, which [`register_refusal_text`]
-/// reproduces.
 fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
     use RegisterOutcome::{
         AllianceWithOwner, AlreadyRegistered, AlreadyRegisteredSameDay, Approved, AttackerSideFull,
@@ -59,19 +49,13 @@ fn outcome_sm(outcome: RegisterOutcome) -> Option<i16> {
         AlreadyRegisteredSameDay => Some(
             sm_ids::YOUR_APPLICATION_HAS_BEEN_DENIED_BECAUSE_YOU_HAVE_ALREADY_SUBMITTED_A_REQUEST_FOR_ANOTHER_CASTLE_SIEGE,
         ),
-        // `RegistrationOver` carries a castle-name parameter, so it goes out
-        // through `send_register_outcome` rather than this id-only path.
         RegistrationOver | DefendingNpcCastle | Approved => None,
     }
 }
 
-/// Deliver a registration outcome, including the two Java does not express as
-/// a bare `SystemMessage` id.
 fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome: RegisterOutcome) {
     use RegisterOutcome::{DefendingNpcCastle, RegistrationOver};
     match outcome {
-        // `sm.addCastleId(residenceId)` — the client resolves the castle's name
-        // from the id, so this needs the parameterised writer.
         RegistrationOver => {
             send_to_client(
                 world,
@@ -82,9 +66,6 @@ fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome:
                 ),
             );
         }
-        // Java: `player.sendMessage("You cannot register as a defender because
-        // " + castle.getName() + " is owned by NPC.")` — a plain line, not a
-        // SystemMessage, so there is no id to look up.
         DefendingNpcCastle => {
             let name = world
                 .castles
@@ -108,9 +89,6 @@ fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome:
     }
 }
 
-/// `RequestJoinSiege` (0xAD): a `CS_MANAGE_SIEGE` clan leader registers as
-/// attacker/defender (`isJoining==1`) or cancels (`isJoining==0`) for a castle
-/// siege, then gets the refreshed `SiegeInfo` window (Java `listRegisterClan`).
 pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [castle_id, is_attacker, is_joining])) =
         player_and_ints(world, client_id, body)
@@ -118,9 +96,8 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
         return;
     };
 
-    // `hasAccess(CASTLE_SIEGE)` comes first: a clanless player holds no
-    // privileges, so is refused with the message before the `clan == null`
-    // return.
+    // The privilege check comes first, so a clanless player is refused with the
+    // message.
     let (clan_id, privs) = clans::clan_and_privs(world, player).unwrap_or((0, 0));
     let authorized = world
         .clans
@@ -130,20 +107,17 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
         send_sm_to(world, client_id, sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT);
         return;
     }
-    // Unknown castle → ignore (Java's `castle != null`).
     if !world.castles.iter().any(|c| c.id == castle_id) {
         return;
     }
 
     let now = commons::util::now_millis();
     if is_joining == 1 {
-        // A clan under a dissolution grace period may not register.
         let grace = world
             .clans
             .get(&clan_id)
             .map_or(0, |c| c.dissolving_expiry_time);
         if now < grace {
-            // Java refuses before even reaching `checkIfCanRegister`.
             send_sm_to(
                 world,
                 client_id,
@@ -160,9 +134,6 @@ pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body:
     send_siege_info(world, client_id, castle_id, clan_id, player, now);
 }
 
-/// Java `Siege.listRegisterClan(player)` — the same window, opened by talking
-/// to a castle's Siege Manager NPC as a non-owner (`ai/others/
-/// CastleSiegeManager`). Resolves the caller's clan itself.
 pub(crate) fn list_register_clan(world: &World, client_id: u32, player: i32, castle_id: i32) {
     let clan_id = clan_of_or_zero(world, player);
     send_siege_info(
@@ -175,7 +146,6 @@ pub(crate) fn list_register_clan(world: &World, client_id: u32, player: i32, cas
     );
 }
 
-/// Java `Siege.listRegisterClan` → `new SiegeInfo(castle, player)`.
 pub(crate) fn send_siege_info(
     world: &World,
     client_id: u32,
@@ -194,12 +164,8 @@ pub(crate) fn send_siege_info(
     let owner_ally_id = owner.map_or(0, |c| c.ally_id);
     let owner_ally_name = owner.map_or("", |c| c.ally_name.as_str());
 
-    // `(ownerId == player.getClanId()) && player.isClanLeader()`.
     let can_set_time = owner_id != 0 && owner_id == my_clan_id && owner_leader_id == player;
 
-    // Java: when the owner-leader may still set the time (`!isTimeRegistrationOver`),
-    // send the selectable `SIEGE_HOUR_LIST` slots on the siege's day instead
-    // of the fixed date.
     let siege_date = effective_siege_millis(world, castle_id, now_millis);
     let hour_options: Vec<i32> = if can_set_time && can_pick_siege_time(world, castle_id) {
         siege_hour_options(world, siege_date)
@@ -226,7 +192,6 @@ pub(crate) fn send_siege_info(
     send_to_client(world, client_id, pkt);
 }
 
-/// A clan's role in a castle's siege, if registered.
 fn siege_clan_kind(world: &World, castle_id: i32, clan_id: i32) -> Option<SiegeClanType> {
     world
         .sieges
@@ -237,9 +202,6 @@ fn siege_clan_kind(world: &World, castle_id: i32, clan_id: i32) -> Option<SiegeC
         .map(|c| c.kind)
 }
 
-/// `RequestConfirmSiegeWaitingList` (0xAE): the castle owner's clan leader
-/// approves (`approved==1`) a pending defender or rejects/removes a
-/// pending-or-confirmed defender, then gets the refreshed defender list.
 pub(crate) fn handle_request_confirm_siege_waiting_list(
     world: &mut World,
     client_id: u32,
@@ -256,7 +218,6 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
     if !world.castles.iter().any(|c| c.id == castle_id) {
         return;
     }
-    // Only the owning clan's leader may manage the defender list.
     let owner = owner_clan_id_opt(world, castle_id);
     let is_leader = world
         .clans
@@ -265,7 +226,6 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
     if owner != Some(my_clan) || !is_leader {
         return;
     }
-    // The target clan must exist.
     if !world.clans.contains_key(&clan_id) {
         return;
     }
@@ -277,7 +237,7 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
             if kind == Some(SiegeClanType::DefenderPending) {
                 approve_defender(world, castle_id, clan_id);
             } else {
-                return; // Java returns without sending the list
+                return;
             }
         } else if matches!(
             kind,
@@ -290,8 +250,6 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
     send_defender_list(world, client_id, castle_id);
 }
 
-/// The times the owner may pick (`SiegeInfo`'s list, `isSiegeTimeValid`):
-/// each `SIEGE_HOUR_LIST` hour on the day of the stored siege date.
 fn siege_hour_options(world: &World, siege_date: i64) -> Vec<i64> {
     use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR};
     let day = siege_date.div_euclid(MILLIS_PER_DAY) * MILLIS_PER_DAY;
@@ -304,16 +262,12 @@ fn siege_hour_options(world: &World, siege_date: i64) -> Vec<i64> {
         .collect()
 }
 
-/// Java `RequestSetCastleSiegeTime` (client 0xAF): the castle owner's clan leader
-/// picks the siege hour from `SIEGE_HOUR_LIST`, closing the time-registration
-/// window. Announces it to everyone and refreshes the viewer's `SiegeInfo`.
 pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [castle_id, time_secs])) = player_and_ints(world, client_id, body) else {
         return;
     };
     let chosen_millis = i64::from(time_secs) * 1000;
 
-    // `getCastleById == null → return`.
     if !world.castles.iter().any(|c| c.id == castle_id) {
         return;
     }
@@ -326,8 +280,6 @@ pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id:
         .clans
         .get(&clan_id)
         .is_some_and(|c| c.leader_id == player);
-    // Gates: the owner's clan (or an unowned castle) + clan leader + the window
-    // still open (Java's warnings on each failed branch, which we just drop).
     if (owner_id != 0 && owner_id != clan_id) || !is_leader {
         return;
     }
@@ -335,17 +287,13 @@ pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id:
         return;
     }
 
-    // `isSiegeTimeValid`: the chosen time must be one of the `SIEGE_HOUR_LIST`
-    // slots on the day of the stored siege date. (Java compares the 12-hour
-    // `Calendar.HOUR` field, so 16:00 would also accept 04:00; the port
-    // accepts the listed hours only.)
+    // Only the listed hours are accepted, on the day of the stored siege date.
     let now = commons::util::now_millis();
     let siege_date = effective_siege_millis(world, castle_id, now);
     if !siege_hour_options(world, siege_date).contains(&chosen_millis) {
         return;
     }
 
-    // Set the date, close the window, persist, and re-arm the auto-start.
     if let Some(c) = world.castle_mut(castle_id) {
         c.siege_date = chosen_millis;
         c.time_registration_over = true;
@@ -357,7 +305,6 @@ pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id:
         siege_time_registration_end: None,
     });
 
-    // "S1 has announced the next castle siege time." to everyone, then refresh.
     broadcast_sm(
         world,
         sm_ids::S1_HAS_ANNOUNCED_THE_NEXT_CASTLE_SIEGE_TIME,
@@ -366,19 +313,15 @@ pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id:
     send_siege_info(world, client_id, castle_id, clan_id, player, now);
 }
 
-/// Java `new SiegeDefenderList(castle)`: the owner clan first, then confirmed
-/// defenders, then pending defenders.
 fn send_defender_list(world: &World, client_id: u32, castle_id: i32) {
     let owner_id = owner_clan_id_opt(world, castle_id).unwrap_or(0);
     let mut entries: Vec<server_packets::DefenderEntry> = Vec::new();
 
-    // Owner (type 1), if any.
     if owner_id != 0
         && let Some(e) = defender_entry(world, owner_id, 1)
     {
         entries.push(e);
     }
-    // Confirmed defenders (type 3), then pending (type 2) — skipping the owner.
     if let Some(siege) = world.sieges.get(&castle_id) {
         for &(kind, type_value) in &[
             (SiegeClanType::Defender, 3),
@@ -399,8 +342,6 @@ fn send_defender_list(world: &World, client_id: u32, castle_id: i32) {
     send_to_client(world, client_id, pkt);
 }
 
-/// The castle a list request names. `None` for one that does not exist (Java
-/// `getCastleById(castleId) == null → return`).
 fn requested_castle(world: &World, body: &[u8]) -> Option<i32> {
     let castle_id = commons::network::PacketReader::new(body).read_i32()?;
     world
@@ -410,8 +351,6 @@ fn requested_castle(world: &World, body: &[u8]) -> Option<i32> {
         .then_some(castle_id)
 }
 
-/// Java `RequestSiegeAttackerList` (client 0xAB): send the castle's registered
-/// attacker clans to the viewer (Java gates on nothing — any in-game player).
 pub(crate) fn handle_request_siege_attacker_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(castle_id) = requested_castle(world, body) else {
         return;
@@ -432,8 +371,6 @@ pub(crate) fn handle_request_siege_attacker_list(world: &mut World, client_id: u
     send_to_client(world, client_id, pkt);
 }
 
-/// Java `RequestSiegeDefenderList` (client 0xAC): send the castle's owner +
-/// defender roster to the viewer (reusing the owner-approval list builder).
 pub(crate) fn handle_request_siege_defender_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(castle_id) = requested_castle(world, body) else {
         return;
@@ -441,8 +378,6 @@ pub(crate) fn handle_request_siege_defender_list(world: &mut World, client_id: u
     send_defender_list(world, client_id, castle_id);
 }
 
-/// Build one attacker row from a clan (Java `SiegeAttackerList` — no type byte,
-/// and the ally-leader name is always written empty).
 fn attacker_entry(world: &World, clan_id: i32) -> Option<server_packets::AttackerEntry> {
     let clan = world.clans.get(&clan_id)?;
     Some(server_packets::AttackerEntry {
@@ -456,14 +391,12 @@ fn attacker_entry(world: &World, clan_id: i32) -> Option<server_packets::Attacke
     })
 }
 
-/// Build one defender row from a clan.
 fn defender_entry(
     world: &World,
     clan_id: i32,
     type_value: i32,
 ) -> Option<server_packets::DefenderEntry> {
     let clan = world.clans.get(&clan_id)?;
-    // The ally leader clan shares the ally id (Java: the leader clan's own id).
     let ally_leader_name = if clan.ally_id != 0 {
         world
             .clans

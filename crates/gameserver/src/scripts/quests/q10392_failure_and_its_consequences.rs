@@ -1,8 +1,3 @@
-//! Failure and Its Consequences (10392) — port of
-//! `dist/game/data/scripts/quests/Q10392_FailureAndItsConsequences/`: Iason
-//! wants thirty Suspicious Fragments from the swamp tribes of Alligator
-//! Island, and Eli pays.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels, NotRace},
@@ -14,21 +9,15 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10392_FailureAndItsConsequences";
 
-// NPCs
 const IASON: i32 = 33859;
 const ELI: i32 = 33858;
-const MONSTERS: [i32; 3] = [
-    20991, // Swamp Tribe
-    20992, // Swamp Alligator
-    20993, // Swamp Warrior
-];
-const FRAGMENT: i32 = 36709; // Suspicious Fragment
+const MONSTERS: [i32; 3] = [20991, 20992, 20993];
+const FRAGMENT: i32 = 36709;
 
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33859-10.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33859-09.htm"),
@@ -38,7 +27,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33859-02.htm", Show),
     ("33859-03.htm", Show),

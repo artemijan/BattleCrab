@@ -1,8 +1,3 @@
-//! Extreme Challenge: Primal Mother Resurrected (150) — port of
-//! `dist/game/data/scripts/quests/Q00150_ExtremeChallengePrimalMotherResurrected/`:
-//! the extreme Istina for Rumiese, and her soul in a bottle. F176 on the start
-//! button. F229: only the killer's party was counted.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::istina::{self, RUMIESE, SHILENS_MARK};
@@ -13,7 +8,6 @@ const ISTINA: i32 = 29196;
 const BOTTLE_OF_ISTINAS_SOUL: i32 = 34883;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33293-00.htm")];
 
 pub struct Q00150ExtremeChallengePrimalMotherResurrected;

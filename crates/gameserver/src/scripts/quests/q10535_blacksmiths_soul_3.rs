@@ -1,10 +1,3 @@
-//! Blacksmith's Soul - 3 (10535) — port of
-//! `dist/game/data/scripts/quests/Q10535_BlacksmithsSoul3/`: 500 crystals from
-//! Hellbound and 500 ores from the Giant's Cave, for Shadai and Ishuma in
-//! Mammon's name, with the party near the kill, once, from 99 after part 2.
-//! F237: Java's two lists of monsters end where they say, its step numbers are
-//! kept.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     NO_QUEST, StartRule,
@@ -26,7 +19,6 @@ const MAIN_LEVEL: i32 = 99;
 const NEEDED: i64 = 500;
 const KILL_RANGE: i32 = 1000;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Finished("Q10356_BlacksmithsSoul2"), NO_QUEST),
     (MinLevel(MAIN_LEVEL), NO_QUEST),

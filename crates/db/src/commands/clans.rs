@@ -1,5 +1,3 @@
-//! Clan, alliance, pledge and crest writes.
-
 use crate::{
     DbCommand, delete, insert, item_row_model, store_item_extras, update, update_by_id, upsert,
     warn_err,
@@ -15,8 +13,6 @@ use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::{Expr, ExprTrait};
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait};
 
-/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
-/// those here.
 pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
     let written = match cmd {
         DbCommand::InsertClan {
@@ -259,7 +255,6 @@ pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
     warn_err(written);
 }
 
-/// The other half of [`handle`]: the clan entry board and the clan wars.
 async fn write_recruiting_or_war(db: &DatabaseConnection, cmd: DbCommand) -> Result<(), DbErr> {
     match cmd {
         DbCommand::UpsertPledgeApplicant {
@@ -341,8 +336,6 @@ async fn write_recruiting_or_war(db: &DatabaseConnection, cmd: DbCommand) -> Res
             end_time,
             state,
         } => {
-            // The clan-id columns are `varchar(35)`; SQLite stored the bound
-            // integers as text anyway, and `load_clan_wars` parses them back.
             let row = clan_wars::Model {
                 clan1: attacker.to_string(),
                 clan2: attacked.to_string(),
@@ -368,7 +361,6 @@ async fn write_recruiting_or_war(db: &DatabaseConnection, cmd: DbCommand) -> Res
     }
 }
 
-/// Sets one column of a character's row.
 async fn set_char(
     db: &DatabaseConnection,
     char_id: i32,
@@ -378,7 +370,6 @@ async fn set_char(
     update_by_id::<characters::Entity>(db, char_id, [(col, value)]).await
 }
 
-/// Sets one column of a clan's row.
 async fn set_clan(
     db: &DatabaseConnection,
     clan_id: i32,
@@ -414,7 +405,7 @@ async fn insert_clan(
 }
 
 /// The table has no key on `(clanId, var)`, so a save is a delete and an
-/// insert (Java's `saveNow` runs `UPDATE` for known keys, `INSERT` for new).
+/// insert.
 async fn save_clan_variable(
     db: &DatabaseConnection,
     clan_id: i32,
@@ -431,7 +422,6 @@ async fn save_clan_variable(
     insert.exec_without_returning(db).await.map(drop)
 }
 
-/// The rows of one clan variable.
 fn clan_variable(clan_id: i32, var: &str) -> [Expr; 2] {
     use clan_variables::Column;
     [Column::ClanId.eq(clan_id), Column::Var.eq(var)]

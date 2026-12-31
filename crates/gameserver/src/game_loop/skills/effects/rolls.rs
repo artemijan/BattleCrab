@@ -1,6 +1,3 @@
-//! Skill rolls and multipliers shared by the effect handlers: the skill-power
-//! stats, skill evasion, skill mastery and the magic crit.
-
 use super::creature::{creature_level, creature_name};
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::world::World;
@@ -11,12 +8,6 @@ use data::model::skill::Skill;
 use data::model::stats::Stat;
 use network::server_packets;
 
-/// Java's `damage *= getValue(Stat.PHYSICAL_SKILL_POWER, 1)` /
-/// `MAGICAL_SKILL_POWER` — the last multiplier a skill's damage passes
-/// through. The physical one is applied by every `PhysicalAttack`-family
-/// *effect handler* rather than by the shared formula, and the magical one
-/// inside `calcMagicDam`; both land at the same point in the arithmetic, so
-/// they share this reader (G34 S4).
 pub(crate) fn skill_power_mul(world: &World, caster_oid: i32, magic: bool) -> f64 {
     let stat = if magic {
         Stat::MagicalSkillPower
@@ -32,18 +23,11 @@ pub(crate) fn skill_power_mul(world: &World, caster_oid: i32, magic: bool) -> f6
         })
 }
 
-/// `getStat().getValue(Stat.SKILL_POWER_ADD, 0)` — flat power the damage
-/// formulas add to a skill's own.
 pub(crate) fn skill_power_add(world: &World, caster_oid: i32) -> f64 {
     let stat = Stat::SkillPowerAdd;
     crate::game_loop::helpers::stat_value(world, caster_oid, stat, 0.0)
 }
 
-/// `Formulas.calcSkillEvasion` — a flat per-`magicType` dodge chance
-/// (`Rnd.get(100) < getSkillEvasionTypeValue(skill.getMagicType())`), granted
-/// by `SkillEvasion` (Ultimate Evasion 111, Evasion 446 — both bucket 0, the
-/// physical-skill one). Both sides get a message, which is what makes a dodge
-/// legible rather than a silent miss.
 pub(super) fn skill_evasion_dodges(
     world: &mut World,
     caster_oid: i32,
@@ -77,14 +61,8 @@ pub(super) fn skill_evasion_dodges(
     true
 }
 
-/// `Formulas.calcSkillMastery` — the proc that collapses a skill's cooldown to
-/// 100 ms (Skill Mastery 330 / 331, Focus Skill Mastery 334).
-///
-/// `Stat.SKILL_MASTERY` holds the **ordinal of the `BaseStat`** that drives the
-/// chance, not a magnitude, and absent (`-1`) means no mastery. The chance is
-/// that stat's bonus times `SKILL_MASTERY_RATE`; Java then multiplies by a
-/// per-class `Config.SKILL_MASTERY_CHANCE_MULTIPLIERS` table that defaults to
-/// `1f` and which this dist does not populate, so it is left out.
+/// `Stat::SkillMastery` holds the `BaseStat` discriminant that drives the
+/// chance (-1 for none), not a magnitude.
 pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
     use data::model::stats::{BaseStat, Stat};
     let Some(mods) = world.objects.get_component::<StatModifiers>(&caster_oid) else {
@@ -98,8 +76,6 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
         .get(&Stat::SkillMasteryRate)
         .copied()
         .unwrap_or(1.0);
-    // The stored value is *this* enum's discriminant (see `BaseStat::from_name`
-    // — Java's ordinal ordering differs and must not be copied across).
     let Some(base_stat) = BaseStat::from_ordinal(ordinal.to_i32()) else {
         return false;
     };
@@ -111,20 +87,11 @@ pub(crate) fn calc_skill_mastery(world: &mut World, caster_oid: i32) -> bool {
         return false;
     };
     let chance = world.data.stat_bonus.bonus(base_stat, base) * rate;
-    // Java draws a **continuous** value, not a 0-99 integer:
-    //
-    // ```java
-    // return ((Rnd.nextDouble() * 100.) < (chance * Config.SKILL_MASTERY_CHANCE_MULTIPLIERS[…]));
-    // ```
-    //
-    // `roll(100) < chance` rounds every fractional chance *up* — a 30.2 %
-    // mastery lands on 31 of 100 integers. The base-stat bonus table is full of
-    // fractions (it is a per-point curve, not a per-point step), so almost every
-    // real chance here has one.
+    // The draw is continuous: an integer roll would round fractional chances
+    // up.
     (world.roll_f64() * 100.0) < chance
 }
 
-/// `Formulas.calcCrit` for a magic skill: one roll.
 pub(in crate::game_loop::skills) fn roll_magic_crit(
     world: &mut World,
     caster_oid: i32,
@@ -136,8 +103,6 @@ pub(in crate::game_loop::skills) fn roll_magic_crit(
         .get_component::<CombatStats>(&caster_oid)
         .map_or(0.0, |c| c.m_crit_hit);
     let crit_roll = world.roll(1000);
-    // `DEFENCE_MAGIC_CRITICAL_RATE`/`_ADD` are the **target's**, read only when
-    // the skill has a negative effect.
     let (def_m_crit_rate, def_m_crit_add) = crate::game_loop::combat::defence_rates(
         world,
         target_oid,

@@ -1,16 +1,7 @@
-//! Shots a cast uses: `Skill.useSoulShot`, and uncharging and recharging the
-//! caster's shots around a cast.
-
 use crate::game_loop::world::World;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 
-/// Java `Skill.useSoulShot()` — `hasEffectType(PHYSICAL_ATTACK,
-/// PHYSICAL_ATTACK_HP_LINK)`, over every effect scope: the handlers that
-/// declare one of the two types are `PhysicalDamage`, `PhysicalDamageHpLink`,
-/// `PhysicalDamageSaveHp`, `PhysicalDamageWeaponBonus`, `PhysicalSoulDamage`,
-/// `EnergyDamage` and the three blows. A potion, a buff or a toggle has none
-/// of them and leaves the soulshot alone.
 pub(crate) fn uses_soulshot(skill: &Skill) -> bool {
     [
         &skill.effects,
@@ -37,10 +28,7 @@ pub(crate) fn uses_soulshot(skill: &Skill) -> bool {
     })
 }
 
-/// The tail of Java `Skill.activateSkill`: the shot is spent **once per
-/// cast**, after every target and the self effects — the spiritshot when
-/// `useSpiritShot()` (`_magic == 1`), else the soulshot when
-/// [`uses_soulshot`]. A summon spends its Beast shot charge the same way.
+/// The shot is spent once per cast, after every target and the self effects.
 pub(crate) fn uncharge_cast_shot(world: &mut World, caster_oid: i32, skill: &Skill) {
     use data::model::ShotType;
 
@@ -52,7 +40,6 @@ pub(crate) fn uncharge_cast_shot(world: &mut World, caster_oid: i32, skill: &Ski
             .objects
             .get_component_mut::<data::model::Player>(&caster_oid)
         {
-            // `isChargedShot(BLESSED_SPIRITSHOTS) ? BLESSED_SPIRITSHOTS : SPIRITSHOTS`.
             let shot = if p.is_charged_shot(ShotType::BlessedSpiritshots) {
                 ShotType::BlessedSpiritshots
             } else {
@@ -72,10 +59,6 @@ pub(crate) fn uncharge_cast_shot(world: &mut World, caster_oid: i32, skill: &Ski
     }
 }
 
-/// `caster.rechargeShots(skill.useSoulShot(), skill.useSpiritShot(), false)`
-/// — `SkillCaster.finishSkill`'s last line, and what puts the charge back
-/// for the next cast: the player's auto-use shots, the Beast shots a
-/// summon draws from its owner, or a monster's own (`Npc.rechargeShots`).
 pub(crate) fn recharge_cast_shots(world: &mut World, caster_oid: i32, skill: &Skill) {
     let (physical, magic) = (uses_soulshot(skill), skill.magic_type == 1);
     if !physical && !magic {

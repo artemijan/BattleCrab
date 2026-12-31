@@ -1,7 +1,3 @@
-//! A Suspicious Helper (10391) — port of
-//! `dist/game/data/scripts/quests/Q10391_ASuspiciousHelper/`: Eli's forged
-//! card goes to Chel, and Chel's experimental material to Iason.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, NotRace},
     StartRule,
@@ -10,19 +6,16 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10391_ASuspiciousHelper";
 
-// NPCs
 const ELI: i32 = 33858;
 const CHEL: i32 = 33861;
 const IASON: i32 = 33859;
-// Items
-const CARD: i32 = 36707; // Forged Identification Card
-const EXP_MATERIAL: i32 = 36708; // Experimental Material
+const CARD: i32 = 36707;
+const EXP_MATERIAL: i32 = 36708;
 
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33858-06.htm"),
     (NotRace(ERTHEIA), "33858-07.htm"),
@@ -62,10 +55,6 @@ impl QuestScript for Q10391ASuspiciousHelper {
             "33858-02.htm" | "33858-03.htm" | "33861-02.html" | "33859-02.html"
             | "33859-03.html" => Some(event.to_string()),
             "33858-04.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
                 if ctx.is_created() {
                     if self.start_condition_html(ctx).is_some() {
                         return None;

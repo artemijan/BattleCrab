@@ -1,19 +1,3 @@
-//! Auto use — port of `taskmanager/AutoUseTaskManager` and the `.playskills` /
-//! `.playitems` / `.playpotion` pages, the second half of auto play
-//! (`PLAN_G33_AUTO_PLAY.md`).
-//!
-//! Four loops share one 300 ms pass, in Java's order: **supply items**, the
-//! **healing potion**, **buffs**, then **attack skills**. Each is
-//! independently config-gated (`EnableAutoItem` / `EnableAutoPotion` /
-//! `EnableAutoSkill`). The first three stop inside a peace zone (Java's
-//! "fixes start area issue" for buffs); attack skills need a target outside
-//! one, and only run while auto play itself is on.
-//!
-//! **A configured entry that the player no longer has is dropped from the
-//! list**, not merely skipped: Java removes the id the moment the item is gone
-//! or the skill unknown, so the panel self-cleans rather than accumulating
-//! dead entries.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::hp_pair;
 use crate::game_loop::helpers::is_alike_dead;
@@ -34,16 +18,12 @@ use std::fmt::Write as _;
 
 use crate::game_loop::helpers::client_for_player;
 
-/// Java `REUSE_MARGIN_TIME`: a buff with this many seconds (or fewer) left is
-/// recast.
 const REUSE_MARGIN_SECS: u64 = 3;
 
-/// Java's pool runs every 300 ms (`TASK_DELAY`).
 pub(crate) fn tick_period() -> u64 {
     data::model::ticks::ms_to_ticks(300u64)
 }
 
-/// `AutoUseTaskManager.AutoUse.run` — one pass over every active player.
 pub(crate) fn tick(world: &mut World) {
     let active: Vec<i32> = world
         .in_game_player_oids()
@@ -58,8 +38,6 @@ pub(crate) fn tick(world: &mut World) {
 }
 
 fn run_for_player(world: &mut World, player_oid: i32) {
-    // `isSitting() || hasBlockActions() || isControlBlocked() || isAlikeDead()
-    // || isMounted() || (isTransformed() && isRiding())`.
     let blocked = world
         .objects
         .get_component::<Player>(&player_oid)
@@ -70,7 +48,6 @@ fn run_for_player(world: &mut World, player_oid: i32) {
     if blocked {
         return;
     }
-    // `isInsideZone(ZoneId.PEACE) || isInsideZone(ZoneId.SAYUNE)`.
     let in_peace = crate::game_loop::space::zones::has_zone_flag(
         world,
         player_oid,
@@ -93,9 +70,6 @@ fn run_for_player(world: &mut World, player_oid: i32) {
     }
 }
 
-/// The supply-item loop: use each configured item whose skills are neither up
-/// nor on reuse, and pass their conditions. An id the player no longer carries
-/// is dropped from the list.
 fn use_supply_items(world: &mut World, player_oid: i32) {
     let ids = setting_list(world, player_oid, |s| &s.supply_items);
     'items: for item_id in ids {
@@ -106,7 +80,6 @@ fn use_supply_items(world: &mut World, player_oid: i32) {
             forget_item(world, player_oid, item_id);
             continue;
         };
-        // `template.checkCondition(player, player, false)`.
         let Some(template) = world.data.item_data.get(item_id) else {
             continue;
         };
@@ -114,7 +87,6 @@ fn use_supply_items(world: &mut World, player_oid: i32) {
         {
             continue;
         }
-        // `isAffectedBySkill || hasSkillReuse || !skill.checkCondition`.
         for (skill_id, level) in item_skills(world, item_id) {
             if crate::game_loop::skills::abnormal::has_buff(world, player_oid, skill_id) {
                 continue 'items;
@@ -133,8 +105,6 @@ fn use_supply_items(world: &mut World, player_oid: i32) {
     }
 }
 
-/// `AutoUseTaskManager`'s use: skipped silently while the item's own reuse
-/// runs, stamped after a successful handler (no group packet, as in Java).
 fn use_reusable(world: &mut World, player_oid: i32, item_object_id: i32, item_id: i32) {
     use crate::game_loop::items::item_reuse;
     let Some(reuse) = item_reuse::ready_with(world, player_oid, item_object_id, item_id) else {
@@ -154,8 +124,6 @@ fn use_reusable(world: &mut World, player_oid: i32, item_object_id: i32, item_id
     }
 }
 
-/// The healing potion: below `AutoPlaySettings.potion_percent` of max HP, drink
-/// the one chosen on `.playpotion`. A potion that has run out clears the slot.
 fn use_potion(world: &mut World, player_oid: i32) {
     let percent = crate::game_loop::automation::play::settings(world, player_oid)
         .map_or(0, |s| s.potion_percent);
@@ -176,7 +144,6 @@ fn use_potion(world: &mut World, player_oid: i32) {
         return;
     }
     let Some(item_object_id) = inventory::carried_item(world, player_oid, item_id) else {
-        // `setAutoPotionItem(0)` — the slot empties itself.
         let mut s = settings(world, player_oid);
         s.potion_item = 0;
         store(world, player_oid, s);
@@ -185,9 +152,6 @@ fn use_potion(world: &mut World, player_oid: i32) {
     use_reusable(world, player_oid, item_object_id, item_id);
 }
 
-/// The buff loop. A skill the player has forgotten is dropped; one that
-/// `can_cast_buff` refuses is skipped. Casting, swinging or teleporting ends
-/// the pass, so one cast goes out at a time.
 fn cast_buffs(world: &mut World, player_oid: i32) {
     let ids = setting_list(world, player_oid, |s| &s.buffs);
     for skill_id in ids {
@@ -197,8 +161,6 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
         {
             return;
         }
-        // `player.getKnownSkill`, else a servitor's then the pet's
-        // `getKnownSkill` (their template skills): that summon casts it.
         let found = known_level(world, player_oid, skill_id)
             .map(|level| (player_oid, level))
             .or_else(|| summon_with_skill(world, player_oid, skill_id, false));
@@ -210,12 +172,10 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
             continue;
         };
         let target = crate::game_loop::combat::target::current(world, player_oid);
-        // Java asks `canCastBuff(player, …)` whoever casts.
+        // The check is made against the player, whoever casts.
         if !can_cast_buff(world, player_oid, target, &skill) {
             continue;
         }
-        // A playable target in good standing (or in the caster's party) gets
-        // the buff; otherwise the caster buffs themself, unless already under it.
         let on_target = target.filter(|&t| is_playable(world, t)).is_some_and(|t| {
             let owner = crate::game_loop::servitor::owner_of(world, t).unwrap_or(t);
             let peaceful = world
@@ -249,17 +209,14 @@ fn cast_buffs(world: &mut World, player_oid: i32) {
     }
 }
 
-/// Java `targetPlayer.getParty() == caster.getParty()`. J, fixed: Java's
-/// reference compare also holds for two players with no party at all, which
-/// would buff a flagged or red stranger; here it needs a shared party.
+/// Two players with no party do not share one, or a flagged or red stranger
+/// would get buffs.
 fn same_party(world: &World, a: i32, b: i32) -> bool {
     let party = |oid| crate::game_loop::party::command_channel::party_id_of(world, oid);
     party(a).is_some_and(|p| party(b) == Some(p))
 }
 
-/// Java `canCastBuff`.
 fn can_cast_buff(world: &World, player_oid: i32, target: Option<i32>, skill: &Skill) -> bool {
-    // Summon check: some servitor must still lack it.
     if skill.affect_scope == AffectScope::SummonExceptMaster
         || skill.target_type == TargetType::Summon
     {
@@ -310,13 +267,7 @@ fn can_cast_buff(world: &World, player_oid: i32, target: Option<i32>, skill: &Sk
     by_skill.is_none()
 }
 
-/// Java `canUseMagic`: the item, charge and MP costs can be paid, Spoil is not
-/// recast on a spoiled monster, the skill is not on reuse, and its conditions
-/// pass.
 fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool {
-    // J, fixed: for a servitor caster Java's `playable.getInventory()` is
-    // null and an item-consuming skill throws; here a caster with no
-    // inventory holds nothing and is refused.
     if skill.item_consume_count > 0
         && world
             .objects
@@ -350,9 +301,6 @@ fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool
     {
         return false;
     }
-    // An attached variant whose stance is up but which is itself on reuse or
-    // already on the caster holds the base skill back (the holder's own level,
-    // 1, is the one asked about).
     let attach_busy =
         skill.attach_skills.iter().any(|&(required, attached)| {
             crate::game_loop::skills::abnormal::has_buff(world, caster, required)
@@ -367,9 +315,6 @@ fn can_use_magic(world: &World, caster: i32, target: i32, skill: &Skill) -> bool
         && crate::game_loop::skills::conditions::check_cast(world, caster, skill, target).is_ok()
 }
 
-/// The attack-skill loop: the configured skills are tried in turn from where
-/// the last pass left off (Java's `_skillIndex`), at a live, attackable target
-/// outside a peace zone; the first one that can be used is cast with ctrl.
 fn cast_attack_skills(world: &mut World, player_oid: i32) {
     let count = setting_list(world, player_oid, |s| &s.skills).len();
     for _ in 0..count {
@@ -386,9 +331,6 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
         let Some(&skill_id) = s.skills.get(s.skill_index) else {
             return;
         };
-        // `player.getKnownSkill`, else a servitor's or the pet's known skill
-        // or `PetSkillData` row; a pet's skill on reuse moves the order on and
-        // ends the pass.
         let found = known_level(world, player_oid, skill_id)
             .map(|level| (player_oid, level))
             .or_else(|| summon_with_skill(world, player_oid, skill_id, true));
@@ -414,13 +356,11 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
             store(world, player_oid, s);
             return;
         }
-        // Casting on self stops movement.
         if target == Some(player_oid) {
             store(world, player_oid, s);
             return;
         }
         let Some(target) = target.filter(|&t| !is_dead(world, t)) else {
-            // `setQueuedSkill(null, …)`.
             crate::game_loop::combat::forget_queued_skill(world, player_oid);
             store(world, player_oid, s);
             return;
@@ -435,7 +375,6 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
             store(world, player_oid, s);
             return;
         }
-        // Guards only in the NPC and Any modes.
         if crate::game_loop::npc::npc_template(world, target)
             .is_some_and(data::npc_data::NpcTemplate::is_guard)
             && !matches!(
@@ -456,8 +395,6 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
             continue;
         }
         if caster != player_oid {
-            // `pet.setTarget(target)` + `Summon.useMagic(skill, null, true,
-            // false)`, which aims at the owner's target.
             crate::game_loop::servitor::summon_use_magic(
                 world, player_oid, caster, &skill, true, false,
             );
@@ -472,8 +409,6 @@ fn cast_attack_skills(world: &mut World, player_oid: i32) {
     }
 }
 
-/// The first of the player's summons (servitors, then the pet, Java's
-/// `SUMMON_SEARCH` order) that knows the skill, with its level.
 fn summon_with_skill(
     world: &World,
     player_oid: i32,
@@ -487,9 +422,6 @@ fn summon_with_skill(
         })
 }
 
-/// `summon.getKnownSkill(id)` — the summon's template skills, which the
-/// `Creature` constructor copies in — then, with `pet_tree`,
-/// `PetSkillData.getKnownSkill(summon, id)`.
 fn summon_skill_level(
     world: &World,
     summon_oid: i32,
@@ -508,11 +440,7 @@ fn summon_skill_level(
         })
 }
 
-/// A summon's `doCast(skill)`: `SkillCaster.castSkill` resolves the skill's
-/// target from the selection (`Skill.getTarget`, no ctrl, no shift) and casts
-/// through `checkUseConditions`, without `useMagic`'s checks. The port keeps
-/// no target on a summon; Java's buff loop resets it to the owner's after
-/// each self cast, so the owner's target stands in for it.
+/// A summon keeps no target of its own, so the owner's target stands in for it.
 fn summon_do_cast(world: &mut World, summon_oid: i32, selected: Option<i32>, skill: &Skill) {
     let Some(target) = crate::game_loop::skills::cast::resolve_handler_target(
         world,
@@ -527,26 +455,14 @@ fn summon_do_cast(world: &mut World, summon_oid: i32, selected: Option<i32>, ski
     crate::game_loop::npc::cast::cast_checked(world, summon_oid, target, skill);
 }
 
-/// `stopAutoUseTask`'s `resetSkillOrder`.
 pub(crate) fn reset_skill_order(world: &mut World, player_oid: i32) {
     world.comp_edit(player_oid, |s: &mut AutoUseSettings| s.skill_index = 0);
 }
 
-// ---------------------------------------------------------------------------
-// The three sub-pages
-// ---------------------------------------------------------------------------
-
-/// `AutoPlay.PAGE_LIMIT`: rows per page.
 const PAGE_LIMIT: usize = 7;
 
-/// `SkillData.getSiegeSkills(true)`: Imprint of Light/Darkness, Build
-/// Headquarters and Build Advanced Headquarters, kept off the skill page.
 const SIEGE_SKILLS: [i32; 4] = [19034, 19035, 247, 326];
 
-/// `.playskills` / `.playitems` / `.playpotion [page [id]]` — `AutoPlay.java`'s
-/// three lists, seven rows a page, each row's button toggling its entry. The
-/// pages open whatever the `EnableAuto*` switches say; a switch only decides
-/// whether a press changes anything.
 pub(crate) fn handle_voiced(
     world: &mut World,
     client_id: u32,
@@ -554,11 +470,7 @@ pub(crate) fn handle_voiced(
     command: &str,
     params: Option<&str>,
 ) {
-    // `params.split(" ")`.
     let parts: Vec<&str> = params.map_or_default(|p| p.split(' ').collect());
-    // J, fixed: Java's `Integer.parseInt` throws (and nothing is sent) on a
-    // page or id that is not a number; here a bad page is page 1 and a bad id
-    // toggles nothing.
     let toggle_id = parts.get(1).and_then(|v| v.parse::<i32>().ok());
     let requested_page = match params {
         None => 1,
@@ -571,8 +483,6 @@ pub(crate) fn handle_voiced(
                 && world.cfg.auto_play.skill
                 && let Some(skill) = skills.iter().find(|sk| sk.id == id)
             {
-                // `hasNegativeEffect()` (`effectPoint < 0`) files it under the
-                // attack skills, anything else under the buffs.
                 let bad = skill.is_bad();
                 let mut s = settings(world, player_oid);
                 toggle_in(if bad { &mut s.skills } else { &mut s.buffs }, id);
@@ -610,7 +520,6 @@ pub(crate) fn handle_voiced(
                 && world.cfg.auto_play.potion
                 && items.contains(&id)
             {
-                // The potion is a single slot: picking the current one clears it.
                 let mut s = settings(world, player_oid);
                 s.potion_item = if s.potion_item == id { 0 } else { id };
                 store(world, player_oid, s);
@@ -635,7 +544,6 @@ pub(crate) fn handle_voiced(
     );
 }
 
-/// One listed skill or item.
 struct PageRow {
     id: i32,
     icon: String,
@@ -643,7 +551,6 @@ struct PageRow {
     on: bool,
 }
 
-/// A press on a set-like list: remove the id if present, else add it.
 fn toggle_in(list: &mut Vec<i32>, id: i32) {
     if let Some(pos) = list.iter().position(|&x| x == id) {
         list.remove(pos);
@@ -652,13 +559,8 @@ fn toggle_in(list: &mut Vec<i32>, id: i32) {
     }
 }
 
-/// The skill page's list: the player's skills without the siege skills,
-/// then its summons' (round 25), all without passives, toggles and
-/// `DisabledSkillIds`. Java walks `getAllSkills()` (a
-/// hash map, so in no set order; here by id), the transient clan skills
-/// included, and then strikes the worn items' skills (`skills.remove(skill)`:
-/// the same id and level), a learned one that matches included. Augment,
-/// ensoul and enchant-option skills are never in the book.
+/// Listed by id. A skill matching a worn item's skill (same id and level) is
+/// struck, even a learned one.
 fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
     let mut book: Vec<(i32, i32)> = world
         .objects
@@ -674,7 +576,6 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
             }
         }
     }
-    // "Remove item skills": every skill of every worn item's template.
     let worn: Vec<(i32, i32)> = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&player_oid)
@@ -693,10 +594,6 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
         });
     book.sort_unstable();
     book.retain(|(id, _)| !SIEGE_SKILLS.contains(id));
-    // Then each servitor's and the pet's skills: the template's
-    // (`getAllSkills`) and every `PetSkillData` row (`getKnownSkills`). The
-    // siege filter is the player's alone; `!skills.contains(skill)` keeps one
-    // copy of an id and level.
     for summon in crate::game_loop::servitor::summons_of(world, player_oid) {
         let Some(t) = crate::game_loop::npc::npc_template(world, summon) else {
             continue;
@@ -721,9 +618,6 @@ fn skill_entries(world: &World, player_oid: i32) -> Vec<Skill> {
         .collect()
 }
 
-/// The item pages' list, one entry per template in bag order: etc items
-/// outside `DisabledItemIds` with a skill that is a healing potion
-/// (`HP_RECOVER`, `potions`) or else continuous and not one (supply items).
 fn item_entries(world: &World, player_oid: i32, potions: bool) -> Vec<i32> {
     let mut out = Vec::new();
     let Some(inv) = world.comp_opt::<Inventory>(player_oid) else {
@@ -739,7 +633,6 @@ fn item_entries(world: &World, player_oid: i32, potions: bool) -> Vec<i32> {
         if t.kind != data::item_data::kinds::ItemKind::Etc {
             continue;
         }
-        // `getAllSkills()`: the `NORMAL` pairs and every other type.
         let mut skills = t
             .item_skills
             .iter()
@@ -774,12 +667,6 @@ fn item_rows(world: &World, items: &[i32], on: impl Fn(i32) -> bool) -> Vec<Page
         .collect()
 }
 
-/// `AutoPlay.java`'s table and page footer. `countPageNumber` pages, a page
-/// past the last shows the last.
-///
-/// J, fixed: Java alternates the row background on a counter it never
-/// increments, so every row is black; here every other row is. A page below 1
-/// (where Java's `subList` throws) shows page 1.
 fn page_body(command: &str, empty: &str, rows: &[PageRow], requested: i64) -> String {
     let max = rows.len().div_ceil(PAGE_LIMIT);
     let page = usize::try_from(requested.max(1))
@@ -836,18 +723,14 @@ fn page_body(command: &str, empty: &str, rows: &[PageRow], requested: i64) -> St
     sb
 }
 
-/// `SkillOperateType.isPassive()`.
 fn is_passive(skill: &Skill) -> bool {
     skill.operate_code == "P"
 }
 
-/// `SkillOperateType.isToggle()`: `T`, `TG` and `AU`.
 fn is_toggle(skill: &Skill) -> bool {
     matches!(skill.operate_code.as_str(), "T" | "TG" | "AU")
 }
 
-/// `Skill.isContinuous()`: `A2`–`A6`, `DA2`, `DA4`, `DA5` (`A3` being the
-/// self-continuous one).
 fn is_continuous(skill: &Skill) -> bool {
     matches!(
         skill.operate_code.as_str(),
@@ -855,15 +738,10 @@ fn is_continuous(skill: &Skill) -> bool {
     )
 }
 
-// --- helpers ---------------------------------------------------------------
-
 pub(crate) fn settings(world: &World, player_oid: i32) -> AutoUseSettings {
     world.comp_or_default(player_oid)
 }
 
-/// One configured list, cloned alone. The 300 ms loops need an owned id list
-/// (their bodies mutate `world`), but `settings()` clones all three `Vec`s to
-/// hand out one — 3–4 times per active player per pass.
 fn setting_list(
     world: &World,
     player_oid: i32,

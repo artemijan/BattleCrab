@@ -1,10 +1,7 @@
-//! Shortcut-bar and macro packets.
-
 use commons::network::PacketReader;
 
-/// Port of `clientpackets/RequestShortCutReg` — drag something onto a panel
-/// slot. The combined slot int decodes to `slot % 12` / `page = slot / 12`;
-/// the type id is clamped to NONE outside 1-6, both like Java.
+/// The combined slot int is `page * 12 + slot`; a type id outside 1-6 becomes
+/// NONE.
 pub struct RequestShortCutReg {
     pub kind: data::model::shortcut::ShortcutType,
     pub slot: i32,
@@ -37,7 +34,6 @@ impl RequestShortCutReg {
     }
 }
 
-/// Port of `clientpackets/RequestShortCutDel` — clear a panel slot.
 pub struct RequestShortCutDel {
     pub slot: i32,
     pub page: i32,
@@ -55,10 +51,7 @@ impl RequestShortCutDel {
     }
 }
 
-/// Port of `clientpackets/RequestMakeMacro` — create or edit a macro (macro
-/// id 0 = create). The command count is hard-capped at 12
-/// (`MAX_MACRO_LENGTH`); `commands_length` accumulates the command strings'
-/// lengths for the 255-char validity gate.
+/// Macro id 0 creates. The command count is capped at 12.
 pub struct RequestMakeMacro {
     pub macro_: data::model::shortcut::Macro,
     pub commands_length: usize,
@@ -85,7 +78,7 @@ impl RequestMakeMacro {
             let d1 = r.read_i32()?;
             let d2 = i32::from(r.read_u8()?);
             let cmd = r.read_string()?;
-            commands_length += cmd.encode_utf16().count(); // Java `String.length()`
+            commands_length += cmd.encode_utf16().count(); // Counted in UTF-16 units.
             commands.push(MacroCmd {
                 entry,
                 kind,
@@ -108,7 +101,6 @@ impl RequestMakeMacro {
     }
 }
 
-/// Port of `clientpackets/RequestDeleteMacro`.
 pub struct RequestDeleteMacro {
     pub id: i32,
 }

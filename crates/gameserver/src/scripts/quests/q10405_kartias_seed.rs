@@ -1,9 +1,3 @@
-//! Kartia's Seed (10405) — port of
-//! `dist/game/data/scripts/quests/Q10405_KartiasSeed/`: Shuvann in the
-//! Fields of Massacre wants a hundred of Kartia's mutated seeds, for the
-//! other races at 61–65. F176: the start button checks nothing; the port
-//! checks the race and level.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Levels, NotRace},
@@ -18,35 +12,20 @@ use crate::scripts::quest_kinds::talk;
 pub const QUEST_NAME: &str = "Q10405_KartiasSeed";
 
 const SHUVANN: i32 = 33867;
-/// The Fields of Massacre's monsters, shared with 10786.
 pub const FIELDS_OF_MASSACRE_MONSTERS: [i32; 14] = [
-    21001, // Archer of Destruction
-    21003, // Graveyard Lich
-    21004, // Dismal Pole
-    21005, // Graveyard Predator
-    21002, // Doom Scout
-    21006, // Doom Servant
-    21007, // Doom Guard
-    21008, // Doom Archer
-    21009, // Doom Trooper
-    21010, // Doom Warrior
-    20674, // Doom Knight
-    20974, // Spiteful Soul Leader
-    20975, // Spiteful Soul Wizard
-    20976, // Spiteful Soul Warrior
+    21001, 21003, 21004, 21005, 21002, 21006, 21007, 21008, 21009, 21010, 20674, 20974, 20975,
+    20976,
 ];
 const KARTIA_SEED: i32 = 36714;
 const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 65;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33867-09.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33867-08.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33867-02.htm", Show),
     ("33867-03.htm", Show),

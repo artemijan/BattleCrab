@@ -1,20 +1,7 @@
-//! `ai/others/Tutorial/Tutorial.java` — Salvation's first-login tutorial
-//! window. A character whose `TUTORIAL` variable is 0 (unset reads 0) gets the
-//! intro page 26 s after logging in; pressing its "Talk with Pantheon" button
-//! (`bypass -h chat_window`) sets the variable to 1, closes the window and,
-//! half a second later, shows the client's tutorial step 1 with its voice.
-//!
-//! F21: Java's `onPlayerCreate` only skips writing `TUTORIAL = 0` when
-//! `DisableTutorial` is set, and the login check reads an unset variable as 0,
-//! so the setting changed nothing. Here the login hook itself is skipped.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-/// Java `TUTORIAL_VAR`.
 pub const TUTORIAL_VAR: &str = "TUTORIAL";
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
-/// The `ThreadPool.schedule` delays.
 const INTRO_DELAY_MS: u64 = 26_000;
 const STEP_DELAY_MS: u64 = 500;
 
@@ -50,7 +37,6 @@ impl QuestScript for Tutorial {
         true
     }
 
-    /// `onPlayerLogin`.
     fn on_login(&self, ctx: &mut QuestCtx) {
         if ctx.world.cfg.character.disable_tutorial || ctx.is_in_category("ALLOWED_BALTHUS_CLASSES")
         {
@@ -61,7 +47,6 @@ impl QuestScript for Tutorial {
         }
     }
 
-    /// `onPlayerBypass`.
     fn on_player_bypass(&self, ctx: &mut QuestCtx, command: &str) {
         if command == "chat_window" {
             ctx.start_quest_timer_on(STEP_TIMER, STEP_DELAY_MS, 0);

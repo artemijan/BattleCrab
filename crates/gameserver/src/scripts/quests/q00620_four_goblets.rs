@@ -1,28 +1,7 @@
-//! Four Goblets (620) — `quests/Q00620_FourGoblets`. The level-74-80 Imperial
-//! Tomb (Tomb of the Ancient Kings) quest: kill the tomb's undead for Ancient
-//! Relics, Grave Passes and Sealed Boxes, and the four Guardian bosses for the
-//! four Goblets of the four kings. Ghost of Wigoth / the Chamberlain open Sealed
-//! Boxes for a random treasure or trade 1,000 Relics for a Sealed-recipe; the
-//! four goblets returned to the Nameless Spirit yield the Antique Brooch (free
-//! tomb re-entry). Repeatable.
-//!
-//! F72: Java hands a boss's goblet to `getRandomPartyMember(killer, 3)`, but
-//! the quest only has conds 1 and 2, so no goblet ever drops. Here it goes
-//! to a cond-1 party member, still within Java's 1000 of the boss.
-//! F73: the 1000-relic recipe trade gives `qs.getInt(event)`, a variable
-//! never set, so item 0. Here it gives the recipe the button names.
-//! F74: the Chamberlain's box opening (`19`) takes a box without checking for
-//! one, and in its fourth roll branch a misplaced brace hands out an A/B/S
-//! weapon enchant scroll every time, on top of any armor scroll; Wigoth's
-//! opening (`11`) never shows its nothing-inside pages (`reward == 0` hangs
-//! off the roll chain). Both open a box only if there is one, with
-//! Wigoth's table, and show the empty-box pages when nothing came out.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
-// NPCs
 const NAMELESS_SPIRIT: i32 = 31453;
 const GHOST_OF_WIGOTH_1: i32 = 31452;
 const GHOST_OF_WIGOTH_2: i32 = 31454;
@@ -32,7 +11,6 @@ const SAGES_SM: i32 = 31923;
 const JUDGE_SM: i32 = 31924;
 const GHOST_CHAMBERLAIN_1: i32 = 31919;
 const GHOST_CHAMBERLAIN_2: i32 = 31920;
-// Items
 const ADENA: i32 = 57;
 const ANTIQUE_BROOCH: i32 = 7262;
 const ENTRANCE_PASS: i32 = 7075;
@@ -40,15 +18,12 @@ const GRAVE_PASS: i32 = 7261;
 const RELIC: i32 = 7254;
 const SEALED_BOX: i32 = 7255;
 const GOBLETS: [i32; 4] = [7256, 7257, 7258, 7259];
-// Bosses
 const BOSS_1: i32 = 25339;
 const BOSS_2: i32 = 25342;
 const BOSS_3: i32 = 25346;
 const BOSS_4: i32 = 25349;
-// Misc
 const MIN_LEVEL: i32 = 74;
 const MAX_LEVEL: i32 = 80;
-/// Tomb undead kill-ids (Java iterates 18120..=18256).
 const TOMB_LO: i32 = 18120;
 const TOMB_HI: i32 = 18256;
 
@@ -64,12 +39,12 @@ fn has_all_goblets(ctx: &QuestCtx) -> bool {
     GOBLETS.iter().all(|&g| count(ctx, g) >= 1)
 }
 
-/// One try at the treasure of a Sealed Box: its chance out of 1,000, and its
-/// prizes as `(the roll out of 1,000 stays below, item, count)`.
+/// One try at a Sealed Box treasure: (chance out of 1000, prizes as (roll of
+/// 1000 stays below, item, count)).
 type Try = (i32, &'static [(i32, i32, i64)]);
 
-/// The four treasures of a Sealed Box besides plain adena: each has two tries,
-/// the second only when the first fails.
+/// The four treasures besides plain adena: each has two tries, the second only
+/// when the first fails.
 const TREASURES: [[Try; 2]; 4] = [
     [
         (
@@ -174,7 +149,6 @@ const TREASURES: [[Try; 2]; 4] = [
     ],
 ];
 
-/// Rolls one try, and gives its prize if it succeeds; whether it did.
 fn try_treasure(ctx: &mut QuestCtx, (chance, prizes): Try) -> bool {
     if ctx.roll(1000) >= chance {
         return false;
@@ -186,8 +160,6 @@ fn try_treasure(ctx: &mut QuestCtx, (chance, prizes): Try) -> bool {
     true
 }
 
-/// Open a Sealed Box: consume one and roll the treasure table (Java's identical
-/// events "11" and "19"). Returns `true` if some reward was granted.
 fn open_sealed_box(ctx: &mut QuestCtx) -> bool {
     if !ctx.take_items(SEALED_BOX, 1) {
         return false;
@@ -234,7 +206,6 @@ impl QuestScript for Q00620FourGoblets {
         TALK_NPCS
     }
     fn kill_npcs(&self) -> &[i32] {
-        // The whole tomb-undead range (18120..=18256) plus the four bosses.
         static IDS: std::sync::OnceLock<Vec<i32>> = std::sync::OnceLock::new();
         IDS.get_or_init(|| {
             let mut v: Vec<i32> = (TOMB_LO..=TOMB_HI).collect();
@@ -293,7 +264,6 @@ impl QuestScript for Q00620FourGoblets {
                     Some("31453-12.htm".to_string())
                 }
             }
-            // Open a Sealed Box at Ghost of Wigoth 2 ("11") or Chamberlain ("19").
             "11" | "19" => {
                 if count(ctx, SEALED_BOX) < 1 {
                     return None;
@@ -311,7 +281,6 @@ impl QuestScript for Q00620FourGoblets {
                     Some(none_b.to_string())
                 }
             }
-            // Turn in all four goblets for the Antique Brooch.
             "12" => {
                 if has_all_goblets(ctx) {
                     for g in GOBLETS {
@@ -335,11 +304,9 @@ impl QuestScript for Q00620FourGoblets {
             } else {
                 "31453-13.htm".to_string()
             }),
-            // Chamberlain teleports (free with the brooch, else a Grave Pass).
             "15" => tomb_teleport(ctx, 178_298, -84574, -7216, "31919-0.htm"),
             "16" => tomb_teleport(ctx, 186_942, -75602, -2834, "31920-0.htm"),
             "17" => {
-                // Nameless Spirit's teleport out (always allowed).
                 if count(ctx, ANTIQUE_BROOCH) >= 1 {
                     ctx.teleport_to(169_590, -90218, -2914);
                     None
@@ -357,7 +324,6 @@ impl QuestScript for Q00620FourGoblets {
                 }
                 .to_string(),
             ),
-            // Trade 1,000 Relics for the recipe the button names (F73).
             "6881" | "6883" | "6885" | "6887" | "7580" | "6891" | "6893" | "6895" | "6897"
             | "6899" => {
                 if ctx.take_items(RELIC, 1000) {
@@ -387,8 +353,6 @@ impl QuestScript for Q00620FourGoblets {
                 ctx.give_items(RELIC, 1);
             }
         }
-        // A boss yields its king's goblet (once) to a cond-1 party member
-        // within 1000 (F72).
         let goblet = match npc_id {
             BOSS_1 => GOBLETS[0],
             BOSS_2 => GOBLETS[1],
@@ -405,8 +369,6 @@ impl QuestScript for Q00620FourGoblets {
     }
 }
 
-/// A Chamberlain teleport into the tomb: free with the Antique Brooch, else it
-/// costs a Grave Pass; without either, the refusal html.
 fn tomb_teleport(ctx: &mut QuestCtx, x: i32, y: i32, z: i32, refuse: &str) -> Option<String> {
     if count(ctx, ANTIQUE_BROOCH) >= 1 {
         ctx.teleport_to(x, y, z);

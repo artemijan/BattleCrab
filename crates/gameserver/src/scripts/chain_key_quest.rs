@@ -1,11 +1,3 @@
-//! The logic shared by Vorbos' two Magic Chain Key quests for the Ertheia:
-//! "Marionette Spirit" (10762) and "Terrifying Chertuba" (10763).
-//!
-//! An Ertheia of 34 who has done the quest before kills for a Magic Chain
-//! Key and brings it to Vorbos. The two differ in the monsters, in the key,
-//! in whether the key always drops, in the experience and in the quest that
-//! comes before.
-
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, TalkPage,
@@ -16,7 +8,6 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 const VORBOS: i32 = 33966;
 const MIN_LEVEL: i32 = 34;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33966-01.htm"),
     (ANY, At(1), "33966-04.html"),
@@ -24,18 +15,15 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// What differs between the two quests.
 pub(super) struct ChainKeyQuest {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
     pub monsters: &'static [i32],
-    /// The Magic Chain Key: the quest item, given at the kill.
     pub magic_chain_key: i32,
-    /// The key's chance in a hundred; `None` is a key at every kill, with no
-    /// roll made.
+    /// Percent chance of the key; `None` gives a key at every kill without a
+    /// roll.
     pub drop_rate: Option<i32>,
-    /// The quest that has to be completed first.
     pub previous_quest: &'static str,
     pub exp: i64,
 }
@@ -73,7 +61,7 @@ impl QuestScript for ChainKeyQuest {
         None
     }
 
-    /// As in Java, the reward page shows even when its cond is not met.
+    /// The reward page shows even when its cond is not met.
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
             return None;

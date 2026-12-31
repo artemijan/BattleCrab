@@ -1,6 +1,3 @@
-//! Keeps the game loop's tests on their shared helpers
-//! (`game_loop/testutils`). It reads the sources as text.
-
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
@@ -17,7 +14,6 @@ fn sources(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// Every file under `dir`: its path below the folder, and its text.
 fn read(dir: &str) -> Vec<(String, String)> {
     let root = Path::new(GAME_LOOP).join(dir);
     let mut paths = Vec::new();
@@ -31,7 +27,6 @@ fn read(dir: &str) -> Vec<(String, String)> {
         .collect()
 }
 
-/// The functions at the top level of a file, tests not among them.
 fn helpers(text: &str) -> Vec<&str> {
     let mut found = Vec::new();
     let mut is_test = false;
@@ -55,8 +50,6 @@ fn helpers(text: &str) -> Vec<&str> {
     found
 }
 
-/// A helper of its own in a test file wins over the shared one of the same
-/// name without a warning, and the two seldom do the same.
 #[test]
 fn a_test_file_does_not_hide_a_shared_helper() {
     let shared = read("testutils");

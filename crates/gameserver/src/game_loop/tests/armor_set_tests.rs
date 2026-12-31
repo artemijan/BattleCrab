@@ -1,13 +1,3 @@
-//! `ArmorSetData` — the set bonuses a player gets for wearing matching armor.
-//!
-//! Most tests wear dist sets, for a set whose skills open every gate.
-//!
-//! Set 1 (Mithril) is the workhorse: `minimumPieces=3`, required
-//! Helmet 47 (head) / Mithril Breastplate 58 (chest) / Mithril Gaiters 59
-//! (legs), optional shield Hoplon 628, and four skills that between them
-//! exercise every gate — two plain (`3006`, `3502`), one `optional="true"`
-//! (`3543`), and one `minimumEnchant="6"` (`3612`).
-
 use super::*;
 
 use data::model::components::skills::SkillBook;
@@ -16,7 +6,6 @@ use data::model::components::stats::BaseStats;
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
 
-// Set 1 — Mithril.
 const HELMET: i32 = 47;
 const BREASTPLATE: i32 = 58;
 const GAITERS: i32 = 59;
@@ -26,7 +15,6 @@ const SKILL_PLAIN_B: i32 = 3502;
 const SKILL_OPTIONAL: i32 = 3543;
 const SKILL_PLUS_SIX: i32 = 3612;
 
-/// Object ids for the worn pieces; arbitrary but stable per item.
 fn oid_of(item_id: i32) -> i32 {
     9000 + item_id
 }
@@ -44,7 +32,6 @@ fn armor_set_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     (world, db, l)
 }
 
-/// Put `item_id` in the bag and equip it through the real item path.
 fn equip(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id: i32) {
     let oid = oid_of(item_id);
     give_item(world, PLAYER, oid, item_id, 1);
@@ -52,20 +39,17 @@ fn equip(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id: i
     items::handle_use_item(world, CID, &use_item_body(oid));
 }
 
-/// Unequip a worn piece through the real item path (`UseItem` toggles).
 fn unequip(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id: i32) {
     drain(rx);
     items::handle_use_item(world, CID, &use_item_body(oid_of(item_id)));
 }
 
-/// Wear a piece taken off before.
 fn equip_again(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, item_id: i32) {
     unequip(world, rx, item_id);
     let worn = world.bag(PLAYER).paperdoll_slot_of(oid_of(item_id));
     assert!(worn.is_some(), "item {item_id} is worn again");
 }
 
-/// The player in an [`armor_set_world`], wearing set 1 without its shield.
 fn wearing_the_set() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (world, ..) = armor_set_world();
     let (mut world, mut rx) = with_player(world, PLAYER);
@@ -75,7 +59,6 @@ fn wearing_the_set() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// Set the enchant level of an already-owned instance.
 fn set_enchant(world: &mut World, item_id: i32, level: i32) {
     let inv = world.bag_mut(PLAYER);
     assert!(
@@ -84,13 +67,6 @@ fn set_enchant(world: &mut World, item_id: i32, level: i32) {
     );
 }
 
-/// **The headline.** A set's passives arrive only once `minimumPieces` are
-/// worn, and leave the moment the set breaks.
-///
-/// `optional="true"`: that skill needs one of the set's `<optionalItems>` (the
-/// shield) on top of the required pieces. Getting the two `<item>` lists
-/// confused would either grant it with no shield or count the shield toward
-/// `minimumPieces`.
 #[test]
 fn set_passives_follow_the_pieces_and_the_optional_one_the_shield() {
     let (mut world, _db, _l) = armor_set_world();
@@ -134,13 +110,6 @@ fn set_passives_follow_the_pieces_and_the_optional_one_the_shield() {
     assert_eq!(plain(&world), [false; 2], "the shield is no third piece");
 }
 
-/// **The gap that started this.** `minimumEnchant` is a floor on the set's
-/// *lowest* piece, not on any one of them — a +6/+6/+5 set does not qualify.
-///
-/// Java `Inventory.getArmorMinEnchant`, the byte `UserInfo`/`CharInfo` carry
-/// and what draws the +6 glow, is that same floor. It is 0 while the set is
-/// incomplete even if the worn pieces are enchanted, because
-/// `getLowestSetEnchant` bails on the piece count first.
 #[test]
 fn the_lowest_piece_decides_the_sets_enchant() {
     use crate::game_loop::items::armor_sets::{max_set_enchant, refresh_armor_sets};
@@ -163,7 +132,6 @@ fn the_lowest_piece_decides_the_sets_enchant() {
     equip_again(&mut world, &mut rx, GAITERS);
     for (gaiters, plus_six) in [(4, false), (5, false), (6, true)] {
         set_enchant(&mut world, GAITERS, gaiters);
-        // Re-run the listener the way an equip would.
         refresh_armor_sets(&mut world, PLAYER);
         assert_eq!(
             max_set_enchant(&world, PLAYER),
@@ -178,8 +146,6 @@ fn the_lowest_piece_decides_the_sets_enchant() {
     }
 }
 
-/// `<stats>` — flat base-stat bonuses, folded into `BaseStats` the way a henna
-/// is, each `type` into its own stat, and only while the set is complete.
 #[test]
 fn a_complete_set_adds_its_flat_base_stats() {
     let (mut world, _db, _l) = armor_set_world();
@@ -221,10 +187,6 @@ fn a_complete_set_adds_its_flat_base_stats() {
     assert_eq!(base(&world), before, "breaking the set restores the base");
 }
 
-/// Java grants set skills with `addSkill(skill, false)` — `store = false`, so
-/// they never reach `character_skills`. Here the whole `SkillBook` is
-/// persisted, so the filter is what keeps them out; without it a set bonus
-/// would become permanent the first time the character was saved.
 #[test]
 fn set_skills_never_reach_the_persisted_skill_book() {
     let (world, _rx) = wearing_the_set();
@@ -244,12 +206,6 @@ fn set_skills_never_reach_the_persisted_skill_book() {
     );
 }
 
-/// A character who logs out wearing a set must log back in still wearing its
-/// bonus. This is the exact shape that regressed for augment options — worn
-/// gear contributed nothing through a relog because only the equip listener
-/// ever applied it — and set skills are more exposed, because they are
-/// *stripped from the loaded rows* on the way in and exist only if something
-/// re-derives them.
 #[test]
 fn a_worn_set_survives_a_relog() {
     use data::model::char_data::ItemRow;
@@ -266,9 +222,6 @@ fn a_worn_set_survives_a_relog() {
         paperdoll(BREASTPLATE, PaperdollSlot::Chest),
         paperdoll(GAITERS, PaperdollSlot::Legs),
     ];
-    // As if an older build had flushed a set skill into `character_skills`
-    // before the filter existed: it must be dropped on load and then re-granted
-    // on its own merit, not inherited.
     chr.skills = vec![(SKILL_PLAIN_A, 1, 0), (SKILL_PLUS_SIX, 1, 0)];
 
     let bundle = Player::from_char(&world.data, &chr);
@@ -282,8 +235,6 @@ fn a_worn_set_survives_a_relog() {
         "and the +6 skill, since every piece is at +6"
     );
 
-    // Now the same stored rows with the gear *not* worn: the stale skill rows
-    // must not survive, or a sold set would leave a permanent bonus.
     let mut naked = dummy_char(PLAYER, "Setter");
     naked.skills = vec![(SKILL_PLAIN_A, 1, 0), (SKILL_PLUS_SIX, 1, 0)];
     let bundle = Player::from_char(&world.data, &naked);
@@ -294,17 +245,12 @@ fn a_worn_set_survives_a_relog() {
     );
 }
 
-/// `EnableCloak`: the Dynasty Breastplate set's passive (3412) opens the cloak
-/// slot, so Zaken's Cloak (`cloakStatus="true"`) goes on only over the full
-/// set. Breaking the set closes the slot, and `notifyUnequiped`'s restriction
-/// sweep takes the cloak off with its own line.
 #[test]
 fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
     const ZAKENS_CLOAK: i32 = 21716;
     const DYNASTY: [i32; 5] = [9416, 9421, 9422, 9423, 9424];
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
-    // Every cloak also asks for level 80.
     set_level(&mut world, PLAYER, 80);
     let cloak_worn = |w: &World| {
         w.bag(PLAYER)
@@ -323,7 +269,6 @@ fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
     assert!(crate::game_loop::skills::effects::can_equip_cloak(
         &world, PLAYER
     ));
-    // The refused cloak is still in the bag: `UseItem` it again.
     unequip(&mut world, &mut rx, ZAKENS_CLOAK);
     assert!(cloak_worn(&world), "the full set opens the slot");
 
@@ -336,10 +281,6 @@ fn a_dynasty_set_opens_the_cloak_slot_and_breaking_it_takes_the_cloak_off() {
     ));
 }
 
-/// An R-grade tunic opens the cloak slot by itself (its item skill 13063). The
-/// cloak in the bag is told apart by its row's "available" byte, so its row is
-/// sent again when the tunic goes on and when it comes off. Java sends only the
-/// tunic's.
 #[test]
 fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
     const TWILIGHT_TUNIC: i32 = 17350;
@@ -347,7 +288,6 @@ fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
     let (mut world, _db, _l) = armor_set_world();
     let mut rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     world.player_mut(PLAYER).level = 90;
-    // Expertise R.
     let r_grade = world
         .data
         .item_data
@@ -379,12 +319,10 @@ fn a_cloak_in_the_bag_turns_usable_with_the_tunic_and_back() {
     let sent = drain(&mut rx);
     assert!(sent.iter().any(|p| p[..] == unusable[..]), "red again");
 
-    // A move that changes nothing about it sends no row for it.
     equip(&mut world, &mut rx, HELMET);
     let sent = drain(&mut rx);
     assert!(!sent.iter().any(|p| p[..] == unusable[..]));
 
-    // And a player, not only a GM, can then wear it.
     unequip(&mut world, &mut rx, TWILIGHT_TUNIC);
     unequip(&mut world, &mut rx, DIMENSIONAL_CLOAK);
     let inv = world.bag(PLAYER);

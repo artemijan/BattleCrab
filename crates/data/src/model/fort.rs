@@ -1,7 +1,3 @@
-//! A fortress: Java `model/siege/Fort`, with what `FortSiege` and
-//! `CombatFlag` keep while its siege runs. The registered clans live in the
-//! siege map beside the castles' (`World::sieges`, keyed by residence id).
-
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 use std::collections::BTreeMap;
@@ -9,17 +5,12 @@ use std::collections::BTreeMap;
 use super::castle::CastleFunc;
 use super::siege::SiegeSpawn;
 
-/// `Fort.getFortState()`: nothing said to the envoys yet.
 pub const STATE_UNDECIDED: i32 = 0;
-/// The owner sent the envoys away.
 pub const STATE_INDEPENDENT: i32 = 1;
-/// The owner signed with a castle ([`Fort::castle_id`]).
 pub const STATE_CONTRACTED: i32 = 2;
 
-/// The combat flag (`FortSiegeManager.isCombat`).
 pub const COMBAT_FLAG: i32 = 9819;
 
-/// One `fort_siege_guards` row.
 #[derive(Debug, Clone, Copy)]
 pub struct FortGuard {
     pub spawn: SiegeSpawn,
@@ -27,34 +18,26 @@ pub struct FortGuard {
     pub respawn_delay: i32,
 }
 
-/// Java `CombatFlag`: one of the flags that appear when every barracks is
-/// taken.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct CombatFlag {
     pub x: i32,
     pub y: i32,
     pub z: i32,
-    /// The flag lying on the ground, 0 for none.
     pub ground_oid: i32,
-    /// Who carries it, 0 for nobody.
     pub carrier: i32,
 }
 
-/// What an NPC of a fortress is there for, which decides when it stands.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FortRole {
     Resident,
-    /// The peaceful commander of the archers, the guards and the support unit.
     NpcCommander,
     Merchant,
     Envoy,
-    /// The garrison of a siege.
     Guard,
-    /// `<Name>CommanderN` of `FortSiege.ini`, to be killed in a siege.
+    /// The `N` of `<Name>CommanderN` in `FortSiege.ini`.
     Commander(i32),
 }
 
-/// One NPC of a fortress, so it comes back when its corpse is gone.
 #[derive(bevy_ecs::component::Component, Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FortNpc {
     pub fort_id: i32,
@@ -62,23 +45,20 @@ pub struct FortNpc {
     pub spawn: SiegeSpawn,
     /// Seconds; 0 never comes back.
     pub respawn_delay: i32,
-    /// `FortCommander._canTalk`: the tick from which a hit makes them shout.
+    /// A hit makes them shout only from this tick on.
     pub quiet_until: u64,
 }
 
-/// The `fort_spawnlist` rows of one fortress by `spawnType`.
 #[derive(Debug, Clone, Default)]
 pub struct FortSpawns {
-    /// 0: always there.
+    /// `spawnType` 0: always there.
     pub residents: Vec<SiegeSpawn>,
-    /// 1: the NPC commanders, gone during a siege.
+    /// `spawnType` 1: gone during a siege.
     pub commanders: Vec<SiegeSpawn>,
-    /// 2: the suspicious merchant, gone ten minutes before a siege.
+    /// `spawnType` 2: gone from ten minutes before a siege.
     pub merchants: Vec<SiegeSpawn>,
-    /// 3: the castles' envoys, there once the fortress is taken, each with its
-    /// castle.
+    /// `spawnType` 3: there once the fortress is taken, each with its castle.
     pub envoys: Vec<(SiegeSpawn, i32)>,
-    /// `fort_siege_guards`.
     pub guards: Vec<FortGuard>,
 }
 
@@ -88,54 +68,43 @@ pub struct Fort {
     pub name: String,
     /// Epoch milliseconds, 0 for none.
     pub siege_date: i64,
-    /// When the owner took it, epoch milliseconds, 0 for nobody.
+    /// Epoch milliseconds, 0 for nobody.
     pub last_owned_time: i64,
-    /// The owning clan, 0 for the rebel army.
+    /// 0 = the rebel army.
     pub owner_id: i32,
-    /// 0 a small fortress (three barracks), 1 a big one (five).
+    /// 0 = a small fortress (three barracks), 1 = a big one (five).
     pub fort_type: i32,
-    /// [`STATE_UNDECIDED`] and its siblings.
     pub state: i32,
-    /// The castle it is contracted to.
     pub castle_id: i32,
     pub supply_level: i32,
     pub functions: BTreeMap<i32, CastleFunc>,
-    /// `fort_doorupgrade`: HP added to a door.
+    /// HP added to a door by its upgrade.
     pub door_hp: FxHashMap<i32, i32>,
     pub spawns: FortSpawns,
 
-    /// The NPCs standing now.
     pub npcs: Vec<(i32, FortRole)>,
-    /// `_isSuspiciousMerchantSpawned`.
     pub merchant_there: bool,
     pub flags: Vec<CombatFlag>,
 
-    /// The last number [`Fort::arm`] gave.
     pub task_seq: u64,
-    /// `_siegeStartTask`: a countdown runs. The scheduler has no cancel, so a
-    /// task carries its number and does nothing once it is no longer this one.
+    /// The scheduler has no cancel, so a task carries its number and does
+    /// nothing once it is no longer the one here.
     pub start_task: Option<u64>,
-    /// `_siegeEnd`.
     pub end_task: Option<u64>,
-    /// `_siegeRestore`: the barracks come back unless all fall first.
+    /// The barracks come back when this fires, unless all fall first.
     pub restore_task: Option<u64>,
     pub merchant_task: Option<u64>,
-    /// `_fortUpdater`: both its tasks, until the owner changes.
     pub owner_task: Option<u64>,
-    /// The envoys leave.
     pub envoy_task: Option<u64>,
-    /// The tick of the next periodic update, 0 for none.
     pub next_update_tick: u64,
 }
 
 impl Fort {
-    /// A number for a task about to be scheduled.
     pub fn arm(&mut self) -> u64 {
         self.task_seq += 1;
         self.task_seq
     }
 
-    /// The NPCs standing now whose role `wanted` accepts.
     pub fn standing(&self, wanted: impl Fn(FortRole) -> bool) -> Vec<i32> {
         self.npcs
             .iter()
@@ -144,7 +113,6 @@ impl Fort {
             .collect()
     }
 
-    /// The siege commanders still alive, by their number.
     #[must_use]
     pub fn commanders(&self) -> Vec<i32> {
         self.npcs
@@ -156,13 +124,11 @@ impl Fort {
             .collect()
     }
 
-    /// `Fort.getFortSize()`.
     #[must_use]
     pub fn size(&self) -> i32 {
         if self.fort_type == 0 { 3 } else { 5 }
     }
 
-    /// `Fort.getOwnedTime()`, in seconds.
     #[must_use]
     pub fn owned_seconds(&self, now_millis: i64) -> i32 {
         if self.last_owned_time == 0 {
@@ -172,7 +138,6 @@ impl Fort {
         }
     }
 
-    /// `Fort.getCastleIdByAmbassador(npcId)`.
     #[must_use]
     pub fn castle_of_envoy(&self, npc_id: i32) -> Option<i32> {
         self.spawns
@@ -182,7 +147,6 @@ impl Fort {
             .map(|&(_, castle)| castle)
     }
 
-    /// `Fort.isBorderFortress()`: envoys of more than one castle come here.
     #[must_use]
     pub fn is_border(&self) -> bool {
         let first = self.spawns.envoys.first().map(|e| e.1);

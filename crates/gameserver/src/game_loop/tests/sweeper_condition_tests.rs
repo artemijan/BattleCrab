@@ -1,6 +1,3 @@
-//! `OpSweeper` (Sweeper 42's cast condition), from the Essence branch: the
-//! condition speaks, the `Sweeper` effect stays silent.
-
 use super::*;
 use data::model::skill::Skill;
 use data::model::skill::condition::SkillCondition;
@@ -12,9 +9,6 @@ const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 const MOB: i32 = NPC_OID + 9;
 
-/// Someone else's spoil is refused with "no priority rights", the caster's
-/// own passes, a full bag sends both inventory lines, and the effect itself
-/// sends nothing and leaves the loot on the corpse.
 #[test]
 fn op_sweeper_speaks_and_the_sweep_stays_quiet() {
     let (mut world, ..) = combat_test_world();
@@ -50,7 +44,6 @@ fn op_sweeper_speaks_and_the_sweep_stays_quiet() {
         crate::game_loop::skills::conditions::check_cast(&world, PLAYER, &sweeper, MOB).is_ok()
     );
 
-    // A full bag: no slot for a line the sweeper does not already hold.
     let limit = crate::game_loop::stats::weight::inventory_limit(&world, PLAYER);
     for i in 0..limit {
         give_item(&mut world, PLAYER, 0x5000_0000 + i, 1, 1);

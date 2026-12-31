@@ -1,13 +1,3 @@
-//! Story of Those Left (10287) — port of
-//! `dist/game/data/scripts/quests/Q10287_StoryOfThoseLeft/`: after Reunion
-//! with Sirra, from 82, Jinia and Kegor say farewell in the hideout
-//! ([`crate::scripts::instances::jinia_guild_hideout`], memo state 1, `ex1` and `ex2`), and
-//! Rafforty gives one Forgotten Scroll of the player's choice.
-//!
-//! F176 on the start button. F208: Jinia's last page closed the hideout, so
-//! its "Go out" button had no Jinia left to answer it. Round 9: the
-//! hideout's step buttons work only at the NPC whose page carries them.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -24,11 +14,9 @@ const EXIT_LOC: (i32, i32, i32) = (113_793, -109_342, -845);
 const MIN_LEVEL: i32 = 82;
 const SCROLLS: [i32; 6] = [10549, 10550, 10551, 10552, 10553, 14219];
 
-/// Jinia, then Kegor, has been heard.
 const JINIA_TOLD: &str = "ex1";
 const KEGOR_TOLD: &str = "ex2";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32020-03.htm"),
     (
@@ -39,7 +27,7 @@ const START: &[StartRule] = &[
 
 pub struct Q10287StoryOfThoseLeft;
 
-/// Who has been heard, `None` when the hideout talk is not on.
+/// (Jinia heard, Kegor heard), or `None` when the hideout talk is not on.
 fn told(ctx: &QuestCtx) -> Option<(bool, bool)> {
     (ctx.is_started() && ctx.is_memo_state(1))
         .then(|| (ctx.get_int(JINIA_TOLD) == 1, ctx.get_int(KEGOR_TOLD) == 1))

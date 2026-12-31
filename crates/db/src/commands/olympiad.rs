@@ -1,5 +1,3 @@
-//! Olympiad and hero rows.
-
 use crate::{
     DbCommand, DbEvent, EventTx, HeroRow, OlympiadNobleRow, delete, insert, load_hero_fights,
     update, update_by_id, upsert, warn_err,
@@ -11,8 +9,6 @@ use entities::entity::{
 use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait};
 
-/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
-/// those here.
 pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbCommand) {
     let written = match cmd {
         DbCommand::SaveOlympiad {
@@ -107,8 +103,7 @@ async fn save_nobles(db: &DatabaseConnection, nobles: Vec<OlympiadNobleRow>) {
 }
 
 async fn save_heroes(db: &DatabaseConnection, heroes: Vec<HeroRow>) {
-    // `Hero.computeNewHeroes`: `UPDATE heroes SET played = 0`, then the new
-    // crown. The old rows stay, so a hero crowned again counts on from them.
+    // The old rows stay, so a hero crowned again counts on from them.
     let not_played = [(heroes::Column::Played, 0.into())];
     warn_err(update::<heroes::Entity>(db, not_played, []).await);
     for h in heroes {
@@ -139,8 +134,6 @@ async fn delete_hero_items(db: &DatabaseConnection, item_ids: Vec<i32>) -> Resul
 }
 
 async fn snapshot_olympiad_eom(db: &DatabaseConnection) {
-    // Java runs `TRUNCATE olympiad_nobles_eom` then
-    // `INSERT INTO olympiad_nobles_eom SELECT … FROM olympiad_nobles`.
     warn_err(delete::<olympiad_nobles_eom::Entity>(db, []).await);
     let live = olympiad_nobles::Entity::find().all(db).await;
     for n in live.unwrap_or_default() {

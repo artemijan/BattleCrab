@@ -47,40 +47,26 @@ pub(crate) fn parse_str(content: &str, out: &mut ParsedSkills) {
     }
 }
 
-/// The state [`parse_str`] carries from one XML event to the next.
 struct SkillParser {
-    // Current `<skill>` being built (id/name/toLevel + the generic field map).
     skill_id: i32,
     skill_name: String,
     display_id: Option<i32>,
-    /// `<skill fromLevel toLevel>`, Java's defaults 1 and 0.
     level_range: (i32, i32),
     values: LeveledValues,
     cur_field: String,
     pending_level: i32,
 
-    /// Effects collected for the current skill: (xml name, per-level params
-    /// keyed by param name — `amount` for stat modifiers, `power` for the
-    /// instant damage/heal handlers —, mode, `RestorationRandom` groups).
     effects: Vec<ParsedEffect>,
-    /// The current `<effect>`'s level-range attributes (Java `NamedParamInfo`).
     cur_effect_levels: (Option<i32>, Option<i32>, Option<i32>, Option<i32>),
     in_effects: bool,
     cur_scope: EffectScope,
-    /// Which `<*onditions>` block is open, for the coverage record: Java's three
-    /// `SkillConditionScope`s (`conditions`/`targetConditions`/
-    /// `passiveConditions`). `in_conditions` above stays GENERAL-only, since
-    /// that is the only block `op_exist_npc` may be read from.
     cond_block: Option<String>,
-    /// Conditions collected for the current skill, all three scopes.
     conditions: Vec<ParsedCondition>,
     cur_cond_params: LeveledValues,
     cur_cond_sub_params: FxHashMap<String, Vec<RangedRow>>,
     cur_cond_lists: FxHashMap<String, Vec<String>>,
     cur_cond_name: Option<String>,
     cur_cond_field: String,
-    /// Ranged `<value>` rows (fromLevel/fromSubLevel bounds) — collected raw
-    /// per skill field / effect param, resolved at finalize.
     pending_range: Option<RangedRow>,
     field_rows: FxHashMap<String, Vec<RangedRow>>,
     cur_effect_sub_params: FxHashMap<String, Vec<RangedRow>>,
@@ -88,24 +74,15 @@ struct SkillParser {
     cur_effect_params: LeveledValues,
     cur_effect_mode: String,
     cur_effect_field: String,
-    /// OR of `ArmorType::mask_bit`s from the current effect's `<armorType>`
-    /// list (`ConditionUsingItemType`); 0 = no armor condition. Reset per effect.
+    /// 0 = no armor condition.
     cur_effect_armor: u8,
-    /// OR of `WeaponType::mask_bit`s from the current effect's `<weaponType>`
-    /// list; 0 = no weapon condition. Reset per effect.
+    /// 0 = no weapon condition.
     cur_effect_weapon: u32,
 
-    /// `RestorationRandom`'s `<items><item chance="30"><item id=".." count=".."
-    /// /></item></items>` shape doesn't fit the scalar/leveled-value model
-    /// above (a list of chance-weighted item groups), so it's tracked
-    /// separately: `cur_restoration_groups` accumulates finished groups for
-    /// the current `<effect>`, `cur_group_chance`/`cur_group_items` build the
-    /// group currently open.
     cur_restoration_groups: Vec<RestorationGroup>,
     cur_group_chance: f64,
     cur_group_items: Vec<RestorationItem>,
 
-    /// Tag-name stack relative to `<skill>` (path[0] == "skill" once inside one).
     path: Vec<String>,
 }
 
@@ -146,19 +123,15 @@ impl SkillParser {
         }
     }
 
-    /// A self-closing element.
     fn on_empty(&mut self, e: &BytesStart<'_>, out: &mut ParsedSkills) {
-        // A param-less `<condition name="X" />` — by far the common
-        // shape (`OpCanEscape`, `CanSummon`, `EquipShield`, …). No
-        // Start/End pair fires for an `Empty`, so the coverage record
-        // has to happen here as well or the census under-reports.
+        // An `Empty` element fires no Start/End pair, so coverage has to be
+        // recorded here too.
         if self.path.len() == 2
             && e.name().as_ref() == "condition"
             && let Some(block) = &self.cond_block
         {
-            // No Start/End pair fires for an `Empty`, so the param-less
-            // condition has to be pushed here or it is lost — which is
-            // most of them (`CanSummon`, `EquipShield`, `OpCanEscape`…).
+            // A param-less condition must be pushed here or it is lost: `Empty`
+            // fires no Start/End pair.
             if let (Some(scope), Some(name)) =
                 (block.parse::<CondScope>().ok(), attr_str(e, "name"))
             {
@@ -171,11 +144,7 @@ impl SkillParser {
                 });
             }
         }
-        // Self-closing leaf (e.g. an attribute-only tag with no text).
-        // Not pushed onto `path` since no matching `End` event follows
-        // — the one shape this loader reads here is `RestorationRandom`'s
-        // inner `<item id=".." count=".."/>`, sitting right inside an
-        // open group (`path` still at the group's depth, 5).
+        // Not pushed onto `path`: no `End` event follows.
         if self.in_effects
             && self.cur_effect_field == "items"
             && self.path.len() == 5
@@ -194,9 +163,8 @@ impl SkillParser {
             && self.path.len() == 4
             && e.name().as_ref() == "item"
         {
-            // `ChangeBody`'s `<templates><item templateId=".."
-            // minChance=".." maxChance=".."/>`: kept as a scalar
-            // `templates` param, `id,min,max` rows joined by `;`.
+            // Kept as a scalar `templates` param: `id,min,max` rows joined by
+            // `;`.
             if let (Some(id), Some(min), Some(max)) = (
                 attr_i32(e, "templateId"),
                 attr_i32(e, "minChance"),
@@ -215,11 +183,8 @@ impl SkillParser {
                 joined.push_str(&row);
             }
         } else if self.in_effects && self.path.len() == 2 && e.name().as_ref() == "effect" {
-            // A param-less self-closing `<effect name="X" />` (Spoil,
-            // Sweeper, ConsumeBody, …). No Start/End pair fires for an
-            // `Empty` element, so capture it here with empty params —
-            // otherwise the effect is silently dropped and the skill
-            // becomes a no-op.
+            // A self-closing effect must be captured here or it is silently
+            // dropped.
             if let Some(effect_name) = attr_str(e, "name") {
                 if self.cur_scope == EffectScope::Other {
                     record_dropped_scope(
@@ -248,20 +213,14 @@ impl SkillParser {
         }
     }
 
-    /// An opening tag.
     fn on_start(&mut self, e: &BytesStart<'_>, out: &mut ParsedSkills) {
         let name = e.name().as_ref().to_owned();
 
-        // Coverage record (PLAN_G34 §S0) — every `<condition>` in any
-        // of the three scopes, ported or not; `record_condition` drops
-        // the one that *is* enforced. Sits ahead of the branch chain
-        // because the chain only descends into the GENERAL block.
+        // Must stay ahead of the branch chain, which only descends into the
+        // general condition block.
 
         if self.path.is_empty() {
             if name != "skill" {
-                // The `<list>` document root (or anything else outside
-                // a `<skill>`) is not tracked — the stack is relative
-                // to `<skill>`, see its matching End guard below.
                 return;
             }
             self.skill_id = attr_i32(e, "id").unwrap_or(-1);
@@ -280,18 +239,12 @@ impl SkillParser {
             self.pending_range = None;
         } else if self.path.len() == 1 {
             self.cur_field.clone_from(&name);
-            // Any `<*Effects>` block opens the effect section; which one
-            // it is decides the scope every effect inside gets.
             if name.ends_with("ffects") {
                 self.in_effects = true;
                 self.cur_scope = name.parse().unwrap_or(EffectScope::Other);
             } else if name.ends_with("onditions") {
-                // Salvation's legacy `<conditions msgId addName>`
-                // blocks share this name with the skill-condition
-                // block. Java's `SkillData` reads only `<condition>`
-                // children of either, so a legacy block's `<and>`/
-                // `<not>`/`<player>` tree yields nothing — the same
-                // outcome here, since only `condition` is matched below.
+                // Legacy `<conditions msgId addName>` blocks share this name;
+                // only `<condition>` children are read.
                 self.cond_block = Some(name.clone());
             }
         } else if self.path.len() == 2
@@ -304,8 +257,6 @@ impl SkillParser {
         } else if self.path.len() == 2 && self.cond_block.is_some() && name == "condition" {
             self.cur_cond_name = attr_str(e, "name");
         } else if self.path.len() == 4 && self.cond_block.is_some() && name == "value" {
-            // `<condition><amount><value level="2">…` — same shape as an
-            // effect param one level shallower.
             self.pending_level = attr_i32(e, "level").unwrap_or(0);
             self.pending_range = ranged_bounds(e);
         } else if self.path.len() == 3 && self.cond_block.is_some() {
@@ -337,36 +288,27 @@ impl SkillParser {
             && self.cur_effect_field == "items"
             && name == "item"
         {
-            // `RestorationRandom`'s outer `<item chance="30">` group tag.
             self.cur_group_chance = attr_f64(e, "chance").unwrap_or(0.0);
             self.cur_group_items = Vec::new();
         }
         self.path.push(name);
     }
 
-    /// A non-empty, trimmed text node.
     fn on_text(&mut self, text: &str) {
         if self.cond_block.is_some() {
             match self.path.len() {
-                // `<condition><range>10</range>` — a plain scalar param,
-                // stored at level 0 so `value_at`'s fallback finds it at
-                // every level.
                 4 => {
                     self.cur_cond_params
                         .entry(self.cur_cond_field.clone())
                         .or_default()
                         .insert(0, text.to_string());
                 }
-                // `<condition><weaponType><item>DUAL</item>…` — the two
-                // list-valued params in this datapack.
                 5 if self.path.last().is_some_and(|t| t == "item") => {
                     self.cur_cond_lists
                         .entry(self.cur_cond_field.clone())
                         .or_default()
                         .push(text.to_string());
                 }
-                // `<condition><amount><value …>` — level table, with
-                // ranged rows resolved per (level, sub) at finalize.
                 5 if self.pending_range.is_some() => {
                     let mut row = self.pending_range.take().expect("checked");
                     row.text = text.to_string();
@@ -384,19 +326,13 @@ impl SkillParser {
                 _ => {}
             }
         } else if self.in_effects && self.cur_effect_field == "armorType" && self.path.len() == 5 {
-            // `<effect><armorType><item>MAGIC</item>...` — OR each armor
-            // kind's bit into the effect's condition mask.
             self.cur_effect_armor |= text.parse::<ArmorType>().unwrap_or_default().mask_bit();
         } else if self.in_effects && self.cur_effect_field == "weaponType" && self.path.len() == 5 {
-            // `<effect><weaponType><item>BOW</item>...` — OR each weapon
-            // kind's bit into the effect's weapon-condition mask.
             self.cur_effect_weapon |= text.parse::<WeaponType>().unwrap_or_default().mask_bit();
         } else if self.in_effects {
             match self.path.len() {
-                // Kept in the params as well, as Java's `StatSet` has
-                // it: the handlers that default an absent `<mode>` to
-                // something other than `DIFF` (`AbnormalTimeChange`,
-                // `KarmaCount`, `AbsorbDamage`) read it there.
+                // Kept in the params too: handlers that default an absent
+                // `<mode>` to something other than `DIFF` read it there.
                 4 if self.cur_effect_field == "mode" => {
                     self.cur_effect_mode = text.to_string();
                     self.cur_effect_params
@@ -404,18 +340,12 @@ impl SkillParser {
                         .or_default()
                         .insert(0, text.to_string());
                 }
-                // Directly under `<effect><param>SCALAR</param>`.
                 4 => {
                     self.cur_effect_params
                         .entry(self.cur_effect_field.clone())
                         .or_default()
                         .insert(0, text.to_string());
                 }
-                // `Restoration`'s `<items><itemId>…</itemId>…</items>`
-                // (the 28 "+N … Pack" skills): read as the flat params
-                // the handler asks for. F274: Java nests them in a
-                // `StatSet` under `items`, reads itemId 0 and gives
-                // nothing.
                 5 if self.cur_effect_field == "items"
                     && matches!(
                         self.path.last().map(String::as_str),
@@ -427,8 +357,6 @@ impl SkillParser {
                         .or_default()
                         .insert(0, text.to_string());
                 }
-                // `<effect><param><value fromLevel=… [fromSubLevel=…]>`
-                // — a ranged (possibly computed) row.
                 5 if self.pending_range.is_some() => {
                     let mut row = self.pending_range.take().expect("checked");
                     row.text = text.to_string();
@@ -437,7 +365,6 @@ impl SkillParser {
                         .or_default()
                         .push(row);
                 }
-                // `<effect><param><value level="N">...`
                 5 => {
                     self.cur_effect_params
                         .entry(self.cur_effect_field.clone())
@@ -448,18 +375,14 @@ impl SkillParser {
             }
         } else {
             match self.path.len() {
-                // `<field>SCALAR</field>` directly under `<skill>`.
                 2 => {
                     self.values
                         .entry(self.cur_field.clone())
                         .or_default()
                         .insert(0, text.to_string());
                 }
-                // `<field><value fromLevel=… [fromSubLevel=…]>` — a
-                // ranged (possibly computed) row. Before this branch
-                // these rows fell into the level-0 slot below, where
-                // the last row's `{…}` text clobbered the field's
-                // scalar fallback.
+                // Must stay ahead of the level-0 arm, or a ranged row's `{…}`
+                // text overwrites the scalar fallback.
                 3 if self.pending_range.is_some() => {
                     let mut row = self.pending_range.take().expect("checked");
                     row.text = text.to_string();
@@ -468,18 +391,13 @@ impl SkillParser {
                         .or_default()
                         .push(row);
                 }
-                // `<field><value level="N">...`
                 3 => {
                     self.values
                         .entry(self.cur_field.clone())
                         .or_default()
                         .insert(self.pending_level, text.to_string());
                 }
-                // `<attachSkillList><item><requiredSkillId>…
-                // <skillId>…` (Java `AttachSkillHolder.fromStatSet`):
-                // kept as one scalar, `required,skill` pairs joined by
-                // `;`. Every item on this dist lists the required
-                // toggle first and leaves both levels at 1.
+                // Kept as one scalar: `required,skill` pairs joined by `;`.
                 4 if self.cur_field == "attachSkillList" => {
                     let joined = self
                         .values
@@ -504,7 +422,6 @@ impl SkillParser {
         }
     }
 
-    /// A closing tag.
     fn on_end(&mut self, out: &mut ParsedSkills) {
         let closed = self.path.pop().unwrap_or_default();
         if closed == "skill" {
@@ -538,9 +455,6 @@ impl SkillParser {
             }
             self.cur_cond_name = None;
         } else if closed == "item" && self.in_effects && self.cur_effect_field == "items" {
-            // Closes a `RestorationRandom` group (the inner
-            // `<item id=".." count=".."/>` is self-closing, so this
-            // `End` only ever fires for the outer group tag).
             self.cur_restoration_groups.push(RestorationGroup {
                 chance: self.cur_group_chance,
                 items: std::mem::take(&mut self.cur_group_items),
@@ -567,45 +481,9 @@ impl SkillParser {
     }
 }
 
-/// Boot-time report of everything the skill parser dropped (G34 §S0).
-///
-/// The parser is **fail-open**: an unrecognised `<effect name>` / `<condition>`
-/// / `targetType` / … is silently ignored, so a skill can cast, animate, burn
-/// MP and enter reuse while doing nothing. This report exists so that is not
-/// rediscovered one player report at a time.
-///
-/// It reports *why* a gap is ignored rather than only how many there are, by
-/// splitting each category against the skill trees:
-///
-/// * **Reachable** — the name sits on a skill some tree can actually put on a
-///   character. That is real parity debt, so the line is a `warn!` naming the
-///   exact skill ids: someone can hit it in game today.
-/// * **Unreachable** — everything else: a name only on skills no tree
-///   references. Ignoring those is a *decision*, so the line is an `info!` —
-///   porting them would grow the port without changing anything a player can
-///   reach.
-///
-/// The split needs the skill trees, which is why this runs from
-/// `GameData::load` once they are parsed rather than inside
-/// `SkillData::load_from` (where the old version could only ever print raw
-/// totals, and said so).
-///
-/// **This is a log line, not the gate.** The authority is
-/// `coverage_census::datapack_skill_coverage_census`, which does the same
-/// intersection against the raw XML — deliberately not through these loaders,
-/// so it cannot measure the port against itself — and asserts a named
-/// `(skill_id, reason)` list rather than a count.
-///
-/// That list is [`super::RECORDED_OUT_OF_SCOPE`], which both readers share, and
-/// it splits the reachable half again. A reachable name every one of whose
-/// learnable carriers is recorded there is a *decision* and logs at `info!`
-/// with its reason; only an unrecorded one is the `warn!`. Without the split
-/// the two were one line, so Sweeper's deliberately apply-time `OpSweeper` gate
-/// re-raised itself as parity debt on every datapack load — a warning an
-/// operator cannot act on, which is how the category as a whole stops being
-/// read.
+/// Warns for gaps a learnable skill can hit, unless every such skill is in
+/// `RECORDED_OUT_OF_SCOPE`; the rest log at `info`. Needs the skill trees.
 pub fn log_gaps(gaps: &SkillGaps, learnable: &BTreeSet<i32>) {
-    /// The learnable ids behind one gap name, ascending.
     fn hits(ids: &BTreeSet<i32>, learnable: &BTreeSet<i32>) -> Vec<i32> {
         let mut hit: Vec<i32> = ids
             .iter()
@@ -616,7 +494,6 @@ pub fn log_gaps(gaps: &SkillGaps, learnable: &BTreeSet<i32>) {
         hit
     }
 
-    /// `Name (skill 1/2/3); …` — the work list, naming exact ids.
     fn named(rows: &[(&String, &BTreeSet<i32>)], learnable: &BTreeSet<i32>) -> String {
         rows.iter()
             .map(|(name, ids)| {
@@ -631,8 +508,6 @@ pub fn log_gaps(gaps: &SkillGaps, learnable: &BTreeSet<i32>) {
             .join("; ")
     }
 
-    /// `Name (skill 42: <recorded reason>); …` — the decisions, each with the
-    /// reason it is not a gap, so the line answers "why" without a code read.
     fn reasons(rows: &[(&String, &BTreeSet<i32>)], learnable: &BTreeSet<i32>) -> String {
         rows.iter()
             .map(|(name, ids)| {
@@ -647,7 +522,6 @@ pub fn log_gaps(gaps: &SkillGaps, learnable: &BTreeSet<i32>) {
             .join("; ")
     }
 
-    /// Worst-first `Name(count)`, capped so one line stays readable.
     fn summarise(mut top: Vec<(&str, usize)>, cap: usize) -> String {
         top.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(b.0)));
         let listed = top
@@ -667,16 +541,10 @@ pub fn log_gaps(gaps: &SkillGaps, learnable: &BTreeSet<i32>) {
             continue;
         }
 
-        // Split the names by whether any skill carrying them is learnable.
         let (reachable, off_chronicle): (Vec<_>, Vec<_>) = map
             .iter()
             .partition(|(_, ids)| ids.iter().any(|id| learnable.contains(id)));
 
-        // A reachable name is only an *alarm* when nobody has decided about
-        // it. Split it again by `RECORDED_OUT_OF_SCOPE`: a name whose every
-        // learnable carrier is on that list is a decision with a census test
-        // behind it, and re-raising it once per datapack load is how a real
-        // warning gets trained away.
         let (recorded, unrecorded): (Vec<_>, Vec<_>) = reachable
             .into_iter()
             .partition(|(_, ids)| is_recorded_decision(ids, learnable));

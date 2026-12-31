@@ -1,9 +1,3 @@
-//! Succubus Disciples (10375) — port of
-//! `dist/game/data/scripts/quests/Q10375_SuccubusDisciples/`: the disciples of
-//! the succubi for Zenya, two of them and then the other two, five of each,
-//! with the party, once, from 80 after "That Place, Succubus". F176 on the
-//! start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, MinLevel},
@@ -26,7 +20,6 @@ const SUCCUBUS_OF_SILENCE: i32 = 23198;
 const YOU_ARE_TRULY_AMAZING_FOR_DEFEATING_THE_SUCCUBUS_DISCIPLES: i32 = 537_551;
 
 const NEEDED: i32 = 5;
-/// The two disciples of a step.
 fn disciples(ctx: &QuestCtx) -> [i32; 2] {
     match ctx.cond() {
         1 => [SUCCUBUS_OF_DEATH, SUCCUBUS_OF_DARKNESS],
@@ -35,13 +28,11 @@ fn disciples(ctx: &QuestCtx) -> [i32; 2] {
     }
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "noLevel.html"),
     (Finished("Q10374_ThatPlaceSuccubus"), "restriction.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32140-02.htm", Show),
     ("32140-06.html", Accept),
@@ -90,8 +81,8 @@ impl QuestScript for Q10375SuccubusDisciples {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        // Java turns away all but the third class before it looks at the
-        // quest's state, so a finished quest too.
+        // The class is checked before the quest state, so a finished quest is
+        // turned away too.
         if !ctx.is_in_category("FOURTH_CLASS_GROUP") {
             return Some("noClass.html".to_string());
         }

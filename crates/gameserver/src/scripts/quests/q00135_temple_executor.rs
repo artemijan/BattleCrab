@@ -1,28 +1,12 @@
-//! Temple Executor (135) — port of
-//! `dist/game/data/scripts/quests/Q00135_TempleExecutor/`: Shegfield sends
-//! the player to Alex; ten each of stolen cargo, hate crystals and treasure
-//! maps from the Delu lizardmen buy Sonin's, Pano's and Alex's credentials,
-//! and Shegfield gives the Temple Executor's badge (for 137).
-//!
-//! F169: a kill credits a random party member on cond 3 but Java gives the
-//! drops to the killer and moves the member's cond by the killer's items;
-//! here both are the member's.
-//! F170: Shegfield's reward button pays at any step; here it needs the three
-//! credentials handed in.
-//! Round 22: Shegfield's and Alex's go-ahead buttons take their own step
-//! only, and every page answers at its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::lookup;
 
 pub const QUEST_NAME: &str = "Q00135_TempleExecutor";
 
-// NPCs
 const SHEGFIELD: i32 = 30068;
 const PANO: i32 = 30078;
 const ALEX: i32 = 30291;
 const SONIN: i32 = 31773;
-// Items
 const STOLEN_CARGO: i32 = 10328;
 const HATE_CRYSTAL: i32 = 10329;
 const OLD_TREASURE_MAP: i32 = 10330;
@@ -30,13 +14,13 @@ const SONINS_CREDENTIALS: i32 = 10331;
 const PANOS_CREDENTIALS: i32 = 10332;
 const ALEXS_CREDENTIALS: i32 = 10333;
 const BADGE_TEMPLE_EXECUTOR: i32 = 10334;
-// Monsters and their chance in 1000.
+// (monster, chance in 1000).
 const MOBS: [(i32, i32); 5] = [
-    (20781, 439), // Delu Lizardman Shaman
-    (21104, 439), // Delu Lizardman Supplier
-    (21105, 504), // Delu Lizardman Special Agent
-    (21106, 423), // Cursed Seer
-    (21107, 902), // Delu Lizardman Commander
+    (20781, 439),
+    (21104, 439),
+    (21105, 504),
+    (21106, 423),
+    (21107, 902),
 ];
 const MOB_IDS: [i32; 5] = [MOBS[0].0, MOBS[1].0, MOBS[2].0, MOBS[3].0, MOBS[4].0];
 
@@ -79,8 +63,6 @@ impl QuestScript for Q00135TempleExecutor {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
@@ -88,8 +70,6 @@ impl QuestScript for Q00135TempleExecutor {
             "30291-02a.html" | "30291-04.html" | "30291-05.html" | "30291-06.html"
             | "30068-08.html" | "30068-09.html" | "30068-10.html" => {}
             "30068-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;
@@ -97,8 +77,6 @@ impl QuestScript for Q00135TempleExecutor {
                     ctx.start_quest();
                 }
             }
-            // J, fixed: Java moves both from any step, sending a finished hunt
-            // back to the start.
             "30068-04.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "30291-07.html" if ctx.is_cond(2) && ctx.get_var("talk").is_some() => {
                 ctx.unset("talk");

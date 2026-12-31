@@ -1,23 +1,10 @@
-//! Make Formal Wear (37) — `quests/Q00037_MakeFormalWear`, Salvation's
-//! level-85 version. Alexis sends the player to Maid Leikar, who needs Jeremy's
-//! Ice Wine delivered to Mist and his cookies brought back; then the Sewing
-//! Kit, Jewel Box and Mysterious Cloth (quests 34–36), and finally the Dress
-//! Shoes Box (33), for the Formal Wear.
-//!
-//! The component quests are not gated on this one, as in Java. Java's step
-//! buttons check no cond, so the last one made the wear at any step for a
-//! holder of the shoes box and the others gave their items again or moved
-//! the quest back (round 5); here each answers at its own step only.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 
-// NPCs
 const ALEXIS: i32 = 30842;
 const LEIKAR: i32 = 31520;
 const JEREMY: i32 = 31521;
 const MIST: i32 = 31627;
-// Items
 const FORMAL_WEAR: i32 = 6408;
 const MYSTERIOUS_CLOTH: i32 = 7076;
 const JEWEL_BOX: i32 = 7077;
@@ -26,7 +13,6 @@ const DRESS_SHOES_BOX: i32 = 7113;
 const BOX_OF_COOKIES: i32 = 7159;
 const ICE_WINE: i32 = 7160;
 const SIGNET_RING: i32 = 7164;
-// Misc
 const MIN_LEVEL: i32 = 85;
 
 fn has(ctx: &QuestCtx, item: i32) -> bool {
@@ -101,8 +87,6 @@ impl QuestScript for Q00037MakeFormalWear {
         let cond = ctx.cond();
         match event {
             "30842-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;

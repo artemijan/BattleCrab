@@ -10,13 +10,10 @@ pub(crate) fn maybe_distance_too_far(world: &World, player_object_id: i32) {
     );
 }
 
-/// Object ids of the online players standing in the lair zone.
 pub fn players_in_lair_oids(world: &World, zone: i32) -> Vec<i32> {
     crate::game_loop::space::zones::players_in_zone(world, zone)
 }
 
-/// The first hero among `candidates`, by name — the one a boss calls out when
-/// its `…RecognizeHero` switch is on.
 pub(crate) fn first_hero_name(world: &World, candidates: &[i32]) -> Option<String> {
     candidates.iter().find_map(|&oid| {
         world
@@ -27,12 +24,7 @@ pub(crate) fn first_hero_name(world: &World, candidates: &[i32]) -> Option<Strin
     })
 }
 
-/// The line a boss names the first hero among `candidates` in, on the screen
-/// for 4 s.
 pub(crate) fn hero_greeting(world: &World, candidates: &[i32]) -> Option<Vec<u8>> {
-    /// `S1_YOU_CANNOT_HOPE_TO_DEFEAT_ME_WITH_YOUR_MEAGER_STRENGTH`; for Valakas
-    /// Java builds the same words as a plain string ("<name>!!!! You cannot
-    /// hope…").
     const HERO_GREETING: i32 = 1_000_520;
     let hero = first_hero_name(world, candidates)?;
     Some(network::server_packets::ex_show_screen_message_npc_string(
@@ -43,15 +35,11 @@ pub(crate) fn hero_greeting(world: &World, candidates: &[i32]) -> Option<Vec<u8>
     ))
 }
 
-/// A boss's `isInCombat()`: `getAI().isAutoAttacking()`, the attack stance a
-/// blow taken or a swing starts (`onActionAttacked` → `clientStartAutoAttack`)
-/// and its timeout ends — not the hate list, which outlasts the fight.
+/// The attack stance, not the hate list, which outlasts the fight.
 pub(crate) fn in_combat(world: &World, npc_oid: i32) -> bool {
     crate::game_loop::combat::has_attack_stance(world, npc_oid)
 }
 
-/// The guard a boss's `manageSkills` opens with: alive, and not
-/// `isCastingNow() || isCoreAIDisabled() || !isInCombat()`.
 pub(crate) fn may_choose_skill(world: &World, boss_oid: i32) -> bool {
     use data::model::components::combat::{Casting, CoreAiDisabled};
     !is_dead(world, boss_oid)
@@ -60,8 +48,6 @@ pub(crate) fn may_choose_skill(world: &World, boss_oid: i32) -> bool {
         && in_combat(world, boss_oid)
 }
 
-/// Every NPC standing in zone `zone_id` (Java `zone.getCharactersInside()`
-/// filtered to NPCs); none when the zone is not in the table.
 pub(crate) fn npcs_in_zone(world: &World, zone_id: i32) -> Vec<i32> {
     let Some(zone) = world.data.zone_data.by_id(zone_id) else {
         return Vec::new();
@@ -75,31 +61,24 @@ pub(crate) fn npcs_in_zone(world: &World, zone_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// Is the object inside a boss zone? Falls **open** when the zone table isn't
-/// loaded (minimal test worlds) — the dist always carries these zones, so the
-/// gates keyed on this never misfire in production.
+/// Falls open (inside) when the zone table is not loaded.
 pub(crate) fn in_boss_zone(world: &World, zone_id: i32, oid: i32) -> bool {
     let zone = world.data.zone_data.by_id(zone_id);
     world.has::<Position>(oid) && zone.is_none_or(|z| in_zone(world, oid, z))
 }
 
-/// The strict variant of [`in_boss_zone`]: a missing zone row counts as
-/// **outside** — for the anti-exploit gates (Valakas' kill-from-outside rule)
-/// where falling open would punish nobody but falling closed must not punish
-/// everybody in a world that genuinely has the zone.
+/// A missing zone counts as outside.
 pub(crate) fn in_boss_zone_strict(world: &World, zone_id: i32, oid: i32) -> bool {
     let zone = world.data.zone_data.by_id(zone_id);
     zone.is_some_and(|z| in_zone(world, oid, z))
 }
 
-/// The `npc_id`s alive in the open world (no instance).
 pub(crate) fn living_npcs(world: &World, npc_id: i32) -> Vec<i32> {
     let mut all = world.npcs_with_id(npc_id).to_vec();
     all.retain(|&n| instance_of(world, n) == 0 && !is_dead(world, n));
     all
 }
 
-/// The first of [`living_npcs`].
 pub(crate) fn living_npc(world: &World, npc_id: i32) -> Option<i32> {
     world
         .npcs_with_id(npc_id)

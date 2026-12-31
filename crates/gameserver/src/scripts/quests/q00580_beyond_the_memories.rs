@@ -1,12 +1,3 @@
-//! Beyond the Memories (580) — port of
-//! `dist/game/data/scripts/quests/Q00580_BeyondTheMemories/`: Hadel's daily
-//! for who has Penny's mission 561: 200 ghosts in the Harnak Underground
-//! Ruins.
-//!
-//! F176 on the start button. F212: the way into the ruins was open to
-//! anyone who had talked to Hadel once, the reward page thanked at any step,
-//! and a party's kill could fall to a member who had finished.
-
 use crate::game_loop::quests::tables::{
     ANY, DONE_FOR_TODAY, TalkPage,
     When::{At, Created, DoneToday, Started},
@@ -20,23 +11,20 @@ pub const QUEST_NAME: &str = "Q00580_BeyondTheMemories";
 const HADEL: i32 = 33344;
 #[rustfmt::skip]
 const MONSTERS: [i32; 18] = [
-    22931, 22932, 22933, // Krakia Bathus, Carcass, Lotus
-    22934, // Rakzan
-    22935, 22936, // Weiss Khan, Ele
-    22937, // Bamonti
-    22938, // Seknus
-    23349, // Noctum
-    22939, 22940, 22941, 22942, 22943, 22944, 22945, 22946, 23350, // Demonic ones
+    22931, 22932, 22933,
+    22934,
+    22935, 22936,
+    22937,
+    22938,
+    23349,
+    22939, 22940, 22941, 22942, 22943, 22944, 22945, 22946, 23350,
 ];
 const MIN_LEVEL: i32 = 85;
 const NEEDED: i32 = 200;
-/// How many ghosts have fallen; Java's name.
 const KILLS: &str = "AncientGhosts";
 const HARNAK_UNDERGROUND_RUINS: (i32, i32, i32) = (-114_700, 147_909, -7715);
-/// `NpcStringId.DEFEAT_MONSTERS_IN_THE_UNDERGROUND_RUINS`.
 const DEFEAT_MONSTERS: i32 = 58011;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, DONE_FOR_TODAY),
     (ANY, Created, "33344-01.htm"),

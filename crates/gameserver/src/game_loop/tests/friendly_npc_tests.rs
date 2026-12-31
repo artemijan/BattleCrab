@@ -1,7 +1,3 @@
-//! `FriendlyNpcAI` and the NPC normal follow, on Labyrinth of Belis' real
-//! templates: the Infiltration Officer (19155, `FriendlyNpc`) and an
-//! Operative (22998, `Monster`).
-
 use super::*;
 use crate::game_loop::npc::ai::follow;
 use data::model::components::space::NpcFollow;
@@ -26,8 +22,6 @@ fn distance_2d(world: &World, a: i32, b: i32) -> f64 {
     f64::from(pa.x - pb.x).hypot(f64::from(pa.y - pb.y))
 }
 
-/// `startFollow`: the NPC walks back to within 50–100 of its target every
-/// second, and gives up once the target is more than 3000 away.
 #[test]
 fn a_following_npc_keeps_up_and_gives_up_past_3000() {
     let (mut world, _rx) = belis_npcs_world();
@@ -44,7 +38,6 @@ fn a_following_npc_keeps_up_and_gives_up_past_3000() {
     assert!(!world.objects.has_component::<NpcFollow>(&officer));
 }
 
-/// `setIntention(MOVE_TO)` stops the follow.
 #[test]
 fn a_move_to_order_stops_the_follow() {
     let (mut world, _rx) = belis_npcs_world();
@@ -55,8 +48,6 @@ fn a_move_to_order_stops_the_follow() {
     assert_eq!(intention(&world, officer), NpcIntention::MoveTo);
 }
 
-/// `FriendlyNpc.addDamage`: a player's blow leaves no damage or hate, and
-/// `onActionAttacked` is empty, so the officer does not turn on them.
 #[test]
 fn a_friendly_npc_ignores_a_players_blow() {
     let (mut world, _rx) = belis_npcs_world();
@@ -73,9 +64,6 @@ fn a_friendly_npc_ignores_a_players_blow() {
     assert_eq!(intention(&world, officer), NpcIntention::Active);
 }
 
-/// A monster's blow is hated but not answered at once; once the spawn calm
-/// (`_globalAggro`) runs out, `thinkActive` takes the most hated as the
-/// attack target, and `thinkAttack` swings at it.
 #[test]
 fn a_friendly_npc_attacks_the_monster_that_hit_it_once_calm_ends() {
     let (mut world, _rx) = belis_npcs_world();
@@ -107,7 +95,6 @@ fn a_friendly_npc_attacks_the_monster_that_hit_it_once_calm_ends() {
     assert!(hp_of(&world, operative) < full, "the officer swung");
 }
 
-/// `thinkAttack` with a dead target: stop hating it and go back to ACTIVE.
 #[test]
 fn a_friendly_npc_drops_a_dead_target() {
     let (mut world, _rx) = belis_npcs_world();
@@ -130,7 +117,6 @@ fn a_friendly_npc_drops_a_dead_target() {
     assert_eq!(intention(&world, officer), NpcIntention::Active);
 }
 
-/// A monster that hates a `FriendlyNpc` attacks it like any other target.
 #[test]
 fn a_monster_attacks_a_hated_friendly_npc() {
     let (mut world, _rx) = belis_npcs_world();

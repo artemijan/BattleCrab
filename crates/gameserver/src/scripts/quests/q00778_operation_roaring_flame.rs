@@ -1,9 +1,3 @@
-//! Operation Roaring Flame (778) — port of
-//! `dist/game/data/scripts/quests/Q00778_OperationRoaringFlame/`: Five hundred
-//! of Turakan's letters and five hundred broken weapons from the Raiders'
-//! Crossroads for Bruener, daily, from 97 after "An Impending Threat". F176 on
-//! the start button.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -28,13 +22,11 @@ const ELMORE_NOBLE_BOX: i32 = 37022;
 const ENERGY_OF_DESTRUCTION: i32 = 35562;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33840-00.htm"),
     (Finished("Q10445_AnImpendingThreat"), "33840-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "Complete.html"),
     (ANY, Created, "33840-01.htm"),

@@ -1,9 +1,3 @@
-//! A Suspicious Badge (10398) — port of
-//! `dist/game/data/scripts/quests/Q10398_ASuspiciousBadge/`: Andy's fifty
-//! badges from the Sea of Spores, for Bacon.
-//!
-//! F176: Andy's start button checks nothing; the port checks his offer.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Levels, NotRace},
@@ -20,27 +14,19 @@ pub const QUEST_NAME: &str = "Q10398_ASuspiciousBadge";
 
 const ANDY: i32 = 33845;
 const BACON: i32 = 33846;
-pub(in crate::scripts) const SEA_OF_SPORES_MONSTERS: [i32; 6] = [
-    20555, // Giant Fungus
-    20558, // Rotting Tree
-    23305, // Corroded Skeleton
-    23306, // Rotten Corpse
-    23307, // Corpse Spider
-    23308, // Explosive Spider
-];
+pub(in crate::scripts) const SEA_OF_SPORES_MONSTERS: [i32; 6] =
+    [20555, 20558, 23305, 23306, 23307, 23308];
 const BADGE: i32 = 36666;
 
 const MIN_LEVEL: i32 = 52;
 const MAX_LEVEL: i32 = 58;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33845-05.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33845-04.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33845-02.htm", Show),
     ("33845-03.html", Accept),
@@ -53,7 +39,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANDY, Created, "33845-01.htm"),
     (ANDY, At(1), "33845-03.html"),

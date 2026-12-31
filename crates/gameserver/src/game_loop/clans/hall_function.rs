@@ -1,14 +1,5 @@
-//! Clan-hall function upgrades (Java `ClanHall.addFunction`/`removeFunction` +
-//! `ResidenceFunction`) — the buy / expire / remove economics.
-//!
-//! Two payers, matching Java: the **initial purchase** is paid from the buying
-//! player's own inventory (`ClanHallManager.setFunction` → `takeItems(player)`);
-//! the weekly **renewal** on expiry (`ResidenceFunction.reactivate`) is paid from
-//! the owning clan's warehouse. A function that can't renew is removed.
-//!
-//! Staged: the buy/remove entry points are wired by the Clan Hall Manager NPC's
-//! function menu; the per-type benefits (HP/MP regen, teleport, buffs) are their
-//! own slices.
+//! The first purchase is paid from the buyer's inventory, each renewal from the
+//! clan warehouse; a function that cannot renew is removed.
 
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::skills::skill_by_id;
@@ -20,30 +11,19 @@ use data::model::components::skills::Reuses;
 use data::model::components::stats::Vitals;
 use db::DbCommand;
 
-/// Java `ALLOWED_BUFFS` — the support-magic skills the BUFF function may cast:
-/// the standard NPC-buff line (4342–4360) and the Melody / Harmony buffs
-/// (15374–15377, 15380–15382) of `funcBuffs_1..4.html`.
 const ALLOWED_BUFFS: &[i32] = &[
     4342, 4343, 4344, 4346, 4345, 15374, 15375, 4347, 4349, 4350, 4348, 15376, 15377, 4351, 4352,
     4353, 4358, 4354, 15380, 15381, 15382, 4355, 4356, 4357, 4359, 4360,
 ];
 
-/// What a buff-function cast decided (Java `ClanHallManager` `buffs` branch).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BuffCastOutcome {
-    /// Buff cast on the caller.
     Cast,
-    /// The token wasn't a `<id>_<lvl>` in `ALLOWED_BUFFS` (Java ignores it).
     NotAllowed,
-    /// The manager NPC lacks the MP to cast it.
     NotEnoughMp,
-    /// The skill is still on the NPC's reuse timer.
     OnReuse,
 }
 
-/// `ClanHallManager` `useFunctions buffs <id>_<lvl>`: the manager NPC casts a
-/// support buff on the caller, gated on being an allowed buff, the NPC's MP,
-/// and the NPC's reuse timer (Java `castSkill` → `npc.doCast`).
 pub(crate) fn cast_hall_buff(
     world: &mut World,
     npc_oid: i32,
@@ -62,7 +42,6 @@ pub(crate) fn cast_hall_buff(
     let Some(skill) = skill_by_id(world, skill_id, skill_lvl) else {
         return BuffCastOutcome::NotAllowed;
     };
-    // Java: `npc.getCurrentMp() < (mpConsume + mpInitialConsume)`.
     let cost = f64::from(skill.mp_consume + skill.mp_initial_consume);
     let npc_mp = world
         .objects
@@ -71,7 +50,6 @@ pub(crate) fn cast_hall_buff(
     if npc_mp < cost {
         return BuffCastOutcome::NotEnoughMp;
     }
-    // Java `npc.isSkillDisabled` — the reuse timer.
     let on_reuse = world
         .objects
         .get_component::<Reuses>(&npc_oid)
@@ -80,26 +58,18 @@ pub(crate) fn cast_hall_buff(
     if on_reuse {
         return BuffCastOutcome::OnReuse;
     }
-    // `castSkill(npc, player, skill)`: `npc.setTarget(player); npc.doCast(skill)`
-    // — a real cast with its cast time, MP cost and reuse.
     crate::game_loop::npc::cast::cast_checked(world, npc_oid, player_oid, &skill);
     BuffCastOutcome::Cast
 }
 
-/// What `setFunction` decided.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum FunctionOutcome {
-    /// Bought (and scheduled to expire after its rental period).
     Bought,
-    /// No such `(func_id, level)` in the catalogue.
     NoSuchFunction,
-    /// The hall already has this exact function level.
     AlreadyActive,
-    /// The buyer's inventory can't cover the cost.
     NotEnough,
 }
 
-/// The level of an active function on a hall (0 = none).
 pub(crate) fn function_level(world: &World, hall_id: i32, func_id: i32) -> i32 {
     world
         .clan_hall_functions
@@ -108,9 +78,6 @@ pub(crate) fn function_level(world: &World, hall_id: i32, func_id: i32) -> i32 {
         .map_or(0, |f| f.level)
 }
 
-/// The benefit `value` of a hall's active function of a given type (Java
-/// `ResidenceFunction.getValue`), or `None` when the hall hasn't bought it. For
-/// the regen types this is the multiplier applied to a member's HP/MP regen.
 pub(crate) fn active_function_value(world: &World, hall_id: i32, type_name: &str) -> Option<f64> {
     let func_id = world.data.residence_functions.id_of_type(type_name)?;
     let level = function_level(world, hall_id, func_id);
@@ -124,12 +91,6 @@ pub(crate) fn active_function_value(world: &World, hall_id: i32, type_name: &str
         .map(|l| l.value)
 }
 
-/// `ClanHallManager.setFunction`: the owning-clan buyer purchases a function
-/// level, paying its cost from **their own inventory**. The function then rents
-/// for its `duration` before the expiry check.
-///
-/// Java's order: no template or not enough of the cost item first (both end on
-/// the `noAdena` page), and only then "this level is already active".
 pub(crate) fn buy_function(
     world: &mut World,
     hall_id: i32,
@@ -146,7 +107,6 @@ pub(crate) fn buy_function(
     else {
         return FunctionOutcome::NoSuchFunction;
     };
-    // `getQuestItemsCount(player, costId) >= costCount`.
     let has = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&buyer_oid)
@@ -154,12 +114,9 @@ pub(crate) fn buy_function(
     if !has {
         return FunctionOutcome::NotEnough;
     }
-    // Already at exactly this level? Java refuses (`getFunction(id, lv) != null`).
     if function_level(world, hall_id, func_id) == level {
         return FunctionOutcome::AlreadyActive;
     }
-    // `takeItems(player, costId, count)` → `destroyItemByItemId(…, true)`: the
-    // `InventoryUpdate`, then the "disappeared" message (adena has its own).
     let client_id = crate::game_loop::helpers::client_for_player(world, buyer_oid).unwrap_or(0);
     if tpl.cost_id == ADENA_ID {
         crate::game_loop::character::inventory::reduce_adena(
@@ -188,8 +145,6 @@ pub(crate) fn buy_function(
     FunctionOutcome::Bought
 }
 
-/// Record an active function, persist it, and arm its expiry (shared by a fresh
-/// purchase and a boot restore).
 pub(crate) fn set_function(
     world: &mut World,
     hall_id: i32,
@@ -211,7 +166,6 @@ pub(crate) fn set_function(
     arm_function_expiry(world, hall_id, func_id);
 }
 
-/// `ClanHall.removeFunction` — drop a function. Returns whether one was present.
 pub(crate) fn remove_function(world: &mut World, hall_id: i32, func_id: i32) -> bool {
     let removed = world
         .clan_hall_functions
@@ -226,7 +180,6 @@ pub(crate) fn remove_function(world: &mut World, hall_id: i32, func_id: i32) -> 
     removed
 }
 
-/// Arm the function's expiry check at its `expiration` (immediately if past).
 pub(crate) fn arm_function_expiry(world: &mut World, hall_id: i32, func_id: i32) {
     let now = commons::util::now_millis();
     let Some(expiration) = world
@@ -244,8 +197,6 @@ pub(crate) fn arm_function_expiry(world: &mut World, hall_id: i32, func_id: i32)
     );
 }
 
-/// The `!reactivate()` arm of `ResidenceFunction.onFunctionExpiration`:
-/// `removeFunction`, then `AgitDecoInfo` to the owning clan's online members.
 fn remove_expired_function(world: &mut World, hall_id: i32, func_id: i32) {
     remove_function(world, hall_id, func_id);
     let owner_id = world.clan_halls.get(&hall_id).map_or(0, |h| h.owner_id);
@@ -253,13 +204,10 @@ fn remove_expired_function(world: &mut World, hall_id: i32, func_id: i32) {
     crate::game_loop::clans::broadcast_to_clan(world, owner_id, &pkt);
 }
 
-/// `ResidenceFunction.onFunctionExpiration` → `reactivate`: charge the rental
-/// again from the owning clan's warehouse and extend it; if the warehouse can't
-/// pay, the function is removed and the clan's online members get the hall's
-/// `AgitDecoInfo` so the decoration disappears for them.
 pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i32) {
     let now = commons::util::now_millis();
-    // Still the active function? (A newer purchase may have replaced it.)
+    // A newer purchase may have replaced the function since this expiry was
+    // armed.
     let Some(level) = world
         .clan_hall_functions
         .get(&hall_id)
@@ -296,19 +244,12 @@ pub(crate) fn handle_function_expiry(world: &mut World, hall_id: i32, func_id: i
     set_function(world, hall_id, func_id, level, now + tpl.duration_ms);
 }
 
-/// Port of `serverpackets/AgitDecoInfo` — which stage (0 none, 1 or 2) each of
-/// a clan hall's decorations shows, from the levels of its active functions.
-/// The thresholds between stage 1 and 2 depend on the hall's grade.
-///
-/// Twelve bytes after the residence id, in Java's order: fireplace
-/// (`HP_REGEN`), carpet and statue (`MP_REGEN`, written twice), chandelier
-/// (`EXP_RESTORE`), mirror (TELEPORT), crystal (always 0), curtain (CURTAIN),
-/// magic curtain (ITEM), support (BUFF), flag (OUTERFLAG), front platform
-/// (PLATFORM), item create (ITEM again).
+/// Stage 0, 1 or 2 per decoration, twelve bytes in the client's order; the step
+/// from 1 to 2 depends on the hall's grade. `MP_REGEN` and ITEM each fill two
+/// slots and the crystal is always 0.
 pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
     use data::model::clan_hall::ClanHallGrade as G;
     let grade = world.clan_halls.get(&hall_id).map_or(G::None, |h| h.grade);
-    // `getFunction(type)` then `getLevel()`; a missing function reads 0.
     let level = |type_name: &str| -> i32 {
         world
             .data
@@ -322,7 +263,6 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
             })
             .map_or(0, |f| f.level)
     };
-    // 0 without the function, else 1 while `low` holds and 2 past it.
     let stage = |lvl: i32, low: bool| -> u8 {
         if lvl == 0 {
             0
@@ -333,7 +273,6 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
         }
     };
 
-    // The decorations that are at stage 1 on level 1 alone, whatever the grade.
     let plain_stage = |type_name: &str| -> u8 {
         let lvl = level(type_name);
         stage(lvl, lvl < 2)
@@ -343,7 +282,6 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
     w.write_u8(network::server_packets::opcodes::AGIT_DECO_INFO);
     w.write_i32(hall_id);
 
-    // Fireplace.
     let hp = level("HP_REGEN");
     w.write_u8(stage(
         hp,
@@ -352,7 +290,6 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
             || (grade == G::C && hp < 4)
             || (grade == G::B && hp < 5),
     ));
-    // Carpet, statue.
     let mp = level("MP_REGEN");
     let mp_stage = stage(
         mp,
@@ -362,19 +299,13 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
     );
     w.write_u8(mp_stage);
     w.write_u8(mp_stage);
-    // Chandelier.
     w.write_u8(plain_stage("EXP_RESTORE"));
-    // Mirror.
     w.write_u8(plain_stage("TELEPORT"));
-    // Crystal.
     w.write_u8(0);
-    // Curtain.
     w.write_u8(plain_stage("CURTAIN"));
-    // Magic curtain.
     let item = level("ITEM");
     let item_stage = stage(item, (grade == G::None && item < 2) || item < 3);
     w.write_u8(item_stage);
-    // Support.
     let buff = level("BUFF");
     w.write_u8(stage(
         buff,
@@ -383,11 +314,8 @@ pub(crate) fn agit_deco_info(world: &World, hall_id: i32) -> Vec<u8> {
             || (grade == G::C && buff < 5)
             || (grade == G::B && buff < 8),
     ));
-    // Flag.
     w.write_u8(plain_stage("OUTERFLAG"));
-    // Front platform.
     w.write_u8(plain_stage("PLATFORM"));
-    // Item create.
     w.write_u8(item_stage);
     w.into_bytes()
 }

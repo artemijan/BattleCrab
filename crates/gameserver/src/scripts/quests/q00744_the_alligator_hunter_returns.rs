@@ -1,12 +1,3 @@
-//! The Alligator Hunter Returns (744) — port of
-//! `dist/game/data/scripts/quests/Q00744_TheAlligatorHunterReturns/`, a
-//! repeatable: Bathis sends the player to Enron, 150 Alligator Leathers go
-//! to Head Blacksmith Flutter.
-//!
-//! F172: Java's start button and Enron's go-ahead button return no page,
-//! so the dialog just closes; the port shows the pages the buttons name.
-//! Round 22: Enron's and Flutter's buttons answer at their own NPC.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, MainClass},
     StartRule,
@@ -15,27 +6,17 @@ use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 
 pub const QUEST_NAME: &str = "Q00744_TheAlligatorHunterReturns";
 
-// NPCs
 const BATHIS: i32 = 30332;
 const ENRON: i32 = 33860;
 const FLUTTER: i32 = 30677;
 const MONSTERS: [i32; 9] = [
-    20135, // Alligator
-    20804, // Crokian Lad
-    20805, // Dailaon Lad
-    20806, // Crokian Lad Warrior
-    20807, // Farhite Lad
-    20808, // Nos Lad
-    20991, // Swamp Tribe
-    20992, // Swamp Alligator
-    20993, // Swamp Warrior
+    20135, 20804, 20805, 20806, 20807, 20808, 20991, 20992, 20993,
 ];
 const ALLIGATOR_LEATHER: i32 = 47046;
 
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 45;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "captain_bathia_q0744_02.htm"),
     (MainClass, "captain_bathia_q0744_03.htm"),
@@ -85,14 +66,10 @@ impl QuestScript for Q00744TheAlligatorHunterReturns {
                 ctx.start_quest();
                 Some(event.to_string())
             }
-            // J, fixed: Java acts on whichever NPC was last talked to; this button
-            // answers at its own NPC only.
             "enron_q0744_03.htm" if ctx.npc_id == ENRON && ctx.is_cond(1) => {
                 ctx.set_cond(2, false);
                 Some(event.to_string())
             }
-            // J, fixed: Java acts on whichever NPC was last talked to; this button
-            // answers at its own NPC only.
             "head_blacksmith_flutter_q0744_03.htm" if ctx.npc_id == FLUTTER && ctx.is_cond(3) => {
                 if ctx.player_level() < MIN_LEVEL {
                     return Some(ctx.no_quest_level_reward_html());

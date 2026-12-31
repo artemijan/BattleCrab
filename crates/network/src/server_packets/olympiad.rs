@@ -1,17 +1,12 @@
-//! Grand Olympiad packets: the mode switch, what the arena shows of the
-//! fighters, the result window, the spectators' match list and the heroes.
-
 use commons::network::{Field::U8, Opcode};
 use commons::number::ToNumber;
 
-/// `ExOlympiadMode` (`EX_OLYMPIAD_MODE`, 0xFE:0x7D): `2` for a fighter, `3`
-/// for a spectator, `0` out of either (the client swaps its HUD/camera).
+/// `mode`: 2 fighter, 3 spectator, 0 out of either.
 #[must_use]
 pub fn ex_olympiad_mode(mode: u8) -> Vec<u8> {
     0x7D_i16.packet(&[U8(mode)])
 }
 
-/// One hero row for [`ex_hero_list`].
 pub struct HeroListRow {
     pub name: String,
     pub class_id: i32,
@@ -22,8 +17,6 @@ pub struct HeroListRow {
     pub count: i32,
 }
 
-/// `ExHeroList` (`EX_HERO_LIST`, 0xFE:0x7A): the roll of currently-crowned
-/// heroes shown by the Monument of Heroes / Olympiad Manager.
 #[must_use]
 pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
     let mut w = 0x7A_i16.writer();
@@ -41,14 +34,12 @@ pub fn ex_hero_list(heroes: &[HeroListRow]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `ExOlympiadMatchEnd` (0xFE:0x2D): the arena is no longer a combat zone.
 #[must_use]
 pub fn ex_olympiad_match_end() -> Vec<u8> {
     0x2D_i16.packet(&[])
 }
 
-/// `ExOlympiadUserInfo` (0xFE:0x7B): the HP/CP bar of one side (1 or 2).
-/// `hp` and `cp` are `(current, maximum)`.
+/// `side` is 1 or 2; `hp` and `cp` are `(current, maximum)`.
 #[must_use]
 pub fn ex_olympiad_user_info(
     side: u8,
@@ -70,8 +61,6 @@ pub fn ex_olympiad_user_info(
     w.into_bytes()
 }
 
-/// `ExOlympiadSpelledInfo` (0xFE:0x7C): a fighter's effects, for the
-/// spectators.
 #[must_use]
 pub fn ex_olympiad_spelled_info(
     object_id: i32,
@@ -83,26 +72,22 @@ pub fn ex_olympiad_spelled_info(
     let shown = buffs.0.iter().filter(|b| b.on_buff_bar());
     w.write_i32(shown.clone().count().to_i32());
     for buff in shown {
-        // Sub level 0, `isAura() ? -1 : getTime()`.
         crate::enter_world::write_spelled_buff(&mut w, buff, now_tick, 0, true);
     }
     w.into_bytes()
 }
 
-/// One fighter's line of [`ex_olympiad_match_result`].
 pub struct OlympiadResultRow {
     pub name: String,
     pub clan_name: String,
     pub clan_id: i32,
     pub class_id: i32,
     pub damage: i32,
-    /// After the bout.
     pub points: i32,
     pub change: i32,
 }
 
-/// `ExOlympiadMatchResult` (`EX_RECEIVE_OLYMPIAD`, 0xFE:0xD5, type 1). `team`
-/// is the side that won: 1 or 2, or 0 for neither.
+/// `team` is the side that won: 1 or 2, 0 for neither.
 #[must_use]
 pub fn ex_olympiad_match_result(
     tie: bool,
@@ -112,7 +97,7 @@ pub fn ex_olympiad_match_result(
     loser: Option<&OlympiadResultRow>,
 ) -> Vec<u8> {
     let mut w = 0xD5_i16.writer();
-    w.write_i32(1); // 0 = match list, 1 = match result
+    w.write_i32(1);
     w.write_i32(i32::from(tie));
     w.write_string(winner_name);
     let win_team = if team == 0 { 1 } else { team };
@@ -133,27 +118,24 @@ pub fn ex_olympiad_match_result(
     w.into_bytes()
 }
 
-/// One ongoing match row for [`ex_olympiad_match_list`].
 pub struct OlympiadMatchRow {
-    /// Stadium/arena id (arena 1 = 0).
+    /// Arena 1 is 0.
     pub arena: i32,
     pub classed: bool,
     pub player_a: String,
     pub player_b: String,
 }
 
-/// `ExOlympiadMatchList` (`EX_RECEIVE_OLYMPIAD`, 0xFE:0xD5): the list of ongoing
-/// matches a spectator can jump between.
 #[must_use]
 pub fn ex_olympiad_match_list(games: &[OlympiadMatchRow]) -> Vec<u8> {
     let mut w = 0xD5_i16.writer();
-    w.write_i32(0); // 0 = match list (1 = match result)
+    w.write_i32(0);
     w.write_i32(games.len().to_i32());
     w.write_i32(0);
     for g in games {
         w.write_i32(g.arena);
         w.write_i32(if g.classed { 2 } else { 1 });
-        w.write_i32(2); // 2 = playing, 1 = standby
+        w.write_i32(2); // 2 playing, 1 standby.
         w.write_string(&g.player_a);
         w.write_string(&g.player_b);
     }

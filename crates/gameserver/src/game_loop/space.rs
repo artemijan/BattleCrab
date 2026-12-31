@@ -1,12 +1,3 @@
-//! Where a body is, what it can see and which volume it stands in — the
-//! modules that all resolve against the world-region grid.
-//!
-//! Movement proper ([`position`], [`movement`], [`boats`]) and the hazards that come with it
-//! ([`falling`], [`water`]); the zone membership a move revalidates
-//! ([`zones`], [`effect_zones`]); who becomes visible to whom
-//! ([`visibility`]); and the two ways a player leaves the shared map behind —
-//! a private [`instances`] world and the free-look camera of [`observation`].
-
 pub(crate) mod airships;
 pub(crate) mod boats;
 pub(crate) mod clan_airships;

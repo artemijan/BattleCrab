@@ -1,15 +1,3 @@
-//! Warehouse windows (`PrivateWarehouse`/`ClanWarehouse` bypass +
-//! `SendWareHouse*List`): open the deposit/withdraw windows and move items
-//! between the player's [`Inventory`] and the active [`Warehouse`].
-//!
-//! Two warehouses share this code, distinguished by the player's
-//! [`ActiveWarehouse`] (set by the bypass, since the client packets carry no
-//! type): the personal warehouse is a `Warehouse` component on the player; the
-//! clan warehouse lives on [`Clan`](data::model::clan::Clan) in `world.clans`
-//! and is shared by every online member. Both persist — the personal one via
-//! `net::build_save_data`, the clan one via [`persist_clan_warehouse`] on every
-//! change.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{player_and_fields, player_of, send_sm_bare_to_client};
@@ -26,15 +14,10 @@ use data::model::inventory::{
 use network::client_packets as cp;
 use network::server_packets as sp;
 
-// Java `SystemMessageId`s the warehouse bypasses answer with. `sm_ids` does
-// not carry them yet, so they are kept here under Java's names and ids.
 use network::server_packets::sm_ids::ONLY_CLANS_OF_CLAN_LEVEL_1_OR_ABOVE_CAN_USE_A_CLAN_WAREHOUSE;
 use network::server_packets::sm_ids::YOU_DO_NOT_HAVE_THE_RIGHT_TO_USE_THE_CLAN_WAREHOUSE;
 use network::server_packets::sm_ids::YOU_HAVE_NOT_DEPOSITED_ANY_ITEMS_IN_YOUR_WAREHOUSE;
 
-/// The container the player's [`ActiveWarehouse`] currently points at — the
-/// personal warehouse (a player component), the shared clan warehouse (in
-/// `world.clans`), or the freight (another player component).
 #[derive(Clone, Copy, PartialEq, Eq)]
 enum WhTarget {
     Private,
@@ -42,8 +25,6 @@ enum WhTarget {
     Freight,
 }
 
-/// Resolve the active-warehouse target. A `Clan` selection with no (valid) clan
-/// falls back to the personal warehouse.
 fn target(world: &World, player_oid: i32) -> WhTarget {
     match world
         .objects
@@ -62,7 +43,6 @@ fn target(world: &World, player_oid: i32) -> WhTarget {
     }
 }
 
-/// Read-only view of the target container's inner item list.
 fn container_ref(world: &World, player_oid: i32, target: WhTarget) -> Option<&Inventory> {
     match target {
         WhTarget::Private => world
@@ -77,7 +57,6 @@ fn container_ref(world: &World, player_oid: i32, target: WhTarget) -> Option<&In
     }
 }
 
-/// `whType` in the list packets (Java: `PRIVATE=1`, `CLAN=2`, `FREIGHT=1`).
 fn wh_type(target: WhTarget) -> i16 {
     match target {
         WhTarget::Clan(_) => sp::WH_TYPE_CLAN,
@@ -85,23 +64,12 @@ fn wh_type(target: WhTarget) -> i16 {
     }
 }
 
-/// Mark the player's active warehouse (the bypass sets this before opening a
-/// window; the deposit/withdraw handlers read it).
 pub(crate) fn set_active(world: &mut World, player_oid: i32, active: ActiveWarehouse) {
     world.objects.add_components(&player_oid, active);
 }
 
-/// `ClanWarehouse` bypass (`depositc`/`withdrawc`): gate on clan membership
-/// and clan level ≥ 1, each refusal with its message, then set the active
-/// warehouse to the clan one and open the window. `player_oid` doubles as the
-/// char id (persistent object ids).
-///
-/// Opening the withdraw window asks only for `ACCESS_WAREHOUSE`
-/// (`player.hasAccess`, which the leader always passes): a member holding it
-/// may **view** the clan warehouse. Who may actually take items out is
-/// `SendWareHouseWithDrawList`'s question ([`handle_withdraw`]): with
-/// `AltMembersCanWithdrawFromClanWH` **on** the same privilege, with it
-/// **off** — which is what this dist ships — only the clan leader.
+/// Viewing the clan warehouse needs only `ACCESS_WAREHOUSE`; who may take items
+/// out is decided in [`handle_withdraw`].
 pub(crate) fn open_clan(world: &mut World, client_id: u32, player_oid: i32, withdraw: bool) {
     let Some(player) = world.objects.get_component::<Player>(&player_oid) else {
         return;
@@ -109,7 +77,6 @@ pub(crate) fn open_clan(world: &mut World, client_id: u32, player_oid: i32, with
     let clan_id = player.clan_id;
     let privs = player.clan_privs;
     let Some(clan) = world.clans.get(&clan_id).filter(|_| clan_id != 0) else {
-        // `clan == null`.
         send_sm_bare_to_client(
             world,
             client_id,
@@ -141,17 +108,12 @@ pub(crate) fn open_clan(world: &mut World, client_id: u32, player_oid: i32, with
     }
 }
 
-/// The player about to see a warehouse window, and which container it shows.
-/// Java's warehouse bypass handlers call `setInventoryBlockingStatus(true)`
-/// before showing the window, same reason as the merchant list.
 fn opening_window(world: &mut World, client_id: u32) -> Option<(i32, WhTarget)> {
     let player_oid = player_of(world, client_id)?;
     inventory::block_inventory(world, player_oid);
     Some((player_oid, target(world, player_oid)))
 }
 
-/// `DepositP`/`DepositC` — show the deposit window (the inventory items that
-/// can go in).
 pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
     let Some((player_oid, tgt)) = opening_window(world, client_id) else {
         return;
@@ -159,8 +121,6 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
     let Some(inv) = world.objects.get_component::<Inventory>(&player_oid) else {
         return;
     };
-    // Java `getAvailableItems(true, isPrivate, false)` (`Item.isAvailable`
-    // over the unequipped items), then `isDepositable(isPrivate)`.
     let private = tgt == WhTarget::Private;
     let items: Vec<(&ItemInstance, &data::item_data::template::ItemTemplate)> = inv
         .unequipped_with_templates(&world.data.item_data)
@@ -184,12 +144,7 @@ pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
     }
 }
 
-/// `WithdrawP`/`WithdrawC`/`package_withdraw` — show the withdraw window (the
-/// active container's contents).
 pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
-    // `if (player.getActiveWarehouse().getSize() == 0)`: all three bypasses
-    // (`PrivateWarehouse`, `ClanWarehouse`, `Freight`) answer an empty
-    // container with the message and open nothing.
     if let Some(oid) = world.player_oid(client_id) {
         let tgt = target(world, oid);
         if container_ref(world, oid, tgt).is_none_or(|c| c.items().is_empty()) {
@@ -218,9 +173,6 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
         .filter_map(|it| world.data.item_data.get(it.item_id).map(|t| (it, t)))
         .collect();
     let adena = inventory::adena(world, player_oid);
-    // `writeItem(Item)` asks the item's owner (`asPlayer()`): the player for
-    // their own warehouse and freight, nobody for a clan's (its owner id is
-    // the clan's).
     let rows = match tgt {
         WhTarget::Clan(_) => network::enter_world::OwnerRows::default(),
         WhTarget::Private | WhTarget::Freight => crate::game_loop::items::conditions::owner_rows(
@@ -237,11 +189,6 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
     }
 }
 
-/// `Freight` bypass (`package_withdraw`): set the active warehouse to the
-/// player's freight and open the withdraw window (Java `Freight.useBypass`,
-/// the withdraw half). The send half — `package_deposit` → `PackageToList` →
-/// `RequestPackageSend`, which needs the account's character list and writes to
-/// a possibly-offline recipient's freight — is not yet wired.
 pub(crate) fn open_freight_withdraw(world: &mut World, client_id: u32) {
     let Some(player_oid) = player_of(world, client_id) else {
         return;
@@ -250,12 +197,6 @@ pub(crate) fn open_freight_withdraw(world: &mut World, client_id: u32) {
     open_withdraw_window(world, client_id);
 }
 
-/// The opening every warehouse transfer shares, in Java's order: the
-/// `Transaction` flood protector (charged here, since a refusal answers with
-/// `flood_text`), an active warehouse, the warehouse keeper (the last folk
-/// NPC, a warehouse within reach, unless GM), and the access level for any
-/// warehouse but the private one. Returns the target and whether it is the
-/// private warehouse (Java `warehouse instanceof PlayerWarehouse`).
 fn warehouse_opening(
     world: &mut World,
     client_id: u32,
@@ -268,8 +209,6 @@ fn warehouse_opening(
     if !world.objects.has_component::<ActiveWarehouse>(&player_oid) {
         return None;
     }
-    // `((manager == null) || !manager.isWarehouse() ||
-    // !manager.canInteract(player)) && !player.isGM()`.
     let manager_ok = world
         .objects
         .get_component::<data::model::components::player::LastFolkNpc>(&player_oid)
@@ -301,15 +240,11 @@ fn warehouse_opening(
     Some((tgt, private))
 }
 
-/// `!ALT_GAME_KARMA_PLAYER_CAN_USE_WAREHOUSE && (player.getReputation() < 0)`.
 fn karma_refused(world: &World, player_oid: i32) -> bool {
     !world.cfg.character.alt_karma_player_can_use_warehouse
         && world.comp_is::<Player>(player_oid, |p| p.reputation < 0)
 }
 
-/// Java `Item.isDepositable(isPrivateWareHouse)`: the template allows it, it
-/// is not worn, and outside the private warehouse it must be tradeable and
-/// not a shadow item (`_mana >= 0`).
 fn is_depositable(world: &World, player_oid: i32, item: &ItemInstance, private: bool) -> bool {
     let Some(t) = world.data.item_data.get(item.item_id) else {
         return false;
@@ -325,13 +260,10 @@ fn is_depositable(world: &World, player_oid: i32, item: &ItemInstance, private: 
                 && item.mana_left < 0))
 }
 
-/// `SendWareHouseDepositList` (0x3B): move the named items inventory → warehouse.
 pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::WarehouseItemList::read(body) else {
         return;
     };
-    // The rest of `readImpl`: `size > MAX_ITEM_IN_PACKET`, or a line with a
-    // count below 1, leaves `_items` null.
     if pkt.items.len() > world.cfg.character.max_item_in_packet().to_usize()
         || pkt.items.iter().any(|&(_, count)| count < 1)
     {
@@ -348,9 +280,8 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     ) else {
         return;
     };
-    // `player.hasItemRequest()` — depositing while an enchant, attribute or
-    // appearance window is open is the classic scroll-duplication exploit
-    // and punishes.
+    // Depositing while an item window is open is the scroll-duplication
+    // exploit, so it punishes.
     if crate::game_loop::helpers::has_item_request(world, player_oid) {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
@@ -362,18 +293,11 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     if karma_refused(world, player_oid) {
         return;
     }
-    // The fee: 30 adena per line ("Freight price from config or normal price
-    // per item slot (30)"), payable from adena that is not being deposited.
+    // 30 adena per line, paid from adena that is not being deposited.
     let fee = pkt.items.len().to_i64() * 30;
     let mut current_adena = inventory::adena(world, player_oid);
-    // Java's "Item Max Limit Check": count the slots this deposit needs — one
-    // per unit for a non-stackable, one for a stackable the warehouse doesn't
-    // hold yet — against the active container's cap, refusing the whole list
-    // with SM 1036.
     let mut slots: i64 = 0;
     for &(obj_id, count) in &pkt.items {
-        // `checkItemManipulation(objectId, count, "deposit")`: one bad line
-        // drops the whole list.
         let Some(item) = crate::game_loop::items::item_lock::check_item_manipulation(
             world, player_oid, obj_id, count,
         ) else {
@@ -411,18 +335,14 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
         send_sm_bare_to_client(world, client_id, sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
         return;
     }
-    // `player.getActiveTradeList() != null` returns. Java asks only after
-    // taking the fee, keeping it for nothing (F128); the port asks first.
+    // Checked before the fee is taken, so it is never kept for nothing.
     if world
         .objects
         .has_component::<data::model::components::commerce::Trade>(&player_oid)
     {
         return;
     }
-    // Java bug, fixed: Java takes the whole fee here and then skips the
-    // lines that are not depositable or not available, keeping their 30
-    // adena each. The fee is taken after the loop, for the lines that moved;
-    // the check above has already kept that much adena out of the deposit.
+    // The fee is taken after the loop, only for the lines that moved.
     let mut moved_lines: i64 = 0;
     for (obj_id, count) in pkt.items {
         let Some(item) = crate::game_loop::items::item_lock::check_item_manipulation(
@@ -451,10 +371,6 @@ pub(crate) fn handle_deposit(world: &mut World, client_id: u32, body: &[u8]) {
     inventory::send_inventory_item_list(world, player_oid);
 }
 
-/// The active container's slot cap: the private warehouse finalizes the
-/// dwarf/non-dwarf base through `Stat::StoragePrivate` (Expand Warehouse);
-/// clan warehouse and freight carry their config/Java constants (matching
-/// `ex_storage_max_count`'s reporting).
 fn warehouse_limit(world: &World, player_oid: i32, tgt: WhTarget) -> i32 {
     match tgt {
         WhTarget::Clan(_) => world.cfg.character.warehouse_slots_clan,
@@ -486,7 +402,6 @@ fn warehouse_limit(world: &World, player_oid: i32, tgt: WhTarget) -> i32 {
     }
 }
 
-/// `SendWareHouseWithDrawList` (0x3C): move the named items warehouse → inventory.
 pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::commerce::WarehouseItemList::read(body) else {
         return;
@@ -508,8 +423,6 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
     if karma_refused(world, player_oid) {
         return;
     }
-    // The clan warehouse: with `AltMembersCanWithdrawFromClanWH` the
-    // warehouse privilege (a silent refusal), else the leader only.
     if let WhTarget::Clan(clan_id) = tgt {
         let privs = world
             .objects
@@ -531,9 +444,6 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
             return;
         }
     }
-    // Java's first pass: every requested line must exist in the warehouse with
-    // enough count — a miss punishes and drops the whole batch — while the
-    // weight and the slots it needs add up.
     let mut weight: i64 = 0;
     let mut slots: i64 = 0;
     for &(obj_id, count) in &pkt.items {
@@ -584,17 +494,12 @@ pub(crate) fn handle_withdraw(world: &mut World, client_id: u32, body: &[u8]) {
     inventory::send_inventory_item_list(world, player_oid);
 }
 
-/// Move `count` of the instance `obj_id` between the inventory and the active
-/// warehouse. `deposit` = inventory → warehouse, else warehouse → inventory.
-/// The item moves whole; the handlers have already checked it may. Returns
-/// whether anything moved.
 fn transfer(world: &mut World, player_oid: i32, obj_id: i32, count: i64, deposit: bool) -> bool {
     if count <= 0 {
         return false;
     }
     let tgt = target(world, player_oid);
 
-    // Read the source instance's facts from whichever container it's in.
     let src_facts = {
         let src: Option<&Inventory> = if deposit {
             world.objects.get_component::<Inventory>(&player_oid)
@@ -607,7 +512,6 @@ fn transfer(world: &mut World, player_oid: i32, obj_id: i32, count: i64, deposit
         return false;
     };
     let move_count = count.min(held);
-    // Does the destination already hold a stack to merge into? (stackables only)
     let stackable = world
         .data
         .item_data
@@ -624,10 +528,8 @@ fn transfer(world: &mut World, player_oid: i32, obj_id: i32, count: i64, deposit
                 .is_some_and(has)
         }
     };
-    // A new destination stack/instance needs a fresh object id (the source may
-    // keep a partial stack, so its id can't be reused).
     let dst_oid = if stackable && dst_has_stack {
-        0 // merged — id unused
+        0
     } else {
         let Some(id) = world.alloc_object_id() else {
             return false;
@@ -635,10 +537,6 @@ fn transfer(world: &mut World, player_oid: i32, obj_id: i32, count: i64, deposit
         id
     };
 
-    // Apply: remove from source, insert into destination. The clan warehouse
-    // lives in `world.clans` (a different field from `world.objects`), so its
-    // borrow splits cleanly from the inventory's; the personal warehouse and
-    // freight are components on the same object, needing `get_many_mut`.
     match tgt {
         WhTarget::Clan(clan_id) => {
             let World {
@@ -691,10 +589,6 @@ fn transfer(world: &mut World, player_oid: i32, obj_id: i32, count: i64, deposit
     true
 }
 
-/// Remove `move_count` of `obj_id` from the source container and insert it into
-/// the destination (Java `transferItem`: the item moves with everything on
-/// it), directed by `deposit`. `container` is the warehouse/freight side; the
-/// inventory is always the other side.
 fn apply_move(
     inv: &mut Inventory,
     container: &mut Inventory,
@@ -716,13 +610,8 @@ fn apply_move(
     to.insert_moved(catalog, dst_oid, &src, move_count);
 }
 
-/// Flush the active container after a change. The clan warehouse persists on
-/// its own DB path (a shared, possibly-offline owner); the personal warehouse
-/// and freight ride the player's memory-first autosave, so they need no
-/// immediate flush here.
-///
 /// The player is saved along with the clan warehouse, the side the items left
-/// first (see `net::store_player_now`).
+/// first, or a crash duplicates them.
 fn persist_target(world: &mut World, player_oid: i32, deposit: bool) {
     let WhTarget::Clan(clan_id) = target(world, player_oid) else {
         return;
@@ -736,8 +625,6 @@ fn persist_target(world: &mut World, player_oid: i32, deposit: bool) {
     }
 }
 
-/// Emit a `StoreClanWarehouse` DB command for `clan_id`'s current contents
-/// (fire-and-forget delete-then-reinsert, mirroring the player item save).
 pub(crate) fn persist_clan_warehouse(world: &World, clan_id: i32) {
     if let Some(clan) = world.clans.get(&clan_id) {
         let items = clan.warehouse.to_rows_clan();
@@ -747,14 +634,6 @@ pub(crate) fn persist_clan_warehouse(world: &World, clan_id: i32) {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Freight send — `package_deposit` → `PackageToList` → `RequestPackageSendable
-// ItemList` → `RequestPackageSend` (Java `bypasshandlers/Freight` + the two
-// `RequestPackage*` packets).
-// ---------------------------------------------------------------------------
-
-/// `bypasshandlers/Freight`'s `package_deposit`: offer the account's other
-/// characters as freight recipients. Java refuses when the account has none.
 pub(crate) fn open_freight_send(world: &mut World, client_id: u32) {
     let chars = account_chars(world, client_id);
     let packet = if chars.is_empty() {
@@ -765,16 +644,14 @@ pub(crate) fn open_freight_send(world: &mut World, client_id: u32) {
     send_to_client(world, client_id, packet);
 }
 
-/// `RequestPackageSendableItemList` (0xA7): the sender's freightable items, for
-/// the recipient they picked. Java sends the window for any object id; the
-/// recipient is validated when the send actually arrives.
+/// The window is sent for any object id; the recipient is validated when the
+/// send arrives.
 pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player_oid, recipient)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
-    // The send's `new PlayerFreight(objectId)` reads the recipient's stored
-    // freight; an offline one's rows are read ahead here, so the send can
-    // refuse a full freight before anything moves.
+    // An offline recipient's freight is read ahead, so a full one refuses the
+    // send before anything moves.
     world
         .objects
         .remove_component::<FreightPreview>(&player_oid);
@@ -794,8 +671,6 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
     };
     let items: Vec<(&ItemInstance, &data::item_data::template::ItemTemplate)> = inv
         .unequipped_with_templates(&world.data.item_data)
-        // `getAvailableItems(true, true, true)`: `isAvailable` with adena and
-        // untradeables allowed, then freightable.
         .filter(|(it, t)| {
             crate::game_loop::items::item_lock::in_available_items(
                 world, player_oid, it, t, true, true,
@@ -815,28 +690,10 @@ pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, bo
     }
 }
 
-/// `RequestPackageSend` (0xA8): freight the listed items to another character
-/// on the account. Java's gate ladder, in order — the recipient must be one of
-/// the account's characters, the freight NPC must be in range, a negative
-/// reputation is refused (`AltKarmaPlayerCanUseWarehouse`), the destination
-/// freight must have room, and the `FreightPrice`-per-slot fee must be paid
-/// *before* anything moves.
-///
-/// The recipient is usually **offline**, so the items are written straight to
-/// their `items` rows (`loc = FREIGHT`) through the DB thread. When they are in
-/// the world, their live `Freight` component is updated instead — writing
-/// both would double the delivery, since a component flushes on its own. An
-/// unattended shop or a disconnect waiting out its combat time is in the world
-/// too: rows written past it went with its next save.
-///
-/// An offline recipient's rows are only on disk. Opening the send window for
-/// them reads the rows ahead ([`FreightPreview`]), so a full freight is
-/// refused here before anything moves, as Java's `new PlayerFreight(id)`
-/// does. A send that beats the preview is held ([`PendingFreightSend`]) and
-/// runs again when the preview lands. The DB thread still merges into the
-/// stacks already there and checks the cap again; a full freight the preview
-/// missed (another sender in between) is refused there, and
-/// [`on_freight_refused`] puts the items and the fee back.
+/// The fee is paid before anything moves. A recipient in the world gets the
+/// items in their live freight, never in rows (their next save would lose or
+/// double them); an offline one gets `items` rows. A send that beats the
+/// preview is held until it lands.
 pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((recipient, lines)) = read_package_send(body) else {
         return;
@@ -850,7 +707,6 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     {
         return;
     }
-    // `canPerformTransaction()`, after the stranger-id return.
     if !crate::game_loop::client::flood::allows_transaction(
         world,
         client_id,
@@ -858,14 +714,11 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     ) {
         return;
     }
-    // Java: the freight manager must be the last folk NPC and in talk range.
     let manager_in_range =
         crate::game_loop::combat::target::attackable::near_last_folk(world, player_oid);
     if !manager_in_range {
         return;
     }
-    // Java `player.hasItemRequest()` — freighting while an item window is
-    // open punishes (the same scroll-duplication exploit as the deposit).
     if crate::game_loop::helpers::has_item_request(world, player_oid) {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
@@ -874,7 +727,6 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         );
         return;
     }
-    // `player.getActiveTradeList() != null`.
     if world
         .objects
         .has_component::<data::model::components::commerce::Trade>(&player_oid)
@@ -890,14 +742,11 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
-    // Java bug, fixed: Java checks each line against the stack as it was, so
-    // a request naming one stack twice (N-1, then N) credited the recipient
-    // with 2N-1. A repeat drops the whole send, before the fee.
+    // A request naming one stack twice would credit more than it holds: drop
+    // the whole send before the fee.
     if crate::game_loop::items::item_lock::names_an_item_twice(lines.iter().map(|&(id, _)| id)) {
         return;
     }
-    // `checkItemManipulation(objectId, count, "freight")`: one bad line
-    // drops the whole send.
     if lines.iter().any(|&(object_id, count)| {
         crate::game_loop::items::item_lock::check_item_manipulation(
             world, player_oid, object_id, count,
@@ -906,15 +755,14 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     }) {
         return;
     }
-    // Resolve each line against the inventory: freightable, not equipped, held.
-    let mut moving: Vec<(i32, i32, i64, i32)> = Vec::new(); // (obj, item, count, enchant)
+    let mut moving: Vec<(i32, i32, i64, i32)> = Vec::new();
     {
         let Some(inv) = world.objects.get_component::<Inventory>(&player_oid) else {
             return;
         };
         for (object_id, count) in &lines {
             let Some(item) = inv.items().iter().find(|it| it.object_id == *object_id) else {
-                return; // Java aborts the whole send on an invalid line
+                return;
             };
             let freightable = world
                 .data
@@ -936,9 +784,6 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         .get_component::<FreightPreview>(&player_oid)
         .filter(|p| p.recipient == recipient)
         .map(|p| p.item_ids.clone());
-    // An offline recipient whose stored rows have not been read yet: read
-    // them, and hold the send until they are here, so the capacity check runs
-    // before anything moves.
     if preview.is_none() && recipient != player_oid && freight_of(world, recipient).is_none() {
         world.objects.add_components(
             &player_oid,
@@ -954,11 +799,6 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
 
-    // Slot check against the destination freight, then the fee.
-    // `PlayerFreight.validateCapacity`: `getSize() + slots <=
-    // ALT_FREIGHT_SLOTS` — what the freight already holds counts. Only a
-    // recipient who is here has it in memory; for an offline one this is the
-    // preview of their rows, and `AddFreightItems` checks again with the rows.
     let slots = destination_slots(world, recipient, preview.as_deref(), &moving);
     let held = freight_of(world, recipient)
         .map(|f| f.items().len().to_i32())
@@ -986,7 +826,6 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         send_sm_bare_to_client(world, client_id, sp::sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA);
         return;
     }
-    // The ids the items arrive under, before anything leaves the sender.
     let Some(new_oids) = moving
         .iter()
         .map(|_| world.alloc_object_id())
@@ -998,7 +837,6 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         inv.remove_item(ADENA_ID, fee);
     }
 
-    // Move the items out of the sender…
     let mut parcel = Inventory::new();
     for (&(object_id, _, count, _), new_oid) in moving.iter().zip(new_oids) {
         let Some(src) = world
@@ -1011,16 +849,12 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         if inventory::remove_inventory_item_change(world, player_oid, object_id, count).is_none() {
             continue;
         }
-        // The item moves whole (Java `transferItem`).
         parcel.insert_moved(&world.data.item_data, new_oid, &src, count);
     }
-    // …and into the recipient's freight: live if they are in the world, with a
-    // client or without; into the character waiting for its `EnterWorld`; else
-    // on disk.
     if delivery::put_live(world, recipient, Container::Freight, &parcel) {
         world.unsaved_moves.link(player_oid, recipient);
     } else if delivery::entering(world, recipient).is_some() {
-        // The rows are stored at once, so the sender is first.
+        // The rows are stored at once, so the sender is saved first.
         crate::game_loop::net::store_player_now(world, player_oid);
         delivery::store_absent(world, recipient, Container::Freight, &parcel);
     } else {
@@ -1030,7 +864,6 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
             .map(|r| r.item_id)
             .filter(|id| world.item_is(*id, |t| t.is_stackable))
             .collect();
-        // The preview now holds what this send stored, for a next send.
         if let Some(p) = world
             .objects
             .get_component_mut::<FreightPreview>(&player_oid)
@@ -1042,7 +875,7 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
                 }
             }
         }
-        // The rows are stored at once, so the sender is first.
+        // The rows are stored at once, so the sender is saved first.
         crate::game_loop::net::store_player_now(world, player_oid);
         let _ = world.db.send(db::DbCommand::AddFreightItems {
             owner_id: recipient,
@@ -1057,8 +890,6 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
     inventory::send_inventory_item_list(world, player_oid);
 }
 
-/// `DbEvent::FreightPreviewLoaded`: keep the offline recipient's stored
-/// freight on the sender, if they are still in game.
 pub(crate) fn on_freight_preview(
     world: &mut World,
     client_id: u32,
@@ -1075,7 +906,6 @@ pub(crate) fn on_freight_preview(
             item_ids,
         },
     );
-    // A send that arrived before the preview runs now.
     let held = world
         .objects
         .get_component::<PendingFreightSend>(&player_oid)
@@ -1089,10 +919,6 @@ pub(crate) fn on_freight_preview(
     }
 }
 
-/// `DbEvent::FreightRefused`: an offline recipient's freight had no room for
-/// a send (`PlayerFreight.validateCapacity` against their stored rows). Java
-/// refuses before anything moves; here the items and the fee had already left
-/// the sender, so they go back, with Java's line.
 pub(crate) fn on_freight_refused(
     world: &mut World,
     sender_id: i32,
@@ -1105,8 +931,8 @@ pub(crate) fn on_freight_refused(
     {
         parcel.insert_instance(&world.data.item_data, oid, ADENA_ID, fee, 0, -1);
     }
-    // The send saved the sender without them, and they are stored nowhere
-    // else. The sender may have left meanwhile, or be on the way back in.
+    // The sender was saved without these and they are stored nowhere else; the
+    // sender may have left meanwhile.
     delivery::hand_over(world, sender_id, Container::Bag, &parcel);
     if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_id) {
         send_sm_bare_to_client(
@@ -1118,8 +944,6 @@ pub(crate) fn on_freight_refused(
     }
 }
 
-/// The freight of a character that is in memory: in the world, or read and
-/// waiting for its `EnterWorld`.
 fn freight_of(world: &World, owner: i32) -> Option<&Inventory> {
     world
         .objects
@@ -1128,9 +952,8 @@ fn freight_of(world: &World, owner: i32) -> Option<&Inventory> {
         .or_else(|| delivery::entering(world, owner).map(|c| &c.freight.0))
 }
 
-/// `RequestPackageSend`'s body: the recipient's object id, then `(objectId,
-/// count)` pairs. A count below 1 drops the send: a line of 0 would leave an
-/// empty copy of the item, enchant and all, in the freight.
+/// A count below 1 drops the send: a line of 0 would leave an empty copy of the
+/// item, enchant and all, in the freight.
 fn read_package_send(body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     let mut r = commons::network::PacketReader::new(body);
     let recipient = r.read_i32()?;
@@ -1143,8 +966,6 @@ fn read_package_send(body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     all_counted.then_some((recipient, lines))
 }
 
-/// The account's other characters (Java `Player.getAccountChars()`), snapshotted
-/// on the session at character select.
 fn account_chars(world: &World, client_id: u32) -> Vec<(i32, String)> {
     match world.clients.get(&client_id) {
         Some(ClientSession::InGame(s)) => s.account_chars().to_vec(),
@@ -1152,9 +973,6 @@ fn account_chars(world: &World, client_id: u32) -> Vec<(i32, String)> {
     }
 }
 
-/// Java's slot math against the destination container: a non-stackable line
-/// costs one slot per unit, a stackable one costs a slot only when the freight
-/// doesn't already hold that item, and adena costs none.
 fn destination_slots(
     world: &World,
     recipient: i32,
@@ -1162,8 +980,6 @@ fn destination_slots(
     moving: &[(i32, i32, i64, i32)],
 ) -> i32 {
     let existing = freight_of(world, recipient);
-    // `warehouse.getItemByItemId(id) == null`, against the live freight or
-    // the offline one's stored rows.
     let holds = |item_id: i32| match existing {
         Some(f) => f.count_of(item_id) > 0,
         None => preview.is_some_and(|ids| ids.contains(&item_id)),

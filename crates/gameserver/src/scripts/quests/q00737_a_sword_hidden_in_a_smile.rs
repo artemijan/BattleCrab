@@ -1,9 +1,3 @@
-//! A Sword Hidden In A Smile (737) — port of
-//! `dist/game/data/scripts/quests/Q00737_ASwordHiddenInASmile/`: Ten to thirty
-//! proofs of liberty for Histy, daily, from 102 with the Giant Trackers'
-//! trust. F176 on the start button. F237: the larger missions could be taken
-//! by a forged button, or changed for another once under way.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, MinLevel},
     StartRule,
@@ -21,13 +15,11 @@ const BASIC_SUPPLY_BOX: i32 = 48254;
 const INTERMEDIATE_SUPPLY_BOX: i32 = 48255;
 const ADVANCED_SUPPLY_BOX: i32 = 48256;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34243-00.htm"),
     (FactionLevel(Faction::GiantTrackers, 4), "34243-00.htm"),
 ];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::GiantTrackers,
     npc: HISTY,

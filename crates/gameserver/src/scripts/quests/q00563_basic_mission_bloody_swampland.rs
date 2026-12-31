@@ -1,10 +1,3 @@
-//! Basic Mission: Bloody Swampland (563) — port of
-//! `dist/game/data/scripts/quests/Q00563_BasicMissionBloodySwampland/`:
-//! Penny's daily from 86 to 90, for the two quests of Vollodos (583, 584).
-//!
-//! F176 on the start button. F212: yesterday's 583 and 584 counted for
-//! today, and the reward did not need Vollodos at all.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::swampland_dailies;
@@ -18,7 +11,6 @@ const MAX_LEVEL: i32 = 90;
 
 pub struct Q00563BasicMissionBloodySwampland;
 
-/// Vollodos has been seen and both his quests are done.
 fn is_done(ctx: &QuestCtx) -> bool {
     ctx.is_cond(3)
         || ctx.is_cond(2)
@@ -57,7 +49,6 @@ impl QuestScript for Q00563BasicMissionBloodySwampland {
                 ctx.accept_quest()?;
             }
             "34413-06.html" if !is_done(ctx) => {
-                // Java's answer to a click before Vollodos's quests are done.
                 return ctx.is_started().then(|| "34413-07.html".to_string());
             }
             "34413-06.html" => {

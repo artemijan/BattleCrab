@@ -1,6 +1,3 @@
-//! Java's `scripts/ai/others/`: the AI scripts not tied to one area —
-//! managers, teleporters, services and shared monster behaviours.
-
 pub(in crate::scripts) mod aden_reconstructor_manager;
 pub(crate) mod adventure_guildsman;
 pub mod adventurers_guide;
@@ -55,7 +52,6 @@ pub(in crate::scripts) mod warrior_fishing_block;
 pub(in crate::scripts) mod weaver_olf;
 pub mod wyvern_manager;
 
-/// The npc's page for those it serves, and for everyone else.
 pub(in crate::scripts) fn page_by(serves: bool, [page, refusal]: [&str; 2]) -> String {
     if serves { page } else { refusal }.to_string()
 }

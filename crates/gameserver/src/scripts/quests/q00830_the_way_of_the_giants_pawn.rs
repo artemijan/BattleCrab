@@ -1,8 +1,3 @@
-//! The Way Of The Giants Pawn (830) — port of
-//! `dist/game/data/scripts/quests/Q00830_TheWayOfTheGiantsPawn/`: Forty-five
-//! of the revolutionaries' elite soldiers for Yeniche, daily, from 100. F176
-//! on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -24,13 +19,10 @@ const UNIT_ELITE_SOLDIER: [i32; 32] = [
 ];
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
-/// The `NpcString` of the counter in the quest log.
 const LOG: (i32, bool) = (83011, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34099-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34099-02.htm", Show),
     ("34099-03.htm", Show),
@@ -48,12 +40,9 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // Java: the finished-for-today page at either NPC, the new day's
-    // offer only at the start NPC.
-    // Java: the field NPC asks for the report at any step; its button
-    // pays at cond 2 only.
+    // The new day's offer is at the start NPC only; the field NPC asks for the
+    // report at any step, but its button pays at cond 2 only.
     (YENICHE, DoneToday, "34099-06.html"),
     (YENICHE, Created, "34099-01.htm"),
     (YENICHE, Started, "34099-05.html"),

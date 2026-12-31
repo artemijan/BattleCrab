@@ -1,19 +1,3 @@
-//! The Kartia Researcher's dailies (494–499) — port of
-//! `Q00494_IncarnationOfGreedZellakaGroup`,
-//! `Q00495_IncarnationOfJealousyPellineGroup`,
-//! `Q00496_IncarnationOfGluttonyKaliosGroup`,
-//! `Q00497_IncarnationOfGreedZellakaSolo`,
-//! `Q00498_IncarnationOfJealousyPellineSolo` and
-//! `Q00499_IncarnationOfGluttonyKaliosSolo` in
-//! `dist/game/data/scripts/quests/`: the boss of one Kartia's Labyrinth.
-//!
-//! F176 on the start buttons. F214: the kill counted only when a player
-//! struck the last blow, and in the labyrinth Adolph and the rest often do:
-//! here it counts for who is in there, in a party's within the party range.
-//! And a level gained on the way, which the labyrinth's own exp can bring,
-//! cost the reward of who was then too high, though the page speaks of a
-//! level too low.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 
 const KARTIA_RESEARCHER: i32 = 33647;
@@ -24,7 +8,6 @@ pub struct Incarnation {
     html_dir: &'static str,
     boss: [i32; 1],
     levels: (i32, i32),
-    /// The box for the kill.
     reward: i32,
     party: bool,
 }

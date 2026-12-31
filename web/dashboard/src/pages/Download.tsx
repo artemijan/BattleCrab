@@ -168,10 +168,6 @@ const CARDS: Record<Platform, () => ReactNode> = {
   linux: LinuxCard,
 };
 
-/**
- * All three systems, always visible, so everyone sees what is supported. They
- * are links to a `#hash`, which makes each system's page shareable.
- */
 function PlatformPicker({ selected, own }: { selected: Platform; own: Platform | null }) {
   return (
     <nav aria-label="Your system" className="grid grid-cols-3 gap-2 sm:gap-3">
@@ -201,11 +197,6 @@ function PlatformPicker({ selected, own }: { selected: Platform; own: Platform |
   );
 }
 
-/**
- * Why Windows and macOS warn, said plainly. Players who are told up front what
- * the warning is and why it appears trust the download; players who meet it
- * unannounced assume the worst.
- */
 function WhyWarnings() {
   return (
     <Panel className="animate-rise p-6 sm:p-7">
@@ -236,7 +227,6 @@ function WhyWarnings() {
 export function Download() {
   const { hash } = useLocation();
   const own = detectPlatform(navigator.userAgent);
-  // A phone has no client of its own; most of its owners play on Windows.
   const selected = platformFromHash(hash) ?? own ?? "windows";
   const Card = CARDS[selected];
 

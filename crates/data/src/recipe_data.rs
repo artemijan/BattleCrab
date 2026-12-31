@@ -1,12 +1,3 @@
-//! Port of `data/xml/RecipeData` + `data/holders/RecipeHolder`: the crafting
-//! recipes from `dist/game/data/Recipes.xml`. The runtime flow (recipe book,
-//! self-craft, manufacture stores) lives in `game_loop/commerce/crafting.rs`.
-//!
-//! Salvation's shape: `<recipe id name level itemId successRate isCommonRecipe
-//! [maxOfferingBonus] [maxOffering]>` holding `<materials>`, a `<product>`
-//! *group* (one item is picked by chance), the `<npcFee>` an NPC crafter
-//! takes, and the `<statUse><stat name val/>` costs (`StatusUpdateType`).
-
 use crate::xml::XmlTable;
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
@@ -16,7 +7,6 @@ use crate::xml::{attr_f64, attr_i32, attr_i64, attr_str};
 use quick_xml::events::Event;
 use tracing::warn;
 
-/// One `<product><item id count chance/>` (Java `ItemChanceHolder`).
 #[derive(Debug, Clone, Copy, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct RecipeProduct {
     pub item_id: i32,
@@ -24,42 +14,32 @@ pub struct RecipeProduct {
     pub chance: f64,
 }
 
-/// Port of `RecipeHolder` — one crafting recipe. `id` is the recipe *list* id
-/// used in the book/packets; `recipe_item_id` (Java `_itemId`) is the etc-item
-/// that teaches it.
+/// `id` is the recipe list id used in the book and packets; `recipe_item_id` is
+/// the item that teaches it.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct RecipeHolder {
     pub id: i32,
-    /// `level` — the create-item skill level needed to use it.
+    /// The create-item skill level needed to use the recipe.
     pub level: i32,
     pub recipe_item_id: i32,
     pub name: String,
-    /// `successRate` (%).
     pub success_rate: f64,
-    /// `isCommonRecipe`; [`Self::is_dwarven`] is its negation.
     pub is_common_recipe: bool,
-    /// `maxOfferingBonus`, defaulting to `max(0, 100 - successRate)`.
     pub max_offering_bonus: f64,
-    /// `maxOffering` (0 = the recipe takes no offering).
+    /// 0 means the recipe takes no offering.
     pub max_offering: i64,
-    /// `<materials>` — `(item_id, count)` consumed from the customer.
     pub materials: Vec<(i32, i64)>,
-    /// `<product>` — the group one result is drawn from.
     pub product_group: Vec<RecipeProduct>,
-    /// `<npcFee>` — what an NPC crafter takes.
     pub npc_fee: Vec<(i32, i64)>,
-    /// `<statUse>` — `(StatusUpdateType name, amount)` taken from the crafter.
     pub stat_use: Vec<(String, f64)>,
 }
 
 impl RecipeHolder {
-    /// Java `isDwarvenRecipe()`.
     #[must_use]
     pub fn is_dwarven(&self) -> bool {
         !self.is_common_recipe
     }
 
-    /// The `<statUse>` amount for `stat` (`CUR_MP`, `CUR_HP`, …), 0 if absent.
     #[must_use]
     pub fn stat_use(&self, stat: &str) -> f64 {
         self.stat_use
@@ -68,9 +48,7 @@ impl RecipeHolder {
             .map_or(0.0, |&(_, v)| v)
     }
 
-    /// Java `getRandomProduct()` given its `Rnd.get(100)` draw: walk the group
-    /// subtracting each chance until one outnumbers what is left. `None` when
-    /// the chances never do.
+    /// `roll` is in 0..100; `None` when the chances add up to no more than it.
     #[must_use]
     pub fn random_product(&self, roll: f64) -> Option<RecipeProduct> {
         let mut random = roll;
@@ -86,9 +64,7 @@ impl RecipeHolder {
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct RecipeData {
-    /// Keyed by recipe-list id (`_id`).
     recipes: FxHashMap<i32, RecipeHolder>,
-    /// `recipe_item_id` → list id, for the learning path (`getRecipeByItemId`).
     by_item: FxHashMap<i32, i32>,
 }
 
@@ -98,7 +74,6 @@ impl XmlTable for RecipeData {
     const ENTRIES: &'static str = "recipes";
 
     fn parse(&mut self, content: &str) {
-        /// Which `<item>` list the open child element feeds.
         #[derive(Clone, Copy)]
         enum List {
             Materials,
@@ -107,8 +82,6 @@ impl XmlTable for RecipeData {
         }
         let mut cur: Option<RecipeHolder> = None;
         let mut list: Option<List> = None;
-        // Each list id in the order the file first puts it (a replaced key
-        // keeps its place in Java's `FxHashMap` bucket).
         let mut first_seen: Vec<i32> = Vec::new();
         for event in xml::events(content) {
             match event {
@@ -214,13 +187,11 @@ impl RecipeData {
         self.recipes.insert(recipe.id, recipe);
     }
 
-    /// `getRecipeList(listId)`.
     #[must_use]
     pub fn get(&self, list_id: i32) -> Option<&RecipeHolder> {
         self.recipes.get(&list_id)
     }
 
-    /// `getRecipeByItemId(itemId)` — the recipe an etc-item teaches.
     #[must_use]
     pub fn by_recipe_item_id(&self, item_id: i32) -> Option<&RecipeHolder> {
         let id = self.by_item.get(&item_id)?;
@@ -237,15 +208,10 @@ impl RecipeData {
         self.recipes.is_empty()
     }
 
-    /// `getRecipeByItemId`'s `_recipes.values().stream()…findAny()`: the
-    /// first recipe teaching the item in Java's `FxHashMap<Integer, …>` order,
-    /// that is by bucket (`id & (capacity - 1)`; an `Integer` hashes to
-    /// itself and ids stay under 2¹⁶), then by first insertion. On the dist
-    /// only item 5008 is taught twice (recipes 138 and 436, a datapack typo
-    /// kept as written), and Java meets 138.
+    /// An item taught by two recipes resolves to the first by hash bucket (`id
+    /// & (capacity - 1)`), then by first insertion: item 5008 must give recipe
+    /// 138.
     fn index_by_item(&mut self, first_seen: &[i32]) {
-        // `FxHashMap`'s table: a power of two from 16 up, resized while the
-        // size passes 3/4 of it.
         let mut capacity: i64 = 16;
         while self.recipes.len().to_i64() > capacity * 3 / 4 {
             capacity *= 2;
@@ -273,9 +239,6 @@ mod tests {
         xml::parsed(RecipeData::parse, xml)
     }
 
-    /// Each `<item>` goes to the list it stands in. Java `put`s by id, so a
-    /// repeated id keeps the last recipe; one missing a required attribute is
-    /// skipped with its items.
     #[test]
     fn a_recipe_reads_its_lists_and_defaults() {
         let data = recipes(
@@ -333,8 +296,7 @@ mod tests {
         );
     }
 
-    /// Two recipes taught by one item: Java meets them in its hash map's
-    /// bucket order, so 17 (bucket 1 of 16) comes before 2.
+    /// 17 wins over 2 because it falls in an earlier hash bucket.
     #[test]
     fn an_item_teaching_two_recipes_gives_the_first_bucket() {
         let data = recipes(
@@ -346,8 +308,6 @@ mod tests {
         assert_eq!(data.by_recipe_item_id(900).map(|r| r.id), Some(17));
     }
 
-    /// `getRandomProduct` subtracts each chance from the draw until a product
-    /// outnumbers the remainder.
     #[test]
     fn random_product_walks_the_group_by_chance() {
         let p = |item_id, chance| RecipeProduct {

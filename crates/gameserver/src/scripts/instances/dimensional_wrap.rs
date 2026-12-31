@@ -1,18 +1,3 @@
-//! The Dimensional Warp (instance template 250) — port of
-//! `dist/game/data/scripts/instances/DimensionalWrap/`: thirty-five floors for
-//! one to four players, three waves to a floor and three more minutes for each
-//! cleared, with traps, salamanders and, the more Warp Crystals are paid, imps.
-//! Einster sends those who have finished the quests (10801–10805) straight up.
-//!
-//! F250: nothing recorded what opens the upper floors, so Einster sent nobody;
-//! his page names the quests, and they are asked of everyone inside. An imp
-//! came once in a hundred deaths whatever was paid, and the dearest price
-//! counted without being paid; a second press paid twice. The clock ran on one
-//! player, and the floors stopped when that one left. Going up left the timers
-//! of the floor below running; asked for a floor already passed, Einster
-//! emptied the one being fought on, which then could not be cleared. All traps
-//! reached as far as the last one set, and each skill caught one player.
-
 use crate::game_loop::character::inventory::{count_of, destroy_item_by_item_id};
 use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::helpers::{is_dead, player_name_or_empty, send_sm_to_player, send_to_player};
@@ -26,7 +11,6 @@ pub const TEMPLATE_ID: i32 = 250;
 
 const RESED: i32 = 33974;
 const EINSTER: i32 = 33975;
-/// Comes with the third wave.
 const INVISIBLE_FRAGMENT: i32 = 19564;
 const SALAMANDRA_GENERATOR: i32 = 19563;
 const SALAMANDRA_GENERATOR_DUMMY: i32 = 19480;
@@ -36,14 +20,12 @@ const DIMENSIONAL_IMP: i32 = 19553;
 const UNWORLDLY_IMP: i32 = 19554;
 const ABYSSAL_IMP: i32 = 19555;
 const ABYSSAL_MAKKUM: i32 = 26090;
-/// Everyone who must fall before a floor is cleared.
 const MONSTERS: [i32; 19] = [
     23462, 23463, 23464, 23465, 23467, 23468, 23469, 23470, 23471, 23472, 23474, 23475, 23476,
     23477, 23478, 23480, 23481, 23482, 23483,
 ];
 
 const HEAL_LIGHT: i32 = 19562;
-/// Three to hold, three to hurt and the light that heals.
 const TRAPS: [i32; 7] = [19556, 19557, 19558, 19559, 19560, 19561, HEAL_LIGHT];
 const TRAP_HOLD: i32 = 16409;
 const TRAP_AERIAL_YOKE: i32 = 16410;
@@ -55,7 +37,7 @@ const DARK_FORCES: i32 = 16415;
 const WARP_CRYSTAL: i32 = 39597;
 
 const LAST_FLOOR: i32 = 35;
-/// Past here Einster lets stragglers catch up.
+/// Past this floor Einster lets stragglers catch up.
 const ABYSS: i32 = 20;
 const ABYSS_AT: (i32, i32, i32) = (-76136, -216_216, 4040);
 
@@ -97,15 +79,14 @@ const UNWORLDLY_IMP_CRY: i32 = 1_802_625;
 const ABYSSAL_IMP_CRY: i32 = 1_802_626;
 const ENERGY_HAS_DISSIPATED: i32 = 1_802_593;
 const ZONE_WILL_CLOSE_SOON: i32 = 1_802_704;
-/// Do you know who it is that you face? … an important part of battle.
 const ARCHON_LINES: std::ops::RangeInclusive<i32> = 1_802_594..=1_802_599;
 
-/// Deaths in a thousand that bring an imp.
+/// Instance variable: deaths in a thousand that bring an imp.
 const CHANCE: &str = "chance";
 const THIRD_WAVE: &str = "ThirdWave";
 const ABYSS_OPEN: &str = "20thThirdWaveFinished";
 
-/// What runs on Einster, who stays from first to last.
+/// Timers that run on Einster, who stays from first to last.
 const CLOCKS: [&str; 7] = [
     "START_STAGE",
     "FIRST_SPAWN",
@@ -122,7 +103,6 @@ fn banner(ctx: &mut QuestCtx, world: i32, text: i32, ms: i32, params: &[&str]) {
     ctx.instance_screen_message_npc_string(world, text, TOP_CENTER, ms, true, params);
 }
 
-/// The instance's clock: a timer on the Einster of the first floor.
 fn clock(ctx: &mut QuestCtx, world: i32, event: &str, ms: i32) {
     if let Some(einster) = ctx.instance_npc(world, EINSTER) {
         ctx.add_timer(event, ms.to_u64(), einster, 0);
@@ -137,7 +117,6 @@ fn stop_clocks(ctx: &mut QuestCtx, world: i32, events: &[&str]) {
     }
 }
 
-/// `clean`: no more salamanders, traps or dark forces.
 fn quiet(ctx: &mut QuestCtx, world: i32) {
     stop_clocks(ctx, world, &["CHANGE_LOCATION", "DEBUFF_TASK"]);
     for id in [SALAMANDRA_GENERATOR, SALAMANDRA_GENERATOR_DUMMY] {
@@ -147,7 +126,6 @@ fn quiet(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// Everyone but Einster goes.
 fn empty(ctx: &mut QuestCtx, world: i32) {
     for npc in ctx.instance_all_alive_npcs(world) {
         if npc_id_of(ctx.world, npc) != Some(EINSTER) {
@@ -156,7 +134,6 @@ fn empty(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// One of a floor's groups, and what its hidden NPCs set off.
 fn place(ctx: &mut QuestCtx, world: i32, wave: &str) {
     let floor = ctx.instance_status(world);
     for npc in ctx.spawn_instance_group(world, &format!("{floor}_{wave}_spawn")) {
@@ -212,7 +189,6 @@ fn dark_forces(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// `crystals` in all, shared among those inside, for `chance` in a thousand.
 fn pay(ctx: &mut QuestCtx, world: i32, crystals: i64, chance: i64) {
     if ctx.instance_status(world) != 0 {
         return;
@@ -250,7 +226,6 @@ fn pay(ctx: &mut QuestCtx, world: i32, crystals: i64, chance: i64) {
     clock(ctx, world, "START_STAGE", 1000);
 }
 
-/// Straight to `floor`; whoever was left behind goes there alone.
 fn send_up(
     ctx: &mut QuestCtx,
     world: i32,
@@ -291,7 +266,6 @@ fn past_the_abyss(ctx: &QuestCtx, world: i32) -> bool {
 
 impl QuestScript for DimensionalWrap {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -471,7 +445,6 @@ impl QuestScript for DimensionalWrap {
     }
 }
 
-/// `DimensionalTrap`: every ten seconds, whoever is near.
 pub struct DimensionalTrap;
 
 impl QuestScript for DimensionalTrap {
@@ -524,7 +497,6 @@ impl QuestScript for DimensionalTrap {
     }
 }
 
-/// `DimensionalArchon`: comes as if called, and speaks.
 pub struct DimensionalArchon;
 
 impl QuestScript for DimensionalArchon {

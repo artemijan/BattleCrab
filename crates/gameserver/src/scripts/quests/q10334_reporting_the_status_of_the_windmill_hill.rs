@@ -1,7 +1,3 @@
-//! Reporting the Status of the Windmill Hill (10334) — port of
-//! `dist/game/data/scripts/quests/Q10334_ReportingTheStatusOfTheWindmillHill/`:
-//! Schunain sends the report back to Bathis.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     ANY, Button,
@@ -15,7 +11,6 @@ use crate::game_loop::quests::tables::{
 
 pub const QUEST_NAME: &str = "Q10334_ReportingTheStatusOfTheWindmillHill";
 
-// NPCs
 const SCHUNAIN: i32 = 33508;
 const BATHIS: i32 = 30332;
 
@@ -23,7 +18,6 @@ const MIN_LEVEL: i32 = 22;
 const MAX_LEVEL: i32 = 40;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33508-07.html"),
     (
@@ -33,11 +27,9 @@ const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33508-06.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33508-02.htm", Show),
     ("30332-02.html", Show),
-    // arrow hack
     (
         "33508-03.html",
         AcceptWith(&[SetCondQuietly(2), SetCondQuietly(1)]),
@@ -45,7 +37,6 @@ const BUTTONS: &[Button] = &[
     ("30332-03.html", Do(1, &[ExpSp(200_000, 48), Finish])),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SCHUNAIN, Created, "33508-01.htm"),
     (SCHUNAIN, Started, "33508-04.html"),

@@ -1,13 +1,3 @@
-//! Sakum's Impact (10337) — port of
-//! `dist/game/data/scripts/quests/Q10337_SakumsImpact/`: the Adventurers'
-//! Guildsman sends the player to Silvan, who wants fifteen Skeleton Warriors,
-//! twenty Ruin Imps and twenty-five bats; Lef pays.
-//!
-//! Java gives both start conditions an empty page, so a player who doesn't
-//! qualify isn't offered the quest at all. The bat counter shows in the
-//! quest log under id 27458, as Java writes it ("Somehow quest log react on
-//! bad ID, maybe client bug").
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Levels, NotRace},
@@ -22,7 +12,6 @@ use crate::scripts::quest_kinds::kills::{self, killed_var};
 
 pub const QUEST_NAME: &str = "Q10337_SakumsImpact";
 
-// NPCs
 const ADVENTURE_GUILDSMAN: i32 = 31795;
 const SILVAN: i32 = 33178;
 const LEF: i32 = 33510;
@@ -31,24 +20,20 @@ const RUIN_IMP: i32 = 20506;
 const RUIN_IMP_ELDER: i32 = 20507;
 const RUIN_BAT: i32 = 23023;
 const SCAVENGER_BAT: i32 = 20411;
-/// The id Java's quest log shows the bat counter under.
+/// The quest log shows the bat counter only under this id.
 const BAT_LOG_ID: i32 = 27458;
 
 const MIN_LEVEL: i32 = 28;
 const MAX_LEVEL: i32 = 40;
 const ERTHEIA: i32 = 6;
 
-/// The counters (by the id each is stored under) and their caps.
 const COUNTERS: [(i32, i32); 3] = [(SKELETON_WARRIOR, 15), (RUIN_IMP, 20), (SCAVENGER_BAT, 25)];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(NotRace(ERTHEIA), ""), (Levels(MIN_LEVEL, MAX_LEVEL), "")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31795-02.htm", Show),
     ("33178-02.html", Show),
-    // arrow hack
     (
         "31795-03.html",
         AcceptWith(&[SetCondQuietly(2), SetCondQuietly(1)]),
@@ -57,7 +42,6 @@ const BUTTONS: &[Button] = &[
     ("33510-04.html", Do(3, &[ExpSp(1_000_000, 156), Finish])),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ADVENTURE_GUILDSMAN, Created, "31795-01.htm"),
     (ADVENTURE_GUILDSMAN, Between(1, 3), "31795-04.html"),

@@ -1,11 +1,3 @@
-//! For The Pride (10881) — port of
-//! `dist/game/data/scripts/quests/Q10881_ForThePride/`: the trust of two of
-//! three factions, of level 6, for Logart Van Dyke's certificate, once, from
-//! 104 while Lionel's fifth test is on. F176 on the start button. F237: every
-//! page was asked for under another NPC's number, so the quest could not be
-//! taken; nobody writes the certificates of that trust, so the trust itself is
-//! looked at too; having two of the three was taken for having none.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, Holds, MinLevel},
@@ -46,14 +38,12 @@ fn trusted(ctx: &QuestCtx) -> bool {
         >= 2
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34236-00.htm"),
     (Begun("Q10879_ExaltedGuideToPower"), "34236-00.htm"),
     (Holds(LIONEL_HUNTERS_LIST_PART_5.0, 1), "noItem.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (DINFORD, Created, "34236-01.htm"),
     (DINFORD, MeetsAt(1, trusted), "34236-05.html"),

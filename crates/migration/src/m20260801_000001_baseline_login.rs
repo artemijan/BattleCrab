@@ -1,14 +1,5 @@
-//! Baseline: the four login-server tables.
-//!
-//! Transcribed from the Java installer's SQLite DDL (`dist/db_installer`, since
-//! removed). Column types are passed through verbatim (`MEDIUMINT`, `TINYINT`,
-//! …) on SQLite, so the schema matches the one the Java installer produced; on
-//! PostgreSQL `crate::dialect` maps each to the type its entity reads. Applied
-//! databases depend on it: change the schema with a new migration, not here.
-//!
-//! Every statement is `IF NOT EXISTS`, which is what lets `l2r-migrate up`
-//! adopt the live production database: it records the migration as applied
-//! without touching a single existing table.
+//! Applied databases depend on this baseline: change the schema with a new
+//! migration, not here.
 
 use sea_orm_migration::prelude::*;
 
@@ -18,7 +9,6 @@ use sea_orm_migration::sea_orm::{ConnectionTrait, DatabaseBackend};
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// Dropped in reverse order by `down`.
 const TABLES: &[&str] = &["accounts", "account_data", "accounts_ipauth", "gameservers"];
 
 #[async_trait::async_trait]
@@ -46,10 +36,8 @@ impl MigrationTrait for Migration {
     }
 }
 
-/// `accounts`
-///
-/// The entity's key is `rowid`. SQLite gives every table one implicitly;
-/// PostgreSQL has none, so there it is a real `SERIAL` column.
+/// SQLite gives every table a `rowid`; PostgreSQL does not, so there it is a
+/// real `SERIAL` column.
 async fn create_accounts(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     let mut table = Table::create();
     if manager.get_database_backend() == DatabaseBackend::Postgres {
@@ -160,7 +148,6 @@ async fn create_accounts(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `account_data`
 async fn create_account_data(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -195,7 +182,6 @@ async fn create_account_data(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `accounts_ipauth`
 async fn create_accounts_ipauth(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(
@@ -224,7 +210,6 @@ async fn create_accounts_ipauth(manager: &SchemaManager<'_>) -> Result<(), DbErr
     Ok(())
 }
 
-/// `gameservers`
 async fn create_gameservers(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     manager
         .create_table(

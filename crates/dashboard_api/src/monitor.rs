@@ -1,13 +1,3 @@
-//! Server monitoring — the dashboard half (`docs/MONITORING.md` §3, §5).
-//!
-//! Each game/login server samples itself into an in-memory ring
-//! (`commons::monitor`). This module polls those rings over loopback, is the
-//! sole writer of `metrics.db`, prunes past the retention window, and answers
-//! the `/admin/monitor` queries. It also asks
-//! the servers for their live client lists on demand (§10), which are never
-//! stored, passes on the Audit page's disconnects, and carries log searches to
-//! the server whose files they read (§6).
-
 pub mod store;
 pub mod wire;
 
@@ -29,43 +19,28 @@ use crate::config::DashboardConfig;
 use store::MetricsDb;
 use wire::WireSample;
 
-/// The servers' sample period (`Monitor.ini`'s `SampleSeconds` default). Query
-/// buckets are whole multiples of it, so a bucket never splits a sample.
+/// Query buckets are whole multiples of it, so a bucket never splits a sample.
 pub const SAMPLE_STEP_MS: i64 = 5000;
 
-/// How long one poll may take, connect to last byte. Loopback and at most an
-/// hour of samples, so anything near this is a wedged server.
 const POLL_TIMEOUT: Duration = Duration::from_secs(3);
 
-/// A full ring is ~720 lines of well under 1 KB; this is generous headroom and
-/// still a hard stop for anything misbehaving on the port.
 const MAX_POLL_BYTES: u64 = 8 * 1024 * 1024;
 
-/// A search answer carries up to `logsearch::MAX_HIT_BYTES` of matching lines,
-/// which JSON escaping can grow; this leaves room for that and stops a
-/// runaway answer all the same.
 const MAX_LOG_BYTES: u64 = 64 * 1024 * 1024;
 
-/// A search may take its whole deadline; this covers listing the files,
-/// serializing the hits, and the trip, on top.
 const LOG_TIMEOUT_SLACK: Duration = Duration::from_secs(5);
 
-/// Polls run this long after each period boundary, so the servers — which
-/// sample *on* the boundary — have already pushed the sample being fetched.
+/// Polls run this long after each period boundary, on which the servers sample.
 const POLL_OFFSET_MS: u64 = 1500;
 
 const PRUNE_EVERY: Duration = Duration::from_secs(3600);
 
-/// One `service=host:port` entry of `MonitorTargets`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Target {
     pub service: String,
     pub address: String,
 }
 
-/// Parses `MonitorTargets`. Malformed entries are an error, not skipped: a
-/// typo should fail loudly at boot rather than silently monitor one server.
-///
 /// # Errors
 ///
 /// When an entry is not `service=host:port` or names a service twice.
@@ -88,25 +63,18 @@ pub fn parse_targets(raw: &str) -> Result<Vec<Target>, String> {
     Ok(out)
 }
 
-/// What `/admin/monitor/services` reports for one target.
 #[derive(Debug, Clone, Default, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TargetStatus {
     pub service: String,
     pub address: String,
-    /// The last poll succeeded. A refused connection is the normal shape of a
-    /// stopped server.
     pub up: bool,
     pub last_poll_ms: Option<i64>,
-    /// Newest sample stored for this service.
     pub last_sample_ts: Option<i64>,
-    /// When the server's sampler started, from its newest sample.
     pub started_ms: Option<i64>,
     pub last_error: Option<String>,
 }
 
-/// How one target answered a request asked of every target at once: the
-/// client list, or the log stream listing.
 #[derive(Debug, Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TargetAnswer {
@@ -115,12 +83,9 @@ pub struct TargetAnswer {
     pub error: Option<String>,
 }
 
-/// What [`Monitor::kick_covered`] did.
 #[derive(Debug, Default)]
 pub struct KickSummary {
-    /// The connections it closed, as they were listed just before.
     pub kicked: Vec<ClientRecord>,
-    /// Targets that could not be asked, or could not kick.
     pub errors: Vec<String>,
 }
 
@@ -164,14 +129,12 @@ impl Monitor {
         }
     }
 
-    /// Send alerts to `webhook`; `None` sends none.
     #[must_use]
     pub fn with_alerts(mut self, webhook: Option<Webhook>) -> Self {
         self.alerts = webhook.map(|w| (w, Mutex::new(Rules::default())));
         self
     }
 
-    /// Ask the alert rules about one poll, and send what they say.
     fn alert(&self, ask: impl FnOnce(&mut Rules) -> Vec<String>) {
         if let Some((webhook, rules)) = &self.alerts {
             let messages = ask(&mut lock(rules));
@@ -185,7 +148,6 @@ impl Monitor {
         self.targets.iter().any(|t| t.service == service)
     }
 
-    /// Every target's status, in `MonitorTargets` order.
     pub fn statuses(&self) -> Vec<TargetStatus> {
         let status = lock(&self.status);
         self.targets
@@ -194,8 +156,6 @@ impl Monitor {
             .collect()
     }
 
-    /// Poll one target and store what it returned. Never fails the caller:
-    /// the outcome lands in the target's status instead.
     pub async fn poll(&self, target: &Target) {
         let outcome = self.poll_inner(target).await;
         let now = commons::util::now_millis();
@@ -218,8 +178,6 @@ impl Monitor {
                 }
             }
             Err(e) => {
-                // Logged only when a target starts failing, so a stopped
-                // server costs one line, not one every five seconds.
                 if !was_failing {
                     tracing::warn!(
                         "monitor: {} ({}) unavailable: {e}",
@@ -233,7 +191,6 @@ impl Monitor {
         }
     }
 
-    /// The samples stored, none when the server had nothing new.
     async fn poll_inner(&self, target: &Target) -> Result<Vec<WireSample>, String> {
         let since = self
             .db
@@ -252,8 +209,6 @@ impl Monitor {
         Ok(samples)
     }
 
-    /// Asks every target at once. A target that can't answer is reported in
-    /// its [`TargetAnswer`] and contributes no rows; the others still do.
     async fn ask_all<T, F, Fut>(&self, ask: F) -> (Vec<T>, Vec<TargetAnswer>)
     where
         T: Send + 'static,
@@ -271,7 +226,6 @@ impl Monitor {
                 answers.push(answer);
             }
         }
-        // MonitorTargets order, whichever answered first.
         answers.sort_by_key(|(i, _)| *i);
         let mut rows = Vec::new();
         let mut sources = Vec::with_capacity(answers.len());
@@ -296,21 +250,16 @@ impl Monitor {
         (rows, sources)
     }
 
-    /// Every target's live client list.
     pub async fn clients(&self) -> (Vec<ClientRecord>, Vec<TargetAnswer>) {
         self.ask_all(|target| async move { client_list(&target).await })
             .await
     }
 
-    /// Every target's log streams (§6), listed by the server that writes them.
     pub async fn log_streams(&self) -> (Vec<StreamInfo>, Vec<TargetAnswer>) {
         self.ask_all(|target| async move { log_streams(&target).await })
             .await
     }
 
-    /// Runs `search` on `service`, over its own files. The answer is the
-    /// server's `Outcome`, passed on as it came. `None` when `service` is not
-    /// a target.
     pub async fn log_search(
         &self,
         service: &str,
@@ -320,9 +269,8 @@ impl Monitor {
         Some(log_search(target, search).await)
     }
 
-    /// Asks `service` to close connection `id`, the one that opened at
-    /// `connected_ms`. `Ok(false)` when it is not open (it already left);
-    /// `None` when `service` is not a target.
+    /// `Ok(false)` when the connection is not open; `None` when `service` is
+    /// not a target.
     pub async fn kick(
         &self,
         service: &str,
@@ -333,9 +281,6 @@ impl Monitor {
         Some(kick(target, id, connected_ms).await)
     }
 
-    /// Closes every open connection, on every target, whose address `ban`
-    /// covers (`entities::repo::ip_bans::covering`). Asks for a fresh list
-    /// first, so it only kicks connections that exist now.
     pub async fn kick_covered(&self, ban: &str) -> KickSummary {
         let (clients, sources) = self.clients().await;
         let mut summary = KickSummary {
@@ -368,7 +313,6 @@ impl Monitor {
         }
     }
 
-    /// The poll loop. Runs until the process exits.
     pub async fn run(self: Arc<Self>) {
         let period_ms = self.poll_seconds * 1000;
         let mut last_prune: Option<Instant> = None;
@@ -388,8 +332,6 @@ impl Monitor {
     }
 }
 
-/// One request on the monitor channel: a line in, at most `max_bytes` of
-/// body out, all within `timeout`.
 async fn request(
     target: &Target,
     line: &str,
@@ -408,8 +350,6 @@ async fn request(
     .map_err(|e| e.to_string())
 }
 
-/// The rows of a poll's or a `clients` request's answer, each called a `what`
-/// in the log. Lines that do not parse are only logged.
 fn rows_of<T: serde::de::DeserializeOwned>(
     target: &Target,
     body: &str,
@@ -431,10 +371,8 @@ fn rows_of<T: serde::de::DeserializeOwned>(
     Ok(parsed.rows)
 }
 
-/// Refuses an answer with a row of another service than `target`'s. A target
-/// answering as some other service is almost always two ports swapped in
-/// `MonitorTargets`. Storing its samples under the configured name would put
-/// game traffic on the login server's charts.
+/// An answer from another service (usually two ports swapped in
+/// `MonitorTargets`) is refused, so it is not stored under the wrong name.
 fn check_service<'a>(
     target: &Target,
     mut services: impl Iterator<Item = &'a str>,
@@ -448,8 +386,6 @@ fn check_service<'a>(
     }
 }
 
-/// One target's `clients` answer. A target answering as another service is
-/// refused for the same reason [`Monitor::poll`] refuses its samples.
 async fn client_list(target: &Target) -> Result<Vec<ClientRecord>, String> {
     let body = request(target, "clients", MAX_POLL_BYTES, POLL_TIMEOUT).await?;
     rows_of(target, &body, "client line", |c: &ClientRecord| {
@@ -463,7 +399,6 @@ async fn kick(target: &Target, id: u64, connected_ms: u64) -> Result<bool, Strin
     wire::parse_kick(&body)
 }
 
-/// One target's `logs streams` answer, refused if it names another service.
 async fn log_streams(target: &Target) -> Result<Vec<StreamInfo>, String> {
     let body = request(target, "logs streams", MAX_POLL_BYTES, POLL_TIMEOUT).await?;
     let streams = wire::parse_streams(&body)?;
@@ -490,23 +425,15 @@ async fn log_search(
     }
 }
 
-/// The bucket width for a `range_ms` query returning at most `max_points`.
-///
-/// Buckets are epoch-aligned, so a range generally touches one more bucket
-/// than `range / width` — a width of at least `range / (max_points - 1)` is
-/// what keeps the count at or under `max_points`. Rounded up to a whole
-/// number of sample periods, so no bucket ever splits a sample.
+/// An epoch-aligned range can touch one bucket more than `range / width`, hence
+/// `max_points - 1`; the width is a whole number of sample periods.
 #[must_use]
 pub fn bucket_ms(range_ms: i64, max_points: i64) -> i64 {
     let gaps = max_points.max(2) - 1;
     let raw = (range_ms.max(1) + gaps - 1) / gaps;
-    // Round up to a whole number of periods (`i64::div_ceil` is unstable).
     ((raw + SAMPLE_STEP_MS - 1) / SAMPLE_STEP_MS).max(1) * SAMPLE_STEP_MS
 }
 
-/// Open `metrics.db` and start the poll loop, unless monitoring is disabled
-/// (`MonitorTargets` empty) or cannot start. Never fatal: the dashboard's
-/// account features must not go down over a monitoring problem.
 pub async fn start(config: &DashboardConfig) -> Option<Arc<Monitor>> {
     let targets = match parse_targets(&config.monitor_targets) {
         Ok(t) if t.is_empty() => {
@@ -519,9 +446,6 @@ pub async fn start(config: &DashboardConfig) -> Option<Arc<Monitor>> {
             return None;
         }
     };
-    // Resolved like the game database's URL — against the executable's
-    // directory — and logged absolute, so "where did the graphs go" has an
-    // answer in the journal (§7).
     let path = PathBuf::from(&config.metrics_database);
     let path = if path.is_absolute() {
         path
@@ -588,8 +512,6 @@ mod tests {
         let week = 7 * 86_400_000;
         let b = bucket_ms(week, 500);
         assert_eq!(b % SAMPLE_STEP_MS, 0);
-        // The off-by-one this guards: an epoch-aligned range touches
-        // floor(to/b) - floor(from/b) + 1 buckets, whatever its offset.
         for from in [0, 1, 2_500, b - 1, 1_759_000_003_217] {
             let to = from + week;
             let touched = (to - 1).div_euclid(b) - from.div_euclid(b) + 1;

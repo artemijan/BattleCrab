@@ -1,14 +1,3 @@
-//! Ye Sagira teleport devices — port of
-//! `dist/game/data/scripts/ai/areas/TalkingIsland/YeSegiraTeleportDevice/`:
-//! the devices between the village, the observatory, the ruins' exits and
-//! the five exploration areas. A new non-Ertheia character is flagged
-//! (`TI_YESEGIRA_MOVIE`) at creation; their first trip to the observatory
-//! plays the ruins' movie.
-//!
-//! The trip to area 5 also sends [`crate::scripts::quests::q10365_for_the_searchdog_king`] a
-//! `TELEPORT_TO_NEXT_STAGE` event in Java, which that quest does not handle;
-//! it is left out.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const TELEPORT_DEVICES: [i32; 14] = [
@@ -30,13 +19,9 @@ const LOCATIONS: [(&str, (i32, i32, i32)); 10] = [
 ];
 
 const MOVIE_VAR: &str = "TI_YESEGIRA_MOVIE";
-/// `Movie.SI_ILLUSION_03_QUE`.
 const SI_ILLUSION_03_QUE: i32 = 103;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 
-/// `onPlayerCreate` (`ON_PLAYER_CREATE`, global): the variables a new
-/// character of `race` starts with.
 #[must_use]
 pub fn on_player_create(race: i32) -> Vec<(String, String)> {
     if race == ERTHEIA {

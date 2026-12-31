@@ -1,13 +1,9 @@
-//! `GraciaSeeds.ini` — the Seed of Destruction's stages.
-
 use commons::config::{IniSection, PropertiesParser};
 use commons::number::ToNumber;
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct GraciaSeedsConfig {
-    /// `TiatKillCountForNextState`.
     pub tiat_kills: i64,
-    /// `Stage2Length`, in minutes.
     pub stage_2_minutes: i64,
 }
 

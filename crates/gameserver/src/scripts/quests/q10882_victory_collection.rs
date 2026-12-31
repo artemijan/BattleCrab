@@ -1,11 +1,3 @@
-//! Victory Collection (10882) — port of
-//! `dist/game/data/scripts/quests/Q10882_VictoryCollection/`: the four
-//! storybooks of the Mystic Tavern for Settlen's certificate, once, from 104
-//! while Lionel's fifth test is on. F176 on the start button. F237: the start
-//! button names a page that does not exist, so the quest could not be taken;
-//! the pages that count the stories are an item (48930) that does not exist,
-//! so they are counted here; the last button paid without the books.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, Holds, MinLevel},
@@ -28,14 +20,12 @@ const MIN_LEVEL: i32 = 104;
 const PAGES: i32 = 24;
 const PAGE_COUNT: &str = "covered_pages";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34180-00.htm"),
     (Begun("Q10879_ExaltedGuideToPower"), "34180-00.htm"),
     (Holds(LIONEL_HUNTERS_LIST_PART_5.0, 1), "noItem.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34180-01.htm"),
     (ANY, MeetsAt(2, books), "34180-05.htm"),
@@ -124,8 +114,6 @@ impl QuestScript for Q10882VictoryCollection {
             }
             let pages = ctx.get_int(PAGE_COUNT) + 1;
             ctx.set_var(PAGE_COUNT, pages.to_string());
-            // Java plays the item sound for every one, and the step's on top
-            // at the last.
             ctx.play_sound(quest_sounds::ITEMGET);
             if pages >= PAGES {
                 ctx.set_cond(2, true);

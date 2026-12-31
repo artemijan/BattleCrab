@@ -1,13 +1,3 @@
-//! Timing Is Everything (10447) — port of
-//! `dist/game/data/scripts/quests/Q10447_TimingIsEverything/`: the key to
-//! Nerva's temporary prison from the orcs of the plains, for Bruener, with the
-//! party, once, from 99 after "An Impending Threat"; now and then the orcs
-//! leave such a key to anyone. F176 on the start button. F237: a kill with
-//! nobody on the quest ended in an error, so nobody else ever found a key.
-//! Round 22: a killer out of range brings nothing; the quest key drops through
-//! `giveItemRandomly` (drop rate, champion, a key already held); the stray key
-//! is 3 %, not Java's 1 % (J, fixed: `getRandom(100) < 0.03` meant three in a hundred).
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, MinLevel},
@@ -29,13 +19,11 @@ const MIN_LEVEL: i32 = 99;
 const YOU_TOOK_DOWN_THE_NERVA_ORCS_AND_GOT_THEIR_TEMPORARY_PRISON_KEY: i32 = 1_802_328;
 const YOU_HAVE_OBTAINED_NERVA_S_TEMPORARY_PRISON_KEY: i32 = 1_802_304;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33840-00.htm"),
     (Finished("Q10445_AnImpendingThreat"), "33840-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33840-02.htm", Show),
     ("33840-03.htm", AcceptOnce(&[])),
@@ -45,7 +33,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33840-01.htm"),
     (ANY, At(1), "33840-04.html"),
@@ -98,15 +85,12 @@ impl QuestScript for Q10447TimingIsEverything {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let killer = ctx.player;
-        // `checkIfInRange(ALT_PARTY_RANGE, npc, killer, true)`: a killer
-        // farther off brings neither key.
         let range = ctx.world.cfg.character.alt_party_range;
         if !ctx.in_range_of_npc(killer, range, true) {
             return;
         }
-        // `giveItemRandomly(member, npc, KEY, 1, 1, 0.1, false)`: the quest
-        // drop rate and a champion's bonus apply, and one who already holds
-        // a key (from the chance below) moves on at once.
+        // The quest drop rate and champion bonus apply; a member who already
+        // holds a stray key moves on at once.
         if ctx.retarget_random_party_member(1, 3)
             && ctx.give_item_randomly(NARVAS_PRISON_KEY, 1, 1, 0.1, false)
         {
@@ -119,8 +103,6 @@ impl QuestScript for Q10447TimingIsEverything {
             return;
         }
         ctx.retarget(killer);
-        // J, fixed: Java's `getRandom(100) < 0.03` is true one time in a
-        // hundred; it meant 3 % (user decision 2026-12-24).
         if ctx.roll(100) < 3 {
             ctx.send_screen_message_npc_string(
                 YOU_HAVE_OBTAINED_NERVA_S_TEMPORARY_PRISON_KEY,

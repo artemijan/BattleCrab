@@ -1,18 +1,3 @@
-//! Live client listing — `docs/MONITORING.md` §10.
-//!
-//! Unlike samples, nothing here is buffered: a `clients` request on the
-//! monitor channel asks the server, right then, for one [`ClientRecord`] per
-//! open connection, and a `kick` request closes one of them. Each server
-//! answers through the [`Provider`] it installs with [`set_provider`]. The game server's provider is a request
-//! into the game loop (the session table belongs to the game thread). The
-//! login server's provider reads its own connection registry. A server that
-//! installs none answers with an error line.
-//!
-//! What the connection task knows, and the game thread doesn't, is the
-//! traffic. [`ConnectionStats`] is the connection's own counters: atomics the
-//! connection task bumps next to the server-wide `packets_in`/`bytes_in`
-//! counters, shared by `Arc` with whoever builds the record.
-
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicU64, Ordering};
 
@@ -20,9 +5,6 @@ use serde::{Deserialize, Serialize};
 
 use super::epoch_ms;
 
-/// One connection's traffic, counted where the server-wide counters are
-/// (`docs/MONITORING.md` §2): frames off the wire before decrypt, and frames
-/// written, header included.
 #[derive(Debug)]
 pub struct ConnectionStats {
     connected_ms: u64,
@@ -30,12 +12,10 @@ pub struct ConnectionStats {
     bytes_in: AtomicU64,
     packets_out: AtomicU64,
     bytes_out: AtomicU64,
-    /// `0` until the first inbound frame.
     last_in_ms: AtomicU64,
 }
 
 impl ConnectionStats {
-    /// Stamped with the current time as the connection's start.
     #[must_use]
     pub fn new() -> Self {
         Self::started_at(epoch_ms())
@@ -57,14 +37,12 @@ impl ConnectionStats {
         self.connected_ms
     }
 
-    /// One frame read off the socket, `wire_bytes` with its header.
     pub fn note_in(&self, wire_bytes: u64) {
         self.packets_in.fetch_add(1, Ordering::Relaxed);
         self.bytes_in.fetch_add(wire_bytes, Ordering::Relaxed);
         self.last_in_ms.store(epoch_ms(), Ordering::Relaxed);
     }
 
-    /// One socket write carrying `packets` frames in `wire_bytes` bytes.
     pub fn note_out(&self, packets: u64, wire_bytes: u64) {
         self.packets_out.fetch_add(packets, Ordering::Relaxed);
         self.bytes_out.fetch_add(wire_bytes, Ordering::Relaxed);
@@ -96,70 +74,39 @@ pub struct Traffic {
     pub bytes_in: u64,
     pub packets_out: u64,
     pub bytes_out: u64,
-    /// When the client last sent anything, epoch ms. `None` before its first
-    /// frame.
     pub last_packet_ms: Option<u64>,
 }
 
-/// One open connection, as the dashboard's Audit page shows it.
-///
-/// camelCase on the wire, unlike a sample line: the dashboard hands records
-/// to the browser as they are, so this is the one shape end to end.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct ClientRecord {
-    /// Set by the channel from the server's logging name; whatever a
-    /// provider puts here is overwritten.
     #[serde(default)]
     pub service: String,
-    /// The server's own id for the connection, unique within one process
-    /// lifetime. Paired with `service` and `connected_ms` it names one
-    /// connection across polls.
     pub id: u64,
     pub ip: String,
     pub port: u16,
     pub connected_ms: u64,
-    /// Lifecycle stage, one of the keys `docs/MONITORING.md` §10 lists
-    /// (`handshaking`, `logged_in`, `joining_game`, `authenticating`,
-    /// `lobby`, `entering`, `in_game`).
     pub stage: String,
-    /// `None` until the client has authenticated.
     pub account: Option<String>,
-    /// The character in (or entering) the world.
     pub character: Option<String>,
-    /// The hardware id the server matches punishments on: the MAC address a
-    /// client reports in `RequestHardWareInfo`. `None` when the client never
-    /// sent one, which this chronicle's client doesn't unless a protection
-    /// layer adds it.
+    /// The MAC address the client reports; `None` when it sends none.
     pub hwid: Option<String>,
     pub traffic: Traffic,
-    /// Server-specific extras, shown as-is on the client's detail view.
     #[serde(default)]
     pub details: serde_json::Map<String, serde_json::Value>,
 }
 
-/// The answer to one `clients` request.
 pub type ClientsReply = tokio::sync::oneshot::Receiver<Vec<ClientRecord>>;
 
-/// The answer to one `kick` request: whether that connection was open and is
-/// now being closed.
 pub type KickReply = tokio::sync::oneshot::Receiver<bool>;
 
-/// What a server installs to answer the channel's client requests. Each
-/// returns `None` when the server can't answer at all (the game thread is
-/// gone).
 pub struct Provider {
-    /// Starts building a client list.
     pub list: Box<dyn Fn() -> Option<ClientsReply> + Send + Sync>,
-    /// Closes connection `id`, but only if it is the one that opened at
-    /// `connected_ms`: ids are reused across restarts, and a dashboard holding
-    /// a list from before one must not kick whoever has that id now.
+    /// `connected_ms` must match too: ids are reused across restarts, and a
+    /// stale list must not kick whoever has the id now.
     pub kick: Box<dyn Fn(u64, u64) -> Option<KickReply> + Send + Sync>,
 }
 
-/// Where the channel looks for the provider. A slot rather than an argument to
-/// [`super::spawn`] because the game server starts its monitor before the game
-/// loop's channel exists.
 #[derive(Default)]
 pub struct ProviderSlot(OnceLock<Provider>);
 
@@ -189,8 +136,7 @@ impl ProviderSlot {
 
 pub(crate) static PROVIDER: ProviderSlot = ProviderSlot::new();
 
-/// Installs this process's client provider. The first call wins; a second is
-/// a wiring bug and is logged, not obeyed.
+/// The first call wins.
 pub fn set_provider(
     list: impl Fn() -> Option<ClientsReply> + Send + Sync + 'static,
     kick: impl Fn(u64, u64) -> Option<KickReply> + Send + Sync + 'static,
@@ -204,7 +150,6 @@ pub fn set_provider(
     }
 }
 
-/// An answer a server already has in hand.
 pub fn ready<T>(value: T) -> Option<tokio::sync::oneshot::Receiver<T>> {
     let (tx, rx) = tokio::sync::oneshot::channel();
     let _ = tx.send(value);

@@ -1,13 +1,3 @@
-//! Relic Exploration (183) — port of
-//! `dist/game/data/scripts/quests/Q00183_RelicExploration/`: Kusto sends the
-//! player to Lorain at Cruma Tower and on to Nikola, whose reward page
-//! offers the choice of 184 or 185 (see
-//! `nikola_contract`, F175).
-//!
-//! F176: Kusto's start button checks only that the quest is new; the port
-//! also checks the level his page checks. Round 22: every page answers at
-//! its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::nikola_chain::finish;
 use crate::scripts::{
@@ -43,8 +33,6 @@ impl QuestScript for Q00183RelicExploration {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here, and the two choices are Nikola's.
         let own = if event == "Contract" || event == "Consideration" {
             ctx.npc_id == MAESTRO_NIKOLA
         } else {

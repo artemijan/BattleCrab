@@ -1,14 +1,3 @@
-//! Success/Failure of Business (238) — port of
-//! `dist/game/data/scripts/quests/Q00238_SuccessFailureOfBusiness/`:
-//! Helvetica's errand after Winds of Change (237) for a player holding the
-//! Vicinity of Fos, and not for one who sided with Athenia (239): ten
-//! Broken Pieces of Magic Force from the Braziers of Purity, then twenty
-//! Guardian Spirit Fragments. F176: the start button checked nothing; the
-//! port checks what the talk does. F205: the talk took the pieces before
-//! the button that moves the quest on, so a player who closed that page
-//! was stuck at cond 2 for good; the port takes them at the button. Round
-//! 9: the buttons are answered only at Helvetica.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Finished, Holds, MinLevel, NotFinished},
@@ -34,7 +23,6 @@ const FRAGMENTS_NEEDED: i64 = 20;
 const CHANCE_FOR_FRAGMENT: i32 = 80;
 const MIN_LEVEL: i32 = 82;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (
         NotFinished(super::q00239_wont_you_join_us::QUEST_NAME),
@@ -51,7 +39,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32641-01.htm"),
     (ANY, At(1), "32641-04.html"),
@@ -69,7 +56,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, "32641-09.html"),
 ];
 
-/// What else happens as a page of the talk is shown.
 const TALK_STEPS: &[TalkSteps] = &[(
     "32641-08.html",
     &[
@@ -80,7 +66,6 @@ const TALK_STEPS: &[TalkSteps] = &[(
     ],
 )];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32641-02.htm", Show),
     ("32641-03.html", Accept),

@@ -1,6 +1,3 @@
-//! The `DbCommand` / `DbEvent` protocol between the game and DB threads,
-//! plus the payloads each half carries.
-
 pub mod command;
 pub mod event;
 pub mod rows;
@@ -22,9 +19,7 @@ pub type CmdTx = tokio::sync::mpsc::UnboundedSender<DbCommand>;
 mod size_guards {
     use super::*;
 
-    /// Every [`DbCommand`] queued on the channel costs the size of the largest
-    /// variant, so an id reservation used to occupy `StorePlayer`'s 608 B.
-    /// Boxing that one field brought the enum to 200 B.
+    /// Every queued [`DbCommand`] costs the size of the largest variant.
     #[test]
     fn db_command_stays_small() {
         let size = size_of::<DbCommand>();

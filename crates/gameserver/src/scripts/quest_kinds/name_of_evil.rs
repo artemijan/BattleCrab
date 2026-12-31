@@ -1,10 +1,5 @@
-//! How the two parts of The Name of Evil (125 and 126) begin: from a level on,
-//! once the quest before is done.
-
 use crate::game_loop::quests::QuestCtx;
 
-/// The accept button: starts a quest not yet taken, for a player of
-/// `min_level` who has finished `before`; `None` for anyone else.
 pub(in crate::scripts) fn start_after(
     ctx: &mut QuestCtx,
     min_level: i32,
@@ -17,9 +12,7 @@ pub(in crate::scripts) fn start_after(
     Some(())
 }
 
-/// What the giver says while the quest is not under way: the page for a player
-/// below `min_level`, the offer, and the page for one who has not finished
-/// `before`; or that it is already completed. `None` once it is started.
+/// `None` once the quest is started.
 pub(in crate::scripts) fn offer_after(
     ctx: &QuestCtx,
     min_level: i32,

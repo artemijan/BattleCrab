@@ -1,10 +1,5 @@
-/**
- * The Earth mage's skill tree, as shown on the changes page.
- *
- * Copied from the game server's datapack: `stats/players/skillTrees` for the
- * classes 49, 50, 51, 115 and 174, and the skills in `stats/skills`. Change
- * them together with those files.
- */
+// Copied from the datapack: `stats/players/skillTrees` of classes 49, 50, 51, 115
+// and 174, and `stats/skills`. Change them together.
 export type TreeSkill = {
   id: number;
   name: string;
@@ -17,7 +12,6 @@ export type TreeSkill = {
   isNew?: true;
   /** No other class that can still be chosen has it. */
   exclusive?: true;
-  /** What the highest rank listed here does. */
   description?: string;
 };
 
@@ -1644,7 +1638,7 @@ export const FEOH_EARTH_LORD: TreeSkill[] = [
   },
 ];
 
-/** The highest rank of each self-buff, by its icon. */
+/** Keyed by icon. */
 export const BUFF_DESCRIPTIONS: Record<string, string> = {
   skill1542:
     "For 20 minutes, increases the target's P. Def. against Critical by 30%. When the target receives an attack above a certain amount of damage, increases Critical Damage of standard melee attack for 8 seconds.",

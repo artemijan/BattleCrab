@@ -1,11 +1,6 @@
-//! Saving Santa: what the turkey says.
-
 use super::seasonal_event_tests::{ME, begin, setup_at};
 use super::*;
 
-/// Saving Santa: a first or second lost round has the turkey say one of the
-/// four lines Java's comment names, "Have you done nothing but
-/// rock-paper-scissors??" (1800730) among them.
 #[test]
 fn the_turkeys_lost_round_lines_are_the_four() {
     const THOMAS: i32 = 13183;
@@ -15,7 +10,6 @@ fn the_turkeys_lost_round_lines_are_the_four() {
     begin(&mut world, "SavingSanta");
     advance_ticks(&mut world, 12);
     let thomas = world.npcs_with_id(THOMAS)[0];
-    // Rock against his scissors: a win for the player.
     let rock = world
         .data
         .skill_data

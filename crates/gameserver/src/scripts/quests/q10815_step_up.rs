@@ -1,8 +1,3 @@
-//! Step Up (10815) — port of `dist/game/data/scripts/quests/Q10815_StepUp/`: a
-//! hundred and twenty lines on the world chat for Sir Eric Rodemai's rune and
-//! certificate, once, from 99 while Lionel's first test is on. F176 on the
-//! start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Begun, MinLevel},
@@ -24,13 +19,11 @@ const WORLD_CHAT: i32 = 581_511;
 
 const MAIN: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30868-09.htm"),
     (Begun(MAIN), "30868-05.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30868-02.htm", Show),
     ("30868-03.htm", Show),
@@ -50,7 +43,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30868-01.htm"),
     (ANY, At(1), "30868-06.html"),

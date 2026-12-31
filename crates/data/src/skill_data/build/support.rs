@@ -1,5 +1,3 @@
-//! Heal, mana, CP and the restore/resurrect effects.
-
 use super::effect::Cx;
 use super::instance_id_set;
 use crate::model::skill;
@@ -19,18 +17,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let param = |key: &str| cx.param(key);
 
     Some(match xml_name.as_str() {
-        // Poison/bleed damage-over-time (e.g. Curse Poison 1168).
-        // Java always creates the effect and reads `power`/`ticks`
-        // (`ticks` is a scalar child → level-0 fallback); `canKill`
-        // defaults false. Without this arm the effect fell through
-        // to `EFFECT_REGISTRY`, wasn't found, and got dropped — the
-        // debuff landed but never dealt damage.
-        // Periodic HP / MP effects riding the same tick chain as DamOverTime.
-        // `HealEffect` scales the healing its bearer *receives* — a two-stat
-        // AbstractStatEffect like CriticalDamage: PER feeds the multiplier,
-        // DIFF the flat addend.
         "HealEffect" => cx.stat_mod_by_mode(Stat::HealEffect, Stat::HealEffectAdd),
-        // `amount` instead of `power` throws in the constructor.
+        // `amount` instead of `power` drops the effect.
         "HpCpHeal" if super::value_at(params, "amount", level).is_none() => {
             vec![skill::effects::SkillEffect::HpCpHeal {
                 power: cx.param("power").unwrap_or(0.0),
@@ -39,14 +27,9 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "Heal" => vec![skill::effects::SkillEffect::Heal {
             power: param("power").unwrap_or(0.0),
         }],
-        // Miracle (1426), Benediction (1271), Restore Life (1258),
-        // Revival (181), Touch of Life (341): without this arm the
-        // effect fell through to `EFFECT_REGISTRY`, wasn't found,
-        // and the heal amount was silently 0.
         "HealPercent" => vec![skill::effects::SkillEffect::HealPercent {
             power: param("power").unwrap_or(0.0),
         }],
-        // Instant CP change (Braveheart, Wrath, Touch of Death).
         "Cp" => param("amount")
             .map(|amount| skill::effects::SkillEffect::Cp {
                 amount,
@@ -54,35 +37,24 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             })
             .into_iter()
             .collect(),
-        // `CpHealPercent` — a share of **max CP**, clamped by
-        // `getMaxRecoverableCp()`. `power == 100` is the full
-        // pool (Java special-cases it to the same number).
         "CpHealPercent" => param("power")
             .map_or_default(|power| vec![skill::effects::SkillEffect::CpHealPercent { power }]),
         "CpHeal" => vec![skill::effects::SkillEffect::CpHeal {
             power: param("power").unwrap_or(0.0),
         }],
-        // `HpByLevel` heals the **effector**, not the effected
-        // — Life Scavenge (46) and Corpse Life Drain (1151) top
-        // the *caster* up off a corpse.
+        // Heals the caster, not the target.
         "HpByLevel" => param("power")
             .map_or_default(|power| vec![skill::effects::SkillEffect::HpByLevel { power }]),
-        // `Hp.java` — a raw instant HP change, not a `Heal`:
-        // no `calcHeal`, no healing-stat scaling, no overheal
-        // message. `DIFF` is a flat amount, `PER` a share of
-        // **max** HP.
+        // A raw HP change with no heal formula or healing stats; `PER` is a
+        // share of max HP.
         "Hp" => vec![skill::effects::SkillEffect::Hp {
             amount: param("amount").unwrap_or(0.0),
             percent: mode == "PER",
         }],
-        // Java's `Mp` handler reads `amount`/`mode`, not `power`.
         "Mp" => vec![skill::effects::SkillEffect::MpRestore {
             amount: param("amount").unwrap_or(0.0),
             percent: modifier_mode == StatModifierType::Per,
         }],
-        // The MP-restore family. All four are instant effects that
-        // differ only in how the amount is computed; the shared
-        // apply path lives in `restore_mp`.
         "ManaHeal" => vec![skill::effects::SkillEffect::ManaHeal {
             power: param("power").unwrap_or(0.0),
         }],
@@ -95,7 +67,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "RebalanceHP" => vec![skill::effects::SkillEffect::RebalanceHp],
         "RebalanceHPSummon" => vec![skill::effects::SkillEffect::RebalanceHpSummon],
         "SacrificeSummon" => vec![skill::effects::SkillEffect::SacrificeSummon],
-        // Empty in Java — see the variant.
         "Recovery" => vec![skill::effects::SkillEffect::Recovery],
         "AttackBehind" => vec![skill::effects::SkillEffect::AttackBehind],
         "TeleportToPlayer" => vec![skill::effects::SkillEffect::TeleportToPlayer],
@@ -122,8 +93,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "AddPcCafePoints" => vec![skill::effects::SkillEffect::AddPcCafePoints {
             amount: cx.int_param("amount", 0),
         }],
-        // Pet food (Wolf Food 2048, etc.). Without this arm the
-        // food item was consumed and restored nothing.
         "Feed" => vec![skill::effects::SkillEffect::Feed {
             normal: param("normal").unwrap_or(0.0).to_i32(),
             ride: param("ride").unwrap_or(0.0).to_i32(),
@@ -165,8 +134,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             per: super::value_at(params, "mode", level) == Some("PER"),
         }],
         "CheatDeath" => {
-            // `triggerSkill`: `id[,level];…`, level 1 when left out; a bad
-            // number throws in Java.
+            // `id[,level];…`, level 1 when left out.
             let trigger_skills = super::value_at(params, "triggerSkill", level)
                 .unwrap_or("")
                 .split(';')

@@ -1,5 +1,3 @@
-//! Port of `commons/util/Rnd.java` and small helpers.
-
 use std::collections::HashMap;
 use std::fmt::Write as _;
 use std::str::FromStr;
@@ -10,13 +8,10 @@ use rand::RngExt;
 
 use crate::number::ToNumber;
 
-/// The value `table` pairs with `key`: the shape of the port's small constant
-/// maps, which are read too rarely to be worth a hash.
 pub fn lookup<K: PartialEq + Copy, V: Copy>(table: &[(K, V)], key: K) -> Option<V> {
     table.iter().find(|(k, _)| *k == key).map(|&(_, v)| v)
 }
 
-/// The keys of such a table, in its order.
 #[must_use]
 pub const fn keys_of<V, const N: usize>(table: &[(i32, V); N]) -> [i32; N] {
     let mut keys = [0; N];
@@ -28,8 +23,6 @@ pub const fn keys_of<V, const N: usize>(table: &[(i32, V); N]) -> [i32; N] {
     keys
 }
 
-/// The number (or other parsed value) `texts` holds under `key`; `default` when
-/// it is absent or does not parse.
 pub fn parsed_or<T: FromStr, S: std::hash::BuildHasher>(
     texts: &HashMap<String, String, S>,
     key: &str,
@@ -41,7 +34,6 @@ pub fn parsed_or<T: FromStr, S: std::hash::BuildHasher>(
         .unwrap_or(default)
 }
 
-/// The values of a `separator`-separated list; what does not parse is left out.
 #[must_use]
 pub fn parse_list<T: FromStr, C: FromIterator<T>>(text: &str, separator: char) -> C {
     text.split(separator)
@@ -49,8 +41,6 @@ pub fn parse_list<T: FromStr, C: FromIterator<T>>(text: &str, separator: char) -
         .collect()
 }
 
-/// The pairs of a `;`-separated list, their halves parted by `separator`. A
-/// pair with a half that `first` or `second` cannot read is left out.
 pub fn parse_pairs_with<A, B, C: FromIterator<(A, B)>>(
     text: &str,
     separator: char,
@@ -65,28 +55,25 @@ pub fn parse_pairs_with<A, B, C: FromIterator<(A, B)>>(
         .collect()
 }
 
-/// Adds `value` to a list that holds each value once, in the order they came.
 pub fn push_unique<T: PartialEq>(list: &mut Vec<T>, value: T) {
     if !list.contains(&value) {
         list.push(value);
     }
 }
 
-/// Locks `mutex`, a panic in an earlier holder notwithstanding: for bookkeeping,
-/// which must not take the server down.
+/// Ignores poisoning: for bookkeeping, which must not take the server down.
 pub fn lock<T>(mutex: &Mutex<T>) -> MutexGuard<'_, T> {
     mutex.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// Parse a (possibly signed) base-16 hexid string into Java `BigInteger(s,16)
-/// .toByteArray()` bytes (two's-complement, big-endian).
+/// A (possibly signed) hex string to two's-complement big-endian bytes.
 #[must_use]
 pub fn hexid_from_string(s: &str) -> Option<Vec<u8>> {
     let big = BigInt::parse_bytes(s.trim().as_bytes(), 16)?;
     Some(big.to_signed_bytes_be())
 }
 
-/// `hexToString`: two's-complement bytes → signed `BigInteger` hex string.
+/// Two's-complement big-endian bytes to a signed hex string.
 #[must_use]
 pub fn hexid_to_string(bytes: &[u8]) -> String {
     BigInt::from_signed_bytes_be(bytes).to_str_radix(16)
@@ -97,13 +84,11 @@ pub mod rnd {
     use rand::random;
     use rand::seq::{IndexedRandom, SliceRandom};
 
-    /// `Rnd.nextInt()` — full-range random i32.
     #[must_use]
     pub fn next_int() -> i32 {
         random()
     }
 
-    /// `Rnd.get(n)` — random value in `[0, n)`.
     #[must_use]
     pub fn get(n: i32) -> i32 {
         if n <= 0 {
@@ -112,7 +97,6 @@ pub mod rnd {
         rand::rng().random_range(0..n)
     }
 
-    /// `Rnd.get(min, max)` — random value in `[min, max]` (inclusive, like Java).
     #[must_use]
     pub fn get_range(min: i32, max: i32) -> i32 {
         if min >= max {
@@ -121,30 +105,24 @@ pub mod rnd {
         rand::rng().random_range(min..=max)
     }
 
-    /// `Rnd.nextBytes(array)`.
     pub fn fill_bytes(buf: &mut [u8]) {
         rand::rng().fill(buf);
     }
 
-    /// Returns true if random(0..100) < chance.
+    /// `chance` is in percent.
     #[must_use]
     pub fn chance(chance: f64) -> bool {
         rand::rng().random_range(0.0..100.0) < chance
     }
 
-    /// Returns a random element from a slice.
     pub fn get_random_element<T>(slice: &[T]) -> Option<&T> {
         slice.choose(&mut rand::rng())
     }
 
-    /// Shuffles a slice in place.
     pub fn shuffle<T>(slice: &mut [T]) {
         slice.shuffle(&mut rand::rng());
     }
 
-    /// Internal wrapper to use our RNG where `rsa` wants `CryptoRng + RngCore`.
-    /// Those are `rsa`'s own `rand_core` (0.6), not the one `rand` is built on,
-    /// so the traits are implemented against its re-export.
     pub struct InternalRng;
     impl rsa::rand_core::RngCore for InternalRng {
         fn next_u32(&mut self) -> u32 {
@@ -163,13 +141,11 @@ pub mod rnd {
     }
     impl rsa::rand_core::CryptoRng for InternalRng {}
 
-    /// Returns a random f64 in `[0.0, 1.0)`.
     #[must_use]
     pub fn get_f64() -> f64 {
         rand::rng().random_range(0.0..1.0)
     }
 
-    /// Returns a standard normal draw (mean 0, sd 1).
     #[must_use]
     pub fn next_gaussian() -> f64 {
         use rand_distr::{Distribution, StandardNormal};
@@ -178,7 +154,6 @@ pub mod rnd {
     }
 }
 
-/// Hex-encode bytes (lowercase, no separator).
 #[must_use]
 pub fn hex_string(bytes: &[u8]) -> String {
     bytes.iter().fold(String::new(), |mut out, b| {
@@ -187,8 +162,8 @@ pub fn hex_string(bytes: &[u8]) -> String {
     })
 }
 
-/// Port of `CommonUtil.generateHex(size)`: `size` random bytes, **none zero**
-/// (the GS-link relies on this for its RSA leading-zero strip and hexid).
+/// No byte is zero: the GS link relies on this for its RSA leading-zero strip
+/// and hexid.
 #[must_use]
 pub fn generate_hex(size: usize) -> Vec<u8> {
     let mut array = vec![0u8; size];
@@ -201,12 +176,8 @@ pub fn generate_hex(size: usize) -> Vec<u8> {
     array
 }
 
-/// Java `StringUtil.isAlphaNumeric`: not empty, and every UTF-16 unit a
-/// `Character.isLetterOrDigit` — the Unicode categories `L*` and `Nd`. Rust's
-/// `char::is_alphanumeric` also takes `Nl`/`No` (Roman numerals, superscript
-/// digits), so the categories are asked directly. A character outside the
-/// Basic Multilingual Plane is two surrogate units in Java, and a surrogate is
-/// neither, so it is refused too.
+/// Letters and decimal digits of the Basic Multilingual Plane only;
+/// `char::is_alphanumeric` also takes Roman numerals and superscript digits.
 pub fn is_alpha_numeric(text: &str) -> bool {
     static LETTER_OR_DIGIT: std::sync::LazyLock<regex::Regex> = std::sync::LazyLock::new(|| {
         regex::Regex::new(r"^[\p{L}\p{Nd}]+$").expect("a fixed pattern")
@@ -214,10 +185,7 @@ pub fn is_alpha_numeric(text: &str) -> bool {
     text.chars().all(|c| u32::from(c) <= 0xFFFF) && LETTER_OR_DIGIT.is_match(text)
 }
 
-/// `isAlphaNumeric(name)` and then the whole name against a configured
-/// `*NameTemplate` regex, the shape of Java's `CharacterCreate` and
-/// `PetNameTable` name checks. A broken pattern allows every name (Java's
-/// `PatternSyntaxException` fallbacks).
+/// A broken `template` allows every name.
 #[must_use]
 pub fn is_alpha_numeric_matching(text: &str, template: &str) -> bool {
     if !is_alpha_numeric(text) {
@@ -236,25 +204,20 @@ pub fn now_millis() -> i64 {
         .map_or(0, |d| d.as_millis().to_i64())
 }
 
-/// Howard Hinnant's `civil_from_days`: days-since-epoch → `(year, month, day)`.
-/// The port pulls in no date crate, so this is the one place the calendar math
-/// lives; every date/time formatter below is expressed on top of it.
 #[must_use]
 pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
-    let doe = z.rem_euclid(146_097); // [0, 146096]
-    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365; // [0, 399]
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100); // [0, 365]
-    let mp = (5 * doy + 2) / 153; // [0, 11]
-    let day = doy - (153 * mp + 2) / 5 + 1; // [1, 31]
-    let month = if mp < 10 { mp + 3 } else { mp - 9 }; // [1, 12]
+    let doe = z.rem_euclid(146_097);
+    let yoe = (doe - doe / 1460 + doe / 36_524 - doe / 146_096) / 365;
+    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
+    let mp = (5 * doy + 2) / 153;
+    let day = doy - (153 * mp + 2) / 5 + 1;
+    let month = if mp < 10 { mp + 3 } else { mp - 9 };
     let year = yoe + era * 400 + i64::from(month <= 2);
     (year, month, day)
 }
 
-/// Days since 1970-01-01 for a proleptic Gregorian date — the inverse of
-/// [`civil_from_days`] (Howard Hinnant's `days_from_civil`).
 #[must_use]
 pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     let y = if m <= 2 { y - 1 } else { y };
@@ -266,29 +229,18 @@ pub fn days_from_civil(y: i64, m: i64, d: i64) -> i64 {
     era * 146_097 + doe - 719_468
 }
 
-/// Format epoch milliseconds as `YYYY-MM-DD` (Java `SimpleDateFormat
-/// ("yyyy-MM-dd")`).
 #[must_use]
 pub fn format_date(millis: i64) -> String {
     let (y, m, d) = civil_from_days(millis.div_euclid(86_400_000));
     format!("{y:04}-{m:02}-{d:02}")
 }
 
-/// The `(day, month, year)` of an epoch-millis stamp (UTC) — for html
-/// `<fstring>` date slots that want the parts separately.
 #[must_use]
 pub fn date_parts(millis: i64) -> (i64, i64, i64) {
     let (y, m, d) = civil_from_days(millis.div_euclid(86_400_000));
     (d, m, y)
 }
 
-/// The whole UTC calendar split of an epoch-millis stamp:
-/// `(year, month, day, hour, minute, second)`.
-///
-/// [`civil_from_days`] only reaches the date, so every formatter that also
-/// wanted a clock used to re-derive the time-of-day — and, in several cases,
-/// the calendar math with it. This is that split, said once; the layout is all
-/// a caller has left to choose.
 #[must_use]
 pub fn civil_from_millis(millis: i64) -> (i64, i64, i64, i64, i64, i64) {
     let secs = millis.div_euclid(1000);
@@ -297,11 +249,7 @@ pub fn civil_from_millis(millis: i64) -> (i64, i64, i64, i64, i64, i64) {
     (year, month, day, tod / 3600, (tod % 3600) / 60, tod % 60)
 }
 
-/// Java `TimeUtil.parseDuration`, in milliseconds: an integer then a unit,
-/// case-insensitively `sec(s)`, `min(s)`, `hour(s)`, `day(s)`, `week(s)`,
-/// `month(s)` (30 days) or `year(s)` (365 days) — `"20secs"`, `"9min"`,
-/// `"2weeks"`. `None` where Java throws: no digits, no unit, an unknown unit,
-/// a number past `int`.
+/// A month is 30 days, a year 365.
 #[must_use]
 pub fn parse_duration_ms(text: &str) -> Option<i64> {
     let split = text
@@ -321,9 +269,6 @@ pub fn parse_duration_ms(text: &str) -> Option<i64> {
     value.checked_mul(secs * 1000)
 }
 
-/// Java `TimeUtil.formatDuration`: a span as "1 day, 2 hours, 3 minutes,
-/// 4 seconds, 5 milliseconds", each part only when non-zero and plural past
-/// one; "0 milliseconds" below one millisecond.
 #[must_use]
 pub fn format_duration(millis: i64) -> String {
     if millis < 1 {
@@ -344,17 +289,12 @@ pub fn format_duration(millis: i64) -> String {
         .join(", ")
 }
 
-/// Format epoch milliseconds as `yyyy-MM-dd HH:mm:ss` (UTC) — the shape a SQL
-/// `TIMESTAMP`/`DATETIME` column holds, read back by [`parse_datetime`].
 #[must_use]
 pub fn format_datetime(millis: i64) -> String {
     let (year, month, day, hour, minute, second) = civil_from_millis(millis);
     format!("{year:04}-{month:02}-{day:02} {hour:02}:{minute:02}:{second:02}")
 }
 
-/// The inverse of [`format_datetime`]: `yyyy-MM-dd HH:mm:ss` (UTC, a trailing
-/// fraction ignored) to epoch milliseconds. `None` when the text is not that
-/// shape.
 #[must_use]
 pub fn parse_datetime(text: &str) -> Option<i64> {
     let (date, time) = text.trim().split_once([' ', 'T'])?;
@@ -367,10 +307,6 @@ pub fn parse_datetime(text: &str) -> Option<i64> {
     Some((days * 86_400 + hour * 3600 + minute * 60 + second) * 1000)
 }
 
-/// Format epoch milliseconds as `dd/MM HH:mm:ss` — Java
-/// `CastleManorManager.getNextModeChange`'s `SimpleDateFormat("dd/MM HH:mm:ss")`.
-/// No year, by Java's choice: the manor's next mode change is always within a
-/// day. UTC here, like the port's other formatters.
 #[must_use]
 pub fn format_day_month_time(millis: i64) -> String {
     let (_, month, day, h, mi, s) = civil_from_millis(millis);

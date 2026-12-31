@@ -1,21 +1,3 @@
-//! `ai/areas/BeastFarm/BeastFarm.java` — the Beast Farm's alpine animals.
-//! Sprinkle a spice on a Baby Alpine Kookaburra, Cougar, Buffalo or Grendel
-//! and it may grow; at the third stage it can become a tamed beast that
-//! follows its feeder (`game_loop::servitor::tamed_beast`). A grown
-//! animal that is not tamed turns on the feeder.
-//!
-//! Java's `_feedInfo` (npc → feeder) is the `feeder` npc variable here: it
-//! goes away with the NPC, as Java's entry is removed on kill and on growth.
-//!
-//! F23: Java writes the caster into `_feedInfo` before checking that a grown
-//! animal (stage 1 or 2) is still being fed by the player who raised it, so
-//! the check always passes and anyone can finish raising someone else's
-//! animal. Here a raised animal keeps its feeder: another player's spice is
-//! eaten without effect.
-//!
-//! Taming gives Bring Up With Love (20) its chance at a Jewel of Innocence.
-
-// The rest of Java's `ai/areas/BeastFarm/`.
 pub mod baby_pets;
 pub(in crate::scripts) mod tunatun;
 
@@ -34,16 +16,12 @@ const TAMED_BEASTS: [i32; 4] = [18869, 18870, 18871, 18872];
 const TAME_CHANCE: i32 = 20;
 const SPECIAL_SPICE_CHANCES: [i32; 2] = [33, 75];
 
-/// Every animal that eats: the seven stages of each of the four species.
 const FEEDABLE_BEASTS: [i32; 28] = [
-    18873, 18874, 18875, 18876, 18877, 18878, 18879, // Kookaburras
-    18880, 18881, 18882, 18883, 18884, 18885, 18886, // Cougars
-    18887, 18888, 18889, 18890, 18891, 18892, 18893, // Buffalos
-    18894, 18895, 18896, 18897, 18898, 18899, 18900, // Grendels
+    18873, 18874, 18875, 18876, 18877, 18878, 18879, 18880, 18881, 18882, 18883, 18884, 18885,
+    18886, 18887, 18888, 18889, 18890, 18891, 18892, 18893, 18894, 18895, 18896, 18897, 18898,
+    18899, 18900,
 ];
 
-/// Java's `GrowthCapableMob`: the growth chance, the stage, the tamed form,
-/// and the next npc for each spice skill.
 struct Growth {
     chance: i32,
     level: i32,
@@ -51,8 +29,6 @@ struct Growth {
     next: &'static [(i32, i32)],
 }
 
-/// Java's `GROWTH_CAPABLE_MOBS`. The third-stage animals (18878, 18879, …)
-/// are not in it: they no longer grow.
 fn growth_of(npc_id: i32) -> Option<Growth> {
     const fn baby(tame: i32, golden: i32, crystal: i32, sg: i32, sc: i32) -> [(i32, i32); 6] {
         [
@@ -109,7 +85,6 @@ impl Growth {
             .map(|&(_, npc)| npc)
     }
 
-    /// Java `getLeveledNpcId`: `None` is Java's -1.
     fn leveled_npc_id(&self, ctx: &mut QuestCtx, skill_id: i32) -> Option<i32> {
         let mapped = self.next_for(skill_id)?;
         if matches!(
@@ -145,7 +120,6 @@ impl Growth {
     }
 }
 
-/// `_feedInfo` as an npc variable.
 const FEEDER: &str = "feeder";
 
 pub struct BeastFarm;
@@ -185,11 +159,11 @@ impl QuestScript for BeastFarm {
         let growth = growth_of(ctx.npc_id);
         let growth_level = growth.as_ref().map_or(3, |g| g.level);
         let feeder = ctx.npc_var_int(FEEDER);
-        // Lock a first-stage animal to its first feeder.
         if growth_level == 0 && feeder != 0 {
             return;
         }
-        // F23: a raised animal keeps the player who raised it.
+        // A raised animal keeps its feeder: another player's spice is eaten
+        // without effect.
         let someone_elses = growth_level > 0 && feeder != 0 && feeder != ctx.player;
         if !someone_elses {
             ctx.set_npc_var_int(FEEDER, ctx.player);
@@ -209,7 +183,6 @@ impl QuestScript for BeastFarm {
                 ctx.client_id,
                 "The beast spit out the feed instead of eating it.",
             );
-            // Java drops item 0 for an S-grade spice, which drops nothing.
             if food > 0 {
                 ctx.drop_item_from_npc(food, 1);
             }
@@ -230,8 +203,6 @@ impl QuestScript for BeastFarm {
     }
 }
 
-/// Java `spawnNext`: the animal is replaced by its next stage. A tamed form
-/// follows the feeder; any other turns on them, and the feeder targets it.
 fn spawn_next(ctx: &mut QuestCtx, next_id: i32, food: i32) {
     let old = ctx.npc;
     let Some(pos) = ctx
@@ -249,8 +220,6 @@ fn spawn_next(ctx: &mut QuestCtx, next_id: i32, food: i32) {
         crate::game_loop::servitor::tamed_beast::spawn_tamed_beast(
             ctx.world, next_id, player, food, pos.x, pos.y, pos.z,
         );
-        // `getRandomEntry(TAMED_BEAST_DATA)` picks the name and skills; the
-        // client never shows the name and the skills are never cast.
         ctx.roll(6);
         ctx.with_other_quest(
             crate::scripts::quests::q00020_bring_up_with_love::QUEST_NAME,

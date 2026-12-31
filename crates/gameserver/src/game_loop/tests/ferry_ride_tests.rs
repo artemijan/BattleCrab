@@ -1,6 +1,3 @@
-//! Riding a ferry: what boarding, walking the deck and stepping off answer,
-//! how the ship moves with its riders, and what a harbor announces.
-
 use super::*;
 
 use crate::game_loop::space::{boats, shuttles};
@@ -24,7 +21,6 @@ fn wp(x: i32, y: i32, dock: bool) -> VehiclePathPoint {
     }
 }
 
-/// A dock's schedule of `stages`, free passage.
 fn free_schedule(stages: Vec<DwellStage>) -> DockSchedule {
     DockSchedule {
         char_id: 801,
@@ -51,10 +47,7 @@ fn spawn_ferry(
     boats::spawn_boat(world, route, 0)
 }
 
-/// A ferry anchored at (1000, 1000) for a long dwell, free passage.
 fn anchored_ferry(world: &mut World) -> i32 {
-    // The last stage weighs anchor at once: the first one holds the ferry at
-    // the dock for ten minutes.
     let schedule = free_schedule(vec![
         DwellStage {
             messages: vec![7001],
@@ -86,7 +79,6 @@ fn in_peace(world: &World, oid: i32) -> bool {
     crate::game_loop::space::zones::has_zone_flag(world, oid, ZoneKind::Peace)
 }
 
-/// [`RIDER`] at `(x, 1000)` and a ferry anchored at (1000, 1000).
 fn by_the_ferry(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, RIDER, x, 1000, -3600);
@@ -95,7 +87,6 @@ fn by_the_ferry(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, boat)
 }
 
-/// [`RIDER`] on the deck of an anchored ferry, at `seat`.
 fn aboard(seat: (i32, i32, i32)) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, mut rx, boat) = by_the_ferry(1000);
     boats::board(&mut world, RIDER, boat, seat);
@@ -103,8 +94,6 @@ fn aboard(seat: (i32, i32, i32)) -> (World, UnboundedReceiver<bytes::Bytes>, i32
     (world, rx, boat)
 }
 
-/// `RequestGetOnVehicle`'s `setInsideZone(ZoneId.PEACE, true)` and
-/// `RequestGetOffVehicle`'s `false`: the deck is a peace zone for the ride.
 #[test]
 fn a_ferry_rider_is_in_a_peace_zone_until_they_step_off() {
     let (mut world, _rx, boat) = by_the_ferry(1000);
@@ -118,8 +107,6 @@ fn a_ferry_rider_is_in_a_peace_zone_until_they_step_off() {
     assert!(!in_peace(&world, RIDER), "ashore, the peace ends");
 }
 
-/// `setXYZ(boat.getX(), boat.getY(), boat.getZ())`: a rider stands where the
-/// ferry is, whatever their seat; the seat is what the packets carry.
 #[test]
 fn a_rider_stands_where_the_ferry_is_not_at_the_seat() {
     let (mut world, mut rx, boat) = by_the_ferry(1100);
@@ -134,9 +121,6 @@ fn a_rider_stands_where_the_ferry_is_not_at_the_seat() {
     assert_eq!(ints(get_on, 1, 5), vec![RIDER, boat, 20, 30, 0]);
 }
 
-/// Every refusal of `RequestGetOnVehicle` answers `ActionFailed`: too far,
-/// or naming a ferry while aboard another. Re-boarding the same ferry
-/// re-seats the rider.
 #[test]
 fn boarding_refusals_answer_action_failed_and_reboarding_reseats() {
     let (mut world, mut rx, boat) = by_the_ferry(2500);
@@ -157,9 +141,6 @@ fn boarding_refusals_answer_action_failed_and_reboarding_reseats() {
     assert!(has_opcode(&drain(&mut rx), opcodes::GET_ON_VEHICLE));
 }
 
-/// `RequestGetOffVehicle`: a point beyond 1000 is refused; a good step off
-/// sends `StopMoveInVehicle` (at the seat), `ActionFailed`, then
-/// `GetOffVehicle`, in that order.
 #[test]
 fn stepping_off_checks_the_range_and_stops_on_deck_first() {
     let (mut world, mut rx, boat) = aboard((12, 34, 5));
@@ -181,8 +162,6 @@ fn stepping_off_checks_the_range_and_stops_on_deck_first() {
     assert_eq!(pos(&world, RIDER), (1200, 1000));
 }
 
-/// `RequestMoveToLocationInVehicle`'s stop answers with the seat the server
-/// holds (`getInVehiclePosition()`), not the client's point.
 #[test]
 fn a_stop_on_deck_reports_the_held_seat() {
     let (mut world, mut rx, boat) = aboard((7, 8, 0));
@@ -193,8 +172,6 @@ fn a_stop_on_deck_reports_the_held_seat() {
     assert_eq!(ints(&packets[0], 1, 5), vec![RIDER, boat, 7, 8, 0]);
 }
 
-/// A transformed rider may not walk the deck: "You cannot polymorph while
-/// riding a boat." and `ActionFailed`; the seat stays.
 #[test]
 fn a_transformed_rider_cannot_walk_the_deck() {
     let (mut world, mut rx, boat) = aboard((0, 0, 0));
@@ -214,8 +191,6 @@ fn a_transformed_rider_cannot_walk_the_deck() {
     assert_eq!((iv.seat_x, iv.seat_y), (0, 0));
 }
 
-/// A rooted rider may not walk the deck (`isMovementDisabled()`); before
-/// this round only an action block stopped them.
 #[test]
 fn a_rooted_rider_cannot_walk_the_deck() {
     let (mut world, mut rx, boat) = aboard((0, 0, 0));
@@ -227,8 +202,6 @@ fn a_rooted_rider_cannot_walk_the_deck() {
     assert_eq!(opcodes_of(&drain(&mut rx)), vec![opcodes::ACTION_FAIL]);
 }
 
-/// `MoveToLocationInShuttle`: `isMovementDisabled()` refuses the walk, where
-/// the port had only checked an action block.
 #[test]
 fn a_rooted_lift_rider_cannot_walk_about_the_lift() {
     const LIFT_RIDER: i32 = 3001;
@@ -268,9 +241,6 @@ fn vehicle_started_states(packets: &[Vec<u8>], boat: i32) -> Vec<i32> {
         .collect()
 }
 
-/// `BoatAI.moveTo`: where one of the script's paths begins the stopped
-/// ferry announces `VehicleStarted(1)`; between the points of a path it
-/// does not.
 #[test]
 fn a_ferry_announces_vehicle_started_where_a_path_begins() {
     let (mut world, _db, _db_rx, _link_rx) = test_world();
@@ -284,16 +254,12 @@ fn a_ferry_announces_vehicle_started_where_a_path_begins() {
         wp(1400, 1000, false),
         wp(1000, 1000, false),
     ];
-    // Spawned mid-route (the last point is no dock): it sails for point 0.
     let boat = spawn_ferry(&mut world, waypoints, vec![]);
     assert_eq!(vehicle_started_states(&drain(&mut rx), boat), vec![1]);
-    // Point 0 → 1 continues the same path.
     advance_ticks(&mut world, 25);
     commons::assert_empty!(vehicle_started_states(&drain(&mut rx), boat));
 }
 
-/// `Vehicle.updatePosition`: a ferry under way and its riders move along
-/// the leg between waypoints, and a rider's region follows the ship.
 #[test]
 fn a_ferry_and_its_rider_move_along_the_leg() {
     let (mut world, _db, _db_rx, _link_rx) = test_world();
@@ -309,7 +275,7 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
             seat_z: 0,
         },
     );
-    // 8000 units at 200/s: 40 s. Halfway, both are near x 5000.
+    // 8000 units at 200/s take 40 s, so halfway both are near x 5000.
     advance_ticks(&mut world, 200);
     let bx = world.position(boat).x;
     let px = world.position(9506).x;
@@ -325,8 +291,7 @@ fn a_ferry_and_its_rider_move_along_the_leg() {
     );
 }
 
-/// The ferry faces its next waypoint by `calculateHeadingFrom` (+360°,
-/// × 182.044444444, truncated): due south of east by a hair is 65535, not 0.
+/// The heading is truncated, so a hair south of due east is 65535, not 0.
 #[test]
 fn a_ferry_faces_by_javas_heading_formula() {
     let (mut world, _db, _db_rx, _link_rx) = test_world();
@@ -340,9 +305,6 @@ fn a_ferry_faces_by_javas_heading_formula() {
     assert_eq!(heading, 65535);
 }
 
-/// `BoatManager.broadcastPacketsToPlayers`: a harbor's announcements reach
-/// everyone within `BoatBroadcastRadius` (20,000) of either harbor, not only
-/// the regions next to it.
 #[test]
 fn ferry_announcements_reach_the_broadcast_radius() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -354,7 +316,6 @@ fn ferry_announcements_reach_the_broadcast_radius() {
     }]);
     let harbors = vec![wp(-5000, 1000, true), wp(1000, 1000, true)];
     spawn_ferry(&mut world, harbors, vec![schedule]);
-    // The npc string of a `Say2`.
     let announced = |packets: &[Vec<u8>]| {
         packets
             .iter()
@@ -367,8 +328,6 @@ fn ferry_announcements_reach_the_broadcast_radius() {
     );
 }
 
-/// The ferries of a server that just booted, and player 100 on the Gludin dock:
-/// what they were sent since.
 pub(super) fn on_the_gludin_dock_at_boot() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.cfg.general.allow_boat = true;
@@ -378,9 +337,6 @@ pub(super) fn on_the_gludin_dock_at_boot() -> (World, UnboundedReceiver<bytes::B
     (world, rx)
 }
 
-/// `getNewBoat(..., heading)`: a ferry is put at its dock facing the harbor's
-/// way, and whoever stands there is shown it so (they all used to face 0,
-/// east, until they first sailed).
 #[test]
 fn a_ferry_is_shown_facing_its_harbors_way() {
     let (world, mut rx) = on_the_gludin_dock_at_boot();
@@ -390,7 +346,6 @@ fn a_ferry_is_shown_facing_its_harbors_way() {
         .filter(|p| p[0] == opcodes::VEHICLE_INFO)
         .collect();
     assert_eq!(shown.len(), 1, "the one ferry of this dock");
-    // Object id, x, y, z, heading.
     let info = ints(&shown[0], 1, 5);
     let (oid, heading) = (info[0], info[4]);
     assert_ne!(heading, 0);

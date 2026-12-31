@@ -1,10 +1,3 @@
-//! Attachments: the shared guards, take/cancel/reject flows and the COD
-//! payment to the sender.
-
-// ---------------------------------------------------------------------------
-// Attachments — receive (ex 0x67), cancel (ex 0x6C), reject (ex 0x68)
-// ---------------------------------------------------------------------------
-
 use super::char_name_by_id;
 use super::delete_message;
 use super::mail_request;
@@ -22,8 +15,6 @@ use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
-/// Shared guard chain for the three attachment flows. `peace_sm` differs per
-/// packet in Java, so the caller supplies its trio of messages.
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::components::commerce::Trade;
@@ -63,8 +54,6 @@ fn attachment_guards(
     true
 }
 
-/// Total slots the attachments will take in an inventory — per item, the same
-/// count `weight::slots_needed` uses for bulk-purchase validation.
 fn attachment_slots(world: &World, player: i32, message_id: i32) -> usize {
     let Some(container) = world.mail.attachments.get(&message_id) else {
         return 0;
@@ -79,10 +68,6 @@ fn attachment_slots(world: &World, player: i32, message_id: i32) -> usize {
         .sum()
 }
 
-/// `validateCapacity(slots)` then `validateWeight(weight)`, where the weight
-/// is each attachment's count times its template weight. (The hand-rolled
-/// capacity copy this once replaced read the plain race cap, dropping the GM
-/// cap and the `EnlargeSlot` passive bonus `weight::inventory_limit` folds in.)
 fn inventory_has_room(world: &World, player: i32, message_id: i32) -> bool {
     let slots = attachment_slots(world, player, message_id);
     let weight: i64 = world
@@ -107,8 +92,7 @@ fn inventory_has_room(world: &World, player: i32, message_id: i32) -> bool {
         && crate::game_loop::stats::weight::validate_weight(world, player, weight)
 }
 
-/// Hand every attachment of `message_id` to `player`, announcing each. The
-/// letter is stored empty here; the caller saves the player after it.
+/// The letter is stored empty here; the caller must save the player after it.
 fn grant_attachments(world: &mut World, player: i32, message_id: i32) {
     let taken: Vec<data::model::inventory::ItemInstance> = world
         .mail
@@ -117,8 +101,6 @@ fn grant_attachments(world: &mut World, player: i32, message_id: i32) {
         .map_or_default(|inv| inv.items().to_vec());
     for src in taken {
         let (item_id, count) = (src.item_id, src.count);
-        // The item moves whole (Java `transferItem`): what it carries comes
-        // along onto the instance it lands as.
         if let Some(oids) = inventory::add_inventory_item(world, player, item_id, count)
             && let Some(inv) = world.objects.get_component_mut::<Inventory>(&player)
         {
@@ -142,9 +124,6 @@ fn grant_attachments(world: &mut World, player: i32, message_id: i32) {
     inventory::send_inventory_item_list(world, player);
 }
 
-/// How the three attachment packets begin: the player and the message id, with
-/// mail and its attachments switched on and the Transaction flood gate passed
-/// (`canPerformTransaction()`, after the mail-off return).
 fn attachment_request(world: &mut World, client_id: u32, body: &[u8]) -> Option<(i32, i32)> {
     if !world.cfg.general.allow_attachments {
         return None;
@@ -158,7 +137,6 @@ fn attachment_request(world: &mut World, client_id: u32, body: &[u8]) -> Option<
     .then_some(request)
 }
 
-/// ex 0x67 `RequestPostAttachment` — take the items, paying any COD price.
 pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, message_id)) = attachment_request(world, client_id, body) else {
         return;
@@ -197,11 +175,8 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
         return;
     }
     let (sender_id, req_adena) = (m.sender_id, m.req_adena);
-    // Whether the sender is in the world decides how they are paid.
     let sender_online = world.objects.has_component::<Inventory>(&sender_id);
     let payment = if req_adena > 0 && !sender_online {
-        // Java's new adena `items` row, with its id at hand before the
-        // receiver pays.
         let Some(oid) = world.alloc_object_id() else {
             return;
         };
@@ -221,15 +196,11 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
         );
         return;
     }
-    // Cash on delivery: the receiver pays before anything moves.
     if req_adena > 0 {
         let has = world
             .objects
             .get_component::<Inventory>(&player)
             .map_or(0, data::model::inventory::Inventory::adena);
-        // `player.reduceAdena(FEE, adena, null, true)` speaks for itself
-        // both ways: "not enough adena" before the refusal, "S1 adena
-        // disappeared" once paid.
         if has < req_adena {
             send_sm(world, player, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]);
             send_sm(
@@ -254,10 +225,8 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     grant_attachments(world, player, message_id);
 
     let receiver_name = char_name_by_id(world, player);
-    // The sender is paid whether or not they are online — an offline sender's
-    // adena goes straight into their stored inventory. That is a write of its
-    // own and comes after the payer's save; an online sender is saved with the
-    // payer.
+    // An offline sender's payment is its own write and must come after the
+    // payer's save; an online sender is saved with the payer.
     if req_adena > 0 && sender_online {
         world.unsaved_moves.link(player, sender_id);
         inventory::add_inventory_item(world, sender_id, ADENA_ID, req_adena);
@@ -295,7 +264,6 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     super::handle_post_list(world, client_id, false);
 }
 
-/// ex 0x6C `RequestCancelPostAttachment` — the sender takes it all back.
 pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, message_id)) = attachment_request(world, client_id, body) else {
         return;
@@ -362,7 +330,6 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
         receiver_id,
         server_packets::ex_change_post_state(true, &[message_id], data::model::mail::STATE_DELETED),
     );
-    // A cancelled mail is gone for both sides — the fee is not refunded.
     delete_message(world, message_id);
     crate::game_loop::net::store_player_now(world, player);
     send_to_player(
@@ -377,7 +344,6 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
     send_sm(world, player, sm_ids::MAIL_SUCCESSFULLY_CANCELLED, &[]);
 }
 
-/// ex 0x68 `RequestRejectPostAttachment` — the receiver sends it back.
 pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, message_id)) = attachment_request(world, client_id, body) else {
         return;
@@ -402,8 +368,6 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
     }
     let sender_id = m.sender_id;
 
-    // Java builds a *new* message back to the original sender and moves the
-    // container onto it, leaving the original row behind minus its items.
     let Some(return_id) = world.alloc_object_id() else {
         return;
     };
@@ -432,7 +396,6 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
     persist_message(world, return_id);
     persist_attachments(world, return_id);
     schedule_expiry(world, return_id);
-    // `MailManager.sendMessage` chimes the (original) sender if online.
     send_to_player(
         world,
         sender_id,
@@ -450,8 +413,6 @@ pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, b
             data::model::mail::STATE_REJECTED,
         ),
     );
-    // The sender was already chimed once, by `MailManager.sendMessage`
-    // above; here Java only names who returned it.
     let rejecter = char_name_by_id(world, player);
     send_sm(
         world,

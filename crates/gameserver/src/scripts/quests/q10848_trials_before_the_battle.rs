@@ -1,10 +1,3 @@
-//! Trials Before The Battle (10848) — port of
-//! `dist/game/data/scripts/quests/Q10848_TrialsBeforeTheBattle/`: five hundred
-//! proofs of readiness, and a word with Devianne, Erica and Sporcha, for
-//! Leona's spellbook, once, from 99 for those the Blackbird Clan trusts. F176
-//! on the start button. F237: Leona's last page led back to itself, and the
-//! camp's buttons worked at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{FactionLevel, MinLevel},
@@ -26,7 +19,6 @@ const RUNE_STONE: i32 = 39738;
 const MIN_LEVEL: i32 = 99;
 const ITEM_COUNT: i32 = 500;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (
         FactionLevel(Faction::BlackbirdClan, 6),
@@ -35,7 +27,6 @@ const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "lionna_blackbird_q10848_02.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (LEONA, Created, "lionna_blackbird_q10848_01.htm"),
     (LEONA, At(1), "lionna_blackbird_q10848_07.htm"),

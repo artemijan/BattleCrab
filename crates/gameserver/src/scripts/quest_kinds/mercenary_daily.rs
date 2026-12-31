@@ -1,14 +1,8 @@
-//! The Forest of the Dead and Swamp of Screams dailies of the mercenaries at
-//! 65-70, Assisting the Golden Ram Army (761) and An Ominous Request (762):
-//! fifty of one item open the hand-in, and every one of a second item gathered
-//! after them raises the pay.
-
 use crate::game_loop::quests::{QuestCtx, QuestType};
 use network::server_packets::quest_sounds;
 
 pub(in crate::scripts) const MIN_LEVEL: i32 = 65;
 
-/// Steel Door Guild Reward Box (Low-grade).
 const STEEL_DOOR_BOX: i32 = 37391;
 
 /// Minimum count of the second item, exp, sp and boxes, best first.
@@ -28,7 +22,6 @@ const REWARD: [(i64, i64, i64, i64); 10] = [
 const TOP_CENTER: i32 = 2;
 const YOU_CAN_GATHER_MORE: i32 = 1_802_544;
 
-/// `onKill`: one of the `first` until there are fifty, then of the `second`.
 pub(in crate::scripts) fn gather(ctx: &mut QuestCtx, first: i32, second: i32) {
     if !ctx.has_qs() || !ctx.is_started() || ctx.cond() > 2 || ctx.roll(100) >= 15 {
         return;
@@ -46,7 +39,6 @@ pub(in crate::scripts) fn gather(ctx: &mut QuestCtx, first: i32, second: i32) {
     }
 }
 
-/// The hand-in, by how many of the `second` item there are.
 pub(in crate::scripts) fn pay(ctx: &mut QuestCtx, second: i32) {
     let count = ctx.quest_items_count(second);
     let Some(&(_, exp, sp, boxes)) = REWARD.iter().find(|row| count >= row.0) else {

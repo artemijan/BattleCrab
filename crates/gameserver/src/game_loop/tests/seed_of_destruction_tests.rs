@@ -1,6 +1,3 @@
-//! The Seed of Destruction: its fortress, its state and its energy seeds, and
-//! quests 777 and 779.
-
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
@@ -25,7 +22,6 @@ const Q779: &str = "Q00779_UtilizeTheDarknessSeedOfDestruction";
 const CHARM: i32 = 38575;
 const TOTEM: i32 = 38579;
 
-/// The channel is in the fortress.
 fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
     let allenos = npc_here(&mut world, ALLENOS);
@@ -51,7 +47,6 @@ fn door(world: &World, id: i32, door_id: i32) -> i32 {
     instances::find_door(world, id, door_id).unwrap()
 }
 
-/// The throne room's door is open and Tiat is yet to come.
 fn at_the_throne() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, id) = inside();
     for _ in 0..2 {
@@ -81,7 +76,6 @@ fn meet_tiat(world: &mut World) -> i32 {
     living(world, TIAT)[0]
 }
 
-/// How many the data calls at `flag` that must die for the stage to end.
 fn called(world: &World, flag: i32) -> usize {
     world.data.seed_of_destruction.spawns[&flag]
         .iter()
@@ -93,8 +87,6 @@ fn called(world: &World, flag: i32) -> usize {
         .sum()
 }
 
-/// Kills `npcs`: all but one will not do, and the last takes the fortress from
-/// the first status to the second.
 #[track_caller]
 fn slay_to_the_last(world: &mut World, id: i32, npcs: &[i32], (before, after): (i32, i32)) {
     slay_all(world, &npcs[1..]);
@@ -203,25 +195,22 @@ fn the_fortress_door_is_broken_down() {
     pass(&mut world, 11);
     assert_eq!(living(&world, 18696).len(), 2);
     assert!(!door_open(&world, id, FORTRESS_DOOR));
-    // In here the way is shut, and then it is not; the world's own door is
-    // left alone.
     let (south, north) = ((-251_436, 214_200, -12_080), (-251_436, 214_600, -12_080));
     let shut = |world: &World, instance| {
         let doors = &world.geo.doors;
         doors.check_doors_between(instance, south, north, false)
     };
     let template = world.data.door_data.get(FORTRESS_DOOR).unwrap().clone();
-    // The grid learns of doors at boot, which a test world has not had, so
-    // the instance's closed copy (registered at creation, before the grid knew
-    // the door) is registered again here.
+    // The grid learns of doors at boot, which a test world skips, so the
+    // instance's closed copy is registered again here.
     crate::game_loop::npc::doors::spawn_door_for_test(&mut world, template);
     world.geo.doors.set_open_in(id, FORTRESS_DOOR, false);
     assert!(!shut(&world, 0), "it stands open in the world");
     assert!(shut(&world, id));
     game_loop::siege::damage_door(&mut world, gate, i32::MAX);
     assert!(door_open(&world, id, FORTRESS_DOOR));
-    // `Door.isAutoAttackable` answers a script-attackable door at once, broken
-    // or not; the attack and skill paths test its death themselves (round 51).
+    // A script-attackable door is attackable even when broken; the attack and
+    // skill paths test its death themselves.
     assert!(game_loop::siege::attackable_door(&world, PLAYER, gate));
     assert!(game_loop::combat::target_is_dead(&world, gate));
     assert!(!shut(&world, id));
@@ -276,13 +265,11 @@ fn the_tenth_tiat_opens_the_seed_for_half_a_day() {
     pass(&mut world, 2);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -245_800);
 
-    // Twelve hours: the doors shut and whoever is left is put out.
     energy_seeds::set_sod_state(&mut world, 1);
     appear(&mut world);
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, -248_717);
     assert_eq!(destruction(&world), 0);
     assert_eq!(world.energy_seeds.len(), annihilation);
-    // And no one comes in by another way.
     game_loop::combat::death::teleport_player(&mut world, PLAYER, -245_800, 220_488, -12_112);
     appear(&mut world);
     pass(&mut world, 2);
@@ -300,7 +287,6 @@ fn a_seed_is_gathered_and_grows_again() {
     set_position(&mut world, PLAYER, (x + 30, y, z));
     drain(&mut rx);
     open_chat(&mut world, seed);
-    // Two stones, and something bursts out.
     world.force_rolls([0, 0, 0, 0]);
     game_loop::quests::dispatch::notify_skill_see(
         &mut world,
@@ -316,7 +302,6 @@ fn a_seed_is_gathered_and_grows_again() {
     assert_eq!(item_count(&world, PLAYER, 14016), 2);
     assert_eq!(world.energy_seeds.len(), all - 1);
     assert!(!world.npcs_with_id(18678).contains(&seed));
-    // Never again from the same one.
     game_loop::quests::dispatch::notify_skill_see(
         &mut world,
         PLAYER,
@@ -345,7 +330,6 @@ fn allenos_pays_for_tiat_and_for_her_garrison() {
         talk(&mut world, allenos, quest);
         event(&mut world, allenos, quest, "32526-03.htm");
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1));
-        // Not yet.
         event(&mut world, allenos, quest, "32526-06.html");
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1));
     }

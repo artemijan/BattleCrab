@@ -1,12 +1,5 @@
 #!/usr/bin/env python3
-"""Second-order census filter: of the skills the parser drops, which ones can a
-player on THIS server actually meet?
-
-reachable (census)  = referenced anywhere in the datapack XML
-live      (here)    = learnable, OR on a pet, OR on an NPC that is spawned,
-                      OR on an item that is obtainable (drop from a spawned
-                      npc / buylist / multisell / recipe / quest reward).
-"""
+"""Of the skills the parser drops, which can a player on this server meet?"""
 import re, sys, os, json
 from collections import defaultdict
 
@@ -25,13 +18,11 @@ def read(p):
     except OSError:
         return ""
 
-# ---------------------------------------------------------------- spawned npcs
 spawned = set()
 for p in walk("spawns"):
     spawned.update(int(m) for m in re.findall(r'<npc id="(\d+)"', read(p)))
 for p in walk("instances"):
     spawned.update(int(m) for m in re.findall(r'<npc id="(\d+)"', read(p)))
-# script-driven spawns: addSpawn(12345, ...) / SPAWN = 12345 style constants
 script_txt = []
 for root, _, files in os.walk(D + "scripts"):
     for f in files:
@@ -40,7 +31,6 @@ for root, _, files in os.walk(D + "scripts"):
 script_blob = "\n".join(script_txt)
 spawned.update(int(m) for m in re.findall(r'addSpawn\(\s*(\d{4,5})', script_blob))
 
-# ------------------------------------------------------- npc blocks: skills+drops+minions
 npc_skills = defaultdict(set)   # npc id -> skill ids
 npc_drops  = defaultdict(set)   # npc id -> item ids
 minions    = defaultdict(set)
@@ -53,7 +43,6 @@ for p in walk("stats/npcs"):
         npc_drops[nid].update(int(x) for x in re.findall(r'<item id="(\d+)"', body))
         minions[nid].update(int(x) for x in re.findall(r'<minion id="(\d+)"', body))
 
-# minions of spawned npcs are spawned too (transitively)
 frontier = set(spawned)
 while frontier:
     nxt = set()
@@ -63,7 +52,6 @@ while frontier:
                 spawned.add(m); nxt.add(m)
     frontier = nxt
 
-# ------------------------------------------------------------- obtainable items
 obtainable = set()
 for n in spawned:
     obtainable |= npc_drops.get(n, set())
@@ -79,16 +67,13 @@ for f in ("Recipes.xml", "Fishing.xml", "CombinationItems.xml", "CrystallizableI
     t = read(D + f)
     obtainable.update(int(x) for x in re.findall(r'(?:item|production|reward)[^>]*?id="(\d+)"', t))
     obtainable.update(int(x) for x in re.findall(r'itemId="(\d+)"', t))
-# quest / script rewards
 for pat in (r'giveItems\(\s*\w+\s*,\s*(\d{2,5})', r'rewardItems\(\s*\w+\s*,\s*(\d{2,5})',
             r'addItem\(\s*[^,]+,\s*(\d{2,5})', r'giveItemRandomly\([^,]+,[^,]*,\s*(\d{2,5})'):
     obtainable.update(int(m) for m in re.findall(pat, script_blob))
-# character-creation / newbie gear
 for p in walk("stats"):
     if "initial" in os.path.basename(p).lower():
         obtainable.update(int(x) for x in re.findall(r'id="(\d+)"', read(p)))
 
-# --------------------------------------------------------------- item -> skills
 item_skills = defaultdict(set)
 item_name = {}
 ITEM_BLOCK = re.compile(r'<item id="(\d+)"[^>]*name="([^"]*)"(.*?)</item>', re.S)
@@ -97,18 +82,16 @@ for p in walk("stats/items"):
         iid = int(iid); item_name[iid] = nm
         s = set(int(x) for x in re.findall(r'<skill id="(\d+)"', body))
         s |= set(int(x) for x in re.findall(r'skillId="(\d+)"', body))
-        # enchant4_skill / item skill "id-level" val forms
+        # val="id-level"
         for v in re.findall(r'val="(\d+)-\d+"', body):
             s.add(int(v))
         item_skills[iid] |= s
 
-# ------------------------------------------------------------------- learnable
 learnable = set()
 for p in walk("skillTrees"):
     learnable.update(int(x) for x in re.findall(r'skillId="(\d+)"', read(p)))
 pets = set(int(x) for x in re.findall(r'skillId="(\d+)"', read(D + "PetSkillData.xml")))
 
-# ------------------------------------------------------- live skills + why
 why = defaultdict(list)
 for s in learnable: why[s].append("LEARN")
 for s in pets: why[s].append("PET")

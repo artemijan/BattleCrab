@@ -1,22 +1,15 @@
-//! The `/command` bar (`BypassUserCmd`) — the G15.5 sweep that wired every
-//! handler this Java build registers. `/loc` and `/unstuck` have their own
-//! coverage in `teleport_cmds_tests`.
-
 use super::*;
 use crate::game_loop::client::user_commands;
 
 use data::model::clan::Clan;
 use data::model::party::LootRule;
 
-/// The page client 1 is shown for the `/command` numbered `id`.
 #[track_caller]
 fn page_of_command(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32) -> String {
     user_cmd(world, 1, id);
     served_html(rx).unwrap_or_else(|| panic!("command {id} shows a page"))
 }
 
-/// The ids of the system messages client 1 is sent for the `/command` numbered
-/// `id`.
 fn messages_of_command(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -34,9 +27,6 @@ fn named_clan(id: i32, name: &str, ally_id: i32, ally_name: &str) -> Clan {
     }
 }
 
-/// **`/time` reports the in-game clock**, with the night variant of the message
-/// after dark. The clock is a pure function of wall time, so the test asserts
-/// the pairing rather than a fixed hour.
 #[test]
 fn time_reports_the_game_clock() {
     const IG_DAY_MS: i64 = 14_400_000;
@@ -50,8 +40,8 @@ fn time_reports_the_game_clock() {
         "…and it is one of the two clock strings"
     );
 
-    // The day/night split and the clock math, on fixed instants: an in-game day
-    // is 4 real hours from the epoch, and night is in-game 00:00–06:00.
+    // An in-game day is 4 real hours from the epoch, and night is in-game
+    // 00:00-06:00.
     let (day_id, hour, minute) = user_commands::time_message(IG_DAY_MS / 2 + 610_000);
     assert_eq!(day_id, server_packets::sm_ids::THE_CURRENT_TIME_IS_S1_S2);
     assert_eq!((hour.as_str(), minute.as_str()), ("13", "01"));
@@ -64,8 +54,6 @@ fn time_reports_the_game_clock() {
     assert_eq!(hour, "0");
 }
 
-/// **`/partyinfo` names the loot rule only when in a party.** Solo it is just
-/// the header and Java's trailing blank line.
 #[test]
 fn party_info_reports_the_loot_rule() {
     let (mut world, mut rx) = with_player(test_world().0, 3001);
@@ -78,7 +66,6 @@ fn party_info_reports_the_loot_rule() {
         "solo: header + blank line"
     );
 
-    // In a random-loot party the rule line appears between them.
     let party_id = 7;
     world.parties.insert(
         party_id,
@@ -95,15 +82,11 @@ fn party_info_reports_the_loot_rule() {
     );
 }
 
-/// **The clan-war lists show only *one-directional* wars.** Java's SQL excludes
-/// the clans that declared back (those belong to the mutual list, whose id 90 is
-/// shadowed by `InstanceZone` in this build). A clanless player is told so.
 #[test]
 fn clan_war_lists_exclude_mutual_wars() {
     use data::model::clan::{ClanWar, ClanWarState};
 
     let (mut world, mut rx) = with_player(test_world().0, 3001);
-    // No clan → "not joined in any clan".
     assert_eq!(
         messages_of_command(&mut world, &mut rx, 88),
         vec![server_packets::sm_ids::NOT_JOINED_IN_ANY_CLAN]
@@ -116,8 +99,8 @@ fn clan_war_lists_exclude_mutual_wars() {
         .insert(12, named_clan(12, "Mutual", 3, "TheAlly"));
     world.player_mut(3001).clan_id = 10;
     let war = |a: i32, b: i32| ClanWar::new(a, b, ClanWarState::Declaration, 0);
-    world.clan_wars.push(war(10, 11)); // one-directional
-    world.clan_wars.push(war(10, 12)); // …and declared back below
+    world.clan_wars.push(war(10, 11));
+    world.clan_wars.push(war(10, 12));
     world.clan_wars.push(war(12, 10));
 
     assert_eq!(
@@ -131,7 +114,6 @@ fn clan_war_lists_exclude_mutual_wars() {
     );
 }
 
-/// **`/clanpenalty` lists the live penalties**, or says there are none.
 #[test]
 fn clan_penalty_lists_active_penalties() {
     let (mut world, ..) = test_world();
@@ -141,7 +123,6 @@ fn clan_penalty_lists_active_penalties() {
     let page = page_of_command(&mut world, &mut rx, 100);
     assert!(page.contains("No penalty is imposed."), "{page}");
 
-    // A live re-join penalty shows with its expiry date.
     let expiry = commons::util::now_millis() + 86_400_000;
     world.player_mut(3001).clan_join_expiry_time = expiry;
     let page = page_of_command(&mut world, &mut rx, 100);
@@ -152,7 +133,6 @@ fn clan_penalty_lists_active_penalties() {
     );
 }
 
-/// **`/mybirthday` reports the character's creation date**, unpadded like Java.
 #[test]
 fn my_birthday_reports_the_creation_date() {
     let (mut world, ..) = test_world();
@@ -179,8 +159,6 @@ fn my_birthday_reports_the_creation_date() {
     );
 }
 
-/// `OlympiadStat` answers "not in progress" first of all when `OlympiadEnabled`
-/// is off, target or none.
 #[test]
 fn olympiad_stat_says_so_when_the_olympiad_is_off() {
     let (mut world, ..) = test_world();
@@ -194,18 +172,14 @@ fn olympiad_stat_says_so_when_the_olympiad_is_off() {
     );
 }
 
-/// **`/olympiadstat` needs a noble target.** Without one the client is told
-/// so; with one it gets the record + the weekly allowance.
 #[test]
 fn olympiad_stat_needs_a_noble_target() {
     let (mut world, mut rx) = with_player(test_world().0, 3001);
-    // No target at all.
     assert_eq!(
         messages_of_command(&mut world, &mut rx, 109),
         vec![server_packets::sm_ids::THIS_COMMAND_CAN_ONLY_BE_USED_WHEN_THE_TARGET_IS_AN_AWAKENED_NOBLESSE_EXALTED]
     );
 
-    // A player who is not a noble is no better than no target.
     let _rx2 = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     world.objects.add_components(&3001, TargetRef(Some(3002)));
     assert_eq!(
@@ -223,8 +197,6 @@ fn olympiad_stat_needs_a_noble_target() {
     );
 }
 
-/// **`/siegestatus` is for noble clan leaders in a running siege.** Everyone
-/// else — including a noble leader with no siege — gets the refusal.
 #[test]
 fn siege_status_needs_a_noble_leader_in_a_siege() {
     let (mut world, mut rx) = with_player(test_world().0, 3001);
@@ -234,7 +206,6 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
         "a plain player is refused"
     );
 
-    // Give the clan a running siege it is attacking.
     world.clans.insert(10, named_clan(10, "Mine", 0, ""));
     world.data.root = data::DIST_GAME.to_string();
     let mut siege = model::siege::Siege::new(1);
@@ -249,21 +220,17 @@ fn siege_status_needs_a_noble_leader_in_a_siege() {
         p.clan_id = 10;
     }
 
-    // In the clan, in the siege — but not a noble leader: still refused.
     assert_eq!(
         messages_of_command(&mut world, &mut rx, 99),
         vec![server_packets::sm_ids::ONLY_A_CLAN_LEADER_THAT_IS_A_NOBLESSE_EXALTED_CAN_VIEW_THE_SIEGE_WAR_STATUS_WINDOW_DURING_A_SIEGE_WAR],
         "the noble + leader gate still refuses"
     );
 
-    // As a noble leader the report page comes back, listing the member.
     {
         let p = world.player_mut(3001);
         p.is_noble = true;
         p.clan_leader = true;
     }
-    // The counters are the clan's own (Java `Clan.getSiegeKills()` /
-    // `getSiegeDeaths()`), wherever they were earned.
     world.siege_kill_counts.insert(10, (7, 4));
     let page = page_of_command(&mut world, &mut rx, 99);
     assert!(page.contains("Siege Status Report"), "{page}");

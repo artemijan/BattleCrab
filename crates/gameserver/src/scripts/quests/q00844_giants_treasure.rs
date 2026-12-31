@@ -1,9 +1,3 @@
-//! Giants Treasure (844) — port of
-//! `dist/game/data/scripts/quests/Q00844_GiantsTreasure/`: Ten or twenty old
-//! boxes of the giants for Krenaht, daily, from 100 with the Giant Trackers'
-//! trust. F176 on the start button. F237: the larger missions could be taken
-//! by a forged button, or changed for another once under way.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, MinLevel},
     StartRule,
@@ -20,13 +14,11 @@ const GIANT_TRACKERS_BASIC_SUPPLY_BOX: i32 = 47359;
 const GIANT_TRACKERS_INTERMEDIATE_SUPPLY_BOX: i32 = 47360;
 const GIANT_TRACKERS_ADVANCED_SUPPLY_BOX: i32 = 47361;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34237-00.htm"),
     (FactionLevel(Faction::GiantTrackers, 2), "34237-00.htm"),
 ];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::GiantTrackers,
     npc: KRENAHT,

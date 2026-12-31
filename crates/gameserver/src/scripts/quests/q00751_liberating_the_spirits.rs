@@ -1,10 +1,3 @@
-//! Liberating the Spirits (751) — port of
-//! `dist/game/data/scripts/quests/Q00751_LiberatingTheSpirits/`: Roderik's
-//! daily, forty pieces of Deadman's Flesh and Scaldisect the Furious.
-//!
-//! F176 on the start button. F222: it paid at any step, and a party member's
-//! quest gave the flesh to whoever struck the last blow.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::MinLevel,
@@ -20,19 +13,16 @@ const DEADMANS_FLESH: i32 = 34971;
 const NEEDED: i64 = 40;
 const MIN_LEVEL: i32 = 95;
 const SUMMON_SCALDISECT_OF_HELLFIRE: i32 = 537_921;
-/// Memo state: Scaldisect has been called.
 const CALLED: i32 = 1;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "lvl.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "30631-0.htm"),
     (ANY, Created, "30631.htm"),
     (ANY, At(1), "30631-3a.html"),
     (ANY, Started, "30631-4.html"),
-    // Keeps the quest on the list after the daily reset, see `DoneToday`.
+    // Keeps the quest on the list after the daily reset.
     (ANY, Completed, "30631-4.html"),
 ];
 

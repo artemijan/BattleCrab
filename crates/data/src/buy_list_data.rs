@@ -1,28 +1,5 @@
-//! Port of `data/xml/BuyListData` — every `data/buylists/*.xml` merchant
-//! list plus `data/buylists/custom/*.xml` (the GM-shop lists opened via
-//! `//buy`; Java parses both directories). The file name is the list id.
-//!
-//! Three of Java's rules live in the **`Product` constructor** rather than in
-//! `parseDocument`, which is easy to miss when reading the loader alone:
-//!
-//! - **An undeclared `price` is not "no price".** `_price = (price < 0) ?
-//!   item.getReferencePrice() : price` — a bare `<item id="6902" />` sells at
-//!   the item's own reference price. 3079 of the 8198 product lines on the
-//!   npc-served lists declare no price, so treating -1 as unbuyable takes 38 %
-//!   of the merchant catalogue off the shelves.
-//! - `restock_delay` is in **minutes** (`_restockDelay = restockDelay *
-//!   60000`).
-//! - Limited stock is `_maxCount > -1`, so `count="0"` is a stocked product
-//!   with nothing left — not an unlimited one.
-//!
-//! `CorrectPrices` (General.ini, **True** here) floors a declared price at the
-//! item's sell value (reference price / 2), but only `if … &&
-//! (buyList.getNpcsAllowed() != null)` — the GM-shop lists under `custom/`
-//! have no `<npcs>` block, and that is what keeps their `price="0"` lines free.
-//!
-//! The mutable half of a `Product` — how many are left and when they restock —
-//! is **not** here: `world.data` is shared and immutable, so the counts live on
-//! the `World` (`buy_list_stock`) and the rules in `game_loop/commerce/shop.rs`.
+//! The file name is the list id. The remaining stock is not here (`world.data`
+//! is immutable): it lives on the `World`.
 
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
@@ -39,34 +16,22 @@ pub const BUYLISTS_DIR: &str = "data/buylists";
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Product {
     pub item_id: i32,
-    /// Adena price per unit. Never negative: an undeclared `price` was
-    /// resolved to the item's reference price at load, exactly as Java's
-    /// `Product` constructor does.
+    /// Never negative: an undeclared price is the item's reference price.
     pub price: i64,
-    /// `baseTax` percent (the packet/charge multiply by `1 + base_tax/100`).
+    /// Percent: the price is multiplied by `1 + base_tax/100`.
     pub base_tax: i32,
-    /// `count` — the full stock. **-1 = unlimited**, which is what
-    /// `has_limited_stock` tests; `0` is a real (empty) stock.
+    /// -1 is unlimited; 0 is a real, empty stock.
     pub max_count: i64,
-    /// `restock_delay` converted from minutes to ms, like Java's constructor.
-    /// -60000 when undeclared, which is unreachable: every one of this dist's
-    /// 1928 limited-stock lines declares one.
+    /// Milliseconds (the XML gives minutes).
     pub restock_delay_ms: i64,
 }
 
 impl Product {
-    /// `Product.hasLimitedStock()`.
     #[must_use]
     pub fn has_limited_stock(&self) -> bool {
         self.max_count > -1
     }
 
-    /// `Product.getPrice()` — the stored price, scaled by
-    /// `Config.RATE_SIEGE_GUARDS_PRICE` when the item is a `CASTLE_GUARD`
-    /// (the mercenary posting tickets, 11 of them on this dist). The rate
-    /// ships as 1, so this is an identity here; it is a getter in Java and
-    /// stays a getter here rather than being folded in at load, because the
-    /// rate is config and the load is not.
     #[must_use]
     pub fn price_at(&self, template: &crate::item_data::template::ItemTemplate, rate: f64) -> i64 {
         if template.etc_item_type == crate::item_data::kinds::EtcItemType::CastleGuard {
@@ -75,7 +40,6 @@ impl Product {
         self.price
     }
 
-    /// Test hook: the shape 10 134 of this dist's 12 062 product lines have.
     #[must_use]
     pub fn unlimited(item_id: i32, price: i64, base_tax: i32) -> Self {
         Self {
@@ -87,8 +51,6 @@ impl Product {
         }
     }
 
-    /// Test hook: the other 1928 — `count` in stock, restocking `minutes`
-    /// after the first sale.
     #[must_use]
     pub fn limited(item_id: i32, price: i64, count: i64, minutes: i64) -> Self {
         Self {
@@ -102,8 +64,7 @@ impl Product {
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct BuyList {
     pub list_id: i32,
-    /// NPC ids allowed to serve this list (empty = nobody, like Java's
-    /// null `npcsAllowed` — `isNpcAllowed` fails).
+    /// Empty means nobody may use the list.
     pub npcs: Vec<i32>,
     pub products: Vec<Product>,
 }
@@ -137,11 +98,9 @@ impl BuyListData {
         correct_prices: bool,
     ) -> Self {
         let mut by_id = FxHashMap::default();
-        // Java parses "data/buylists" then "data/buylists/custom"; on an id
-        // collision the later (custom) file wins.
+        // On an id collision the later (custom) file wins.
         let dir = format!("{file_path}{BUYLISTS_DIR}");
         load_dir(&dir, items, correct_prices, &mut by_id);
-        // `CustomBuyListLoad` (**True** here): the 143 GM-shop lists.
         if custom {
             load_dir(&format!("{dir}/custom"), items, correct_prices, &mut by_id);
         }
@@ -155,12 +114,10 @@ impl BuyListData {
         Self::default()
     }
 
-    /// Test hook.
     pub fn insert_for_test(&mut self, list: BuyList) {
         self.by_id.insert(list.list_id, list);
     }
 
-    /// Every list, in unspecified order — for whole-catalogue assertions.
     pub fn lists(&self) -> impl Iterator<Item = &BuyList> {
         self.by_id.values()
     }
@@ -232,12 +189,9 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
                         };
                         let declared: i64 =
                             attr("price").and_then(|v| v.parse().ok()).unwrap_or(-1);
-                        // `Config.CORRECT_PRICES` (**True** on this dist):
-                        // never sell below the item's own sell value — but
-                        // only on a list an npc serves. The `getNpcsAllowed() != null`
-                        // half is what leaves the GM shop's `price="0"` lines
-                        // free, and it reads the block parsed *so far*, so it
-                        // is document order that decides, like Java's.
+                        // Only lists an npc serves are floored, which keeps the
+                        // GM shop's `price="0"` lines free; only the `<npcs>`
+                        // read so far count, so document order matters.
                         let sell_price = template.sell_price();
                         let mut price = corrected_price(
                             declared,
@@ -247,24 +201,19 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
                             item_id,
                             list_id,
                         );
-                        // `Product`'s constructor, not the parser: an
-                        // undeclared price is the item's reference price.
                         if price < 0 {
                             price = template.price;
                         }
                         let base_tax = attr("baseTax")
                             .and_then(|v| v.parse().ok())
                             .unwrap_or(default_base_tax);
-                        // `ProductList._products` is a `LinkedHashMap` by item
-                        // id: a repeated line keeps the first one's place and
-                        // takes its own values (129 such lines on the dist).
-                        // Round 13: the port listed the item twice.
+                        // A repeated item keeps the first line's place and
+                        // takes the later values.
                         let product = Product {
                             item_id,
                             price,
                             base_tax,
                             max_count: attr("count").and_then(|v| v.parse().ok()).unwrap_or(-1),
-                            // `restockDelay * 60000` — the attribute is minutes.
                             restock_delay_ms: attr("restock_delay")
                                 .and_then(|v| v.parse::<i64>().ok())
                                 .unwrap_or(-1)
@@ -294,22 +243,8 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
     list
 }
 
-/// `BuyListData`'s `Config.CORRECT_PRICES` block: a product an npc sells may
-/// not go for less than the item's own sell value (`referencePrice / 2`), or
-/// players would buy from the shop and sell straight back at a profit.
-///
-/// Two halves decide whether it applies, and both matter:
-///
-/// * `getNpcsAllowed() != null` — the GM-shop lists under `custom/` declare no
-///   `<npcs>` block, which is what leaves their `price="0"` lines free. It
-///   reads the block parsed *so far*, so document order decides, as in Java.
-/// * `price > -1` — an undeclared price is resolved to the item's reference
-///   price afterwards, and is not floored here.
-///
-/// **It corrects nothing on the shipped datapack**: no npc-served line
-/// undercuts its item's sell value, so the two settings produce identical
-/// catalogues. The mechanism is pinned by the unit test below rather than by
-/// the data.
+/// A declared price an npc sells at may not be below the item's sell value, or
+/// players could buy and resell at a profit.
 fn corrected_price(
     declared: i64,
     sell_price: i64,
@@ -333,7 +268,6 @@ mod tests {
     use super::*;
     use crate::item_data::template::ItemTemplate;
 
-    /// Items 1, 2 and 3, worth 100, 1000 and 1001.
     fn items() -> ItemData {
         ItemData::from_templates(
             [(1, 100), (2, 1000), (3, 1001)]
@@ -375,12 +309,9 @@ mod tests {
         assert_eq!(limited.max_count, 3);
         assert_eq!(limited.restock_delay_ms, 3_600_000, "minutes to ms");
 
-        // `CorrectPrices`: half of 1001.
         assert_eq!(list.product(3).unwrap().price, 500);
     }
 
-    /// A repeated item keeps the first line's place and takes the last line's
-    /// values; `count="0"` is an empty stock, not an unlimited one.
     #[test]
     fn a_repeated_line_replaces_the_first_in_place() {
         let list = parse_str(
@@ -396,8 +327,6 @@ mod tests {
         assert!(list.products[0].has_limited_stock());
     }
 
-    /// A list with no `<npcs>` is the GM shop's: nobody serves it, and its
-    /// free lines stay free.
     #[test]
     fn a_gm_list_is_free_and_served_by_nobody() {
         let list = parse_str(
@@ -410,21 +339,13 @@ mod tests {
         assert!(!list.is_npc_allowed(30001));
     }
 
-    /// The floor itself: an npc-served line below the item's sell value is
-    /// raised to it.
     #[test]
     fn the_floor_applies_only_to_a_declared_price_on_an_npc_served_list() {
-        // Corrected: npc-served, declared, and under the sell value.
         assert_eq!(corrected_price(100, 500, true, true, 1, 1), 500);
-        // The GM shop has no `<npcs>`, which is what keeps `price="0"` free.
         assert_eq!(corrected_price(0, 500, false, true, 1, 1), 0);
-        // `price > -1`: an undeclared price is resolved to the *reference*
-        // price later, not floored here.
         assert_eq!(corrected_price(-1, 500, true, true, 1, 1), -1);
-        // Already at or above the floor: untouched.
         assert_eq!(corrected_price(500, 500, true, true, 1, 1), 500);
         assert_eq!(corrected_price(900, 500, true, true, 1, 1), 900);
-        // And the key switches the whole thing off.
         assert_eq!(corrected_price(100, 500, true, false, 1, 1), 100);
     }
 }

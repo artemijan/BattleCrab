@@ -1,23 +1,5 @@
-//! My Teleports — the port of `Player.teleportBookmark*`, the six requests
-//! behind Ex `0x4E` and `AddTeleportBookmarkSlot`.
-//!
-//! A player saves up to [`Player::bookmark_slot`] locations; the My Teleport
-//! Book (13015, skill 2587) raises the slot count by 3, up to 18. Saving a
-//! location spends `BookmarkConsumeItemId` (the My Teleport Flag on this
-//! dist), and going to one spends a My Teleport Scroll (13016).
-//!
-//! The port keeps the list in memory and writes it with the character, as it
-//! does macros. Java writes each change straight to the database.
-//!
-//! **F44**: Java's `teleportBookmarkGo` tells the player the scroll
-//! "disappeared" *before* it looks the bookmark up, so asking for a location
-//! that isn't there still says the scroll is gone while nothing is taken. The
-//! port says so only when it does take one.
-//!
-//! Names and tags are cut to the 50 characters `character_tpbookmark` holds.
-//! Java does not cut them; a longer one fails its row insert and is lost at
-//! the next restart, and in this port it would fail the character's whole
-//! save transaction instead.
+//! Names and tags are cut to the 50 characters `character_tpbookmark` holds; a
+//! longer one would fail the character's whole save transaction.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{
@@ -29,22 +11,16 @@ use data::model::{Player, TeleportBookmark};
 use network::enter_world::ex_get_bookmark_info;
 use network::server_packets::{SmParam, sm_ids};
 
-/// The My Teleport Scroll every jump spends (Java hardcodes it).
 pub(crate) const TELEPORT_SCROLL: i32 = 13016;
-/// The most slots `CanBookmarkAddSlot` lets a character reach.
 pub(crate) const MAX_SLOTS: i32 = 18;
-/// `character_tpbookmark.name` / `.tag` are `varchar(50)`.
 const MAX_TEXT: usize = 50;
 
-/// Ex `0x4E`: the first int picks the request, as `GamePacketHandler` does.
 pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((oid, sub, mut r)) = player_fields_and_rest::<i32>(world, client_id, body) else {
         return;
     };
     match sub {
-        // RequestBookMarkSlotInfo
         0 => send_info(world, oid),
-        // RequestSaveBookMarkSlot: name, icon, tag.
         1 => {
             let (Some(name), Some(icon), Some(tag)) =
                 (r.read_string(), r.read_i32(), r.read_string())
@@ -58,7 +34,6 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
             };
             add(world, oid, x, y, z, icon, &tag, &name);
         }
-        // RequestModifyBookMarkSlot: id, name, icon, tag.
         2 => {
             let (Some(id), Some(name), Some(icon), Some(tag)) =
                 (r.read_i32(), r.read_string(), r.read_i32(), r.read_string())
@@ -67,37 +42,30 @@ pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
             };
             modify(world, oid, id, icon, &tag, &name);
         }
-        // RequestDeleteBookMarkSlot: id.
         3 => {
             if let Some(id) = r.read_i32() {
                 delete(world, oid, id);
             }
         }
-        // RequestTeleportBookMark: id.
         4 => {
             if let Some(id) = r.read_i32() {
                 go(world, oid, id);
             }
         }
-        // RequestChangeBookMarkSlot: Java's handler is empty.
         _ => {}
     }
 }
 
-/// `ExGetBookMarkInfoPacket` to the player.
 pub(crate) fn send_info(world: &World, oid: i32) {
     if let Some(p) = world.objects.get_component::<Player>(&oid) {
         send_to_player(world, oid, ex_get_bookmark_info(p));
     }
 }
 
-/// `Player.getBookMarkSlot()`.
 pub(crate) fn slots(world: &World, oid: i32) -> i32 {
     world.comp_or(oid, 0, |p: &Player| p.bookmark_slot)
 }
 
-/// `AddTeleportBookmarkSlot.instant`: `setBookMarkSlot(+amount)` (which sends
-/// the window) and the "slots increased" line. A player target only.
 pub(crate) fn add_slots(world: &mut World, oid: i32, amount: i32) {
     let Some(p) = world.objects.get_component_mut::<Player>(&oid) else {
         return;
@@ -126,7 +94,6 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
     if crate::game_loop::combat::has_attack_stance(world, oid) {
         return refuse(sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_DURING_A_BATTLE);
     }
-    // `_isInSiege || _siegeState != 0`.
     if crate::game_loop::combat::pvp::is_in_siege(world, oid)
         || crate::game_loop::combat::pvp::has_siege_state(world, oid)
     {
@@ -143,7 +110,6 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
             sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_WHILE_PARTICIPATING_IN_AN_OLYMPIAD_MATCH,
         );
     }
-    // `hasBlockActions() && hasAbnormalType(PARALYZE)`.
     let paralyzed = crate::game_loop::skills::abnormal::has_abnormal_type(world, oid, "PARALYZE");
     if paralyzed && crate::game_loop::skills::abnormal::is_blocked_from_actions(world, oid) {
         return refuse(
@@ -153,7 +119,7 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
     if crate::game_loop::helpers::is_dead(world, oid) {
         return refuse(sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_WHILE_YOU_ARE_DEAD);
     }
-    // `Player.isInWater()` is the drowning task, not the zone.
+    // "In water" means the drowning task, not the water zone.
     if crate::game_loop::space::water::is_drowning_task_active(world, oid) {
         return refuse(sm_ids::YOU_CANNOT_USE_MY_TELEPORTS_UNDERWATER);
     }
@@ -162,8 +128,6 @@ fn condition(world: &World, oid: i32, saving: bool) -> bool {
     };
     let zones = &world.data.zone_data;
     let (x, y, z) = (pos.x, pos.y, pos.z);
-    // `SIEGE || CLAN_HALL || JAIL || CASTLE || NO_SUMMON_FRIEND || FORT`; a
-    // siege zone counts only while its siege runs.
     if saving
         && (crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_some()
             || zones.clan_hall_at(x, y, z).is_some()
@@ -189,7 +153,6 @@ fn clip(s: &str) -> String {
     s.chars().take(MAX_TEXT).collect()
 }
 
-/// `Player.teleportBookmarkAdd`: save `(x, y, z)` under the lowest free id.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn add(
     world: &mut World,
@@ -229,7 +192,6 @@ pub(crate) fn add(
             );
             return;
         }
-        // `destroyItem(…, sendMessage = true)`.
         take_one(world, oid, flag);
         send_sm_to_player(
             world,
@@ -259,8 +221,6 @@ pub(crate) fn add(
     send_info(world, oid);
 }
 
-/// `Player.teleportBookmarkModify`: an unknown id changes nothing, but the
-/// window is sent either way.
 pub(crate) fn modify(world: &mut World, oid: i32, id: i32, icon: i32, tag: &str, name: &str) {
     if let Some(b) = world
         .objects
@@ -274,7 +234,6 @@ pub(crate) fn modify(world: &mut World, oid: i32, id: i32, icon: i32, tag: &str,
     send_info(world, oid);
 }
 
-/// `Player.teleportBookmarkDelete`: the window only when something went.
 pub(crate) fn delete(world: &mut World, oid: i32, id: i32) {
     let removed = world
         .objects
@@ -285,7 +244,6 @@ pub(crate) fn delete(world: &mut World, oid: i32, id: i32) {
     }
 }
 
-/// `Player.teleportBookmarkGo`: spend a scroll and jump (no random offset).
 pub(crate) fn go(world: &mut World, oid: i32, id: i32) {
     if !condition(world, oid, false) {
         return;
@@ -304,7 +262,6 @@ pub(crate) fn go(world: &mut World, oid: i32, id: i32) {
         .and_then(|p| p.bookmarks.get(&id))
         .map(|b| (b.x, b.y, b.z));
     if let Some((x, y, z)) = dest {
-        // F44: the message only when the scroll is really taken.
         send_sm_to_player(
             world,
             oid,
@@ -317,7 +274,6 @@ pub(crate) fn go(world: &mut World, oid: i32, id: i32) {
     send_info(world, oid);
 }
 
-/// One of `item_id` out of the bag, with its `InventoryUpdate`.
 fn take_one(world: &mut World, oid: i32, item_id: i32) {
     let changes = crate::game_loop::items::destroy_item_by_id(world, oid, item_id, 1);
     inventory::send_inventory_update(world, oid, &changes);

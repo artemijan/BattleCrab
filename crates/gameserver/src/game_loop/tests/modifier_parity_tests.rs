@@ -1,23 +1,6 @@
-//! **Modifier parity** — the bonuses every damage and land-rate formula takes
-//! as an *input*.
-//!
-//! `crates/tools/tests/formula_parity.rs` sweeps the expressions that consume
-//! these: attack, defence, crit, land rate, timing. It feeds them trait and
-//! attribute multipliers off a grid of made-up constants, because the real ones
-//! are not arithmetic over numbers — they are lookups over two per-trait tables
-//! with their own defaults, membership tests and gates. So a wrong bonus is
-//! invisible to all twenty-five of those sweeps, which is where this file comes
-//! in: the same method, but the port side is driven through a real `World` with
-//! the components set, against a transcription of Java that takes the tables as
-//! plain values.
-//!
-//! The tables are the whole subtlety. `CreatureStat` fills
-//! `_attackTraitValues` with **1** and `_defenceTraitValues` with **0** in its
-//! constructor, and keeps a separate `Set` per side for `hasAttackTrait` /
-//! `hasDefenceTrait` — so "absent" means 1.0 on one side, 0.0 on the other, and
-//! *membership* is a third question that some gates ask instead of the value.
-//! The port models the pair as two optional components; an absent component is
-//! an empty table, not a reason to stop.
+//! Trait tables: an absent entry reads 1.0 attacking and 0.0 defending, and
+//! whether the trait is in the set at all is a separate question some gates
+//! ask.
 
 use super::*;
 
@@ -26,28 +9,10 @@ use data::model::components::stats::{AttackTraits, DefenceTraits};
 use data::model::skill::traits::{TraitType, WeaknessTrait};
 use data::model::stats::Stat;
 
-/// Transcriptions of Java's expressions. Nothing here touches the port.
 mod java {
     use data::model::skill::traits::TraitType;
 
-    /// `Formulas.calcGeneralTraitBonus`:
-    ///
-    /// ```java
-    /// if (traitType == TraitType.NONE) return 1.0;
-    /// if (target.getStat().isInvulnerableTrait(traitType)) return 0;
-    /// switch (traitType.getType())
-    /// {
-    ///     case 2: if (!attacker.getStat().hasAttackTrait(traitType) || !target.getStat().hasDefenceTrait(traitType)) return 1.0; break;
-    ///     case 3: if (ignoreResistance) return 1.0; break;
-    ///     default: return 1.0;
-    /// }
-    /// return Math.max(attacker.getStat().getAttackTrait(traitType) - target.getStat().getDefenceTrait(traitType), 0.05);
-    /// ```
-    ///
-    /// `attack`/`defence` are the *table* values — `None` meaning the trait is
-    /// not in that side's set, which is Java's `hasAttackTrait` /
-    /// `hasDefenceTrait`. The values it reads in that case are the constructor
-    /// defaults: **1.0** attacking, **0.0** defending.
+    /// `None` in `attack` or `defence`: the trait is not in that side's set.
     pub fn general_trait_bonus(
         trait_type: TraitType,
         attack: Option<f64>,
@@ -77,23 +42,8 @@ mod java {
         (attack.unwrap_or(1.0) - defence.unwrap_or(0.0)).max(0.05)
     }
 
-    /// `Formulas.calcWeaknessBonus`:
-    ///
-    /// ```java
-    /// double result = 1;
-    /// for (TraitType trait : TraitType.getAllWeakness())
-    /// {
-    ///     if ((traitType != trait) && target.getStat().hasDefenceTrait(trait) && attacker.getStat().hasAttackTrait(trait) && !target.getStat().isInvulnerableTrait(traitType))
-    ///     {
-    ///         result *= Math.max(attacker.getStat().getAttackTrait(trait) - target.getStat().getDefenceTrait(trait), 0.05);
-    ///     }
-    /// }
-    /// return result;
-    /// ```
-    ///
-    /// The invulnerability test reads the **skill's** trait, not the loop
-    /// variable — that is Java's, and it makes an immunity to the skill's own
-    /// trait suppress the whole product.
+    /// The invulnerability test reads the skill's own trait, not the loop's, so
+    /// immunity to it suppresses the whole product.
     pub fn weakness_bonus(
         skill_trait: TraitType,
         invulnerable_to_skill_trait: bool,
@@ -169,8 +119,6 @@ mod java {
     }
 }
 
-/// The grid: one group-3 trait (what the dist's `<trait>` tags almost all
-/// declare), one group-2 weakness, one weapon trait and `NONE`.
 fn traits_under_test() -> [TraitType; 4] {
     [
         TraitType::Shock,
@@ -180,9 +128,6 @@ fn traits_under_test() -> [TraitType; 4] {
     ]
 }
 
-/// Table values swept on both sides. `None` is "not in the set", which is a
-/// different input from `Some(1.0)`/`Some(0.0)` for every gate that asks
-/// `hasAttackTrait`/`hasDefenceTrait`.
 const ATTACK_VALUES: &[Option<f64>] = &[None, Some(1.0), Some(1.15), Some(1.71), Some(0.8)];
 const DEFENCE_VALUES: &[Option<f64>] = &[None, Some(0.0), Some(0.3), Some(1.0), Some(-0.15)];
 
@@ -200,13 +145,6 @@ fn world_with_two_actors() -> (World, i32, i32) {
     (world, attacker, target)
 }
 
-/// Rebuilds both tables from scratch. The entries are the *table* values, so a
-/// `None` is "not in that side's set" rather than a zero, and `invulnerable`
-/// names the trait the target is immune to — which Java keys independently of
-/// the resist entry, and which the weakness sweep needs to point at a trait the
-/// tables don't otherwise carry. An empty table is left as an absent component,
-/// which is the state most targets are in and which no formula here treats as a
-/// short circuit.
 fn set_tables(
     world: &mut World,
     attacker: i32,
@@ -232,15 +170,6 @@ fn set_tables(
     }
 }
 
-/// **The general-trait sweep.**
-///
-/// The finding: the port bailed out to 1.0 whenever the target carried no
-/// `DefenceTraits` component at all. Java has no such exit — its arrays are
-/// always present — so for a group-3 trait it computes
-/// `max(attackTrait − 0, 0.05)`, which is the *attacker's* bonus. Most targets
-/// carry no defence traits, so that early return was throwing away every
-/// group-3 `AttackTrait` in the game: the four augment options (3952–3955), the
-/// boss-jewel line, and Dual - Physical/Mental Trait Increase.
 #[test]
 fn general_trait_bonus_matches_java_across_the_grid() {
     let (mut world, attacker, target) = world_with_two_actors();
@@ -287,9 +216,6 @@ fn general_trait_bonus_matches_java_across_the_grid() {
     assert!(cases > 300, "the grid collapsed to {cases} cases");
 }
 
-/// **The weakness sweep.** Java's loop needs *both* sides in their sets, skips
-/// the skill's own trait, and tests invulnerability against that skill trait
-/// rather than the loop variable.
 #[test]
 fn weakness_bonus_matches_java_across_the_grid() {
     let (mut world, attacker, target) = world_with_two_actors();
@@ -300,8 +226,6 @@ fn weakness_bonus_matches_java_across_the_grid() {
         for &defence in DEFENCE_VALUES {
             for invulnerable in [false, true] {
                 for skill_trait in [dragon, giant, TraitType::Shock] {
-                    // The tables carry DRAGON only, so a skill whose own trait
-                    // is DRAGON must skip it and one that isn't must count it.
                     set_tables(
                         &mut world,
                         attacker,
@@ -331,16 +255,11 @@ fn weakness_bonus_matches_java_across_the_grid() {
     assert!(cases > 100, "the grid collapsed to {cases} cases");
 }
 
-/// **The weapon and auto-attack trait sweep.** `calcWeaponTraitBonus` reads the
-/// raw table with no membership gate and floors at 0.22;
-/// `calcAttackTraitBonus` multiplies it by every group-2 trait at
-/// `ignoreResistance = true` and floors the product at 0.05.
 #[test]
 fn weapon_and_attack_trait_bonuses_match_java_across_the_grid() {
     let (mut world, attacker, target) = world_with_two_actors();
     let dragon = TraitType::Weakness(WeaknessTrait::Dragon);
-    // Bare-handed, the attack type is the fist template's NONE, whose trait
-    // is `TraitType.NONE` (round 25; it was read as FIST).
+    // Bare-handed, the trait looked up is `TraitType::None`, not fist.
     let fist = TraitType::None;
     let mut cases = 0usize;
     for &defence in DEFENCE_VALUES {
@@ -386,20 +305,8 @@ fn weapon_and_attack_trait_bonuses_match_java_across_the_grid() {
     assert!(cases > 100, "the grid collapsed to {cases} cases");
 }
 
-/// **`Stat.weaponBaseValue`, the input the timing formulas were missing.**
-///
-/// `Formulas.calcAtkSpdMultiplier` opens on
-/// `Stat.weaponBaseValue(creature, PHYSICAL_ATTACK_SPEED)`, and
-/// `IStatFunction.calcWeaponBaseValue` resolves that to the **equipped
-/// weapon's** declared attack speed for a player holding one — the class
-/// template base is only the fallback. The port's finalizer honoured that for
-/// the displayed `pAtkSpd` but the skill-timing path did not: it read
-/// `template.base_p_atk_spd` and so gave a physical skill the same cast time
-/// bare-handed as with a weapon.
-///
-/// Both casts go through the client's packet; the time is the one its cast bar
-/// shows. The made-up sword swings at twice the class base (600 against 300),
-/// so the armed cast takes half as long.
+/// The made-up sword swings at 600 against the class's 300, so the armed cast
+/// takes half as long.
 #[test]
 fn a_physical_skill_casts_at_the_weapons_attack_speed() {
     const CASTER: i32 = 3001;
@@ -416,7 +323,6 @@ fn a_physical_skill_casts_at_the_weapons_attack_speed() {
             .expect("the cast starts");
         // Casting bar, caster, target, skill id, level, then the hit time.
         let hit_time = i32::from_le_bytes(start[21..25].try_into().unwrap());
-        // Let it finish: the next cast and the equip wait for it otherwise.
         advance_ticks(world, 60);
         hit_time
     }
@@ -458,27 +364,10 @@ fn a_physical_skill_casts_at_the_weapons_attack_speed() {
     );
 }
 
-/// **`calcCounterAttack` reads its bonuses in Java's orientation.**
-///
-/// ```java
-/// double counterdmg = ((target.getPAtk() * 873) / attacker.getPDef());
-/// counterdmg *= calcWeaponTraitBonus(attacker, target);
-/// counterdmg *= calcGeneralTraitBonus(attacker, target, skill.getTraitType(), true);
-/// counterdmg *= calcAttributeBonus(attacker, target, skill);
-/// ```
-///
-/// All three take `(attacker, target)` — the attacker being the one *taking*
-/// the counter — so the weapon term reads the target's (the counter-attacker's)
-/// resistance table even though the damage flows the other way. The port used
-/// the shared `skill_trait_mod` helper with the actors swapped, which also
-/// folded in a `calcWeaknessBonus` and the `generalTraitMod == 0 ? 1` guard
-/// that only the `PhysicalAttack` handler family has.
-///
-/// The fixture puts a resistance on the **counter-attacker**: under Java's
-/// orientation it halves the counter, under the swapped one it does nothing.
+/// The counter's bonuses take the one being countered as `attacker`, so the
+/// weapon term reads the counter-attacker's resistance table.
 #[test]
 fn the_counter_attack_reads_the_defenders_table_java_side_up() {
-    /// Power Strike — `castRange` 40, `magicType` 0, no `<trait>`.
     const MELEE_SKILL: i32 = 3;
     let (mut world, attacker, counterer) = world_with_two_actors();
     world.data.skill_data = dist::skills_owned();
@@ -488,15 +377,13 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
         cs.p_atk = 100.0;
         cs.p_def = 100.0;
     }
-    // `dummy_char` spawns with an empty HP bar, and a dead actor takes no
-    // counter — give the one about to be countered something to lose.
+    // `dummy_char` spawns with no HP and a dead actor takes no counter.
     {
         let v = world.vitals_mut(attacker);
         v.max_hp = 10_000;
         v.cur_hp = 10_000.0;
         v.dead = false;
     }
-    // `CounterPhysicalSkill` grants a *chance*; 100 makes every roll counter.
     set_add_modifier(
         &mut world,
         counterer,
@@ -510,19 +397,16 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
         }
         if let Some(oid) = resist_on {
             let mut dt = DefenceTraits::default();
-            // Bare-handed, so the weapon trait looked up is the fist
-            // template's `NONE`.
             dt.resist.insert(TraitType::None, 0.5);
             world.objects.add_components(&oid, dt);
         }
-        // CP soaks damage before HP, so the fixture measures a bare HP drop.
         world
             .objects
             .get_component_mut::<data::model::components::stats::PlayerVitals>(&attacker)
             .expect("cp")
             .cur_cp = 0.0;
         let before = world.vitals(attacker).cur_hp;
-        world.force_roll(0); // the counter chance roll
+        world.force_roll(0);
         crate::game_loop::skills::effects::damage::calc_counter_attack(
             world,
             attacker,
@@ -531,7 +415,6 @@ fn the_counter_attack_reads_the_defenders_table_java_side_up() {
             false,
         );
         let after = world.vitals(attacker).cur_hp;
-        // Refill so each run measures its own hit.
         let max_hp = f64::from(world.vitals(attacker).max_hp);
         world.vitals_mut(attacker).cur_hp = max_hp;
         before - after

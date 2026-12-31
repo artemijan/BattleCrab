@@ -1,7 +1,3 @@
-//! The Krasis quests in the Tower of Insolence: Certification of Value
-//! (10353), its daily repeat (482) and Ende's daily blood hunt (483). None
-//! of their NPCs spawn in Salvation; the tests place them.
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, kill, new_day, npc_here, ti_world};
 
@@ -15,8 +11,6 @@ const KYUORI: i32 = 33358;
 const ENDE: i32 = 33357;
 const TOKEN: i32 = 17624;
 
-/// F181: Kyuori pays only at the last step and takes the go-ahead only at
-/// the first; then 482 twice, a day apart (F180).
 #[test]
 fn certification_and_recertification() {
     let (mut world, _rx) = ti_world(48);
@@ -69,7 +63,6 @@ fn certification_and_recertification() {
     }
 }
 
-/// F181: no reward before the ten bloods; the leaders' blood adds a token.
 #[test]
 fn intended_tactic() {
     let (mut world, _rx) = ti_world(48);

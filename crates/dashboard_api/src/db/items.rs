@@ -1,16 +1,11 @@
-//! `items` is **strictly read-only** to this crate, for the same reason as
-//! `characters` (DASHBOARD.md §3.2): live inventories are memory-first in the
-//! game server, and a write from here would be clobbered or would resurrect
-//! stale rows. There are deliberately no write helpers in this module.
+//! `items` is strictly read-only here: live inventories are memory-first in the
+//! game server.
 
 use entities::entity::items::{Column, Entity, Model};
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, EntityTrait, QueryFilter};
 
 use crate::error::ApiResult;
 
-/// The only storage locations the dashboard shows. Everything else the column
-/// can hold (pet inventories, freight, mail attachments) stays out until a
-/// view actually needs it.
 pub const LOC_EQUIPPED: &str = "PAPERDOLL";
 pub const LOC_INVENTORY: &str = "INVENTORY";
 pub const LOC_WAREHOUSE: &str = "WAREHOUSE";
@@ -21,12 +16,9 @@ pub struct OwnedItem {
     pub count: i64,
     pub enchant: i32,
     pub loc: String,
-    /// Slot index within `loc` — the paperdoll slot or bag position.
     pub loc_data: i32,
 }
 
-/// Explicit projection, like `characters`': the full row carries columns
-/// (variation ids, time-of-use) no response needs.
 fn to_owned_item(row: &Model) -> OwnedItem {
     OwnedItem {
         object_id: row.object_id,
@@ -38,8 +30,6 @@ fn to_owned_item(row: &Model) -> OwnedItem {
     }
 }
 
-/// Everything a character carries, wears, or has warehoused.
-///
 /// # Errors
 ///
 /// When the database query fails.

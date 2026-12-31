@@ -1,6 +1,3 @@
-//! The shift-click item link pair `RequestExRqItemLink`/`ExRpItemLink`:
-//! parsing links out of chat and publishing the linked items.
-
 use super::ITEM_LINK_MARKER;
 use crate::game_loop::client::dispatch::report_refused;
 use crate::game_loop::helpers;
@@ -8,13 +5,9 @@ use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::inventory::{Inventory, ItemInstance};
 
-/// Java `Say2.parseAndPublishItem`. Walk every `\x08 … ID=<objectId> … \x08`
-/// span in the line, check the speaker really owns that inventory item, and
-/// *publish* it — Java sets `Item._published`, the one flag
-/// `RequestExRqItemLink` consults before answering a reader's click. Returns
-/// false exactly where Java does (an id the speaker does not own, an
-/// unparseable id, a link with no closing marker); the caller then drops the
-/// whole line, as Java does.
+/// Publishes every linked item so that others may query it. False (drop the
+/// whole line) for an item the speaker does not own, an unparseable id or a
+/// missing closing marker.
 pub(super) fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &str) -> bool {
     let chars: Vec<char> = text.chars().collect();
     let Some(owned) = world
@@ -28,9 +21,6 @@ pub(super) fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &
     let mut publish = Vec::new();
     let mut cursor = 0;
     while let Some(open) = find_char(&chars, ITEM_LINK_MARKER, cursor) {
-        // Java `_text.indexOf("ID=", pos1)`: the object id is the only field
-        // the server reads out of the markup — everything else (Type, Color,
-        // Underline, Title) is client-side decoration.
         let Some(id_at) = find_str(&chars, "ID=", open) else {
             return false;
         };
@@ -56,8 +46,6 @@ pub(super) fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &
         }
         publish.push(object_id);
 
-        // Java `pos1 = _text.indexOf(8, pos) + 1` with `pos1 == 0` — i.e. no
-        // closing marker — logged as an invalid publish message and dropped.
         let Some(close) = find_char(&chars, ITEM_LINK_MARKER, pos) else {
             report_bad_link(
                 world,
@@ -75,7 +63,6 @@ pub(super) fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &
     true
 }
 
-/// Notes a chat line refused for its item link: what `sender_oid` did.
 fn report_bad_link(world: &mut World, sender_oid: i32, what: &str) {
     if let Some(client_id) = helpers::client_for_player(world, sender_oid) {
         let detail = format!("object {sender_oid} {what}");
@@ -83,9 +70,6 @@ fn report_bad_link(world: &mut World, sender_oid: i32, what: &str) {
     }
 }
 
-/// `chars[from..].position(needle)`, in `char` units — the port of Java's
-/// `String.indexOf(int, int)` on a UTF-16 string. Working in chars rather than
-/// bytes keeps the offsets valid for non-ASCII item names in the link title.
 fn find_char(chars: &[char], needle: char, from: usize) -> Option<usize> {
     chars[from.min(chars.len())..]
         .iter()
@@ -93,7 +77,6 @@ fn find_char(chars: &[char], needle: char, from: usize) -> Option<usize> {
         .map(|i| i + from)
 }
 
-/// Java's `String.indexOf(String, int)`, in `char` units.
 fn find_str(chars: &[char], needle: &str, from: usize) -> Option<usize> {
     let needle: Vec<char> = needle.chars().collect();
     if needle.is_empty() || chars.len() < needle.len() {
@@ -102,18 +85,12 @@ fn find_str(chars: &[char], needle: &str, from: usize) -> Option<usize> {
     (from..=chars.len() - needle.len()).find(|&i| chars[i..i + needle.len()] == needle[..])
 }
 
-/// Java `RequestExRqItemLink` (ex `0x1E`): a reader clicked the link in the
-/// chat line, so the client asks for the item behind that object id. Java
-/// answers `ExRpItemLink` — the same item row `ItemList` writes — for any
-/// *published* item; with no answer the client has nothing to show and the
-/// link stays a bare "?".
 pub(crate) fn handle_request_item_link(world: &World, client_id: u32, body: &[u8]) {
     let Some((_, object_id)) = helpers::player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
-    // Java's `item.isPublished()` gate: an object id that was never shift-
-    // clicked into a chat line is not answered, so a client cannot fish for
-    // the contents of someone's inventory by guessing ids.
+    // Only published items are answered, so a client cannot read inventories by
+    // guessing ids.
     if !world.published_items.contains_key(&object_id) {
         return;
     }
@@ -131,11 +108,6 @@ pub(crate) fn handle_request_item_link(world: &World, client_id: u32, body: &[u8
     );
 }
 
-/// Java `World.findObject(objectId)` narrowed to items: the published item is
-/// looked up live, so the reader sees its *current* state (enchant, count) and
-/// the link keeps working after a trade. Only inventories of loaded players
-/// are searched — an item whose owner logged off is gone from the world in
-/// Java too, and its `_published` flag died with the `Item` instance.
 fn find_published_item(world: &World, object_id: i32) -> Option<(ItemInstance, bool, i32)> {
     let owners = world
         .in_game_player_oids()
@@ -152,16 +124,10 @@ fn find_published_item(world: &World, object_id: i32) -> Option<(ItemInstance, b
     None
 }
 
-/// The publish flags of a leaving player's items die with them, as Java's
-/// per-`Item` `_published` does when the instance is dropped at logout.
 pub(crate) fn on_player_leave_world(world: &mut World, player_object_id: i32) {
     world
         .published_items
         .retain(|_, publisher| *publisher != player_object_id);
-    // `Player.deleteMe`: `removeSnooper(this)` on everyone this GM snoops and
-    // `removeSnooped(this)` on every GM snooping this player, so a GM who
-    // comes back is not still listening, and nobody keeps listening to a
-    // character who left.
     let (snooped, listeners) = world
         .objects
         .get_component::<Player>(&player_object_id)
@@ -177,7 +143,3 @@ pub(crate) fn on_player_leave_world(world: &mut World, player_object_id: i32) {
         }
     }
 }
-
-// ---------------------------------------------------------------------------
-// `Custom/*.ini` voiced commands (G33 audit)
-// ---------------------------------------------------------------------------

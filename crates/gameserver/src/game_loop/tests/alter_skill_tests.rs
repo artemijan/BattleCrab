@@ -1,10 +1,3 @@
-//! Alter (chain) skills: `KnockBack` and `AirBind` offer nearby Awakened
-//! players a chain skill with `ExAlterSkillRequest`.
-//!
-//! Salvation's `handlers/skill/effects/{KnockBack,AirBind}.java`,
-//! `serverpackets/ExAlterSkillRequest.java` and `Player.useMagic`'s "Alter
-//! skills" step.
-
 use super::*;
 use crate::game_loop::skills::alter::AlterSkillActive;
 use crate::game_loop::skills::effects::handle_buff_expire;
@@ -20,7 +13,6 @@ const ALLY: i32 = 3002;
 const VICTIM: i32 = NPC_OID;
 const SHOVE: i32 = 9720;
 const BIND: i32 = 9721;
-/// Sigel Phoenix Knight, the first Awakened class.
 const PHOENIX_KNIGHT: i32 = 148;
 
 fn shove() -> Skill {
@@ -56,7 +48,6 @@ fn bind() -> Skill {
     }
 }
 
-/// A caster, a monster 100 off, and an Awakened ally targeting it.
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = cast_test_world();
     world.data.skill_data.insert_for_test(bind());
@@ -72,7 +63,6 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, ally_rx)
 }
 
-/// `(next, current, time)` of the first `ExAlterSkillRequest` sent.
 fn offer(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<(i32, i32, i32)> {
     find_ex_opcode(rx, server_packets::opcodes::EX_ALTER_SKILL_REQUEST).map(|p| {
         let int = |at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
@@ -80,7 +70,6 @@ fn offer(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<(i32, i32, i32)> {
     })
 }
 
-/// The victim, free of the last push, is pushed again; the offer this brings.
 fn offer_after_another_push(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -91,8 +80,6 @@ fn offer_after_another_push(
     offer(rx)
 }
 
-/// A push offers the Sigel knock-back chain skill (10250) for 3 seconds, and
-/// the offer is withdrawn when the time runs out.
 #[test]
 fn a_knock_back_offers_the_chain_skill_for_three_seconds() {
     let (mut world, mut rx) = world();
@@ -106,8 +93,6 @@ fn a_knock_back_offers_the_chain_skill_for_three_seconds() {
     assert!(!world.objects.has_component::<AlterSkillActive>(&ALLY));
 }
 
-/// No offer for a player not targeting the victim, one not Awakened, an
-/// Ertheia, or one whose offer is still up.
 #[test]
 fn only_awakened_players_targeting_the_victim_are_offered() {
     let (mut world, mut rx) = world();
@@ -131,7 +116,6 @@ fn only_awakened_players_targeting_the_victim_are_offered() {
     assert_eq!(offered, None, "an offer already up");
 }
 
-/// F25: a chain skill still cooling down is not offered.
 #[test]
 fn a_chain_skill_on_cooldown_is_not_offered() {
     let (mut world, mut rx) = world();
@@ -148,7 +132,6 @@ fn a_chain_skill_on_cooldown_is_not_offered() {
     assert_eq!(offer(&mut rx), None);
 }
 
-/// `EnableAlterSkills = False`: the packet writes nothing and arms nothing.
 #[test]
 fn alter_skills_off_sends_nothing() {
     let (mut world, mut rx) = world();
@@ -159,7 +142,6 @@ fn alter_skills_off_sends_nothing() {
     assert!(!world.objects.has_component::<AlterSkillActive>(&ALLY));
 }
 
-/// `Player.useMagic`: using any skill withdraws a live offer.
 #[test]
 fn using_a_skill_withdraws_the_offer() {
     let (mut world, mut rx) = world();
@@ -178,8 +160,6 @@ fn using_a_skill_withdraws_the_offer() {
     assert!(!world.objects.has_component::<AlterSkillActive>(&ALLY));
 }
 
-/// An air bind offers Heavy Hit (10249) for 5 seconds. A second bind while
-/// the first holds offers nothing; once it ends, the next one offers again.
 #[test]
 fn an_air_bind_offers_heavy_hit_once_per_bind() {
     let (mut world, mut rx) = world();

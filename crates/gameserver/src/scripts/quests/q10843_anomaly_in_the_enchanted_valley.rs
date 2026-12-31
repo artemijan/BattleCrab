@@ -1,8 +1,3 @@
-//! Anomaly In The Enchanted Valley (10843) — port of
-//! `dist/game/data/scripts/quests/Q10843_AnomalyInTheEnchantedValley/`:
-//! Cronos' worry about the Enchanted Valley, carried to Mimyu, once, from 100.
-//! F176 on the start button. F237: the last button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::MinLevel,
@@ -17,10 +12,8 @@ const SOE: i32 = 46257;
 const MIN_LEVEL: i32 = 100;
 const TALK_TO_MIMYU: i32 = 584_305;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30610-00.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (CRONOS, Created, "30610-01.htm"),
     (CRONOS, At(1), "30610-06.html"),

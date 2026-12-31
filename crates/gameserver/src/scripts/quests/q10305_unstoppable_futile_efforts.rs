@@ -1,10 +1,3 @@
-//! Unstoppable Futile Efforts (10305) — port of
-//! `dist/game/data/scripts/quests/Q10305_UnstoppableFutileEfforts/`: Noeti
-//! Mimilead wants five of the Fairy Settlement's cocoons broken, the small or
-//! the large ([`LargeCocoon`] counts them here). F216.
-//!
-//! [`LargeCocoon`]: crate::scripts::ai::areas::fairy_settlement::large_cocoon
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -27,13 +20,11 @@ const LARGE_COCOON: i32 = 32920;
 const COCOONS_NEEDED: i32 = 5;
 const MIN_LEVEL: i32 = 88;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32895-06.htm"),
     (Finished(SHADOW_AND_RUMORS), "32895-06.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32895-01.htm"),
     (ANY, At(1), "32895-07.html"),
@@ -43,8 +34,7 @@ const TALK: &[TalkPage] = &[
 
 pub struct Q10305UnstoppableFutileEfforts;
 
-/// One more cocoon broken by the player. Java takes it as an event, which a
-/// client could send too.
+/// Called directly, never as a button event: a client could send that.
 pub(in crate::scripts) fn cocoon_broken(ctx: &mut QuestCtx) {
     if !ctx.is_cond(1) {
         return;

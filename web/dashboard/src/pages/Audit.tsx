@@ -1,13 +1,3 @@
-/**
- * `/admin/audit` — every connection open right now, on both servers
- * (docs/MONITORING.md §10).
- *
- * The list is asked of the servers on each refresh, not stored: a client that
- * left between two refreshes simply isn't in the next one. Clicking a row
- * opens its details, which keep following the client while it stays
- * connected and say so once it is gone, and from which an admin can
- * disconnect it or ban its address. The IP ban list sits below the table.
- */
 import { useMutation, useQuery } from "@tanstack/react-query";
 import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
@@ -64,8 +54,7 @@ function errorText(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong.";
 }
 
-/** The server's clock, ticking locally between refreshes. Durations are
- *  measured against it so a viewer's skewed clock can't make them negative. */
+/** The server's clock: a viewer's skewed clock could make durations negative. */
 function useServerNow(data: ConnectedClients | undefined, receivedAt: number): number {
   const [now, setNow] = useState(() => Date.now());
   useEffect(() => {
@@ -255,8 +244,6 @@ export function Audit() {
   );
 }
 
-/** A server that could not answer contributes no rows; say so, rather than
- *  let its players look disconnected. */
 function SourceNotes({ data, stale }: { data: ConnectedClients | undefined; stale: boolean }) {
   const down = data?.sources.filter((s) => !s.up) ?? [];
   if (!stale && down.length === 0) return null;
@@ -315,7 +302,6 @@ function StageBadge({ stage }: { stage: string }) {
   );
 }
 
-/** A "×N" marker that filters the list down to what it counts. */
 function SharedMarker({
   count,
   value,
@@ -369,7 +355,6 @@ function ClientRow({
         <StageBadge stage={c.stage} />
       </td>
       <td className="max-w-40 truncate px-4 py-3">
-        {/* The row's own control for keyboard users; the row click covers the mouse. */}
         <button
           type="button"
           onClick={(e) => {
@@ -403,8 +388,6 @@ function ClientRow({
   );
 }
 
-/* --------------------------------- Details -------------------------------- */
-
 function ClientDialog({
   clientKey: key,
   clients,
@@ -418,8 +401,6 @@ function ClientDialog({
   onSelect: (key: string) => void;
   onClose: () => void;
 }) {
-  // Follows the client across refreshes; once it is gone, keeps showing the
-  // last thing seen of it.
   const live = clients.find((c) => clientKey(c) === key);
   const [lastSeen, setLastSeen] = useState<ConnectedClient | undefined>(live);
   useEffect(() => {
@@ -427,8 +408,6 @@ function ClientDialog({
   }, [live]);
   const c = live ?? lastSeen;
 
-  // Native modal dialog, as in CharacterItemsDialog: Escape, focus trap and
-  // backdrop come from the platform; the page behind is held still.
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const { scrollX, scrollY } = window;
@@ -536,12 +515,6 @@ function ClientDialog({
   );
 }
 
-/**
- * Disconnect, or disconnect and ban the address. Both close the connection
- * the same way: a game-server client in the world is saved and logged out
- * cleanly, anyone earlier is dropped. The ban covers every connection on the
- * address (or range), on both servers.
- */
 function ClientActions({
   c,
   live,
@@ -667,7 +640,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   );
 }
 
-/** A two-column list of label/value pairs; null values are left out. */
+/** Null values are left out. */
 function Facts({ rows }: { rows: Array<[string, ReactNode | null | undefined]> }) {
   return (
     <dl className="grid grid-cols-[minmax(7rem,auto)_1fr] gap-x-4 gap-y-1.5">
@@ -723,7 +696,6 @@ function ConnectionSection({ c, now }: { c: ConnectedClient; now: number }) {
   );
 }
 
-/** A function rather than a component: its results go into `Facts` rows. */
 function accessLevel(level: number): ReactNode {
   if (level < 0) return <StatusBadge kind="bad">Banned ({level})</StatusBadge>;
   if (level > 0) return <StatusBadge kind="ok">GM ({level})</StatusBadge>;

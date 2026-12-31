@@ -1,10 +1,3 @@
-//! Makkum in the Dimension (instance template 10658) — port of
-//! `dist/game/data/scripts/instances/DimensionMakkum/`: one player against the
-//! Dimensional Makkum, who is gone after seven minutes; quest 10658.
-//!
-//! F250: anyone of level 100 got in by the bypass, without the quest whose
-//! Dimensional Traces open the way.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
 
@@ -20,7 +13,6 @@ pub struct DimensionMakkum;
 
 impl QuestScript for DimensionMakkum {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -73,7 +65,6 @@ impl QuestScript for DimensionMakkum {
         ctx.npc_show_summon_animation();
     }
 
-    /// `onInstanceCreated`.
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, _first_enter: bool) {
         if ctx.instance_status(instance_id) == 0 {
             ctx.set_instance_status(instance_id, 1);

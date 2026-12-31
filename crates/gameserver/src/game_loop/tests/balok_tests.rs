@@ -1,5 +1,3 @@
-//! Balok's prison (instance 167) and the kill that Fioren's quest (181) asks for.
-
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
@@ -18,7 +16,6 @@ const INVINCIBILITY: i32 = 14190;
 const KEY: i32 = 10015;
 const Q181: &str = "Q00181_DevilsStrikeBackAdventOfBalok";
 
-/// The party of seven inside, each with a key of an earlier visit.
 pub(super) fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, _) = raid();
     world.command_channels.clear();
@@ -33,7 +30,6 @@ pub(super) fn inside() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, id)
 }
 
-/// The minute of waiting and the two films; the party stays out of his reach.
 pub(super) fn balok(world: &mut World, id: i32) -> i32 {
     set_position(world, RAID[1], (153_567, 143_200, -12_736));
     handle_creature_see_sweep(world);
@@ -51,7 +47,6 @@ pub(super) fn invincible(world: &World, npc: i32) -> bool {
     has_buff(world, npc, INVINCIBILITY)
 }
 
-/// Seconds until one of the wardens can be hurt, and that one.
 pub(super) fn next_warden(world: &mut World, id: i32) -> i32 {
     for _ in 0..60 {
         let come = alive(world, id, WARDEN)
@@ -82,7 +77,6 @@ fn balok_falls_once_his_wardens_have() {
     assert!(wardens.iter().all(|&w| invincible(&world, w)));
     assert!(!invincible(&world, balok));
 
-    // Half gone: nothing hurts him, and blow upon blow holds nobody up.
     strike(&mut world, balok, 0.49);
     assert!(invincible(&world, balok));
     for left in (0..8).rev() {
@@ -141,8 +135,6 @@ fn he_feeds_on_a_warden_who_is_let_live() {
     assert!(others.all(|w| invincible(&world, w)), "F238: one at a time");
 }
 
-/// [`inside`] with everyone standing 250 units east of Balok: the
-/// world, his id and where he stands.
 pub(super) fn crowd_beside_balok() -> (World, UnboundedReceiver<bytes::Bytes>, i32, (i32, i32, i32))
 {
     let (mut world, rx, id) = inside();
@@ -154,7 +146,6 @@ pub(super) fn crowd_beside_balok() -> (World, UnboundedReceiver<bytes::Bytes>, i
     (world, rx, balok, at)
 }
 
-/// Balok, struck below half, starts locking the first of the party up.
 pub(super) fn lock_one_up(world: &mut World, balok: i32) {
     strike(world, balok, 0.84);
     world.clear_forced_rolls();
@@ -195,7 +186,7 @@ fn a_skill_from_behind_may_break_what_protects_him() {
         let (mut world, _rx, id) = inside();
         let balok = balok(&mut world, id);
         strike(&mut world, balok, 0.49);
-        // Facing north, so behind him is south, with the smaller y.
+        // Facing north, so behind him is south, toward smaller y.
         let place = world.position_mut(balok);
         place.heading = 16_565;
         let at = pos_of(&world, balok).unwrap();

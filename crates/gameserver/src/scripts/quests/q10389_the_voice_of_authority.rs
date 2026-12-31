@@ -1,8 +1,3 @@
-//! The Voice Of Authority (10389) — port of
-//! `dist/game/data/scripts/quests/Q10389_TheVoiceOfAuthority/`: thirty pagans
-//! of the anteroom for Razden, once, from 97 after "Conspiracy Behind Door".
-//! F176 on the start button. F237: the pay was there for the button alone.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, MinLevel},
@@ -20,16 +15,11 @@ const MIN_LEVEL: i32 = 97;
 const KILL_COUNT_VAR: &str = "KillCount";
 const ELIMINATE_THE_PAGANS_IN_THE_ANTEROOM: (i32, bool) = (538_951, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
-    // `addCondMinLevel(MIN_LEVEL, getNoQuestMsg(null))`: the no-quest
-    // page answers first, so the talk's own `no_level.html` never
-    // shows.
     (Finished("Q10388_ConspiracyBehindDoor"), "no_quest.html"),
     (MinLevel(MIN_LEVEL), NO_QUEST),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "start.htm"),
     (ANY, At(1), "notcollected.html"),

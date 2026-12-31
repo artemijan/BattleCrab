@@ -1,7 +1,3 @@
-//! Not a Traitor (10395) — port of
-//! `dist/game/data/scripts/quests/Q10395_NotATraitor/`: Leo wants fifty Oel
-//! Mahums (three kills in four count), and Kelios pays.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, Levels, NotRace},
@@ -17,19 +13,13 @@ pub const QUEST_NAME: &str = "Q10395_NotATraitor";
 
 const LEO: i32 = 33863;
 const KELIOS: i32 = 33862;
-const MONSTERS: [i32; 4] = [
-    20161, // Oel Mahum
-    20575, // Oel Mahum Warrior
-    20576, // Oel Mahum Shaman
-    21261, // Ol Mahum Transcender
-];
+const MONSTERS: [i32; 4] = [20161, 20575, 20576, 21261];
 
 const MIN_LEVEL: i32 = 46;
 const MAX_LEVEL: i32 = 52;
 const ERTHEIA: i32 = 6;
 const ELIMINATE_THE_OEL_MAHUM_MONSTERS: i32 = 539_511;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33863-06.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33863-05.htm"),
@@ -39,7 +29,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33863-02.htm", Show),
     ("33863-03.htm", Show),

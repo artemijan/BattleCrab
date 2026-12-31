@@ -1,5 +1,3 @@
-//! The per-domain dispatchers for the one-byte client opcodes.
-
 use crate::game_loop::admin::refresh_skill_list;
 use crate::game_loop::client::lobby;
 use crate::game_loop::party;
@@ -32,8 +30,6 @@ use crate::game_loop::space::position::{
     requests::handle_move_to_location, requests::handle_validate_position,
 };
 
-/// The character lobby, entering the world, secondary password, client settings
-/// and leaving.
 pub(super) fn dispatch_session_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
         cop::AUTH_LOGIN => lobby::handle_auth_login(world, client_id, body),
@@ -46,7 +42,6 @@ pub(super) fn dispatch_session_packet(world: &mut World, client_id: u32, opcode:
             crate::game_loop::net::send_client_tracert(world, client_id, body);
             lobby::enter_world::handle_enter_world(world, client_id);
         }
-        // `RequestNetPing` (base 0xB1): answer `NetPing` with the game time.
         cop::NET_PING => {
             if world.player_oid(client_id).is_some() {
                 let game_time = data::model::game_time::game_time_minutes_at(world.now_millis());
@@ -63,10 +58,8 @@ pub(super) fn dispatch_session_packet(world: &mut World, client_id: u32, opcode:
     }
 }
 
-/// Moving, rotating, vehicles, Sayune jumps and observation.
 pub(super) fn dispatch_movement_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
-        // Boats (G24.5): board / step off a ferry — boatId + (x, y, z).
         cop::REQUEST_GET_ON_VEHICLE => {
             crate::game_loop::space::boats::handle_get_on_off_vehicle(world, client_id, body, true);
         }
@@ -75,7 +68,6 @@ pub(super) fn dispatch_movement_packet(world: &mut World, client_id: u32, opcode
                 world, client_id, body, false,
             );
         }
-        // Boats: walk around on deck — boatId + target (x,y,z) + origin (x,y,z).
         cop::REQUEST_MOVE_TO_LOCATION_IN_VEHICLE => {
             crate::game_loop::space::boats::handle_move_in_vehicle(world, client_id, body);
         }
@@ -86,9 +78,6 @@ pub(super) fn dispatch_movement_packet(world: &mut World, client_id: u32, opcode
                 world, client_id, body,
             );
         }
-        // ObserverReturn (IN_GAME): leave the Broadcasting Tower's spectator
-        // mode. The Olympiad's viewer answers `RequestOlympiadObserverEnd`
-        // instead, and each handler ignores the other's state.
         cop::OBSERVER_RETURN => {
             if let Some(player) = world.player_oid(client_id) {
                 crate::game_loop::space::observation::handle_observer_return(
@@ -113,7 +102,6 @@ pub(super) fn dispatch_movement_packet(world: &mut World, client_id: u32, opcode
     }
 }
 
-/// Targeting, attacking, dying and restarting, and duels.
 pub(super) fn dispatch_combat_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
         cop::ACTION => handle_action(world, client_id, body),
@@ -125,10 +113,8 @@ pub(super) fn dispatch_combat_packet(world: &mut World, client_id: u32, opcode: 
     }
 }
 
-/// Skill use, lists, learning, enchanting and abilities.
 pub(super) fn dispatch_skill_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
-        // RequestSkillCoolTime (IN_GAME): resend the reuse timers.
         cop::REQUEST_SKILL_COOL_TIME => {
             if let Some(cs @ ClientSession::InGame(session)) = world.clients.get(&client_id)
                 && let Some(reuses) = world
@@ -144,7 +130,6 @@ pub(super) fn dispatch_skill_packet(world: &mut World, client_id: u32, opcode: u
                 ));
             }
         }
-        // RequestSkillList (IN_GAME): empty body, just `player.sendSkillList()`.
         cop::REQUEST_SKILL_LIST => {
             if let Some(ClientSession::InGame(session)) = world.clients.get(&client_id) {
                 refresh_skill_list(world, session.player_object_id());
@@ -168,8 +153,6 @@ pub(super) fn dispatch_skill_packet(world: &mut World, client_id: u32, opcode: u
     }
 }
 
-/// The inventory: using, dropping, destroying, enchanting, augmenting and the
-/// other item-upgrade windows.
 pub(super) fn dispatch_item_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
         cop::REQUEST_ITEM_LIST => handle_request_item_list(world, client_id),
@@ -189,8 +172,6 @@ pub(super) fn dispatch_item_packet(world: &mut World, client_id: u32, opcode: u8
     }
 }
 
-/// The character itself: shortcuts and macros, henna, beauty shop, bookmarks,
-/// nickname and the other personal windows.
 pub(super) fn dispatch_character_packet(
     world: &mut World,
     client_id: u32,
@@ -202,19 +183,14 @@ pub(super) fn dispatch_character_packet(
         cop::REQUEST_SHORT_CUT_DEL => handle_request_short_cut_del(world, client_id, body),
         cop::REQUEST_MAKE_MACRO => handle_request_make_macro(world, client_id, body),
         cop::REQUEST_DELETE_MACRO => handle_request_delete_macro(world, client_id, body),
-        // RequestActionUse (IN_GAME): the action bar's non-skill buttons,
-        // dispatched through `ActionData.xml`'s handler table
-        // (`player_actions`) exactly as Java's `PlayerActionHandler` map is.
         cop::REQUEST_ACTION_USE => {
             crate::game_loop::client::actions::handle_request_action_use(world, client_id, body);
         }
-        // RequestShowMiniMap (IN_GAME): empty body; open the world map.
         cop::REQUEST_SHOW_MINI_MAP => {
             if let Some(cs @ ClientSession::InGame(_)) = world.clients.get(&client_id) {
                 cs.send(server_packets::show_mini_map(0));
             }
         }
-        // Henna / dye symbols (G16).
         cop::REQUEST_HENNA_ITEM_LIST => {
             crate::game_loop::character::henna::handle_item_list(world, client_id);
         }
@@ -245,7 +221,6 @@ pub(super) fn dispatch_character_packet(
     }
 }
 
-/// Pets and summons.
 pub(super) fn dispatch_servitor_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
         cop::REQUEST_CHANGE_PET_NAME => {
@@ -269,8 +244,6 @@ pub(super) fn dispatch_servitor_packet(world: &mut World, client_id: u32, opcode
     }
 }
 
-/// Chat, block list, friends, contacts, party and party rooms, command
-/// channels, mentoring, mail and petitions.
 pub(super) fn dispatch_social_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
         cop::REQUEST_BLOCK => block_list::handle_request_block(world, client_id, body),
@@ -320,7 +293,6 @@ pub(super) fn dispatch_social_packet(world: &mut World, client_id: u32, opcode: 
     }
 }
 
-/// Clans, alliances, crests, recruitment, clan halls, sieges and fortresses.
 pub(super) fn dispatch_clan_siege_packet(
     world: &mut World,
     client_id: u32,
@@ -328,26 +300,20 @@ pub(super) fn dispatch_clan_siege_packet(
     body: &[u8],
 ) {
     match opcode {
-        // RequestSiegeAttackerList / RequestSiegeDefenderList (G24): view a
-        // castle's registered attackers / owner + defenders.
         cop::REQUEST_SIEGE_ATTACKER_LIST => {
             crate::game_loop::siege::handle_request_siege_attacker_list(world, client_id, body);
         }
         cop::REQUEST_SIEGE_DEFENDER_LIST => {
             crate::game_loop::siege::handle_request_siege_defender_list(world, client_id, body);
         }
-        // RequestJoinSiege (G24): a clan leader registers/cancels for a siege.
         cop::REQUEST_JOIN_SIEGE => {
             crate::game_loop::siege::handle_request_join_siege(world, client_id, body);
         }
-        // RequestConfirmSiegeWaitingList (G24): the owner approves/rejects a
-        // pending defender clan.
         cop::REQUEST_CONFIRM_SIEGE_WAITING_LIST => {
             crate::game_loop::siege::handle_request_confirm_siege_waiting_list(
                 world, client_id, body,
             );
         }
-        // RequestSetCastleSiegeTime (G24): the owner picks the siege hour.
         cop::REQUEST_SET_CASTLE_SIEGE_TIME => {
             crate::game_loop::siege::handle_request_set_castle_siege_time(world, client_id, body);
         }
@@ -416,8 +382,6 @@ pub(super) fn dispatch_clan_siege_packet(
     }
 }
 
-/// Shops, warehouses and freight, private stores, trade, crafting, multisell,
-/// commission, item auctions and the manor.
 pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
         cop::REQUEST_PACKAGE_SENDABLE_ITEM_LIST => {
@@ -457,8 +421,6 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
         cop::REQUEST_PRIVATE_STORE_BUY => {
             crate::game_loop::commerce::private_store::sell::handle_buy(world, client_id, body);
         }
-        // The buy-store half (G15's deferred sibling, landed with the
-        // remaining-ports audit's row 6).
         cop::REQUEST_PRIVATE_STORE_MANAGE_BUY => {
             crate::game_loop::commerce::private_store::buy::open_manage_buy(world, client_id);
         }
@@ -472,7 +434,6 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
                 world, client_id, body,
             );
         }
-        // Store titles, both kinds.
         cop::SET_PRIVATE_STORE_MSG_SELL => {
             crate::game_loop::commerce::private_store::handle_set_msg(
                 world, client_id, body, false,
@@ -499,8 +460,6 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
                 world, client_id,
             );
         }
-        // RequestRecipeBookOpen (IN_GAME): the "Common Craft" / "Dwarven Craft"
-        // action. Body is one int (`0` = dwarven).
         cop::REQUEST_RECIPE_BOOK_OPEN => {
             let is_dwarven = body
                 .get(..4)
@@ -533,7 +492,6 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
             }
         }
         cop::REQUEST_RECIPE_SHOP_LIST_SET => {
-            // `None` is Java's null list, which the handler answers.
             let lines = cp::commerce::read_recipe_shop_list_set(body);
             crate::game_loop::commerce::crafting::handle_list_set(world, client_id, lines);
         }
@@ -556,18 +514,13 @@ pub(super) fn dispatch_commerce_packet(world: &mut World, client_id: u32, opcode
     }
 }
 
-/// NPC dialogs, bypasses, quests and tutorials, user commands and the community
-/// board.
 pub(super) fn dispatch_npc_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
         cop::REQUEST_BYPASS_TO_SERVER => handle_request_bypass_to_server(world, client_id, body),
-        // RequestShowBoard (IN_GAME): the community-board button → open at
-        // `BBSDefault` (`_bbshome`). Body is one unused int.
         cop::REQUEST_SHOW_BOARD => {
             let command = world.cfg.community_board.bbs_default.clone();
             crate::game_loop::community_board::handle_parse_command(world, client_id, &command);
         }
-        // RequestBBSwrite (IN_GAME): a board write/submit.
         cop::REQUEST_BBS_WRITE => {
             if let Some([url, a1, a2, a3, a4, a5]) = cp::social::read_bbs_write(body) {
                 crate::game_loop::community_board::handle_write_command(
@@ -578,15 +531,9 @@ pub(super) fn dispatch_npc_packet(world: &mut World, client_id: u32, opcode: u8,
                 );
             }
         }
-        // BypassUserCmd (IN_GAME): the client `/command` bar (`/loc`,
-        // `/unstuck`, …).
         cop::BYPASS_USER_CMD => {
             crate::game_loop::client::user_commands::handle_bypass_user_cmd(world, client_id, body);
         }
-        // DlgAnswer (IN_GAME): reply to a ConfirmDlg. Several flows share the
-        // packet — a resurrection proposal, a Summon Friend prompt, `.offline`
-        // and the admin confirm — so each claimant reports whether the reply
-        // was its own and the admin handler takes what is left.
         cop::DLG_ANSWER => dispatch_dlg_answer(world, client_id, body),
         cop::REQUEST_QUEST_LIST => {
             crate::game_loop::quests::handle_request_quest_list(world, client_id);
@@ -594,11 +541,8 @@ pub(super) fn dispatch_npc_packet(world: &mut World, client_id: u32, opcode: u8,
         cop::REQUEST_QUEST_ABORT => {
             crate::game_loop::quests::handle_request_quest_abort(world, client_id, body);
         }
-        // Tutorial windows: link clicks and bypass presses run the same
-        // handlers, and only a bypass press fires `ON_PLAYER_BYPASS`;
-        // question-mark clicks fire the global mark event; the client-event
-        // echo is dead in this build (its Java handler looks the quest up
-        // under a wrong name and always misses) — consumed silently.
+        // Only a bypass press fires `ON_PLAYER_BYPASS`, a link click does not;
+        // the client-event echo is consumed silently.
         cop::REQUEST_TUTORIAL_LINK_HTML => {
             if let Some(pkt) = cp::quests::RequestTutorialLinkHtml::read(body) {
                 crate::game_loop::quests::handle_tutorial_bypass(
@@ -636,12 +580,10 @@ pub(super) fn dispatch_npc_packet(world: &mut World, client_id: u32, opcode: u8,
     }
 }
 
-/// GM commands, the GM list, snooping and scene playback.
 pub(super) fn dispatch_admin_packet(world: &mut World, client_id: u32, opcode: u8, body: &[u8]) {
     match opcode {
-        // SendBypassBuildCmd (IN_GAME): the `//command` GM bar → admin command
-        // with the `admin_` prefix Java prepends. An empty command still goes
-        // through: a GM is told the command '' does not exist.
+        // An empty command still goes through, so the GM is told that the
+        // command does not exist.
         cop::SEND_BYPASS_BUILD_CMD => {
             if let Some(cmd) = cp::social::read_build_command(body) {
                 crate::game_loop::admin::use_admin_command(

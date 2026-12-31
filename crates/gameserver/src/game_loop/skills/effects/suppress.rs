@@ -1,19 +1,7 @@
-//! Cancels that suppress — **not Java**: `DispelByCategory`, `DispelAll` and
-//! `DispelBySlotProbability` strip a buff for good there. On this server a
-//! hostile cancel switches up to [`MAX_SUPPRESSED`] buffs off for
-//! [`SUPPRESS_TICKS`]; then they come back with the time they have left.
-//!
-//! A suppressed buff goes through the ordinary removal, so *everything* it did
-//! stops (stats, flags, traits, triggers, visuals), and through the ordinary
-//! landing on its return, as a stolen or restored one does. In between it
-//! waits in [`SuppressedBuffs`] with its own clock running, and its owner's
-//! buff bar shows it greyed out with the time until it works again.
-//! Neither casting the buff anew nor dismissing it lifts the suppression, and
-//! it lasts its whole time even when the buff itself runs out first. Like the
-//! buffs, it stands still while its owner is logged out.
-//!
-//! `StealAbnormal` still moves the buff to the thief, and cleanses of debuffs
-//! still remove them.
+//! A hostile cancel does not strip buffs for good: it switches up to
+//! [`MAX_SUPPRESSED`] of them off for [`SUPPRESS_TICKS`], then they return with
+//! the time they had left. Recasting or dismissing does not lift this, and the
+//! clock stands still while the owner is logged out.
 
 use super::continuous::{apply_continuous_effects, landing_refused};
 use super::icons::update_effect_icons;
@@ -27,27 +15,20 @@ use data::model::skill::active_buff::ActiveBuff;
 use data::model::skill::target::{OperateType, TargetType};
 use data::model::skill::{BuffSlot, Skill};
 
-/// How long a cancelled buff stays off.
 pub(crate) const SUPPRESS_TICKS: u64 = 30 * TICKS_PER_SECOND;
-/// The most buffs one cancel switches off.
 pub(crate) const MAX_SUPPRESSED: usize = 5;
 
-/// Whether a dispelling skill is a hostile cancel, not a cleanse, a GM's
-/// dispel or a song making room for itself.
 pub(crate) fn is_cancel(skill: &Skill) -> bool {
     skill.is_bad() || matches!(skill.target_type, TargetType::Enemy | TargetType::EnemyOnly)
 }
 
-/// Switch the first [`MAX_SUPPRESSED`] of `skill_ids` off for
-/// [`SUPPRESS_TICKS`].
 pub(crate) fn suppress(world: &mut World, target_oid: i32, skill_ids: &[i32]) {
     let picked = &skill_ids[..skill_ids.len().min(MAX_SUPPRESSED)];
     hold(world, target_oid, picked, world.tick + SUPPRESS_TICKS);
 }
 
-/// A buff restored at login that was suppressed at logout goes off again for
-/// the seconds it had left. `ran_out`: its own time was over before that, and
-/// only the hold on its kind is left.
+/// `ran_out`: the buff's own time ended before logout, so only the hold on its
+/// kind is left.
 pub(super) fn resume(world: &mut World, target_oid: i32, skill_id: i32, secs: i32, ran_out: bool) {
     let now = world.tick;
     let until_tick = now + secs.to_u64() * TICKS_PER_SECOND;
@@ -93,8 +74,6 @@ fn hold(world: &mut World, target_oid: i32, skill_ids: &[i32], until_tick: u64) 
     update_effect_icons(world, target_oid);
 }
 
-/// `DispelAll` (the raid bosses' Cancellation): the latest buffs, whatever
-/// their type, but no debuffs, toggles or irreplaceable ones.
 pub(crate) fn suppress_all(world: &mut World, target_oid: i32) {
     let mut picked = super::buffs_snapshot(world, target_oid, |b| {
         let is_buff = matches!(b.slot, BuffSlot::Buff | BuffSlot::Dance | BuffSlot::Trigger);
@@ -109,7 +88,6 @@ pub(crate) fn suppress_all(world: &mut World, target_oid: i32) {
     suppress(world, target_oid, &picked);
 }
 
-/// Drop the suppressed buffs `gone` picks: they will not come back.
 pub(crate) fn forget(world: &mut World, object_id: i32, gone: impl Fn(&ActiveBuff) -> bool) {
     if let Some(s) = world
         .objects
@@ -123,9 +101,9 @@ pub(crate) fn forget(world: &mut World, object_id: i32, gone: impl Fn(&ActiveBuf
     }
 }
 
-/// A buff landing while its kind is suppressed takes the suppressed one's
-/// place (unless it is weaker than one with time left) and waits out the same time: what is left of
-/// the suppression does not change. False when nothing of its kind is suppressed: it lands as usual.
+/// A buff landing while its kind is suppressed takes that one's place, unless
+/// weaker than one with time left, and waits out the same time. False when
+/// nothing of its kind is suppressed.
 pub(super) fn joins_suppressed(
     world: &mut World,
     target_oid: i32,
@@ -156,9 +134,8 @@ pub(super) fn joins_suppressed(
     true
 }
 
-/// The suppression is over: every buff whose time has come lands again with
-/// what it has left. One that may not land yet (a Block Wind Walk still holds
-/// its type) keeps waiting; one whose own time ran out is gone.
+/// A buff that may not land yet keeps waiting; one whose own time ran out is
+/// gone.
 pub(crate) fn give_back(world: &mut World, object_id: i32) {
     let now = world.tick;
     let Some(s) = world
@@ -214,8 +191,6 @@ pub(crate) fn give_back(world: &mut World, object_id: i32) {
     update_effect_icons(world, object_id);
 }
 
-/// The landing stamped the time left as the whole duration and hid the start
-/// message, as for a buff restored at login: this one is the same buff still.
 fn keep_duration(world: &mut World, object_id: i32, was: &ActiveBuff) {
     if let Some(b) = world
         .objects

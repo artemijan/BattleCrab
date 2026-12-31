@@ -1,14 +1,3 @@
-//! Life Energy Repository (10710) — port of
-//! `dist/game/data/scripts/quests/Q10710_LifeEnergyRepository/`: after 10406,
-//! Shuvann sends the player to blow up the Life Energy Repository near the
-//! Devastated Castle; five embryos rush to defend it.
-//!
-//! F190: Java names the repository 33961, the Magic Circle Control Device
-//! of 10709, so the repository (33962) — whose page carries the "action"
-//! button — was not the quest's NPC, and the control device listed a quest
-//! it had nothing for. The port uses 33962 and takes "action" only from it.
-//! F176: the start button checks nothing; the port checks level and 10406.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED,
     Cond::{Finished, Levels},
@@ -34,7 +23,6 @@ const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 65;
 const THE_REPOSITORY_IS_ATTACKED_FIGHT_FIGHT: i32 = 1_802_496;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33867-08.htm"),
     (
@@ -43,7 +31,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SHUVANN, Created, "33867-01.htm"),
     (SHUVANN, At(1), "33867-05.html"),

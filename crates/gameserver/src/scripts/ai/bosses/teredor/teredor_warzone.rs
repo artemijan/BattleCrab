@@ -1,16 +1,3 @@
-//! Teredor's dwelling (instance 160) — port of
-//! `dist/game/data/scripts/ai/bosses/Teredor/`: Filaur of Schuttgart lets a
-//! party of five to seven in. Beetles hatch the eggs on the way, a Teredor who
-//! is not the real one runs past, and the real one walks off in a cloud of
-//! poison four times as he weakens.
-//!
-//! F230: a blow that took Teredor past a whole stage ended these walks for
-//! good; every blow of a beetle hatched the eggs around it, not only its
-//! incubation; and a dead egg could still hatch.
-//!
-//! Java names his shields (14114, 14115), his rage (14116) and more orders to
-//! the eggs in comments alone, and so does the port.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
 use commons::number::ToNumber;
@@ -39,18 +26,13 @@ const CLOUD_POISON: (i32, i32) = (14113, 1);
 const INCUBATION: (i32, i32) = (14412, 1);
 const TEREDOR_POISON: i32 = 14112;
 
-/// 1811220.
 const TEREDOR_SUMMONS_SUBORDINATE: i32 = 1_811_220;
 const TOP_CENTER: i32 = 2;
 
-/// Teredor walks off when his HP, in whole percent as Java's
-/// `getCurrentHpPercent` truncates it, falls to each of these. Java's bands
-/// are `80..60`, `60..40`, `40..20` and `< 20`, tried in that order, so 60, 40
-/// and 20 still belong to the band above.
+/// Compared with his HP in whole percent, truncated: 60, 40 and 20 still belong
+/// to the band above.
 const STAGES: [i32; 4] = [80, 59, 39, 19];
-/// And the chance, from each on, that a blow is answered with poison.
 const POISON_CHANCE: [i32; 4] = [1, 3, 5, 5];
-/// How many clouds he leaves on each walk.
 const CLOUDS: i32 = 6;
 
 const ENTER: &str = "ENTER";
@@ -66,12 +48,10 @@ const EGGS_HATCH: &str = "EGG_SPAWN_TIMER_2";
 
 const STATUS: &str = "TEREDOR_STATUS";
 const CLOUDS_LEFT: &str = "CLOUDS_LEFT";
-/// Whom the egg, or the checker by the eggs, saw.
 const SEEN: &str = "SEE_CREATURE_ID";
 
 pub struct TeredorWarzone;
 
-/// The routes of what wakes by itself in an egg, by its spot.
 fn routes(spot: i32) -> std::ops::RangeInclusive<i32> {
     match spot {
         1 => 101..=105,
@@ -88,7 +68,6 @@ fn one_of(ctx: &QuestCtx, kinds: &[i32]) -> i32 {
     *ctx.pick(kinds)
 }
 
-/// `npc_id` where `npc` is, and at `foe`'s throat if there is one.
 fn spawn_at(ctx: &mut QuestCtx, npc: i32, npc_id: i32, foe: i32) -> Option<i32> {
     let world = ctx.npc_instance();
     let (x, y, z, _) = ctx.npc_location(npc)?;
@@ -110,7 +89,6 @@ fn eggs_around(ctx: &QuestCtx, range: f64) -> Vec<i32> {
         .collect()
 }
 
-/// It stops, and casts on itself as soon as it can.
 fn cast_own(ctx: &mut QuestCtx, skill: (i32, i32)) {
     let npc = ctx.npc;
     ctx.npc_stop_move(npc);
@@ -119,7 +97,6 @@ fn cast_own(ctx: &mut QuestCtx, skill: (i32, i32)) {
     }
 }
 
-/// Teredor's poison on whoever struck him, and a cloud of it under them.
 fn poison(ctx: &mut QuestCtx, level: i32) {
     let (npc, foe) = (ctx.npc, ctx.player);
     ctx.npc_stop_move(npc);
@@ -127,7 +104,6 @@ fn poison(ctx: &mut QuestCtx, level: i32) {
     spawn_at(ctx, foe, POISON_CLOUD, 0);
 }
 
-/// He leaves the fight for half a minute and goes on along his route.
 fn walk_off(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     ctx.npc_disable_core_ai(npc);
@@ -144,7 +120,6 @@ fn walk_off(ctx: &mut QuestCtx) {
 
 impl QuestScript for TeredorWarzone {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -366,9 +341,8 @@ impl QuestScript for TeredorWarzone {
         }
         let percent = (ctx.npc_hp_ratio() * 100.0).to_i32();
         let stage = STAGES.iter().filter(|&&s| percent <= s).count();
-        // Java rolls for the far poison on every blow, before the stages and
-        // apart from them (round 18: the port rolled it only in place of the
-        // stage's own roll, and not on the blow that sent him off).
+        // The far poison is rolled on every blow, before and apart from the
+        // stages.
         if !within_3d(ctx.world, npc, ctx.player, 450.0) && ctx.roll(100) < 5 {
             poison(ctx, 1);
         }
@@ -404,7 +378,6 @@ impl QuestScript for TeredorWarzone {
     }
 }
 
-/// What each does once it is there.
 fn enter(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     match ctx.npc_id {

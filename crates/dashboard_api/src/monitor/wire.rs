@@ -1,17 +1,9 @@
-//! The monitor channel's line format, as the dashboard reads it — the other
-//! half of `commons::monitor::Sample::to_json_line` (`docs/MONITORING.md` §4),
-//! of the channel's `clients` and `kick` lines (§10), and of its `logs` lines
-//! (§6).
-
 use std::collections::BTreeMap;
 
 use commons::logsearch::StreamInfo;
 use serde::Deserialize;
 use serde::de::DeserializeOwned;
 
-/// One sample line. Fields the sampler always writes are required, so a line
-/// from something that is not a monitor channel fails to parse instead of
-/// being stored as zeros.
 #[derive(Debug, Clone, PartialEq, Deserialize)]
 pub struct WireSample {
     pub service: String,
@@ -25,15 +17,10 @@ pub struct WireSample {
     pub metrics: BTreeMap<String, i64>,
 }
 
-/// What a poll's (`T` a [`WireSample`]) or a `clients` request's (§10, a
-/// [`ClientRecord`](commons::monitor::clients::ClientRecord)) response body held.
 #[derive(Debug)]
 pub struct Parsed<T> {
     pub rows: Vec<T>,
-    /// The channel's own `{"error":…}` line, if it sent one.
     pub error: Option<String>,
-    /// Lines that were neither — counted, not fatal: one bad line must not
-    /// throw away the good ones around it.
     pub malformed: usize,
 }
 
@@ -56,8 +43,6 @@ pub fn parse_body<T: DeserializeOwned>(body: &str) -> Parsed<T> {
     out
 }
 
-/// A `kick` response (§10): `Ok(kicked)`, or the channel's error.
-///
 /// # Errors
 ///
 /// The channel's error, or that the answer is not one to a kick.
@@ -72,9 +57,8 @@ pub fn parse_kick(body: &str) -> Result<bool, String> {
         .ok_or_else(|| "unexpected answer to a kick".to_string())
 }
 
-/// A `logs streams` answer: one line per stream, or the channel's error. A
-/// line that is neither fails the whole answer — a listing with holes in it
-/// would read as streams that don't exist.
+/// One bad line fails the whole answer: a listing with holes would read as
+/// streams that don't exist.
 ///
 /// # Errors
 ///
@@ -91,9 +75,6 @@ pub fn parse_streams(body: &str) -> Result<Vec<StreamInfo>, String> {
         .collect()
 }
 
-/// A `logs search` answer: the server's one `Outcome` line, kept as an object
-/// to pass on, or the channel's error.
-///
 /// # Errors
 ///
 /// The channel's error, or that the answer is not an `Outcome`.
@@ -108,7 +89,6 @@ pub fn parse_search(body: &str) -> Result<serde_json::Map<String, serde_json::Va
     }
 }
 
-/// The message of a channel `{"error":…}` line.
 fn error_of(line: &str) -> Option<String> {
     serde_json::from_str::<serde_json::Value>(line)
         .ok()
@@ -119,9 +99,6 @@ fn error_of(line: &str) -> Option<String> {
 mod tests {
     use super::*;
 
-    /// The wire contract, checked against the real producer: if
-    /// `commons::monitor` renames or drops a field, this fails here instead of
-    /// the poller silently storing nothing.
     #[test]
     fn parses_what_the_sampler_actually_writes() {
         let mut metrics = BTreeMap::new();

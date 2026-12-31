@@ -1,16 +1,5 @@
-//! From one number type to another, stopping at the target's limits.
-//!
-//! `as` cuts bits off: 3 billion as `i32` is negative, and -1 as `usize` is
-//! huge. An amount that does not fit becomes the closest one that does. This
-//! is for our own numbers. What a client sent is checked with `try_from` and
-//! refused, and a setting that does not fit stops the server
-//! ([`crate::config::PropertiesParser::get_number`]).
-//!
-//! Where no number can be lost, `From` says so: `i64::from(x)`. For bits
-//! rather than an amount there are `cast_signed()` and `cast_unsigned()`.
-
-/// The closest number of the target type. A decimal loses its fraction, as
-/// with Java's `(int)`, and NaN is 0.
+/// Clamps to the target's limits; a decimal loses its fraction and NaN is 0.
+/// Not for client input, which is checked with `try_from` and refused.
 pub trait ToNumber: Copy {
     fn to_i8(self) -> i8;
     fn to_i16(self) -> i16;
@@ -61,7 +50,6 @@ macro_rules! from_whole {
 macro_rules! from_decimal {
     ($($from:ty),*) => { $(
         impl ToNumber for $from {
-            // `as` from a decimal stops at the limits by itself.
             cast!(to_i8: i8, to_i16: i16, to_i32: i32, to_i64: i64);
             cast!(to_u8: u8, to_u16: u16, to_u32: u32, to_u64: u64, to_usize: usize);
             cast!(to_f32: f32, to_f64: f64);

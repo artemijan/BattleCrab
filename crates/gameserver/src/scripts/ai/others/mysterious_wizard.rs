@@ -1,17 +1,7 @@
-//! Mysterious Wizard — port of
-//! `dist/game/data/scripts/ai/others/MysteriousWizard/`: the chat window of
-//! the wizard (33980) the Winds of Fate quests spawn.
-//!
-//! In Fortress of the Dead ([`crate::scripts::instances::fortress_of_the_dead`]) it opens the
-//! page that ends Q10752's cinematic; in the open world it serves Q10751's
-//! cond 6 and 7 pages. [`crate::scripts::instances::chamber_of_prophecies`] also listens to the
-//! wizard's first talk, for its own room.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters;
 
 const MYSTERIOUS_WIZARD: i32 = 33980;
-/// The `FortressOfTheDead` instance template.
 const FORTRESS_OF_THE_DEAD: i32 = 254;
 
 pub struct MysteriousWizard;

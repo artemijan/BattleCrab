@@ -1,8 +1,3 @@
-//! A Dark Ambition (10450) — port of
-//! `dist/game/data/scripts/quests/Q10450_ADarkAmbition/`: Mathias' worry over
-//! the Noble Orcs told to Tuska, once, from 99. F176 on the start button.
-//! F237: Tuska paid at a step the quest never reached.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
@@ -23,10 +18,8 @@ const BSSR: i32 = 34616;
 const SOE: i32 = 37019;
 const MIN_LEVEL: i32 = 99;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31340-07.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31340-02.htm", Show),
     ("31340-03.htm", Show),
@@ -50,7 +43,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (MATHIAS, Created, "31340-01.htm"),
     (MATHIAS, At(1), "31340-06.html"),

@@ -1,23 +1,13 @@
-//! Shared GS↔LS link crypto (`GameServerThread`/`LoginServerThread`): the
-//! static Blowfish key, the payload encrypt/decrypt (`[data + 4-byte checksum +
-//! pad-to-8]`, Blowfish ECB — no XOR pass, no static/session switch), and the
-//! RSA-`nopadding` public-key encrypt used by the game server to ship its
-//! session Blowfish key. Used by both the login server (LS side) and the game
-//! server (GS side), so it lives here.
-
 use num_bigint_dig::BigUint;
 
 use super::NewCrypt;
 use super::raw_rsa::modpow_padded;
 
-/// Initial GS-link Blowfish key (`_;v.]05-31!|+-%xT!^[$` + NUL).
 pub const GS_STATIC_BLOWFISH_KEY: &[u8] = b"_;v.]05-31!|+-%xT!^[$\x00";
 
-/// Serialize an outbound GS-link packet: append the checksum slot, pad the body
-/// to a multiple of 8, write the checksum, then Blowfish-encrypt.
 #[must_use]
 pub fn gs_encrypt(crypt: &NewCrypt, mut body: Vec<u8>) -> Vec<u8> {
-    body.extend_from_slice(&[0u8; 4]); // reserved for checksum
+    body.extend_from_slice(&[0u8; 4]);
     while !body.len().is_multiple_of(8) {
         body.push(0);
     }
@@ -26,7 +16,6 @@ pub fn gs_encrypt(crypt: &NewCrypt, mut body: Vec<u8>) -> Vec<u8> {
     body
 }
 
-/// Decrypt + checksum-verify an inbound GS-link payload in place.
 pub fn gs_decrypt(crypt: &NewCrypt, data: &mut [u8]) -> bool {
     if !data.len().is_multiple_of(8) {
         return false;
@@ -35,18 +24,14 @@ pub fn gs_decrypt(crypt: &NewCrypt, data: &mut [u8]) -> bool {
     NewCrypt::verify_checksum(data)
 }
 
-/// The LS public modulus as the game server receives it in `InitLS`
-/// (`new BigInteger(bytes)`), for RSA-encrypting the session Blowfish key with
-/// `Cipher "RSA/ECB/nopadding"` (public exponent F4 = 65537).
 pub struct RsaPublicModulus {
     n: BigUint,
     block_size: usize,
 }
 
 impl RsaPublicModulus {
-    /// Parse the modulus bytes from `InitLS`. Java builds a *signed*
-    /// `BigInteger`; the value is positive, so a leading 0x00 sign byte is
-    /// harmless for the unsigned interpretation.
+    /// The modulus bytes are a signed big-endian integer: a leading 0x00 sign
+    /// byte may be present.
     #[must_use]
     pub fn from_java_bytes(bytes: &[u8]) -> Self {
         let n = BigUint::from_bytes_be(bytes);
@@ -54,8 +39,6 @@ impl RsaPublicModulus {
         Self { n, block_size }
     }
 
-    /// `data^F4 mod n`, big-endian, left-padded to the modulus byte length —
-    /// exactly Java's `RSA/ECB/nopadding` ENCRYPT of `data`.
     #[must_use]
     pub fn encrypt_raw(&self, data: &[u8]) -> Vec<u8> {
         modpow_padded(data, &BigUint::from(65537u32), &self.n, self.block_size)

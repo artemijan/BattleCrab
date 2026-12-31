@@ -1,9 +1,3 @@
-//! `AdminInstance` — the GM instance panel (G27). Port of the datapack
-//! `admincommandhandlers/AdminInstance`: an overview page (`//instance`), a
-//! template list + per-template detail (`//listinstances` / `//instancelist
-//! id=N`), and create / teleport / destroy, each of which redraws the detail
-//! page. `AdminInstanceZone`'s per-player reuse view sits at the bottom.
-
 use super::menu::show_admin_html_replace;
 use super::send_message;
 use crate::game_loop::helpers::nth_arg;
@@ -13,13 +7,8 @@ use commons::number::ToNumber;
 use data::instance_data::InstanceTemplate;
 use std::fmt::Write as _;
 
-/// Templates the retail panel hides from the list — the Olympiad arenas and the
-/// Chambers of Delusion, all driven by their own managers (Java
-/// `IGNORED_TEMPLATES`).
 const IGNORED_TEMPLATES: &[i32] = &[127, 128, 129, 130, 131, 132, 147, 148, 149, 150];
 
-/// `//instance` / `//instances`: the overview page (live-instance + template
-/// counts).
 pub(super) fn admin_instance_panel(world: &World, client_id: u32) {
     show_admin_html_replace(
         world,
@@ -32,8 +21,6 @@ pub(super) fn admin_instance_panel(world: &World, client_id: u32) {
     );
 }
 
-/// `//listinstances` / `//instancelist [id=N] [page=N]`: `id>0` opens the
-/// template detail, otherwise the template list (Java `processBypass`).
 pub(super) fn admin_instance_list(world: &World, client_id: u32, args: &[&str]) {
     let template_id = kv_int(args, "id").unwrap_or(0);
     let page = kv_int(args, "page").unwrap_or(0);
@@ -44,19 +31,14 @@ pub(super) fn admin_instance_list(world: &World, client_id: u32, args: &[&str]) 
     }
 }
 
-/// `//instancecreate <templateId> [Alone|Party|CommandChannel]`: build an
-/// instance from the template and move the chosen group into it, then redraw
-/// its detail page.
 pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i32, args: &[&str]) {
-    // `StringUtil.parseNextInt(st, 0)`: a missing or bad id is template 0,
-    // which does not exist.
     let template_id = nth_arg::<i32>(args, 0).unwrap_or(0);
     if world.data.instance_templates.get(template_id).is_none() {
         send_message(world, client_id, "Wrong parameters! Please try again.");
         return;
     }
-    // Java's enter groups: the channel falls back to the party, the party to
-    // the GM alone.
+    // A channel request falls back to the party, a party request to the GM
+    // alone.
     let members: Vec<i32> = match args.get(1).copied().unwrap_or("Alone") {
         "Alone" => vec![gm_oid],
         "Party" => crate::game_loop::party::group_or_self(world, gm_oid),
@@ -89,15 +71,11 @@ pub(super) fn admin_instance_create(world: &mut World, client_id: u32, gm_oid: i
     send_template_details(world, client_id, template_id);
 }
 
-/// The live instance a `parseNextInt(st, -1)` id names, as its template id.
-/// Java answers a missing, bad or unknown id with nothing.
 fn live_instance_template(world: &World, args: &[&str]) -> Option<(i32, i32)> {
     let id = nth_arg::<i32>(args, 0).unwrap_or(-1);
     world.instances.get(id).map(|i| (id, i.template_id))
 }
 
-/// `//instanceteleport <instanceId>`: enter an existing instance, then redraw
-/// its detail page.
 pub(super) fn admin_instance_teleport(
     world: &mut World,
     client_id: u32,
@@ -111,14 +89,11 @@ pub(super) fn admin_instance_teleport(
     send_template_details(world, client_id, template_id);
 }
 
-/// `//instancedestroy <instanceId>`: tear an instance down (ousting anyone
-/// inside), then redraw its template detail page.
 pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[&str]) {
     let Some((id, template_id)) = live_instance_template(world, args) else {
         return;
     };
     let count = world.instances.member_count(id);
-    // Java warns everyone inside before the teleport-out.
     let members: Vec<i32> = world
         .instances
         .get(id)
@@ -143,11 +118,8 @@ pub(super) fn admin_instance_destroy(world: &mut World, client_id: u32, args: &[
     send_template_details(world, client_id, template_id);
 }
 
-/// Templates per page of `//instancelist` (Java's `PageBuilder.newBuilder(…, 4, …)`).
 const TEMPLATES_PER_PAGE: usize = 4;
 
-/// Java `sendTemplateList`: the non-ignored templates, most-populated first,
-/// four a page under the next/prev strip.
 fn send_template_list(world: &World, client_id: u32, page: i32) {
     let mut templates: Vec<&InstanceTemplate> = world
         .data
@@ -159,7 +131,6 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
 
     let pages = templates.len().div_ceil(TEMPLATES_PER_PAGE).to_i32();
     let current = page.clamp(0, (pages - 1).max(0));
-    // Java wraps the pager whenever there is a page at all (`getPages() > 0`).
     let page_links = if pages > 0 {
         format!(
             "<center><table width=\"100%\" cellspacing=0><tr>{}</tr></table></center>",
@@ -197,8 +168,6 @@ fn send_template_list(world: &World, client_id: u32, page: i32) {
     );
 }
 
-/// Java `sendTemplateDetails`: the template's stats plus the live instances made
-/// from it, each with Teleport / Destroy buttons.
 fn send_template_details(world: &World, client_id: u32, template_id: i32) {
     let Some(t) = world.data.instance_templates.get(template_id) else {
         send_message(
@@ -221,7 +190,7 @@ fn send_template_details(world: &World, client_id: u32, template_id: i32) {
         .of_template(template_id)
         .map(|(id, inst)| (id, inst.members.len()))
         .collect();
-    live.sort_by_key(|(_, count)| *count); // Java sorts by player count
+    live.sort_by_key(|(_, count)| *count);
     for (id, _) in live {
         let _ = write!(
             instance_list,
@@ -242,8 +211,6 @@ fn send_template_details(world: &World, client_id: u32, template_id: i32) {
             ("activeWorlds", fmt_worlds(world, t)),
             ("duration", format!("{} minutes", t.duration_min)),
             ("emptyDuration", format!("{} minutes", t.empty_destroy_min)),
-            // Eject time and remove-buff aren't modeled yet (unused by the
-            // lifecycle); shown as their retail defaults.
             ("ejectDuration", "0 minutes".to_string()),
             ("removeBuff", "false".to_string()),
             ("instanceList", instance_list),
@@ -251,7 +218,6 @@ fn send_template_details(world: &World, client_id: u32, template_id: i32) {
     );
 }
 
-/// `"<worldCount> / <maxWorlds>"`, with -1 shown as "Unlimited".
 fn fmt_worlds(world: &World, t: &InstanceTemplate) -> String {
     let cap = if t.max_worlds == -1 {
         "Unlimited".to_string()
@@ -261,14 +227,10 @@ fn fmt_worlds(world: &World, t: &InstanceTemplate) -> String {
     format!("{} / {}", world.instances.world_count(t.id), cap)
 }
 
-/// The display name (Java's field defaults to "`UnknownInstance`" when the XML
-/// has no `name` attribute).
 fn template_name(t: &InstanceTemplate) -> &str {
     t.name.as_deref().unwrap_or("UnknownInstance")
 }
 
-/// The GM's party members, or just the GM when they aren't in one.
-/// `id=N` / `page=N`-style bypass argument (Java `BypassParser`).
 fn kv_int(args: &[&str], key: &str) -> Option<i32> {
     args.iter().find_map(|a| {
         let (k, v) = a.split_once('=')?;
@@ -280,14 +242,6 @@ fn kv_int(args: &[&str], key: &str) -> Option<i32> {
     })
 }
 
-// ---------------------------------------------------------------------------
-// `AdminInstanceZone` — the per-character instance-reuse view
-// ---------------------------------------------------------------------------
-
-/// `//instancezone [playername]` — the reuse ("re-enter") times a character is
-/// holding, as a page with a Clear button per row. Without a name it is the
-/// targeted player's page; a target that is no player shows nothing, and no
-/// target at all the GM's own.
 pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let subject = match args.first() {
         Some(name) => {
@@ -312,11 +266,6 @@ pub(super) fn admin_instancezone(world: &mut World, client_id: u32, object_id: i
     display_instance_times(world, client_id, subject);
 }
 
-/// `//instancezone_clear <playername> <instanceId>` — drop one reuse entry,
-/// tell the GM and the player, and redraw the GM's own page (Java's
-/// `display(activeChar, activeChar)`). Any failure is Java's catch: "Failed
-/// clearing instance time: " with the exception's message, then the usage
-/// line.
 pub(super) fn admin_instancezone_clear(
     world: &mut World,
     client_id: u32,
@@ -335,12 +284,6 @@ pub(super) fn admin_instancezone_clear(
             "Usage: //instancezone_clear <playername> [instanceId]",
         );
     };
-    // Java's order: the player token, then `parseInt` of the id (a missing
-    // token's `NoSuchElementException` has no message, a bad one is
-    // `NumberFormatException`'s `For input string: "x"`), then the offline
-    // player's null dereference. J, fixed: that last one prints the NPE's
-    // message, whose wording hangs on the JVM's helpful-NPE setting; the
-    // port says what it means, in `//instancezone`'s words.
     let (Some(name), Some(id_token)) = (args.first(), args.get(1)) else {
         fail(world, "null".to_string());
         return;
@@ -353,8 +296,6 @@ pub(super) fn admin_instancezone_clear(
         fail(world, format!("The player {name} is not online"));
         return;
     };
-    // `InstanceManager.getInstanceName` (`InstanceNames.xml`), Java's
-    // `null` printed as such.
     let instance_name: String = world
         .data
         .instance_templates
@@ -375,11 +316,9 @@ pub(super) fn admin_instancezone_clear(
             &format!("Admin cleared instance zone {instance_name} for you"),
         );
     }
-    // "for refreshing instance window" — Java redraws the *GM's* own page.
     display_instance_times(world, client_id, object_id);
 }
 
-/// `AdminInstanceZone.display` — the page itself.
 fn display_instance_times(world: &mut World, client_id: u32, subject: i32) {
     let name = crate::game_loop::helpers::player_name_or_empty(world, subject);
     let now = world.now_millis();

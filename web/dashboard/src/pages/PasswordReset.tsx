@@ -7,13 +7,8 @@ import { Captcha, type CaptchaHandle } from "../components/Captcha";
 import { Alert, Button, Field } from "../components/ui";
 import { AuthShell, messageFor } from "./Auth";
 
-/**
- * Request a reset link.
- *
- * The API answers 202 whether or not the address exists, so this page must not
- * imply otherwise — saying "we sent it" only when the account is real would
- * turn the form into an account-existence oracle and undo the server's care.
- */
+// The API answers 202 whether or not the address exists: never imply otherwise,
+// or the form reveals which accounts exist.
 export function ForgotPassword() {
   const [email, setEmail] = useState("");
   const [captchaToken, setCaptchaToken] = useState<string | null>(null);
@@ -21,7 +16,7 @@ export function ForgotPassword() {
 
   const submit = useMutation({
     mutationFn: () => api.forgotPassword(email, captchaToken),
-    // The single-use token is spent either way; a retry needs a fresh one.
+    // The single-use token is spent either way.
     onError: () => captchaRef.current?.reset(),
   });
 
@@ -77,14 +72,6 @@ export function ForgotPassword() {
   );
 }
 
-/**
- * Consume a reset link: `/reset-password?token=...`.
- *
- * The token is single-use server-side — it is signed over the account's current
- * password hash, so it stops verifying the moment the password changes. That
- * means a successful reset also invalidates every existing session, which is
- * why this page sends the user to the login form rather than assuming one.
- */
 export function ResetPassword() {
   const [params] = useSearchParams();
   const token = params.get("token") ?? "";
@@ -112,8 +99,6 @@ export function ResetPassword() {
     </>
   );
 
-  // A link pasted without its query string is a common enough mistake to be
-  // worth its own message rather than a generic failure after submitting.
   if (!token) {
     return (
       <AuthShell title="Reset your password" subtitle="This link is incomplete." footer={footer}>

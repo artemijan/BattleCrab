@@ -1,16 +1,3 @@
-//! Sanctum of the Lords of Dawn (instance template 111) — port of
-//! `dist/game/data/scripts/instances/SSQSanctumOftheLordsOfDawn/`: past the
-//! Guards of the Dawn in their own likeness, to Shunaiman's contract on the
-//! shelf ([`crate::scripts::quests::q00195_seven_signs_secret_ritual_of_the_priests`]). A guard
-//! who notices the player sends them back to the last safe place.
-//!
-//! F246: no guard ever noticed anybody. Java listens for their aggression, and
-//! none of them has any in the data; here they look about them as far as their
-//! `aggroRange` goes, as long as nothing stands between, and forget whom they
-//! have sent back. Nothing called the six priests of the ritual to their
-//! places; they come when its film is over. The Light of Dawn's page said
-//! "confirmed" to those the instance refused.
-
 use crate::game_loop::npc::ai::notices_target;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q00195_seven_signs_secret_ritual_of_the_priests as q00195;
@@ -44,7 +31,6 @@ pub const SAVE_POINT: [(i32, i32, i32); 4] = [
 ];
 const WAY_OUT: (i32, i32, i32) = (-75925, 213_399, -7128);
 
-/// `Movie.SSQ_RITUAL_OF_PRIEST`, and how long it runs.
 const RITUAL_OF_PRIEST: i32 = 11;
 const RITUAL_MS: u64 = 35_000;
 
@@ -60,7 +46,6 @@ fn passes(ctx: &QuestCtx) -> bool {
 
 impl QuestScript for SsqSanctumOfTheLordsOfDawn {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -92,8 +77,6 @@ impl QuestScript for SsqSanctumOfTheLordsOfDawn {
         &[TEMPLATE_ID]
     }
 
-    /// `onInstanceCreated`: the guards, each with the safe place they send
-    /// people back to.
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, _first_enter: bool) {
         if ctx.instance_param(instance_id, "guards") != 0 {
             return;

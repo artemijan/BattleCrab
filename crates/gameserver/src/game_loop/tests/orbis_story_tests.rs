@@ -1,6 +1,3 @@
-//! The Garden of Genesis' and the Fairy Settlement's other dailies, and the
-//! way to the Orbis Temple: quests 462, 465, 468, 469, 749 and 10315–10318.
-
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{
@@ -25,7 +22,6 @@ const Q10316: &str = "Q10316_UndecayingMemoryOfThePast";
 const Q10317: &str = "Q10317_OrbisWitch";
 const Q10318: &str = "Q10318_DecayingDarkness";
 
-/// 468 and 469: so many of each, two certificates only then, once a day.
 #[test]
 fn q468_and_q469_garden_dailies() {
     let (mut world, mut rx) = ti_world(90);
@@ -61,8 +57,6 @@ fn q468_and_q469_garden_dailies() {
     }
 }
 
-/// 465: only a freed citizen who bears the player's name, once each, and the
-/// flute for two marks.
 #[test]
 fn q465_we_are_friends() {
     let (mut world, mut rx) = ti_world(88);
@@ -108,8 +102,6 @@ fn amity(world: &World) -> i32 {
     game_loop::helpers::player_var_int(world, PLAYER, "MOTHER_TREE_GUARDIANS", 0)
 }
 
-/// 749: the basic mission for one daily; from amity 1 the intermediate one
-/// for both, with the token's double pay, to the Mother Tree Guardians (F217).
 #[test]
 fn q749_ties_with_the_guardians() {
     let (mut world, mut rx) = ti_world(90);
@@ -160,7 +152,6 @@ fn q749_ties_with_the_guardians() {
     assert_eq!((amity(&world), item_count(&world, PLAYER, 48030)), (900, 0));
 }
 
-/// 10315 after 10307 (or 10311), Spezion by the party for 10316, and Lydia.
 #[test]
 fn q10315_to_q10317() {
     let (mut world, mut rx) = ti_world(95);
@@ -190,8 +181,6 @@ fn q10315_to_q10317() {
     assert!(quest_completed(&world, PLAYER, Q10317));
 }
 
-/// 10318: a struck monster turns into its cursed self five times in a hundred,
-/// and those leave the residues, to the mate too (F217).
 #[test]
 fn q10318_decaying_darkness() {
     let (mut world, _rx) = ti_world(95);
@@ -226,7 +215,6 @@ fn q10318_decaying_darkness() {
     assert!(quest_completed(&world, PLAYER, Q10318));
 }
 
-/// 462: two certificates for one champion, then one for each.
 #[test]
 fn q462_stuffed_ancient_heroes() {
     let (mut world, _rx) = ti_world(95);

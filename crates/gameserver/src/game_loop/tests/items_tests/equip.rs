@@ -1,6 +1,3 @@
-//! Equipping: swapping gear and repainting the paperdoll, and what a piece
-//! and its enchant do to combat stats, max HP/MP and attack range.
-
 use super::*;
 use data::enums::InventorySlot;
 use data::item_data::kinds::{CrystalType, ItemKind, WeaponType};
@@ -14,13 +11,10 @@ use data::model::stats::Stat;
 
 const PLAYER: i32 = 3001;
 
-/// A caster in game as client 1, on the cast-test world.
 fn caster_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     with_caster(cast_test_world().0, PLAYER)
 }
 
-/// Register `template` and what it adds to `bonuses` while worn, and put one
-/// into the player's bag as `object_id`.
 fn carry(world: &mut World, object_id: i32, template: ItemTemplate, bonuses: &[(Stat, f64)]) {
     let item_id = template.item_id;
     world.data.item_data.insert_for_test(template);
@@ -34,7 +28,6 @@ fn carry(world: &mut World, object_id: i32, template: ItemTemplate, bonuses: &[(
     give_item(world, PLAYER, object_id, item_id, 1);
 }
 
-/// `(object id, item id)` the latest `ExUserInfoEquipSlot` reports for `slot`.
 fn painted(packets: &[Vec<u8>], slot: InventorySlot) -> (i32, i32) {
     let pkt = packets
         .iter()
@@ -52,9 +45,6 @@ fn painted(packets: &[Vec<u8>], slot: InventorySlot) -> (i32, i32) {
     panic!("no block of that slot in ExUserInfoEquipSlot");
 }
 
-/// Equipping gear during a cast is deferred to cast end (Java `UseItem`'s
-/// `setNextAction(NextAction(EVT_FINISH_CASTING, …))`), silently — no packet
-/// at click time, the equip lands when the cast stops.
 #[test]
 fn equip_click_during_cast_is_deferred_to_cast_end() {
     use data::model::components::combat::PendingEquip;
@@ -67,7 +57,6 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
         &[],
     );
 
-    // Slow self-cast, then the equip click mid-cast: swallowed silently.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));
     drain(&mut rx);
     use_item(&mut world, 9001);
@@ -81,7 +70,6 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
         "not equipped mid-cast"
     );
 
-    // Cast ends (hit 9500 + finish 500 ms): the equip fires.
     advance_ticks(&mut world, 101);
     assert!(
         !world.objects.has_component::<PendingEquip>(&PLAYER),
@@ -97,11 +85,6 @@ fn equip_click_during_cast_is_deferred_to_cast_end() {
     );
 }
 
-/// End-to-end guard for the ring/earring paperdoll bug: equipping, then
-/// swapping, a dual-slot item (earring) must resend `ExUserInfoEquipSlot`
-/// (Ex 0x156) — the packet that actually paints the client's own paperdoll —
-/// with the correct REar/LEar object ids on *every* click, not just at
-/// enter-world.
 #[test]
 fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
     let (mut world, mut rx) = caster_world();
@@ -118,21 +101,15 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
         )
     };
 
-    // First earring: fills LEar (equip_item fills left-then-right).
     let (right, left) = click(&mut world, 9001);
     assert_eq!((right.0, left), (0, (9001, 501)), "the first lands in LEar");
 
-    // Second earring: fills the free REar slot, LEar untouched.
     assert_eq!(
         click(&mut world, 9002),
         ((9002, 502), (9001, 501)),
         "second earring lands in REar, first stays put"
     );
 
-    // Clicking an *already-equipped* earring toggles it back off. Java
-    // resolves this via `getSlotFromItem` (the single-bit slot the item
-    // currently occupies), not the item's raw (combined, for ears/fingers)
-    // template body part — passing the latter used to silently no-op.
     let (right, left) = click(&mut world, 9001);
     assert_eq!(
         (right, left.0),
@@ -145,26 +122,12 @@ fn equip_swap_resends_ex_user_info_equip_slot_with_correct_slots() {
     );
 }
 
-/// Destroying a *worn* item must repaint the client's paperdoll, not just the
-/// inventory list. Java gets this for free — `Inventory.removeItem` unequips
-/// whatever it takes out of the bag, and `setPaperdollItem` pushes
-/// `ExUserInfoEquipSlot` — but here the paperdoll lives in a data component
-/// that cannot reach the client, so `quests::take_items` has to drive it.
-///
-/// Reported against Q229 `Test of Witchcraft`: the Sword of Seal (3029) is a
-/// registered quest item *and* a weapon, so the hand-in's `exitQuest` sweep
-/// destroys it straight out of the player's hand. Without the unequip the
-/// client kept rendering the sword — `UserInfo` carries only the right-hand
-/// *enchant level*, never the paperdoll item ids — while the inventory window
-/// correctly showed nothing equipped.
 #[test]
 fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
     const SWORD: i32 = 3029;
     const SWORD_OID: i32 = 9101;
 
     let (mut world, mut rx) = caster_world();
-    // Registered as a quest item by Q229, which is the quest's own list: the
-    // template is no `is_questitem`, so `UseItem` lets it on.
     carry(
         &mut world,
         SWORD_OID,
@@ -176,7 +139,6 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
     let on = painted(&drain(&mut rx), InventorySlot::RHand);
     assert_eq!(on.0, SWORD_OID, "sword equipped in RHand");
 
-    // `exitQuest`'s registered-quest-item sweep: destroy every one of them.
     let taken = inventory::take_items(&mut world, 1, PLAYER, SWORD, -1);
     assert!(taken, "the sword was destroyed");
 
@@ -192,20 +154,12 @@ fn destroying_an_equipped_quest_item_repaints_the_paperdoll() {
     assert_eq!(item_count(&world, PLAYER, SWORD), 0, "and out of the bag");
 }
 
-/// The bug this guards: equipping gear moved the paperdoll but never recomputed
-/// combat stats, so a freshly-equipped weapon's P.Atk / armor's P.Def never
-/// reached the client's stat panel. `finish_equip_change` now reruns
-/// `recalculate_stats`, and the weapon's stat *replaces* the naked base while
-/// armor's *sums* on top (matching the Java finalizers). `maxHp` and `maxMp`
-/// live in `Vitals`, computed on a separate path.
 #[test]
 fn worn_gear_moves_the_stats_it_adds_to() {
     const WEAPON: i32 = 9001;
     const CHEST: i32 = 9002;
     const NECKLACE: i32 = 9003;
     let (mut world, _rx) = caster_world();
-    // The weapon's 500 is well above the class base of 100, so it must raise
-    // P.Atk; the class base P.Def is 0, so the chest's 30 must appear.
     for (object_id, template, bonuses) in [
         (
             WEAPON,
@@ -260,15 +214,6 @@ fn worn_gear_moves_the_stats_it_adds_to() {
     );
 }
 
-/// `P/MEvasionRateFinalizer` end on
-/// `validateValue(creature, …, Double.NEGATIVE_INFINITY, Config.MAX_EVASION)` —
-/// a **ceiling with no floor**.
-///
-/// Both halves matter here. Evasion may go **negative**: 309 skills on this dist
-/// carry a `PhysicalEvasion` effect and the largest is −60, more than a
-/// low-level character's entire base, so a 0 floor would hand them evasion the
-/// debuff was supposed to take. And **magic** evasion runs through the same
-/// ceiling as the physical one, which a buffed level-80 caster can reach.
 #[test]
 fn evasion_may_go_negative_but_never_past_the_ceiling() {
     let (mut world, _rx) = caster_world();
@@ -289,10 +234,8 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
         crate::game_loop::helpers::recalculate_player_stats(world, PLAYER);
     };
 
-    // A debuff bigger than the whole base drives it under zero rather than to it.
-    // The exact landing point is ±1 because the *stored* base is truncated
-    // toward zero (`as i32`) while the finalizer works in f64, so this asserts
-    // the band rather than a single number — the point is the sign.
+    // ±1 because the stored base is truncated to an integer while the finalizer
+    // works in `f64`.
     set_mods(&mut world, -f64::from(base_evasion) - 40.0, 0.0);
     let sunk = pcs(&world, PLAYER).evasion;
     assert!(
@@ -300,7 +243,6 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
         "no floor — Java's minValue is NEGATIVE_INFINITY, got {sunk}"
     );
 
-    // And both stats stop at `MaxEvasion` (250 on this dist).
     set_mods(&mut world, 10_000.0, 10_000.0);
     assert_eq!(
         pcs(&world, PLAYER).evasion,
@@ -318,19 +260,8 @@ fn evasion_may_go_negative_but_never_past_the_ceiling() {
     assert_eq!(pcs(&world, PLAYER).magic_evasion, base_magic_evasion);
 }
 
-/// `IStatFunction.calcEnchantedItemBonus` — **enchanting gear raises its stats**,
-/// on a curve that pays triple past +3:
-///
-/// ```java
-/// // calcEnchantedPAtkBonus, S-grade, two-handed non-polearm melee
-/// return (6 * enchant) + (12 * Math.max(0, enchant - 3));
-/// // calcEnchantDefBonus, every grade Interlude ships
-/// return enchant + (3 * Math.max(0, enchant - 3));
-/// ```
-///
-/// Java folds it into the weapon base *before* STR and the level mod, so this
-/// asserts the **ratio** against the un-enchanted swing rather than an absolute
-/// number — the multipliers cancel and the table is what is left.
+/// S-grade two-handed sword: P.Atk gains 6n + 12·max(0, n − 3), P.Def n +
+/// 3·max(0, n − 3); applied before STR and level mod, so assert ratios.
 #[test]
 fn enchanting_gear_raises_attack_and_defence() {
     const SWORD: i32 = 530;
@@ -341,7 +272,6 @@ fn enchanting_gear_raises_attack_and_defence() {
     const ARMOUR_P_DEF: f64 = 300.0;
 
     let (mut world, _rx) = caster_world();
-    // S-grade: the top arm of both weapon tables that Interlude can reach.
     let s_grade = |item_id: i32, kind: ItemKind, body_part: i64| ItemTemplate {
         crystal_type: CrystalType::S,
         enchant_enabled: true,
@@ -353,8 +283,6 @@ fn enchanting_gear_raises_attack_and_defence() {
         s_grade(SWORD, ItemKind::Weapon, SLOT_LR_HAND),
         &[(Stat::PhysicalAttack, WEAPON_P_ATK)],
     );
-    // A two-handed **sword**: `SLOT_LR_HAND && itemType != POLE` is the arm that
-    // pays 6/12 rather than the one-handed 5/10.
     world
         .data
         .item_data
@@ -379,7 +307,6 @@ fn enchanting_gear_raises_attack_and_defence() {
         crate::game_loop::helpers::recalculate_player_stats(world, PLAYER);
     };
 
-    // +3 is still on the cheap half of both curves: 6·3 = 18 P.Atk, 3 P.Def.
     enchant_to(&mut world, 3);
     let p_atk_3 = pcs(&world, PLAYER).p_atk;
     assert!(
@@ -393,7 +320,6 @@ fn enchanting_gear_raises_attack_and_defence() {
         "+3 armour adds a flat 3 P.Def"
     );
 
-    // +6 crosses the +3 wall: 6·6 + 12·3 = 72 P.Atk, 6 + 3·3 = 15 P.Def.
     enchant_to(&mut world, 6);
     assert!(
         ((pcs(&world, PLAYER).p_atk / plain_p_atk) - (WEAPON_P_ATK + 72.0) / WEAPON_P_ATK).abs()
@@ -406,26 +332,20 @@ fn enchanting_gear_raises_attack_and_defence() {
         "and the defence curve steps the same way — 6 + 3·3 = 15"
     );
 
-    // `ShotsBonusFinalizer` rides the same enchant: `1 + level·0.007`.
     assert!(
         (pcs(&world, PLAYER).shots_bonus() - 1.042).abs() < 1e-12,
         "a +6 weapon lifts the shots bonus by 4.2 %, got {}",
         pcs(&world, PLAYER).shots_bonus()
     );
 
-    // Unenchanted again → both fall back exactly.
     enchant_to(&mut world, 0);
     assert!((pcs(&world, PLAYER).p_atk - plain_p_atk).abs() < 1e-9);
     assert!((pcs(&world, PLAYER).p_def - plain_p_def).abs() < 1e-9);
     assert_eq!(pcs(&world, PLAYER).shots_bonus(), 1.0);
 }
 
-/// `UserInfo`'s STATS block leads with the character's physical attack range —
-/// Java's `getActiveWeaponItem() != null ? 40 : 20`. `Player.getActiveWeaponItem`
-/// answers the class's fist template when nothing is held, so the branch never
-/// sees null: bare-handed and armed both report 40.
-///
-/// Read as the STATS block length (56) followed by the range, in both packets.
+/// The physical attack range is 40 even bare-handed, because the class's fists
+/// count as a weapon.
 #[test]
 fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
     let (mut world, ..) = test_world();
@@ -441,7 +361,6 @@ fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
     assert!(has(&unarmed, 40), "bare hands report the fists' 40");
     assert!(!has(&unarmed, 20), "never the 20 of a null weapon");
 
-    // item 1 is a Short Sword.
     let weapon = item_row(8_300_001, 1, 1, model::inventory::PaperdollSlot::RHand);
     world
         .objects
@@ -452,16 +371,8 @@ fn the_user_info_stats_block_reports_the_fist_range_bare_handed() {
     );
 }
 
-/// **`enchantHPBonus.xml` was read by nothing**, so an enchanted set was worth
-/// exactly its unenchanted stats. `MaxHpFinalizer` adds a flat per-piece figure
-/// on top, keyed on the piece's own grade and enchant level.
-///
-/// Java excludes necklace, earrings and rings by **body part** — `ItemKind`
-/// calls them armour too, so testing the kind alone would pay a bonus on a
-/// +12 ring.
 #[test]
 fn enchanted_armour_adds_max_hp_and_jewellery_does_not() {
-    // The bonus of each enchant level from +1, a row per grade.
     const BONUSES: &str = r#"<list>
         <enchantHP grade="A">
             <bonus>1</bonus><bonus>2</bonus><bonus>3</bonus><bonus>21</bonus><bonus>50</bonus>
@@ -497,7 +408,6 @@ fn enchanted_armour_adds_max_hp_and_jewellery_does_not() {
     }
 }
 
-/// An agathion charm, put into the player's bag as `object_id`.
 fn carry_charm(world: &mut World, object_id: i32, item_id: i32) {
     let charm = ItemTemplate {
         type2: data::item_data::TYPE2_ACCESSORY,
@@ -506,7 +416,7 @@ fn carry_charm(world: &mut World, object_id: i32, item_id: i32) {
     carry(world, object_id, charm, &[]);
 }
 
-/// Open two agathion slots by hand: the rebuild a charm's passives cause drops
+/// Opens the slots by hand, because the rebuild a charm's passives cause drops
 /// the modifier again.
 fn open_two_agathion_slots(world: &mut World) {
     world
@@ -515,9 +425,6 @@ fn open_two_agathion_slots(world: &mut World) {
         .insert(Stat::AgathionSlots, 2.0);
 }
 
-/// In the world, an agathion goes on only once `AGATHION_SLOTS` opens a slot,
-/// and dragging any agathion slot off answers the first one (Java
-/// `fromPaperdollSlot` folds the run onto `AGATHION`, whose slot is the first).
 #[test]
 fn agathions_need_an_open_slot_and_unequip_by_their_first() {
     const CHARMS: [i32; 2] = [9001, 9002];
@@ -545,15 +452,10 @@ fn agathions_need_an_open_slot_and_unequip_by_their_first() {
     assert_eq!(worn(&world), [0, CHARMS[1]]);
 }
 
-/// Java `setPaperdollItem`'s `AgathionData` block: the charm in the first
-/// slot grants its main and sub skills, one in a later slot only its sub
-/// skills; an enchant swaps them for the new level's, and taking a charm off
-/// takes all of them away.
 #[test]
 fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     use data::model::components::skills::OptionSkills;
 
-    // Each charm has one main and one sub skill; the first grows at +4.
     const FIRST: i32 = 50001;
     const SECOND: i32 = 50002;
     const CHARMS: &str = r#"<list>
@@ -604,8 +506,6 @@ fn agathion_charms_grant_main_skills_from_the_first_slot_only() {
     assert_eq!(granted(&world), vec![(704, 1)], "the charm came off");
 }
 
-/// `Inventory.restore`: a non-hero's worn hero item comes back in the bag;
-/// other items stay worn, and so does a hero's.
 #[test]
 fn a_non_hero_s_hero_item_is_unworn_at_login() {
     let (mut world, _rx) = caster_world();
@@ -632,7 +532,6 @@ fn a_non_hero_s_hero_item_is_unworn_at_login() {
     assert_eq!(locations_after_restore(&world), ["PAPERDOLL", "PAPERDOLL"]);
 }
 
-/// `WeaponType.ETC` is its own type with its own trait, not FIST's.
 #[test]
 fn etc_weapons_keep_their_type() {
     assert_eq!("ETC".parse(), Ok(WeaponType::Etc));

@@ -1,8 +1,3 @@
-//! Per-client connection task: the `LoginClient` lifecycle
-//! (`LoginClient.java` + `ReadHandler` dispatch + `LoginClientPackets` state
-//! checks), sequential per connection. Kicks (account-in-use) arrive over a
-//! channel the read loop selects on.
-
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -23,18 +18,11 @@ use commons::network::traffic::note_inbound_frame;
 
 type Writer = WriteHalf<ServerStream>;
 
-/// `LoginController.LOGIN_TIMEOUT` — 5 minutes.
 const LOGIN_TIMEOUT: Duration = Duration::from_mins(5);
-/// The longest packet a client may send. A login, the longest there is, takes
-/// about 300 bytes. Not in Java, whose clients may send 64 KB.
 const MAX_PAYLOAD: usize = 1024;
-/// How many packets a client may send at once, and how long one more takes to
-/// earn. Logging in and choosing a server takes five.
 const PACKET_BURST: u32 = 20;
 const PACKET_REFILL: Duration = Duration::from_millis(500);
 
-/// What is left of a connection's packets. Not in Java, where one connection
-/// can keep the server answering for as long as it likes.
 struct PacketBudget {
     left: u32,
     refilled_at: tokio::time::Instant,
@@ -48,7 +36,6 @@ impl PacketBudget {
         }
     }
 
-    /// Takes one packet off. `false` when there is none left.
     fn take(&mut self, now: tokio::time::Instant) -> bool {
         while self.left < PACKET_BURST && now >= self.refilled_at + PACKET_REFILL {
             self.left += 1;
@@ -71,9 +58,7 @@ pub struct ClientSession {
     pub access_level: i32,
     pub last_server: i32,
     pub joined_gs: bool,
-    /// This connection's slot in the `sessions_*` stage gauges.
     pub stage: crate::metrics::LoginStage,
-    /// This connection's row in the dashboard's client list.
     pub conn: crate::clients::Conn,
 }
 
@@ -85,7 +70,6 @@ async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
             return;
         }
     };
-    // Listed for the dashboard (`docs/MONITORING.md` §10) until this returns.
     let addr = stream
         .get_ref()
         .0
@@ -97,7 +81,8 @@ async fn handle(ctx: Arc<LoginContext>, stream: TcpStream, ip: String) {
     registration
         .scope(serve(ctx, read, &mut write, ip, conn))
         .await;
-    // Says goodbye, so that the client can tell the end from a cut line.
+    // Shuts TLS down properly, so that the client can tell the end from a cut
+    // line.
     let _ = tokio::time::timeout(SEND_TIMEOUT, write.shutdown()).await;
 }
 
@@ -119,17 +104,14 @@ async fn serve(
         stage: crate::metrics::LoginStage::handshaking(),
         conn,
     };
-    // LoginController.purge: the whole login session may last at most
-    // LOGIN_TIMEOUT before the client is dropped.
     let connected_at = tokio::time::Instant::now();
     let session_deadline = connected_at + LOGIN_TIMEOUT;
     let login_deadline = connected_at + ctx.timeouts.client_login;
     let mut budget = PacketBudget::new(connected_at);
     let mut frames = FrameReader::default();
 
-    // LoginClient constructor: banned address → LoginFail(REASON_NOT_AUTHED).
-    // It answers the client's first packet: closing a socket with that packet
-    // still unread could take the answer down with it.
+    // The ban answers the client's first packet: closing with that packet
+    // unread could take the answer down with it.
     if ctx.controller.is_banned(&session.ip).await {
         let first = frames.next(&mut read, MAX_PAYLOAD);
         let _ = tokio::time::timeout_at(login_deadline, first).await;
@@ -141,7 +123,6 @@ async fn serve(
         return;
     }
 
-    // Kick channel: the controller uses it when another login steals the account.
     let (kick_tx, mut kick_rx) = mpsc::channel::<LoginFailReason>(1);
 
     loop {
@@ -157,7 +138,7 @@ async fn serve(
                         note_inbound_frame(session.conn.stats(), payload.len());
                         payload
                     }
-                    _ => break, // EOF, IO error, or login timeout
+                    _ => break,
                 }
             }
             Some(reason) = kick_rx.recv() => {
@@ -166,8 +147,6 @@ async fn serve(
                 session.account = None;
                 break;
             }
-            // The dashboard's disconnect. The account, if any, is freed below
-            // like on any other hang-up.
             () = session.conn.kicked() => {
                 info!("Client {} disconnected from the dashboard", session.ip);
                 let _ = send(
@@ -190,7 +169,6 @@ async fn serve(
         }
     }
 
-    // onDisconnection: not joined a GS yet → free the account on the LS.
     if let (Some(account), Some(key)) = (session.account.take(), session.session_key)
         && !session.joined_gs
     {
@@ -199,8 +177,6 @@ async fn serve(
     debug!("Client {} disconnected", session.ip);
 }
 
-/// Returns Ok(false) to close the connection; unknown packets are ignored
-/// like Java's null from `handlePacket`.
 async fn dispatch(
     ctx: &LoginContext,
     session: &mut ClientSession,
@@ -214,19 +190,14 @@ async fn dispatch(
     };
 
     match (session.state, opcode) {
-        // REQUEST_AUTH_LOGIN(0x00). Java first exchanges `Init` and the
-        // GameGuard question, and has the credentials RSA-encrypted; under TLS
-        // the client just sends them, as two strings.
         (ConnectionState::Connected, 0x00) => {
             let (Some(user), Some(password)) = (r.read_string(), r.read_string()) else {
                 return Ok(false);
             };
-            // Drops the blanks around the text, more kinds than Java's `trim`.
             let user = commons::crypt::trim_credential(&user).to_string();
             let password = commons::crypt::trim_credential(&password).to_string();
             auth_login(ctx, session, user, password, write, kick_tx).await
         }
-        // REQUEST_SERVER_LIST(0x05, ConnectionState.AUTHED_LOGIN)
         (ConnectionState::AuthedLogin, 0x05) => {
             let (Some(skey1), Some(skey2)) = (r.read_i32(), r.read_i32()) else {
                 return Ok(false);
@@ -237,8 +208,6 @@ async fn dispatch(
                     .controller
                     .server_list_data(session.ip.clone(), session.access_level)
                     .await;
-                // ServerList constructor: wait up to 500 ms for every connected
-                // game server's ReplyCharacters before sending.
                 let account = session.account.clone().unwrap_or_default();
                 let chars = wait_for_char_counts(ctx, &account).await;
                 send(
@@ -251,7 +220,6 @@ async fn dispatch(
                 close(write, LoginFailReason::ReasonAccessFailed).await
             }
         }
-        // REQUEST_PI_AGREEMENT_CHECK(0x0E, ConnectionState.AUTHED_LOGIN)
         (ConnectionState::AuthedLogin, 0x0E) => {
             let Some(account_id) = r.read_i32() else {
                 return Ok(false);
@@ -264,7 +232,6 @@ async fn dispatch(
             .await?;
             Ok(true)
         }
-        // REQUEST_PI_AGREEMENT(0x0F, ConnectionState.AUTHED_LOGIN)
         (ConnectionState::AuthedLogin, 0x0F) => {
             let (Some(account_id), Some(status)) = (r.read_i32(), r.read_u8()) else {
                 return Ok(false);
@@ -272,7 +239,6 @@ async fn dispatch(
             send(write, server_packets::pi_agreement_ack(account_id, status)).await?;
             Ok(true)
         }
-        // REQUEST_SERVER_LOGIN(0x02, ConnectionState.AUTHED_LOGIN)
         (ConnectionState::AuthedLogin, 0x02) => {
             let (Some(skey1), Some(skey2), Some(server_id)) =
                 (r.read_i32(), r.read_i32(), r.read_u8())
@@ -321,8 +287,6 @@ async fn dispatch(
     }
 }
 
-/// `RequestAuthLogin.java`: the controller's `retriveAccountInfo` +
-/// `tryCheckinAccount` flow and the outcome packet.
 async fn auth_login(
     ctx: &LoginContext,
     session: &mut ClientSession,
@@ -331,11 +295,9 @@ async fn auth_login(
     write: &mut Writer,
     kick_tx: &mpsc::Sender<LoginFailReason>,
 ) -> std::io::Result<bool> {
-    // Case-insensitive accounts: work in lowercase from here on so `session.account`
-    // (used for the session-key lookup at server-select) matches the controller's
-    // lowercase `authed_clients` and the game server's lowercase `PlayerAuthRequest`.
+    // Lowercased to match `authed_clients` and the game server's lowercase
+    // account.
     let user = user.to_lowercase();
-    // The game server refuses such a name too (`AuthLogin::read`).
     if !commons::crypt::is_account_name(&user) {
         return close(write, LoginFailReason::ReasonAccessFailed).await;
     }
@@ -398,12 +360,6 @@ pub async fn send(write: &mut Writer, body: Vec<u8>) -> std::io::Result<()> {
     write_frame_within(write, &body, SEND_TIMEOUT).await
 }
 
-/// Java `ServerList`'s char-count wait: poll the controller until every game
-/// server that was asked has replied with this account's count (or 500 ms
-/// elapses — 10 × 50 ms), then return whatever counts arrived. Waiting on the
-/// reply *count* rather than "map is non-null" stops a fast first server from
-/// short-circuiting a slower second one (the map alone can't distinguish
-/// "0 characters" from "hasn't replied yet").
 async fn wait_for_char_counts(
     ctx: &LoginContext,
     account: &str,
@@ -418,18 +374,12 @@ async fn wait_for_char_counts(
     chars
 }
 
-/// Java `close(LoginFailReason)`: send the failure packet, then disconnect.
 async fn close(write: &mut Writer, reason: LoginFailReason) -> std::io::Result<bool> {
     send(write, server_packets::login_fail(reason)).await?;
     Ok(false)
 }
 
 pub async fn accept_loop(ctx: Arc<LoginContext>, listener: tokio::net::TcpListener) {
-    // Java leaves this listener unprotected — `FloodProtectedListener` is wired
-    // only to `GameServerListener`, so the player-facing port's sole defence is
-    // `LoginTryBeforeBan`, which an attacker reaches only after a whole
-    // handshake. Same rules, same login `Server.ini` keys, applied here
-    // too (see `crate::net_flood`).
     let guard = crate::net_flood::ConnectionFloodGuard::new();
     loop {
         match listener.accept().await {
@@ -439,7 +389,7 @@ pub async fn accept_loop(ctx: Arc<LoginContext>, listener: tokio::net::TcpListen
                     drop(stream);
                     continue;
                 }
-                let _ = stream.set_nodelay(true); // Java: TCP_NODELAY unless UseNagle
+                let _ = stream.set_nodelay(true);
                 let ctx = ctx.clone();
                 let guard = guard.clone();
                 let open_slot = crate::metrics::note_connection_opened();
@@ -471,7 +421,6 @@ mod tests {
         assert!(budget.take(start + PACKET_REFILL), "one was earned");
         assert!(!budget.take(start + PACKET_REFILL));
 
-        // A long silence earns one burst, not more.
         let later = start + PACKET_REFILL * 1000;
         let allowed = (0..100).filter(|_| budget.take(later)).count();
         assert_eq!(allowed, PACKET_BURST as usize);

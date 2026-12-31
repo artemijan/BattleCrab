@@ -1,10 +1,6 @@
-//! Quest and tutorial packets.
-
 use super::party::read_named;
 use commons::network::PacketReader;
 
-/// Port of `clientpackets/RequestTutorialLinkHtml` (`dS`): a `link` click in
-/// the tutorial window — a discarded int, then the bypass string.
 pub struct RequestTutorialLinkHtml {
     pub bypass: String,
 }
@@ -17,8 +13,6 @@ impl RequestTutorialLinkHtml {
     }
 }
 
-/// Port of `clientpackets/RequestTutorialPassCmdToServer` (`S`): a `bypass`
-/// press in the tutorial window (no leading int, unlike the link packet).
 pub struct RequestTutorialPassCmd {
     pub bypass: String,
 }
@@ -30,8 +24,6 @@ impl RequestTutorialPassCmd {
     }
 }
 
-/// Port of `clientpackets/RequestTutorialQuestionMark` (`cd`): the leading
-/// byte mirrors the mark-type byte 0xA7 writes; only the mark id matters.
 pub struct RequestTutorialQuestionMark {
     pub number: i32,
 }
@@ -40,12 +32,11 @@ impl RequestTutorialQuestionMark {
     #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
-        r.read_u8()?; // the mark type
+        r.read_u8()?;
         r.read_i32().map(|number| Self { number })
     }
 }
 
-/// Port of `clientpackets/RequestQuestAbort` — the quest UI's Abandon button.
 pub struct RequestQuestAbort {
     pub quest_id: i32,
 }

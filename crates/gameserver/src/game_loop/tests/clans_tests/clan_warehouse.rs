@@ -1,11 +1,5 @@
-//! The clan warehouse and the privilege that gates withdrawal.
-
 use super::*;
 
-/// Who may take items out of the clan warehouse is decided by
-/// `SendWareHouseWithDrawList`, not by the window (any member with the
-/// warehouse privilege may look): with `AltMembersCanWithdrawFromClanWH` off
-/// only the leader, with it on whoever holds the privilege.
 #[test]
 fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() {
     use data::model::components::commerce::ActiveWarehouse;
@@ -33,7 +27,7 @@ fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() 
     set_privs(&mut world, model::clan::CL_VIEW_WAREHOUSE);
     stand_at_warehouse_keeper(&mut world, MEMBER, NPC_OID);
 
-    // Looking needs only the privilege, whatever the key says.
+    // Looking needs only the privilege, whatever the config key says.
     assert!(!world.cfg.character.alt_members_can_withdraw_from_clan_wh);
     drain(&mut member_rx);
     warehouse::open_clan(&mut world, 2, MEMBER, true);
@@ -46,9 +40,8 @@ fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() 
     );
     assert!(world.objects.has_component::<ActiveWarehouse>(&MEMBER));
 
-    // The member asks for 200 of the 500: what was said, and what is where.
     let mut withdraw = |world: &mut World| {
-        world.tick += 20; // past the transaction flood protector
+        world.tick += 20; // Past the transaction flood protector.
         let mut w = PacketWriter::new();
         w.write_u8(cop::SEND_WARE_HOUSE_WITH_DRAW_LIST);
         w.write_i32(1);
@@ -83,7 +76,6 @@ fn a_member_takes_from_the_clan_warehouse_only_with_the_key_and_the_privilege() 
     );
 }
 
-/// The adena in the warehouse of `clan_id`, and in the bag of the player 3001.
 fn adena_stored_and_kept(world: &World, clan_id: i32) -> (i64, i64) {
     let stored = world.clans[&clan_id].warehouse.0.count_of(57);
     (stored, world.bag(3001).count_of(57))
@@ -99,16 +91,14 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
     drain(&mut leader_rx);
     drain(&mut member_rx);
 
-    // A level-1 clan: 3001 leader, 3002 plain member (no privileges).
     let clan_id = 0x7000_0001;
     install_clan(&mut world, clan_id, &[3001, 3002]);
 
-    // Leader deposits 500 adena into the shared clan warehouse, paying the
-    // 30-adena fee from the rest.
+    // The 30 adena over the 500 pays the deposit fee.
     inventory::add_inventory_item(&mut world, 3001, 57, 530).unwrap();
     stand_at_warehouse_keeper(&mut world, 3001, NPC_OID);
     let adena_oid = item_oid(&world, 3001, 57);
-    warehouse::open_clan(&mut world, 1, 3001, false); // keeper bypass → active = clan
+    warehouse::open_clan(&mut world, 1, 3001, false);
     let lines = [(adena_oid, 500i64)];
     send(
         &mut world,
@@ -121,11 +111,9 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         (500, 0),
         "from the leader's bag into the clan warehouse"
     );
-    // Persistence flush emitted for the clan.
     let cmds = drain_db(&mut db_rx);
     assert!(cmds.iter().any(|c| matches!(c, db::DbCommand::StoreClanWarehouse { clan_id: cid, items } if *cid == clan_id && items.iter().any(|r| r.item_id == 57 && r.count == 500 && r.loc == "CLANWH"))), "clan warehouse persisted");
 
-    // An unprivileged member cannot open the withdraw window.
     drain(&mut member_rx);
     warehouse::open_clan(&mut world, 2, 3002, true);
     let denied = drain(&mut member_rx);
@@ -141,11 +129,10 @@ fn clan_warehouse_shared_deposit_withdraw_and_privilege() {
         "and told so"
     );
 
-    // The leader withdraws 200 back — the shared container drops to 300.
     let stored = world.clans[&clan_id].warehouse.0.items();
     let wh_oid = stored.iter().find(|it| it.item_id == 57).unwrap().object_id;
     warehouse::open_clan(&mut world, 1, 3001, true);
-    world.tick += 20; // past the transaction flood protector
+    world.tick += 20; // Past the transaction flood protector.
     let lines = [(wh_oid, 200i64)];
     send(
         &mut world,

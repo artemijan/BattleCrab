@@ -1,5 +1,3 @@
-//! Sayune: the zones, the jump button and the flight along a map's path.
-
 use super::*;
 use crate::game_loop::space::sayune;
 use data::model::components::space::SayuneRequest;
@@ -9,10 +7,8 @@ use network::client_packets::ex_opcodes as exop;
 
 const PLAYER: i32 = 9801;
 const CID: u32 = 1;
-/// Sigel Phoenix Knight — `SIXTH_CLASS_GROUP`.
 const AWAKENED: i32 = 148;
 
-/// A Sayune zone ±100 around the origin on `map_id`.
 fn sayune_zone(map_id: i32) -> Zone {
     let mut zone = cuboid_zone(ZoneKind::Sayune, (-100, 100), (-100, 100));
     zone.sayune_map_id = map_id;
@@ -20,8 +16,6 @@ fn sayune_zone(map_id: i32) -> Zone {
     zone
 }
 
-/// The real Sayune maps, a zone on `map_id` at the origin, and a player of
-/// `class_id` standing well outside it.
 fn sayune_world(map_id: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.sayune = SayuneData::load_from(data::DIST_GAME).into();
@@ -48,8 +42,6 @@ fn fly(world: &mut World, location_id: i32) {
     sayune::handle_request_fly_move(world, CID, &location_id.to_le_bytes());
 }
 
-/// `SayuneZone.onEnter`: an Awakened player gets the zone flag and the jump
-/// button, re-lit every second until they leave; anyone else gets neither.
 #[test]
 fn entering_lights_the_jump_button_for_the_awakened_only() {
     let notify = server_packets::ex_notify_fly_move_start();
@@ -72,15 +64,12 @@ fn entering_lights_the_jump_button_for_the_awakened_only() {
     assert!(!sayune::in_sayune_zone(&world, PLAYER));
     assert!(!drain(&mut rx).contains(&notify));
 
-    // `FreeJumpsForAll` opens it to every class.
     let (mut world, _rx) = sayune_world(12, 0);
     world.cfg.custom_misc.free_jumps_for_all = true;
     walk_to(&mut world, (0, 0, 0));
     assert!(sayune::in_sayune_zone(&world, PLAYER));
 }
 
-/// A straight path: the button makes the first hop, each `RequestFlyMove`
-/// the next, and the request closes once the path runs out.
 #[test]
 fn a_straight_path_hops_point_by_point_and_closes() {
     let (mut world, mut rx) = sayune_world(12, AWAKENED);
@@ -110,8 +99,6 @@ fn a_straight_path_hops_point_by_point_and_closes() {
     );
 }
 
-/// A junction: the first hop lands on its first choice and offers all three
-/// (`START_LOC`); picking one hops there and follows that branch.
 #[test]
 fn a_junction_offers_its_choices_and_follows_the_pick() {
     let (mut world, mut rx) = sayune_world(14, AWAKENED);
@@ -141,7 +128,6 @@ fn a_junction_offers_its_choices_and_follows_the_pick() {
     assert!(!world.objects.has_component::<SayuneRequest>(&PLAYER));
 }
 
-/// The jump button is answered with one message, called `name`, and no flight.
 #[track_caller]
 fn assert_jump_refused(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, name: &str) {
     press_jump(world);
@@ -152,8 +138,6 @@ fn assert_jump_refused(world: &mut World, rx: &mut UnboundedReceiver<bytes::Byte
     assert_eq!(count_system_messages(&drain(rx)), 1, "{name}");
 }
 
-/// The button's refusals: a chaotic player and one with another request open
-/// are told why; nothing is flown.
 #[test]
 fn the_jump_is_refused_while_chaotic_or_busy() {
     let (mut world, mut rx) = sayune_world(12, AWAKENED);
@@ -173,7 +157,6 @@ fn the_jump_is_refused_while_chaotic_or_busy() {
     assert_jump_refused(&mut world, &mut rx, busy);
 }
 
-/// The two client packets reach their handlers through the ex dispatch.
 #[test]
 fn the_sayune_client_packets_are_dispatched() {
     let (mut world, mut rx) = sayune_world(12, AWAKENED);
@@ -192,7 +175,6 @@ fn the_sayune_client_packets_are_dispatched() {
     assert_eq!(at(&world, PLAYER), path[1].xyz());
 }
 
-/// `checkUseConditions`: no skill inside a Sayune zone.
 #[test]
 fn skills_are_refused_inside_a_sayune_zone() {
     let (mut world, ..) = cast_test_world();
@@ -210,7 +192,6 @@ fn skills_are_refused_inside_a_sayune_zone() {
             .has_component::<data::model::components::combat::Casting>(&PLAYER)
     };
 
-    // Control: the same cast outside the zone starts.
     crate::game_loop::skills::cast::use_magic(&mut world, CID, PLAYER, 1068, false, false);
     assert!(casting(&world), "outside the zone the cast starts");
     crate::game_loop::skills::cast::stop_casting(&mut world, PLAYER);

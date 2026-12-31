@@ -1,11 +1,3 @@
-//! At The Altar Of Oblivion (743) — port of
-//! `dist/game/data/scripts/quests/Q00743_AtTheAltarOfOblivion/`: The essence
-//! of evil thoughts, off the harpes that the beasts of the altar now and then
-//! call when they fall, for Ferin, daily, from 102 after "Energy of Sadness
-//! and Anger", with the Unworldly Visitors' trust. F176 on the start button.
-//! F237: the reward button paid at any step, and the quest could be done once
-//! only, though its pages treat it as a daily one.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -39,7 +31,6 @@ const FURY_KERBEROS_LEGER_N: i32 = 23557;
 const FURY_KERBEROS_LEGER: i32 = 23545;
 const FURY_KERBEROS_NERO_N: i32 = 23558;
 const FURY_KERBEROS_NERO: i32 = 23549;
-/// The Altar of Oblivion's monsters, which both its quests (743, 10832) hunt.
 pub(in crate::scripts) const MONSTERS: [i32; 18] = [
     HARPE,
     HARPE1,
@@ -64,14 +55,12 @@ const ESSENCE_OF_EVIL_THOUGHTS: i32 = 48006;
 const WIND_CRYSTAL: i32 = 47259;
 const MIN_LEVEL: i32 = 102;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34054-00.htm"),
     (Finished("Q10832_EnergyOfSadnessAndAnger"), "34054-00.htm"),
     (FactionLevel(Faction::UnworldlyVisitors, 4), "34054-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34054-02.htm", Show),
     ("34054-03.htm", Show),
@@ -90,7 +79,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, DONE_FOR_TODAY),
     (ANY, Created, "34054-01.htm"),
@@ -133,8 +121,8 @@ impl QuestScript for Q00743AtTheAltarOfOblivion {
         &[ESSENCE_OF_EVIL_THOUGHTS]
     }
 
-    /// Java's `ON_PLAYER_ITEM_ADD` on the essence, for one got any other way
-    /// than the kill below (which moves the step itself).
+    /// The kill moves the step itself; this covers the essence got any other
+    /// way.
     fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
         kills::advance_holding(ctx, 1, ESSENCE_OF_EVIL_THOUGHTS, 1);
     }

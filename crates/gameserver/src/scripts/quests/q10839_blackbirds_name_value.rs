@@ -1,8 +1,3 @@
-//! Blackbirds Name Value (10839) — port of
-//! `dist/game/data/scripts/quests/Q10839_BlackbirdsNameValue/`: two hundred of
-//! the Embryo, for Laffian's report, once, from 101 with the Blackbird seal in
-//! the bag. F176 on the start button. F237: the last button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Holds, MinLevel},
@@ -24,8 +19,6 @@ pub(in crate::scripts) const KILL_COUNT_VAR: &str = "KillCount";
 const DEFEAT_THE_EMBRYO_2: (i32, bool) = (583_911, true);
 
 const NEEDED: i32 = 200;
-/// `onKill` here and in Time to Recover (10840): one more embryo at cond 1,
-/// and the step at `needed`.
 pub(in crate::scripts) fn count_embryo_kill(ctx: &mut QuestCtx, needed: i32) {
     if !ctx.has_qs() {
         return;
@@ -36,13 +29,11 @@ pub(in crate::scripts) fn count_embryo_kill(ctx: &mut QuestCtx, needed: i32) {
     kills::count_kill(ctx, KILL_COUNT_VAR, needed, 2);
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34065-00.htm"),
     (Holds(BLACKBIRD_SEAL, 1), "34065-03.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34065-02.htm", Show),
     ("34065-04.htm", Show),
@@ -62,7 +53,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34065-01.htm"),
     (ANY, At(1), "34065-07.html"),

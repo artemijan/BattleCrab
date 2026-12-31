@@ -1,7 +1,3 @@
-//! Levels 61–65 in the Fields of Massacre: Kekropus's and Navari's letters
-//! (10404, 10785) and Shuvann's quests after them (10405, 10406, 10710;
-//! 10786, 10787).
-
 use super::forsaken_plains_tests::first_of;
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, kill, letter, npc_here, stand_at, ti_world};
@@ -23,9 +19,6 @@ const EMBRYO: i32 = 27521;
 const SUSPICIOUS_BOX: i32 = 33994;
 const EMBRYO_PURIFIER: i32 = 27540;
 
-/// Kekropus's letter to Shuvann, a hundred seeds, ten flowers, and the
-/// repository. F190: "action" works at the repository, not at 10709's
-/// control device.
 #[test]
 fn q10404_to_q10710_the_life_energy_repository() {
     let (mut world, _rx) = ti_world(61);
@@ -85,8 +78,6 @@ fn q10404_to_q10710_the_life_energy_repository() {
     assert!(quest_completed(&world, PLAYER, Q10710));
 }
 
-/// Navari's letter, 150 kills, the suspicious boxes. F191: the search works
-/// only at a box; the box rouses the purifiers and vanishes.
 #[test]
 fn q10785_to_q10787_a_spy_mission() {
     let (mut world, _rx) = ti_world(61);
@@ -148,8 +139,6 @@ fn q10785_to_q10787_a_spy_mission() {
 
 const Q748: &str = "Q00748_EndlessRevenge";
 
-/// Paterson, Shuvann, 200 marks, Mathias; repeatable. F193: the accept
-/// button shows its page. F176: no start on a subclass or past 64.
 #[test]
 fn q748_endless_revenge() {
     let (mut world, mut rx) = ti_world(65);

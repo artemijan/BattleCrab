@@ -1,33 +1,10 @@
-//! Shadow Weapons (`custom/ShadowWeapons/ShadowWeapons.java`) — the village
-//! master's "Use Shadow Weapon Exchange Coupon" desk.
-//!
-//! Shadow Item Exchange Coupons (8869 D-grade, 8870 C-grade) are spent here:
-//! the script itself only picks which of four pages to show, and the page's
-//! link opens the real exchange, one of three multisells, at 1 coupon per
-//! weapon.
-//!
-//! | coupons held | page | multisell |
-//! |---|---|---|
-//! | D only | `exchange_d.html` | 306893001 (9 D-grade weapons) |
-//! | C only | `exchange_c.html` | 306893002 (10 C-grade weapons) |
-//! | both | `exchange_both.html` | 306893003 (all 19) |
-//! | neither | `exchange_no.html` | — |
-//!
-//! The script, its four htmls and the 103 village-master buttons are
-//! Salvation's as shipped. Multisell 306893001 is not: Java's `exchange_d.html`
-//! links it without shipping it, so the dist carries it as the D-coupon
-//! entries of 306893003 (plan F17).
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub struct ShadowWeapons;
 
-/// Shadow Item Exchange Coupon (D-Grade) — first class transfer.
 const COUPON_D: i32 = 8869;
-/// Shadow Item Exchange Coupon (C-Grade) — second class transfer.
 const COUPON_C: i32 = 8870;
 
-/// Java `ShadowWeapons.NPCS` — every Grand Master / Magister / High Priest.
 const NPCS: &[i32] = &[
     30037, 30066, 30070, 30109, 30115, 30120, 30174, 30175, 30176, 30187, 30191, 30195, 30288,
     30289, 30290, 30297, 30373, 30462, 30474, 30498, 30499, 30500, 30503, 30504, 30505, 30511,
@@ -56,7 +33,6 @@ impl QuestScript for ShadowWeapons {
         NPCS
     }
 
-    /// Java's whole `onTalk`: which coupons are in the bag decides the page.
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let has_d = ctx.quest_items_count(COUPON_D) > 0;
         let has_c = ctx.quest_items_count(COUPON_C) > 0;

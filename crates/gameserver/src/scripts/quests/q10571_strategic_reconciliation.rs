@@ -1,7 +1,3 @@
-//! Strategic Reconciliation (10571) — port of
-//! `dist/game/data/scripts/quests/Q10571_StrategicReconciliation/`: fifty
-//! Dimensional Traces for Tarti. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::Levels,
@@ -18,26 +14,13 @@ use data::enums::Faction;
 const TARTI: i32 = 34360;
 const DIMENSIONAL_TRACES: i32 = 48162;
 const MONSTERS: [i32; 10] = [
-    // Dimensional Crack
-    23755, // Wandering Dead of the Dimension
-    23757, // Lost Soul of the Dimension
-    23759, // Roaming Vengeance of the Dimension
-    23760, // Dimensional Vagabond
-    23761, // Dimension Dissolver
-    // Dimensional Rift
-    23806, // Wandering Dead of the Dimension
-    23807, // Wandering Dimensional Spirit
-    23808, // Lost Soul of the Dimension
-    23809, // Lost Dimensional Evil Thoughts
-    23810, // Roaming Vengeance of the Dimension
+    23755, 23757, 23759, 23760, 23761, 23806, 23807, 23808, 23809, 23810,
 ];
 const MIN_LEVEL: i32 = 95;
 const MAX_LEVEL: i32 = 106;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "34360-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34360-02.htm", Show),
     ("34360-03.htm", Show),
@@ -56,7 +39,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34360-01.htm"),
     (ANY, At(1), "34360-05.html"),

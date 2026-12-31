@@ -1,6 +1,3 @@
-//! Crowd control (G19): the abnormal-state flags that make stun/sleep/paralyze
-//! and root actually do something.
-
 mod block_actions;
 mod conditional;
 mod damage_breaks;
@@ -42,8 +39,6 @@ const STUN_ID: i32 = 9300;
 
 const ROOT_ID: i32 = 9301;
 
-/// A CC skill shaped like the real ones: no stat modifier, the mechanic is
-/// entirely the state flag.
 fn cc_skill(id: i32, effect: SkillEffect, abnormal: &str) -> Skill {
     Skill {
         id,
@@ -63,8 +58,6 @@ fn cc_skill(id: i32, effect: SkillEffect, abnormal: &str) -> Skill {
     }
 }
 
-/// What `skill_id` takes off the mob, cast at this fraction of the caster's
-/// HP; every roll is the same.
 fn damage_at_hp(world: &mut World, skill_id: i32, hp_fraction: f64) -> f64 {
     set_hp_pool(world, CASTER, 1000.0 * hp_fraction, 1000);
     set_hp_pool(world, NPC_OID, 1_000_000.0, 1_000_000);
@@ -74,8 +67,6 @@ fn damage_at_hp(world: &mut World, skill_id: i32, hp_fraction: f64) -> f64 {
     1_000_000.0 - hp_of(world, NPC_OID)
 }
 
-/// `skill_id` does `at_full` damage at full HP and more the closer the caster
-/// is to death.
 #[track_caller]
 fn assert_harder_the_closer_to_death(
     world: &mut World,
@@ -95,7 +86,6 @@ fn assert_harder_the_closer_to_death(
     );
 }
 
-/// The two players most of these tests need, 50 apart, and what each is sent.
 fn caster_and_victim(
     world: &mut World,
 ) -> (
@@ -124,10 +114,6 @@ fn cc_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-// ---------------------------------------------------------------------------
-// The flags themselves
-// ---------------------------------------------------------------------------
-
 const MUTE_ID: i32 = 9310;
 
 const PMUTE_ID: i32 = 9311;
@@ -139,8 +125,6 @@ const CBLOCK_ID: i32 = 9313;
 const TCANCEL_ID: i32 = 9314;
 
 fn cc2_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
-    // Builds on `cc_world` so the stun/root fixtures are available too — the
-    // debuff-block case needs a real debuff to refuse.
     let (mut world, db, l) = cc_world();
     world
         .data

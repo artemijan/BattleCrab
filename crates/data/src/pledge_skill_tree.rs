@@ -1,14 +1,3 @@
-//! Port of `SkillTreeData`'s pledge (clan) skill trees — the
-//! `pledgeSkillTree` and `subPledgeSkillTree` blocks under
-//! `data/stats/players/skillTrees/`. Salvation files a block by its `type`
-//! attribute, whatever file it is in; it ships `pledgeSkillTree.xml` and no
-//! sub-pledge (squad) tree at all, so `_subPledgeSkillTree` stays empty and
-//! `includeSquad` adds nothing. Drives the `//give_clan_skills` /
-//! `//give_all_clan_skills` admin path ([`PledgeSkillTreeData::max_pledge_skills`],
-//! Java `getMaxPledgeSkills`) and the per-member social-class gate applied when
-//! a clan skill is granted / a member logs in ([`PledgeSkillTreeData::
-//! social_class_of`], Java `getPledgeSkill`/`getSubPledgeSkill`).
-
 use crate::xml;
 use crate::xml::{attr_i32, attr_str};
 use rustc_hash::FxHashMap;
@@ -16,34 +5,24 @@ use rustc_hash::FxHashMap;
 use quick_xml::events::Event;
 use tracing::info;
 
-/// One `<skill>` entry in a pledge/sub-pledge tree (Java `SkillLearn`, narrowed
-/// to the clan-skill fields).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct PledgeSkillLearn {
     pub skill_id: i32,
     pub skill_level: i32,
-    /// Clan level required to learn it (Java `getGetLevel`).
     pub get_level: i32,
-    /// The `<socialClass>` ordinal gating which members receive the skill (Java
-    /// `SocialClass.ordinal()`); `None` when the entry carries no socialClass —
-    /// then every member gets it (`skillLearn.getSocialClass() == null`).
+    /// `None` = every member gets it.
     pub social_class: Option<u8>,
-    /// Java `isResidencialSkill` — castle/clan-hall skills, excluded from
-    /// `getMaxPledgeSkills` and granted through residence ownership instead.
+    /// Residence skills are left out of the max pledge skills; owning the
+    /// residence grants them.
     pub residencial: bool,
-    /// Java `SkillLearn._residenceIds` — the residences (castle/clan-hall ids)
-    /// whose owner-clan members receive this residential skill.
     pub residence_ids: Vec<i32>,
-    /// Java `getLevelUpSp` — for pledge skills this is the **clan reputation**
-    /// cost the leader pays at the village master (`levelUpSp` attribute).
+    /// For pledge skills this is the clan reputation cost.
     pub level_up_sp: i64,
 }
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PledgeSkillTreeData {
-    /// Java `_pledgeSkillTree`.
     pledge: Vec<PledgeSkillLearn>,
-    /// Java `_subPledgeSkillTree`.
     sub_pledge: Vec<PledgeSkillLearn>,
 }
 
@@ -67,8 +46,6 @@ impl PledgeSkillTreeData {
             let Ok(content) = std::fs::read_to_string(&path) else {
                 continue;
             };
-            // Most of the directory is class trees; skip a file that names
-            // neither type rather than walk it event by event.
             if !content.contains("ledgeSkillTree\"") {
                 continue;
             }
@@ -98,11 +75,6 @@ impl PledgeSkillTreeData {
         }
     }
 
-    /// Java `getMaxPledgeSkills(clan, includeSquad)`: for every pledge (and, when
-    /// `include_squad`, sub-pledge) skill the clan qualifies for at its level and
-    /// doesn't already have at least at that level, the highest reachable level
-    /// per skill id. `current` is the clan's known `(skill_id → level)` set.
-    /// Residential skills are excluded from the pledge tree (as in Java).
     #[must_use]
     pub fn max_pledge_skills(
         &self,
@@ -131,9 +103,6 @@ impl PledgeSkillTreeData {
         result.into_iter().collect()
     }
 
-    /// Java `SkillTreeData.getAvailablePledgeSkills(clan)`: the next learnable
-    /// level of every non-residence pledge skill the clan qualifies for at its
-    /// level — the known level + 1, or level 1 for an unknown skill.
     #[must_use]
     pub fn available_pledge_skills(
         &self,
@@ -148,9 +117,6 @@ impl PledgeSkillTreeData {
             .collect()
     }
 
-    /// Java `SkillTreeData.getAvailableResidentialSkills(residenceId)` — every
-    /// residential skill (id, level, socialClass gate) a residence grants its
-    /// owner-clan members.
     #[must_use]
     pub fn available_residential_skills(&self, residence_id: i32) -> Vec<&PledgeSkillLearn> {
         self.pledge
@@ -159,14 +125,11 @@ impl PledgeSkillTreeData {
             .collect()
     }
 
-    /// Java `getPledgeSkill(id, lvl)` — one pledge-tree entry (the learn
-    /// request's validation + reputation cost).
     #[must_use]
     pub fn pledge_skill(&self, skill_id: i32, skill_level: i32) -> Option<&PledgeSkillLearn> {
         self.pledge.iter().find(|l| l.is(skill_id, skill_level))
     }
 
-    /// An entry of either tree, the pledge tree first.
     fn any_skill(&self, skill_id: i32, skill_level: i32) -> Option<&PledgeSkillLearn> {
         self.pledge
             .iter()
@@ -174,28 +137,18 @@ impl PledgeSkillTreeData {
             .find(|l| l.is(skill_id, skill_level))
     }
 
-    /// Java `addSkillEffects`'s per-skill gate: the `<socialClass>` ordinal a
-    /// member must reach (as `pledgeClass + 1 >= ordinal`) to receive clan skill
-    /// `(id, level)`. `None` = no gate (every member gets it) — covering both an
-    /// entry with no `<socialClass>` and a skill absent from the trees (Java's
-    /// `skillLearn == null || getSocialClass() == null`). Searched in the pledge
-    /// tree first, then the sub-pledge tree.
+    /// A member qualifies when `pledge_class + 1 >=` this value; `None` = no
+    /// gate.
     #[must_use]
     pub fn social_class_of(&self, skill_id: i32, skill_level: i32) -> Option<u8> {
         self.any_skill(skill_id, skill_level)?.social_class
     }
 
-    /// Java `SkillTreeData.isClanSkill(id, lvl)`: in the pledge or the
-    /// sub-pledge tree.
     #[must_use]
     pub fn is_clan_skill(&self, skill_id: i32, skill_level: i32) -> bool {
         self.any_skill(skill_id, skill_level).is_some()
     }
 
-    /// Whether `skill_id` is a residence skill (`residenceSkill="true"` in the
-    /// pledge tree) — a castle/clan-hall benefit, never a `//give_clan_skills`
-    /// grant. Used to purge/ignore residence skills that a pre-fix grant leaked
-    /// into a clan's stored skill set.
     #[must_use]
     pub fn is_residence_skill(&self, skill_id: i32) -> bool {
         self.pledge
@@ -204,8 +157,6 @@ impl PledgeSkillTreeData {
     }
 }
 
-/// `SocialClass.valueOf(name).ordinal()` — the clan rank ladder (Java
-/// `model/SocialClass`).
 fn social_class_ordinal(name: &str) -> Option<u8> {
     Some(match name.trim() {
         "VAGABOND" => 0,
@@ -240,9 +191,6 @@ fn new_learn(e: &quick_xml::events::BytesStart) -> PledgeSkillLearn {
     }
 }
 
-/// Parse one skill-tree file, keeping only `<skillTree>` blocks whose `type`
-/// matches `tree_type`. `<socialClass>` is a child element, so a skill spanning
-/// a Start…End pair is buffered in `cur` until its `</skill>`.
 fn parse(content: &str, tree_type: &str) -> Vec<PledgeSkillLearn> {
     let mut out = Vec::new();
     let mut in_tree = false;
@@ -297,8 +245,6 @@ fn parse(content: &str, tree_type: &str) -> Vec<PledgeSkillLearn> {
 mod tests {
     use super::*;
 
-    /// A clan skill of two levels, a residence skill, a squad skill, and a
-    /// class tree that belongs to neither.
     const TREES: &str = r#"<list>
         <skillTree type="classSkillTree">
             <skill skillId="1" skillLevel="1" getLevel="1" />
@@ -327,8 +273,6 @@ mod tests {
         }
     }
 
-    /// A residence skill carries the class a member must reach and the
-    /// residences that grant it.
     #[test]
     fn residence_skills_carry_their_gates() {
         let t = trees();
@@ -343,9 +287,6 @@ mod tests {
         assert!(t.available_residential_skills(83).is_empty());
     }
 
-    /// `getMaxPledgeSkills` gives the highest level the clan's level allows,
-    /// `getAvailablePledgeSkills` only the next one; neither offers residence
-    /// skills, and squad skills come only when asked for.
     #[test]
     fn a_clan_is_offered_what_its_level_allows() {
         let t = trees();

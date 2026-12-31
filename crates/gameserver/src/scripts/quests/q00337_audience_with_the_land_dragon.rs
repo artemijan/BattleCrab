@@ -1,11 +1,3 @@
-//! Audience with the Land Dragon (337) — port of
-//! `dist/game/data/scripts/quests/Q00337_AudienceWithTheLandDragon/`: the
-//! marks of four watchmen, two more from the abyss, and the third fragment of
-//! the abyssal jewel, for Gabrielle, Gilmore and Theodric, who gives a portal
-//! stone, again and again, from 85. F176 on the start button. F237: Kendra
-//! gave her mark for every totem brought, and a jewel's guardians were counted
-//! over all jewels at once.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
@@ -52,7 +44,6 @@ const ABYSSAL_JEWEL_3: i32 = 27167;
 const CAVE_MAIDEN: i32 = 20134;
 const CAVE_KEEPER: i32 = 20246;
 
-/// What a monster leaves, at which step.
 const DROPS_ON_KILL: [(i32, i32, i32); 8] = [
     (SACRIFICE_OF_THE_SACRIFICED, 1, REMAINS_OF_SACRIFIED),
     (HARIT_LIZARDMAN_ZEALOT, 1, TOTEM_OF_LAND_DRAGON),
@@ -88,7 +79,6 @@ const JEWELS: [(i32, i32, i32, i32, i32); 3] = [
     ),
 ];
 const BROOD_MS: u64 = 60_000;
-/// A mark for the watchman's `items`, once: `drop` is cleared by it. The pages are -01 to -04.
 fn watchman(ctx: &mut QuestCtx, drop: &str, items: &[i32], marks: i64) -> i32 {
     if ctx.get_int(drop) == 0 {
         return if ctx.quest_items_count(MARK_OF_WATCHMAN) < marks {
@@ -108,7 +98,6 @@ fn watchman(ctx: &mut QuestCtx, drop: &str, items: &[i32], marks: i64) -> i32 {
     ctx.play_sound(quest_sounds::MIDDLE);
     2
 }
-/// `count` of `npc` around the monster, within `reach` of it.
 fn brood(ctx: &mut QuestCtx, npc: i32, count: i32, reach: i32) -> Vec<i32> {
     let Some((x, y, z, heading)) = ctx.npc_location(ctx.npc) else {
         return Vec::new();
@@ -124,7 +113,6 @@ fn brood(ctx: &mut QuestCtx, npc: i32, count: i32, reach: i32) -> Vec<i32> {
         .collect()
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.html")];
 
 const KILL_NPCS: &[i32] = &[

@@ -1,13 +1,3 @@
-//! Stig Mach (34361) and Tarti (34359) outside the nests, and where a Balthus
-//! Knight wakes who logged out inside one — port of
-//! `dist/game/data/scripts/ai/others/BalthusKnights/Npcs/{StigMach,Tarti}/`,
-//! Java's `BalthusKnightZone` and `BalthusKnightManager`.
-//!
-//! F253: Tarti looked at one place of the equipment after another, so that only
-//! the last of them told whether the player was dressed. The word that Tarti is
-//! worried hung on a monster's range and never came; for anybody at all it
-//! would have gone back to the first phase.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::balthus_knights::antharas_nest::BALTHUS_PHASE;
 use data::model::inventory::{Inventory, PaperdollSlot as Slot};
@@ -40,7 +30,6 @@ const CLOTHES: [Slot; 11] = [
     Slot::Neck,
 ];
 
-/// The first camp, and the knights' by the cage.
 const CAMP: (i32, i32, i32) = (190_441, 168_020, -11232);
 const CAGE_CAMP: (i32, i32, i32) = (178_306, 177_018, -12104);
 
@@ -94,7 +83,6 @@ impl QuestScript for BalthusStigMach {
         true
     }
 
-    /// `BalthusKnightManager.checkSpawnLocation`.
     fn on_login(&self, ctx: &mut QuestCtx) {
         let Some((x, y, z, _)) = ctx.npc_location(ctx.player) else {
             return;

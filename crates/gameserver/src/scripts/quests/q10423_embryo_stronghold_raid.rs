@@ -1,8 +1,3 @@
-//! Embryo Stronghold Raid (10423) — port of
-//! `dist/game/data/scripts/quests/Q10423_EmbryoStrongholdRaid/`: thirty
-//! officers of the Embryo in their stronghold for Erda, once, from 100. F176
-//! on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -26,10 +21,8 @@ const DEFEAT_EMBRYO_OFFICER: i32 = 542_305;
 
 const KILLED: &str = "killed_26199";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34319-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34319-02.htm", Show),
     ("34319-03.htm", Show),

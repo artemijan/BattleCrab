@@ -1,13 +1,3 @@
-//! `data/residences/castles/*.xml` — Java `CastleData`: the mercenary posting
-//! tickets per castle (`<siegeGuards>`, `_siegeGuards` + `SiegeGuardHolder`;
-//! 499 `<guard>` rows ship across the nine castles) and the NPCs that stand
-//! for the side a castle is on (`<spawns>`, `_spawns` + `CastleSpawnHolder`).
-//!
-//! Each row binds a **ticket item** to the **guard npc** it posts, how many of
-//! that guard a castle may field, and whether it holds its ground. The loader
-//! read only `itemId → castleId` until the mercenary system landed, because
-//! that was all `ItemAction`'s pickup refusal needed.
-
 use crate::model::castle::CastleSide;
 use crate::xml;
 use rustc_hash::FxHashMap;
@@ -16,21 +6,16 @@ use quick_xml::events::Event;
 
 const CASTLES_DIR: &str = "data/residences/castles";
 
-/// One `<guard>` row — Java `SiegeGuardHolder`.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct SiegeGuardHolder {
     pub castle_id: i32,
     pub item_id: i32,
     pub npc_id: i32,
-    /// `npcMaxAmount` — how many of *this* guard the castle may have posted at
-    /// once (Java `isAtNpcLimit`).
+    /// How many of this guard the castle may have posted at once.
     pub max_npc_amount: i32,
-    /// `stationary="true"` — the mercenary holds its post instead of roaming
-    /// (Java `npc.setImmobilized(holder.isStationary())`).
     pub stationary: bool,
 }
 
-/// One `<spawns><npc>` row — Java `CastleSpawnHolder`.
 #[derive(Debug, Clone, Copy, serde::Serialize, serde::Deserialize)]
 pub struct CastleSpawnHolder {
     pub castle_id: i32,
@@ -42,7 +27,6 @@ pub struct CastleSpawnHolder {
     pub heading: i32,
 }
 
-/// Mercenary ticket item id → the guard it posts, and the side spawns.
 #[derive(Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct CastleSiegeGuards {
     tickets: FxHashMap<i32, SiegeGuardHolder>,
@@ -71,7 +55,6 @@ impl CastleSiegeGuards {
         Self { tickets, spawns }
     }
 
-    /// Java `CastleData.getSpawnsForSide(castleId, side)`.
     pub fn spawns_for_side(
         &self,
         castle_id: i32,
@@ -106,7 +89,6 @@ impl CastleSiegeGuards {
         self.tickets.insert(holder.item_id, holder);
     }
 
-    /// Java `SiegeGuardManager.getSiegeGuardByItem(castleId, itemId)`.
     #[must_use]
     pub fn by_item(&self, castle_id: i32, item_id: i32) -> Option<&SiegeGuardHolder> {
         self.tickets
@@ -114,7 +96,6 @@ impl CastleSiegeGuards {
             .filter(|h| h.castle_id == castle_id)
     }
 
-    /// Java `SiegeGuardManager.getSiegeGuardByNpc(castleId, npcId)`.
     #[must_use]
     pub fn by_npc(&self, castle_id: i32, npc_id: i32) -> Option<&SiegeGuardHolder> {
         self.tickets
@@ -122,7 +103,6 @@ impl CastleSiegeGuards {
             .find(|h| h.castle_id == castle_id && h.npc_id == npc_id)
     }
 
-    /// Java `SiegeGuardManager.getSiegeGuardByItem(castleId, itemId) != null`.
     #[must_use]
     pub fn is_ticket_of(&self, castle_id: i32, item_id: i32) -> bool {
         self.by_item(castle_id, item_id).is_some()

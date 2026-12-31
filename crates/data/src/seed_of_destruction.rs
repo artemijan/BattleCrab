@@ -1,6 +1,3 @@
-//! `scripts/ai/bosses/Tiat/SeedOfDestruction.xml` — who stands where in the
-//! Seed of Destruction's fortress, by the stage ("flag") that calls them.
-
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::{BytesStart, Event};
@@ -15,23 +12,22 @@ pub const SEED_OF_DESTRUCTION_FILE: &str = "data/scripts/ai/bosses/Tiat/SeedOfDe
 pub enum SodPlace {
     /// x, y, z, heading.
     At(i32, i32, i32, i32),
-    /// So many, anywhere in the zone with this id.
-    InZone { zone: i32, count: i32 },
+    InZone {
+        zone: i32,
+        count: i32,
+    },
 }
 
-/// Java `Stage1.SODSpawn`.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SodSpawn {
     pub npc_id: i32,
     pub place: SodPlace,
-    /// The stage is not over while one of these lives.
     pub must_kill: bool,
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct SeedOfDestructionData {
     pub zones: FxHashMap<i32, Territory>,
-    /// By stage.
     pub spawns: FxHashMap<i32, Vec<SodSpawn>>,
 }
 
@@ -46,7 +42,6 @@ impl SeedOfDestructionData {
         let mut out = Self::default();
         let mut in_zones = false;
         let mut zone = 0;
-        // The stage and the NPC of the `<spawn>` being read.
         let mut spawn = (0, 0);
         let must_kill = |e: &BytesStart| attr_str(e, "mustKill").as_deref() == Some("true");
         for event in xml::events(content) {

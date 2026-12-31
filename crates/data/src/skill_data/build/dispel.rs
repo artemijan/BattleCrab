@@ -1,5 +1,3 @@
-//! The `DispelBy*` family.
-
 use super::super::value_at;
 use super::effect::Cx;
 use super::semicolon_list;
@@ -14,9 +12,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     } = cx;
 
     Some(match xml_name.as_str() {
-        // `DispelBySlotMyself` — `<dispel>` is a `;`-separated
-        // list of abnormal *types* with no levels, unlike
-        // `DispelBySlot`'s `TYPE=level` pairs.
         "DispelBySlotMyself" => value_at(params, "dispel", level).map_or_default(|d| {
             vec![skill::effects::SkillEffect::DispelBySlotMyself {
                 dispel: d
@@ -26,15 +21,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     .collect(),
             }]
         }),
-        // Cure Poison/Bleeding etc.: the `<dispel>` string is a
-        // per-level `"TYPE,level"` list (Java splits on ';' then ',').
-        // Falls through to an empty effect (silent no-op, like other
-        // unhandled bodies) if the string is missing/unparseable,
-        // rather than dropping the whole cast. Without this arm the
-        // effect fell through to `EFFECT_REGISTRY`, wasn't found, and
-        // got dropped — the skill cast but cured nothing.
-        // The Bane family: `<dispel>` is a plain `;` list of
-        // abnormal types (no `,level` suffix) plus a `<rate>`.
         "DispelBySlotProbability" => {
             let dispel = semicolon_list(params, "dispel", level);
             if dispel.is_empty() {
@@ -63,10 +49,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }
             _ => Vec::new(),
         },
-        // The "Cancel" family: Cancellation 1056/Touch of Death
-        // 342 (BUFF, rate 25, max 5), Cleanse 1409/Purification
-        // Field 1425 (DEBUFF, rate 100, max 10). `slot` defaults
-        // to BUFF (Java's `DispelSlotType` default) when absent.
         "DispelByCategory" | "StealAbnormal" => {
             let slot = cx
                 .parsed("slot")
@@ -80,8 +62,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             }]
         }
         "DispelAll" => vec![skill::effects::SkillEffect::DispelAll],
-        // Any `mode` but `DIFF`/`DEBUFF` throws in the constructor, which
-        // drops the effect (Rainbow Dispersion's and Dreams Come True's `PER`).
         "AbnormalTimeChange" => {
             let debuff = match value_at(params, "mode", level).unwrap_or("DEBUFF") {
                 "DIFF" => false,

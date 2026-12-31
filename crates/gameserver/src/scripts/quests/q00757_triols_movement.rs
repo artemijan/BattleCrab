@@ -1,8 +1,3 @@
-//! Triol's Movement (757) — port of
-//! `dist/game/data/scripts/quests/Q00757_TriolsMovement/`: A hundred pagan
-//! totems of the Pagan Temple for Radzen, and up to three hundred souls for
-//! more, daily, from 97. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::MinLevel,
@@ -24,10 +19,8 @@ const DIVINE_BOX: i32 = 36232;
 const ADENA: i32 = 57;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "no_level.html")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "restart.htm"),
     (ANY, Created, "start.htm"),
@@ -35,7 +28,6 @@ const TALK: &[TalkPage] = &[
     (ANY, At(2), "collected.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("start1.htm", Show),
     ("start2.htm", Show),
@@ -48,7 +40,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// Once, and once more for every hundred souls up to three.
 fn pay(ctx: &mut QuestCtx) {
     let share = 1 + (ctx.quest_items_count(PAGAN_SOUL) / 100).min(3);
     ctx.add_exp_and_sp(3_015_185_490 * share, 7_236_360 * share);

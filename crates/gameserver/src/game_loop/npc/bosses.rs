@@ -1,12 +1,3 @@
-//! Raid and grand bosses: the per-boss encounter scripts plus the shared
-//! framework they sit on (persistent status in [`grand_boss`], DB-backed
-//! respawns in [`boss_respawn`], the Java top-3 threat table in
-//! [`boss_threat`], the level-gap curse in [`raid_curse`], and small lair
-//! helpers in [`common`]).
-//!
-//! Callers address each boss by its own path:
-//! `game_loop::npc::bosses::antharas`, `game_loop::npc::bosses::baium`, etc.
-
 pub(crate) mod antharas;
 pub(crate) mod baium;
 pub(crate) mod boss_respawn;

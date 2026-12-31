@@ -1,47 +1,23 @@
-//! Port of `Creature.MoveData`/`Creature.updatePosition`: each tick a mover
-//! covers its speed's share of the distance left to its destination (minus
-//! a collision radius, as Java does), plus multi-segment route following when the move carries a geodata
-//! path (`geoPath`/`onGeodataPathIndex`/`moveToNextRoutePoint`). Java's
-//! `disregardingGeodata` flag is not stored: the movers that set it (an
-//! inactive region, flying, water, a vehicle, no path found) skip the
-//! geodata block where the move is made.
-//!
-//! This module holds the move's data and the pure geometry; the per-tick
-//! sweep that advances every mover is
-//! `game_loop::space::movement::tick`.
-
 use commons::number::ToNumber;
 
-/// The geodata route attached to a pathfound move — Java `MoveData.geoPath` +
-/// `onGeodataPathIndex`/`geoPathAccurateTx`/`geoPathAccurateTy`/`geoPathGtx`/
-/// `geoPathGty` flattened into one struct (present ⇔ the Java index != -1).
 #[derive(Debug, Clone, PartialEq)]
 pub struct GeoPath {
-    /// Route points in world coordinates (`CellPathFinding.findPath` output).
     pub points: Vec<(i32, i32, i32)>,
-    /// Index of the point the current segment is heading to.
     pub index: usize,
-    /// The player-requested destination — the final segment aims here rather
-    /// than at the last cell-centre route point.
+    /// The last segment aims here, not at the last cell centre of the route.
     pub accurate_tx: i32,
     pub accurate_ty: i32,
-    /// Geo cell of the requested destination, for the "re-click on the cell
-    /// we are already pathing to" ignore check.
     pub gtx: i32,
     pub gty: i32,
 }
 
 impl GeoPath {
-    /// Java `isOnGeodataPath()`: false once the final route point is the
-    /// active segment — arrival there ends the move.
     #[must_use]
     pub fn has_next(&self) -> bool {
         self.index != self.points.len() - 1
     }
 }
 
-/// Java `Creature.MoveData`. `Some` on the `Movement` component ⇔ the
-/// creature is currently moving (mirrors Java's nullable `_move`).
 #[derive(Debug, Clone, PartialEq, Default)]
 pub struct MoveData {
     pub start_x: i32,
@@ -50,33 +26,21 @@ pub struct MoveData {
     pub dest_x: i32,
     pub dest_y: i32,
     pub dest_z: i32,
-    /// `world.tick` when the move began (`moveStartTime`).
     pub start_tick: u64,
-    /// Java's `ticksToMove`: ticks (100 ms each, `TICKS_PER_SECOND` = 10)
-    /// the leg would take at the speed it started with. Only the
-    /// "longer than 3 s" check reads it; arrival is `game_loop::space::movement::tick`'s own
-    /// per-tick fraction of what is left.
+    /// The estimate at the starting speed, for the "longer than 3 s" check
+    /// only; arrival does not use it.
     pub total_ticks: u64,
-    /// The speed of the last update. `game_loop::space::movement::tick` reads the mover's live speed
-    /// (`getMoveSpeed()`, as Java does every tick); this is the fallback for
-    /// a mover without `Speeds`.
+    /// The fallback for a mover without `Speeds`; the others use their live
+    /// speed.
     pub speed: f64,
-    /// The remaining pathfound route, `None` for plain straight moves.
     pub geo_path: Option<GeoPath>,
-    /// `moveTimestamp`, `xAccurate`, `yAccurate`: the tick of the last update
-    /// and the unrounded position it left. `None` until the first update,
-    /// which starts from `start_tick` and the mover's position, as Java's
-    /// `moveTimestamp == 0` branch does.
+    /// `(tick, x, y)` of the last update, unrounded; `None` before the first.
     pub progress: Option<(u64, f64, f64)>,
-    /// `MoveData.lastBroadcastTime`: the tick `broadcastMoveToLocation` last
-    /// announced this move, `None` before any (Java's 0). A move that starts
-    /// on `MoveToLocation` (`moveTo`, a routed move) or a route point sets it;
-    /// a direct chase's `MoveToPawn` does not, so its first update resends at
-    /// once. A mid-leg speed change keeps it.
+    /// Tick of the last `MoveToLocation` for this move. A `MoveToPawn` does not
+    /// set it, so a direct chase resends on its first update.
     pub last_broadcast_tick: Option<u64>,
 }
 
-/// Port of `Util.calculateHeadingFrom(double dx, double dy)`.
 #[must_use]
 pub fn calculate_heading(dx: f64, dy: f64) -> i32 {
     let mut angle_target = dy.atan2(dx).to_degrees();
@@ -86,9 +50,6 @@ pub fn calculate_heading(dx: f64, dy: f64) -> i32 {
     (angle_target * 182.044_444_444).to_i32()
 }
 
-/// Port of `enums/Position` — where the attacker stands relative to the
-/// target's facing (drives positional crit/hit bonuses and the proximity
-/// damage bonus).
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, Hash, serde::Serialize, serde::Deserialize, strum::EnumString,
 )]
@@ -99,9 +60,6 @@ pub enum Position {
     Back,
 }
 
-/// `Position.getPosition(from, to)`: compare the target's heading with the
-/// from→to direction. `diff` near 0 (same facing, attacker behind) = BACK,
-/// near 0x8000 (facing each other) = FRONT, the quarter-turn bands = SIDE.
 #[must_use]
 pub fn get_position(from_x: i32, from_y: i32, to_x: i32, to_y: i32, to_heading: i32) -> Position {
     let heading_to = calculate_heading(f64::from(to_x - from_x), f64::from(to_y - from_y));
@@ -115,10 +73,8 @@ pub fn get_position(from_x: i32, from_y: i32, to_x: i32, to_y: i32, to_heading: 
     }
 }
 
-/// `Creature.moveToNextRoutePoint`, minus the packet send (the caller's job):
-/// rewrite `m` in place for the next segment of its geodata path. Returns
-/// false — final arrival — when there is no next route point or the mover
-/// can no longer move (speed ≤ 0).
+/// The caller sends the packet. `false` = arrived, or the mover can no longer
+/// move.
 pub fn advance_route(
     m: &mut MoveData,
     pos: &mut crate::model::components::space::Position,
@@ -132,8 +88,6 @@ pub fn advance_route(
         return false;
     }
     path.index += 1;
-    // The last segment heads to the accurate (requested) destination, not
-    // the cell-centre route point.
     let (dest_x, dest_y, dest_z) = if path.index == path.points.len() - 1 {
         (
             path.accurate_tx,
@@ -150,9 +104,7 @@ pub fn advance_route(
     m.dest_y = dest_y;
     m.dest_z = dest_z;
     m.start_tick = now;
-    // A fresh `MoveData`: its first update starts from here.
     m.progress = None;
-    // `moveToNextRoutePoint`'s `broadcastMoveToLocation(true)`.
     m.last_broadcast_tick = Some(now);
     let dx = f64::from(dest_x) - f64::from(pos.x);
     let dy = f64::from(dest_y) - f64::from(pos.y);

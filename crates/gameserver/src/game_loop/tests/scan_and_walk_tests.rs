@@ -1,6 +1,3 @@
-//! The aggro scan and instances, a stale siege fame timer, a bow swing broken by
-//! a hit, and how a walk follows and leaves the geodata floor.
-
 use super::*;
 
 use super::stealth_tests::register_watcher;
@@ -10,9 +7,6 @@ use data::model::components::space::InstanceId;
 use data::model::inventory::Inventory;
 use network::server_packets::sm_ids;
 
-/// The aggro scan uses the object form of `canSeeTarget` (and Java's
-/// `forEachVisibleObjectInRange` skips other instances): a player standing
-/// in range but in another instance is not noticed.
 #[test]
 fn the_aggro_scan_does_not_see_into_another_instance() {
     const MOB_ID: i32 = 45100;
@@ -34,9 +28,6 @@ fn the_aggro_scan_does_not_see_into_another_instance() {
     }
 }
 
-/// `stopAllTasks` → `stopFameTask`: a firing of the siege fame chain whose
-/// generation is no longer the armed one (an earlier session's) does
-/// nothing, not even end the current chain.
 #[test]
 fn a_stale_siege_fame_firing_does_nothing() {
     let (mut world, ..) = test_world();
@@ -48,7 +39,6 @@ fn a_stale_siege_fame_firing_does_nothing() {
         Some(&9),
         "the current chain is untouched by the old one's firing"
     );
-    // The current chain's own firing, out of the siege, ends it.
     crate::game_loop::siege::handle_siege_fame(&mut world, 5002, 9);
     assert!(!world.siege_fame_armed.contains_key(&5002));
 }
@@ -56,7 +46,6 @@ fn a_stale_siege_fame_firing_does_nothing() {
 const ARCHER: i32 = 5003;
 const BOW_ID: i32 = 8300;
 
-/// A player holding a bow, mid-swing (seq 5), hit for 10 by an NPC.
 fn archer_hit(cancel_by_hit: (bool, bool)) -> (World, Vec<Vec<u8>>) {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, ARCHER, 0, 0);
@@ -95,7 +84,6 @@ fn archer_hit(cancel_by_hit: (bool, bool)) -> (World, Vec<Vec<u8>>) {
     world.cfg.character.alt_game_cancel_cast = cancel_by_hit.0;
     world.cfg.character.alt_game_cancel_bow = cancel_by_hit.1;
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
-    // Every roll the hit makes lands low, the break roll included.
     world.force_rolls([0; 8]);
     drain(&mut rx);
     crate::game_loop::combat::apply_attack_hit(
@@ -109,9 +97,6 @@ fn archer_hit(cancel_by_hit: (bool, bool)) -> (World, Vec<Vec<u8>>) {
     (world, pkts)
 }
 
-/// `calcAtkBreak`'s bow branch: with `AltGameCancelByHit = bow` a hit on an
-/// archer mid-swing breaks the swing (`breakAttack`: aborted, "Your attack
-/// has failed"); with the dist's `cast` the bow swing is never broken.
 #[test]
 fn a_hit_breaks_a_bow_swing_only_with_the_bow_setting() {
     let seq = |w: &World| w.comp::<AttackState>(ARCHER).swing_seq;
@@ -125,8 +110,6 @@ fn a_hit_breaks_a_bow_swing_only_with_the_bow_setting() {
     assert!(!has_system_message(&pkts, sm_ids::YOUR_ATTACK_HAS_FAILED));
 }
 
-/// "Verify destination": a player's direct walk takes the geodata floor's
-/// z, not the client's.
 #[test]
 fn a_players_walk_takes_the_geodata_floor() {
     let (mut world, ..) = test_world();
@@ -142,9 +125,6 @@ fn a_players_walk_takes_the_geodata_floor() {
     assert_eq!((md.dest_x, md.dest_y, md.dest_z), (100, 16008, 0));
 }
 
-/// `updatePosition`: "Broadcast `MoveToLocation` on arrived" — the walker and
-/// everyone around get one more `MoveToLocation` whose start and end are
-/// the spot reached.
 #[test]
 fn arriving_broadcasts_a_move_to_location_sync() {
     let (mut world, ..) = test_world();
@@ -162,9 +142,6 @@ fn arriving_broadcasts_a_move_to_location_sync() {
     );
 }
 
-/// "Prevent attackables teleporting to another ground layer while moving":
-/// a monster whose step would change z by more than 300 is put back on its
-/// spawn instead, its aggro list cleared.
 #[test]
 fn a_monster_jumping_layers_mid_walk_goes_home() {
     let (mut world, ..) = test_world();
@@ -188,7 +165,6 @@ fn a_monster_jumping_layers_mid_walk_goes_home() {
             last_broadcast_tick: None,
         }),
     );
-    // Halfway along the leg the z would jump by 1000.
     if let Some(pos) = world.objects.get_component_mut::<Position>(&NPC_OID) {
         pos.x = 1050;
         pos.z = 0;

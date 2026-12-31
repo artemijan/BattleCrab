@@ -1,9 +1,7 @@
-/** Measuring a page at several sizes without opening it again. */
 import type { Page } from "playwright";
 
 import { until } from "./browser";
 
-/** Resizes the window and waits until the page is laid out for it. */
 export async function resize(page: Page, width: number, height: number): Promise<void> {
   await page.setViewportSize({ width, height });
   await until(

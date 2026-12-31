@@ -1,24 +1,7 @@
-//! Little Wing (420) — `quests/Q00420_LittleWing`. The level-35 hatchling-pet
-//! quest and one of the most branch-heavy scripts. Cooper points the
-//! player at Cronos, who offers a plain **Fairy Stone** or a **Deluxe Fairy
-//! Stone** (harder — it can shatter when the bearer strikes certain fae). Maria
-//! forges the stone from gathered materials; Byron and Mimyu turn it into
-//! Monkshood Juice; one of five drakes (Exarion/Zwov/Kalibran/Suzet/Shamhai)
-//! trades a Scale for the juice and sends the player to farm 20 of its eggs;
-//! the hatched egg is redeemed with Mimyu for a random **Dragonflute** (Wind /
-//! Star / Twilight — the deluxe path pays with weighted odds, plus a rare
-//! Hatchling Armor).
-//!
-//! F69: Java sends a Shamhai hunter after `LESSER_BASILISK` only
-//! (`drake_hunt` holds one id), though its `EGG_DROPS` gives Shamhai eggs for
-//! Basilisks too and it registers them for kills; Basilisks drop nothing.
-//! Here any monster whose egg is the hunted drake's counts.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 use network::server_packets::quest_sounds;
 
-// NPCs
 const MARIA: i32 = 30608;
 const CRONOS: i32 = 30610;
 const BYRON: i32 = 30711;
@@ -29,13 +12,11 @@ const KALIBRAN: i32 = 30750;
 const SUZET: i32 = 30751;
 const SHAMHAI: i32 = 30752;
 const COOPER: i32 = 30829;
-// Gathered materials
 const ARMOR_FRAGMENT: i32 = 36551;
 const ACCESSORY_GEM: i32 = 36556;
 const COKES: i32 = 36561;
 const GEMSTONE_D: i32 = 2130;
 const GEMSTONE_C: i32 = 2131;
-// Quest items
 const FAIRY_DUST: i32 = 3499;
 const FAIRY_STONE: i32 = 3816;
 const DELUXE_FAIRY_STONE: i32 = 3817;
@@ -53,7 +34,6 @@ const SUZET_SCALE: i32 = 3828;
 const SUZET_EGG: i32 = 3829;
 const SHAMHAI_SCALE: i32 = 3830;
 const SHAMHAI_EGG: i32 = 3831;
-// Monsters
 const LESSER_BASILISK: i32 = 20070;
 const BASILISK: i32 = 20072;
 const TOAD_LORD: i32 = 20231;
@@ -61,22 +41,17 @@ const MARSH_SPIDER: i32 = 20233;
 const BREKA_PREFECT: i32 = 20270;
 const ROAD_SCAVENGER: i32 = 20551;
 const LETO_WARRIOR: i32 = 20580;
-// Rewards
 const DRAGONFLUTE_OF_WIND: i32 = 3500;
 const DRAGONFLUTE_OF_STAR: i32 = 3501;
 const DRAGONFLUTE_OF_TWILIGHT: i32 = 3502;
 const HATCHLING_ARMOR: i32 = 3912;
 const HATCHLING_FOOD: i32 = 4038;
-// Misc
 const MIN_LEVEL: i32 = 35;
-/// The order of `EGGS` in Java (`indexOf` scales the reward roll by ×5).
+/// The order matters: an egg's index scales the reward roll by 5.
 const EGGS: [i32; 5] = [EXARION_EGG, SUZET_EGG, KALIBRAN_EGG, SHAMHAI_EGG, ZWOV_EGG];
-/// Fae whose destruction can shatter a Deluxe Fairy Stone (`onAttack`).
-/// Nymphs, seeds and Apherus.
 const DELUXE_STONE_BREAKERS: [i32; 13] = [
     23566, 23567, 23568, 23569, 23570, 23571, 23572, 23573, 23578, 23579, 23580, 23581, 23582,
 ];
-/// `NpcStringId.THE_STONE_THE_ELVEN_STONE_BROKE`.
 const THE_STONE_THE_ELVEN_STONE_BROKE: i32 = 42048;
 
 fn count(ctx: &QuestCtx, item: i32) -> i64 {
@@ -87,7 +62,6 @@ fn has(ctx: &QuestCtx, item: i32) -> bool {
     count(ctx, item) > 0
 }
 
-/// The materials of the plain fairy stone.
 const FAIRY_STONE_MATERIALS: [(i32, i64); 5] = [
     (ACCESSORY_GEM, 4),
     (ARMOR_FRAGMENT, 2),
@@ -96,8 +70,6 @@ const FAIRY_STONE_MATERIALS: [(i32, i64); 5] = [
     (TOAD_SKIN, 10),
 ];
 
-/// The Deluxe counterpart: one more gem, a grade-C gemstone instead of
-/// grade-D, and twice the toad skins.
 const DELUXE_MATERIALS: [(i32, i64); 5] = [
     (ACCESSORY_GEM, 5),
     (ARMOR_FRAGMENT, 2),
@@ -106,7 +78,6 @@ const DELUXE_MATERIALS: [(i32, i64); 5] = [
     (TOAD_SKIN, 20),
 ];
 
-/// The stone the player chose is a plain one, and its materials are there.
 fn can_forge_fairy(ctx: &QuestCtx) -> bool {
     ctx.get_int("fairy_stone") == 1 && ctx.holds_each(&FAIRY_STONE_MATERIALS)
 }
@@ -132,9 +103,6 @@ const TALK_NPCS: &[i32] = &[
 pub struct Q00420LittleWing;
 
 impl Q00420LittleWing {
-    /// Take the drake's scale + eggs and hand back a single hatched egg (cond
-    /// 6 → 7). Shared by the four drakes handled in `on_talk` (Kalibran does it
-    /// via an event).
     fn hatch(ctx: &mut QuestCtx, scale: i32, egg: i32, ok_html: &str, wait_html: &str) -> String {
         if count(ctx, egg) >= 20 {
             ctx.take_items(scale, -1);
@@ -147,8 +115,6 @@ impl Q00420LittleWing {
         }
     }
 
-    /// `giveReward`: a random Dragonflute for each drake egg held, on one
-    /// roll. Fairy Dust shifts the odds toward Star and Twilight.
     fn give_reward(ctx: &mut QuestCtx) {
         let random = ctx.roll(100);
         for (idx, &egg) in EGGS.iter().enumerate() {
@@ -264,12 +230,10 @@ impl QuestScript for Q00420LittleWing {
                 }
                 None
             }
-            // Cronos: pick a stone kind (fresh at cond 1, or re-pick at cond 5).
             "30610-05.html" => cronos_pick(ctx, 1, 1, FAIRY_STONE_LIST, event),
             "30610-06.html" => cronos_pick(ctx, 1, 2, DELUXE_STONE_LIST, event),
             "30610-12.html" => cronos_repick(ctx, 1, FAIRY_STONE_LIST, event),
             "30610-13.html" => cronos_repick(ctx, 2, DELUXE_STONE_LIST, event),
-            // Maria: forge the (deluxe) fairy stone.
             "30608-03.html" => {
                 if ctx.is_cond(2) {
                     if can_forge_fairy(ctx) {
@@ -302,7 +266,6 @@ impl QuestScript for Q00420LittleWing {
                 }
                 None
             }
-            // Byron.
             "30711-03.html" => {
                 if ctx.is_cond(3) {
                     ctx.set_cond(4, true);
@@ -314,7 +277,6 @@ impl QuestScript for Q00420LittleWing {
                 }
                 None
             }
-            // Mimyu: accept the stone → Monkshood Juice → final reward.
             "30747-02.html" | "30747-04.html" => {
                 if ctx.is_cond(4) && (has(ctx, FAIRY_STONE) || has(ctx, DELUXE_FAIRY_STONE)) {
                     ctx.take_items(FAIRY_STONE, -1);
@@ -373,13 +335,11 @@ impl QuestScript for Q00420LittleWing {
                 }
                 None
             }
-            // The five drakes: trade Monkshood Juice for a Scale and a hunt.
             "30748-02.html" => drake_accept(ctx, EXARION_SCALE, LETO_WARRIOR, event),
             "30749-02.html" => drake_accept(ctx, ZWOV_SCALE, MARSH_SPIDER, event),
             "30750-02.html" => drake_accept(ctx, KALIBRAN_SCALE, ROAD_SCAVENGER, event),
             "30751-03.html" => drake_accept(ctx, SUZET_SCALE, BREKA_PREFECT, event),
             "30752-02.html" => drake_accept(ctx, SHAMHAI_SCALE, LESSER_BASILISK, event),
-            // Kalibran hatches via an event (the others hatch in on_talk).
             "30750-05.html" => {
                 if ctx.is_cond(6) && count(ctx, KALIBRAN_EGG) >= 20 {
                     ctx.take_items(KALIBRAN_SCALE, -1);
@@ -395,7 +355,6 @@ impl QuestScript for Q00420LittleWing {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMemberState(killer, -1, 3, npc)`.
         if !ctx.retarget_random_party_member(-1, 3) {
             return;
         }
@@ -415,8 +374,6 @@ impl QuestScript for Q00420LittleWing {
     }
 
     fn on_attack(&self, ctx: &mut QuestCtx) {
-        // A Deluxe Fairy Stone is fragile: striking one of the fae has a 30%
-        // chance to shatter it.
         if ctx.has_qs() && has(ctx, DELUXE_FAIRY_STONE) && ctx.roll(100) < 30 {
             ctx.take_items(DELUXE_FAIRY_STONE, -1);
             ctx.play_sound(quest_sounds::MIDDLE);
@@ -425,7 +382,6 @@ impl QuestScript for Q00420LittleWing {
     }
 }
 
-/// Monster → the egg it drops (Java's `EGG_DROPS`).
 fn egg_drop(npc_id: i32) -> Option<i32> {
     Some(match npc_id {
         LESSER_BASILISK | BASILISK => SHAMHAI_EGG,
@@ -437,7 +393,6 @@ fn egg_drop(npc_id: i32) -> Option<i32> {
     })
 }
 
-/// Cronos' first stone choice (cond 1 → 2).
 fn cronos_pick(ctx: &mut QuestCtx, from: i32, kind: i32, list: i32, event: &str) -> Option<String> {
     if ctx.is_cond(from) {
         ctx.set_cond(2, true);
@@ -449,7 +404,6 @@ fn cronos_pick(ctx: &mut QuestCtx, from: i32, kind: i32, list: i32, event: &str)
     None
 }
 
-/// Cronos' re-pick after a failed run (cond 5 → 2), remembering the old kind.
 fn cronos_repick(ctx: &mut QuestCtx, kind: i32, list: i32, event: &str) -> Option<String> {
     if ctx.is_cond(5) {
         ctx.set_cond(2, true);
@@ -462,7 +416,6 @@ fn cronos_repick(ctx: &mut QuestCtx, kind: i32, list: i32, event: &str) -> Optio
     None
 }
 
-/// A drake accepting the Monkshood Juice for its Scale (cond 5 → 6).
 fn drake_accept(ctx: &mut QuestCtx, scale: i32, hunt: i32, event: &str) -> Option<String> {
     if ctx.is_cond(5) {
         ctx.take_items(MONKSHOOD_JUICE, -1);
@@ -576,10 +529,8 @@ fn mimyu_talk(ctx: &QuestCtx, cond: i32) -> String {
     .to_string()
 }
 
-/// The four drakes that hatch in `on_talk` (Kalibran, `has_hatch=false`, uses an
-/// event). `egg` is the drake's egg id; `prefix` its html id.
 fn drake_talk(ctx: &mut QuestCtx, cond: i32, egg: i32, prefix: &str, has_hatch: bool) -> String {
-    let scale = egg - 1; // scale ids sit just below their egg (e.g. 3822/3823)
+    let scale = egg - 1; // Each scale id is one below its egg's.
     match cond {
         5 => {
             if has(ctx, MONKSHOOD_JUICE) {

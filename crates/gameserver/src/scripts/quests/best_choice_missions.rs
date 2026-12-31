@@ -1,17 +1,3 @@
-//! The five missions of Best Choice (10575–10579) — port of
-//! `Q10575_LetsGoFishing`, `Q10576_GlitteringWeapons`,
-//! `Q10577_TemperARustingBlade`, `Q10578_TheSoulOfASword` and
-//! `Q10579_ContainingTheAttributePower` in `dist/game/data/scripts/quests/`:
-//! Santiago teaches fishing, and four blacksmiths enchanting, augmenting, soul
-//! crystals and attributes, each on practice gear. Each is worth a certificate.
-//!
-//! F176 on the start buttons. F224: four of the five paid at any step, and the
-//! buttons that hand out the practice gear did so as often as pressed; four
-//! pages were asked for that are not there, two of them at the first step, and
-//! Santiago's had no button, so a closed window ended the mission; one button
-//! of Ferris' did nothing; and three practice stones may all fail, which left
-//! no way on: Ferris gives three more.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10566_best_choice::{MIN_LEVEL, QUEST_NAME as BEST_CHOICE};
 use commons::number::ToNumber;
@@ -50,14 +36,14 @@ pub struct Mission {
     npc: i32,
     items: &'static [i32],
     pub certificate: i32,
-    /// The pages for who is too young and who has no Best Choice, where there
-    /// are any.
     too_young: Option<&'static str>,
     no_best_choice: Option<&'static str>,
     start: &'static str,
-    /// Pages that only tell, and the client's help page that opens with them.
+    /// Pages that only tell, each with the client's help page that opens with
+    /// it.
     plain: &'static [(&'static str, Option<i32>)],
-    /// What the teacher says at cond 1, 2 …; the last is when it is done.
+    /// The teacher's page at cond 1, 2 and so on; the last is for when it is
+    /// done.
     talk: &'static [&'static str],
     reward: &'static str,
     extra: &'static [(i32, i64)],
@@ -168,7 +154,6 @@ pub const Q10579: Mission = Mission {
     extra: &[],
 };
 
-/// The player's practice piece.
 fn piece<'a>(ctx: &'a QuestCtx, item_id: i32) -> Option<&'a ItemInstance> {
     ctx.world
         .objects
@@ -181,12 +166,10 @@ impl Mission {
         format!("{}-{page}", self.npc)
     }
 
-    /// The cond at which the work is done.
     fn done(&self) -> i32 {
         self.talk.len().to_i32()
     }
 
-    /// A button that hands out practice gear, or moves the mission on.
     fn step(&self, ctx: &mut QuestCtx, page: &str) -> Option<&'static str> {
         match (self.id, page, ctx.cond()) {
             (10575, "05.html", 1) => {

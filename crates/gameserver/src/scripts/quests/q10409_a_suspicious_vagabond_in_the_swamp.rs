@@ -1,8 +1,3 @@
-//! A Suspicious Vagabond in the Swamp (10409) — port of
-//! `dist/game/data/scripts/quests/Q10409_ASuspiciousVagabondInTheSwamp/`: Dokara sends a fighter of the other
-//! races at 65–70 to find the wounded vagabond. F176: the start button
-//! checks nothing; the port checks race, level and class group.
-
 use crate::scripts::quests::suspicious_vagabond::SuspiciousVagabond;
 
 pub const QUEST_NAME: &str = "Q10409_ASuspiciousVagabondInTheSwamp";

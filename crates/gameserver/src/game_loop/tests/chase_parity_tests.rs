@@ -1,40 +1,15 @@
-//! `CreatureAI.maybeMoveToPawn` parity — the one helper Java runs for
-//! `thinkAttack`, `thinkCast`, `thinkInteract` and `thinkPickUp` alike.
-//!
-//! What the port used to be missing:
-//!
-//! 1. the 100-unit engage hysteresis granted *while a follow is running*, read
-//!    only at Java's think moments (walk ended, 2 s revalidate) and not on
-//!    every tick,
-//! 2. the 100-unit deeper aim at a pawn that is moving,
-//! 3. the `isMovementDisabled()` branch — which is Java's one deliberate
-//!    attack-versus-cast asymmetry (ATTACK gives up, everything else waits),
-//! 4. a walk destination free of the collision radii (they belong to the range
-//!    *test*), and the raw offset in the `MoveToPawn` packet,
-//! 5. `moveToPawn`'s own 1 s re-path throttle (its cadence is tested in
-//!    `chase_reaim_tests`),
-//! 6. the follow task's 3D range test and its 3000-unit bail,
-//! 7. `moveToLocation`'s `offset -= |dz|` slope compensation, and
-//! 8. a shift-cast refusal measured *without* the collision radii, unlike the
-//!    walk gate beside it.
-//!
-//! Test-world geometry: player `base_atk_range` 20, collision radius 9;
-//! monster 40001 collision radius 10 — so melee reach is 20 + 9 + 10 = 39 and
-//! the slack band is (39, 139]. Skill 1177 has `cast_range` 600, so the cast
-//! reach is 619 and its band is (619, 719].
+//! Test geometry: player range 20, radii 9 and 10, so melee reach is 39 with
+//! slack band (39, 139]; skill 1177's cast reach is 619, band (619, 719].
 
 use super::npc_tests::select;
 use super::*;
 use data::model::components::combat::{Immobilized, Intent};
 use data::model::components::space::{Following, Movement};
 
-/// The gremlin from `combat_test_world`, spawned at (x, 0) with combat stats.
 fn spawn_gremlin(world: &mut World, npc_oid: i32, x: i32) {
     spawn_gremlin_at(world, npc_oid, x, 0);
 }
 
-/// [`spawn_gremlin`] with a height difference, for the `moveToLocation` z
-/// compensation.
 fn spawn_gremlin_at(world: &mut World, npc_oid: i32, x: i32, z: i32) {
     spawn_monster_at(world, npc_oid, (x, 0, z), 5000);
 }
@@ -49,7 +24,6 @@ pub(crate) fn swung(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
         .any(|p| p[0] == server_packets::opcodes::ATTACK)
 }
 
-/// The next think of the player swings; the rolls make it a hit.
 #[track_caller]
 pub(super) fn assert_think_swings(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
     for _ in 0..4 {
@@ -59,12 +33,10 @@ pub(super) fn assert_think_swings(world: &mut World, rx: &mut UnboundedReceiver<
     assert!(swung(rx));
 }
 
-/// A gremlin at `x`, targeted and attacked by a fresh player at the origin.
 fn attack_gremlin_at(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     attack_gremlin_on_tick(x, 0)
 }
 
-/// [`attack_gremlin_at`], the click landing on `click_tick`.
 pub(super) fn attack_gremlin_on_tick(
     x: i32,
     click_tick: u64,
@@ -72,8 +44,6 @@ pub(super) fn attack_gremlin_on_tick(
     attack_gremlin_after(x, 0, |world, _| world.tick = click_tick)
 }
 
-/// [`attack_gremlin_at`], the gremlin `z` up; `prepare` gets the world and the
-/// gremlin's id just before the click.
 fn attack_gremlin_after(
     x: i32,
     z: i32,
@@ -88,13 +58,10 @@ fn attack_gremlin_after(
     (world, rx, npc_oid)
 }
 
-/// Gives the player a long-range weapon: `getPhysicalAttackRange()` 500, as a
-/// bow declares.
 fn hold_a_bow(world: &mut World) {
     world.comp_mut::<CombatStats>(3001).atk_range = 500;
 }
 
-/// Runs the world until the first swing and returns the distance it was made at.
 fn distance_at_first_swing(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -109,14 +76,10 @@ fn distance_at_first_swing(
     panic!("no swing within 200 ticks");
 }
 
-/// Java thinks about a running follow only when the walk ends (or at the 2 s
-/// revalidate), so a standing target is walked right up to before the first
-/// swing: the leg ends `offset − 5` = 15 short of its centre, inside the strict
-/// reach of 39. Reading the `+100` gate every tick used to swing from up to
-/// 139 away.
+/// The engage slack is read only when a walk ends or at the 2 s revalidate, so
+/// a standing target is walked up to 15 from its centre.
 #[test]
 fn a_standing_target_is_walked_up_to_before_the_first_swing() {
-    // 45, 100 and 138 sit inside `reach + 100`; 150 and 200 start outside it.
     for start in [45, 100, 138, 150, 200] {
         let (mut world, mut rx, npc_oid) = attack_gremlin_at(start);
         assert!(!swung(&mut rx), "{start}: no swing from outside reach");
@@ -125,11 +88,6 @@ fn a_standing_target_is_walked_up_to_before_the_first_swing() {
     }
 }
 
-/// The follow itself hands out nothing while the walk is running: neither the
-/// think right after `startFollow` nor a second click swings or drops the
-/// follow. `CreatureAI.onIntentionAttack` on the target already attacked is
-/// `clientActionFailed()` and nothing else, no think, so clicking attack again
-/// mid-walk cannot be used to swing from the slack band.
 #[test]
 fn a_walking_follower_never_gets_the_slack() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_at(100);
@@ -153,8 +111,6 @@ fn a_walking_follower_never_gets_the_slack() {
     assert!(following(&world).is_some(), "a repeated click");
 }
 
-/// `notifyActionArrived` → `maybeMoveToPawn` while following: a walk that ends
-/// inside `reach + 100` engages from there.
 #[test]
 fn an_ended_walk_engages_inside_the_100_unit_slack() {
     let (mut world, mut rx, _npc_oid) = attack_gremlin_at(100);
@@ -167,8 +123,6 @@ fn an_ended_walk_engages_inside_the_100_unit_slack() {
     );
 }
 
-/// The slack is 100 units, not unlimited: past `reach + 100` an ended walk
-/// keeps the follow and walks on.
 #[test]
 fn the_slack_stops_at_100_units() {
     let (mut world, mut rx, _npc_oid) = attack_gremlin_at(400);
@@ -180,11 +134,8 @@ fn the_slack_stops_at_100_units() {
     assert!(world.objects.get_component::<Movement>(&3001).is_some());
 }
 
-/// `moveToLocation` schedules `notifyActionArrivedRevalidate` 2 s into a leg
-/// longer than 3 s: a walker that is inside `reach + 100` by then engages
-/// without finishing the leg. Between Java's think moments nothing reads the
-/// gate and the walk simply goes on. A standing target cannot be that close
-/// 2 s into such a leg, so this one steps toward the walker just before.
+/// A leg longer than 3 s is revalidated 2 s in; between think moments nothing
+/// reads the engage gate.
 #[test]
 fn a_long_leg_is_revalidated_two_seconds_in_and_not_before() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_at(1000);
@@ -214,24 +165,17 @@ fn a_long_leg_is_revalidated_two_seconds_in_and_not_before() {
     assert!(distance > 39 && distance <= 139, "engaged at {distance}");
 }
 
-/// A runner is still caught: the chase aims 100 units deeper, and one of
-/// Java's think moments finds the attacker inside `reach + 100`.
 #[test]
 fn a_fleeing_target_is_caught_inside_the_slack() {
     let (mut world, mut rx, npc_oid) = attack_gremlin_after(300, 0, |world, npc_oid| {
-        // 60 units a second, slower than the player, for 20 seconds.
         set_walking(world, npc_oid, 300, 1500, 200);
     });
     let distance = distance_at_first_swing(&mut world, &mut rx, npc_oid);
     assert!(distance <= 139, "swung {distance} away");
 }
 
-/// `maybeMoveToPawn`: `if (((Creature) target).isMoving()) offset -= 100;`
-/// (floored at 5). Aiming *past* the reach point is what makes the chase
-/// converge on a runner instead of trailing it at exactly reach.
-///
-/// Driven at bow range so the subtraction lands clear of the floor: offset 500
-/// static vs 400 moving ⇒ the destination sits exactly 100 units deeper.
+/// A moving pawn's offset is cut by 100 (floored at 5), so the chase aims past
+/// the reach point and converges on a runner.
 #[test]
 fn a_moving_pawn_is_chased_100_units_deeper() {
     fn chase_destination(target_moving: bool) -> i32 {
@@ -254,15 +198,9 @@ fn a_moving_pawn_is_chased_100_units_deeper() {
     );
 }
 
-/// `maybeMoveToPawn`'s movement-disabled branch, attack half: "If player is
-/// trying attack target but he cannot move to attack target change his
-/// intention to idle." The port used to walk the rooted player anyway — the
-/// chase leg never consulted `isMovementDisabled()` at all, and neither does
-/// the movement tick that advances the path it lays down.
 #[test]
 fn a_rooted_attacker_gives_up_instead_of_walking() {
-    // `Creature.setImmobilized(true)` — movement-only, so the click itself is
-    // still allowed through (`isAttackDisabled()` stays false).
+    // Immobilized blocks movement only, so the click still goes through.
     let (world, mut rx, _npc_oid) = attack_gremlin_after(400, 0, |world, _| {
         world.objects.add_components(&3001, Immobilized);
     });
@@ -287,15 +225,10 @@ fn a_rooted_attacker_gives_up_instead_of_walking() {
     );
 }
 
-/// The same branch, cast half — and Java's one deliberate asymmetry between
-/// the two: `maybeMoveToPawn` returns true without touching a CAST intention,
-/// so the caster stands still and keeps waiting for the root to lift, where an
-/// attacker would have given up.
 #[test]
 fn a_rooted_caster_keeps_waiting_where_an_attacker_gives_up() {
     let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 25;
-    // 1500 units out: past skill 1177's cast reach of 600 + 9 + 10 = 619.
     spawn_gremlin(&mut world, npc_oid, 1500);
     world.objects.add_components(&3001, Immobilized);
 
@@ -318,9 +251,8 @@ fn a_rooted_caster_keeps_waiting_where_an_attacker_gives_up() {
     );
 }
 
-/// A ground item is not a `Creature`, so `maybeMoveToPawn` never calls
-/// `startFollow` for it — which means the pick-up walk gets none of the
-/// moving-target slack, and stops at the strict 36 + picker-radius gate.
+/// A ground item is not a creature: the pick-up walk never follows and gets no
+/// moving-target slack.
 #[test]
 fn a_pickup_walk_never_follows_and_so_never_gets_the_slack() {
     let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
@@ -333,8 +265,6 @@ fn a_pickup_walk_never_follows_and_so_never_gets_the_slack() {
         "`moveToPawn` branch, not `startFollow` — an item is no Creature"
     );
 
-    // 100 units out is inside reach + 100 (45 + 100) but well past reach
-    // itself, so a second think must still be walking rather than lifting.
     combat::player_combat_tick(&mut world);
     drain(&mut rx);
     assert!(
@@ -346,12 +276,8 @@ fn a_pickup_walk_never_follows_and_so_never_gets_the_slack() {
     );
 }
 
-/// `moveToPawn` hands `moveToLocation` the **raw offset**: collision radii are
-/// part of the range *test* (`offsetWithCollision`) and of nothing else. The
-/// walk therefore ends `offset − 5` from the pawn's centre, and the
-/// `MoveToPawn` packet carries that same raw offset for the client to stop at.
-///
-/// Player radius 9 + gremlin radius 10 = 19 units the port used to add to both.
+/// The walk and `MoveToPawn` use the raw offset, ending `offset - 5` from the
+/// pawn's centre; collision radii belong to the range test only.
 #[test]
 fn the_walk_destination_and_packet_carry_the_raw_offset() {
     let (world, mut rx, _npc_oid) = attack_gremlin_after(1000, 0, |world, _| hold_a_bow(world));
@@ -370,10 +296,7 @@ fn the_walk_destination_and_packet_carry_the_raw_offset() {
     );
 }
 
-/// `moveToLocation`: "approximation for moving closer when z coordinates are
-/// different" — `offset -= Math.abs(dz)`, floored at 5. A pawn 300 units up a
-/// slope is walked to 300 units more tightly, because the 2D geometry cannot
-/// see the height the offset is really being spent on.
+/// The height difference is taken off the walk offset (floored at 5).
 #[test]
 fn a_height_difference_shortens_the_walk_offset() {
     fn destination(target_z: i32) -> i32 {
@@ -390,12 +313,6 @@ fn a_height_difference_shortens_the_walk_offset() {
     );
 }
 
-/// `CreatureFollowTaskManager.follow`: `if (!creature.isInsideRadius3D(
-/// followTarget, 3000)) { ai.setIntention(AI_INTENTION_IDLE); return; }` —
-/// past 3000 units the follow gives up outright ("the target is too far, maybe
-/// also teleported") instead of starting a cross-map walk, and inside it the
-/// same click chases. `addAttackFollow` runs `follow()` once immediately, so
-/// this fires on the very first think.
 #[test]
 fn a_follow_gives_up_only_past_3000_units() {
     for (distance, chases) in [(2500, true), (4000, false)] {
@@ -431,22 +348,15 @@ fn a_follow_gives_up_only_past_3000_units() {
     }
 }
 
-/// A shift-cast's `dontMove` refusal and the walk gate measure differently, and
-/// Java means them to. The target handlers test `if (dontMove &&
-/// (creature.calculateDistance2D(target) > skill.getCastRange()))` — raw
-/// centre-to-centre, **no collision radii** — while the range the AI would have
-/// walked into is `Util.checkIfInRange`'s `castRange + both radii`. So the
-/// refusal is strictly the tighter of the two, and the port used the loose one
-/// for both.
-///
-/// Skill 1177 has `castRange` 600, the radii add 19: at 610 units the shift
-/// refuses while a plain click casts on the spot without moving.
+/// A shift-cast refusal measures the cast range without collision radii, unlike
+/// the walk gate.
 #[test]
 fn a_shift_cast_refuses_without_collision_radii() {
     fn cast(shift: bool) -> (bool, bool, Vec<Vec<u8>>) {
         let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
         let npc_oid = NPC_OID + 31;
-        // 610: outside the bare castRange 600, inside 600 + 9 + 10 = 619.
+        // 610 is outside the bare cast range of 600 but inside 600 + 9 + 10 =
+        // 619.
         spawn_gremlin(&mut world, npc_oid, 610);
         select(&mut world, &mut rx, npc_oid);
 

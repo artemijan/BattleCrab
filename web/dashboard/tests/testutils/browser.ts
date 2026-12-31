@@ -1,13 +1,5 @@
-/**
- * One browser and one server of the built site for the whole run.
- *
- * On a workstation the browser is the installed Google Chrome. In CI it is the
- * Chromium that belongs to the Playwright version in bun.lock, which
- * deploy.yml installs, so that a new Chrome cannot fail a push.
- *
- * The site is served with the headers it has in production, so every test runs
- * under its Content-Security-Policy.
- */
+// CI uses Playwright's Chromium, pinned by bun.lock, so a new Chrome cannot fail
+// a push.
 import {
   chromium,
   type Browser,
@@ -78,12 +70,10 @@ atRunEnd.push(async () => {
   await server?.stop(true);
 });
 
-/** Where the built site is served. */
 export const siteOrigin = `http://localhost:${server?.port ?? 0}`;
 
 const contexts: BrowserContext[] = [];
 
-/** A fresh browser profile, closed when the current test ends. */
 export async function newContext(options: BrowserContextOptions): Promise<BrowserContext> {
   if (typeof launched === "string") throw new Error(launched);
   const context = await launched.newContext(options);
@@ -92,7 +82,6 @@ export async function newContext(options: BrowserContextOptions): Promise<Browse
   return context;
 }
 
-/** A test of the built site in the browser. */
 export function browserTest(name: string, run: () => Promise<void>, timeout = TEST_MS): void {
   const closing = async () => {
     try {
@@ -104,7 +93,6 @@ export function browserTest(name: string, run: () => Promise<void>, timeout = TE
   testUnless(typeof launched === "string" ? launched : null, name, closing, timeout);
 }
 
-/** Reads until the value is `ok`, for what Playwright has no wait of its own. */
 export async function until<T>(
   what: string,
   read: () => T | Promise<T>,

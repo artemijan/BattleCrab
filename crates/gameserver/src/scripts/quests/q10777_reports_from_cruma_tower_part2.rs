@@ -1,10 +1,5 @@
-//! Reports from Cruma Tower, Part 2 (10777) — port of
-//! `dist/game/data/scripts/quests/Q10777_ReportsFromCrumaTowerPart2/`:
-//! Belkadhi's report goes to Queen Navari by a magic owl, like 10772's.
-//!
-//! Round 8: the owl's send-off button, sent by hand at Belkadhi, finished
-//! the step with no owl (and had Belkadhi cast the owl's teleport); the
-//! port takes it only at the owl.
+//! The owl's send-off button is taken only at the owl, or a bypass would finish
+//! the step with no owl.
 
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
@@ -26,7 +21,6 @@ const TELEPORT: i32 = 2588;
 const MIN_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "30485-00.htm"),
     (MinLevel(MIN_LEVEL), "30485-00.htm"),
@@ -36,7 +30,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (BELKADHI, Created, "30485-01.htm"),
     (BELKADHI, At(1), "30485-07.html"),

@@ -1,16 +1,11 @@
-//! Listeners and flags of started effects: `AbsorbDamage`, `CheatDeath`,
-//! `ResistSkill` and `EnableCloak`.
-
 use super::{holds_effect, started_skills};
 use crate::game_loop::combat::DamageHit;
 use crate::game_loop::world::World;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 
-/// `AbsorbDamage.onStart` — fill the bearer's holder for the mode.
-///
-/// Java's `onExit` drops the holders again; here the listener goes with the
-/// buff and the next `onStart` rewrites them, so nothing reads a stale one.
+/// Never cleared when the buff ends: the listener goes with the buff, and the
+/// next start rewrites the values.
 pub(in crate::game_loop::skills::effects) fn absorb_damage_start(
     world: &mut World,
     effected: i32,
@@ -36,12 +31,8 @@ pub(in crate::game_loop::skills::effects) fn absorb_damage_start(
     }
 }
 
-/// The overriding listeners of `OnCreatureDamageReceived`, in the order the
-/// buffs started: each sees the event's own damage, and the last override is
-/// the damage that goes on (`EventDispatcher` keeps a later result only when
-/// it overrides). `AbsorbDamage` always overrides and skips `DoT` ticks;
-/// `SphericBarrier` overrides to 0 only for an attacker beyond its range.
-/// `None` when nothing overrode.
+/// Listeners run in the order the buffs started, each seeing the event's own
+/// damage; the last override wins. `None` when nothing overrode.
 pub(crate) fn absorb_damage(
     world: &mut World,
     victim: i32,
@@ -104,9 +95,6 @@ pub(crate) fn absorb_damage(
     out
 }
 
-/// The `CheatDeath` listener `PlayerStatus.reduceHp` asks for before a lethal
-/// blow lands: present, and the bearer is under neither `BLOCK_RESURRECTION`
-/// nor `RESIST_CHEAT_DEATH`.
 pub(crate) fn can_cheat_death(world: &World, player: i32) -> bool {
     started_skills(world, player)
         .iter()
@@ -121,12 +109,6 @@ pub(crate) fn can_cheat_death(world: &World, player: i32) -> bool {
         )
 }
 
-/// `CheatDeath.onPlayerCheatDeath` for every listener on the player.
-///
-/// J: Java's percent legs divide two ints (`_hpPercent / 100`), so anything
-/// under 100 sets the pool to 0 — the Phoenix Cubic's rebirth (10042, 70 %)
-/// would bring its owner back with no HP, MP or CP. The port takes the share
-/// Java means: `max × pct / 100`.
 pub(crate) fn cheat_death(world: &mut World, player: i32) {
     use data::model::components::stats::Vitals;
     let listeners: Vec<(Skill, SkillEffect)> = started_skills(world, player)
@@ -172,7 +154,6 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
         };
         let fixed = |v: i32, floor: i32| (v > floor).then_some(f64::from(v));
         set(world, fixed(hp, 0), fixed(mp, -1), fixed(cp, -1));
-        // `getMaxRecoverable*`.
         let (max_hp, max_mana) = world
             .objects
             .get_component::<Vitals>(&player)
@@ -216,17 +197,12 @@ pub(crate) fn cheat_death(world: &mut World, player: i32) {
             crate::game_loop::skills::effects::handle_buff_expire(world, player, skill.id);
         }
     }
-    // The damage path that asked broadcasts the pools once this returns.
+    // The damage path that called this broadcasts the pools once it returns.
 }
 
-/// `Creature.isIgnoringSkillEffects(id, level)`, built from the started
-/// `ResistSkill` holders: `applyEffects` lands nothing at all — instant,
-/// continuous or self — from a resisted skill. Java keys the holders by skill
-/// id and keeps the **first** holder's level (a second `ResistSkill` naming
-/// the same id only bumps a refcount), and a level below 1 matches any level.
+/// The first holder of a skill id keeps its level; a level below 1 matches any
+/// level.
 pub(crate) fn is_ignoring_skill_effects(world: &World, oid: i32, id: i32, level: i32) -> bool {
-    // Runs on every skill application: skip the build for the usual creature
-    // with no `ResistSkill` at all.
     if !holds_effect(world, oid, |e| matches!(e, SkillEffect::ResistSkill { .. })) {
         return false;
     }
@@ -242,17 +218,6 @@ pub(crate) fn is_ignoring_skill_effects(world: &World, oid: i32, id: i32, level:
         .is_some_and(|&(_, l)| l < 1 || l == level)
 }
 
-/// `PlayerStat.canEquipCloak()`: the cloak slot is open while an
-/// `EnableCloak` is started on the player — in practice an armor-set passive
-/// whose set is worn.
-///
-/// F30: Java keeps one boolean that each `EnableCloak` sets on start and
-/// clears on exit, so when two carriers overlap the first to end shuts the
-/// slot under the other. The port asks whether any carrier is still started.
-///
-/// Java answers `true` before `hasEnteredWorld()`, so the login restore keeps
-/// a worn cloak; the port checks item conditions only on equip and in the
-/// restriction sweep, neither of which runs during the restore.
 pub(crate) fn can_equip_cloak(world: &World, oid: i32) -> bool {
     holds_effect(world, oid, |e| matches!(e, SkillEffect::EnableCloak))
         && started_skills(world, oid)

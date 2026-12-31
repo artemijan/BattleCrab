@@ -1,6 +1,3 @@
-//! Istina's Cavern (instances 169 and 170), Rumiese, and her quests (149, 150,
-//! 10703).
-
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::skills::abnormal::has_buff;
@@ -23,7 +20,6 @@ const Q149: &str = "Q00149_PrimalMotherIstina";
 const Q150: &str = "Q00150_ExtremeChallengePrimalMotherResurrected";
 const Q10703: &str = "Q10703_BottleOfIstinasSoul";
 
-/// The raid through Rumiese's door.
 fn enter(world: &mut World, button: &str) -> i32 {
     let rumiese = npc_here(world, RUMIESE);
     event(world, rumiese, SCRIPT, button);
@@ -36,7 +32,6 @@ fn enter(world: &mut World, button: &str) -> i32 {
     id
 }
 
-/// From the first blow until the ballista stands ready; returns Istina.
 fn fight(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32, npc: i32) -> i32 {
     let istina = alive(world, id, npc)[0];
     let rumiese = alive(world, id, INSIDE)[0];
@@ -58,14 +53,12 @@ fn fight(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32, n
     appear(world);
     assert!(pos_of(world, PLAYER).unwrap().1 > 146_000);
 
-    // No tank: the blow at once; and the reflection after it (F229).
     let cast = casts(world, istina, None, 12);
     assert!(cast.contains(&14219) && cast.contains(&14215), "{cast:?}");
     assert!(!cast.contains(&14218), "{cast:?}");
     assert!(has_buff(world, istina, 14215));
-    // A tank is marked, and struck ten seconds later. The mark is a debuff,
-    // which an invulnerable tank would block (`isDebuffBlocked`): this one
-    // only cannot die.
+    // The mark is a debuff, which an invulnerable tank would block, so this
+    // tank only cannot die.
     world.objects.add_components(
         &PLAYER,
         AdminFlags {
@@ -79,7 +72,6 @@ fn fight(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32, n
         .into_iter()
         .filter(|s| [14218, 14219].contains(s))
         .collect();
-    // Nor does she hate herself for her own reflection.
     let hated = world.comp::<AggroList>(istina);
     assert!(!hated.0.contains_key(&istina));
     assert_eq!(deaths, [14218, 14219]);
@@ -101,7 +93,6 @@ fn fight(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, id: i32, n
     assert!(acid > 0);
     assert_eq!(!alive(world, id, CREATION).is_empty(), npc == 29196);
 
-    // She cannot be killed: one percent left, and the ballista comes.
     strike(world, istina, 0.3);
     strike(world, istina, 0.005);
     assert_eq!(world.instances.status(id), 2);
@@ -148,14 +139,11 @@ fn the_common_cavern_and_q149() {
     let id = enter(&mut world, "enterInstanceCommon");
     fight(&mut world, &mut rx, id, 29195);
 
-    // Not before the countdown is over.
     hit_ballista(&mut world, id, 4e7);
     pass(&mut world, 17);
-    // F229: three quarters and more, where the sum overflowed.
     for _ in 0..200 {
         hit_ballista(&mut world, id, 4e5);
     }
-    // Whoever did the most leaves before the end.
     let beside = pos_of(&world, PLAYER).unwrap();
     set_position(&mut world, RAID[13], beside);
     pass(&mut world, 33);
@@ -177,7 +165,6 @@ fn an_istina_the_ballista_missed_gets_away() {
     give_quest(&mut world, RAID[13], Q150, "1");
     let id = enter(&mut world, "enterInstanceExtreme");
     fight(&mut world, &mut rx, id, 29196);
-    // Nobody charges it.
     pass(&mut world, 75);
     assert_eq!(world.instances.status(id), 4);
     commons::assert_empty!(alive(&world, id, 29196));
@@ -209,7 +196,6 @@ fn the_extreme_cavern_and_q150_twice() {
     assert!(quest_completed(&world, PLAYER, Q150));
     assert_eq!(item_count(&world, PLAYER, 34883), 1);
 
-    // The bottle for another go.
     set_level(&mut world, PLAYER, 97);
     talk(&mut world, rumiese, Q10703);
     drain(&mut rx);

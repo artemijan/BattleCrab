@@ -1,9 +1,3 @@
-//! The Team vs Team event manager's player-facing hooks (NPC 70010) — the
-//! registration talk window and the register/cancel/buff bypass buttons. The
-//! lifecycle and runtime live in `tvt`; this is the
-//! thin `QuestScript` that routes the manager's `onFirstTalk`/`onEvent` (Java
-//! `custom/events/TeamVsTeam/TvT`). G28.
-
 use crate::game_loop::events::tvt;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -11,7 +5,7 @@ pub struct Tvt;
 
 impl QuestScript for Tvt {
     fn id(&self) -> i32 {
-        // Not a real quest — an event script (Java `Event`); no quest id.
+        // -1: an event script, with no quest id.
         -1
     }
 
@@ -36,7 +30,6 @@ impl QuestScript for Tvt {
     }
 
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
-        // The whole window is `on_first_talk`; a bare talk shows nothing.
         None
     }
 

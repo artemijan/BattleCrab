@@ -1,12 +1,3 @@
-//! The login server's live connections, for the monitor channel's `clients`
-//! request (`docs/MONITORING.md` §10).
-//!
-//! Each connection task holds a [`Registration`]: it puts the connection in
-//! the registry and takes it out again on drop, so a task that ends any way at
-//! all, panics included, leaves no stale row (the same reasoning as
-//! `metrics::LoginStage`). The task updates its row as the login progresses,
-//! and watches it ([`Conn::kicked`]) for the dashboard's disconnect ([`kick`]).
-
 use std::collections::BTreeMap;
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicU64, Ordering};
@@ -20,8 +11,6 @@ static REGISTRY: Mutex<BTreeMap<u64, Arc<Entry>>> = Mutex::new(BTreeMap::new());
 static NEXT_ID: AtomicU64 = AtomicU64::new(1);
 
 tokio::task_local! {
-    /// The connection whose task is running, so `network::client_connection::send`
-    /// can count outbound frames without every call site passing it along.
     static CURRENT: Arc<Entry>;
 }
 
@@ -31,8 +20,8 @@ struct Entry {
     addr: SocketAddr,
     stats: ConnectionStats,
     info: Mutex<Info>,
-    /// Signalled by [`kick`]. A `Notify` keeps the permit when the task is
-    /// not waiting yet, so a kick that lands mid-packet is still seen.
+    /// `Notify` keeps the permit, so a kick that lands while the task is busy
+    /// is still seen.
     kick: tokio::sync::Notify,
 }
 
@@ -42,18 +31,12 @@ struct Info {
     account: Option<String>,
     access_level: i32,
     last_server: i32,
-    /// The game server the client was sent to, once it picked one.
     server_id: Option<i32>,
 }
 
-/// One connection's row in the registry, removed when this drops. Held by
-/// the connection task for its whole life; the session updates the row
-/// through a [`Conn`].
 #[derive(Debug)]
 pub struct Registration(Arc<Entry>);
 
-/// A handle on a registered connection's row. Updating it after the
-/// registration dropped is harmless: the row is no longer listed.
 #[derive(Debug, Clone)]
 pub struct Conn(Arc<Entry>);
 
@@ -76,8 +59,6 @@ impl Registration {
         Self(entry)
     }
 
-    /// Runs `task` as this connection: outbound frames sent inside it are
-    /// counted against this row.
     pub async fn scope<F: Future>(&self, task: F) -> F::Output {
         CURRENT.scope(self.0.clone(), task).await
     }
@@ -94,12 +75,10 @@ impl Conn {
         &self.0.stats
     }
 
-    /// Resolves once the dashboard asked for this connection to be closed.
     pub async fn kicked(&self) {
         self.0.kick.notified().await;
     }
 
-    /// Past `RequestAuthLogin`: at the server list.
     pub fn logged_in(&self, account: &str, access_level: i32, last_server: i32) {
         let mut info = lock(&self.0.info);
         info.stage = "logged_in";
@@ -108,7 +87,6 @@ impl Conn {
         info.last_server = last_server;
     }
 
-    /// `PlayOk` sent: the client is leaving for a game server.
     pub fn joining_game(&self, server_id: i32) {
         let mut info = lock(&self.0.info);
         info.stage = "joining_game";
@@ -122,14 +100,13 @@ impl Drop for Registration {
     }
 }
 
-/// One frame written by the current connection task, header included.
-/// Outside a connection task (tests, the GS link) it counts nothing.
+/// `wire_bytes` includes the header. Outside a connection task it counts
+/// nothing.
 pub fn note_outbound(wire_bytes: u64) {
     let _ = CURRENT.try_with(|entry| entry.stats.note_out(1, wire_bytes));
 }
 
-/// Asks connection `id` to close, if it is the one that opened at
-/// `connected_ms`. Its task sends the client a login failure and hangs up.
+/// Closes connection `id` only if it is the one that opened at `connected_ms`.
 #[must_use]
 pub fn kick(id: u64, connected_ms: u64) -> bool {
     let entry = lock(&REGISTRY).get(&id).cloned();
@@ -142,7 +119,6 @@ pub fn kick(id: u64, connected_ms: u64) -> bool {
     }
 }
 
-/// Every open connection, oldest first.
 #[must_use]
 pub fn records() -> Vec<ClientRecord> {
     let entries: Vec<Arc<Entry>> = lock(&REGISTRY).values().cloned().collect();
@@ -168,7 +144,6 @@ fn record(entry: &Entry) -> ClientRecord {
         stage: info.stage.to_string(),
         account: info.account.clone(),
         character: None,
-        // The login protocol carries no hardware fingerprint.
         hwid: None,
         traffic: entry.stats.traffic(),
         details,
@@ -194,7 +169,6 @@ mod tests {
         assert_eq!(find(id).unwrap().stage, "handshaking");
 
         reg.scope(async { note_outbound(42) }).await;
-        // Outside the scope nothing is attributed to it.
         note_outbound(1000);
         let conn = reg.conn();
         conn.logged_in("alice", 0, 2);
@@ -210,8 +184,6 @@ mod tests {
         conn.joining_game(1);
         assert_eq!(find(id).unwrap().stage, "joining_game");
 
-        // A kick for another connection's start is refused; the right one is
-        // remembered until the task next waits for it.
         let started = r.connected_ms;
         assert!(!kick(id, started + 1));
         assert!(kick(id, started));

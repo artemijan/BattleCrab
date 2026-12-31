@@ -1,15 +1,8 @@
-//! The world's x/y bounds (off-grid
-//! disposal, spawn-point pull-in), the henna change's `CharInfo`, a GM's
-//! targetable door and `broadcastModifiedStats`' per-stat `UserInfo` masks.
-
 use super::*;
 use crate::game_loop::space::position::{pos_of, region_cell_of, set_position};
 use data::model::region::{WORLD_X_MAX, WORLD_X_MIN, WORLD_Y_MAX, WORLD_Y_MIN};
 use data::model::skill::effects::SkillEffect;
 
-/// Java's region array spans `(x >> 11) + OFFSET_X` in `0..=REGIONS_X`, so the
-/// last 2048-unit column past `WORLD_X_MAX` is still on the grid; the spawn
-/// pull-in puts a point past an edge 5000 units inside it.
 #[test]
 fn the_region_grid_ends_at_the_map_edges() {
     assert_eq!(
@@ -36,7 +29,6 @@ fn the_region_grid_ends_at_the_map_edges() {
     );
 }
 
-/// `disposeOutOfBoundsObject` for a player: `stopMove(getLastServerPosition())`.
 #[test]
 fn a_player_off_the_grid_goes_back_to_the_last_server_position() {
     let (mut world, ..) = combat_test_world();
@@ -51,7 +43,6 @@ fn a_player_off_the_grid_goes_back_to_the_last_server_position() {
     );
 }
 
-/// `disposeOutOfBoundsObject` for an NPC: `deleteMe()`.
 #[test]
 fn an_npc_off_the_grid_is_deleted() {
     let (mut world, ..) = combat_test_world();
@@ -66,9 +57,6 @@ fn an_npc_off_the_grid_is_deleted() {
     );
 }
 
-/// `Spawn.initializeNpc` → `spawnMe(x, y, z)` and `Player.restore` →
-/// `setXYZInvisible(x, y, z)`: a point past an edge is pulled back inside.
-/// The restored player's last server position stays the stored one.
 #[test]
 fn spawn_points_past_the_edge_are_pulled_inside() {
     let (mut world, ..) = combat_test_world();
@@ -98,8 +86,6 @@ fn spawn_points_past_the_edge_are_pulled_inside() {
     assert_eq!(bundle.player.last_server_position.0, WORLD_X_MIN - 100);
 }
 
-/// `addHenna` / `removeHenna` → `broadcastUserInfo(BASE_STATS, …)`, which
-/// schedules the onlookers' `CharInfo` too.
 #[test]
 fn a_dye_change_schedules_char_info_for_onlookers() {
     let (mut world, ..) = combat_test_world();
@@ -108,7 +94,6 @@ fn a_dye_change_schedules_char_info_for_onlookers() {
     assert!(world.player(3001).char_info_pending);
 }
 
-/// `Door.sendInfo`: `new StaticObjectInfo(this, player.isGM())`.
 #[test]
 fn a_gm_gets_the_targetable_door_info() {
     let (mut world, _db_tx, _db_rx, _link) = admin_world();
@@ -154,11 +139,6 @@ fn timed_buff(id: i32, effects: Vec<SkillEffect>) -> data::model::skill::Skill {
     }
 }
 
-/// `broadcastModifiedStats`: a buff landing and leaving sends SLOTS +
-/// ENCHANTLEVEL (mask bits 18 and 5) and the block of the stat it moved, not
-/// the full `UserInfo`: STATS (bit 8) for pAtk, MULTIPLIER (bit 12) for the run
-/// speed. When no stat moved it returns before sending anything (J, fixed:
-/// Java's diff counts nearly every stat as changed).
 #[test]
 fn a_buff_sends_only_the_changed_user_info_blocks() {
     let mut speed = test_stat_modifier_effect();

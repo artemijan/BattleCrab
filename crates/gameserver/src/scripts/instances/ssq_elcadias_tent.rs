@@ -1,13 +1,3 @@
-//! Elcadia's Tent (instance template 158) — port of
-//! `dist/game/data/scripts/instances/SSQElcadiasTent/`: the Gruff-looking
-//! Man at the Beast Farm lets in whoever has business with Elcadia
-//! ([`crate::scripts::quests::q10292_seven_signs_girl_of_doubt`] and what follows it).
-//!
-//! F209: neither of the two answered a click. The script takes over their
-//! first talk and says nothing, so its own two pages were never seen and
-//! nobody could get in. And a player who had finished a quest and looked at
-//! the next one without taking it was no longer let in to start it.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10292_seven_signs_girl_of_doubt::QUEST_NAME as GIRL_OF_DOUBT;
 use crate::scripts::quests::q10293_seven_signs_forbidden_book::QUEST_NAME as FORBIDDEN_BOOK;
@@ -20,7 +10,6 @@ const TEMPLATE_ID: i32 = 158;
 
 pub struct SsqElcadiasTent;
 
-/// Whether the player is expected in the tent.
 fn expected(ctx: &QuestCtx) -> bool {
     let started = |quest| ctx.other_quest_cond(quest) > 0;
     let done = |quest| ctx.other_quest_completed(quest);
@@ -34,7 +23,6 @@ fn expected(ctx: &QuestCtx) -> bool {
 
 impl QuestScript for SsqElcadiasTent {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

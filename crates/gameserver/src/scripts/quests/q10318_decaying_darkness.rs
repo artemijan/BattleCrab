@@ -1,8 +1,3 @@
-//! Decaying Darkness (10318) — port of
-//! `dist/game/data/scripts/quests/Q10318_DecayingDarkness/`: Lydia wants
-//! eight Curse Residues. One of the Orbis Temple's own, struck, now and then
-//! gives way to its cursed self, which leaves them. F217.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Finished, MinLevel},
@@ -19,21 +14,18 @@ use crate::scripts::quests::q10317_orbis_witch::QUEST_NAME as ORBIS_WITCH;
 pub const QUEST_NAME: &str = "Q10318_DecayingDarkness";
 
 const LYDIA: i32 = 32892;
-/// Victim, Guard, Thrower, Curator, Ancient Hero and Chief Curator; their
-/// cursed selves follow in the same order from 18978.
+/// Their cursed selves follow in the same order from 18978.
 const ORBIS: [i32; 6] = [22911, 22915, 22917, 22921, 22924, 22927];
 const CURSED: [i32; 6] = [18978, 18979, 18980, 18981, 18982, 18983];
 const CURSE_RESIDUE: i32 = 17733;
 const RESIDUES_NEEDED: i64 = 8;
 const MIN_LEVEL: i32 = 95;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32892-09.html"),
     (Finished(ORBIS_WITCH), "32892-09.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32892-01.htm"),
     (ANY, At(1), "32892-06.html"),
@@ -41,7 +33,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, "32892-08.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32892-02.htm", Show),
     ("32892-03.htm", Show),

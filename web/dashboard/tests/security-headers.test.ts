@@ -1,11 +1,5 @@
-/**
- * The pages under the Content-Security-Policy they are served with.
- *
- * A policy that forgets something breaks the site only where the headers are
- * sent, which is not the dev server: a missing widget or a missing crab would
- * first be seen in production. So these open the built site with its headers
- * (`testutils/browser.ts`) and ask the browser what it refused.
- */
+// The dev server sends no Content-Security-Policy, so a policy that breaks the
+// site shows only in the built one.
 import { describe, expect, test } from "bun:test";
 
 import type { Account } from "../src/lib/api";
@@ -17,7 +11,6 @@ import { ADMIN } from "./testutils/fixtures";
 
 const API_BASE = "https://api.battlecrab.com/api/v1";
 
-/** Opens `path` with a list of everything the policy refused. */
 async function open(path: string, account: Account | null) {
   const { page } = await openPage(path, {
     account,
@@ -90,7 +83,6 @@ describe("security headers", () => {
     browserTest(`${path} needs nothing the policy refuses`, async () => {
       const { page, refused } = await open(path, account);
       await see(page, shows);
-      // Until its pictures are in too.
       await page.waitForLoadState("networkidle");
       if (account === null) {
         await until(

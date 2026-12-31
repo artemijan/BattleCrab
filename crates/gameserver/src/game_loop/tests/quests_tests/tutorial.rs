@@ -1,8 +1,5 @@
-//! Salvation's first-login tutorial window (`ai/others/Tutorial`).
-
 use super::*;
 
-/// 26 s and 0.5 s at the 100 ms tick.
 const INTRO_TICKS: u64 = 260;
 const STEP_TICKS: u64 = 5;
 
@@ -25,15 +22,11 @@ fn tutorial_packet(opcode: u8, bypass: &str) -> Vec<u8> {
     [vec![opcode], body.into_bytes()].concat()
 }
 
-/// The intro page is open in the tutorial window.
 fn show_intro(world: &World) {
     let page = dist_page("data/scripts/ai/others/Tutorial/tutorial_01.html", 0);
     crate::game_loop::helpers::send_to_client(world, 1, server_packets::tutorial_show_html(&page));
 }
 
-/// A character that has not finished the intro gets the window 26 s after
-/// logging in, with the client's tutorial step 5; `DisableTutorial` keeps the
-/// window away (F21).
 #[test]
 fn the_intro_window_opens_26_seconds_after_login() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -59,9 +52,6 @@ fn the_intro_window_opens_26_seconds_after_login() {
     assert!(drain(&mut rx).is_empty(), "DisableTutorial");
 }
 
-/// The window's button (`bypass -h chat_window`, sent as a tutorial bypass
-/// press) closes the window, marks the intro done and plays step 1 half a
-/// second later. The next login shows nothing.
 #[test]
 fn the_chat_window_button_finishes_the_intro() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
@@ -105,8 +95,6 @@ fn the_chat_window_button_finishes_the_intro() {
     assert!(drain(&mut rx).is_empty(), "the intro is done");
 }
 
-/// A link click (`RequestTutorialLinkHtml`) runs the handlers but fires no
-/// `ON_PLAYER_BYPASS`, so the same command does not finish the intro.
 #[test]
 fn a_tutorial_link_click_is_not_a_bypass_event() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();

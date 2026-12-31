@@ -1,11 +1,6 @@
-//! The abnormal visual list: how it folds over buffs, what char info and npc
-//! info carry, and the buffs that show no icon at all.
-
 use super::*;
 use network::server_packets::CharInfoState;
 
-/// The `NpcInfo` that `observer`, coming into the world on client 9, gets of
-/// the mob.
 #[track_caller]
 fn npc_info_sent_to_newcomer(world: &mut World, observer: i32) -> Vec<u8> {
     let mut rx = ingame_caster(world, 9, observer, 0, 0);
@@ -14,7 +9,6 @@ fn npc_info_sent_to_newcomer(world: &mut World, observer: i32) -> Vec<u8> {
     packet_of(&drain(&mut rx), server_packets::opcodes::NPC_INFO).to_vec()
 }
 
-/// Stun `id`, which draws the swirl, `STUN`(7).
 fn stun_with_swirl(id: i32) -> Skill {
     let block = SkillEffect::BlockActions {
         allowed_skills: vec![],
@@ -24,14 +18,11 @@ fn stun_with_swirl(id: i32) -> Skill {
     stun
 }
 
-/// The visual set is a fold over live buffs, de-duplicated, and clears with
-/// them. Two poisons draw one tint.
 #[test]
 fn visual_effects_fold_over_buffs_and_clear() {
     use crate::game_loop::skills::abnormal::visual_effects;
 
     let (mut world, _db, _l) = cc_world();
-    // STUN(7) and DOT_POISON(2); a second poison must not duplicate the tint.
     let stun_vis = stun_with_swirl(9320);
     let mut poison_a = cc_skill(9321, SkillEffect::Root, "POISON_A");
     poison_a.abnormal_visuals = vec![2];
@@ -67,7 +58,6 @@ fn visual_effects_fold_over_buffs_and_clear() {
         "de-duplicated: {vis:?}"
     );
 
-    // Clearing the stun leaves the poison tint behind.
     effects::handle_buff_expire(&mut world, VICTIM, 9320);
     let vis = visual_effects(&world, VICTIM);
     assert!(
@@ -76,8 +66,6 @@ fn visual_effects_fold_over_buffs_and_clear() {
     );
 }
 
-/// The visual reaches the wire: `CharInfo` carries the count and ids so nearby
-/// players actually see the effect on the victim.
 #[test]
 fn char_info_carries_the_visual_list() {
     let (mut world, _db, _l) = cc_world();
@@ -94,8 +82,6 @@ fn char_info_carries_the_visual_list() {
         )
     };
 
-    // The packet ends with the list (an i32 count, an i16 per id) and three
-    // single bytes.
     let before = visuals_of(&world);
     let tail = &before[before.len() - 7..];
     assert_eq!(tail[..4], 0i32.to_le_bytes(), "nothing showing yet");
@@ -108,16 +94,12 @@ fn char_info_carries_the_visual_list() {
     assert_eq!(tail[4..6], 7i16.to_le_bytes(), "the stun swirl");
 }
 
-/// A skill with no `<abnormalVisualEffect>` sends no visual packet — Java only
-/// pushes the set from start/stopAbnormalVisualEffect, so a plain stat buff
-/// must not spam `ExUserInfoAbnormalVisualEffect`.
 #[test]
 fn buffs_without_a_visual_send_no_visual_packet() {
     let (mut world, _db, _l) = cc_world();
     let (_out, mut vout) = caster_and_victim(&mut world);
     drain(&mut vout);
 
-    // 1068 is the Might-like stat buff from `cast_test_world` — no visual.
     let buff = skill_by_id(&world, 1068, 1).expect("might");
     effects::apply_skill_effects(&mut world, CASTER, VICTIM, &buff);
 
@@ -131,17 +113,12 @@ fn buffs_without_a_visual_send_no_visual_packet() {
     );
 }
 
-/// The mob's `NpcInfo` with `visuals` on it.
 fn mob_info(world: &World, visuals: &[i16]) -> Vec<u8> {
     let v = model::npc::NpcView::of(&world.objects, NPC_OID).expect("a live mob");
     let t = v.npc.template(&world.data).expect("its template");
     server_packets::npc_info(&v, t, &world.cfg.npc, &world.cfg.champion, visuals, None)
 }
 
-/// **A stunned mob shows its icon.** `NpcInfo`'s `ABNORMALS` component was
-/// never emitted — the same shape as `CharInfo`'s abnormal-visual count before
-/// G19 fixed it, but for NPCs — so a mob under a visible abnormal looked
-/// completely untouched to every client.
 #[test]
 fn npc_info_carries_the_mobs_abnormal_visuals() {
     let (mut world, _db, _l) = cc2_world();
@@ -152,10 +129,9 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
 
     let clean = build(&world);
 
-    // Land a stun on the mob: `apply_buff_to_npc` stores its visual ids.
     world.data.skill_data.insert_for_test({
         let mut s = cc_skill(9330, SkillEffect::Root, "STUN");
-        s.abnormal_visuals = vec![1]; // AbnormalVisualEffect.DOT_BLEEDING-ish id
+        s.abnormal_visuals = vec![1];
         s
     });
     land(&mut world, CASTER, NPC_OID, 9330);
@@ -177,14 +153,10 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
         4,
         "an i16 count and one i16 id"
     );
-    // The tail carries the count and the id, little-endian, after the
-    // VISUAL_STATE byte (Java writes ABNORMALS last).
     let tail = &stunned[stunned.len() - 4..];
     assert_eq!(i16::from_le_bytes([tail[0], tail[1]]), 1, "one effect");
     assert_eq!(i16::from_le_bytes([tail[2], tail[3]]), 1, "its client id");
 
-    // And the visibility path — the one that actually reaches a client — sends
-    // that same packet rather than a bare one.
     let sent = npc_info_sent_to_newcomer(&mut world, 3099);
     assert_eq!(
         sent.len(),
@@ -193,10 +165,6 @@ fn npc_info_carries_the_mobs_abnormal_visuals() {
     );
 }
 
-/// **An NPC's team aura and display effect ride `NpcInfo`.** Both were
-/// broadcast-only or not modelled at all, so `//setteam` on a mob did nothing
-/// visible and `//set_displayeffect` was lost on anyone who arrived after the
-/// change — Java stores both on the NPC precisely so a late observer sees them.
 #[test]
 fn npc_info_carries_the_team_and_display_effect() {
     use data::model::npc::Npc;
@@ -208,12 +176,10 @@ fn npc_info_carries_the_team_and_display_effect() {
     let build = |world: &World| mob_info(world, &[]);
     let clean = build(&world);
 
-    // Blue team → one extra byte (`NpcInfoType::TEAM`, block length 1).
     world.comp_mut::<Npc>(NPC_OID).team = 1;
     let teamed = build(&world);
     assert_eq!(teamed.len() - clean.len(), 1, "the TEAM block is one byte");
 
-    // Display effect → four more (`DISPLAY_EFFECT`, block length 4).
     world.comp_mut::<Npc>(NPC_OID).display_effect = 3;
     let both = build(&world);
     assert_eq!(
@@ -222,7 +188,6 @@ fn npc_info_carries_the_team_and_display_effect() {
         "the DISPLAY_EFFECT block is four"
     );
 
-    // Back to Java's defaults: neither block is emitted.
     {
         let n = world.comp_mut::<Npc>(NPC_OID);
         n.team = 0;
@@ -230,8 +195,6 @@ fn npc_info_carries_the_team_and_display_effect() {
     }
     assert_eq!(build(&world).len(), clean.len(), "defaults emit nothing");
 
-    // And an observer arriving *after* the change is told (the whole point of
-    // storing it rather than only broadcasting the change packet).
     {
         let n = world.comp_mut::<Npc>(NPC_OID);
         n.team = 2;
@@ -245,12 +208,6 @@ fn npc_info_carries_the_team_and_display_effect() {
     );
 }
 
-/// `BuffInfo.isDisplayedForEffected()` — the one rule `isSelfContinuous()`
-/// exists to feed.
-///
-/// An `A3` skill that also declares `<selfEffects>` shows its row only to the
-/// caster. Blinding Blow's victim is blinded and *feels* it; they are simply
-/// never sent an icon for it. Every other buff in the game shows.
 #[test]
 fn a_self_continuous_skills_debuff_shows_no_icon_to_its_victim() {
     const BOTH_HALVES: i32 = 9336;
@@ -295,8 +252,6 @@ fn a_self_continuous_skills_debuff_shows_no_icon_to_its_victim() {
     );
 }
 
-/// The hidden buff must stay invisible in **both** channels Java gates on
-/// `isDisplayedForEffected()`: the icon row and the abnormal-visual fold.
 #[test]
 fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
     use data::model::components::skills::Buffs;
@@ -313,8 +268,6 @@ fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
         ..test_buff()
     };
 
-    // The icon row: the count field is the first thing after the opcode, so a
-    // hidden buff has to leave it at zero rather than write a blank entry.
     let row = |displayed: bool| {
         let pkt =
             network::enter_world::abnormal_status_update(&Buffs(vec![buff(displayed)]), &[], 0);
@@ -323,7 +276,6 @@ fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
     assert_eq!(row(true), 1, "a displayed buff occupies a row");
     assert_eq!(row(false), 0, "a hidden one occupies none");
 
-    // The visual fold, which Java runs under the same gate.
     let (mut world, _db, _l) = cc_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     world
@@ -339,9 +291,6 @@ fn a_hidden_buff_is_absent_from_the_icon_row_and_the_visuals() {
     );
 }
 
-/// `Creature.broadcastModifiedStats`' NPC branch: a debuff that moves a mob's
-/// speed sends every viewer a fresh `NpcInfo`, or the slowed mob rubber-bands
-/// until it respawns.
 #[test]
 fn a_slowed_mob_is_shown_again() {
     let (mut world, _db, _l) = cc_world();

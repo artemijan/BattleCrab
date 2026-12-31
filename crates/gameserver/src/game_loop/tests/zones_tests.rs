@@ -12,7 +12,7 @@ fn siege_in_progress(castle_id: i32) -> Siege {
     siege
 }
 
-/// (auto-attackable, relation bits) for the `RelationChanged` about `about`:
+/// (auto-attackable, relation bits) for the `RelationChanged` about `about`, in
 /// the `SEND_MULTI` form, whose first entry starts after the count.
 fn relation_about(pkts: &[Vec<u8>], about: i32) -> Option<(u8, i32)> {
     let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
@@ -23,10 +23,6 @@ fn relation_about(pkts: &[Vec<u8>], about: i32) -> Option<(u8, i32)> {
         .map(|p| (p[12], int(p, 8)))
 }
 
-/// Melee-attacking a player inside a peace zone is refused with the peaceful-
-/// zone message (`Creature.onForcedAttack`), and no attack intent is set;
-/// outside one the same attack sets it (the swing then flags the attacker on
-/// landing, covered by the combat path).
 #[test]
 fn melee_on_a_player_is_refused_only_in_a_peace_zone() {
     use data::model::PlayerIntent;
@@ -67,10 +63,6 @@ fn melee_on_a_player_is_refused_only_in_a_peace_zone() {
     );
 }
 
-/// Hostile casts between players are refused while either side stands in a
-/// peace zone (`Enemy`/`EnemyOnly.java` → SM 2167), and go through once both
-/// stand outside; friendly skills still land either way. Revalidation pushes
-/// the peace compass code.
 #[test]
 fn peace_zone_blocks_hostile_casts_between_players() {
     use server_packets::compass_zone;
@@ -94,7 +86,6 @@ fn peace_zone_blocks_hostile_casts_between_players() {
         zones::revalidate_zone(&mut world, 3001, true);
         zones::revalidate_zone(&mut world, 3002, true);
 
-        // The initial revalidate reports the compass code.
         let compass: Vec<_> = drain(&mut a_rx)
             .iter()
             .filter_map(|p| compass_code(p))
@@ -109,7 +100,6 @@ fn peace_zone_blocks_hostile_casts_between_players() {
         select(&mut world, &mut a_rx, 3002);
         drain(&mut b_rx);
 
-        // Force-use nuke on the player target.
         handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
         assert_eq!(
             world.objects.has_component::<Casting>(&3001),
@@ -134,15 +124,11 @@ fn peace_zone_blocks_hostile_casts_between_players() {
             "{what}: the target hears nothing about the refused cast"
         );
 
-        // A friendly skill (Battle Heal, TARGET type) is not gated.
         let heals = format!("{what}: heal must start casting");
         assert_cast_starts(&mut world, 1015, false, &heals);
     }
 }
 
-/// Entering/leaving a `WaterZone` flips the swim-speed branch
-/// (`Creature.getMoveSpeed`'s water case) and re-broadcasts `UserInfo`,
-/// with the compass staying GENERAL.
 #[test]
 fn water_zone_flips_swim_state_and_speeds() {
     let (mut world, ..) = cast_test_world();
@@ -172,7 +158,6 @@ fn water_zone_flips_swim_state_and_speeds() {
     );
     assert_eq!(world.comp::<Speeds>(3001).move_speed(), 120.0);
 
-    // Wade in: swim speeds take over and a fresh UserInfo goes out.
     world.position_mut(3001).x = 5500;
     zones::revalidate_zone(&mut world, 3001, false);
     let speeds = *world.comp::<Speeds>(3001);
@@ -188,7 +173,6 @@ fn water_zone_flips_swim_state_and_speeds() {
         "water does not change the compass"
     );
 
-    // Wade out: ground speeds return.
     world.position_mut(3001).x = 0;
     zones::revalidate_zone(&mut world, 3001, false);
     let speeds = *world.comp::<Speeds>(3001);
@@ -197,7 +181,6 @@ fn water_zone_flips_swim_state_and_speeds() {
     assert!(drain(&mut rx).iter().any(|p| p[0] == 0x32));
 }
 
-/// Castle 3's siege is on, over x 5000 to 6000.
 fn siege_ground_world() -> World {
     let (mut world, ..) = cast_test_world();
     insert_siege_zone(&mut world, 3, 5000, 6000, -500, 500);
@@ -205,8 +188,6 @@ fn siege_ground_world() -> World {
     world
 }
 
-/// 3002 comes in outside the siege's ground and walks onto it; both queues hold
-/// what that step sent. Returns 3002's.
 fn walk_into_the_siege(
     world: &mut World,
     a_rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -216,26 +197,21 @@ fn walk_into_the_siege(
     drain(a_rx);
     drain(&mut b_rx);
 
-    // Keep its region cell in sync.
     world.position_mut(3002).x = 5500;
     world.set_player_region(3002, data::model::region::region_of(5500, 0, 0));
     zones::revalidate_zone(world, 3002, false);
     b_rx
 }
 
-/// `SiegeZone.onEnter`/`onExit`: entering an active siege zone sends the
-/// combat-zone message (no flag while inside); leaving sends the exit message
-/// and raises the `PvP` flag, which then blinks out.
 #[test]
 fn siege_zone_combat_messages_and_leave_flag() {
     use data::model::components::combat::PvpState;
     use data::model::components::space::ZoneFlags;
     let mut world = siege_ground_world();
-    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0); // outside
-    zones::revalidate_zone(&mut world, 3001, true); // baseline, no transition
+    let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    zones::revalidate_zone(&mut world, 3001, true);
     drain(&mut rx);
 
-    // Enter the active siege zone → combat-zone message, still unflagged.
     world.position_mut(3001).x = 5500;
     zones::revalidate_zone(&mut world, 3001, false);
     assert!(world.comp::<ZoneFlags>(3001).in_active_siege);
@@ -246,7 +222,6 @@ fn siege_zone_combat_messages_and_leave_flag() {
     );
     assert_eq!(world.comp::<PvpState>(3001).flag, 0, "no flag while inside");
 
-    // Leave → exit message + the flag is raised (the leave-blink).
     world.position_mut(3001).x = 0;
     zones::revalidate_zone(&mut world, 3001, false);
     assert!(!world.comp::<ZoneFlags>(3001).in_active_siege);
@@ -262,21 +237,10 @@ fn siege_zone_combat_messages_and_leave_flag() {
     );
 }
 
-/// Entering an active siege zone broadcasts the attackable relation both ways
-/// with everyone already in the zone — without it the client never shows
-/// combatants as attackable.
-///
-/// **The siege *icon* is a different question from attackability.** Java's
-/// `getRelation` sets INSIEGE off the viewer's own `_siegeState`, which only a
-/// registered participant has, while `isAutoAttackable` makes the whole active
-/// siege zone hostile (its "siege `PvP` zone" arm). So two clanless bystanders
-/// caught in the battlefield *are* attackable but carry **no** siege bits —
-/// which is what this asserts, and what the port used to get wrong by deriving
-/// the icon from the zone.
 #[test]
 fn siege_zone_broadcasts_attackable_relation_on_enter() {
     let mut world = siege_ground_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0); // already inside
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0);
     zones::revalidate_zone(&mut world, 3001, true);
     let mut b_rx = walk_into_the_siege(&mut world, &mut a_rx);
 
@@ -291,8 +255,6 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
     );
     assert_eq!(b_rel & (0x200 | 0x1000), 0);
 
-    // Give them opposing sides and the icon appears: INSIEGE both ways, ENEMY
-    // because the states differ, and ATTACKER on the besieger's own crown.
     world.player_mut(3001).siege_state = 2;
     world.player_mut(3002).siege_state = 1;
     pvp::broadcast_siege_relation(&world, 3002);
@@ -304,24 +266,18 @@ fn siege_zone_broadcasts_attackable_relation_on_enter() {
     );
 }
 
-/// A clan leader's siege `RelationChanged` carries the leader bit (`0x80`,
-/// `RELATION_LEADER`) that draws the on-head crown — the `RelationChanged` layout,
-/// distinct from `UserInfo`'s (where the leader bit is `0x40`).
 #[test]
 fn siege_relation_carries_clan_leader_crown_bit() {
     let mut world = siege_ground_world();
-    let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0); // clan leader, inside
+    let mut a_rx = ingame_caster(&mut world, 1, 3001, 5500, 0);
     {
         let p = world.player_mut(3001);
         p.clan_id = 42;
         p.clan_leader = true;
     }
     zones::revalidate_zone(&mut world, 3001, true);
-    // The relation broadcast about the leader (3001) must set the crown bit
-    // alongside the siege enemy bits.
     let mut b_rx = walk_into_the_siege(&mut world, &mut a_rx);
 
-    // RELATION_LEADER (crown).
     let (_, rel) = relation_about(&drain(&mut b_rx), 3001).expect("B is told about the leader");
     assert!(
         rel & 0x80 != 0,
@@ -329,9 +285,6 @@ fn siege_relation_carries_clan_leader_crown_bit() {
     );
 }
 
-/// The `UserInfo` relation's in-siege bit (0x80 — the siege crown) is set for a
-/// registered siege participant standing in the active siege zone, and only
-/// then: not for a non-participant in the same zone, and not once the siege ends.
 #[test]
 fn user_info_relation_sets_in_siege_crown_bit_for_participant() {
     use data::model::siege::SiegeClanType;
@@ -342,7 +295,6 @@ fn user_info_relation_sets_in_siege_crown_bit_for_participant() {
         s.add_clan(77, SiegeClanType::Attacker);
         s
     });
-    // Registered attacker (clan 77) and a non-participant (clan 88), both inside.
     let _rx = ingame_caster(&mut world, 1, 3001, 5500, 0);
     world.player_mut(3001).clan_id = 77;
     let _rx2 = ingame_caster(&mut world, 2, 3002, 5500, 0);
@@ -361,7 +313,6 @@ fn user_info_relation_sets_in_siege_crown_bit_for_participant() {
         "a non-participant in the zone does not"
     );
 
-    // Siege no longer in progress → the bit clears.
     world.sieges.get_mut(&3).unwrap().in_progress = false;
     assert!(
         rel(&world, 3001) & 0x80 == 0,
@@ -369,8 +320,6 @@ fn user_info_relation_sets_in_siege_crown_bit_for_participant() {
     );
 }
 
-/// The 100-unit revalidation filter: a small drift does not re-run the zone
-/// query (the water flag stays stale until a real move), a forced call does.
 #[test]
 fn zone_revalidation_distance_filter() {
     let (mut world, ..) = cast_test_world();
@@ -386,7 +335,6 @@ fn zone_revalidation_distance_filter() {
     zones::revalidate_zone(&mut world, 3001, true);
     assert!(world.comp::<Speeds>(3001).swimming);
 
-    // A 50-unit drift out of the zone edge: unforced revalidate is skipped.
     world.position_mut(3001).x = 6040;
     zones::revalidate_zone(&mut world, 3001, false);
     assert!(
@@ -397,8 +345,6 @@ fn zone_revalidation_distance_filter() {
     assert!(!world.comp::<Speeds>(3001).swimming, "forced — recomputed");
 }
 
-/// Enter-world burst includes `StaticObjectInfo` + `DoorStatusUpdate` for a
-/// nearby door (and nothing for a far one).
 #[test]
 fn enter_world_sends_door_info_for_nearby_doors() {
     let (mut world, ..) = test_world();
@@ -419,18 +365,14 @@ fn enter_world_sends_door_info_for_nearby_doors() {
     assert_eq!(so.len(), 1, "only the nearby door renders");
     assert_eq!(dsu.len(), 1);
     assert_eq!(door_packet_closed(so[0]), 1, "closed by default");
-    // StaticObjectInfo leads with the door template id.
     assert_eq!(i32::from_le_bytes(so[0][1..5].try_into().unwrap()), 9001);
 }
 
-/// Door 9001, shut, 100 away on the x axis.
 fn spawn_door_9001(world: &mut World) -> i32 {
     let door = test_door(9001, data::door_data::DoorOpenMethod::None);
     crate::game_loop::npc::doors::spawn_door_for_test(world, door)
 }
 
-/// A closed door refuses casts through it (SM 181 via `can_see_target`);
-/// opening it broadcasts the state change and un-blocks the cast.
 #[test]
 fn closed_door_blocks_cast_los_until_opened() {
     let (mut world, ..) = cast_test_world();
@@ -440,7 +382,6 @@ fn closed_door_blocks_cast_los_until_opened() {
 
     assert_a_nuke_cannot_see(&mut world, &mut a_rx, 3002);
 
-    // Open the door: both nearby players get the status packets…
     doors::open_door(&mut world, door_oid);
     let pkts = drain(&mut a_rx);
     assert!(
@@ -452,13 +393,10 @@ fn closed_door_blocks_cast_los_until_opened() {
             .any(|p| is_door_status(p) && door_packet_closed(p) == 0)
     );
 
-    // …and the cast now starts.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert!(world.objects.has_component::<Casting>(&3001));
 }
 
-/// A script-opened door with a `closeTime` shuts itself (`AutoClose`), and
-/// a re-close before the timer makes the stale task a no-op.
 #[test]
 fn opened_door_auto_closes_after_close_time() {
     let (mut world, ..) = test_world();
@@ -466,13 +404,11 @@ fn opened_door_auto_closes_after_close_time() {
 
     doors::open_door(&mut world, door_oid);
     assert!(world.geo.doors.is_open(9001));
-    // closeTime = 2 s = 20 ticks.
     advance_ticks(&mut world, 19);
     assert!(world.geo.doors.is_open(9001));
     advance_ticks(&mut world, 1);
     assert!(!world.geo.doors.is_open(9001), "auto-closed");
 
-    // Re-open, close by hand, then let the (stale) auto-close fire: no flip.
     doors::open_door(&mut world, door_oid);
     doors::close_door(&mut world, door_oid);
     doors::open_door(&mut world, door_oid);
@@ -485,8 +421,6 @@ fn opened_door_auto_closes_after_close_time() {
     );
 }
 
-/// `BY_TIME` doors cycle on their own: closed → open after `closeTime`,
-/// open → closed after `openTime` (Java `TimerOpen`), forever.
 #[test]
 fn by_time_door_cycles() {
     let (mut world, ..) = test_world();
@@ -497,19 +431,14 @@ fn by_time_door_cycles() {
     doors::start_time_cycles(&mut world);
 
     assert!(!world.geo.doors.is_open(9001));
-    // Initial delay while closed = closeTime (2 s).
     advance_ticks(&mut world, 20);
     assert!(world.geo.doors.is_open(9001), "opened by the cycle");
-    // Now open: next toggle after closeTime (2 s) per TimerOpen's delay pick.
     advance_ticks(&mut world, 20);
     assert!(!world.geo.doors.is_open(9001), "closed again");
-    // Closed: next toggle after openTime (3 s).
     advance_ticks(&mut world, 30);
     assert!(world.geo.doors.is_open(9001), "cycle keeps running");
 }
 
-/// Static objects (town maps/thrones) render on enter world with the Java
-/// `StaticObjectInfo(StaticObject)` field shape, scoped by region.
 #[test]
 fn enter_world_sends_static_object_info_nearby() {
     let (mut world, ..) = test_world();
@@ -540,14 +469,11 @@ fn enter_world_sends_static_object_info_nearby() {
         i32::from_le_bytes(so[0][1..5].try_into().unwrap()),
         17_250_001
     );
-    // type field (offset 9..13) is 0, targetable (13..17) is 1.
+    // The type field (offset 9..13) is 0, targetable (13..17) is 1.
     assert_eq!(i32::from_le_bytes(so[0][9..13].try_into().unwrap()), 0);
     assert_eq!(i32::from_le_bytes(so[0][13..17].try_into().unwrap()), 1);
 }
 
-/// Java `Creature.isInsidePeaceZone(attacker, target)` in full: a servitor
-/// standing in town is as protected as its owner (playable on either side),
-/// and an attacker whose access level has `allowPeaceAttack` is let through.
 #[test]
 fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
     let (mut world, ..) = admin_world();
@@ -559,7 +485,6 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
         -500,
         500,
     );
-    // Attackers outside the zone, the owner and its servitor inside it.
     let _user = ingame_player_access(&mut world, 1, 3001, 0);
     let _gm = ingame_player_access(&mut world, 2, 3002, 100);
     let _owner = ingame_player_access(&mut world, 3, 3003, 0);
@@ -591,10 +516,6 @@ fn peace_zone_covers_summons_and_yields_to_allow_peace_attack() {
     );
 }
 
-/// A castle door during its siege: `Door.isEnemy()` (residence door, active
-/// siege zone, HP shown) and `getDamage()`'s crack grade reach the client,
-/// and `broadcastStatusUpdate` sends the residence door's `StaticObjectInfo`
-/// targetable even to a non-GM. Outside any residence the grade stays 0.
 #[test]
 fn a_castle_door_under_siege_is_an_enemy_with_cracks() {
     let (mut world, ..) = test_world();
@@ -605,7 +526,6 @@ fn a_castle_door_under_siege_is_an_enemy_with_cracks() {
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
 
     let int = |p: &[u8], at: usize| i32::from_le_bytes(p[at..at + 4].try_into().unwrap());
-    // No residence: no cracks, not an enemy, the plain (untargetable) info.
     doors::broadcast_status(&world, door_oid);
     let pkts = drain(&mut rx);
     let dsu = pkts.iter().find(|p| is_door_status(p)).unwrap();

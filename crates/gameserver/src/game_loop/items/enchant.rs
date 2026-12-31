@@ -1,40 +1,3 @@
-//! Enchant scroll flow (Java `EnchantScrolls` item handler +
-//! `RequestExAddEnchantScrollItem` / `RequestExTryToPutEnchantTargetItem` /
-//! `RequestExCancelEnchantItem` / `RequestEnchantItem`). Built on the
-//! [`EnchantData`](data::enchant_data::EnchantData) chance engine.
-//!
-//! Sequence: double-click a scroll → [`open`] adds an [`EnchantRequest`] and
-//! sends `ChooseInventoryItem` → client picks scroll+item
-//! ([`handle_add_scroll`]) → picks the target ([`handle_put_target`]) → hits
-//! enchant ([`handle_enchant`]), which destroys the scroll, rolls, and applies
-//! the outcome (a rolled step on success, or safe-retain / blessed-reset /
-//! destroy + crystallize on failure).
-//!
-//! Scope: support items **are** modelled — `RequestExTryToPutEnchantSupportItem`
-//! / `RequestExRemoveEnchantSupportItem`, `is_support_valid`, the consume, and
-//! the `bonusRate` fold into the final chance all live below. (This header said
-//! otherwise for a long time; it was describing the no-support first cut.)
-//!
-//! The success **step** is likewise `randomEnchantMin`/`Max` on both sides now
-//! — see [`roll_enchant_step`]. Most scrolls omit the attributes and Java's
-//! defaults (min 1, max = min) make those a plain `+1`, which is why the
-//! hard-coded `+1` looked right for so long.
-//!
-//! The 2-second anti-autoenchant guard is in `handle_enchant`, between the
-//! validation and the destroys, where Java puts it.
-//!
-//! The milestone flourish is hard-coded in `RequestEnchantItem` (+6 armor, +7
-//! and +15 weapon): the firework is broadcast from [`handle_enchant`].
-//!
-//! The system lines go out where Java sends them: `SELECT_ITEM_TO_ENCHANT`
-//! when the window opens, `INAPPROPRIATE_ENCHANT_CONDITIONS` and
-//! `DOES_NOT_FIT_STRENGTHENING_CONDITIONS_OF_THE_SCROLL` on the refusals, the
-//! store-mode refusal, the safe and blessed failure lines, and the milestone
-//! announcement.
-//!
-//! On-enchant armor skills were never an enchant gap: they belong to
-//! `ArmorSetData` (`game_loop::armor_sets`).
-
 use commons::network::PacketReader;
 
 use crate::game_loop::character::inventory;
@@ -49,18 +12,11 @@ use crate::game_loop::helpers::{
 };
 use crate::game_loop::items::{finish_equip_change, unequip_if_worn};
 use crate::game_loop::moderation::punishment;
-/// Facts about an inventory item the enchant flow needs (item id + current
-/// enchant), or `None` if the object id isn't in the player's inventory.
 fn item_facts(world: &World, player: i32, object_id: i32) -> Option<(i32, i32)> {
     inventory::item_copy(world, player, object_id).map(|it| (it.item_id, it.enchant_level))
 }
 
-/// `EnchantScrolls.useItem`: open the enchant window for a scroll — add the
-/// request and send `ChooseInventoryItem`. Blocked, with Java's message, if
-/// any item window is already open. (Called from `items::use_etc_item`.)
 pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object_id: i32) {
-    // `player.isMounted()`, with INAPPROPRIATE_ENCHANT_CONDITIONS, then
-    // `player.isCastingNow()`, silent: no window for a rider or a caster.
     if world
         .objects
         .get_component::<data::model::Player>(&player)
@@ -86,8 +42,8 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
             item_oid: 0,
             support_oid: 0,
             processing: false,
-            // Java `AbstractRequest._timestamp` starts at 0 and only the four
-            // window packets move it; opening the window is not an interaction.
+            // Only the four window packets stamp this; opening the window does
+            // not.
             stamped_tick: None,
         },
     );
@@ -99,9 +55,6 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
     );
 }
 
-/// `RequestExAddEnchantScrollItem` (Ex 0xE3): the client reports the scroll +
-/// target it wants to enchant. Validates the scroll is a real enchant scroll
-/// and acks with `ExPutEnchantScrollItemResult`.
 pub(crate) fn handle_add_scroll(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [scroll_oid, item_oid])) = player_and_ints(world, client_id, body) else {
         return;
@@ -113,7 +66,7 @@ pub(crate) fn handle_add_scroll(world: &mut World, client_id: u32, body: &[u8]) 
         .map(|q| q.processing);
     match processing {
         Some(false) => {}
-        _ => return, // no request, or one already mid-roll
+        _ => return,
     }
 
     let scroll_ok = item_facts(world, player, scroll_oid)
@@ -146,8 +99,6 @@ pub(crate) fn handle_add_scroll(world: &mut World, client_id: u32, body: &[u8]) 
     );
 }
 
-/// The scroll in the player's open enchant window; `None` without a window or a
-/// scroll in it, or once the roll is running.
 fn waiting_scroll(world: &World, player: i32) -> Option<i32> {
     world
         .comp_opt::<EnchantRequest>(player)
@@ -155,9 +106,6 @@ fn waiting_scroll(world: &World, player: i32) -> Option<i32> {
         .map(|q| q.scroll_oid)
 }
 
-/// `RequestExTryToPutEnchantTargetItem` (Ex 0x49): the client picks the target
-/// item; validate it against the scroll and ack with
-/// `ExPutEnchantTargetItemResult`.
 pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, item_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
@@ -169,8 +117,6 @@ pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) 
 
     let valid = validity(world, player, scroll_oid, item_oid);
     if !valid {
-        // Java's line is for an item that is there and does not fit; a
-        // missing one (a forged object id) gets no message.
         if item_facts(world, player, item_oid).is_some() {
             crate::game_loop::helpers::send_sm_bare_to_client(
                 world,
@@ -194,12 +140,10 @@ pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) 
     );
 }
 
-/// `RequestExCancelEnchantItem` (Ex 0x4B): close the window.
 pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
     let Some(player) = player_of(world, client_id) else {
         return;
     };
-    // `player.sendPacket(new EnchantResult(2, 0, 0))`, request or none.
     send(
         world,
         client_id,
@@ -208,9 +152,6 @@ pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
     world.objects.remove_component::<EnchantRequest>(&player);
 }
 
-/// `RequestExTryToPutEnchantSupportItem` (Ex 0x4A): attach a support item;
-/// validate it against the scroll + target and ack with
-/// `ExPutEnchantSupportItemResult` (Java `RequestExTryToPutEnchantSupportItem`).
 pub(crate) fn handle_put_support(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [support_oid, item_oid])) = player_and_ints(world, client_id, body) else {
         return;
@@ -245,7 +186,6 @@ pub(crate) fn handle_put_support(world: &mut World, client_id: u32, body: &[u8])
     );
 }
 
-/// `RequestExRemoveEnchantSupportItem` (Ex 0xE4): clear the support.
 pub(crate) fn handle_remove_support(world: &mut World, client_id: u32) {
     let Some(player) = player_of(world, client_id) else {
         return;
@@ -262,7 +202,6 @@ pub(crate) fn handle_remove_support(world: &mut World, client_id: u32) {
     );
 }
 
-/// Whether the support at `support_oid` is compatible with the scroll + target.
 fn support_valid(
     world: &World,
     player: i32,
@@ -295,8 +234,6 @@ fn support_valid(
     )
 }
 
-/// Whether the scroll at `scroll_oid` can enchant the item at `item_oid`
-/// (resolves both templates, then defers to `EnchantData::is_target_valid`).
 fn validity(world: &World, player: i32, scroll_oid: i32, item_oid: i32) -> bool {
     let Some((scroll_item_id, _)) = item_facts(world, player, scroll_oid) else {
         return false;
@@ -322,8 +259,6 @@ fn validity(world: &World, player: i32, scroll_oid: i32, item_oid: i32) -> bool 
     )
 }
 
-/// The `Player.ini` gate the data layer cannot reach, resolved for one item:
-/// `EnchantBlackList` membership.
 fn target_gates(world: &World, item_id: i32) -> data::enchant_data::TargetGates {
     data::enchant_data::TargetGates {
         blacklisted: world
@@ -335,9 +270,6 @@ fn target_gates(world: &World, item_id: i32) -> data::enchant_data::TargetGates 
     }
 }
 
-/// `RequestEnchantItem`'s over-enchant clause, on top of `isValid`:
-/// `DISABLE_OVER_ENCHANTING && (level == scroll.maxEnchant || level ==
-/// template.enchantLimit (non-zero))`.
 fn enchant_over_limit(
     world: &World,
     scroll: &data::enchant_data::EnchantScroll,
@@ -349,8 +281,6 @@ fn enchant_over_limit(
             || (target.enchant_limit != 0 && current == target.enchant_limit))
 }
 
-/// Take one of the item off the player. If it is gone, the refusal and the
-/// punishment; the caller ends the request.
 fn consume_one(world: &mut World, client_id: u32, player: i32, item_oid: i32, what: &str) -> bool {
     let removed = inventory::remove_inventory_item_change(world, player, item_oid, 1).is_some();
     if !removed {
@@ -368,12 +298,8 @@ fn consume_one(world: &mut World, client_id: u32, player: i32, item_oid: i32, wh
     removed
 }
 
-/// `RequestEnchantItem` (0x5F): consume the scroll, roll, and apply the result.
 pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
-    // Java's fast auto-enchant check measures wall-clock ms. This measures
-    // ticks (100 ms each, so 2 s is 20 of them), which is the same threshold
-    // with a coarser grain and — the reason to prefer it — no dependence on
-    // the host clock, so the test is not one of this suite's wall-clock flakes.
+    // In ticks of 100 ms (2 s).
     const AUTOENCHANT_MIN_TICKS: u64 = 20;
 
     let Some(player) = player_of(world, client_id) else {
@@ -383,7 +309,6 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(item_oid) = r.read_i32() else { return };
     let support_id = r.read_i32().unwrap_or(0);
 
-    // Must have a non-processing request; mark it processing.
     match world
         .objects
         .get_component::<EnchantRequest>(&player)
@@ -401,9 +326,6 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         q.processing = true;
     }
 
-    // `player.isProcessingTransaction() || player.isInStoreMode()`: no
-    // enchanting from inside a trade or a private store. The line, then the
-    // request goes.
     if crate::game_loop::character::requests::is_trading_or_in_store(world, player) {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -422,8 +344,6 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
             enchant_result(enchant_result::ERROR, 0, 0, 0, [0; 3]),
         );
     };
-    // Java's `!scrollTemplate.isValid(item, supportTemplate)` and
-    // `calculateSuccess` → ERROR arms: the line, then the same teardown.
     let inappropriate = |world: &mut World| {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -433,7 +353,6 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         err(world);
     };
 
-    // Resolve scroll + target templates.
     let (Some((scroll_item_id, _)), Some((item_id, current))) = (
         item_facts(world, player, scroll_oid),
         item_facts(world, player, item_oid),
@@ -465,9 +384,6 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // Optional support item (Java `RequestEnchantItem` support branch): must
-    // match the stored request, be a real support, and pass `isValid` with the
-    // scroll. `None` = no support (the common case).
     if support_object != 0 && support_id != support_object {
         err(world);
         return;
@@ -503,22 +419,8 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         }
     };
 
-    // Java's "fast auto-enchant cheat check", between the validation above and
-    // the destroys below:
-    //
-    //     if ((request.getTimestamp() == 0)
-    //         || ((System.currentTimeMillis() - request.getTimestamp()) < 2000))
-    //
-    // `_timestamp` is the moment of the **last window interaction** — the four
-    // `RequestEx*Enchant*` packets each stamp it on their success path. A human
-    // necessarily spends a moment picking the scroll and target; a script does
-    // not.
-    //
-    // Java's first leg (`getTimestamp() == 0`) is **dead** in both engines and
-    // kept only as a belt: the target item is resolved a few lines above, and
-    // every packet that can set it also stamps, so a request that reaches here
-    // has always been stamped. `None` is still not folded into "too fast",
-    // because the two mean different things if that ever stops holding.
+    // Anti-auto-enchant: under 2 s since the last window interaction is
+    // refused. Must stay between the validation and the destroys.
     let stamped = world
         .objects
         .get_component::<EnchantRequest>(&player)
@@ -531,8 +433,6 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
             &format!("Player {player} use autoenchant program "),
             punish,
         );
-        // Java drops the request here, unlike the plain validation failures
-        // above which leave the window open.
         world.objects.remove_component::<EnchantRequest>(&player);
         send(
             world,
@@ -542,21 +442,19 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // Consume one scroll (Java destroyItem). If it's gone, error out — and
-    // punish: the client can't press Enchant without the scroll in the bag.
+    // The client cannot press Enchant without the scroll in the bag, so a
+    // missing one is punished.
     if !consume_one(world, client_id, player, scroll_oid, "scroll") {
         err(world);
         return;
     }
-    // Consume the support item too, if present; same reasoning as the scroll.
     if support.is_some() && !consume_one(world, client_id, player, support_object, "support item") {
         err(world);
         return;
     }
 
-    // Roll. `chance_no_bonus` is the group chance with the safe-enchant
-    // short-circuit but without the flat bonus (Java `getChance`, used both as
-    // the success-increment guard and the base of `finalChance`).
+    // `chance_no_bonus` includes the safe-enchant short circuit but not the
+    // flat bonus.
     let chance_no_bonus = world.data.enchant.base_chance(
         &target_tpl,
         target_tpl.is_magic_weapon,
@@ -570,7 +468,6 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
     let support_bonus = support.map_or(0.0, |s| s.bonus_rate);
-    // `ENCHANT_RATE` counts for a graded item only (above NONE, below EVENT).
     let crystal_level = target_tpl.crystal_type.level();
     let enchant_rate_stat = if crystal_level > data::item_data::kinds::CrystalType::None.level()
         && crystal_level < data::item_data::kinds::CrystalType::Event.level()
@@ -586,14 +483,9 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     };
     let final_chance =
         (chance_no_bonus + scroll.bonus_rate + support_bonus + enchant_rate_stat).min(100.0);
-    // `(random < finalChance) || player.tryLuck()`.
     let success = world.roll_f64() * 100.0 < final_chance
         || crate::game_loop::character::luck::try_luck(world, player);
 
-    // Java `RequestEnchantItem` `Config.LOG_ITEM_ENCHANTS` — but recorded once
-    // here, at the decision, rather than duplicated across Java's six
-    // success/fail/safe/blessed branches. The outcome is a field, so the record
-    // carries the same information without six sites that can drift apart.
     if world.cfg.general.log_item_enchants {
         let char_name = world
             .objects
@@ -616,14 +508,8 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     }
 
     if success {
-        // Success step. Java `RequestEnchantItem`'s SUCCESS arm rolls
-        // `Rnd.get(randomEnchantMin, randomEnchantMax)` — inclusive both ends —
-        // and caps at that template's `maxEnchant`. **The support, when present,
-        // supplies both the range and the cap**; the scroll supplies them
-        // otherwise. The port had the support half and hard-coded the scroll
-        // half to `+1`, which is right for every scroll that omits the
-        // attributes (min defaults to 1, max to min) and wrong for the 20 that
-        // carry them.
+        // A support item, when present, supplies both the step range and the
+        // cap; otherwise the scroll does.
         let (cap, min, max) = match &support {
             Some(s) => (s.max_enchant, s.random_min, s.random_max),
             None => (scroll.max_enchant, scroll.random_min, scroll.random_max),
@@ -653,21 +539,14 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
         );
     }
 
-    // The request persists until the client cancels the window (Java only
-    // clears `_isProcessing`); refresh the item list.
     if let Some(q) = world.objects.get_component_mut::<EnchantRequest>(&player) {
         q.processing = false;
     }
     inventory::send_inventory_item_list(world, player);
 }
 
-/// Success: raise the enchant by `step` (Java's `Rnd.get(randomMin, randomMax)`,
-/// default 1; a support widens it) capped at `cap`, then refresh. The guard on
-/// `chance_no_bonus > 0` matches Java (a 0%-group enchant can't step up).
 #[allow(clippy::too_many_arguments)]
-/// Java `Rnd.get(origin, bound)` over an enchant template's random range:
-/// **inclusive at both ends**, and `origin` itself when `origin >= bound`
-/// (Java returns early rather than calling `nextInt` with an empty span).
+/// Random step, inclusive at both ends; `min` when `min >= max`.
 fn roll_enchant_step(world: &mut World, min: i32, max: i32) -> i32 {
     if max > min {
         min + world.roll(max - min + 1)
@@ -676,7 +555,6 @@ fn roll_enchant_step(world: &mut World, min: i32, max: i32) -> i32 {
     }
 }
 
-/// `EnchantResult(result, item)`'s options: the item's at its level now.
 fn shown_options(world: &World, player: i32, item_oid: i32) -> [i32; 3] {
     world
         .objects
@@ -711,7 +589,6 @@ fn apply_success(
         inv.set_item_enchant(item_oid, new_level);
     }
     super::agathion::on_enchant_change(world, player, item_oid, current);
-    // `setEnchantLevel`: a worn item swaps its options for the new level's.
     super::enchant_options::on_enchant_change(world, player, item_oid);
     let options = shown_options(world, player, item_oid);
     send(
@@ -719,7 +596,6 @@ fn apply_success(
         client_id,
         enchant_result(enchant_result::SUCCESS, 0, 0, new_level, options),
     );
-    // If the item is equipped, its enchant glow + stat bonus must refresh.
     if world
         .objects
         .get_component::<Inventory>(&player)
@@ -730,20 +606,12 @@ fn apply_success(
     }
 }
 
-/// `RequestEnchantItem`'s "Announce the success": an armor reaching +6, or a
-/// weapon reaching +7 or +15, plays `CommonSkill.FIREWORK` on the enchanter
-/// for everyone around, after the `C1_HAS_SUCCESSFULLY_ENCHANTED_A_S2_S3` line
-/// (`player.broadcastPacket(sm)`: the enchanter and everyone who sees them).
-///
-/// Java writes the armor's second level as 0, which fires the flourish for a
-/// +0 armor whose scroll group has no chance; that is not copied.
 fn announce_success(
     world: &mut World,
     player: i32,
     item_oid: i32,
     target_tpl: &data::item_data::template::ItemTemplate,
 ) {
-    /// `CommonSkill.FIREWORK`.
     const FIREWORK: (i32, i32) = (5965, 1);
 
     let Some((_, level)) = item_facts(world, player, item_oid) else {
@@ -757,8 +625,7 @@ fn announce_success(
     if !announced {
         return;
     }
-    // `sm.addString(player.getName())`, `addInt(enchantLevel)`,
-    // `addItemName(item)`. Sent before the firework lookups, which may bail.
+    // Sent before the firework lookups, which may return early.
     let name = crate::game_loop::helpers::player_name_or_empty(world, player);
     crate::game_loop::net::broadcast::broadcast_including_self(
         world,
@@ -775,8 +642,6 @@ fn announce_success(
     let Some(pos) = crate::game_loop::space::position::maybe_position(world, player) else {
         return;
     };
-    // `if (skill != null)`: `MagicSkillUse(player, player, id, level,
-    // hitTime, reuseDelay)`.
     let Some((hit_time, reuse_delay)) = world
         .data
         .skill_data
@@ -801,8 +666,6 @@ fn announce_success(
     );
 }
 
-/// Failure: safe-retain, blessed-reset, or destroy + crystallize (Java's three
-/// failure branches).
 fn apply_failure(
     world: &mut World,
     client_id: u32,
@@ -813,7 +676,6 @@ fn apply_failure(
     target_tpl: &data::item_data::template::ItemTemplate,
 ) {
     let scroll = etc.enchant_traits();
-    // Safe scroll: level retained, nothing lost.
     if scroll.safe {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
@@ -834,8 +696,6 @@ fn apply_failure(
         return;
     }
 
-    // An equipped item is unequipped on a non-safe failure, with the
-    // `S1_S2_HAS_BEEN_UNEQUIPPED` / `S1_HAS_BEEN_UNEQUIPPED` line first.
     if world
         .objects
         .get_component::<Inventory>(&player)
@@ -851,8 +711,6 @@ fn apply_failure(
     }
     unequip_if_worn(world, client_id, player, item_oid);
 
-    // Blessed / blessed-down: the item survives; blessed resets to 0,
-    // blessed-down drops by 1.
     if scroll.blessed || scroll.blessed_down {
         let new_level = if scroll.blessed_down {
             (current - 1).max(0)
@@ -883,13 +741,9 @@ fn apply_failure(
         return;
     }
 
-    // Normal scroll: the item is destroyed and partly crystallized.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.remove_by_object_id(item_oid, 1);
     }
-    // `Math.max(0, item.getCrystalCount() - ((template.getCrystalCount() + 1)
-    // / 2))`: the count at the item's enchant level, bonus included, less
-    // half the base count — and only for a crystallizable item.
     let count = if target_tpl.is_crystallizable() {
         i64::from(
             (target_tpl.crystal_count_at(current) - (target_tpl.crystal_count + 1) / 2).max(0),
@@ -932,13 +786,6 @@ fn apply_failure(
     }
 }
 
-// ---------------------------------------------------------------------------
-// Over-enchant protection (`Player.ini`'s `OverEnchantProtection` /
-// `OverEnchantPunishment`)
-// ---------------------------------------------------------------------------
-
-/// Java's over-enchant test, shared by `EnterWorld` and `UseItem`: the
-/// item's category ceiling when an equipable item is enchanted past it.
 fn over_enchant_ceiling(world: &World, item_id: i32, enchant_level: i32) -> Option<i32> {
     let t = world.data.item_data.get(item_id)?;
     if !t.is_equipable() {
@@ -948,8 +795,6 @@ fn over_enchant_ceiling(world: &World, item_id: i32, enchant_level: i32) -> Opti
     (enchant_level > ceiling).then_some(ceiling)
 }
 
-/// Whether protection applies to `player` at all: `OverEnchantProtection`
-/// and `!player.isGM()` (which is what makes `//enchant` testable).
 fn over_enchant_protects(world: &World, player: i32) -> bool {
     world.cfg.character.over_enchant_protection
         && !world
@@ -958,8 +803,6 @@ fn over_enchant_protects(world: &World, player: i32) -> bool {
             .is_some_and(|p| p.is_gm(&world.data))
 }
 
-/// The punishment block of both Java paths: two chat lines, a 6 s banner,
-/// then `handleIllegalPlayerAction`, all only when a punishment is set.
 fn punish_over_enchant(world: &mut World, player: i32) {
     let punishment = world.cfg.character.over_enchant_punishment;
     if punishment == data::model::punishment::IllegalActionPunishment::None {
@@ -990,16 +833,12 @@ fn punish_over_enchant(world: &mut World, player: i32) {
     );
 }
 
-/// `EnterWorld`'s over-enchant sweep: destroy every equipable item enchanted
-/// past its category's ceiling, then punish the owner once if anything went.
 pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
     if !over_enchant_protects(world, player) {
         return;
     }
-    // Collect first: the destroy path takes `&mut world`. Keyed on the
-    // **object id**, because the rule is about one over-enchanted instance —
-    // destroying by item id would also take a plain duplicate of the same id,
-    // which is why Java passes the `Item` rather than its template id.
+    // Keyed on object id: destroying by item id would also take a plain
+    // duplicate.
     let offenders: Vec<(i32, i32, i32, i32, i64)> = {
         let Some(inv) = world.objects.get_component::<Inventory>(&player) else {
             return;
@@ -1030,8 +869,6 @@ pub(crate) fn over_enchant_sweep(world: &mut World, player: i32) {
     punish_over_enchant(world, player);
 }
 
-/// `UseItem`'s over-enchant check on the clicked equipable item: destroy it
-/// and punish. Returns true when it fired, and the use stops there.
 pub(crate) fn over_enchant_on_use(world: &mut World, player: i32, item_object_id: i32) -> bool {
     if !over_enchant_protects(world, player) {
         return false;
@@ -1055,8 +892,6 @@ pub(crate) fn over_enchant_on_use(world: &mut World, player: i32, item_object_id
     true
 }
 
-/// Whether the player casts or has an enchant window of any kind open already;
-/// for the window they are told.
 pub(super) fn is_busy(world: &World, client_id: u32, player: i32) -> bool {
     use crate::game_loop::helpers::{has_item_request, send_sm_bare_to_client};
     if world.has::<data::model::components::combat::Casting>(player) {

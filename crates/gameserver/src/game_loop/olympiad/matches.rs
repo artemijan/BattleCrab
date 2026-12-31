@@ -1,8 +1,3 @@
-//! The bouts: the game-manager sweep that draws them (`OlympiadGameManager`),
-//! the stadium's own clock (`OlympiadGameTask`), and what happens to the two
-//! fighters on the way in and out (`AbstractOlympiadGame`,
-//! `OlympiadGameNormal`). The verdict is in [`super::verdict`].
-
 use super::GAME_MANAGER_PERIOD_MS;
 use super::fire_at;
 use super::send_sm_int;
@@ -22,13 +17,12 @@ use data::model::olympiad::{CompetitionType, Fighter, MatchState, OlympiadMatch}
 use network::server_packets as sp;
 use network::server_packets::{SmParam, sm_ids};
 
-/// Java `Player.isInOlympiadMode()`: from the port into the arena to the port
-/// back, so neither while waiting for it nor while registered or spectating.
+/// True from the port into the arena to the port back, so false while
+/// registered, waiting or spectating.
 pub(crate) fn in_match(world: &World, object_id: i32) -> bool {
     world.olympiad.is_in_mode(object_id)
 }
 
-/// Java `isInOlympiadMode() && isOlympiadStart()`: the battle is on.
 pub(crate) fn is_fighting(world: &World, object_id: i32) -> bool {
     world.olympiad.is_in_mode(object_id)
         && world
@@ -37,27 +31,21 @@ pub(crate) fn is_fighting(world: &World, object_id: i32) -> bool {
             .is_some_and(OlympiadMatch::is_battle_started)
 }
 
-/// Java `isInOlympiadMode() && !isOlympiadStart()`: in the arena with the
-/// battle not begun, or already over. Nothing hostile is allowed.
+/// In the arena with the battle not begun or already over: nothing hostile is
+/// allowed.
 pub(crate) fn is_held_back(world: &World, object_id: i32) -> bool {
     world.olympiad.is_in_mode(object_id) && !is_fighting(world, object_id)
 }
 
-/// Java's `isInOlympiadMode() && (getOlympiadGameId() == target.getOlympiadGameId())`
-/// — the two players are opponents in the *same* running match.
 pub(crate) fn same_match(world: &World, a: i32, b: i32) -> bool {
     a != b && world.olympiad.match_of(a).is_some_and(|m| m.contains(b))
 }
 
-// --- the draw (`OlympiadGameManager`) ---------------------------------------
-
-/// Sweeps with too few waiting before they are told so (`_delay >= 10`).
 const SWEEPS_BEFORE_DELAY_NOTICE: u32 = 10;
 
-/// `OlympiadGameManager.run`, every 30 s while the window is open.
 pub(crate) fn handle_game_manager(world: &mut World) {
     if !world.olympiad.in_comp_period {
-        return; // window closed — the sweep stops until it reopens
+        return;
     }
     make_matches(world);
     world.scheduler.schedule(
@@ -66,8 +54,6 @@ pub(crate) fn handle_game_manager(world: &mut World) {
     );
 }
 
-/// Fill the idle stadiums: class bouts first while a class group is ready,
-/// then class-irrelevant ones.
 fn make_matches(world: &mut World) {
     let classed_min = world.cfg.olympiad.classed_participants;
     let mut ready_classes: Vec<i32> = world
@@ -115,8 +101,6 @@ fn make_matches(world: &mut World) {
     }
 }
 
-/// `OlympiadGameClassed.createGame`: a random ready class group gives the
-/// pair; one that cannot is out for this sweep.
 fn draw_classed(world: &mut World, ready: &mut Vec<i32>) -> Option<(i32, i32)> {
     while !ready.is_empty() {
         let index = world.roll_index(ready.len());
@@ -128,8 +112,6 @@ fn draw_classed(world: &mut World, ready: &mut Vec<i32>) -> Option<(i32, i32)> {
     None
 }
 
-/// `OlympiadGameNormal.createListOfParticipants`: two random online players
-/// out of a waiting list. The offline ones met on the way are dropped.
 fn draw_pair(world: &mut World, class_group: Option<i32>) -> Option<(i32, i32)> {
     while waiting(world, class_group) > 1 {
         let Some(one) = take_random(world, class_group) else {
@@ -179,7 +161,6 @@ pub(super) fn is_online(world: &World, object_id: i32) -> bool {
     world.objects.get_component::<Player>(&object_id).is_some()
 }
 
-/// `new Participant(player, side)`.
 fn fighter(world: &World, object_id: i32) -> Fighter {
     let Some(p) = world.objects.get_component::<Player>(&object_id) else {
         return Fighter::new(object_id, "-".to_string(), 0);
@@ -193,8 +174,6 @@ fn fighter(world: &World, object_id: i32) -> Fighter {
     f
 }
 
-/// `OlympiadGameTask.attachGame`: the stadium takes the pair and its clock
-/// starts.
 pub(crate) fn start_match(
     world: &mut World,
     arena: usize,
@@ -208,16 +187,14 @@ pub(crate) fn start_match(
     handle_game_task(world, arena);
 }
 
-// --- the stadium's clock (`OlympiadGameTask`) -------------------------------
-
 const TELEPORT_TO_ARENA_TIMES: &[i64] = &[120, 60, 30, 15, 10, 5, 4, 3, 2, 1, 0];
 const BATTLE_START_TIME_FIRST: &[i64] = &[60, 55, 50, 40, 30, 20, 10, 0];
 const BATTLE_START_TIME_SECOND: &[i64] = &[10, 5, 4, 3, 2, 1, 0];
 const BATTLE_END_TIME_SECOND: &[i64] = &[120, 60, 30, 10, 5];
 const TELEPORT_TO_TOWN_TIMES: &[i64] = &[40, 30, 20, 10, 5, 4, 3, 2, 1, 0];
 
-/// `OlympiadGameTask.getDelay`: the next mark below `now`, and the seconds to
-/// it. Past the last but one there is none: −1, a second later.
+/// Returns (next time mark below `now`, seconds until it); when none is left,
+/// (-1, 1).
 fn next_mark(times: &[i64], now: i64) -> (i64, i64) {
     times[..times.len() - 1]
         .iter()
@@ -232,7 +209,6 @@ fn set_clock(world: &mut World, arena: usize, state: MatchState, countdown: i64)
     }
 }
 
-/// `OlympiadGameTask.run`: one step of the stadium's clock.
 pub(crate) fn handle_game_task(world: &mut World, arena: usize) {
     let Some(m) = world.olympiad.match_in(arena).cloned() else {
         return;
@@ -254,7 +230,6 @@ pub(crate) fn handle_game_task(world: &mut World, arena: usize) {
             }
             if m.countdown == 1 {
                 for f in &m.fighters {
-                    // `OlympiadGameNormal`: `stopTransformation(true)`.
                     crate::game_loop::admin::transforms::stop_transformation(world, f.object_id);
                 }
             }
@@ -352,9 +327,9 @@ pub(crate) fn handle_game_task(world: &mut World, arena: usize) {
         }
         MatchState::GameStopped => {
             super::verdict::validate_winner(world, arena);
-            // F259: after a default nobody was moved. Java still strips the
-            // opponent who was ready, makes them invulnerable where they
-            // stand and counts forty seconds to a return to town.
+            // After a default nobody is moved in, but the opponent who was
+            // ready is still made invulnerable and returned to town after the
+            // countdown.
             if m.fighters.iter().any(|f| f.defaulted) {
                 world.olympiad.matches.retain(|x| x.arena != arena);
                 return;
@@ -407,7 +382,6 @@ pub(crate) fn handle_game_task(world: &mut World, arena: usize) {
     );
 }
 
-/// Still in the world, and never gone since the game started.
 fn is_present(world: &World, f: &Fighter) -> bool {
     !f.disconnected && is_online(world, f.object_id)
 }
@@ -446,17 +420,13 @@ fn announce_start(world: &World, arena: usize, seconds: i64) {
     );
 }
 
-/// `makePlayersInvul` / `removePlayersInvul`. F259: a fighter who left and
-/// came back is in town by now and keeps out of it.
+/// A fighter who left and came back is in town by now and must not be touched.
 fn set_invulnerable(world: &mut World, m: &OlympiadMatch, on: bool) {
     for oid in present(world, m) {
         helpers::update_admin_flags(world, oid, |f| f.invul = on);
     }
 }
 
-// --- into the arena ---------------------------------------------------------
-
-/// `OlympiadGameTask.startGame`: `false` when a fighter defaulted.
 fn start_game(world: &mut World, arena: usize) -> bool {
     if check_defaulted(world, arena) {
         return false;
@@ -483,8 +453,6 @@ fn start_game(world: &mut World, arena: usize) -> bool {
     true
 }
 
-/// `OlympiadGameNormal.checkDefaulted`: who is not fit to fight, and what the
-/// other one is told about it.
 fn check_defaulted(world: &mut World, arena: usize) -> bool {
     let Some(ids) = world
         .olympiad
@@ -507,8 +475,6 @@ fn check_defaulted(world: &mut World, arena: usize) -> bool {
     any
 }
 
-/// `AbstractOlympiadGame.checkDefaulted`: the line for the opponent, with the
-/// fighter told their own reason.
 fn default_reason(world: &World, oid: i32) -> Option<i16> {
     const GONE: i16 = sm_ids::YOUR_OPPONENT_MADE_HASTE_WITH_THEIR_TAIL_BETWEEN_THEIR_LEGS_THE_MATCH_HAS_BEEN_CANCELLED;
     const UNFIT: i16 = sm_ids::YOUR_OPPONENT_DOES_NOT_MEET_THE_REQUIREMENTS_TO_DO_BATTLE_THE_MATCH_HAS_BEEN_CANCELLED;
@@ -563,7 +529,7 @@ fn default_reason(world: &World, oid: i32) -> Option<i16> {
     None
 }
 
-/// How many items the player holds, quest items too, and how many they may.
+/// Returns (items held, quest items included; inventory limit).
 pub(crate) fn inventory_fill(world: &World, oid: i32) -> (usize, i32) {
     let size = world
         .objects
@@ -573,13 +539,11 @@ pub(crate) fn inventory_fill(world: &World, oid: i32) -> (usize, i32) {
     (size, limit)
 }
 
-/// `isInventoryUnder90(true)`: quest items count too.
 fn inventory_under_90(world: &World, oid: i32) -> bool {
     let (size, limit) = inventory_fill(world, oid);
     size.to_f64() <= f64::from(limit) * 0.9
 }
 
-/// `AbstractOlympiadGame.portPlayerToArena`.
 fn port_to_arena(world: &mut World, arena: usize, side: usize, oid: i32, instance: i32) {
     let from = pos_of(world, oid);
     if let Some(f) = fighters_mut(world, arena).nth(side) {
@@ -592,14 +556,9 @@ fn port_to_arena(world: &mut World, arena: usize, side: usize, oid: i32, instanc
     let (x, y, z) = stadium::arena_of(arena).spawns[side];
     crate::game_loop::death::teleport_player(world, oid, x, y, z);
     helpers::send_to_player(world, oid, sp::ex_olympiad_mode(2));
-    // `OpNotOlympiad` passives (the sealed and expertise runes) go off. Java
-    // gets there through `removals`' effect stops, each a `recalculateStats`;
-    // the port re-reads them where the mode flips, which is the same moment
-    // with or without a buff to strip.
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
 }
 
-/// `AbstractOlympiadGame.removals`: nobody brings anything into the arena.
 fn removals(world: &mut World, oid: i32) {
     strip_effects(world, oid);
     crate::game_loop::clans::clan_skills::remove_clan_skills_from_member(world, oid);
@@ -629,7 +588,6 @@ fn removals(world: &mut World, oid: i32) {
     enable_skills(world, oid);
 }
 
-/// Out of the party, as if thrown out of it; nothing without one.
 pub(crate) fn expel_from_party(world: &mut World, oid: i32) {
     use data::model::components::social::PartyRef;
     if let Some(&PartyRef(party)) = world.objects.get_component::<PartyRef>(&oid) {
@@ -642,7 +600,6 @@ pub(crate) fn expel_from_party(world: &mut World, oid: i32) {
     }
 }
 
-/// Forgets the running reuse of the skills with these reuse keys.
 pub(crate) fn clear_reuses(world: &mut World, oid: i32, keys: &[i32]) {
     if let Some(r) = world
         .objects
@@ -654,7 +611,6 @@ pub(crate) fn clear_reuses(world: &mut World, oid: i32, keys: &[i32]) {
     }
 }
 
-/// "enable skills with cool time <= 15 minutes".
 pub(crate) fn enable_skills(world: &mut World, oid: i32) {
     const FIFTEEN_MINUTES_MS: i32 = 900_000;
     let keys: Vec<i32> = world
@@ -689,8 +645,6 @@ pub(crate) fn enable_skills(world: &mut World, oid: i32) {
     }
 }
 
-/// `stopAllEffectsExceptThoseThatLastThroughDeath`, then every effect of a
-/// skill that is `blockedInOlympiad`.
 pub(crate) fn strip_effects(world: &mut World, oid: i32) {
     crate::game_loop::skills::effects::expire_buffs_where(world, oid, |world, b| {
         !b.passive
@@ -702,7 +656,6 @@ pub(crate) fn strip_effects(world: &mut World, oid: i32) {
     });
 }
 
-/// `OlympiadGameTask.startBattle` with both there.
 fn start_battle(world: &mut World, arena: usize) {
     set_clock(world, arena, MatchState::BattleInProgress, 0);
     let now = commons::util::now_millis();
@@ -712,7 +665,6 @@ fn start_battle(world: &mut World, arena: usize) {
     let Some(m) = world.olympiad.match_in(arena).cloned() else {
         return;
     };
-    // `makeCompetitionStart`: `updateEffectIcons()` for both fighters.
     for f in &m.fighters {
         crate::game_loop::skills::effects::icons::update_effect_icons(world, f.object_id);
     }
@@ -727,10 +679,6 @@ fn start_battle(world: &mut World, arena: usize) {
     stadium::update_zone_status(world, arena);
 }
 
-// --- the fight --------------------------------------------------------------
-
-/// `OlympiadGameManager.notifyCompetitorDamage`: what a fighter, their summon,
-/// trap, clone or cubic dealt to the other side.
 pub(crate) fn add_damage(world: &mut World, attacker: i32, target: i32, damage: i32) {
     let owner = crate::game_loop::combat::pvp::acting_player(world, attacker);
     if !world.olympiad.is_in_mode(owner)
@@ -747,7 +695,6 @@ pub(crate) fn add_damage(world: &mut World, attacker: i32, target: i32, damage: 
     }
 }
 
-/// Attack and cast aborted, intention idle.
 fn abort_actions(world: &mut World, oid: i32) {
     crate::game_loop::combat::attack::abort_attack(world, oid);
     crate::game_loop::skills::cast::abort_cast(world, oid);
@@ -756,8 +703,8 @@ fn abort_actions(world: &mut World, oid: i32) {
         .remove_component::<data::model::components::combat::Intent>(&oid);
 }
 
-/// `PlayerStatus.reduceHp`: a fighter who runs out of HP does not die. They
-/// drop what they are doing and the stadium's clock finds them down.
+/// A fighter who runs out of HP does not die; the stadium's clock finds them
+/// down.
 pub(crate) fn fall(world: &mut World, oid: i32) {
     abort_actions(world, oid);
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
@@ -772,9 +719,6 @@ pub(crate) fn fall(world: &mut World, oid: i32) {
     }
 }
 
-// --- and out again ----------------------------------------------------------
-
-/// `AbstractOlympiadGame.cleanEffects`.
 fn clean_effects(world: &mut World, oid: i32) {
     stop(world, oid);
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
@@ -783,7 +727,6 @@ fn clean_effects(world: &mut World, oid: i32) {
     strip_effects(world, oid);
     crate::game_loop::skills::effects::souls::clear_souls(world, oid);
     crate::game_loop::skills::effects::charges::clear_charges(world, oid);
-    // `setAgathionId(0)`, with no packet.
     crate::game_loop::skills::cubic::clear_agathion(world, oid);
     for summon in servitor::summons_of(world, oid) {
         if !helpers::is_dead(world, summon) {
@@ -796,21 +739,16 @@ fn clean_effects(world: &mut World, oid: i32) {
     crate::game_loop::admin::vitals::heal_creature(world, oid);
 }
 
-/// Target dropped, attack and cast aborted, intention idle.
 pub(crate) fn stop(world: &mut World, oid: i32) {
     crate::game_loop::combat::target::drop_target_notify(world, oid);
     abort_actions(world, oid);
     crate::game_loop::combat::forget_queued_actions(world, oid);
 }
 
-/// `AbstractOlympiadGame.playerStatusBack`.
 fn status_back(world: &mut World, oid: i32) {
     crate::game_loop::admin::transforms::remove_transform(world, oid);
     world.olympiad.in_mode.remove(&oid);
     helpers::send_to_player(world, oid, sp::ex_olympiad_mode(0));
-    // …and back on. Java recalculates here only for a clan member
-    // (`addSkillEffects`); a clanless player kept the runes off until the next
-    // recalculation, a stale-state bug not kept.
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, oid);
     let clan = crate::game_loop::clans::clan_of_or_zero(world, oid);
     if clan != 0 {
@@ -820,13 +758,9 @@ fn status_back(world: &mut World, oid: i32) {
     crate::game_loop::admin::vitals::heal_creature(world, oid);
 }
 
-/// A fighter's `Player._lastLoc`: set by `portPlayerToArena` (Java
-/// `AbstractOlympiadGame.java:184`) and unset by `portPlayerBack`, so
-/// `storeCharBase` saves the pre-arena spot during the match. The match is
-/// dropped at cleanup, right after the port back. A disconnected (or jailed)
-/// fighter is left out: the leave path already moved the stored position, and
-/// Java saving the pre-arena spot for a jailed fighter would let them out of
-/// jail at the next login (J, fixed).
+/// The pre-arena spot to save instead of the arena position. Disconnected and
+/// jailed fighters are left out: for a jailed one it would undo the jail at the
+/// next login.
 pub(crate) fn saved_position(world: &World, oid: i32) -> Option<(i32, i32, i32)> {
     world
         .olympiad
@@ -837,7 +771,6 @@ pub(crate) fn saved_position(world: &World, oid: i32) -> Option<(i32, i32, i32)>
         .and_then(|f| f.return_pos)
 }
 
-/// `AbstractOlympiadGame.portPlayerBack`.
 fn port_back(world: &mut World, f: &Fighter) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&f.object_id) {
         p.pending_revive = false;
@@ -848,10 +781,6 @@ fn port_back(world: &mut World, f: &Fighter) {
     }
 }
 
-/// `OlympiadManager.removeDisconnectedCompetitor`, from `Player.deleteMe`: the
-/// player leaves the waiting lists, and a bout already in the arena is lost.
-/// They are saved where they were before it. (Java saves the arena's own
-/// coordinates and leaves them there at the next login, F259.)
 pub(crate) fn on_leave_world(world: &mut World, oid: i32) {
     let back = forfeit(world, oid);
     if world.olympiad.in_mode.contains(&oid) {
@@ -862,8 +791,6 @@ pub(crate) fn on_leave_world(world: &mut World, oid: i32) {
     super::observer::on_leave_world(world, oid);
 }
 
-/// The same for somebody who is jailed and stays in the world
-/// (`JailHandler.applyToPlayer`); the jail does the teleport.
 pub(crate) fn on_jailed(world: &mut World, oid: i32) {
     forfeit(world, oid);
     if world.olympiad.in_mode.contains(&oid) {
@@ -874,7 +801,6 @@ pub(crate) fn on_jailed(world: &mut World, oid: i32) {
     }
 }
 
-/// A fallen fighter is whole again: the fall was no death.
 fn get_up(world: &mut World, oid: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&oid) {
         p.pending_revive = false;
@@ -888,8 +814,7 @@ fn get_up(world: &mut World, oid: i32) {
     }
 }
 
-/// Off the waiting lists, and a bout past its start is lost. Returns where the
-/// fighter came from.
+/// Returns where the fighter came from.
 fn forfeit(world: &mut World, oid: i32) -> Option<(i32, i32, i32)> {
     world.olympiad.remove_registration(oid);
     let mut back = None;
@@ -905,8 +830,7 @@ fn forfeit(world: &mut World, oid: i32) -> Option<(i32, i32, i32)> {
     back
 }
 
-/// Out of the stadium's instance to `back`, for somebody who is leaving the
-/// world: only the stored position moves.
+/// For a player leaving the world: only the stored position moves.
 pub(super) fn leave_stadium_to(world: &mut World, oid: i32, back: Option<(i32, i32, i32)>) {
     world.objects.remove_component::<InstanceId>(&oid);
     if let Some(place) = back {

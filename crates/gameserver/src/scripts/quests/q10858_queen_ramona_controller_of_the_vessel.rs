@@ -1,9 +1,3 @@
-//! Queen Ramona Controller Of The Vessel (10858) — port of
-//! `dist/game/data/scripts/quests/Q10858_QueenRamonaControllerOfTheVessel/`:
-//! Queen Ramona felled, with a party near, for Kekropus, once, from 102 after
-//! "Superion Appears". F176 on the start button. The fight is in
-//! `scripts/ai/bosses/ramona.rs`.
-
 use crate::scripts::kekropus_boss_quest::KekropusBossQuest;
 
 const RAMONA: i32 = 26143;

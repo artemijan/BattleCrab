@@ -1,18 +1,7 @@
-//! The authentication deadline (`Security.ini`, `docs/SECURITY.md`): a game
-//! connection has `UnauthenticatedTimeout` to authenticate, or it is dropped.
-//!
-//! A real client sends `AuthLogin` right after the handshake, and the login
-//! server confirms it in a round trip, so a few seconds is generous. What
-//! misses it is a port scanner, a stalled bot, or something holding sockets
-//! open. Such a drop is a **strike** against the address, and
-//! `UnauthenticatedStrikesBeforeBan` strikes within
-//! `UnauthenticatedStrikeWindow` put the address on the IP ban list
-//! (`ip_bans`), which both servers refuse on connect.
-//!
-//! A client that did send `AuthLogin` and is still waiting on the login server
-//! is dropped without a strike: a slow or unreachable login server is not the
-//! client's fault, and striking for it would ban real players during an
-//! outage.
+//! A connection must authenticate within `UnauthenticatedTimeout` or it is
+//! dropped and struck; enough strikes ban the IP. One still waiting on the
+//! login server is dropped without a strike, so an outage cannot ban real
+//! players.
 
 use commons::number::ToNumber;
 use std::net::IpAddr;
@@ -25,12 +14,8 @@ use crate::game_loop::world::World;
 use data::model::ticks::ms_to_ticks;
 use db::DbCommand;
 
-/// Above this many tracked addresses, a strike also sweeps out addresses whose
-/// strikes have all aged out, so a scan from many addresses can't grow the map
-/// without bound.
 const SWEEP_ABOVE: usize = 1024;
 
-/// A new connection: start its deadline.
 pub(crate) fn arm(world: &mut World, client_id: u32) {
     let timeout = world.auth_guard.cfg.unauthenticated_timeout_ms;
     if timeout == 0 {
@@ -42,8 +27,8 @@ pub(crate) fn arm(world: &mut World, client_id: u32) {
         .schedule(at, ScheduledTask::AuthDeadline { client_id });
 }
 
-/// The deadline passed. Client ids are never reused within a process, so a
-/// client that is gone or past `Connecting` simply has nothing to answer for.
+/// Client ids are never reused within a process, so a late deadline cannot hit
+/// another client.
 pub(crate) fn on_deadline(world: &mut World, client_id: u32) {
     let Some(ClientSession::Connecting(session)) = world.clients.get(&client_id) else {
         return;
@@ -65,8 +50,6 @@ pub(crate) fn on_deadline(world: &mut World, client_id: u32) {
     strike(world, ip, commons::util::now_millis());
 }
 
-/// One strike against `ip` at `now_ms`; bans it once the strikes in the
-/// window reach the limit.
 pub(crate) fn strike(world: &mut World, ip: IpAddr, now_ms: i64) {
     let cfg = &world.auth_guard.cfg;
     let limit = cfg.unauthenticated_strikes_before_ban.to_usize();

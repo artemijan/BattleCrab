@@ -1,5 +1,3 @@
-//! Fortresses and their sieges (R20), on the real NPCs, zones and seed rows.
-
 use super::*;
 use crate::game_loop::fort::{self, FortTimer, Registration};
 use crate::game_loop::items::ground_items;
@@ -11,19 +9,15 @@ use db::DbCommand;
 use network::server_packets::sm_ids;
 
 const ADENA: i32 = 57;
-/// Shanty: three barracks, sworn to Gludio alone.
 const SHANTY: i32 = 101;
-/// Southern: four commanders and five barracks.
 const SOUTHERN: i32 = 102;
 const LEADER: i32 = 7401;
 const OWNER: i32 = 7402;
 const ATTACKERS: i32 = 500;
 const OWNERS: i32 = 501;
-/// Shanty's flagpole.
 const POLE: (i32, i32, i32) = (-52761, 156_493, -1071);
 const FAR_AWAY: (i32, i32, i32) = (83_400, 148_000, -3_400);
 
-/// The `fort_spawnlist` and `fort_siege_guards` rows the migration seeds.
 fn seeded_fort(id: i32, name: &str, fort_type: i32) -> Fort {
     let rows = |csv: &'static str| {
         csv.lines()
@@ -80,7 +74,6 @@ fn join(world: &mut World, oid: i32, clan: i32) {
     p.clan_id = clan;
 }
 
-/// Two clan leaders far from the two fortresses, which nobody holds.
 fn scene() -> Scene {
     let (mut world, db, _) = quest_test_world();
     world.data = dist::game_data_owned();
@@ -131,7 +124,7 @@ fn take_the_barracks(world: &mut World) {
     }
 }
 
-/// Put `oid` at `at` and in its zones; the visibility region stays the old one.
+/// Puts `oid` in the zones at `at` but leaves its visibility region unchanged.
 fn stand_in_zone(world: &mut World, oid: i32, at: (i32, i32, i32)) {
     let p = world.position_mut(oid);
     (p.x, p.y, p.z) = at;
@@ -146,21 +139,15 @@ fn own(world: &mut World, clan: i32) {
     assert!(fort::set_owner(world, SHANTY, clan, false));
 }
 
-/// `Fort.load`: whoever lives in a fortress is there from the boot, the
-/// garrison waits for a battle. Only a fortress a living clan holds flies its
-/// flag, and only while that clan is undecided do the lords' envoys wait.
 #[test]
 fn a_fortress_stands_with_its_people_and_its_pole() {
     use data::model::fort::{STATE_INDEPENDENT, STATE_UNDECIDED};
     use data::model::static_object::StaticObj;
     use data::static_object_data::StaticObjectTemplate;
     const NPC: i32 = 81_001;
-    /// Castles: one with a lord, one without.
     const HELD: i32 = 1;
     const LORDLESS: i32 = 2;
 
-    // The fortress after a boot with this owner and state: how many of each
-    // role stand, and whether the flag is up.
     let boot = |owner_id: i32, state: i32| {
         let (mut world, _db, _l) = quest_test_world();
         for n in 0..7 {
@@ -176,7 +163,6 @@ fn a_fortress_stands_with_its_people_and_its_pole() {
             y: 0,
             z: 0,
         };
-        // A flagpole is known by its kind and the fortress's name.
         world.data.static_object_data.objects = vec![
             object(1, 1, "Test Keep Chair"),
             object(2, 3, "Another Keep Flagpole"),
@@ -244,7 +230,6 @@ fn a_fortress_stands_with_its_people_and_its_pole() {
     );
 }
 
-/// `Fort.isBorderFortress`: envoys of more than one castle come here.
 #[test]
 fn a_border_fortress_is_courted_by_more_than_one_castle() {
     let envoy = |castle: i32| {
@@ -267,8 +252,6 @@ fn a_border_fortress_is_courted_by_more_than_one_castle() {
     assert!(border(&[4, 4, 5]));
 }
 
-/// The first clan pays 250,000 and the battle begins an hour later; the
-/// merchant is gone for the last ten minutes.
 #[test]
 fn an_hour_after_the_first_registration_the_battle_begins() {
     let mut s = scene();
@@ -308,7 +291,6 @@ fn an_hour_after_the_first_registration_the_battle_begins() {
     assert!(has_sm(&out, sm_ids::THE_FORTRESS_BATTLE_S1_HAS_BEGUN));
 }
 
-/// F260: a battle called off in its last ten minutes brings the merchant back.
 #[test]
 fn a_battle_called_off_brings_the_merchant_back() {
     let mut s = scene();
@@ -323,7 +305,6 @@ fn a_battle_called_off_brings_the_merchant_back() {
     assert!(!crate::game_loop::fort::is_under_siege(&s.world, SHANTY));
 }
 
-/// One barracks taken starts ten minutes; not all taken, and they are back.
 #[test]
 fn the_barracks_come_back_unless_all_of_them_fall() {
     let mut s = scene();
@@ -349,7 +330,6 @@ fn the_barracks_come_back_unless_all_of_them_fall() {
     ));
 }
 
-/// The whole way: the barracks, the flag, the pole, the fortress.
 #[test]
 fn the_flag_on_the_pole_takes_the_fortress() {
     let mut s = scene();
@@ -364,7 +344,6 @@ fn the_flag_on_the_pole_takes_the_fortress() {
         sm_ids::ALL_BARRACKS_ARE_OCCUPIED
     ));
 
-    // The owner's leader is no attacker.
     stand_in_zone(&mut s.world, OWNER, (flag.x, flag.y, flag.z));
     ground_items::pickup_ground_item(&mut s.world, 2, OWNER, flag.ground_oid);
     assert_eq!(s.world.forts[&SHANTY].flags[0].carrier, 0);
@@ -380,11 +359,9 @@ fn the_flag_on_the_pole_takes_the_fortress() {
     let (item, equipped) = worn(&s.world).unwrap();
     assert!(equipped);
 
-    // It stays in the hands, whatever is clicked.
     crate::game_loop::items::handle_use_item(&mut s.world, 1, &use_item_body(item));
     assert_eq!(worn(&s.world), Some((item, true)));
 
-    // The skill goes to the pole of this fortress, from close by.
     let pole = fort::flagpole(&s.world, SHANTY).unwrap();
     let skill = s.world.data.skill_data.get(3318, 1).unwrap().clone();
     let allowed = |world: &World, target| {
@@ -424,7 +401,6 @@ fn the_flag_on_the_pole_takes_the_fortress() {
     assert_eq!(saved, Some(ATTACKERS));
 }
 
-/// The three minutes at the pole, from the carrier's own click.
 fn display_the_flag(world: &mut World, pole: i32) {
     world.objects.add_components(&LEADER, TargetRef(Some(pole)));
     handle_request_magic_skill_use(world, 1, &magic_skill_use_body(3318, false));
@@ -436,7 +412,6 @@ fn display_the_flag(world: &mut World, pole: i32) {
     advance_ticks(world, 60);
 }
 
-/// Dropped by death or by leaving the field, the flag lies at its place again.
 #[test]
 fn a_fallen_carrier_gives_the_flag_back() {
     let mut s = scene();
@@ -461,7 +436,6 @@ fn a_fallen_carrier_gives_the_flag_back() {
     }
 }
 
-/// An hour without a winner: the owner keeps the fortress.
 #[test]
 fn after_an_hour_the_battle_is_over() {
     let mut s = scene();
@@ -476,8 +450,6 @@ fn after_an_hour_the_battle_is_over() {
     assert_eq!(side.siege_state, 0);
 }
 
-/// A lord's envoy waits for the owner's answer and the contract costs a fee
-/// every six hours, which fills the supplies.
 #[test]
 fn a_contract_pays_the_castle_and_fills_the_supplies() {
     let mut s = scene();
@@ -510,14 +482,12 @@ fn a_contract_pays_the_castle_and_fills_the_supplies() {
     assert_eq!((shanty.supply_level, shanty.state), (1, 2));
     assert_eq!(s.world.clans[&OWNERS].blood_oath_count, 1);
     assert_eq!(s.world.castles[0].treasury, fee);
-    // Nothing left to pay with.
     advance_ticks(&mut s.world, period);
     let shanty = &s.world.forts[&SHANTY];
     assert_eq!((shanty.supply_level, shanty.state), (1, 1));
     assert_eq!(s.world.clans[&OWNERS].blood_oath_count, 2);
 }
 
-/// A clan with a castle takes nothing, and taking a castle gives a fortress up.
 #[test]
 fn a_clan_holds_a_castle_or_a_fortress() {
     let mut s = scene();
@@ -535,7 +505,6 @@ fn a_clan_holds_a_castle_or_a_fortress() {
     assert_eq!(fort::fort_of(&s.world, OWNERS), 0);
 }
 
-/// A clan that is gone attacks nothing and holds nothing.
 #[test]
 fn a_dissolved_clan_leaves_the_fortresses() {
     let mut s = scene();
@@ -547,8 +516,6 @@ fn a_dissolved_clan_leaves_the_fortresses() {
     assert!(s.world.forts[&SOUTHERN].start_task.is_none());
 }
 
-/// A rented function ends with its period unless the warehouse pays again,
-/// and a stale timer takes nothing away (F260).
 #[test]
 fn a_function_lasts_as_long_as_it_is_paid() {
     let mut s = scene();
@@ -569,8 +536,6 @@ fn a_function_lasts_as_long_as_it_is_paid() {
     assert!(!ended(&mut s.world, 42));
 }
 
-/// `FunctionTask`: at the end of each period the clan warehouse pays the lease
-/// and a new period starts, until it holds less than the lease.
 #[test]
 fn a_function_renews_itself_from_the_clan_warehouse() {
     let mut s = scene();
@@ -620,8 +585,6 @@ fn a_function_renews_itself_from_the_clan_warehouse() {
         }
     )));
 
-    // The new period armed its own timer: it pays once more, and the 50
-    // adena left do not cover a third.
     advance_ticks(&mut s.world, 601);
     assert!(s.world.forts[&SHANTY].functions.contains_key(&4));
     assert_eq!(held(&s.world), 50, "the second period paid");
@@ -630,7 +593,6 @@ fn a_function_renews_itself_from_the_clan_warehouse() {
     assert_eq!(held(&s.world), 50, "nothing taken for a lost function");
 }
 
-/// The owner restarts in their fortress, and the death window offers it.
 #[test]
 fn the_owner_rises_in_the_fortress() {
     let mut s = scene();
@@ -653,7 +615,6 @@ fn the_owner_rises_in_the_fortress() {
     );
 }
 
-/// The fortress windows of the world map.
 #[test]
 fn the_map_shows_the_owner_and_the_barracks() {
     let mut s = scene();
@@ -686,8 +647,6 @@ fn the_map_shows_the_owner_and_the_barracks() {
     assert!(list.windows(name.len()).any(|w| w == name));
 }
 
-/// A click on a fortress's flagpole targets it, for the flag to be displayed
-/// on. [`a_town_map_from_afar_is_walked_to_and_read`] has the second click.
 #[test]
 fn a_flagpole_can_be_selected() {
     let mut s = scene();
@@ -698,7 +657,6 @@ fn a_flagpole_can_be_selected() {
     assert_eq!(selected.0, Some(pole));
 }
 
-/// Whoever logs in during the battle is on their clan's side.
 #[test]
 fn a_late_attacker_is_on_the_attackers_side() {
     let mut s = scene();
@@ -715,8 +673,6 @@ fn a_late_attacker_is_on_the_attackers_side() {
     drain(&mut s.owner);
 }
 
-/// `StaticObjectClick`: the second click on a town map from afar walks the
-/// player there (`AI_INTENTION_INTERACT`), and the map opens on arrival.
 #[test]
 fn a_town_map_from_afar_is_walked_to_and_read() {
     let mut s = scene();
@@ -759,8 +715,6 @@ fn a_town_map_from_afar_is_walked_to_and_read() {
     assert!(seen, "the map opens on arrival");
 }
 
-/// Third parity audit 1.10, the fortress half: the owners still on the field
-/// when the battle ends leave a closed combat zone — told so, not flagged.
 #[test]
 fn the_fortress_owners_are_not_flagged_when_the_battle_ends() {
     use data::model::components::combat::PvpState;

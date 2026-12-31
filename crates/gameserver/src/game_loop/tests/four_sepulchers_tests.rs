@@ -1,5 +1,3 @@
-//! The Four Sepulchers, and Krateis' Cube's respawn.
-
 use super::area_scripts_tests::{FS_HALL, fs_party, fs_world};
 use super::castle_gate_and_arena_tests::{arrive, fallen_in_the_cube};
 use super::*;
@@ -7,7 +5,6 @@ use crate::game_loop::activities::four_sepulchers as fs;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests;
 
-/// 12:55 on some day, and a minute earlier.
 const FIVE_TO: i64 = 470_000 * 3_600_000 + 55 * 60_000;
 const SIX_TO: i64 = FIVE_TO - 60_000;
 
@@ -29,8 +26,6 @@ fn sepulcher() -> (World, Vec<UnboundedReceiver<bytes::Bytes>>) {
     (world, rxs)
 }
 
-/// Salvation's halls open in the last five minutes of the hour, and only
-/// then; the chapel gatekeepers of the hall can open their gates again.
 #[test]
 fn the_sepulchers_let_people_in_at_five_to_the_hour() {
     let (mut world, _rxs) = sepulcher();
@@ -54,14 +49,12 @@ fn the_sepulchers_let_people_in_at_five_to_the_hour() {
     ));
     let opened = world.comp::<data::model::npc::Npc>(keeper).script_value;
     assert_eq!(opened, 0, "the gatekeeper opens again");
-    // The chest comes on the hour, five minutes on.
     advance_ticks(&mut world, 5 * 60 * 10 - 5);
     assert_eq!(npc_count(&mut world, fs::MYSTERIOUS_CHEST), 0);
     advance_ticks(&mut world, 10);
     assert_eq!(npc_count(&mut world, fs::MYSTERIOUS_CHEST), 1);
 }
 
-/// A cleared wave 2 fills the room again one time in two.
 #[test]
 fn a_cleared_second_room_may_fill_again() {
     let (mut world, _rxs) = sepulcher();
@@ -76,8 +69,6 @@ fn a_cleared_second_room_may_fill_again() {
     assert_eq!(npc_count(&mut world, fs::KEY_CHEST), 0);
 }
 
-/// The goblet goes to each member on the quest, by their own quest, and not
-/// twice.
 #[test]
 fn a_hall_boss_pays_goblets_by_each_members_own_quest() {
     let (mut world, _rxs) = sepulcher();
@@ -85,7 +76,6 @@ fn a_hall_boss_pays_goblets_by_each_members_own_quest() {
         let p = world.position_mut(oid);
         (p.x, p.y, p.z) = (FS_HALL.0, FS_HALL.1, -7218);
     }
-    // 5003 has no quest under way; 5004 already has the goblet.
     world
         .objects
         .get_component_mut::<model::components::social::Quests>(&5003)
@@ -112,8 +102,6 @@ fn a_hall_boss_pays_goblets_by_each_members_own_quest() {
     assert_eq!(item_count(&world, 5004, 7256), 1, "not twice");
 }
 
-/// `respawnEffects`: the fallen get up with the config respawn shares, not
-/// whole.
 #[test]
 fn the_cube_raises_the_fallen_by_the_respawn_shares() {
     let (mut world, b) = fallen_in_the_cube();

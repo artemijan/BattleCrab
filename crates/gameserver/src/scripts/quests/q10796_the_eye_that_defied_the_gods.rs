@@ -1,9 +1,3 @@
-//! The Eye That Defied the Gods (10796) — port of
-//! `dist/game/data/scripts/quests/Q10796_TheEyeThatDefiedTheGods/`: after
-//! 10795, the Hermit has an Ertheia kill two hundred beasts of the valley at
-//! the Wall of Argos, then seek out the Eye of Argos. F176: the start button
-//! checks nothing; the port checks level and race.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED,
     Cond::{Levels, Race},
@@ -17,7 +11,6 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10796_TheEyeThatDefiedTheGods";
 
-// NPCs
 const HERMIT: i32 = 31616;
 const EYE_OF_ARGOS: i32 = 31683;
 pub(in crate::scripts) const MIN_LEVEL: i32 = 70;
@@ -26,7 +19,6 @@ pub(in crate::scripts) const ERTHEIA: i32 = 6;
 const KILL_COUNT: &str = "KillCount";
 const DEFEAT_THE_BEASTS_OF_THE_VALLEY_3: (i32, bool) = (579_611, true);
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (HERMIT, Created, "31616-01.htm"),
     (HERMIT, At(1), "31616-05.html"),
@@ -35,7 +27,6 @@ const TALK: &[TalkPage] = &[
     (EYE_OF_ARGOS, Completed, ALREADY_COMPLETED),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "no_level.html"),
     (Race(ERTHEIA), "noErtheia.html"),

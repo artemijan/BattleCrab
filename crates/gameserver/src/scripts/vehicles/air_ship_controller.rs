@@ -1,7 +1,3 @@
-//! The clan airship docks' controllers (`vehicles/AirShipController` and its
-//! four subclasses): their page, and summon / board / register. The rest is
-//! `game_loop::space::clan_airships`.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::clan_airships::{self, DOCKS};
 

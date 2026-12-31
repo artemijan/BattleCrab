@@ -1,11 +1,6 @@
-//! What the quests pay, and to whom: on the real templates and htmls.
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, give_quest, npc_here, talk_page, ti_world};
 
-/// Leona's most common prize for 775 is the Blackbird Clan Basic
-/// Supply Box. Java gave a Chaos Fragment there, a quest item the quest's
-/// exit took straight back, so most missions paid no box.
 #[test]
 fn leona_pays_the_basic_box_not_a_fragment() {
     const CHAOS: &str = "Q00775_RetrievingTheChaosFragment";
@@ -21,8 +16,8 @@ fn leona_pays_the_basic_box_not_a_fragment() {
     assert_eq!(item_count(&world, PLAYER, FRAGMENT), 0);
 }
 
-/// Nerupa pays 675's largest mission with Java's 7,486,978 adena,
-/// not three times the smallest sum (7,486,977).
+/// The largest mission pays 7,486,978 adena, not three times the smallest sum
+/// (7,486,977).
 #[test]
 fn nerupa_pays_the_largest_petal_mission_javas_sum() {
     const A_THREAD: &str = "Q00675_WhatTheThreadOfThePastShows";
@@ -37,9 +32,6 @@ fn nerupa_pays_the_largest_petal_mission_javas_sum() {
     assert_eq!(item_count(&world, PLAYER, 48_399), 1, "the advanced box");
 }
 
-/// 841, 843 and 846 pay whatever the level, as Java's do: a player who has
-/// since lost a level still gets the box. The port had added a level gate that
-/// made Irene (841) and Dinford (846) answer nothing.
 #[test]
 fn a_supply_box_is_paid_below_the_quests_level() {
     // (quest, its number, a level short, cond, NPC, the basic box)
@@ -65,8 +57,6 @@ fn a_supply_box_is_paid_below_the_quests_level() {
     }
 }
 
-/// 460: Filaur takes the fragments only with all twenty of them, as Java's
-/// talk asks; his button is held to the same.
 #[test]
 fn q460_filaur_wants_the_twenty_fragments() {
     const Q460: &str = "Q00460_PreciousResearchMaterial";
@@ -89,7 +79,6 @@ fn q460_filaur_wants_the_twenty_fragments() {
     assert_eq!(item_count(&world, PLAYER, TEREDOR_EGG_FRAGMENT), 0);
 }
 
-/// 905: the pay buttons want level 85, as every button does in Java.
 #[test]
 fn q905_pay_wants_level_85() {
     const Q905: &str = "Q00905_RefinedDragonBlood";

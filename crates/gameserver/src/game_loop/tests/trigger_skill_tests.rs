@@ -1,10 +1,3 @@
-//! `TriggerSkillByDamageDealt` — chance-on-hit skill triggers (G19).
-//!
-//! Sword/Blunt Weapon Mastery 205, Dagger Mastery 209 and Dance of Shadows 366
-//! all carry one. Each fires a short self- or party-buff when the carrier lands
-//! a qualifying hit; before this slice the effect was unparsed, so the masteries
-//! were passives whose on-hit half did nothing.
-
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
@@ -18,13 +11,10 @@ const MOB_OID: i32 = NPC_OID;
 const CARRIER: i32 = 9900;
 const TRIGGERED: i32 = 9901;
 
-/// The combat world with the dummy [`MOB_ID`].
 pub(super) fn trigger_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     combat_world_of(10.0, [(MOB_ID, "Monster", 5, 5000.0)])
 }
 
-/// Build a carrier skill holding one `TriggerSkillByDamageDealt`, plus the skill it
-/// triggers (a plain 60s stat buff, so "did it fire" is just "is the buff up").
 fn install(world: &mut World, effect: SkillEffect) {
     use data::model::skill::Skill;
 
@@ -67,8 +57,6 @@ fn a_trigger(chance: i32, is_critical: bool) -> SkillEffect {
     )
 }
 
-/// A dealt trigger with Java's defaults for the hit-kind flags: normal attacks
-/// only, no reflect, any weapon.
 fn dealt(trigger: DamageTrigger, is_critical: bool) -> SkillEffect {
     SkillEffect::TriggerSkillByDamageDealt {
         trigger,
@@ -84,20 +72,10 @@ fn triggered(world: &World, oid: i32) -> bool {
     has_buff(world, oid, TRIGGERED)
 }
 
-/// Land one normal hit of `damage`, critical or not.
 fn swing(world: &mut World, damage: i32, crit: bool) {
     combat::handle_attack_hit(world, PLAYER, MOB_OID, damage, false, crit, 0);
 }
 
-// ---------------------------------------------------------------------------
-// Firing
-// ---------------------------------------------------------------------------
-
-/// The gates of a 100 % non-crit trigger, against the hit that passes them all:
-/// - no carrier skill, no trigger: it comes from the attacker's skill book, not
-///   from the attack itself;
-/// - `damage < minDamage` bails, so the floor itself qualifies;
-/// - `attacker == target` bails: nobody triggers off hitting themselves.
 #[test]
 fn a_hit_fires_the_trigger_unless_a_gate_stops_it() {
     for (label, carrier, min_damage, damage, target, fires) in [
@@ -123,10 +101,6 @@ fn a_hit_fires_the_trigger_unless_a_gate_stops_it() {
     }
 }
 
-/// **`isCritical` is an equality test, not a minimum.** An `isCritical=false`
-/// trigger fires only on *non*-crits; `isCritical=true` only on crits. Dance of
-/// Shadows 366 ships one of each, so getting this backwards would silently
-/// halve or double it.
 #[test]
 fn is_critical_matches_the_hit_exactly() {
     for is_critical in [false, true] {
@@ -141,9 +115,6 @@ fn is_critical_matches_the_hit_exactly() {
     }
 }
 
-/// `chance == 0` is Java's explicit early bail, distinct from "rolled and
-/// lost": `Rnd.get(100) > chance` alone would let a roll of 0 through, as it
-/// does for a chance of 1.
 #[test]
 fn a_zero_chance_trigger_never_fires() {
     let (mut world, _db, _l) = armed(a_trigger(0, false));
@@ -163,9 +134,6 @@ fn a_zero_chance_trigger_never_fires() {
     );
 }
 
-/// The refresh guard: Java re-casts only when the buff is absent or at a lower
-/// level, so a trigger that is already up is not renewed by every swing: its
-/// 60 s run out on time, and the next hit after that fires it again.
 #[test]
 fn an_already_active_trigger_is_not_recast() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
@@ -180,7 +148,6 @@ fn an_already_active_trigger_is_not_recast() {
     swing(&mut world, 1, false);
     let first = expiry(&world);
     assert_eq!(first, Some(world.tick + 600), "the buff landed for 60 s");
-    // 1-damage hits keep the 100 HP dummy alive for all of them.
     for _ in 0..5 {
         advance_ticks(&mut world, 20);
         swing(&mut world, 1, false);
@@ -197,12 +164,6 @@ fn an_already_active_trigger_is_not_recast() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Salvation's full parameter set
-// ---------------------------------------------------------------------------
-
-/// Register `id` at `level` as a plain 60 s pump, the shape every triggered
-/// skill below takes, with `edit` applied on top.
 fn pump(world: &mut World, id: i32, level: i32, edit: impl FnOnce(&mut data::model::skill::Skill)) {
     use data::model::skill::Skill;
 
@@ -235,15 +196,10 @@ fn armed(effect: SkillEffect) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkC
     (world, db, l)
 }
 
-/// One `reduceCurrentHp` from the player onto the mob with an explicit hit
-/// context — the shape skill, reflect and `DoT` damage arrive in.
 fn land_hit(world: &mut World, hit: combat::DamageHit) {
     combat::apply_physical_damage(world, PLAYER, MOB_OID, 1.0, hit);
 }
 
-/// `allowNormalAttack`/`allowSkillAttack` split the two kinds of hit by
-/// `skill == null`. The defaults (normal yes, skill no) ignore a skill hit;
-/// a skill-only trigger is the mirror image.
 #[test]
 fn allow_flags_split_swings_from_skill_hits() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
@@ -268,8 +224,6 @@ fn allow_flags_split_swings_from_skill_hits() {
     assert!(triggered(&world, PLAYER), "skill-only: a skill hit fires");
 }
 
-/// Reflected damage and `DoT` ticks are both excluded by default; `allowReflect`
-/// lets the former through, nothing lets the latter.
 #[test]
 fn reflect_and_dot_hits_are_gated() {
     let reflect = combat::DamageHit {
@@ -304,7 +258,6 @@ fn reflect_and_dot_hits_are_gated() {
     );
 }
 
-/// The attacker-level window and `attackerType` both gate on the attacker.
 #[test]
 fn attacker_level_and_type_gate_the_attacker() {
     let (mut world, _db, _l) = armed(dealt(
@@ -338,8 +291,6 @@ fn attacker_level_and_type_gate_the_attacker() {
     assert!(triggered(&world, PLAYER), "but is a Playable");
 }
 
-/// `targetType=TARGET` resolves from the attacker onto the creature it hit, so
-/// the triggered buff lands on the mob rather than the player.
 #[test]
 fn target_type_target_lands_on_the_creature_hit() {
     let (mut world, _db, _l) = armed(dealt(
@@ -354,9 +305,6 @@ fn target_type_target_lands_on_the_creature_hit() {
     assert!(!triggered(&world, PLAYER), "not on the attacker");
 }
 
-/// `triggerCast` spends the triggered skill's raw `reuseDelay` through
-/// `disableSkill`: no re-fire until it lifts, and no reuse *timestamp* — so
-/// nothing for `SkillCoolTime` or the save to carry.
 #[test]
 fn a_triggered_reuse_locks_the_skill_without_a_timestamp() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
@@ -381,8 +329,6 @@ fn a_triggered_reuse_locks_the_skill_without_a_timestamp() {
     assert!(triggered(&world, PLAYER), "fires again once the lock lifts");
 }
 
-/// `triggerSkills` is a ladder: the target's current rung is silently removed
-/// and the next one cast; standing on the last rung fires nothing.
 #[test]
 fn trigger_skills_climb_a_ladder() {
     const RUNG2: i32 = 9902;
@@ -408,7 +354,6 @@ fn trigger_skills_climb_a_ladder() {
     );
 }
 
-/// `skillLevelScaleTo` steps the target's copy one level per fire, to the cap.
 #[test]
 fn skill_level_scale_to_steps_up_to_the_cap() {
     let (mut world, _db, _l) = armed(dealt(
@@ -432,8 +377,6 @@ fn skill_level_scale_to_steps_up_to_the_cap() {
     assert_eq!(seen, vec![Some(1), Some(2), Some(3), Some(3)]);
 }
 
-/// A passive carrier whose `<passiveConditions>` fail never started its
-/// effects in Java, so its trigger is not listening.
 #[test]
 fn a_passive_carrier_off_its_conditions_does_not_fire() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
@@ -447,9 +390,6 @@ fn a_passive_carrier_off_its_conditions_does_not_fire() {
     assert!(!triggered(&world, PLAYER), "no dagger, no listener");
 }
 
-/// `TriggerSkillByDamageReceived` casts as the *bearer* when the fired skill is
-/// itself `SELF`-targeted, and as the attacker otherwise — visible in whose
-/// `disableSkill` the fired skill's reuse lands on.
 #[test]
 fn a_received_trigger_picks_its_caster_by_the_fired_skills_target_type() {
     use data::model::components::skills::DisabledSkills;
@@ -477,10 +417,6 @@ fn a_received_trigger_picks_its_caster_by_the_fired_skills_target_type() {
     }
 }
 
-/// Java's order inside `Attackable.reduceCurrentHp`: hate first, then the
-/// damage events, and only then `reduceHp`'s HP-block refusal. So a hit on an
-/// HP-blocked mob still fires the attacker's trigger and still draws hate —
-/// it just takes no HP.
 #[test]
 fn an_hp_blocked_mob_still_hears_the_hit() {
     let (mut world, _db, _l) = armed(a_trigger(100, false));
@@ -503,10 +439,6 @@ fn an_hp_blocked_mob_still_hears_the_hit() {
     assert!(hate > 0.0, "and the hit still drew hate: {hate}");
 }
 
-/// `TriggerSkillByDamageReceived`'s `hpPercent` reads `getCurrentHpPercent()`,
-/// which is `(int) (curHp * 100 / maxHp)`: at 50.9 % the bearer counts as at
-/// 50 and a 50 bound passes, at 51.5 % it does not. The port compared the
-/// unrounded share, so 50.9 failed.
 #[test]
 fn a_received_trigger_reads_the_hp_percent_as_an_int() {
     for (share, fires) in [(0.509, true), (0.515, false)] {

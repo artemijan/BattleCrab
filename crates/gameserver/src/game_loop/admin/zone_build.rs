@@ -1,10 +1,5 @@
-//! `AdminZoneBuild` and `ZoneBuildManager`: a GM draws a zone polygon by
-//! clicking the ground while "Draw" is on, sees it as an `ExServerPrimitive`
-//! outline, and saves it as a `ScriptZone` `NPoly` file under `data/zones/`.
-//!
-//! The saved file is the datapack shape Java writes; the port's zone loader
-//! reads a fixed list of files, so a saved zone takes effect only once it is
-//! merged into one of those.
+//! A saved zone takes effect only once merged into one of the files the zone
+//! loader reads.
 
 use super::send_message;
 use crate::game_loop::helpers::send_to_client;
@@ -17,12 +12,10 @@ use std::fmt::Write as _;
 
 const RED: u32 = 0x00FF_0000;
 const GREEN: u32 = 0x0000_FF00;
-/// Points a packet carries before the drawing rolls over to the next name.
 const PER_PACKET: usize = 10;
 
 const HTML_DELETE_BUTTON: &str = "<button value=\"Delete\" action=\"bypass -h admin_zone_build_delete %d\" width=65 height=21 back=\"L2UI_CT1.Button_DF_Down\" fore=\"L2UI_CT1.Button_DF\">";
 
-/// `AdminZoneBuild.onCommand`.
 pub(super) fn admin_zone_build(
     world: &mut World,
     client_id: u32,
@@ -51,8 +44,6 @@ pub(super) fn admin_zone_build(
             send_html(world, client_id, object_id);
         }
         "admin_zone_build_delete" => {
-            // `StringUtil.isNumeric`: digits only, so a negative entry is
-            // ignored here rather than by `deleteEntry`'s range check.
             if let Some(entry) = args
                 .first()
                 .filter(|a| !a.is_empty() && a.bytes().all(|b| b.is_ascii_digit()))
@@ -63,7 +54,6 @@ pub(super) fn admin_zone_build(
             }
         }
         _ => {
-            // `admin_zone_build_save`: `addAction(ADMIN_SAVE_ZONE)` + the dialog.
             builder_mut(world, object_id).save_pending = true;
             send_to_client(
                 world,
@@ -82,7 +72,6 @@ fn points_of(world: &World, object_id: i32) -> Vec<(i32, i32, i32)> {
     world.comp_or(object_id, Vec::new(), |b: &ZoneBuilder| b.points.clone())
 }
 
-/// `AdminZoneBuild.sendHtml`.
 fn send_html(world: &World, client_id: u32, object_id: i32) {
     let drawing = world
         .objects
@@ -107,7 +96,6 @@ fn send_html(world: &World, client_id: u32, object_id: i32) {
     );
 }
 
-/// `ZoneBuildManager.getPathsForHtml`.
 fn paths_for_html(points: &[(i32, i32, i32)]) -> String {
     if points.is_empty() {
         return String::new();
@@ -124,8 +112,6 @@ fn paths_for_html(points: &[(i32, i32, i32)]) -> String {
     sb
 }
 
-/// `ZoneBuildManager.addPoint`, from a click while drawing: record it, say
-/// so (`Location.toString`), redraw and reopen the builder window.
 pub(crate) fn add_point(world: &mut World, object_id: i32, client_id: u32, at: (i32, i32, i32)) {
     builder_mut(world, object_id).points.push(at);
     let (x, y, z) = at;
@@ -138,14 +124,10 @@ pub(crate) fn add_point(world: &mut World, object_id: i32, client_id: u32, at: (
     send_html(world, client_id, object_id);
 }
 
-/// How many packets [`display_zones`] spreads `n` points over.
 fn packet_count(n: usize) -> usize {
     if n == 0 { 0 } else { 1 + (n - 1) / PER_PACKET }
 }
 
-/// `ZoneBuildManager.displayZones`: the points in red, numbered, joined by
-/// green lines; ten points a packet (`ZoneBuilder1`, `ZoneBuilder2`, …), each
-/// later packet anchored on the point before its first.
 fn display_zones(world: &World, client_id: u32, object_id: i32) {
     let points = points_of(world, object_id);
     if points.is_empty() {
@@ -183,8 +165,7 @@ fn display_zones(world: &World, client_id: u32, object_id: i32) {
     }
 }
 
-/// The erase frame for one `ZoneBuilder` packet: Java re-sends the name with
-/// a lone green point parked at z `Short.MIN_VALUE`.
+/// A packet is erased by resending its name with a lone point at z `i16::MIN`.
 fn erase_frame(world: &World, client_id: u32, number: usize, x: i32, y: i32) {
     send_to_client(
         world,
@@ -205,9 +186,6 @@ fn erase_frame(world: &World, client_id: u32, number: usize, x: i32, y: i32) {
     );
 }
 
-/// `ZoneBuildManager.clearZone`: forget the points and erase every packet
-/// the drawing used (the first anchored on the GM, the rest on the point
-/// before each packet's first, as Java writes them).
 fn clear_zone(world: &mut World, client_id: u32, object_id: i32) {
     let points = std::mem::take(&mut builder_mut(world, object_id).points);
     if points.is_empty() {
@@ -227,12 +205,6 @@ fn clear_zone(world: &mut World, client_id: u32, object_id: i32) {
     }
 }
 
-/// `ZoneBuildManager.deleteEntry`: drop one point and redraw; one point or
-/// fewer left clears the whole drawing.
-///
-/// **F162:** when the deletion drops the drawing below a multiple of ten
-/// points, Java redraws only the packets still needed and leaves the last
-/// one's old point and line on screen. Here that packet is erased.
 fn delete_entry(world: &mut World, client_id: u32, object_id: i32, entry: usize) {
     let points = points_of(world, object_id);
     if entry >= points.len() {
@@ -253,8 +225,6 @@ fn delete_entry(world: &mut World, client_id: u32, object_id: i32, entry: usize)
     display_zones(world, client_id, object_id);
 }
 
-/// Java `DlgAnswer`'s `ADMIN_SAVE_ZONE` branch. Returns `true` when the
-/// answer was this dialog's.
 pub(crate) fn handle_save_answer(
     world: &mut World,
     object_id: i32,
@@ -273,8 +243,6 @@ pub(crate) fn handle_save_answer(
     true
 }
 
-/// `ZoneBuildManager.buildZone`: write the points as a `ScriptZone` `NPoly`,
-/// ±1000 around the first point's z, then clear the drawing.
 fn build_zone(world: &mut World, client_id: u32, object_id: i32) {
     let points = points_of(world, object_id);
     if points.is_empty() {
@@ -299,7 +267,6 @@ fn build_zone(world: &mut World, client_id: u32, object_id: i32) {
     sb.push_str("\t</zone>\n</list>");
     let path = format!("{}{file_name}", world.data.root);
     if let Err(e) = std::fs::write(&path, sb) {
-        // Java prints the stack trace and says nothing to the GM.
         tracing::warn!("Could not save zone to {path}: {e}");
         return;
     }

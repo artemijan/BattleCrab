@@ -1,13 +1,3 @@
-//! The Cavern of the Pirate Captain by day (instances 133 and 135) — port of
-//! `dist/game/data/scripts/ai/bosses/Zaken/CavernOfThePirateCaptain.java`:
-//! fifteen rooms on three floors, and Zaken hides in one of them. A candle at
-//! one of its four corners burns blue; any other burns red and calls his crew.
-//! With the four found he shows himself.
-//!
-//! F234. The difficult Zaken never spoke, for the script compared the
-//! instance's template with his own id. Two blue candles lit within half a
-//! second of one another, as the last two, called his crew twice.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
 use commons::number::ToNumber;
@@ -21,8 +11,8 @@ const TEMPLATE_83: i32 = 135;
 
 const SEALED_VORPAL_RING: i32 = 15763;
 const SEALED_VORPAL_EARRING: i32 = 15764;
-/// For the difficult Zaken dead within so many minutes: the jewel and its
-/// chance.
+/// (Zaken dead within so many minutes, jewel, chance); the difficult Zaken
+/// only.
 const VORPAL_JEWELS: [(i64, i32, i32); 3] = [
     (5, SEALED_VORPAL_RING, 50),
     (10, SEALED_VORPAL_EARRING, 30),
@@ -30,7 +20,6 @@ const VORPAL_JEWELS: [(i64, i32, i32); 3] = [
 ];
 const TICKS_A_MINUTE: i64 = 600;
 
-/// The floors are alike.
 const FLOORS: [i32; 3] = [-3498, -3226, -2954];
 const CANDLES: [(i32, i32); 12] = [
     (53313, 220_133),
@@ -46,7 +35,6 @@ const CANDLES: [(i32, i32); 12] = [
     (57215, 220_133),
     (57215, 218_079),
 ];
-/// The five rooms of a floor, and the candles at their corners.
 const ROOMS: [(i32, i32, [usize; 4]); 5] = [
     (54240, 220_133, [0, 2, 3, 5]),
     (54240, 218_073, [1, 4, 3, 6]),
@@ -54,11 +42,8 @@ const ROOMS: [(i32, i32, [usize; 4]); 5] = [
     (56289, 220_133, [7, 10, 5, 8]),
     (56289, 218_073, [9, 11, 6, 8]),
 ];
-/// The room of a floor whose crew comes to each red candle.
 const CREW_ROOMS: [usize; 12] = [0, 1, 0, 2, 1, 2, 2, 3, 2, 4, 3, 4];
 
-/// What the instance keeps: whether it is set up, the tick it began at, his
-/// room, and the blue candles found.
 const READY: &str = "ready";
 const BEGUN: &str = "begun";
 const ROOM: &str = "zakenRoom";
@@ -77,8 +62,6 @@ const WHO_DARES_AWAKEN_THE_MIGHTY_ZAKEN: i32 = 1_800_867;
 
 pub struct CavernOfThePirateCaptain;
 
-/// One of the template's monsters in a room of the fifteen, after `player`
-/// unless it is Zaken.
 fn call(ctx: &mut QuestCtx, world: i32, who: &str, room: usize, player: Option<i32>) {
     let npc_id = ctx.instance_template_int(world, who);
     let (mut x, mut y, _) = ROOMS[room % 5];
@@ -87,13 +70,11 @@ fn call(ctx: &mut QuestCtx, world: i32, who: &str, room: usize, player: Option<i
         y += ctx.roll(350);
     }
     let mob = ctx.add_spawn(npc_id, (x, y, FLOORS[room / 5], 0), false, 0, world);
-    // Java `addAttackPlayerDesire(mob, player)` with no instance check.
     if let (Some(mob), Some(player)) = (mob, player) {
         ctx.npc_attack_player_desire(mob, player);
     }
 }
 
-/// Which of the thirty-six candles this is.
 fn candle_at(ctx: &QuestCtx, npc: i32) -> Option<usize> {
     let (x, y, z) = pos_of(ctx.world, npc)?;
     let candle = CANDLES.iter().position(|&c| c == (x, y))?;
@@ -103,7 +84,6 @@ fn candle_at(ctx: &QuestCtx, npc: i32) -> Option<usize> {
 
 impl QuestScript for CavernOfThePirateCaptain {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -143,9 +123,6 @@ impl QuestScript for CavernOfThePirateCaptain {
         None
     }
 
-    /// `onInstanceCreated` with the first player in, and the clock for each.
-    /// Java puts Zaken there at once, unseen and unable to act; here he comes
-    /// when he shows himself.
     fn on_instance_enter(&self, ctx: &mut QuestCtx, world: i32, _first_enter: bool) {
         let now = ctx.world.tick;
         if ctx.instance_param(world, READY) == 0 {
@@ -197,7 +174,8 @@ impl QuestScript for CavernOfThePirateCaptain {
             BURN_BLUE => {
                 ctx.npc_set_display_effect(npc, 1);
                 ctx.add_timer(BLUE_GLOW, 3000, npc, player);
-                // Counted as it takes fire, so that only one is the fourth.
+                // Count the candle as it takes fire, so that only one can be
+                // the fourth.
                 let found = ctx.instance_param(world, FOUND) + 1;
                 ctx.set_instance_param(world, FOUND, found);
                 if found == 4 {

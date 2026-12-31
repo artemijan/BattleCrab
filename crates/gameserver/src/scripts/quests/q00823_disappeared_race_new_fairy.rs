@@ -1,10 +1,3 @@
-//! Disappeared Race New Fairy (823) — port of
-//! `dist/game/data/scripts/quests/Q00823_DisappearedRaceNewFairy/`: The
-//! stamens of the transformed nymphs for Mimyu: 100 to 300 of them, more for
-//! those the Mother Tree Guardians trust, daily, from 102. F176 on the start
-//! button. F237: the larger missions could be taken by a forged button, or
-//! changed for another once under way.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};
@@ -20,10 +13,8 @@ const INTERMEDIATE_SUPPLY_BOX: i32 = 47179;
 const ADVANCED_SUPPLY_BOX: i32 = 47180;
 const MIN_LEVEL: i32 = 102;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30747-00.htm")];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::MotherTreeGuardians,
     npc: MIMYU,

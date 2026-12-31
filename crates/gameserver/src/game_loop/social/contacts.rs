@@ -1,7 +1,3 @@
-//! The mail contact list (Java `ContactList` and the three
-//! `RequestEx*ContactList` packets): up to 100 character names a player can
-//! address mail to, stored in `character_contacts`.
-
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::mail::{self, mail_request};
 use crate::game_loop::world::World;
@@ -15,7 +11,6 @@ fn contacts(world: &World, player: i32) -> Vec<String> {
     world.comp_or(player, Vec::new(), |c: &Contacts| c.0.clone())
 }
 
-/// `RequestExShowContactList`.
 pub(crate) fn handle_request_ex_show_contact_list(world: &mut World, client_id: u32) {
     if !world.cfg.general.allow_mail {
         return;
@@ -27,7 +22,6 @@ pub(crate) fn handle_request_ex_show_contact_list(world: &mut World, client_id: 
     send_to_player(world, player, server_packets::ex_show_contact_list(&names));
 }
 
-/// `RequestExAddContactToContactList`: [`add`], then `ExConfirmAddingContact`.
 pub(crate) fn handle_request_ex_add_contact(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, name)) = mail_request::<String>(world, client_id, body) else {
         return;
@@ -40,7 +34,6 @@ pub(crate) fn handle_request_ex_add_contact(world: &mut World, client_id: u32, b
     );
 }
 
-/// `RequestExDeleteContactFromContactList`.
 pub(crate) fn handle_request_ex_delete_contact(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, name)) = mail_request::<String>(world, client_id, body) else {
         return;
@@ -48,7 +41,6 @@ pub(crate) fn handle_request_ex_delete_contact(world: &mut World, client_id: u32
     remove(world, player, &name);
 }
 
-/// Java `ContactList.add`, its checks in its order.
 fn add(world: &mut World, player: i32, name: &str) -> bool {
     let list = contacts(world, player);
     let own_name = world
@@ -112,7 +104,6 @@ fn add(world: &mut World, player: i32, name: &str) -> bool {
     true
 }
 
-/// Java `ContactList.remove`.
 fn remove(world: &mut World, player: i32, name: &str) {
     if !contacts(world, player).iter().any(|c| c == name) {
         send_sm_to_player(

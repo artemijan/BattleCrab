@@ -1,7 +1,3 @@
-//! `RequestDestroyItem` in Java's order (R12i): the count, store, request,
-//! hero and worn-item branches, the closing message, and a GM's reach into
-//! another player's bag.
-
 use super::*;
 use data::item_data::SLOT_R_HAND;
 use data::item_data::kinds::ItemKind;
@@ -12,7 +8,6 @@ const ARROWS: i32 = 7821;
 const SWORD: i32 = 7822;
 const HERO_SWORD: i32 = 6611;
 
-/// `RequestDestroyItem` from client `client_id`.
 fn destroy(world: &mut World, client_id: u32, oid: i32, count: i64) {
     let body = packet_body(&[&oid, &count]);
     send(world, client_id, cop::REQUEST_DESTROY_ITEM, body);
@@ -35,7 +30,6 @@ fn setup() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// Every refusal tells why and takes nothing.
 #[test]
 fn a_refused_destroy_takes_nothing() {
     type Prepare = fn(&mut World);
@@ -95,8 +89,6 @@ fn augment_sword(world: &mut World) {
     world.bag_mut(PLAYER).set_augmentation(60_032, 0, 111, 222);
 }
 
-/// `Item.isDestroyable()`: at `AltAllowAugmentDestroy = True` an augmented item
-/// goes like any other.
 #[test]
 fn an_augmented_item_is_destroyed_when_allowed() {
     let (mut world, _rx) = setup();
@@ -106,8 +98,6 @@ fn an_augmented_item_is_destroyed_when_allowed() {
     assert_eq!(item_count(&world, PLAYER, SWORD), 0);
 }
 
-/// `destroyItemByItemId` of two of a non-stackable item with one unworn copy
-/// destroys nothing (`INCORRECT_ITEM_COUNT_2`); the port used to take the one.
 #[test]
 fn a_short_non_stackable_destroy_takes_nothing() {
     let (mut world, mut rx) = setup();
@@ -119,8 +109,6 @@ fn a_short_non_stackable_destroy_takes_nothing() {
     assert!(has_sm(&drain(&mut rx), sm_ids::INCORRECT_ITEM_COUNT_2));
 }
 
-/// The closing message names the item, with the count when more than one, and
-/// an `InventoryUpdate` goes out. An object id held nowhere changes nothing.
 #[test]
 fn the_destroyed_item_disappears_with_a_message() {
     let (mut world, mut rx) = setup();
@@ -141,7 +129,6 @@ fn the_destroyed_item_disappears_with_a_message() {
     assert!(inv_item(&world, PLAYER, ARROWS).is_none(), "all gone");
 }
 
-/// A worn item comes off with its message before it goes.
 #[test]
 fn a_worn_item_is_unequipped_with_its_message() {
     let (mut world, mut rx) = setup();
@@ -154,8 +141,6 @@ fn a_worn_item_is_unequipped_with_its_message() {
     assert!(has_sm(&pkts, sm_ids::S1_HAS_DISAPPEARED));
 }
 
-/// A GM's destroy of an object id in another player's bag goes through
-/// `admin_delete_item`; a player's is refused.
 #[test]
 fn a_gm_can_destroy_another_player_s_item() {
     let (mut world, ..) = admin_world();

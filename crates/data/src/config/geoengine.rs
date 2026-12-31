@@ -1,26 +1,16 @@
-//! `GeoEngine.ini` — port of the `GEOENGINE_CONFIG_FILE` block of `Config.java`.
-
 use commons::config::PropertiesParser;
 
 pub const GEOENGINE_CONFIG_FILE: &str = "config/GeoEngine.ini";
 
 pub struct GeoEngineConfig {
-    /// `PathFinding`: 0 = geodata checks disabled, 1 = path node files,
-    /// 2 = cell pathfinding. The Rust port treats any non-zero value as
-    /// "geodata movement checks on + cell pathfinding" (the geo-node file
-    /// variant of mode 1 was never ported — Java's own default is 2).
+    /// 0 disables geodata checks; any other value means geodata movement checks
+    /// plus cell pathfinding.
     pub path_finding: i32,
-    /// `GeoDataPath`: directory scanned for `{x}_{y}.l2j` region files.
     pub geodata_path: String,
-    /// `GeoEditPath`: where `//geosave`/`//geosaveall` write edited regions
-    /// (`Config.GEOEDIT_PATH`). Never read back — the server always loads from
-    /// `geodata_path`, so a save is an export for the GM to move over.
+    /// Never read back: the server always loads from `geodata_path`, so a save
+    /// is an export.
     pub geoedit_path: String,
-    /// `AvoidObstructedPathNodes` (default true): `canMoveToTarget` refuses a
-    /// line through any cell not open on all four sides.
     pub avoid_obstructed_path_nodes: bool,
-    /// The `PathFinding` tuning knobs (buffers, weights, postfilter),
-    /// handed to the path worker.
     pub path: PathConfig,
 }
 
@@ -57,24 +47,14 @@ impl GeoEngineConfig {
     }
 }
 
-/// The pathfinding tuning block of `GeoEngine.ini` (`Config.java` geoengine
-/// section). Defaults match Java's.
 #[derive(Debug, Clone)]
 pub struct PathConfig {
-    /// Buffer map sizes parsed from `PathFindBuffers` (counts dropped —
-    /// see the `geo::path` module note), ascending.
     pub buffer_sizes: Vec<i32>,
-    /// `LowWeight`: cost bias of a plain cardinal step.
     pub low_weight: f64,
-    /// `MediumWeight`: step next to an obstacle.
     pub medium_weight: f64,
-    /// `HighWeight`: step onto a constrained cell (missing exits / z jump).
     pub high_weight: f64,
-    /// `AdvancedDiagonalStrategy`: expand diagonal neighbours too.
     pub advanced_diagonal_strategy: bool,
-    /// `DiagonalWeight`: cost bias of a diagonal step.
     pub diagonal_weight: f64,
-    /// `MaxPostfilterPasses`: 0 disables the LOS postfilter.
     pub max_postfilter_passes: i32,
 }
 
@@ -86,24 +66,15 @@ impl Default for PathConfig {
             medium_weight: 2.0,
             high_weight: 3.0,
             advanced_diagonal_strategy: true,
-            // `GeoEngineConfig` reads the weights as `float`s.
             diagonal_weight: f64::from(0.707f32),
             max_postfilter_passes: 3,
         }
     }
 }
 
-/// Parse the `PathFindBuffers` value ("100x6;128x6;…") into the map sizes,
-/// in file order: Java's `alloc` takes the first size that fits, so a
-/// misordered list picks a larger buffer than needed there too.
-///
-/// A malformed entry (not exactly `size x count` after Java's `split`, or a
-/// number `Integer.parseInt` refuses) makes Java's `PathFinding` constructor
-/// throw `Error("CellPathFinding: load aborted")`, and every path search
-/// after it fails; the port logs it and keeps no buffer, so every search
-/// finds no path.
+/// The first size that fits is used, so file order matters. A malformed entry
+/// leaves no buffer, so every path search finds no path.
 pub fn parse_buffer_sizes(spec: &str) -> Vec<i32> {
-    /// Java `String.split` with no limit: trailing empty pieces are dropped.
     fn java_split(s: &str, sep: char) -> Vec<&str> {
         let mut parts: Vec<&str> = s.split(sep).collect();
         while parts.len() > 1 && parts.last() == Some(&"") {

@@ -1,7 +1,3 @@
-//! `dashboard_api` binary — boots logging, audit and config from
-//! `dist/game/`, then serves the REST API and the built SPA from the library
-//! crate (`dashboard_api::state::App`).
-
 use commons::config::IniSection;
 use std::net::SocketAddr;
 use std::sync::Arc;
@@ -11,48 +7,27 @@ use dashboard_api::state::App;
 
 #[tokio::main]
 async fn main() {
-    // Shares the game server's `Logging.ini` and log directory, distinguished by
-    // the `dashboard_api` filename prefix — this binary reads `Dashboard.ini`
-    // out of `dist/game/config` too, so it is launched from the same place.
-    //
-    // Note the `process::exit` paths below bypass this guard, so their last few
-    // lines may not reach the *file*. They are startup-fatal and the console
-    // layer writes synchronously, so the message still reaches the journal.
+    // The `process::exit` paths below bypass this guard, so their last lines
+    // may miss the log file.
     let _log_guard = commons::logging::init("dist/game/", "dashboard_api");
     commons::logging::install_panic_hook();
 
-    // Account creation, password resets and admin actions on other people's
-    // accounts are records, so this service gets the never-dropped sink too.
-    //
-    // Its own directory, NOT the game server's. Both resolve against
-    // `dist/game`, so sharing `log/audit` would put two processes on the same
-    // NDJSON files — interleaved appends, and worse, two independent retention
-    // sweeps deleting each other's rotated files. Overridden here rather than in
-    // `Logging.ini` because both services read that same file.
+    // Its own audit directory: sharing the game server's would interleave
+    // appends, and each retention sweep would delete the other's files.
     let mut audit_config = commons::audit::AuditConfig::load_from("dist/game/");
     audit_config.directory = dashboard_api::logsearch::DASHBOARD_AUDIT_DIR.to_string();
     let _audit_guard = commons::audit::init("dist/game/", &audit_config);
 
     let config = DashboardConfig::load();
 
-    // Refuse rather than generate: a per-boot key silently logs every user out
-    // on each deploy, and an absent or weak HMAC key means forgeable session
-    // cookies and forgeable password-reset links.
     if let Err(reason) = dashboard_api::config::validate_session_secret(&config.session_secret) {
         eprintln!("FATAL: {reason}");
         std::process::exit(1);
     }
 
-    // Resolve and log the absolute path. `commons::db::init` opens with
-    // `create_if_missing(true)`, so a wrong path does not fail — it silently
-    // produces an empty database, and every request 500s at runtime instead.
-    // Naming the path here, and refusing to boot below, is what makes a
-    // misconfigured URL obvious (DASHBOARD.md §10).
-    // Resolved the same way `commons::db::init` will resolve it — a relative
-    // path against the *executable's* directory, never the cwd. These used to
-    // disagree: this check joined the cwd, so started from the repo root it
-    // examined (and blamed, in the FATAL below) the real database while `init`
-    // opened — and created — an empty one next to the binary in target/debug.
+    // `commons::db::init` creates a missing file, so a wrong path gives an
+    // empty database: resolve it the same way (against the executable's
+    // directory) and check it first.
     let absolute = dashboard_api::db::sqlite_path(&config.database_url).map(|p| {
         if p.is_absolute() {
             p
@@ -70,7 +45,6 @@ async fn main() {
         );
     }
 
-    // Refuse to create one. If the file is absent the URL is wrong.
     if let Some(shown) = &absolute
         && !shown.exists()
     {
@@ -97,9 +71,8 @@ async fn main() {
         }
     };
 
-    // The file existing is not enough — it may be an empty database created by
-    // an earlier misconfigured run, which is exactly what produces a stream of
-    // "no such table: characters" 500s rather than a startup failure.
+    // The file may exist but be an empty database, so the tables are checked
+    // too.
     match commons::db::missing_tables(&db, &dashboard_api::db::REQUIRED_TABLES).await {
         Ok(missing) if !missing.is_empty() => {
             eprintln!(
@@ -134,12 +107,9 @@ async fn main() {
         );
     }
 
-    // Never fatal: with monitoring unconfigured or broken the account
-    // features still serve, and `/admin/monitor` answers 503.
     let monitor = dashboard_api::monitor::start(&config).await;
     let state = Arc::new(App::new(db, config).with_monitor(monitor));
 
-    // A debug build only warns, so that `cargo run` needs no accounts anywhere.
     if !cfg!(debug_assertions)
         && let Err(reason) = state.check_services()
     {
@@ -148,9 +118,6 @@ async fn main() {
     }
 
     if !state.mailer.is_enabled() {
-        // Name the variables that are actually missing rather than the whole
-        // set: "one of these is unset" is the message that sent the last
-        // debugging session looking at the wrong one.
         tracing::warn!(
             "email is DISABLED — unset, empty or off: {}. Password-reset and verification links \
              will be written to this log instead of being sent. Every SMTP setting comes from \
@@ -179,7 +146,6 @@ async fn main() {
     };
     tracing::info!("dashboard listening on http://{addr}");
 
-    // ConnectInfo carries the peer address the rate limiter keys on.
     if let Err(e) = axum::serve(
         listener,
         app.into_make_service_with_connect_info::<SocketAddr>(),

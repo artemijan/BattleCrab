@@ -1,11 +1,3 @@
-//! Waiting for Pa'agrio (789) — port of
-//! `dist/game/data/scripts/quests/Q00789_WaitingForPaagrio/`: Magma ores of
-//! the dwarven Hellfire for Harp Zu Hestui, 100 to 400 of them, paid by the
-//! hundred, daily, between 97 and 99. F176 on the start button. F237: the step
-//! that pays was never set before the four hundredth ore, the pay for the four
-//! hundred was under another NPC's button, and the next day it could not be
-//! taken.
-
 use crate::game_loop::quests::tables::{
     Cond::{MaxLevel, MinLevel},
     DONE_FOR_TODAY, StartRule,
@@ -22,7 +14,6 @@ const HARPS_REWARD_BOX: i32 = 45451;
 const MIN_LEVEL: i32 = 97;
 const MAX_LEVEL: i32 = 99;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "harpe_zu_hestui_q0789_02.htm"),
     (MaxLevel(MAX_LEVEL), "harpe_zu_hestui_q0789_02.htm"),

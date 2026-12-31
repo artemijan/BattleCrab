@@ -1,160 +1,108 @@
-//! Evil Incubator (instance template 185) — port of
-//! `dist/game/data/scripts/instances/EvilIncubator/`, the instance of the
-//! third class transfer ([`crate::scripts::quests::third_class_transfer_quest`]).
-//!
-//! The script works on the player's race quest (`RACE_QUESTS`), whose cond
-//! it moves from 5 to 13:
-//!
-//! - 5 → 6: Adolph's briefing. 6 → 7: the player picks two of Adolph's
-//!   officers, who move to the battle line; the officers not picked leave.
-//! - 7 → 8: Adolph and the player take the line, and the waves begin. A wave
-//!   follows 5 s after the last of its monsters falls; after wave 6 the
-//!   attack stops (9).
-//! - 9 → 10: Adolph gives the class's Cry of Destiny pendant. 10 → 11: the
-//!   fight resumes with waves 8–15 every 20 s, the last bringing the class's
-//!   Death Wound. Its death makes 12, and Adolph's Scroll of Escape 13.
-//!
-//! Every wave and kill sends the friendly NPCs around the player at the
-//! monsters around them.
-//!
-//! Java's wave timers carry no NPC or player, so every Evil Incubator world
-//! shares one `SPAWN_WAVE` and one `WORLD_ATTACK` key, and a second world's
-//! timer cancels the first's. Here the world id is part of the event, so each
-//! world keeps its own.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::third_class_transfer_quest;
 
-// NPCs
 const VANGUARD_MEMBER: i32 = 33165;
 const ADOLPH: i32 = 33170;
 const ALICE: i32 = 33171;
 const BARTON: i32 = 33172;
 const HAYUK: i32 = 33173;
 const ELIYAH: i32 = 33174;
-const MONSTERS: [i32; 5] = [
-    27431, // Slayer
-    27432, // Tracker
-    27433, // Priest of Darkness
-    27434, // Guardian of Darkness
-    27430, // Screaming Shaman
-];
-const BOSSES: [i32; 5] = [
-    27425, // Death Wound
-    27426, // Death Wound
-    27427, // Death Wound
-    27428, // Death Wound
-    27429, // Death Wound
-];
-const HELPERS: [i32; 6] = [
-    33170, // Adolph
-    // 33171, // Priest Alice
-    33172, // Officer Barton
-    33173, // Sniper Hayuk
-    33174, // Magus Eliyah
-    33414, // Van Archer
-    33415, // Van Infantry
-];
+const MONSTERS: [i32; 5] = [27431, 27432, 27433, 27434, 27430];
+const BOSSES: [i32; 5] = [27425, 27426, 27427, 27428, 27429];
+const HELPERS: [i32; 6] = [33170, 33172, 33173, 33174, 33414, 33415];
 const DEATH_NPCS: [i32; 10] = [
     27431, 27432, 27433, 27434, 27430, 27425, 27426, 27427, 27428, 27429,
 ];
 
-// Items
-const SOE: i32 = 736; // Scroll of Escape
+const SOE: i32 = 736;
 
-// Locations
 const PLAYER_BATTLE_LOC: (i32, i32, i32) = (56167, -175_615, -7944);
 const BATTLE_LOC_2: (i32, i32, i32) = (56005, -175_536, -7952);
 const BATTLE_LOC_3: (i32, i32, i32) = (56325, -175_536, -7952);
 const BOSS_LOC: (i32, i32, i32, i32) = (56165, -177_550, -7944, 0);
 
-// Misc
 const TEMPLATE_ID: i32 = 185;
-/// `ExShowScreenMessage.TOP_CENTER`.
 const TOP_CENTER: i32 = 2;
 
-// NpcStringIds
 const CREATURES_RESURRECTED_DEFEND_YOURSELF: i32 = 1_034_105;
 const CREATURES_HAVE_STOPPED_THEIR_ATTACK: i32 = 1_034_113;
 const I_DEATH_WOUND_CHAMPION_OF_SHILEN: i32 = 1_034_116;
 const THE_CRY_OF_DESTINY_PENDANT_WILL_BE_HELPFUL: i32 = 1_034_124;
 
-/// `CLASS_BOSS`: the Death Wound each class fights.
 const CLASS_BOSS: [(i32, i32); 35] = [
-    (2, 27426),   // GLADIATOR
-    (3, 27426),   // WARLORD
-    (5, 27425),   // PALADIN
-    (6, 27425),   // DARK_AVENGER
-    (8, 27426),   // TREASURE_HUNTER
-    (9, 27428),   // HAWKEYE
-    (12, 27428),  // SORCERER
-    (13, 27428),  // NECROMANCER
-    (14, 27428),  // WARLOCK
-    (16, 27427),  // BISHOP
-    (17, 27429),  // PROPHET
-    (20, 27425),  // TEMPLE_KNIGHT
-    (21, 27429),  // SWORDSINGER
-    (23, 27426),  // PLAINS_WALKER
-    (24, 27428),  // SILVER_RANGER
-    (27, 27428),  // SPELLSINGER
-    (28, 27428),  // ELEMENTAL_SUMMONER
-    (30, 27427),  // ELDER
-    (33, 27425),  // SHILLIEN_KNIGHT
-    (34, 27429),  // BLADEDANCER
-    (36, 27426),  // ABYSS_WALKER
-    (37, 27428),  // PHANTOM_RANGER
-    (40, 27428),  // SPELLHOWLER
-    (41, 27428),  // PHANTOM_SUMMONER
-    (43, 27427),  // SHILLIEN_ELDER
-    (46, 27426),  // DESTROYER
-    (48, 27426),  // TYRANT
-    (51, 27429),  // OVERLORD
-    (52, 27429),  // WARCRYER
-    (55, 27426),  // BOUNTY_HUNTER
-    (57, 27426),  // WARSMITH
-    (127, 27426), // BERSERKER
-    (128, 27426), // MALE_SOULBREAKER
-    (129, 27426), // FEMALE_SOULBREAKER
-    (130, 27428), // ARBALESTER
+    (2, 27426),
+    (3, 27426),
+    (5, 27425),
+    (6, 27425),
+    (8, 27426),
+    (9, 27428),
+    (12, 27428),
+    (13, 27428),
+    (14, 27428),
+    (16, 27427),
+    (17, 27429),
+    (20, 27425),
+    (21, 27429),
+    (23, 27426),
+    (24, 27428),
+    (27, 27428),
+    (28, 27428),
+    (30, 27427),
+    (33, 27425),
+    (34, 27429),
+    (36, 27426),
+    (37, 27428),
+    (40, 27428),
+    (41, 27428),
+    (43, 27427),
+    (46, 27426),
+    (48, 27426),
+    (51, 27429),
+    (52, 27429),
+    (55, 27426),
+    (57, 27426),
+    (127, 27426),
+    (128, 27426),
+    (129, 27426),
+    (130, 27428),
 ];
 
-/// `CLASS_ITEMS`: each class's Cry of Destiny pendant.
 const CLASS_ITEMS: [(i32, i32); 35] = [
-    (2, 17484),   // GLADIATOR
-    (3, 17485),   // WARLORD
-    (5, 17486),   // PALADIN
-    (6, 17487),   // DARK_AVENGER
-    (8, 17488),   // TREASURE_HUNTER
-    (9, 17489),   // HAWKEYE
-    (12, 17490),  // SORCERER
-    (13, 17491),  // NECROMANCER
-    (14, 17492),  // WARLOCK
-    (16, 17493),  // BISHOP
-    (17, 17494),  // PROPHET
-    (20, 17495),  // TEMPLE_KNIGHT
-    (21, 17496),  // SWORDSINGER
-    (23, 17497),  // PLAINS_WALKER
-    (24, 17498),  // SILVER_RANGER
-    (27, 17499),  // SPELLSINGER
-    (28, 17500),  // ELEMENTAL_SUMMONER
-    (30, 17501),  // ELDER
-    (33, 17502),  // SHILLIEN_KNIGHT
-    (34, 17503),  // BLADEDANCER
-    (36, 17504),  // ABYSS_WALKER
-    (37, 17505),  // PHANTOM_RANGER
-    (40, 17506),  // SPELLHOWLER
-    (41, 17507),  // PHANTOM_SUMMONER
-    (43, 17508),  // SHILLIEN_ELDER
-    (46, 17509),  // DESTROYER
-    (48, 17510),  // TYRANT
-    (51, 17511),  // OVERLORD
-    (52, 17512),  // WARCRYER
-    (55, 17513),  // BOUNTY_HUNTER
-    (57, 17514),  // WARSMITH
-    (127, 17515), // BERSERKER
-    (128, 17516), // MALE_SOULBREAKER
-    (129, 17516), // FEMALE_SOULBREAKER
-    (130, 17517), // ARBALESTER
+    (2, 17484),
+    (3, 17485),
+    (5, 17486),
+    (6, 17487),
+    (8, 17488),
+    (9, 17489),
+    (12, 17490),
+    (13, 17491),
+    (14, 17492),
+    (16, 17493),
+    (17, 17494),
+    (20, 17495),
+    (21, 17496),
+    (23, 17497),
+    (24, 17498),
+    (27, 17499),
+    (28, 17500),
+    (30, 17501),
+    (33, 17502),
+    (34, 17503),
+    (36, 17504),
+    (37, 17505),
+    (40, 17506),
+    (41, 17507),
+    (43, 17508),
+    (46, 17509),
+    (48, 17510),
+    (51, 17511),
+    (52, 17512),
+    (55, 17513),
+    (57, 17514),
+    (127, 17515),
+    (128, 17516),
+    (129, 17516),
+    (130, 17517),
 ];
 
 const SPAWN_WAVE: &str = "SPAWN_WAVE";
@@ -166,8 +114,6 @@ fn lookup(table: &[(i32, i32)], class_id: i32) -> Option<i32> {
     table.iter().find(|&&(c, _)| c == class_id).map(|&(_, v)| v)
 }
 
-/// `getQuestState(player)`: the player's race quest, when they have a
-/// state for it.
 fn race_quest(ctx: &QuestCtx, player: i32) -> Option<&'static str> {
     let race = if player == ctx.player {
         ctx.player_race()
@@ -185,7 +131,6 @@ fn race_quest(ctx: &QuestCtx, player: i32) -> Option<&'static str> {
         .then_some(name)
 }
 
-/// The race quest's cond while STARTED, `None` otherwise.
 fn started_cond(ctx: &mut QuestCtx, player: i32) -> Option<(&'static str, i32)> {
     let name = race_quest(ctx, player)?;
     let cond = ctx.with_player_quest(player, name, |qs| qs.is_started().then(|| qs.cond()))??;
@@ -196,12 +141,13 @@ fn set_cond(ctx: &mut QuestCtx, player: i32, name: &str, cond: i32, play_middle:
     ctx.with_player_quest(player, name, |qs| qs.set_cond(cond, play_middle));
 }
 
-/// A wave timer's event: the name and the world it belongs to.
+/// The world id is part of the event, so one world's timer does not cancel
+/// another's.
 fn timer_event(name: &str, world: i32) -> String {
     format!("{name} {world}")
 }
 
-/// `WORLD_WAVE`, which Java reads with a default of 1.
+/// Reads as 1 when unset.
 fn wave(ctx: &QuestCtx, world: i32) -> i64 {
     match ctx.instance_param(world, "WORLD_WAVE") {
         0 => 1,
@@ -275,7 +221,6 @@ impl EvilIncubator {
         None
     }
 
-    /// `manageWaveSpawn`.
     fn manage_wave_spawn(ctx: &mut QuestCtx, world: i32) {
         let Some(first) = ctx.instance_first_player(world) else {
             return;
@@ -314,8 +259,6 @@ impl EvilIncubator {
                     .objects
                     .get_component::<data::model::Player>(&first)
                     .map_or(-1, |p| p.class_id);
-                // `CLASS_BOSS.get(...).intValue()` throws for a class off the
-                // table, which ends the method here.
                 let Some(boss_id) = lookup(&CLASS_BOSS, class_id) else {
                     return;
                 };
@@ -329,9 +272,6 @@ impl EvilIncubator {
         Self::world_attack(ctx, world, &spawned);
     }
 
-    /// `managerWorldAttack`: each new monster draws a random helper from the
-    /// friendly NPCs around the player, and every helper left over goes for
-    /// the monsters around it.
     fn world_attack(ctx: &mut QuestCtx, world: i32, spawned: &[i32]) {
         let mut helpers: Vec<i32> = match ctx.instance_first_player(world) {
             Some(first) => ctx
@@ -364,7 +304,6 @@ impl EvilIncubator {
         }
     }
 
-    /// `showOnScreenMsg(world, id, TOP_CENTER, 5000, true)`.
     fn screen_message(ctx: &mut QuestCtx, world: i32, npc_string_id: i32) {
         ctx.instance_screen_message_npc_string(world, npc_string_id, TOP_CENTER, 5000, true, &[]);
     }
@@ -372,7 +311,6 @@ impl EvilIncubator {
 
 impl QuestScript for EvilIncubator {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -398,9 +336,6 @@ impl QuestScript for EvilIncubator {
         let player = ctx.player;
         let (quest, cond) = started_cond(ctx, player)?;
         if event == "enterInstance" {
-            // J, fixed: Java set cond 5 even when the entry was refused (the
-            // player already bound to another instance), the page saying to
-            // go and see the captain.
             ctx.enter_instance(TEMPLATE_ID)?;
             set_cond(ctx, player, quest, 5, false);
             return Some("33165-01.html".to_string());
@@ -463,7 +398,6 @@ impl QuestScript for EvilIncubator {
         }
     }
 
-    /// `onCreatureKill` on a wave monster or a Death Wound.
     fn on_creature_death(&self, ctx: &mut QuestCtx, _killer: i32) {
         let world = ctx.npc_instance();
         if world == 0 {

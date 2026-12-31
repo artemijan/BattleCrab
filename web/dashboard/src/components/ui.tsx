@@ -10,10 +10,6 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
 
-/* -------------------------------------------------------------------------- */
-/* Panel                                                                      */
-/* -------------------------------------------------------------------------- */
-
 export function Panel({
   children,
   className,
@@ -29,10 +25,6 @@ export function Panel({
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* Button                                                                     */
-/* -------------------------------------------------------------------------- */
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
   variant?: "primary" | "secondary" | "ghost";
@@ -56,9 +48,6 @@ export function Button({
     "disabled:cursor-not-allowed disabled:opacity-55 " +
     "not-disabled:hover:-translate-y-0.5 not-disabled:active:translate-y-0 not-disabled:active:scale-[0.99]";
 
-  // Yellow is the accent, so it marks the single primary action on a view and
-  // nothing else. Dark navy text on yellow clears contrast comfortably; white
-  // would not.
   const variants = {
     primary:
       "bg-accent-400 text-brand-950 shadow-[0_10px_30px_-10px_rgba(255,215,0,0.7)] " +
@@ -81,8 +70,6 @@ export function Button({
       {loading && <Spinner />}
       <span className={cx(loading && "opacity-90")}>{children}</span>
 
-      {/* Light sweep on hover. Purely decorative, so it's hidden from AT and
-          disabled wholesale by the reduced-motion rule in globals.css. */}
       {variant !== "ghost" && (
         <span
           aria-hidden
@@ -108,14 +95,8 @@ export function Spinner({ className }: { className?: string }) {
   );
 }
 
-/* -------------------------------------------------------------------------- */
-/* Field                                                                      */
-/* -------------------------------------------------------------------------- */
-
 type FieldProps = InputHTMLAttributes<HTMLInputElement> & {
   label: string;
-  /** Keep the label for assistive tech only; the placeholder carries it on
-   *  screen. */
   hideLabel?: boolean;
   hint?: string;
   error?: string;
@@ -143,17 +124,8 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
         aria-invalid={error ? true : undefined}
         aria-describedby={describedBy}
         className={cx(
-          // 16px on phones, and not for looks: iOS Safari zooms the viewport
-          // whenever a focused control computes below 16px, and it does not
-          // zoom back out on blur. At 14px, tapping this field zoomed the page
-          // in, left it scrolling sideways, and kept it that way after signing
-          // in. `sm:text-sm` restores the smaller size from 640px up, where no
-          // such behaviour exists.
-          //
-          // The usual shortcut — user-scalable=no or maximum-scale=1 in the
-          // viewport meta — also stops the zoom, by removing pinch-to-zoom from
-          // everyone, including people who need it to read at all. Sizing the
-          // control correctly costs nothing.
+          // 16px on phones: iOS Safari zooms in on a smaller focused field and
+          // does not zoom back out.
           "w-full rounded-xl border px-4 py-2.5 text-base outline-none sm:text-sm",
           "bg-(--field-bg) text-(--text) backdrop-blur-md",
           "placeholder:text-(--text-faint)",
@@ -178,13 +150,8 @@ export const Field = forwardRef<HTMLInputElement, FieldProps>(function Field(
   );
 });
 
-/* -------------------------------------------------------------------------- */
-/* LabeledSelect                                                              */
-/* -------------------------------------------------------------------------- */
-
-/** A select with a real `<label for>`: wrapping the select in its label
- *  would fold the selected option's text into the control's accessible name
- *  ("Log Diagnostic log"). */
+/** `<label for>`, because a wrapping label adds the selected option to the
+ *  accessible name. */
 export function LabeledSelect({
   label,
   children,
@@ -207,10 +174,6 @@ const selectClass =
   "w-full rounded-xl border border-(--field-border) bg-(--field-bg) px-3 py-2.5 text-base text-(--text) " +
   "outline-none focus:shadow-[0_0_0_3px_var(--surface-ring)] sm:text-sm";
 
-/* -------------------------------------------------------------------------- */
-/* Alert                                                                      */
-/* -------------------------------------------------------------------------- */
-
 export function Alert({ kind, children }: { kind: "error" | "success"; children: ReactNode }) {
   const styles =
     kind === "error"
@@ -226,10 +189,6 @@ export function Alert({ kind, children }: { kind: "error" | "success"; children:
     </div>
   );
 }
-
-/* -------------------------------------------------------------------------- */
-/* StatusBadge                                                                */
-/* -------------------------------------------------------------------------- */
 
 export function StatusBadge({
   kind,

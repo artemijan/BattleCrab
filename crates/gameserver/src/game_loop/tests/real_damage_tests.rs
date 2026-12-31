@@ -1,5 +1,3 @@
-//! `RealDamage` and `RealDamageResist`, from the Essence branch.
-
 use super::*;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
@@ -21,7 +19,7 @@ fn set_hp(world: &mut World, oid: i32, hp: f64) {
     (v.max_hp, v.cur_hp) = (100_000, hp);
 }
 
-/// `DIFF`: `power − power · (min(REAL_DAMAGE_RESIST, 1.8) − 1)` straight off
+/// `DIFF`: `power - power * (min(REAL_DAMAGE_RESIST, 1.8) - 1)` straight off
 /// the HP, and a kill when it empties.
 #[test]
 fn real_damage_reads_the_resist_and_kills() {
@@ -45,13 +43,10 @@ fn real_damage_reads_the_resist_and_kills() {
     assert!(crate::game_loop::helpers::is_dead(&world, NPC_OID));
 }
 
-/// `PER`: a share of the current HP, with no level-gap scaling on Salvation;
-/// a peaceful NPC is spared.
 #[test]
 fn real_damage_percent_and_the_peaceful_gate() {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
-    // A level-80 target: Essence would refuse a gap of 6 or more.
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 80, 100, 0, 0);
     set_hp(&mut world, NPC_OID, 4000.0);
     effects::apply_skill_effects(&mut world, PLAYER, NPC_OID, &real_damage(25.0, true));

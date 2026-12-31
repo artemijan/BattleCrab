@@ -1,9 +1,3 @@
-//! Bottle of Tauti's Soul (10705) — port of
-//! `dist/game/data/scripts/quests/Q10705_BottleOfTautisSoul/`: for a bottle,
-//! Fergason gives An Audience with Tauti (10384) once more, which then pays a
-//! bottle alone. F176 on the start button. F227: the page that takes the quest
-//! never showed.
-
 use crate::scripts::quests::bottle_of_soul::BottleOfSoul;
 use crate::scripts::quests::q10384_an_audience_with_tauti::QUEST_NAME as AN_AUDIENCE_WITH_TAUTI;
 

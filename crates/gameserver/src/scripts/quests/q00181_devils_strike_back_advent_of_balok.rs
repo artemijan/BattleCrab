@@ -1,8 +1,3 @@
-//! Devil's Strike Back, Advent of Balok (181) — port of
-//! `dist/game/data/scripts/quests/Q00181_DevilsStrikeBackAdventOfBalok/`:
-//! Balok's death for Fioren of Parnassus, once, from 97.
-//! F176 on the start button. F237: the reward button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::MinLevel,
@@ -20,10 +15,8 @@ const EWR: i32 = 17526;
 const POUCH: i32 = 34861;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33044-02.html")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33044-01.htm"),
     (ANY, At(1), "33044-07.html"),

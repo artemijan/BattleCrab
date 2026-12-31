@@ -1,8 +1,3 @@
-//! Disappeared Sakum (10333) — port of
-//! `dist/game/data/scripts/quests/Q10333_DisappearedSakum/`: Bathis sends the
-//! player to Vent at Windmill Hill, who wants seven Lizardmen, five Vaku Orcs
-//! and five badges off the spiders; Schunain pays.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Levels, NotRace},
@@ -18,38 +13,29 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10333_DisappearedSakum";
 
-// NPCs
 const BATHIS: i32 = 30332;
 const VENT: i32 = 33176;
 const SCHUNAIN: i32 = 33508;
 const LIZARDMEN: i32 = 20030;
 const VAKU_ORC: i32 = 20017;
-const SPIDERS: [i32; 3] = [
-    23094, // Poisonous Spider
-    23021, // Giant Venomous Spider
-    23095, // Archnid Predator
-];
-// Items
+const SPIDERS: [i32; 3] = [23094, 23021, 23095];
 const BADGE: i32 = 17583;
 
 const MIN_LEVEL: i32 = 18;
 const MAX_LEVEL: i32 = 40;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "30332-09.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "30332-10.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30332-02.htm", Show),
     ("30332-03.htm", Show),
     ("30332-04.htm", Show),
     ("33176-02.html", Show),
     ("33508-02.html", Show),
-    // arrow hack
     (
         "30332-05.html",
         AcceptWith(&[SetCondQuietly(2), SetCondQuietly(1)]),
@@ -58,7 +44,6 @@ const BUTTONS: &[Button] = &[
     ("33508-03.html", Do(3, &[ExpSp(180_000, 43), Finish])),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (BATHIS, Created, "30332-01.htm"),
     (BATHIS, Started, "30332-07.html"),

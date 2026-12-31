@@ -1,6 +1,3 @@
-//! The `ScheduledTask` dispatch table: route every timer due this tick to its
-//! owning module — the timer face of `dispatch.rs`'s packet routing.
-
 use super::activities::fishing;
 use super::activities::four_sepulchers;
 use super::activities::monster_race;
@@ -60,15 +57,8 @@ use skills::cast::handle_cast_end;
 use skills::cast::handle_skill_finish;
 use skills::cast::handle_skill_launch;
 use skills::effects::handle_buff_finish_of;
-/// Dispatch every `Scheduler`-due task for this tick. Split from
-/// `World::drain_due_tasks` because task handlers need to send packets to
-/// `world.clients` — the same reason packet dispatch lives here too.
-///
-/// Each task family goes whole to one `run_*_task` below, so this match is
-/// the index of which area owns which timer.
-///
-/// Each task runs under its own panic guard, so one bad timer cannot take the
-/// others due this tick with it.
+/// Each due task runs under its own panic guard, so one bad timer cannot take
+/// the others with it.
 pub(crate) fn apply_due_tasks(world: &mut World) {
     for task in world.drain_due_tasks() {
         let name = task.clone();
@@ -321,7 +311,6 @@ fn run_due_task(world: &mut World, task: ScheduledTask) {
     }
 }
 
-/// Casting, buffs and effects, traps, cubics and effect points.
 fn run_skill_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::AbilityLearnDone { object_id, reset } => {
@@ -408,11 +397,8 @@ fn run_skill_task(world: &mut World, task: &ScheduledTask) {
             skill_id,
             effector_oid,
         } => {
-            // A re-cast/refresh pushes a fresh instance with a later expiry
-            // and its own `BuffExpire`; only fire when the *current* buff has
-            // actually elapsed, so a stale task can't drop the refreshed buff.
-            // The task is this caster's `BuffInfo`'s: another caster's copy
-            // of the same skill runs out on its own.
+            // Fire only if the current buff has elapsed, so a stale task cannot
+            // drop a refreshed one; another caster's copy expires on its own.
             let now = world.tick;
             let elapsed = world
                 .objects
@@ -481,7 +467,6 @@ fn run_skill_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// Attack swings, respawn after death and duels.
 fn run_combat_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::ArrivedRevalidate { object_id } => {
@@ -510,9 +495,6 @@ fn run_combat_task(world: &mut World, task: &ScheduledTask) {
             object_id,
             swing_seq,
         } => {
-            // `abortAttack` (a stun, a paralysis, …) cancelled the finish:
-            // nothing held back is replayed, a queued skill waits for the
-            // next `thinkAttack`.
             if world
                 .objects
                 .get_component::<data::model::components::combat::AttackState>(&object_id)
@@ -528,7 +510,6 @@ fn run_combat_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// Grand bosses, raid-boss respawns and the Frintezza instance.
 fn run_boss_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::GrandBossRespawn { boss_id } => {
@@ -653,7 +634,6 @@ fn run_boss_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// NPC life cycle, AI, area spawns, walkers and doors.
 fn run_npc_task(world: &mut World, task: ScheduledTask) {
     match task {
         ScheduledTask::NpcMoveFinished { object_id } => {
@@ -715,9 +695,6 @@ fn run_npc_task(world: &mut World, task: ScheduledTask) {
             npc::death::despawn_npc_by_oid(world, npc_oid);
         }
         ScheduledTask::NpcSuicide { npc_oid } => {
-            // Java `doDie(null)`. Killer 0 is inert on every reward and
-            // aggro path (both gate on the killer being playable), so this
-            // is the animation and the corpse and nothing else.
             npc::death::npc_do_die(world, npc_oid, 0);
         }
         ScheduledTask::NpcAttackReady { npc_oid } => {
@@ -739,7 +716,6 @@ fn run_npc_task(world: &mut World, task: ScheduledTask) {
             epoch,
             object_id,
         } => {
-            // Called off by a `despawn_group` since it was armed.
             let current = world
                 .respawn_epochs
                 .get(&(spawn_idx, group_idx))
@@ -771,7 +747,6 @@ fn run_npc_task(world: &mut World, task: ScheduledTask) {
     }
 }
 
-/// Pets, summons, tamed beasts and mounts.
 fn run_servitor_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::PetEvolveFinalizer { player_oid } => {
@@ -808,7 +783,6 @@ fn run_servitor_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// A player's own timers: class, items, posture, session.
 fn run_player_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::HennaExpire {
@@ -840,9 +814,6 @@ fn run_player_task(world: &mut World, task: &ScheduledTask) {
             super::character::take_break::handle(world, player_oid, since);
         }
         ScheduledTask::DismountWaterUserInfo { object_id } => {
-            // `if (isInWater()) broadcastUserInfo()` — the drowning task is
-            // Java's predicate here, so a rider who landed on the bank
-            // (or `AllowWater = False`) gets nothing, as in Java.
             if water::is_drowning_task_active(world, object_id) {
                 player_info::broadcast_user_info(world, object_id);
             }
@@ -886,10 +857,8 @@ fn run_player_task(world: &mut World, task: &ScheduledTask) {
             crate::game_loop::admin::premium::handle_expire(world, object_id, end);
         }
         ScheduledTask::InventoryEnable { object_id } => {
-            // Java's task sets the flag false unconditionally, so a second
-            // window opened inside the window is unblocked by the *first*
-            // task rather than extending the block. Removing here keeps
-            // that, where an expiry timestamp would not.
+            // The flag is removed unconditionally: a second window inside the
+            // first is unblocked by the first task, not extended.
             world.inventory_blocked.remove(&object_id);
         }
         ScheduledTask::SitDownFinish { object_id } => {
@@ -905,7 +874,6 @@ fn run_player_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// Captcha, jail, punishments and bot reports.
 fn run_moderation_task(world: &mut World, task: ScheduledTask) {
     match task {
         ScheduledTask::CaptchaCountdown {
@@ -952,8 +920,6 @@ fn run_moderation_task(world: &mut World, task: ScheduledTask) {
     }
 }
 
-/// Server upkeep: shutdown and restart, daily resets, announcements, ground
-/// items and GM debug drawing.
 fn run_server_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::ServerShutdownTick { deadline } => {
@@ -983,10 +949,6 @@ fn run_server_task(world: &mut World, task: &ScheduledTask) {
         ScheduledTask::DailyResetSave => {
             daily_tasks::handle_save(world);
         }
-        // `DropSearchBoard`'s delayed half of `_bbs_npc_trace`
-        // (`community_board/drop_search.rs`): `Radar.addMarker` — the
-        // pair (showRadar=2, type=2) then (0, 1) — and Java's closing
-        // `RadarControl(0, 2, …)`. A player gone meanwhile gets nothing.
         ScheduledTask::NpcTraceMarker { object_id, x, y, z } => {
             use network::server_packets::radar_control;
             if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id)
@@ -1004,9 +966,6 @@ fn run_server_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// Events and mini-games: Block Checker, Krateis Cube, the coliseum, Ceremony
-/// of Chaos, long-time events, `TvT`, the monster race, fishing and the Four
-/// Sepulchers.
 fn run_event_task(world: &mut World, task: ScheduledTask) {
     match task {
         ScheduledTask::BlockCheckerRound { arena, game, round } => {
@@ -1117,7 +1076,6 @@ fn run_event_task(world: &mut World, task: ScheduledTask) {
     }
 }
 
-/// Vehicles (airships, shuttles, boats) and instance life cycle.
 fn run_space_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::AirShipArrive { ship, seq } => {
@@ -1196,7 +1154,6 @@ fn run_space_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// Clans, clan halls, sieges, forts, castle functions and the manor.
 fn run_clan_siege_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::UpdateClanRanks => {
@@ -1266,7 +1223,6 @@ fn run_clan_siege_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// Shops, commission, item auctions and mail.
 fn run_commerce_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::BuyListRestock { list_id, item_id } => {
@@ -1288,7 +1244,6 @@ fn run_commerce_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// Party requests and broadcasts, and mentoring.
 fn run_social_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::RequestTimeout { object_id, seq } => {
@@ -1307,7 +1262,6 @@ fn run_social_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// The Olympiad cycle and its games.
 fn run_olympiad_task(world: &mut World, task: &ScheduledTask) {
     match *task {
         ScheduledTask::OlympiadCompStart => olympiad::handle_comp_start(world),
@@ -1323,7 +1277,6 @@ fn run_olympiad_task(world: &mut World, task: &ScheduledTask) {
     }
 }
 
-/// Quest and script timers, and the creature-see sweep.
 fn run_quest_task(world: &mut World, task: ScheduledTask) {
     match task {
         ScheduledTask::QuestTimer {

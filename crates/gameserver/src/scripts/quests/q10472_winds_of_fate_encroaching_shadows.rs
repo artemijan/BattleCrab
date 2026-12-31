@@ -1,14 +1,3 @@
-//! Winds of Fate: Encroaching Shadows (10472) — port of
-//! `dist/game/data/scripts/quests/Q10472_WindsOfFateEncroachingShadows/`: an
-//! Ertheia's way to a dual class. Navari's letter at 85, dark fragments from
-//! the Altar of Evil for the two Mammons, the powers of the eight Awakening
-//! Masters ([`crate::scripts::ai::areas::talking_island::awakening_master`]), Ferin's cure and Raina's gift.
-//!
-//! F176 on the start button. F246: the marketeer's button that drains the
-//! player worked at any step and from anywhere, and the plain event
-//! `teleport`, which no page has, took anyone with the quest to Talking
-//! Island; it is gone.
-
 use crate::game_loop::quests::tables::{
     Cond::{Category, Race},
     StartRule,
@@ -29,15 +18,7 @@ const HARDIN: i32 = 33870;
 const KARLA: i32 = 33933;
 const RAINA: i32 = 33491;
 
-const MOBS: [i32; 7] = [
-    23174, // Arbitor of Darkness
-    23175, // Altar of Evil Spirit Offering Box
-    23176, // Mutated Cerberos
-    23177, // Dartanion
-    23178, // Insane Phion
-    23179, // Dimensional Rifter
-    23180, // Hellgate Fighting Dog
-];
+const MOBS: [i32; 7] = [23174, 23175, 23176, 23177, 23178, 23179, 23180];
 
 const DARK_FRAGMENT: i32 = 40060;
 const COUNTERFEIT_ATELIA: i32 = 40059;
@@ -65,7 +46,6 @@ const MIN_LEVEL: i32 = 85;
 const ERTHEIA: i32 = 6;
 const QUEEN_NAVARI_HAS_SENT_A_LETTER: i32 = 575_500;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33931-00.htm"),
     (Category("ERTHEIA_FOURTH_CLASS_GROUP"), "33931-00.htm"),
@@ -89,7 +69,6 @@ impl Q10472WindsOfFateEncroachingShadows {
         self.start_condition_html(ctx).is_none() && ctx.player_level() >= MIN_LEVEL
     }
 
-    /// The mark of Navari's letter, until the quest is taken up.
     fn letter(&self, ctx: &mut QuestCtx) {
         if !ctx.has_qs() && self.may_start(ctx) {
             ctx.tutorial_show_question_mark(self.id(), 1);
@@ -98,7 +77,6 @@ impl Q10472WindsOfFateEncroachingShadows {
         }
     }
 
-    /// Raina's two choices: a soul crystal, then the stones it comes with.
     fn choose(ctx: &mut QuestCtx, choice: &str) -> Option<String> {
         if !ctx.is_cond(19) || ctx.npc_id != RAINA {
             return None;
@@ -123,7 +101,6 @@ impl Q10472WindsOfFateEncroachingShadows {
     }
 }
 
-/// A page that calls the player by name.
 fn named(ctx: &QuestCtx, page: &str) -> String {
     ctx.get_htm(page)
         .replace("%playerName%", &ctx.player_name())
@@ -163,7 +140,7 @@ impl QuestScript for Q10472WindsOfFateEncroachingShadows {
         if !ctx.has_qs() {
             return None;
         }
-        // Raina's pages come the same way as her choices, but by file name.
+        // Raina's pages arrive the same way as her choices, but as file names.
         if let Some(choice) = event.strip_prefix("33491-")
             && !choice.contains('.')
         {

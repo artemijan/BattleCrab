@@ -1,9 +1,3 @@
-//! Elven Botany (10851) — port of
-//! `dist/game/data/scripts/quests/Q10851_ElvenBotany/`: samples of two plants
-//! of the Enchanted Valley, for Celestiel and Irene, once, from 102 for those
-//! the Mother Tree Guardians trust. F176 on the start button. F237: the first
-//! page was skipped, and Irene's button put back a finished hunt.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, MinLevel},
@@ -26,7 +20,6 @@ const APHERUS_SAMPLE: i32 = 47200;
 const FLOWER_BUD_SAMPLE: i32 = 47201;
 const BASIC_SUPPLY_BOX: i32 = 47178;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "guardian_follower_q10851_02.htm"),
     (
@@ -35,7 +28,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("guardian_follower_q10851_04.htm", Show),
     ("guardian_follower_q10851_05.htm", Show),
@@ -55,7 +47,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (CELESTIEL, Created, "guardian_follower_q10851_01.htm"),
     (CELESTIEL, Started, "guardian_follower_q10851_07.html"),

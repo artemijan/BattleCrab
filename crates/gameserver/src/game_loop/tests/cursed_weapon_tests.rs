@@ -1,8 +1,3 @@
-//! Cursed weapons — the autonomous gameplay loop (G28): a slain monster drops
-//! one, a player who picks it up is cursed, and it expires on its deadline.
-//! The activation engine itself is covered by `admin_tests`
-//! (`admin_cursed_weapons_info_add_remove`).
-
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::{death, pvp};
@@ -13,13 +8,11 @@ use crate::game_loop::{admin, npc};
 use commons::number::ToNumber;
 use commons::util::now_millis;
 
-const ZARICHE: i32 = 8190; // Demonic Sword Zariche
+const ZARICHE: i32 = 8190;
 const MONSTER_OID: i32 = 0x0400_0000;
 const KILLER_OID: i32 = 6001;
 const PICKER_OID: i32 = 6002;
 
-/// Boot-equivalent load of `CursedWeapons.xml` into the runtime list, mirroring
-/// `net.rs` (and the admin test).
 fn load_cursed_weapons(world: &mut World) {
     const ROOT: &str = data::DIST_GAME;
     world.data.root = ROOT.to_string();
@@ -31,7 +24,6 @@ fn cw_idx(world: &World, item_id: i32) -> usize {
     admin::cursed_weapons::idx_by_item(world, item_id).unwrap()
 }
 
-/// The cursed weapon `idx` is out of the world and not on the ground.
 #[track_caller]
 fn assert_weapon_vanished(world: &World, idx: usize) {
     assert!(
@@ -41,19 +33,14 @@ fn assert_weapon_vanished(world: &World, idx: usize) {
     assert_eq!(ground_item_count(world), 0, "and not on the ground");
 }
 
-/// The killer's monster drops Zariche; returns the ground item, free for all.
 fn drop_zariche(world: &mut World) -> i32 {
     add_test_npc(world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
     world.force_roll(0);
     cursed_weapon::on_monster_killed(world, MONSTER_OID, KILLER_OID);
-    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
     advance_ticks(world, ground_items::LOOT_PROTECTION_TICKS);
     world.cursed_weapons[cw_idx(world, ZARICHE)].dropped_item_oid
 }
 
-/// `(object_id, item_id)` reported for one paperdoll slot by the most recent
-/// `ExUserInfoEquipSlot` (Ex 0x156) in `packets` — the packet that actually
-/// paints the client's own paperdoll. `None` when no such packet was sent.
 fn equip_slot(packets: &[Vec<u8>], want: data::enums::InventorySlot) -> Option<(i32, i32)> {
     let pkt = packets.iter().rev().find(|p| is_ex(p, 0x156))?;
     // 1 (Ex) + 2 (sub) + 4 (object id) + 2 (slot count) + 5 (mask) = 14.
@@ -67,15 +54,11 @@ fn equip_slot(packets: &[Vec<u8>], want: data::enums::InventorySlot) -> Option<(
                 i32::from_le_bytes(pkt[offset + 6..offset + 10].try_into().unwrap()),
             ));
         }
-        offset += block_len; // the written length covers its own 2 bytes
+        offset += block_len; // The written block length covers its own 2 bytes.
     }
     found
 }
 
-/// A monster killed by an un-cursed player, with the drop roll forced to hit,
-/// puts a cursed weapon on the ground: a `RedSky`/`Earthquake`/drop-announce to
-/// everyone, the ground item spawned at the kill site, and the weapon's state
-/// flipped to "dropped" with its life task armed.
 #[test]
 fn monster_kill_drops_cursed_weapon() {
     let (mut world, _db, mut db_rx, _l) = test_world();
@@ -84,8 +67,8 @@ fn monster_kill_drops_cursed_weapon() {
     drain(&mut killer_rx);
     add_test_npc(&mut world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
 
-    // Force the FIRST candidate's roll to land (0 < dropRate); the loop breaks
-    // before the second weapon rolls.
+    // The first weapon's roll lands, and the loop stops before the second
+    // weapon rolls.
     world.force_roll(0);
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
 
@@ -115,15 +98,14 @@ fn monster_kill_drops_cursed_weapon() {
     let _ = &mut db_rx;
 }
 
-/// Who can make the roll, and what it takes. Both weapons roll until one drops.
 #[test]
 fn what_a_kill_needs_to_drop_a_cursed_weapon() {
     for (case, rolls, npc_id, kind, wields, dropped) in [
-        // dropRate is 50; a roll of 50 is NOT < 50.
+        // The drop roll is strict: 50 against a `dropRate` of 50 misses.
         ("both weapons miss", [50, 50], 900_001, "Monster", 0, false),
         ("the second one hits", [50, 49], 900_001, "Monster", 0, true),
-        // Java's `checkDrop` does not ask whether the looter already wields a
-        // cursed weapon (round 17).
+        // The drop check does not ask whether the looter already wields a
+        // cursed weapon.
         (
             "a cursed killer",
             [50, 0],
@@ -132,7 +114,6 @@ fn what_a_kill_needs_to_drop_a_cursed_weapon() {
             ZARICHE,
             true,
         ),
-        // Java excludes `GrandBoss`.
         ("a grand boss", [0, 0], 900_002, "GrandBoss", 0, false),
     ] {
         let (mut world, _db, _db_rx, _l) = test_world();
@@ -153,15 +134,10 @@ fn what_a_kill_needs_to_drop_a_cursed_weapon() {
     }
 }
 
-/// Picking up a dropped cursed weapon curses the picker — driven through the
-/// real `pickup_ground_item` entry so the `is_dropped_cursed` interception is
-/// exercised, not just the helper.
 #[test]
 fn pickup_curses_the_finder() {
     let (mut world, _db, mut db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
-    // Zariche's template, so the weapon really goes on and the equip path
-    // says "You have equipped your $s1." (Java's `equipItem` + `EQUIPPED_S1`).
     world
         .data
         .item_data
@@ -176,7 +152,7 @@ fn pickup_curses_the_finder() {
             attack_radius: 40,
             ..Default::default()
         });
-    world.id_pool = 0x3000_0000..0x3000_0100; // activate allocates the wielded item's oid
+    world.id_pool = 0x3000_0000..0x3000_0100;
     let mut killer_rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     let mut picker_rx = ingame_player_access(&mut world, 2, PICKER_OID, 0);
     let ground_oid = drop_zariche(&mut world);
@@ -186,7 +162,6 @@ fn pickup_curses_the_finder() {
 
     let idx = cw_idx(&world, ZARICHE);
 
-    // Real pickup path (Player.doPickupItem → cursed-weapon route).
     ground_items::pickup_ground_item(&mut world, 2, PICKER_OID, ground_oid);
 
     let p = world.player(PICKER_OID);
@@ -212,7 +187,6 @@ fn pickup_curses_the_finder() {
             == 1,
         "one equip message to the picker"
     );
-    // Persisted to the DB (activate's saveData).
     let mut saw_store = false;
     while let Ok(c) = db_rx.try_recv() {
         if matches!(
@@ -229,8 +203,6 @@ fn pickup_curses_the_finder() {
     assert!(saw_store, "cursed weapon persisted on pickup");
 }
 
-/// A player already wielding a cursed weapon who picks up another consumes the
-/// new one (it vanishes back to "not in world"); they do not end up holding two.
 #[test]
 fn already_cursed_picker_consumes_the_weapon() {
     let (mut world, _db, _db_rx, _l) = test_world();
@@ -243,7 +215,6 @@ fn already_cursed_picker_consumes_the_weapon() {
 
     ground_items::pickup_ground_item(&mut world, 2, PICKER_OID, ground_oid);
 
-    // Zariche vanished; the picker still wields only their original weapon.
     assert_weapon_vanished(&world, idx);
     assert_eq!(
         world.player(PICKER_OID).cursed_weapon_equipped_id,
@@ -252,9 +223,6 @@ fn already_cursed_picker_consumes_the_weapon() {
     );
 }
 
-/// The life task of an un-grabbed drop does nothing before the deadline (a
-/// re-armed, superseded task). Past it the drop vanishes: the ground item is
-/// removed, the DB row cleared, the disappearance announced, the weapon reset.
 #[test]
 fn a_drop_nobody_takes_vanishes_at_its_deadline() {
     let (mut world, _db, mut db_rx, _l) = test_world();
@@ -269,7 +237,7 @@ fn a_drop_nobody_takes_vanishes_at_its_deadline() {
 
     drain(&mut rx);
     drain_db(&mut db_rx);
-    world.cursed_weapons[idx].end_time = 1; // deadline in the distant past
+    world.cursed_weapons[idx].end_time = 1;
     cursed_weapon::handle_expiry(&mut world, ZARICHE);
     assert!(!world.cursed_weapons[idx].is_active(), "not in the world");
     assert_eq!(ground_item_count(&world), 0, "ground item removed");
@@ -285,9 +253,6 @@ fn a_drop_nobody_takes_vanishes_at_its_deadline() {
     );
 }
 
-/// The scheduled `CursedWeaponExpiry` task actually reaches `handle_expiry`
-/// through the game-loop dispatch (not a direct call): a due timer, armed via
-/// `arm_expiry`, fires when the loop advances and removes the drop.
 #[test]
 fn scheduled_expiry_fires_through_loop() {
     let (mut world, _db, _db_rx, _l) = test_world();
@@ -295,8 +260,6 @@ fn scheduled_expiry_fires_through_loop() {
     let _rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     drop_zariche(&mut world);
     let idx = cw_idx(&world, ZARICHE);
-    // Make the deadline due now and re-arm a zero-delay task so a single tick
-    // fires it through `ScheduledTask::CursedWeaponExpiry`.
     world.cursed_weapons[idx].end_time = 1;
     cursed_weapon::arm_expiry(&mut world, idx);
 
@@ -313,9 +276,6 @@ fn scheduled_expiry_fires_through_loop() {
     );
 }
 
-/// The death path actually calls the cursed-weapon check: a guaranteed-rate
-/// weapon drops when a monster dies through `npc_do_die` (the real wire, not a
-/// direct `on_monster_killed` call).
 #[test]
 fn death_path_triggers_drop() {
     let (mut world, _db, _db_rx, _l) = test_world();
@@ -323,8 +283,8 @@ fn death_path_triggers_drop() {
     let _rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     add_test_npc(&mut world, MONSTER_OID, 900_001, "Monster", 20, 500, 600, 0);
 
-    // Guaranteed drop rate so no forced roll is needed (reward rolls in
-    // npc_do_die would otherwise consume the queue first).
+    // The drop rate is guaranteed, as the kill's reward rolls would consume a
+    // forced roll first.
     let idx = cw_idx(&world, ZARICHE);
     world.cursed_weapons[idx].drop_rate = 100_000;
 
@@ -337,13 +297,6 @@ fn death_path_triggers_drop() {
     assert_eq!(ground_item_count(&world), 1, "on the ground");
 }
 
-// ---------------------------------------------------------------------------
-// The client's cursed-weapon window (ex 0x2A / 0x2B — row 10)
-// ---------------------------------------------------------------------------
-
-/// **The window lists every cursed weapon and locates the live ones.** Java's
-/// `ExCursedWeaponList` carries all known ids; `ExCursedWeaponLocation` carries
-/// only the *active* ones — and is not sent at all when none are live.
 #[test]
 fn the_cursed_weapon_window_lists_and_locates() {
     use crate::game_loop::items::cursed_weapon::{handle_request_list, handle_request_location};
@@ -353,7 +306,6 @@ fn the_cursed_weapon_window_lists_and_locates() {
     let mut rx = ingame_player(&mut world, 1, 6100, 1000, 2000, -30);
     drain(&mut rx);
 
-    // The list is the full catalogue, live or not.
     handle_request_list(&world, 1);
     let list = find_ex_opcode(&mut rx, server_packets::opcodes::EX_CURSED_WEAPON_LIST)
         .expect("the list packet");
@@ -363,7 +315,6 @@ fn the_cursed_weapon_window_lists_and_locates() {
         "every known cursed weapon is listed"
     );
 
-    // Nothing is live yet → Java sends no location packet at all.
     handle_request_location(&world, 1);
     assert!(
         !drain(&mut rx)
@@ -372,8 +323,6 @@ fn the_cursed_weapon_window_lists_and_locates() {
         "no location packet while none are active"
     );
 
-    // Put Zariche in the player's hands: now it has a position to report. The
-    // other weapon stays inactive and is left out.
     let idx = cw_idx(&world, ZARICHE);
     world.cursed_weapons[idx].is_activated = true;
     world.cursed_weapons[idx].player_id = 6100;
@@ -397,9 +346,6 @@ fn the_cursed_weapon_window_lists_and_locates() {
     );
 }
 
-/// `//cw_add` starts a fresh, full life (Java sets `endTime` itself right after
-/// the grant), and `reActivate()` arms the `RemoveTask` with it: without that
-/// the duration would be decorative and the weapon permanent.
 #[test]
 fn a_gm_granted_cursed_weapon_lives_its_full_life_and_ends() {
     use crate::game_loop::scheduler::ScheduledTask;
@@ -409,7 +355,6 @@ fn a_gm_granted_cursed_weapon_lives_its_full_life_and_ends() {
     world.id_pool = 0x3000_0000..0x3000_0100;
     let _gm_rx = ingame_player_access(&mut world, 1, KILLER_OID, 100);
 
-    // On the GM themselves (no target → falls back to the caster, as in Java).
     let id_arg = ZARICHE.to_string();
     admin::cursed_weapons::admin_cw_add(&mut world, 1, KILLER_OID, &[&id_arg]);
     let idx = cw_idx(&world, ZARICHE);
@@ -421,8 +366,7 @@ fn a_gm_granted_cursed_weapon_lives_its_full_life_and_ends() {
         left > duration_ms - 60_000 && left <= duration_ms,
         "a GM grant runs the full duration (left = {left} ms of {duration_ms})"
     );
-    // `handle_expiry` guards on the **wall clock**, not the tick, so what is
-    // checked is that a task exists for this weapon.
+    // `handle_expiry` checks the wall clock, not the tick.
     assert!(
         world
             .scheduler
@@ -431,7 +375,6 @@ fn a_gm_granted_cursed_weapon_lives_its_full_life_and_ends() {
         "its removal task is armed"
     );
 
-    // Wind the weapon's own end time back and the armed task ends it.
     world.cursed_weapons[idx].end_time = now_millis() - 1;
     cursed_weapon::handle_expiry(&mut world, ZARICHE);
     assert!(!world.cursed_weapons[idx].is_activated, "it runs out");
@@ -442,28 +385,18 @@ fn a_gm_granted_cursed_weapon_lives_its_full_life_and_ends() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Login restore + the equip locks it depends on
-// ---------------------------------------------------------------------------
-
 const DIST: &str = data::DIST_GAME;
-const AKAMANAH: i32 = 8689; // Blood Sword Akamanah
-/// Squire's Sword — an ordinary one-hand weapon to try swapping to.
+const AKAMANAH: i32 = 8689;
 const SQUIRES_SWORD: i32 = 7816;
 
-/// Load the data the login restore actually reads: skills (the cursed skill and
-/// its max level), transforms (301/302) and items (body parts for the equip
-/// gates).
 fn load_curse_data(world: &mut World) {
     world.data.skill_data = dist::skills_owned();
     world.data.transforms = data::TransformData::load_from(DIST).into();
     world.data.item_data = dist::items_owned();
-    // After the skills, so the weapons resolve their real `skill_max_level`
-    // on the first pass.
+    // Loaded after the skills, so the weapons get their real `skill_max_level`.
     load_cursed_weapons(world);
 }
 
-/// A world with [`load_curse_data`], and ids for the items it makes.
 fn curse_world() -> World {
     let (mut world, ..) = test_world();
     load_curse_data(&mut world);
@@ -471,45 +404,33 @@ fn curse_world() -> World {
     world
 }
 
-/// `owner` takes the weapon up; returns its index.
 fn wield(world: &mut World, item_id: i32, owner: i32) -> usize {
     let idx = cw_idx(world, item_id);
     admin::cursed_weapons::activate(world, idx, owner);
     idx
 }
 
-/// The object id of `item_id` in `owner`'s bag, but only when it is worn.
 fn equipped_oid(world: &World, owner: i32, item_id: i32) -> Option<i32> {
     let inv = world.objects.get_component::<Inventory>(&owner)?;
     let oid = inv.items().iter().find(|i| i.item_id == item_id)?.object_id;
     inv.paperdoll_slot_of(oid).map(|_| oid)
 }
 
-/// Put `world` in the state a server restart leaves behind: the `cursed_weapons`
-/// row is loaded and flagged activated for `owner`, who is online but not yet
-/// restored.
 fn restore_activated_on(world: &mut World, item_id: i32, owner: i32) -> usize {
     let idx = cw_idx(world, item_id);
     let cw = &mut world.cursed_weapons[idx];
     cw.is_activated = true;
     cw.player_id = owner;
     cw.nb_kills = 0;
-    cw.end_time = now_millis() + 300 * 60_000; // a fresh 300-minute life
+    cw.end_time = now_millis() + 300 * 60_000;
     idx
 }
 
-/// A character who logs back in wielding a cursed weapon must come back
-/// **cursed** — Java's `CursedWeaponsManager.checkPlayer` (the flag + skill)
-/// plus `CursedWeapon.cursedOnLogin` (the transform + the announce). The relog
-/// used to lift the curse silently: the sword stayed in hand as an ordinary
-/// weapon and the character was not transformed. Someone else's cursed weapon
-/// does nothing to them.
 #[test]
 fn a_relog_restores_the_wielders_curse() {
     use server_packets::sm_ids::{
         S1_HAS_S2_MIN_OF_USAGE_TIME_REMAINING, S2_S_OWNER_HAS_LOGGED_INTO_THE_S1_REGION,
     };
-    // The two transform ids are easy to swap.
     for (case, weapon, owner, curse, transform) in [
         ("Zariche", ZARICHE, PICKER_OID, ZARICHE, 301),
         ("Akamanah", AKAMANAH, PICKER_OID, AKAMANAH, 302),
@@ -539,9 +460,6 @@ fn a_relog_restores_the_wielders_curse() {
     }
 }
 
-/// `EnterWorld`'s "Remove demonic weapon if character is not cursed weapon
-/// equipped" sweep: a Zariche left in the bag of someone the manager no longer
-/// considers cursed (its life ran out while they were offline) is destroyed.
 #[test]
 fn relog_destroys_a_stray_cursed_weapon() {
     let mut world = curse_world();
@@ -561,10 +479,6 @@ fn relog_destroys_a_stray_cursed_weapon() {
     );
 }
 
-/// Salvation's `RequestUnEquipItem` cannot keep a cursed weapon in hand: its
-/// guard tests the body part for `LR_HAND`, but the client sends a paperdoll
-/// index and `BodyPart.fromPaperdollSlot` answers `R_HAND` for the right hand.
-/// Zariche is not `isForceEquip` either, so the drag takes it off, as in Java.
 #[test]
 fn salvation_lets_a_cursed_wielder_drag_the_weapon_off() {
     let mut world = curse_world();
@@ -584,9 +498,6 @@ fn salvation_lets_a_cursed_wielder_drag_the_weapon_off() {
     );
 }
 
-/// …and you cannot swap it out by equipping something else either: `UseItem` on
-/// any hand-slot item is refused while cursed. The same gate must not lock an
-/// *un*-cursed character out of their own weapons.
 #[test]
 fn only_a_cursed_wielder_cannot_equip_another_weapon() {
     for cursed in [true, false] {
@@ -605,16 +516,13 @@ fn only_a_cursed_wielder_cannot_equip_another_weapon() {
     }
 }
 
-/// A curse that runs out while its owner is logged off must still free them.
-/// Java's offline `endOfLife` branch does the restore in the database; the
-/// boot-armed expiry task makes this genuinely reachable, and without it the
-/// character comes back holding the sword with reputation pinned at -9999999.
+/// A curse that runs out while its owner is offline must restore the character
+/// in the DB, or it returns with the sword and reputation -9999999.
 #[test]
 fn offline_expiry_restores_the_owner_in_the_db() {
     const OFFLINE_OWNER: i32 = 7003;
     let (mut world, _db, mut db_rx, _l) = test_world();
     load_curse_data(&mut world);
-    // The owner is NOT online — no `ingame_player_access` for them.
     let idx = restore_activated_on(&mut world, ZARICHE, OFFLINE_OWNER);
     let skill_id = world.cursed_weapons[idx].skill_id;
     world.cursed_weapons[idx].player_reputation = 4242;
@@ -655,13 +563,6 @@ fn offline_expiry_restores_the_owner_in_the_db() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Java parity: kills, death-drop, and the gates
-// ---------------------------------------------------------------------------
-
-/// `increaseKills`: a cursed wielder killing a player scores the weapon — the
-/// tally overwrites the PK counter, the remaining life shrinks by
-/// `durationLost` minutes, and the row is persisted.
 #[test]
 fn cursed_kill_scores_and_burns_time() {
     let (mut world, _db, mut db_rx, _l) = test_world();
@@ -696,9 +597,6 @@ fn cursed_kill_scores_and_burns_time() {
     );
 }
 
-/// A cursed kill must **not** run the ordinary PvP/PK reputation path — Java
-/// returns out of `onPlayerKill` before it. Without the early exit the wielder
-/// would also rack up pvp kills or karma on top of the weapon's tally.
 #[test]
 fn cursed_kill_skips_normal_pvp_reputation() {
     let mut world = curse_world();
@@ -721,8 +619,6 @@ fn cursed_kill_skips_normal_pvp_reputation() {
     );
 }
 
-/// The stage boundary levels the weapon's skill: with `stageKills` reached, the
-/// wielder's cursed skill steps up a level, and stays there until the next.
 #[test]
 fn stage_boundary_levels_the_skill() {
     let mut world = curse_world();
@@ -750,14 +646,6 @@ fn stage_boundary_levels_the_skill() {
     assert_eq!(level(&world), Some(2), "one past it");
 }
 
-/// The wielder dies and the disappear roll misses: the weapon drops at the
-/// corpse for the next taker, and the dead player is freed — reputation and
-/// pk-kills restored, curse flag cleared, transform reverted.
-///
-/// The client paints its *own* character from `ExUserInfoEquipSlot`, never
-/// from `UserInfo` or `ItemList`. Java sends it from
-/// `Inventory.setPaperdollItem`; without it the corpse goes on wielding a sword
-/// that is already lying on the ground.
 #[test]
 fn wielder_death_drops_the_weapon() {
     let mut world = curse_world();
@@ -772,7 +660,7 @@ fn wielder_death_drops_the_weapon() {
     );
     drain(&mut v_rx);
 
-    // dropRate roll: disapearChance is 50 and Java tests `<= 50`, so 51 misses.
+    // The disappear roll is tested with `<= 50`, so 51 misses.
     world.force_roll(51);
     cursed_weapon::on_wielder_death(&mut world, PICKER_OID, KILLER_OID);
 
@@ -794,15 +682,13 @@ fn wielder_death_drops_the_weapon() {
     );
 }
 
-/// The same death with the disappear roll hitting: the weapon leaves the world
-/// entirely rather than dropping.
 #[test]
 fn wielder_death_can_destroy_the_weapon() {
     let mut world = curse_world();
     let _v = ingame_player_access(&mut world, 1, PICKER_OID, 0);
     let idx = wield(&mut world, ZARICHE, PICKER_OID);
 
-    world.force_roll(0); // 0 <= disapearChance → destroyed
+    world.force_roll(0);
     cursed_weapon::on_wielder_death(&mut world, PICKER_OID, KILLER_OID);
 
     assert_weapon_vanished(&world, idx);
@@ -813,8 +699,6 @@ fn wielder_death_can_destroy_the_weapon() {
     );
 }
 
-/// A wielder's clan identity is hidden while cursed — Java blanks clan id,
-/// both crests, ally id and ally crest in `PlayerAppearance`.
 #[test]
 fn curse_hides_the_pledge_identity() {
     let mut world = curse_world();
@@ -835,11 +719,6 @@ fn curse_hides_the_pledge_identity() {
     }
 }
 
-/// The death wire itself, driven through the real `player_do_die`: a cursed
-/// wielder drops *the weapon* instead of scattering their bag (Java's
-/// if/else-if against `onDieDropItem`). An NPC killer (a guard, the reported
-/// case) strips the curse just the same as a player: the killer only gives a
-/// fallback drop position.
 #[test]
 fn any_real_death_drops_the_cursed_weapon() {
     for (case, killer) in [("a player", KILLER_OID), ("a guard", MONSTER_OID)] {
@@ -850,7 +729,7 @@ fn any_real_death_drops_the_cursed_weapon() {
         let idx = wield(&mut world, ZARICHE, PICKER_OID);
         assert!(world.cursed_weapons[idx].is_activated, "{case}");
 
-        // Shilen's Breath rolls first (100 > 20, no breath), then the
+        // Rolls: Shilen's Breath first (100 > 20, no breath), then the
         // disappear roll misses (51) and the weapon drops.
         world.force_rolls([99, 51]);
         death::player_do_die(&mut world, PICKER_OID, killer);
@@ -863,9 +742,8 @@ fn any_real_death_drops_the_cursed_weapon() {
     }
 }
 
-/// Java `activate` never touches `_endTime`, so picking a weapon off the ground
-/// **inherits** the drop's remaining life instead of restarting the clock —
-/// letting one lie around must not buy the finder a fresh 300 minutes.
+/// Picking the weapon up never resets its end time: the drop's remaining life
+/// is inherited.
 #[test]
 fn pickup_inherits_the_drops_deadline() {
     let mut world = curse_world();
@@ -874,7 +752,6 @@ fn pickup_inherits_the_drops_deadline() {
     let ground_oid = drop_zariche(&mut world);
 
     let idx = cw_idx(&world, ZARICHE);
-    // Pretend the sword lay on the ground a while: wind its deadline in.
     let inherited = now_millis() + 42 * 60_000;
     world.cursed_weapons[idx].end_time = inherited;
 
@@ -887,9 +764,8 @@ fn pickup_inherits_the_drops_deadline() {
     );
 }
 
-/// Give the test class a CP table so `calc_max_cp` has a base to multiply —
-/// `GameData::for_test` ships empty templates, which would make the curse's
-/// `PER` pump invisible (0 × anything is 0) and leave only the flat `DIFF`.
+/// `for_test` class templates are empty, which would hide the percent `MaxCp`
+/// pump.
 fn give_cp_template(world: &mut World) {
     let mut t = world
         .data
@@ -902,9 +778,7 @@ fn give_cp_template(world: &mut World) {
     world.data.player_templates = data::PlayerTemplateData::from_vec(vec![t]).into();
 }
 
-/// Akamanah's own skill (3629) as a passive with its two kinds of `MaxCp` pump
-/// and made-up amounts: `PER 200` (Java `mergeMul`, `amount/100 + 1` → ×3) and
-/// `DIFF 70`. Goes in after [`load_curse_data`].
+/// `PER 200` means ×3.
 fn insert_curse_skill(world: &mut World) {
     use data::model::skill::effects::{SkillEffect, StatModifierEffect};
     use data::model::skill::target::OperateType;
@@ -929,8 +803,6 @@ fn insert_curse_skill(world: &mut World) {
     });
 }
 
-/// [`PICKER_OID`] with no curse on them, in a world whose curse skill pumps CP;
-/// their full CP bar, and what they are sent.
 fn uncursed_picker() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     let mut world = curse_world();
     insert_curse_skill(&mut world);
@@ -942,20 +814,8 @@ fn uncursed_picker() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     (world, base_cp, rx)
 }
 
-/// The cursed weapon's own skill (Akamanah 3629 / Zariche 3603) is a *passive*
-/// whose effects include two `MaxCp` pumps, a percent and a flat one
-/// ([`insert_curse_skill`]). Java applies them in
-/// `giveSkill()`'s `addSkill` and unmerges them in `removeSkill()`
-/// (`EffectList.stopSkillEffects`), so the CP bar swells while cursed and is
-/// exactly back to normal once the weapon is gone.
-///
-/// Both halves were broken: taking the curse never recomputed the vitals (the
-/// pumps sat in `StatModifiers` while `PlayerVitals.max_cp` kept the class
-/// value), and ending it dropped the skill from the `SkillBook` without
-/// removing the passive buff — so the *next* recompute (`remove_transform`)
-/// finally folded the pumps in and the freed player was left with the cursed
-/// CP bar forever. Reported as "lost Akamanah, untransformed, still MAX CP
-/// 3844".
+/// Taking the curse must recompute max vitals, and ending it must remove the
+/// passive before the next recompute, or the cursed CP bar stays.
 #[test]
 fn cursed_weapon_moves_max_cp_and_gives_it_back() {
     let (mut world, base_cp, _rx) = uncursed_picker();
@@ -987,9 +847,6 @@ fn cursed_weapon_moves_max_cp_and_gives_it_back() {
     );
 }
 
-/// The other way a curse ends: the wielder is killed and the weapon drops off
-/// the corpse (`CursedWeapon.dropIt`, which runs the same `removeSkill()`).
-/// Same pump, same cleanup — this is the second Java call site.
 #[test]
 fn death_drop_takes_the_cursed_cp_back() {
     let (mut world, base_cp, _rx) = uncursed_picker();
@@ -1001,7 +858,7 @@ fn death_drop_takes_the_cursed_cp_back() {
         "cursed CP is up while the sword is held"
     );
 
-    // Shilen's Breath rolls first (100 > 20, no breath), then the disappear
+    // Rolls: Shilen's Breath first (100 > 20, no breath), then the disappear
     // roll misses (51) and the weapon drops.
     world.force_rolls([99, 51]);
     death::player_do_die(&mut world, PICKER_OID, MONSTER_OID);
@@ -1013,23 +870,14 @@ fn death_drop_takes_the_cursed_cp_back() {
     );
 }
 
-/// Self-heal on login: a character the manager does *not* consider cursed must
-/// not keep the curse's skills.
-///
-/// Java can't hit this — `giveSkill` uses `addSkill(…, false)`, so 3629 never
-/// reaches `character_skills`. This port persists the whole `SkillBook`, so a
-/// row that escaped (an older build, or a crash between `//cw_remove` and the
-/// next flush) came back on every login and re-armed the `MaxCp`
-/// pump with no weapon anywhere to explain it. `EnterWorld`'s stray-weapon
-/// sweep now scrubs the skills too.
+/// The whole `SkillBook` is persisted, so entering the world scrubs curse
+/// skills that no active cursed weapon explains.
 #[test]
 fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
     use data::model::components::skills::SkillBook;
 
     let (mut world, base_cp, _rx) = uncursed_picker();
 
-    // The bad state: 3629 restored from `character_skills` at login, while no
-    // cursed weapon is activated on anyone.
     world
         .objects
         .get_component_mut::<SkillBook>(&PICKER_OID)
@@ -1060,25 +908,15 @@ fn enter_world_scrubs_a_cursed_skill_with_no_curse_behind_it() {
     );
 }
 
-/// The drop announce names the **region**, and does it Java's way.
-///
-/// The port used to send `SysString(0)` here — parameter type 13 carrying a
-/// system-string id of zero, which the client renders as nothing. Java sends
-/// `addZoneName(x, y, z)`: parameter type **7** with the coordinates, and the
-/// *client* resolves the region name. So the marker on these sites ("`MapRegion`
-/// carries no sysstring id yet") had the mechanism wrong — no server-side
-/// region table is involved at all.
-///
-/// Decoding the parameter rather than just the message id is the point: the
-/// wrong-type version passed an id-only assertion perfectly happily.
+/// The zone name is parameter type 7 with coordinates; the client resolves the
+/// region name.
 #[test]
 fn the_drop_announce_carries_the_zone_coordinates() {
     let (mut world, _db, mut _db_rx, _l) = test_world();
     load_cursed_weapons(&mut world);
     let mut killer_rx = ingame_player_access(&mut world, 1, KILLER_OID, 0);
     drain(&mut killer_rx);
-    // Java's `dropIt` hands the *looter's* position to `addZoneName` (the
-    // monster's only when there is no player); the monster stands elsewhere.
+    // The announced position is the looter's, not the monster's.
     add_test_npc(
         &mut world,
         MONSTER_OID,
@@ -1092,7 +930,6 @@ fn the_drop_announce_carries_the_zone_coordinates() {
     world.force_roll(0);
 
     cursed_weapon::on_monster_killed(&mut world, MONSTER_OID, KILLER_OID);
-    // The drop is the killer's for 15 s (`Npc.dropItem`'s protection).
     advance_ticks(&mut world, ground_items::LOOT_PROTECTION_TICKS);
 
     let pkt = drain(&mut killer_rx)
@@ -1116,12 +953,6 @@ fn the_drop_announce_carries_the_zone_coordinates() {
     );
 }
 
-/// `//cw_goto` has **both** of Java's branches: to the wielder while the
-/// weapon is carried, and to the item on the ground while it waits to be
-/// picked up.
-///
-/// The ground branch is the one a GM actually needs — a carried weapon
-/// announces its holder, an un-grabbed drop is silent.
 #[test]
 fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
     const GROUND_ITEM: i32 = 0x3100_0500;
@@ -1137,14 +968,11 @@ fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
     let idx = cw_idx(&world, ZARICHE);
     let id_arg = ZARICHE.to_string();
 
-    // Not in the world at all: Java answers "isn't in the World" and the GM
-    // stays put. Without this the assertion below could pass on a no-op.
     let home = *world.position(KILLER_OID);
     admin::use_admin_command(&mut world, 1, &format!("admin_cw_goto {id_arg}"), false);
     let now = *world.position(KILLER_OID);
     assert_eq!((now.x, now.y), (home.x, home.y), "nothing to go to");
 
-    // Dropped on the ground, far away.
     world.cursed_weapons[idx].is_dropped = true;
     world.cursed_weapons[idx].dropped_item_oid = GROUND_ITEM;
     world.objects.spawn(
@@ -1159,8 +987,7 @@ fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
 
     admin::use_admin_command(&mut world, 1, &format!("admin_cw_goto {id_arg}"), false);
     let at = *world.position(KILLER_OID);
-    // x/y exactly; z within a few units, because `teleport_player` snaps the
-    // arrival to the ground the way every other teleport does.
+    // x/y land exactly; z snaps to the ground.
     assert_eq!(
         (at.x, at.y),
         (AWAY.0, AWAY.1),
@@ -1173,8 +1000,6 @@ fn cw_goto_reaches_a_weapon_lying_on_the_ground() {
     );
 }
 
-/// `Creature.onHitTarget`: a cursed-weapon wielder's landed hit wipes the
-/// target's CP — and so does a hero's hit on a wielder.
 #[test]
 fn a_cursed_weapon_hit_wipes_the_targets_cp() {
     let (mut world, _db, _l) = combat_test_world();
@@ -1186,7 +1011,6 @@ fn a_cursed_weapon_hit_wipes_the_targets_cp() {
         pv.cur_cp = 1000.0;
     };
     let hit = |world: &mut World, from: i32, to: i32| {
-        // The real-target break roll and spares; 99 breaks nothing.
         world.force_rolls([99, 99, 99]);
         combat::handle_attack_hit(world, from, to, 1, false, false, 0);
         world.clear_forced_rolls();
@@ -1203,7 +1027,6 @@ fn a_cursed_weapon_hit_wipes_the_targets_cp() {
     hit(&mut world, 3001, 3002);
     assert_eq!(pcp(&world, 3002).cur_cp, 0.0, "the cursed hit wipes it");
 
-    // A hero hitting the wielder.
     fill_cp(&mut world, 3001);
     world.player_mut(3002).is_hero = true;
     hit(&mut world, 3002, 3001);

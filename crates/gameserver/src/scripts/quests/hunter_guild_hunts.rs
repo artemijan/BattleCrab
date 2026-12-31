@@ -1,16 +1,3 @@
-//! The Hunters Guild's daily hunts (666, 668–673) — port of
-//! `Q00666_HunterGuildMembersKnowledge`, `Q00668_ABattleWithTheGiants`,
-//! `Q00669_DesperateFightWithTheDragons`, `Q00670_DefeatingTheLordOfSeed`,
-//! `Q00671_PathToFindingThePast`, `Q00672_ArchenemyEmbryo` and
-//! `Q00673_BelethAmbition` in `dist/game/data/scripts/quests/`, the same
-//! script seven times: from 85 and a level of amity, Arcturus or Colin asks
-//! for any one of a list of bosses, which the whole party in range is
-//! credited with.
-//!
-//! F176 on the start buttons. F211: the reward button paid at any cond; on
-//! the next day 666, 668 and 669 answered the first click with "no quest";
-//! and 672 went by 673's id, so the client could not tell the two apart.
-
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
@@ -34,7 +21,6 @@ pub const Q00666: HunterGuildHunt = HunterGuildHunt {
     id: 666,
     name: "Q00666_HunterGuildMembersKnowledge",
     html_dir: "quests/Q00666_HunterGuildMembersKnowledge",
-    // Raid bosses of 86 to 97.
     bosses: &[
         25932, 25875, 25879, 26077, 26078,
         26079, 26080, 26081, 26082, 26011,
@@ -59,13 +45,7 @@ pub const Q00668: HunterGuildHunt = HunterGuildHunt {
     id: 668,
     name: "Q00668_ABattleWithTheGiants",
     html_dir: "quests/Q00668_ABattleWithTheGiants",
-    bosses: &[
-        29305, // Helios
-        26143, // Ramona
-        26148, // Enhanced Mimir
-        26157, // Enhanced Harnak's Wraith
-        26152, // Enhanced Core
-    ],
+    bosses: &[29305, 26143, 26148, 26157, 26152],
     amity: 1,
     points: 150,
 };
@@ -74,12 +54,7 @@ pub const Q00669: HunterGuildHunt = HunterGuildHunt {
     id: 669,
     name: "Q00669_DesperateFightWithTheDragons",
     html_dir: "quests/Q00669_DesperateFightWithTheDragons",
-    bosses: &[
-        29240, // Lindvior (Altar of Sacrifice)
-        29317, // Lindvior
-        29068, // Antharas
-        29028, // Valakas
-    ],
+    bosses: &[29240, 29317, 29068, 29028],
     amity: 2,
     points: 200,
 };
@@ -88,12 +63,7 @@ pub const Q00670: HunterGuildHunt = HunterGuildHunt {
     id: 670,
     name: "Q00670_DefeatingTheLordOfSeed",
     html_dir: "quests/Q00670_DefeatingTheLordOfSeed",
-    bosses: &[
-        29251, // Ekimus
-        29163, // Tiat
-        29236, // Tauti
-        29196, // Istina
-    ],
+    bosses: &[29251, 29163, 29236, 29196],
     amity: 2,
     points: 100,
 };
@@ -103,12 +73,8 @@ pub const Q00671: HunterGuildHunt = HunterGuildHunt {
     name: "Q00671_PathToFindingThePast",
     html_dir: "quests/Q00671_PathToFindingThePast",
     bosses: &[
-        23689, // Freya (Mystic Tavern)
-        23683, // Seal Archangel (Mystic Tavern)
-        26124, // Kelbim (Mystic Tavern)
-        24071, // Kain van Halter (Mystic Tavern)
-        23653, // The Ashen Shadow unit commanders
-        23654, 23655, 23656, 23657, 23658, 23659, 23660, 23661, 23662, 23663, 23664,
+        23689, 23683, 26124, 24071, 23653, 23654, 23655, 23656, 23657, 23658, 23659, 23660, 23661,
+        23662, 23663, 23664,
     ],
     amity: 3,
     points: 100,
@@ -118,10 +84,7 @@ pub const Q00672: HunterGuildHunt = HunterGuildHunt {
     id: 672,
     name: "Q00672_ArchenemyEmbryo",
     html_dir: "quests/Q00672_ArchenemyEmbryo",
-    bosses: &[
-        26124, // Kelbim
-        26236, // Camille
-    ],
+    bosses: &[26124, 26236],
     amity: 4,
     points: 150,
 };
@@ -130,11 +93,7 @@ pub const Q00673: HunterGuildHunt = HunterGuildHunt {
     id: 673,
     name: "Q00673_BelethAmbition",
     html_dir: "quests/Q00673_BelethAmbition",
-    bosses: &[
-        29218, // Balok
-        29250, // Beleth
-        26249, // Darion
-    ],
+    bosses: &[29218, 29250, 26249],
     amity: 3,
     points: 100,
 };

@@ -1,10 +1,7 @@
-//! GM chat snoop (`//snoop`, G31 slice 5).
-
 use super::*;
 
 const SNOOP_OPCODE: u8 = 0xDB;
 
-/// A GM with `//snoop P3002` on, beside 3002 and 3003.
 fn snooping_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 3001, 100);
@@ -23,10 +20,6 @@ fn quit_snooping(world: &mut World, target: i32) {
     send(world, 1, cop::SNOOP_QUIT, int_body(target));
 }
 
-/// Java mirrors on the **receiving** side: `CreatureSay.runImpl` →
-/// `receiver.broadcastSnoop(...)`. So a GM snooping 3002 sees what 3002 says
-/// and hears — 3003's line in a `Snoop` naming 3002 as the snooped player and
-/// 3003 as the speaker — but nothing said out of 3002's earshot.
 #[test]
 fn snoop_mirrors_what_the_target_says_and_hears() {
     let (mut world, mut gm_rx) = snooping_world();
@@ -51,11 +44,10 @@ fn snoop_mirrors_what_the_target_says_and_hears() {
         is_for(snoop, SNOOP_OPCODE, 3002),
         "naming the snooped receiver"
     );
-    // Past the opcode and the receiver's id.
     let mut r = commons::network::PacketReader::new(&snoop[5..]);
     assert_eq!(r.read_string(), Some(world.player(3002).name.clone()));
-    r.read_i32().unwrap(); // creature id
-    r.read_i32().unwrap(); // chat type
+    r.read_i32().unwrap();
+    r.read_i32().unwrap();
     assert_eq!(
         r.read_string(),
         Some(world.player(3003).name.clone()),
@@ -63,7 +55,6 @@ fn snoop_mirrors_what_the_target_says_and_hears() {
     );
     assert_eq!(r.read_string().as_deref(), Some("overheard"));
 
-    // Out of earshot: 3003 is not snooped and 3002 cannot hear it.
     stand(&mut world, 3002, (100_000, 100_000, 0));
     say_as(&mut world, 3, "hello");
     assert!(
@@ -77,10 +68,6 @@ fn snoop_mirrors_what_the_target_says_and_hears() {
     );
 }
 
-/// **`SnoopQuit` (0xB4) takes both halves of the link apart** — the GM stops
-/// receiving lines *and* stops being recorded as snooping. A quit naming a
-/// player who is gone changes nothing: Java looks the id up in the world first
-/// and returns on a miss, so the guard must not become a blind retain.
 #[test]
 fn snoop_quit_unlinks_both_sides() {
     let (mut world, mut gm_rx) = snooping_world();
@@ -103,7 +90,6 @@ fn snoop_quit_unlinks_both_sides() {
     );
     drain(&mut gm_rx);
 
-    // The chat that used to be mirrored now is not.
     say_as(&mut world, 2, "still secret");
     assert!(
         !has_opcode(&drain(&mut gm_rx), SNOOP_OPCODE),

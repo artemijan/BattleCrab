@@ -1,9 +1,3 @@
-//! Ties with the Guardians (749) — port of
-//! `dist/game/data/scripts/quests/Q00749_TiesWithTheGuardians/`: Rafini's
-//! daily from 88 to 100, for the Mother Tree Guardians: one of the Fairy
-//! Settlement's dailies 773 and 774, or both from amity level 1. A Faction
-//! Amity Token doubles the pay. F217.
-
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use data::enums::Faction;
@@ -15,14 +9,12 @@ const RAFINI: i32 = 34356;
 const FACTION_AMITY_TOKEN: i32 = 48030;
 const MIN_LEVEL: i32 = 88;
 const MAX_LEVEL: i32 = 100;
-/// The basic mission's pay; the intermediate one's is double.
 const EXP: i64 = 1_288_579_410;
 const SP: i64 = 1_288_530;
 const POINTS: i32 = 100;
 
 pub struct Q00749TiesWithTheGuardians;
 
-/// 773 or 774 was handed in.
 pub(in crate::scripts) fn issue_solved(ctx: &mut QuestCtx) {
     match ctx.cond() {
         2 => ctx.set_cond(4, true),
@@ -43,7 +35,6 @@ fn trusted(ctx: &QuestCtx) -> bool {
     ctx.faction_level(Faction::MotherTreeGuardians) >= 1
 }
 
-/// The choice of missions, by what the player may take.
 fn missions(ctx: &QuestCtx) -> &'static str {
     if trusted(ctx) { "05a" } else { "05" }
 }
@@ -120,7 +111,8 @@ impl QuestScript for Q00749TiesWithTheGuardians {
             2 => "04",
             10 if ctx.is_cond(1) => missions(ctx),
             11 if ctx.is_cond(1) => "09",
-            // The page's button says 12, Java's script 13.
+            // The page's button sends 12 while 13 is the script's own id: take
+            // both.
             12 | 13 if ctx.is_cond(1) && trusted(ctx) => "09a",
             21 if ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
@@ -142,8 +134,6 @@ impl QuestScript for Q00749TiesWithTheGuardians {
                     let times = (1 + i32::from(intermediate)) * (1 + i32::from(token));
                     ctx.exit_quest_type(QuestType::Daily, true);
                     ctx.add_exp_and_sp(EXP * i64::from(times), SP * i64::from(times));
-                    // Java pays the Giant Trackers, whose mission this is not
-                    // (J, fixed): Rafini is a Mother Tree Guardian.
                     ctx.add_faction_points(Faction::MotherTreeGuardians, POINTS * times);
                     if intermediate { "13a" } else { "13" }
                 }

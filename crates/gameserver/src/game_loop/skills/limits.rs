@@ -1,39 +1,7 @@
-//! `TrackLimitedSkill` and `LimitSkill` — the Limit debuffs that wear down
-//! the invincibility buffs cast back to back.
-//!
-//! Each of three buff pairs has a 60-second Limit debuff (levels 1–3):
-//! Celestial Protection / Celestial Party Protection with Limit of Aeore,
-//! Protection of Faith / Nine Aegis with Limit of Sigel, and Battle Rhapsody /
-//! Overlord's Dignity with Limit of Iss.
-//! - A pair buff ending (`TrackLimitedSkill.onExit`, any finish) raises its
-//!   Limit by one, up to 3.
-//! - Any `TrackLimitedSkill` buff landing (`onStart`; Battle Prelude too)
-//!   re-applies each Limit the bearer holds at its level. At level 3 it
-//!   removes that Limit's pair instead, the new buff included.
-//! - A Limit landing (`LimitSkill.onStart`) cuts its pair's buffs to a fixed
-//!   total time: Aeore 1–2 to 5 s; Sigel and Iss 1 to 24 s, 2 to 6 s.
-//!
-//! Protection of Faith declares its `TrackLimitedSkill` in `<endEffects>`,
-//! where Java never starts a continuous effect, so only Nine Aegis raises
-//! Limit of Sigel; Protection of Faith is still cut and removed by it.
-//!
-//! F35: Java keeps the Limit levels in fields of the effect object, which is
-//! one per skill template and so shared by every creature: a buff ending on
-//! one player raises the Limit from whatever level the last bearer anywhere
-//! started with. The port reads the bearer's own Limit at exit.
-//!
-//! F36: Celestial Protection carries `DebuffBlock`, and its flag is still up
-//! when its `onExit` re-applies the Limit, so Java refuses a Limit from any
-//! caster but the bearer: Celestial cast on someone else never builds Limit
-//! of Aeore. The port re-applies as the bearer, so it always builds.
-//!
-//! F37: the cuts are fixed totals written for 30-second buffs ("decrease by
-//! 20%" is a flat 24 s), so Limit of Sigel 1 *lengthens* the 15-second
-//! Protection of Faith and Nine Aegis to 24 s. The port never lengthens.
-//!
-//! Java re-applies a Limit with `applyEffects(effector, effected)` from the
-//! buff's caster; the port's buff keeps no caster, so the bearer is the
-//! effector of both re-applications.
+//! A buff of a pair coming off raises its Limit (up to 3); any tracked buff
+//! landing re-applies the held Limits, and at level 3 removes the pair instead.
+//! A Limit landing cuts its pair to a fixed total time, never lengthening; the
+//! bearer is the effector of every re-application.
 
 use crate::game_loop::skills::effects::maybe_buff_level;
 use crate::game_loop::world::World;
@@ -52,7 +20,6 @@ pub(crate) const NINE_AEGIS: i32 = 10024;
 pub(crate) const CELESTIAL_PROTECTION: i32 = 11758;
 pub(crate) const CELESTIAL_PARTY_PROTECTION: i32 = 11759;
 
-/// Each Limit and the pair it wears down, in Java's tracking order.
 const LIMITS: [(i32, [i32; 2]); 3] = [
     (
         LIMIT_OF_AEORE,
@@ -68,9 +35,7 @@ fn apply_limit(world: &mut World, object_id: i32, limit: i32, level: i32) {
     }
 }
 
-/// The landing tail of a buff: `TrackLimitedSkill.onStart` and
-/// `LimitSkill.onStart`, run once the buff is in the bearer's list, as Java's
-/// `addActive` has it before `initializeEffects`.
+/// Run once the buff is already in the bearer's list.
 pub(crate) fn on_landed(world: &mut World, object_id: i32, skill: &Skill) {
     for effect in &skill.effects {
         match effect {
@@ -114,10 +79,8 @@ fn limit_landed(world: &mut World, object_id: i32, limit: i32, level: i32) {
     }
 }
 
-/// `BuffInfo.setAbnormalTime(seconds)`: the finish task counts seconds from
-/// the start, so the buff now ends `seconds` after it began — at once if that
-/// is past. A buff with no timer, or already no longer than that, is left
-/// alone (F37).
+/// `seconds` counts from the buff's start, so it ends at once if that is past.
+/// A buff with no timer, or already no longer than that, is left alone.
 fn set_total_time(world: &mut World, object_id: i32, skill_id: i32, seconds: i32) {
     let now = world.tick;
     let expires = world
@@ -147,13 +110,12 @@ fn set_total_time(world: &mut World, object_id: i32, skill_id: i32, seconds: i32
     crate::game_loop::skills::effects::icons::update_effect_icons(world, object_id);
 }
 
-/// `TrackLimitedSkill.onExit`: a pair buff that came off raises its Limit.
 pub(crate) fn on_removed(world: &mut World, object_id: i32, skill_id: i32) {
     let Some(&(limit, _)) = LIMITS.iter().find(|(_, pair)| pair.contains(&skill_id)) else {
         return;
     };
-    // Only a buff that started the effect exits it: not Protection of Faith,
-    // whose tracker is END-scope. Every level carries the same effects.
+    // Only a buff that started the effect exits it: Protection of Faith, whose
+    // tracker is an end effect, does not. Every level carries the same effects.
     let tracks = crate::game_loop::skills::has_effect(world, skill_id, 1, |e| {
         matches!(e, SkillEffect::TrackLimitedSkill)
     });

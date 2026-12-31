@@ -1,9 +1,5 @@
-//! S10 — soul crystal options on an item: the load filter, the skills an
-//! equipped ensouled weapon grants, and the item block's `SOUL_CRYSTAL` bytes.
-//!
-//! All against the dist: the Arcana Mace (6579, S grade) has one regular slot
-//! and one special. Option 1 is Might (skill 13856 level 1, P. Atk.), option
-//! 526 is Tyrr (13898 level 1), a special-slot option.
+//! Arcana Mace (6579, S grade) has one regular and one special slot; option 1
+//! is Might, option 526 is Tyrr, a special-slot option.
 
 use super::*;
 use commons::number::ToNumber;
@@ -20,7 +16,7 @@ const MIGHT: i32 = 1;
 const MIGHT_SKILL: i32 = 13856;
 const TYRR: i32 = 526;
 const TYRR_SKILL: i32 = 13898;
-/// Java `CommonSkill.EXPERTISE`; level 5 is S grade.
+/// Expertise level 5 is S grade.
 const EXPERTISE: i32 = 239;
 
 fn ensoul_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
@@ -40,7 +36,6 @@ fn set_expertise(world: &mut World, level: i32) {
         .insert(EXPERTISE, level);
 }
 
-/// The ensouled mace, in the bag and not yet worn.
 fn give_ensouled_mace(world: &mut World) {
     let World { objects, data, .. } = world;
     let inv = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
@@ -48,8 +43,6 @@ fn give_ensouled_mace(world: &mut World) {
     inv.set_ensoul_options(MACE_OID, [MIGHT, 0], TYRR);
 }
 
-/// [`PLAYER`], good enough for S grade, puts the ensouled mace on and gets the
-/// skill of its regular slot.
 #[track_caller]
 fn wearing_the_ensouled_mace() -> World {
     let (mut world, _rx) = ensoul_world();
@@ -60,8 +53,6 @@ fn wearing_the_ensouled_mace() -> World {
     world
 }
 
-/// Equipping grants both options' skills `store = false` (never in the
-/// book) and pumps their stats; unequipping takes both away again.
 #[test]
 fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
     let mut world = wearing_the_ensouled_mace();
@@ -84,9 +75,6 @@ fn equipping_grants_the_soul_crystal_skills_and_unequipping_takes_them() {
     );
 }
 
-/// Java's equip listener returns before any grant when the weapon's grade is
-/// above the wearer's expertise; the enter-world `applyItemSkills` makes no
-/// such check, so the same weapon worn through a relog does get them.
 #[test]
 fn an_over_grade_weapon_grants_nothing_on_equip_but_does_at_login() {
     let (mut world, mut rx) = ensoul_world();
@@ -111,8 +99,6 @@ fn an_over_grade_weapon_grants_nothing_on_equip_but_does_at_login() {
     assert!(pumped(&world, PLAYER, MIGHT_SKILL));
 }
 
-/// A worn ensouled weapon destroyed out from under its wearer takes its
-/// skills along — the ids come off the snapshot, not the (gone) instance.
 #[test]
 fn destroying_the_worn_weapon_clears_its_skills() {
     let mut world = wearing_the_ensouled_mace();
@@ -123,8 +109,6 @@ fn destroying_the_worn_weapon_clears_its_skills() {
     assert!(!pumped(&world, PLAYER, MIGHT_SKILL));
 }
 
-/// `restoreSpecialAbilities` files a row only for an equipable item, a known
-/// option, and a position under the template's slot count.
 #[test]
 fn the_load_drops_what_java_would_not_restore() {
     let (world, _rx) = ensoul_world();
@@ -137,12 +121,10 @@ fn the_load_drops_what_java_would_not_restore() {
     assert_eq!(row.ensoul_options, [MIGHT, 0]);
     assert_eq!(row.ensoul_special_option, TYRR);
 
-    // Not an option at all.
     row.ensoul_options = [99_999, 0];
     data::model::player_load::restore_item_ensoul(&world.data, &mut row);
     assert_eq!(row.ensoul_options, [0, 0], "unknown option");
 
-    // Adena has no body part.
     let mut adena = item_row_at(MACE_OID + 1, 57, 1, "INVENTORY", 0);
     adena.ensoul_options = [MIGHT, 0];
     adena.ensoul_special_option = TYRR;
@@ -153,8 +135,8 @@ fn the_load_drops_what_java_would_not_restore() {
     );
 }
 
-/// The item block sets `SOUL_CRYSTAL` (0x10) and appends the two lists, each
-/// a count byte then the ids — empty slots skipped, not written as 0.
+/// The item block sets `SOUL_CRYSTAL` (0x10) and appends two lists, each a
+/// count byte then the ids; empty slots are skipped, not written as 0.
 #[test]
 fn the_item_block_carries_the_soul_crystal_lists() {
     let (mut world, _rx) = ensoul_world();
@@ -186,19 +168,14 @@ fn the_item_block_carries_the_soul_crystal_lists() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// RequestItemEnsoul / RequestTryEnSoulExtraction
-// ---------------------------------------------------------------------------
-
-/// Soul crystal stone (slot type 1) listing Might.
+/// Slot type 1 is a regular slot.
 const MIGHT_STONE: i32 = 46444;
-/// Mystic stone (slot type 2) listing Tyrr.
+/// Slot type 2 is a special (mystic) slot.
 const TYRR_STONE: i32 = 46553;
 const S_GEMSTONE: i32 = 2134;
 const STONE_OID: i32 = 9602;
 const GEMS_OID: i32 = 9603;
 const MYSTIC_OID: i32 = 9604;
-/// Helios Shaper — R99, two regular slots and a special one.
 const HELIOS_SHAPER: i32 = 17416;
 
 /// `RequestItemEnsoul` body: item, count, then `(type, position, crystal,
@@ -236,9 +213,7 @@ fn ensoul_result(packets: &[Vec<u8>]) -> Option<Vec<u8>> {
         .map(|p| p[3..].to_vec())
 }
 
-/// Both slot types in one request: each stone and its fee leave the bag
-/// (S grade: 19 gemstones for the regular slot, 7 for the mystic one), both
-/// options are filed, and the result lists them.
+/// S grade fees are 19 gemstones for the regular slot and 7 for the mystic one.
 #[test]
 fn ensouling_fills_both_slots_and_takes_the_fees() {
     let (mut world, mut rx) = ensoul_world();
@@ -265,13 +240,11 @@ fn ensouling_fills_both_slots_and_takes_the_fees() {
     expect.push(1);
     expect.extend_from_slice(&TYRR.to_le_bytes());
     assert_eq!(ensoul_result(&drain(&mut rx)), Some(expect));
-    // Not worn, so nothing is granted.
     assert_eq!(option_skill(&world, PLAYER, MIGHT_SKILL), None);
 }
 
-/// On a worn weapon the new option's skill is granted at once, with no
-/// expertise check, and re-ensouling a filled slot charges the re-ensoul fee
-/// (10 for S) and swaps the skill.
+/// On a worn weapon the skill is granted at once with no expertise check;
+/// re-ensouling an S-grade slot costs 10.
 #[test]
 fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
     let (mut world, mut rx) = ensoul_world();
@@ -289,7 +262,6 @@ fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
     assert!(pumped(&world, PLAYER, MIGHT_SKILL));
     assert_eq!(count_of_item(&world, PLAYER, S_GEMSTONE), 10);
 
-    // Option 16, another option on the same stone, over the filled slot.
     let body = ensoul_body(MACE_OID, &[(1, 1, STONE_OID, 16)]);
     ensoul::handle_request_item_ensoul(&mut world, CID, &body);
     assert_eq!(slots(&world, MACE_OID).0, [16, 0]);
@@ -310,8 +282,6 @@ fn ensouling_a_worn_weapon_grants_and_replaces_the_skill() {
     assert_eq!(option_skill(&world, PLAYER, skill_id), Some(level));
 }
 
-/// [`PLAYER`] with the plain mace and all that one ensoul of it costs; nothing
-/// waits in the queue.
 fn ready_to_ensoul() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, mut rx) = ensoul_world();
     give_item(&mut world, PLAYER, MACE_OID, ARCANA_MACE, 1);
@@ -321,8 +291,6 @@ fn ready_to_ensoul() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// The refusals send their message and take nothing; a frozen player gets the
-/// message but Java does not return, so the ensoul goes through.
 #[test]
 fn seated_refuses_and_frozen_only_complains() {
     let (mut world, mut rx) = ready_to_ensoul();
@@ -352,8 +320,8 @@ fn seated_refuses_and_frozen_only_complains() {
     assert_eq!(slots(&world, MACE_OID).0, [MIGHT, 0], "and carries on");
 }
 
-/// An entry Java leaves `null` (position 3 here) throws in the loop: the
-/// entry before it is already paid for and filed, and nothing is sent after.
+/// An invalid entry (position 3 here) aborts with the earlier entries already
+/// paid for and filed, and nothing more is sent.
 #[test]
 fn an_invalid_entry_aborts_after_the_earlier_ones_landed() {
     let (mut world, mut rx) = ready_to_ensoul();
@@ -371,8 +339,6 @@ fn an_invalid_entry_aborts_after_the_earlier_ones_landed() {
     assert_eq!(ensoul_result(&drain(&mut rx)), None, "no result");
 }
 
-/// `if (removalFee.isEmpty()) return`: a weapon whose own grade has no removal
-/// fee keeps its options, whatever another grade pays.
 #[test]
 fn extraction_does_nothing_without_a_removal_fee() {
     use data::item_data::kinds::CrystalType;
@@ -393,9 +359,8 @@ fn extraction_does_nothing_without_a_removal_fee() {
     commons::assert_empty!(drain(&mut rx));
 }
 
-/// With a fee supplied: extracting regular slot 0 takes the fee, returns the
-/// stone, and moves slot 1 down. On a worn weapon the moved option's skill is
-/// removed and not re-granted (Java's quirk).
+/// Extraction moves slot 1 down; on a worn weapon the moved option's skill is
+/// removed and not re-granted.
 #[test]
 fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
     use data::item_data::kinds::CrystalType;
@@ -432,11 +397,8 @@ fn extracting_slot_zero_returns_the_stone_and_moves_slot_one_down() {
     );
 }
 
-/// Focus (skill 13858) — a second regular option, on a different skill.
 const FOCUS: i32 = 31;
 
-/// `EnsoulWindow` bypass: both verbs open their window, matched as Java's
-/// handler table matches, without regard to case.
 #[test]
 fn the_ensoul_bypasses_open_their_windows() {
     for (command, sub_opcode) in [
@@ -462,22 +424,15 @@ fn the_ensoul_bypasses_open_their_windows() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Multisell: the display, the echo check and the product's options
-// ---------------------------------------------------------------------------
-
 const MS_LIST: i32 = 990_601;
 const ENSOULED_SPECIAL: i32 = TYRR;
 
-/// A `maintainEnchantment` list trading the Arcana Mace for `product`.
 fn upgrade_list(world: &mut World, product: i32) {
     let mut list = test_multisell(MS_LIST, -1, &[(&[(ARCANA_MACE, 1)], (product, 1))]);
     list.maintain_enchantment = true;
     world.data.multisells.insert_for_test(list);
 }
 
-/// `MultiSellChoose` echoing an unenchanted, unaugmented item with the given
-/// soul crystal options.
 fn choose_with_options(regular: &[i32], special: &[i32]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_i32(MS_LIST);
@@ -498,7 +453,6 @@ fn choose_with_options(regular: &[i32], special: &[i32]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// The ensouled mace in the bag and an inventory-only window open on it.
 fn open_upgrade(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>, product: i32) {
     upgrade_list(world, product);
     give_ensouled_mace(world);
@@ -516,14 +470,6 @@ fn product_slots(world: &World, item_id: i32) -> Option<([i32; 2], i32)> {
         .map(|it| (it.ensoul_options, it.ensoul_special_option))
 }
 
-/// The window shows the paired item's options on the row. What the client
-/// echoes of them decides the trade:
-/// - every option the item has must be there, and the product inherits them;
-/// - J, fixed on purpose: an extra option passes, as in Java, but buys nothing.
-///   The Helios Shaper has two regular slots, so Java files Focus on it even
-///   though the mace never had it;
-/// - an id that names no option aborts before anything else, and closes the
-///   window.
 #[test]
 fn the_echoed_soul_crystals_decide_a_maintain_enchantment_upgrade() {
     use data::model::components::commerce::ActiveMultisell;
@@ -572,8 +518,6 @@ fn the_echoed_soul_crystals_decide_a_maintain_enchantment_upgrade() {
     }
 }
 
-/// A plain window on the same list pairs no item, so nothing checks the echo:
-/// a bare mace stays bare and an ensouled one keeps its crystals.
 #[test]
 fn a_plain_maintain_window_carries_only_the_items_own_soul_crystals() {
     for ensouled in [false, true] {
@@ -603,9 +547,6 @@ fn a_plain_maintain_window_carries_only_the_items_own_soul_crystals() {
     }
 }
 
-/// On a normal window Java's display stand-in is the first unequipped
-/// equipable ingredient: the row still shows the mace's options, though the
-/// choose neither checks them nor carries them.
 #[test]
 fn a_plain_maintain_window_shows_the_stand_in_item() {
     let (mut world, mut rx) = ensoul_world();

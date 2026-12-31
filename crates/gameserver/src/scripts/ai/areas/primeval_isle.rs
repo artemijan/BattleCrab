@@ -1,14 +1,3 @@
-//! `ai/areas/PrimevalIsle` — the island's signature behaviors: Ancient Eggs
-//! that raise the jungle when struck, Sprigant poison traps, the
-//! Tyrannosaurus's curiosity pause + berserk ladder, and the sight-driven AI
-//! over the creature-see hook (`addCreatureSeeId` → the 1 s sweep): the
-//! Deino/Ornit herd flee, the `ag_type`-gated on-sight specials, and the
-//! Trex hunting herbivores (`CREW_SKILL` presentation 6172). The ordinary
-//! dinosaurs also run Java's parameter-driven `onAttack` block (the
-//! `SKILL_MULTIPLER` HP bands, the one-shot self range buff, and the
-//! most-hated specials).
-
-// The rest of Java's `ai/areas/PrimevalIsle/`.
 pub(in crate::scripts) mod elroki_teleporters;
 
 use crate::game_loop::helpers::is_dead;
@@ -26,19 +15,15 @@ pub(crate) const SPRIGANT_POISON: i32 = 18346;
 const TREX: [i32; 3] = [22215, 22216, 22217];
 const ORNIT: i32 = 22742;
 const DEINO: i32 = 22743;
-/// Java `MONSTERS` — the ordinary dinosaurs (creature-see + parameter AI).
 const MONSTERS: [i32; 17] = [
     22196, 22198, 22200, 22202, 22203, 22205, 22208, 22210, 22211, 22213, 22223, 22224, 22225,
     22226, 22227, ORNIT, DEINO,
 ];
-/// Java `VEGETABLE` — the herbivores a Tyrannosaurus hunts on sight.
 const VEGETABLE: [i32; 8] = [22200, 22201, 22202, 22203, 22204, 22205, 22224, 22225];
-/// The attack listeners: the egg, the three Trex, and the ordinary dinosaurs.
 const ATTACK_NPCS: [i32; 21] = [
     EGG, 22215, 22216, 22217, 22196, 22198, 22200, 22202, 22203, 22205, 22208, 22210, 22211, 22213,
     22223, 22224, 22225, 22226, 22227, ORNIT, DEINO,
 ];
-/// Creature-see listeners: Java registers TREX + MONSTERS.
 const CREATURE_SEE_NPCS: [i32; 20] = [
     22215, 22216, 22217, 22196, 22198, 22200, 22202, 22203, 22205, 22208, 22210, 22211, 22213,
     22223, 22224, 22225, 22226, 22227, ORNIT, DEINO,
@@ -48,27 +33,19 @@ const GHOST_DESPAWN: &str = "GHOST_DESPAWN";
 const START_INVUL: &str = "START_INVUL";
 const START_INVUL_2: &str = "START_INVUL_2";
 
-/// Sprigant trap skills.
 const ANESTHESIA: i32 = 5085;
 const DEADLY_POISON: i32 = 5086;
-/// Berserk (level 1 and 2 share the id — Java's state machine keys off it).
 const BERSERK: i32 = 5087;
-/// The Trex arsenal: ranged stun, melee stun/silence/spin.
 const LONG_RANGE_STUN: i32 = 5120;
 const SPECIAL_STUN: i32 = 5083;
 const SPECIAL_SILENCE: i32 = 5081;
 const SPECIAL_SPIN: i32 = 5082;
-/// Presentation - Tyranno: the hunt of a herbivore.
 const CREW_SKILL: i32 = 6172;
-/// Invincible, which a Tyrannosaurus takes after its hunt.
 const INVINCIBLE: i32 = 5225;
-/// Deinonychus Mesozoic Stone, a pet's collar.
 const DEINONYCHUS: i32 = 14828;
 const LIFE_STONE_ACQUIRED: i32 = 1_800_878;
 const LIFE_STONE_NO_ROOM: i32 = 1_800_879;
-/// Those whose death may leave the stone.
 const KILL_NPCS: [i32; 4] = [EGG, SAILREN, DEINO, ORNIT];
-/// The spawn listeners: the Sprigants, the Trex and the ordinary dinosaurs.
 const SPAWN_NPCS: [i32; 22] = [
     SPRIGANT_ANESTHESIA,
     SPRIGANT_POISON,
@@ -148,14 +125,11 @@ impl QuestScript for PrimevalIsle {
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let npc = ctx.npc;
         if [SPRIGANT_ANESTHESIA, SPRIGANT_POISON].contains(&ctx.npc_id) {
-            // A Sprigant starts its 15 s trap cycle the moment it stands up.
             ctx.world.scheduler.schedule(
                 ctx.world.tick + 150,
                 crate::game_loop::scheduler::ScheduledTask::SprigantTrap { npc_oid: npc },
             );
         } else if TREX.contains(&ctx.npc_id) {
-            // `CollectGhost`: a Tyrannosaurus left alone for its despawn time
-            // (minutes) goes away.
             if ai_int(ctx, "CollectGhost") == 1 {
                 let minutes = ctx
                     .world
@@ -192,9 +166,6 @@ impl QuestScript for PrimevalIsle {
         }
     }
 
-    /// The stone of the beginning: always from Sailren (to one of the
-    /// party), 3% from an egg or an Ornithomimus that fled; never from a
-    /// Deinonychus.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let id = ctx.npc_id;
         if id == DEINO || (id == ORNIT && ctx.npc_script_value() != 1) {
@@ -224,8 +195,6 @@ impl QuestScript for PrimevalIsle {
         ctx.send_screen_message_npc_string(LIFE_STONE_ACQUIRED, 2, 6000);
     }
 
-    /// The Tyrannosaurus notices you before it charges: a bark, a dropped
-    /// aggro list, and six seconds of sizing you up (`TREX_ATTACK`).
     fn on_aggro_range_enter(&self, ctx: &mut QuestCtx) {
         if ctx.npc_script_value() != 0 {
             return;
@@ -245,11 +214,6 @@ impl QuestScript for PrimevalIsle {
         );
     }
 
-    /// Java `onSpellFinished`: the hunt ends with the prey's death and, four
-    /// seconds on, the Trex's invincibility; a finished Berserk under 60% HP
-    /// locks the ladder state (script value 3) and re-fixes the most hated.
-    /// (The `< 30%` else-branch is unreachable — 30 < 60 — ported as
-    /// written.)
     fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
         if skill_id == CREW_SKILL {
             let npc = ctx.npc;
@@ -285,10 +249,6 @@ impl QuestScript for PrimevalIsle {
         }
     }
 
-    /// Java `onCreatureSee`: an ordinary dinosaur noticing a *player* either
-    /// flees with the herd (Deino 30 %, Ornit once) or opens with an
-    /// `ag_type`-gated special; a Tyrannosaurus noticing a *herbivore* hunts
-    /// it with the Presentation - Tyranno crew skill.
     fn on_creature_see(&self, ctx: &mut QuestCtx, creature: i32) {
         if MONSTERS.contains(&ctx.npc_id) {
             monster_on_creature_see(ctx, creature);
@@ -298,19 +258,14 @@ impl QuestScript for PrimevalIsle {
     }
 }
 
-/// Striking an Ancient Egg (80%, once) wakes the jungle: every monster
-/// within 500 has a coin-flip chance to turn on the striker.
 fn egg_on_attack(ctx: &mut QuestCtx) {
     if ctx.npc_script_value() != 0 || ctx.roll(100) > 80 {
         return;
     }
     ctx.set_npc_script_value(1);
-    // `forEachVisibleObjectInRange(npc, Attackable.class, 500)`.
     let mut nearby = ctx.visible_npcs(ctx.npc, Some(500));
     nearby.retain(|&oid| ctx.npc_is_attackable_class(oid) && !ctx.is_oid_dead(oid));
     for mob in nearby {
-        // `isSummon ? killer.getServitors()… : killer` — the newcomer goes for
-        // whatever landed the kill, pet included.
         if ctx.roll(2) == 0 {
             let target = ctx.killing_playable();
             ai::seed_attack(ctx.world, mob, target);
@@ -318,8 +273,6 @@ fn egg_on_attack(ctx: &mut QuestCtx) {
     }
 }
 
-/// The Trex combat ladder — Berserk by HP band and the stun/silence/spin
-/// specials whose odds scale with the ladder state (script value).
 fn trex_on_attack(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     let sv = ctx.npc_script_value();
@@ -337,10 +290,7 @@ fn trex_on_attack(ctx: &mut QuestCtx) {
     let Some((from, to)) = positions_of(ctx.world, npc, ctx.player) else {
         return;
     };
-    // `calculateDistance(npc, attacker, true, false)`: with z.
     let far = from.distance_3d(&to) > 100.0;
-    // `!npc.isSkillDisabled(skill) && getRandom(100) <= …`: a skill on reuse
-    // costs no roll.
     let ready = |ctx: &QuestCtx, (id, lv): (i32, i32)| !ctx.npc_skill_disabled(npc, id, lv);
     if far {
         if ready(ctx, (LONG_RANGE_STUN, 1)) && ctx.roll(100) <= 10 * sv {
@@ -364,14 +314,9 @@ fn trex_on_attack(ctx: &mut QuestCtx) {
     }
 }
 
-/// Java `onCreatureSee`, the MONSTERS × player arm: Deino (30 %) and Ornit
-/// (first sighting) spook and lead the herd away — aggro dropped, running
-/// 3000 units directly away from the player; everyone else with `ag_type` 1
-/// opens with a parameter special. `SKILL_MULTIPLER` is 1 from the spawn, 2
-/// once a blow has brought it to half its health.
 fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
     if ctx.player == 0 {
-        return; // only players spook the herd (Java `creature.isPlayer()`)
+        return;
     }
     let npc = ctx.npc;
     if (ctx.npc_id == DEINO && ctx.roll(100) < 30)
@@ -382,8 +327,6 @@ fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
         }
         ctx.set_npc_script_value(1);
         ctx.npc_set_running(npc);
-        // `calculateHeadingFrom(creature, npc)` — the direction from the
-        // player *to* the dino, extended 3000 units: straight away.
         let Some((from, at)) = positions_of(ctx.world, creature, npc) else {
             return;
         };
@@ -393,8 +336,6 @@ fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
             at.x + (dx / len * 3000.0).to_i32(),
             at.y + (dy / len * 3000.0).to_i32(),
         );
-        // `GeoEngine.getValidLocation(npc, x, y, z)`: as far as the ground
-        // lets it run.
         let (vx, vy, vz) = ctx
             .world
             .geo_of(npc)
@@ -429,8 +370,6 @@ fn monster_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
     }
 }
 
-/// Java `onCreatureSee`, the else arm: a Tyrannosaurus sighting a herbivore
-/// hunts it — the Presentation - Tyranno crew skill, then a running charge.
 fn trex_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
     let prey_id = npc_id_of(ctx.world, creature);
     if !prey_id.is_some_and(|id| VEGETABLE.contains(&id)) {
@@ -442,10 +381,6 @@ fn trex_on_creature_see(ctx: &mut QuestCtx, creature: i32) {
     ai::seed_attack(ctx.world, npc, creature);
 }
 
-/// Java `onAttack`'s ordinary-dinosaur block: set `SKILL_MULTIPLER` from the
-/// HP band, fire the one-shot self range buff at 30 % (clearing aggro and
-/// re-fixing the most hated), and — only on the hit that popped the buff —
-/// roll both parameter specials at that target.
 fn monster_on_attack(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     let hp = hp_percent(ctx, npc);
@@ -472,7 +407,6 @@ fn monster_on_attack(ctx: &mut QuestCtx) {
             }
         }
     }
-    // Java: `if (target != null)` — the specials ride the self-buff hit only.
     let Some(t) = target else {
         return;
     };
@@ -500,8 +434,6 @@ fn monster_on_attack(ctx: &mut QuestCtx) {
     }
 }
 
-/// An integer `<param>` off the template (0 when absent, like Java's
-/// `getParameters().getInt(name, 0)`).
 fn ai_int(ctx: &QuestCtx, name: &str) -> i32 {
     ctx.world
         .data
@@ -512,7 +444,6 @@ fn ai_int(ctx: &QuestCtx, name: &str) -> i32 {
         .unwrap_or(0)
 }
 
-/// Java `npc.getVariables().getInt(name)` — 0 when unset.
 fn npc_var(ctx: &QuestCtx, name: &str) -> i32 {
     ctx.world
         .objects
@@ -531,12 +462,7 @@ fn set_npc_var(ctx: &mut QuestCtx, name: &str, value: i32) {
     }
 }
 
-/// `100.0` when the answer is unavailable, as in `npc_cast`.
-///
-/// This copy had no zero-maximum guard and divided anyway, yielding a `NaN`.
-/// All three callers below compare with `<` or `<=`, and `NaN` fails both, so
-/// the effect was already "treat as full health" — the same answer this now
-/// gives on purpose rather than by accident.
+/// 100.0 when the HP is unknown or the maximum is zero.
 fn hp_percent(ctx: &QuestCtx, oid: i32) -> f64 {
     crate::game_loop::helpers::hp_fraction(ctx.world, oid).map_or(100.0, |f| f * 100.0)
 }
@@ -552,8 +478,6 @@ fn most_hated(ctx: &QuestCtx, oid: i32) -> Option<i32> {
         })
 }
 
-/// The Sprigant trap beat: cast the trap `AoE` and re-arm, forever (they are
-/// stationary plants; the beat dies with the NPC).
 pub(crate) fn handle_sprigant_trap(world: &mut crate::game_loop::world::World, npc_oid: i32) {
     let Some(template_id) = npc_id_of(world, npc_oid) else {
         return;
@@ -574,8 +498,6 @@ pub(crate) fn handle_sprigant_trap(world: &mut crate::game_loop::world::World, n
     );
 }
 
-/// `TREX_ATTACK` — six seconds after noticing you: still within 800? The
-/// sizing-up is over.
 pub(crate) fn handle_trex_attack(
     world: &mut crate::game_loop::world::World,
     trex_oid: i32,
@@ -587,7 +509,6 @@ pub(crate) fn handle_trex_attack(
     {
         n.script_value = 0;
     }
-    // `isInsideRadius3D(npc, 800)`.
     let close = positions_of(world, trex_oid, player_oid)
         .is_some_and(|(trex, player)| trex.distance_3d(&player) <= 800.0);
     if !close {

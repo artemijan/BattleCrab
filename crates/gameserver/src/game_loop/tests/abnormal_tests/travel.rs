@@ -1,12 +1,5 @@
-//! Escape scrolls and chant of gate.
-
 use super::*;
 
-/// **`CallParty`** (Chant of Gate 1429) — recall every *other* party member to
-/// the caster. Two halves matter: it is **not** Summon Friend, so there is no
-/// `ConfirmDlg` and the members get no say; and each one is gated by `CallPc`'s
-/// shared `checkSummonTargetStatus`, whose refusals are messaged to the
-/// **caster**, not the member left behind.
 #[test]
 fn chant_of_gate_recalls_the_party_but_not_someone_in_combat() {
     let (mut world, _db, _l) = cc2_world();
@@ -20,12 +13,10 @@ fn chant_of_gate_recalls_the_party_but_not_someone_in_combat() {
     world.data.skill_data.insert_for_test(skill);
     make_party(&mut world, &[CASTER, willing, fighting], LootRule::Random);
 
-    // One member is in combat — `isInCombat()` is the attack stance.
     combat::refresh_attack_stance(&mut world, fighting);
 
     land(&mut world, CASTER, CASTER, 9421);
 
-    // `teleToLocation(effector, true)`: scattered within the teleport offset.
     let (x, y) = pos(&world, willing);
     let offset = world.cfg.character.teleport_offset();
     assert!(
@@ -44,13 +35,9 @@ fn chant_of_gate_recalls_the_party_but_not_someone_in_combat() {
     );
 }
 
-/// `Teleport`, the effect of the Scrolls of Escape to a fixed town, moves the
-/// caster to its point.
 #[test]
 fn a_scroll_of_escape_moves_the_caster() {
     let (mut world, _db, _l) = cc2_world();
-    // Pin the landing: `teleToLocation(loc, true, null)` scatters by
-    // `MaxOffsetOnTeleport`.
     world.cfg.character.offset_on_teleport_enabled = false;
     world.cfg.character.max_offset_on_teleport = 0;
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -72,8 +59,8 @@ fn a_scroll_of_escape_moves_the_caster() {
         (12_345, -6_789),
         "the scroll actually moves you"
     );
-    // `teleport_player` settles z onto the ground, so the destination z is a
-    // request rather than a literal — assert the neighbourhood, not the value.
+    // The teleport settles z onto the ground, so assert the neighbourhood, not
+    // the value.
     assert!(
         (pos.2 - (-1_000)).abs() <= 64,
         "and lands near the requested height, got {}",

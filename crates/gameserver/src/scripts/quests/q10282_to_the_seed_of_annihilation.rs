@@ -1,10 +1,3 @@
-//! To The Seed Of Annihilation (10282) — port of
-//! `dist/game/data/scripts/quests/Q10282_ToTheSeedOfAnnihilation/`: Kbaldir's
-//! orders for Klemis in the Seed of Annihilation, once, from 85. F176 on the
-//! start button. Round 22: Klemis has his own word for who is done
-//! (`32734-03.htm`); Java's `exitQuest(ONE_TIME)` plays no finish sound, the
-//! port keeps it (J, fixed).
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     ANY, Button,
@@ -22,10 +15,8 @@ const SOA_ORDERS: i32 = 15512;
 const EAR: i32 = 17527;
 const MIN_LV: i32 = 85;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LV), "32733-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32733-02.htm", Show),
     ("32733-03.htm", Show),
@@ -42,7 +33,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KBALDIR, Created, "32733-01.htm"),
     (KBALDIR, At(1), "32733-08.htm"),

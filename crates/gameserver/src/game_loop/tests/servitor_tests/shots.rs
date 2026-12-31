@@ -1,10 +1,6 @@
-//! Soulshots and spiritshots: charging from the owner, spending on a hit or
-//! cast, retiring an exhausted stack, and the owner's weapon bonus.
-
 use super::*;
 use data::model::components::combat::ChargedShots;
 
-/// A servitor with no upkeep item is never charged.
 #[test]
 fn a_servitor_without_upkeep_is_never_charged() {
     let (mut world, _db, _l) = servitor_world();
@@ -20,9 +16,6 @@ fn a_servitor_without_upkeep_is_never_charged() {
     assert_eq!(first_servitor(&world, OWNER), Some(oid));
 }
 
-/// A pet charges from its **owner's** Beast shots, spending the count its
-/// level demands: a levelled pet is dearer to keep shotted. Already charged,
-/// there is no second charge and no second cost, and one swing spends it.
 #[test]
 fn a_pet_charges_shots_from_its_owner() {
     use crate::game_loop::servitor::{recharge_shots, uncharge_soulshot};
@@ -50,12 +43,10 @@ fn a_pet_charges_shots_from_its_owner() {
     assert_eq!(left(&world), 15, "level 2 costs 3 per hit, not 2");
 }
 
-/// Whether `item_id` is still armed for auto-use on the owner.
 fn toggle_is_on(world: &World, item_id: i32) -> bool {
     world.player(OWNER).auto_shots.contains(&item_id)
 }
 
-/// The `(item_id, enable, shot_type)` of every `ExAutoSoulShot` in `packets`.
 fn auto_shot_echoes(packets: &[Vec<u8>]) -> Vec<(i32, i32, i32)> {
     packets
         .iter()
@@ -75,14 +66,8 @@ fn auto_shot_echoes(packets: &[Vec<u8>]) -> Vec<(i32, i32, i32)> {
         .collect()
 }
 
-/// **A stack too thin for one charge, or empty, retires the toggle**, for
-/// either kind. Java's Beast handler fails `destroyItemWithoutTrace` and falls
-/// into `disableAutoShot`, and `Summon.rechargeShots` prunes an entry whose
-/// item is gone; without it the shot bar stays lit over a summon that silently
-/// stopped using shots. It happens once: the next swing says nothing.
 #[test]
 fn a_stack_short_of_one_charge_retires_the_toggle_once() {
-    // The level-1 pet's charge costs 2 of either kind.
     for (item_id, left) in [
         (BEAST_SOULSHOT, 1),
         (BEAST_SOULSHOT, 0),
@@ -113,8 +98,6 @@ fn a_stack_short_of_one_charge_retires_the_toggle_once() {
         assert_eq!(echoes.len(), 1, "{case}: told once");
         assert_eq!((echoes[0].0, echoes[0].1), (item_id, 0), "{case}");
         if left > 0 {
-            // `disableAutoShot`: `new ExAutoSoulShot(itemId, false, 0)`. The
-            // echo for an empty stack is the port's own.
             assert_eq!(echoes[0].2, 0, "{case}: the shot type");
         }
         assert!(
@@ -133,7 +116,6 @@ fn a_stack_short_of_one_charge_retires_the_toggle_once() {
     }
 }
 
-/// One recharge of the summon with the shots `item_id`; whether it charged.
 fn recharge(world: &mut World, summon_oid: i32, item_id: i32) -> bool {
     if item_id == BEAST_SOULSHOT {
         crate::game_loop::servitor::recharge_shots(world, summon_oid, true)
@@ -142,14 +124,12 @@ fn recharge(world: &mut World, summon_oid: i32, item_id: i32) -> bool {
     }
 }
 
-/// How many of `item_id` the owner still has after a [`recharge`] that works.
 #[track_caller]
 fn left_after_recharge(world: &mut World, summon_oid: i32, item_id: i32) -> i64 {
     assert!(recharge(world, summon_oid, item_id), "charged");
     item_count(world, OWNER, item_id)
 }
 
-/// Give a registered NPC template its `<shots soul= spirit=>` costs.
 fn set_template_shots(world: &mut World, npc_id: i32, soul: i32, spirit: i32) {
     let mut t = world.data.npc_data.get(npc_id).unwrap().clone();
     t.soul_shot = soul;
@@ -161,8 +141,6 @@ fn soulshot_charged(world: &World, summon_oid: i32) -> bool {
     world.comp_is::<ChargedShots>(summon_oid, |c| c.soulshot)
 }
 
-/// `Summon.getSoulShotsPerHit()` / `getSpiritShotsPerHit()`: a servitor's
-/// charge costs its template's `soul` / `spirit`, not a flat one.
 #[test]
 fn a_servitor_charges_its_templates_shots_per_hit() {
     let (mut world, _rx) = owner_world();
@@ -177,7 +155,6 @@ fn a_servitor_charges_its_templates_shots_per_hit() {
     }
 }
 
-/// A template with no shot cost set charges one (`getSoulShot() > 0` else 1).
 #[test]
 fn a_servitor_without_a_template_cost_charges_one() {
     let (mut world, _rx, oid) = owner_with_servitor();
@@ -186,8 +163,6 @@ fn a_servitor_without_a_template_cost_charges_one() {
     assert_eq!(left_after_recharge(&mut world, oid, BEAST_SOULSHOT), 9);
 }
 
-/// Two servitors out, whose soulshots cost 3 and 2 a hit, and `shots` of them
-/// with the owner.
 fn two_servitors(shots: i64) -> (World, UnboundedReceiver<bytes::Bytes>, [i32; 2]) {
     let (mut world, rx) = owner_world();
     set_template_shots(&mut world, PANTHER, 3, 1);
@@ -200,8 +175,6 @@ fn two_servitors(shots: i64) -> (World, UnboundedReceiver<bytes::Bytes>, [i32; 2
     (world, rx, [first, second])
 }
 
-/// The Beast handler charges every living summon not charged yet in one use,
-/// for the sum of their per-hit costs.
 #[test]
 fn one_recharge_charges_every_servitor_for_the_sum() {
     let (mut world, _rx, [first, second]) = two_servitors(10);
@@ -215,12 +188,8 @@ fn one_recharge_charges_every_servitor_for_the_sum() {
     assert!(soulshot_charged(&world, second));
 }
 
-/// A stack short of that sum charges **nobody** and retires the toggle. On
-/// this path the item is always armed, so `disableAutoShot` answers true and
-/// the "not enough soulshots" line is not sent.
 #[test]
 fn a_stack_short_of_the_sum_charges_no_servitor() {
-    // Enough for either, not for both.
     let (mut world, mut rx, [first, second]) = two_servitors(4);
     drain(&mut rx);
 
@@ -246,27 +215,18 @@ fn a_stack_short_of_the_sum_charges_no_servitor() {
     ));
 }
 
-/// A pet with no owner shots toggled on charges nothing — the auto-use switch
-/// is what arms it.
 #[test]
 fn without_the_toggle_a_pet_charges_nothing() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     register_beast_shot(&mut world, BEAST_SOULSHOT);
     let pet_oid = summoned_pet(&mut world);
-    // Shots in the bag, but never toggled on.
     give_item(&mut world, OWNER, 7_500_002, BEAST_SOULSHOT, 10);
 
     assert!(!recharge(&mut world, pet_oid, BEAST_SOULSHOT));
     assert_eq!(item_count(&world, OWNER, BEAST_SOULSHOT), 10, "untouched");
 }
 
-// ---------------------------------------------------------------------------
-// SUMMON target type (slice 19)
-// ---------------------------------------------------------------------------
-
-/// A summon charges its Beast Spiritshot from the owner, at the pet level's
-/// `spiritshot_count`.
 #[test]
 fn a_pet_charges_spiritshots_from_its_owner() {
     let (mut world, _rx, pet_oid) = owner_with_pet();
@@ -284,8 +244,6 @@ fn a_pet_charges_spiritshots_from_its_owner() {
     );
 }
 
-/// The charge is spent by the **cast**, not a swing — and it doubles the
-/// summon's magic damage while it lasts.
 #[test]
 fn a_spiritshot_doubles_a_summons_magic_damage() {
     let damage_with = |charged: bool| {
@@ -320,8 +278,8 @@ fn a_spiritshot_doubles_a_summons_magic_damage() {
             );
         }
         let before = world.vitals(FOE).cur_hp;
-        // The per-cast magic-crit d1000 comes first: since round 8 a summon
-        // has its template's 50 per mille, so pin a miss on both casts.
+        // The per-cast magic crit d1000 comes first (a summon has its
+        // template's 50 per mille), so pin a miss on both casts.
         world.force_rolls([999]);
         effects::apply_skill_effects(&mut world, pet_oid, FOE, &skill);
         before - world.vitals(FOE).cur_hp
@@ -336,9 +294,6 @@ fn a_spiritshot_doubles_a_summons_magic_damage() {
     );
 }
 
-/// A pet with a charged Beast Spiritshot and [`FOE`] selected casts a skill of
-/// `magic_type` to its end, with the auto-use switched off once the cast is
-/// under way so nothing recharges it. Whether the charge is still there.
 fn charge_left_after_a_cast(magic_type: i32) -> bool {
     let (mut world, _rx, pet_oid) = owner_with_pet();
     give_owner_shots(&mut world, BEAST_SPIRITSHOT, 10);
@@ -382,20 +337,16 @@ fn charge_left_after_a_cast(magic_type: i32) -> bool {
         .spiritshot
 }
 
-/// One cast, one shot: the charge does not carry to the next spell.
 #[test]
 fn a_summon_spiritshot_is_spent_by_one_cast() {
     assert!(!charge_left_after_a_cast(1));
 }
 
-/// A physical skill does not burn a magic shot.
 #[test]
 fn a_physical_skill_does_not_spend_a_spiritshot() {
     assert!(charge_left_after_a_cast(0));
 }
 
-/// Charging one kind leaves the other kind's toggle alone: a swing that finds
-/// no soulshots must not switch off a perfectly stocked spiritshot entry.
 #[test]
 fn retiring_one_shot_kind_leaves_the_other_armed() {
     let (mut world, _db, _l) = servitor_world();
@@ -403,7 +354,6 @@ fn retiring_one_shot_kind_leaves_the_other_armed() {
     register_beast_shot(&mut world, BEAST_SOULSHOT);
     let pet_oid = summoned_pet(&mut world);
     give_owner_shots(&mut world, BEAST_SPIRITSHOT, 10);
-    // Soulshots armed but the bag is empty.
     world.player_mut(OWNER).auto_shots.push(BEAST_SOULSHOT);
     drain(&mut rx);
 
@@ -424,10 +374,6 @@ fn retiring_one_shot_kind_leaves_the_other_armed() {
         "only the dry kind is echoed off"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Community-board "Pet" buffer (applies a scheme to the summon)
-// ---------------------------------------------------------------------------
 
 /// `ShotsBonusFinalizer` resolves through **`asPlayer()`**, which is null
 /// for a summon:

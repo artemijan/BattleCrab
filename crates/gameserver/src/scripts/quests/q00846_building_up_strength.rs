@@ -1,13 +1,4 @@
-//! Building Up Strength (846) — port of
-//! `dist/game/data/scripts/quests/Q00846_BuildingUpStrength/`: The Embryo's
-//! captives of the Raiders' Crossroads set free for Dinford: two to six of
-//! each of the five kinds, daily, from 101 after "Bloody Battle - Rescue the
-//! Smiths", with the Kingdom's Royal Guards' trust; an amity token doubles the
-//! pay. F176 on the start button. F237: the captives have no page in the
-//! datapack, so nobody could free them: talking to one does it now; the count
-//! was read under other names than it was written; and the boxes were the
-//! Giant Trackers'. The weekly request (840) it reports to is an empty shell
-//! in Java.
+//! The captives have no dialog page, so talking to one frees it.
 
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, Finished, MinLevel},
@@ -25,7 +16,6 @@ const CAPTIVE_CHEF: i32 = 34251;
 const CAPTIVE_WIZARD: i32 = 34253;
 const CAPTIVE_CITIZEN: i32 = 34255;
 const MIN_LEVEL: i32 = 101;
-/// The captives, and their lines in the quest window.
 const CAPTIVES: [(i32, i32); 5] = [
     (CAPTIVE_MINER, 84605),
     (CAPTIVE_SCOUT, 84606),
@@ -35,7 +25,6 @@ const CAPTIVES: [(i32, i32); 5] = [
 ];
 const FREED_MS: u64 = 180_000;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "roayl_quartermaster_q0846_02.htm"),
     (

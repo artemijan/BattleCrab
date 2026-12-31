@@ -1,7 +1,3 @@
-//! Alchemy, the Ertheia's craft: Java's `clientpackets/alchemy`. The skills
-//! turn potions into better ones; the Alchemy Cube melts anything with a price
-//! down to Air Stones.
-
 use crate::game_loop::character::inventory::{self, added_changes, send_inventory_update};
 use crate::game_loop::helpers::{
     is_gm, player, player_race, send_sm_bare_to_client, send_to_client,
@@ -17,7 +13,6 @@ use data::model::inventory::Inventory;
 use network::server_packets::{self, CubeOutcome, CubeShare, sm_ids};
 
 const ALCHEMY_CUBE: i32 = 17943;
-/// The flash when a Tempest Stone comes with the Air Stones.
 const CUBE_LUCK: (i32, i32) = (17966, 1);
 const AIR_STONE: i32 = 39461;
 const TEMPEST_STONE: i32 = 39592;
@@ -29,7 +24,6 @@ fn is_ertheia(world: &World, oid: i32) -> bool {
     player_race(world, oid) == Some(Race::Ertheia)
 }
 
-/// What nobody does alchemy during.
 fn busy(world: &World, oid: i32) -> Option<i16> {
     if crate::game_loop::combat::has_attack_stance(world, oid) {
         Some(sm_ids::YOU_CANNOT_USE_ALCHEMY_DURING_BATTLE)
@@ -44,7 +38,6 @@ fn busy(world: &World, oid: i32) -> Option<i16> {
     }
 }
 
-/// `RequestAlchemySkillList` (ex 0x100).
 pub(crate) fn handle_skill_list(world: &World, client_id: u32) {
     if let Some(oid) = world.player_oid(client_id)
         && is_ertheia(world, oid)
@@ -53,7 +46,6 @@ pub(crate) fn handle_skill_list(world: &World, client_id: u32) {
     }
 }
 
-/// `RequestAlchemyConversion` (ex 0x102): `times` tries of one skill.
 pub(crate) fn handle_conversion(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
     let (Some(times), Some(_), Some(skill_id), Some(level)) =
@@ -84,7 +76,7 @@ pub(crate) fn handle_conversion(world: &mut World, client_id: u32, body: &[u8]) 
     );
 }
 
-/// How many tries succeeded and how many failed.
+/// (succeeded, failed) tries.
 fn convert(
     world: &mut World,
     client_id: u32,
@@ -98,7 +90,6 @@ fn convert(
     if let Some(message) = busy(world, oid) {
         return Err(Some(message));
     }
-    // F261: Java converted by any recipe, known or not.
     if known_skill_level(world, oid, skill_id).is_none_or(|known| known < level) {
         return Err(None);
     }
@@ -128,8 +119,6 @@ fn convert(
         }
     }
     let spoiled = times - made;
-    // Java's count: a slot for each of the two that stacks, held already or not,
-    // and one for every try that gives what does not.
     let (mut weight, mut slots) = (0i64, 0i64);
     for ((item, _), tries) in [(craft.on_success, made), (craft.on_failure, spoiled)] {
         if let Some(t) = world.data.item_data.get(item) {
@@ -158,12 +147,8 @@ fn convert(
     Ok((made.to_i32(), spoiled.to_i32()))
 }
 
-/// `RequestAlchemyTryMixCube` (ex 0x101).
-///
-/// `readImpl`: a line count outside 1–4 leaves the list empty, which runs on
-/// to `FAIL_ITEM_WRONG` (no air stones); an item count outside 1–10000 sets
-/// the list to `null`, so `runImpl` dies on it after the busy and skill
-/// checks with no answer (`items` is `None` here).
+/// A line count outside 1-4 answers `FAIL_ITEM_WRONG`; an item count outside
+/// 1-10000 gets no answer (`items` is `None`).
 pub(crate) fn handle_mix_cube(world: &mut World, client_id: u32, body: &[u8]) {
     let mut r = PacketReader::new(body);
     let Some(lines) = r.read_i32() else {
@@ -196,7 +181,6 @@ pub(crate) fn handle_mix_cube(world: &mut World, client_id: u32, body: &[u8]) {
     }
     let (outcome, shares) = match mix(world, client_id, oid, items.as_deref()) {
         Ok(shares) => (CubeOutcome::SuccessNormal, shares),
-        // An object id the bag does not hold: Java returns with no answer.
         Err(None) => return,
         Err(Some((outcome, message))) => {
             if let Some(message) = message {
@@ -214,8 +198,7 @@ pub(crate) fn handle_mix_cube(world: &mut World, client_id: u32, body: &[u8]) {
 
 type CubeRefusal = (CubeOutcome, Option<i16>);
 
-/// What the items are worth and how many of them are Elcyum Crystals.
-/// `Err(None)` is Java's silent return (an item the bag does not hold).
+/// `Err(None)` means answer nothing.
 fn appraise(
     world: &World,
     oid: i32,
@@ -225,8 +208,8 @@ fn appraise(
     let bag = world.objects.get_component::<Inventory>(&oid).ok_or(None)?;
     let (mut price, mut elcyum) = (0i64, 0i64);
     for (i, &(item_oid, count)) in items.iter().enumerate() {
-        // F261: the same stack in two slots passed, and broke off half way
-        // with the first lot gone.
+        // The same stack in two slots would break off half way with the first
+        // lot gone.
         if items[..i].iter().any(|&(other, _)| other == item_oid) {
             return Err(Some(WRONG));
         }
@@ -248,7 +231,6 @@ fn appraise(
                 Some(sm_ids::YOU_CANNOT_COMBINE_ITEMS_THAT_HAVE_BEEN_ENCHANTED_OR_AUGMENTED),
             )));
         }
-        // Java's `long` sum wraps; here a total too big to count is refused.
         price = worth
             .checked_mul(count)
             .and_then(|line| line.checked_add(price))
@@ -256,14 +238,13 @@ fn appraise(
         if item.item_id == ELCYUM_CRYSTAL {
             elcyum = count;
         } else if i == 3 {
-            // The fourth place is the crystal's.
+            // Only a crystal may take the fourth place.
             return Err(Some(WRONG));
         }
     }
     Ok((price, elcyum))
 }
 
-/// `MagicSkillUse(player, ALCHEMY_CUBE_RANDOM_SUCCESS, 500, 1500)`.
 fn flash(world: &World, oid: i32) {
     let Some((p, pos)) = player(world, oid).zip(maybe_position(world, oid)) else {
         return;
@@ -296,14 +277,11 @@ fn mix(
     if known_skill_level(world, oid, ALCHEMY_CUBE).is_none() && !is_gm(world, oid) {
         return Err(Some((CubeOutcome::FailSkillWrong, None)));
     }
-    // Java's `null` list: the first loop throws.
     let items = items.ok_or(None)?;
     let (price, elcyum) = appraise(world, oid, items)?;
     if price < 0 {
         return Err(Some((CubeOutcome::FailItemWrong, None)));
     }
-    // `(int) Math.floor((itemsPrice / 5000) * (size < 3 ? 0.3f : 0.5f))`: a
-    // float product, and the `(int)` cast saturates.
     let share: f32 = if items.len() < 3 { 0.3 } else { 0.5 };
     let mut stones: i32 = ((price / 5000).to_f32() * share).floor().to_i32();
     if stones <= 0 {
@@ -324,11 +302,9 @@ fn mix(
         crate::game_loop::quests::notify_item_create(world, client_id, oid, TEMPEST_STONE);
         shares.push((CubeShare::Extra, TEMPEST_STONE, 1));
     }
-    // One in a hundred for every thousand crystals.
+    // One percent per thousand crystals.
     let bonus = world.roll_f64() * 100.0 < (elcyum / 1000).to_f64();
     if bonus {
-        // `airStonesCount *= Math.min(elcyumCrystals, 2)`: Java narrows the
-        // long product to an `int` and wraps; the port stops at the most.
         stones = (i64::from(stones) * elcyum.min(2)).to_i32();
     }
     let stones = i64::from(stones);

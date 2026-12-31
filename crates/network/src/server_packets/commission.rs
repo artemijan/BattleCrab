@@ -1,6 +1,3 @@
-//! The auction house's server packets (Java `serverpackets/commission`). The
-//! flow is in `game_loop::commerce::commission`.
-
 use super::opcodes;
 use crate::enter_world::write_item_entry;
 use commons::network::Opcode;
@@ -8,13 +5,11 @@ use commons::number::ToNumber;
 use data::item_data::template::ItemTemplate;
 use data::model::inventory::ItemInstance;
 
-/// Java `CommissionListReplyType`.
 pub const COMMISSION_LIST_PLAYER_AUCTIONS_EMPTY: i32 = -2;
 pub const COMMISSION_LIST_ITEM_DOES_NOT_EXIST: i32 = -1;
 pub const COMMISSION_LIST_PLAYER_AUCTIONS: i32 = 2;
 pub const COMMISSION_LIST_AUCTIONS: i32 = 3;
 
-/// One listing as the list and buy-info packets write it.
 pub struct CommissionLine<'a> {
     pub commission_id: i64,
     pub price_per_unit: i64,
@@ -24,23 +19,17 @@ pub struct CommissionLine<'a> {
     pub template: &'a ItemTemplate,
 }
 
-/// `ExShowCommission`: opens the auction house window.
 #[must_use]
 pub fn ex_show_commission() -> Vec<u8> {
     opcodes::EX_SHOW_COMMISSION.ints(&[1])
 }
 
-/// `ExCloseCommission`: closes it.
 #[must_use]
 pub fn ex_close_commission() -> Vec<u8> {
     opcodes::EX_CLOSE_COMMISSION.packet(&[])
 }
 
-/// `ExResponseCommissionItemList`: the items the player could register. Send
-/// type 1 is the header with no items, type 2 the list, each row written from
-/// the `Item` (`owner` is the player's [`OwnerRows`]).
-///
-/// [`OwnerRows`]: crate::enter_world::OwnerRows
+/// Send type 1 is the header with no items, type 2 the list.
 #[must_use]
 pub fn ex_response_commission_item_list(
     send_type: u8,
@@ -58,8 +47,6 @@ pub fn ex_response_commission_item_list(
     w.into_bytes()
 }
 
-/// `ExResponseCommissionInfo`: the registration form's preset, `None` for the
-/// empty one.
 #[must_use]
 pub fn ex_response_commission_info(preset: Option<(i32, i64, i64, i32)>) -> Vec<u8> {
     let mut w = opcodes::EX_RESPONSE_COMMISSION_INFO.writer();
@@ -75,20 +62,18 @@ pub fn ex_response_commission_info(preset: Option<(i32, i64, i64, i32)>) -> Vec<
     w.into_bytes()
 }
 
-/// `ExResponseCommissionRegister`: 1 on success, 0 on failure.
+/// 1 on success, 0 on failure.
 #[must_use]
 pub fn ex_response_commission_register(result: i32) -> Vec<u8> {
     opcodes::EX_RESPONSE_COMMISSION_REGISTER.ints(&[result])
 }
 
-/// `ExResponseCommissionDelete`: 1 on success, 0 on failure.
+/// 1 on success, 0 on failure.
 #[must_use]
 pub fn ex_response_commission_delete(result: i32) -> Vec<u8> {
     opcodes::EX_RESPONSE_COMMISSION_DELETE.ints(&[result])
 }
 
-/// `ExResponseCommissionList`: one chunk of listings, from `start` for at most
-/// `MAX_CHUNK_SIZE`, or just the reply type for the empty answers.
 #[must_use]
 pub fn ex_response_commission_list(
     reply_type: i32,
@@ -110,18 +95,17 @@ pub fn ex_response_commission_list(
         for line in &lines[start..start + chunk] {
             w.write_i64(line.commission_id);
             w.write_i64(line.price_per_unit);
-            w.write_i32(0); // CommissionItemType, which the client does not need
+            w.write_i32(0);
             w.write_i32((line.duration_days - 1) / 2);
             w.write_i32(line.end_seconds);
-            w.write_string(""); // seller name, never shown
+            w.write_string("");
             write_item_entry(&mut w, &line.item, line.template, false);
         }
     }
     w.into_bytes()
 }
 
-/// `ExResponseCommissionBuyInfo`: the listing about to be bought, `None` for
-/// the failure.
+/// `None` is the failure reply.
 #[must_use]
 pub fn ex_response_commission_buy_info(line: Option<&CommissionLine<'_>>) -> Vec<u8> {
     let mut w = opcodes::EX_RESPONSE_COMMISSION_BUY_INFO.writer();
@@ -129,14 +113,13 @@ pub fn ex_response_commission_buy_info(line: Option<&CommissionLine<'_>>) -> Vec
     if let Some(line) = line {
         w.write_i64(line.price_per_unit);
         w.write_i64(line.commission_id);
-        w.write_i32(0); // CommissionItemType
+        w.write_i32(0);
         write_item_entry(&mut w, &line.item, line.template, false);
     }
     w.into_bytes()
 }
 
-/// `ExResponseCommissionBuyItem`: the item bought, as `(enchant, item id,
-/// count)`, or `None` for the failure.
+/// `(enchant, item id, count)`; `None` is the failure reply.
 #[must_use]
 pub fn ex_response_commission_buy_item(bought: Option<(i32, i32, i64)>) -> Vec<u8> {
     let mut w = opcodes::EX_RESPONSE_COMMISSION_BUY_ITEM.writer();

@@ -1,36 +1,18 @@
-//! The Name of Evil - 1 (125) — `quests/Q00125_TheNameOfEvil1`. A level-76
-//! Primeval Isle story quest (after [`Q124`](crate::scripts::quests::q00124_meeting_the_elroki)):
-//! Mushika sends the player to Karakawei, then to grind Ornithomimus Claws and
-//! Deinonychus Bones, and finally to decrypt the "ancient word" from the three
-//! Kaimu pillars (Ulu, Balu, Chuta) — a letter puzzle spelling the name of evil
-//! — earning the Epitaph of Wisdom.
-//!
-//! F63: Java's `onKill` picks a party member on cond 3 but drops the claws
-//! and bones to the killer, and sets cond 4 on the member from the killer's
-//! counts. Here the member picked gets the drop and the cond.
-//! F64: Balu Kaimu's past-pillar page is Ulu's `32119-18.html` in Java
-//! (a copy-paste slip); Balu answers with his own `32120-18.html`.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::name_of_evil;
 use commons::util::lookup;
 use network::server_packets::quest_sounds;
 
-// NPCs
 const MUSHIKA: i32 = 32114;
 const KARAKAWEI: i32 = 32117;
 const ULU_KAIMU: i32 = 32119;
 const BALU_KAIMU: i32 = 32120;
 const CHUTA_KAIMU: i32 = 32121;
-/// Java `REPRESENTATION_ENTER_THE_SAILREN_NEST_QUEST_ID` — the visual each
-/// Kaimu pillar casts as it presents its riddle.
 const PUZZLE_FLOURISH: i32 = 5089;
-// Items
 const ORNITHOMIMUS_CLAW: i32 = 8779;
 const DEINONYCHUS_BONE: i32 = 8780;
 const EPITAPH_OF_WISDOM: i32 = 8781;
 const GAZKH_FRAGMENT: i32 = 8782;
-// Misc
 const MIN_LEVEL: i32 = 76;
 const PREREQ: &str = "Q00124_MeetingTheElroki";
 
@@ -38,7 +20,7 @@ fn has(ctx: &QuestCtx, item: i32) -> bool {
     ctx.quest_items_count(item) > 0
 }
 
-/// Ornithomimus id → Claw drop chance (out of 1000), Java's `ORNITHOMIMUS` map.
+/// (Ornithomimus id, claw drop chance out of 1000).
 const CLAW_CHANCES: [(i32, i32); 5] = [
     (22200, 661),
     (22202, 661),
@@ -47,7 +29,7 @@ const CLAW_CHANCES: [(i32, i32); 5] = [
     (22224, 327),
 ];
 
-/// Deinonychus id → Bone drop chance (out of 1000), Java's `DEINONYCHUS` map.
+/// (Deinonychus id, bone drop chance out of 1000).
 const BONE_CHANCES: [(i32, i32); 5] = [
     (22203, 651),
     (22205, 651),
@@ -57,14 +39,11 @@ const BONE_CHANCES: [(i32, i32); 5] = [
 ];
 
 const KILL_NPCS: &[i32] = &[
-    22200, 22201, 22202, 22219, 22224, // Ornithomimus
-    22203, 22204, 22205, 22220, 22225, // Deinonychus
+    22200, 22201, 22202, 22219, 22224, 22203, 22204, 22205, 22220, 22225,
 ];
 
-/// A Kaimu pillar's riddle: a word to spell letter by letter.
 struct Riddle {
     pillar: i32,
-    /// The cond at which it can be solved.
     cond: i32,
     /// The word, each letter also the variable that remembers it.
     letters: [&'static str; 4],
@@ -92,17 +71,12 @@ const CHUTA_RIDDLE: Riddle = Riddle {
 };
 
 impl Riddle {
-    /// Every letter given so far is gone.
     fn forget(&self, ctx: &mut QuestCtx) {
         for letter in self.letters {
             ctx.unset(letter);
         }
     }
 
-    /// The buttons of the riddle: its letters, each leading to the next page
-    /// (`04` to `06`), and the page of a wrong answer (`07`), which starts over.
-    /// The last letter answers `08`, and sets `Memo`, if the word is complete.
-    /// `None` for any other event.
     fn answer(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if event == format!("{}-07.html", self.pillar) {
             self.forget(ctx);
@@ -236,7 +210,6 @@ impl QuestScript for Q00125TheNameOfEvil1 {
                 }
                 Some(event.to_string())
             }
-            // Navigation htmls (including wrong letter picks) just load.
             #[expect(
                 clippy::case_sensitive_file_extension_comparisons,
                 reason = "our own page names are lower case"
@@ -247,7 +220,6 @@ impl QuestScript for Q00125TheNameOfEvil1 {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 3)`.
         if !ctx.retarget_random_party_member_on_cond(3) {
             return;
         }
@@ -316,19 +288,10 @@ fn karakawei_talk(ctx: &mut QuestCtx, cond: i32) -> String {
     }
 }
 
-/// `npc.broadcastPacket(new MagicSkillUse(npc, player, 5089, 1, 1000, 0))` —
-/// the Kaimu pillar's flourish as it presents its riddle.
-///
-/// All three pillars do this, at their own cond (Ulu 5, Balu 6, Chuta 7), and
-/// each Java site is the same call. The port carried a single `cosmetic`
-/// deferral marker on Ulu, which undercounted the gap threefold — the other two
-/// were missing it with nothing to say so.
 fn present_puzzle(ctx: &QuestCtx) {
     ctx.cast_visual_at(ctx.npc, ctx.player, PUZZLE_FLOURISH, 1, 1000, 0);
 }
 
-/// The Ulu and Balu pillars: they present their `riddle` at its cond; the pages
-/// end in `solved` and `later` once it is solved.
 fn riddle_talk(ctx: &mut QuestCtx, riddle: &Riddle, [solved, later]: [&str; 2]) -> String {
     let cond = ctx.cond();
     let asks = riddle.cond;

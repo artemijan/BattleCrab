@@ -1,7 +1,3 @@
-//! Ertheia's levels 20–39: the two Letters from the Queen (10755, 10760,
-//! on the ported `LetterQuest` base), Pio's Windy Hill line (10756–10758)
-//! and Vorbos's line (10761–10764).
-
 use super::ertheia_newbie_tests::{ERTHEIA_FIGHTER, ertheia_world, kill_beside};
 use super::quest_kills_tests::{generous_champions, kill_as_champion};
 use super::*;
@@ -33,10 +29,6 @@ fn has_question_mark(rx: &mut UnboundedReceiver<bytes::Bytes>) -> bool {
     )
 }
 
-/// The letter's mark shows on level-up for an Ertheia in range and not for
-/// anyone else; clicking it starts the quest with the Gludin scroll, the
-/// popup's button teleports and takes the scroll, Levian hands over the
-/// Windy Hill scroll and Pio pays. Abandoning the quest restarts it.
 #[test]
 fn q10755_letter_from_the_queen() {
     let (mut world, mut rx) = ertheia_world(19, ERTHEIA_FIGHTER);
@@ -80,7 +72,6 @@ fn q10755_letter_from_the_queen() {
         "the Windy Hill scroll"
     );
 
-    // Abandoning restarts it, without the scrolls.
     let mut body = PacketWriter::new();
     body.write_i32(10755);
     drain(&mut rx);
@@ -96,7 +87,7 @@ fn q10755_letter_from_the_queen() {
     ));
     assert_eq!(item_count(&world, PLAYER, 39492), 0);
 
-    // Any bypass moves cond 1 on, as in Java; then through to Pio.
+    // Any tutorial bypass moves cond 1 on.
     dispatch::handle_tutorial_bypass(&mut world, 1, "tutorial_close", true);
     assert_eq!(quest_cond(&world, PLAYER, Q10755), Some(2));
     event(&mut world, levian, Q10755, "30037-03.html");
@@ -104,8 +95,6 @@ fn q10755_letter_from_the_queen() {
     assert!(quest_completed(&world, PLAYER, Q10755));
 }
 
-/// The second letter (10760) waits for level 30; closing the popup instead
-/// of teleporting keeps the scroll and still moves the quest on.
 #[test]
 fn q10760_letter_waits_for_level_30() {
     let (mut world, mut rx) = ertheia_world(29, ERTHEIA_FIGHTER);
@@ -128,8 +117,6 @@ fn q10760_letter_waits_for_level_30() {
     assert!(quest_completed(&world, PLAYER, Q10760));
 }
 
-/// Round 5: the mark starts only a new letter. A sent mark id for a letter
-/// under way or finished gives no second Gludin scroll.
 #[test]
 fn a_letter_mark_starts_only_a_new_letter() {
     let (mut world, _rx) = ertheia_world(20, ERTHEIA_FIGHTER);
@@ -154,9 +141,6 @@ fn a_letter_mark_starts_only_a_new_letter() {
     assert!(quest_completed(&world, PLAYER, Q10755));
 }
 
-/// Round 5: 10756 and 10770 call Java's `giveItemRandomly` without the NPC,
-/// so a champion's kill brings one wind or fragment, not the champion's
-/// multiple.
 #[test]
 fn q10756_and_q10770_drops_take_no_champion_bonus() {
     for (quest, giver, start, level, mob, item) in [
@@ -176,8 +160,6 @@ fn q10756_and_q10770_drops_take_no_champion_bonus() {
     }
 }
 
-/// Pio's line: thirty winds, then five vortexes and a Windima, then the
-/// summoned Windima. F167: a second summon while it lives does nothing.
 #[test]
 fn q10756_to_q10758_windy_hill() {
     let (mut world, mut rx) = ertheia_world(20, ERTHEIA_FIGHTER);
@@ -228,8 +210,6 @@ fn q10756_to_q10758_windy_hill() {
     assert!(quest_completed(&world, PLAYER, Q10758));
 }
 
-/// Vorbos's line: thirty Turek orcs, the Marionette's key, Chertuba's key,
-/// and ten freed spirits; a non-Ertheia is turned away.
 #[test]
 fn q10761_to_q10764_vorbos() {
     let (mut world, _rx) = ertheia_world(30, ERTHEIA_FIGHTER);
@@ -295,7 +275,6 @@ fn q10761_to_q10764_vorbos() {
         "the Sylph"
     );
 
-    // Not for a human.
     let (mut human, mut hrx) = ertheia_world(40, ERTHEIA_FIGHTER);
     set_level_race_class(&mut human, PLAYER, 40, HUMAN, HUMAN_FIGHTER);
     let v = beside(&mut human, VORBOS);
@@ -308,8 +287,6 @@ fn q10761_to_q10764_vorbos() {
 const Q10769: &str = "Q10769_LettersFromTheQueenCrumaTowerPart1";
 const Q10770: &str = "Q10770_InSearchOfTheGrail";
 
-/// Navari's level-40 letter: Sylvain, then Lorain pays with two C-grade
-/// enchant scrolls; Lorain's grail hunt for Janssen follows.
 #[test]
 fn q10769_and_q10770_cruma_tower() {
     let (mut world, mut rx) = ertheia_world(40, ERTHEIA_FIGHTER);
@@ -359,9 +336,6 @@ fn live(world: &World, npc_id: i32) -> Vec<i32> {
     world.npcs_by_id.get(&npc_id).cloned().unwrap_or_default()
 }
 
-/// Janssen's fragments ground in the hidden crushers: each grinds one to
-/// three, calls three eaters and burns out (F173: once per crusher); then
-/// the owl carries the report (10772).
 #[test]
 fn q10771_and_q10772_crushers_and_the_owl() {
     let (mut world, mut rx) = ertheia_world(45, ERTHEIA_FIGHTER);
@@ -412,8 +386,6 @@ fn q10771_and_q10772_crushers_and_the_owl() {
     assert!(quest_completed(&world, PLAYER, Q10772));
 }
 
-/// Navari's level-46 letter (Sylvain, Rombel), Rombel's forty energies,
-/// Narsides woken and put down (F174), and Belkadhi's owl.
 #[test]
 fn q10774_to_q10777_the_giants() {
     let (mut world, mut rx) = ertheia_world(46, ERTHEIA_FIGHTER);

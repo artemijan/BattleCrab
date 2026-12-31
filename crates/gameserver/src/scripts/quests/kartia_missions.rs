@@ -1,14 +1,3 @@
-//! Penny's missions to Kartia's Labyrinth (564, 570) — port of
-//! `Q00564_BasicMissionKartiasLabyrinthSolo` and
-//! `Q00570_SpecialMissionKartiasLabyrinthParty` in
-//! `dist/game/data/scripts/quests/`: any of the Kartia Researcher's dailies
-//! ([`crate::scripts::quests::kartia_incarnations`]), alone or with a party, and pay for each.
-//!
-//! F176 on the start buttons. F214: yesterday's dailies counted for today;
-//! the reward was paid without the Researcher, and the buttons of the talk
-//! set the quest back at any step; Penny's reminder after the start was the
-//! reward's page; and the first click on the next day said "no quest".
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::kartia_incarnations as incarnations;
@@ -17,8 +6,8 @@ use data::enums::Faction;
 const KARTIA_RESEARCHER: i32 = 33647;
 const SCROLL_OF_ESCAPE_KARTIAS_LABYRINTH: i32 = 39497;
 
-/// The start conditions of the Adventure Guild's missions: a level band, and
-/// the guild's trust, without which `stranger` answers.
+/// The start conditions: a level band, and the guild's trust, without which
+/// `stranger` answers.
 pub(in crate::scripts) fn guild_refusal(
     ctx: &QuestCtx,
     levels: (i32, i32),
@@ -40,15 +29,13 @@ pub struct KartiaMission {
     name: &'static str,
     html_dir: &'static str,
     levels: (i32, i32),
-    /// Adventure Guild amity.
     amity: i32,
     /// Zellaka's, Pelline's and Kalios' daily, with the exp and SP for it.
     dailies: [(&'static str, i64, i64); 3],
-    /// The exp and SP paid once, with a scroll of escape.
+    /// (exp, SP) paid once, with a scroll of escape.
     once: Option<(i64, i64)>,
 }
 
-/// Adventure Guild points for each of the dailies.
 const POINTS: [i32; 3] = [100, 125, 150];
 
 pub const Q00564: KartiaMission = KartiaMission {
@@ -117,7 +104,6 @@ impl QuestScript for KartiaMission {
             "34413-04.html" => {
                 ctx.accept_quest()?;
             }
-            // The client's help page on instance zones.
             "34413-06.html" => ctx.tutorial_show_id(29),
             "34413-07.html" if ctx.is_cond(1) => ctx.set_cond(2, true),
             "34413-09.html" if ctx.is_cond(4) => {

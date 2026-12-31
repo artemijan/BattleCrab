@@ -1,8 +1,3 @@
-//! Remembrance Tower (33989) — port of
-//! `dist/game/data/scripts/ai/areas/FaeronVillage/RemembranceTower/`: its
-//! page, and the `action` event (its page's button, or Q10740's relics) that
-//! lights the tower's emitter for 3 s.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const SCRIPT_NAME: &str = "RemembranceTower";

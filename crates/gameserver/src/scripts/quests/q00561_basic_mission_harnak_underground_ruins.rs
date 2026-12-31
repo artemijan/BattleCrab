@@ -1,14 +1,3 @@
-//! Basic Mission: Harnak Underground Ruins (561) — port of
-//! `dist/game/data/scripts/quests/Q00561_BasicMissionHarnakUndergroundRuins/`:
-//! Penny's daily from 85 to 87: the way to Hadel by Elisa and Milia, or
-//! straight there, and Hadel's "Beyond the Memories" (580).
-//!
-//! F176 on the start button. F212: the reward was there for the asking at
-//! any step but the first two; yesterday's 580 counted for today; Penny's
-//! reminder at cond 2 asked for a page that does not exist; the buttons of
-//! the way worked at any step, back to front too; and Hadel had nothing to
-//! say while 580 was under way.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::q00580_beyond_the_memories;
@@ -25,7 +14,6 @@ const MAX_LEVEL: i32 = 87;
 
 pub struct Q00561BasicMissionHarnakUndergroundRuins;
 
-/// Hadel has been seen and his quest is done.
 fn is_done(ctx: &QuestCtx) -> bool {
     ctx.is_cond(7)
         || ctx.is_cond(5) && ctx.other_quest_done_today(q00580_beyond_the_memories::QUEST_NAME)

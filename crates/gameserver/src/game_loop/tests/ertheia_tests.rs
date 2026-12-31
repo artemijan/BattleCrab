@@ -1,7 +1,3 @@
-//! The Salvation Ertheia class transfers: Winds of Fate (10751–10753), the
-//! Mysterious Wizard and the instances Fortress of the Dead (254) and
-//! Chamber of Prophecies (255), on the real templates and htmls.
-
 use super::ertheia_newbie_tests::{self, ERTHEIA_FIGHTER, kill_beside};
 use super::*;
 use crate::game_loop::quests;
@@ -59,11 +55,10 @@ const DOOR_4: i32 = 17_230_104;
 
 const SPOT: (i32, i32, i32) = (-80_565, 251_763, -3_080);
 
-/// An Ertheia of `level` and `class_id` in Faeron, with the exp of it.
 fn transfer_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = ertheia_newbie_tests::ertheia_world(level, class_id);
-    // The dist's `MaximumPlayerLevel = 110`, incremented; the config
-    // default (81) would cap the instances' level conditions.
+    // `maximum_player_level` is the cap plus one; the default 81 would cap the
+    // instances' level conditions.
     world.cfg.character.maximum_player_level = 111;
     step(&mut world, PLAYER, SPOT);
     let exp = world.data.experience.exp_for_level(level);
@@ -71,7 +66,7 @@ fn transfer_world(level: i32, class_id: i32) -> (World, UnboundedReceiver<bytes:
     (world, rx)
 }
 
-/// Put `quest` on `cond` (STARTED), or COMPLETED for `None`.
+/// `None` means COMPLETED.
 fn set_quest(world: &mut World, quest: &str, cond: Option<i32>) {
     let mut vars = rustc_hash::FxHashMap::default();
     let state = match cond {
@@ -87,7 +82,6 @@ fn set_quest(world: &mut World, quest: &str, cond: Option<i32>) {
         .insert(quest.to_string(), QuestState { state, vars });
 }
 
-/// [`event`], [`talk`] and [`first_talk`] by a player who walks up first.
 fn event_at(world: &mut World, npc: i32, script: &str, button: &str) {
     stand_by(world, PLAYER, npc);
     event(world, npc, script, button);
@@ -103,13 +97,10 @@ fn first_talk_at(world: &mut World, npc: i32) {
     first_talk(world, PLAYER, npc);
 }
 
-/// The first plain `NpcHtmlMessage` waiting on `rx`, empty when none was sent;
-/// the quest window is [`quest_html`].
 fn npc_html(rx: &mut UnboundedReceiver<bytes::Bytes>) -> String {
     served_html(rx).unwrap_or_default()
 }
 
-/// The next thing `npc` shows on a first talk is `page`.
 #[track_caller]
 fn assert_greets(
     world: &mut World,
@@ -122,7 +113,6 @@ fn assert_greets(
     assert_eq!(npc_html(rx), page);
 }
 
-/// Kill every living monster of the instance.
 fn clear_monsters(world: &mut World, id: i32) {
     let monsters: Vec<i32> = world
         .instances
@@ -169,12 +159,11 @@ pub(super) fn npc_log_counts(pkt: &[u8]) -> Vec<(i32, i32)> {
         .collect()
 }
 
-/// Login from 38 shows Navari's letter; the mark opens the popup, whose
-/// `Q10751_teleport` refuses a transformed player and then teleports.
 #[test]
 fn navaris_letter_shows_from_38_and_its_popup_teleports() {
     let (mut world, mut rx) = transfer_world(37, ERTHEIA_FIGHTER);
-    // The level 30–39 letter (10760) would show its own mark at login.
+    // Marked completed because the 30-39 letter (10760) would show its own mark
+    // at login.
     set_quest(&mut world, "Q10760_LettersFromTheQueenOrcBarracks", None);
     drain(&mut rx);
     quests::notify_login(&mut world, 1, PLAYER);
@@ -197,8 +186,6 @@ fn navaris_letter_shows_from_38_and_its_popup_teleports() {
     assert_eq!(pos(&world, PLAYER), (-80_565, 251_763));
 }
 
-/// The whole of Q10751 on a fighter: Katalin, Raymond, five skeletons with
-/// the kill log, Telesha and the wizard, then the Marauder transfer.
 #[test]
 fn an_ertheia_fighter_becomes_a_marauder() {
     let (mut world, mut rx) = transfer_world(40, ERTHEIA_FIGHTER);
@@ -233,7 +220,6 @@ fn an_ertheia_fighter_becomes_a_marauder() {
         assert_eq!(npcs_of(&mut world, TELESHA).len(), usize::from(kill == 5));
     }
     let telesha = npcs_of(&mut world, TELESHA)[0];
-    // A sixth kill beside her summons no second Telesha.
     kill_beside(&mut world, SKELETON_WARRIOR);
     assert_eq!(npcs_of(&mut world, TELESHA).len(), 1);
 
@@ -268,8 +254,6 @@ fn an_ertheia_fighter_becomes_a_marauder() {
     assert_eq!(item_count(&world, PLAYER, PAULINA_EQUIPMENT_SET), 1);
 }
 
-/// Q10752's starters: Katalin needs level 76 and Q10751 done, and turns a
-/// mage away.
 #[test]
 fn katalin_offers_q10752_to_a_level_76_marauder() {
     let (mut world, mut rx) = transfer_world(75, MARAUDER);
@@ -292,16 +276,6 @@ fn katalin_offers_q10752_to_a_level_76_marauder() {
     assert_eq!(quest_cond(&world, PLAYER, Q10752), Some(1));
 }
 
-/// `QuestLink`'s simulated-`onTalk` filter: Katalin carries all three Winds
-/// of Fate quests. A Stratomancer on Q10753 cond 2, past Q10751 and Q10752,
-/// gets Q10752's "already completed" page from her, but only the no-quest
-/// page from Q10751 (its completed arm is Ayanthe's for a mage) and from
-/// Q10753 (Katalin answers cond 1, 13 and 14). Java drops a quest with
-/// nothing to say before choosing rather than list a button that answers
-/// `noquest.htm`. Q10736 (A Special Power, a fighter's) survives that
-/// filter, since its talk answers the start page whatever the class, so
-/// the window is still a list; there `ScriptLink` drops it for its empty
-/// class-gate page, leaving Q10752's grey button alone.
 #[test]
 fn the_quest_window_drops_a_quest_with_nothing_to_say() {
     let (mut world, mut rx) = transfer_world(85, STRATOMANCER);
@@ -324,9 +298,6 @@ fn the_quest_window_drops_a_quest_with_nothing_to_say() {
     );
 }
 
-/// Fortress of the Dead: the vampires, Von Hellman, Kain and the wizard;
-/// `endCinematic` sets Q10752 cond 9 and the instance closes 25 s later.
-/// Karla's `checkClass` then leads to the Ripper.
 #[test]
 fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
     let (mut world, mut rx) = transfer_world(76, MARAUDER);
@@ -380,8 +351,6 @@ fn the_fortress_of_the_dead_brings_q10752_to_the_ripper() {
     assert!(quest_completed(&world, PLAYER, Q10752));
 }
 
-/// The Nebulite drops: a winning roll counts each kind up to three, the
-/// kill log lists the non-zero counters, and nine drops reach cond 3.
 #[test]
 fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
     let (mut world, mut rx) = transfer_world(85, RIPPER);
@@ -405,7 +374,6 @@ fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
         kill_beside(&mut world, npc_id);
         world.clear_forced_rolls();
     }
-    // A losing roll drops nothing.
     world.force_roll(50);
     kill_beside(&mut world, NEBULITE_GOLEM);
     world.clear_forced_rolls();
@@ -418,12 +386,9 @@ fn nebulite_drops_fill_the_kill_log_and_reach_cond_3() {
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(3));
 }
 
-/// Athrea's hunt: sixteen boxes for 180 s, four belongings reach cond 10,
-/// and her next talk clears the boxes.
 #[test]
 fn athreas_boxes_turn_up_her_belongings() {
     let (mut world, mut rx) = transfer_world(85, RIPPER);
-    // Athrea stands among her boxes.
     if let Some(me) = world.objects.get_component_mut::<Position>(&PLAYER) {
         (me.x, me.y, me.z) = (101_979, 103_310, -3_506);
     }
@@ -434,7 +399,6 @@ fn athreas_boxes_turn_up_her_belongings() {
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(9));
     let boxes = npcs_of(&mut world, ATHREAS_BOX);
     assert_eq!(boxes.len(), 16);
-    // She is busy until the hunt's timer runs out.
     drain(&mut rx);
     event_at(&mut world, athrea, Q10753, "30758-02.html");
     assert_eq!(
@@ -472,9 +436,6 @@ fn athreas_boxes_turn_up_her_belongings() {
     assert_eq!(quest_cond(&world, PLAYER, Q10753), Some(11));
 }
 
-/// The Chamber of Prophecies end to end: Gereth's entry (cond 16), Kain's
-/// teleport, the four rooms on the 7 s status loop, the Grail's Atelia, the
-/// wizard, and Kain's exit (cond 17).
 #[test]
 fn the_chamber_of_prophecies_runs_its_rooms() {
     let (mut world, mut rx) = transfer_world(85, STRATOMANCER);
@@ -497,7 +458,6 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
     assert_eq!(pos(&world, PLAYER), (-88_503, 184_754));
     assert_eq!(alive(&world, id, HELPER_VAN_HALTER).len(), 1);
 
-    // Room 1 cleared: the next status beat opens door 2 five seconds on.
     clear_monsters(&mut world, id);
     advance_ticks(&mut world, 71 + 51);
     assert_eq!(world.instances.status(id), 1);
@@ -507,8 +467,8 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
         advance_ticks(&mut world, 71 + 51);
         assert_eq!(world.instances.status(id), status);
     }
-    // Room 4 holds only Makkum (a Folk); its banter ends in SEY_KAIN_4
-    // (3 + 7 + 1 s after the last beat): the Grail and door 4.
+    // Room 4 holds only Makkum (a Folk), whose banter ends 3 + 7 + 1 s after
+    // the last beat with the Grail and door 4.
     advance_ticks(&mut world, 2);
     let grail = alive(&world, id, GRAIL)[0];
     assert!(door_open(&world, id, DOOR_4));
@@ -536,8 +496,6 @@ fn the_chamber_of_prophecies_runs_its_rooms() {
     assert_eq!(game_loop::helpers::instance_of(&world, PLAYER), 0);
 }
 
-/// Navari's choice: a Stratomancer on cond 18 with the Atelia becomes a
-/// Sayha's Seer.
 #[test]
 fn navari_makes_a_sayhas_seer() {
     let (mut world, mut rx) = transfer_world(85, STRATOMANCER);

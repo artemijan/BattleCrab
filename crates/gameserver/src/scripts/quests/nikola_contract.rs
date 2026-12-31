@@ -1,28 +1,3 @@
-//! The two choices at the end of Relic Exploration (183): Art of Persuasion
-//! (184, Nikola's "contract") and Nikola's Cooperation (185, his
-//! "consideration"). Java has the two as copies of one script that differ
-//! only in their item ids; the port keeps one copy, parameterised like
-//! [`LetterQuest`](crate::scripts::quests::letter_quest).
-//!
-//! Lorain sends the player to the destroyed device in Cruma Tower; the
-//! device sets off a Giant's alarm (the `Alarm` script) whose passcode
-//! yields a metallograph, or which self-destructs and leaves broken metal
-//! pieces. Either way Lorain pays, and only the metallograph earns her
-//! certificate.
-//!
-//! F175: Java means the two as a choice, but its checks let a player take
-//! both — the talk offers each only once *both* have a state, and the two
-//! buttons at the end of 183 do nothing at all (they ask 184/185 to run an
-//! event for a player with no state, which their handlers drop). The port
-//! offers either one after 183 while the other has not been taken, and the
-//! buttons open its start page. The device's alarm button also shows its
-//! page, and the alarm's siren plays (Java looks for the player before it is
-//! set), and 184's Lorain names a page for the broken pieces that does not
-//! exist (`30673-10.htm`; the file is `.html`). F176: the start button checks only that the quest is new; the port
-//! checks what the offer checks. Round 22: every page answers at its own
-//! NPC (the device's button spawned the alarm on whichever NPC the player
-//! last talked to), and Nikola's low-level page is the `.htm` the file is.
-
 use crate::game_loop::quests::QuestCtx;
 use network::server_packets::quest_sounds;
 
@@ -30,12 +5,11 @@ pub(in crate::scripts) const MAESTRO_NIKOLA: i32 = 30621;
 pub(in crate::scripts) const RESEARCHER_LORAIN: i32 = 30673;
 pub(in crate::scripts) const DESTROYED_DEVICE: i32 = 32366;
 pub(in crate::scripts) const ALARM_OF_GIANT: i32 = 32367;
-/// The reward both give.
 pub(in crate::scripts) const LORAINES_CERTIFICATE: i32 = 10362;
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL_FOR_EXP_SP: i32 = 46;
 
-/// The device's claim on its alarm, in its NPC variables (`SPAWNED`,
+/// The device's claim on its alarm is in its NPC variables (`SPAWNED`,
 /// `PLAYER_ID`); Q10776 keeps its own claim in the script value.
 pub(in crate::scripts) const SPAWNED: &str = "SPAWNED";
 const PLAYER_ID: &str = "PLAYER_ID";
@@ -49,7 +23,6 @@ pub(in crate::scripts) struct Contract {
 }
 
 impl Contract {
-    /// 183 done, and the other choice never started.
     pub(in crate::scripts) fn offered(&self, ctx: &mut QuestCtx) -> bool {
         ctx.other_quest_completed(crate::scripts::quests::q00183_relic_exploration::QUEST_NAME)
             && !ctx
@@ -58,8 +31,6 @@ impl Contract {
     }
 
     pub(in crate::scripts) fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
@@ -146,7 +117,6 @@ impl Contract {
                 Some(if ctx.player_level() >= MIN_LEVEL {
                     "30621-01.htm"
                 } else {
-                    // J, fixed: Java names `30621-02.html`; the file is `.htm`.
                     "30621-02.htm"
                 })
             } else {

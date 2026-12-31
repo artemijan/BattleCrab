@@ -1,13 +1,3 @@
-//! The Seed of Annihilation — port of `ai/areas/SeedOfAnnihilation/`:
-//! the energies of its three regions, which change places every Monday at
-//! 13:00, the furnaces that show them, the ways between the regions, the
-//! escort of the elite monsters, Bomona, and Nemo with the wild Maguens.
-//!
-//! F257: whoever had a Maguen of Nemo's leave before its trial was over could
-//! never have another. The plasmas of other colours were taken away before
-//! each new one, so that no mixture ever came about; and after a mixture that
-//! exploded the Maguen stood there until its minute was up.
-
 use crate::game_loop::npc::minions::add_minion;
 use crate::game_loop::npc::{introduce_npc, spawn::spawn_npc_at};
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
@@ -26,9 +16,8 @@ const CHANGE: &str = "ChangeSeedsStatus";
 const NEXT_CHANGE: &str = "SeedNextStatusChange";
 const ORDER: &str = "SeedBuffsList";
 
-/// Strength, Agility and Wisdom, by what the furnaces show.
+/// Indexed by what the furnaces show; 0 is none.
 const ENERGIES: [i32; 4] = [0, 6443, 6444, 6442];
-/// Which energy each region has, in each of the six orders.
 const ORDERS: [[usize; 3]; 6] = [
     [1, 2, 3],
     [1, 3, 2],
@@ -49,21 +38,18 @@ struct Region {
 }
 
 const REGIONS: [Region; 3] = [
-    // Bistakon
     Region {
         zone: 60006,
         furnaces: [(-180_450, 185_507, -10_544), (-180_005, 185_489, -10_544)],
         elites: &[22750, 22751, 22752, 22753],
         escorts: &[[22746; 3], [22747; 3], [22748; 3], [22749; 3]],
     },
-    // Reptilikon
     Region {
         zone: 60007,
         furnaces: [(-179_600, 186_998, -10_704), (-179_295, 186_444, -10_704)],
         elites: &[22757, 22758, 22759],
         escorts: &[[22754, 22755, 22756]],
     },
-    // Kokracon
     Region {
         zone: 60008,
         furnaces: [(-180_971, 186_361, -10_528), (-180_758, 186_739, -10_528)],
@@ -89,26 +75,23 @@ const WAYS: [(i32, (i32, i32, i32)); 4] = [
     (60005, (-179_275, 186_802, -10_720)),
 ];
 const WAY_ZONES: [i32; 4] = [60002, 60003, 60004, 60005];
-/// Follows whoever leads him out (Q454).
 const INJURED_SOLDIER: i32 = 32738;
 
 const BOMONA: i32 = 32739;
 const SOUL_WEAKNESS: i32 = 6408;
 const TRANSFORM_TREYKAN: i32 = 6649;
 
-/// Which energy region `region` has now.
 fn energy(world: &World, region: usize) -> usize {
     let order = global_vars::get_i64(world, ORDER, 0).clamp(0, 5);
     ORDERS[order.to_usize()][region]
 }
 
-/// `EffectZone.addSkill`: what the datapack leaves out of the three zones.
+/// The datapack gives the three zones no skill; this supplies it.
 pub(crate) fn energy_of_zone(world: &World, zone_id: i32) -> Option<(i32, i32)> {
     let region = REGIONS.iter().position(|r| r.zone == zone_id)?;
     Some((ENERGIES[energy(world, region)], 1))
 }
 
-/// A new order, until Monday at 13:00.
 fn draw(world: &mut World, now: i64) {
     let order = world.roll(ORDERS.len().to_i32());
     global_vars::set(world, ORDER, &order);
@@ -120,7 +103,7 @@ fn wait_for_monday(world: &mut World, now: i64) {
     timers::add(world, NAME, CHANGE, wait.to_u64(), 0, 0, false);
 }
 
-/// Once the global variables are known.
+/// Call only once the global variables are loaded.
 pub(crate) fn start(world: &mut World) {
     let now = commons::util::now_millis();
     if global_vars::get_i64(world, NEXT_CHANGE, 0) <= now {
@@ -220,8 +203,6 @@ impl QuestScript for SeedOfAnnihilation {
         true
     }
 
-    /// `onEnterZone`: any creature on a way goes to its end, the injured
-    /// soldiers following it with it.
     fn on_enter_zone(&self, ctx: &mut QuestCtx, creature: i32, zone_id: i32) {
         let Some(&(_, to)) = WAYS.iter().find(|w| w.0 == zone_id) else {
             return;
@@ -251,7 +232,6 @@ const MAGUEN: i32 = 18839;
 const MAGUEN_MS: u64 = 60_000;
 const COLLAR: i32 = 15488;
 const ELITE_COLLAR: i32 = 15489;
-/// Maguen Plasma Collector, the spell.
 const COLLECT: i32 = 9060;
 /// Bistakon, Kokracon and Reptilikon: the plasma, its abnormal type, what
 /// three of it become, and what is said then.
@@ -265,7 +245,6 @@ const HARMONIZED: i32 = 1_801_153;
 const EXPLODING: i32 = 1_801_154;
 
 const OWNER: &str = "SUMMON_PLAYER";
-/// One of Nemo's, for a trial.
 const TRIAL: &str = "TEST_MAGUEN";
 const NEAR_OWNER: &str = "IS_NEAR_PLAYER";
 const COLOUR: &str = "NPC_EFFECT";
@@ -280,7 +259,6 @@ fn nemos_maguens(ctx: &QuestCtx) -> Vec<i32> {
         .collect()
 }
 
-/// A wild Maguen, beside the NPC at hand, that follows `player` about.
 fn call_maguen(ctx: &mut QuestCtx, player: i32, trial: bool) {
     let Some(at) = ctx.npc_location(ctx.npc) else {
         return;
@@ -292,7 +270,6 @@ fn call_maguen(ctx: &mut QuestCtx, player: i32, trial: bool) {
     ctx.set_npc_var_int_of(maguen, TRIAL, i32::from(trial));
     let name = crate::game_loop::helpers::player_name(ctx.world, player);
     ctx.set_npc_title(maguen, name.unwrap_or_default());
-    // `addSpawn(…, isSummonSpawn = true)`: it appears as one summoned.
     if let Some(n) = ctx.world.objects.get_component_mut::<Npc>(&maguen) {
         n.show_summon_animation = true;
     }
@@ -366,7 +343,6 @@ impl QuestScript for Nemo {
     }
 }
 
-/// How much of each plasma `player` has.
 fn gathered(ctx: &QuestCtx, player: i32) -> [i32; 3] {
     let buffs = ctx.world.objects.get_component::<Buffs>(&player);
     PLASMAS.map(|(_, abnormal, _, _)| {
@@ -450,9 +426,6 @@ impl QuestScript for Maguen {
             return;
         }
         match event {
-            // Java's `IS_NEAR_PLAYER == 0` guard: once set, the check keeps
-            // re-arming and the colours do not start again. The distance is
-            // Java's strict `calculateDistance3D(player) < 100`.
             "DISTANCE"
                 if crate::game_loop::space::distance::distance_3d(ctx.world, npc, player)
                     .is_some_and(|d| d < 100.0)
@@ -477,7 +450,6 @@ impl QuestScript for Maguen {
             }
             _ => {
                 ctx.npc_stop_follow(npc);
-                // F257: it wandered about, and casts nothing on the move.
                 ctx.npc_stay_put(npc);
                 ctx.npc_stop_move(npc);
                 let colour = 1 + ctx.roll(3);
@@ -536,7 +508,8 @@ impl QuestScript for Maguen {
         if let Some((i, line)) = becomes {
             ctx.send_screen_message_npc_string(line, 2, 4000);
             let level = if ctx.roll(100) < 70 { 1 } else { 2 };
-            // Not before the cast that has just ended is over.
+            // The next cast must wait until the one that has just ended is
+            // over.
             let power = format!("POWER {i} {level}");
             ctx.add_timer(&power, 200, npc, player);
             if ctx.roll(10_000) == 0 {

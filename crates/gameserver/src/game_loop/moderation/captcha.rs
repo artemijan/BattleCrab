@@ -1,19 +1,3 @@
-//! The bot check — Java `managers.CaptchaManager` (`Custom/Captcha.ini`).
-//!
-//! A player who kills monsters by hand is counted; past `KillCounter` plus a
-//! roll, they are sent a picture of five letters as a crest and have
-//! `ValidationTime` seconds to type them. A notice comes first (every third
-//! second until its button is pressed), then the picture. Too many wrong
-//! answers, or none in time, is the configured punishment: to town, a kick,
-//! jail or a ban.
-//!
-//! Two things are not Java's. Java draws a thousand pictures at boot and hands
-//! them out in turn; here one is drawn when it is needed. And Java sends a
-//! first, unused crest before the one it shows; that one is not sent.
-//!
-//! A check does not outlive the session: Java leaves it in its map and
-//! punishes the logged-out object when the time is up, which moves nobody.
-
 mod image;
 
 use commons::number::ToNumber;
@@ -30,30 +14,23 @@ use data::model::punishment::{PunishmentAffect, PunishmentType};
 use network::server_packets;
 use tracing::warn;
 
-/// `CAPTCHA_WORD_LENGTH`.
 const WORD_LENGTH: usize = 5;
-/// `CAPTCHA_MIN_ID` / `CAPTCHA_MAX_ID`, both ends included: crest ids no clan
-/// crest on a young server has reached.
+/// Both ends included: crest ids that no clan crest reaches.
 const MIN_ID: i32 = 19_000;
 const MAX_ID: i32 = 25_000;
-/// `WINDOW_DELAY`: the notice comes back this often until it is answered.
 const WINDOW_DELAY: i32 = 3;
-/// `MAX_JAIL_TIME`, minutes.
 const MAX_JAIL_TIME: i32 = 24 * 60;
 
-/// A check awaiting its answer (`PlayerData`, with `RETRIES`' count).
 #[derive(Debug, Clone)]
 pub struct Pending {
-    /// Only the notice has been shown.
     pub first_window: bool,
     pub text: String,
     pub crest_id: i32,
     pub retries: i32,
-    /// Which check this is; its timers carry the number.
+    /// The check's timers carry this number.
     pub seq: u64,
 }
 
-/// `CaptchaManager`'s static maps, by player object id.
 #[derive(Debug, Default)]
 pub struct CaptchaState {
     pub kills: FxHashMap<i32, i32>,
@@ -64,13 +41,12 @@ pub struct CaptchaState {
     next_seq: u64,
 }
 
-/// `updateCounter`: a monster died to `killer_oid`.
 pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, monster_oid: i32) {
     let cfg = &world.cfg.captcha;
     if !cfg.enabled {
         return;
     }
-    // `player instanceof Player`: a summon's kill is not its owner's.
+    // A summon's kill is not its owner's.
     if !world.objects.has_component::<Player>(&killer_oid)
         || !crate::game_loop::npc::npc_template(world, monster_oid)
             .is_some_and(data::npc_data::NpcTemplate::is_monster)
@@ -103,7 +79,6 @@ pub(crate) fn on_monster_killed(world: &mut World, killer_oid: i32, monster_oid:
     }
 }
 
-/// `validationTasks`: draw the picture, send it, start the clock.
 fn start(world: &mut World, player_oid: i32) {
     let text: String = (0..WORD_LENGTH)
         .map(|_| *world.pick(&image::LETTERS))
@@ -138,7 +113,6 @@ fn start(world: &mut World, player_oid: i32) {
     on_countdown(world, player_oid, time, seq);
 }
 
-/// `countdown.run`, `time` seconds before the end.
 pub(crate) fn on_countdown(world: &mut World, player_oid: i32, time: i32, seq: u64) {
     let Some(client_id) = helpers::client_for_player(world, player_oid) else {
         return;
@@ -177,7 +151,6 @@ pub(crate) fn on_countdown(world: &mut World, player_oid: i32, time: i32, seq: u
     }
 }
 
-/// `ReportCheckTask`: no answer in time.
 pub(crate) fn on_timeout(world: &mut World, player_oid: i32, seq: u64) {
     if world
         .captcha
@@ -189,7 +162,6 @@ pub(crate) fn on_timeout(world: &mut World, player_oid: i32, seq: u64) {
     }
 }
 
-/// The session is over, and the check with it.
 pub(crate) fn on_player_leave_world(world: &mut World, player_oid: i32) {
     world.captcha.pending.remove(&player_oid);
 }
@@ -209,8 +181,7 @@ fn play(world: &World, client_id: u32, sound: &str) {
     helpers::send_to_client(world, client_id, server_packets::play_sound(sound));
 }
 
-/// `preValidationWindow`: the notice. It also clears the count of wrong
-/// answers, each time it is shown.
+/// Showing the notice also resets the count of wrong answers.
 fn pre_validation_window(world: &mut World, client_id: u32, player_oid: i32) {
     if let Some(p) = world.captcha.pending.get_mut(&player_oid) {
         p.retries = 0;
@@ -227,7 +198,6 @@ fn pre_validation_window(world: &mut World, client_id: u32, player_oid: i32) {
     );
 }
 
-/// `validationWindow`: the picture and the answer box.
 fn validation_window(world: &World, client_id: u32, crest_id: i32) {
     let server_id = world.server_id();
     show(
@@ -245,8 +215,8 @@ fn validation_window(world: &World, client_id: u32, crest_id: i32) {
     play(world, client_id, "SkillSound5.horror_01");
 }
 
-/// `analyseBypass`: `report_continue` from the notice, `report_ <answer>` from
-/// the picture. Anything else beginning `report` is a wrong answer, as in Java.
+/// `report_continue` from the notice, `report_ <answer>` from the picture;
+/// anything else beginning `report` is a wrong answer.
 pub(crate) fn on_bypass(world: &mut World, client_id: u32, player_oid: i32, command: &str) {
     let Some(pending) = world.captcha.pending.get_mut(&player_oid) else {
         return;
@@ -283,8 +253,6 @@ pub(crate) fn on_bypass(world: &mut World, client_id: u32, player_oid: i32, comm
     }
 }
 
-/// `AdminData.broadcastToGMs(new CreatureSay(null, ChatType.ALLIANCE,
-/// "Punishment", …))`.
 fn tell_gms(world: &World, text: &str) {
     let say = server_packets::creature_say(0, ChatType::Alliance, "Punishment", text, None);
     let gms: Vec<i32> = world
@@ -297,7 +265,6 @@ fn tell_gms(world: &World, text: &str) {
     }
 }
 
-/// `banPunishment`.
 fn punish(world: &mut World, player_oid: i32) {
     world.captcha.pending.remove(&player_oid);
     let name = helpers::player_name_or_empty(world, player_oid);
@@ -360,8 +327,8 @@ fn punish(world: &mut World, player_oid: i32) {
     }
 }
 
-/// `applyJailPunishment`: `JailTime` minutes, doubled for each jailing in the
-/// last 24 hours when `DoubleJailTime` is on, a day at most; 0 is for ever.
+/// `JailTime` minutes, doubled for each jailing in the last 24 hours when
+/// `DoubleJailTime` is on, a day at most; 0 is forever.
 fn jail(world: &mut World, player_oid: i32) {
     let now = world.now_millis();
     let (base, doubling) = (
@@ -413,7 +380,6 @@ fn jail(world: &mut World, player_oid: i32) {
     }
 }
 
-/// Two seconds after a doubling sentence.
 pub(crate) fn on_jail_warning(world: &mut World, player_oid: i32) {
     let warning = "Warning: Your next jail time will be increased.";
     helpers::send_text(world, player_oid, warning);

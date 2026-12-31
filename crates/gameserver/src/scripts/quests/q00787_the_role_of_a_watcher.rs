@@ -1,40 +1,15 @@
-//! The Role of a Watcher (787) — port of
-//! `dist/game/data/scripts/quests/Q00787_TheRoleOfAWatcher/`: Namo's
-//! daily for Ertheia of 81–84: 50 Dragon Bone Dust from Dragon Valley,
-//! then up to 900 Dragon Bone Fragments; every hundred fragments adds
-//! another Emissary's Reward Box and another share of exp, up to ten.
-//! F176: the start button checked nothing; the port checks race, level and
-//! state.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 
 pub const QUEST_NAME: &str = "Q00787_TheRoleOfAWatcher";
 
 const NAMO: i32 = 33973;
 const MONSTERS: [i32; 19] = [
-    23423, // Mesmer Dragon
-    23424, // Gargoyle Dragon
-    23425, // Black Dragon
-    23427, // Sand Dragon
-    23428, // Captain Dragonblood
-    23429, // Minion Dragonblood
-    23436, // Cave Servant Archer
-    23437, // Cave Servant Warrior
-    23438, // Metallic Cave Servant
-    23439, // Iron Cave Servant
-    23440, // Headless Knight
-    23430, // Prey Drake
-    23431, // Beast Drake
-    23432, // Dust Drake
-    23433, // Vampiric Drake
-    23441, // Bloody Grave Warrior
-    23442, // Dark Grave Warrior
-    23443, // Dark Grave Wizard
-    23444, // Dark Grave Knight
+    23423, 23424, 23425, 23427, 23428, 23429, 23436, 23437, 23438, 23439, 23440, 23430, 23431,
+    23432, 23433, 23441, 23442, 23443, 23444,
 ];
 const DRAGON_BONE_DUST: i32 = 39736;
 const DRAGON_BONE_FRAGMENT: i32 = 39737;
-const EMISSARY_REWARD_BOX: i32 = 39728; // High-grade
+const EMISSARY_REWARD_BOX: i32 = 39728;
 const DUST_COUNT: i64 = 50;
 const FRAGMENT_LIMIT: i64 = 900;
 const ERTHEIA: i32 = 6;
@@ -87,8 +62,6 @@ impl QuestScript for Q00787TheRoleOfAWatcher {
                 if ctx.quest_items_count(DRAGON_BONE_DUST) < DUST_COUNT {
                     return None;
                 }
-                // One share below 100 fragments, one more per hundred, ten
-                // from 900.
                 let shares = (ctx.quest_items_count(DRAGON_BONE_FRAGMENT) / 100).min(9) + 1;
                 ctx.add_exp_and_sp(14_140_350 * shares, 3393 * shares);
                 ctx.give_items(EMISSARY_REWARD_BOX, shares);
@@ -126,8 +99,7 @@ impl QuestScript for Q00787TheRoleOfAWatcher {
         if ctx.is_cond(1) && ctx.give_item_randomly(DRAGON_BONE_DUST, 1, DUST_COUNT, 0.15, true) {
             ctx.set_cond(2, true);
         }
-        // The kill that fills the dust also rolls for a fragment, as in
-        // Java.
+        // The kill that fills the dust also rolls for a fragment.
         if ctx.is_cond(2)
             && ctx.give_item_randomly(DRAGON_BONE_FRAGMENT, 1, FRAGMENT_LIMIT, 0.25, true)
         {

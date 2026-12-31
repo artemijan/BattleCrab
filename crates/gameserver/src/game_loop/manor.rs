@@ -1,33 +1,3 @@
-//! The castle-manor menu, driven by the `manor_menu_select` client bypass —
-//! port of `CastleChamberlain.onNpcManorBypass` (the `ON_NPC_MANOR_BYPASS`
-//! listener). The chamberlain's `manor` html button opens `manor.html`, whose
-//! buttons send `manor_menu_select?ask=<request>&state=<manorId>&time=<0|1>`;
-//! this routes each request to its `ExShow*` display packet.
-//!
-//! Wired requests: 3 (`ExShowSeedInfo`) / 4 (`ExShowCropInfo`) show the
-//! castle's live production/procure ([`data::model::manor::ManorState`]); 5
-//! (`ExShowManorDefaultInfo`) the static catalogue reference table; 7
-//! (`ExShowSeedSetting`) / 8 (`ExShowCropSetting`) the owner's editable setup,
-//! plus the `RequestSetSeed`/`RequestSetCrop` write path back into the
-//! next-period state ([`handle_request_set_seed`]/[`handle_request_set_crop`]).
-//!
-//! The setup path is gated to the manor's **modifiable** period. The wall-clock
-//! period scheduler ([`schedule_manor_at_boot`] + [`advance_manor_mode`]) drives
-//! the mode through APPROVED → MAINTENANCE → MODIFIABLE → APPROVED on the daily
-//! `AltManor*` cutover times, runs the production rollover **and its economic
-//! settlement** (crops sold are paid into the owner clan's warehouse, unspent
-//! crop reservations return to the castle treasury, the next period is gated on
-//! and charged to that treasury, and the state is written back with
-//! `storeMe`).
-//!
-//! The Manor Managers answer the same bypass (`ManorManager.onNpcManorBypass`):
-//! their seed shop (`BuyListSeed`), crop sale (`ExShowSellCropList`), the
-//! harvester buylist and every castle's procure of a crop
-//! (`ExShowProcureCropDetail`). The purchases themselves are
-//! [`handle_request_buy_seed`] (`RequestBuySeed`) and
-//! [`handle_request_procure_crop_list`] (`RequestProcureCropList`, sell crops
-//! for the crop's reward item, with a 5 % adena fee across castles).
-
 use crate::game_loop::helpers::send_to_client;
 #[cfg(test)]
 use crate::game_loop::time::{MILLIS_PER_DAY, MILLIS_PER_HOUR, MILLIS_PER_MINUTE};
@@ -46,44 +16,31 @@ use network::server_packets::{self, sm_ids};
 
 use crate::game_loop::npc::npc_id_of;
 
-/// The clan that owns `castle_id`, if any (Java `Castle.getOwnerId()`), re-
-/// exported so scripts outside `game_loop` can gate on castle ownership without
-/// reaching into the private `siege` module.
 pub(crate) fn castle_owner_clan_id(world: &World, castle_id: i32) -> Option<i32> {
     super::siege::owner_clan_id_opt(world, castle_id)
 }
 
-/// Chamberlain (of Light / of Darkness) NPC template id → the castle it serves.
-/// Java resolves `npc.getCastle()` by zone; every chamberlain id belongs to
-/// exactly one castle, so the mapping from `CastleChamberlain.NPC` (the paired
-/// light/dark ids per castle) is exact.
 pub(crate) fn chamberlain_castle_id(npc_id: i32) -> Option<i32> {
     Some(match npc_id {
-        35100 | 36653 => 1, // Gludio
-        35142 | 36654 => 2, // Dion
-        35184 | 36655 => 3, // Giran
-        35226 | 36656 => 4, // Oren
-        35274 | 36657 => 5, // Aden
-        35316 | 36658 => 6, // Innadril
-        35363 | 36659 => 7, // Goddard
-        35509 | 36660 => 8, // Rune
-        35555 | 36661 => 9, // Schuttgart
+        35100 | 36653 => 1,
+        35142 | 36654 => 2,
+        35184 | 36655 => 3,
+        35226 | 36656 => 4,
+        35274 | 36657 => 5,
+        35316 | 36658 => 6,
+        35363 | 36659 => 7,
+        35509 | 36660 => 8,
+        35555 | 36661 => 9,
         _ => return None,
     })
 }
 
-/// Port of `RequestBypassToServer`'s `manor_menu_select` branch: the
-/// `ON_NPC_MANOR_BYPASS` listeners of `CastleChamberlain` and
-/// `ManorManager`. Parses `ask=<request>&state=<manorId>&time=<0|1>` off the
-/// command and dispatches it to the player's last folk NPC.
 pub(crate) fn handle_manor_menu_select(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     command: &str,
 ) {
-    // Java gate: `Config.ALLOW_MANOR && lastNpc != null && canInteract && has
-    // manor listener`.
     if !world.cfg.general.allow_manor {
         return;
     }
@@ -122,13 +79,11 @@ pub(crate) fn handle_manor_menu_select(
     }
 }
 
-/// `ManorManager.NPC`: the castles' Manor Managers.
 pub(crate) const MANOR_MANAGERS: [i32; 14] = [
     35644, 35645, 35319, 35366, 36456, 35512, 35558, 35229, 35230, 35231, 35277, 35103, 35145,
     35187,
 ];
 
-/// One `OnNpcManorBypass` event.
 struct ManorRequest {
     client_id: u32,
     player: i32,
@@ -146,9 +101,6 @@ fn send_sm(world: &mut World, client_id: u32, id: i16) {
     );
 }
 
-/// `new ExShowSeedInfo(castleId, nextPeriod, hideButtons)` for request 3,
-/// `ExShowCropInfo` for 4: no list for the next period until the manor is
-/// approved.
 fn send_period_info(world: &mut World, r: &ManorRequest, castle_id: i32, hide: bool) {
     let next = r.next_period;
     let shown = !next || world.manor.is_manor_approved();
@@ -171,10 +123,8 @@ fn send_default_info(world: &mut World, client_id: u32, hide: bool) {
     );
 }
 
-/// `CastleChamberlain.onNpcManorBypass`: the castle owner's manor views and
-/// setup. `-1` manor id falls back to the chamberlain's own castle.
+/// A `manor_id` of -1 means the chamberlain's own castle.
 fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32) {
-    // `isOwner`: a GM, or a member of the clan holding the castle.
     let owner = world
         .objects
         .get_component::<data::model::Player>(&r.player)
@@ -203,8 +153,6 @@ fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32
     match r.request {
         3 | 4 => send_period_info(world, r, castle_id, true),
         5 => send_default_info(world, client_id, true),
-        // The owner's "Edit Seed Setup" view (`ExShowSeedSetting`) and "Edit
-        // Crop Setup" (`ExShowCropSetting`), only in the modifiable period.
         7 | 8 => {
             if world.manor.is_manor_approved() {
                 send_sm(
@@ -227,9 +175,6 @@ fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32
     }
 }
 
-/// `ManorManager.onNpcManorBypass`: the trader's seed shop, crop sale,
-/// manor views and harvester shop, for the castle in its `manor_id`
-/// parameter.
 fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
     let client_id = r.client_id;
     if world.manor.is_under_maintenance() {
@@ -248,7 +193,6 @@ fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
         r.manor_id
     };
     match r.request {
-        // Seed purchase: only this manager's own castle.
         1 => {
             if template_id != castle_id {
                 send_to_client(
@@ -275,7 +219,6 @@ fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
                 server_packets::buy_list_seed(money, castle_id, &seeds),
             );
         }
-        // Crop sales: the crops in the bag and this manor's procure.
         2 => {
             let crops = sell_crop_entries(world, r.player, castle_id);
             send_to_client(
@@ -286,7 +229,6 @@ fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
         }
         3 | 4 => send_period_info(world, r, castle_id, false),
         5 => send_default_info(world, client_id, false),
-        // Buy harvester: the manager's own buylist.
         6 => crate::game_loop::commerce::shop::show_buy_window(
             world,
             client_id,
@@ -294,7 +236,7 @@ fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
             r.npc,
             300_000 + npc_id,
         ),
-        // Every castle's procure of one crop; `state` carries the crop id.
+        // `state` carries the crop id.
         9 => {
             let crop_id = r.manor_id;
             let castle_ids: Vec<i32> = world.castles.iter().map(|c| c.id).collect();
@@ -318,8 +260,6 @@ fn manager_manor_bypass(world: &mut World, r: &ManorRequest, npc_id: i32) {
     }
 }
 
-/// `ExShowSellCropList`'s list: one line per crop id the player carries (the
-/// first stack of it), with the manor's procure if it buys any.
 fn sell_crop_entries(
     world: &World,
     player: i32,
@@ -375,8 +315,6 @@ pub(crate) use schedule::{advance_manor_mode, next_mode_change_at, schedule_mano
 
 pub(crate) use settlement::manor_cost;
 
-/// Parse `…?ask=<int>&state=<int>&time=<0|1>` (Java splits on `?`, then `&`,
-/// each `key=value` on `=`, and `time` is `.equals("1")`).
 fn parse_manor_select(command: &str) -> Option<(i32, i32, bool)> {
     let query = command.split_once('?')?.1;
     let mut ask = None;
@@ -412,8 +350,6 @@ mod tests {
         assert_eq!(parse_manor_select("manor_menu_select"), None);
     }
 
-    /// Every castle has a chamberlain of Light and one of Darkness, and no
-    /// other NPC of the range is taken for one.
     #[test]
     fn every_castle_has_exactly_two_chamberlains() {
         let mut per_castle = [0; 9];
@@ -423,7 +359,6 @@ mod tests {
         assert_eq!(per_castle, [2; 9]);
     }
 
-    // The dist cutover times: refresh 20:00, maintenance 6 min, approve 04:30.
     const DIST_TIMES: ModeTimes = ModeTimes {
         refresh_h: 20,
         refresh_m: 0,
@@ -441,21 +376,15 @@ mod tests {
     #[test]
     fn boot_mode_matches_java_windows() {
         let d = 20_000;
-        // Daytime (04:30–20:00) is the settled, approved period.
         assert_eq!(boot_mode(at(d, 10, 0), DIST_TIMES), ManorMode::Approved);
         assert_eq!(boot_mode(at(d, 4, 45), DIST_TIMES), ManorMode::Approved);
-        // Overnight (past 20:06, before 04:30) is the editable period.
         assert_eq!(boot_mode(at(d, 2, 0), DIST_TIMES), ManorMode::Modifiable);
         assert_eq!(boot_mode(at(d, 4, 15), DIST_TIMES), ManorMode::Modifiable);
         assert_eq!(boot_mode(at(d, 20, 10), DIST_TIMES), ManorMode::Modifiable);
-        // The 6-minute maintenance window right at refresh time.
         assert_eq!(boot_mode(at(d, 20, 3), DIST_TIMES), ManorMode::Maintenance);
-        // Late evening at a minute below the maintenance length is the editable
-        // period too (Java's hour-blind test guesses APPROVED here).
         assert_eq!(boot_mode(at(d, 22, 0), DIST_TIMES), ManorMode::Modifiable);
         assert_eq!(boot_mode(at(d, 21, 5), DIST_TIMES), ManorMode::Modifiable);
-        // The approve minute itself already belongs to the approved period
-        // (Java's `min <= approveMin` keeps it editable for another day).
+        // The approve minute already belongs to the approved period.
         assert_eq!(boot_mode(at(d, 4, 30), DIST_TIMES), ManorMode::Approved);
         assert_eq!(boot_mode(at(d, 4, 29), DIST_TIMES), ManorMode::Modifiable);
     }
@@ -463,7 +392,6 @@ mod tests {
     #[test]
     fn next_mode_change_times() {
         let d = 20_000;
-        // APPROVED → today's refresh (20:00).
         assert_eq!(
             next_mode_change_millis(ManorMode::Approved, at(d, 10, 0), DIST_TIMES),
             at(d, 20, 0)
@@ -478,12 +406,10 @@ mod tests {
             at(d + 1, 20, 6),
             "so does a past end of maintenance"
         );
-        // MAINTENANCE → refresh + maintenance (20:06).
         assert_eq!(
             next_mode_change_millis(ManorMode::Maintenance, at(d, 20, 3), DIST_TIMES),
             at(d, 20, 6)
         );
-        // MODIFIABLE → next approve time (04:30), +1 day when already past.
         assert_eq!(
             next_mode_change_millis(ManorMode::Modifiable, at(d, 2, 0), DIST_TIMES),
             at(d, 4, 30)

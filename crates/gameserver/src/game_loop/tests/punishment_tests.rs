@@ -1,7 +1,3 @@
-//! Punishment / jail (G31 slice 1): the jail effect (teleport + persist), the
-//! release path (`//unjail` + timed expiry), the login re-apply, and the
-//! `JailZone` keep-in.
-
 use super::lobby_tests::restarted;
 use super::*;
 
@@ -14,19 +10,15 @@ use data::spawn_data::{Territory, ZoneForm};
 use data::zone_data::{Zone, ZoneKind};
 use db::DbCommand;
 
-// Java `JailZone` locations.
 const JAIL_IN: (i32, i32) = (-114_356, -249_645);
 const JAIL_OUT: (i32, i32) = (17836, 170_178);
 
-/// `JailZone` teleports through Java's *scattering* flavour
-/// (`new TeleportTask(player, JAIL_IN_LOC)` → `randomOffset = true`), so the
-/// arrival lands within `MaxOffsetOnTeleport` of the cell rather than on it.
-/// Asserting the exact tile would be asserting the bug.
+/// Jail teleports scatter: the arrival lands within `MaxOffsetOnTeleport` of
+/// the cell, not on it.
 fn assert_near_jail(world: &World, oid: i32) {
     assert_near(world, oid, JAIL_IN);
 }
 
-/// The release lands the same way (`TeleportTask(player, JAIL_OUT_LOC)`).
 fn assert_near(world: &World, oid: i32, (cx, cy): (i32, i32)) {
     let (x, y) = pos(world, oid);
     let offset = world.cfg.character.teleport_offset();
@@ -37,10 +29,8 @@ fn assert_near(world: &World, oid: i32, (cx, cy): (i32, i32)) {
     );
 }
 
-/// `JailHandler` teleports two seconds after the jail or the release.
 const JAIL_TELEPORT_TICKS: u64 = 2 * crate::game_loop::time::TICKS_PER_SECOND;
 
-/// A jail zone around the jail-in point (the test `GameData` ships no zones).
 /// Not `insert_zone`: that one ends at z -1000, and the prison lies at -2984.
 fn add_jail_zone(world: &mut World) {
     let (x, y) = JAIL_IN;
@@ -70,15 +60,12 @@ fn store_punishment_cmds(cmds: &[DbCommand]) -> usize {
         .count()
 }
 
-/// The character's jail is on the list.
 fn is_jailed_on_record(world: &World) -> bool {
     world
         .punishments
         .has_punishment("3001", Affect::Character, PunishmentType::Jail)
 }
 
-/// Jailed, jailed again, released, released again: the flag at once, the ports
-/// two seconds later, the row written once and expired on the release.
 #[test]
 fn a_jailing_from_the_sentence_to_the_release() {
     let (mut world, _tx, mut db_rx, _link) = test_world();
@@ -89,7 +76,6 @@ fn a_jailing_from_the_sentence_to_the_release() {
     assert!(jail(&mut world));
     assert!(world.player(3001).jailed);
     assert_eq!(pos(&world, 3001), (50_000, 50_000), "not ported yet");
-    // Java's "already affected" guard.
     assert!(!jail(&mut world), "a second time");
     advance_ticks(&mut world, JAIL_TELEPORT_TICKS);
     assert_near_jail(&world, 3001);
@@ -124,12 +110,10 @@ fn a_timed_jail_expires_and_releases_the_player() {
     let (mut world, _tx, mut db_rx, _link) = test_world();
     let _out = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
 
-    // One minute → an expiry timer is armed.
     punishment::jail_character(&mut world, 3001, 1, "r".into(), "gm".into());
     assert!(world.player(3001).jailed);
     drain_db(&mut db_rx);
 
-    // 60 s = 600 ticks, plus a margin, firing tasks each tick.
     advance_ticks(&mut world, 700);
 
     assert!(!world.player(3001).jailed);
@@ -142,9 +126,6 @@ fn a_timed_jail_expires_and_releases_the_player() {
     );
 }
 
-/// `JailZone.onExit`: a jailed player who leaves the zone is told so at once,
-/// and the scheduled `TeleportTask` brings them back 2 s later. One who is
-/// still inside is left where they stand.
 #[test]
 fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     let (mut world, _tx, _rx, _link) = test_world();
@@ -152,7 +133,6 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     // Inside the zone, but further from its middle than a return may land.
     let inside = (JAIL_IN.0 + 1500, JAIL_IN.1);
     let mut out = ingame_player(&mut world, 1, 3001, inside.0, inside.1, -2984);
-    // Mark jailed directly (jail_character would teleport; we want to place them).
     world.player_mut(3001).jailed = true;
     drain(&mut out);
 
@@ -174,8 +154,6 @@ fn keep_in_teleports_a_wanderer_back_but_leaves_an_inmate() {
     assert_near_jail(&world, 3001);
 }
 
-/// A free player who walks out of the jail zone is neither told off nor
-/// brought back.
 #[test]
 fn keep_in_ignores_a_free_player() {
     let (mut world, _tx, _rx, _link) = test_world();
@@ -203,7 +181,6 @@ fn boot_load_registers_and_re_arms_a_timed_jail() {
     };
     punishment::on_loaded(&mut world, 8, vec![task]);
 
-    // Registered, allocator seeded, and an expiry timer queued.
     assert!(is_jailed_on_record(&world));
     assert_eq!(world.punishments.next_id, 8);
     assert!(
@@ -219,7 +196,6 @@ fn boot_load_registers_and_re_arms_a_timed_jail() {
 fn on_enter_world_reapplies_jail_to_a_returning_inmate() {
     let (mut world, _tx, _rx, _link) = test_world();
     add_jail_zone(&mut world);
-    // A persisted jail for char 3001, but the player logs in out in the world.
     let now = commons::util::now_millis();
     punishment::on_loaded(
         &mut world,
@@ -242,7 +218,6 @@ fn on_enter_world_reapplies_jail_to_a_returning_inmate() {
     assert_near_jail(&world, 3001);
 }
 
-// --- Slice 2: ban / chat-ban / party-ban -----------------------------------
 use data::model::components::social::PendingRequest;
 
 fn ban(world: &mut World, key: &str, affect: Affect, ptype: PunishmentType) -> bool {
@@ -266,7 +241,6 @@ fn start_punishment_guards_duplicates_and_stop_lifts() {
         Affect::Account,
         PunishmentType::Ban
     ));
-    // Same (key, affect, type) again → Java's "already affected" guard.
     assert!(!ban(
         &mut world,
         "acc1",
@@ -298,13 +272,11 @@ fn ban_disconnects_the_online_player_and_flags_them() {
 
     ban(&mut world, "3001", Affect::Character, PunishmentType::Ban);
 
-    // Java `BanHandler.onStart` → Disconnection: session dropped + player despawned.
     assert!(world.clients.get(&1).is_none(), "session dropped");
     assert!(
         !world.objects.has_component::<Player>(&3001),
         "player despawned"
     );
-    // The gate reads the char id (== object id); account/IP/HWID irrelevant here.
     assert!(punishment::is_banned(&world, 3001, "acc", "1.2.3.4", None));
 }
 
@@ -316,7 +288,6 @@ fn character_select_refuses_a_banned_character() {
 
     select_unchanged(&mut world, 1, 0);
 
-    // `ServerClose` before the close, and no CharSelected.
     assert_eq!(
         out_rx.try_recv().ok(),
         Some(server_packets::server_close().into())
@@ -343,18 +314,15 @@ fn chat_ban_blocks_chat_but_a_dot_command_slips_through() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    // Ordinary general chat is swallowed — the in-range bystander hears nothing.
     send(&mut world, 1, cop::SAY2, say2_body("hello", 0, None));
     assert!(drain(&mut b_rx).is_empty(), "chat-banned speech is blocked");
 
-    // A `.`-prefixed message bypasses the ban (Java `_text.charAt(0) != '.'`).
     send(&mut world, 1, cop::SAY2, say2_body(".hi", 0, None));
     assert!(
         !drain(&mut b_rx).is_empty(),
         "a dot command is not chat-blocked"
     );
 
-    // Lifting the chat-ban restores speech.
     assert!(punishment::stop_punishment(
         &mut world,
         "3001",
@@ -394,9 +362,6 @@ fn party_ban_blocks_a_banned_requestor_and_a_banned_target() {
     }
 }
 
-// --- Illegal player actions (Java `Util.handleIllegalPlayerAction` +
-// `IllegalPlayerActionTask`, G35) -------------------------------------------
-
 #[test]
 fn illegal_action_kick_fires_after_the_five_second_delay() {
     let (mut world, _tx, _db_rx, _link) = test_world();
@@ -409,8 +374,6 @@ fn illegal_action_kick_fires_after_the_five_second_delay() {
         "test kick",
         punishment_models::IllegalActionPunishment::Kick,
     );
-    // The warning is immediate, the kick is not — Java schedules the task 5 s
-    // out and the offender stays connected until it runs.
     assert!(!drain(&mut rx).is_empty(), "the warning line is immediate");
     assert!(
         world.clients.contains_key(&1),
@@ -442,7 +405,6 @@ fn illegal_action_jail_books_a_timed_jail_punishment() {
     );
     advance_ticks(&mut world, 51);
     assert!(world.player(3001).jailed);
-    // `JailZone.onEnter`'s teleport runs 2 s after the jail is applied.
     advance_ticks(&mut world, 20);
     assert_near_jail(&world, 3001);
     assert!(is_jailed_on_record(&world));
@@ -453,10 +415,8 @@ fn illegal_action_kickban_drops_access_bans_and_disconnects() {
     let (mut world, _tx, mut db_rx, link_rx) = test_world();
     let _rx = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
     drain_db(&mut db_rx);
-    // The ban's end is stamped off the wall clock when the action is caught
-    // and armed five seconds of ticks later. At the dist's one second, a test
-    // process that sat unscheduled that long on a loaded machine had the ban
-    // expire inside the same advance, before the assert read it.
+    // A long ban: with one second, a loaded machine could expire it inside the
+    // same advance, before the assert reads it.
     world.cfg.general.default_punish_param = 3600;
 
     punishment::handle_illegal_player_action(
@@ -465,8 +425,6 @@ fn illegal_action_kickban_drops_access_bans_and_disconnects() {
         "test kickban",
         punishment_models::IllegalActionPunishment::KickBan,
     );
-    // The access-level drop is immediate (Java does it in the constructor):
-    // character to −1 (persisted) and the account relayed to the login server.
     assert_eq!(world.player(3001).access_level, -1);
     assert!(saved_access_levels(&mut db_rx).contains(&(3001, -1)));
     let mut link_rx = link_rx;
@@ -502,17 +460,14 @@ fn illegal_action_spares_a_gm_from_the_punishment() {
     );
 }
 
-/// End-to-end through a wired guard: a `RequestDestroyItem` with a negative
-/// count is the classic packet-tool signature — the offender is kicked
-/// (`DefaultPunish` = KICK) five seconds later.
 #[test]
 fn destroy_item_negative_count_trips_the_default_punish() {
     let (mut world, _tx, _db_rx, _link) = test_world();
     let _rx = ingame_player(&mut world, 1, 3001, 50_000, 50_000, -3000);
 
     let mut body = Vec::new();
-    body.extend_from_slice(&999_i32.to_le_bytes()); // any object id
-    body.extend_from_slice(&(-5_i64).to_le_bytes()); // negative count
+    body.extend_from_slice(&999_i32.to_le_bytes());
+    body.extend_from_slice(&(-5_i64).to_le_bytes());
     items::handle_request_destroy_item(&mut world, 1, &body);
 
     assert!(world.clients.contains_key(&1));

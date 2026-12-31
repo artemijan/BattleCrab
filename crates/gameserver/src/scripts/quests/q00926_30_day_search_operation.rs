@@ -1,9 +1,3 @@
-//! 30 Day Search Operation (926) — port of
-//! `dist/game/data/scripts/quests/Q00926_30DaySearchOperation/`: A hundred
-//! spirit fragments of the dimensional wanderers for Beloa, daily, between 95
-//! and 102. F176 on the start button. F237: the reward button paid at any
-//! step.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{MaxLevel, MinLevel},
@@ -23,13 +17,11 @@ const REMNANT_OF_THE_RIFT: i32 = 46787;
 const MIN_LEVEL: i32 = 95;
 const MAX_LEVEL: i32 = 102;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34227-00.html"),
     (MaxLevel(MAX_LEVEL), NO_QUEST),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, DONE_FOR_TODAY),
     (ANY, Created, "34227-01.htm"),

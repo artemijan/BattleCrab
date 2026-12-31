@@ -13,20 +13,10 @@ import { RATES } from "../lib/rates";
 import { useAccount } from "../lib/session";
 import { STATUS } from "../lib/status";
 
-/**
- * Says plainly what stage the server is at.
- *
- * Deliberately concrete about the downside — an alpha that only advertises
- * upside sets people up to feel misled by the first bug, and they leave for
- * good. Saying "expect rough edges" up front buys the patience to report one
- * instead.
- */
 function ProjectStatus() {
   return (
     <section className="animate-rise mt-4">
       <Panel className="p-6 sm:p-7">
-        {/* The next milestone and its chip are not repeated here: each phase
-            below already carries its own, two lines away. */}
         <h2 className="text-xl font-bold">Where the project is</h2>
 
         <ol className="mt-5 space-y-4">
@@ -45,8 +35,6 @@ function ProjectStatus() {
               <p className="mt-1 text-sm/relaxed  text-(--text-muted)">
                 The server is up and open to everyone — no key or invite. It is genuinely early, so
                 expect rough edges, occasional restarts and content that is still landing.
-                {/* What to do about those rough edges is the panel directly
-                    below, so it is not spelled out a second time here. */}
               </p>
             </div>
           </li>
@@ -77,19 +65,6 @@ function ProjectStatus() {
   );
 }
 
-/**
- * Where to put a bug, and why it is worth the trouble.
- *
- * This follows the status panel deliberately. That panel has just admitted the
- * server is rough; the obvious next question is what someone is supposed to do
- * when they hit one of those rough edges, and leaving it unanswered turns a
- * fixable bug into a player who quietly stops logging in.
- *
- * Both links are plain anchors to GitHub — the tracker is the real one, so the
- * site does not pretend to own a form in front of it. "Browse open issues"
- * comes first in reading order for a reason: a duplicate report costs the
- * reporter their effort and us the triage.
- */
 function ReportIssues() {
   return (
     <section className="mt-4">
@@ -108,9 +83,6 @@ function ReportIssues() {
           </p>
         </div>
         <div className="flex gap-3">
-          {/* Leaves the SPA for github.com, so plain anchors rather than router
-              Links — and a new tab, because losing the page you were reading is
-              a poor trade for filing a report. */}
           <a href={GITHUB_ISSUES_URL} target="_blank" rel="noreferrer noopener">
             <Button variant="ghost">Browse open issues</Button>
           </a>
@@ -123,7 +95,6 @@ function ReportIssues() {
   );
 }
 
-/** The server's rates at a glance (src/lib/rates.ts, from the server's Rates.ini). */
 function Rates() {
   return (
     <section className="mt-4">
@@ -162,10 +133,8 @@ export function Landing() {
   const account = useAccount();
   const signedIn = !!account.data;
 
-  // Rendered but not painted while the session resolves. Hiding the row
-  // outright would shift the page when it appears; rendering the signed-out
-  // buttons would flash "Create your account" at someone who already has one,
-  // which is the whole complaint.
+  // Invisible while the session resolves: no layout shift, and no flash of
+  // signed-out buttons.
   const ctaVisibility = cx(account.isPending && "invisible");
 
   return (
@@ -177,8 +146,6 @@ export function Landing() {
           className="mb-4 inline-flex items-center gap-2 rounded-full border border-(--surface-border)
                      bg-(--surface) px-3.5 py-1.5 text-xs font-medium text-(--text-muted) backdrop-blur-md"
         >
-          {/* The pulse reads as "running right now", which is the part people
-              miss: an alpha is usually something you wait for. */}
           <span className="relative flex size-1.5" aria-hidden>
             <span className="absolute inline-flex size-full animate-ping rounded-full bg-accent-400 opacity-70" />
             <span className="relative inline-flex size-1.5 rounded-full bg-accent-400" />
@@ -186,12 +153,9 @@ export function Landing() {
           {STATUS.phase} — open to everyone
         </p>
 
-        {/* The page still needs a heading for screen readers and search engines. */}
         <h1 className="sr-only">BattleCrab</h1>
 
         <p className="mx-auto max-w-xl text-pretty text-lg text-(--text-muted)">
-          {/* The phase is in the badge directly above and spelled out in the
-              status panel below — a third mention in between is just noise. */}
           BattleCrab is a custom server built on the Lineage II Salvation chronicle, written from
           scratch in Rust. Create an account and play in under a minute.
         </p>
@@ -243,8 +207,6 @@ export function Landing() {
                 ? "Download the Salvation client below and log in with one of your game accounts."
                 : "Create your account, download the Salvation client below and log in with it."}
             </p>
-            {/* Every platform, with the step-by-step (and why Windows and macOS warn) one click away
-                on /download rather than crammed in here. */}
             <div className="mt-3 rounded-xl border border-(--surface-border) p-4">
               <div className="flex flex-wrap items-center gap-3">
                 <a href={WIN_SETUP_URL}>

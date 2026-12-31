@@ -1,8 +1,3 @@
-//! A player's intentions and the action held back behind a swing, a cast or a
-//! stun: what saves a move, what replays it, what forgets it, and what sends
-//! the player idle. Deterministic: every roll that decides an outcome is
-//! forced, no wall clock is read.
-
 use super::melee_variants_tests::{ATTACKER, CID, holding_a_non_attack_weapon};
 use super::*;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -42,8 +37,6 @@ fn queued_move(world: &World) -> bool {
     )
 }
 
-/// A swing in flight with its `READY_TO_ACT` armed, as `doAutoAttack` leaves
-/// it.
 fn swing(world: &mut World) -> u64 {
     let end = world.tick + 5;
     world.objects.add_components(
@@ -72,17 +65,11 @@ fn walking(world: &mut World, oid: i32) {
     world.objects.add_components(&oid, PathWait { seq });
 }
 
-// --- What ends an intention ---------------------------------------------------------
-
-/// `onActionArrivedBlocked` on a plain walk (`MOVE_TO)`: the player's IDLE stops
-/// it at the server's position, and the client's reported point is never
-/// applied — one `StopMove`, from where the server has the player.
 #[test]
 fn a_blocked_plain_walk_stops_at_the_server_position() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_player(&mut world, 1, ME, 0, 0, 0);
     walking(&mut world, ME);
-    // The walk a move click ordered (`setIntention(MOVE_TO)`).
     world.objects.add_components(&ME, MoveToIntent);
     drain(&mut rx);
 
@@ -93,8 +80,6 @@ fn a_blocked_plain_walk_stops_at_the_server_position() {
     assert_eq!(drain_count(&mut rx, opcodes::STOP_MOVE), 1);
 }
 
-/// A blocked attack chase keeps its intention (only `MOVE_TO` and CAST go), so
-/// `clientStopMoving(location)` lands the player on the client's point.
 #[test]
 fn a_blocked_attack_chase_lands_on_the_client_point() {
     let (mut world, _db, _l) = combat_test_world();
@@ -116,8 +101,6 @@ fn a_blocked_attack_chase_lands_on_the_client_point() {
     assert_eq!(drain_count(&mut rx, opcodes::STOP_MOVE), 1);
 }
 
-/// `teleToLocation`'s `setIntention(ACTIVE)` is IDLE for a player, whose
-/// `stopFollow` ends a follow (it only lost its intention before).
 #[test]
 fn a_teleport_stops_a_follow() {
     let (mut world, _db, _l) = combat_test_world();
@@ -143,15 +126,11 @@ fn a_teleport_stops_a_follow() {
     assert!(!world.objects.has_component::<Following>(&ME));
 }
 
-/// `doAutoAttack`'s non-attack weapon refusal keeps the ATTACK intention, and
-/// Java's AI thinks again only on its next event: no message every tick, and
-/// a second click on the same target is the bare `ActionFailed`.
 #[test]
 fn a_non_attack_weapon_keeps_the_attack_dormant() {
     let (mut world, mut out) = holding_a_non_attack_weapon();
 
     combat::start_attack_intent(&mut world, CID, ATTACKER, NPC_OID);
-    // The click walks into reach first; the refusal comes at the swing.
     let mut msgs = Vec::new();
     for _ in 0..30 {
         msgs.extend(ids_after_opcode(&drain(&mut out), opcodes::SYSTEM_MESSAGE));
@@ -182,8 +161,6 @@ fn a_non_attack_weapon_keeps_the_attack_dormant() {
     assert_eq!(count_opcode(&pkts, opcodes::ACTION_FAIL), 1);
 }
 
-/// `teleToLocation` clears `_queuedSkill` only through an abort: a skill
-/// queued mid-swing, with no cast running, survives the teleport.
 #[test]
 fn a_teleport_keeps_a_skill_queued_with_no_cast() {
     let (mut world, _db, _l) = combat_test_world();
@@ -205,7 +182,6 @@ fn a_teleport_keeps_a_skill_queued_with_no_cast() {
     ));
 }
 
-/// A held-back move is `_nextIntention`, which the teleport's IDLE forgets.
 #[test]
 fn a_teleport_forgets_a_queued_move() {
     let (mut world, _db, _l) = combat_test_world();
@@ -219,8 +195,6 @@ fn a_teleport_forgets_a_queued_move() {
     assert!(!world.objects.has_component::<QueuedAction>(&ME));
 }
 
-/// A new intention ends `MOVE_TO`: an attack set over a walk, then dropped,
-/// does not bring the walk's `MOVE_TO` back.
 #[test]
 fn another_intention_ends_move_to() {
     let (mut world, _db, _l) = combat_test_world();
@@ -238,8 +212,6 @@ fn another_intention_ends_move_to() {
     assert!(!position::move_to::is_move_to_intention(&world, ME));
 }
 
-/// `//editchar`'s intention name: a move no `MOVE_TO` ordered is not `MOVE_TO`,
-/// the ordered walk is, and a cast in flight is CAST.
 #[test]
 fn editchar_intention_name_reads_the_intention_not_the_walk() {
     let (mut world, _db, _l) = combat_test_world();
@@ -247,7 +219,6 @@ fn editchar_intention_name_reads_the_intention_not_the_walk() {
     let name = crate::game_loop::admin::editchar::player_intention_name;
     assert_eq!(name(&world, ME), "IDLE");
 
-    // A walk with no MOVE_TO behind it (an AI-made move).
     let mv = data::model::movement::MoveData {
         dest_x: 500,
         ..Default::default()
@@ -266,11 +237,6 @@ fn editchar_intention_name_reads_the_intention_not_the_walk() {
     );
 }
 
-// --- The saved move ------------------------------------------------------------------
-
-/// `onIntentionMoveTo` mid-swing: `saveNextIntention(MOVE_TO)` leaves the
-/// ATTACK intention standing, and `onActionReadyToAct` replays the move
-/// before thinking — so a swing that kills its target still walks off.
 #[test]
 fn a_move_clicked_mid_swing_survives_the_swing_killing_its_target() {
     let (mut world, _db, _l) = combat_test_world();
@@ -309,8 +275,6 @@ fn a_move_clicked_mid_swing_survives_the_swing_killing_its_target() {
     assert!(world.objects.has_component::<MoveToIntent>(&ME));
 }
 
-/// Client 1 clicks the ground at x 500 and is answered with `ActionFailed`, and
-/// no `StopMove`.
 #[track_caller]
 fn refused_move_click(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) {
     handle_move_to_location(world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
@@ -319,8 +283,6 @@ fn refused_move_click(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes
     assert_eq!(count_opcode(&pkts, opcodes::ACTION_FAIL), 1);
 }
 
-/// A rooted player's click: `changeIntention(MOVE_TO)` replaces the attack,
-/// and `moveTo` refuses with `ActionFailed` alone — no `StopMove`.
 #[test]
 fn a_rooted_click_changes_the_intention_and_sends_no_stop_move() {
     let (mut world, ..) = test_world();
@@ -341,9 +303,6 @@ fn a_rooted_click_changes_the_intention_and_sends_no_stop_move() {
     assert!(!position::is_moving(&world, ME));
 }
 
-/// A stunned player's click: `isAllSkillsDisabled()` → `ActionFailed` and
-/// the move saved, no `StopMove`; the stun's end (`BlockActions.onExit` →
-/// ACTIVE) forgets it.
 #[test]
 fn a_stunned_click_is_saved_and_forgotten_when_the_stun_ends() {
     let (mut world, ..) = test_world();
@@ -360,8 +319,6 @@ fn a_stunned_click_is_saved_and_forgotten_when_the_stun_ends() {
     assert!(!world.objects.has_component::<QueuedAction>(&ME));
 }
 
-/// `abortAttack` (the stun's `startParalyze`) cancels the swing's
-/// `READY_TO_ACT`: the held-back action is not replayed at the swing's end.
 #[test]
 fn an_aborted_swing_sends_no_ready_to_act() {
     let (mut world, ..) = test_world();
@@ -381,7 +338,6 @@ fn an_aborted_swing_sends_no_ready_to_act() {
     assert_eq!(drain_count(&mut rx, opcodes::ACTION_FAIL), 0);
 }
 
-/// [`ME`] on a standing follow of [`NEAR`], with a move to x 500 saved.
 fn follow_with_saved_move(world: &mut World) {
     let follow = PlayerIntent::Follow {
         target_object_id: NEAR,
@@ -390,8 +346,6 @@ fn follow_with_saved_move(world: &mut World) {
     world.objects.add_components(&ME, (Intent(follow), saved));
 }
 
-/// A player mid-swing, the swing ending three ticks on, with a move saved
-/// behind it and a standing follow.
 fn swinging_with_saved_move(world: &mut World) -> u64 {
     let end = world.tick + 3;
     world.objects.add_components(
@@ -405,10 +359,6 @@ fn swinging_with_saved_move(world: &mut World) -> u64 {
     end
 }
 
-/// `abortAttack` by something other than an action block (a cast, a duel
-/// stop, a script) cancels the swing's `READY_TO_ACT` as well as its hit:
-/// the move saved behind it is not replayed on the swing's end tick, and
-/// waits for the next event. An untouched swing still replays it there.
 #[test]
 fn an_aborted_swing_does_not_replay_the_saved_move() {
     for aborted in [false, true] {
@@ -437,7 +387,6 @@ fn an_aborted_swing_does_not_replay_the_saved_move() {
     }
 }
 
-/// A new swing clears the cancel marker of the one before.
 #[test]
 fn a_new_swing_clears_the_cancel_marker() {
     let (mut world, ..) = combat_test_world();
@@ -458,9 +407,6 @@ fn a_new_swing_clears_the_cancel_marker() {
     assert!(!st.finish_cancelled);
 }
 
-/// Stunned with a saved move and the attack intention standing: no
-/// `READY_TO_ACT` comes, so the think replays nothing and sends nothing,
-/// tick after tick; the stun's end forgets the move.
 #[test]
 fn a_stunned_player_s_saved_move_waits_silently() {
     let (mut world, ..) = test_world();
@@ -488,9 +434,6 @@ fn a_stunned_player_s_saved_move_waits_silently() {
     assert!(!world.objects.has_component::<QueuedAction>(&ME));
 }
 
-/// Skill-blocked at the swing's end: `onActionReadyToAct` →
-/// `onIntentionMoveTo` answers `ActionFailed` and saves the move, then sets
-/// `_nextIntention = null` — the move is gone, and nothing repeats.
 #[test]
 fn a_skill_blocked_ready_to_act_fails_the_move_once_and_drops_it() {
     let (mut world, ..) = test_world();
@@ -513,10 +456,6 @@ fn a_skill_blocked_ready_to_act_fails_the_move_once_and_drops_it() {
     assert!(!position::is_moving(&world, ME));
 }
 
-/// A move saved outside a swing while skill-disabled (here: saved again at a
-/// cast's end) waits in `_nextIntention` with the intention standing: the
-/// per-tick think neither replays it nor answers `ActionFailed`, and the next
-/// `FINISH_CASTING` (skills free again) walks it.
 #[test]
 fn a_move_saved_after_a_cast_waits_for_the_next_event() {
     let (mut world, ..) = test_world();
@@ -547,9 +486,6 @@ fn a_move_saved_after_a_cast_waits_for_the_next_event() {
     assert!(!world.objects.has_component::<QueuedAction>(&ME));
 }
 
-/// `Fear` on a stunned player: `setIntention(MOVE_TO)` →
-/// `onIntentionMoveTo`'s `isAllSkillsDisabled` branch — `ActionFailed` and
-/// the move saved, where the port used to bail silently.
 #[test]
 fn fear_on_a_stunned_player_goes_through_on_intention_move_to() {
     let (mut world, ..) = test_world();
@@ -567,7 +503,6 @@ fn fear_on_a_stunned_player_goes_through_on_intention_move_to() {
     assert!(!position::is_moving(&world, ME));
 }
 
-/// A pull (`Compelling`) on a sitting player: REST → `ActionFailed`, no walk.
 #[test]
 fn a_pull_on_a_sitting_player_is_refused() {
     let (mut world, ..) = test_world();
@@ -582,8 +517,6 @@ fn a_pull_on_a_sitting_player_is_refused() {
     assert!(!position::is_moving(&world, ME));
 }
 
-/// `//walk` mid-swing: `onIntentionMoveTo`'s `isAttackingNow` branch saves
-/// the move with an `ActionFailed`; the swing is not aborted.
 #[test]
 fn admin_walk_mid_swing_saves_the_move() {
     let (mut world, ..) = admin_world();

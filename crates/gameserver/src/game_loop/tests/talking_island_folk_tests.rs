@@ -1,6 +1,3 @@
-//! The people of Talking Island and the alarm in the Harnak Underground
-//! Ruins. F254.
-
 use super::*;
 use crate::game_loop::npc::{death::npc_do_die, spawn::spawn_npc_at, spawn_scripts};
 use crate::game_loop::space::position::pos_of;
@@ -43,7 +40,6 @@ fn each_of_the_folk_has_its_own_lines() {
     ] {
         let oid = npc_here(&mut world, npc);
         let mut heard = Vec::new();
-        // The die may fall on no line at all, a few times running.
         for _ in 0..40 {
             heard = seen_after(&mut world, &mut rx, |w| pass(w, 15));
             if lines.iter().any(|&line| says(&heard, line)) {
@@ -119,8 +115,8 @@ fn the_soldiers_train_and_the_guards_hunt() {
             .has_component::<data::model::components::combat::Immobilized>(&golem)
     );
     game_loop::npc::death::despawn_npc_by_oid(&mut world, golem);
-    // The Training Dummy is a `Folk`, whose `FolkStatus.reduceHp` does
-    // nothing: the soldier's drill shows as it attacking a dummy, not as HP.
+    // The Training Dummy is a `Folk` and takes no HP damage: the drill shows as
+    // the soldier attacking a dummy.
     let mut struck = (false, false);
     for _ in 0..120 {
         pass(&mut world, 1);
@@ -137,7 +133,6 @@ fn the_soldiers_train_and_the_guards_hunt() {
     assert_eq!(struck, (true, true));
 }
 
-/// A player of `level` whose talk to `npc_id` opened a page with `text` on it.
 #[track_caller]
 fn talking_to(
     level: i32,
@@ -182,8 +177,6 @@ fn the_apprentice_lends_a_kukuri() {
     assert!(says(&drain(&mut rx), 1_811_297), "on one already");
 }
 
-/// 300 killed in a room, ten more within the half minute, and the demonic
-/// twins have it for ten minutes, coming back as the others do.
 #[test]
 fn the_demonic_ones_take_a_room_of_harnak() {
     let (mut world, mut rx) = ti_world(85);
@@ -229,7 +222,6 @@ fn harnak(world: &World) -> usize {
         .unwrap()
 }
 
-/// Nobody kills ten in time: the room calms down.
 #[test]
 fn the_alarm_dies_down() {
     let (mut world, mut rx) = ti_world(85);
@@ -250,8 +242,6 @@ fn the_alarm_dies_down() {
     commons::assert_empty!(all(&mut world, 22939..=22946));
 }
 
-/// Who glowed is avenged: another of its kind comes and goes for the killer.
-/// One that did not glow just dies.
 #[test]
 fn the_glowing_are_avenged() {
     const NOCTUM: i32 = 23349;

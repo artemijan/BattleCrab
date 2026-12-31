@@ -1,6 +1,3 @@
-//! NPC skill casting (G21): the `AttackableAI` cast ladder and the AI skill
-//! scope buckets it walks.
-
 use super::*;
 
 use crate::game_loop::npc::cast::{try_cast, try_suicide};
@@ -19,7 +16,6 @@ const NUKE: i32 = 8400;
 const SELF_BUFF: i32 = 8401;
 const MOB_HEAL: i32 = 8402;
 
-/// A plain magic skill an NPC casts at its enemy, with no cast time.
 fn npc_skill(id: i32, name: &str, effects: Vec<SkillEffect>) -> Skill {
     Skill {
         id,
@@ -49,7 +45,6 @@ pub(super) fn nuke() -> Skill {
     npc_skill(NUKE, "Nuke", vec![magic_damage()])
 }
 
-/// A heal the mob casts on itself.
 pub(super) fn self_heal() -> Skill {
     Skill {
         effect_point: 100,
@@ -63,7 +58,6 @@ pub(super) fn self_heal() -> Skill {
     }
 }
 
-/// A buff the mob casts on itself.
 fn might() -> Skill {
     Skill {
         is_continuous: true,
@@ -75,10 +69,8 @@ fn might() -> Skill {
     }
 }
 
-/// A world with one MAGE-type mob that knows `skills`, engaged on the player.
-/// MAGE is used for the behaviour tests because it casts on every think
-/// without the `hasSkillChance()` roll — otherwise the assertions would be
-/// probabilistic.
+/// A MAGE mob casts on every think without the skill-chance roll, which keeps
+/// the tests deterministic.
 pub(super) fn mob_world(
     skills: &[Skill],
 ) -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
@@ -102,15 +94,13 @@ pub(super) fn mob_world(
     (world, db, l)
 }
 
-/// The index is normally built once at `GameData::load_from`; tests register
-/// templates afterwards, so rebuild it explicitly.
+/// The index is built at `GameData` load, so it must be rebuilt after a test
+/// registers templates.
 fn rebuild_ai_index(world: &mut World) {
     world.data.npc_ai_skills =
         NpcAiSkillIndex::build(&world.data.npc_data, &world.data.skill_data).into();
 }
 
-/// Put the mob in range and make it hate the player, so `think_attack` runs
-/// with a live target.
 pub(super) fn engage(world: &mut World) -> i32 {
     add_test_npc(world, NPC_OID, MAGE_NPC, "Monster", 5, 100, 0, 0);
     add_hate(world, NPC_OID, PLAYER, 100.0, 0.0);
@@ -118,14 +108,12 @@ pub(super) fn engage(world: &mut World) -> i32 {
     NPC_OID
 }
 
-/// Change the mob's template.
 fn edit_template(world: &mut World, edit: impl FnOnce(&mut data::npc_data::NpcTemplate)) {
     let mut t = world.data.npc_data.get(MAGE_NPC).unwrap().clone();
     edit(&mut t);
     world.data.npc_data.insert_for_test(t);
 }
 
-/// Make `Npc.hasSkillChance` certain.
 fn certain_skill_chance(world: &mut World) {
     edit_template(world, |t| {
         (t.min_skill_chance, t.max_skill_chance) = (100, 100);
@@ -137,11 +125,6 @@ fn set_hp_share(world: &mut World, oid: i32, share: f64) {
     v.cur_hp = f64::from(v.max_hp) * share;
 }
 
-// ---------------------------------------------------------------------------
-// Bucketing (`NpcData.parse`'s AISkillScope ladder).
-
-/// `NpcData.parse`'s ladder: the first arm that fits decides, `castRange` 150
-/// parts the short from the long range, and everything castable is GENERAL.
 #[test]
 fn a_template_skill_is_filed_by_the_first_arm_that_fits() {
     use AiSkillScope as S;
@@ -179,7 +162,6 @@ fn a_template_skill_is_filed_by_the_first_arm_that_fits() {
             &[S::LongRange],
         ),
         (
-            // Continuous comes before the attack arm.
             "a debuff that also damages",
             Skill {
                 is_continuous: true,
@@ -202,7 +184,6 @@ fn a_template_skill_is_filed_by_the_first_arm_that_fits() {
         }
     }
 
-    // The passive stat holders every mob carries are no AI skills.
     let passive = Skill {
         operate_type: OperateType::Passive,
         ..npc_skill(NUKE, "HP Increase", vec![])
@@ -210,9 +191,6 @@ fn a_template_skill_is_filed_by_the_first_arm_that_fits() {
     let (world, _db, _l) = mob_world(&[passive]);
     assert!(world.data.npc_ai_skills.get(MAGE_NPC).is_none());
 }
-
-// ---------------------------------------------------------------------------
-// The cast ladder.
 
 #[test]
 fn mage_mob_casts_at_its_target_and_deals_damage() {
@@ -240,8 +218,6 @@ fn set_casting(world: &mut World, oid: i32) {
 }
 #[test]
 fn a_fighter_mob_does_not_cast_while_moving() {
-    // A non-MAGE only casts when standing still. Its skill chance is certain,
-    // so the movement alone decides.
     let (mut world, _db, _l) = mob_world(&[nuke()]);
     edit_template(&mut world, |t| t.ai_type = AiType::Fighter);
     certain_skill_chance(&mut world);
@@ -260,15 +236,10 @@ fn a_fighter_mob_does_not_cast_while_moving() {
     );
 }
 
-/// `thinkAttack`'s two situational rungs, ahead of the range-matched skills:
-/// an IMMOBILIZE skill for a target on the move, a COT one (a mute) for a
-/// target in the middle of a cast. Otherwise the mob uses the skill its range
-/// calls for.
 #[test]
 fn a_mob_immobilizes_a_moving_target_and_mutes_a_casting_one() {
     const HOLD: i32 = 8403;
     const SILENCE: i32 = 8404;
-    // The player stands 100 off: the short-range nuke's rung comes first.
     let jab = Skill {
         cast_range: 140,
         ..nuke()
@@ -303,13 +274,8 @@ fn a_mob_immobilizes_a_moving_target_and_mutes_a_casting_one() {
     );
 }
 
-/// A running MAGE must not cast either. The ladder guard in `try_cast` is
-/// `(!npc.isMoving() && npc.hasSkillChance()) || (aiType == MAGE)` — the mage
-/// arm deliberately skips the `isMoving()` test (its job is to skip the
-/// skill-chance roll), so the thing that actually stops a running mage is
-/// `Creature.doCast`'s first statement, "Attackables cannot cast while
-/// moving". Without it every one of this dist's 402 MAGE templates nuked
-/// mid-sprint.
+/// A MAGE skips the skill-chance ladder's `isMoving` test; what stops a running
+/// mage is that attackables cannot cast while moving.
 #[test]
 fn mage_mob_does_not_cast_while_running() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
@@ -328,9 +294,6 @@ fn mage_mob_does_not_cast_while_running() {
         "and the refusal must leave the chase alone — Java's doCast just returns"
     );
 
-    // The zero case, so the assertion above is not passing for some unrelated
-    // reason (no MP, target out of range, bucket empty): the same mob standing
-    // still casts on the very next call.
     world.objects.remove_component::<Movement>(&NPC_OID);
 
     try_cast(&mut world, NPC_OID, PLAYER);
@@ -341,23 +304,15 @@ fn mage_mob_does_not_cast_while_running() {
     );
 }
 
-/// `thinkAttack`'s very first line is `if (npc.isCastingNow()) return;`. Before
-/// that guard the think fell straight past `try_cast` — which refuses a
-/// *second*, concurrent cast and so reports `false` — into the range tail and
-/// re-issued `chase()` every second. That is the reported bug: mobs sprinting
-/// at the player with the cast bar still up.
 #[test]
 fn a_mob_with_a_cast_in_flight_does_not_chase() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    // Well outside the 40-unit attack range, so the range tail would order a
-    // chase — but still inside the leash from its (100, 0) spawn.
     if let Some(p) = world.objects.get_component_mut::<Position>(&NPC_OID) {
         p.x = 1000;
     }
 
-    // A cast in flight, exactly as `start_cast` leaves it.
     set_casting(&mut world, NPC_OID);
 
     ai::npc_ai_tick(&mut world);
@@ -367,9 +322,6 @@ fn a_mob_with_a_cast_in_flight_does_not_chase() {
         "a mob mid-cast must not have been given a chase to run"
     );
 
-    // The zero case: drop the cast and the identical think does order the
-    // chase, so the assertion above is testing the guard and not a mob that
-    // was never going to move.
     world.objects.remove_component::<Casting>(&NPC_OID);
 
     ai::npc_ai_tick(&mut world);
@@ -380,8 +332,6 @@ fn a_mob_with_a_cast_in_flight_does_not_chase() {
     );
 }
 
-/// What keeps a mob from casting, each with the same mob casting once the
-/// obstacle is gone.
 #[test]
 fn a_mob_does_not_cast_what_it_cannot_or_need_not() {
     type Step = fn(&mut World);
@@ -417,7 +367,6 @@ fn a_mob_does_not_cast_what_it_cannot_or_need_not() {
             |world| world.vitals_mut(NPC_OID).cur_mp = 500.0,
         ),
         (
-            // `Enemy.java`: not auto-attackable between two monsters.
             "an enemy skill at a fellow monster",
             nuke(),
             FELLOW,
@@ -443,14 +392,13 @@ fn heal_is_skipped_at_full_hp_and_taken_when_wounded() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
 
-    // Full HP: `checkSkillTarget` rejects a heal on an undamaged target.
     assert!(
         !try_cast(&mut world, NPC_OID, PLAYER),
         "a healthy mob must not waste its heal"
     );
 
-    // Below 33 % the heal chance `(100 - hp%) * 1.5` exceeds 100, so it is
-    // certain — no flake.
+    // Below 33 % HP the heal chance `(100 - hp%) * 1.5` exceeds 100, so it is
+    // certain.
     set_hp_share(&mut world, NPC_OID, 0.1);
     assert!(
         try_cast(&mut world, NPC_OID, PLAYER),
@@ -475,20 +423,8 @@ fn a_mob_mid_cast_does_not_start_a_second_one() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `Skill.getTarget` for an NPC caster (`checkSkillTarget`'s first line, and
-// the re-resolve inside `SkillCaster.castSkill`).
-
-/// The Catherok bug. Skill 4072 "Stun" is `targetType=SELF` /
-/// `affectScope=POINT_BLANK` / `affectRange=150`: a shockwave centred on the
-/// mob. The AI thinks about the hated player, but `doCast` resolves the target
-/// through `Self.java`, so the cast lands on the **mob** and the ring decides
-/// who is caught.
-///
-/// Casting it *at the player* instead made the player the primary affected
-/// target, and the stun connected from however far away the mob happened to be
-/// — which is how a monster standing on its spawn point stunned someone across
-/// the field.
+/// A `SELF` / `POINT_BLANK` skill is cast on the mob itself, not on the hated
+/// player, so only those within its radius are hit.
 #[test]
 fn a_self_target_skill_is_cast_at_the_caster_not_the_hated_player() {
     let mut stun = npc_skill(NUKE, "Stun", vec![]);
@@ -503,7 +439,7 @@ fn a_self_target_skill_is_cast_at_the_caster_not_the_hated_player() {
     stun.cast_range = -1;
     let (mut world, _db, _l) = mob_world(&[stun]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    engage(&mut world); // mob at x=100, player at the origin
+    engage(&mut world);
 
     assert!(try_cast(&mut world, NPC_OID, PLAYER));
 
@@ -515,9 +451,6 @@ fn a_self_target_skill_is_cast_at_the_caster_not_the_hated_player() {
     );
 }
 
-/// The control: an `ENEMY` skill still goes where the AI aimed it. Without
-/// this, "resolve every NPC cast through the handlers" could silently turn
-/// every mob nuke into a self-cast and the test above would still pass.
 #[test]
 fn an_enemy_skill_is_still_cast_at_the_hated_player() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
@@ -528,12 +461,6 @@ fn an_enemy_skill_is_still_cast_at_the_hated_player() {
     assert_eq!(world.comp::<Casting>(NPC_OID).0.target_object_id, PLAYER);
 }
 
-/// Porta's (20213) signature move, skill 4161 "Summon": `CallPc` on an `ENEMY`
-/// target from a **monster** caster drags the victim onto the caster —
-/// `stopMove`, `FlyToLocation(DUMMY)`, `setLocation(effector)`.
-///
-/// The effect had no handler, so the skill cast, animated for two seconds, and
-/// did nothing; Porta read as a plain melee mob.
 #[test]
 fn a_monsters_call_pc_drags_the_player_onto_it() {
     let (mut world, _db, _l) = mob_world(&[npc_skill(
@@ -545,7 +472,7 @@ fn a_monsters_call_pc_drags_the_player_onto_it() {
         }],
     )]);
     let mut out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
-    engage(&mut world); // mob at x=100
+    engage(&mut world);
 
     advance_world(&mut world, 30);
 
@@ -563,19 +490,16 @@ fn a_monsters_call_pc_drags_the_player_onto_it() {
         "FlyToLocation is what animates the drag; without it the client keeps \
          drawing the player where they were"
     );
-    // `stopMove(null)` ends with `broadcastPacket(new StopMove(this))` — the
-    // component drop alone leaves the client animating the old run.
+    // `StopMove` must be broadcast: dropping the component alone leaves the
+    // client animating the old run.
     assert!(
         packets
             .iter()
             .any(|p| p.first() == Some(&server_packets::opcodes::STOP_MOVE)),
         "the drag must broadcast StopMove for the victim"
     );
-    // Java sends no `MagicSkillCanceled` for the caster: its cast completes
-    // normally and the client is left to end the summoning FX on its own
-    // (skillgrp) timing. Cancelling from the caster would cut that leftover
-    // short, but it is a packet Java never sends — pinned here so the
-    // deviation is not reintroduced without a decision.
+    // No `MagicSkillCanceled` is sent for the caster: its cast completes
+    // normally.
     let cancels = subject_ids(&packets, server_packets::opcodes::MAGIC_SKILL_CANCELED);
     assert!(
         !cancels.contains(&NPC_OID),
@@ -583,32 +507,13 @@ fn a_monsters_call_pc_drags_the_player_onto_it() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `thinkAttack`'s swing/cast interleave. Java gates the *swing* on
-// `isAttackDisabled()` inside `Creature.doAutoAttack`, and gates the whole
-// think on `npc.isCastingNow()` — two separate rules that the port had
-// collapsed into one "busy swinging, come back later" return at the top of
-// `think_attack`.
-
-/// A mob whose swing is still winding down keeps thinking, and keeps casting.
-///
-/// This is what made Porta (20213) look like a plain melee mob. The AI thinks
-/// once a second plus once at each swing's end, but the mid-swing return meant
-/// only the swing-end think ever reached the cast ladder — one
-/// `hasSkillChance()` roll per swing instead of one per second. At Porta's 253
-/// atk. spd. that is half the rolls, and since its Stun (4073) cools down in
-/// 6 s while rolls came ~18 s apart, the `SHORT_RANGE` rung always had Stun ready
-/// and the GENERAL rung holding Summon (4161) was never reached: 300 s of
-/// melee produced 11 stuns and 0 summons.
 #[test]
 fn a_mob_mid_swing_still_casts() {
     let mut nuke = nuke();
-    // A reuse delay is what the cast leaves behind to assert on.
     nuke.reuse_delay = 5000;
     let (mut world, _db, _l) = mob_world(&[nuke]);
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     engage(&mut world);
-    // Swing in flight, ending well past the next think.
     world.objects.add_components(
         &NPC_OID,
         model::components::combat::AttackState {
@@ -632,8 +537,6 @@ fn a_mob_mid_swing_still_casts() {
     );
 }
 
-/// The other half: the swing itself is still refused while one is in flight,
-/// so lifting the gate off the ladder must not let a mob double-swing.
 #[test]
 fn a_mob_mid_swing_does_not_start_a_second_swing() {
     let (mut world, _db, _l) = mob_world(&[]);
@@ -664,9 +567,6 @@ fn a_mob_mid_swing_does_not_start_a_second_swing() {
     );
 }
 
-/// `thinkAttack`'s first line — `if ((npc == null) || npc.isCastingNow())
-/// return;`. A 1 s think landing inside a 2 s cast used to fall through to the
-/// swing tail, so a casting mob also punched.
 #[test]
 fn a_casting_mob_does_not_swing() {
     let (mut world, _db, _l) = mob_world(&[]);
@@ -686,17 +586,8 @@ fn a_casting_mob_does_not_swing() {
     );
 }
 
-/// `AttackableAI.checkSkillTarget` gates the cast on
-/// `Util.checkIfInRange(skill.getCastRange(), npc, target, true)` — and that
-/// trailing `true` is `includeZAxis`. A mob measures its cast range in **3D**,
-/// unlike the player's `SkillCaster.castSkill` gate (2D), so it will not open
-/// fire on something far above or below it even when the flat map distance
-/// looks fine. The port measured 2D here and would have nuked up a cliff.
-///
-/// `engage` puts the mob at x=100 (radius 8); the player sits at x=500
-/// (radius 9). Reach is `castRange 600 + 8 + 9 = 617` against a flat distance
-/// of 400 — comfortably inside. Lift the player 700 units and the 3D distance
-/// is `hypot(400, 700) ≈ 806`, well outside, while the 2D distance never moves.
+/// A mob measures its cast range in 3D, unlike a player's cast, which is
+/// checked in 2D.
 #[test]
 fn a_mob_measures_its_cast_range_in_3d() {
     fn casts_at_height(target_z: i32) -> bool {
@@ -720,9 +611,6 @@ fn a_mob_measures_its_cast_range_in_3d() {
     );
 }
 
-/// The SUICIDE bucket (`isSuicideAttack`): exclusive in the classify ladder,
-/// and cast only below 30 % HP — a healthy bomber never detonates, a wounded
-/// one opens with it before the ordinary ladder.
 #[test]
 fn suicide_skill_detonates_only_below_thirty_percent() {
     let bomb = Skill {
@@ -751,17 +639,13 @@ fn suicide_skill_detonates_only_below_thirty_percent() {
         "…and nowhere else (Java's ladder is exclusive)"
     );
 
-    // Pin `hasSkillChance()` (default 7-15 %) so the assertions aren't
-    // probabilistic — Java rolls it for the suicide block too.
     certain_skill_chance(&mut world);
     let _rx = ingame_caster(&mut world, CID, PLAYER, 60, 0);
     let npc = engage(&mut world);
 
-    // Full HP: the suicide block is skipped.
     assert!(!try_suicide(&mut world, npc, PLAYER));
     assert!(!world.objects.has_component::<Casting>(&npc));
 
-    // Below 30 %: it detonates.
     set_hp_share(&mut world, npc, 0.2);
     assert!(try_suicide(&mut world, npc, PLAYER));
     assert!(
@@ -770,8 +654,6 @@ fn suicide_skill_detonates_only_below_thirty_percent() {
     );
 }
 
-/// Name `NUKE` in the mob's `Skill01_ID` parameter slot, with `params` as
-/// that slot's scalar rows (replacing any earlier ones).
 fn put_nuke_in_slot_one(world: &mut World, params: &[(&str, &str)]) {
     edit_template(world, |t| {
         t.ai_skill_params.insert("Skill01_ID".into(), (NUKE, 1));
@@ -783,9 +665,8 @@ fn put_nuke_in_slot_one(world: &mut World, params: &[(&str, &str)]) {
     });
 }
 
-/// `AttackableAI.allowsParameterizedCast`: a skill in a `Skill0N_ID` slot with
-/// no probability, no distance check, no high-HP gate and no attack hint is
-/// never an AI pick (1705 templates on this dist name skills this way).
+/// A `Skill0N_ID` skill with no probability, distance check, high-HP gate or
+/// attack hint is never picked by the AI.
 #[test]
 fn a_slotted_skill_without_a_probability_is_never_cast() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
@@ -796,13 +677,12 @@ fn a_slotted_skill_without_a_probability_is_never_cast() {
     assert!(!try_cast(&mut world, npc, PLAYER));
     assert!(!world.objects.has_component::<Casting>(&npc));
 
-    // An attack hint alone lets it through.
     put_nuke_in_slot_one(&mut world, &[("MainAttack", "1")]);
     assert!(try_cast(&mut world, npc, PLAYER));
 }
 
-/// `Skill01_Probablity` is out of 10000: `Rnd.get(10000) < probability`.
-/// The nuke sits in both `LONG_RANGE` and GENERAL, so a refusal rolls twice.
+/// `Skill01_Probablity` is out of 10000. The nuke is in both `LONG_RANGE` and
+/// GENERAL, so a refusal rolls twice.
 #[test]
 fn a_slot_probability_gates_the_cast() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
@@ -818,7 +698,6 @@ fn a_slot_probability_gates_the_cast() {
     assert!(try_cast(&mut world, npc, PLAYER));
 }
 
-/// `Check_Dist` with `Dist_Min`/`Dist_Max` (2D): out of the band, no cast.
 #[test]
 fn a_slot_distance_band_gates_the_cast() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
@@ -826,14 +705,12 @@ fn a_slot_distance_band_gates_the_cast() {
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let npc = engage(&mut world);
 
-    // The mob stands 100 from the player: inside Dist_Min.
     assert!(!try_cast(&mut world, npc, PLAYER));
 
     put_nuke_in_slot_one(&mut world, &[("Check_Dist", "1"), ("Dist_Max", "300")]);
     assert!(try_cast(&mut world, npc, PLAYER));
 }
 
-/// `HighHP` with `HPTarget 1`: the caster must stay above the threshold.
 #[test]
 fn a_slot_high_hp_gate_reads_the_caster() {
     let (mut world, _db, _l) = mob_world(&[nuke()]);
@@ -849,8 +726,6 @@ fn a_slot_high_hp_gate_reads_the_caster() {
     assert!(try_cast(&mut world, npc, PLAYER));
 }
 
-/// The SUICIDE block runs straight after the geodata gate, ahead of the crowd
-/// shuffle: a crowded bomber below 30 % detonates instead of stepping aside.
 #[test]
 fn a_crowded_bomber_detonates_before_it_shuffles() {
     let bomb = Skill {
@@ -861,10 +736,8 @@ fn a_crowded_bomber_detonates_before_it_shuffles() {
     certain_skill_chance(&mut world);
     let _out = ingame_caster(&mut world, CID, PLAYER, 60, 0);
     let npc = engage(&mut world);
-    // A second mob in the same spot: the shuffle's trigger.
     add_test_npc(&mut world, NPC_OID + 1, 40001, "Monster", 5, 100, 0, 0);
     set_hp_share(&mut world, npc, 0.2);
-    // Would fire the 3-in-100 shuffle if it were reached first.
     world.force_roll(0);
 
     ai::npc_ai_tick(&mut world);
@@ -875,8 +748,6 @@ fn a_crowded_bomber_detonates_before_it_shuffles() {
     );
 }
 
-/// `thinkActive`'s random walk first offers the mob its buffs: the 1-in-30
-/// roll casts the self-buff instead of wandering.
 #[test]
 fn the_random_walk_roll_casts_a_buff_first() {
     let (mut world, _db, _l) = mob_world(&[might()]);
@@ -901,9 +772,6 @@ fn the_random_walk_roll_casts_a_buff_first() {
     );
 }
 
-/// `NpcData.parse`: a `<skillList>` row whose skill `SkillData` lacks is skipped
-/// (`skill not found`), so a repeated id keeps the level that exists. Without
-/// the skills to check against, the last row wins and the unknown one stays.
 #[test]
 fn an_npc_skill_row_without_its_skill_is_skipped() {
     use data::npc_data::{NPCS_DIR, NpcData};

@@ -1,9 +1,3 @@
-//! `ai/areas/HotSprings` — the spring monsters infect their attackers with
-//! diseases (Rheumatism, Cholera, Flu, Malaria). Each 10% proc casts the
-//! disease at one level above what the victim already carries, up to 10 —
-//! the reason a long Hot Springs session ends with a debuff bar full of
-//! level-10 plagues.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const BANDERSNATCHLING: i32 = 21314;
@@ -31,8 +25,6 @@ const ATTACK_NPCS: &[i32] = &[
 
 pub struct HotSprings;
 
-/// Java `tryToInfect`: the next level is the victim's current level + 1
-/// (capped at 10), fresh victims start at 1.
 fn infect(ctx: &mut QuestCtx, disease_id: i32) {
     let current =
         crate::game_loop::skills::effects::maybe_buff_level(ctx.world, ctx.player, disease_id);

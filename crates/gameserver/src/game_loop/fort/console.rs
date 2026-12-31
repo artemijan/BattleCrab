@@ -1,7 +1,3 @@
-//! The fortress' own NPC windows: Java `FortManager` (the foreman),
-//! `FortLogistics`, `FortDoorman` and the plain `Doorman` they come from.
-//! Each class overrides `showChatWindow` and `onBypassFeedback`.
-
 use super::{npcs, owner};
 use crate::game_loop::character::inventory;
 use crate::game_loop::clans::{self, clan_of_or_zero};
@@ -19,7 +15,6 @@ use data::model::fort::{FortNpc, STATE_CONTRACTED};
 use network::server_packets;
 use std::fmt::Write as _;
 
-/// `Fort.FUNC_*`.
 pub(crate) const FUNC_TELEPORT: i32 = 1;
 pub(crate) const FUNC_RESTORE_HP: i32 = 2;
 pub(crate) const FUNC_RESTORE_MP: i32 = 3;
@@ -28,7 +23,6 @@ pub(crate) const FUNC_SUPPORT: i32 = 5;
 
 const BLOOD_OATH: i32 = 9910;
 
-/// `FortLogistics.SUPPLY_BOX_IDS`.
 const SUPPLY_BOXES: [i32; 21] = [
     35665, 35697, 35734, 35766, 35803, 35834, 35866, 35903, 35935, 35973, 36010, 36042, 36080,
     36117, 36148, 36180, 36218, 36256, 36293, 36325, 36363,
@@ -42,7 +36,6 @@ enum Desk {
     Logistics,
 }
 
-/// One click on one of these NPCs.
 #[derive(Clone, Copy)]
 struct Talk {
     client_id: u32,
@@ -52,7 +45,6 @@ struct Talk {
     fort_id: i32,
 }
 
-/// `Npc.getFort()`: the fortress an NPC belongs to.
 pub(crate) fn fort_of_npc(world: &World, npc_oid: i32) -> Option<i32> {
     if let Some(npc) = world.objects.get_component::<FortNpc>(&npc_oid) {
         return Some(npc.fort_id);
@@ -113,7 +105,6 @@ fn send_page(world: &World, talk: Talk, path: &str, values: &[(&str, String)]) {
     );
 }
 
-/// `showChatWindow(player, value)` of these classes. `false`: some other NPC.
 pub(crate) fn show_window(world: &World, client_id: u32, npc_oid: i32, value: i32) -> bool {
     let Some((desk, talk)) = desk(world, client_id, npc_oid) else {
         return false;
@@ -149,7 +140,6 @@ pub(crate) fn show_window(world: &World, client_id: u32, npc_oid: i32, value: i3
     true
 }
 
-/// `onBypassFeedback`. `false`: the command goes on to the common handlers.
 pub(crate) fn bypass(world: &mut World, client_id: u32, npc_oid: i32, command: &str) -> bool {
     let Some((desk, talk)) = desk(world, client_id, npc_oid) else {
         return false;
@@ -169,10 +159,6 @@ pub(crate) fn bypass(world: &mut World, client_id: u32, npc_oid: i32, command: &
         Desk::Logistics => logistics_bypass(world, talk, &verb.to_ascii_lowercase()),
     }
 }
-
-// ---------------------------------------------------------------------------
-// Doormen
-// ---------------------------------------------------------------------------
 
 fn commands_doors(world: &World, desk: Desk, talk: Talk) -> bool {
     desk == Desk::Doorman || is_owner(world, talk)
@@ -252,10 +238,6 @@ fn doorman_bypass(world: &mut World, desk: Desk, talk: Talk, command: &str) -> b
     true
 }
 
-// ---------------------------------------------------------------------------
-// Logistics
-// ---------------------------------------------------------------------------
-
 fn logistics_bypass(world: &mut World, talk: Talk, verb: &str) -> bool {
     let my_lord = is_my_lord(world, talk);
     let clan_id = clan_of_or_zero(world, talk.player);
@@ -321,10 +303,6 @@ fn logistics_bypass(world: &mut World, talk: Talk, verb: &str) -> bool {
     true
 }
 
-// ---------------------------------------------------------------------------
-// The foreman
-// ---------------------------------------------------------------------------
-
 fn manager_bypass(world: &mut World, talk: Talk, verb: &str, args: &[&str]) -> bool {
     let first = args.first().copied().unwrap_or("").to_ascii_lowercase();
     let needed = match verb {
@@ -379,9 +357,6 @@ fn manager_bypass(world: &mut World, talk: Talk, verb: &str, args: &[&str]) -> b
     true
 }
 
-/// `Fort.banishForeigners`: everyone in the fortress who is not of the owner
-/// clan is put outside.
-/// `Fort.banishForeigners` → `FortZone.banishForeigners(ownerId)`.
 fn banish_foreigners(world: &mut World, fort_id: i32) {
     let Some(owner) = world.forts.get(&fort_id).map(|f| f.owner_id) else {
         return;
@@ -456,15 +431,12 @@ fn functions(world: &World, talk: Talk, which: &str) {
     }
 }
 
-/// What the `manage` pages say about one function.
 struct Facility {
     func: i32,
-    /// The page that lists it: `recovery` or `other`.
     menu: &'static str,
     key: &'static str,
     name: &'static str,
     levels: [i32; 2],
-    /// The tags of its three table cells.
     tags: [&'static str; 3],
 }
 
@@ -543,7 +515,6 @@ impl Facility {
         }
     }
 
-    /// The price of `level`, when the fortress sells it.
     fn price(&self, fees: &[FortFee; 5], level: i32) -> Option<(i64, i64)> {
         let fee = &fees[(self.func - 1).to_usize()];
         let at = self.levels.iter().position(|&l| l == level)?;
@@ -667,9 +638,6 @@ fn offer(world: &World, talk: Talk, facility: &Facility, level: i32) {
     );
 }
 
-/// `Fort.updateFunctions` behind the Apply button; the player pays the first
-/// period. F260: Java sent the low-adena page twice, and charged any unknown
-/// level as the dearer one.
 fn apply(world: &mut World, talk: Talk, facility: &Facility, level: i32) {
     let current = function_level(world, talk.fort_id, facility.func);
     if level == current {
@@ -713,7 +681,6 @@ fn support_page(world: &World, talk: Talk) {
     send_page(world, talk, &page, &[("%mp%", mp)]);
 }
 
-/// The spells `support<level>.htm` offers; nothing else is cast.
 fn support(world: &mut World, talk: Talk, args: &[&str]) {
     let level = function_level(world, talk.fort_id, FUNC_SUPPORT);
     if level == 0 {
@@ -751,9 +718,7 @@ fn support(world: &mut World, talk: Talk, args: &[&str]) {
     send_page(world, talk, page, &[("%mp%", mp)]);
 }
 
-/// The teleport device. F260: the buttons send one number, where Java's
-/// handler wants a list and a place in it, so in Java none of them works. The
-/// buttons stand in the order of the `tel<level>` list.
+/// The button sends one number: its place in the `tel<level>` list.
 fn goto(world: &mut World, talk: Talk, button: &str) {
     let level = function_level(world, talk.fort_id, FUNC_TELEPORT);
     if level == 0 {

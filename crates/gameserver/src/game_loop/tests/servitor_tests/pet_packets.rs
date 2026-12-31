@@ -1,12 +1,6 @@
-//! The three pet packets Java sends that the port had no writer for:
-//! `ExPetInfo` (a pet as other players see it), `PetInventoryUpdate` (what
-//! changed in the pet's bag) and `PetStatusShow` (the owner's click on the
-//! summon).
-
 use super::*;
 use data::model::components::stats::{CombatStats, Speeds};
 
-/// `0xFE` + `EX_PET_INFO` (0x015E, little-endian).
 const EX_PET_INFO_HEADER: [u8; 3] = [0xFE, 0x5E, 0x01];
 
 fn ex_pet_info_of(packets: &[Vec<u8>], pet_oid: i32) -> Option<Vec<u8>> {
@@ -16,9 +10,6 @@ fn ex_pet_info_of(packets: &[Vec<u8>], pet_oid: i32) -> Option<Vec<u8>> {
         .cloned()
 }
 
-/// `Summon.broadcastNpcInfo` for a pet: the bystander gets `ExPetInfo`, never
-/// `SummonInfo`, and its body is `SummonInfo`'s byte for byte (the two Java
-/// classes write the same blocks behind different opcodes).
 #[test]
 fn others_see_a_summoned_pet_as_ex_pet_info() {
     let (mut world, [mut owner_rx, mut other_rx]) = owner_and_bystander();
@@ -38,8 +29,6 @@ fn others_see_a_summoned_pet_as_ex_pet_info() {
         "a pet is never sent as SummonInfo"
     );
     let sent = ex_pet_info_of(&other_packets, pet_oid).expect("ExPetInfo to the bystander");
-    // `onSpawn`'s `updateAndBroadcastStatus(0)`: value 0, with the summon
-    // animation still on (the SUMMONED block) — not the old value 2.
     assert_eq!(sent[7], 0, "value 0 = the spawn broadcast");
     assert_eq!(sent[8..10], 37i16.to_le_bytes(), "mask_bits_37");
     assert_eq!(
@@ -91,8 +80,6 @@ fn others_see_a_summoned_pet_as_ex_pet_info() {
     assert_eq!(as_pet[3..], as_servitor[1..], "SummonInfo's body");
 }
 
-/// `Summon.sendInfo` for a non-owner: a pet that comes into someone's view is
-/// introduced with `ExPetInfo` too.
 #[test]
 fn a_pet_coming_into_view_is_introduced_with_ex_pet_info() {
     let (mut world, _db, _l) = servitor_world();
@@ -116,15 +103,12 @@ fn a_pet_coming_into_view_is_introduced_with_ex_pet_info() {
     );
 }
 
-/// The `PetInventoryUpdate` packets among `packets`, in send order, each
-/// with its index.
 fn pet_inventory_updates(packets: &[Vec<u8>]) -> Vec<(usize, Vec<u8>)> {
     sent_at(packets, server_packets::opcodes::PET_INVENTORY_UPDATE)
 }
 
-/// `AbstractInventoryUpdate.writeItems` with one entry: `byte 0, int 0,
-/// int 1`, then the change type, the item mask, object id, item id, the T1
-/// byte and the count.
+/// One entry: `byte 0, int 0, int 1`, then the change type, the item mask,
+/// object id, item id, the T1 byte and the count.
 fn assert_one_entry(pkt: &[u8], change: i16, object_id: i32, item_id: i32, count: i64) {
     assert_eq!(pkt[0], 0xB4, "PET_INVENTORY_UPDATE");
     assert_eq!(pkt[1], 0);
@@ -136,10 +120,6 @@ fn assert_one_entry(pkt: &[u8], change: i16, object_id: i32, item_id: i32, count
     assert_eq!(pkt[22..30], count.to_le_bytes(), "count");
 }
 
-/// Feeding by hand through the pet window. `PetFood.useFood` →
-/// `Pet.destroyItem`: the owner is told the pet's food stack went down by one
-/// (a modified entry, as the stack survives). What its species does not eat
-/// (Java `canEatFoodId`) is refused and kept.
 #[test]
 fn a_hand_fed_pet_eats_only_its_food_and_sends_pet_inventory_update() {
     const OTHER_FOOD: i32 = WOLF_FOOD + 90_000;
@@ -156,13 +136,12 @@ fn a_hand_fed_pet_eats_only_its_food_and_sends_pet_inventory_update() {
     assert_eq!(updates.len(), 1, "one PetInventoryUpdate");
     assert_one_entry(&updates[0].1, 2, food_oid, WOLF_FOOD, 1);
 
-    world.tick += 20; // past the item flood protector
+    world.tick += 20;
     world.comp_mut::<PetOf>(pet_oid).fed = 50;
     crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &food_oid.to_le_bytes());
     assert_eq!(fed(&world, pet_oid), 150);
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 0, "the last one is gone");
 
-    // No food at all, and another animal's.
     insert_adena_template(&mut world);
     let mut other = world.data.item_data.get(WOLF_FOOD).unwrap().clone();
     other.item_id = OTHER_FOOD;
@@ -181,9 +160,6 @@ fn a_hand_fed_pet_eats_only_its_food_and_sends_pet_inventory_update() {
     }
 }
 
-/// `Pet.transferItem` (`RequestGetItemFromPet`): a partial take modifies the
-/// pet's stack, the rest of it removes the stack, and the pet's update goes
-/// out ahead of the owner's `InventoryUpdate`.
 #[test]
 fn taking_from_the_pet_sends_pet_inventory_update() {
     let (mut world, _db, _l) = servitor_world();
@@ -221,15 +197,12 @@ fn taking_from_the_pet_sends_pet_inventory_update() {
     assert_one_entry(&updates[0].1, 3, in_pet, WOLF_FOOD, 3);
 }
 
-/// `PetStatusShow`: `summonType`, then the summon's object id.
 fn status_show_of(packets: &[Vec<u8>]) -> Option<&Vec<u8>> {
     packets
         .iter()
         .find(|p| p[0] == server_packets::opcodes::PET_STATUS_SHOW)
 }
 
-/// `SummonClick`: the owner clicking their targeted servitor gets
-/// `PetStatusShow`, then an `ActionFailed`.
 #[test]
 fn clicking_your_servitor_opens_its_status_window() {
     let (mut world, _db, _l) = servitor_world();
@@ -255,8 +228,6 @@ fn clicking_your_servitor_opens_its_status_window() {
     );
 }
 
-/// `PetClick`: within 150 the window opens (no `ActionFailed`); beyond it the
-/// owner walks up first and nothing opens yet.
 #[test]
 fn clicking_your_pet_opens_its_status_window_within_150() {
     let (mut world, _db, _l) = servitor_world();

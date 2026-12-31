@@ -1,8 +1,3 @@
-//! Hideout of the Dawn (instance template 113) — port of
-//! `dist/game/data/scripts/instances/SSQHideoutOfTheDawn/`: Wood lets the
-//! player in to see Franz ([`crate::scripts::quests::q00198_seven_signs_embryo`],
-//! [`crate::scripts::quests::q10292_seven_signs_girl_of_doubt`]), Jeina lets them out.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const WOOD: i32 = 32593;
@@ -13,7 +8,6 @@ pub struct SsqHideoutOfTheDawn;
 
 impl QuestScript for SsqHideoutOfTheDawn {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

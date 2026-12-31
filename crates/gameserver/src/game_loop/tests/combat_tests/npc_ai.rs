@@ -1,17 +1,8 @@
-//! Idle NPC behaviour: the random walk and social animations, aggro on a
-//! passing player, and the spawn hook.
-
 use super::*;
 use commons::number::ToNumber;
 use data::model::components::combat::AttackState;
 
-/// An idle monster with random walk enabled wanders: with no target and
-/// inside its drift radius, the 1-in-30 roll fires and it moves to a random
-/// spot near its spawn, broadcasting `MoveToLocation`
-/// (`AttackableAI.thinkActive`'s random-walk branch). Not one whose template
-/// has the walk off, nor one that may not return home: `if
-/// (!npc.canReturnToSpawnPoint()) return;` comes before the random walk too,
-/// not only before the walk home.
+/// A mob that may not return to its spawn point does not random-walk either.
 #[test]
 fn an_idle_monster_wanders_near_its_spawn_unless_held() {
     for (label, random_walk, return_home, wanders) in [
@@ -20,9 +11,9 @@ fn an_idle_monster_wanders_near_its_spawn_unless_held() {
         ("may not return home", true, false, false),
     ] {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
-        // 40001 is passive: it won't aggro the nearby player.
         edit_npc(&mut world, 40001, |t| t.random_walk = random_walk);
-        // A player keeps the spawn region active so `npc_ai_tick` visits the mob.
+        // A player keeps the spawn region active, so `npc_ai_tick` visits the
+        // mob.
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         let npc_oid = NPC_OID + 9;
         spawn_monster(&mut world, npc_oid, 0, 0, 5000);
@@ -38,8 +29,8 @@ fn an_idle_monster_wanders_near_its_spawn_unless_held() {
         }
         drain(&mut a_rx);
 
-        // Force the walk-rate hit (0) and a delta landing well within drift (300):
-        // deltaX = 500, deltaY = 500 + 83 = 583 → √(583²−500²) ≈ 299 → (200, −1).
+        // Rolls: the walk-rate hit, then deltas that land at offset (200, -1),
+        // inside the drift of 300.
         world.force_rolls([0, 500, 83]);
         ai::npc_ai_tick(&mut world);
 
@@ -67,11 +58,8 @@ fn an_idle_monster_wanders_near_its_spawn_unless_held() {
     }
 }
 
-/// An idle NPC in an active region plays a random social animation once its
-/// pending timer elapses, broadcasting `SocialAction` with id 2 or 3
-/// (`RandomAnimationTaskManager` → `onRandomAnimation`). A moving one
-/// (`!isMoving()`) or a stunned one (`hasBlockActions()`) does not: its timer
-/// is set again, the 6 s throttle is not.
+/// A moving or stunned NPC plays no animation: its timer is set again, but not
+/// the 6 s throttle.
 #[test]
 fn only_an_idle_npc_plays_a_random_social_animation() {
     for (label, walking, stunned) in [
@@ -84,7 +72,6 @@ fn only_an_idle_npc_plays_a_random_social_animation() {
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         let npc_oid = NPC_OID + 9;
         spawn_monster(&mut world, npc_oid, 0, 0, 5000);
-        // Pretend the animation timer already elapsed (skip the 5–60 s wait).
         world.tick = 100;
         world.comp_mut::<NpcAi>(npc_oid).next_animation_tick = Some(50);
         if walking {
@@ -135,9 +122,6 @@ fn only_an_idle_npc_plays_a_random_social_animation() {
     }
 }
 
-/// An aggressive monster acquires a player who just stands inside its aggro
-/// range: after the spawn-calm `_globalAggro` ticks up to 0, the scan seeds
-/// hate and the AI attacks unprovoked.
 #[test]
 fn aggressive_monster_aggros_idle_player() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -148,18 +132,11 @@ fn aggressive_monster_aggros_idle_player() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 9;
     spawn_monster(&mut world, npc_oid, 150, 0, 5000);
-    // Give the idle victim a deep HP pool: an NPC now re-swings at its true
-    // weapon rate (not once per 1 s AI think), so a 100 HP player would be dead
-    // — and its target-cleared AI back to ACTIVE — before the 140-tick window
-    // ends. The deep pool keeps the fight going so we can observe the lock-on.
     let v = world.vitals_mut(3001);
     v.max_hp = 5000;
     v.cur_hp = 5000.0;
     drain(&mut a_rx);
 
-    // 10 think seconds of calm (globalAggro −10 → 0), then the scan seeds hate
-    // and the AI locks on, chases in, and swings (the first swings within the
-    // 140-tick window forced to plain hits; later swings roll from the rng).
     world.force_rolls([0, 99, 10, 0, 99, 10]);
     advance_world(&mut world, 140);
     assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::Attack);
@@ -173,8 +150,6 @@ fn aggressive_monster_aggros_idle_player() {
     assert!(pvit(&world, 3001).cur_hp < 5000.0, "the swing landed");
 }
 
-/// The `on_spawn` hook fires for registered NPCs on every (re)spawn — a
-/// synthetic script stamps the NPC's script value at spawn.
 #[test]
 fn on_spawn_hook_fires_for_registered_npcs() {
     struct SpawnStamp;
@@ -216,7 +191,6 @@ fn on_spawn_hook_fires_for_registered_npcs() {
     let oid = npc::spawn::spawn_one(&mut world, 0, 0, 0).expect("spawned");
     assert_eq!(stamp(&world, oid), Some(7), "a spawn line");
 
-    // The respawn is a fresh NPC under the same id.
     npc::death::on_decay(&mut world, oid);
     assert_eq!(stamp(&world, oid), None, "decayed");
     advance_ticks(&mut world, 10);
@@ -226,7 +200,6 @@ fn on_spawn_hook_fires_for_registered_npcs() {
     assert_eq!(stamp(&world, placed), Some(7), "a script's or GM's spawn");
 }
 
-/// A passive 40001 at (x, y) set on attacking player 3001.
 fn mob_on_player(world: &mut World, oid: i32, x: i32, y: i32) {
     add_test_npc(world, oid, 40001, "Monster", 5, x, y, 0);
     add_hate(world, oid, 3001, 100.0, 0.0);
@@ -237,8 +210,6 @@ fn is_swinging(world: &World, oid: i32) -> bool {
     world.comp_is::<AttackState>(oid, |st| st.attack_end_tick > world.tick)
 }
 
-/// `thinkAttack`: `if (npc.isMoving()) range *= 2;` — a mob still on the move
-/// engages at twice its reach, so a chaser swings as it closes.
 #[test]
 fn a_moving_mob_engages_at_twice_its_reach() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -252,8 +223,7 @@ fn a_moving_mob_engages_at_twice_its_reach() {
     };
     world.position_mut(npc_oid).x = (reach * 1.5).to_i32();
 
-    // Standing, 1.5 reach is out of range: it closes in.
-    world.force_roll(99); // no crowd shuffle
+    world.force_roll(99);
     ai::npc_ai_tick(&mut world);
     assert!(
         world.objects.has_component::<Movement>(&npc_oid),
@@ -261,7 +231,6 @@ fn a_moving_mob_engages_at_twice_its_reach() {
     );
     assert!(!is_swinging(&world, npc_oid), "and does not swing yet");
 
-    // On the move, the same distance is inside twice its reach.
     world.force_roll(99);
     ai::npc_ai_tick(&mut world);
     assert!(
@@ -270,8 +239,6 @@ fn a_moving_mob_engages_at_twice_its_reach() {
     );
 }
 
-/// `thinkAttack`: a mob that cannot see its target walks towards it only when
-/// it is closer than 6000 (3D).
 #[test]
 fn an_unseen_target_is_walked_to_only_from_within_6000() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -281,19 +248,15 @@ fn an_unseen_target_is_walked_to_only_from_within_6000() {
     let npc_oid = NPC_OID + 9;
     mob_on_player(&mut world, npc_oid, 100, 100);
 
-    // Behind the wall at x 160..176 and 6055 away in 3D.
     world.position_mut(3001).z = 2500;
     ai::npc_ai_tick(&mut world);
     assert!(!is_moving(&world, npc_oid), "too far to go after");
 
-    // At ground level the same spot is 5515 away.
     world.position_mut(3001).z = 0;
     ai::npc_ai_tick(&mut world);
     assert!(is_moving(&world, npc_oid), "close enough to walk round to");
 }
 
-/// `thinkActive`'s "chance to forget attackers": at full HP and MP an idle mob
-/// that was struck drops its list on a 1-in-500 roll.
 #[test]
 fn an_idle_mob_at_full_health_may_forget_its_attackers() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -305,7 +268,6 @@ fn an_idle_mob_at_full_health_may_forget_its_attackers() {
         v.cur_hp = f64::from(v.max_hp);
         v.cur_mp = f64::from(v.max_mp);
     }
-    // Struck once, hate since gone: no target, but on the attack-by list.
     add_hate(&mut world, npc_oid, 3001, 0.0, 25.0);
     let listed = |world: &World| {
         world
@@ -323,9 +285,6 @@ fn an_idle_mob_at_full_health_may_forget_its_attackers() {
     assert!(!listed(&world), "the 1-in-500 roll forgets everyone");
 }
 
-/// "Minions following leader": a minion past 200 of its leader heads for
-/// Java's point near it, and with its leader dead it stands rather than
-/// walking to a spawn it does not have.
 #[test]
 fn a_minion_follows_its_leader_and_never_walks_home() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -337,8 +296,7 @@ fn a_minion_follows_its_leader_and_never_walks_home() {
         .objects
         .add_components(&minion, crate::game_loop::npc::minions::MinionOf(leader));
 
-    // x1 = 60 + 140 = 200, y1 = √(200² − 200²) = 0, folded to
-    // (1000 − 200 + 30, 0 − 0 + 30).
+    // x1 = 60 + 140 = 200 and y1 = 0, folded to (1000 - 200 + 30, 30).
     world.force_rolls([140, 0]);
     ai::npc_ai_tick(&mut world);
     let mv = world.comp::<Movement>(minion);
@@ -349,7 +307,6 @@ fn a_minion_follows_its_leader_and_never_walks_home() {
         mv.0.dest_y
     );
 
-    // Leader dead, minion far from where it was placed: it stays put.
     world.objects.remove_component::<Movement>(&minion);
     world.vitals_mut(leader).dead = true;
     world.comp_mut::<model::npc::Npc>(minion).spawn_loc = (0, 0, 0);
@@ -357,7 +314,6 @@ fn a_minion_follows_its_leader_and_never_walks_home() {
     assert!(!world.objects.has_component::<Movement>(&minion));
 }
 
-/// The `AggroDistanceCheck` leash needs `npc.getSpawn()`, which a minion lacks.
 #[test]
 fn a_minion_is_not_leashed_to_a_spawn_of_its_own() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -385,8 +341,6 @@ fn a_minion_is_not_leashed_to_a_spawn_of_its_own() {
     );
 }
 
-/// `thinkAttack`'s archer kite is `setIntention(MOVE_TO, …)`: the think has
-/// no `MOVE_TO` case, so the retreat is not undone by the next think's chase.
 #[test]
 fn a_backing_archer_holds_a_move_to_intention() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -397,7 +351,7 @@ fn a_backing_archer_holds_a_move_to_intention() {
     let npc_oid = NPC_OID + 9;
     mob_on_player(&mut world, npc_oid, 30, 0);
 
-    // No crowd shuffle; the 15-in-100 archer roll hits.
+    // Rolls: no crowd shuffle, then the 15-in-100 archer roll hits.
     world.force_rolls([99, 0]);
     ai::npc_ai_tick(&mut world);
 
@@ -405,9 +359,6 @@ fn a_backing_archer_holds_a_move_to_intention() {
     assert!(world.objects.has_component::<Movement>(&npc_oid));
 }
 
-/// The aggro scan takes every playable in range: an aggressive monster aggros
-/// a servitor whose owner is out of range, and may chase it
-/// (`Summon.isAutoAttackable` is its owner's answer).
 #[test]
 fn an_aggressive_monster_aggros_a_summon_in_range() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();

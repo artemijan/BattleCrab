@@ -1,9 +1,3 @@
-//! Stateless auth. There is no session table and no token table — v1 writes
-//! nothing but `accounts.password` / `accounts.email` (DASHBOARD.md §5).
-//!
-//! Sessions are signed cookies; reset/verify links are signed tokens. Both are
-//! HMAC-SHA256 over the `DASHBOARD_SESSION_SECRET` signing key.
-
 pub mod cookie;
 pub mod ratelimit;
 pub mod token;
@@ -16,7 +10,6 @@ use subtle::ConstantTimeEq;
 
 type HmacSha256 = Hmac<Sha256>;
 
-/// Signing key derived from config. Cloneable so handlers can hold it in state.
 #[derive(Clone)]
 pub struct SigningKey(Vec<u8>);
 
@@ -41,8 +34,8 @@ impl SigningKey {
         URL_SAFE_NO_PAD.encode(self.mac(parts))
     }
 
-    /// Constant-time verification — a timing-variable compare here leaks the
-    /// signature one byte at a time.
+    /// Constant-time: a timing-variable compare leaks the signature byte by
+    /// byte.
     #[must_use]
     pub fn verify(&self, parts: &[&[u8]], signature: &str) -> bool {
         let Ok(provided) = URL_SAFE_NO_PAD.decode(signature) else {
@@ -53,12 +46,8 @@ impl SigningKey {
     }
 }
 
-/// Verify a plaintext password against the stored hash, of either kind (§3.1),
-/// away from the async workers: it is slow on purpose.
-///
-/// The password is trimmed as when it is set. It is tried as typed too: one
-/// set before the trim may have a space at its end in the hash. Whether both
-/// are tried depends on what was typed only, so the time taken says nothing
+/// Tries the trimmed password and also as typed (old hashes may hold a trailing
+/// space). How many are tried depends on the input only, so timing says nothing
 /// about the account.
 pub async fn verify_password(plaintext: &str, stored_hash: &str) -> bool {
     let (typed, stored) = (plaintext.to_string(), stored_hash.to_string());
@@ -71,8 +60,7 @@ pub async fn verify_password(plaintext: &str, stored_hash: &str) -> bool {
     .await
 }
 
-/// What to store for `password`: its trimmed form, as the login server compares
-/// it. Away from the async workers, like [`verify_password`].
+/// Stores the trimmed form, as the login server compares it.
 pub async fn hash_password(password: &str) -> String {
     let password = commons::crypt::trim_credential(password).to_string();
     commons::crypt::run_password_hashing(move || commons::crypt::hash_password(&password)).await
@@ -89,7 +77,6 @@ mod tests {
 
     #[tokio::test]
     async fn verifies_against_the_game_hash() {
-        // Same vector commons::crypt asserts, reached through our wrapper.
         let old = "qUqP5cyxm6YcTAhz05Hph5gvu9M=";
         for stored in [old, &hash_password(" test").await] {
             assert!(verify_password("test", stored).await);
@@ -112,7 +99,6 @@ mod tests {
     #[test]
     fn length_prefixing_prevents_field_confusion() {
         let key = SigningKey::new("secret");
-        // Without length prefixes these two would produce the same MAC.
         assert_ne!(key.sign(&[b"ab", b"c"]), key.sign(&[b"a", b"bc"]));
     }
 

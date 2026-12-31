@@ -1,13 +1,3 @@
-//! The inbound-request surface: everything that turns a decoded client packet
-//! into a call on a gameplay module.
-//!
-//! [`crate::game_loop::net`] owns the socket and the session below this;
-//! `client` is the layer above it — opcode dispatch, the HTML `bypass` router,
-//! the `/command` bar, the `RequestActionUse` family, the lobby stretch from
-//! `AuthLogin` to `EnterWorld`, the shortcut/macro and UI-settings panels, the
-//! flood protector that rate-limits the lot, and the `probes` log that bounds
-//! what an unrecognised request can write.
-
 pub(in crate::game_loop) mod actions;
 pub(in crate::game_loop) mod bypass;
 pub(in crate::game_loop) mod dispatch;

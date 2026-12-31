@@ -1,10 +1,5 @@
-/**
- * Pages of the built site against a stubbed API.
- *
- * The production bundle calls an absolute API origin. The stubs are in place
- * before the page loads, and every other request that leaves the test's own
- * server is aborted, so no test can reach a real one.
- */
+// The production bundle calls the real API origin: every request not stubbed is
+// aborted, so no test reaches a real server.
 import type { BrowserContextOptions, Locator, Page, Route } from "playwright";
 
 import type { Account, ApiErrorCode } from "../../src/lib/api";
@@ -23,7 +18,6 @@ export type Call = {
   body: unknown;
 };
 
-/** An answer, or a function that is asked for one on every request. */
 export type Stub = Reply | ((call: Call) => Reply | Promise<Reply>);
 
 export const ok = (body: unknown, status = 200): Reply => ({ status, body });
@@ -35,7 +29,6 @@ export const apiError = (code: ApiErrorCode, status: number, message = "stubbed"
   body: { error: { code, message } },
 });
 
-/** What `/auth/me` answers. */
 export const session = (account: Account | null): Reply =>
   account ? ok(account) : apiError("unauthorized", 401);
 
@@ -47,11 +40,9 @@ type OpenOptions = Pick<
   account?: Account | null;
   /** By method and path: `"GET /account/characters"`. Anything else gets a 404. */
   stubs?: Record<string, Stub>;
-  /** Fakes the page's clock, for `page.clock`. */
   clock?: boolean;
   /** The captcha waits for `solveCaptcha`. */
   manualCaptcha?: boolean;
-  /** Runs in the page before its own scripts. */
   init?: () => void;
 };
 
@@ -106,7 +97,6 @@ export async function openPage(path: string, options: OpenOptions = {}) {
   return { page, calls };
 }
 
-/** Waits until `text` can be seen. */
 export async function see(scope: Page | Locator, text: string | RegExp): Promise<void> {
   await scope.getByText(text).filter({ visible: true }).first().waitFor();
 }
@@ -116,7 +106,6 @@ export async function textOf(page: Page, selector = "body"): Promise<string> {
   return (await page.locator(selector).first().textContent()) ?? "";
 }
 
-/** Every link target under `selector`: a label can be right over a wrong link. */
 export function hrefs(page: Page, selector = "body"): Promise<string[]> {
   return page
     .locator(`${selector} a`)

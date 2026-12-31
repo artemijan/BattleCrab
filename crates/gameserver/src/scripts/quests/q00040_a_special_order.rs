@@ -1,8 +1,3 @@
-//! A Special Order (40) — port of
-//! `dist/game/data/scripts/quests/Q00040_ASpecialOrder/`: Helvetia's order:
-//! O'Fulle's fish chest and Gesto's seed jar, then an Elcyum Crystal for a
-//! Wondrous Cubic, from 85. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -21,10 +16,8 @@ const ELCYUM_CRYSTAL: i32 = 36514;
 const WONDEROUS_CUBIC: i32 = 10632;
 const MIN_LEVEL: i32 = 85;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30081-10.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30081-05.html", Show),
     ("30081-02.htm", Accept),

@@ -1,5 +1,3 @@
-//! The raid curse — G23's named gate clause.
-
 use super::*;
 use crate::game_loop::npc::bosses::raid_curse;
 use crate::game_loop::npc::death::npc_do_die;
@@ -11,9 +9,9 @@ const BOSS: i32 = NPC_OID + 40;
 const BOSS_NPC: i32 = 29001;
 const MOB_NPC: i32 = 29002;
 
-/// 4515 `RAID_CURSE2` — petrification, for laying hands on the boss.
+/// 4515: petrification, for attacking the boss.
 const RAID_CURSE2: i32 = 4515;
-/// 4215 `RAID_CURSE` — silence, for helping from a distance.
+/// 4215: silence, for helping from a distance.
 const RAID_CURSE: i32 = 4215;
 
 fn curse_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
@@ -46,7 +44,6 @@ fn curse_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// [`PLAYER`] at `level`, 60 off [`BOSS`]: a level 20 `npc_id`.
 fn facing(npc_id: i32, level: i32) -> World {
     let (mut world, ..) = curse_world();
     let _ = ingame_caster(&mut world, CID, PLAYER, 0, 0);
@@ -55,13 +52,8 @@ fn facing(npc_id: i32, level: i32) -> World {
     world
 }
 
-/// An over-levelled attacker is petrified. The boss is level 20, so 29 is the
-/// first cursed level (Java's `> level + 8`), the boundary an "improvement" to
-/// `>= 8` would move. An ordinary monster never curses, however over-levelled
-/// the attacker, and `DisableRaidCurse` is honoured rather than assumed.
-///
-/// Round 9: `attacker.getLevel()` — any creature over the gap is cursed, not
-/// only a player: a summon (by its own level) or, as here, an NPC.
+/// With a level 20 boss, 29 is the first cursed level (more than 8 above, not
+/// 8). Any creature over the gap is cursed, summons and NPCs too.
 #[test]
 fn attacking_a_raid_boss_nine_levels_below_curses_the_attacker() {
     for (label, npc_id, level, disabled, cursed) in [
@@ -83,11 +75,6 @@ fn attacking_a_raid_boss_nine_levels_below_curses_the_attacker() {
     assert!(has_buff(&world, hitter, RAID_CURSE2), "an NPC attacker");
 }
 
-/// Casting a **bad** skill near a boss that is fighting petrifies; a **good**
-/// one silences. This is the clause the damage-side check never sees — a
-/// high-level player buffing a low-level party from outside the fight. An
-/// **idle** boss curses nobody, which keeps ordinary travel past a spawn point
-/// safe.
 #[test]
 fn casting_near_a_raid_boss_curses_by_skill_kind_only_while_it_fights() {
     for (is_bad, expected) in [(true, RAID_CURSE2), (false, RAID_CURSE)] {
@@ -98,7 +85,6 @@ fn casting_near_a_raid_boss_curses_by_skill_kind_only_while_it_fights() {
             "is_bad={is_bad}: an idle boss does not curse"
         );
 
-        // The boss must be in combat: someone else is fighting it.
         add_hate(&mut world, BOSS, PLAYER + 1, 0.0, 100.0);
         crate::game_loop::combat::npc_client_start_auto_attack(&mut world, BOSS);
         raid_curse::on_skill_cast_near_raid(&mut world, PLAYER, is_bad);
@@ -109,10 +95,6 @@ fn casting_near_a_raid_boss_curses_by_skill_kind_only_while_it_fights() {
     }
 }
 
-/// End-to-end through the real damage path: the helper being right proves
-/// nothing if `apply_physical_damage` never calls it. Also pins Java's
-/// ordering — *"in retail you deal damage to raid before curse"* — so the hit
-/// that earns the curse still lands.
 #[test]
 fn a_real_hit_curses_and_still_deals_its_damage() {
     let mut world = facing(BOSS_NPC, 40);
@@ -136,15 +118,10 @@ fn a_real_hit_curses_and_still_deals_its_damage() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Raid points (slice 2)
-// ---------------------------------------------------------------------------
-
 fn points_of(world: &World, oid: i32) -> i32 {
     world.player(oid).raidboss_points
 }
 
-/// [`facing`] with `npc_id` worth 100 raid points, all its damage the player's.
 fn worth_a_hundred(npc_id: i32) -> World {
     let mut world = facing(npc_id, 20);
     let mut t = world.data.npc_data.get(npc_id).unwrap().clone();
@@ -154,9 +131,6 @@ fn worth_a_hundred(npc_id: i32) -> World {
     world
 }
 
-/// Killing a raid boss awards its raid points to the top damage dealer, times
-/// `RateRaidbossPointsReward`. An ordinary monster awards none, however much
-/// damage was done.
 #[test]
 fn only_a_raid_boss_awards_its_raid_points_at_the_rate() {
     for (npc_id, rate, points) in [
@@ -171,9 +145,6 @@ fn only_a_raid_boss_awards_its_raid_points_at_the_rate() {
     }
 }
 
-/// A party **splits** the award among those in range of the corpse — the
-/// member who dealt no damage included — and hanging back costs you the
-/// reward.
 #[test]
 fn a_party_splits_the_raid_points_among_those_in_range() {
     let mut world = worth_a_hundred(BOSS_NPC);
@@ -191,7 +162,6 @@ fn a_party_splits_the_raid_points_among_those_in_range() {
     );
 }
 
-/// `<acquire raidPoints>` is read, and an NPC without it is worth none.
 #[test]
 fn raid_points_are_read_from_the_acquire_tag() {
     use data::npc_data::{NPCS_DIR, NpcData};
@@ -209,9 +179,6 @@ fn raid_points_are_read_from_the_acquire_tag() {
     assert_eq!(npcs.get(41_301).unwrap().raid_points, 0.0);
 }
 
-/// `SkillCaster.callSkill`'s per-target check: a skill aimed **at** the boss
-/// curses even while it is idle when it is bad; a good one only when the boss
-/// is fighting the caster.
 #[test]
 fn a_skill_aimed_at_a_raid_boss_curses_by_skill_kind_and_aggro() {
     let mut world = facing(BOSS_NPC, 40);

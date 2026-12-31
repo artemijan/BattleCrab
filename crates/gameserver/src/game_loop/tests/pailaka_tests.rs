@@ -1,7 +1,3 @@
-//! The Pailakas: instances 43, 44, 45 and those under the castles (80–88);
-//! with them the `TeleportZone`s, NPCs out of sight and what lies on an
-//! instance's floor.
-
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
@@ -25,7 +21,6 @@ const SPECIAL_CAMERA: u8 = 0xD6;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// A point of the zone at `z` where the zones about are as `fits` wants them.
 fn spot_in(world: &World, zone: &Zone, z: i32, fits: impl Fn(&[&Zone]) -> bool) -> (i32, i32, i32) {
     let (x1, x2, y1, y2) = zone.territory.bounds();
     (0..900)
@@ -44,7 +39,6 @@ fn middle_z(zone: &Zone) -> i32 {
     i32::midpoint(zone.territory.min_z, zone.territory.max_z)
 }
 
-/// Through the button of `npc`, and arrived.
 fn go_in(world: &mut World, npc: i32, script: &str, button: &str) -> i32 {
     event(world, npc, script, button);
     game_loop::death::handle_appearing(world, 1);
@@ -56,7 +50,6 @@ fn near(world: &World, oid: i32, spot: (i32, i32, i32), within: f64) -> bool {
     f64::from(p.0 - spot.0).hypot(f64::from(p.1 - spot.1)) <= within
 }
 
-/// What lies in the instance: item id and count.
 fn floor(world: &World, id: i32) -> Vec<(i32, i64)> {
     let mut lying: Vec<i32> = world
         .ground_item_regions
@@ -88,7 +81,6 @@ fn the_forgotten_temple() {
     let id = go_in(&mut world, adler, SCRIPT, "enter");
     assert_eq!(world.instances.get(id).unwrap().template_id, 43);
 
-    // Bottles and braziers: a blow, a drop for most, and gone in 3 seconds.
     let bottles = [alive(&world, id, 32492), alive(&world, id, 32493)].concat();
     assert!(bottles.len() >= 16, "{}", bottles.len());
     drain(&mut rx);
@@ -110,7 +102,6 @@ fn the_forgotten_temple() {
     pass(&mut world, 4);
     assert!(alive(&world, id, 32492).is_empty() && alive(&world, id, 32493).is_empty());
 
-    // Bloom, out of sight from the start, comes and goes.
     let bloom = alive(&world, id, 18616)[0];
     let hidden = |world: &World| world.objects.has_component::<HiddenNpc>(&bloom);
     assert!(hidden(&world));
@@ -128,19 +119,15 @@ fn the_forgotten_temple() {
     npc_do_die(&mut world, bloom, PLAYER);
     assert!(floor(&world, id).len() > before);
 
-    // Off the temple's floor, and back.
     step(&mut world, PLAYER, (-52875, 188_232, -4696));
     step(&mut world, PLAYER, (-52875, 198_232, -4696));
     pass(&mut world, 2);
     assert!(near(&world, PLAYER, (-52875, 188_232, 0), 10.0));
 
-    // What lay there goes with the instance.
     instances::destroy(&mut world, id);
     commons::assert_empty!(floor(&world, id));
 }
 
-/// Round 5: the Adler at the temple's end sends one who has finished to
-/// the Scroll of Escape (`32510-00.htm`), not the no-quest page.
 #[test]
 fn adler_sends_the_finished_home() {
     let (mut world, mut rx) = ti_world(50);
@@ -194,14 +181,12 @@ fn the_devils_isle() {
     assert_eq!(world.instances.get(id).unwrap().template_id, 44);
     assert_eq!(quest_cond(&world, PLAYER, Q129), Some(2));
 
-    // A chest.
     let chest = alive(&world, id, 32495)[0];
     strike(&mut world, chest, 1.0);
     assert_eq!(floor(&world, id).len(), 1);
     pass(&mut world, 4);
     assert!(!alive(&world, id, 32495).contains(&chest));
 
-    // A keg: what stands by loses 500 to 700, and the kill is the player's.
     let keg = alive(&world, id, 18622)[0];
     let (x, y, z) = pos_of(&world, keg).unwrap();
     let kams = alive(&world, id, 18629)[0];
@@ -221,7 +206,6 @@ fn the_devils_isle() {
     pass(&mut world, 3);
     assert!(!alive(&world, id, 18622).contains(&keg));
 
-    // Lematan, half beaten, makes for his ship; F245: and boards it.
     set_position(&mut world, lematan, (88108, -209_252, -3744));
     game_loop::space::visibility::update_npc_region(&mut world, lematan);
     strike(&mut world, lematan, 0.45);
@@ -244,7 +228,6 @@ fn the_devils_isle() {
     pass(&mut world, 20);
     assert!(hp(&world) > before);
 
-    // Into the sea, and back; F245: with Lematan dead as well.
     let cond_before = quest_cond(&world, PLAYER, Q129);
     assert_eq!(cond_before, Some(2));
     give_quest(&mut world, PLAYER, Q129, "3");
@@ -260,7 +243,6 @@ fn the_devils_isle() {
     pass(&mut world, 2);
     assert!(near(&world, PLAYER, ENTRANCE, 10.0));
 
-    // Paid on the ship.
     let deck = pos_of(&world, adventurer).unwrap();
     game_loop::death::handle_appearing(&mut world, 1);
     step(&mut world, PLAYER, deck);
@@ -282,7 +264,6 @@ fn the_altar_of_the_ketra() {
     assert_eq!(world.instances.get(id).unwrap().template_id, 45);
     assert_eq!(quest_cond(&world, PLAYER, Q144), Some(2));
 
-    // Each room turns back whoever would pass its living guards.
     let way = |world: &World, name: &str| {
         let data = &world.data.zone_data;
         let zone = data.zones.iter().find(|z| z.name == name).unwrap();
@@ -297,7 +278,6 @@ fn the_altar_of_the_ketra() {
     assert!(near(&world, PLAYER, back, 10.0));
     game_loop::death::handle_appearing(&mut world, 1);
 
-    // Wizards out of sight until they see somebody.
     let wizard = alive(&world, id, 18640)[0];
     let hidden = |world: &World| world.objects.has_component::<HiddenNpc>(&wizard);
     assert!(hidden(&world));
@@ -347,7 +327,6 @@ fn the_altar_of_the_ketra() {
     assert!(near(&world, PLAYER, back, 10.0), "this one is not");
     game_loop::death::handle_appearing(&mut world, 1);
 
-    // Latana's waking, and the fight.
     give_quest(&mut world, PLAYER, Q144, "3");
     let latana = alive(&world, id, 18660)[0];
     let at = pos_of(&world, latana).unwrap();
@@ -393,7 +372,6 @@ fn the_altar_of_the_ketra() {
     assert_eq!(item_count(&world, PLAYER, 13296), 1);
 }
 
-/// How many rooms were cleared before this one, in the order above.
 fn rooms_done(room: i32) -> usize {
     [1, 2, 3, 8, 7].iter().position(|&r| r == room).unwrap()
 }
@@ -419,7 +397,6 @@ fn latana_again_for_one_who_killed_her() {
     assert_eq!(alive(&world, id, 32512).len(), 1);
 }
 
-/// A party of two of the clan that holds Gludio, before its warden.
 pub(super) fn lords() -> (World, Rx, i32) {
     let (mut world, rx) = hardy(95);
     let _mate = ingame_player(&mut world, 2, MATE, SPOT.0, SPOT.1, SPOT.2);
@@ -469,7 +446,6 @@ fn the_pailaka_under_the_castle() {
     pass(&mut world, 118);
     commons::assert_empty!(monsters(&world, id));
     pass(&mut world, 4);
-    // F245: whoever led the party in may leave.
     instances::exit(&mut world, PLAYER);
     let victims: Vec<i32> = (36562..=36565).flat_map(|v| alive(&world, id, v)).collect();
     let hp = |world: &World| -> f64 {
@@ -488,7 +464,6 @@ fn the_pailaka_under_the_castle() {
     assert!(lowest < before - 200.0, "the victims are set upon");
     for (wave, many) in [(1, 10), (2, 10), (3, 11)] {
         let now = monsters(&world, id);
-        // The victims may have killed some by now.
         assert!(
             now.len() <= many && now.len() >= many - 4,
             "wave {wave}: {}",
@@ -508,7 +483,6 @@ fn the_pailaka_under_the_castle() {
         "he was not there"
     );
 
-    // The castle's day is over.
     instances::destroy(&mut world, id);
     game_loop::death::handle_appearing(&mut world, 2);
     let (id, page) = down(&mut world, &mut rx, warden);
@@ -522,12 +496,10 @@ fn a_wave_unbeaten_for_eight_minutes() {
     make_party(&mut world, &[PLAYER, MATE], LootRule::FindersKeepers);
     world.clans.get_mut(&77).unwrap().castle_id = 1;
     let (id, _) = down(&mut world, &mut rx, warden);
-    // One victim is sure to outlive the fight, to show the way out.
     let victim = alive(&world, id, 36562)[0];
     make_invul(&mut world, victim);
     pass(&mut world, 122);
     for _ in 0..2 {
-        // Out of everyone's way, so that nobody kills them.
         for monster in monsters(&world, id) {
             make_invul(&mut world, monster);
         }
@@ -569,7 +541,6 @@ fn a_teleport_zone_of_the_open_world() {
     });
     step(&mut world, PLAYER, spot);
     assert!(near(&world, PLAYER, to, 10.0));
-    // One that names an instance does nothing out here.
     game_loop::death::handle_appearing(&mut world, 1);
     let spot = (129_500, -50_000, -2000);
     assert!(

@@ -1,5 +1,3 @@
-//! R12b: the item-moving handlers re-ported against Salvation's Java.
-
 use super::*;
 use crate::game_loop::commerce::shop;
 use commons::number::ToNumber;
@@ -10,8 +8,6 @@ use network::server_packets::sm_ids;
 
 const P: i32 = 7993;
 const Q: i32 = 7994;
-/// Item 18103, which skill 12012 "Check Item" consumes once it lands
-/// (`SKILL_REDUCE_ON_SKILL_SUCCESS`).
 const CHECKED: i32 = 18103;
 
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
@@ -23,7 +19,6 @@ fn world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, adena)
 }
 
-/// Give `oid` an access level of its own.
 fn set_access(world: &mut World, oid: i32, access: AccessLevel) {
     world.player_mut(oid).access_level = access.level;
     world.data.admin.insert_level_for_test(access);
@@ -55,9 +50,8 @@ fn an_invulnerable_player_cannot_drop() {
     assert_drop_refused(&mut world, &mut rx, adena);
     assert_eq!(held(&world, adena), 2_000_000);
 
-    // `PlayerSpawnProtection = 0` turns the refusal off.
     world.cfg.character.player_spawn_protection = 0;
-    world.tick += 20; // past the drop flood protector
+    world.tick += 20;
     on_packet(&mut world, 1, &drop_packet(adena, 10));
     assert_eq!(held(&world, adena), 2_000_000 - 10);
 }
@@ -121,9 +115,8 @@ fn the_item_a_cast_consumes_cannot_be_dropped() {
     assert_drop_refused(&mut world, &mut rx, checked);
     assert_eq!(held(&world, checked), 1);
 
-    // Another skill's cast (one the player does not know) lets it go.
     cast(&mut world, 3);
-    world.tick += 20; // past the drop flood protector
+    world.tick += 20;
     on_packet(&mut world, 1, &drop_packet(checked, 1));
     assert_eq!(held(&world, checked), 0);
 }
@@ -148,7 +141,7 @@ fn a_million_adena_drop_warns_the_gms() {
             .iter()
             .any(|p| contains_utf16(p, "adena at"))
     );
-    world.tick += 20; // past the drop flood protector
+    world.tick += 20;
     on_packet(&mut world, 1, &drop_packet(adena, 1_000_000));
     assert!(
         drain(&mut gm_rx)
@@ -156,8 +149,6 @@ fn a_million_adena_drop_warns_the_gms() {
             .any(|p| contains_utf16(p, "(1000000)adena at (1010,1000,-3000)"))
     );
 }
-
-// --- the warehouse ---------------------------------------------------------
 
 fn wh_packet(opcode: u8, lines: &[(i32, i64)]) -> Vec<u8> {
     let mut p = vec![opcode];
@@ -170,7 +161,7 @@ fn wh_packet(opcode: u8, lines: &[(i32, i64)]) -> Vec<u8> {
 }
 
 fn deposit(world: &mut World, lines: &[(i32, i64)]) {
-    world.tick += 20; // past the transaction flood protector
+    world.tick += 20;
     let p = wh_packet(
         network::client_packets::opcodes::SEND_WARE_HOUSE_DEPOSIT_LIST,
         lines,
@@ -203,7 +194,6 @@ fn the_warehouse_needs_its_keeper_in_reach() {
     assert_eq!(warehoused(&world, ADENA_ID), 0);
 
     stand_at_warehouse_keeper(&mut world, P, NPC_OID);
-    // A cast in progress fails `canInteract` too.
     world
         .objects
         .add_components(&P, data::model::components::combat::Casting(cast_of(3, P)));
@@ -227,7 +217,6 @@ fn nothing_moves_before_a_warehouse_is_opened() {
 
 #[test]
 fn an_open_trade_keeps_the_deposit_fee() {
-    // F128: Java takes the fee and then returns on the open trade.
     let (mut world, _rx, adena) = world();
     open_private(&mut world);
     stand_at_warehouse_keeper(&mut world, P, NPC_OID);
@@ -289,8 +278,6 @@ fn a_withdrawal_past_the_weight_limit_is_refused() {
     ));
     assert_eq!(warehoused(&world, 1060), 1_000_000);
 }
-
-// --- the merchant packets: RequestBuyItem / RequestSellItem / RequestRefundItem
 
 fn potions_of(world: &World) -> i64 {
     count_of_item(world, 3001, 1061)
@@ -384,10 +371,6 @@ fn refund_needs_room_in_the_bag() {
     assert_eq!(shop::refund_items_of(&world, 3001).len(), 1);
 }
 
-// --- RequestPrivateStoreBuy / RequestPrivateStoreSell
-
-/// `P` opens a sell store of 10 D crystals at `price`; `Q` stands next to it
-/// with 1,000 adena. Returns the crystals' object id and `Q`'s receiver.
 fn sell_store(world: &mut World, price: i64) -> (i32, UnboundedReceiver<bytes::Bytes>) {
     let crystals = inventory::add_inventory_item(world, P, 1458, 10).unwrap()[0];
     world.objects.add_components(
@@ -463,13 +446,11 @@ fn an_overflowing_purchase_locks_the_store() {
             .comp::<data::model::components::commerce::PrivateStore>(P)
             .locked
     );
-    // A purchase that would fit is refused too, once locked.
     inventory::add_inventory_item(&mut world, Q, ADENA_ID, max);
     store_buy(&mut world, crystals, 1, max / 2 + 1);
     assert_eq!(crystals_of(&world, Q), 0);
 }
 
-/// What bars a buyer, each with its own words, and the sale once neither does.
 #[test]
 fn a_barred_buyer_is_told_why() {
     let (mut world, _seller_rx, _) = world();

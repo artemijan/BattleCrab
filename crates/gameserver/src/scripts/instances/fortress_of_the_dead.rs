@@ -1,50 +1,32 @@
-//! Fortress of the Dead (instance 254) — port of
-//! `dist/game/data/scripts/instances/FortressOfTheDead/`, Q10752's solo
-//! instance.
-//!
-//! The Broken Bookshelf's page enters it. Once the last Vampiric Soldier
-//! falls, Von Hellman appears; his death plays `ERT_QUEST_A` and brings Kain
-//! Van Halter, whose talk spawns the Mysterious Wizard. The wizard's page
-//! (from [`crate::scripts::ai::others::mysterious_wizard`]) fires `endCinematic`: Q10752 cond 8 →
-//! 9 with Kain's fragment, `ERT_QUEST_B`, and the instance closes 25 seconds
-//! later.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::{TOP_CENTER, mark_as_summoned_by};
 use crate::scripts::quests::q10752_winds_of_fate_a_promise::{
     self as q10752, KAIN_PROPHECY_MACHINE_FRAGMENT,
 };
 
-// NPCs
 const BROKEN_BOOKSHELF: i32 = 31526;
 const VAMPIRIC_SOLDIER: i32 = 19567;
 const VON_HELLMAN: i32 = 19566;
 const MYSTERIOUS_WIZARD: i32 = 33980;
 const KAIN_VAN_HALTER: i32 = 33979;
 
-// Locations
 const VON_HELLMAN_LOC: (i32, i32, i32, i32) = (57963, -28676, 568, 49980);
 const MYSTERIOUS_WIZARD_LOC: (i32, i32, i32, i32) = (57982, -28645, 568, 0);
 const KAIN_VAN_HALTER_LOC: (i32, i32, i32, i32) = (57963, -28676, 568, 49980);
 
-// Misc
 const TEMPLATE_ID: i32 = 254;
-/// `Movie.ERT_QUEST_A` / `ERT_QUEST_B`.
 const ERT_QUEST_A: i32 = 110;
 const ERT_QUEST_B: i32 = 111;
-/// `NpcStringId.TALK_TO_THE_MYSTERIOUS_WIZARD`.
 const TALK_TO_THE_MYSTERIOUS_WIZARD: i32 = 575_214;
 
 pub struct FortressOfTheDead;
 
 impl FortressOfTheDead {
-    /// `npc.getInstanceWorld()` when it is this template, else 0.
+    /// 0 when the NPC is not in an instance of this template.
     fn world_of_npc(ctx: &QuestCtx) -> i32 {
         ctx.instance_of_template(ctx.npc_instance(), TEMPLATE_ID)
     }
 
-    /// `endCinematic`. Java deletes `world.getNpc(...)` unguarded: a missing
-    /// Kain or wizard ends the event there.
     fn end_cinematic(ctx: &mut QuestCtx, world: i32) {
         ctx.with_other_quest(q10752::QUEST_NAME, |qs| {
             if qs.has_qs() && qs.is_cond(8) {
@@ -69,7 +51,6 @@ impl FortressOfTheDead {
 
 impl QuestScript for FortressOfTheDead {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -131,7 +112,6 @@ impl QuestScript for FortressOfTheDead {
         None
     }
 
-    /// `startQuestTimer(...)` lands in `onEvent`.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         self.on_event(ctx, event);
     }

@@ -1,5 +1,3 @@
-//! Kelbim in the Atelia Castle, the Teleport Devices, and quest 10841.
-
 use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
@@ -38,7 +36,6 @@ fn within(world: &World) -> usize {
     RAID.iter().filter(|&&m| in_zone(world, m, zone)).count()
 }
 
-/// In by the device, and five minutes later before Kelbim.
 fn to_kelbim(world: &mut World, device: i32) -> i32 {
     talk(world, device, "Kelbim");
     appear(world);
@@ -125,7 +122,6 @@ fn kelbim_calls_his_guards_and_falls() {
     assert_eq!(quest_cond(&world, PLAYER, Q10841), Some(2));
     assert!(!world.geo.doors.is_open(DOOR));
     assert!(world.grand_bosses[&KELBIM].respawn_time > commons::util::now_millis());
-    // Out by the other device.
     let exit = living(&world, EXIT)[0];
     let at = pos_of(&world, exit).unwrap();
     set_position(&mut world, PLAYER, at);

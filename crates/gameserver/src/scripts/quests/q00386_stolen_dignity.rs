@@ -1,20 +1,3 @@
-//! Stolen Dignity (386) — port of
-//! `dist/game/data/scripts/quests/Q00386_StolenDignity/`, a repeatable
-//! quest at 58: Romp's bingo for a hundred stolen Infernium ores. Nine
-//! numbers lie hidden on a 3×3 board; the player names six, and a board
-//! with three lines, or none at all, pays a random B/A-grade weapon part.
-//!
-//! F186: Romp's start button checks nothing (his page asks for level 58);
-//! the board buttons read a board that was never dealt, which throws;
-//! two of his own pages are named wrong (`30843-09a.html`, `30843-09.htm`
-//! for the files' `.htm` and `.html`), and the rules page's back button
-//! names a page that does not exist (`warehouse_keeper_romp_q0386_07.htm`),
-//! so the dialog went blank. The port checks the level, ignores board
-//! buttons without a board, and shows the pages the files hold.
-//! Round 22: the kill credit picks among Java's candidates (the killer twice
-//! wherever they stand, party members only in range) instead of weighting
-//! the killer three times and dropping nothing when the pick stood too far.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::keys_of;
 use network::server_packets::quest_sounds;
@@ -23,27 +6,25 @@ pub const QUEST_NAME: &str = "Q00386_StolenDignity";
 
 const WAREHOUSE_KEEPER_ROMP: i32 = 30843;
 const Q_STOLEN_INF_ORE: i32 = 6363;
-/// Monster, ore chance out of 1000. The Crimson Drake's 20.2 is Java's
-/// (`getRandom(1000) < 20.200001`, every chronicle alike): 21 in 1000.
+/// (monster, ore chance out of 1000).
 const MONSTERS: [(i32, i32); 15] = [
-    (20670, 21),  // Crimson Drake
-    (20671, 211), // Kadios
-    (20967, 257), // Past Creature
-    (20969, 205), // Giant Shadow
-    (20970, 208), // Ancient's Soldier
-    (20971, 299), // Ancient's Warrior
-    (20974, 440), // Spiteful Soul Leader
-    (20975, 390), // Spiteful Soul Wizard
-    (21001, 214), // Archer of Destructions
-    (21003, 173), // Graveyard Lich
-    (21005, 211), // Graveyard Predator
-    (21020, 478), // Fallen Orc Shaman
-    (21021, 234), // Sharp Talon Tiger
-    (21113, 370), // Hames Orc Sniper
-    (21116, 487), // Hames Orc Prefect
+    (20670, 21),
+    (20671, 211),
+    (20967, 257),
+    (20969, 205),
+    (20970, 208),
+    (20971, 299),
+    (20974, 440),
+    (20975, 390),
+    (21001, 214),
+    (21003, 173),
+    (21005, 211),
+    (21020, 478),
+    (21021, 234),
+    (21113, 370),
+    (21116, 487),
 ];
 const MONSTER_IDS: [i32; 15] = keys_of(&MONSTERS);
-/// The weapon parts a board pays, one picked at random.
 const REWARDS: [i32; 33] = [
     5529, 5532, 5533, 5534, 5535, 5536, 5537, 5538, 5539, 5541, 5542, 5543, 5544, 5545, 5546, 5547,
     5548, 8331, 8341, 8342, 8349, 8346, 8712, 8713, 8714, 8715, 8716, 8717, 8718, 8719, 8720, 8721,
@@ -53,7 +34,6 @@ const REWARDS: [i32; 33] = [
 const MIN_LEVEL: i32 = 58;
 const NUMBERS: &str = "numbers";
 const SELECTED: &str = "selected";
-/// The eight lines of the board, by cell.
 const LINES: [[usize; 3]; 8] = [
     [0, 1, 2],
     [3, 4, 5],
@@ -67,7 +47,6 @@ const LINES: [[usize; 3]; 8] = [
 
 pub struct Q00386StolenDignity;
 
-/// The dealt board (cell → number) and the named numbers by cell.
 struct Board {
     numbers: Vec<i32>,
     selected: Vec<Option<i32>>,
@@ -117,7 +96,6 @@ impl Board {
             .count()
     }
 
-    /// The board with the named numbers shown and the rest as "?".
     fn fill(&self, html: String) -> String {
         (0..9).fold(html, |html, i| {
             let n = self.numbers[i];
@@ -130,7 +108,6 @@ impl Board {
         })
     }
 
-    /// The whole board, the named numbers in red.
     fn color(&self, html: String) -> String {
         (0..9).fold(html, |html, i| {
             let n = self.numbers[i];
@@ -156,7 +133,6 @@ fn deal_board(ctx: &mut QuestCtx) {
     ctx.set_var(SELECTED, "? ? ? ? ? ? ? ? ?".to_string());
 }
 
-/// Picks two to five (`takeHtml`).
 fn take(ctx: &mut QuestCtx, mut board: Board, num: i32) -> String {
     let page = if board.is_selected(num) {
         match board.select_count() {
@@ -178,7 +154,6 @@ fn take(ctx: &mut QuestCtx, mut board: Board, num: i32) -> String {
     board.fill(ctx.get_htm(page))
 }
 
-/// The sixth pick (`beforeReward`).
 fn before_reward(ctx: &mut QuestCtx, mut board: Board, num: i32) -> String {
     if board.is_selected(num) {
         return board.fill(ctx.get_htm("30843-25.html"));
@@ -250,7 +225,6 @@ impl QuestScript for Q00386StolenDignity {
                 return None;
             }
             ctx.play_sound(quest_sounds::ACCEPT);
-            // J, fixed: Java's re-press sets the memo back to 336.
             if ctx.is_created() {
                 ctx.set_memo_state(336);
                 ctx.start_quest();
@@ -299,10 +273,9 @@ impl QuestScript for Q00386StolenDignity {
         let Some(&(_, chance)) = MONSTERS.iter().find(|m| m.0 == ctx.npc_id) else {
             return;
         };
-        // `getRandomPlayerFromParty`: the killer twice (no range check) when
-        // started, then every started party member, the killer again
-        // included, within `AltPartyRange` (3D) of the monster. A member out
-        // of range is no candidate at all, so never costs the drop.
+        // The killer counts twice with no range check, then every started party
+        // member in range, the killer again among them; one out of range is no
+        // candidate.
         let killer = ctx.player;
         let range = ctx.world.cfg.character.alt_party_range;
         let started = |ctx: &mut QuestCtx, oid: i32| {

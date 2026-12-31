@@ -1,26 +1,5 @@
-//! Fake players (Mobius `Custom/FakePlayers.ini`, `EnableFakePlayers` — False
-//! on this dist): NPCs whose template carries a `<fakePlayer>` holder.
-//!
-//! Ported here: their look (`FakePlayerInfo`, a `CharInfo` in place of
-//! `NpcInfo`, and `Npc.sendInfo`'s private-store title),
-//! `FakePlayerChatManager` (a whisper answered from `FakePlayerChatData.xml`,
-//! `//fakechat`), and the shared pieces of the name lookups that consult
-//! `FakePlayerData` (whisper, block, party, trade, duel, post, vote, clan and
-//! friend invites, couple actions): each such request is played out against the fake player
-//! and refused ten seconds later.
-//!
-//! Round 43 adds the combat side: `Monster.isAutoAttackable`'s fake arm, the
-//! `PvP` flag a fake player raises when it strikes a playable (its script value,
-//! dropped again by `custom/FakePlayers/PvpFlaggingStopTask`) and the one a
-//! player raises striking it, the kill rewards both ways (`Npc.doDie`'s karma
-//! / `PvP`, `Player.doDie`'s 150 reputation off the fake player), its shots,
-//! and the aggro picks of `AttackableAI.thinkActive`. Round 44 adds its loot:
-//! `Attackable.doItemDrop`'s fake-killer drops (`FakePlayerCanDropItems`) and
-//! `AttackableAI.thinkActive`'s pickup of them (`FakePlayerCanPickup`).
-//!
-//! With the system off no template keeps a holder and `FakePlayerData` is
-//! empty, so none of this is reached: [`is_fake`] answers false for every
-//! object before it reads a template.
+//! With fake players off no template keeps a holder, so [`is_fake`] is false
+//! for everything before any template lookup.
 
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers;
@@ -34,59 +13,36 @@ use data::model::npc::Npc;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self as sp, SmParam, sm_ids};
 
-/// `FakePlayerChatManager.MIN_DELAY` / `MAX_DELAY`.
 const MIN_DELAY_MS: i32 = 5000;
 const MAX_DELAY_MS: i32 = 15000;
-/// The fake-player branches' `ThreadPool.schedule(() -> scheduleDeny(..), 10000)`.
 const DENY_DELAY_MS: u64 = 10_000;
 
-/// Which request a scheduled refusal answers (each Java packet's own
-/// `scheduleDeny`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum DenyKind {
-    /// `RequestJoinParty`.
     Party,
-    /// `TradeRequest`.
     Trade,
-    /// `RequestDuelStart`.
     Duel,
-    /// `RequestJoinPledge`.
     Pledge,
-    /// `RequestFriendInvite`.
     Friend,
-    /// `SocialAction.useCoupleSocial`.
     Couple,
 }
 
-/// The `<fakePlayer>` holder of the NPC `npc_oid` (`getTemplate().
-/// getFakePlayerInfo()`), `None` for any other object (`isFakePlayer()`).
 pub(crate) fn info(world: &World, npc_oid: i32) -> Option<&FakePlayerInfo> {
-    // No template registered (the system off): skip the template lookup on
-    // every NPC info.
+    // With no fake player templates, skip the template lookup on every NPC
+    // info.
     if world.data.npc_data.fake_players().is_empty() {
         return None;
     }
     super::npc_template(world, npc_oid)?.fake_player.as_deref()
 }
 
-/// `isFakePlayer()`.
 pub(crate) fn is_fake(world: &World, oid: i32) -> bool {
     info(world, oid).is_some()
 }
 
-/// `Creature.getFakePlayerDrops()`: the ground items a fake player's kills
-/// dropped for it to pick up (`FakePlayerCanPickup`), oldest first. Java
-/// clears the list at `onSpawn`; a respawned NPC is a new entity here, so it
-/// starts without one.
 #[derive(bevy_ecs::component::Component, Debug, Default)]
 pub(crate) struct FakePlayerDrops(pub Vec<i32>);
 
-/// `Attackable.doItemDrop`'s fake-player arm (`mainDamageDealer.isFakePlayer()
-/// && FAKE_PLAYER_CAN_DROP_ITEMS`), for the `drops` already rolled against
-/// the fake player: what the auto-loot test would loot goes nowhere (a fake
-/// player has no bag); a herb under `AutoLootHerbs` is trigger-cast on the
-/// fake player; anything else lands around the corpse, protected for the fake
-/// player, and with `FakePlayerCanPickup` joins its drop list.
 pub(crate) fn drop_loot(world: &mut World, victim: i32, fake: i32, drops: Vec<(i32, i64)>) {
     let flying = super::npc_template(world, victim).is_some_and(|t| t.flying);
     let is_raid = super::bosses::raid_curse::gives_raid_curse(world, victim);
@@ -101,7 +57,6 @@ pub(crate) fn drop_loot(world: &mut World, victim: i32, fake: i32, drops: Vec<(i
             || flying
             || (!herb && ((!is_raid && cfg.auto_loot) || (is_raid && cfg.auto_loot_raids)));
         if auto_looted {
-            // "do nothing"
         } else if cfg.auto_loot_herbs && herb {
             cast_item_skills(world, fake, item_id);
         } else if let Some(dropped) = crate::game_loop::items::ground_items::drop_item_from_npc(
@@ -118,9 +73,6 @@ pub(crate) fn drop_loot(world: &mut World, victim: i32, fake: i32, drops: Vec<(i
     }
 }
 
-/// `for (SkillHolder h : item.getAllSkills()) SkillCaster.triggerCast(fake,
-/// null, h.getSkill(), null, false)` then `broadcastInfo()` — a herb a fake
-/// player takes works on it at once.
 fn cast_item_skills(world: &mut World, fake: i32, item_id: i32) {
     let skills: Vec<(i32, i32)> = world.data.item_data.get(item_id).map_or_default(|t| {
         t.item_skills
@@ -142,12 +94,6 @@ fn cast_item_skills(world: &mut World, fake: i32, item_id: i32) {
     super::introduce_npc(world, fake);
 }
 
-/// `AttackableAI.thinkActive`'s fake-player branch with a drop list: out of
-/// combat, the last item dropped is walked to (past 50 in 2D) or picked up —
-/// `Item.pickupMe` (the `GetItem` broadcast, off the ground) and a herb's
-/// skills cast on the picker — an item gone from the ground is struck off,
-/// and the fake player runs. False with no drop list, where the aggro pick
-/// runs instead.
 pub(crate) fn think_pickup(world: &mut World, npc: i32) -> bool {
     let Some(&dropped) = world
         .objects
@@ -209,9 +155,6 @@ pub(crate) fn think_pickup(world: &mut World, npc: i32) -> bool {
     true
 }
 
-/// `Monster.isAutoAttackable`'s first arm, for a fake player of a monster
-/// type: `FAKE_PLAYER_AUTO_ATTACKABLE || isInCombat() || attacker.isMonster()
-/// || (getScriptValue() > 0)`. `None` for any other target.
 pub(crate) fn monster_auto_attackable(world: &World, attacker: i32, target: i32) -> Option<bool> {
     info(world, target)?;
     if !super::npc_template(world, target)?.is_monster() {
@@ -228,24 +171,16 @@ pub(crate) fn monster_auto_attackable(world: &World, attacker: i32, target: i32)
     )
 }
 
-/// "Check if fake players should aggro each other": `isFakePlayer() &&
-/// !FAKE_PLAYER_AGGRO_FPC && other.isFakePlayer()` — `Creature.doAttack`,
-/// `Attackable.addDamageHate` and `RealDamage` then do nothing.
+/// Fake players do not aggro each other unless `FakePlayerAggroFPC`.
 pub(crate) fn spares(world: &World, a: i32, b: i32) -> bool {
     !world.cfg.custom_misc.fake_player_aggro_fpc && is_fake(world, a) && is_fake(world, b)
 }
 
-/// The fake player's `getScriptValue()` — 0 unflagged, 1 in combat, 2
-/// blinking (`PvpFlaggingStopTask`), drawn as its pvp flag.
+/// 0 unflagged, 1 in combat, 2 blinking; drawn as its `PvP` flag.
 fn script_value(world: &World, npc: i32) -> i32 {
     world.comp_or(npc, 0, |n: &Npc| n.script_value)
 }
 
-/// `Player.doAutoAttack`, `Summon.doAttack` and `SkillCaster.callSkill`:
-/// `if (target.isFakePlayer() && !FAKE_PLAYER_AUTO_ATTACKABLE)
-/// player.updatePvPStatus()` — striking a fake player flags the player as
-/// striking a player would. `striker` may be a summon, whose acting player
-/// (`caster.asPlayer()`) is flagged.
 pub(crate) fn flag_striker(world: &mut World, striker: i32, target: i32) {
     if world.cfg.custom_misc.fake_player_auto_attackable || !is_fake(world, target) {
         return;
@@ -256,11 +191,6 @@ pub(crate) fn flag_striker(world: &mut World, striker: i32, target: i32) {
     }
 }
 
-/// `Creature.doAutoAttack`'s and `SkillCaster.callSkill`'s fake-player arm: a
-/// fake player striking a playable or another fake player (without
-/// `FakePlayerAutoAttackable`) goes "in combat" — script value 1, a fresh
-/// `FakePlayerInfo` to show the flag, and `PvpFlaggingStopTask`'s
-/// `FLAG_CHECK`.
 pub(crate) fn flag_on_strike(world: &mut World, npc: i32, target: i32) {
     if world.cfg.custom_misc.fake_player_auto_attackable || !is_fake(world, npc) {
         return;
@@ -281,9 +211,6 @@ pub(crate) fn flag_on_strike(world: &mut World, npc: i32, target: i32) {
     notify_flag_check(world, npc);
 }
 
-/// The fake player's `getTarget()`: its own selection when a script set one,
-/// else, while it fights, the most hated creature it is attacking (the port's
-/// NPC AI keeps its target as the aggro list).
 pub(crate) fn npc_target(world: &World, npc: i32) -> Option<i32> {
     crate::game_loop::combat::target::current(world, npc).or_else(|| {
         let attacking = world
@@ -300,12 +227,8 @@ pub(crate) fn npc_target(world: &World, npc: i32) -> Option<i32> {
     })
 }
 
-/// `PvpFlaggingStopTask`'s script name, which the engine notifies
-/// (`ScriptManager.getScript("PvpFlaggingStopTask")`).
 pub(crate) const PVP_FLAGGING_STOP_TASK: &str = "PvpFlaggingStopTask";
 
-/// `ScriptManager.getScript("PvpFlaggingStopTask").notifyEvent("FLAG_CHECK",
-/// npc, null)`.
 fn notify_flag_check(world: &mut World, npc: i32) {
     crate::game_loop::quests::dispatch::process_quest_event(
         world,
@@ -317,12 +240,6 @@ fn notify_flag_check(world: &mut World, npc: i32) {
     );
 }
 
-/// `Npc.doDie`'s fake-player arm: a playable's kill of an unflagged fake
-/// player with no karma (`isScriptValue(0) && getReputation() >= 0`) costs
-/// the killer's player karma and counts a PK (`FakePlayerUnflaggedKillsKarma`),
-/// with the PK reward item; any other counts a `PvP` kill
-/// (`FakePlayerKillsRewardPvP`) with the `PvP` reward item. The announcement
-/// lines (`AnnouncePkPvP`, off on this dist) are not ported for any kill.
 pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
     use crate::game_loop::combat::pvp;
     use data::enums::UserInfoType;
@@ -347,7 +264,6 @@ pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
         if !kill_karma {
             return;
         }
-        // `Formulas.calculateKarmaGain(getPkKills(), killer.isSummon())`.
         let gain = if crate::game_loop::servitor::owner_of(world, killer).is_some() {
             pvp::calculate_summon_karma_gain(pk_kills)
         } else {
@@ -389,8 +305,6 @@ pub(crate) fn on_killed(world: &mut World, npc: i32, killer: i32) {
     }
 }
 
-/// `Npc.doDie`'s "announce pk" / "announce pvp" (`AnnouncePkPvP`): the
-/// player who killed the fake player, unless a GM, is named with it.
 fn announce_kill(world: &World, player: i32, npc: i32, pk: bool) {
     if helpers::is_gm(world, player) {
         return;
@@ -400,10 +314,6 @@ fn announce_kill(world: &World, player: i32, npc: i32, pk: bool) {
     crate::game_loop::combat::pvp::announce_pk_pvp(world, &killer, &target, pk);
 }
 
-/// `Player.doDie`'s fake-player line: `if (fpcKill && FAKE_PLAYER_KILL_KARMA
-/// && (_pvpFlag == 0) && (getReputation() >= 0)) killer.setReputation(
-/// killer.getReputation() - 150)` — a fake player that kills an unflagged
-/// player with no karma turns red, and is then a free kill ([`on_killed`]).
 pub(crate) fn on_player_killed(world: &mut World, player: i32, killer: i32) {
     if !world.cfg.custom_misc.fake_player_kill_karma || !is_fake(world, killer) {
         return;
@@ -424,9 +334,6 @@ pub(crate) fn on_player_killed(world: &mut World, player: i32, killer: i32) {
     }
 }
 
-/// `World.getVisibleObjectsInRange(npc, Creature.class, range)` less the dead:
-/// the players and NPCs of the surrounding regions, in its instance, within
-/// `range` in 3D.
 fn live_creatures_in_range(world: &World, npc: i32, range: f64) -> Vec<i32> {
     let (Some(region), Some(me)) = (
         crate::game_loop::space::position::region_cell_of(world, npc),
@@ -455,13 +362,7 @@ fn live_creatures_in_range(world: &World, npc: i32, range: f64) -> Vec<i32> {
     out
 }
 
-/// `AttackableAI.thinkActive`'s fake-player branch (`npc.isFakePlayer() &&
-/// npc.isAggressive()`, its drop list empty): of the creatures in aggro range
-/// it may pick — a fake player with `FakePlayerAggroFPC`, a monster that is no
-/// fake player with `FakePlayerAggroMonsters`, a player with
-/// `FakePlayerAggroPlayers` — the nearest in 2D it does not hate yet takes 1
-/// hate (`addDamageHate(nearestTarget, 0, 1)`). No line of sight, no
-/// `isAggressiveTowards`: Java asks neither.
+/// Takes the nearest in 2D, with no line-of-sight or aggression check.
 pub(crate) fn pick_target(world: &mut World, npc: i32, aggro_range: i32) {
     let cfg = &world.cfg.custom_misc;
     let (fpc, monsters, players) = (
@@ -506,12 +407,6 @@ pub(crate) fn pick_target(world: &mut World, npc: i32, aggro_range: i32) {
     }
 }
 
-/// The fake-player leg of `AttackableAI.thinkActive`'s aggro scan, for an
-/// aggressive monster or a guard (`range` 500): each fake player in range that
-/// `isAggressiveTowards` passes — alive, not invulnerable, open to this NPC
-/// (`isAutoAttackable`) and in sight — is noticed with `addDamageHate(t, 0,
-/// 0)` while it is not hated; a fake player scanning only with
-/// `FakePlayerAggroFPC`. Nothing without fake player templates.
 pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
     if world.data.npc_data.fake_players().is_empty() {
         return;
@@ -522,10 +417,6 @@ pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
     let Some(from) = crate::game_loop::space::position::maybe_position(world, npc) else {
         return;
     };
-    // `isAggressiveTowards`' `me.isMonster()` arm, for a target with no player
-    // behind it: without `AltMobAgroInPeaceZone` (True on the dist) a monster
-    // leaves alone a fake player standing in a peace zone that is also a
-    // `NO_PVP` one.
     let peace_spared = !world.cfg.npc.alt_mob_agro_in_peace_zone
         && super::npc_template(world, npc).is_some_and(data::npc_data::NpcTemplate::is_monster);
     let seen: Vec<i32> = live_creatures_in_range(world, npc, range)
@@ -553,14 +444,11 @@ pub(crate) fn notice_fake_players(world: &mut World, npc: i32, range: f64) {
                 .objects
                 .get_component_mut::<data::model::npc::AggroList>(&npc)
         {
-            // `addDamageHate(t, 0, 0)`: a zero aggro adds 1.
             aggro.0.entry(t).or_default().hate += 1.0;
         }
     }
 }
 
-/// `FakePlayerData.isTalkable(name)` and, when it is, `getProperName(name)`:
-/// the fake player's name as written.
 pub(crate) fn talkable_name(world: &World, name: &str) -> Option<String> {
     let data = world.data.npc_data.fake_players();
     if !data.is_talkable(name) {
@@ -569,9 +457,6 @@ pub(crate) fn talkable_name(world: &World, name: &str) -> Option<String> {
     data.proper_name(name).map(str::to_string)
 }
 
-/// `object.getName()` of any world object — a player's name or an NPC's —
-/// for the lookups that start from an object id (`TradeRequest`,
-/// `RequestVoteNew`, `RequestJoinPledge`).
 pub(crate) fn object_name(world: &World, oid: i32) -> Option<String> {
     if let Some(p) = world.objects.get_component::<data::model::Player>(&oid) {
         return Some(p.name.clone());
@@ -579,8 +464,6 @@ pub(crate) fn object_name(world: &World, oid: i32) -> Option<String> {
     super::npc_template(world, oid).map(|t| t.name.clone())
 }
 
-/// `World.getVisibleObjectsInRange(player, Npc.class, range)` holding one
-/// whose `getName()` is `name`.
 pub(crate) fn npc_named_in_range(world: &World, viewer: i32, name: &str, range: f64) -> bool {
     let Some(region) = crate::game_loop::space::position::region_cell_of(world, viewer) else {
         return false;
@@ -594,7 +477,6 @@ pub(crate) fn npc_named_in_range(world: &World, viewer: i32, name: &str, range: 
     })
 }
 
-/// `player.blockRequest()` and the 10 s `scheduleDeny`.
 pub(crate) fn schedule_deny(world: &mut World, oid: i32, kind: DenyKind, name: &str) {
     requests::block_request(world, oid);
     let at = world.tick + ms_to_ticks(DENY_DELAY_MS);
@@ -608,7 +490,6 @@ pub(crate) fn schedule_deny(world: &mut World, oid: i32, kind: DenyKind, name: &
     );
 }
 
-/// The `scheduleDeny` bodies: the refusal, then `onTransactionResponse()`.
 pub(crate) fn deny(world: &mut World, oid: i32, kind: DenyKind, name: &str) {
     if world
         .objects
@@ -619,8 +500,6 @@ pub(crate) fn deny(world: &mut World, oid: i32, kind: DenyKind, name: &str) {
     }
     let text = || [SmParam::Text(name.to_string())];
     match kind {
-        // Java tells an inviter without a party "The party has dispersed"; as
-        // for a real player's decline, there was none.
         DenyKind::Party => helpers::send_sm_to_player(
             world,
             oid,
@@ -658,8 +537,6 @@ pub(crate) fn deny(world: &mut World, oid: i32, kind: DenyKind, name: &str) {
     requests::on_transaction_response(world, oid);
 }
 
-/// The live NPC of the fake player `fpc_name` (`SpawnTable.getAnySpawn(
-/// getNpcIdByName(name)).getLastSpawn()`).
 fn spawned_npc(world: &World, fpc_name: &str) -> Option<i32> {
     let npc_id = world
         .data
@@ -669,9 +546,6 @@ fn spawned_npc(world: &World, fpc_name: &str) -> Option<i32> {
     world.npcs_with_id(npc_id).first().copied()
 }
 
-/// `FakePlayerChatManager.sendChat`: the fake player whispers `message` to
-/// `player` — `CreatureSay(npc, WHISPER, fpcName, message)`, whose whisper
-/// tail is a 0 mask and the NPC's level. Nothing without a spawned NPC.
 pub(crate) fn send_chat(world: &World, player: i32, fpc_name: &str, message: &str) {
     let Some(npc) = spawned_npc(world, fpc_name) else {
         return;
@@ -679,12 +553,9 @@ pub(crate) fn send_chat(world: &World, player: i32, fpc_name: &str, message: &st
     let level = super::npc_template(world, npc).map_or(0, |t| t.level);
     let say = sp::creature_say(npc, ChatType::Whisper, fpc_name, message, Some((0, level)));
     helpers::send_to_player(world, player, say.clone());
-    // `CreatureSay.runImpl`: the receiver's snoopers see it too.
     crate::game_loop::social::chat::snoop::mirror_say(world, player, &say);
 }
 
-/// `FakePlayerChatManager.manageChat(player, fpcName, message)`: the answer
-/// comes 5 to 15 seconds later.
 pub(crate) fn manage_chat(world: &mut World, player: i32, fpc_name: &str, message: &str) {
     let delay = world.draw_range(MIN_DELAY_MS, MAX_DELAY_MS);
     let at = world.tick + ms_to_ticks(delay);
@@ -698,7 +569,6 @@ pub(crate) fn manage_chat(world: &mut World, player: i32, fpc_name: &str, messag
     );
 }
 
-/// `Rnd.nextBoolean() ? a : Rnd.nextBoolean() ? b : c`.
 #[expect(
     clippy::same_functions_in_if_condition,
     reason = "every test is a fresh roll"
@@ -713,9 +583,6 @@ fn pick3<'a>(world: &World, a: &'a str, b: &'a str, c: &'a str) -> &'a str {
     }
 }
 
-/// `FakePlayerChatManager.manageResponce`: the "can you see me" question,
-/// then every matching row of the table (this fake player's or `ALL`'s)
-/// answers with one of its answers — each match sends its own line.
 pub(crate) fn manage_response(world: &mut World, player: i32, fpc_name: &str, message: &str) {
     if world
         .objects
@@ -780,12 +647,6 @@ pub(crate) fn manage_response(world: &mut World, player: i32, fpc_name: &str, me
     }
 }
 
-/// `ChatWhisper`'s fake-player branch (`FAKE_PLAYERS_ENABLED &&
-/// getProperName(target) != null`): `None` when `target` names no fake
-/// player, else handled — a talkable one with `FakePlayerChat` on gets the
-/// echo (`CreatureSay(activeChar, null, "->" + name, …)`: the GM bit and the
-/// level as the mask) and an answer later; with the chat off it is message
-/// refusal; a mute one is not online.
 pub(crate) fn whisper(
     world: &mut World,
     client_id: u32,
@@ -842,7 +703,6 @@ pub(crate) fn whisper(
     Some(())
 }
 
-/// `new FakePlayerInfo(npc)`: the fake player drawn as a player.
 pub(crate) fn info_bytes(world: &World, npc_oid: i32) -> Option<bytes::Bytes> {
     let fpc = info(world, npc_oid)?;
     let mut v = data::model::npc::NpcView::of(&world.objects, npc_oid)?;
@@ -856,9 +716,6 @@ pub(crate) fn info_bytes(world: &World, npc_oid: i32) -> Option<bytes::Bytes> {
     )))
 }
 
-/// `Npc.sendInfo`'s private-store support: the store title a fake player
-/// with a `privateStoreType` and a message shows (1 sell, 3 buy, 5
-/// manufacture, 8 package sell).
 pub(crate) fn store_message(world: &World, npc_oid: i32) -> Option<Vec<u8>> {
     let fpc = info(world, npc_oid)?;
     let message = fpc.private_store_message.as_str();

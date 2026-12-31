@@ -1,33 +1,3 @@
-//! Airships — the port of `AirShip`, `AirShipAI`, the `Vehicle` half they
-//! use, `AirShipManager.getNewAirShip` and the `AirShipGludioGracia` script
-//! (Salvation's Java; Essence has none).
-//!
-//! The regularly scheduled airship flies between the Wharf of Gludio Airships
-//! and the Keucereus Alliance Base:
-//! - it waits a minute at a dock, where the Flight Device (32609 at Gludio,
-//!   32607 at Keucereus) lets players board;
-//! - it flies to the warp gate and jumps (a path point with speed 0 is a
-//!   teleport of the ship and everyone aboard), waits 5 s, and flies on;
-//! - on arrival everyone aboard is set down at the dock, and the device
-//!   announces the next departure.
-//!
-//! Riders carry the same `InVehicle` as boat passengers, so what Java refuses
-//! with `isInBoat() || isInAirShip()` (bookmarks, logging out into an offline
-//! shop, enchanting, …) refuses on an airship too. On board a player cannot
-//! use skills or summon, and stands where the ship is; `MoveToLocationInAirShip`
-//! moves them about the deck.
-//!
-//! Movement is the boats' model: the ship is told to fly to a point, arrives
-//! after distance / speed, and is put there; riders go with it. Between the
-//! two its position is read off the line, so a captain can turn or stop it
-//! mid-flight. Clan airships are `clan_airships`.
-//!
-//! Java bug fixed here:
-//! - **F54** `AirShipGludioGracia` looks for a dock's Flight Device once and
-//!   keeps the answer, even "none": a device not yet spawned at the first
-//!   announcement silenced that dock for good. The device is looked up at
-//!   each announcement.
-
 use crate::game_loop::helpers;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -43,19 +13,14 @@ use data::model::region::region_of;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{self as sp, sm_ids};
 
-/// `getNewAirShip`: `setMoveSpeed(280)`, `setRotationSpeed(2000)`.
 const MOVE_SPEED: i32 = 280;
 const ROTATION_SPEED: i32 = 2000;
-/// `new VehiclePathPoint(x, y, z)`: `_moveSpeed = 350`, `_rotationSpeed =
-/// 4000`.
 const PATH_MOVE_SPEED: i32 = 350;
 const PATH_ROTATION_SPEED: i32 = 4000;
-/// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
 
-/// `VehiclePathPoint`: a point to fly to, or with `speed` 0 a point to jump
-/// to, facing `heading`. On a point flown to, `heading` is the point's
-/// `rotationSpeed` (Java keeps both in the one field).
+/// With `speed` 0 the point is a jump, facing `heading`; on a point flown to,
+/// `heading` is the rotation speed.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct PathPoint {
     pub x: i32,
@@ -65,8 +30,6 @@ pub(crate) struct PathPoint {
     pub heading: i32,
 }
 
-/// `new VehiclePathPoint(x, y, z)`: 350 and 4000, which the scheduled ship
-/// takes up on its first point (it was spawned at 280 / 2000).
 const fn p(x: i32, y: i32, z: i32) -> PathPoint {
     PathPoint {
         x,
@@ -87,55 +50,41 @@ const fn jump(x: i32, y: i32, z: i32, heading: i32) -> PathPoint {
     }
 }
 
-/// An airship (`AirShip`, or `ControllableAirShip` when `owner_id` is set):
-/// where it is going and who drives it.
 #[derive(Component, Debug, Clone, Default)]
 pub(crate) struct AirShip {
-    /// `_dockId`; 0 in flight.
+    /// 0 in flight.
     pub dock_id: i32,
-    /// `_oustLoc`: where riders are set down.
     pub oust: (i32, i32, i32),
-    /// `_currentPath` and `_runState`.
     pub path: Option<&'static [PathPoint]>,
     pub run_state: usize,
-    /// `getStat().getMoveSpeed()` before the empty-tank penalty.
+    /// Speed before the empty-tank penalty.
     pub speed: i32,
-    /// `getStat().getRotationSpeed()`, what `ExAirShipInfo` reports.
     pub rotation: i32,
-    /// The flight in progress: from where, since when, for how long, to
-    /// where. `move_seq` names it, so a retargeted ship ignores the old
-    /// arrival.
+    /// The flight in progress; `move_seq` names it, so that a retargeted ship
+    /// ignores the old arrival.
     pub moving_to: Option<(i32, i32, i32)>,
     pub from: (i32, i32, i32),
     pub start_tick: u64,
     pub travel_ticks: u64,
     pub move_seq: u32,
-    /// `Vehicle.isTeleporting()`: mid-jump, when riders teleported with it
-    /// stay aboard.
+    /// Mid-jump: riders teleported with the ship stay aboard.
     pub teleporting: bool,
-    /// The scheduled route's step (`AirShipGludioGracia._cycle`), for a ship
-    /// that has one.
     pub cycle: Option<u8>,
-    /// `ControllableAirShip`: the clan (or player) that owns it; 0 for the
-    /// scheduled ship.
+    /// The owning clan or player; 0 for the scheduled ship.
     pub owner_id: i32,
-    /// `_helmId`, `_captain`, `_fuel`, `_maxFuel`.
     pub helm_id: i32,
     pub captain: i32,
     pub fuel: i32,
     pub max_fuel: i32,
-    /// The docks (`clan_airships::DOCKS` bits) whose zone the ship is in.
+    /// One bit per `clan_airships::DOCKS` zone the ship is in.
     pub zones: u8,
 }
 
 impl AirShip {
-    /// `ControllableAirShip`?
     pub(crate) fn is_controllable(&self) -> bool {
         self.owner_id != 0
     }
 
-    /// `ControllableAirShipStat.getMoveSpeed`: an empty tank away from a dock
-    /// crawls at 5%.
     pub(crate) fn move_speed(&self) -> f64 {
         let speed = f64::from(self.speed);
         if self.is_controllable() && self.dock_id == 0 && self.fuel <= 0 {
@@ -146,9 +95,6 @@ impl AirShip {
     }
 }
 
-// --- AirShipGludioGracia -----------------------------------------------------
-
-/// Flight Devices: Keucereus, Gludio.
 pub(crate) const CONTROLLERS: [i32; 2] = [32607, 32609];
 const GLUDIO_DOCK_ID: i32 = 10;
 const GRACIA_DOCK_ID: i32 = 11;
@@ -200,8 +146,6 @@ const DEPARTED_FOR_ADEN: i32 = 1_800_221;
 const ARRIVED_FOR_GRACIA: i32 = 1_800_222;
 const DEPARTED_FOR_GRACIA: i32 = 1_800_223;
 
-/// `new AirShipGludioGracia()`: the ship at the Gludio dock, leaving in a
-/// minute. Returns its object id.
 pub(crate) fn spawn_gludio_gracia(world: &mut World) -> i32 {
     let ship = new_ship(world, (-149_378, 252_552, 198), 33837);
     if let Some(a) = world.objects.get_component_mut::<AirShip>(&ship) {
@@ -214,7 +158,6 @@ pub(crate) fn spawn_gludio_gracia(world: &mut World) -> i32 {
     ship
 }
 
-/// `AirShipGludioGracia.run`: the next step of the schedule.
 pub(crate) fn run_schedule(world: &mut World, ship: i32) {
     let Some(cycle) = world
         .objects
@@ -265,8 +208,6 @@ pub(crate) fn run_schedule(world: &mut World, ship: i32) {
     set(world, &|a| a.cycle = Some((cycle + 1) % 8));
 }
 
-/// `broadcastInGludio` / `broadcastInGracia`: the Flight Device within 600 of
-/// the ship shouts (F54: looked up every time).
 fn shout_at_dock(world: &World, ship: i32, npc_string: i32) {
     let Some(at) = maybe_position(world, ship) else {
         return;
@@ -288,13 +229,10 @@ fn shout_at_dock(world: &World, ship: i32, npc_string: i32) {
     crate::game_loop::npc::say::npc_say_typed(world, device, NPC_SHOUT, npc_string);
 }
 
-/// `AirShipGludioGracia.onEvent`: any event from a Flight Device boards the
-/// ship docked nearby, unless the player is in no state to.
 pub(crate) fn board_from_device(world: &mut World, player: i32) {
     if refuse_boarding(world, player) {
         return;
     }
-    // `_ship.isInDock() && getVisibleObjects(player, AirShip.class).contains(_ship)`.
     let Some(region) = crate::game_loop::space::position::region_cell_of(world, player) else {
         return;
     };
@@ -311,8 +249,6 @@ pub(crate) fn board_from_device(world: &mut World, player: i32) {
     }
 }
 
-/// The boarding refusals of `AirShipGludioGracia.onEvent` and
-/// `AirShipController`'s "board", in Java's order; sends the one that applies.
 pub(crate) fn refuse_boarding(world: &World, player: i32) -> bool {
     let Some(sm) = boarding_refusal(world, player) else {
         return false;
@@ -366,9 +302,6 @@ fn boarding_refusal(world: &World, player: i32) -> Option<i16> {
     None
 }
 
-// --- The ship ----------------------------------------------------------------
-
-/// `getNewAirShip(x, y, z, heading)`.
 pub(crate) fn new_ship(world: &mut World, (x, y, z): (i32, i32, i32), heading: i32) -> i32 {
     let oid = world.next_npc_object_id;
     world.next_npc_object_id += 1;
@@ -388,8 +321,6 @@ pub(crate) fn new_ship(world: &mut World, (x, y, z): (i32, i32, i32), heading: i
     oid
 }
 
-/// `spawnMe`: everyone near learns of the ship, and it takes up the dock
-/// zone it appeared in.
 pub(crate) fn show(world: &mut World, ship: i32) {
     let Some(at) = maybe_position(world, ship) else {
         return;
@@ -398,28 +329,22 @@ pub(crate) fn show(world: &mut World, ship: i32) {
     apply_zones(world, ship);
 }
 
-/// `Vehicle.isTeleporting()`.
 pub(crate) fn is_teleporting(world: &World, ship: i32) -> bool {
     world.comp_is::<AirShip>(ship, |a| a.teleporting)
 }
 
-/// Is this object an airship?
 pub(crate) fn is_air_ship(world: &World, oid: i32) -> bool {
     world.objects.has_component::<AirShip>(&oid)
 }
 
-/// `Player.isInAirShip()`.
 pub(crate) fn in_air_ship(world: &World, player: i32) -> bool {
     ship_of(world, player).is_some()
 }
 
-/// `Player.getAirShip()`.
 pub(crate) fn ship_of(world: &World, player: i32) -> Option<i32> {
     boats::vehicle_of(world, player).filter(|&v| is_air_ship(world, v))
 }
 
-/// The airship `player` rides, when `oid` is its helm (`Action`'s
-/// `getAirShip().getHelmObjectId() == _objectId`).
 pub(crate) fn helm_ship(world: &World, player: i32, oid: i32) -> Option<i32> {
     let ship = ship_of(world, player)?;
     world
@@ -429,13 +354,11 @@ pub(crate) fn helm_ship(world: &World, player: i32, oid: i32) -> Option<i32> {
         .then_some(ship)
 }
 
-/// `ControllableAirShip._captain`: who steers the ship, if anyone.
 pub(crate) fn captain_of(world: &World, ship: i32) -> Option<i32> {
     let captain = world.objects.get_component::<AirShip>(&ship)?.captain;
     (captain != 0).then_some(captain)
 }
 
-/// `ExAirShipInfo`: a clan airship adds its captain, helm and fuel.
 pub(crate) fn info(world: &World, ship: i32) -> Vec<u8> {
     let (x, y, z, heading) = world
         .objects
@@ -455,15 +378,12 @@ pub(crate) fn info(world: &World, ship: i32) -> Vec<u8> {
     )
 }
 
-/// `updateAbnormalVisualEffects`: `ExAirShipInfo` to everyone near.
 pub(crate) fn broadcast_info(world: &World, ship: i32) {
     if let Some(at) = maybe_position(world, ship) {
         broadcast::broadcast_near_region(world, region_of(at.x, at.y, at.z), &info(world, ship));
     }
 }
 
-/// `AirShip.sendInfo` + `AirShipAI.describeStateToPlayer`: the ship, and
-/// where it is flying.
 pub(crate) fn description(world: &World, ship: i32) -> Vec<Vec<u8>> {
     let mut out = vec![info(world, ship)];
     if let (Some(to), Some(from)) = (
@@ -478,9 +398,6 @@ pub(crate) fn description(world: &World, ship: i32) -> Vec<Vec<u8>> {
     out
 }
 
-/// What `Player.sendInfo` follows a rider's `CharInfo` with: `ExGetOnAirShip`
-/// on an airship, `GetOnVehicle` on a ferry. On a lift it is the `CharInfo`
-/// alone that says so.
 pub(crate) fn rider_packet(world: &World, player: i32) -> Option<Vec<u8>> {
     let v = world.objects.get_component::<InVehicle>(&player)?;
     if crate::game_loop::space::shuttles::is_shuttle(world, v.boat_object_id) {
@@ -493,7 +410,6 @@ pub(crate) fn rider_packet(world: &World, player: i32) -> Option<Vec<u8>> {
     })
 }
 
-/// `Vehicle.runEngine(delay)`: only the scheduled ship has an engine.
 fn run_engine(world: &mut World, ship: i32, ms: u64) {
     if world
         .objects
@@ -507,8 +423,6 @@ fn run_engine(world: &mut World, ship: i32, ms: u64) {
     }
 }
 
-/// `Vehicle.executePath`: fly to the first point (whatever its speed), taking
-/// its speed and rotation speed where they are set.
 pub(crate) fn execute_path(world: &mut World, ship: i32, path: &'static [PathPoint]) {
     if let Some(a) = world.objects.get_component_mut::<AirShip>(&ship) {
         a.path = Some(path);
@@ -522,11 +436,6 @@ pub(crate) fn execute_path(world: &mut World, ship: i32, path: &'static [PathPoi
     }
 }
 
-/// `if (point.getMoveSpeed() > 0) setMoveSpeed(…)`, `if
-/// (point.getRotationSpeed() > 0) setRotationSpeed(…)`. A jump point's
-/// `rotationSpeed` is its heading and is not taken up (Java's
-/// `moveToNextRoutePoint` turns it into the heading before it gets here; on a
-/// path's first point Java would take it, but no path starts with a jump).
 fn take_point_speeds(a: &mut AirShip, point: &PathPoint) {
     if point.speed > 0 {
         a.speed = point.speed;
@@ -536,12 +445,10 @@ fn take_point_speeds(a: &mut AirShip, point: &PathPoint) {
     }
 }
 
-/// `isMoving()`.
 pub(crate) fn is_moving(world: &World, ship: i32) -> bool {
     world.comp_is::<AirShip>(ship, |a| a.moving_to.is_some())
 }
 
-/// Where the ship is right now: along its flight, or where it stands.
 pub(crate) fn current_position(world: &World, ship: i32) -> Option<(i32, i32, i32)> {
     let pos = maybe_position(world, ship)?;
     let Some(a) = world.objects.get_component::<AirShip>(&ship) else {
@@ -553,7 +460,6 @@ pub(crate) fn current_position(world: &World, ship: i32) -> Option<(i32, i32, i3
     })
 }
 
-/// The flight's point at `tick`.
 fn along(a: &AirShip, to: (i32, i32, i32), tick: u64) -> (i32, i32, i32) {
     let t = if a.travel_ticks == 0 {
         1.0
@@ -568,8 +474,6 @@ fn along(a: &AirShip, to: (i32, i32, i32), tick: u64) -> (i32, i32, i32) {
     )
 }
 
-/// `moveToLocation` + `ExMoveToLocationAirShip`, from wherever the ship is
-/// now, with the arrival scheduled.
 pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
     let Some(from) = current_position(world, ship) else {
         return;
@@ -608,16 +512,13 @@ pub(crate) fn fly_to(world: &mut World, ship: i32, to: (i32, i32, i32)) {
     schedule_zone_edge(world, ship);
 }
 
-/// How many ticks `dist` takes at the ship's speed now.
 fn travel_ticks(a: &AirShip, dist: f64) -> u64 {
     let travel_ms = dist / a.move_speed().max(0.01) * 1000.0;
     ms_to_ticks(travel_ms.max(100.0).to_i64()).max(1)
 }
 
-/// Java reads `getMoveSpeed()` on every movement update, so a ship whose
-/// speed changes mid-flight (its tank runs dry or is refilled, it enters or
-/// leaves a dock) flies the rest of the way at the new speed. Sends nothing:
-/// neither does Java (the fuel changes broadcast `ExAirShipInfo` themselves).
+/// Call when the speed may have changed mid-flight (fuel, dock zone), so the
+/// rest is flown at the new speed. Sends nothing.
 pub(crate) fn retime(world: &mut World, ship: i32) {
     if !is_moving(world, ship) {
         return;
@@ -650,7 +551,6 @@ pub(crate) fn retime(world: &mut World, ship: i32) {
     schedule_zone_edge(world, ship);
 }
 
-/// `stopMove` + `ExStopMoveAirShip`: the ship halts where it is.
 pub(crate) fn stop(world: &mut World, ship: i32) {
     let Some(at) = current_position(world, ship) else {
         return;
@@ -669,7 +569,6 @@ pub(crate) fn stop(world: &mut World, ship: i32) {
     apply_zones(world, ship);
 }
 
-/// `ExStopMoveAirShip` to everyone around `at`, where the ship halts.
 fn broadcast_stop(world: &World, ship: i32, at: (i32, i32, i32)) {
     let heading = world.comp_or(ship, 0, |p: &Position| p.heading);
     broadcast::broadcast_near_region(
@@ -679,8 +578,6 @@ fn broadcast_stop(world: &World, ship: i32, at: (i32, i32, i32)) {
     );
 }
 
-/// The ship reaches the point it flew to: it and its riders are put there,
-/// then `moveToNextRoutePoint`.
 pub(crate) fn handle_arrive(world: &mut World, ship: i32, seq: u32) {
     let Some(to) = world
         .objects
@@ -695,15 +592,11 @@ pub(crate) fn handle_arrive(world: &mut World, ship: i32, seq: u32) {
     next_route_point(world, ship);
 }
 
-/// Put the ship at `to`, its region and riders with it. Players the ship
-/// comes into view of are told about it; those it leaves forget it.
 fn place(world: &mut World, ship: i32, to: (i32, i32, i32)) {
     boats::place_vehicle(world, ship, to, description);
     boats::carry_riders(world, ship, to);
 }
 
-/// `Vehicle.moveToNextRoutePoint`: fly on, or jump, or at the path's end hand
-/// back to the schedule.
 fn next_route_point(world: &mut World, ship: i32) {
     let next = world
         .objects
@@ -731,8 +624,6 @@ fn next_route_point(world: &mut World, ship: i32) {
     run_engine(world, ship, 10);
 }
 
-/// `Vehicle.teleToLocation`: riders are teleported with the ship, which
-/// vanishes from where it was and appears at the point, facing its heading.
 fn teleport(world: &mut World, ship: i32, to: PathPoint) {
     let Some(from) = maybe_position(world, ship) else {
         return;
@@ -753,8 +644,6 @@ fn teleport(world: &mut World, ship: i32, to: PathPoint) {
         p.heading = to.heading;
     }
     broadcast::broadcast_near_region(world, region_of(to.x, to.y, to.z), &info(world, ship));
-    // `Player.onTeleported`: `getAirShip().sendInfo(this)`; and to the others
-    // the rider is drawn aboard (`Player.sendInfo`).
     for rider in riders {
         let seat = seat_of(world, rider);
         broadcast::broadcast_including_self(
@@ -774,8 +663,6 @@ pub(super) fn seat_of(world: &World, player: i32) -> (i32, i32, i32) {
     world.comp_or(player, (0, 0, 0), InVehicle::seat)
 }
 
-/// `AirShip.addPassenger`: aboard at the middle of the deck, where the ship
-/// is.
 pub(crate) fn add_passenger(world: &mut World, player: i32, ship: i32) {
     if world.objects.has_component::<InVehicle>(&player) {
         return;
@@ -804,8 +691,6 @@ pub(crate) fn add_passenger(world: &mut World, player: i32, ship: i32) {
         .remove_component::<data::model::components::space::Movement>(&player);
 }
 
-/// Takes the helm from `player` if they are the captain, and answers where the
-/// ship sets people down.
 fn relieve(world: &mut World, ship: i32, player: i32) -> Option<(i32, i32, i32)> {
     let ship = world.objects.get_component_mut::<AirShip>(&ship)?;
     if ship.captain == player {
@@ -814,8 +699,6 @@ fn relieve(world: &mut World, ship: i32, player: i32) -> Option<(i32, i32, i32)>
     Some(ship.oust)
 }
 
-/// `AirShip.oustPlayer` (and `ControllableAirShip`'s, which first relieves a
-/// captain): `ExGetOffAirShip`, then off to the oust point.
 pub(crate) fn oust_player(world: &mut World, ship: i32, rider: i32) {
     let oust = relieve(world, ship, rider);
     let Some(oust) = oust else {
@@ -826,7 +709,6 @@ pub(crate) fn oust_player(world: &mut World, ship: i32, rider: i32) {
     crate::game_loop::death::teleport_player(world, rider, oust.0, oust.1, oust.2);
 }
 
-/// `Vehicle.oustPlayers`: everyone aboard is set down at the oust point.
 fn oust_players(world: &mut World, ship: i32) {
     let aboard = riders(world, ship);
     for rider in aboard {
@@ -834,8 +716,6 @@ fn oust_players(world: &mut World, ship: i32) {
     }
 }
 
-/// `Player.deleteMe` → `oustPlayer` for someone logging out aboard: they will
-/// wake up at the oust point, and a captain lets go of the helm.
 pub(crate) fn on_logout(world: &mut World, player: i32) {
     let Some(ship) = ship_of(world, player) else {
         return;
@@ -847,9 +727,6 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
     }
 }
 
-/// `AirShip.deleteMe`: the ship stops where it is (`stopMove`, with its
-/// `ExStopMoveAirShip`), sets everyone down, leaves its dock zone and is gone;
-/// a clan airship's fuel is kept with its licence.
 pub(crate) fn delete_ship(world: &mut World, ship: i32) {
     if !is_air_ship(world, ship) {
         return;
@@ -889,9 +766,6 @@ pub(crate) fn delete_ship(world: &mut World, ship: i32) {
     }
 }
 
-// --- Dock zones ----------------------------------------------------------------
-
-/// Which docks' zones `(x, y, z)` is in, as a bit per dock.
 fn zones_at(zones: &[Option<&data::zone_data::Zone>], (x, y, z): (i32, i32, i32)) -> u8 {
     zones
         .iter()
@@ -907,8 +781,6 @@ fn dock_zones(world: &World) -> Vec<Option<&data::zone_data::Zone>> {
         .collect()
 }
 
-/// `ZoneRegion.revalidateZones` for a clan airship: the dock zones it has
-/// left and entered since the last look (`onExitZone`, then `onEnterZone`).
 fn apply_zones(world: &mut World, ship: i32) {
     let Some(a) = world.objects.get_component::<AirShip>(&ship) else {
         return;
@@ -924,7 +796,6 @@ fn apply_zones(world: &mut World, ship: i32) {
     set_zones(world, ship, old, new);
 }
 
-/// `removeFromZones`: a deleted ship leaves every dock zone.
 fn leave_zones(world: &mut World, ship: i32) {
     let Some(old) = world
         .objects
@@ -955,13 +826,8 @@ fn set_zones(world: &mut World, ship: i32, old: u8, new: u8) {
     }
 }
 
-/// Sampling step along a flight, in ticks (half a second: 140 units at full
-/// speed).
 const ZONE_SAMPLE_TICKS: u64 = 5;
 
-/// Schedule the moment a clan airship in flight first crosses a dock zone's
-/// edge, if it does before arriving. Java's zone check runs on every position
-/// update; this finds the same moment to within a sampling step.
 fn schedule_zone_edge(world: &mut World, ship: i32) {
     let Some(a) = world.objects.get_component::<AirShip>(&ship) else {
         return;
@@ -989,7 +855,6 @@ fn schedule_zone_edge(world: &mut World, ship: i32) {
     }
 }
 
-/// The ship crosses a dock zone's edge mid-flight.
 pub(crate) fn handle_zone_edge(world: &mut World, ship: i32, seq: u32) {
     if !world
         .objects
@@ -1011,7 +876,6 @@ pub(crate) fn handle_zone_edge(world: &mut World, ship: i32, seq: u32) {
     }
 }
 
-/// `MoveToLocationInAirShip` (ex 0x20): a rider walks about the deck.
 pub(crate) fn handle_move_in_air_ship(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (ship, to, from))) =
         helpers::player_and_fields::<boats::DeckWalk>(world, client_id, body)
@@ -1031,8 +895,6 @@ pub(crate) fn handle_move_in_air_ship(world: &mut World, client_id: u32, body: &
         );
         return;
     }
-    // The bow swing, `isSitting() || isMovementDisabled()`, then
-    // `!isInAirShip()` and the ship id: each an `ActionFailed`.
     let aboard = ship_of(world, player) == Some(ship);
     if crate::game_loop::space::boats::deck_walk_refused(world, player) || !aboard {
         helpers::send_action_failed(world, client_id);

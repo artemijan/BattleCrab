@@ -1,15 +1,3 @@
-//! Nursery (instance template 171) — port of
-//! `dist/game/data/scripts/instances/Nursery/`: twenty-five minutes alone among
-//! Istina's Failed Creations, gathering bio-energy for Soldier Tie, while the
-//! Wild Maguen comes to steal it. Tie pays for it in Tissue Energy Crystals.
-//!
-//! The game's state is Tie's: stage, time, points.
-//!
-//! F246: a Maguen that had stolen a single piece could not be caught. Residue
-//! in the bag of a player who was away when the time ran out was never
-//! counted; Tie takes it when he pays. The counter stayed on the screen when
-//! the game was over.
-
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
@@ -21,31 +9,28 @@ pub const TEMPLATE_ID: i32 = 171;
 
 const TIE: i32 = 33152;
 const MAGUEN: i32 = 19037;
-/// The Failed Creations.
 const MONSTERS: [i32; 5] = [23033, 23034, 23035, 23036, 23037];
 
 const SCORE_ITEM: i32 = 17610;
 const REWARD_ITEM: i32 = 17602;
 
-/// Energy Regeneration, and what Tie makes of it.
+/// Energy Regeneration and the bio-energy points Tie gives for each.
 const ENERGY: [(i32, i32); 3] = [(14228, 40), (14229, 60), (14230, 80)];
 const MAGUEN_STEAL: i32 = 14235;
-/// Its cast range, and the two bodies.
+/// The steal's cast range plus the two bodies.
 const STEAL_REACH: f64 = 100.0;
 
 const ENTER_ZONES: [i32; 2] = [23601, 23602];
 
 const STAGE: &str = "GAME_STAGE";
-/// Seconds gone by.
 const TIME: &str = "GAME_TIME";
 const POINTS: &str = "GAME_POINTS";
 const GAME_SECONDS: i32 = 1500;
-/// Of a Maguen: 0 on the way, 1 with its loot, 2 gone.
+/// Maguen status: 0 on the way, 1 with its loot, 2 gone.
 const STATUS: &str = "MAGUEN_STATUS";
 const STOLEN: &str = "MAGUEN_STOLEN_COUNT";
 
 const MIDDLE_CENTER: i32 = 5;
-/// `ExSendUIEvent.TYPE_REMOVE` and `TYPE_COUNTER`.
 const UI_REMOVE: i32 = 1;
 const UI_COUNTER: i32 = 3;
 
@@ -60,7 +45,6 @@ const THIS_ONE_IS_A_MISS: i32 = 1_811_158;
 
 pub struct Nursery;
 
-/// Crystals for `points` of bio-energy.
 fn crystals(points: i32) -> i64 {
     match points {
         ..=0 => 0,
@@ -76,7 +60,6 @@ fn crystals(points: i32) -> i64 {
     }
 }
 
-/// What a kill is worth beyond the roll, by the killer's class.
 fn class_bonus(ctx: &QuestCtx) -> i32 {
     const BONUS: [(&str, i32); 6] = [
         ("SIXTH_SIGEL_GROUP", 6),
@@ -97,7 +80,6 @@ fn add_points(ctx: &mut QuestCtx, tie: i32, points: i32) {
     ctx.set_npc_var_int_of(tie, POINTS, now);
 }
 
-/// The residue in the in-context player's bag becomes points.
 fn hand_in(ctx: &mut QuestCtx, tie: i32) {
     let count = ctx.quest_items_count(SCORE_ITEM);
     if count > 0 && ctx.take_items(SCORE_ITEM, count) {
@@ -112,7 +94,6 @@ fn counter(ctx: &QuestCtx, world: i32, kind: i32, values: [i32; 5]) {
     }
 }
 
-/// The Maguen dies of its own accord.
 fn perish(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     ctx.npc_set_targetable(npc, false);
@@ -141,7 +122,6 @@ fn tick(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for Nursery {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -255,7 +235,6 @@ impl QuestScript for Nursery {
         match event {
             "CLOCK_TIMER" => tick(ctx, world),
             "MAGUEN_WAIT_TIMER" => {
-                // `addSkillCastDesire` runs up to the target first.
                 let player = ctx.player;
                 if !crate::game_loop::space::distance::within_3d(
                     ctx.world,

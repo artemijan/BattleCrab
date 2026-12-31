@@ -1,26 +1,14 @@
-//! `<condition name>` → [`SkillCondition`]: the per-(level, sub-level) builder
-//! for the skill conditions this port enforces.
-
 use crate::model::skill::condition::SkillCondition;
 
 use super::finalize::apply_ranged_rows;
 use super::{LeveledValues, ParsedCondition, parsed_at, value_at};
 use crate::item_data::kinds::{ArmorType, WeaponType};
 
-/// `<condition name="X">` → [`SkillCondition`] for one (level, sub) — the
-/// counterpart of the effect match, and the single place a condition name
-/// becomes enforceable (`PLAN_G34_SKILL_PARITY.md` §S1).
-///
-/// Returns `None` for a name this port doesn't implement. That is the
-/// **fail-open** path Java has no equivalent of: the condition simply isn't
-/// enforced and the skill casts where Java would refuse it. Every `None` is
-/// already recorded by [`SkillGaps::conditions`](super::SkillGaps::conditions) at parse time, so the census
-/// test names it — do not add a name here without also striking it off there.
+/// `None` for a name not implemented: the condition is then not enforced, and
+/// the parser records it as a gap.
 pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Option<SkillCondition> {
     use crate::model::skill::{AffectType, MountKind, PercentType, Vital};
 
-    // Ranged rows (`RemainHpPer`'s `fromLevel`/`fromSubLevel` amounts) are
-    // resolved the same way effect params are.
     let params = patched_condition_params(c, level, sub);
     let num = |key: &str| -> Option<i32> {
         value_at(&params, key, level)
@@ -72,9 +60,6 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "OpEnergyMax" => Some(SkillCondition::EnergyMax {
             amount: num("amount").unwrap_or(0),
         }),
-        // `Creature.getRace()` — the NPC template race for a monster, the
-        // character race for a player. An unknown name would silently match
-        // nothing, so a bad value drops the condition instead.
         "TargetRace" => {
             parsed_at(&params, "race", level).map(|race| SkillCondition::TargetRace { race })
         }
@@ -87,7 +72,6 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "OpUnlock" => Some(SkillCondition::Unlock),
         "OpTargetPc" => Some(SkillCondition::TargetPc),
         "OpCallPc" => Some(SkillCondition::CallPc),
-        // Java `params.getInt("transformId", -1)`.
         "CanTransform" => Some(SkillCondition::CanTransform {
             transform_id: num("transformId").unwrap_or(-1),
         }),
@@ -96,8 +80,7 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "CanSummonPet" => Some(SkillCondition::CanSummonPet),
         "OpMainjob" => Some(SkillCondition::OpMainjob),
         "CannotUseInTransform" => Some(SkillCondition::CannotUseInTransform {
-            // Java `params.getInt("transformId", 0)`: 0 means "any
-            // transformation", a positive id means that one only.
+            // 0 means any transformation.
             transform_id: num("transformId").unwrap_or(0),
         }),
         "OpPledge" => Some(SkillCondition::OpPledge {
@@ -112,7 +95,6 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         }),
         "CanSummonCubic" => Some(SkillCondition::CanSummonCubic),
         "CanSummonSiegeGolem" => Some(SkillCondition::CanSummonSiegeGolem),
-        // Three Java classes, one body.
         "CanUseInBattlefield" | "OpSiegeHammer" | "CanUseSwoopCannon" => {
             Some(SkillCondition::InsideSiegeZone)
         }
@@ -138,10 +120,6 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             max: num("maxLevel").unwrap_or(i32::MAX),
             affect: affect(),
         }),
-        // The symbol/totem gate. Before G34 S1 this had its **own** field on
-        // `Skill` and its own inline check in `cast.rs`; it now goes through the
-        // generic parse like every other condition, so there is one
-        // representation instead of two that could drift.
         "OpExistNpc" => Some(SkillCondition::ExistNpc(
             crate::model::skill::condition::OpExistNpcCondition {
                 npc_ids: c
@@ -153,12 +131,8 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             },
         )),
         "CheckSex" => Some(SkillCondition::CheckSex {
-            // Java `params.getBoolean("isFemale")`.
             is_female: flag("isFemale", false),
         }),
-        // An unrecognised `type`/`alignment` drops the whole condition rather
-        // than guessing a default: a residence gate that silently passes is
-        // worse than one the census still reports as missing.
         "OpHome" => {
             parsed_at(&params, "type", level).map(|residence| SkillCondition::Home { residence })
         }
@@ -192,7 +166,6 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         | "CanChangeVitalItemCount"
         | "BuildAdvanceBase" => Some(SkillCondition::Constant { passes: true }),
         "OpNeedAgathion" => Some(SkillCondition::OpNeedAgathion),
-        // `OpCheckAccountType` is `return false`.
         "OpSweeper" => Some(SkillCondition::OpSweeper),
         "CanRefuelAirship" => Some(SkillCondition::CanRefuelAirship {
             amount: num("amount").unwrap_or(0),
@@ -211,13 +184,11 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
             slots: num("teleportBookmarkSlots").unwrap_or(0),
         }),
         "OpCanNotUseAirship" => Some(SkillCondition::NotOnAirShip),
-        // ---- world state --------------------------------------------------
         "OpCheckAbnormal" => {
             value_at(&params, "type", level).map(|t| SkillCondition::CheckAbnormal {
                 abnormal_type: t.to_string(),
                 level: num("level").unwrap_or(0),
                 has_abnormal: flag("hasAbnormal", false),
-                // Java: `getEnum("affectType", …, SkillConditionAffectType.TARGET)`.
                 affect: match value_at(&params, "affectType", level) {
                     None => AffectType::Target,
                     Some(name) => name.parse().unwrap_or_default(),
@@ -251,9 +222,8 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "OpCheckCastRange" => {
             num("distance").map(|distance| SkillCondition::CheckCastRange { distance })
         }
-        // `direction`: BACK → 0°, FRONT → 180°, anything else → -1° (the
-        // course is added to `π + heading`, so 0° is behind the caster). Java
-        // pads the range by 15 (`params.getInt("range") + 15`).
+        // Degrees: 0 is behind the caster, 180 in front, -1 for anything else.
+        // The range is padded by 15.
         "OpBlink" => num("range").map(|range| SkillCondition::Blink {
             angle: match value_at(&params, "direction", level) {
                 Some("BACK") => 0,
@@ -268,7 +238,6 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
         "TargetMyPledge" => Some(SkillCondition::TargetMyPledge),
         "OpPeacezone" => Some(SkillCondition::PeaceZone { inside: true }),
         "OpNotInPeacezone" => Some(SkillCondition::PeaceZone { inside: false }),
-        // Java reads the `itemIds` list and, failing that, a lone `itemId`.
         "OpEquipItem" => Some(SkillCondition::EquipItem {
             item_ids: match id_list(c, "itemIds") {
                 ids if ids.is_empty() => num("itemId").into_iter().collect(),
@@ -326,17 +295,12 @@ pub(crate) fn build_condition(c: &ParsedCondition, level: i32, sub: i32) -> Opti
     }
 }
 
-/// A condition's `<xxxIds>` child list as ids — the shape `OpTargetDoor`,
-/// `OpTargetNpc` and `OpExistNpc` all use. Unparseable entries are skipped
-/// rather than zeroed, since id `0` would match nothing anyway.
 fn id_list(c: &ParsedCondition, key: &str) -> Vec<i32> {
     c.lists
         .get(key)
         .map_or_default(|ids| ids.iter().filter_map(|v| v.parse().ok()).collect())
 }
 
-/// `finalize::patched_effects` for one condition: resolve its ranged `<value>` rows
-/// into the level table before reading params off it.
 fn patched_condition_params(c: &ParsedCondition, level: i32, sub: i32) -> LeveledValues {
     if c.sub_params.is_empty() {
         return c.params.clone();

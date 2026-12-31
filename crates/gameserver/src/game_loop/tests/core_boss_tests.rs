@@ -1,5 +1,3 @@
-//! Core — the script-spawned minions.
-
 use super::*;
 
 use crate::game_loop::npc::bosses::core_boss::{self, CORE};
@@ -35,9 +33,6 @@ fn total_minions(world: &mut World) -> usize {
     npc_oids_where(world, |n| core_boss::is_core_minion(n.npc_id)).len()
 }
 
-/// **Core spawns all nineteen minions.** Salvation's `MINION_SPAWN_POINTS` is a
-/// `Map<Integer, List<Location>>`, so every listed point stands: ten Death
-/// Knights, five Doom Wraiths, four Susceptors.
 #[test]
 fn core_spawns_all_nineteen_minions() {
     let (mut world, _db, _l) = core_world();
@@ -49,8 +44,6 @@ fn core_spawns_all_nineteen_minions() {
     }
 }
 
-/// Core is a stationary generator: it may not move (so it never chases), but
-/// its actions aren't blocked — it still melees adjacent attackers.
 #[test]
 fn core_is_immobilized_but_can_still_act() {
     let (mut world, _db, _l) = core_world();
@@ -67,8 +60,6 @@ fn core_is_immobilized_but_can_still_act() {
     );
 }
 
-/// A minion killed while Core lives comes back after its timer, where it
-/// fell rather than at its first post.
 #[test]
 fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
     let (mut world, _db, _l) = core_world();
@@ -96,8 +87,6 @@ fn a_minion_killed_while_core_lives_respawns_where_it_fell() {
     );
 }
 
-/// **With Core dead, minions stop coming back** — Java guards the respawn on
-/// `getStatus(CORE) == ALIVE`, so a cleared lair stays cleared.
 #[test]
 fn minions_do_not_respawn_once_core_is_dead() {
     let (mut world, _db, _l) = core_world();
@@ -116,9 +105,6 @@ fn minions_do_not_respawn_once_core_is_dead() {
     );
 }
 
-/// Core dying clears its minions, otherwise the adds outlive the boss, but
-/// **not at once**: Java gives them 20 s, so they linger briefly after the kill
-/// rather than vanishing mid-animation.
 #[test]
 fn core_dying_despawns_its_minions_after_twenty_seconds() {
     let (mut world, _db, _l) = core_world();
@@ -133,8 +119,6 @@ fn core_dying_despawns_its_minions_after_twenty_seconds() {
     assert_eq!(total_minions(&mut world), 0, "then the lair is cleared");
 }
 
-/// Only Core's own minions come back a minute after their death; another
-/// monster killed beside them does not.
 #[test]
 fn an_unrelated_npc_is_not_a_core_minion() {
     const GREMLIN: i32 = 40001;
@@ -157,14 +141,6 @@ fn an_unrelated_npc_is_not_a_core_minion() {
     assert_eq!(npc_count(&mut world, GREMLIN), 0, "the other is not");
 }
 
-// ---------------------------------------------------------------------------
-// Barks (slice 9)
-// ---------------------------------------------------------------------------
-
-/// The **first** hit of a life plays both intro lines and later hits do not
-/// replay them: from there on it is a 1-in-100 taunt, forced both ways. Dying
-/// resets the intro, so the next Core greets its killers afresh rather than
-/// staying quiet forever after the first pull of the server's life.
 #[test]
 fn core_says_its_intro_once_per_life_and_taunts_rarely() {
     let (mut world, _db, _l) = core_world();
@@ -190,8 +166,6 @@ fn core_says_its_intro_once_per_life_and_taunts_rarely() {
     assert_eq!(lines_when_hit(&mut world), 2, "the intro plays next life");
 }
 
-/// Core's death lines are said as it dies, in order: both of them and the
-/// empty one.
 #[test]
 fn core_says_its_death_lines() {
     let (mut world, _db, _l) = core_world();
@@ -209,9 +183,6 @@ fn core_says_its_death_lines() {
     }
 }
 
-/// Core's body leaves two Teleportation Cubics for fifteen minutes, and their
-/// buttons lead to the 3rd floor and to the tower's entrance (Java's cube has
-/// no teleport list; these are the script's own destinations).
 #[test]
 fn core_leaves_two_exit_cubes_that_lead_out() {
     let (mut world, _db, _l) = core_world();
@@ -233,16 +204,8 @@ fn core_leaves_two_exit_cubes_that_lead_out() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `Core_Attacked` persistence (Java `Core.onSave` / spawn restore)
-// ---------------------------------------------------------------------------
-
 use crate::game_loop::upkeep::global_vars;
 
-/// The first hit stamps `Core_Attacked`, and the value is written through to
-/// the DB rather than kept only in memory. Dying clears it: the intro plays
-/// again next life, and the *stored* value has to follow or the next Core
-/// would spawn permanently silent.
 #[test]
 fn the_first_attack_stores_core_attacked_and_death_clears_it() {
     let (mut world, mut db_rx, _l) = core_world();
@@ -268,9 +231,6 @@ fn the_first_attack_stores_core_attacked_and_death_clears_it() {
     );
 }
 
-/// Spawning restores it, so a restart between the intro and the kill does not
-/// replay the intro lines. This is the whole point of persisting the flag —
-/// without the restore the variable would be written and never read.
 #[test]
 fn spawning_restores_core_attacked_from_the_stored_variable() {
     let (mut world, _db, _l) = core_world();

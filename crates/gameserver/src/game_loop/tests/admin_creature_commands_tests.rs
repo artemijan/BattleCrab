@@ -1,6 +1,3 @@
-//! The admin commands on any creature: NPCs, doors, pets and servitors as
-//! well as players.
-
 use super::admin_player_commands_tests::{GM, PL, aim, gm_and_player, gm_cmd};
 use super::npc_tests::assert_shows;
 use super::*;
@@ -13,7 +10,6 @@ use data::model::components::summons::{PetOf, ServitorStat};
 
 const MOB_ID: i32 = 90_701;
 
-/// A GM by the test door at (100, 0, -100), with the door targeted.
 fn gm_at_door() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, _db, gm, _pl) = gm_and_player();
     set_position(&mut world, GM, (200, 0, -100));
@@ -26,8 +22,6 @@ fn gm_at_door() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, gm, door)
 }
 
-/// `//setundying` and `//setinvis` take an NPC, and `//ave_abnormal`'s
-/// radius form reaches NPCs.
 #[test]
 fn undying_invis_and_ave_reach_npcs() {
     let (mut world, _db, mut gm, _pl) = gm_and_player();
@@ -66,8 +60,6 @@ fn undying_invis_and_ave_reach_npcs() {
     );
 }
 
-/// `//setundying` on a door: Java's `Door` is a `Creature`, and its HP stops
-/// at 1 (`CreatureStatus.reduceHp`).
 #[test]
 fn setundying_holds_a_door_at_one_hp() {
     let (mut world, mut gm, door) = gm_at_door();
@@ -89,8 +81,6 @@ fn setundying_holds_a_door_at_one_hp() {
     assert_eq!(world.comp::<data::model::door::Door>(door).current_hp, 1);
 }
 
-/// `//setinvis` on a door hides it from players who are no GM; shown again
-/// it is visible to all.
 #[test]
 fn setinvis_hides_a_door_from_players() {
     let (mut world, _gm, door) = gm_at_door();
@@ -102,8 +92,6 @@ fn setinvis_hides_a_door_from_players() {
     assert!(!hidden_from(&world, door, PL));
 }
 
-/// `//ave_abnormal` on a door puts the effect on it (Java's door draws
-/// nothing for it: `Creature.updateAbnormalVisualEffects` is empty).
 #[test]
 fn ave_abnormal_reaches_a_door() {
     let (mut world, mut gm, door) = gm_at_door();
@@ -121,8 +109,6 @@ fn ave_abnormal_reaches_a_door() {
     );
 }
 
-/// `//fight_calculator_show` against a targeted door: no `INVALID_TARGET`;
-/// the door's column is its template HP and its zero regen.
 #[test]
 fn fight_calculator_takes_a_door() {
     let (mut world, mut gm, _door) = gm_at_door();
@@ -144,7 +130,6 @@ fn fight_calculator_takes_a_door() {
     );
 }
 
-/// A one-target Heal for the `//cast` tests, with a cast time.
 fn heal_skill(world: &mut World) -> i32 {
     use data::model::skill::target::TargetType;
     const HEAL: i32 = 90_771;
@@ -163,20 +148,17 @@ fn heal_skill(world: &mut World) -> i32 {
     HEAL
 }
 
-/// `//castnow` applies the skill to what its target type picks, at once;
-/// `//cast` goes through `doCast`, a cast bar first.
 #[test]
 fn cast_goes_through_do_cast_and_castnow_lands_at_once() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
     let heal = heal_skill(&mut world);
     {
-        // The fixture's player has no HP pool; a heal is capped at max HP.
         let v = world.vitals_mut(PL);
         v.max_hp = 1000;
         v.cur_hp = 10.0;
     }
-    // `checkUseConditions`: `getCurrentHp() <= hpConsume` refuses even a
-    // skill that costs no HP, so the caster needs some.
+    // A skill with `hpConsume` 0 is still refused at 0 HP, so the caster needs
+    // some.
     world.vitals_mut(GM).cur_hp = 100.0;
     aim(&mut world, PL);
 
@@ -190,8 +172,6 @@ fn cast_goes_through_do_cast_and_castnow_lands_at_once() {
     assert!(!world.objects.has_component::<Casting>(&GM));
 }
 
-/// `//add_level` on a servitor moves its `SummonStat`: the stat level, the
-/// exp pulled into the new band, and HP/MP refilled.
 #[test]
 fn add_level_on_a_servitor_moves_its_stat() {
     use super::servitor_tests::{OWNER, PANTHER, servitor_world};
@@ -229,7 +209,6 @@ fn add_level_on_a_servitor_moves_its_stat() {
     );
 }
 
-/// A pet's owner, made a GM, with the pet targeted.
 fn gm_with_pet() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     use super::servitor_tests::{OWNER, servitor_world, summoned_pet};
     let (mut world, _db, _l) = servitor_world();
@@ -241,7 +220,6 @@ fn gm_with_pet() -> (World, i32, UnboundedReceiver<bytes::Bytes>) {
     (world, pet, rx)
 }
 
-/// `//res` on a dead pet: `Pet.doRevive()`.
 #[test]
 fn res_revives_a_dead_pet() {
     let (mut world, pet, _rx) = gm_with_pet();
@@ -253,7 +231,6 @@ fn res_revives_a_dead_pet() {
     assert!(v.cur_hp > 0.0);
 }
 
-/// `//add_level` on a pet: `PetStat.addLevel`.
 #[test]
 fn add_level_raises_a_pet() {
     let (mut world, pet, _rx) = gm_with_pet();

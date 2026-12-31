@@ -1,7 +1,3 @@
-//! Java's transaction-request state (`_activeRequester` / `_requestExpireTime`)
-//! and the trade built on it: `TradeRequest`, `AnswerTradeRequest`,
-//! `AddTradeItem`, `TradeDone` and `TradeList.doExchange`.
-
 use super::*;
 use crate::game_loop::character::{inventory, requests};
 use data::model::components::commerce::Trade;
@@ -13,12 +9,10 @@ const A: i32 = 9800;
 const B: i32 = 9801;
 const C: i32 = 9802;
 
-/// `AddTradeItem` to trade 0.
 fn add(oid: i32, n: i64) -> Vec<u8> {
     packet_body(&[&cop::ADD_TRADE_ITEM, &0, &oid, &n])
 }
 
-/// Three players side by side; A holds 10 Crystal D, B 10 Crystal C.
 fn traders() -> (World, [UnboundedReceiver<bytes::Bytes>; 3]) {
     let (mut world, ..) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -34,7 +28,6 @@ fn traders() -> (World, [UnboundedReceiver<bytes::Bytes>; 3]) {
     (world, [a, b, c])
 }
 
-/// A asks B and B accepts: both windows open.
 fn open_trade(world: &mut World) {
     send(world, 1, cop::TRADE_REQUEST, int_body(B));
     send(world, 2, cop::ANSWER_TRADE_REQUEST, int_body(1));
@@ -69,19 +62,16 @@ fn a_pending_request_keeps_both_sides_busy() {
     send(&mut world, 1, cop::TRADE_REQUEST, int_body(B));
     drain(&mut a);
 
-    // B has a request waiting on them.
     send(&mut world, 3, cop::TRADE_REQUEST, int_body(B));
     assert!(has_sm(
         &drain(&mut c),
         sm_ids::C1_IS_ALREADY_TRADING_WITH_ANOTHER_PERSON_PLEASE_TRY_AGAIN_LATER
     ));
-    // A's own request runs for 15 seconds.
     send(&mut world, 1, cop::TRADE_REQUEST, int_body(C));
     assert!(has_sm(
         &drain(&mut a),
         sm_ids::YOU_ARE_ALREADY_TRADING_WITH_SOMEONE
     ));
-    // And a friend invite to B finds them on another task.
     let mut w = PacketWriter::new();
     w.write_string(&format!("P{B}"));
     crate::game_loop::social::friends::handle_request_friend_invite(&mut world, 3, &w.into_bytes());
@@ -111,7 +101,6 @@ fn a_confirmed_trade_takes_no_more_items() {
     assert!(world.comp::<Trade>(B).items.is_empty());
 }
 
-/// Both traders press OK: what each is sent for it.
 fn both_confirm(
     world: &mut World,
     a: &mut UnboundedReceiver<bytes::Bytes>,
@@ -185,8 +174,6 @@ fn partner_of(world: &World, oid: i32) -> Option<i32> {
     world.comp_opt::<Trade>(oid).map(|t| t.partner)
 }
 
-/// A trade request that ran out leaves no mark on the next request from the
-/// same player.
 #[test]
 fn an_expired_trade_request_does_not_turn_the_next_invite_into_a_trade() {
     let (mut world, [_a, mut b, _c]) = traders();
@@ -205,9 +192,6 @@ fn an_expired_trade_request_does_not_turn_the_next_invite_into_a_trade() {
     );
 }
 
-/// The swap itself: B, trading with A, accepts C as well. Before the fix B's
-/// list was replaced by one with C while A's still named B, and A's goods
-/// went out against it.
 #[test]
 fn a_second_trade_does_not_replace_the_open_one() {
     let (mut world, _rx) = traders();
@@ -215,7 +199,6 @@ fn a_second_trade_does_not_replace_the_open_one() {
     let (a_crystal, b_crystal) = (item_oid(&world, A, 1458), item_oid(&world, B, 1459));
     on_packet(&mut world, 1, &add(a_crystal, 4));
     on_packet(&mut world, 2, &add(b_crystal, 3));
-    // Even a real trade request that slipped past `TradeRequest`'s checks.
     requests::on_transaction_request(&mut world, C, B, TransactionKind::Trade);
 
     send(&mut world, 2, cop::ANSWER_TRADE_REQUEST, int_body(1));
@@ -223,14 +206,12 @@ fn a_second_trade_does_not_replace_the_open_one() {
     assert_eq!(partner_of(&world, A), Some(B));
     assert_eq!(partner_of(&world, B), Some(A));
     assert_eq!(partner_of(&world, C), None);
-    // The first trade goes on, B's offer included.
     send(&mut world, 1, cop::TRADE_DONE, int_body(1));
     send(&mut world, 2, cop::TRADE_DONE, int_body(1));
     assert_eq!(item_count(&world, A, 1459), 3);
     assert_eq!(item_count(&world, B, 1458), 4);
 }
 
-/// The requester may have got into a trade since asking.
 #[test]
 fn a_requester_who_is_trading_by_now_is_busy() {
     let (mut world, [_a, _b, mut c]) = traders();
@@ -247,8 +228,6 @@ fn a_requester_who_is_trading_by_now_is_busy() {
     assert_eq!(partner_of(&world, C), None);
 }
 
-/// Should the two lists ever disagree, nothing moves. Before the fix A's
-/// confirm met B's confirmed list for C and swapped against it.
 #[test]
 fn a_partner_who_trades_with_somebody_else_gets_nothing() {
     let (mut world, _rx) = traders();
@@ -274,7 +253,6 @@ fn a_partner_who_trades_with_somebody_else_gets_nothing() {
     assert_eq!(partner_of(&world, B), Some(C), "B's other trade does not");
 }
 
-/// Neither a finished nor a cancelled trade stands in the way of the next.
 #[test]
 fn trades_can_follow_each_other() {
     let (mut world, _rx) = traders();

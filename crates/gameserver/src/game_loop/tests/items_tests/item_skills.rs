@@ -1,12 +1,8 @@
-//! Using an item for its skill: potions and their reuse, non-immediate
-//! casts, reduce-on-success, books and dice.
-
 use super::*;
 use data::item_data::kinds::{ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
 use data::model::skill::effects::SkillEffect;
 
-/// A stackable item spent on use, whose `ItemSkills` handler casts `skill_id`.
 fn skill_item(item_id: i32, name: &str, skill_id: i32) -> ItemTemplate {
     ItemTemplate {
         item_id,
@@ -20,10 +16,6 @@ fn skill_item(item_id: i32, name: &str, skill_id: i32) -> ItemTemplate {
     }
 }
 
-/// `ItemSkills` (the `handlers/itemhandlers/ItemSkillsTemplate` port): a
-/// self-targeted potion heals immediately (no cast bar) and consumes one
-/// unit from the stack; a second use inside the skill's reuse window is
-/// blocked and doesn't consume another.
 #[test]
 fn item_skill_potion_heals_and_enforces_reuse() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
@@ -58,10 +50,7 @@ fn item_skill_potion_heals_and_enforces_reuse() {
             .any(|p| p[0] == server_packets::opcodes::STATUS_UPDATE),
         "heal must push an HP StatusUpdate"
     );
-    // Memory-first: no per-use DB write; the remaining stack lives in the
-    // Inventory component (asserted below) and persists on the next flush.
 
-    // Second use, same tick: reuse still active, no extra heal or consume.
     use_item(&mut world, 9001);
     assert_eq!(
         pvit(&world, 3001).cur_hp,
@@ -75,14 +64,6 @@ fn item_skill_potion_heals_and_enforces_reuse() {
     );
 }
 
-/// `ItemSkillsTemplate` only fires an item's skills instantly on the
-/// `triggerCast` branch (`withoutAction`, or the item's `immediate_effect`/
-/// `ex_immediate_effect`); everything else goes through `useMagic` and gets a
-/// real cast bar. This models the Scroll of Escape (item 736 → skill 2013,
-/// `hitTime` 20000, `SKILL_REDUCE`, no `immediate_effect`): using it must
-/// *start a 20 s cast* rather than teleport on the spot, and the scroll is
-/// spent up front because `checkConsume` returns `hasConsumeSkill` for a
-/// `SKILL_REDUCE` item whose skill declares an `itemConsumeId`.
 #[test]
 fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
     use data::model::components::combat::Casting;
@@ -90,14 +71,12 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
     let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     with_town(&mut world);
-    // Pin the landing: a town teleport scatters by `OffsetOnTeleport`.
     world.cfg.character.offset_on_teleport_enabled = false;
     world.cfg.character.max_offset_on_teleport = 0;
     world.data.skill_data.insert_for_test(Skill {
         id: 2013,
         name: "Scroll of Escape".into(),
         magic_type: 2,
-        // static: hitTime used verbatim
         magic_level: 0,
         hit_time: 20_000,
         item_consume_id: 9909,
@@ -114,7 +93,6 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
 
     use_item(&mut world, 9002);
 
-    // The cast started — it did NOT resolve inline.
     assert!(
         world.objects.has_component::<Casting>(&3001),
         "20 s cast in progress"
@@ -130,14 +108,12 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
         "must not teleport before the cast lands"
     );
     assert_eq!(pos(&world, 3001), (0, 0), "still at the origin mid-cast");
-    // Spent at cast start, like Java's `successfulUse` -> `checkConsume`.
     assert_eq!(
         count_of_item(&world, 3001, 9909),
         1,
         "one consumed up front"
     );
 
-    // 20 s later (200 ticks) + the finish floor: now it teleports.
     advance_ticks(&mut world, 210);
     assert_eq!(
         at(&world, 3001),
@@ -146,11 +122,6 @@ fn non_immediate_item_skill_casts_instead_of_firing_instantly() {
     );
 }
 
-/// **A `SKILL_REDUCE_ON_SKILL_SUCCESS` item is spent when the cast lands, not
-/// when it is used.** Java's `SkillCaster.finishSkill` destroys the triggering
-/// item; the port used to take it up front (a documented safe-side deviation),
-/// so an interrupted cast still cost the item. Interlude's pair is 8058/8060
-/// (Lockup Research Report / Key of Enigma → skill 2260).
 #[test]
 fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
     use data::model::components::combat::Casting;
@@ -162,7 +133,6 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         id: 2260,
         name: "Key of Enigma".into(),
         magic_type: 2,
-        // static: hitTime used verbatim
         magic_level: 0,
         hit_time: 5_000,
         item_consume_id: 8058,
@@ -173,13 +143,12 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         default_action: data::item_data::kinds::ActionType::SkillReduceOnSkillSuccess,
         ..skill_item(8058, "Lockup Research Report", 2260)
     });
-    // The finish phase re-checks HP (`cur_hp <= hp_consume` aborts), and the
+    // The finish phase rechecks HP (`cur_hp <= hp_consume` aborts), and the
     // bare fixture player starts at 0.
     world.vitals_mut(3001).cur_hp = 100.0;
     give_item(&mut world, 3001, 9100, 8058, 2);
     drain(&mut rx);
 
-    // --- Interrupted cast: the item survives. ---
     use_item(&mut world, 9100);
     assert!(world.objects.has_component::<Casting>(&3001), "casting");
     assert_eq!(
@@ -195,14 +164,13 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
         "an aborted cast costs nothing"
     );
 
-    // --- Completed cast: exactly one is spent. ---
     drain(&mut rx);
     use_item(&mut world, 9100);
     assert!(
         world.objects.has_component::<Casting>(&3001),
         "casting again"
     );
-    advance_ticks(&mut world, 60); // 5 s hit time + the finish floor
+    advance_ticks(&mut world, 60);
     assert!(
         !world.objects.has_component::<Casting>(&3001),
         "the cast finished"
@@ -214,13 +182,9 @@ fn skill_reduce_on_success_item_is_spent_only_when_the_cast_lands() {
     );
 }
 
-/// `handlers/itemhandlers/Book` — a readable book opens
-/// `data/html/help/<itemId>.htm` and is **not** consumed. 31 of the 50 book
-/// items on this dist are sold in shops; before this they were eaten in
-/// silence.
 #[test]
 fn a_book_opens_its_help_page_and_survives() {
-    const BOOK: i32 = 7100; // "Importance of Strain"
+    const BOOK: i32 = 7100;
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.data.root = data::DIST_GAME.to_string();
@@ -237,8 +201,7 @@ fn a_book_opens_its_help_page_and_survives() {
         .find(|p| p[0] == server_packets::opcodes::NPC_HTML_MESSAGE)
         .expect("the page opens");
     assert!(html.len() > 32, "and it carries the file's text");
-    // Round 10: the page is a plain `new NpcHtmlMessage()` — item id 0, so
-    // the window is not item-bound (only the missing-file stub carries it).
+    // The help page is sent with item id 0, so the window is not item-bound.
     let n = html.len();
     assert_eq!(
         i32::from_le_bytes(html[n - 8..n - 4].try_into().unwrap()),
@@ -252,11 +215,9 @@ fn a_book_opens_its_help_page_and_survives() {
     );
 }
 
-/// `handlers/itemhandlers/RollingDice` — the die lands in front of the roller
-/// and everyone nearby sees the number.
 #[test]
 fn rolling_a_die_broadcasts_the_result() {
-    const DIE: i32 = 4625; // Dice (Heart)
+    const DIE: i32 = 4625;
     let (mut world, ..) = test_world();
     world.data.item_data = dist::items_owned();
     world.id_pool = 0x4500_0000..0x4500_0200;
@@ -274,7 +235,6 @@ fn rolling_a_die_broadcasts_the_result() {
         .iter()
         .find(|p| p[0] == server_packets::opcodes::DICE)
         .expect("the die is thrown");
-    // objectId, itemId, number, x, y, z
     let number = i32::from_le_bytes([dice[9], dice[10], dice[11], dice[12]]);
     assert!((1..=6).contains(&number), "a six-sided die, got {number}");
     assert!(
@@ -291,8 +251,6 @@ fn rolling_a_die_broadcasts_the_result() {
     );
 }
 
-/// A player's potion for the handler tests below: one item skill, spent on
-/// use.
 fn r12h_potion(world: &mut World, handler: ItemHandler, effects: Vec<SkillEffect>) {
     let mut t = ItemTemplate::default();
     t.item_id = 7311;
@@ -313,8 +271,6 @@ fn r12h_potion(world: &mut World, handler: ItemHandler, effects: Vec<SkillEffect
     });
 }
 
-/// `ItemSkills` refuses in an Olympiad match; `ItemSkillsTemplate` (the
-/// Full Bottle of Souls) does not.
 #[test]
 fn item_skills_are_refused_in_an_olympiad_match_but_the_template_is_not() {
     for (handler, refused) in [
@@ -341,8 +297,6 @@ fn item_skills_are_refused_in_an_olympiad_match_but_the_template_is_not() {
     }
 }
 
-/// An item skill that hands out items (`EXTRACT_ITEM`) stops the use when
-/// the bag is past 80 %.
 #[test]
 fn a_reward_item_skill_needs_room_in_the_bag() {
     let (mut world, ..) = test_world();
@@ -375,10 +329,6 @@ fn a_reward_item_skill_needs_room_in_the_bag() {
     ));
 }
 
-/// Round 10, `ItemSkillsTemplate.checkReuse`: a static item skill still on
-/// its reuse is told as "There are $s2 sec. remaining in $s1's re-use time"
-/// even under 3 s (no short "is not available" form), with no `ActionFailed`,
-/// and the item is not spent.
 #[test]
 fn a_static_item_skill_on_reuse_tells_the_seconds_left() {
     let (mut world, ..) = test_world();
@@ -411,10 +361,6 @@ fn a_static_item_skill_on_reuse_tells_the_seconds_left() {
     assert_eq!(left, 1, "the second use spends nothing");
 }
 
-/// J, fixed: `ItemSkills` items with no `default_action` whose skill consumes
-/// the item itself get `SKILL_REDUCE` (escape scrolls, elixirs, buff items),
-/// so a cast no longer takes a second one as a reagent; and a scroll with no
-/// handler either gets both when its skill teleports. Nothing else is touched.
 #[test]
 fn self_consuming_item_skills_get_skill_reduce() {
     use data::item_data::kinds::{ActionType as A, ItemHandler as H};
@@ -491,8 +437,6 @@ fn self_consuming_item_skills_get_skill_reduce() {
     }
 }
 
-/// Scroll of Escape: Alligator Island (37025 → skill 9967) spends one scroll
-/// per use, where Java spent two.
 #[test]
 fn an_escape_scroll_spends_one_per_use() {
     const PLAYER: i32 = 9240;

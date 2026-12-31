@@ -1,8 +1,5 @@
-//! What the client knows of the world, kept from the packets alone.
-//!
-//! The decoders follow Java's `writeImpl`s field by field and must consume a
-//! packet to its last byte: a field too many or too few is what crashes the real
-//! client, so it is recorded as a fault and fails the run.
+//! The decoders must consume a packet to its last byte: a field too many or too
+//! few crashes the real client, so it is recorded as a fault and fails the run.
 
 use std::collections::{BTreeMap, HashMap};
 
@@ -41,8 +38,6 @@ pub struct Stats {
     pub m_atk_spd: i32,
 }
 
-/// Something that happened, as opposed to a state. `expect` looks at those since
-/// the last action.
 #[derive(Clone, Debug)]
 pub enum Event {
     Html(String),
@@ -85,7 +80,6 @@ pub struct World {
     pub target: i32,
     pub npcs: HashMap<i32, Npc>,
     pub players: HashMap<i32, (String, [i32; 3])>,
-    /// Doors, town maps and flagpoles: object id to their id in the datapack.
     pub statics: HashMap<i32, i32>,
     pub ground: HashMap<i32, (i32, i64, [i32; 3])>,
     pub items: BTreeMap<i32, Item>,
@@ -94,15 +88,12 @@ pub struct World {
     pub quests: BTreeMap<i32, i32>,
     pub buffs: BTreeMap<i32, i32>,
     pub party: BTreeMap<i32, String>,
-    /// The open dialog window and the NPC that owns it.
     pub html: Option<(i32, String)>,
     pub tutorial: Option<String>,
     pub dialog: Option<(i32, i32)>,
     pub shop: Option<(i32, Vec<(i32, i64)>)>,
-    /// A teleport the client has not answered with `Appearing` yet.
     pub appearing: bool,
     pub events: Vec<Event>,
-    /// Packets the layouts here cannot account for to the byte.
     pub faults: Vec<String>,
 }
 
@@ -116,29 +107,28 @@ fn skip(r: R, n: usize) -> Option<()> {
     r.read_bytes(n).map(|_| ())
 }
 
-/// `AbstractItemPacket.writeItem`.
 fn item(r: R) -> Option<(i32, Item)> {
     let mask = r.read_u8()?;
     let oid = r.read_i32()?;
     let id = r.read_i32()?;
-    r.read_u8()?; // location
+    r.read_u8()?;
     let count = r.read_i64()?;
-    skip(r, 2)?; // type 2, custom type
+    skip(r, 2)?;
     let equipped = r.read_i16()? != 0;
-    r.read_i64()?; // body part
+    r.read_i64()?;
     let enchant = r.read_u8()?;
-    skip(r, 1 + 4 + 4 + 3)?; // custom type 2, mana, time, available, two zeros
+    skip(r, 1 + 4 + 4 + 3)?;
     if mask & 1 != 0 {
-        skip(r, 8)?; // augmentation
+        skip(r, 8)?;
     }
     if mask & 2 != 0 {
-        skip(r, 16)?; // attributes
+        skip(r, 16)?;
     }
     if mask & 4 != 0 {
-        skip(r, 12)?; // enchant options
+        skip(r, 12)?;
     }
     if mask & 8 != 0 {
-        skip(r, 4)?; // appearance
+        skip(r, 4)?;
     }
     if mask & 16 != 0 {
         for _ in 0..2 {
@@ -165,7 +155,6 @@ fn inventory_block(r: R) -> Option<()> {
     Some(())
 }
 
-/// The parameters of an npc string, as many as follow it, joined by `|`.
 fn rest_of_strings(r: R) -> Option<String> {
     let mut text = Vec::new();
     while r.remaining() > 0 {
@@ -174,7 +163,6 @@ fn rest_of_strings(r: R) -> Option<String> {
     Some(text.join("|"))
 }
 
-/// The parameters of a `SystemMessage` (byte types) or a `ConfirmDlg` (int).
 fn params(r: R, n: i32, wide: bool) -> Option<Vec<String>> {
     let mut out = Vec::new();
     for _ in 0..n {
@@ -210,7 +198,6 @@ impl World {
         self.events.push(e);
     }
 
-    /// Takes a packet in. A layout that does not fit is noted in `faults`.
     pub fn take(&mut self, p: &[u8]) {
         let name = opcodes::name(p);
         self.push(Event::Packet(name.clone()));
@@ -236,8 +223,8 @@ impl World {
         }
     }
 
-    /// `Some(true)` decoded, `Some(false)` not a packet this follows, `None` cut
-    /// short.
+    /// `Some(true)` decoded, `Some(false)` not a packet this follows, `None`
+    /// cut short.
     fn decode(&mut self, op: u8, r: R) -> Option<bool> {
         match op {
             0x00 => {
@@ -364,7 +351,7 @@ impl World {
                 self.moved(oid, to);
             }
             0x30 => {
-                skip(r, 12)?; // object, channel, npc id
+                skip(r, 12)?;
                 let id = r.read_i32()?;
                 self.push(Event::NpcSay(id, rest_of_strings(r)?));
             }
@@ -386,7 +373,6 @@ impl World {
                 skip(r, 8)?;
                 pos(r)?;
                 let more = r.read_i16()?;
-                // Hit: target, damage, flags, grade.
                 skip(r, more.to_usize() * 16)?;
                 pos(r)?;
                 self.push(Event::Hit(attacker, target, damage));
@@ -446,8 +432,6 @@ impl World {
                 r.read_i32()?;
             }
             0x62 => {
-                // An unsigned short: ids run past 32767 nowhere, but the mask
-                // keeps a bad one readable.
                 let id = i32::from(r.read_i16()?) & 0xFFFF;
                 let n = r.read_u8()?;
                 let p = params(r, i32::from(n), false)?;
@@ -509,14 +493,12 @@ impl World {
         Some(true)
     }
 
-    /// `ItemList`: the inventory (and quest items) window.
     fn item_list(&mut self, r: R) -> Option<()> {
         // Type 1 opens the window and carries no items; type 2 has them.
         let kind = r.read_u8()?;
         r.read_i32()?;
         let n = r.read_i32()?;
         if kind == 2 {
-            // `ExQuestItemList` follows with the quest items.
             self.items.clear();
             for _ in 0..n {
                 let (oid, i) = item(r)?;
@@ -527,7 +509,6 @@ impl World {
         Some(())
     }
 
-    /// `StatusUpdate`: our own vitals and level, or a known NPC's HP.
     fn status_update(&mut self, r: R) -> Option<()> {
         let oid = r.read_i32()?;
         skip(r, 5)?;
@@ -556,7 +537,6 @@ impl World {
         Some(())
     }
 
-    /// `PartySmallWindowAll`: the whole party, replacing what we had.
     fn party_small_window_all(&mut self, r: R) -> Option<()> {
         r.read_i32()?;
         r.read_u8()?;
@@ -579,8 +559,6 @@ impl World {
 
     fn decode_ex(&mut self, r: R) -> Option<bool> {
         match r.read_i16()?.cast_unsigned() {
-            // ExColosseumFenceInfo, the lifts' ExShuttleGetOn, GetOff, Move,
-            // ExMoveToLocationInShuttle and ExStopMoveInShuttle.
             0x03 => skip(r, 7 * 4)?,
             0xCB => {
                 skip(r, 6 * 4)?;
@@ -600,7 +578,6 @@ impl World {
             }
             0xCE | 0xD0 => skip(r, 6 * 4)?,
             0xCF => skip(r, 8 * 4)?,
-            // ExShowScreenMessage; a message's parameters follow its id.
             0x39 => {
                 skip(r, 10 * 4)?;
                 let id = r.read_i32()?;
@@ -698,8 +675,6 @@ impl World {
         if has(0x04) {
             n.pos = pos(r)?;
         }
-        // Heading, vehicle, speeds, multipliers, equipment, stop, move, swim,
-        // team, enchant, flying, clone, evolution, display effect, transform.
         for (bit, size) in [
             (0x05, 4),
             (0x06, 4),
@@ -750,7 +725,7 @@ impl World {
         if has(0x25) {
             n.dead = r.read_u8()? & 2 != 0;
         }
-        // Java counts nothing for the abnormals in the block's size.
+        // The block size does not count the abnormals.
         short |= before - r.remaining() != len;
         if has(0x24) {
             let k = r.read_i16()?;
@@ -780,7 +755,7 @@ impl World {
                 continue;
             }
             if bit == 0 {
-                r.read_i32()?; // the relation has no size
+                r.read_i32()?;
                 continue;
             }
             let size = r.read_i16()?;
@@ -838,7 +813,7 @@ impl World {
                 b.read_sized_string()?;
                 skip(b, 2 + 16 + 1 + 8 + 1)?;
             }
-            // The size each block has in Java, less its own two bytes.
+            // Each block's size field, less its own two bytes.
             _ => {
                 let n = match bit {
                     2 | 13 => 16,

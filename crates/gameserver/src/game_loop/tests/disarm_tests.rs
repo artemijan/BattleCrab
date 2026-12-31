@@ -1,9 +1,3 @@
-//! `Disarm`, from the Essence branch.
-//!
-//! Disarm (485) takes the right-hand weapon off for the buff's length;
-//! `DISARMED` makes `UseItem` refuse a weapon or shield, and the weapon goes
-//! back on when the buff ends.
-
 use super::*;
 use data::item_data::kinds::ItemKind;
 use data::item_data::{SLOT_L_HAND, SLOT_R_HAND};
@@ -44,7 +38,6 @@ fn disarm_takes_the_weapon_for_the_buff() {
             .any(|e| matches!(e, SkillEffect::Disarm))
     );
     world.data.skill_data.insert_for_test(disarm.clone());
-    // Disarm has an `activateRate`: pin the landing roll.
     world.force_rolls([0; 8]);
     effects::apply_continuous_effects(&mut world, OTHER, PLAYER, &disarm, None);
     assert_eq!(worn(&world, PaperdollSlot::RHand), 0);

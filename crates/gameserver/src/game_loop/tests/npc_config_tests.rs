@@ -1,20 +1,8 @@
-//! `NPC.ini`'s last unread keys (row 14).
-//!
-//! Thirteen keys were parsed and five of them wired to a consumer that already
-//! existed (`AltAttackableNpcs` came later — its tests live with the forced
-//! attack in `combat_tests::attack`). These tests hold the five to Java's
-//! behaviour, and the config test at the bottom reads all thirteen from a
-//! made-up file.
-
 use super::*;
 use commons::number::ToNumber;
 use data::config::npc::NpcConfig;
 use data::model::npc::Npc;
 
-/// `DecayTaskManager.add`: `delay += SPOILED_CORPSE_EXTEND_TIME` when the
-/// corpse `isSpoiled() || isSeeded()`. A plain kill gets the template's
-/// `corpseTime`; a spoiled one gets `corpseTime + 10 s`, so the sweeper has
-/// time to walk over.
 #[test]
 fn a_spoiled_or_seeded_corpse_lasts_longer_by_the_configured_extension() {
     let extension = NpcConfig::default().spoiled_corpse_extend_time;
@@ -33,7 +21,6 @@ fn a_spoiled_or_seeded_corpse_lasts_longer_by_the_configured_extension() {
         npc.spoiler_object_id = spoiler;
         npc.seeded = seeded;
         crate::game_loop::npc::death::npc_do_die(&mut world, npc_oid, 0);
-        // 10 ticks per second.
         assert_eq!(
             world.comp::<Npc>(npc_oid).decay_at_tick,
             u64::try_from(seconds).unwrap() * 10,
@@ -42,12 +29,6 @@ fn a_spoiled_or_seeded_corpse_lasts_longer_by_the_configured_extension() {
     }
 }
 
-/// `ConditionPlayerCanSweep`'s third gate:
-/// `!attackable.isOldCorpse(sweeper, CORPSE_CONSUME_SKILL_ALLOWED_TIME_BEFORE_DECAY)`.
-/// A corpse with more than 2 s left sweeps; the same corpse with less than 2 s
-/// left is refused with "the corpse is too old", *after* the spoiler-owner
-/// check has already passed — so this is the gate under test and not one of
-/// the two before it.
 #[test]
 fn a_corpse_about_to_decay_is_too_old_to_sweep() {
     use data::model::skill::Skill;
@@ -55,8 +36,6 @@ fn a_corpse_about_to_decay_is_too_old_to_sweep() {
     use data::model::skill::target::TargetType;
     use network::server_packets::sm_ids;
 
-    // `None` = no decay scheduled at all, which Java answers with
-    // `Long.MAX_VALUE` remaining.
     let attempt = |ticks_left: Option<u64>| {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
         let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -67,7 +46,6 @@ fn a_corpse_about_to_decay_is_too_old_to_sweep() {
                 .objects
                 .get_component_mut::<Npc>(&npc_oid)
                 .expect("npc");
-            // Spoiled by the sweeper themself, so the owner gate passes.
             npc.spoiler_object_id = 3001;
             npc.decay_at_tick = ticks_left.map_or(0, |t| world.tick + t);
         }
@@ -84,27 +62,19 @@ fn a_corpse_about_to_decay_is_too_old_to_sweep() {
         ))
     };
 
-    // 5 s left — comfortably above the 2 s floor.
     assert!(attempt(Some(50)).is_empty(), "a fresh corpse sweeps");
-    // 1 s left — under the floor.
     assert_eq!(
         attempt(Some(10)),
         [sm_ids::THE_CORPSE_IS_TOO_OLD_THE_SKILL_CANNOT_BE_USED],
         "a corpse inside CorpseConsumeSkillAllowedTimeBeforeDecay is refused"
     );
-    // No decay scheduled: `getRemainingTime` is `Long.MAX_VALUE`, so the gate
-    // must let it through rather than reading the sentinel as "0 ms left".
+    // No decay scheduled means unlimited time left, not 0 ms.
     assert!(
         attempt(None).is_empty(),
         "a corpse with no decay scheduled is never too old"
     );
 }
 
-/// `MaximumSlotsForPet` is `Config.INVENTORY_MAXIMUM_PET`, the pet bag's slot
-/// count — it used to be a `const` in `servitor::pet`. The bag must actually
-/// stop taking *non-stackable* items at the configured number, and a stackable
-/// the bag already holds must still go in past the limit (Java's
-/// `Inventory.validateCapacity` counts slots, not items).
 #[test]
 fn the_pet_bag_stops_at_the_configured_slot_count() {
     use crate::game_loop::servitor::pet::pet_inventory_has_room;
@@ -117,7 +87,6 @@ fn the_pet_bag_stops_at_the_configured_slot_count() {
         .objects
         .add_components(&owner, (PetInventory(Inventory::default()),));
 
-    // Three distinct non-stackable items, plus one stackable.
     for (i, id) in [9_101, 9_102, 9_103].into_iter().enumerate() {
         let mut item = data::item_data::template::ItemTemplate::default();
         item.item_id = id;
@@ -142,7 +111,6 @@ fn the_pet_bag_stops_at_the_configured_slot_count() {
         }
         inv.0.add_item(&data.item_data, 8_000_100, 9_200, 5);
     }
-    // 3 slots used of 3 → full.
     assert!(
         !pet_inventory_has_room(&world, owner, 9_103),
         "a full bag refuses a new slot"
@@ -152,8 +120,6 @@ fn the_pet_bag_stops_at_the_configured_slot_count() {
         "…but a stackable already held needs no new slot"
     );
 
-    // Raise the key and the same bag has room again — the limit is the config,
-    // not a constant.
     world.cfg.npc.inventory_maximum_pet = 4;
     assert!(
         pet_inventory_has_room(&world, owner, 9_103),
@@ -161,9 +127,6 @@ fn the_pet_bag_stops_at_the_configured_slot_count() {
     );
 }
 
-/// `P|MAttackFinalizer` and `P|MDefenseFinalizer`'s `if (creature.isRaid())`
-/// pass. At the dist's 100 (÷100 = ×1.0) it changes nothing, which is exactly
-/// why it needs a test: the raw `100` must not reach the multiplier.
 #[test]
 fn raid_multipliers_scale_only_raids_and_are_neutral_at_the_shipped_value() {
     let (world, _db_rx, _link_rx) = combat_test_world();
@@ -186,7 +149,6 @@ fn raid_multipliers_scale_only_raids_and_are_neutral_at_the_shipped_value() {
         .0
     };
 
-    // Shipped values: a raid and a non-raid finalize identically.
     let shipped_raid = finalize(&world.cfg, true);
     let shipped_plain = finalize(&world.cfg, false);
     assert_eq!(
@@ -196,7 +158,6 @@ fn raid_multipliers_scale_only_raids_and_are_neutral_at_the_shipped_value() {
     );
     assert_eq!(shipped_raid.p_def.to_i32(), shipped_plain.p_def.to_i32());
 
-    // Turn the multipliers up and only the raid moves.
     let mut cfg = world.cfg.clone();
     cfg.npc.raid_p_atk_multiplier = 2.0;
     cfg.npc.raid_m_atk_multiplier = 3.0;
@@ -216,9 +177,6 @@ fn raid_multipliers_scale_only_raids_and_are_neutral_at_the_shipped_value() {
     assert_eq!(ratio(boosted_raid.m_def, shipped_raid.m_def), 5, "m.def ×5");
 }
 
-/// `NpcStatMods::of` composes the two guards independently: a champion raid
-/// takes both multipliers, matching Java's two separate `if`s in
-/// `PAttackFinalizer`.
 #[test]
 fn champion_and_raid_multipliers_compose() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -228,16 +186,14 @@ fn champion_and_raid_multipliers_compose() {
     let mods = model::npc_stats::NpcStatMods::of(&world.cfg, true, true);
     assert_eq!(mods.atk, 3.0);
     assert_eq!(mods.raid_p_atk, 5.0);
-    // …and neither leaks into the other's case.
     let champ_only = model::npc_stats::NpcStatMods::of(&world.cfg, true, false);
     assert_eq!(champ_only.raid_p_atk, 1.0);
     let raid_only = model::npc_stats::NpcStatMods::of(&world.cfg, false, true);
     assert_eq!(raid_only.atk, 1.0);
 }
 
-/// The parse of the thirteen keys, each away from its default. The four raid
-/// stat multipliers are percentages (`getDouble(key, 100) / 100`); the two
-/// respawn ones are plain factors.
+/// The four raid stat multipliers are percentages; the two respawn ones are
+/// plain factors.
 #[test]
 fn the_thirteen_npc_keys_are_read_from_the_file() {
     use commons::config::PropertiesParser;
@@ -274,8 +230,6 @@ fn the_thirteen_npc_keys_are_read_from_the_file() {
     assert!(c.guard_attack_aggro_mob);
 }
 
-/// `isPlayable() ? Max… : Double.MAX_VALUE`: a monster's P.Atk and crit run
-/// past the player caps, a servitor's or pet's stop at them.
 #[test]
 fn only_a_playable_npc_is_held_to_the_player_caps() {
     let (world, _db_rx, _link_rx) = combat_test_world();

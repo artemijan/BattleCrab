@@ -1,6 +1,3 @@
-//! Appearance stones — `handlers/items/Appearance`, the shape-shifting
-//! packets and the timed modification's end.
-
 use super::*;
 use crate::game_loop::items::appearance;
 use data::appearance_data::AppearanceData;
@@ -11,18 +8,12 @@ use network::server_packets::{opcodes, sm_ids};
 
 const PLAYER: i32 = 8930;
 const CID: u32 = 1;
-/// A-grade swords: the one restyled and the one whose look it borrows.
 const TALLUM_BLADE: i32 = 80;
 const DARK_LEGIONS_EDGE: i32 = 2500;
-/// S-grade sword.
 const CELESTIAL_BLADE: i32 = 82;
-/// C-grade legs.
 const CHAIN_GAITERS: i32 = 381;
-/// Scroll: Modify Weapon (A-grade) — NORMAL, A-grade weapons.
 const MODIFY_WEAPON_A: i32 = 36576;
-/// Weapon Restoration Stone (A-grade) — RESTORE.
 const RESTORE_WEAPON_A: i32 = 22416;
-/// Metal Suit Pants Appearance Stone — FIXED, legs, look 23449.
 const METAL_PANTS_STONE: i32 = 23494;
 const METAL_SUIT_PANTS: i32 = 23449;
 
@@ -69,7 +60,6 @@ fn use_stone(world: &mut World, stone_id: i32) {
     on_packet(world, CID, &use_item_packet(STONE_OID));
 }
 
-/// An ex-packet about the item being modified.
 fn send_target(world: &mut World, sub: u16) {
     send_ex(world, CID, sub, &TARGET_OID.to_le_bytes());
 }
@@ -99,8 +89,6 @@ fn ex_i32s(pkt: &[u8]) -> Vec<i32> {
     i32s(&pkt[3..])
 }
 
-/// A NORMAL stone opens the window, takes a target and an extract of the same
-/// kind, and spends both the stone and the extract for the extract's look.
 #[test]
 fn a_normal_stone_lends_the_extracts_look() {
     let (mut world, mut rx) = world();
@@ -173,7 +161,6 @@ fn the_item_block_writes_the_visual_id() {
     );
 }
 
-/// A higher-grade item cannot lend its look.
 #[test]
 fn a_higher_grade_extract_is_refused() {
     let (mut world, mut rx) = world();
@@ -192,13 +179,11 @@ fn a_higher_grade_extract_is_refused() {
     assert_eq!(world.comp::<ShapeShiftRequest>(PLAYER).extract_oid, 0);
 }
 
-/// A second stone is refused while the window is open.
 #[test]
 fn a_second_stone_waits_for_the_first() {
     let (mut world, mut rx) = world();
     use_stone(&mut world, MODIFY_WEAPON_A);
     drain(&mut rx);
-    // Opening the window spends nothing: the same stone is used again.
     on_packet(&mut world, CID, &use_item_packet(STONE_OID));
     assert!(has_sm(
         &drain(&mut rx),
@@ -206,7 +191,6 @@ fn a_second_stone_waits_for_the_first() {
     ));
 }
 
-/// Cancelling closes the request with `FAILED`.
 #[test]
 fn cancel_drops_the_request() {
     let (mut world, mut rx) = world();
@@ -226,7 +210,6 @@ fn cancel_drops_the_request() {
     assert!(!world.objects.has_component::<ShapeShiftRequest>(&PLAYER));
 }
 
-/// A FIXED stone sets its own look and records itself as the stone.
 #[test]
 fn a_fixed_stone_sets_its_own_look() {
     let (mut world, mut rx) = world();
@@ -249,7 +232,6 @@ fn a_fixed_stone_sets_its_own_look() {
     );
 }
 
-/// A stone refuses an item it cannot work on, and says why.
 #[test]
 fn a_stone_refuses_the_wrong_target() {
     for (label, stone, why) in [
@@ -273,8 +255,6 @@ fn a_stone_refuses_the_wrong_target() {
     }
 }
 
-/// A RESTORE stone puts the item's own look back, with Java's "temporary
-/// modification has expired" message.
 #[test]
 fn a_restore_stone_ends_the_modification() {
     let (mut world, mut rx) = world();
@@ -301,8 +281,6 @@ fn a_restore_stone_ends_the_modification() {
     );
 }
 
-/// The sweep ends a timed modification that ran out, with the enchanted
-/// variant of the message for an enchanted item.
 #[test]
 fn the_sweep_ends_a_spent_modification() {
     let (mut world, mut rx) = world();
@@ -345,7 +323,6 @@ fn the_sweep_ends_a_spent_modification() {
     ));
 }
 
-/// At load, a modification already past its time is dropped.
 #[test]
 fn restore_drops_a_spent_modification() {
     let mut row = data::model::char_data::ItemRow {
@@ -368,9 +345,6 @@ fn restore_drops_a_spent_modification() {
     assert_eq!(row.appearance.visual_id, DARK_LEGIONS_EDGE);
 }
 
-/// `getVisualId()` hides a FIXED look whose stone keeps the owner's race out,
-/// by its `raceNot` or by a `race` list without it. No stone, or one that is
-/// not loaded, hides nothing.
 #[test]
 fn a_race_barred_stone_hides_the_look() {
     use data::appearance_data::AppearanceStone;
@@ -387,7 +361,6 @@ fn a_race_barred_stone_hides_the_look() {
         races: vec![Race::Ertheia],
         ..Default::default()
     });
-    // (stone, look on a Human, look on an Ertheia)
     for (stone_id, human, ertheia) in [(1, LOOK, 0), (2, 0, LOOK), (0, LOOK, LOOK), (3, LOOK, LOOK)]
     {
         let a = ItemAppearance {
@@ -400,7 +373,6 @@ fn a_race_barred_stone_hides_the_look() {
     }
 }
 
-/// Metal Suit set (291, `Visual_Sets.xml`): Resurrection Device per piece.
 const RESURRECTION_DEVICE: i32 = 22918;
 
 fn with_sets(world: &mut World) {
@@ -411,10 +383,6 @@ fn skill_level(world: &World, id: i32) -> Option<i32> {
     world.comp::<SkillBook>(PLAYER).0.get(&id).copied()
 }
 
-/// What counts towards a visual set: a worn item with a FIXED look that is a
-/// piece of it, through `getVisualId`, but not a look copied by a
-/// NORMAL/BLESSED stone. Java never reads `visual="true"`, so the real piece
-/// completes the set too.
 #[test]
 fn a_fixed_look_or_the_real_item_is_a_visual_set_piece() {
     let look = |stone_id| ItemAppearance {
@@ -443,8 +411,6 @@ fn a_fixed_look_or_the_real_item_is_a_visual_set_piece() {
     }
 }
 
-/// Applying the FIXED stone to worn gear grants the set skill; the look
-/// running out takes it away.
 #[test]
 fn restyling_worn_gear_moves_the_set_skill() {
     let (mut world, _rx) = world();

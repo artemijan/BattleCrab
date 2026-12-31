@@ -1,6 +1,3 @@
-//! Player-facing siege registration (G24) — the `checkIfCanRegister` ladder and
-//! the register / approve / remove operations.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -13,8 +10,8 @@ use data::siege_data::SiegeScheduleEntry;
 
 const DAY_MS: i64 = 86_400_000;
 const HOUR_MS: i64 = 3_600_000;
-/// Epoch is Thursday(3); a Sunday(6)@16:00 slot is ~3.7 days out, so with
-/// `now = 0` registration is comfortably open.
+/// Epoch day is a Thursday (3), so a Sunday 16:00 slot is about 3.7 days out
+/// and registration is open at `now = 0`.
 const OPEN_NOW: i64 = 0;
 
 const CASTLE: i32 = 1;
@@ -29,7 +26,6 @@ fn mk_clan(id: i32, level: i32, castle_id: i32, ally_id: i32) -> Clan {
     }
 }
 
-/// A world with two Sunday@16:00 castles and their (empty) sieges.
 fn siege_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     world.castles = vec![
@@ -59,11 +55,6 @@ fn attackers(world: &World, castle_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// `checkIfCanRegister`, one refusal a row: a clan below `Siege.ini
-/// SiegeClanMinLevel` (5); the castle's owner, already on the defence; the owner
-/// of another castle; a second registration; **a second siege on the same day**;
-/// an ally of the castle's owner attacking; and the defence of a castle held by
-/// an NPC, where there is no owner to side with. A refusal registers nothing.
 #[test]
 fn each_registration_refusal_names_its_reason() {
     type SetUp = fn(&mut World);
@@ -108,7 +99,7 @@ fn each_registration_refusal_names_its_reason() {
             (5, 0, 0),
             true,
             RegisterOutcome::AlreadyRegistered,
-            vec![10], // still just the one
+            vec![10],
         ),
         (
             "registered for the other Sunday castle",
@@ -156,12 +147,10 @@ fn each_registration_refusal_names_its_reason() {
     }
 }
 
-/// **Registration closes 24 h before the siege.** Open a day and a half out,
-/// shut half a day out.
 #[test]
 fn registration_closes_24h_before_the_siege() {
     let (world, _db, _l) = siege_world();
-    let slot = 3 * DAY_MS + 16 * HOUR_MS; // the first Sunday@16:00 after epoch
+    let slot = 3 * DAY_MS + 16 * HOUR_MS;
 
     assert!(
         !is_registration_over(&world, CASTLE, slot - 25 * HOUR_MS),
@@ -173,38 +162,29 @@ fn registration_closes_24h_before_the_siege() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Reachability — the RequestJoinSiege (0xAD) packet handler
-// ---------------------------------------------------------------------------
-
 const LEADER: i32 = 8100;
 
-/// Build a `RequestJoinSiege` body: castleId, isAttacker, isJoining.
 fn join_body(castle_id: i32, attacker: i32, joining: i32) -> Vec<u8> {
     packet_body(&[&castle_id, &attacker, &joining])
 }
 
-/// Disable the schedules so `is_registration_over` (which reads the real
-/// wall-clock in the packet handlers) is deterministically **open** — the 24 h
-/// window is exercised separately by `registration_closes_24h_before_the_siege`.
+/// Disable the schedules: the packet handlers read the real wall clock, and
+/// this keeps registration open.
 fn keep_registration_open(world: &mut World) {
     for e in world.data.siege_schedule.values_mut() {
         e.enabled = false;
     }
 }
 
-/// A clan leader with `world`, a `SiegeInfo`-capable clan and an ingame session.
 fn world_with_leader() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = siege_world();
     keep_registration_open(&mut world);
     world.clans.insert(10, mk_clan(10, 5, 0, 0));
-    world.clans.get_mut(&10).unwrap().leader_id = LEADER; // the player is the leader
+    world.clans.get_mut(&10).unwrap().leader_id = LEADER;
     let rx = ingame_player(&mut world, 5, LEADER, 0, 0, 0);
     let p = world.player_mut(LEADER);
     p.clan_id = 10;
-    p.clan_privs = 0; // leader, so privileges are implicit
-    // `_db`/`_l` drop here; the world's db sends then no-op (best-effort, as in
-    // the production path).
+    p.clan_privs = 0;
     (world, rx)
 }
 
@@ -212,9 +192,6 @@ fn sent_opcode(rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8) -> bool {
     drain_count(rx, opcode) > 0
 }
 
-/// **A clan leader registers through the packet**: `RequestJoinSiege` lands the
-/// clan on the siege and the refreshed `SiegeInfo` window (0xC9) goes back;
-/// `isJoining == 0` takes it off again.
 #[test]
 fn a_leader_registers_and_cancels_through_the_packet() {
     let (mut world, mut rx) = world_with_leader();
@@ -234,9 +211,6 @@ fn a_leader_registers_and_cancels_through_the_packet() {
     assert!(attackers(&world, CASTLE).is_empty(), "cancelled");
 }
 
-/// `RequestJoinSiege`'s `hasAccess(CS_MANAGE_SIEGE)` comes first: a member who
-/// neither leads the clan nor holds the privilege, and a clanless player, are
-/// told `YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT`, and nothing is registered.
 #[test]
 fn a_join_request_without_the_privilege_is_not_authorized() {
     for clanless in [false, true] {
@@ -264,19 +238,10 @@ fn a_join_request_without_the_privilege_is_not_authorized() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Reachability — RequestConfirmSiegeWaitingList (0xAE), owner approval
-// ---------------------------------------------------------------------------
-
-/// Build a `RequestConfirmSiegeWaitingList` body: castleId, clanId, approved.
 fn confirm_body(castle_id: i32, clan_id: i32, approved: i32) -> Vec<u8> {
     packet_body(&[&castle_id, &clan_id, &approved])
 }
 
-/// **The owner's leader decides over a pending defender through the packet.** A
-/// clan that signs up for the defence only waits; approved, it becomes a full
-/// defender, refused it is taken off, and either way the defender list (0xCB)
-/// is sent. The leader of a clan that does not own the castle changes nothing.
 #[test]
 fn only_the_owner_decides_over_a_pending_defender() {
     for (label, owner, approved, after) in [
@@ -291,7 +256,6 @@ fn only_the_owner_decides_over_a_pending_defender() {
     ] {
         let (mut world, _db, _l) = siege_world();
         keep_registration_open(&mut world);
-        // Clan 20, led by the acting player, owns the castle while 10 signs up.
         world.clans.insert(20, mk_clan(20, 5, CASTLE, 0));
         world.clans.get_mut(&20).unwrap().leader_id = LEADER;
         world.clans.insert(10, mk_clan(10, 5, 0, 0));
@@ -326,31 +290,24 @@ fn only_the_owner_decides_over_a_pending_defender() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Reachability — RequestSiegeAttackerList (0xAB) / RequestSiegeDefenderList (0xAC)
-// ---------------------------------------------------------------------------
-
-/// Drain `rx` and return the last packet with the given opcode, if any.
 fn take_packet(rx: &mut UnboundedReceiver<bytes::Bytes>, opcode: u8) -> Option<Vec<u8>> {
     drain(rx).into_iter().rfind(|p| p.first() == Some(&opcode))
 }
 
-/// **The attacker list (0xCA) answers a `RequestSiegeAttackerList` (0xAB)** with
-/// the castle's registered attacker clans.
 #[test]
 fn the_attacker_list_is_sent_on_request() {
     let (mut world, mut rx) = world_with_leader();
-    register(&mut world, CASTLE, 10, true, OPEN_NOW); // clan 10 attacks CASTLE
-    let _ = take_packet(&mut rx, 0); // flush login/register chatter
+    register(&mut world, CASTLE, 10, true, OPEN_NOW);
+    let _ = take_packet(&mut rx, 0);
 
     crate::game_loop::siege::handle_request_siege_attacker_list(&mut world, 5, &int_body(CASTLE));
 
     let pkt = take_packet(&mut rx, 0xCA).expect("attacker list sent");
-    // Layout: opcode(1) + castleId,0,1,0 (16) → the clan count at offset 17.
+    // Layout: opcode(1) + castleId,0,1,0 (16), so the clan count is at offset
+    // 17.
     let count = i32::from_le_bytes(pkt[17..21].try_into().unwrap());
     assert_eq!(count, 1, "the one registered attacker is listed");
 
-    // An unknown castle is ignored (Java's `getCastleById == null -> return`).
     crate::game_loop::siege::handle_request_siege_attacker_list(&mut world, 5, &int_body(99));
     assert!(
         take_packet(&mut rx, 0xCA).is_none(),
@@ -358,11 +315,6 @@ fn the_attacker_list_is_sent_on_request() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Owner set-siege-time (RequestSetCastleSiegeTime, 0xAF)
-// ---------------------------------------------------------------------------
-
-/// A `RequestSetCastleSiegeTime` body: castle id + the chosen time in seconds.
 fn set_time_body(castle_id: i32, time_secs: i32) -> Vec<u8> {
     let mut b = Vec::new();
     b.extend_from_slice(&castle_id.to_le_bytes());
@@ -370,21 +322,16 @@ fn set_time_body(castle_id: i32, time_secs: i32) -> Vec<u8> {
     b
 }
 
-/// The owner leader of CASTLE with the time-registration window open, ingame.
 fn world_with_castle_owner() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = siege_world();
-    world.clans.insert(10, mk_clan(10, 5, CASTLE, 0)); // clan 10 owns CASTLE
+    world.clans.insert(10, mk_clan(10, 5, CASTLE, 0));
     world.clans.get_mut(&10).unwrap().leader_id = LEADER;
     let rx = ingame_player(&mut world, 5, LEADER, 0, 0, 0);
     world.player_mut(LEADER).clan_id = 10;
-    // Open the window (default is closed).
     world.castle_mut(CASTLE).unwrap().time_registration_over = false;
     (world, rx)
 }
 
-/// **The owner picks the siege hour**: a `SIEGE_HOUR_LIST` slot is stored, the
-/// window closes and the refreshed `SiegeInfo` (0xC9) goes back. Any other time,
-/// or a leader whose clan does not own the castle, changes nothing.
 #[test]
 fn only_the_owner_sets_the_siege_time_and_only_to_a_listed_hour() {
     use crate::game_loop::siege::next_siege_millis;
@@ -398,7 +345,6 @@ fn only_the_owner_sets_the_siege_time_and_only_to_a_listed_hour() {
             world.clans.get_mut(&10).unwrap().castle_id = 0;
             world.clans.insert(99, mk_clan(99, 5, CASTLE, 0));
         }
-        // CASTLE = the Sunday 16:00 slot.
         let chosen = next_siege_millis(commons::util::now_millis(), 6, 16) + off;
 
         crate::game_loop::siege::handle_request_set_castle_siege_time(
@@ -426,9 +372,6 @@ fn only_the_owner_sets_the_siege_time_and_only_to_a_listed_hour() {
     }
 }
 
-/// **`SiegeInfo` offers the hour list while the window is open**: each
-/// `SIEGE_HOUR_LIST` hour on the day of the siege, in place of the date. Once
-/// the window closes the owner reads the fixed date.
 #[test]
 fn siege_info_offers_the_hour_list_when_open() {
     let (mut world, mut rx) = world_with_castle_owner();
@@ -439,7 +382,6 @@ fn siege_info_offers_the_hour_list_when_open() {
         castle.siege_date = day + 18 * HOUR_MS;
         castle.time_registration_over = over;
     };
-    // The packet's fields past the owner's and the current time.
     let mut dates = |world: &World| -> Vec<i64> {
         drain(&mut rx);
         crate::game_loop::siege::list_register_clan(world, 5, LEADER, CASTLE);
@@ -448,11 +390,11 @@ fn siege_info_offers_the_hour_list_when_open() {
         assert_eq!(r.read_i32(), Some(CASTLE));
         assert_eq!(r.read_i32(), Some(1), "the owner may set the time");
         assert_eq!(r.read_i32(), Some(10), "the owning clan");
-        r.read_string().unwrap(); // clan name
-        r.read_string().unwrap(); // its leader
-        r.read_i32().unwrap(); // ally id
-        r.read_string().unwrap(); // ally name
-        r.read_i32().unwrap(); // now
+        r.read_string().unwrap();
+        r.read_string().unwrap();
+        r.read_i32().unwrap();
+        r.read_string().unwrap();
+        r.read_i32().unwrap();
         std::iter::from_fn(|| r.read_i32().map(i64::from)).collect()
     };
 
@@ -463,15 +405,6 @@ fn siege_info_offers_the_hour_list_when_open() {
     assert_eq!(dates(&world), [at(18), 0], "the date, no hours");
 }
 
-// ---------------------------------------------------------------------------
-// The death window's restart buttons (Java `Die`'s constructor)
-// ---------------------------------------------------------------------------
-
-/// **The client only sends a `RequestRestartPoint` for a button it was told
-/// exists.** Every flag in the `Die` packet was a hard-coded 0, which made
-/// `clanhall_restart_location` and `siege_restart_location` — both fully
-/// implemented — unreachable in play: a defender could never pick "to castle",
-/// an attacker never "to siege HQ".
 #[test]
 fn the_death_window_offers_the_siege_restart_buttons() {
     use crate::game_loop::combat::death::die_options;
@@ -479,7 +412,6 @@ fn the_death_window_offers_the_siege_restart_buttons() {
 
     const DEF: i32 = 8801;
     const ATK: i32 = 8802;
-    // Inside castle 1's siege zone.
     const POS: (i32, i32, i32) = (-17964, 110_730, -1000);
 
     let (mut world, _tx, _db, _l) = test_world();
@@ -493,7 +425,6 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     world.player_mut(DEF).clan_id = 500;
     world.player_mut(ATK).clan_id = 700;
 
-    // No siege yet: neither button.
     assert!(!die_options(&world, DEF).to_castle);
     assert!(!die_options(&world, ATK).to_outpost);
 
@@ -503,7 +434,6 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     siege.add_clan(700, SiegeClanType::Attacker);
     world.sieges.insert(1, siege);
 
-    // The defender is offered the castle even though their clan owns none.
     let defender = die_options(&world, DEF);
     assert!(
         defender.to_castle,
@@ -511,9 +441,6 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     );
     assert!(!defender.to_outpost);
 
-    // The attacker gets the HQ button **only while a flag stands** — Java reads
-    // `!siegeClan.getFlag().isEmpty()`, so a razed base camp removes it rather
-    // than offering a respawn that would fail.
     assert!(
         !die_options(&world, ATK).to_outpost,
         "no base camp, no button"
@@ -530,10 +457,6 @@ fn the_death_window_offers_the_siege_restart_buttons() {
     );
 }
 
-/// The non-siege flags: `to_village` also while a resurrection is proposed
-/// (`isPendingRevive` is the restart already chosen, not the dialog),
-/// `to_clan_hall` when the clan owns a
-/// hall, `to_castle` when it owns a castle anywhere on the map.
 #[test]
 fn the_death_window_offers_the_ordinary_restart_buttons() {
     use crate::game_loop::combat::death::die_options;
@@ -546,7 +469,6 @@ fn the_death_window_offers_the_ordinary_restart_buttons() {
     assert!(base.to_village, "the village button is the default");
     assert!(!base.to_clan_hall && !base.to_castle);
 
-    // A pending resurrection proposal leaves "to village" lit.
     world.player_mut(OID).revive_request = Some(model::ReviveRequest {
         reviver: 1,
         restore_percent: 50.0,
@@ -561,12 +483,10 @@ fn the_death_window_offers_the_ordinary_restart_buttons() {
     );
     world.player_mut(OID).revive_request = None;
 
-    // Owning a castle lights the castle button anywhere on the map.
     world.player_mut(OID).clan_id = 500;
     world.clans.insert(500, mk_clan(500, 5, 3, 0));
     assert!(die_options(&world, OID).to_castle);
 
-    // …and owning a clan hall lights that one.
     assert!(!die_options(&world, OID).to_clan_hall);
     let mut halls = data::clan_hall_data::load_clan_halls(data::DIST_GAME);
     let first = *halls.keys().next().expect("the dist has clan halls");
@@ -578,15 +498,12 @@ fn the_death_window_offers_the_ordinary_restart_buttons() {
     );
 }
 
-/// **A spoiled corpse advertises itself as sweepable.** Java's
-/// `_isSweepable = isAttackable() && isSweepActive()`; the port wrote a hard 0,
-/// so the client never knew the loot was there.
 #[test]
 fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
     const KILLER: i32 = 8804;
     const MOB: i32 = 0x4000_0777;
 
-    // The `sweepable` dword sits after the opcode, object id and the three
+    // The `sweepable` dword sits after the opcode, object id and the four
     // village/hall/castle/outpost flags.
     let sweepable_of = |pkts: &[Vec<u8>]| -> Option<i32> {
         pkts.iter()
@@ -599,9 +516,8 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
         let mut rx = ingame_player(&mut world, 1, KILLER, 0, 0, 0);
         add_test_npc(&mut world, MOB, 20001, "Monster", 5, 0, 0, 0);
         if spoiled {
-            // The flag is `isSweepActive()`, loot actually waiting.
-            // A plundered mob keeps what Plunder left rather than rolling
-            // its spoil list again at death, which pins the loot here.
+            // A plundered mob keeps what Plunder left instead of rolling its
+            // spoil list again at death, which pins the loot here.
             let npc = world.comp_mut::<model::npc::Npc>(MOB);
             npc.spoiler_object_id = KILLER;
             npc.plundered = true;
@@ -629,8 +545,7 @@ fn a_spoiled_corpse_is_marked_sweepable_in_its_die_packet() {
     );
 }
 
-/// A live siege of [`CASTLE`] that `clan` attacks. The battlefield spans x
-/// −500..500; only its right part, from 100 on, is HQ ground.
+/// The battlefield spans x -500..500; only the part from 100 on is HQ ground.
 fn start_siege_with_hq_ground(world: &mut World, clan: i32) {
     insert_siege_zone(world, CASTLE, -500, 500, -500, 500);
     world.data.zone_data.insert(data::zone_data::Zone {
@@ -643,10 +558,6 @@ fn start_siege_with_hq_ground(world: &mut World, clan: i32) {
     world.sieges.insert(CASTLE, siege);
 }
 
-/// `BuildCampSkillCondition`'s last gate: a headquarters may only be planted
-/// inside one of the battlefield's marked HQ patches (`castle_hq.xml`, 19 of
-/// them across the castles). The zone kind was never parsed, so a base camp
-/// could previously go up anywhere on the field.
 #[test]
 fn a_headquarters_needs_an_hq_zone() {
     const LEADER: i32 = 8810;
@@ -655,7 +566,6 @@ fn a_headquarters_needs_an_hq_zone() {
     let (mut world, _tx, _db, _l) = test_world();
     world.id_pool = 0x6000_0000..0x6000_1000;
     start_siege_with_hq_ground(&mut world, CLAN);
-    // The HQ flag NPC template.
     let mut t = data::npc_data::default_template(35062);
     t.type_name = "Npc".into();
     t.base_hp_max = 100.0;
@@ -668,7 +578,6 @@ fn a_headquarters_needs_an_hq_zone() {
     world.clans.insert(CLAN, clan);
     drain(&mut rx);
 
-    // Outside the HQ patch (x = 0): refused, with the message that names why.
     assert!(
         !crate::game_loop::siege::place_siege_flag(&mut world, LEADER, false),
         "no camp outside an HQ zone"
@@ -680,7 +589,6 @@ fn a_headquarters_needs_an_hq_zone() {
     );
     assert_eq!(world.sieges[&CASTLE].flag_count(CLAN), 0);
 
-    // Step onto the patch (x = 200) and it goes up.
     world.position_mut(LEADER).x = 200;
     assert!(crate::game_loop::siege::place_siege_flag(
         &mut world, LEADER, false
@@ -688,23 +596,10 @@ fn a_headquarters_needs_an_hq_zone() {
     assert_eq!(world.sieges[&CASTLE].flag_count(CLAN), 1, "camp planted");
 }
 
-// ---------------------------------------------------------------------------
-// Refusal feedback — the player must be told *why* (G24)
-// ---------------------------------------------------------------------------
-
-/// **Every refusal now says something.** Five of Java's registration refusals
-/// went out as silence: the window simply did not change, so a player could not
-/// tell "the deadline passed" from "you are allied with the owner".
-///
-/// Two of the five are not plain `SystemMessage` ids, which is why they lagged —
-/// the deadline message carries a **castle-name parameter**, and the NPC-castle
-/// refusal is a `sendMessage` free-text line in Java with no id at all.
 #[test]
 fn each_registration_refusal_sends_its_own_message() {
     use network::server_packets::sm_ids;
 
-    // Defending an NPC-held castle → Java's free-text line, delivered as
-    // S1_2 because there is no message id for it.
     let (mut world, mut rx) = world_with_leader();
     drain(&mut rx);
     crate::game_loop::siege::handle_request_join_siege(&mut world, 5, &join_body(CASTLE, 0, 1));
@@ -714,10 +609,9 @@ fn each_registration_refusal_sends_its_own_message() {
         "the NPC-castle refusal is a text line, not a message id"
     );
 
-    // An ally of the castle owner, attacking → SM 690.
     let (mut world, mut rx) = world_with_leader();
-    world.clans.insert(99, mk_clan(99, 5, CASTLE, 7)); // owner, ally 7
-    world.clans.get_mut(&10).unwrap().ally_id = 7; // same alliance
+    world.clans.insert(99, mk_clan(99, 5, CASTLE, 7));
+    world.clans.get_mut(&10).unwrap().ally_id = 7;
     drain(&mut rx);
     crate::game_loop::siege::handle_request_join_siege(&mut world, 5, &join_body(CASTLE, 1, 1));
     assert!(
@@ -727,8 +621,6 @@ fn each_registration_refusal_sends_its_own_message() {
         "the ally is told why"
     );
 
-    // A clan inside its dissolution grace period is refused before the ladder
-    // is even consulted.
     let (mut world, mut rx) = world_with_leader();
     world.clans.get_mut(&10).unwrap().dissolving_expiry_time =
         commons::util::now_millis() + 86_400_000;
@@ -746,9 +638,6 @@ fn each_registration_refusal_sends_its_own_message() {
     );
 }
 
-/// `SiegeZone.onDieInside`: a player who falls in a running siege they take
-/// part in gets Battleground Death Syndrome (5660), a level more each time;
-/// one who does not take part gets nothing.
 #[test]
 fn falling_in_a_siege_brings_battleground_death_syndrome() {
     use crate::game_loop::combat::death::{do_revive, player_do_die};
@@ -777,20 +666,12 @@ fn falling_in_a_siege_brings_battleground_death_syndrome() {
     assert_eq!(level(&world, ONLOOKER), None, "not registered");
 }
 
-// ---------------------------------------------------------------------------
-// The defender list's page, and the headquarters cast
-// ---------------------------------------------------------------------------
-
-/// **The defender list (0xCB) answers a `RequestSiegeDefenderList` (0xAC)** with
-/// the owner, if a clan is one, and the registered defenders. Its third and
-/// fourth ints are the page count and this page (Engine.dll 0x2033d5f0: page 0
-/// starts the list, the last page ends it), whoever owns the castle and whether
-/// or not the hour is fixed. Java writes its "registration is over" flag as the
-/// page count.
+/// The third and fourth ints of the defender list (0xCB) are the page count and
+/// this page: page 0 starts the list and the last page ends it, whatever the
+/// castle's state.
 #[test]
 fn the_defender_list_is_one_page_of_the_owner_and_the_defenders() {
     let (mut world, mut rx) = world_with_leader();
-    // Clan 10 owns the castle while clan 20 signs up for the defence.
     world.clans.get_mut(&10).unwrap().castle_id = CASTLE;
     world.clans.insert(20, mk_clan(20, 5, 0, 0));
     register(&mut world, CASTLE, 20, false, OPEN_NOW);
@@ -815,10 +696,6 @@ fn the_defender_list_is_one_page_of_the_owner_and_the_defenders() {
     }
 }
 
-/// `BuildCampSkillCondition` refuses the headquarters cast up front
-/// — not the leader, or the clan at `MaxFlags`, with the generic refusal;
-/// outside an HQ patch with `YOU_CANNOT_SET_UP_A_BASE_HERE` — so no Gemstones
-/// or reuse are spent on a camp that cannot go up.
 #[test]
 fn the_headquarters_cast_is_refused_up_front() {
     use crate::game_loop::skills::conditions::{RefusalLine, check_cast};

@@ -1,11 +1,5 @@
-//! Salvation's fortress seeds (`dist/db_installer/sql/game`): the 20 rows of
-//! `fort.sql` (Cloud Mountain, 113, is commented out there), the fortress
-//! residents of `fort_spawnlist.sql` and the garrisons of
-//! `fort_siege_guards.sql`. The tables themselves come from the baseline.
-//!
-//! A `fort` row already present keeps its owner and state. The two spawn
-//! tables have no natural key, so each is filled only while it is empty,
-//! which keeps `up` idempotent.
+//! A `fort` row already present keeps its owner and state. The spawn tables
+//! have no natural key, so each is filled only while empty.
 
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::ConnectionTrait;
@@ -13,7 +7,6 @@ use sea_orm_migration::sea_orm::ConnectionTrait;
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// `fort.sql`: `(id, name, fortType)`.
 const FORTS: &[(i32, &str, i32)] = &[
     (101, "Shanty", 0),
     (102, "Southern", 1),

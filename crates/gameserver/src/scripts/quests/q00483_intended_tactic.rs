@@ -1,16 +1,3 @@
-//! Intended Tactic (483) — port of
-//! `dist/game/data/scripts/quests/Q00483_IntendedTactic/`, a daily quest:
-//! Ende wants ten samples of loyal servants' blood from the newer Tower of
-//! Insolence monsters, and pays a Token of Insolence for truthful ones'
-//! blood from their leaders.
-//!
-//! Ende (33357) spawns nowhere in Salvation's data (see 10353).
-//!
-//! F181: Ende's reward button checks no step, so it paid the experience
-//! right after the start. The port pays at the second step. Round 22: the
-//! first talk after the daily reset offers the quest (Java shows nothing),
-//! and the tenth truthful blood plays the middle sound.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::talk;
@@ -19,20 +6,8 @@ use crate::scripts::quests::q10353_certification_of_value::TOKEN_OF_INSOLENCE_TO
 pub const QUEST_NAME: &str = "Q00483_IntendedTactic";
 
 const ENDE: i32 = 33357;
-const MOBS: [i32; 7] = [
-    23069, // Vladimir's Warrior
-    23070, // Lazearth' Warrior
-    23071, // Beastian
-    23072, // Birestian
-    23073, // Kenneth Bastian
-    23074, // Heaven's Palace Noble Warrior
-    23075, // Heaven's Palace Noble Knight
-];
-const BOSSES: [i32; 3] = [
-    25809, // Vladimir
-    25811, // Lazearth
-    25815, // Ken
-];
+const MOBS: [i32; 7] = [23069, 23070, 23071, 23072, 23073, 23074, 23075];
+const BOSSES: [i32; 3] = [25809, 25811, 25815];
 const KILLS: [i32; 10] = [
     MOBS[0], MOBS[1], MOBS[2], MOBS[3], MOBS[4], MOBS[5], MOBS[6], BOSSES[0], BOSSES[1], BOSSES[2],
 ];
@@ -41,7 +16,6 @@ const TRUTHFUL_ONES_BLOOD: i32 = 17737;
 
 const MIN_LEVEL: i32 = 48;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33357-02.htm")];
 
 pub struct Q00483IntendedTactic;
@@ -103,10 +77,6 @@ impl QuestScript for Q00483IntendedTactic {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        // J, fixed: Java resets the state and `break`s out with the no-quest
-        // page, so the first talk after the reset offered nothing. The port
-        // offers the quest at once, through the start conditions as the
-        // dispatcher reads them for a new quest.
         let pages = ["33357-01.htm", "33357-09.html", "33357-10.html"];
         Some(talk::daily_by_cond(ctx, "33357-03.html", pages))
     }
@@ -121,8 +91,8 @@ impl QuestScript for Q00483IntendedTactic {
         {
             ctx.set_cond(2, true);
         }
-        // Java sets cond 2 again on the tenth truthful blood: no new step,
-        // but the quest's middle sound.
+        // Cond 2 is set again on the tenth truthful blood: no new step, only
+        // the quest's middle sound.
         if ctx.is_cond(2)
             && BOSSES.contains(&ctx.npc_id)
             && ctx.give_item_randomly(TRUTHFUL_ONES_BLOOD, 1, 10, 1.0, true)

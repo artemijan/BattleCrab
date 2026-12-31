@@ -1,6 +1,3 @@
-//! The internal status channel — the dashboard's only accurate source of
-//! "is a game server actually up".
-
 mod common;
 
 use std::sync::Arc;
@@ -9,8 +6,6 @@ use loginserver::context::LoginContext;
 use loginserver::controller::{ControllerSettings, spawn};
 use tokio::io::AsyncReadExt;
 
-/// A context with the stock `gameservers` row registered but **no** game server
-/// linked — the state after a game server crashes, or before one starts.
 async fn ctx_with_no_game_server() -> Arc<LoginContext> {
     let db = migration::testing::migrated_in_memory().await;
     let gs_table = common::stock_gs_table(&db).await;
@@ -33,8 +28,6 @@ async fn ctx_with_no_game_server() -> Arc<LoginContext> {
     ))
 }
 
-/// Read one line from a freshly-bound status channel, the way the dashboard
-/// does: connect, read to EOF, done.
 async fn read_channel(ctx: Arc<LoginContext>) -> serde_json::Value {
     let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -46,13 +39,6 @@ async fn read_channel(ctx: Arc<LoginContext>) -> serde_json::Value {
     serde_json::from_slice(&buf).expect("one line of JSON")
 }
 
-/// **A registered-but-unlinked game server reports `up: false`.** The row
-/// exists, but no process holds the link; `characters.online` would still be set
-/// from before a crash.
-///
-/// The field names are a contract with `dashboard_api`'s parser, which defaults
-/// a missing field, so a rename would show "offline" and fail nowhere: the
-/// whole answer is compared.
 #[tokio::test]
 async fn a_registered_game_server_with_no_link_is_down() {
     let mut body = read_channel(ctx_with_no_game_server().await).await;
@@ -61,7 +47,6 @@ async fn a_registered_game_server_with_no_link_is_down() {
     assert_eq!(
         body,
         serde_json::json!({
-            // Constant: an answer at all proves the login server is up.
             "login": "up",
             "servers": [
                 { "id": 1, "name": "Bartz", "up": false, "players": 0, "maxPlayers": null },

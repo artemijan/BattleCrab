@@ -1,40 +1,3 @@
-//! The diagnostic logging pipeline — the rough equivalent of the Java server's
-//! `log.cfg` (`java.util.logging`), which fans one event stream out to a
-//! rotating `java%g.log`, a console handler, and a filtered `error%g.log`.
-//!
-//! Two properties matter more here than they did in Java:
-//!
-//! * **The game thread must never pay for a log line.** The file layers write
-//!   through [`tracing_appender::non_blocking()`]: the line is still *formatted*
-//!   on the calling thread, but the finished bytes go to a bounded channel
-//!   drained by a dedicated writer thread, so no `write(2)` and no shared
-//!   writer lock land on the tick. In lossy mode a full channel **drops** the
-//!   line instead of blocking, which is the whole point — a load spike costs
-//!   log fidelity rather than tick budget.
-//! * **Silent loss must be visible.** Dropping is invisible by construction, so
-//!   [`init`] starts a reporter thread that publishes the running drop count.
-//!   Otherwise a saturated log and a quiet one look identical.
-//!
-//! Formatting is *not* moved off-thread by any of this. The lever for genuinely
-//! hot paths is the compile-time one: building with
-//! `--features tracing/release_max_level_info` makes every `debug!`/`trace!` in
-//! the packet path vanish at compile time rather than being filtered at runtime.
-//!
-//! ## What does not belong here
-//!
-//! Audit records — chat, GM commands, item transactions, enchants — deliberately
-//! do not travel this pipeline. They are *records*, not diagnostics: they are
-//! low-volume, high-value, and must never be dropped. Routing them through a
-//! lossy sink would discard exactly the evidence a busy server is most likely to
-//! be asked for. They get their own append-only sink.
-//!
-//! ## One event, one line
-//!
-//! Much of what is logged was typed by a player. A line break in it would start
-//! a line of the player's own making, in the files and on the console alike, so
-//! every layer writes through [`OneLine`], which escapes what is left of them
-//! in the finished line. Java has no such guard. A call site needs none.
-
 use std::borrow::Cow;
 use std::fmt::Write as _;
 use std::io::Write;
@@ -53,38 +16,26 @@ use tracing_subscriber::{EnvFilter, Layer, fmt};
 use crate::config::{IniSection, PropertiesParser};
 use crate::number::ToNumber;
 
-/// Datapack-relative location of the logging config, alongside every other
-/// `.ini` the servers read.
 pub const LOGGING_CONFIG_FILE: &str = "config/Logging.ini";
 
-/// Everything `Logging.ini` controls. Defaults here are the values used when the
-/// file is absent entirely, so a deployment that never ships one still gets
-/// rotation and retention rather than an unbounded file.
 #[derive(Debug, Clone)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the on/off keys of Logging.ini"
 )]
 pub struct LoggingConfig {
-    /// `EnvFilter` directives for the file layer, e.g.
-    /// `info,gameserver::game_loop::net=warn`. `RUST_LOG` overrides it.
     pub level: String,
     pub console_enable: bool,
     pub console_level: String,
     pub file_enable: bool,
-    /// Log directory, resolved against the datapack root.
     pub directory: String,
-    /// JSON lines rather than the human-readable format.
     pub json: bool,
-    /// `daily`, `hourly` or `never`.
     pub rotation: String,
-    /// How many rotated files to keep. `0` keeps them forever.
+    /// `0` keeps them forever.
     pub retention: usize,
-    /// Bounded channel capacity, in lines, before the writer starts dropping.
     pub buffered_lines: usize,
-    /// Mirror `WARN`+ into a second, never-dropping file.
     pub error_file_enable: bool,
-    /// How often to report dropped lines. `0` disables the reporter.
+    /// `0` disables the reporter.
     pub drop_report_seconds: u64,
 }
 
@@ -134,31 +85,25 @@ impl IniSection for LoggingConfig {
     }
 }
 
-/// Where a finished line goes, and so how its unsafe characters are written.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum LineFormat {
-    /// Plain text with the formatter's own colour codes, whose `ESC` stays.
-    /// The formatter has escaped any `ESC` in the logged values by then.
     Console,
     Plain,
     Json,
 }
 
-/// Characters that end a line for some reader of the log, steer a terminal, or
-/// show the text in another order than it is in.
 fn is_unsafe_in_a_line(c: char) -> bool {
     match c {
         '\t' => false,
-        // Line and paragraph separator, direction overrides.
         '\u{2028}'..='\u{202E}'
-        // The other direction marks.
-        | '\u{061C}' | '\u{200E}' | '\u{200F}' | '\u{2066}'..='\u{2069}' => true,
+        | '\u{061C}'
+        | '\u{200E}'
+        | '\u{200F}'
+        | '\u{2066}'..='\u{2069}' => true,
         _ => c.is_control(),
     }
 }
 
-/// `line` with every unsafe character escaped. In JSON they only occur inside
-/// strings, where `\uXXXX` is the same text to a parser.
 pub(crate) fn escape_line(line: &str, format: LineFormat) -> Cow<'_, str> {
     let keeps_esc = format == LineFormat::Console;
     let escaped = |c: char| is_unsafe_in_a_line(c) && !(keeps_esc && c == '\u{1b}');
@@ -178,7 +123,6 @@ pub(crate) fn escape_line(line: &str, format: LineFormat) -> Cow<'_, str> {
     Cow::Owned(out)
 }
 
-/// Wraps a layer's writer so that one event is one line, see the module docs.
 struct OneLine<M> {
     inner: M,
     format: LineFormat,
@@ -201,8 +145,7 @@ struct OneLineWriter<W> {
 }
 
 impl<W: Write> Write for OneLineWriter<W> {
-    /// The formatter hands over one whole event at a time, its line break
-    /// included. It goes on in one piece too: the non-blocking writer drops or
+    /// One event is passed on in one piece: the non-blocking writer drops or
     /// keeps whole writes.
     fn write(&mut self, event: &[u8]) -> std::io::Result<usize> {
         let text = String::from_utf8_lossy(event);
@@ -222,27 +165,17 @@ impl<W: Write> Write for OneLineWriter<W> {
     }
 }
 
-/// Keeps the non-blocking writer threads alive.
-///
-/// **This must be held for the whole life of the process.** Each [`WorkerGuard`]
-/// flushes its channel on drop; drop them early — by not binding the return of
-/// [`init`], say — and every log line written afterwards is silently discarded,
-/// which most visibly eats the tail of the log at shutdown.
+/// Hold for the life of the process: dropping the guards silently discards
+/// every later line.
 #[must_use = "dropping the guard stops the log writer threads and truncates the log"]
 pub struct LogGuard {
     _guards: Vec<WorkerGuard>,
 }
 
-/// Installs the global subscriber for `service` (`game_server`, `login_server`,
-/// …), reading `{root}config/Logging.ini`.
-///
-/// Falls back to a console-only subscriber if the log directory or the appender
-/// cannot be opened — a server that cannot write logs should still boot.
 pub fn init(root: &str, service: &str) -> LogGuard {
     let path = format!("{root}{LOGGING_CONFIG_FILE}");
-    // Probe first: `PropertiesParser::load` reports a missing file through
-    // `tracing`, and at this point there is no subscriber to receive it. An
-    // absent Logging.ini is a supported configuration, not an error.
+    // Checked first: no subscriber yet to receive the missing-file warning, and
+    // an absent file is a supported setup.
     let present = Path::new(&path).exists();
     let config = if present {
         LoggingConfig::load_from(root)
@@ -252,17 +185,11 @@ pub fn init(root: &str, service: &str) -> LogGuard {
     init_with(&config, root, service, present)
 }
 
-/// [`init`] with the config supplied directly, for callers that build it
-/// themselves.
 pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: bool) -> LogGuard {
     let mut guards: Vec<WorkerGuard> = Vec::new();
     let mut layers: Vec<Box<dyn Layer<Registry> + Send + Sync>> = Vec::new();
-    // Anything worth saying about the logging setup itself has to wait: the
-    // subscriber that would carry it does not exist yet.
     let mut notes: Vec<String> = Vec::new();
 
-    // `RUST_LOG` beats the ini so a running server can be debugged without
-    // editing the datapack.
     let (level, level_source) = match std::env::var("RUST_LOG") {
         Ok(v) if !v.trim().is_empty() => (v, "RUST_LOG"),
         _ => (config.level.clone(), "Logging.ini"),
@@ -281,11 +208,8 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
     }
 
     let relative_dir = format!("{root}{}", config.directory);
-    // Resolved to an absolute path on purpose. `tracing-appender` builds the
-    // "latest" symlink's target by joining the log directory onto the filename,
-    // then places the link *inside* that same directory — so with a relative
-    // directory the link points at `log/log/<file>` and dangles. An absolute
-    // directory makes the target absolute and the link correct.
+    // Absolute on purpose: with a relative directory the "latest" symlink
+    // dangles.
     let dir = match std::fs::create_dir_all(&relative_dir) {
         Ok(()) => std::fs::canonicalize(&relative_dir).ok(),
         Err(e) => {
@@ -304,9 +228,6 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
         match build_appender(dir, service, suffix, config) {
             Ok(appender) => {
                 let (writer, guard) = NonBlockingBuilder::default()
-                    // The load-shedding switch. A full channel drops the line
-                    // rather than parking the caller — which, on the game
-                    // thread, would be the tick.
                     .lossy(true)
                     .buffered_lines_limit(config.buffered_lines)
                     .thread_name(&format!("{service}-log"))
@@ -318,9 +239,6 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
                 layers.push(if config.json {
                     fmt::layer()
                         .json()
-                        // Span fields are the point of the JSON format here: a
-                        // connection span carrying account/char/oid turns "what
-                        // happened to this player" into one query.
                         .flatten_event(true)
                         .with_current_span(true)
                         .with_span_list(true)
@@ -351,9 +269,6 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
     {
         match build_appender(dir, &format!("{service}_error"), "log", config) {
             Ok(appender) => {
-                // Deliberately NOT lossy, and deliberately not subject to the
-                // per-target directives above: incidents are rare, cheap to
-                // keep, and the one thing that must survive a saturated buffer.
                 let (writer, guard) = NonBlockingBuilder::default()
                     .lossy(false)
                     .buffered_lines_limit(config.buffered_lines)
@@ -377,14 +292,11 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
 
     tracing_subscriber::registry().with(layers).init();
 
-    // The subscriber exists now, so the deferred notes finally have somewhere
-    // to go.
     for note in notes {
         tracing::error!("logging: {note}");
     }
-    // The field is `filter`, not `level`: the JSON formatter emits the event's
-    // own severity as `level`, and a second `level` field would put a duplicate
-    // key in every line — valid-ish JSON that parsers resolve inconsistently.
+    // The field is not named `level`: the JSON formatter already emits that
+    // key.
     tracing::info!(
         service,
         filter = %level,
@@ -400,13 +312,6 @@ pub fn init_with(config: &LoggingConfig, root: &str, service: &str, from_file: b
     LogGuard { _guards: guards }
 }
 
-/// Routes panics through `tracing` so they land in the log files rather than
-/// only on stderr, then chains to the previous hook so the default stderr
-/// message (and any backtrace) still appears.
-///
-/// This matters most for the packet path: `game_loop/net.rs` catches unwinds
-/// per packet, so without this a recovered panic would leave nothing in the log
-/// file to explain the dropped packet.
 pub fn install_panic_hook() {
     let previous = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -440,16 +345,11 @@ fn build_appender(
         .filename_prefix(prefix)
         .filename_suffix(suffix)
         .max_log_files(config.retention);
-    // Rotation dates the filenames, so keep a stable path to tail — this is
-    // what `deploy.sh` used to get from the systemd `append:` redirect.
     #[cfg(unix)]
     let builder = builder.latest_symlink(format!("{prefix}.{suffix}"));
     builder.build(dir)
 }
 
-/// Reports lines lost to a saturated buffer. Without this, lossy mode is a
-/// silent failure: the log simply looks calm during the exact incident anyone
-/// would go to it to understand.
 fn spawn_drop_reporter(counter: ErrorCounter, period_seconds: u64) {
     if period_seconds == 0 {
         return;
@@ -523,9 +423,6 @@ mod tests {
         assert_eq!(config.drop_report_seconds, 0);
     }
 
-    /// `Retention = 0` means "keep everything" to the appender, so it has to
-    /// survive the parse rather than being clamped to a 1-file window; a
-    /// negative value must not wrap around.
     #[test]
     fn zero_and_negative_values_are_read_as_the_least() {
         for (ini, retention, buffered) in [
@@ -547,7 +444,6 @@ mod tests {
         assert_eq!(rotation("nonsense"), Rotation::DAILY);
     }
 
-    /// What one event looks like once written.
     fn written(event: &str, format: LineFormat) -> String {
         let mut out = Vec::new();
         let mut writer = OneLineWriter {
@@ -569,8 +465,6 @@ mod tests {
         }
     }
 
-    /// The console keeps the formatter's colours; a file has none, so an `ESC`
-    /// there is somebody's text.
     #[test]
     fn only_the_console_keeps_colour_codes() {
         let line = "\u{1b}[32m INFO\u{1b}[0m done\tnow\n";
@@ -590,8 +484,6 @@ mod tests {
         assert_eq!(parsed, value);
     }
 
-    /// A malformed directive string must not take the server down at boot: it logs
-    /// at the default level.
     #[test]
     fn a_broken_filter_falls_back_to_info() {
         for (directives, level) in [

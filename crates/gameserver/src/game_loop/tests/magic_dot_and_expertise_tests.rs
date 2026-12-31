@@ -1,6 +1,3 @@
-//! `MagicalDamageOverTime` and `CrystalGradeModify`, from Salvation's Java
-//! (Essence has neither), and Salvation's grade-penalty rule.
-
 use super::*;
 use commons::number::ToNumber;
 use data::model::components::skills::OptionSkills;
@@ -13,7 +10,6 @@ use std::collections::HashMap;
 
 const PLAYER: i32 = 3001;
 
-/// Each tick is a magic hit: more power, more damage.
 #[test]
 fn magical_damage_over_time_ticks_a_magic_hit() {
     let tick_damage = |power: f64| {
@@ -83,9 +79,6 @@ fn penalty(world: &World) -> (i32, i32) {
     (p.weapon, p.armor)
 }
 
-/// An expertise-less player in a D-grade Bastard Sword takes a weapon penalty
-/// of 1. The D-grade Expertise Rune's passive lifts expertise a grade, and
-/// the penalty goes as the passive starts.
 #[test]
 fn an_expertise_rune_lifts_the_grade_penalty() {
     let (mut world, _rx) = expertise_world();
@@ -100,8 +93,6 @@ fn an_expertise_rune_lifts_the_grade_penalty() {
     assert_eq!(penalty(&world), (0, 0));
 }
 
-/// Salvation counts over-grade armor pieces rather than grades over: a D
-/// breastplate and D gaiters make 2.
 #[test]
 fn the_armor_penalty_counts_pieces() {
     let (mut world, _rx) = expertise_world();

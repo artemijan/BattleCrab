@@ -1,7 +1,3 @@
-//! Ports of `loginserver/enums/*` (values used so far; extended as the
-//! packet set grows).
-
-/// `LoginFailReason.java`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum LoginFailReason {
@@ -19,7 +15,6 @@ pub enum LoginFailReason {
     ReasonRestrictedIp = 0x16,
 }
 
-/// `PlayFailReason.java`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(u8)]
 pub enum PlayFailReason {
@@ -32,7 +27,6 @@ pub enum PlayFailReason {
     ReasonServerMaintenance = 0x10,
 }
 
-/// `AccountKickedReason.java`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[repr(i32)]
 pub enum AccountKickedReason {
@@ -42,7 +36,6 @@ pub enum AccountKickedReason {
     ReasonPermanentlyBanned = 0x20,
 }
 
-/// `loginserver/network/ConnectionState.java`, without its `GameGuard` step.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ConnectionState {
     Connected,

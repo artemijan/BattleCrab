@@ -1,6 +1,3 @@
-//! Best Choice (10566) and its five missions (10575–10579), each by the
-//! game's own way of doing what it teaches.
-
 use super::ensoul_tests::ensoul_body;
 use super::premium_rates_tests::grant_premium;
 use super::*;
@@ -16,7 +13,6 @@ const Q10577: &str = "Q10577_TemperARustingBlade";
 const Q10578: &str = "Q10578_TheSoulOfASword";
 const Q10579: &str = "Q10579_ContainingTheAttributePower";
 
-/// A premium player of 95 with Best Choice begun, and the teacher of `npc`.
 fn begun(npc: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(95);
     grant_premium(&mut world, PLAYER);
@@ -27,7 +23,6 @@ fn begun(npc: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, teacher)
 }
 
-/// Premium alone begins it, and giving it up loses no mission done (F224).
 #[test]
 fn q10566_best_choice() {
     let (mut world, mut rx) = ti_world(95);
@@ -65,7 +60,6 @@ fn q10566_best_choice() {
     );
 }
 
-/// The practice rod and bait in hand on a shore, and one cast that lands.
 fn cast_until_caught(world: &mut World) {
     use data::zone_data::ZoneKind;
     for item in [46738, 46737] {
@@ -88,7 +82,6 @@ fn cast_until_caught(world: &mut World) {
     );
     game_loop::activities::fishing::request_auto_fish(world, PLAYER, false);
     game_loop::space::position::set_position(world, PLAYER, stood);
-    // The rod taken off takes the bait with it.
     let rod = item_oid(world, PLAYER, 46738);
     items::handle_use_item(world, 1, &use_item_body(rod));
     let inv = world.bag(PLAYER);
@@ -98,7 +91,6 @@ fn cast_until_caught(world: &mut World) {
     );
 }
 
-/// The practice bait and rod, and five catches.
 #[test]
 fn q10575_lets_go_fishing() {
     let (mut world, mut rx) = ti_world(95);
@@ -138,7 +130,6 @@ fn q10575_lets_go_fishing() {
     assert_eq!(item_count(&world, PLAYER, 46739), 1);
 }
 
-/// One practice scroll on the practice sword, as the window sends it.
 fn scroll(world: &mut World, lands: bool) {
     let (sword, scroll) = (
         item_oid(world, PLAYER, 48170),
@@ -189,8 +180,8 @@ fn q10576_seven_scrolls_or_three() {
         }
         assert_eq!(quest_cond(&world, PLAYER, Q10576), Some(2));
         if breaks {
-            // The practice scroll's own bonus makes every one land, so take
-            // the sword away as a failure would.
+            // The practice scroll's own bonus makes every attempt land, so the
+            // sword is removed by hand, as a failure would.
             let sword = item_oid(&world, PLAYER, 48170);
             inventory::remove_inventory_item_change(&mut world, PLAYER, sword, 1);
             event(&mut world, rupio, Q10576, "30471-08.html");
@@ -280,7 +271,6 @@ fn q10578_the_practice_soul_crystal() {
     );
 }
 
-/// Every stone may fail; Ferris has more (F224).
 #[test]
 fn q10579_the_practice_stones() {
     let (mut world, mut rx, ferris) = begun(30847);

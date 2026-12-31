@@ -1,9 +1,3 @@
-//! Against The New Enemy (10874) — port of
-//! `dist/game/data/scripts/quests/Q10874_AgainstTheNewEnemy/`: ten thousand
-//! proofs from the monsters of Beleth's Magic Circle, the Desert Quarry and
-//! their like for Sporcha, and Leona's certificate, once, from 103 while
-//! Lionel's fourth test is on. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, Holds, MinLevel},
@@ -29,19 +23,16 @@ const FP: i32 = 4500;
 const MIN_LEVEL: i32 = 103;
 const PROOF_OF_QUALIFICATION_NEEDED: i32 = 10000;
 
-/// Every proof is there.
 fn proofs_full(ctx: &QuestCtx) -> bool {
     ctx.quest_items_count(PROOF_OF_QUALIFICATION) >= i64::from(PROOF_OF_QUALIFICATION_NEEDED)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34230-00.html"),
     (Begun("Q10873_ExaltedReachingAnotherLevel"), "34230-00.html"),
     (Holds(LIONEL_HUNTERS_LIST_PART_4.0, 1), "34230-00.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (CAPTAIN_SPORCHA, Created, "34230-01.htm"),
     (CAPTAIN_SPORCHA, Meets(proofs_full), "34230-07.html"),
@@ -125,16 +116,13 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // Java's `checkIfInRange(ALT_PARTY_RANGE, npc, player, false)`: the
-        // height is not counted. The proofs stop at ten thousand, and the
-        // step moves on only from level 103: who fell below it with every
-        // proof moves on at the first kill after levelling up again.
+        // The range check ignores height. The step moves on only from level
+        // 103: who dropped below it with every proof moves on at the first kill
+        // after regaining it.
         each_within_reach_at(ctx, 1, |ctx| {
             let given = !proofs_full(ctx) && ctx.roll(100) < 90;
             if given {
                 ctx.give_items(PROOF_OF_QUALIFICATION, 1);
-                // Java plays the item sound for every proof, and the step's
-                // on top at the last.
                 ctx.play_sound(quest_sounds::ITEMGET);
             }
             if proofs_full(ctx) && ctx.player_level() >= MIN_LEVEL {

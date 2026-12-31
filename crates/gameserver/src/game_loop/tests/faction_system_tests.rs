@@ -1,10 +1,3 @@
-//! The Good-vs-Evil custom (`Custom/FactionSystem.ini`, `EnableFactionSystem =
-//! False` on the dist): the `PvP` legs, the kill check, the base respawn, the chat
-//! split, Unstuck, the login colours and balance, and the faction manager.
-//! Each test runs the system off first: nothing changes on the dist.
-//! Deterministic: the one roll (the scrambled general chat) comes from a
-//! seeded world rng and is asserted only on what it keeps.
-
 use super::*;
 use crate::game_loop::character::good_evil;
 use crate::game_loop::combat::pvp;
@@ -22,7 +15,6 @@ fn set_side(world: &mut World, oid: i32, good: bool, evil: bool) {
     p.is_evil = evil;
 }
 
-/// A good and an evil player side by side (`cast_test_world`, no zones).
 fn two_sides() -> World {
     let (mut world, _db, _l) = cast_test_world();
     let _g = ingame_caster(&mut world, 1, GOOD, 0, 0);
@@ -32,10 +24,6 @@ fn two_sides() -> World {
     world
 }
 
-/// `Player.isAutoAttackable`'s faction leg and `updatePvPStatus(target)`'s:
-/// with the system on, the other side is open to a plain attack and hitting
-/// it raises no flag. Off (the dist), a clean player is closed and hitting
-/// them flags the attacker.
 #[test]
 fn the_other_side_is_open_and_raises_no_flag() {
     for enabled in [false, true] {
@@ -53,7 +41,6 @@ fn the_other_side_is_open_and_raises_no_flag() {
             "on: no flag for fighting the other side"
         );
     }
-    // The same side stays closed and flags, system on.
     let mut world = two_sides();
     world.cfg.custom_misc.faction_system_enabled = true;
     set_side(&mut world, EVIL, true, false);
@@ -62,8 +49,6 @@ fn the_other_side_is_open_and_raises_no_flag() {
     assert!(pvp::flag_of(&world, GOOD) > 0);
 }
 
-/// `onPlayerKill`'s faction branch: only a kill on one's own side costs karma
-/// and counts as a PK. Off, every unflagged kill does.
 #[test]
 fn only_a_kill_on_ones_own_side_is_a_pk() {
     let outcome = |enabled: bool, same: bool| {
@@ -85,15 +70,13 @@ fn only_a_kill_on_ones_own_side_is_a_pk() {
     assert_eq!(outcome(true, true), (true, 1), "on: one's own side is a PK");
 }
 
-/// `updatePvpTitleAndColor` stands down while the system is on: the sides
-/// wear their own colours.
 #[test]
 fn the_pvp_title_ladder_stands_down_for_the_sides() {
     for enabled in [false, true] {
         let mut world = two_sides();
         world.cfg.pvp_title_color.enabled = true;
-        // The test config ships no rungs; give the ladder one so the off case
-        // really sets a title.
+        // The test config ships no rungs; without one the off case sets no
+        // title and proves nothing.
         world.cfg.pvp_title_color.ranks = vec![data::config::custom_pvp::PvpRank {
             kills: 1,
             color: 0x0000_FF00,
@@ -110,8 +93,6 @@ fn the_pvp_title_ladder_stands_down_for_the_sides() {
     }
 }
 
-/// `getTeleToLocation`'s faction leg: with the system and
-/// `RespawnAtFactionBase` on, a player of a side respawns at its base.
 #[test]
 fn a_player_of_a_side_respawns_at_its_base() {
     use crate::game_loop::combat::death::restart::town_location;
@@ -126,7 +107,6 @@ fn a_player_of_a_side_respawns_at_its_base() {
     assert_ne!(town_location(&world, GOOD, 0), Some(good_base), "key off");
 }
 
-/// `Unstuck`: a player on no side is refused while the system is on.
 #[test]
 fn unstuck_refuses_a_neutral_player() {
     const NEUTRAL: &str = "You cannot use this function while you are neutral.";
@@ -147,7 +127,6 @@ fn unstuck_refuses_a_neutral_player() {
     }
 }
 
-/// Three players together: good (speaker), evil, good.
 fn three_speakers(
     world: &mut World,
 ) -> (
@@ -171,9 +150,6 @@ fn said(pkts: &[Vec<u8>]) -> Vec<String> {
         .collect()
 }
 
-/// The chat split (`EnableFactionChat`): shout reaches the speaker's side
-/// only, general chat reaches the other side scrambled, a whisper across
-/// sides is refused. Off, everyone hears everything.
 #[test]
 fn the_chat_channels_keep_the_sides_apart() {
     const LINE: &str = "Hello there, friends.";
@@ -231,8 +207,6 @@ fn the_chat_channels_keep_the_sides_apart() {
     }
 }
 
-/// `EnterWorld`'s faction block: the side's colours and the welcome; nothing
-/// for a player of no side or with the system off.
 #[test]
 fn a_player_of_a_side_logs_in_in_its_colours() {
     let world = two_sides();
@@ -257,16 +231,13 @@ fn a_player_of_a_side_logs_in_in_its_colours() {
     assert_eq!(good_evil::enter_world_greeting(&world, &p), None, "no side");
 }
 
-/// `CharacterSelect`'s balance: a character of the side that already has
-/// `BalancePlayerExceedLimit` more online stays at the list with
-/// `ExceededOnlineLimit.htm`.
 #[test]
 fn the_crowded_side_waits_at_the_character_list() {
     for enabled in [false, true] {
         let (mut world, _db_tx, _db_rx, _link_rx) = test_world();
         world.data.root = data::DIST_GAME.to_string();
         world.cfg.custom_misc.faction_system_enabled = enabled;
-        // 0 + 0 >= 0: the good side is already "full".
+        // With limit 0, 0 + 0 >= 0 already counts the good side as full.
         world.cfg.custom_misc.faction_balance_player_exceed_limit = 0;
         let mut chr = dummy_char(555, "Hero");
         chr.faction = 1;
@@ -294,7 +265,6 @@ fn the_crowded_side_waits_at_the_character_list() {
     }
 }
 
-/// The faction manager next to a player, with only the manager script.
 fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.root = data::DIST_GAME.to_string();
@@ -309,9 +279,6 @@ fn manager_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// The manager's page names the player and both sides; choosing Good sets
-/// the side, its colours and title, sends the player to the good base, and is
-/// stored with the character (`characters.faction` 1).
 #[test]
 fn the_faction_manager_sets_the_side_and_it_is_stored() {
     let (mut world, mut rx) = manager_world();
@@ -327,8 +294,6 @@ fn the_faction_manager_sets_the_side_and_it_is_stored() {
     assert!(page.contains("What will your destiny be P4601?"), "{page}");
     assert!(page.contains("I choose Dawn!") && page.contains("I choose Dusk!"));
 
-    // The balance is a key of its own: off here, so an empty server lets
-    // anyone in.
     world.cfg.custom_misc.faction_balance_online_players = false;
     crate::game_loop::quests::dispatch::process_quest_event(
         &mut world,
@@ -356,14 +321,12 @@ fn the_faction_manager_sets_the_side_and_it_is_stored() {
     assert_eq!(snapshot.faction, 1, "written back as good");
 }
 
-/// `BalanceOnlinePlayers`: the manager turns a player away from the side with
-/// `BalancePlayerExceedLimit` more online, with `onlinelimit.html`.
 #[test]
 fn the_faction_manager_turns_away_from_the_crowded_side() {
     let (mut world, mut rx) = manager_world();
     set_side(&mut world, EVIL, true, false);
     world.cfg.custom_misc.faction_balance_player_exceed_limit = 1;
-    // One good online, no evil: 1 >= 0 + 1.
+    // One good online and no evil: 1 >= 0 + 1.
     crate::game_loop::quests::dispatch::process_quest_event(
         &mut world,
         1,
@@ -378,7 +341,6 @@ fn the_faction_manager_turns_away_from_the_crowded_side() {
         "{page}"
     );
     assert!(!player(&world, GOOD).is_good, "no side taken");
-    // The other side is open.
     crate::game_loop::quests::dispatch::process_quest_event(
         &mut world,
         1,
@@ -390,9 +352,6 @@ fn the_faction_manager_turns_away_from_the_crowded_side() {
     assert!(player(&world, GOOD).is_evil);
 }
 
-/// The online counts follow the live sides: a player who switches at the
-/// manager counts on the new side only (**J, fixed**: Java's maps kept them
-/// on both).
 #[test]
 fn a_side_switcher_counts_once() {
     let (mut world, _rx) = manager_world();
@@ -403,7 +362,6 @@ fn a_side_switcher_counts_once() {
     assert_eq!(good_evil::online_counts(&world), (1, 0));
 }
 
-/// The manager is spawned at boot only with the system on.
 #[test]
 fn the_manager_is_spawned_only_with_the_system_on() {
     for enabled in [false, true] {

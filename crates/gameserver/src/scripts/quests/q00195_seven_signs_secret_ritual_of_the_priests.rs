@@ -1,10 +1,3 @@
-//! Seven Signs, Secret Ritual of the Priests (195) — port of
-//! `dist/game/data/scripts/quests/Q00195_SevenSignsSecretRitualOfThePriests/`:
-//! after 194, Claudia sends the player to John for an identity card and to
-//! Raymond, whose disguise gets them past the Dawn's devices to Shunaiman's
-//! contract on the shelf; Iason Heine pays. F176: the start button checks
-//! nothing; the port checks level, 194 and state.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -31,7 +24,6 @@ const TRANSFORMATION: (i32, i32) = (6204, 1);
 const DISGUISED: i32 = 113;
 const RITUAL: (i32, i32, i32) = (-78240, 205_858, -7856);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31001-02.html"),
     (

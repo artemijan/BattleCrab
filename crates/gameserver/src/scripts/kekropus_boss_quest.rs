@@ -1,24 +1,13 @@
-//! The logic shared by Kekropus' two boss quests after "Superion Appears":
-//! "Queen Ramona, Controller of the Vessel" (10858) and "Own the Earth and
-//! the Heavens" (10859).
-//!
-//! From 102, once: the boss dying moves a random party member at cond 1 and
-//! within range to cond 2, and Kekropus pays with an item and experience.
-//! The two differ in the boss, in the reward and in the quest id inside the
-//! page names.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const KEKROPUS: i32 = 34222;
 const MIN_LEVEL: i32 = 102;
 const RANGE: i32 = 1500;
 
-/// What differs between the two quests.
 pub(super) struct KekropusBossQuest {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// What every page name starts with, up to the page's number.
     pub page_prefix: &'static str,
     pub boss: i32,
     pub reward_item: i32,
@@ -66,12 +55,9 @@ impl QuestScript for KekropusBossQuest {
         if !ctx.has_qs() {
             return None;
         }
-        // The page's name without the quest's prefix.
         match event.strip_prefix(self.page_prefix) {
             Some("03.htm" | "04.htm") => {}
             Some("05.htm") => {
-                // J, fixed: Java's case sets no page (null), here and on a
-                // re-press; the page is shown, as for 10799.
                 ctx.accept_quest()?;
             }
             Some("08.htm") if ctx.is_cond(2) => {

@@ -1,6 +1,3 @@
-//! `Rates.ini` — port of the `RATES_CONFIG_FILE` block of `Config.java`,
-//! scoped to the keys the G9 combat/reward slice consumes.
-
 use rustc_hash::FxHashMap;
 
 use commons::config::{PropertiesParser, list_entry};
@@ -10,134 +7,64 @@ pub const RATES_CONFIG_FILE: &str = "config/Rates.ini";
 
 #[derive(Debug, Clone)]
 pub struct RatesConfig {
-    /// `RateXp` / `RateSp` — multiply every NPC's template exp/sp reward.
     pub rate_xp: f64,
     pub rate_sp: f64,
-    /// `RateKarmaLost` — the divisor on experience *earned* when working karma
-    /// off (`Formulas.calculateKarmaLost`). **`-1` means "use `RateXp`"**, which
-    /// is what this dist ships, and Java resolves that at load time rather than
-    /// at each use — so this field never holds -1.
+    /// -1 in the ini means `RateXp`, resolved at load, so this field never
+    /// holds -1.
     pub rate_karma_lost: f64,
-    /// `RateRaidbossPointsReward` — multiplies a raid boss's raid-point
-    /// award. 1 on this dist.
     pub rate_raidboss_points: f64,
-    /// `RateSiegeGuardsPrice` — multiplies the price of a `CASTLE_GUARD`
-    /// item (the mercenary tickets) wherever it appears on a buy list
-    /// (Java `Product.getPrice`). **1 on this dist**, so the multiply is
-    /// numerically inert — carried anyway because it is the only thing
-    /// standing between a server that raises it and a free garrison.
     pub rate_siege_guards_price: f64,
-    /// `RateKarmaExpLost` — scales the **exp a PK loses on death** (Java
-    /// multiplies `percentLost` by it when `getReputation() < 0`). 1 here.
     pub rate_karma_exp_lost: f64,
-    /// `PetXpRate` / `SinEaterXpRate` — multiply what a pet earns. Java picks
-    /// the Sin Eater rate for that pet and `PetXpRate` for the rest. Both 1.
     pub pet_xp_rate: f64,
     pub sin_eater_xp_rate: f64,
-    /// `RateInstanceXp` / `RateInstanceSp` / `RateInstancePartyXp` /
-    /// `RateInstancePartySp`, already resolved: a negative value (this dist
-    /// ships -1) is replaced at load by `RateXp` / `RateSp` / `RatePartyXp` /
-    /// `RatePartySp`, exactly as `RatesConfig.load` does.
+    /// A negative ini value is replaced at load by the matching non-instance
+    /// rate.
     pub rate_instance_xp: f64,
     pub rate_instance_sp: f64,
     pub rate_instance_party_xp: f64,
     pub rate_instance_party_sp: f64,
-    /// `RateExtractable` — the extractable-item yield multiplier. 1 here.
     pub rate_extractable: f64,
-    /// `UseQuestRewardMultipliers` — **False** here, and it gates the four
-    /// per-type rates below entirely: with it off, quest rewards use the flat
-    /// `RateQuestReward` instead and the type split never runs.
     pub use_quest_reward_multipliers: bool,
-    /// `RateQuestRewardPotion` / `Scroll` / `Recipe` / `Material`, all 1 and
-    /// all unreachable while the flag above is off.
     pub rate_quest_reward_potion: f64,
     pub rate_quest_reward_scroll: f64,
     pub rate_quest_reward_recipe: f64,
     pub rate_quest_reward_material: f64,
-    /// `HerbDropAmountMultiplier` / `HerbDropChanceMultiplier` — applied to
-    /// herb drop groups at NPC-template load. Both 1.
     pub herb_drop_amount_multiplier: f64,
     pub herb_drop_chance_multiplier: f64,
-    /// `LuckyChanceMultiplier` — scales the LUC bonus that is a player's
-    /// chance to have Lady Luck smile on them (`Player.tryLuck`). 1 here.
     pub lucky_chance_multiplier: f64,
-    /// `DropMaxOccurrencesRaidboss` — how many times one raid-boss drop group
-    /// may roll. 1 here.
     pub drop_max_occurrences_raidboss: i32,
-    /// `EventItemMaxLevelDifference` — the level gap past which an event drop
-    /// is withheld. **9**, the one non-neutral value in this block, and inert
-    /// only because no event drop is configured.
     pub event_item_max_level_difference: i32,
-    /// `MonsterExpMaxLevelDifference` — a kill pays exp and sp only while the
-    /// player (or the party's level) is strictly less than this many levels
-    /// from the monster, either way (`Attackable.calculateExpAndSp`). 11.
     pub monster_exp_max_level_difference: i32,
-    /// `BossDropEnable` — **False**; with it off the three keys below never
-    /// apply. They describe an extra drop injected into every boss in a level
-    /// band at `NpcData` load.
     pub boss_drop_enable: bool,
     pub boss_drop_min_level: i32,
     pub boss_drop_max_level: i32,
-    /// `BossDropList` — `itemId,min,max,chance;…`.
     pub boss_drop_list: Vec<(i32, i64, i64, f64)>,
-    /// `PetFoodRate` — multiplies what one helping of pet food restores
-    /// (Java `Feed`: `normal * Config.PET_FOOD_RATE`). 1 on this dist.
     pub pet_food_rate: i32,
-    /// `RateDropManor` — multiplies the manor seed/crop setup limits
-    /// (`Seed.getSeedLimit`/`getCropLimit` = `_limit * RATE_DROP_MANOR`). 1 on
-    /// this dist.
     pub rate_drop_manor: i32,
-    /// `RatePartyXp` / `RatePartySp` — extra multiplier folded into the
-    /// party-size bonus for parties of 2+ (`Party.getExpBonus`). **70** on
-    /// this dist!
     pub rate_party_xp: f64,
     pub rate_party_sp: f64,
 
-    /// `DeathDropChanceMultiplier` / `DeathDropAmountMultiplier` — the generic
-    /// (non-per-item) drop multipliers for normal monsters.
     pub death_drop_chance_multiplier: f64,
     pub death_drop_amount_multiplier: f64,
-    /// `SpoilDropChanceMultiplier` / `SpoilDropAmountMultiplier` — the spoil
-    /// (Sweeper loot) multipliers. Java's `calculateUngroupedDrop` `SPOIL`
-    /// branch seeds `rateChance`/`rateAmount` from these instead of the death
-    /// multipliers; the per-item `RATE_DROP_*_BY_ID` overrides do NOT apply to
-    /// spoil (only the death branch reads them).
+    /// The per-item drop overrides do not apply to spoil.
     pub spoil_drop_chance_multiplier: f64,
     pub spoil_drop_amount_multiplier: f64,
-    /// `DropChanceMultiplierByItemId` / `DropAmountMultiplierByItemId` —
-    /// per-item overrides (the dist boosts adena ×50 chance / ×30 amount).
     pub drop_chance_by_id: FxHashMap<i32, f64>,
     pub drop_amount_by_id: FxHashMap<i32, f64>,
-    /// `RaidDropChanceMultiplier` / `RaidDropAmountMultiplier` — the drop
-    /// multipliers for raid/grand bosses (`Npc.isRaid()`). Currently consumed
-    /// only by the `NpcViewMod` drop-list preview; the death-drop roll itself
-    /// still applies the death multipliers to raids (raid loot is deferred).
     pub raid_drop_chance_multiplier: f64,
     pub raid_drop_amount_multiplier: f64,
 
-    /// `DropMaxOccurrencesNormal` — how many sub-100%-chance drop rolls one
-    /// kill can award (raid variant deferred with raids).
     pub drop_max_occurrences_normal: i32,
 
-    /// `QuestItemDropAmountMultiplier` — scales the *amount* of a quest item a
-    /// script gives (`Quest.giveItems` on a quest-item template, and both
-    /// bounds of `giveItemRandomly`); the drop chance is untouched. **1** on
-    /// this dist.
     pub quest_item_drop_amount_multiplier: f64,
-    /// `RateQuestReward` / `RateQuestRewardAdena` — turn-in reward
-    /// multipliers (`rewardItems`; the per-EtcItem-type multipliers behind
-    /// `RateQuestRewardUseMultipliers = False` are not ported). Both **10**.
     pub rate_quest_reward: f64,
     pub rate_quest_reward_adena: f64,
-    /// `RateQuestRewardXP` / `RateQuestRewardSP` — quest `addExpAndSp`
-    /// multipliers. Both **10**.
     pub rate_quest_reward_xp: f64,
     pub rate_quest_reward_sp: f64,
-    /// `RateQuestRewardFP` — quest `addFactionPoints` multiplier. 1 here.
     pub rate_quest_reward_fp: f64,
 
-    /// The level-gap gates: full drop chance while `mobLevel - playerLevel >=
-    /// -minDiff`, scaling linearly down to `minGapChance`% at `-maxDiff`.
+    /// Full drop chance while `mobLevel - playerLevel >= -minDiff`, scaling
+    /// linearly down to `minGapChance`% at `-maxDiff`.
     pub drop_adena_min_level_difference: i32,
     pub drop_adena_max_level_difference: i32,
     pub drop_adena_min_level_gap_chance: f64,
@@ -145,18 +72,9 @@ pub struct RatesConfig {
     pub drop_item_max_level_difference: i32,
     pub drop_item_min_level_gap_chance: f64,
 
-    /// `RateVitalityExpMultiplier` — the exp/sp multiplier a player with any
-    /// vitality points left earns (**2** on this dist).
     pub rate_vitality_exp_multiplier: f64,
-    /// `RateVitalityGain` / `RateVitalityLost` — scale applied to a positive /
-    /// negative vitality delta in `updateVitalityPoints` (both **1**).
     pub rate_vitality_gain: f64,
     pub rate_vitality_lost: f64,
-    /// Death drops (`Player.onDieDropItem`). Two rate sets: the **player** one
-    /// applies when a *monster* did the killing, the **karma** one when a
-    /// playable killed a PK who is past `MinimumPKRequiredToDrop`. Each is a
-    /// gate roll (`rate_drop`), per-item percentages split by inventory /
-    /// equipped / equipped-weapon, and a cap on how many items may fall.
     pub player_drop_limit: i32,
     pub player_rate_drop: i32,
     pub player_rate_drop_item: i32,
@@ -167,25 +85,14 @@ pub struct RatesConfig {
     pub karma_rate_drop_item: i32,
     pub karma_rate_drop_equip: i32,
     pub karma_rate_drop_equip_weapon: i32,
-    /// `PVP.ini` `MinimumPKRequiredToDrop` (Java default 4) — a PK below this
-    /// many kills drops nothing to a player killer.
     pub karma_pk_limit: i32,
-    /// `PVP.ini` `ListOfNonDroppableItems` — item ids a dying PK never
-    /// scatters, whatever the rates say. Kept **sorted**, as Java sorts it for
-    /// the `Arrays.binarySearch` the drop filter uses. Lives here with the
-    /// other death-drop settings rather than in `config::pvp`, following
-    /// `karma_pk_limit`: PVP.ini's keys are split by consumer.
+    /// Must stay sorted: the drop filter binary-searches it.
     pub karma_nondroppable_items: Vec<i32>,
-    /// `PVP.ini` `ListOfPetItems` — the same list for pet gear (collars,
-    /// armour, food), checked separately by Java and merged nowhere.
     pub karma_nondroppable_pet_items: Vec<i32>,
-    /// `VitalityMaxItemsAllowed` — weekly cap on vitality-restoring item uses,
-    /// reported by `ExVitalityEffectInfo` (**999**).
     pub vitality_max_items_allowed: i32,
 }
 
 impl Default for RatesConfig {
-    /// Java `Config` defaults (what tests run with — notably rates ×1).
     fn default() -> Self {
         Self {
             rate_xp: 1.0,
@@ -276,7 +183,6 @@ impl RatesConfig {
         )
     }
 
-    /// `pvp` is `PVP.ini`, which holds the karma drop lists.
     #[must_use]
     pub fn from_parsers(p: &PropertiesParser, pvp: &PropertiesParser) -> Self {
         let d = Self::default();
@@ -291,8 +197,6 @@ impl RatesConfig {
             rate_xp: f64::from(p.get_float("RateXp", 1.0)),
             rate_sp: f64::from(p.get_float("RateSp", 1.0)),
             rate_karma_lost: {
-                // `RATE_KARMA_LOST = getFloat("RateKarmaLost", -1); if (== -1)
-                // RATE_KARMA_LOST = RATE_XP;`
                 let raw = f64::from(p.get_float("RateKarmaLost", -1.0));
                 #[expect(clippy::float_cmp, reason = "exactly -1 in the file, as Java compares it")]
                 let as_rate_xp = raw == -1.0;
@@ -307,8 +211,6 @@ impl RatesConfig {
             rate_karma_exp_lost: f64::from(p.get_float("RateKarmaExpLost", 1.0)),
             pet_xp_rate: f64::from(p.get_float("PetXpRate", 1.0)),
             sin_eater_xp_rate: f64::from(p.get_float("SinEaterXpRate", 1.0)),
-            // `if (RATE_INSTANCE_XP < 0) RATE_INSTANCE_XP = RATE_XP;` and the
-            // same for the other three.
             rate_instance_xp: or_base(p.get_float("RateInstanceXp", -1.0), "RateXp"),
             rate_instance_sp: or_base(p.get_float("RateInstanceSp", -1.0), "RateSp"),
             rate_instance_party_xp: or_base(p.get_float("RateInstancePartyXp", -1.0), "RatePartyXp"),
@@ -394,7 +296,6 @@ impl RatesConfig {
             karma_rate_drop_equip: p.get_int("KarmaRateDropEquip", d.karma_rate_drop_equip),
             karma_rate_drop_equip_weapon: p
                 .get_int("KarmaRateDropEquipWeapon", d.karma_rate_drop_equip_weapon),
-            // Lives in PVP.ini, not Rates.ini.
             karma_pk_limit: pvp.get_int("MinimumPKRequiredToDrop", d.karma_pk_limit),
             karma_nondroppable_items: sorted_ids(
                 &pvp.get_string(
@@ -412,8 +313,6 @@ impl RatesConfig {
     }
 }
 
-/// Java `Config`'s `id,mult;id,mult;…` list shape (used by both per-item drop
-/// multiplier keys). Malformed entries are skipped like Java's try/catch.
 pub(crate) fn parse_id_multiplier_list(raw: &str) -> FxHashMap<i32, f64> {
     let mut out = FxHashMap::default();
     for entry in raw.split(';') {
@@ -428,10 +327,6 @@ pub(crate) fn parse_id_multiplier_list(raw: &str) -> FxHashMap<i32, f64> {
     out
 }
 
-/// A comma-separated item-id list, parsed and **sorted** — Java stores these
-/// two as `int[]` and sorts them so the drop filter can binary-search.
-/// Unparseable entries are skipped rather than failing the load; Java would
-/// throw and lose the whole config, which is a worse answer for a stray space.
 fn sorted_ids(raw: &str) -> Vec<i32> {
     let mut ids: Vec<i32> = raw
         .split(',')
@@ -452,7 +347,6 @@ mod tests {
         )
     }
 
-    /// `-1` means "the ordinary rate", resolved at load.
     #[test]
     fn a_rate_of_minus_one_falls_back_to_its_ordinary_rate() {
         const BASE: &str = "RateXp = 3\nRateSp = 4\nRatePartyXp = 5\nRatePartySp = 6\n";
@@ -483,8 +377,6 @@ mod tests {
         assert_eq!(r.boss_drop_list, vec![(57, 1, 2, 50.0), (5575, 3, 4, 7.5)]);
     }
 
-    /// The two `PVP.ini` drop lists are sorted for the binary search the drop
-    /// filter does.
     #[test]
     fn the_non_droppable_lists_are_parsed_and_sorted() {
         let r = rates(

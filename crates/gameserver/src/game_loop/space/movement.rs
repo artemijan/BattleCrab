@@ -1,24 +1,15 @@
-//! The per-tick mover sweep — Java `Creature.updatePosition` run for every
-//! moving creature, the world-reading half of [`data::model::movement`]: the
-//! step context (the attack target's collision radius, flying, water), the
-//! sweep itself, and the Attackable layer-jump guard.
-
 use crate::game_loop::space::distance::collision_radius;
 use commons::number::ToNumber;
 use data::model::movement::{MoveData, advance_route};
 
-/// What a mover's step needs from outside its own components: the collision
-/// radius `updatePosition` takes off the distance left, and whether it is
-/// floating (flying, or in water outside a castle).
 #[derive(Clone, Copy)]
 struct StepContext {
     collision: f64,
     floating: bool,
 }
 
-/// `updatePosition`'s collision term: the target's radius when the mover's AI
-/// is attacking a creature, its own otherwise. An NPC's or summon's target is
-/// its AI's (`NpcAi.target`), which a plain `moveTo` keeps.
+/// The radius is the target's when the mover is attacking a creature, its own
+/// otherwise. A plain `moveTo` keeps the AI's target.
 fn step_context(world: &crate::game_loop::world::World, id: i32) -> StepContext {
     use data::model::components::combat::{Intent, TargetRef};
     let radius = |oid: i32| -> f64 {
@@ -58,12 +49,9 @@ fn step_context(world: &crate::game_loop::world::World, id: i32) -> StepContext 
     }
 }
 
-/// One `updatePosition` step: from the last update to `now`, move the
-/// fraction `distPassed / (distance left − collision)` of what is left
-/// (Java's arrival timing: faster than the speed near the end, and an
-/// arrival a collision radius early). Returns the new position and whether
-/// the mover arrived (`distFraction > 1`, placed on the destination), or
-/// `None` when this tick was already computed (`moveTimestamp == gameTicks`).
+/// Moves the fraction `passed / (distance left - collision)`, so it speeds up
+/// near the end and arrives a collision radius early. `None` when this tick was
+/// already computed.
 fn step(
     m: &mut MoveData,
     cur: (i32, i32, i32),
@@ -80,10 +68,9 @@ fn step(
     }
     let dx = f64::from(m.dest_x) - x_acc;
     let dy = f64::from(m.dest_y) - y_acc;
-    // "Z coordinate will follow client values": from the current z.
     let dz = f64::from(m.dest_z - cur.2);
     let mut delta = dx * dx + dy * dy;
-    // "Close enough, allows error between client and server geodata".
+    // A tolerance for client and server geodata disagreeing about z.
     if !ctx.floating && delta < 10000.0 && dz * dz > 2500.0 {
         delta = delta.sqrt();
     } else {
@@ -104,59 +91,30 @@ fn step(
     x_acc += dx * dist_fraction;
     y_acc += dy * dist_fraction;
     m.progress = Some((now, x_acc, y_acc));
-    // `(int) move.xAccurate`: truncated toward zero.
     Some(((x_acc.to_i32(), y_acc.to_i32(), new_z), false))
 }
 
-/// What `tick` observed, so the caller can fire the follow-up packets/events.
 #[derive(Debug, Default)]
 pub struct TickOutcome {
-    /// NPCs whose position changed (region re-index/visibility deltas).
     pub moved_npcs: Vec<i32>,
-    /// Players whose position changed — the only players whose region/zone
-    /// membership can have moved with it, so `visibility::movement_tick`
-    /// revalidates exactly these instead of sweeping everyone online. Every
-    /// *other* Position writer (teleports, respawn, slides) already calls
-    /// `update_region`/`revalidate_zone` itself; the debug region-index check
-    /// keeps that contract honest.
+    /// Only these players have their region and zones revalidated, so every
+    /// other writer of `Position` must call `update_region` / `revalidate_zone`
+    /// itself.
     pub moved_players: Vec<i32>,
-    /// Movers that finished a route segment and started the next one — the
-    /// caller broadcasts `MoveToLocation` for the new segment (Java
-    /// `moveToNextRoutePoint` → `broadcastMoveToLocation`).
     pub route_advanced: Vec<i32>,
-    /// Movers that reached their destination this tick — Java's
-    /// `CreatureAI.onEvtArrived`: the `AI_INTENTION_MOVE_TO` → `ACTIVE` reset,
-    /// the think and `ON_NPC_MOVE_FINISHED` (see `visibility::movement_tick`).
     pub arrived: Vec<i32>,
-    /// The subset of `arrived` that stopped at a route point because it can
-    /// no longer move — still on its geodata path when it stopped, so it gets
-    /// no arrival `MoveToLocation`.
+    /// The subset of `arrived` that stopped because it can no longer move: it
+    /// gets no arrival `MoveToLocation`.
     pub route_stopped: Vec<i32>,
 }
 
-/// `Creature.updatePosition`: advance **every** mover — player or NPC — one
-/// tick in a single presence-filtered sweep (only entities carrying
-/// `Movement` are visited; arrivals are collected and their component
-/// removed after the iteration). Called unconditionally every game-loop
-/// iteration (100 ms), not gated like the slower fixed-rate systems —
-/// movement must keep the server's authoritative position current.
-/// A mover that finishes a segment of a geodata path advances to the next
-/// route point instead of arriving (`Creature.moveToNextRoutePoint`: new
-/// destination, ticks recomputed at the current speed, heading updated); the
-/// final segment aims at the accurate requested destination. The packets that
-/// follow (route segments, the arrival `MoveToLocation`, an attackable's
-/// once-a-second chase resend) are the caller's.
 pub fn tick(world: &mut crate::game_loop::world::World) -> TickOutcome {
     use data::model::components::space::{Movement, Position};
     use data::model::components::stats::Speeds;
     let now = world.tick;
     let mut out = TickOutcome::default();
     let mut arrived: Vec<i32> = Vec::new();
-    // NPCs whose step this tick changed z by more than 300, with where they
-    // stood before it (the Attackable layer-jump guard below).
     let mut layer_jumps: Vec<(i32, (i32, i32, i32))> = Vec::new();
-    // The per-mover context reads other objects (the attack target's radius,
-    // zones), which the sweep below cannot; gather it first.
     let mut mover_ids: Vec<i32> = Vec::new();
     world.objects.for_each_mut::<(
         &Movement,
@@ -210,10 +168,6 @@ pub fn tick(world: &mut crate::game_loop::world::World) -> TickOutcome {
             }
         }
     });
-    // `moveToNextRoutePoint`: `if (speed <= 0 || isMovementDisabled())` the
-    // move is cancelled and the mover has arrived at the route point (round
-    // 23: a rooted or stunned mover walked on along its path). Checked after
-    // the sweep, which cannot read the effect flags.
     let (stopped, advanced): (Vec<i32>, Vec<i32>) = std::mem::take(&mut out.route_advanced)
         .into_iter()
         .partition(|&id| crate::game_loop::skills::abnormal::is_movement_disabled(world, id));
@@ -228,11 +182,8 @@ pub fn tick(world: &mut crate::game_loop::world::World) -> TickOutcome {
     out
 }
 
-/// `updatePosition`: "Prevent attackables teleporting to another ground
-/// layer while moving" — an `Attackable` that is neither flying nor in water
-/// and whose partial step would change its z by more than 300 does not take
-/// the step: one with a spawn is teleported onto it, its lists cleared and
-/// its AI idle; a spawnless one (a minion) just stops where it stood.
+/// An attackable not flying or in water does not take a step that changes z by
+/// more than 300: with a spawn it is teleported onto it, without one it stops.
 fn layer_jump_guard(
     world: &mut crate::game_loop::world::World,
     jumps: Vec<(i32, (i32, i32, i32))>,
@@ -267,9 +218,7 @@ fn layer_jump_guard(
         else {
             continue;
         };
-        // `relocate_npc` stops the move, clears the aggro list (the attack-by
-        // list is the same structure here) and drops the AI to rest; heading 0 keeps the one
-        // it has.
+        // Heading 0 keeps the current one.
         crate::game_loop::npc::relocate_npc(world, id, spawn.0, spawn.1, spawn.2, 0);
     }
 }

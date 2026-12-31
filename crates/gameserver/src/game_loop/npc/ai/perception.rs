@@ -1,6 +1,3 @@
-//! Perception and target selection: `checkTarget`, the reconsider paths,
-//! aggro-range candidate scans, `isAggressiveTowards` and guard PK scans.
-
 use super::movement_disabled;
 use crate::game_loop::combat;
 use crate::game_loop::combat::target;
@@ -16,12 +13,8 @@ use commons::number::ToNumber;
 use data::model::components::space::Position;
 use data::model::components::stats::Vitals;
 use data::model::npc::AggroList;
-/// `AttackableAI.checkTarget` — is this still something worth walking to?
-///
-/// Alive, and (for an **immobilised** mob only) inside physical attack reach
-/// with line of sight, and auto-attackable. The `isMovementDisabled()` gate is
-/// load-bearing: a mob that *can* move is allowed to chase a target it cannot
-/// currently see, which is what lets it walk around a corner after you.
+/// Only an immobilised mob is also required to have reach and line of sight: a
+/// mobile one may chase an unseen target, e.g. around a corner.
 pub(super) fn check_target(world: &World, npc_oid: i32, target_oid: i32) -> bool {
     if is_dead(world, target_oid) {
         return false;
@@ -50,9 +43,6 @@ pub(super) fn check_target(world: &World, npc_oid: i32, target_oid: i32) -> bool
     target::attackable::is_auto_attackable(world, npc_oid, target_oid)
 }
 
-/// `AttackableAI.targetReconsider(false)` — the most hated attacker that still
-/// passes [`check_target`], falling back to the first valid creature inside the
-/// aggro range when the mob is aggressive and its whole list has gone stale.
 pub(super) fn target_reconsider(world: &mut World, npc_oid: i32) -> Option<i32> {
     let candidates: Vec<(i32, f64)> = world
         .objects
@@ -71,8 +61,6 @@ pub(super) fn target_reconsider(world: &mut World, npc_oid: i32) -> Option<i32> 
         .find(|&oid| check_target(world, npc_oid, oid))
 }
 
-/// `AttackableAI.targetReconsider(true)` — any valid attacker at random, plus
-/// (for an aggressive mob) anyone standing inside the aggro range.
 pub(super) fn target_reconsider_random(world: &mut World, npc_oid: i32) -> Option<i32> {
     let mut valid: Vec<i32> = world
         .objects
@@ -86,8 +74,6 @@ pub(super) fn target_reconsider_random(world: &mut World, npc_oid: i32) -> Optio
     Some(*world.pick(&valid))
 }
 
-/// The "if npc is aggressive, add characters within aggro range too" leg of
-/// both `targetReconsider` arms. Empty for a passive mob.
 pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32> {
     let Some(template) = npc_template(world, npc_oid) else {
         return Vec::new();
@@ -102,9 +88,8 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
     ) else {
         return Vec::new();
     };
-    // Index-derived like the aggro scan, but deliberately without the LOS and
-    // liveness filters the scan applies — this candidate list feeds
-    // `target_reconsider`, which does its own checks.
+    // Deliberately without the LOS and liveness filters of the aggro scan:
+    // `target_reconsider` does its own checks.
     let mut out = Vec::new();
     for pid in world.players_visible_from(region) {
         let Some(player_pos) = world.objects.get_component::<Position>(&pid) else {
@@ -117,34 +102,9 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
     out
 }
 
-/// `Creature.setRunning()` for an NPC: flip the move type and tell everyone
-/// watching (`ChangeMoveType`). Idempotent — Java guards every call site with
-/// `if (!me.isRunning())` and so does this.
-///
-/// Every path that puts a monster into the attack loop has to come through
-/// here. [`think_active`] already did it inline when it promoted its own
-/// target, but the two paths that seed hate from *outside* the think — the
-/// `AttackableAI.isAggressiveTowards`'s playable-state gates — whether this NPC
-/// notices `target_oid` at all.
-///
-/// Two effect flags hide a player from an aggro scan, and Java checks them on
-/// adjacent lines of the same method:
-///
-/// - **`SILENT_MOVE`** (Silent Move 221, Stealth 411, Dance of Shadows 366):
-///   `!me.isRaid() && !me.canSeeThroughSilentMove() && target.isSilentMovingAffected()`.
-///   Raid bosses see through stealth, and whoever a script has made to
-///   ([`SeesSilentMove`](data::model::components::combat::SeesSilentMove)).
-/// - **`FAKE_DEATH`** via `isAlikeDead()`, which `Player` overrides to include
-///   it — the very first check in the method.
-///
-/// Java's third gate here, `player.isRecentFakeDeath()` (a grace window after
-/// standing up), is inert on this dist: `PlayerFakeDeathUpProtection = 0`.
 pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bool {
     use crate::game_loop::skills::abnormal;
     use data::model::skill::effect_flag;
-    // `//invis`: an invisible GM is never noticed — Java's `AttackableAI`
-    // drops invisible targets and `OnCreatureSee` never fires for them
-    // (no raid exemption, unlike SILENT_MOVE below).
     if world
         .objects
         .get_component::<data::model::components::player::AdminFlags>(&target_oid)
@@ -152,14 +112,10 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
     {
         return false;
     }
-    // `Attackable.getHating`'s `act.isSpawnProtected()` arm: a character
-    // inside their entry grace period is dropped from the aggro list, so a
-    // monster neither takes an interest nor keeps one.
     if crate::game_loop::combat::spawn_protection::is_protected(world, target_oid) {
         return false;
     }
     let flags = abnormal::flags_of(world, target_oid);
-    // `isAlikeDead()` — a fake-dead player is, for aggro purposes, a corpse.
     if flags & effect_flag::FAKE_DEATH != 0 {
         return false;
     }
@@ -175,15 +131,8 @@ pub(crate) fn notices_target(world: &World, npc_oid: i32, target_oid: i32) -> bo
     true
 }
 
-/// The shared body of the AI proximity scans: live players within `range`
-/// (3D — `World.forEachVisibleObjectInRange` uses `calculateDistance3D`, so a
-/// player a floor above is outside a ground mob's aggro sphere) of (nx,ny,nz)
-/// with geodata line of sight, drawn from the `player_regions` index (≤9
-/// cells) instead of a full player-table sweep. Like Java's knownlist it
-/// includes unattended shops — they are `Player` objects in the region index.
-/// The sight test is the object form of `canSeeTarget` ([`can_see_object`]),
-/// so a player in another instance is not seen (Java's
-/// `forEachVisibleObjectInRange` skips other instances too).
+/// The range is 3D, so a player a floor above is out of a ground mob's reach.
+/// Unattended shops are included.
 pub(super) fn players_in_range_los(
     world: &World,
     npc_oid: i32,
@@ -208,7 +157,6 @@ pub(super) fn players_in_range_los(
         let Some(pos) = player.get::<Position>() else {
             continue;
         };
-        // The distance first: it rules out nearly everyone in the block.
         if f64::from(pos.x - nx).powi(2)
             + f64::from(pos.y - ny).powi(2)
             + f64::from(pos.z - nz).powi(2)
@@ -222,13 +170,6 @@ pub(super) fn players_in_range_los(
     out
 }
 
-/// The owned summons (servitors and pets) the aggro scan can take: alive,
-/// within `range` (3D) of (x,y,z) with line of sight, noticed by `npc_oid`
-/// ([`notices_target`] on the summon, seen by the object form of
-/// `canSeeTarget`, so not across instances), and `isAutoAttackable` for a monster —
-/// `Summon.isAutoAttackable` is its owner's answer, which refuses only for an
-/// invisible owner — and not `isInvul()`, which for a summon is its owner's
-/// spawn protection.
 pub(super) fn summons_in_range_los(
     world: &World,
     npc_oid: i32,
@@ -268,13 +209,7 @@ pub(super) fn summons_in_range_los(
         .collect()
 }
 
-/// Java `AttackableAI.isAggressiveTowards`, `me instanceof Guard` branch.
-/// Guards seed hate on nearby **PKs** (reputation < 0) so the ordinary attack
-/// loop takes over from there.
-///
-/// The 500 is Java's literal (`GUARD_ATTACK_RANGE` in spirit — the source has
-/// the bare constant with a "Make sure how guards behave towards players"
-/// note beside it), deliberately not the template `aggroRange`.
+/// A fixed 500, deliberately not the template's aggro range.
 const GUARD_AGGRO_RANGE: f64 = 500.0;
 
 pub(super) fn set_hate_for(world: &mut World, npc_oid: i32, in_range: Vec<i32>) {
@@ -300,8 +235,6 @@ pub(super) fn guard_aggro_scan(
     };
     let mut pks = players_in_range_los(world, npc_oid, region, nx, ny, nz, GUARD_AGGRO_RANGE);
     pks.retain(|&pid| guard_hates(world, npc_oid, pid));
-    // Guards run the same `isAggressiveTowards` (Java `Guard extends
-    // Attackable`), so stealth and fake death hide a PK from them too.
     let mut players = players_in_range_los(world, npc_oid, region, nx, ny, nz, GUARD_AGGRO_RANGE);
     players.retain(|&pid| notices_target(world, npc_oid, pid));
     let guards = guards_in_range(
@@ -311,17 +244,12 @@ pub(super) fn guard_aggro_scan(
         (nx, ny, nz),
         data::model::npc::Npc::is_guard,
     );
-    // `isAggressiveTowards`, for every player it is asked about.
     for &pid in &players {
         guard_assist(world, npc_oid, &guards, pid);
     }
     pks.retain(|pid| players.contains(pid));
-    // The scan visits every creature in range, summons too. A summon's
-    // `asPlayer()` is its owner, so the assist above and the reputation test
-    // read the owner, while the hate goes on the summon; a clean owner's
-    // summon falls through to `isAutoAttackable` (`Summon` asks its owner),
-    // the faction-guard arm. The summon's own stealth, fake death and its
-    // owner's spawn protection hide it ([`summons_in_range_los`]).
+    // For a summon the assist and reputation test read the owner, but the hate
+    // goes on the summon.
     for summon in summons_in_range_los(
         world,
         npc_oid,
@@ -338,13 +266,9 @@ pub(super) fn guard_aggro_scan(
         }
     }
     set_hate_for(world, npc_oid, pks.clone());
-    // A PK it takes also puts 10 hate on it in every other guard within 500
-    // (`guard.addDamageHate(t, 0, 10)`; the scan never visits itself).
     rouse_guards(world, &guards, &pks);
 }
 
-/// `guard.addDamageHate(t, 0, 10)`: 10 hate on each of `targets` in every one
-/// of `guards`.
 fn rouse_guards(world: &mut World, guards: &[i32], targets: &[i32]) {
     for &target in targets {
         for &guard in guards {
@@ -355,29 +279,13 @@ fn rouse_guards(world: &mut World, guards: &[i32], targets: &[i32]) {
     }
 }
 
-/// Whether a guard goes for this player on sight: a PK, or the other side's.
-///
-/// `getReputation() < 0` is the whole test: a clean player walks past a
-/// guard untouched no matter how close — unless, with the faction guards
-/// on (`FactionSystem.ini`, off on the dist), the player is of the other
-/// side: `isAggressiveTowards` ends in `target.isAutoAttackable(me)`, whose
-/// `Guard` arm opens such a player.
+/// A clean player is left alone, unless faction guards are on and the player is
+/// of the other side.
 fn guard_hates(world: &World, guard_oid: i32, player_oid: i32) -> bool {
     use crate::game_loop::combat::pvp;
     pvp::is_pk(world, player_oid) || pvp::faction_guard_hostile(world, player_oid, guard_oid)
 }
 
-/// `thinkActive`'s `t.isMonster() && GUARD_ATTACK_AGGRO_MOB &&
-/// t.isAutoAttackable(npc)` leg, for a guard's 500 scan (`GuardAttackAggroMob`,
-/// False on the dist): each live monster in range that `isAggressiveTowards`
-/// passes — not invulnerable, open to the guard, in sight — takes first-sight
-/// hate (`addDamageHate(t, 0, 0)` while unhated) and 10 hate in every other
-/// guard within 500. Open is `Monster.isAutoAttackable`: its
-/// `GuardAttackAggroMob` arm for an aggressive template, else `Npc`'s
-/// "attackables attack everything they hate" outside the guard's own clans
-/// ([`target::attackable::is_auto_attackable`]). A fake player goes the scan's
-/// fake leg instead. The `ON_NPC_HATE` hook Java fires here carries no player
-/// for a monster; no script of the port listens for that.
 pub(super) fn guard_mob_scan(
     world: &mut World,
     npc_oid: i32,
@@ -404,7 +312,6 @@ pub(super) fn guard_mob_scan(
                     .is_some_and(|to| can_see_object(world, npc_oid, &from, t, &to))
         })
         .collect();
-    // `t.isAutoAttackable(npc)`, `isInMyClan` included (round 48).
     let open: Vec<i32> = mobs
         .into_iter()
         .filter(|&t| target::attackable::is_auto_attackable(world, npc_oid, t))
@@ -414,9 +321,6 @@ pub(super) fn guard_mob_scan(
     rouse_guards(world, &guards, &open);
 }
 
-/// `isAggressiveTowards`'s guard assist, for one player it is asked about: a
-/// guard within 500 swinging at that player draws this one in with 10 hate
-/// (Java also `startFollow`s, which the attack it leads to replaces).
 fn guard_assist(world: &mut World, npc_oid: i32, guards: &[i32], player_oid: i32) {
     let assisted = guards.iter().any(|&guard| {
         world
@@ -434,9 +338,6 @@ fn guard_assist(world: &mut World, npc_oid: i32, guards: &[i32], player_oid: i32
     }
 }
 
-/// The other living NPCs of one kind (`Guard`s, or `Defender`s with
-/// [`data::model::npc::Npc::is_defender`]) within the hardcoded 500 (3D) of
-/// (x,y,z).
 pub(crate) fn guards_in_range(
     world: &World,
     npc_oid: i32,

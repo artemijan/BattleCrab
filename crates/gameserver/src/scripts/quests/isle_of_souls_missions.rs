@@ -1,20 +1,3 @@
-//! Penny's missions to the Isle of Souls (567, 568, 10567) — port of
-//! `Q00567_BasicMissionIsleOfSouls`, `Q00568_SpecialMissionNornilsCave` and
-//! `Q10567_SpecialMissionNornilsGarden` in `dist/game/data/scripts/quests/`,
-//! one script three times: by Tapoy, whose Mysterious Journey (10386) must be
-//! done, to Hesed, and two dailies. 10567 is done once, and wants Soulless One
-//! (10387) instead of the dailies.
-//!
-//! F176 on the start buttons. F215: the button that takes the mission led
-//! nowhere; yesterday's dailies counted for today; the buttons of the way set
-//! the quest back at any step, and Hesed's gave a scroll of escape with every
-//! click, while using it took the player's own as well; Penny had nothing to
-//! say at conds 3 to 5, nor Tapoy on sending the player on; and the first
-//! click on the next day said "no quest". F225: 10567 has all but the dailies'
-//! faults, and paid at any step.
-//!
-//! The pages are the Altar of Evil mission's (562), down to the names.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::penny::{self, PENNY};
 use crate::scripts::quests::isle_of_souls_dailies as dailies;
@@ -26,7 +9,6 @@ const HESED: i32 = 33780;
 const TAPOY: i32 = 30499;
 const SCROLL_OF_ESCAPE_TOWN_OF_ADEN: i32 = 48413;
 const TOWN_OF_ADEN: (i32, i32, i32) = (146_632, 26760, -2213);
-/// Hesed has given the scroll home.
 const SCROLL_GIVEN: &str = "scroll";
 
 pub struct IsleOfSoulsMission {
@@ -37,7 +19,6 @@ pub struct IsleOfSoulsMission {
     /// What Hesed wants done today; for 10567, done at all.
     wanted: &'static [&'static str],
     daily: bool,
-    /// The scroll of escape to the place.
     scroll: i32,
     exp: i64,
     sp: i64,
@@ -157,8 +138,6 @@ impl QuestScript for IsleOfSoulsMission {
                 return None;
             }
             "34413-10.html" if !ctx.is_cond(6) => {
-                // 567 and 568: Java's answer to a click before the dailies
-                // are done. 10567 has none.
                 return (self.daily && ctx.is_started()).then(|| "34413-08.html".to_string());
             }
             "34413-10.html" => {

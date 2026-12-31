@@ -1,8 +1,3 @@
-//! The effect packets beside `AbnormalStatusUpdate`: `PartySpelled` (the
-//! party's view of a member's or summon's buffs), `ShortBuffStatusUpdate`
-//! (the healing-potion slot), `NpcInfoAbnormalVisualEffect` (an NPC's changed
-//! visual effects) and `ServerObjectInfo` (an NPC whose run speed is 0).
-
 use super::*;
 use commons::network::PacketWriter;
 use commons::number::ToNumber;
@@ -15,7 +10,6 @@ const A: i32 = 3001;
 const B: i32 = 3002;
 const SERVITOR_NPC: i32 = 14799;
 
-/// A timed self-buff with one stat modifier, so it lands and stays.
 fn timed_buff(id: i32, abnormal_type: &str, abnormal_time: i32) -> Skill {
     Skill {
         id,
@@ -29,7 +23,6 @@ fn timed_buff(id: i32, abnormal_type: &str, abnormal_time: i32) -> Skill {
     }
 }
 
-/// Registers `skill` and lands it as `caster`'s continuous effect.
 fn register_and_land(world: &mut World, caster: i32, target: i32, skill: &Skill) {
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_continuous_effects(world, caster, target, skill, None);
@@ -48,7 +41,6 @@ fn buff_on(world: &World, oid: i32, skill_id: i32) -> model::skill::active_buff:
     landed.expect("the buff landed").clone()
 }
 
-/// `PartySpelled` as Java writes one buff row.
 fn party_spelled_bytes(kind: i32, oid: i32, rows: &[(i32, i16, i32, i16)]) -> Vec<u8> {
     let mut w = PacketWriter::new();
     w.write_u8(0xF4);
@@ -65,8 +57,6 @@ fn party_spelled_bytes(kind: i32, oid: i32, rows: &[(i32, i16, i32, i16)]) -> Ve
     w.into_bytes()
 }
 
-/// `EffectList.updateEffectIcons`: a party member's buff goes to the whole
-/// party as `PartySpelled` (type 0, the member's id); a toggle stays off it.
 #[test]
 fn party_spelled_shows_a_members_buffs_to_the_party_without_toggles() {
     let (mut world, ..) = combat_test_world();
@@ -98,8 +88,6 @@ fn party_spelled_shows_a_members_buffs_to_the_party_without_toggles() {
     );
 }
 
-/// `Party.addPartyMember` ("update partySpelled"): a buffed player joining
-/// shows the party its buffs at once.
 #[test]
 fn party_spelled_goes_out_when_a_buffed_player_joins() {
     let (mut world, ..) = combat_test_world();
@@ -123,7 +111,6 @@ fn party_spelled_goes_out_when_a_buffed_player_joins() {
     );
 }
 
-/// Out of a party, a player's buffs go to nobody as `PartySpelled`.
 #[test]
 fn party_spelled_is_not_sent_for_a_player_out_of_a_party() {
     let (mut world, ..) = combat_test_world();
@@ -133,7 +120,8 @@ fn party_spelled_is_not_sent_for_a_player_out_of_a_party() {
     assert_eq!(last_with(&drain(&mut a_rx), 0xF4), None);
 }
 
-/// A servitor's buffs go to its unpartied owner as `PartySpelled` type 2.
+/// A servitor's buffs go to its unpartied owner as `PartySpelled` type 2 (a
+/// party member's are type 0).
 #[test]
 fn party_spelled_shows_a_servitors_buffs_to_its_owner() {
     let (mut world, ..) = combat_test_world();
@@ -164,9 +152,8 @@ fn party_spelled_shows_a_servitors_buffs_to_its_owner() {
     );
 }
 
-/// A healing potion (`HP_RECOVER`) takes the short-buff slot: the drinker gets
-/// `ShortBuffStatusUpdate(id, level, 0, seconds)` and no bar icon for it, and
-/// the all-zero reset when it wears off.
+/// A healing potion (`HP_RECOVER`) takes the short-buff slot instead of a bar
+/// icon; an all-zero packet clears it.
 #[test]
 fn short_buff_status_update_shows_and_clears_a_healing_potion() {
     let (mut world, ..) = combat_test_world();
@@ -196,9 +183,6 @@ fn short_buff_status_update_shows_and_clears_a_healing_potion() {
     );
 }
 
-/// `Npc.updateAbnormalVisualEffects`: a buff with a visual effect landing on
-/// an NPC, and wearing off, sends the players around it
-/// `NpcInfoAbnormalVisualEffect` with the current set.
 #[test]
 fn npc_info_abnormal_visual_effect_follows_an_npcs_visual_set() {
     let (mut world, ..) = combat_test_world();
@@ -228,9 +212,6 @@ fn npc_info_abnormal_visual_effect_follows_an_npcs_visual_set() {
     assert_eq!(last_with(&drain(&mut a_rx), 0x4B), Some(w.into_bytes()));
 }
 
-/// An NPC whose run speed is 0 (Java's only way there is a fixed-value
-/// `RUN_SPEED` override) is shown as `ServerObjectInfo`, written per viewer:
-/// a monster is auto-attackable, so its HP pair is filled in.
 #[test]
 fn server_object_info_replaces_npc_info_at_run_speed_zero() {
     let (mut world, ..) = combat_test_world();
@@ -268,9 +249,6 @@ fn server_object_info_replaces_npc_info_at_run_speed_zero() {
     assert_eq!(last_with(&out, 0x92), Some(w.into_bytes()));
 }
 
-/// `ExAbnormalStatusUpdateFromTarget`: every in-use effect but toggles (no
-/// `isDisplayedForEffected` gate here), each with the caster's object id —
-/// the "cast by" tooltip.
 #[test]
 fn target_window_buffs_skip_toggles_and_name_their_caster() {
     let (mut world, ..) = combat_test_world();
@@ -307,9 +285,8 @@ fn target_window_buffs_skip_toggles_and_name_their_caster() {
     );
 }
 
-/// `AbnormalStatusUpdate` writes the remaining time with `writeOptionalInt`:
-/// past `Short.MAX_VALUE` seconds a 0x7FFF marker and the full int, instead
-/// of a wrapped short.
+/// A time past `i16::MAX` seconds is written as a 0x7FFF marker and the full
+/// int.
 #[test]
 fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
     let (mut world, ..) = combat_test_world();
@@ -328,8 +305,6 @@ fn abnormal_status_update_writes_long_durations_as_an_optional_int() {
     assert_eq!(pkt.len(), 21);
 }
 
-/// `BuffInfo.setInUse(true)`: a buff coming back into use is felt again, but
-/// one restored at login (`hideStartMessage`) says nothing.
 #[test]
 fn a_restored_buff_coming_back_into_use_is_not_felt() {
     for restored in [false, true] {
@@ -345,7 +320,6 @@ fn a_restored_buff_coming_back_into_use_is_not_felt() {
         buff.hide_start_message = restored;
         world.comp_mut::<Buffs>(A).0.push(buff);
         drain(&mut rx);
-        // Hidden before, in use now: `setInUse(true)`.
         effects::notify_buff_list_change(&world, A, &[(9_241, 1, false, true, 0, 0)], None);
         assert_eq!(
             has_sm(

@@ -1,8 +1,3 @@
-//! Owner of Hall (10351) — port of
-//! `dist/game/data/scripts/quests/Q10351_OwnerOfHall/`: Octavis for Lydia, and
-//! his bracelet. F176 on the start button. F228: only the killer's party was
-//! counted, though the arena takes a command channel.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -20,7 +15,6 @@ const OCTAVIS: i32 = 29194;
 const OCTAVIS_BRACELET: i32 = 19461;
 const MIN_LEVEL: i32 = 95;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32892-00.htm"),
     (
@@ -29,7 +23,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32892-01.htm"),
     (ANY, At(2), "32892-07.html"),

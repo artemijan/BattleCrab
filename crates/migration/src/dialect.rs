@@ -1,29 +1,6 @@
-//! What the baselines' column types and defaults become on each backend.
-//!
-//! The baselines keep the Java installer's MySQL-flavoured types (`TINYINT`,
-//! `MEDIUMINT`, `decimal(20,0)`, …). SQLite accepts any spelling and only
-//! derives an affinity from it, so on SQLite they go through verbatim — the
-//! live databases were built from exactly these strings.
-//!
-//! PostgreSQL rejects several of them outright, and its driver is strict where
-//! SQLite is loose: an `i32` field cannot read a `BIGINT`, an `i64` cannot read
-//! an `INTEGER`, and a `String` cannot read a `TIMESTAMP`. So on PostgreSQL each
-//! type maps to the one the entities read it as (`crates/models`):
-//!
-//! | declared                                  | PostgreSQL         | entity    |
-//! |-------------------------------------------|--------------------|-----------|
-//! | `tinyint` `smallint` `mediumint` `int` `boolean` | `INTEGER`   | `i32`     |
-//! | `bigint`                                  | `BIGINT`           | `i64`     |
-//! | `decimal(p)`, `decimal(p,0)`              | `INTEGER` (p ≤ 9), else `BIGINT` | `i32`/`i64` |
-//! | `double`, `double(p,s)`                   | `DOUBLE PRECISION` | `f64`     |
-//! | `char(n)`, `varchar(n)`                   | `VARCHAR(n)`       | `String`  |
-//! | `text`, `tinytext`                        | `TEXT`             | `String`  |
-//! | `timestamp`, `date`                       | `TEXT`             | `String`  |
-//! | `varbinary(n)`                            | `BYTEA`            | `Vec<u8>` |
-//!
-//! `char(n)` becomes `VARCHAR(n)` because PostgreSQL pads a `CHAR` with spaces
-//! and hands the padding back — an IP address read from `lastIP` would no
-//! longer equal the one written.
+//! SQLite takes the declared types verbatim; on PostgreSQL each maps to the
+//! type its entity reads. `char(n)` becomes `VARCHAR(n)`, because PostgreSQL
+//! pads a `CHAR` with spaces and hands the padding back.
 
 use sea_orm_migration::prelude::*;
 use sea_orm_migration::sea_orm::DatabaseBackend;
@@ -32,7 +9,6 @@ fn is_postgres(manager: &SchemaManager<'_>) -> bool {
     manager.get_database_backend() == DatabaseBackend::Postgres
 }
 
-/// The column type `declared` becomes on `manager`'s backend.
 pub(crate) fn ty(manager: &SchemaManager<'_>, declared: &str) -> Alias {
     if !is_postgres(manager) {
         return Alias::new(declared);
@@ -40,10 +16,8 @@ pub(crate) fn ty(manager: &SchemaManager<'_>, declared: &str) -> Alias {
     Alias::new(postgres_type(declared))
 }
 
-/// [`ty`] for a column the Java server writes fractions into although its
-/// DDL says integer (`characters.curHp` and kin — `entities::value::LooseF64`).
-/// SQLite keeps such a value REAL anyway; on PostgreSQL the column is
-/// `DOUBLE PRECISION`, so the fraction survives there too.
+/// [`ty`] for a column declared integer that has fractions written into it
+/// (`characters.curHp` and the like).
 pub(crate) fn ty_loose_f64(manager: &SchemaManager<'_>, declared: &str) -> Alias {
     if !is_postgres(manager) {
         return Alias::new(declared);
@@ -51,8 +25,6 @@ pub(crate) fn ty_loose_f64(manager: &SchemaManager<'_>, declared: &str) -> Alias
     Alias::new("DOUBLE PRECISION")
 }
 
-/// The PostgreSQL spelling of a declared type. Panics on a type the table
-/// above does not cover: a new one needs a deliberate mapping, not a guess.
 pub(crate) fn postgres_type(declared: &str) -> String {
     let lower = declared.trim().to_ascii_lowercase();
     let (base, args) = match lower.split_once('(') {
@@ -89,12 +61,6 @@ pub(crate) fn postgres_type(declared: &str) -> String {
     }
 }
 
-/// A column default, as written in the baselines, on `manager`'s backend.
-///
-/// On PostgreSQL: `CURRENT_TIMESTAMP` lands in a `TEXT` column, so it is
-/// formatted the way SQLite writes it (`2026-10-07 12:00:00`, UTC); `FALSE`
-/// lands in an `INTEGER` one; and a `0x` literal is spelled in decimal, which
-/// every PostgreSQL version reads.
 pub(crate) fn dflt(manager: &SchemaManager<'_>, raw: &'static str) -> Expr {
     if !is_postgres(manager) {
         return Expr::cust(raw);
@@ -116,8 +82,8 @@ pub(crate) fn postgres_default(raw: &str) -> String {
     }
 }
 
-/// One master account per address, case-insensitively — a partial unique
-/// index neither backend's spelling of which sea-query can express.
+/// One master account per address, case-insensitively; sea-query cannot express
+/// this partial unique index.
 pub(crate) fn master_email_index(manager: &SchemaManager<'_>) -> &'static str {
     if is_postgres(manager) {
         "CREATE UNIQUE INDEX IF NOT EXISTS accounts_master_email \

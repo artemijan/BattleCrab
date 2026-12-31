@@ -1,10 +1,3 @@
-//! Fergason's Scheme (10594) — port of
-//! `dist/game/data/scripts/quests/Q10594_FergasonsScheme/`: Sizrak, Aku and
-//! 200 kills in the Seed of Hellfire. F176 on the start button. F225: the two
-//! Kundas who stand among the others did not count. Round 22: the kill count
-//! is sent at login (Java's `ON_PLAYER_LOGIN` listener), so the tracker shows
-//! it again after a relog.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
@@ -14,27 +7,8 @@ const FERGASON: i32 = 33681;
 const SIZRAK: i32 = 33669;
 const AKU: i32 = 33671;
 const MONSTERS: [i32; 21] = [
-    23213, // Beggar Zofan
-    23214, // Beggar Zofan
-    23227, // Beggar Zofan
-    23228, // Beggar Zofan
-    23215, // Zofan
-    23216, // Zofan
-    23229, // Zofan
-    23230, // Zofan
-    23217, // Young Zofan
-    23218, // Young Zofan
-    23231, // Young Zofan
-    23232, // Young Zofan
-    23219, // Engineer Zofan
-    23237, // Engineer Zofan
-    23220, // Kunda Watchman
-    23224, // Kunda Guardian
-    23225, // Kunda Berserker
-    23226, // Kunda Executor
-    23235, // Kunda
-    23236, // Kunda
-    19265, // Kunda Lord
+    23213, 23214, 23227, 23228, 23215, 23216, 23229, 23230, 23217, 23218, 23231, 23232, 23219,
+    23237, 23220, 23224, 23225, 23226, 23235, 23236, 19265,
 ];
 const SEED_OF_HELLFIRE_MONSTER: i32 = 19701;
 const MIN_LEVEL: i32 = 97;
@@ -42,7 +16,6 @@ const KILL_COUNT: i32 = 200;
 const KILLED_COUNT: &str = "KILLED_COUNT";
 const ADENA: i32 = 57;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "maestro_ferguson_q10594_02.htm")];
 
 pub struct Q10594FergasonsScheme;

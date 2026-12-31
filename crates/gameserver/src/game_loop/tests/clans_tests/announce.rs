@@ -1,5 +1,3 @@
-//! The pledge V2 clan announcement (ex 0x14B / 0x14C).
-
 use super::*;
 use network::client_packets::ex_opcodes as exop;
 
@@ -9,9 +7,6 @@ fn sized(s: &str, show: u8) -> Vec<u8> {
     packet_body(&[&SizedStr(s), &show])
 }
 
-/// Set stores the notice and flag (row and memory) and answers the level
-/// panel; read answers the panel, then the notice. Only the leader may set
-/// it (F12): another member gets SM 794 and changes nothing.
 #[test]
 fn announce_set_and_read() {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
@@ -64,7 +59,7 @@ fn announce_set_and_read() {
     assert_eq!(r.read_u8(), Some(1));
 }
 
-/// A notice past 8192 characters is cut to 8191 (`storeNotice`).
+/// A notice past 8192 characters is cut to 8191.
 #[test]
 fn announce_set_truncates_long_notices() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();

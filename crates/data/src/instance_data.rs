@@ -1,8 +1,3 @@
-//! Port of `data/xml/InstanceData` — the `data/instances/**/*.xml` templates
-//! (Java `InstanceManager.load` + `InstanceTemplate`). A template describes a
-//! private world: its doors, spawn groups, the enter/exit locations, and the
-//! activity / empty-destroy timers.
-
 use commons::number::ToNumber;
 use rustc_hash::FxHashMap;
 
@@ -15,7 +10,6 @@ use tracing::{info, warn};
 const INSTANCE_DIR: &str = "data/instances";
 const INSTANCE_NAMES_FILE: &str = "data/InstanceNames.xml";
 
-/// One NPC placement in a spawn group (`<npc id x y z heading/>`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TemplateSpawn {
     pub npc_id: i32,
@@ -23,26 +17,16 @@ pub struct TemplateSpawn {
     pub y: i32,
     pub z: i32,
     pub heading: i32,
-    /// How many of them the line places (`count`, 1 by default).
     pub count: i32,
-    /// `respawnTime`, in seconds (0 = no respawn), for each of them.
     pub respawn_secs: i32,
-    /// `respawnRandom`: up to so many seconds sooner or later.
     pub respawn_random_secs: i32,
-    /// No coordinates: each one stands at random in the group's territories.
     pub in_territory: bool,
-    /// The line's own `<parameters>`.
     pub parameters: FxHashMap<String, String>,
-    /// The line's own `<minions>`.
     pub minions: Vec<SpawnMinion>,
-    /// `spawnAnimation`: each one appears as summoned
-    /// (`Spawn.doSpawn(true)` → `setShowSummonAnimation`).
     #[serde(default)]
     pub spawn_animation: bool,
 }
 
-/// A named spawn group (`<group>`); `spawn_by_default` groups populate on
-/// creation, others are triggered by the instance's script.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct SpawnGroup {
     pub name: String,
@@ -52,16 +36,12 @@ pub struct SpawnGroup {
     pub npcs: Vec<TemplateSpawn>,
 }
 
-/// Where a party is sent on leaving (`<exit>`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ExitType {
-    /// Back to where each member entered from (`type="ORIGIN"`).
     Origin,
-    /// A fixed location.
     Fixed(i32, i32, i32),
 }
 
-/// `InstanceTeleportType` of the `<enter>` block.
 #[derive(
     Debug,
     Clone,
@@ -75,23 +55,17 @@ pub enum ExitType {
 )]
 #[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum EnterType {
-    /// No enter location (Java warns and leaves the player where they are).
     #[default]
     None,
-    /// The first `<location>`.
     Fixed,
-    /// A random `<location>`.
     Random,
 }
 
-/// One `<conditions>/<condition>` (Java `instancezone.conditions.Condition`).
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnterCondition {
-    /// The `type` attribute (`Level`, `GroupMax`, …).
     pub kind: String,
     pub only_leader: bool,
     pub show_message_and_html: bool,
-    /// The `<param name value/>` children.
     pub params: FxHashMap<String, String>,
 }
 
@@ -102,13 +76,9 @@ impl EnterCondition {
     }
 }
 
-/// One `<reenter>/<reset>` (Java `InstanceReenterTimeHolder`): a fixed
-/// delay, or the next `day` (any day when absent) at `hour`:`minute`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum ReenterReset {
-    /// `time` minutes, kept in milliseconds.
     After(i64),
-    /// `day` as `Mon=0..Sun=6`.
     At {
         day: Option<u32>,
         hour: u32,
@@ -116,7 +86,6 @@ pub enum ReenterReset {
     },
 }
 
-/// `InstanceReenterType`: when the re-entry penalty is set.
 #[derive(
     Debug,
     Clone,
@@ -130,80 +99,49 @@ pub enum ReenterReset {
 )]
 #[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ReenterType {
-    /// Only by a script's `setReenterTime()`.
     #[default]
     None,
-    /// As the group goes in.
     OnEnter,
-    /// By `Instance.finishInstance`.
     OnFinish,
 }
 
-/// A door in the template's `<doorlist>`, with its `<openStatus default>`
-/// override (Java merges the instance node over the door template).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct TemplateDoor {
     pub id: i32,
     pub open_by_default: Option<bool>,
 }
 
-/// One entry of a template's `<parameters>` (`Instance.getTemplateParameters`).
 #[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum TemplateParam {
-    /// `<param name value/>`.
     Value(String),
-    /// `<skill name id level/>`.
     Skill(i32, i32),
-    /// `<location name x y z heading/>`.
     Location(i32, i32, i32, i32),
 }
 
-/// A parsed instance template (Java `InstanceTemplate`).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceTemplate {
     pub id: i32,
-    /// The `name` attribute, or `None` when absent (Java's field defaults to
-    /// "`UnknownInstance`"); cosmetic, shown only in the GM instance panel.
     pub name: Option<String>,
-    /// `maxWorlds` — concurrent copies allowed, or -1 for unlimited.
     pub max_worlds: i32,
-    /// `<time duration>` — how long the instance stays up, in minutes. Java's
-    /// default is -1, never ending; only a positive value is taken.
     pub duration_min: i32,
-    /// `<time empty>` — how many minutes an emptied instance lingers before
-    /// teardown (Java `TimeUnit.MINUTES`). -1 (the default) never destroys it
-    /// for being empty.
+    /// Minutes; -1 never destroys it for being empty.
     pub empty_destroy_min: i32,
-    /// `<enter type>` and its `<location x y z heading>`s (`parseLocation`,
-    /// heading 0 when absent).
     pub enter_type: EnterType,
     pub enter_locations: Vec<(i32, i32, i32, i32)>,
     pub exit: ExitType,
     pub doors: Vec<TemplateDoor>,
     pub groups: Vec<SpawnGroup>,
     pub conditions: Vec<EnterCondition>,
-    /// `<reenter><reset …/>` (Java `_reenterData`).
     pub reenter: Vec<ReenterReset>,
-    /// `<reenter apply>`.
     pub reenter_type: ReenterType,
-    /// `<removeBuffs type="ALL">`, the only type this dist has: a player
-    /// coming in loses their buffs.
     pub remove_buffs: bool,
-    /// `<misc isPvP>`: inside, every place is a `PvP` zone and none a peace
-    /// zone (`Creature.isInsideZone`).
     pub is_pvp: bool,
-    /// `<parameters>`, read by the instance's script.
     pub params: FxHashMap<String, TemplateParam>,
 }
 
 impl InstanceTemplate {
-    /// `InstanceTemplate.calculateReenterTime`: the penalty's end, or -1
-    /// with no `<reset>`. A fixed delay wins at once; otherwise the
-    /// earliest of the weekly or daily times strictly after `now_ms`.
-    ///
-    /// The weekly and daily times are UTC, as the siege schedule's are:
-    /// Rust's std has no time zone, so they differ from Java's server-local
-    /// `Calendar` by the deployment's UTC offset.
+    /// Returns -1 with no `<reset>`. Weekly and daily times are UTC, not
+    /// server-local.
     #[must_use]
     pub fn calculate_reenter_time(&self, now_ms: i64) -> i64 {
         const DAY: i64 = 86_400_000;
@@ -219,7 +157,6 @@ impl InstanceTemplate {
                         candidate += DAY;
                     }
                     if let Some(day) = day {
-                        // 1970-01-01 was a Thursday (3 with Monday 0).
                         let at = (candidate.div_euclid(DAY) + 3).rem_euclid(7);
                         candidate += (i64::from(day) - at).rem_euclid(7) * DAY;
                         if candidate <= now_ms {
@@ -235,8 +172,6 @@ impl InstanceTemplate {
         time
     }
 
-    /// `InstanceTemplate.getEnterLocation`: the first location, or a random
-    /// one (`roll(n)` picks the index).
     pub fn enter_location(&self, roll: impl FnOnce(i32) -> i32) -> Option<(i32, i32, i32, i32)> {
         match self.enter_type {
             EnterType::None => None,
@@ -250,14 +185,10 @@ impl InstanceTemplate {
     }
 }
 
-/// Every instance template, by id (Java `InstanceManager._instanceTemplates`).
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct InstanceData {
     by_id: FxHashMap<i32, InstanceTemplate>,
-    /// `data/InstanceNames.xml` (Java `InstanceManager._instanceNames`).
     names: FxHashMap<i32, String>,
-    /// The same file as a list, in file order with repeats kept (Java
-    /// `_instanceTemplateNames`, read by `//instancezones`).
     #[serde(default)]
     name_list: Vec<(i32, String)>,
 }
@@ -278,8 +209,8 @@ impl InstanceData {
                 templates.push(t);
             }
         }
-        // Java reads `InstanceNames.xml` first: a template without a `name`
-        // takes its entry there, and a repeated id keeps the first template.
+        // A template without a `name` takes it from `InstanceNames.xml`, and a
+        // repeated id keeps the first template.
         let mut names = FxHashMap::default();
         let mut name_list = Vec::new();
         if let Ok(content) = std::fs::read_to_string(format!("{root}{INSTANCE_NAMES_FILE}")) {
@@ -315,13 +246,11 @@ impl InstanceData {
         }
     }
 
-    /// `InstanceManager.getInstanceTemplateNames()`: (id, name) in file order.
     #[must_use]
     pub fn template_names(&self) -> &[(i32, String)] {
         &self.name_list
     }
 
-    /// `InstanceManager.getInstanceName(templateId)`.
     pub fn instance_name(&self, template_id: i32) -> Option<&str> {
         self.names.get(&template_id).map(String::as_str)
     }
@@ -336,7 +265,6 @@ impl InstanceData {
         self.by_id.get(&id)
     }
 
-    /// Every template (unordered) — the GM instance panel sorts/filters these.
     pub fn iter(&self) -> impl Iterator<Item = &InstanceTemplate> {
         self.by_id.values()
     }
@@ -357,10 +285,8 @@ impl InstanceData {
     }
 }
 
-/// What the templates of the Temple of Tauti (218, 219) lack (F226). The pages
-/// and the items' own texts say the Mark of the Resistance is needed to enter
-/// and, for the extreme temple, Aku's Mark, but no condition asks for them; and
-/// each of the two names the other's page for a low level.
+/// The Temple of Tauti templates (218, 219) ask for no entry mark and name each
+/// other's low-level page; this corrects both.
 fn correct_tauti(template: &mut InstanceTemplate) {
     let (mark, page) = match template.id {
         218 => ("34909", "condNoLevelCommon.html"),
@@ -489,7 +415,6 @@ fn parse(content: &str) -> Option<InstanceTemplate> {
     })
 }
 
-/// The parse state `handle_open` writes into.
 struct Parsed<'a> {
     id: &'a mut Option<i32>,
     name: &'a mut Option<String>,
@@ -523,10 +448,8 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
             *p.max_worlds = attr_i32(e, "maxWorlds").unwrap_or(-1);
         }
         "time" => {
-            // `setDuration` ignores anything but a positive value, so a
-            // `duration="0"` never ends rather than ending at once (round 15).
+            // A `duration` of 0 or less means never ending, not ending at once.
             *p.duration_min = attr_i32(e, "duration").filter(|&v| v > 0).unwrap_or(-1);
-            // `setEmptyDestroyTime` ignores a negative value.
             if let Some(empty) = attr_i32(e, "empty").filter(|&v| v >= 0) {
                 *p.empty_destroy_min = empty;
             }
@@ -572,7 +495,6 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
         }
         "exit" => {
             *p.in_exit = true;
-            // A self-closing `<exit type="ORIGIN"/>` has no location child.
             if attr_str(e, "type").as_deref() == Some("ORIGIN") {
                 *p.exit = ExitType::Origin;
             }
@@ -650,7 +572,6 @@ fn handle_open(e: &BytesStart, p: &mut Parsed) {
         "group" => {
             *p.group = Some(SpawnGroup {
                 name: attr_str(e, "name").unwrap_or_default(),
-                // Java defaults `spawnByDefault` to true.
                 spawn_by_default: attr_str(e, "spawnByDefault").as_deref() != Some("false"),
                 territories: Vec::new(),
                 banned_territories: Vec::new(),
@@ -778,8 +699,6 @@ mod tests {
         assert!(parse(r#"<instance name="Nameless" />"#).is_none(), "no id");
     }
 
-    /// An `<npc>` line's parameters and minions are its own, and one with no
-    /// coordinates stands in the group's territories.
     #[test]
     fn a_group_keeps_its_territories_and_its_lines_their_own_children() {
         let t = parse(

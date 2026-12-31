@@ -1,10 +1,3 @@
-//! Traces of Evil (10359) — port of
-//! `dist/game/data/scripts/quests/Q10359_TracesOfEvil/`: the Adventurers'
-//! Guildsman sends the player to Fred, who wants twenty Suspicious Fragments
-//! (40% a kill) and then sends them, by race and fighter or mage, to one of
-//! eight masters (cond 4–11). Any of the eight pays at cond 4–11; each
-//! master's page for the player's race decides whether it offers the reward.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, NotRace},
     StartRule,
@@ -14,7 +7,6 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10359_TracesOfEvil";
 
-// NPCs
 const ADVENTURER_GUIDE: i32 = 31795;
 const FRED: i32 = 33179;
 const RAYMOND: i32 = 30289;
@@ -25,22 +17,12 @@ const MENDIO: i32 = 30504;
 const GERSHWIN: i32 = 32196;
 const ESRANDELL: i32 = 30158;
 const ELLENIA: i32 = 30155;
-const MONSTERS: [i32; 7] = [
-    20067, // Monster Eye Watcher
-    20070, // Lesser Basilisk
-    20072, // Basilisk
-    23097, // Skeleton Marauder
-    23098, // Granite Golem
-    23026, // Sahara
-    20192, // Tyrant
-];
-// Items
-const FRAGMENT: i32 = 17586; // Suspicious Fragment
+const MONSTERS: [i32; 7] = [20067, 20070, 20072, 23097, 23098, 23026, 20192];
+const FRAGMENT: i32 = 17586;
 
 const MIN_LEVEL: i32 = 34;
 const MAX_LEVEL: i32 = 40;
 
-// `Race` ordinals.
 const HUMAN: i32 = 0;
 const ELF: i32 = 1;
 const DARK_ELF: i32 = 2;
@@ -49,9 +31,8 @@ const DWARF: i32 = 4;
 const KAMAEL: i32 = 5;
 const ERTHEIA: i32 = 6;
 
-/// Each master's page by race, as Java's switches give them:
-/// `(dark elf, human mage, human fighter, orc, dwarf, kamael, elf mage,
-/// elf fighter)`, as page numbers.
+/// Page numbers per master, ordered `(dark elf, human mage, human fighter, orc,
+/// dwarf, kamael, elf mage, elf fighter)`.
 const MASTER_PAGES: [(i32, [u8; 8]); 8] = [
     (RAYMOND, [1, 8, 2, 3, 4, 5, 6, 7]),
     (RAINS, [1, 2, 8, 3, 4, 5, 6, 7]),
@@ -63,7 +44,6 @@ const MASTER_PAGES: [(i32, [u8; 8]); 8] = [
     (ELLENIA, [1, 2, 3, 4, 5, 6, 7, 8]),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "31795-09.htm"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "31795-08.htm"),
@@ -208,7 +188,6 @@ impl QuestScript for Q10359TracesOfEvil {
     }
 }
 
-/// The master's page for the player's race and class.
 fn master_page(ctx: &QuestCtx, npc: i32) -> Option<String> {
     let (_, pages) = MASTER_PAGES.iter().find(|(id, _)| *id == npc)?;
     let mage = ctx.is_mage_class();

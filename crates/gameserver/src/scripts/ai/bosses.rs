@@ -1,6 +1,3 @@
-//! Java's `scripts/ai/bosses/`: the raid and grand bosses, their lairs and
-//! warzones.
-
 use crate::game_loop::combat::death::teleport_to_town;
 use crate::game_loop::helpers::{instance_of, is_gm};
 use crate::game_loop::npc::bosses::grand_boss;
@@ -37,8 +34,6 @@ pub mod tiat;
 pub(crate) mod trasken;
 pub mod zaken;
 
-/// A fight in the open world is over: `script`'s `tasks` end, and the monsters
-/// it brought go, all `but` one.
 fn clear_fight(
     world: &mut World,
     script: &'static str,
@@ -52,8 +47,6 @@ fn clear_fight(
     delete_monsters(world, monsters, but);
 }
 
-/// The raid of an open-world fight is over: its `monsters` go, and whoever is
-/// in its `zone` is sent to town.
 fn clear_raid(world: &mut World, monsters: &[i32], zone: i32) {
     delete_monsters(world, monsters, 0);
     for player in open_world_players_in_zone(world, zone) {
@@ -62,7 +55,6 @@ fn clear_raid(world: &mut World, monsters: &[i32], zone: i32) {
     }
 }
 
-/// Every one of `monsters` in the open world goes, all `but` one.
 fn delete_monsters(world: &mut World, monsters: &[i32], but: i32) {
     for &npc_id in monsters {
         for oid in world.npcs_with_id(npc_id).to_vec() {
@@ -73,8 +65,8 @@ fn delete_monsters(world: &mut World, monsters: &[i32], but: i32) {
     }
 }
 
-/// A GM goes in at `entrance` whatever the boss's `status`, and wakes one that
-/// waits with `begin`. Whether the player is a GM.
+/// Lets a GM in whatever the boss's `status`; returns whether the player is a
+/// GM.
 fn gm_goes_in(
     ctx: &mut QuestCtx,
     status: i32,
@@ -91,8 +83,6 @@ fn gm_goes_in(
     true
 }
 
-/// Everyone the player leads, to go in to a boss that waits; `away` answers
-/// when it does not, and `not_leading` a player who leads nobody.
 fn led_to_boss(
     ctx: &QuestCtx,
     status: i32,

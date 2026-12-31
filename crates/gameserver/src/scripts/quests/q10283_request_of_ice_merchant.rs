@@ -1,11 +1,3 @@
-//! Request of Ice Merchant (10283) — port of
-//! `dist/game/data/scripts/quests/Q10283_RequestOfIceMerchant/`: after The
-//! Other Side of Truth (115), from 82, Rafforty asks about the Divine Sword;
-//! Kier's ice sculpture brings out Jinia, who answers and leaves. F176, and
-//! F207: the sculpture stayed "busy" for three minutes after Jinia had left,
-//! she vanished on the spot instead of walking off, and her and Rafforty's
-//! buttons worked at any step, after the quest was done too.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule, TalkPage,
@@ -22,12 +14,9 @@ const JINIA_SPAWN: (i32, i32, i32, i32) = (104_473, -107_549, -3695, 44954);
 const MOVE_TO_END: (i32, i32, i32) = (104_457, -107_010, -3698);
 const MIN_LEVEL: i32 = 82;
 
-/// On Kier: the Jinia he brought out.
 const JINIA_VAR: &str = "jinia";
-/// Jinia's script value once she has answered and is on her way.
 const LEAVING: i32 = 1;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32020-00.htm"),
     (
@@ -36,7 +25,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (RAFFORTY, Created, "32020-01.htm"),
     (RAFFORTY, At(1), "32020-04.htm"),
@@ -123,8 +111,8 @@ impl QuestScript for Q10283RequestOfIceMerchant {
         &[("leave", |ctx| ctx.delete_npc())]
     }
 
-    /// Every Jinia of this id answers here, the ones in her guild's hideouts
-    /// (instances) with the page that opens their quests.
+    /// Also answers for the Jinias in her hideout instances, with the page that
+    /// opens their quests.
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         if ctx.npc_instance() != 0 {
             return Some("32760-10.html".to_string());

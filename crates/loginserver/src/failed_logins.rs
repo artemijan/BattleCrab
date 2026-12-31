@@ -1,28 +1,20 @@
-//! The wrong passwords each address has typed lately, for the automatic ban
-//! (`LoginTryBeforeBan`).
-//!
-//! Java keeps one number per address and clears it on any good login, so
-//! somebody with an account of their own never reached the limit: four guesses
-//! at another account, one login, four more. Here a login only takes back the
-//! failures on **that** account, a deliberate difference. The others are
-//! forgotten with time instead, or the players behind one shared address would
-//! add up to a ban over a day.
+//! A good login takes back only that account's failures, or an attacker with an
+//! own account could reset the limit; the others expire with time.
 
 use std::collections::HashMap;
 
-/// How long a failure counts when `LoginBlockAfterBan` says bans are permanent.
+/// How long a failure counts when bans are permanent.
 const DEFAULT_WINDOW_MS: i64 = 15 * 60 * 1000;
 
 pub struct FailedLogins {
     window_ms: i64,
-    /// Address → the account each failure was on, and when.
     by_ip: HashMap<String, Vec<(String, i64)>>,
     last_sweep: i64,
 }
 
 impl FailedLogins {
-    /// Failures count for as long as the ban they lead to: guessing slowly
-    /// enough to stay below the limit is then no faster than being banned.
+    /// Failures count for as long as the ban they lead to, so slow guessing is
+    /// no faster than being banned.
     #[must_use]
     pub fn new(block_after_ban_ms: i64) -> Self {
         Self {
@@ -36,10 +28,8 @@ impl FailedLogins {
         }
     }
 
-    /// Notes a failure of `ip` on `account`. Returns how many it has now.
     pub fn record(&mut self, ip: &str, account: &str, now: i64) -> usize {
         let since = now - self.window_ms;
-        // Addresses that never come back leave nothing behind.
         if self.last_sweep <= since {
             self.by_ip
                 .retain(|_, failures| failures.iter().any(|(_, at)| *at > since));
@@ -51,8 +41,6 @@ impl FailedLogins {
         failures.len()
     }
 
-    /// The right password for `account` came from `ip`: its failures there were
-    /// typos.
     pub fn logged_in(&mut self, ip: &str, account: &str) {
         if let Some(failures) = self.by_ip.get_mut(ip) {
             failures.retain(|(on, _)| on != account);
@@ -62,7 +50,6 @@ impl FailedLogins {
         }
     }
 
-    /// Starts `ip` over, once it is banned.
     pub fn forget(&mut self, ip: &str) {
         self.by_ip.remove(ip);
     }

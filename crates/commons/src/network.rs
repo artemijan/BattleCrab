@@ -1,6 +1,3 @@
-//! Reusable network core (replaces Async-mmocore): L2 framing and packet
-//! buffer helpers. Shared by the login server and, later, the game server.
-
 mod answer;
 mod framing;
 pub mod internal;

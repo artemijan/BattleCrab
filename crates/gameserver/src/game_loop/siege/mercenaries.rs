@@ -1,25 +1,3 @@
-//! Mercenary posting — `handlers/itemhandlers/MercTicket` plus the half of
-//! `instancemanager/SiegeGuardManager` that deals with **hired** guards.
-//!
-//! Between sieges the castle's owning clan buys posting tickets from the
-//! Mercenary Manager and uses them where it wants a defender to stand. Each use
-//! writes a `castle_siege_guards` row with `isHired = 1`, drops the ticket on
-//! the ground to mark the spot, and the mercenary itself only appears when the
-//! siege starts — beside the stationed garrison, which is the same table's
-//! `isHired = 0` rows and was already ported.
-//!
-//! **The dropped ticket is the record, in Java and here.** `SiegeGuardManager`
-//! keeps the `Item` objects in `_droppedTickets` and reads them back for the
-//! spacing rule and the per-guard cap; this port keeps
-//! [`Mercenary`](Mercenary) rows in `World::mercenaries`
-//! and drops the ticket alongside, because the ground item is player-visible
-//! and `ItemAction`'s pickup refusal already expects to find one there.
-//!
-//! SKIP(census): Java's `spawnMercenary` calls `scheduleDespawn(3000)` on the
-//! guard it spawns from `addTicket` — a 3-second preview of the mercenary at
-//! the moment of posting. The siege-start spawn is the real one and is
-//! unaffected.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{send_sm_and_action_failed, send_to_client};
 use crate::game_loop::space::position;
@@ -30,17 +8,11 @@ use data::model::siege::Mercenary;
 use db::DbCommand;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// Java `SiegeGuardManager.isTooCloseToAnotherTicket`: 25 units.
 const TICKET_SPACING: f64 = 25.0;
 
-/// `ConfirmDlg.addTime(15000)` — the prompt auto-declines after 15 s.
 const CONFIRM_TIMEOUT_MS: i32 = 15_000;
 
-/// `MercTicket.useItem` — the guards, then the confirmation prompt.
-///
-/// Returns whether the ticket was claimed; the item is **not** consumed here.
-/// Java destroys it only once the player answers yes, which is why a declined
-/// prompt leaves the ticket in the bag.
+/// The ticket is consumed only when the player confirms.
 pub(crate) fn use_ticket(
     world: &mut World,
     client_id: u32,
@@ -51,7 +23,6 @@ pub(crate) fn use_ticket(
     let Some(pos) = position::maybe_position(world, object_id) else {
         return;
     };
-    // `CastleManager.getCastle(player)` — which castle's grounds is this?
     let castle_id = world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z);
     let clan_id = world
         .objects
@@ -77,8 +48,6 @@ pub(crate) fn use_ticket(
     }
     let castle_id = castle_id.unwrap_or(0);
 
-    // This ticket has to belong to *this* castle — a Gludio ticket posts
-    // nothing at Giran.
     let Some(holder) = world
         .data
         .castle_siege_guards
@@ -121,9 +90,6 @@ pub(crate) fn use_ticket(
         return;
     }
 
-    // `player.addAction(PlayerAction.MERCENARY_CONFIRM)` + the prompt. The
-    // pending item rides on the player, so a second ticket used before the
-    // first is answered replaces it — as Java's per-player map does.
     if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
         p.pending_mercenary_ticket = Some(item_object_id);
     }
@@ -141,10 +107,6 @@ pub(crate) fn use_ticket(
     );
 }
 
-/// `MercTicket.onPlayerDlgAnswer` — the confirmation came back.
-///
-/// Returns whether this handler claimed the answer, so the shared `DlgAnswer`
-/// dispatch can fall through to its other claimants.
 pub(crate) fn handle_confirm(world: &mut World, object_id: i32, accepted: bool) -> bool {
     let Some(item_object_id) = world
         .objects
@@ -156,10 +118,8 @@ pub(crate) fn handle_confirm(world: &mut World, object_id: i32, accepted: bool) 
     let Some(pos) = position::maybe_position(world, object_id) else {
         return true;
     };
-    // Java re-checks the spacing on the *answer* as well as the use: 15 s is
-    // long enough for someone else to have posted next to you. The check
-    // comes before Java looks at the answer, so a "no" next to another
-    // ticket hears it too.
+    // Spacing is re-checked on the answer, before the answer is looked at:
+    // someone may have posted nearby meanwhile.
     if too_close_to_another_ticket(world, pos.x, pos.y, pos.z) {
         if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, object_id) {
             send_sm_and_action_failed(
@@ -188,14 +148,12 @@ pub(crate) fn handle_confirm(world: &mut World, object_id: i32, accepted: bool) 
     else {
         return true;
     };
-    // `addTicket` re-checks the cap too, for the same reason.
     if at_npc_limit(world, castle_id, item_id, holder.max_npc_amount) {
         return true;
     }
 
     place(world, castle_id, &holder, pos.x, pos.y, pos.z, pos.heading);
 
-    // `player.destroyItem("Consume", item.getObjectId(), 1, null, false)`.
     let changes = crate::game_loop::items::destroy_item_by_id(world, object_id, item_id, 1);
     if !changes.is_empty() {
         inventory::send_inventory_update(world, object_id, &changes);
@@ -203,8 +161,6 @@ pub(crate) fn handle_confirm(world: &mut World, object_id: i32, accepted: bool) 
     true
 }
 
-/// `SiegeGuardManager.addTicket`'s tail: persist the row, drop the ticket that
-/// marks the spot, and remember the posting.
 fn place(
     world: &mut World,
     castle_id: i32,
@@ -222,8 +178,6 @@ fn place(
         z,
         heading,
     });
-    // The ticket lies where the mercenary will stand. `DropSource::Player` with
-    // no dropper means no toss animation is owed to anyone in particular.
     let ticket_oid = crate::game_loop::items::ground_items::spawn_ground_item(
         world,
         holder.item_id,
@@ -250,9 +204,7 @@ fn place(
         });
 }
 
-/// Java `isTooCloseToAnotherTicket` — within 25 units of *any* posted ticket,
-/// on any castle. The check is deliberately global, as Java's is: the ticket
-/// set is not partitioned by castle.
+/// Global on purpose: tickets of all castles count.
 fn too_close_to_another_ticket(world: &World, x: i32, y: i32, z: i32) -> bool {
     world.mercenaries.values().flatten().any(|m| {
         let (dx, dy, dz) = (f64::from(m.x - x), f64::from(m.y - y), f64::from(m.z - z));
@@ -260,12 +212,7 @@ fn too_close_to_another_ticket(world: &World, x: i32, y: i32, z: i32) -> bool {
     })
 }
 
-/// Java `isAtNpcLimit` — how many of *this ticket* are already posted, against
-/// the `npcMaxAmount` its `<guard>` row declares.
-///
-/// Java counts across every castle (`_droppedTickets` is one flat set) and the
-/// count is per **item id**, not per npc id; both are reproduced, since ticket
-/// ids do not repeat between castles.
+/// The cap counts postings of this item id across all castles.
 fn at_npc_limit(world: &World, _castle_id: i32, item_id: i32, max: i32) -> bool {
     let count = world
         .mercenaries
@@ -277,9 +224,8 @@ fn at_npc_limit(world: &World, _castle_id: i32, item_id: i32, max: i32) -> bool 
     count >= max
 }
 
-/// `SiegeGuardManager.deleteTickets(castleId)`, run at siege start: the
-/// castle's tickets leave the ground. The hired rows stay in the table — they
-/// are what a restart mid-siege re-drops tickets from — until the siege ends.
+/// The hired rows stay until the siege ends: a restart mid-siege re-drops the
+/// tickets from them.
 pub(super) fn delete_tickets(world: &mut World, castle_id: i32) {
     let Some(list) = world.mercenaries.remove(&castle_id) else {
         return;
@@ -293,9 +239,6 @@ pub(super) fn delete_tickets(world: &mut World, castle_id: i32) {
     }
 }
 
-/// `deleteTickets` + `SiegeGuardManager.removeSiegeGuards(castle)` — every
-/// posting for this castle is undone and its hired rows deleted: what a
-/// change of hands and the end of an owned castle's siege do.
 pub(crate) fn clear_castle(world: &mut World, castle_id: i32) {
     delete_tickets(world, castle_id);
     let _ = world

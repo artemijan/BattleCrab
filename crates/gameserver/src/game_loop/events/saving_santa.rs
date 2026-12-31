@@ -1,16 +1,9 @@
-//! The Saving Santa event's state (`World::saving_santa`). The event itself is
-//! the script `scripts::events::saving_santa`, started as a long-time event; the state
-//! lives here so that `World` does not name the script.
-
 use std::collections::HashMap;
 #[derive(Debug)]
 pub struct SavingSantaState {
     pub(crate) santa_free: bool,
-    /// The next present is the big one.
     pub(crate) jackpot: bool,
-    /// The turkey has challenged and not yet shown his hand.
     pub(crate) open_for_challenge: bool,
-    /// What he is about to show.
     pub(crate) choice: i32,
     pub(crate) thomas: i32,
     /// Account → when Santa last came.

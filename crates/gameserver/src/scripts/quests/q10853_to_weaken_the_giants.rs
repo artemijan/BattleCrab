@@ -1,10 +1,3 @@
-//! To Weaken The Giants (10853) — port of
-//! `dist/game/data/scripts/quests/Q10853_ToWeakenTheGiants/`: the three
-//! Mimillions, then Mimir, then two hundred of each delta, for Krenaht and
-//! Kekropus' spellbook, once, from 100 for those the Giant Trackers trust.
-//! F176 on the start button. F237: each kill was written to the next monster's
-//! count, so the hunt could not be finished.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{FactionLevel, MinLevel},
@@ -42,7 +35,6 @@ fn hunt(ctx: &QuestCtx) -> Option<(&'static [i32], i32, i32)> {
     }
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (
         FactionLevel(Faction::GiantTrackers, 6),
@@ -51,7 +43,6 @@ const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "giantchaser_officer_q10853_02.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("giantchaser_officer_q10853_04.htm", Show),
     ("giantchaser_officer_q10853_05.htm", Show),
@@ -157,10 +148,8 @@ impl QuestScript for Q10853ToWeakenTheGiants {
             return;
         }
         ctx.set_var(&key, (killed + 1).to_string());
-        // Java sends the list once a kill, from `onKill`. The kill dispatch's
-        // tail sends it while the step lasts, so only the step's last kill
-        // sends its own: after the `cond` write's (now empty) list, so the
-        // full count is the one the tracker keeps, as in Java.
+        // The step's last kill must send its full list after the `cond` write's
+        // empty one, so the tracker keeps the full count.
         if mobs
             .iter()
             .all(|mob| ctx.get_int(&mob.to_string()) >= needed)

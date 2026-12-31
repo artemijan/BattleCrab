@@ -1,7 +1,3 @@
-//! `NornilTeleportDevice` — port of `ai/others/NornilTeleportDevice`. Each
-//! device in Nornil's Garden shows the page for its `device_place` and
-//! moves the player between the garden's five points.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const DEVICE: i32 = 33790;
@@ -46,7 +42,6 @@ impl QuestScript for NornilTeleportDevice {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // `LOCATIONS[locId - 1]`: a number outside 1..=5 throws in Java.
         let (x, y, z) = event
             .strip_prefix("teleport_")
             .and_then(|n| n.parse::<usize>().ok())

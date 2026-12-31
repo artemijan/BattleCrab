@@ -1,6 +1,3 @@
-//! What the login server's tests share: the server itself, its database, a
-//! client and a game server that talk to it.
-
 // Each test binary compiles this module separately and uses a different
 // subset of it, so per-binary dead_code warnings are false positives.
 #![allow(dead_code)]
@@ -27,17 +24,13 @@ use tokio::io::{ReadHalf, WriteHalf};
 use tokio::net::tcp::{OwnedReadHalf, OwnedWriteHalf};
 use tokio::net::{TcpListener, TcpStream};
 
-/// The stock hexid of game server 1 (same as dist).
 pub const HEXID: &str = "-2ad66b3f483c22be097019f55c8abdf0";
 
-/// The key of every login server in a test.
 pub fn tls_key() -> &'static ServerKey {
     static KEY: OnceLock<ServerKey> = OnceLock::new();
     KEY.get_or_init(ServerKey::generate)
 }
 
-/// A client's connection to the login server.
-///
 /// # Panics
 ///
 /// When the handshake fails.
@@ -49,7 +42,6 @@ pub async fn connect(addr: std::net::SocketAddr) -> tls::Stream {
 #[must_use]
 pub fn test_config() -> LoginConfig {
     LoginConfig {
-        // Status channel off in tests: nothing binds a monitoring port.
         internal_status_bind_address: "127.0.0.1".into(),
         internal_status_port: 0,
         login_bind_address: "127.0.0.1".into(),
@@ -83,15 +75,11 @@ pub fn test_config() -> LoginConfig {
 pub struct TestServer {
     pub addr: std::net::SocketAddr,
     pub gs_addr: std::net::SocketAddr,
-    /// The server's database, for tests that set up fixtures or assert on rows.
     pub db: DatabaseConnection,
     pub controller: ControllerHandle,
-    /// SQLite, or PostgreSQL under `L2R_TEST_DATABASE_URL`; removed on drop.
     _test_db: commons::db::testing::TestDb,
 }
 
-/// The game server table with the stock row of server 1, named as in dist.
-///
 /// # Panics
 ///
 /// When the database refuses the row.
@@ -103,7 +91,6 @@ pub async fn stock_gs_table(db: &DatabaseConnection) -> GameServerTable {
     table
 }
 
-/// A listener on a free local port, and its address.
 async fn listen() -> (TcpListener, std::net::SocketAddr) {
     let listener = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = listener.local_addr().unwrap();
@@ -151,9 +138,6 @@ pub async fn start_server_with(config: LoginConfig, timeouts: Timeouts) -> TestS
     }
 }
 
-/// Waits for `done`, for work that another task does after a packet. Fails when
-/// it has not happened after five seconds.
-///
 /// # Panics
 ///
 /// When five seconds pass without it.
@@ -167,8 +151,6 @@ pub async fn wait_until(what: &str, done: impl AsyncFn() -> bool) {
     panic!("never happened: {what}");
 }
 
-/// Game server 1 reports `account` as its one player (`PlayerInGame`), and the
-/// login server has taken note.
 pub async fn report_in_game(server: &TestServer, gs: &mut SimGameServer, account: &str) {
     let mut w = PacketWriter::new();
     w.write_u8(0x02);
@@ -181,8 +163,6 @@ pub async fn report_in_game(server: &TestServer, gs: &mut SimGameServer, account
     .await;
 }
 
-/// The game account `login`.
-///
 /// # Panics
 ///
 /// When there is no such account.
@@ -195,9 +175,6 @@ pub async fn account(db: &DatabaseConnection, login: &str) -> accounts::Model {
         .unwrap_or_else(|| panic!("no account {login}"))
 }
 
-/// A game account with `password_hash` at `access_level`; every other column
-/// takes its schema default, as an auto-created one does.
-///
 /// # Panics
 ///
 /// When the database refuses the row.
@@ -247,8 +224,6 @@ pub async fn account_data_value(
         .and_then(|row| row.value)
 }
 
-/// The one row on the ban list.
-///
 /// # Panics
 ///
 /// When no ban is stored.
@@ -274,8 +249,6 @@ pub async fn insert_ip_ban(db: &DatabaseConnection, ip: &str, expires_at: i64) {
     .unwrap();
 }
 
-/// Moves every ban's expiry to `expires_at` (`0` = permanent).
-///
 /// # Panics
 ///
 /// When the database fails.
@@ -287,7 +260,6 @@ pub async fn set_ip_ban_expiry(db: &DatabaseConnection, expires_at: i64) {
         .unwrap();
 }
 
-/// The game server's end of its link to the login server.
 pub struct SimGameServer {
     read: OwnedReadHalf,
     write: OwnedWriteHalf,
@@ -313,9 +285,8 @@ impl SimGameServer {
     }
 }
 
-/// Connects and reads `InitLS`: the link and the login server's RSA modulus. A
-/// connection hung up on at once is tried again, since the login server gives a
-/// closed link's slot back just after it closes the socket.
+/// Connects and reads `InitLS`. A connection hung up at once is retried: the
+/// slot of a closed link is freed just after its socket closes.
 ///
 /// # Panics
 ///
@@ -332,7 +303,6 @@ pub async fn open_link(gs_addr: std::net::SocketAddr) -> (SimGameServer, BigUint
             tokio::time::sleep(std::time::Duration::from_millis(25)).await;
             continue;
         };
-        // Protocol rev + RSA modulus (BigInteger.toByteArray()).
         let mut r = PacketReader::new(&init);
         assert_eq!(r.read_u8().unwrap(), 0x00, "InitLS opcode");
         assert_eq!(r.read_i32().unwrap(), 0x0106, "protocol rev");
@@ -343,8 +313,7 @@ pub async fn open_link(gs_addr: std::net::SocketAddr) -> (SimGameServer, BigUint
     panic!("no InitLS: the login server refuses every connection");
 }
 
-/// Connect and send `key` as the session Blowfish key, the first half of the
-/// handshake. The link still uses the static key afterwards.
+/// The link still uses the static key afterwards.
 pub async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimGameServer {
     let (mut gs, modulus) = open_link(gs_addr).await;
 
@@ -360,15 +329,14 @@ pub async fn connect_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimG
     gs
 }
 
-/// Connect + key exchange: the link uses `key` from here on.
 pub async fn link_with_key(gs_addr: std::net::SocketAddr, key: &[u8]) -> SimGameServer {
     let mut gs = connect_with_key(gs_addr, key).await;
     gs.crypt = NewCrypt::new(key);
     gs
 }
 
-/// `GameServerAuth` (the `AuthRequest` sender layout) as far as the hexid,
-/// which comes next with its length and then the hosts.
+/// `GameServerAuth` up to the hexid: the caller appends its length, bytes and
+/// the hosts.
 #[must_use]
 pub fn game_server_auth(
     desired_id: u8,
@@ -380,15 +348,12 @@ pub fn game_server_auth(
     w.write_u8(0x01);
     w.write_u8(desired_id);
     w.write_u8(u8::from(accept_alternate));
-    w.write_u8(0); // reserveHost
+    w.write_u8(0);
     w.write_i16(port.cast_signed());
     w.write_i32(max_players);
     w
 }
 
-/// Connect + key exchange + `auth` finished with `hexid` and one host, exactly
-/// like `LoginServerThread`. Returns the link and the answer.
-///
 /// # Panics
 ///
 /// When the link closes before the answer.
@@ -407,7 +372,7 @@ pub async fn send_registration(
     let hexid = hexid_from_string(hexid).unwrap();
     auth.write_i32(hexid.len().to_i32());
     auth.write_bytes(&hexid);
-    auth.write_i32(1); // subnet/host pair count
+    auth.write_i32(1);
     auth.write_string("0.0.0.0/0");
     auth.write_string("127.0.0.1");
     gs.send(auth.into_bytes()).await;
@@ -433,8 +398,6 @@ impl Client {
         write_frame(&mut self.write, body).await.unwrap();
     }
 
-    /// The next server packet; None on connection close.
-    ///
     /// # Panics
     ///
     /// When the socket fails.
@@ -442,7 +405,6 @@ impl Client {
         read_frame(&mut self.read, 8192).await.unwrap()
     }
 
-    /// Asks for the server list with `login_key` and returns it.
     pub async fn server_list(&mut self, login_key: SessionInts) -> Vec<u8> {
         self.send(&request_server_list(login_key)).await;
         self.recv_server_list().await
@@ -458,11 +420,8 @@ impl Client {
     }
 }
 
-/// Half a session key, as `LoginOk` and `PlayOk` carry it.
 pub type SessionInts = [i32; 2];
 
-/// The two ints after the opcode.
-///
 /// # Panics
 ///
 /// When the packet is too short.
@@ -471,8 +430,6 @@ pub fn session_ints(packet: &[u8]) -> SessionInts {
     [1, 5].map(|at| i32::from_le_bytes(packet[at..at + 4].try_into().unwrap()))
 }
 
-/// The session ints of `reply`, which has to be `LoginOk`.
-///
 /// # Panics
 ///
 /// When it is another packet.
@@ -483,8 +440,6 @@ pub fn login_ok(reply: &[u8]) -> SessionInts {
     session_ints(reply)
 }
 
-/// `reply` is `LoginFail` with `reason`, called `name`.
-///
 /// # Panics
 ///
 /// When it is not.
@@ -494,7 +449,6 @@ pub fn assert_login_fail(reply: &[u8], reason: u8, name: &str) {
     assert_eq!(reply[1], reason, "{name}");
 }
 
-/// A client packet that starts with the session ints of `LoginOk`.
 #[must_use]
 pub fn with_login_key(opcode: u8, login_key: SessionInts) -> PacketWriter {
     let mut w = PacketWriter::new();
@@ -510,8 +464,6 @@ pub fn request_server_list(login_key: SessionInts) -> Vec<u8> {
     with_login_key(0x05, login_key).into_bytes()
 }
 
-/// Connect + `RequestAuthLogin`; returns the first auth reply packet.
-///
 /// # Panics
 ///
 /// When the server closes without an answer.
@@ -522,13 +474,11 @@ pub async fn login(addr: std::net::SocketAddr, user: &str, password: &str) -> (C
     (client, reply)
 }
 
-/// [`login`] with the password "pw", which lets `user` in; the session ints.
 pub async fn logged_in(addr: std::net::SocketAddr, user: &str) -> (Client, SessionInts) {
     let (client, reply) = login(addr, user, "pw").await;
     (client, login_ok(&reply))
 }
 
-/// [`login`] of a `user` whose account is in use, so it is refused.
 pub async fn login_in_use(addr: std::net::SocketAddr, user: &str) -> Client {
     let (client, reply) = login(addr, user, "pw").await;
     assert_login_fail(&reply, 0x07, "REASON_ACCOUNT_IN_USE");

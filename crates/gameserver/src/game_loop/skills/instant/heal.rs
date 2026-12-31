@@ -1,6 +1,3 @@
-//! HP, MP-free healing and HP drain: `Heal`, `HealPercent`, `HpCpHeal`, the CP
-//! heals, `Hp`, `HpDrain`, and the heal messages and HP bar they send.
-
 use super::CastCtx;
 use super::magic::{apply_magic_hit, magic_damage};
 use crate::game_loop::net::broadcast;
@@ -31,10 +28,8 @@ pub(in crate::game_loop::skills) fn hp_drain(
     let mcrit = ctx.roll_mcrit(world, skill);
     let damage = magic_damage(world, ctx, skill, power, m_def, true, mcrit);
 
-    // `HpDrain.instant()`: the drained HP is what's actually removed
-    // — CP absorbs first (player targets only; NPCs have no CP),
-    // then it's clamped to the target's remaining HP. Java reads both
-    // as truncated ints, pre-damage.
+    // Only HP actually removed counts as drained: CP soaks first (players),
+    // then it is clamped to the remaining HP, all read before the damage.
     let cur_hp = world
         .objects
         .get_component::<Vitals>(&target_oid)
@@ -54,7 +49,6 @@ pub(in crate::game_loop::skills) fn hp_drain(
     } else {
         damage
     };
-    // Heal the caster by `percentage`% of the drain, overheal-clamped.
     let heal = (percentage / 100.0) * drain;
     if heal > 0.0 && !effects::blocks_life_drain(world, target_oid) {
         helpers::absorb_into_hp(world, caster_oid, heal);
@@ -80,21 +74,13 @@ pub(in crate::game_loop::skills) fn hp_drain(
 }
 
 pub(in crate::game_loop::skills) fn cp_heal_percent(world: &mut World, ctx: &CastCtx, power: f64) {
-    // Java's own branch for `power == 100` gives the same number.
     restore_cp(world, ctx, |max_cp| max_cp * power / 100.0);
 }
 
-/// `CpHeal.instant` — a flat `power` of CP.
 pub(in crate::game_loop::skills) fn cp_heal(world: &mut World, ctx: &CastCtx, power: f64) {
     restore_cp(world, ctx, |_| power);
 }
 
-/// The body `CpHeal` and `CpHealPercent` share: the dead / door /
-/// `isHpBlocked` guards, the clamp to `MAX_RECOVERABLE_CP`, and the restored
-/// message, which Java sends even when nothing was restored.
-///
-/// A potion or elixir adds `ADDITIONAL_POTION_CP` to the amount before the
-/// clamp.
 fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) {
     let CastCtx {
         caster_oid,
@@ -144,12 +130,6 @@ fn restore_cp(world: &mut World, ctx: &CastCtx, amount_of: impl Fn(f64) -> f64) 
     }
 }
 
-/// Heal an NPC: clamp against its own max, then refresh the HP bar for
-/// everyone watching (Java `broadcastStatusUpdate`). Without the broadcast the
-/// server-side heal is invisible — the bar never moves.
-///
-/// No system messages: there is nobody to send them to. A dead or already-gone
-/// target is a no-op, which is why every caller returns straight after.
 fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
     {
         let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
@@ -163,11 +143,7 @@ fn heal_npc(world: &mut World, target_oid: i32, amount: f64) {
     broadcast_hp_bar(world, target_oid, 0);
 }
 
-/// The HP bar (`MAX_HP`/`CUR_HP` `StatusUpdate`) to everyone near the object.
-/// `caster_oid` is the healer of Java's `broadcastStatusUpdate(effector)`, 0
-/// for none.
-/// A non-player's carries the MP pair when it changed since its last one
-/// (`computeStatusUpdate`, see `regen::npc_status_updates`).
+/// `caster_oid` is 0 when there is no healer.
 pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i32) {
     let updates = if world
         .objects
@@ -202,10 +178,8 @@ pub(crate) fn broadcast_hp_bar(world: &mut World, target_oid: i32, caster_oid: i
     );
 }
 
-/// Which line the healed player reads. `Heal` names the effector only when
-/// it is a *player* (an NPC's or summon's heal reads as the plain count) and
-/// says `REJUVENATING_HP` for Cubic Heal (4051); `HealPercent` and `Hp` name
-/// any other effector.
+/// `Heal` names the effector only if it is a player, and Cubic Heal has its own
+/// line; `HealPercent` and `Hp` name any other effector.
 #[derive(Clone, Copy)]
 enum HealLine {
     Restored,
@@ -213,7 +187,6 @@ enum HealLine {
     Rejuvenating,
 }
 
-/// `HealPercent`/`Hp`'s choice: `effector != effected` names the effector.
 fn restored_line(caster_oid: i32, target_oid: i32) -> HealLine {
     if caster_oid == target_oid {
         HealLine::Restored
@@ -222,15 +195,9 @@ fn restored_line(caster_oid: i32, target_oid: i32) -> HealLine {
     }
 }
 
-/// Java `Heal`'s message tail: tell the healed player how much landed and who
-/// did it, refresh their HP bar, and push the new vitals to their party.
-///
-/// The effector's name goes in as Java's `addString` (a text parameter, not
-/// the pc-name one). Offline targets fall through silently.
+/// The effector's name is a plain text parameter, not a player-name one.
 fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64, line: HealLine) {
-    // A heal can lift the target back **out** of an HP-conditioned passive's
-    // band (Final Frenzy / Final Fortress), which Java notices through
-    // `ON_CREATURE_HP_CHANGE`. Both heal writes funnel through here.
+    // A heal can take the target back out of an HP-conditioned passive's range.
     crate::game_loop::stats::passive_skills::refresh_on_hp_change(world, target_oid);
     let caster_name = effects::caster_display_name(world, caster_oid);
     let Some(client_id) = helpers::client_for_player(world, target_oid) else {
@@ -270,11 +237,8 @@ fn notify_heal(world: &mut World, caster_oid: i32, target_oid: i32, healed: f64,
     crate::game_loop::party::notify_party_vitals(world, target_oid);
 }
 
-/// The non-static tail `Heal` and `HpCpHeal` share: `+ staticShotBonus +
-/// sqrt(mAtkMul · mAtk)`, the recipient's `HEAL_EFFECT` / `HEAL_EFFECT_ADD`
-/// (before the crit, so a crit triples the flat add too), the class-balance
-/// `PlayerHealingSkillMultipliers` term (1 on this dist), then the magic
-/// crit's ×3 with its `M_CRITICAL` line and `ExMagicAttackInfo` popups.
+/// `HEAL_EFFECT` and its flat add go in before the crit, so a crit triples the
+/// flat add too.
 fn scaled_heal(
     world: &mut World,
     ctx: &CastCtx,
@@ -298,10 +262,7 @@ fn scaled_heal(
         bss,
         skill.mp_consume,
         heal_caster,
-        // `Stat.SHOTS_BONUS` scales the spiritshot branch's mAtk multiplier —
-        // an enchanted weapon heals for more (`ShotsBonusFinalizer`).
         ctx.shots_bonus,
-        // `effector.getActiveWeaponInstance()` — the right hand.
         formulas::heal::weapon_grade_mul(
             world
                 .objects
@@ -313,9 +274,6 @@ fn scaled_heal(
     );
     amount *= helpers::stat_value(world, target_oid, Stat::HealEffect, 1.0);
     amount += helpers::stat_value(world, target_oid, Stat::HealEffectAdd, 0.0);
-    // "Heal critic, since CT2.3 Gracia Final." `skill.isMagic() &&
-    // calcCrit(…)`, rolled here and nowhere else in the heal; `forced_crit`
-    // is `HpCpHeal`'s second way in, tested after the roll.
     let mcrit = skill.magic_type == 1 && ctx.roll_mcrit(world, skill);
     if mcrit || forced_crit {
         amount *= 3.0;
@@ -337,13 +295,7 @@ fn scaled_heal(
     amount
 }
 
-/// `HpCpHeal`: a heal whose overflow past the HP cap spills into CP. The CP
-/// line names the effector whenever it is someone else — an NPC or summon
-/// too — while the HP line does so only for a player effector.
-///
-/// Java adds `ADDITIONAL_POTION_HP` / `_CP` when a potion or elixir carries
-/// it; the `AdditionalPotion*` effects that grant them are not ported yet, as
-/// for `Heal` and `restore_cp`.
+/// The CP line names any other effector, but the HP line only a player one.
 pub(in crate::game_loop::skills) fn hp_cp_heal(
     world: &mut World,
     ctx: &CastCtx,
@@ -361,8 +313,6 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
     }
     let mut amount = power;
     if !skill.is_static() {
-        // `|| effector.isAffected(EffectFlag.HPCPHEAL_CRITICAL)`, still under
-        // `skill.isMagic()`.
         let forced_crit = skill.magic_type == 1
             && crate::game_loop::skills::abnormal::flags_of(world, caster_oid)
                 & data::model::skill::effect_flag::HPCPHEAL_CRITICAL
@@ -373,8 +323,6 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
         return;
     };
     let max_hp = effects::max_recoverable_hp(world, target_oid, vitals.max_hp);
-    // "Additional potion HP/CP": a potion or elixir's bonus rides on top of
-    // each half, trimmed to what the recoverable cap leaves.
     let mut additional_hp = effects::potion_bonus(
         world,
         target_oid,
@@ -462,15 +410,10 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
             }
         }
     }
-    // `broadcastStatusUpdate`: the bar for everyone watching, and the
-    // healed player's own pools and party row.
     broadcast_hp_bar(world, target_oid, caster_oid);
     effects::broadcast_vitals(world, target_oid);
 }
 
-/// `Heal.java`: `min(amount, max(0, getMaxRecoverableHp() - getCurrentHp()))`
-/// — the ceiling is the *recoverable* cap, not the pool, which is what Noblesse
-/// Harmony/Symphony lower. Returns what was healed.
 fn restore_recoverable_hp(world: &mut World, target_oid: i32, amount: f64) -> Option<f64> {
     let max_hp = world.comp_opt::<Vitals>(target_oid)?.max_hp;
     let ceiling = effects::max_recoverable_hp(world, target_oid, max_hp);
@@ -494,7 +437,6 @@ pub(in crate::game_loop::skills) fn heal(
     if heal_refused(world, target_oid) {
         return;
     }
-    // A potion or elixir's `ADDITIONAL_POTION_HP`, ahead of the shot terms.
     let mut amount = power
         + effects::potion_bonus(
             world,
@@ -512,8 +454,6 @@ pub(in crate::game_loop::skills) fn heal(
     let Some(healed) = restore_recoverable_hp(world, target_oid, amount) else {
         return;
     };
-    // Cubic Heal has its own line; otherwise only a *player* effector is
-    // named.
     let line = if skill.id == 4051 {
         HealLine::Rejuvenating
     } else if caster_oid != target_oid
@@ -550,10 +490,6 @@ pub(in crate::game_loop::skills) fn heal_percent(
     else {
         return;
     };
-    // Java `full = power == 100.0`, else `maxHp * power / 100`: the same
-    // number at 100, as the max is a whole one. Then a potion's
-    // `ADDITIONAL_POTION_HP`, and on a positive amount `HEAL_EFFECT` (only
-    // above 1) and `HEAL_EFFECT_ADD` (only above 0).
     let mut amount = max_hp * power / 100.0;
     amount += effects::potion_bonus(
         world,
@@ -609,9 +545,6 @@ pub(in crate::game_loop::skills) fn hp(
     let Some(v) = world.objects.get_component::<Vitals>(&target_oid).copied() else {
         return;
     };
-    // `int basicAmount = _amount`, plus a potion's `ADDITIONAL_POTION_HP`
-    // (the `+=` truncates it back to an int). `PER`: `(getMaxHp() *
-    // basicAmount) / 100` — int arithmetic, truncated.
     let basic_amount = (amount
         + effects::potion_bonus(
             world,
@@ -635,7 +568,6 @@ pub(in crate::game_loop::skills) fn hp(
         helpers::absorb_into_hp(world, target_oid, gain);
         effects::broadcast_vitals(world, target_oid);
     }
-    // The restored line, sent even for 0.
     notify_heal(
         world,
         caster_oid,
@@ -645,21 +577,15 @@ pub(in crate::game_loop::skills) fn hp(
     );
 }
 
-/// `Hp`/`HealPercent.instant`'s opening gate, ahead of both the heal and the
-/// damage branch: `isDead() || isDoor() || isHpBlocked() || isRaid()`.
 fn hp_effect_refused(world: &World, target_oid: i32) -> bool {
     heal_refused(world, target_oid) || npc::is_raid_npc(world, target_oid)
 }
 
-/// The opening gate of `Heal`, `HpCpHeal`, `CpHeal`, `CpHealPercent` and `Cp`:
-/// `effected.isDead() || effected.isDoor() || effected.isHpBlocked()` (the CP
-/// effects read the *HP* block too).
+/// The CP effects are refused by the HP block too.
 fn heal_refused(world: &World, target_oid: i32) -> bool {
     is_dead_or_door(world, target_oid) || abnormal::is_hp_blocked(world, target_oid)
 }
 
-/// The CP pool a CP effect works on; `None` behind [`heal_refused`], and for
-/// an NPC, which has no CP at all.
 pub(crate) fn healable_cp(world: &World, target_oid: i32) -> Option<PlayerVitals> {
     if heal_refused(world, target_oid) {
         return None;
@@ -671,10 +597,8 @@ pub(crate) fn is_dead_or_door(world: &World, target_oid: i32) -> bool {
     helpers::is_dead(world, target_oid) || world.has::<Door>(target_oid)
 }
 
-/// `Hp`/`HealPercent`'s negative branch: `effected.reduceCurrentHp(damage,
-/// effector, skill, false, false, false, false)` — not `doAttack`, so no
-/// counter, absorb or reflect — then `effector.sendDamageMessage(effected,
-/// skill, (int) damage, false, false)`, the second damage line for the hit.
+/// Not an attack, so no counter, absorb or reflect; the second damage message
+/// for the hit follows.
 fn hp_effect_damage(
     world: &mut World,
     caster_oid: i32,

@@ -1,6 +1,3 @@
-//! The user commands, the messages and pages of a punishment, and the bypasses
-//! of help pages, the tutorial window, `NpcViewMod` and the broadcasting tower.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -15,10 +12,6 @@ fn htmls(pkts: &[Vec<u8>]) -> Vec<String> {
     pkts.iter().filter_map(|p| decode_npc_html(p)).collect()
 }
 
-// --- User commands -----------------------------------------------------------
-
-/// **`/loc` inside a `RespawnZone` names the restart region**, not the map
-/// tile's (`Loc.java` → `getRestartRegionLocId(player, zone HUMAN point)`).
 #[test]
 fn loc_inside_a_respawn_zone_names_the_restart_region() {
     use data::map_region::{MapRegion, RespawnZone};
@@ -74,8 +67,6 @@ fn loc_inside_a_respawn_zone_names_the_restart_region() {
     );
 }
 
-/// Player 3001 on client 1, healthy, in a world with the escape skill
-/// `/unstuck` casts, and nothing sent yet.
 fn ready_to_escape() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data.skill_data.insert_for_test(Skill {
@@ -91,8 +82,6 @@ fn ready_to_escape() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// **`/unstuck` refuses a jailed player with Java's line, and an observer
-/// silently.** Neither starts the escape.
 #[test]
 fn unstuck_refuses_jailed_players_and_observers() {
     let (mut world, mut rx) = ready_to_escape();
@@ -118,9 +107,6 @@ fn unstuck_refuses_jailed_players_and_observers() {
     assert!(!world.objects.has_component::<Casting>(&3001));
 }
 
-/// **At the stock 300 s interval `/unstuck` sends the retail line** ("You are
-/// stuck. You will be transported to the nearest village in five min.")
-/// before the unmodified cast.
 #[test]
 fn unstuck_at_the_stock_interval_sends_the_retail_line() {
     let (mut world, mut rx) = ready_to_escape();
@@ -135,8 +121,6 @@ fn unstuck_at_the_stock_interval_sends_the_retail_line() {
     );
 }
 
-/// **`/channelleave` unhooks the party first**: the parties still in the
-/// channel hear whose party left, the leaving party does not.
 #[test]
 fn channel_leave_tells_only_the_parties_that_stay() {
     let (mut world, ..) = test_world();
@@ -154,7 +138,6 @@ fn channel_leave_tells_only_the_parties_that_stay() {
         drain(rx);
     }
 
-    // The third party's leader leaves.
     user_cmd(&mut world, 3, 96);
 
     let left = server_packets::sm_ids::C1_S_PARTY_HAS_LEFT_THE_COMMAND_CHANNEL;
@@ -168,11 +151,6 @@ fn channel_leave_tells_only_the_parties_that_stay() {
     assert!(has_sm(&drain(&mut rxs[1]), left));
 }
 
-// --- Punishments -------------------------------------------------------------
-
-/// **A chat ban says "Chat disabled." and its length in hours and minutes;
-/// lifting it says "Chat enabled."** (`ChatBanHandler`; Java's "hour's"
-/// plural fixed).
 #[test]
 fn chat_ban_messages_follow_the_handler() {
     let (mut world, ..) = test_world();
@@ -207,9 +185,6 @@ fn chat_ban_messages_follow_the_handler() {
     assert!(sm_texts(&pkts).is_empty(), "no plain-text line any more");
 }
 
-/// **A jail shows `jail_in.htm` with the reason and who applied it, and the
-/// length through `TimeUtil.formatDuration`; the release shows
-/// `jail_out.htm`.**
 #[test]
 fn jail_shows_the_reason_page_and_the_length() {
     let (mut world, ..) = test_world();
@@ -239,9 +214,6 @@ fn jail_shows_the_reason_page_and_the_length() {
     assert!(page.contains("You're free for now."), "got {page}");
 }
 
-/// **An account ban also drops a session still at character select**
-/// (`BanHandler`'s ACCOUNT arm: `Disconnection.of(client)` when the client
-/// has no player).
 #[test]
 fn an_account_ban_drops_a_lobby_session() {
     let (mut world, ..) = test_world();
@@ -262,11 +234,6 @@ fn an_account_ban_drops_a_lobby_session() {
     assert!(!world.clients.contains_key(&9), "the lobby session is gone");
 }
 
-// --- NPC bypasses ------------------------------------------------------------
-
-/// **The tutorial window runs any target-less bypass handler**, and a bare
-/// `tutorial_close` bypass closes it (`BypassHandler.getHandler(..)
-/// .onCommand(.., null)`).
 #[test]
 fn tutorial_buttons_reach_the_targetless_handlers() {
     let (mut world, ..) = test_world();
@@ -299,9 +266,6 @@ fn tutorial_buttons_reach_the_targetless_handlers() {
     ));
 }
 
-/// **A help link whose item id does not parse sends nothing** (Java's
-/// `Integer.parseInt` throws inside the handler's `try`); the same link with
-/// a number gets its page.
 #[test]
 fn a_help_link_with_a_bad_item_id_sends_nothing() {
     let (mut world, ..) = test_world();
@@ -334,8 +298,6 @@ fn drop_mob_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// **The drop-list scope is Java's `DropType` name**: case-sensitive, LUCKY
-/// reads the death drops, and a kind the NPC has no list of draws nothing.
 #[test]
 fn the_drop_list_scope_is_the_drop_type_name() {
     let (mut world, mut rx) = drop_mob_world();
@@ -356,8 +318,6 @@ fn the_drop_list_scope_is_the_drop_type_name() {
     assert!(!view(&mut world, &format!("DROP {NPC_OID} x")), "bad page");
 }
 
-/// **`NpcViewMod view <id>` with an id that does not parse returns** rather
-/// than falling back to the current target.
 #[test]
 fn npc_view_with_a_bad_id_does_not_fall_back_to_the_target() {
     let (mut world, mut rx) = drop_mob_world();
@@ -371,8 +331,6 @@ fn npc_view_with_a_bad_id_does_not_fall_back_to_the_target() {
     assert_eq!(htmls(&drain(&mut rx)).len(), 1, "no argument: the target");
 }
 
-/// **A Broadcasting Tower seat is charged through `reduceAdena`** — "80 Adena
-/// disappeared" — and a player registered for an event hears Java's line.
 #[test]
 fn a_tower_seat_is_charged_with_its_message() {
     const TOWER_OID: i32 = 5301;

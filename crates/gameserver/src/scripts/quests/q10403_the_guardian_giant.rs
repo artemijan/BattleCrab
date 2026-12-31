@@ -1,10 +1,3 @@
-//! The Guardian Giant (10403) — port of
-//! `dist/game/data/scripts/quests/Q10403_TheGuardianGiant/`: Novian's ninety
-//! nucleus fragments from the Forsaken Plains plateau call up the Guardian
-//! Giant Akum.
-//!
-//! F176: Novian's start button checks nothing; the port checks his offer.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, Levels, NotRace},
@@ -20,12 +13,7 @@ pub const QUEST_NAME: &str = "Q10403_TheGuardianGiant";
 
 const NOVIAN: i32 = 33866;
 const AKUM: i32 = 27504;
-pub(in crate::scripts) const PLATEAU_MONSTERS: [i32; 4] = [
-    20650, // Kranrot
-    20648, // Paliote
-    20647, // Yintzu
-    20649, // Hamrut
-];
+pub(in crate::scripts) const PLATEAU_MONSTERS: [i32; 4] = [20650, 20648, 20647, 20649];
 const KILLS: [i32; 5] = [20650, 20648, 20647, 20649, AKUM];
 const FRAGMENT: i32 = 36713;
 
@@ -35,7 +23,6 @@ const ERTHEIA: i32 = 6;
 const CEASE_YOUR_MASQUERADING: i32 = 540_352;
 const WHO_IS_IT_THAT_THREATENS_US: i32 = 540_351;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33866-08.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33866-09.htm"),
@@ -45,7 +32,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33866-02.htm", Show),
     ("33866-03.htm", Show),
@@ -59,7 +45,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33866-01.htm"),
     (ANY, Between(1, 2), "33866-05.html"),

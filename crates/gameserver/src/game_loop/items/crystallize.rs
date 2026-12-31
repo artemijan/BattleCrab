@@ -1,8 +1,3 @@
-//! Crystallization: `RequestCrystallizeEstimate` opens the estimate (and the
-//! `InCrystallize` state), `RequestCrystallizeItem` melts the item into its
-//! crystals and the rolled extras, `RequestCrystallizeItemCancel` closes the
-//! estimate. Rewards come from `ItemCrystallizationData`.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{
@@ -15,7 +10,6 @@ use data::model::components::skills::SkillBook;
 use data::model::inventory::{Inventory, ItemChange};
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// The `Crystallize` common skill (`CommonSkill.CRYSTALLIZE`).
 const CRYSTALLIZE_SKILL_ID: i32 = 248;
 
 fn skill_level(world: &World, player: i32) -> i32 {
@@ -38,7 +32,6 @@ fn punish_count(world: &mut World, player: i32, object_id: i32) {
     );
 }
 
-/// The item facts both requests read.
 struct Facts {
     item_id: i32,
     count: i64,
@@ -65,7 +58,6 @@ fn facts(world: &World, player: i32, object_id: i32) -> Option<Facts> {
     })
 }
 
-/// `!item.getTemplate().isCrystallizable() || crystalCount <= 0 || NONE`.
 fn crystallizable(world: &World, item_id: i32) -> bool {
     world
         .data
@@ -74,7 +66,6 @@ fn crystallizable(world: &World, item_id: i32) -> bool {
         .is_some_and(data::item_data::template::ItemTemplate::is_crystallizable)
 }
 
-/// The per-grade skill gate (D 1 … S 5, R 6).
 fn skill_enough(world: &World, item_id: i32, level: i32) -> bool {
     world
         .data
@@ -83,7 +74,6 @@ fn skill_enough(world: &World, item_id: i32, level: i32) -> bool {
         .is_some_and(|t| level >= t.crystal_type.required_crystallize_level())
 }
 
-/// Java `getCrystallizationRewards(item)`.
 fn rewards(world: &World, item_id: i32, enchant: i32) -> Vec<ChanceItem> {
     let Some(t) = world.data.item_data.get(item_id) else {
         return Vec::new();
@@ -104,8 +94,6 @@ fn skill_too_low(world: &World, client_id: u32) {
     send_action_failed(world, client_id);
 }
 
-/// The rewards of crystallizing the item at this skill `level`. `None`, with the
-/// refusal sent, when the skill is too low for its grade or nothing comes out.
 fn rewards_for(world: &World, client_id: u32, item: &Facts, level: i32) -> Option<Vec<ChanceItem>> {
     if !skill_enough(world, item.item_id, level) {
         skill_too_low(world, client_id);
@@ -123,7 +111,6 @@ fn rewards_for(world: &World, client_id: u32, item: &Facts, level: i32) -> Optio
     Some(rewards)
 }
 
-/// `RequestCrystallizeEstimate`.
 pub(crate) fn handle_request_crystallize_estimate(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (object_id, count))) =
         player_and_fields::<(i32, i64)>(world, client_id, body)
@@ -176,15 +163,12 @@ pub(crate) fn handle_request_crystallize_estimate(world: &mut World, client_id: 
     );
 }
 
-/// `RequestCrystallizeItemCancel`.
 pub(crate) fn handle_request_crystallize_item_cancel(world: &mut World, client_id: u32) {
     if let Some(player) = world.player_oid(client_id) {
         world.objects.remove_component::<InCrystallize>(&player);
     }
 }
 
-/// `RequestCrystallizeItem`: needs the estimate open; melts `count` of the
-/// item and rolls every reward.
 pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (object_id, count))) =
         player_and_fields::<(i32, i64)>(world, client_id, body)

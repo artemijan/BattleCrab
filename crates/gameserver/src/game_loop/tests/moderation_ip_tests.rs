@@ -1,14 +1,8 @@
-//! G31 slice 4: the login-ban relay (Java `setAccountAccesslevel` →
-//! `ChangeAccessLevel`) and the editchar IP tools (`find_ip`/`find_dualbox`/
-//! `tracert`).
-
 use super::*;
 
 use crate::game_loop::admin::moderation::dualbox_ips;
 use network::loginlink::LoginLinkCommand;
 
-/// `ChangeAccessLevel` to the login server, -1 or 0; the ban drops whoever is
-/// online on the account.
 #[test]
 fn login_ban_and_unban_relay_the_access_level() {
     for (command, access, online) in [("login_ban", -1, false), ("login_unban", 0, true)] {
@@ -54,17 +48,13 @@ fn find_dualbox_reports_ips_at_or_above_the_threshold() {
     let _a = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
 
-    // Two clients share 127.0.0.1 → a dualbox at threshold 2.
     assert_eq!(
         dualbox_ips(&world, 2, false),
         vec![("127.0.0.1".to_string(), 2)],
         "shared IP reported"
     );
-    // Threshold 3 is above the pair → nothing.
     commons::assert_empty!(dualbox_ips(&world, 3, false));
 }
-
-// --- AdminRepairChar (G33 tail) ---------------------------------------------
 
 #[test]
 fn repair_queues_a_db_command_only_for_an_offline_character() {
@@ -73,7 +63,6 @@ fn repair_queues_a_db_command_only_for_an_offline_character() {
     let _gm = ingame_player_access(&mut world, 1, 7401, 100);
     drain_db(&mut db_rx);
 
-    // Offline target → a RepairCharacter command is queued.
     gm(&mut world, 1, "repair Ghost");
     assert!(
         drain_db(&mut db_rx).iter().any(|c| matches!(
@@ -83,8 +72,9 @@ fn repair_queues_a_db_command_only_for_an_offline_character() {
         "offline repair queued"
     );
 
-    // Online target → guarded, nothing queued (autosave would overwrite it).
-    let _victim = ingame_player_access(&mut world, 2, 7402, 0); // name "P7402"
+    // Online target: nothing is queued, since the autosave would overwrite the
+    // repair.
+    let _victim = ingame_player_access(&mut world, 2, 7402, 0);
     drain_db(&mut db_rx);
     gm(&mut world, 1, "repair P7402");
     assert!(

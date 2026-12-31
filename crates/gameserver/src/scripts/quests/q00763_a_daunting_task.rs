@@ -1,17 +1,3 @@
-//! A Daunting Task (763) — port of
-//! `dist/game/data/scripts/quests/Q00763_ADauntingTask/`, a repeatable quest
-//! for levels 70–75: Captain Andrei sends the player to Janitt at the Wall of
-//! Argos for two hundred each of Malice and Eye from the valley's beasts and
-//! their slaves.
-//!
-//! F176: the start button checks nothing; the port checks the level band.
-//! F196: Janitt's go-ahead button set the hunt step from any NPC at any
-//! step, so pressing it with the bag full set the quest back; the port
-//! takes it only at Janitt, before the hunt. And Andrei answered a quest in
-//! progress with `31292-04.html`, a page that does not exist, so the dialog
-//! went blank; the reminder page is `31292-04.htm`. Round 22: Andrei's
-//! reward button answers at him only.
-
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
@@ -19,23 +5,11 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00763_ADauntingTask";
 
-// NPCs
 const ANDREI: i32 = 31292;
 const JANITT: i32 = 33851;
-const MONSTERS_MALICE: [i32; 4] = [
-    21294, // Canyon Antelope
-    21296, // Canyon Bandersnatch
-    23311, // Valley Buffalo
-    23312, // Valley Grendel
-];
-const MONSTERS_EYE: [i32; 4] = [
-    21295, // Canyon Antelope Slave
-    21297, // Canyon Bandersnatch Slave
-    21299, // Valley Buffalo Slave
-    21304, // Valley Grendel Slave
-];
+const MONSTERS_MALICE: [i32; 4] = [21294, 21296, 23311, 23312];
+const MONSTERS_EYE: [i32; 4] = [21295, 21297, 21299, 21304];
 const MONSTERS: [i32; 8] = [21295, 21297, 21299, 21304, 21294, 21296, 23311, 23312];
-// Items
 const EYE: i32 = 36672;
 const MALICE: i32 = 36673;
 const NEEDED: i64 = 200;
@@ -45,7 +19,6 @@ const MIN_LEVEL: i32 = 70;
 const MAX_LEVEL: i32 = 75;
 const YOU_CAN_GATHER_MORE_POWERFUL_DARK_MALICE: i32 = 1_802_545;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "noLevel.html")];
 
 pub struct Q00763ADauntingTask;
@@ -89,8 +62,6 @@ impl QuestScript for Q00763ADauntingTask {
             "33851-03.html" if ctx.npc_id == JANITT && ctx.is_started() && ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
             }
-            // J, fixed: Java acts on whichever NPC was last talked to; this button
-            // answers at its own NPC only.
             "31292-06.html" if ctx.npc_id == ANDREI && ctx.is_started() && ctx.is_cond(3) => {
                 if ctx.player_level() >= MIN_LEVEL {
                     ctx.add_exp_and_sp(EXP, SP);

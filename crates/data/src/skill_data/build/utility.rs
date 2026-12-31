@@ -1,6 +1,3 @@
-//! Effects with a world-side action rather than a stat or an abnormal:
-//! teleports, doors, recipe books, appearance changes, clan messages.
-
 use super::super::value_at;
 use super::effect::Cx;
 use super::instance_id_set;
@@ -22,9 +19,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "Escape" if cx.parsed::<EscapeDest>("escapeType").is_some() => cx
             .parsed("escapeType")
             .map_or_default(|dest| vec![skill::effects::SkillEffect::Escape { dest }]),
-        // Fixed-destination teleports — the Scrolls of Escape.
-        // Coordinates are per *level*: skill 2213 alone carries
-        // 22 towns, one per level.
         "Teleport" => vec![skill::effects::SkillEffect::Teleport {
             x: param("x").unwrap_or(0.0).to_i32(),
             y: param("y").unwrap_or(0.0).to_i32(),
@@ -37,8 +31,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "ClassChange" => vec![skill::effects::SkillEffect::ClassChange {
             index: cx.int_param("index", 0),
         }],
-        // Java's constructor reads `npcId` with no default: without one it
-        // throws and `SkillData` drops the effect.
         "TeleportToNpc" if value_at(params, "npcId", level).is_none() => vec![],
         "TeleportToNpc" => vec![skill::effects::SkillEffect::TeleportToNpc {
             npc_id: cx.int_param("npcId", 0),
@@ -64,7 +56,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "CrystalGradeModify" => vec![skill::effects::SkillEffect::CrystalGradeModify {
             amount: cx.int_param("amount", 0),
         }],
-        // `params.getInt("radius")` has no default: a missing one throws.
         "FlyAway" => match value_at(params, "radius", level).and_then(|v| v.parse().ok()) {
             Some(radius) => vec![skill::effects::SkillEffect::FlyAway { radius }],
             None => Vec::new(),
@@ -72,16 +63,12 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "TeleportToSummon" => vec![skill::effects::SkillEffect::TeleportToSummon {
             max_distance: param("distance").unwrap_or(-1.0),
         }],
-        // Java `params.getInt("sp", 0)` — an int on the XML, but the award
-        // path takes the same i64 as every other SP grant.
         "GiveSp" => vec![skill::effects::SkillEffect::GiveSp {
             sp: param("sp").unwrap_or(0.0).to_i64(),
         }],
         "PkCount" => vec![skill::effects::SkillEffect::PkCount {
             amount: param("amount").unwrap_or(0.0).to_i32(),
         }],
-        // Java's constructor throws on a mode other than DIFF/RESET; the
-        // effect is dropped instead.
         "KarmaCount" => match value_at(params, "mode", level).unwrap_or("DIFF") {
             mode @ ("DIFF" | "RESET") => vec![skill::effects::SkillEffect::KarmaCount {
                 amount: param("amount").unwrap_or(0.0).to_i32(),
@@ -104,14 +91,10 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "VitalityPointUp" => vec![skill::effects::SkillEffect::VitalityPointUp {
             value: param("value").unwrap_or(0.0).to_i32(),
         }],
-        // `instanceId` is a `;` list; Java keeps it in a set.
         "ResetInstanceEntry" => {
             let instance_ids = instance_id_set(params, level);
             vec![skill::effects::SkillEffect::ResetInstanceEntry { instance_ids }]
         }
-        // Java throws if amount is 0/missing; we drop the effect
-        // (silent no-op) to match how other bad effect bodies fall
-        // through, rather than panicking at data-load.
         "GiveRecommendation" => match param("amount") {
             Some(amount) if amount != 0.0 => {
                 vec![skill::effects::SkillEffect::GiveRecommendation {
@@ -122,10 +105,8 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         },
         "SetSkill" => vec![skill::effects::SkillEffect::SetSkill {
             skill_id: cx.int_param("skillId", 0),
-            // Java defaults this to 1, not 0.
             skill_level: cx.int_param("skillLevel", 1),
         }],
-        // The three appearance potions, one variant.
         "ChangeFace" => vec![skill::effects::SkillEffect::ChangeAppearance {
             part: skill::effects::AppearancePart::Face,
             value: param("value").unwrap_or(0.0).to_i32(),
@@ -138,50 +119,29 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             part: skill::effects::AppearancePart::HairColor,
             value: param("value").unwrap_or(0.0).to_i32(),
         }],
-        "SendSystemMessageToClan" => {
-            // A number that is no message id sends nothing, not another message.
-            i16::try_from(param("id").unwrap_or(0.0).to_i32())
-                .ok()
-                .map(
-                    |message_id| skill::effects::SkillEffect::SendSystemMessageToClan {
-                        message_id,
-                    },
-                )
-                .into_iter()
-                .collect()
-        }
-        // Java's `chance` default is 0 — a door skill with no
-        // `<chance>` never opens anything. Unlock declares one
-        // at every level, so the default is only a guard.
+        "SendSystemMessageToClan" => i16::try_from(param("id").unwrap_or(0.0).to_i32())
+            .ok()
+            .map(|message_id| skill::effects::SkillEffect::SendSystemMessageToClan { message_id })
+            .into_iter()
+            .collect(),
         "OpenDoor" => vec![skill::effects::SkillEffect::OpenDoor {
             chance: param("chance").unwrap_or(0.0).to_i32(),
-            // `getBoolean` is `Boolean.parseBoolean`: any case of "true".
             is_item: value_at(params, "isItem", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
         }],
         "OpenChest" => vec![skill::effects::SkillEffect::OpenChest],
-        // "Common Craft" (1322) / "Dwarven Craft" (1321): param-less
-        // self-closing effects whose whole job is to open the recipe
-        // window. Without these arms both skills parsed to zero
-        // effects and the cast did nothing.
         "OpenCommonRecipeBook" => {
             vec![skill::effects::SkillEffect::OpenRecipeBook { dwarven: false }]
         }
         "OpenDwarfRecipeBook" => {
             vec![skill::effects::SkillEffect::OpenRecipeBook { dwarven: true }]
         }
-        // Both the basic (247) and advanced (326) HQ skills
-        // carry this; only 326 sets `<isAdvanced>true</…>`,
-        // which halves the flag's incoming damage.
         "HeadquarterCreate" => {
             vec![skill::effects::SkillEffect::CreateHeadquarter {
                 advanced: value_at(params, "isAdvanced", level)
                     .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             }]
         }
-        // Java's `params.getEnum("side", CastleSide.class)` throws on a
-        // missing or unknown side, so the effect is dropped rather than
-        // defaulted.
         "TakeCastleStart" => vec![skill::effects::SkillEffect::TakeCastleStart],
         "TakeFort" => vec![skill::effects::SkillEffect::TakeFort],
         "TakeFortStart" => vec![skill::effects::SkillEffect::TakeFortStart],
@@ -192,9 +152,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         "CallLearnedSkill" => vec![skill::effects::SkillEffect::CallLearnedSkill {
             skill_id: cx.int_param("skillId", 0),
         }],
-        // `TriggerSkill.java` — `skillId` has no default (a carrier without
-        // one fails to construct), `skillLevel` defaults to 1, `targetType`
-        // to `TARGET` (an unknown name throws).
         "TriggerSkill" => {
             let Some(Ok(skill_id)) =
                 value_at(params, "skillId", level).map(|v| v.trim().parse::<i32>())
@@ -211,9 +168,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                     .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             }]
         }
-        // `CallSkill.java` — `skillLevel` defaults to 1 and a declared 0
-        // means "the effector's own learned level"; `skillLevelScaleTo`
-        // defaults to 0 (off).
+        // A `skillLevel` of 0 means the caster's own learned level.
         "CallSkill" => match param("skillId") {
             Some(sid) if sid > 0.0 => {
                 vec![skill::effects::SkillEffect::CallSkill {

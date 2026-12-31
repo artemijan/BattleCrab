@@ -1,12 +1,7 @@
-//! `Ride` (the custom mount skills 49991/49992), from the Essence branch, and
-//! the `mount` split it needs: only a pet ride and the wyvern manager start
-//! the feed clock, and only a pet ride checks the siege zone.
-
 use super::*;
 
 const PLAYER: i32 = 3001;
 
-/// Twilight Dragon: the caster rides a strider, with no feed clock.
 #[test]
 fn ride_mounts_without_a_feed_clock() {
     let (mut world, ..) = combat_test_world();
@@ -20,7 +15,6 @@ fn ride_mounts_without_a_feed_clock() {
     assert_eq!(p.mount_feed, 0, "no feed clock");
 }
 
-/// A pet-style mount (`mount_player`) does start the clock, at the full bar.
 #[test]
 fn a_pet_ride_starts_the_feed_clock() {
     let (mut world, ..) = combat_test_world();

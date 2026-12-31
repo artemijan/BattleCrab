@@ -1,7 +1,3 @@
-//! What Krateis' Cube, the Underground Coliseum and the Ceremony of Chaos
-//! share: getting a fighter up, clearing their buffs, sending a manager's
-//! page and paying `KrateisReward` / `UCReward`.
-
 use crate::game_loop::helpers;
 use crate::game_loop::npc;
 use crate::game_loop::servitor;
@@ -11,7 +7,6 @@ use data::arena_events::ArenaReward;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// `Player.setTeam`: the aura, shown at once.
 pub(super) fn set_team(world: &mut World, player: i32, team: u8) {
     crate::game_loop::character::player_info::edit_shown(world, player, |p| p.team = team);
     servitor::broadcast_team_to_summons(world, player);
@@ -21,14 +16,12 @@ pub(super) fn set_registered(world: &mut World, player: i32, value: bool) {
     world.comp_edit(player, |p: &mut Player| p.registered_on_event = value);
 }
 
-/// Signed up for, or fighting in, anything that moves the player about.
 pub(crate) fn is_engaged(world: &World, player: i32) -> bool {
     is_engaged_elsewhere(world, player)
         || super::underground_coliseum::is_registered(world, player)
         || super::underground_coliseum::is_fighting(world, player)
 }
 
-/// [`is_engaged`], the Underground Coliseum left out.
 pub(super) fn is_engaged_elsewhere(world: &World, player: i32) -> bool {
     world
         .objects
@@ -38,7 +31,6 @@ pub(super) fn is_engaged_elsewhere(world: &World, player: i32) -> bool {
         || super::block_checker::arena_of(world, player).is_some()
 }
 
-/// `EffectList.stopAllEffects`, the player's summons with them.
 pub(super) fn strip(world: &mut World, player: i32) {
     crate::game_loop::skills::effects::expire_active_buffs(world, player);
     for summon in servitor::summons_of(world, player) {
@@ -52,8 +44,6 @@ pub(super) fn cast_on_self(world: &mut World, target: i32, (id, level): (i32, i3
     }
 }
 
-/// `UCTeam.resPlayer`: the dead get up with all they lost, and everyone is
-/// whole.
 pub(super) fn raise(world: &mut World, player: i32) {
     if helpers::is_dead(world, player) {
         crate::game_loop::combat::death::do_revive_with(world, player, 100, 100, 100, 100.0);
@@ -61,7 +51,6 @@ pub(super) fn raise(world: &mut World, player: i32) {
     crate::game_loop::admin::vitals::heal_creature(world, player);
 }
 
-/// A page of `data/html/`, with the NPC's object id and `values` filled in.
 pub(super) fn send_page(
     world: &World,
     client_id: u32,
@@ -88,8 +77,6 @@ pub(super) fn send_page(
     );
 }
 
-/// Pays one reward. −100 (PA points) belongs to the PC Café, which is not
-/// ported; no arena pays it.
 pub(super) fn pay(world: &mut World, player: i32, reward: ArenaReward, amount: i64) {
     let points = amount.to_i32();
     match reward.item_id {

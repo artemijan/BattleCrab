@@ -1,8 +1,3 @@
-//! Perfect Form (458) — port of
-//! `dist/game/data/scripts/quests/Q00458_PerfectForm/`: Forty of the Beast
-//! Farm's fattened animals for Kelleyia, who pays by how many fell to an
-//! over-hit, daily, from 82. F176 on the start button.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
 use network::server_packets::quest_sounds;

@@ -1,11 +1,5 @@
-//! A Whole New Level of Alchemy (10767) — port of
-//! `dist/game/data/scripts/quests/Q10767_AWholeNewLevelOfAlchemy/`: a thousand
-//! each of three high potions, made by alchemy, for Veruti, once, for an
-//! Ertheia from 97. F176 on the start button. F237: the page for other races
-//! is named wrongly in Java. Round 22: making the last potion by alchemy moves
-//! the quest on at once (Java's `ON_ITEM_CREATE`); Veruti still looks at what
-//! was made when the player comes back, for Java fires only when a new stack
-//! is made.
+//! The item-created event fires only for a new stack, so Veruti also checks
+//! what was made when the player returns.
 
 use crate::game_loop::quests::tables::{
     Cond::{MinLevel, Race},
@@ -29,7 +23,6 @@ const POTIONS: [i32; 3] = [
     HIGH_GRADE_LOVE_POTION,
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33977-00.htm"),
     (Race(6), "noErtheia.htm"),
@@ -118,7 +111,6 @@ impl QuestScript for Q10767AWholeNewLevelOfAlchemy {
         Some(page.to_string())
     }
 
-    /// Java's `ON_ITEM_CREATE` on the three potions.
     fn on_item_create(&self, ctx: &mut QuestCtx, item_id: i32) {
         if POTIONS.contains(&item_id)
             && ctx.has_qs()

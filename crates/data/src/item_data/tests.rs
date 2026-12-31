@@ -1,21 +1,15 @@
-//! Item catalogue tests: how the loader reads an `<item>`, on made-up ones, and
-//! the guard that keeps `ItemTemplate::for_test`'s reduced fixture honest.
-
 use super::kinds::{ActionType, ArmorType, CrystalType, EtcItemType, ItemHandler, ItemKind};
 use super::template::{ItemSkillType, ItemTemplate, TradeFlags};
 use super::*;
 use crate::enums::Race;
 use crate::item_cond::{Cond, CondMessage, ItemCondition};
 
-/// Load the `<item>`s of `xml` through [`ItemData::load_from`], from a
-/// datapack folder of their own.
 fn parse_items(xml: &str) -> ItemData {
     let file = format!("{ITEMS_DIR}/items.xml");
     let list = format!("<list>{xml}</list>");
     crate::dist::with_datapack_files(&[(&file, &list)], ItemData::load_from)
 }
 
-/// The `Weapon.set` keys are read for weapons only, and `ADENA_ID` is money.
 #[test]
 fn a_weapon_and_an_etc_item_read_their_own_keys() {
     let data = parse_items(
@@ -56,7 +50,6 @@ fn a_weapon_and_an_etc_item_read_their_own_keys() {
     assert_eq!((blade.attack_radius, blade.attack_angle), (66, 120));
     assert_eq!(blade.mp_consume, 3);
     assert_eq!((data.soulshot_count(1), data.spiritshot_count(1)), (2, 1));
-    // Only a `NORMAL` skill, the default type, is a plain item skill.
     assert_eq!(blade.item_skills, [(70, 2)]);
     assert_eq!(blade.typed_skills.len(), 1);
     assert_eq!(blade.typed_skills[0].kind, ItemSkillType::OnEnchant);
@@ -65,7 +58,6 @@ fn a_weapon_and_an_etc_item_read_their_own_keys() {
         (4, 100)
     );
 
-    // `damage_range` counts only with all four of its parts.
     let stick = data.get(2).unwrap();
     assert_eq!((stick.attack_radius, stick.attack_angle), (40, 0));
     assert_eq!(stick.crystal_type, CrystalType::None);
@@ -80,8 +72,6 @@ fn a_weapon_and_an_etc_item_read_their_own_keys() {
     assert_eq!(adena.etc_item_type, EtcItemType::Arrow);
 }
 
-/// Round 12: `handler` is an `EtcItem` field in Java (`EtcItem._handler`,
-/// `ItemHandler.getHandler(EtcItem)`), so an armor that declares one has none.
 #[test]
 fn only_an_etc_item_takes_its_handler() {
     let data = parse_items(
@@ -95,8 +85,6 @@ fn only_an_etc_item_takes_its_handler() {
     assert_eq!(handler(3), ItemHandler::None);
 }
 
-/// A capsule line needs its four numbers; its chance is kept in thousandths
-/// of a percent, and its enchant range is 0 by default.
 #[test]
 fn parses_extractable_pack_handler_and_capsules() {
     let data = parse_items(
@@ -132,7 +120,6 @@ fn parses_extractable_pack_handler_and_capsules() {
     assert!(data.get(10).is_none(), "a capsule is no item of its own");
 }
 
-/// The transfer flags are all on unless the item says otherwise.
 #[test]
 fn parses_bound_item_trade_flags() {
     let data = parse_items(
@@ -160,7 +147,6 @@ fn parses_bound_item_trade_flags() {
     assert!(plain.is_destroyable() && plain.is_depositable(false));
     assert!(!plain.is_time_limited());
 
-    // Java keeps a quest item out of every warehouse, whatever its tag.
     let quest = data.get(3).unwrap();
     assert_eq!(quest.type2, TYPE2_QUEST);
     assert!(!quest.is_depositable(true));
@@ -173,13 +159,10 @@ fn parses_item_icons_with_fallback() {
         <item id="2" type="EtcItem"></item>"#,
     );
     assert_eq!(data.icon(1), "icon.coin");
-    // Java's default, for an item without one and for no item at all.
     assert_eq!(data.icon(2), "icon.etc_question_mark_i00");
     assert_eq!(data.icon(-1), "icon.etc_question_mark_i00");
 }
 
-/// The four `<stat>`s that are no [`Stat`] have fields of their own, an
-/// element's goes to the template's attributes, and an unknown one is dropped.
 #[test]
 fn parses_weapon_and_armor_stats() {
     use crate::model::stats::Element;
@@ -219,8 +202,6 @@ fn parses_weapon_and_armor_stats() {
     assert!(data.item_stats(3).is_none(), "no <stats>, no entry");
 }
 
-/// `Armor.set`: a left-hand armor with no `armor_type` is a SHIELD, and
-/// jewellery is `TYPE2_ACCESSORY` by the whole body-part value.
 #[test]
 fn shields_and_jewellery_take_java_armor_types() {
     let data = parse_items(
@@ -256,8 +237,6 @@ fn shields_and_jewellery_take_java_armor_types() {
     assert_eq!(data.get(3).unwrap().body_part, SLOT_LR_EAR);
 }
 
-/// `Weapon.set`: `reduced_mp_consume` and `reduced_soulshot` are both
-/// "chance,count"; a ranged weapon with no `reuse_delay` gets 1500 ms.
 #[test]
 fn weapon_pairs_and_ranged_reuse_follow_weapon_set() {
     let data = parse_items(
@@ -290,8 +269,6 @@ fn weapon_pairs_and_ranged_reuse_follow_weapon_set() {
     assert_eq!(data.get(3).unwrap().reuse_delay, 0, "melee stays 0");
 }
 
-/// `isAttackWeapon` (default true), `useWeaponSkillsOnly` and
-/// `auto_destroy_time` (seconds × 1000).
 #[test]
 fn weapon_use_flags_and_auto_destroy_time() {
     let data = parse_items(
@@ -312,8 +289,6 @@ fn weapon_use_flags_and_auto_destroy_time() {
     assert_eq!(data.auto_destroy_ms(1), None);
 }
 
-/// Each `<conditions>` is a block of its own with its own message; it and a
-/// `<not>` hold one condition, `<and>` and `<or>` any number.
 #[test]
 fn nesting_and_messages_of_conditions_survive_the_parse() {
     let data = parse_items(
@@ -354,7 +329,6 @@ fn nesting_and_messages_of_conditions_survive_the_parse() {
             },
         ]
     );
-    // Java's `getFirstChild()`: a second child of the block is not read.
     assert_eq!(
         data.get(2).unwrap().pre_conditions,
         [ItemCondition {
@@ -368,9 +342,6 @@ fn nesting_and_messages_of_conditions_survive_the_parse() {
 mod for_test_is_faithful {
     use super::*;
 
-    /// Every field the fixture reduction dropped, asserted against what
-    /// `for_test()` actually produces. If this drifts, the reduced fixtures
-    /// silently change meaning.
     #[test]
     fn dropped_fields_match_the_base() {
         let t = ItemTemplate::for_test();

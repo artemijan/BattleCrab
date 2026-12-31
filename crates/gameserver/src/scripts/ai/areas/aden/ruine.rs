@@ -1,6 +1,3 @@
-//! Ruine — port of `ai/areas/Aden/Ruine`: the way from Aden to the Dimensional
-//! Crack and the Dimensional Rift.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const RUINE: i32 = 34229;

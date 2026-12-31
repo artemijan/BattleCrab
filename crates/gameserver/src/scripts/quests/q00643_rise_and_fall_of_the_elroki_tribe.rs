@@ -1,14 +1,3 @@
-//! Rise and Fall of the Elroki Tribe (643) — `quests/Q00643_RiseAndFallOfTheElrokiTribe`.
-//! Singsing (32106, level 75+) buys Bones of a Plains Dinosaur off the Primeval
-//! Isle dinosaurs (per-mob rate-in-threshold drops, 1–2 each): sell them at 1374
-//! adena apiece, or exchange 300 at Karakawei (32117) for 5 of a random B-grade
-//! weapon piece. Repeatable.
-//!
-//! F66: Java keeps Karakawei's `isFirstTalk` as a field on the quest
-//! singleton, so his introduction (`32117-01.html`) plays once per server and
-//! every later visitor, even one who never met him, is greeted "You are the
-//! adventurer from earlier" (`32117-03.html`). Here it is per player, a quest
-//! variable.
 use std::sync::OnceLock;
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -22,7 +11,6 @@ const CHANCE_MOBS1: i32 = 116;
 const CHANCE_MOBS2: i32 = 360;
 const CHANCE_DEINO: i32 = 558;
 const DEINONYCHUS: i32 = 22203;
-/// The weapon pieces the exchange awards (5 of a random one).
 const PIECE: [i32; 11] = [
     8712, 8713, 8714, 8715, 8716, 8717, 8718, 8719, 8720, 8721, 8722,
 ];
@@ -153,13 +141,11 @@ impl QuestScript for Q00643RiseAndFallOfTheElrokiTribe {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // `getRandomPartyMember(player, 1)`.
         if !ctx.retarget_random_party_member_on_cond(1) {
             return;
         }
         let npc = ctx.npc_id;
         if mobs1().contains(&npc) {
-            // Always pays; the roll only decides 2 vs 1.
             let count = if ctx.roll(1000) < CHANCE_MOBS1 { 2 } else { 1 };
             ctx.reward_items(BONES, count);
             ctx.play_sound(quest_sounds::ITEMGET);

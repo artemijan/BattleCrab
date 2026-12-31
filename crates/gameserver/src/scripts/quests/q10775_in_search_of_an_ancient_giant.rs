@@ -1,8 +1,3 @@
-//! In Search of an Ancient Giant (10775) — port of
-//! `dist/game/data/scripts/quests/Q10775_InSearchOfAnAncientGiant/`: Rombel
-//! sends an Ertheia after forty Energies of Regeneration in Cruma Tower,
-//! for Belkadhi.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{MinLevel, Race},
@@ -19,28 +14,18 @@ pub const QUEST_NAME: &str = "Q10775_InSearchOfAnAncientGiant";
 const BELKADHI: i32 = 30485;
 const ROMBEL: i32 = 30487;
 const MONSTERS: [i32; 9] = [
-    20221, // Perum
-    20753, // Dark Lord
-    20754, // Dark Knight
-    21040, // Soldier of Darkness
-    21037, // Ossiud
-    21038, // Liangma
-    23153, // Achelando
-    23154, // Styrindo
-    23155, // Ashende
+    20221, 20753, 20754, 21040, 21037, 21038, 23153, 23154, 23155,
 ];
 const ENERGY_OF_REGENERATION: i32 = 39715;
 
 const MIN_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "30487-00.htm"),
     (MinLevel(MIN_LEVEL), "30487-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30487-02.htm", Show),
     ("30487-03.htm", Show),

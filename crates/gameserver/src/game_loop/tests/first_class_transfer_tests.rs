@@ -1,6 +1,3 @@
-//! The Salvation first class transfer: Start of Fate (10331) and its
-//! instance, the Labyrinth of Belis (178), on the real templates and htmls.
-
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{PLAYER, complete, npc_here, ti_world};
@@ -23,7 +20,6 @@ const NEMERTESS: i32 = 22984;
 const SARIL_NECKLACE: i32 = 17580;
 const BELIS_MARK: i32 = 17615;
 
-/// A started Q10331 and a fresh Labyrinth with the player beside the officer.
 fn in_labyrinth() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     let (mut world, rx) = ti_world(20);
     let sebion = npc_here(&mut world, SEBION);
@@ -39,12 +35,10 @@ fn in_labyrinth() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     (world, rx, id, officer)
 }
 
-/// The question marks among the packets, by id.
 fn question_marks(pkts: &[Vec<u8>]) -> Vec<i32> {
     i32s_at(pkts, TUTORIAL_SHOW_QUESTION_MARK, 2)
 }
 
-/// Talking to `npc` about Q10331 shows the quest's page `file`.
 #[track_caller]
 fn assert_talk_shows(
     world: &mut World,
@@ -58,22 +52,17 @@ fn assert_talk_shows(
     assert_eq!(any_html(rx), page);
 }
 
-/// The three class transfers (10331, 10360 and Day of Destiny's shared 101):
-/// login from the quest's level on and the level-up onto exactly that level
-/// show its mark to the class it is for, and the mark's click opens the popup.
 #[test]
 fn each_class_transfer_shows_its_mark_from_its_level() {
     const FIGHTER: i32 = 0;
     const WARRIOR: i32 = 1;
     const GLADIATOR: i32 = 2;
-    // (mark, level, class, a class it is not for)
     for (mark, level, class, other) in [
         (10331, 18, FIGHTER, WARRIOR),
         (10360, 38, WARRIOR, FIGHTER),
         (101, 76, GLADIATOR, WARRIOR),
     ] {
         let (mut world, mut rx) = ti_world(level - 1);
-        // The earlier transfers are behind the player.
         if mark != 10331 {
             complete(&mut world, Q10331);
         }
@@ -110,14 +99,12 @@ fn each_class_transfer_shows_its_mark_from_its_level() {
             "{mark}: its popup"
         );
 
-        // Java's Q10360 does not ask `DisableTutorial`; the others do.
+        // Q10360 ignores `DisableTutorial`; the other class transfers obey it.
         world.cfg.character.disable_tutorial = true;
         assert_eq!(login(&mut world, &mut rx), mark == 10360, "{mark}: off");
     }
 }
 
-/// Sebion starts the quest, and the bare `Script LabyrinthOfBelis
-/// enter_instance` link on his page puts the player in a fresh Labyrinth.
 #[test]
 fn sebion_starts_the_quest_and_sends_the_player_into_the_labyrinth() {
     let (mut world, mut rx) = ti_world(20);
@@ -143,8 +130,6 @@ fn sebion_starts_the_quest_and_sends_the_player_into_the_labyrinth() {
     assert_eq!(in_world(&world, id, OFFICER).len(), 1);
 }
 
-/// Room 1: the officer follows, six Operatives come, and their deaths send
-/// him on to room 2, where he stops and turns.
 #[test]
 fn room_one_clears_when_every_operative_falls() {
     let (mut world, mut rx, id, officer) = in_labyrinth();
@@ -180,7 +165,6 @@ fn room_one_clears_when_every_operative_falls() {
     assert_eq!(script_value(&world, officer), 0, "ready to talk again");
 }
 
-/// Room 2: three Marks of Belis fed to the Verification System end it.
 #[test]
 fn three_marks_of_belis_open_room_three() {
     let (mut world, mut rx, id, _officer) = in_labyrinth();
@@ -213,8 +197,6 @@ fn three_marks_of_belis_open_room_three() {
     );
 }
 
-/// Room 3: the generator glows, six waves of attackers come for the
-/// officer, and one of them falling once the sixth is out destroys it.
 #[test]
 fn room_three_ends_after_six_waves() {
     let (mut world, _rx, id, officer) = in_labyrinth();
@@ -246,8 +228,6 @@ fn room_three_ends_after_six_waves() {
     commons::assert_empty!(in_world(&world, id, GENERATOR));
 }
 
-/// Room 4: the opening movie, Nemertess 50 s later, her death moves Q10331
-/// to cond 2 with the ending movie, and 30 s on the officer walks to her spot.
 #[test]
 fn nemertess_falls_and_the_quest_moves_on() {
     let (mut world, _rx, id, officer) = in_labyrinth();
@@ -287,7 +267,6 @@ fn nemertess_falls_and_the_quest_moves_on() {
     assert_eq!(ai.intention, data::model::npc::NpcIntention::MoveTo);
 }
 
-/// The officer's death fails the instance.
 #[test]
 fn the_officers_death_fails_the_labyrinth() {
     let (mut world, _rx, id, officer) = in_labyrinth();
@@ -296,7 +275,6 @@ fn the_officers_death_fails_the_labyrinth() {
     assert_eq!(status(&world, id), -1);
 }
 
-/// Beside Sebion, who started Q10331, with the labyrinth done: cond 2.
 fn back_at_sebion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(20);
     let sebion = npc_here(&mut world, SEBION);
@@ -306,11 +284,8 @@ fn back_at_sebion() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, sebion)
 }
 
-/// `QuestLink` probes Sebion's `onTalk` before it talks for real, and the
-/// probe must cost nothing. Java leaves `giveItems` unguarded under
-/// simulation, so its probe would hand out a second necklace and move the
-/// cond, and the real talk would then answer cond 3's page. The simulated
-/// context here is inert: the `Quest` link behaves as a direct talk.
+/// `QuestLink` probes `onTalk` before the real talk, so the probe must give no
+/// items and move no cond.
 #[test]
 fn the_quest_window_probe_does_not_run_the_talk_twice() {
     let (mut world, mut rx, sebion) = back_at_sebion();
@@ -327,9 +302,6 @@ fn the_quest_window_probe_does_not_run_the_talk_twice() {
     assert_eq!(item_count(&world, PLAYER, SARIL_NECKLACE), 1);
 }
 
-/// Back at Sebion with cond 2: Saril's Necklace and the race's cond; the
-/// race master's `classChange` turns a Fighter into a Warrior and pays out,
-/// and a class off the Fighter's tree is refused as a cheat.
 #[test]
 fn franco_changes_a_human_fighter_into_a_warrior() {
     let (mut world, mut rx, sebion) = back_at_sebion();

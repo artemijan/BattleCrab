@@ -1,12 +1,3 @@
-//! Vain Conclusion (191) — port of
-//! `dist/game/data/scripts/quests/Q00191_VainConclusion/`: after 188,
-//! Dorothy's repaired metallograph goes to Lorain, Shegfield and back, and
-//! Kusto pays.
-//!
-//! F176: Dorothy's start button checks only that the quest is new; the port
-//! checks what her offer checks (188 done, the level).
-//! Round 22: every page answers at its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::nikola_chain::finish;
 
@@ -53,8 +44,6 @@ impl QuestScript for Q00191VainConclusion {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }

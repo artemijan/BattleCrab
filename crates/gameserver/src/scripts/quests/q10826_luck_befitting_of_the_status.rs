@@ -1,10 +1,3 @@
-//! Luck Befitting Of The Status (10826) — port of
-//! `dist/game/data/scripts/quests/Q10826_LuckBefittingOfTheStatus/`: the
-//! Lady's Knife enchanted to +7 for the Blacksmith of Mammon's certificate and
-//! a weapon, once, from 100 while Lionel's third test is on. F176 on the start
-//! button. F237: a new knife was had for the asking with the old one still in
-//! the bag.
-
 use crate::game_loop::quests::tables::{
     Cond::{Begun, MinLevel},
     StartRule,
@@ -39,7 +32,6 @@ const WEAPONS: [(&str, i32); 14] = [
     ("reward_dualblunt", 17429),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31126-02.html"),
     (Begun(MAIN), "31126-03.html"),

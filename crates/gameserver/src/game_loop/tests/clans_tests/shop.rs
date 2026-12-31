@@ -1,5 +1,3 @@
-//! The Salvation clan shop (pledge V2 ex 0x149 / 0x14F).
-
 use super::*;
 use data::clan_shop_data::ClanShopProduct;
 use network::client_packets::ex_opcodes as exop;
@@ -52,8 +50,7 @@ fn buy_result(pkts: &[Vec<u8>]) -> Option<i32> {
     Some(i32::from_le_bytes(p[3..7].try_into().unwrap()))
 }
 
-/// The list: a count, then per product the item block and the state byte
-/// (2 available at level 5, 0 locked for the level-10 product).
+/// State 2 is available at level 5, 0 is locked (the level-10 product).
 #[test]
 fn item_list_marks_locked_products() {
     let (mut world, mut rx) = setup();
@@ -77,8 +74,6 @@ fn item_list_marks_locked_products() {
     assert_eq!(second[56], 10);
 }
 
-/// A fame purchase: fame taken, the item given with "You have obtained",
-/// result 0.
 #[test]
 fn buying_spends_fame_and_gives_the_item() {
     let (mut world, mut rx) = setup();
@@ -94,8 +89,8 @@ fn buying_spends_fame_and_gives_the_item() {
     ));
 }
 
-/// The result codes: bad count or product 1, locked 2, short of fame or
-/// adena 3; a clanless buyer gets 1.
+/// Result codes: 1 bad count, product or no clan; 2 locked; 3 short of fame or
+/// adena.
 #[test]
 fn buy_refusals() {
     let (mut world, mut rx) = setup();
@@ -129,8 +124,8 @@ fn buy_refusals() {
     assert_eq!(buy_result(&drain(&mut rx)), Some(1));
 }
 
-/// F6: the slot check counts what is bought. A free non-stackable product
-/// bought 10000 times needs 10000 slots and is refused; one fits.
+/// The slot check counts the items bought: 10000 non-stackables need 10000
+/// slots.
 #[test]
 fn buy_checks_slots_for_the_items_bought() {
     const FREE: i32 = 48284;

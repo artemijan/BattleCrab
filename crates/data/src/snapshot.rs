@@ -1,40 +1,5 @@
-//! A binary cache of the parsed dist catalogues, for the test fixtures only.
-//!
-//! The suite runs under nextest, which gives every test its own process (see
-//! the README for why), so the `LazyLock` catalogues in
-//! `data::dist` are shared by exactly one test each: ~170 tests
-//! re-parse the same real XML from scratch. That parse is the single largest
-//! item in the suite — `SkillData` alone is 627 ms of the 1.15 s a full
-//! `GameData::load_from` costs.
-//!
-//! [`cached`] parses once, writes the result to `target/dist-snapshots/` as
-//! postcard, and lets every later process decode it instead: 627 ms → 85 ms for
-//! `SkillData`. `GameData` is cached one catalogue per file (`data::dist`), so
-//! a test decodes only the tables it reads; the staleness rules below apply
-//! to every file alike, since all of them share the one fingerprint. Nothing
-//! here is compiled into the server — the module is behind `cfg(test)` or
-//! the `test-support` feature, and the running game always parses the
-//! datapack it was pointed at.
-//!
-//! # Staleness
-//!
-//! A snapshot is only valid for the bytes it was made from *and* for the type
-//! layout that wrote it, so the file name carries a hash of both:
-//!
-//! * every file under the dist root except `data/geodata` (tiles of up to
-//!   gigabytes that no catalogue parses) — path, length and mtime;
-//! * every source file that can change the encoding — [`LAYOUT_SOURCES`],
-//!   guarded by [`tests::every_serialized_source_is_fingerprinted`] so a new
-//!   `#[derive(Serialize)]` outside that scope fails the suite rather than
-//!   silently decoding old bytes;
-//! * [`SNAPSHOT_FORMAT`], for anything the two above cannot see.
-//!
-//! Deliberately *not* in the hash: the rest of the crate. Test and game-logic
-//! edits are the common case, and invalidating on those would mean the cache
-//! never survives the edit → build → test loop it exists for.
-//!
-//! Every failure path — unreadable directory, truncated file, decode error —
-//! falls back to parsing. The cache can make the suite slower, never wrong.
+//! A binary cache of the parsed dist catalogues, for test fixtures only. Every
+//! failure falls back to parsing.
 
 use serde::Serialize;
 use serde::de::DeserializeOwned;
@@ -43,27 +8,16 @@ use std::hash::{Hash, Hasher};
 use std::path::{Path, PathBuf};
 use std::sync::OnceLock;
 
-/// Bump when the *meaning* of the encoded bytes changes in a way neither the
-/// datapack nor [`LAYOUT_SOURCES`] can show — a change of encoding, say.
+/// Bump when the meaning of the encoded bytes changes in a way neither the
+/// datapack nor [`LAYOUT_SOURCES`] shows.
 const SNAPSHOT_FORMAT: u32 = 2;
 
-/// The sources whose contents decide how a catalogue encodes: the loaders and
-/// their types. Paths are relative to the crate manifest. Since the loaders and
-/// the model types they carry moved into this crate together, that is the
-/// whole crate source: a config or model edit that cannot change an encoding
-/// also invalidates the snapshots, which costs one re-parse and is never
-/// stale.
+/// Must cover every source that can change an encoding, or old bytes decode
+/// silently wrong.
 const LAYOUT_SOURCES: &[&str] = &["src"];
 
-/// The geodata no catalogue parses. Walking it would cost more than
-/// the parse the cache is there to skip.
 const SKIPPED_DIST_SUBDIR: &str = "geodata";
 
-/// Parse `name`'s catalogue, or decode the snapshot of an earlier parse.
-///
-/// `dist_root` is the datapack the caller would have parsed; `parse` is that
-/// parse, called on a miss (and on any cache failure). The value is written
-/// back to the cache only when it was produced by `parse`.
 pub(crate) fn cached<T: Serialize + DeserializeOwned>(
     name: &str,
     dist_root: &str,
@@ -77,23 +31,16 @@ pub(crate) fn cached<T: Serialize + DeserializeOwned>(
     value
 }
 
-/// The snapshot of `name` taken from `dist_root`, if a current one decodes.
-/// For a caller whose parse yields more than one catalogue at a time (all of
-/// `GameData`'s), so it can [`store`] them all on the one miss.
 pub(crate) fn load<T: DeserializeOwned>(name: &str, dist_root: &str) -> Option<T> {
     read(&snapshot_path(name, dist_root)?)
 }
 
-/// Write `value` as the current snapshot of `name` taken from `dist_root`.
 pub(crate) fn store<T: Serialize>(name: &str, dist_root: &str, value: &T) {
     if let Some(path) = snapshot_path(name, dist_root) {
         write(&path, value);
     }
 }
 
-/// `target/dist-snapshots/<name>-<fingerprint>.bin`, or `None` when the
-/// fingerprint could not be taken (an unreadable dist root — parse and say
-/// nothing, the parse will report the same problem in its own terms).
 fn snapshot_path(name: &str, dist_root: &str) -> Option<PathBuf> {
     let fingerprint = fingerprint(dist_root)?;
     Some(snapshot_dir().join(format!("{name}-{fingerprint:016x}.bin")))
@@ -103,9 +50,6 @@ fn snapshot_dir() -> PathBuf {
     target_dir().join("dist-snapshots")
 }
 
-/// The fingerprint of `dist_root`, the layout and the format together. Every
-/// caller in the suite passes the same root, so one memo covers a process; a
-/// second root recomputes rather than answering wrong.
 fn fingerprint(dist_root: &str) -> Option<u64> {
     static MEMO: OnceLock<(String, Option<u64>)> = OnceLock::new();
     let take = || {
@@ -122,15 +66,8 @@ fn fingerprint(dist_root: &str) -> Option<u64> {
     if root == dist_root { *fp } else { take() }
 }
 
-/// `take`'s answer, taken once per nextest run and not once per process.
-///
-/// The walk stats some 14 000 files, about 50 ms, and with 16 processes at it
-/// the file system makes them queue: that was half of the suite's wall time.
-/// The first test of a run leaves the answer in one file, under the run's id;
-/// the next run has another id and walks again. So an edit to the datapack is
-/// seen by the next run, not by the rest of the one in progress.
-///
-/// Outside nextest (`run` is `None`) every process walks for itself.
+/// Computed once per nextest run, not per process: a datapack edit is seen by
+/// the next run, not by the one in progress.
 fn shared_in_run(
     dir: &Path,
     run: Option<&str>,
@@ -155,7 +92,6 @@ fn dist_fingerprint(dist_root: &str) -> Option<u64> {
     Some(h.finish())
 }
 
-/// The layout half of the fingerprint, the same for every catalogue.
 fn layout_fingerprint() -> u64 {
     let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
     let mut h = DefaultHasher::new();
@@ -170,17 +106,9 @@ fn layout_fingerprint() -> u64 {
     h.finish()
 }
 
-/// Fold every file under `root` (path, length, mtime) into `h`, skipping a
-/// named immediate-child subdirectory. `None` when `root` cannot be walked.
-///
-/// Contents are deliberately not read: 100 MB of XML would cost more than the
-/// parse. Length plus mtime is what every build system trusts for the same
-/// job, and the datapack is a checked-out tree, not something tests rewrite
-/// under themselves.
 fn hash_tree(h: &mut DefaultHasher, root: &Path, skip: Option<&str>) -> Option<()> {
     let mut stack = vec![root.to_path_buf()];
-    // Directory order is unspecified, so the fold has to be order-independent:
-    // each entry hashes on its own and the results are summed.
+    // Directory order is unspecified, so the fold must not depend on order.
     let mut acc = 0u64;
     while let Some(dir) = stack.pop() {
         for entry in std::fs::read_dir(&dir).ok()?.flatten() {
@@ -226,8 +154,8 @@ fn write<T: Serialize>(path: &Path, value: &T) {
     }
 }
 
-/// Write via a process-unique temporary and rename, so the 16 test processes
-/// that miss together cannot read each other's half-written file.
+/// Write to a process-unique temporary and rename, so parallel test processes
+/// never read a half-written file.
 fn write_bytes(path: &Path, bytes: &[u8]) {
     let Some(dir) = path.parent() else { return };
     if std::fs::create_dir_all(dir).is_err() {
@@ -243,8 +171,6 @@ fn write_bytes(path: &Path, bytes: &[u8]) {
     }
 }
 
-/// `CARGO_TARGET_DIR` when it is set (worktrees and CI override it), else the
-/// workspace's own `target/`.
 fn target_dir() -> PathBuf {
     match std::env::var_os("CARGO_TARGET_DIR") {
         Some(dir) => PathBuf::from(dir),
@@ -269,12 +195,6 @@ mod tests {
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
-    /// The guard behind the fingerprint's narrow scope: if a type outside
-    /// [`LAYOUT_SOURCES`] gains a serde derive and joins a cached catalogue,
-    /// editing it would not invalidate the snapshots and tests would assert
-    /// against bytes that no longer mean what they say. Failing here is the
-    /// cheap version of that bug: add the file to `LAYOUT_SOURCES` (or, if it
-    /// really is unreachable from a cached catalogue, note why below).
     #[test]
     fn every_serialized_source_is_fingerprinted() {
         let manifest = Path::new(env!("CARGO_MANIFEST_DIR"));
@@ -301,10 +221,6 @@ mod tests {
         );
     }
 
-    /// The round trip the fixtures depend on: what a decode returns is what the
-    /// parse produced. `SkillData` is the catalogue that pays for the cache and
-    /// the one with the hand-rolled `#[serde(skip)]`-adjacent shapes, so it is
-    /// the one worth checking end to end.
     #[test]
     fn a_snapshot_decodes_to_what_the_parse_built() {
         let parsed = crate::SkillData::load_from(crate::DIST_GAME);

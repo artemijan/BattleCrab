@@ -1,11 +1,3 @@
-//! Energy Supply Cutoff Plan (10539) — port of
-//! `dist/game/data/scripts/quests/Q10539_EnergySupplyCutoffPlan/`: Marka,
-//! Schlien and Berimah, the keepers of the giants' energy, for Krenaht, with
-//! the party, once, from 100 with the Giant Trackers' trust after "Kamael
-//! Disarray". F176 on the start button. F237: the pay was there for the button
-//! alone, and every button of its pages named 10537, so the quest could not be
-//! taken.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{FactionLevel, Finished, MinLevel},
@@ -26,14 +18,12 @@ const MIN_LEVEL: i32 = 100;
 
 const KEEPERS: [i32; 3] = [MARKA, SCHLIEN, BERIMAH];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34237-00.htm"),
     (Finished("Q10537_KamaelDisarray"), "34237-00.htm"),
     (FactionLevel(Faction::GiantTrackers, 4), "34237-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34237-01.htm"),
     (ANY, At(1), "34237-05.html"),
@@ -41,7 +31,7 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// The quest its pages name, and the one they should.
+/// The quest id the shipped pages name, then the one they stand for.
 const LINKS: [&str; 2] = ["Q10537_KamaelDisarray", "Q10539_EnergySupplyCutoffPlan"];
 
 pub struct Q10539EnergySupplyCutoffPlan;

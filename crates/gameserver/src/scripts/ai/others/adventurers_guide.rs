@@ -1,21 +1,13 @@
-//! Adventurers' Guide AI — port of
-//! `dist/game/data/scripts/ai/others/AdventurersGuide/`. The guides (32327,
-//! and the apprentice 33950) buff adventurers up to level 94 and lower a
-//! Shilen's Breath of level 3 or more to 2.
-
 use crate::game_loop::combat::death::shilens_breath;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::class_names;
 
 const ADVENTURERS_GUIDE: [i32; 2] = [32327, 33950];
 
-/// Blessing of Protection.
 const BLESS_PROTECTION: i32 = 5182;
-/// Knight's, Warrior's and Wizard's Harmony (Adventurer).
 const KNIGHT: i32 = 15648;
 const WARRIOR: i32 = 15649;
 const WIZARD: i32 = 15650;
-/// The melodies and sonatas every set includes.
 const GROUP_BUFFS: [i32; 7] = [15642, 15643, 15644, 15645, 15651, 15652, 15653];
 
 const MAX_LEVEL_BUFFS: i32 = 94;
@@ -23,8 +15,6 @@ const MIN_LEVEL_PROTECTION: i32 = 40;
 
 pub struct AdventurersGuide;
 
-/// `applyBuffs`: the group buffs, the chosen harmony, and the protection
-/// blessing for a character under 40 still in their first class.
 fn apply_buffs(ctx: &mut QuestCtx, harmony: i32) -> Option<String> {
     if ctx.player_level() > MAX_LEVEL_BUFFS {
         return Some("guide-noBuffs.html".to_string());

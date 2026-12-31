@@ -1,12 +1,5 @@
-/**
- * The Audit page's IP ban list (docs/MONITORING.md §10), and the form the
- * client details use to ban an address.
- *
- * The login server checks this list on every new connection, so a ban stops
- * new logins at once; connections already open stay open unless the ban is
- * placed with "disconnect", which closes everything it covers on both
- * servers.
- */
+// A ban stops new logins; open connections stay unless it is placed with
+// "disconnect".
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { type ReactNode, type SubmitEvent, useState } from "react";
 
@@ -21,8 +14,6 @@ import {
 import { BAN_DURATIONS, banCovers, banScope, formatExpiry } from "../lib/audit";
 import { Alert, Button, Field, LabeledSelect, Panel, Spinner, StatusBadge, cx } from "./ui";
 
-/** The default length offered for a new ban: long enough to matter, short
- *  enough that a shared or dynamic address does not stay banned forever. */
 const DEFAULT_DURATION = "7 days";
 
 export const IP_BANS_KEY = ["admin", "ip-bans"] as const;
@@ -37,8 +28,6 @@ export function errorMessage(error: unknown): string {
   return error instanceof ApiError ? error.message : "Something went wrong.";
 }
 
-/** Refetch the bans and the connection list after a change: a ban with
- *  disconnect empties rows from the latter. */
 export function useInvalidateAudit() {
   const queryClient = useQueryClient();
   return () =>
@@ -48,7 +37,6 @@ export function useInvalidateAudit() {
     ]);
 }
 
-/** "Disconnected 2 connections." and anything that could not be asked. */
 export function createdSummary(created: IpBanCreated, disconnect: boolean): ReactNode {
   const n = created.disconnected;
   return (
@@ -64,16 +52,10 @@ export function createdSummary(created: IpBanCreated, disconnect: boolean): Reac
   );
 }
 
-/* ---------------------------------- Form ---------------------------------- */
-
 const KEEP = "keep";
 
-/**
- * Address, length and reason of a ban. Used to add one, to edit one, and from
- * a client's details. `keepExpiry` (editing) offers leaving the expiry as it
- * is. `disconnect` says what happens to open connections the ban covers:
- * `ask` adds a checkbox, `always` says they will be closed.
- */
+// `disconnect`: `ask` adds a checkbox, `always` only says that covered
+// connections will be closed.
 export function BanForm({
   initial,
   keepExpiry,
@@ -93,7 +75,6 @@ export function BanForm({
   pending: boolean;
   error: unknown;
   now: number;
-  /** Live connections, to say who the ban covers right now. */
   clients: ConnectedClient[];
   onSubmit: (ban: IpBanInput, disconnect: boolean) => void;
   onCancel: () => void;
@@ -192,8 +173,6 @@ export function BanForm({
     </form>
   );
 }
-
-/* --------------------------------- Section -------------------------------- */
 
 export function IpBansSection({ clients }: { clients: ConnectedClient[] }) {
   const list = useQuery({ queryKey: IP_BANS_KEY, queryFn: api.admin.ipBans.list });
@@ -313,7 +292,6 @@ export function IpBansSection({ clients }: { clients: ConnectedClient[] }) {
   );
 }
 
-/** Edits one ban above the table, where a phone has room for the form. */
 function EditBanPanel({
   ban,
   now,
@@ -333,7 +311,6 @@ function EditBanPanel({
       onDone();
     },
   });
-  // Lifted elsewhere meanwhile: nothing left to edit.
   if (!ban) return null;
   return (
     <Panel className="p-5">

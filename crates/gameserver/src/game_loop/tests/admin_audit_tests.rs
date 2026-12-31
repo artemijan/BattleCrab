@@ -1,5 +1,3 @@
-//! The GM audit file: what a GM did and to whom, and every ban placed or lifted.
-
 use super::*;
 
 use crate::game_loop::admin::use_admin_command;
@@ -11,7 +9,6 @@ use data::model::punishment::{IllegalActionPunishment, PunishmentAffect, Punishm
 const GM: i32 = 7401;
 const PLAYER: i32 = 7402;
 
-/// `field` of every record, as text.
 fn column<'a>(records: &'a [serde_json::Value], field: &str) -> Vec<&'a str> {
     records
         .iter()
@@ -29,9 +26,7 @@ fn a_gm_command_is_recorded_with_its_target_while_gm_audit_is_on() {
     crate::game_loop::combat::target::set_target(&mut world, 1, GM, Some(PLAYER));
 
     gm(&mut world, 1, "heal 100");
-    // Somebody who is no GM does nothing, so nothing is recorded.
     gm(&mut world, 2, "heal 100");
-    // Nor is a GM's command with `GMAudit` off.
     world.cfg.general.gm_audit = false;
     gm(&mut world, 1, "heal 200");
 
@@ -47,7 +42,6 @@ fn a_gm_command_is_recorded_with_its_target_while_gm_audit_is_on() {
     assert_eq!(record["target_oid"], PLAYER);
 }
 
-/// Bans are recorded even with `GMAudit` off.
 #[test]
 fn a_gms_bans_and_unbans_are_recorded() {
     let audit = Recording::start("gm-bans");

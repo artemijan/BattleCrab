@@ -1,7 +1,3 @@
-//! Undecaying Memory of the Past (10316) — port of
-//! `dist/game/data/scripts/quests/Q10316_UndecayingMemoryOfThePast/`: Opera
-//! wants Spezion put back to sleep. F217.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
@@ -19,13 +15,11 @@ const OPERA: i32 = 32946;
 const SPEZION: i32 = 25779;
 const MIN_LEVEL: i32 = 90;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32946-00.htm"),
     (Finished(PRISON_OF_DARKNESS), "32946-00a.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "32946-01.htm"),
     (ANY, At(1), "32946-06.html"),

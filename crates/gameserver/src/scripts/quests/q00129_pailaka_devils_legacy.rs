@@ -1,10 +1,3 @@
-//! Pailaka - Devil's Legacy (129) — port of
-//! `dist/game/data/scripts/quests/Q00129_PailakaDevilsLegacy/`: Lematan's
-//! death on Devil's Isle for its survivor, with a sword his crew's scrolls
-//! make stronger; once, between 61 and 67. F237: the quest could be started at
-//! any level through its button, and the last adventurer paid before Lematan
-//! was dead.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{MaxLevel, MinLevel},
@@ -38,16 +31,13 @@ const ESCAPE: i32 = 736;
 const MIN_LEVEL: i32 = 61;
 const MAX_LEVEL: i32 = 67;
 
-/// `Instance.finishInstance()`: the configured time to leave.
 const FINISH_MIN: i32 = 5;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32498-11.htm"),
     (MaxLevel(MAX_LEVEL), "32498-12.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32498-02.htm", Show),
     ("32498-03.htm", Show),
@@ -124,8 +114,6 @@ impl QuestScript for Q00129PailakaDevilsLegacy {
             (SURVIVOR, _) if ctx.is_created() => "32498-01.htm",
             (SURVIVOR, 1) if ctx.is_started() => "32498-06.htm",
             (SURVIVOR, _) if ctx.is_started() => "32498-08.htm",
-            // Round 22: the supporter and the first adventurer answer in any
-            // state, as in Java (a finished quest has no cond left).
             (SUPPORTER, cond) if cond > 2 => "32501-04.htm",
             (SUPPORTER, _) => "32501-01.htm",
             (ADVENTURER1, _) if ctx.has_summon() => "32508-07.htm",

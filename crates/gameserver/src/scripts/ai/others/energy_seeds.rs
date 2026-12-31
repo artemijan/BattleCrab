@@ -1,14 +1,3 @@
-//! The energy seeds of Gracia — port of
-//! `dist/game/data/scripts/ai/others/EnergySeeds.java`, and of the part of
-//! `GraciaSeedsManager` it and the fortress need: the Seed of Destruction is a
-//! raid's fortress (state 1) until Tiat has died so often, and then open to all
-//! for half a day (state 2). Its defence (state 3) was never written.
-//!
-//! F235. Every one of Tiat's deaths opened the seed's doors, not the last
-//! alone. A state the administrator set opened and closed nothing. Seeds still
-//! due when the half day ended came twice in the next. What burst from a seed
-//! went after 30 seconds even in a fight, for it was told to go twice.
-
 use crate::game_loop::helpers::{instance_of, is_gm};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::upkeep::global_vars;
@@ -25,7 +14,6 @@ const FORTRESS: i32 = 1;
 pub(crate) const OPEN: i32 = 2;
 
 const TELEPORTER: i32 = 32602;
-/// Water, fire, wind, earth, divinity, darkness; and what each gives.
 const ALL: [i32; 6] = [18678, 18679, 18680, 18681, 18682, 18683];
 const STONES: [i32; 6] = [14016, 14015, 14017, 14018, 14020, 14019];
 const COLLECT: i32 = 5780;
@@ -37,7 +25,6 @@ const SOD_EXIT: (i32, i32, i32) = (-248_717, 250_260, 4337);
 const RESPAWN_MS: u64 = 480_000;
 const RESPAWN_SPREAD_MS: i32 = 180_000;
 
-/// A timer's name with the place in [`PLACES`] behind it.
 const RESPAWN: &str = "RESPAWN ";
 const SOD_ENDS: &str = "SOD_ENDS";
 const LEAVE: &str = "DeSpawnTask";
@@ -53,7 +40,6 @@ enum Seed {
 use Seed::{Bistakon, Cokrakon, Destruction, Reptilikon};
 
 impl Seed {
-    /// What may burst from an energy seed of the Seed of Annihilation.
     fn surprises(self) -> &'static [i32] {
         match self {
             Destruction => &[],
@@ -68,7 +54,6 @@ pub(crate) fn sod_state(world: &World) -> i32 {
     global_vars::get_i64(world, STATE_VAR, i64::from(FORTRESS)).to_i32()
 }
 
-/// When the open seed closes, in unix milliseconds.
 pub(crate) fn sod_ends(world: &World) -> Option<i64> {
     (sod_state(world) == OPEN).then(|| {
         let since = global_vars::get_i64(world, SINCE_VAR, 0);
@@ -76,7 +61,6 @@ pub(crate) fn sod_ends(world: &World) -> Option<i64> {
     })
 }
 
-/// `setSoDState(value, true)`.
 pub(crate) fn set_sod_state(world: &mut World, state: i32) {
     let state = if state == OPEN { OPEN } else { FORTRESS };
     let before = sod_state(world);
@@ -84,10 +68,8 @@ pub(crate) fn set_sod_state(world: &mut World, state: i32) {
     global_vars::set(world, SINCE_VAR, &commons::util::now_millis());
     if state == FORTRESS {
         global_vars::set(world, TIAT_KILLS_VAR, &0);
-        // J, fixed: Java's closing task is a bare `ThreadPool.schedule` that
-        // nothing cancels, so a seed shut early (by an administrator) still
-        // had it pending, and when it ran it zeroed the Tiat kills counted
-        // since.
+        // Cancel any pending close first, or it would later zero the Tiat kills
+        // counted since.
         world.script_timers.cancel(SCRIPT, SOD_ENDS);
     } else {
         await_end(world);
@@ -97,7 +79,6 @@ pub(crate) fn set_sod_state(world: &mut World, state: i32) {
     }
 }
 
-/// `increaseSoDTiatKilled`.
 pub(crate) fn tiat_killed(world: &mut World) {
     if sod_state(world) != FORTRESS {
         return;
@@ -120,7 +101,6 @@ fn await_end(world: &mut World) {
     }
 }
 
-/// `StartSoDAi` and `StopSoDAi`.
 fn open_or_close(world: &mut World) {
     let open = sod_state(world) == OPEN;
     for door in SOD_DOORS {
@@ -151,16 +131,12 @@ fn open_or_close(world: &mut World) {
     }
 }
 
-/// The constructor's half, with the stored state at hand: the seeds that are
-/// open fill up, and the Seed of Destruction closes when its time comes.
 pub(crate) fn start(world: &mut World) {
     for (place, &(seed, ..)) in PLACES.iter().enumerate() {
         if seed != Destruction {
             appear(world, place);
         }
     }
-    // `handleSodStages` at start: a half day already over closes the seed
-    // there and then; it never opens for the second the timer would take.
     if sod_ends(world).is_some_and(|ends| ends <= commons::util::now_millis()) {
         set_sod_state(world, FORTRESS);
     } else if sod_state(world) == OPEN {
@@ -169,7 +145,6 @@ pub(crate) fn start(world: &mut World) {
     }
 }
 
-/// One of the place's kinds, if it is empty and its seed is open.
 fn appear(world: &mut World, place: usize) {
     let (seed, (x, y, z), kinds) = PLACES[place];
     if (seed == Destruction && sod_state(world) != OPEN)
@@ -201,7 +176,6 @@ pub struct EnergySeeds;
 
 impl QuestScript for EnergySeeds {
     fn id(&self) -> i32 {
-        // Not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -317,7 +291,6 @@ fn respawn(ctx: &mut QuestCtx, place: usize) {
 
 type Place = (Seed, (i32, i32, i32), &'static [i32]);
 
-/// Where the seeds grow, and of which kinds.
 static PLACES: [Place; 301] = [
     (Destruction, (-245_790, 220_320, -12_104), &[TELEPORTER]),
     (Destruction, (-249_770, 207_300, -11_952), &[TELEPORTER]),
@@ -798,18 +771,10 @@ static PLACES: [Place; 301] = [
     (Cokrakon, (-218_723, 174_669, -11_336), &ALL),
 ];
 
-// `AdminGraciaSeeds`: the Seed of Destruction's state, and its two levers. The
-// admin dispatcher reaches it through `ScriptHooks::admin_gracia_seeds`.
-//
-// Round 21: `//set_sodstate` without a number threw in Java (no page); the
-// port showed the menu. The next change time is Java's `Date.toString()`.
-
-/// `//gracia_seeds`, `//kill_tiat` and `//set_sodstate <1-3>`.
 pub(crate) fn admin_gracia_seeds(world: &mut World, client_id: u32, command: &str, args: &[&str]) {
     match command {
         "admin_kill_tiat" => tiat_killed(world),
         "admin_set_sodstate" => {
-            // `Integer.parseInt(val)`, `val` "" when no number was given.
             let val = args.first().copied().unwrap_or("");
             let Ok(state) = val.parse::<i32>() else {
                 crate::game_loop::admin::grand_boss::exec_exception_nfe(
@@ -817,8 +782,7 @@ pub(crate) fn admin_gracia_seeds(world: &mut World, client_id: u32, command: &st
                 );
                 return;
             };
-            // J, fixed: Java stores any number, and a state outside 1-3 is an
-            // "Unknown Seed of Destruction state" the seed never leaves.
+            // A state outside 1-3 would never be left.
             if (1..=3).contains(&state) {
                 set_sod_state(world, state);
             }
@@ -840,8 +804,6 @@ pub(crate) fn admin_gracia_seeds(world: &mut World, client_id: u32, command: &st
     );
 }
 
-/// Java `Date.toString()` (`EEE MMM dd HH:mm:ss zzz yyyy`), in UTC like every
-/// clock of the port.
 fn java_date_string(ms: i64) -> String {
     const DAYS: [&str; 7] = ["Thu", "Fri", "Sat", "Sun", "Mon", "Tue", "Wed"];
     const MONTHS: [&str; 12] = [

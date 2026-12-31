@@ -1,20 +1,3 @@
-//! Orbis Temple's arena (instances 180 and 181) — port of
-//! `dist/game/data/scripts/ai/bosses/Octavis/`: Octavis drawn by his beast,
-//! open to blows only while it is below half its HP; on foot, with gladiators
-//! from six gates and beasts of the arena; and at last alone. And Lydia, who
-//! lets a command channel in.
-//!
-//! F228: the timers between the stages hung on whoever struck the last blow,
-//! and stopped with them if they left; those between the two doors when these
-//! closed were shut in; a gladiator whose respawn was pending joined the last
-//! stage, and so did those still to come if Octavis fell in the first 24
-//! seconds.
-//!
-//! Not from Java: neither the first Octavis nor his beast did any harm there,
-//! their own AI being off. Here each uses the skills of its `<parameters>`
-//! every ten seconds, except for the common Octavis, whose one skill (14285)
-//! has no effect in the data.
-
 use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -28,24 +11,18 @@ const EXTREME: i32 = 181;
 
 const LYDIA: i32 = 32892;
 const DOOR_MANAGER: i32 = 18984;
-// Common, extreme.
 const OCTAVIS_1: [i32; 2] = [29191, 29209];
 const OCTAVIS_2: [i32; 2] = [29193, 29211];
 const BEASTS: [i32; 2] = [29192, 29210];
 const BEASTS_OF_THE_ARENA: [i32; 2] = [22929, 23087];
 const GLADIATORS: [i32; 2] = [22928, 23086];
-/// The first two.
 const ATTACK_NPCS: [i32; 4] = [29191, 29209, 29193, 29211];
-/// All three.
 const KILL_NPCS: [i32; 6] = [29191, 29209, 29193, 29211, 29194, 29212];
 
 const SWORD_ENERGY: (i32, i32) = (14026, 1);
 const RAGE: (i32, i32) = (14027, 1);
 const MEDUSAS_SOUL: (i32, i32) = (14575, 1);
-const BEAST_ATTACKS: [Attack; 2] = [
-    (14023, 0.0, 400.0), // Hero's Teleport
-    (14024, 0.0, 450.0), // Ancient Hero's Roar
-];
+const BEAST_ATTACKS: [Attack; 2] = [(14023, 0.0, 400.0), (14024, 0.0, 450.0)];
 const ARROW_SHAFT: [Attack; 1] = [(14025, 0.0, 150.0)];
 const CAST_PERIOD: u64 = 10_000;
 
@@ -60,7 +37,6 @@ const ARENA_GATES: [(i32, i32, i32, i32); 6] = [
     (207_730, 121_859, -9987, 0),
     (206_654, 121_865, -9987, 0),
 ];
-/// Far from anyone: the beast leaves its chain there ("pure hack" in Java).
 const NOWHERE: (i32, i32, i32) = (-126_920, -234_182, -15563);
 const CORRIDOR: i32 = 12042;
 const DOOR_1: i32 = 26_210_002;
@@ -72,7 +48,6 @@ const MOVIE_PHASE_B: i32 = 37;
 const MOVIE_ENDING: i32 = 38;
 const USM_ENDING: i32 = 6;
 
-/// The door manager's.
 const SECOND_DOOR_OPEN: &str = "SECOND_DOOR_OPEN";
 const CLOSE_DOORS: &str = "CLOSE_DOORS";
 const START_STAGE_1: &str = "START_STAGE_1";
@@ -82,17 +57,14 @@ const END_STAGE_2: &str = "END_STAGE_2";
 const START_STAGE_3: &str = "START_STAGE_3";
 const END_STAGE_3: &str = "END_STAGE_3";
 const USM_SCENE: &str = "USM_SCENE_TIMER";
-/// The first Octavis's and his beast's.
 const FOLLOW_BEASTS: &str = "FOLLOW_BEASTS";
 const BEASTS_CHECK_HP: &str = "BEASTS_CHECK_HP";
 const CAST: &str = "CAST";
-/// The second Octavis's.
 const GLADIATOR_START_SPAWN: &str = "GLADIATOR_START_SPAWN";
 const ARENA_BEASTS_SPAWN: &str = "BEASTS_MINIONS_SPAWN";
 const MINION_CALL: &str = "MINION_CALL";
 const ATTACK: &str = "ATTACK_TIMER";
 const MEDUSA: &str = "MEDUSA_SKILL_TIMER";
-/// A gladiator's.
 const GLADIATOR_ENTERS: &str = "GLADIATOR_ENTERS";
 const GLADIATOR_MOVING: &str = "GLADIATOR_MOVING";
 
@@ -101,14 +73,12 @@ const GATE: &str = "SPAWN_INDEX";
 const STARTED: &str = "STARTED";
 const HP_STATE: &str = "HP_STATE";
 
-// The instance's status.
 const DOORS_CLOSED: i32 = 1;
 const SECOND_STAGE: i32 = 2;
 const LAST_STAGE: i32 = 3;
 
 pub struct OctavisWarzone;
 
-/// 0 in the common arena, 1 in the extreme one.
 fn mode(ctx: &QuestCtx, world: i32) -> Option<usize> {
     ctx.is_extreme(world, COMMON, EXTREME).map(usize::from)
 }
@@ -119,7 +89,6 @@ fn gladiators(mode: usize, gate: i32) -> String {
 
 impl QuestScript for OctavisWarzone {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -307,7 +276,6 @@ impl QuestScript for OctavisWarzone {
     }
 }
 
-/// The arena that lets the player in, by its template.
 fn active_arena(ctx: &QuestCtx) -> Option<i32> {
     let world = ctx.world.instances.allowed_instance_of(ctx.player)?;
     mode(ctx, world)?;
@@ -384,7 +352,6 @@ fn stage_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str) {
     }
 }
 
-/// The beast's timers, and those of the Octavis it draws.
 fn beast_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str) {
     let npc = ctx.npc;
     match event {
@@ -404,7 +371,7 @@ fn beast_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str) {
                 ctx.set_npc_script_value(0);
             }
             if ctx.npc_script_value() == 1 {
-                // `addFixedValue(REGENERATE_HP_RATE, 100)`, per three seconds.
+                // 100 HP per three seconds, applied every five.
                 let healed = 100.0 * 5.0 / 3.0;
                 ctx.restore_hp_fraction(npc, healed / ctx.npc_max_hp(npc).max(1.0));
             }
@@ -431,7 +398,7 @@ fn second_octavis_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str
         }
         ARENA_BEASTS_SPAWN => {
             let mut spawned = 0;
-            // The end is rolled anew each time, as in Java.
+            // The bound is rolled again on every pass, on purpose.
             while spawned < ctx.roll(10) {
                 spawned += 1;
                 let gate = *ctx.pick(&ARENA_GATES);
@@ -468,7 +435,6 @@ fn second_octavis_timer(ctx: &mut QuestCtx, world: i32, mode: usize, event: &str
         ATTACK => {
             if let Some(target) = ctx
                 .npc_most_hated(npc)
-                // Java `calculateDistance2D(mostHated) < 1000`.
                 .filter(|&h| distance_2d(ctx.world, npc, h).is_some_and(|d| d < 1000.0))
             {
                 let skill = if ctx.roll(5) < 3 { SWORD_ENERGY } else { RAGE };
@@ -504,12 +470,10 @@ fn gladiator_timer(ctx: &mut QuestCtx, world: i32, event: &str) {
     }
 }
 
-/// Lydia's own pages.
 pub struct Lydia;
 
 impl QuestScript for Lydia {
     fn id(&self) -> i32 {
-        // An NPC's pages, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

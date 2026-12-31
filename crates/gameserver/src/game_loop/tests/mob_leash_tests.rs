@@ -1,11 +1,5 @@
-//! `AggroDistanceCheck` — the chase leash in `AttackableAI.thinkAttack`.
-//!
-//! A monster dragged past its leash radius forgets every attacker, heals to
-//! full and walks back to its spawn point (`setIntention(MOVE_TO, spawn)`)
-//! with its escort. The dist enables
-//! it (`NPC.ini`: `AggroDistanceCheckEnabled = True`, 2000 / 4000 units,
-//! `RestoreLife = True`) — the `Default` config the fixtures use matches Java's
-//! own code defaults (on, 1500 / 3000), so the numbers below are the 1500 one.
+//! The fixtures' default leash is 1500 (raids 3000), not the shipped 2000 /
+//! 4000.
 
 use super::*;
 use data::model::npc::{Npc, NpcAi, NpcIntention};
@@ -14,8 +8,6 @@ const PLAYER: i32 = 3001;
 const MOB: i32 = NPC_OID;
 const MOB_ID: i32 = 45000;
 
-/// A hurt monster standing at `at`, mid-fight with the player, whose spawn
-/// point is `home`. Returns its object id.
 fn place_dragged_mob(
     world: &mut World,
     type_name: &str,
@@ -34,8 +26,6 @@ fn place_dragged_mob(
     MOB
 }
 
-/// The player has dragged a mob of the kind `type_name` from the origin to `x`,
-/// and it thinks once. Returns what the player is sent.
 fn drag_and_think(world: &mut World, type_name: &str, x: i32) -> UnboundedReceiver<bytes::Bytes> {
     let mut rx = ingame_caster(world, 1, PLAYER, x, 0);
     place_dragged_mob(world, type_name, (x, 0), (0, 0, 0), 0);
@@ -50,20 +40,15 @@ fn hurt(world: &mut World, oid: i32) {
     v.cur_mp = 5.0;
 }
 
-/// Put the mob into the attack loop with the player at the top of its hate.
 fn engage(world: &mut World, oid: i32) {
     add_hate(world, oid, PLAYER, 100.0, 100.0);
     let tick = world.tick;
     let ai = world.comp_mut::<NpcAi>(oid);
     ai.intention = NpcIntention::Attack;
     ai.global_aggro = 0;
-    // Well past this think, so the *leash* is what fires and not the
-    // attack-timeout branch below it (which also relocates).
     ai.attack_timeout_tick = tick + 10_000;
 }
 
-/// The leash fired on `oid`: it holds a `MOVE_TO` intention and is moving to
-/// `home` (the test world has no geodata, so the leg ends on the point).
 fn walking_home(world: &World, oid: i32, home: (i32, i32)) -> bool {
     world.comp::<NpcAi>(oid).intention == NpcIntention::MoveTo
         && world
@@ -72,17 +57,9 @@ fn walking_home(world: &World, oid: i32, home: (i32, i32)) -> bool {
             .is_some_and(|m| (m.0.dest_x, m.0.dest_y) == home)
 }
 
-// ---------------------------------------------------------------------------
-// The leash itself.
-// ---------------------------------------------------------------------------
-
-/// Drag a mob far enough and it walks back to its spawn point
-/// (`setIntention(MOVE_TO, spawn)`) at full HP/MP, with an empty hate list.
-/// It is not moved there: it is still where the leash caught it.
 #[test]
 fn a_mob_dragged_past_the_leash_walks_home_at_full_hp() {
     let (mut world, ..) = combat_test_world();
-    // 2000 from home, leash is 1500.
     let _rx = drag_and_think(&mut world, "Monster", 2000);
 
     assert_eq!(at(&world, MOB), (2000, 0, 0), "no teleport");
@@ -93,12 +70,6 @@ fn a_mob_dragged_past_the_leash_walks_home_at_full_hp() {
     assert_eq!(hate_count(&world, MOB), 0, "forgot every attacker");
 }
 
-/// Where the leash does not fire: the mob keeps its target, its wounds and its
-/// place. A spawn line's `chaseRange` widens the leash (Silent Valley, Tower
-/// of Insolence), but Java takes `max(MAX_DRIFT_RANGE, chaseRange)`: under the
-/// 300 of the random walk it must not fire on a mob that merely wandered.
-/// Grand bosses reset by their own scripts, and a route walker's home is
-/// wherever its route has it (`!npc.isWalker()`).
 #[test]
 fn the_leash_spares_the_near_the_exempt_and_the_disabled() {
     const WALKER: crate::game_loop::walkers::WalkState = crate::game_loop::walkers::WalkState {
@@ -134,12 +105,6 @@ fn the_leash_spares_the_near_the_exempt_and_the_disabled() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Exemptions.
-// ---------------------------------------------------------------------------
-
-/// A raid boss only leashes under `AggroDistanceCheckRaids` — off in the
-/// fixture config (Java's code default), on in this dist's `NPC.ini`.
 #[test]
 fn a_raid_leashes_only_when_the_raid_flag_is_set() {
     let (mut world, ..) = combat_test_world();
@@ -150,7 +115,6 @@ fn a_raid_leashes_only_when_the_raid_flag_is_set() {
     );
     assert_eq!(hate_count(&world, MOB), 1, "keeps its hate");
 
-    // Turn the flag on: 5000 is past the 3000 raid range.
     world.cfg.npc.aggro_distance_check_raids = true;
     ai::npc_ai_tick(&mut world);
     assert!(
@@ -159,7 +123,6 @@ fn a_raid_leashes_only_when_the_raid_flag_is_set() {
     );
 }
 
-/// `AggroDistanceCheckRestoreLife = False` sends the mob home still wounded.
 #[test]
 fn restore_life_off_sends_the_mob_home_hurt() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -170,9 +133,6 @@ fn restore_life_off_sends_the_mob_home_hurt() {
     assert_eq!(world.vitals(MOB).cur_hp, 10.0, "but keeps its wounds");
 }
 
-/// The walk home is a plain move: no `decayMe`, so a player holding the mob
-/// keeps it selected, and viewers get a `MoveToLocation` toward the spawn,
-/// not a `DeleteObject`.
 #[test]
 fn a_leashed_mob_stays_selected_while_it_walks_home() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -205,12 +165,6 @@ fn a_leashed_mob_stays_selected_while_it_walks_home() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// "Minions should return as well."
-// ---------------------------------------------------------------------------
-
-/// The escort walks home with its leader — to the *leader's* spawn point, which
-/// is what Java passes down — healed and with an empty hate list of its own.
 #[test]
 fn the_escort_returns_home_with_its_leader() {
     use data::npc_data::MinionHolder;
@@ -233,7 +187,8 @@ fn the_escort_returns_home_with_its_leader() {
         group: "Privates".into(),
     }];
     world.data.npc_data.insert_for_test(leader);
-    // `add_test_npc` hand-places the leader on the allocator's next id.
+    // `add_test_npc` puts the leader on the allocator's next id, so move the
+    // allocator past it.
     world.next_npc_object_id = MOB + 1;
 
     place_dragged_mob(&mut world, "Monster", (2000, 0), (0, 0, 0), 0);
@@ -260,19 +215,12 @@ fn the_escort_returns_home_with_its_leader() {
     }
 }
 
-/// The attack-timeout return home is `npc.teleToLocation(spawn)`, whose
-/// `decayMe` clears an `Attackable`'s aggro list and drops its AI to rest:
-/// the monster does not arrive still hating the player and run straight back
-/// out on the next think.
 #[test]
 fn an_attack_timeout_teleport_home_forgets_the_attacker() {
     const PREY: i32 = MOB + 50;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    // The mob hunts an NPC, and the one player walks off: the region stays
-    // awake for its turn-off delay with no player in view
-    // (`getVisibleObjects(npc, Player.class).isEmpty()`), so the timeout sends
-    // it home (inside the leash, 1000 < 1500). A player still in view would
-    // keep it put: the ACTIVE switch drops `isInCombat()` before it is read.
+    // The mob hunts an NPC with no player in view: with one in view, the ACTIVE
+    // switch drops `isInCombat()` before the timeout reads it.
     let _rx = ingame_caster(&mut world, 1, PLAYER, 1200, 0);
     world.cfg.general.grid_neighbor_turn_on_secs = 0;
     world.cfg.general.grid_neighbor_turn_off_secs = 90;

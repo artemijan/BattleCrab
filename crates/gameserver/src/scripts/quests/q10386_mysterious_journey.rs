@@ -1,7 +1,3 @@
-//! Mysterious Journey (10386) — port of `Q10386_MysteriousJourney` in
-//! `dist/game/data/scripts/quests/`: Tapoy's vaccine for the Isle of Souls.
-//! F176 on the start button, which gave a Vaccine Box with every click.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -14,10 +10,8 @@ const VERNA: i32 = 33796;
 const VACCINE_BOX: i32 = 36073;
 const SCROLL_ENCHANT_WEAPON_R: i32 = 17526;
 const MIN_LEVEL: i32 = 93;
-/// `Movie.SC_SOULISLAND_QUEST`.
 const SC_SOULISLAND_QUEST: i32 = 73;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30499-05.htm")];
 
 pub struct Q10386MysteriousJourney;

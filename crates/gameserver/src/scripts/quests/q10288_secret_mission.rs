@@ -1,11 +1,3 @@
-//! Secret Mission (10288) — port of
-//! `dist/game/data/scripts/quests/Q10288_SecretMission/`: Dominic's letter,
-//! shown to Aquilani at the gate of the Monastery of Silence and handed to
-//! Greymore inside, from 82. Aquilani teleports whoever has finished it to
-//! Greymore. F176: the start button checked nothing and gave another letter
-//! on every press; the port checks level and state. Round 9: Aquilani's
-//! and Greymore's buttons work only at them.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10288_SecretMission";
@@ -56,10 +48,6 @@ impl QuestScript for Q10288SecretMission {
                 }
             }
             "31350-05.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;

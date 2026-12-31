@@ -1,13 +1,3 @@
-//! `/admin/monitor` — per-server metrics (`docs/MONITORING.md` §5). Admin-only,
-//! like the rest of `/admin`: every handler starts with `require_admin`.
-//!
-//! `/clients` is the Audit page's live connection list (§10), asked of the
-//! servers on each request and never stored; `/clients/disconnect` closes one
-//! of those connections.
-//!
-//! All of them answer 503 when monitoring is off (`MonitorTargets` empty, or
-//! `metrics.db` would not open), so the SPA can tell "disabled" from "broken".
-
 use commons::number::ToNumber;
 use std::sync::Arc;
 
@@ -22,10 +12,7 @@ use crate::monitor::{self, Monitor, TargetStatus};
 use crate::routes::{audit_admin, require_admin};
 use crate::state::AppState;
 
-/// Default window when `from` is omitted.
 const DEFAULT_RANGE_MS: i64 = 3_600_000;
-/// Default and hard cap on returned points. 7 days at 5 s is 120 960 raw
-/// samples; serving those to a browser is what server-side bucketing avoids.
 const DEFAULT_MAX_POINTS: i64 = 500;
 const MAX_MAX_POINTS: i64 = 2000;
 
@@ -57,7 +44,6 @@ struct ServicesResponse {
 struct ServiceView {
     #[serde(flatten)]
     status: TargetStatus,
-    /// From the newest sample's `started`; absent until one arrives.
     uptime_seconds: Option<i64>,
 }
 
@@ -71,8 +57,6 @@ async fn services(
         .statuses()
         .into_iter()
         .map(|status| ServiceView {
-            // Only while up: a stopped server has no uptime, whatever its last
-            // sample said.
             uptime_seconds: status
                 .started_ms
                 .filter(|_| status.up)
@@ -93,12 +77,10 @@ pub struct RangeQuery {
     pub service: Option<String>,
     pub from: Option<i64>,
     pub to: Option<i64>,
-    /// Comma-separated metric names; omitted means every column.
     pub metrics: Option<String>,
     pub max_points: Option<i64>,
 }
 
-/// The validated window and bucket width of a query.
 #[derive(Debug, PartialEq)]
 struct Window {
     from: i64,
@@ -112,8 +94,6 @@ fn window(q: &RangeQuery, now: i64, retention_days: u64) -> ApiResult<Window> {
     if from >= to {
         return Err(ApiError::BadRequest("`from` must be before `to`".into()));
     }
-    // A day past retention, so "the whole retained week" is always a valid
-    // request whatever the clock skew; anything beyond is a client bug.
     let max_range = (retention_days.to_i64() + 1) * 86_400_000;
     if to - from > max_range {
         return Err(ApiError::BadRequest(format!(
@@ -134,8 +114,6 @@ fn window(q: &RangeQuery, now: i64, retention_days: u64) -> ApiResult<Window> {
     })
 }
 
-/// Resolve `metrics=` against the column whitelist. An unknown name is a 400
-/// that lists the valid ones, rather than a silently missing series.
 fn metrics(raw: Option<&str>) -> ApiResult<Vec<&'static Column>> {
     let Some(raw) = raw.filter(|r| !r.trim().is_empty()) else {
         return Ok(store::COLUMNS.iter().collect());
@@ -162,8 +140,6 @@ struct SeriesResponse {
     from: i64,
     to: i64,
     bucket_ms: i64,
-    /// How each series folds into a bucket: `sum` (deltas — divide by
-    /// `intervalMs` for a rate) or `max` (gauges — the bucket's peak).
     aggregation: std::collections::BTreeMap<&'static str, &'static str>,
     #[serde(flatten)]
     buckets: Buckets,
@@ -211,15 +187,13 @@ async fn series(
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct ClientsResponse {
-    /// The dashboard's clock, so the page measures durations against the
-    /// same clock that stamped `connectedMs`, not the viewer's.
     now_ms: i64,
     clients: Vec<commons::monitor::clients::ClientRecord>,
     sources: Vec<monitor::TargetAnswer>,
 }
 
-/// No audit record per request: the page refreshes this every few seconds,
-/// and a line per refresh would bury the GM audit log.
+/// No audit record: the page polls every few seconds and would bury the GM
+/// audit log.
 async fn clients(
     State(app): State<AppState>,
     headers: HeaderMap,
@@ -241,15 +215,13 @@ pub struct DisconnectRequest {
     /// Names the connection together with `id`: a list from before a server
     /// restart must not kick whoever holds that id now.
     pub connected_ms: u64,
-    /// For the audit record only; the server goes by `id`.
     #[serde(default)]
     pub ip: Option<String>,
     #[serde(default)]
     pub account: Option<String>,
 }
 
-/// 204 when the connection was closed, 404 when it was already gone, 502 when
-/// the server could not be asked.
+/// 204 closed, 404 already gone, 502 when the server could not be asked.
 async fn disconnect(
     State(app): State<AppState>,
     headers: HeaderMap,
@@ -325,8 +297,6 @@ mod tests {
             picked.iter().map(|c| c.name).collect::<Vec<_>>(),
             vec!["packets_in", "rss_bytes"]
         );
-        // The whitelist is what dynamic SQL is built from: anything else,
-        // including an injection attempt, never reaches it.
         assert!(metrics(Some("packets_in) FROM accounts --")).is_err());
         assert!(metrics(Some("extra")).is_err());
     }

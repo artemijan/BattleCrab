@@ -1,5 +1,3 @@
-//! The Seed of Hellfire's first quests (10381–10384) and the Temple of Tauti.
-
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::death::npc_do_die;
@@ -22,8 +20,6 @@ const Q10382: &str = "Q10382_DayOfLiberation";
 const Q10383: &str = "Q10383_FergasonsOffer";
 const Q10384: &str = "Q10384_AnAudienceWithTauti";
 
-/// A mark from everyone, and the level of the temple in question; returns the
-/// instance the raid has appeared in.
 fn enter_temple(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -36,7 +32,6 @@ fn enter_temple(
     for (i, &member) in RAID.iter().enumerate().take(13) {
         give_item(world, member, 991_000 + i.to_i32(), mark, 2);
     }
-    // The other temple's mark does not do.
     give_item(world, last, 991_100, 34909 + 34910 - mark, 1);
     set_level(world, last, low);
     drain(rx);
@@ -56,7 +51,6 @@ fn enter_temple(
     id
 }
 
-/// Through the hall and Zahak's guard, up to Tauti with the axe; returns him.
 fn storm(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -103,7 +97,6 @@ fn storm(
         assert_eq!((p.0, p.1), (-148_972, 209_879));
     }
     assert!(door_open(world, id, 15_240_002));
-    // F226: one who comes back goes up alone, and calls no second Tauti.
     at(world, (-147_682, 174_400, -10872));
     game_loop::space::position::set_position(world, RAID[1], (-147_700, 174_400, -10872));
     event(world, device, SCRIPT, "teleport");
@@ -158,8 +151,6 @@ fn storm(
     axe[0]
 }
 
-/// The player speaks to `npc` about 10381 and presses `button`: it leads to a
-/// page that offers `next` (F226).
 #[track_caller]
 fn assert_button_offers(
     world: &mut World,
@@ -197,7 +188,6 @@ fn q10381_to_the_seed_of_hellfire() {
     assert_eq!(item_count(&world, PLAYER, 34957), 0);
 }
 
-/// The southern Zofan have petras too, and Aku pays for twenty.
 #[test]
 fn q10383_fergasons_offer() {
     let (mut world, mut rx) = ti_world(97);

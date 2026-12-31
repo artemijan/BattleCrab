@@ -1,5 +1,3 @@
-//! `<condition name="…">` → [`SkillCondition`]: one made-up condition per row.
-
 use super::{named_xml, parse};
 use crate::enums::Race;
 use crate::model::skill::condition::{
@@ -7,8 +5,6 @@ use crate::model::skill::condition::{
 };
 use crate::model::skill::{AffectType, MountKind, PercentType, Vital};
 
-/// Every parameter a condition reads, with Java's defaults where it is left
-/// out.
 #[test]
 fn conditions_build_from_their_params() {
     use AffectType::{Both, Caster, Target};
@@ -31,7 +27,8 @@ fn conditions_build_from_their_params() {
         ("TargetRace", "race=UNDEAD", C::TargetRace { race: Race::Undead }),
         ("TargetMyParty", "", C::TargetMyParty { include_me: false }),
         ("TargetMyParty", "includeMe=true", C::TargetMyParty { include_me: true }),
-        // The two "no id" defaults differ: 0 is "any transformation".
+        // The "no id" defaults differ: -1 here, while 0 means "any
+        // transformation".
         ("CanTransform", "", C::CanTransform { transform_id: -1 }),
         ("CannotUseInTransform", "", C::CannotUseInTransform { transform_id: 0 }),
         ("CannotUseInTransform", "transformId=301", C::CannotUseInTransform { transform_id: 301 }),
@@ -39,7 +36,6 @@ fn conditions_build_from_their_params() {
         ("OpSocialClass", "", C::SocialClass { social_class: -1 }),
         ("OpCheckResidence", "residenceIds=<item>81</item><item>82</item> isWithin=true", C::OpCheckResidence { residence_ids: vec![81, 82], is_within: true }),
         ("OpInSiege", "residenceIds=<item>1</item>", C::InSiege { residence_ids: vec![1] }),
-        // Three names, one check.
         ("CanUseInBattlefield", "", C::InsideSiegeZone),
         ("OpSiegeHammer", "", C::InsideSiegeZone),
         ("CanUseSwoopCannon", "", C::InsideSiegeZone),
@@ -72,7 +68,7 @@ fn conditions_build_from_their_params() {
         ("OpCheckSkillList", "skillIds=<item>5</item><item>6</item> affectType=TARGET", C::CheckSkillList { skill_ids: vec![5, 6], affect: Target }),
         ("OpCheckSkill", "skillId=5", C::CheckSkillList { skill_ids: vec![5], affect: Caster }),
         ("OpCheckCastRange", "distance=200", C::CheckCastRange { distance: 200 }),
-        // The course is added to the reversed heading; Java pads the range by 15.
+        // The range is padded by 15.
         ("OpBlink", "direction=BACK range=400", C::Blink { angle: 0, range: 415 }),
         ("OpBlink", "direction=FRONT range=500", C::Blink { angle: 180, range: 515 }),
         ("OpBlink", "range=500", C::Blink { angle: -1, range: 515 }),
@@ -99,8 +95,6 @@ fn conditions_build_from_their_params() {
     }
 }
 
-/// What the parser builds from one `<condition>`, and whether it recorded the
-/// name as dropped.
 fn build(name: &str, params: &str) -> (Vec<C>, bool) {
     let condition = named_xml("condition", name, params);
     let sd = parse(&format!(
@@ -114,7 +108,6 @@ fn build(name: &str, params: &str) -> (Vec<C>, bool) {
     (conditions, dropped)
 }
 
-/// The conditions with nothing to read.
 #[test]
 fn param_less_conditions_build() {
     #[rustfmt::skip]
@@ -157,8 +150,6 @@ fn param_less_conditions_build() {
     }
 }
 
-/// A condition that cannot be read is dropped and recorded rather than guessed:
-/// a gate that silently passes is worse than one the report names.
 #[test]
 fn an_unreadable_condition_is_recorded() {
     for (name, params) in [
@@ -179,7 +170,6 @@ fn an_unreadable_condition_is_recorded() {
     }
 }
 
-/// Java keeps one list per `SkillConditionScope`.
 #[test]
 fn conditions_are_filed_by_their_block() {
     let sd = parse(

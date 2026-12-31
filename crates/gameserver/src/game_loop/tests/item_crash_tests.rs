@@ -1,9 +1,5 @@
-//! An item that moves between two owners never ends up with both, wherever a
-//! crash cuts the queue of database writes.
-//!
-//! The database thread runs commands in order, so a crash keeps some number of
-//! them from the front. [`Disk`] plays each of those prefixes and counts what
-//! the server would find at its next start.
+//! The database runs writes in order, so a crash keeps a prefix of the queue;
+//! no prefix may leave an item with two owners.
 
 use super::*;
 use crate::game_loop::character::inventory;
@@ -21,10 +17,8 @@ const B: i32 = 9701;
 const C: i32 = 9702;
 const CLAN: i32 = 0x7000_0123;
 const ADENA: i32 = 57;
-/// Crystal: D-Grade, tradeable and stackable.
 const CRYSTAL: i32 = 1458;
 
-/// Where a stored item is.
 #[derive(Clone, Copy, PartialEq, Debug)]
 enum Place {
     Character(i32),
@@ -34,14 +28,12 @@ enum Place {
     Parked,
 }
 
-/// What the database holds of the items under test.
 #[derive(Default)]
 struct Disk {
-    /// `items`, by object id: where, item id, count.
+    /// By object id: place, item id, count.
     items: BTreeMap<i32, (Place, i32, i64)>,
-    /// `itemsonground`, by row id.
     ground: BTreeMap<i32, (i32, i64)>,
-    /// `item_auction_bid`: adena a bidder can still claim back.
+    /// Adena a bidder can still claim back, from `item_auction_bid`.
     bids: BTreeMap<i32, i64>,
 }
 
@@ -124,8 +116,6 @@ impl Disk {
             .sum()
     }
 
-    /// Run the queue one command at a time. After each of them there must be
-    /// no more of the crystals and the adena than there were before.
     fn survive(&mut self, db_rx: &mut db::CmdRx) -> Vec<DbCommand> {
         let before = [CRYSTAL, ADENA].map(|id| self.count(id));
         let cmds = drain_db(db_rx);
@@ -142,8 +132,6 @@ impl Disk {
     }
 }
 
-/// A, B and C stand together in a peace zone. A holds 10 crystals and 50,000
-/// adena, B 50,000 adena, and all of it is saved.
 fn three_players() -> (World, db::CmdRx, Disk, Vec<UnboundedReceiver<bytes::Bytes>>) {
     let (mut world, _tx, mut db_rx, _link) = admin_world();
     world.data.item_data = dist::items_owned();
@@ -170,7 +158,6 @@ fn three_players() -> (World, db::CmdRx, Disk, Vec<UnboundedReceiver<bytes::Byte
     (world, db_rx, disk, rxs)
 }
 
-/// A gives B 4 crystals through the trade window.
 fn trade(world: &mut World) {
     let crystal = item_oid(world, A, CRYSTAL);
     send(world, 1, cop::TRADE_REQUEST, int_body(B));
@@ -186,7 +173,6 @@ fn trade(world: &mut World) {
     assert_eq!(item_count(world, B, CRYSTAL), 4, "traded");
 }
 
-/// A drops all its crystals; returns the ground item.
 fn drop_crystals(world: &mut World) -> i32 {
     let crystal = item_oid(world, A, CRYSTAL);
     inventory::remove_inventory_item_change(world, A, crystal, 10).unwrap();
@@ -202,7 +188,6 @@ fn drop_crystals(world: &mut World) -> i32 {
     .unwrap()
 }
 
-/// How many characters each save command of the queue writes, smallest first.
 fn save_sizes(cmds: &[DbCommand]) -> Vec<usize> {
     let mut sizes: Vec<usize> = cmds
         .iter()
@@ -225,12 +210,10 @@ fn traders_are_saved_together_once() {
     assert_eq!(save_sizes(&cmds), [2]);
     assert_eq!((disk.held_by(A, CRYSTAL), disk.held_by(B, CRYSTAL)), (6, 4));
 
-    // Nothing moved since: each is on their own again.
     store_player_now(&mut world, A);
     assert_eq!(save_sizes(&disk.survive(&mut db_rx)), [1]);
 }
 
-/// The receiver logs out: their final save takes the giver along.
 #[test]
 fn a_leaving_receiver_takes_the_giver_along() {
     let (mut world, mut db_rx, mut disk, _rxs) = three_players();
@@ -258,7 +241,6 @@ fn a_leaving_receiver_takes_the_giver_along() {
     assert_eq!(disk.held_by(B, CRYSTAL), 4);
 }
 
-/// The last save of a shutdown keeps the sides together as well.
 #[test]
 fn a_shutdown_saves_traders_together() {
     let (mut world, mut db_rx, mut disk, _rxs) = three_players();
@@ -298,7 +280,6 @@ fn a_private_store_sale_is_saved_on_both_sides() {
     on_packet(&mut world, 2, &w.into_bytes());
     assert_eq!(item_count(&world, B, CRYSTAL), 4, "sold");
 
-    // The buyer first shows the crystals, the seller first the adena.
     for first in [B, A] {
         store_player_now(&mut world, first);
     }
@@ -306,7 +287,6 @@ fn a_private_store_sale_is_saved_on_both_sides() {
     assert_eq!((disk.count(CRYSTAL), disk.count(ADENA)), (10, 100_000));
 }
 
-/// An item on the ground still ties its dropper to whoever takes it.
 #[test]
 fn a_pickup_is_saved_with_the_drop() {
     let (mut world, mut db_rx, mut disk, _rxs) = three_players();
@@ -317,7 +297,6 @@ fn a_pickup_is_saved_with_the_drop() {
     assert_eq!(save_sizes(&disk.survive(&mut db_rx)), [2]);
     assert_eq!(disk.held_by(B, CRYSTAL), 10);
 
-    // Dropped, and the dropper saved before the pickup: nothing to tie.
     let (mut world, mut db_rx, mut disk, _rxs) = three_players();
     let ground = drop_crystals(&mut world);
     store_player_now(&mut world, A);
@@ -328,7 +307,6 @@ fn a_pickup_is_saved_with_the_drop() {
     assert_eq!(save_sizes(&drain_db(&mut db_rx)), [1]);
 }
 
-/// A party shares picked up adena out: every member is tied to the dropper.
 #[test]
 fn a_shared_pickup_is_saved_with_the_drop() {
     let (mut world, mut db_rx, mut disk, _rxs) = three_players();
@@ -352,9 +330,6 @@ fn a_shared_pickup_is_saved_with_the_drop() {
     assert_eq!(disk.count(ADENA), 100_000);
 }
 
-/// `SaveDroppedItem`: what lies on the ground is stored after its dropper, and
-/// its row goes when it is picked up, also when it came back at boot under a
-/// new object id.
 #[test]
 fn a_stored_ground_item_is_not_also_in_a_bag() {
     let (mut world, mut db_rx, mut disk, _rxs) = three_players();
@@ -408,8 +383,6 @@ fn letter(to: &str, items: &[(i32, i64)], price: i64) -> Vec<u8> {
     ex_packet(exop::REQUEST_SEND_POST, &w.into_bytes())
 }
 
-/// A letter with crystals, sent, then paid for and emptied by the receiver.
-/// The sender is online, and then not.
 #[test]
 fn mailed_items_and_their_payment_are_in_one_place() {
     for sender_online in [true, false] {
@@ -437,13 +410,11 @@ fn mailed_items_and_their_payment_are_in_one_place() {
             store_player_now(&mut world, oid);
         }
         disk.survive(&mut db_rx);
-        // The sender's fee, 100 and 1000 for the one attachment, is all that
-        // is gone.
+        // Only the sender's fee is gone: 100 plus 1000 for the one attachment.
         assert_eq!(disk.count(ADENA), 100_000 - 1_100);
     }
 }
 
-/// [`A`] sends [`B`] a letter with four crystals; its id.
 fn send_four_crystals(world: &mut World) -> i32 {
     let crystal = item_oid(world, A, CRYSTAL);
     let body = letter(&format!("P{B}"), &[(crystal, 4)], 0);
@@ -502,8 +473,6 @@ fn clan_warehouse_moves_are_saved_on_both_sides() {
     assert_eq!((disk.held_by(A, CRYSTAL), disk.count(CRYSTAL)), (10, 10));
 }
 
-/// The auction house: listed, taken down, listed again and bought. The seller
-/// is paid by letter.
 #[test]
 fn an_auctioned_item_and_its_price_are_in_one_place() {
     const MANAGER: i32 = NPC_OID + 50;
@@ -558,7 +527,6 @@ fn an_auctioned_item_and_its_price_are_in_one_place() {
     assert_eq!(disk.held_by(B, ADENA), 46_000);
 }
 
-/// An item auction's bid holds adena that the bidder can claim back.
 #[test]
 fn a_bid_and_the_adena_behind_it_are_in_one_place() {
     use data::model::item_auction::{AuctionState, InstanceRuntime, ItemAuction};
@@ -609,15 +577,12 @@ fn a_bid_and_the_adena_behind_it_are_in_one_place() {
     disk.survive(&mut db_rx);
     assert_eq!(disk.held_by(A, ADENA), 30_000);
 
-    // B goes over it, so A may have the bid back.
     item_auction::register_bid(&mut world, AUCTIONEER, 2, B, 25_000);
     assert!(item_auction::cancel_bid(&mut world, 1, 1, A));
     disk.survive(&mut db_rx);
     assert_eq!(disk.held_by(A, ADENA), 50_000);
 }
 
-/// A letter nobody opened goes back to its sender's warehouse. The sender in the
-/// world was not saved with it, though the letter's rows were gone at once.
 #[test]
 fn an_expired_letter_is_back_with_its_sender_at_once() {
     for sender_online in [true, false] {

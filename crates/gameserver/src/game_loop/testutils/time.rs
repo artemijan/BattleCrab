@@ -1,15 +1,11 @@
-//! Letting the world run. The three differ: read before choosing.
-
 use super::*;
 
-/// Does `beat` to the world `n` times over.
 pub(crate) fn beats(world: &mut World, n: usize, mut beat: impl FnMut(&mut World)) {
     for _ in 0..n {
         beat(world);
     }
 }
 
-/// Run one of the zone sweeps (`space::effect_zones`) `n` times at its period.
 pub(crate) fn zone_sweeps(world: &mut World, n: usize, sweep: fn(&mut World)) {
     beats(world, n, |world| {
         world.tick += game_loop::space::effect_zones::SWEEP_PERIOD;
@@ -17,7 +13,6 @@ pub(crate) fn zone_sweeps(world: &mut World, n: usize, sweep: fn(&mut World)) {
     });
 }
 
-/// How many queued timers pass `test`.
 pub(crate) fn armed_tasks(
     world: &World,
     test: impl Fn(&game_loop::scheduler::ScheduledTask) -> bool,
@@ -26,7 +21,6 @@ pub(crate) fn armed_tasks(
     queued.iter().filter(|t| test(t)).count()
 }
 
-/// Each of the next `n` ticks, `run` once.
 pub(crate) fn each_tick(world: &mut World, n: u64, mut run: impl FnMut(&mut World)) {
     for _ in 0..n {
         world.tick += 1;
@@ -34,16 +28,14 @@ pub(crate) fn each_tick(world: &mut World, n: u64, mut run: impl FnMut(&mut Worl
     }
 }
 
-/// Advance the world one tick at a time, firing due tasks each tick like
-/// the real loop — a task scheduled by another task (launch → finish)
-/// would never fire under a single big jump + one drain.
+/// One tick at a time: a task scheduled by another task would never fire under
+/// one big jump.
 pub(crate) fn advance_ticks(world: &mut World, n: u64) {
     each_tick(world, n, apply_due_tasks);
 }
 
-/// Run the real per-tick systems (movement + player combat + the 1 s AI /
-/// stance sweeps) alongside the scheduler, like `game_loop::run` does —
-/// `advance_ticks` only fires timers.
+/// Also runs movement, combat and the 1 s sweeps; [`advance_ticks`] only fires
+/// timers.
 pub(crate) fn advance_world(world: &mut World, n: u64) {
     each_tick(world, n, |world| {
         apply_due_tasks(world);
@@ -74,7 +66,6 @@ pub(crate) fn seconds(world: &mut World, s: u64) {
     advance_ticks(world, data::model::ticks::ms_to_ticks(s * 1000));
 }
 
-/// `n` seconds with the sweeps the server runs: sight and routes.
 pub(crate) fn pass_with_sweeps(world: &mut World, seconds: u64) {
     for _ in 0..seconds {
         advance_world(world, 10);

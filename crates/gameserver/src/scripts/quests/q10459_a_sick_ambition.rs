@@ -1,10 +1,3 @@
-//! A Sick Ambition (10459) — port of
-//! `dist/game/data/scripts/quests/Q10459_ASickAmbition/`: Beleth, or his
-//! right-hand Darion, for Leona Blackbird, from 99 after "Elikia's Letter".
-//! F176 on the start button. F232: the quest could not be finished, for the
-//! Leona who pays (33899) stands nowhere; the one in the camp pays too. And
-//! only the killer's party counted, though Beleth takes 49 players.
-
 use crate::game_loop::npc::bosses::grand_boss::BELETH;
 use crate::game_loop::quests::tables::{
     Button,
@@ -23,13 +16,11 @@ const DARION: i32 = 25603;
 const SP_RUNE_PACK: i32 = 37903;
 const MIN_LEVEL: i32 = 99;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31595-00.htm"),
     (Finished(q10455_elikias_letter::QUEST_NAME), "31595-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31595-02.htm", Show),
     ("31595-03.htm", Show),

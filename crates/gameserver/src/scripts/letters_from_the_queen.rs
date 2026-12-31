@@ -1,53 +1,28 @@
-//! The logic of ten of Queen Navari's letters to the Ertheia, Letters from
-//! the Queen: Windy Hill (10755), Orc Barracks (10760), Cruma Tower, Part 2
-//! (10774), Sea of Spores (10779), Forsaken Plains (10782), Fields of
-//! Massacre (10785), Swamp of Screams (10789), Forest of the Dead (10792),
-//! Wall of Agros (10795) and Dragon Valley (10798).
-//!
-//! Every one is the same quest: the letter sends the player to somebody in
-//! a town, who gives a second scroll and sends them on to somebody at the
-//! hunting ground, who gives the reward. The letter part is [`Letter`]'s.
-//! They differ in the letter, the two NPCs, the two scrolls, the reward,
-//! and in what Java's `onAdvEvent` answers when it has nothing to do.
-//!
-//! Each quest file holds its `QueenLetter` as `QUEST`; the logic is here
-//! once.
-
 use super::quests::letter_quest::{Letter, is_page_of, talk_on_the_way};
 use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
-/// What one letter differs from the others in.
 pub(super) struct QueenLetter {
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The fields Java's constructor sets; the quest's id is its `quest_id`.
     pub letter: Letter,
-    /// Who the letter sends the player to, and who that one sends them on
-    /// to. Their pages are `<npc id>-NN.html`.
+    /// The town NPC and the hunting ground NPC; their pages are `<npc
+    /// id>-NN.html`.
     pub npcs: [i32; 2],
     /// The letter's scroll, and the one the first NPC gives.
     pub scrolls: [i32; 2],
-    /// The screen message shown with the second scroll, and for how many
-    /// milliseconds, in the letters that have one.
+    /// Screen message shown with the second scroll, and its duration in ms.
     pub scroll_hint: Option<(i32, i32)>,
     pub reward_exp: i64,
     pub reward_sp: i64,
-    /// The screen message shown with the reward.
     pub farewell: i32,
     pub answers: Answers,
 }
 
-/// Which events `onAdvEvent` answers with their own page when it does
-/// nothing for them.
 pub(super) enum Answers {
-    /// Only the two `-02.html` pages; a `-03.html` step whose cond is not
-    /// met gets no page. 10774, 10779 and 10792 answered such a step with
-    /// its page, nothing done (a stale window's button showed "go and see
-    /// him" again); the port does not (F194 for 10792, round 8 for the other
-    /// two).
+    /// Only the `-02.html` pages; a `-03.html` step whose cond is not met gets
+    /// no page.
     PagesOnly,
-    /// Every event.
     Everything,
 }
 

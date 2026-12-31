@@ -1,22 +1,10 @@
-//! Into the Flame (618) — port of
-//! `dist/game/data/scripts/quests/Q00618_IntoTheFlame/`, a repeatable quest
-//! at 60: fifty vacualite ores from the Forge of the Gods, smelted by Hilda,
-//! for Klein's Vacualite Floating Stone.
-//!
-//! F188: a kill gives the ore to a party member on cond 2 but checks the
-//! killer's ore count against the fifty, so a party member could gather past
-//! fifty while the killer had fewer, and then Hilda, who wants exactly
-//! fifty, never smelted it; and a killer with fifty stopped everyone's ore.
-//! The port counts the member's ore. F176: the start button checks nothing;
-//! the port checks Klein's level 60.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::{keys_of, lookup};
 use network::server_packets::quest_sounds;
 
 const KLEIN: i32 = 31540;
 const HILDA: i32 = 31271;
-/// Monster, ore chance out of 1000.
+/// (monster, ore chance out of 1000).
 const MONSTERS: [(i32, i32); 8] = [
     (21274, 630),
     (21276, 630),
@@ -28,7 +16,6 @@ const MONSTERS: [(i32, i32); 8] = [
     (21292, 710),
 ];
 const MONSTER_IDS: [i32; 8] = keys_of(&MONSTERS);
-/// Hilda's page at each cond.
 const HILDA_PAGES: [(i32, &str); 4] = [
     (1, "31271-01.html"),
     (2, "31271-03.html"),
@@ -72,8 +59,6 @@ impl QuestScript for Q00618IntoTheFlame {
         }
         let page = match event {
             "31540-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;

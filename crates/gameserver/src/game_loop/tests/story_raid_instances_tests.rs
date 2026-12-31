@@ -1,7 +1,3 @@
-//! The big story and raid instances — Nornil's Garden's clones give
-//! up the chase once the third door is open; the Tauti tablet and archangel
-//! move one step a blow.
-
 use super::mystic_tavern_tests::{TAUTI, into};
 use super::nornils_garden_tests::enter;
 use super::*;
@@ -17,7 +13,6 @@ fn chases(world: &mut World, clone: i32) -> bool {
     ctx.has_timer("check_agrro", clone, 0)
 }
 
-/// `check_agrro` runs only while door 16200201 is shut.
 #[test]
 fn nornil_clones_stop_looking_once_the_third_door_opens() {
     let (mut world, _rx, id) = enter();
@@ -37,15 +32,12 @@ fn nornil_clones_stop_looking_once_the_third_door_opens() {
     assert!(!chases(&mut world, clone), "the door is open");
 }
 
-/// Java's `break` after each step of the tablet: a blow far below 20 % still
-/// moves it only one step.
 #[test]
 fn the_tauti_tablet_breaks_one_step_a_blow() {
     let (mut world, _all, id) = into(TAUTI);
     instances::spawn_group(&mut world, id, "seal_tmbstone");
     let tombstone = alive(&world, id, 19607)[0];
     for step in 1..=4 {
-        // No Arimanes.
         world.force_rolls(vec![9]);
         strike(&mut world, tombstone, 0.1);
         world.clear_forced_rolls();
@@ -53,7 +45,6 @@ fn the_tauti_tablet_breaks_one_step_a_blow() {
     }
 }
 
-/// The archangel's first blow only speaks, even past half.
 #[test]
 fn the_archangels_first_blow_only_speaks() {
     let (mut world, _all, id) = into(TAUTI);

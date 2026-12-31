@@ -1,5 +1,3 @@
-//! `admin_cast` and `admin_cast_now`: casting a skill as the GM.
-
 use crate::game_loop::helpers;
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::skills::skill_by_id;
@@ -10,11 +8,6 @@ use network::server_packets::sm_ids;
 use crate::game_loop::admin::send_message;
 use crate::game_loop::combat::target;
 
-/// `AdminSkill`'s `//cast` / `//castnow <id> [level]` — apply a skill's effects
-/// to the GM's current target (or self). Java's `//cast` runs the full cast
-/// (`doCast`, with animation delay) and `//castnow` activates on every target
-/// the skill's own target type picks; both land on the same effect pipeline
-/// here (Left: no cast bar for the admin path, no target-type resolution).
 pub(in crate::game_loop::admin) fn admin_cast(
     world: &mut World,
     client_id: u32,
@@ -33,7 +26,6 @@ pub(in crate::game_loop::admin) fn admin_cast(
         Some(l) => l.parse::<i32>().map(Some),
     };
     let (Ok(id), Ok(level)) = (first.parse::<i32>(), level) else {
-        // Java's `NumberFormatException` message.
         let bad = if first.parse::<i32>().is_err() {
             first
         } else {
@@ -70,18 +62,12 @@ pub(in crate::game_loop::admin) fn admin_cast(
             &format!("Admin casting {} ({id},{level})", skill.name),
         );
         if !admin_do_cast(world, client_id, object_id, &skill) {
-            // `Creature.doCast`: a refused `castSkill` answers a player with
-            // `ActionFailed` (and an `ACTIVE` intention).
             helpers::send_action_failed(world, client_id);
         }
     }
 }
 
-/// `//castnow`: `skill.getTarget(gm, forceUse, !dontMove, sendMessage)`, then
-/// `skill.activateSkill(gm, o)` for every creature `forEachTargetAffected`
-/// finds — no cast bar, no conditions, no consumption. Each target's
-/// activation is a whole `activateSkill(caster, target)` call: the effects,
-/// the SELF scope and the shot spend.
+/// No cast bar, no conditions, no consumption.
 fn admin_cast_now(world: &mut World, client_id: u32, gm: i32, skill: &data::model::skill::Skill) {
     use crate::game_loop::skills::cast;
     let Some(target) = resolve_admin_cast_target(world, gm, skill, true) else {
@@ -106,8 +92,6 @@ fn admin_cast_now(world: &mut World, client_id: u32, gm: i32, skill: &data::mode
     }
 }
 
-/// `skill.getTarget(gm, gm.getTarget(), forceUse, false, …)` for a GM caster.
-/// `None` when the GM has no position or player state.
 fn resolve_admin_cast_target(
     world: &World,
     gm: i32,
@@ -122,14 +106,6 @@ fn resolve_admin_cast_target(
     ))
 }
 
-/// `//cast`: `activeChar.doCast(skill)` — `SkillCaster.castSkill(gm,
-/// gm.getTarget(), skill, null, NORMAL, false, false)`: `checkUseConditions`
-/// (reuse, a rooted rush, `BlockSkill`, a cast in progress, MP, HP, the mute
-/// pair, the weapon-skill lock, the reagent), the skill's own target
-/// (`getTarget` without force or messages), the buff-a-monster refusal, the
-/// cast range (no walking in), then the cast — an instant one
-/// (`abnormalInstant`, `withoutAction`, a toggle) straight to `triggerCast`.
-/// `false` when `castSkill` would answer null.
 fn admin_do_cast(
     world: &mut World,
     client_id: u32,
@@ -168,7 +144,7 @@ fn admin_do_cast(
     if crate::game_loop::skills::abnormal::is_muted_for(world, gm, skill) {
         return false;
     }
-    // The weapon-skill lock spares a GM, and only GMs reach this command.
+    // The weapon-skill lock does not apply to a GM.
     if skill.item_consume_id > 0 && skill.item_consume_count > 0 {
         let have = world
             .objects
@@ -186,7 +162,6 @@ fn admin_do_cast(
     let Some(Ok(target)) = resolve_admin_cast_target(world, gm, skill, false) else {
         return false;
     };
-    // "You should not heal/buff monsters without pressing the ctrl button."
     if skill.effect_point > 0
         && crate::game_loop::npc::npc_template(world, target)
             .is_some_and(data::npc_data::NpcTemplate::is_monster)

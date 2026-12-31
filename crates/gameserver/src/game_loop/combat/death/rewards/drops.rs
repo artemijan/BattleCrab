@@ -1,6 +1,3 @@
-//! NPC drop rolls: the drop context and rates, grouped and ungrouped drop
-//! lists, champion and event drops, premium rates, auto-loot and spoil.
-
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
@@ -9,9 +6,6 @@ use data::model::formulas;
 use data::npc_data::DropHolder;
 use data::npc_data::NpcTemplate;
 
-/// `Chest.doItemDrop`'s template swap. Returns `Some(other_template)` when
-/// this corpse is a chest that was killed *without* being unlocked — every
-/// other NPC (and every unlocked chest) drops from its own list.
 pub(crate) fn chest_drop_template(
     world: &World,
     npc_oid: i32,
@@ -40,26 +34,19 @@ pub(crate) fn chest_drop_template(
     world.data.npc_data.get(id).cloned()
 }
 
-/// Everything `calculateGroupDrops`/`calculateUngroupedDrops` read off the
-/// world once, so the two loops below can take `&mut World` for their rolls
-/// without re-borrowing config out of it per item.
 #[expect(
     clippy::struct_excessive_bools,
     reason = "independent facts about one kill: who killed, and what died"
 )]
 struct DropCtx {
-    /// The killing player, whose `tryLuck` a LUCKY line asks.
     killer_oid: i32,
-    /// `killer.asPlayer() != null`: false for a fake player (`FakePlayerCanDropItems`),
-    /// which rolls no LUCKY line, no premium rate and no bonus-drop stat.
     killer_is_player: bool,
     killer_level: i32,
     victim_level: i32,
     adena_gap_chance: f64,
     item_gap_chance: f64,
-    /// `victim.isRaid() ? DROP_MAX_OCCURRENCES_RAIDBOSS : DROP_MAX_OCCURRENCES_NORMAL`
-    /// — **per list**: Java gives the grouped and ungrouped passes a counter
-    /// each, so a template carrying both can pay out two random drops.
+    /// The cap is per list: grouped and ungrouped passes each have their own
+    /// counter.
     occurrences: i32,
     is_raid: bool,
     champion: bool,
@@ -73,8 +60,6 @@ struct DropCtx {
     by_id_chance: rustc_hash::FxHashMap<i32, f64>,
     by_id_amount: rustc_hash::FxHashMap<i32, f64>,
     champion_cfg: data::config::ChampionConfig,
-    /// The killer's `BONUS_DROP_RATE`, `BONUS_DROP_AMOUNT`, `BONUS_DROP_ADENA`
-    /// and `BONUS_SPOIL_RATE` multipliers.
     bonus_rate: f64,
     bonus_amount: f64,
     bonus_adena: f64,
@@ -91,16 +76,8 @@ impl DropCtx {
     }
 }
 
-/// `calculateGroupDrop`/`calculateUngroupedDrop`'s chance chain, in Java's
-/// order: the per-item override first (with its champion-adena rider), then
-/// herb, then raid, then the flat death rate times the champion rider.
-///
-/// **The champion multiplier lives in two different arms.**
-/// `CHAMPION_ADENAS_REWARDS_CHANCE` only fires inside the per-item
-/// `RATE_DROP_CHANCE_BY_ID` branch (so a server with no per-id adena rate never
-/// sees it), while `CHAMPION_REWARDS_CHANCE` rides the flat death-drop rate in
-/// the `else`. Collapsing them to one multiplier would silently change the
-/// payout on this dist, where adena *does* carry a per-id rate.
+/// The champion multiplier sits in two places: the adena rider inside the
+/// per-item rate branch, the general one on the flat rate. Do not merge them.
 fn death_rate_chance(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     let mut rate = match ctx.by_id_chance.get(&item_id) {
         Some(&by_id) => {
@@ -109,7 +86,6 @@ fn death_rate_chance(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
             } else {
                 by_id
             };
-            // `if ((itemId == ADENA_ID) && (rateChance > 100)) rateChance = 100;`
             if item_id == ADENA_ID {
                 rate.min(100.0)
             } else {
@@ -130,11 +106,9 @@ fn death_rate_chance(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Chance);
     }
-    // "bonus drop rate effect".
     rate * ctx.bonus_rate
 }
 
-/// The amount half of the same chain.
 fn death_rate_amount(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     let mut rate = match ctx.by_id_amount.get(&item_id) {
         Some(&by_id) => {
@@ -158,7 +132,6 @@ fn death_rate_amount(world: &World, ctx: &DropCtx, item_id: i32) -> f64 {
     if ctx.premium {
         rate *= premium_drop_mult(world, item_id, ctx.is_raid, PremiumDropRate::Amount);
     }
-    // "bonus drop amount effect", and the adena one on adena.
     rate *= ctx.bonus_amount;
     if item_id == ADENA_ID {
         rate *= ctx.bonus_adena;
@@ -170,19 +143,9 @@ pub(super) fn is_herb(world: &World, item_id: i32) -> bool {
     world.item_is(item_id, |t| t.ex_immediate_effect)
 }
 
-/// The occurrence budget's bookkeeping, which is the part of Java's drop
-/// algorithm that reads like a bug and is load-bearing anyway.
-///
-/// `DropMaxOccurrences*` is 1 on this dist, so at most one *random* line pays
-/// out per list. Java does not simply stop at the cap: when the budget is spent
-/// and another random line comes up, it **takes the earliest random drop back
-/// out** of the results (`randomDrops.remove(0)`, and the same holder out of
-/// `calculatedDrops`), parks it in `cachedItem` and gives the counter one more
-/// unit — so the *last* eligible line wins, not the first. If nothing replaces
-/// the parked drop, it is added back at the end.
-///
-/// The port used to `continue` at the cap instead, which kept the first line
-/// and dropped the rest.
+/// When the budget is spent, a new random line evicts the earliest random drop,
+/// so the last eligible line wins; the parked drop returns if nothing replaces
+/// it.
 #[derive(Default)]
 struct OccurrenceBudget {
     counter: i32,
@@ -199,9 +162,6 @@ impl OccurrenceBudget {
         }
     }
 
-    /// Java's `if ((dropOccurrenceCounter == 0) && (chance < 100) && …)` block.
-    /// `evict` is Java's `rateChance == 1` guard on the grouped path; the
-    /// ungrouped path evicts unconditionally.
     fn make_room(&mut self, chance: f64, evict: bool) {
         if self.counter != 0
             || chance >= 100.0
@@ -220,13 +180,6 @@ impl OccurrenceBudget {
         self.counter = 1;
     }
 
-    /// The post-drop bookkeeping: a line whose chance is under 100 % spends a
-    /// unit of the budget and becomes evictable. On the by-id arm Java tests
-    /// `chance * RATE_DROP_CHANCE_BY_ID`. For an ungrouped line `chance` is
-    /// the raw line chance, so that applies the per-item rate once. For a
-    /// grouped line Java passes `groupItemChance`, which already carries the
-    /// rate, and so applies it twice. J, fixed: the grouped path passes
-    /// `rated = true` and is tested as computed.
     fn record(
         &mut self,
         ctx: &DropCtx,
@@ -248,7 +201,6 @@ impl OccurrenceBudget {
         self.calculated.push(item);
     }
 
-    /// `if ((dropOccurrenceCounter > 0) && (cachedItem != null)) calculatedDrops.add(cachedItem);`
     fn finish(mut self) -> Vec<(i32, i64)> {
         if self.counter > 0
             && let Some(cached) = self.cached
@@ -259,20 +211,9 @@ impl OccurrenceBudget {
     }
 }
 
-/// `calculateGroupDrops`. Each `<group>` is a roulette, not a set of
-/// independent lines: at x1 rates the group's own chances **accumulate**
-/// (`totalChance += dropItem.getChance()`) so each successive line is tested
-/// against the running total, and the group `break`s after its first payout.
-/// All 17 templates with groups on this dist are the Spiked Stakato Nest mobs
-/// (22105–22121), 46 groups between them.
-///
-/// J, fixed: Java draws a fresh number for every line against the running
-/// total, so a later line's real odds are far above its own share (the third
-/// of three 10 % lines pays at 30 % of what the first two left). The
-/// cumulative test only means a roulette with **one** draw per group: here
-/// the x1 chance roll is drawn once, at the group's first line that reaches
-/// it, and reused down the group. Custom rates (`rateChance != 1`) reset the
-/// total per line and keep one draw per line, as Java's comment intends.
+/// Each group is one roulette at x1 rates: chances accumulate against a single
+/// roll and the group stops at its first payout. Custom rates reset the total
+/// and roll per line.
 fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> Vec<(i32, i64)> {
     let mut budget = OccurrenceBudget::new(ctx.occurrences);
     if ctx.occurrences > 0 {
@@ -281,8 +222,6 @@ fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> V
             let mut group_roll: Option<f64> = None;
             for drop in &group.items {
                 let rate_chance = death_rate_chance(world, ctx, drop.item_id);
-                // "only use total chance on x1, custom rates break this logic
-                // because total chance is more than 100%"
                 #[expect(
                     clippy::float_cmp,
                     reason = "Java's `rateChance == 1`: x1 rates multiply to exactly 1"
@@ -320,13 +259,6 @@ fn calculate_group_drops(world: &mut World, t: &NpcTemplate, ctx: &DropCtx) -> V
     out
 }
 
-/// `calculateUngroupedDrops`, for both `<drop>` (death) and `<spoil>`: one
-/// independent roll per line, with the same occurrence bookkeeping.
-///
-/// The `SPOIL` arm of `calculateUngroupedDrop` seeds its rates from the spoil
-/// multipliers and reads **no** per-item `RATE_DROP_*_BY_ID` override — but
-/// note the occurrence test in the enclosing loop consults that map either way,
-/// because Java's lookup there is not drop-type aware.
 fn calculate_ungrouped_drops(
     world: &mut World,
     list: &[DropHolder],
@@ -344,7 +276,6 @@ fn calculate_ungrouped_drops(
             chance *= world.cfg.premium.rate_spoil_chance;
             amount *= world.cfg.premium.rate_spoil_amount;
         }
-        // "bonus spoil rate effect".
         (chance * ctx.bonus_spoil, amount)
     } else {
         (1.0, 1.0)
@@ -355,7 +286,6 @@ fn calculate_ungrouped_drops(
             if world.roll_f64() * 100.0 > ctx.gap_chance(drop.item_id) {
                 continue;
             }
-            // `case LUCKY`: its own chance, then Lady Luck; no rates.
             if drop.lucky {
                 if world.roll_f64() * 100.0 >= drop.chance
                     || !(ctx.killer_is_player
@@ -391,21 +321,8 @@ fn calculate_ungrouped_drops(
     out
 }
 
-/// `calculateDrops`' champion tail, which lives at the end of **each** of the
-/// two functions above — so a template carrying both a group list and an
-/// ungrouped one runs it twice, and the level-suppression roll with it.
-///
-/// The guard is Java's verbatim `if (!calculatedDrops.containsAll(ITEMS))
-/// calculatedDrops.addAll(ITEMS)` — an **all-or-nothing** test on the whole
-/// configured list, not a per-item one, and `ItemHolder` compares id *and*
-/// count. So a champion that happened to roll `(6393, 1)` from its own drop
-/// list adds nothing, while one that rolled only *some* of a multi-item reward
-/// list gets the entire list appended, duplicating the one it already had.
-/// Faithful to the quirk rather than to the intent.
-///
-/// The suppression roll only happens when the levels actually differ: Java's
-/// two `if`s are `victim < killer` and `victim > killer`, so an equal-level
-/// champion consumes no roll at all.
+/// Runs at the end of both drop passes. The reward list is added all or
+/// nothing: nothing if the whole list is already there, otherwise all of it.
 fn champion_reward_items(world: &mut World, ctx: &DropCtx, out: &mut Vec<(i32, i64)>) {
     if !ctx.champion {
         return;
@@ -429,9 +346,6 @@ fn champion_reward_items(world: &mut World, ctx: &DropCtx, out: &mut Vec<(i32, i
     }
 }
 
-/// `NpcTemplate.calculateDrops(DropType.DROP)` — the grouped pass, then the
-/// ungrouped one, each with its own occurrence budget, exactly as Java
-/// concatenates `groupDrops` and `ungroupedDrops`.
 pub(crate) fn roll_drops(
     world: &mut World,
     t: &NpcTemplate,
@@ -452,11 +366,8 @@ pub(crate) fn roll_drops(
     out
 }
 
-/// `EventDropManager.doEventDrop`: what the events add to a monster not too
-/// far below the player's level, each entry on a roll of its own.
 pub(super) fn event_drops(world: &mut World, t: &NpcTemplate, killer: i32) -> Vec<(i32, i64)> {
     let gap = world.cfg.rates.event_item_max_level_difference;
-    // `attackable.isFakePlayer()`: a fake player drops no event items.
     if t.fake_player.is_some()
         || world
             .objects
@@ -485,8 +396,6 @@ fn drop_ctx(
     killer_oid: i32,
     champion: bool,
 ) -> Option<DropCtx> {
-    // `killer.getLevel()`: a player, or the fake player whose kill drops loot
-    // (`Attackable.doItemDrop`'s `FakePlayerCanDropItems` arm).
     let player_level = world
         .objects
         .get_component::<Player>(&killer_oid)
@@ -516,7 +425,6 @@ fn drop_ctx(
         100.0,
     );
     let is_raid = t.is_raid();
-    // `player.getStat().getMul(...)`, asked of a player only.
     let bonus = |stat| {
         if killer_is_player {
             crate::game_loop::helpers::stat_mul(world, killer_oid, stat)
@@ -558,10 +466,7 @@ fn drop_ctx(
     Some(ctx)
 }
 
-/// The amount half of `calculateGroupDrop`/`calculateUngroupedDrop`: a uniform
-/// pick across the line's `[min, max]` (a one-sided line skips the roll), scaled
-/// by whichever amount rate the caller assembled. Rounded, then floored at 1, so
-/// a rate small enough to round the count away still drops a single item.
+/// Rounded, then floored at 1, so a small rate still drops one item.
 fn rolled_count(world: &mut World, drop: &DropHolder, rate_amount: f64) -> i64 {
     let base = if drop.max > drop.min {
         drop.min + i64::from(world.roll((drop.max - drop.min + 1).to_i32()))
@@ -577,19 +482,8 @@ pub(crate) enum PremiumDropRate {
     Amount,
 }
 
-/// The premium half of `calculateGroupDrop`/`calculateUngroupedDrop`'s rate
-/// chain, for a killer already known to hold premium status.
-///
-/// **The per-item map replaces the flat rate, it does not stack with it** —
-/// Java's chain is `if (byId != null) … else if (herb) {} else if (raid) {}
-/// else flat`. That matters on this dist: the flat amount rate is ×2 but the
-/// listed jewels (6656-6662, 8191, 10170, 10314) are pinned to ×1, so premium
-/// buys nothing on them.
-///
-/// **The herb and raid arms are empty in Java** — a premium killer gets no
-/// bonus at all on a herb or a raid drop unless the item is in the map. The
-/// two `Premium herb chance? :)` musings upstream are Java's own,
-/// and returning 1.0 here is what the shipped code does.
+/// The per-item rate replaces the flat rate; herbs and raids get no premium
+/// bonus unless listed.
 pub(crate) fn premium_drop_mult(
     world: &World,
     item_id: i32,
@@ -618,30 +512,13 @@ pub(crate) fn premium_drop_mult(
     }
 }
 
-/// Test hook for [`auto_loots`] — the drop path needs a full kill to reach it,
-/// which is a lot of fixture for a rule about one predicate.
 #[cfg(test)]
 pub(crate) fn auto_loots_for_test(world: &World, item_id: i32, is_raid: bool) -> bool {
     auto_loots(world, item_id, is_raid)
 }
 
-/// `Attackable.doItemDrop`'s auto-loot test, in Java's own order:
-///
-/// ```text
-/// AUTO_LOOT_ITEM_IDS.contains(id) || isFlying()
-///   || (!hasExImmediateEffect() && ((!isRaid && AUTO_LOOT) || (isRaid && AUTO_LOOT_RAIDS)))
-///   || (hasExImmediateEffect() && AUTO_LOOT_HERBS)
-/// ```
-///
-/// The load-bearing clause is `!hasExImmediateEffect()` on the ordinary arm:
-/// **herbs are excluded from plain `AutoLoot`** and can only be auto-looted by
-/// `AutoLootHerbs`. The port used to apply `AutoLoot` to everything, so with
-/// `AutoLoot = True` and `AutoLootHerbs = False` — this dist — herbs were
-/// vacuumed straight into the inventory instead of falling to the ground for
-/// the walk-over pickup that is the entire point of a herb.
-///
-/// `isFlying()` is the dead NPC's own `<status flying>` flag, not the
-/// killer's; the caller tests it, since it does not depend on the item.
+/// Herbs are excluded from plain `AutoLoot`; only `AutoLootHerbs` picks them
+/// up.
 pub(super) fn auto_loots(world: &World, item_id: i32, is_raid: bool) -> bool {
     let cfg = &world.cfg.character;
     if cfg.auto_loot_item_ids.contains(&item_id) {
@@ -662,10 +539,6 @@ pub(super) fn auto_loots(world: &World, item_id: i32, is_raid: bool) -> bool {
     }
 }
 
-/// `NpcTemplate.calculateDrops(DropType.SPOIL)` — the `<spoil>` list through
-/// the shared ungrouped pass, which is exactly what Java does: same loop, same
-/// occurrence budget and level-gap gate, with the `SPOIL` arm of
-/// `calculateUngroupedDrop` supplying the rates.
 pub(crate) fn roll_spoil_drops(
     world: &mut World,
     t: &NpcTemplate,

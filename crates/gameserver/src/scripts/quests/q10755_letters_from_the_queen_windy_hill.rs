@@ -1,17 +1,10 @@
-//! Letters from the Queen: Windy Hill (10755) — port of
-//! `dist/game/data/scripts/quests/Q10755_LettersFromTheQueenWindyHill/`, a `LetterQuest`: Queen
-//! Navari's letter sends an Ertheia of level 20–29 to Levian in Gludin,
-//! who sends them on to Pio at Windy Hill with a second scroll.
-
 use crate::scripts::letters_from_the_queen::{Answers, QueenLetter};
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10755_LettersFromTheQueenWindyHill";
 
-// NPCs
 const LEVIAN: i32 = 30037;
 const PIO: i32 = 33963;
-// Items
 const SOE_GLUDIN_VILLAGE: i32 = 39491;
 const SOE_WINDY_HILL: i32 = 39492;
 

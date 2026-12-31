@@ -1,11 +1,3 @@
-//! G15.5 — the augment options' **skill** half: the active skills they grant
-//! and the activation ("proc") skills they register.
-//!
-//! The stat half has worked since G15; these are the two things `Options.apply`
-//! does that this port carried on the entry and never granted. On this dist
-//! that is 1793 `<active_skill>` rows and 688 triggers (240 attack, 240
-//! critical, 208 magic).
-
 use super::trigger_skill_tests::{MOB_ID, trigger_world};
 use super::*;
 use data::model::skill::effects::StatModifierEffect;
@@ -22,16 +14,12 @@ use data::option_data::{OptionEntry, OptionSkillType, OptionTrigger};
 const PLAYER: i32 = 8001;
 const CID: u32 = 1;
 const MOB_OID: i32 = NPC_OID;
-/// The skill an option grants as an *active* (Mana Burn's shape).
 const ACTIVE: i32 = 9910;
-/// The skill an option's proc fires.
 const PROC: i32 = 9911;
 
 fn augment_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = trigger_world();
 
-    // Both skills are plain 60s buffs, so "did it land" is "is it up". The
-    // proc is `TARGET`: it lands on whoever the bearer has selected.
     for id in [ACTIVE, PROC] {
         world.data.skill_data.insert_for_test(Skill {
             id,
@@ -47,13 +35,10 @@ fn augment_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// The bearer selects the mob, as they would to swing at or cast on it — an
-/// option proc resolves its own target from that selection.
 fn select_mob(world: &mut World) {
     crate::game_loop::combat::target::set_ref(world, PLAYER, Some(MOB_OID));
 }
 
-/// An option granting one active skill.
 fn active_option(id: i32) -> OptionEntry {
     OptionEntry {
         id,
@@ -62,9 +47,6 @@ fn active_option(id: i32) -> OptionEntry {
     }
 }
 
-/// An option registering one proc of `kind`. `chance` is Java's `Rnd.get(100) <
-/// chance`, so 100.0 always fires and 0.0 never does — no forced rolls needed,
-/// and the tests stay about the *routing* rather than the RNG.
 fn proc_option(id: i32, kind: OptionSkillType, chance: f64) -> OptionEntry {
     OptionEntry {
         id,
@@ -81,7 +63,6 @@ fn proc_option(id: i32, kind: OptionSkillType, chance: f64) -> OptionEntry {
 const BLADE: i32 = 601;
 const BLADE_OID: i32 = 9501;
 
-/// An augmented weapon carrying `options`, in the player's bag.
 fn give_augmented(world: &mut World, options: [i32; 2]) {
     let blade = gear(BLADE, ItemKind::Weapon, data::item_data::SLOT_R_HAND);
     world.data.item_data.insert_for_test(blade);
@@ -90,19 +71,16 @@ fn give_augmented(world: &mut World, options: [i32; 2]) {
     bag.set_augmentation(BLADE_OID, 8723, options[0], options[1]);
 }
 
-/// Equip an augmented weapon carrying `options`, through the real item path.
 fn equip_augmented(world: &mut World, options: [i32; 2]) {
     give_augmented(world, options);
     use_item(world, BLADE_OID);
 }
 
-/// The level at which a worn option grants [`ACTIVE`].
 fn granted(world: &World) -> Option<i32> {
     let skills = world.objects.get_component::<OptionSkills>(&PLAYER)?;
     skills.0.get(&ACTIVE).copied()
 }
 
-/// A player wearing [`BLADE`], whose option grants [`ACTIVE`].
 fn wearing_the_active() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = augment_world();
     let rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
@@ -117,19 +95,8 @@ fn wearing_the_active() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-// ---------------------------------------------------------------------------
-// Active skills
-// ---------------------------------------------------------------------------
-
-/// **The headline.** An augment's active skill is granted on equip, is
-/// castable, and is taken back on unequip — and at no point does it enter the
-/// persisted [`SkillBook`], because Java grants it with `store = false` and
-/// this port writes the whole book to `character_skills`.
 #[test]
 fn an_augment_active_is_granted_castable_and_never_persisted() {
-    // Castable: the cast path's known-skill lookup sees it (`known_skill_level`
-    // in the set-up), or the skill sits on the bar and answers every click with
-    // ActionFailed.
     let (mut world, _rx) = wearing_the_active();
     assert_eq!(granted(&world), Some(1), "granted into the transient set");
     assert!(
@@ -137,14 +104,11 @@ fn an_augment_active_is_granted_castable_and_never_persisted() {
         "must never reach the persisted book — Java's addSkill(…, false)"
     );
 
-    // Unequip: gone again.
     use_item(&mut world, BLADE_OID);
     assert_eq!(granted(&world), None, "taken back with the item");
     assert_eq!(known_skill_level(&world, PLAYER, ACTIVE), None);
 }
 
-/// A player's **own** trained level wins over an option granting the same
-/// skill, so an item can never downgrade what they learned.
 #[test]
 fn the_skill_book_wins_over_an_option_granting_the_same_skill() {
     let (mut world, ..) = augment_world();
@@ -154,17 +118,11 @@ fn the_skill_book_wins_over_an_option_granting_the_same_skill() {
     assert_eq!(known_skill_level(&world, PLAYER, ACTIVE), Some(7));
 }
 
-/// Java gets its augment bonuses back through `restoreCharData` re-running the
-/// equip listeners. This port had no such replay, so an augmented weapon worn
-/// *through* a relog contributed nothing — stats included — until it was
-/// manually re-equipped.
 #[test]
 fn equipped_augments_are_reapplied_at_enter_world() {
     let (mut world, ..) = augment_world();
     let _rx = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
     world.data.options.insert_for_test(active_option(4001));
-    // Straight into the paperdoll, as a restored character arrives: no equip
-    // packet is ever sent, so only the enter-world replay can grant this.
     give_augmented(&mut world, [4001, 0]);
     let World { objects, data, .. } = &mut world;
     let bag = objects.get_component_mut::<Inventory>(&PLAYER).unwrap();
@@ -183,11 +141,6 @@ fn equipped_augments_are_reapplied_at_enter_world() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Activation (proc) skills
-// ---------------------------------------------------------------------------
-
-/// The player, with the mob 60 off.
 fn facing_the_mob() -> World {
     let (mut world, ..) = augment_world();
     let _ = ingame_player(&mut world, CID, PLAYER, 0, 0, 0);
@@ -207,9 +160,6 @@ fn arm_trigger(world: &mut World, kind: OptionSkillType, chance: f64) {
     );
 }
 
-/// `ATTACK` fires on an ordinary hit and **not** on a critical; `CRITICAL` is
-/// the exact mirror. Java writes them as one `if` with that split, so getting it
-/// wrong makes every crit fire the wrong proc.
 #[test]
 fn attack_and_critical_procs_split_on_criticality() {
     for (kind, crit, expect) in [
@@ -220,9 +170,6 @@ fn attack_and_critical_procs_split_on_criticality() {
     ] {
         let mut world = facing_the_mob();
         world.id_pool = 0x4200_0000..0x4200_0100;
-        // End-to-end: the proc is registered by equipping a real augmented
-        // weapon, so this covers `Options.apply`'s trigger half and the
-        // auto-attack call site as well as the routing.
         world
             .data
             .options
@@ -248,7 +195,6 @@ fn attack_and_critical_procs_split_on_criticality() {
     }
 }
 
-/// A 0-chance proc never fires — the roll is real, not bypassed.
 #[test]
 fn a_zero_chance_proc_never_fires() {
     let mut world = facing_the_mob();
@@ -261,10 +207,6 @@ fn a_zero_chance_proc_never_fires() {
     assert!(!has_buff(&world, MOB_OID, PROC));
 }
 
-/// The cast half: `MAGIC` fires on a magic cast, `ATTACK` on a physical one,
-/// and a **static** skill (`magic_type = 2`) fires nothing — Java wraps the
-/// whole block in `!skill.isStatic()`. `CRITICAL` belongs to the attack path
-/// only: no cast fires it.
 #[test]
 fn cast_procs_split_magic_from_physical_and_skip_static() {
     for (kind, magic_type, expect) in [
@@ -272,7 +214,6 @@ fn cast_procs_split_magic_from_physical_and_skip_static() {
         (OptionSkillType::Magic, 0, false),
         (OptionSkillType::Attack, 0, true),
         (OptionSkillType::Attack, 1, false),
-        // Static: neither kind may fire.
         (OptionSkillType::Magic, 2, false),
         (OptionSkillType::Attack, 2, false),
         (OptionSkillType::Critical, 0, false),
@@ -292,10 +233,6 @@ fn cast_procs_split_magic_from_physical_and_skip_static() {
     }
 }
 
-/// A proc is `triggerCast(..., ignoreTargetType = false)`: the fired skill
-/// resolves its **own** `targetType`. A `SELF` proc lands on the bearer though
-/// the hit was on the mob, and a `TARGET` proc with nothing selected fires at
-/// nobody.
 #[test]
 fn a_proc_resolves_its_own_target_type() {
     for (target_type, selected, on_bearer, on_mob) in [
@@ -326,15 +263,6 @@ fn a_proc_resolves_its_own_target_type() {
     }
 }
 
-/// Destroying a *worn* augmented item must take its options back with it. The
-/// port's `remove_item` did none of the destroy protocol on its own, so the
-/// wearer kept the option's stats and granted skills.
-///
-/// Driven once by the protocol itself, as `remove_item`'s doc comment
-/// prescribes (snapshot `equipped_object_ids`, remove, intersect via
-/// `unequipped_by_removal`, hand the result to
-/// `finish_equipped_item_destroyed`), and once through
-/// `items::destroy_item_by_id`, which `//destroy` calls.
 #[test]
 fn destroying_a_worn_augmented_item_takes_its_option_back() {
     let by_protocol = |world: &mut World| {
@@ -370,12 +298,6 @@ fn destroying_a_worn_augmented_item_takes_its_option_back() {
     }
 }
 
-/// A multisell that consumes a **worn** ingredient takes its options with it.
-///
-/// Reachable through an *enchanted* ingredient only: Java looks those up with
-/// `getAllItemsByItemId(id, enchant)`, worn copies included, where a plain
-/// ingredient is counted with `includeEquipped = false`. Here the row is
-/// unpaired (`item_object_id: 0`) and the only +1 copy of the item is worn.
 #[test]
 fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     use data::model::components::commerce::{ActiveMultisell, PreparedRow};
@@ -387,8 +309,6 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     let mut list = test_multisell(LIST_ID, -1, &[(&[(BLADE, 1)], (57, 1))]);
     list.entries[0].ingredients[0].enchant_level = 1;
     world.data.multisells.insert_for_test(list);
-    // An *unpaired* row: the enchanted ingredient is looked up by id and
-    // level, and the worn instance is the only copy.
     world.objects.add_components(
         &PLAYER,
         ActiveMultisell {
@@ -412,9 +332,6 @@ fn a_multisell_consuming_a_worn_ingredient_takes_its_option_back() {
     );
 }
 
-/// `//augment <item id> <slot> <option>` swaps one option of a worn item and
-/// keeps the other; the item goes off and back on around it, so the new
-/// option's skill is live at once (F158 — Java only resends the item list).
 #[test]
 fn admin_augment_sets_one_option_and_applies_it() {
     let (mut world, ..) = augment_world();
@@ -434,7 +351,6 @@ fn admin_augment_sets_one_option_and_applies_it() {
         (i.augment_option1, i.augment_option2, i.augment_mineral)
     };
 
-    // `confirmDlg="true"` in AdminCommands.xml: every `//augment` asks first.
     let augment = |world: &mut World, args: &str| {
         gm(world, CID, &format!("augment {args}"));
         let yes = dlg_answer_body(server_packets::S1_3_MESSAGE_ID, 1, 0);

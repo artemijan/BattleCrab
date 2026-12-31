@@ -1,12 +1,3 @@
-/**
- * The admin Audit page against a stubbed API.
- *
- * Pins down what `tsc` cannot see: both servers' clients land in one table, a
- * shared address is flagged and filters to its siblings, the details follow a
- * client and say so when it disconnects, a server that could not answer is
- * named rather than silently missing, and the disconnect / ban controls send
- * what the API expects.
- */
 import { describe, expect } from "bun:test";
 import type { Page } from "playwright";
 
@@ -27,7 +18,6 @@ function openAudit(stubs: Record<string, Stub>, clock = false) {
   });
 }
 
-/** The client table's rows, once there are `count` of them. */
 async function clientRows(page: Page, count: number) {
   const rows = page.locator("table").first().locator("tbody tr");
   await until(
@@ -38,8 +28,7 @@ async function clientRows(page: Page, count: number) {
   return rows;
 }
 
-/** Opens a client's details by the account cell's button: the row's keyboard
- *  path, and nowhere near the ×N markers, which filter rather than open. */
+/** By the account cell's button: a click on a ×N marker filters instead. */
 async function openDetails(page: Page, account: string) {
   await page.getByRole("button", { name: account, exact: true }).click();
   const dialog = page.getByRole("dialog");
@@ -118,8 +107,6 @@ describe("audit page", () => {
     expect(text).toContain("not logged in");
     expect(text).toContain("AA:BB:CC:DD:EE:FF");
 
-    // Hero and Alt share 10.0.0.1 on the game server: flagged, and the marker
-    // narrows the list to them.
     await page.getByRole("button", { name: "×2" }).first().click();
     const shared = (await (await clientRows(page, 2)).allInnerTexts()).join("\n");
     expect(shared).toContain("Hero");
@@ -132,7 +119,6 @@ describe("audit page", () => {
     await page.getByRole("button", { name: /^Lobby/ }).click();
     expect(await (await clientRows(page, 1)).innerText()).toContain("alice2");
 
-    // Switching server clears the status chip.
     await page.getByRole("button", { name: "Login", exact: true }).click();
     await see(page.locator("tbody"), "192.168.1.5");
     expect(await (await clientRows(page, 1)).innerText()).toContain("192.168.1.5");
@@ -225,7 +211,6 @@ describe("audit page", () => {
     const dialog = await openDetails(page, "alice");
     await dialog.getByRole("button", { name: /Disconnect and ban IP/ }).click();
     expect(await dialog.getByLabel("IP address").inputValue()).toBe("10.0.0.1");
-    // Hero and Alt share the address: both go.
     expect(await dialog.innerText()).toContain("2 connections are on 10.0.0.1");
 
     await dialog.getByLabel("Length").selectOption("1 day");
@@ -236,8 +221,7 @@ describe("audit page", () => {
     expect(calls(BAN)).toHaveLength(1);
     const body = calls(BAN)[0]!.body as { expiresAt: number };
     expect(body).toMatchObject({ ip: "10.0.0.1", reason: "botting", disconnect: true });
-    // A day from the server's clock, which the login server will compare it
-    // against — not the viewer's.
+    // A day from the server's clock, not the viewer's.
     expect(Math.abs(body.expiresAt - (NOW + 86_400_000))).toBeLessThan(60_000);
   });
 

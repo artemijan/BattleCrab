@@ -1,29 +1,17 @@
-//! XP/SP distribution for a party's damage share of one kill.
-
-// ---------------------------------------------------------------------------
-// Party rewards (`Party.distributeXpAndSp` + `distributeItem`/`distributeAdena`)
-// ---------------------------------------------------------------------------
-
-/// XP/SP for one party's damage share against one kill — the party branch of
-/// `Attackable.calculateRewards` + `Party.distributeXpAndSp`.
-/// `base_exp`/`base_sp` already carry `partyDmg/totalDamage × partyMul ×
-/// level-gap` (the caller ports `calculateExpAndSp`); this adds the party
-/// bonus ladder and splits by level².
+/// `base_exp`/`base_sp` already include the party's damage share, the party
+/// multiplier and the level gap; this adds the party bonus and splits by level
+/// squared.
 use crate::game_loop::world::World;
 pub(crate) fn distribute_xp_and_sp(
     world: &mut World,
-    rewarded: &[(i32, i32)], // (object_id, level), alive + in range
+    rewarded: &[(i32, i32)], // (object_id, level) of members alive and in range
     top_level: i32,
     base_exp: f64,
     base_sp: f64,
-    // The killed monster's template — needed for the per-member vitality
-    // charge (`target.getVitalityPoints(...)` in Java's loop).
     target: &data::npc_data::NpcTemplate,
-    // `target.isRaid()`, the `isBoss` of that call: a boss or a raid minion.
     target_is_raid: bool,
-    // Java `Attackable.useVitalityRate()` — false for a champion unless
-    // `ChampionEnableVitality`. It gates three things at once: the bonus
-    // multiplier inside `addExpAndSp`, the vitality charge, and the PA points.
+    // False for a champion unless `ChampionEnableVitality`; gates the bonus
+    // multiplier, the vitality charge and the PA points.
     use_vitality_rate: bool,
 ) {
     let cfg = &world.cfg.character;
@@ -54,12 +42,12 @@ pub(crate) fn distribute_xp_and_sp(
     );
     for &(member, level) in rewarded {
         if !valid.contains(&member) {
-            continue; // Java: `member.addExpAndSp(0, 0)` — a no-op here.
+            continue;
         }
         let pre = f64::from(level) * f64::from(level) / sq_level_sum;
         let mut xp = xp_reward * pre;
         let mut sp = sp_reward * pre;
-        // `calculateExpSpPartyCutoff`: premium rates first, then the cutoff.
+        // Premium rates first, then the level cutoff.
         if crate::game_loop::admin::premium::has_premium_status(world, member) {
             xp *= world.cfg.premium.rate_xp;
             sp *= world.cfg.premium.rate_sp;
@@ -70,13 +58,10 @@ pub(crate) fn distribute_xp_and_sp(
                     xp = xp * f64::from(pct) / 100.0;
                     sp = sp * f64::from(pct) / 100.0;
                 }
-                None => continue, // outside every gap range: nothing at all
+                None => continue,
             }
         }
         crate::game_loop::death::add_exp_and_sp(world, member, xp, sp, use_vitality_rate);
-        // Java charges each rewarded member's vitality on the post-cutoff xp,
-        // and awards that member's PA points from the same value — both inside
-        // the same `if (useVitalityRate())`.
         if xp > 0.0 && use_vitality_rate {
             crate::game_loop::death::consume_kill_vitality(
                 world,

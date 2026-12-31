@@ -1,14 +1,3 @@
-//! Private sell and buy stores: a player opens a manage window, sets a list of
-//! items+prices, and sits with a titled store; other players click the owner to
-//! see the store and trade with it. Items stay in the owner's inventory until
-//! sold.
-//!
-//! Three of Java's `PrivateStoreType`s live here — `SELL` (1), `BUY` (3) and
-//! **`PACKAGE_SELL` (8)**, the `/packagesale` store whose whole list is one lot:
-//! the client must buy every line at once, the window carries a "packaged" flag,
-//! and its title rides `ExPrivateStoreSetWholeMsg` instead of
-//! `PrivateStoreMsgSell`. Manufacture (workshop) stores belong to `crafting`.
-
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::helpers::{is_alike_dead, player_of};
 use crate::game_loop::space::position::maybe_position;
@@ -28,13 +17,9 @@ use buy::{STORE_TYPE_BUY, STORE_TYPE_BUY_MANAGE, send_manage_buy_window};
 use sell::send_manage_sell_window;
 
 const STORE_TYPE_SELL: u8 = 1;
-/// Java `PrivateStoreType.SELL_MANAGE`: the sell manage window is open.
 const STORE_TYPE_SELL_MANAGE: u8 = 2;
-/// Java `PrivateStoreType.PACKAGE_SELL` — the whole list sells as one lot.
 const STORE_TYPE_PACKAGE_SELL: u8 = 8;
 
-/// Either kind of sell store (the buyer-facing paths accept both, like Java's
-/// `RequestPrivateStoreBuy`).
 fn is_sell_store(store_type: u8) -> bool {
     store_type == STORE_TYPE_SELL || store_type == STORE_TYPE_PACKAGE_SELL
 }
@@ -43,10 +28,6 @@ fn instance(object_id: i32, item_id: i32, count: i64, enchant: i32) -> ItemInsta
     ItemInstance::detached(object_id, item_id, count, enchant)
 }
 
-/// A sell row as Java's `TradeItem(Item)` shows it: the seller's instance,
-/// attributes and all, at the row's count.
-/// The store line's `TradeItem`: the live item at the listed count and
-/// enchant, carrying the visual id the owner answers.
 fn offered(world: &World, owner: i32, s: &StoreItem) -> ItemInstance {
     let item = world
         .objects
@@ -63,8 +44,6 @@ fn offered(world: &World, owner: i32, s: &StoreItem) -> ItemInstance {
     crate::game_loop::items::conditions::with_owner_visual(world, owner, item)
 }
 
-/// Java `Player.isInStoreMode()`: a private store (sell, buy, package sell or
-/// manufacture) is open.
 pub(crate) fn in_store_mode(world: &World, player: i32) -> bool {
     store_type(world, player) != 0
 }
@@ -76,8 +55,6 @@ pub(crate) fn store_type(world: &World, owner: i32) -> u8 {
         .map_or(0, |p| p.store_type)
 }
 
-/// Java `Player.setPrivateStoreType`: clearing it also ends an unattended
-/// shop under `OfflineDisconnectFinished`.
 fn set_store_type(world: &mut World, owner: i32, store_type: u8) {
     if let Some(p) = world
         .objects
@@ -90,10 +67,7 @@ fn set_store_type(world: &mut World, owner: i32, store_type: u8) {
     }
 }
 
-/// Java `TradeList.updateItems()` on the sell list: a line whose item left the
-/// owner's inventory (or whose count fell under 1) is dropped, and a line
-/// counting more than the item now holds is cut down to it. `removeItem`
-/// refuses on a locked list, so there only the cut applies.
+/// A locked list refuses removal, so there only the count cut applies.
 fn update_sell_items(world: &mut World, owner: i32) {
     let held: Vec<Option<i64>> = {
         let Some(store) = world.objects.get_component::<PrivateStore>(&owner) else {
@@ -125,9 +99,6 @@ fn update_sell_items(world: &mut World, owner: i32) {
     });
 }
 
-/// The `PrivateStore` user action (`PrivateStoreType.findById(optionId)`):
-/// a store of the same kind closes (a sell list is cleared), the owner
-/// stands, and the matching manage window opens.
 pub(crate) fn handle_store_action(world: &mut World, client_id: u32, option: i32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -179,14 +150,10 @@ pub(crate) fn handle_store_action(world: &mut World, client_id: u32, option: i32
     }
 }
 
-/// `Player.getPrivateSellStoreLimit()`: `MaxPvtStoreSellSlots*` plus the
-/// `TRADE_SELL` stat (Expand Trade).
 pub(crate) fn sell_store_limit(world: &World, owner: i32) -> i32 {
     store_limit(world, owner, true)
 }
 
-/// `Player.getPrivateBuyStoreLimit()`: `MaxPvtStoreBuySlots*` plus the
-/// `TRADE_BUY` stat.
 pub(crate) fn buy_store_limit(world: &World, owner: i32) -> i32 {
     store_limit(world, owner, false)
 }
@@ -216,16 +183,12 @@ fn store_limit(world: &World, owner: i32, sell: bool) -> i32 {
     base + crate::game_loop::helpers::stat_value(world, owner, stat, 0.0).to_i32()
 }
 
-/// Java's store close (`RequestPrivateStoreQuitSell` / `QuitBuy`, a hit
-/// taken in store mode): no store type, stand up, `broadcastUserInfo`. The
-/// lists stay, as Java's `TradeList`s do.
 pub(crate) fn quit_store(world: &mut World, owner: i32) {
     set_store_type(world, owner, 0);
     crate::game_loop::character::sit_stand::stand_up(world, owner);
     crate::game_loop::character::player_info::broadcast_user_info(world, owner);
 }
 
-/// `RequestPrivateStoreQuitSell` (0x96).
 pub(crate) fn handle_quit(world: &mut World, client_id: u32) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -233,10 +196,6 @@ pub(crate) fn handle_quit(world: &mut World, client_id: u32) {
     quit_store(world, owner);
 }
 
-/// The opening `RequestPrivateStoreBuy` and `RequestPrivateStoreSell` share:
-/// the malformed list, the event registration, the flood message, then the
-/// store owner in `INTERACTION_DISTANCE` and the same instance. `None` means
-/// refused.
 fn store_request_opening(
     world: &mut World,
     client_id: u32,
@@ -277,7 +236,6 @@ fn store_request_opening(
             == crate::game_loop::helpers::instance_of(world, store_player)
 }
 
-/// The access-level refusal both store requests end their checks with.
 fn refuse_without_transactions(world: &mut World, client_id: u32, customer: i32) -> bool {
     if crate::game_loop::helpers::allows_transaction(world, customer) {
         return false;
@@ -291,9 +249,6 @@ fn refuse_without_transactions(world: &mut World, client_id: u32, customer: i32)
     true
 }
 
-/// The store-purchase messages (`TradeList.privateStoreBuy` /
-/// `privateStoreSell`): "C1 purchased" to `seller_side`, "You have purchased
-/// from C1" to `buyer_side`, with the count for a stackable item.
 fn send_purchase_messages(
     world: &World,
     buyer_side: i32,
@@ -349,18 +304,12 @@ fn send_purchase_messages(
     crate::game_loop::helpers::send_to_player(world, buyer_side, to_buyer);
 }
 
-/// A store closed because its list is empty, or a workshop its owner closes:
-/// Java `setPrivateStoreType(NONE)` (which also ends an unattended shop under
-/// `OfflineDisconnectFinished`) and `broadcastUserInfo`.
 pub(crate) fn close_store(world: &mut World, owner: i32) {
     crate::game_loop::character::player_info::edit_shown(world, owner, |p| p.store_type = 0);
     super::offline_trade::on_store_type_cleared(world, owner);
 }
 
-// --- helpers ---
-
-/// The title a store packet carries, empty when it cannot be read. `None` for
-/// one longer than Java's `MAX_MSG_LENGTH = 29`, which is punished.
+/// `None` for a title over 29 characters, which is punished.
 fn store_title(world: &mut World, owner: i32, body: &[u8], store: &str) -> Option<String> {
     let title = commons::network::PacketReader::new(body)
         .read_string()
@@ -376,17 +325,14 @@ fn store_title(world: &mut World, owner: i32, body: &[u8], store: &str) -> Optio
     Some(title)
 }
 
-/// Name the owner's sell list, which one that never opened a store gets here.
 fn set_sell_title(world: &mut World, owner: i32, title: &str) {
     if let Some(store) = world.comp_or_insert::<PrivateStore>(owner) {
         title.clone_into(&mut store.title);
     }
 }
 
-/// `SetPrivateStoreMsgBuy` (0x9D) / `SetPrivateStoreMsgSell` (0x97): name the
-/// store. Java's `TradeList.setTitle` always stores — the client sends the
-/// title before the first list of a session — and `PrivateStoreMsgSell`/`Buy`
-/// is echoed to the owner only (bystanders get it when the store opens).
+/// Stored even before the first list, since the client sends the title first.
+/// Echoed to the owner only.
 pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy: bool) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -414,10 +360,6 @@ pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy
     }
 }
 
-/// `Player.sendInfo`'s store half: the title of `owner`'s open store, as the
-/// packet a player who has just come into view gets after its `CharInfo`
-/// (`PrivateStoreMsgSell`, `ExPrivateStoreSetWholeMsg`, `PrivateStoreMsgBuy`
-/// or `RecipeShopMsg` by store type). `None` without an open store.
 pub(crate) fn store_msg_for_viewer(world: &World, owner: i32) -> Option<Vec<u8>> {
     use data::model::components::commerce::ManufactureStore;
     let store_type = world
@@ -452,9 +394,6 @@ pub(crate) fn store_msg_for_viewer(world: &World, owner: i32) -> Option<Vec<u8>>
     }
 }
 
-/// `SetPrivateStoreWholeMsg` (ex 0x47): the **package** store's title. Java
-/// stores it on the sell list and echoes `ExPrivateStoreSetWholeMsg` to the
-/// owner only (the broadcast to bystanders happens when the store opens).
 pub(crate) fn handle_set_whole_msg(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(owner) = player_of(world, client_id) else {
         return;
@@ -470,23 +409,9 @@ pub(crate) fn handle_set_whole_msg(world: &mut World, client_id: u32, body: &[u8
     );
 }
 
-/// `Player.getPrivateBuyStoreLimit()` — 5 lines for a Dwarf, 4 for everyone
-/// else on this dist.
-/// Java `Player.canOpenPrivateStore` — the shared gate on every
-/// `tryOpenPrivateXStore`. Its first half is the `Custom/PrivateStoreRange.ini`
-/// spacing rule: nothing within 1000 units may have a **minimum shop distance**
-/// that the owner is standing inside. Java gets that number from
-/// `getMinShopDistance()`, which is `ShopMinRangeFromNpc` for any NPC and
-/// `ShopMinRangeFromPlayer` for a player **only while seated** — i.e. one who
-/// already has a store up — so the rule spaces shops apart rather than blocking
-/// on any passer-by.
-///
-/// The second half is the state check, `isInsideZone(NO_STORE)` included: 18
-/// zones on this dist forbid a shop outright. The callers answer that leg
-/// with its own message before the `ActionFailed`.
+/// The spacing rule counts NPCs and seated players only, so shops keep apart
+/// but passers-by do not block.
 pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) -> bool {
-    // Java `!_isSellingBuffs` — a buff shop and an ordinary store are mutually
-    // exclusive, and both ride the same `PACKAGE_SELL` store type.
     if super::sell_buffs::is_selling(world, owner) {
         return false;
     }
@@ -495,9 +420,6 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
         if maybe_position(world, owner).is_none() {
             return false;
         }
-        // `LocationUtil.checkIfInRange(minShopDistance, this, creature,
-        // true)`: the same instance, and the 3D distance within the range
-        // widened by both collision radii.
         let owner_instance = crate::game_loop::helpers::instance_of(world, owner);
         let too_close = |other: i32, min_distance: i32| {
             if min_distance <= 0 {
@@ -511,9 +433,6 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
                     f64::from(min_distance),
                 )
         };
-        // Java sweeps `getVisibleObjectsInRange(this, Creature.class, 1000)`;
-        // the port's equivalent neighbourhood is the 3×3×3 region block, the same
-        // sweep the NPC AI uses for its own range queries.
         let Some(region) = region_cell_of(world, owner) else {
             return false;
         };
@@ -529,7 +448,6 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
                 continue;
             };
             let other = s.player_object_id();
-            // `Player.getMinShopDistance()` is non-zero only while seated.
             let seated = world
                 .objects
                 .get_component::<data::model::Player>(&other)
@@ -540,7 +458,6 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             }
         }
     }
-    // `isInsideZone(ZoneId.NO_STORE)`: the callers send its message.
     !in_no_store_zone(world, owner)
         && !is_alike_dead(world, owner)
         && !world
@@ -553,11 +470,8 @@ pub(crate) fn can_open_private_store(world: &World, client_id: u32, owner: i32) 
             .has_component::<data::model::components::combat::Casting>(&owner)
 }
 
-/// Java `isInsideZone(ZoneId.NO_STORE)` for a player, by position — a
-/// `JailZone` hands it out too while `JailDisableTransaction` is on. A
-/// `PeaceZone` with `allowStore = false` (the six Seven Signs peace zones)
-/// gives it in `onEnter`, which under `PeaceZoneMode = 1` returns first for
-/// a siege participant: they may open a shop there.
+/// Under `PeaceZoneMode = 1` a siege participant may open a shop even in a
+/// peace zone with `allowStore = false`.
 pub(crate) fn in_no_store_zone(world: &World, owner: i32) -> bool {
     use data::zone_data::ZoneKind;
     maybe_position(world, owner).is_some_and(|pos| {

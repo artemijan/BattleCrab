@@ -1,7 +1,3 @@
-//! Dimensional Merchant (`ai/others/DimensionalMerchant`): hands out the
-//! premium-item mailbox and trades minion coupons for summon necklaces,
-//! summoning the new minion at once when no pet is out.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub struct DimensionalMerchant;
@@ -14,7 +10,7 @@ const SUP_MINION_COUPON_EV: i32 = 14074;
 const ENH_MINION_COUPON: i32 = 20914;
 const ENH_MINION_COUPON_EV: i32 = 22240;
 
-/// Java `MINION_EXCHANGE`: event → necklace, with the coupon pair it costs.
+/// The necklace an event gives and the pair of coupons it costs.
 fn minion(event: &str) -> Option<(i32, i32, i32)> {
     let normal = (MINION_COUPON, MINION_COUPON_EV);
     let superior = (SUP_MINION_COUPON, SUP_MINION_COUPON_EV);
@@ -85,7 +81,6 @@ impl QuestScript for DimensionalMerchant {
     }
 }
 
-/// Java `giveMinion`.
 fn give_minion(ctx: &mut QuestCtx, minion_id: i32, coupon: i32, event_coupon: i32) -> String {
     if ctx.quest_items_count(coupon) == 0 && ctx.quest_items_count(event_coupon) == 0 {
         return "32478-07.html".to_string();
@@ -113,7 +108,6 @@ fn give_minion(ctx: &mut QuestCtx, minion_id: i32, coupon: i32, event_coupon: i3
         && has_handler
         && crate::game_loop::servitor::pet::pet_of(ctx.world, ctx.player).is_none()
     {
-        // `handler.onItemUse(player, summonItem, true)`.
         crate::game_loop::items::etc_item::use_etc_item(
             ctx.world,
             ctx.client_id,

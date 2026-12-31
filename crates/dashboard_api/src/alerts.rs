@@ -1,13 +1,3 @@
-//! Alerts: a message to a chat webhook when a server is in trouble
-//! (`docs/MONITORING.md` §11).
-//!
-//! The dashboard sends them because it already polls both servers and is its
-//! own process, so it can report one that is gone. It cannot report that it is
-//! itself down, or its whole machine: that takes a monitor on another machine.
-//!
-//! [`Rules`] decides what is worth a message, from the samples and poll
-//! results alone; [`Webhook`] delivers it.
-
 use std::collections::BTreeMap;
 use std::time::Duration;
 
@@ -15,34 +5,26 @@ use tokio::sync::mpsc;
 
 use crate::monitor::wire::WireSample;
 
-/// How long a server must be unreachable before it counts as down: a deploy
-/// restarts it in less.
+/// A deploy restarts a server in less than this.
 const DOWN_AFTER_MS: i64 = 90_000;
 
-/// Samples are judged over this much time.
 const WINDOW_MS: i64 = 60_000;
 
-/// The same alert about the same server comes at most this often.
 const REPEAT_AFTER_MS: i64 = 15 * 60_000;
 
 const SEND_TIMEOUT: Duration = Duration::from_secs(10);
 const SEND_ATTEMPTS: u32 = 5;
 
-/// Messages waiting for delivery. Past this they are dropped: a chat service
-/// that is down must not cost the dashboard its memory.
 const QUEUE: usize = 100;
 
 enum Fold {
-    /// Counters: the total over the window.
     Sum,
-    /// Gauges: the highest reading in it.
     Peak,
 }
 
 struct Rule {
     metric: &'static str,
     fold: Fold,
-    /// The least value that raises the alert.
     at_least: i64,
     text: &'static str,
 }
@@ -89,24 +71,19 @@ const RULES: &[Rule] = &[
 
 #[derive(Default)]
 struct ServiceState {
-    /// When the current run of failed polls began.
     failing_since: Option<i64>,
     down_sent: bool,
     started: Option<i64>,
-    /// The samples of the last [`WINDOW_MS`]: when, and one value per rule.
     window: Vec<(i64, Vec<i64>)>,
-    /// When each rule last sent, by index.
     sent: BTreeMap<usize, i64>,
 }
 
-/// What has been seen of each server, and what was already said about it.
 #[derive(Default)]
 pub struct Rules {
     services: BTreeMap<String, ServiceState>,
 }
 
 impl Rules {
-    /// A poll failed at `now`. Returns the message to send, if any.
     pub fn poll_failed(&mut self, service: &str, now: i64, error: &str) -> Option<String> {
         let st = self.services.entry(service.to_string()).or_default();
         let since = *st.failing_since.get_or_insert(now);
@@ -120,8 +97,6 @@ impl Rules {
         ))
     }
 
-    /// A poll at `now` brought `samples` (perhaps none). Returns the messages
-    /// to send.
     pub fn poll_ok(&mut self, service: &str, now: i64, samples: &[WireSample]) -> Vec<String> {
         let st = self.services.entry(service.to_string()).or_default();
         let mut out = Vec::new();
@@ -137,7 +112,6 @@ impl Rules {
         if was_down {
             out.push(format!("🟢 {service} is up again"));
         } else if restarted {
-            // A crash that systemd repaired within seconds looks like this.
             out.push(format!(
                 "🟡 {service} restarted (expected after a deploy, otherwise it crashed)"
             ));
@@ -174,15 +148,14 @@ impl Rules {
     }
 }
 
-/// Posts messages to the configured webhook, off the poll loop.
 #[derive(Clone)]
 pub struct Webhook {
     tx: mpsc::Sender<String>,
 }
 
 impl Webhook {
-    /// `None` when `url` is empty (alerts off) or not a usable address. The
-    /// address is a secret: it is never logged.
+    /// `None` when `url` is empty or unusable. The address is a secret: never
+    /// logged.
     ///
     /// # Panics
     ///
@@ -233,12 +206,10 @@ fn is_loopback(url: &reqwest::Url) -> bool {
         .is_some_and(|h| h == "127.0.0.1" || h == "localhost")
 }
 
-/// The request for one message, in the shape the service behind `url` reads.
 fn request(client: &reqwest::Client, url: &reqwest::Url, text: &str) -> reqwest::RequestBuilder {
     let host = url.host_str().unwrap_or("");
     let is = |domain: &str| host == domain || host.ends_with(&format!(".{domain}"));
     if is("telegram.org") {
-        // The chat is in the address already (`…/sendMessage?chat_id=…`).
         client.post(url.clone()).query(&[("text", text)])
     } else if is("discord.com") || is("discordapp.com") {
         client.post(url.clone()).json(&serde_json::json!({
@@ -246,7 +217,6 @@ fn request(client: &reqwest::Client, url: &reqwest::Url, text: &str) -> reqwest:
             "allowed_mentions": { "parse": [] },
         }))
     } else {
-        // Slack, Mattermost and most others.
         client
             .post(url.clone())
             .json(&serde_json::json!({ "text": text }))
@@ -301,7 +271,6 @@ mod tests {
         commons::assert_empty!(rules.poll_ok(GAME, 105_000, &[]));
     }
 
-    /// The crash systemd repairs before anyone would call it down.
     #[test]
     fn a_new_start_time_is_a_restart() {
         let mut rules = Rules::default();
@@ -323,7 +292,6 @@ mod tests {
         assert!(out[0].contains("75 game ticks"), "{}", out[0]);
         commons::assert_empty!(rules.poll_ok(GAME, 15_000, &[slow(15_000)]));
 
-        // An hour later the old samples no longer count.
         let later = 3_600_000;
         commons::assert_empty!(rules.poll_ok(GAME, later, &[slow(later)]));
         let panic = sample(later + 5000, 1, &[("panics_contained", 1)]);
@@ -348,12 +316,10 @@ mod tests {
         assert!(url.ends_with("?chat_id=5&text=a+%26+b"), "{url}");
         let (_, body) = build("https://hooks.slack.com/services/x");
         assert_eq!(body, r#"{"text":"a & b"}"#);
-        // Not fooled by a look-alike host.
         let (_, body) = build("https://notdiscord.com/x");
         assert_eq!(body, r#"{"text":"a & b"}"#);
     }
 
-    /// Through the real client to a socket.
     #[tokio::test]
     async fn a_message_reaches_the_webhook() {
         use tokio::io::{AsyncReadExt, AsyncWriteExt};

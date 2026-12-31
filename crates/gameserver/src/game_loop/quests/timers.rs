@@ -1,16 +1,6 @@
-//! Java `Quest.getTimers()` — the per-script `TimerExecutor<String>`: one-shot
-//! and repeating timers keyed by `(event, npc, player)`, fired into
-//! `onTimerEvent`. Separate from the older `startQuestTimer`
-//! ([`QuestTimers`], `Quest._questTimers`), which Salvation scripts still use
-//! alongside it.
-//!
-//! Each live holder is an entry in [`ScriptTimers`] carrying the seq its
-//! scheduled task was armed with. Cancelling removes the entry; Java's
-//! `stopTimerHolders` (NPC decay, player logout) only kills the task and
-//! leaves the holder in the executor's map, so the NPC path re-keys the entry
-//! to a fresh seq instead — `hasTimer` keeps answering true for it exactly
-//! as Java's does, and the armed task no-ops. The logout path drops the
-//! player's entries: see [`drop_player_timer_holders`].
+//! Cancelling removes an entry, so its armed task no-ops. Stopping an NPC's
+//! holders re-keys them instead: `has_timer` keeps answering true while nothing
+//! fires.
 
 use super::QuestCtx;
 use crate::game_loop::helpers;
@@ -19,31 +9,25 @@ use crate::game_loop::world::World;
 use data::model::ticks::ms_to_ticks;
 use rustc_hash::FxHashMap;
 
-/// `TimerHolder.isEqual`'s identity: script, event, npc (0 = none), player
-/// (0 = none).
 type TimerKey = (&'static str, String, i32, i32);
 
 #[derive(Default)]
 pub struct ScriptTimers(FxHashMap<TimerKey, u64>);
 
 impl ScriptTimers {
-    /// `cancelTimer(event, null, null)` from outside a script's context.
     pub(crate) fn cancel(&mut self, script: &'static str, event: &str) {
         self.0.remove(&(script, event.to_string(), 0, 0));
     }
 
-    /// `cancelTimer(event, npc, null)` from outside a script's context.
     pub(crate) fn cancel_of_npc(&mut self, script: &'static str, event: &str, npc: i32) {
         self.0.remove(&(script, event.to_string(), npc, 0));
     }
 
-    /// Holders in the executor, live or stopped.
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.0.len()
     }
 
-    /// Whether `script` holds an `event` timer on `npc`, for any player.
     #[cfg(test)]
     pub(crate) fn has_on_npc(&self, script: &str, event: &str, npc: i32) -> bool {
         self.0
@@ -52,9 +36,8 @@ impl ScriptTimers {
     }
 }
 
-/// `TimerExecutor.addTimer` / `addRepeatingTimer`: a same-key holder is
-/// cancelled first, then the new one is armed. `period` is the repeat
-/// interval (`scheduleAtFixedRate(this, time, time)`), `None` for one-shot.
+/// Replaces a timer with the same key. `period` is the repeat interval, `None`
+/// for one-shot.
 pub(crate) fn add(
     world: &mut World,
     script: &'static str,
@@ -83,9 +66,7 @@ pub(crate) fn add(
     );
 }
 
-/// `TimerHolder.cancelTask` for every holder bound to `npc_oid` as its NPC
-/// (`Npc.stopTimerHolders` on decay). The holders stay in the map, as Java's
-/// do, so `hasTimer` still answers true for them.
+/// The holders stay in the map, so `has_timer` still answers true for them.
 pub(crate) fn stop_timer_holders(world: &mut World, npc_oid: i32) {
     let keys: Vec<TimerKey> = world
         .script_timers
@@ -100,20 +81,12 @@ pub(crate) fn stop_timer_holders(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `QuestTimer.equals`' identity: quest, name, npc (0 = none), player
-/// (0 = none).
 type QuestTimerKey = (&'static str, String, i32, i32);
 
-/// `Quest._questTimers`: every pending `startQuestTimer`, keyed as Java's
-/// `getQuestTimer(name, npc, player)` looks it up, holding the seq its
-/// scheduled task carries. Cancelling removes the entry, so the task no-ops.
-/// Not persisted, like Java.
 #[derive(Default)]
 pub struct QuestTimers(FxHashMap<QuestTimerKey, u64>);
 
 impl QuestTimers {
-    /// `quest`'s pending timers: name, npc, player (0 = none) and the seq
-    /// their task carries (start order).
     pub(crate) fn of_quest<'a>(
         &'a self,
         quest: &'a str,
@@ -124,7 +97,6 @@ impl QuestTimers {
             .map(|((_, name, npc, player), seq)| (name.as_str(), *npc, *player, *seq))
     }
 
-    /// Whether `quest` holds a pending `name` timer on `npc` for `player`.
     #[cfg(test)]
     pub(crate) fn has(&self, quest: &str, name: &str, npc: i32, player: i32) -> bool {
         self.0
@@ -132,20 +104,14 @@ impl QuestTimers {
             .any(|(q, n, k, p)| *q == quest && n == name && *k == npc && *p == player)
     }
 
-    /// Pending timers of every quest.
     #[cfg(test)]
     pub(crate) fn len(&self) -> usize {
         self.0.len()
     }
 }
 
-/// `Quest.startQuestTimer(name, time, npc, player, repeating)`: refused while
-/// the same `(name, npc, player)` timer is pending (`getQuestTimer(...) ==
-/// null`) — a script that restarts a timer on every hit (Den of Evil's
-/// low-HP reward) fires it once, counted from the first call. A fired
-/// one-shot or a cancelled timer leaves the map, freeing the key. A
-/// repeating timer runs every `delay_ms` (`scheduleAtFixedRate(task, time,
-/// time)`) until cancelled.
+/// Refused while the same (name, npc, player) timer is pending: a script that
+/// restarts one on every hit fires it once, counted from the first call.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn start_quest_timer(
     world: &mut World,
@@ -157,8 +123,6 @@ pub(crate) fn start_quest_timer(
     repeating: bool,
 ) {
     let key = (quest, name.to_string(), npc, player);
-    // A pending timer whose NPC has left the world was stopped with it
-    // (`stop_quest_timers`); one that left by another path is free too.
     if world.quest_timers.0.contains_key(&key) && (npc == 0 || world.objects.contains_id(&npc)) {
         return;
     }
@@ -178,7 +142,6 @@ pub(crate) fn start_quest_timer(
     );
 }
 
-/// `Quest.cancelQuestTimer(name, npc, player)`: the one timer with that key.
 pub(crate) fn cancel_quest_timer(
     world: &mut World,
     quest: &'static str,
@@ -192,8 +155,6 @@ pub(crate) fn cancel_quest_timer(
         .remove(&(quest, name.to_string(), npc, player));
 }
 
-/// `Quest.cancelQuestTimers(name)`: every timer of that name, whatever its
-/// NPC and player.
 pub(crate) fn cancel_quest_timers(world: &mut World, quest: &'static str, name: &str) {
     world
         .quest_timers
@@ -201,9 +162,6 @@ pub(crate) fn cancel_quest_timers(world: &mut World, quest: &'static str, name: 
         .retain(|(q, n, _, _), _| !(*q == quest && n == name));
 }
 
-/// `QuestTimer.ScheduleTimerTask.run`'s bookkeeping: whether the task armed
-/// with `seq` is still the live one, and if so a one-shot leaves the map
-/// (`cancel()`) while a repeating one re-arms.
 pub(crate) fn take_due_quest_timer(
     world: &mut World,
     key: (&'static str, &str, i32, i32),
@@ -213,7 +171,7 @@ pub(crate) fn take_due_quest_timer(
     let (quest, name, npc, player) = key;
     let key = (quest, name.to_string(), npc, player);
     if world.quest_timers.0.get(&key) != Some(&seq) {
-        return false; // cancelled or superseded
+        return false;
     }
     match period {
         Some(ticks) => world.scheduler.schedule(
@@ -234,10 +192,8 @@ pub(crate) fn take_due_quest_timer(
     true
 }
 
-/// `Npc.onDecay` → `stopQuestTimers`: cancel every quest timer bound to
-/// `npc_oid`, freeing its key. Run when the NPC leaves the world, as in
-/// Java: a timer started on it afterwards (a script that removes its NPCs and
-/// then schedules on the one it was called for) still fires.
+/// Run as the NPC leaves the world; a timer started on it afterwards still
+/// fires.
 pub(crate) fn stop_quest_timers(world: &mut World, npc_oid: i32) {
     world
         .quest_timers
@@ -245,14 +201,8 @@ pub(crate) fn stop_quest_timers(world: &mut World, npc_oid: i32) {
         .retain(|(_, _, npc, _), _| *npc != npc_oid);
 }
 
-/// `Player.deleteMe`'s two timer loops: `cancelTask` on each quest timer
-/// bound to the player (which leaves `Quest._questTimers`), and the
-/// `TimerHolder.cancelTask` loop. For the latter Java leaves the holder in
-/// the map, but keyed by a `Player` object nothing reaches again: the
-/// character's next login is a new object, so no `hasTimer`, `cancelTimer` or
-/// `addTimer` ever matches it. The port keys by the character id, which the
-/// next login reuses, so the stopped holders go: kept, they would answer
-/// `hasTimer` for the new session (round 15).
+/// The holders are removed: kept, they would answer `has_timer` for the
+/// character's next login, which has the same id.
 pub(crate) fn drop_player_timer_holders(world: &mut World, player: i32) {
     world
         .quest_timers
@@ -264,9 +214,6 @@ pub(crate) fn drop_player_timer_holders(world: &mut World, player: i32) {
         .retain(|(_, _, _, holder_player), _| *holder_player != player);
 }
 
-/// `TimerHolder.run`: `onTimerPostExecute` (a one-shot leaves the map; a
-/// repeating one stays and re-arms) then `onTimerEvent`. The script runs with
-/// the timer's NPC and player — either may be 0.
 pub(crate) fn handle_script_timer(
     world: &mut World,
     script: &'static str,
@@ -278,7 +225,7 @@ pub(crate) fn handle_script_timer(
 ) {
     let key = (script, event, npc, player);
     if world.script_timers.0.get(&key) != Some(&seq) {
-        return; // cancelled, superseded or its task was stopped
+        return;
     }
     match period {
         Some(ticks) => world.scheduler.schedule(
@@ -320,24 +267,20 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `getTimers().addTimer(event, time, npc, player)`.
     pub fn add_timer(&mut self, event: &str, delay_ms: u64, npc: i32, player: i32) {
         self.start_timer(event, delay_ms, (npc, player), false);
     }
 
-    /// Several timers on one npc, for no player.
     pub fn add_npc_timers(&mut self, npc: i32, timers: &[(&str, u64)]) {
         for &(event, delay_ms) in timers {
             self.add_timer(event, delay_ms, npc, 0);
         }
     }
 
-    /// `getTimers().addRepeatingTimer(event, time, npc, player)`.
     pub fn add_repeating_timer(&mut self, event: &str, period_ms: u64, npc: i32, player: i32) {
         self.start_timer(event, period_ms, (npc, player), true);
     }
 
-    /// `getTimers().cancelTimer(event, npc, player)`.
     pub fn cancel_timer(&mut self, event: &str, npc: i32, player: i32) {
         self.act(|ctx| {
             ctx.world
@@ -347,7 +290,6 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `getTimers().hasTimer(event, npc, player)`.
     pub fn has_timer(&self, event: &str, npc: i32, player: i32) -> bool {
         self.world.script_timers.0.contains_key(&(
             self.script.name(),

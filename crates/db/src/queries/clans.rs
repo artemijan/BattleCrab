@@ -1,5 +1,3 @@
-//! Clan, alliance, crest and recruitment reads.
-
 use super::character_load::{characters_by_id, load_items};
 use super::{load, load_or_empty};
 use entities::entity;
@@ -8,16 +6,12 @@ use entities::sea_orm::DatabaseConnection;
 use entities::sea_orm::DbErr;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 
-/// The whole `clan_notices` table (Java `Clan.restoreNotice`).
 pub(crate) async fn load_clan_notices(db: &DatabaseConnection) -> Vec<(i32, bool, String)> {
     load_or_empty(db, entity::clan_notices::Entity::find(), |n| {
         (n.clan_id, n.enabled.eq_ignore_ascii_case("true"), n.notice)
     })
     .await
 }
-/// `ClanTable`'s boot restore: every `clan_data` row + its member roster
-/// from `characters WHERE clanid=?` (Java `Clan.restore`).
-///
 /// A failed read fails the lot: a clan loaded without its warehouse would have
 /// the stored one replaced by nothing at the next deposit.
 pub(crate) async fn load_clans(
@@ -32,11 +26,8 @@ pub(crate) async fn load_clans(
             .filter(entity::characters::Column::Clanid.eq(clan_id))
             .all(db)
             .await?;
-        // Clan warehouse contents (`owner_id = clan_id`, `loc = "CLANWH"`).
         let wh_rows = load_items(db, clan_id).await?;
-        // Clan skills (Java `Clan.restoreSkills`): `sub_pledge_id = -2` is the
-        // main set; the other ids are sorted into `sub_pledge_skills` once the
-        // sub-pledges are known (below).
+        // `sub_pledge_id = -2` is the main skill set.
         let skill_rows: Vec<(i32, i32, i32)> = load(
             db,
             entity::clan_skills::Entity::find()
@@ -44,7 +35,6 @@ pub(crate) async fn load_clans(
             |s| (s.sub_pledge_id, s.skill_id, s.skill_level),
         )
         .await?;
-        // Rank → privilege-mask rows (Java `restoreRankPrivs`; rank -1 skipped).
         let rank_privs = entity::clan_privs::Entity::find()
             .filter(entity::clan_privs::Column::ClanId.eq(clan_id))
             .all(db)
@@ -53,8 +43,6 @@ pub(crate) async fn load_clans(
             .map(|r| (r.rank, r.privs))
             .filter(|&(rank, _)| rank != -1)
             .collect();
-        // Java `ClanMember`'s offline contribution reads (see
-        // `MemberContribution`).
         let mut contributions: rustc_hash::FxHashMap<i32, data::model::clan::MemberContribution> =
             rustc_hash::FxHashMap::default();
         {
@@ -85,7 +73,6 @@ pub(crate) async fn load_clans(
                 }
             }
         }
-        // Java `ClanVariables.restoreMe`.
         let variables = data::model::clan::ClanVariables::from_rows(
             entity::clan_variables::Entity::find()
                 .filter(entity::clan_variables::Column::ClanId.eq(clan_id))
@@ -94,7 +81,6 @@ pub(crate) async fn load_clans(
                 .into_iter()
                 .map(|r| (r.var, r.val)),
         );
-        // Sub-pledges (Java `Clan.restoreSubPledges`).
         let sub_pledges: rustc_hash::FxHashMap<i32, data::model::clan::SubPledge> = load(
             db,
             entity::clan_subpledges::Entity::find()
@@ -150,7 +136,6 @@ pub(crate) async fn load_clans(
             crest_large_id: row.crest_large_id.unwrap_or(0),
             ally_crest_id: row.ally_crest_id.unwrap_or(0),
             variables,
-            // Filled by `clans::mastery::restore_tasks` once the clans are in.
             mastery_skill_tasks: Vec::new(),
             skills,
             sub_pledge_skills,
@@ -176,14 +161,9 @@ pub(crate) async fn load_clans(
     }
     Ok(out)
 }
-/// `ClanTable.restoreClanWars` — the `clan_wars` table (ids in the varchar
-/// columns, as Java writes them).
 pub(crate) async fn load_clan_wars(db: &DatabaseConnection) -> Vec<data::model::clan::ClanWar> {
-    // `clan1`/`clan2`/`winnerClan` are `varchar(35)` holding clan ids, so the
-    // stored values are text. Java reads them with `rset.getInt`, which coerces;
-    // the parse here is that coercion. (The pre-ORM code asked sqlx for an i64
-    // and silently got 0 for every row, which made every restored war a war
-    // between clan 0 and clan 0.)
+    // The columns are `varchar` holding clan ids: read as text and parse, since
+    // reading them as integers silently gives 0.
     fn id(raw: &str) -> i32 {
         raw.trim().parse().unwrap_or(0)
     }
@@ -201,7 +181,6 @@ pub(crate) async fn load_clan_wars(db: &DatabaseConnection) -> Vec<data::model::
     })
     .await
 }
-/// `CrestTable.load` — every stored crest bitmap (`crests` table).
 pub(crate) async fn load_crests(db: &DatabaseConnection) -> Vec<data::model::clan::Crest> {
     load_or_empty(db, entity::crests::Entity::find(), |r| {
         data::model::clan::Crest {
@@ -212,9 +191,6 @@ pub(crate) async fn load_crests(db: &DatabaseConnection) -> Vec<data::model::cla
     })
     .await
 }
-/// `ClanEntryManager.load`'s `pledge_recruit` half (the boot-time removal of
-/// entries for clans that no longer exist is done by the caller, which
-/// already has the loaded clan set).
 pub(crate) async fn load_recruit_clans(
     db: &DatabaseConnection,
 ) -> Vec<data::model::clan_entry::PledgeRecruitInfo> {
@@ -230,8 +206,6 @@ pub(crate) async fn load_recruit_clans(
     })
     .await
 }
-/// `ClanEntryManager.load`'s `pledge_waiting_list` half (joined with
-/// `characters` for the display fields, as Java's own query does).
 pub(crate) async fn load_recruit_waiting(
     db: &DatabaseConnection,
 ) -> Vec<data::model::clan_entry::PledgeWaitingInfo> {
@@ -242,8 +216,6 @@ pub(crate) async fn load_recruit_waiting(
     if waiting.is_empty() {
         return Vec::new();
     }
-    // Java's query LEFT JOINs `characters` for the display fields; an applicant
-    // whose character is gone keeps the row with empty values.
     let chars = characters_by_id(db, waiting.iter().map(|w| w.char_id)).await;
     waiting
         .into_iter()
@@ -259,7 +231,6 @@ pub(crate) async fn load_recruit_waiting(
         })
         .collect()
 }
-/// `ClanEntryManager.load`'s `pledge_applicant` half.
 pub(crate) async fn load_recruit_applicants(
     db: &DatabaseConnection,
 ) -> Vec<data::model::clan_entry::PledgeApplicantInfo> {

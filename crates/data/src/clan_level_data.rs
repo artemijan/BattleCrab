@@ -1,14 +1,6 @@
-//! Port of `data/xml/ClanLevelData` — `data/ClanLevelData.xml`
-//! (`<clan level exp commonMembers eliteMembers>`).
-//!
-//! Salvation levels a clan by spending reputation: `exp` is the reputation
-//! `Clan.levelUpClan` takes to leave `level` (level 15's 0 is never read, the
-//! ladder stops below it). The two member columns replace the older
-//! per-pledge-type cap table: `commonMembers` caps the main pledge (type 0),
-//! `eliteMembers` every other type.
-//!
-//! Java sizes the three arrays at `EXPECTED_CLAN_LEVEL_DATA = 16` and indexes
-//! them unchecked; a level past the table throws there, and answers 0 here.
+//! `exp` is the reputation it costs to leave `level`. `commonMembers` caps the
+//! main pledge (type 0), `eliteMembers` every other type. A level past the
+//! table answers 0.
 
 use crate::xml;
 use commons::number::ToNumber;
@@ -17,18 +9,13 @@ use tracing::info;
 
 pub const CLAN_LEVEL_FILE: &str = "data/ClanLevelData.xml";
 
-/// Java `EXPECTED_CLAN_LEVEL_DATA` — level 0 included.
 const EXPECTED_CLAN_LEVEL_DATA: usize = 16;
 
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ClanLevelData {
-    /// Java `CLAN_EXP`.
     exp: Vec<i32>,
-    /// Java `CLAN_COMMON_MEMBERS`.
     common_members: Vec<i32>,
-    /// Java `CLAN_ELITE_MEMBERS`.
     elite_members: Vec<i32>,
-    /// Java `MAX_CLAN_LEVEL` — the highest `level` read.
     max_level: i32,
 }
 
@@ -80,26 +67,21 @@ impl ClanLevelData {
             .unwrap_or(0)
     }
 
-    /// Java `getLevelExp(clanLevel)` — the reputation the next level costs.
     #[must_use]
     pub fn level_exp(&self, level: i32) -> i32 {
         Self::at(&self.exp, level)
     }
 
-    /// Java `getCommonMemberLimit(clanLevel)`.
     #[must_use]
     pub fn common_member_limit(&self, level: i32) -> i32 {
         Self::at(&self.common_members, level)
     }
 
-    /// Java `getEliteMemberLimit(clanLevel)`.
     #[must_use]
     pub fn elite_member_limit(&self, level: i32) -> i32 {
         Self::at(&self.elite_members, level)
     }
 
-    /// The cap every Java caller spells inline as `pledgeType == 0 ?
-    /// getCommonMemberLimit(level) : getEliteMemberLimit(level)`.
     #[must_use]
     pub fn member_limit(&self, level: i32, pledge_type: i32) -> usize {
         let limit = if pledge_type == 0 {
@@ -110,7 +92,6 @@ impl ClanLevelData {
         limit.to_usize()
     }
 
-    /// Java `getMaxLevel()`.
     #[must_use]
     pub fn max_level(&self) -> i32 {
         self.max_level
@@ -134,7 +115,6 @@ mod tests {
         assert_eq!((d.level_exp(0), d.level_exp(5)), (100, 900));
         assert_eq!(d.member_limit(5, 0), 40);
         assert_eq!(d.member_limit(5, 100), 8);
-        // Outside the table every column answers 0.
         for level in [-1, 16] {
             assert_eq!(d.level_exp(level), 0);
             assert_eq!(d.member_limit(level, 0), 0);

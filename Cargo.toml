@@ -24,17 +24,10 @@ license = "GPL-3.0-or-later"
 [workspace.dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "net", "sync", "time", "macros", "signal", "io-util"] }
 bytes = "1.12.1"
-# FxHash for the hot integer-keyed maps (object-id → entity/session/region).
-# These are internal ids, not attacker-controlled keys, so SipHash's DoS
-# resistance buys nothing there and costs on every broadcast recipient lookup.
+# Only for internal ids: FxHash has no resistance to chosen keys.
 rustc-hash = "2.1.3"
-# Pinned to the version SeaORM 2 links: the two must agree or `SqlitePool`
-# from `commons::db` and the one inside a `DatabaseConnection` become different
-# types. Raw sqlx survives only until the last
-# hand-written query is ported.
+# Must be the version SeaORM links, or `SqlitePool` becomes two different types.
 sqlx = { version = "0.9.0", default-features = false, features = ["runtime-tokio", "sqlite", "postgres", "macros"] }
-# The ORM. `default-features = false` drops the chrono/uuid/decimal value types
-# the schema does not use — every column here is an integer, real or text.
 sea-orm = { version = "2.0.4", default-features = false, features = [
     "sqlx-sqlite",
     "sqlx-postgres",
@@ -51,120 +44,55 @@ byteorder = "1.5.0"
 cipher = "0.5.2"
 sha1 = "0.11.0"
 base64 = "0.23.1"
-# TLS for the client connections (`commons::tls`). ring, not aws-lc: the deploy
-# cross-compiles with cargo-zigbuild.
+# ring, not aws-lc: the deploy cross-compiles with cargo-zigbuild.
 tokio-rustls = { version = "0.26", default-features = false, features = ["ring"] }
 rcgen = { version = "0.14", default-features = false, features = ["pem", "ring"] }
-# Held at 0.8: `rsa` 0.9 hands back 0.8 `BigUint`s (`key.n()`, `key.d()`) that
-# the crypt code stores as-is, so a newer one here is a different type.
+# Held at 0.8: `rsa` 0.9 returns 0.8 `BigUint`s, which the crypt code stores.
 num-bigint-dig = { version = "0.8.6", features = ["rand"] }
-# `rsa` only generates the login protocol's key pairs. Its own decryption and
-# signing are never called: the L2 client sends unpadded blocks, which
-# `commons::crypt` decrypts itself. 0.10 has other number types (`crypto-bigint`)
-# and refuses keys under 1024 bits; the game server link uses 512.
+# Only generates keys: the client sends unpadded blocks, which `commons::crypt`
+# decrypts. 0.10 refuses the 512-bit keys of the game server link.
 rsa = "0.9"
 rand = "0.10.3"
-# Java `Say2.checkText` applies each `chatfilter.txt` line as a case-insensitive
-# regex, so the filter needs a real regex engine to stay faithful.
 regex = "1.13.1"
 rand_distr = "0.6.0"
-# `std` only: the game thread is the single owner of the ECS world, so the
-# parallel executor (`async_executor`), reflection and backtrace machinery in
-# the default set are dead weight here (THREADING_MODEL §7).
+# `std` only: the game thread alone owns the ECS world.
 bevy_ecs = { version = "0.20.0", default-features = false, features = ["std"] }
 tracing = "0.1.44"
 tracing-subscriber = { version = "0.3.23", features = ["env-filter", "json"] }
-# Rotating file appender + the non-blocking writer. The game thread must never
-# pay a `write(2)` for a log line: `non_blocking` hands the formatted line to a
-# bounded channel drained by a dedicated thread, and in lossy mode drops on a
-# full channel rather than blocking the caller — logging degrades under load
-# instead of stealing tick budget.
+# The game thread must never block on a log write: `non_blocking` in lossy mode
+# drops lines instead.
 tracing-appender = "0.2.5"
 serde_json = "1.0.152"
-# `derive` for the datapack snapshot cache: the test fixtures re-parse the real
-# dist XML in every nextest process, so the parsed catalogues are cached to a
-# binary blob under `target/` (`data::snapshot`). Nothing in the running server
-# serializes these types — the derives exist for that cache.
+# `derive` is only for the tests' datapack cache (`data::snapshot`).
 serde = { version = "1.0.229", features = ["derive"] }
 postcard = { version = "1.1.3", default-features = false, features = ["alloc"] }
-# Only for the RFC3339 stamp on audit records. Already in the tree via the
-# sqlx/sea-orm side, so this is a direct dependency on something that was
-# being compiled anyway.
 time = { version = "0.3.55", features = ["formatting"] }
 thiserror = "2.0.21"
 quick-xml = "0.42.0"
 if-addrs = "0.15.0"
 memmap2 = "0.9.11"
-# Java enums that travel on the wire are used by *ordinal*, so the port needs
-# both directions of `ordinal()`/`values()[i]` for every one of them. The derive
-# generates the pair from the declaration, which is what keeps a variant's
-# number from drifting away from the client's. `derive` only: the `Ordinalize`
-# trait would push a `use` onto every call site for no gain — the generated
-# methods are inherent.
 enum-ordinalize = { version = "4.4.2", default-features = false, features = ["derive"] }
-# The name half of the same enums: the datapack, the config files and the
-# database store Java's `name()`. `EnumString` gives `parse()`, `IntoStaticStr`
-# with `const_into_str` gives `into_str()`, both from the declaration.
 strum = { version = "0.28.0", default-features = false, features = ["derive"] }
-# Replaces the system allocator in the game server. The game thread is
-# allocation-heavy and single-threaded, which is exactly mimalloc's shape.
 mimalloc = "0.1.52"
-# `extended` exposes `mi_process_info`, which the game server's monitor sampler
-# reads for heap usage (docs/MONITORING.md §4). `mimalloc` keeps its own
-# `libmimalloc_sys` private, so the sys crate is named directly; it is the same
-# crate `mimalloc` already builds.
+# Named directly for `mi_process_info`, which `mimalloc` does not re-export.
 libmimalloc-sys = { version = "0.1.49", features = ["extended"] }
-# `getrusage`/`sysconf` for the monitor sampler's process CPU and RSS
-# (docs/MONITORING.md §4). Already in the tree via tokio.
 libc = "0.2"
-# `GetProcessTimes` for the same CPU reading on Windows, where `getrusage` does
-# not exist. Already in the tree via tokio.
 windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_System_Threading"] }
-# Byte search for the log-search prefilter and line splitting
-# (docs/MONITORING.md §6). Already in the tree via regex.
 memchr = "2.8.3"
 
-# Cargo's default release profile is `codegen-units = 16`, which blocks
-# cross-crate inlining between the 16 partitions of each crate. Benchmarked
-# 2026-08-02: cgu=1 is a 20.6% binary-size win on the gameserver and LTO adds
-# essentially nothing on top of it (thin LTO measured 5 KB *larger*, i.e.
-# noise; fat LTO another 2 points for another 20 s). The cost is roughly 2x
-# build time, paid only by `deploy.sh`.
-#
-# `panic = "abort"` must NEVER go here: `game_loop/net.rs` wraps every packet
-# dispatch in `catch_unwind` (a port of Java's per-packet `Throwable` catch),
-# and 29 `tokio::spawn` sites rely on unwind isolation. Under abort one
-# malformed packet would take the server down instead of one client.
+# Never set `panic = "abort"`: packet dispatch and spawned tasks rely on
+# unwinding, or one malformed packet takes the whole server down.
 [profile.release]
 codegen-units = 1
 
-# Test-suite speed. The dist datapack is real XML — 19 MB of skill definitions
-# alone — and ~230 tests parse some of it. nextest runs each test in its own
-# process, so nothing is shared: every one of those tests pays the parse again.
-#
-# Unoptimized, that parse is ~12 s; at opt-level 2 it is ~1.4 s, and the whole
-# suite goes from 126 s to 14 s. Measured 2026-08-04, and the split matters:
-# optimizing only the dependencies (quick-xml) buys 12.2 s → 10.7 s, because
-# the cost is in *our* parsing code, not the XML reader. Optimizing only the
-# workspace crates gives 2.9 s. Both together give 1.4 s.
-#
-# opt-level 1 was measured too and is strictly worse than 2 here: the same
-# clean-build cost (51.8 s vs 53.6 s) for a slower suite.
-#
-# The bill is a clean rebuild of `gameserver`: 24 s → 54 s. Incremental
-# rebuilds are unchanged (~7-8 s), so touch-a-file-and-test round trips get
-# *faster* overall (20.4 s → 8.8 s). `debug-assertions` stays on — the dev
-# profile's default is independent of opt-level — so the debug-only invariant
-# checks (`World::debug_check_player_regions`) still run.
+# Many test processes each parse the datapack: without optimizing both the
+# dependencies and the workspace crates the suite is about 9x slower.
 [profile.dev.package."*"]
 opt-level = 2
 
 [profile.dev.package.gameserver]
 opt-level = 2
 
-# The datapack parsing code lives here since the crate split (round M5); the
-# others are the rest of what was the one `gameserver` crate, kept at the
-# same level so a test exercises the code it did before.
 [profile.dev.package.data]
 opt-level = 2
 
@@ -183,9 +111,7 @@ opt-level = 2
 [profile.dev.package.copied_code]
 opt-level = 2
 
-# RSA keygen (LoginController's 10 client pairs + 10 GS-link pairs at boot)
-# runs 30-100x slower without optimizations — keep the bigint math crates
-# optimized even in dev builds so the login server boots fast.
+# Unoptimized, the login server's RSA keygen at boot is 30-100x slower.
 [profile.dev.package.num-bigint-dig]
 opt-level = 3
 
@@ -193,23 +119,12 @@ opt-level = 3
 opt-level = 3
 
 [workspace.lints.clippy]
-# All of pedantic, everywhere: the IDE, the hook and CI read it from here.
 pedantic = { level = "warn", priority = -1 }
-# Wide signatures are deliberate: the stat finalizers and packet builders take
-# the inputs Java reads off `this`, and threading them through a struct would
-# hide which ones each formula actually uses. 23 sites.
 too_many_arguments = "allow"
-# 14 sites, mostly iterator return types (`FilterMap<ReadDir, fn(..)>`). Fixing
-# means naming type aliases that would be used exactly once.
 type_complexity = "allow"
-# 28 sites, nearly all test fixtures that build a struct then tweak two fields.
-# `..Default::default()` reads worse there, because the point is *which* fields
-# the case changes.
 field_reassign_with_default = "allow"
-# Module files are `foo.rs` next to a `foo/` folder, never `foo/mod.rs` (round M7).
 mod_module_files = "warn"
-# Ratchets on function size. The thresholds are in clippy.toml: lower them
-# as big functions get split, never raise them (docs/CONVENTIONS.md).
+# Thresholds are in clippy.toml: lower them, never raise them.
 too_many_lines = "warn"
 cognitive_complexity = "warn"
 

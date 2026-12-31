@@ -47,7 +47,7 @@ use network::server_packets::sm_ids;
 
 const NAME: &str = "GainakSiege";
 const WAR: &str = "GAINAK_WAR";
-/// `ASSASSIN x y z heading`: one comes back where one fell.
+/// Timer name format: `ASSASSIN x y z heading`.
 const ASSASSIN: &str = "ASSASSIN";
 
 const SIEGE_EFFECT: i32 = 20_140_700;
@@ -60,19 +60,16 @@ const ASSASSIN_SPAWNS: [(i32, i32, i32, i32); 3] = [
     (15_452, -114_531, -243, 5464),
     (15_862, -113_121, -250, 53_269),
 ];
-/// An assassin stays half an hour.
 const ASSASSIN_STAYS_MS: u64 = 1_800_000;
 const ASSASSIN_RETURNS_MS: u64 = 60_000;
 const GAINAK_IN_WAR: i32 = 1_600_063;
 const GAINAK_IN_PEACE: i32 = 1_600_066;
 const TOP_CENTER: i32 = 2;
 
-/// `getRandom(120, 180)` minutes.
 fn time_between_sieges_ms(world: &World) -> u64 {
     (120 + world.roll(61)).to_u64() * 60_000
 }
 
-/// The constructor's first timer.
 pub(crate) fn start(world: &mut World) {
     let wait = time_between_sieges_ms(world);
     timers::add(world, NAME, WAR, wait, 0, 0, false);
@@ -86,8 +83,6 @@ fn inside(world: &World, zone_id: i32, (x, y, z): (i32, i32, i32)) -> bool {
         .any(|zone| zone.id == zone_id)
 }
 
-/// The war's part in the zone flags at `pos`: the siege zone's `PVP` and
-/// `SIEGE` while it is active, and no `PEACE` in the disabled town.
 pub(crate) fn apply_war(world: &World, pos: (i32, i32, i32), mask: u8) -> u8 {
     if !world.gainak_at_war {
         return mask;
@@ -102,13 +97,10 @@ pub(crate) fn apply_war(world: &World, pos: (i32, i32, i32), mask: u8) -> u8 {
     mask
 }
 
-/// Whether `oid` stands on the battlefield while Gainak is at war.
 pub(crate) fn on_battlefield_at_war(world: &World, oid: i32) -> bool {
     world.gainak_at_war && pos_of(world, oid).is_some_and(|pos| inside(world, SIEGE_ZONE, pos))
 }
 
-/// `onPlayerDeath`: a player killed by a player on the battlefield at war
-/// scores the killer a `PvP` kill.
 pub(crate) fn on_player_death(world: &mut World, killer: i32, victim: i32) {
     if !world.objects.has_component::<Player>(&victim) || !on_battlefield_at_war(world, victim) {
         return;
@@ -120,8 +112,6 @@ pub(crate) fn on_player_death(world: &mut World, killer: i32, victim: i32) {
     send_user_info(world, killer);
 }
 
-/// `SiegeZone.onEnter` while active: the combat-zone message and the mount
-/// rules.
 fn enter_battlefield(world: &mut World, player: i32) {
     send_sm_bare_to_player(world, player, sm_ids::YOU_HAVE_ENTERED_A_COMBAT_ZONE);
     dismount_for_siege(world, player, 0);
@@ -132,7 +122,6 @@ fn spawn_assassin(ctx: &mut QuestCtx, loc: (i32, i32, i32, i32)) {
     ctx.add_spawn(id, loc, true, ASSASSIN_STAYS_MS, 0);
 }
 
-/// The town's banner, and the war's light for everyone in it.
 fn tell_the_town(world: &World, war: bool) {
     broadcast_to_zone(world, TOWN_ZONE, &event_trigger(SIEGE_EFFECT, war));
     let banner = if war { GAINAK_IN_WAR } else { GAINAK_IN_PEACE };
@@ -140,7 +129,6 @@ fn tell_the_town(world: &World, war: bool) {
     broadcast_to_zone(world, TOWN_ZONE, &pkt);
 }
 
-/// `GAINAK_WAR`: war, or peace again.
 fn turn(ctx: &mut QuestCtx) {
     let war = !ctx.world.gainak_at_war;
     if war {
@@ -151,11 +139,9 @@ fn turn(ctx: &mut QuestCtx) {
     let world = &mut *ctx.world;
     world.gainak_at_war = war;
     tell_the_town(world, war);
-    // The town's peace goes (`setEnabled(false)`) or comes back.
     for player in players_in_zone(world, TOWN_ZONE) {
         revalidate_zone(world, player, true);
     }
-    // `GAINAK_SIEGE_ZONE.setActive(war).updateZoneStatusForCharactersInside()`.
     for player in players_in_zone(world, SIEGE_ZONE) {
         revalidate_zone(world, player, true);
         if war {
@@ -222,7 +208,6 @@ impl QuestScript for GainakSiege {
         }
     }
 
-    /// `SiegeZone.onExit` while active.
     fn on_exit_zone(&self, ctx: &mut QuestCtx, _creature: i32, _zone_id: i32) {
         let player = ctx.player;
         if player == 0 || !ctx.world.gainak_at_war {

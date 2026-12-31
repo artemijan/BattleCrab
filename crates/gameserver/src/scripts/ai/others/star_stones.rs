@@ -1,7 +1,3 @@
-//! `StarStones` — port of `ai/others/StarStones`. Star Stone Collection
-//! (skill 932) on a red, blue or green star stone extracts its stone and
-//! removes it; the higher the skill level, the better the odds.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::sm_ids;
 
@@ -42,14 +38,13 @@ impl QuestScript for StarStones {
             return;
         }
         let item_id = match ctx.npc_id {
-            18684..=18686 => 14009, // Red
-            18687..=18689 => 14010, // Blue
-            18690..=18692 => 14011, // Green
+            18684..=18686 => 14009,
+            18687..=18689 => 14010,
+            18690..=18692 => 14011,
             _ => return,
         };
         if ctx.roll(100) < 33 {
             ctx.send_sm(sm_ids::YOUR_COLLECTION_HAS_SUCCEEDED);
-            // `getRandom(COLLECTION_RATE + 1, 2 * COLLECTION_RATE)`.
             let count = COLLECTION_RATE + 1 + ctx.roll(COLLECTION_RATE);
             ctx.give_items(item_id, i64::from(count));
         } else if (skill_level == 1 && ctx.roll(100) < 15)
@@ -57,7 +52,6 @@ impl QuestScript for StarStones {
             || (skill_level == 3 && ctx.roll(100) < 75)
         {
             ctx.send_sm(sm_ids::YOUR_COLLECTION_HAS_SUCCEEDED);
-            // `getRandom(1, COLLECTION_RATE)`.
             let count = 1 + ctx.roll(COLLECTION_RATE);
             ctx.give_items(item_id, i64::from(count));
         } else {

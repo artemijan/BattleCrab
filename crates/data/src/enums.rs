@@ -1,21 +1,7 @@
-//! Ports of the `gameserver/enums` the model and the wire need (`Race`,
-//! `InventorySlot`, …); ordinals that go on the wire are kept as Java's.
-
 use crate::model::inventory::PaperdollSlot;
 use enum_ordinalize::Ordinalize;
 
-/// Port of `enums/Race` (ordinals matter — sent on the wire). The six
-/// playable races (plus Ertheia, unused by this dist's char-creation but
-/// present in the shared Java enum) were the only ones this port needed
-/// until G19's `AttackTrait` — Java's `Race` is one enum shared by players
-/// *and* the creature-category values every NPC's `<race>` also carries
-/// (`Npc.getRace()`/`TraitType`'s `*_WEAKNESS` family checks `target.
-/// getRace() == Race.X`) — so the monster-flavor variants join here rather
-/// than in a separate type, matching Java's actual design.
-///
-/// `#[repr(i32)]` fixes the ordinal type the wire and the stored `Player.race`
-/// byte use; `Ordinalize` derives both directions from the declaration, so a
-/// variant's number lives in exactly one place.
+/// Ordinals are sent on the wire and stored in `Player.race`.
 #[derive(
     Debug,
     Clone,
@@ -62,13 +48,7 @@ pub enum Race {
     Friend = 25,
 }
 
-/// Port of `enums/InventorySlot` — the client's 38 equip-slot components, in
-/// wire order (`LRHand` is a display slot backed by the `RHand` paperdoll
-/// entry). The declaration order **is** the mask: `getMask()` = ordinal.
-///
-/// Both `values()` and `getMask()` therefore *are* the declaration, so
-/// `Ordinalize` derives them from it rather than restating the order in a
-/// parallel array a reordered variant could drift out of.
+/// In wire order: the declaration order is the mask.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ordinalize)]
 #[repr(usize)]
 #[ordinalize(variants(pub const VALUES, doc = "Java `InventorySlot.values()`."))]
@@ -115,7 +95,6 @@ pub enum InventorySlot {
 }
 
 impl InventorySlot {
-    /// Java `getSlot()` — the backing paperdoll slot.
     #[must_use]
     pub fn slot(self) -> PaperdollSlot {
         match self {
@@ -160,12 +139,7 @@ impl InventorySlot {
     }
 }
 
-/// Port of `enums/UserInfoType` — the 23 `UserInfo` blocks: component bit
-/// (declaration order = `getMask()`) and fixed block length. `BasicInfo` and
-/// `Clan` additionally carry `name.len()*2` / `title.len()*2` bytes.
-///
-/// As with [`InventorySlot`], `values()` and `getMask()` are derived from the
-/// declaration — the block order is the mask and must not be restated.
+/// Declaration order is the component mask.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Ordinalize)]
 #[repr(usize)]
 #[ordinalize(variants(pub const VALUES, doc = "Java `UserInfoType.values()`."))]
@@ -197,8 +171,6 @@ pub enum UserInfoType {
 }
 
 impl UserInfoType {
-    /// Java `getBlockLength()` — the fixed byte size of this block (including
-    /// its own 2-byte length prefix where the packet writes one).
     #[must_use]
     #[expect(
         clippy::match_same_arms,
@@ -233,10 +205,7 @@ impl UserInfoType {
     }
 }
 
-/// Port of `enums/NpcInfoType` — the `NpcInfo` component blocks. Unlike
-/// `UserInfoType` the component bits are *not* contiguous (0x0C/0x0D and
-/// 0x14/0x15 are unnamed always-on gaps, pre-set in the packet's initial mask
-/// bytes), so the discriminants are explicit.
+/// The component bits are not contiguous, hence the explicit discriminants.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NpcInfoType {
     Id = 0x00,
@@ -276,14 +245,11 @@ pub enum NpcInfoType {
 }
 
 impl NpcInfoType {
-    /// Java `getMask()`.
     #[must_use]
     pub fn mask(self) -> usize {
         self as usize
     }
 
-    /// Java `getBlockLength()` (strings add `chars * 2` on top — see
-    /// `NpcInfo.calcBlockSize`).
     #[must_use]
     #[expect(
         clippy::match_same_arms,
@@ -329,23 +295,8 @@ impl NpcInfoType {
     }
 }
 
-/// Port of `enums/ChatType` — the `Say2` channel ids the client sends and
-/// `CreatureSay` echoes back. Only the channels the chat slice handles are
-/// listed; unknown ids are dropped by the handler (Java disconnects — see the
-/// G10 plan's deviations).
-///
-/// The variants are declared out of numeric order (they are grouped by the
-/// slice that introduced them), so the discriminants carry the ids and
-/// `Ordinalize` derives the lookup from them — a hand-written inverse would
-/// have to be re-sorted by hand every time a channel joins the list.
-///
-/// The names are Java's constants, which is what `BanChatChannels` spells.
-/// **They must cover every name the shipped ini uses.** Java resolves them with
-/// `Enum.valueOf(ChatType.class, chatId)` under a `catch (NumberFormatException)`
-/// — which does *not* catch the `IllegalArgumentException` a bad name throws —
-/// so upstream an unknown channel aborts config loading outright. Warning and
-/// skipping is the gentler deviation, but it means a name missing here silently
-/// drops a channel from the ban list instead of failing loudly.
+/// Discriminants are the client's channel ids. The names must cover every one
+/// `BanChatChannels` uses, or that channel silently drops from the ban list.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Ordinalize, strum::EnumString)]
 #[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 #[repr(i32)]
@@ -358,57 +309,29 @@ pub enum ChatType {
     Whisper = 2,
     Party = 3,
     Clan = 4,
-    /// Petitioner→GM line during a petition consultation (G31).
     PetitionPlayer = 6,
-    /// GM→petitioner line during a petition consultation (G31).
     PetitionGm = 7,
     Trade = 8,
-    /// `ChatType.PARTYMATCH_ROOM` — chat inside a party matching room (G30).
     #[strum(serialize = "PARTYMATCH_ROOM")]
     PartyMatchRoom = 14,
-    /// `ChatType.PARTYROOM_COMMANDER` — the "Command Channel" chat line only
-    /// the CC leader may speak on; every channel member hears it.
     PartyroomCommander = 15,
-    /// `ChatType.PARTYROOM_ALL` — the CC chat line any party leader in the
-    /// channel may speak on; every channel member hears it.
     PartyroomAll = 16,
     Alliance = 9,
-    /// `ChatType.HERO_VOICE` — used server-side for the "Petition System"
-    /// broadcast to GMs (G31); also hero global chat.
     HeroVoice = 17,
-    /// Server-wide announcements (`Broadcast.toAllOnlinePlayers(String)` →
-    /// `CreatureSay(ChatType.ANNOUNCEMENT, ...)`) — server-sent only (G28).
     Announcement = 10,
-    /// `ChatType.CRITICAL_ANNOUNCE` — the critical announcements of
-    /// `//announce_crit` and the announcements table, server-sent only.
     #[strum(disabled)]
     CriticalAnnounce = 18,
-    /// Ferry announcements (`CreatureSay(ChatType.BOAT, ...)`) — server-sent only.
     Boat = 11,
-    /// `ChatType.BATTLEFIELD` — server-sent only here: `EnterWorld`'s
-    /// "\[SERVER\] Next restart is scheduled at …" line.
     #[strum(disabled)]
     Battlefield = 20,
-    /// `ChatType.NPC_GENERAL` — server-sent only: `//targetsay` on an NPC.
     #[strum(disabled)]
     NpcGeneral = 22,
-    /// `ChatType.NPC_SHOUT` — server-sent only: the Kratei's Cube manager's
-    /// `CreatureSay` shouts.
     #[strum(disabled)]
     NpcShout = 23,
-    /// `ChatType.WORLD` — the server-wide channel handled by
-    /// `handlers/chathandlers/ChatWorld.java`: a minimum level, a daily point
-    /// quota and a per-speaker reuse window, then a broadcast to every online
-    /// player. Enabled on this dist (`WorldChatEnabled = True`).
-    ///
-    /// The speaker's remaining quota goes out as `ExWorldChatCnt` (ex-opcode
-    /// `0x175`). `BanChatChannels` names `WORLD` too.
     World = 25,
 }
 
-/// Port of `enums/FlyType`, written into `FlyToLocation` as its ordinal. Every
-/// variant is named because the ordinal *is* the wire value and a gap would
-/// silently shift the rest.
+/// The ordinal is the wire value, so a missing variant would shift the rest.
 #[derive(
     Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
 )]
@@ -417,7 +340,6 @@ pub enum ChatType {
 pub enum FlyType {
     ThrowUp = 0,
     ThrowHorizontal = 1,
-    /// "No effect" — a straight slide with no animation.
     Dummy = 2,
     Charge = 3,
     PushHorizontal = 4,
@@ -428,34 +350,17 @@ pub enum FlyType {
     WarpForward = 9,
 }
 
-/// Port of `enums/AdminTeleportType` — the GM "Additional Movement Options"
-/// click-to-move modes (`html/admin/move.htm`). The mode is a *latch* on the
-/// GM: once armed, the next `MoveToLocation` click is consumed by the
-/// matching branch instead of starting an ordinary walk. Never persisted
-/// (Java: a plain `Player` field defaulting to `NORMAL`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum AdminTeleportType {
-    /// Ordinary movement — the click starts a walk.
     #[default]
     Normal,
-    /// `//instant_move` ("Demonic mode") — the click teleports the GM there.
-    /// One-shot: the latch falls back to [`Normal`](Self::Normal) after it fires.
     Demonic,
-    /// `//teleto sayune` ("Sayune mode") — the click slides the GM there
-    /// without a loading screen. One-shot, like `Demonic`.
     Sayune,
-    /// `//teleto charge` ("Charge mode") — the click slides the GM there with
-    /// the charge animation. **Sticky**: Java never resets this one, so every
-    /// subsequent click charges until `//teleto end`.
+    /// Sticky: every click charges until `//teleto end`.
     Charge,
-    /// `//zone_build_toggle` ("Enable Draw") — each click records a zone
-    /// point instead of walking. Sticky until toggled off.
     ZonePoint,
 }
 
-/// Java `Faction`: the guilds and clans a player earns amity with. The
-/// point ladder per level and the player variable that keeps the points are
-/// the enum's own data, as in Java: the variable carries the enum's name.
 #[derive(
     Debug,
     Clone,
@@ -480,7 +385,6 @@ pub enum Faction {
 }
 
 impl Faction {
-    /// Every faction, in id order — the rows of the factions window.
     pub const ALL: [Faction; 8] = [
         Faction::BlackbirdClan,
         Faction::MotherTreeGuardians,
@@ -497,7 +401,6 @@ impl Faction {
         self as i32 + 1
     }
 
-    /// The most points each level holds, from level 0.
     #[must_use]
     pub fn points(self) -> &'static [i32] {
         match self {
@@ -525,9 +428,6 @@ impl Faction {
 mod tests {
     use super::*;
 
-    /// `ChatType`'s discriminants are the `Say2`/`CreatureSay` channel ids and
-    /// the variants are *not* declared in numeric order, so the ids are pinned
-    /// against Java here rather than left to be read off the declaration.
     #[test]
     fn chat_type_ids_match_java_and_round_trip() {
         let expected = [
@@ -555,15 +455,11 @@ mod tests {
             assert_eq!(channel.client_id(), id, "{channel:?}");
             assert_eq!(ChatType::from_client_id(id), Some(channel));
         }
-        // The gaps Java fills with channels this port drops, plus either end.
         for id in [i32::MIN, -1, 5, 12, 13, 19, 24, 26, i32::MAX] {
             assert_eq!(ChatType::from_client_id(id), None, "{id}");
         }
     }
 
-    /// For both mask enums the declaration order *is* the component bit, so
-    /// `VALUES` must stay index-aligned with `mask()` and keep Java's length —
-    /// a reordered or inserted variant shifts every later block's bit.
     #[test]
     fn mask_enums_are_index_aligned() {
         assert_eq!(InventorySlot::VALUES.len(), 38);
@@ -584,9 +480,6 @@ mod tests {
         assert_eq!(UserInfoType::TrueHero.mask(), 22);
     }
 
-    /// `Race`'s ordinal is the wire value and the stored `Player.race` byte;
-    /// the monster-flavor variants share the enum, so the playable six must
-    /// keep the low slots (see the type's doc comment).
     #[test]
     fn race_ordinals_match_java() {
         let playable = [

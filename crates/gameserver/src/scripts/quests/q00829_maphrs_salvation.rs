@@ -1,8 +1,3 @@
-//! Maphrs Salvation (829) — port of
-//! `dist/game/data/scripts/quests/Q00829_MaphrsSalvation/`: A crate of the
-//! goods sent to Gludin, found for Blacksmith Kluto, daily, from 100. F176 on
-//! the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -21,10 +16,8 @@ const TRASPORT_GOODS_ITEM: i32 = 46373;
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34098-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34098-02.htm", Show),
     ("34098-03.htm", Show),
@@ -42,12 +35,9 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // Java: the finished-for-today page at either NPC, the new day's
-    // offer only at the start NPC.
-    // Java: the field NPC asks for the report at any step; its button
-    // pays at cond 2 only.
+    // The new day's offer is at the start NPC only; the field NPC asks for the
+    // report at any step, but its button pays at cond 2 only.
     (BLACKSMITH_KLUTO, DoneToday, "34098-06.html"),
     (BLACKSMITH_KLUTO, Created, "34098-01.htm"),
     (BLACKSMITH_KLUTO, Started, "34098-05.html"),

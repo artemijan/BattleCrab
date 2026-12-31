@@ -1,12 +1,3 @@
-//! The Dark Secret of Varka Silenos (10522) — port of
-//! `dist/game/data/scripts/quests/Q10522_TheDarkSecretOfVarkaSilenos/`: after
-//! Navari's letter, Hansen has an Ertheia fighter of 76–80 kill a hundred
-//! each of Embryo's backup shooters and wizards at the Varka Silenos
-//! Barracks. Every Varka killed calls one up to avenge it, a wizard for the
-//! casters and a shooter for the rest, and they keep coming after the count
-//! is full. F176: the start button checks nothing; the port checks race,
-//! class group and level.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Category, Levels, Race},
@@ -24,21 +15,8 @@ pub const QUEST_NAME: &str = "Q10522_TheDarkSecretOfVarkaSilenos";
 const HANSEN: i32 = 33853;
 const BACKUP_SHOOTER: i32 = 27514;
 const BACKUP_WIZARD: i32 = 27515;
-/// The ones that call up a backup shooter.
-const SOLDIERS: [i32; 7] = [
-    21350, // Varka Silenos Recruit
-    21351, // Varka Silenos Footman
-    21353, // Varka Silenos Scout
-    21354, // Varka Silenos Hunter
-    21369, // Varka's Commander
-    21370, // Varka's Elite Escort
-    21358, // Varka Silenos Warrior
-];
-/// The ones that call up a backup wizard.
-const CASTERS: [i32; 2] = [
-    21357, // Varka Silenos Shaman
-    21355, // Varka Silenos Priest
-];
+const SOLDIERS: [i32; 7] = [21350, 21351, 21353, 21354, 21369, 21370, 21358];
+const CASTERS: [i32; 2] = [21357, 21355];
 const KILL_NPCS: [i32; 11] = [
     BACKUP_SHOOTER,
     BACKUP_WIZARD,
@@ -62,14 +40,12 @@ const SECRET: DarkSecret = DarkSecret {
     casters: &CASTERS,
 };
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33853-00a.html"),
     (Category("FIGHTER_GROUP"), "33853-00a.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33853-00.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33853-02.htm", Show),
     ("33853-03.htm", Show),
@@ -80,7 +56,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33853-01.htm"),
     (ANY, At(1), "33853-05.html"),

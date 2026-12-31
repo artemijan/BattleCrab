@@ -1,7 +1,3 @@
-//! The gates of a castle under siege, the circlet of its owners, the
-//! Broadcasting Tower's pages, and the last counts of Krateis' Cube and the
-//! Underground Coliseum.
-
 use super::arena_event_tests::{Rx, clock, coliseum, cube, fight};
 use super::*;
 use crate::game_loop::combat::death::player_do_die;
@@ -17,8 +13,6 @@ const PLAYER: i32 = 2001;
 const OWNER: i32 = 2002;
 const GATE: i32 = 24_190_001;
 
-/// A castle whose siege is running over x 0..1000, a gate of it at x = 100
-/// (`test_door`: a thin wall across the x axis) and a player beside it.
 fn besieged_gate(show_hp: bool) -> (World, i32, Rx) {
     let (mut world, _tx, _db, _l) = test_world();
     insert_siege_zone(&mut world, CASTLE, 0, 1000, -1000, 1000);
@@ -35,8 +29,6 @@ fn gate_hp(world: &World, door: i32) -> i32 {
     world.comp::<Door>(door).current_hp
 }
 
-/// `DoorStat.getMaxHp` carries the castle upgrade into every reader: the
-/// packets, the HP percentage, the target window.
 #[test]
 fn an_upgraded_gate_shows_its_upgraded_maximum() {
     let (mut world, door, mut rx) = besieged_gate(true);
@@ -61,8 +53,6 @@ fn an_upgraded_gate_shows_its_upgraded_maximum() {
     assert_eq!(int_at(9), 3, "6 - ceil(1000 / 2000 * 6)");
 }
 
-/// `Door.isAutoAttackable`: a door that hides its HP is never attackable,
-/// the owning clan may not strike its own gate, and an NPC never.
 #[test]
 fn only_a_gate_that_shows_its_hp_and_not_its_owners() {
     let (world, door, _rx) = besieged_gate(false);
@@ -90,8 +80,7 @@ fn only_a_gate_that_shows_its_hp_and_not_its_owners() {
     ));
 }
 
-/// `Door.doDie` during a siege: the gate stays shut and broken (passable),
-/// the area hears system message 288, and the end of the siege raises it.
+/// A gate broken during a siege stays shut yet passable until the siege ends.
 #[test]
 fn a_gate_broken_in_a_siege_stays_shut_and_lets_everyone_through() {
     let (mut world, door, mut rx) = besieged_gate(true);
@@ -117,8 +106,6 @@ fn a_gate_broken_in_a_siege_stays_shut_and_lets_everyone_through() {
     assert!(blocked(&world), "raised, it blocks again");
 }
 
-/// `CastleManager.removeCirclet`: a member who is not logged in loses the
-/// circlet from the database, as Java's offline branch does.
 #[test]
 fn an_offline_members_circlet_is_deleted_from_the_database() {
     const OFFLINE: i32 = 0x1000_0042;
@@ -131,13 +118,10 @@ fn an_offline_members_circlet_is_deleted_from_the_database() {
             item_id: 6838,
         }
     )));
-    // No castle, no circlet, nothing sent.
     treasury::remove_circlet(&mut world, OFFLINE, 0);
     assert!(drain_db(&mut db).is_empty());
 }
 
-/// `BroadcastingTower.showChatWindow`: the tower's own pages, the Oracle set
-/// at the four Oracle spots.
 #[test]
 fn a_broadcasting_tower_shows_its_observation_pages() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -162,8 +146,6 @@ fn a_broadcasting_tower_shows_its_observation_pages() {
     );
 }
 
-/// A cube of two under way in which one has just killed the other, who is
-/// returned.
 pub(super) fn fallen_in_the_cube() -> (World, i32) {
     let (mut world, _, who, _rx) = cube(2);
     clock(&mut world, KrateisClock::Close);
@@ -174,14 +156,12 @@ pub(super) fn fallen_in_the_cube() -> (World, i32) {
     (world, b)
 }
 
-/// `player`'s client reports that it has loaded where they were sent.
 pub(super) fn arrive(world: &mut World, player: i32) {
     let client = crate::game_loop::helpers::client_for_player(world, player).unwrap();
     crate::game_loop::death::handle_appearing(world, client);
 }
 
-/// `RespawnTask`: the run that says "1" raises the fallen — nine seconds
-/// after the death, not ten.
+/// The fallen rise nine seconds after death, not ten.
 #[test]
 fn the_cube_raises_the_fallen_with_its_last_count() {
     let (mut world, b) = fallen_in_the_cube();
@@ -193,8 +173,6 @@ fn the_cube_raises_the_fallen_with_its_last_count() {
     assert!(!is_dead(&world, b), "up with the 1");
 }
 
-/// `UCTower.getTeam()` gives the towers their team circles, and only a kill
-/// by the other team counts a death and opens the room (`UCTeam.onKill`).
 #[test]
 fn coliseum_towers_wear_their_team_and_a_fall_is_no_kill() {
     let (mut world, _db, who, _rx, curator) = coliseum();
@@ -215,8 +193,6 @@ fn coliseum_towers_wear_their_team_and_a_fall_is_no_kill() {
     assert_eq!(fighter(&world, who[2]).room, room, "the room stays shut");
 }
 
-/// `IllegalPlayerActionTask` holds the `Player`: a GM who logs out in the five
-/// seconds is still a GM, and is not jailed.
 #[test]
 fn a_gm_who_logs_out_is_not_punished_for_an_illegal_action() {
     use data::model::punishment::{IllegalActionPunishment, PunishmentAffect, PunishmentType};

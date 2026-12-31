@@ -1,5 +1,3 @@
-//! Salvation clan contribution (pledge V2 ex 0x13E–0x140).
-
 use super::*;
 use crate::game_loop::clans::contribution;
 use commons::number::ToNumber;
@@ -22,7 +20,7 @@ fn setup() -> (
     UnboundedReceiver<bytes::Bytes>,
 ) {
     let (mut world, mut db_rx, _link_rx) = quest_test_world();
-    // The reward sits on the Transaction flood slot; these fixtures claim
+    // The reward shares the `Transaction` flood slot, and these fixtures claim
     // several times in one tick.
     world.cfg.flood_protector = data::config::FloodProtectorsConfig::disabled();
     let a = ingame_player(&mut world, 1, A, 0, 0, 0);
@@ -44,8 +42,6 @@ fn vars(world: &World, oid: i32) -> MemberContribution {
     contribution::of_player(world, oid)
 }
 
-/// The weekly score stops at `ClanContributionRequired` (100), the total
-/// does not; SM 1267 carries the full amount; nothing at the cap.
 #[test]
 fn increase_caps_the_weekly_score() {
     let (mut world, _db, mut a, _b) = setup();
@@ -78,8 +74,6 @@ fn contribution_info(pkts: &[Vec<u8>]) -> Option<Vec<i32>> {
     )
 }
 
-/// Info for this cycle and the last; the reward pays fame up to five times
-/// once the total reaches 100, then refuses.
 #[test]
 fn info_and_reward() {
     let (mut world, _db, mut a, _b) = setup();
@@ -94,7 +88,6 @@ fn info_and_reward() {
     send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_INFO, &[0]);
     assert_eq!(contribution_info(&drain(&mut a)).unwrap()[0], 9);
 
-    // Total 50 < 100: silent.
     send_ex(&mut world, 1, exop::EX_PLEDGE_CONTRIBUTION_REWARD, &[]);
     commons::assert_empty!(drain(&mut a));
 
@@ -116,9 +109,7 @@ fn info_and_reward() {
     );
 }
 
-/// The rank: every member, online ones from their variables and the offline
-/// one from its record, names padded to 24. A cycle other than 1 reads as the
-/// previous one (F11).
+/// Names are padded to 24; any cycle other than 1 reads as the previous one.
 #[test]
 fn rank_lists_online_and_offline_members() {
     let (mut world, _db, mut a, _b) = setup();
@@ -152,9 +143,6 @@ fn rank_lists_online_and_offline_members() {
     }
 }
 
-/// Wednesday: online and offline members alike move both scores to the
-/// previous keys and clear the weekly one (F9); the claim counter clears for
-/// everyone (F10).
 #[test]
 fn weekly_reset_moves_the_scores() {
     let (mut world, mut db_rx, _a, _b) = setup();
@@ -198,8 +186,6 @@ fn claims(world: &World, oid: i32) -> i32 {
         .get_int(CLAN_CONTRIBUTION_REWARDED_COUNT, 0)
 }
 
-/// Removing a member clears that member's pair only (F8): the other online
-/// member and the offline record keep theirs.
 #[test]
 fn member_removal_clears_only_the_leaver() {
     let (mut world, mut db_rx, _a, _b) = setup();
@@ -224,7 +210,6 @@ fn member_removal_clears_only_the_leaver() {
     );
 }
 
-/// A clan-war kill credits the killer, not the victim (F7).
 #[test]
 fn war_kill_credits_the_killer() {
     let (mut world, _db, _a, _b) = setup();

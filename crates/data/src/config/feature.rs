@@ -1,54 +1,22 @@
-//! `Feature.ini` — the residence-feature keys the port reads. Only the wyvern
-//! riding gates so far (the siege calendar and clan-hall data come from their
-//! own sources); the rest of the file lands with the subsystems that read it.
-
 use commons::config::{IniSection, PropertiesParser};
 
 #[derive(Debug, Clone)]
 pub struct FeatureConfig {
-    /// `AllowRideWyvernAlways` — ride wyvern ignoring the Seven Signs Seal of
-    /// Strife. **False** on this dist, which means every *castle* wyvern
-    /// manager serves the Dusk-block page (`wyvernmanager-dusk.html`) and only
-    /// a clan-hall manager can hand out wyverns — exactly Java's behavior
-    /// with Seven Signs removed from the codebase but the flag kept.
     pub allow_ride_wyvern_always: bool,
-    /// `AllowRideWyvernDuringSiege` — when false, the manager refuses while
-    /// its residence's siege is active or the player is inside an active siege
-    /// zone. **True** on this dist.
     pub allow_ride_wyvern_during_siege: bool,
-    /// `AllowRideMountsDuringSiege` (**False** here) — the strider/wolf
-    /// equivalent, read by `Player.mount` (which refuses inside a live siege
-    /// zone) and by `SiegeZone.onEnter` (which dismounts / untransforms a rider
-    /// who walks in).
     pub allow_ride_mounts_during_siege: bool,
-    /// `BuyTaxForNeutralSide` (15 here) — the percent a castle takes off every
-    /// taxed purchase made inside its tax zone while it is `NEUTRAL`.
-    /// Java `Config.CASTLE_BUY_TAX_NEUTRAL`, read by `Castle.getTaxPercent`.
     pub castle_buy_tax_neutral: i32,
-    /// `BuyTaxForLightSide` (0 here).
     pub castle_buy_tax_light: i32,
-    /// `BuyTaxForDarkSide` (30 here).
     pub castle_buy_tax_dark: i32,
-    /// `SellTaxForNeutralSide` (15 here). `TaxType.SELL` has **no consumer** in
-    /// this Java build (nothing calls `getTaxPercent(SELL)`), so the sell keys
-    /// are parsed for completeness and drive nothing — same as Java.
     pub castle_sell_tax_neutral: i32,
-    /// `SellTaxForLightSide` (0 here).
     pub castle_sell_tax_light: i32,
-    /// `SellTaxForDarkSide` (30 here).
     pub castle_sell_tax_dark: i32,
-    /// `CompleteAcademyMinPoints` (190) / `CompleteAcademyMaxPoints` (650) —
-    /// the clan-reputation reward for graduating an academy member, scaled by
-    /// the level they *joined* at: max at ≤16, min at ≥39, and
-    /// `max - (level - 16) * 20` in between (Java `Player.setClassId`).
+    /// Scaled by the level the member joined at: max at 16 or below, min at 39
+    /// or above, `max - (level - 16) * 20` in between.
     pub complete_academy_min_points: i32,
     pub complete_academy_max_points: i32,
-    /// `HeroPoints` (1000) — the clan reputation a clan of level ≥ 3 earns when
-    /// one of its members claims hero status (Java `Hero.claimHero`).
     pub hero_points: i32,
-    /// The castle-function fees (`Castle<X>FunctionFeeRatio` / `…FeeLvl1/2`,
-    /// Java `CS_*_FEE*`): rental cost per period, per function level. Ratios
-    /// are in milliseconds (the dist ships 7 days for every castle function).
+    /// Ratios are periods in milliseconds.
     pub cs_tele_fee_ratio: i64,
     pub cs_tele_fee: [i64; 2],
     pub cs_support_fee_ratio: i64,
@@ -59,73 +27,40 @@ pub struct FeatureConfig {
     pub cs_hpreg_fee: [i64; 2],
     pub cs_expreg_fee_ratio: i64,
     pub cs_expreg_fee: [i64; 2],
-    /// Door/wall upgrade prices (`OuterDoorUpgradePriceLvlN` …): indexed
-    /// `[type-1][slot]` where the slots hold the level 2 / 3 / 5 prices.
+    /// Indexed `[type-1][slot]`; the slots hold the level 2 / 3 / 5 prices.
     pub door_upgrade_price: [[i64; 3]; 3],
-    /// `TrapUpgradePriceLvlN` — the flame-tower (damage-zone) upgrade prices.
     pub trap_upgrade_price: [i64; 4],
 
-    // --- the clan-reputation economy -------------------------------------
-    /// `SiegeHourList` — the hours a castle owner may pick for their siege.
     pub siege_hour_list: Vec<u32>,
-    /// `TakeCastlePoints` — reputation the captor gains (`Castle
-    /// .updateClansReputation`). Capped by what the former owner *had* when
-    /// there was one, which is Java's `min(TAKE, maxreward)`.
     pub take_castle_points: i32,
-    /// `CastleDefendedPoints` — reputation for holding your own castle.
     pub castle_defended_points: i32,
-    /// `LooseCastlePoints` — reputation the former owner loses.
     pub loose_castle_points: i32,
-    /// `ReputationScorePerKill` — moved between clans on a mutual-war kill.
     pub reputation_score_per_kill: i32,
-    /// `ClanContributionRewardForRaid` — contribution per raid boss kill.
     pub clan_contribution_reward_for_raid: i32,
-    /// `ClanContributionRewardForEnemy` — contribution for a clan-war death.
     pub clan_contribution_reward_for_enemy: i32,
-    /// `ClanContributionRequired` — the weekly cap, and the total a reward
-    /// claim needs.
     pub clan_contribution_required: i32,
-    /// `ClanContributionFameReward` — fame per reward claim.
     pub clan_contribution_fame_reward: i32,
-    /// `CreateRoyalGuardCost` / `CreateKnightUnitCost` /
-    /// `ReinforceKnightUnitCost` — sub-pledge reputation prices.
     pub create_royal_guard_cost: i32,
     pub create_knight_unit_cost: i32,
     pub reinforce_knight_unit_cost: i32,
-    /// `FortressBloodOathCount` — Blood Oaths a fortress' owner gets with every
-    /// [`Self::fortress_update_minutes`].
     pub fortress_blood_oath_count: i32,
-    /// `Fortress<Teleport|Support|MpRegeneration|HpRegeneration|ExpRegeneration>
-    /// FunctionFeeRatio` and the two fees of each, by `Fort.FUNC_*`.
     pub fortress_fees: [FortFee; 5],
-    /// `FortressPeriodicUpdateFrequency`, in minutes.
     pub fortress_update_minutes: i32,
-    /// `FortressMaxSupplyLevel`.
     pub fortress_max_supply_level: i32,
-    /// `FortressFeeForCastle`.
     pub fortress_fee_for_castle: i64,
-    /// `FortressMaximumOwnTime`, in hours; 0 for ever.
+    /// Hours; 0 means forever.
     pub fortress_max_own_hours: i32,
-    /// `TakeFortPoints` / `LooseFortPoints` — reputation for taking a fortress
-    /// and for losing one.
     pub take_fort_points: i32,
     pub loose_fort_points: i32,
-    /// `KillBallistaPoints`.
     pub kill_ballista_points: i32,
-    /// `BloodAlliancePoints` / `BloodOathPoints` / `KnightsEpaulettePoints`
-    /// — the reputation the clan traders give for one Blood Alliance, ten
-    /// Blood Oaths and a hundred Knight's Epaulettes.
     pub blood_alliance_points: i32,
     pub blood_oath_points: i32,
     pub knights_epaulette_points: i32,
 }
 
-/// What one fortress function costs.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct FortFee {
-    /// How long a payment lasts, in milliseconds.
     pub rate_ms: i64,
-    /// Its two levels.
     pub fee: [i64; 2],
 }
 
@@ -137,7 +72,6 @@ impl FortFee {
         }
     }
 
-    /// `<ratio> FunctionFeeRatio`, `<fee>FeeLvl1`, `<fee>FeeLvl2`.
     fn read(p: &PropertiesParser, ratio: &str, fee: &str, d: Self) -> Self {
         Self {
             rate_ms: p.get_long(&format!("Fortress{ratio}FunctionFeeRatio"), d.rate_ms),
@@ -151,7 +85,6 @@ impl FortFee {
 
 impl Default for FeatureConfig {
     fn default() -> Self {
-        // Java's config defaults (== this dist's ini values).
         Self {
             allow_ride_wyvern_always: false,
             allow_ride_wyvern_during_siege: true,
@@ -194,8 +127,6 @@ impl Default for FeatureConfig {
             create_knight_unit_cost: 10_000,
             reinforce_knight_unit_cost: 5000,
             fortress_blood_oath_count: 1,
-            // By `FUNC_TELEPORT`, `_RESTORE_HP`, `_RESTORE_MP`, `_RESTORE_EXP`,
-            // `_SUPPORT`.
             fortress_fees: [
                 FortFee::new(604_800_000, 1000, 10_000),
                 FortFee::new(86_400_000, 2000, 3500),
@@ -378,8 +309,6 @@ mod tests {
         }
     }
 
-    /// The fees are indexed by `Fort.FUNC_*`, which is not the order of the
-    /// file, and the teleport fee's key is spelled unlike the others.
     #[test]
     fn a_fortress_fee_lands_on_its_function() {
         let f = feature(

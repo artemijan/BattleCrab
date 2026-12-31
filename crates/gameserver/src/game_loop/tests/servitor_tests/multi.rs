@@ -1,8 +1,3 @@
-//! `SummonMulti` — several servitors at once, paid for in summon points.
-//!
-//! Superior Summon Mastery (11254) grants `MAX_SUMMON_POINTS 4`; Summon Cute
-//! Bear (11256) costs 2, so two bears fit and a third does not.
-
 use super::*;
 use crate::game_loop::servitor::{servitors_of, summon_points_used};
 use data::model::skill::condition::SkillCondition;
@@ -30,7 +25,6 @@ fn multi_world() -> World {
     world
 }
 
-/// Learn the mastery, and Cute Bear too, which a relog re-casts.
 fn grant_points(world: &mut World) {
     let book = &mut world
         .comp_mut::<data::model::components::skills::SkillBook>(OWNER)
@@ -56,8 +50,6 @@ fn can_summon_bear(world: &World) -> bool {
     crate::game_loop::skills::conditions::check_for_test(world, OWNER, OWNER, &[cond])
 }
 
-/// Two bears at 2 points each fill the four; a third is refused by both the
-/// condition and the effect, and the first two stay out.
 #[test]
 fn two_bears_fit_and_a_third_does_not() {
     let mut world = multi_world();
@@ -73,7 +65,6 @@ fn two_bears_fit_and_a_third_does_not() {
     assert_eq!(servitors_of(&world, OWNER).len(), 2);
 }
 
-/// One ordinary, point-free servitor out refuses a multi summon beside it.
 #[test]
 fn a_lone_ordinary_servitor_refuses_a_multi_summon() {
     let mut world = multi_world();
@@ -82,7 +73,6 @@ fn a_lone_ordinary_servitor_refuses_a_multi_summon() {
     assert!(!can_summon_bear(&world));
 }
 
-/// An ordinary `Summon` sends every servitor home first.
 #[test]
 fn an_ordinary_summon_replaces_all_of_them() {
     let mut world = multi_world();
@@ -93,8 +83,6 @@ fn an_ordinary_summon_replaces_all_of_them() {
     assert_eq!(servitors_of(&world, OWNER), vec![panther]);
 }
 
-/// `ServitorHold` toggles every servitor; `UnsummonServitor` with one of
-/// them targeted dismisses only that one, and with no target the rest.
 #[test]
 fn orders_reach_every_servitor() {
     let mut world = multi_world();
@@ -120,7 +108,6 @@ fn orders_reach_every_servitor() {
     commons::assert_empty!(servitors_of(&world, OWNER));
 }
 
-/// Logout keeps a row per servitor, and login brings both back.
 #[test]
 fn both_bears_come_back_after_a_relog() {
     let mut world = multi_world();
@@ -141,8 +128,6 @@ fn both_bears_come_back_after_a_relog() {
     assert_eq!(servitors_of(&world, OWNER).len(), 2);
 }
 
-/// Spirit of the Cat (929), a Summoner transformation, sends every servitor
-/// home.
 #[test]
 fn spirit_of_the_cat_unsummons_every_servitor() {
     let mut world = multi_world();
@@ -160,8 +145,8 @@ fn spirit_of_the_cat_unsummons_every_servitor() {
     commons::assert_empty!(servitors_of(&world, OWNER));
 }
 
-/// Servitor Balance Life (11299): the owner and both bears end on the
-/// pooled HP percentage — here (250 + 1000 + 1000) / 3000 = 75 %.
+/// The owner and both bears end on the pooled HP percentage: (250 + 1000 +
+/// 1000) / 3000 = 75 %.
 #[test]
 fn servitor_balance_life_pools_owner_and_servitors() {
     let mut world = multi_world();
@@ -187,8 +172,6 @@ fn servitor_balance_life_pools_owner_and_servitors() {
     }
 }
 
-/// Sacrificial Soul (11152) aimed at a summon kills every servitor and says
-/// so; aimed at anything else it does nothing.
 #[test]
 fn sacrificial_soul_kills_every_servitor() {
     let mut world = multi_world();

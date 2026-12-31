@@ -1,9 +1,3 @@
-//! Port of `EnchantSkillGroupsData` (`data/EnchantSkillGroups.xml`) — the
-//! per-enchant-level cost/chance table for **skill** enchanting (30 levels on
-//! this dist; +1…+20 routes read levels 1–20, the file carries 30). The route
-//! map half of Java's class lives on `SkillData` (`enchant_routes`), filled
-//! during skill parse. `PLAN_G19_SKILL_ENCHANT.md`.
-
 use crate::xml::XmlTable;
 use rustc_hash::FxHashMap;
 
@@ -11,27 +5,20 @@ use crate::xml;
 use crate::xml::attr_str;
 use quick_xml::events::Event;
 
-/// One `<enchant level=…>` row: everything keyed by the enchant **type**
-/// (`NORMAL` / `BLESSED` / `CHANGE` / `IMMORTAL` — the book families).
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnchantSkillCost {
     pub level: i32,
-    /// `enchantFailLevel` — the sub-level step a failed NORMAL enchant drops
-    /// back to (0 = lose the whole route's progress).
+    /// Sub-level a failed NORMAL enchant drops back to; 0 loses the whole
+    /// route's progress.
     pub enchant_fail_level: i32,
-    /// `<sps><sp amount type/>` — the SP price.
     pub sp: FxHashMap<String, i64>,
-    /// `<chances><chance value type/>` — success %. Types absent here
-    /// (`CHANGE`, `IMMORTAL`) never fail in Java.
+    /// Success percent; types absent here never fail.
     pub chance: FxHashMap<String, i32>,
-    /// `<items><item id count type/>` — the required items (Giant's Codex
-    /// variants + adena).
     pub items: FxHashMap<String, Vec<(i32, i64)>>,
 }
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnchantSkillGroups {
-    /// Keyed by enchant level (1-based).
     levels: FxHashMap<i32, EnchantSkillCost>,
 }
 
@@ -110,8 +97,6 @@ impl EnchantSkillGroups {
         Self::default()
     }
 
-    /// The cost row for enchanting *to* sub-step `n` of a route (Java indexes
-    /// the table by `subLevel % 1000`).
     #[must_use]
     pub fn cost_for(&self, enchant_level: i32) -> Option<&EnchantSkillCost> {
         self.levels.get(&enchant_level)
@@ -137,7 +122,6 @@ impl EnchantSkillGroups {
 mod tests {
     use super::*;
 
-    /// One row per `<enchant>`, its prices and chances keyed by the book type.
     #[test]
     fn enchant_rows_are_keyed_by_level_and_book_type() {
         let groups = xml::parsed(

@@ -1,17 +1,3 @@
-//! `AdminOlympiad`: `//olympiad_game <name>` pits the GM against a player in
-//! a free stadium, and `//addolypoints`, `//removeolypoints`,
-//! `//setolypoints` edit the targeted noble's Olympiad points.
-//!
-//! **F163:** Java reads the number with a bare `nextToken()`, so a command
-//! typed without one throws instead of printing its syntax line; here it
-//! prints the line. It also lets `//olympiad_game` pull a player who is
-//! fighting in one stadium into a second; here a fighter counts as
-//! registered and is refused.
-//!
-//! **F164:** Java's `//setolypoints N` stores *old − N* and its range check
-//! `(points < 1) && (points > 1000)` can never hold. Here the points become
-//! N, and N above 1000 is refused with Java's message.
-
 use super::send_message;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers::send_sm_bare_to_client;
@@ -36,13 +22,12 @@ pub(super) fn admin_olympiad(
     }
 }
 
-/// `Player.toString()`: `Player:<name>[<object id>]`.
 fn describe(world: &World, object_id: i32) -> String {
     let name = crate::game_loop::helpers::player_name_or_empty(world, object_id);
     format!("Player:{name}[{object_id}]")
 }
 
-/// `Olympiad.getNoblePoints`, which creates the noble's row on first read.
+/// The noble's row is created on first read.
 fn noble_points(world: &mut World, object_id: i32) -> i32 {
     let Some((base, name)) = world
         .objects
@@ -57,7 +42,6 @@ fn noble_points(world: &mut World, object_id: i32) -> i32 {
         .noble_points_or_create(object_id, base, &name, start)
 }
 
-/// `AdminOlympiad.checkplayer`.
 fn check_player(world: &mut World, client_id: u32, object_id: i32) -> bool {
     let Some((sub, class_id)) = world
         .objects
@@ -89,8 +73,6 @@ fn check_player(world: &mut World, client_id: u32, object_id: i32) -> bool {
     }
 }
 
-/// `//olympiad_game <name>`: the GM and the player in the first idle
-/// stadium, as an all-class bout. No idle stadium: nothing happens.
 fn olympiad_game(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(name) = args.first() else {
         send_message(world, client_id, "Syntax: //olympiad_game <player name>");
@@ -115,12 +97,10 @@ fn olympiad_game(world: &mut World, client_id: u32, object_id: i32, args: &[&str
     olympiad::matches::start_match(world, arena, CompetitionType::NonClassed, object_id, player);
 }
 
-/// The targeted player for the points commands (`target.asPlayer()`).
 fn target_player(world: &World, object_id: i32) -> Option<i32> {
     target::current(world, object_id).filter(|t| world.objects.has_component::<Player>(t))
 }
 
-/// `AdminOlympiad.parseInt`: digits only (`StringUtil.isNumeric`), else none.
 fn parse_points(args: &[&str]) -> Option<i32> {
     args.first()
         .filter(|a| !a.is_empty() && a.bytes().all(|b| b.is_ascii_digit()))
@@ -141,8 +121,6 @@ fn usage(world: &World, client_id: u32, verb: &str, command: &str) {
     );
 }
 
-/// The checks the three points commands share: a player target, a number,
-/// and noblesse. Returns the target and the number.
 fn points_target(
     world: &World,
     client_id: u32,
@@ -211,7 +189,7 @@ fn remove_points(world: &mut World, client_id: u32, object_id: i32, args: &[&str
     ) else {
         return;
     };
-    // `getNobleStats` without creating: a noble who never played is refused.
+    // Read without creating the row: a noble who never played is refused.
     let Some(old) = world.olympiad.nobles.get(&player).map(|n| n.points) else {
         send_message(
             world,
@@ -237,7 +215,6 @@ fn set_points(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) 
         );
         return;
     }
-    // `getPlayerSet` creates the row for a noble who never played.
     noble_points(world, player);
     set_noble_points(world, client_id, player, val);
 }

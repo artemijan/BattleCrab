@@ -1,8 +1,5 @@
-/**
- * Class and race names by id, as the client numbers them
- * (`ClassId` / `Race`). The server sends ids only; names are display-side.
- * Ids past 118 carry the names of the server's `classList.xml`.
- */
+// The client's class and race ids. Names past class 118 are from the server's
+// `classList.xml`.
 
 const CLASS_NAMES: Record<number, string> = {
   0: "Human Fighter",

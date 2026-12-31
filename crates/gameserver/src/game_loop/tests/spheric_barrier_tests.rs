@@ -1,5 +1,3 @@
-//! `SphericBarrier` (Spallation), from Salvation's Java (Essence has none).
-
 use super::*;
 use data::model::skill::effects::SkillEffect;
 use network::server_packets::sm_ids;
@@ -8,7 +6,6 @@ const BEARER: i32 = 3001;
 const NEAR: i32 = 3002;
 const FAR: i32 = 3003;
 
-/// Spallation (range 150) on the bearer, a player 100 away and one 400 away.
 fn barrier_world() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
@@ -27,7 +24,6 @@ fn barrier_world() -> (
     (world, near, far)
 }
 
-/// A hit from beyond the range is zeroed; one from inside is left alone.
 #[test]
 fn damage_from_outside_the_barrier_is_zeroed() {
     let (mut world, _near, _far) = barrier_world();
@@ -48,11 +44,9 @@ fn damage_from_outside_the_barrier_is_zeroed() {
     );
 }
 
-/// A debuff cast from beyond the range is resisted, and the caster told so.
 #[test]
 fn a_debuff_from_outside_the_barrier_is_resisted() {
     let (mut world, mut near, mut far) = barrier_world();
-    // An always-landing debuff: Eva's Breath under another id.
     let debuff = model::skill::Skill {
         id: 9972,
         ..dist::skills().get(14577, 1).unwrap().clone()

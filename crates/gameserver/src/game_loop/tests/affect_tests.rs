@@ -1,6 +1,3 @@
-//! Affect scopes (G19): the sweep that turns one primary target into the set a
-//! skill actually lands on, the friend/foe filter, and toggle on/off.
-
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 
@@ -13,14 +10,13 @@ use data::model::stats::{Stat, StatModifierType};
 const CASTER: i32 = 2001;
 const CID: u32 = 1;
 
-/// A hostile skill with a stat debuff, for the tests to reshape per case.
 fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> Skill {
     Skill {
         id,
         operate_type: OperateType::Active,
         target_type: TargetType::Enemy,
         magic_type: 1,
-        effect_point: -100, // bad skill
+        effect_point: -100,
         cast_range: 900,
         effect_range: 1000,
         hit_time: 100,
@@ -39,8 +35,6 @@ fn aoe_skill(id: i32, scope: AffectScope, object: AffectObject, range: i32) -> S
     }
 }
 
-/// Put three monsters around the origin: two inside a 200-unit sweep, one far
-/// outside it.
 fn spawn_cluster(world: &mut World) -> (i32, i32, i32) {
     let (a, b, far) = (NPC_OID, NPC_OID + 1, NPC_OID + 2);
     add_test_npc(world, a, 20001, "Monster", 5, 0, 0, 0);
@@ -49,15 +43,12 @@ fn spawn_cluster(world: &mut World) -> (i32, i32, i32) {
     (a, b, far)
 }
 
-/// The caster at the origin, with [`spawn_cluster`] around them.
 fn caster_at_a_cluster() -> (World, UnboundedReceiver<bytes::Bytes>, (i32, i32, i32)) {
     let (mut world, out) = with_caster(cast_test_world().0, CASTER);
     let mobs = spawn_cluster(&mut world);
     (world, out, mobs)
 }
 
-/// The caster and another player 100 apart, with [`spawn_cluster`] around the
-/// caster: what each is sent, the other one, and the nearest mob.
 fn two_players_at_a_cluster(
     world: World,
 ) -> (World, [UnboundedReceiver<bytes::Bytes>; 2], i32, i32) {
@@ -67,15 +58,6 @@ fn two_players_at_a_cluster(
     (world, out, other, mob)
 }
 
-// ---------------------------------------------------------------------------
-// Scope sweeps
-// ---------------------------------------------------------------------------
-
-/// SINGLE resolves to exactly its primary target. RANGE puts the target first
-/// and sweeps everything within `affect_range` of **it**; a range of 0 (a scope
-/// with no radius in the XML) is the target alone rather than the world. An
-/// ordinary `AoE` takes no corpse, and `NOT_FRIEND` keeps the caster out of their
-/// own even when they stand inside its radius.
 #[test]
 fn range_scope_sweeps_the_living_enemies_around_the_target() {
     let (mut world, _out, (a, b, _far)) = caster_at_a_cluster();
@@ -98,18 +80,10 @@ fn range_scope_sweeps_the_living_enemies_around_the_target() {
     }
 }
 
-/// `POINT_BLANK` rings the **target** — `PointBlank.java` is
-/// `forEachVisibleObjectInRange(target, …)`, the same reference object
-/// `Range.java` uses — and, unlike RANGE, the target itself is left out of its
-/// own blast: `Range.java` re-adds the object of origin, `PointBlank.java` has
-/// no such line. The port once believed the ring caster-centred, which is
-/// invisible for the 757 `SELF` point-blank skills (target *is* the caster;
-/// Catherok's Stun 4072 is one) and wrong for the 19 that aren't.
 #[test]
 fn point_blank_rings_its_target_and_spares_it() {
     let (mut world, _db, _l) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    // `beside` hugs the target 400 off; `near_caster` hugs the caster.
     let (near_caster, target, beside) = (NPC_OID, NPC_OID + 1, NPC_OID + 2);
     for (oid, x) in [(near_caster, 120), (target, 400), (beside, 450)] {
         add_test_npc(&mut world, oid, 20001, "Monster", 5, x, 0, 0);
@@ -120,7 +94,6 @@ fn point_blank_rings_its_target_and_spares_it() {
         vec![beside],
         "the ring is around the target and does not take it"
     );
-    // `SELF` resolves target == caster.
     assert_eq!(
         targets_affected(&mut world, CASTER, CASTER, &skill),
         vec![near_caster],
@@ -128,21 +101,18 @@ fn point_blank_rings_its_target_and_spares_it() {
     );
 }
 
-/// `affectLimit` caps how many extra targets a sweep may pick up. The primary
-/// target counts toward the cap, so a limit of 1 means "the target only".
 #[test]
 fn affect_limit_caps_the_sweep() {
     let (mut world, _out, (a, b, _far)) = caster_at_a_cluster();
     add_test_npc(&mut world, NPC_OID + 3, 20001, "Monster", 5, 120, 0, 0);
 
     let mut skill = aoe_skill(9005, AffectScope::Range, AffectObject::NotFriend, 300);
-    skill.affect_limit = (1, 0); // min 1, no random spread
+    skill.affect_limit = (1, 0);
     assert_eq!(targets_affected(&mut world, CASTER, a, &skill).len(), 1);
 
     skill.affect_limit = (2, 0);
     assert_eq!(targets_affected(&mut world, CASTER, a, &skill).len(), 2);
 
-    // Uncapped: the whole cluster inside 300 units.
     skill.affect_limit = (0, 0);
     let hit = targets_affected(&mut world, CASTER, a, &skill);
     assert!(
@@ -153,13 +123,6 @@ fn affect_limit_caps_the_sweep() {
     assert!(hit.contains(&b));
 }
 
-// ---------------------------------------------------------------------------
-// Affect-object filtering
-// ---------------------------------------------------------------------------
-
-/// A party mate is a "friend": a `NOT_FRIEND` `AoE` skips them, while a FRIEND
-/// scope picks them up. This is the filter that stops an `AoE` nuke from
-/// shredding your own party.
 #[test]
 fn party_mates_are_friends() {
     let (mut world, _out, mate, a) = two_players_at_a_cluster(cast_test_world().0);
@@ -181,8 +144,6 @@ fn party_mates_are_friends() {
     );
 }
 
-/// Java `NotFriend`'s summon line: an unflagged stranger is no enemy of a
-/// summon's area skill, except the one the summon is aiming at.
 #[test]
 fn a_summons_own_target_is_not_a_friend() {
     use data::model::components::combat::Casting;
@@ -211,9 +172,6 @@ fn a_summons_own_target_is_not_a_friend() {
     assert!(!not_friend(&world, aimed), "a party mate stays a friend");
 }
 
-/// `NOT_FRIEND_PC` / `FRIEND_PC` (Dual - Yoke of the Giants and the party
-/// heals): Java's handlers open with `!target.isPlayer()`, so a monster is
-/// neither, whatever the general rule says of it.
 #[test]
 fn the_pc_affect_objects_take_players_only() {
     let (mut world, _out, mate, mob) = two_players_at_a_cluster(combat_test_world().0);
@@ -227,8 +185,6 @@ fn the_pc_affect_objects_take_players_only() {
     assert!(!passes(&world, mate, AffectObject::NotFriendPc));
 }
 
-/// PARTY scope reaches the target's party regardless of who is nearby, and an
-/// unpartied target is simply "a party of one".
 #[test]
 fn party_scope_covers_the_party() {
     let (mut world, _db, _l) = cast_test_world();
@@ -237,9 +193,8 @@ fn party_scope_covers_the_party() {
     let _out2 = ingame_caster(&mut world, 2, mate, 100, 0);
 
     let mut skill = aoe_skill(9010, AffectScope::Party, AffectObject::Friend, 1000);
-    skill.effect_point = 100; // a party buff is a good skill
+    skill.effect_point = 100;
 
-    // Unpartied: only the target.
     assert_eq!(
         targets_affected(&mut world, CASTER, CASTER, &skill),
         vec![CASTER]
@@ -253,24 +208,18 @@ fn party_scope_covers_the_party() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Toggles
-// ---------------------------------------------------------------------------
-
 fn toggle_skill(id: i32, group: i32) -> Skill {
     let mut s = aoe_skill(id, AffectScope::Single, AffectObject::All, 0);
     s.operate_type = OperateType::Toggle;
     s.target_type = TargetType::None_;
     s.effect_point = 0;
-    s.abnormal_time = 0; // toggles carry no duration — on until switched off
+    s.abnormal_time = 0;
     s.abnormal_type = format!("TOGGLE{id}");
     s.is_debuff = false;
     s.toggle_group_id = group;
     s
 }
 
-/// A toggle switches on when first used and **off** when used again — the
-/// recast casts nothing, it just strips the effect.
 #[test]
 fn toggle_switches_on_and_off() {
     let (mut world, _db, _l) = cast_test_world();
@@ -278,7 +227,6 @@ fn toggle_switches_on_and_off() {
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     learn_skill(&mut world, CASTER, &skill);
 
-    // On: toggles are instant, so the buff is live without advancing any ticks.
     use_magic(&mut world, CID, CASTER, 9100, false, false);
     assert!(
         has_buff(&world, CASTER, 9100),
@@ -289,7 +237,6 @@ fn toggle_switches_on_and_off() {
         "a toggle is an instant cast — it never occupies the cast bar"
     );
 
-    // Off: the recast strips it.
     use_magic(&mut world, CID, CASTER, 9100, false, false);
     assert!(
         !has_buff(&world, CASTER, 9100),
@@ -297,10 +244,6 @@ fn toggle_switches_on_and_off() {
     );
 }
 
-/// Toggles sharing a `toggleGroupId` are mutually exclusive — switching one on
-/// drops its siblings (`EffectList.stopAllTogglesOfGroup`). A recast switches
-/// a plain toggle off, but casts nothing on a *necessary* one
-/// (`Player.useMagic`): only a sibling takes that off.
 #[test]
 fn a_toggle_replaces_its_group_sibling_even_a_necessary_one() {
     for necessary in [false, true] {
@@ -332,14 +275,6 @@ fn a_toggle_replaces_its_group_sibling_even_a_necessary_one() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// End to end: the milestone gate
-// ---------------------------------------------------------------------------
-
-/// **G19 gate — "an `AoE` nuke hits a cluster".** Cast a real RANGE-scope nuke
-/// through the whole pipeline (`use_magic` → cast phases → `handle_skill_finish`
-/// → per-target effects) and confirm every mob in the sweep took damage while
-/// the one outside it did not.
 #[test]
 fn aoe_nuke_damages_the_whole_cluster() {
     let (mut world, _db, _l) = cast_test_world();
@@ -355,18 +290,15 @@ fn aoe_nuke_damages_the_whole_cluster() {
     let mut out = ingame_caster(&mut world, CID, CASTER, 0, 0);
     learn_skill(&mut world, CASTER, &nuke);
 
-    // Two mobs inside the 300 sweep of the primary target, one far outside.
     let (a, b, far) = spawn_cluster(&mut world);
     world.comp_mut::<TargetRef>(CASTER).0 = Some(a);
     let (a0, b0, far0) = (hp(&world, a), hp(&world, b), hp(&world, far));
     drain(&mut out);
 
     use_magic(&mut world, CID, CASTER, 9200, true, false);
-    // The cast is phased (not a toggle), so let it run to the finish.
     advance_ticks(&mut world, 60);
 
-    // `launchSkill` picks the targets and names every one of them in
-    // `MagicSkillLaunched`: count at 17, the ids from 21.
+    // `MagicSkillLaunched`: the target count is at 17, the ids from 21.
     let launched = drain(&mut out)
         .into_iter()
         .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_LAUNCHED)
@@ -392,17 +324,6 @@ fn aoe_nuke_damages_the_whole_cluster() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The DEAD_* family — mass resurrection (G19 sweep)
-// ---------------------------------------------------------------------------
-
-/// **`DEAD_PLEDGE` is the Bishop's Mass Resurrection**, and it is the only
-/// learnable skill in the whole previously-unported scope set. It picks up the
-/// caster's *dead* clan mates in range — and nobody else.
-///
-/// The three things that make it different from `PLEDGE` are all asserted
-/// here: the living are skipped, the origin (a `SELF` cast by a living caster)
-/// is filtered out rather than assumed in, and outsiders' corpses don't count.
 #[test]
 fn dead_pledge_scope_gathers_only_the_clans_corpses() {
     let (mut world, _db, _l) = cast_test_world();
@@ -423,7 +344,7 @@ fn dead_pledge_scope_gathers_only_the_clans_corpses() {
 
     let mut skill = aoe_skill(1254, AffectScope::DeadPledge, AffectObject::All, 1000);
     skill.target_type = TargetType::Self_;
-    skill.effect_point = 290; // a good skill
+    skill.effect_point = 290;
 
     let hit = targets_affected(&mut world, CASTER, CASTER, &skill);
     assert_eq!(
@@ -433,7 +354,6 @@ fn dead_pledge_scope_gathers_only_the_clans_corpses() {
          and the outsider's corpse is another clan's problem"
     );
 
-    // Out of range → nothing at all, and the caster is still not in the list.
     world.position_mut(dead_mate).x = 5000;
     assert!(
         targets_affected(&mut world, CASTER, CASTER, &skill).is_empty(),
@@ -441,8 +361,6 @@ fn dead_pledge_scope_gathers_only_the_clans_corpses() {
     );
 }
 
-/// `DEAD_PARTY` is the same shape over the party, and the affect limit counts
-/// corpses from zero (there is no "primary target" occupying the first slot).
 #[test]
 fn dead_party_scope_respects_the_affect_limit() {
     let (mut world, _db, _l) = cast_test_world();
@@ -473,12 +391,6 @@ fn dead_party_scope_respects_the_affect_limit() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The `TG` / `AU` toggle variants
-// ---------------------------------------------------------------------------
-
-/// `SkillOperateType.isNotBroadcastable()`: a `TG`/`AU` toggle switches on
-/// without a `MagicSkillUse`, where a plain `T` toggle sends one.
 #[test]
 fn a_not_broadcastable_toggle_switches_on_silently() {
     let (mut world, _db, _l) = cast_test_world();
@@ -504,21 +416,14 @@ fn a_not_broadcastable_toggle_switches_on_silently() {
         "a plain toggle still animates"
     );
 
-    // It is still a toggle: the recast switches it off.
     use_magic(&mut world, CID, CASTER, 9110, false, false);
     assert!(!has_buff(&world, CASTER, 9110));
 }
 
-// ---------------------------------------------------------------------------
-// `CallSkillOnActionTime` — the aura pulse
-// ---------------------------------------------------------------------------
-
 const AURA: i32 = 9130;
 const PULSE: i32 = 9131;
-/// `ticks 5 × EffectTickRatio 666 ms` in 100 ms game ticks.
 const PULSE_INTERVAL: u64 = 33;
 
-/// An `AU` toggle that pulses [`PULSE`] and does nothing else.
 fn aura_skill() -> Skill {
     let mut s = toggle_skill(AURA, 0);
     s.not_broadcastable = true;
@@ -531,8 +436,6 @@ fn aura_skill() -> Skill {
     s
 }
 
-/// The pulsed skill, shaped like the knight auras' party half (`A5`,
-/// `MY_PARTY` / `PARTY` / `FRIEND`, a short-lived `AURA` buff).
 fn party_pulse() -> Skill {
     let mut s = aoe_skill(PULSE, AffectScope::Party, AffectObject::Friend, 1000);
     s.target_type = TargetType::MyParty;
@@ -544,7 +447,6 @@ fn party_pulse() -> Skill {
     s
 }
 
-/// When `oid`'s [`PULSE`] buff runs out.
 fn pulse_expiry(world: &World, oid: i32) -> u64 {
     let buffs = &world.comp::<Buffs>(oid).0;
     let pulse = buffs.iter().find(|b| b.skill_id == PULSE);
@@ -559,9 +461,6 @@ fn switch_aura_on(world: &mut World, pulse: Skill) -> UnboundedReceiver<bytes::B
     out
 }
 
-/// A party aura reaches the holder's party and nobody else, keeps the buff
-/// refreshed while it is on, and lets it lapse once switched off. The holder
-/// never receives their own pulse — the aura blocks that abnormal type.
 #[test]
 fn a_party_aura_pulses_its_buff_onto_the_holders_party() {
     let (mut world, _db, _l) = cast_test_world();
@@ -587,13 +486,11 @@ fn a_party_aura_pulses_its_buff_onto_the_holders_party() {
         "the holder is immune to their own pulse"
     );
 
-    // The next pulse replaces the buff, pushing its expiry out.
     let first = pulse_expiry(&world, mate);
     world.tick += PULSE_INTERVAL;
     apply_due_tasks(&mut world);
     assert!(pulse_expiry(&world, mate) > first);
 
-    // Off: no more pulses, and the last one runs out on its own (6 s).
     use_magic(&mut world, CID, CASTER, AURA, false, false);
     assert!(!has_buff(&world, CASTER, AURA));
     world.tick += 100;
@@ -601,9 +498,6 @@ fn a_party_aura_pulses_its_buff_onto_the_holders_party() {
     assert!(!has_buff(&world, mate, PULSE));
 }
 
-/// Round 8: `skillSubLevel` picks the pulse's enchant route — an enchanted
-/// aura pulses the enchanted pulse (`SkillHolder(id, level, subLevel)`), not
-/// the plain one. Here the enchanted pulse lasts 60 s against the plain 6 s.
 #[test]
 fn an_enchanted_aura_pulses_the_enchanted_pulse() {
     let (mut world, _db, _l) = cast_test_world();
@@ -627,8 +521,6 @@ fn an_enchanted_aura_pulses_the_enchanted_pulse() {
     use_magic(&mut world, CID, CASTER, AURA, false, false);
     world.tick += PULSE_INTERVAL;
     apply_due_tasks(&mut world);
-    // 60 s is 600 game ticks; the plain pulse's 6 s (even doubled) is far
-    // below 300.
     let expiry = pulse_expiry(&world, mate);
     assert!(
         expiry > world.tick + 300,
@@ -637,8 +529,6 @@ fn an_enchanted_aura_pulses_the_enchanted_pulse() {
     );
 }
 
-/// `onStart` strips the pulsed abnormal type from the holder before blocking
-/// it — switching an aura on drops another knight's aura buff.
 #[test]
 fn switching_an_aura_on_strips_the_pulsed_abnormal_from_the_holder() {
     let (mut world, _db, _l) = cast_test_world();
@@ -651,8 +541,6 @@ fn switching_an_aura_on_strips_the_pulsed_abnormal_from_the_holder() {
     assert!(!has_buff(&world, CASTER, PULSE));
 }
 
-/// A hostile aura (`ENEMY` / `RANGE` / `NOT_FRIEND`) debuffs the monsters
-/// around the holder and leaves one far outside the range alone.
 #[test]
 fn an_enemy_aura_debuffs_the_monsters_in_range() {
     let (mut world, _db, _l) = cast_test_world();
@@ -670,9 +558,6 @@ fn an_enemy_aura_debuffs_the_monsters_in_range() {
     assert!(!has_buff(&world, far, PULSE));
 }
 
-/// A synergy (`A6`) pulse is exempt from the aura's block (`onStart` skips
-/// it) and lands on the holder each pulse (`applyEffects(effector,
-/// effector)`), with nobody else around.
 #[test]
 fn a_synergy_pulse_lands_on_the_holder() {
     let (mut world, _db, _l) = cast_test_world();
@@ -686,13 +571,6 @@ fn a_synergy_pulse_lands_on_the_holder() {
     assert!(has_buff(&world, CASTER, PULSE));
 }
 
-// ---------------------------------------------------------------------------
-// The four narrow affect objects
-// ---------------------------------------------------------------------------
-
-/// Sweeper Festival (444): `SELF` + `POINT_BLANK` + `OBJECT_DEAD_NPC_BODY`.
-/// `PointBlank.java` drops the dead for every affect object but this one, so
-/// the sweep comes back with the corpses and nothing else.
 #[test]
 fn dead_npc_body_point_blank_sweeps_only_corpses() {
     let (mut world, _out, (corpse, _alive, far)) = caster_at_a_cluster();
@@ -711,8 +589,6 @@ fn dead_npc_body_point_blank_sweeps_only_corpses() {
         "the live mob, the dead player and the corpse out of range all stay out"
     );
 
-    // `Range.java` has no such exemption: only the corpse target types keep
-    // the dead there.
     skill.affect_scope = AffectScope::Range;
     assert_eq!(
         targets_affected(&mut world, CASTER, CASTER, &skill),
@@ -721,7 +597,6 @@ fn dead_npc_body_point_blank_sweeps_only_corpses() {
     );
 }
 
-/// `INVISIBLE` is `target.isInvisible()` — the `//hide` flag here.
 #[test]
 fn invisible_passes_only_the_hidden() {
     use data::model::components::player::AdminFlags;
@@ -753,8 +628,6 @@ fn invisible_passes_only_the_hidden() {
     );
 }
 
-/// `HIDDEN_PLACE` is a bare `return false` in Java; `WYVERN_OBJECT` is
-/// membership of the `WYVERN_GROUP` category by npc id.
 #[test]
 fn hidden_place_passes_nothing_and_wyvern_object_reads_the_category() {
     let (mut world, _out, (wyvern, mob, _far)) = caster_at_a_cluster();
@@ -779,16 +652,9 @@ fn hidden_place_passes_nothing_and_wyvern_object_reads_the_category() {
     assert!(!passes(CASTER), "a player has no npc id to look up");
 }
 
-// ---------------------------------------------------------------------------
-// The seven narrow scopes
-// ---------------------------------------------------------------------------
-
-/// Caster partied with `mate`, clanned with `clannie`, and a `stranger` who is
-/// neither — the fixture both `PARTY_PLEDGE` scopes read.
 fn party_and_clan(world: &mut World) -> (i32, i32, i32) {
     let (mate, clannie, stranger) = (2002, 2003, 2004);
     for (cid, oid, x) in [(2, mate, 50), (3, clannie, 100), (4, stranger, 150)] {
-        // The receiver is dropped: nothing here reads the packets.
         let _ = ingame_caster(world, cid, oid, x, 0);
     }
     put_in_party(world, CASTER, mate);
@@ -798,8 +664,6 @@ fn party_and_clan(world: &mut World) -> (i32, i32, i32) {
     (mate, clannie, stranger)
 }
 
-/// `PARTY_PLEDGE` rejects a candidate only when it shares neither the clan
-/// nor the party; `DEAD_PARTY_PLEDGE` is the same membership over corpses.
 #[test]
 fn party_pledge_scopes_cover_the_party_and_the_clan() {
     let (mut world, _db, _l) = cast_test_world();
@@ -826,8 +690,6 @@ fn party_pledge_scopes_cover_the_party_and_the_clan() {
     );
 }
 
-/// `RANGE_SORT_BY_HP` hands the sweep back most-wounded first, the target
-/// sorted in with the rest rather than leading.
 #[test]
 fn range_sort_by_hp_orders_from_the_lowest_hp() {
     let (mut world, _out, (a, b, far)) = caster_at_a_cluster();
@@ -849,9 +711,6 @@ fn range_sort_by_hp_orders_from_the_lowest_hp() {
     assert!(!hit.contains(&far));
 }
 
-/// `STATIC_OBJECT_SCOPE` sweeps doors and nothing else — a `SELF` cast drops
-/// its own caster — and `HIDDEN_PLACE` then filters every one of them out,
-/// which is all Nornil's Power (2353) amounts to in Java.
 #[test]
 fn static_object_scope_sweeps_doors_only() {
     use data::door_data::DoorOpenMethod;
@@ -883,10 +742,6 @@ fn static_object_scope_sweeps_doors_only() {
     commons::assert_empty!(targets_affected(&mut world, CASTER, CASTER, &skill));
 }
 
-/// `VALAKAS_SCOPE` and `WYVERN_SCOPE` are empty bodies in Java, so the cast
-/// affects nobody — not even its own `SELF` target. Valakas casts Meteor Storm
-/// (4690) from his skill AI; reading the scope as single-target landed it on
-/// Valakas himself.
 #[test]
 fn valakas_and_wyvern_scopes_affect_nobody() {
     let (mut world, _db, _l) = cast_test_world();
@@ -910,8 +765,6 @@ fn valakas_and_wyvern_scopes_affect_nobody() {
     ));
 }
 
-/// `Friend.checkAffectedObject`'s last line: any neutral player, neither
-/// flagged nor a PK, is a friend; a flagged one or a PK is not.
 #[test]
 fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
     let (mut world, _db, _l) = cast_test_world();
@@ -934,19 +787,11 @@ fn a_neutral_stranger_is_a_friend_and_a_flagged_one_is_not() {
     assert!(!friend(&world), "flagged");
 }
 
-// ---------------------------------------------------------------------------
-// Parity round 11: targets, affect scopes, affect objects
-// ---------------------------------------------------------------------------
-
-/// A servitor of `owner` at `(x, 0)`, as `ServitorOf` makes one.
 fn servitor_at(world: &mut World, oid: i32, owner: i32, x: i32) {
     add_test_npc(world, oid, 12077, "Servitor", 5, x, 0, 0);
     world.set_summon_owner(oid, servitor_of(owner));
 }
 
-/// `Single.java` asks the affect object about the target: a `NOT_FRIEND` nuke
-/// forced onto a neutral player lands on nobody, the same nuke on a monster
-/// lands, and a GROUND single skill lands on the caster once.
 #[test]
 fn single_scope_asks_the_affect_object() {
     let (mut world, _out, stranger, mob) = two_players_at_a_cluster(cast_test_world().0);
@@ -963,9 +808,6 @@ fn single_scope_asks_the_affect_object() {
     );
 }
 
-/// The group scopes sweep playables and read a summon as its owner, run the
-/// target through the filter, and find nobody beyond it with no radius.
-/// `Party.java` leaves the caster out when the cast is aimed at someone else.
 #[test]
 fn group_scopes_take_summons_and_need_a_radius() {
     let (mut world, _db, _l) = cast_test_world();
@@ -984,28 +826,22 @@ fn group_scopes_take_summons_and_need_a_radius() {
     hit.sort_unstable();
     assert_eq!(hit, vec![CASTER, mate, mates_pet], "the mate's summon too");
 
-    // Aimed at the mate (MY_PARTY): the caster is left out.
     let hit = targets_affected(&mut world, CASTER, mate, &skill);
     assert_eq!(hit.first(), Some(&mate));
     assert!(!hit.contains(&CASTER), "the caster is not the target");
 
-    // No radius: Java's sweep of 0 finds nobody but the target.
     skill.affect_range = 0;
     assert_eq!(
         targets_affected(&mut world, CASTER, CASTER, &skill),
         vec![CASTER]
     );
 
-    // A dead target is filtered like everyone else.
     skill.affect_range = 1000;
     mark_dead(&mut world, mate);
     let hit = targets_affected(&mut world, CASTER, mate, &skill);
     assert!(!hit.contains(&mate) && !hit.contains(&mates_pet));
 }
 
-/// "Prevent monsters buffing playables": a monster's good skill sweeps no
-/// player in, but the player it was aimed at keeps it (J, fixed: Java drops
-/// the aimed target too, so `Maguen.java`'s plasma never lands).
 #[test]
 fn a_monsters_buff_never_lands_on_a_playable() {
     let (mut world, _out, (mob, _b, _far)) = caster_at_a_cluster();
@@ -1030,9 +866,6 @@ fn a_monsters_buff_never_lands_on_a_playable() {
     );
 }
 
-/// `Clan.java`: the caster itself always; a summon caster reads its owner's
-/// clan; a summon has no clan of its own. `ObjectDeadNpcBody` takes no
-/// summon, which `isNpc()` is not.
 #[test]
 fn clan_and_dead_npc_body_objects() {
     let (mut world, _db, _l) = cast_test_world();
@@ -1079,8 +912,6 @@ fn clan_and_dead_npc_body_objects() {
     ));
 }
 
-/// `NotFriend`: a Broadcasting Tower spectator is no enemy either
-/// (`inObserverMode()`).
 #[test]
 fn an_observer_is_never_an_enemy() {
     let (mut world, _db, _l) = cast_test_world();
@@ -1108,8 +939,6 @@ fn an_observer_is_never_an_enemy() {
     ));
 }
 
-/// The player-path target handlers: `EnemyOnly` takes no Ctrl, `Enemy` does;
-/// `Target` asks for no Ctrl on a monster and takes a corpse.
 #[test]
 fn target_handlers_follow_java() {
     use crate::game_loop::skills::cast::resolve_cast_target;

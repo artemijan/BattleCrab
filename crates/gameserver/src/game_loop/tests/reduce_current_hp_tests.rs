@@ -1,7 +1,3 @@
-//! `Creature.reduceCurrentHp`'s amount after the damage events — the
-//! `DAMAGE_LIMIT` cap and the PvP/PvE damage-taken stats — and the GM
-//! `giveDamage` gate in `reduceHp`.
-
 use super::*;
 use crate::game_loop::helpers;
 use data::model::components::stats::{PlayerVitals, StatModifiers};
@@ -12,7 +8,6 @@ const VICTIM: i32 = 4102;
 const CID: u32 = 1;
 const VICTIM_CID: u32 = 2;
 
-/// HP and CP lost together — a playable attacker's hit lands on CP first.
 fn hp_cp(world: &World, oid: i32) -> f64 {
     hp(world, oid)
         + world
@@ -21,7 +16,6 @@ fn hp_cp(world: &World, oid: i32) -> f64 {
             .map_or(0.0, |v| v.cur_cp)
 }
 
-/// On top of what `stat` already has, where `set_add_modifier` replaces it.
 fn raise_stat(world: &mut World, oid: i32, stat: Stat, amount: f64) {
     if !world.objects.has_component::<StatModifiers>(&oid) {
         world.objects.add_components(&oid, StatModifiers::default());
@@ -48,8 +42,6 @@ fn players() -> World {
     world
 }
 
-/// `damageCap`: a hit lands at most the cap — on a monster and on a player —
-/// unless a GM struck it.
 #[test]
 fn the_damage_cap_limits_a_hit_unless_a_gm_struck_it() {
     let mut world = players();
@@ -71,7 +63,6 @@ fn the_damage_cap_limits_a_hit_unless_a_gm_struck_it() {
     assert_eq!(before - hp(&world, NPC_OID), 40.0, "a GM is not capped");
 }
 
-/// `pvpDamageTaken` scales a hit from a playable, floored at -80 %.
 #[test]
 fn pvp_damage_taken_scales_a_player_hit_down_to_a_floor() {
     let mut world = players();
@@ -85,15 +76,12 @@ fn pvp_damage_taken_scales_a_player_hit_down_to_a_floor() {
     hit_for(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(before - hp_cp(&world, VICTIM), 8.0, "-100 reads as -80");
 
-    // The PvE stat is not consulted for a playable attacker.
     raise_stat(&mut world, VICTIM, Stat::PveDamageTaken, 100.0);
     let before = hp_cp(&world, VICTIM);
     hit_for(&mut world, ATTACKER, VICTIM, 40.0);
     assert_eq!(before - hp_cp(&world, VICTIM), 8.0);
 }
 
-/// A monster's hit takes `pveDamageTaken` and then `pveDamageTakenMonster`;
-/// a raid boss's takes `pveDamageTakenRaid` instead of the monster one.
 #[test]
 fn pve_damage_taken_stacks_with_the_monster_or_raid_stat() {
     let mut world = players();
@@ -113,8 +101,6 @@ fn pve_damage_taken_stacks_with_the_monster_or_raid_stat() {
     assert_eq!(before - hp(&world, VICTIM), 40.0, "40 × 0.5 × 2");
 }
 
-/// A GM whose access level has `giveDamage="false"` deals nothing, to a mob
-/// or to a player.
 #[test]
 fn a_gm_without_give_damage_deals_none() {
     let mut world = players();
@@ -138,7 +124,6 @@ fn a_gm_without_give_damage_deals_none() {
     assert_eq!(hp_cp(&world, VICTIM), before);
 }
 
-/// `sendDamageMessage` reports the amount `reduceCurrentHp` landed.
 #[test]
 fn the_damage_line_reports_the_capped_amount() {
     let (mut world, _db, _l) = combat_test_world();

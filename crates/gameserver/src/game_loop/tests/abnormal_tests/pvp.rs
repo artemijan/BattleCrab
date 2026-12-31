@@ -1,19 +1,5 @@
-//! The `PvP` bonus and `PvE` penalty stat pairs, and where each is read.
-
 use super::*;
 
-/// **`calculatePvpPveBonus`** — a term in every damage formula that this port
-/// hard-coded to 1.0, behind comments in three different files saying the
-/// pvp/pve mods were 1.0. That was true only while nothing granted the stats;
-/// the dist has ~1300 effects that do.
-///
-/// The shape to get right is that it is a **difference of multipliers**, not a
-/// product: `1 + (attackMul − defenceMul)`, so a +50 % attacker facing a +50 %
-/// defender comes out at exactly 1.0. A port that multiplied them would give
-/// 2.25. And the pair is picked by *how* the damage is delivered: an
-/// auto-attack (Java's `skill == null`) reads `PHYSICAL_ATTACK`, a physical
-/// skill `PHYSICAL_SKILL` and a magic skill `MAGICAL_SKILL`. Granting one must
-/// not move the others.
 #[test]
 fn the_pvp_bonus_is_a_difference_of_the_deliverys_own_stat_pair() {
     let mut physical = cc_skill(9410, SkillEffect::Root, "NONE");
@@ -61,9 +47,6 @@ fn the_pvp_bonus_is_a_difference_of_the_deliverys_own_stat_pair() {
     }
 }
 
-/// Salvation's `PvP` arm multiplies the whole bonus by the target's
-/// `DRAGON_WEAPON_DEFENCE` when the attacker's weapon `isDragonWeapon()` — and
-/// only then.
 #[test]
 fn a_dragon_weapon_reads_the_targets_dragon_defence() {
     use data::item_data::{kinds::ItemKind, template::ItemTemplate};
@@ -106,12 +89,6 @@ fn a_dragon_weapon_reads_the_targets_dragon_defence() {
     );
 }
 
-/// The **`PvE`** branch carries a level-difference penalty the port never had:
-/// `SkillDmgPenaltyForLvLDifferences`. It only bites on a non-raid NPC at or
-/// above `MinNPCLevelForDmgPenalty` that is 2+ levels above the attacker, is
-/// read at `levelDiff - 1` and stays at the last entry past the table's end;
-/// a raid boss is exempt, which is the clause a "just multiply by the table"
-/// port would drop.
 #[test]
 fn the_pve_penalty_bites_on_high_level_mobs_and_spares_raids() {
     const MOB: i32 = NPC_OID;
@@ -121,8 +98,8 @@ fn the_pve_penalty_bites_on_high_level_mobs_and_spares_raids() {
     world.cfg.npc.skill_dmg_penalty_for_lvl_differences = vec![0.8, 0.6, 0.5];
     world.cfg.npc.min_npc_level_for_dmg_penalty = 78;
     let _out = ingame_caster(&mut world, CID, CASTER, 0, 0);
-    // Synthetic ids so the *level* is ours to set — `add_test_npc` honours its
-    // level argument only for templates it has to invent.
+    // Synthetic ids so the level can be set: `add_test_npc` honours its level
+    // argument only for templates it invents.
     add_test_npc(&mut world, MOB, 90001, "Monster", 85, 100, 0, 0);
     add_test_npc(&mut world, BOSS, 90002, "RaidBoss", 85, 150, 0, 0);
     add_test_npc(&mut world, LOW, 90003, "Monster", 77, 200, 0, 0);
@@ -146,10 +123,6 @@ fn the_pve_penalty_bites_on_high_level_mobs_and_spares_raids() {
     assert_eq!(bonus(70, LOW), 1.0, "a mob under level 78 has none");
 }
 
-/// End-to-end: the bonus has to *reach* the damage. A helper that computes the
-/// right number and is never multiplied in is the exact failure mode this epic
-/// keeps finding — the three formula comments claiming "pvp-pve mods 1.0" were
-/// each a call site that had to be edited, not just a stat to register.
 #[test]
 fn the_pvp_bonus_actually_reaches_a_nukes_damage() {
     use data::model::stats::Stat;
@@ -183,7 +156,6 @@ fn the_pvp_bonus_actually_reaches_a_nukes_damage() {
     let plain = cast_once(&mut world);
     assert!(plain > 0.0, "the nuke lands for something: {plain}");
 
-    // The *victim* takes a magical-skill PvP defence buff.
     stack_mul_modifier(&mut world, victim, Stat::PvpMagicalSkillDefence, 1.5);
     let defended = cast_once(&mut world);
 
@@ -191,7 +163,6 @@ fn the_pvp_bonus_actually_reaches_a_nukes_damage() {
         defended < plain,
         "a +50 % PvP magical-skill defence must reduce the nuke: {plain} -> {defended}"
     );
-    // 1 + (1.0 - 1.5) = 0.5 exactly.
     assert!(
         (defended / plain - 0.5).abs() < 0.02,
         "and by exactly the 1 + (atk - def) factor: {plain} -> {defended}"

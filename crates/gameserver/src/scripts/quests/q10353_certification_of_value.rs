@@ -1,19 +1,3 @@
-//! Certification of Value (10353) — port of
-//! `dist/game/data/scripts/quests/Q10353_CertificationOfValue/`: Rieyi of
-//! the Krasis sends the player to Kyuori in the Tower of Insolence, ten
-//! kills there, and a Token of Insolence.
-//!
-//! Neither Rieyi (33155) nor Kyuori (33358) spawns anywhere in Salvation's
-//! data, so the quest runs only where a GM places them. Rieyi's buff and
-//! teleport buttons name a `Rieye` script that does not exist, in Java as
-//! here.
-//!
-//! F181: Kyuori's go-ahead and reward buttons check no step: the reward
-//! paid right after the start, and the go-ahead sent a finished hunt back.
-//! The port takes each at its own step. F176: Rieyi's start button checks
-//! nothing; the port checks her offer. Round 22: Kyuori's buttons answer
-//! at her only.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::MinLevel,
@@ -39,10 +23,8 @@ pub(in crate::scripts) const TOKEN_OF_INSOLENCE_TOWER: i32 = 17624;
 const MIN_LEVEL: i32 = 48;
 const KILL_COUNT_VAR: &str = "KillCount";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33155-00.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (RIEYI, Created, "33155-01.htm"),
     (RIEYI, At(1), "33155-06.html"),
@@ -89,8 +71,6 @@ impl QuestScript for Q10353CertificationOfValue {
             "33155-05.html" => {
                 ctx.accept_quest()?;
             }
-            // J, fixed: Java acts on whichever NPC was last talked to; Kyuori's
-            // buttons answer at her only.
             "33358-03.html" if ctx.npc_id == KYUORI && ctx.is_started() && ctx.is_cond(1) => {
                 ctx.set_cond(2, true);
             }

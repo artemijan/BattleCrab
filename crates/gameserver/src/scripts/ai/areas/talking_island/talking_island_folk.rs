@@ -1,17 +1,3 @@
-//! The people of Talking Island — port of the small scripts of
-//! `dist/game/data/scripts/ai/areas/TalkingIsland/`: who calls out to the
-//! passers-by, who strolls about the village, the couples walking its roads
-//! (`Walkers/`), the drill, the soldiers at their dummies and the guards of
-//! the Ruins of Ye Sagira. Then Milia, the Apprentice with the Kukuri, the
-//! giants' minions below the museum and Hadel, whose pages have buttons.
-//! A few shouters from elsewhere share the table: El and Plenos of the
-//! Keucereus base, the guards of the Ruins of Agony and Despair, the Windmill
-//! Hill commando and the Mystic Tavern employees (`TavernEmployee`).
-//!
-//! F254: Heymond's lines were said by Banette. Rinne took the parasol out,
-//! and put it away, every 83 minutes. The guards of the Ruins of Ye Sagira
-//! were set on a monster by a blow of its own that they are proof against.
-
 use commons::number::ToNumber;
 use std::sync::LazyLock;
 
@@ -32,26 +18,21 @@ const NPC_GENERAL: i32 = 22;
 struct Folk {
     npc: i32,
     lines: &'static [i32],
-    /// How often the die falls on no line at all, by its sides.
+    /// How many sides of the die say no line at all.
     silent: i32,
-    /// Seconds from line to line, and how many more there may be.
+    /// (seconds from line to line, how many more there may be)
     every: (i32, i32),
     /// Only those within 1000 hear it.
     near: bool,
-    /// Every player who knows of it hears it (`broadcastPacket`), not only
-    /// those within 1250.
+    /// Every player who knows of the NPC hears it, not only those within 1250.
     known: bool,
-    /// The gesture that goes with a line.
     gesture: i32,
-    /// Further gestures, each with its period in milliseconds.
+    /// (period in ms, gesture)
     gestures: &'static [(u64, i32)],
-    /// Strolls about its place.
     strolls: bool,
-    /// Makes no gestures of its own accord.
     still: bool,
 }
 
-/// Every ten to fourteen seconds, for all around.
 const CALLS: Folk = Folk {
     npc: 0,
     lines: &[],
@@ -64,14 +45,12 @@ const CALLS: Folk = Folk {
     strolls: false,
     still: false,
 };
-/// As regularly as the clock, for those nearby.
 const CLOCKWORK: Folk = Folk {
     every: (10, 0),
     near: true,
     ..CALLS
 };
 
-/// `TavernEmployee`: `broadcastPacket(new NpcSay(…))`, to every known player.
 const TAVERN: Folk = Folk {
     known: true,
     lines: &[
@@ -82,21 +61,18 @@ const TAVERN: Folk = Folk {
 };
 
 const FOLK: [Folk; 48] = [
-    // Banette
     Folk {
         npc: 33114,
         lines: &[1_032_343, 1_032_344, 1_032_345],
         silent: 1,
         ..CALLS
     },
-    // Heymond
     Folk {
         npc: 33026,
         lines: &[1_032_319, 1_032_320, 1_032_321],
         silent: 1,
         ..CALLS
     },
-    // Devno
     Folk {
         npc: 33241,
         lines: &[1_032_333, 1_032_334, 1_032_335],
@@ -104,7 +80,6 @@ const FOLK: [Folk; 48] = [
         strolls: true,
         ..CALLS
     },
-    // Eleve
     Folk {
         npc: 33246,
         lines: &[1_032_338, 1_032_339],
@@ -112,7 +87,6 @@ const FOLK: [Folk; 48] = [
         strolls: true,
         ..CALLS
     },
-    // Karonf
     Folk {
         npc: 33242,
         lines: &[1_032_336, 1_032_337],
@@ -120,7 +94,6 @@ const FOLK: [Folk; 48] = [
         strolls: true,
         ..CALLS
     },
-    // Marsha
     Folk {
         npc: 33109,
         lines: &[1_032_313, 1_032_314],
@@ -128,7 +101,6 @@ const FOLK: [Folk; 48] = [
         strolls: true,
         ..CALLS
     },
-    // Morgan
     Folk {
         npc: 33121,
         lines: &[1_032_331, 1_032_332],
@@ -136,7 +108,6 @@ const FOLK: [Folk; 48] = [
         strolls: true,
         ..CALLS
     },
-    // Rubentis
     Folk {
         npc: 33120,
         lines: &[1_032_329, 1_032_330],
@@ -144,13 +115,11 @@ const FOLK: [Folk; 48] = [
         strolls: true,
         ..CALLS
     },
-    // Hera
     Folk {
         npc: 33208,
         lines: &[1_811_285, 1_811_286],
         ..CALLS
     },
-    // Ruks
     Folk {
         npc: 33207,
         lines: &[1_811_289, 1_811_290],
@@ -196,20 +165,17 @@ const FOLK: [Folk; 48] = [
         lines: &[1_811_307],
         ..CALLS
     },
-    // Bink
     Folk {
         npc: 33223,
         lines: &[1_811_243],
         ..CLOCKWORK
     },
-    // Gagabu
     Folk {
         npc: 33284,
         lines: &[1_811_248, 1_811_249],
         every: (8, 0),
         ..CLOCKWORK
     },
-    // Galad
     Folk {
         npc: 33572,
         lines: &[1_811_304],
@@ -217,7 +183,6 @@ const FOLK: [Folk; 48] = [
         gesture: 3,
         ..CLOCKWORK
     },
-    // Guard Soldier
     Folk {
         npc: 33286,
         lines: &[1_811_260],
@@ -226,7 +191,6 @@ const FOLK: [Folk; 48] = [
         gestures: &[(15_000, 2)],
         ..CLOCKWORK
     },
-    // Luderic
     Folk {
         npc: 33575,
         lines: &[1_811_305, 1_811_306],
@@ -234,54 +198,46 @@ const FOLK: [Folk; 48] = [
         gestures: &[(3000, 1)],
         ..CLOCKWORK
     },
-    // Lumi
     Folk {
         npc: 33025,
         lines: &[1_032_340, 1_032_341, 1_032_342],
         every: (8, 0),
         ..CLOCKWORK
     },
-    // Mahram
     Folk {
         npc: 33271,
         lines: &[1_811_245],
         ..CLOCKWORK
     },
-    // Mai
     Folk {
         npc: 33238,
         lines: &[1_811_252],
         every: (15, 0),
         ..CLOCKWORK
     },
-    // Marin Smith
     Folk {
         npc: 33285,
         lines: &[1_811_247],
         every: (6, 0),
         ..CLOCKWORK
     },
-    // Sebion
     Folk {
         npc: 32978,
         lines: &[1_811_293],
         ..CLOCKWORK
     },
-    // Shannon
     Folk {
         npc: 32974,
         lines: &[1_811_292],
         every: (12, 0),
         ..CLOCKWORK
     },
-    // Theodore
     Folk {
         npc: 32975,
         lines: &[1_811_294],
         every: (12, 0),
         ..CLOCKWORK
     },
-    // Holly
     Folk {
         npc: 33219,
         lines: &[1_811_259],
@@ -289,20 +245,17 @@ const FOLK: [Folk; 48] = [
         still: true,
         ..CLOCKWORK
     },
-    // Sodian
     Folk {
         npc: 33229,
         lines: &[1_032_317, 1_032_318],
         every: (8, 0),
         ..CLOCKWORK
     },
-    // Stiller
     Folk {
         npc: 33125,
         lines: &[1_032_346, 1_032_347],
         ..CLOCKWORK
     },
-    // Toma Junior
     Folk {
         npc: 33571,
         lines: &[1_811_303],
@@ -318,7 +271,6 @@ const FOLK: [Folk; 48] = [
         still: true,
         ..CLOCKWORK
     },
-    // Elsewhere: El and Plenos of the Keucereus base
     Folk {
         npc: 32556,
         lines: &[1_802_461],
@@ -329,7 +281,6 @@ const FOLK: [Folk; 48] = [
         lines: &[1_802_462],
         ..CLOCKWORK
     },
-    // The guards of the Ruins of Agony and of Despair
     Folk {
         npc: 33427,
         lines: &[1_811_164],
@@ -340,13 +291,11 @@ const FOLK: [Folk; 48] = [
         lines: &[1_811_166],
         ..CALLS
     },
-    // The commando of the Windmill Hill
     Folk {
         npc: 33422,
         lines: &[1_811_163],
         ..CALLS
     },
-    // The employees of the Mystic Tavern
     Folk {
         npc: 34202,
         every: (17, 0),
@@ -379,8 +328,6 @@ const FOLK: [Folk; 48] = [
         every: (18, 0),
         ..TAVERN
     },
-    // Lailly, who owns it: `broadcastPacket(new NpcSay(…))`, every known
-    // player.
     Folk {
         npc: 34181,
         lines: &[1_803_274],
@@ -388,8 +335,6 @@ const FOLK: [Folk; 48] = [
         known: true,
         ..CALLS
     },
-    // Theorn of Hellbound: first 3 s after his spawn, then every
-    // `(60 + getRandom(10)) * 3000` ms (`say_wait`).
     Folk {
         npc: THEORN,
         lines: &[1_802_459],
@@ -400,8 +345,6 @@ const FOLK: [Folk; 48] = [
 
 const THEORN: i32 = 33897;
 
-/// Milliseconds to a folk's next line: Theorn's in Java's 3 s steps, the
-/// others' by the table.
 fn say_wait(ctx: &mut QuestCtx, folk: &Folk) -> u64 {
     if folk.npc == THEORN {
         return (60 + ctx.roll(10)).to_u64() * 3000;
@@ -427,15 +370,14 @@ const ROTINA: i32 = 33027;
 const SOROS: i32 = 33218;
 const REMONS: i32 = 33570;
 
-/// A parasol.
 const PARASOL: i32 = 15304;
 const RINNES_PARASOL: i32 = 15302;
 const PARASOL_OUT: &str = "parasol";
 const RUNS: &str = "runs";
 const TAVERN_EMPLOYEES: std::ops::RangeInclusive<i32> = 34202..=34207;
 
-/// Who walks with whom: leader, companion, at which angle behind, what the
-/// companion holds, how far above the leader it is put down.
+/// (leader, companion, angle behind, what the companion holds, height above the
+/// leader at placement)
 const COUPLES: [(i32, i32, f64, i32, i32); 3] = [
     (RINNE, ALLADA, 115.0, PARASOL, 0),
     (MEI, ROTINA, 115.0, PARASOL, 20),
@@ -456,12 +398,10 @@ static IDS: LazyLock<Vec<i32>> = LazyLock::new(|| {
     ids
 });
 
-/// `npc.broadcastSay(NPC_GENERAL, line, 1000)`.
 fn say_nearby(ctx: &QuestCtx, line: i32) {
     npc_say_within(ctx.world, ctx.npc, line, 1000.0);
 }
 
-/// `LocationUtil.getRandomLocation(npc.getSpawn(), min, max)`.
 fn stroll(ctx: &mut QuestCtx, min: i32, max: i32) {
     let npc = ctx.npc;
     let Some((x, y, z)) = ctx.npc_spawn_point(npc) else {
@@ -478,8 +418,6 @@ fn stroll(ctx: &mut QuestCtx, min: i32, max: i32) {
     ctx.npc_move_to(npc, to);
 }
 
-/// `WalkerAI.followNpc`: to its place behind the leader, at a run when it has
-/// fallen back.
 fn keep_up(ctx: &mut QuestCtx, leader: i32, angle: f64) {
     let npc = ctx.npc;
     let Some(&leader) = ctx.npcs_near(leader, i32::from(i16::MAX)).first() else {
@@ -568,7 +506,6 @@ impl QuestScript for TalkingIslandFolk {
                 ctx.npc_no_random_animation(npc);
             }
             if TAVERN_EMPLOYEES.contains(&id) {
-                // `npc.setTalkable(false)`.
                 ctx.world.objects.add_components(&npc, Talkable(false));
             }
         }
@@ -614,7 +551,6 @@ impl QuestScript for TalkingIslandFolk {
         }
     }
 
-    /// The children are never tired.
     fn on_move_finished(&self, ctx: &mut QuestCtx) {
         stroll(ctx, 200, 600);
     }
@@ -715,8 +651,6 @@ impl QuestScript for TalkingIslandFolk {
                 ctx.add_timer("TRAIN", 10_000, npc, 0);
             }
             "GUARD" => {
-                // One monster in sight by lot; a dead or busy one spares the
-                // rest this round.
                 if !has_attack_stance(ctx.world, npc) {
                     let monsters = ctx.visible_monsters(npc, 1000);
                     if !monsters.is_empty() {
@@ -851,13 +785,10 @@ impl QuestScript for Apprentice {
 
 const LAKSIAN: i32 = 33486;
 const BELOA: i32 = 33487;
-/// All but Cellphine have their pages here.
 const GIANT_SOLDIERS: [i32; 9] = [
     LAKSIAN, BELOA, 33484, 33483, 33485, 33482, 33480, 33481, 33477,
 ];
 const NEAR_PANTHEON: (i32, i32, i32) = (-114_371, 260_183, -1192);
-/// What Laksian and Beloa tell each other, over and over, and the wait after
-/// each line.
 const LAKSIAN_SAYS: [(i32, u64); 4] = [
     (11_021_701, 2000),
     (11_021_703, 15_000),

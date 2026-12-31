@@ -1,19 +1,5 @@
-//! Database migrations — the schema's only definition.
-//!
-//! Running them: `l2r-migrate up` (this crate's binary) — see docs/DATABASE.md.
-//!
-//! The baselines were transcribed from the Java installer's per-dialect `.sql`
-//! trees (`dist/db_installer`, since removed); column types came across
-//! verbatim on SQLite, so the schema matches the one the Java server used, and
-//! are mapped per column on PostgreSQL (`dialect`).
-//!
-//! # A property worth keeping
-//!
-//! **Idempotent.** Every baseline statement is `IF NOT EXISTS` and the
-//! later rebuilds check for their own result first, so `up` against the live
-//! production database records the migrations as applied and changes nothing.
-//! That is how an existing deployment adopted this; `tests/idempotent.rs`
-//! keeps a second `up` a no-op.
+//! The database migrations, the schema's only definition. Each must stay
+//! idempotent: `up` against the live database must change nothing.
 
 pub use sea_orm_migration::prelude::*;
 

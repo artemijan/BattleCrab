@@ -1,38 +1,25 @@
-//! Chat, mail, friends and the html-driven commands (bypass, community
-//! board, `//` build commands, user commands).
-
 use commons::network::PacketReader;
 use commons::number::ToNumber;
 
-/// Port of `clientpackets/RequestSendPost` (G30): recipient, COD flag, subject,
-/// body, the attachment list, and the payment-request price.
 pub struct RequestSendPost {
     pub receiver: String,
     pub is_cod: bool,
     pub subject: String,
     pub text: String,
-    /// The declared attachment count, for the `MAX_ITEM_IN_PACKET` cap the
-    /// handler applies (it needs the config).
+    /// The declared count; the handler applies the `MAX_ITEM_IN_PACKET` cap to
+    /// it.
     pub attach_count: i32,
-    /// `(object id, count)` per attached item; empty when nothing is attached
-    /// (Java's `_items == null`).
     pub items: Vec<(i32, i64)>,
     pub req_adena: i64,
 }
 
 impl RequestSendPost {
-    /// Java's own caps, re-checked in the handler for the ones that carry a
-    /// system message.
     pub const MAX_ATTACHMENTS: usize = 8;
-    /// One attachment line: object id + count.
     const BATCH_LENGTH: usize = 12;
 
-    /// Java's `readImpl` never refuses the packet: a malformed attachment
-    /// list stops the read early and the mail goes on with no items and the
-    /// payment request still at 0. A count that is negative or does not match
-    /// the bytes left stops it before the items; an item with an object id or
-    /// count below 1 stops it after them. A negative payment request clears
-    /// the items (and the handler then refuses the mail).
+    /// Never refuses a malformed attachment list: a bad count or line stops the
+    /// read, and the mail goes on with no items and price 0. A negative price
+    /// clears the items, and the handler refuses the mail.
     #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
@@ -70,8 +57,6 @@ impl RequestSendPost {
     }
 }
 
-/// Port of `RequestDeleteReceivedPost` / `RequestDeleteSentPost` (G30): a
-/// count-prefixed list of message ids.
 pub struct DeletePostList {
     pub message_ids: Vec<i32>,
 }
@@ -92,8 +77,7 @@ impl DeletePostList {
     }
 }
 
-/// Port of `clientpackets/Say2`: chat text, channel (`ChatType` client id),
-/// and — for WHISPER (2) only — the target player name.
+/// The target name is sent only for WHISPER (2).
 pub struct Say2 {
     pub text: String,
     pub chat_type: i32,
@@ -119,26 +103,17 @@ impl Say2 {
     }
 }
 
-/// Port of `clientpackets/RequestBypassToServer` — one command string, sent
-/// by the client when an HTML `action="bypass -h …"` link is clicked (the
-/// `bypass -h ` prefix is stripped client-side; the command arrives bare).
 #[must_use]
 pub fn read_bypass_command(body_after_opcode: &[u8]) -> Option<String> {
     PacketReader::new(body_after_opcode).read_string()
 }
 
-/// Port of `clientpackets/RequestBBSwrite.readImpl` — a board write/submit:
-/// the target `url` plus five string arguments. `CommunityBoardHandler`
-/// maps the `url` (`Topic`/`Post`/`Region`/`Notice`) to a `_bbs*` write
-/// command; anything else answers a "not implemented" page.
 #[must_use]
 pub fn read_bbs_write(body_after_opcode: &[u8]) -> Option<[String; 6]> {
     PacketReader::new(body_after_opcode).read_string_array()
 }
 
-/// Port of `clientpackets/SendBypassBuildCmd.readImpl` — one command string for
-/// the `//command` GM bar, trimmed. The `admin_` prefix is added by the caller
-/// (Java's `useAdminCommand(player, "admin_" + cmd, true)`).
+/// The caller adds the `admin_` prefix.
 #[must_use]
 pub fn read_build_command(body_after_opcode: &[u8]) -> Option<String> {
     PacketReader::new(body_after_opcode)
@@ -146,14 +121,12 @@ pub fn read_build_command(body_after_opcode: &[u8]) -> Option<String> {
         .map(|s| s.trim().to_string())
 }
 
-/// Port of `clientpackets/BypassUserCmd` — the `/command` bar's int command id.
 #[must_use]
 pub fn read_user_command(body_after_opcode: &[u8]) -> Option<i32> {
     PacketReader::new(body_after_opcode).read_i32()
 }
 
-/// Port of `clientpackets/DlgAnswer` — the client's reply to a `ConfirmDlg`:
-/// the echoed message id, the answer (1 = yes, 0 = no), and the requester id.
+/// The answer is 1 for yes, 0 for no.
 pub struct DlgAnswer {
     pub message_id: i32,
     pub accepted: bool,
@@ -173,13 +146,11 @@ impl DlgAnswer {
     }
 }
 
-/// `RequestOustPartyMember` / `RequestChangePartyLeader` — one name.
 #[must_use]
 pub fn read_name(body_after_opcode: &[u8]) -> Option<String> {
     PacketReader::new(body_after_opcode).read_string()
 }
 
-/// `RequestAnswerFriendInvite` — a pad byte, then the response int.
 #[must_use]
 pub fn read_friend_answer(body_after_opcode: &[u8]) -> Option<i32> {
     let mut r = PacketReader::new(body_after_opcode);
@@ -187,7 +158,6 @@ pub fn read_friend_answer(body_after_opcode: &[u8]) -> Option<i32> {
     r.read_i32()
 }
 
-/// Port of `clientpackets/friend/RequestSendFriendMsg`.
 pub struct RequestSendFriendMsg {
     pub message: String,
     pub receiver: String,

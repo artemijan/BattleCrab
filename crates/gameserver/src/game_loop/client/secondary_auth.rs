@@ -1,14 +1,3 @@
-//! Port of `security/SecondaryPasswordAuth` and its three client packets
-//! (`RequestEx2ndPasswordCheck` / `Verify` / `Req`): the PIN a character
-//! select asks for when `SecondaryAuth.xml` turns it on. Off on this dist.
-//!
-//! Java builds one `SecondaryPasswordAuth` per `GameClient` in
-//! `setAccountName` and reads the account's `secauth_%` rows there; here the
-//! state is keyed by client id in [`World::secondary_auth`], loaded by the DB
-//! thread when the login server accepts the client (ahead of its character
-//! list, so it is in place before the lobby is), and dropped with the
-//! connection.
-
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
@@ -17,28 +6,20 @@ use network::client_packets as cp;
 use network::loginlink::LoginLinkCommand;
 use network::server_packets;
 
-/// `Ex2ndPasswordCheck` window types.
 const PASSWORD_NEW: i32 = 0;
 const PASSWORD_PROMPT: i32 = 1;
 const PASSWORD_OK: i32 = 2;
-/// `Ex2ndPasswordVerify` modes.
 const VERIFY_OK: i32 = 0;
 const VERIFY_WRONG: i32 = 1;
 const VERIFY_BAN: i32 = 2;
 
-/// One client's `SecondaryPasswordAuth`.
 #[derive(Debug, Clone, Default)]
 pub(crate) struct SecondaryAuth {
-    /// `_password`: the stored hash, `None` before one is set.
     pub password: Option<String>,
-    /// `_wrongAttempts`.
     pub wrong_attempts: i32,
-    /// `_authed`.
     pub authed: bool,
 }
 
-/// `GameClient.setAccountName`'s `new SecondaryPasswordAuth(this)`: with the
-/// system on, ask the DB for the account's rows.
 pub(crate) fn load_for(world: &World, client_id: u32, account: &str) {
     if world.cfg.secondary_auth.enabled {
         let _ = world.db.send(DbCommand::LoadSecondaryAuth {
@@ -48,7 +29,6 @@ pub(crate) fn load_for(world: &World, client_id: u32, account: &str) {
     }
 }
 
-/// `loadPassword`'s result: the `secauth_pwd` and `secauth_wte` values.
 pub(crate) fn on_loaded(
     world: &mut World,
     client_id: u32,
@@ -62,25 +42,21 @@ pub(crate) fn on_loaded(
         client_id,
         SecondaryAuth {
             password,
-            // `Integer.parseInt(value)`: Java's catch leaves 0 on junk.
             wrong_attempts: wrong_attempts.and_then(|v| v.parse().ok()).unwrap_or(0),
             authed: false,
         },
     );
-    // A window asked for before the rows were in opens now.
     if world.secondary_auth_waiting.remove(&client_id) {
         open_dialog(world, client_id);
     }
 }
 
-/// `cryptPassword`: Base64 of the SHA-1 of the UTF-8 bytes.
 fn crypt(password: &str) -> String {
     commons::crypt::sha1_password(password)
 }
 
-/// `validatePassword`: `StringUtil.isNumeric` (every UTF-16 unit a
-/// `Character.isDigit`, the Unicode `Nd` category — so a character outside
-/// the BMP, two surrogates, is none), six to eight units, not forbidden.
+/// Six to eight digits of the Unicode `Nd` category, counted in UTF-16 units,
+/// and not a forbidden password.
 fn validate(world: &World, password: &str) -> bool {
     static DIGITS: std::sync::LazyLock<regex::Regex> =
         std::sync::LazyLock::new(|| regex::Regex::new(r"^\p{Nd}+$").expect("a fixed pattern"));
@@ -107,19 +83,14 @@ fn store_var(world: &World, account: &str, var: &str, value: String) {
     });
 }
 
-/// `insertWrongAttempt(attempts)`.
 fn insert_wrong_attempt(world: &World, account: &str, attempts: i32) {
     store_var(world, account, SECAUTH_VAR_WTE, attempts.to_string());
 }
 
-/// `Disconnection.of(client).storeAndDeleteWith(LeaveWorld.STATIC_PACKET)`
-/// for a lobby client.
 fn force_out(world: &mut World, client_id: u32) {
     crate::game_loop::helpers::kick_client(world, client_id);
 }
 
-/// Whether `CharacterSelect` must stop for the PIN: the system on and this
-/// client not yet authed. Opens the dialog when it must (`openDialog`).
 pub(crate) fn gate_character_select(world: &mut World, client_id: u32) -> bool {
     if !world.cfg.secondary_auth.enabled {
         return false;
@@ -131,15 +102,12 @@ pub(crate) fn gate_character_select(world: &mut World, client_id: u32) -> bool {
     {
         return false;
     }
-    // Rows not loaded yet (the DB answers ahead of the character list, so
-    // only a client racing its own lobby gets here) count as not authed, and
-    // the window opens once they are in.
+    // A client whose rows are not loaded yet counts as not authed; the window
+    // opens once they arrive.
     open_dialog(world, client_id);
     true
 }
 
-/// `openDialog`. Java has read the rows in `setAccountName`; while the DB
-/// has not answered here, the window waits for [`on_loaded`].
 fn open_dialog(world: &mut World, client_id: u32) {
     let Some(state) = world.secondary_auth.get(&client_id) else {
         world.secondary_auth_waiting.insert(client_id);
@@ -157,7 +125,6 @@ fn open_dialog(world: &mut World, client_id: u32) {
     );
 }
 
-/// `RequestEx2ndPasswordCheck`.
 pub(crate) fn handle_check(world: &mut World, client_id: u32) {
     if account_of(world, client_id).is_none() {
         return;
@@ -177,7 +144,6 @@ pub(crate) fn handle_check(world: &mut World, client_id: u32) {
     open_dialog(world, client_id);
 }
 
-/// `RequestEx2ndPasswordVerify`.
 pub(crate) fn handle_verify(world: &mut World, client_id: u32, ex_body: &[u8]) {
     let Some(password) = cp::session::read_2nd_password_verify(ex_body) else {
         return;
@@ -188,7 +154,6 @@ pub(crate) fn handle_verify(world: &mut World, client_id: u32, ex_body: &[u8]) {
     check_password(world, client_id, &password, false);
 }
 
-/// `RequestEx2ndPasswordReq`: set (0) or change (2) the PIN.
 pub(crate) fn handle_req(world: &mut World, client_id: u32, ex_body: &[u8]) {
     let Some((change, password, new_password)) = cp::session::read_2nd_password_req(ex_body) else {
         return;
@@ -219,8 +184,8 @@ pub(crate) fn handle_req(world: &mut World, client_id: u32, ex_body: &[u8]) {
     }
 }
 
-/// Stores a new PIN. One of a forbidden pattern is refused in the answer to
-/// `request` (0 set, 2 change) instead, and the result is `false`.
+/// A PIN of a forbidden pattern is refused in the answer to `request` (0 set, 2
+/// change) and returns `false`.
 fn store_password(
     world: &mut World,
     client_id: u32,
@@ -244,7 +209,6 @@ fn store_password(
     true
 }
 
-/// `savePassword`.
 fn save_password(world: &mut World, client_id: u32, value: &str) -> bool {
     let Some((account, _)) = account_of(world, client_id) else {
         return false;
@@ -261,7 +225,6 @@ fn save_password(world: &mut World, client_id: u32, value: &str) -> bool {
     store_password(world, client_id, &account, 0, value)
 }
 
-/// `changePassword`.
 fn change_password(world: &mut World, client_id: u32, old: &str, new: &str) -> bool {
     let Some((account, _)) = account_of(world, client_id) else {
         return false;
@@ -287,10 +250,6 @@ fn change_password(world: &mut World, client_id: u32, old: &str, new: &str) -> b
     true
 }
 
-/// `checkPassword(value, skipAuth)`: a wrong PIN counts a try, and the
-/// `maxAttempts`-th one bans the account and IP for `banTime` minutes at the
-/// login server (`sendTempBan` + the `SATempBan` mail), then closes the
-/// client with `PASSWORD_BAN`.
 fn check_password(world: &mut World, client_id: u32, value: &str, skip_auth: bool) -> bool {
     let Some((account, ip)) = account_of(world, client_id) else {
         return false;
@@ -332,7 +291,6 @@ fn check_password(world: &mut World, client_id: u32, value: &str, skip_auth: boo
                 "{account} - ({ip}) has inputted the wrong password {attempts} times in row."
             );
             insert_wrong_attempt(world, &account, 0);
-            // `_activeClient.close(new Ex2ndPasswordVerify(PASSWORD_BAN, …))`.
             if let Some(session) = world.clients.remove(&client_id) {
                 session.send(server_packets::ex_2nd_password_verify(
                     VERIFY_BAN,

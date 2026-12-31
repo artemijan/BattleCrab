@@ -1,10 +1,3 @@
-//! The halls of the eight powers (instance templates 272–279) and Faeron
-//! Village (280) — port of
-//! `dist/game/data/scripts/instances/BalthusKnights/PowerOf*/` and
-//! `FaeronVillage/`: where a Balthus Knight takes back one of the third
-//! classes, by what they are (10556, 10557).
-//!
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const FORGOTTEN_POWER: &str = "Q10556_ForgottenPowerStartOfFate";
@@ -17,8 +10,6 @@ const ORC: i32 = 3;
 const DWARF: i32 = 4;
 const KAMAEL: i32 = 5;
 
-/// Its name, directory, template, who stands there, the page for each race
-/// and the pages chosen from those.
 #[derive(Clone, Copy)]
 pub struct PowerHall {
     name: &'static str,

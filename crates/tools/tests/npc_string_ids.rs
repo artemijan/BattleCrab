@@ -1,32 +1,12 @@
-//! `NpcString` ids the game server sends, checked against Java's
-//! `NpcStringId` table.
-//!
-//! The port has no `NpcString` table: each script names the ids it says as
-//! `const NAME: i32 = id;` (or `BASE + n` off a story's first id), or passes a
-//! literal. A wrong id is silent: the client shows another line. Little Wing
-//! said `1000308` (`ADENA`) for `THE_STONE_THE_ELVEN_STONE_BROKE` (42048)
-//! when this test was written.
-//!
-//! Like `wire_ids.rs`, the Java side is a snapshot under `tests/data` of the
-//! enum at the parity revision, so the test needs no Java checkout and cannot
-//! skip. The Rust side is the game server's source, read at test time: every
-//! file under `crates/gameserver/src` but the test modules (`tests/`
-//! directories, `*_tests.rs`, `tests.rs` and whatever follows a
-//! `#[cfg(test)]` line).
-//!
-//! Two checks, because a const does not say that it holds an `NpcString`:
-//! - a const named like a Java `NpcString` carries that string's id, when its
-//!   value is an `NpcString` id at all (`ADENA = 57` is an item);
-//! - the id handed to the server's `NpcString` writers (`npc_say*`, the screen
-//!   messages, `ExSendUIEvent`), when it is a literal or a const of the same
-//!   file, is a Java `NpcString` id.
+//! A wrong `NpcString` id is silent: the client shows another line. Checked
+//! against the snapshot in `tests/data`: consts named like a known string, and
+//! literal or same-file const ids passed to the `NpcString` writers.
 
 use std::collections::{BTreeMap, HashMap};
 use std::path::{Path, PathBuf};
 
 const SOURCE: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../gameserver/src");
 
-/// Java's `NAME ID` snapshot: by name and by id.
 fn java() -> (HashMap<&'static str, i64>, HashMap<i64, &'static str>) {
     let mut by_name = HashMap::new();
     let mut by_id = HashMap::new();
@@ -43,8 +23,6 @@ fn java() -> (HashMap<&'static str, i64>, HashMap<i64, &'static str>) {
     (by_name, by_id)
 }
 
-/// The server's non-test source files, relative path and text, the text cut
-/// at its first `#[cfg(test)]`.
 fn server_sources() -> Vec<(String, String)> {
     fn walk(dir: &Path, out: &mut Vec<PathBuf>) {
         for entry in std::fs::read_dir(dir).expect("read server source dir") {
@@ -86,7 +64,6 @@ fn server_sources() -> Vec<(String, String)> {
     sources
 }
 
-/// An integer literal, `_` separators allowed.
 fn int(text: &str) -> Option<i64> {
     let digits = text.replace('_', "");
     if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
@@ -95,8 +72,6 @@ fn int(text: &str) -> Option<i64> {
     digits.parse().ok()
 }
 
-/// A file's one-line `const NAME: i32 = <int>;` and `const NAME: i32 = BASE +
-/// <int>;` (BASE another such const of the file), by name.
 fn i32_consts(text: &str) -> BTreeMap<String, i64> {
     let mut values = BTreeMap::new();
     let mut sums = Vec::new();
@@ -132,36 +107,26 @@ fn i32_consts(text: &str) -> BTreeMap<String, i64> {
     values
 }
 
-/// Server consts that share a name with a Java `NpcString` and whose value
-/// happens to be an `NpcString` id, but which hold something else.
 const NOT_NPC_STRINGS: &[(&str, &str)] = &[
-    // Class ids.
     ("game_loop/items/support_boxes.rs", "GLADIATOR"),
     ("game_loop/items/support_boxes.rs", "WARLORD"),
     ("scripts/quests/q10331_start_of_fate.rs", "MAGE"),
-    // A zone id.
     (
         "scripts/ai/areas/hellbound_island/beleths_magic_circle/enchanted_megaliths.rs",
         "HELLBOUND",
     ),
-    // A castle id.
     ("scripts/ai/areas/rune/rune_castle/venom.rs", "RUNE"),
-    // Script states.
     ("scripts/ai/bosses/tauti/tauti_warzone.rs", "FIGHT"),
     ("scripts/ai/bosses/istina/istina_cavern.rs", "FIGHT"),
     ("scripts/ai/bosses/istina/istina_cavern.rs", "CHARGING"),
     ("scripts/ai/bosses/lindvior.rs", "CHARGE"),
-    // An item id.
     (
         "scripts/quests/q00020_bring_up_with_love.rs",
         "WATER_CRYSTAL",
     ),
 ];
 
-/// `long` names `short` whole: equal, or `short` sits in it between `_`
-/// boundaries (the port shortens `HELP_ME_3` to `HELP_ME`, and
-/// `FOOLISH_INSIGNIFICANT_CREATURES_HOW_DARE_YOU_CHALLENGE_ME` to
-/// `HOW_DARE_YOU_CHALLENGE_ME`).
+/// True if `short` is `long` or a run of its whole `_`-separated words.
 fn names_whole(long: &str, short: &str) -> bool {
     long == short
         || long.starts_with(&format!("{short}_"))
@@ -169,8 +134,6 @@ fn names_whole(long: &str, short: &str) -> bool {
         || long.contains(&format!("_{short}_"))
 }
 
-/// A const named as a Java `NpcString`, holding an `NpcString` id, holds that
-/// string's id (or the id of a longer Java name it shortens).
 #[test]
 fn npc_string_consts_carry_javas_ids() {
     let (by_name, by_id) = java();
@@ -204,7 +167,6 @@ fn npc_string_consts_carry_javas_ids() {
     );
 }
 
-/// How to find the `NpcString` among a writer's arguments.
 #[derive(Clone, Copy)]
 enum Arg {
     At(usize),
@@ -212,10 +174,8 @@ enum Arg {
     SecondLast,
 }
 
-/// The server's `NpcString` writers and where each takes the id. Methods and
-/// free functions of one name take it in the same place counted from the
-/// end, so one entry serves both (`ctx.npc_say(id)`,
-/// `say::npc_say(world, npc, id)`, `server_packets::npc_say(oid, npc_id, id)`).
+/// Methods and free functions of one name take the id at the same place counted
+/// from the end, so one entry covers both.
 const WRITERS: &[(&str, Arg)] = &[
     ("npc_say", Arg::Last),
     ("npc_say_of", Arg::Last),
@@ -236,7 +196,6 @@ const WRITERS: &[(&str, Arg)] = &[
     ("ex_send_ui_event_of_type", Arg::SecondLast),
 ];
 
-/// The top-level arguments of the call whose `(` is at `open`.
 fn call_args(text: &str, open: usize) -> Vec<String> {
     let mut args = Vec::new();
     let mut current = String::new();
@@ -284,8 +243,6 @@ fn call_args(text: &str, open: usize) -> Vec<String> {
     args
 }
 
-/// Every `NpcString` a writer is handed as a literal or a same-file const is a
-/// Java `NpcString` id.
 #[test]
 fn npc_strings_sent_are_javas() {
     let (_, by_id) = java();
@@ -298,10 +255,10 @@ fn npc_strings_sent_are_javas() {
             for (at, _) in text.match_indices(&call) {
                 let before = text[..at].chars().next_back();
                 if before.is_some_and(|c| c.is_ascii_alphanumeric() || c == '_') {
-                    continue; // a longer name ending in this one
+                    continue;
                 }
                 if text[..at].ends_with("fn ") {
-                    continue; // the definition
+                    continue;
                 }
                 let args = call_args(&text, at + writer.len());
                 let index = match *arg {
@@ -314,10 +271,10 @@ fn npc_strings_sent_are_javas() {
                 };
                 let token = given.rsplit("::").next().unwrap_or(given.as_str());
                 let Some(id) = int(token).or_else(|| consts.get(token).copied()) else {
-                    continue; // computed: a variable, a sum, a lookup
+                    continue;
                 };
                 if id == 0 {
-                    continue; // "no NpcString" in ExSendUIEvent
+                    continue;
                 }
                 checked += 1;
                 if !by_id.contains_key(&id) {

@@ -1,7 +1,3 @@
-//! The Balthus Knights: their start at level 80, the Hatchling Nest (269) and
-//! Cage (270), Antharas' Nest (271), the halls of the powers (272–279) and
-//! Faeron Village (280). F253.
-
 use super::*;
 use crate::game_loop::client::lobby::create::handle_character_create;
 use crate::game_loop::helpers::instance_of;
@@ -31,8 +27,6 @@ const GEM_DRAGON: i32 = 24091;
 
 pub(super) type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// A Balthus Knight of `class`, whom nothing hurts, on the first step of
-/// `quest`.
 pub(super) fn knight(class: i32, race: i32, quest: &str) -> (World, Rx) {
     let (mut world, rx) = ti_world(80);
     set_level_class(&mut world, PLAYER, 80, class);
@@ -66,8 +60,6 @@ fn phase(world: &World) -> Option<&str> {
     game_loop::helpers::player_var(world, PLAYER, "BALTHUS_PHASE")
 }
 
-/// Three hatchlings, then one after another until the scales are had; Tarti
-/// keeps up, and the Expertise of S grade is the player's.
 #[test]
 fn the_hatchling_nest_sends_one_more_until_the_scales_are_had() {
     let (mut world, mut rx) = knight(139, 0, Q10552);
@@ -78,7 +70,6 @@ fn the_hatchling_nest_sends_one_more_until_the_scales_are_had() {
     let id = inside(&mut world, 269);
     assert!(knows(&world, 239, PLAYER), "Expertise S");
     assert!(says(&drain(&mut rx), 1_803_473), "Attack a Hatchling");
-    // Three may already have all the scales: the walk comes before the third.
     for oid in alive(&world, id, 24089).into_iter().skip(1) {
         npc_do_die(&mut world, oid, PLAYER);
     }
@@ -103,8 +94,6 @@ fn the_hatchling_nest_sends_one_more_until_the_scales_are_had() {
     assert_eq!(instance_of(&world, PLAYER), 0);
 }
 
-/// The Hatchling Cage with its hatchlings dead, which is 10553's third step,
-/// and the gem dragons (24097) in their yoke. Returns the instance too.
 pub(super) fn cage_of_gem_dragons() -> (World, Rx, i32) {
     let (mut world, rx) = knight(139, 0, Q10553);
     let mccoy = npc_here(&mut world, 34383);
@@ -119,8 +108,6 @@ pub(super) fn cage_of_gem_dragons() -> (World, Rx, i32) {
     (world, rx, id)
 }
 
-/// Five hatchlings, then four gem dragons in the yoke: a blow does nothing to
-/// them, a skill breaks it and takes half, the next the other half.
 #[test]
 fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
     let (mut world, mut rx, id) = cage_of_gem_dragons();
@@ -136,8 +123,6 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
             300.0,
             combat::DamageHit::default(),
         );
-        // `DamageReturn(terminate)`: `reduceCurrentHp` returns before the HP
-        // cut and the damage message, so no "0 damage" line either.
         assert_eq!(landed, None, "the blow is terminated, not zeroed");
         assert_eq!(hp(&world, dragon), full, "in the yoke");
         assert!(says(&drain(&mut rx), 1_803_461), "Use a skill");
@@ -160,7 +145,6 @@ fn only_a_skill_breaks_the_yoke_of_the_gem_dragons() {
     );
 }
 
-/// Into Antharas' nest, and the five gem dragons killed one after another.
 fn charge(class: i32, race: i32) -> (World, Rx, i32) {
     let (mut world, mut rx) = knight(class, race, Q10555);
     let stig = npc_here(&mut world, 34361);
@@ -186,7 +170,7 @@ fn charge(class: i32, race: i32) -> (World, Rx, i32) {
             .expect("another gem dragon for Stig");
         if n == 1 {
             drain(&mut rx);
-            // Of level 1 against his 85, it misses most of its blows.
+            // At level 1 against level 85 it misses most of its blows.
             let mut shouts = false;
             for _ in 0..120 {
                 pass_with_sweeps(&mut world, 1);
@@ -217,7 +201,6 @@ fn breathe(world: &mut World, id: i32) {
     quests::dispatch::notify_skill_see(world, PLAYER, dragon, OTHER_SHAPE, 32160, 1, &[], false);
 }
 
-/// The whole charge, for a knight of `class` whose friend is `friend`.
 fn the_charge_goes_to_its_end(class: i32, race: i32, friend: i32, cond: i32, weapon: i32) {
     let (mut world, mut rx, id) = charge(class, race);
     pass_with_sweeps(&mut world, 5);
@@ -304,8 +287,6 @@ fn a_seer_charges_at_antharas() {
     the_charge_goes_to_its_end(191, 6, 34381, 13, 48199);
 }
 
-/// The other shape killed without its breath, and the weapon does not leave
-/// the nest.
 #[test]
 fn antharas_may_fall_without_his_breath() {
     let (mut world, _rx, id) = charge(146, 1);
@@ -319,7 +300,6 @@ fn antharas_may_fall_without_his_breath() {
     assert_eq!(item_count(&world, PLAYER, 48197), 0);
 }
 
-/// Each people has its page in each hall, and the class of it.
 #[test]
 fn the_halls_of_the_powers_awaken_a_balthus_knight() {
     for (class, race, hall, button, reply, becomes) in [
@@ -380,7 +360,6 @@ fn faeron_village_awakens_an_ertheia() {
         menu(&mut world, PLAYER, navari, 10338, reply);
         let p = world.player(PLAYER);
         assert_eq!(p.class_id, becomes);
-        // Round 6: the class-transfer flash and the banner with its effect.
         let seen = drain(&mut rx);
         assert!(super::frintezza_tests::cast_ids(&seen).contains(&5103));
         let banner =
@@ -389,7 +368,6 @@ fn faeron_village_awakens_an_ertheia() {
     }
 }
 
-/// Stig gives his buff from the second phase on, Tarti looks at what is worn.
 #[test]
 fn stig_and_tarti_know_how_far_the_knight_is() {
     let (mut world, mut rx) = knight(191, 6, Q10552);
@@ -420,7 +398,6 @@ fn equip_test_item(world: &mut World) {
     inv.equip_item(&data.item_data, 999_002, OpenSlots::BEFORE_ENTER_WORLD);
 }
 
-/// Whoever logs in where a Balthus Knight fights wakes in their camp.
 #[test]
 fn a_knight_who_logs_in_inside_a_nest_wakes_in_the_camp() {
     for (phase_was, class, to) in [
@@ -443,7 +420,7 @@ fn a_knight_who_logs_in_inside_a_nest_wakes_in_the_camp() {
     }
 }
 
-/// The race a client asks for goes right behind the name.
+/// The requested race goes right behind the name.
 fn create_body(name: &str, class: i32, race: i32, female: bool) -> Vec<u8> {
     let mut body = character_create_body(name, class);
     let at = (name.len() + 1) * 2;
@@ -452,8 +429,6 @@ fn create_body(name: &str, class: i32, race: i32, female: bool) -> Vec<u8> {
     body
 }
 
-/// `BalthusKnightsEnabled` lets nobody, the premium accounts, or all begin at
-/// level 80, and nobody with a people their class does not know.
 #[test]
 fn a_balthus_knight_begins_at_level_80() {
     let (mut world, mut db, _link) = combat_test_world();
@@ -496,8 +471,7 @@ fn a_balthus_knight_begins_at_level_80() {
     assert_eq!((human.level, human.exp), (1, 0));
 }
 
-/// Round 6: Java's 10552–10554 pay with `player.addExpAndSp`, not the quest
-/// helper, so the quest reward rates leave the knight's pay as it is.
+/// The rewards of quests 10552-10554 ignore the quest reward rates.
 #[test]
 fn a_balthus_reward_takes_no_quest_rate() {
     let (mut world, _rx) = knight(139, 0, Q10552);

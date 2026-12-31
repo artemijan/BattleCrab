@@ -1,13 +1,3 @@
-//! Outbound (server → client) packets. Ported 1:1 from
-//! `gameserver/network/serverpackets`. Each builder returns the serialized body
-//! (opcode + payload, unencrypted); the connection task encrypts and frames it.
-//!
-//! G1 covers only `KeyPacket`; the rest arrive with their milestones.
-//!
-//! The builders are split into per-domain submodules but flattened back into
-//! this module via glob re-exports, so every call site keeps referring to them
-//! as `server_packets::<name>` regardless of which file they live in.
-
 pub mod opcodes;
 
 mod alchemy;
@@ -290,15 +280,8 @@ pub use warehouse::{
     warehouse_withdrawal_list,
 };
 
-/// Java `ServerPacket.PAPERDOLL_ORDER` — the 38-slot equipment write order the
-/// client expects, mapped from the `InventorySlot` wire order.
-///
-/// It is the base-class default, so it lives here rather than in a packet that
-/// inherits it: `GMViewCharacterInfo` (`gm_view`) writes it because it does not
-/// override `getPaperdollOrder()`. `CharSelectionInfo` and `CharInfo` override
-/// it, and those orders stay private to their own files.
-///
-/// `RHand` appears twice (the slot the LRHAND display component reads).
+/// The equipment write order the client expects; `RHand` appears twice, the
+/// second for the LRHAND component.
 pub const PAPERDOLL_ORDER: [data::model::inventory::PaperdollSlot; 38] = {
     use data::model::inventory::PaperdollSlot;
     [

@@ -1,5 +1,3 @@
-//! Over-time effects and the rest states that tick with them.
-
 use super::super::value_at;
 use super::effect::Cx;
 use super::semicolon_list;
@@ -16,7 +14,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
     let param = |key: &str| cx.param(key);
 
     Some(match xml_name.as_str() {
-        // `ticks` is a required `getInt`.
         "SkillTurningOverTime" => {
             match value_at(params, "ticks", level).and_then(|v| v.parse::<i32>().ok()) {
                 Some(ticks) => vec![skill::effects::SkillEffect::SkillTurningOverTime {
@@ -32,7 +29,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
             ticks: param("ticks").unwrap_or(0.0).to_i32(),
             can_kill: value_at(params, "canKill", level) == Some("true"),
         }],
-        // `power` and `ticks` are mandatory, and an `amount` throws.
         "DamOverTimePercent" => {
             match (
                 param("power"),
@@ -48,7 +44,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 _ => Vec::new(),
             }
         }
-        // `power` defaults to 0, `ticks` is mandatory, an `amount` throws.
         "MagicalDamageOverTime" => {
             match value_at(params, "ticks", level).and_then(|v| v.parse::<i32>().ok()) {
                 Some(ticks) if value_at(params, "amount", level).is_none() => {
@@ -72,7 +67,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 _ => Vec::new(),
             }
         }
-        // `partyBuffSkillId` and `ticks` are mandatory.
         "Synergy" => {
             let slots = |key: &str| -> Vec<String> { semicolon_list(params, key, level) };
             match (
@@ -92,8 +86,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 _ => Vec::new(),
             }
         }
-        // `CallSkillOnActionTime.java`: `skillLevel` defaults to 1,
-        // `skillSubLevel` to 0, `ticks` is mandatory.
         "CallSkillOnActionTime" => {
             match (
                 param("skillId"),
@@ -132,7 +124,6 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
                 _ => Vec::new(),
             }
         }
-        // `Relax` — the seated MP-upkeep toggle (skill 226).
         "Relax" => {
             match (
                 param("power"),

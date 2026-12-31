@@ -1,12 +1,3 @@
-//! Critical-damage stats (G19).
-//!
-//! `CriticalDamage`/`CriticalDamageAdd` were parsed into `StatModifiers` and
-//! then read by **nobody** — all three damage formulas hard-coded a ×2 crit.
-//! So Death Whisper 1242, Focus Attack 317, Vicious Stance 312, Frenzy 176,
-//! Dance of Fire 274 and 13 other learnable skills were completely inert.
-//! Found by scanning for `Stat` variants with no consumer, the check the
-//! previous slice's post-mortem called for.
-
 use super::*;
 
 use data::model::components::stats::StatModifiers;
@@ -16,18 +7,10 @@ use data::model::movement::Position;
 use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 use data::model::stats::{Stat, StatQualifier};
 
-// ---------------------------------------------------------------------------
-// The formula itself
-// ---------------------------------------------------------------------------
-
-/// A non-crit swing must not read the crit stats at all, otherwise every
-/// crit-damage buff would silently become a flat damage buff. On a crit the
-/// multiplier scales the attack, and the flat add lands **after** the soulshot
-/// multiply and **inside** the ×77 / ÷pDef: Java's bracketing, which is what
-/// makes `cAtkAdd` worth far more than its face value.
+/// On a crit the multiplier scales the attack and the flat add lands after the
+/// soulshot multiply, inside the ×77 / pDef.
 #[test]
 fn auto_attack_crit_damage_follows_javas_bracketing() {
-    // pAtk 100, no proximity bonus, pDef 50: the base attack term is 100.
     let swing = |critical: bool, crit: CritDamage, soulshot: bool| {
         formulas::physical::calc_auto_attack_damage(
             100.0,
@@ -61,7 +44,7 @@ fn auto_attack_crit_damage_follows_javas_bracketing() {
             250.0,
             "cAtkAdd lands inside the ×77",
         ),
-        // (100·2·2.01 + 50) rather than ((100·2 + 50)·2.01).
+        // (100·2·2.01 + 50), not ((100·2 + 50)·2.01).
         (
             crit(2.0, 50.0),
             true,
@@ -77,8 +60,6 @@ fn auto_attack_crit_damage_follows_javas_bracketing() {
     }
 }
 
-/// The magic branch takes its own multiplier (`MAGIC_CRITICAL_DAMAGE`), and
-/// only when the cast actually crit.
 #[test]
 fn magic_crit_multiplier_applies_only_on_a_magic_crit() {
     let none = formulas::magic::MagicFailure::None;
@@ -93,14 +74,8 @@ fn magic_crit_multiplier_applies_only_on_a_magic_crit() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Stat plumbing
-// ---------------------------------------------------------------------------
-
-/// `CriticalDamagePosition` is **multiplicative with identity 1.0**, unlike the
-/// additive move-type map — mixing the two up would make an unqualified stat
-/// read as a ×0 (or a missing one as +1). A negative amount is a penalty on its
-/// own side (Focus Death's shape: worse head-on, better from behind).
+/// `CriticalDamagePosition` multiplies from 1.0, unlike the additive move-type
+/// map.
 #[test]
 fn position_qualified_stats_multiply_from_one() {
     let mut mods = StatModifiers::default();
@@ -140,10 +115,6 @@ fn position_qualified_stats_multiply_from_one() {
     }
 }
 
-/// End to end through the passive path: a player who has learned a
-/// critical-damage passive carries it in `StatModifiers`, which is what
-/// `crit_damage_auto` reads. A `DIFF` amount goes to the flat map as it is, a
-/// `PER` one to the multipliers.
 #[test]
 fn learned_crit_damage_passive_folds_into_stat_modifiers() {
     const PASSIVE: i32 = 90_193;
@@ -180,15 +151,8 @@ fn learned_crit_damage_passive_folds_into_stat_modifiers() {
     assert_eq!(folded(vec![(PASSIVE, 1, 0)]), (Some(37.0), Some(1.2)));
 }
 
-/// G34 S4 sub-slice 2 — `Formulas.calcCritDamage` reads the **skill** crit
-/// stats when a skill is involved, not `CRITICAL_DAMAGE`. The port's physical
-/// branch was a flat `2.0`, i.e. both its stats pinned at identity, so Heroic
-/// Berserker (396) — the learnable `PhysicalSkillCriticalDamage` source — did
-/// nothing.
-///
-/// Both sides are asserted: Java multiplies the attacker's stat by the
-/// *target's* defence twin, so wiring only the attacker half looks right until
-/// someone equips the defence.
+/// A skill crit reads the skill crit-damage stats (attacker's times the
+/// target's defence), not `CRITICAL_DAMAGE`.
 #[test]
 fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
     use data::model::components::stats::StatModifiers;
@@ -208,8 +172,6 @@ fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
         .cloned()
         .expect("modifiers");
     mods.mul.insert(Stat::PhysicalSkillCriticalDamage, 1.5);
-    // The autoattack stat must NOT be read on this path — set it to something
-    // conspicuous to prove the branch picks the skill stat.
     mods.mul.insert(Stat::CriticalDamage, 9.0);
     world.objects.add_components(&attacker, mods);
     assert_eq!(
@@ -233,7 +195,6 @@ fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
         "…and the target's twin scales the bonus by max(0.2, 2 − 0.5)"
     );
 
-    // The magic branch is unchanged and still reads its own pair.
     assert_eq!(
         combat::crit_damage_skill(&world, attacker, target, true),
         2.0,
@@ -241,25 +202,16 @@ fn a_physical_skill_crit_reads_the_skill_crit_stats_not_the_autoattack_one() {
     );
 }
 
-/// G34 S4 sub-slice 7 — `CriticalRatePositionBonus` (Focus Chance 356), the
-/// crit-*rate* twin of `CriticalDamagePosition`.
-///
-/// Focus Chance is the one skill on this dist that declares **all three**
-/// positions — −30 % front, +30 % side, +60 % back — so it rewards a rogue who
-/// circles and *punishes* one who stands in front. Dropping the front term
-/// would read as a pure buff and pass any back-attack-only test.
 #[test]
 fn focus_chance_scales_crit_rate_per_position_including_downwards() {
     use data::model::formulas::physical::calc_critical_position_bonus;
     use data::model::movement::Position;
 
-    // Unbuffed: Java's flat 1.0 / 1.1 / 1.3.
     assert_eq!(calc_critical_position_bonus(Position::Front, 1.0), 1.0);
     assert!((calc_critical_position_bonus(Position::Side, 1.0) - 1.1).abs() < 1e-9);
     assert!((calc_critical_position_bonus(Position::Back, 1.0) - 1.3).abs() < 1e-9);
 
-    // Focus Chance's own numbers, as `mergePositionTypeValue` stores them
-    // (`(amount / 100) + 1`).
+    // A position value is stored as `amount / 100 + 1`.
     let front = calc_critical_position_bonus(Position::Front, 0.7);
     let side = calc_critical_position_bonus(Position::Side, 1.3);
     let back = calc_critical_position_bonus(Position::Back, 1.6);
@@ -271,17 +223,8 @@ fn focus_chance_scales_crit_rate_per_position_including_downwards() {
     assert!((back - 2.08).abs() < 1e-9, "1.3 × 1.6: {back}");
 }
 
-// ---------------------------------------------------------------------------
-// The blow formula's own crit block (formula-parity pass)
-// ---------------------------------------------------------------------------
-
-/// **A dagger's blow scales with the same crit-damage stats a swing does** —
-/// `calcBlowDamage`'s `cdMult`, which the port had been leaving at 1. Death
-/// Whisper on a Backstab did nothing before this.
-///
-/// The shape is Java's and worth spelling out: the position and vulnerability
-/// multipliers count **half** (`((v−1)/2)+1`), so a ×1.4 position bonus moves
-/// the damage by 20 %, not 40 %.
+/// In a blow the position and vulnerability multipliers count half: `(v - 1) /
+/// 2 + 1`.
 #[test]
 fn a_blow_reads_the_crit_damage_stats() {
     use data::model::formulas::physical::BlowCritDamage;
@@ -292,7 +235,6 @@ fn a_blow_reads_the_crit_damage_stats() {
     let base = blow(BlowCritDamage::default());
     assert!(base > 0.0);
 
-    // `cdMult` scales the whole hit.
     let buffed = blow(BlowCritDamage {
         mult: 1.5,
         p_atk_add: 0.0,
@@ -302,8 +244,7 @@ fn a_blow_reads_the_crit_damage_stats() {
         "cdMult multiplies the finished damage"
     );
 
-    // `cdPatk` enters **inside** the bracket at ×6, so it is divided by
-    // defence with the rest rather than added afterwards.
+    // `cdPatk` is inside the bracket at ×6, so defence divides it too.
     let with_add = blow(BlowCritDamage {
         mult: 1.0,
         p_atk_add: 10.0,
@@ -314,10 +255,6 @@ fn a_blow_reads_the_crit_damage_stats() {
     );
 }
 
-/// …and the stats reach it from the world: `blow_crit_damage` reads the same
-/// `CriticalDamage` family `crit_damage_auto` does, with the halving Java's
-/// blow formula applies to the position and vulnerability halves, and scales
-/// the sum of the two adds by half the physical-skill crit multiplier.
 #[test]
 fn blow_crit_damage_reads_the_stat_maps() {
     let (mut world, ..) = combat_test_world();
@@ -335,14 +272,13 @@ fn blow_crit_damage_reads_the_stat_maps() {
     };
     assert_close(blow(&world), (1.0, 0.0), "no stats, no bonus");
 
-    // The plain multiplier is not halved. With no skill-crit stat the blow's
-    // `calcCritDamage` is 2, so half of it leaves the add as it is.
+    // The plain crit multiplier is not halved.
     set_mul_modifier(&mut world, 3001, Stat::CriticalDamage, 1.4);
     set_add_modifier(&mut world, 3001, Stat::CriticalDamageAdd, 25.0);
     assert_close(blow(&world), (1.4, 25.0), "the attacker's own pair");
 
-    // Position ×1.4 counts as 1.2 and vulnerability ×1.5 as 1.25; a skill
-    // crit of ×1.5 makes `calcCritDamage` 2.5, and the target's 5 adds on.
+    // Position ×1.4 counts as 1.2 and vulnerability ×1.5 as 1.25; a skill crit
+    // of ×1.5 makes `calcCritDamage` 2.5, and the target's 5 adds on.
     let mods = world.comp_mut::<StatModifiers>(3001);
     mods.by_position
         .insert((Stat::CriticalDamage, Position::Back), 1.4);

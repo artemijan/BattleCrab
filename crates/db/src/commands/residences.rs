@@ -1,5 +1,3 @@
-//! Castles, sieges, clan halls and cursed weapons — the residence-owned rows.
-
 use crate::{DbCommand, delete, insert, update_by_id, upsert, warn_err};
 use commons::number::ToNumber;
 use entities::entity::castle::{self, Column as Castle};
@@ -12,8 +10,6 @@ use entities::sea_orm::ActiveValue::Set;
 use entities::sea_orm::sea_query::OnConflict;
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 
-/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
-/// those here.
 pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
     let written = match cmd {
         DbCommand::StoreCursedWeapon {
@@ -80,7 +76,6 @@ pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
             time_registration_over,
             siege_time_registration_end,
         } => {
-            // `regTimeOver` is an enum('true','false') stored as text.
             let over = time_registration_over.to_string();
             let end = siege_time_registration_end.map(|end| (Castle::RegTimeEnd, end.into()));
             let cols = [
@@ -172,8 +167,6 @@ pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
     warn_err(written);
 }
 
-/// The other half of [`handle`]: the clan halls, and what fortresses, castles
-/// and halls rent.
 async fn write_clan_hall_or_function(db: &DatabaseConnection, cmd: DbCommand) -> Result<(), DbErr> {
     match cmd {
         DbCommand::SaveFortFunction {
@@ -200,8 +193,6 @@ async fn write_clan_hall_or_function(db: &DatabaseConnection, cmd: DbCommand) ->
             func_type,
             func,
         } => {
-            // `CastleFunction.dbSave`: Java's `REPLACE INTO castle_functions`,
-            // the old row out and the new one in.
             warn_err(delete_castle_function(db, castle_id, func_type).await);
             let row = castle_functions::Model {
                 castle_id,
@@ -231,9 +222,7 @@ async fn write_clan_hall_or_function(db: &DatabaseConnection, cmd: DbCommand) ->
             };
             upsert(db, row).await
         }
-        // Java `DELETE_CLANHALL_BIDDER`: `DELETE FROM clanhall_auctions_bidders
-        // WHERE clanId=?`, every row of the clan whichever hall it names (a clan
-        // bids on one hall at a time, so `hall_id` only names the one in memory).
+        // Removes every row of the clan, whichever hall it names.
         DbCommand::RemoveClanHallBid {
             hall_id: _,
             clan_id,
@@ -329,7 +318,6 @@ async fn control_cursed_weapon_holder(
     let Ok(Some(row)) = holder else {
         return;
     };
-    // Java's `rset.getInt("owner_id")`: a NULL reads as 0.
     let owner_id = row.owner_id.unwrap_or(0);
     tracing::info!(
         "PROBLEM : Player {owner_id} owns the cursed weapon {item_id} but he shouldn't."
@@ -358,7 +346,6 @@ async fn save_fort_siege_clan(
         fort_id: Set(fort_id),
         clan_id: Set(clan_id),
     };
-    // Both columns are the key, so the row is written over itself.
     let same_row = OnConflict::columns([Column::FortId, Column::ClanId])
         .update_column(Column::ClanId)
         .to_owned();

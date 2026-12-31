@@ -1,10 +1,3 @@
-//! Trials For Adaptation (10849) — port of
-//! `dist/game/data/scripts/quests/Q10849_TrialsForAdaptation/`: 1,500 ladles
-//! of the day's energy and 500 of the night's from the Garden of Spirits, then
-//! a word with its four masters, for Ferin's spellbook, once, from 102 for
-//! those the Unworldly Visitors trust. F176 on the start button. F237: the
-//! garden's buttons worked at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{FactionLevel, MinLevel},
@@ -58,13 +51,11 @@ const BY_NIGHT: [i32; 8] = [
     FURY_KERBEROS_NERO_N,
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34054-00.htm"),
     (FactionLevel(Faction::UnworldlyVisitors, 6), "34054-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34054-02.htm", Show),
     ("34054-03.htm", Show),
@@ -92,7 +83,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (FERIN, Created, "34054-01.htm"),
     (FERIN, At(1), "34054-05.html"),

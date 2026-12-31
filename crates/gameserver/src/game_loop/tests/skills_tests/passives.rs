@@ -1,11 +1,6 @@
-//! Passive skills — the weapon and armour masteries, cast speed, the
-//! conditional wounded-only bonuses, and the storage caps.
-
 use super::*;
 use commons::number::ToNumber;
 
-/// A world with the dist's templates, stat bonuses, items and skills, and the
-/// ends of its channels.
 fn dist_char_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let mut data = GameData::for_test();
     data.player_templates = dist::player_templates_owned();
@@ -17,7 +12,6 @@ fn dist_char_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) 
     (new_world(link_tx, 7, 3, 0, data, db_tx), db_rx, link_rx)
 }
 
-/// The rows of a bag wearing `items`, put on through the real equip-slot logic.
 fn worn_items(world: &World, items: &[i32]) -> Vec<data::model::char_data::ItemRow> {
     let mut inv = Inventory::new();
     for (oid, &item_id) in (1000..).zip(items) {
@@ -31,26 +25,13 @@ fn worn_items(world: &World, items: &[i32]) -> Vec<data::model::char_data::ItemR
     inventory_rows(&inv)
 }
 
-/// Real-data stat parity: a level-1 Human Mystic loaded with the original's
-/// starting gear (replayed through the equip-slot logic)
-/// and *all* the class's level-1 autoGet skills (`skillTrees`), computed the
-/// same way enter-world does, must show exactly the numbers the Java client
-/// draws — including the Spellcraft-boosted casting speed of 599. Locks in the
-/// finalizer fixes (pDef levelMod + slot-sub, mDef MEN×levelMod, `RunSpeedBoost`,
-/// `(int)` truncation) *and* the armor-conditioned passives end to end.
-///
-/// The one golden test on shipped data: its numbers were read off the Java
-/// client, and move only when the class template or the starting gear does.
 #[test]
 fn human_mystic_lvl1_full_loadout_matches_java_client() {
     let (mut world, _db, _link) = dist_char_world();
     world.data.skill_trees = dist::skill_trees_owned();
 
-    let class_id = 10; // Human Mystic
+    let class_id = 10;
 
-    // The original's starting gear (Apprentice's Wand, Tunic and Stockings) —
-    // this dist hands out better — through the real equip-slot logic, then the
-    // resolved paperdoll goes to `from_char` as stored `ItemRow`s.
     let items = worn_items(&world, &[6, 425, 461]);
 
     let mut chr = dummy_char(4212, "Mystic");
@@ -63,11 +44,10 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
         .initial_skills(class_id)
         .into_iter()
         .map(|(id, lvl)| (id, lvl, 0))
-        .collect(); // 118, 163, 214, 1177, 1216
+        .collect();
 
     let b = Player::from_char(&world.data, &chr);
     let c = &b.combat;
-    // Displayed via `(int)`/`as i32` truncation, matching the Java client panel.
     assert_eq!(c.p_atk.to_i32(), 3, "p.atk");
     assert_eq!(c.m_atk.to_i32(), 9, "m.atk");
     assert_eq!(c.p_def.to_i32(), 52, "p.def");
@@ -85,9 +65,6 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
         "cast speed (333 × WIT 1.197 × CHA 1.002 × Spellcraft 1.5 in a robe)"
     );
 
-    // --- Now drive the real enter-world refresh tail (expertise + conditioned
-    // passives, in the order `handle_enter_world` runs them) and confirm the
-    // in-world stats still match — this is where the reported 349 shows up. ---
     crate::game_loop::client::lobby::enter_world::spawn_into(b, &mut world);
     expertise::refresh_expertise_penalty(&mut world, 4212);
     passive_skills::refresh_conditioned_passives(&mut world, 4212);
@@ -103,11 +80,6 @@ fn human_mystic_lvl1_full_loadout_matches_java_client() {
     );
 }
 
-/// The armor-conditioned passives close the last gap: Spellcraft (163) multiplies
-/// a robe mystic's casting speed by 1.5 (399 → 599), while Magician's Movement
-/// (118) stays inert (its −20% atk-speed penalty is gated to non-robe armor).
-/// Out of the robe Spellcraft's other branch takes 50% off, which Java's 0.7
-/// multiplier floor holds at 399 × 0.7 = 279.
 #[test]
 fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     let (mut world, _db, _link) = dist_char_world();
@@ -120,12 +92,8 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
         paperdoll_row(1002, 425, 6),
         paperdoll_row(1003, 461, 11),
     ];
-    // The two autoGet mystic passives.
     chr.skills = vec![(163, 1, 0), (118, 1, 0)];
     let bundle = Player::from_char(&world.data, &chr);
-    // `from_char` (Java `restoreCharData`/`addSkill`) already folds the robe
-    // passives in: Spellcraft's MAGIC branch (+50%) applies, while Magician's
-    // Movement stays inert (its −20% atk-speed penalty is gated to non-robe).
     assert_eq!(
         bundle.combat.m_atk_spd, 599,
         "Spellcraft: 399 × 1.5 in a robe"
@@ -136,8 +104,6 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     );
     crate::game_loop::client::lobby::enter_world::spawn_into(bundle, &mut world);
 
-    // Take the robe legs off: a robe chest over bare legs reads as NONE, so
-    // `refresh_conditioned_passives` swaps Spellcraft's bonus for its penalty.
     world.bag_mut(4211).unequip_item(1003);
     passive_skills::refresh_conditioned_passives(&mut world, 4211);
     assert_eq!(
@@ -147,24 +113,13 @@ fn spellcraft_passive_raises_mystic_cast_speed_in_a_robe() {
     );
 }
 
-/// Reproduction of the reported "casting speed 349 at level 7" bug: a Human
-/// Mystic learns Weapon Mastery (249) at getLevel 7, whose `-30%
-/// MagicalAttackSpeed` is gated to `<weaponType>BOW/POLE`. Wielding a (non
-/// bow/pole) staff in a no-grade robe, that effect must NOT apply, so casting
-/// speed stays Spellcraft's 599 — but before the `<weaponType>` gate was
-/// honored it dropped to 419 (599 × 0.7). Driven through the real relogin path
-/// (delevel filter → `from_char` → enter-world refresh tail); the no-grade robe
-/// keeps the armor grade-penalty out of it, isolating the weapon-condition bug.
 #[test]
 fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     let (mut world, _db, _link) = dist_char_world();
     world.data.skill_trees = dist::skill_trees_owned();
 
-    let class_id = 10; // Human Mystic
+    let class_id = 10;
 
-    // No-grade MAGIC robe (chest/legs/gloves → Spellcraft applies, no grade
-    // penalty) plus a D-grade BLUNT staff (15149) — a weapon that is NOT
-    // bow/pole, equipped through the real slot logic.
     let items = worn_items(&world, &[6, 425, 461, 15149]);
 
     let mut chr = dummy_char(4213, "Mystic7");
@@ -172,8 +127,6 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     chr.base_class_id = class_id;
     chr.level = 7;
     chr.items = items;
-    // Every skill a level-7 mystic can reach (autoGet + learnable), i.e. what the
-    // character would have after "reaching level 7 and getting skills".
     chr.skills = world
         .data
         .skill_trees
@@ -190,8 +143,6 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
         "level-7 mystic has Weapon Mastery (249)"
     );
 
-    // 1. Character select: the delevel filter (`filter_skills_on_select` →
-    // `maybe_skill_remove_on_delevel`), replicated on `chr.skills`.
     let skills_before = chr.skills.len();
     {
         let mut skills_map: rustc_hash::FxHashMap<i32, i32> =
@@ -218,7 +169,6 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
         "delevel filter removed no skills at level 7"
     );
 
-    // 2. Build the player from the (filtered) select data.
     let b = Player::from_char(&world.data, &chr);
     assert_eq!(
         b.combat.m_atk_spd, 599,
@@ -226,7 +176,6 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     );
     crate::game_loop::client::lobby::enter_world::spawn_into(b, &mut world);
 
-    // 3. Enter-world refresh tail, in `handle_enter_world` order.
     expertise::refresh_expertise_penalty(&mut world, 4213);
     assert_eq!(
         pcs(&world, 4213).m_atk_spd,
@@ -241,22 +190,11 @@ fn human_mystic_lvl7_weapon_mastery_does_not_slow_staff_casting() {
     );
 }
 
-/// Real dist passives fold into `StatModifiers` at `Player::from_char` and
-/// reach the stat they name; each did nothing before its G19 slice.
-///
-/// - Shield Mastery (153) level 4: `+60 % ShieldDefence` and `+100 %
-///   ShieldDefenceRate` (`PER`) on top of the shield's own `sDef`/`rShld`.
-/// - Archery (431): `+50 DIFF PhysicalAttackRange` past the bow's own
-///   `pAtkRange`, under `<weaponType>BOW</weaponType>`: unarmed it is inert.
-/// - Assassination (432): `FatalBlowRate` `+3 PER` raises `Stat::BlowRate`, the
-///   caster-side multiplier of `calc_blow_success` (whose own boundary shift is
-///   covered by `formulas::tests::blow_success_rate_cap_and_threshold`).
 #[test]
 fn shield_bow_and_blow_passives_raise_their_stats() {
-    const HOPLON: i32 = 628; // sDef 128, rShld 20
-    const BOW: i32 = 14; // pAtkRange 500
+    const HOPLON: i32 = 628;
+    const BOW: i32 = 14;
     let (mut world, _db, _link) = dist_char_world();
-    // A character with `item` in paperdoll `slot` who knows `skills`.
     let build = |world: &World, oid: i32, item: Option<(i32, i32)>, skills: &[(i32, i32)]| {
         let mut chr = dummy_char(oid, &format!("P{oid}"));
         chr.items = item
@@ -303,25 +241,15 @@ fn shield_bow_and_blow_passives_raise_their_stats() {
     assert!((mul - 1.03).abs() < 1e-9, "Assassination: +3 %, got {mul}");
 }
 
-/// `ExStorageMaxCount`'s field order: Salvation's Java writes the
-/// belt/`EnlargeSlot` bonus as the 9th int and the quest-tab capacity as the
-/// 10th. (The protocol-110 client of an earlier chronicle read them the other
-/// way round; the swap kept for it is gone.)
-///
-/// Also pins the three capacity numbers that `Player.ini` owns —
-/// `MaximumSlotsForNoDwarf`, `MaximumSlotsForGMPlayer`, and
-/// `MaximumSlotsForQuestItems` — so raising a key in the ini moves what the
-/// client is told.
 #[test]
 fn ex_storage_max_count_reports_the_configured_capacities() {
     let (world, _db, _link) = dist_char_world();
     let cfg = world.cfg.character.clone();
 
-    // `ex(0x2F)` = one opcode byte + the two-byte ex id, then 12 ints.
     let fields = |bytes: &[u8]| i32s(&bytes[3..]);
 
     let mut bare = dummy_char(5303, "Bare");
-    bare.race = 0; // human, not a dwarf
+    bare.race = 0;
     let bare_bundle = Player::from_char(&world.data, &bare);
     let f = fields(&network::enter_world::ex_storage_max_count(
         0,
@@ -331,16 +259,12 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     ));
     assert_eq!(f.len(), 12, "12 ints, as Java writes");
     assert_eq!(f[0], cfg.inventory_limit(0), "inventory slots");
-    // Salvation's order (round 16): `_inventoryExtraSlots`, then
-    // `_inventoryQuestItems`.
     assert_eq!(f[8], 0, "no belt, no Expand Inventory: no extra slots");
     assert_eq!(
         f[9], cfg.inventory_max_quest_items,
         "quest-items capacity is the 10th int"
     );
 
-    // A GM gets `MaximumSlotsForGMPlayer` instead of the race base, exactly as
-    // `Player.getInventoryLimit()` orders its branches.
     let gm = fields(&network::enter_world::ex_storage_max_count(
         0,
         true,
@@ -350,8 +274,6 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     assert_eq!(gm[0], cfg.inventory_max_gm, "GM bag");
     assert_ne!(cfg.inventory_max_gm, cfg.inventory_limit(0));
 
-    // Expand Inventory lvl3 (+18): the total grows *and* the bonus is reported
-    // on its own, which is what Java's `_inventoryExtraSlots` carries.
     let mut expanded = dummy_char(5304, "Expanded");
     expanded.race = 0;
     expanded.skills = vec![(1372, 3, 0)];
@@ -374,25 +296,10 @@ fn ex_storage_max_count_reports_the_configured_capacities() {
     );
 }
 
-/// A **passive** carrying a rate effect (`MagicMpCost` / `Reuse`) has to reach
-/// the rate tables, and the cast.
-///
-/// `conditioned_passive_buffs` keeps only `StatModifier` effects, so a passive
-/// whose *only* effect is a rate produced no buff and reached no table at all:
-/// Inner Rhythm (428) advertised "−10 % MP for songs and dances" and did
-/// nothing. Six more learnable passives were inert the same way (164, 435, 436,
-/// 615, 945, 1527), plus the Clarity/Apella/boss-jewel item skills.
-///
-/// Driven the way a GM tests it, `//add_skill 428 1` and a real song, so that
-/// nothing between the admin command, `RequestMagicSkillUse` and the bar can
-/// skip the rate.
 #[test]
 fn inner_rhythm_discounts_songs_and_nothing_else() {
-    /// `MagicMpCost -10 PER`, `magicType 3` (songs and dances).
     const INNER_RHYTHM: i32 = 428;
-    /// Champion Song, `magicType 3`.
     const SONG: i32 = 364;
-    /// Wind Strike, an ordinary magic skill of a different `magicType`.
     const WIND_STRIKE: i32 = 1177;
     const OID: i32 = 7721;
 
@@ -400,10 +307,7 @@ fn inner_rhythm_discounts_songs_and_nothing_else() {
         let (mut world, ..) = test_world();
         world.data = dist::game_data_owned();
         let rx = ingame_player_access(&mut world, 1, OID, 100);
-        // Java's `//add_skill` needs a player target (no self fallback).
         world.objects.add_components(&OID, TargetRef(Some(OID)));
-        // A real MP pool rather than a hand-set one: `//add_skill` recomputes
-        // max vitals, and a level-1 character's ~40 MP would not pay a song.
         death::set_level(&mut world, OID, 78);
         let v = world.vitals_mut(OID);
         v.cur_mp = f64::from(v.max_mp);
@@ -424,7 +328,7 @@ fn inner_rhythm_discounts_songs_and_nothing_else() {
     let sing = |world: &mut World| {
         let before = mp_of(world, OID);
         handle_request_magic_skill_use(world, 1, &magic_skill_use_body(SONG, false));
-        advance_world(world, 40); // hitTime 2500 ms
+        advance_world(world, 40);
         before - mp_of(world, OID)
     };
 
@@ -442,10 +346,7 @@ fn inner_rhythm_discounts_songs_and_nothing_else() {
         &format!("admin_add_skill {INNER_RHYTHM} 1"),
         false,
     );
-    // The bucket is the *skill's* magicType: a rate that leaked across buckets
-    // would look like a working discount too.
     assert_eq!(listed(&world), [discounted, nuke], "10 % off songs only");
-    // The rebuild is wholesale, not a one-way merge.
     crate::game_loop::skills::remove_player_skill(&mut world, OID, INNER_RHYTHM);
     passive_skills::refresh_conditioned_passives(&mut world, OID);
     assert_eq!(
@@ -497,7 +398,6 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
     world.data.skill_data = dist::skills_owned();
     let _rx = ingame_caster(&mut world, 1, 3001, 0, 0);
 
-    // The real skill's own numbers: a DIFF `PAtk` bonus gated at 30 %.
     let frenzy = world
         .data
         .skill_data
@@ -538,8 +438,6 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
         "below 30 % the bonus is up: {wounded} vs {healthy} (+{bonus})"
     );
 
-    // Java's test is `<=`, and `getCurrentHpPercent()` truncates, so 30 % is
-    // inside the band and 31 % is not.
     assert!(
         (set_hp(&mut world, 30.0) - healthy - bonus).abs() < 1e-9,
         "exactly 30 % still counts — Java compares with `<=`"
@@ -549,26 +447,12 @@ fn a_below_thirty_percent_passive_only_counts_while_wounded() {
         "31 % does not"
     );
 
-    // And healing back out drops it again, which is the half a one-way hook
-    // would miss.
     assert!(
         (set_hp(&mut world, 100.0) - healthy).abs() < 1e-9,
         "back above the band, the bonus is gone"
     );
 }
 
-// ---------------------------------------------------------------------------
-// Parity round 11: `<passiveConditions>` past the equipment ones
-// ---------------------------------------------------------------------------
-//
-// Java reads a passive's PASSIVE conditions on every `recalculateStats`
-// (`CreatureStat.java:995`). The port's gate used to answer only the
-// equipment conditions; these pin the rest against real dist skills, each
-// switched by the event that re-reads it.
-
-/// `CheckLevel`: Santa's Blessed Weapon (8315) is the level 1–19 band of the
-/// event weapon's P.Atk bonus. A level change re-reads it (`rewardSkills`'
-/// `addSkill` recalculation in Java), both ways.
 #[test]
 fn a_level_band_passive_follows_the_level() {
     const SANTAS_WEAPON: i32 = 8315;
@@ -594,10 +478,6 @@ fn a_level_band_passive_follows_the_level() {
     );
 }
 
-/// `RemainHpPer` MORE 90: Wondrous Hunt Dye (21366) holds +20 % P.Def and
-/// +33 speed only at 90 % HP or more (`>=`, the truncated percentage). The
-/// HP paths re-read it — a fix over Java, which waits for the next unrelated
-/// recalculation.
 #[test]
 fn a_remaining_hp_passive_follows_the_bar() {
     const HUNT_DYE: i32 = 21366;
@@ -622,9 +502,6 @@ fn a_remaining_hp_passive_follows_the_bar() {
     );
 }
 
-/// `OpCheckAbnormal` CASTER STUN: Guardian Binding Cover (19249) raises
-/// critical-hit defence only while its owner is stunned. The stun landing
-/// and finishing each re-read it, as `updateEffectList`'s recalculation does.
 #[test]
 fn an_abnormal_gated_passive_follows_the_stun() {
     use crate::game_loop::skills::effects;
@@ -676,12 +553,6 @@ fn an_abnormal_gated_passive_follows_the_stun() {
     );
 }
 
-/// `OpCheckSkillList` CASTER: Momentum Master (10324) needs one of the
-/// listed momentum attacks (Triple Sonic Slash 261 among them). Removing the
-/// attack re-reads it (`Creature.removeSkill`'s recalculation). And the list
-/// is read against all the skills Java's one map holds: Topaz Augment (27804)
-/// names Topaz: Spiritshot (17701), a jewel's item skill, which the port
-/// keeps in `OptionSkills`.
 #[test]
 fn a_skill_list_passive_needs_one_of_its_skills() {
     use data::model::components::skills::OptionSkills;

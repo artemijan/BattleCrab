@@ -1,12 +1,5 @@
-//! Crafting — Salvation's `RequestRecipe*` packets, the craft of
-//! `RecipeHolder` (`checkNecessaryStats`, `checkNecessaryIngredients`,
-//! `doCraft`) and the `Recipes` item handler.
-//!
-//! A craft finishes inside the packet that asks for it. Java raises
-//! `Player.isCrafting` around that work, so no other request can ever see it
-//! set, and the `isCrafting` checks are left out.
-//!
-//! `StoreRecipeShopList = False`, so manufacture stores are not persisted.
+//! A craft finishes inside the packet that asks for it, so no request can see
+//! one in progress and nothing checks for it.
 
 use crate::game_loop::character::inventory::{self, send_disappeared};
 use crate::game_loop::commerce::private_store;
@@ -30,18 +23,10 @@ use data::model::stats::Stat;
 use network::client_packets as cp;
 use network::server_packets::{self as sp, SmParam, sm_ids, status_update_type};
 
-/// `CommonSkill.CREATE_DWARVEN` (172) / `CREATE_COMMON` (1320) — the craft
-/// ability skills; the player's level in them is their `getDwarvenCraft` /
-/// `getCommonCraft`.
 const SKILL_CREATE_DWARVEN: i32 = 172;
 const SKILL_CREATE_COMMON: i32 = 1320;
-/// `PrivateStoreType.MANUFACTURE` (the CharInfo/UserInfo store byte).
 pub(crate) const STORE_TYPE_MANUFACTURE: u8 = 5;
 
-// --- small accessors -------------------------------------------------------
-
-/// The player's level in the relevant create-item skill (0 if not known) — Java
-/// `getDwarvenCraft` / `getCommonCraft`.
 fn craft_skill_level(world: &World, oid: i32, is_dwarven: bool) -> i32 {
     let skill_id = if is_dwarven {
         SKILL_CREATE_DWARVEN
@@ -55,9 +40,6 @@ fn set_store_type(world: &mut World, oid: i32, ty: u8) {
     world.comp_edit(oid, |p: &mut Player| p.store_type = ty);
 }
 
-// --- recipe book -----------------------------------------------------------
-
-/// `RequestRecipeBookOpen` — the recipe window for one craft type.
 pub(crate) fn request_book_open(world: &mut World, client_id: u32, is_dwarven: bool) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -77,8 +59,6 @@ pub(crate) fn request_book_open(world: &mut World, client_id: u32, is_dwarven: b
     }
 }
 
-/// `OpenDwarfRecipeBook` / `OpenCommonRecipeBook.instant` — the craft skills
-/// open the book with the effect's own two guards, not the packet's.
 pub(crate) fn open_book_by_skill(world: &mut World, oid: i32, is_dwarven: bool) {
     if store_type(world, oid) == STORE_TYPE_MANUFACTURE {
         send_sm_to_player(
@@ -99,7 +79,6 @@ pub(crate) fn open_book_by_skill(world: &mut World, oid: i32, is_dwarven: bool) 
     }
 }
 
-/// `RecipeBookItemList` for one craft type.
 fn send_recipe_book(world: &World, oid: i32, is_dwarven: bool) {
     let max_mp = world
         .objects
@@ -113,8 +92,6 @@ fn send_recipe_book(world: &World, oid: i32, is_dwarven: bool) {
     );
 }
 
-/// `RequestRecipeBookDestroy` — drop a recipe from whichever book holds it,
-/// with its shortcuts, then resend that book.
 pub(crate) fn handle_book_destroy(world: &mut World, client_id: u32, recipe_id: i32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -137,7 +114,6 @@ pub(crate) fn handle_book_destroy(world: &mut World, client_id: u32, recipe_id: 
         send_sm_to_client(world, client_id, sm_ids::THE_RECIPE_IS_INCORRECT, &[]);
         return;
     };
-    // `unregisterRecipeList`: out of the dwarven book, else the common one.
     if let Some(book) = world
         .objects
         .get_component_mut::<components::commerce::RecipeBook>(&oid)
@@ -180,11 +156,6 @@ fn book_ids(world: &World, oid: i32, is_dwarven: bool) -> Vec<i32> {
         })
 }
 
-// --- recipe learning (item handler `Recipes`) ------------------------------
-
-/// Port of `handlers/items/Recipes.onItemUse`: register the recipe the
-/// used item teaches (craft-ability / level / limit / duplicate gates), consume
-/// the item on success.
 pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) {
     let send = |world: &World, msg: i16, params: &[SmParam]| {
         send_to_client(world, client_id, sp::system_message_with(msg, params));
@@ -213,7 +184,6 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         return;
     };
 
-    // Already registered?
     if world
         .objects
         .get_component::<components::commerce::RecipeBook>(&object_id)
@@ -241,8 +211,6 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
                 book.map_or(0, |b| b.common.len()),
             )
         };
-        // Expand Dwarven/Common Craft (1368/1369, `EnlargeSlot`): the base
-        // config limit plus whatever the learned passive raises it to.
         let limit = match world
             .objects
             .get_component::<components::stats::StatModifiers>(&object_id)
@@ -255,7 +223,6 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         (limit, len)
     };
 
-    // `hasDwarvenCraft` / `hasCommonCraft`: the create-item skill (level ≥ 1).
     if craft_level < 1 {
         send(
             world,
@@ -281,7 +248,6 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         return;
     }
 
-    // Register (memory-first; persists on the next flush).
     if let Some(book) = world
         .objects
         .get_component_mut::<components::commerce::RecipeBook>(&object_id)
@@ -293,7 +259,6 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
         world.objects.add_components(&object_id, book);
     }
 
-    // Consume the recipe item + notify.
     if let Some(destroyed) =
         inventory::remove_inventory_item_change(world, object_id, item_object_id, 1)
     {
@@ -306,11 +271,6 @@ pub(crate) fn learn_recipe(world: &mut World, client_id: u32, object_id: i32, it
     );
 }
 
-// --- manufacture store -----------------------------------------------------
-
-/// `RequestRecipeShopManageList` — open the manufacture-store setup window.
-/// Java always asks for the dwarven workshop; the packet falls back to the
-/// common book when the seller has no Create Item.
 pub(crate) fn open_manage(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -335,7 +295,6 @@ pub(crate) fn open_manage(world: &mut World, client_id: u32) {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     }
-    // `isInStoreMode()`: whatever store was up closes, and the owner stands.
     if store_type(world, oid) != 0 {
         private_store::close_store(world, oid);
         if crate::game_loop::character::sit_stand::is_sitting(world, oid) {
@@ -345,10 +304,6 @@ pub(crate) fn open_manage(world: &mut World, client_id: u32) {
     send_manage_list(world, client_id, oid, true);
 }
 
-/// `RequestActionUse` action 51 (`/generalmanufacture`): the common-recipe
-/// workshop setup. Java checks only `isAlikeDead` and `isSellingBuffs` here,
-/// closes whatever store was up, stands the player and sends
-/// `RecipeShopManageList(player, false)`.
 pub(crate) fn open_general_manufacture(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -366,9 +321,8 @@ pub(crate) fn open_general_manufacture(world: &mut World, client_id: u32) {
     send_manage_list(world, client_id, oid, false);
 }
 
-/// `RecipeShopManageList(player, isDwarven)`: the setup window. The book is
-/// the dwarven one only for `isDwarven && getCreateItemLevel() > 0`, while
-/// the type field and the shop-list filter follow `isDwarven` itself.
+/// The book is the dwarven one only with a Create Item level above 0, but the
+/// type field and the shop-list filter follow `is_dwarven` itself.
 pub(crate) fn send_manage_list(world: &mut World, client_id: u32, oid: i32, is_dwarven: bool) {
     let dwarven_book = is_dwarven && craft_skill_level(world, oid, true) > 0;
     let recipes = book_ids(world, oid, dwarven_book);
@@ -386,8 +340,6 @@ pub(crate) fn send_manage_list(world: &mut World, client_id: u32, oid: i32, is_d
     );
 }
 
-/// The guards `RequestRecipeShopManageList` and `RequestRecipeShopListSet`
-/// share: not casting, not fighting or duelling, not in a no-store zone.
 fn workshop_allowed(world: &World, client_id: u32, oid: i32) -> bool {
     if is_casting(world, oid) {
         send_sm_to_client(
@@ -412,8 +364,6 @@ fn workshop_allowed(world: &World, client_id: u32, oid: i32) -> bool {
     false
 }
 
-/// `RequestRecipeShopMessageSet` — set the store title (Java `setStoreName`,
-/// stored on the player across store types; here on the `ManufactureStore`).
 pub(crate) fn handle_message_set(world: &mut World, client_id: u32, name: String) {
     const MAX_MSG_LENGTH: usize = 29;
 
@@ -445,9 +395,7 @@ pub(crate) fn handle_message_set(world: &mut World, client_id: u32, name: String
     }
 }
 
-/// `RequestRecipeShopListSet` — open the manufacture store with the given
-/// recipe/price lines. `None` is the list Java's reader nulled (a bad count or
-/// a negative price), which closes whatever store was up.
+/// `None` (a bad count or negative price) closes whatever store was up.
 pub(crate) fn handle_list_set(
     world: &mut World,
     client_id: u32,
@@ -471,9 +419,8 @@ pub(crate) fn handle_list_set(
         return;
     }
 
-    // Every line must name a recipe in the seller's book at a legal price; the
-    // first bad one aborts the whole set. Java keeps the lines in a map, so a
-    // repeated recipe keeps its last price.
+    // The first bad line aborts the whole set; a repeated recipe keeps its last
+    // price.
     let mut items: Vec<(i32, i64)> = Vec::with_capacity(lines.len());
     for line in &lines {
         let Some(recipe_item_id) = world
@@ -544,14 +491,11 @@ pub(crate) fn handle_list_set(
         }
     };
     set_store_type(world, oid, STORE_TYPE_MANUFACTURE);
-    // A shop owner sits behind their wares, and `standUp` refuses while the
-    // store is open, so they stay put until they close it.
     crate::game_loop::character::sit_stand::sit_down(world, oid);
     crate::game_loop::character::player_info::broadcast_user_info(world, oid);
     broadcast::broadcast_including_self(world, oid, &sp::recipe_shop_msg(oid, &title));
 }
 
-/// `RequestRecipeShopManageQuit` — close the manufacture store and stand up.
 pub(crate) fn handle_manage_quit(world: &mut World, client_id: u32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -560,7 +504,6 @@ pub(crate) fn handle_manage_quit(world: &mut World, client_id: u32) {
     crate::game_loop::character::sit_stand::stand_up(world, oid);
 }
 
-/// A customer clicked a manufacture-store owner (`Action`): show their list.
 pub(crate) fn open_sell_list(world: &mut World, client_id: u32, buyer: i32, manufacturer: i32) {
     if store_type(world, manufacturer) != STORE_TYPE_MANUFACTURE {
         return;
@@ -568,8 +511,6 @@ pub(crate) fn open_sell_list(world: &mut World, client_id: u32, buyer: i32, manu
     send_sell_list(world, client_id, buyer, manufacturer);
 }
 
-/// `RecipeShopSellList(buyer, manufacturer)`: the manufacturer's list, empty
-/// when they have none.
 fn send_sell_list(world: &mut World, client_id: u32, buyer: i32, manufacturer: i32) {
     let (cur_mp, max_mp) = mp_gauge(world, manufacturer);
     let store = current_store_items(world, manufacturer);
@@ -586,15 +527,8 @@ fn send_sell_list(world: &mut World, client_id: u32, buyer: i32, manufacturer: i
     );
 }
 
-/// `(curMp as int, maxMp)` — the crafter's MP gauge, as every recipe packet in
-/// this file carries it.
-///
-/// Java reads `getCurrentMp()` / `getMaxMp()` off the *manufacturer*, who is
-/// not always the packet's recipient: a customer browsing a private workshop
-/// sees the shop owner's MP, because that is what limits what can be crafted.
-///
-/// `(0, 0)` when the object has left the world — the packet still goes out, and
-/// an empty gauge is what Java's null-safe path draws.
+/// The crafter's `(current, max)` MP, not the packet recipient's; `(0, 0)` once
+/// the crafter left the world.
 fn mp_gauge(world: &World, oid: i32) -> (i32, i32) {
     world
         .objects
@@ -602,9 +536,6 @@ fn mp_gauge(world: &World, oid: i32) -> (i32, i32) {
         .map_or((0, 0), |v| (v.cur_mp.to_i32(), v.max_mp))
 }
 
-// --- crafting --------------------------------------------------------------
-
-/// `RequestRecipeItemMakeInfo` — open the self-craft window for one recipe.
 pub(crate) fn handle_make_info(world: &mut World, client_id: u32, id: i32) {
     let Some(oid) = player_of(world, client_id) else {
         return;
@@ -626,7 +557,6 @@ pub(crate) fn handle_make_info(world: &mut World, client_id: u32, id: i32) {
     );
 }
 
-/// `RequestRecipeItemMakeSelf` — craft one of the player's own recipes.
 pub(crate) fn handle_make_self(
     world: &mut World,
     client_id: u32,
@@ -665,8 +595,6 @@ pub(crate) fn handle_make_self(
     if is_alike_dead(world, oid) {
         return;
     }
-    // Java's `cancelActiveTrade()` comes next, but it can find no trade: an
-    // open one has just returned as a transaction in progress.
     let Some(recipe) = world.data.recipes.get(id).cloned() else {
         refuse(world, sm_ids::THE_RECIPE_IS_INCORRECT);
         return;
@@ -714,7 +642,6 @@ pub(crate) fn handle_make_self(
     );
 }
 
-/// `RequestRecipeShopMakeInfo` — one recipe of a manufacturer's shop.
 pub(crate) fn handle_shop_make_info(
     world: &mut World,
     client_id: u32,
@@ -749,9 +676,6 @@ pub(crate) fn handle_shop_make_info(
     );
 }
 
-/// `RequestRecipeShopMakeItem` — a customer buys a craft from a manufacturer:
-/// the customer pays the price and supplies the materials, the manufacturer
-/// pays the stat costs, and the product goes to the customer.
 pub(crate) fn handle_shop_make_item(
     world: &mut World,
     client_id: u32,
@@ -808,7 +732,6 @@ pub(crate) fn handle_shop_make_item(
     let Some(price) = manufacture_price(world, manufacturer, req.recipe_id) else {
         return;
     };
-    // The price the customer saw must still be the shop's.
     if req.price != price {
         return;
     }
@@ -824,19 +747,12 @@ pub(crate) fn handle_shop_make_item(
     if !offerings_are_legit(world, player, &recipe, &req.offerings) {
         return;
     }
-    // The manufacturing price is paid first. The amount was checked above;
-    // what can still refuse is adena an open adena split holds. Java's
-    // failure arm leaves the manufacturer "crafting" as well.
     if price > 0 && !pay_manufacturer(world, player, manufacturer, price) {
         send_sm_to_client(world, client_id, sm_ids::YOU_DO_NOT_HAVE_ENOUGH_ADENA, &[]);
         return;
     }
     let offering_bonus = take_offerings(world, client_id, player, &recipe, &req.offerings);
     let (success, critical) = roll_craft(world, player, &recipe, offering_bonus);
-    // Java goes on to read the product, so a craft that came back empty (a
-    // check failing, or a product group that drew nothing) ends the packet
-    // there. Neither happens on this dist: the checks just passed, and every
-    // group's chances reach 100.
     let Some(product) = do_craft(
         world,
         client_id,
@@ -909,11 +825,8 @@ pub(crate) fn handle_shop_make_item(
     );
 }
 
-// --- RecipeHolder ----------------------------------------------------------
-
-/// Java `RecipeHolder.checkNecessaryStats`: the manufacturer must have more
-/// than each `<statUse>` cost (`<=` refuses, so HP can never reach 0). The
-/// refusal goes to `client_id`, the requester.
+/// The crafter must have more than each cost, so HP never reaches 0. The
+/// refusal goes to the requester.
 fn check_necessary_stats(
     world: &World,
     client_id: u32,
@@ -927,7 +840,6 @@ fn check_necessary_stats(
         match stat.as_str() {
             "CUR_HP" => send_sm_to_client(world, client_id, sm_ids::NOT_ENOUGH_HP, &[]),
             "CUR_MP" => send_sm_to_client(world, client_id, sm_ids::NOT_ENOUGH_MP, &[]),
-            // Java prints the double and the enum name in lower case.
             other => send_message(
                 world,
                 client_id,
@@ -942,9 +854,6 @@ fn check_necessary_stats(
     true
 }
 
-/// Java `StatusUpdateType.getValue(manufacturer)` for the stats a recipe can
-/// spend — the `(int)` of each. Only `CUR_MP` appears on this dist; another
-/// `StatusUpdateType` name reads 0.
 fn stat_use_value(world: &World, oid: i32, stat: &str) -> i32 {
     let vitals = world
         .objects
@@ -957,15 +866,13 @@ fn stat_use_value(world: &World, oid: i32, stat: &str) -> i32 {
             .objects
             .get_component::<components::stats::PlayerVitals>(&oid)
             .map_or(0, |v| v.cur_cp.to_i32()),
-        // Java's `(int)` of the long wraps; more than an `i32` stays the most.
         "EXP" => player.map_or(0, |p| p.exp.to_i32()),
         "REPUTATION" => player.map_or(0, |p| p.reputation),
         _ => 0,
     }
 }
 
-/// Java `RecipeHolder.checkNecessaryIngredients`: the requester holds every
-/// material, worn copies included.
+/// Worn copies count as materials.
 fn check_necessary_ingredients(
     world: &World,
     client_id: u32,
@@ -987,11 +894,8 @@ fn check_necessary_ingredients(
     true
 }
 
-/// Java `RecipeHolder.doCraft`: check again, spend the manufacturer's stat
-/// costs, destroy the requester's materials, then draw the product and, on a
-/// success, give it (twice on a crafting critical). Returns the drawn product,
-/// given or not, and `None` when the craft did not go through or the group
-/// drew nothing.
+/// Returns the drawn product even when the success roll failed; `None` when the
+/// craft did not go through.
 fn do_craft(
     world: &mut World,
     client_id: u32,
@@ -1017,7 +921,6 @@ fn do_craft(
         inventory::send_inventory_update(world, player, &changes);
         send_disappeared(world, client_id, item_id, need);
     }
-    // Lady Luck was asked before this, and the draw happens on a failure too.
     let product = recipe.random_product(f64::from(world.roll(100)));
     if success && let Some(p) = &product {
         give_crafted(world, client_id, player, p);
@@ -1028,8 +931,6 @@ fn do_craft(
     product
 }
 
-/// One `<statUse>` cost off the manufacturer, as `doCraft`'s switch spends
-/// it. The checks before it leave every vital above zero.
 fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
     match stat {
         "CUR_HP" | "CUR_MP" => {
@@ -1045,7 +946,6 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
             }
             crate::game_loop::skills::effects::damage::broadcast_vitals(world, oid);
         }
-        // `PlayerStatus.reduceCp(int)`.
         "CUR_CP" => {
             let Some(cp) = world
                 .objects
@@ -1078,8 +978,6 @@ fn spend_stat(world: &mut World, oid: i32, stat: &str, amount: f64) {
     }
 }
 
-/// `Player.addItem(CRAFT, product, manufacturer, true)`: the "You have
-/// obtained" message, then the item (dropped when the bag is over its limit).
 fn give_crafted(world: &mut World, client_id: u32, player: i32, product: &RecipeProduct) {
     send_to_client(
         world,
@@ -1089,15 +987,10 @@ fn give_crafted(world: &mut World, client_id: u32, player: i32, product: &Recipe
     inventory::add_item_dropping_overflow(world, player, product.item_id, product.count);
 }
 
-// --- the roll --------------------------------------------------------------
-
-/// Whether the offerings count at all: some were offered and the recipe
-/// takes them (no recipe on this dist does).
 fn takes_offerings(recipe: &RecipeHolder, offerings: &[(i32, i64)]) -> bool {
     !offerings.is_empty() && recipe.max_offering > 0 && recipe.max_offering_bonus > 0.0
 }
 
-/// Every offering is in the bag, in the count offered, and may be destroyed.
 fn offerings_are_legit(
     world: &World,
     player: i32,
@@ -1113,22 +1006,18 @@ fn offerings_are_legit(
     let allow_augment_destroy = world.cfg.character.alt_allow_augment_destroy;
     offerings.iter().all(|&(object_id, count)| {
         inv.by_object_id(object_id).is_some_and(|item| {
-            // `Item.isDestroyable()`.
             let destroyable = world
                 .data
                 .item_data
                 .get(item.item_id)
                 .is_some_and(|t| t.trade_flags.destroyable)
                 && (!item.is_augmented() || allow_augment_destroy);
-            // A negative count would add to the stack when it is destroyed.
+            // A negative count would add to the stack when destroyed.
             count > 0 && item.count >= count && destroyable
         })
     })
 }
 
-/// Destroy the offerings and turn their worth into a success bonus: the
-/// reference price of what was destroyed, over `maxOffering` in whole steps
-/// (Java divides the two longs), times `maxOfferingBonus`, capped there.
 fn take_offerings(
     world: &mut World,
     client_id: u32,
@@ -1158,10 +1047,6 @@ fn take_offerings(
         .min(recipe.max_offering_bonus)
 }
 
-/// The two craft rolls of `RequestRecipeItemMakeSelf` /
-/// `RequestRecipeShopMakeItem`, on the requester's stats: Lady Luck, or the
-/// recipe's rate plus the offering bonus and `CRAFT_RATE` over `Rnd.get(100)`;
-/// then, on a success only, `CRAFTING_CRITICAL` over another.
 fn roll_craft(
     world: &mut World,
     player: i32,
@@ -1176,20 +1061,15 @@ fn roll_craft(
     (success, critical)
 }
 
-/// `getStat().getValue(stat)` for a stat with no base.
 fn stat_value(world: &World, oid: i32, stat: Stat) -> f64 {
     crate::game_loop::helpers::stat_value(world, oid, stat, 0.0)
 }
 
-/// `player.transferItem(TRANSFER, adena, price, manufacturer.getInventory())`:
-/// the adena moves, each side gets its `InventoryUpdate`, and nobody is
-/// messaged.
 fn pay_manufacturer(world: &mut World, player: i32, manufacturer: i32, price: i64) -> bool {
     let Some(adena_oid) = inventory::carried_item(world, player, ADENA_ID) else {
         return false;
     };
-    // `transferItem` runs `checkItemManipulation(objectId, count, "transfer")`:
-    // adena an open adena split holds cannot pay.
+    // Adena held by an open adena split cannot pay.
     if crate::game_loop::items::item_lock::check_item_manipulation(world, player, adena_oid, price)
         .is_none()
     {
@@ -1209,19 +1089,14 @@ fn pay_manufacturer(world: &mut World, player: i32, manufacturer: i32, price: i6
     true
 }
 
-// --- helpers ---------------------------------------------------------------
-
-/// Java `Player.isCastingNow()`.
 fn is_casting(world: &World, oid: i32) -> bool {
     world.has::<Casting>(oid)
 }
 
-/// `Player.hasRecipeList(id)`.
 fn knows_recipe(world: &World, oid: i32, recipe_id: i32) -> bool {
     world.comp_is::<RecipeBook>(oid, |b| b.contains(recipe_id))
 }
 
-/// `getManufactureItems().get(recipeId)`: the price the manufacturer set.
 fn manufacture_price(world: &World, oid: i32, recipe_id: i32) -> Option<i64> {
     world
         .objects
@@ -1234,10 +1109,8 @@ fn manufacture_price(world: &World, oid: i32, recipe_id: i32) -> Option<i64> {
         })
 }
 
-/// The seller's last manufacture list `(recipe_id, cost)`, filtered to the
-/// workshop kind being shown and recipes still in the book (Java
-/// `RecipeShopManageList`). Java keeps `_manufactureItems` after the store
-/// closes, so the setup window shows the previous shop again.
+/// The list outlives a closed store, so the setup window shows the previous
+/// shop again.
 fn active_store_items(world: &World, oid: i32, is_dwarven: bool) -> Vec<(i32, i64)> {
     let Some(store) = world
         .objects
@@ -1264,36 +1137,25 @@ fn active_store_items(world: &World, oid: i32, is_dwarven: bool) -> Vec<(i32, i6
         .collect()
 }
 
-/// The seller's full active manufacture list (buyer view — no book-side filter).
 fn current_store_items(world: &World, oid: i32) -> Vec<(i32, i64)> {
     world.comp_or(oid, Vec::new(), |s: &ManufactureStore| s.items.clone())
 }
 
-/// Whether the object is running a manufacture store (for `Action` routing).
 pub(crate) fn is_manufacture_owner(world: &World, oid: i32) -> bool {
     store_type(world, oid) == STORE_TYPE_MANUFACTURE
 }
 
-/// `RequestRecipeShopManagePrev` (0xC0) — the "back" button in a manufacture
-/// store's browse window, which re-opens the seller's list.
-///
-/// Java reads the *target*, not a packet field, and requires it to be a
-/// player; a requester who is dead or playing dead, has no such target, or
-/// stands more than 250 away in 2D gets `ActionFailed`. It does **not** check
-/// that the target is running a store: `RecipeShopSellList` goes out with an
-/// empty list then.
+/// The target need not be running a store: the list is then sent empty.
 pub(crate) fn handle_request_recipe_shop_manage_prev(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
     let target = crate::game_loop::combat::target::current(world, player);
-    // `isAlikeDead() || getTarget() == null || !getTarget().isPlayer()`.
     let target = target.filter(|t| world.objects.has_component::<data::model::Player>(t));
     let Some(manufacturer) = target.filter(|_| !is_alike_dead(world, player)) else {
         crate::game_loop::helpers::send_action_failed(world, client_id);
         return;
     };
-    // `calculateDistance2D(getTarget()) > 250`.
     if crate::game_loop::space::distance::distance_2d(world, player, manufacturer)
         .is_none_or(|d| d > 250.0)
     {

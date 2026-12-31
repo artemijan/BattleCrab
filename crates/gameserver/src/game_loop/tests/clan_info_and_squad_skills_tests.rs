@@ -1,6 +1,3 @@
-//! What a player sees of the clan: the CLAN block of `UserInfo`, and the
-//! squad skills of a sub-unit.
-
 use super::admin_player_commands_tests::{GM, PL, gm_and_player};
 use super::*;
 use commons::number::ToNumber;
@@ -8,15 +5,13 @@ use commons::number::ToNumber;
 use data::enums::UserInfoType;
 use data::model::components::skills::ClanSkills;
 
-/// The mask bytes and declared size of a `UserInfo` packet.
 fn user_info_mask(pkt: &[u8]) -> ([u8; 3], i32) {
     let size = i32::from_le_bytes(pkt[5..9].try_into().unwrap());
     (pkt[11..14].try_into().unwrap(), size)
 }
 
-/// `new UserInfo(player, false)` + `addComponentType(CLAN)`: the CLAN bit
-/// alone (mask index 15, the low bit of byte 1), the size counting only that
-/// block, and the packet ending right after it.
+/// The CLAN bit is mask index 15 (the low bit of byte 1); the size counts only
+/// that block, and the packet ends after it.
 #[test]
 fn a_partial_user_info_carries_only_its_blocks() {
     let (world, _db, _gm, _pl) = gm_and_player();
@@ -38,7 +33,6 @@ fn a_partial_user_info_carries_only_its_blocks() {
     assert_eq!(user_info_mask(&full).0, [0xFF, 0xFF, 0xFE]);
 }
 
-/// `RequestResetNickname` → `broadcastTitleInfo` → `broadcastUserInfo(CLAN)`.
 #[test]
 fn a_title_reset_sends_the_clan_block_alone() {
     let (mut world, _db, _gm, mut pl) = gm_and_player();
@@ -51,9 +45,8 @@ fn a_title_reset_sends_the_clan_block_alone() {
     assert_eq!(user_info_mask(ui).0, [0x00, 0x01, 0x00]);
 }
 
-/// `Clan.addSkillEffects`: `_subPledgeSkills` (sub type 0) go to main-pledge
-/// members, a sub-unit's skills to that unit's members; `PledgeSkillList`
-/// carries both as squad skills.
+/// Sub type 0 skills go to main-pledge members, a sub-unit's skills only to its
+/// members; `PledgeSkillList` carries both as squad skills.
 #[test]
 fn sub_pledge_skills_reach_their_members() {
     let (mut world, _db, _gm, _pl) = gm_and_player();
@@ -88,6 +81,6 @@ fn sub_pledge_skills_reach_their_members() {
     assert!(!has_clan_skill(&world, PL, 370));
 
     let pkt = crate::game_loop::clans::clan_skills::pledge_skill_list_of(&world, clan_id);
-    // ex opcode (1 + 2), main count, squad count.
+    // Ex opcode (1 + 2 bytes), main count, squad count.
     assert_eq!(i32::from_le_bytes(pkt[7..11].try_into().unwrap()), 2);
 }

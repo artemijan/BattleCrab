@@ -1,6 +1,3 @@
-//! Boat ferry engine (G24.5): a ferry cycles its route, snapping to each
-//! waypoint in order.
-
 use super::*;
 use crate::game_loop::space::boats;
 
@@ -8,9 +5,6 @@ use data::model::boat::{
     Boat, DockSchedule, DwellStage, Fare, InVehicle, RouteDef, RouteId, VehiclePathPoint,
 };
 
-/// Scan `packets` for a ferry `CreatureSay` (SAY2, `ChatType::Boat`) carrying
-/// `msg_id` in its message-id slot (opcode, i32 objId=0, i32 chatType,
-/// i32 charId, i32 messageId).
 fn boat_announced(packets: &[Vec<u8>], msg_id: u32) -> bool {
     packets.iter().any(|p| {
         p.len() >= 17
@@ -21,7 +15,6 @@ fn boat_announced(packets: &[Vec<u8>], msg_id: u32) -> bool {
     })
 }
 
-/// A non-dock waypoint at `(x, y)` with test-scale speeds.
 pub(crate) fn wp(x: i32, y: i32) -> VehiclePathPoint {
     VehiclePathPoint {
         x,
@@ -35,7 +28,6 @@ pub(crate) fn wp(x: i32, y: i32) -> VehiclePathPoint {
     }
 }
 
-/// A harbor waypoint at `(x, y)` carrying the route's schedule 0.
 pub(crate) fn dock(x: i32, y: i32) -> VehiclePathPoint {
     VehiclePathPoint {
         dock: true,
@@ -44,18 +36,15 @@ pub(crate) fn dock(x: i32, y: i32) -> VehiclePathPoint {
     }
 }
 
-/// The objects `packets` take off the player's screen.
 fn ids_deleted(packets: &[Vec<u8>]) -> Vec<i32> {
     i32s_at(packets, server_packets::opcodes::DELETE_OBJECT, 1)
 }
 
-/// Register `def` and spawn a ferry on it.
 fn spawn_on(world: &mut World, def: RouteDef) -> i32 {
     let route = world.boat_routes.register(def);
     boats::spawn_boat(world, route, 0)
 }
 
-/// A free (no-fare) harbor.
 fn free_fare() -> Fare {
     Fare {
         ticket_item_id: 0,
@@ -63,8 +52,6 @@ fn free_fare() -> Fare {
     }
 }
 
-/// A short synthetic route (the real ferry legs are thousands of units apart,
-/// so their travel times would need thousands of test ticks).
 fn test_route() -> RouteDef {
     RouteDef {
         waypoints: vec![wp(1200, 1000), wp(1400, 1000), wp(1600, 1000)],
@@ -77,7 +64,6 @@ fn ferry_cycles_through_its_waypoints() {
     let (mut world, _tx, _db, _l) = test_world();
     let boat = spawn_on(&mut world, test_route());
 
-    // Spawns docked at the last waypoint, already sailing toward waypoint 0.
     assert_eq!(
         pos(&world, boat),
         (1600, 1000),
@@ -85,12 +71,10 @@ fn ferry_cycles_through_its_waypoints() {
     );
 
     for (leg, ticks, x) in [
-        // Waypoint 0 is 400 units off at speed 200 → ~2 s → ~20 ticks.
+        // 400 units at speed 200 is about 2 s, or 20 ticks.
         ("arrived at waypoint 0", 21, 1200),
-        // Each remaining leg is 200 units → ~10 ticks.
         ("→ waypoint 1", 11, 1400),
         ("→ waypoint 2", 11, 1600),
-        // The cycle wraps back to waypoint 0.
         ("loops back to waypoint 0", 21, 1200),
     ] {
         advance_ticks(&mut world, ticks);
@@ -98,13 +82,6 @@ fn ferry_cycles_through_its_waypoints() {
     }
 }
 
-/// Each ferry starts anchored at the harbor its route ends at, so it is
-/// boardable at boot, and every harbor announces each stage of its dwell and
-/// departs right after the last.
-///
-/// No two harbors of a route share a departure line, which names where the
-/// ferry goes. F166: Java's Gludin harbor announced the ferry to Rune with
-/// Rune's own "departing for Gludin Harbor".
 #[test]
 fn every_ferry_starts_docked_and_every_harbor_announces_its_own_departure() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -151,9 +128,6 @@ fn every_ferry_starts_docked_and_every_harbor_announces_its_own_departure() {
     }
 }
 
-/// A dock schedule short enough (test-scale) to be driven in a handful of
-/// ticks instead of ten minutes: free passage, and at each stage the messages
-/// and how long the next one is off.
 fn dock_sched(stages: &[(&[u32], u64)]) -> DockSchedule {
     let stage = |&(messages, then_ms): &(&[u32], u64)| DwellStage {
         messages: messages.to_vec(),
@@ -169,12 +143,10 @@ fn dock_sched(stages: &[(&[u32], u64)]) -> DockSchedule {
     }
 }
 
-/// The arrival shout, "leaving soon", and "leaving now", which departs.
 fn test_dock_sched() -> DockSchedule {
     dock_sched(&[(&[7001, 7002], 500), (&[7003], 300), (&[7004], 0)])
 }
 
-/// A two-waypoint route whose harbor (1000, 1000) carries `sched`.
 fn route(sched: DockSchedule) -> RouteDef {
     RouteDef {
         waypoints: vec![wp(1200, 1000), dock(1000, 1000)],
@@ -182,8 +154,6 @@ fn route(sched: DockSchedule) -> RouteDef {
     }
 }
 
-/// Player 100 waiting at the harbor of [`route`], where its ferry has just
-/// been put with [`test_dock_sched`]: what they were sent since.
 fn waiting_at_the_harbor() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = test_world();
     let rx = ingame_player(&mut world, 1, 100, 1000, 1000, -3600);
@@ -193,25 +163,21 @@ fn waiting_at_the_harbor() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
 
 #[test]
 fn dock_dwell_announces_each_stage_then_departs() {
-    // A player waiting at the harbor hears the ferry announcements.
     let (mut world, mut rx, boat) = waiting_at_the_harbor();
 
     let moving = |w: &World| w.comp::<Boat>(boat).moving;
 
-    // Spawns anchored at the harbor and immediately shouts its arrival stage.
     assert!(!moving(&world), "anchored on arrival");
     let p = drain(&mut rx);
     assert!(boat_announced(&p, 7001), "arrival announcement broadcast");
     assert!(boat_announced(&p, 7002), "second arrival line broadcast");
     assert!(!boat_announced(&p, 7003), "later stages have not fired yet");
 
-    // Stage 1 fires after 500 ms (~5 ticks).
     advance_ticks(&mut world, 6);
     let p = drain(&mut rx);
     assert!(boat_announced(&p, 7003), "\"leaving soon\" stage broadcast");
     assert!(!moving(&world), "still anchored between stages");
 
-    // Stage 2 (final) fires after a further 300 ms → shout, then weigh anchor.
     advance_ticks(&mut world, 4);
     let p = drain(&mut rx);
     assert!(boat_announced(&p, 7004), "\"leaving now\" stage broadcast");
@@ -223,11 +189,8 @@ fn dock_dwell_announces_each_stage_then_departs() {
     );
 }
 
-/// "Boat Ticket: Talking Island to Gludin" — a real `EtcItem` used as the fare.
 const BOAT_TICKET: i32 = 1074;
 
-/// A dock schedule whose harbor charges a boat ticket on departure and puts
-/// ticketless riders ashore at (900, 900).
 fn fare_dock_sched() -> DockSchedule {
     DockSchedule {
         fare: Fare {
@@ -241,7 +204,6 @@ fn fare_dock_sched() -> DockSchedule {
 #[test]
 fn departing_ferry_collects_tickets_and_ousts_stowaways() {
     let (mut world, _tx, _db, _l) = test_world();
-    // Two players board at the harbor: one holds a ticket, one is a stowaway.
     let _rx_payer = ingame_player(&mut world, 1, 100, 1000, 1000, -3600);
     let _rx_stow = ingame_player(&mut world, 2, 200, 1000, 1000, -3600);
     {
@@ -257,11 +219,9 @@ fn departing_ferry_collects_tickets_and_ousts_stowaways() {
     assert!(world.objects.get_component::<InVehicle>(&100).is_some());
     assert!(world.objects.get_component::<InVehicle>(&200).is_some());
 
-    // Advance through the dwell (300 ms + final stage) → departure charges fare.
     advance_ticks(&mut world, 5);
     assert!(world.comp::<Boat>(boat).moving, "ferry departed");
 
-    // The ticket-holder rode on, their ticket consumed.
     assert!(
         world.objects.get_component::<InVehicle>(&100).is_some(),
         "paying passenger rode on"
@@ -269,7 +229,6 @@ fn departing_ferry_collects_tickets_and_ousts_stowaways() {
     let tickets_left = world.bag(100).count_of(BOAT_TICKET);
     assert_eq!(tickets_left, 0, "the ticket was collected");
 
-    // The stowaway was put ashore.
     assert!(
         world.objects.get_component::<InVehicle>(&200).is_none(),
         "stowaway removed from the boat"
@@ -282,11 +241,9 @@ fn departing_ferry_collects_tickets_and_ousts_stowaways() {
 fn walking_on_deck_moves_the_seat_and_broadcasts() {
     use network::server_packets::opcodes;
     let (mut world, mut rx, boat) = waiting_at_the_harbor();
-    // Board the anchored ferry at seat origin, then drain the boarding packets.
     boats::board(&mut world, 100, boat, (0, 0, 0));
     let _ = drain(&mut rx);
 
-    // Walk across the deck: seat origin (0,0,0) → (50, -20, 0).
     boats::move_in_vehicle(&mut world, 100, boat, (50, -20, 0), (0, 0, 0));
     let iv = world.comp::<InVehicle>(100);
     assert_eq!(
@@ -294,8 +251,7 @@ fn walking_on_deck_moves_the_seat_and_broadcasts() {
         (50, -20, 0),
         "the rider's seat moved to the new deck spot"
     );
-    // The world position stays the boat's (1000,1000): Java's deck walk
-    // only moves `_inVehiclePosition`.
+    // A deck walk moves only the seat; the world position stays the boat's.
     let pos = world.position(100);
     assert_eq!(
         (pos.x, pos.y),
@@ -308,7 +264,7 @@ fn walking_on_deck_moves_the_seat_and_broadcasts() {
         "the on-deck walk is broadcast"
     );
 
-    // A zero-length move is a stop request → StopMoveInVehicle, seat unchanged.
+    // A zero-length move is a stop request and leaves the seat unchanged.
     boats::move_in_vehicle(&mut world, 100, boat, (50, -20, 0), (50, -20, 0));
     let iv = world.comp::<InVehicle>(100);
     assert_eq!(
@@ -327,8 +283,6 @@ fn walking_on_deck_moves_the_seat_and_broadcasts() {
     );
 }
 
-/// A dock whose ferry, after departing, shouts an in-transit arrival message
-/// 200 ms into the voyage.
 fn voyage_dock_sched() -> DockSchedule {
     DockSchedule {
         voyage: vec![(200, vec![8001])],
@@ -338,7 +292,6 @@ fn voyage_dock_sched() -> DockSchedule {
 
 fn voyage_route() -> RouteDef {
     RouteDef {
-        // A distant waypoint so the ferry is still sailing when the shout fires.
         waypoints: vec![wp(3000, 1000), dock(1000, 1000)],
         schedules: vec![voyage_dock_sched()],
     }
@@ -350,12 +303,10 @@ fn in_transit_arrival_shout_fires_while_sailing_then_stops_once_docked() {
     let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, -3600);
 
     let boat = spawn_on(&mut world, voyage_route());
-    // Drain the arrival dwell shout; advance through the 100 ms dwell → depart.
     let _ = drain(&mut rx);
     advance_ticks(&mut world, 2);
     assert!(world.comp::<Boat>(boat).moving, "ferry is sailing");
 
-    // ~200 ms into the voyage the in-transit shout fires (still sailing).
     advance_ticks(&mut world, 3);
     let p = drain(&mut rx);
     assert!(
@@ -363,7 +314,6 @@ fn in_transit_arrival_shout_fires_while_sailing_then_stops_once_docked() {
         "the in-transit arrival shout was broadcast"
     );
 
-    // A voyage shout that arrives after the ferry has docked is dropped.
     if let Some(b) = world.objects.get_component_mut::<Boat>(&boat) {
         b.moving = false;
     }
@@ -375,14 +325,8 @@ fn in_transit_arrival_shout_fires_while_sailing_then_stops_once_docked() {
     );
 }
 
-/// **`CannotMoveAnymoreInVehicle` (0x76) parks the rider at a deck spot.**
-///
-/// The deck-walking twin of `CannotMoveAnymore`: what changes is the *seat
-/// offset*, so the rider keeps riding rather than being left at a world
-/// coordinate the boat is about to sail away from.
-///
-/// Java checks the wire's boat id against the one they are actually aboard,
-/// which is what stops a forged packet re-seating someone onto another ship.
+/// The packet's boat id is checked against the boat actually boarded, so a
+/// forged packet cannot re-seat the rider onto another ship.
 #[test]
 fn a_stop_on_deck_moves_the_seat_on_the_riders_own_boat_only() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -416,8 +360,6 @@ fn a_stop_on_deck_moves_the_seat_on_the_riders_own_boat_only() {
     }
 }
 
-/// A ferry is part of the visibility system: a player who comes into range
-/// is sent its `VehicleInfo`, and one who leaves gets a `DeleteObject`.
 #[test]
 fn a_ferry_is_shown_to_a_player_who_comes_into_range() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -444,8 +386,6 @@ fn a_ferry_is_shown_to_a_player_who_comes_into_range() {
     );
 }
 
-/// A ferry that sails out of a player's view is removed for them at the
-/// waypoint where it crosses into another region.
 #[test]
 fn a_ferry_sailing_out_of_view_is_removed() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -457,7 +397,6 @@ fn a_ferry_sailing_out_of_view_is_removed() {
     let boat = spawn_on(&mut world, route);
     let mut rx = ingame_player(&mut world, 1, 100, 1000, 1000, -3600);
     drain(&mut rx);
-    // Sail the dwell and the leg out of the player's view.
     for _ in 0..20_000 {
         advance_ticks(&mut world, 1);
         let at = world.position(boat).x;

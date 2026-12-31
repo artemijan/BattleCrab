@@ -1,17 +1,3 @@
-//! Certification of Fate (10360) — port of
-//! `dist/game/data/scripts/quests/Q10360_CertificationOfFate/`, the Salvation
-//! second class transfer.
-//!
-//! The race's master sends the player to Renfad in the Wastelands. Renfad,
-//! Joel and Schuazen each send the player after a regenerated captain
-//! (Kanilov, Poslof, then Sakum, who drops the Shine Stone). Selon then gives
-//! the race's cond (8–15), and the master offers the second classes. The
-//! `classChange;<id>` event changes the class and pays out. No instance is
-//! involved: every NPC and target spawns in the open Wastelands.
-//!
-//! From level 38, the login and the level-up show question mark 10360, whose
-//! click opens the race's popup.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel, NotRace},
     StartRule,
@@ -22,7 +8,6 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10360_CertificationOfFate";
 
-// NPCs
 const RAYMOND: i32 = 30289;
 const RAINS: i32 = 30288;
 const TOBIAS: i32 = 30297;
@@ -43,24 +28,18 @@ const MASTERS: [i32; 8] = [
     RAYMOND, RAINS, TOBIAS, DRIKUS, MENDIO, GERSHWIN, ESRANDELL, ELLENIA,
 ];
 
-// Items
 const SHINE_STONE: i32 = 17587;
 const MAJOR_HEALING_POTION: i32 = 1061;
 const SOULSHOT: i32 = 1464;
 const SPIRITSHOT: i32 = 3949;
 const PAULINA_EQUIPMENT_SET: i32 = 46850;
 
-// Locations
 const WASTELANDS_TELEPORT: (i32, i32, i32) = (-24795, 188_754, -3960);
 
-// Misc
 const MIN_LEVEL: i32 = 38;
-/// `ExShowUsm.SECOND_TRANSFER_QUEST`.
 const USM_SECOND_TRANSFER_QUEST: i32 = 4;
-/// The `MultisellData.separateAndSend(718, …)` shop opened on the transfer.
 const TRANSFER_MULTISELL: i32 = 718;
 
-// `Race` ordinals.
 const HUMAN: i32 = 0;
 const ELF: i32 = 1;
 const DARK_ELF: i32 = 2;
@@ -69,7 +48,6 @@ const DWARF: i32 = 4;
 const KAMAEL: i32 = 5;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), ""),
     (MinLevel(MIN_LEVEL), ""),
@@ -87,14 +65,10 @@ const TALK_NPCS: &[i32] = &[
 pub struct Q10360CertificationOfFate;
 
 impl Q10360CertificationOfFate {
-    /// The race and category checks the login and level-up marks share.
     fn may_see_mark(ctx: &QuestCtx) -> bool {
         ctx.player_race() != ERTHEIA && ctx.is_in_category("SECOND_CLASS_GROUP")
     }
 
-    /// `isRightMaster`: the master of the player's race, and for Humans and
-    /// Elves of the player's side (Raymond and Esrandell take mystics, Rains
-    /// and Ellenia fighters).
     fn is_right_master(ctx: &QuestCtx) -> bool {
         if ctx.npc_race() != Some(ctx.player_race()) {
             return false;
@@ -107,17 +81,14 @@ impl Q10360CertificationOfFate {
         }
     }
 
-    /// `player.getPlayerClass().toString().toLowerCase()`.
     fn class_file_name(ctx: &QuestCtx) -> String {
         class_names::class_name(ctx.player_class_id())
             .unwrap_or_default()
             .to_lowercase()
     }
 
-    /// Selon's `33518-06.htm`: the race's cond and page; an Ertheia gets
-    /// neither. Java checks no cond here, so a sent bypass at cond 1–6 jumped
-    /// to the masters' class change past the captains; Selon's talk offers
-    /// it at cond 7 only, and so does the button here (audit 6).
+    /// Offered at cond 7 only, so a sent bypass cannot skip the captains. An
+    /// Ertheia gets neither cond nor page.
     fn selon_race_cond(ctx: &mut QuestCtx) -> Option<String> {
         if !ctx.is_started() || !ctx.is_cond(7) {
             return None;
@@ -141,22 +112,15 @@ impl Q10360CertificationOfFate {
         Some(html.to_string())
     }
 
-    /// The `classChange;<id>` event.
     fn class_change(ctx: &mut QuestCtx, arg: &str) -> Option<String> {
         if ctx.is_subclass_active() {
             return None;
         }
-        // `PlayerClass.getPlayerClass` throws on a non-number, and an unknown
-        // id ends in `setBaseClass(null)`; either way the event dies.
         let new_class = arg.parse::<i32>().ok()?;
         ctx.world.data.player_templates.get(new_class)?;
         let current = ctx.player_class_id();
-        // Java refuses only `currentPlayerClass.childOf(newClassId)`, a step
-        // back to an ancestor, so from cond 8 on a typed `classChange;<id>`
-        // took any other class at all: another line's, a third or an awakened
-        // one. Only what the masters' menus offer goes through here: a
-        // second-transfer class (`THIRD_CLASS_GROUP`) whose parent is the
-        // current class.
+        // A typed `classChange;<id>` must not take any class: only a
+        // second-transfer class whose parent is the current class.
         let direct_child = data::model::class_names::class_parent(new_class) == Some(current)
             && ctx
                 .world
@@ -211,7 +175,6 @@ impl Q10360CertificationOfFate {
         ctx.no_quest_html()
     }
 
-    /// The Wastelands NPCs: `first` on cond `cond`, `second` on `cond + 1`.
     fn step_talk(ctx: &QuestCtx, cond: i32, first: &str, second: &str) -> String {
         if !ctx.is_started() {
             return ctx.no_quest_html();
@@ -225,7 +188,6 @@ impl Q10360CertificationOfFate {
         }
     }
 
-    /// A step event: on `cond`, the quest-middle sound and `cond + 1`.
     fn step_event(ctx: &mut QuestCtx, event: &str, cond: i32) -> Option<String> {
         if !ctx.is_cond(cond) {
             return None;
@@ -264,8 +226,6 @@ impl QuestScript for Q10360CertificationOfFate {
         true
     }
 
-    /// `addCondNotRace(ERTHEIA, "")`, `addCondMinLevel(38, "")` and
-    /// `addCondCompletedQuest(Q10331, "restriction.html")`, in that order.
     fn start_rules(&self) -> &[StartRule] {
         START
     }
@@ -309,10 +269,7 @@ impl QuestScript for Q10360CertificationOfFate {
         }
     }
 
-    /// Joel and Schuazen: their quest page until the player reaches their
-    /// step, else the NPC's own chat window.
     fn on_first_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        // Java's `getQuestState(player, true)`: no state reads as cond 0.
         let html = if ctx.is_completed() {
             None
         } else if ctx.npc_id == JOEL && ctx.cond() < 3 {
@@ -364,8 +321,6 @@ impl QuestScript for Q10360CertificationOfFate {
         }
     }
 
-    /// `ON_PLAYER_PRESS_TUTORIAL_MARK`: mark 10360 opens the race's popup,
-    /// split by side for Humans and Elves.
     fn on_tutorial_mark(&self, ctx: &mut QuestCtx, mark_id: i32) {
         if mark_id != self.id() {
             return;
@@ -383,15 +338,12 @@ impl QuestScript for Q10360CertificationOfFate {
         ctx.tutorial_show_html_file(&file);
     }
 
-    /// `ON_PLAYER_LEVEL_CHANGED`: reaching exactly level 38 shows the mark.
-    /// Java checks neither the quest state nor `DisableTutorial` here.
     fn on_level_changed(&self, ctx: &mut QuestCtx, old_level: i32, new_level: i32) {
         if old_level < new_level && new_level == MIN_LEVEL && Self::may_see_mark(ctx) {
             ctx.tutorial_show_question_mark(self.id(), 1);
         }
     }
 
-    /// `ON_PLAYER_LOGIN`: from level 38 on, the mark until the quest starts.
     fn on_login(&self, ctx: &mut QuestCtx) {
         if ctx.player_level() >= MIN_LEVEL
             && Self::may_see_mark(ctx)

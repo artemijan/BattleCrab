@@ -15,7 +15,6 @@ tokio.workspace = true
 bytes.workspace = true
 bevy_ecs.workspace = true
 tracing.workspace = true
-# Audit records are NDJSON, built at the call site with `json!`.
 serde_json.workspace = true
 quick-xml.workspace = true
 regex.workspace = true
@@ -26,20 +25,14 @@ rustc-hash.workspace = true
 [dev-dependencies]
 commons = { path = "../commons" }
 loginserver = { path = "../loginserver" }
-# The client's half of the login encryption (`login_cipher`).
 fake_client = { path = "../fake_client" }
 migration = { path = "../migration" }
 entities = { path = "../entities" }
-# The fixtures the unit tests build on (`data::dist`, the `*_for_test`
-# inserters, `OutboundTx::from(sender)`): `cfg(test)` does not reach into
-# another crate, so they sit behind these features.
 data = { path = "../data", features = ["test-support"] }
 network = { path = "../network", features = ["test-support"] }
 criterion = "0.5"
 
 [features]
-# Exposes `game_loop::bench_api` (world builder + tick-system wrappers) to
-# the benches. Never enabled by normal builds.
 bench-api = ["data/bench-api"]
 
 [[bench]]

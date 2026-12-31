@@ -1,5 +1,3 @@
-//! Faction amity and the Hunters Guild's dailies (665–673).
-
 use super::*;
 use crate::game_loop::character::faction;
 use crate::game_loop::testutils::story::{
@@ -21,8 +19,6 @@ fn set_points(world: &mut World, points: i32) {
     game_loop::helpers::set_player_var_int(world, PLAYER, POINTS, points);
 }
 
-/// The levels end at 200, 4000 … 64000 points for the Hunters Guild. A gain
-/// is announced, and so is a new level; the last points stop at the top.
 #[test]
 fn faction_points_levels_and_messages() {
     let (mut world, mut rx) = ti_world(85);
@@ -61,12 +57,9 @@ fn faction_points_levels_and_messages() {
     );
 }
 
-/// `RequestUserFactionInfo`: all eight factions with level and progress.
-/// F211: the bar runs over the level the player is in.
 #[test]
 fn factions_window() {
     let (mut world, mut rx) = ti_world(85);
-    // Halfway through level 1 (200 to 4000).
     set_points(&mut world, 2100);
     drain(&mut rx);
     let mut body = PLAYER.to_le_bytes().to_vec();
@@ -88,8 +81,6 @@ fn factions_window() {
 
 const Q665: &str = "Q00665_BasicTrainingForHunterGuildMember";
 
-/// 665 for a new member: one boss, 100 points, once a day. The two-boss
-/// mission is refused (F211), and a chosen mission stays chosen.
 #[test]
 fn q665_first_mission() {
     let (mut world, mut rx) = ti_world(84);
@@ -131,8 +122,6 @@ fn q665_first_mission() {
     assert_eq!(quest_cond(&world, PLAYER, Q665), Some(1));
 }
 
-/// 665 at amity level 4: two bosses for 150 points, with the working
-/// buttons of F211. A mate with nothing to hunt takes no kill.
 #[test]
 fn q665_second_mission() {
     let (mut world, mut rx) = ti_world(85);
@@ -161,7 +150,6 @@ fn q665_second_mission() {
     assert_eq!(points(&world, PLAYER), 20_051);
 }
 
-/// F211: a member who has not chosen a mission has nothing to hunt.
 #[test]
 fn q665_kill_needs_a_mission() {
     let (mut world, _rx) = ti_world(85);
@@ -171,12 +159,8 @@ fn q665_kill_needs_a_mission() {
     assert_eq!(quest_cond(&world, MATE, Q665), Some(1));
 }
 
-/// 666 and 668–673: amity and level, a boss for the party in range, the
-/// points once and only for the kill (F211), and a fresh offer on the next
-/// day's first click.
 #[test]
 fn hunts_666_to_673() {
-    // Quest, points that just miss the amity level, a boss, the pay.
     for (quest, too_few, boss, pay) in [
         ("Q00666_HunterGuildMembersKnowledge", 200, 25972, 150),
         ("Q00668_ABattleWithTheGiants", 200, 29305, 150),
@@ -221,7 +205,6 @@ fn hunts_666_to_673() {
     }
 }
 
-/// A mate out of the party's range gets nothing from the kill.
 #[test]
 fn hunt_range() {
     let quest = "Q00670_DefeatingTheLordOfSeed";
@@ -233,8 +216,6 @@ fn hunt_range() {
 
 const Q667: &str = "Q00667_HowToCoverShilensEyes";
 
-/// 667: Anakim or Lilith for the party within 1000; 150 points, or 300 and
-/// a Faction Amity Token.
 #[test]
 fn q667_shilens_eyes() {
     for (npc_id, boss) in [

@@ -1,8 +1,3 @@
-//! Quest runtime, instances, variables —
-//! `QuestState`'s `cond`/state/exit/memo writes, `TimerExecutor` holders over
-//! a logout, `Instance.openCloseDoor` and the spawn groups' names, and
-//! `LongTimeEvent`'s lenient dates.
-
 use super::*;
 use std::collections::HashMap;
 
@@ -21,7 +16,6 @@ const PLAYER: i32 = 15_001;
 const QUEST: i32 = 10_999;
 const SCRIPT: &str = "R15Probe";
 
-/// A quest with an id and one NPC log line, and nothing else.
 struct Probe;
 
 impl quests::QuestScript for Probe {
@@ -60,7 +54,6 @@ fn probe_world() -> (
     (world, rx, script)
 }
 
-/// The quest packets in `out`, by name, in order.
 fn quest_packets(out: &[Vec<u8>]) -> Vec<&'static str> {
     out.iter()
         .filter_map(|p| match p[0] {
@@ -73,11 +66,6 @@ fn quest_packets(out: &[Vec<u8>]) -> Vec<&'static str> {
         .collect()
 }
 
-// ---------------------------------------------------------------------------
-// QuestState
-// ---------------------------------------------------------------------------
-
-/// What each change of a quest's state sends, one after the other.
 #[test]
 fn quest_state_changes_send_what_java_sends() {
     let (mut world, mut rx, script) = probe_world();
@@ -98,9 +86,6 @@ fn quest_state_changes_send_what_java_sends() {
     });
     assert_eq!(out, ["PlaySound"], "an exit before the start");
 
-    // `startQuest`: the `cond` write (QuestList, the mark at `getCond()` 0 and
-    // the log list), then the state (QuestList), the accept sound and the log
-    // list again, as Java sends them.
     assert_eq!(
         sent(|ctx| {
             ctx.start_quest();
@@ -116,21 +101,17 @@ fn quest_state_changes_send_what_java_sends() {
         "the start"
     );
 
-    // `setCond` with the value it has: no QuestList and no mark, but Java's
-    // `set` still sends the NPC log list (and the middle sound when asked); a
-    // new value sends all three.
+    // `setCond` with the current value sends no QuestList and no mark, but
+    // still sends the NPC log list.
     let out = sent(|ctx| ctx.set_cond(1, true));
     assert_eq!(out, ["NpcLog", "PlaySound"], "the same cond");
     let out = sent(|ctx| ctx.set_cond(2, false));
     assert_eq!(out, ["QuestList", "Mark", "NpcLog"], "a new cond");
 
-    // `setState` to the state it is in returns at once: no QuestList.
     let out = sent(|ctx| ctx.set_state(data::model::quest::state::STARTED));
     assert!(out.is_empty(), "the same state: {out:?}");
 }
 
-/// `getMemoState` / `getMemoStateEx` answer 0 until the quest is started;
-/// `isMemoState` reads the variable as it is.
 #[test]
 fn memo_state_reads_zero_until_started() {
     let (mut world, _rx, script) = probe_world();
@@ -145,12 +126,6 @@ fn memo_state_reads_zero_until_started() {
     assert_eq!(ctx.memo_state_ex(1), 7);
 }
 
-// ---------------------------------------------------------------------------
-// TimerExecutor
-// ---------------------------------------------------------------------------
-
-/// A holder bound to a player who logs out answers no `hasTimer` for their
-/// next login: Java's holder is keyed by the old `Player` object.
 #[test]
 fn a_logout_leaves_no_timer_for_the_next_login() {
     let (mut world, _rx, script) = probe_world();
@@ -162,10 +137,6 @@ fn a_logout_leaves_no_timer_for_the_next_login() {
     assert!(!ctx.has_timer("T", 0, PLAYER));
     assert!(ctx.has_timer("U", 0, 0), "a holder of no player stays");
 }
-
-// ---------------------------------------------------------------------------
-// Instance
-// ---------------------------------------------------------------------------
 
 const DOOR_ID: i32 = 24_190_015;
 const GUARD: i32 = 30_001;
@@ -230,8 +201,6 @@ fn door_updates(out: &[Vec<u8>]) -> usize {
         .count()
 }
 
-/// `openCloseDoor` closes only an open door and opens only a closed one: a
-/// door already so sends no status.
 #[test]
 fn open_close_door_leaves_a_door_already_so() {
     let (mut world, mut rx, iid) = instance_world();
@@ -244,8 +213,6 @@ fn open_close_door_leaves_a_door_already_so() {
     assert_eq!(door_updates(&drain(&mut rx)), 0, "already open");
 }
 
-/// `getGroupsByName` ignores case: `spawnGroup("guards")` and
-/// `despawnGroup("GUARDS")` find the `Guards` group.
 #[test]
 fn spawn_group_names_ignore_case() {
     let (mut world, _rx, iid) = instance_world();
@@ -257,17 +224,10 @@ fn spawn_group_names_ignore_case() {
     assert!(!world.objects.contains_id(&guard));
 }
 
-// ---------------------------------------------------------------------------
-// LongTimeEvent
-// ---------------------------------------------------------------------------
-
 fn day(y: i64, m: i64, d: i64) -> i64 {
     commons::util::days_from_civil(y, m, d) * 86_400_000
 }
 
-/// `SimpleDateFormat` is lenient: the 30th of February is the 2nd of March,
-/// the 32nd of March the 1st of April, day 0 of month 13 of 2029 the last of
-/// December 2029.
 #[test]
 fn event_dates_roll_over_like_simple_date_format() {
     let now = day(2029, 1, 1);

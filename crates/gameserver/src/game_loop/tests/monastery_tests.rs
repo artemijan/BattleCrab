@@ -1,6 +1,3 @@
-//! Levels 82–84: the Monastery of Silence (270, 457, 464, 10288), Tunatun's
-//! Home Security (278), the Lost Soldiers (452) and Zaken (10418).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, created, kill, kill_rolling, kill_until, new_day, npc_here, ti_world,
@@ -10,8 +7,6 @@ const ADENA: i32 = 57;
 const Q10288: &str = "Q10288_SecretMission";
 const Q270: &str = "Q00270_TheOneWhoEndsSilence";
 
-/// Dominic's letter by Aquilani to Greymore, who then trades rags. F176:
-/// one letter, and 270 only after 10288.
 #[test]
 fn q10288_and_q270_greymore() {
     let (mut world, _rx) = ti_world(81);
@@ -45,7 +40,7 @@ fn q10288_and_q270_greymore() {
     give_item(&mut world, PLAYER, 9_000_001, 15526, 300 - rags);
     event(&mut world, greymore, Q270, "rags400");
     assert_eq!(item_count(&world, PLAYER, 15526), 300, "not enough");
-    world.force_rolls([0, 8, 0]); // first recipe, last piece, first scroll
+    world.force_rolls([0, 8, 0]);
     event(&mut world, greymore, Q270, "rags300");
     assert_eq!(item_count(&world, PLAYER, 15526), 0);
     for item in [10373, 10405, 5593] {
@@ -54,7 +49,6 @@ fn q10288_and_q270_greymore() {
     event(&mut world, greymore, Q270, "exit1");
     assert_eq!(quest_cond(&world, PLAYER, Q270), None, "repeatable");
 
-    // Aquilani's teleport, for whoever has finished.
     event(&mut world, aquilani, Q10288, "teleport");
     let at = world.position(PLAYER);
     assert_eq!((at.x, at.y), (118_833, -80589));
@@ -62,7 +56,6 @@ fn q10288_and_q270_greymore() {
 
 const Q278: &str = "Q00278_HomeSecurity";
 
-/// 300 manes for Tunatun. F206: the reward button waits for them.
 #[test]
 fn q278_home_security() {
     let (mut world, _rx) = ti_world(82);
@@ -82,7 +75,6 @@ fn q278_home_security() {
 
 const Q452: &str = "Q00452_FindingtheLostSoldiers";
 
-/// F206: a corpse with no tag sends the player to another one.
 #[test]
 fn q452_finding_the_lost_soldiers() {
     let (mut world, _rx) = ti_world(84);
@@ -116,12 +108,9 @@ fn start_escort(world: &mut World, gumiel: i32) {
     assert_eq!(quest_cond(world, PLAYER, Q457), Some(1));
 }
 
-/// F206: the monks leave Gumiel to a player who never had the quest. He
-/// follows them to the exit, and pays there.
 #[test]
 fn q457_gumiel_is_led_out() {
     let (mut world, mut rx) = ti_world(82);
-    // One monster in a hundred has him.
     kill_rolling(&mut world, 22789, 1);
     assert_eq!(npc_count(&mut world, GUMIEL), 0);
     kill_rolling(&mut world, 22789, 0);
@@ -142,8 +131,6 @@ fn q457_gumiel_is_led_out() {
     assert_eq!(npc_count(&mut world, GUMIEL), 1, "he left; the other waits");
 }
 
-/// Three seconds a thousand away lose Gumiel, and so does a logout; either
-/// way he is free for the next player.
 #[test]
 fn q457_gumiel_is_lost() {
     let (mut world, _rx) = ti_world(82);
@@ -167,8 +154,6 @@ fn q457_gumiel_is_lost() {
 const Q464: &str = "Q00464_Oath";
 const BOX_OID: i32 = 9_000_010;
 
-/// The strongbox's page starts the quest; only the friend Sophia names pays
-/// (F206).
 #[test]
 fn q464_oath() {
     let (mut world, _rx) = ti_world(81);
@@ -191,7 +176,7 @@ fn q464_oath() {
     assert_eq!(item_count(&world, PLAYER, 15537), 0);
 
     talk(&mut world, sophia, Q464);
-    world.force_rolls([1]); // Holly
+    world.force_rolls([1]);
     event(&mut world, sophia, Q464, "32596-04.html");
     assert_eq!(quest_cond(&world, PLAYER, Q464), Some(3));
     talk(&mut world, tobias, Q464);
@@ -205,7 +190,6 @@ fn q464_oath() {
 
 const Q10418: &str = "Q10418_TheImmortalPirateKing";
 
-/// F206: Jeronin pays once, for a dead Zaken.
 #[test]
 fn q10418_the_immortal_pirate_king() {
     let (mut world, _rx) = ti_world(83);

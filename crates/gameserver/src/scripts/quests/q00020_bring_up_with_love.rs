@@ -1,11 +1,3 @@
-//! Bring Up With Love (20) — port of
-//! `dist/game/data/scripts/quests/Q00020_BringUpWithLove/`: Tunatun, from
-//! 82, asks for a Jewel of Innocence; taming a Beast Farm animal on the
-//! quest has a 5% chance to give one
-//! ([`check_jewel_of_innocence`], called by
-//! `super::beast_farm`), and Tunatun trades it for a Water Crystal.
-//! F176: the start button checked nothing; the port checks level and state.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -16,14 +8,11 @@ const WATER_CRYSTAL: i32 = 9553;
 const INNOCENCE_JEWEL: i32 = 15533;
 const MIN_LEVEL: i32 = 82;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31537-13.html")];
 
 pub struct Q00020BringUpWithLove;
 
-/// Java `checkJewelOfInnocence(player)`: the tamer, on the quest at cond 1
-/// and without a jewel, gets one 5% of the time. `ctx` is this quest's
-/// context for the tamer.
+/// `ctx` must be this quest's context for the tamer.
 pub fn check_jewel_of_innocence(ctx: &mut QuestCtx) {
     if ctx.has_qs()
         && ctx.is_started()

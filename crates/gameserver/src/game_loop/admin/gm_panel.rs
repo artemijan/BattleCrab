@@ -1,6 +1,3 @@
-//! `RequestGMCommand`: the GM panel's character, henna, skill, quest and
-//! warehouse views of a player.
-
 use crate::game_loop::helpers::send_to_client;
 use commons::number::ToNumber;
 
@@ -9,18 +6,7 @@ use crate::game_loop::world::World;
 use crate::game_loop::{clans, helpers};
 use network::server_packets::{self};
 
-/// `RequestGMCommand` (0x7E) — the GM client's "view player" panes, reached
-/// from the shift-click menu rather than a `//command`.
-///
-/// Java gates it on `isGM() && getAccessLevel().allowAltG()`. On this dist the
-/// second half never decides anything: only levels 70 and 100 are `isGM`, and
-/// **both** also carry `allowAltg="true"` — the seven other `allowAltg` levels
-/// are not GMs and fail the first half. The conjunction is kept because it is
-/// Java's and because a datapack edit could separate them.
-///
-/// Command 6 (warehouse) is the only one that accepts a *clan* name as well as
-/// a player name — Java's null check reads
-/// `(player == null) && ((clan == null) || (_command != 6))`.
+/// Command 6 (warehouse) alone accepts a clan name as well as a player name.
 pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(gm) = helpers::client_player(world, client_id) else {
         return;
@@ -39,18 +25,14 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
     if target.is_none() && (clan_id.is_none() || command != 6) {
         return;
     }
-    // Every pane names the player as `player.getName()`, not as the GM typed
-    // it (the lookup ignores case).
     let target_name = target.map_or(target_name, |t| helpers::player_name_or_empty(world, t));
 
     match command {
-        // Player status — the character sheet, plus the dye panel beside it.
         1 => {
             let Some(t) = target else { return };
             send_character_info(world, client_id, t);
             send_henna_info(world, client_id, t);
         }
-        // Player clan.
         2 => {
             let Some(t) = target else { return };
             let Some(cid) = clans::clan_of(world, t) else {
@@ -67,18 +49,14 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
             );
             send_to_client(world, client_id, pkt);
         }
-        // Player skills.
         3 => {
             let Some(t) = target else { return };
             send_skill_info(world, client_id, t, &target_name);
         }
-        // Player quests.
         4 => {
             let Some(t) = target else { return };
             send_quest_info(world, client_id, t, &target_name);
         }
-        // Player inventory — reuses the `//show_pet_inv` packet, which is the
-        // same `GMViewItemList` Java sends here.
         5 => {
             let Some(t) = target else { return };
             let limit = crate::game_loop::stats::weight::inventory_limit(world, t);
@@ -88,8 +66,6 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
             else {
                 return;
             };
-            // `ItemInfo(Item)`'s available byte: the item's conditions on
-            // its owner.
             let unavailable =
                 crate::game_loop::items::conditions::owner_rows(world, t, inv.items());
             for send_type in [1, 2] {
@@ -105,7 +81,6 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
             }
             send_henna_info(world, client_id, t);
         }
-        // Player (or clan) warehouse.
         6 => send_warehouse(world, client_id, target, clan_id, &target_name),
         _ => {}
     }
@@ -115,15 +90,12 @@ fn send_character_info(world: &mut World, client_id: u32, target: i32) {
     let Some(view) = crate::game_loop::character::player_info::player_view(world, target) else {
         return;
     };
-    // Java's "High Five exp %": how far into the level the character is.
     let level = view.p.level;
     let (this_level, next_level) = (
         world.data.experience.exp_for_level(level),
         world.data.experience.exp_for_level(level + 1),
     );
     let span = next_level - this_level;
-    // `(float) (exp - this) / (next - this)`: a float division, widened to
-    // the double the packet writes.
     let exp_percent = if span > 0 {
         f64::from((view.p.exp - this_level).to_f32() / span.to_f32())
     } else {
@@ -188,7 +160,7 @@ fn send_quest_info(world: &mut World, client_id: u32, target: i32, name: &str) {
     else {
         return;
     };
-    // `getAllActiveQuests`: the started quests whose id is above 1.
+    // Only started quests with an id above 1.
     let registry = world.quests.clone();
     let mut rows: Vec<(i32, i32)> = quests
         .0
@@ -213,9 +185,7 @@ fn send_warehouse(
     clan_id: Option<i32>,
     name: &str,
 ) {
-    // A player's warehouse is named after the player and its rows test the
-    // owner's conditions; a clan's is named after the clan leader
-    // (`clan.getLeaderName()`).
+    // A clan warehouse is named after the clan leader.
     let (name, adena, items, unavailable) = if let Some(t) = target {
         let Some(wh) = world
             .objects

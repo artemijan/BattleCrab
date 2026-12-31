@@ -1,16 +1,3 @@
-//! The Mystic Tavern's story of Freya (instance template 263) — port of
-//! `dist/game/data/scripts/instances/MysticTavern/StoryOfFreya/`: the sage
-//! Sayan sends the party for ten crystal shards into the Summer Labyrinth, to
-//! thaw Princess Melissa, and Freya is what comes of it.
-//!
-//! F252: every press on Sayan's last page moved quest 835 on, so a party could
-//! do without the labyrinth, or pass the end and never finish; here each step
-//! moves it once, and Sayan waits for the shards of all, as the page says. The
-//! way back from Sirra took the leader alone. Captain Kanna opened the door
-//! while somebody was missing. The labyrinth's arrival was off by the number of
-//! the instance. The knights were looked for among another kind of NPC, so the
-//! Ice Knight had nobody to fight.
-
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::instances::mystic_tavern::INSTANCE_FREYA;
@@ -32,14 +19,11 @@ const LABYRINTH: (i32, i32, i32) = (213_145, -43145, -872);
 const CASTLE_DOOR: i32 = 26_160_602;
 const FREYA_SNOW: i32 = 26_160_228;
 const EPIC_FREYA_SCENE: i32 = 115;
-/// "Ice Knights got in. Defeat the Ice Knights."
 const ICE_KNIGHTS_GOT_IN: i32 = 1_803_208;
-/// "An intense cold is coming. Look around."
 const INTENSE_COLD: i32 = 1_803_260;
 const TOP_CENTER: i32 = 2;
 
 const Q835: &str = "Q00835_PitiableMelisa";
-/// Set once the thaw has begun.
 const THAW: &str = "thaw";
 
 pub struct StoryOfFreya;
@@ -51,7 +35,6 @@ fn party_near(ctx: &QuestCtx) -> Vec<i32> {
     members
 }
 
-/// `QuestProgress`: quest 835 on from `cond`.
 fn advance(ctx: &mut QuestCtx, members: &[i32], cond: i32) {
     for &member in members {
         ctx.with_player_quest(member, Q835, |q| {
@@ -75,7 +58,6 @@ fn arm(ctx: &mut QuestCtx, timer: &str, ms: u64, world: i32) {
     ctx.add_timer(&format!("{timer} {world}"), ms, 0, 0);
 }
 
-/// Helpers around the struck NPC, for five minutes.
 fn call(ctx: &mut QuestCtx, world: i32, helper: i32, many: i32) {
     if ctx.npc_script_value() != 0 {
         return;
@@ -103,7 +85,6 @@ fn stands_in(ctx: &QuestCtx, zone: i32) -> bool {
 
 impl QuestScript for StoryOfFreya {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -265,8 +246,8 @@ impl QuestScript for StoryOfFreya {
                 let Some(ice_knight) = ctx.instance_npc(world, ICE_KNIGHT) else {
                     return;
                 };
-                // The Knights within 300 of him; a 1-point blow each way so
-                // each hates the other, then the Knight's attack order.
+                // A 1-point blow each way makes them hate each other before the
+                // attack order.
                 let knights: Vec<i32> = ctx
                     .visible_npcs(ice_knight, Some(300))
                     .into_iter()

@@ -1,6 +1,3 @@
-//! `QuestCtx` NPC manipulation: spawn/despawn, casts, retargeting, NPC
-//! variables/say and quest timers.
-
 use super::QuestCtx;
 use super::load_quest_html;
 use crate::game_loop::helpers::client_for_player;
@@ -20,38 +17,30 @@ use data::model::quest::state;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
 
-/// What the server's own pages say when their files are missing.
 const NO_LEVEL_REWARD: &str = "<html><body>You cannot receive quest rewards as your character's level is lower than the minimum required for the quest.</body></html>";
 const QUEST_COMPLETED: &str = "<html><body>This quest has already been completed.</body></html>";
 
 impl QuestCtx<'_> {
-    /// `Attackable.isSpoiled()` — whether a Spoil landed on the involved NPC.
-    /// Quest 417 (the Scavenger path) pays out only on spoiled corpses.
     pub fn npc_is_spoiled(&self) -> bool {
         self.world
             .comp_is::<Npc>(self.npc, |n| n.spoiler_object_id != 0)
     }
 
-    /// `Attackable.getSpoilerObjectId()`.
     pub fn npc_spoiler_object_id(&self) -> i32 {
         self.world
             .comp_or(self.npc, 0, |n: &data::model::npc::Npc| n.spoiler_object_id)
     }
 
-    /// `npc.deleteMe()` — remove the involved NPC from the world.
     pub fn delete_npc(&mut self) {
         self.delete_npc_of(self.npc);
     }
 
-    /// `npc.deleteMe()` on any NPC: a leader's escort goes with it, then
-    /// `onDecay`, so a spawn-list NPC comes back
-    /// after its line's respawn time (`Spawn.decreaseCount`), as in Java.
+    /// The NPC's escort goes with it, and a spawn-list NPC respawns after its
+    /// line's time.
     pub fn delete_npc_of(&mut self, npc: i32) {
         self.act(|ctx| crate::game_loop::npc::death::delete_me(ctx.world, npc));
     }
 
-    /// The NPC of this event says a last line and leaves, unless it is dead or
-    /// gone already.
     pub fn npc_leaves_saying(&mut self, npc_string_id: i32) {
         if !self.is_oid_dead(self.npc) {
             self.npc_say_of(self.npc, npc_string_id);
@@ -59,21 +48,11 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `addSpawn(npcId, npc, randomOffset, 0, …)` followed by
-    /// `addAttackPlayerDesire(spawned, player)` — the quest-ambush primitive.
-    /// Spawns beside the NPC the player is talking to and sets the newcomer on
-    /// them.
-    ///
-    /// `random_offset` reproduces Java's `Rnd.get(50, 100)` per axis with an
-    /// independent sign, so a group of ambushers doesn't stack on one point.
     pub fn spawn_attacker(&mut self, npc_id: i32, random_offset: bool) -> Option<i32> {
         let target = self.player;
         self.spawn_attacker_on(npc_id, random_offset, target)
     }
 
-    /// As [`spawn_attacker`](Self::spawn_attacker) but aims the newcomer at a
-    /// specific playable — `addAttackPlayerDesire(spawned, attacker)` where
-    /// Java picked the summon over its owner.
     pub fn spawn_attacker_on(
         &mut self,
         npc_id: i32,
@@ -85,20 +64,12 @@ impl QuestCtx<'_> {
         Some(spawned)
     }
 
-    /// `player.getAnyServitor()` — the acting player's summoned servitor, `None`
-    /// if none is out. The counterpart to [`attack_is_summon`], for the
-    /// servitor-duel quests (230) that pit a summon against a rival NPC.
-    ///
-    /// [`attack_is_summon`]: Self::attack_is_summon
     pub fn owner_servitor(&self) -> Option<i32> {
         crate::game_loop::servitor::first_servitor(self.world, self.player)
     }
 
-    /// `player.getPet()` → its `getControlObjectId()`: the object id of the
-    /// collar (a Dragonflute, in quest 421) that summoned the pet, or `None`
-    /// when no *pet* is out. A servitor is not a pet — this is the
-    /// item-summoned companion only, whose identity quest 421 binds its
-    /// hatchling to (`summon.getControlObjectId() == fluteObjectId`).
+    /// The object id of the collar that summoned the pet; a servitor is not a
+    /// pet.
     pub fn pet_control_object_id(&self) -> Option<i32> {
         let pet = crate::game_loop::servitor::pet_of(self.world, self.player)?;
         self.world
@@ -106,11 +77,7 @@ impl QuestCtx<'_> {
             .map(|p| p.collar_object_id)
     }
 
-    /// Java's `isSummon ? killer.getServitors()…orElse(getPet()) : killer` —
-    /// the **Playable** that actually landed the blow, which is what the
-    /// ambush scripts set their spawn on. Falls back to the player when the
-    /// summon has already gone (Java's `orElse` chain can yield null; a null
-    /// target there simply means no desire is set).
+    /// The summon that landed the blow, else the player.
     pub fn killing_playable(&self) -> i32 {
         if !self.attack_is_summon {
             return self.player;
@@ -120,43 +87,26 @@ impl QuestCtx<'_> {
             .unwrap_or(self.player)
     }
 
-    /// `player.hasSummon()` — a pet or a servitor is out.
     pub fn has_summon(&self) -> bool {
         crate::game_loop::servitor::pet_of(self.world, self.player).is_some()
             || crate::game_loop::servitor::first_servitor(self.world, self.player).is_some()
     }
 
-    /// The first item of this kind in the bag.
     fn item_in_bag(&self, item_id: i32) -> Option<&ItemInstance> {
         let bag = self.world.comp_opt::<Inventory>(self.player)?;
         bag.first_of_item(item_id)
     }
 
-    /// `player.getInventory().getItemByItemId(id).getObjectId()` — the object id
-    /// of the first inventory item of `item_id`, `None` if absent.
     pub fn item_object_id(&self, item_id: i32) -> Option<i32> {
         self.item_in_bag(item_id).map(|item| item.object_id)
     }
 
-    /// `getItemByItemId(id).getEnchantLevel()` — the enchant level of the first
-    /// inventory item of `item_id`, `None` if absent. Quest 421 reads a
-    /// Dragonflute's enchant level as its hatchling's level.
     pub fn item_enchant_level(&self, item_id: i32) -> Option<i32> {
         self.item_in_bag(item_id).map(|item| item.enchant_level)
     }
 
-    /// `startQuestTimer("DESPAWN…", delay, npc, null)` for a **spawned** NPC:
-    /// schedule its deletion `delay_ms` from now. Unlike [`start_quest_timer`],
-    /// which fires `on_timer` carrying the in-context NPC, this deletes an
-    /// arbitrary spawned actor with no script round-trip — quest 421's Soul of
-    /// Tree Guardian ambush arms one per guardian.
-    ///
-    /// [`start_quest_timer`]: Self::start_quest_timer
-    /// Java `LocationUtil.checkIfInRange(range, npc, player, includeZ)`:
-    /// both in the same instance, and the distance measured centre to centre
-    /// within `range` plus both collision radii. Scripts whose Java calls
-    /// `checkIfInRange` use this; [`Self::in_range_of_npc`] is the plain
-    /// `isInsideRadius2D/3D` distance.
+    /// Same instance, and centre to centre within `range` plus both collision
+    /// radii; [`Self::in_range_of_npc`] adds no radii.
     pub fn check_if_in_range(&self, other_oid: i32, range: i32, include_z: bool) -> bool {
         use crate::game_loop::helpers::instance_of;
         use data::model::components::space::Collision;
@@ -168,25 +118,17 @@ impl QuestCtx<'_> {
         self.within(other_oid, reach, include_z)
     }
 
-    /// Java `isInsideRadius2D/3D(npc, range)` for the quest ctx's own pair
-    /// (centre to centre, no radii, any instance) — the guard most `onKill`
-    /// bodies open with, so a party member farming on the other side of the
-    /// map does not collect. `include_z` picks 3D. Scripts whose Java calls
-    /// `checkIfInRange` use [`Self::check_if_in_range`].
+    /// Centre to centre, no radii, any instance; `include_z` makes it 3D.
     pub fn in_range_of_npc(&self, other_oid: i32, range: i32, include_z: bool) -> bool {
         self.within(other_oid, f64::from(range), include_z)
     }
 
-    /// [`Self::in_range_of_npc`] for the context's own player at
-    /// `AltPartyRange`, with z.
     pub fn player_in_party_range(&self) -> bool {
         self.in_range_of_npc(self.player, self.world.cfg.character.alt_party_range, true)
     }
 
     fn within(&self, other_oid: i32, range: f64, include_z: bool) -> bool {
         let Some((a, b)) = positions_of(self.world, self.npc, other_oid) else {
-            // A dead or despawned actor is not "in range" — refusing is the
-            // safe answer for a reward gate.
             return false;
         };
         let distance = if include_z {
@@ -197,9 +139,6 @@ impl QuestCtx<'_> {
         distance <= range
     }
 
-    /// `World.getVisibleObjectsInRange(npc, Npc.class, range)` filtered to one
-    /// NPC id: the living NPCs of `npc_id` within `range` of the involved NPC,
-    /// measured as [`Self::in_range_of_npc`] does, with z.
     pub fn npcs_near(&self, npc_id: i32, range: i32) -> Vec<i32> {
         self.world
             .npcs_by_id
@@ -224,54 +163,30 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `addAttackPlayerDesire(npc, target)` on the **in-context NPC** — send it
-    /// after `target_oid` (a servitor, in quest 230's arcana duels), the mirror
-    /// of [`spawn_attacker`](Self::spawn_attacker) which seeds a *spawned* NPC.
     pub fn make_npc_attack(&mut self, target_oid: i32) {
         self.act(|ctx| crate::game_loop::ai::seed_attack(ctx.world, ctx.npc, target_oid));
     }
 
-    /// `npc.broadcastSay(NPC_GENERAL, text)` — a literal-text chat bubble from
-    /// the in-context NPC (e.g. the Saga finale boss's retreat cry).
     pub fn npc_say_text(&mut self, text: &str) {
         self.act(|ctx| crate::game_loop::npc::say::npc_say_text(ctx.world, ctx.npc, text));
     }
 
-    /// The same literal-text bubble, but from an *arbitrary* npc — a spawned
-    /// finale actor rather than the in-context one.
     pub fn broadcast_npc_text(&mut self, npc_oid: i32, text: &str) {
         self.act(|ctx| crate::game_loop::npc::say::npc_say_text(ctx.world, npc_oid, text));
     }
 
-    /// Seed aggro from an arbitrary npc onto a target (npc-vs-npc), for the Saga
-    /// finale where the companion and boss duel each other.
     pub fn seed_npc_attack(&mut self, npc_oid: i32, target_oid: i32) {
         self.act(|ctx| crate::game_loop::ai::seed_attack(ctx.world, npc_oid, target_oid));
     }
 
-    /// `npc.getCurrentHp() / npc.getMaxHp()` for the in-context NPC, as a
-    /// fraction in `0.0..=1.0`. A missing or zero-max target reads as full
-    /// health, so an HP *threshold* test fails closed rather than firing on
-    /// every NPC the script cannot see.
+    /// 0.0 to 1.0. A missing or zero-max target reads as full health, so a
+    /// threshold test fails closed.
     pub fn npc_hp_ratio(&self) -> f64 {
         hp_fraction(self.world, self.npc).unwrap_or(1.0)
     }
 
-    /// `npc.setTarget(target); npc.doCast(skill)` — a **real** cast by an NPC,
-    /// with the skill's effects, not just its animation.
-    ///
-    /// The counterpart to [`cast_visual_at`], and the difference is the whole
-    /// point: `cast_visual_at` broadcasts a `MagicSkillUse` and nothing
-    /// happens, while this routes through the same `npc_cast::start_cast` the
-    /// boss AIs use, so the target really is rooted / poisoned / cursed. Reach
-    /// for the visual one only where Java's call is a bare `broadcastPacket`.
-    ///
-    /// Returns whether the cast started. It will not when the skill id is
-    /// absent from the datapack or `check_use_conditions` refuses — Java's
-    /// `doCast` runs its own checks and quietly does nothing on failure, so a
-    /// caller that ignores the result matches it.
-    ///
-    /// [`cast_visual_at`]: QuestCtx::cast_visual_at
+    /// A real cast with the skill's effects, unlike
+    /// [`QuestCtx::cast_visual_at`]. Returns whether it started.
     pub fn npc_cast(
         &mut self,
         caster_oid: i32,
@@ -282,29 +197,13 @@ impl QuestCtx<'_> {
         !self.simulated && cast::cast_skill(self.world, caster_oid, target_oid, skill_id, level)
     }
 
-    /// `npc.isSkillDisabled(skill)`: a lock or a live reuse on that skill (an
-    /// unknown skill counts as disabled — Java's holder would be null).
+    /// An unknown skill counts as disabled.
     pub fn npc_skill_disabled(&self, npc: i32, skill_id: i32, level: i32) -> bool {
         crate::game_loop::skills::skill_by_id(self.world, skill_id, level).is_none_or(|skill| {
             crate::game_loop::skills::cast::is_skill_disabled(self.world, npc, &skill)
         })
     }
 
-    /// `<caster>.broadcastPacket(new MagicSkillUse(caster, target, skillId,
-    /// level, hitTime, reuse))` — one visual cast from `caster_oid` aimed at
-    /// `target_oid`, shown to everyone nearby.
-    ///
-    /// Distinct from [`cast_visual`], which emits *two* self-casts (one on the
-    /// player, one on the in-context NPC). Java's quest scripts mostly want
-    /// this shape instead: quest 125's Ulu Kaimu casts at the player
-    /// (`npc → player`), quest 235's mixing flash is the player on themselves
-    /// (`player → player`). Passing the same oid twice gives the self-cast.
-    ///
-    /// `reuse_delay` is Java's sixth argument (0 for most scripts, 1 for the
-    /// Saving Santa and Sanctum of the Lords of Dawn casts); it goes on the
-    /// wire as the packet's reuse delay.
-    ///
-    /// [`cast_visual`]: QuestCtx::cast_visual
     pub fn cast_visual_at(
         &self,
         caster_oid: i32,
@@ -337,10 +236,7 @@ impl QuestCtx<'_> {
         broadcast::broadcast_from(self.world, caster_oid, &pkt);
     }
 
-    /// L2J's `Cast(npc, player, skillId, level)` — a purely visual self-cast
-    /// `MagicSkillUse` shown on **both** the in-context NPC and the player, to
-    /// everyone nearby. The Saga rite uses it for the tablet progression glow
-    /// (4546) and the final transform flash (4339).
+    /// Two visual self-casts, on the NPC and on the player.
     pub fn cast_visual(&mut self, skill_id: i32, level: i32) {
         self.act(|ctx| {
             for oid in [ctx.player, ctx.npc] {
@@ -361,16 +257,10 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// Whether the object `oid` is dead (or gone). Used by the arcana-duel
-    /// `KILLED_ATTACKER` timer to tell whether the challenger's servitor fell.
     pub fn is_oid_dead(&self, oid: i32) -> bool {
         self.world.comp_or(oid, true, |v: &Vitals| v.dead)
     }
 
-    /// `addSpawn(npcId, x, y, z, …)` + `addAttackPlayerDesire` — a hostile spawn
-    /// at a **fixed world position** rather than beside the in-context NPC (which
-    /// is what [`spawn_attacker`](Self::spawn_attacker) does). Quest 231's
-    /// teleport ambush conjures its King Bugbears at the arrival spot.
     pub fn spawn_attacker_at(&mut self, npc_id: i32, x: i32, y: i32, z: i32) -> Option<i32> {
         if self.simulated {
             return None;
@@ -381,17 +271,11 @@ impl QuestCtx<'_> {
         Some(spawned)
     }
 
-    /// `addSpawn(npcId, npc, randomOffset, 0, …)` **without**
-    /// `addAttackPlayerDesire` — the newcomer appears and is left alone.
-    /// Quest 416 spawns its Durka Spirit this way: Java conjures it beside the
-    /// dead spider and does *not* set it on the player, unlike quest 414's
-    /// Kuruka. Keep the two apart; aggroing here would be an invention.
     pub fn spawn_near_npc(&mut self, npc_id: i32, random_offset: bool) -> Option<i32> {
         if self.simulated {
             return None;
         }
         let (mut x, mut y, z) = pos_of(self.world, self.npc)?;
-        // `pos.getHeading()`: the newcomer faces the way the NPC does.
         let heading = self.npc_heading(self.npc);
         if random_offset {
             let (dx, dy) = crate::game_loop::npc::spawn::random_spawn_offset(self.world);
@@ -402,9 +286,8 @@ impl QuestCtx<'_> {
         Some(spawned)
     }
 
-    /// `addSpawn(npcId, x, y, z, heading, randomOffset, despawnDelay, false,
-    /// instanceId)`: the offset is ±50..100 per axis, a delay of 0 never
-    /// despawns, and instance 0 is the open world.
+    /// The offset is ±50..100 per axis, a despawn delay of 0 never despawns,
+    /// and instance 0 is the open world.
     pub fn add_spawn(
         &mut self,
         npc_id: i32,
@@ -413,7 +296,6 @@ impl QuestCtx<'_> {
         despawn_ms: u64,
         instance_id: i32,
     ) -> Option<i32> {
-        // Java refuses `(0, 0)` as "invalid spawn coordinates".
         if self.simulated || (x == 0 && y == 0) {
             return None;
         }
@@ -440,19 +322,16 @@ impl QuestCtx<'_> {
         Some(spawned)
     }
 
-    /// `npc.getSpawn()`'s place.
     pub fn npc_spawn_point(&self, npc: i32) -> Option<(i32, i32, i32)> {
         self.world.comp_opt::<Npc>(npc).map(|npc| npc.spawn_loc)
     }
 
-    /// An NPC's `Location` (x, y, z, heading), `None` once it has left the
-    /// world.
+    /// (x, y, z, heading)
     pub fn npc_location(&self, npc: i32) -> Option<(i32, i32, i32, i32)> {
         let (x, y, z) = pos_of(self.world, npc)?;
         Some((x, y, z, self.npc_heading(npc)))
     }
 
-    /// `npc.setSummoner(player)`.
     pub fn set_npc_summoner(&mut self, npc: i32, summoner: i32) {
         self.act(|ctx| {
             ctx.world.objects.add_components(
@@ -462,12 +341,8 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.getParameters().getString(name)`: the NPC's spawn line's
-    /// own `<parameters>` over its template's, as Java merges them.
-    ///
-    /// A runtime spawn carries the placeholder `spawn_ref` (0, 0, 0), so the
-    /// line counts only when it names this NPC's id and spawn point (x and
-    /// y: a fixed point's z may be settled on the ground).
+    /// A runtime spawn carries a placeholder `spawn_ref`, so a spawn line's
+    /// parameters count only when the line names this NPC's id and x/y.
     pub fn npc_param(&self, npc: i32, name: &str) -> Option<String> {
         let n = self.world.comp_opt::<Npc>(npc)?;
         let (t, g, l) = n.spawn_ref;
@@ -513,14 +388,12 @@ impl QuestCtx<'_> {
             .cloned()
     }
 
-    /// `npc.getParameters().getInt(name, default)`.
     pub fn npc_param_int(&self, npc: i32, name: &str, default: i32) -> i32 {
         self.npc_param(npc, name)
             .and_then(|v| v.parse().ok())
             .unwrap_or(default)
     }
 
-    /// Changes what an NPC holds and shows it anew to everyone who sees it.
     fn npc_change_hands(&mut self, npc: i32, change: impl FnOnce(&mut data::model::npc::Npc)) {
         self.act(|ctx| {
             ctx.world.comp_edit(npc, change);
@@ -528,17 +401,15 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.setRHandId(itemId)`.
     pub fn npc_set_rhand(&mut self, npc: i32, item_id: i32) {
         self.npc_change_hands(npc, |n| n.rhand_override = Some(item_id));
     }
 
-    /// `npc.setLHandId(itemId)`.
     pub fn npc_set_lhand(&mut self, npc: i32, item_id: i32) {
         self.npc_change_hands(npc, |n| n.lhand_override = Some(item_id));
     }
 
-    /// `npc.getSummoner()`'s object id, 0 for none.
+    /// 0 for none.
     pub fn npc_summoner(&self, npc: i32) -> i32 {
         self.world.comp_or(
             npc,
@@ -547,7 +418,6 @@ impl QuestCtx<'_> {
         )
     }
 
-    /// The title [`Self::set_npc_title`] gave the NPC; empty with its own.
     pub fn npc_title(&self, npc: i32) -> String {
         self.world
             .comp_opt::<Npc>(npc)
@@ -555,8 +425,7 @@ impl QuestCtx<'_> {
             .unwrap_or_default()
     }
 
-    /// `npc.setNameString`, `setTitleString` and `setTitle` (`None` for its
-    /// own), shown to all around.
+    /// `text` of `None` restores the NPC's own title.
     pub fn npc_set_strings(&mut self, npc: i32, name: i32, title: i32, text: Option<String>) {
         self.act(|ctx| {
             if let Some(n) = ctx.world.objects.get_component_mut::<Npc>(&npc) {
@@ -568,21 +437,14 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.setTitle(title)`; [`Self::npc_broadcast_info`] shows it.
     pub fn set_npc_title(&mut self, npc: i32, title: String) {
         self.act(|ctx| crate::game_loop::npc::set_npc_title(ctx.world, npc, title));
     }
 
-    /// Java `getRandomPartyMemberState(player, condition, playerChance, npc)`
-    /// / `getRandomPartyMember(player, cond)` — re-target this ctx at a random
-    /// qualifying party member and return whether one was found:
-    /// `condition == -1` means "any STARTED state", otherwise the member must
-    /// be exactly on that cond; the original player is weighted
-    /// `player_chance`× (retail kill credit favours the killer 2-3×); and the
-    /// pick must stand within `AltPartyRange` of the involved NPC. Solo, the
-    /// player is the only candidate. On success `ctx.player`/`ctx.client_id`
-    /// point at the pick, so every later give/set lands on them, like Java's
-    /// returned `QuestState`.
+    /// Re-targets this ctx at a random party member in range and returns
+    /// whether one was found. `condition` -1 means any STARTED state, else
+    /// exactly that cond; the original player is weighted `player_chance`
+    /// times.
     pub fn retarget_random_party_member(&mut self, condition: i32, player_chance: i32) -> bool {
         let name = self.script.name();
         let qualifies = |world: &World, oid: i32| {
@@ -601,8 +463,6 @@ impl QuestCtx<'_> {
         let killer = self.player;
         let members: Vec<i32> =
             crate::game_loop::party::party_members(self.world, killer).unwrap_or_default();
-        // `checkDistanceToTarget`: `checkIfInRange(AltPartyRange, player,
-        // npc, true)`, the same instance and both collision radii added.
         let in_range = |world: &World, oid: i32, npc: i32| {
             use crate::game_loop::helpers::instance_of;
             npc == 0
@@ -615,7 +475,6 @@ impl QuestCtx<'_> {
                     ))
         };
         if members.is_empty() {
-            // Java's solo arm range-checks too.
             return qualifies(self.world, killer) && in_range(self.world, killer, self.npc);
         }
         let mut candidates: Vec<i32> = Vec::new();
@@ -640,15 +499,8 @@ impl QuestCtx<'_> {
         true
     }
 
-    /// Java `getRandomPartyMember(player, cond)` (its `"cond"` variable
-    /// form) — re-target this ctx at the pick and return whether there was
-    /// one. Unlike [`Self::retarget_random_party_member`] (Java's
-    /// `getRandomPartyMemberState`), it weights nobody and filters before it
-    /// picks: solo, the player qualifies on the cond alone, with no range
-    /// check; in a party, the candidates are the members on that cond, in
-    /// the player's instance and within `AltPartyRange` (3D) of the player's
-    /// target (the player itself without one), and the pick is uniform among
-    /// them, so a member who stands too far away never costs the drop.
+    /// Like [`Self::retarget_random_party_member`] but unweighted. Solo, no
+    /// range check; in a party, range is measured from the player's target.
     pub fn retarget_random_party_member_on_cond(&mut self, cond: i32) -> bool {
         let name = self.script.name();
         let on_cond = |world: &World, oid: i32| {
@@ -685,17 +537,11 @@ impl QuestCtx<'_> {
         true
     }
 
-    /// Point this ctx at another player, so every later give/set lands on
-    /// them: for scripts that pick a party member their own way.
     pub fn retarget(&mut self, player: i32) {
         self.player = player;
         self.client_id = client_for_player(self.world, player).unwrap_or(0);
     }
 
-    /// `addSpawn(npcId, x, y, z, heading, false, 0)` **without** any attack
-    /// desire — a fixed-spot bystander. Quest 227's staged duels spawn the
-    /// decoy Ol Mahum Pilgrim (and its attacker) this way; the aggro is
-    /// seeded separately, at the decoy, not the player.
     pub fn spawn_bystander_at(&mut self, npc_id: i32, x: i32, y: i32, z: i32) -> Option<i32> {
         if self.simulated {
             return None;
@@ -705,11 +551,6 @@ impl QuestCtx<'_> {
         Some(spawned)
     }
 
-    /// `summoner.addSummonedNpc(npc)` — record that the *talking* NPC spawned
-    /// this one, so [`summoned_npc_count`](Self::summoned_npc_count) can cap
-    /// repeat spawns.
-    ///
-    /// [`Self::summoned_npc_count`]: Self::summoned_npc_count
     fn link_summoned(&mut self, spawned: i32) {
         use data::model::components::summons::SummonedNpcs;
         let npc = self.npc;
@@ -722,12 +563,7 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// Java `npc.getSummonedNpcCount()` — how many of the NPCs this one spawned
-    /// are still in the world. Scripts gate re-spawns on it (`< 1`, `< 5`,
-    /// `< 10`, …) so a repeatedly-clicked dialog doesn't flood the map.
-    ///
-    /// Dead-but-undecayed children still count: Java unlinks at `onDecay`, and
-    /// a corpse is still an object here too.
+    /// Dead but undecayed NPCs still count.
     pub fn summoned_npc_count(&self) -> usize {
         use data::model::components::summons::SummonedNpcs;
         self.world
@@ -739,7 +575,7 @@ impl QuestCtx<'_> {
             })
     }
 
-    /// `npc.getVariables().getInt(key)` — 0 when unset, as in Java.
+    /// 0 when unset.
     pub fn npc_var_int(&self, key: &str) -> i32 {
         self.world
             .comp_opt::<Npc>(self.npc)
@@ -747,12 +583,10 @@ impl QuestCtx<'_> {
             .unwrap_or(0)
     }
 
-    /// `npc.getVariables().set(key, value)`.
     pub fn set_npc_var_int(&mut self, key: &str, value: i32) {
         self.set_npc_var_int_of(self.npc, key, value);
     }
 
-    /// [`Self::npc_var_int`] of another NPC.
     pub fn npc_var_int_of(&self, npc: i32, key: &str) -> i32 {
         self.world
             .comp_opt::<Npc>(npc)
@@ -760,7 +594,6 @@ impl QuestCtx<'_> {
             .unwrap_or(0)
     }
 
-    /// [`Self::set_npc_var_int`] on another NPC.
     pub fn set_npc_var_int_of(&mut self, npc: i32, key: &str, value: i32) {
         self.act(|ctx| {
             ctx.world.comp_edit(npc, |n: &mut data::model::npc::Npc| {
@@ -769,7 +602,7 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `player.getActiveWeaponInstance()`'s item id, or 0 when bare-handed.
+    /// 0 when bare-handed.
     pub fn equipped_weapon_id(&self) -> i32 {
         self.world
             .comp_opt::<Inventory>(self.player)
@@ -778,11 +611,6 @@ impl QuestCtx<'_> {
             })
     }
 
-    /// Quest 415's `checkWeapon`: **bare hands or a fist weapon**
-    /// (`weapon == null || FIST || DUALFIST`). Note this is the *inverse*
-    /// shape of quests 401/403, which demand one specific weapon id — an Orc
-    /// Monk fights unarmed, so "no weapon" is the pass case here, not the
-    /// fail case.
     pub fn is_bare_or_fist_handed(&self) -> bool {
         let weapon = self.equipped_weapon_id();
         if weapon == 0 {
@@ -794,26 +622,19 @@ impl QuestCtx<'_> {
         )
     }
 
-    /// `npc.broadcastSay(NPC_GENERAL, npcStringId)` — the known players within
-    /// 1250. (The Java sites that `broadcastPacket(new NpcSay(…))` reach every
-    /// known player instead: [`Self::npc_say_known_of`].)
+    /// Reaches players within 1250; [`Self::npc_say_known_of`] has no radius.
     pub fn npc_say(&mut self, npc_string_id: i32) {
         self.npc_say_of(self.npc, npc_string_id);
     }
 
-    /// `npc.broadcastPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))` from
-    /// any NPC: every known player, no radius.
     pub fn npc_say_known_of(&mut self, npc: i32, npc_string_id: i32) {
         self.act(|ctx| crate::game_loop::npc::say::npc_say_known(ctx.world, npc, npc_string_id));
     }
 
-    /// `npc.broadcastSay(NPC_GENERAL, npcStringId)` from any NPC.
     pub fn npc_say_of(&mut self, npc: i32, npc_string_id: i32) {
         self.act(|ctx| crate::game_loop::npc::say::npc_say(ctx.world, npc, npc_string_id));
     }
 
-    /// `npc.broadcastPacket(new CreatureSay(npc, NPC_GENERAL, npcStringId))`
-    /// with its string parameters (see [`crate::game_loop::npc::say::npc_creature_say`]).
     pub fn npc_creature_say(&mut self, npc_string_id: i32, params: &[&str]) {
         self.act(|ctx| {
             crate::game_loop::npc::say::npc_creature_say(
@@ -826,23 +647,19 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.broadcastSay(chatType, npcStringId)`; `chat_type` is the
-    /// `ChatType` client id.
     pub fn npc_say_typed(&mut self, npc: i32, chat_type: i32, npc_string_id: i32) {
         self.act(|ctx| {
             crate::game_loop::npc::say::npc_say_typed(ctx.world, npc, chat_type, npc_string_id);
         });
     }
 
-    /// `isOverhit` with `getOverhitDamage()`: the excess of the killing blow,
-    /// if it was an over-hit. Known in `on_kill` only.
+    /// Known in `on_kill` only.
     pub fn npc_overhit_damage(&self) -> Option<f64> {
         self.world
             .comp_opt::<data::model::components::combat::Overhit>(self.npc)
             .map(|o| o.damage)
     }
 
-    /// The players on the NPC's `getAggroList()`.
     pub fn npc_attackers(&self) -> Vec<i32> {
         let Some(list) = self.world.comp_opt::<data::model::npc::AggroList>(self.npc) else {
             return Vec::new();
@@ -859,7 +676,6 @@ impl QuestCtx<'_> {
             .collect()
     }
 
-    /// `npc.broadcastSay(NPC_GENERAL, npcStringId, params…)`.
     pub fn npc_say_params(&mut self, npc_string_id: i32, params: &[&str]) {
         if self.simulated {
             return;
@@ -871,10 +687,6 @@ impl QuestCtx<'_> {
         crate::game_loop::npc::say::broadcast_say(self.world, self.npc, 22, &pkt);
     }
 
-    /// `attacker.sendPacket(new NpcSay(npc, NPC_GENERAL, npcStringId))` — the
-    /// same line as [`Self::npc_say`] but delivered to the acting player only.
-    /// Quest 403's Cat's Eye Bandit taunts its attacker this way while its
-    /// death line broadcasts, so the two are not interchangeable.
     pub fn npc_say_to_player(&mut self, npc_string_id: i32) {
         let Some(npc_id) = crate::game_loop::npc::say::display_id(self.world, self.npc) else {
             return;
@@ -883,9 +695,6 @@ impl QuestCtx<'_> {
         self.send(pkt);
     }
 
-    /// `player.sendPacket(new NpcSay(npc, chatType, npcStringId))`: the
-    /// in-context NPC's line in another `ChatType`, to the acting player only
-    /// (the Proclaimers' `WHISPER`).
     pub fn npc_say_typed_to_player(&mut self, chat_type: i32, npc_string_id: i32) {
         let Some(npc_id) = crate::game_loop::npc::say::display_id(self.world, self.npc) else {
             return;
@@ -894,48 +703,33 @@ impl QuestCtx<'_> {
         self.send(pkt);
     }
 
-    /// One of the server's own pages, from `data/html/`, or `fallback` without
-    /// the file.
     fn server_page(&self, name: &str, fallback: &str) -> String {
         let path = format!("{}data/html/{name}", self.world.data.root);
         let page = crate::game_loop::helpers::read_htm_for(self.world, self.player, path);
         page.unwrap_or_else(|| fallback.to_string())
     }
 
-    /// `Quest.getNoQuestLevelRewardMsg` (`data/html/noquestlevelreward.html`):
-    /// the player fell below the quest's level before claiming the reward.
     pub fn no_quest_level_reward_html(&self) -> String {
         self.server_page("noquestlevelreward.html", NO_LEVEL_REWARD)
     }
 
-    /// `Quest.getAlreadyCompletedMsg` (`data/html/alreadyCompleted.html`).
     pub fn already_completed_html(&self) -> String {
         self.server_page("alreadyCompleted.html", QUEST_COMPLETED)
     }
 
-    /// `Quest.getAlreadyCompletedMsg(player, DAILY)`
-    /// (`data/html/alreadyCompletedDaily.html`): done for today.
     pub fn already_completed_daily_html(&self) -> String {
         self.server_page("alreadyCompletedDaily.html", &self.already_completed_html())
     }
 
-    /// `Quest.getHtm(player, filename)` — the raw html content of one of the
-    /// script's files, for scripts that must substitute a placeholder before
-    /// returning it (e.g. quest 234's `%weaponname%`). Returning the result to
-    /// the framework sends it inline (`showResult`'s `<html>` branch). Empty
-    /// string if the file is missing, matching Java's null collapsing to "".
+    /// Empty when the file is missing.
     pub fn get_htm(&self, filename: &str) -> String {
         load_quest_html(self.world, self.player, &self.script, filename).unwrap_or_default()
     }
 
-    /// `npc.getName()` — the in-context NPC's template name, empty without
-    /// one.
     pub fn npc_name(&self) -> String {
         crate::game_loop::npc::npc_template(self.world, self.npc).map_or_default(|t| t.name.clone())
     }
 
-    /// `ItemData.getInstance().getTemplate(id).getName()` — an item's display
-    /// name, empty if the id is unknown.
     pub fn item_name(&self, item_id: i32) -> String {
         self.world
             .data
@@ -944,21 +738,16 @@ impl QuestCtx<'_> {
             .map_or_default(|t| t.name.clone())
     }
 
-    /// `Quest.startQuestTimer(name, time, npc, player)` on this event's NPC
-    /// and player — one-shot. See [`super::timers::start_quest_timer`].
     pub fn start_quest_timer(&mut self, name: &str, delay_ms: u64) {
         self.start_quest_timer_full(name, delay_ms, self.npc, self.player, false);
     }
 
-    /// [`Self::start_quest_timer`] carrying another NPC (0 for Java's
-    /// `null`). A timer bound to an NPC is stopped when that NPC decays.
+    /// 0 for no NPC. A timer bound to an NPC stops when that NPC decays.
     pub fn start_quest_timer_on(&mut self, name: &str, delay_ms: u64, npc: i32) {
         self.start_quest_timer_full(name, delay_ms, npc, self.player, false);
     }
 
-    /// `Quest.startQuestTimer(name, time, npc, player, repeating)` with both
-    /// sides explicit (0 for Java's `null`): a player-less timer runs with no
-    /// player; a repeating one every `delay_ms` until cancelled.
+    /// 0 for no NPC or player; a repeating timer runs until cancelled.
     pub fn start_quest_timer_full(
         &mut self,
         name: &str,
@@ -980,31 +769,21 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `Quest.cancelQuestTimer(name, npc, player)` on this event's NPC and
-    /// player.
     pub fn cancel_quest_timer(&mut self, name: &str) {
         let (npc, player) = (self.npc, self.player);
         super::timers::cancel_quest_timer(self.world, self.script.name(), name, npc, player);
     }
 
-    /// `Quest.cancelQuestTimer(name, npc, player)` on another NPC (0 for
-    /// Java's `null`) and this event's player.
     pub fn cancel_quest_timer_on(&mut self, name: &str, npc: i32) {
         let player = self.player;
         super::timers::cancel_quest_timer(self.world, self.script.name(), name, npc, player);
     }
 
-    /// `Quest.cancelQuestTimers(name)`: every timer of that name.
     pub fn cancel_quest_timers(&mut self, name: &str) {
         super::timers::cancel_quest_timers(self.world, self.script.name(), name);
     }
 }
 
-/// `Spawn.doSpawn` for a script's open-world `addSpawn`: the NPC appears to
-/// those around, walks its route when it stands on a route's spawn point
-/// (`WalkingManager.onSpawn`, 10742's Ricky) and brings its escort
-/// (`Spawn.initializeNpc`'s minions), whichever helper the script spawned it
-/// through.
 fn spawn_world_npc(
     world: &mut World,
     npc_id: i32,

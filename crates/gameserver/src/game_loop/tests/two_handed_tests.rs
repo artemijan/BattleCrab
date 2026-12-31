@@ -1,10 +1,3 @@
-//! `TwoHandedBluntBonus` / `TwoHandedSwordBonus` (G19).
-//!
-//! Rage 94, Frenzy 176 and Two-handed Weapon Mastery 293 grant extra pAtk and
-//! accuracy — but **only** while a matching *two-handed* weapon is equipped.
-//! Both conditions are separate axes: a one-handed mace fails the slot test
-//! even though it passes the weapon-type one.
-
 use super::*;
 
 use data::item_data::kinds::{ItemKind, WeaponType};
@@ -17,7 +10,6 @@ const MACE: i32 = 9001;
 const GREAT_MACE: i32 = 9002;
 const GREAT_SWORD: i32 = 9003;
 
-/// A `TwoHandedBluntBonus` of +100 pAtk.
 fn blunt_bonus(id: i32) -> Skill {
     Skill {
         id,
@@ -33,7 +25,6 @@ fn blunt_bonus(id: i32) -> Skill {
     }
 }
 
-/// A player and the three made-up weapons.
 fn armory() -> World {
     let (mut world, ..) = test_world();
     world.id_pool = 0x5000_0000..0x5000_0100;
@@ -59,7 +50,6 @@ fn armory() -> World {
     world
 }
 
-/// The pAtk bonus standing after `item_id` is put on.
 fn bonus_with(world: &mut World, item_id: i32) -> f64 {
     let oid = grant_and_equip(world, WEARER, 1, item_id);
     let bag = world.bag(WEARER);
@@ -67,8 +57,6 @@ fn bonus_with(world: &mut World, item_id: i32) -> f64 {
     crate::game_loop::helpers::stat_add(world, WEARER, Stat::PhysicalAttack)
 }
 
-/// The slot is read off the weapon's `bodypart`, so a one-handed mace fails
-/// even with an empty off-hand; a two-handed sword fails on the weapon type.
 #[test]
 fn a_passive_bonus_needs_a_two_handed_weapon_of_its_type() {
     let mut world = armory();
@@ -82,9 +70,6 @@ fn a_passive_bonus_needs_a_two_handed_weapon_of_its_type() {
     assert_eq!(bonus_with(&mut world, GREAT_SWORD), 0.0, "not a blunt");
 }
 
-/// Rage and Frenzy are buffs, and Java tests both conditions in the effect's
-/// `pump`, which every stat recalculation runs again: the bonus comes and goes
-/// with the weapon while the buff stays on.
 #[test]
 fn a_buffs_bonus_follows_the_weapon_too() {
     let mut world = armory();

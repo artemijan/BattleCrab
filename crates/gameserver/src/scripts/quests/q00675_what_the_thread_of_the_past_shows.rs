@@ -1,10 +1,3 @@
-//! What The Thread Of The Past Shows (675) — port of
-//! `dist/game/data/scripts/quests/Q00675_WhatTheThreadOfThePastShows/`: Petals
-//! of Nerupa's bud for Ceriel, paid by Nerupa herself: 30 to 90 of them,
-//! daily, from 103 with the Mother Tree Guardians' trust. F176 on the start
-//! button. F237: the larger missions could be taken by a forged button, or
-//! changed for another once under way.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, MinLevel},
     StartRule,
@@ -21,7 +14,6 @@ const INTERMEDIATE_SUPPLY_BOX: i32 = 48398;
 const ADVANCED_SUPPLY_BOX: i32 = 48399;
 const MIN_LEVEL: i32 = 103;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34415-00.htm"),
     (
@@ -30,7 +22,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::MotherTreeGuardians,
     npc: CERIEL,
@@ -45,8 +36,7 @@ const MISSIONS: Missions = Missions {
     exp: 27_191_624_760,
     sp: 27_191_610,
     bonus: |ctx, size| {
-        // Java's three sums: the largest is not three times the
-        // smallest (7,486,977) but one adena more.
+        // The largest sum is one adena more than three times the smallest.
         let adena = [2_495_659, 4_991_318, 7_486_978][(size - 1).to_usize()];
         ctx.give_adena(adena, true);
     },

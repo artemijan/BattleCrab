@@ -1,5 +1,3 @@
-//! Bow / crossbow attacks (G20): ammunition, MP upkeep and the reload delay.
-
 use super::*;
 
 use data::item_data::kinds::{CrystalType, EtcItemType, ItemKind, WeaponType};
@@ -14,8 +12,6 @@ const ARROW_ID: i32 = 8101;
 const WRONG_GRADE_ARROW: i32 = 8102;
 const INFINITE_ARROW_ID: i32 = 8103;
 
-/// An archer with a no-grade bow and `arrows` of `arrow_id`, a monster 300
-/// away and the queue read. All the ammunition kinds are registered.
 fn archer(arrows: i64, arrow_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = cast_test_world();
     let mut bow = gear(BOW_ID, ItemKind::Weapon, data::item_data::SLOT_LR_HAND);
@@ -50,11 +46,9 @@ fn archer(arrows: i64, arrow_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>
     (world, out)
 }
 
-/// Equip the bow and give `arrows` of `arrow_id`.
 fn arm_archer(world: &mut World, arrows: i64, arrow_id: i32) {
     const BOW_OID: i32 = 0x5000_0000;
     give_item(world, ARCHER, BOW_OID, BOW_ID, 1);
-    // Disjoint-field split, the same one the equip paths use.
     let (data, objects) = (&world.data, &mut world.objects);
     if let Some(inv) = objects.get_component_mut::<Inventory>(&ARCHER) {
         inv.equip_item(
@@ -72,12 +66,6 @@ fn shoot(world: &mut World, target: i32) {
     combat::do_auto_attack(world, ARCHER, target);
 }
 
-// ---------------------------------------------------------------------------
-
-/// A bow shot auto-equips a matching arrow, spends one and costs MP. The
-/// client is told the stack shrank (Java's per-shot `InventoryUpdate` from
-/// `updateItemCountNoDbUpdate`), or the quiver counts down only when something
-/// else happens to resend the item list.
 #[test]
 fn a_bow_shot_spends_an_arrow_and_mp_and_tells_the_client() {
     let (mut world, mut out) = archer(10, ARROW_ID);
@@ -87,20 +75,14 @@ fn a_bow_shot_spends_an_arrow_and_mp_and_tells_the_client() {
 
     assert_eq!(item_count(&world, ARCHER, ARROW_ID), 9, "one arrow spent");
     assert!(mp_of(&world, ARCHER) < mp_before, "the shot cost MP");
-    // `checkAndEquipAmmunition`.
     let lhand = world.bag(ARCHER).paperdoll_item_id(PaperdollSlot::LHand);
     assert_eq!(lhand, ARROW_ID, "arrows are equipped in the left hand");
     assert!(
-        has_opcode(
-            &drain(&mut out),
-            0x21, // InventoryUpdate
-        ),
+        has_opcode(&drain(&mut out), 0x21,),
         "an InventoryUpdate follows the shot"
     );
 }
 
-/// Firing arms a reload delay, and a second shot inside it is refused (the
-/// arrow is not spent twice).
 #[test]
 fn reload_delay_blocks_the_next_shot() {
     let (mut world, _out) = archer(10, ARROW_ID);
@@ -110,7 +92,6 @@ fn reload_delay_blocks_the_next_shot() {
     let ready_at = world.comp::<RangedReload>(ARCHER).ready_at_tick;
     assert!(ready_at > world.tick, "the reload delay is in the future");
 
-    // Immediately again: refused, no arrow spent.
     shoot(&mut world, NPC_OID);
     assert_eq!(
         item_count(&world, ARCHER, ARROW_ID),
@@ -118,7 +99,6 @@ fn reload_delay_blocks_the_next_shot() {
         "no second arrow while reloading"
     );
 
-    // Past the delay it fires again.
     world.tick = ready_at + 1;
     shoot(&mut world, NPC_OID);
     assert_eq!(
@@ -128,9 +108,6 @@ fn reload_delay_blocks_the_next_shot() {
     );
 }
 
-/// A shot that cannot be made spends no ammunition, says why and gives up the
-/// attack unless only MP is short (Java re-thinks that one a second later).
-/// Arrows of another grade are no arrows (`findArrowForBow`'s crystal test).
 #[test]
 fn a_refused_shot_says_why_and_spends_nothing() {
     use server_packets::sm_ids::{NOT_ENOUGH_MP, YOU_HAVE_RUN_OUT_OF_ARROWS};
@@ -174,8 +151,6 @@ fn a_refused_shot_says_why_and_spends_nothing() {
     }
 }
 
-/// The match is on `getCrystalTypePlus()`: an S84 bow shoots S-grade arrows,
-/// the only S ammunition there is.
 #[test]
 fn a_top_grade_bow_takes_its_base_grade_arrows() {
     let (mut world, _out) = archer(10, ARROW_ID);
@@ -198,14 +173,12 @@ fn a_top_grade_bow_takes_its_base_grade_arrows() {
     );
 }
 
-/// A melee weapon is untouched by any of this — no ammunition, no reload.
 #[test]
 fn melee_attacks_are_unaffected() {
     let (mut world, ..) = cast_test_world();
     let _out = ingame_caster(&mut world, CID, ARCHER, 0, 0);
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
 
-    // Unarmed (no bow equipped) — the ranged gate must not engage.
     shoot(&mut world, NPC_OID);
     assert!(
         !world.objects.has_component::<RangedReload>(&ARCHER),
@@ -213,10 +186,6 @@ fn melee_attacks_are_unaffected() {
     );
 }
 
-/// **An infinite quiver is never spent.** Java `reduceArrowCount` returns
-/// before the decrement on `getEtcItem().isInfinite()`. This dist ships 14 such
-/// items (arrows 32249-32255, bolts 32256-32262); the port had no `is_infinite`
-/// at all, so every shot ate one.
 #[test]
 fn an_infinite_quiver_is_never_consumed() {
     let (mut world, _out) = archer(1, INFINITE_ARROW_ID);
@@ -240,8 +209,6 @@ fn an_infinite_quiver_is_never_consumed() {
     );
 }
 
-/// The **last** arrow frees the left hand: Java's `left == 0` branch destroys
-/// the stack, and `Inventory.removeItem` unequips the empty quiver.
 #[test]
 fn the_last_arrow_unequips_the_empty_quiver() {
     let (mut world, mut out) = archer(1, ARROW_ID);
@@ -261,11 +228,8 @@ fn the_last_arrow_unequips_the_empty_quiver() {
         Some(0),
         "the empty quiver left the left hand"
     );
-    // Freeing the slot is not enough, and asserting only that proves nothing:
-    // a bare `remove_item` clears the paperdoll too. What separates Java's
-    // destroy branch is that the client is *told* — `ExUserInfoEquipSlot`
-    // (0xFE:0x156) is the only packet carrying paperdoll ids, so without it the
-    // archer keeps rendering a quiver they no longer own.
+    // A bare `remove_item` clears the paperdoll too; the client must also be
+    // told with `ExUserInfoEquipSlot`, or it keeps drawing the quiver.
     let pkts = drain(&mut out);
     assert!(
         pkts.iter().any(|p| is_ex(p, 0x156)),
@@ -273,15 +237,9 @@ fn the_last_arrow_unequips_the_empty_quiver() {
     );
 }
 
-/// **A bow swings on Java's `154` weapon mod, a bare hand on `77`** — the term
-/// `calcAutoAttackDamage` picks from `weapon.getItemType().isRanged()`, and
-/// the one the port had been leaving at the melee value. The formula itself is
-/// pinned in the parity sweep; this is its wiring to a real swing.
 #[test]
 fn a_bow_hits_for_twice_the_melee_coefficient() {
-    /// The damage of one swing that hits, without a crit or a random spread.
     fn swing(world: &mut World) -> f64 {
-        // Equipping recomputes the stats, so they are set before each swing.
         pin_swing_damage(world, ARCHER);
         world.comp_mut::<CombatStats>(ARCHER).p_atk = 1000.0;
         let before = hp(world, NPC_OID);
@@ -289,7 +247,6 @@ fn a_bow_hits_for_twice_the_melee_coefficient() {
         world.force_rolls([700; 10]);
         shoot(world, NPC_OID);
         world.clear_forced_rolls();
-        // The swing lands on the scheduled `AttackHit`, not on the call.
         for _ in 0..60 {
             advance_ticks(world, 1);
             if hp(world, NPC_OID) < before {
@@ -303,13 +260,11 @@ fn a_bow_hits_for_twice_the_melee_coefficient() {
     let v = world.vitals_mut(NPC_OID);
     v.max_hp = 1_000_000;
     v.cur_hp = 1_000_000.0;
-    // A struck monster thinks in the blow; it only takes hits here.
     world
         .objects
         .add_components(&NPC_OID, model::components::combat::CoreAiDisabled);
 
     let ranged = swing(&mut world);
-    // Let the reload and the swing itself lapse, then put the bow away.
     advance_ticks(&mut world, 200);
     let bow = world.bag(ARCHER).paperdoll_object_id(PaperdollSlot::RHand);
     world.bag_mut(ARCHER).unequip_item(bow);
@@ -323,13 +278,9 @@ fn a_bow_hits_for_twice_the_melee_coefficient() {
     );
 }
 
-/// `NOT_ENOUGH_MP` re-thinks after Java's 1000 ms, so the attack loop sends the
-/// message once per second rather than every tick.
 #[test]
 fn not_enough_mp_is_not_repeated_every_tick() {
     let (mut world, mut out) = archer(10, ARROW_ID);
-    // The bow's reach, which the intent loop reads (the test template has
-    // no weapon range of its own).
     world.comp_mut::<CombatStats>(ARCHER).atk_range = 500;
     world.vitals_mut(ARCHER).cur_mp = 0.0;
     handle_action(&mut world, CID, &action_body(NPC_OID, 0));
@@ -344,8 +295,6 @@ fn not_enough_mp_is_not_repeated_every_tick() {
     assert_eq!(refusals, 1, "one refusal in half a second");
 }
 
-/// `onHitTimeNotDual`: an arrow whose target has gone out of sight by the
-/// time it lands does nothing — the shooter is told it missed.
 #[test]
 fn an_arrow_into_a_wall_misses() {
     let (mut world, mut out) = archer(10, ARROW_ID);

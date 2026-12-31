@@ -1,6 +1,3 @@
-//! The scenario language: one action or expectation a line, for one client or
-//! several at once.
-
 use commons::number::ToNumber;
 use std::collections::HashMap;
 use std::io::BufRead;
@@ -37,19 +34,16 @@ impl Default for Options {
     }
 }
 
-/// How long an expectation or a step that waits for an answer may take.
 const PATIENCE: Duration = Duration::from_secs(5);
-/// How near the client walks to an NPC before it clicks it.
 const REACH: f64 = 100.0;
 
 struct Bot {
     account: Account,
     link: Option<Link>,
     world: World,
-    /// The first event of the last action's outcome.
     mark: usize,
-    /// When the character was last selected: the server ignores another
-    /// selection on the connection for 3 s.
+    /// The server ignores another character selection on the connection for 3
+    /// s.
     selected: Instant,
 }
 
@@ -57,7 +51,6 @@ struct Runner {
     o: Options,
     bots: HashMap<String, Bot>,
     current: String,
-    /// Distinguishes the accounts of one run from those of the last.
     tag: String,
 }
 
@@ -99,8 +92,8 @@ pub async fn run(file: &str, n: usize, o: &Options) -> Result<(), String> {
         }
     };
     if file == "-" {
-        // Read off the async threads: the clients go on answering the server
-        // between two lines.
+        // Lines are read off the async threads so the clients keep answering
+        // the server between two lines.
         let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         std::thread::spawn(move || {
             for l in std::io::stdin().lock().lines().map_while(Result::ok) {
@@ -137,7 +130,6 @@ pub async fn run(file: &str, n: usize, o: &Options) -> Result<(), String> {
     }
 }
 
-/// Splits on blanks, keeping a quoted run together.
 fn words(line: &str) -> Vec<String> {
     let mut out: Vec<String> = Vec::new();
     let (mut quoted, mut open) = (false, false);
@@ -183,7 +175,6 @@ fn distance(a: [i32; 3], b: [i32; 3]) -> f64 {
     f64::from(a[0] - b[0]).hypot(f64::from(a[1] - b[1]))
 }
 
-/// A comparison such as `>= 5`; a bare number means equal.
 fn holds(have: i64, a: &[String]) -> Result<bool, String> {
     let (op, at) = match a.first().map(String::as_str) {
         Some(o @ (">=" | "<=" | ">" | "<" | "=" | "!=")) => (o, 1),
@@ -200,7 +191,6 @@ fn holds(have: i64, a: &[String]) -> Result<bool, String> {
     })
 }
 
-/// The links of a window: label and action.
 fn links(html: &str) -> Vec<(String, String)> {
     let lower = html.to_ascii_lowercase();
     let mut out = Vec::new();
@@ -222,8 +212,6 @@ fn links(html: &str) -> Vec<(String, String)> {
         let Some(action) = attr(tag, low_tag, "action") else {
             continue;
         };
-        // `<a>` and Salvation's `<Button ALIGN=LEFT>` hold their label; the older
-        // button names it in `value`.
         let close = if low.starts_with("<a ") {
             "</a"
         } else {
@@ -238,7 +226,6 @@ fn links(html: &str) -> Vec<(String, String)> {
     out
 }
 
-/// A window as the player reads it.
 fn text_of(html: &str) -> String {
     let mut out = String::new();
     let mut tag = false;
@@ -276,7 +263,6 @@ impl Runner {
             .await
     }
 
-    /// Takes in everything that has arrived, for every client.
     async fn pump(&mut self) -> Result<(), String> {
         for (name, b) in &mut self.bots {
             let Some(link) = &mut b.link else { continue };
@@ -292,7 +278,6 @@ impl Runner {
                         }
                         b.world.take(&p);
                         if b.world.appearing {
-                            // What the client does when the new area has loaded.
                             b.world.appearing = false;
                             link.send(&[0x3A]).await?;
                         }
@@ -319,7 +304,6 @@ impl Runner {
         }
     }
 
-    /// Polls until `ready` holds for the current client.
     async fn until(
         &mut self,
         limit: Duration,
@@ -356,7 +340,6 @@ impl Runner {
         all
     }
 
-    /// What the last action led to, for a line that failed.
     fn explain(&mut self) {
         let Ok(b) = self.bot() else { return };
         let mut last = String::new();
@@ -364,7 +347,6 @@ impl Runner {
         let me = b.world.oid;
         for e in &b.world.events[b.mark.min(b.world.events.len())..] {
             let line = match e {
-                // The bystanders' doings.
                 Event::Packet(p)
                     if [
                         "ATTACK",
@@ -414,7 +396,6 @@ impl Runner {
 
     async fn line(&mut self, text: &str) -> Result<(), String> {
         let mut a = words(text);
-        // `name: action` speaks for another client.
         if let Some(n) = a[0].strip_suffix(':') {
             if !self.bots.contains_key(n) {
                 return Err(format!("no client {n}"));
@@ -598,7 +579,7 @@ impl Runner {
                     self.send(packet(op, |w| {
                         w.write_i32(id);
                         w.write_i32(level);
-                        w.write_i32(0); // class skill
+                        w.write_i32(0);
                     }))
                     .await?;
                     self.wait(Duration::from_millis(300)).await?;
@@ -634,7 +615,6 @@ impl Runner {
                 .await
             }
             "revive" => {
-                // 0 is the village; the client sends it from the death window.
                 let to = num(&a, 0, "a point").unwrap_or(0);
                 self.send(packet(0x7D, |w| w.write_i32(to))).await?;
                 self.until(Duration::from_secs(15), "revival", |w, _| !w.dead)
@@ -667,7 +647,6 @@ impl Runner {
             }
             "leave" => self.send(vec![0x44]).await,
             "trade" => {
-                // ask NAME | yes | no | add ITEM COUNT | done
                 let p = match a.first().map(String::as_str) {
                     Some("ask") => {
                         let oid = self.object(a.get(1).ok_or("whom?")?).await?;
@@ -715,13 +694,11 @@ impl Runner {
         }
     }
 
-    /// `login NAME [class=N] [race=N] [female] [gm]`
     async fn login(&mut self, a: &[String]) -> Result<(), String> {
         let name = a.first().ok_or("a client name expected")?.clone();
         let class: i32 = option(a, "class")
             .map_or(Ok(0), str::parse)
             .map_err(|_| "class")?;
-        // A class of CREATABLE_CLASSES says its race; the rest are refused anyway.
         let race = match option(a, "race") {
             Some(r) => r.parse().map_err(|_| "race")?,
             None => data::player_template::CREATABLE_CLASSES
@@ -749,7 +726,6 @@ impl Runner {
                 self.promote(&full).await?;
             }
         }
-        // The account cannot log in again while this connection holds it.
         drop(lobby);
         self.bots.insert(
             name.clone(),
@@ -765,7 +741,6 @@ impl Runner {
         self.enter().await
     }
 
-    /// Gives a character GM rights in the database, before it is loaded.
     async fn promote(&self, name: &str) -> Result<(), String> {
         use entities::entity::characters::{Column, Entity};
         let url = self.o.db.as_deref().ok_or("a `gm` needs --db")?;
@@ -789,7 +764,6 @@ impl Runner {
 
     async fn enter(&mut self) -> Result<(), String> {
         let account = self.bot()?.account.clone();
-        // A character just logged out may still be saving.
         tokio::time::sleep(Duration::from_millis(500)).await;
         let (link, selected) = Lobby::open(&account).await?.enter(0).await?;
         let mut r = commons::network::PacketReader::new(&selected[1..]);
@@ -809,7 +783,6 @@ impl Runner {
         self.wait(Duration::from_millis(1000)).await
     }
 
-    /// Logs out (0x00) or goes back to the lobby (0x57), and lets the link go.
     async fn leave(&mut self, op: u8) -> Result<(), String> {
         self.send(vec![op]).await?;
         self.wait(Duration::from_millis(800)).await?;
@@ -830,7 +803,6 @@ impl Runner {
         }
     }
 
-    /// An object by client name, NPC id, NPC name, or `self`.
     async fn object(&mut self, what: &str) -> Result<i32, String> {
         if what == "self" {
             return Ok(self.world()?.oid);
@@ -874,7 +846,6 @@ impl Runner {
             .map_or_else(|| client.to_string(), |b| b.world.name.clone())
     }
 
-    /// The object id of a held item, the worn one last.
     fn held(&mut self, a: &[String]) -> Result<i32, String> {
         let id: i32 = num(a, 0, "an item id")?;
         self.world()?
@@ -898,8 +869,6 @@ impl Runner {
         .await
     }
 
-    /// Walks to a point the way a mouse click does, reporting the position on
-    /// the way and on arrival.
     async fn walk(&mut self, to: [i32; 3]) -> Result<(), String> {
         let from = self.world()?.pos;
         self.send(packet(0x0F, |w| {
@@ -908,8 +877,6 @@ impl Runner {
         }))
         .await?;
         self.wait(Duration::from_millis(200)).await?;
-        // The server answers with where it lets the character go; round an
-        // obstacle it sends the next leg once this one is done.
         let mut from = from;
         loop {
             let to = self.world()?.pos;
@@ -922,14 +889,13 @@ impl Runner {
         }
     }
 
-    /// One straight run, reporting the position twice a second.
     async fn leg(&mut self, from: [i32; 3], to: [i32; 3]) -> Result<(), String> {
         let whole = distance(from, to);
         let start = Instant::now();
         loop {
             let w = self.world()?;
             if w.pos != to {
-                return Ok(()); // sent elsewhere on the way
+                return Ok(());
             }
             let speed = (f64::from(w.run_speed) * w.speed_mult.max(0.1)).max(1.0);
             let gone = start.elapsed().as_secs_f64() * speed;
@@ -971,7 +937,6 @@ impl Runner {
         self.walk([step(0), step(1), at[2]]).await
     }
 
-    /// Clicks the target again until it dies, or once it has been hit.
     async fn fight(&mut self, oid: i32, to_death: bool, limit: Duration) -> Result<(), String> {
         let end = Instant::now() + limit;
         self.click(oid).await?;
@@ -1022,8 +987,6 @@ impl Runner {
         ))
     }
 
-    /// Follows a link of the open window by a part of its label or its action.
-    /// `name=value` fills an edit box.
     async fn follow(&mut self, a: &[String]) -> Result<(), String> {
         let want = a.first().ok_or("which link?")?.to_lowercase();
         let w = self.world()?;
@@ -1072,7 +1035,6 @@ impl Runner {
         self.wait(Duration::from_millis(500)).await
     }
 
-    /// `expect [not] WHAT ... [within=MS]`
     async fn expect(&mut self, a: &[String]) -> Result<(), String> {
         let mut a = a.to_vec();
         let limit = option(&a, "within")
@@ -1088,7 +1050,6 @@ impl Runner {
         } else {
             a.remove(0)
         };
-        // An event must not happen, for a moment; a state must come to an end.
         let event = [
             "html", "sm", "say", "screen", "teleport", "cast", "ask", "packet",
         ]
@@ -1120,7 +1081,6 @@ impl Runner {
         }
     }
 
-    /// Whether an expectation is met, and what there is instead.
     fn check(&mut self, what: &str, a: &[String]) -> Result<(bool, String), String> {
         let other = match what {
             "party" | "target" => a
@@ -1211,7 +1171,6 @@ impl Runner {
                 let id: i32 = num(a, 0, "a skill id")?;
                 Ok((world.buffs.contains_key(&id), format!("{:?}", world.buffs)))
             }
-            // The bit set of a quest's conditions, read as the highest one.
             "quest" => {
                 let id: i32 = num(a, 0, "a quest id")?;
                 let have = world

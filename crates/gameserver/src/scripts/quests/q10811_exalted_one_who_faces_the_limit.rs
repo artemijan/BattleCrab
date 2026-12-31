@@ -1,10 +1,3 @@
-//! Exalted One Who Faces The Limit (10811) — port of
-//! `dist/game/data/scripts/quests/Q10811_ExaltedOneWhoFacesTheLimit/`: Lionel
-//! Hunter's first test of a noble, once, from 99: sixteen ability points spent
-//! and the certificates of four who test in their turn (10812-10815). F176 on
-//! the start button. F237: the step was looked at whatever the quest's own
-//! state, and the mission list could be had again and again.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, TalkPage,
     When::{At, Completed, Created},
@@ -28,7 +21,6 @@ const CERTIFICATES: [i32; 4] = [
     GALLADUCI_RODEMAI_CERTIFICATE,
 ];
 const ABILITY_POINTS: i32 = 16;
-/// Everything Lionel asked for is there.
 fn look(ctx: &mut QuestCtx) {
     if ctx.has_qs()
         && ctx.is_cond(2)
@@ -42,7 +34,6 @@ fn look(ctx: &mut QuestCtx) {
     }
 }
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33383-01.htm"),
     (ANY, At(1), "33383-02.html"),

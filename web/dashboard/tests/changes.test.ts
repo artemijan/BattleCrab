@@ -1,4 +1,3 @@
-/** The changes pages: every skill has its icon, and the skill tree fits a phone. */
 import { expect, test } from "bun:test";
 
 import { SELF_BUFFS } from "../src/lib/class-changes";

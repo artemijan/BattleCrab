@@ -1,9 +1,3 @@
-//! Faction amity: the points a player has with each guild and clan, the
-//! level they make and the factions window. Java
-//! `Player.getFactionPoints` and its neighbours; the `Faction` enum itself is
-//! [`data::enums::Faction`]. (The good/evil `FactionSystem.ini` is another
-//! thing, and off on this dist.)
-
 use crate::game_loop::helpers::{
     player_and_fields, player_var_int, send_sm_to_player, send_to_player, set_player_var_int,
 };
@@ -16,15 +10,10 @@ fn points(world: &World, player: i32, faction: Faction) -> i32 {
     player_var_int(world, player, faction.into_str(), 0)
 }
 
-/// `Player.getFactionLevel`.
 pub(crate) fn level(world: &World, player: i32, faction: Faction) -> i32 {
     faction.level_at(points(world, player, faction)).to_i32()
 }
 
-/// `Player.getFactionProgress`: how far through the level the player is.
-///
-/// F211: Java measures from the end of the last level to the end of the
-/// next one, so the bar fell back to nothing long before it was full.
 fn progress(world: &World, player: i32, faction: Faction) -> f32 {
     let points = points(world, player, faction);
     let level = faction.level_at(points);
@@ -32,7 +21,6 @@ fn progress(world: &World, player: i32, faction: Faction) -> f32 {
     (points - from).to_f32() / (faction.points()[level] - from).to_f32()
 }
 
-/// `Player.addFactionPoints`.
 pub(crate) fn add_points(world: &mut World, player: i32, faction: Faction, count: i32) {
     let old_level = level(world, player, faction);
     let points = points(world, player, faction) + count;
@@ -57,7 +45,6 @@ pub(crate) fn add_points(world: &mut World, player: i32, faction: Faction, count
     }
 }
 
-/// `RequestUserFactionInfo`.
 pub(crate) fn handle_request_info(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (_, open))) = player_and_fields::<(i32, u8)>(world, client_id, body) else {
         return;

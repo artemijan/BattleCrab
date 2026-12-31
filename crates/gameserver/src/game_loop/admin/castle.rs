@@ -1,9 +1,3 @@
-//! `AdminCastle` — the Game panel's "Castle" button (`//castlemanage`). The
-//! castle roster + per-castle status page, the ownership actions (set/take
-//! owner, switch side) through `Castle.setOwner` / `removeOwner`
-//! (`siege::capture`), and the siege registration + state actions
-//! (add/remove attacker/defender, start/stop siege).
-
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::combat::target;
 use crate::game_loop::helpers;
@@ -13,8 +7,6 @@ use data::model::castle::CastleSide;
 use network::server_packets::sm_ids;
 use std::fmt::Write as _;
 
-/// Resolve the `<castleId[1-9] | castleName>` argument to an index into
-/// `world.castles` (Java: digit → `getCastleById`, else `getCastle(name)`).
 fn resolve(world: &World, param: &str) -> Option<usize> {
     if param.chars().all(|c| c.is_ascii_digit()) {
         let id: i32 = param.parse().ok()?;
@@ -27,7 +19,6 @@ fn resolve(world: &World, param: &str) -> Option<usize> {
     }
 }
 
-/// Java `checkTarget`: the GM's target is a player that belongs to a clan.
 fn clanned_target(world: &World, gm_object_id: i32) -> Option<i32> {
     let target = target::current(world, gm_object_id)?;
     world
@@ -37,8 +28,6 @@ fn clanned_target(world: &World, gm_object_id: i32) -> Option<i32> {
         .map(|_| target)
 }
 
-/// `//castlemanage` — no arg opens the roster; `<id|name>` shows one castle's
-/// page; `<id|name> <action> …` runs an action.
 pub(super) fn admin_castlemanage(
     world: &mut World,
     client_id: u32,
@@ -63,7 +52,6 @@ pub(super) fn admin_castlemanage(
     }
 }
 
-/// Java `showCastleMenu`: render `castlemanage_selected.htm` for one castle.
 fn show_castle_menu(world: &mut World, client_id: u32, idx: usize) {
     let (castle_id, name, side) = {
         let c = &world.castles[idx];
@@ -98,7 +86,6 @@ fn castle_action(
         "switchSide" => switch_side(world, client_id, idx),
         "setOwner" => set_owner(world, client_id, gm_object_id, idx, rest),
         "takeCastle" => take_castle(world, client_id, idx),
-        // --- Siege registration + state (AdminCastle's siege actions) ---
         "showRegWindow" => {
             let castle_id = world.castles[idx].id;
             crate::game_loop::siege::list_register_clan(world, client_id, gm_object_id, castle_id);
@@ -112,7 +99,6 @@ fn castle_action(
     }
 }
 
-/// Java `switchSide`: DARK↔LIGHT (a neutral castle can't switch).
 fn switch_side(world: &mut World, client_id: u32, idx: usize) {
     let next = match world.castles[idx].side {
         CastleSide::Dark => Some(CastleSide::Light),
@@ -133,11 +119,6 @@ fn switch_side(world: &mut World, client_id: u32, idx: usize) {
     show_castle_menu(world, client_id, idx);
 }
 
-/// Java `setOwner`: give the castle to the targeted clanned player's clan on
-/// the chosen side — `castle.setSide(side)` then `Castle.setOwner(clan)`.
-/// Java's `Enum.valueOf` throws on a side that is not LIGHT/DARK/NEUTRAL, so
-/// the GM got nothing at all (J, fixed: "Invalid parameters!!" and the page,
-/// as for a missing side).
 fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, rest: &[&str]) {
     let castle_id = world.castles[idx].id;
     let Some(target) = clanned_target(world, gm_object_id) else {
@@ -167,7 +148,6 @@ fn set_owner(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize, r
     show_castle_menu(world, client_id, idx);
 }
 
-/// Java `takeCastle`: strip the current owner (`Castle.removeOwner`).
 fn take_castle(world: &mut World, client_id: u32, idx: usize) {
     let castle_id = world.castles[idx].id;
     match crate::game_loop::siege::owner_clan_id_opt(world, castle_id) {
@@ -179,8 +159,6 @@ fn take_castle(world: &mut World, client_id: u32, idx: usize) {
     show_castle_menu(world, client_id, idx);
 }
 
-/// Who a siege registration button acts on: the clanned target, the castle's
-/// id and the target's clan. `INVALID_TARGET` to the GM without one.
 fn siege_target(
     world: &World,
     client_id: u32,
@@ -195,11 +173,9 @@ fn siege_target(
     Some((target, castle_id, clan_of_or_zero(world, target)))
 }
 
-/// `addAttacker`/`addDeffender` → `registerAttacker`/`registerDefender(target,
-/// force=true)`. Both require a clanned target (Java `checkTarget`); the
-/// refusals go to the **target** (`player.sendPacket`), as in Java. `force`
-/// skips `checkIfCanRegister`, leaving `checkIsRegistered` (a clan that owns
-/// any castle counts as registered) and `saveSiegeClan`'s silent side caps.
+/// The refusals go to the target, not the GM. Force skips the registration
+/// checks except "already registered" (any castle owner counts) and the silent
+/// side caps.
 fn siege_register(
     world: &mut World,
     client_id: u32,
@@ -212,7 +188,6 @@ fn siege_register(
         return;
     };
 
-    // registerDefender: only when the castle has an owner.
     if !attacker && crate::game_loop::siege::owner_clan_id_opt(world, castle_id).is_none() {
         let name = world.castles[idx].name.clone();
         helpers::send_text(
@@ -222,7 +197,6 @@ fn siege_register(
         );
         return;
     }
-    // SiegeManager.checkIsRegistered: a castle owner, or a row for this castle.
     let owns_castle = world.clans.get(&clan_id).is_some_and(|c| c.castle_id > 0);
     if owns_castle
         || world
@@ -237,7 +211,7 @@ fn siege_register(
         );
         return;
     }
-    // saveSiegeClan: a full side takes no one, silently.
+    // A full side takes no one, silently.
     let (attackers, defenders) =
         crate::game_loop::siege::registration::side_counts(world, castle_id);
     let settings = &world.data.siege_settings;
@@ -252,11 +226,8 @@ fn siege_register(
     crate::game_loop::siege::registration::add_clan(world, castle_id, clan_id, attacker);
 }
 
-/// `removeAttacker`/`removeDeffender` → `Siege.removeSiegeClan(clan)`: both
-/// need a clanned target. Java's `removeAttacker` passes the **GM** instead of
-/// the target, so it struck the GM's own clan (or nothing) while checking the
-/// target (J, fixed: both remove the target's clan). `removeSiegeClan` skips
-/// the castle's own owner and a clan with no registration here.
+/// Both removals act on the target's clan, and skip the castle's owner and a
+/// clan with no registration here.
 fn siege_remove(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize) {
     let Some((_, castle_id, clan_id)) = siege_target(world, client_id, gm_object_id, idx) else {
         return;
@@ -271,8 +242,6 @@ fn siege_remove(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize
     crate::game_loop::siege::remove_registration(world, castle_id, clan_id);
 }
 
-/// `startSiege` → `Siege.startSiege` (needs a registered attacker); the lifecycle
-/// (announce, auto-end schedule) lives in [`crate::game_loop::siege`].
 fn start_siege(world: &mut World, client_id: u32, idx: usize) {
     let castle_id = world.castles[idx].id;
     if world
@@ -290,7 +259,6 @@ fn start_siege(world: &mut World, client_id: u32, idx: usize) {
     }
 }
 
-/// `stopSiege` → `Siege.endSiege` (only while in progress).
 fn stop_siege(world: &mut World, client_id: u32, idx: usize) {
     let castle_id = world.castles[idx].id;
     if world.sieges.get(&castle_id).is_some_and(|s| s.in_progress) {
@@ -305,39 +273,22 @@ fn stop_siege(world: &mut World, client_id: u32, idx: usize) {
     show_castle_menu(world, client_id, idx);
 }
 
-// ---------------------------------------------------------------------------
-// `AdminManor` — `//manor`
-// ---------------------------------------------------------------------------
-
-/// Port of `admincommandhandlers/AdminManor`: a read-only status page — the
-/// manor's current period mode, when it next changes, and each castle's current
-/// and next-period seed/crop cost.
-///
-/// Java builds the castle block into a `StringBuilder` and drops it into
-/// `%castleInfo%`; the four `<tr>` rows per castle (name, current cost, next
-/// cost, separator) are reproduced verbatim, colours included, because the page
-/// is a fixed-width table and the client renders it as authored.
 pub(super) fn admin_manor(world: &mut World, client_id: u32) {
     use data::model::manor::ManorMode;
 
     let now = commons::util::now_millis();
-    // Java `getCurrentModeName()` is `ManorMode.toString()` — the bare enum
-    // constant, upper-case.
     let status = match world.manor.mode() {
         ManorMode::Disabled => "DISABLED",
         ManorMode::Modifiable => "MODIFIABLE",
         ManorMode::Maintenance => "MAINTENANCE",
         ManorMode::Approved => "APPROVED",
     };
-    // `getNextModeChange()` formats `_nextModeChange` as `dd/MM HH:mm:ss`, or
-    // says "Disabled" when nothing is scheduled.
     let change = if world.manor.mode() == ManorMode::Disabled {
         "Disabled".to_string()
     } else {
         commons::util::format_day_month_time(super::super::manor::next_mode_change_at(world, now))
     };
 
-    // Java iterates `CastleManager.getCastles()`, which is id-ordered.
     let mut castles: Vec<(i32, String)> = world
         .castles
         .iter()

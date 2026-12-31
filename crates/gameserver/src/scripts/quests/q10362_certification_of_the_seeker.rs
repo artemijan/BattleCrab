@@ -1,13 +1,3 @@
-//! Certification Of The Seeker (10362) — port of
-//! `dist/game/data/scripts/quests/Q10362_CertificationOfTheSeeker/`: Lakcis
-//! sends the player to Chesha, who wants ten Stalkers and ten Crawlers; Nagel
-//! pays.
-//!
-//! F81: Java's Chesha button (`33449-03.html`) sets cond 2 from any step.
-//! Pressed again at cond 3 it sends the quest back to the hunt with both
-//! counts already full, where no kill can finish it again. Here it moves
-//! only cond 1.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Finished, Levels},
@@ -19,7 +9,6 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10362_CertificationOfTheSeeker";
 
-// NPCs
 const LAKCIS: i32 = 32977;
 const CHESHA: i32 = 33449;
 const NAGEL: i32 = 33450;
@@ -30,7 +19,6 @@ const GLOVES: i32 = 49;
 const MIN_LEVEL: i32 = 9;
 const MAX_LEVEL: i32 = 20;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Levels(MIN_LEVEL, MAX_LEVEL), "33449-05.html"),
     (
@@ -39,7 +27,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (LAKCIS, Created, "32977-01.htm"),
     (LAKCIS, At(1), "32977-05.html"),
@@ -126,8 +113,8 @@ impl QuestScript for Q10362CertificationOfTheSeeker {
             ctx.play_sound(quest_sounds::ITEMGET);
         }
         if stalkers == 10 && crawlers == 10 {
-            // Through 0, as Java does: the skip to 3 stores the quest log's
-            // completed-step flags (step 2 skipped).
+            // Goes through 0: that jump sets the quest log's completed-step
+            // flags.
             ctx.set_cond(0, false);
             ctx.set_cond(3, true);
         }

@@ -1,19 +1,5 @@
-//! Confusion Decoy's decoy — the port of `model/actor/instance/Decoy.java`
-//! and the `Decoy` branch of `SummonNpc` (Salvation's Java).
-//!
-//! Confusion Decoy (10775, Yul Moonlight Sentinel) summons Decoy 13328. The
-//! decoy:
-//! - is described with its owner's `CharInfo` under its own object id,
-//!   position and heading (`CharInfo(Decoy)`), so it looks like the owner;
-//! - casts its template's `decoy_skill` 100 ms after the spawn, then
-//!   `cast_time − 100 ms` later, then every `skill_delay`;
-//! - when aggressive (`SummonNpc`'s `aggressive`, default true; no dist skill
-//!   sets it) casts Decoy Provocation 5272 at itself every 5 s from 2 s on
-//!   (`HateSpam`), at level `displayId − 13070` capped at the skill's top;
-//! - is attackable by whoever may attack its owner, and acts as its owner
-//!   (`SummonerRef`);
-//! - goes after `despawnDelay`, or 20 s without one (`unSummon` → `decayMe`
-//!   unless it is dead).
+//! The decoy is shown with its owner's `CharInfo`, is attackable by whoever may
+//! attack the owner, and lasts its despawn delay (20 s without one).
 
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -23,13 +9,9 @@ use data::model::components::space::{InstanceId, Position};
 use data::model::components::summons::Decoy;
 use data::model::ticks::ms_to_ticks;
 
-/// `HateSpam`'s skill.
 const HATE_SPAM_SKILL: i32 = 5272;
-/// `_decoyLifeTask` without a `despawnDelay`.
 const DEFAULT_LIFE_MS: i32 = 20_000;
 
-/// `SummonNpc`'s `case "Decoy"`: the decoy at the point, facing as its owner
-/// does, in the owner's instance.
 pub(crate) fn summon(
     world: &mut World,
     owner: i32,
@@ -75,15 +57,12 @@ pub(crate) fn owner_of(world: &World, oid: i32) -> Option<i32> {
     world.objects.get_component::<Decoy>(&oid).map(|d| d.owner)
 }
 
-/// The decoy's `CharInfo`: its owner's record under the decoy's object id,
-/// position and heading.
 pub(crate) fn char_info_bytes(world: &World, oid: i32) -> Option<bytes::Bytes> {
     let owner = owner_of(world, oid)?;
     let pos = *world.objects.get_component::<Position>(&oid)?;
     crate::game_loop::space::visibility::char_info_bytes_shown_as(world, owner, oid, pos)
 }
 
-/// The decoy's next due step.
 pub(crate) fn handle_tick(world: &mut World, oid: i32) {
     let Some(mut d) = world.objects.get_component::<Decoy>(&oid).copied() else {
         return;
@@ -92,7 +71,6 @@ pub(crate) fn handle_tick(world: &mut World, oid: i32) {
         unsummon(world, oid);
         return;
     }
-    // `doDie` → `unSummon`: the tasks stop; the corpse decays as any does.
     if helpers::is_dead(world, oid) {
         return;
     }
@@ -115,7 +93,6 @@ pub(crate) fn handle_tick(world: &mut World, oid: i32) {
         let level = super::npc_template(world, oid).map_or(0, |t| {
             (t.display_id - 13070).min(world.data.skill_data.max_level(HATE_SPAM_SKILL))
         });
-        // `_player.setTarget(_player); _player.doCast(_skill)`.
         crate::game_loop::combat::target::set_ref(world, oid, Some(oid));
         if let Some(skill) = crate::game_loop::skills::skill_by_id(world, HATE_SPAM_SKILL, level) {
             super::cast::start_cast(world, oid, oid, &skill);
@@ -128,8 +105,6 @@ pub(crate) fn handle_tick(world: &mut World, oid: i32) {
     schedule_next(world, oid, &d);
 }
 
-/// `doCast(skill)` of a `<parameters>` skill, at itself (the decoy skills are
-/// `SELF` + `POINT_BLANK`).
 fn cast_template_skill(world: &mut World, oid: i32, param: &str) {
     let Some((id, level)) =
         super::npc_template(world, oid).and_then(|t| t.ai_skill_params.get(param).copied())
@@ -151,7 +126,6 @@ fn schedule_next(world: &mut World, oid: i32, d: &Decoy) {
         .schedule(next, ScheduledTask::DecoyTick { npc_oid: oid });
 }
 
-/// `Decoy.unSummon`: the tasks stop, and a live decoy leaves the world.
 pub(crate) fn unsummon(world: &mut World, oid: i32) {
     if world.objects.has_component::<Decoy>(&oid) && !helpers::is_dead(world, oid) {
         super::death::despawn_npc_by_oid(world, oid);

@@ -1,5 +1,3 @@
-//! The ability tree (`clientpackets/ability`) on the real tree and skills.
-
 use super::*;
 use crate::game_loop::skills::ability;
 use commons::number::ToNumber;
@@ -13,7 +11,6 @@ const HUMAN: i32 = 0;
 const PHOENIX_KNIGHT: i32 = 90;
 const SIGEL_PHOENIX_KNIGHT: i32 = 148;
 
-/// Guardian's tree (1): row 1 needs nothing spent, row 2 five points.
 const SHIELD: i32 = 19233;
 const BARRIER: i32 = 19234;
 const ARMOR_DEFENSE: i32 = 19237;
@@ -28,7 +25,6 @@ fn ability_world(level: i32, class: i32) -> (World, UnboundedReceiver<bytes::Byt
     (world, rx)
 }
 
-/// `RequestAcquireAbilityList` with everything in the first tree.
 fn learn(world: &mut World, skills: &[(i32, i32)]) {
     let mut w = PacketWriter::new();
     w.write_i32(skills.len().to_i32());
@@ -57,7 +53,6 @@ fn used(world: &World) -> i32 {
         .get_int(ABILITY_POINTS_USED_MAIN_CLASS, 0)
 }
 
-/// The `ExAcquireAPSkillList` on `rx`: `(enable, points, used, skills)`.
 fn ap_list(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<(i32, i32, i32, Vec<(i32, i32)>)> {
     drain(rx).into_iter().rev().find_map(|p| {
         if p[0] != server_packets::opcodes::EX
@@ -110,14 +105,12 @@ fn learning_spends_points_and_holds_the_request_300ms() {
     assert_eq!((points, spent), (7, 5));
     assert_eq!(skills.len(), 2);
 
-    // A second learn inside the 300 ms is ignored.
     assert!(world.objects.has_component::<AbilityLearnRequest>(&PLAYER));
     learn(&mut world, &[(SHIELD, 3), (BARRIER, 2), (ARMOR_DEFENSE, 1)]);
     assert_eq!(ability_level(&world, ARMOR_DEFENSE), None);
 
     finish(&mut world);
     assert!(!world.objects.has_component::<AbilityLearnRequest>(&PLAYER));
-    // Row 2 counts the five points the request names as known.
     learn(&mut world, &[(SHIELD, 3), (BARRIER, 2), (ARMOR_DEFENSE, 1)]);
     assert_eq!(ability_level(&world, ARMOR_DEFENSE), Some(1));
     assert_eq!(used(&world), 6);
@@ -127,7 +120,6 @@ fn learning_spends_points_and_holds_the_request_300ms() {
 fn a_row_needs_its_points_spent_in_the_tree() {
     let (mut world, mut rx) = ability_world(95, SIGEL_PHOENIX_KNIGHT);
     learn(&mut world, &[(SHIELD, 1), (ARMOR_DEFENSE, 1)]);
-    // Sorted by row: the shield is learned, then the row-2 skill refused.
     assert_eq!(ability_level(&world, SHIELD), Some(1));
     assert_eq!(ability_level(&world, ARMOR_DEFENSE), None);
     assert!(has_opcode(
@@ -137,8 +129,6 @@ fn a_row_needs_its_points_spent_in_the_tree() {
     assert!(!world.objects.has_component::<AbilityLearnRequest>(&PLAYER));
 }
 
-/// A plain subclass has no ability tree, while the dual class has; and with
-/// every point spent nothing more is learned.
 #[test]
 fn a_plain_subclass_or_no_points_learns_nothing() {
     for (dual, learned) in [(false, None), (true, Some(1))] {
@@ -159,7 +149,6 @@ fn a_plain_subclass_or_no_points_learns_nothing() {
     }
 
     let (mut world, _rx) = ability_world(85, SIGEL_PHOENIX_KNIGHT);
-    // One point at 85; spending it leaves none.
     learn(&mut world, &[(SHIELD, 1)]);
     assert_eq!(ability_level(&world, SHIELD), Some(1));
     finish(&mut world);
@@ -186,7 +175,6 @@ fn reset_costs_sp_and_takes_every_ability_skill() {
     assert_eq!(world.player(PLAYER).sp, 7);
     assert_eq!(ability_level(&world, SHIELD), None);
     assert_eq!(ability_level(&world, BARRIER), None);
-    // The points come back with the follow-up.
     assert_eq!(used(&world), 5);
     finish(&mut world);
     assert_eq!(used(&world), 0);
@@ -200,7 +188,6 @@ fn login_drops_ability_skills_the_points_do_not_cover() {
         .comp_mut::<SkillBook>(PLAYER)
         .0
         .extend([(SHIELD, 3), (BARRIER, 3)]);
-    // Two skills at their exact level, one point spent.
     world
         .objects
         .get_component_mut::<PlayerVariables>(&PLAYER)

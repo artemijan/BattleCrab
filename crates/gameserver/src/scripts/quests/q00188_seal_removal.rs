@@ -1,11 +1,3 @@
-//! Seal Removal (188) — port of
-//! `dist/game/data/scripts/quests/Q00188_SealRemoval/`: Lorain's broken
-//! metal pieces go to Nikola, then to Dorothy the locksmith.
-//!
-//! F176: Lorain's start button checks only that the quest is new; the port
-//! checks what her offer checks.
-//! Round 22: every page answers at its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::nikola_chain::finish;
 
@@ -22,8 +14,6 @@ const MAX_LEVEL_FOR_EXP_SP: i32 = 47;
 
 pub struct Q00188SealRemoval;
 
-/// Lorain's offer, as Java's talk has it: no certificate in hand, and 184
-/// done, or 185 done with neither 186 nor 187 ever taken.
 fn offered(ctx: &mut QuestCtx) -> bool {
     if ctx.quest_items_count(LORAINES_CERTIFICATE) > 0 {
         return false;
@@ -64,8 +54,6 @@ impl QuestScript for Q00188SealRemoval {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }

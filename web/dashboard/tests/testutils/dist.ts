@@ -1,4 +1,3 @@
-/** The built site (`bun run build`), and tests that need only its files. */
 import { test } from "bun:test";
 
 export const DIST = new URL("../../dist", import.meta.url).pathname;
@@ -14,11 +13,7 @@ export const distMissing: string | null = built
   ? null
   : "dist/ is missing: run `bun run build` first";
 
-/**
- * A test that needs something which may be `missing`. Without it the test shows
- * as skipped, but in CI it fails: there, a run that checked nothing must not
- * look like one that passed.
- */
+/** Skips when something is `missing`, but fails in CI. */
 export function testUnless(
   missing: string | null,
   name: string,
@@ -37,7 +32,6 @@ export function testUnless(
   }
 }
 
-/** A test of the built files, without a browser. */
 export function distTest(name: string, run: () => Promise<void>): void {
   testUnless(distMissing, name, run);
 }

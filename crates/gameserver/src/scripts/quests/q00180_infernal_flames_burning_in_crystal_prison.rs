@@ -1,9 +1,3 @@
-//! Infernal Flames Burning in Crystal Prison (180) — port of
-//! `dist/game/data/scripts/quests/Q00180_InfernalFlamesBurningInCrystalPrison/`:
-//! Baylor's death for Fioren of Parnassus, once, from 97. F176 on the start
-//! button. F236: a Baylor killed after the quest was done gave another mark
-//! and set it going again, and each of the two gave one.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -19,10 +13,8 @@ const BELETH_MARK: i32 = 17591;
 const ENCHANT_ARMOR_R: i32 = 22428;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33044-02.html")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33044-04.htm", Show),
     ("33044-05.htm", Show),
@@ -85,8 +77,6 @@ impl QuestScript for Q00180InfernalFlamesBurningInCrystalPrison {
     }
 }
 
-/// Fioren's two raid quests (180, 181): every party member near the kill and
-/// at cond 1 gets the proof, with the item sound, and moves to cond 2.
 pub(crate) fn proof_for_the_party(ctx: &mut QuestCtx, proof: i32) {
     let range = ctx.world.cfg.character.alt_party_range;
     for player in ctx.players_for_each(true, false) {

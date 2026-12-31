@@ -1,7 +1,3 @@
-//! R9: the auction house. A seller lists Corroded Mithril Ore (1876, a
-//! stackable material) at a commission manager (33417); a buyer buys it, the
-//! seller takes it down, or it runs out of time.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -62,7 +58,6 @@ fn fixture() -> Fixture {
     f
 }
 
-/// The first `i32` after the ex header of the first `op` packet.
 fn first_int(out: &[Vec<u8>], op: i16) -> i32 {
     let p = out.iter().find(|p| is_ex(p, op)).expect("packet sent");
     i32::from_le_bytes(p[3..7].try_into().unwrap())
@@ -112,7 +107,7 @@ fn registering_lists_part_of_a_stack_and_charges_the_fee() {
     ));
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_REGISTER), 1);
 
-    // 4000 total over 3 days: max(1000, 4000 * 0.0001 * 3) = 1000.
+    // Fee over 3 days: max(1000, 4000 * 0.0001 * 3) = 1000.
     assert_eq!(item_count(&f.world, SELLER, ADENA), 99_000);
     assert_eq!(item_count(&f.world, SELLER, ORE), 6);
     let listing = only_listing(&f.world);
@@ -130,7 +125,6 @@ fn registering_lists_part_of_a_stack_and_charges_the_fee() {
             if row.owner_id == SELLER && row.item.count == 4 && row.item.loc == "COMMISSION"
     )));
 
-    // The form remembers the registration for the item id.
     let infos = f.world.comp::<LastCommissionInfos>(SELLER);
     assert_eq!(infos.0.get(&ORE), Some(&(1000, 4, 1)));
     let mut w = PacketWriter::new();
@@ -144,7 +138,6 @@ fn registering_lists_part_of_a_stack_and_charges_the_fee() {
     let out = drain(&mut f.seller_rx);
     assert_eq!(first_int(&out, opcodes::EX_RESPONSE_COMMISSION_INFO), 1);
 
-    // The seller's own listings.
     send_ex(
         &mut f.world,
         SELLER_CID,
@@ -179,7 +172,8 @@ fn a_registration_needs_a_price_over_the_floor_and_fewer_than_ten_listings() {
         register(&mut f, 2000, 1, 0, 0);
     }
     assert_eq!(f.world.commission.items.len(), 9);
-    // The tenth takes the rest of the stack under the stack's own id.
+    // The tenth registration takes the rest of the stack under the stack's own
+    // id.
     register(&mut f, 2000, 1, 0, 0);
     assert_eq!(f.world.commission.items.len(), 10);
     assert!(
@@ -206,7 +200,6 @@ fn a_registration_needs_a_price_over_the_floor_and_fewer_than_ten_listings() {
     assert_eq!(f.world.commission.items.len(), 10);
 }
 
-/// F113: an extension and a discount used together are both spent.
 #[test]
 fn an_extension_and_a_discount_are_both_spent() {
     let mut f = fixture();
@@ -241,7 +234,6 @@ fn an_extension_and_a_discount_are_both_spent() {
     let listing = only_listing(&f.world);
     assert_eq!((listing.duration_days, listing.discount_percent), (30, 30));
 
-    // A voucher the player does not hold drops the packet unanswered.
     let out = register(&mut f, 1000, 1, 0, 2);
     commons::assert_empty!(out);
     assert_eq!(f.world.commission.items.len(), 1);
@@ -261,7 +253,6 @@ fn buying_pays_the_seller_by_mail_less_the_sale_fee() {
     let id = only_listing(&f.world).commission_id;
     drain_db(&mut f.db_rx);
 
-    // Not one's own.
     send_ex(
         &mut f.world,
         SELLER_CID,
@@ -321,7 +312,6 @@ fn buying_pays_the_seller_by_mail_less_the_sale_fee() {
         opcodes::EX_NOTICE_POST_ARRIVED
     ));
 
-    // Gone now.
     send_ex(
         &mut f.world,
         BUYER_CID,
@@ -358,7 +348,6 @@ fn the_seller_takes_a_listing_down() {
     register(&mut f, 1000, 4, 0, 0);
     let id = only_listing(&f.world).commission_id;
 
-    // Only the seller may.
     send_ex(
         &mut f.world,
         BUYER_CID,
@@ -404,7 +393,6 @@ fn an_expired_listing_comes_back_by_mail() {
         Some(4)
     );
 
-    // A second firing finds nothing.
     crate::game_loop::commerce::commission::handle_expiry(&mut f.world, listing.commission_id);
     assert_eq!(f.world.mail.inbox(SELLER).len(), 1);
 }
@@ -443,7 +431,6 @@ fn the_window_closes_away_from_a_commission_manager() {
     assert!(got(&out, opcodes::EX_CLOSE_COMMISSION));
     assert!(f.world.commission.items.is_empty());
 
-    // Too far is the same.
     f.world
         .objects
         .add_components(&SELLER, LastFolkNpc(MANAGER));
@@ -479,7 +466,6 @@ fn the_manager_opens_the_window_and_lists_what_can_be_sold() {
         .filter(|p| is_ex(p, opcodes::EX_RESPONSE_COMMISSION_ITEM_LIST))
         .collect();
     assert_eq!(lists.len(), 2);
-    // Type 2 lists the ore and not the adena.
     assert_eq!(lists[1][3], 2);
     assert_eq!(i32::from_le_bytes(lists[1][4..8].try_into().unwrap()), 1);
 }
@@ -510,19 +496,15 @@ fn the_search_filters_by_category_grade_and_name() {
     let none = sp::COMMISSION_LIST_ITEM_DOES_NOT_EXIST;
     assert_eq!(search(&mut f, 0, 0, -1, "MITHRIL"), found);
     assert_eq!(search(&mut f, 0, 0, -1, "adamantite"), none);
-    // OTHER_ITEM (59) sits under MISC (5).
+    // `OTHER_ITEM` (59) sits under `MISC` (5).
     assert_eq!(search(&mut f, 1, 5, -1, ""), found);
     assert_eq!(search(&mut f, 1, 0, -1, ""), none);
     assert_eq!(search(&mut f, 2, 59, -1, ""), found);
     assert_eq!(search(&mut f, 2, 45, -1, ""), none);
-    // No grade.
     assert_eq!(search(&mut f, 0, 0, 0, ""), found);
     assert_eq!(search(&mut f, 0, 0, 1, ""), none);
 }
 
-/// `COMMISSION_ITEM_TYPES` is a hand-made copy of Java's `CommissionItemType`,
-/// and a name it lacks files the item under "other" without a word. Java's
-/// `getEnum` would refuse the item, so every name the items use has to be in it.
 #[test]
 fn every_commission_item_type_in_the_dist_is_known() {
     use data::item_data::kinds::COMMISSION_ITEM_TYPES;
@@ -586,8 +568,6 @@ fn the_letters_carry_the_auction_house_blocks() {
     assert_eq!(&list[deletable..deletable + 4], &0i32.to_le_bytes());
 }
 
-/// `Quest.ownsAtLeastOneItem` (Raina's certificate, Hardin's essence) counts
-/// a listing, a letter's attachment and the warehouse as well as the bag.
 #[test]
 fn owning_an_item_counts_listings_letters_and_the_warehouse() {
     use crate::game_loop::quests::ctx_items::owns_at_least_one_item as owns;
@@ -614,7 +594,6 @@ fn owning_an_item_counts_listings_letters_and_the_warehouse() {
     assert!(owns(&f.world, BUYER, &[999, ORE]));
 }
 
-/// `CommissionManager.isAutoAttackable`: monsters may attack the manager.
 #[test]
 fn a_monster_may_attack_the_commission_manager() {
     let mut f = fixture();
@@ -629,8 +608,8 @@ fn a_monster_may_attack_the_commission_manager() {
     );
 }
 
-/// Four of these come to 2^64 + 10 000: the wrapped total looked like 10 000,
-/// to the seller's checks and to the buyer's purse.
+/// Four of these total 2^64 + 10 000, which would wrap to 10 000 in both the
+/// seller's and the buyer's checks.
 #[test]
 fn a_price_whose_total_overflows_is_neither_listed_nor_bought() {
     const HUGE: i64 = (1 << 62) + 2500;

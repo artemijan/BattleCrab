@@ -1,22 +1,3 @@
-//! Queen Ramona in the controller room of the Superion — port of
-//! `dist/game/data/scripts/ai/bosses/Ramona/`. Whoever has a key card opens the
-//! room; once enough are in it, the MP Controller can be broken, the door shuts
-//! and the Queen comes. She changes her form at 75% and at 50% of her health,
-//! with her escort beside her, while the four generators give way one after
-//! another.
-//!
-//! F241. She changed only between two marks: a raid that brought her down
-//! faster killed the first form, and nothing followed. One blow of each form
-//! came by itself and no more; the rest were chosen for every form from the
-//! last one's, among them Napalm Death, which is no skill of hers, in place of
-//! Hyper Mega Telekinesis, which is. Every creature in the room counted as one
-//! of the raid, the Controller too, and one that came into its sight after it
-//! could be broken made it unbreakable again. The zones through which the
-//! generators strengthen her lie outside the room, and knew only players. A
-//! form that was not beaten within twenty minutes left, and the raid waited a
-//! quarter of an hour more before the empty room. Her escort had nobody to go
-//! for.
-
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::bosses::boss_threat;
 use crate::game_loop::npc::bosses::fight_state::RamonaFight;
@@ -32,16 +13,12 @@ use data::model::components::player::AdminFlags;
 use network::enter_world;
 
 const CONTROLLER: i32 = 19642;
-/// What is seen of her while nobody fights her.
 const IMAGE: i32 = 19648;
-/// The last of her forms, the one whose death counts.
 pub const RAMONA: i32 = 26143;
 const FIRST_FORM: i32 = 26141;
 const SECOND_FORM: i32 = 26142;
-/// Dancers, commanders, shooters and wizards of the Queen.
 const ESCORT: [i32; 4] = [26144, 26145, 26146, 26147];
 const ESCORT_SIZE: usize = 7;
-/// Everything the fight brings: what its end takes away.
 const COURT: [i32; 8] = [
     CONTROLLER,
     FIRST_FORM,
@@ -53,7 +30,6 @@ const COURT: [i32; 8] = [
     26147,
 ];
 
-/// Her forms, each with the share of her health it begins at.
 const FORMS: [(i32, f64); 3] = [(FIRST_FORM, 1.0), (SECOND_FORM, 0.75), (RAMONA, 0.5)];
 const PLASMA_SHOT: i32 = 16641;
 const PLASMA_BURST: i32 = 16642;
@@ -61,7 +37,6 @@ const RIDE_THE_LIGHTNING: i32 = 16644;
 const LIGHTNING_MEGA_BURST: i32 = 16645;
 const HYPER_MEGA_TELEKINESIS: i32 = 16646;
 const ULTRA_MEGA_TELEKINESIS: i32 = 16647;
-/// Each form has one or two more of these.
 const BLOWS: [i32; 6] = [
     PLASMA_BURST,
     PLASMA_SHOT,
@@ -72,13 +47,12 @@ const BLOWS: [i32; 6] = [
 ];
 const BLOWS_OF_FORM: [usize; 3] = [3, 4, 6];
 
-/// `Ramona_Room`.
 pub const ROOM: i32 = 210_108;
 const DOOR: i32 = 22_230_711;
 const PLACE: (i32, i32, i32, i32) = (86_432, 171_983, -10_592, 16_383);
 const IMAGE_PLACE: (i32, i32, i32, i32) = (86_338, 172_099, -10_602, 16_383);
 
-/// `OnEventTrigger`: the four generators are every second one of these.
+/// The four generators are every second one of these.
 const LIGHTS: std::ops::RangeInclusive<i32> = 22_230_702..=22_230_708;
 /// From when to when each of them gives way, in milliseconds.
 const GENERATORS: [(&str, i32, i32); 4] = [
@@ -87,18 +61,14 @@ const GENERATORS: [(&str, i32, i32); 4] = [
     ("GENERATOR_3", 1_500_000, 1_800_000),
     ("GENERATOR_4", 2_100_000, 2_400_000),
 ];
-/// Leaking Magic: attack, defence and healing for the Queen and her escort.
-/// The fourth generator's, Eradication, is unfinished in the datapack.
 const LEAKS: [i32; 3] = [16731, 16732, 16733];
 
-/// `Movie.SC_RAMONA_TRANS_A` and `_B`.
 const TRANSFORMATIONS: [i32; 2] = [119, 120];
 const YOU_NEED_MORE_ENERGY: i32 = 3_000_097;
 
 const RESPAWN_VAR: &str = "RamonaRespawn";
 const FORM_MS: u64 = 1_200_000;
 const ESCORT_MS: u64 = 600_000;
-/// How long she may go without a blow.
 const IDLE_SECONDS: u64 = 900;
 const WATCH_SECONDS: u64 = 10;
 
@@ -109,9 +79,7 @@ const NEXT_FORM: &str = "NEXT_FORM";
 const ESCORT_COMES: &str = "SPAWN_RAMONA_MINIONS";
 const LEAK: &str = "LEAK";
 const END: &str = "END_RAMONA";
-/// What the fight has going on, besides [`GENERATORS`].
 const TASKS: [&str; 6] = [GATHER, WATCH, NEXT_FORM, ESCORT_COMES, LEAK, END];
-/// On one NPC: what is left of a form goes; her next blow.
 const VANISH: &str = "VANISH";
 const MANAGE_SKILLS: &str = "MANAGE_SKILLS";
 
@@ -125,8 +93,6 @@ fn light(world: &World, emitter: i32, on: bool) {
     broadcast_to_zone(world, ROOM, &enter_world::event_trigger(emitter, on));
 }
 
-/// At boot, once the server's variables are known: she waits for a raid, or
-/// for the day of her return.
 pub(crate) fn start(world: &mut World) {
     let left = global_vars::get_i64(world, RESPAWN_VAR, 0) - commons::util::now_millis();
     if left > 0 {
@@ -156,7 +122,6 @@ fn place(world: &mut World, npc_id: i32, at: (i32, i32, i32, i32)) -> Option<i32
     Some(npc)
 }
 
-/// The fight is over, won or not: out with everyone, and it is as before.
 fn end(world: &mut World) {
     world.ramona = None;
     for task in TASKS {
@@ -181,7 +146,6 @@ fn end(world: &mut World) {
     }
 }
 
-/// Are there enough of them yet?
 fn gather(ctx: &mut QuestCtx) {
     let players = raid(ctx.world).len().to_i32();
     let controllers = crate::game_loop::npc::bosses::common::living_npcs(ctx.world, CONTROLLER);
@@ -200,7 +164,6 @@ fn gather(ctx: &mut QuestCtx) {
     ctx.add_repeating_timer(WATCH, WATCH_SECONDS * 1000, 0, 0);
 }
 
-/// The Queen is there, in the form whose turn it is.
 fn appear(ctx: &mut QuestCtx) {
     let Some(form) = ctx.world.ramona.as_ref().map(|f| f.form) else {
         return;
@@ -232,7 +195,6 @@ fn appear(ctx: &mut QuestCtx) {
     }
 }
 
-/// Beaten below the next mark, or dead before it: the next form comes.
 fn change_form(ctx: &mut QuestCtx) {
     let queen = ctx.npc;
     if let Some(fight) = &mut ctx.world.ramona {
@@ -270,7 +232,6 @@ fn bring_escort(ctx: &mut QuestCtx) {
     }
 }
 
-/// What has leaked from the generators so far goes to the Queen and her escort.
 fn leak(ctx: &mut QuestCtx) {
     let Some(fight) = &ctx.world.ramona else {
         return;
@@ -289,7 +250,6 @@ fn leak(ctx: &mut QuestCtx) {
     ctx.add_timer(LEAK, 30_000, 0, 0);
 }
 
-/// `manageSkills`: her next blow, at whoever threatens her most.
 fn manage_skills(ctx: &mut QuestCtx) {
     let queen = ctx.npc;
     let Some(form) = FORMS.iter().position(|&(id, _)| id == ctx.npc_id) else {
@@ -307,7 +267,6 @@ fn manage_skills(ctx: &mut QuestCtx) {
     }
 }
 
-/// Is she still there, and still fought?
 fn watch(ctx: &mut QuestCtx) {
     let Some(fight) = &mut ctx.world.ramona else {
         return;
@@ -323,7 +282,6 @@ pub struct Ramona;
 
 impl QuestScript for Ramona {
     fn id(&self) -> i32 {
-        // A raid, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

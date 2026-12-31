@@ -1,11 +1,3 @@
-//! Crystal Caverns: the Coral Garden (instance template 165) — port of
-//! `dist/game/data/scripts/instances/CrystalCaverns/CrystalCavernsCoralGarden.java`.
-//! Two Crystalline Golems walk to Michaela's door, so long as whoever sent
-//! them keeps by their side.
-//!
-//! F248: a golem that had been lost once could not be lost again, and then
-//! walked the whole way by itself.
-
 use crate::game_loop::helpers::{instance_of, player_name_or_empty};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::ai::areas::parnassus::crystal_caverns::{
@@ -31,7 +23,6 @@ pub struct CoralGarden;
 
 impl QuestScript for CoralGarden {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

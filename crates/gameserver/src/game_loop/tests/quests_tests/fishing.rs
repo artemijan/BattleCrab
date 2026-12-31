@@ -1,6 +1,3 @@
-//! Fishing: casting, the win rolls, the shot and premium modifiers, and the
-//! zone gate on auto-fish.
-
 use super::*;
 use crate::game_loop::activities::fishing;
 use data::zone_data::ZoneKind;
@@ -11,9 +8,6 @@ const BAIT: i32 = 47547;
 const FISH: i32 = 47550;
 const ANGLER: i32 = 3001;
 
-/// The bait row every fishing test uses: a guaranteed catch of `fish` after a
-/// fixed one-second wait and reel, open to levels 1–100 so the player's level
-/// never gates the bite.
 fn bait_row(fish: i32, premium_only: bool) -> data::fishing_data::FishingBait {
     data::fishing_data::FishingBait {
         min_player_level: 1,
@@ -32,8 +26,6 @@ fn bait_row(fish: i32, premium_only: bool) -> data::fishing_data::FishingBait {
     }
 }
 
-/// Register the tackle a fishing test needs: `rod` as a fishing weapon with a
-/// default rod row, and `bait` loaded with [`bait_row`].
 fn install_tackle(world: &mut World, rod: i32, bait: i32, fish: i32) {
     world
         .data
@@ -47,12 +39,10 @@ fn install_tackle(world: &mut World, rod: i32, bait: i32, fish: i32) {
         .data
         .fishing_data
         .insert_bait_for_test(bait, bait_row(fish, false));
-    // One bait distance (the dist's 90), so no cast draws for it.
+    // One bait distance (the dist's 90), so no cast draws a roll for it.
     world.data.fishing_data.bait_distance_max = world.data.fishing_data.bait_distance_min;
 }
 
-/// After the one-second wait the angler casts again, and the reel ends on
-/// `rolls` a second later. Returns what that second sent.
 fn next_cast(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -65,12 +55,10 @@ fn next_cast(
     drain(rx)
 }
 
-/// Fishing (G32): fishing shots double the win chance. The *same* reel roll (41)
-/// loses at the bare 40% chance but wins at the shot-doubled 80%.
 #[test]
 fn fishing_shots_double_the_win_chance() {
     use data::item_data::kinds::{ActionType, ItemHandler};
-    const FISH_SHOT: i32 = 6535; // Corroded Fishing Shot
+    const FISH_SHOT: i32 = 6535;
     let (mut world, _db, _l) = quest_test_world();
     let _rx = shore_angler(&mut world);
     add_shot_item(
@@ -82,8 +70,7 @@ fn fishing_shots_double_the_win_chance() {
     );
     give_item(&mut world, ANGLER, 0x4700_0023, FISH_SHOT, 10);
 
-    // --- No shots: the 40% chance loses on a roll of 41. ---
-    world.force_roll(41); // reel win roll: 41 > 40 → lose
+    world.force_roll(41);
     fishing::request_auto_fish(&mut world, ANGLER, true);
     advance_ticks(&mut world, 12);
     assert_eq!(
@@ -91,12 +78,11 @@ fn fishing_shots_double_the_win_chance() {
         0,
         "bare 40%: 41 > 40 → lose"
     );
-    fishing::request_auto_fish(&mut world, ANGLER, false); // stop the auto-recast
+    fishing::request_auto_fish(&mut world, ANGLER, false);
 
-    // --- Fishing shots on: the chance doubles to 80%, so the same 41 wins. ---
     angler(&mut world).auto_shots = vec![FISH_SHOT];
-    world.force_roll(41); // reel win roll: 41 ≤ 80 → win
-    world.force_roll(0); // catch-table roll
+    world.force_roll(41);
+    world.force_roll(0);
     fishing::request_auto_fish(&mut world, ANGLER, true);
     advance_ticks(&mut world, 12);
     assert_eq!(
@@ -110,7 +96,6 @@ fn fishing_shots_double_the_win_chance() {
     );
 }
 
-/// The latest `ExAutoFishAvailable` flag among the queued packets (drains).
 fn last_auto_fish_available(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<bool> {
     drain(rx)
         .iter()
@@ -119,7 +104,6 @@ fn last_auto_fish_available(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Option<
         .map(|p| p[3] != 0)
 }
 
-/// The reason byte of the last `ExFishingEnd` in `out`.
 fn end_reason(out: &[Vec<u8>]) -> Option<u8> {
     out.iter()
         .rev()
@@ -127,15 +111,11 @@ fn end_reason(out: &[Vec<u8>]) -> Option<u8> {
         .map(|p| p[7])
 }
 
-/// Whether `out` carries an `ExUserInfoFishing` turning the flag off.
 fn user_info_fishing_off(out: &[Vec<u8>]) -> bool {
     out.iter()
         .any(|p| is_ex(p, server_packets::opcodes::EX_USER_INFO_FISHING) && p[7] == 0)
 }
 
-/// A level-5 angler (`ingame_caster`, so it knows skill 1177) at (100, 200)
-/// on the shore of a synthetic fishing ground, the water starting at x 160:
-/// rod in hand, five baits hooked, a one-second reel and wait, a bob 90 ahead.
 fn shore_angler(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     use data::model::inventory::{Inventory, PaperdollSlot};
     add_quest_items(
@@ -158,10 +138,6 @@ fn shore_angler(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     rx
 }
 
-/// `Fishing.castLine` / `reelIn` / `stopFishing` packets: the cast line, the
-/// bob (fish type -1), the sound; a lost reel says so and ends LOSE (0), a
-/// landed one ends WIN (1), each followed by the fishing flag off; the
-/// player's stop ends STOP (2) with "You reel your line in".
 #[test]
 fn fishing_cast_reel_and_stop_send_javas_packets() {
     let (mut world, _db, _l) = quest_test_world();
@@ -187,7 +163,6 @@ fn fishing_cast_reel_and_stop_send_javas_packets() {
         "sf_p_01"
     );
 
-    // A lost reel: 41 > 40.
     world.force_roll(41);
     advance_ticks(&mut world, 10);
     let out = drain(&mut rx);
@@ -203,8 +178,7 @@ fn fishing_cast_reel_and_stop_send_javas_packets() {
         "the lost fish took the bait"
     );
 
-    // The recast, then a landed fish.
-    let out = next_cast(&mut world, &mut rx, [0, 0]); // win, catch
+    let out = next_cast(&mut world, &mut rx, [0, 0]);
     assert_eq!(end_reason(&out), Some(1), "WIN");
     assert!(user_info_fishing_off(&out));
     assert_eq!(item_count(&world, ANGLER, FISH), 1);
@@ -221,8 +195,6 @@ fn angler(world: &mut World) -> &mut Player {
     world.player_mut(ANGLER)
 }
 
-/// Start the cast and report whether it was refused with `message_id`: the
-/// session ended, the message sent, no line cast.
 fn refused_with(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -236,10 +208,6 @@ fn refused_with(
         && !has_sm(&out, sm_ids::YOU_CAST_YOUR_LINE_AND_START_TO_FISH)
 }
 
-/// Every `castLine` refusal names its reason (the port used to end the
-/// session silently, and never said "you can't fish here" at all). The
-/// premium rules are asked only while the premium system is on: the whole of
-/// fishing, or a premium-only bait. A refused cast takes no bait.
 #[test]
 fn fishing_refusals_name_their_reason() {
     use data::model::inventory::{Inventory, PaperdollSlot};
@@ -330,13 +298,11 @@ fn fishing_refusals_name_their_reason() {
     ));
 }
 
-/// The bob distance, the reel time and the wait are drawn from their windows
-/// at the cast (Java `Rnd.get(min, max)` each), not pinned to the minimum.
 #[test]
 fn fishing_cast_draws_distance_reel_time_and_wait() {
     let (mut world, _db, _l) = quest_test_world();
     let mut rx = shore_angler(&mut world);
-    world.data.fishing_data.bait_distance_max = 100; // 90..100
+    world.data.fishing_data.bait_distance_max = 100;
     let mut bait = bait_row(FISH, false);
     bait.time_max = 3000;
     bait.wait_max = 3000;
@@ -352,7 +318,7 @@ fn fishing_cast_draws_distance_reel_time_and_wait() {
         .expect("ExFishingStart");
     assert_eq!(i32::from_le_bytes(start[8..12].try_into().unwrap()), 200);
 
-    world.force_roll(41); // the reel loses
+    world.force_roll(41);
     advance_ticks(&mut world, 29);
     assert_eq!(
         end_reason(&drain(&mut rx)),
@@ -378,9 +344,6 @@ fn fishing_cast_draws_distance_reel_time_and_wait() {
     );
 }
 
-/// A landed fish pays XP/SP from the rate window times the rod's multipliers
-/// (no vitality); a catch roll past a table that sums below 100 lands nothing
-/// but still ends WIN and spends the bait.
 #[test]
 fn fishing_win_pays_rod_multiplied_xp_and_may_catch_nothing() {
     let (mut world, _db, _l) = quest_test_world();
@@ -421,16 +384,13 @@ fn fishing_win_pays_rod_multiplied_xp_and_may_catch_nothing() {
     assert_eq!(p.sp - sp0, 2500, "1 * 1000, times 2.5");
     assert_eq!(item_count(&world, ANGLER, FISH), 1);
 
-    // The next cast: win, but the catch roll 80 is past the 70 % row.
+    // The next cast wins, but the catch roll 80 is past the 70 % row.
     let out = next_cast(&mut world, &mut rx, [0, 80]);
     assert_eq!(end_reason(&out), Some(1), "still a WIN");
     assert_eq!(item_count(&world, ANGLER, FISH), 1, "nothing caught");
     assert_eq!(item_count(&world, ANGLER, BAIT), 3, "the bait is spent");
 }
 
-/// While fishing the player cannot move (`Player.isMovementDisabled`), cast
-/// ("Only fishing skills may be used"), duel or sit; once the line is in,
-/// sitting works again (it used to stay blocked for the whole session).
 #[test]
 fn fishing_blocks_moving_casting_dueling_and_sitting_until_it_stops() {
     use crate::game_loop::character::sit_stand;
@@ -474,11 +434,6 @@ fn fishing_blocks_moving_casting_dueling_and_sitting_until_it_stops() {
     );
 }
 
-/// Entering a fishing zone lights the client's auto-fish button
-/// (`ExAutoFishAvailable` YES) for anyone who can fish (no rod needed: the
-/// cast names what is missing), leaving dims it (NO). It does not light while
-/// the player is seated; `FishingZone`'s poll lights it on a later beat once
-/// they stand.
 #[test]
 fn the_auto_fish_button_follows_the_zone_and_who_can_fish() {
     use data::model::components::space::ZoneFlags;

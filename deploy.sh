@@ -1,37 +1,11 @@
 #!/usr/bin/env bash
-# Cross-compiles loginserver + gameserver for the remote host and deploys them
-# over SSH as systemd services (start-on-boot, graceful SIGTERM stop with a
-# 30s grace period before SIGKILL).
+# Deploys loginserver + gameserver as systemd services and migrates the
+# database while they are stopped. Settings come from deploy.env, or the file
+# given as $1. REMOTE_USER needs passwordless sudo. With DEPLOY_PREBUILT=1
+# nothing is built.
 #
-# `l2r-migrate` ships alongside them and runs against the remote database while
-# the services are stopped, so a schema change cannot reach production as code
-# without the database following it.
-#
-# The services log to the journal, NOT to a file: each server owns its own
-# rotating files through commons::logging (config/Logging.ini), so the unit
-# only needs to catch stdout/stderr — startup output, panics and anything
-# written before the subscriber exists. Redirecting stdout to a file here as
-# well would recreate the unbounded log this replaced.
-#
-# Config comes from an env file (default: deploy.env next to this script,
-# override with $1). The env file is gitignored — see deploy.env.example for
-# the variables it must define. This script is committed and holds no secrets.
-#
-# The login and game servers may run on separate machines (LOGIN_HOST,
-# GAME_HOST; both default to REMOTE_HOST). deploy-lib.sh works out which
-# services share a machine and the private addresses between them, and this
-# script writes those into each server's config after syncing it.
-#
-# Cross-compilation uses cargo-zigbuild (https://github.com/rust-cross/cargo-zigbuild):
-#   cargo install cargo-zigbuild && brew install zig
-#   rustup target add <target-triple>
-#
-# With DEPLOY_PREBUILT=1 nothing is built: the binaries are there already, from
-# deploy-build.sh. CI does this, to build without the deploy secrets.
-#
-# The remote user needs passwordless sudo: it creates the user the services run
-# as, gives it the files they write, and installs the systemd units
-# (deploy-lib.sh, "Service user"). The services themselves have no sudo.
+# Needs: cargo install cargo-zigbuild && brew install zig
+#        rustup target add <target-triple>
 
 set -euo pipefail
 
@@ -47,7 +21,6 @@ deploy_load_env "${1:-}"
 deploy_resolve_topology
 deploy_print_topology
 
-# --- Remote prerequisites ---------------------------------------------------
 if [[ "$GAME_MACHINE" == "$LOGIN_MACHINE" ]]; then
     SERVER_HOSTS=("$LOGIN_HOST")
 else
@@ -59,45 +32,27 @@ for host in "${SERVER_HOSTS[@]}"; do
     deploy_service_user "$host"
 done
 
-# --- Resolve target triple ------------------------------------------------
 deploy_resolve_triple "${SERVER_HOSTS[@]}"
 
-# --- Build ------------------------------------------------------------------
 BIN_DIR="target/$TARGET_TRIPLE/release"
 if ! deploy_is_prebuilt "$BIN_DIR"/{loginserver,gameserver,l2r-migrate}; then
     build_binaries "$TARGET_TRIPLE" loginserver gameserver migration
 fi
 
-# --- Remote layout ------------------------------------------------------------
 say "==> Ensuring remote directories"
 on "$LOGIN_HOST" mkdir -p "$REMOTE_PATH/dist/login/log" "$REMOTE_PATH/dist/backup"
 on "$GAME_HOST" mkdir -p "$REMOTE_PATH/dist/game/log" "$REMOTE_PATH/dist/game/saves"
 
-# --- Sync binaries + datapack -------------------------------------------------
-# rsync's default temp-file-then-rename means an in-flight service keeps
-# running the old (now-unlinked) inode until it's restarted below — safe to
-# sync while the services are up.
-#
-# l2r-migrate goes to the login host, which is where migrations run.
+# Safe while the services run: rsync renames over the file, and they keep the
+# old one until restarted.
 say "==> Syncing binaries"
 push "$LOGIN_HOST" "$BIN_DIR/loginserver" "$BIN_DIR/l2r-migrate" "$REMOTE_PATH/"
 push "$GAME_HOST" "$BIN_DIR/gameserver" "$REMOTE_PATH/"
 
 say "==> Syncing dist/login and dist/game"
-# ipconfig.xml (external IP) and Dashboard.ini (secrets) are per-environment
-# with no fixup below — never overwrite a live one; *.db* and log/ are runtime
-# state, not datapack.
-#
-# Both Server.ini, both Database.ini and both Monitor.ini ARE synced. Their only
-# per-environment keys are the addresses the topology decides, which the
-# set_ini calls below rewrite right after this sync. Excluding the whole file
-# instead used to strand every other setting at whatever was seeded on the
-# first deploy — that is how the remote ended up running AutoCreateAccounts =
-# True while the repo said False, since a missing/stale key silently falls back
-# to its built-in default.
-#
-# log/ is excluded whole, not only what is in it: the folder is the service
-# user's, and rsync may not set its times.
+# Never overwrite a live ipconfig.xml or Dashboard.ini. The other .ini files are
+# synced so no setting goes stale; set_ini below rewrites their addresses.
+# log/ is excluded whole: it is the service user's and rsync may not touch it.
 deploy_own_synced "$GAME_HOST"
 push "$LOGIN_HOST" \
     --exclude='*.db' --exclude='*.db-shm' --exclude='*.db-wal' \
@@ -118,9 +73,6 @@ if ! on "$GAME_HOST" test -f "$REMOTE_PATH/dist/game/config/ipconfig.xml"; then
     echo "    (or the box's public IP) before external clients can connect."
 fi
 
-# The addresses between services, whatever the dev-checked-in defaults
-# (loopback, or a LAN IP) say: loopback where two services
-# share a machine, the private address where they don't (deploy-lib.sh).
 say "==> Applying topology to the server configs"
 set_ini "$LOGIN_HOST" "$REMOTE_PATH/dist/login/config/Server.ini" LoginHostname "$GS_LINK_ADDRESS"
 set_ini "$GAME_HOST" "$REMOTE_PATH/dist/game/config/Server.ini" LoginHost "$GS_LINK_ADDRESS"
@@ -140,7 +92,6 @@ if [[ -n "$DB_IS_SQLITE" ]] && ! on "$LOGIN_HOST" test -f "$REMOTE_PATH/salvatio
     echo "    before login will work, and run this script again: it gives $SERVICE_USER the file."
 fi
 
-# --- systemd units -------------------------------------------------------------
 say "==> Installing systemd units"
 deploy_install_unit "$LOGIN_HOST" l2-loginserver.service <<EOF
 [Unit]
@@ -188,22 +139,9 @@ StandardError=journal
 WantedBy=multi-user.target
 EOF
 
-# --- Restart ---------------------------------------------------------------
-# Stop, migrate, start — rather than two `systemctl restart`s. The schema has
-# to move while nothing is holding the database: `l2r-migrate` rebuilds tables,
-# and a server that booted against the old shape would go on serving it.
-#
-# Migrating here is not optional bookkeeping. A schema change ships as code the
-# moment the binaries sync, and until this step existed the remote database was
-# never migrated at all — which is how `grandboss_data` was left on a column
-# type the new code could not decode, and the game server booted with no grand
-# bosses and only a warning to show for it (#19).
-#
-# The game server stops first, so it is never left up against a login server
-# that is already down.
-#
-# So does the dashboard where it shares a machine with either server: it has the
-# database open and writes to the same log folder.
+# Stop, migrate, start: the migration rebuilds tables, so nothing may hold the
+# database, the dashboard included where it shares the machine. The game server
+# stops first, so it is never up against a login server that is down.
 DASHBOARD_WAS=""
 if [[ "$DASHBOARD_MACHINE" == "$LOGIN_MACHINE" || "$DASHBOARD_MACHINE" == "$GAME_MACHINE" ]]; then
     DASHBOARD_WAS="$(deploy_unit_user "$DASHBOARD_HOST" l2-dashboard.service)"
@@ -229,10 +167,9 @@ deploy_grant_service "$GAME_HOST" dist/game/log dist/game/saves dist/backup \
     dist/tls.key
 
 if [[ -z "$DB_IS_SQLITE" ]]; then
-    # A database server: no file to copy. Back it up with its own tools.
+    # A database server is not backed up here: use its own tools.
     say "==> Applying database migrations ($LOGIN_HOST)"
-    # The password is read from the file on the remote side, never put on a
-    # command line where `ps` would show it.
+    # The password is read on the remote side: on a command line `ps` shows it.
     # shellcheck disable=SC2016
     if ! on "$LOGIN_HOST" sh -c 'set -a; . "$1"; set +a; exec "$2" up -u "$3"' _ \
         "$REMOTE_PATH/$DATABASE_ENV_FILE_NAME" "$REMOTE_PATH/l2r-migrate" "$DB_URL"; then
@@ -245,12 +182,10 @@ if [[ -z "$DB_IS_SQLITE" ]]; then
         exit 1
     fi
 elif on "$LOGIN_HOST" test -f "$REMOTE_PATH/salvation.db"; then
-    # One rolling copy, overwritten each deploy: the last known-good state from
-    # before the most recent schema change, without unbounded disk creep.
+    # One backup, overwritten by each deploy.
     say "==> Backing up the database"
-    # Not `cp`: with WAL on, the newest writes may still be in salvation.db-wal
-    # (a service that was killed leaves them there), and a copy of the one file
-    # would miss them.
+    # Not `cp`: after a killed service the newest writes may still be only in
+    # salvation.db-wal.
     if ! deploy_run_as_service "$LOGIN_HOST" "$REMOTE_PATH/l2r-migrate" backup \
         -u "jdbc:sqlite:$REMOTE_PATH/salvation.db" \
         -o "$REMOTE_PATH/salvation.db.pre-migrate.bak"; then
@@ -260,10 +195,8 @@ elif on "$LOGIN_HOST" test -f "$REMOTE_PATH/salvation.db"; then
         exit 1
     fi
     say "==> Applying database migrations"
-    # `set -e` would abort here with both services still stopped and nothing
-    # said about it, so the failure explains itself. Stopping is the right
-    # outcome — booting against a database whose schema is half-moved is worse
-    # than being down — but the operator has to be told that is where they are.
+    # On failure the services stay stopped on purpose: down is better than
+    # running against a half-migrated database.
     if ! deploy_run_as_service "$LOGIN_HOST" "$REMOTE_PATH/l2r-migrate" up -u "jdbc:sqlite:$REMOTE_PATH/salvation.db"; then
         say "" >&2
         say "error: migration failed. Both services are STOPPED and were not started." >&2

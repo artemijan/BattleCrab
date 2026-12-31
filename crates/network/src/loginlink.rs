@@ -1,13 +1,3 @@
-//! Port of `gameserver/LoginServerThread` — the game server's client end of the
-//! GS↔LS link. A single tokio task connects to the login server, runs the
-//! handshake (`InitLS` → `BlowFishKey` + `AuthRequest` → `AuthResponse`), then
-//! relays: game-thread commands out (`PlayerAuthRequest`, `PlayerLogout`, …) and
-//! login-server packets in (`PlayerAuthResponse`, `KickPlayer`, …) as events to
-//! the game thread. Reconnects every 5s, like Java.
-//!
-//! All client/account state stays on the game thread (single-owner model); this
-//! task is just the encrypted pipe.
-
 pub mod packets;
 
 use std::time::Duration;
@@ -19,8 +9,6 @@ use tokio::io::AsyncWrite;
 use tokio::net::TcpStream;
 use tracing::{info, warn};
 
-/// Java `LoginServerThread.SessionKey`: the two 2×int keys agreed with the login
-/// server, echoed by the client in `AuthLogin`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct SessionKey {
     pub login_ok1: i32,
@@ -41,11 +29,9 @@ impl SessionKey {
     }
 }
 
-/// `LoginServerThread.REVISION`.
 const REVISION: i32 = 0x0106;
 const MAX_PAYLOAD: usize = u16::MAX as usize;
 
-/// `ServerStatus` attribute ids / values (game-side `ServerStatus` constants).
 pub mod status {
     pub const SERVER_LIST_STATUS: i32 = 0x01;
     pub const SERVER_TYPE: i32 = 0x02;
@@ -63,21 +49,18 @@ pub mod status {
     pub const SERVER_AGE_18: i32 = 0x12;
 }
 
-/// Static config for the link task, resolved from `Config` at boot.
 #[expect(clippy::struct_excessive_bools, reason = "each is a key of Server.ini")]
 pub struct LoginLinkConfig {
     pub host: String,
     pub port: u16,
     pub game_port: u16,
     pub hex_id: Vec<u8>,
-    /// Where `AuthResponse` saves the id the login server accepted
-    /// (`ServerConfig.saveHexid`); `None` writes nothing.
+    /// `None` writes nothing.
     pub hexid_path: Option<String>,
     pub request_id: i32,
     pub accept_alternate: bool,
     pub reserve_host: bool,
     pub max_players: i32,
-    /// (subnet, host) pairs advertised to the login server for its `ServerList`.
     pub hosts: Vec<(String, String)>,
     pub server_list_type: i32,
     pub server_list_bracket: bool,
@@ -85,7 +68,6 @@ pub struct LoginLinkConfig {
     pub gmonly: bool,
 }
 
-/// Commands the game thread sends to the link (game → LS).
 pub enum LoginLinkCommand {
     PlayerAuthRequest {
         account: String,
@@ -102,40 +84,30 @@ pub enum LoginLinkCommand {
         chars: u8,
         del_times: Vec<i64>,
     },
-    /// Java `LoginServerThread.sendAccessLevel` (G31): relay an account's new
-    /// access level to the login server. `level < 0` bans it there.
+    /// `level < 0` bans the account on the login server.
     SetAccountAccessLevel {
         account: String,
         level: i32,
     },
-    /// `LoginServerThread.sendClientTracert` (`EnterWorld`): the client's
-    /// address and four hops.
     PlayerTracert {
         account: String,
         pc_ip: String,
         hops: [String; 4],
     },
-    /// `AdminLogin`'s runtime `ServerStatus` updates (`//server_gm_only`,
-    /// `//server_max_player`, `//server_list_age`, `//server_list_type`).
     ServerStatus {
         attrs: Vec<(i32, i32)>,
     },
-    /// `LoginServerThread.sendTempBan` (`SecondaryPasswordAuth`'s last wrong
-    /// PIN): ban the account and IP until `until_millis` (Java's
-    /// `currentTimeMillis() + minutes * 60000`).
+    /// `until_millis` is epoch milliseconds.
     TempBan {
         account: String,
         ip: String,
         until_millis: i64,
     },
-    /// `LoginServerThread.sendMail` (the `SATempBan` mail after that ban).
     SendMail {
         account: String,
         mail_id: String,
         args: Vec<String>,
     },
-    /// `LoginServerThread.sendChangePassword` (the `.changepassword` voiced
-    /// command); the login server answers with `ChangePasswordResponse`.
     ChangePassword {
         account: String,
         character: String,
@@ -144,7 +116,6 @@ pub enum LoginLinkCommand {
     },
 }
 
-/// Events the link reports to the game thread (LS → game).
 pub enum LoginLinkEvent {
     Registered {
         server_id: i32,
@@ -152,7 +123,6 @@ pub enum LoginLinkEvent {
     },
     PlayerAuthResponse {
         account: String,
-        /// The key of the request this answers, if the login server sent it.
         key: Option<SessionKey>,
         authed: bool,
     },
@@ -162,7 +132,6 @@ pub enum LoginLinkEvent {
     RequestCharacters {
         account: String,
     },
-    /// `ChangePasswordResponse` (0x06): the line to show the named character.
     ChangePasswordResponse {
         character: String,
         message: String,
@@ -175,12 +144,6 @@ pub enum LoginLinkEvent {
 pub type CommandTx = tokio::sync::mpsc::UnboundedSender<LoginLinkCommand>;
 pub type CommandRx = tokio::sync::mpsc::UnboundedReceiver<LoginLinkCommand>;
 
-/// Sender facade for the login-link's share of the unified service→game
-/// channel (`events::GameEvent`); a send wakes the sleeping game
-/// loop.
-///
-/// The field is the boot's push into that channel, built by
-/// `events::login_event_tx`, which tags each event with its service.
 #[derive(Clone)]
 pub struct EventTx(
     pub  std::sync::Arc<
@@ -189,8 +152,6 @@ pub struct EventTx(
 );
 
 impl EventTx {
-    /// Hands an event to the game thread.
-    ///
     /// # Errors
     ///
     /// When the game thread is gone; callers treat it as shutdown.
@@ -199,21 +160,14 @@ impl EventTx {
     }
 }
 
-/// The link task: connect / handshake / relay, reconnecting forever.
-///
-/// `ready` fires once the game thread has loaded all boot data (including clans
-/// from the DB); the task blocks on it before its first connect so the login
-/// server never registers us — and thus never routes players to us — before the
-/// world is fully populated. Mirrors Java running `LoginServerThread.start()`
-/// dead-last in `GameServer`, after `ClanTable`.
+/// Waits for `ready` before the first connect, so that no players are routed
+/// here before the world is loaded.
 pub async fn run(
     cfg: LoginLinkConfig,
     mut cmd_rx: CommandRx,
     event_tx: EventTx,
     ready: tokio::sync::oneshot::Receiver<()>,
 ) {
-    // If the game thread drops the sender without signalling (e.g. DB open
-    // failed and the server is going down anyway), give up rather than connect.
     if ready.await.is_err() {
         warn!("LoginServerThread: data load never completed; not connecting to login.");
         return;
@@ -232,7 +186,7 @@ pub async fn run(
         } else {
             warn!("LoginServerThread: LoginServer not available, trying to reconnect...");
         }
-        tokio::time::sleep(Duration::from_secs(5)).await; // 5 seconds tempo.
+        tokio::time::sleep(Duration::from_secs(5)).await;
     }
 }
 
@@ -254,7 +208,7 @@ async fn session(
         tokio::select! {
             frame = frames.next(&mut read, MAX_PAYLOAD) => {
                 let Some(mut payload) = frame? else {
-                    return Ok(()); // clean EOF
+                    return Ok(());
                 };
                 if !gs_decrypt(&crypt, &mut payload) {
                     warn!("LoginServerThread: Incorrect packet checksum, closing connection (LS)");
@@ -263,7 +217,7 @@ async fn session(
                 let Some(opcode) = payload.first().copied() else { continue };
                 let body = &payload[1..];
                 match opcode {
-                    0x00 => { // InitLS
+                    0x00 => {
                         let Some(init) = packets::InitLs::read(body) else { return Ok(()) };
                         if init.revision != REVISION {
                             warn!("/!\\ Revision mismatch between LS and GS /!\\");
@@ -271,21 +225,20 @@ async fn session(
                         }
                         let modulus = RsaPublicModulus::from_java_bytes(&init.rsa_key);
                         send(&mut write, &crypt, packets::blowfish_key(&blowfish_key, &modulus)).await?;
-                        // From now on, only the session Blowfish key is used.
                         crypt = NewCrypt::new(&blowfish_key);
                         send(&mut write, &crypt, packets::auth_request(
                             cfg.request_id, cfg.accept_alternate, cfg.reserve_host, cfg.game_port,
                             cfg.max_players, &cfg.hex_id, &cfg.hosts,
                         )).await?;
                     }
-                    0x01 => { // LoginServerFail
+                    0x01 => {
                         let reason = packets::read_login_server_fail(body).unwrap_or(0);
                         let reason_str = packets::FAIL_REASONS.get(reason as usize).copied().unwrap_or("?");
                         info!("LoginServerThread: Registration Failed: {reason_str}");
                         let _ = event_tx.send(LoginLinkEvent::Failed { reason });
-                        return Ok(()); // Login will close the connection here.
+                        return Ok(());
                     }
-                    0x02 => { // AuthResponse
+                    0x02 => {
                         let Some(ar) = packets::AuthResponse::read(body) else { return Ok(()) };
                         if let Some(path) = &cfg.hexid_path {
                             data::config::hexid::save_hexid(path, &cfg.hex_id, ar.server_id);
@@ -297,24 +250,24 @@ async fn session(
                         send(&mut write, &crypt, packets::server_status(&status_attributes(cfg))).await?;
                         authed = true;
                     }
-                    0x03 => { // PlayerAuthResponse
+                    0x03 => {
                         if let Some(par) = packets::PlayerAuthResponse::read(body) {
                             let _ = event_tx.send(LoginLinkEvent::PlayerAuthResponse {
                                 account: par.account, key: par.key, authed: par.authed,
                             });
                         }
                     }
-                    0x04 => { // KickPlayer
+                    0x04 => {
                         if let Some(account) = packets::read_account(body) {
                             let _ = event_tx.send(LoginLinkEvent::KickPlayer { account });
                         }
                     }
-                    0x05 => { // RequestCharacters
+                    0x05 => {
                         if let Some(account) = packets::read_account(body) {
                             let _ = event_tx.send(LoginLinkEvent::RequestCharacters { account });
                         }
                     }
-                    0x06 => { // ChangePasswordResponse
+                    0x06 => {
                         if let Some((character, message)) = packets::read_change_password_response(body) {
                             let _ = event_tx.send(LoginLinkEvent::ChangePasswordResponse { character, message });
                         }
@@ -324,7 +277,6 @@ async fn session(
             }
             Some(cmd) = cmd_rx.recv() => {
                 if !authed {
-                    // Socket/crypto not ready — Java's sendPacket no-ops here too.
                     continue;
                 }
                 let body = match cmd {
@@ -357,7 +309,6 @@ async fn session(
     }
 }
 
-/// The `ServerStatus` sent right after registration (Java `AuthResponse` handler).
 fn status_attributes(cfg: &LoginLinkConfig) -> Vec<(i32, i32)> {
     let mut attrs = Vec::new();
     attrs.push((
@@ -386,9 +337,9 @@ fn status_attributes(cfg: &LoginLinkConfig) -> Vec<(i32, i32)> {
     attrs
 }
 
-/// A packet too long for a frame is logged and left out: an error here would
-/// drop the link, and every player waiting to log in with it. Each packet is
-/// encrypted on its own, so the ones after it still decrypt.
+/// A packet too long for a frame is left out: an error would drop the link and
+/// every waiting login with it. Each packet is encrypted on its own, so later
+/// ones still decrypt.
 async fn send<W: AsyncWrite + Unpin>(
     write: &mut W,
     crypt: &NewCrypt,
@@ -410,8 +361,6 @@ async fn send<W: AsyncWrite + Unpin>(
 mod tests {
     use super::*;
 
-    /// One oversized packet costs only itself: the link stays up and carries
-    /// the next one.
     #[tokio::test]
     async fn a_packet_too_long_for_a_frame_does_not_end_the_link() {
         let crypt = NewCrypt::new(GS_STATIC_BLOWFISH_KEY);

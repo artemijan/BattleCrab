@@ -1,14 +1,3 @@
-//! Giant Evolution Control (843) — port of
-//! `dist/game/data/scripts/quests/Q00843_GiantEvolutionControl/`: The marred
-//! giants for Krenaht: 50 or 100 of them, daily, from 100 with the Giant
-//! Trackers' trust; an amity token doubles the pay. F176 on the start button.
-//! F237: Krenaht never gave the shine stone he talks of, and offered the
-//! trusted the smaller mission only, once the window was closed. The weekly
-//! request (837) it reports to is an empty shell in Java. The larger
-//! mission's plain reward (3201) draws its box as the amity one (3202) does:
-//! Java's 3201 copies the smaller mission's draw. Round 6: the reward has no
-//! level check, as in Java.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, MinLevel},
     StartRule,
@@ -24,7 +13,6 @@ const MIN_LEVEL: i32 = 100;
 const ELIMINATE_THE_MARRED_GIANT: i32 = 84305;
 const KILLED: &str = "843";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (
         FactionLevel(Faction::GiantTrackers, 2),

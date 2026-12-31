@@ -1,8 +1,3 @@
-//! Whom an NPC's AI holds as its target: what clears it, the walk home it
-//! stops, the cast it lets go, the idle buffs it is turned to, and whether a
-//! guard may attack it. Deterministic: every draw has a single candidate, and no
-//! wall clock is read.
-
 use super::*;
 use data::model::npc::{NpcAi, NpcIntention};
 use data::model::skill::Skill;
@@ -27,8 +22,6 @@ fn aim(world: &mut World, npc: i32, target: i32) {
     world.comp_mut::<NpcAi>(npc).target = target;
 }
 
-/// A monster spawned at x 100 whose AI target is the player, dragged to
-/// x 900, past `MaxDriftRange`.
 fn drifted_world() -> World {
     let (mut world, ..) = combat_test_world();
     let _rx = ingame_caster(&mut world, 1, ME, 0, 0);
@@ -38,9 +31,6 @@ fn drifted_world() -> World {
     world
 }
 
-/// `thinkActive`'s walk home skips a mob whose AI target is a living,
-/// visible creature; a hidden target, one no longer in the world, or none,
-/// sends it home.
 #[test]
 fn a_living_visible_target_keeps_a_drifted_mob_from_walking_home() {
     for (case, target, hidden, home) in [
@@ -69,9 +59,6 @@ fn a_living_visible_target_keeps_a_drifted_mob_from_walking_home() {
     }
 }
 
-/// The forget compares against the AI target, not the most hated: a mob
-/// hating a player it never turned on keeps the grudge when the player
-/// leaves its block.
 #[test]
 fn a_hated_player_who_is_not_the_target_is_no_forget() {
     let (mut world, ..) = combat_test_world();
@@ -84,9 +71,6 @@ fn a_hated_player_who_is_not_the_target_is_no_forget() {
     assert_ne!(ai_of(&world, MOB).global_aggro, -25);
 }
 
-/// `switchRegion` with the NPC as the mover: a mob that walks out of its
-/// target's block forgets it (`Attackable.setTarget(null)`: entry removed,
-/// −25 calm on the emptied list).
 #[test]
 fn a_mob_walking_out_of_its_targets_block_forgets_it() {
     let (mut world, ..) = combat_test_world();
@@ -102,8 +86,6 @@ fn a_mob_walking_out_of_its_targets_block_forgets_it() {
     assert_eq!(hate_on(&world, MOB, ME), 0.0);
 }
 
-/// A guard whose target is a monster that leaves the world (its corpse
-/// decays) lets go of it (`removeVisibleObject` at the NPCs' AIs).
 #[test]
 fn a_despawned_target_is_forgotten_by_the_npc_holding_it() {
     let (mut world, ..) = combat_test_world();
@@ -117,8 +99,6 @@ fn a_despawned_target_is_forgotten_by_the_npc_holding_it() {
     assert_eq!(ai.global_aggro, -25);
 }
 
-/// `Creature.teleToLocation`'s own `setTarget(null)`: the teleported mob
-/// lets go of its target, and with the list emptied stands down.
 #[test]
 fn a_teleported_mob_drops_its_target_and_calms() {
     let mut world = drifted_world();
@@ -129,8 +109,6 @@ fn a_teleported_mob_drops_its_target_and_calms() {
     assert_eq!(ai.global_aggro, -25);
 }
 
-/// A guard and a passive monster, optionally sharing an NPC clan, with
-/// `GuardAttackAggroMob` on.
 fn guard_world(shared_clan: bool) -> World {
     let (mut world, ..) = combat_test_world();
     world.cfg.npc.guard_attack_aggro_mob = true;
@@ -145,15 +123,12 @@ fn guard_world(shared_clan: bool) -> World {
         }
         world.data.npc_data.insert_for_test(t);
     }
-    // A player about keeps the region thinking.
     let _rx = ingame_caster(&mut world, 1, ME, 900, 0);
     add_test_npc(&mut world, GUARD_OID, GUARD_ID, "Guard", 20, 0, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 20, 300, 0, 0);
     world
 }
 
-/// `Npc.isAutoAttackable` for an `Attackable` asker:
-/// `!isInMyClan && (isChaos || getHating(this) > 0)`.
 #[test]
 fn a_guard_may_attack_only_a_monster_it_hates_outside_its_clan() {
     use crate::game_loop::combat::target::attackable::is_auto_attackable;
@@ -170,8 +145,6 @@ fn a_guard_may_attack_only_a_monster_it_hates_outside_its_clan() {
     );
 }
 
-/// `guard_mob_scan` (`GuardAttackAggroMob`): a hated monster that shares the
-/// guard's clan is not taken, so no guard around is drawn in.
 #[test]
 fn a_guards_scan_spares_a_hated_monster_of_its_clan() {
     for shared in [false, true] {
@@ -190,11 +163,6 @@ fn a_guards_scan_spares_a_hated_monster_of_its_clan() {
     }
 }
 
-/// `onActionForgetObject`'s `abortCast(sc -> sc.getTarget() == object)`
-/// behind `canAbortCast` (`getTarget() == null`): a mob with nothing selected
-/// stops a cast at a player who leaves its block, whichever of the two walks
-/// away; one whose target is that player keeps casting (the notify precedes
-/// `setTarget(null)`). A player still in view is no forget.
 #[test]
 fn a_cast_at_a_departing_player_stops_only_when_the_mob_has_nothing_selected() {
     const FAR_X: i32 = 3 * 2048 + 100;
@@ -256,10 +224,8 @@ fn wear(world: &mut World, oid: i32, skill_id: i32, abnormal: &str) {
     );
 }
 
-/// Two pack mobs with `BUFF_A` and `BUFF_B`. The caster already wears B, its
-/// mate A, so A can only go to the caster and B only to the mate. The caster
-/// is walking, so `doCast` refuses ("Attackables cannot cast while moving")
-/// and every buff's `skillTargetReconsider` runs.
+/// The caster already wears B and its mate A, so each buff has one possible
+/// target; the walking caster cannot cast, so every buff is retargeted.
 fn buff_world() -> World {
     let (mut world, ..) = combat_test_world();
     let a = buff(BUFF_A, "R49_A");
@@ -291,9 +257,6 @@ fn buff_world() -> World {
     world
 }
 
-/// `thinkActive`'s minion loop has no `return`: each buff that finds a
-/// target is `setTarget` and cast, so the AI target ends on the last one's
-/// (the mate). The random walk's loop stops at the first (the caster).
 #[test]
 fn the_minion_idle_buff_tries_every_buff_the_random_walk_only_the_first() {
     let mut world = buff_world();

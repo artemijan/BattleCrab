@@ -1,19 +1,3 @@
-//! Those who stand about the world with a page and a button or two — port of
-//! the small scripts of `dist/game/data/scripts/ai/areas/`: the teleport
-//! devices of Dragon Valley, the Keucereus base, the Atelia Fortress, the
-//! Mithril Mines, the Stakato Nest and the Wall of Argos, the Dragon Vortex,
-//! the separated souls, Lykus, Mumu, Leona Blackbird, Acateo, the fortune
-//! teller and the scouts of the Garden of Spirits; Theorn, Rignos and Lailly;
-//! Herphah, Tarti and Penny of Aden.
-//!
-//! F255: the Dragon Vortex never began the minute's rest it asks about, so a
-//! raid a click could be called. The button on Eubina's page is Rotoeh's, and
-//! showed Rotoeh's refusal.
-//!
-//! Round 20:
-//! the Vortex's raids and the Altar's bosses appear as ones summoned; Theorn's
-//! light wins on the high rolls, and only his last payment names the player.
-
 use crate::game_loop::clans::academy::is_academy_member;
 use crate::game_loop::combat::death::remove_exp_and_sp;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -26,15 +10,12 @@ use network::server_packets::ex_show_screen_message_npc_string;
 
 type Place = (i32, i32, i32);
 
-/// A script's name, its directory, its NPCs, and what they do.
 #[derive(Clone, Copy)]
 pub struct AreaNpc {
     name: &'static str,
     dir: &'static str,
     npcs: &'static [i32],
-    /// The first page, for whoever does not leave it to the datapack's.
     first: Option<fn(&mut QuestCtx) -> String>,
-    /// The page behind a bare `Script <name>` link.
     talk: fn(&mut QuestCtx) -> Option<String>,
     event: fn(&mut QuestCtx, &str) -> Option<String>,
 }
@@ -43,7 +24,6 @@ fn nothing(_ctx: &mut QuestCtx) -> Option<String> {
     None
 }
 
-/// `<npc id>.html`.
 fn own_page(ctx: &mut QuestCtx) -> String {
     format!("{}.html", ctx.npc_id)
 }
@@ -281,7 +261,6 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
             } else if near(179_560, -182_956) {
                 "32652-03.htm"
             } else {
-                // Java's `super.onFirstTalk`: no page at all.
                 return String::new();
             };
             page.to_string()
@@ -413,7 +392,6 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         name: "Herphah",
         dir: "ai/areas/Aden/Herphah",
         npcs: &[34362],
-        // Java leaves the greeting voice commented out.
         first: Some(own_page),
         talk: nothing,
         event: |_ctx, event| HERPHAH_PAGES.contains(&event).then(|| event.to_string()),
@@ -432,8 +410,6 @@ pub const AREA_NPCS: [AreaNpc; 26] = [
         npcs: &[34413],
         first: Some(|ctx| greeting(ctx, &PENNY_VOICE)),
         talk: nothing,
-        // "medal" and "grand_medal" are empty in Java ("Take medal / Give
-        // rep?").
         event: |_ctx, _event| None,
     },
 ];
@@ -461,7 +437,6 @@ const PENNY_VOICE: [&str; 3] = [
     "Npcdialog1.peny_ep50_greeting_9",
 ];
 
-/// One of the three greetings (`PlaySound(3, …)`), then `<npc id>.html`.
 fn greeting(ctx: &mut QuestCtx, voices: &[&str; 3]) -> String {
     let voice = *ctx.pick(voices);
     ctx.play_voice(voice);
@@ -483,8 +458,7 @@ const INTERACTION_DISTANCE: f64 = 250.0;
 
 const LARGE_DRAGON_BONE: i32 = 17248;
 const RESTS: &str = "rests";
-/// Emerald Horn, Dust Rider, Bleeding Fly, Blackdagger Wing, Shadow Summoner,
-/// Spike Slasher and Muscle Bomber, each below its share of a hundred.
+/// (raid npc, its share of a roll out of 100)
 const RAIDS: [(i32, i32); 7] = [
     (3, 25724),
     (8, 25723),
@@ -583,7 +557,6 @@ fn lykus(ctx: &mut QuestCtx, event: &str) -> Option<String> {
         "33521-01.html" | "33521-02.html" | "33521-03.html" | "33521-04.html" | "33521-05.html"
         | "33521-07.html" | "33521-08.html" | "33521-12.html" => return Some(page(event)),
         "trade1" => 1,
-        // Java: any other `trade…` polishes them all.
         _ if event.starts_with("trade") => shields,
         _ => return None,
     };
@@ -599,7 +572,6 @@ fn lykus(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     Some(page("33521-09.html"))
 }
 
-/// Terakan, Cassius and Ladar: one of each at a time, each for its stone.
 fn altar_of_souls(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let (boss, stone, n) = match event {
         "request_boss_88" => (25944, 38572, 1),
@@ -631,7 +603,6 @@ fn altar_of_souls(ctx: &mut QuestCtx, event: &str) -> Option<String> {
 const STONE_FRAGMENT: i32 = 15486;
 const SEYOS_LINES: [i32; 5] = [1_801_164, 1_801_166, 1_801_167, 1_801_163, 1_801_165];
 
-/// Seyo takes a wager of one, five or twenty fragments.
 fn seyo(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let (stake, poor) = match event {
         "give1" => (1, "32737-01.html"),
@@ -649,8 +620,7 @@ fn seyo(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     ctx.add_timer(RESTS, 5000, ctx.npc, 0);
     ctx.take_items(STONE_FRAGMENT, stake);
     let name = ctx.player_name();
-    // What comes back, the line, and how many of the name and the number it
-    // carries: Java passes no parameter to a line that has none.
+    // A line with no placeholders must be sent with no parameters.
     let (won, line, params) = match stake {
         1 if ctx.roll(100) == 0 => (100, 1_801_155, 1),
         1 => (0, 1_801_156, 1),
@@ -674,8 +644,6 @@ fn seyo(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     None
 }
 
-/// Eubina's refusal, for the button on her page that is Rotoeh's. A script's
-/// own page name cannot leave its folder.
 fn eubina_refusal(ctx: &QuestCtx) -> String {
     let root = &ctx.world.data.root;
     crate::game_loop::helpers::read_htm_for(
@@ -714,8 +682,7 @@ fn stakato_nest(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     go(ctx, (x, y, z))
 }
 
-/// Theorn's rewards, from twice the SP to thirty-two times: the buff that
-/// stands for it, the spell that gives it, and what is said when it is paid.
+/// (buff that stands for the reward, spell that gives it, line said when paid)
 const RESEARCH: [(i32, i32, i32); 5] = [
     (16136, 16141, 1_802_452),
     (16137, 16142, 1_802_453),
@@ -727,7 +694,6 @@ const RESEARCH_FAIL: i32 = 16146;
 const RESEARCH_SP: i64 = 500_000;
 const RESEARCH_ADENA: i64 = 100_000;
 
-/// How far the player has come with Theorn.
 fn research(ctx: &QuestCtx) -> Option<usize> {
     RESEARCH
         .iter()
@@ -740,8 +706,6 @@ fn end_research(ctx: &mut QuestCtx) {
     }
 }
 
-/// F257: any of the five rewards could be tried for at once; and whoever lost
-/// had three seconds left to be paid all the same.
 fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     let (what, n) = event.split_once('_')?;
     let step = n.parse::<usize>().ok()?.checked_sub(1)?;
@@ -752,7 +716,6 @@ fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
             return None;
         }
         ctx.add_plain_exp_and_sp(0, 1_000_000 << step);
-        // Only the last line names the player; the others carry nothing.
         let name = ctx.player_name();
         let params: &[&str] = if step == RESEARCH.len() - 1 {
             &[&name]
@@ -778,8 +741,8 @@ fn theorn(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     }
     ctx.take_items(ADENA_ID, RESEARCH_ADENA);
     remove_exp_and_sp(ctx.world, player, 0, RESEARCH_SP, false);
-    // Java: `isLight ? getRandom(10) > 4 : getRandom(10) < 5`, a half either
-    // way but from opposite ends of the roll.
+    // Light and dark each win half the time, but from opposite ends of the
+    // roll.
     let roll = ctx.roll(10);
     if if what == "light" { roll > 4 } else { roll < 5 } {
         ctx.npc_trigger_cast_on_player(success, 1);
@@ -794,7 +757,6 @@ const RACE_STAMP: i32 = 10013;
 const SECRET_KEY: i32 = 9694;
 const EVENT_TIMER: (i32, i32) = (5239, 5);
 const RACE_ENDS: &str = "race_ends";
-/// Half an hour.
 const RACE_TICKS: u64 = 18_000;
 
 fn race_goes_on(ctx: &QuestCtx) -> bool {
@@ -824,10 +786,8 @@ fn rignos(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     None
 }
 
-/// The stories of the Mystic Tavern: Tauti, Kelbim and Freya.
 const STORIES: [i32; 3] = [261, 262, 263];
 
-/// Back into the story one has left, if it still goes on.
 fn lailly(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     match event {
         "34181.html" => Some(page(event)),
@@ -887,7 +847,6 @@ impl QuestScript for AreaNpc {
         (self.event)(ctx, event)
     }
 
-    /// The Dragon Vortex, or Seyo, has rested.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         ctx.set_npc_var_int(event, 0);
         if ctx.npc_id == SEYO {

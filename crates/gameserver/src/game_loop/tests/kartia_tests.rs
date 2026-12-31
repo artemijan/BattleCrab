@@ -1,6 +1,3 @@
-//! Kartia's Labyrinth from end to end, alone and with a party, its helpers,
-//! the Researcher's dailies (494–499) and Penny's missions (564, 570).
-
 use super::penny_missions_tests::PENNY;
 use super::*;
 use crate::game_loop::npc::walkers::WalkState;
@@ -30,7 +27,6 @@ const TROOP: i32 = 33642;
 const ZELLAKA: i32 = 19253;
 const ADOLPH: i32 = 33609;
 const ELISE: i32 = 33617;
-/// Where room 3 is entered.
 const ROOM_3: (i32, i32, i32) = (-111_618, 18200, -10319);
 const DOORS: [i32; 3] = [16_180_031, 16_180_032, 16_180_033];
 
@@ -39,7 +35,6 @@ fn flags(world: &World, oid: i32) -> (bool, bool) {
     (f.untargetable, f.invul)
 }
 
-/// Every living monster of the labyrinth's own ids, dead by no one's hand.
 fn clear(world: &mut World, id: i32) {
     for npc_id in 19220..=19237 {
         for oid in alive(world, id, npc_id) {
@@ -52,7 +47,6 @@ fn monsters(world: &World, id: i32) -> usize {
     (19220..=19237).map(|n| alive(world, id, n).len()).sum()
 }
 
-/// Whether it is on a route.
 fn walks(world: &World, oid: i32) -> bool {
     world.has::<WalkState>(oid)
 }
@@ -73,7 +67,6 @@ fn set_hp_fraction(world: &mut World, oid: i32, fraction: f64) {
     v.cur_hp = f64::from(v.max_hp) * fraction;
 }
 
-/// Into the level 85 labyrinth alone, with `messenger` sent away.
 fn enter_solo(messenger: &str) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(85);
     world.cfg.general.instance_finish_time_min = 5;
@@ -91,7 +84,6 @@ fn enter_solo(messenger: &str) -> (World, UnboundedReceiver<bytes::Bytes>, i32) 
     (world, rx, id)
 }
 
-/// The waves of room 1, each cleared as it comes, until `room` is next.
 fn clear_room_1(world: &mut World, id: i32, room: i64) -> usize {
     let mut killed = 0;
     for _ in 0..400 {
@@ -105,7 +97,6 @@ fn clear_room_1(world: &mut World, id: i32, room: i64) -> usize {
     panic!("room 1 never ends");
 }
 
-/// The whole of it alone. F214: it can be finished.
 #[test]
 fn solo_labyrinth() {
     let (mut world, mut rx, id) = enter_solo("sendHayuk");
@@ -122,7 +113,6 @@ fn solo_labyrinth() {
     assert_eq!(guards.len(), 7);
     assert!(guards.iter().all(|&g| flags(&world, g) == (true, true)));
 
-    // Seventy-four in the three stages.
     let killed = clear_room_1(&mut world, id, 2);
     assert_eq!(killed, 7 + 8 + 8 + 10 * 5 + 5);
     let mirror = alive(&world, id, MIRROR)[0];
@@ -143,8 +133,6 @@ fn solo_labyrinth() {
     commons::assert_empty!(alive(&world, id, MIRROR));
     assert_eq!(param(&world, id, "ROOM"), 3);
 
-    // Room 2: the door closes 20 seconds after the first comes in, and the
-    // Watchman opens the next.
     let others = monsters(&world, id);
     assert_eq!(others, 21);
     place(&mut world, PLAYER, (-111_614, 20300, -10462));
@@ -156,7 +144,6 @@ fn solo_labyrinth() {
     slay(&mut world, PLAYER, watchman);
     assert!(door_open(&world, id, DOORS[2]));
 
-    // Room 3: the rest of room 2 dies behind the door; three stages.
     place(&mut world, PLAYER, ROOM_3);
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12021);
     pass_with_sweeps(&mut world, 10);
@@ -168,7 +155,6 @@ fn solo_labyrinth() {
     pass_with_sweeps(&mut world, 75);
     assert_eq!(flags(&world, zellaka), (false, false), "awake");
 
-    // Adolph's blow is as good as the player's.
     let adolph = alive(&world, id, ADOLPH)[0];
     let exp = world.player(PLAYER).exp;
     slay(&mut world, adolph, zellaka);
@@ -180,15 +166,12 @@ fn solo_labyrinth() {
     assert!(world.instances.get(id).is_none());
 }
 
-/// A monster is nobody's to hit until it sees somebody; then it attacks.
-/// Its way leads to the prisoners' steps and along one of the routes.
 #[test]
 fn monsters_wake_on_sight() {
     let (mut world, _rx, id) = enter_solo("sendElise");
     place(&mut world, PLAYER, (-107_700, 22037, -10962));
     pass_with_sweeps(&mut world, 3);
     let guard = alive(&world, id, GUARD)[0];
-    // Nobody near: out of the way.
     place(&mut world, PLAYER, (-107_700, 22037, -10962));
     for helper in [ADOLPH, 33611, 33613, 33615, 33618] {
         for oid in alive(&world, id, helper) {
@@ -213,7 +196,6 @@ fn monsters_wake_on_sight() {
     assert!(hate.0.contains_key(&PLAYER));
 }
 
-/// The Life Plunderer leaves after three minutes, and room 2 opens.
 #[test]
 fn the_mirror_leaves() {
     let (mut world, _rx, id) = enter_solo("sendBarton");
@@ -227,8 +209,6 @@ fn the_mirror_leaves() {
     assert_eq!(param(&world, id, "ROOM"), 3);
 }
 
-/// Adolph and the others fight and keep up; Elise heals; without Adolph it
-/// is over.
 #[test]
 fn helpers() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
@@ -236,12 +216,11 @@ fn helpers() {
     let adolph = alive(&world, id, ADOLPH)[0];
     let barton = alive(&world, id, 33611)[0];
     let spirit = alive(&world, id, 33618)[0];
-    // One guard, next to Adolph.
     clear(&mut world, id);
     let at = *world.position(adolph);
     let guard = instances::spawn_npc(&mut world, id, GUARD, at.x + 100, at.y, at.z, 0).unwrap();
-    // It must outlast the twelve seconds: undying, as a raised max HP would
-    // be put back by the next stat refresh.
+    // Undying rather than a raised max HP, which the next stat refresh would
+    // put back.
     make_undying(&mut world, guard);
     let mut fought = [false; 3];
     for _ in 0..12 {
@@ -253,7 +232,6 @@ fn helpers() {
     assert_eq!(fought, [true; 3]);
     assert!(world.vitals(guard).cur_hp < f64::from(world.vitals(guard).max_hp));
 
-    // Two in need: a fifth of their HP each.
     clear(&mut world, id);
     for oid in [adolph, barton] {
         set_hp_fraction(&mut world, oid, 0.5);
@@ -262,7 +240,6 @@ fn helpers() {
     assert!(health(&world, adolph) >= 0.69, "{}", health(&world, adolph));
     assert!(health(&world, barton) >= 0.69);
 
-    // Far from the player: Adolph first, then the rest.
     place(&mut world, PLAYER, (-111_550, 22036, -10580));
     pass_with_sweeps(&mut world, 8);
     for oid in [adolph, barton, spirit] {
@@ -270,7 +247,6 @@ fn helpers() {
         assert!((p.x + 111_550).abs() < 700, "{}", p.x);
     }
 
-    // Eliyah's spirits go with him.
     let eliyah = alive(&world, id, 33615)[0];
     slay(&mut world, spirit, eliyah);
     commons::assert_empty!(alive(&world, id, 33618));
@@ -279,7 +255,6 @@ fn helpers() {
     assert_eq!(instances::instance_of_for_test(&world, PLAYER), 0);
 }
 
-/// The boss calls three guards and three watchmen at 75, 50 and 25%.
 #[test]
 fn the_boss_calls_for_help() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
@@ -299,7 +274,6 @@ fn the_boss_calls_for_help() {
     }
 }
 
-/// A party of two, at the level 85 party labyrinth.
 fn enter_party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx) = ti_world(87);
     world.cfg.general.instance_finish_time_min = 5;
@@ -315,8 +289,6 @@ fn enter_party() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, id)
 }
 
-/// The party labyrinth's Zellaka has no `cartia_level`: it calls no one,
-/// as the datapack has it (the solo one is `the_boss_calls_for_help`).
 #[test]
 fn the_party_boss_calls_no_one() {
     let (mut world, _rx, id) = enter_party();
@@ -334,7 +306,6 @@ fn party_labyrinth() {
     let (mut world, _rx, id) = enter_party();
     assert_ne!(id, 0);
     assert_eq!(instances::instance_of_for_test(&world, MATE), id);
-    // Fourteen waves; the last is at the party's throats too.
     let mut killed = 0;
     let mut last_wave = Vec::new();
     for _ in 0..600 {
@@ -352,8 +323,6 @@ fn party_labyrinth() {
     let now = *world.position(last_wave[0]);
     assert!((start.y - now.y).abs() > 100, "F214: it moves");
 
-    // The Watchman down, room 2 opens though his guards live; and then
-    // nothing more happens by itself.
     let watchman = alive(&world, id, 19231)[0];
     slay(&mut world, PLAYER, watchman);
     pass_with_sweeps(&mut world, 6);
@@ -363,7 +332,6 @@ fn party_labyrinth() {
     pass_with_sweeps(&mut world, 15);
     assert_eq!(monsters(&world, id), 0);
 
-    // F214: the one who was late is brought in.
     place(&mut world, PLAYER, (-111_614, 20300, -10462));
     quests::dispatch::notify_enter_zone(&mut world, PLAYER, 12020);
     place(&mut world, MATE, (-111_620, 21300, -10577));
@@ -378,7 +346,6 @@ fn party_labyrinth() {
     quests::dispatch::notify_enter_zone(&mut world, MATE, 12024);
     assert_eq!(pos(&world, MATE), (-111_618, 18345));
 
-    // Five stages, and the fifth its own monsters.
     let mut stages = Vec::new();
     for _ in 0..5 {
         pass_with_sweeps(&mut world, 1);
@@ -390,7 +357,6 @@ fn party_labyrinth() {
     let zellaka = alive(&world, id, 25882)[0];
     assert_eq!(flags(&world, zellaka), (false, false));
 
-    // The quest is for who is near.
     let near = *world.position(zellaka);
     place(&mut world, PLAYER, (near.x, near.y, near.z));
     place(&mut world, MATE, (-109_201, 22021, -10819));
@@ -399,8 +365,6 @@ fn party_labyrinth() {
     assert_eq!(quest_cond(&world, MATE, Q494), Some(1));
 }
 
-/// The way in: level, a party, its leader; the Researcher has a page for
-/// each refusal.
 #[test]
 fn entry_conditions() {
     use server_packets::sm_ids;
@@ -431,7 +395,6 @@ fn entry_conditions() {
     refused(&mut world, "request_zellaka_party", "party leader", leader);
 }
 
-/// 497: once a day. F214: a level too many at the end costs nothing.
 #[test]
 fn q497_levels_and_days() {
     let (mut world, mut rx) = ti_world(90);
@@ -444,7 +407,6 @@ fn q497_levels_and_days() {
     event(&mut world, researcher, Q497, "33647-03.htm");
     event(&mut world, researcher, Q497, "33647-06.html");
     assert_eq!(quest_cond(&world, PLAYER, Q497), Some(1));
-    // A Zellaka in the open world is nobody's.
     kill(&mut world, ZELLAKA);
     assert_eq!(quest_cond(&world, PLAYER, Q497), Some(1));
     let quests = world.comp_mut::<Quests>(PLAYER);
@@ -470,8 +432,6 @@ fn q497_levels_and_days() {
     assert_eq!(quest_cond(&world, PLAYER, Q497), Some(1));
 }
 
-/// 564 pays 100 and 125 points for two of the three, once a day, and not
-/// before the Researcher is asked (F214).
 #[test]
 fn q564_kartias_labyrinth_solo() {
     let (mut world, _rx) = ti_world(90);
@@ -501,7 +461,6 @@ fn q564_kartias_labyrinth_solo() {
     assert_eq!(item_count(&world, PLAYER, 39497), 1);
 }
 
-/// 570 wants amity 2, and pays for each daily.
 #[test]
 fn q570_kartias_labyrinth_party() {
     let (mut world, _rx) = ti_world(87);
@@ -524,16 +483,12 @@ fn q570_kartias_labyrinth_party() {
     assert!(world.player(PLAYER).exp > exp);
 }
 
-/// `quest` finished today.
 pub(super) fn done_today(world: &mut World, quest: &str) {
     let script = world.quests.by_name(quest).unwrap().clone();
     complete(world, quest);
     quests::QuestCtx::outside_event(world, 1, PLAYER, script).set_restart_time();
 }
 
-/// Guard: every parameter and group name the script hard-codes is in all six
-/// templates — the places, the doors, the helpers, the skills and every group
-/// it spawns.
 #[test]
 fn every_labyrinth_has_its_data() {
     use data::instance_data::TemplateParam;
@@ -589,13 +544,11 @@ fn every_labyrinth_has_its_data() {
     }
 }
 
-/// Whom the NPC is fighting.
 fn prey(world: &World, oid: i32) -> Option<i32> {
     let ai = world.objects.get_component::<model::npc::NpcAi>(&oid)?;
     (ai.intention == model::npc::NpcIntention::Attack).then_some(ai.target)
 }
 
-/// Poisoned and held, then cured, and gone by the way out.
 #[test]
 fn prisoners_get_away() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
@@ -620,8 +573,6 @@ fn prisoners_get_away() {
     commons::assert_empty!(alive(&world, id, PRISONER));
 }
 
-/// F214: a wave that came by the clock leaves no timer behind. And the Life
-/// Plunderer, struck at the last moment, does not leave a second time.
 #[test]
 fn no_timer_is_left_over() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
@@ -632,7 +583,6 @@ fn no_timer_is_left_over() {
         clear(&mut world, id);
         pass_with_sweeps(&mut world, 1);
     }
-    // The second wave of stage 3 is left standing.
     let guard = alive(&world, id, GUARD)[0];
     with_npc(&mut world, guard).npc_set_undying(guard, true);
     for _ in 0..60 {
@@ -656,7 +606,6 @@ fn no_timer_is_left_over() {
     assert_eq!(next, (3, 1));
 }
 
-/// A guard walking its route that sees a helper leaves it and attacks.
 #[test]
 fn a_friend_wakes_them_too() {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
@@ -664,7 +613,6 @@ fn a_friend_wakes_them_too() {
     clear(&mut world, id);
     let barton = alive(&world, id, 33611)[0];
     let at = *world.position(barton);
-    // Nobody picks one that cannot be targeted: this one sleeps on.
     let sleeper = instances::spawn_npc(&mut world, id, GUARD, at.x + 150, at.y, at.z, 0).unwrap();
     with_npc(&mut world, sleeper).set_npc_script_value(1);
     pass_with_sweeps(&mut world, 7);
@@ -688,7 +636,6 @@ fn a_friend_wakes_them_too() {
         "in the fight"
     );
 
-    // Struck, Barton hits back at once.
     let other = instances::spawn_npc(&mut world, id, GUARD, at.x, at.y + 50, at.z, 0).unwrap();
     let spirit = alive(&world, id, 33618)[0];
     for oid in [barton, spirit] {
@@ -698,15 +645,12 @@ fn a_friend_wakes_them_too() {
     }
 }
 
-/// Everyone at work in an emptied room, whole, the player at Adolph's side;
-/// Adolph cannot be hurt.
 fn helpers_at_rest() -> (World, i32, i32) {
     let (mut world, _rx, id) = enter_solo("sendHayuk");
     pass_with_sweeps(&mut world, 3);
     clear(&mut world, id);
     let adolph = alive(&world, id, ADOLPH)[0];
     make_invul(&mut world, adolph);
-    // Whatever they had begun to cast is over.
     pass_with_sweeps(&mut world, 2);
     clear(&mut world, id);
     let at = *world.position(adolph);
@@ -721,7 +665,6 @@ fn helpers_at_rest() -> (World, i32, i32) {
     (world, id, adolph)
 }
 
-/// `npc_id` next to Adolph, for anyone to hit, and not to be killed.
 fn target_beside(world: &mut World, id: i32, adolph: i32, npc_id: i32) -> i32 {
     let at = *world.position(adolph);
     let npc = instances::spawn_npc(world, id, npc_id, at.x + 40, at.y, at.z, 0).unwrap();
@@ -732,11 +675,9 @@ fn target_beside(world: &mut World, id: i32, adolph: i32, npc_id: i32) -> i32 {
     npc
 }
 
-/// Adolph goes for a guard, but not for the Life Plunderer.
 #[test]
 fn adolph_leaves_the_life_plunderer_alone() {
     let (mut world, id, adolph) = helpers_at_rest();
-    // One for each level of the instance.
     for mirror in [MIRROR, 33799, 33800] {
         target_beside(&mut world, id, adolph, mirror);
         clock(&mut world, adolph, "CHECK_ACTION");
@@ -752,8 +693,6 @@ fn adolph_leaves_the_life_plunderer_alone() {
     assert_eq!(prey(&world, adolph), Some(guard));
 }
 
-/// Elise's own skill for the one in need; with nobody hurt, MP for the
-/// player who has less than half.
 #[test]
 fn elise_heals_one_or_gives_the_player_mp() {
     for (adolphs_hp, players_mp, skill) in [(0.7, 1.0, 14899), (1.0, 0.1, 14905)] {
@@ -770,7 +709,6 @@ fn elise_heals_one_or_gives_the_player_mp() {
     }
 }
 
-/// Adolph uses one of his skills on his prey; below half HP he holds out.
 #[test]
 fn adolph_uses_his_skills() {
     for (hp, skill) in [(1.0, 14846), (0.25, 14852)] {
@@ -778,7 +716,6 @@ fn adolph_uses_his_skills() {
         let guard = target_beside(&mut world, id, adolph, GUARD);
         set_hp_fraction(&mut world, adolph, hp);
         with_npc(&mut world, adolph).npc_attack_desire(adolph, guard);
-        // The second of his five.
         world.force_roll(2);
         clock(&mut world, adolph, "USE_SKILL");
         world.clear_forced_rolls();
@@ -788,7 +725,6 @@ fn adolph_uses_his_skills() {
     }
 }
 
-/// Adolph sends one, once; a player cannot start the helpers by hand.
 #[test]
 fn one_messenger() {
     let (mut world, mut rx, id) = enter_solo("sendHayuk");
@@ -803,9 +739,6 @@ fn one_messenger() {
     commons::assert_empty!(alive(&world, id, 33618));
 }
 
-/// The clock at a door runs from the first to come in. In room 3 what is
-/// left dies, and a Watchman among them opens nothing (F214); the saved
-/// prisoners shout and fight.
 #[test]
 fn the_doors_and_the_troops_of_party_room_3() {
     let (mut world, mut rx, id) = enter_party();
@@ -855,8 +788,6 @@ fn the_doors_and_the_troops_of_party_room_3() {
     }
 }
 
-/// A party that has cleared room 3's five stages, its two saved prisoners
-/// alive.
 fn party_room_3_cleared() -> (World, i32) {
     let (mut world, _rx, id) = enter_party();
     world.instances.set_var(id, "ROOM", 2);
@@ -881,7 +812,6 @@ fn party_room_3_cleared() -> (World, i32) {
     (world, id)
 }
 
-/// A party gets no exp for the boss.
 #[test]
 fn a_party_gets_no_exp_for_the_boss() {
     let (mut world, id) = party_room_3_cleared();
@@ -892,8 +822,6 @@ fn a_party_gets_no_exp_for_the_boss() {
     assert_eq!(world.player(PLAYER).exp, before);
 }
 
-/// The saved prisoners look for a fight themselves, before anyone strikes
-/// them.
 #[test]
 fn the_saved_prisoners_look_for_a_fight() {
     let (mut world, id) = party_room_3_cleared();
@@ -909,7 +837,6 @@ fn the_saved_prisoners_look_for_a_fight() {
     let troops = alive(&world, id, TROOP);
     assert_ne!(troops, [] as [i32; 0]);
     let mut found = false;
-    // The watchmen's fear has to wear off first, and may have driven them off.
     for _ in 0..30 {
         advance_world(&mut world, 10);
     }
@@ -923,7 +850,6 @@ fn the_saved_prisoners_look_for_a_fight() {
     assert!(found);
 }
 
-/// `script` at `npc`.
 fn script_at<'w>(world: &'w mut World, script: &str, npc: i32) -> quests::QuestCtx<'w> {
     let npc_id = game_loop::npc::npc_id_of(world, npc).unwrap();
     let script = world.quests.by_name(script).unwrap().clone();
@@ -932,13 +858,11 @@ fn script_at<'w>(world: &'w mut World, script: &str, npc: i32) -> quests::QuestC
     ctx
 }
 
-/// The labyrinth's script at `npc`.
 fn with_npc(world: &mut World, npc: i32) -> quests::QuestCtx<'_> {
     script_at(world, LABYRINTH, npc)
 }
 
-/// `event` on a helper's clock, now, and it standing still: an NPC on the move
-/// casts nothing.
+/// The NPC is stopped first: an NPC on the move casts nothing.
 fn clock(world: &mut World, helper: i32, event: &str) {
     game_loop::npc::ai::stop_npc(world, helper);
     let script = world.quests.by_name(HELPERS).unwrap().clone();

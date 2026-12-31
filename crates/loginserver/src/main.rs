@@ -1,6 +1,3 @@
-//! Port of `loginserver/LoginServer.java` — bootstrap in the same order
-//! (GUI dropped by decision; `ThreadPool` replaced by the tokio runtime).
-
 use commons::config::IniSection;
 use std::sync::Arc;
 
@@ -17,29 +14,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Ok(());
     }
 
-    // `LOGIN_ROOT`, not the working directory: the login server addresses its
-    // files from the deployment root, so this is what puts `Logging.ini` and
-    // `log/` beside `Server.ini` instead of two levels above it.
-    //
     // Held for the whole of `main`: dropping the guard stops the writer threads
     // and truncates the tail of the log.
     let _log_guard = commons::logging::init(LOGIN_ROOT, "login_server");
     commons::logging::install_panic_hook();
 
-    // Authentication outcomes are accounting records: who got in, who did not,
-    // and from where. Never dropped, kept far longer than diagnostics.
     let _audit_guard = commons::audit::init(
         LOGIN_ROOT,
         &commons::audit::AuditConfig::load_from(LOGIN_ROOT),
     );
 
-    // "How is the server doing" is a counter question, not a log question —
-    // the sampler below charts these on the dashboard. Mirrors
-    // `gameserver::main`.
     loginserver::metrics::register_metrics();
-    // The 5 s sampler + channel the dashboard polls (Monitor.ini), which also
-    // searches this server's logs for it. No heap probe: the login server runs
-    // on the system allocator.
     commons::monitor::spawn(
         "login_server",
         &commons::monitor::MonitorConfig::load(LOGIN_ROOT, 7780),
@@ -47,7 +32,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         commons::logsearch::Source::of_server("login_server", LOGIN_ROOT),
     )
     .await;
-    // The Audit page's live client list (`docs/MONITORING.md` §10).
     commons::monitor::clients::set_provider(
         || commons::monitor::clients::ready(loginserver::clients::records()),
         |id, connected_ms| {
@@ -55,22 +39,17 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         },
     );
 
-    // Load Config (Java: Config.load(ServerMode.LOGIN)).
     let config = LoginConfig::load();
 
-    // The key the clients know this server by. First, so that a server without
-    // one stops before it touches anything.
+    // First, so that a server without a key stops before it touches anything.
     let tls_key = ServerKey::load(&config.tls_key_file)
         .inspect_err(|e| tracing::error!("LoginServer: {e}"))?;
     info!("LoginServer: TLS key {}", tls_key.fingerprint());
 
-    // Prepare the database (Java: DatabaseFactory.init()).
     let db = commons::db::connect(&config.database_url, config.database_max_connections).await?;
 
-    // GameServerTable: server names + registered servers.
     let gs_table = loginserver::gs_table::GameServerTable::load(&db).await;
 
-    // LoginController.load(): the RSA key cache + the state actor.
     info!("Loading LoginController...");
     let controller = loginserver::controller::spawn(
         loginserver::controller::ControllerSettings {
@@ -95,7 +74,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         tls_key.acceptor(),
     ));
 
-    // GameServerListener.
     let gs_listener = tokio::net::TcpListener::bind((gs_host.as_str(), gs_port)).await?;
     info!("Listening for GameServers on {gs_host}:{gs_port}");
 
@@ -103,17 +81,13 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     info!("LoginServer: is now listening on: {bind}");
     loginserver::serve(ctx.clone(), listener, gs_listener);
 
-    // The internal status channel (loopback by default) — the dashboard's only
-    // accurate source of "is the game server actually up".
     loginserver::status_channel::spawn(ctx.clone()).await;
 
-    // The daily database backup, beside the one at shutdown below.
     if ctx.config.backup_database {
         tokio::spawn(loginserver::backup::schedule(ctx.clone()));
     }
 
-    // Scheduled LS restart (Java: ThreadPool.schedule(() -> shutdown(true))).
-    // Exit code 2 = restart request, honored by a wrapper/orchestrator.
+    // Exit code 2 asks the wrapper for a restart.
     let restart = async {
         // A time below zero never comes.
         let hours = u64::try_from(ctx.config.login_server_schedule_restart_time);

@@ -1,25 +1,14 @@
-# What a deploy prints. Sourced by the other deploy scripts, never run.
+# Sourced, never run.
 #
-# On a workstation everything goes to the terminal. In GitHub Actions the log of
-# a public repository can be read by anyone, and much of the output is about the
-# server: host and user names, paths, addresses, the services' own logs. There:
-#
-#   say TEXT    is printed, with the values of deploy.env replaced by their names
-#   the rest    goes to a file: `echo`, and all output of ssh, rsync, wrangler, …
-#
-# So a line is private unless it is written with `say`. Use it for the steps
-# ("==> ...") and for errors. deploy.sh and deploy-dashboard.sh keep the file on
-# the server (deploy_keep_log in deploy-lib.sh); deploy-web.sh prints its errors.
+# GitHub Actions logs of a public repository are readable by anyone and the
+# output describes the server. There a line is private unless written with
+# `say`, which replaces the values of deploy.env by their names.
 
 # shellcheck shell=bash
 
-# Set by deploy_output_start.
 DEPLOY_LOG=""
-# The last step announced, for the message of a deploy that stops.
 DEPLOY_STEP="reading the settings"
 
-# `deploy_output_start FILE`: from here on, and only in GitHub Actions, just
-# `say` is public and the rest goes to FILE.
 deploy_output_start() {
     [[ -n "${GITHUB_ACTIONS:-}" ]] || return 0
     DEPLOY_LOG="$1"
@@ -37,9 +26,8 @@ say() {
     printf '%s\n' "$*"
 }
 
-# `deploy_redact TEXT` prints TEXT without what describes the server. Paths come
-# first: one may contain the user's name. Values of one or two characters stay,
-# they would match inside other words.
+# REMOTE_PATH comes first: it may contain the user's name. Values of one or two
+# characters stay, they would match inside other words.
 deploy_redact() {
     local text="$1" name value
     for name in REMOTE_PATH REMOTE_HOST LOGIN_HOST GAME_HOST DASHBOARD_HOST \

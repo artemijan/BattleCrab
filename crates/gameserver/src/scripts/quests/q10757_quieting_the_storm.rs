@@ -1,7 +1,3 @@
-//! Quieting the Storm (10757) — port of
-//! `dist/game/data/scripts/quests/Q10757_QuietingTheStorm/`: Pio wants five
-//! Wind Vortexes and one Giant or Immense Windima.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, MinLevel, Race},
@@ -15,9 +11,7 @@ use crate::scripts::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 
 pub const QUEST_NAME: &str = "Q10757_QuietingTheStorm";
 
-// NPC
 const PIO: i32 = 33963;
-// Monsters
 const VORTEX: i32 = 23417;
 const GIANT_WINDIMA: i32 = 23419;
 const IMMENSE_WINDIMA: i32 = 23420;
@@ -27,7 +21,6 @@ const VORTEX_COUNT_VAR: &str = "VortexKillCount";
 const WINDIMA_COUNT_VAR: &str = "WindimaKillCount";
 const IMMENSE_WINDIMA_OR_GIANT_WINDIMA: i32 = 575_711;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33963-00.htm"),
     (MinLevel(MIN_LEVEL), "33963-00.htm"),
@@ -37,7 +30,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33963-01.htm", Show),
     ("33963-02.htm", Show),
@@ -76,12 +68,11 @@ impl QuestScript for Q10757QuietingTheStorm {
         START
     }
 
-    /// As in Java, the reward page shows even when its cond is not met.
+    /// The reward page shows even when its cond is not met.
     fn buttons(&self) -> &[Button] {
         BUTTONS
     }
 
-    /// Any Windima after the first only re-sets the count to 1.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         if !ctx.has_qs() || !ctx.is_cond(1) {
             return;

@@ -1,5 +1,3 @@
-//! Raid-boss persistence (G21 slice 3): `DBSpawnManager` / `npc_respawns`.
-
 use super::*;
 use std::collections::HashMap;
 
@@ -9,8 +7,6 @@ use db::NpcRespawnRow;
 
 const BOSS_ID: i32 = 25999;
 
-/// Register a raid-boss template plus a `dbSave` spawn line for it, exactly as
-/// `RaidbossSpawns.xml` declares one (24 h respawn).
 fn boss_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     register_npc_with(&mut world, BOSS_ID, "RaidBoss", 60, 10_000.0, |t| {
@@ -96,10 +92,6 @@ fn npc_respawn_delay(world: &World) -> u64 {
         })
         .expect("a respawn was scheduled")
 }
-/// `DBSpawnManager.updateStatus`: `respawnMinDelay = getRespawnMinDelay() *
-/// RAID_MIN_RESPAWN_MULTIPLIER` (and the same for max) *before* the window is
-/// rolled — so halving the multipliers halves the wait. Only the DB-backed
-/// bosses go through that manager, which the sibling test below pins.
 #[test]
 fn raid_respawn_multipliers_scale_a_boss_window_before_it_is_rolled() {
     let respawn_delay_ticks = |mult: f64| {
@@ -110,13 +102,10 @@ fn raid_respawn_multipliers_scale_a_boss_window_before_it_is_rolled() {
         boss_respawn::resolve_boot(&mut world, &Vec::new());
         let oid = live_boss(&mut world).expect("boss placed");
         death::npc_do_die(&mut world, oid, 0);
-        // `Npc.doDie` → `updateStatus` schedules it; the decay adds nothing.
         death::handle_npc_decay(&mut world, oid);
         npc_respawn_delay(&world)
     };
 
-    // The spawn line says 86 400 s with no random spread, so the roll is exact
-    // and the multiplier is the only thing that can move the number.
     assert_eq!(
         respawn_delay_ticks(1.0),
         86_400 * 10,
@@ -130,15 +119,11 @@ fn raid_respawn_multipliers_scale_a_boss_window_before_it_is_rolled() {
     assert_eq!(respawn_delay_ticks(2.0), 172_800 * 10);
 }
 
-/// The other half of that rule: an *ordinary* spawn line respawns through
-/// `Spawn.decreaseCount`, which never sees the raid multipliers. Without the
-/// `db_saved` guard the multiplier would rescale every mob in the world.
 #[test]
 fn the_raid_respawn_multipliers_leave_ordinary_spawns_alone() {
     let (mut world, _db, _l) = boss_world();
     world.cfg.npc.raid_min_respawn_multiplier = 0.5;
     world.cfg.npc.raid_max_respawn_multiplier = 0.5;
-    // Same line, but not DB-backed.
     world.data.spawn_data.spawns[0].groups[0].npcs[0].db_save = false;
     game_loop::npc::spawn::spawn_all(&mut world);
     let oid = live_boss(&mut world).expect("a non-dbSave line spawns statically");
@@ -152,10 +137,6 @@ fn the_raid_respawn_multipliers_leave_ordinary_spawns_alone() {
     );
 }
 
-/// `DatabaseSpawnManager` owns a `dbSave` boss's respawn: `Npc.doDie` rolls
-/// it at the death, so the wait does not start only when the corpse decays,
-/// and `Npc.onDecay` skips `decreaseCount` for it — the decay adds no second
-/// respawn, and a boss deleted alive does not come back.
 #[test]
 fn a_db_boss_respawn_runs_from_its_death_and_once() {
     let (mut world, _db, _l) = boss_world();
@@ -192,8 +173,8 @@ fn a_db_boss_respawn_runs_from_its_death_and_once() {
 
 #[test]
 fn static_pass_defers_db_save_spawns_instead_of_placing_them() {
-    // The whole ownership split: `spawn_all` must NOT place a dbSave boss, or
-    // the DB restore below would double-spawn it.
+    // `spawn_all` must not place a `dbSave` boss, or the DB restore would spawn
+    // it twice.
     let (mut world, _db, _l) = boss_world();
 
     game_loop::npc::spawn::spawn_all(&mut world);
@@ -233,15 +214,12 @@ fn boss_with_no_stored_row_spawns_at_full_hp_and_is_persisted() {
     );
 }
 
-/// The boss a restart finds in `npc_respawns`: alive, it comes back with its
-/// stored HP and MP, clamped to the template's; past its time, as a fresh one
-/// (Java wrote 0 HP for the dead row; restoring it would leave a corpse); on
-/// its timer still, not at all.
+/// A dead boss's row stores 0 HP, so past its time it must come back fresh, not
+/// from the stored values.
 #[test]
 fn a_restart_reads_the_boss_from_its_row() {
     const HOUR: i64 = 3_600_000;
     let now = commons::util::now_millis();
-    // The last column: the HP and MP it stands with, at most its maximum.
     for (label, respawn_time, hp, mp, stands) in [
         ("wounded", 0, 1200.0, 300.0, Some((1200.0, 300.0))),
         (
@@ -269,7 +247,6 @@ fn a_restart_reads_the_boss_from_its_row() {
             world.boss_spawn_refs.contains_key(&BOSS_ID),
             "{label}: tracked for its next respawn"
         );
-        // `live_boss` takes no corpse.
         let boss = live_boss(&mut world).map(|oid| *world.vitals(oid));
         assert_eq!(boss.is_some(), stands.is_some(), "{label}: placed");
         if let (Some(v), Some((hp, mp))) = (boss, stands) {
@@ -285,9 +262,8 @@ fn killing_a_boss_banks_its_absolute_respawn_time() {
     game_loop::npc::spawn::spawn_all(&mut world);
     boss_respawn::resolve_boot(&mut world, &Vec::new());
     let oid = live_boss(&mut world).expect("spawned");
-    let _ = drain_db(&mut db); // discard the spawn-time insert
+    let _ = drain_db(&mut db);
 
-    // Kill it: `Npc.doDie` banks the time, the corpse need not decay.
     death::npc_do_die(&mut world, oid, 0);
 
     let mut cmds = drain_db(&mut db).into_iter();
@@ -307,7 +283,6 @@ fn killing_a_boss_banks_its_absolute_respawn_time() {
     else {
         panic!("a dbSave boss's death must write its respawn row");
     };
-    // 24 h out, give or take the moment the test ran.
     let expected = commons::util::now_millis() + 86_400 * 1000;
     assert!(
         (banked - expected).abs() < 60_000,
@@ -316,9 +291,6 @@ fn killing_a_boss_banks_its_absolute_respawn_time() {
     );
 }
 
-/// Only `dbSave` spawns are DB-owned; a normal mob dying must not touch the
-/// table (there are tens of thousands of them). The same spawn line is killed
-/// with the flag and without.
 #[test]
 fn an_ordinary_monster_death_writes_no_respawn_row() {
     for db_save in [true, false] {
@@ -363,10 +335,6 @@ fn shutdown_flushes_living_boss_hp() {
     );
 }
 
-/// `npc.deleteMe()` on a living spawn-list NPC runs `onDecay`, so its spawn
-/// line respawns it (`Spawn.decreaseCount`), as a corpse's decay does. A
-/// script that removes a spawned NPC (Q10764's chained spirits) does not take
-/// it out of the world for good.
 #[test]
 fn deleting_a_living_spawn_list_npc_schedules_its_respawn() {
     let (mut world, _db, _l) = boss_world();

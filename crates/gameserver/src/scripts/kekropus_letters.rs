@@ -1,47 +1,29 @@
-//! The logic of the Kekropus' Letter quests from A Clue Completed (10393) to
-//! The Dragon's Transition (10530): the letter sends the player to somebody
-//! in a town, who gives a second scroll and sends them on to somebody at the
-//! hunting ground, who gives the reward. The letter part is [`Letter`]'s.
-//!
-//! Each quest file holds its [`KekropusLetter`] as `QUEST`; the logic is
-//! here once. The first letter (10390) runs differently and keeps its own.
-
 use super::quests::letter_quest::Letter;
 use super::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const INVISIBLE_NPC: i32 = 19543;
 
-/// On sight of the hunting ground's npc: a player at `cond` reads on the screen
-/// what a good place it is.
 pub(super) fn welcome(ctx: &mut QuestCtx, cond: i32, good_hunting_zone: i32) {
     if ctx.player != 0 && ctx.has_qs() && ctx.is_cond(cond) {
         ctx.send_screen_message_npc_string(good_hunting_zone, TOP_CENTER, 6000);
     }
 }
 
-/// What one letter differs from the others in.
 pub(super) struct KekropusLetter {
     pub name: &'static str,
     pub html_dir: &'static str,
-    /// The fields Java's constructor sets; the quest's id is its `quest_id`.
     pub letter: Letter,
-    /// Who the letter sends the player to, and who that one sends them on
-    /// to. Their pages are `<npc id>-NN`.
+    /// The town NPC and the hunting ground NPC; their pages are `<npc id>-NN`.
     pub npcs: [i32; 2],
-    /// The extension of each one's pages.
     pub ext: [&'static str; 2],
-    /// The second one's page that pays: `02`, or `03` where a talk page
-    /// comes before it.
     pub reward_page: &'static str,
     /// The letter's scroll, and the one the first NPC gives.
     pub scrolls: [i32; 2],
-    /// Exp and SP, and the level from which they are paid.
+    /// (exp, SP), and the level from which they are paid.
     pub reward: (i64, i64),
     pub reward_level: i32,
-    /// The screen message shown with the reward.
     pub farewell: i32,
-    /// The one shown at the hunting ground, on the way to the second NPC.
     pub good_hunting_zone: i32,
 }
 

@@ -1,10 +1,6 @@
-//! What the quests around Nikola's relics share: Relic Exploration (183) and
-//! Contract Execution to Vain Conclusion (186 to 191), which pay alike.
-
 use crate::game_loop::quests::QuestCtx;
 
-/// Pays `adena`, and the experience and skill points to a player still below
-/// `max_level`, then finishes the quest.
+/// The experience and SP go only to a player still below `max_level`.
 pub(in crate::scripts) fn finish(
     ctx: &mut QuestCtx,
     adena: i64,

@@ -1,19 +1,10 @@
-//! The clan roster packets — `PledgeShowMemberListAll` and its
-//! `sendAllTo` burst — whose online flags are resolved live against the
-//! session table.
-
 use commons::network::PacketWriter;
 use commons::number::ToNumber;
 
 use network::server_packets::{PledgeStanding, opcodes, pledge_show_member_list_update};
 
-/// Port of `serverpackets/PledgeShowMemberListAll` — the whole clan roster,
-/// with per-member online status resolved live against the world registry.
-///
-/// Salvation sends one packet for every member whatever their unit: the
-/// sub-pledge flag, unit id, sex, race and sponsor fields are all hard 0, and
-/// the unit a member sits in follows as a [`pledge_show_member_list_update`]
-/// (see [`pledge_show_member_list_send_all`]).
+/// One packet lists every member with the unit fields all 0; a member's unit
+/// follows in a [`pledge_show_member_list_update`].
 pub(crate) fn pledge_show_member_list_all(
     server_id: i32,
     clan: &data::model::clan::Clan,
@@ -24,7 +15,7 @@ pub(crate) fn pledge_show_member_list_all(
     w.write_u8(opcodes::PLEDGE_SHOW_MEMBER_LIST_ALL);
     w.write_i32(0); // isSubPledge
     w.write_i32(clan.id);
-    w.write_i32(server_id); // Config.SERVER_ID
+    w.write_i32(server_id);
     w.write_i32(0);
     w.write_string(&clan.name);
     w.write_string(clan.leader_name());
@@ -45,12 +36,7 @@ pub(crate) fn pledge_show_member_list_all(
     w.into_bytes()
 }
 
-/// Java `PledgeShowMemberListAll.sendAllTo(player)`: the roster, then an
-/// update for every member outside the main pledge so the client files them
-/// under their unit.
-///
-/// A member counts as online when a client drives them — Java
-/// `ClanMember.isOnline` is false for a detached client, so an offline shop
+/// A member counts as online only when a client drives them: an offline shop
 /// shows as offline.
 pub(crate) fn pledge_show_member_list_send_all(
     server_id: i32,

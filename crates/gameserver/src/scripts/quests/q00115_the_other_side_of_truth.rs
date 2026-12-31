@@ -1,23 +1,3 @@
-//! The Other Side of Truth (115) — port of
-//! `dist/game/data/scripts/quests/Q00115_TheOtherSideOfTruth/`: Rafforty in
-//! the Frozen Labyrinth, Misa's letter, the four ice sculptures and the
-//! tablet pieces, and Kier's report.
-//!
-//! The four sculptures keep their visits in the `ex` bits (1, 2, 4, 8).
-//! Java writes the same rules out once per sculpture; the port writes them
-//! once, by bit. Visiting two sculptures moves on, the third offers its
-//! tablet piece, the fourth ends the search.
-//!
-//! F184: the first sculpture's "already visited" check is always true
-//! (`ex % 2 <= 1`), so talking to it twice marked it again and the record
-//! read as if another sculpture had been seen; the third sculpture's "leave
-//! the piece" button checks a different pair from its page (12 for 10), so
-//! it did nothing for one pair and marked the sculpture twice for another;
-//! and Misa, Kier and the sculptures offer Rafforty's start page. The port
-//! checks the sculpture's own bit, takes the pairs its page offers, and only
-//! Rafforty offers the quest. F176: the start button checks nothing; the
-//! port checks the level. Round 22: every page answers at its own NPC.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::util::lookup;
@@ -25,7 +5,6 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00115_TheOtherSideOfTruth";
 
-// NPCs
 const MISA: i32 = 32018;
 const RAFFORTY: i32 = 32020;
 const ICE_SCULPTURE1: i32 = 32021;
@@ -33,7 +12,6 @@ const KIER: i32 = 32022;
 const ICE_SCULPTURE2: i32 = 32077;
 const ICE_SCULPTURE3: i32 = 32078;
 const ICE_SCULPTURE4: i32 = 32079;
-// Items
 const MISAS_LETTER: i32 = 8079;
 const RAFFORTYS_LETTER: i32 = 8080;
 const PIECE_OF_TABLET: i32 = 8081;
@@ -42,7 +20,6 @@ const REPORT_PIECE: i32 = 8082;
 const MIN_LEVEL: i32 = 53;
 const EX: &str = "ex";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32020-03.htm")];
 
 const TALK_NPCS: &[i32] = &[
@@ -57,7 +34,7 @@ const TALK_NPCS: &[i32] = &[
 
 pub struct Q00115TheOtherSideOfTruth;
 
-/// The bit each sculpture sets.
+/// The bit each sculpture sets in the `ex` quest variable.
 const SCULPTURE_BITS: [(i32, i32); 4] = [
     (ICE_SCULPTURE1, 1),
     (ICE_SCULPTURE2, 2),
@@ -65,8 +42,6 @@ const SCULPTURE_BITS: [(i32, i32); 4] = [
     (ICE_SCULPTURE4, 8),
 ];
 
-/// `ex` names this sculpture as the third of four: it is unseen and exactly
-/// two others are seen.
 fn is_third(ex: i32, bit: i32) -> bool {
     ex & bit == 0 && (ex & 15).count_ones() == 2
 }
@@ -114,9 +89,6 @@ impl QuestScript for Q00115TheOtherSideOfTruth {
         if !ctx.has_qs() {
             return None;
         }
-        // J, fixed: Java acts on whichever NPC was last talked to; Rafforty's,
-        // Misa's and Kier's pages answer at their own NPC (the sculptures'
-        // pages already go by the sculpture's bit).
         let owner = if event.starts_with("32021-") {
             ctx.npc_id
         } else if event.starts_with("finish") {

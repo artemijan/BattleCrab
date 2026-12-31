@@ -1,27 +1,9 @@
-//! The three pet-ticket quests: Help the Uncle! (42), Help the Sister! (43)
-//! and Help the Son! (44), ports of `quests/Q0004N_HelpThe*`.
-//!
-//! Each is the same quest: the relative wants a tool, then thirty pieces
-//! from some monsters, which he joins into one thing; a second NPC looks at
-//! it, and the relative pays with a Pet Ticket. They differ in the two
-//! NPCs, the monsters, the items, the level, and in what the relative says
-//! to a player whose tool is gone.
-//!
-//! F60: in Java 43 and 44 hand the ticket out without checking the cond;
-//! all three check for 5 here, as 42 does.
-//!
-//! The pages are named `<npc id>-<page>`.
-//!
-//! Each quest file holds its `PetTicketQuest` as `QUEST`; the logic is here
-//! once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 fn has(ctx: &QuestCtx, item: i32) -> bool {
     ctx.quest_items_count(item) > 0
 }
 
-/// What one of the three differs from the others in.
 pub(in crate::scripts) struct PetTicketQuest {
     pub id: i32,
     pub name: &'static str,
@@ -31,13 +13,10 @@ pub(in crate::scripts) struct PetTicketQuest {
     pub talk_npcs: [i32; 2],
     pub monsters: &'static [i32],
     pub min_level: i32,
-    /// The tool the relative asks for first.
     pub tool: i32,
     /// The joined thing, then the piece the monsters drop.
     pub quest_items: [i32; 2],
     pub pet_ticket: i32,
-    /// The relative's page for a player who no longer has the tool when he
-    /// hands it over. Help the Sister! has none and shows the no-quest page.
     pub no_tool_page: Option<&'static str>,
 }
 

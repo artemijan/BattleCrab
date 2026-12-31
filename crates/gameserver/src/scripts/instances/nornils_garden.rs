@@ -1,12 +1,5 @@
-//! Nornil's Garden (instance 231) — port of
-//! `dist/game/data/scripts/instances/NornilsGarden/NornilsGarden.java`: three
-//! halls of Boz generators and the clones they make, then Spicula Zero.
-//!
-//! F220: the garden could not be finished. The checks that open the second
-//! and third doors hung on the generator that had just been destroyed, and
-//! went with its remains after seven seconds, before their first run at
-//! fifteen and ten; here they hang on Spicula Zero. And the first generator
-//! could be destroyed from afar, before it had seen anybody and made a clone.
+//! The door checks hang on Spicula Zero: a destroyed generator's timers go with
+//! its remains before they can run.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
@@ -19,7 +12,6 @@ const TEMPLATE: i32 = 231;
 const BOZ_CORE: i32 = 33781;
 const SPICULA_ZERO: i32 = 25901;
 const BOZ_1: i32 = 19298;
-/// Four in the second hall, and two beside Spicula Zero.
 const BOZ_2: i32 = 19305;
 const BOZ_3: i32 = 19403;
 const CLONES: [i32; 6] = [19299, 19300, 19301, 19302, 19303, 19304];
@@ -28,8 +20,8 @@ const DOOR_1: i32 = 16_200_015;
 const DOOR_2: i32 = 16_200_016;
 const DOOR_3: i32 = 16_200_201;
 
-/// Dark Spheres, Wind, Thrust, Buster and Breath: the chance in a hundred,
-/// and the part of his HP at which Spicula Zero starts to use it.
+/// Skill, chance in a hundred, and the HP fraction from which Spicula Zero uses
+/// it.
 const ZERO_SKILLS: [((i32, i32), i32, f64); 5] = [
     ((15234, 1), 15, 0.95),
     ((15235, 1), 30, 0.75),
@@ -52,7 +44,6 @@ fn clones_alive(ctx: &QuestCtx, world: i32) -> bool {
         .any(|&id| !ctx.instance_alive_npcs(world, id).is_empty())
 }
 
-/// `world.getDoor(doorId).isOpen()`.
 fn door_open(ctx: &QuestCtx, world: i32, door_id: i32) -> bool {
     let Some(door) = ctx.instance_door(world, door_id) else {
         return false;
@@ -63,7 +54,7 @@ fn door_open(ctx: &QuestCtx, world: i32, door_id: i32) -> bool {
 
 impl QuestScript for NornilsGarden {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
+        // -1: an instance script, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -151,7 +142,6 @@ impl QuestScript for NornilsGarden {
                 ctx.cancel_timer(STAGE_3, npc, 0);
                 ctx.open_close_instance_door(world, DOOR_3, true);
             }
-            // Java stops the chase once the third door is open.
             CHECK_AGGRO
                 if !ctx.is_oid_dead(npc)
                     && !crate::game_loop::client::user_commands::in_combat(ctx.world, npc)
@@ -168,7 +158,6 @@ impl QuestScript for NornilsGarden {
         }
     }
 
-    /// The door shuts behind whoever attacks Spicula Zero.
     fn on_attack(&self, ctx: &mut QuestCtx) {
         let (npc, world) = (ctx.npc, ctx.npc_instance());
         if ctx.instance_template(world) == TEMPLATE {

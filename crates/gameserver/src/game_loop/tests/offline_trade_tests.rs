@@ -1,7 +1,3 @@
-//! Offline shops (`OfflineTradeUtil` + `OfflineTraderTable`): logging out with
-//! a store open leaves the shop standing, it keeps trading, and it survives a
-//! restart.
-
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::offline_trade;
@@ -9,13 +5,10 @@ use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::social::chat;
 use data::model::components::commerce::{PrivateStore, StoreItem};
 
-/// Turn the feature on the way `Custom/OfflineTrade.ini` does on this dist.
 fn enable_offline(world: &mut World) {
     let cfg = &mut world.cfg.offline_trade;
     cfg.trade_enable = true;
     cfg.craft_enable = true;
-    // The peace-zone gate needs real zone data to satisfy; the tests that care
-    // about it turn it on explicitly.
     cfg.mode_in_peace_zone = false;
     cfg.mode_no_damage = true;
     cfg.set_name_color = true;
@@ -27,12 +20,10 @@ fn enable_offline(world: &mut World) {
     cfg.enable_offline_command = true;
 }
 
-/// One inventory row: five D-grade crystals as object id 4242.
 fn crystal_row() -> data::model::char_data::ItemRow {
     item_row_at(4242, 1458, 5, "INVENTORY", 0)
 }
 
-/// Give `oid` a live sell store holding `count` of item 57 at `price`.
 fn open_sell_store(world: &mut World, oid: i32, item_object_id: i32, count: i64, price: i64) {
     world.objects.add_components(
         &oid,
@@ -54,7 +45,6 @@ fn open_sell_store(world: &mut World, oid: i32, item_object_id: i32, count: i64,
     }
 }
 
-/// `RequestPrivateStoreBuy` from client 2: two of shop 5001's crystals, at 100.
 fn buy_two(world: &mut World, crystal: i32) {
     let mut w = PacketWriter::new();
     w.write_i32(5001);
@@ -65,20 +55,15 @@ fn buy_two(world: &mut World, crystal: i32) {
     send(world, 2, cop::REQUEST_PRIVATE_STORE_BUY, w.into_bytes());
 }
 
-/// Player 5001 on client 1 with a store open.
 fn shopkeeper(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     let rx = ingame_player(world, 1, 5001, 100, 200, 0);
-    // The fixture doesn't register the account the way `AuthLogin` does; the
-    // logout notice is keyed off that registration.
+    // The fixture does not register the account as a login would, and the
+    // logout notice depends on that registration.
     world.login.accounts_in_gameserver.insert("bob".into(), 1);
     open_sell_store(world, 5001, 4242, 3, 100);
     rx
 }
 
-/// **Logging out with a store open leaves the shop standing.** The session is
-/// gone (so the socket closed and the login server was told), but the `Player`
-/// stays in the world with its store, and the rows are written straight away
-/// because `StoreOfflineTradeInRealtime` is on.
 #[test]
 fn a_logout_with_a_store_open_leaves_the_shop_behind() {
     let (mut world, _db_tx, mut db_rx, mut link_rx) = test_world();
@@ -105,7 +90,6 @@ fn a_logout_with_a_store_open_leaves_the_shop_behind() {
         0x0080_8080,
         "OfflineSetNameColor recoloured the name"
     );
-    // Java `GameClient.onDisconnection` sends the account logout either way.
     assert!(
         drain_rx(&mut link_rx)
             .iter()
@@ -135,10 +119,6 @@ fn a_logout_with_a_store_open_leaves_the_shop_behind() {
     );
 }
 
-/// **The ordinary logout**, the player leaving the world with nothing stored:
-/// without a store there is no shop to leave behind, and with
-/// `OfflineTradeEnable` off a store owner just logs out too (Java's
-/// `canSetShop` stays false).
 #[test]
 fn a_logout_without_a_store_or_the_feature_is_an_ordinary_logout() {
     for (label, trade_enable, has_store) in
@@ -169,9 +149,6 @@ fn a_logout_without_a_store_or_the_feature_is_an_ordinary_logout() {
     }
 }
 
-/// **A shopper sees the unattended shop.** It has no session, so the
-/// session-driven visibility scan would miss it — the `offline_traders` index
-/// is what puts its `CharInfo` on an arriving player's screen.
 #[test]
 fn an_arriving_player_sees_the_unattended_shop() {
     let (mut world, _db_tx, ..) = test_world();
@@ -180,7 +157,6 @@ fn an_arriving_player_sees_the_unattended_shop() {
     open_sell_store(&mut world, 5001, 4242, 3, 100);
     handle_logout(&mut world, 1);
 
-    // A second player logs in right next to it.
     let mut buyer_rx = ingame_player(&mut world, 2, 5002, 120, 200, 0);
     drain(&mut buyer_rx);
     visibility::on_enter_world(&world, 2, 5002);
@@ -191,7 +167,6 @@ fn an_arriving_player_sees_the_unattended_shop() {
     assert!(saw, "the shop is drawn for the arriving player");
 }
 
-/// The shop of `oid` is no more, nor its keeper in the world, nor its rows.
 #[track_caller]
 fn assert_shop_gone(world: &World, db_rx: &mut db::CmdRx, oid: i32, why: &str) {
     assert!(!world.offline_traders.contains_key(&oid), "{why}");
@@ -207,9 +182,6 @@ fn assert_shop_gone(world: &World, db_rx: &mut db::CmdRx, oid: i32, why: &str) {
     );
 }
 
-/// **The shop keeps trading, and selling out ends it.** A purchase rewrites the
-/// stored rows (`onTransaction`); emptying the store closes it, and
-/// `OfflineDisconnectFinished` takes the seller out of the world.
 #[test]
 fn buying_out_an_unattended_shop_sends_it_home() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
@@ -226,7 +198,6 @@ fn buying_out_an_unattended_shop_sends_it_home() {
     assert!(world.offline_traders.contains_key(&5001));
     drain_db(&mut db_rx);
 
-    // Buy 2 of the 4: the shop stays, its rows are rewritten with what's left.
     buy_two(&mut world, crystal);
 
     assert!(
@@ -242,14 +213,12 @@ fn buying_out_an_unattended_shop_sends_it_home() {
     assert_eq!(items, vec![(crystal, 2, 100)], "two crystals left");
     assert_eq!(world.bag(5002).count_of(1458), 2, "the buyer got them");
 
-    // Buy the rest: the store empties, so the shop goes home.
     buy_two(&mut world, crystal);
 
     let why = "OfflineDisconnectFinished: a sold-out shop leaves";
     assert_shop_gone(&world, &mut db_rx, 5001, why);
 }
 
-/// **`OfflineModeNoDamage`**: an unattended shop cannot be hurt.
 #[test]
 fn an_unattended_shop_takes_no_damage() {
     let (mut world, _db_tx, ..) = test_world();
@@ -265,10 +234,8 @@ fn an_unattended_shop_takes_no_damage() {
     combat::player_receive_damage(&mut world, 5001, 5002, 300.0);
     assert_eq!(world.vitals(5001).cur_hp, 500.0, "the hit is nullified");
 
-    // With the config off the same hit lands — and Java's `reduceHp` then runs
-    // its "attacked players in craft/shops stand up" branch, which clears the
-    // store type; with `OfflineDisconnectFinished` that takes the whole
-    // unattended shop out of the world. So one hit ends it.
+    // A hit makes an attacked shopkeeper stand up and clears the store, so with
+    // `OfflineDisconnectFinished` one hit removes the unattended shop.
     world.cfg.offline_trade.mode_no_damage = false;
     combat::player_receive_damage(&mut world, 5001, 5002, 300.0);
     assert!(
@@ -278,8 +245,6 @@ fn an_unattended_shop_takes_no_damage() {
     assert!(!world.offline_traders.contains_key(&5001));
 }
 
-/// **The `.offline` command**: it asks for confirmation, and only the "yes"
-/// reply hands the player over to offline mode. Without a store it refuses.
 #[test]
 fn the_offline_command_confirms_before_detaching() {
     let (mut world, _db_tx, ..) = test_world();
@@ -287,7 +252,6 @@ fn the_offline_command_confirms_before_detaching() {
     let mut rx = ingame_player(&mut world, 1, 5001, 100, 200, 0);
     drain(&mut rx);
 
-    // No store yet: "Private store already closed." and nothing happens.
     chat::handle_say2(
         &mut world,
         1,
@@ -302,7 +266,6 @@ fn the_offline_command_confirms_before_detaching() {
     );
     assert!(world.clients.contains_key(&1));
 
-    // With a store open: a ConfirmDlg, and the player is still connected.
     open_sell_store(&mut world, 5001, 4242, 3, 100);
     chat::handle_say2(
         &mut world,
@@ -319,11 +282,9 @@ fn the_offline_command_confirms_before_detaching() {
     );
     assert!(world.clients.contains_key(&1), "asking is not leaving");
 
-    // "No" changes nothing.
     send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(125, 0, 0));
     assert!(world.clients.contains_key(&1), "answer 0 is a no-op");
 
-    // "Yes" hands over to offline mode.
     send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(125, 1, 0));
     assert!(!world.clients.contains_key(&1), "the client detached");
     assert!(
@@ -332,9 +293,6 @@ fn the_offline_command_confirms_before_detaching() {
     );
 }
 
-/// **A restart is invisible to shoppers.** The stored rows rebuild the whole
-/// character and re-open its store; an expired one (`OfflineMaxDays`) is
-/// dropped instead.
 #[test]
 fn stored_shops_come_back_at_boot() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
@@ -355,14 +313,14 @@ fn stored_shops_come_back_at_boot() {
         vec![
             db::OfflineTraderRow {
                 char: chr,
-                time: now - 3_600_000, // an hour ago
+                time: now - 3_600_000,
                 store_type: 1,
                 title: "cheap crystals".into(),
                 items: vec![(4242, 5, 250)],
             },
             db::OfflineTraderRow {
                 char: expired,
-                time: now - 8 * 86_400_000, // eight days ago
+                time: now - 8 * 86_400_000,
                 store_type: 1,
                 title: "stale".into(),
                 items: vec![],
@@ -395,8 +353,6 @@ fn stored_shops_come_back_at_boot() {
     let why = "the eight-day-old shop is past OfflineMaxDays";
     assert_shop_gone(&world, &mut db_rx, 5002, why);
 
-    // `RestoreOffliners = False` — the rows are read (the DB thread has no
-    // config) but nothing comes back.
     let (mut world, _db_tx, ..) = test_world();
     enable_offline(&mut world);
     world.cfg.offline_trade.restore_offliners = false;
@@ -416,9 +372,6 @@ fn stored_shops_come_back_at_boot() {
     );
 }
 
-/// A sell line names an *instance*: if the character no longer holds it, the
-/// line is dropped rather than resurrecting a phantom item (Java's
-/// `addItem(...) == null → continue`).
 #[test]
 fn a_restored_line_needs_the_item_to_still_exist() {
     let (mut world, _db_tx, ..) = test_world();
@@ -446,9 +399,6 @@ fn a_restored_line_needs_the_item_to_still_exist() {
     assert_eq!(store.items[0].object_id, 4242);
 }
 
-/// Logging back in for real clears the shop's rows (Java `EnterWorld`'s
-/// `onTransaction(player, true, false)`), so a restart doesn't resurrect a shop
-/// its owner already took down.
 #[test]
 fn entering_the_world_clears_the_stored_shop() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
@@ -466,13 +416,6 @@ fn entering_the_world_clears_the_stored_shop() {
     );
 }
 
-/// **Teleporting an unattended shop completes inline** (Java: `if (!isPlayer()
-/// || client.isDetached()) onTeleported()`).
-///
-/// A detached character has no client to answer `Appearing`, so without this
-/// the `teleporting` flag is set and never cleared — and it gates position
-/// validation, while the watchdog cannot clear it either. A GM-teleported shop
-/// was left in a state nothing short of a relog could resolve.
 #[test]
 fn teleporting_an_offline_shop_completes_without_a_client() {
     let (mut world, _db_tx, ..) = test_world();
@@ -481,12 +424,10 @@ fn teleporting_an_offline_shop_completes_without_a_client() {
     open_sell_store(&mut world, 5001, 4242, 3, 100);
     drain(&mut rx);
 
-    // Detach: the shop stands, the session is gone.
     send(&mut world, 1, cop::DLG_ANSWER, dlg_answer_body(125, 1, 0));
     assert!(!world.clients.contains_key(&1), "detached");
     assert!(world.offline_traders.contains_key(&5001));
 
-    // Teleport it, as `//teleportto` or a restart point would.
     crate::game_loop::death::teleport_player(&mut world, 5001, 9000, 9000, -1000);
 
     let p = world.player(5001);
@@ -502,13 +443,6 @@ fn teleporting_an_offline_shop_completes_without_a_client() {
     );
 }
 
-/// `OfflineAbnormalEffect` marks an unattended shop with a visual effect —
-/// **one** of the configured names, drawn at random per trader, which is what
-/// gives a row of shops a mix rather than a uniform glow.
-///
-/// It lands on `AdminVisuals` because the effect has no buff behind it: the
-/// shop shows the marker without gaining anything. The `visual_effects` fold
-/// is what every outgoing packet reads, so asserting there covers the wire.
 #[test]
 fn an_offline_shop_wears_one_of_the_configured_abnormal_effects() {
     const FLAME: i16 = 1;
@@ -524,15 +458,11 @@ fn an_offline_shop_wears_one_of_the_configured_abnormal_effects() {
         abnormal::visual_effects(&world, 5001)
     };
 
-    // The zero case first: with the list empty — as this dist ships it — the
-    // shop wears nothing, so the assertion below is about the config and not
-    // about some effect the shop picks up on its own.
     assert!(
         open_shop(Vec::new()).is_empty(),
         "an empty list marks nothing"
     );
 
-    // Exactly one is applied, even though two are configured.
     let worn = open_shop(vec![FLAME, STIGMA]);
     assert_eq!(worn.len(), 1, "Java picks one at random, not all of them");
     assert!(
@@ -540,13 +470,9 @@ fn an_offline_shop_wears_one_of_the_configured_abnormal_effects() {
         "and it is one of the configured ones: {worn:?}"
     );
 
-    // A single-entry list is deterministic, so this pins the id end to end.
     assert_eq!(open_shop(vec![STIGMA]), vec![STIGMA]);
 }
 
-/// The shops are read with the rest of the boot data. Items stored for an owner
-/// before the shop opens (a refund, an expired letter) are not in that copy, and
-/// its first save wiped them.
 #[test]
 fn a_shop_restored_at_boot_has_what_was_delivered_during_it() {
     let (mut world, ..) = test_world();

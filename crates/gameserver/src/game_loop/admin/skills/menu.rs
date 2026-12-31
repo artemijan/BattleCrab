@@ -1,6 +1,3 @@
-//! The skill menu pages: by race, by class, the add list and the remove
-//! list.
-
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -11,13 +8,10 @@ use std::fmt::Write as _;
 
 use crate::game_loop::combat::target;
 
-/// Java `PlayerClass.getRace()` enum names, by race ordinal, for the races a
-/// player class can have (`StringUtil.enumToString` spells them for display).
 const PLAYER_RACES: [&str; 7] = [
     "HUMAN", "ELF", "DARK_ELF", "ORC", "DWARF", "KAMAEL", "ERTHEIA",
 ];
 
-/// `StringUtil.enumToString`: `DARK_ELF` → `Dark Elf`.
 fn enum_to_string(name: &str) -> String {
     name.split('_')
         .map(|w| {
@@ -31,22 +25,11 @@ fn enum_to_string(name: &str) -> String {
         .join(" ")
 }
 
-/// The number at `n`, `default` when it was left out; `None` for a token that
-/// is not one.
 fn number_or(args: &[&str], n: usize, default: i32) -> Option<i32> {
     args.get(n)
         .map_or(Some(default), |token| token.parse().ok())
 }
 
-/// `AdminSkill`'s skill-browser pages and HTML-menu commands:
-/// `//skill_list` (`charskills_add.htm`, one button per race),
-/// `//skill_race <RACE>` (its classes, coloured by class level),
-/// `//skill_class <CLASS> [page]` (the class's complete skill tree, seven per
-/// page), `//skill_add_list <CLASS> <skillId> [page]` (the levels of one skill,
-/// each an `admin_add_skill` link), `//skill_index <n>` (`skills/<n>.htm`) and
-/// `//remove_skills <page>` (the per-character remove list). A bare
-/// `//skill_index` or `//remove_skills` does nothing (Java's
-/// `StringIndexOutOfBoundsException`); an unknown race or class name likewise.
 pub(in crate::game_loop::admin) fn admin_skill_menu(
     world: &mut World,
     client_id: u32,
@@ -101,13 +84,10 @@ pub(in crate::game_loop::admin) fn admin_skill_menu(
             }
             None => skill_list_page(world, client_id),
         },
-        // `admin_skill_list`.
         _ => skill_list_page(world, client_id),
     }
 }
 
-/// `adminAddSkills`: the races in `PlayerClass.values()` order of first
-/// appearance. Only those with a class the menus list (`lists_class`).
 fn skill_list_page(world: &World, client_id: u32) {
     let mut races: Vec<i32> = Vec::new();
     for class_id in data::model::class_names::all_class_ids()
@@ -139,7 +119,6 @@ fn skill_list_page(world: &World, client_id: u32) {
     );
 }
 
-/// `adminAddRaceSkills`: the race's classes that have a skill tree.
 fn skill_race_page(world: &World, client_id: u32, race: i32) {
     let mut sb = String::new();
     for class_id in data::model::class_names::all_class_ids() {
@@ -177,14 +156,8 @@ fn skill_race_page(world: &World, client_id: u32, race: i32) {
     );
 }
 
-/// `AdminSkill.PAGE_LIMIT`.
 const SKILL_PAGE_LIMIT: usize = 7;
 
-/// `PageBuilder.build()` with the default page handler and `ButtonsStyle`
-/// over `rows` (already rendered): the body for `page` and the `%pages%`
-/// fill (empty for a single page). Java's body handler never advances its
-/// `row` counter, so every row came out on the black background; the port
-/// stripes them as the counter means to (J, fixed).
 fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
     let n = rows.len();
     let pages = n.div_ceil(SKILL_PAGE_LIMIT).to_i32();
@@ -210,7 +183,6 @@ fn paged(rows: &[String], page: i32, bypass: &str) -> (String, String) {
     (body, page_links)
 }
 
-/// A skill's icon and its name with `number` behind it, linked to `bypass`.
 fn skill_row(skill: &Skill, bypass: &str, number: i32) -> String {
     format!(
         "<tr><td height=40 width=40><img src=\"{}\" width=32 height=32></td><td width=190><font color=\"B09878\"><a action=\"bypass {bypass}\">{} ({number})</a></font></td></tr></table><img src=\"L2UI.SquareGray\" width=295 height=1>",
@@ -218,9 +190,6 @@ fn skill_row(skill: &Skill, bypass: &str, number: i32) -> String {
     )
 }
 
-/// `adminAddClassSkills`: one row per skill id of the class's complete tree
-/// (Java collects them in a `FxHashSet`, so its order is unspecified; sorted by
-/// id here so the pages read the same twice running).
 fn skill_class_page(world: &World, client_id: u32, class_id: i32, page: i32) {
     let enum_name = data::model::class_names::class_name(class_id).unwrap_or_default();
     let mut ids: Vec<i32> = world
@@ -260,8 +229,6 @@ fn skill_class_page(world: &World, client_id: u32, class_id: i32, page: i32) {
     );
 }
 
-/// `adminAddClassSkillList`: the levels of `skill_id` in the class's complete
-/// tree, in level order, each an `admin_add_skill <id> <level>` link.
 fn skill_add_list_page(world: &World, client_id: u32, class_id: i32, skill_id: i32, page: i32) {
     let enum_name = data::model::class_names::class_name(class_id).unwrap_or_default();
     let mut levels: Vec<i32> = world
@@ -300,19 +267,8 @@ fn skill_add_list_page(world: &World, client_id: u32, class_id: i32, skill_id: i
     );
 }
 
-/// Java `AdminSkill.removeSkillsPage` — the per-character, paginated skill list
-/// a GM clicks a skill out of. It is built in code rather than from a file
-/// because every row is a `bypass -h admin_remove_skill <id>` for a skill that
-/// particular character happens to know.
-///
-/// Java's paging is off-by-one in a way worth keeping: `maxPages` counts pages
-/// from 0, the links are written `P1..Pn` but pass `x` (0-based), and a `page`
-/// past the end is clamped to `maxPages` — which is one *past* the last valid
-/// index, so the highest link yields an empty table rather than the last page.
-/// Reproduced as-is; a GM clicking the last link sees what they see upstream.
-///
-/// The GM's target must be a player (`THAT_IS_AN_INCORRECT_TARGET` otherwise —
-/// a different message from the `INVALID_TARGET` the sibling pages use).
+/// Pages count from 0, and the highest link is one past the last valid page, so
+/// it shows an empty table.
 pub(super) fn remove_skills_page(world: &mut World, client_id: u32, page: usize) {
     const PER_PAGE: usize = 30;
 
@@ -325,8 +281,6 @@ pub(super) fn remove_skills_page(world: &mut World, client_id: u32, page: usize)
         send_sm_bare_to_client(world, client_id, sm_ids::THAT_IS_AN_INCORRECT_TARGET);
         return;
     };
-    // Java iterates `getAllSkills()`, whose order is the skill map's. Sort so a
-    // GM sees a stable list between refreshes rather than hash order.
     let skills = crate::game_loop::skills::known_skills(world, target);
 
     let mut max_pages = skills.len() / PER_PAGE;

@@ -9,12 +9,12 @@ use data::model::components::commerce::RecipeBook;
 use data::model::components::skills::SkillBook;
 use data::recipe_data::{RecipeHolder, RecipeProduct};
 
-const MATERIAL: i32 = 1869; // Iron Ore (stackable)
-const PRODUCT: i32 = 3; // Broadsword (weapon)
-const RECIPE_ITEM: i32 = 1786; // "Recipe: Broadsword" etc item
-const RECIPE_LIST: i32 = 2; // dwarven, 100% success
-const RECIPE_LIST_FAIL: i32 = 20; // dwarven, 0% success
-const RECIPE_LIST_RARE: i32 = 30; // dwarven, a two-item product group
+const MATERIAL: i32 = 1869;
+const PRODUCT: i32 = 3;
+const RECIPE_ITEM: i32 = 1786;
+const RECIPE_LIST: i32 = 2;
+const RECIPE_LIST_FAIL: i32 = 20;
+const RECIPE_LIST_RARE: i32 = 30;
 const RARE_PRODUCT: i32 = 4;
 
 fn etc_template(item_id: i32, name: &str, stackable: bool, handler: ItemHandler) -> ItemTemplate {
@@ -60,8 +60,6 @@ fn recipe(id: i32, success_rate: i32, product_group: Vec<RecipeProduct>) -> Reci
     }
 }
 
-/// Insert the item + recipe fixtures into a `cast_test_world`, and give the
-/// world a live object-id pool so crafted items can be allocated.
 fn install_fixtures(world: &mut World) {
     world.id_pool = 0x4000_0000..0x4000_0100;
     world
@@ -101,22 +99,19 @@ fn install_fixtures(world: &mut World) {
         100,
         vec![product(PRODUCT, 50.0), product(RARE_PRODUCT, 50.0)],
     ));
-    // The recipe item (1786) teaches whichever list `by_recipe_item_id` resolves;
-    // insert_for_test keys `by_item` by the last recipe with that recipe_item_id.
-    // Re-insert the canonical teaching target so learning maps to RECIPE_LIST.
+    // `insert_for_test` keys `by_item` by the last recipe with that recipe
+    // item, so the teaching target is re-inserted.
     world
         .data
         .recipes
         .insert_for_test(recipe(RECIPE_LIST, 100, vec![product(PRODUCT, 100.0)]));
 }
 
-/// The bare entry, level 1: no stats are pumped.
+/// A bare level 1 entry: no stats are pumped.
 fn put_in_book(world: &mut World, oid: i32, skill_id: i32) {
     world.comp_mut::<SkillBook>(oid).0.insert(skill_id, 1);
 }
 
-/// Using a recipe item registers it and consumes the item. Without the craft
-/// skill it is refused: no book change, and the item stays.
 #[test]
 fn a_recipe_item_is_learned_with_the_craft_skill_only() {
     let (mut world, ..) = cast_test_world();
@@ -136,7 +131,7 @@ fn a_recipe_item_is_learned_with_the_craft_skill_only() {
         server_packets::sm_ids::THE_RECIPE_CANNOT_BE_REGISTERED_YOU_DO_NOT_HAVE_THE_ABILITY_TO_CREATE_ITEMS
     ));
 
-    put_in_book(&mut world, 3001, 172); // Create Dwarven
+    put_in_book(&mut world, 3001, 172);
     use_item(&mut world, 9001);
     assert_eq!(
         world.comp::<RecipeBook>(3001).dwarven,
@@ -154,7 +149,6 @@ fn a_recipe_item_is_learned_with_the_craft_skill_only() {
     );
 }
 
-/// A player able to craft `recipe_id`, with material for five tries.
 fn self_crafter(world: &mut World, recipe_id: i32) -> UnboundedReceiver<bytes::Bytes> {
     self_crafter_with(world, recipe_id, 10)
 }
@@ -172,7 +166,6 @@ fn self_crafter_with(
     rx
 }
 
-/// Client 1 opens a manufacture store with these (recipe, cost) lines.
 fn open_workshop(world: &mut World, lines: &[(i32, i64)]) {
     let lines = lines
         .iter()
@@ -181,10 +174,7 @@ fn open_workshop(world: &mut World, lines: &[(i32, i64)]) {
     crafting::handle_list_set(world, 1, Some(lines));
 }
 
-/// What one self-craft takes, makes and says. A missing material aborts before
-/// anything is consumed; a failed roll consumes all the same; and
-/// `getRandomProduct` draws one product from the group by chance: a draw of 60
-/// walks past the first item's 50 and lands on the second.
+/// A draw of 60 walks past the first product's 50 and lands on the second.
 #[test]
 fn a_self_craft_takes_materials_and_mp_and_makes_one_product() {
     use server_packets::sm_ids;
@@ -192,12 +182,11 @@ fn a_self_craft_takes_materials_and_mp_and_makes_one_product() {
         label: &'static str,
         recipe: i32,
         materials: i64,
-        /// Lady Luck, success, crafting critical, then the product.
+        /// Rolls: Lady Luck, success, crafting critical, then the product.
         rolls: &'static [i32],
         made: [i64; 2],
         materials_left: i64,
         mp: f64,
-        /// The byte of `RecipeItemMakeInfo`, sent only after a craft.
         result: Option<u8>,
         said: i16,
     }
@@ -276,8 +265,6 @@ fn a_self_craft_takes_materials_and_mp_and_makes_one_product() {
     }
 }
 
-/// `addItem`'s over-capacity drop: a product that leaves the bag past its
-/// slot limit lands on the ground.
 #[test]
 fn a_product_into_a_full_bag_is_dropped() {
     let (mut world, ..) = cast_test_world();
@@ -306,22 +293,18 @@ fn a_product_into_a_full_bag_is_dropped() {
     assert!(has_sm(&out, server_packets::sm_ids::YOU_HAVE_DROPPED_S1));
 }
 
-/// Manufacture store end-to-end: a customer buys a craft from another player's
-/// store — product + materials on the customer, adena to the manufacturer, MP
-/// off the manufacturer.
 #[test]
 fn manufacture_store_craft_for_customer() {
     let (mut world, ..) = cast_test_world();
     install_fixtures(&mut world);
-    let mut m_rx = ingame_caster(&mut world, 1, 3001, 0, 0); // manufacturer
-    let mut c_rx = ingame_caster(&mut world, 2, 3002, 20, 0); // customer nearby
+    let mut m_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
+    let mut c_rx = ingame_caster(&mut world, 2, 3002, 20, 0);
     put_in_book(&mut world, 3001, 172);
     world.comp_mut::<RecipeBook>(3001).dwarven.push(RECIPE_LIST);
-    give_item(&mut world, 3002, 9101, MATERIAL, 10); // customer holds materials
-    give_item(&mut world, 3002, 9102, 57, 5000); // customer adena
+    give_item(&mut world, 3002, 9101, MATERIAL, 10);
+    give_item(&mut world, 3002, 9102, 57, 5000);
     let mp0 = mp_of(&world, 3001);
 
-    // Manufacturer opens a store selling the craft at 1000 adena.
     open_workshop(&mut world, &[(RECIPE_LIST, 1000)]);
     assert!(crafting::is_manufacture_owner(&world, 3001), "store active");
     drain(&mut m_rx);
@@ -360,8 +343,6 @@ fn shop_request(manufacturer: i32, recipe_id: i32, price: i64) -> cp::commerce::
     }
 }
 
-/// The buyer names the price they saw; a shop that changed it since refuses
-/// the craft outright.
 #[test]
 fn a_manufacture_craft_at_a_stale_price_is_refused() {
     let (mut world, ..) = cast_test_world();
@@ -382,8 +363,6 @@ fn a_manufacture_craft_at_a_stale_price_is_refused() {
     assert_eq!(cust.adena(), 5000);
 }
 
-/// `CRAFTING_CRITICAL` (Crafting Mastery) gives a successful craft's product
-/// twice.
 #[test]
 fn a_crafting_critical_doubles_the_product() {
     use data::model::components::stats::StatModifiers;
@@ -407,10 +386,6 @@ fn a_crafting_critical_doubles_the_product() {
     ));
 }
 
-/// Lady Luck (`tryLuck`) turns a recipe that can never succeed into a
-/// success, and fires Lucky Clover. The clover's trigger cast only disables
-/// it, while `tryLuck` looks for a reuse timestamp, so she can smile again
-/// straight away (Java's quirk, kept).
 #[test]
 fn lady_luck_saves_a_hopeless_craft() {
     use data::model::components::stats::BaseStats;
@@ -430,16 +405,15 @@ fn lady_luck_saves_a_hopeless_craft() {
         &drain(&mut rx),
         server_packets::sm_ids::LADY_LUCK_SMILES_UPON_YOU
     ));
-    advance_ticks(&mut world, 2); // the clover's trigger cast lands
+    advance_ticks(&mut world, 2);
 
-    // MP back up first: the 30 left is not more than the 30 the recipe takes.
+    // MP must be more than the recipe takes: 30 left is not enough for 30.
     world.vitals_mut(3001).cur_mp = 100.0;
     world.force_rolls([0, 99, 0]);
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
     let inv = world.bag(3001);
     assert_eq!(inv.count_of(PRODUCT), 2, "lucky again within the 1.5 s");
 
-    // An unlucky roll fails as the recipe says.
     world.vitals_mut(3001).cur_mp = 100.0;
     world.force_rolls([999_999, 99]);
     crafting::handle_make_self(&mut world, 1, RECIPE_LIST_FAIL, &[]);
@@ -449,8 +423,6 @@ fn lady_luck_saves_a_hopeless_craft() {
     ));
 }
 
-/// A manufacturer can't craft for hire past the shop's own guards: the
-/// book stays closed while the workshop is open.
 #[test]
 fn the_recipe_book_stays_shut_while_manufacturing() {
     let (mut world, ..) = cast_test_world();
@@ -470,23 +442,15 @@ fn the_recipe_book_stays_shut_while_manufacturing() {
     );
 }
 
-/// G19 `EnlargeSlot`: Expand Dwarven Craft (1368, real dist data) raises
-/// `dwarf_recipe_limit` via `Stat::RecipeDwarven`. Before this slice the
-/// effect fell through (unregistered `<effect name>`) and the skill did
-/// nothing — a book capped at the config base stayed capped forever.
-/// Learning it goes through the same `recompute_conditioned_passives` path
-/// `handle_request_acquire_skill` now calls, so this also exercises that a
-/// freshly learned passive contributes its stat immediately.
 #[test]
 fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
     let (mut world, ..) = cast_test_world();
     install_fixtures(&mut world);
     world.data.skill_data = dist::skills_owned();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    put_in_book(&mut world, 3001, 172); // Create Dwarven
+    put_in_book(&mut world, 3001, 172);
     give_item(&mut world, 3001, 9001, RECIPE_ITEM, 1);
 
-    // Fill the book to the config base limit with unrelated ids.
     let base = world.cfg.character.dwarf_recipe_limit;
     world.comp_mut::<RecipeBook>(3001).dwarven = (100..100 + base).collect();
     drain(&mut rx);
@@ -504,7 +468,6 @@ fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
         server_packets::sm_ids::UP_TO_S1_RECIPES_CAN_BE_REGISTERED
     ));
 
-    // Learn Expand Dwarven Craft lvl1 (+6, real dist data) and retry.
     put_in_book(&mut world, 3001, 1368);
     crate::game_loop::stats::passive_skills::recompute_conditioned_passives(&mut world, 3001);
     give_item(&mut world, 3001, 9002, RECIPE_ITEM, 1);
@@ -520,14 +483,8 @@ fn enlarge_slot_expand_dwarven_craft_raises_recipe_limit() {
     );
 }
 
-/// The `UserInfo` STATUS block's third byte is Salvation's
-/// `getCrystallizeGrade() != ItemGrade.NONE`: Crystallize (248) sets it, and
-/// Create Item (172), which Interlude also counted, no longer does. The byte
-/// is read off the `Crystallize` effect of the known skill's level, so the
-/// world carries the dist skills.
-///
-/// Rather than hard-code a byte offset into a block-structured packet, this
-/// builds the same `UserInfo` twice and compares.
+/// The third byte of STATUS says the player can crystallize: Crystallize (248)
+/// sets it, Create Item (172) does not.
 #[test]
 fn user_info_advertises_crystallize() {
     const OID: i32 = 7401;
@@ -566,19 +523,12 @@ fn user_info_advertises_crystallize() {
     }
 }
 
-/// Three more `UserInfo` fields that were hard-coded 0 while the state backing
-/// them existed: the **large clan crest** (mirrored onto the player like the
-/// small one, because the builder cannot reach `World.clans`), the **raid-boss
-/// points**, and the **cursed-weapon stage** that colours a wielder's name.
-///
-/// Each is read at its place in its own block, sent alone.
 #[test]
 fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     use data::enums::UserInfoType;
     const OID: i32 = 7402;
 
-    // One block's body, past the packet's 14-byte header and the block's
-    // own length.
+    // Past the packet's 14-byte header and the block's own length.
     let block = |world: &World, kind: UserInfoType| -> Vec<u8> {
         let v = crate::game_loop::character::player_info::player_view(world, OID)
             .expect("a live player");
@@ -588,8 +538,6 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     let (mut world, ..) = cast_test_world();
     let _rx = ingame_caster(&mut world, 1, OID, 0, 0);
 
-    // --- the large clan crest: Java `getClanCrestLargeId` shows it only for
-    // a clan holding a castle or a clan hall ---
     world.player_mut(OID).clan_id = 77;
     world.clans.insert(77, {
         let mut c = test_clan(77, OID);
@@ -612,7 +560,6 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     world.clans.get_mut(&77).unwrap().castle_id = 3;
     assert_eq!(clan_and_large_crest(&world), (77, 0x0A0B_0C0D));
 
-    // --- raid-boss points ---
     {
         let p = world.player_mut(OID);
         p.fame = 0x0102_0304;
@@ -628,7 +575,7 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
         (Some(0x0102_0304), Some(0x1112_1314))
     );
 
-    // --- the cursed-weapon stage: the last byte of INVENTORY_LIMIT ---
+    // The cursed-weapon stage is the last byte of INVENTORY_LIMIT.
     let stage = |world: &World| *block(world, UserInfoType::InventoryLimit).last().unwrap();
     world.player_mut(OID).cursed_weapon_equipped_id = 8190;
     assert_eq!(
@@ -636,7 +583,6 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
         0,
         "an unknown cursed weapon reports no stage"
     );
-    // Load the real Zariche/Akamanah definitions, then mark one wielded.
     world.data.cursed_weapons = data::CursedWeaponData::load_from(data::DIST_GAME).into();
     world.cursed_weapons = world.data.cursed_weapons.weapons.clone();
     let cw = world
@@ -651,8 +597,7 @@ fn user_info_carries_the_crest_raid_points_and_cursed_stage() {
     assert_eq!(stage(&world), 4, "12/3 = stage 4 (`CursedWeapon.getLevel`)");
 }
 
-/// The `RecipeShopManageList` in `out`: its type field, the book's recipe ids
-/// and the shop list's recipe ids.
+/// The list's type field, the book's recipe ids and the shop list's recipe ids.
 fn manage_list(out: &[Vec<u8>]) -> (i32, Vec<i32>, Vec<i32>) {
     let p = out
         .iter()
@@ -669,7 +614,6 @@ fn manage_list(out: &[Vec<u8>]) -> (i32, Vec<i32>, Vec<i32>) {
     (kind, book, shop)
 }
 
-/// A common recipe next to the dwarven fixtures.
 const RECIPE_LIST_COMMON: i32 = 40;
 
 fn install_common_recipe(world: &mut World) {
@@ -678,8 +622,6 @@ fn install_common_recipe(world: &mut World) {
     world.data.recipes.insert_for_test(common);
 }
 
-/// Java keeps `_manufactureItems` after the store closes, so the setup window
-/// lists the previous shop when it is opened again.
 #[test]
 fn the_manufacture_setup_shows_the_previous_shop() {
     let (mut world, ..) = cast_test_world();
@@ -700,8 +642,6 @@ fn the_manufacture_setup_shows_the_previous_shop() {
     assert_eq!(shop, vec![RECIPE_LIST], "the last shop is listed again");
 }
 
-/// Action 51 sends `RecipeShopManageList(player, false)`: a dwarf gets the
-/// common book, type 1, and only the common lines of the last shop.
 #[test]
 fn general_manufacture_opens_the_common_workshop_for_a_dwarf() {
     let (mut world, ..) = cast_test_world();
@@ -729,8 +669,6 @@ fn general_manufacture_opens_the_common_workshop_for_a_dwarf() {
     assert_eq!(shop, vec![RECIPE_LIST_COMMON]);
 }
 
-/// Action 51 has none of `RequestRecipeShopManageList`'s refusals: an empty
-/// book still opens the window. Playing dead is refused.
 #[test]
 fn general_manufacture_checks_only_alike_dead() {
     let (mut world, ..) = cast_test_world();
@@ -753,9 +691,8 @@ fn general_manufacture_checks_only_alike_dead() {
     ));
 }
 
-/// `RequestRecipeShopManageList` always builds `RecipeShopManageList(player,
-/// true)`: without Create Item the common book is sent, but the type field
-/// stays 0 and the shop list is filtered to dwarven recipes.
+/// `RequestRecipeShopManageList` is always the dwarven window: without Create
+/// Item it sends the common book, yet type 0 and only dwarven shop lines.
 #[test]
 fn the_manufacture_setup_without_create_item_keeps_the_dwarven_type() {
     let (mut world, ..) = cast_test_world();
@@ -777,18 +714,13 @@ fn the_manufacture_setup_without_create_item_keeps_the_dwarven_type() {
     assert!(shop.is_empty(), "common lines are filtered out");
 }
 
-/// **`RequestRecipeShopManagePrev` (0xC0) re-opens the seller's list**: the
-/// browse window's back button. Java reads the customer's target. None, or one
-/// beyond 250 units, is refused with `ActionFailed`, not answered with an empty
-/// window; a target with no shop is answered with an empty
-/// `RecipeShopSellList`.
 #[test]
 fn the_manufacture_back_button_resends_the_targets_list() {
     let (mut world, ..) = cast_test_world();
     let _near = self_crafter(&mut world, RECIPE_LIST);
     let _far = ingame_caster(&mut world, 3, 3003, 251, 0);
     let mut c_rx = ingame_caster(&mut world, 2, 3002, 0, 0);
-    // The number of lines in the list sent, or `None` for a refusal.
+    // The number of lines in the list sent, `None` for a refusal.
     let mut back = |world: &mut World| {
         drain(&mut c_rx);
         on_packet(world, 2, &[cop::REQUEST_RECIPE_SHOP_MANAGE_PREV]);
@@ -814,7 +746,6 @@ fn the_manufacture_back_button_resends_the_targets_list() {
     assert_eq!(back(&mut world), Some(1), "the shop's one line");
 }
 
-/// Destroying a negative count added to the offered stack.
 #[test]
 fn a_negative_offering_is_refused() {
     let (mut world, ..) = cast_test_world();

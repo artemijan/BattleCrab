@@ -1,6 +1,3 @@
-//! `data/MonsterBook.xml` — Java's `MonsterBookData`: the cards of the
-//! bestiary, each a monster, the faction it counts for and four rewards.
-
 use crate::enums::Faction;
 use crate::xml::{self, attr_i32, attr_str};
 use quick_xml::events::Event;
@@ -8,17 +5,14 @@ use tracing::info;
 
 pub const MONSTER_BOOK_FILE: &str = "data/MonsterBook.xml";
 
-/// `MonsterBookRewardHolder`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub struct CardReward {
     pub kills: i32,
     pub exp: i64,
     pub sp: i64,
-    /// Faction points.
     pub points: i32,
 }
 
-/// `MonsterBookCardHolder`.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Card {
     pub id: i32,

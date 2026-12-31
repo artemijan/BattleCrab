@@ -1,6 +1,3 @@
-//! Bosses, their creatures and the areas around them: one rule of one script
-//! each, by the original.
-
 use super::freya_line_tests::{feed_kegor, to_the_mine};
 use super::*;
 use crate::game_loop::helpers::is_dead;
@@ -13,8 +10,6 @@ use crate::scripts::ai::bosses::kelbim;
 
 const GATEKEEPER: i32 = 35506;
 
-/// With Venom dead the gatekeeper is deleted as he spawns, and stays away —
-/// no respawn every 60 s — until the siege's end brings Venom and him back.
 #[test]
 fn venoms_gatekeeper_stays_away_until_venom_lives() {
     let (mut world, _rx) = ti_world(80);
@@ -47,8 +42,6 @@ fn venoms_gatekeeper_stays_away_until_venom_lives() {
     assert_eq!(living(&world, GATEKEEPER).len(), 1, "and he stays");
 }
 
-/// A summon walking into Apherus' shut prison is sent to town, as a player
-/// is; a monster put there stays.
 #[test]
 fn a_summon_cannot_enter_the_shut_apherus_prison() {
     let (mut world, _rx) = ti_world(92);
@@ -60,15 +53,13 @@ fn a_summon_cannot_enter_the_shut_apherus_prison() {
 
     let monster = npc_here(&mut world, 20_001);
     relocate_npc(&mut world, monster, inside.0, inside.1, inside.2, 0);
-    // teleToLocation's z + 5.
+    // A teleport adds 5 to z.
     assert_eq!(
         pos_of(&world, monster),
         Some((inside.0, inside.1, inside.2 + 5))
     );
 }
 
-/// Any creature on a Seed of Annihilation way goes to its end, not only a
-/// player.
 #[test]
 fn a_monster_on_a_seed_of_annihilation_way_goes_to_its_end() {
     let (mut world, _rx) = ti_world(85);
@@ -77,9 +68,6 @@ fn a_monster_on_a_seed_of_annihilation_way_goes_to_its_end() {
     assert_eq!(pos_of(&world, monster), Some((-213_175, 182_648, -10_987)));
 }
 
-/// The fire going out sends every idle squad leader within 600 home, at
-/// the fire or not, and leaves their sleep/eat sign up. One who is fighting,
-/// or further away, does not mind it.
 #[test]
 fn a_campfire_going_out_sends_every_idle_leader_home() {
     let (mut world, _rx) = ti_world(85);
@@ -95,10 +83,7 @@ fn a_campfire_going_out_sends_every_idle_leader_home() {
     let idle = leader_at(SPOT.0 + 250);
     let busy = leader_at(SPOT.0 - 200);
     let far = leader_at(SPOT.0 + 900);
-    // Off his post by 100, so that home is somewhere to go.
     relocate_npc(&mut world, idle, SPOT.0 + 350, SPOT.1, SPOT.2, 0);
-    // The fire's first beat, 1 s after its spawn: 30 s + 0, then 1 of 2 or 4
-    // — it goes out. The rolls are pinned for that tick alone.
     advance_world(&mut world, 9);
     world.comp_mut::<NpcAi>(busy).intention = NpcIntention::Attack;
     world.force_rolls([0, 1]);
@@ -113,7 +98,6 @@ fn a_campfire_going_out_sends_every_idle_leader_home() {
     assert_eq!(dines(busy).0, 1, "the fighting one is left alone");
     assert_eq!(dines(far).0, 1, "and so is the one beyond 600");
 
-    // Three seconds later he walks back to his post.
     advance_world(&mut world, 31);
     let walk = world.objects.get_component::<Movement>(&idle);
     assert_eq!(
@@ -123,7 +107,6 @@ fn a_campfire_going_out_sends_every_idle_leader_home() {
     );
 }
 
-/// A clan dissolving leaves the castle sieges it signed up for.
 #[test]
 fn a_dissolved_clan_leaves_its_siege_registrations() {
     let (mut world, _db, _l) = combat_test_world();
@@ -137,8 +120,6 @@ fn a_dissolved_clan_leaves_its_siege_registrations() {
     assert!(!world.sieges[&3].is_registered(10));
 }
 
-/// 571–573: a kill below the count sends the NPC log list
-/// (`sendNpcLogList(killer)`).
 #[test]
 fn a_field_raid_kill_below_the_count_sends_the_npc_log() {
     const Q571: &str = "Q00571_SpecialMissionProofOfUnityFieldRaid";
@@ -150,7 +131,6 @@ fn a_field_raid_kill_below_the_count_sends_the_npc_log() {
     assert!(drain(&mut rx).iter().any(|p| is_ex(p, window)));
 }
 
-/// `MithrilMine` "BUFF": re-armed whatever Kegor's script value.
 #[test]
 fn kegors_blessing_timer_keeps_running_out_of_the_fight() {
     let (mut world, _rx) = ti_world(82);
@@ -161,8 +141,6 @@ fn kegors_blessing_timer_keeps_running_out_of_the_fight() {
     assert!(has_script_timer(&world, "MithrilMine", "BUFF", kegor));
 }
 
-/// Maguen `DIST_CHECK_TIMER`: once `IS_NEAR_PLAYER` is set, the check only
-/// re-arms; the colours do not start again.
 #[test]
 fn a_maguen_already_near_does_not_start_its_colours_again() {
     let (mut world, _rx) = ti_world(85);
@@ -182,8 +160,6 @@ fn a_maguen_already_near_does_not_start_its_colours_again() {
     assert!(!has_script_timer(&world, "Maguen", "COLOUR 1", maguen));
 }
 
-/// Kelbim's way opens at boot without the earthquake; his `unlock_kelbim`
-/// timer brings it.
 #[test]
 fn kelbim_quakes_only_by_his_timer() {
     let (mut world, _db, _l) = combat_test_world();
@@ -201,8 +177,6 @@ fn kelbim_quakes_only_by_his_timer() {
     );
 }
 
-/// A refused mercenary ticket clicked again is "no target change":
-/// `ValidateLocation(item)`, and only then.
 #[test]
 fn a_refused_ticket_clicked_again_validates_its_place() {
     use crate::game_loop::items::ground_items::{DropSource, spawn_ground_item};

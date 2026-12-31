@@ -1,8 +1,3 @@
-//! `ai/areas/DenOfEvil` — the Ragna Orc scripts. The zone's `DenOfEvil.java`
-//! itself (Kasha's Eye grid + effect-zone curse) is `@Disabled` on this dist
-//! and its eyes (18812–18814) have no spawns, so only the orcs are live
-//! content.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 use data::item_data::ADENA_ID;
@@ -11,8 +6,8 @@ const RAGNA_ORC_COMMANDER: i32 = 22694;
 const RAGNA_ORC_SEER: i32 = 22697;
 const RAGNA_ORC_HERO: i32 = 22693;
 
-/// The three leaders pick their escort at spawn from named `<minions>`
-/// groups — the generic escort path only spawns the default `"Privates"`.
+/// The leaders pick their escort from named `<minions>` groups; the generic
+/// escort path spawns only the default `"Privates"`.
 pub struct RagnaOrcLeaders;
 
 impl QuestScript for RagnaOrcLeaders {
@@ -52,7 +47,6 @@ impl QuestScript for RagnaOrcLeaders {
                 crate::game_loop::npc::minions::spawn_minion_group(ctx.world, npc, second);
             }
             RAGNA_ORC_SEER => {
-                // `"Privates" + getRandom(1, 2)`.
                 let group = if ctx.roll(2) == 0 {
                     "Privates1"
                 } else {
@@ -73,27 +67,19 @@ impl QuestScript for RagnaOrcLeaders {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Frightened Ragna Orc — the bribing coward
-// ---------------------------------------------------------------------------
-
 const FRIGHTENED_ORC: i32 = 18807;
-/// The small payout: 10 × 10 000 adena at 1 000-in-100 000.
 const ADENA_SMALL: i64 = 10_000;
 const CHANCE_SMALL: i32 = 1000;
-/// The jackpot: 10 × 1 000 000 at 10-in-100 000.
 const ADENA_BIG: i64 = 1_000_000;
 const CHANCE_BIG: i32 = 10;
-/// The vanish skill (6234) he casts before disappearing.
 const VANISH_SKILL: i32 = 6234;
 
-// The barks (client `NpcStringId`s).
-const SAY_BRIBE: i32 = 1_800_832; // Wait... save me, and I'll give you 10,000,000 adena!
-const SAY_SCARED: [i32; 2] = [1_800_833, 1_800_834]; // I don't want to fight / Is this really necessary?
-const SAY_THANKS: [i32; 2] = [1_800_835, 1_800_836]; // Th-thanks... / I'll give you 10,000,000 adena like I promised!
-const SAY_SORRY: [i32; 2] = [1_800_835, 1_800_871]; // Th-thanks... / Sorry, but this is all I have...
-const SAY_LIE: [i32; 2] = [1_800_837, 1_800_838]; // ...was a lie, see ya! / You're pretty dumb...
-const SAY_DEATH: [i32; 2] = [1_800_839, 1_800_840]; // A curse upon you! / I really didn't want to fight...
+const SAY_BRIBE: i32 = 1_800_832;
+const SAY_SCARED: [i32; 2] = [1_800_833, 1_800_834];
+const SAY_THANKS: [i32; 2] = [1_800_835, 1_800_836];
+const SAY_SORRY: [i32; 2] = [1_800_835, 1_800_871];
+const SAY_LIE: [i32; 2] = [1_800_837, 1_800_838];
+const SAY_DEATH: [i32; 2] = [1_800_839, 1_800_840];
 
 pub struct FrightenedRagnaOrc;
 
@@ -127,7 +113,6 @@ impl QuestScript for FrightenedRagnaOrc {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let msg = *ctx.pick(&SAY_DEATH);
         ctx.npc_say(msg);
-        // `cancelQuestTimer("say", npc, null)`, `("reward", npc, killer)`.
         let (npc, killer) = (ctx.npc, ctx.player);
         ctx.cancel_timer("say", npc, 0);
         ctx.cancel_timer("reward", npc, killer);
@@ -138,8 +123,6 @@ impl QuestScript for FrightenedRagnaOrc {
         match ctx.npc_script_value() {
             0 => {
                 ctx.set_npc_script_value(1);
-                // `startQuestTimer("say", (getRandom(5) + 3) * 1000, npc,
-                // null, true)`: the period is drawn once.
                 let period = (ctx.roll(5) + 3).to_u64() * 1000;
                 ctx.add_repeating_timer("say", period, npc, 0);
             }
@@ -159,14 +142,11 @@ impl QuestScript for FrightenedRagnaOrc {
         }
     }
 
-    /// Java keys these timers by NPC (and, for the reward, the attacker who
-    /// heard the bribe), so two players can each frighten an orc at once.
     fn on_timer_event(&self, ctx: &mut QuestCtx, name: &str) {
         let npc = ctx.npc;
         let dead = ctx.is_oid_dead(npc);
         match name {
             "say" => {
-                // Repeating while he is merely frightened (script value 1).
                 if dead || ctx.npc_script_value() != 1 {
                     ctx.cancel_timer("say", npc, 0);
                     return;
@@ -176,7 +156,6 @@ impl QuestScript for FrightenedRagnaOrc {
             }
             "reward" => {
                 if !dead && ctx.npc_script_value() == 2 {
-                    // Two separate draws, as Java makes them.
                     if ctx.roll(100_000) < CHANCE_BIG {
                         let msg = *ctx.pick(&SAY_THANKS);
                         ctx.npc_say(msg);
@@ -197,8 +176,6 @@ impl QuestScript for FrightenedRagnaOrc {
                 }
             }
             "despawn" => {
-                // Java plays a run-away intention in the same breath as
-                // `deleteMe` — the flight is unobservable, so just vanish.
                 ctx.delete_npc();
             }
             _ => {}
@@ -211,9 +188,6 @@ fn cast_vanish(ctx: &mut QuestCtx) {
     ctx.npc_cast(npc, npc, VANISH_SKILL, 1);
 }
 
-/// Java's `npc.dropItem(player, ADENA, n)` ten times: ten stacks scattered
-/// around him (`Npc.dropItem`'s ±70), each protected for the rescuer, no
-/// auto-loot branch.
 fn drop_adena(ctx: &mut QuestCtx, per_stack: i64) {
     for _ in 0..10 {
         ctx.drop_item_from_npc(ADENA_ID, per_stack);

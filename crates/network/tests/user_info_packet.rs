@@ -7,10 +7,6 @@ use data::model::components::space::{Collision, Position};
 use data::model::components::stats::{BaseStats, CombatStats, PlayerVitals, Speeds, Vitals};
 use network::user_info::user_info;
 
-/// The Interlude Java dump of a level 1 Human Mystic with Salvation's wire
-/// changes applied: the mask-bit count is 24, an absent attack element writes
-/// NONE, the SLOTS block is 11 bytes and `BASE_STATS` carries LUC and CHA.
-/// Compared block by block, so a failure names the block.
 #[test]
 fn user_info_test() {
     let gd = GameData::for_test();
@@ -30,7 +26,6 @@ fn user_info_test() {
             ..Default::default()
         },
     );
-    // In the world, so the SLOTS counts come off the (empty) stats.
     bundle.player.entered_world = true;
     bundle.position = Position {
         x: -90939,
@@ -80,7 +75,7 @@ fn user_info_test() {
     let blocks: Vec<(T, Vec<u8>)> = vec![
         (T::Relation, vec![0, 0, 0, 0]),
         (T::BasicInfo, vec![32, 0, 8, 0, 65, 0, 100, 0, 101, 0, 108, 0, 97, 0, 110, 0, 116, 0, 101, 0, 0, 0, 1, 10, 0, 0, 0, 10, 0, 0, 0, 1]),
-        // LUC 34 and CHA 41, the Human Mystic template's
+        // LUC 34 and CHA 41 are the Human Mystic template's.
         (T::BaseStats, vec![18, 0, 22, 0, 21, 0, 27, 0, 41, 0, 20, 0, 39, 0, 34, 0, 41, 0]),
         (T::MaxHpCpMp, vec![14, 0, 98, 0, 0, 0, 59, 0, 0, 0, 49, 0, 0, 0]),
         (T::CurrentHpMpCpExpSp, vec![38, 0, 98, 0, 0, 0, 59, 0, 0, 0, 49, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
@@ -93,12 +88,12 @@ fn user_info_test() {
         (T::Speed, vec![18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
         (T::Multiplier, vec![18, 0, 0, 0, 0, 0, 0, 0, 240, 63, 0, 0, 0, 0, 0, 0, 0, 0]),
         (T::ColRadiusHeight, vec![18, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-        // no attack element: NONE (-2)
+        // No attack element is -2.
         (T::AtkElemental, vec![5, 0, 254, 0, 0]),
         (T::Clan, vec![32, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
         (T::Social, vec![22, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
         (T::VitaFame, vec![15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
-        // 11 bytes, though the init size counts 9
+        // 11 bytes, though the init size counts 9.
         (T::Slots, vec![11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]),
         (T::Movements, vec![4, 0, 0, 1]),
         (T::Color, vec![10, 0, 255, 255, 255, 0, 119, 255, 255, 0]),
@@ -106,7 +101,6 @@ fn user_info_test() {
         (T::TrueHero, vec![9, 0, 0, 0, 0, 0, 0, 0, 0]),
     ];
 
-    // Clan id 0 and an empty inventory: relation 0 and weapon enchant 0.
     let packet = user_info(&bundle.view(), &gd, &CharacterConfig::default(), 0);
     let (got, mut rest) = packet.split_at(header.len());
     assert_eq!(got, header, "header");

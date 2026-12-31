@@ -1,9 +1,3 @@
-//! Purifying Souls (772) — port of
-//! `dist/game/data/scripts/quests/Q00772_PurifyingSouls/`: Fifty souls of
-//! darkness from the Land of Chaos for Quincy, and faint souls of light for
-//! more, daily, from 99. F176 on the start button. F237: the souls went to the
-//! killer, whoever of the party the quest was counted for.
-
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::MinLevel,
@@ -25,10 +19,8 @@ const ELMORES_NOBLE_BOX: i32 = 37022;
 const ENERGY_OF_DESTRUCTION: i32 = 35562;
 const MIN_LEVEL: i32 = 99;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33838-0.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, DoneToday, "33838-10.htm"),
     (ANY, Created, "33838-1.htm"),

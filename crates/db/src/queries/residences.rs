@@ -1,5 +1,3 @@
-//! Castle, siege, clan-hall, manor and cursed-weapon reads.
-
 use super::super::CursedWeaponRow;
 use super::super::ManorRow;
 use super::super::ResidenceFunctionRow;
@@ -11,7 +9,6 @@ use entities::entity;
 use entities::sea_orm::DatabaseConnection;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter, QueryOrder};
 
-/// `CursedWeaponsManager.restore`: every `cursed_weapons` state row.
 pub(crate) async fn load_cursed_weapons(db: &DatabaseConnection) -> Vec<CursedWeaponRow> {
     load_or_empty(db, entity::cursed_weapons::Entity::find(), |r| {
         CursedWeaponRow {
@@ -25,8 +22,6 @@ pub(crate) async fn load_cursed_weapons(db: &DatabaseConnection) -> Vec<CursedWe
     })
     .await
 }
-/// The **hired** mercenaries (`castle_siege_guards WHERE isHired=1`) — the
-/// postings the owning clan paid for between sieges.
 pub(crate) async fn load_hired_siege_guards(
     db: &DatabaseConnection,
 ) -> Vec<(i32, data::model::siege::SiegeSpawn)> {
@@ -36,9 +31,6 @@ pub(crate) async fn load_hired_siege_guards(
         .map(|(castle_id, g)| (castle_id, g.spawn))
         .collect()
 }
-/// The stationed siege guards (`castle_siege_guards WHERE isHired=0`) — the
-/// non-mercenary garrison spawned at siege start, with each row's
-/// `respawnDelay`.
 pub(crate) async fn load_siege_guards(
     db: &DatabaseConnection,
 ) -> Vec<(i32, data::model::siege::StationedGuard)> {
@@ -70,7 +62,6 @@ async fn load_guards_where(
     )
     .await
 }
-/// `Siege.loadSiegeClan`: every `siege_clans` row.
 pub(crate) async fn load_siege_clans(db: &DatabaseConnection) -> Vec<SiegeClanRow> {
     load_or_empty(db, entity::siege_clans::Entity::find(), |r| SiegeClanRow {
         castle_id: r.castle_id,
@@ -79,9 +70,6 @@ pub(crate) async fn load_siege_clans(db: &DatabaseConnection) -> Vec<SiegeClanRo
     })
     .await
 }
-/// `CastleManorManager.loadDb`: the `castle_manor_production` rows (seeds the
-/// manor sells) and the `castle_manor_procure` rows (crops it buys). Missing
-/// table → empty (the manor is simply unset).
 pub(crate) async fn load_manor(
     db: &DatabaseConnection,
 ) -> (Vec<ManorRow<SeedProduction>>, Vec<ManorRow<CropProcure>>) {
@@ -116,7 +104,6 @@ pub(crate) async fn load_manor(
     }
     (production, procure)
 }
-/// The `residence_functions` table — active hall function upgrades.
 pub(crate) async fn load_residence_functions(db: &DatabaseConnection) -> Vec<ResidenceFunctionRow> {
     load_or_empty(db, entity::residence_functions::Entity::find(), |r| {
         ResidenceFunctionRow {
@@ -128,8 +115,6 @@ pub(crate) async fn load_residence_functions(db: &DatabaseConnection) -> Vec<Res
     })
     .await
 }
-/// `Fort.load` and its siblings: every fortress with its functions, door
-/// upgrades and spawns, and the clans registered against each.
 pub(crate) async fn load_forts(
     db: &DatabaseConnection,
 ) -> (Vec<data::model::fort::Fort>, Vec<(i32, i32)>) {
@@ -231,7 +216,6 @@ pub(crate) async fn load_forts(
     .await;
     (forts, clans)
 }
-/// `Castle.loadFunctions`: every rented castle function.
 pub(crate) async fn load_castle_functions(
     db: &DatabaseConnection,
 ) -> Vec<(i32, i32, data::model::castle::CastleFunc)> {
@@ -250,7 +234,6 @@ pub(crate) async fn load_castle_functions(
     .await
 }
 
-/// `CastleManager.load`: every `castle` row.
 pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<data::model::castle::Castle> {
     load_or_empty(
         db,
@@ -261,9 +244,9 @@ pub(crate) async fn load_castles(db: &DatabaseConnection) -> Vec<data::model::ca
             side: r.side.parse().unwrap_or_default(),
             ticket_buy_count: r.ticket_buy_count,
             show_npc_crest: r.show_npc_crest == "true",
-            // Runtime-only in Java too — a restart clears it.
+            // Not stored: a restart clears it.
             first_mid_victory: false,
-            // `regTimeOver` is an enum('true','false'); default (missing) is true.
+            // A missing value counts as true.
             time_registration_over: r.reg_time_over != "false",
             siege_time_registration_end: r.reg_time_end,
             siege_date: r.siege_date,

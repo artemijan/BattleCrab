@@ -1,9 +1,3 @@
-//! Fire Dragon Destroyer (10291) — port of
-//! `dist/game/data/scripts/quests/Q10291_FireDragonDestroyer/`: Valakas' death
-//! for Klein, whose poor necklace remembers it, for the party or the command
-//! channel at the kill, once, from 85 with a floating stone. F176 on the start
-//! button.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::{Holds, MinLevel},
@@ -23,21 +17,17 @@ const POOR_NECKLACE: i32 = 15524;
 const VALOR_NECKLACE: i32 = 15525;
 const VALAKAS_SLAYER_CIRCLET: i32 = 8567;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(85), "31540-00.htm"),
     (Holds(FLOATING_STONE, 1), "31540-01.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31540-03.html", Show),
     ("31540-04.htm", Show),
-    // J, fixed: Java's re-press gives another necklace.
     ("31540-05.htm", AcceptWith(&[Give(POOR_NECKLACE, 1)])),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "31540-02.htm"),
     (ANY, HoldingAt(1, POOR_NECKLACE, 1), "31540-06.html"),
@@ -46,7 +36,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, "31540-09.html"),
 ];
 
-/// What else happens as a page of the talk is shown.
 const TALK_STEPS: &[TalkSteps] = &[
     ("31540-07.html", &[Give(POOR_NECKLACE, 1)]),
     (

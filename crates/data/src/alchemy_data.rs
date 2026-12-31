@@ -1,13 +1,9 @@
-//! `data/AlchemyData.xml` — Java's `AlchemyData`: what each alchemy skill
-//! turns into what, and how often.
-
 use crate::xml::{self, attr_i32, attr_str};
 use quick_xml::events::Event;
 use tracing::info;
 
 pub const ALCHEMY_FILE: &str = "data/AlchemyData.xml";
 
-/// `AlchemyCraftData`.
 #[derive(Debug, Clone, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct AlchemyCraft {
     pub skill_id: i32,
@@ -22,7 +18,6 @@ pub struct AlchemyCraft {
 }
 
 impl AlchemyCraft {
-    /// Percent a try succeeds.
     #[must_use]
     pub fn chance(&self) -> f32 {
         if self.chance > 0.0 {

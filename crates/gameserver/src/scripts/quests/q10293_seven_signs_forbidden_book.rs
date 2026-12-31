@@ -1,13 +1,3 @@
-//! Seven Signs, Forbidden Book of the Elmore-Aden Kingdom (10293) — port of
-//! `dist/game/data/scripts/quests/Q10293_SevenSignsForbiddenBookOfTheElmoreAdenKingdom/`:
-//! after 10292, from 81, Elcadia sends the player to Sophia and down into
-//! the Library of Sages ([`crate::scripts::instances::ssq_library_of_sages`]), where the two of
-//! them question the librarian and one of five piles of books has Solina's
-//! biography.
-//!
-//! F176 on the start button. F210: the reward button paid at any cond.
-//! Round 9: the step buttons work only at the NPC whose page carries them.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -26,7 +16,6 @@ const SOPHIA3: i32 = 32863;
 const SOLINAS_BIOGRAPHY: i32 = 17213;
 const MIN_LEVEL: i32 = 81;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32784-11.htm"),
     (
@@ -84,8 +73,6 @@ impl QuestScript for Q10293SevenSignsForbiddenBook {
             return None;
         }
         let cond = ctx.cond();
-        // Java takes a step's button at any NPC; each belongs to the NPC
-        // whose page carries it.
         let at_sophia = ctx.npc_id == SOPHIA2;
         match event {
             "32784-03.htm" | "32784-05.html" | "32861-13.html" | "32863-02.html"

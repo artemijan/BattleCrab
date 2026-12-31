@@ -1,11 +1,3 @@
-//! Drop the three Interlude tables Salvation does not ship
-//! (`L2J_Mobius_05.0_Salvation/dist/sql/game`): `lottery` (the Lucky Lottery),
-//! `global_tasks` (Interlude's `GlobalTaskManager` stamps) and
-//! `custom_teleport` (never read by the port).
-//!
-//! `down` recreates them empty from the baseline definitions. The rows are
-//! gone; the code that read them stays on the `interlude` branch.
-
 use sea_orm_migration::prelude::*;
 
 use crate::m20260801_000002_baseline_game::{

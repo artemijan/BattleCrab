@@ -1,8 +1,3 @@
-//! That Place Succubus (10374) — port of
-//! `dist/game/data/scripts/quests/Q10374_ThatPlaceSuccubus/`: the phantoms of
-//! the succubi counted for Zenya, with the party, after a word with Agnes,
-//! once, from 80 on the third class. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -36,10 +31,8 @@ const HUNT: [(i32, i32); 5] = [
     (PHANTOM_MARTYR, 5),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "noLevel.html")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31292-02.htm", Show),
     ("31292-04.html", Show),
@@ -92,8 +85,7 @@ impl QuestScript for Q10374ThatPlaceSuccubus {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        // Java turns away all but the third class at Zenya before it looks at
-        // the quest's state.
+        // Zenya checks the class before the quest state.
         if ctx.npc_id == ZENYA && !ctx.is_in_category("FOURTH_CLASS_GROUP") {
             return Some("noClass.html".to_string());
         }

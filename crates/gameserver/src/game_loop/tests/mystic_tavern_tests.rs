@@ -1,6 +1,3 @@
-//! Memory of Disaster (200), the Mystic Tavern and its stories of Freya (263)
-//! and Tauti (261). F252.
-
 use super::*;
 use crate::game_loop::character::sit_stand;
 use crate::game_loop::helpers::instance_of;
@@ -18,7 +15,6 @@ const Q10297: &str = "Q10297_GrandOpeningComeToOurPub";
 const MATES: i32 = 7_961;
 const FREYA: i32 = 263;
 pub(super) const TAUTI: i32 = 261;
-/// Brodien's crystal, and by it.
 const CRYSTAL: (i32, i32, i32) = (-50017, -148_596, -14120);
 const BY_THE_CRYSTAL: (i32, i32, i32) = (-50060, -148_640, -14152);
 
@@ -30,7 +26,6 @@ fn party() -> Vec<i32> {
     ids
 }
 
-/// Five seated around Brodien's crystal.
 fn tavern() -> (World, Vec<Rx>, i32) {
     let (mut world, rx) = ti_world(100);
     world.cfg.character.maximum_player_level = 110;
@@ -69,7 +64,6 @@ fn seat(world: &mut World) {
     pass_with_sweeps(world, 4);
 }
 
-/// Into the story, the other having been told already.
 pub(super) fn into(story: i32) -> (World, Vec<Rx>, i32) {
     let (mut world, all, crystal) = tavern();
     let told = FREYA + TAUTI - story;
@@ -112,7 +106,6 @@ fn who_is_told_a_story() {
 
     pass_with_sweeps(&mut world, 25);
     assert!(says(&drain(&mut all[1]), 1_803_202), "the first line");
-    // F252: one has left the room, another is dead.
     set_position(&mut world, MATES + 1, SPOT);
     game_loop::death::player_do_die(&mut world, MATES + 2, 0);
     pass_with_sweeps(&mut world, 20);
@@ -159,7 +152,6 @@ fn the_story_of_freya() {
         Some((213_145, -43145))
     );
 
-    // F252: no thaw without the shards.
     gather(&mut world, sayan);
     event(&mut world, sayan, "StoryOfFreya", "34172-06.html");
     assert!(any_html(&mut all[0]).contains("hasn't given me the shard"));
@@ -228,7 +220,6 @@ fn the_story_of_tauti() {
     assert_eq!(status(&world), 2);
     pass_with_sweeps(&mut world, 6);
     assert_eq!(alive(&world, id, 23681).len(), 9);
-    // Healed whole, a flower is picked.
     let flower = alive(&world, id, 19606)[0];
     let v = world.vitals_mut(flower);
     v.cur_hp = f64::from(v.max_hp);
@@ -346,7 +337,6 @@ fn the_story_of_tauti() {
     assert_eq!(instance_of(&world, PLAYER), 0, "F252");
 }
 
-/// `ExCallToChangeClass`es among what was sent.
 fn calls(out: &[Vec<u8>]) -> Vec<i32> {
     out.iter()
         .filter(|p| p.len() >= 7 && p[0] == 0xFE && p[1] == 0xFE && p[2] == 0)
@@ -354,7 +344,6 @@ fn calls(out: &[Vec<u8>]) -> Vec<i32> {
         .collect()
 }
 
-/// A Duelist of 85 on the battlefield of the Dwarven Village.
 fn memory() -> (World, Rx, i32) {
     let (mut world, mut rx) = ti_world(84);
     world.cfg.character.disable_tutorial = false;
@@ -415,11 +404,10 @@ fn the_last_stand_of_the_dwarves() {
     assert!((1_620_068..=1_620_072).any(|l| says(&heard, l)), "they run");
 }
 
-/// [`memory`] 34 seconds on, the player back from the scene it opens with.
 fn memory_past_the_scene() -> (World, Rx, i32) {
     let (mut world, rx, id) = memory();
-    // The scene's debuffs must land, which an invulnerable player blocks
-    // (`isDebuffBlocked`): this one only cannot die.
+    // The scene's debuffs must land and an invulnerable player blocks them, so
+    // this one only cannot die.
     world.objects.add_components(
         &PLAYER,
         AdminFlags {
@@ -444,8 +432,6 @@ fn trasken_and_the_dark_elves() {
         heard.extend(drain(&mut rx));
         if !chased && !alive(&world, id, 19195).is_empty() {
             chased = true;
-            // Follow Wirphy to where it and Silvera stop: their lines are
-            // `broadcastSay(NPC_GENERAL)`, heard within 1250 (3D).
             stand(&mut world, PLAYER, (116_700, -180_000, -1160));
         }
     }
@@ -498,7 +484,6 @@ fn whoever_lingers_is_pulled_on() {
     );
 }
 
-/// F252: whoever leaves early is not drawn back.
 #[test]
 fn whoever_leaves_stays_out() {
     let (mut world, _rx, _id) = memory();

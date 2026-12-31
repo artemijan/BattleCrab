@@ -1,11 +1,3 @@
-//! Lost Dream (190) — port of
-//! `dist/game/data/scripts/quests/Q00190_LostDream/`: after 187, Kusto sends
-//! the player to Juris, then Lorain and Nikola, and pays.
-//!
-//! F176: Kusto's start button checks only that the quest is new; the port
-//! checks what his offer checks (187 done, the level).
-//! Round 22: every page answers at its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::nikola_chain::finish;
 
@@ -48,8 +40,6 @@ impl QuestScript for Q00190LostDream {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }

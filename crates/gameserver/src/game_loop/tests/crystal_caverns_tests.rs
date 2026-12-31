@@ -1,6 +1,3 @@
-//! The Crystal Caverns (163–165), their portal, and the Altar of Shilen (194).
-//! F248.
-
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::npc_do_die;
@@ -18,7 +15,6 @@ pub(super) const MATE: i32 = 7_901;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// Seven whom nothing can hurt, led by the first.
 pub(super) fn seven(level: i32) -> (World, Vec<Rx>) {
     let (mut world, rx) = ti_world(level);
     world.cfg.general.instance_finish_time_min = 5;
@@ -56,7 +52,6 @@ pub(super) fn arrive(world: &mut World) -> i32 {
     instance_of(world, PLAYER)
 }
 
-/// On to the Monday half-day when `cavern` is open, and in.
 pub(super) fn enter(world: &mut World, cavern: i32) -> i32 {
     let portal = npc_here(world, 33522);
     let monday = 1_797_811_200_000;
@@ -75,7 +70,6 @@ pub(super) fn step_to(world: &mut World, npc: i32) {
     stand(world, PLAYER, at);
 }
 
-/// A parameter of the NPC's spawn line.
 fn param(world: &World, npc: i32, name: &str) -> Option<String> {
     let at = world
         .objects
@@ -112,7 +106,7 @@ fn which_cavern_is_open() {
 
 #[test]
 fn the_portal_shows_the_open_cavern() {
-    // A Saturday, before six in the evening and after (`which_cavern_is_open`).
+    // A Saturday: which cavern is open changes at 18:00.
     let saturday = 1_797_638_400_000;
     let evening = saturday + 18 * 3_600_000;
     let (steam, coral) = (24_230_016, 24_230_018);
@@ -136,13 +130,10 @@ fn the_portal_shows_the_open_cavern() {
     }
 }
 
-/// Those standing in instance `id` of the NPCs a boss may come as.
 fn bosses(world: &World, id: i32, npc_ids: [i32; 4]) -> Vec<i32> {
     npc_ids.iter().flat_map(|&b| alive(world, id, b)).collect()
 }
 
-/// [`PLAYER`] fights `boss` near death, which leaves the door shut, and kills
-/// it.
 #[track_caller]
 fn fell_behind_a_shut_door(world: &mut World, id: i32, boss: i32, door: i32) {
     step_to(world, boss);
@@ -158,7 +149,6 @@ fn the_coral_garden() {
     let [first, second] = [19013, 19014].map(|g| alive(&world, id, g)[0]);
     let home = pos_of(&world, first).unwrap();
 
-    // Left behind, twice: home again both times.
     for _ in 0..2 {
         step_to(&mut world, first);
         drain(&mut all[0]);
@@ -173,7 +163,7 @@ fn the_coral_garden() {
         assert_ne!(now, home, "on its way");
         stand(&mut world, PLAYER, (now.0 + 1500, now.1, now.2));
         pass_with_sweeps(&mut world, 8);
-        // Teleported home: teleToLocation's z + 5.
+        // A teleport adds 5 to z.
         assert_eq!(
             pos_of(&world, first),
             Some((home.0, home.1, home.2 + 5)),
@@ -216,7 +206,6 @@ fn the_emerald_square() {
         assert_eq!(targetable(&world, cannon(&world, n)), n == 1, "{n}");
     }
 
-    // Mends itself.
     pass_with_sweeps(&mut world, 1);
     let second = cannon(&world, 2);
     world.vitals_mut(second).cur_hp = 300_000.0;
@@ -224,7 +213,6 @@ fn the_emerald_square() {
     let mended = world.vitals(second).cur_hp;
     assert!((313_000.0..325_000.0).contains(&mended), "{mended}");
 
-    // Help comes by the minute: the second cannon's at two, three and four.
     let mut helpers = alive(&world, id, 23011);
     for wave in 1..=3 {
         pass_with_sweeps(&mut world, if wave == 1 { 91 } else { 60 });
@@ -233,7 +221,6 @@ fn the_emerald_square() {
         helpers.extend(now);
     }
 
-    // Shoots at who comes by, with a jet that goes as it ends.
     let first = cannon(&world, 1);
     step_to(&mut world, first);
     let mut shots = 0;
@@ -243,14 +230,12 @@ fn the_emerald_square() {
     }
     assert!(shots > 0);
 
-    // A fragment sets it off, a minute after.
     step_to(&mut world, first);
     let fragment = 880_001;
     give_item(&mut world, PLAYER, fragment, 17606, 1);
     world
         .objects
         .add_components(&PLAYER, model::components::combat::TargetRef(Some(first)));
-    // The jets stun: again, until it is used.
     let mut tries = 0;
     while game_loop::inventory::item_id_of(&world, PLAYER, fragment).is_some() {
         game_loop::items::handle_use_item(&mut world, 1, &use_item_body(fragment));
@@ -284,7 +269,6 @@ fn the_emerald_square() {
     assert!(minutes_left(&world, id) <= 5);
 }
 
-/// The middle of each portal, and where it leads.
 const PORTALS: [((i32, i32, i32), (i32, i32)); 6] = [
     ((147_168, 218_208, -12100), (147_444, 218_208)),
     ((149_856, 218_208, -12100), (150_143, 218_205)),
@@ -405,7 +389,6 @@ fn near(world: &World, at: (i32, i32, i32)) -> bool {
     f64::from(p.0 - at.0).hypot(f64::from(p.1 - at.1)) < 60.0 && (p.2 - at.2).abs() < 200
 }
 
-/// Up to the first door, and through `floor` altars.
 fn altar_run() -> (World, Vec<Rx>, i32) {
     let (mut world, all) = seven(103);
     let georgio = npc_here(&mut world, 33515);
@@ -415,7 +398,6 @@ fn altar_run() -> (World, Vec<Rx>, i32) {
     (world, all, id)
 }
 
-/// The captain by the way `z`, asked to open.
 fn ask_captain(world: &mut World, id: i32, z: i32) {
     let captain = alive(world, id, 34331)
         .into_iter()
@@ -458,7 +440,6 @@ fn the_altar_of_shilen() {
         assert!(door_open(&world, id, door));
         assert_eq!(status(&world), 2 + 2 * floor);
 
-        // An offering every three minutes.
         let offerings = |world: &World| {
             (0..5)
                 .filter(|n| !alive(world, id, 19142 + 5 * floor + n).is_empty())
@@ -487,7 +468,6 @@ fn the_altar_of_shilen() {
         event(&mut world, altar, ALTAR, event_name);
         arrive(&mut world);
         assert!(near(&world, up));
-        // Once the next door is open, too, and the floor is not filled anew.
         let crowd = alive(&world, id, 23138).len();
         world.instances.get_mut(id).unwrap().status += 1;
         step_to(&mut world, altar);
@@ -507,7 +487,6 @@ fn the_altar_of_shilen() {
     for etina in 23132..=23137 {
         assert_eq!(alive(&world, id, etina).len(), 1, "F248: {etina}");
     }
-    // The last one gone, its door stays open.
     let spots = alive(&world, id, 8561);
     step_to(&mut world, spots[1]);
     pass_with_sweeps(&mut world, 3);

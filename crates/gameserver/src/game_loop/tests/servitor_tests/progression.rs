@@ -1,12 +1,6 @@
-//! What a pet earns: the experience split with its owner, levelling and the
-//! stats that come with it, and evolution.
-
 use super::*;
 
-/// `lifeTime <= 0` is Java's "no expiry" case (`Integer.MAX_VALUE`, commented
-/// "Classic hack. Resummon upon entering game."): the upkeep tick never reaps
-/// such a servitor. A positive one is stored as an absolute deadline, and the
-/// tick ends the servitor once it has run out.
+/// A lifetime of 0 or less means no expiry.
 #[test]
 fn a_servitor_passes_away_when_its_lifetime_expires() {
     let (mut world, _db, _l) = servitor_world();
@@ -47,10 +41,6 @@ fn a_servitor_passes_away_when_its_lifetime_expires() {
     );
 }
 
-/// The pet's cut comes **out of** the owner's award, not on top of it: the
-/// owner keeps `get_exp_type` percent. With no pet, or out of range, the owner
-/// keeps the lot. `PlayerStat.addExpAndSp`: a dead pet in range earns nothing,
-/// but the owner's award is still cut.
 #[test]
 fn a_nearby_pet_takes_its_cut_from_the_owner() {
     let (mut world, _db, _l) = servitor_world();
@@ -76,9 +66,6 @@ fn a_nearby_pet_takes_its_cut_from_the_owner() {
     assert_eq!((owner_ratio, pet_exp), (1.0, 0.0), "out of range");
 }
 
-/// **A starving pet earns nothing** — Java's `isUncontrollable()` guard in
-/// `PetStat.addExp`. This is the link between the feeding loop and
-/// progression: let the food bar hit zero and the pet stops growing.
 #[test]
 fn a_starving_pet_earns_no_exp() {
     let (mut world, _db, _l) = servitor_world();
@@ -94,10 +81,6 @@ fn a_starving_pet_earns_no_exp() {
     );
 }
 
-/// Crossing the level threshold levels the pet: its food capacity and combat
-/// stats grow with it, `PlayableStat.addLevel` refills HP and MP, and
-/// `getControlItem().setEnchantLevel(getLevel())` stamps the level onto the
-/// collar, which is how a collar advertises its pet without being summoned.
 #[test]
 fn a_pet_that_levels_grows_stronger_and_is_refilled() {
     let (mut world, _db, _l) = servitor_world();
@@ -141,9 +124,6 @@ fn a_pet_that_levels_grows_stronger_and_is_refilled() {
     );
 }
 
-/// `Pet.spawnPet` and `PlayerStat.addLevel`: a `sync_level` species is
-/// summoned at its owner's level, held to the rows it has, and follows the
-/// owner's level from then on with its exp and full HP and MP.
 #[test]
 fn a_level_synced_pet_follows_its_owners_level() {
     let (mut world, _db, _l) = servitor_world();
@@ -174,13 +154,10 @@ fn a_level_synced_pet_follows_its_owners_level() {
         "a synced level refills the pet"
     );
 
-    // The species has rows up to 4: a higher owner level stops there.
     crate::game_loop::combat::death::add_level(&mut world, OWNER, 3, 40);
     assert_eq!(world.comp::<PetOf>(pet_oid).level, 4);
 }
 
-/// A pet stops one below `MAX_PET_LEVEL` (`PetStat.getMaxLevel() - 1`), with
-/// its exp one short of that level's row.
 #[test]
 fn a_pet_stops_below_the_max_pet_level() {
     let (mut world, _rx, pet_oid) = owner_with_pet();
@@ -194,8 +171,6 @@ fn a_pet_stops_below_the_max_pet_level() {
     assert_eq!(pet_exp(&world, pet_oid), 79_999);
 }
 
-/// Java throws when the species has no row for `MAX_PET_LEVEL`, before any exp
-/// is added; the pet keeps what it had.
 #[test]
 fn a_species_without_the_max_pet_level_row_earns_nothing() {
     let (mut world, _db, _l) = servitor_world();
@@ -208,9 +183,6 @@ fn a_species_without_the_max_pet_level_row_earns_nothing() {
     assert_eq!((pet.level, pet.exp), (1, 0));
 }
 
-/// End-to-end through the real reward path: the helper being right is not
-/// enough if `add_exp_and_sp` never calls it. A pet out of range and a pet
-/// beside its owner must produce *different* owner awards from the same kill.
 #[test]
 fn the_reward_path_actually_splits_with_the_pet() {
     let owner_exp_after = |pet_nearby: bool| {
@@ -240,22 +212,10 @@ fn the_reward_path_actually_splits_with_the_pet() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Pet stats (slice 13)
-// ---------------------------------------------------------------------------
-
-/// A pet's stats come from its **per-level pet row**, not its NPC template.
-/// The Wolf's NPC fixture is level 1 with 300 HP; its pet row says 100.
-///
-/// A row missing a stat falls back to the NPC template rather than zeroing it.
-/// Without this a single datapack gap gives the pet 0 max HP — which is how
-/// this guard was found, when the shared fixture (no `org_hp`) produced a pet
-/// that restored at 0 HP.
 #[test]
 fn a_pets_stats_come_from_its_pet_row_and_the_gaps_from_the_npc_template() {
     let wolves: [(&str, fn(&mut World) -> i32, i32); 2] = [
         ("a full row", summoned_pet, 100),
-        // `give_collar`'s fixture carries no combat stats at all.
         ("a row with no stats", plain_wolf, 300),
     ];
     for (row, summon, max_hp) in wolves {
@@ -266,8 +226,6 @@ fn a_pets_stats_come_from_its_pet_row_and_the_gaps_from_the_npc_template() {
     }
 }
 
-/// `Pet.addExpAndSp` passes the exp on alone — a pet never gains SP — and the
-/// gain is announced as a long (`YOUR_PET_GAINED_S1_XP`, `addLong`).
 #[test]
 fn a_pet_gains_exp_but_never_sp() {
     let (mut world, _db, _l) = servitor_world();
@@ -288,19 +246,12 @@ fn a_pet_gains_exp_but_never_sp() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Pet death (slice 14)
-// ---------------------------------------------------------------------------
-
-/// A duel death costs nothing — Java skips the penalty entirely there.
 #[test]
 fn a_duel_death_costs_the_pet_no_experience() {
     let (mut world, _rx, pet_oid) = owner_with_pet();
     add_pet_exp(&mut world, OWNER, 6_000.0, 0.0);
     let before = pet_exp(&world, pet_oid);
 
-    // `is_in_duel` is presence of `DuelRef`, so marking the owner is the whole
-    // condition Java tests.
     world
         .objects
         .add_components(&OWNER, model::components::social::DuelRef(1));
@@ -313,7 +264,6 @@ fn a_duel_death_costs_the_pet_no_experience() {
     );
 }
 
-/// Accepting revives the pet and restores its lost experience.
 #[test]
 fn accepting_revives_the_pet_and_restores_its_exp() {
     let (mut world, _db, _l) = servitor_world();
@@ -340,8 +290,6 @@ fn accepting_revives_the_pet_and_restores_its_exp() {
     );
 }
 
-/// An expired buff is not carried across — otherwise relogging would resurrect
-/// buffs that had already run out.
 #[test]
 fn an_expired_servitor_buff_is_not_saved() {
     let (mut world, _db, _l) = servitor_world();
@@ -350,7 +298,7 @@ fn an_expired_servitor_buff_is_not_saved() {
     let buff = servitor_wind_walk(10);
     effects::apply_continuous_effects(&mut world, OWNER, servitor, &buff, None);
 
-    world.tick += 20 * 10; // past its 10 s
+    world.tick += 20 * 10;
     unsummon(&mut world, servitor);
 
     assert_eq!(
@@ -360,23 +308,13 @@ fn an_expired_servitor_buff_is_not_saved() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// ServitorSkillUse (slice 29)
-// ---------------------------------------------------------------------------
-
-/// Wolf → Great Wolf is `evolve 1`, and it wants level 55.
 const EVOLVE_MIN_LEVEL: i32 = 55;
 
-/// Put a summoned wolf at `level`/`exp` so the evolve gates can be exercised.
 fn set_pet_level(world: &mut World, pet: i32, level: i32, exp: i64) {
     let p = world.comp_mut::<PetOf>(pet);
     (p.level, p.exp) = (level, exp);
 }
 
-/// **The evolve button works, and carries the pet across.** A qualifying wolf
-/// becomes a Great Wolf: the old collar and its saved row are gone, the new
-/// collar is in the inventory with the new pet's level stamped on it, and the
-/// pet is out again carrying its experience.
 #[test]
 fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     let (mut world, mut db_rx, _l) = servitor_world();
@@ -387,7 +325,6 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).expect("summoned");
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 1_250_000);
-    // A name to carry across.
     if let Some(pets) = world.objects.get_component_mut::<PlayerPets>(&OWNER) {
         pets.0.insert(
             collar,
@@ -448,20 +385,14 @@ fn a_qualifying_pet_evolves_and_keeps_its_experience() {
     );
 }
 
-/// **The exp floor is why an evolution doesn't demote the pet.** A wolf that
-/// only just made level 55 carries less exp than the Great Wolf curve wants for
-/// 55, and Java floors it — otherwise the reward for evolving would be a
-/// level-1 pet.
 #[test]
 fn evolving_floors_the_experience_at_the_new_species_curve() {
     let (mut world, ..) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     add_test_npc(&mut world, NPC_OID + 30, 30827, "PetManager", 5, 60, 0, 0);
     add_great_wolf(&mut world);
-    // A table that starts at level 10, *below* the button's min level of 55.
-    // Without Java's explicit floor the carried 4,000 exp would derive level 10
-    // and the summon path would happily floor at level 10's own exp — the pet
-    // would survive the evolution 45 levels down.
+    // A table starting at level 10, below the button's minimum of 55: without
+    // the explicit level floor the carried exp would give a level 10 pet.
     if let Some(t) = world.data.pet_data.by_item_id(GREAT_WOLF_COLLAR).cloned() {
         let mut t = t;
         t.levels.insert(
@@ -475,7 +406,6 @@ fn evolving_floors_the_experience_at_the_new_species_curve() {
         world.data.pet_data.insert_for_test(t);
     }
     let pet = plain_wolf(&mut world);
-    // Far below the Great Wolf's 1,000,000 for level 55, but above level 10's.
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL, 4_000);
 
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
@@ -486,9 +416,6 @@ fn evolving_floors_the_experience_at_the_new_species_curve() {
     assert_eq!(link.level, 55, "so it lands at 55, not at level 1");
 }
 
-/// The gates: too low a level, the wrong species, no pet out, and a dead pet
-/// are each refused with Java's `evolve_no.htm`. Only the dead pet, which Java
-/// calls an exploit attempt, also earns a warning line and a kick.
 #[test]
 fn the_evolve_gates_refuse_and_change_nothing() {
     let (mut world, ..) = servitor_world();
@@ -500,7 +427,6 @@ fn the_evolve_gates_refuse_and_change_nothing() {
 
     let held = |w: &World| w.bag(OWNER).count_of(GREAT_WOLF_COLLAR);
 
-    // No pet out at all.
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "nothing handed out");
     assert_eq!(served_html(&mut rx).as_ref(), Some(&refusal), "no pet out");
@@ -509,16 +435,14 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     park_collar(&mut world, collar);
     let pet = summon_pet(&mut world, OWNER).unwrap();
 
-    // Level 54 — one short.
     set_pet_level(&mut world, pet, EVOLVE_MIN_LEVEL - 1, 900_000);
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "one level short is still short");
     assert!(pet_of(&world, OWNER).is_some(), "and the pet is still out");
     assert_eq!(served_html(&mut rx).as_ref(), Some(&refusal), "level 54");
 
-    // Right level, wrong button: `evolve 3` is the Baby Buffalo line. The
-    // buffalo has to *exist* in pet data, or the refusal would come from the
-    // missing lookup rather than from the species check.
+    // The buffalo has to exist in pet data, or the refusal would come from the
+    // missing lookup rather than the species check.
     for (npc_id, collar) in [(12780, 6648), (16034, 10311)] {
         let level_55 = data::pet_data::PetLevel {
             max_meal: 300,
@@ -538,15 +462,12 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     );
     assert_eq!(served_html(&mut rx).as_ref(), Some(&refusal), "a wolf");
 
-    // Dead pet — Java calls this an exploit attempt.
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet) {
         v.dead = true;
     }
     drain(&mut rx);
     evolve::handle_evolve_or_restore(&mut world, CID, OWNER, NPC_OID + 30, "evolve 1");
     assert_eq!(held(&world), 0, "a dead pet cannot evolve");
-    // The exploit attempt punishes: the immediate warning line (S1_2) is
-    // the only system message, and the kick lands 5 s later.
     let pkts = drain(&mut rx);
     assert!(
         pkts.iter()
@@ -561,10 +482,6 @@ fn the_evolve_gates_refuse_and_change_nothing() {
     assert!(!world.clients.contains_key(&CID), "kicked for the exploit");
 }
 
-/// **`ImmobilePetBuff`** (Servitor Empowerment 1299) roots the servitor for the
-/// duration — the trade for whatever else the buff grants. The root is the
-/// `IMMOBILIZED` flag, the same one `BlockMove` uses, and it has to come *back
-/// off* when the buff ends or the servitor is stuck for good.
 #[test]
 fn servitor_empowerment_roots_the_servitor_until_it_expires() {
     let (mut world, _db, _l) = servitor_world();
@@ -595,7 +512,3 @@ fn servitor_empowerment_roots_the_servitor_until_it_expires() {
         "and expiry frees it — otherwise the servitor is stuck for good"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Resurrecting a servitor
-// ---------------------------------------------------------------------------

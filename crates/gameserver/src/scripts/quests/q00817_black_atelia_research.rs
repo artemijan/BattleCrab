@@ -1,10 +1,3 @@
-//! Black Atelia Research (817) — port of
-//! `dist/game/data/scripts/quests/Q00817_BlackAteliaResearch/`: Black atelia
-//! powder off the commanders of Atelia Fortress for Kaysia, again and again,
-//! from 101 after "Deep Inside Atelia Fortress". F176 on the start button.
-//! F237: the reward button paid at any step, and the powder went to the
-//! killer, whoever of the party the quest was counted for.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, MinLevel},
@@ -23,13 +16,11 @@ const BLACK_ATELIA_POWDER: i32 = 46145;
 const HARDENER_POUCH_R: i32 = 32779;
 const MIN_LEVEL: i32 = 101;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34051-00.htm"),
     (Finished("Q10841_DeepInsideAteliaFortress"), "34051-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34051-02.htm", Show),
     ("34051-03.htm", Show),
@@ -47,9 +38,7 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // Java `onTalk`: the reward page wants the powder too.
     (ANY, Created, "34051-01.htm"),
     (ANY, HoldingAt(2, BLACK_ATELIA_POWDER, 1), "34051-06.html"),
     (ANY, At(1), "34051-05.html"),

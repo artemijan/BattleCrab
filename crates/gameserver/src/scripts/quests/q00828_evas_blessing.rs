@@ -1,7 +1,3 @@
-//! Evas Blessing (828) — port of
-//! `dist/game/data/scripts/quests/Q00828_EvasBlessing/`: Twenty captives of
-//! Gludin freed for Adonius, daily, from 100. F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -23,7 +19,6 @@ const CAPTIVES: [i32; 32] = [
 ];
 const GLUDIN_HERO_REWARD: i32 = 46375;
 const MIN_LEVEL: i32 = 100;
-/// The `NpcString` of the counter in the quest log.
 const LOG: (i32, bool) = (82811, true);
 const WHAT_WHO_ARE_YOU: i32 = 1_802_979;
 const WE_MUST_ALERT_THE_COMMANDER_ABOUT_THESE_INTRUDERS: i32 = 1_802_980;
@@ -35,10 +30,8 @@ const CAPTIVES_TEXT: [i32; 3] = [
     ALERT_EVERYONE,
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "34097-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34097-02.htm", Show),
     ("34097-03.htm", Show),
@@ -56,12 +49,9 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // Java: the finished-for-today page at either NPC, the new day's
-    // offer only at the start NPC.
-    // Java: the field NPC asks for the report at any step; its button
-    // pays at cond 2 only.
+    // The new day's offer is at the start NPC only; the field NPC asks for the
+    // report at any step, but its button pays at cond 2 only.
     (ADONIUS, DoneToday, "34097-06.html"),
     (ADONIUS, Created, "34097-01.htm"),
     (ADONIUS, Started, "34097-05.html"),

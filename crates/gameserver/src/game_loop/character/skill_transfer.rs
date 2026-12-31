@@ -1,20 +1,12 @@
-//! `features/SkillTransfer`: the three healer classes that can pass skills on
-//! (Cardinal, Eva's Saint, Shillien Saint) get seven Holy Pomanders on
-//! reaching the class, one per transfer skill. The pomanders go away when the
-//! class is cancelled, and the login check tops them up or flags a player
-//! holding more transfer skills than the seven allow.
-
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use data::model::Player;
 
 const HOLY_POMANDER: &str = "HOLY_POMANDER_";
-/// `PORMANDERS`, by class: (class id, pomander item id). Seven each.
 const POMANDERS: [(i32, i32); 3] = [(97, 15307), (105, 15308), (112, 15309)];
 const POMANDER_COUNT: i64 = 7;
 const SHILLIEN_SAINT: i32 = 112;
-/// Holy Weapon, allowed to a Shillien Saint in an Inquisitor stance.
 const HOLY_WEAPON: i32 = 1043;
 
 fn pomander_of(class_id: i32) -> Option<i32> {
@@ -28,8 +20,6 @@ fn class_of(world: &World, player: i32) -> Option<i32> {
     world.comp_opt::<Player>(player).map(|p| p.class_id)
 }
 
-/// `onProfessionChange`: the first time a character becomes a transfer
-/// class, its pomanders.
 pub(crate) fn on_profession_change(world: &mut World, player: i32) {
     let Some(class_id) = class_of(world, player) else {
         return;
@@ -46,12 +36,8 @@ pub(crate) fn on_profession_change(world: &mut World, player: i32) {
     inventory::give_item_with_earned_message(world, client_id, player, pomander, POMANDER_COUNT);
 }
 
-/// `onProfessionCancel`: the cancelled class's unused pomanders and its flag.
-///
-/// **F157:** Java picks the pomander by the player's *current* class, which
-/// on a subclass change is the class being kept, so a Cardinal replacing a
-/// subclass lost their own pomanders, and a cancelled Cardinal subclass kept
-/// its pomanders. Here it is the cancelled class's.
+/// Removes by the cancelled class, not the current one: on a subclass change
+/// the current class is the one being kept.
 pub(crate) fn on_profession_cancel(world: &mut World, player: i32, cancelled_class: i32) {
     let Some(pomander) = pomander_of(cancelled_class) else {
         return;
@@ -67,10 +53,7 @@ pub(crate) fn on_profession_cancel(world: &mut World, player: i32, cancelled_cla
     helpers::unset_player_var(world, player, &format!("{HOLY_POMANDER}{cancelled_class}"));
 }
 
-/// `onEnterWorld`, registered only with `SkillCheckEnable`: pomanders plus
-/// learned transfer skills must come to seven. Short, the difference is given
-/// back; over, each surplus skill is reported (and removed with
-/// `SkillCheckRemove`).
+/// Pomanders plus learned transfer skills must come to seven.
 pub(crate) fn on_enter_world(world: &mut World, player: i32) {
     let check = world.data.skill_check;
     if !check.enable {
@@ -107,7 +90,6 @@ pub(crate) fn on_enter_world(world: &mut World, player: i32) {
         .collect();
     let known = crate::game_loop::skills::known_skills(world, player);
     for (skill_id, level) in known {
-        // Java counts once per matching tree entry.
         for _ in tree.iter().filter(|&&id| id == skill_id) {
             if skill_id == HOLY_WEAPON && class_id == SHILLIEN_SAINT && in_stance {
                 continue;

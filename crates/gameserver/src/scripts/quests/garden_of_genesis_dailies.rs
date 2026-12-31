@@ -1,8 +1,3 @@
-//! The Garden of Genesis' dailies from 90 (468, 469) — port of
-//! `Q00468_BeLostInTheMysteriousScent` and `Q00469_SuspiciousGardener` in
-//! `dist/game/data/scripts/quests/`: Selina's and Horpina's, for two
-//! Certificates of Life each. F217.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
 
@@ -15,12 +10,9 @@ pub struct GardenDaily {
     html_dir: &'static str,
     npc: [i32; 1],
     monsters: &'static [i32],
-    /// Of each monster.
     needed: i32,
-    /// Below the level.
     too_low: &'static str,
     done_today: &'static str,
-    /// Asked again at cond 1.
     reminder: &'static str,
 }
 
@@ -28,12 +20,11 @@ pub const Q00468: GardenDaily = GardenDaily {
     id: 468,
     name: "Q00468_BeLostInTheMysteriousScent",
     html_dir: "quests/Q00468_BeLostInTheMysteriousScent",
-    npc: [33032], // Selina
-    // Moon Garden Manager, Garden Protector, Garden Commander, Moon Gardener
+    npc: [33032],
     monsters: &[22958, 22959, 22962, 22960],
     needed: 10,
-    // Not in the datapack: as in Java, the missing page shows nothing (the
-    // quest still lists red at the NPC).
+    // The datapack has no such page, so nothing shows while the quest still
+    // lists red at the NPC.
     too_low: "32892-00a.html",
     done_today: "32892-00.html",
     reminder: "04.html",
@@ -43,8 +34,8 @@ pub const Q00469: GardenDaily = GardenDaily {
     id: 469,
     name: "Q00469_SuspiciousGardener",
     html_dir: "quests/Q00469_SuspiciousGardener",
-    npc: [33031],       // Horpina
-    monsters: &[22964], // Apherus Lookout, Bewildered
+    npc: [33031],
+    monsters: &[22964],
     needed: 30,
     too_low: "no_level.html",
     done_today: "33031-04.html",

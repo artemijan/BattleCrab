@@ -1,8 +1,3 @@
-//! M4 acceptance (protocol side): a simulated Java game server registers over
-//! the GS link (`InitLS` → `BlowFishKey` → `GameServerAuth` → `AuthResponse`), the
-//! client sees it in `ServerList`, gets `PlayOk`, and the GS validates the
-//! session via `PlayerAuthRequest` — the full end-to-end handoff.
-
 mod common;
 
 use commons::number::ToNumber;
@@ -17,7 +12,6 @@ use commons::network::{PacketReader, PacketWriter};
 use loginserver::context::Timeouts;
 use loginserver::gs_table::hexid_from_string;
 
-/// Registers with the stock hexid and checks what the login server calls it.
 async fn register_game_server(
     gs_addr: std::net::SocketAddr,
     desired_id: u8,
@@ -33,13 +27,12 @@ async fn register_game_server(
     gs
 }
 
-/// Reports game server 1 as open to everybody, and waits until it counts.
 async fn set_status_normal(server: &TestServer, gs: &mut SimGameServer) {
     let mut w = PacketWriter::new();
     w.write_u8(0x06);
     w.write_i32(1);
-    w.write_i32(0x01); // SERVER_LIST_STATUS
-    w.write_i32(0x02); // STATUS_NORMAL
+    w.write_i32(0x01);
+    w.write_i32(0x02);
     gs.send(w.into_bytes()).await;
     wait_until("the server is up", async || {
         let list = server.controller.server_list_data("127.0.0.1".into(), 0);
@@ -48,7 +41,6 @@ async fn set_status_normal(server: &TestServer, gs: &mut SimGameServer) {
     .await;
 }
 
-/// The login server with game server 1 on port 7777, open to everybody.
 async fn with_open_game_server() -> (TestServer, SimGameServer) {
     let server = start_server(test_config()).await;
     let mut gs = register_game_server(server.gs_addr, 1, 7777).await;
@@ -56,7 +48,6 @@ async fn with_open_game_server() -> (TestServer, SimGameServer) {
     (server, gs)
 }
 
-/// `RequestServerLogin` for server 1 → `PlayOk`, whose session ints it returns.
 async fn select_server(client: &mut Client, login_key: SessionInts) -> SessionInts {
     let mut w = with_login_key(0x02, login_key);
     w.write_u8(1);
@@ -66,8 +57,8 @@ async fn select_server(client: &mut Client, login_key: SessionInts) -> SessionIn
     session_ints(&play)
 }
 
-/// The game server asks whether `key` (playOk, then loginOk) is the session of
-/// `account`. Returns the verdict and the key the answer is about.
+/// `key` is (playOk, then loginOk). Returns the verdict and the key the answer
+/// is about.
 async fn validate_session(gs: &mut SimGameServer, account: &str, key: [i32; 4]) -> (u8, [i32; 4]) {
     let mut w = PacketWriter::new();
     w.write_u8(0x05);
@@ -89,10 +80,8 @@ async fn validate_session(gs: &mut SimGameServer, account: &str, key: [i32; 4]) 
 async fn full_end_to_end_login_through_gs() {
     let (server, mut gs) = with_open_game_server().await;
 
-    // Client logs in, in mixed case, and requests the server list.
     let (mut client, login_key) = logged_in(server.addr, "TestUser").await;
 
-    // The LS asks the GS for character counts on login — drain it.
     let req = gs.recv().await.expect("no RequestCharacters");
     assert_eq!(req[0], 0x05, "RequestCharacters opcode");
 
@@ -110,10 +99,6 @@ async fn full_end_to_end_login_through_gs() {
 
     let [play_ok1, play_ok2] = select_server(&mut client, login_key).await;
 
-    // The game server validates the session key with the login server. It
-    // sends the account in lowercase (`AuthLogin` lowercases it), so the login
-    // server must key its sessions by the lowercase name: a mixed-case login
-    // once never reached character selection.
     let key = [play_ok1, play_ok2, login_key[0], login_key[1]];
     let (accepted, _) = validate_session(&mut gs, "testuser", key).await;
     assert_eq!(accepted, 1, "session accepted");
@@ -126,11 +111,8 @@ async fn account_on_gs_gets_kicked_on_relogin() {
 
     report_in_game(&server, &mut gs, "dualgs").await;
 
-    // Account exists (create via first login on another name path): create directly.
-    // ALREADY_ON_GS → ACCOUNT_IN_USE for the client...
     let _client = login_in_use(server.addr, "dualgs").await;
 
-    // ...and a KickPlayer command for the game server.
     let kick = gs.recv().await.expect("no KickPlayer");
     let mut r = PacketReader::new(&kick);
     assert_eq!(r.read_u8().unwrap(), 0x04, "KickPlayer opcode");
@@ -145,7 +127,6 @@ async fn wrong_hexid_rejected() {
 
     let mut gs = link_with_key(server.gs_addr, &[0x11; 16]).await;
 
-    // Auth with a hexid that doesn't match server 1's registration.
     let bad_hexid = hexid_from_string("1234abcd").unwrap();
     let mut w = game_server_auth(1, false, 7777, 100);
     w.write_i32(bad_hexid.len().to_i32());
@@ -158,8 +139,6 @@ async fn wrong_hexid_rejected() {
     assert_eq!(fail[1], 3, "REASON_WRONG_HEXID");
 }
 
-/// The next packet is `LoginServerFail` with `NOT_AUTHED`, and then the login
-/// server hangs up.
 async fn assert_not_authed(gs: &mut SimGameServer, case: &str) {
     let fail = gs
         .recv()
@@ -169,9 +148,7 @@ async fn assert_not_authed(gs: &mut SimGameServer, case: &str) {
     assert!(gs.recv().await.is_none(), "{case}: the link is closed");
 }
 
-/// Blowfish takes 4 to 56 bytes. Any other key is an error for that link alone,
-/// and its connection slot comes back: with one slot per address, the real game
-/// server still gets in.
+/// Blowfish takes 4 to 56 bytes.
 #[tokio::test]
 async fn a_key_of_a_bad_length_is_refused_and_frees_the_slot() {
     let mut config = test_config();
@@ -187,7 +164,6 @@ async fn a_key_of_a_bad_length_is_refused_and_frees_the_slot() {
     register_game_server(server.gs_addr, 1, 7777).await;
 }
 
-/// The sizes in `GameServerAuth` come from a peer that has proved nothing yet.
 #[tokio::test]
 async fn forged_sizes_in_the_registration_are_refused() {
     let server = start_server(test_config()).await;
@@ -213,8 +189,6 @@ async fn forged_sizes_in_the_registration_are_refused() {
     }
 }
 
-/// A forged list length from a registered server ends that link in order, so
-/// the server can register again.
 #[tokio::test]
 async fn a_forged_list_length_does_not_lock_the_server_out() {
     let server = start_server(test_config()).await;
@@ -237,8 +211,6 @@ async fn a_forged_list_length_does_not_lock_the_server_out() {
     register_game_server(server.gs_addr, 1, 7777).await;
 }
 
-/// With `AcceptNewGameServer` off, the shipped setting, a server the database
-/// knows still registers.
 #[tokio::test]
 async fn a_known_server_needs_no_accept_new_game_server() {
     let mut config = test_config();
@@ -247,14 +219,11 @@ async fn a_known_server_needs_no_accept_new_game_server() {
     register_game_server(server.gs_addr, 1, 7777).await;
 }
 
-/// Anyone can name an account at the game server, which turns them away and
-/// reports a logout. The owner, on the way there, keeps the login; and the
-/// answer says which session key it is about.
 #[tokio::test]
 async fn a_logout_does_not_undo_a_login_under_way() {
     let (server, mut gs) = with_open_game_server().await;
     let (mut client, login_key) = logged_in(server.addr, "owner").await;
-    let _ = gs.recv().await; // drain RequestCharacters
+    let _ = gs.recv().await;
     let _ = client.server_list(login_key).await;
     let [play_ok1, play_ok2] = select_server(&mut client, login_key).await;
 
@@ -270,8 +239,6 @@ async fn a_logout_does_not_undo_a_login_under_way() {
     }
 }
 
-/// A connection to the game-server port that never registers is closed, at
-/// either step of the handshake. A registered server may be silent.
 #[tokio::test]
 async fn a_link_that_does_not_register_is_closed() {
     let timeouts = Timeouts {
@@ -289,7 +256,6 @@ async fn a_link_that_does_not_register_is_closed() {
         assert!(closed.is_none(), "{case}");
     }
 
-    // The registered link is the oldest, so the limit is over for it too.
     let (_client, reply) = login(server.addr, "player", "pw").await;
     assert_eq!(reply[0], 0x03, "LoginOk");
     let request = gs.recv().await.expect("the registered server is linked");

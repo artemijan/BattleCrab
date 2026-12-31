@@ -1,5 +1,3 @@
-//! What the game loop's tests share. `docs/CONVENTIONS.md` lists the modules.
-
 mod access;
 mod bases;
 mod carried;
@@ -54,9 +52,6 @@ pub(super) use crate::game_loop::tasks::apply_due_tasks;
 pub(super) use crate::game_loop::world::World;
 pub(super) use crate::game_loop::{combat, items};
 pub(super) use commons::network::PacketWriter;
-/// The dist catalogues — see [`data::dist`]. Re-exported here because
-/// nearly every user is a `game_loop::tests` module and `dist::skills()` reads
-/// better in them than the full path.
 pub(super) use data::dist;
 pub(super) use data::model;
 pub(super) use data::model::char_data::CharData;

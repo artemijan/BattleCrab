@@ -1,12 +1,3 @@
-//! Small scenes — port of `ai/areas/KeucereusAllianceBase/GeneralDilios`,
-//! `ai/areas/Rune/AltarOfSacrifice`,
-//! `ai/areas/WharfGludioAirships/ZealotOfShilen`,
-//! `ai/areas/KeucereusAllianceBase/LindviorScene`,
-//! `ai/areas/GardenOfSpirits/GardenOfSpirits` and
-//! `ai/areas/GardenOfSpirits/Isabella`.
-//!
-//! F257: Lindvior, after a server start on a Saturday, came on Wednesday.
-
 use crate::game_loop::npc::doors::set_door_by_id;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::quests::{QuestCtx, QuestScript, timers};
@@ -24,7 +15,6 @@ const SPREAD_THE_WORD: [i32; 3] = [1_800_695, 1_800_698, 1_800_700];
 const IMMARIEL: i32 = 19478;
 const JENNAS_GUARD: i32 = 33887;
 const GIGGLE: i32 = 33812;
-/// What is said at the Altar of Sacrifice, by whom and when.
 const AT_THE_ALTAR: [(i32, i32, u64); 13] = [
     (GIGGLE, 1_802_353, 10_000),
     (IMMARIEL, 1_802_354, 25_000),
@@ -41,8 +31,6 @@ const AT_THE_ALTAR: [(i32, i32, u64); 13] = [
     (IMMARIEL, 1_802_352, 126_000),
 ];
 
-/// General Dilios has his guard stab the air every minute, and every seventh
-/// speaks to the world; the three at the altar talk among themselves.
 pub struct AreaScenes;
 
 impl QuestScript for AreaScenes {
@@ -119,8 +107,6 @@ impl QuestScript for AreaScenes {
             }
             _ => {
                 let (who, line, _) = AT_THE_ALTAR[n];
-                // `sendMessage`: `broadcastPacket(new NpcSay(…))`, every
-                // known player.
                 if let Some(&who) = ctx.world.npcs_with_id(who).first() {
                     ctx.npc_say_known_of(who, line);
                 }
@@ -132,7 +118,6 @@ impl QuestScript for AreaScenes {
 const ZEALOT: i32 = 18782;
 const WHARF_PATROL: [i32; 2] = [32628, 32629];
 
-/// The patrol of the airship wharf looks for monsters every ten seconds.
 pub struct ZealotOfShilen;
 
 impl QuestScript for ZealotOfShilen {
@@ -223,7 +208,6 @@ const CAMERA: i32 = 18669;
 const TOMARIS: i32 = 32552;
 const ARTIUS: i32 = 32559;
 const SC_LINDVIOR: i32 = 1;
-/// Who speaks of the thing in the sky, what, and when.
 const SKY_WATCH: [(i32, i32, u64); 3] = [
     (TOMARIS, 1_800_225, 1000),
     (ARTIUS, 1_800_226, 60_000),
@@ -231,7 +215,6 @@ const SKY_WATCH: [(i32, i32, u64); 3] = [
 ];
 const FLIGHT_MS: u64 = 120_000;
 
-/// The next Tuesday, Wednesday, Thursday or Friday at 18:58.
 fn next_visit(now: i64) -> i64 {
     let minutes = 58 * 60_000;
     (1..=4)
@@ -240,7 +223,6 @@ fn next_visit(now: i64) -> i64 {
         .unwrap_or(now)
 }
 
-/// `scheduleNextLindviorVisit()`.
 pub(crate) fn await_lindvior(world: &mut World) {
     let now = commons::util::now_millis();
     let wait = (next_visit(now) - now).to_u64();
@@ -252,7 +234,6 @@ pub(crate) fn next_visit_for_test(now: i64) -> i64 {
     next_visit(now)
 }
 
-/// Lindvior flies over the Keucereus base.
 pub struct LindviorScene;
 
 impl QuestScript for LindviorScene {
@@ -300,7 +281,6 @@ impl QuestScript for LindviorScene {
     }
 }
 
-/// The portals of the Garden of Spirits: zone by zone, where they lead.
 const PORTALS: [(i32, i32, i32); 8] = [
     (-55_613, 84_681, -4560),
     (-53_634, 88_711, -3944),
@@ -363,8 +343,7 @@ const AMIS: i32 = 26133;
 const CROAMIS: i32 = 23563;
 const ISABELLAS_DOORS: [i32; 2] = [18_200_001, 18_200_002];
 const CROAMIS_POST: (i32, i32, i32, i32) = (-51_033, 82_405, -4882, 44_107);
-/// Who comes at each of the queen's calls, where, and whether a little off
-/// the spot.
+/// (npc, spawn location, whether a little off the spot)
 const ISABELLAS_GUARD: [(i32, (i32, i32, i32, i32), bool); 6] = [
     (CROA, (-51_104, 83_436, -5120, 61_567), false),
     (AMIS, (-50_307, 83_662, -5120, 45_183), false),
@@ -373,13 +352,10 @@ const ISABELLAS_GUARD: [(i32, (i32, i32, i32, i32), bool); 6] = [
     (CROA, (-50_387, 83_732, -5112, 45_183), false),
     (AMIS, (-51_157, 83_298, -5112, 64_987), true),
 ];
-/// How long a called guard stays.
 const GUARD_STAYS_MS: u64 = 300_000;
-/// The health (percent) at which the queen calls, the first to the third time.
+/// Health percent at which the queen calls, the first to the third time.
 const ISABELLAS_CALLS: [f64; 3] = [80.0, 50.0, 10.0];
 
-/// Isabella, the queen of the Garden of Spirits: Croamis keeps her door, and
-/// she calls her guard three times in the fight.
 pub struct Isabella;
 
 impl QuestScript for Isabella {

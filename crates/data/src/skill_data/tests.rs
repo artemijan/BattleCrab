@@ -16,8 +16,6 @@ use std::fmt::Write as _;
 mod conditions;
 mod effects;
 
-/// `key=value` pairs as `<key>value</key>`; text that opens with `<` is XML
-/// already.
 fn params_xml(params: &str) -> String {
     if params.starts_with('<') {
         return params.to_string();
@@ -30,7 +28,6 @@ fn params_xml(params: &str) -> String {
     xml
 }
 
-/// `<tag name="…">` around its [`params_xml`]; self-closing without any.
 fn named_xml(tag: &str, name: &str, params: &str) -> String {
     match params_xml(params) {
         p if p.is_empty() => format!(r#"<{tag} name="{name}" />"#),
@@ -38,19 +35,16 @@ fn named_xml(tag: &str, name: &str, params: &str) -> String {
     }
 }
 
-/// [`parse_str`] over these `<skill>`s.
 fn parse(skills: &str) -> SkillData {
     SkillData::from_parsed(parsed(&format!("<list>{skills}</list>")))
 }
 
-/// What the parser makes of a whole skill file.
 fn parsed(xml: &str) -> ParsedSkills {
     let mut out = ParsedSkills::default();
     parse_str(xml, &mut out);
     out
 }
 
-/// Skill 1 at its only level, with this body.
 fn one_skill(body: &str) -> Skill {
     let sd = parse(&format!(
         r#"<skill id="1" toLevel="1" name="T">{body}</skill>"#
@@ -58,8 +52,6 @@ fn one_skill(body: &str) -> Skill {
     sd.get(1, 1).expect("the skill").clone()
 }
 
-/// `Skill.getName()`: one name for every level. A blank one is "no name", so a
-/// caller can choose its own fallback.
 #[test]
 fn names_are_kept_per_skill_id() {
     let sd = parse(
@@ -73,15 +65,12 @@ fn names_are_kept_per_skill_id() {
     assert!(sd.get(2, 1).is_some(), "the nameless skill itself is built");
 }
 
-/// A `<skill>` with no fields is Java's `Skill(StatSet)` defaults, and each
-/// field changes its own part of it.
 #[test]
 fn skill_fields_load_over_javas_defaults() {
     let plain = || Skill {
         id: 1,
         level: 1,
         name: "T".to_string(),
-        // No `<operateType>` at all: not castable.
         operate_type: OperateType::Other,
         cast_range: -1,
         effect_range: -1,
@@ -93,10 +82,8 @@ fn skill_fields_load_over_javas_defaults() {
         ("castRange=600 effectRange=1100", Skill { cast_range: 600, effect_range: 1100, ..plain() }),
         ("hitTime=4000 coolTime=500 hitCancelTime=0.5", Skill { hit_time: 4000, cool_time: 500, hit_cancel_time: 0.5, ..plain() }),
         ("reuseDelay=1200 reuseDelayGroup=10008 staticReuse=true", Skill { reuse_delay: 1200, reuse_delay_group: 10008, static_reuse: true, ..plain() }),
-        // `mpPerChanneling` follows `mpConsume` unless it is given.
         ("mpConsume=7 mpInitialConsume=2 hpConsume=3", Skill { mp_consume: 7, mp_initial_consume: 2, hp_consume: 3, mp_per_channeling: 7, ..plain() }),
         ("mpConsume=7 mpPerChanneling=80", Skill { mp_consume: 7, mp_per_channeling: 80, ..plain() }),
-        // Seconds in the file, milliseconds here.
         ("channelingTickInterval=2.0 channelingStart=1.5 channelingSkillId=5104", Skill { channeling_tick_ms: 2000, channeling_start_ms: 1500, channeling_skill_id: 5104, ..plain() }),
         ("itemConsumeId=736 itemConsumeCount=1", Skill { item_consume_id: 736, item_consume_count: 1, ..plain() }),
         ("soulMaxConsumeCount=5 chargeConsume=2", Skill { soul_max_consume_count: 5, charge_consume_count: 2, ..plain() }),
@@ -107,10 +94,8 @@ fn skill_fields_load_over_javas_defaults() {
         ("attributeType=FIRE attributeValue=20", Skill { attribute_type: Some(Element::Fire), attribute_value: 20, ..plain() }),
         ("attributeType=NONE", plain()),
         ("abnormalType=STUN abnormalLevel=3 abnormalTime=-1", Skill { abnormal_type: "STUN".to_string(), abnormal_level: 3, abnormal_time: -1, ..plain() }),
-        // An enchant expression can come out fractional; `getInt` truncates it.
         ("abnormalTime=10.5", Skill { abnormal_time: 10, ..plain() }),
         ("abnormalResists=STUN;ROOT subordinationAbnormalType=POISON", Skill { abnormal_resists: vec!["STUN".to_string(), "ROOT".to_string()], subordination_abnormal_type: "POISON".to_string(), ..plain() }),
-        // The names' client ids; an unknown one is skipped.
         ("abnormalVisualEffect=STUN;NO_SUCH_VISUAL;DOT_BLEEDING", Skill { abnormal_visuals: vec![7, 1], ..plain() }),
         ("affectRange=200", Skill { affect_range: 200, ..plain() }),
         ("affectLimit=5-12", Skill { affect_limit: (5, 12), ..plain() }),
@@ -127,7 +112,6 @@ fn skill_fields_load_over_javas_defaults() {
         ("canCastWhileDisabled=true blockActionUseSkill=true", Skill { can_cast_while_disabled: true, block_action_use_skill: true, ..plain() }),
         ("removedOnDamage=True abnormalInstant=true", Skill { removed_on_damage: true, abnormal_instant: true, ..plain() }),
         ("removedOnAnyActionExceptMove=true isHidingMessages=true", Skill { removed_on_any_action_except_move: true, hiding_messages: true, ..plain() }),
-        // `isStayAfterDeath()` is any of three tags, in any case.
         ("stayAfterDeath=True", Skill { stay_after_death: true, ..plain() }),
         ("irreplaceableBuff=true", Skill { stay_after_death: true, irreplaceable_buff: true, ..plain() }),
         ("isNecessaryToggle=true", Skill { stay_after_death: true, necessary_toggle: true, ..plain() }),
@@ -136,13 +120,11 @@ fn skill_fields_load_over_javas_defaults() {
         ("attachSkillList=<item><requiredSkillId>5</requiredSkillId><skillId>6</skillId></item><item><requiredSkillId>7</requiredSkillId><skillId>8</skillId></item>", Skill { attach_skills: vec![(5, 6), (7, 8)], ..plain() }),
     ];
     for (fields, want) in rows {
-        // `Skill` has no `PartialEq`; its `Debug` text names every field.
         let got = one_skill(&params_xml(fields));
         assert_eq!(format!("{got:?}"), format!("{want:?}"), "[{fields}]");
     }
 }
 
-/// What the readers make of the raw fields.
 #[test]
 fn derived_answers_follow_the_fields() {
     let rolled = one_skill("<affectLimit>5-12</affectLimit>");
@@ -163,7 +145,6 @@ fn derived_answers_follow_the_fields() {
     assert!(!one_skill("<effectPoint>1</effectPoint>").is_bad());
 }
 
-/// `overHit` is a param of the damage effects, hoisted to the skill.
 #[test]
 fn over_hit_is_read_from_the_damage_effects() {
     let over_hit = |attrs: &str| {
@@ -184,8 +165,6 @@ fn over_hit_is_read_from_the_damage_effects() {
     assert!(!one_skill("").over_hit);
 }
 
-/// Enchant routes: `<value>` rows with a sub-level range patch the level's own
-/// values, one route per thousand.
 #[test]
 fn enchant_sub_levels_resolve_over_the_base_level() {
     let sd = parse(
@@ -258,11 +237,6 @@ fn enchant_sub_levels_resolve_over_the_base_level() {
     }
 }
 
-/// Salvation renamed the skills' legacy `<cond msgId>` block to
-/// `<conditions msgId>`, the same element name as the skill-condition block.
-/// Java's `SkillData` reads only `<condition>` children of a `<conditions>`
-/// node, so the legacy block (`<not><player …/></not>`) contributes nothing —
-/// Chant of Gate (1429) keeps exactly its `OpCallPc` cast condition.
 #[test]
 fn a_legacy_msg_id_conditions_block_adds_no_condition() {
     let xml = r#"
@@ -288,9 +262,6 @@ fn a_legacy_msg_id_conditions_block_adds_no_condition() {
     assert!(out.gaps.borrow().conditions.is_empty());
 }
 
-/// A trimmed Wind Strike (1177): per-level `targetType` and
-/// `MagicalDamage` power, scalar `isMagic`/`castRange`, per-level
-/// `effectPoint` — the exact shapes in `01100-01199.xml`.
 #[test]
 fn parses_wind_strike_shaped_skill() {
     let xml = r#"
@@ -352,10 +323,6 @@ fn parses_wind_strike_shaped_skill() {
     );
 }
 
-/// `EnableModifySkillDuration`/`SkillDurationList`: an ordinary-level buff in
-/// the list has its `abnormalTime` replaced, a `T` toggle in the list is exempt
-/// (a `TG` one is not),
-/// and a skill absent from the list is untouched (Java `Skill` constructor).
 #[test]
 fn skill_duration_list_overrides_abnormal_time() {
     let xml = r#"
@@ -390,14 +357,12 @@ fn skill_duration_list_overrides_abnormal_time() {
     for (id, time, why) in [
         (1078, 7200, "active buff time replaced"),
         (9999, 1200, "toggle is exempt"),
-        // Java exempts `SkillOperateType.T` alone; a `TG` toggle takes the list.
         (9998, 7200, "only T is exempt"),
         (5555, 1200, "skill not in list is untouched"),
     ] {
         assert_eq!(sd.get(id, 1).unwrap().abnormal_time, time, "{why}");
     }
 
-    // Enchanted levels (100..=140) add rather than replace.
     let enchanted = Skill {
         self_continuous: false,
         level: 101,
@@ -412,12 +377,6 @@ fn skill_duration_list_overrides_abnormal_time() {
     );
 }
 
-/// **Every `abnormalVisualEffect` name the dist's own skills use resolves.**
-/// The name→client-id table used to stop at id 38 while the datapack
-/// references 133 distinct names, so 102 of them (`AURA_BUFF`,
-/// `ABSORB_SHIELD`, the grade-change glows…) parsed into nothing and the
-/// visual never reached the client. The table is now generated from Java's
-/// enum in full, so every name the dist uses resolves.
 #[test]
 fn every_datapack_abnormal_visual_name_resolves() {
     use crate::model::skill::abnormal::abnormal_visual_client_id;
@@ -448,16 +407,11 @@ fn every_datapack_abnormal_visual_name_resolves() {
         unresolved.is_empty(),
         "every name the dist skills use must resolve, missing: {unresolved:?}"
     );
-    // Spot-check a few that the truncated table used to drop.
     assert_eq!(abnormal_visual_client_id("AURA_BUFF"), Some(57));
     assert_eq!(abnormal_visual_client_id("CHANGE_HAIR_B"), Some(39));
     assert_eq!(abnormal_visual_client_id("ABSORB_SHIELD"), Some(152));
 }
 
-/// **Only a recorded decision is demoted.** With the list empty (S7 ported its
-/// last entry, `OpSweeper`), every learnable carrier of a gap is a warning
-/// again; carriers no tree can reach stay out of this report either way,
-/// since the off-chronicle `info` line covers them.
 #[test]
 fn an_unrecorded_learnable_gap_stays_a_warning() {
     use super::is_recorded_decision;
@@ -471,8 +425,6 @@ fn an_unrecorded_learnable_gap_stays_a_warning() {
     assert!(is_recorded_decision(&BTreeSet::from([999_999]), &learnable));
 }
 
-/// `SkillOperateType`: how each type is cast, and the `is…()` answers the port
-/// keeps as fields.
 #[test]
 fn operate_types_set_the_cast_flags() {
     use OperateType::{Active, Channeling, Passive, Toggle};
@@ -519,7 +471,6 @@ fn operate_types_set_the_cast_flags() {
     }
 }
 
-/// `<targetType>`, `<affectScope>` and `<affectObject>` by Java's enum names.
 #[test]
 fn target_and_affect_names_resolve() {
     use AffectObject as O;
@@ -593,8 +544,6 @@ fn target_and_affect_names_resolve() {
     }
 }
 
-/// A name the port does not know reads as `Other` (or drops the condition) and
-/// is recorded, once per skill, for the boot report.
 #[test]
 fn unknown_names_are_recorded_as_gaps() {
     let sd = parse(
@@ -636,8 +585,6 @@ fn unknown_names_are_recorded_as_gaps() {
     );
 }
 
-/// Java keeps one effect list per `EffectScope`; a block of no known scope is
-/// recorded and not merged into another.
 #[test]
 fn effects_are_filed_by_their_block() {
     let heal = |power: i32| named_xml("effect", "Heal", &format!("power={power} abnormalTime=5"));
@@ -694,8 +641,6 @@ fn effects_are_filed_by_their_block() {
     assert_eq!(scopes, ["moonEffects/Heal"]);
 }
 
-/// An `<effect>`'s own level attributes: inclusive at both ends, and a
-/// sub-level range keeps it out of the plain level.
 #[test]
 fn effects_are_gated_by_level_and_sub_level() {
     let sd = parse(
@@ -719,8 +664,6 @@ fn effects_are_gated_by_level_and_sub_level() {
     }
 }
 
-/// `<skill fromLevel>` starts the level range, and Java's `getSkill` answers a
-/// level above the highest with the highest one.
 #[test]
 fn a_level_outside_the_range() {
     let sd = parse(r#"<skill id="1" fromLevel="2" toLevel="3" name="T"></skill>"#);
@@ -743,8 +686,6 @@ fn a_level_outside_the_range() {
     assert!(sd.get(2, 1).is_none(), "an unknown skill");
 }
 
-/// Java builds an instance for every `(level, subLevel)` a row declares,
-/// condition params included.
 #[test]
 fn enchant_routes_declared_by_a_condition_are_built() {
     let sd = parse(
@@ -773,9 +714,6 @@ fn enchant_routes_declared_by_a_condition_are_built() {
     }
 }
 
-/// Levels an effect range declares past `toLevel` exist in Java and count
-/// toward `getMaxLevel`: plain ones without a sub-level range, enchanted ones
-/// with it. A level its own params key is not declared by the range.
 #[test]
 fn levels_declared_past_to_level_are_built() {
     let sd = parse(
@@ -805,8 +743,6 @@ fn levels_declared_past_to_level_are_built() {
     assert_eq!(built(2), [1, 6]);
 }
 
-/// Java's `matchesLevelAndSubLevel`: a param row keyed exactly `(level, sub)`
-/// carries an effect outside its own range.
 #[test]
 fn an_exactly_keyed_param_row_carries_its_effect() {
     let sd = parse(
@@ -831,10 +767,8 @@ fn an_exactly_keyed_param_row_carries_its_effect() {
     }
 }
 
-/// Every `<effect>` in a dist file, as `(name, params)` — the child elements
-/// with plain text, which is all an option effect carries. Read with a regex
-/// rather than the parsers under test, so a parser that drops a name cannot
-/// also hide it here.
+/// Read with a regex, not the parsers under test, so a parser that drops a name
+/// cannot hide it here.
 fn dist_effects_in(dir: &str) -> Vec<(String, FxHashMap<String, String>)> {
     let effect =
         regex::Regex::new(r#"(?s)<effect name="([A-Za-z0-9]+)"[^>]*?(/>|>(.*?)</effect>)"#)
@@ -858,16 +792,6 @@ fn dist_effects_in(dir: &str) -> Vec<(String, FxHashMap<String, String>)> {
     out
 }
 
-/// Round 13, `EffectMasterHandler`: Java registers a factory for every
-/// `<effect name>` the dist uses, in skills and augment options alike (checked
-/// against `368d1d560b0`: no dist name is missing from the master handler). The
-/// port must likewise build every one, or name it here as deliberately
-/// skipped with the reason.
-///
-/// * Skills: no dist name may land in the parser's gap record.
-/// * Options: every name must build at least one stat modifier or trait
-///   effect through [`super::option_effects`] (round 17: the trait options are
-///   folded too).
 #[test]
 fn every_dist_effect_name_is_built() {
     let skill_names: BTreeSet<String> = dist_effects_in(super::SKILLS_DIR)
@@ -910,12 +834,6 @@ fn every_dist_effect_name_is_built() {
     );
 }
 
-/// Round 13: the registry's two side tables stay consistent with it. A
-/// `PERCENT_EFFECTS` name is an `AbstractStatPercentEffect`; it must either
-/// resolve through `EFFECT_REGISTRY`, be built by its own arm
-/// (`VampiricDefence`), or have no dist carrier at all (the five
-/// `ImmobileDamage*`/`PveRaid*DamageBonus` handlers Java registers and no skill
-/// or option uses).
 #[test]
 fn percent_effects_resolve_or_are_unused() {
     let used: BTreeSet<String> = [super::SKILLS_DIR, crate::option_data::OPTIONS_DIR]
@@ -932,7 +850,6 @@ fn percent_effects_resolve_or_are_unused() {
             "{name}: a percent effect the dist uses but nothing builds"
         );
     }
-    // No registry name appears twice (the first would shadow the second).
     let mut seen = BTreeSet::new();
     for (name, _) in super::registry::EFFECT_REGISTRY {
         assert!(seen.insert(name), "{name} registered twice");

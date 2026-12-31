@@ -1,20 +1,3 @@
-//! Drowning (`Config.ALLOW_WATER`) — the port of `Player.checkWaterState` /
-//! `startWaterTask` / `stopWaterTask` and `actor/tasks/player/WaterTask`.
-//!
-//! Java hangs a `ScheduledFuture` off the player: `scheduleAtFixedRate(new
-//! WaterTask(this), breath, 1000)`. The initial delay is the breath gauge (the
-//! cyan `SetupGauge` bar the client draws), after which every second costs 1% of
-//! max HP. Leaving the water cancels the future and blanks the bar.
-//!
-//! The port keeps the same shape as a [`WaterTask`] component holding the tick
-//! of the next beat — "cancel the task" is removing the component, so the
-//! several Java call sites that null out `_taskWater` (death, teleport,
-//! `stopAllTimers` on logout) all map onto [`stop_water_task`].
-//!
-//! Note the two unrelated meanings of "in water" in Java: `Player.isInWater()`
-//! is *this* task being active, while `Creature.moveToLocation`'s `isInWater`
-//! local is the zone predicate (see [`crate::game_loop::space::position::move_to::is_in_water`]).
-
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -26,27 +9,14 @@ use network::server_packets::{self, SmParam, sm_ids};
 
 use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 
-/// `SetupGauge`'s cyan bar (`new SetupGauge(objectId, 2, …)`) — the breath
-/// meter. 0-blue, 1-red, 2-cyan, 3-green.
 const GAUGE_CYAN: i32 = 2;
 
-/// Java `startWaterTask`'s `baseTimeInWater`: the 60 s the breath percentage
-/// scales.
 pub(crate) const BREATH_BASE_MS: u64 = 60_000;
 
-/// Java's `baseBreath` default (100 %), for a player whose base class has no
-/// template.
 const DEFAULT_BASE_BREATH: i32 = 100;
 
-/// Java `startWaterTask`: `(int) (60000 * getValue(Stat.BREATH,
-/// getBaseTemplate().getBaseBreath()) / 100d)`.
-///
-/// `Stat.BREATH` is a **percentage** whose base is the class's `<baseBreath>`
-/// (80 to 150), and `Stat.defaultValue` is `mul × base + add`. So Eva's Kiss
-/// (`PER`) multiplies the class's percentage and Boost Breath (`DIFF 180`)
-/// adds 180 percentage points, 108 s, to the gauge. The port used to scale the
-/// 60 000 ms itself (Interlude's `getValue(BREATH, 60000)`), which made the
-/// class base 100 % for everyone and a `DIFF` worth milliseconds.
+/// `Stat::BREATH` is a percentage whose base is the class's `baseBreath`, not
+/// milliseconds.
 pub(crate) fn breath_ms(world: &World, object_id: i32) -> u64 {
     use data::model::stats::Stat;
     let base_breath = f64::from(
@@ -67,22 +37,15 @@ pub(crate) fn breath_ms(world: &World, object_id: i32) -> u64 {
         .to_u64()
 }
 
-/// The 1 s period of `scheduleAtFixedRate(…, timeinwater, 1000)`, in game ticks.
 const DAMAGE_PERIOD_TICKS: u64 = 10;
 
-/// Java `Player.isInWater()` — whether the drowning task is running. Distinct
-/// from standing in a water zone: the task is only started while
-/// `Config.ALLOW_WATER` is on and the player is alive.
+/// Whether the drowning task is running, which is not the same as standing in
+/// water.
 pub(crate) fn is_drowning_task_active(world: &World, object_id: i32) -> bool {
     world.objects.has_component::<WaterTask>(&object_id)
 }
 
-/// Java `Player.checkWaterState()`, called from `revalidateZone` under
-/// `Config.ALLOW_WATER`: start the clock inside a water zone, stop it outside.
 pub(crate) fn check_water_state(world: &mut World, object_id: i32) {
-    // The sole caller (`zones::revalidate_zone`) has just recomputed and
-    // written the membership mask for this exact position, so read it back
-    // instead of walking the zone grid a second time.
     let in_water_zone =
         crate::game_loop::space::zones::has_zone_flag(world, object_id, ZoneKind::Water);
     if in_water_zone {
@@ -92,8 +55,6 @@ pub(crate) fn check_water_state(world: &mut World, object_id: i32) {
     }
 }
 
-/// Java `Player.startWaterTask()`: idempotent (`_taskWater == null` guard) and
-/// refused outright while dead — a corpse on the seabed does not drown.
 pub(crate) fn start_water_task(world: &mut World, object_id: i32) {
     if world.objects.has_component::<WaterTask>(&object_id) {
         return;
@@ -113,9 +74,8 @@ pub(crate) fn start_water_task(world: &mut World, object_id: i32) {
     );
 }
 
-/// Java `Player.stopWaterTask()`: cancel and blank the gauge. The zero-length
-/// `SetupGauge` is what makes the bar disappear, so it must go out on *every*
-/// stop path — surfacing, dying, teleporting, logging out.
+/// The zero-length gauge is what removes the bar, so every stop path must send
+/// it.
 pub(crate) fn stop_water_task(world: &mut World, object_id: i32) {
     if !world.objects.has_component::<WaterTask>(&object_id) {
         return;
@@ -128,8 +88,6 @@ pub(crate) fn stop_water_task(world: &mut World, object_id: i32) {
     );
 }
 
-/// `WaterTask.run()` for everyone whose breath has run out — 1% of max HP a
-/// second (floored at 1), straight to HP, plus the "unable to breathe" message.
 pub(crate) fn drown_tick(world: &mut World) {
     let now = world.tick;
     let mut due: Vec<i32> = Vec::new();
@@ -139,8 +97,8 @@ pub(crate) fn drown_tick(world: &mut World) {
             if task.next_damage_tick > now {
                 return;
             }
-            // Fixed-rate, like `scheduleAtFixedRate`: the next beat is one
-            // period on from the one just due, not from now.
+            // Fixed rate: the next beat counts from the one just due, not from
+            // now.
             task.next_damage_tick += DAMAGE_PERIOD_TICKS;
             due.push(p.object_id);
         });
@@ -154,10 +112,9 @@ pub(crate) fn drown_tick(world: &mut World) {
         else {
             continue;
         };
-        // `double reduceHp = getMaxHp() / 100.0; if (reduceHp < 1) reduceHp = 1;`
         let reduce_hp = (f64::from(max_hp) / 100.0).max(1.0);
-        // Straight to HP: through the ordinary player-damage path a full CP
-        // bar would hold its breath indefinitely.
+        // Straight to HP: through the normal damage path a full CP bar would
+        // delay drowning indefinitely.
         super::falling::damage_self(world, oid, reduce_hp);
         send_sm_to_player(
             world,

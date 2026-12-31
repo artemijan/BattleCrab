@@ -1,5 +1,3 @@
-//! Move orders, walks and what stops them, position reports, and sitting.
-
 use super::cast_intention_tests::assert_the_walk_became_a_cast;
 use super::npc_tests::{casting_at_another, next_packet, select};
 use super::*;
@@ -8,8 +6,6 @@ use crate::game_loop::client::actions;
 use crate::game_loop::combat::death;
 use data::enums::AdminTeleportType;
 
-/// The click to move just made is answered with `ActionFailed`, moves 3001
-/// nowhere (`what`) and waits as their next action.
 #[track_caller]
 fn assert_click_saved(world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>, what: &str) {
     use data::model::components::combat::QueuedAction;
@@ -21,17 +17,12 @@ fn assert_click_saved(world: &World, rx: &mut UnboundedReceiver<bytes::Bytes>, w
     ));
 }
 
-/// A move click during a cast is rejected (`ActionFailed`, cast keeps going)
-/// but saved as the next intention, and the move starts by itself once the
-/// cast stops — Java `PlayerAI.onIntentionMoveTo`'s `saveNextIntention` +
-/// `onEvtFinishCasting`.
 #[test]
 fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
     use data::model::components::combat::QueuedAction;
 
     let (mut world, [mut a_rx, mut b_rx]) = casting_at_another();
 
-    // Click to move mid-cast: rejected, cast intact, click remembered.
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
     assert_click_saved(&world, &mut a_rx, "no move yet");
     assert!(a_rx.try_recv().is_err(), "nothing else while the cast runs");
@@ -40,8 +31,6 @@ fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
         "the cast is not aborted"
     );
 
-    // Launch (35 ticks) + finish (5 more, coolTime 0 frees the slot): the
-    // queued click replays through the normal move pipeline.
     advance_ticks(&mut world, 45);
     assert!(!world.objects.has_component::<Casting>(&3001));
     assert!(
@@ -62,9 +51,6 @@ fn move_click_during_cast_is_queued_and_replayed_when_cast_stops() {
     ));
 }
 
-/// A move click mid-swing waits out the swing (Java `onIntentionMoveTo`'s
-/// `isAttackingNow` branch) and starts at swing end via `AttackFinish`; the
-/// attack intention stands until then.
 #[test]
 fn move_click_mid_swing_defers_to_swing_end() {
     let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
@@ -92,12 +78,6 @@ fn move_click_mid_swing_defers_to_swing_end() {
     );
 }
 
-/// `MoveToLocation` starts a move: `move_data` is set, a
-/// `MoveToLocation` is sent to the mover (the client only starts walking
-/// on the server's confirmation) and broadcast to other players, and
-/// `movement::tick` interpolates the position over the precomputed tick
-/// count before snapping to the destination and clearing `move_data` on
-/// arrival.
 #[test]
 fn move_to_location_interpolates_and_arrives() {
     let (mut world, ..) = test_world();
@@ -121,10 +101,9 @@ fn move_to_location_interpolates_and_arrives() {
 
     for (step, ticks, x, moving) in [
         ("half way: linear interpolation", total_ticks / 2, 500, true),
-        // A fraction of exactly 1 is still a step (`updatePosition` arrives
-        // only past 1), so it stands on the spot...
+        // A fraction of exactly 1 is still a step (the walk arrives only past
+        // 1), so it stands on the spot...
         ("the rest of the way", total_ticks / 2, 1000, true),
-        // ...and arrives on the next update: move data cleared, no StopMove.
         ("the next update", 1, 1000, false),
     ] {
         world.tick += ticks;
@@ -138,12 +117,6 @@ fn move_to_location_interpolates_and_arrives() {
     }
 }
 
-/// **A move click onto the spot the client stands on stops the walk.** Java's
-/// `MoveToLocation` with target == origin (the client's explicit "stop") is
-/// `player.stopMove(getLocation())` + `ActionFailed`: no movement state is
-/// set, a walk under way ends, and `StopMove` is broadcast, onlookers
-/// included. `stopMove` revalidates the zone before the `StopMove`, so the
-/// first revalidation's compass code leads.
 #[test]
 fn a_move_click_onto_the_origin_stops_the_walk_for_everyone() {
     let (mut world, ..) = test_world();
@@ -186,8 +159,8 @@ fn a_move_click_onto_the_origin_stops_the_walk_for_everyone() {
     }
 }
 
-/// 4001, who runs at 100, in the row of cells the wall region's wall crosses
-/// at cell 10 (x 160 to 175).
+/// 4001 runs at 100 in the row of cells the wall crosses at cell 10 (x 160 to
+/// 175).
 fn runner_by_the_wall(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
@@ -195,24 +168,17 @@ fn runner_by_the_wall(x: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// [`runner_by_the_wall`] at `from_x`, who has just clicked the ground at `to_x`.
 fn click_by_the_wall(from_x: i32, to_x: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = runner_by_the_wall(from_x);
     handle_move_to_location(&mut world, 1, &move_body((to_x, 8, 0), (from_x, 8, 0), 1));
     (world, rx)
 }
 
-/// A click past a geodata wall used to just clamp; now a clamp that
-/// shortens the move by > 30 units defers the move to the path worker
-/// (Java: `CellPathFinding.findPath` inline): nothing moves yet, a
-/// `PathWait` marks the pending request, and no packet is sent. When the
-/// worker finds no path, Java's "Verify destination" block still clamps the
-/// walk to the last reachable point: the player runs up to the wall.
+/// A clamp that shortens a move by more than 30 units sends it to the path
+/// worker; with no path, the walk goes to the clamped point.
 #[test]
 fn a_blocked_move_waits_for_the_path_worker_and_walks_up_to_the_wall() {
     use data::model::components::space::PathWait;
-    // From cell 0 to cell 20 (x = 328), on the far side of the wall at cell 10:
-    // the clamp to cell 9 (x = 152) shortens 320 → 144, well over 30.
     let (mut world, mut mover_rx) = click_by_the_wall(8, 328);
 
     assert!(
@@ -242,14 +208,10 @@ fn a_blocked_move_waits_for_the_path_worker_and_walks_up_to_the_wall() {
     );
 }
 
-/// A clamp of ≤ 30 units starts the move directly with the clamped
-/// destination (`GeoEngine.getValidLocation` in `Creature.moveToLocation`) —
-/// no pathfinding round-trip.
 #[test]
 fn move_destination_is_clamped_by_geodata() {
-    // From cell 7 to just past the wall (cell 11, x = 176; a click into the
-    // wall cell itself is refused, as `isCompletelyBlocked`): clamped to cell 9
-    // (x = 152), only 24 units short of the request.
+    // A click into the wall cell itself is refused; past it, the clamp to x 152
+    // is only 24 units short of the request.
     let (world, mut mover_rx) = click_by_the_wall(120, 176);
 
     let md = move_of(&world, 4001);
@@ -266,8 +228,6 @@ fn move_destination_is_clamped_by_geodata() {
     );
 }
 
-/// A re-click onto the geodata cell already being pathed to is ignored with
-/// an `ActionFailed` (`moveToLocation`'s `isOnGeodataPath` branch).
 #[test]
 fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
     use data::model::movement::GeoPath;
@@ -290,11 +250,6 @@ fn a_reclick_on_the_pathed_cell_is_answered_with_action_failed() {
     );
 }
 
-/// Full pathfinding round-trip against a real path-worker thread: a click
-/// across a walled-off area (with a gap further south) starts a
-/// multi-segment route move once the worker replies, route advances
-/// broadcast `MoveToLocation` per segment, and the mover arrives at the
-/// exact requested destination on the far side of the wall.
 #[test]
 fn path_worker_round_trip_walks_around_wall() {
     use data::config::geoengine::PathConfig;
@@ -302,8 +257,8 @@ fn path_worker_round_trip_walks_around_wall() {
     use geo::{synthetic_region, wall_column_with_gap};
 
     let (mut world, ..) = test_world();
-    // Mid-region wall at cell x == 10 with a gap at y ∈ [1010, 1014) — far
-    // from region edges so the search can't skirt through unloaded void.
+    // The wall is far from region edges, so that the search cannot skirt it
+    // through unloaded void.
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
         .set_region(20, 18, synthetic_region(wall_column_with_gap(1010..1014)));
@@ -317,12 +272,10 @@ fn path_worker_round_trip_walks_around_wall() {
     );
     world.path = req_tx;
 
-    // Player at cell (0, 1000) = (8, 16008); click to cell (20, 1000).
     let mut mover_rx = ingame_runner(&mut world, 4001, 8, 16008);
     handle_move_to_location(&mut world, 1, &move_body((328, 16008, 0), (8, 16008, 0), 1));
     assert!(world.objects.has_component::<PathWait>(&4001));
 
-    // The reply normally lands via the unified event channel.
     let crate::game_loop::channel::GameEvent::Path(ev) = ev_rx
         .recv_timeout(Duration::from_secs(10))
         .expect("worker reply")
@@ -345,8 +298,6 @@ fn path_worker_round_trip_walks_around_wall() {
         server_packets::opcodes::MOVE_TO_LOCATION
     );
 
-    // Walk the whole route: each segment completion advances to the next
-    // point and broadcasts another MoveToLocation; the last one arrives.
     let mut advances = 0;
     for _ in 0..10_000 {
         if !world.objects.has_component::<Movement>(&4001) {
@@ -354,9 +305,6 @@ fn path_worker_round_trip_walks_around_wall() {
         }
         world.tick += 1;
         visibility::movement_tick(&mut world);
-        // Count segment-advance MoveToLocation broadcasts; ignore other
-        // legitimate mid-walk packets (e.g. ExSetCompassZoneCode when the
-        // route crosses into a different compass zone code).
         while let Ok(pkt) = mover_rx.try_recv() {
             if pkt[0] == server_packets::opcodes::MOVE_TO_LOCATION {
                 advances += 1;
@@ -379,11 +327,9 @@ fn path_worker_round_trip_walks_around_wall() {
     worker.join().unwrap();
 }
 
-/// Standing right at the wall, a click into it clamps the whole path away
-/// (distance < 1) — Java cancels the movement with `ActionFailed`.
 #[test]
 fn move_into_wall_from_adjacent_cell_is_cancelled() {
-    let (world, mut mover_rx) = click_by_the_wall(152, 168); // from cell 9
+    let (world, mut mover_rx) = click_by_the_wall(152, 168);
 
     assert!(
         !world.objects.has_component::<Movement>(&4001),
@@ -392,29 +338,20 @@ fn move_into_wall_from_adjacent_cell_is_cancelled() {
     assert_only_action_failed(&mut mover_rx);
 }
 
-/// `ValidatePosition` reconciliation, one branch at a time: a plausible
-/// climb (|dz| 200..1500, near the last reported client z) adopts the
-/// client z; moderate 2D drift is answered with `ValidateLocation` and
-/// the server keeps its position; a desync beyond one second of movement
-/// snaps the server to the client, geodata-correcting z downwards.
 #[test]
 fn validate_position_reconciles_client_and_server() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 0);
     set_running(&mut world, 4001, 600.0);
-    // The enter-world revalidate pushes the initial compass code; do it here
-    // so the reconciliation branches below are packet-exact.
     zones::revalidate_zone(&mut world, 4001, true);
     drain(&mut rx);
 
-    // Climb: z 0 → 300 with matching client-z history — trusted, silent.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 300, 0));
     assert_eq!(world.position(4001).z, 300);
     assert!(rx.try_recv().is_err(), "no correction for a trusted climb");
 
-    // Drift: diffSq 270400 ∈ (250000, 360000), within move speed (600) —
-    // server answers ValidateLocation and stays put.
+    // diffSq 270400 is within (250000, 360000) and within the move speed (600).
     handle_validate_position(&mut world, 1, &validate_position_body(1520, 1000, 300, 0));
     assert_eq!(
         world.position(4001).x,
@@ -425,8 +362,6 @@ fn validate_position_reconciles_client_and_server() {
     assert_eq!(pkt[0], server_packets::opcodes::VALIDATE_LOCATION);
     assert!(rx.try_recv().is_err());
 
-    // Desync: 2000 units in one report — snap to the client, with z
-    // pulled onto the geodata ground (server was above the client).
     handle_validate_position(&mut world, 1, &validate_position_body(3000, 1000, 0, 0));
     assert_eq!(
         at(&world, 4001),
@@ -437,9 +372,6 @@ fn validate_position_reconciles_client_and_server() {
     assert_eq!((c.x, c.y, c.z), (3000, 1000, 0));
 }
 
-/// F278: a flyer or swimmer who went down and is out of sync keeps the
-/// client's z. Java's stale `realZ` would put them on the geodata ground
-/// (z 0 here), the terrain under the wyvern or the sea floor.
 #[test]
 fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
     let fly = |world: &mut World| {
@@ -452,9 +384,8 @@ fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
         speeds.running = true;
         speeds.swimming = true;
     };
-    // Each reports 2000 units east of where the server has them, and lower:
-    // the swimmer by less than the fall threshold, so the fall check stays out
-    // of it.
+    // The swimmer is lower by less than the fall threshold, so that the fall
+    // check stays out of it.
     let cases: [(&str, i32, i32, fn(&mut World)); 2] = [
         ("flyer stays aloft", 1500, 800, fly),
         ("swimmer stays in the water", 300, 100, swim),
@@ -464,7 +395,6 @@ fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
         install_wall_region(&mut world);
         let _rx = ingame_player(&mut world, 1, 4001, 1000, 1000, z);
         start(&mut world);
-        // Set the server z outright: the old-z code would ground anything above 800.
         world.position_mut(4001).z = z;
         let report = validate_position_body(3000, 1000, reported_z, 0);
         handle_validate_position(&mut world, 1, &report);
@@ -472,19 +402,12 @@ fn validate_position_descending_flyer_or_swimmer_keeps_client_z() {
     }
 }
 
-/// `ValidatePosition` is ignored while teleporting (Java's `isTeleporting()`
-/// bail): during a far teleport the client keeps reporting its OLD position
-/// until the destination region loads — without the bail the desync snap
-/// reverts the teleport and the client hangs on the loading screen
-/// (gatekeeper → Elven Ruins regression).
 #[test]
 fn validate_position_ignored_while_teleporting() {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
     let mut rx = ingame_player(&mut world, 1, 4001, 1000, 1000, 0);
     death::teleport_player(&mut world, 4001, 48765, 248_461, -6160);
-    // The "teleport finished" packet must reach the player, or the client
-    // never leaves the loading screen.
     assert!(
         got(
             &drain(&mut rx),
@@ -493,7 +416,6 @@ fn validate_position_ignored_while_teleporting() {
         "ExTeleportToLocationActivate sent to the teleporting player"
     );
 
-    // The stale in-flight report from the old spot must not move the server.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 0, 0));
     let pos = *world.position(4001);
     assert_eq!(
@@ -506,7 +428,6 @@ fn validate_position_ignored_while_teleporting() {
         "no correction packet while teleporting"
     );
 
-    // Appearing completes the teleport; afterwards reports count again.
     death::handle_appearing(&mut world, 1);
     assert!(!world.player(4001).teleporting);
     handle_validate_position(
@@ -522,14 +443,8 @@ fn validate_position_ignored_while_teleporting() {
     );
 }
 
-/// Java `TeleportWatchdogTask`. `TeleportWatchdogTimeout = 0` (Java's default
-/// and this dist) arms nothing: a client that never sends `Appearing` stays
-/// teleporting, retail behaviour. With a timeout, a teleport whose `Appearing`
-/// never arrives is completed by the server at the deadline, instead of
-/// leaving the character decayed out of the world forever; an answer in time
-/// cancels it (`setTeleporting(false)` → `_teleportWatchdog.cancel(false)`),
-/// or a stale entry would complete the *next* teleport early, before their
-/// client had loaded.
+/// An answered watchdog must be cancelled, or its stale entry completes the
+/// next teleport early.
 #[test]
 fn the_teleport_watchdog_completes_a_teleport_only_when_configured_and_unanswered() {
     let (mut world, ..) = test_world();
@@ -542,7 +457,7 @@ fn the_teleport_watchdog_completes_a_teleport_only_when_configured_and_unanswere
         world.teleport_watchdog_due.is_empty(),
         "nothing armed while the feature is disabled"
     );
-    world.tick += 10_000; // ~16 minutes
+    world.tick += 10_000;
     death::teleport_watchdog_tick(&mut world);
     assert!(
         world.player(4001).teleporting,
@@ -550,7 +465,7 @@ fn the_teleport_watchdog_completes_a_teleport_only_when_configured_and_unanswere
     );
     death::handle_appearing(&mut world, 1);
 
-    world.cfg.character.teleport_watchdog_timeout_ticks = 600; // 60 s
+    world.cfg.character.teleport_watchdog_timeout_ticks = 600;
     death::teleport_player(&mut world, 4001, 1000, 1000, 0);
     assert_eq!(
         world.teleport_watchdog_due.get(&4001),
@@ -563,7 +478,6 @@ fn the_teleport_watchdog_completes_a_teleport_only_when_configured_and_unanswere
         "an answered teleport leaves no armed watchdog"
     );
 
-    // The next teleport, 30 s later, gets its own full window.
     world.tick += 300;
     death::teleport_player(&mut world, 4001, 48765, 248_461, -6160);
     assert_eq!(
@@ -585,16 +499,12 @@ fn the_teleport_watchdog_completes_a_teleport_only_when_configured_and_unanswere
         world.teleport_watchdog_due.is_empty(),
         "the fired entry is retired, not left to fire again"
     );
-    // `onTeleported` → spawnMe + fresh UserInfo (0x32), same as the Appearing
-    // path — the client is what would otherwise still be on a black screen.
     assert!(
         has_opcode(&drain(&mut rx), 0x32),
         "the player is told about themselves at the destination"
     );
 }
 
-/// 3001 at the origin walking to cast skill 1177 (reach 619) at the monster
-/// `npc_oid`, 700 units away.
 pub(crate) fn walking_to_cast(npc_oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, mut rx) = with_caster(combat_test_world().0, 3001);
     spawn_targeted_monster(&mut world, &mut rx, npc_oid, 700);
@@ -606,8 +516,6 @@ pub(crate) fn walking_to_cast(npc_oid: i32) -> (World, UnboundedReceiver<bytes::
     (world, rx)
 }
 
-/// A move click while walking to cast abandons the cast intention (Java: the
-/// new `MOVE_TO` intention replaces CAST) — the player never casts.
 #[test]
 fn move_click_cancels_walk_to_cast() {
     let (mut world, mut a_rx) = walking_to_cast(NPC_OID + 10);
@@ -626,19 +534,12 @@ fn move_click_cancels_walk_to_cast() {
     );
 }
 
-/// Selecting another target mid-walk must NOT drop the cast: Java's
-/// `RequestTargetCanceld` (which the client also sends on a target switch)
-/// never touches the AI intention, and `thinkCast` casts at the intention's
-/// snapshotted target even after a re-target.
 #[test]
 fn retarget_mid_walk_keeps_cast_intent() {
-    // B in cast range, and far off to the side (the reported live repro).
     for (bx, by) in [(300, 300), (700, 1500)] {
         let npc_a = NPC_OID + 60;
         let (mut world, mut a_rx) = walking_to_cast(npc_a);
 
-        // Walk a couple of ticks, then switch to monster B — the client emits
-        // a target cancel followed by the new select click.
         advance_world(&mut world, 2);
         let npc_b = NPC_OID + 61;
         spawn_monster(&mut world, npc_b, bx, by, 5000);
@@ -669,12 +570,8 @@ fn retarget_mid_walk_keeps_cast_intent() {
     }
 }
 
-/// Off-axis approach where the reach-boundary point rounds to integer
-/// coordinates just *outside* reach: from (0,0) to a monster at (500,500)
-/// (distance ~707.1, reach 619) the exact-boundary destination rounds to
-/// (62,62), which is ~619.4 from the target. Without Java `moveToLocation`'s
-/// "move a bit closer" inset (`distance -= (offset - 5)`) the chase wedges
-/// in an arrive/re-path loop there and the cast never fires.
+/// The destination is inset a little inside reach: the exact boundary rounds to
+/// just outside it and the chase loops without casting.
 #[test]
 fn walk_to_cast_boundary_rounding_still_casts() {
     let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
@@ -688,7 +585,6 @@ fn walk_to_cast_boundary_rounding_still_casts() {
         "walk-to-cast started"
     );
 
-    // ~93 units to walk at run speed — in range well within 20 ticks.
     advance_world(&mut world, 20);
     assert_the_walk_became_a_cast(&world);
     let packets = drain(&mut a_rx);
@@ -698,9 +594,6 @@ fn walk_to_cast_boundary_rounding_still_casts() {
     );
 }
 
-/// The walk-to-cast target dying mid-walk does not drop the intention:
-/// `checkTargetLost` only drops a lost target, so the walk goes on (the
-/// arrival's `doCast` refuses it — round 37's tail tests).
 #[test]
 fn walk_to_cast_target_death_keeps_the_walk() {
     let npc_oid = NPC_OID + 11;
@@ -715,7 +608,6 @@ fn walk_to_cast_target_death_keeps_the_walk() {
     assert!(!world.objects.has_component::<Casting>(&3001));
 }
 
-/// `CannotMoveAnymore` from client 1: it hit geometry at `at`.
 fn client_stuck(world: &mut World, at: (i32, i32, i32), heading: i32) {
     let mut w = PacketWriter::new();
     for v in [at.0, at.1, at.2, heading] {
@@ -724,17 +616,8 @@ fn client_stuck(world: &mut World, at: (i32, i32, i32), heading: i32) {
     send(world, 1, cp::opcodes::CANNOT_MOVE_ANYMORE, w.into_bytes());
 }
 
-/// **The client reports it walked into a wall.** `CannotMoveAnymore` (0x47)
-/// drops the server-side walk, plants the player where the client says it
-/// stopped, and tells everyone (including the mover — Java's
-/// `broadcastPacket` on `StopMove` from `clientStopMoving`) to stop the
-/// animation. That is a walk under an attack intention, which survives; a
-/// `MOVE_TO` or CAST walk goes IDLE first and stops at the server's position
-/// (`saved_action_tests`).
-///
-/// From a player standing still it moves nothing: `clientStopMoving` stops only
-/// a creature that `isMoving()`; without that guard a hand-built packet placed
-/// its sender anywhere it named.
+/// The stop applies only to a moving player; otherwise a hand-built packet
+/// could place its sender anywhere.
 #[test]
 fn a_client_stuck_report_stops_the_walk_where_it_says() {
     let (mut world, ..) = cast_test_world();
@@ -767,7 +650,6 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    // The client got 300 units along and hit geometry.
     client_stuck(&mut world, (300, 0, 0), 16384);
 
     assert!(
@@ -785,7 +667,6 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
         "the player lands where the client reported"
     );
 
-    // Both the mover and the onlooker see the stop.
     for (who, rx) in [("mover", &mut a_rx), ("onlooker", &mut b_rx)] {
         let stop = drain(rx)
             .into_iter()
@@ -802,24 +683,16 @@ fn a_client_stuck_report_stops_the_walk_where_it_says() {
         );
     }
 
-    // The walk really is over: ticking does not creep toward the old target.
     advance_ticks(&mut world, 5);
     let p = world.position(3001);
     assert_eq!(p.x, 300, "no drift after the stop");
 }
 
-/// **Sitting is two-phase, and the phases are different predicates.** Sitting
-/// down flips the flag at once but blocks actions for the 2.5 s animation;
-/// standing up broadcasts first and only clears the flag when the animation
-/// ends. A port that collapsed either into one step would let a player act
-/// mid-animation, or stand instantly.
 #[test]
 fn sitting_down_and_standing_up_each_take_an_animation() {
     let (mut world, ..) = cast_test_world();
-    // `RequestActionUse` dispatches through `ActionData.xml`'s handler table,
-    // and the fixture world ships an empty one — without the row the packet
-    // finds no handler and the assertions below would pass against a player
-    // who never sat down.
+    // The fixture ships the action table empty: without this row the sit
+    // request does nothing and the test passes vacuously.
     world
         .data
         .action_data
@@ -842,11 +715,10 @@ fn sitting_down_and_standing_up_each_take_an_animation() {
         "WT_SITTING"
     );
 
-    advance_ticks(&mut world, 26); // past 2.5 s
+    advance_ticks(&mut world, 26);
     assert!(seated(&world), "still seated after the animation");
     assert!(!blocked(&world), "but free to act again");
 
-    // Stand: the flag survives until the stand animation finishes.
     actions::handle_request_action_use(&mut world, 1, &action_use_body(0));
     assert!(
         seated(&world),
@@ -856,10 +728,7 @@ fn sitting_down_and_standing_up_each_take_an_animation() {
     assert!(!seated(&world), "on their feet");
 }
 
-/// **A targeted throne is sat on with `ChairSit`.** `SitStand.useSit` takes
-/// the chair branch for a type-1 static object within 150 units: `ChairSit`
-/// to the sitter, `sitDown()`, then the same packet broadcast with self
-/// included — the sitter gets it twice, onlookers once.
+/// The sitter gets `ChairSit` twice, onlookers once.
 #[test]
 fn sitting_with_a_throne_targeted_sends_chair_sit() {
     const THRONE_OID: i32 = 50_010;
@@ -928,11 +797,6 @@ fn sitting_with_a_throne_targeted_sends_chair_sit() {
     ));
 }
 
-/// **Sitting down keeps the selection.** `PlayerAI.onIntentionRest` calls
-/// `setTarget(null)`, but that is `AbstractAI.setTarget` — the AI's own
-/// attack/cast target — not the player's selection. The port used to drop the
-/// selection and broadcast `TargetUnselected`, so the target ring vanished
-/// every time a player sat.
 #[test]
 fn sitting_down_keeps_the_selected_target() {
     let (mut world, ..) = cast_test_world();
@@ -959,14 +823,11 @@ fn sitting_down_keeps_the_selected_target() {
     );
 }
 
-/// **The seated regen bonus is the point of sitting**: `MoveType::Sitting`
-/// wins over standing, and a regen tick restores 1.5 / 1.1 times as much HP.
 #[test]
 fn sitting_selects_the_seated_regen_multiplier() {
     use crate::game_loop::stats::regen::{move_type_of, run_regen_tick};
     use data::model::stats::MoveType;
     let (mut world, ..) = cast_test_world();
-    // The fixture's template regenerates nothing.
     let mut t = world.data.player_templates.get(0).unwrap().clone();
     t.hp_regen_table = vec![10.0; 90];
     world.data.player_templates = data::PlayerTemplateData::from_vec(vec![t]).into();
@@ -994,8 +855,6 @@ fn sitting_selects_the_seated_regen_multiplier() {
     );
 }
 
-/// **You cannot sit-tank.** Java's `PlayerStatus.reduceHp` stands a seated
-/// victim up on any hit — and takes their shop down with them.
 #[test]
 fn taking_a_hit_stands_a_seated_player_up() {
     let (mut world, ..) = cast_test_world();
@@ -1007,7 +866,6 @@ fn taking_a_hit_stands_a_seated_player_up() {
     assert!(sit_stand::is_sitting(&world, 3001));
 
     combat::player_receive_damage(&mut world, 3001, 3002, 50.0);
-    // The stand-up is scheduled, as any other is.
     advance_ticks(&mut world, 26);
     assert!(
         !sit_stand::is_sitting(&world, 3001),
@@ -1015,9 +873,6 @@ fn taking_a_hit_stands_a_seated_player_up() {
     );
 }
 
-/// A shopkeeper stays seated while their store is open — Java's `standUp`
-/// refuses outright for `isInStoreMode()`, which is what keeps a vendor sitting
-/// behind their wares.
 #[test]
 fn a_shopkeeper_cannot_stand_while_the_store_is_open() {
     let (mut world, ..) = cast_test_world();
@@ -1033,23 +888,14 @@ fn a_shopkeeper_cannot_stand_while_the_store_is_open() {
         "the store keeps them seated"
     );
 
-    // Close the store and they can get up.
     world.player_mut(3001).store_type = 0;
     sit_stand::stand_up(&mut world, 3001);
     advance_ticks(&mut world, 26);
     assert!(!sit_stand::is_sitting(&world, 3001));
 }
 
-/// **The seated *state* is what refuses actions, not the sit animation.** The
-/// `SitBlock` that `sitDown` raises covers 2.5 s and then lapses while the
-/// character stays in the chair — so every gate that reads only
-/// `hasBlockActions()` goes quiet after two and a half seconds. Java refuses on
-/// the seat itself, in three separate places: `Player.useMagic`'s
-/// `_waitTypeSitting` branch (SM 31), `CreatureAI.onIntentionAttack`'s
-/// `Intention.REST` branch (`clientActionFailed`), and
-/// `CreatureAI.onIntentionMoveTo`'s `AI_INTENTION_REST` branch
-/// (`clientActionFailed`). Without them a player who sat down mid-fight kept
-/// casting, swinging and running from the chair.
+/// The seated state refuses casting, attacking and moving, also after the 2.5 s
+/// sit animation's block has lapsed.
 #[test]
 fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     use data::model::components::combat::Intent;
@@ -1062,7 +908,7 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     spawn_monster(&mut world, npc_oid, 30, 0, 100_000);
 
     sit_stand::sit_down(&mut world, 3001);
-    advance_ticks(&mut world, 26); // past the 2.5 s sit animation
+    advance_ticks(&mut world, 26);
     assert!(sit_stand::is_sitting(&world, 3001));
     assert!(
         !abnormal::is_blocked_from_actions(&world, 3001),
@@ -1071,7 +917,6 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     drain(&mut rx);
     drain(&mut b_rx);
 
-    // Cast: SM 31, and nothing starts.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert!(
         has_system_message(
@@ -1085,9 +930,8 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
         "no cast from the chair"
     );
 
-    // Attack: `onIntentionAttack`'s REST branch answers ActionFailed. The
-    // target is selected first: a request on an unselected target only
-    // selects it (`target.onAction`).
+    // The target is selected first: a request on an unselected target only
+    // selects it.
     set_target(&mut world, 1, 3001, Some(npc_oid));
     drain(&mut rx);
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
@@ -1100,7 +944,6 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
         "the attack click is answered with ActionFailed"
     );
 
-    // Move: ActionFailed, no movement, no drift.
     drain(&mut rx);
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
     assert_eq!(
@@ -1115,7 +958,6 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     advance_world(&mut world, 5);
     assert_eq!(world.position(3001).x, 0, "and no drift");
 
-    // Positive control: on their feet again, the very same clicks work.
     sit_stand::stand_up(&mut world, 3001);
     advance_ticks(&mut world, 26);
     assert!(!sit_stand::is_sitting(&world, 3001));
@@ -1124,26 +966,14 @@ fn a_seated_player_cannot_cast_attack_or_move_once_the_animation_lapses() {
     assert_cast_starts(&mut world, 1177, true, "standing, the cast goes through");
 }
 
-/// **Sitting down must not cancel the combat stance — only the swing.** Java's
-/// `sitDown` calls `breakAttack()` → `abortAttack()`, which ends the current
-/// swing and nothing else; the 15 s stance lives in a separate
-/// `AttackStanceTaskManager` map that sitting never touches, so it expires on
-/// its own schedule and broadcasts `AutoAttackStop`.
-///
-/// The port used to drop the whole `AttackState` component here, and that
-/// component carries `stance_until_tick` — so a player who sat down while in
-/// stance left the stance sweep for good: `AutoAttackStop` never went out (the
-/// client held the sword drawn forever) and `refresh_attack_stance`'s `if let
-/// Some` write silently no-opped from then on, so no later fight could put them
-/// back in stance either.
+/// Sitting cuts the swing but must keep the combat stance, or `AutoAttackStop`
+/// is never sent.
 #[test]
 fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
     let (mut world, ..) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 23;
     spawn_monster(&mut world, npc_oid, 30, 0, 100_000);
-    // A struck monster thinks in the blow and swings back; every hit it lands
-    // re-arms the stance, which this test must not be measuring.
     world
         .objects
         .add_components(&npc_oid, model::components::combat::CoreAiDisabled);
@@ -1156,13 +986,12 @@ fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
         "swinging draws the sword"
     );
 
-    // Sit mid-fight: the swing is cut, the stance is not.
     world.objects.remove_component::<Casting>(&3001);
     if let Some(st) = world
         .objects
         .get_component_mut::<model::components::combat::AttackState>(&3001)
     {
-        st.attack_end_tick = 0; // let the sit request past `isAttackingNow()`
+        st.attack_end_tick = 0;
     }
     sit_stand::sit_down(&mut world, 3001);
     assert!(sit_stand::is_sitting(&world, 3001));
@@ -1172,11 +1001,8 @@ fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
     );
     drain(&mut rx);
 
-    // …and it still runs out on its own, 15 s after the last swing. Advance
-    // with the timer-only helper and drive the stance sweep by hand: under the
-    // full world tick the monster swings back, and every hit it lands re-arms
-    // the stance (and stands its victim up) — which is precisely the state this
-    // assertion must not be measuring.
+    // Advance the timers only: under a full world tick the monster swings back
+    // and re-arms the stance.
     advance_ticks(&mut world, combat::COMBAT_STANCE_TICKS + 1);
     combat::stance_tick(&mut world);
     assert!(
@@ -1189,7 +1015,6 @@ fn sitting_down_keeps_the_combat_stance_ticking_toward_its_own_expiry() {
     );
 }
 
-/// The GM 4101 at (1000, 1000) by the wall region, their next click armed.
 fn gm_in_tele_mode(mode: AdminTeleportType) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     install_wall_region(&mut world);
@@ -1199,16 +1024,11 @@ fn gm_in_tele_mode(mode: AdminTeleportType) -> (World, UnboundedReceiver<bytes::
     (world, rx)
 }
 
-/// The GM, standing at `(from_x, 1000)`, clicks on `(x, 1000)`.
 fn click_east(world: &mut World, from_x: i32, x: i32) {
     let click = move_body((x, 1000, 0), (from_x, 1000, 0), 1);
     handle_move_to_location(world, 1, &click);
 }
 
-/// "Demonic mode" (`//instant_move`): the armed GM's next click teleports
-/// instead of walking, and the latch is spent — the click after it walks
-/// normally again (Java `MoveToLocation`'s `case DEMONIC`, which ends
-/// with `setTeleMode(NORMAL)`).
 #[test]
 fn demonic_tele_mode_teleports_the_click_and_disarms() {
     let (mut world, mut rx) = gm_in_tele_mode(AdminTeleportType::Demonic);
@@ -1235,7 +1055,6 @@ fn demonic_tele_mode_teleports_the_click_and_disarms() {
         "one-shot latch"
     );
 
-    // Disarmed: the next click is an ordinary walk.
     world.player_mut(4101).teleporting = false;
     click_east(&mut world, 1500, 1700);
     assert!(
@@ -1244,9 +1063,8 @@ fn demonic_tele_mode_teleports_the_click_and_disarms() {
     );
 }
 
-/// "Charge mode" (`//teleto charge`): the click slides the GM there with the
-/// charge flourish (skill 30012) and — unlike the other two modes — leaves the
-/// latch armed, because Java's `case CHARGE` never calls `setTeleMode(NORMAL)`.
+/// Charge mode, unlike the other two teleport modes, stays armed after the
+/// click.
 #[test]
 fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
     let (mut world, mut rx) = gm_in_tele_mode(AdminTeleportType::Charge);
@@ -1278,10 +1096,6 @@ fn charge_tele_mode_slides_with_the_flourish_and_stays_armed() {
     );
 }
 
-/// "Sayune mode" (`//teleto sayune`): the GM gets `ExFlyMove` (the jump
-/// itself), lands at the click without a loading screen, the players around
-/// get `ExFlyMoveBroadcast`, and the latch is spent. No `FlyToLocation` — that
-/// would arm the blink guard, which Java's Sayune hop does not.
 #[test]
 fn sayune_tele_mode_jumps_and_disarms() {
     let (mut world, mut rx) = gm_in_tele_mode(AdminTeleportType::Sayune);
@@ -1322,11 +1136,6 @@ fn sayune_tele_mode_jumps_and_disarms() {
     assert!(!gm.blink_active);
 }
 
-/// Java arms `blinkActive` inside the `FlyToLocation` constructor and
-/// `ValidatePosition` spends it on its out-of-sync branch: right after a slide
-/// the client is still reporting the pre-slide spot, and adopting that report
-/// would undo the slide. The first stale report is swallowed; a later one is
-/// honoured as usual.
 #[test]
 fn a_slide_survives_the_clients_stale_position_report() {
     let (mut world, mut rx) = gm_in_tele_mode(AdminTeleportType::Charge);
@@ -1338,10 +1147,9 @@ fn a_slide_survives_the_clients_stale_position_report() {
     );
     drain(&mut rx);
 
-    // The in-flight report from the old spot: swallowed, position kept.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 0, 0));
     assert_eq!(world.position(4101).x, 1400, "the slide stands");
-    // Java clears the guard 100 ms (one tick) after the swallowed report.
+    // The guard clears one tick (100 ms) after the swallowed report.
     assert!(
         world.player(4101).blink_active,
         "the guard stays up until its 100 ms task"
@@ -1349,7 +1157,6 @@ fn a_slide_survives_the_clients_stale_position_report() {
     advance_ticks(&mut world, 1);
     assert!(!world.player(4101).blink_active, "guard spent");
 
-    // Guard spent: a genuine desync snaps the server to the client again.
     handle_validate_position(&mut world, 1, &validate_position_body(1000, 1000, 0, 0));
     assert_eq!(
         world.position(4101).x,
@@ -1358,8 +1165,6 @@ fn a_slide_survives_the_clients_stale_position_report() {
     );
 }
 
-/// A walker who runs from (0, 0) towards (2000, 0) at speed 100, with a door
-/// or fence across the way at x 1000.
 fn walker_towards_x_1000(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     let mut rx = runner(world);
     handle_move_to_location(world, 1, &move_body((2000, 0, 0), (0, 0, 0), 1));
@@ -1368,7 +1173,6 @@ fn walker_towards_x_1000(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     rx
 }
 
-/// Walks the world until the walker stops, and says where.
 fn walk_until_stopped(world: &mut World) -> i32 {
     for _ in 0..300 {
         if !world.objects.has_component::<Movement>(&4001) {
@@ -1383,8 +1187,6 @@ fn walk_until_stopped(world: &mut World) -> i32 {
     world.position(4001).x
 }
 
-/// `Creature.updatePosition`: a door that shuts while a player walks towards
-/// it stops them in front of it, and the world sees them stop.
 #[test]
 fn a_door_that_shuts_on_the_way_stops_the_walker() {
     let (mut world, ..) = test_world();
@@ -1401,7 +1203,6 @@ fn a_door_that_shuts_on_the_way_stops_the_walker() {
     );
 }
 
-/// The same for a fence, and an open door lets the walker through.
 #[test]
 fn a_fence_put_up_on_the_way_stops_the_walker_and_an_open_door_does_not() {
     let (mut world, ..) = test_world();
@@ -1426,7 +1227,6 @@ fn a_fence_put_up_on_the_way_stops_the_walker_and_an_open_door_does_not() {
     );
 }
 
-/// Door 1 across the way at `x`.
 fn register_door(world: &mut World, x: i32, open: bool) {
     Arc::get_mut(&mut world.geo).unwrap().doors.register(
         1,
@@ -1438,17 +1238,10 @@ fn register_door(world: &mut World, x: i32, open: bool) {
     );
 }
 
-/// A player at the origin who runs at 100.
 fn runner(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     ingame_runner(world, 4001, 0, 0)
 }
 
-/// `MoveToLocation` with `_movementMode` 0 and `Creature.updatePosition`'s
-/// keyboard branch: the walk takes no geodata on the way in, and the wall
-/// ahead sends the walker back to where the server last agreed they stood.
-/// F269: a walk that ends, there or on arrival, leaves no keyboard mark behind
-/// for the next walk or chase. With `KeyboardMovement = False` the order is
-/// dropped without a word.
 #[test]
 fn a_keyboard_walk_ignores_geodata_until_it_runs_into_it() {
     let (mut world, ..) = test_world();
@@ -1473,8 +1266,6 @@ fn a_keyboard_walk_ignores_geodata_until_it_runs_into_it() {
     assert!(!world.player(4001).cursor_key_movement);
 }
 
-/// `SitStand.onAction`: used on the move, the sit waits for the arrival and
-/// nothing goes out at the click; a new move order drops the parked sit.
 #[test]
 fn sitting_on_the_move_waits_for_the_arrival() {
     let (mut world, ..) = test_world();
@@ -1488,7 +1279,6 @@ fn sitting_on_the_move_waits_for_the_arrival() {
     assert_eq!(walk_until_stopped(&mut world), 300, "the walk is finished");
     assert!(sit_stand::is_sitting(&world, 4001), "seated on arrival");
 
-    // A second walk with the sit parked, then a new order: no sit.
     let (mut world, ..) = test_world();
     let _rx = runner(&mut world);
     handle_move_to_location(&mut world, 1, &move_body((300, 0, 0), (0, 0, 0), 0));
@@ -1501,9 +1291,6 @@ fn sitting_on_the_move_waits_for_the_arrival() {
     );
 }
 
-/// "Check for possible door logout and move over exploit": a player found
-/// on the far side of a shut door from the last server position is put back
-/// there, and the order refused.
 #[test]
 fn a_player_past_a_shut_door_is_put_back_on_the_next_order() {
     let (mut world, ..) = test_world();
@@ -1519,8 +1306,6 @@ fn a_player_past_a_shut_door_is_put_back_on_the_next_order() {
     assert!(has_opcode(&out, server_packets::opcodes::ACTION_FAIL));
 }
 
-/// `ValidatePosition` keeps the last server position up to date as long as
-/// no shut door lies between it and the client's report.
 #[test]
 fn validate_position_moves_the_last_server_position_up_to_a_shut_door() {
     let (mut world, ..) = test_world();
@@ -1534,8 +1319,6 @@ fn validate_position_moves_the_last_server_position_up_to_a_shut_door() {
     assert_eq!(last(&world), (900, 0, 0), "not across the door");
 }
 
-/// A `FLYING` form flies and another does not. (Only in Gracia:
-/// `Creature.transform` refuses a flying form east of `GRACIA_MAX_X`.)
 #[test]
 fn a_flying_transform_flies() {
     const BIRD: i32 = 9001;
@@ -1558,8 +1341,6 @@ fn a_flying_transform_flies() {
     }
 }
 
-/// `MoveToLocation`: "Check if target location is obstructed." A click into
-/// a cell no side of which is open is refused.
 #[test]
 fn a_click_into_solid_ground_is_refused() {
     let (mut world, ..) = test_world();
@@ -1570,9 +1351,8 @@ fn a_click_into_solid_ground_is_refused() {
     assert_eq!(drain(&mut rx)[0][0], server_packets::opcodes::ACTION_FAIL);
 }
 
-/// `CreatureAI.onActionArrived` forces `revalidateZone(true)`: an 80-unit
-/// walk across a peace border (under the 100-unit filter the per-tick
-/// revalidate uses) still lands the player in the zone.
+/// The 80-unit walk is under the per-tick revalidate's 100-unit filter, so
+/// arriving must revalidate.
 #[test]
 fn arriving_revalidates_the_zone() {
     use data::model::components::space::ZoneFlags;
@@ -1591,10 +1371,6 @@ fn arriving_revalidates_the_zone() {
     assert!(peace(&world), "the arrival revalidated the zone");
 }
 
-/// `CreatureAI.onIntentionAttack`: an attack click while casting is refused
-/// with `ActionFailed` and is **not** kept for after the cast —
-/// `PlayerAI.changeIntention` saves the running intention only when the new
-/// one is CAST, and the attack checks `isCastingNow()` before it gets there.
 #[test]
 fn an_attack_click_during_a_cast_is_refused_not_kept() {
     use data::model::components::combat::Intent;
@@ -1606,8 +1382,6 @@ fn an_attack_click_during_a_cast_is_refused_not_kept() {
     handle_action(&mut world, 1, &action_body(3002, 0));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert!(world.objects.has_component::<Casting>(&3001));
-    // The monster is selected mid-cast: a request on an unselected target
-    // would only select it (`target.onAction`).
     set_target(&mut world, 1, 3001, Some(npc_oid));
     drain(&mut rx);
 
@@ -1622,9 +1396,6 @@ fn an_attack_click_during_a_cast_is_refused_not_kept() {
     );
 }
 
-/// `PlayableAI.onIntentionAttack`'s cursed-weapon pair: a character at level
-/// 20 or below cannot attack a cursed-weapon wielder (and the other way
-/// round) — `INCORRECT_TARGET`, no attack.
 #[test]
 fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
     use data::model::components::combat::Intent;
@@ -1632,7 +1403,6 @@ fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
     let (mut world, [mut rx, _b_rx]) = with_two_casters(combat_test_world().0, 3001, 3002, 100);
     world.player_mut(3001).level = 20;
     world.player_mut(3002).cursed_weapon_equipped_id = 8190;
-    // Selected first: the request on a selected target is the forced attack.
     set_target(&mut world, 1, 3001, Some(3002));
     drain(&mut rx);
 
@@ -1646,20 +1416,16 @@ fn a_low_level_player_cannot_attack_a_cursed_weapon_wielder() {
     );
     assert!(!world.objects.has_component::<Intent>(&3001));
 
-    // At 21 the attacker is past the protection.
     world.player_mut(3001).level = 21;
     assert!(!crate::game_loop::combat::pvp::cursed_weapon_blocks(
         &world, 3001, 3002, false
     ));
-    // The cast check refuses a wielder's target when either side is at 20.
     world.player_mut(3002).level = 20;
     assert!(crate::game_loop::combat::pvp::cursed_weapon_blocks(
         &world, 3001, 3002, true
     ));
 }
 
-/// A keyboard step takes the z as it was sent: one off the map is refused,
-/// or the player would stand there.
 #[test]
 fn a_step_off_the_map_is_refused() {
     let (mut world, ..) = test_world();

@@ -1,10 +1,3 @@
-//! Pailaka - Injured Dragon (144) — port of
-//! `dist/game/data/scripts/quests/Q00144_PailakaInjuredDragon/`: Latana's
-//! death for the shaman of the Ketra, with a spear his officer makes stronger
-//! and five of his blessings; once, between 73 and 77. F176 on the start
-//! button. F237: the officer gave his blessings by a number the client sends,
-//! and the last of them crashed.
-
 use crate::game_loop::quests::tables::{
     Cond::{MaxLevel, MinLevel},
     StartRule,
@@ -29,9 +22,8 @@ const PAILAKA_SHIRT: (i32, i64) = (13296, 1);
 const MIN_LEVEL: i32 = 73;
 const MAX_LEVEL: i32 = 77;
 
-/// `Instance.finishInstance()`: the configured time to leave.
 const FINISH_MIN: i32 = 5;
-/// The NPC versions (43xx) of the buffs this server made self-only.
+/// The NPC versions (43xx) of buffs that are self-only on this server.
 const BUFFS: [(i32, i32); 12] = [
     (1086, 2),
     (4342, 2),
@@ -47,8 +39,8 @@ const BUFFS: [(i32, i32); 12] = [
     (4347, 6),
 ];
 const MAX_BUFFS: i32 = 5;
-/// Round 22: once the officer is spent (script value 1) a buff button does
-/// nothing and shows no page, as in Java.
+/// Script value 1 means the officer is spent: a buff button then does nothing
+/// and shows no page.
 fn bless(ctx: &mut QuestCtx, event: &str) -> Option<&'static str> {
     if ctx.npc_script_value() != 0 {
         return None;
@@ -75,7 +67,6 @@ fn bless(ctx: &mut QuestCtx, event: &str) -> Option<&'static str> {
     }
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32499-03.html"),
     (MaxLevel(MAX_LEVEL), "32499-04.html"),
@@ -165,8 +156,6 @@ impl QuestScript for Q00144PailakaInjuredDragon {
                         ctx.take_items(SPEAR_OF_SILENOS_REINFORCED, -1);
                         ctx.take_items(WEAPON_UPGRADE_STAGE_2, -1);
                         ctx.give_items(SPEAR_OF_SILENOS_COMPLETED, 1);
-                        // J, fixed: Java answers `32509-08.html` (the buff
-                        // list); `32509-03.html` is the finished-spear page.
                         "32509-03.html"
                     } else {
                         "32509-04.html"
@@ -208,8 +197,6 @@ impl QuestScript for Q00144PailakaInjuredDragon {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        // Round 22: every talk NPC answers a finished quest with the
-        // shaman's page, as in Java.
         let shaman = ctx.npc_id == KETRA_ORC_SHAMAN;
         let page = if ctx.is_completed() {
             Some("32499-02.html")

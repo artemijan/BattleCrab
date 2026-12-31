@@ -1,5 +1,3 @@
-//! Q00300-Q00399 — the hunting and collection quests.
-
 use super::*;
 
 #[test]
@@ -17,17 +15,15 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     register_npc(&mut world, 20236, "Monster", 50);
     let q = "Q00344_1000YearsTheEndOfLamentation";
     accept_quest(&mut world, gilmore, q, "30754-04.htm");
-    // Kill a Cave Servant → an Article.
-    kill_mob(&mut world, NPC_OID + 10, 20236, 50, 0); // give_item_randomly roll_f64 (0.0 < 0.58)
+    kill_mob(&mut world, NPC_OID + 10, 20236, 50, 0);
     assert_eq!(
         item_count(&world, 3001, 4269),
         1,
         "Cave Servant drops an Article"
     );
-    // Turn-in gamble: 5 articles, roll(1000)=0 < 5 → relic; roll(4)=0 → Old Hilt (memo 1, cond 2).
-    give_item(&mut world, 3001, 0x0344_0000, 4269, 4); // 5 total
-    world.force_roll(0); // roll(1000) < count → relic path
-    world.force_roll(0); // roll(4) → Old Hilt
+    give_item(&mut world, 3001, 0x0344_0000, 4269, 4);
+    world.force_roll(0);
+    world.force_roll(0);
     event(&mut world, gilmore, q, "30754-08.html");
     assert_eq!(
         quest_cond(&world, 3001, q),
@@ -44,7 +40,6 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
         0,
         "articles consumed by the turn-in"
     );
-    // Kaien exchanges the Old Hilt: roll(100)=0 ≤ 52 → 25 Oriharukon Ore, back to cond 1.
     world.force_roll(0);
     talk(&mut world, kaien, q);
     assert_eq!(
@@ -54,7 +49,6 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     );
     assert_eq!(item_count(&world, 3001, 4271), 0, "hilt consumed");
     assert_eq!(quest_cond(&world, 3001, q), Some(1), "back to collecting");
-    // Adena path: 3 articles, roll(1000)=500 ≥ 3 → 3*60 = 180 adena.
     give_item(&mut world, 3001, 0x0344_0001, 4269, 3);
     let a = item_count(&world, 3001, 57);
     world.force_roll(500);
@@ -67,12 +61,10 @@ fn quest_q00344_1000_years_the_end_of_lamentation() {
     assert_eq!(item_count(&world, 3001, 4269), 0, "articles consumed");
 }
 
-/// Gilmore takes levels 48–55 (Salvation's `addCondLevel(48, 55)`); above
-/// that the start gate answers `nolevel.html`.
 #[test]
 fn q00344_level_window_is_48_to_55() {
     let (mut world, _db, _l) = quest_test_world();
-    add_test_npc(&mut world, NPC_OID, 30754, "Folk", 50, 100, 0, 0); // Gilmore
+    add_test_npc(&mut world, NPC_OID, 30754, "Folk", 50, 100, 0, 0);
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     let q = "Q00344_1000YearsTheEndOfLamentation";
     for (level, expect) in [

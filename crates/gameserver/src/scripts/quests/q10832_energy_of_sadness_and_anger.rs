@@ -1,9 +1,3 @@
-//! Energy Of Sadness And Anger (10832) — port of
-//! `dist/game/data/scripts/quests/Q10832_EnergyOfSadnessAndAnger/`: the energy
-//! of sadness and of anger, from the two harpes whom the falling spirits of
-//! the garden may call, for Belas, once, from 102 after "Unbelievable Sight".
-//! F176 on the start button. F237: the last button paid at any step.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, MinLevel},
@@ -34,13 +28,11 @@ const CERBERUSES: [i32; 6] = [
     KERBEROS_NERO_N,
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34056-00.htm"),
     (Finished("Q10831_UnbelievableSight"), "34056-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34056-02.htm", Show),
     ("34056-03.htm", Show),
@@ -89,8 +81,8 @@ impl QuestScript for Q10832EnergyOfSadnessAndAnger {
         &[ANGRY_ENERGY, SAD_ENERGY]
     }
 
-    /// Java's `ON_PLAYER_ITEM_ADD` on the two energies, for one got any
-    /// other way than the kill below (which moves the step itself).
+    /// The kill moves the step itself; this covers the energies got any other
+    /// way.
     fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
         if ctx.has_qs()
             && ctx.is_cond(1)

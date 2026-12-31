@@ -1,8 +1,3 @@
-//! Port of `data/xml/StaticObjectData` — `data/StaticObjects.xml` (159
-//! entries: town map panels, castle thrones/chairs, and a few flagpoles).
-//! They render via `StaticObjectInfo`; a click opens a town map or an arena
-//! sign, and a flagpole is what Flag Display aims at.
-
 use crate::xml;
 use crate::xml::XmlTable;
 use crate::xml::attr_str;
@@ -11,10 +6,9 @@ use crate::xml::attr_str;
 pub struct StaticObjectTemplate {
     pub id: i32,
     pub name: String,
-    /// 0 = town map, 1 = throne/chair, 2 = arena sign, 3 = flagpole; the info
-    /// packet always writes type 0 like Java's `StaticObjectInfo` ctor.
+    /// 0 = town map, 1 = throne/chair, 2 = arena sign, 3 = flagpole. The info
+    /// packet always sends type 0.
     pub kind: i32,
-    /// The town map's picture and where this object is on it.
     pub texture: String,
     pub map: (i32, i32),
     pub x: i32,

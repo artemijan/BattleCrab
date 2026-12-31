@@ -1,6 +1,3 @@
-//! The ceremony in Ancient Arcan City, the guards of the castles, and what an
-//! open item window keeps one from. F258.
-
 use super::*;
 use crate::game_loop::npc::spawn::spawn_npc_at;
 use crate::game_loop::testutils::story::{PLAYER, SPOT, npc_here, unhurt_world};
@@ -10,7 +7,6 @@ use data::model::npc::AggroList;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// How many of the packets carry `line`.
 fn times_heard(rx: &mut Rx, line: i32) -> usize {
     let line = line.to_le_bytes();
     let has = |p: &&Vec<u8>| p.windows(4).any(|w| w == line);
@@ -73,7 +69,6 @@ fn an_open_item_window_holds_one_back() {
     let mut deposit = |world: &mut World| {
         drain(&mut rx);
         bypass(world, 1, &format!("npc_{keeper}_DepositP"));
-        // `WareHouseDepositList`
         drain(&mut rx).iter().any(|p| p[0] == 0x41)
     };
     assert!(deposit(&mut world));

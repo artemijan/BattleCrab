@@ -1,7 +1,3 @@
-//! The off-chronicle tail of `<condition>` names, and conditions on a summon's
-//! owner-ordered cast. The handlers are small, so each is checked directly through
-//! `conditions::check_for_test`; the summon half goes through `npc::cast`.
-
 use super::*;
 use crate::game_loop::npc::cast::cast_checked;
 use crate::game_loop::skills::conditions::check_for_test;
@@ -17,7 +13,6 @@ const CASTER: i32 = 2001;
 const OTHER: i32 = 2002;
 const MOB: i32 = NPC_OID + 30;
 
-/// A caster, a second player 100 units off, and a monster 300 units off.
 fn world() -> World {
     let (mut world, _db, _l) = cast_test_world();
     let _ = ingame_caster(&mut world, CID, CASTER, 0, 0);
@@ -30,7 +25,6 @@ fn passes(world: &World, target: i32, cond: C) -> bool {
     check_for_test(world, CASTER, target, &[cond])
 }
 
-/// `OpNeedAgathion`: a player caster with an agathion out.
 #[test]
 fn op_need_agathion_wants_one_out() {
     let mut world = world();
@@ -57,8 +51,6 @@ fn constants_and_caster_kind() {
     );
 }
 
-/// `OpCheckAbnormal`: type and minimum level, wanted or unwanted, on either
-/// end of the cast.
 #[test]
 fn check_abnormal_reads_type_and_level() {
     let mut world = world();
@@ -130,7 +122,6 @@ fn class_and_skill_checks() {
     assert!(passes(&world, 0, knows(vec![1, 9100])));
     assert!(!passes(&world, 0, knows(vec![1, 2])));
 
-    // `OpSkillAcquire` asks about a target.
     let not_learned = C::SkillAcquire {
         skill_id: 1013,
         has_learned: false,
@@ -200,34 +191,29 @@ fn player_state_checks() {
 fn target_and_place_checks() {
     let mut world = world();
 
-    // Clan.
     assert!(!passes(&world, OTHER, C::TargetMyPledge), "no clan at all");
     world.player_mut(CASTER).clan_id = 88;
     world.player_mut(OTHER).clan_id = 88;
     assert!(passes(&world, OTHER, C::TargetMyPledge));
     assert!(!passes(&world, MOB, C::TargetMyPledge));
 
-    // Private store: only a player with one open is refused.
     assert!(passes(&world, OTHER, C::TargetNoPrivateStore));
     assert!(passes(&world, MOB, C::TargetNoPrivateStore));
     assert!(passes(&world, 0, C::TargetNoPrivateStore));
     world.player_mut(OTHER).store_type = 1;
     assert!(!passes(&world, OTHER, C::TargetNoPrivateStore));
 
-    // Minimum distance: 100 away is not 200 away.
     assert!(passes(&world, OTHER, C::CheckCastRange { distance: 100 }));
     assert!(!passes(&world, OTHER, C::CheckCastRange { distance: 200 }));
     assert!(passes(&world, MOB, C::CheckCastRange { distance: 200 }));
     assert!(!passes(&world, 0, C::CheckCastRange { distance: 0 }));
 
-    // Peace zone, both polarities.
     assert!(!passes(&world, 0, C::PeaceZone { inside: true }));
     assert!(passes(&world, 0, C::PeaceZone { inside: false }));
     insert_zone(&mut world, ZoneKind::Peace, -50, 50, -50, 50);
     assert!(passes(&world, 0, C::PeaceZone { inside: true }));
     assert!(!passes(&world, 0, C::PeaceZone { inside: false }));
 
-    // Crt effect: an NPC target whose template allows it.
     assert!(passes(&world, MOB, C::CheckCrtEffect));
     assert!(!passes(&world, OTHER, C::CheckCrtEffect));
     let mut t = world.data.npc_data.get(20001).cloned().unwrap();
@@ -236,8 +222,6 @@ fn target_and_place_checks() {
     assert!(!passes(&world, MOB, C::CheckCrtEffect));
 }
 
-/// Clan 700 is to attack Giran, whose siege has not started and covers
-/// everybody here.
 fn declare_siege_of_giran(world: &mut World) {
     insert_siege_zone(world, 3, -1000, 1000, -1000, 1000);
     world.castles = vec![castle_row(3, "Giran")];
@@ -246,8 +230,6 @@ fn declare_siege_of_giran(world: &mut World) {
     world.sieges.insert(3, siege);
 }
 
-/// `OpInSiege` and the siege-zone trio, for a player and for an NPC — the
-/// latter has no cached zone flags and is placed by position.
 #[test]
 fn siege_checks_follow_the_running_siege() {
     let mut world = world();
@@ -274,9 +256,6 @@ fn siege_checks_follow_the_running_siege() {
     );
 }
 
-/// Java evaluates `<conditions>` in `Player.useMagic` and `Summon.useMagic`
-/// only. A summon's owner-ordered rush wants its run-up; the same skill from a
-/// monster's AI or a script (`doCast`) is not conditioned at all.
 #[test]
 fn only_an_owner_ordered_cast_obeys_skill_conditions() {
     use crate::game_loop::npc::cast::cast_ordered_by_owner;
@@ -307,8 +286,6 @@ fn only_an_owner_ordered_cast_obeys_skill_conditions() {
     );
 }
 
-/// `OpNotAffectedBySkill`: Shield Charge (10008) is refused under Two-Hand
-/// Stance (10244). With a level set, a lower level of the buff still passes.
 #[test]
 fn not_affected_by_skill_refuses_while_the_buff_is_on() {
     let skills = dist::skills();
@@ -332,9 +309,8 @@ fn not_affected_by_skill_refuses_while_the_buff_is_on() {
     ));
 }
 
-/// The message a condition sends on its own behalf, through the real
-/// `Skill.checkCondition` entry point: `Err(None)` = a silent
-/// refusal, `Err(Some(id))` = refused with that system message.
+/// `Err(None)` is a silent refusal, `Err(Some(id))` a refusal with that system
+/// message.
 fn refusal_sm(world: &World, target: i32, cond: C) -> Result<(), Option<i16>> {
     use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
     let skill = Skill {
@@ -349,14 +325,11 @@ fn refusal_sm(world: &World, target: i32, cond: C) -> Result<(), Option<i16>> {
     })
 }
 
-/// A servitor of `owner` standing next to the caster.
 fn add_servitor(world: &mut World, oid: i32, owner: i32) {
     add_test_npc(world, oid, 12077, "Servitor", 5, 50, 50, 0);
     world.set_summon_owner(oid, servitor_of(owner));
 }
 
-/// `CanTransform` with a flying `transformId` (Aura Bird - Falcon, 8) is
-/// refused east of `World.GRACIA_MAX_X` with Java's text line.
 #[test]
 fn a_flying_form_transforms_only_in_gracia() {
     use crate::game_loop::skills::conditions::{RefusalLine, check_cast};
@@ -381,9 +354,6 @@ fn a_flying_form_transforms_only_in_gracia() {
     assert!(passes(&world, CASTER, C::CanTransform { transform_id: 8 }));
 }
 
-/// `OpCallPc`: a dead player target names them, an event entrant and a
-/// flying form are refused with the area line, and the Broadcasting Tower
-/// counts as observing.
 #[test]
 fn call_pc_follows_javas_ladder() {
     let mut world = world();
@@ -429,8 +399,6 @@ fn call_pc_follows_javas_ladder() {
     );
 }
 
-/// `OpInstantzone` / `OpNotInstantzone` read the caster's instance; they
-/// used to be pinned as if nobody were ever in one.
 #[test]
 fn instance_zone_conditions_read_the_casters_instance() {
     let mut world = world();
@@ -447,8 +415,6 @@ fn instance_zone_conditions_read_the_casters_instance() {
     assert!(!passes(&world, 0, C::NotInstantzone));
 }
 
-/// `TargetMyParty` on a summon asks about its owner, and `ConsumeBody`
-/// takes a dead summon as well as a dead monster.
 #[test]
 fn summons_count_as_their_owners_party_and_as_corpses() {
     const SUMMON: i32 = NPC_OID + 40;
@@ -475,8 +441,6 @@ fn summons_count_as_their_owners_party_and_as_corpses() {
     assert!(passes(&world, SUMMON, C::ConsumeBody));
 }
 
-/// `CanSummonSiegeGolem` answers `INVALID_TARGET` for a siege that is not
-/// running and for a clan that is not attacking.
 #[test]
 fn siege_golem_refusals_name_the_target() {
     let mut world = world();
@@ -503,9 +467,6 @@ fn siege_golem_refusals_name_the_target() {
     assert_eq!(refusal_sm(&world, 0, C::CanSummonSiegeGolem), Ok(()));
 }
 
-/// `OpResurrection` passes a dead NPC (Java's fall-through) and a dead summon,
-/// unless the summon's owner has a proposal for that pet pending; one for the
-/// owner's own body does not count.
 #[test]
 fn resurrection_takes_a_corpse_with_no_proposal_pending() {
     const SUMMON: i32 = NPC_OID + 42;

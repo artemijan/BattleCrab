@@ -1,9 +1,3 @@
-//! The skill, shortcut, macro and progression windows: `SkillList`'s toggle
-//! order and trailing int, `SkillCoolTime` leaving out toggles,
-//! `ExStorageMaxCount`'s config limits, the shortcut panel losing an item that
-//! left the bag, a shot shortcut disarming its auto-use, the macro name check,
-//! mentees in id order and a Sayune jumper logging out mid-flight.
-
 use super::*;
 
 use crate::game_loop::client::shortcuts;
@@ -12,15 +6,10 @@ use data::model::components::space::SayuneRequest;
 use data::sayune_data::SayuneData;
 
 const PLAYER: i32 = 3001;
-/// Vicious Stance — operate type T.
 const TOGGLE: i32 = 312;
-/// Power Strike — operate type A1, no shared reuse group.
 const ACTIVE: i32 = 3;
-/// Soulshot (D-grade), `etcitem_type` SOULSHOT.
 const SOULSHOT_D: i32 = 1463;
 
-/// `SkillList`: Java sorts the toggles after everything else, and the
-/// closing `_lastLearnedSkillId` is 0 unless a learn set it (it was -1).
 #[test]
 fn skill_list_puts_toggles_last_and_ends_with_zero() {
     let mut data = GameData::for_test();
@@ -48,8 +37,6 @@ fn skill_list_puts_toggles_last_and_ends_with_zero() {
     assert_eq!(i32::from_le_bytes([tail[0], tail[1], tail[2], tail[3]]), 0);
 }
 
-/// `SkillCoolTime` skips a timestamp whose skill `isNotBroadcastable()` —
-/// a toggle on reuse is not listed, an active skill is.
 #[test]
 fn skill_cool_time_leaves_out_toggles() {
     let skills = dist::skills_owned();
@@ -71,9 +58,6 @@ fn skill_cool_time_leaves_out_toggles() {
     assert_eq!(f[1], ACTIVE);
 }
 
-/// `ExStorageMaxCount`'s freight and clan-warehouse fields are the
-/// `ALT_FREIGHT_SLOTS` / `WAREHOUSE_SLOTS_CLAN` config values, and the
-/// private warehouse is the race's config base.
 #[test]
 fn storage_max_count_reads_the_config_limits() {
     let (world, ..) = test_world();
@@ -95,9 +79,6 @@ fn shortcut_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     with_dist_items(test_world().0, PLAYER)
 }
 
-/// `PlayerInventory.removeItem` → `removeItemFromShortcut`: an item that
-/// leaves the bag whole takes its panel slot with it, and the panel is sent
-/// again.
 #[test]
 fn an_item_leaving_the_bag_leaves_the_panel() {
     let (mut world, mut rx) = shortcut_world();
@@ -122,12 +103,9 @@ fn an_item_leaving_the_bag_leaves_the_panel() {
     );
 }
 
-/// `Shortcuts.deleteShortcut` on a shot item's slot disarms that shot's
-/// auto-use (`ExAutoSoulShot(id, false, 0)`), then relights every shot still
-/// armed after the panel.
 #[test]
 fn deleting_a_shot_shortcut_disarms_its_auto_use() {
-    const OTHER_SHOT: i32 = 3947; // Blessed Spiritshot (No Grade)
+    const OTHER_SHOT: i32 = 3947;
 
     let (mut world, mut rx) = shortcut_world();
     give_item(&mut world, PLAYER, 0x4000_0001, SOULSHOT_D, 10);
@@ -158,7 +136,6 @@ fn deleting_a_shot_shortcut_disarms_its_auto_use() {
     );
 }
 
-/// The first packet client 1 gets for `RequestMakeMacro`.
 #[track_caller]
 pub(super) fn macro_answer(
     world: &mut World,
@@ -169,9 +146,6 @@ pub(super) fn macro_answer(
     rx.try_recv().expect("an answer").to_vec()
 }
 
-/// `RequestMakeMacro`: a name another macro already has (case aside) is
-/// refused with the enter-the-name message; editing a macro under its own
-/// name is not.
 #[test]
 fn a_macro_name_in_use_is_refused() {
     let (mut world, mut rx) = shortcut_world();
@@ -196,7 +170,6 @@ fn a_macro_name_in_use_is_refused() {
     assert_eq!(count(&world), 1);
 }
 
-/// Java checks the name before the command length.
 #[test]
 fn an_empty_macro_name_is_reported_before_the_command_length() {
     let (mut world, mut rx) = shortcut_world();
@@ -212,8 +185,6 @@ fn an_empty_macro_name_is_reported_before_the_command_length() {
     );
 }
 
-/// `MentorManager` keeps a mentor's mentees in a map keyed by id, so
-/// `ExMentorList` lists them by id, whatever order the bonds were made in.
 #[test]
 fn mentees_are_listed_by_id() {
     let mut m = data::model::mentoring::Mentoring::default();
@@ -239,8 +210,6 @@ fn sayune_jumper(map_id: i32) -> World {
     world
 }
 
-/// `SayuneRequest.onLogout` (J, fixed — Java never reached it): mid-way on
-/// a straight path the jumper is put down at the path's last point.
 #[test]
 fn logging_out_on_a_straight_path_lands_at_its_end() {
     let mut world = sayune_jumper(12);
@@ -258,7 +227,6 @@ fn logging_out_on_a_straight_path_lands_at_its_end() {
     assert!(!world.objects.has_component::<SayuneRequest>(&PLAYER));
 }
 
-/// At (or just before) a junction the jumper goes back to the map's start.
 #[test]
 fn logging_out_before_a_junction_goes_back_to_the_start() {
     let mut world = sayune_jumper(14);

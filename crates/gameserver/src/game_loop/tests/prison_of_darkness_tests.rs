@@ -1,6 +1,3 @@
-//! The Prison of Darkness from the cannons that earn its fragments to
-//! Spezion's death, by a party of seven.
-
 use super::*;
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::npc::npc_id_of;
@@ -16,7 +13,6 @@ const PARTY: [i32; 7] = [PLAYER, 7_801, 7_802, 7_803, 7_804, 7_805, 7_806];
 const ORBIS: (i32, i32, i32) = (213_242, 53235, -8213);
 const LAIR: (i32, i32, i32) = (184_972, 144_176, -11755);
 
-/// Whoever a teleport left waiting appears each second, and the NPCs look round.
 fn pass_for_the_party(world: &mut World, seconds: u64) {
     for _ in 0..seconds {
         advance_world(world, 10);
@@ -53,7 +49,6 @@ fn here(world: &World, npc_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// Take the player to the first living `npc_id` of the prison and open its chat.
 fn talk_to_the(world: &mut World, npc_id: i32) -> i32 {
     let npc = here(world, npc_id)[0];
     let to = pos_of(world, npc).unwrap();
@@ -108,7 +103,6 @@ fn the_garden_wants_everyones_record() {
     assert!(page(&mut world, &mut rx, "escapeGog").contains("Not all"));
     event(&mut world, device, SCRIPT, "acceptTeleport");
     assert!(!near(&world, PLAYER, ORBIS));
-    // Four leave; the two others leave their record too.
     for member in &PARTY[3..] {
         game_loop::space::instances::exit(&mut world, *member);
     }
@@ -122,7 +116,6 @@ fn the_garden_wants_everyones_record() {
         );
     }
     assert!(page(&mut world, &mut rx, "escapeGog").contains("Escape now"));
-    // One wanders off, and goes through the portal later.
     put(&mut world, PARTY[2], (spot.0 + 5000, spot.1, spot.2));
     event(&mut world, device, SCRIPT, "acceptTeleport");
     assert!(near(&world, PLAYER, ORBIS) && near(&world, PARTY[1], ORBIS));
@@ -132,8 +125,6 @@ fn the_garden_wants_everyones_record() {
     assert!(near(&world, PARTY[2], ORBIS), "the portal sees them again");
 }
 
-/// Each bomb once, its door and its guards; the Pawn's door; Spezion, and
-/// with his death the end (F219).
 #[test]
 fn bombs_pawn_and_spezion() {
     let (mut world, mut rx) = party_inside();
@@ -188,7 +179,6 @@ fn bombs_pawn_and_spezion() {
     assert_eq!(instance_of(&world, PLAYER), 0);
 }
 
-/// A lizard's spell sends its target elsewhere in the garden.
 #[test]
 fn the_lizards_teleport() {
     let (mut world, _rx) = party_inside();
@@ -201,8 +191,6 @@ fn the_lizards_teleport() {
     }
 }
 
-/// The light makes an escort of a phantom, for twenty seconds; slain in that
-/// time it leaves both fragments.
 #[test]
 fn the_cannons_light() {
     let (mut world, mut rx) = ti_world(92);

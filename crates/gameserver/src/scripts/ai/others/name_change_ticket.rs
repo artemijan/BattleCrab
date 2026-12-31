@@ -1,8 +1,3 @@
-//! `NameChangeTicket` — port of `ai/others/NameChangeTicket`. The ticket's page
-//! (`data/html/item/23622.htm`) sends `item_<objectId>_Script
-//! NameChangeTicket <name>`; a player holding a ticket is renamed and the
-//! ticket spent.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const NAME_CHANGE_TICKET: i32 = 23622;
@@ -32,7 +27,6 @@ impl QuestScript for NameChangeTicket {
     fn on_talk(&self, _ctx: &mut QuestCtx) -> Option<String> {
         None
     }
-    /// `ON_PLAYER_BYPASS` on `GLOBAL_PLAYERS`.
     fn handles_global_events(&self) -> bool {
         true
     }
@@ -44,9 +38,6 @@ impl QuestScript for NameChangeTicket {
         if ctx.quest_items_count(NAME_CHANGE_TICKET) == 0 {
             return;
         }
-        // Java's `command.split(" ")[2]` throws on a missing name, which
-        // ends the listener: nothing happens.
-        // Java's `trim()` strips the chars up to U+0020 only.
         let Some(new_name) = command
             .split(' ')
             .nth(2)
@@ -54,7 +45,6 @@ impl QuestScript for NameChangeTicket {
         else {
             return;
         };
-        // `StringUtil.isAlphaNumeric`: not empty, letters and digits only.
         if !commons::util::is_alpha_numeric(new_name) {
             message(ctx, "Name must only contain alphanumeric characters.");
             return;

@@ -1,27 +1,16 @@
-//! Menacing Times (10370) — port of
-//! `dist/game/data/scripts/quests/Q10370_MenacingTimes/`: a fourth-class
-//! player of 76–81 is sent by the master of their own race to Andrei in
-//! Goddard, and on to Gerkenshtein, who wants thirty Remnant Ashes from the
-//! scarabs, ants and shrine guards. F176: the start buttons check nothing;
-//! the port checks level, race and class. F200: Andrei's and Gerkenshtein's
-//! buttons moved the quest on from any step, so a player could go from the
-//! master straight to the ashes; the port takes each from its own step.
-//! Round 7b: Gerkenshtein's step goes through cond 0, as Java's does.
-
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 
 pub const QUEST_NAME: &str = "Q10370_MenacingTimes";
 
-/// The six masters who start it, with the race each one takes.
 const MASTERS: [(i32, i32); 6] = [
-    (30857, 0), // Orven, Human
-    (30856, 1), // Winonin, Elf
-    (30862, 2), // Oltran, Dark Elf
-    (30865, 3), // Ladanza, Orc
-    (30847, 4), // Ferris, Dwarf
-    (32221, 5), // Brome, Kamael
+    (30857, 0),
+    (30856, 1),
+    (30862, 2),
+    (30865, 3),
+    (30847, 4),
+    (32221, 5),
 ];
 const START_NPCS: [i32; 6] = [30857, 30856, 30862, 30865, 30847, 32221];
 const TALK_NPCS: [i32; 8] = [
@@ -36,19 +25,11 @@ const TALK_NPCS: [i32; 8] = [
 ];
 const ANDREI: i32 = 31292;
 const GERKENSHTEIN: i32 = 33648;
-const MONSTERS: [i32; 6] = [
-    21646, // Grave Scarab
-    21647, // Scavenger Scarab
-    21648, // Grave Ant
-    21649, // Scavenger Ant
-    21650, // Shrine Knight
-    21651, // Shrine Royal Guard
-];
+const MONSTERS: [i32; 6] = [21646, 21647, 21648, 21649, 21650, 21651];
 const REMNANT_ASHES: i32 = 34765;
 const MIN_LEVEL: i32 = 76;
 const MAX_LEVEL: i32 = 81;
 
-/// Whether the player is of `master`'s race and in the fourth class.
 fn welcome_at(ctx: &QuestCtx, master: i32) -> bool {
     MASTERS
         .iter()
@@ -56,7 +37,6 @@ fn welcome_at(ctx: &QuestCtx, master: i32) -> bool {
         && ctx.is_in_category("FOURTH_CLASS_GROUP")
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Levels(MIN_LEVEL, MAX_LEVEL), "no_level.htm")];
 
 pub struct Q10370MenacingTimes;
@@ -100,8 +80,8 @@ impl QuestScript for Q10370MenacingTimes {
             "31292-02.html" => {}
             "31292-03.html" if ctx.is_started() && ctx.is_cond(1) => ctx.set_cond(2, true),
             "33648-02.html" if ctx.is_started() && ctx.is_cond(2) => {
-                // Through 0, as Java does: the quest log's step flags
-                // (`__compltdStateFlags`) come from that jump.
+                // Goes through 0: that jump sets the quest log's completed-step
+                // flags.
                 ctx.set_cond(0, false);
                 ctx.set_cond(3, true);
             }

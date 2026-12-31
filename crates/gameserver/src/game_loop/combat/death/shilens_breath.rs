@@ -1,11 +1,3 @@
-//! Shilen's Breath (14571), Salvation's death penalty: a debuff of up to five
-//! levels that a death may lay on, that wears down one level at a time (each
-//! level's END scope calls the one below) and that Scroll: Recovery lowers.
-//!
-//! Java: `Player.calculateShilensBreathDebuffLevel`, `increaseShilensBreathDebuff`,
-//! `decreaseShilensBreathDebuff` and `setShilensBreathDebuffLevel` (the
-//! Adventurers' Guide and Black Judge "weaken" service).
-
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use data::model::Player;
@@ -14,10 +6,8 @@ use data::model::stats::Stat;
 use data::zone_data::ZoneKind;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// `CommonSkill.SHILENS_BREATH`.
 pub(crate) const SHILENS_BREATH: i32 = 14571;
 
-/// `getShilensBreathDebuffLevel`: the level of the buff, 0 without it.
 pub(crate) fn level(world: &World, player_oid: i32) -> i32 {
     world
         .objects
@@ -26,18 +16,8 @@ pub(crate) fn level(world: &World, player_oid: i32) -> i32 {
         .map_or(0, |e| e.skill_level)
 }
 
-/// `calculateShilensBreathDebuffLevel(killer)`, run just before the death
-/// lands because a dead player takes no buff.
-///
-/// No roll for a player under Salvation/Phoenix (`RESURRECTION_SPECIAL`), a
-/// lucky newbie, one on an event or under `PROTECT_DEATH_PENALTY`, one in a
-/// `PvP` zone or a running siege, or a GM; none at all without a killer. Otherwise an `isDeathPenalty` NPC always
-/// afflicts, and anything else does on `DeathPenaltyChance` percent scaled by
-/// the matching `REDUCE_DEATH_PENALTY_BY_*`; a playable killer only when the
-/// victim's reputation is negative.
+/// Must run just before the death lands, because a dead player takes no buff.
 pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
-    // `if (killer == null) return;` — a death with no killer (id 0) never
-    // afflicts.
     if killer_oid == 0 {
         return;
     }
@@ -54,9 +34,6 @@ pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
         || super::is_lucky(world, player_oid)
         || crate::game_loop::events::tvt::is_on_event(world, player_oid)
         || crate::game_loop::space::zones::has_zone_flag(world, player_oid, ZoneKind::Pvp)
-        // `isInsideZone(ZoneId.SIEGE)`: `SiegeZone.onEnter` sets it only while
-        // the siege runs, so this is the active-siege lookup and not the
-        // geometric `ZoneKind::Siege` flag.
         || crate::game_loop::combat::pvp::active_siege_residence(world, player_oid).is_some()
         || helpers::is_gm(world, player_oid);
     if exempt {
@@ -84,20 +61,14 @@ pub(crate) fn on_death(world: &mut World, player_oid: i32, killer_oid: i32) {
     }
 }
 
-/// `increaseShilensBreathDebuff`: one level up, capped at 5.
 pub(crate) fn increase(world: &mut World, player_oid: i32) {
     let next = (level(world, player_oid) + 1).min(5);
     afflict(world, player_oid, next);
 }
 
-/// `decreaseShilensBreathDebuff`: one level down, or purified from level 1.
-///
-/// F38: Java applies the lower level on top of the higher one. The debuff is
-/// an `irreplaceableBuff`, so `EffectList` parks the lower level hidden behind
-/// the higher, which stays in force; from level 1 Java says "purified" and
-/// removes nothing. Scroll: Recovery therefore never lowered the breath. The
-/// port takes the current level off first. Its END scope calls the level
-/// below, which the re-apply then refreshes; from level 1 the debuff is gone.
+/// The current level is removed first: the debuff is irreplaceable, so a lower
+/// level applied on top would stay hidden. Its END scope applies the level
+/// below.
 pub(crate) fn decrease(world: &mut World, player_oid: i32) {
     let current = level(world, player_oid);
     if current > 0 {
@@ -115,13 +86,8 @@ pub(crate) fn decrease(world: &mut World, player_oid: i32) {
     }
 }
 
-/// `setShilensBreathDebuffLevel(level)`: the breath at `level`, with the
-/// "afflicted" line; 0 does nothing.
-///
-/// F96: Java only applies `level` on top, and the breath is an
-/// `irreplaceableBuff`, so a higher level stays in force and the "weakened"
-/// page lies (the F38 bug again). The port takes the levels above off first;
-/// each one's END scope steps it down.
+/// Higher levels are removed first, or they would stay in force over the lower
+/// one.
 pub(crate) fn set_level(world: &mut World, player_oid: i32, target: i32) {
     if target <= 0 {
         return;
@@ -139,7 +105,6 @@ pub(crate) fn set_level(world: &mut World, player_oid: i32, target: i32) {
     afflict(world, player_oid, target);
 }
 
-/// `skill.applyEffects(this, this)` and the "afflicted, level N" line.
 fn afflict(world: &mut World, player_oid: i32, level: i32) {
     let Some(skill) = world.data.skill_data.get(SHILENS_BREATH, level).cloned() else {
         return;

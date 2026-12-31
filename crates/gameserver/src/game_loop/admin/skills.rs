@@ -1,6 +1,3 @@
-//! Skill & buff commands — `AdminSkill`'s `//add_skill`/`//remove_skill` and
-//! `AdminBuffs`' `//buff`/`//getbuffs`/`//stopbuff`/`//stopallbuffs`.
-
 use super::guard::{self, Guard, OrReject};
 use crate::game_loop::clans::clan_name_or_empty;
 use crate::game_loop::helpers::player_name_or_empty;
@@ -21,26 +18,11 @@ pub(super) mod menu;
 
 use menu::remove_skills_page;
 
-/// `AdminSkill.adminSkills`: the GM's own skill set, parked by `//get_skills`
-/// so `//reset_skills` can give it back. Java keeps one static array for the
-/// whole server, so a second GM's `//get_skills` overwrote the first one's
-/// skills (J, fixed: one per GM).
 #[derive(bevy_ecs::component::Component, Debug, Clone, Default)]
 pub struct AdminSavedSkills(pub rustc_hash::FxHashMap<i32, i32>);
 
-/// `AdminSkill`'s `//add_skill <id> [level]` — grant a skill to the targeted
-/// player and refresh their skill list. No player target is `INVALID_TARGET`;
-/// a token count other than 1 or 2 only reopens the main page; an unknown
-/// skill is "Error: there is no such skill.". Always ends on `charskills.htm`.
-///
-/// (A marker here claimed passives only applied on the next recompute. They
-/// have applied immediately since the `refresh_conditioned_passives` call
-/// below — the marker was describing the code as it was before its own
-/// function body.)
 pub(super) fn admin_add_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(target) = target::current_player(world, object_id) else {
-        // Java sends `INVALID_TARGET` and then `showMainPage`, which sends it
-        // again; once is enough (J, fixed).
         show_char_skills(world, client_id, object_id);
         return;
     };
@@ -70,9 +52,8 @@ pub(super) fn admin_add_skill(world: &mut World, client_id: u32, object_id: i32,
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
         book.0.insert(skill_id, level);
     }
-    // Java's `addSkill` applies a passive's effects as it is learned. Without
-    // this a `//add_skill`-ed passive sat inert until the next equip change or
-    // relog, which makes testing one look like the skill is broken.
+    // Without this a passive added here stays inert until an equip change or
+    // relog.
     super::super::stats::passive_skills::refresh_conditioned_passives(world, target);
     refresh_skill_list(world, target);
     let target_name = player_name_or_empty(world, target);
@@ -81,21 +62,11 @@ pub(super) fn admin_add_skill(world: &mut World, client_id: u32, object_id: i32,
         client_id,
         &format!("You gave the skill {skill_name} to {target_name}."),
     );
-    // `activeChar.sendSkillList()` — harmless when the GM granted to someone
-    // else, load-bearing when they granted to themselves through a target.
     refresh_skill_list(world, object_id);
     show_char_skills(world, client_id, object_id);
 }
 
-/// `AdminSkill`'s `//remove_skill <id>` — remove a skill the targeted player
-/// knows (no player target: `INVALID_TARGET`; a skill they do not know:
-/// "Error: there is no such skill."; a bad id: the usage line), then reopen
-/// the per-character remove list at its first page.
-///
-/// Java refreshes only the GM's skill list; the player keeps showing the
-/// removed skill until the next refresh (J, fixed: the player's list too).
 pub(super) fn admin_remove_skill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    // `Integer.parseInt(command.substring(19))`: the whole rest of the line.
     let Some(skill_id) = (match args {
         [id] => id.parse::<i32>().ok(),
         _ => None,
@@ -135,10 +106,6 @@ pub(super) fn admin_remove_skill(world: &mut World, client_id: u32, object_id: i
     remove_skills_page(world, client_id, 0);
 }
 
-/// `AdminSkill`'s `//setskill <id> <level>` — add a skill to the GM
-/// themselves (Java always targets `activeChar`), then refresh their list.
-/// Java throws on a missing or bad number (nothing said); the port answers
-/// nothing either.
 pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let (Some(id), Some(level)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
         return;
@@ -151,7 +118,7 @@ pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, 
         );
         return;
     };
-    // `addSkill(skill)` with no store: session-only (`AdminSessionSkills`).
+    // Session-only: the skill is not stored.
     let Some(before) = world
         .objects
         .get_component_mut::<SkillBook>(&object_id)
@@ -174,11 +141,6 @@ pub(super) fn admin_setskill(world: &mut World, client_id: u32, object_id: i32, 
     );
 }
 
-/// `AdminSkill`'s `//give_all_skills` / `//give_all_skills_fs` — Java
-/// `giveAvailableSkills(includeByFs, true, includeRequiredItems)`: every skill
-/// the targeted player's class tree reaches at their level, auto-get entries
-/// included; the `_fs` form adds the forgotten-scroll and book-gated entries.
-/// "You gave N skills to NAME", N being the skills not known before.
 pub(super) fn admin_give_all_skills(world: &mut World, client_id: u32, object_id: i32, fs: bool) {
     let result = give_all_skills(world, client_id, object_id, fs);
     guard::finish(world, client_id, result);
@@ -197,9 +159,6 @@ fn give_all_skills(world: &mut World, client_id: u32, object_id: i32, fs: bool) 
     Ok(())
 }
 
-/// `Player.giveAvailableSkills(includeByFs, includeAutoGet = true,
-/// includeRequiredItems)`: learn what `getAllAvailableSkills` returns (and drop
-/// what its `<removeSkill>` entries take), returning how many were new.
 fn give_available_skills(
     world: &mut World,
     target: i32,
@@ -221,9 +180,6 @@ fn give_available_skills(
         .get_component::<SkillBook>(&target)
         .map_or_default(|b| b.0.clone());
     let replaced = crate::game_loop::skills::replaced_skills(world, target);
-    // `getAllAvailableSkills(includeByFs, includeRequiredItems)` is the
-    // auto-learn selection `rewardSkills` makes, with the two flags in place
-    // of the config's.
     let mut cfg = world.cfg.character.clone();
     cfg.auto_learn_skills = true;
     cfg.auto_learn_fs_skills = include_by_fs;
@@ -264,10 +220,6 @@ fn give_available_skills(
     count
 }
 
-/// `AdminSkill`'s `//give_clan_skills` / `//give_all_clan_skills` — grant the
-/// targeted clan member's clan every pledge skill it qualifies for at its level
-/// (Java `adminGiveClanSkills`; `include_squad` also grants squad/sub-pledge
-/// skills). Each granted skill applies to the qualifying online members.
 pub(super) fn admin_give_clan_skills(
     world: &mut World,
     client_id: u32,
@@ -288,7 +240,6 @@ fn give_clan_skills(
     let target = target::current_player(world, object_id).or_sm(sm_ids::INVALID_TARGET)?;
     let clan_id = clans::clan_of(world, target).or_sm(sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER)?;
     let target_name = player_name_or_empty(world, target);
-    // Java warns when the target isn't the leader but grants to the clan anyway.
     if world
         .clans
         .get(&clan_id)
@@ -314,20 +265,13 @@ fn give_clan_skills(
     Ok(())
 }
 
-/// `AdminSkill`'s `//remove_all_skills` — stop every effect on the targeted
-/// player (`stopAllEffectsWithoutExclusions`), strip every skill, and tell
-/// both sides.
 pub(super) fn admin_remove_all_skills(world: &mut World, client_id: u32, object_id: i32) {
     let result = remove_all_skills(world, client_id, object_id);
     guard::finish(world, client_id, result);
 }
 
-/// Stops every effect on the player and strips every skill: their own and,
-/// as Java's `getAllSkills()` includes them, the clan's.
-///
-/// Those live in the transient `ClanSkills` here, so it is cleared and the
-/// passive buffs it applied are reverted. The clan still owns them: they
-/// re-apply on relog.
+/// Clan skills live in the transient `ClanSkills`; the clan still owns them and
+/// they re-apply on relog.
 pub(super) fn strip_all_skills(world: &mut World, target: i32) {
     crate::game_loop::skills::effects::expire_buffs_where(world, target, |_, _| true);
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&target) {
@@ -352,8 +296,6 @@ fn remove_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard
     Ok(())
 }
 
-/// Replaces `taker`'s skills with a copy of `source`'s; returns the set the
-/// taker had.
 fn take_skills_of(world: &mut World, source: i32, taker: i32) -> rustc_hash::FxHashMap<i32, i32> {
     let skills = world
         .objects
@@ -365,9 +307,6 @@ fn take_skills_of(world: &mut World, source: i32, taker: i32) -> rustc_hash::FxH
         .map_or_default(|book| std::mem::replace(&mut book.0, skills))
 }
 
-/// `AdminSkill`'s `//get_skills` — park the GM's own skills and take the
-/// targeted player's (Java `adminGetSkills`). A GM targeting itself gets
-/// `YOU_CANNOT_USE_THIS_ON_YOURSELF`. Ends on the char-skills window.
 pub(super) fn admin_get_skills(world: &mut World, client_id: u32, object_id: i32) {
     let Some(target) = target::current_player(world, object_id) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
@@ -392,9 +331,6 @@ pub(super) fn admin_get_skills(world: &mut World, client_id: u32, object_id: i32
     show_char_skills(world, client_id, object_id);
 }
 
-/// Java `AdminSkill.showMainPage` — the `charskills.htm` management window for
-/// the GM's current target (name / level / class name); no player target is
-/// `INVALID_TARGET`. Several skill commands end by reopening it.
 pub(super) fn show_char_skills(world: &mut World, client_id: u32, gm_oid: i32) {
     let Some(p) = target::current_player(world, gm_oid)
         .and_then(|t| world.objects.get_component::<Player>(&t).cloned())
@@ -413,11 +349,6 @@ pub(super) fn show_char_skills(world: &mut World, client_id: u32, gm_oid: i32) {
     super::menu::show_admin_html_replace(world, client_id, "charskills.htm", &r);
 }
 
-/// `AdminSkill`'s `//reset_skills` — the other half of `//get_skills`: the
-/// targeted player takes the GM's current skills, the GM gets its parked set
-/// back ("You must get the skills of someone in order to do this." without
-/// one), "[GM]NAME updated your skills." / "You now have all your skills
-/// back.". Ends on the char-skills window.
 pub(super) fn admin_reset_skills(world: &mut World, client_id: u32, object_id: i32) {
     let Some(target) = target::current_player(world, object_id) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
@@ -428,9 +359,7 @@ pub(super) fn admin_reset_skills(world: &mut World, client_id: u32, object_id: i
         .get_component::<AdminSavedSkills>(&object_id)
         .map(|s| s.0.clone());
     if let Some(saved) = saved {
-        // The player's own skills, swapped for the GM's current set.
         let theirs = take_skills_of(world, object_id, target);
-        // The GM drops those ids, then takes its own set back.
         if let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id) {
             for id in theirs.keys() {
                 book.0.remove(id);
@@ -461,11 +390,8 @@ pub(super) fn admin_reset_skills(world: &mut World, client_id: u32, object_id: i
     show_char_skills(world, client_id, object_id);
 }
 
-/// Java `Player.sendSkillList()`: the `SkillList`, then the `AcquireSkillList`
-/// (the learnable skills at the player's level now). Without the second the
-/// client's skill window keeps the learn tree it built at login: after a
-/// level-up the skills that became learnable stayed under "Skill to be
-/// Learned", where a click does nothing.
+/// Without `AcquireSkillList` the client keeps the learn tree it built at
+/// login.
 pub(crate) fn refresh_skill_list(world: &World, target: i32) {
     let Some(cid) = helpers::client_for_player(world, target) else {
         return;
@@ -477,9 +403,6 @@ pub(crate) fn refresh_skill_list(world: &World, target: i32) {
     crate::game_loop::character::subclass::send_acquire_skill_list(world, target);
 }
 
-/// Java's `e.getMessage()` for a token read that failed: a missing token is a
-/// `NoSuchElementException` with no message ("null"), a non-number Java's
-/// `NumberFormatException` text.
 fn java_parse_error(token: Option<&str>) -> String {
     match token {
         None => "null".to_string(),
@@ -487,8 +410,6 @@ fn java_parse_error(token: Option<&str>) -> String {
     }
 }
 
-/// The first of `tokens` that does not parse as an `i32` (or `None` past the
-/// end), for [`java_parse_error`].
 fn first_bad<'a>(args: &[&'a str], wanted: usize) -> Option<&'a str> {
     (0..wanted)
         .map(|i| args.get(i).copied())

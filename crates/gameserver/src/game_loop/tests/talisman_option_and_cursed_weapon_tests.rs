@@ -1,6 +1,3 @@
-//! Talisman sub-levels, option passives, auto-learned skills, cursed weapons
-//! and ground items, on made-up items and skills.
-
 use super::*;
 use crate::game_loop::items::{cursed_weapon, ground_items};
 use crate::game_loop::stats::passive_skills;
@@ -9,11 +6,9 @@ use data::model::skill::effects::{SkillEffect, StatModifierEffect};
 use data::model::stats::{Stat, StatModifierType};
 use data::skill_tree::{Learner, SkillLearn, SkillTreeData};
 
-/// A made-up talisman and the passive it grants.
 const TALISMAN: i32 = 91_301;
 const TALISMAN_SKILL: i32 = 91_302;
 
-/// A passive adding `amount` to `stat`.
 fn passive(id: i32, level: i32, stat: Stat, amount: f64) -> Skill {
     Skill {
         id,
@@ -29,7 +24,6 @@ fn passive(id: i32, level: i32, stat: Stat, amount: f64) -> Skill {
     }
 }
 
-/// The passive buff `skill_id` pumps on `oid`, as `(stat, amount)` pairs.
 fn pumped_effects(world: &World, oid: i32, skill_id: i32) -> Option<Vec<(Stat, f64)>> {
     world
         .objects
@@ -40,12 +34,6 @@ fn pumped_effects(world: &World, oid: i32, skill_id: i32) -> Option<Vec<(Stat, f
         .map(|b| b.effects.iter().map(|e| (e.stat, e.amount)).collect())
 }
 
-// ---------------------------------------------------------------------------
-// Item lines and looks
-// ---------------------------------------------------------------------------
-
-/// `DocumentItem` reads `<skill subLevel>`: the line stays in the item's plain
-/// list and keeps its variant beside it; a line without one is plain only.
 #[test]
 fn a_talisman_line_keeps_its_sub_level() {
     let items = crate::game_loop::testutils::with_datapack_file(
@@ -66,9 +54,6 @@ fn a_talisman_line_keeps_its_sub_level() {
     assert_eq!(t.typed_skills.len(), 1, "only the line with a sub-level");
 }
 
-/// J, fixed: a FIXED stone that lists a plain one-handed blunt look ahead of a
-/// magical one gives the magical one to a magic weapon, the plain one
-/// otherwise, whatever the order in the file.
 #[test]
 fn a_magic_blunt_gets_the_magic_look() {
     use data::appearance_data::{AppearanceHolder, AppearanceStone, HandType, MagicType};
@@ -109,8 +94,6 @@ fn a_magic_blunt_gets_the_magic_look() {
     }
 }
 
-/// Java `CursedWeapon.getLevel()`: `nbKills / stageKills`, clamped to the
-/// skill's max — the glow byte has no `1 +`.
 #[test]
 fn the_cursed_glow_level_has_no_offset() {
     let (world, _db_rx) = cursed_world();
@@ -126,10 +109,6 @@ fn the_cursed_glow_level_has_no_offset() {
     assert_eq!(cw.level(), 10);
 }
 
-// ---------------------------------------------------------------------------
-// getAllAvailableSkills
-// ---------------------------------------------------------------------------
-
 fn learn(id: i32, level: i32) -> SkillLearn {
     SkillLearn {
         skill_id: id,
@@ -139,8 +118,6 @@ fn learn(id: i32, level: i32) -> SkillLearn {
     }
 }
 
-/// A learned entry's `<removeSkill>` takes the known skill away; a level
-/// that needs a book stops the chain when books are not included.
 #[test]
 fn auto_learn_applies_remove_skills_and_stops_at_a_book() {
     let mut trees = SkillTreeData::empty();
@@ -177,12 +154,6 @@ fn auto_learn_applies_remove_skills_and_stops_at_a_book() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Talisman sub-levels
-// ---------------------------------------------------------------------------
-
-/// A talisman whose line names a sub-level pumps that variant of its skill,
-/// not the plain level it shares.
 #[test]
 fn a_talisman_pumps_its_own_variant() {
     use data::item_data::template::{ItemSkill, ItemSkillType, ItemTemplate};
@@ -211,7 +182,6 @@ fn a_talisman_pumps_its_own_variant() {
         ..passive(TALISMAN_SKILL, 1, Stat::PhysicalDefence, 11.0)
     });
     world.id_pool = 0x4910_0000..0x4910_0100;
-    // Not yet entered: `PlayerStat` reports every talisman slot open.
     let _rx = ingame_player(&mut world, 1, PLAYER, 0, 0, 0);
     let oid = inventory::add_inventory_item(&mut world, PLAYER, TALISMAN, 1).unwrap()[0];
     items::use_equipable_item(&mut world, 1, PLAYER, oid);
@@ -231,13 +201,6 @@ fn a_talisman_pumps_its_own_variant() {
     assert!(pumped_effects(&world, PLAYER, TALISMAN_SKILL).is_none());
 }
 
-// ---------------------------------------------------------------------------
-// Option passive skills
-// ---------------------------------------------------------------------------
-
-/// `Options.apply` grants an option's passive skill like its actives
-/// (`addSkill(skill, false)`): it is held, it pumps, and it goes with the
-/// option.
 #[test]
 fn an_option_passive_skill_is_granted_and_pumps() {
     const PLAYER: i32 = 8914;
@@ -278,10 +241,6 @@ fn an_option_passive_skill_is_granted_and_pumps() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Cursed weapons
-// ---------------------------------------------------------------------------
-
 const ZARICHE: i32 = 8190;
 const MONSTER_OID: i32 = 0x0400_0100;
 
@@ -299,8 +258,6 @@ fn zariche(world: &World) -> usize {
     crate::game_loop::admin::cursed_weapons::idx_by_item(world, ZARICHE).unwrap()
 }
 
-/// `CursedWeapon.saveData` deletes the row and writes it back only while
-/// activated: a weapon on the ground leaves no row behind.
 #[test]
 fn a_dropped_cursed_weapon_is_not_saved_as_held() {
     let (mut world, mut db_rx) = cursed_world();
@@ -322,7 +279,6 @@ fn a_dropped_cursed_weapon_is_not_saved_as_held() {
     assert!(removed);
 }
 
-/// `activate` keeps `_nbKills`: the next wielder inherits the tally.
 #[test]
 fn the_next_wielder_inherits_the_kill_tally() {
     let (mut world, _db_rx) = cursed_world();
@@ -338,8 +294,6 @@ fn the_next_wielder_inherits_the_kill_tally() {
     assert_eq!(world.cursed_weapons[idx].nb_kills, 25);
 }
 
-/// A cursed player picking up a second weapon runs `endOfLife` on it: the row
-/// goes and everyone hears it disappeared.
 #[test]
 fn a_second_cursed_weapon_picked_up_disappears_with_an_announce() {
     let (mut world, mut db_rx) = cursed_world();
@@ -371,10 +325,6 @@ fn a_second_cursed_weapon_picked_up_disappears_with_an_announce() {
     assert!(removed);
 }
 
-// ---------------------------------------------------------------------------
-// Saved ground items
-// ---------------------------------------------------------------------------
-
 fn ground_row(object_id: i32, drop_time_ms: i64, equipable: bool) -> db::GroundItemRow {
     db::GroundItemRow {
         object_id,
@@ -389,8 +339,6 @@ fn ground_row(object_id: i32, drop_time_ms: i64, equipable: bool) -> db::GroundI
     }
 }
 
-/// A restored row takes a fresh id: under its stored one it would replace the
-/// NPC that holds it now.
 #[test]
 fn a_restored_ground_item_does_not_take_an_npc_s_id() {
     let (mut world, ..) = test_world();
@@ -415,8 +363,6 @@ fn a_restored_ground_item_does_not_take_an_npc_s_id() {
     );
 }
 
-/// `load`'s recycle step: with `DestroyPlayerDroppedItem` on, a protected
-/// row decays; an equipable one only with `DestroyEquipableItem`.
 #[test]
 fn a_protected_row_decays_once_player_drops_do() {
     let (mut world, ..) = test_world();
@@ -428,8 +374,6 @@ fn a_protected_row_decays_once_player_drops_do() {
         &mut world,
         &[ground_row(1, -1, false), ground_row(2, -1, true)],
     );
-    // The rows come back under fresh object ids, which `stored_ground_items`
-    // maps to the stored ones.
     let decaying: Vec<i32> = world
         .scheduler
         .pending_tasks_for_test()
@@ -448,12 +392,6 @@ fn a_protected_row_decays_once_player_drops_do() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Noblesse
-// ---------------------------------------------------------------------------
-
-/// `setNobleLevel(0)` removes the tree with `cancelEffect`: a running
-/// Noblesse Blessing ends with the status.
 #[test]
 fn losing_nobless_ends_its_running_buffs() {
     const PLAYER: i32 = 8915;

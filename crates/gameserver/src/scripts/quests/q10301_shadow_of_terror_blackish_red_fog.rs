@@ -1,8 +1,3 @@
-//! Shadow of Terror: Blackish Red Fog (10301) — port of
-//! `dist/game/data/scripts/quests/Q10301_ShadowOfTerrorBlackishRedFog/`:
-//! from 88, Lada's letter starts it. Lada's Glimmer Crystals call wisps at
-//! the Large Verdant Wilds, and Slaski talks for a captured one. F216.
-
 use crate::game_loop::quests::tables::{
     Cond::MinLevel,
     StartRule, TalkPage,
@@ -27,10 +22,8 @@ const GLIMMER: i32 = 12001;
 const MIN_LEVEL: i32 = 88;
 const YOU_VE_CAPTURED_A_WISP_SUCCESSFULLY: i32 = 1_030_101;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "33100-08.htm")];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SLASKI, At(3), "32893-01.html"),
     (SLASKI, Completed, "32893-07.html"),
@@ -41,7 +34,6 @@ const TALK: &[TalkPage] = &[
 
 pub struct Q10301ShadowOfTerrorBlackishRedFog;
 
-/// Not begun, and of the level.
 fn can_start(ctx: &QuestCtx) -> bool {
     ctx.is_created() && ctx.player_level() >= MIN_LEVEL
 }
@@ -124,7 +116,6 @@ impl QuestScript for Q10301ShadowOfTerrorBlackishRedFog {
         Some(event.to_string())
     }
 
-    /// The letter's "Aid Lada" link.
     fn on_item_talk(&self, ctx: &mut QuestCtx, _item_id: i32) -> Option<String> {
         ctx.ensure_qs();
         if !ctx.is_created() {

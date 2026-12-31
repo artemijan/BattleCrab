@@ -1,6 +1,3 @@
-//! Level 82: the Beast Farm (19, 20, 631) and Winds of Change with its
-//! two sequels (237–239). Level 84: Completely Lost (454).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, beside, created, give_quest, kill, kill_until, new_day, npc_here, ti_world,
@@ -9,8 +6,6 @@ use crate::game_loop::testutils::story::{
 const TUNATUN: i32 = 31537;
 const Q19: &str = "Q00019_GoToThePastureland";
 
-/// Vladimir's veal to Tunatun. F176: the start button does nothing below
-/// 82. F205: Tunatun pays only a player on the quest.
 #[test]
 fn q19_go_to_the_pastureland() {
     let (mut world, _rx) = ti_world(81);
@@ -37,8 +32,6 @@ fn q19_go_to_the_pastureland() {
 
 const Q20: &str = "Q00020_BringUpWithLove";
 
-/// Tunatun trades the Jewel of Innocence for a Water Crystal (the jewel
-/// itself comes from taming: `area_scripts_tests`).
 #[test]
 fn q20_bring_up_with_love() {
     let (mut world, _rx) = ti_world(81);
@@ -62,8 +55,6 @@ fn q20_bring_up_with_love() {
 
 const Q631: &str = "Q00631_DeliciousTopChoiceMeat";
 
-/// 120 Prime Meat buy one of Tunatun's prizes, again and again. F176: the
-/// accept button does not restart a quest under way.
 #[test]
 fn q631_delicious_top_choice_meat() {
     let (mut world, _rx) = ti_world(82);
@@ -75,7 +66,7 @@ fn q631_delicious_top_choice_meat() {
     assert_eq!(item_count(&world, PLAYER, 15534), 120);
     event(&mut world, tunatun, Q631, "quest_accept");
     assert_eq!(quest_cond(&world, PLAYER, Q631), Some(2), "F176");
-    world.force_rolls([6]); // two Golden Spice Crates
+    world.force_rolls([6]);
     event(&mut world, tunatun, Q631, "31537-06.html");
     assert_eq!(item_count(&world, PLAYER, 15534), 0);
     assert_eq!(item_count(&world, PLAYER, 15482), 1);
@@ -92,8 +83,6 @@ const Q239: &str = "Q00239_WontYouJoinUs";
 const HELVETICA: i32 = 32641;
 const ATHENIA: i32 = 32643;
 
-/// Flauen to Iason, Roman and Morelyn, then Iason's letter to Helvetica or
-/// Athenia, whose rewards open 238 or 239 (and close the other).
 fn winds_of_change(world: &mut World, letter: &str) {
     let flauen = npc_here(world, 30899);
     let iason = npc_here(world, 30969);
@@ -114,8 +103,6 @@ fn winds_of_change(world: &mut World, letter: &str) {
     event(world, iason, Q237, letter);
 }
 
-/// F205: Helvetica's and Athenia's reward buttons pay only the player
-/// carrying their letter, once.
 #[test]
 fn q237_winds_of_change() {
     let (mut world, _rx) = ti_world(82);
@@ -140,9 +127,6 @@ fn q237_winds_of_change() {
     assert_eq!(item_count(&world, PLAYER, 14866), 1, "F205: once");
 }
 
-/// 238: ten pieces from the braziers, then twenty fragments; 239 is shut.
-/// F205: the pieces go at the button, so a closed page does not strand the
-/// player.
 #[test]
 fn q238_success_failure_of_business() {
     let (mut world, _rx) = ti_world(82);
@@ -186,7 +170,6 @@ fn q238_success_failure_of_business() {
     );
 }
 
-/// 239 the same at Athenia, from her certificate.
 #[test]
 fn q239_wont_you_join_us() {
     let (mut world, _rx) = ti_world(82);
@@ -225,14 +208,13 @@ pub(super) fn memo(world: &World, player: i32) -> i32 {
         .map_or(-1, |q| q.get_int(model::quest::MEMO_VAR))
 }
 
-/// `player` presses `button` on `npc`'s page, or opens the quest with "".
+/// `player` presses `button` on `npc`'s page; "" opens the quest.
 pub(super) fn press(world: &mut World, player: i32, npc: i32, button: &str) {
     let client = game_loop::helpers::client_for_player(world, player).unwrap();
     let script = format!("npc_{npc}_Script {Q454} {button}");
     bypass(world, client, script.trim_end());
 }
 
-/// `size` players of 84 beside an Injured Soldier.
 pub(super) fn by_the_soldier(size: i32) -> (World, i32, Vec<Outbox>) {
     let (mut world, rx) = ti_world(84);
     let mut rxs = vec![rx];
@@ -257,8 +239,6 @@ pub(super) fn take_up(world: &mut World, player: i32, soldier: i32) {
     press(world, player, soldier, "32738-04.htm");
 }
 
-/// The soldier is told of a party made after he asked for one, all of it
-/// comes along, and he thanks Ermian's rescuers. F176, F209.
 #[test]
 fn q454_the_soldier_is_saved() {
     let (mut world, soldier, mut rxs) = by_the_soldier(3);
@@ -305,14 +285,11 @@ fn q454_the_soldier_is_saved() {
     }
 }
 
-/// Every prize of Java's lists comes up, the second of each as often as the
-/// rest. F209.
 #[test]
 fn q454_the_second_prize_is_not_rare() {
     let (mut world, soldier, _rxs) = by_the_soldier(1);
     let ermian = beside(&mut world, ERMIAN);
     let mut second = 0;
-    // Group, chance, recipe or pieces: each chance once, heavy recipes.
     for chance in 0..100 {
         new_run(&mut world, soldier, chance > 0);
         world.force_rolls([0, chance, 0]);
@@ -325,7 +302,6 @@ fn q454_the_second_prize_is_not_rare() {
     assert_eq!(item_count(&world, PLAYER, 15811), 12);
 }
 
-/// The quest at its end, on a new day after the first.
 fn new_run(world: &mut World, soldier: i32, again: bool) {
     if again {
         new_day(world, Q454);
@@ -335,14 +311,12 @@ fn new_run(world: &mut World, soldier: i32, again: bool) {
     game_loop::quests::QuestCtx::outside_event(world, 1, PLAYER, script).set_memo_state(4);
 }
 
-/// Left behind for three checks, he gives up, and Ermian has only thanks.
 #[test]
 fn q454_the_soldier_is_lost() {
     let (mut world, soldier, mut rxs) = by_the_soldier(1);
     take_up(&mut world, PLAYER, soldier);
     press(&mut world, PLAYER, soldier, "agree2");
     let (x, y, z) = at(&world, PLAYER);
-    // Through one of the seed's teleports he comes along.
     game_loop::death::teleport_player(&mut world, PLAYER, x + 6000, y, z);
     seconds(&mut world, 3);
     assert_eq!(
@@ -366,8 +340,6 @@ fn q454_the_soldier_is_lost() {
     assert!(quest_completed(&world, PLAYER, Q454));
 }
 
-/// Eleven minutes are all he has; a second party member's "Agree" does not
-/// start them again. F209.
 #[test]
 fn q454_the_soldier_runs_out_of_time() {
     let (mut world, soldier, _rxs) = by_the_soldier(2);
@@ -385,8 +357,6 @@ fn q454_the_soldier_runs_out_of_time() {
     assert_eq!((memo(&world, PLAYER), memo(&world, PLAYER + 1)), (3, 3));
 }
 
-/// A soldier whose leader is gone is anyone's again; one on his way gives
-/// up, and those left with the quest are not stuck with it. F209.
 #[test]
 fn q454_the_leader_leaves() {
     let (mut world, soldier, _rxs) = by_the_soldier(3);
@@ -412,8 +382,8 @@ fn despawn(world: &mut World, player: i32) {
     game_loop::net::on_disconnect(world, client);
 }
 
-/// Q454: an auto-attack blow on the soldier calms him (script value 1) and
-/// he gasps two seconds later; a skill's hit is not `ON_CREATURE_ATTACKED`.
+/// Only an auto-attack blow calms the soldier: a skill's hit does not raise
+/// `ON_CREATURE_ATTACKED`.
 #[test]
 fn q454_a_struck_soldier_gasps() {
     const GASP: i32 = 1_620_046;

@@ -1,10 +1,3 @@
-//! Champion monsters (`Custom/ChampionMonsters.ini`) — the spawn lottery and
-//! every consumer that reads the resulting flag.
-//!
-//! The feature is off by default (`ChampionConfig::default().enable == false`),
-//! so each test turns it on explicitly and pins `frequency` to 0 or 100 rather
-//! than letting the dist's 1 % roll decide anything.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -18,8 +11,6 @@ const MOB: i32 = NPC_OID;
 const KILLER: i32 = 2001;
 const KILLER_CID: u32 = 1;
 
-/// `ChampionEnable = True` with a certain roll, and the dist's tuning values,
-/// so a test asserts on the multiplier rather than on the lottery.
 fn champion_on() -> ChampionConfig {
     ChampionConfig {
         enable: true,
@@ -52,14 +43,7 @@ fn monster(level: i32) -> data::npc_data::NpcTemplate {
     t
 }
 
-// ---------------------------------------------------------------------------
-// The lottery (`Attackable.onRespawn`)
-// ---------------------------------------------------------------------------
-
-/// Java's guard chain, one row per exclusion. Each excluded kind is a mob a
-/// player must be able to fight at its stated difficulty: a quest target with
-/// 10× HP would stall a quest outright, and an undying NPC cannot die at all.
-/// The level window is inclusive on both ends, and it reads the *monster's*
+/// The champion level window is inclusive at both ends and reads the monster's
 /// level, not the killer's.
 #[test]
 fn the_certain_roll_makes_a_champion_of_eligible_monsters_only() {
@@ -111,13 +95,6 @@ fn the_certain_roll_makes_a_champion_of_eligible_monsters_only() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Stats
-// ---------------------------------------------------------------------------
-
-/// `PAttackFinalizer`/`MAttackFinalizer`/`P|MAttackSpeedFinalizer`: the
-/// champion multipliers ride the base value. Max HP is deliberately *not*
-/// multiplied — Java models bulk as a damage divisor instead.
 #[test]
 fn champion_stat_multipliers_scale_attack_but_not_max_hp() {
     let (mut world, ..) = cast_test_world();
@@ -166,9 +143,6 @@ fn champion_stat_multipliers_scale_attack_but_not_max_hp() {
     );
 }
 
-/// The multipliers must survive a stat recompute. A buff landing on a champion
-/// runs the whole pipeline again, and a neutral recompute there would quietly
-/// strip its P.Atk back to the template value mid-fight.
 #[test]
 fn a_stat_recompute_keeps_the_champion_multipliers() {
     let (mut world, ..) = cast_test_world();
@@ -207,14 +181,8 @@ fn a_stat_recompute_keeps_the_champion_multipliers() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Damage
-// ---------------------------------------------------------------------------
-
-/// `Creature.reduceCurrentHp`: the hit is divided by `ChampionHp`. Java
-/// re-checks `Config.CHAMPION_ENABLE` at the consumer, it does not trust the
-/// stored flag, and `ChampionHp = 0` disables the division (its `!= 0` guard)
-/// rather than dividing by zero.
+/// `ChampionEnable` is re-checked here, not only the stored flag; `ChampionHp =
+/// 0` disables the division.
 #[test]
 fn a_champions_incoming_damage_is_divided_by_champion_hp() {
     for (enable, hp, champion, loss, why) in [
@@ -239,12 +207,6 @@ fn a_champions_incoming_damage_is_divided_by_champion_hp() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Title & aura
-// ---------------------------------------------------------------------------
-
-/// Java's two title arms differ: the decorated branch *prefixes*, the plain
-/// branch *replaces*.
 #[test]
 fn the_champion_title_prefixes_when_decorated_and_replaces_when_not() {
     use network::server_packets::npc_title;
@@ -255,7 +217,6 @@ fn the_champion_title_prefixes_when_decorated_and_replaces_when_not() {
 
     let mut cfg = data::config::NpcConfig::default();
 
-    // Plain branch (both decorations off): the template title is dropped.
     cfg.show_npc_level = false;
     cfg.show_npc_aggression = false;
     assert_eq!(npc_title(&t, &t.title, &cfg, None, false), "Fighter");
@@ -265,7 +226,6 @@ fn the_champion_title_prefixes_when_decorated_and_replaces_when_not() {
         "the plain branch returns CHAMP_TITLE alone, dropping \"Fighter\""
     );
 
-    // Decorated branch: prefix onto the whole decorated string.
     cfg.show_npc_level = true;
     assert_eq!(npc_title(&t, &t.title, &cfg, None, false), "Lv 20 Fighter");
     assert_eq!(
@@ -274,14 +234,6 @@ fn the_champion_title_prefixes_when_decorated_and_replaces_when_not() {
     );
 }
 
-/// `NpcInfo` must carry the red team byte, and only while the aura is on —
-/// together with the title it is what makes a champion recognisable before it
-/// hits.
-///
-/// The test world leaves `ShowNpcLevel`/`ShowNpcAggression` off, which is
-/// exactly the configuration that isolates Java's `|| npc.isChampion()` arm of
-/// the TITLE gate: with both decorations off a plain mob carries no title
-/// component at all, so every byte of difference below is the champion's own.
 #[test]
 fn npc_info_carries_the_champion_title_and_the_auras_red_team() {
     let (mut world, ..) = cast_test_world();
@@ -301,17 +253,14 @@ fn npc_info_carries_the_champion_title_and_the_auras_red_team() {
         plain, champ,
         "the champion's NpcInfo must differ — TEAM and TITLE are both added"
     );
-    // TEAM is one byte (2 = `Team.RED`); TITLE is the UTF-16 `"Champion"` plus
-    // its terminator — 8 chars × 2 + 2 = 18.
+    // TEAM is one byte (2 = red); TITLE is UTF-16 "Champion" plus terminator,
+    // 18 bytes.
     assert_eq!(
         champ.len(),
         plain.len() + 1 + 18,
         "TEAM (1 byte) + the \"Champion\" TITLE string (18 bytes)"
     );
 
-    // Turning the aura off drops only the team byte. The title must survive:
-    // an operator who runs champions without the red glow still needs the name
-    // to tell them apart, and Java's TITLE gate does not consult `ChampionAura`.
     world.cfg.champion.aura = false;
     let no_aura = build(&world);
     assert_eq!(
@@ -328,8 +277,6 @@ fn npc_info_carries_the_champion_title_and_the_auras_red_team() {
         "a plain mob must carry no champion title"
     );
 
-    // The champion arm must not *replace* the normal gate: with `ShowNpcLevel`
-    // on, a champion still gets the decorated title, prefix and all.
     world.cfg.npc.show_npc_level = true;
     assert!(
         contains_utf16(&build(&world), "Champion Lv 40"),
@@ -337,12 +284,6 @@ fn npc_info_carries_the_champion_title_and_the_auras_red_team() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// AI
-// ---------------------------------------------------------------------------
-
-/// `AttackableAI.autoAttackCondition`: `ChampionPassive` stops a champion
-/// seeding hate from its aggro scan.
 #[test]
 fn champion_passive_stops_the_aggro_scan() {
     let (mut world, ..) = cast_test_world();
@@ -357,14 +298,13 @@ fn champion_passive_stops_the_aggro_scan() {
     t.base_hp_max = 100.0;
     world.data.npc_data.insert_for_test(t);
     add_test_npc(&mut world, MOB, 90_030, "Monster", 40, 50, 0, 0);
-    // The scan only runs once the spawn-calm counter has run out.
+    // The aggro scan only runs once the spawn-calm counter has run out.
     world
         .objects
         .get_component_mut::<NpcAi>(&MOB)
         .unwrap()
         .global_aggro = 0;
 
-    // Aggressive and not a champion: hate is seeded.
     ai::npc_ai_tick(&mut world);
     let hated = world
         .objects
@@ -372,13 +312,8 @@ fn champion_passive_stops_the_aggro_scan() {
         .is_some_and(|a| !a.0.is_empty());
     assert!(hated, "an ordinary aggressive mob seeds hate on the player");
 
-    // Same mob as a passive champion: the scan must find nothing new.
-    //
-    // Resetting the *intention* back to Active is what makes this half real —
-    // the first scan left the mob in `Attack`, and a second tick would then run
-    // the attack loop instead of the aggro scan, so the assert below would hold
-    // no matter what the champion gate did. (It did exactly that until a
-    // sabotage run caught it.)
+    // The intention goes back to Active, or the next tick runs the attack loop
+    // and the assert holds whatever the champion gate does.
     world.comp_mut::<AggroList>(MOB).0.clear();
     world.comp_mut::<Npc>(MOB).champion = true;
     {
@@ -396,16 +331,9 @@ fn champion_passive_stops_the_aggro_scan() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Config-level reward behaviour
-// ---------------------------------------------------------------------------
-
-/// `Attackable.useVitalityRate()` on a real kill: an ordinary mob always
-/// charges vitality, a champion only under `ChampionEnableVitality`, and then
-/// for its multiplied exp.
 #[test]
 fn a_champion_kill_skips_vitality_unless_the_flag_is_set() {
-    // The fixture mob pays 2000 exp: 2 points, 20 for a champion's tenfold.
+    // The mob pays 2000 exp: 2 points, or 20 for a champion's tenfold.
     for (champion, flag, cost, why) in [
         (false, false, 2, "an ordinary kill always consumes"),
         (true, false, 0, "a champion does not, with the flag off"),
@@ -424,26 +352,16 @@ fn a_champion_kill_skips_vitality_unless_the_flag_is_set() {
         world.player_mut(KILLER).vitality_points = 10_000;
         add_test_npc(&mut world, MOB, 40001, "Monster", 5, 30, 0, 0);
         world.comp_mut::<Npc>(MOB).champion = champion;
-        // Exp is shared by damage dealt.
         add_hate(&mut world, MOB, KILLER, 100.0, 100.0);
         slay(&mut world, KILLER, MOB);
         assert_eq!(vitality_of(&world, KILLER), 10_000 - cost, "{why}");
     }
 }
 
-// ---------------------------------------------------------------------------
-// Drops
-// ---------------------------------------------------------------------------
-
 const ADENA: i32 = 57;
 const LOOTER: i32 = 8001;
 const LOOTER_CID: u32 = 3;
 
-/// The two halves of `calculateDrops`' champion arithmetic, end to end on the
-/// fixture mob: the adena amount is multiplied, and `ChampionRewardItems` is
-/// appended on top of whatever was rolled. `ChampionAdenasRewardsAmount` rides
-/// only a per-item adena rate; without one the flat `ChampionRewardsAmount`
-/// applies.
 #[test]
 fn a_champion_pays_multiplied_adena_plus_the_reward_item() {
     let (mut world, _db, _l) = combat_test_world();
@@ -454,9 +372,7 @@ fn a_champion_pays_multiplied_adena_plus_the_reward_item() {
     for (by_id_rate, multiplier) in [(Some(2.0), 10), (None, 5)] {
         world.cfg.rates.drop_amount_by_id = by_id_rate.map(|r| (ADENA, r)).into_iter().collect();
 
-        // The gap gate and the chance roll both forced to pass. The amount is
-        // fixed (min == max), and mob and looter are both level 5, so the
-        // reward item rolls nothing.
+        // Mob and looter are both level 5, so the reward item rolls nothing.
         world.force_rolls([0, 0]);
         let plain = crate::game_loop::death::roll_drops(&mut world, &t, LOOTER, false);
         world.force_rolls([0, 0]);
@@ -473,19 +389,8 @@ fn a_champion_pays_multiplied_adena_plus_the_reward_item() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Quest drops (`AbstractScript.giveItemRandomly`)
-// ---------------------------------------------------------------------------
-
-/// Quest items never pass through `NpcTemplate.calculateDrops`, so Java repeats
-/// the champion arm inside `giveItemRandomly`. Without it a champion is a pure
-/// penalty on a collection quest — ten times the HP for the same payout.
-///
-/// Driven end to end through a real quest (`Q00623`, which asks for one
-/// Buffalo Meat per Thermal Buffalo kill) rather than the helper in isolation,
-/// so the `self.npc` lookup that resolves the champion flag is exercised on the
-/// live kill path. The master gate is re-read here too: a mob still flagged
-/// from before `ChampionEnable` was turned off pays the plain amount.
+/// Quest items skip the drop calculation, so the champion multiplier is applied
+/// again there, behind the same enable switch.
 #[test]
 fn a_champion_multiplies_the_quest_item_payout() {
     const BUFFALO_MEAT: i32 = 7200;
@@ -500,7 +405,6 @@ fn a_champion_multiplies_the_quest_item_payout() {
             enable,
             ..champion_on()
         };
-        // Pin the quest rate so the assertion reads the champion factor alone.
         world.cfg.rates.quest_item_drop_amount_multiplier = 1.0;
 
         add_test_npc(&mut world, NPC_OID, 31521, "Folk", 70, 100, 0, 0);
@@ -517,7 +421,7 @@ fn a_champion_multiplies_the_quest_item_payout() {
         let mob = NPC_OID + 1;
         add_test_npc(&mut world, mob, THERMAL_BUFFALO, "Monster", 71, 30, 0, 0);
         world.comp_mut::<Npc>(mob).champion = champion;
-        world.force_roll(0); // give_item_randomly roll_f64 → hit
+        world.force_roll(0);
         crate::game_loop::npc::death::npc_do_die(&mut world, mob, PLAYER);
         item_count(&world, PLAYER, BUFFALO_MEAT)
     };
@@ -536,19 +440,10 @@ fn a_champion_multiplies_the_quest_item_payout() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The live spawn path
-// ---------------------------------------------------------------------------
-
-/// The lottery is only worth anything if the *real* spawn path runs it. Every
-/// other test here either calls `roll_champion` directly or sets the flag by
-/// hand, so none of them would notice `spawn_npc_entity` dropping the roll —
-/// and the symptom of that would be exactly "champions are configured on but
-/// no champion ever appears in the world".
 #[test]
 fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
     let (mut world, ..) = cast_test_world();
-    world.cfg.champion = champion_on(); // frequency = 100 → a certain roll
+    world.cfg.champion = champion_on();
 
     let mut t = monster(40);
     t.id = 90_500;
@@ -576,8 +471,6 @@ fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
          ({p_atk} vs a plain {plain})"
     );
 
-    // …and a zero frequency leaves the same spawn plain, so the assertion above
-    // is reading the roll rather than an unconditional flag.
     world.cfg.champion.frequency = 0;
     let plain_oid = game_loop::npc::spawn::spawn_npc_at(&mut world, 90_500, 0, 0, 0, 0)
         .expect("the second mob spawned");
@@ -587,10 +480,8 @@ fn the_spawn_path_rolls_the_lottery_and_applies_the_multipliers() {
     );
 }
 
-/// NPC weapon-conditioned passives (`<using kind>` masteries like 4415): the
-/// stat pump applies when the template's attack type matches the condition,
-/// and contributes nothing to a fist fighter — Java evaluates the condition
-/// against `getAttackType()`, armor conditions stay false.
+/// An NPC's weapon condition reads the template's attack type, and armor
+/// conditions stay false.
 #[test]
 fn npc_weapon_mastery_needs_the_template_weapon() {
     use data::model::skill::effects::{SkillEffect, StatModifierEffect};
@@ -613,8 +504,6 @@ fn npc_weapon_mastery_needs_the_template_weapon() {
     armed.base_p_atk = 100.0;
     armed.skill_list = vec![(9403, 1)];
     armed.rhand = SWORD;
-    // `ConditionUsingItemType` on an NPC reads `getAttackType()`: the
-    // template's base type, not the held sword.
     armed.base_attack_type = "SWORD".into();
     let mut bare = armed.clone();
     bare.rhand = 0;

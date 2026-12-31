@@ -1,21 +1,6 @@
-//! Copied statements: the same few lines pasted into several functions.
-//!
-//! `cargo dupes` compares whole functions and closures, so a lookup or a guard
-//! that is copied between functions which otherwise differ is invisible to it,
-//! whatever its settings. This reads every statement, every run of statements
-//! and every expression of the workspace, and counts the ones that occur more
-//! than once.
-//!
-//! Two places are copies when they differ only in the names of their variables
-//! and in their literals: the functions, fields, types and constants they name
-//! are the same. A name counts as the same with its path written out or
-//! imported (`combat::Intent` and `Intent`), but not under two different
-//! modules (`heroes::Entity` and `pets::Entity`).
-//!
-//! ```sh
-//! cargo nextest run -p copied_code                 # the copies in files you changed
-//! ALL_COPIES=1 cargo nextest run -p copied_code    # every copy, once a limit is crossed
-//! ```
+//! Counts copied statements and expressions across the workspace; places that
+//! differ only in variable names and literals are copies. Run `cargo nextest
+//! run -p copied_code` for changed files, with `ALL_COPIES=1` for every copy.
 
 use std::collections::HashMap;
 use std::fmt::Write as _;
@@ -26,20 +11,14 @@ use quote::ToTokens;
 use syn::spanned::Spanned;
 use syn::visit::{self, Visit};
 
-/// How many places hold a copy, in the server's code and in its tests. Places,
-/// not groups: one more paste of what is already copied counts too.
-/// **They only go down**: give a new copy one owner, and lower the number when
-/// a group is gone.
+/// Places (not groups) that hold a copy. These limits only go down.
 const LIMIT_CODE: usize = 0;
 const LIMIT_TESTS: usize = 0;
 
-/// Shorter pieces than this are how the language is written, not copies.
 const MIN_LINES: usize = 5;
 const MIN_TOKENS: usize = 40;
-/// What stands in this many places is a copy when it is shorter too.
 const MANY: usize = 5;
 const MIN_TOKENS_OF_MANY: usize = 30;
-/// The longest run of statements looked at in one piece.
 const MAX_RUN: usize = 8;
 
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
@@ -59,11 +38,8 @@ impl Place {
     }
 }
 
-/// The module written before a name, by the name's position; a name written
-/// without one is left out.
 type Modules = Vec<(usize, String)>;
 
-/// Under the words they share, the places that are copies of each other.
 type Copies = HashMap<Vec<String>, Vec<Vec<(Place, Modules)>>>;
 
 fn flatten(tokens: TokenStream, out: &mut Vec<String>) {
@@ -89,7 +65,6 @@ fn flatten(tokens: TokenStream, out: &mut Vec<String>) {
     }
 }
 
-/// The words with each variable replaced by the order it first appears in.
 fn with_variables_numbered(words: &[String]) -> Vec<String> {
     const KEYWORDS: &[&str] = &[
         "as", "async", "await", "break", "const", "continue", "crate", "dyn", "else", "false",
@@ -117,8 +92,6 @@ fn with_variables_numbered(words: &[String]) -> Vec<String> {
     out
 }
 
-/// The words without the modules before each name, and those modules apart:
-/// whether a path is written out or imported is no difference.
 fn without_modules(words: Vec<String>) -> (Vec<String>, Modules) {
     let mut names = Vec::with_capacity(words.len());
     let mut modules = Modules::new();
@@ -131,7 +104,6 @@ fn without_modules(words: Vec<String>) -> (Vec<String>, Modules) {
             if words.next_if(|next| next == ":").is_none() {
                 names.extend([word, ":".to_string()]);
             } else if words.peek().is_some_and(|next| next == "<") {
-                // `parse::<i32>`: a name, not a module.
                 names.extend([word, ":".to_string(), ":".to_string()]);
             } else {
                 module = Some(word);
@@ -148,7 +120,6 @@ fn without_modules(words: Vec<String>) -> (Vec<String>, Modules) {
     (names, modules)
 }
 
-/// Whether no name stands in two different modules.
 fn agree(a: &Modules, b: &Modules) -> bool {
     a.iter().all(|(at, module)| {
         let other = b.binary_search_by_key(at, |(at, _)| *at);
@@ -202,7 +173,6 @@ impl<'ast> Visit<'ast> for Reader<'_> {
     }
 
     fn visit_expr(&mut self, expr: &'ast syn::Expr) {
-        // Tables: rows of data look alike.
         let data = |expr: &syn::Expr| {
             use syn::Expr::{Array, Macro, Struct, Tuple};
             matches!(expr, Array(_) | Macro(_) | Struct(_) | Tuple(_))
@@ -224,8 +194,6 @@ fn read(file: &str, source: &syn::File, copies: &mut Copies) {
     Reader { file, copies }.visit_file(source);
 }
 
-/// What occurs more than once, the longest first; a piece of a longer copy is
-/// left out unless it also occurs elsewhere.
 fn groups(copies: Copies) -> Vec<Vec<Place>> {
     let mut found: Vec<(Vec<String>, Vec<Place>)> = Vec::new();
     for (words, alike) in copies {
@@ -269,8 +237,6 @@ fn rust_files(dir: &Path, out: &mut Vec<PathBuf>) {
     }
 }
 
-/// The files changed since the last commit, to point at a new copy; empty
-/// without git.
 fn changed_files(crates: &Path) -> String {
     let git = |args: &[&str]| {
         let run = std::process::Command::new("git")
@@ -313,7 +279,6 @@ fn check(what: &str, groups: &[Vec<Place>], limit: usize, changed: &str) {
     panic!("{copies} copies in the {what}, fewer than {limit}: lower the limit.");
 }
 
-/// Reads the server's code, or its tests, and compares with the limit.
 fn count(what: &str, tests: bool, limit: usize) {
     let crates = Path::new(env!("CARGO_MANIFEST_DIR")).parent().unwrap();
     let mut files = Vec::new();
@@ -349,7 +314,6 @@ fn copies_in_the_tests_only_go_down() {
 
 type Lines = (String, usize, usize);
 
-/// The groups two files, `a.rs` and `b.rs`, share.
 fn shared_by(a: &str, b: &str) -> Vec<Vec<Lines>> {
     let mut copies = Copies::new();
     read("a.rs", &syn::parse_file(a).unwrap(), &mut copies);
@@ -364,8 +328,6 @@ fn both(first: usize, last: usize) -> Vec<Vec<Lines>> {
     vec![vec![at("a.rs"), at("b.rs")]]
 }
 
-/// A lookup pasted under other variable names is found, with where it stands;
-/// the same shape over another function or field is not a copy.
 #[test]
 fn a_pasted_lookup_is_found_and_a_lookalike_is_not() {
     let lookup = |[world, id, level]: [&str; 3], method: &str| {
@@ -391,8 +353,6 @@ fn a_pasted_lookup_is_found_and_a_lookalike_is_not() {
     assert_eq!(shared_by(&original, &lookalike), [[]; 0]);
 }
 
-/// A name with its path written out is the imported one; the same name in
-/// another module is not.
 #[test]
 fn a_written_out_path_is_the_imported_name() {
     let guard = |[component, observing]: [&str; 2]| {
@@ -415,7 +375,6 @@ fn a_written_out_path_is_the_imported_name() {
     assert_eq!(shared_by(&written_out, &elsewhere), [[]; 0]);
 }
 
-/// A short piece may stand in four places; the fifth makes it a copy.
 #[test]
 fn a_short_piece_is_a_copy_from_the_fifth_place_on() {
     let both_places = "let (Some(owner), Some(me)) = (

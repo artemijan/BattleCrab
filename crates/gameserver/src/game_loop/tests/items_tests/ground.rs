@@ -1,6 +1,3 @@
-//! Dropping and picking up: where an item lands, the refusals (range, zone,
-//! casting, bound, seated), and how long it survives on the ground.
-
 use super::*;
 use crate::game_loop::items::ground_items::{
     DropSource, drop_item_from_npc, ground_item_view, pickup_ground_item, spawn_ground_item,
@@ -13,15 +10,11 @@ use network::server_packets::sm_ids;
 
 const PLAYER: i32 = 9200;
 const ADENA: i32 = 57;
-/// Not stackable, so each one is an instance of its own.
 const SWORD: i32 = 50_001;
 const HERB: i32 = 50_002;
 
-/// Where the drop tests aim: within `RequestDropItem`'s 150/50 box of the
-/// dummy character's `(1, 2, 3)`, the way a real client's cursor position is.
 const DROP_AT: (i32, i32, i32) = (61, 72, 13);
 
-/// A plain user in game as client 1, with adena, a sword and a herb known.
 fn ground_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     world.id_pool = 0x4000_0000..0x4000_0100;
@@ -37,13 +30,11 @@ fn ground_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// Give the player `count` of `item_id`; its object id in the bag.
 fn give(world: &mut World, item_id: i32, count: i64) -> i32 {
     inventory::add_inventory_item(world, PLAYER, item_id, count).expect("given");
     item_oid(world, PLAYER, item_id)
 }
 
-/// `RequestDropItem` at [`DROP_AT`]; the object id the ground item gets.
 fn drop_here(world: &mut World, bag_oid: i32, count: i64) -> i32 {
     let ground_oid = world.next_npc_object_id;
     let (x, y, z) = DROP_AT;
@@ -51,7 +42,6 @@ fn drop_here(world: &mut World, bag_oid: i32, count: i64) -> i32 {
     ground_oid
 }
 
-/// Whether the item lies on the ground; the region index must agree.
 fn on_ground(world: &World, ground_oid: i32) -> bool {
     let lies = world.objects.has_component::<GroundItem>(&ground_oid);
     let indexed = world
@@ -63,11 +53,6 @@ fn on_ground(world: &World, ground_oid: i32) -> bool {
     lies
 }
 
-/// Giving adena (the item-creation menu's "Create Coin", quest rewards) sends
-/// the adena counter (`ExAdenaInvenCount` 0x13E) and weight bar
-/// (`ExUserInfoInvenWeight` 0x166) alongside the `InventoryUpdate`, matching
-/// Java `Player.sendInventoryUpdate` — so the status-bar adena refreshes. The
-/// bare-InventoryUpdate path left it stale.
 #[test]
 fn giving_adena_refreshes_the_adena_counter() {
     let (mut world, mut rx) = ground_world();
@@ -86,8 +71,6 @@ fn giving_adena_refreshes_the_adena_counter() {
     assert_eq!(adena_of(&world, PLAYER), 100_000, "adena actually added");
 }
 
-/// `Player.addAdena`: a gain past `MaxAdena` earns what fits and then says
-/// the purse is full; a gain with no room says "failed to earn".
 #[test]
 fn adena_past_the_cap_earns_what_fits_then_fails() {
     let (mut world, mut rx) = ground_world();
@@ -111,10 +94,6 @@ fn adena_past_the_cap_earns_what_fits_then_fails() {
     assert_eq!(adena_of(&world, PLAYER), 1_000);
 }
 
-/// Drop → the item leaves the inventory and becomes a `GroundItem` world entity
-/// (`DropItem` broadcast) **where the client asked**, not at the player's feet:
-/// Java reads `_x/_y/_z` off the packet and hands them to `Player.dropItem` →
-/// `Item.dropMe`. A click (`Action`) picks it back up.
 #[test]
 fn drop_and_pickup_ground_item() {
     let (mut world, mut rx) = ground_world();
@@ -133,21 +112,12 @@ fn drop_and_pickup_ground_item() {
         "DropItem broadcast"
     );
 
-    // The stack landed ~90 units out, so the click only starts the approach:
-    // `thinkPickUp` lifts it on arrival.
     send(&mut world, 1, cop::ACTION, action_body(ground, 0));
     advance_world(&mut world, 300);
     assert_eq!(adena_of(&world, PLAYER), 1000, "adena back in the bag");
     assert!(!on_ground(&world, ground), "ground item removed");
 }
 
-/// An enchanted weapon keeps its `+N` across drop → pickup. Java moves the same
-/// `Item` instance between containers; this port mints a fresh one on the give
-/// path, and once silently returned a `+7` weapon at `+0`.
-///
-/// `Player.doPickupItem` says "Attention: $c1 has picked up +$s2 $s3." to the
-/// picker and onlookers, and the picker's own line is `addItem(PICKUP, item)`'s
-/// "You have obtained +$s1 $s2.", not the quest reward's "You have earned …".
 #[test]
 fn an_enchanted_weapon_keeps_its_level_and_is_announced_when_picked_up() {
     let (mut world, mut rx) = ground_world();
@@ -177,16 +147,12 @@ fn an_enchanted_weapon_keeps_its_level_and_is_announced_when_picked_up() {
     assert!(!has_sm(&out, sm_ids::YOU_HAVE_EARNED_S1));
 }
 
-/// `doPickupItem` refuses with "Your inventory is full." when the item would
-/// need a slot the bag does not have (outside a party, or under finders
-/// keepers), and leaves it on the ground.
 #[test]
 fn a_full_bag_refuses_the_pickup() {
     let (mut world, mut rx) = ground_world();
     let sword = give(&mut world, SWORD, 1);
     let ground = drop_here(&mut world, sword, 1);
     drain(&mut rx);
-    // No room for one more non-quest item.
     world.cfg.character.inventory_max_no_dwarf = 0;
     world.cfg.character.inventory_max_dwarf = 0;
     world.cfg.character.inventory_max_gm = 0;
@@ -196,8 +162,6 @@ fn a_full_bag_refuses_the_pickup() {
     assert!(on_ground(&world, ground), "still on the ground");
 }
 
-/// Every refusal of `RequestDropItem` tells the client why, leaves the item in
-/// the bag and puts nothing on the ground.
 #[test]
 fn a_refused_drop_keeps_the_item() {
     const WIND_STRIKE: i32 = 1177;
@@ -229,22 +193,18 @@ fn a_refused_drop_keeps_the_item() {
         ..adena
     };
     let cases = [
-        // `!player.isInsideRadius2D(_x, _y, 0, 150)`: a client could post
-        // items across the map from where it stands.
         Case {
             label: "400 units away",
             spot: (401, 2, 3),
             told: sm_ids::YOU_CANNOT_DISCARD_SOMETHING_THAT_FAR_AWAY_FROM_YOU,
             ..adena
         },
-        // `Math.abs(_z - player.getZ()) > 50`: near enough in 2D.
         Case {
             label: "303 units below",
             spot: (11, 12, -300),
             told: sm_ids::YOU_CANNOT_DISCARD_SOMETHING_THAT_FAR_AWAY_FROM_YOU,
             ..adena
         },
-        // `player.isInsideZone(ZoneId.NO_ITEM_DROP)` (`no_drop_item.xml`).
         Case {
             label: "in a no-drop zone",
             prepare: |world, _| {
@@ -268,8 +228,6 @@ fn a_refused_drop_keeps_the_item() {
             },
             ..adena
         },
-        // "Do not drop items when casting known skills to avoid exploits":
-        // the line names the skill.
         Case {
             label: "casting a known skill",
             prepare: |world, _| {
@@ -285,14 +243,11 @@ fn a_refused_drop_keeps_the_item() {
             text: Some("You cannot drop an item while casting Wind Strike."),
             ..adena
         },
-        // `_count > item.getCount()` refuses, it does not clamp: a forged
-        // count must not walk away with the whole stack.
         Case {
             label: "more than is held",
             count: 500,
             ..adena
         },
-        // `is_dropable="false"`, as the bound reward boxes have it.
         Case {
             label: "a bound item",
             prepare: |world, _| {
@@ -307,14 +262,12 @@ fn a_refused_drop_keeps_the_item() {
             },
             ..sword
         },
-        // `Item.isDropable()` at `AltAllowAugmentTrade = False`.
         Case {
             label: "an augmented item",
             prepare: |world, oid| world.bag_mut(PLAYER).set_augmentation(oid, 0, 111, 222),
             told: sm_ids::THE_AUGMENTED_ITEM_CANNOT_BE_DISCARDED,
             ..sword
         },
-        // `Item.isDropable()` ends with `getVisualId() == 0`.
         Case {
             label: "an item wearing another's look",
             prepare: |world, oid| {
@@ -355,7 +308,6 @@ fn a_refused_drop_keeps_the_item() {
     }
 }
 
-/// With `AltAllowAugmentTrade = True` an augmented item drops like any other.
 #[test]
 fn an_augmented_item_drops_when_augment_trade_is_allowed() {
     let (mut world, _rx) = ground_world();
@@ -367,18 +319,11 @@ fn an_augmented_item_drops_when_augment_trade_is_allowed() {
     assert!(on_ground(&world, ground));
 }
 
-/// Java never lifts a ground item on the click itself: `ItemAction` only sets
-/// `AI_INTENTION_PICK_UP`, `CreatureAI.onIntentionPickUp` fires `moveToPawn`,
-/// and `Player.doPickupItem` runs later from `PlayerAI.thinkPickUp` — once
-/// `maybeMoveToPawn(target, 36)` reports the walk has arrived. So clicking loot
-/// across the field must walk the character over, not teleport the item into
-/// the bag.
 #[test]
 fn distant_ground_item_is_walked_to_before_pickup() {
     let (mut world, mut rx) = ground_world();
     let start = *world.position(PLAYER);
 
-    // 500 units away — far outside `maybeMoveToPawn`'s 36 + collision radius.
     let item_oid = spawn_ground_item(
         &mut world,
         ADENA,
@@ -393,7 +338,6 @@ fn distant_ground_item_is_walked_to_before_pickup() {
     assert_eq!(adena_of(&world, PLAYER), 0, "no adena to start with");
     drain(&mut rx);
 
-    // The click starts the approach and nothing else.
     handle_action(&mut world, 1, &action_body(item_oid, 0));
     assert_eq!(
         adena_of(&world, PLAYER),
@@ -420,7 +364,6 @@ fn distant_ground_item_is_walked_to_before_pickup() {
         "MoveToPawn broadcast"
     );
 
-    // Walk it out: `thinkPickUp` lifts the item on the tick it arrives.
     advance_world(&mut world, 300);
     assert_eq!(adena_of(&world, PLAYER), 400, "picked up on arrival");
     assert!(!on_ground(&world, item_oid), "ground item removed");
@@ -435,15 +378,11 @@ fn distant_ground_item_is_walked_to_before_pickup() {
     );
 }
 
-/// `CreatureAI.onIntentionPickUp`'s REST branch: a seated player's click on
-/// loot is refused outright with a bare `ActionFailed` — no walk is started
-/// and the item stays put.
 #[test]
 fn seated_player_cannot_pick_up() {
     let (mut world, mut rx) = ground_world();
     let start = *world.position(PLAYER);
     world.player_mut(PLAYER).sitting = true;
-    // At the player's feet, so only the REST gate can refuse it.
     let item_oid = spawn_ground_item(
         &mut world,
         ADENA,
@@ -472,14 +411,8 @@ fn seated_player_cannot_pick_up() {
     );
 }
 
-/// How long an item stays on the ground (`ItemsAutoDestroyTaskManager`).
-///
-/// Whether it is ever swept depends on who dropped it. `Npc.dropItem` tests
-/// `(AUTODESTROY_ITEM_AFTER > 0 && !hasExImmediateEffect()) ||
-/// (HERB_AUTO_DESTROY_TIME > 0 && hasExImmediateEffect())`: either clock stands
-/// on its own. `Player.dropItem` wants `AutoDestroyDroppedItemAfter > 0` and
-/// `DestroyPlayerDroppedItem` for every item, herbs included. The delay is then
-/// the item's own `auto_destroy_time`, else the herb's, else the ordinary one.
+/// An NPC drop is swept if either the herb or the ordinary clock is set; a
+/// player drop needs both destroy settings; the item's own time wins over both.
 #[test]
 fn ground_items_are_swept_on_their_own_clocks() {
     const ORDINARY: u64 = 600;
@@ -525,19 +458,15 @@ fn ground_items_are_swept_on_their_own_clocks() {
             spawn_ground_item(&mut world, item_id, 1, 0, 100, 200, 0, 0, DropSource::Npc)
         };
 
-        // Just short of its time, or of twice the longest, it still lies there.
         world.tick += goes_after.unwrap_or(2 * ORDINARY) * 10 - 1;
         apply_due_tasks(&mut world);
         assert!(on_ground(&world, ground), "{label}: too early");
-        world.tick += 51; // the next 5 s sweep beat
+        world.tick += 51;
         apply_due_tasks(&mut world);
         assert_eq!(on_ground(&world, ground), goes_after.is_none(), "{label}");
     }
 }
 
-/// `SpawnItem`/`DropItem` end with `getAugmentation() != null` and
-/// `getSpecialAbilities().size()`: a player's dropped instance keeps both, a
-/// new item writes 0 and 0.
 #[test]
 fn a_dropped_instance_shows_its_augment_and_soul_crystals() {
     let (mut world, ..) = admin_world();
@@ -559,9 +488,6 @@ fn a_dropped_instance_shows_its_augment_and_soul_crystals() {
     assert_eq!(pkt[pkt.len() - 2..], [1, 1]);
 }
 
-/// `Npc.dropItem(creature, …)` → `DropProtection.protect(creature)`: for 15 s
-/// only the killer and the killer's party may pick the drop up — even with
-/// `AutoLoot` on, where `createItem` sets no owner at all. Then it is anyone's.
 #[test]
 fn an_npc_drop_is_protected_for_the_killers_party_for_15_seconds() {
     const LOOT: i32 = 50_003;
@@ -580,7 +506,7 @@ fn an_npc_drop_is_protected_for_the_killers_party_for_15_seconds() {
         data::model::party::LootRule::FindersKeepers,
     );
     let drop_loot = |world: &mut World| {
-        world.force_rolls([70, 70]); // the landing spot
+        world.force_rolls([70, 70]);
         drop_item_from_npc(world, NPC, LOOT, 1, PLAYER).expect("the drop")
     };
     let mut stranger_takes = |world: &mut World, ground: i32| {
@@ -611,8 +537,6 @@ fn an_npc_drop_is_protected_for_the_killers_party_for_15_seconds() {
     assert_eq!(stranger_takes(&mut world, ground), (1, false), "15 s");
 }
 
-/// `Item.pickupMe` drops a `MaintainEnchantment` multisell window; any other
-/// window stays open.
 #[test]
 fn picking_up_closes_a_maintain_enchantment_multisell() {
     use data::model::components::commerce::ActiveMultisell;
@@ -652,8 +576,8 @@ fn picking_up_closes_a_maintain_enchantment_multisell() {
     }
 }
 
-/// An NPC's drop keeps its real drop time even with no decay armed
-/// (`setProtected(false)`); only a protected player drop stores -1.
+/// An NPC's drop keeps its real drop time even with no decay armed; only a
+/// protected player drop stores -1.
 #[test]
 fn an_npc_drop_keeps_its_stamp() {
     let (mut world, _rx) = ground_world();

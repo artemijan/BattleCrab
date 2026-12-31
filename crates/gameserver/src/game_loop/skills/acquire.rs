@@ -1,12 +1,5 @@
-//! Skill learning: `RequestAcquireSkill` and `RequestAcquireSkillInfo` for
-//! every `AcquireSkillType` (the clan's PLEDGE info lives with the clan
-//! handlers), and the learnable-skill windows the trainers open.
-//!
-//! F93: Java's `REVELATION_DUALCLASS` learn refuses only a subclass that is not
-//! the dual class, so a player on the base class can learn the dual class's
-//! revelation skills (into the base class's book and the dual-class
-//! variables); the info request and the Monk of Chaos both require the dual
-//! class. The port requires the dual class to be active.
+//! Learning the dual class's revelation skills requires the dual class to be
+//! active.
 
 use rustc_hash::FxHashMap;
 
@@ -21,20 +14,15 @@ use data::skill_tree::{AcquireSkillType, SkillLearn};
 use network::client_packets as cp;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// `PlayerVariables.REVELATION_SKILL_1/2_MAIN_CLASS`.
 pub(crate) const REVELATION_VARS: [&str; 2] = ["RevelationSkill1", "RevelationSkill2"];
-/// `PlayerVariables.REVELATION_SKILL_1/2_DUAL_CLASS`.
 pub(crate) const DUAL_REVELATION_VARS: [&str; 2] = [
     subclass::REVELATION_SKILL_1_DUAL_CLASS,
     subclass::REVELATION_SKILL_2_DUAL_CLASS,
 ];
 
-/// `canTransform`'s quest.
 const MORE_THAN_MEETS_THE_EYE: &str = "Q00136_MoreThanMeetsTheEye";
-/// `CommonSkill.ONYX_BEAST_TRANSFORMATION`.
 const ONYX_BEAST_TRANSFORMATION: i32 = 617;
 const ERTHEIA: i32 = 6;
-/// Revelation skills need an awakened class of this level.
 const REVELATION_MIN_LEVEL: i32 = 85;
 
 pub(super) fn known(world: &World, oid: i32) -> FxHashMap<i32, i32> {
@@ -53,7 +41,6 @@ fn in_category(world: &World, oid: i32, category: &str) -> bool {
     player(world, oid).is_some_and(|p| world.data.categories.contains(category, p.class_id))
 }
 
-/// `new ExAcquirableSkillListByClass(skills, type)`.
 pub(crate) fn send_list(world: &World, oid: i32, kind: AcquireSkillType, skills: &[&SkillLearn]) {
     let rows: Vec<(i32, i32, i32, i64, u8)> = skills
         .iter()
@@ -74,8 +61,6 @@ pub(crate) fn send_list(world: &World, oid: i32, kind: AcquireSkillType, skills:
     );
 }
 
-/// The list, or "come back at level N" when a later entry exists (`min_level`
-/// above 0), or "no other skills".
 fn send_list_or_come_back(
     world: &World,
     oid: i32,
@@ -97,16 +82,11 @@ fn send_list_or_come_back(
     }
 }
 
-/// What a trainer of `kind` still has to teach: `RequestAcquireSkill`'s
-/// `showSubSkillList` and `showDualSkillList`, `Fisherman.showFishSkillList`,
-/// `AvantGarde.showTransformSkillList`, the Monk of Chaos's revelations, the
-/// alchemists' list and the healers' transfer list.
 pub(crate) fn show_list_of(world: &World, oid: i32, kind: AcquireSkillType) {
     let known = known(world, oid);
     let trees = &world.data.skill_trees;
     let (level, class_id, race) =
         player(world, oid).map_or((0, -1, -1), |p| (p.level, p.class_id, p.race));
-    // Only the fishing and the transform list name the level to come back at.
     let (skills, min_level) = match kind {
         AcquireSkillType::Fishing => (
             trees.available_fishing(&known, level, race),
@@ -127,8 +107,6 @@ pub(crate) fn show_list_of(world: &World, oid: i32, kind: AcquireSkillType) {
     send_list_or_come_back(world, oid, kind, &skills, min_level);
 }
 
-/// `Folk.showSkillList`: Tolonis (32611) teaches the collect tree, everyone
-/// else the class tree (no learned-by-FS, no autoGet entries).
 pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
     const TOLONIS: i32 = 32611;
     let Some(p) = player(world, oid) else {
@@ -163,8 +141,6 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
             && (p.race != ERTHEIA || p.is_dual_class_active()),
     };
     let mut skills = trees.available_skills(&learner, |id| world.data.skill_data.max_level(id));
-    // `hasReplacedSkill`: an original a `ReplaceSkillBySkill` swapped out is
-    // not offered again.
     if let Some(r) = world
         .objects
         .get_component::<data::model::components::skills::ReplacedSkills>(&oid)
@@ -195,7 +171,6 @@ pub(crate) fn show_skill_list(world: &World, oid: i32, npc_oid: i32) {
     }
 }
 
-/// `RequestAcquireSkill.canTransform`.
 pub(crate) fn can_transform(world: &World, oid: i32) -> bool {
     world.cfg.character.allow_transform_without_quest
         || world
@@ -205,8 +180,6 @@ pub(crate) fn can_transform(world: &World, oid: i32) -> bool {
             .is_some_and(|qs| qs.state == data::model::quest::state::COMPLETED)
 }
 
-/// The trainer gate every type but CLASS runs: the last folk NPC, in reach
-/// (a GM reaches any). Returns the trainer.
 fn trainer(world: &World, oid: i32) -> Option<i32> {
     let &LastFolkNpc(npc) = world.objects.get_component::<LastFolkNpc>(&oid)?;
     let gm = player(world, oid).is_some_and(|p| p.is_gm(&world.data));
@@ -220,7 +193,6 @@ fn is_fisherman(world: &World, npc: Option<i32>) -> bool {
         .is_some_and(|t| t.type_name == "Fisherman")
 }
 
-/// The learn request as read, with the trainer it went through.
 struct Learn {
     client_id: u32,
     oid: i32,
@@ -231,7 +203,6 @@ struct Learn {
 }
 
 impl Learn {
-    /// `showSkillList(trainer, player)` after a failed check or a learn.
     fn show_skill_list(&self, world: &World) {
         match self.kind {
             AcquireSkillType::Subclass | AcquireSkillType::Dualclass => {
@@ -256,9 +227,6 @@ impl Learn {
         );
     }
 
-    /// `checkPlayerSkill`: level, dual-class level, SP, prerequisites and
-    /// items; consumes the items, drops the `<removeSkill>`s and spends the
-    /// SP.
     fn check(&self, world: &mut World, s: &SkillLearn) -> bool {
         let oid = self.oid;
         let Some(p) = player(world, oid) else {
@@ -296,8 +264,7 @@ impl Learn {
             self.show_skill_list(world);
             return false;
         }
-        // `!DIVINE_SP_BOOK_NEEDED && DIVINE_INSPIRATION`: true before the SP
-        // is spent, so waiving the book waives the SP too.
+        // Read before the SP is spent, so waiving the book waives the SP too.
         if !world.cfg.character.divine_inspiration_sp_book_needed
             && self.id == data::skill_tree::DIVINE_INSPIRATION_SKILL_ID
         {
@@ -342,8 +309,6 @@ impl Learn {
                 }
             }
         }
-        // `player.removeSkill(skillToRemove, true)` for each one known: out of
-        // the book, its effects stopped, its shortcuts gone.
         for &(id, _) in &s.remove_skills {
             if !known(world, oid).contains_key(&id) {
                 continue;
@@ -360,7 +325,6 @@ impl Learn {
         true
     }
 
-    /// `giveSkill(player, trainer, skill, store)`.
     fn give(&self, world: &mut World, store: bool) {
         const AVANT_GARDE: i32 = 32323;
         let (oid, id, level) = (self.oid, self.id, self.level);
@@ -382,8 +346,7 @@ impl Learn {
         }
         crate::game_loop::stats::passive_skills::recompute_conditioned_passives(world, oid);
         inventory::send_inventory_item_list(world, oid);
-        // Java passes sub-level 0 here though the skill keeps its enchant;
-        // the slot keeps the enchant the skill has.
+        // The shortcut keeps the enchant the skill has.
         let sub_level = crate::game_loop::skills::enchant_sub_level(world, oid, id);
         crate::game_loop::client::shortcuts::update_skill_shortcuts(
             world, oid, id, level, sub_level,
@@ -394,8 +357,6 @@ impl Learn {
             oid,
             network::enter_world::ex_basic_action_list(&world.data),
         );
-        // `sendSkillList(id)`: the skill list with the learned id as its
-        // closing int (`lastLearnedSkillId`), then `AcquireSkillList`.
         if let Some(mut packet) = crate::game_loop::helpers::skill_list_packet(world, oid) {
             let tail = packet.len() - 4;
             packet[tail..].copy_from_slice(&id.to_le_bytes());
@@ -403,12 +364,9 @@ impl Learn {
         }
         subclass::send_acquire_skill_list(world, oid);
         self.show_skill_list(world);
-        // Expand Dwarven Craft / Common Craft / Trade / Warehouse / Inventory
-        // raise a capacity the client caches.
         if (1368..=1372).contains(&id) {
             crate::game_loop::character::player_info::send_storage_max_count(world, oid);
         }
-        // AvantGarde's `onAcquireSkill`: the transform list again.
         if self.kind == AcquireSkillType::Transform
             && self
                 .trainer
@@ -419,7 +377,6 @@ impl Learn {
         }
     }
 
-    /// The REVELATION / `REVELATION_DUALCLASS` learn after its class gate.
     fn revelation(&self, world: &mut World, s: &SkillLearn, dual: bool) {
         let oid = self.oid;
         let awakened = player(world, oid).is_some_and(|p| p.level >= REVELATION_MIN_LEVEL)
@@ -454,14 +411,12 @@ impl Learn {
         if self.check(world, s) {
             crate::game_loop::helpers::set_player_var_int(world, oid, vars[count], self.id);
             self.give(world, true);
-            // `recalculateStats` + `broadcastUserInfo`, 100 ms later in Java.
             crate::game_loop::character::player_info::broadcast_user_info(world, oid);
         }
         show_list_of(world, oid, self.kind);
     }
 
-    /// SUBCLASS / DUALCLASS: on the base class only; the skill goes on its
-    /// list and is not stored.
+    /// On the base class only; the skill is not stored in the skill book.
     fn certification(&self, world: &mut World, s: &SkillLearn, var: &str, prev: i32) {
         if self.check(world, s) {
             certification::record(world, self.oid, var, self.id, prev, self.level);
@@ -470,7 +425,6 @@ impl Learn {
     }
 }
 
-/// Port of `clientpackets/RequestAcquireSkill.runImpl`.
 pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::combat::RequestAcquireSkill::read(body) else {
         return;
@@ -497,7 +451,6 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         );
         return;
     }
-    // A malformed request is a packet-manipulation signature and punishes.
     if pkt.skill_level < 1 || pkt.skill_level > 1000 || pkt.skill_id < 1 {
         crate::game_loop::moderation::punishment::illegal_action(
             world,
@@ -506,7 +459,6 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         );
         return;
     }
-    // Java reads an unknown type as null and fails in the switch below.
     let Some(kind) = AcquireSkillType::from_id(pkt.acquire_type) else {
         return;
     };
@@ -514,8 +466,6 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
     if kind != AcquireSkillType::Class && trainer.is_none() {
         return;
     }
-    // `getSkill(id, level, existingSubLevel)`: an enchanted skill learns its
-    // next level only where that level has the same enchant.
     let sub_level = world
         .objects
         .get_component::<data::model::components::skills::SkillEnchants>(&oid)
@@ -534,8 +484,8 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         level: pkt.skill_level,
         trainer,
     };
-    // Learned in order, but for TRANSFER and SUBPLEDGE: the same level is a
-    // silent refusal; a skipped level warns and is recorded.
+    // Learned strictly in order, except TRANSFER and SUBPLEDGE: the same level
+    // is refused silently, a skipped level is warned and recorded.
     let prev = known(world, oid).get(&pkt.skill_id).copied().unwrap_or(0);
     if kind != AcquireSkillType::Transfer && kind != AcquireSkillType::Subpledge {
         if prev == pkt.skill_level {
@@ -619,7 +569,6 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
         }
         AcquireSkillType::Revelation | AcquireSkillType::RevelationDualclass => {
             let dual = kind == AcquireSkillType::RevelationDualclass;
-            // F93: the dual list needs the dual class; the base list the base.
             let wrong_class = if dual { !dual_active } else { sub_active };
             if wrong_class {
                 sm(
@@ -632,14 +581,10 @@ pub(crate) fn handle_request_acquire_skill(world: &mut World, client_id: u32, bo
             }
             learn.revelation(world, &s, dual);
         }
-        // Squad skills: no squad on this server reaches them. Java's switch
-        // has no PLEDGE arm (clan skills come from `RequestExPledgeMasterySet`)
-        // and no DUMMY arm: both fall to its warning default.
         AcquireSkillType::Subpledge | AcquireSkillType::Pledge | AcquireSkillType::Dummy => {}
     }
 }
 
-/// `new ExAlchemySkillList(player)`.
 pub(crate) fn send_alchemy_skill_list(world: &World, oid: i32) {
     let skills: Vec<(i32, i32)> = known(world, oid)
         .into_iter()
@@ -648,7 +593,6 @@ pub(crate) fn send_alchemy_skill_list(world: &World, oid: i32) {
     send_to_player(world, oid, server_packets::ex_alchemy_skill_list(&skills));
 }
 
-/// Port of `clientpackets/RequestAcquireSkillInfo.runImpl`.
 pub(crate) fn handle_request_acquire_skill_info(
     world: &World,
     client_id: u32,
@@ -686,8 +630,6 @@ pub(crate) fn handle_request_acquire_skill_info(
         return;
     };
     let info = |s: &SkillLearn| {
-        // `AcquireSkillInfo` drops Divine Inspiration's books when they are
-        // waived.
         let items: Vec<(i32, i64)> = if !world.cfg.character.divine_inspiration_sp_book_needed
             && s.skill_id == data::skill_tree::DIVINE_INSPIRATION_SKILL_ID
         {
@@ -742,7 +684,6 @@ pub(crate) fn handle_request_acquire_skill_info(
         {
             info(s)
         }
-        // SUBPLEDGE: no squad on this server reaches the tree.
         _ => return,
     };
     send_to_player(world, oid, packet);

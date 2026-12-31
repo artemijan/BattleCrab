@@ -1,16 +1,3 @@
-//! Seven Signs, the Sacred Book of Seal (197) — port of
-//! `dist/game/data/scripts/quests/Q00197_SevenSignsTheSacredBookOfSeal/`:
-//! after 196, Wood sends the player through Orven and Leopard to Lawrence,
-//! who calls up Shilen's Evil Thoughts; its Sculpture of Doubt gets
-//! Sophia's handwritten text for Wood. F176: the start button checks
-//! nothing; the port checks level, 196 and state. F203: Lawrence's fight
-//! button spawned another monster on every press (only his talk asked
-//! whether he was busy), and `despawn` was a plain event; the port runs one
-//! fight at a time and `despawn` only as the monster's timer. Java's
-//! script-wide busy flag is Lawrence's: he is busy while the monster he
-//! called lives. Round 9: his fight button shows his page (Java forgot
-//! it).
-
 use crate::game_loop::npc::say::npc_say_param;
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
@@ -35,7 +22,6 @@ const MONSTER_AT: (i32, i32, i32, i32) = (152_520, -57502, -3408, 0);
 const NEXT_TIME_YOU_WILL_NOT_ESCAPE: i32 = 19305;
 const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1_800_845;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32593-05.html"),
     (
@@ -112,8 +98,6 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
             "32595-02.html" | "32595-03.html" => cond == 3,
             "32595-04.html" if cond == 3 && ctx.npc_id == LAWRENCE => {
                 let lawrence = ctx.npc;
-                // F203: one fight at a time; a busy Lawrence answers his
-                // busy page, as his talk does.
                 if seven_signs::busy(ctx, lawrence) {
                     return Some("32595-05.html".to_string());
                 }
@@ -125,8 +109,6 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
                     Some(&name),
                 );
                 seven_signs::call_evil_thoughts(ctx, lawrence, SHILENS_EVIL_THOUGHTS, MONSTER_AT);
-                // Round 9 (J): Java's branch forgets `htmltext = event`, so
-                // Lawrence's cry at the monster never showed.
                 true
             }
             "32595-06.html" | "32595-07.html" | "32595-08.html" => cond == 4 && sculpture,

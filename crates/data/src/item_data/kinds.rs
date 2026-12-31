@@ -1,7 +1,3 @@
-//! The item classification enums — Java's `ItemType` hierarchy
-//! (`ArmorType`/`WeaponType`/`EtcItemType`), the crystal grade, and the
-//! `handler`/`<action>` tags that decide what using the item does.
-
 #[derive(
     Debug,
     Clone,
@@ -16,17 +12,10 @@
 pub enum ItemKind {
     Weapon,
     Armor,
-    /// The default: most items are `EtcItem`, and it is the harmless choice for
-    /// a template built field-by-field in a test.
     #[default]
     Etc,
 }
 
-/// Port of `model/item/type/ArmorType`, scoped to the armor kinds the
-/// armor-conditioned passive skills (`ConditionUsingItemType`) test against.
-/// `<set name="armor_type" val="..."/>`; absent → `None`. `mask_bit` gives each
-/// type its own bit so a `ConditionUsingItemType` mask (the OR of an effect's
-/// `<armorType>` list) can be intersected against the worn chest/legs.
 #[derive(
     Debug,
     Clone,
@@ -50,19 +39,12 @@ pub enum ArmorType {
 }
 
 impl ArmorType {
-    /// The single-type mask bit (Java `ArmorType.mask()`, reduced to a `u8`
-    /// since only these six kinds are ever masked here).
     #[must_use]
     pub const fn mask_bit(self) -> u8 {
         1 << self as u8
     }
 }
 
-/// `<set name="weapon_type" val="..."/>` — the weapon's kind (Java
-/// `WeaponType`). `mask_bit` gives each kind its own bit so a skill effect's
-/// `<weaponType>` list (an OR of these bits) can be intersected against the
-/// currently equipped weapon — the weapon-gated counterpart of [`ArmorType`],
-/// e.g. Weapon Mastery 249's `-30% MagicalAttackSpeed` for BOW/POLE only.
 #[derive(
     Debug,
     Clone,
@@ -76,8 +58,8 @@ impl ArmorType {
 )]
 #[strum(serialize_all = "UPPERCASE", ascii_case_insensitive)]
 pub enum WeaponType {
-    /// No weapon / not a real combat type (fists count as unarmed, `Etc`, …) —
-    /// never matches a `<weaponType>` condition (bit 0).
+    /// No weapon or not a combat type; mask 0, so it never matches a
+    /// `<weaponType>` condition.
     #[default]
     None,
     Sword,
@@ -95,24 +77,16 @@ pub enum WeaponType {
     AncientSword,
     TwoHandCrossbow,
     FishingRod,
-    /// Java `WeaponType.ETC` (event and quest weapons), with its own trait.
     Etc,
 }
 
 impl WeaponType {
-    /// The single-type mask bit; `None` is 0 so it never intersects any
-    /// `<weaponType>` condition mask (a bare hand can't satisfy "BOW or POLE").
     #[must_use]
     pub const fn mask_bit(self) -> u32 {
         (1 << self as u32) >> 1
     }
 }
 
-/// Port of `model/item/type/CrystalType` — an item's grade. `level()` returns
-/// the same ordinal Java's `CrystalType(int level, ...)` uses, which is what
-/// the expertise/grade-penalty check compares against `Player.getExpertiseLevel`
-/// (`Inventory`/`Player.refreshExpertisePenalty`). Parsed from
-/// `<set name="crystal_type" val="D"/>`; absent → `None` (level 0, no penalty).
 #[derive(
     Debug,
     Clone,
@@ -143,9 +117,6 @@ pub enum CrystalType {
 }
 
 impl CrystalType {
-    /// `ItemTemplate.getCrystalTypePlus`: collapses the split top grades
-    /// (S80/S84→S, R95/R99→R) so a shot matches any weapon of the same base
-    /// grade. Identity for every other grade.
     #[must_use]
     pub fn plus(self) -> CrystalType {
         match self {
@@ -155,15 +126,11 @@ impl CrystalType {
         }
     }
 
-    /// Java `CrystalType.getLevel()` (the first enum-constructor arg).
     #[must_use]
     pub fn level(self) -> i32 {
         self as i32
     }
 
-    /// `CrystalType.getCrystalItemId()` — the crystal item the grade yields on
-    /// crystallization (`Crystal (D-grade)` 1458 … `S-grade` 1462). `None` for
-    /// un-crystallizable grades (NONE and R+, which the ported set doesn't use).
     #[must_use]
     pub fn crystal_item_id(self) -> Option<i32> {
         Some(match self {
@@ -177,9 +144,6 @@ impl CrystalType {
         })
     }
 
-    /// The minimum `CRYSTALLIZE` (skill 248) level needed to crystallize this
-    /// grade (Java's `RequestCrystallizeItem` per-grade gate): D→1 … S→5,
-    /// R→6; any other grade has no gate.
     #[must_use]
     pub fn required_crystallize_level(self) -> i32 {
         match self.plus() {
@@ -193,8 +157,6 @@ impl CrystalType {
         }
     }
 
-    /// Java `CrystalType.getCrystalEnchantBonusArmor/Weapon`: crystals each
-    /// enchant past +3 adds.
     #[must_use]
     pub fn crystal_enchant_bonus(self, weapon: bool) -> i32 {
         let (armor, weapon_bonus) = match self {
@@ -210,14 +172,6 @@ impl CrystalType {
     }
 }
 
-/// `<set name="handler">` (Java `EtcItem._handlerName`, dispatched at use time
-/// through `ItemHandler.getInstance().getHandler(name)`). Rust resolves the
-/// name to a typed variant once at load time instead of a runtime string
-/// registry — mirrors `SkillEffect`'s `name="..."` → enum pattern. Add new
-/// variants here (and a match arm in `game_loop::items::use_etc_item`) as
-/// more handlers get ported; unrecognized/absent names fall back to `None`
-/// and the item is consumed as a no-op, same as Java's "Unmanaged Item
-/// handler" branch.
 #[derive(
     Debug,
     Clone,
@@ -233,102 +187,44 @@ pub enum ItemHandler {
     #[default]
     None,
     ExtractableItems,
-    /// `ItemSkills` — casts the item's `<skills>` list (potions, buff
-    /// scrolls, …) via `ItemTemplate::item_skills`, refused in an Olympiad
-    /// match.
     ItemSkills,
-    /// `ItemSkillsTemplate` — the same cast without the Olympiad guard (the
-    /// two Full Bottle of Souls items).
+    /// The same cast as `ItemSkills` without the Olympiad guard.
     ItemSkillsTemplate,
-    /// `Elixir extends ItemSkills` — refused to pets.
     Elixir,
-    /// `handlers/itemhandlers/Seed` — sow a manor seed on a monster: flags the
-    /// mob with the seed, then casts the item's `<skills>` (the Sow skill).
     Seed,
-    /// `handlers/itemhandlers/SoulShots` — charges the physical-attack shot on
-    /// the equipped weapon (`ShotType::SOULSHOTS`).
     SoulShots,
-    /// `handlers/itemhandlers/SpiritShot` — charges the magic-attack shot
-    /// (`ShotType::SPIRITSHOTS`).
     SpiritShot,
-    /// `handlers/itemhandlers/BlessedSpiritShot` — the blessed magic shot
-    /// (`ShotType::BLESSED_SPIRITSHOTS`, ×4 magic bonus vs. ×2).
     BlessedSpiritShot,
-    /// `handlers/itemhandlers/EnchantScrolls` — opens the enchant window for an
-    /// enchant scroll (adds an `EnchantRequest` + `ChooseInventoryItem`).
     EnchantScrolls,
-    /// `handlers/items/Appearance` — opens the shape-shifting window for an
-    /// appearance stone (`game_loop::items::appearance`).
     Appearance,
-    /// `handlers/items/EnchantAttribute` — opens an attribute stone's window
-    /// (`game_loop::items::attributes::open_stone`).
     EnchantAttribute,
-    /// `handlers/items/ChangeAttributeCrystal` — lists the weapons whose
-    /// attribute the crystal may change.
     ChangeAttributeCrystal,
-    /// `handlers/itemhandlers/Recipes` — registers the recipe the item teaches
-    /// into the player's dwarven/common recipe book (G15.7).
     Recipes,
-    /// `handlers/itemhandlers/BeastSoulShot` / `BeastSpiritShot` — a **pet's**
-    /// shots. Toggled on the owner like any auto-shot, but spent by
-    /// `Summon.rechargeShots` when the summon swings, not by the owner.
     BeastSoulShot,
     BeastSpiritShot,
-    /// `handlers/itemhandlers/FishShots` — a fishing shot (Corroded Fishing
-    /// Shot). Charged during a cast (`rechargeShots(fish=true)`), it doubles the
-    /// fishing win chance (`ShotType::FISH_SOULSHOTS`).
     FishShots,
-    /// `handlers/itemhandlers/SummonItems` — **every pet collar on this dist**,
-    /// the Wolf Collar included. `extends ItemSkillsTemplate`: it adds the
-    /// summon guards, parks the item as Java's `PetItemHolder`, then casts the
-    /// item's own skills like any other. Until this variant existed the name
-    /// fell through to [`ItemHandler::None`] and a collar was eaten in silence,
-    /// which left the whole pet system with no way in from the client.
     SummonItems,
-    /// `handlers/itemhandlers/Book` — a readable book: opens
-    /// `data/html/help/<itemId>.htm` in a dialog. Not consumed.
     Book,
-    /// `handlers/itemhandlers/RollingDice` — the party dice (4625–4628).
     RollingDice,
-    /// `handlers/itemhandlers/MercTicket` — a mercenary posting ticket. 499
-    /// ship across the nine castles; using one inside your own castle's grounds
-    /// asks for confirmation and then posts a defender at that exact spot.
     MercTicket,
-    /// `handlers/itemhandlers/PetFood` — food used from the **owner's** bag.
-    /// The pet eating out of its *own* inventory is a different packet
-    /// (`RequestPetUseItem`, already ported); this arm is Java's other branch,
-    /// where a mounted rider feeds the mount they are sitting on.
     PetFood,
     NicknameColor,
-    /// `handlers/items/Bypass` — opens `data/html/item/<itemId>.htm`, whose
-    /// buttons send `item_<objectId>_…` bypasses (the Name Change Ticket).
     Bypass,
-    /// `handlers/items/CharmOfCourage` — on-the-spot resurrection in a siege.
     CharmOfCourage,
-    /// `handlers/items/FatedSupportBox` — opens into a class box (37314).
     FatedSupportBox,
-    /// `handlers/items/PaulinasSupportBox` — the D to R gear sets.
     PaulinasSupportBox,
-    /// `handlers/items/Harvester` — casts its skill on a dead monster.
     Harvester,
-    /// `handlers/items/Maps` — `ShowMiniMap(itemId)`.
     Maps,
-    /// `handlers/items/Calculator` — `ShowCalculator(itemId)`.
     Calculator,
-    /// `handlers/items/SpecialXMas` — `ShowXMasSeal(itemId)`.
     SpecialXMas,
 }
 
 impl ItemHandler {
-    /// Whether this handler charges a physical (soulshot) shot — the
-    /// `rechargeShots(physical=…)` category (Java `ActionType.SOULSHOT`).
     #[must_use]
     pub fn is_soulshot(self) -> bool {
         matches!(self, ItemHandler::SoulShots | ItemHandler::BeastSoulShot)
     }
 
-    /// Whether this handler charges a magic (spirit/blessed) shot — the
-    /// `rechargeShots(magic=…)` category (Java `ActionType.SPIRITSHOT`).
     #[must_use]
     pub fn is_spiritshot(self) -> bool {
         matches!(
@@ -337,27 +233,12 @@ impl ItemHandler {
         )
     }
 
-    /// Whether this handler charges a fishing shot — the
-    /// `rechargeShots(fish=…)` category (Java `ActionType.FISHINGSHOT`).
     #[must_use]
     pub fn is_fishshot(self) -> bool {
         matches!(self, ItemHandler::FishShots)
     }
 }
 
-/// `<set name="etcitem_type">`, narrowed to the enchant-scroll kinds and the
-/// ammunition kinds the
-/// enchant flow branches on (Java `EtcItemType`, used through
-/// `AbstractEnchantItem.ENCHANT_TYPES` + `EnchantScroll`'s type flags). Every
-/// other value collapses to [`EtcItemType::Other`]. The `is_*` helpers mirror
-/// `EnchantScroll`'s `_isWeapon`/`_isBlessed`/`_isBlessedDown`/`_isSafe`/
-/// `_isGiant` classification.
-/// `<set name="default_action">` (Java `ActionType`), narrowed to the three
-/// values `ItemSkillsTemplate.checkConsume` branches on. Everything else —
-/// `EQUIP`, `PEEL`, `RECIPE`, … — collapses to [`ActionType::Other`], which
-/// (like [`ActionType::None`])
-/// takes `checkConsume`'s fallthrough (`return hasConsumeSkill`) exactly like
-/// Java's unlisted cases.
 #[derive(
     Debug,
     Clone,
@@ -371,24 +252,15 @@ impl ItemHandler {
 )]
 #[strum(serialize_all = "SCREAMING_SNAKE_CASE")]
 pub enum ActionType {
-    /// Java `ActionType.NONE`: no `default_action`, or `NONE` named. `UseItem`
-    /// lets a quest item through only with this one.
     #[default]
     None,
-    /// Any other action Java names; `checkConsume` treats them alike.
     Other,
     Capsule,
     SkillReduce,
-    /// The item is destroyed by `SkillCaster.finishSkill` when the cast
-    /// actually lands, never by the item handler.
+    /// Destroyed only when the cast lands, never by the item handler.
     SkillReduceOnSkillSuccess,
-    /// Beast Soulshot / Beast Spiritshot — a **summon's** shots, charged from
-    /// the owner's inventory before the summon swings (Java
-    /// `Summon.rechargeShots`). Distinct from the player's own shots, which
-    /// carry no `default_action` of this kind.
     SummonSoulshot,
     SummonSpiritshot,
-    /// `START_QUEST`: a double click begins the item's quest.
     StartQuest,
 }
 
@@ -407,14 +279,9 @@ pub enum ActionType {
 pub enum EtcItemType {
     #[default]
     Other,
-    /// `ARROW` / `BOLT` — bow and crossbow ammunition. Matched to the weapon by
-    /// crystal grade (`findArrowForBow`) and auto-equipped into the left hand.
     Arrow,
     Bolt,
-    /// `LURE` — bait, hooked in the left hand beside a fishing rod.
     Lure,
-    /// `CASTLE_GUARD` — the mercenary posting tickets. The only thing that
-    /// reads it is `Product.getPrice`'s `RateSiegeGuardsPrice` multiply.
     CastleGuard,
     EnchtWp,
     EnchtAm,
@@ -427,8 +294,6 @@ pub enum EtcItemType {
     EnchtAttrCrystalEnchantAm,
     EnchtAttrAncientCrystalEnchantWp,
     EnchtAttrAncientCrystalEnchantAm,
-    // Support items (`EnchantSupportItem`) — raise the chance and can widen the
-    // success step. `ENCHT_ATTR_INC_PROP_*` plus their blessed/giant variants.
     EnchtAttrIncPropEnchtWp,
     EnchtAttrIncPropEnchtAm,
     BlessedEnchtAttrIncPropEnchtWp,
@@ -437,49 +302,29 @@ pub enum EtcItemType {
     GiantEnchtAttrIncPropEnchtAm,
     BlessedGiantEnchtAttrIncPropEnchtWp,
     BlessedGiantEnchtAttrIncPropEnchtAm,
-    /// `POTION` and `ELIXIR` — `ItemTemplate.isPotion()` / `isElixir()`. The
-    /// heal handlers add the `ADDITIONAL_POTION_*` bonuses for either.
     Potion,
     Elixir,
-    /// `SCROLL` — `ItemTemplate.isScroll()`, which lets `ItemSkillsTemplate`
-    /// use the item while its user is casting.
     Scroll,
-    /// `ENCHT_ATTR_RUNE` — the runes whose passives work from the bag
-    /// (`Item.hasPassiveSkills`).
     EnchtAttrRune,
-    /// `RECIPE` and `MATERIAL` — only `Quest.rewardItems`' per-type
-    /// multipliers (`RateQuestRewardRecipe` / `RateQuestRewardMaterial`)
-    /// read them.
     Recipe,
     Material,
-    /// `SOULSHOT` — every shot item (soul, spirit, blessed and beast shots).
-    /// `Shortcuts.deleteShortcut` disarms its auto-use with the shortcut.
     Soulshot,
 }
 
-/// What an enchant scroll's or a support item's type says about it: the
-/// `_isWeapon`, `_isBlessed`, .. fields of Java's `EnchantScroll` and
-/// `EnchantSupportItem`.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the boolean fields of Java's `EnchantScroll` and `EnchantSupportItem`"
 )]
 pub struct EnchantTraits {
-    /// For weapons; for armor otherwise.
     pub weapon: bool,
-    /// The item survives a failure, its enchant resets to 0.
     pub blessed: bool,
-    /// The item survives a failure, its enchant drops by 1.
     pub blessed_down: bool,
     pub giant: bool,
-    /// The enchant level is retained on failure.
     pub safe: bool,
 }
 
 impl EtcItemType {
-    /// See [`EnchantTraits`]; all false for a type that is neither an enchant
-    /// scroll nor a support item.
     #[must_use]
     pub fn enchant_traits(self) -> EnchantTraits {
         EnchantTraits {
@@ -524,12 +369,8 @@ impl EtcItemType {
     }
 }
 
-/// Java `CommissionItemType.OTHER_ITEM`, the client id an item without a
-/// `commissionItemType` set gets.
 pub const COMMISSION_OTHER_ITEM: i32 = 59;
 
-/// Java `CommissionItemType` by name (`<set name="commissionItemType"/>`) with
-/// its client id, the number the auction house's category tree filters on.
 pub const COMMISSION_ITEM_TYPES: [(&str, i32); 58] = [
     ("ONE_HAND_SWORD", 1),
     ("ONE_HAND_MAGIC_SWORD", 2),

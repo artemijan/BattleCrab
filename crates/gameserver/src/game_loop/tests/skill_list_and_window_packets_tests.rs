@@ -1,5 +1,3 @@
-//! What the skill, shortcut, clan and race windows are filled from.
-
 use super::*;
 use std::collections::BTreeMap;
 
@@ -8,8 +6,6 @@ use network::server_packets::opcodes;
 
 const CASTER: i32 = 3001;
 
-/// `Others` with nothing selected and `Summon` with no servitor return null
-/// with no message in Java: a bare `ActionFailed`.
 #[test]
 fn others_and_summon_targets_refuse_silently() {
     use crate::game_loop::skills::cast::target::SILENT_REFUSAL;
@@ -32,8 +28,6 @@ fn others_and_summon_targets_refuse_silently() {
     }
 }
 
-/// `getRouteForSkill` is a `FxHashSet<Integer>`: the routes go out in its
-/// bucket order.
 #[test]
 fn enchant_routes_follow_java_hash_set_order() {
     let mut routes = [1001, 2001, 3001, 4001];
@@ -44,7 +38,6 @@ fn enchant_routes_follow_java_hash_set_order() {
     assert_eq!(two, [1001, 3001]);
 }
 
-/// The grade penalties join the skill list (`addSkill` in Java).
 #[test]
 fn grade_penalty_skills_are_listed() {
     let (mut world, _db, _l) = cast_test_world();
@@ -68,8 +61,6 @@ fn grade_penalty_skills_are_listed() {
     assert_eq!(listed(&world, 6213), None, "no armor penalty");
 }
 
-/// The pledge windows read the rank cache `updateClanRanks` fills; a level
-/// change refreshes the clan's own entry.
 #[test]
 fn the_clan_rank_is_cached() {
     let (mut world, _db, _l) = quest_test_world();
@@ -88,7 +79,6 @@ fn the_clan_rank_is_cached() {
     );
 }
 
-/// `updateShortcuts` writes a new slot with characterType 1.
 #[test]
 fn an_updated_skill_shortcut_is_a_player_slot() {
     let (mut world, _db, _l) = cast_test_world();
@@ -110,7 +100,6 @@ fn an_updated_skill_shortcut_is_a_player_slot() {
     assert_eq!((sc.level, sc.character_type), (2, 1));
 }
 
-/// The recruitment rows keep the last-seen name, level and class at logout.
 #[test]
 fn recruit_rows_keep_the_last_seen_identity() {
     let (mut world, ..) = test_world();
@@ -135,7 +124,6 @@ fn recruit_rows_keep_the_last_seen_identity() {
     assert_eq!((w.name.as_str(), w.level, w.class_id), ("P3001", 40, 1));
 }
 
-/// `EvolveFinalizer`: `MagicSkillLaunched(player, 2046, 1)` to the owner.
 #[test]
 fn the_evolve_finalizer_sends_the_launch() {
     let (mut world, ..) = test_world();
@@ -153,8 +141,6 @@ fn the_evolve_finalizer_sends_the_launch() {
     assert_eq!(r.read_i32(), Some(2046));
 }
 
-/// `RaceManager`'s `val == 20` restart needs both picks empty (`&&`); with a
-/// lane and no price the confirm branch returns without a page.
 #[test]
 fn a_race_confirm_with_one_pick_missing_is_silent() {
     use crate::game_loop::activities::monster_race;

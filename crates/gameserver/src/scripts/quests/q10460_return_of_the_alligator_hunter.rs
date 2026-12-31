@@ -1,7 +1,3 @@
-//! Return of the Alligator Hunter (10460) — port of
-//! `dist/game/data/scripts/quests/Q10460_ReturnOfTheAlligatorHunter/`:
-//! Enron wants thirty Alligator Leathers, twenty blue and ten bejeweled.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Levels, NotRace},
@@ -16,30 +12,20 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 pub const QUEST_NAME: &str = "Q10460_ReturnOfTheAlligatorHunter";
 
 const ENRON: i32 = 33860;
-const MONSTERS: [i32; 6] = [
-    20135, // Alligator
-    20804, // Crokian Lad
-    20805, // Dailaon Lad
-    20806, // Crokian Lad Warrior
-    20807, // Farhite Lad
-    20808, // Nos Lad
-];
-// Items
-const LEATHER: i32 = 36710; // Alligator Leather
-const BLUE_LEATHER: i32 = 36711; // Blue Alligator Leather
-const BEJEWELED_LEATHER: i32 = 36712; // Bejeweled Alligator Leather
+const MONSTERS: [i32; 6] = [20135, 20804, 20805, 20806, 20807, 20808];
+const LEATHER: i32 = 36710;
+const BLUE_LEATHER: i32 = 36711;
+const BEJEWELED_LEATHER: i32 = 36712;
 
 const MIN_LEVEL: i32 = 40;
 const MAX_LEVEL: i32 = 46;
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (NotRace(ERTHEIA), "33860-09.html"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33860-08.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33860-02.htm", Show),
     ("33860-03.htm", Show),
@@ -50,7 +36,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33860-01.htm"),
     (ANY, At(1), "33860-05.html"),

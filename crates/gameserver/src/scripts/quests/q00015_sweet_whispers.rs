@@ -1,8 +1,3 @@
-//! Sweet Whispers (15) — port of
-//! `dist/game/data/scripts/quests/Q00015_SweetWhispers/`: Vladimir sends the
-//! player to the Mysterious Necromancer, then to the Hierarch. F176: the
-//! start button checks nothing; the port checks Vladimir's level 60.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -13,7 +8,6 @@ const HIERARCH: i32 = 31517;
 const M_NECROMANCER: i32 = 31518;
 const MIN_LEVEL: i32 = 60;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "31302-00a.html")];
 
 pub struct Q00015SweetWhispers;

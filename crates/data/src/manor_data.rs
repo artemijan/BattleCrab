@@ -1,8 +1,3 @@
-//! Port of `CastleManorManager`'s seed catalogue — `data/Seeds.xml`. Each
-//! `<castle>` block lists the crops that can be farmed at that castle's manor
-//! (Java `model/Seed`). Manor is gated by `AllowManor` (off on this dist), but
-//! the data is loaded regardless so it works the moment an operator enables it.
-
 use crate::xml::attr_i32_trimmed as attr_i32;
 use crate::xml::attr_str;
 use rustc_hash::FxHashMap;
@@ -13,30 +8,20 @@ use tracing::info;
 
 const SEEDS_XML: &str = "data/Seeds.xml";
 
-/// One farmable crop line (Java `model/Seed`). The seed/crop **reference
-/// prices** Java resolves from item data are not stored here — the sow/harvest
-/// slices resolve them from `ItemData` at use time.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct Seed {
-    /// The castle whose manor offers this seed (from the parent `<castle id>`).
     pub castle_id: i32,
-    /// `seedId` — the item sown into a mob.
     pub seed_id: i32,
-    /// `id` — the crop item the mob then yields.
     pub crop_id: i32,
-    /// `mature_Id` — the crop matured at the manor into the reward.
     pub mature_id: i32,
     pub level: i32,
-    /// `getReward(1)` and `getReward(2)`: the reward item ids.
     pub reward1: i32,
     pub reward2: i32,
-    /// `alternative` — the alternative (higher-limit, lower-yield) seed line.
     pub alternative: bool,
     pub limit_seeds: i32,
     pub limit_crops: i32,
 }
 
-/// The seed catalogue keyed by castle id (Java `CastleManorManager._seeds`).
 #[derive(Debug, Default, Clone, serde::Serialize, serde::Deserialize)]
 pub struct ManorData {
     by_castle: FxHashMap<i32, Vec<Seed>>,
@@ -65,13 +50,10 @@ impl ManorData {
         Self::default()
     }
 
-    /// The seeds farmable at a castle's manor (Java `getSeedsForCastle`).
     pub fn seeds_for_castle(&self, castle_id: i32) -> &[Seed] {
         self.by_castle.get(&castle_id).map_or(&[], Vec::as_slice)
     }
 
-    /// The castle ids that offer a manor (Java `ExSendManorList` — every castle
-    /// with seed data), sorted ascending.
     #[must_use]
     pub fn manor_castle_ids(&self) -> Vec<i32> {
         let mut ids: Vec<i32> = self.by_castle.keys().copied().collect();
@@ -79,11 +61,8 @@ impl ManorData {
         ids
     }
 
-    /// The reference crop table (Java `getCrops`) — one seed per distinct crop
-    /// id across every castle, used by `ExShowManorDefaultInfo`. Java iterates
-    /// `_seeds.values()` in `FxHashMap` order and keeps the first seed seen for
-    /// each crop; we iterate castles in id order (then file order within a
-    /// castle) so the list is deterministic — the client doesn't rely on order.
+    /// One seed per distinct crop, taken in castle id order so the list is
+    /// deterministic.
     #[must_use]
     pub fn all_crops(&self) -> Vec<&Seed> {
         let mut seen = rustc_hash::FxHashSet::default();
@@ -98,7 +77,6 @@ impl ManorData {
         out
     }
 
-    /// The seed with a given seed id at a castle (Java `getSeed`).
     #[must_use]
     pub fn seed(&self, castle_id: i32, seed_id: i32) -> Option<&Seed> {
         self.seeds_for_castle(castle_id)
@@ -110,16 +88,11 @@ impl ManorData {
         self.by_castle.values().flatten()
     }
 
-    /// Java global `getSeed(seedId)` — the seed with this id, regardless of
-    /// castle (Java's `_seeds` map is keyed by seed id). Seed ids are unique
-    /// across the catalogue, so the first match is the only one.
     #[must_use]
     pub fn seed_by_id(&self, seed_id: i32) -> Option<&Seed> {
         self.all_seeds().find(|s| s.seed_id == seed_id)
     }
 
-    /// Java global `getSeedByCrop(cropId)` — the first seed yielding this crop,
-    /// regardless of castle (used to resolve a procure line's level/rewards).
     #[must_use]
     pub fn seed_by_crop(&self, crop_id: i32) -> Option<&Seed> {
         self.all_seeds().find(|s| s.crop_id == crop_id)
@@ -171,9 +144,6 @@ fn parse(content: &str) -> FxHashMap<i32, Vec<Seed>> {
 mod tests {
     use super::*;
 
-    /// A seed belongs to the castle it is listed under; a line without a seed
-    /// id is skipped; the reference table takes one seed per crop, castles in
-    /// id order whatever the file's order.
     #[test]
     fn seeds_are_kept_per_castle_and_crops_once() {
         let m = ManorData {

@@ -1,6 +1,3 @@
-//! Rafforty in the Frozen Labyrinth: The Other Side of Truth (115) and An
-//! Ice Merchant's Dream (648).
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, kill, npc_here, ti_world};
 
@@ -22,8 +19,6 @@ fn ex(world: &World) -> String {
         .unwrap_or_default()
 }
 
-/// Misa's letter, the four sculptures (F184: the first one twice changes
-/// nothing; the third offers the piece), Kier's report and the reward.
 #[test]
 fn q115_the_other_side_of_truth() {
     let (mut world, _rx) = ti_world(53);
@@ -69,8 +64,6 @@ fn q115_the_other_side_of_truth() {
     assert!(quest_completed(&world, PLAYER, Q115));
 }
 
-/// After 115 the crystals and hemocytes; the ice shelf's game; Rafforty
-/// buys. F185: no start under 53.
 #[test]
 fn q648_an_ice_merchants_dream() {
     let (mut world, _rx) = ti_world(52);
@@ -104,7 +97,7 @@ fn q648_an_ice_merchants_dream() {
         .get_component::<model::components::social::Quests>(&PLAYER)
         .and_then(|q| q.0.get(Q648).and_then(|qs| qs.vars.get("ex")?.parse().ok()))
         .unwrap();
-    // The shelf hides a digit 1–4 (the target / 10); one +1 step and the
+    // The shelf hides a digit 1–4 (the target / 10); after one +1 step the
     // REPLY4 guess wins only for 1.
     event(&mut world, shelf, Q648, "32023-05.html");
     event(&mut world, shelf, Q648, "REPLY4");

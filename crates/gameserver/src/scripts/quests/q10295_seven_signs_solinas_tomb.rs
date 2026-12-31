@@ -1,19 +1,3 @@
-//! Seven Signs, Solina's Tomb (10295) — port of
-//! `dist/game/data/scripts/quests/Q10295_SevenSignsSolinasTomb/`: after
-//! 10294, from 81, Eris sends the player into the tomb of the monastery
-//! ([`crate::scripts::instances::ssq_monastery_of_silence`]): four relics open the walls and
-//! take the barriers off four guardians, then a trap full of the restless
-//! guards Solina herself.
-//!
-//! F176 on the start button. F210: a guardian's barrier fell without its
-//! relic; the trap could be sprung over and over, and once it was beaten the
-//! tomb still said it was full; Eris never offered the way past the dead
-//! guardians; and Solina's fourth page set the quest back to cond 2. A
-//! player refused by Eris was shown nothing. The tomb's progress starts
-//! over with a new monastery ([`enter_new_tomb`]). Round 9: an altar's relic
-//! comes with Java's item sound, and its page only when the relic is given;
-//! Solina's step buttons work only at Solina.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     NO_QUEST, StartRule,
@@ -36,7 +20,6 @@ const TRAINEE_OF_REST: i32 = 27403;
 const SUPPLICANT_OF_REST: i32 = 27404;
 const MIN_LEVEL: i32 = 81;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), NO_QUEST),
     (
@@ -48,7 +31,6 @@ const START: &[StartRule] = &[
 pub struct Relic {
     item: i32,
     altar: i32,
-    /// Takes the relic and the barrier off the guardian.
     device: i32,
     pub guardian: i32,
     altar_event: &'static str,
@@ -95,14 +77,12 @@ const BACK_LOC: (i32, i32, i32) = (120_727, -86868, -3392);
 const ROOM_LOC: (i32, i32, i32) = (56078, -252_944, -6768);
 const ROOM_2_LOC: (i32, i32, i32) = (55955, -250_394, -6760);
 
-/// The glow of the teleport device and of the four altars.
 const EMITTERS: [i32; 5] = [21_100_100, 21_100_200, 21_100_202, 21_100_204, 21_100_206];
 const WALLS: [i32; 4] = [21_100_001, 21_100_006, 21_100_010, 21_100_014];
 const TELEPORTER_WALL: i32 = 21_100_018;
 const TRAP_DOORS: [i32; 4] = [21_100_101, 21_100_102, 21_100_103, 21_100_104];
 const TRAP: &str = "solina_trap";
 
-/// `Movie.SSQ2_SOLINA_TOMB_OPENING` and `SSQ2_SOLINA_TOMB_CLOSING`.
 const TOMB_OPENING: i32 = 26;
 const TOMB_CLOSING: i32 = 27;
 
@@ -142,8 +122,8 @@ const TALK_NPCS: &[i32] = &[
 
 pub struct Q10295SevenSignsSolinasTomb;
 
-/// The player stands in a monastery made anew, its four guardians alive and
-/// its walls shut: what they had of the old one's relics goes with it.
+/// A newly made monastery has its guardians alive and walls shut, so the old
+/// one's relics are dropped.
 pub fn enter_new_tomb(ctx: &mut QuestCtx) {
     if !ctx.is_started() {
         return;

@@ -1,16 +1,3 @@
-//! Port of `data/xml/EnsoulData` — `data/stats/ensoul/*.xml`: the soul crystal
-//! options a weapon can carry, the crystals (stones) that grant them, and the
-//! gemstone fee per weapon grade.
-//!
-//! * `<option id name desc skillId skillLevel/>` — one ability. It is nothing
-//!   but a skill the wearer gets while the weapon is equipped.
-//! * `<stone id slotType>` + `<option id/>` children — a soul crystal item and
-//!   the options it may grant. `slotType` 1 is a regular slot, 2 the special
-//!   (mystic) one.
-//! * `<fee crystalType>` — the gemstone cost of filling (`first`, `secondary`,
-//!   `third`) or replacing (`reNormal`, `reSecondary`, `reThird`) a slot, plus
-//!   any `remove` items. Index 2 (`third`/`reThird`) is the special slot.
-
 use rustc_hash::FxHashMap;
 
 use quick_xml::events::Event;
@@ -21,7 +8,6 @@ use crate::xml;
 
 const ENSOUL_DIR: &str = "data/stats/ensoul";
 
-/// Java `EnsoulOption` — an ability and the skill it grants.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct EnsoulOption {
     pub id: i32,
@@ -31,17 +17,14 @@ pub struct EnsoulOption {
     pub skill_level: i32,
 }
 
-/// Java `EnsoulStone` — a soul crystal and the options it can grant.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct EnsoulStone {
     pub id: i32,
     /// 1 = regular slot, 2 = special slot.
     pub slot_type: i32,
-    /// In document order.
     pub options: Vec<i32>,
 }
 
-/// Java `EnsoulFee` — one grade's costs, each an `(item_id, count)`.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct EnsoulFee {
     ensoul: [Option<(i32, i64)>; 3],
@@ -77,16 +60,12 @@ impl EnsoulData {
         Self::default()
     }
 
-    /// The dist has no `<remove>` lines at all, so the extraction path is
-    /// only reachable with one supplied by hand.
     #[doc(hidden)]
     pub fn insert_removal_fee_for_test(&mut self, grade: CrystalType, fee: Vec<(i32, i64)>) {
         self.fees.entry(grade).or_default().removal = fee;
     }
 
     fn parse(&mut self, content: &str) {
-        // The open `<fee>`: its grade, what has been read so far, and whether
-        // a `first`/`secondary`/`third` child has been seen.
         let mut fee: Option<(CrystalType, EnsoulFee, bool)> = None;
         let mut stone: Option<EnsoulStone> = None;
         for event in xml::events(content) {
@@ -152,8 +131,6 @@ impl EnsoulData {
                                 slot_type: xml::attr_i32(e, "slotType").unwrap_or(0),
                                 options: Vec::new(),
                             };
-                            // A self-closing `<stone/>` has no children and no
-                            // end tag to file it on.
                             if self_closing {
                                 self.stones.insert(s.id, s);
                             } else {
@@ -164,15 +141,9 @@ impl EnsoulData {
                     }
                 }
                 Event::End(e) => match e.name().as_ref() {
-                    // Java files the fee from `parseFee`, i.e. on each
-                    // `first`/`secondary`/`third` child, with a `put` that
-                    // replaces whatever the grade held. So a block with none of
-                    // those is never filed, and a **second block for the same
-                    // grade replaces the first wholesale**. The shipped file
-                    // does exactly that for `C`: its second block, a lone
-                    // `first` of 10 Soul Crystal Practice Gemstones, wipes the
-                    // gemstone costs of the first and leaves C with no
-                    // `third` and no re-ensoul fees at all.
+                    // A block with no `first`/`secondary`/`third` child is
+                    // never filed, and a second block for a grade replaces the
+                    // first wholesale.
                     "fee" => {
                         if let Some((grade, f, true)) = fee.take() {
                             self.fees.insert(grade, f);
@@ -190,55 +161,38 @@ impl EnsoulData {
         }
     }
 
-    /// Java `getEnsoulFee(type, index)`. `None` for a grade with no fee block
-    /// and for an index the block leaves empty.
-    ///
-    /// Java indexes a three-slot array, so any index past 2 throws. Callers
-    /// that can reach one have to decide what that exception means at their
-    /// site; here it is just `None`.
     #[must_use]
     pub fn ensoul_fee(&self, grade: CrystalType, index: usize) -> Option<(i32, i64)> {
         self.fees.get(&grade)?.ensoul.get(index).copied().flatten()
     }
 
-    /// Whether the grade has a fee block at all — the case where Java's
-    /// `getEnsoulFee` indexes the array (and so can throw) rather than
-    /// returning `null`.
     #[must_use]
     pub fn has_fee_block(&self, grade: CrystalType) -> bool {
         self.fees.contains_key(&grade)
     }
 
-    /// Java `getResoulFee(type, index)` — the cost of replacing a filled slot.
     #[must_use]
     pub fn resoul_fee(&self, grade: CrystalType, index: usize) -> Option<(i32, i64)> {
         self.fees.get(&grade)?.resoul.get(index).copied().flatten()
     }
 
-    /// Java `getRemovalFee(type)`.
     #[must_use]
     pub fn removal_fee(&self, grade: CrystalType) -> &[(i32, i64)] {
         self.fees.get(&grade).map_or(&[], |f| f.removal.as_slice())
     }
 
-    /// Java `getOption(id)`.
     #[must_use]
     pub fn option(&self, id: i32) -> Option<&EnsoulOption> {
         self.options.get(&id)
     }
 
-    /// Java `getStone(id)`.
     #[must_use]
     pub fn stone(&self, id: i32) -> Option<&EnsoulStone> {
         self.stones.get(&id)
     }
 
-    /// Java `getStone(type, optionId)` — the first stone of `slot_type` that
-    /// lists `option_id`, 0 when none does.
-    ///
-    /// Java walks a `FxHashMap`, so when several stones list the same option the
-    /// one returned is whichever the hash order meets first. The port takes the
-    /// lowest stone id, which is at least the same answer on every run.
+    /// 0 when no stone lists the option; among several the lowest stone id
+    /// wins.
     #[must_use]
     pub fn stone_for_option(&self, slot_type: i32, option_id: i32) -> i32 {
         self.stones
@@ -258,8 +212,6 @@ mod tests {
         xml::parsed(EnsoulData::parse, content)
     }
 
-    /// Java files a fee on its `first`/`secondary`/`third` child, replacing
-    /// what the grade held; a block with none of them is never filed.
     #[test]
     fn a_second_block_of_a_grade_replaces_the_first() {
         let d = parse(
@@ -290,7 +242,6 @@ mod tests {
         assert!(!d.has_fee_block(CrystalType::A));
     }
 
-    /// An `<option>` inside a `<stone>` is a reference, outside it an ability.
     #[test]
     fn a_stone_is_found_by_its_slot_type_and_option() {
         let d = parse(

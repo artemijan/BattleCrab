@@ -1,7 +1,3 @@
-//! The lifts (`Shuttle`, `ShuttleEngine`), the fences (`Fence`, `AdminFence`)
-//! and what a servitor can be ordered to use (`PetSkillData`), from
-//! Salvation's Java.
-
 use super::*;
 use crate::game_loop::space::fences::Fence;
 use crate::game_loop::space::shuttles;
@@ -12,7 +8,6 @@ use network::client_packets::ex_opcodes as exop;
 
 const RIDER: i32 = 3001;
 const WATCHER: i32 = 3002;
-/// The lift of Cruma Tower, at its entrance and in its depths.
 const CRUMA: (i32, i32, i32) = (17728, 114_176, -3502);
 const CRUMA_DEPTHS: i32 = -11712;
 const ENTRANCE_DOOR: i32 = 20_210_004;
@@ -22,7 +17,6 @@ const GET_ON: i16 = 0xCC;
 const GET_OFF: i16 = 0xCD;
 const MOVE: i16 = 0xCE;
 
-/// [`RIDER`] on client 1 just outside the lift of Cruma Tower, at rest there.
 pub(super) fn beside_the_lift() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = combat_test_world();
     world.data.shuttles = data::shuttle_data::ShuttleData::load_from(DIST_GAME).into();
@@ -44,13 +38,11 @@ pub(super) fn beside_the_lift() -> (World, UnboundedReceiver<bytes::Bytes>, i32)
     (world, rider, lift)
 }
 
-/// The player at a spot, with everything there shown to them.
 fn place(world: &mut World, oid: i32, to: (i32, i32, i32)) {
     crate::game_loop::space::position::set_position(world, oid, to);
     crate::game_loop::space::visibility::update_region(world, oid);
 }
 
-/// An ex packet whose body is ints.
 fn send_ints(world: &mut World, client: u32, op: u16, ints: &[i32]) {
     let body: Vec<u8> = ints.iter().flat_map(|v| v.to_le_bytes()).collect();
     send_ex(world, client, op, &body);
@@ -146,7 +138,6 @@ fn the_cruma_lift_goes_down_and_takes_its_rider_along() {
     assert_eq!(at(&world, RIDER).2, -11660, "they stayed below");
 }
 
-/// F266: the way off is near the lift, not wherever the client says.
 #[test]
 fn nobody_steps_off_a_lift_in_aden() {
     let (mut world, _rx, _) = beside_the_lift();
@@ -157,7 +148,6 @@ fn nobody_steps_off_a_lift_in_aden() {
     assert_eq!(at(&world, RIDER), CRUMA);
 }
 
-/// F266: who teleports off a lift can get on again.
 #[test]
 fn a_scroll_of_escape_does_not_bar_the_lift() {
     let (mut world, _rx, _) = beside_the_lift();
@@ -169,7 +159,6 @@ fn a_scroll_of_escape_does_not_bar_the_lift() {
     assert!(aboard(&world, RIDER));
 }
 
-/// F266: no falling down the shaft after a relog.
 #[test]
 fn logging_out_on_the_way_wakes_outside_the_next_door() {
     let (mut world, _rx, lift) = beside_the_lift();
@@ -183,7 +172,6 @@ fn logging_out_on_the_way_wakes_outside_the_next_door() {
     assert!((z - -11668).abs() < 50, "{z}");
 }
 
-/// F266: who comes by while it moves sees it move.
 #[test]
 fn a_lift_on_its_way_is_seen_moving() {
     let (mut world, _rx, lift) = beside_the_lift();
@@ -195,8 +183,6 @@ fn a_lift_on_its_way_is_seen_moving() {
     assert_eq!(ex_packets(&seen, INFO).len(), 1);
     assert_eq!(ex_packets(&seen, MOVE).len(), 1);
 }
-
-// --- Fences -------------------------------------------------------------------
 
 const FENCE_INFO: i16 = 0x03;
 
@@ -225,7 +211,6 @@ fn a_gms_fence_shows_bars_the_way_and_goes() {
     gm(&mut world, 1, &format!("setfencestate {fence} 3"));
     assert!(barred(&world), "unseen, but there");
 
-    // F267: all three are forgotten on leaving, and shown again on return.
     drain(&mut gm_rx);
     let deleted = |out: &[Vec<u8>]| {
         out.iter()
@@ -242,7 +227,6 @@ fn a_gms_fence_shows_bars_the_way_and_goes() {
     assert!(!barred(&world) && world.fences.is_empty());
 }
 
-/// F267: the eleventh fence has a page, and the list a link to it.
 #[test]
 fn the_fence_list_reaches_its_last_page() {
     let (mut world, ..) = admin_world();
@@ -264,11 +248,9 @@ fn the_fence_list_reaches_its_last_page() {
     assert_eq!(second.matches("admin_gofence").count(), 1);
 }
 
-// --- PetSkillData ---------------------------------------------------------------
-
-/// `getAvailableLevel`: a row with a level is served at the highest one listed,
-/// whatever the servitor's; a row of level 0 grows with it, a level for every
-/// ten up to 70 and for every five after, and no further than the skill goes.
+/// A row with a level is served at the highest one listed, whatever the
+/// servitor's level. A level 0 row grows with it: a level per ten up to 70,
+/// then per five, capped at the skill's last.
 #[test]
 fn a_servitors_orders_have_the_levels_of_pet_skill_data() {
     const SERVITOR: i32 = 500;

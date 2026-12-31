@@ -1,12 +1,3 @@
-//! `General.ini`'s ground-item persistence and item write-path keys —
-//! `SaveDroppedItem` and its three companions, `MultipleItemDrop`,
-//! `DestroyAllItems`, `UpdateItemsOnCharStore`.
-//!
-//! The four `*DroppedItem*` keys are all **off** on this dist, so the visible
-//! behaviour is unchanged by wiring them. What the tests pin is the other
-//! branch: an operator who turns `SaveDroppedItem` on gets ground items that
-//! survive a restart, with the right amount of lifetime left.
-
 use super::*;
 use crate::game_loop::character::inventory;
 use crate::game_loop::items::ground_items;
@@ -15,17 +6,13 @@ use data::model::components::commerce::GroundItem;
 use data::model::components::space::Position;
 use db::GroundItemRow;
 
-/// `Adena` — stackable, and in the real item table.
 const STACKABLE: i32 = 57;
-/// `Darin's Letter` — non-stackable.
 const NON_STACKABLE: i32 = 687;
 
 fn ground_world() -> (World, db::CmdRx) {
     let (mut world, _tx, db_rx, _link) = test_world();
     world.data.item_data = data::dist::items_owned();
     world.cfg.general.save_dropped_item = true;
-    // `add_inventory_item` allocates from the runtime id pool, which a fresh
-    // test world leaves empty.
     world.id_pool = 0x6000_0000..0x6000_0100;
     (world, db_rx)
 }
@@ -39,8 +26,6 @@ fn ground_ids(world: &mut World) -> Vec<i32> {
     v
 }
 
-/// A restart round-trip: what `store_all` gathers is what `restore_from_db`
-/// puts back, in the same place with the same stack.
 #[test]
 fn a_stored_ground_item_comes_back_where_it_lay() {
     let (mut world, mut db_rx) = ground_world();
@@ -65,7 +50,6 @@ fn a_stored_ground_item_comes_back_where_it_lay() {
     assert_eq!((rows[0].item_id, rows[0].count), (STACKABLE, 1234));
     assert_eq!((rows[0].x, rows[0].y, rows[0].z), (11_000, 22_000, -3_000));
 
-    // A fresh world — the restart.
     let (mut world, _db_rx) = ground_world();
     assert_eq!(ground_items::restore_from_db(&mut world, &rows), 1);
     let restored = ground_ids(&mut world);
@@ -84,12 +68,6 @@ fn a_stored_ground_item_comes_back_where_it_lay() {
     assert_eq!(pos, (11_000, 22_000, -3_000));
 }
 
-/// **The decay clock is resumed, not restarted.** `drop_time` is wall-clock
-/// because ticks do not survive a restart; an item that lay for most of its
-/// lifetime must decay almost at once, not get a fresh full term.
-///
-/// Asserted as an inequality against the full term rather than an exact tick,
-/// because the fixture cannot control the millisecond the row is read.
 #[test]
 fn a_restored_item_keeps_only_the_lifetime_it_had_left() {
     let (mut world, _db_rx) = ground_world();
@@ -104,7 +82,6 @@ fn a_restored_item_keeps_only_the_lifetime_it_had_left() {
         x: 100,
         y: 100,
         z: 0,
-        // 590 s of a 600 s life already gone.
         drop_time_ms: now - 590_000,
         equipable: false,
     };
@@ -131,8 +108,8 @@ fn a_restored_item_keeps_only_the_lifetime_it_had_left() {
     );
 }
 
-/// `drop_time == -1` is Java's protected flag — the item was never on the
-/// auto-destroy list, and reloading it must not put it there.
+/// `drop_time == -1` marks a protected item: reloading it must not put it on
+/// the auto-destroy list.
 #[test]
 fn a_protected_row_is_restored_without_a_decay() {
     let (mut world, _db_rx) = ground_world();
@@ -155,9 +132,6 @@ fn a_protected_row_is_restored_without_a_decay() {
     );
 }
 
-/// A row whose template has left the datapack is dropped rather than spawned —
-/// Java's `getTemplate() == null` guard on the same path. Without it the item
-/// becomes a ground entity nobody can pick up or describe.
 #[test]
 fn a_row_for_an_unknown_item_is_discarded() {
     let (mut world, _db_rx) = ground_world();
@@ -176,9 +150,6 @@ fn a_row_for_an_unknown_item_is_discarded() {
     commons::assert_empty!(ground_ids(&mut world));
 }
 
-/// `SaveDroppedItem = False` (the dist) — the gather is a no-op, so no command
-/// is queued at all. Java's `run()` returns before touching the table, and its
-/// `save()`/`removeObject()` never populate the set either.
 #[test]
 fn nothing_is_stored_while_the_key_is_off() {
     let (mut world, mut db_rx) = ground_world();
@@ -201,12 +172,6 @@ fn nothing_is_stored_while_the_key_is_off() {
     );
 }
 
-/// `MultipleItemDrop` (**True** here) splits a non-stackable into one instance
-/// per unit. Its off branch is **lossy**, not merging: Java breaks out of the
-/// loop on the first pass, creating one unit and discarding the rest.
-///
-/// Both branches are asserted because the lossy one is the surprising half, and
-/// because a stackable must be unaffected either way.
 #[test]
 fn multiple_item_drop_splits_non_stackables_and_its_off_branch_loses_the_rest() {
     for (key, expect_units) in [(true, 5), (false, 1)] {
@@ -227,23 +192,12 @@ fn multiple_item_drop_splits_non_stackables_and_its_off_branch_loses_the_rest() 
             "MultipleItemDrop = {key}: total units held"
         );
 
-        // A stackable is one instance of N regardless.
         let created = inventory::add_inventory_item(&mut world, 100, STACKABLE, 5).expect("added");
         assert_eq!(created.len(), 1, "a stackable never splits");
         assert_eq!(inv_count(&world, STACKABLE), 5);
     }
 }
 
-/// `UpdateItemsOnCharStore` selects whether the periodic save writes the item
-/// half. It has to be a flag on the payload rather than an empty item list,
-/// because the write is delete-then-reinsert: an empty list would delete
-/// everything the character owns.
-///
-/// **Scope of this test:** it pins the flag the game thread computes, not the
-/// DB thread's use of it. Sabotaging `store_player`'s `if s.store_items` leaves
-/// this green — the write lives behind a channel and a real database, which the
-/// unit fixtures do not reach. `char_persistence` is where that side is
-/// exercised, and it stores unconditionally.
 #[test]
 fn update_items_on_char_store_selects_whether_the_save_carries_items() {
     for key in [true, false] {

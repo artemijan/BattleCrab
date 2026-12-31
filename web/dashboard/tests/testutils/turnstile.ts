@@ -8,14 +8,9 @@ const TOKEN = "e2e-turnstile-token-";
 export const captchaToken = (n: number) => TOKEN + n;
 
 /**
- * Replaces Cloudflare's Turnstile loader with a local stand-in: the real one
- * would come from the network, and a submit button waits for its token.
- *
- * It keeps the contract `@marsidev/react-turnstile` relies on: the script
- * defines `window.turnstile`, then calls the `?onload=` callback the library
- * registered on `window`. Each `render` and each `reset` starts a challenge,
- * and a challenge gives one token, as tokens are single-use. Unless `manual`,
- * it is solved on the next tick, like the real widget with a test key.
+ * A local stand-in for Turnstile. `@marsidev/react-turnstile` relies on the
+ * script defining `window.turnstile`, then calling the `?onload=` callback.
+ * Unless `manual`, a challenge solves on the next tick.
  */
 export async function stubTurnstile(page: Page, manual: boolean): Promise<void> {
   await page.route("**/challenges.cloudflare.com/**", (route) =>
@@ -57,7 +52,6 @@ export async function stubTurnstile(page: Page, manual: boolean): Promise<void> 
   );
 }
 
-/** Solves the challenge of a `manual` stand-in, once there is one to solve. */
 export async function solveCaptcha(page: Page): Promise<void> {
   await until(
     "a captcha challenge",

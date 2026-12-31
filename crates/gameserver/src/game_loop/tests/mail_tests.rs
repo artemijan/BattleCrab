@@ -1,6 +1,3 @@
-//! Mail / post (G30) — slice 3: the boot load, the offline name table, and
-//! the inbox/outbox/attachable listings.
-
 use super::social_tests::players_along;
 use super::*;
 use crate::game_loop::character::inventory;
@@ -26,7 +23,6 @@ fn put_mail(world: &mut World, id: i32, sender: i32, receiver: i32, subject: &st
     ));
 }
 
-/// Decode `ExShowReceivedPostList` into `(id, subject, counterparty, unread)`.
 fn parse_inbox(p: &[u8]) -> Vec<(i32, String, String, bool)> {
     assert_eq!(p[0], opcodes::EX);
     assert_eq!(
@@ -34,21 +30,21 @@ fn parse_inbox(p: &[u8]) -> Vec<(i32, String, String, bool)> {
         opcodes::EX_SHOW_RECEIVED_POST_LIST
     );
     let mut r = commons::network::PacketReader::new(&p[3..]);
-    r.read_i32().unwrap(); // now
+    r.read_i32().unwrap();
     let count = r.read_i32().unwrap();
     let mut out = Vec::new();
     for _ in 0..count {
-        r.read_i32().unwrap(); // mail type
+        r.read_i32().unwrap();
         let id = r.read_i32().unwrap();
         let subject = r.read_string().unwrap();
         let who = r.read_string().unwrap();
-        r.read_i32().unwrap(); // locked
-        r.read_i32().unwrap(); // expiration
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
         let unread = r.read_i32().unwrap() == 1;
-        r.read_i32().unwrap(); // deletable
-        r.read_i32().unwrap(); // attachments
-        r.read_i32().unwrap(); // returned
-        r.read_i32().unwrap(); // sysstring
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
+        r.read_i32().unwrap();
         out.push((id, subject, who, unread));
     }
     out
@@ -80,16 +76,12 @@ fn ex_body_of(pkts: &[Vec<u8>], sub: i16) -> Option<Vec<u8>> {
     pkts.iter().find(|p| is_ex(p, sub)).cloned()
 }
 
-/// Put the player inside a peace zone, where items may be mailed.
 fn stand_in_peace(world: &mut World, oid: i32) {
     world
         .comp_mut::<model::components::space::ZoneFlags>(oid)
         .mask = data::zone_data::ZoneKind::Peace.bit();
 }
 
-/// The inbox holds what was sent to the player and not deleted by them, newest
-/// first. An offline sender's name comes from the `CharInfoTable` equivalent; a
-/// system mail shows Java's literal "System".
 #[test]
 fn the_inbox_lists_mail_addressed_to_you_newest_first() {
     let (mut world, [mut rx]) = players_along([0]);
@@ -148,12 +140,6 @@ fn the_outbox_lists_mail_you_sent() {
     );
 }
 
-/// Entering the world lights the mail indicator, with its badge, only for
-/// unread mail in the inbox.
-///
-/// Regression: both packets were sent unconditionally, so a character with an
-/// empty mailbox got the indicator lit and found nothing behind it. Java gates
-/// both on `hasUnreadPost`.
 #[test]
 fn entering_the_world_announces_only_unread_mail() {
     type Fill = fn(&mut World);
@@ -177,9 +163,8 @@ fn entering_the_world_announces_only_unread_mail() {
             },
             None,
         ),
-        // Java's `hasUnreadPost` ignores `isDeletedByReceiver` and so *would*
-        // light it here; the port uses the consistent inbox-based definition,
-        // matching what the mailbox actually shows.
+        // Unlike the inbox, mail the receiver deleted does not light the unread
+        // mark.
         (
             "mail the receiver deleted",
             |world| {
@@ -232,7 +217,6 @@ fn the_attachable_item_list_needs_a_peace_zone() {
     let (mut world, ..) = test_world();
     let mut rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     drain(&mut rx);
-    // `ingame_player` spawns outside any zone, so this is the non-peace path.
     send_ex(&mut world, 1, cp::ex_opcodes::REQUEST_POST_ITEM_LIST, &[]);
     assert_eq!(
         ids_after_opcode(&drain(&mut rx), opcodes::SYSTEM_MESSAGE),
@@ -240,8 +224,6 @@ fn the_attachable_item_list_needs_a_peace_zone() {
     );
 }
 
-/// The compose window offers what may be mailed: adena and tradable items,
-/// but nothing worn, no quest item and nothing untradable.
 #[test]
 fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone() {
     use data::item_data::template::{ItemTemplate, TradeFlags};
@@ -290,7 +272,6 @@ fn the_attachable_item_list_returns_unequipped_non_quest_items_in_a_peace_zone()
     assert_eq!(r.read_u8().unwrap(), 2);
     assert_eq!(r.read_i32().unwrap(), 2);
     assert_eq!(r.read_i32().unwrap(), 2);
-    // A plain item's row is 43 bytes: mask, object id, item id, …
     let offered: Vec<(i32, i32)> = lists[1][12..]
         .chunks(43)
         .map(|row| {
@@ -319,7 +300,6 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
             NOW,
         )],
         vec![(5, rows)],
-        // The name as the DB stores it; the load lowercases its lookup key.
         vec![("Alice".to_string(), 9001, 0)],
         Vec::new(),
     );
@@ -339,12 +319,6 @@ fn the_boot_load_installs_messages_attachments_and_the_name_table() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Slice 4 — send, read, delete
-// ---------------------------------------------------------------------------
-
-/// A world where both players are in a peace zone with real item templates and
-/// an id pool, i.e. able to actually mail each other.
 fn mail_world() -> (
     World,
     UnboundedReceiver<bytes::Bytes>,
@@ -363,7 +337,6 @@ fn mail_world() -> (
     (world, a_rx, b_rx, db_rx)
 }
 
-/// The body of `RequestSendPost`.
 pub(super) fn send_post_body(
     receiver: &str,
     is_cod: bool,
@@ -376,7 +349,6 @@ pub(super) fn send_post_body(
     packet_body(&[&receiver, &cod, &subject, &text, &items, &req_adena])
 }
 
-/// `RequestSendPost` from client 1.
 fn send_post(world: &mut World, body: &[u8]) {
     send_ex(world, 1, cp::ex_opcodes::REQUEST_SEND_POST, body);
 }
@@ -385,7 +357,6 @@ fn give_adena(world: &mut World, oid: i32, count: i64) {
     inventory::add_inventory_item(world, oid, 57, count);
 }
 
-/// 3001 sends `body`; the one mail that is then in 3002's inbox.
 #[track_caller]
 fn the_mail_sent(world: &mut World, body: &[u8]) -> Message {
     send_post(world, body);
@@ -416,7 +387,6 @@ fn sending_a_mail_charges_the_flat_fee_and_reaches_the_recipient() {
     let a_pkts = drain(&mut a_rx);
     assert!(has_sm(&a_pkts, sm_ids::MAIL_SUCCESSFULLY_SENT));
     assert!(got(&a_pkts, opcodes::EX_REPLY_WRITE_POST));
-    // The recipient is chimed and re-badged live.
     let b_pkts = drain(&mut b_rx);
     assert!(got(&b_pkts, opcodes::EX_NOTICE_POST_ARRIVED));
     let badge = ex_body_of(&b_pkts, opcodes::EX_UN_READ_MAIL_COUNT).unwrap();
@@ -432,7 +402,7 @@ fn sending_a_mail_charges_the_flat_fee_and_reaches_the_recipient() {
 fn each_attachment_slot_adds_a_thousand_adena_to_the_fee() {
     let (mut world, mut a_rx, _b, _db) = mail_world();
     give_adena(&mut world, 3001, 10_000);
-    inventory::add_inventory_item(&mut world, 3001, 1060, 3); // healing potions
+    inventory::add_inventory_item(&mut world, 3001, 1060, 3);
     let potion_oid = item_oid(&world, 3001, 1060);
     drain(&mut a_rx);
 
@@ -451,13 +421,10 @@ fn each_attachment_slot_adds_a_thousand_adena_to_the_fee() {
     let attached = world.mail.attachments.get(&msg_id).unwrap();
     assert_eq!(attached.items().len(), 1);
     assert_eq!(attached.items()[0].count, 2);
-    // The partial stack stays with the sender under its original object id.
     let left = world.bag(3001).item_by_object_id(potion_oid);
     assert_eq!(left.map(|(_, c)| c), Some(1));
 }
 
-/// Every refusal of `RequestSendPost` tells the sender why, sends nothing and
-/// charges nothing.
 #[test]
 fn a_refused_mail_is_not_sent_nor_charged() {
     struct Case {
@@ -487,16 +454,14 @@ fn a_refused_mail_is_not_sent_nor_charged() {
             adena: 50,
             ..plain
         },
-        // 1000 adena on hand, all of it attached: the 1100 fee is unpayable.
         Case {
             label: "attached adena cannot also pay the fee",
             adena: 1_000,
             attached_adena: 1_000,
             ..plain
         },
-        // `RequestSendPost` asks the static `BlockList.isInBlockList(ownerId,
-        // targetId)`, which for an online addressee is `isBlocked`:
-        // message-refusal mode refuses though the stored list is empty.
+        // An online addressee in message-refusal mode refuses even though the
+        // stored block list is empty.
         Case {
             label: "an online addressee in refusal mode",
             prepare: |world| {
@@ -583,7 +548,6 @@ fn a_refused_mail_is_not_sent_nor_charged() {
     }
 }
 
-/// An access level without `allowTransaction` may not mail, and is told so.
 #[test]
 fn an_access_level_without_transactions_cannot_send() {
     let (mut world, mut a_rx, _b, _db) = mail_world();
@@ -608,7 +572,6 @@ fn an_access_level_without_transactions_cannot_send() {
 
 #[test]
 fn mail_can_be_addressed_to_an_offline_character() {
-    // The whole reason the CharInfoTable equivalent exists.
     let (mut world, mut a_rx, _b, _db) = mail_world();
     give_adena(&mut world, 3001, 10_000);
     crate::game_loop::mail::on_character_created(&mut world, "Ghost", 4242);
@@ -627,7 +590,6 @@ fn mail_can_be_addressed_to_an_offline_character() {
 
 #[test]
 fn attachments_off_still_delivers_the_message_without_them() {
-    // Java coerces rather than rejecting.
     let (mut world, mut a_rx, _b, _db) = mail_world();
     world.cfg.general.allow_attachments = false;
     give_adena(&mut world, 3001, 10_000);
@@ -641,7 +603,6 @@ fn attachments_off_still_delivers_the_message_without_them() {
     assert_eq!(adena_of(&world, 3001), 10_000 - 100, "no per-slot fee");
 }
 
-/// What `client` is sent on opening the received mail `id`.
 fn open_received(
     world: &mut World,
     client: u32,
@@ -662,9 +623,9 @@ fn opening_an_inbox_message_marks_it_read_without_a_badge() {
     let pkts = open_received(&mut world, 2, &mut b_rx, 77);
     let body = ex_body_of(&pkts, opcodes::EX_SHOW_RECEIVED_POST).expect("the opened message");
     let mut r = commons::network::PacketReader::new(&body[3..]);
-    r.read_i32().unwrap(); // mail type
+    r.read_i32().unwrap();
     assert_eq!(r.read_i32().unwrap(), 77);
-    r.read_i32().unwrap(); // locked
+    r.read_i32().unwrap();
     assert_eq!(r.read_i32().unwrap(), 0, "not a returned mail");
     assert_eq!(r.read_string().unwrap(), "P3001", "sender name");
     assert_eq!(r.read_string().unwrap(), "read me");
@@ -672,12 +633,10 @@ fn opening_an_inbox_message_marks_it_read_without_a_badge() {
 
     assert!(!world.mail.get(77).unwrap().unread);
     assert!(got(&pkts, opcodes::EX_CHANGE_POST_STATE));
-    // Java sends `ExUnReadMailCount` only at login and on arrival (round 23).
+    // The unread count is sent only at login and when mail arrives.
     assert!(!got(&pkts, opcodes::EX_UN_READ_MAIL_COUNT));
 }
 
-/// The opened mail's flags sit where the client reads them: `Returnd` after
-/// `locked`, then `ReturnAble` and `SenderId` at the end.
 #[test]
 fn an_opened_mail_says_whether_it_came_back_or_can_be_returned() {
     let flags = |returned: bool, has_attachments: bool, mail_type: MailType| {
@@ -713,8 +672,6 @@ fn you_cannot_open_someone_elses_message() {
     put_mail(&mut world, 77, 9999, 3002, "private");
 
     let pkts = open_received(&mut world, 1, &mut a_rx, 77);
-    // No mail packet comes back — only the illegal-action warning (the probe
-    // punishes with `DefaultPunish` now, as in Java).
     assert!(!got(&pkts, opcodes::EX_SHOW_RECEIVED_POST));
     assert!(world.mail.get(77).unwrap().unread, "still unread");
     advance_ticks(&mut world, 51);
@@ -823,17 +780,12 @@ fn a_delete_batch_aborts_on_a_message_that_still_has_attachments() {
         &w.into_bytes(),
     );
 
-    // Java returns out of the whole loop, so *neither* is deleted.
+    // One refused id ends the whole request, so neither mail is deleted.
     assert!(!world.mail.get(77).unwrap().deleted_by_receiver);
     assert!(!world.mail.get(78).unwrap().deleted_by_receiver);
     commons::assert_empty!(drain(&mut b_rx));
 }
 
-// ---------------------------------------------------------------------------
-// Slice 5 — attachments, COD, cancel/reject, expiry
-// ---------------------------------------------------------------------------
-
-/// Put a message carrying `count` of `item_id` in `receiver`'s inbox.
 fn mail_with_item(
     world: &mut World,
     id: i32,
@@ -896,7 +848,6 @@ fn receiving_an_attachment_moves_the_item_and_clears_the_flag() {
         got(&b_pkts, opcodes::EX_SHOW_RECEIVED_POST_LIST),
         "the inbox is sent again"
     );
-    // The sender is told their parcel was collected.
     assert!(has_sm(
         &drain(&mut a_rx),
         sm_ids::S1_ACQUIRED_THE_ATTACHED_ITEM_TO_YOUR_MAIL
@@ -905,7 +856,6 @@ fn receiving_an_attachment_moves_the_item_and_clears_the_flag() {
 
 #[test]
 fn a_cod_receiver_pays_and_the_sender_is_credited() {
-    // The G30 mail gate: mail an item COD, receiver pays, sender gets adena.
     let (mut world, mut a_rx, mut b_rx, _db) = mail_world();
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 1, 500);
     give_adena(&mut world, 3002, 1000);
@@ -933,13 +883,10 @@ fn a_cod_receiver_pays_and_the_sender_is_credited() {
     ));
 }
 
-/// A refused take leaves the parcel in the mail and the receiver's 100 adena
-/// alone.
 #[test]
 fn a_refused_attachment_stays_in_the_mail() {
     const RECEIVER: u32 = 2;
     fn nothing(_: &mut World) {}
-    // Label, who asks, potions attached, price, change, what is told.
     type Case = (&'static str, u32, i64, i64, fn(&mut World), Option<i16>);
     let cases: [Case; 4] = [
         (
@@ -962,7 +909,6 @@ fn a_refused_attachment_stays_in_the_mail() {
             },
             Some(sm_ids::YOU_CANNOT_RECEIVE_IN_A_NON_PEACE_ZONE_LOCATION),
         ),
-        // A million potions at weight 5: far past any weight limit.
         (
             "too heavy to carry",
             RECEIVER,
@@ -1002,7 +948,6 @@ fn a_refused_attachment_stays_in_the_mail() {
 #[test]
 fn an_offline_senders_cod_payment_goes_into_their_stored_inventory() {
     let (mut world, _a, mut b_rx, mut db) = mail_world();
-    // 4242 has a name but no session/inventory: an offline sender.
     crate::game_loop::mail::on_character_created(&mut world, "Ghost", 4242);
     mail_with_item(&mut world, 77, 4242, 3002, 1060, 1, 500);
     give_adena(&mut world, 3002, 1000);
@@ -1017,7 +962,8 @@ fn an_offline_senders_cod_payment_goes_into_their_stored_inventory() {
     );
 
     assert_eq!(adena_of(&world, 3002), 500);
-    // Java writes a new adena row owned by the sender at INVENTORY.
+    // The offline sender is paid with an adena row in their inventory, not by
+    // mail.
     assert!(world.mail.inbox(4242).is_empty(), "no payout mail");
     let mut rows = Vec::new();
     for written in drain_db(&mut db) {
@@ -1064,7 +1010,6 @@ fn the_sender_can_cancel_and_take_the_items_back() {
 fn cancelling_after_the_receiver_took_the_items_is_refused() {
     let (mut world, mut a_rx, _b, _db) = mail_world();
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 3, 0);
-    // Receiver already collected.
     world.mail.attachments.remove(&77);
     world.mail.get_mut(77).unwrap().has_attachments = false;
     drain(&mut a_rx);
@@ -1096,10 +1041,8 @@ fn rejecting_returns_the_parcel_to_the_sender_as_a_new_message() {
         &int_body(77),
     );
 
-    // The original loses its items but the row stays.
     let original = world.mail.get(77).expect("original row survives");
     assert!(!original.has_attachments);
-    // A returned message lands in the sender's inbox holding the container.
     let back = world.mail.inbox(3001);
     assert_eq!(back.len(), 1);
     assert!(back[0].returned && back[0].has_attachments);
@@ -1114,7 +1057,6 @@ fn rejecting_returns_the_parcel_to_the_sender_as_a_new_message() {
     ));
     let a_pkts = drain(&mut a_rx);
     assert!(has_sm(&a_pkts, sm_ids::S1_RETURNED_THE_MAIL));
-    // The sender is in game: chimed and re-badged.
     assert!(got(&a_pkts, opcodes::EX_NOTICE_POST_ARRIVED));
     assert!(got(&a_pkts, opcodes::EX_UN_READ_MAIL_COUNT));
 }
@@ -1123,7 +1065,6 @@ fn rejecting_returns_the_parcel_to_the_sender_as_a_new_message() {
 fn an_expired_mail_is_deleted_and_its_parcel_goes_to_the_senders_warehouse() {
     let (mut world, mut a_rx, mut b_rx, _db) = mail_world();
     mail_with_item(&mut world, 77, 3001, 3002, 1060, 4, 0);
-    // Make it already due.
     world.mail.get_mut(77).unwrap().expiration = commons::util::now_millis() - 1;
     world
         .objects
@@ -1144,7 +1085,6 @@ fn an_expired_mail_is_deleted_and_its_parcel_goes_to_the_senders_warehouse() {
     }
 }
 
-/// The ticks at which an expiry timer for `message_id` is due.
 fn expiry_timers(world: &World, message_id: i32) -> Vec<u64> {
     use crate::game_loop::scheduler::ScheduledTask;
     world
@@ -1158,8 +1098,6 @@ fn expiry_timers(world: &World, message_id: i32) -> Vec<u64> {
         .collect()
 }
 
-/// A timer that finds its mail not due yet arms the next one, and that one
-/// deletes the mail.
 #[test]
 fn an_expiry_timer_that_fires_early_re_arms_instead_of_deleting() {
     use crate::game_loop::scheduler::ScheduledTask;
@@ -1215,10 +1153,6 @@ fn sending_a_mail_arms_its_expiry_timer() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Custom mail manager (`Custom/CustomMailManager.ini`)
-// ---------------------------------------------------------------------------
-
 fn custom_row(receiver: i32, items: &str) -> db::CustomMailRow {
     db::CustomMailRow {
         date: "2026-08-01 12:00:00".into(),
@@ -1229,11 +1163,6 @@ fn custom_row(receiver: i32, items: &str) -> db::CustomMailRow {
     }
 }
 
-/// One poll of the custom mail table. A row for an **online** character becomes
-/// a real message, with attachments when it lists items and as an ordinary
-/// letter when it lists none, and the row is deleted. **An offline recipient's
-/// row is left alone** — not delivered, not deleted — so the gift waits for
-/// them to log in.
 #[test]
 fn custom_mail_rows_reach_only_those_in_game() {
     let (mut world, _tx, mut db_rx, _l) = test_world();
@@ -1269,7 +1198,6 @@ fn custom_mail_rows_reach_only_those_in_game() {
     );
     assert!(!world.mail.attachments.contains_key(&letter.id));
 
-    // The rows are removed, keyed by (date, receiver) like Java.
     let deleted: Vec<_> = drain_db(&mut db_rx)
         .into_iter()
         .filter_map(|c| match c {
@@ -1285,18 +1213,12 @@ fn custom_mail_rows_reach_only_those_in_game() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Birthday gifts (`TaskBirthday`)
-// ---------------------------------------------------------------------------
-
-/// The gift mail itself: the configured item as its attachment, and the two
-/// substitutions Java makes in the body.
 #[test]
 fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
     use db::BirthdayMatch;
 
     let (mut world, mut a_rx, _b_rx, _db) = mail_world();
-    world.cfg.general.alt_birthday_gift = 736; // Scroll of Escape
+    world.cfg.general.alt_birthday_gift = 736;
     world.cfg.general.alt_birthday_mail_subject = "Happy Birthday!".into();
     world.cfg.general.alt_birthday_mail_text = "Hello $c1! You are $s1 today.".into();
     drain(&mut a_rx);
@@ -1310,8 +1232,6 @@ fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
                 create_date: "2020-08-19".into(),
                 year: 2026,
             },
-            // Created *this* year: Java's `age <= 0` skip — no gift on the day
-            // a character is made.
             BirthdayMatch {
                 char_id: 3002,
                 name: "P3002".into(),
@@ -1340,8 +1260,6 @@ fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
         world.mail.inbox(3002).is_empty(),
         "a character created this year is not one year old"
     );
-    // The online recipient is told, the same two packets any arriving mail
-    // sends.
     let pkts = drain(&mut a_rx);
     assert!(
         pkts.iter().any(|p| p[0] == server_packets::opcodes::EX
@@ -1350,16 +1268,14 @@ fn a_birthday_gift_is_mailed_with_the_name_and_age_filled_in() {
     );
 }
 
-// --- R12b: `RequestSendPost` re-ported -------------------------------------
-
 #[test]
 fn a_malformed_attachment_list_still_sends_the_mail_bare() {
     let (mut world, mut a_rx, _b, _db) = mail_world();
     give_adena(&mut world, 3001, 10_000);
     let sword = inventory::add_inventory_item(&mut world, 3001, 1, 1).unwrap()[0];
     drain(&mut a_rx);
-    // An item line with count 0: Java stops the read, keeps the mail and
-    // never reads the payment request.
+    // An item line with count 0 ends the read: the mail is kept and the payment
+    // request never read.
     let body = send_post_body("P3002", false, "bare", "", &[(sword, 0)], 500);
     let mail = the_mail_sent(&mut world, &body);
     assert!(!mail.has_attachments);
@@ -1391,7 +1307,6 @@ fn the_mail_flood_window_counts_only_mail_that_passed_its_checks() {
         ),
     );
     drain(&mut a_rx);
-    // Refused before the flood check: mailing yourself.
     send_post(&mut world, &send_post_body("P3001", false, "x", "", &[], 0));
     send_post(
         &mut world,
@@ -1409,8 +1324,6 @@ fn the_mail_flood_window_counts_only_mail_that_passed_its_checks() {
         sm_ids::THE_PREVIOUS_MAIL_WAS_FORWARDED_LESS_THAN_1_MIN_AGO_AND_THIS_CANNOT_BE_FORWARDED
     ));
 }
-
-// --- R12b: the attachment flows re-ported ----------------------------------
 
 #[test]
 fn an_open_item_window_blocks_taking_and_cancelling() {
@@ -1431,7 +1344,7 @@ fn an_open_item_window_blocks_taking_and_cancelling() {
         &int_body(77),
     );
     assert!(has_sm(&drain(&mut b_rx), sm_ids::YOU_CANNOT_RECEIVE_MAIL_WHILE_ENCHANTING_AN_ITEM_BESTOWING_AN_ATTRIBUTE_OR_COMBINING_JEWELS));
-    world.tick += 20; // past the transaction flood protector
+    world.tick += 20;
     send_ex(
         &mut world,
         1,
@@ -1445,8 +1358,6 @@ fn an_open_item_window_blocks_taking_and_cancelling() {
     assert!(world.mail.get(77).unwrap().has_attachments);
 }
 
-/// A new `Item` stamps `_mana = template.getDuration()`: a shadow item sent
-/// by system mail starts with its mana instead of being permanent.
 #[test]
 fn a_mailed_shadow_item_starts_with_its_mana() {
     const SHADOW: i32 = 50_001;
@@ -1478,7 +1389,6 @@ fn a_mailed_shadow_item_starts_with_its_mana() {
     assert_eq!(mana, [600]);
 }
 
-/// Two huge lines overflowed the sum of the attached adena.
 #[test]
 fn attached_counts_past_the_stack_refuse_the_mail() {
     let (mut world, mut a_rx, _b, _db) = mail_world();

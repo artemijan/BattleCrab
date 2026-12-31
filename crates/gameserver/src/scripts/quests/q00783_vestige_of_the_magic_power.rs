@@ -1,11 +1,3 @@
-//! Vestige Of The Magic Power (783) — port of
-//! `dist/game/data/scripts/quests/Q00783_VestigeOfTheMagicPower/`: High-grade
-//! fragments of chaos for Leona Blackbird: 300, 600 or 900 of them, daily,
-//! from 99 after "Elikia's Letter". F176 on the start button. F237: the three
-//! missions all asked for 300, the advanced one could never be chosen (it set
-//! the intermediate one's step), and the choice could be changed under way.
-//! Round 6: a player alone is counted within `AltPartyRange`, as in Java.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::{Finished, MinLevel},
@@ -27,7 +19,7 @@ const BASIC_SUPPLY_BOX: i32 = 47356;
 const INTERMEDIATE_SUPPLY_BOX: i32 = 47357;
 const ADVANCED_SUPPLY_BOX: i32 = 47358;
 
-/// The chances of a basic, an intermediate and an advanced box, by mission.
+/// Chances of a basic, an intermediate and an advanced box, by mission.
 const CHANCES: [[f64; 3]; 3] = [[0.9, 0.4, 0.2], [0.4, 0.9, 0.2], [0.2, 0.5, 0.9]];
 fn pay(ctx: &mut QuestCtx, size: i32) {
     ctx.exit_quest_type(QuestType::Daily, true);
@@ -52,13 +44,11 @@ fn pay(ctx: &mut QuestCtx, size: i32) {
     );
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31595-00.htm"),
     (Finished("Q10455_ElikiasLetter"), "31595-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("31595-02.htm", Show),
     ("31595-03.htm", Show),
@@ -138,8 +128,7 @@ impl QuestScript for Q00783VestigeOfTheMagicPower {
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let players = ctx.players_for_each(true, false);
-        // Java measures a party member at 1000, but a player alone through
-        // `getRandomPartyMemberState`, at `AltPartyRange` (round 6).
+        // A lone player is measured at `AltPartyRange`, party members at 1000.
         let reach = if players.len() == 1 {
             ctx.world.cfg.character.alt_party_range
         } else {

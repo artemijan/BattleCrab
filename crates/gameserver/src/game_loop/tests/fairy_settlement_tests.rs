@@ -1,6 +1,3 @@
-//! The Fairy Settlement: Penny's missions 565 and 566 with the four dailies
-//! they want, the cocoons, and her boss missions (571–574, 576).
-
 use super::penny_missions_tests::{ADEN_SCROLL, PENNY};
 use super::*;
 use crate::game_loop::testutils::story::{
@@ -21,7 +18,6 @@ fn set_guild_points(world: &mut World, points: i32) {
     game_loop::helpers::set_player_var_int(world, PLAYER, "ADVENTURE_GUILD", points);
 }
 
-/// Runs 585, 586 or 774 to its reward at `level`.
 fn daily(world: &mut World, npc: i32, npc_id: i32, quest: &str, monster: i32, needed: i32) {
     let level = world.player(PLAYER).level;
     talk(world, npc, quest);
@@ -39,7 +35,6 @@ fn daily(world: &mut World, npc: i32, npc_id: i32, quest: &str, monster: i32, ne
     set_level(world, PLAYER, level);
 }
 
-/// 773: two hundred of each kin, for every member within 1000.
 fn calm_the_flood(world: &mut World, citizen: i32) {
     talk(world, citizen, Q773);
     event(world, citizen, Q773, "fairy_civilian_quest_q0773_05.htm");
@@ -62,8 +57,6 @@ fn calm_the_flood(world: &mut World, citizen: i32) {
     assert!(quest_completed(world, PLAYER, Q773));
 }
 
-/// 565 by Elisa and Rada, then 585 and 773 for the Fairy Citizen. Amity 3
-/// opens it. F213: one scroll, and the pay at the end only.
 #[test]
 fn q565_fairy_settlement_west() {
     let (mut world, mut rx) = ti_world(88);
@@ -111,7 +104,6 @@ fn q565_fairy_settlement_west() {
     assert_eq!(item_count(&world, PLAYER, 39498), 1);
 }
 
-/// 566 straight to Nerupa, for 586 and 774, at amity 4.
 #[test]
 fn q566_fairy_settlement_east() {
     let (mut world, _rx) = ti_world(90);
@@ -130,8 +122,6 @@ fn q566_fairy_settlement_east() {
     assert_eq!(guild_points(&world), 20_151);
 }
 
-/// 773 counts for a mate within 1000 and not beyond, 774 for the killer alone;
-/// and both windows move with the kills.
 #[test]
 fn q773_and_q774_party_and_windows() {
     let (mut world, mut rx) = ti_world(90);
@@ -159,8 +149,6 @@ fn q773_and_q774_party_and_windows() {
     assert!(drain(&mut rx).iter().any(|p| is_ex(p, window)));
 }
 
-/// The kill the player's `quest` still wants, and Penny takes the report; the
-/// mate beside them is then at `mates_cond`.
 #[track_caller]
 fn last_boss_ends_it(world: &mut World, penny: i32, quest: &str, boss: i32, mates_cond: i32) {
     kill(world, boss);
@@ -171,8 +159,6 @@ fn last_boss_ends_it(world: &mut World, penny: i32, quest: &str, boss: i32, mate
     assert!(quest_completed(world, PLAYER, quest), "{quest}");
 }
 
-/// 571–573: amity and level, five bosses by the player's own hand, and the
-/// pay once, only for them (F213).
 #[test]
 fn q571_to_q573_field_raids() {
     for (quest, level, too_few, start, boss, log_id, pay) in [
@@ -210,7 +196,6 @@ fn q571_to_q573_field_raids() {
         talk(&mut world, penny, quest);
         event(&mut world, penny, quest, start);
         assert_ne!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
-        // However much amity there is (F213): the mission, not the refusal.
         set_guild_points(&mut world, 40_000);
         talk(&mut world, penny, quest);
         drain(&mut rx);
@@ -227,15 +212,11 @@ fn q571_to_q573_field_raids() {
         assert_eq!(quest_log(&mut world, PLAYER, quest), [(log_id, true, 4)]);
         event(&mut world, penny, quest, "34413-07.html");
         assert_eq!(quest_cond(&world, PLAYER, quest), Some(1), "{quest}");
-        // The mate must kill their own.
         last_boss_ends_it(&mut world, penny, quest, boss, 1);
         assert_eq!(guild_points(&world), 40_000 + pay);
     }
 }
 
-/// 574 and 576: one boss for the party. 574 is a daily, offered anew on the
-/// next day's first click (F213); 576 is done once. A mate out of the party's
-/// range gets nothing from the boss.
 #[test]
 fn q574_and_q576_one_boss() {
     for (quest, boss, scroll, pay, daily) in [
@@ -276,9 +257,6 @@ fn q574_and_q576_one_boss() {
     }
 }
 
-/// A cocoon comes with six violent guards, and a Cocoon Destroyer once in
-/// three. Its buttons break it: a Contaminated Cocoon, or three fairies on
-/// the player, enraged ones for the powerful attack.
 #[test]
 fn cocoons() {
     let (mut world, mut rx) = ti_world(90);
@@ -289,7 +267,6 @@ fn cocoons() {
     let guards = count(&mut world, &violent);
     assert_eq!(guards, 6);
 
-    // The contaminated cocoon: one roll of 0.
     open_chat(&mut world, cocoon);
     assert!(any_html(&mut rx).contains("LargeCocoon attackPowerful"));
     world.force_rolls([0]);

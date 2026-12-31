@@ -1,11 +1,3 @@
-//! Pailaka - Song of Ice and Fire (instance 43) — port of
-//! `dist/game/data/scripts/instances/PailakaSongOfIceAndFire/`: the Forgotten
-//! Temple of quest 128. Bottles and braziers break at a blow and leave what
-//! they held, Bloom comes and goes from sight, Gargos laughs.
-//!
-//! F245: whoever sent the button's bypass got in without the quest, and the
-//! page said so even to those refused.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
 
@@ -23,7 +15,8 @@ const WATER_ENHANCER: i32 = 13041;
 const SHIELD_POTION: i32 = 13032;
 const HEAL_POTION: i32 = 13033;
 
-/// The temple's floor; whoever leaves it goes back to the entrance.
+/// Zone of the temple's floor: leaving it sends the player back to the
+/// entrance.
 const TEMPLE: i32 = 20108;
 const ENTRANCE: (i32, i32, i32) = (-52875, 188_232, -4696);
 
@@ -34,7 +27,7 @@ pub struct PailakaSongOfIceAndFire;
 
 impl QuestScript for PailakaSongOfIceAndFire {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
+        // -1: an instance script, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -148,13 +141,12 @@ impl QuestScript for PailakaSongOfIceAndFire {
     }
 }
 
-/// The player has this quest under way.
 pub(in crate::scripts) fn on_quest(quest: &mut QuestCtx) -> bool {
     quest.has_qs() && quest.is_started()
 }
 
-/// A player who strayed where they should not be in the instance is due at
-/// its entrance in a second (`TELEPORT`).
+/// The teleport to the entrance comes a second later, through the `TELEPORT`
+/// timer.
 pub(in crate::scripts) fn send_back(ctx: &mut QuestCtx, player: i32, template: i32) {
     let strayed = ctx
         .world

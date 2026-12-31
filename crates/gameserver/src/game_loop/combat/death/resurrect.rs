@@ -11,21 +11,9 @@ use data::model::components::stats::PlayerVitals;
 use data::model::components::stats::Vitals;
 use network::server_packets;
 
-/// `Player.reviveRequest` — propose a resurrection to a dead player.
-///
-/// Nothing is restored here: the corpse gets a `ConfirmDlg` and decides.
-/// A second proposal while one is outstanding is refused with Java's
-/// "Resurrection has already been proposed" notice, which is what stops two
-/// clerics from racing.
-///
-/// A dead player lying in the zone of a running siege is not raised by a
-/// single-target resurrection: `targethandlers/PcBody` refuses the target
-/// with the battleground line (`isInsideZone(ZoneId.SIEGE)`, a flag set only
-/// while the siege runs). A resurrection with an `affectRange` does not go
-/// through that handler. Java refuses the Blessed Scroll of Resurrection
-/// (Battleground) 2393 there too, which leaves the scroll with no use at
-/// all; it is let through here.
-/// Java `2393` — "Blessed Scroll of Resurrection (Battleground)".
+/// Only proposes: the dead player decides, and a second proposal while one is
+/// pending is refused. The battleground scroll (2393) is allowed in a running
+/// siege zone, where other single-target resurrections are not.
 const BATTLEGROUND_RESURRECTION_SKILL_ID: i32 = 2393;
 
 #[allow(clippy::too_many_arguments)]
@@ -53,19 +41,13 @@ pub(crate) fn revive_request(
         );
         return;
     }
-    // `isResurrectionBlocked()` — Java also ORs `isInvul()`, which is the half
-    // this port does not model; the flag itself has a live source (No Clan
-    // Resurrection 19114, a clan-level-3 pledge skill), so this gate fires.
     if crate::game_loop::skills::abnormal::flags_of(world, target_oid)
         & data::model::skill::effect_flag::BLOCK_RESURRECTION
         != 0
     {
         return;
     }
-    // Java `Resurrection` calls `effected.getActingPlayer().reviveRequest(…,
-    // effected.isPet(), …)`: casting on a dead **pet** puts the dialog in front
-    // of its **owner**, who is the one who answers. So resolve the corpse to
-    // the player who will be asked, and remember which of the two is dying.
+    // For a dead pet the owner is asked.
     let is_pet = world
         .objects
         .has_component::<data::model::components::summons::PetOf>(&target_oid);
@@ -97,7 +79,6 @@ pub(crate) fn revive_request(
         );
         return;
     }
-    // `calculateSkillResurrectRestorePercent(power, reviver)`.
     let wit_bonus = world
         .objects
         .get_component::<BaseStats>(&reviver_oid)
@@ -113,7 +94,6 @@ pub(crate) fn revive_request(
     );
 
     let lost = if is_pet {
-        // A pet's restorable exp is the gap the death penalty opened.
         world
             .objects
             .get_component::<data::model::components::summons::PetOf>(&corpse_oid)
@@ -136,10 +116,8 @@ pub(crate) fn revive_request(
             is_pet,
         });
     }
-    // `ConfirmDlg(C1_IS_ATTEMPTING_TO_RESURRECT_YOU_AND_RESTORE_YOUR_XP_S2_S3_ACCEPT)`
-    // with `addPcName(reviver)`, `addLong(restoreExp)`, `addInt(power)` — the
-    // skill's own power, not the WIT-scaled percentage the exp was worked
-    // out from. No auto-decline time and no requester id.
+    // `addInt(power)` is the skill's own power, not the WIT-scaled percentage
+    // the exp was worked out from. No auto-decline time and no requester id.
     let reviver_name = helpers::player_name_or_empty(world, reviver_oid);
     helpers::send_to_player(
         world,
@@ -157,10 +135,8 @@ pub(crate) fn revive_request(
     );
 }
 
-/// `Player.reviveAnswer` — the corpse's `ConfirmDlg` reply.
-///
 /// Returns `true` when a pending proposal was consumed, so the shared
-/// `DlgAnswer` dispatch knows this reply was ours and not the admin flow's.
+/// `DlgAnswer` dispatch knows the reply was ours.
 pub(crate) fn handle_revive_answer(world: &mut World, player_oid: i32, accepted: bool) -> bool {
     let Some(request) = world
         .objects
@@ -169,14 +145,10 @@ pub(crate) fn handle_revive_answer(world: &mut World, player_oid: i32, accepted:
     else {
         return false;
     };
-    // Java re-checks the corpse is still dead — it may have used "to village"
-    // while the dialog sat on screen.
-    // The corpse to revive: the pet when this was a pet proposal, else the
-    // answering player themselves.
     let corpse_oid = if request.is_pet {
         match crate::game_loop::servitor::pet_of(world, player_oid) {
             Some(oid) => oid,
-            None => return true, // the pet went away while the dialog sat open
+            None => return true,
         }
     } else {
         player_oid
@@ -220,7 +192,6 @@ pub(crate) fn handle_revive_answer(world: &mut World, player_oid: i32, accepted:
     true
 }
 
-/// The three components every player revive path writes together.
 fn revive_target(
     world: &mut World,
     player_oid: i32,
@@ -230,10 +201,7 @@ fn revive_target(
         .get_many_mut::<(&mut Player, &mut Vitals, &mut PlayerVitals)>(&player_oid)
 }
 
-/// Refill each pool to `percent` of its maximum, clamped there. A percentage of
-/// zero or less leaves that pool as it is — Java's `if (reviveHp > 0)` guards,
-/// which is how a skill that names only some of the three keeps whatever the
-/// config restore already gave the others.
+/// A percentage of zero or less leaves that pool as it is.
 fn restore_pools(vitals: &mut Vitals, pvitals: &mut PlayerVitals, hp: f64, mp: f64, cp: f64) {
     if hp > 0.0 {
         vitals.cur_hp = (f64::from(vitals.max_hp) * hp / 100.0).min(f64::from(vitals.max_hp));
@@ -246,9 +214,6 @@ fn restore_pools(vitals: &mut Vitals, pvitals: &mut PlayerVitals, hp: f64, mp: f
     }
 }
 
-/// `Player.doRevive(double revivePower)` — revive with the skill's own
-/// percentages rather than the config respawn ones, and give back
-/// `revivePower`% of the XP the death cost.
 pub(crate) fn do_revive_with(
     world: &mut World,
     player_oid: i32,
@@ -264,7 +229,6 @@ pub(crate) fn do_revive_with(
         let Some((mut p, mut vitals, mut pvitals)) = revive_target(world, player_oid) else {
             return;
         };
-        // The skill's percentages override `do_revive`'s config defaults.
         restore_pools(
             &mut vitals,
             &mut pvitals,
@@ -274,16 +238,12 @@ pub(crate) fn do_revive_with(
         );
         take_lost_exp(&mut p, restore_percent)
     };
-    // `restoreExp`: `getStat().addExp(…)` when there was a loss — the
-    // exp-changed listeners, the karma it works off and any level regained.
     if let Some(restored) = restored {
         crate::game_loop::combat::death::progression::add_exp(world, player_oid, restored);
     }
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
-/// `Player.doRevive(double revivePower)` with no skill behind it: the config
-/// respawn shares of `doRevive()` and `revivePower`% of the lost XP back.
 pub(crate) fn do_revive_power(world: &mut World, player_oid: i32, restore_percent: f64) {
     do_revive(world, player_oid);
     let restored = world
@@ -296,8 +256,6 @@ pub(crate) fn do_revive_power(world: &mut World, player_oid: i32, restore_percen
     crate::game_loop::character::player_info::broadcast_user_info(world, player_oid);
 }
 
-/// `restoreExp`'s amount: `percent` of what the death cost, consuming the
-/// record. `None` when nothing was lost.
 pub(crate) fn take_lost_exp(p: &mut Player, percent: f64) -> Option<i64> {
     if p.lost_exp_on_death <= 0 {
         return None;
@@ -309,11 +267,7 @@ pub(crate) fn take_lost_exp(p: &mut Player, percent: f64) -> Option<i64> {
     Some(restored)
 }
 
-/// `Player.doRevive`: raise each pool to the configured percentage
-/// (`RespawnRestoreHP` = 65% on the stock config) and broadcast `Revive`.
-///
-/// `Creature.doRevive` does nothing for the living, and on a creature that is
-/// mid-teleport only marks the revive pending: `onTeleported` resolves it.
+/// Does nothing for the living; mid-teleport only marks the revive pending.
 /// Returns whether the player got up.
 pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
     {
@@ -335,12 +289,10 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
         }
         vitals.dead = false;
         p.pending_revive = false;
-        // `_reviveRequested = 0`: a proposal the corpse never answered does
-        // not outlive the revive, whichever way it came (the village, a
-        // feather), or every later resurrection would be "already proposed".
+        // An unanswered proposal must not outlive the revive, or every later
+        // resurrection is "already proposed".
         p.revive_request = None;
-        // `if (current < max * RESPAWN_RESTORE_x) setCurrent(max * …)`: a pool
-        // the corpse kept above the share is left as it is.
+        // A pool the corpse kept above the respawn share is left as it is.
         let raise = |cur: &mut f64, max: f64, pct: f64| {
             if pct > 0.0 {
                 *cur = cur.max(max * pct / 100.0);
@@ -351,11 +303,8 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
         raise(&mut vitals.cur_mp, f64::from(max_mana), mp);
         raise(&mut pvitals.cur_cp, f64::from(max_combat), cp);
     }
-    // "Notify instance": `Instance.doRevive` cancels the eject-on-death task.
     crate::game_loop::space::instances::on_revive(world, player_oid);
-    // "Teleport summons to player" — in a peace zone only.
     crate::game_loop::servitor::on_owner_revived(world, player_oid);
-    // `if (isMounted()) startFeed(_mountNpcId)`: the clock `doDie` stopped.
     crate::game_loop::admin::mounts::on_revive(world, player_oid);
     broadcast::broadcast_including_self(world, player_oid, &server_packets::revive(player_oid));
     crate::game_loop::party::notify_party_vitals(world, player_oid);
@@ -385,20 +334,10 @@ pub(crate) fn do_revive(world: &mut World, player_oid: i32) -> bool {
             ],
         ),
     );
-    // `Player.doRevive`: `sendPacket(new EtcStatusUpdate(this))` after
-    // `Creature.doRevive` (round 23: not sent).
     helpers::send_etc_status_update(world, player_oid);
     true
 }
 
-/// `Pet.doRevive(revivePower)` — restore a share of the exp the death penalty
-/// took, then bring the pet back.
-///
-/// `Pet.doRevive` is `Creature.doRevive`: HP and MP are raised to the config
-/// respawn shares (`RespawnRestoreHP` = 65%, `RespawnRestoreMP` = 0 on the
-/// stock config). `reviveAnswer` then applies the skill's own percentages,
-/// each only when it is above zero — a plain Resurrection names none and the
-/// pet gets up with 65% HP. There is no CP on a pet.
 fn revive_pet(
     world: &mut World,
     owner_oid: i32,
@@ -407,13 +346,10 @@ fn revive_pet(
     hp_percent: i32,
     mp_percent: i32,
 ) {
-    // `restoreExp` runs *before* `doRevive`, and consumes the record.
     crate::game_loop::servitor::pet_restore_exp(world, pet_oid, restore_percent);
     pet_do_revive(world, owner_oid, pet_oid, hp_percent, mp_percent);
 }
 
-/// `Pet.doRevive()` (no exp back) with `reviveAnswer`'s own percentages on
-/// top (0: none): `//res` on a dead pet reaches it with none.
 pub(crate) fn pet_do_revive(
     world: &mut World,
     owner_oid: i32,
@@ -421,7 +357,6 @@ pub(crate) fn pet_do_revive(
     hp_percent: i32,
     mp_percent: i32,
 ) {
-    // `getOwner().removeReviving()`.
     if let Some(p) = world.objects.get_component_mut::<Player>(&owner_oid) {
         p.revive_request = None;
     }
@@ -432,14 +367,12 @@ pub(crate) fn pet_do_revive(
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&pet_oid) {
         v.dead = false;
         let (max_hp, max_mana) = (f64::from(v.max_hp), f64::from(v.max_mp));
-        // `Creature.doRevive`: up to the config share, never down.
         if cfg_hp > 0.0 {
             v.cur_hp = v.cur_hp.max(max_hp * cfg_hp / 100.0).min(max_hp);
         }
         if cfg_mana > 0.0 {
             v.cur_mp = v.cur_mp.max(max_mana * cfg_mana / 100.0).min(max_mana);
         }
-        // `reviveAnswer`: "Support for specific HP/MP/CP percentage restored."
         if hp_percent > 0 {
             v.cur_hp = (max_hp * f64::from(hp_percent) / 100.0).min(max_hp);
         }
@@ -447,32 +380,19 @@ pub(crate) fn pet_do_revive(
             v.cur_mp = (max_mana * f64::from(mp_percent) / 100.0).min(max_mana);
         }
     }
-    // `Creature.doRevive`: `broadcastPacket(new Revive(this))` — without it
-    // the onlookers' clients keep the pet lying on the ground.
     broadcast::broadcast_from(world, pet_oid, &server_packets::revive(pet_oid));
-    // The food clock stopped when the pet died; start it again.
     crate::game_loop::servitor::start_feed(world, pet_oid);
     crate::game_loop::servitor::show_summon(world, owner_oid, pet_oid);
-    // The revived state is what should persist if the owner logs out now.
     crate::game_loop::servitor::sync_pet_row(world, owner_oid);
 }
 
-/// `calculateDistance3D(this) < ALT_PARTY_RANGE` — measured from the corpse.
 fn in_range_of(world: &World, from: i32, to: i32, range: f64) -> bool {
     crate::game_loop::space::distance::distance_3d(world, from, to).is_some_and(|d| d < range)
 }
 
-/// `Attackable.calculateRewards`' raid-point block.
-///
-/// Raid points are a separate currency from exp: they go to the **top damage
-/// dealer** (or the last attacker if that player has gone), and when that
-/// player is in a party they are **split among party members in range**, each
-/// getting at least 1.
-///
-/// Two conditions that are easy to lose:
-/// - `!_isRaidMinion` — a boss's adds award nothing, only the boss itself.
-/// - the party split uses `ALT_PARTY_RANGE` from the **corpse**, so a member
-///   who hung back out of range earns nothing.
+/// Raid points go to the top damage dealer, split among party (or command
+/// channel) members within `ALT_PARTY_RANGE` of the corpse, at least 1 each.
+/// Raid minions award none.
 pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32) {
     use network::server_packets::{SmParam, sm_ids};
 
@@ -486,7 +406,6 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     let Some(t) = world.data.npc_data.get(template_id) else {
         return;
     };
-    // Only a real raid boss, never its minions.
     if !matches!(t.type_name.as_str(), "RaidBoss" | "GrandBoss") || t.raid_points <= 0.0 {
         return;
     }
@@ -498,8 +417,6 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     }
     let total = (t.raid_points * world.cfg.rates.rate_raidboss_points).to_i32();
 
-    // `broadcastPacket(CONGRATULATIONS_YOUR_RAID_WAS_SUCCESSFUL)` — everyone
-    // present hears it, not just the earner.
     if let Some(region) = position::region_cell_of(world, npc_oid) {
         broadcast::broadcast_near_region_in(
             world,
@@ -512,8 +429,6 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
         );
     }
 
-    // Party members within range of the corpse, else the earner alone. In a
-    // command channel the split spans the whole channel (Java line 452).
     let range = f64::from(world.cfg.character.alt_party_range);
     let earner_party = world
         .objects
@@ -531,15 +446,11 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     if members.is_empty() {
         return;
     }
-    // `Math.max(points / size, 1)` — a split never rounds anyone down to zero.
     let each = (total / members.len().to_i32()).max(1);
     for m in members {
-        // `× getValue(BONUS_RAID_POINTS, 1)`, each member's own.
         let each = (f64::from(each)
             * helpers::stat_value(world, m, data::model::stats::Stat::BonusRaidPoints, 1.0))
         .to_i32();
-        // `increaseRaidbossPoints` → `setRaidbossPoints`: held to
-        // 0..=2 000 000 000.
         if let Some(p) = world.objects.get_component_mut::<Player>(&m) {
             p.raidboss_points = p
                 .raidboss_points
@@ -554,7 +465,6 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
         );
         let amount = world.cfg.feature.clan_contribution_reward_for_raid;
         crate::game_loop::clans::contribution::increase(world, m, amount);
-        // `if (getNobleLevel() > 0) Hero.setRBkilled(objectId, getId())`.
         if world
             .objects
             .get_component::<Player>(&m)
@@ -570,5 +480,4 @@ pub(crate) fn award_raid_points(world: &mut World, npc_oid: i32, earner_oid: i32
     }
 }
 
-/// Java `Hero.ACTION_RAID_KILLED`.
 const HERO_ACTION_RAID_KILLED: i32 = 1;

@@ -1,8 +1,3 @@
-//! The fortress NPCs with a script of their own — ports of `ai/others/
-//! {FortressSiegeManager, FortressArcherCaptain, SupportUnitCaptain,
-//! CastleAmbassador, Ballista}`. The foreman, the logistics officer and the
-//! doormen are in [`crate::game_loop::fort::console`].
-
 use crate::game_loop::clans;
 use crate::game_loop::fort::{self, Registration};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -12,7 +7,6 @@ use data::model::clan::{CL_MEMBER_FAME, CS_MANAGE_SIEGE};
 use data::model::fort::{Fort, STATE_CONTRACTED, STATE_INDEPENDENT, STATE_UNDECIDED};
 use network::server_packets::{SmParam, sm_ids};
 
-/// `npc.getFort().getResidenceId()`.
 pub(in crate::scripts) fn fort_id(ctx: &QuestCtx) -> Option<i32> {
     fort::console::fort_of_npc(ctx.world, ctx.npc)
 }
@@ -21,23 +15,16 @@ fn npc_fort<'a>(ctx: &'a QuestCtx) -> Option<&'a Fort> {
     ctx.world.forts.get(&fort_id(ctx)?)
 }
 
-/// The player's clan holds this NPC's fortress.
 pub(in crate::scripts) fn owns_fort_of_npc(ctx: &QuestCtx) -> bool {
     npc_fort(ctx).is_some_and(|f| f.owner_id != 0 && ctx.is_owning_clan(f.owner_id))
 }
 
-// ---------------------------------------------------------------------------
-// FortressSiegeManager
-// ---------------------------------------------------------------------------
-
-/// The suspicious merchant, who takes the attackers' names.
 pub struct FortressSiegeManager;
 
 const MERCHANTS: [i32; 21] = [
     35659, 35690, 35728, 35759, 35797, 35828, 35859, 35897, 35928, 35966, 36004, 36035, 36073,
     36111, 36142, 36173, 36211, 36249, 36287, 36318, 36356,
 ];
-/// The last two hours before the rebels come take no more names.
 const REBELS_NEAR_SECS: i32 = 7200;
 
 fn siege_page(n: i32) -> String {
@@ -178,11 +165,6 @@ impl QuestScript for FortressSiegeManager {
     }
 }
 
-// ---------------------------------------------------------------------------
-// FortressArcherCaptain
-// ---------------------------------------------------------------------------
-
-/// The npc's first page, and the one for a player it does not serve.
 const ARCHER_CAPTAIN_PAGES: [&str; 2] = [
     "FortressArcherCaptain.html",
     "FortressArcherCaptain-01.html",
@@ -222,15 +204,8 @@ impl QuestScript for FortressArcherCaptain {
     }
 }
 
-// ---------------------------------------------------------------------------
-// SupportUnitCaptain
-// ---------------------------------------------------------------------------
-
-/// The npc's first page, and the one for a player it does not serve.
 const UNIT_CAPTAIN_PAGES: [&str; 2] = ["unitcaptain.html", "unitcaptain-04.html"];
 
-/// Talismans for Knight's Epaulettes, from the court magicians' table. Squad
-/// skills end as there: Salvation ships no sub-pledge tree.
 pub struct SupportUnitCaptain;
 
 const UNIT_CAPTAINS: [i32; 21] = [
@@ -278,7 +253,8 @@ impl QuestScript for SupportUnitCaptain {
                 }
                 let band = ctx.roll(100);
                 let roll = ctx.roll(if band <= 30 { 100 } else { 46 });
-                // The last of the court magicians' common talismans is not here.
+                // The last of the court magicians' common talismans is not
+                // given here.
                 let roll = if band > 30 && roll > 41 { 45 } else { roll };
                 ctx.take_items(EPAULETTE, 10);
                 ctx.give_items(court_talisman(band, roll), 1);
@@ -297,13 +273,6 @@ impl QuestScript for SupportUnitCaptain {
     }
 }
 
-// ---------------------------------------------------------------------------
-// CastleAmbassador
-// ---------------------------------------------------------------------------
-
-/// The castles' envoys. Who comes and when they leave is the fortress'
-/// ([`crate::game_loop::fort`]). F260: the two answers were taken from anybody
-/// who sent them; only the leader has them now.
 pub struct CastleAmbassador;
 
 const ENVOYS: [i32; 32] = [
@@ -312,7 +281,6 @@ const ENVOYS: [i32; 32] = [
     36453, 36433, 36452, 36454, 36434, 36455,
 ];
 
-/// `getCastleIdByAmbassador`.
 fn castle_of_envoy(ctx: &QuestCtx) -> i32 {
     npc_fort(ctx)
         .and_then(|f| f.spawns.envoys.iter().find(|(s, _)| s.npc_id == ctx.npc_id))
@@ -380,11 +348,7 @@ impl QuestScript for CastleAmbassador {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Ballista
-// ---------------------------------------------------------------------------
-
-/// The fortress' ballistas: only a bomb breaks them.
+/// Only a bomb breaks the ballistas.
 pub struct Ballista;
 
 const BALLISTAS: [i32; 21] = [

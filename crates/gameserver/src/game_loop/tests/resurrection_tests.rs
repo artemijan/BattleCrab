@@ -1,9 +1,3 @@
-//! `Resurrection` — Resurrection 1016, Mass Resurrection 1254 (G19).
-//!
-//! A resurrection does not revive anyone directly: it *proposes* a revive, the
-//! corpse answers a `ConfirmDlg`, and only then do they come back — with the
-//! skill's own HP/MP/CP percentages and a share of the XP the death cost.
-
 use super::*;
 use crate::game_loop::skills::abnormal::has_buff;
 use commons::number::ToNumber;
@@ -31,7 +25,6 @@ fn kill(world: &mut World, oid: i32, lost_exp: i64) {
 
 const KILL_LEVEL: i32 = 40;
 
-/// What `kill` leaves above the level's threshold.
 const BASE_EXP: i64 = 100;
 
 fn level_floor(world: &World, oid: i32) -> i64 {
@@ -43,13 +36,8 @@ fn is_dead(world: &World, oid: i32) -> bool {
     world.vitals(oid).dead
 }
 
-// ---------------------------------------------------------------------------
-// The restore-percent formula
-// ---------------------------------------------------------------------------
-
-/// `calculateSkillResurrectRestorePercent`. The quirk worth pinning is the
-/// **extra flat +20** once the WIT bonus has already added more than 20 — high
-/// WIT jumps rather than scaling smoothly.
+/// Once the WIT bonus has added more than 20, the restore percent gets a
+/// further flat +20.
 #[test]
 fn restore_percent_matches_javas_formula_including_the_plus_twenty_jump() {
     use data::model::formulas::land_rate::calc_resurrect_restore_percent;
@@ -69,13 +57,6 @@ fn restore_percent_matches_javas_formula_including_the_plus_twenty_jump() {
     assert!((calc_resurrect_restore_percent(40.0, 1.6) - 84.0).abs() < 1e-9);
 }
 
-// ---------------------------------------------------------------------------
-// The proposal
-// ---------------------------------------------------------------------------
-
-/// A proposal does **not** revive — it only puts the request on the corpse. A
-/// living player is never proposed to, and a second proposal while one is
-/// outstanding is refused — what stops two clerics from racing.
 #[test]
 fn a_proposal_waits_on_a_corpse_and_keeps_out_the_next() {
     let (mut world, _db, _l) = cast_test_world();
@@ -102,17 +83,9 @@ fn a_proposal_waits_on_a_corpse_and_keeps_out_the_next() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The answer
-// ---------------------------------------------------------------------------
-
-/// Accepting the dialog revives with the skill's own HP/MP/CP percentages, as
-/// the proposal carried them, and gives back the proposal's share of the lost
-/// XP.
 #[test]
 fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     let (mut world, _db, _l) = cast_test_world();
-    // `restoreExp` is `addExp`, which relevels off the table.
     world.data.experience = data::ExperienceData::load_from(DIST).into();
     let _r = ingame_caster(&mut world, CID, REVIVER, 0, 0);
     let _c = ingame_caster(&mut world, TCID, CORPSE, 40, 0);
@@ -156,8 +129,6 @@ fn accepting_revives_with_the_skills_percentages_and_restores_xp() {
     assert_eq!(p.revive_request, None, "and the proposal is used up");
 }
 
-/// `restoreExp` is `PlayerStat.addExp`: exp given back across a threshold
-/// brings the lost level back, and a PK's restored exp works off karma.
 #[test]
 fn restored_exp_relevels_and_works_off_karma() {
     let (mut world, _db, _l) = cast_test_world();
@@ -182,8 +153,6 @@ fn restored_exp_relevels_and_works_off_karma() {
     assert!(p.reputation > -100, "karma worked off: {}", p.reputation);
 }
 
-/// A corpse that lost 10 000 XP, with a Resurrection of 40 % XP and 70 % HP and
-/// MP waiting for its answer.
 fn corpse_asked_to_rise() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     let (mut world, rxs) = with_two_casters(cast_test_world().0, REVIVER, CORPSE, 40);
     kill(&mut world, CORPSE, 10_000);
@@ -191,7 +160,6 @@ fn corpse_asked_to_rise() -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     (world, rxs)
 }
 
-/// Declining consumes the proposal and leaves the corpse dead.
 #[test]
 fn declining_leaves_the_corpse_dead() {
     let (mut world, _rxs) = corpse_asked_to_rise();
@@ -207,8 +175,6 @@ fn declining_leaves_the_corpse_dead() {
     );
 }
 
-/// An answer with no proposal pending is **not** claimed — which is what lets
-/// the admin-confirm flow keep using the same packet.
 #[test]
 fn an_unrelated_answer_is_not_claimed() {
     let (mut world, _db, _l) = cast_test_world();
@@ -219,13 +185,10 @@ fn an_unrelated_answer_is_not_claimed() {
     );
 }
 
-/// Java re-checks the corpse is still dead: they may have used "to village"
-/// while the dialog sat on screen, and must not be revived on top of that.
 #[test]
 fn accepting_after_already_respawning_does_nothing() {
     let (mut world, _rxs) = corpse_asked_to_rise();
 
-    // They respawned by themselves first.
     world
         .objects
         .get_component_mut::<Vitals>(&CORPSE)
@@ -241,16 +204,9 @@ fn accepting_after_already_respawning_does_nothing() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The siege battlefield (G24)
-// ---------------------------------------------------------------------------
-
-/// A point inside castle 1's `SiegeZone`, and the castle it belongs to.
 const SIEGE_POS: (i32, i32, i32) = (-17964, 110_730, -1000);
 const SIEGE_CASTLE: i32 = 1;
 
-/// A world with a siege in progress over castle 1 and both actors standing in
-/// its zone.
 fn battlefield() -> (World, UnboundedReceiver<bytes::Bytes>) {
     use data::model::siege::{Siege, SiegeClanType};
     let (mut world, _db, _l) = cast_test_world();
@@ -280,9 +236,6 @@ fn proposed(world: &World) -> bool {
     world.player(CORPSE).revive_request.is_some()
 }
 
-/// **A single-target resurrection never works on a battlefield.** Java's
-/// `PcBody` target handler refuses a dead player inside a running siege's
-/// zone, with the one battleground line whoever lies there.
 #[test]
 fn a_normal_resurrection_is_refused_during_a_siege() {
     use network::server_packets::sm_ids;
@@ -310,10 +263,6 @@ fn a_normal_resurrection_is_refused_during_a_siege() {
     }
 }
 
-/// **Two things get through**: the Blessed Scroll of Resurrection
-/// (Battleground) skill 2393, and any resurrection with an `affectRange`,
-/// which does not pick its corpses through `PcBody` — on this dist Mass
-/// Resurrection 1254.
 #[test]
 fn the_battleground_scroll_and_mass_resurrection_still_work() {
     let (mut world, _rx) = battlefield();
@@ -328,16 +277,13 @@ fn the_battleground_scroll_and_mass_resurrection_still_work() {
     );
 }
 
-/// Off the battlefield, or before the siege starts, nothing is refused.
 #[test]
 fn a_resurrection_outside_a_running_siege_is_untouched() {
-    // Siege registered but not started.
     let (mut world, _rx) = battlefield();
     world.sieges.get_mut(&SIEGE_CASTLE).unwrap().in_progress = false;
     revive_request(&mut world, REVIVER, CORPSE, 40, 70, 70, 0, 1016, 0);
     assert!(proposed(&world), "a pending siege blocks nothing");
 
-    // In progress, but the corpse is nowhere near the castle.
     let (mut world, _rx) = battlefield();
     {
         let p = world.position_mut(CORPSE);
@@ -349,11 +295,6 @@ fn a_resurrection_outside_a_running_siege_is_untouched() {
     assert!(proposed(&world), "the block is the *zone*, not the siege");
 }
 
-// ---------------------------------------------------------------------------
-// G34 S4 sub-slice 16 — ResurrectionSpecial (the auto-resurrect)
-// ---------------------------------------------------------------------------
-
-/// A self-buff of 100 % `ResurrectionSpecial`.
 fn auto_resurrect(id: i32, abnormal_time: i32, slot: &str, instance_ids: Vec<i32>) -> Skill {
     Skill {
         id,
@@ -372,19 +313,14 @@ fn auto_resurrect(id: i32, abnormal_time: i32, slot: &str, instance_ids: Vec<i32
     }
 }
 
-/// Salvation (1410) — the `ResurrectionSpecial` carrier all three tests below
-/// hold, at the dist's 20-minute duration.
 fn salvation_skill() -> Skill {
     auto_resurrect(1410, 1200, "SALVATION", Vec::new())
 }
 
-/// Burning Blood (15401) — the one carrier with an `<instanceId>` list.
 fn burning_blood_skill() -> Skill {
     auto_resurrect(15401, 2400, "RESURRECTION_SPECIAL", vec![205, 206, 207])
 }
 
-/// Buff [`CORPSE`] with Burning Blood while it stands in a fresh instance
-/// of `template` (`None` = the overworld), kill it and strip the buff.
 fn die_under_burning_blood(template: Option<i32>) -> bool {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CORPSE, 0, 0);
@@ -401,8 +337,6 @@ fn die_under_burning_blood(template: Option<i32>) -> bool {
     proposed(&world)
 }
 
-/// Java `ResurrectionSpecial.onExit`: a non-empty `_instanceId` proposes only
-/// while `caster.getInstanceWorld()` is an instance of a listed **template**.
 #[test]
 fn an_instance_listed_auto_resurrect_fires_only_in_those_instances() {
     assert!(
@@ -419,19 +353,13 @@ fn an_instance_listed_auto_resurrect_fires_only_in_those_instances() {
     );
 }
 
-/// Register `skill` and land it on [`CORPSE`], who is the caster and the target
-/// both — these are all self-buffs.
 fn self_buff_the_corpse(world: &mut World, skill: &Skill) {
     world.data.skill_data.insert_for_test(skill.clone());
     effects::apply_skill_effects(world, CORPSE, CORPSE, skill);
 }
 
-/// **`ResurrectionSpecial`** (Salvation 1410, Soul of the Phoenix 438) is an
-/// auto-resurrect, and the whole mechanic is in the *wrong* lifecycle hook for
-/// anyone porting it by eye: the buff does nothing at all while it is up, and
-/// fires its revive proposal from **`onExit`** — which is what death does to
-/// it. A port that wired it to `onStart` would propose a revive to a living
-/// player and then do nothing when they actually died.
+/// `ResurrectionSpecial` does nothing while the buff is up: it proposes the
+/// revive when death strips the buff (on exit, not on start).
 #[test]
 fn salvation_proposes_its_revive_when_death_strips_the_buff() {
     let (mut world, _db, _l) = cast_test_world();
@@ -444,7 +372,6 @@ fn salvation_proposes_its_revive_when_death_strips_the_buff() {
         "while the buff is up it does nothing at all"
     );
 
-    // Now die. Death strips the buff, which is what fires `onExit`.
     kill(&mut world, CORPSE, 10_000);
     effects::handle_buff_expire(&mut world, CORPSE, 1410);
 
@@ -454,9 +381,6 @@ fn salvation_proposes_its_revive_when_death_strips_the_buff() {
     );
 }
 
-/// **…except in an olympiad match**, where Java returns before proposing
-/// (`effected.getActingPlayer().isInOlympiadMode()`). An auto-resurrect inside
-/// a duel to the death would decide the match, which is why the gate exists.
 #[test]
 fn salvation_does_not_fire_inside_an_olympiad_match() {
     let (mut world, _db, _l) = cast_test_world();
@@ -464,7 +388,6 @@ fn salvation_does_not_fire_inside_an_olympiad_match() {
 
     self_buff_the_corpse(&mut world, &salvation_skill());
 
-    // Put the holder in a running match.
     start_olympiad_match(&mut world, CORPSE, CORPSE + 1);
 
     kill(&mut world, CORPSE, 10_000);
@@ -476,16 +399,11 @@ fn salvation_does_not_fire_inside_an_olympiad_match() {
     );
 }
 
-/// The other half of the flag: like Noblesse Blessing, a `RESURRECTION_SPECIAL`
-/// holder loses **only that effect** on death and keeps the rest of its buffs.
-/// Without this the auto-resurrect would revive you stripped, which is the
-/// opposite of what the buff is for.
 #[test]
 fn salvation_spares_the_rest_of_the_buffs_through_death() {
     let (mut world, _db, _l) = cast_test_world();
     let _c = ingame_caster(&mut world, CID, CORPSE, 0, 0);
 
-    // An ordinary buff that does *not* survive death on its own.
     let haste = Skill {
         id: 9430,
         abnormal_time: 1200,

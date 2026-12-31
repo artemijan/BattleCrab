@@ -1,6 +1,3 @@
-//! Black Judge AI — port of `dist/game/data/scripts/ai/others/BlackJudge/`.
-//! The Dark Judge (30981) lowers a Shilen's Breath of level 3 or more to 2.
-
 use crate::game_loop::combat::death::shilens_breath;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 

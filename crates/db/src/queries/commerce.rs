@@ -1,5 +1,3 @@
-//! Offline traders, buy-list stock and item auctions.
-
 use super::character_load::load_character;
 use data::model::char_data::CharData;
 use entities::entity;
@@ -9,17 +7,15 @@ use entities::sea_orm::DbErr;
 use entities::sea_orm::{ColumnTrait, EntityTrait, QueryFilter};
 use tracing::{error, warn};
 
-/// One row of `character_offline_trade` with its `character_offline_trade_items`
-/// lines and the full character behind it.
 #[derive(Debug, Clone)]
 pub struct OfflineTraderRow {
     pub char: CharData,
-    /// `time` — when the shop first went offline.
+    /// When the shop first went offline.
     pub time: i64,
-    /// `type` — a `PrivateStoreType` id.
     pub store_type: i32,
     pub title: String,
-    /// `(item, count, price)` — see [`DbCommand::StoreOfflineTrader`](crate::DbCommand::StoreOfflineTrader).
+    /// `(item, count, price)`, see
+    /// [`DbCommand::StoreOfflineTrader`](crate::DbCommand::StoreOfflineTrader).
     pub items: Vec<(i32, i64, i64)>,
 }
 pub(crate) async fn load_item_auctions(
@@ -45,7 +41,6 @@ pub(crate) async fn load_item_auctions(
         })
         .collect();
 
-    // Attach each auction's bids.
     for bid in entity::item_auction_bid::Entity::find()
         .all(db)
         .await
@@ -59,8 +54,7 @@ pub(crate) async fn load_item_auctions(
         }
     }
 
-    // Java's `ItemAuction` constructor: the lead goes to the first of the
-    // highest bids, in load order.
+    // The lead goes to the first of the highest bids, in load order.
     for a in &mut auctions {
         let bidders: Vec<i32> = a.bids.iter().map(|b| b.player_obj_id).collect();
         for p in bidders {
@@ -71,9 +65,6 @@ pub(crate) async fn load_item_auctions(
     let next_id = auctions.iter().map(|a| a.auction_id).max().unwrap_or(0) + 1;
     (next_id, auctions)
 }
-/// `LOAD_OFFLINE_STATUS` + `LOAD_OFFLINE_ITEMS`, joined per trader. A row whose
-/// character no longer exists is dropped (Java's `Player.load` returning null
-/// lands in its catch block).
 pub(crate) async fn load_offline_traders(db: &DatabaseConnection) -> Vec<OfflineTraderRow> {
     let rows = entity::character_offline_trade::Entity::find()
         .all(db)
@@ -114,9 +105,6 @@ pub(crate) async fn load_offline_traders(db: &DatabaseConnection) -> Vec<Offline
     out
 }
 
-/// `ItemCommissionManager`'s constructor: every `commission_items` row paired
-/// with its `items` row (`loc = COMMISSION`). A row whose item is gone is
-/// skipped with a warning, as Java skips it.
 pub(crate) async fn load_commission_items(
     db: &DatabaseConnection,
 ) -> Result<Vec<super::super::CommissionItemRow>, DbErr> {

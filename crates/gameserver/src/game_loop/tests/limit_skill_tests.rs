@@ -1,17 +1,13 @@
-//! `TrackLimitedSkill` and `LimitSkill`, from Salvation's Java.
-
 use super::*;
 use crate::game_loop::skills::limits::*;
 use data::model::components::skills::Buffs;
 use data::model::skill::effects::SkillEffect;
 
 const PLAYER: i32 = 3001;
-/// How long the fixture's Limits last, in seconds.
 const LIMIT_SECS: i32 = 70;
 
-/// The pair buffs and the Limits under the ids `skills::limits` names, with
-/// durations of the test's own. Protection of Faith has no tracker among its
-/// `<effects>`: its one sits in `<endEffects>`, where the loader drops it.
+/// Protection of Faith has no tracker among its `<effects>`: its one is in
+/// `<endEffects>`, which the loader drops.
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = combat_test_world();
     let rx = ingame_caster(&mut world, 1, PLAYER, 0, 0);
@@ -61,8 +57,6 @@ fn cast(world: &mut World, skill_id: i32) {
     effects::apply_skill_effects(world, PLAYER, PLAYER, &skill);
 }
 
-/// Celestial Protection back to back: its full time, then 5 s at Aeore 1 and
-/// 2, and none at all once the Limit reaches 3.
 #[test]
 fn celestial_protection_wears_down_to_nothing() {
     let (mut world, _rx) = world();
@@ -98,9 +92,8 @@ fn celestial_protection_wears_down_to_nothing() {
     assert_eq!(held(&world, LIMIT_OF_AEORE).map(|h| h.0), Some(3));
 }
 
-/// Nine Aegis raises Limit of Sigel. Level 1's 24 s "cut" leaves the 20 s
-/// buff alone (F37); level 2 cuts it to 6 s. Protection of Faith never started
-/// a tracker, so its ending raises nothing.
+/// A Limit only shortens: level 1's cut to 24 s leaves the 20 s buff alone,
+/// level 2 cuts it to 6 s.
 #[test]
 fn sigel_cuts_nine_aegis() {
     let (mut world, _rx) = world();
@@ -123,7 +116,6 @@ fn sigel_cuts_nine_aegis() {
     assert_eq!(held(&world, NINE_AEGIS).map(|h| h.1), Some(60));
 }
 
-/// The other side of F37: a buff longer than 24 s is cut to 24 s at level 1.
 #[test]
 fn iss_cuts_a_longer_battle_rhapsody() {
     let (mut world, _rx) = world();
@@ -136,14 +128,11 @@ fn iss_cuts_a_longer_battle_rhapsody() {
     assert_eq!(held(&world, BATTLE_RHAPSODY), Some((1, 240)));
 }
 
-/// F35: the Limit level is the bearer's own, not whatever another bearer
-/// last started with.
 #[test]
 fn the_limit_is_per_bearer() {
     let (mut world, _rx) = world();
     let other = 3002;
     let _rx2 = ingame_caster(&mut world, 2, other, 100, 0);
-    // The other player is at Iss 2.
     let iss2 = world.data.skill_data.get(LIMIT_OF_ISS, 2).unwrap().clone();
     effects::apply_skill_effects(&mut world, other, other, &iss2);
     let rhapsody = world

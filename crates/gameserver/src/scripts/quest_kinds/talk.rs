@@ -1,18 +1,5 @@
-//! The three-page `onTalk` many one-npc quests share: an offer page, a page
-//! while the hunt runs (cond 1) and a page once it is done (any later cond).
-//! Each quest passes its own pages (they resolve in its own `html_dir`).
-
 use crate::game_loop::quests::QuestCtx;
 
-/// CREATED → `first`; STARTED at cond 1 → `ongoing`, at a later cond →
-/// `ready`; any other state → "already completed".
-///
-/// Callers: A Mercenary Helper (10790), Embryo in the Swamp of Screams
-/// (10410), Embryo in the Forest of the Dead (10413), Before Darkness Bears
-/// Fruit (10406), Kartia's Seed (10405), Traces of an Ambush (10783), The
-/// Broken Device (10784), Quieting the Storm (10757), An Interdimensional
-/// Draft (10756), and the Embryo supporter and commander assassination
-/// quests.
 #[expect(
     clippy::unnecessary_wraps,
     reason = "it is the whole `on_talk` of its callers"
@@ -33,13 +20,6 @@ pub(in crate::scripts) fn by_cond(
     })
 }
 
-/// COMPLETED → "already completed"; CREATED → `first`; STARTED at cond 1 →
-/// `ongoing`, at a later cond → `ready`; any other state → the no-quest
-/// page.
-///
-/// Callers: Unbelievable Sight (10831), Energy of Sadness and Anger (10832),
-/// To Revive the Fishing Guild (937), The Fisherman's Other Hobby (938),
-/// Final Embryo Apostle (10454), Embryo Stronghold Raid (10423).
 #[expect(
     clippy::unnecessary_wraps,
     reason = "it is the whole `on_talk` of its callers"
@@ -63,10 +43,6 @@ pub(in crate::scripts) fn by_cond_else_no_quest(
     Some(page.to_string())
 }
 
-/// The page of a one-time quest that is not under way: `offer` before it,
-/// "already completed" after it.
-///
-/// Callers: Best Choice (10566), Facing Sadness (10812).
 pub(in crate::scripts) fn offer_or_completed(ctx: &mut QuestCtx, offer: &str) -> Option<String> {
     ctx.ensure_qs();
     if ctx.is_completed() {
@@ -75,10 +51,6 @@ pub(in crate::scripts) fn offer_or_completed(ctx: &mut QuestCtx, offer: &str) ->
     ctx.is_created().then(|| offer.to_string())
 }
 
-/// [`offer_or_completed`] of a quest with several npcs: only `giver` offers it,
-/// the others answer the no-quest page.
-///
-/// Callers: the Hierarch's altar rounds, Seven Signs 194 to 197.
 pub(in crate::scripts) fn givers_offer_or_completed(
     ctx: &mut QuestCtx,
     giver: i32,
@@ -91,10 +63,6 @@ pub(in crate::scripts) fn givers_offer_or_completed(
     Some(answer)
 }
 
-/// The offer, for a player of `min_level`, else the page that tells them to
-/// grow.
-///
-/// Callers: Grave Robber Rescue (450), How Lavasauruses Are Made (901).
 pub(in crate::scripts) fn offer_from(
     ctx: &QuestCtx,
     min_level: i32,
@@ -105,10 +73,7 @@ pub(in crate::scripts) fn offer_from(
     if old_enough { offer } else { too_low }.to_string()
 }
 
-/// The giver of a daily quest: `done` until the reset, and then the
-/// [`offer_from`]. `None` once the quest is under way.
-///
-/// Callers: Lucien's Altar (451), Reclaim Our Era (902).
+/// `None` once the quest is under way.
 pub(in crate::scripts) fn daily_offer_from(
     ctx: &mut QuestCtx,
     min_level: i32,
@@ -121,11 +86,6 @@ pub(in crate::scripts) fn daily_offer_from(
     anew.then(|| offer_from(ctx, min_level, offer, too_low))
 }
 
-/// `onTalk` of a daily quest with one npc: `done` until the reset (see
-/// [`QuestCtx::done_today`]); CREATED → `first`; cond 1 → `ongoing`, cond 2 →
-/// `ready`; anything else → the no-quest page.
-///
-/// Callers: Intended Tactic (483) and the Weakening the Forces quests.
 pub(in crate::scripts) fn daily_by_cond(
     ctx: &mut QuestCtx,
     done: &str,
@@ -144,12 +104,6 @@ pub(in crate::scripts) fn daily_by_cond(
     page.to_string()
 }
 
-/// The giver of a quest that goes on elsewhere: `offer`, then `ongoing` while
-/// the quest stands at cond 1 and the no-quest page after it; "already
-/// completed" at the end.
-///
-/// Callers: An Obvious Lie (32), Make Formal Wear (37), In Search of an Ancient
-/// Giant (10775), A Weakened Barrier (10780).
 pub(in crate::scripts) fn giver(ctx: &QuestCtx, offer: &str, ongoing: &str) -> String {
     if ctx.is_created() {
         offer.to_string()
@@ -162,11 +116,6 @@ pub(in crate::scripts) fn giver(ctx: &QuestCtx, offer: &str, ongoing: &str) -> S
     }
 }
 
-/// `onAdvEvent` of a quest whose npc's pages are `{npc}-NN`: two pages of the
-/// story, `04.htm` to accept it, and `07.html`, which pays a story reward and
-/// `exp` and sp where there are any.
-///
-/// Callers: the suspicious vagabond and the Embryo supporter quests.
 pub(in crate::scripts) fn press_story(
     ctx: &mut QuestCtx,
     npc: i32,

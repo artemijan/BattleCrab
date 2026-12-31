@@ -1,17 +1,5 @@
-//! Hate effects and the aggro a heal draws.
-
 use super::*;
 
-/// Regression: casting a *bad* skill at a monster must aggro it — the mob's AI
-/// wakes and switches to the attack intention — **even when the debuff is
-/// resisted**. Java `SkillCaster.callSkill` runs `addDamageHate(caster, 0,
-/// -effectPoint)` + `notifyEvent(EVT_ATTACKED)` for every bad skill on an
-/// attackable, right after `activateSkill` and independent of whether the
-/// effects landed. The port used to wake the mob only from the damage/spoil
-/// effect handlers, so a pure or resisted debuff never made the monster
-/// retaliate ("when using a debuff and it doesn't land, the monster doesn't
-/// attack back"). This drives the full network cast path (where the fix lives,
-/// in `handle_skill_finish`) and forces the land roll to fail.
 #[test]
 fn resisted_debuff_still_aggros_monster() {
     use model::npc::{AggroList, NpcIntention};
@@ -20,20 +8,16 @@ fn resisted_debuff_still_aggros_monster() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
 
-    // Teach the caster Decrease Speed (1160) so the network cast path accepts it.
     world.comp_mut::<SkillBook>(3001).0.insert(1160, 1);
 
-    // Target the mob, then cast the debuff, forcing the resist (crit roll 0,
-    // land roll 90 ≥ the 90 rate → resisted, as in
-    // `a_single_target_debuff_lands_or_is_resisted_and_reports_it`).
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut a_rx);
     world.force_rolls([0, 90]);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1160, false));
 
-    // Run the cast to completion (launch + finish phases), and look the moment
-    // the caster lands on the list: the woken mob then fights a 100 HP caster
-    // on unpinned rolls, and a dead target sends it back to ACTIVE.
+    // Look as soon as the caster lands on the list: the woken mob then fights a
+    // 100 HP caster on unpinned rolls, and a dead target sends it back to
+    // ACTIVE.
     for _ in 0..60 {
         advance_ticks(&mut world, 1);
         if world
@@ -45,8 +29,6 @@ fn resisted_debuff_still_aggros_monster() {
         }
     }
 
-    // The debuff resisted (the resist line fired above), yet the mob is now
-    // attacking the caster: `callSkill` woke its AI + added hate regardless.
     assert_eq!(
         intention(&world, npc_oid),
         NpcIntention::Attack,
@@ -59,12 +41,6 @@ fn resisted_debuff_still_aggros_monster() {
     );
 }
 
-/// G19 hate-manipulation effects (`GetAgro`/`AddHate`/`DeleteHate`/
-/// `DeleteHateOfMe`): before this slice all four effect names fell through
-/// unregistered, so Aggression/Charm/Peace/Trick — and every other skill on
-/// the same 6-effect family — cast but did nothing to the target's aggro
-/// list. The underlying `AggroList`/`NpcAi` primitives were already ported
-/// (used by combat/`faction_call`); these effects are thin wiring onto them.
 mod hate_effects {
     use super::*;
     use model::npc::{AggroList, NpcAi, NpcIntention};
@@ -72,9 +48,6 @@ mod hate_effects {
 
     const DECOY: i32 = 90001;
 
-    /// Build a synthetic instant skill by cloning a known-good fixture skill
-    /// (avoids repeating `Skill`'s ~35 fields) and swapping in the id/effect
-    /// under test.
     fn hate_skill(world: &World, id: i32, name: &str, effect: SkillEffect) -> Skill {
         let mut skill = world
             .data
@@ -88,18 +61,11 @@ mod hate_effects {
         skill
     }
 
-    /// `GetAgro` (Aggression 28/Aggression Aura 18/Judgment 401/Tribunal 400):
-    /// the effected NPC intends to attack the caster, and the caster's hate
-    /// becomes dominant over whoever it was already fighting — the ported
-    /// AI re-derives its attack target from `AggroList::most_hated` every
-    /// think tick, so "force intend-attack" has to mean "become the top
-    /// entry," not just flipping the intention flag.
     #[test]
     fn get_agro_forces_the_npc_onto_the_caster() {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
-        // A decoy already has strong hate — the NPC is mid-fight with someone else.
         add_hate(&mut world, npc_oid, DECOY, 500.0, 500.0);
 
         let skill = hate_skill(&world, 28, "Aggression", SkillEffect::GetAgro);
@@ -119,10 +85,6 @@ mod hate_effects {
         );
     }
 
-    /// `AddHate` (Charm 15/Lure 51): a flat hate change with no damage.
-    /// Positive raises hate and wakes the AI; negative (the 3100s' and Erase
-    /// Impact's) lowers it — Java's double negation raised it (J, fixed,
-    /// round 12) — and, like `AggroInfo.addHate`, may take it below zero.
     #[test]
     fn add_hate_raises_then_lowers_caster_hate() {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -147,14 +109,6 @@ mod hate_effects {
         );
     }
 
-    /// **An aggro-shedding skill must not wake the mob it just calmed.** Java
-    /// gates `callSkill`'s `EVT_ATTACKED` notify on
-    /// `!skill.hasEffectType(HATE)`; the port used to skip the gate, and Bluff
-    /// and Forget re-aggroed the mob on the same cast that made it forget you.
-    /// An ordinary debuff *does* wake it.
-    ///
-    /// The hate *addition* is not gated: Bluff really does carry
-    /// `effectPoint -1`, so 1 hate is still added. Only the wake is skipped.
     #[test]
     fn a_bad_skill_wakes_the_mob_unless_it_sheds_hate() {
         for (name, effect, sheds_hate, hate) in [
@@ -164,7 +118,6 @@ mod hate_effects {
                 true,
                 1.0,
             ),
-            // `EVT_ATTACKED` adds 1 of its own.
             ("Plain Debuff", SkillEffect::Root, false, 2.0),
         ] {
             let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -190,8 +143,6 @@ mod hate_effects {
         }
     }
 
-    /// 3001 and a mob fighting them, which hates 3001 for 50 and [`DECOY`] for
-    /// 900: the world, what 3001 is sent, and the mob.
     fn mob_hating_the_decoy_most() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
         let (mut world, mut a_rx) = with_caster(combat_test_world().0, 3001);
         let npc_oid = spawn_debuff_target(&mut world, &mut a_rx);
@@ -201,8 +152,6 @@ mod hate_effects {
         (world, a_rx, npc_oid)
     }
 
-    /// `DeleteTopAgro` (Mischief 10526): only the most-hated entry drops, to
-    /// 0 and still listed, and the mob disengages.
     #[test]
     fn delete_top_agro_drops_only_the_most_hated() {
         let (mut world, _rx, npc_oid) = mob_hating_the_decoy_most();
@@ -223,15 +172,9 @@ mod hate_effects {
         assert_eq!(world.comp::<NpcAi>(npc_oid).intention, NpcIntention::Active);
     }
 
-    /// `DeleteHate` (Eva's Serenade 1273/Peace 1075/Repose 1034): a
-    /// chance-rolled effect that wipes the target's *entire* aggro list and
-    /// disengages its AI, even though only the caster cast the skill —
-    /// whoever else was fighting it gets forgotten too (Java's own
-    /// behaviour, not an approximation).
     #[test]
     fn delete_hate_wipes_the_whole_list_and_disengages() {
         let (mut world, _rx, npc_oid) = mob_hating_the_decoy_most();
-        // The effect's own chance roll, well under the 80/100 chance.
         world.force_rolls([0]);
 
         let skill = hate_skill(
@@ -285,12 +228,9 @@ mod hate_effects {
             s
         };
 
-        // `calcProbability` = `((magicLevel + chance) − targetLevel) − …`, so a
-        // roll of 50 clears the level-5 fixture (40 + 80 − 5 = 115) and fails a
-        // level-110 one (40 + 80 − 110 = 10). Nothing but the target's level
-        // moves between the two casts.
-        // The level lives on the **template**, not on the spawn — `for_test`'s
-        // third argument is `x`.
+        // A roll of 50 clears the level-5 target (40 + 80 - 5 = 115) and fails
+        // a level-110 one (40 + 80 - 110 = 10). The level is on the template;
+        // `for_test`'s third argument is `x`.
         let mut high = world
             .data
             .npc_data
@@ -305,7 +245,6 @@ mod hate_effects {
             let npc_oid = NPC_OID + 30 + oid_offset;
             add_test_npc(world, npc_oid, npc_id, "Monster", 5, 0, 0, 0);
             add_hate(world, npc_oid, 3001, 50.0, 50.0);
-            // The effect's own roll (a hate effect rolls no magic crit).
             world.clear_forced_rolls();
             world.force_rolls([50]);
             effects::apply_skill_effects(world, 3001, npc_oid, &skill);
@@ -333,10 +272,6 @@ mod hate_effects {
         );
     }
 
-    /// `DeleteHateOfMe` (Bluff 358/Forget 1156/Trick 11): chance-rolled,
-    /// zeroes only the caster's own aggro entry — but, matching Java
-    /// exactly, still disengages the AI wholesale even though the decoy's
-    /// hate is untouched and still in the list.
     #[test]
     fn delete_hate_of_me_clears_only_the_casters_entry() {
         let (mut world, _rx, npc_oid) = mob_hating_the_decoy_most();
@@ -364,27 +299,16 @@ mod hate_effects {
     }
 }
 
-/// **A beneficial skill cast near a fighting mob pulls it onto the caster** —
-/// Java's "On Skill See logic", the rule that makes healing the tank aggro the
-/// healer.
-///
-/// Two halves are being checked. The witness scan is Java's
-/// `forEachVisibleObjectInRange(player, Npc.class, 1000, …)`, so the mob reacts
-/// to a cast it was never a target of; and the hate is
-/// `effectPoint * 150 / (level + 7)` credited to the caster. Until 2026-08-05
-/// the port only notified the skill's own targets, so neither happened.
 #[test]
 fn healing_beside_a_fighting_mob_draws_its_hate_onto_the_healer() {
     use model::npc::{AggroList, NpcAi, NpcIntention};
 
     let (mut world, ..) = cast_test_world();
-    // The healer, the tank it heals, and a mob already fighting the tank.
     let mut healer_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let _tank_rx = ingame_caster(&mut world, 2, 3002, 60, 0);
     let mob = NPC_OID;
     add_test_npc(&mut world, mob, 20001, "Monster", 10, 80, 0, 0);
     world.comp_mut::<NpcAi>(mob).intention = NpcIntention::Attack;
-    // The mob's target is the tank — never the healer.
     crate::game_loop::npc::minions::add_hate(&mut world, mob, 3002, 500.0);
     assert_eq!(
         world
@@ -406,7 +330,6 @@ fn healing_beside_a_fighting_mob_draws_its_hate_onto_the_healer() {
         "the healer has drawn no hate yet"
     );
 
-    // Heal the tank. The mob is not a target of the cast at all.
     set_target(&mut world, 1, 3001, Some(3002));
     drain(&mut healer_rx);
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1015, false));

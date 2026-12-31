@@ -1,7 +1,3 @@
-//! The shield roll's shape and arc, the mid-leg speed rebase, the
-//! `OffsetOnTeleportEnabled` fold; the Provisional Hall Manager; what a
-//! spectator may not do.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -28,8 +24,6 @@ fn rolls_left(world: &World) -> usize {
     world.forced_rolls.borrow().len()
 }
 
-/// `calcShldUse` returns before `Rnd.get` when the target holds no shield:
-/// the port used to spend both rolls anyway.
 #[test]
 fn a_target_without_a_shield_spends_no_block_roll() {
     let mut world = two_players();
@@ -39,16 +33,11 @@ fn a_target_without_a_shield_spends_no_block_roll() {
     assert_eq!(rolls_left(&world), 1, "no roll was spent");
 }
 
-/// The swing and the skills share the 120° front arc: an attacker 90° off
-/// the target's facing is not blocked and spends nothing; one in front rolls
-/// the block, and the perfect-block roll only after a block landed.
 #[test]
 fn the_block_arc_and_roll_shape_follow_calc_shld_use() {
     let mut world = two_players();
-    // B at the origin facing +x (heading 0).
     place(&mut world, B, 0, 0, 0);
 
-    // A to B's side: outside the arc.
     place(&mut world, A, 0, 50, 0);
     world.force_rolls([0, 0]);
     let side = crate::game_loop::combat::roll_block(&mut world, (A, B), true, 100.0, 1.0, false);
@@ -56,20 +45,18 @@ fn the_block_arc_and_roll_shape_follow_calc_shld_use() {
     assert_eq!(rolls_left(&world), 2, "a side attacker spends no roll");
     world.clear_forced_rolls();
 
-    // A in front: block roll 0 < 100, perfect roll 99 > 100 - 2.
+    // A in front: block roll 0 < 100, perfect block roll 99 > 100 - 2.
     place(&mut world, A, 50, 0, 0);
     world.force_rolls([0, 99]);
     let front = crate::game_loop::combat::roll_block(&mut world, (A, B), true, 100.0, 1.0, false);
     assert_eq!(front, SHIELD_PERFECT);
     assert_eq!(rolls_left(&world), 0);
 
-    // A missed block roll leaves the perfect-block roll unspent.
     world.force_rolls([50, 7]);
     let missed = crate::game_loop::combat::roll_block(&mut world, (A, B), true, 10.0, 1.0, false);
     assert_eq!(missed, SHIELD_NONE);
     assert_eq!(rolls_left(&world), 1);
 
-    // No shield at all: nothing rolled, wherever A stands.
     world.clear_forced_rolls();
     world.force_rolls([0]);
     let bare = crate::game_loop::combat::roll_block(&mut world, (A, B), false, 100.0, 1.0, false);
@@ -77,9 +64,6 @@ fn the_block_arc_and_roll_shape_follow_calc_shld_use() {
     assert_eq!(rolls_left(&world), 1);
 }
 
-/// `updatePosition` reads the live move speed each tick: the speed a leg was
-/// started with does not matter, so a leg stored at half the mover's speed
-/// moves and arrives in step with the same leg stored at the full speed.
 #[test]
 fn a_speed_change_mid_leg_moves_at_the_live_speed() {
     let mut world = two_players();
@@ -146,10 +130,9 @@ fn a_speed_change_mid_leg_moves_at_the_live_speed() {
     assert_eq!(x(&world, A), 1000);
 }
 
-/// Java's `teleToLocation(…, int randomOffset, …)` runs its scatter block
-/// when `OffsetOnTeleportEnabled` is on or the offset is above 0: with the
-/// flag on, an offset of 0 still spends its two rolls; with it off, nothing.
-/// The boolean overload's radius is `MaxOffsetOnTeleport` whatever the flag.
+/// With `OffsetOnTeleportEnabled` on, an int offset of 0 still spends its two
+/// scatter rolls; with it off, none. The boolean teleport always scatters by
+/// `MaxOffsetOnTeleport`.
 #[test]
 fn the_offset_flag_only_adds_the_scatter_block_to_an_offset_0_call() {
     let mut world = two_players();
@@ -180,9 +163,6 @@ fn the_offset_flag_only_adds_the_scatter_block_to_an_offset_0_call() {
     assert_eq!(world.cfg.character.teleport_offset(), 50);
 }
 
-/// The Provisional Hall Manager (33360): Java `Npc.getClanHall()`
-/// finds its hall by `ClanHallZone`, and `ClanHallManager` gives it the
-/// `-01b` / `-11b` pages and the hall's own buylists.
 mod clan_hall {
     use super::*;
 
@@ -195,8 +175,6 @@ mod clan_hall {
     const DAY_MS: i64 = 86_400_000;
 
     const MAID: i32 = 33360;
-    /// Orchid Hall 2 — its zone is a 1000-radius cylinder at (-117013, -122052),
-    /// z -5900..-5300.
     const ORCHID_2: i32 = 189;
     const ORCHID_1: i32 = 186;
     const HALL_X: i32 = -117_013;
@@ -213,8 +191,6 @@ mod clan_hall {
         c
     }
 
-    /// The halls, functions and zones loaded; `PLAYER` (leader of `CLAN`) in game
-    /// as client 1 inside Orchid Hall 2, and a maid next to them.
     fn maid_world() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
         let (mut world, _db, _l) = combat_test_world();
         world.data.root = DIST.to_string();
@@ -238,10 +214,6 @@ mod clan_hall {
         (world, rx, npc)
     }
 
-    /// Java `Npc.getClanHall()`: **the maid's hall is the hall whose zone she
-    /// stands in**, a zone without a hall passed over; out of every zone she
-    /// falls back on the `<npcs>` lookup, which (as Java's map order) gives the
-    /// lowest hall listing her. Any other agent ignores the zone.
     #[test]
     fn the_maids_hall_is_found_by_zone() {
         const AGENT: i32 = 40_394;
@@ -251,7 +223,6 @@ mod clan_hall {
             h.npcs = vec![npc];
             world.clan_halls.insert(id, h);
         }
-        // Hall 12's zone, under one that names no loaded hall.
         for clan_hall_id in [99, 12] {
             insert_zone(
                 &mut world,
@@ -274,11 +245,6 @@ mod clan_hall {
         assert_eq!(hall_at(2, AGENT, 0), Some(13), "an agent keeps its own");
     }
 
-    /// **The owning clan gets the provisional console `-01b`** — even with the
-    /// rent overdue, which on a regular hall shows the payment notice — and
-    /// `index` returns to it; a clan owning another provisional hall is a
-    /// stranger here (`-03`). `manageFunctions` opens `-11b`, the menu without
-    /// the decor category.
     #[test]
     fn the_maid_opens_the_provisional_pages() {
         let (mut world, mut rx, npc) = maid_world();
@@ -305,7 +271,6 @@ mod clan_hall {
         let html = served_html(&mut rx).expect("the stranger page");
         assert!(html.contains("cup of tea"), "-03: {html}");
 
-        // Its own hall with the rent paid: `manageFunctions`.
         own_hall(&mut world, ORCHID_1, 0, 0);
         own_hall(&mut world, ORCHID_2, CLAN, now + DAY_MS);
         event(&mut world, npc, "ClanHallManager", "manageFunctions");
@@ -315,9 +280,6 @@ mod clan_hall {
         assert!(!html.contains("manageFunctions decor"), "-11b: {html}");
     }
 
-    /// **`//zone_check` prints the GM's clan hall restart point** — Java
-    /// `getTeleToLocation(CLANHALL)` is the hall's `ownerRestartPoint` for a
-    /// clan holding one, the town point for a flier.
     #[test]
     fn zone_check_names_the_clan_hall_restart() {
         const GM: i32 = 23_100;
@@ -342,7 +304,6 @@ mod clan_hall {
                 .find(|l| l.starts_with("TeleToLocation (ClanHall)"))
                 .expect("the clan hall line")
         };
-        // Orchid Hall 2's `<ownerRestartPoint>`.
         let (x, y, z) = world.clan_halls[&ORCHID_2].owner_restart;
         assert_eq!(
             line(&mut world, &mut gm),
@@ -358,10 +319,6 @@ mod clan_hall {
     }
 }
 
-/// Java's other `inObserverMode()` call sites. Java's flag covers
-/// both spectators, the Broadcasting Tower's (`Observing`) and the
-/// Olympiad's (`OlympiadObserver`); these pin the legs the port had for only
-/// one of the two.
 mod observers {
     use super::*;
 
@@ -382,8 +339,6 @@ mod observers {
         );
     }
 
-    /// `Action.runImpl` and `Creature.doAttack`: an Olympiad spectator clicks
-    /// nothing and starts no attack, and is told so each time.
     #[test]
     fn an_olympiad_spectator_cannot_click_or_attack() {
         const MOB: i32 = 7603;
@@ -402,7 +357,6 @@ mod observers {
             "click: told so"
         );
 
-        // Selected first: a request on an unselected target only selects it.
         crate::game_loop::combat::target::set_target(&mut world, 1, ME, Some(MOB));
         drain(&mut rx);
         handle_attack_request(&mut world, 1, &attack_request_body(MOB));
@@ -413,8 +367,6 @@ mod observers {
         );
     }
 
-    /// `CallPc.checkSummonTargetStatus`: a Broadcasting Tower spectator is in
-    /// "an area which blocks summoning", like the Olympiad's.
     #[test]
     fn a_tower_spectator_cannot_be_summoned() {
         let (mut world, ..) = test_world();

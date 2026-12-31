@@ -1,52 +1,30 @@
-//! The `Npc` world object (Java `model/actor/Npc` + `model/Spawn`), scoped to
-//! G8's static-world slice: NPCs spawn at boot from `SpawnData`, stand in the
-//! region grid, and can be seen/targeted. No AI, no combat, no respawn yet —
-//! nothing can kill them until G9 brings `doDie` (the respawn delays are
-//! carried so G9's respawn scheduler has them).
-
 use crate::GameData;
 use crate::model::region::region_of;
 use crate::npc_data::NpcTemplate;
 
-/// Test fixtures change templates after a spawn, so there the `Npc` facts
-/// (`attackable_ai`, `is_guard`, …) come from the template on every read. The
-/// benches are built with `test-support` too (Cargo joins the features of
-/// `[dev-dependencies]`), and must measure what production runs.
+/// Tests change templates after a spawn, so there the facts are read from the
+/// template. Benches have `test-support` too and must take the production path.
 const FACTS_FROM_TEMPLATE: bool = cfg!(all(
     any(test, feature = "test-support"),
     not(feature = "bench-api")
 ));
 
-/// `AttackableAI`'s intention, narrowed to the states this port drives (IDLE
-/// folds into `Active` — there is no think-task registry to drop out of;
-/// inactive-region NPCs are simply skipped by the AI tick).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum NpcIntention {
     #[default]
     Active,
     Attack,
-    /// `AI_INTENTION_MOVE_TO` — committed to a destination walk, currently only
-    /// entered by `Fear`. Load-bearing rather than cosmetic: Java's
-    /// `AttackableAI.onEvtThink` switches on the intention and has **no case for
-    /// `MOVE_TO`**, so a fleeing mob thinks about nothing until it arrives —
-    /// which is the only reason the flee isn't instantly overridden by the next
-    /// think tick re-issuing a chase. `onEvtArrived` puts it back to `Active`.
+    /// The AI does not think in this state until arrival, which keeps a `Fear`
+    /// flight from being turned back into a chase.
     MoveTo,
 }
 
-/// One `Attackable._aggroList` entry (Java `AggroInfo`, minus the
-/// hate-suspension bookkeeping).
 #[derive(Debug, Clone, Copy, Default)]
 pub struct AggroInfo {
     pub hate: f64,
     pub damage: f64,
 }
 
-/// The NPC residual core: identity + spawn-line bookkeeping — nothing any
-/// per-tick system sweeps. Everything system-shaped lives in the extracted
-/// components: `Position`/`RegionCell` (phase 1), `Vitals`/`Speeds`/
-/// `Collision` (phase 2), presence-based `Movement` (phase 3),
-/// `CombatStats`/`AttackState` (phase 4), `NpcAi`/`AggroList` (phase 5).
 #[derive(Debug, Clone, bevy_ecs::component::Component)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -54,167 +32,76 @@ pub struct AggroInfo {
 )]
 pub struct Npc {
     pub object_id: i32,
-    /// Template id (`world.data.npc_data.get(npc_id)`).
     pub npc_id: i32,
-    /// Respawn bookkeeping for the death/respawn scheduler.
     pub respawn_secs: i32,
     pub respawn_random_secs: i32,
-    /// Where this NPC spawned (Java `Npc.getSpawn()` location) — the drift
-    /// anchor AI walks back to.
     pub spawn_loc: (i32, i32, i32),
-    /// Indices into `GameData.spawn_data` (spawn/group/npc) so death can
-    /// schedule a respawn of the same spawn line.
     pub spawn_ref: (usize, usize, usize),
-    /// Java `Npc.getSpawn().getChaseRange()` — the spawn line's per-mob leash
-    /// override (`<npc chaseRange="5000">`), `0` when the line does not set one.
-    /// Copied onto the instance rather than read back through `spawn_ref`
-    /// because runtime spawns (minions, quest/admin spawns) carry a placeholder
-    /// `(0, 0, 0)` ref that would otherwise resolve to an unrelated spawn line.
+    /// 0 = none. Copied, not read through `spawn_ref`: runtime spawns carry a
+    /// placeholder `(0, 0, 0)`.
     pub chase_range: i32,
-    /// Java `Npc._scriptValue` — per-instance scratch slot for scripts
-    /// (fresh instance on respawn resets it, like Java).
     pub script_value: i32,
-    /// Java `Npc.getVariables()` — the per-instance string-keyed scratch map
-    /// quest scripts use alongside `script_value` (under keys such as
-    /// `lastAttacker`). Empty by default and a
-    /// `FxHashMap` does not allocate until the first insert, so idle NPCs pay
-    /// only the struct size. A fresh instance on respawn resets it, like Java.
     pub vars: rustc_hash::FxHashMap<String, i32>,
-    /// Java `Npc.setTitle` — a per-*instance* title that wins over the
-    /// template's (and over the `ShowNpcLevel`/`ShowNpcAggression` decoration).
-    /// The seal/totem an `EffectPoint` skill plants shows its **caster's name**
-    /// this way, which is how a bystander tells whose symbol it is.
-    /// `None` = use the template.
+    /// Wins over the template's title and over the level and aggression
+    /// decoration.
     pub title_override: Option<String>,
-    /// `Npc.setNameString` / `setTitleString`: the client's own text in place
-    /// of the name and of the title, whose `$s1` is the title. 0 for none.
+    /// The client's own strings shown in place of the name and title, `$s1`
+    /// being the title; 0 = none.
     pub name_string: i32,
     pub title_string: i32,
-    /// `Npc.setRHandId`: shown in place of the template's weapon.
     pub rhand_override: Option<i32>,
-    /// `Npc.setLHandId`, likewise.
     pub lhand_override: Option<i32>,
-    /// Java `setShowSummonAnimation(true)` — a tamed beast appears with the
-    /// summon animation (`NpcInfo`'s spawn type 2 and `SUMMONED` block).
     pub show_summon_animation: bool,
-    /// `Chest._specialDrop` — set by a successful `OpenChest` (the Unlock
-    /// skill). It selects **which drop table the corpse rolls**: a chest that
-    /// was merely beaten to death rolls a *different* npc id's list (Java
-    /// `Chest.doItemDrop` remaps 18265-18298 to the 21xxx band), so smashing
-    /// a box and unlocking it are not the same loot. Reset on respawn, like
-    /// Java's `onSpawn`.
+    /// Set by a successful unlock. It picks the drop table: a chest beaten open
+    /// rolls another npc id's list.
     pub special_drop: bool,
-    /// `Attackable._mustRewardExpSp` — cleared by a successful `OpenChest`, so
-    /// an unlocked box hands out loot but no exp/sp.
+    /// Cleared by an unlock: the chest gives loot but no exp/sp.
     pub must_reward_exp_sp: bool,
-    /// Java `Npc._clanId` (`setClanId` in `onSpawn`): the castle-owner clan
-    /// whose crest a TAX-zone NPC wears. Gated at spawn on
-    /// `ShowCrestWithoutQuest || castle.show_npc_crest` — both off on this
-    /// dist, so 0 unless an operator turns the display on. Read by
-    /// `NpcInfo`'s CLAN component (non-monster, peace zone).
+    /// The clan whose crest a tax zone NPC wears; 0 = none.
     pub crest_clan_id: i32,
-    /// Java `Npc._cloneObjId` — the player a Clone Attack clone looks like:
-    /// `NpcInfo`'s CLONE block, which makes the client draw that player.
-    /// 0 for every other NPC.
+    /// The player a clone looks like (`NpcInfo` CLONE block); 0 for any other
+    /// NPC.
     pub clone_object_id: i32,
-    /// `NpcInfo`'s `PVP_FLAG`: a clone shows its summoner's flag
-    /// (`Doppelganger.getPvpFlag`). Taken when the clone spawns; Java reads
-    /// it live, which only differs if the flag changes inside the clone's
-    /// 17 s. 0 for every other NPC.
     pub pvp_flag: u8,
-    /// `Creature._reputation` of an NPC: only a fake player's ever moves —
-    /// it loses 150 for killing an unflagged player
-    /// (`Player.doDie`, `FakePlayerUnflaggedKillsKarma`), which then makes it
-    /// a free kill (`Npc.doDie`) and is drawn by `FakePlayerInfo`. 0 on a
-    /// fresh instance (`Attackable.onSpawn`'s `setReputation(0)`).
+    /// Only a fake player's ever changes: it drops for killing an unflagged
+    /// player, which makes it a free kill.
     pub reputation: i32,
-    /// `Attackable._spoilerObjectId` — object id of the player who landed the
-    /// Spoil skill on this mob (0 = not spoiled). Set by the `Spoil` effect,
-    /// checked on death to roll the sweep list. A fresh instance on respawn
-    /// resets it, like Java.
+    /// 0 = not spoiled.
     pub spoiler_object_id: i32,
-    /// `Attackable._sweepItems` — the spoil loot rolled at death (item id,
-    /// count), waiting for a `Sweeper` cast. `None` until death rolls it (and
-    /// again after `takeSweep` hands it out); `isSweepActive()` == `Some`.
+    /// `(item id, count)` rolled at death. `None` before that and once handed
+    /// out; `Some` = sweep is active.
     pub sweep_items: Option<Vec<(i32, i64)>>,
-    /// `Attackable._plundered` — `Plunder` rolled the sweep loot on the live
-    /// mob, so its death doesn't roll it again.
+    /// `Plunder` rolled the sweep loot on the live mob, so death must not roll
+    /// it again.
     pub plundered: bool,
-    /// Manor seed state (Java `Attackable._seed`/`_seederObjId`/`_seeded`/
-    /// `_harvestItem`). `setSeeded(seed, player)` (the Seed item handler) sets
-    /// `seed_id`/`seeder_object_id`; a successful `Sow` effect sets
-    /// `seeded = true` and stashes `harvest_item` (crop id, count); a
-    /// `Harvesting` cast on the corpse takes it. The seed's crop/level/
-    /// alternative are resolved from the catalogue via `seed_id`.
-    /// `seeder_object_id == 0` means unsown. A fresh instance on respawn resets
-    /// it, like Java.
+    /// `seeder_object_id` 0 = unsown.
     pub seed_id: i32,
     pub seeder_object_id: i32,
     pub seeded: bool,
     pub harvest_item: Option<(i32, i64)>,
-    /// Java `Npc._currentEnchant` (`getEnchantEffect()`) — the *visual* enchant
-    /// level of the weapon in the NPC's hand, i.e. how brightly the blade
-    /// glows. Fixed for the instance's life: the ctor rolls
-    /// `Rnd.get(4, 21)` when `EnableRandomEnchantEffect` is on (this dist) and
-    /// otherwise takes the template's `weaponEnchant`. A respawn is a fresh
-    /// instance, so it re-rolls — the same mob glows differently each life.
+    /// Only the glow of the weapon in hand, rolled once per life.
     pub enchant_effect: i32,
-    /// Java `Creature._team` — the blue/red aura the client draws (0 none,
-    /// 1 blue, 2 red). Set by `//setteam` and by an event that splits NPCs
-    /// between sides; carried in `NpcInfo`'s `TEAM` block.
     pub team: u8,
-    /// Java `Npc._displayEffect` — the per-NPC visual state the client swaps
-    /// the model into (`ExChangeNpcState`, e.g. a lit/unlit brazier). Stored so
-    /// a client that meets the NPC *after* the change still sees it, which is
-    /// why Java carries it in `NpcInfo` rather than only in the event packet.
     pub display_effect: i32,
-    /// Java `Attackable._champion` — this instance rolled the champion lottery
-    /// in `onRespawn` (see `game_loop::npc::spawn::roll_champion`). A fresh instance on respawn
-    /// re-rolls, like Java, so the same spawn point is a champion only
-    /// sometimes. Drives the title prefix, the red team aura, the incoming-
-    /// damage divisor, the stat multipliers and the reward multipliers.
     pub champion: bool,
-    /// Template-static AI facts, memoized at spawn like the speeds (the
-    /// template never changes): the Attackable-subtree gate
-    /// (`is_monster || is_guard`), the guard flag itself (the PK-hunting
-    /// branch), the stationed-siege-guard type (`"Defender"`), and the two
-    /// idle-animation inputs. The 1 s think re-derived every one of these
-    /// through template hash lookups (plus a string compare) for every NPC
-    /// in an active region.
     pub attackable_ai: bool,
-    /// Salvation's `FriendlyNpc` type, which runs `FriendlyNpcAI`.
     pub friendly_ai: bool,
     pub is_guard: bool,
     pub is_defender: bool,
     pub random_animation: bool,
     pub attackable: bool,
-    /// Java `DecayTaskManager`'s scheduled fire time for this corpse, kept on
-    /// the instance because `getRemainingTime` is a *readable* quantity in
-    /// Java — `Attackable.isOldCorpse` asks how much of the corpse's life is
-    /// left before letting a sweep through. The port's decay is a
-    /// `ScheduledTask`, which is fire-and-forget, so the deadline is recorded
-    /// here at death. `0` = no corpse pending (alive, or already decayed).
+    /// Tick the corpse decays, for the old-corpse check on sweep; 0 = no corpse
+    /// pending.
     pub decay_at_tick: u64,
-    /// Java `Npc._soulshotamount` / `_spiritshotamount`: the shots left for
-    /// this life, filled from the template's `<shots soul spirit/>` on spawn
-    /// (`Npc.onSpawn`) and counted down by `Npc.rechargeShots`
-    /// (`game_loop::npc::shots`).
     pub soulshot_amount: i32,
     pub spiritshot_amount: i32,
-    /// Java `Creature._transform` on an NPC (a `Transformation` or
-    /// `ChangeBody` effect): the transform id, 0 when none; the display id
-    /// `NpcInfo`'s TRANSFORMATION block sends (`getTransformationDisplayId`,
-    /// 0 for a non-visual form); and whether the form flies (`setFlying`).
     pub transform_id: i32,
     pub transform_display_id: i32,
     pub transform_flying: bool,
 }
 
-/// The `Spawn` of an NPC a GM placed at runtime (`//spawn`, `//spawnat`,
-/// `//circlespawn`, `//recall_npc`): where it stands and how long it waits to
-/// come back. `respawn_secs` is 0 for a spawn Java `stopRespawn`s (a
-/// temporary or instanced spawn, or a delay of 0 or less); otherwise the NPC
-/// is placed again that long after its corpse decays.
+/// `respawn_secs` 0 = never comes back; else it is placed again that long after
+/// its corpse decays.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, bevy_ecs::component::Component)]
 pub struct RuntimeSpawn {
     pub npc_id: i32,
@@ -223,55 +110,37 @@ pub struct RuntimeSpawn {
     pub z: i32,
     pub heading: i32,
     pub respawn_secs: i32,
-    /// Written to the `Others` spawn file (`addNewSpawn`), so a deletion
-    /// takes its line out again.
+    /// Written to the `Others` spawn file, so a deletion takes its line out
+    /// again.
     pub permanent: bool,
 }
 
-/// `AttackableAI`'s think state (G9), NPC-only.
 #[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
 pub struct NpcAi {
-    /// Active scan vs. attack loop.
     pub intention: NpcIntention,
-    /// `AttackableAI._globalAggro`: starts at -10 (calm for ~10 think ticks
-    /// after spawn), climbs to 0, must be ≥ 0 for aggro-range scans to act.
+    /// Starts at -10 and climbs as it thinks; aggro range scans act only from
+    /// 0.
     pub global_aggro: i32,
-    /// `AttackableAI._attackTimeout` (absolute world tick): give up chasing
-    /// when it passes without landing/receiving a hit.
     pub attack_timeout_tick: u64,
-    /// `RandomAnimationTaskManager` pending time (absolute world tick) for the
-    /// next idle social animation. `None` until first scheduled (lazily, on the
-    /// NPC's first active-region think — like Java's `add()` on spawn).
     pub next_animation_tick: Option<u64>,
-    /// `Npc._lastSocialBroadcast` (absolute world tick): the 6 s throttle floor
-    /// shared by all social broadcasts.
+    /// All social broadcasts share a 6 s floor.
     pub last_social_tick: u64,
-    /// Monotonic cast id, the NPC counterpart of `Player.cast_seq`: a scheduled
-    /// launch/finish task carrying a stale seq is a cast that was aborted (or
-    /// superseded) and no-ops. See `game_loop::skills::cast::live_cast`.
+    /// A cast task carrying a stale seq was aborted or superseded and does
+    /// nothing.
     pub cast_seq: u64,
-    /// `AttackableAI.chaostime`: thinks elapsed since the last raid/minion
-    /// target shuffle. Only raids, grand bosses and minions ever tick it — see
-    /// `thinkAttack`'s "BOSS/Raid Minion Target Reconsider" block.
     pub chaos_time: i32,
-    /// `AbstractAI._target` (0 = none), which for an `Attackable` is also the
-    /// actor's own `_target` (`AttackableAI.setTarget`). Set by the attack
-    /// intention, `thinkAttack` (the most-hated), `startFollow` and
-    /// `moveToPawn` (`_target = pawn`); a plain `moveTo` keeps it. The move
-    /// broadcast, the chase resend and `updatePosition`'s collision term read
-    /// it.
+    /// 0 = none. A plain `moveTo` keeps it.
     pub target: i32,
-    /// `_clientMovingToPawnOffset`: the offset of the last `moveToPawn` (never
-    /// below 10), 0 after a plain `moveTo` or on a geodata route.
+    /// The offset of the last `moveToPawn`, never below 10; 0 after a plain
+    /// `moveTo` or on a geodata route.
     pub pawn_offset: i32,
-    /// `AttackableAI._thinking`: set while the think runs, so an `ARRIVED`
-    /// raised inside it (a sub-unit move) does not think again.
+    /// Set while the think runs, so an arrival raised inside it does not think
+    /// again.
     pub thinking: bool,
 }
 
 impl Default for NpcAi {
     fn default() -> Self {
-        // Java seeds _globalAggro = -10: no aggro for ~10 think seconds.
         Self {
             intention: NpcIntention::Active,
             global_aggro: -10,
@@ -287,23 +156,17 @@ impl Default for NpcAi {
     }
 }
 
-/// `Npc.setTalkable(value)`: a script's own say over the template's
-/// `talkable`. Absent = the template decides. Read by `showChatWindow`.
+/// Absent = the template's `talkable` decides.
 #[derive(Debug, Clone, Copy, bevy_ecs::component::Component)]
 pub struct Talkable(pub bool);
 
-/// `Attackable._aggroList`, keyed by player object id (NPC-only).
-///
-/// Fx-hashed, not `RandomState`: `most_hated` breaks a tie by iteration
-/// order, and the AI acts on the answer, so the order must be the same on
-/// every run (a seeded test otherwise picks another target run to run).
+/// Keep a deterministic hasher: `most_hated` breaks ties by iteration order,
+/// which must be the same on every run.
 #[derive(Debug, Clone, Default, bevy_ecs::component::Component)]
 pub struct AggroList(pub rustc_hash::FxHashMap<i32, AggroInfo>);
 
 impl AggroList {
-    /// `Attackable.getMostHated()`: highest-hate entry. Liveness
-    /// (`Vitals.dead`) is checked by the callers — a corpse's aggro list is
-    /// never consulted (AI skips the dead, rewards run before decay).
+    /// Does not check that the entry is alive; callers do.
     #[must_use]
     pub fn most_hated(&self) -> Option<i32> {
         self.0
@@ -318,8 +181,6 @@ impl AggroList {
     }
 }
 
-/// Borrowed view of an NPC's component set for packet builders (the NPC
-/// counterpart of `PlayerView`).
 #[expect(
     clippy::struct_excessive_bools,
     reason = "the flags the NPC packets write"
@@ -329,26 +190,15 @@ pub struct NpcView<'a> {
     pub pos: &'a crate::model::components::space::Position,
     pub vitals: &'a crate::model::components::stats::Vitals,
     pub speeds: &'a crate::model::components::stats::Speeds,
-    /// `npc.isTargetable()`, as far as this one NPC says otherwise.
     pub untargetable: bool,
-    /// `isInCombat()`: the NPC's auto-attack flag.
     pub in_combat: bool,
-    /// `npc.isInvisible()` (a script's `setInvisible`, `HiddenNpc`): the GM
-    /// who still sees it gets a STEALTH entry in the ABNORMALS block.
     pub invisible: bool,
-    /// `isInsideZone(ZoneId.WATER)` — `SWIM_OR_FLY` writes 1 for it. NPCs keep
-    /// no zone flags, so [`NpcView::of`] leaves it false and the `NpcInfo`
-    /// builders fill it from the zone index (`visibility::in_water_zone`).
+    /// [`NpcView::of`] leaves this false: the `NpcInfo` builders fill it with
+    /// `visibility::in_water_zone`.
     pub in_water: bool,
-    /// `getTeam()`: the stored team, or for a doppelganger its summoner's,
-    /// read live (`Doppelganger.getTeam`; NONE without a summoner).
     pub team: u8,
-    /// `isAffected(EffectFlag.PASSIVE)` (Veil, Requiem): `Monster.isAggressive()`
-    /// is false under it, so the `[A]` title mark drops.
     pub pacified: bool,
-    /// The finalized stats (`getStat()`) — the live attack and cast speeds
-    /// `NpcInfo` reports, buffs and champion scaling included. `None` only
-    /// for a bare test object, which falls back to the template.
+    /// `None` only for a bare test object, which falls back to the template.
     pub combat: Option<&'a crate::model::components::stats::CombatStats>,
 }
 
@@ -390,8 +240,6 @@ impl<'a> NpcView<'a> {
     }
 }
 
-/// The extracted-component tuple `for_test` builds (spawn via
-/// `npcs.insert_with(id, npc, extra)`).
 pub type NpcExtra = (
     crate::model::components::space::Position,
     crate::model::components::space::RegionCell,
@@ -410,15 +258,6 @@ impl Npc {
         data.npc_data.get(self.npc_id)
     }
 
-    // Template-static AI facts. In production these read the spawn-time
-    // memoized copy — `GameData` is immutable after boot, so it is
-    // definitionally equal to the template — sparing the every-NPC-every-
-    // second think its template hash lookups. Under `cfg(test)` they
-    // re-derive from the template on every read instead: fixtures hand-roll
-    // `Npc` instances and tweak synthetic templates after spawn, and the
-    // template must stay their source of truth.
-
-    /// Runs the `AttackableAI` subtree: monster, town guard or `FriendlyMob`.
     pub fn attackable_ai(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
             self.template(data)
@@ -428,7 +267,6 @@ impl Npc {
         }
     }
 
-    /// A `FriendlyNpc` — `FriendlyNpcAI` instead of the monster AI.
     #[must_use]
     pub fn friendly_ai(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
@@ -439,7 +277,6 @@ impl Npc {
         }
     }
 
-    /// Town `Guard` — the PK-hunting branch.
     #[must_use]
     pub fn is_guard(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
@@ -450,7 +287,6 @@ impl Npc {
         }
     }
 
-    /// Stationed siege guard.
     #[must_use]
     pub fn is_defender(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
@@ -461,7 +297,6 @@ impl Npc {
         }
     }
 
-    /// Template `randomAnimation` flag (idle social animations).
     #[must_use]
     pub fn random_animation(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
@@ -472,7 +307,6 @@ impl Npc {
         }
     }
 
-    /// Template `attackable` flag (picks the monster vs. NPC animation bounds).
     #[must_use]
     pub fn attackable(&self, data: &GameData) -> bool {
         if FACTS_FROM_TEMPLATE {
@@ -482,9 +316,6 @@ impl Npc {
         }
     }
 
-    /// A synthetic instance for unit tests (spawn-fresh AI/combat state),
-    /// with its extracted components: spawn via
-    /// `world.objects.spawn(id, (npc, extra))`.
     #[doc(hidden)]
     #[must_use]
     pub fn for_test(
@@ -533,9 +364,6 @@ impl Npc {
             team: 0,
             display_effect: 0,
             champion: false,
-            // The `default_template` these synthetic ids resolve to is "Folk";
-            // `tests::add_test_npc` re-derives these from the template it
-            // registers (the spawn-site mirror).
             attackable_ai: false,
             friendly_ai: false,
             is_guard: false,
@@ -557,7 +385,6 @@ impl Npc {
             },
             RegionCell(region_of(x, y, z)),
             Vitals::hp_full(max_hp, max_mana),
-            // Default-template speeds (run 120/walk 60), like spawn_one.
             Speeds {
                 run_spd: 120.0,
                 walk_spd: 60.0,
@@ -585,14 +412,11 @@ impl Npc {
     }
 }
 
-/// Java `instanceof Defender`: a siege guard, or a fortress's commander.
 #[must_use]
 pub fn is_defender_type(type_name: &str) -> bool {
     matches!(type_name, "Defender" | "FortCommander")
 }
 
-/// The classes whose `hasRandomAnimation()` is always false: `Chest`,
-/// `Defender`, `FortCommander` and `FortLogistics`.
 #[must_use]
 pub fn never_animates(type_name: &str) -> bool {
     matches!(

@@ -32,7 +32,6 @@ use crate::game_loop::world::World;
 use data::model::inventory::ItemInstance;
 use network::server_packets::{self, sm_ids};
 
-/// `ChatType.NPC_SHOUT`.
 const NPC_SHOUT: i32 = 23;
 
 const NAME: &str = "SavingSanta";
@@ -60,10 +59,9 @@ const WEAPONS: [i32; 14] = [
 ];
 
 const ATTACK_TURKEY: (i32, i32) = (6116, 1);
-/// Scissors, rock and paper at levels 1 to 3, as the player's are.
+/// Levels 1 to 3 are scissors, rock and paper, as the player's are.
 const TURKEYS_CHOICE: i32 = 6100;
 const PLAYERS_CHOICE: i32 = 23019;
-/// What the hat casts for the three.
 const HAT_SKILLS: std::ops::RangeInclusive<i32> = 21014..=21016;
 const WINS: i32 = 23022;
 const RESET_WINS: i32 = 23023;
@@ -71,7 +69,6 @@ const STUPID_TURKEYS_MISTAKE: i32 = 23018;
 const HOLIDAY_FESTIVAL: i32 = 23017;
 const SPECIAL_TREE_RECOVERY: i32 = 2139;
 
-// NpcString ids: the first six are said while he waits for a challenge.
 const IT_S_HURTING: i32 = 1_800_718;
 const THOSE_OF_YOU_WHO_LOST_GO_AWAY: i32 = 1_800_724;
 const AH_OKAY: i32 = 1_800_727;
@@ -88,7 +85,6 @@ const MANY_BLESSINGS_TO_S1_WHO_SAVED_ME: i32 = 1_800_747;
 const LAST_SANTA_REWARD: &str = "LAST_SANTA_REWARD";
 const BETWEEN_VISITS_MS: i64 = 12 * 3_600_000;
 
-/// `startEvent`: the trees heal and the turkey comes.
 pub(crate) fn start(world: &mut World) {
     timers::add(world, NAME, "SpecialTreeHeal", 5000, 0, 0, false);
     timers::add(world, NAME, "ThomasQuest", 1000, 0, 0, false);
@@ -113,7 +109,6 @@ impl SavingSanta {
         ctx.add_timer("ThomasCast1", 15_000, 0, 0);
     }
 
-    /// His challenge, then his hand, while he stands.
     fn thomas_plays(ctx: &mut QuestCtx, challenge: bool) {
         let thomas = ctx.world.saving_santa.thomas;
         if ctx.is_oid_dead(thomas) {
@@ -140,7 +135,6 @@ impl SavingSanta {
         ctx.npc_say_known_of(thomas, line);
     }
 
-    /// `pl` beat him for the fourth time.
     fn santa_is_free(ctx: &mut QuestCtx, winner: i32) {
         Self::announce(
             ctx,
@@ -171,7 +165,6 @@ impl SavingSanta {
         ctx.delete_npc();
     }
 
-    /// Santa comes to whoever is fighting, once in twelve hours.
     fn visits(ctx: &mut QuestCtx) {
         if !ctx.world.saving_santa.santa_free {
             return;
@@ -214,7 +207,6 @@ impl SavingSanta {
         }
     }
 
-    /// The Special Holiday Tree mends whoever stands at it.
     fn trees_heal(ctx: &mut QuestCtx) {
         ctx.add_timer("SpecialTreeHeal", 9000, 0, 0);
         for tree in ctx.world.npcs_with_id(SPECIAL_TREE).to_vec() {
@@ -232,8 +224,6 @@ impl SavingSanta {
         }
     }
 
-    /// What the trade asks, what there is of it, and the button if it is
-    /// enough.
     fn offer(ctx: &QuestCtx, title: &str, icon: &str, asked: &[(i32, i64)], buy: &str) -> String {
         let mut rows = String::new();
         let mut enough = true;
@@ -279,8 +269,6 @@ impl SavingSanta {
         ctx.give_items(item, 1);
     }
 
-    /// `weapon_1` to `weapon_14`: +10 for the jackpot's ticket, +4 to +16 for
-    /// the other.
     fn weapon(ctx: &mut QuestCtx, number: &str) -> Option<String> {
         let weapon = number
             .parse::<usize>()
@@ -337,7 +325,6 @@ impl QuestScript for SavingSanta {
         (ctx.npc_id == SANTA_TRAINEE).then(|| "savingsanta.htm".to_string())
     }
 
-    /// A hat's scissors, rock or paper against the turkey.
     fn on_skill_see(&self, ctx: &mut QuestCtx, skill_id: i32, _level: i32, _targets: &[i32]) {
         if ctx.world.saving_santa.open_for_challenge && HAT_SKILLS.contains(&skill_id) {
             let choice = skill_id - HAT_SKILLS.start() + 1;
@@ -369,9 +356,6 @@ impl QuestScript for SavingSanta {
                     ctx.apply_skill_effects(WINS, wins, pl, pl);
                     match wins {
                         1 | 2 => {
-                            // J, fixed: Java's `NPC_STRINGS[10 + rnd(4)]` is
-                            // one off (its array lacks 1800730); the four
-                            // lines its comment names are 1800727..=1800730.
                             let line = AH_OKAY + ctx.roll(4);
                             ctx.npc_say_known_of(ctx.npc, line);
                         }
@@ -413,7 +397,6 @@ impl QuestScript for SavingSanta {
             "SantaRewarding2" => {
                 ctx.add_timer("SantaRewarding3", 5000, ctx.npc, ctx.player);
                 let name = ctx.player_name();
-                // `npc.broadcastPacket(iHaveAGift)`: every known player.
                 crate::game_loop::npc::say::npc_say_known_param(
                     ctx.world,
                     ctx.npc,

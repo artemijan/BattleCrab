@@ -1,6 +1,3 @@
-//! Pet experience: exp split with the owner, levelling, and collar enchant
-//! sync.
-
 use super::PetInfoKind;
 use super::is_uncontrollable;
 use super::notify_owner;
@@ -15,16 +12,8 @@ use commons::number::ToNumber;
 use data::model::components::summons::PetOf;
 use network::server_packets;
 use tracing::warn;
-/// The owner's share of a kill's exp/sp, and the pet's cut, as Java's
-/// `PlayerStat.addExpAndSp` computes it.
-///
-/// `get_exp_type` is the **owner's** percentage (73 on most species), so the
-/// pet takes the remainder. The owner's own award is then multiplied by that
-/// same ratio — the pet's exp is taken *from* the owner, not minted on top, so
-/// hunting with a pet genuinely costs the player exp.
-///
-/// Returns `(owner_ratio, pet_exp, pet_sp)`. `owner_ratio` is 1.0 with no
-/// eligible pet, which leaves the owner's award untouched.
+/// Returns (`owner_ratio`, `pet_exp`, `pet_sp`). The pet's share is taken out of the
+/// owner's award; `owner_ratio` is 1.0 with no eligible pet.
 pub(crate) fn split_exp_with_pet(
     world: &World,
     owner_oid: i32,
@@ -34,8 +23,6 @@ pub(crate) fn split_exp_with_pet(
     let Some(pet_oid) = pet_of(world, owner_oid) else {
         return (1.0, 0.0, 0.0);
     };
-    // `player.calculateDistance3D(sPet) < PlayerConfig.ALT_PARTY_RANGE` — the
-    // pet only takes a cut while it is near enough to have plausibly helped.
     let range = f64::from(world.cfg.character.alt_party_range);
     if !crate::game_loop::space::distance::distance_3d(world, owner_oid, pet_oid)
         .is_some_and(|d| d < range)
@@ -50,26 +37,15 @@ pub(crate) fn split_exp_with_pet(
         .and_then(|id| world.data.pet_data.get(id))
         .and_then(|t| t.levels.get(&level))
         .map_or(100, |l| l.owner_exp_taken);
-    // "allow possible customizations that would have the pet earning more
-    // than 100% of the owner's exp/sp" — but never a negative owner award.
     let ratio = (f64::from(owner_taken) / 100.0).min(1.0);
-    // A dead pet earns nothing (Java `if (!pet.isDead())`), but the owner's
-    // award is still reduced — Java adjusts it outside that guard, so the exp
-    // is lost rather than returned to the player.
+    // A dead pet earns nothing, but the owner's award is still reduced.
     if is_dead(world, pet_oid) {
         return (ratio, 0.0, 0.0);
     }
     (ratio, exp * (1.0 - ratio), sp * (1.0 - ratio))
 }
 
-/// Java `Pet.addExpAndSp` → `PetStat.addExpAndSp(double)` — award the pet its
-/// cut and level it up.
-///
-/// **A starving pet earns nothing** (`isUncontrollable()` guards `addExp`),
-/// which is a real link between the feeding loop and progression rather than
-/// an incidental check.
-///
-/// Java passes the exp on alone: a pet never gains SP, so `_sp` is dropped.
+/// A starving pet earns nothing, and a pet never gains SP.
 pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, _sp: f64) {
     use network::server_packets::{SmParam, sm_ids};
     let Some(pet_oid) = pet_of(world, owner_oid) else {
@@ -78,8 +54,6 @@ pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, _sp: f64)
     if is_uncontrollable(world, pet_oid) {
         return;
     }
-    // `PetXpRate` / `SinEaterXpRate` — Java picks the Sin Eater's own rate for
-    // that pet and the general one for every other.
     let rate = if (world.script_hooks.is_sin_eater)(world, pet_oid) {
         world.cfg.rates.sin_eater_xp_rate
     } else {
@@ -101,12 +75,8 @@ pub(crate) fn add_pet_exp(world: &mut World, owner_oid: i32, exp: f64, _sp: f64)
     );
 }
 
-/// Java `PlayableStat.addExp(amount)` for a pet: move the exp, capped one
-/// short of the species' row for `MAX_PET_LEVEL`, then set the level the new
-/// total falls in — up **or down**, never below the species' first row.
-///
-/// `false` when the species has no row for `MAX_PET_LEVEL`: Java's
-/// `getPetLevelData(...).getPetMaxExp()` throws there, so nothing is added.
+/// The level follows the exp up or down. `false`, adding nothing, when the
+/// species has no row for `MAX_PET_LEVEL`.
 pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i64) -> bool {
     let Some(pet) = world
         .objects
@@ -115,8 +85,8 @@ pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i
     else {
         return false;
     };
-    // `PetStat.getMaxLevel()`: the pet's exp stops one short of the species'
-    // row for `MAX_PET_LEVEL`, so its level stops one below it.
+    // The exp stops one short of the species' row for `MAX_PET_LEVEL`, so the
+    // level stops one below it.
     let max_level = i32::from(world.data.experience.max_pet_level);
     let npc_id = npc_template_id(world, pet_oid);
     let Some(t) = npc_id.and_then(|id| world.data.pet_data.get(id)) else {
@@ -134,10 +104,6 @@ pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i
         return true;
     }
     let exp = exp.min(exp_cap - 1);
-    // The level whose band holds `exp`, scanned from the species' first row.
-    // A level with no row: `PetStat.getExpForLevel` logs and rethrows the
-    // NPE, so Java's `addExp` dies there with the exp already set and the
-    // level untouched.
     if let Some(p) = world
         .objects
         .get_component_mut::<data::model::components::summons::PetOf>(&pet_oid)
@@ -166,21 +132,16 @@ pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i
     true
 }
 
-/// `setCurrentHp(getMaxHp())` / `setCurrentMp(getMaxMp())`, which do nothing on
-/// a dead summon.
 fn refill_if_alive(world: &mut World, summon_oid: i32) {
     if !is_dead(world, summon_oid) {
         restore_hp_mp(world, summon_oid);
     }
 }
 
-/// Java `PetStat.addLevel(value)` over `PlayableStat.addLevel`: change the
-/// level by `value`, and on an increase refill HP/MP and play the animation.
 fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_level: i32) {
     let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
     };
-    // `PetStat.addLevel` refuses past `getMaxLevel() - 1`.
     if pet.level + value > max_level - 1 {
         return;
     }
@@ -189,9 +150,7 @@ fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_le
     let Some(t) = npc_template_id(world, pet_oid).and_then(|id| world.data.pet_data.get(id)) else {
         return;
     };
-    // The food bar's capacity is per level, so it moves with the level.
     let max_fed = t.max_meal(level);
-    // "Sync up exp with current level".
     let floor = t.exp_for_level(level);
     let past_next = t.levels.get(&(level + 1)).is_some_and(|l| pet.exp >= l.exp);
     if let Some(p) = world
@@ -205,21 +164,15 @@ fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_le
             p.exp = floor;
         }
     }
-    // The new level's stat row is what makes levelling mean anything.
     recalculate_pet_stats(world, pet_oid);
     if increased {
         refill_if_alive(world, pet_oid);
-        // Java sends no system message for a pet level — just the animation.
         let pkt = server_packets::social_action(pet_oid, SOCIAL_LEVEL_UP);
         broadcast::broadcast_including_self(world, owner_oid, &pkt);
     }
     sync_collar_enchant(world, owner_oid, pet_oid);
 }
 
-/// `//add_level` on a pet: Java `PetStat.addLevel(value)` from the admin
-/// handler, then `updateAndBroadcastStatus(1)`. A level the species has no
-/// row for makes Java's `setLevel` throw before anything lands; nothing
-/// happens here either.
 pub(crate) fn admin_add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32) {
     let Some(level) = world
         .objects
@@ -240,9 +193,6 @@ pub(crate) fn admin_add_pet_level(world: &mut World, owner_oid: i32, pet_oid: i3
     super::broadcast_summon_info(world, pet_oid, false);
 }
 
-/// A servitor's `getStat().getExp()`: the summon effect's
-/// `setExp(getExpForLevel(level))` (`maxPetLevel - 1` for a template at or
-/// past the top pet level), or what `//add_level` left.
 pub(crate) fn servitor_exp(world: &World, servitor_oid: i32, template_level: i32) -> i64 {
     if let Some(s) = world
         .objects
@@ -259,12 +209,8 @@ pub(crate) fn servitor_exp(world: &World, servitor_oid: i32, template_level: i32
     world.data.experience.exp_for_level(level)
 }
 
-/// `//add_level` on a servitor: Java's `PlayableStat.addLevel` on its
-/// `SummonStat` — the stat's own level (1 after summoning) moves, capped at
-/// `ExperienceData.getMaxLevel() - 1` (refused at the cap), the exp is pulled
-/// into the new level's band, and a rise refills HP and MP (whose status
-/// broadcast is `updateAndBroadcastStatus(1)`). The level itself shows
-/// nowhere: `Servitor.getLevel()` is the template's.
+/// Moves only the stat's own level (1 after summoning) and exp; the level shown
+/// stays the template's.
 pub(crate) fn admin_add_servitor_level(
     world: &mut World,
     owner_oid: i32,
@@ -292,8 +238,6 @@ pub(crate) fn admin_add_servitor_level(
             return;
         }
     }
-    // J, fixed: `setLevel((byte) value)` cuts a level that is not a byte into
-    // another one; such a command does nothing.
     let Ok(new_level) = i8::try_from(level.saturating_add(value)).map(i32::from) else {
         return;
     };
@@ -321,13 +265,6 @@ pub(crate) fn admin_add_servitor_level(
     super::broadcast_summon_info(world, servitor_oid, false);
 }
 
-/// `PlayerStat.addLevel`'s "Synchronize level with pet if possible": a
-/// level-synced pet moves to its owner's new level, up or down, with full HP
-/// and MP.
-///
-/// Java reads the level's exp and discards it, and plays the level-up
-/// animation on the owner's object id; here the exp follows the level, as
-/// `Pet.spawnPet` does, and the pet plays the animation.
 pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
     let Some(pet_oid) = pet_of(world, owner_oid) else {
         return;
@@ -358,9 +295,8 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
     send_pet_info(world, owner_oid, pet_oid, PetInfoKind::Default);
 }
 
-/// `getControlItem().setEnchantLevel(getLevel())` — the collar's enchant level
-/// *is* the pet's level, which is how the client shows "Wolf Collar +12" and
-/// how a traded pet advertises what it is without being summoned.
+/// The collar's enchant level is the pet's level, which is how the client shows
+/// it.
 pub(crate) fn sync_collar_enchant(world: &mut World, owner_oid: i32, pet_oid: i32) {
     let Some(pet) = world.comp_opt::<PetOf>(pet_oid).copied() else {
         return;
@@ -373,10 +309,8 @@ pub(crate) fn sync_collar_enchant(world: &mut World, owner_oid: i32, pet_oid: i3
     }
 }
 
-/// `SocialAction.LEVEL_UP`.
 const SOCIAL_LEVEL_UP: i32 = 15;
 
-/// Puts a pet at `level`: its experience, its food bar and its stats.
 pub(crate) fn set_pet_level(world: &mut World, pet_oid: i32, level: i32, exp: i64, max_fed: i32) {
     world.comp_edit::<PetOf>(pet_oid, |p| {
         p.level = level;

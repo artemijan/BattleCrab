@@ -1,12 +1,6 @@
-//! TLS for the client ports of the login and the game server.
-//!
-//! TLS 1.3 only: X25519, an Ed25519 server key, AES-128-GCM or
-//! ChaCha20-Poly1305. The client knows the server by the SHA-256 fingerprint of
-//! its public key, so the certificate around that key is made anew at every
-//! start and says nothing: no name, no authority, no date that matters.
-//!
-//! The key file is made by hand ([`key_command`]) and never by a server: one
-//! that replaced a lost key by itself would lock out every client.
+//! TLS 1.3 only. The client pins the SHA-256 fingerprint of the server's public
+//! key, so the certificate is made anew at every start. A server never makes
+//! its key file: replacing a lost key would lock out every client.
 
 use std::io::{Error, ErrorKind, Write};
 use std::path::Path;
@@ -23,17 +17,13 @@ use tokio_rustls::rustls::server::NoServerSessionStorage;
 use tokio_rustls::rustls::{ServerConfig, version::TLS13};
 use tokio_rustls::server::TlsStream;
 
-/// How long a client may take for the handshake.
 pub const HANDSHAKE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// The longest record sent. It fits one TCP segment, so a lost segment holds
-/// up no more than the records it carried.
+/// Fits one TCP segment.
 const MAX_RECORD: usize = 1400;
 
-/// The algorithms of both servers, the preferred one first.
-///
-/// ring has no post-quantum key exchange, hence the deprecation. Neither has
-/// the OpenSSL 1.1.1 of the client.
+/// No post-quantum key exchange: neither ring nor the client's OpenSSL 1.1.1
+/// has it.
 #[expect(deprecated)]
 #[must_use]
 pub fn provider() -> CryptoProvider {
@@ -47,19 +37,15 @@ pub fn provider() -> CryptoProvider {
     }
 }
 
-/// The SHA-256 of a public key (its DER `SubjectPublicKeyInfo`), in hex.
 #[must_use]
 pub fn fingerprint(public_key_info: &[u8]) -> String {
     let hash = Sha256::digest(public_key_info);
     crate::util::hex_string(&hash)
 }
 
-/// The server's private key.
 pub struct ServerKey(KeyPair);
 
 impl ServerKey {
-    /// A new random key.
-    ///
     /// # Panics
     ///
     /// When the system has no randomness to give.
@@ -68,8 +54,6 @@ impl ServerKey {
         Self(KeyPair::generate_for(&PKCS_ED25519).expect("the system has randomness"))
     }
 
-    /// Reads the key file. The error says what to do about it.
-    ///
     /// # Errors
     ///
     /// When the file is missing, cannot be read or holds no Ed25519 key.
@@ -88,8 +72,7 @@ impl ServerKey {
             .map_err(|e| format!("{at} is not an Ed25519 key in PEM: {e}"))
     }
 
-    /// Writes the key to a new file that only its owner can read. A file that
-    /// exists is left alone: it may be the key the clients know.
+    /// An existing file is left alone: it may be the key the clients know.
     ///
     /// # Errors
     ///
@@ -104,14 +87,11 @@ impl ServerKey {
             .write_all(self.0.serialize_pem().as_bytes())
     }
 
-    /// What the client knows the server by.
     #[must_use]
     pub fn fingerprint(&self) -> String {
         fingerprint(&self.0.subject_public_key_info())
     }
 
-    /// What a listener needs to serve TLS under this key.
-    ///
     /// # Panics
     ///
     /// When the TLS library refuses the key or our settings.
@@ -128,18 +108,14 @@ impl ServerKey {
             .with_single_cert(vec![certificate.der().clone()], key.into())
             .expect("the certificate is of this key");
         config.max_fragment_size = Some(MAX_RECORD);
-        // Every connection makes its own keys: nothing to resume, nothing kept.
         config.send_tls13_tickets = 0;
         config.session_storage = Arc::new(NoServerSessionStorage {});
         TlsAcceptor::from(Arc::new(config))
     }
 }
 
-/// A client's connection, as a server sees it.
 pub type ServerStream = TlsStream<TcpStream>;
 
-/// The server's half of the handshake, within [`HANDSHAKE_TIMEOUT`].
-///
 /// # Errors
 ///
 /// When the handshake fails or takes too long.
@@ -154,8 +130,6 @@ pub async fn accept(acceptor: &TlsAcceptor, stream: TcpStream) -> std::io::Resul
         })
 }
 
-/// The login server's key commands: `--make-tls-key FILE` and
-/// `--tls-fingerprint FILE`. `None` when `args` hold neither.
 #[must_use]
 pub fn key_command(args: &[String]) -> Option<Result<String, String>> {
     let [command, file] = args else {

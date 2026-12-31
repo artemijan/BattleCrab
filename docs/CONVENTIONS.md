@@ -118,9 +118,21 @@ closures. A few lines pasted into functions that otherwise differ are counted by
 limits only go down.
 
 **All of `clippy::pedantic` is on,** from `[workspace.lints.clippy]` in the root
-`Cargo.toml`, so the IDE, the pre-commit hook and CI all check it. Four lints
-are allowed there under a TODO. Where code is right as it is, put an
+`Cargo.toml`, so the IDE, the pre-commit hook and CI all check it. Where code is right as it is, put an
 `#[expect(clippy::…, reason = "…")]` on that one place.
+
+**Comments are for what the code cannot say.** The names explain the rest; when
+a function needs a comment to say what it does, give it a better name. Worth a
+sentence or two:
+
+- a rule of the game or the protocol that looks like a mistake;
+- an order that must hold, a race, a way to duplicate an item;
+- a unit, what -1 or 0 means, what the parts of a tuple are;
+- a public function that is complicated: what its caller must know.
+
+Leave out what Java's class or method is called, what the code used to do,
+labels over constants, file headers that repeat the file name, and who wrote it
+when: git knows. `TODO(<tag>)`, `# Errors`, `# Panics` and `# Safety` stay.
 
 **Functions stay under 300 lines.** Clippy enforces it. The limits in
 `clippy.toml` only go down.
@@ -137,20 +149,13 @@ questions about how something should work.
 
 - **Names match.** A Java class name usually gives the Rust module:
   `SkillTreeData` → `data::skill_tree`. Script folders match too.
-- **Each module's header names the Java class it follows,** and any deliberate
-  difference:
-
-  ```rust
-  //! `org.l2jmobius.gameserver.model.World` — the single owner of all mutable
-  //! game state. Only the game thread touches it, so it holds no locks.
-  ```
-
 - **Java hides effects in overrides.** Check the whole `Player`/`Creature`
   chain: `Player.setTarget(null)` also broadcasts `TargetUnselected`, and
   nothing at the call shows it.
-- **Skipping something? Mark it** with a `TODO(<tag>)` where it belongs, saying
-  what Java does. A test lists these marks and fails when the list changes.
-- **Fixing a Java bug? Say so** in the comment, with what Java does wrong.
+- **Skipping something? Mark it** with a `TODO(<tag>)` where it belongs. A test
+  lists these marks and fails when the list changes.
+- **Fixing a Java bug? Say so** in the commit message, and prove the right
+  behaviour with a test.
 
 How Java's building blocks look here:
 
@@ -162,11 +167,6 @@ How Java's building blocks look here:
 | `synchronized`, thread pools | One game thread, and a timer queue |
 | `getInstance()` singletons | Fields of `World` |
 | Scripts compiled at run time | Scripts compiled into the server |
-
-Comments mention labels such as `F176`, `R95`, `G19` or `PLAN_…`. They name
-items of old work plans, and the comment itself says what matters. The `F` and
-`R` lists can still be read with
-`git show 3bab03ee7:docs/PLAN_SALVATION.md`. Don't add new labels.
 
 ## Database code
 

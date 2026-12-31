@@ -1,9 +1,3 @@
-//! Befitting Of The Status (10814) — port of
-//! `dist/game/data/scripts/quests/Q10814_BefittingOfTheStatus/`: five hair
-//! accessories for Galladucci's tiara and certificate, once, from 99 while
-//! Lionel's first test is on. F176 on the start button. F237: the same
-//! accessory could be handed in twice by its link.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, MinLevel},
@@ -24,14 +18,12 @@ const HATS: [i32; 16] = [
 const MIN_LEVEL: i32 = 99;
 
 const MAIN: &str = "Q10811_ExaltedOneWhoFacesTheLimit";
-/// The accessories handed in so far.
 fn handed_in(ctx: &QuestCtx) -> Vec<i32> {
     (1..=5)
         .map(|slot| ctx.get_int(&format!("slot{slot}")))
         .filter(|&item| item != 0)
         .collect()
 }
-/// Galladucci's page: what was brought, and a button for each accessory that was not.
 fn item_list(ctx: &QuestCtx) -> String {
     let given = handed_in(ctx);
     let mut page = ctx.get_htm(&format!("list-0{}.html", given.len() + 1));
@@ -49,13 +41,11 @@ fn item_list(ctx: &QuestCtx) -> String {
     page.replace("%itemList%", &buttons)
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "30097-09.htm"),
     (Begun(MAIN), "30097-05.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "30097-01.htm"),
     (ANY, At(6), "30097-07.html"),
@@ -122,7 +112,6 @@ impl QuestScript for Q10814BefittingOfTheStatus {
                 ctx.take_items(item, 1);
                 let brought = given.len().to_i32() + 1;
                 ctx.set_var(&format!("slot{brought}"), item.to_string());
-                // Java's `setCond(cond + 1)`: no step sound.
                 ctx.set_cond(brought + 1, false);
                 return Some(if brought == 5 {
                     "30097-07.html".to_string()

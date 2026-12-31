@@ -1,16 +1,9 @@
-//! `AttributeSystem.ini` (Java `AttributeSystemConfig`): the chance, in
-//! percent, that one attribute stone, crystal or jewel takes, by the item's
-//! grade and the kind of stone.
-
 use commons::config::{IniSection, PropertiesParser};
 
-/// The grades with a row, in `ElementalAttributeData.CHANCE_TABLE` order.
 pub const GRADES: [&str; 6] = ["S", "S80", "S84", "R", "R95", "R99"];
 
-/// The columns, in `CHANCE_TABLE` order: weapon then armor for each kind.
 pub const KINDS: [&str; 5] = ["Stone", "Crystal", "StoneSuper", "CrystalSuper", "Jewel"];
 
-/// Java's defaults, row by grade, columns as [`KINDS`] (weapon, armor).
 const DEFAULTS: [[i32; 10]; 6] = [
     [50, 60, 30, 50, 100, 100, 80, 100, 100, 100],
     [50, 80, 40, 70, 100, 100, 90, 100, 100, 100],
@@ -22,8 +15,8 @@ const DEFAULTS: [[i32; 10]; 6] = [
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct AttributeSystemConfig {
-    /// `ElementalAttributeData.CHANCE_TABLE`: by grade row, then
-    /// `{Weapon,Armor}{Stone,Crystal,StoneSuper,CrystalSuper,Jewel}`.
+    /// Percent by grade row, then weapon and armor for each of Stone, Crystal,
+    /// `StoneSuper`, `CrystalSuper`, Jewel.
     pub chance: [[i32; 10]; 6],
 }
 
@@ -55,8 +48,6 @@ impl IniSection for AttributeSystemConfig {
 mod tests {
     use super::*;
 
-    /// `{grade}{Weapon|Armor}{kind}` picks one cell of the table; the rest keep
-    /// their defaults.
     #[test]
     fn a_key_sets_the_cell_of_its_grade_side_and_kind() {
         let cfg = AttributeSystemConfig::from_parser(&PropertiesParser::from_content(

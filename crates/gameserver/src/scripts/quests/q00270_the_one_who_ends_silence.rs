@@ -1,10 +1,3 @@
-//! The One Who Ends Silence (270) — port of
-//! `dist/game/data/scripts/quests/Q00270_TheOneWhoEndsSilence/`: Greymore,
-//! from 82 and after Secret Mission (10288), trades Tattered Monk Clothes
-//! from the Monastery of Silence by the hundred, up to five hundred at a
-//! time, for Icarus recipes, pieces and enchant scrolls. F176: the start
-//! button did not check the state; the port answers only a new quest.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
@@ -24,20 +17,19 @@ const MOBS: [i32; 10] = [
     22790, 22791, 22793, 22794, 22795, 22796, 22797, 22798, 22799, 22800,
 ];
 
-/// Each monster's chance out of 1000, and whether a missed roll still gives
-/// one.
+/// Chance out of 1000, and whether a missed roll still gives one.
 fn drop_of(npc_id: i32) -> Option<(i32, bool)> {
     Some(match npc_id {
-        22790 => (57, false),  // Seeker Solina
-        22791 => (55, false),  // Savior Solina
-        22793 => (59, false),  // Ascetic Solina
-        22794 => (698, false), // Divinity Judge
-        22795 => (735, false), // Divinity Manager
-        22796 => (903, false), // Divinity Supervisor
-        22797 => (811, false), // Divinity Worshipper
-        22798 => (884, true),  // Divinity Protector
-        22799 => (893, true),  // Divinity Fighter
-        22800 => (953, true),  // Divinity Magus
+        22790 => (57, false),
+        22791 => (55, false),
+        22793 => (59, false),
+        22794 => (698, false),
+        22795 => (735, false),
+        22796 => (903, false),
+        22797 => (811, false),
+        22798 => (884, true),
+        22799 => (893, true),
+        22800 => (953, true),
         _ => return None,
     })
 }
@@ -47,7 +39,6 @@ fn one_of(ctx: &mut QuestCtx, first: i32) {
     ctx.give_items(item, 1);
 }
 
-/// A recipe `chance` times out of 1000, else a piece.
 fn recipe_or_piece(ctx: &mut QuestCtx, chance: i32) {
     let first = if ctx.roll(1000) < chance {
         RECIPE
@@ -57,7 +48,6 @@ fn recipe_or_piece(ctx: &mut QuestCtx, chance: i32) {
     one_of(ctx, first);
 }
 
-/// Java `rewardScroll(player, type)`.
 fn reward_scroll(ctx: &mut QuestCtx, kind: i32) {
     let (bound, steps) = match kind {
         1 => (100, [1, 28, 61]),
@@ -96,7 +86,6 @@ fn reward_300(ctx: &mut QuestCtx) {
     reward_scroll(ctx, 3);
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32757-03.html"),
     (
@@ -141,7 +130,6 @@ impl QuestScript for Q00270TheOneWhoEndsSilence {
         let rags = ctx.quest_items_count(TATTERED_MONK_CLOTHES);
         let page = match event {
             "32757-02.htm" | "32757-04.html" => {
-                // Java checks the level and 10288 only, whatever the state.
                 if self.start_condition_html(ctx).is_some() {
                     return None;
                 }

@@ -1,9 +1,3 @@
-//! Time To Recover (10840) — port of
-//! `dist/game/data/scripts/quests/Q10840_TimeToRecover/`: two hundred and
-//! fifty of the Embryo, for Sherry's report, once, from 101 with the Blackbird
-//! seal in the bag. F176 on the start button. F237: the last button paid at
-//! any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Holds, MinLevel},
@@ -26,13 +20,11 @@ const DEFEAT_THE_EMBRYO_3: (i32, bool) = (584_011, true);
 
 const NEEDED: i32 = 250;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34066-00.htm"),
     (Holds(BLACKBIRD_SEAL, 1), "34066-03.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("34066-02.htm", Show),
     ("34066-04.htm", Show),
@@ -51,7 +43,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "34066-01.htm"),
     (ANY, At(1), "34066-06.html"),

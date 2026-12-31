@@ -1,5 +1,3 @@
-//! The automatic weekly siege schedule (G24 slice 1).
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -16,11 +14,9 @@ fn weekday_of(millis: i64) -> u32 {
     (millis.div_euclid(DAY_MS) + 3).rem_euclid(7).to_u32()
 }
 
-/// `next_siege_millis` lands strictly in the future, on the target weekday, at
-/// `hour`:00 UTC, within a week.
 #[test]
 fn next_siege_is_the_next_matching_weekday_and_hour() {
-    // A fixed reference: 1970-01-01 00:00 UTC was a Thursday (weekday 3).
+    // 1970-01-01 00:00 UTC was a Thursday (weekday 3).
     let thursday_midnight = 0i64;
     assert_eq!(weekday_of(thursday_midnight), 3, "epoch is Thursday");
 
@@ -49,7 +45,6 @@ fn next_siege_is_the_next_matching_weekday_and_hour() {
 fn schedule_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = combat_test_world();
     world.castles = vec![castle_row(1, "Gludio"), castle_row(2, "Dion")];
-    // Castle 1 has a challenger, or its siege would be called off.
     world.sieges.insert(1, siege_with_attacker(1));
     world.sieges.insert(2, Siege::new(2));
     world.data.siege_schedule.insert(
@@ -60,7 +55,6 @@ fn schedule_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
             enabled: true,
         },
     );
-    // Castle 2 is disabled — it must not be armed.
     world.data.siege_schedule.insert(
         2,
         SiegeScheduleEntry {
@@ -76,13 +70,6 @@ fn pending_siege_starts(world: &World) -> usize {
     armed_tasks(world, |t| matches!(t, ScheduledTask::SiegeStart { .. }))
 }
 
-/// Boot arms exactly one auto-task per *enabled* castle (the disabled one is
-/// skipped), and a hop days out **re-arms rather than starting**.
-///
-/// This replaced an assertion that the first firing started the siege outright.
-/// That was the old one-shot design, and it is exactly what made the owner's
-/// chosen hour unreachable: a task armed against the fixed schedule could never
-/// notice a date set after it was armed.
 #[test]
 fn boot_arms_enabled_castles_and_a_distant_hop_only_re_arms() {
     let (mut world, _db, _l) = schedule_world();
@@ -94,8 +81,8 @@ fn boot_arms_enabled_castles_and_a_distant_hop_only_re_arms() {
         "only the enabled castle is armed"
     );
 
-    // (Calling the handler directly leaves the boot-armed task in the heap —
-    // production drains it first — so measure the *delta* each firing adds.)
+    // Calling the handler directly leaves the boot-armed task in the heap, so
+    // measure the delta each firing adds.
     assert!(!world.sieges[&1].in_progress);
     let before = pending_siege_starts(&world);
     let now = commons::util::now_millis();
@@ -111,17 +98,12 @@ fn boot_arms_enabled_castles_and_a_distant_hop_only_re_arms() {
     );
 }
 
-/// The ladder walks down Java's rungs and only then starts. Driven with an
-/// explicit clock: each step sets "now" to the rung distance and checks the
-/// chain has not fired early.
 #[test]
 fn the_auto_task_ladder_starts_only_once_the_date_passes() {
     let (mut world, _db, _l) = schedule_world();
     let siege_at = next_siege_millis(commons::util::now_millis(), 6, 16);
 
-    // Every rung above zero must re-arm without starting. 13_600_000 is Java's
-    // registration-close rung — its comment claims "1 hr" but the literal is
-    // 3 h 46 m 40 s, and the value is what retail runs on.
+    // 13_600_000 ms (3 h 46 m 40 s, not 1 h) is the registration-close rung.
     for remaining in [
         2 * DAY_MS,
         DAY_MS - 1,
@@ -132,8 +114,6 @@ fn the_auto_task_ladder_starts_only_once_the_date_passes() {
     ] {
         let (mut w, _d, _l) = schedule_world();
         w.sieges.insert(1, siege_with_attacker(1));
-        // The stored date is what the chain reads; boot stamps it in
-        // production, and this test drives `run_auto_task` directly.
         w.castle_mut(1).unwrap().siege_date = siege_at;
         crate::game_loop::siege::run_auto_task(&mut w, 1, siege_at - remaining);
         assert!(
@@ -147,7 +127,6 @@ fn the_auto_task_ladder_starts_only_once_the_date_passes() {
         );
     }
 
-    // Once the moment has passed, it starts.
     world.castle_mut(1).unwrap().siege_date = siege_at;
     crate::game_loop::siege::run_auto_task(&mut world, 1, siege_at + 1);
     assert!(
@@ -156,12 +135,6 @@ fn the_auto_task_ladder_starts_only_once_the_date_passes() {
     );
 }
 
-/// **The feature.** An hour chosen by the castle owner *after* the chain was
-/// armed is honored, because every hop re-reads the date.
-///
-/// Under the old one-shot timer the task was pinned to the `SiegeSchedule.xml`
-/// hour at arming time, so a later choice changed the `SiegeInfo` window and the
-/// registration cut-off but never the moment the siege actually began.
 #[test]
 fn an_hour_chosen_after_arming_is_honoured() {
     let (mut world, _db, _l) = schedule_world();
@@ -170,23 +143,17 @@ fn an_hour_chosen_after_arming_is_honoured() {
 
     crate::game_loop::siege::schedule_all_at_boot(&mut world);
 
-    // The owner picks the *other* dist hour, 20:00 — four hours after the
-    // fixed slot the chain was armed against. Derived from `fixed` rather than
-    // from a second `next_siege_millis(now, 6, 20)`: between 16:00 and 20:00 on
-    // a Sunday that call returns *today* 20:00 while `fixed` has already rolled
-    // to next week, so the "later hour" the test needs would be earlier.
+    // Derived from `fixed`: on a Sunday between 16:00 and 20:00, a second
+    // `next_siege_millis(.., 20)` returns today, which is before `fixed`.
     let chosen = fixed + 4 * 60 * 60 * 1000;
     world.castle_mut(1).unwrap().siege_date = chosen;
 
-    // At the old fixed moment the siege must NOT begin — the chain re-reads and
-    // sees the chosen date still ahead.
     crate::game_loop::siege::run_auto_task(&mut world, 1, fixed + 1);
     assert!(
         !world.sieges[&1].in_progress,
         "the fixed hour no longer starts the siege once an hour was chosen"
     );
 
-    // At the chosen moment it does.
     crate::game_loop::siege::run_auto_task(&mut world, 1, chosen + 1);
     assert!(
         world.sieges[&1].in_progress,
@@ -194,9 +161,6 @@ fn an_hour_chosen_after_arming_is_honoured() {
     );
 }
 
-/// A siege ending reopens the owner's hour-picking window for 24 h (Java
-/// `saveCastleSiege`). Without this half the window never opens on its own —
-/// `regTimeOver` defaults to `true` — and hour-picking stays dormant.
 #[test]
 fn ending_a_siege_reopens_the_hour_picking_window() {
     let (mut world, _db, _l) = schedule_world();
@@ -218,12 +182,6 @@ fn ending_a_siege_reopens_the_hour_picking_window() {
     );
 }
 
-/// `ExShowCastleInfo` reports live ownership rather than the static
-/// all-unowned list it sent until 2026-08-05.
-///
-/// The overlay is what the world map draws, so every field is a visible claim:
-/// who holds the castle, what it taxes, when it is next besieged, and whether
-/// a siege is running right now.
 #[test]
 fn castle_info_overlay_carries_owner_tax_and_siege() {
     let (mut world, ..) = test_world();
@@ -235,8 +193,8 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
         },
         castle_row(2, "Dion"),
     ];
-    // Gludio is held; Dion is not. A castle with no owning clan must still
-    // occupy its slot with an empty name, or every field after it shifts.
+    // A castle with no owning clan still occupies its slot with an empty name,
+    // or every later field shifts.
     let owner = Clan {
         castle_id: 1,
         ..test_clan(10, 100)
@@ -252,9 +210,9 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
     let mut r = commons::network::PacketReader::new(&pkt[3..]);
     assert_eq!(r.read_i32().unwrap(), 2, "one entry per castle in the list");
 
-    // An unowned castle writes an empty name. The tax follows the side (Dark,
-    // Neutral), whose ordinal comes last. The siege date is in SECONDS, not the
-    // millis it is stored as, and 0 when none is scheduled.
+    // An unowned castle writes an empty name. The tax follows the side, whose
+    // ordinal comes last. The siege date is in seconds, not the stored millis,
+    // and 0 when none is scheduled.
     for (castle, id, owner, tax, siege_date, under_siege, side) in [
         ("Gludio", 1, "Clan10", 8, 1_700_000_000, 1, 2),
         ("Dion", 2, "", 15, 0, 0, 0),
@@ -268,15 +226,6 @@ fn castle_info_overlay_carries_owner_tax_and_siege() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// The siege-zone fame task
-// ---------------------------------------------------------------------------
-
-/// `SiegeZone.onEnter` → `startFameTask`, `FameTask.run`, `stopFameTask`.
-///
-/// Everything about this is inert on the shipped dist, where
-/// `CastleZoneFameAquirePoints = 0` — so the test raises the amount, which is
-/// exactly the operator change the port has to keep working.
 #[test]
 fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     use data::model::siege::{Siege, SiegeClanType};
@@ -293,11 +242,8 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
         world.data.zone_data = data::zone_data::ZoneData::load_from(DIST).into();
         world.cfg.character.castle_zone_fame_task_frequency = 300;
         world.cfg.character.castle_zone_fame_acquire_points = 125;
-        // `Player.setFame` clamps to `[0, MaxPersonalFamePoints]`, and this
-        // dist ships **0** — fame is disabled there, so the award below would
-        // be clamped straight back. Raised here so the *task* is what this
-        // test measures; the clamp itself is pinned in
-        // `character_config_tests::fame_is_clamped_to_max_personal_fame_points`.
+        // The dist ships `MaxPersonalFamePoints` 0, which would clamp the award
+        // away; raise it.
         world.cfg.character.max_personal_fame_points = 1_000_000;
         world.cfg.character.fame_for_dead_players = false;
         let rx = ingame_caster(&mut world, CID, PLAYER, POS.0, POS.1);
@@ -315,14 +261,10 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
         zones::revalidate_zone(&mut world, PLAYER, true);
         (world, rx)
     };
-    // A level-40 Gladiator: `startFameTask` wants level 40 and the second
-    // class.
     let build = || build_at(40, 2);
 
     let fame = |w: &World| w.player(PLAYER).fame;
 
-    // `startFameTask`: below level 40, or before the second class, nothing is
-    // armed.
     for (level, class_id) in [(39, 2), (40, 1)] {
         let (world, _rx) = build_at(level, class_id);
         assert!(
@@ -331,7 +273,6 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
         );
     }
 
-    // Entering the zone arms the task; it pays on the configured cadence.
     let (mut world, mut rx) = build();
     assert!(
         world.siege_fame_armed.contains_key(&PLAYER),
@@ -345,12 +286,9 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
         &drain(&mut rx),
         sm_ids::YOU_HAVE_ACQUIRED_S1_FAME
     ));
-    // It re-arms, so a second period pays again.
     advance_world(&mut world, 3001);
     assert_eq!(fame(&world), 250, "and it keeps ticking");
 
-    // Walking out ends it — the task notices at its next firing and stops
-    // re-arming, which is this port's stand-in for `stopFameTask()`.
     let (mut world, _rx) = build();
     world.position_mut(PLAYER).x = 0;
     advance_world(&mut world, 3001);
@@ -360,8 +298,8 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
         "and the task is not re-armed"
     );
 
-    // A corpse in the zone is skipped while `FameForDeadPlayers` is off, but
-    // the task keeps running — Java only skips the payment, not the task.
+    // A corpse is skipped while `FameForDeadPlayers` is off, but the task keeps
+    // running.
     let (mut world, _rx) = build();
     world.vitals_mut(PLAYER).dead = true;
     advance_world(&mut world, 3001);
@@ -371,10 +309,9 @@ fn a_participant_standing_in_the_siege_zone_earns_fame_until_they_leave() {
     assert_eq!(fame(&world), 125, "…but earns again once it stands up");
 }
 
-/// Audit 1.5: Java `setNextSiegeDate` sets the schedule's weekday and hour in
-/// the base date's week (Sunday to Saturday) and, if that is behind now, adds
-/// `SiegeCycle` (2) weeks. A siege ending on its Sunday is next fought two
-/// Sundays on; a stored date still ahead is kept.
+/// The next siege is the schedule's weekday and hour in the base date's week
+/// (Sunday to Saturday), plus `SiegeCycle` (2) weeks if that is past; a stored
+/// date still ahead is kept.
 #[test]
 fn the_next_castle_siege_is_two_weeks_on() {
     use crate::game_loop::siege::next_siege_date;
@@ -383,22 +320,15 @@ fn the_next_castle_siege_is_two_weeks_on() {
     let slot = sunday + 16 * HOUR_MS;
     let ended = slot + 2 * HOUR_MS;
     assert_eq!(next_siege_date(slot, ended, 6, 16, 2), slot + 14 * DAY_MS);
-    // Corrected on the Wednesday after: that week's Sunday is behind too.
     let wednesday = sunday + 3 * DAY_MS;
     assert_eq!(next_siege_date(0, wednesday, 6, 16, 2), slot + 14 * DAY_MS);
-    // Corrected on a Saturday: the week's Sunday (6 days back) plus two weeks.
     let saturday = sunday + 6 * DAY_MS;
     assert_eq!(next_siege_date(0, saturday, 6, 16, 2), slot + 14 * DAY_MS);
-    // A stored date still ahead stays where it is.
     let ahead = slot + 14 * DAY_MS;
     assert_eq!(next_siege_date(ahead, ended, 6, 16, 2), ahead);
-    // The cycle is the config's.
     assert_eq!(next_siege_date(slot, ended, 6, 16, 1), slot + 7 * DAY_MS);
 }
 
-/// `startAutoTask` → `correctSiegeDateTime` + `loadSiegeClan`: a date the
-/// server slept through is moved on (and announced), and the owner joins the
-/// roster.
 #[test]
 fn the_auto_task_corrects_a_missed_date_and_seats_the_owner() {
     let (mut world, _db, _l) = schedule_world();
@@ -412,7 +342,7 @@ fn the_auto_task_corrects_a_missed_date_and_seats_the_owner() {
     let mut rx = ingame_player(&mut world, 9, 9009, 0, 0, 0);
     drain(&mut rx);
 
-    let now = sunday + 2 * DAY_MS; // the Tuesday after
+    let now = sunday + 2 * DAY_MS;
     crate::game_loop::siege::start_auto_task(&mut world, 1, now);
 
     let c = world.castle(1).unwrap();
@@ -424,10 +354,6 @@ fn the_auto_task_corrects_a_missed_date_and_seats_the_owner() {
     assert!(world.sieges[&1].is_defender(10), "the owner is seated");
 }
 
-/// Audit 2.1: Java keeps `_isRegistrationOver` from the registration-close
-/// rung until the siege ends, so a clan registering during the siege is told
-/// the deadline has passed. The stored date now stays behind the clock until
-/// `endSiege` books the next one.
 #[test]
 fn registering_during_a_siege_hears_the_deadline_has_passed() {
     use crate::game_loop::siege::{RegisterOutcome, check_can_register, is_registration_over};

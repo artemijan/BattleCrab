@@ -1,40 +1,16 @@
-# CI/CD: every push to `main` goes build -> test -> deploy; pull requests run
-# build + test only. Production (battlecrab.com) is the Salvation server.
-# A push that changes nothing the host receives — tests, docs, this folder —
-# is built and tested but not deployed: a deploy restarts the game server
-# (the `changes` job below; run the workflow by hand to deploy anyway).
-# The Interlude server is kept on the `interlude` branch, which neither runs
-# here nor deploys: deploy it by hand with ./deploy.sh from a checkout.
+# A deploy restarts the live game server. The `interlude` branch never deploys
+# from here: run ./deploy.sh from a checkout.
 #
-# The deploy job needs a GitHub Environment named "production" carrying the
-# deploy.env settings (see deploy.env.example), NAMED EXACTLY as they appear in
-# that file; they are written into a deploy.env on the runner. Passwords, tokens
-# and keys are secrets. Hosts, users, paths and the like may be variables, whose
-# values GitHub prints with each step that uses them. The scripts themselves
-# print little; a deploy's full output is kept on the server (deploy-output.sh).
-# Plus one extra secret that is not a deploy.env variable:
+# The "production" environment carries the deploy.env settings under the same
+# names, plus the secret DEPLOY_SSH_KEY (whole OpenSSH PEM file, authorized for
+# REMOTE_USER on every host). Passwords, tokens and keys must be secrets:
+# GitHub prints the values of variables.
 #
-#   DEPLOY_SSH_KEY   Private key (OpenSSH PEM, the whole file including the
-#                    BEGIN/END lines) authorized for REMOTE_USER on every host
-#                    (REMOTE_HOST, or LOGIN_HOST / GAME_HOST / DASHBOARD_HOST).
+# `build-release` runs other people's build code, so it gets no secrets: its
+# TURNSTILE_SITE_KEY and TARGET_TRIPLE are variables of the REPOSITORY.
 #
-# and SSH_KNOWN_HOSTS (described in deploy.env.example) is required here: the
-# server's own host key, so that a deploy never trusts whoever answers.
-#
-# Secrets stay away from code that does not need them. `build-release` compiles
-# everything a deploy ships, with other people's crates and npm packages, and has
-# no access to the environment. The public values baked into the build,
-# TURNSTILE_SITE_KEY and TARGET_TRIPLE, are therefore variables of the
-# REPOSITORY. `deploy` unpacks the result and has the server's secrets;
-# `deploy-web` has only Cloudflare's token.
-#
-# Every action is pinned to a commit and every tool to a version: a tag can be
-# moved to other code by whoever takes over its repository. To update one, look
-# the tag up with `git ls-remote https://github.com/OWNER/REPO` and change the
-# commit and the comment together.
-#
-# The deploy scripts are the same ones used for manual deploys from a
-# workstation; CI only reconstructs deploy.env and the SSH key, then runs them.
+# Actions are pinned to commits because a tag can be moved to other code. Update
+# the commit and its version comment together.
 
 name: CI/CD
 
@@ -45,7 +21,6 @@ on:
     branches: [main]
   workflow_dispatch:
 
-# The token GitHub gives each job may read the code and nothing else.
 permissions:
   contents: read
 
@@ -54,10 +29,6 @@ env:
   BUN_VERSION: "1.3.14"
 
 jobs:
-  # The tests are compiled once into a nextest archive, then run in four
-  # shards side by side (`--partition hash:i/4`). Debug info is off on CI: the big
-  # test binaries link much faster, and a failure's backtrace keeps function
-  # names (only line numbers are lost).
   build-test:
     name: Build & test
     runs-on: ubuntu-latest
@@ -69,9 +40,6 @@ jobs:
         with:
           persist-credentials: false
 
-      # Caches compiled dependencies (not workspace crates) keyed on
-      # Cargo.lock; cache-on-failure keeps the warm cache even when tests fail,
-      # so a fix-up push doesn't recompile the world.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
@@ -81,8 +49,6 @@ jobs:
         with:
           tool: nextest@0.9.140
 
-      # nextest compiles every test binary the suite needs, so there is no
-      # separate `cargo build` (the deploy job builds the release binaries).
       - name: Build test archive
         run: cargo nextest archive --workspace --locked --archive-file tests.tar.zst
 
@@ -110,9 +76,6 @@ jobs:
           bun install --frozen-lockfile
           bun run typecheck
 
-      # The browser is the one that belongs to the Playwright version in bun.lock,
-      # so it changes only with that file. A missing browser or build fails the
-      # tests here; on a workstation it only skips them.
       - name: Website tests
         working-directory: web/dashboard
         run: |
@@ -120,17 +83,13 @@ jobs:
           ./node_modules/.bin/playwright install --with-deps --no-shell chromium
           bun run test
 
-      # The API's tests that are #[ignore]d because they need the website built
-      # above. `--workspace` and a filter rather than `-p`: other features would
-      # compile the dependencies again.
+      # A filter rather than `-p`, which would compile the dependencies again.
       - name: Dashboard API tests with the built website
         run: >-
           cargo nextest run --workspace --locked --profile ci
           --run-ignored only -E 'package(dashboard_api)'
 
-  # Each shard runs a quarter of the suite from the archive. The checkout is
-  # needed: the tests read the datapack (dist/), migrations and sources from
-  # the workspace, at the same path the archive was built in.
+  # The checkout is needed: tests read dist/, migrations and sources.
   test:
     name: Test (${{ matrix.shard }}/4)
     needs: build-test
@@ -140,9 +99,8 @@ jobs:
       fail-fast: false
       matrix:
         shard: [1, 2, 3, 4]
-    # The PostgreSQL run (L2R_TEST_DATABASE_URL, commons::db::testing) is off
-    # for now (2026-12-24); to bring it back, add a postgres service here and
-    # a second sharded run with that variable set.
+    # The PostgreSQL run is off; to bring it back, add a postgres service and a
+    # second sharded run with L2R_TEST_DATABASE_URL set.
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -171,10 +129,6 @@ jobs:
           path: target/nextest/ci/junit.xml
           if-no-files-found: ignore
 
-  # Source-only gates, side by side with the build so they add nothing to the
-  # critical path: duplicated code (`cargo dupes check` against
-  # dupes.toml) and unused dependencies (`cargo shear`). Neither
-  # compiles anything. See docs/CONVENTIONS.md.
   source-checks:
     name: Dupes & shear
     runs-on: ubuntu-latest
@@ -189,8 +143,7 @@ jobs:
         with:
           tool: cargo-shear@1.14.1
 
-      # cargo-dupes publishes no prebuilt binaries, so it is built once from
-      # crates.io and the binary cached by version; bump both together.
+      # Bump the version in the cache key and the install together.
       - name: Cache cargo-dupes
         id: dupes-cache
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
@@ -211,13 +164,8 @@ jobs:
       - name: Unused dependencies
         run: cargo shear
 
-  # What the pre-commit hook checks, for commits that skipped it: formatting,
-  # and clippy with every warning an error, which includes the function-size
-  # ratchets (docs/CONVENTIONS.md). The toolchain is pinned: a newer
-  # clippy brings new lints, and with `-D warnings` the runner image's next
-  # update would fail a push that changed nothing. Raise it together with the
-  # local toolchain. No cache on purpose: the repository's 10 GB are full, and
-  # this job runs beside the longer build.
+  # The toolchain is pinned because new clippy lints would fail unchanged code;
+  # raise it with the local one. No cache: the repository's 10 GB are full.
   lint:
     name: Fmt & clippy
     runs-on: ubuntu-latest
@@ -239,11 +187,8 @@ jobs:
       - name: Clippy
         run: cargo clippy --workspace --all-targets --all-features --locked -- -D warnings
 
-  # Does this push change anything a deploy would send to the host? Not when
-  # every changed file is a test (a `tests/` folder or a `tests.rs`, which are
-  # compiled only under `cfg(test)`), documentation, or CI configuration.
-  # Anything it cannot tell — a manual run, a first push, a missing base
-  # commit — deploys.
+  # A deploy restarts the game server, so a push of only tests, docs or CI files
+  # does not deploy. When in doubt (manual run, no base commit) it deploys.
   changes:
     name: Changes
     runs-on: ubuntu-latest
@@ -273,8 +218,6 @@ jobs:
           fi
           echo "deploy=$deploy" >> "$GITHUB_OUTPUT"
 
-  # What a deploy ships, built without any secret: see the header. Runs beside the
-  # tests; `deploy` waits for both.
   build-release:
     name: Build release
     needs: changes
@@ -296,9 +239,6 @@ jobs:
       - name: Install the toolchain
         run: rustup toolchain install "$RUSTUP_TOOLCHAIN" --profile minimal --target "$TARGET_TRIPLE"
 
-      # Separate cache from build-test (rust-cache keys on the job id): this
-      # job compiles release artifacts for the zigbuild cross target, which
-      # would only pollute the test job's debug cache.
       - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
         with:
           cache-on-failure: true
@@ -314,7 +254,6 @@ jobs:
           key: bun-${{ runner.os }}-${{ hashFiles('web/dashboard/bun.lock') }}
           restore-keys: bun-${{ runner.os }}-
 
-      # The ziglang wheel is ~50MB; keep pip's download cache warm.
       - name: Cache pip downloads
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
@@ -322,14 +261,10 @@ jobs:
           key: pip-cargo-zigbuild-${{ runner.os }}-${{ hashFiles('.github/zigbuild-requirements.txt') }}
 
       - name: Install cargo-zigbuild (bundles zig)
-        # The PyPI package ships the cargo-zigbuild binary and pulls in the
-        # ziglang wheel, which cargo-zigbuild finds on its own — no system zig
-        # needed. Versions and checksums are in the requirements file.
-        # ~/.local/bin is already on PATH on GitHub runners.
         run: |
           pip3 install --user --break-system-packages --only-binary :all: \
             --require-hashes -r .github/zigbuild-requirements.txt
-          # Sanity check: the subcommand rejects --version, so probe with --help.
+          # The subcommand rejects --version.
           command -v cargo-zigbuild
           cargo zigbuild --help > /dev/null
 
@@ -356,8 +291,7 @@ jobs:
     environment:
       name: production
       url: https://battlecrab.com
-    # Never run two deploys at once; a queued newer deploy supersedes waiting on
-    # an older queued one, but an in-flight deploy is never cancelled mid-rsync.
+    # Never cancel a deploy in flight: it may be mid-rsync.
     concurrency:
       group: deploy-production
       cancel-in-progress: false
@@ -408,12 +342,10 @@ jobs:
           DASHBOARD_SMTP_PASSWORD: ${{ secrets.DASHBOARD_SMTP_PASSWORD }}
           CLOUDFLARE_TUNNEL_TOKEN: ${{ secrets.CLOUDFLARE_TUNNEL_TOKEN }}
         run: |
-          # Fail fast, by name, on anything the deploy scripts hard-require.
           for required in DEPLOY_SSH_KEY REMOTE_USER REMOTE_PATH SSH_KNOWN_HOSTS \
                           DASHBOARD_SESSION_SECRET DASHBOARD_TURNSTILE_SECRET \
                           DASHBOARD_SMTP_HOST DASHBOARD_SMTP_USERNAME \
                           DASHBOARD_SMTP_PASSWORD; do
-            # Not needed when email is off.
             if [[ "$required" == DASHBOARD_SMTP_* && "$DASHBOARD_SMTP_HOST" == off ]]; then
               continue
             fi
@@ -423,7 +355,6 @@ jobs:
               exit 1
             fi
           done
-          # Each service's host defaults to REMOTE_HOST.
           for h in LOGIN_HOST GAME_HOST DASHBOARD_HOST; do
             host="${!h:-$REMOTE_HOST}"
             if [[ -z "$host" ]]; then
@@ -431,9 +362,7 @@ jobs:
               exit 1
             fi
           done
-          # Assemble deploy.env for the deploy scripts to source, skipping
-          # unset optionals. Values are single-quoted so nothing is
-          # word-split or glob-expanded when sourced.
+          # Single-quoted: deploy.env is sourced by the deploy scripts.
           : > deploy.env
           chmod 600 deploy.env
           for v in REMOTE_HOST REMOTE_USER REMOTE_PATH SSH_PORT TARGET_TRIPLE \
@@ -463,8 +392,8 @@ jobs:
       - name: Deploy dashboard API
         run: ./deploy-dashboard.sh
 
-  # Apart from `deploy`, so that wrangler and its packages never run where the
-  # SSH key and the server's secrets are.
+  # A separate job so wrangler and its packages never run near the SSH key and
+  # the server's secrets.
   deploy-web:
     name: Deploy website
     needs: deploy
@@ -495,8 +424,6 @@ jobs:
         with:
           bun-version: ${{ env.BUN_VERSION }}
 
-      # deploy-web.sh takes these from the environment when there is no
-      # deploy.env, and stops with an explanation when one is missing.
       - name: Deploy web frontend
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}

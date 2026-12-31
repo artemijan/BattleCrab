@@ -1,15 +1,10 @@
-//! `admin/character.rs`, `admin/editchar.rs`, `admin/vitals.rs`,
-//! `admin/points.rs` — editing one character's level, class, stats and vitals.
-
 use super::*;
 
-/// `oid` alive at full `hp`: the synthetic template has no HP table.
 fn give_hp(world: &mut World, oid: i32, hp: i32) {
     set_hp_pool(world, oid, f64::from(hp), hp);
     world.vitals_mut(oid).dead = false;
 }
 
-/// GM `oid` in the world with 1000 HP, all of it there.
 fn gm_with_1000_hp(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = admin_world();
     let rx = gm_enters(&mut world, oid);
@@ -17,9 +12,6 @@ fn gm_with_1000_hp(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `//show_characters` renders the roster window (Java `listCharacters`), not
-/// text lines: the regression the user flagged. Bare, it is Java's
-/// `substring(22)` throwing: the usage line and no window.
 #[test]
 fn admin_show_characters_lists_the_roster_in_a_window() {
     let (mut world, mut rx) = gm_with_pages(6432);
@@ -44,14 +36,9 @@ fn admin_show_characters_lists_the_roster_in_a_window() {
     );
 }
 
-/// `//character_info` fills `charinfo.htm` (Java `showCharacterInfo`) with the
-/// target's name, live IP and protocol version; the port used to hardcode
-/// "N/A" and 0 for the last two.
 #[test]
 fn admin_character_info_shows_the_target_and_its_connection() {
     let (mut world, mut rx) = gm_with_pages(6432);
-    // The protocol lives on the connection: the handshake forwards it as a
-    // `NetEvent::ProtocolVersion`.
     world.protocol_versions.insert(1, 746);
     world.objects.add_components(&6432, TargetRef(Some(6432)));
 
@@ -63,7 +50,6 @@ fn admin_character_info_shows_the_target_and_its_connection() {
         !info.contains("%name%") && !info.contains("%level%"),
         "charinfo tokens replaced"
     );
-    // The fixture connects everyone from 127.0.0.1.
     assert!(
         info.contains("admin_find_ip 127.0.0.1"),
         "the IP is a working find_ip link, got: {info}"
@@ -71,8 +57,6 @@ fn admin_character_info_shows_the_target_and_its_connection() {
     assert!(info.contains("746"), "the protocol version, got: {info}");
 }
 
-/// `//heal` on a targeted, damaged player fully restores HP/MP/CP and pushes a
-/// `StatusUpdate` to that player.
 #[test]
 fn admin_heal_restores_targeted_player() {
     let (mut world, _gm_rx, mut victim_rx) = with_gm_targeting(7001, 7002);
@@ -90,8 +74,6 @@ fn admin_heal_restores_targeted_player() {
     );
 }
 
-/// `//res` revives a dead targeted player at the config respawn shares
-/// (Java `doRevive`: 65% HP on the stock config), not full.
 #[test]
 fn admin_res_revives_and_restores_target() {
     let (mut world, _gm_rx, _victim_rx) = with_gm_targeting(7101, 7102);
@@ -110,8 +92,6 @@ fn admin_res_revives_and_restores_target() {
     );
 }
 
-/// The commands that log a player out: their session goes and they despawn,
-/// while the GM stays. `//kick` is marked `confirmDlg`, so it asks first.
 #[test]
 fn admin_kick_commands_disconnect_the_player() {
     for (command, asks) in [
@@ -146,13 +126,9 @@ fn admin_kick_commands_disconnect_the_player() {
     }
 }
 
-/// `//add_exp_sp` and `//remove_exp_sp <exp> <sp>` move the targeted player's
-/// exp and sp. Java requires a player target: without one the GM is told
-/// `INVALID_TARGET`, and nothing goes to the GM himself.
 #[test]
 fn admin_exp_sp_commands_need_a_player_target() {
     let (mut world, ..) = admin_world();
-    // Level 1 lasts long enough for the sums not to change it.
     world.data.experience = data::ExperienceData::from_table(vec![0, 0, 5000, 10_000], 2).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7301, 100);
     let exp_sp = |world: &World| (world.player(7301).exp, world.player(7301).sp);
@@ -174,16 +150,11 @@ fn admin_exp_sp_commands_need_a_player_target() {
     assert_eq!(exp_sp(&world), (before.0 + 600, before.1 + 300), "taken");
 }
 
-/// Picking a name off the `//show_characters` roster leaves the GM *targeting*
-/// that character (Java `showCharacterInfo`'s `activeChar.setTarget(player)`),
-/// so the `charinfo.htm` buttons that follow — `Lv/Exp/Sp` first among them —
-/// act on him instead of answering `INVALID_TARGET`.
 #[test]
 fn admin_character_info_by_name_sets_target() {
     let (mut world, mut gm_rx, _victim_rx) = gm_and_other_with_pages(7311, 7312);
     set_progress(&mut world, 7312, 33, 555_111, 4242);
 
-    // The roster link — `admin_character_info P7312` — with nothing targeted.
     gm(&mut world, 1, "character_info P7312");
     assert_eq!(
         target_of(&world, 7311),
@@ -192,7 +163,6 @@ fn admin_character_info_by_name_sets_target() {
     );
     drain(&mut gm_rx);
 
-    // The `Lv/Exp/Sp` button on charinfo.htm: no name argument, target only.
     gm(&mut world, 1, "add_exp_sp_to_character");
     let pkts = drain(&mut gm_rx);
     assert!(
@@ -212,13 +182,11 @@ fn admin_character_info_by_name_sets_target() {
     );
 }
 
-/// `//set_level N` sets the target's level; `//add_level N` adds to it.
 #[test]
 fn admin_set_and_add_level() {
     let (mut world, ..) = admin_world();
     world.data.experience = data::ExperienceData::load_from(data::DIST_GAME).into();
     let _gm_rx = gm_enters(&mut world, 7305);
-    // Both commands act on a targeted player; the GM targets itself.
     world.objects.add_components(&7305, TargetRef(Some(7305)));
 
     gm(&mut world, 1, "set_level 20");
@@ -228,18 +196,12 @@ fn admin_set_and_add_level() {
     assert_eq!(world.player(7305).level, 25, "added 5");
 }
 
-/// `AdminLevel`'s accept range for `//set_level`: `1..=ExperienceData
-/// .getMaxLevel()`, narrowed to `MaxSubclassLevel` while a subclass is active.
-/// A value outside it is refused with the usage line and nothing changes;
-/// **inside** it, `setLevel`'s own clamp still applies — which is why asking
-/// for the top of the range (12 here) lands one below it.
 #[test]
 fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     let (mut world, ..) = admin_world();
     world.data.experience =
         data::ExperienceData::from_table((0..=12).map(|l| l * 1000).collect(), 12).into();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7306, 100);
-    // `//set_level` needs a player target; the GM targets itself.
     world.objects.add_components(&7306, TargetRef(Some(7306)));
     let level = |w: &World| w.player(7306).level;
     gm(&mut world, 1, "set_level 5");
@@ -268,8 +230,6 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
         "and the exp that goes with the level it settled on, not the one asked for"
     );
 
-    // A subclass lowers the range itself, so a value inside the old one is
-    // now refused.
     world.cfg.character.max_subclass_level = 8;
     world.player_mut(7306).class_index = 1;
     drain(&mut gm_rx);
@@ -283,7 +243,6 @@ fn admin_set_level_refuses_past_the_cap_and_clamps_at_it() {
     assert_eq!(level(&world), 8, "the top of the narrowed range");
 }
 
-/// `//changelvl` to an undefined level is refused and changes nothing.
 #[test]
 fn admin_changelvl_rejects_unknown_level() {
     let (mut world, ..) = admin_world();
@@ -294,7 +253,6 @@ fn admin_changelvl_rejects_unknown_level() {
     assert_eq!(world.player(7404).access_level, 100, "unchanged");
 }
 
-/// `//target <name>` selects that player (`MyTargetSelected` + `TargetRef` set).
 #[test]
 fn admin_target_selects_named_player() {
     let (mut world, mut gm_rx, _victim_rx) = with_gm_and_other(7701, 7702);
@@ -313,7 +271,6 @@ fn admin_target_selects_named_player() {
     );
 }
 
-/// `//invul` toggles invulnerability; incoming damage is ignored while on.
 #[test]
 fn admin_invul_blocks_damage() {
     let (mut world, _gm_rx) = gm_with_1000_hp(7801);
@@ -329,13 +286,11 @@ fn admin_invul_blocks_damage() {
         hp_before,
         "invul: no damage taken"
     );
-    // `reduceHp` lets a DoT tick through: `isHpBlocked() && !isDOT`.
     let dot = combat::DamageHit { dot: true, ..hit };
     combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, dot);
     assert!(pvit(&world, 7801).cur_hp < hp_before, "a DoT tick lands");
     let hp_before = pvit(&world, 7801).cur_hp;
 
-    // Toggle off → damage lands.
     gm(&mut world, 1, "invul");
     combat::apply_physical_damage(&mut world, 12345, 7801, 50.0, hit);
     assert!(
@@ -344,7 +299,6 @@ fn admin_invul_blocks_damage() {
     );
 }
 
-/// `//undying` lets damage apply but never kills — HP floors at 1.
 #[test]
 fn admin_undying_floors_hp_at_one() {
     let (mut world, _gm_rx) = gm_with_1000_hp(7802);
@@ -356,7 +310,6 @@ fn admin_undying_floors_hp_at_one() {
     assert!(!v.dead, "undying player does not die");
 }
 
-/// The `//editchar` field setters mutate the targeted player and broadcast.
 #[test]
 fn admin_editchar_field_setters() {
     let (mut world, _gm_rx, _victim_rx) = with_gm_targeting(8301, 8302);
@@ -371,15 +324,13 @@ fn admin_editchar_field_setters() {
     assert_eq!(p(&world).pk_kills, 7);
     gm(&mut world, 1, "setpvp 9");
     assert_eq!(p(&world).pvp_kills, 9);
-    // `//setfame` goes through `Player.setFame`'s clamp like every other fame
-    // write, and this dist caps it at 0 — so the ceiling is raised here to test
-    // the setter rather than the clamp.
+    // The dist caps fame at 0, so raise the ceiling to test the setter rather
+    // than the clamp.
     world.cfg.character.max_personal_fame_points = 1_000_000;
     gm(&mut world, 1, "setfame 42");
     assert_eq!(p(&world).fame, 42);
     gm(&mut world, 1, "settitle Hello World");
     assert_eq!(p(&world).title, "Hello World");
-    // `Creature.setTitle`: over 21 characters keeps the first 20.
     gm(&mut world, 1, "settitle abcdefghijklmnopqrstuvwxyz");
     assert_eq!(p(&world).title, "abcdefghijklmnopqrst");
     gm(&mut world, 1, "setcolor FF0000");
@@ -389,15 +340,12 @@ fn admin_editchar_field_setters() {
     assert!(p(&world).is_female, "gender flipped");
 }
 
-/// `//set_hp <n>` sets the targeted creature's current HP (clamped to max).
-/// Java has no self fallback: nothing targeted is `INVALID_TARGET`.
 #[test]
 fn admin_set_hp_sets_current_hp() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = gm_enters(&mut world, 8303);
     give_hp(&mut world, 8303, 500);
 
-    // No target: refused, the GM's own HP untouched.
     gm(&mut world, 1, "set_hp 100");
     assert!(
         has_system_message(&drain(&mut gm_rx), server_packets::sm_ids::INVALID_TARGET),
@@ -408,19 +356,15 @@ fn admin_set_hp_sets_current_hp() {
     world.objects.add_components(&8303, TargetRef(Some(8303)));
     gm(&mut world, 1, "set_hp 100");
     assert_eq!(pvit(&world, 8303).cur_hp, 100.0, "HP set to 100");
-    // Clamps above max.
     gm(&mut world, 1, "set_hp 99999");
     assert_eq!(pvit(&world, 8303).cur_hp, 500.0, "clamped to max");
 }
 
-/// `//setclass <id>` changes the target's class and base class; an unknown id
-/// changes nothing.
 #[test]
 fn admin_setclass_changes_to_a_known_class_only() {
     let (mut world, ..) = admin_world();
     world.data.player_templates = dist::player_templates_owned();
     let _rx = ingame_player_access(&mut world, 1, 8701, 100);
-    // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8701, TargetRef(Some(8701)));
     let classes = |w: &World| (w.player(8701).class_id, w.player(8701).base_class_id);
     assert_eq!(classes(&world), (0, 0));
@@ -439,8 +383,6 @@ fn admin_setclass_changes_to_a_known_class_only() {
     assert_eq!(world.player(8701).original_class_id, None);
 }
 
-/// `Player.getRace()` follows the base class: `//setclass` to another race's
-/// class changes the race with it, but not on a subclass.
 #[test]
 fn admin_setclass_changes_the_race_of_the_base_class_only() {
     const HUMAN: i32 = 0;
@@ -460,9 +402,6 @@ fn admin_setclass_changes_the_race_of_the_base_class_only() {
     }
 }
 
-/// `//setclass` to an advanced class recalculates the skill set: every skill
-/// known goes, and with `AutoLearnSkills` the target gains what the new
-/// class's level reaches, its ancestor's skills included.
 #[test]
 fn admin_setclass_grants_advanced_class_skills() {
     const BASE: i32 = 0;
@@ -492,8 +431,6 @@ fn admin_setclass_grants_advanced_class_skills() {
                 ..Default::default()
             },
         );
-        // `getAvailableSkills` drops a tree level above the skill's highest
-        // loaded one, so the skills themselves must be there.
         world
             .data
             .skill_data
@@ -509,7 +446,6 @@ fn admin_setclass_grants_advanced_class_skills() {
     set_level(&mut world, 8703, 5);
     world.comp_mut::<SkillBook>(8703).0.insert(FORMER, 1);
 
-    // `//setclass` acts on the targeted player only.
     world.objects.add_components(&8703, TargetRef(Some(8703)));
     gm_cmd_confirmed(&mut world, &format!("setclass {ADVANCED}"));
 
@@ -526,8 +462,6 @@ fn admin_setclass_grants_advanced_class_skills() {
     assert_eq!(book.get(&FORMER), None, "the old skills are removed");
 }
 
-/// `//changename` renames the targeted player; a name already in use is
-/// refused, whatever its case, and the GM is told.
 #[test]
 fn admin_changename_renames_target() {
     let (mut world, mut gm_rx, _victim_rx) = with_gm_targeting(8903, 8904);
@@ -535,7 +469,6 @@ fn admin_changename_renames_target() {
     assert_eq!(world.player(8904).name, "Renamed");
     drain(&mut gm_rx);
 
-    // `P8903` is the GM's own name.
     gm(&mut world, 1, "changename p8903");
     assert_eq!(
         world.player(8904).name,
@@ -548,11 +481,6 @@ fn admin_changename_renames_target() {
     );
 }
 
-/// **The vitality commands have to say what they did** (GitHub #8). Java's
-/// `AdminVitality` is silent on success, so a GM pressing "Vit Set" / "Vit Max"
-/// cannot tell a command that worked from one that did nothing. Every arm names
-/// the state of the system and the outcome. With `Config.ENABLE_VITALITY` off
-/// the answer comes before the target is looked at.
 #[test]
 fn vitality_commands_set_the_points_and_report_the_outcome() {
     const ON: &str = "Vitality is enabled";
@@ -563,7 +491,6 @@ fn vitality_commands_set_the_points_and_report_the_outcome() {
 
     for (command, enabled, target, points, said) in [
         ("set_vitality 5000", true, Some(7416), 5000, vec![ON]),
-        // A number outside 0..=140000 still succeeds, and says so.
         (
             "set_vitality 999999",
             true,
@@ -571,7 +498,6 @@ fn vitality_commands_set_the_points_and_report_the_outcome() {
             140_000,
             vec![ON, "set to 140000", "clamped"],
         ),
-        // Already there: neither silence nor a success line.
         (
             "full_vitality",
             true,
@@ -616,8 +542,6 @@ fn vitality_commands_set_the_points_and_report_the_outcome() {
     }
 }
 
-/// `//setparam pAtk <v>` fixes the target's P.Atk to `v` (Java `addFixedValue`);
-/// `//unsetparam pAtk` restores the computed value.
 #[test]
 fn admin_setparam_fixes_and_clears_a_stat() {
     let (mut world, _gm_rx, _victim_rx) = with_gm_targeting(8950, 8951);
@@ -640,7 +564,6 @@ fn admin_setparam_fixes_and_clears_a_stat() {
         "P.Atk restored"
     );
 
-    // An unknown stat name is rejected without touching the overrides.
     gm(&mut world, 1, "setparam bogus 5");
     assert!(
         world
@@ -650,8 +573,6 @@ fn admin_setparam_fixes_and_clears_a_stat() {
     );
 }
 
-/// Java `setClassId` drops hennas the **new** class may not wear — outright,
-/// with no refund, because the character never asked to remove them.
 #[test]
 fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     use model::components::skills::HennaSlots;
@@ -660,11 +581,8 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     world.data.player_templates = dist::player_templates_owned();
     let _rx = ingame_player_access(&mut world, 1, 7140, 100);
 
-    // Find a dye this dist restricts, and a class that may not wear it. Driven
-    // off `list_for_class`: a dye that some class can wear and another cannot is
-    // exactly the case the removal exists for.
-    // `//setclass` refuses the class the player already has (Java's
-    // `getId() != classidval`), so the forbidden class must be another one.
+    // `//setclass` refuses the class the player already has, so the forbidden
+    // class must be another one.
     let current = world.player(7140).class_id;
     let (dye_id, forbidden_class) = (0..88)
         .filter(|c| world.data.player_templates.get(*c).is_some())
@@ -697,13 +615,6 @@ fn setclass_drops_a_dye_the_new_class_cannot_wear() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `//zone_visual` / `//zone_visual_clear` (measured-gaps row 16)
-// ---------------------------------------------------------------------------
-
-/// **`//rec` clamps like Java's setter** (GitHub #7). `Player.setRecomHave` is
-/// `Math.min(Math.max(value, 0), 255)`, so a GM typing a huge number lands on
-/// the cap rather than storing it verbatim.
 #[test]
 fn rec_clamps_to_the_java_range() {
     let (mut world, ..) = admin_world();
@@ -718,10 +629,6 @@ fn rec_clamps_to_the_java_range() {
     }
 }
 
-/// The main menu's "Find" button is `admin_find_character $qbox`. An empty box
-/// with a player targeted searches for *them*, the same quick-box fallback
-/// `//list_spawns` uses; with nothing targeted it still answers with Java's
-/// usage line and the full character list.
 #[test]
 fn find_character_with_an_empty_quick_box_uses_the_target() {
     let (mut world, ..) = admin_world();
@@ -745,8 +652,6 @@ fn find_character_with_an_empty_quick_box_uses_the_target() {
     );
 }
 
-/// The class menus of the panel offer what a player can become: no retired
-/// class or race, and the awakened classes only while awakening is open.
 #[test]
 fn the_class_menus_offer_the_classes_that_are_left() {
     use data::model::class_names::{class_level, is_retired};

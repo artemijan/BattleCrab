@@ -1,6 +1,3 @@
-//! The Seed of Annihilation, the Enchanted Megaliths, the Atelia Fortress,
-//! Fantasy Isle, Venom and the last small areas. F257.
-
 use super::*;
 use crate::game_loop::npc::{minions, npc_id_of, spawn::spawn_npc_at};
 use crate::game_loop::quests::dispatch::{notify_attack, notify_enter_zone, notify_kill};
@@ -70,7 +67,6 @@ fn the_energies_of_the_seed_change_places() {
     let wait = next - commons::util::now_millis();
     assert!((1..=7 * 86_400_000).contains(&wait), "{wait}");
 
-    // The energy comes to whoever stands in the region.
     let zone = world.data.zone_data.by_id(60006).unwrap();
     let inside = (-180_000..-172_000)
         .step_by(200)
@@ -100,7 +96,6 @@ fn the_elites_of_the_seed_have_their_escorts() {
     }
 }
 
-/// The way out takes the soldier who follows along, not the idle one.
 #[test]
 fn a_soldier_goes_along_through_the_seeds_ways() {
     let (mut world, _rx) = unhurt_world(85);
@@ -130,7 +125,6 @@ fn bomona_makes_a_treykan_of_a_player_once() {
     assert!(!first.is_empty() && !second.is_empty() && first != second);
 }
 
-/// Waits until the Maguen shows `colour` and uses the collector.
 fn collect(world: &mut World, maguen: i32) -> i32 {
     for _ in 0..40 {
         pass(world, 1);
@@ -144,9 +138,8 @@ fn collect(world: &mut World, maguen: i32) -> i32 {
     panic!("it shows no colour");
 }
 
-/// [`PLAYER`] of 85 before Nemo. A Maguen's colour and its plasma's landing are
-/// rolled, so the draw is seeded (unseeded, the plasma missed now and then
-/// under load).
+/// A Maguen's colour and its plasma's landing are rolled, so the draw is seeded
+/// to keep the test stable.
 fn by_nemo() -> (World, Rx, i32) {
     let (mut world, rx) = unhurt_world(85);
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
@@ -180,7 +173,6 @@ fn nemo_lends_a_maguen_for_a_trial() {
     assert_eq!(living(&world, 18839).len(), 1, "and another");
 }
 
-/// Nemo's Maguen comes as one summoned (`isSummonSpawn`).
 #[test]
 fn a_maguen_appears_as_one_summoned() {
     let (mut world, _rx) = ti_world(85);
@@ -204,7 +196,6 @@ fn plasmas_become_powers_or_explode() {
         pass(&mut world, 1);
         let npc = world.comp_mut::<Npc>(maguen);
         npc.vars.insert("TEST_MAGUEN".to_string(), 0);
-        // Whatever it shows is the one to collect, and the others follow it.
         let mut colour = 0;
         for _ in 0..20 {
             pass(&mut world, 1);
@@ -254,8 +245,6 @@ fn the_megaliths_go_from_stage_to_stage() {
     assert_eq!(living(&world, 23363).len(), guards);
     assert_eq!(title(&world), 1_802_416);
 
-    // Those killed now do not come back at the third stage. They are the
-    // ones Operation Rescue (10456) asks for.
     let quest = "Q10456_OperationRescue";
     let held = world.comp_mut::<data::model::components::social::Quests>(PLAYER);
     let state = held.0.entry(quest.to_string()).or_default();
@@ -337,8 +326,6 @@ fn burnsteins_spies_go_with_him() {
     commons::assert_empty!(living(&world, 23589));
 }
 
-/// A raider shouts one of four lines at a blow in eleven, and in seven deaths
-/// of a hundred three or four of those on alert come upon the killer.
 #[test]
 fn the_raiders_of_the_atelia_fortress_shout_and_raise_the_alert() {
     const RAIDER: i32 = 23505;
@@ -373,8 +360,6 @@ fn the_raiders_of_the_atelia_fortress_shout_and_raise_the_alert() {
     assert!(hate_on(&world, living(&world, 23595)[0], PLAYER) > 0.0);
 }
 
-/// The doors behind the Trial Guardian Captain: his second death opens them,
-/// for an hour.
 #[test]
 fn the_captains_second_death_opens_his_doors() {
     let (mut world, _rx) = unhurt_world(101);
@@ -509,8 +494,6 @@ fn locked(world: &World, venom: i32, skill: i32) -> bool {
         .is_some_and(|d| d.0.get(&key).is_some_and(|&until| until > world.tick))
 }
 
-/// His teleports are his only in a siege, and after it he goes back to his
-/// prison as he is.
 #[test]
 fn venom_teleports_only_in_a_siege_and_goes_back_wounded() {
     let (mut world, prisoner) = venom_world();
@@ -529,8 +512,6 @@ fn venom_teleports_only_in_a_siege_and_goes_back_wounded() {
     assert!(locked(&world, prisoner, 4995));
 }
 
-/// Those marked as they came into his sight go with the target of the mass
-/// teleport when they stand by him.
 #[test]
 fn venoms_mass_teleport_takes_the_marked_along() {
     let (mut world, prisoner) = venom_world();
@@ -565,7 +546,6 @@ fn the_dark_water_dragon_and_the_kindred() {
     pass(&mut world, 4);
     let now = world.vitals(kindred);
     assert!(now.cur_hp < full, "poisoned");
-    // Healed all the time, he is saved.
     for _ in 0..120 {
         if let Some(v) = world.objects.get_component_mut::<Vitals>(&kindred) {
             v.cur_hp = f64::from(v.max_hp);
@@ -630,7 +610,6 @@ fn theorn_pays_or_does_not() {
     assert_eq!(item_count(&world, PLAYER, 57), 700_000);
 }
 
-/// Java: light wins on `getRandom(10) > 4`, darkness on `< 5`.
 #[test]
 fn theorns_light_wins_high_and_darkness_low() {
     for (button, roll, wins) in [

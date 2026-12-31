@@ -1,53 +1,27 @@
-//! Port of `data/xml/DailyMissionData`: `data/DailyMission.xml`, the clan
-//! mission rewards (`<reward id requiredCompletion isOneTime isMainClassOnly
-//! isDualClassOnly isDisplayedWhenNotAvailable dailyReset>` with `<handler
-//! name>` params, `<items>` and `<classId>` restrictions).
-//!
-//! Java files each reward under its id in a `LinkedHashMap<id, List>` and
-//! flattens the lists in id order of first appearance; [`DailyMissionData`]
-//! keeps the same order.
-//!
-//! All ten handlers Java registers are known. The shipped file uses only
-//! `level`; a reward naming any other name loads as having no handler, as an
-//! unregistered name does in Java.
 use crate::xml;
 use quick_xml::events::Event;
 use tracing::info;
 
 pub const DAILY_MISSION_FILE: &str = "data/DailyMission.xml";
 
-/// The handler a reward names, by the `<handler name>` Java registers it under
-/// (`DailyMissionMasterHandler`).
 #[derive(
     Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize, strum::EnumString,
 )]
 #[strum(serialize_all = "lowercase")]
 pub enum MissionHandler {
-    /// `LevelDailyMissionHandler`: reach `minLevel`.
     Level,
-    /// `LoginWeekendDailyMissionHandler`: log in at the weekend.
     LoginWeekend,
-    /// `LoginMonthDailyMissionHandler`: log in.
     LoginMonth,
-    /// `QuestDailyMissionHandler`: finish daily quests.
     Quest,
-    /// `OlympiadDailyMissionHandler`: fight Olympiad matches.
     Olympiad,
-    /// `SiegeDailyMissionHandler`: be online in a clan at a siege's start.
     Siege,
-    /// `CeremonyOfChaosDailyMissionHandler`: fight Ceremony of Chaos matches.
     CeremonyOfChaos,
-    /// `BossDailyMissionHandler`: kill raid bosses in instances.
     Boss,
-    /// `FishingDailyMissionHandler`: land fish.
     Fishing,
-    /// `JoinClanDailyMissionHandler`: join or found a clan.
     JoinClan,
-    /// No handler: none named, or a name Java doesn't register.
     None,
 }
 
-/// Java `DailyMissionDataHolder`.
 #[derive(Clone, Debug, serde::Serialize, serde::Deserialize)]
 #[expect(
     clippy::struct_excessive_bools,
@@ -56,20 +30,13 @@ pub enum MissionHandler {
 pub struct DailyMission {
     pub id: i32,
     pub required_completions: i32,
-    /// `(item id, count)`; -200 is clan reputation and -300 fame
-    /// (`SpecialItemType`).
+    /// `(item id, count)`; item id -200 is clan reputation and -300 fame.
     pub rewards: Vec<(i32, i64)>,
-    /// `<classId>` restrictions; empty for none.
     pub class_restriction: Vec<i32>,
     pub handler: MissionHandler,
-    /// The handler's `minLevel` param (0 when absent, as `getInt(…, 0)`).
     pub min_level: i32,
-    /// The `maxLevel` param the fishing and siege handlers read
-    /// (`Byte.MAX_VALUE` when absent).
     pub max_level: i32,
-    /// The Olympiad handler's `winOnly` param (false when absent).
     pub win_only: bool,
-    /// Java reads `dailyReset` and never uses it.
     pub daily_reset: bool,
     pub is_one_time: bool,
     pub is_main_class_only: bool,
@@ -97,7 +64,6 @@ impl DailyMissionData {
     }
 
     fn parse(content: &str) -> Self {
-        // The element whose text is being read: a `<param name>` or `<classId>`.
         enum Text {
             Param(String),
             ClassId,
@@ -192,17 +158,14 @@ impl DailyMissionData {
         }
     }
 
-    /// Java `getDailyMissionData()`.
     pub fn missions(&self) -> impl Iterator<Item = &DailyMission> {
         self.missions.iter()
     }
 
-    /// Java `getDailyMissionData(id)`.
     pub fn by_id(&self, id: i32) -> impl Iterator<Item = &DailyMission> {
         self.missions.iter().filter(move |m| m.id == id)
     }
 
-    /// Java `isAvailable()`.
     #[must_use]
     pub fn is_available(&self) -> bool {
         !self.missions.is_empty()
@@ -218,8 +181,6 @@ impl DailyMissionData {
 mod tests {
     use super::*;
 
-    /// Rewards of one id stand together where the id first appeared, and an
-    /// absent flag takes Java's default.
     #[test]
     fn rewards_are_grouped_by_id_and_default_their_flags() {
         let d = DailyMissionData::parse(

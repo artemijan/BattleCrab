@@ -1,6 +1,3 @@
-//! The instances of the past (241, 111, 112) and the Nursery (171), with the
-//! quests that open a subclass and a dual class (10385, 10472). F246.
-
 use super::*;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::death::despawn_npc_by_oid;
@@ -30,7 +27,6 @@ fn arrive(world: &mut World) -> i32 {
     instance_of(world, PLAYER)
 }
 
-/// [`arrive`], in an instance of `template`.
 #[track_caller]
 fn arrive_in(world: &mut World, template: i32) -> i32 {
     let id = arrive(world);
@@ -38,13 +34,11 @@ fn arrive_in(world: &mut World, template: i32) -> i32 {
     id
 }
 
-/// The step of Q10472, and how many of its `item` the player holds.
 fn winds_of_fate(world: &World, item: i32) -> (Option<i32>, i64) {
     let step = quest_cond(world, PLAYER, Q10472);
     (step, item_count(world, PLAYER, item))
 }
 
-/// The player walks up to the emperor, whose `button` leads Q196 to `step`.
 #[track_caller]
 fn emperor_moves_on(world: &mut World, emperor: i32, button: &str, step: i32) {
     step_to(world, emperor);
@@ -52,7 +46,6 @@ fn emperor_moves_on(world: &mut World, emperor: i32, button: &str, step: i32) {
     assert_eq!(quest_cond(world, PLAYER, Q196), Some(step), "{button}");
 }
 
-/// Whether the player is within 30 of `spot`.
 fn stands_near(world: &World, spot: (i32, i32, i32)) -> bool {
     let p = pos_of(world, PLAYER).unwrap();
     f64::from(p.0 - spot.0).hypot(f64::from(p.1 - spot.1)) <= 30.0
@@ -65,7 +58,6 @@ fn movie(world: &mut World) -> Option<i32> {
     id
 }
 
-/// The item from the bag, used on `target`, and its cast over.
 fn use_on(world: &mut World, item: i32, target: i32) {
     let object = {
         let bag = world.bag(PLAYER);
@@ -82,7 +74,6 @@ fn use_on(world: &mut World, item: i32, target: i32) {
     pass(world, 12);
 }
 
-/// A bow, with `target` in the player's eye.
 fn bow(world: &mut World, target: i32) {
     world
         .objects
@@ -119,7 +110,6 @@ fn the_red_thread_of_fate() {
     say(&mut world, 30925, "30925-02.html");
     say(&mut world, 33783, "33783-02.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(3));
-    // A bow before Lanya and nobody else.
     let lanya = npc_here(&mut world, 33783);
     bow(&mut world, raina);
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(3));
@@ -145,7 +135,6 @@ fn the_red_thread_of_fate() {
         assert_eq!(item_count(&world, PLAYER, gift), 1, "{gift}");
     }
 
-    // The five places answer at once, and take their gifts.
     step(&mut world, PLAYER, SPOT);
     for (place, gift, next) in [(33788, 36071, 15), (33787, 36070, 16)] {
         let npc = npc_here(&mut world, place);
@@ -162,7 +151,6 @@ fn the_red_thread_of_fate() {
         );
         despawn_npc_by_oid(&mut world, npc);
     }
-    // Shilen's altar calls the messenger, and again if he is gone.
     let altar_at = (28_800, 11_027, -4232);
     step(&mut world, PLAYER, altar_at);
     let altar =
@@ -197,7 +185,6 @@ fn the_red_thread_of_fate() {
     use_on(&mut world, 36067, tree);
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(19));
 
-    // The village before its fall.
     let id = arrive(&mut world);
     assert_eq!(world.instances.get(id).unwrap().template_id, 241);
     let npc = |world: &World, npc_id: i32| alive(world, id, npc_id)[0];
@@ -207,7 +194,6 @@ fn the_red_thread_of_fate() {
         talk(world, oid, Q10385);
         event(world, oid, Q10385, button);
     };
-    // Past the watchers on the way to Biotin, too early for the knight.
     for watcher in alive(&world, id, 18919) {
         step_to(&mut world, watcher);
         pass(&mut world, 2);
@@ -216,7 +202,6 @@ fn the_red_thread_of_fate() {
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(19));
     button(&mut world, 33749, "33749-02.html");
     assert_eq!(quest_cond(&world, PLAYER, Q10385), Some(20));
-    // Out of the village, and back.
     let edge = (205_000, 13_426, -3720);
     step(&mut world, PLAYER, edge);
     pass(&mut world, 2);
@@ -230,7 +215,6 @@ fn the_red_thread_of_fate() {
     pass(&mut world, 2);
     assert_eq!(alive(&world, id, 33751).len(), 1, "F246: the knight comes");
 
-    // Away and in again: the tree lets one back in, and one knight waits.
     game_loop::space::instances::exit(&mut world, PLAYER);
     arrive(&mut world);
     step(&mut world, PLAYER, SPOT);
@@ -304,7 +288,6 @@ fn encroaching_shadows() {
     say(&mut world, 33870, &["33870-05.html"]);
     assert_eq!(winds_of_fate(&world, 40059), (Some(8), 1));
 
-    // The eight masters, each in turn.
     let round = [33403, 33401, 33398, 33399, 33402, 33400, 33397, 33404];
     for (i, master) in round.into_iter().enumerate() {
         step(&mut world, PLAYER, SPOT);
@@ -352,7 +335,6 @@ fn the_sanctum_of_dawn() {
     let id = arrive(&mut world);
     assert_eq!(world.instances.get(id).unwrap().template_id, 111);
 
-    // Nobody is sent back to where a guard stands.
     let guards = [18834, 18835, 27351].map(|g| alive(&world, id, g)).concat();
     assert_eq!(guards.len(), 60);
     for guard in &guards {
@@ -363,13 +345,11 @@ fn the_sanctum_of_dawn() {
         }
     }
 
-    // The devices, the film and the priests.
     let device = alive(&world, id, 32578);
     step_to(&mut world, device[0]);
     talk(&mut world, device[0], SCRIPT);
     assert!(door_open(&world, id, 17_240_001) && !door_open(&world, id, 17_240_003));
 
-    // A guard sends the player back, every time.
     let guard = alive(&world, id, 18834)[0];
     let back = SAVE_POINT[0];
     for round in 0..2 {
@@ -378,7 +358,6 @@ fn the_sanctum_of_dawn() {
         arrive(&mut world);
         assert!(stands_near(&world, back), "F246: {round}");
     }
-    // Not one who is out of sight.
     let ambush = world.data.skill_data.get(963, 1).cloned().unwrap();
     game_loop::skills::effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &ambush);
     step_to(&mut world, guard);
@@ -429,7 +408,6 @@ fn the_disciples_necropolis() {
     step_to(&mut world, wizard);
     event(&mut world, wizard, Q196, "32598-02.html");
 
-    // The two locks, with the water and the staff.
     for (item, door) in [(13808, 17_240_101), (13809, 17_240_103)] {
         let oid = game_loop::space::instances::find_door(&world, id, door).unwrap();
         step_to(&mut world, oid);
@@ -437,7 +415,6 @@ fn the_disciples_necropolis() {
         assert!(door_open(&world, id, door), "{door}");
     }
 
-    // Forty Lilim, and a door for each roomful.
     let lilim = (27371..=27379)
         .flat_map(|n| alive(&world, id, n))
         .collect::<Vec<_>>();
@@ -456,7 +433,6 @@ fn the_disciples_necropolis() {
         }
     }
 
-    // The gate, once; behind it the fight, each side with its own lines.
     let keeper = alive(&world, id, 32657)[0];
     step_to(&mut world, keeper);
     drain(&mut rx);
@@ -487,7 +463,6 @@ fn the_disciples_necropolis() {
     assert!(good.len() > 2 && evil.len() > 1);
     assert!(!is_dead(&world, lilith) && !is_dead(&world, anakim));
 
-    // The four devices, each once and none destroyed.
     for (i, device) in alive(&world, id, 27384).into_iter().enumerate() {
         step_to(&mut world, device);
         strike(&mut world, device, 0.5);
@@ -535,7 +510,6 @@ fn the_nursery() {
     event(&mut world, tie, SCRIPT, "startGame");
     assert_eq!(monsters(&world).len(), 50);
 
-    // Kills, until energy has come and a Maguen too.
     let energy = |world: &World| {
         [14228, 14229, 14230].map(|s| game_loop::skills::abnormal::has_buff(world, PLAYER, s))
     };
@@ -569,11 +543,8 @@ fn the_nursery() {
         monsters(&world).len()
     );
     let maguen = maguens[0];
-    // It comes and steals (`a_maguen_caught_with_its_loot_gives_half_back`
-    // has the rest of its story).
-    // The pile may have shrunk by the time it steals, and the size of the
-    // theft goes by the pile then: 21 to 100 of more than a hundred, else
-    // any part of it.
+    // The theft's size goes by the pile at the time it steals: 21 to 100 of
+    // more than a hundred, else any part of it.
     let stolen = (0..30).find_map(|_| {
         let pile = npc_var(&world, tie, "GAME_POINTS");
         pass(&mut world, 1);
@@ -587,7 +558,6 @@ fn the_nursery() {
         assert!((1..=pile).contains(&stolen), "{stolen} of {pile}");
     }
 
-    // Time up: the monsters go, Tie counts the residue and pays.
     give_item(&mut world, PLAYER, 990_017, 17610, 4100);
     let left = 1500 - npc_var(&world, tie, "GAME_TIME");
     let clear = |world: &mut World| {
@@ -607,14 +577,11 @@ fn the_nursery() {
     event(&mut world, tie, SCRIPT, "calculatePoints");
     assert_eq!(item_count(&world, PLAYER, 17602), 400);
     assert_eq!(arrive(&mut world), 0);
-    // Twelve hours until the next game.
     step(&mut world, PLAYER, SPOT);
     step(&mut world, PLAYER, door);
     assert_eq!(arrive(&mut world), 0);
 }
 
-/// A Maguen caught with its loot dies and gives half of it back; one that
-/// took more than fifty may vanish with it at once.
 #[test]
 fn a_maguen_caught_with_its_loot_gives_half_back() {
     const MAGUEN: i32 = 19037;
@@ -641,7 +608,7 @@ fn a_maguen_caught_with_its_loot_gives_half_back() {
     }
     assert!(points(&world) > 300, "{}", points(&world));
 
-    // The theft (21 and the roll), then how long it lingers.
+    // Rolls: the theft (21 plus the roll), then how long it lingers.
     let steal = |world: &mut World, rolls: [i32; 2]| {
         kill(world, [99, 0, 9, 0]);
         let maguen = alive(world, id, MAGUEN)[0];

@@ -1,14 +1,5 @@
-//! Meeting Sirra (10285) — port of
-//! `dist/game/data/scripts/quests/Q10285_MeetingSirra/`: after Acquisition
-//! of Divine Sword, from 82, Jinia, Kegor and Sirra talk in the hideout
-//! ([`crate::scripts::instances::jinia_guild_hideout`], memo state 1, `ex` 0–5), then Freya's
-//! Steward sends the player to Jinia at the castle gate (memo state 2) and
-//! through the Ice Queen's Castle ([`crate::scripts::ai::bosses::freya::ice_queens_castle`], which makes
-//! memo state 3). F176 on the start button; F207 on the steward's teleport,
-//! which asked only for the level. F208: Jinia's last page closed the
-//! hideout, so its "Leave the Hall" button had no Jinia left to answer it.
-//! Round 9: the hideout's step buttons work only at the NPC whose page
-//! carries them, and "Leave the Hall" shows Jinia's farewell page.
+//! Memo state: 1 the hideout talk, 2 Jinia at the castle gate, 3 the Ice
+//! Queen's Castle.
 
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
@@ -23,21 +14,17 @@ const FREYAS_STEWARD: i32 = 32029;
 const JINIA: i32 = 32760;
 const KEGOR: i32 = 32761;
 const SIRRA: i32 = 32762;
-/// Jinia at the castle gate.
 const JINIA2: i32 = 32781;
 const EXIT_LOC: (i32, i32, i32) = (113_793, -109_342, -845);
 const FREYA_LOC: (i32, i32, i32) = (103_045, -124_361, -2768);
 const SIRRA_LOC: (i32, i32, i32, i32) = (-23905, -8790, -5384, 56238);
 const MIN_LEVEL: i32 = 82;
 
-/// The step of the hideout talk.
 const STEP: &str = "ex";
-/// `STEP` while Sirra waits to be spoken to.
 pub const SIRRA_WAITS: i32 = 3;
 
 const THERE_S_NOTHING_YOU_CAN_T_SAY_I_CAN_T_LISTEN_TO_YOU_ANYMORE: i32 = 528_551;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32020-04.htm"),
     (
@@ -48,9 +35,9 @@ const START: &[StartRule] = &[
 
 pub struct Q10285MeetingSirra;
 
-/// What Rafforty says while this quest, or one of the two after it (10286 and
-/// 10287), is not under way: his offer, or `done` once it is completed. Nobody
-/// else has a word then. `None` for a started quest.
+/// What Rafforty says while none of this quest and the two after it (10286,
+/// 10287) is under way: his offer, or `done` once completed. `None` for a
+/// started quest.
 pub(in crate::scripts) fn rafforty_opens(ctx: &mut QuestCtx, done: &str) -> Option<String> {
     ctx.ensure_qs();
     if ctx.is_started() {
@@ -64,7 +51,7 @@ pub(in crate::scripts) fn rafforty_opens(ctx: &mut QuestCtx, done: &str) -> Opti
     Some(page.to_string())
 }
 
-/// `STEP`, -1 when the hideout talk is not on.
+/// `STEP`, or -1 when the hideout talk is not on.
 #[must_use]
 pub fn hideout_step(ctx: &QuestCtx) -> i32 {
     if ctx.is_started() && ctx.is_memo_state(1) {
@@ -74,7 +61,6 @@ pub fn hideout_step(ctx: &QuestCtx) -> i32 {
     }
 }
 
-/// Sirra appears in hideout `world`.
 pub fn bring_sirra(ctx: &mut QuestCtx, world: i32) {
     call_sirra(
         ctx,
@@ -83,7 +69,6 @@ pub fn bring_sirra(ctx: &mut QuestCtx, world: i32) {
     );
 }
 
-/// Sirra appears in hideout `world` with these words.
 pub fn call_sirra(ctx: &mut QuestCtx, world: i32, words: i32) {
     if let Some(sirra) = ctx.add_spawn(SIRRA, SIRRA_LOC, false, 0, world) {
         ctx.npc_say_of(sirra, words);

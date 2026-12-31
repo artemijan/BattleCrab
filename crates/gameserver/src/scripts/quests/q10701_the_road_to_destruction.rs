@@ -1,8 +1,3 @@
-//! The Road To Destruction (10701) — port of
-//! `dist/game/data/scripts/quests/Q10701_TheRoadToDestruction/`: Keucereus'
-//! introduction carried to Allenos at the Seed of Destruction, once, from 93.
-//! F176 on the start button.
-
 use crate::game_loop::quests::QuestScript;
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, Button,
@@ -19,10 +14,8 @@ const ALLENOS: i32 = 32526;
 const KEUCEREUS_INTRODUCTION_SOD: i32 = 38577;
 const MIN_LEVEL: i32 = 93;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32548-06.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32548-02.htm", Show),
     ("32548-03.htm", Show),
@@ -36,7 +29,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (KEUCEREUS, Created, "32548-01.htm"),
     (KEUCEREUS, Started, "32548-05.html"),

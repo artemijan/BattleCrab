@@ -1,6 +1,3 @@
-//! R14: the item handlers with no name match in the port — the support
-//! boxes, Charm of Courage, Harvester and the client-window items.
-
 use super::*;
 use network::server_packets::sm_ids;
 
@@ -16,18 +13,13 @@ fn use_box(world: &mut World, item_id: i32) {
     items::handle_use_item(world, 1, &use_item_body(BOX_OID));
 }
 
-/// Paulina's boxes open into the class's armor box and weapon, one of each.
 #[test]
 fn paulinas_box_fits_the_class() {
     const D_BOX: i32 = 46849;
     const C_BOX: i32 = 46850;
     let rows: [(&str, i32, i32, i32, i32, &[i32]); 3] = [
-        // The heavy armor box and the sword.
         ("a Warrior's D box", D_BOX, 20, 0, 1, &[46837, 46791]),
-        // F156: the robe box and the staff, as from D, A and S; Java's C box
-        // gave the light armor box, 46841.
         ("an Orc Mystic's C box", C_BOX, 40, 3, 51, &[46842, 46808]),
-        // F155: a base class no branch names keeps the box (Java ate it).
         ("a Fighter's D box", D_BOX, 20, 0, 0, &[]),
     ];
     for (label, box_id, level, race, class_id, inside) in rows {
@@ -56,8 +48,6 @@ fn paulinas_box_fits_the_class() {
     }
 }
 
-/// The Fated box: closed below level 40 and to first-transfer classes, a
-/// class box from 40 to 84, and simply removed past 84.
 #[test]
 fn fated_box_level_window() {
     let (mut world, _rx) = item_world();
@@ -90,8 +80,6 @@ fn charmed(world: &World) -> bool {
         .has_component::<data::model::components::player::CharmOfCourage>(&PLAYER)
 }
 
-/// The no-grade charm serves levels 1-19 only; once used it lights the
-/// status bit, and any death spends it.
 #[test]
 fn charm_of_courage_grade_band_and_death() {
     let (mut world, mut rx) = item_world();
@@ -119,7 +107,6 @@ fn charm_of_courage_grade_band_and_death() {
     );
 }
 
-/// The window items send their opener keyed by the item id.
 #[test]
 fn window_items_open_their_window() {
     let (mut world, mut rx) = item_world();
@@ -138,9 +125,6 @@ fn window_items_open_their_window() {
     );
 }
 
-/// The Harvester does nothing with the manor off, and wants a dead monster
-/// as its target with it on: only then is its Harvesting skill cast, which
-/// finds this corpse was never sown by the player.
 #[test]
 fn harvester_needs_a_dead_monster() {
     let (mut world, mut rx) = item_world();
@@ -181,7 +165,6 @@ fn harvester_needs_a_dead_monster() {
 const CARDINAL: i32 = 97;
 const CARDINAL_POMANDER: i32 = 15307;
 
-/// `SkillTransfer`: becoming a Cardinal gives the seven pomanders once.
 #[test]
 fn a_new_cardinal_gets_seven_pomanders_once() {
     let (mut world, _rx) = item_world();
@@ -195,7 +178,6 @@ fn a_new_cardinal_gets_seven_pomanders_once() {
         "only once"
     );
 
-    // F157: cancelling the class takes its own pomanders and flag.
     crate::game_loop::character::skill_transfer::on_profession_cancel(&mut world, PLAYER, CARDINAL);
     assert_eq!(item_count(&world, PLAYER, CARDINAL_POMANDER), 0);
     assert_eq!(
@@ -204,7 +186,6 @@ fn a_new_cardinal_gets_seven_pomanders_once() {
     );
 }
 
-/// The login check: pomanders plus learned transfer skills make seven.
 #[test]
 fn the_login_check_tops_the_pomanders_up() {
     let (mut world, _rx) = item_world();
@@ -230,8 +211,6 @@ fn the_login_check_tops_the_pomanders_up() {
     assert_eq!(item_count(&world, PLAYER, CARDINAL_POMANDER), 5);
 }
 
-/// `.expoff` stops exp (SP still comes, with the SP-only line) until
-/// `.expon`.
 #[test]
 fn expoff_stops_exp_until_expon() {
     let (mut world, mut rx) = item_world();

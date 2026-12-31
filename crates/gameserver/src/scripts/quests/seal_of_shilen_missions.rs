@@ -1,12 +1,3 @@
-//! The Seal of Shilen's daily and Penny's mission to it (493, 569) — port of
-//! `Q00493_KickingOutUnwelcomeGuests` and `Q00569_BasicMissionSealOfShilen`
-//! in `dist/game/data/scripts/quests/`.
-//!
-//! F176 on the start buttons. F215, all in 569: the reward was paid without
-//! the daily; Georgio's button set the quest back at any step; yesterday's
-//! daily counted for today; Georgio had nothing to say on sending the player
-//! home, and on the next day offered the mission that only Penny gives.
-
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::MinLevel,
@@ -24,15 +15,11 @@ use data::enums::Faction;
 const GEORGIO: i32 = 33515;
 
 const KICKING_OUT_UNWELCOME_GUESTS: &str = "Q00493_KickingOutUnwelcomeGuests";
-/// Resurrected Creation, Lunatic, Undead and Hellish Creature, Shilen's
-/// Messenger: fifty of each.
 const GUESTS: [i32; 5] = [23147, 23148, 23149, 23150, 23151];
 const GUESTS_NEEDED: i32 = 50;
 
-/// Who may take the quest.
 const START_493: &[StartRule] = &[(MinLevel(95), "33515-10.htm")];
 
-/// The buttons on its pages.
 const BUTTONS_493: &[Button] = &[
     ("33515-02.htm", Show),
     ("33515-03.htm", Show),
@@ -51,7 +38,6 @@ const BUTTONS_493: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK_493: &[TalkPage] = &[
     (ANY, DoneToday, "33515-09.html"),
     (ANY, Created, "33515-01.htm"),
@@ -94,10 +80,7 @@ impl QuestScript for Q00493KickingOutUnwelcomeGuests {
         TALK_493
     }
 
-    /// Java's `executeForEachPlayer(…, true, false)`: every party member on
-    /// step 1 takes the kill, wherever they stand (no range check).
-    /// `actionForEachPlayer` sends no log list itself; `addKillId`'s tail
-    /// (`notify_kill`) sends the killer's alone.
+    /// Every party member on step 1 takes the kill, with no range check.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         for player in ctx.players_for_each(true, false) {
             ctx.retarget(player);

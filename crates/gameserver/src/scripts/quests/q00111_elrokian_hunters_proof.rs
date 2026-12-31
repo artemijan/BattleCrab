@@ -1,16 +1,5 @@
-//! Elrokian Hunter's Proof (111) — `quests/Q00111_ElrokianHuntersProof`. The
-//! deep Primeval-Isle chain: Marquez (32113, level 75+) walks the player through
-//! the Elroki hunters via Mushika (32114), Asamah (32115) and Kirikachin
-//! (32116) in a **12-step `memoState` machine** — gather 50 Diary Fragments,
-//! learn the Elroki flute, then hunt 10 each of Ornithomimus Claws / Deinonychus
-//! Bones / Pachycephalosaurus Skins into a Practice Elrokian Trap, redeemed for
-//! the real Elrokian Trap + 100 Trap Stones + a fat reward.
-//!
-//! `memoState` (1–12) is the real progress axis; `cond` mirrors it for the UI
-//! and deliberately skips values (some steps advance only the memo). The two
-//! collection stages key their drop off **`ItemChanceHolder.count == memoState`**
-//! (a stage selector, not a quantity): Diary Fragments (count 4) drop at memo 4,
-//! the claw/bone/skin (count 11) at memo 11.
+//! `memoState` (1 to 12) is the real progress; `cond` only mirrors it for the
+//! UI and skips values.
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
@@ -31,14 +20,11 @@ const PRACTICE_ELROKIAN_TRAP: i32 = 8773;
 const MIN_LEVEL: i32 = 75;
 
 const KILL_NPCS: [i32; 20] = [
-    22196, 22197, 22198, 22218, 22223, // velociraptors → diary fragment
-    22200, 22201, 22202, 22219, 22224, // ornithomimus → claw
-    22203, 22204, 22205, 22220, 22225, // deinonychus → bone
-    22208, 22209, 22210, 22221, 22226, // pachycephalosaurus → skin
+    22196, 22197, 22198, 22218, 22223, 22200, 22201, 22202, 22219, 22224, 22203, 22204, 22205,
+    22220, 22225, 22208, 22209, 22210, 22221, 22226,
 ];
 
-/// `MOBS_DROP_CHANCES`: npc → (item, chance 0..1, count). `count` is the
-/// `memoState` at which the item drops (4 = diary stage, 11 = trophy stage).
+/// npc to (item, chance from 0 to 1, the `memoState` at which the item drops).
 #[expect(clippy::match_same_arms, reason = "one row per monster")]
 fn drop_for(npc_id: i32) -> Option<(i32, f64, i32)> {
     let v = match npc_id {
@@ -67,14 +53,12 @@ fn drop_for(npc_id: i32) -> Option<(i32, f64, i32)> {
     Some(v)
 }
 
-/// Has ≥10 of each of the three final trophies.
 fn has_trophies(ctx: &QuestCtx) -> bool {
     ctx.quest_items_count(ORNITHOMINUS_CLAW) >= 10
         && ctx.quest_items_count(DEINONYCHUS_BONE) >= 10
         && ctx.quest_items_count(PACHYCEPHALOSAURUS_SKIN) >= 10
 }
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "32113-06.htm")];
 
 const QUEST_ITEMS: &[i32] = &[
@@ -86,8 +70,6 @@ const QUEST_ITEMS: &[i32] = &[
     PRACTICE_ELROKIAN_TRAP,
 ];
 
-/// The page of a button that moves the memo state on from `memo` and shows
-/// `cond`; nothing at any other memo state.
 fn next_step(ctx: &mut QuestCtx, event: &str, memo: i32, cond: i32) -> Option<String> {
     if ctx.memo_state() != memo {
         return None;
@@ -122,7 +104,6 @@ impl QuestScript for Q00111ElrokianHuntersProof {
         QUEST_ITEMS
     }
 
-    /// `addCondMinLevel(75, "32113-06.htm")`.
     fn start_rules(&self) -> &[StartRule] {
         START
     }
@@ -228,7 +209,6 @@ impl QuestScript for Q00111ElrokianHuntersProof {
             return None;
         }
         match event {
-            // Pure navigation pages.
             "32113-02.htm" | "32113-05.htm" | "32113-04.html" | "32113-10.html"
             | "32113-11.html" | "32113-12.html" | "32113-13.html" | "32113-14.html"
             | "32113-18.html" | "32113-19.html" | "32113-20.html" | "32113-21.html"
@@ -293,7 +273,6 @@ impl QuestScript for Q00111ElrokianHuntersProof {
         let Some((item, chance, count)) = drop_for(ctx.npc_id) else {
             return;
         };
-        // `getRandomPartyMemberState(player, -1, 3, npc)`.
         if !ctx.retarget_random_party_member(-1, 3) {
             return;
         }

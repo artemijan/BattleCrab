@@ -1,17 +1,11 @@
-//! The servitor itself: summoning and dismissing, following and attack
-//! orders, summon info, lifetime and upkeep, the leash, the passive/defending
-//! modes, betrayal, and the siege weapon's faster upkeep.
-
 use super::*;
 
-/// A servitor spawns at its owner, is linked back to them, and starts at full
-/// HP/MP (Java's `setCurrentHp(getMaxHp())`).
 #[test]
 fn summoning_spawns_a_servitor_owned_by_the_caster() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 100, 200);
 
-    // `new Summon`: `Rnd.get(-100, 100)` on x, then on y.
+    // The summon's spawn offset rolls -100..100 on x, then on y.
     world.force_rolls([150, 30]);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).expect("summoned");
 
@@ -40,8 +34,6 @@ fn summoning_spawns_a_servitor_owned_by_the_caster() {
     );
 }
 
-/// Java unsummons any existing servitor before spawning the new one, so
-/// re-casting **swaps** rather than stacking.
 #[test]
 fn resummoning_replaces_rather_than_stacks() {
     let (mut world, _db, _l) = servitor_world();
@@ -62,10 +54,6 @@ fn resummoning_replaces_rather_than_stacks() {
     );
 }
 
-/// A party member's summon appears in everyone else's party window (the port
-/// once sent a hard-coded 0). Unsummoning removes the servitor from the world
-/// entirely and clears the owner link, or the window would keep showing a
-/// creature that no longer exists.
 #[test]
 fn unsummoning_removes_the_servitor_and_its_party_window_row() {
     let (mut world, _db, _l) = servitor_world();
@@ -96,8 +84,6 @@ fn unsummoning_removes_the_servitor_and_its_party_window_row() {
     assert!(rows(&world).is_empty(), "and the row goes with it");
 }
 
-/// Unsummoning something that is not a summon is a no-op rather than an
-/// error.
 #[test]
 fn unsummoning_nothing_is_harmless() {
     let (mut world, _db, _l) = servitor_world();
@@ -105,7 +91,6 @@ fn unsummoning_nothing_is_harmless() {
     assert_eq!(unsummon(&mut world, OWNER), None);
 }
 
-/// Only players summon (Java's `if (!effected.isPlayer()) return`).
 #[test]
 fn an_npc_cannot_summon() {
     let (mut world, _db, _l) = servitor_world();
@@ -116,12 +101,6 @@ fn an_npc_cannot_summon() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The owner's view
-// ---------------------------------------------------------------------------
-
-/// A fresh servitor follows (Java's `getFollowStatus()` defaults true) and
-/// closes the gap when its owner walks away.
 #[test]
 fn an_idle_servitor_trails_its_owner() {
     let (mut world, _db, _l) = servitor_world();
@@ -132,7 +111,6 @@ fn an_idle_servitor_trails_its_owner() {
         "follows by default"
     );
 
-    // Owner walks well beyond the follow range.
     world.position_mut(OWNER).x = 900;
     servitor_follow_tick(&mut world, oid);
 
@@ -140,15 +118,12 @@ fn an_idle_servitor_trails_its_owner() {
     assert!(m.is_some(), "the servitor set off after its owner");
 }
 
-/// The owner is at `x` for the servitor's next follow tick; whether that sets
-/// it walking.
 fn follows_to(world: &mut World, servitor: i32, x: i32) -> bool {
     world.position_mut(OWNER).x = x;
     servitor_follow_tick(world, servitor);
     world.objects.has_component::<Movement>(&servitor)
 }
 
-/// Inside the follow range it stays put rather than jittering.
 #[test]
 fn a_servitor_already_close_does_not_move() {
     let (mut world, _db, _l) = servitor_world();
@@ -157,11 +132,9 @@ fn a_servitor_already_close_does_not_move() {
     world.force_rolls([100, 100]);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
-    // Inside even the smallest `Rnd.get(50, 100)` follow range.
     assert!(!follows_to(&mut world, oid, 40), "no pointless walk");
 }
 
-/// "Hold your ground" stops the following, and toggling again resumes it.
 #[test]
 fn hold_toggles_following() {
     let (mut world, _db, _l) = servitor_world();
@@ -189,8 +162,6 @@ fn hold_toggles_following() {
     assert!(world.objects.get_component::<Movement>(&oid).is_some());
 }
 
-/// An ordered attack seeds hate on the target and switches the servitor to the
-/// attack intention, which is what the ordinary NPC attack think drives from.
 #[test]
 fn an_ordered_attack_targets_the_owners_target() {
     let (mut world, _db, _l) = servitor_world();
@@ -211,9 +182,6 @@ fn an_ordered_attack_targets_the_owners_target() {
     );
 }
 
-/// Java refuses an order at a target more than 3000 units from the owner and
-/// falls back to following, so a stray click doesn't send the summon across the
-/// map.
 #[test]
 fn a_far_target_is_refused_and_the_servitor_keeps_following() {
     let (mut world, _db, _l) = servitor_world();
@@ -239,7 +207,6 @@ fn a_far_target_is_refused_and_the_servitor_keeps_following() {
     );
 }
 
-/// "Stop" clears the target, halts movement and resumes following.
 #[test]
 fn stop_cancels_the_attack_and_resumes_following() {
     let (mut world, oid) = servitor_on_the_attack();
@@ -259,14 +226,11 @@ fn stop_cancels_the_attack_and_resumes_following() {
     );
 }
 
-/// A servitor does **not** hunt on its own — unlike a monster it never seeds
-/// hate from an aggro scan, only from its owner's order.
 #[test]
 fn a_servitor_does_not_pick_its_own_fights() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
-    // A monster stands right next to it.
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 50, 0, 0);
 
     advance_world(&mut world, 200);
@@ -281,12 +245,6 @@ fn a_servitor_does_not_pick_its_own_fights() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Visibility to other players (slice 3)
-// ---------------------------------------------------------------------------
-
-/// The owner sees `PetInfo`; **everyone else** sees `SummonInfo` (0x8B). Before
-/// this slice a servitor was invisible to every player but its summoner.
 #[test]
 fn other_players_are_sent_summon_info_and_the_owner_is_not() {
     let (mut world, [mut owner_rx, mut other_rx]) = owner_and_bystander();
@@ -320,9 +278,6 @@ fn other_players_are_sent_summon_info_and_the_owner_is_not() {
     );
 }
 
-/// The packet carries the **owner's name** in its title slot — that is what
-/// draws the "of X" label under a summon, and it is the field most likely to be
-/// wired to the wrong string.
 #[test]
 fn summon_info_carries_the_owners_name() {
     let (mut world, _db, _l) = servitor_world();
@@ -337,7 +292,6 @@ fn summon_info_carries_the_owners_name() {
         .into_iter()
         .find(|p| p.first() == Some(&server_packets::opcodes::SUMMON_INFO))
         .expect("SummonInfo sent");
-    // The name is UTF-16LE in the packet body.
     let wide: Vec<u8> = owner_name
         .encode_utf16()
         .flat_map(u16::to_le_bytes)
@@ -348,16 +302,12 @@ fn summon_info_carries_the_owners_name() {
     );
 }
 
-/// A servitor that walks into view is introduced with `SummonInfo` too, not
-/// `NpcInfo` — the visibility delta path has to make the same choice as the
-/// summon path.
 #[test]
 fn a_servitor_entering_view_is_introduced_as_a_summon() {
     let (mut world, _db, _l) = servitor_world();
     let _owner_rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     summon_servitor(&mut world, OWNER, PANTHER, 283, 0, 0, 0).unwrap();
 
-    // A second player logs in nearby *after* the summon.
     let mut late_rx = ingame_caster(&mut world, 2, OWNER + 1, 60, 0);
     let _ = drain(&mut late_rx);
     visibility::on_enter_world(&world, 2, OWNER + 1);
@@ -372,19 +322,12 @@ fn a_servitor_entering_view_is_introduced_as_a_summon() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Lifecycle (slice 4)
-// ---------------------------------------------------------------------------
-
-/// The upkeep item is taken from the owner when it falls due, and the servitor
-/// carries on.
 #[test]
 fn the_upkeep_item_is_consumed_when_due() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let gemstone = 2131;
     {
-        // Split borrow: the catalog is read while the inventory is written.
         let World { data, objects, .. } = &mut world;
         objects
             .get_component_mut::<Inventory>(&OWNER)
@@ -404,15 +347,12 @@ fn the_upkeep_item_is_consumed_when_due() {
     assert_eq!(first_servitor(&world, OWNER), Some(oid), "and it stays out");
 }
 
-/// Running out of the upkeep item dismisses the servitor — Java's "since you do
-/// not have enough items to maintain the servitor's stay".
 #[test]
 fn running_out_of_the_upkeep_item_dismisses_the_servitor() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let gemstone = 2131;
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 0, gemstone, 1).unwrap();
-    // The owner has none.
 
     world.tick = world.comp::<ServitorOf>(oid).next_consume_tick;
     handle_life_tick(&mut world, oid);
@@ -424,9 +364,6 @@ fn running_out_of_the_upkeep_item_dismisses_the_servitor() {
     );
 }
 
-/// The leash: a servitor stranded far from its owner is pulled back into
-/// following, whatever it was doing — an ordered attack cannot leave it
-/// abandoned across the map.
 #[test]
 fn a_stranded_servitor_is_leashed_back_to_following() {
     let (mut world, oid) = servitor_on_the_attack();
@@ -435,7 +372,6 @@ fn a_stranded_servitor_is_leashed_back_to_following() {
         "off following, mid-order"
     );
 
-    // The owner runs far away.
     world.position_mut(OWNER).x = 50_000;
     handle_life_tick(&mut world, oid);
 
@@ -445,7 +381,6 @@ fn a_stranded_servitor_is_leashed_back_to_following() {
     );
 }
 
-/// A servitor does not outlive its owner's session.
 #[test]
 fn logging_out_takes_the_servitor_with_you() {
     let (mut world, _db, _l) = servitor_world();
@@ -465,7 +400,6 @@ fn logging_out_takes_the_servitor_with_you() {
     );
 }
 
-/// A dead servitor ends the tick chain rather than rescheduling forever.
 #[test]
 fn a_dead_servitor_stops_ticking() {
     let (mut world, _db, _l) = servitor_world();
@@ -473,8 +407,6 @@ fn a_dead_servitor_stops_ticking() {
     let oid = summon_servitor(&mut world, OWNER, PANTHER, 283, 60, 0, 0).unwrap();
     world.vitals_mut(oid).dead = true;
 
-    // Well past the deadline: a live tick would have unsummoned it and sent
-    // the "passed away" notice. A dead one just stops.
     world.tick += 100_000;
     handle_life_tick(&mut world, oid);
     assert!(
@@ -483,17 +415,8 @@ fn a_dead_servitor_stops_ticking() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Pets (slice 6)
-// ---------------------------------------------------------------------------
-
-// ---------------------------------------------------------------------------
-// Pet experience (slice 12)
-// ---------------------------------------------------------------------------
-
 const BETRAY: i32 = 9420;
 
-/// A player 30 from the owner lands [`BETRAY`] on the servitor.
 fn betray(world: &mut World, servitor: i32) {
     let caster = OWNER + 1;
     let _ = ingame_player(world, CID + 1, caster, 30, 0, 0);
@@ -510,18 +433,12 @@ fn betray(world: &mut World, servitor: i32) {
     effects::apply_skill_effects(world, caster, servitor, &skill);
 }
 
-/// **Betray (1380)** turns somebody's servitor against them. Three things have
-/// to happen and a port that only did the first would look plausible: the AI
-/// points at the **owner**, the servitor stops taking orders ("your servitor is
-/// unresponsive"), and the status bit `0x01` of the owner's `PetSummonInfo`
-/// marks it auto-attackable so the owner can kill their own pet.
 #[test]
 fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
     let (mut world, _db, _l) = servitor_world();
     let mut out = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
     add_test_npc(&mut world, FOE, 20001, "Monster", 20, 80, 0, 0);
-    // `_statusMask` is the packet's last byte.
     let betrayed_bit = |rx: &mut UnboundedReceiver<bytes::Bytes>| {
         let info = drain(rx)
             .into_iter()
@@ -531,7 +448,6 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
     };
     assert_eq!(betrayed_bit(&mut out), 0, "loyal when summoned");
 
-    // Before: the servitor obeys an attack order.
     assert!(
         summon_attack(&mut world, servitor, FOE),
         "an unbetrayed servitor takes orders"
@@ -539,13 +455,11 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
 
     betray(&mut world, servitor);
 
-    // 1. The flag is up.
     assert_ne!(
         abnormal::flags_of(&world, servitor) & model::skill::effect_flag::BETRAYED,
         0,
         "the BETRAYED flag lands"
     );
-    // 2. It is attacking its owner.
     assert_eq!(
         world
             .objects
@@ -558,7 +472,6 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
         hate_on(&world, servitor, OWNER) > 0.0,
         "specifically its own owner"
     );
-    // 3. Its owner's client may attack it.
     drain(&mut out);
     crate::game_loop::servitor::send_pet_info(
         &world,
@@ -567,10 +480,8 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
         crate::game_loop::servitor::PetInfoKind::Default,
     );
     assert_eq!(betrayed_bit(&mut out), 1, "marked as attackable");
-    // 4. It no longer obeys.
-    // The order dispatches through `ActionData.xml`'s handler table, which the
-    // fixture world ships empty — without the row the refusal below would be
-    // "no handler found" rather than "the servitor is unresponsive".
+    // The fixture world ships no action data: without the row the refusal would
+    // be "no handler found", not "the servitor is unresponsive".
     world.data.action_data.insert_row_for_test(
         crate::game_loop::client::actions::action::SERVITOR_STOP,
         "ServitorStop",
@@ -591,9 +502,6 @@ fn betray_turns_a_servitor_against_its_owner_and_it_stops_obeying() {
     );
 }
 
-/// `Betray.onExit` → `setIntention(IDLE)`: when the betrayal wears off the
-/// servitor stops attacking its owner instead of carrying on until the owner
-/// dies.
 #[test]
 fn a_servitor_lets_go_of_its_owner_when_betrayal_ends() {
     let (mut world, _db, _l) = servitor_world();
@@ -624,11 +532,6 @@ fn a_servitor_lets_go_of_its_owner_when_betrayal_ends() {
     );
 }
 
-/// **A summon does not fight back on its own.** Java's `Summon` is not an
-/// `Attackable`: `SummonAI.onEvtAttacked` retaliates only in the `ServitorMode`
-/// defending stance (option 2), and a fresh summon starts passive; the port
-/// once ran every summon through the monster reaction. `defendAttack`'s
-/// `owner != attacker` guard: its own master is exempt, however it got hit.
 #[test]
 fn a_summon_fights_back_only_in_the_defending_stance() {
     let (mut world, _db, _l) = servitor_world();
@@ -643,7 +546,6 @@ fn a_summon_fights_back_only_in_the_defending_stance() {
         NpcIntention::Attack,
         "and it does not switch to attacking"
     );
-    // The damage tally is still kept: it is what decides kill credit.
     assert!(
         world.comp::<AggroList>(oid).0[&FOE].damage > 0.0,
         "but the damage is recorded"
@@ -657,23 +559,12 @@ fn a_summon_fights_back_only_in_the_defending_stance() {
     assert!(hate_on(&world, oid, FOE) > 0.0, "it takes the attacker");
     assert_eq!(intention(&world, oid), NpcIntention::Attack);
 
-    // Option 1 puts it back to passive.
     handle_servitor_action(&mut world, CID, OWNER, "ServitorMode", 1, false, false);
     assert!(!world.comp::<ServitorOf>(oid).defending);
 }
 
-/// `Summon.instant`'s upkeep period:
-///
-/// ```java
-/// final int consumeItemInterval = (_consumeItemInterval > 0 ? _consumeItemInterval
-///     : (template.getRace() != Race.SIEGE_WEAPON ? 240 : 60)) * 1000;
-/// ```
-///
-/// **A siege weapon pays four times as often.** Summon Siege Golem (13) is
-/// learnable and costs 40 C-grade gemstones a go, so running the golem on the
-/// ordinary 240 s interval quartered the price of the most expensive summon in
-/// the game. No skill on this dist declares a `consumeItemInterval` of its own,
-/// so the race arm is the whole of it.
+/// Upkeep is due every 240 s, a siege weapon's every 60 s, unless the skill
+/// sets `consumeItemInterval`.
 #[test]
 fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
     use data::enums::Race;
@@ -685,7 +576,6 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
     let (mut world, _db, _l) = servitor_world();
     let _rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
 
-    // Two templates that differ only in `<race>`.
     for (npc_id, race) in [(GOLEM, Some(Race::SiegeWeapon as i32)), (PANTHER, None)] {
         let mut t = world
             .data
@@ -708,9 +598,8 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
         next
     };
 
-    // 10 game ticks a second. `Servitor.run` counts down from the first
-    // run at 0 s and decrements before it checks, so the first payment falls
-    // one 5 s tick early: 55 s and 235 s.
+    // The countdown decrements before it checks, so the first payment comes one
+    // 5 s step early: 55 s and 235 s.
     assert_eq!(period(&mut world, GOLEM), 55 * 10, "siege weapon: 55 s");
     assert_eq!(
         period(&mut world, PANTHER),
@@ -719,14 +608,8 @@ fn a_siege_weapon_pays_its_upkeep_four_times_as_often() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Orders: `Summon.canAttack`, the Hold toggle, `Summon.useMagic`
-// ---------------------------------------------------------------------------
-
-/// A second player standing by, neither flagged nor at war with anyone.
 const BYSTANDER: i32 = OWNER + 5;
 
-/// [`owner_with_servitor`], the servitor ordered onto [`FOE`], 200 away.
 fn servitor_on_the_attack() -> (World, i32) {
     let (mut world, _rx, servitor) = owner_with_servitor();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 200, 0, 0);
@@ -738,10 +621,6 @@ fn is_following(world: &World, oid: i32) -> bool {
     world.comp::<ServitorOf>(oid).following
 }
 
-/// `Summon.canAttack`: "Summons can attack NPCs even when the owner cannot",
-/// but a player who is not open to attack needs Ctrl — without it the owner
-/// reads "Invalid target" and the summon stops trailing them
-/// (`setFollowStatus(false)`).
 #[test]
 fn an_attack_order_on_a_peaceful_player_needs_ctrl() {
     let (mut world, _db, _l) = servitor_world();
@@ -771,7 +650,6 @@ fn an_attack_order_on_a_peaceful_player_needs_ctrl() {
     assert!(hate_on(&world, s, BYSTANDER) > 0.0);
 }
 
-/// `canAttack`'s first line: never itself, never its owner — Ctrl or not.
 #[test]
 fn a_summon_is_not_ordered_onto_its_owner_or_itself() {
     let (mut world, _db, _l) = servitor_world();
@@ -784,8 +662,6 @@ fn a_summon_is_not_ordered_onto_its_owner_or_itself() {
     assert_eq!(hate_on(&world, s, s), 0.0);
 }
 
-/// `PASSIVE_SUMMONS`: a Sin Eater (12564) answers the attack button with a
-/// bare `ActionFailed`.
 #[test]
 fn a_passive_summon_ignores_the_attack_button() {
     const SIN_EATER: i32 = 12564;
@@ -805,8 +681,6 @@ fn a_passive_summon_ignores_the_attack_button() {
     );
 }
 
-/// `SummonAI.thinkAttack`: the target is dead, so the summon goes back to
-/// trailing its owner (`if (_startFollow) setFollowStatus(true)`).
 #[test]
 fn a_summon_returns_to_its_owner_when_its_target_dies() {
     let (mut world, s) = servitor_on_the_attack();
@@ -819,10 +693,6 @@ fn a_summon_returns_to_its_owner_when_its_target_dies() {
     assert!(is_following(&world, s), "back to its owner");
 }
 
-/// The same through the AI pass, with a real `Servitor` template (not the
-/// Monster-typed one `add_test_npc` leaves on `PANTHER`): a summon is outside
-/// the Attackable subtree, and the monster-AI gate used to turn it away before
-/// its `SummonAI` branch, so on a live server it never went back to its owner.
 #[test]
 fn a_servitor_typed_summon_thinks_through_the_ai_pass() {
     let (mut world, _db, _l) = servitor_world();
@@ -848,8 +718,6 @@ fn a_servitor_typed_summon_thinks_through_the_ai_pass() {
     assert!(is_following(&world, s), "back to its owner");
 }
 
-/// Hold is kept apart from the current order: a summon told to hold before
-/// the fight stays at the corpse, and Stop does not make it follow either.
 #[test]
 fn a_summon_on_hold_stays_put_after_the_kill_and_after_stop() {
     let (mut world, _db, _l) = servitor_world();
@@ -868,8 +736,6 @@ fn a_summon_on_hold_stays_put_after_the_kill_and_after_stop() {
     assert!(!is_following(&world, s), "and Stop does not lift it");
 }
 
-/// `notifyFollowStatusChange` applies the new state only outside a fight:
-/// pressed mid-attack it flips the toggle and nothing else.
 #[test]
 fn hold_pressed_mid_attack_only_flips_the_toggle() {
     let (mut world, s) = servitor_on_the_attack();
@@ -887,8 +753,6 @@ fn hold_pressed_mid_attack_only_flips_the_toggle() {
     assert!(!is_following(&world, s), "it holds where the fight ended");
 }
 
-/// `ServitorMove`: `setFollowStatus(false)` + `MOVE_TO` — the attack is
-/// dropped and the summon is left on Hold at the spot.
 #[test]
 fn a_move_order_drops_the_attack_and_leaves_the_summon_on_hold() {
     let (mut world, s) = servitor_on_the_attack();
@@ -905,7 +769,6 @@ fn a_move_order_drops_the_attack_and_leaves_the_summon_on_hold() {
     );
 }
 
-/// `Player.doDie`: every servitor `cancelAction()`s.
 #[test]
 fn the_owners_death_calls_the_servitor_off() {
     let (mut world, s) = servitor_on_the_attack();
@@ -916,8 +779,6 @@ fn the_owners_death_calls_the_servitor_off() {
     assert_eq!(intention(&world, s), NpcIntention::Active);
 }
 
-/// `Player.onTeleported`: the servitor is teleported onto its owner, comes
-/// off Hold and trails them again.
 #[test]
 fn a_servitor_teleports_with_its_owner() {
     let (mut world, _db, _l) = servitor_world();
@@ -930,15 +791,14 @@ fn a_servitor_teleports_with_its_owner() {
 
     let owner = *world.position(OWNER);
     let pos = *world.position(s);
-    // `teleToLocation(owner)`: the owner's z, snapped to the geodata (none
-    // loaded here) and raised 5 — on real ground the two stand level.
+    // The teleport puts it on the owner's z, snapped to geodata (none here) and
+    // raised 5.
     assert_eq!((pos.x, pos.y, pos.z), (owner.x, owner.y, owner.z + 5));
     assert_eq!((pos.x, pos.y), (5_000, 5_000));
     assert!(is_following(&world, s));
     assert!(!world.objects.has_component::<SummonHold>(&s));
 }
 
-/// A plain targeted skill for [`PANTHER`], castable from `cast_range`.
 fn give_panther_targeted_skill(world: &mut World, skill_id: i32, cast_range: i32, mp: i32) {
     give_panther_skill(world, skill_id);
     world.data.skill_data.insert_for_test(Skill {
@@ -953,8 +813,6 @@ fn give_panther_targeted_skill(world: &mut World, skill_id: i32, cast_range: i32
     });
 }
 
-/// [`OWNER`]'s [`PANTHER`], which knows a skill of [`give_panther_targeted_skill`],
-/// and [`FOE`] at `foe_x`.
 fn servitor_with_skill(
     (skill_id, cast_range, mp): (i32, i32, i32),
     foe_x: i32,
@@ -967,8 +825,6 @@ fn servitor_with_skill(
     (world, rx, servitor)
 }
 
-/// `Summon.useMagic` tells the owner why: no target is "Your target cannot be
-/// found", an empty MP bar "Not enough MP".
 #[test]
 fn an_ordered_skill_says_why_it_was_refused() {
     const SKILL: i32 = 4710;
@@ -989,8 +845,6 @@ fn an_ordered_skill_says_why_it_was_refused() {
     assert!(!world.objects.has_component::<Casting>(&s));
 }
 
-/// `SummonAI.thinkCast`: out of range, the summon walks up before it casts —
-/// and with Shift (`dontMove`) it does not, and the target "cannot be found".
 #[test]
 fn an_ordered_skill_out_of_range_walks_the_summon_in() {
     const SKILL: i32 = 4711;
@@ -1015,16 +869,11 @@ fn an_ordered_skill_out_of_range_walks_the_summon_in() {
     );
     assert!(!world.objects.has_component::<Casting>(&s));
 
-    // Arrived: the next think casts and the order is spent.
     world.position_mut(s).x = 950;
     assert!(summon_cast_think(&mut world, s));
     assert!(!world.objects.has_component::<SummonCastOrder>(&s));
 }
 
-/// `Summon.unSummon`: the owner's client is told to close the status window
-/// (`PetDelete`), and the rest of the party loses the row
-/// (`ExPartyPetWindowDelete`); at spawn the party gains it
-/// (`ExPartyPetWindowAdd`).
 #[test]
 fn summon_window_packets_reach_the_owner_and_the_party() {
     let (mut world, _db, _l) = servitor_world();
@@ -1070,8 +919,6 @@ fn summon_window_packets_reach_the_owner_and_the_party() {
     );
 }
 
-/// `Summon.instant`: "Summons must have their master buffs upon spawn" — a
-/// shared, friendly buff on the owner lands on the new servitor.
 #[test]
 fn a_new_servitor_takes_its_owners_buffs() {
     use data::model::components::skills::Buffs;
@@ -1101,11 +948,6 @@ fn a_new_servitor_takes_its_owners_buffs() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Taking hits: Transfer Pain, the sidestep, and a death's hate
-// ---------------------------------------------------------------------------
-
-/// A buff carrying one plain stat modifier, for the owner or the summon.
 fn stat_buff(stat: Stat, mode: model::stats::StatModifierType, amount: f64) -> Skill {
     Skill {
         id: 9_100,
@@ -1123,8 +965,6 @@ fn stat_buff(stat: Stat, mode: model::stats::StatModifierType, amount: f64) -> S
     }
 }
 
-/// Transfer Pain on [`OWNER`]: `percent` of what hurts them goes to the
-/// servitor.
 fn share_pain(world: &mut World, percent: f64) {
     let buff = stat_buff(
         Stat::TransferDamageSummonPercent,
@@ -1135,9 +975,8 @@ fn share_pain(world: &mut World, percent: f64) {
     effects::apply_continuous_effects(world, OWNER, OWNER, &buff, None);
 }
 
-/// `PlayerStatus.reduceHp`: `((int) amount * (int) percent) / 100`, capped at
-/// `(int) summon.getCurrentHp() - 1` — integer maths, so a 10.7 hit at 33 %
-/// moves 3, not 3.53.
+/// The share is integer math, `(int) amount * (int) percent / 100`, capped at
+/// the servitor's HP less one: a 10.7 hit at 33 % moves 3.
 #[test]
 fn transfer_pain_moves_an_integer_share_to_the_servitor() {
     let (mut world, _db, _l) = servitor_world();
@@ -1151,15 +990,13 @@ fn transfer_pain_moves_an_integer_share_to_the_servitor() {
     combat::player_receive_damage(&mut world, OWNER, FOE, 10.7);
     assert_eq!(before - hp(&world), 3.0, "(10 × 33) / 100 = 3");
 
-    // The cap: never more than its HP less one.
     world.vitals_mut(servitor).cur_hp = 2.9;
     combat::player_receive_damage(&mut world, OWNER, FOE, 10.7);
     assert_eq!(hp(&world), 1.9, "(int) 2.9 − 1 = 1 moved");
 }
 
-/// Round 9: Transfer Pain sits inside `PlayerStatus.reduceHp`'s
-/// `attacker != player` block, so a fall or a drowning tick, which name the
-/// player as their own attacker, moves nothing to the servitor.
+/// A fall or drowning tick names the player as its own attacker, so Transfer
+/// Pain moves nothing.
 #[test]
 fn transfer_pain_moves_nothing_of_a_fall() {
     let (mut world, _db, _l) = servitor_world();
@@ -1187,8 +1024,6 @@ fn transfer_pain_moves_nothing_of_a_fall() {
     );
 }
 
-/// Round 9: a player whose blow Transfer Pain split is told both shares
-/// (`YOU_HAVE_DEALT_S1_DAMAGE_TO_YOUR_TARGET_AND_S2_DAMAGE_TO_THE_SERVITOR`).
 #[test]
 fn a_player_attacker_hears_the_servitors_share() {
     let (mut world, _db, _l) = servitor_world();
@@ -1206,15 +1041,12 @@ fn a_player_attacker_hears_the_servitors_share() {
         server_packets::sm_ids::YOU_HAVE_DEALT_S1_DAMAGE_TO_YOUR_TARGET_AND_S2_DAMAGE_TO_THE_SERVITOR,
     )
     .expect("the split is reported");
-    // Opcode, id (i16), count (u8), then two (type u8, int) pairs: 10 to
-    // the owner, 10 to the servitor.
+    // Opcode, id (i16), count (u8), then two (type u8, int) pairs: 10 to the
+    // owner, 10 to the servitor.
     assert_eq!(i32::from_le_bytes(pkt[5..9].try_into().unwrap()), 10);
     assert_eq!(i32::from_le_bytes(pkt[10..14].try_into().unwrap()), 10);
 }
 
-/// `attacker.isPlayable()`: a summon's blow on a player meets CP first, as
-/// its owner's would. The port asked "not an NPC object id", which a summon
-/// is, so its hits went straight to HP.
 #[test]
 fn a_summons_blow_meets_cp_first() {
     let victim = OWNER + 7;
@@ -1230,8 +1062,6 @@ fn a_summons_blow_meets_cp_first() {
     assert_eq!(world.vitals(victim).cur_hp, hp);
 }
 
-/// `SummonStatus.reduceHp`: a summon under its partyless owner's
-/// `TransferDamageToPlayer` buff sends that share to the owner.
 #[test]
 fn a_shielded_summon_sends_its_share_to_the_owner() {
     let (mut world, _db, _l) = servitor_world();
@@ -1271,8 +1101,6 @@ fn a_shielded_summon_sends_its_share_to_the_owner() {
     );
 }
 
-/// `PetStatus.reduceHp`: the owner hears of each blow on the pet, but not of
-/// a `DoT` tick.
 #[test]
 fn the_owner_hears_of_blows_on_the_pet_but_not_of_dot_ticks() {
     let (mut world, _db, _l) = servitor_world();
@@ -1302,9 +1130,6 @@ fn the_owner_hears_of_blows_on_the_pet_but_not_of_dot_ticks() {
     ));
 }
 
-/// `Formulas.calcAtkSpdMultiplier` for the summon's `PetSummonInfo`:
-/// `dexBonus × (base / 333) × mul + add / 333` — 1.0 was sent whatever the
-/// buffs.
 #[test]
 fn a_summons_attack_speed_multiplier_follows_its_buffs() {
     let (mut world, _db, _l) = servitor_world();
@@ -1336,25 +1161,19 @@ fn a_summons_attack_speed_multiplier_follows_its_buffs() {
     assert!((mul - 1.3).abs() < 1e-9, "1.2 × 1 + 33.3 / 333: {mul}");
 }
 
-/// [`OWNER`] at the origin, their servitor at (100, 0), and the stranger
-/// [`FOE`].
 fn servitor_100_from_its_owner() -> (World, i32) {
     let (mut world, _rx) = owner_world();
     add_test_npc(&mut world, FOE, PANTHER, "Monster", 20, 300, 0, 0);
-    // `Rnd.get(-100, 100)` → +100, then 0.
+    // The spawn offset rolls +100, then 0.
     world.force_rolls([200, 100]);
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
     (world, servitor)
 }
 
-/// `SummonAI.avoidAttack`: a following summon hit by a stranger within 140 of
-/// its owner steps to a point 70 from the owner, at `atan2(owner − me)` turned
-/// by `Rnd.get(-90, 90)` degrees.
 #[test]
 fn a_passive_summon_sidesteps_a_strangers_blow() {
     let (mut world, servitor) = servitor_100_from_its_owner();
 
-    // The owner's own blow never moves it.
     combat::npc_receive_damage(
         &mut world,
         servitor,
@@ -1364,10 +1183,9 @@ fn a_passive_summon_sidesteps_a_strangers_blow() {
     );
     assert!(world.objects.get_component::<Movement>(&servitor).is_none());
 
-    // A stranger's does. A turn of 0° (`Rnd.get(-90, 90)` → 0) heads along
-    // `atan2(owner − me)`, so the point is 70 past the owner: (−70, 0). The
-    // hit's real-target break rolls first (99: no break).
-    // The step waits for the avoid task's next 100 ms run.
+    // Rolls: 99 is no real-target break, 90 is a 0° turn, so the point is 70
+    // past the owner: (-70, 0). The step waits for the avoid task's next 100 ms
+    // run.
     world.force_rolls([99, 90]);
     combat::npc_receive_damage(&mut world, servitor, FOE, 1.0, combat::DamageHit::default());
     assert!(world.objects.get_component::<Movement>(&servitor).is_none());
@@ -1377,15 +1195,13 @@ fn a_passive_summon_sidesteps_a_strangers_blow() {
     assert_eq!((m.0.dest_x, m.0.dest_y), (-70, 0));
 }
 
-/// The defending stance fights instead, and a summon too far from its owner
-/// stays where it is.
 #[test]
 fn a_defending_or_distant_summon_does_not_sidestep() {
     let (mut world, servitor) = servitor_100_from_its_owner();
     world.position_mut(servitor).x = 141;
     let steps_aside = |world: &mut World| {
-        // The hit's real-target break rolls first (99: no break), then the
-        // step's turn (90: 0°), had there been one.
+        // Rolls: no real-target break (99), then the step's turn (0°), had
+        // there been one.
         world.force_rolls([99, 90]);
         combat::npc_receive_damage(world, servitor, FOE, 1.0, combat::DamageHit::default());
         world.clear_forced_rolls();
@@ -1408,13 +1224,10 @@ fn a_defending_or_distant_summon_does_not_sidestep() {
         "a defending summon does not sidestep"
     );
 
-    // The same blow in the same place on a passive one.
     world.comp_mut::<ServitorOf>(servitor).defending = false;
     assert!(steps_aside(&mut world), "a passive one does");
 }
 
-/// `Summon.doDie`: every live monster that had the summon on its aggro list
-/// adds that entry's damage and hate to the owner.
 #[test]
 fn a_dead_summons_hate_passes_to_its_owner() {
     let (mut world, _db, _l) = servitor_world();
@@ -1429,9 +1242,6 @@ fn a_dead_summons_hate_passes_to_its_owner() {
     assert_eq!((info.hate, info.damage), (55.0, 21.0));
 }
 
-/// `Player.sendInfo`'s `RelationChanged` is the `SEND_MULTI` form listing the
-/// player **and** its summons, so a newcomer learns the servitor's relation
-/// in the same packet as the owner's.
 #[test]
 fn the_owners_relation_changed_lists_its_servitor() {
     let (mut world, _db, _l) = servitor_world();
@@ -1457,9 +1267,6 @@ fn the_owners_relation_changed_lists_its_servitor() {
     assert_eq!(rc[18..22], s.to_le_bytes(), "the servitor's entry");
 }
 
-/// `PlayerAI.onActionAttacked`: "Summons in defending mode defend its master
-/// when attacked." A blow on the owner sends a defending servitor after the
-/// attacker; a passive one (the default) stays out of it.
 #[test]
 fn a_defending_servitor_goes_for_whoever_strikes_its_owner() {
     let (mut world, _db, _l) = servitor_world();
@@ -1480,9 +1287,6 @@ fn a_defending_servitor_goes_for_whoever_strikes_its_owner() {
     assert_eq!(world.comp::<NpcAi>(oid).intention, NpcIntention::Attack);
 }
 
-/// `CreatureFollowTaskManager.follow`: an owner more than 3000 away ("maybe
-/// also teleported") ends the follow with `setFollowStatus(false)`, which goes
-/// IDLE and so puts the servitor on Hold where it stands.
 #[test]
 fn a_servitor_left_3000_behind_stops_and_holds() {
     let (mut world, _rx, oid) = owner_with_servitor();
@@ -1498,8 +1302,6 @@ fn a_servitor_left_3000_behind_stops_and_holds() {
     );
 }
 
-/// `AttackStanceTaskManager`/`clientStartAutoAttack`: the owner's summons
-/// draw and stand down with them.
 #[test]
 fn a_servitor_enters_and_leaves_combat_stance_with_its_owner() {
     let (mut world, _db, _l) = servitor_world();

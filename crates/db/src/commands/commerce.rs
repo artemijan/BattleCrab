@@ -1,6 +1,3 @@
-//! Trading rows: offline traders, freight, buy-list stock, the manor and
-//! item auctions.
-
 use crate::{
     CommissionItemRow, DbCommand, DbEvent, EventTx, ManorRow, delete, insert, item_row_model,
     store_item_extras, update_by_id, upsert, warn_err,
@@ -14,8 +11,6 @@ use entities::entity::{
 };
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 
-/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
-/// those here.
 pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbCommand) {
     let written = match cmd {
         DbCommand::InsertCommissionItem { row } => insert_commission_item(db, row).await,
@@ -23,7 +18,6 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
             commission_id,
             object_id,
         } => {
-            // An id the column cannot hold was never written.
             if let Ok(id) = i32::try_from(commission_id) {
                 let row = commission_items::Entity::delete_by_id(id);
                 warn_err(row.exec(db).await);
@@ -84,12 +78,9 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
             loc,
             items,
         } => return super::store_items_at(db, owner_id, (loc, 0), &items).await,
-        // `LongTimeEvent.destroyItemsOnEnd`'s row delete.
         DbCommand::DeleteItemsByItemId { item_id } => {
             delete::<items::Entity>(db, [items::Column::ItemId.eq(item_id)]).await
         }
-        // `CastleManager.removeCirclet`'s offline branch: `DELETE FROM items
-        // WHERE owner_id = ? and item_id = ?`.
         DbCommand::DeleteOwnerItemsByItemId { owner_id, item_id } => {
             let rows = [
                 items::Column::OwnerId.eq(owner_id),
@@ -145,7 +136,6 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
     warn_err(written);
 }
 
-/// The rows of `owner_id`'s freight.
 async fn freight_rows(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<items::Model>, DbErr> {
     items::Entity::find()
         .filter(items::Column::OwnerId.eq(owner_id))
@@ -154,8 +144,6 @@ async fn freight_rows(db: &DatabaseConnection, owner_id: i32) -> Result<Vec<item
         .await
 }
 
-/// An unread table gives no preview; the send then falls back on the check
-/// [`add_freight_items`] makes against the rows.
 async fn load_freight_preview(
     db: &DatabaseConnection,
     event_tx: &EventTx,
@@ -171,16 +159,9 @@ async fn load_freight_preview(
     Ok(())
 }
 
-/// `RequestPackageSend` to an offline recipient, against their stored
-/// `FREIGHT` rows as Java's `new PlayerFreight(objectId)` restores them:
-/// `PlayerFreight.validateCapacity` (`getSize() + slots <= max_slots`) with
-/// the rows already there, then `ItemContainer.addItem` — a stackable
-/// (`stackable` lists the item ids among `items` that stack) grows the row the
-/// freight already holds, anything else is a new row.
-///
-/// The game thread cannot see these rows, so it has already taken the items
-/// and the fee from the sender when this runs. Over the cap nothing is
-/// written and [`DbEvent::FreightRefused`] hands both back.
+/// The game thread cannot see these rows and has already taken the items and
+/// fee from the sender: over `max_slots` nothing is written and
+/// [`DbEvent::FreightRefused`] hands both back.
 #[allow(clippy::too_many_arguments)]
 async fn add_freight_items(
     db: &DatabaseConnection,
@@ -195,7 +176,6 @@ async fn add_freight_items(
     let held = match freight_rows(db, owner_id).await {
         Ok(held) => held,
         Err(e) => {
-            // Unread rows cannot be counted or merged into: refuse.
             warn_err::<()>(Err(e));
             let _ = event_tx.send(DbEvent::FreightRefused {
                 sender_id,
@@ -205,15 +185,15 @@ async fn add_freight_items(
             return;
         }
     };
-    // The stack each stackable item id merges into: `(object_id, count)`.
+    // item id -> `(object_id, count)` of the stack it merges into.
     let mut stacks: rustc_hash::FxHashMap<i32, (i32, i64)> = rustc_hash::FxHashMap::default();
     for row in &held {
         if let Some(item_id) = row.item_id {
             stacks.entry(item_id).or_insert((row.object_id, row.count));
         }
     }
-    // Java's slot count: adena none, a non-stackable one per unit, a
-    // stackable one only when the freight does not hold the item yet.
+    // Slots used: adena none, a non-stackable one per unit, a stackable only
+    // when the freight does not hold it yet.
     let mut slots = 0i64;
     for it in &items {
         if it.item_id == data::item_data::ADENA_ID {
@@ -261,8 +241,6 @@ async fn store_offline_trader(
     title: String,
     items: Vec<(i32, i64, i64)>,
 ) {
-    // Java rewrites both tables for this trader (`onTransaction`
-    // clears the item rows first, then re-inserts).
     clear_offline_trader(db, char_id).await;
     let row = character_offline_trade::Model {
         char_id,
@@ -328,7 +306,8 @@ async fn insert_commission_item(
     db: &DatabaseConnection,
     row: CommissionItemRow,
 ) -> Result<(), DbErr> {
-    // Before the item moves: without its listing it could not be found again.
+    // Check before the item moves: without its listing it could not be found
+    // again.
     let commission_id = i32::try_from(row.commission_id)
         .map_err(|e| DbErr::Custom(format!("commission id {}: {e}", row.commission_id)))?;
     let item = std::slice::from_ref(&row.item);

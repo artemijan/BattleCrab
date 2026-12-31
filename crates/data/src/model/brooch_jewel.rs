@@ -1,12 +1,5 @@
-//! Java `item/enums/BroochJewel`: the rubies and sapphires worn in the brooch.
-//! The best one worn replaces the shot's animation and adds its bonus to the
-//! shots — a ruby for a fighter's soulshots, a sapphire for a mage's
-//! spiritshots.
-
 use crate::model::inventory::Inventory;
 
-/// One jewel: the item, the skill whose animation a charging shot shows (at
-/// level 1), and what it adds to `Stat.SHOTS_BONUS`.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct BroochJewel {
     pub item_id: i32,
@@ -14,7 +7,7 @@ pub struct BroochJewel {
     pub bonus: f64,
 }
 
-/// The jewels of a colour as `(item_id, skill_id, bonus)`, lowest first.
+/// `(item_id, skill_id, bonus)`, lowest first.
 type Jewels = [(i32, i32, f64); 6];
 
 const RUBIES: Jewels = [
@@ -23,7 +16,7 @@ const RUBIES: Jewels = [
     (38857, 17815, 0.075),
     (38858, 17816, 0.125),
     (38859, 17817, 0.2),
-    (47688, 18715, 0.2), // Greater Ruby
+    (47688, 18715, 0.2),
 ];
 const SAPPHIRES: Jewels = [
     (38927, 17818, 0.01),
@@ -31,7 +24,7 @@ const SAPPHIRES: Jewels = [
     (38929, 17819, 0.075),
     (38930, 17820, 0.125),
     (38931, 17821, 0.2),
-    (47689, 18718, 0.2), // Greater Sapphire
+    (47689, 18718, 0.2),
 ];
 
 fn best_worn(inventory: &Inventory, jewels: &Jewels) -> Option<BroochJewel> {
@@ -45,20 +38,17 @@ fn best_worn(inventory: &Inventory, jewels: &Jewels) -> Option<BroochJewel> {
     })
 }
 
-/// Java `Player.getActiveRubyJewel()`.
 #[must_use]
 pub fn active_ruby(inventory: &Inventory) -> Option<BroochJewel> {
     best_worn(inventory, &RUBIES)
 }
 
-/// Java `Player.getActiveShappireJewel()`.
 #[must_use]
 pub fn active_sapphire(inventory: &Inventory) -> Option<BroochJewel> {
     best_worn(inventory, &SAPPHIRES)
 }
 
-/// The `Attack` packet's `_soulshotVisualSubstitute` for a player attacker:
-/// the active ruby's item id, else the active sapphire's, else 0.
+/// The active ruby's item id, else the active sapphire's, else 0.
 #[must_use]
 pub fn soulshot_visual_substitute(inventory: &Inventory) -> i32 {
     active_ruby(inventory)
@@ -66,11 +56,8 @@ pub fn soulshot_visual_substitute(inventory: &Inventory) -> i32 {
         .map_or(0, |j| j.item_id)
 }
 
-/// `ShotsBonusFinalizer.isMageCaster`: a mage class that is not an Orc; the
-/// Iss classes (171–175) count as fighters.
-///
-/// Unlike Java, the Earth mage line counts as a caster: it is an Orc line, but
-/// a damage mage like the other races' wizards.
+/// The Earth mage line counts as a caster although it is an Orc line; the Iss
+/// classes (171–175) count as fighters.
 #[must_use]
 pub fn is_mage_caster(class_id: i32, race: i32) -> bool {
     if crate::model::class_names::is_earth_mage(class_id) {

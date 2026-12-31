@@ -1,6 +1,3 @@
-//! `Player::apply_buff` / `remove_buff` — landing and clearing one buff's stat
-//! modifiers, and the recalc each triggers.
-
 use crate::GameData;
 use commons::number::ToNumber;
 
@@ -14,27 +11,17 @@ use super::skill::active_buff::ActiveBuff;
 use super::stat_finalize::apply_modifier;
 use super::stats::Stat;
 
-/// `EffectList.isLimitExceeded`'s DEBUFF arm: `_debuffCount.get() > 24`.
 const MAX_DEBUFF_COUNT: i32 = 24;
 
-/// What Java `EffectList.addActive`'s stacking makes of a new buff.
 pub struct Stacking {
-    /// Live buffs it replaces (indices, ascending).
     pub removed: Vec<usize>,
-    /// Live buffs it parks hidden (an herb, or one overriding an
-    /// irreplaceable buff).
     pub hidden: Vec<usize>,
-    /// The new buff itself lands hidden (a lower irreplaceable buff).
     pub lands_hidden: bool,
 }
 
-/// Java `EffectList.addActive`'s stacking verdict for a buff of `skill_id`/
-/// `skill_level` with the given abnormal type and level, cast by
-/// `effector_oid`; `None` when it is refused. Effects with no abnormal type
-/// conflict only with the same skill id; typed effects conflict with any buff
-/// of the same abnormal type. Every conflicting buff is weighed in turn, as
-/// Java walks `_actives`. Asked both before anything only a landed buff may
-/// do and by `apply_buff` itself.
+/// `None` when refused. A buff with no abnormal type conflicts only with its
+/// own skill id, a typed one with any buff of that type. Ask this before doing
+/// anything that only a landed buff may do.
 #[must_use]
 pub fn stacking_verdict(
     data: &GameData,
@@ -46,9 +33,8 @@ pub fn stacking_verdict(
     effector_oid: i32,
 ) -> Option<Stacking> {
     let incoming = data.skill_data.get(skill_id, skill_level);
-    // "Fix for stacking trigger skills": a triggered skill already on at this
-    // level or higher is left as it is — not replaced, its timer not reset.
-    // Java reads `getBuffInfoBySkillId`: the first entry of the skill.
+    // A triggered skill already on at this level or higher is left as it is:
+    // not replaced, its timer not reset.
     if incoming.is_some_and(|s| s.is_triggered_skill)
         && buffs
             .0
@@ -78,10 +64,8 @@ pub fn stacking_verdict(
             continue;
         }
         let existing = data.skill_data.get(e.skill_id, e.skill_level);
-        // Subordinate abnormals (poisons, bleeds) stack side by side
-        // unless the same caster landed both — the very same skill
-        // included: two casters' copies of one poison each keep their own
-        // `BuffInfo`, timer and ticks.
+        // Subordinate abnormals (poisons, bleeds) stack side by side unless one
+        // caster landed both, even for the same skill.
         if subordination != "NONE"
             && existing.is_some_and(|s| s.subordination_abnormal_type == subordination)
             && (effector_oid == 0 || e.effector_oid == 0 || effector_oid != e.effector_oid)
@@ -89,8 +73,6 @@ pub fn stacking_verdict(
             continue;
         }
         if abnormal_level >= e.abnormal_level {
-            // An herb, or a buff overriding an irreplaceable one, parks
-            // the other hidden instead of removing it.
             if (instant || existing.is_some_and(|s| s.irreplaceable_buff)) && e.skill_id != skill_id
             {
                 verdict.hidden.push(idx);
@@ -98,7 +80,6 @@ pub fn stacking_verdict(
                 verdict.removed.push(idx);
             }
         } else if irreplaceable {
-            // The incoming irreplaceable buff lands hidden behind it.
             verdict.lands_hidden = true;
         } else {
             return None;
@@ -108,11 +89,7 @@ pub fn stacking_verdict(
 }
 
 impl Player {
-    /// Land a buff, applying Java `EffectList.addActive`'s stacking and the
-    /// `MaxBuffAmount`/`MaxDanceAmount` slot caps, then recompute. Returns
-    /// whether the buff actually landed (`false` = refused because a same-type
-    /// buff of equal/higher level is already active). Java
-    /// `BuffInfo.initializeEffects` → `AbstractEffect.pump`.
+    /// Returns `false` when the buff is refused.
     pub fn apply_buff(
         &self,
         data: &GameData,
@@ -124,8 +101,6 @@ impl Player {
         combat: &mut CombatStats,
         buff: ActiveBuff,
     ) -> bool {
-        // Passive stat-pump markers aren't real buffs — they never stack-conflict
-        // or count against the caps; fold and push as before.
         if buff.passive {
             for effect in &buff.effects {
                 apply_modifier(mods, effect);
@@ -161,15 +136,9 @@ impl Player {
             buffs.0.remove(idx);
         }
 
-        // Slot count cap: drop the oldest same-pool buff until this one fits
-        // (Java removes the oldest in-use buff of the exceeding category).
-        // `EnlargeAbnormalSlot` (Divine Inspiration 1405) raises the *good
-        // buff* cap only — Java's `setMaxBuffCount`, which `EffectList` reads
-        // for the buff pool and never for dances (G34 S4). A hidden buff does
-        // not count against the buff pool (`getBuffCount` subtracts
-        // `_hiddenBuffs`), and is never the one dropped. Triggered buffs and
-        // debuffs have pools of their own (`isLimitExceeded`'s TRIGGER and
-        // DEBUFF arms, the latter a fixed 24).
+        // `EnlargeAbnormalSlot` raises the good-buff cap only, never dances. A
+        // hidden buff neither counts nor gets dropped; triggered buffs and
+        // debuffs have caps of their own.
         let bonus_slots = mods
             .add
             .get(&Stat::MaxBuffSlots)
@@ -185,8 +154,6 @@ impl Player {
         };
         let slot = buff.slot;
         let counted = |b: &ActiveBuff| b.slot == slot && (b.in_use || slot != BuffSlot::Buff);
-        // A buff landing hidden does not raise the buff count, so it evicts
-        // nothing.
         let cap = cap.filter(|_| counted(&buff));
         if let Some(cap) = cap.filter(|c| *c > 0) {
             while buffs.0.iter().filter(|b| counted(b)).count().to_i32() >= cap {
@@ -199,20 +166,12 @@ impl Player {
 
         buffs.0.push(buff);
         unhide_buffs(buffs);
-        // A removal/override means the maps must be rebuilt from the survivors
-        // (can't just fold the new one in) — same as `remove_buff`.
         self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
         true
     }
 
-    /// Remove an expired/replaced buff and recompute from scratch (Java just
-    /// removes the `BuffInfo` and calls `resetStats()`, which rebuilds the
-    /// maps from the remaining active buffs — do the same here rather than
-    /// trying to subtract in place, which would drift under rounding).
-    ///
-    /// `effector` `None` takes off every entry of `skill_id` (the passive
-    /// pumps, one per id); `Some(oid)` takes off the one `BuffInfo` that
-    /// caster landed, leaving another caster's copy of the same skill.
+    /// `effector` `None` removes every entry of `skill_id` (passives);
+    /// `Some(oid)` only the one that caster landed.
     pub fn remove_buff(
         &self,
         data: &GameData,
@@ -241,10 +200,8 @@ impl Player {
         self.rebuild_modifiers(data, base, mods, inventory, buffs, speeds, combat);
     }
 
-    /// Java `resetStats()` — refold the modifier maps from whatever buffs are
-    /// still up, then recompute. Both buff paths end here, and so does anything
-    /// that edits a live buff's effects in place: the maps cannot be patched
-    /// piecemeal without drifting under rounding.
+    /// Anything that edits a live buff's effects in place must call this:
+    /// patching the maps piecemeal drifts under rounding.
     pub fn rebuild_modifiers(
         &self,
         data: &GameData,
@@ -260,10 +217,8 @@ impl Player {
         mods.by_move_type.clear();
         mods.by_position.clear();
         mods.item_elements = crate::model::attributes::ItemElementBase::of(data, inventory);
-        // `CreatureStat` folds only the buffs in use: a hidden one adds nothing.
         for buff in buffs.0.iter().filter(|b| b.in_use) {
             for effect in &buff.effects {
-                // A passive's effects were tested when it was put on.
                 if buff.passive
                     || effect_counts(effect, inventory, &data.item_data, mods.hp_percent)
                 {
@@ -276,10 +231,8 @@ impl Player {
     }
 }
 
-/// `EffectList.updateEffectList`'s unhide pass: a hidden buff whose abnormal
-/// type nothing in use holds any more comes back in use — of several hidden
-/// ones of that type, the highest abnormal level, a later one winning a tie
-/// (Java replaces a kept candidate of `<=` level).
+/// A hidden buff returns once nothing in use holds its abnormal type; of
+/// several, the highest abnormal level wins, the later one on a tie.
 pub fn unhide_buffs(buffs: &mut Buffs) {
     let mut picks: Vec<usize> = Vec::new();
     for (idx, b) in buffs.0.iter().enumerate() {

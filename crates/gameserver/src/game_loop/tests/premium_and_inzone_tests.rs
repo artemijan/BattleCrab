@@ -1,6 +1,3 @@
-//! The instance window, dimensional items past the slot limit, and premium
-//! that runs out online.
-
 use super::*;
 use commons::number::ToNumber;
 
@@ -21,10 +18,6 @@ fn inzone_template_id(rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
     i32::from_le_bytes(pkt[4..8].try_into().unwrap())
 }
 
-/// `ExInzoneWaiting` names `getPlayerInstance(player, false)`: the instance
-/// that *allows* the player, wherever they stand. One bound to a live
-/// instance sees its template from the overworld; one merely standing in an
-/// instance that does not list them sees -1.
 #[test]
 fn the_inzone_window_names_the_instance_the_player_is_bound_to() {
     let (mut world, ..) = test_world();
@@ -46,9 +39,6 @@ fn the_inzone_window_names_the_instance_the_player_is_bound_to() {
     assert_eq!(inzone_template_id(&mut rx), -1, "inside, not allowed");
 }
 
-/// `RequestWithDrawPremiumItem` gives through `addItem(…, true)`: "You have
-/// obtained", and an item that leaves the bag past its slot limit drops at
-/// the player's feet.
 #[test]
 fn a_dimensional_item_past_the_slot_limit_drops_at_the_feet() {
     const TUNIC: i32 = 7_770_901;
@@ -106,8 +96,6 @@ fn a_dimensional_item_past_the_slot_limit_drops_at_the_feet() {
     ));
 }
 
-/// `PremiumExpireTask`: premium that runs out while the character is online
-/// takes the badge off (`setPremiumStatus(false)` → `ExBrPremiumState`).
 #[test]
 fn premium_running_out_online_sends_the_state() {
     let (mut world, _tx, _db, _l) = admin_world();

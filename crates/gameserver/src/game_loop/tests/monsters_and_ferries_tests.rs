@@ -1,5 +1,3 @@
-//! Monster behaviours, servitor NPCs, spawns and vehicles.
-
 use super::boats_tests::dock;
 use super::boats_tests::wp;
 use super::*;
@@ -12,13 +10,6 @@ use data::model::components::combat::{CoreAiDisabled, Immobilized};
 use data::model::npc::{AggroList, NpcIntention};
 use std::sync::Arc;
 
-// ---------------------------------------------------------------------------
-// PolymorphingOnAttack
-// ---------------------------------------------------------------------------
-
-/// `addSpawn(…, z + 20, …)` and `addDamageHate(attacker, 0, 500)`: the next
-/// form rises 20 above the old one and holds 500 hate on the attacker, not an
-/// unbreakable lock.
 #[test]
 fn a_polymorph_rises_twenty_up_with_five_hundred_hate() {
     const TRANSCENDER_1: i32 = 21261;
@@ -38,12 +29,6 @@ fn a_polymorph_rises_twenty_up_with_five_hundred_hate() {
     assert_eq!(intention(&world, next), NpcIntention::Attack);
 }
 
-// ---------------------------------------------------------------------------
-// FleeMonsters
-// ---------------------------------------------------------------------------
-
-/// The Grey Elpy (Java's list; the port had Interlude's 20432) turns its core
-/// AI off, runs, and flees. Interlude's Elpy is not on Salvation's list.
 #[test]
 fn a_struck_grey_elpy_switches_its_ai_off_and_runs_away() {
     use model::components::stats::Speeds;
@@ -70,12 +55,6 @@ fn a_struck_grey_elpy_switches_its_ai_off_and_runs_away() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// FairyTrees
-// ---------------------------------------------------------------------------
-
-/// `addAttackPlayerDesire(guardian, attacker)`: each guardian holds 999 hate
-/// on the killer and is set to attack.
 #[test]
 fn fairy_tree_guardians_take_attack_player_desire() {
     const FAIRY_TREE: i32 = 27188;
@@ -84,7 +63,6 @@ fn fairy_tree_guardians_take_attack_player_desire() {
     register_npc_kind(&mut world, SOUL_GUARDIAN, "Monster");
     add_test_npc(&mut world, NPC_OID, FAIRY_TREE, "Monster", 40, 0, 0, 0);
     let _rx = ingame_player(&mut world, 1, 8836, 100, 0, 0);
-    // Every guardian's poison roll misses.
     world.force_rolls([1; 40]);
 
     quests::notify_kill(&mut world, 8836, NPC_OID, FAIRY_TREE, false);
@@ -105,11 +83,6 @@ fn fairy_tree_guardians_take_attack_player_desire() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// Scarecrow
-// ---------------------------------------------------------------------------
-
-/// Both training dummies spawn rooted and with their core AI off.
 #[test]
 fn the_training_dummies_stand_still_and_never_fight_back() {
     let (mut world, _db, _l) = combat_test_world();
@@ -125,13 +98,8 @@ fn the_training_dummies_stand_still_and_never_fight_back() {
     }
 }
 
-// ---------------------------------------------------------------------------
-// Gordon
-// ---------------------------------------------------------------------------
-
 const GORDON: i32 = 29095;
 
-/// `setCanReturnToSpawnPoint(false)` on spawn.
 #[test]
 fn gordon_does_not_return_to_his_spawn_point() {
     let (mut world, _db, _l) = combat_test_world();
@@ -145,7 +113,6 @@ fn gordon_does_not_return_to_his_spawn_point() {
     );
 }
 
-/// `onCreatureSee`: a cursed-weapon wielder draws 999 hate; anyone else none.
 #[test]
 fn gordon_goes_for_a_cursed_weapon_wielder() {
     let (mut world, _db, _l) = combat_test_world();
@@ -167,13 +134,6 @@ fn gordon_goes_for_a_cursed_weapon_wielder() {
     assert!(!hated.contains_key(&8841));
 }
 
-// ---------------------------------------------------------------------------
-// SinEater
-// ---------------------------------------------------------------------------
-
-/// `ON_CREATURE_DEATH` fires on every death: a Sin Eater killed while its
-/// owner duels still has its parting shot (the port had it inside the
-/// death-penalty gate).
 #[test]
 fn a_sin_eater_dying_in_a_duel_still_complains() {
     const OWNER: i32 = 8850;
@@ -188,7 +148,6 @@ fn a_sin_eater_dying_in_a_duel_still_complains() {
         .add_components(&OWNER, model::components::social::DuelRef(1));
     drain(&mut rx);
 
-    // The bark roll: 0 → "Oh, this is just great! …" (42236).
     world.force_roll(0);
     game_loop::servitor::pet_do_die(&mut world, PET);
 
@@ -200,10 +159,6 @@ fn a_sin_eater_dying_in_a_duel_still_complains() {
         "the death bark"
     );
 }
-
-// ---------------------------------------------------------------------------
-// Ferries
-// ---------------------------------------------------------------------------
 
 fn sched(busy: Option<u32>, sound: Option<ShipSound>, dwell_ms: u64) -> DockSchedule {
     DockSchedule {
@@ -241,21 +196,15 @@ fn boat_pos(world: &World, boat: i32) -> (i32, i32) {
     (p.x, p.y)
 }
 
-/// Rune Harbor is shared: a ferry that reaches the point before a harbor
-/// another ferry is anchored at holds there, shouts its delay line once, and
-/// sails in once the harbor is free (Java's `dockBusy`).
 #[test]
 fn a_ferry_waits_off_a_harbor_another_ferry_is_anchored_at() {
     let (mut world, _tx, _db, _l) = test_world();
     let mut rx = ingame_player(&mut world, 1, 100, 1000, 1200, -3600);
-    // The ferry at the harbor: a long dwell.
     let anchored = world.boat_routes.register(RouteDef {
         waypoints: vec![wp(9000, 9000), dock(1000, 1000)],
         schedules: vec![sched(None, None, 600_000)],
     });
     let first = boats::spawn_boat(&mut world, anchored, 0);
-    // The arriving ferry: spawns at (5000, 1000), sails to (3000, 1000), and
-    // the harbor is next.
     let arriving = world.boat_routes.register(RouteDef {
         waypoints: vec![wp(3000, 1000), dock(1000, 1000), wp(5000, 1000)],
         schedules: vec![sched(Some(7777), None, 600_000)],
@@ -272,12 +221,11 @@ fn a_ferry_waits_off_a_harbor_another_ferry_is_anchored_at() {
     let heard = drain(&mut rx);
     assert!(boat_said(&heard, 7777), "the delay line");
 
-    // Ten more polls: no second shout (Java shouts on poll 0, then every 36).
+    // The harbor shouts on poll 0, then every 36th poll.
     advance_ticks(&mut world, 500);
     assert_eq!(boat_pos(&world, second), (3000, 1000));
     assert!(!boat_said(&drain(&mut rx), 7777));
 
-    // The anchored ferry leaves: the next poll sends the waiting one in.
     world.comp_mut::<Boat>(first).moving = true;
     advance_ticks(&mut world, 60 + 110);
     assert_eq!(boat_pos(&world, second), (1000, 1000), "anchored at last");
@@ -287,7 +235,6 @@ fn a_ferry_waits_off_a_harbor_another_ferry_is_anchored_at() {
     );
 }
 
-/// `itemsound.ship_arrival_departure` on anchoring and on leaving.
 #[test]
 fn a_ferry_plays_its_sound_on_arrival_and_departure() {
     let (mut world, _tx, _db, _l) = test_world();
@@ -296,7 +243,6 @@ fn a_ferry_plays_its_sound_on_arrival_and_departure() {
         waypoints: vec![dock(1000, 1000), wp(3000, 1000)],
         schedules: vec![sched(None, Some(ShipSound::Docks), 1000)],
     });
-    // Spawns at (3000, 1000) and sails for the harbor.
     let boat = boats::spawn_boat(&mut world, route, 0);
     drain(&mut rx);
     let sound = |packets: &[Vec<u8>]| {
@@ -317,8 +263,6 @@ fn a_ferry_plays_its_sound_on_arrival_and_departure() {
     assert_eq!(sound(&drain(&mut rx)), 1, "on leaving");
 }
 
-/// `runEngine(180000)`: at boot the Gludin ferry makes no "arrived" shout;
-/// three minutes later comes the five-minute warning (1626).
 #[test]
 fn the_gludin_ferry_starts_with_the_five_minute_warning_three_minutes_after_boot() {
     let (mut world, mut rx) = super::ferry_ride_tests::on_the_gludin_dock_at_boot();
@@ -330,10 +274,6 @@ fn the_gludin_ferry_starts_with_the_five_minute_warning_three_minutes_after_boot
     assert!(boat_said(&drain(&mut rx), 1626), "five minutes to Rune");
 }
 
-// ---------------------------------------------------------------------------
-// Airships (AirShipGludioGracia, AirShipController)
-// ---------------------------------------------------------------------------
-
 fn scheduled_ship(world: &World, ship: i32) -> AirShip {
     world
         .objects
@@ -342,10 +282,8 @@ fn scheduled_ship(world: &World, ship: i32) -> AirShip {
         .expect("the scheduled airship")
 }
 
-/// `getNewAirShip` spawns the scheduled ship at 280 / 2000, but its paths are
-/// `new VehiclePathPoint(x, y, z)`, i.e. 350 / 4000, which `executePath`
-/// takes up: the first leg out of Gludio is flown at 350 and `ExAirShipInfo`
-/// reports a rotation speed of 4000.
+/// The scheduled airship spawns at 280 / 2000, but its path points carry 350 /
+/// 4000, which it takes up.
 #[test]
 fn the_scheduled_airship_flies_at_its_path_points_speed() {
     let (mut world, ..) = combat_test_world();
@@ -353,7 +291,6 @@ fn the_scheduled_airship_flies_at_its_path_points_speed() {
     let docked = scheduled_ship(&world, ship);
     assert_eq!((docked.speed, docked.rotation), (280, 2000), "as spawned");
 
-    // `runEngine(60000)`: a minute later it leaves for the warp gate.
     for _ in 0..700 {
         if scheduled_ship(&world, ship).moving_to.is_some() {
             break;
@@ -377,8 +314,6 @@ fn the_scheduled_airship_flies_at_its_path_points_speed() {
     );
 }
 
-/// A clan airship's paths name their speeds (280 / 2000), and Keucereus
-/// South's arrival points are the 350 / 4000 kind: the ship takes up each.
 #[test]
 fn a_clan_airships_arrival_takes_its_points_speeds() {
     use crate::game_loop::space::clan_airships::DOCKS;

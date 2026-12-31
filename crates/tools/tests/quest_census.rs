@@ -1,20 +1,9 @@
-//! **The quest census**: Salvation's quest scripts against the port's.
-//!
-//! The first set is every `Q<id>_<Name>/` folder with a `.java` file under
-//! `dist/game/data/scripts/quests`. Not counted: `not_done/` (scripts
-//! Mobius never finished) and `MissingQuests.txt` (quests never written);
-//! neither is a folder of that shape. The second is the quest ids the
-//! server registers (`scripts::build_registry`).
-//!
-//! Every quest is ported, so the two sets are the same.
-
 use std::collections::BTreeSet;
 
 #[allow(dead_code)]
 mod common;
 use common::DIST;
 
-/// The ids of the quest scripts in Salvation's dist.
 fn java_quests() -> BTreeSet<i32> {
     let dir = format!("{DIST}data/scripts/quests");
     std::fs::read_dir(&dir)
@@ -30,7 +19,6 @@ fn java_quests() -> BTreeSet<i32> {
         .collect()
 }
 
-/// The quest ids the server registers.
 fn ported() -> BTreeSet<i32> {
     let registry = gameserver::scripts::build_registry();
     registry

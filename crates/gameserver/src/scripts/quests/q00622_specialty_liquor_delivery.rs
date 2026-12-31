@@ -1,13 +1,3 @@
-//! Specialty Liquor Delivery (622) — `quests/Q00622_SpecialtyLiquorDelivery`.
-//! Jeremy (31521, level 68+) hands the player 5 Special Drinks to deliver to
-//! five bartenders in order — Boelin (31547), then Kuber/Crocus/Naff/Pulin —
-//! each swapping a drink for a payment slip. Five slips back to Jeremy (cond 7),
-//! then Lietta (31267) pays a weighted 1000-slot reward. A pure delivery chain,
-//! `cond` 1 → 7, no kills.
-//!
-//! F68: Jeremy's `takeItems(player, -1, SPECIAL_DRINK_PRICE)` has its
-//! arguments swapped (item -1, count 7198), so the five payment slips are
-//! never taken and ride along until the quest exits. Here Jeremy takes them.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q00621_egg_delivery::pay_courier;
 use commons::util::lookup;
@@ -23,8 +13,6 @@ const SPECIAL_DRINK: i32 = 7197;
 const SPECIAL_DRINK_PRICE: i32 = 7198;
 const MIN_LEVEL: i32 = 68;
 
-/// `TALKERS.indexOf(npcId) + 2` — the cond at which each bartender accepts a
-/// drink (they are visited in this order after Boelin).
 const TALKER_CONDS: [(i32, i32); 4] = [(KUBER, 2), (CROCUS, 3), (NAFF, 4), (PULIN, 5)];
 
 pub struct Q00622SpecialtyLiquorDelivery;

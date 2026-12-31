@@ -1,13 +1,3 @@
-//! The Enchanted Megaliths of Hellbound — port of
-//! `ai/areas/HellboundIsland/BelethsMagicCircle/EnchantedMegaliths.java`.
-//! Three hundred monsters killed take Beleth's magic circle a stage further:
-//! the guards, the guards of an abnormal circle (whom 10456 asks for), and
-//! those who come at the third.
-//!
-//! F257: until somebody came to Hellbound after a server start, the monsters
-//! of the first and of the third stage stood there together. From the third
-//! stage to the first, the lights of the second were left as they were.
-
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::introduce_npc;
 use crate::game_loop::npc::spawn_scripts::{despawn_group, spawn_group};
@@ -38,7 +28,6 @@ fn stage(world: &World) -> i32 {
     global_vars::get_i64(world, STAGE, 1).clamp(1, 3) as i32
 }
 
-/// Whether those of the spawn template `name` have their place at this stage.
 pub(crate) fn may_stand(world: &World, name: Option<&str>) -> bool {
     match name {
         Some(GUARDS) => stage(world) < 3,
@@ -57,7 +46,6 @@ fn show_lights(world: &World, player: i32) {
     }
 }
 
-/// Everyone whose place is not here any more goes, and the others come anew.
 fn change_guard(world: &mut World) {
     for name in [GUARDS, THIRD_STAGE] {
         let spawns = &world.data.spawn_data.spawns;
@@ -75,7 +63,7 @@ fn change_guard(world: &mut World) {
     }
 }
 
-/// Once the global variables are known.
+/// Call only once the global variables are loaded.
 pub(crate) fn start(world: &mut World) {
     change_guard(world);
 }

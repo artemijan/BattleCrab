@@ -1,4 +1,3 @@
-/** Choosing a new password: from an emailed link, and on the account page. */
 import { describe, expect } from "bun:test";
 
 import { NO_CONTENT, apiError, ok, openPage, see } from "./testutils/api";

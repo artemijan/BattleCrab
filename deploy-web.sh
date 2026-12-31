@@ -1,25 +1,11 @@
 #!/usr/bin/env bash
-# Builds the dashboard SPA and deploys it to Cloudflare Workers with wrangler.
+# Builds the SPA and deploys it to Cloudflare as an assets-only Worker.
+# CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID come from deploy.env or the
+# environment. With DEPLOY_PREBUILT=1 the site is not built.
 #
-# Deploys as an "assets-only" Worker (no server code): wrangler uploads dist/
-# and Cloudflare serves it. In the dashboard this is Workers & Pages ->
-# battlecrab.
-#
-# This is the FRONTEND half of the deployment. The API is deployed separately by
-# deploy-dashboard.sh, to the game server box. They are independent: the SPA is
-# static and served by Cloudflare, and it calls the API cross-origin at
-# $API_BASE_URL.
-#
-# This script is committed and holds no secrets: the Cloudflare API token and
-# account ID come from deploy.env (gitignored — see deploy.env.example) or the
-# environment.
-#
-# Requires Bun (https://bun.sh). Wrangler gets the API token, so its version and
-# every package under it are pinned in web/deploy (package.json, bun.lock). To
-# raise it: `cd web/deploy && bun add --exact --ignore-scripts wrangler@VERSION`.
-#
-# With DEPLOY_PREBUILT=1 the site is not built: web/dashboard/dist is there
-# already, from deploy-build.sh.
+# Wrangler gets the API token, so it and every package under it are pinned in
+# web/deploy. To raise it:
+# `cd web/deploy && bun add --exact --ignore-scripts wrangler@VERSION`.
 #
 #   ./deploy-web.sh              build and deploy
 #   DRY_RUN=1 ./deploy-web.sh    build and prepare, stop before uploading
@@ -32,8 +18,6 @@ cd "$SCRIPT_DIR"
 # shellcheck source=deploy-build.sh
 source "$SCRIPT_DIR/deploy-build.sh"
 
-# In CI only `say` is public (deploy-output.sh). A failed run then prints the
-# lines of the rest that name an error.
 DEPLOY_TMP="$(mktemp -d)"
 deploy_web_on_exit() {
     local status=$? errors
@@ -47,61 +31,29 @@ deploy_web_on_exit() {
 trap deploy_web_on_exit EXIT
 deploy_output_start "$DEPLOY_TMP/output.log"
 
-# Shares deploy.env with deploy-dashboard.sh — that is where TURNSTILE_SITE_KEY
-# lives, and the two halves MUST agree: this script bakes the site key into the
-# SPA, deploy-dashboard.sh gives the API the matching secret. Building the site
-# without it ships Cloudflare's always-passing TEST key, whose tokens the real
-# secret then rejects — every register/reset 403s as captcha_failed.
 ENV_FILE="${1:-$SCRIPT_DIR/deploy.env}"
 if [[ -f "$ENV_FILE" ]]; then
     # shellcheck disable=SC1090
     source "$ENV_FILE"
 fi
 
-# --- Cloudflare credentials ---------------------------------------------------
-# Create a token at https://dash.cloudflare.com/profile/api-tokens ->
-# "Create Custom Token", then pick the **Edit Cloudflare Workers** template.
-# That is what Cloudflare's own CI guide specifies for `wrangler deploy`.
-#
-# It grants (account-scoped unless noted):
-#   Workers Scripts           Edit    upload the Worker + its static assets
-#   Workers KV Storage        Edit    wrangler stages the asset manifest
-#   Workers R2 Storage        Edit    included by the template; unused here
-#   Workers Tail              Read    `wrangler tail` live logs
-#   Account Settings          Read    resolve the account
-#   User -> Memberships       Read    identify the calling user
-#   Zone -> Workers Routes    Edit    needed only for a custom domain/route
-#
-# Scope it to this one account (and, for the zone part, just battlecrab.com).
-# If you never attach a custom domain from the CLI, the zone permission can be
-# dropped — the domain can be attached once in the dashboard instead.
-#
-# Set both in deploy.env (or export them in your shell before running).
+# Token: the "Edit Cloudflare Workers" template, scoped to this account and
+# battlecrab.com only.
 CLOUDFLARE_API_TOKEN="${CLOUDFLARE_API_TOKEN:-}"
 
-# Account ID is on the right-hand side of any Cloudflare dashboard page.
 CLOUDFLARE_ACCOUNT_ID="${CLOUDFLARE_ACCOUNT_ID:-}"
 
-# The Worker name — must match the service in the dashboard.
+# Must match the Worker's name in the Cloudflare dashboard.
 CF_WORKER_NAME="${CF_WORKER_NAME:-battlecrab}"
 
-# Pins Workers runtime behaviour. Must be >= 2025-04-01 for navigation requests
-# to be served from static assets without invoking a Worker script.
+# At least 2025-04-01, or navigation requests are not served from the assets.
 CF_COMPATIBILITY_DATE="${CF_COMPATIBILITY_DATE:-2025-04-01}"
 
-# --- Build settings -----------------------------------------------------------
-# Baked into the bundle at build time. Must be absolute: the API lives on a
-# different origin from the site, so a relative path would resolve to the
-# Cloudflare host and 404.
-#
-# Whatever host this points at must list this site's origin in the API's
-# AllowedOrigins, or the browser will block every call.
+# Must be absolute, and that API must list this site in AllowedOrigins.
 API_BASE_URL="${API_BASE_URL:-https://api.battlecrab.com/api/v1}"
 
-# Turnstile *site* key (public), baked into the bundle like API_BASE_URL. Must
-# be the widget whose SECRET the API was deployed with (deploy-dashboard.sh).
-# Left empty, the build falls back to Cloudflare's always-passing TEST key —
-# fine only while the API has the captcha disabled too.
+# Must be the widget whose secret the API has. Empty gives Cloudflare's test key,
+# which works only while the API's captcha is off.
 TURNSTILE_SITE_KEY="${TURNSTILE_SITE_KEY:-}"
 
 wrangler() {
@@ -112,7 +64,6 @@ DIST="web/dashboard/dist"
 say "==> Cloudflare Worker: $CF_WORKER_NAME"
 say "==> API base baked into the bundle: $API_BASE_URL"
 
-# --- Preconditions ------------------------------------------------------------
 if ! command -v bun >/dev/null 2>&1; then
     say "error: bun not found. Install from https://bun.sh" >&2
     exit 1
@@ -129,7 +80,6 @@ if [[ -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
     exit 1
 fi
 
-# --- Build --------------------------------------------------------------------
 if deploy_is_prebuilt "$DIST/index.html"; then
     check_site "$API_BASE_URL" "$TURNSTILE_SITE_KEY" "$DIST"
 else
@@ -140,27 +90,11 @@ if [[ -z "$TURNSTILE_SITE_KEY" ]]; then
     say "    site key. If the API has its captcha enabled, register/reset will fail."
 fi
 
-# --- Routing and headers ------------------------------------------------------
-# NOTE: no _redirects file. SPA routing is handled by
-# assets.not_found_handling=single-page-application in the wrangler config
-# below, which is the documented mechanism for Workers Static Assets. A
-# catch-all `/* /index.html 200` rewrite here would be redundant and risks
-# shadowing real asset paths, since redirects are evaluated before assets.
-
-# The security headers and cache times are in $DIST/_headers, which the site's
-# build writes (web/dashboard/security-headers.ts) and Cloudflare reads.
+# No _redirects file: it is evaluated before the assets and could shadow them.
 
 say "==> Prepared $DIST ($(find "$DIST" -type f | wc -l | tr -d ' ') files)"
 
-# --- Wrangler config ----------------------------------------------------------
-# Generated into a temp dir rather than committed, so this gitignored script
-# stays the single source of deployment truth and no stray wrangler.jsonc shows
-# up in `git status`. `assets.directory` is absolute because the config no
-# longer sits next to dist/.
-#
-# not_found_handling=single-page-application is what makes client-side routes
-# (/account, /reset-password?token=...) serve index.html instead of 404ing.
-# There is no CLI flag for it — it only exists in the config file.
+# A config file because not_found_handling has no CLI flag.
 WRANGLER_CONFIG="$DEPLOY_TMP/wrangler.json"
 
 cat >"$WRANGLER_CONFIG" <<EOF
@@ -184,8 +118,7 @@ if [[ -n "${DRY_RUN:-}" ]]; then
     exit 0
 fi
 
-# --- Deploy -------------------------------------------------------------------
-# Exported only here: no build or install step above needs them.
+# Exported only here, so no build or install step above sees them.
 export CLOUDFLARE_API_TOKEN CLOUDFLARE_ACCOUNT_ID
 say "==> Deploying to Cloudflare Workers"
 wrangler deploy --config "$WRANGLER_CONFIG"

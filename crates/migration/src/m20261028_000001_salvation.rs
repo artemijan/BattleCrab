@@ -1,29 +1,4 @@
-//! Salvation's game schema on top of the Interlude baseline
-//! (`L2J_Mobius_05.0_Salvation/dist/sql/game`).
-//!
-//! - **Six new tables:** `character_offline_play`,
-//!   `character_offline_play_group`, `character_transmogs`,
-//!   `item_special_abilities`, `mods_wedding` and `underground_coliseum`.
-//!   They are created now so the schema matches. Their systems arrive later
-//!   (ensoul in S10, the others when they come into scope).
-//! - **`buffer_schemes.skills`** widens from `VARCHAR(200)` to `VARCHAR(512)`.
-//! - **`character_shortcuts.level`** becomes `NOT NULL DEFAULT 0`. A `NULL`
-//!   already stored is written as 0, which is what Java's `rs.getInt` read it
-//!   as anyway.
-//! - **`grandboss_data`** gets Salvation's 13 seed rows, `INSERT IGNORE`-style.
-//!   A row already present (a live boss's state) is kept as it is. Interlude's
-//!   extra rows (Zaken 29022, Dr. Chaos 25512) are left alone. They are inert,
-//!   because only an id with a `GrandBoss.ini` window is ever spawned.
-//!
-//! `olympiad_fights.classed` needs no change: the baseline already declares it
-//! `tinyint NOT NULL DEFAULT 0`, as Salvation does.
-//!
-//! SQLite cannot alter a column, so both column changes use the rebuild from
-//! [`super::m20260908_000001_grandboss_real_hp`]. Each is skipped when the
-//! column already has the new shape, which keeps `up` idempotent.
-//!
-//! `down` drops the six tables only. The wider column, the `NOT NULL` and the
-//! seed rows are all readable by the old code, and narrowing `skills` again
+//! `down` drops the new tables only: narrowing `buffer_schemes.skills` again
 //! could truncate a stored scheme.
 
 use sea_orm_migration::prelude::*;
@@ -34,7 +9,6 @@ use crate::dialect::{dflt, ty};
 #[derive(DeriveMigrationName)]
 pub struct Migration;
 
-/// Dropped in reverse order by `down`.
 const NEW_TABLES: &[&str] = &[
     "character_offline_play",
     "character_offline_play_group",
@@ -44,12 +18,11 @@ const NEW_TABLES: &[&str] = &[
     "underground_coliseum",
 ];
 
-/// `grandboss_data.sql`'s seed: `(boss_id, x, y, z, heading, hp, mp)`.
 const GRAND_BOSSES: &[(i32, i32, i32, i32, i32, f64, f64)] = &[
-    (29001, -21610, 181_594, -5734, 0, 229_898.48, 667.776), // Queen Ant
-    (29006, 17726, 108_915, -6480, 0, 622_493.583_88, 3793.536), // Core
-    (29014, 55024, 17368, -5412, 10126, 622_493.583_88, 3793.536), // Orfen
-    (29020, 116_033, 17447, 10107, -25348, 4_068_372.0, 39960.0), // Baium
+    (29001, -21610, 181_594, -5734, 0, 229_898.48, 667.776),
+    (29006, 17726, 108_915, -6480, 0, 622_493.583_88, 3793.536),
+    (29014, 55024, 17368, -5412, 10126, 622_493.583_88, 3793.536),
+    (29020, 116_033, 17447, 10107, -25348, 4_068_372.0, 39960.0),
     (
         29068,
         185_708,
@@ -58,7 +31,7 @@ const GRAND_BOSSES: &[(i32, i32, i32, i32, i32, f64, f64)] = &[
         32768,
         62_802_301.0,
         1_998_000.0,
-    ), // Antharas
+    ),
     (
         29028,
         -105_200,
@@ -67,14 +40,14 @@ const GRAND_BOSSES: &[(i32, i32, i32, i32, i32, f64, f64)] = &[
         0,
         62_041_918.0,
         2_248_572.0,
-    ), // Valakas
-    (29240, 0, 0, 0, 0, 288_282_589.0, 47100.0),             // Lindvior
-    (29197, 81208, -182_095, -9895, 0, 512_402_016.0, 47100.0), // Trasken
-    (29118, 0, 0, 0, 0, 4_109_288.0, 1_220_547.0),           // Beleth
-    (25286, 185_080, -12613, -5499, 16550, 556_345_880.0, 86847.0), // Anakim
-    (25283, 185_062, -9605, -5499, 15640, 486_021_997.0, 79600.0), // Lilith
-    (26124, 0, 0, 0, 0, 13_945_521.0, 50920.0),              // Kelbim
-    (29305, 0, 0, 0, 0, 589_355_368.0, 51696.0),             // Helios
+    ),
+    (29240, 0, 0, 0, 0, 288_282_589.0, 47100.0),
+    (29197, 81208, -182_095, -9895, 0, 512_402_016.0, 47100.0),
+    (29118, 0, 0, 0, 0, 4_109_288.0, 1_220_547.0),
+    (25286, 185_080, -12613, -5499, 16550, 556_345_880.0, 86847.0),
+    (25283, 185_062, -9605, -5499, 15640, 486_021_997.0, 79600.0),
+    (26124, 0, 0, 0, 0, 13_945_521.0, 50920.0),
+    (29305, 0, 0, 0, 0, 589_355_368.0, 51696.0),
 ];
 
 fn col(name: &str) -> Alias {
@@ -266,8 +239,6 @@ async fn create_new_tables(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
     Ok(())
 }
 
-/// `(declared type, NOT NULL)` of `table.column` on SQLite, or `None` if
-/// the table or the column is not there.
 async fn sqlite_column(
     manager: &SchemaManager<'_>,
     table: &str,
@@ -291,8 +262,6 @@ async fn sqlite_column(
     Ok(None)
 }
 
-/// Swap `{table}_new` into place for `table`, copying `columns` with each
-/// `select` expression.
 async fn swap_in(
     manager: &SchemaManager<'_>,
     table: &str,
@@ -459,7 +428,7 @@ async fn shortcut_level_not_null(manager: &SchemaManager<'_>) -> Result<(), DbEr
         },
     )
     .await?;
-    // The rebuilt table lost the baseline's index along with the old table.
+    // The rebuild drops the baseline's index with the old table.
     manager
         .create_index(
             Index::create()
@@ -501,12 +470,9 @@ async fn seed_grand_bosses(manager: &SchemaManager<'_>) -> Result<(), DbErr> {
 
 #[async_trait::async_trait]
 impl MigrationTrait for Migration {
-    /// One transaction on every backend. On SQLite, sea-orm-migration would
-    /// otherwise run each statement on whichever pooled connection is free,
-    /// and a connection that hasn't seen the `DROP` fails the rename
-    /// ("there is already another table … named `buffer_schemes`"). The
-    /// transaction also makes each rebuild atomic, so a crash mid-copy
-    /// cannot lose the table.
+    /// One transaction: on SQLite each statement could otherwise run on another
+    /// pooled connection, which fails the rename, and a crash mid-copy could
+    /// lose the table.
     fn use_transaction(&self) -> Option<bool> {
         Some(true)
     }

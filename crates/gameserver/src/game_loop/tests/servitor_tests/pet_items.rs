@@ -1,6 +1,3 @@
-//! The pet window's potions and scrolls (R12h): `ItemSkillsTemplate` with the
-//! pet as the user, and `Elixir`'s refusal.
-
 use super::*;
 use data::item_data::kinds::{ActionType, EtcItemType, ItemHandler, ItemKind};
 use data::item_data::template::ItemTemplate;
@@ -33,7 +30,6 @@ fn potion(world: &mut World, handler: ItemHandler, tradable: bool) {
     });
 }
 
-/// A pet out of its collar with three potions in its bag.
 fn pet_with_potions(
     world: &mut World,
     handler: ItemHandler,
@@ -58,13 +54,10 @@ fn potions_left(world: &World) -> i64 {
     world.comp::<PetInventory>(OWNER).0.count_of(PET_POTION)
 }
 
-/// `RequestPetUseItem` for the potions.
 fn drink(world: &mut World) {
     crate::game_loop::servitor::handle_pet_use_item(world, CID, &POTION_OID.to_le_bytes());
 }
 
-/// The pet drinks: the owner is told, one potion is spent, and the item's
-/// reuse lands on the pet.
 #[test]
 fn a_pet_drinks_a_potion() {
     let (mut world, _db, _l) = servitor_world();
@@ -77,12 +70,10 @@ fn a_pet_drinks_a_potion() {
     assert!(crate::game_loop::items::item_reuse::remaining_ms(&world, pet_oid, POTION_OID) > 0);
 }
 
-/// A refused potion stays in the pet's bag, and the owner is told why.
 #[test]
 fn a_pet_cannot_use_a_refused_item() {
     let cannot_carry = sm_ids::YOUR_PET_CANNOT_CARRY_THIS_ITEM;
     let rows = [
-        // "Pets can use items only when they are tradable."
         (
             "untradable",
             ItemHandler::ItemSkills,
@@ -90,10 +81,9 @@ fn a_pet_cannot_use_a_refused_item() {
             false,
             cannot_carry,
         ),
-        // `Elixir` refuses any user but a player.
         ("an elixir", ItemHandler::Elixir, true, false, cannot_carry),
-        // `ItemSkills` asks the owner's Olympiad state, since a pet's
-        // `asPlayer()` is its owner.
+        // `ItemSkills` asks the owner's Olympiad state: a pet's acting player
+        // is its owner.
         (
             "the owner's Olympiad match",
             ItemHandler::ItemSkills,
@@ -116,9 +106,6 @@ fn a_pet_cannot_use_a_refused_item() {
     }
 }
 
-/// `Pet.refreshOverloaded`: the pet's own bag runs the player's band table,
-/// and a changed band swaps its 4270 passive; `//diet` on the owner exempts
-/// it. Nothing weighed the pet before.
 #[test]
 fn a_loaded_pet_takes_the_weight_penalty() {
     use crate::game_loop::stats::weight;
@@ -162,7 +149,8 @@ fn a_loaded_pet_takes_the_weight_penalty() {
     };
     assert_eq!(passive(&world), None, "an empty bag weighs nothing");
 
-    // Just past half the limit, less the 1 `getBonusWeightPenalty` takes off.
+    // Just past half the limit, less the 1 that `getBonusWeightPenalty` takes
+    // off.
     carry(&mut world, max / 1000 / 2 + 1);
     weight::refresh_pet_weight_penalty(&mut world, pet);
     assert_eq!(passive(&world), Some(1), "past 50 % → band 1");
@@ -182,7 +170,6 @@ fn a_loaded_pet_takes_the_weight_penalty() {
         1
     );
 
-    // The owner's diet mode exempts the pet too.
     let mut flags = world
         .objects
         .get_component::<model::components::player::AdminFlags>(&OWNER)

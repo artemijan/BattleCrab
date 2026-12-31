@@ -1,14 +1,6 @@
-//! Raid bosses and what hangs on them: Balok, Teredor, Tiat stage 1 with the
-//! Energy Seeds, the escorts of Anakim and Lilith, Kekropus and Helios,
-//! the bomber's own blast and the Frintezza crawl's suicidal soldier.
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, RAID, raid, strike};
 
-// --- Balok and Teredor ---
-
-/// Java's Balok drains the warden that reached him once; the port had kept
-/// the walk going and drained it again after every ten-second reuse.
 #[test]
 fn balok_drains_a_warden_only_once() {
     use super::balok_tests::{balok, inside, next_warden};
@@ -26,20 +18,15 @@ fn balok_drains_a_warden_only_once() {
         "he drew on it"
     );
     assert!(!world.vitals(warden).dead);
-    // Lower him again: the warden still stands beside him, but he has fed.
     world
         .objects
         .get_component_mut::<Vitals>(&balok)
         .unwrap()
         .cur_hp = max(&world, balok) * 0.3;
-    // Past the ten-second reuse and an eight-second cast; his own regen
-    // stays well under one warden's worth in that time.
     pass(&mut world, 20);
     assert!(health(&world, balok) < 0.3 + share * 0.9, "once");
 }
 
-/// The raid at Teredor's nest, its guards dead: the world, what the player is
-/// sent, the instance and Teredor.
 fn raid_before_teredor() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     use super::teredor_tests::{clear, enter, walk_in};
     let (mut world, rx, _) = raid();
@@ -51,7 +38,6 @@ fn raid_before_teredor() -> (World, UnboundedReceiver<bytes::Bytes>, i32, i32) {
     (world, rx, id, teredor)
 }
 
-/// The first party stands on the spot of `npc`, which it returns.
 fn party_beside(world: &mut World, npc: i32) -> (i32, i32, i32) {
     let spot = crate::game_loop::space::position::pos_of(world, npc).unwrap();
     for member in &RAID[..7] {
@@ -60,7 +46,6 @@ fn party_beside(world: &mut World, npc: i32) -> (i32, i32, i32) {
     spot
 }
 
-/// [`strike`] with the first party beside the boss, every roll a 99.
 fn strike_from_beside(world: &mut World, boss: i32, ratio: f64) {
     party_beside(world, boss);
     world.force_rolls([99; 4]);
@@ -68,8 +53,8 @@ fn strike_from_beside(world: &mut World, boss: i32, ratio: f64) {
     world.clear_forced_rolls();
 }
 
-/// Java's bands go by whole percent, tried from the top: at 60 % he is still
-/// in the first band, and only 59 % sends him off the second time.
+/// The HP bands go by whole percent, tried from the top: at 60 % he is still in
+/// the first band, and only 59 % sends him off the second time.
 #[test]
 fn teredor_sixty_percent_is_still_the_first_band() {
     use crate::game_loop::combat::target::is_targetable;
@@ -84,7 +69,6 @@ fn teredor_sixty_percent_is_still_the_first_band() {
     assert!(!is_targetable(&world, teredor), "second walk at 59 %");
 }
 
-/// The far poison is rolled on every blow, the one that sends him off too.
 #[test]
 fn teredor_far_poison_on_the_blow_that_sends_him_off() {
     use super::teredor_tests::clear;
@@ -95,8 +79,8 @@ fn teredor_far_poison_on_the_blow_that_sends_him_off() {
     let far = (at.0 + 1000, at.1, at.2);
     set_position(&mut world, PLAYER, far);
     clear(&mut world, id, 18998);
-    // The hit's real-target break roll comes first, then the struck boss's
-    // think in the blow takes one, then the far poison.
+    // Roll order: the hit's real-target break, then the struck boss's think
+    // within the blow, then the far poison.
     world.force_rolls([99, 99, 0]);
     strike(&mut world, teredor, 0.75);
     world.clear_forced_rolls();
@@ -107,11 +91,6 @@ fn teredor_far_poison_on_the_blow_that_sends_him_off() {
     assert_eq!((cloud.0, cloud.1), (far.0, far.1));
 }
 
-// ---- Tiat stage 1 and the Energy Seeds (the Seed of Destruction's state) ----
-
-/// An administrator shuts the open seed early; the half day's closing timer
-/// must not run later and wipe the Tiat kills counted since (Java's stale
-/// `ThreadPool` task did: J, fixed).
 #[test]
 fn energy_seeds_early_close_drops_the_pending_end() {
     use crate::game_loop::upkeep::global_vars;
@@ -132,8 +111,6 @@ fn energy_seeds_early_close_drops_the_pending_end() {
     );
 }
 
-/// A seed whose half day ran out while the server was down starts closed:
-/// no teleporters, no Destruction seeds, kills back to zero.
 #[test]
 fn energy_seeds_an_expired_open_seed_starts_closed() {
     use crate::game_loop::upkeep::global_vars;
@@ -154,10 +131,6 @@ fn energy_seeds_an_expired_open_seed_starts_closed() {
     );
 }
 
-// ---- Anakim and Lilith ----
-
-/// Anakim's minions turn on a healer half the time (Java `getRandomBoolean`),
-/// not when they already fight him, nor when they guard their master.
 #[test]
 fn anakim_escort_turns_on_a_healer() {
     use super::anakim_and_lilith_tests::{CASES, at_the_gate, to_the_boss};
@@ -188,19 +161,15 @@ fn anakim_escort_turns_on_a_healer() {
         );
         world.clear_forced_rolls();
     };
-    // The coin falls the other way.
     see(&mut world, other, 0);
     assert!(hate_on(&world, escort, healer) < 99_999.0);
-    // He guards his master.
     see(&mut world, boss, 1);
     assert!(hate_on(&world, escort, healer) < 99_999.0);
-    // Now he leaves everyone else for the healer.
     see(&mut world, other, 1);
     assert!(hate_on(&world, escort, healer) >= 99_999.0);
     assert_eq!(hate_on(&world, escort, other), 0.0);
 }
 
-/// Lilith's minions do the same; Anakim's script does not answer for them.
 #[test]
 fn lilith_escort_turns_on_a_healer() {
     use super::anakim_and_lilith_tests::{CASES, at_the_gate, to_the_boss};
@@ -229,7 +198,6 @@ fn lilith_escort_turns_on_a_healer() {
     );
     world.clear_forced_rolls();
     assert!(hate_on(&world, escort, healer) >= 99_999.0);
-    // A skill that heals by no HP_RECOVER abnormal leaves him be.
     let other_escort = living(&world, escort_id)[1];
     world
         .objects
@@ -249,22 +217,13 @@ fn lilith_escort_turns_on_a_healer() {
     assert!(hate_on(&world, other_escort, healer) < 99_999.0);
 }
 
-// ---------------------------------------------------------------------------
-// Helios, the Frintezza crawl's suicidal soldier.
-
-/// `manageSkills` returns while he is out of the fight (`!npc.isInCombat()`):
-/// the timer his last spell left starts nothing once nobody is on his hate
-/// list.
 #[test]
 fn helios_strikes_no_more_once_out_of_the_fight() {
     use data::model::components::combat::Casting;
     let (mut world, _rx, kekropus) = super::helios_tests::superion();
-    // His skill choice is rolled: seeded (unseeded, the old three-second
-    // window failed now and then under load).
     *world.rng.borrow_mut() = rand::SeedableRng::seed_from_u64(7);
     let boss = super::helios_tests::begin(&mut world, kekropus);
     super::helios_tests::hold_court(&mut world);
-    // The raid steps back out of his aggro range (1000), within his reach.
     let (x, y, z) = crate::game_loop::space::position::pos_of(&world, boss).unwrap();
     for member in crate::game_loop::testutils::story::RAID {
         let at = (x - 1500, y, z);
@@ -272,8 +231,6 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
         world.set_player_region(member, data::model::region::region_of(at.0, at.1, at.2));
     }
     crate::game_loop::testutils::story::strike(&mut world, boss, 0.9);
-    // Each blow is a chance roll per skill timer: wait, second by second, for
-    // the first one (deterministic with the seed above).
     let struck = (0..60).any(|_| {
         crate::game_loop::testutils::story::strike(&mut world, boss, 0.9);
         pass(&mut world, 1);
@@ -292,7 +249,6 @@ fn helios_strikes_no_more_once_out_of_the_fight() {
     );
 }
 
-/// `if (_isSuicideAttack) caster.doDie(caster)`: a bomber dies by its blast.
 #[test]
 fn a_bomber_dies_by_its_own_blast() {
     use super::npc_cast_tests as nc;
@@ -326,8 +282,6 @@ fn a_bomber_dies_by_its_own_blast() {
     );
 }
 
-/// The Imperial Tomb's suicidal soldier that blows itself up counts as felled
-/// in the crawl (Java's `onKill(npc, null, …)` throws on the null killer).
 #[test]
 fn a_suicidal_soldier_that_blows_up_counts_in_the_crawl() {
     use crate::game_loop::helpers::instance_of;
@@ -351,7 +305,6 @@ fn a_suicidal_soldier_that_blows_up_counts_in_the_crawl() {
     let iid = instance_of(&world, 100);
     frintezza::on_monster_killed(&mut world, 100, 0, 18328);
     assert_eq!(world.instances.status(iid), 1);
-    // The room's one guard plus the soldier: two to fell.
     world.instances.set_var(iid, "monstersCount", 1);
     let soldier = crate::game_loop::space::instances::spawn_npc(
         &mut world, iid, SOLDIER, -87000, -141_000, -9168, 0,

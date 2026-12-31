@@ -1,12 +1,4 @@
-//! Shutdown signal handling shared by the login and game server binaries.
-//!
-//! `tokio::signal::ctrl_c()` alone only catches SIGINT. `systemctl stop` sends
-//! SIGTERM, so without a SIGTERM handler a systemd-managed server never gets
-//! the chance to shut down gracefully — systemd just waits out
-//! `TimeoutStopSec` and then SIGKILLs it.
-
-/// Resolves once either SIGINT (Ctrl+C) or SIGTERM (systemd's default stop
-/// signal) is received.
+/// Resolves on SIGINT or SIGTERM, which `systemctl stop` sends.
 pub async fn wait_for_signal() {
     let ctrl_c = async {
         let _ = tokio::signal::ctrl_c().await;

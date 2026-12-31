@@ -1,12 +1,4 @@
-//! Everything done to an item instance once it exists: the item packet
-//! handlers and the equip/paperdoll lifecycle (`equip`, `handlers`), the
-//! `EtcItem` "use" dispatch (`etc_item`), shots, and the item systems layered
-//! on gear — enchanting, attributes, augments, soul crystals, appearance,
-//! sets, item skills, mana and life time, ground items, cursed weapons, the
-//! item auction.
-//!
-//! Engine code: uses the rest of `game_loop` and the lower crates; never
-//! names `crate::scripts`.
+//! Engine code: never names `crate::scripts`.
 
 use crate::game_loop::world::World;
 use data::item_data::template::ItemTemplate;
@@ -64,7 +56,6 @@ pub(crate) use shots::{
     summon_shot_charged, use_beast_shot, weapon_template,
 };
 
-/// The item `item_object_id` in `owner`'s inventory, with its template.
 fn held_item(
     world: &World,
     owner: i32,
@@ -76,8 +67,6 @@ fn held_item(
     Some((item, world.data.item_data.get(item.item_id)?))
 }
 
-/// `Item.isEquipped()`: whether `item_object_id` sits in a paperdoll slot of
-/// `owner`'s inventory.
 pub(crate) fn item_is_equipped(world: &World, owner: i32, item_object_id: i32) -> bool {
     world.comp_is::<Inventory>(owner, |inv| inv.paperdoll_slot_of(item_object_id).is_some())
 }

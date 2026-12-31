@@ -1,17 +1,10 @@
-//! Letters from the Queen: Orc Barracks (10760) — port of
-//! `dist/game/data/scripts/quests/Q10760_LettersFromTheQueenOrcBarracks/`, a `LetterQuest`: Queen
-//! Navari's letter sends an Ertheia of level 30–39 to Levian in Gludin,
-//! who sends them on to Piotur at the Orc Barracks with a second scroll.
-
 use crate::scripts::letters_from_the_queen::{Answers, QueenLetter};
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10760_LettersFromTheQueenOrcBarracks";
 
-// NPCs
 const LEVIAN: i32 = 30037;
 const PIOTUR: i32 = 30597;
-// Items
 const SOE_GLUDIN_VILLAGE: i32 = 39486;
 const SOE_ORC_BARRACKS: i32 = 39487;
 

@@ -1,6 +1,3 @@
-//! The client's half of the connection encryption: TLS 1.3 to the one server
-//! whose public key has the fingerprint the client was given.
-
 use std::io::{Error, ErrorKind, Result};
 use std::sync::Arc;
 
@@ -21,8 +18,6 @@ use tokio_rustls::rustls::{
 
 pub type Stream = TlsStream<TcpStream>;
 
-/// Connects and shakes hands.
-///
 /// # Errors
 ///
 /// When there is no connection, or [`shake_hands`] fails.
@@ -30,8 +25,6 @@ pub async fn connect(server: impl ToSocketAddrs, server_key: &str) -> Result<Str
     shake_hands(TcpStream::connect(server).await?, server_key).await
 }
 
-/// The handshake on a connection that is open already.
-///
 /// # Errors
 ///
 /// When the connection breaks, or the server has another key.
@@ -55,7 +48,6 @@ pub async fn shake_hands(stream: TcpStream, server_key: &str) -> Result<Stream> 
         .map_err(|e| Error::new(ErrorKind::ConnectionRefused, format!("TLS: {e}")))
 }
 
-/// Trusts one public key, whatever its certificate says.
 #[derive(Debug)]
 struct PinnedKey {
     fingerprint: String,
@@ -88,7 +80,6 @@ impl ServerCertVerifier for PinnedKey {
         Err(TlsError::General("TLS 1.2 is not offered".into()))
     }
 
-    /// That the server holds the key, and does not only know it.
     fn verify_tls13_signature(
         &self,
         message: &[u8],

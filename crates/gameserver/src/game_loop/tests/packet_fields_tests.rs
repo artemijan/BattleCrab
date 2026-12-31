@@ -1,5 +1,3 @@
-//! Packet fields: skill use, skill names, item rows, NPC says and statuses.
-
 use super::*;
 
 use data::item_data::template::ItemTemplate;
@@ -10,13 +8,10 @@ use network::server_packets::SmParam;
 
 const SPOT: (i32, i32, i32) = (1000, 1000, 0);
 
-/// `MagicSkillUse` writes the caller's reuse delay and reuse group (Java's
-/// 6-arg constructor: group -1), where it used to write 0.
 #[test]
 fn magic_skill_use_writes_the_reuse_delay_and_group() {
     let pkt =
         server_packets::magic_skill_use_raw((1, 0, 0, 0), (2, 0, 0, 0), 1011, 3, 500, 4000, None);
-    // opcode, bar, caster, target, id, level, hit time, then group and delay.
     assert_eq!(i32_at(&pkt, 25), -1, "reuse group");
     assert_eq!(i32_at(&pkt, 29), 4000, "reuse delay");
 
@@ -35,8 +30,6 @@ fn magic_skill_use_writes_the_reuse_delay_and_group() {
     assert_eq!(i32_at(&pkt, 29), 4000);
 }
 
-/// `addSkillName(Skill)`: (id, level, subLevel) for a skill shown as itself,
-/// the skill's name as text when its display id differs.
 #[test]
 fn skill_name_param_carries_the_sub_level_or_the_name() {
     let skill = Skill {
@@ -81,8 +74,6 @@ fn skill_name_param_carries_the_sub_level_or_the_name() {
     ));
 }
 
-/// `Creature.broadcastStatusUpdate` for an NPC: HP always, MP only when it
-/// changed since the last broadcast.
 #[test]
 fn npc_status_update_sends_mp_only_when_changed() {
     use server_packets::status_update_type::{CUR_HP, CUR_MP, MAX_HP};
@@ -103,8 +94,6 @@ fn npc_status_update_sends_mp_only_when_changed() {
     assert_eq!(kinds(&again), vec![MAX_HP, CUR_HP], "unchanged MP left out");
 }
 
-/// `Item.getVisualId()` and `isAvailable()` come from the owner: a hidden
-/// visual writes 0, an unavailable row writes the byte as 0.
 #[test]
 fn owner_rows_answer_the_visual_id_and_the_available_byte() {
     let mut item = ItemInstance::new(5001, 57, 1);
@@ -127,14 +116,12 @@ fn owner_rows_answer_the_visual_id_and_the_available_byte() {
     let rows = [(&item, &template)];
     let shown = server_packets::ex_reply_post_item_list(2, &rows, &all);
     let held = server_packets::ex_reply_post_item_list(2, &rows, &hidden);
-    // A hidden visual drops the VISUAL_ID block (Java's mask sets it only for
-    // a visual id above 0), so the held row is 4 bytes shorter.
+    // A hidden visual drops the VISUAL_ID block, so the held row is 4 bytes
+    // shorter.
     assert_eq!(shown.len(), held.len() + 4);
     assert_ne!(shown, held, "the available byte and visual id differ");
 }
 
-/// A party invite and a clan invite keep separate slots (Java
-/// `PartyRequest` vs `RequestPartner`): one does not make the other busy.
 #[test]
 fn party_and_clan_invites_use_separate_slots() {
     let (mut world, ..) = test_world();

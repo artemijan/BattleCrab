@@ -1,12 +1,5 @@
-//! The logic shared by two daily faction hunts: "Captive Demons" (842, Sthor
-//! and the Giant Trackers) and "Sayha's Energy" (932, Belas and the Unworldly
-//! Visitors).
-//!
-//! The NPC offers a mission of two hundred kills, and one of four hundred to
-//! a player the faction trusts enough. Cond 2 and 3 are the two missions
-//! under way, cond 4 and 5 the same missions done. The reward is one of the
-//! faction's three supply boxes, and experience and faction points in
-//! proportion to the mission's size.
+//! Cond 2 and 3 are the two missions (200 and 400 kills) under way, 4 and 5 the
+//! same missions done.
 
 use super::quest_kinds::faction_daily::Missions;
 use super::quest_kinds::kills;
@@ -15,16 +8,13 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const KILLED: &str = "AncientGhosts";
 
-/// What differs between the two quests.
 pub(super) struct FactionHuntDaily {
     pub id: i32,
     pub name: &'static str,
     pub html_dir: &'static str,
     pub monsters: &'static [i32],
     pub start: &'static [StartRule],
-    /// The missions, and what they pay.
     pub missions: Missions,
-    /// The `NpcString` of the kill counter.
     pub kill_log: i32,
 }
 

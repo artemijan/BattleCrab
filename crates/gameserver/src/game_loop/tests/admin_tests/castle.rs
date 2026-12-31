@@ -1,17 +1,11 @@
-//! `admin/castle.rs`, `admin/pledge.rs`, `admin/grand_boss.rs` — the
-//! residence, clan and grand-boss management panels.
-
 use super::*;
 
-/// `//grandboss` opens the boss menu; `//grandboss <id>` shows one boss's live
-/// status/respawn from `world.grand_bosses`. Port of `AdminGrandBoss`.
 #[test]
 fn admin_grandboss_shows_the_menu_and_each_bosss_state() {
     use model::grand_boss::GrandBoss;
     let (mut world, ..) = admin_world();
     world.data.root = data::DIST_GAME.to_string();
     world.data.zone_data = data::zone_data::ZoneData::load_from(data::DIST_GAME).into();
-    // Queen Ant alive (status 0); Antharas dead (status 3) with a known respawn.
     world.grand_bosses.insert(29001, test_grand_boss(29001));
     let antharas = GrandBoss {
         respawn_time: 1_700_000_000_000,
@@ -33,7 +27,6 @@ fn admin_grandboss_shows_the_menu_and_each_bosss_state() {
         "menu links to each boss"
     );
 
-    // Queen Ant: alive → green, not-yet-respawned label.
     let qa = page("grandboss 29001");
     let alive = [
         ("Alive", "alive status"),
@@ -42,7 +35,6 @@ fn admin_grandboss_shows_the_menu_and_each_bosss_state() {
     ];
     assert_shows(&qa, &alive);
 
-    // Antharas: dead → red, formatted respawn date (UTC).
     let an = page("grandboss 29068");
     let dead = [
         ("Dead", "dead status"),
@@ -50,8 +42,6 @@ fn admin_grandboss_shows_the_menu_and_each_bosss_state() {
         ("2023-11-14 22:13:20", "formatted respawn time"),
     ];
     assert_shows(&an, &dead);
-    // Antharas has a nest zone (`NoRestartZone` 70050), so the panel shows a
-    // **count** — 0 here, with nobody in the lair.
     assert!(
         an.contains("<font color=FF9900>0</font>") || an.contains(">0<"),
         "the nest's occupancy is counted, not stubbed"
@@ -62,9 +52,6 @@ fn admin_grandboss_shows_the_menu_and_each_bosss_state() {
     );
 }
 
-/// The per-boss action buttons go to the boss scripts, which answer the GM,
-/// and redraw the page; no id is the usage line, a boss without the action is
-/// "Wrong ID!".
 #[test]
 fn admin_grandboss_skip_is_answered_by_the_boss_script() {
     let (mut world, ..) = admin_world();
@@ -79,7 +66,6 @@ fn admin_grandboss_skip_is_answered_by_the_boss_script() {
     for (command, answer) in [
         ("grandboss_skip", "Usage: //grandboss_skip Id"),
         ("grandboss_skip 29014", "Wrong ID!"),
-        // A dead Antharas has no waiting time to skip.
         (
             "grandboss_skip 29068",
             "Antharas: You can't skip waiting time right now!",
@@ -99,8 +85,6 @@ fn admin_grandboss_skip_is_answered_by_the_boss_script() {
     }
 }
 
-/// Giran, a GM on client 1 who has the leader of clan 500 targeted, and what
-/// each of the two is sent.
 fn castlemanage_world() -> (
     World,
     db::CmdRx,
@@ -121,9 +105,6 @@ fn castlemanage_world() -> (
     (world, db_rx, gm_rx, leader_rx)
 }
 
-/// `//castlemanage` shows a castle's page; `setOwner` assigns the targeted
-/// clanned player's clan + side, `switchSide` flips it, `takeCastle` strips it.
-/// Port of `AdminCastle`.
 #[test]
 fn admin_castlemanage_ownership_and_side() {
     use model::castle::CastleSide;
@@ -162,7 +143,6 @@ fn admin_castlemanage_ownership_and_side() {
     gm(&mut world, 1, "castlemanage 3 switchSide");
     assert_eq!(world.castles[0].side, CastleSide::Dark, "side switched");
 
-    // takeCastle → unowned + reverted to NEUTRAL (Java removeOwner).
     drain_db(&mut db_rx);
     gm(&mut world, 1, "castlemanage 3 takeCastle");
     assert_eq!(world.clans[&500].castle_id, 0, "ownership removed");
@@ -175,9 +155,6 @@ fn admin_castlemanage_ownership_and_side() {
     assert!(cmds.iter().any(|c| matches!(c, db::DbCommand::UpdateCastleSide { castle_id: 3, side } if side == "NEUTRAL")), "neutral side persisted");
 }
 
-/// The `//castlemanage <id>` siege actions: attackers go in and out of
-/// `siege_clans`, and a siege needs one to start. Port of `AdminCastle`'s siege
-/// branch over the model/siege slice.
 #[test]
 fn admin_castlemanage_registers_and_removes_attackers() {
     let (mut world, mut db_rx, mut rx, mut leader_rx) = castlemanage_world();
@@ -208,8 +185,6 @@ fn admin_castlemanage_registers_and_removes_attackers() {
         "persisted attacker"
     );
 
-    // addAttacker again → already requested, told to the target (Java
-    // `registerAttacker` messages the player it registers).
     drain(&mut leader_rx);
     gm(&mut world, 1, "castlemanage 3 addAttacker");
     assert!(
@@ -220,7 +195,6 @@ fn admin_castlemanage_registers_and_removes_attackers() {
         "duplicate registration refused"
     );
 
-    // removeDeffender strips the target's clan (Java quirk) + persists.
     drain_db(&mut db_rx);
     gm(&mut world, 1, "castlemanage 3 removeDeffender");
     assert!(
@@ -239,9 +213,6 @@ fn admin_castlemanage_registers_and_removes_attackers() {
     );
 }
 
-/// A GM's siege ends on `stopSiege` or when `Siege.ScheduleEndSiegeTask` runs
-/// out. Start and end are announced, and `endSiege` clears the roster
-/// (`clearSiegeClan`), so the attacker has to sign up again.
 #[test]
 fn admin_started_siege_ends_by_command_or_by_the_clock() {
     use server_packets::sm_ids::{THE_S1_SIEGE_HAS_FINISHED, THE_S1_SIEGE_HAS_STARTED};
@@ -273,16 +244,12 @@ fn admin_started_siege_ends_by_command_or_by_the_clock() {
     }
 }
 
-/// **`//clan_changeleader` swaps the leader immediately** — clan record,
-/// both players' leader flags/privileges, and the clan-wide SM.
 #[test]
 fn clan_changeleader_swaps_leader() {
     let (mut world, ..) = admin_world();
     let mut gm_rx = ingame_player_access(&mut world, 1, 7601, 100);
     let mut old_rx = ingame_player_access(&mut world, 2, 7602, 0);
     let mut new_rx = ingame_player_access(&mut world, 3, 7603, 0);
-    // Clan 600: 7602 leads, 7603 is a member.
-    // `getClanMember(objectId)`: the new leader must be on the roster.
     found_clan(&mut world, test_clan(600, 7602), &[7602, 7603]);
     let old_leader = world.player_mut(7602);
     old_leader.clan_leader = true;
@@ -292,7 +259,6 @@ fn clan_changeleader_swaps_leader() {
     drain(&mut old_rx);
     drain(&mut new_rx);
 
-    // `admin_clan_changeleader` is confirmDlg-gated — answer "yes".
     gm_cmd_confirmed(&mut world, "clan_changeleader");
     assert_eq!(
         world.clans.get(&600).unwrap().leader_id,
@@ -324,9 +290,6 @@ fn clan_changeleader_swaps_leader() {
     }
 }
 
-/// Salvation's `AdminPledge` catches a bad `setlevel` number itself: "Level
-/// incorrect.", the usage line and the Game panel, the same as an
-/// out-of-range level.
 #[test]
 fn pledge_setlevel_refusals_reopen_the_panel() {
     let (mut world, ..) = admin_world();

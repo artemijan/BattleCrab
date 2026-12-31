@@ -1,10 +1,3 @@
-//! The send flow: `RequestSendPost` with its guard chain, fee, and the
-//! attachment move into the message container.
-
-// ---------------------------------------------------------------------------
-// ex 0x63 RequestSendPost — compose and send
-// ---------------------------------------------------------------------------
-
 use super::char_id_by_name;
 use super::persist_attachments;
 use super::persist_message;
@@ -15,7 +8,6 @@ use crate::game_loop::helpers::{send_sm_to_player, send_to_player};
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
-/// Java's field caps (`RequestSendPost`).
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::components::commerce::Trade;
@@ -39,21 +31,18 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
 
-    // `readImpl`'s `attachCount > MAX_ITEM_IN_PACKET`: the read stops before
-    // the items, so the mail goes on with none and no payment request.
+    // Over the limit the client's items are never read: the mail goes with none
+    // and no payment request.
     if pkt.attach_count > world.cfg.character.max_item_in_packet() {
         pkt.items.clear();
         pkt.req_adena = 0;
     }
-    // Java coerces rather than rejecting when attachments are switched off:
-    // the message still goes, minus the items and the payment request.
     if !world.cfg.general.allow_attachments {
         pkt.items.clear();
         pkt.is_cod = false;
         pkt.req_adena = 0;
     }
 
-    // --- guard chain, in Java's order ------------------------------------
     if !crate::game_loop::helpers::allows_transaction(world, player) {
         crate::game_loop::helpers::send_message(
             world,
@@ -71,8 +60,6 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // `getActiveTradeList() != null`, then `isInventoryDisabled()` (a
-    // merchant's window just closed), both with the exchange message.
     if world.objects.has_component::<Trade>(&player) || world.inventory_blocked.contains(&player) {
         send_sm_to_player(
             world,
@@ -113,8 +100,6 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // Java uses the title message for an over-long body too ("not found
-    // message for this").
     if pkt.subject.chars().count() > MAX_SUBJECT_LENGTH
         || pkt.text.chars().count() > MAX_TEXT_LENGTH
     {
@@ -159,8 +144,6 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         }
     }
 
-    // `FakePlayerData.isTalkable(_receiver)`: a fake player has "blocked" the
-    // sender.
     if let Some(name) = crate::game_loop::npc::fake_player::talkable_name(world, &pkt.receiver) {
         send_sm_to_player(
             world,
@@ -188,8 +171,6 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // A non-GM may not mail the GM staff; the addressee's level comes from
-    // `CharInfoTable`, so an offline GM counts.
     if crate::game_loop::helpers::is_gm(world, receiver_id)
         && !crate::game_loop::helpers::is_gm(world, player)
     {
@@ -201,8 +182,6 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // `player.isJailed() && ((JAIL_DISABLE_TRANSACTION && _items != null) ||
-    // JAIL_DISABLE_CHAT)`.
     let jailed = world
         .objects
         .get_component::<Player>(&player)
@@ -219,12 +198,6 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // Java `RequestSendPost`: `BlockList.isInBlockList(receiverId, senderId)`,
-    // immediately before the outbox-size check.
-    //
-    // This is the static, id-based `isInBlockList`: for an addressee who is
-    // online it is `isBlocked` (message-refusal mode or the list), for an
-    // offline one the stored list alone.
     if crate::game_loop::social::chat::block_list::is_in_block_list_by_id(
         world,
         receiver_id,
@@ -249,8 +222,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         );
         return;
     }
-    // `getFloodProtectors().canSendMail()`, charged only once every other
-    // check has passed.
+    // The flood gate is charged only once every other check has passed.
     if !crate::game_loop::client::flood::gate(
         world,
         client_id,
@@ -265,13 +237,12 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     }
 
-    // --- fee + attachment transfer ---------------------------------------
     let Some(message_id) = world.alloc_object_id() else {
         return;
     };
     let fee = server_packets::MESSAGE_FEE
         + server_packets::MESSAGE_FEE_PER_SLOT * pkt.items.len().to_i64();
-    // Adena being *attached* is not available to pay the fee.
+    // Adena being attached is not available to pay the fee.
     let attached_adena: i64 = pkt
         .items
         .iter()
@@ -285,9 +256,7 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
         // The counts are not checked yet: two huge lines must not wrap.
         .fold(0, |sum: i64, (_, count)| sum.saturating_add(*count));
 
-    // `removeItems`' first pass: every attachment must pass
-    // `checkItemManipulation(objectId, count, "attach")`, be tradeable and be
-    // unequipped, or the whole mail is refused before anything is charged.
+    // Every attachment must pass before anything is charged.
     for (object_id, count) in &pkt.items {
         let ok =
             crate::game_loop::items::item_lock::check_item_manipulation(
@@ -339,32 +308,29 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     message.has_attachments = !pkt.items.is_empty();
     world.mail.insert(message);
 
-    // Charge the fee, then move each attachment into the message's container.
     if let Some(inv) = world.objects.get_component_mut::<Inventory>(&player) {
         inv.remove_item(ADENA_ID, fee);
     }
     for (object_id, count) in &pkt.items {
         move_to_attachments(world, player, message_id, *object_id, *count);
     }
-    // `player.setMultiSell(null)`: "Should not trade during mail."
     world
         .objects
         .remove_component::<data::model::components::commerce::ActiveMultisell>(&player);
 
-    // The letter is stored at once, so the sender is first: the attachments and
-    // the fee have left them.
+    // The letter is stored at once, so store the sender first: the attachments
+    // and the fee have left them.
     crate::game_loop::net::store_player_now(world, player);
     persist_message(world, message_id);
     if !pkt.items.is_empty() {
         persist_attachments(world, message_id);
     }
     schedule_expiry(world, message_id);
-    // Re-send the full item list rather than a delta — a partial-stack move
-    // creates a new object id, which an InventoryUpdate cannot express.
+    // Re-send the full item list: a partial stack move creates a new object id,
+    // which an `InventoryUpdate` cannot express.
     inventory::send_inventory_item_list(world, player);
     send_to_player(world, player, server_packets::ex_notice_post_sent(true));
     send_sm_to_player(world, player, sm_ids::MAIL_SUCCESSFULLY_SENT, &[]);
-    // The recipient, if online, gets the chime and a fresh badge.
     send_to_player(
         world,
         receiver_id,
@@ -373,8 +339,6 @@ pub(crate) fn handle_send_post(world: &mut World, client_id: u32, body: &[u8]) {
     send_unread_count(world, receiver_id);
 }
 
-/// Move one inventory item (or part of a stack) into a message's attachment
-/// container, allocating a fresh object id when the source keeps a remainder.
 fn move_to_attachments(
     world: &mut World,
     player: i32,
@@ -390,7 +354,6 @@ fn move_to_attachments(
     if moved <= 0 {
         return;
     }
-    // A partial stack leaves the original id with the sender.
     let dst_oid = if moved < have {
         match world.alloc_object_id() {
             Some(id) => id,
@@ -408,6 +371,5 @@ fn move_to_attachments(
         .attachments
         .entry(message_id)
         .or_default()
-        // The item moves whole (Java `transferItem`).
         .insert_moved(catalog, dst_oid, &src, moved);
 }

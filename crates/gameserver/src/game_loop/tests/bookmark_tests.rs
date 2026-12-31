@@ -1,6 +1,3 @@
-//! My Teleports (`Player.teleportBookmark*`, Ex `0x4E`,
-//! `AddTeleportBookmarkSlot`, `CanBookmarkAddSlot`), from Salvation's Java.
-
 use super::*;
 use crate::game_loop::character::bookmarks;
 use data::model::skill::condition::SkillCondition;
@@ -12,7 +9,6 @@ const ME: i32 = 3001;
 const BOOK: i32 = 13015;
 const SCROLL: i32 = 13016;
 const FLAG: i32 = 20033;
-/// `ExGetBookMarkInfoPacket`.
 const INFO: i16 = 0x85;
 
 fn world() -> (World, UnboundedReceiver<bytes::Bytes>) {
@@ -58,8 +54,6 @@ fn go(world: &mut World, id: i32) {
     request(world, 4, |w| w.write_i32(id));
 }
 
-/// The book adds three slots, sends the window and its line; the condition
-/// refuses once three more would pass 18.
 #[test]
 fn the_book_adds_slots_up_to_eighteen() {
     let (mut world, mut rx) = world();
@@ -90,8 +84,6 @@ fn the_book_adds_slots_up_to_eighteen() {
     ));
 }
 
-/// Saving needs a free slot and a My Teleport Flag, spends the flag, and
-/// stores the spot under the lowest free id; the window lists it.
 #[test]
 fn saving_a_location() {
     let (mut world, mut rx) = world();
@@ -117,7 +109,7 @@ fn saving_a_location() {
     let out = drain(&mut rx);
     assert!(has_sm(&out, sm_ids::S1_DISAPPEARED));
     let info = out.iter().find(|p| is_ex(p, INFO)).expect("the window");
-    // dummy, slots, count.
+    // Dummy, slots, count.
     assert_eq!(&info[3..15], &[0, 0, 0, 0, 3, 0, 0, 0, 1, 0, 0, 0]);
     assert_eq!(count(&world, FLAG), 1);
     let b = &world.player(ME).bookmarks[&1];
@@ -126,7 +118,6 @@ fn saving_a_location() {
         (1000, 2000, "Home", "H")
     );
 
-    // Modify renames; delete frees id 1 for the next save.
     request(&mut world, 2, |w| {
         w.write_i32(1);
         w.write_string("Town");
@@ -144,8 +135,6 @@ fn saving_a_location() {
     assert_eq!(world.player(ME).bookmarks[&2].name, "Second");
 }
 
-/// Going spends a scroll and teleports; with no scroll it refuses. F44: an
-/// unknown id neither takes the scroll nor says it disappeared.
 #[test]
 fn going_to_a_location() {
     let (mut world, mut rx) = world();
@@ -174,8 +163,6 @@ fn going_to_a_location() {
     assert_eq!((pos.x, pos.y), (5000, 6000));
 }
 
-/// `teleportBookmarkCondition` refuses in combat and when dead, before any
-/// item is looked at.
 #[test]
 fn combat_and_death_refuse() {
     let (mut world, mut rx) = world();
@@ -211,9 +198,6 @@ fn combat_and_death_refuse() {
     assert_eq!(count(&world, FLAG), 1);
 }
 
-/// A `ConditionZone` declaring `NoBookmark`: saving there says "cannot reach
-/// this area", going from there "cannot use in this area", and neither spends
-/// its item. The zone without the flag allows both.
 #[test]
 fn no_bookmark_zones_refuse() {
     use data::zone_data::{ConditionZoneParams, ZoneKind};

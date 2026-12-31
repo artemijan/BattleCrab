@@ -1,11 +1,3 @@
-//! The portal to the Crystal Caverns — port of
-//! `dist/game/data/scripts/ai/areas/Parnassus/EntrancePortalToCrystalCaverns/`
-//! — and what its three caverns share. Which of them is open goes by the day
-//! and by whether it is past six in the evening; the portal's look shows it.
-//!
-//! F248: the portal's look changed for nobody who was already standing by,
-//! since the sweep that should do it was handed no player.
-
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use commons::number::ToNumber;
@@ -39,7 +31,7 @@ const WEEK: [[i32; 2]; 7] = [
 const ELAPSED_TIME: i32 = 1_911_119;
 pub const MIDDLE_CENTER: i32 = 5;
 
-/// `getCurrentInstanceTemplateId()`. The first of January 1970 was a Thursday.
+/// 1 January 1970 was a Thursday.
 #[must_use]
 pub fn open_cavern(now_millis: i64) -> i32 {
     let hours = now_millis.div_euclid(3_600_000);
@@ -47,7 +39,6 @@ pub fn open_cavern(now_millis: i64) -> i32 {
     WEEK[day.to_usize()][usize::from(hours.rem_euclid(24) >= 18)]
 }
 
-/// The boss as it comes: plain, wise, wealthy or armed.
 #[must_use]
 pub fn pick_boss(ctx: &QuestCtx, [plain, wise, wealthy, armed]: [i32; 4]) -> i32 {
     match ctx.roll(100) {
@@ -58,7 +49,6 @@ pub fn pick_boss(ctx: &QuestCtx, [plain, wise, wealthy, armed]: [i32; 4]) -> i32
     }
 }
 
-/// `onInstanceEnter`: the clock of the hour inside.
 pub fn show_clock(ctx: &mut QuestCtx, world: i32) {
     let minutes = ctx
         .world
@@ -70,7 +60,6 @@ pub fn show_clock(ctx: &mut QuestCtx, world: i32) {
     ctx.send_ui_event(false, true, minutes * 60 - left, left, ELAPSED_TIME);
 }
 
-/// `onInstanceLeave`.
 pub fn hide_clock(ctx: &mut QuestCtx) {
     ctx.send_ui_event(true, true, 0, 0, ELAPSED_TIME);
 }

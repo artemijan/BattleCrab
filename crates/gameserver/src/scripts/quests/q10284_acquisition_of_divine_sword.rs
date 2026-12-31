@@ -1,11 +1,4 @@
-//! Acquisition of Divine Sword (10284) — port of
-//! `dist/game/data/scripts/quests/Q10284_AcquisitionOfDivineSword/`: after
-//! Request of Ice Merchant, from 82, Rafforty sends the player to Jinia's
-//! hideout ([`crate::scripts::instances::jinia_guild_hideout`]) for her three stories, then to
-//! Kegor in the Mithril Mine ([`crate::scripts::instances::mithril_mine`]). Memo state 1 is the
-//! hideout, 2 the mine, 3 Kegor saved; he pays inside, Krun or Tarun
-//! outside. F176 on the start button. Round 9: Jinia's story and farewell
-//! buttons work only at Jinia.
+//! Memo state: 1 the hideout, 2 the mine, 3 Kegor saved.
 
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
@@ -26,7 +19,6 @@ const MIN_LEVEL: i32 = 82;
 /// Jinia's three stories; each is 1 once told.
 const STORIES: [&str; 3] = ["ex1", "ex2", "ex3"];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "32020-04.html"),
     (
@@ -37,15 +29,13 @@ const START: &[StartRule] = &[
 
 pub struct Q10284AcquisitionOfDivineSword;
 
-/// Adena, experience and the end of the quest. `ctx` is this quest's context.
+/// `ctx` must be this quest's context.
 pub fn reward(ctx: &mut QuestCtx) {
     ctx.give_adena(296_425, true);
     ctx.add_exp_and_sp(921_805, 82_230);
     ctx.exit_quest(false, true);
 }
 
-/// The letter Jinia's pages carry for the stories told so far, none before
-/// the first.
 fn told(ctx: &QuestCtx) -> &'static str {
     match STORIES.map(|s| ctx.get_int(s) == 1) {
         [false, false, false] => "",

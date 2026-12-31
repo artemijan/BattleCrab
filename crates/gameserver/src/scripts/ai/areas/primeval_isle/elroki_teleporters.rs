@@ -1,16 +1,9 @@
-//! `ai/areas/PrimevalIsle/ElrokiTeleporters` — Orahochin and Gariachin
-//! ferry players across the Elroki chasm, but refuse anyone in combat.
-//!
-//! Round 19: the ferry answers the page's `TELEPORT` button (Java `onEvent`;
-//! a bare talk gets nothing), to Salvation's landing points.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use data::model::components::combat::AttackState;
 
 const ORAHOCHIN: i32 = 32111;
 const GARIACHIN: i32 = 32112;
 
-/// `TELEPORT_ORAHOCIN` / `TELEPORT_GARIACHIN`.
 const TELEPORT_ORAHOCHIN: (i32, i32, i32) = (5361, -2638, -3176);
 const TELEPORT_GARIACHIN: (i32, i32, i32) = (7327, -5501, -3232);
 
@@ -44,7 +37,6 @@ impl QuestScript for ElrokiTeleporters {
         if event != "TELEPORT" {
             return None;
         }
-        // Java `talker.isInCombat()` — the attack stance is still running.
         let in_combat = ctx
             .world
             .objects

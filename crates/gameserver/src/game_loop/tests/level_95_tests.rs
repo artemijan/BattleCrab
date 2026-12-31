@@ -1,6 +1,3 @@
-//! Levels 95 and 97: Strategic Reconciliation (10571) with Ruine's teleports,
-//! and Fergason's Scheme (10594).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, kill, kill_until, npc_here, open_chat, talk_page, ti_world,
@@ -15,7 +12,6 @@ const AKU: i32 = 33671;
 const Q10571: &str = "Q10571_StrategicReconciliation";
 const Q10594: &str = "Q10594_FergasonsScheme";
 
-/// Fifty traces from either place, and Tarti pays once.
 #[test]
 fn q10571_strategic_reconciliation() {
     let (mut world, mut rx) = ti_world(94);
@@ -45,7 +41,6 @@ fn q10571_strategic_reconciliation() {
     );
 }
 
-/// The crack from 95, the rift from 100.
 #[test]
 fn ruine_teleports() {
     let (mut world, mut rx) = ti_world(94);
@@ -69,7 +64,6 @@ fn ruine_teleports() {
     assert_eq!(pos(&world, PLAYER), (140_629, 79672));
 }
 
-/// Sizrak, Fergason, Aku, 200 kills (the plain Kundas too, F225), Fergason.
 #[test]
 fn q10594_fergasons_scheme() {
     let (mut world, mut rx) = ti_world(97);

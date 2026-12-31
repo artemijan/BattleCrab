@@ -1,12 +1,3 @@
-//! Couple socials (Exchange Bows, High Five, Couple Dance): `SocialAction`'s
-//! `useCoupleSocial` asks the target over `ExAskCoupleAction`, and
-//! `AnswerCoupleAction` plays both sides facing each other.
-//!
-//! Java's `isCrafting()` never holds here (a craft finishes inside its
-//! packet), and its `isInHideoutSiege()` is never set by anything, so both
-//! checks are left out; so is the missing `return` after the requester's
-//! hideout-siege message, which therefore never runs.
-
 use crate::game_loop::combat;
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::helpers::{self, send_sm_bare_to_client, send_sm_to_client, send_to_client};
@@ -18,7 +9,6 @@ use data::model::components::space::Position;
 use data::model::movement::calculate_heading;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// The answer distance window, both ends excluded from success.
 const MIN_DISTANCE: i32 = 15;
 const MAX_DISTANCE: i32 = 125;
 
@@ -26,7 +16,6 @@ fn position(world: &World, oid: i32) -> Option<Position> {
     world.objects.get_component::<Position>(&oid).copied()
 }
 
-/// `(int) calculateDistance2D` outside 15..=125, or the same object.
 fn bad_location(world: &World, a: i32, b: i32) -> bool {
     let (Some(pa), Some(pb)) = (position(world, a), position(world, b)) else {
         return true;
@@ -35,12 +24,10 @@ fn bad_location(world: &World, a: i32, b: i32) -> bool {
     !(MIN_DISTANCE..=MAX_DISTANCE).contains(&distance) || a == b
 }
 
-/// `isInCombat() || isInDuel()`.
 fn in_battle(world: &World, oid: i32) -> bool {
     combat::has_attack_stance(world, oid) || combat::duel::is_in_duel(world, oid)
 }
 
-/// `isMounted() || isFlyingMounted() || isInBoat() || isInAirShip()`.
 fn riding(world: &World, oid: i32) -> bool {
     world
         .objects
@@ -53,8 +40,6 @@ fn transformed(world: &World, oid: i32) -> bool {
     world.comp_is::<Player>(oid, |p| p.transform_id != 0)
 }
 
-/// `getAI().getIntention() == IDLE`: no order running, not moving and not
-/// seated (`AI_INTENTION_REST`, which the seated flag stands in for).
 fn idle(world: &World, oid: i32) -> bool {
     use data::model::components::{combat::Intent, space::Movement};
     !world.objects.has_component::<Intent>(&oid)
@@ -62,8 +47,6 @@ fn idle(world: &World, oid: i32) -> bool {
         && !crate::game_loop::character::sit_stand::is_resting(world, oid)
 }
 
-/// The run of checks both of Java's lists share: chaotic, in the Olympiad, at
-/// a siege, riding.
 fn occupied_refusal(world: &World, oid: i32) -> Option<i16> {
     if crate::game_loop::pvp::is_pk(world, oid) {
         return Some(sm_ids::C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
@@ -82,7 +65,6 @@ fn occupied_refusal(world: &World, oid: i32) -> Option<i16> {
     None
 }
 
-/// The checks both of Java's lists end with: transformed, dead.
 fn body_refusal(world: &World, oid: i32) -> Option<i16> {
     if transformed(world, oid) {
         return Some(
@@ -95,7 +77,6 @@ fn body_refusal(world: &World, oid: i32) -> Option<i16> {
     None
 }
 
-/// The first failing check of Java's requester list, as its message.
 fn requester_refusal(world: &World, player: i32) -> Option<i16> {
     if in_store_mode(world, player) {
         return Some(sm_ids::C1_IS_IN_PRIVATE_STORE_MODE_OR_IN_A_BATTLE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
@@ -104,13 +85,11 @@ fn requester_refusal(world: &World, player: i32) -> Option<i16> {
         return Some(sm_ids::C1_IS_IN_A_BATTLE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
     }
     if crate::game_loop::activities::fishing::is_fishing(world, player) {
-        // Sent bare: no name.
         return Some(sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3);
     }
     occupied_refusal(world, player).or_else(|| body_refusal(world, player))
 }
 
-/// The first failing check of Java's partner list, as its message.
 fn partner_refusal(world: &World, partner: i32) -> Option<i16> {
     if in_store_mode(world, partner) {
         return Some(sm_ids::C1_IS_IN_PRIVATE_STORE_MODE_OR_IN_A_BATTLE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
@@ -140,14 +119,11 @@ fn partner_refusal(world: &World, partner: i32) -> Option<i16> {
     body_refusal(world, partner)
 }
 
-/// `SocialAction.useCoupleSocial(player, id)`.
 pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, action: i32) {
     let Some(target) = crate::game_loop::combat::target::current(world, player) else {
         send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
         return;
     };
-    // `FakePlayerData.isTalkable(target.getName())`: the request is shown
-    // sent and denied ten seconds later.
     if let Some(name) = crate::game_loop::npc::fake_player::object_name(world, target)
         && crate::game_loop::npc::fake_player::talkable_name(world, &name).is_some()
     {
@@ -209,10 +185,7 @@ pub(crate) fn use_couple_social(world: &mut World, client_id: u32, player: i32, 
         .objects
         .has_component::<data::model::components::combat::Casting>(&player);
     if !idle(world, player) || !idle(world, target) || casting {
-        // Java's two `NextAction`s: arrival (any non-idle side) first, then a
-        // cast finish.
         let on_cast = idle(world, player) && idle(world, target);
-        // `setNextAction` replaces whatever the one slot held.
         world
             .objects
             .remove_component::<data::model::components::social::SitOnArrival>(&player);
@@ -239,8 +212,6 @@ fn ask(world: &World, player: i32, partner: i32, action: i32) {
     }
 }
 
-/// The requester's `NextAction`: `(ARRIVED, MOVE_TO, …)` when they arrive, or
-/// `(FINISH_CASTING, CAST, …)` when their cast ends (`cast_ended`).
 pub(crate) fn on_next_action(world: &World, player: i32, cast_ended: bool) {
     if let Some(&next) = world.comp_opt::<CoupleAskNext>(player)
         && next.on_cast == cast_ended
@@ -249,8 +220,6 @@ pub(crate) fn on_next_action(world: &World, player: i32, cast_ended: bool) {
     }
 }
 
-/// A new order of the kind that drops the parked ask: `MOVE_TO` drops the
-/// arrival one, CAST the cast one.
 pub(crate) fn on_intention(world: &mut World, player: i32, cast: bool) {
     if world
         .objects
@@ -261,7 +230,6 @@ pub(crate) fn on_intention(world: &mut World, player: i32, cast: bool) {
     }
 }
 
-/// `AnswerCoupleAction`: `player` answers `requester`'s couple social.
 pub(crate) fn handle_answer_couple_action(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [action, answer, requester])) =
         helpers::player_and_ints(world, client_id, body)
@@ -289,7 +257,7 @@ pub(crate) fn handle_answer_couple_action(world: &mut World, client_id: u32, bod
                 let sm = sm_ids::THE_REQUEST_CANNOT_BE_COMPLETED_BECAUSE_THE_TARGET_DOES_NOT_MEET_LOCATION_REQUIREMENTS;
                 send_sm_bare_to_client(world, client_id, sm);
                 send_sm_bare_to_client(world, requester_client, sm);
-                // Java returns before the reset: the request stays open.
+                // Returns before the reset, so the request stays open.
                 return;
             }
             face(world, player, requester);
@@ -319,7 +287,6 @@ pub(crate) fn handle_answer_couple_action(world: &mut World, client_id: u32, bod
     world.objects.remove_component::<MultiSocial>(&requester);
 }
 
-/// `calculateHeadingFrom(who, other)` → `ExRotation` + `setHeading`.
 fn face(world: &mut World, who: i32, other: i32) {
     let (Some(a), Some(b)) = (position(world, who), position(world, other)) else {
         return;

@@ -1,31 +1,14 @@
-//! The `{…}` computed-value expressions in skill XMLs (Java evaluates them
-//! at parse time — `SkillData.parseNodeValue`, an infix→postfix evaluator in
-//! Salvation where Interlude used exp4j). The Interlude dist used 85
-//! distinct expressions, all plain arithmetic over three variables:
-//! `{base + base / 100 * subIndex}`, `{23+index*3}`, `{0.99 - 0.006 *
-//! (subIndex - 1)}`, … — numbers, `+ − * /`, parentheses, unary minus,
-//! `base`/`index`/`subIndex`. This is a tiny recursive-descent evaluator for
-//! exactly that grammar; anything else (including the one truncated
-//! expression the dist ships) evaluates to `None` and the row is dropped,
-//! like Java's exception path skipping the value.
-
 use commons::util::lookup;
 
-/// Variables available to a skill-value expression.
 #[derive(Debug, Clone, Copy)]
 pub struct ExprVars {
-    /// The same level's non-enchanted value (`values[level][-1]` in Java).
-    /// `None` when the field has no base — an expression referencing `base`
-    /// then fails to evaluate, as Java's missing-variable throw does.
+    /// The same level's non-enchanted value; when `None`, an expression that
+    /// uses `base` fails to evaluate.
     pub base: Option<f64>,
-    /// `(level − fromLevel) + 1`.
     pub index: f64,
-    /// `(subLevel − fromSubLevel) + 1`.
     pub sub_index: f64,
 }
 
-/// Evaluate `{…}` (braces included) against the variables. `None` on any
-/// parse error, unknown identifier, or missing `base`.
 #[must_use]
 pub fn eval_braced(text: &str, vars: ExprVars) -> Option<f64> {
     let inner = text.trim().strip_prefix('{')?.strip_suffix('}')?;
@@ -37,7 +20,7 @@ pub fn eval_braced(text: &str, vars: ExprVars) -> Option<f64> {
     let v = p.expr()?;
     p.skip_ws();
     if p.pos != p.bytes.len() {
-        return None; // trailing garbage
+        return None;
     }
     v.is_finite().then_some(v)
 }
@@ -72,8 +55,6 @@ impl Parser<'_> {
         self.joined(Self::factor, [(b'*', |a, b| a * b), (b'/', |a, b| a / b)])
     }
 
-    /// One or more `operand`s with `operators` between them, applied from the
-    /// left.
     fn joined(
         &mut self,
         operand: fn(&mut Self) -> Option<f64>,
@@ -151,7 +132,6 @@ mod tests {
         }
     }
 
-    /// Real dist expressions, one per shape.
     #[test]
     fn dist_expression_shapes_evaluate() {
         assert_eq!(
@@ -171,11 +151,7 @@ mod tests {
         assert_eq!(eval_braced("{1800 + subIndex * 15}", v(0.0)), Some(1905.0));
     }
 
-    /// Every `{…}` element text in Salvation's skill XML evaluates. Salvation
-    /// dropped exp4j for its own infix→postfix evaluator over the same grammar
-    /// (`+ - * /`, parentheses, a leading minus on a literal, and the
-    /// `base`/`index`/`subIndex` variables). Comments carry `{i_fly_away;…}`
-    /// lookalikes, which is why only element text is scanned.
+    /// Only element text is scanned: XML comments carry `{…}` lookalikes.
     #[test]
     fn every_salvation_skill_expression_evaluates() {
         let dir = format!("{}data/stats/skills", crate::DIST_GAME);
@@ -199,8 +175,6 @@ mod tests {
         assert!(seen > 1000, "only {seen} expressions: the scan is broken");
     }
 
-    /// Failure modes: the dist's one truncated expression, unknown names,
-    /// `base` referenced without a base value.
     #[test]
     fn malformed_expressions_are_none() {
         assert_eq!(eval_braced("{-1 - ((subIndex - 1}", v(1.0)), None);

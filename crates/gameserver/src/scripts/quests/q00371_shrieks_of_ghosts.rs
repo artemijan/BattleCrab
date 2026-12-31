@@ -1,14 +1,3 @@
-//! Shrieks of Ghosts (371) — port of
-//! `dist/game/data/scripts/quests/Q00371_ShrieksOfGhosts/`, a repeatable
-//! quest at 59: Reva buys the ancient ash urns from the Elmoreden ghosts,
-//! and Patrin appraises their ancient porcelain.
-//!
-//! F182: Reva's start button checks nothing, Patrin offers the quest too,
-//! and the ghosts drop for a player who only opened the offer. The port
-//! starts at Reva from level 59 and drops for a started quest only.
-//! Round 22: Reva's low-level page is the `.html` the file is, and each
-//! button answers at its own NPC.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00371_ShrieksOfGhosts";
@@ -23,10 +12,10 @@ const ANCIENT_PORCELAIN_LOW_QUALITY: i32 = 6005;
 const ANCIENT_PORCELAIN_LOWEST_QUALITY: i32 = 6006;
 /// Monster, urn chance, urn-or-porcelain chance (out of 1000).
 const MOBS: [(i32, i32, i32); 4] = [
-    (20977, 350, 400), // Elmoreden's Lady
-    (20978, 583, 673), // Elmoreden's Archer
-    (20979, 458, 538), // Elmoreden's Maid
-    (21073, 540, 620), // Elmoreden's Warrior
+    (20977, 350, 400),
+    (20978, 583, 673),
+    (20979, 458, 538),
+    (21073, 540, 620),
 ];
 const MOB_IDS: [i32; 4] = [MOBS[0].0, MOBS[1].0, MOBS[2].0, MOBS[3].0];
 
@@ -58,15 +47,11 @@ impl QuestScript for Q00371ShrieksOfGhosts {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; Reva's
-        // purchase and Patrin's appraisal answer at their own NPC.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
         let page = match event {
             "30867-02.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.npc_id != REVA || ctx.player_level() < MIN_LEVEL {
                         return None;
@@ -151,8 +136,6 @@ impl QuestScript for Q00371ShrieksOfGhosts {
                 if ctx.player_level() >= MIN_LEVEL {
                     "30867-01.htm"
                 } else {
-                    // J, fixed: Java names `30867-03.htm`; the file is `.html`,
-                    // so a player under 59 got a blank window.
                     "30867-03.html"
                 }
             })

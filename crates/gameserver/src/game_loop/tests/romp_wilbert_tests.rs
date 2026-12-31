@@ -1,6 +1,3 @@
-//! Romp's bingo, Stolen Dignity (386), and Wilbert's card game, Seductive
-//! Whispers (663).
-
 use super::*;
 use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
 
@@ -28,7 +25,7 @@ fn parts(world: &World) -> i64 {
 }
 
 /// Deals a board and names the numbers in `cells`, in order: the first by
-/// 10–18, the next four by 19–27, the sixth by 55–63.
+/// buttons 10-18, the next four by 19-27, the sixth by 55-63.
 fn play_board(world: &mut World, romp: i32, cells: [usize; 6]) {
     event(world, romp, Q386, "8");
     let numbers: Vec<i32> = var(world, Q386, "numbers")
@@ -47,8 +44,6 @@ fn play_board(world: &mut World, romp: i32, cells: [usize; 6]) {
     }
 }
 
-/// F186: no start under 58, no board without a deal. Three lines pay four
-/// parts; no line at all pays ten.
 #[test]
 fn q386_stolen_dignity() {
     let (mut world, _rx) = ti_world(57);
@@ -66,10 +61,8 @@ fn q386_stolen_dignity() {
     );
 
     give_item(&mut world, PLAYER, 900_001, ORE, 200);
-    // Row one, column one and the 2-4-6 diagonal.
     play_board(&mut world, romp, [0, 1, 2, 3, 4, 6]);
     assert_eq!(parts(&world), 4);
-    // Six cells on no line.
     play_board(&mut world, romp, [0, 1, 3, 5, 7, 8]);
     assert_eq!(parts(&world), 14);
     assert_eq!(item_count(&world, PLAYER, ORE), 0);
@@ -77,9 +70,6 @@ fn q386_stolen_dignity() {
     assert_eq!(parts(&world), 14, "no ore, no deal");
 }
 
-/// F187: draws need a paid game; each player keeps their own. A real game
-/// is played until the player wins one and takes the prize, or until 30
-/// games are lost.
 #[test]
 fn q663_seductive_whispers() {
     let (mut world, _rx) = ti_world(50);

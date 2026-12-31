@@ -1,6 +1,3 @@
-//! Port of `data/xml/PetSkillData` — `data/PetSkillData.xml`: which skills a
-//! servitor can be ordered to use, and at which level.
-
 use crate::xml;
 use rustc_hash::FxHashMap;
 use tracing::info;
@@ -9,13 +6,11 @@ pub const PET_SKILL_FILE: &str = "data/PetSkillData.xml";
 
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct PetSkillData {
-    /// NPC id → its `(skill, level)` rows; level 0 grows with the servitor.
+    /// Level 0 grows with the servitor.
     skills: FxHashMap<i32, Vec<(i32, i32)>>,
 }
 
 impl PetSkillData {
-    /// A row whose skill `SkillData` does not have (at its level, level 1 for
-    /// a growing row) is skipped with Java's log line.
     pub fn load_from(root: &str, skill_data: &crate::SkillData) -> Self {
         let mut skills: FxHashMap<i32, Vec<(i32, i32)>> = FxHashMap::default();
         if let Ok(content) = std::fs::read_to_string(format!("{root}{PET_SKILL_FILE}")) {
@@ -38,8 +33,8 @@ impl PetSkillData {
         Self { skills }
     }
 
-    /// `getAvailableLevel`: the highest level listed, or for a row of level 0
-    /// the one that goes with the servitor's own. 0: not one of its skills.
+    /// The highest level listed, or for a level-0 row the one matching the
+    /// servitor's level. 0 = not one of its skills.
     #[must_use]
     pub fn available_level(
         &self,
@@ -64,10 +59,7 @@ impl PetSkillData {
         grown.min(max_level)
     }
 
-    /// `getKnownSkills(pet)`: every row for the NPC as `(skill, level)`, a
-    /// growing row at level 1 (`SkillHolder.getSkill` takes `max(level, 1)`;
-    /// the summon's own level is not asked). File order; Java's hash order is
-    /// unspecified.
+    /// A growing row is reported at level 1.
     pub fn known_skills(&self, npc_id: i32) -> impl Iterator<Item = (i32, i32)> + '_ {
         self.skills
             .get(&npc_id)
@@ -76,8 +68,6 @@ impl PetSkillData {
             .map(|&(id, level)| (id, level.max(1)))
     }
 
-    /// `getKnownSkill(pet, skillId)`: the row's level (a growing row at 1),
-    /// `None` when the NPC has no row for the skill.
     #[must_use]
     pub fn known_level(&self, npc_id: i32, skill_id: i32) -> Option<i32> {
         self.known_skills(npc_id)

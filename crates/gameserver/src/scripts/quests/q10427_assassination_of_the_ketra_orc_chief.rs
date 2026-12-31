@@ -1,13 +1,3 @@
-//! Assassination of the Ketra Orc Chief (10427) — port of
-//! `dist/game/data/scripts/quests/Q10427_AssassinationOfTheKetraOrcChief/`:
-//! after 10426, Lugonnes sends a non-Ertheia wizard of 76–80 after Chief
-//! Brakki; Kampf, Sakum's clone, shows up for a minute when the chief falls,
-//! and the pay is fifteen of the attribute stone of the player's choice.
-//! F176: the start button checks nothing; the port checks race, class
-//! group, level and 10426. F198: a player who had not finished 10426 was
-//! turned away with `33853-09.htm`, Hansen's page, which is not in this
-//! quest's folder, so the dialog went blank; the port shows `33852-09.htm`.
-
 use crate::game_loop::quests::tables::NO_QUEST;
 use crate::scripts::camp_assassination::CampAssassination;
 

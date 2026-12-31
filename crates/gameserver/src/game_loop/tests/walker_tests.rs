@@ -1,5 +1,3 @@
-//! NPC walking routes (G21 slice 10) — `WalkingManager` / `WalkInfo`.
-
 use super::*;
 use crate::game_loop::space::position::set_position;
 
@@ -21,7 +19,6 @@ fn node(x: i32, delay: i32) -> WalkNode {
     }
 }
 
-/// A three-node route, so the turn-around arithmetic is observable.
 fn route(style: RepeatStyle, repeat: bool) -> WalkRoute {
     WalkRoute {
         name: "test_route".into(),
@@ -61,9 +58,6 @@ fn state(world: &World) -> Option<WalkState> {
     world.objects.get_component::<WalkState>(&WALKER).copied()
 }
 
-/// Run one sweep, then teleport the NPC to its destination and drop the
-/// `Movement` — standing in for the leg actually being walked, so the tests
-/// don't have to simulate travel time.
 fn walk_one_leg(world: &mut World) {
     crate::game_loop::walkers::walker_tick(world);
     if let Some(mv) = world.objects.get_component::<Movement>(&WALKER).cloned() {
@@ -71,14 +65,11 @@ fn walk_one_leg(world: &mut World) {
         set_position(world, WALKER, (dx, dy, dz));
         world.objects.remove_component::<Movement>(&WALKER);
     }
-    // The arrival sweep: notices the Movement is gone and banks the delay;
-    // then the 100 ms of Java's `ArrivedTask` pass.
     world.tick += crate::game_loop::walkers::WALKER_PERIOD;
     crate::game_loop::walkers::walker_tick(world);
     world.tick += 1;
 }
 
-/// The node index the walker visits over `legs` legs.
 fn visited(world: &mut World, legs: usize) -> Vec<usize> {
     let mut out = Vec::new();
     for _ in 0..legs {
@@ -91,10 +82,6 @@ fn visited(world: &mut World, legs: usize) -> Vec<usize> {
     out
 }
 
-// ---------------------------------------------------------------------------
-
-/// `WalkingManager.onSpawn` → `startMoving`: a walker spawned on the first
-/// node sets off for the second at once.
 #[test]
 fn a_route_is_attached_on_spawn() {
     let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
@@ -107,8 +94,6 @@ fn a_route_is_attached_on_spawn() {
     assert_eq!(mv.0.dest_x, 100);
 }
 
-/// A walker whose spawn point is not the first node walks to that node first
-/// (190 of the dist's 227 targets spawn off it).
 #[test]
 fn a_walker_spawned_off_the_first_node_walks_to_it_first() {
     let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
@@ -122,14 +107,12 @@ fn a_walker_spawned_off_the_first_node_walks_to_it_first() {
     assert_eq!(visited(&mut world, 3), vec![0, 1, 2]);
 }
 
-/// `conveyor` (`REPEAT_TELE_FIRST`): past the last node the walker is
-/// teleported back to its spawn point, then walks the route again from node 0.
 #[test]
 fn a_conveyor_route_teleports_back_to_the_spawn_point() {
     let (mut world, _db, _l) = walker_world(RepeatStyle::TeleportFirst, true);
     place(&mut world);
-    walk_one_leg(&mut world); // → node 1
-    walk_one_leg(&mut world); // → node 2, the last
+    walk_one_leg(&mut world);
+    walk_one_leg(&mut world);
     let pos = crate::game_loop::space::position::maybe_position(&world, WALKER).unwrap();
     assert_eq!(
         (pos.x, pos.y, pos.z),
@@ -139,9 +122,6 @@ fn a_conveyor_route_teleports_back_to_the_spawn_point() {
     assert_eq!(visited(&mut world, 2), vec![0, 1]);
 }
 
-/// An NPC no route is meant for, and a walker spawned away from every point
-/// its targets name (`NpcRoutesHolder.getRouteName` returns "" and `onSpawn`
-/// starts nothing), stay put.
 #[test]
 fn an_npc_without_a_route_gets_no_state() {
     for (npc_id, x) in [(40001, 0), (WALKER_ID, 500)] {
@@ -153,9 +133,6 @@ fn an_npc_without_a_route_gets_no_state() {
     }
 }
 
-/// `cycle` (`REPEAT_GO_FIRST`) returns to the first node; `back`
-/// (`REPEAT_GO_BACK`) retraces its steps: the `-= 2` in Java's arithmetic is
-/// what produces the 1 after the 2.
 #[test]
 fn a_repeating_route_goes_round_or_back() {
     for (style, nodes) in [
@@ -173,14 +150,12 @@ fn a_repeating_route_goes_round_or_back() {
 #[test]
 fn a_non_repeating_route_stops_at_the_last_node() {
     let (mut world, _db, _l) = walker_world(RepeatStyle::None, false);
-    // The last node's own pause does not hold the end back: Java looks for
-    // the next node on arrival (`onArrived` → `calculateNextNode`).
     world.data.routes.routes[0].nodes[2].delay = 10_000;
     place(&mut world);
 
-    walk_one_leg(&mut world); // → node 1
+    walk_one_leg(&mut world);
     assert_eq!(state(&world).map(|s| s.node), Some(1));
-    walk_one_leg(&mut world); // → node 2 (last)
+    walk_one_leg(&mut world);
 
     assert!(
         state(&world).is_none(),
@@ -192,22 +167,18 @@ fn a_non_repeating_route_stops_at_the_last_node() {
 fn a_node_delay_holds_the_walker_in_place() {
     let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
     {
-        // Give node 1 a 10 s pause.
         let r = &mut world.data.routes.routes[0];
         r.nodes[1].delay = 10;
     }
     place(&mut world);
-    walk_one_leg(&mut world); // arrive at node 1, bank its delay
+    walk_one_leg(&mut world);
 
-    // Immediately after arriving, no new leg should start.
     crate::game_loop::walkers::walker_tick(&mut world);
     assert!(
         world.objects.get_component::<Movement>(&WALKER).is_none(),
         "still serving the delay"
     );
 
-    // A tick short of 10.1 s (100 ms + the 10 s) it still waits; then it
-    // sets off again.
     world.tick += 99;
     crate::game_loop::walkers::walker_tick(&mut world);
     assert!(world.objects.get_component::<Movement>(&WALKER).is_none());
@@ -221,11 +192,9 @@ fn a_node_delay_holds_the_walker_in_place() {
 
 #[test]
 fn a_dead_walker_stops_permanently() {
-    // `WalkingManager.onDeath` cancels the route.
     let (mut world, _db, _l) = walker_world(RepeatStyle::GoFirst, true);
     place(&mut world);
     world.vitals_mut(WALKER).dead = true;
-    // `doDie` → `stopMove(null)`.
     world.objects.remove_component::<Movement>(&WALKER);
 
     crate::game_loop::walkers::walker_tick(&mut world);
@@ -234,8 +203,6 @@ fn a_dead_walker_stops_permanently() {
     assert!(world.objects.get_component::<Movement>(&WALKER).is_none());
 }
 
-/// `WalkInfo._stoppedByAttack`: a fight halts the walk, and after it the NPC
-/// goes on to the node it was bound for; `run` is the route's own pace.
 #[test]
 fn a_fight_halts_the_walk_and_the_route_sets_the_pace() {
     use crate::game_loop::npc::ai::{set_active, set_attack_intention};

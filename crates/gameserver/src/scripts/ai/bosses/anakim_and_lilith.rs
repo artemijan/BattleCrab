@@ -1,22 +1,3 @@
-//! Anakim in the Disciple's Necropolis and Lilith in the Catacomb of Dark
-//! Omens — port of `dist/game/data/scripts/ai/bosses/Anakim/` and `Lilith/`,
-//! which are one script twice. The raid looks for two seal remnants, who flee
-//! when they are hurt; once both are gone, the way to the chamber opens.
-//!
-//! F233. The floor of both chambers lies 20 below their zones, so whoever
-//! struck the boss on foot fell dead for being "outside", and at the end nobody
-//! was sent out. A way to the chamber left from a fight called off let the next
-//! raid past the remnants. A boss killed shortly before his day came back while
-//! the old raid was still there, whose end then threw out the new one. Too many
-//! players were told that they were too few.
-//!
-//! Round 18 compared both scripts again, line by line (J, fixed where noted):
-//! a minion that left the chamber goes back to the boss's place (Java reads
-//! `getSpawn()`, which a minion has none of, so it stayed out); a fled remnant
-//! lands by one of the guards (Java also adds the remnant to its spawn list,
-//! so a later flight could land on another remnant); the boss returns on the
-//! hour of his day (Java keeps the seconds of the kill).
-
 use crate::game_loop::combat::death::teleport_to_town;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::bosses::fight_state::NecropolisRaid;
@@ -30,32 +11,25 @@ use commons::number::ToNumber;
 use data::model::components::combat::Casting;
 
 const REMNANT: i32 = 19490;
-/// Teleport.
 const FLIGHT: (i32, i32) = (23303, 1);
 
-/// `grandboss_data`'s statuses of the bosses with four.
 const WAITING: i32 = 1;
 const FIGHTING: i32 = 2;
 
 const WATCH: &str = "check_activity_task";
 const WATCH_MS: u64 = 10_000;
-/// A quarter of an hour without a blow, in ticks.
 const UNSTRUCK_TICKS: u64 = 9000;
-/// An hour for the boss, and a quarter after the victory.
 const FIGHT_TICKS: u64 = 36_000;
 const VICTORY_TICKS: u64 = 9000;
 
 type Place = (i32, i32, i32, i32);
 
-/// What tells one from the other.
 pub struct Lair {
-    /// Its place in `World::necropolis`.
     index: usize,
     name: &'static str,
     html_dir: &'static str,
     boss: i32,
     boss_place: Place,
-    /// They turn on healers.
     escort: &'static [i32],
     /// The way in, the way out and the way to the chamber.
     cubics: [i32; 3],
@@ -67,7 +41,8 @@ pub struct Lair {
     halls: i32,
     guards: &'static [(i32, Place)],
     attacked: &'static [i32],
-    /// The two moments of the week he may return at: Monday is 0, and the hour.
+    /// The two moments of the week he may return at, as (weekday with Monday =
+    /// 0, hour).
     days: [(u32, u32); 2],
 }
 
@@ -120,14 +95,15 @@ fn lair_of(boss: i32) -> Option<&'static Lair> {
     LAIRS.iter().find(|l| l.boss == boss)
 }
 
-/// Until he may be challenged again, in ms; `None` for any other boss.
+/// Milliseconds until he may be challenged again; `None` for any other boss.
 pub(crate) fn returns_in(boss: i32, now: i64) -> Option<i64> {
     let days = lair_of(boss)?.days;
     let next = days.map(|(day, hour)| next_siege_millis(now, day, hour) - now);
     next.into_iter().min()
 }
 
-/// Whether one stands in a zone or on the floor a little below it.
+/// The chamber floor lies 20 below its zone, so standing just below the zone
+/// counts as inside.
 fn is_within(world: &World, oid: i32, zone: i32) -> bool {
     let (Some((x, y, z)), Some(zone)) = (pos_of(world, oid), world.data.zone_data.by_id(zone))
     else {
@@ -137,7 +113,6 @@ fn is_within(world: &World, oid: i32, zone: i32) -> bool {
         && (zone.contains(x, y, z) || zone.contains(x, y, z.saturating_add(50)))
 }
 
-/// Out with everyone and everything; he may be challenged again unless dead.
 fn end(world: &mut World, lair: &Lair) {
     let Some(raid) = world.necropolis[lair.index].take() else {
         return;
@@ -156,7 +131,6 @@ fn end(world: &mut World, lair: &Lair) {
     }
 }
 
-/// He may be challenged: at the server's start, and on his day.
 pub(crate) fn reset(world: &mut World, boss: i32) {
     if let Some(lair) = lair_of(boss) {
         end(world, lair);
@@ -177,7 +151,6 @@ impl Necropolis {
         Self(&LAIRS[1])
     }
 
-    /// Why the leader may not go on with these.
     fn refusal(&self, ctx: &mut QuestCtx) -> Option<String> {
         let [entry, ..] = self.0.cubics;
         let few = format!("{entry}-02.html");
@@ -244,7 +217,6 @@ impl Necropolis {
         ctx.world.necropolis[self.0.index].as_mut()
     }
 
-    /// Whether the NPC at hand is this raid's: both have the same remnants.
     fn is_own(&self, ctx: &mut QuestCtx) -> bool {
         let npc = ctx.npc;
         self.raid(ctx)
@@ -254,7 +226,6 @@ impl Necropolis {
 
 impl QuestScript for Necropolis {
     fn id(&self) -> i32 {
-        // A raid, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -372,7 +343,6 @@ impl QuestScript for Necropolis {
                 crate::game_loop::combat::death::player_do_die(ctx.world, attacker, 0);
             }
             if !is_within(ctx.world, npc, lair.chamber) {
-                // J, fixed: Java's minions have no spawn to go back to.
                 let (x, y, z, _) = lair.boss_place;
                 ctx.npc_teleport(npc, (x, y, z));
             }
@@ -394,7 +364,7 @@ impl QuestScript for Necropolis {
         }
         let guards = self.0.guards;
         let (_, (x, y, z, _)) = *ctx.pick(guards);
-        // That is its place now, or it would be drawn back to its pursuers.
+        // Move its home too, or it would be drawn back to its pursuers.
         if let Some(n) = ctx
             .world
             .objects
@@ -451,7 +421,6 @@ impl QuestScript for Necropolis {
     }
 }
 
-/// Who stands where in the necropolis.
 const ANAKIM_GUARDS: [(i32, (i32, i32, i32, i32)); 224] = [
     (21_206, (173_077, -16_317, -4906, 4056)),
     (21_202, (173_082, -16_047, -4906, 14_971)),
@@ -678,7 +647,6 @@ const ANAKIM_GUARDS: [(i32, (i32, i32, i32, i32)); 224] = [
     (21_200, (182_787, -13_004, -4904, 27_242)),
     (21_206, (183_164, -17_602, -4904, 32_912)),
 ];
-/// And in the catacomb.
 const LILITH_GUARDS: [(i32, (i32, i32, i32, i32)); 251] = [
     (21_179, (-16_469, 13_406, -4905, 32_815)),
     (21_178, (-16_756, 13_397, -4905, 33_094)),

@@ -1,15 +1,4 @@
-//! Do Or Die (10734) — port of
-//! `dist/game/data/scripts/quests/Q10734_DoOrDie/`: Katalin (fighters) or
-//! Ayanthe (wizards) has the player beat a Training Dummy, then sends them to
-//! the Adventurer's Guide Apprentice for buffs and a second dummy. A wizard
-//! runs conds 1, 2, 4, 6, 7; a fighter 1, 3, 5, 6, 8.
-//!
-//! F82: the start restrictions (Q10733 done, below level 20) are checked in
-//! Java's talk, but its start buttons (`33942-03.htm` / `33943-03.htm`) check
-//! nothing, so a sent bypass starts the quest without them. Here the buttons
-//! check them too.
-//! F83: Java's `other_buffs` button buffs at any step; here at conds 4 and 5,
-//! where the guide's page offers it.
+//! A wizard runs conds 1, 2, 4, 6, 7; a fighter 1, 3, 5, 6, 8.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -20,14 +9,11 @@ const AYANTHE: i32 = 33942;
 const ADVENTURERS_GUIDE_APPRENTICE: i32 = 33950;
 const TRAINING_DUMMY: i32 = 19546;
 
-/// Horn, Guitar, Drum and Pipe Organ Melody; Prevailing, Daring and
-/// Refreshing Sonata (Adventurer).
 const COMMON_BUFFS: [i32; 7] = [15642, 15645, 15643, 15644, 15651, 15652, 15653];
 const WARRIOR_HARMONY: i32 = 15649;
 const WIZARD_HARMONY: i32 = 15650;
 
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const ATTACK_THE_TRAINING_DUMMY: i32 = 1_802_511;
@@ -43,13 +29,6 @@ impl Q10734DoOrDie {
             )
     }
 
-    /// `castBuffs`: the guide buffs the player with the seven melodies and
-    /// the class's harmony; the page by class.
-    ///
-    /// F86: Java `doCast`s the eight back to back, and every cast after the
-    /// first finds the guide still casting (the phases run on the thread
-    /// pool even at hit time 0) and is refused, so only Horn Melody lands.
-    /// Here all eight apply, as Q10541's guide's do.
     fn cast_buffs(ctx: &mut QuestCtx, mage: &str, fighter: &str) -> String {
         let (npc, player) = (ctx.npc, ctx.player);
         for id in COMMON_BUFFS {
@@ -138,8 +117,6 @@ impl QuestScript for Q10734DoOrDie {
         let mut html = ctx.no_quest_html();
         let mage = ctx.is_mage_class();
         match ctx.npc_id {
-            // Katalin talks to fighters, Ayanthe to wizards; their pages
-            // differ in prefix and in the conds of the two paths.
             npc @ (KATALIN | AYANTHE) if (npc == AYANTHE) == mage => {
                 let p = npc;
                 if ctx.is_created() {

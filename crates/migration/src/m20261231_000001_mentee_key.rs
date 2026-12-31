@@ -1,6 +1,5 @@
-//! (J, fixed) A key for `character_mentees`, which has none in the Java schema.
-//! Without it `INSERT … ON CONFLICT DO NOTHING` fails, and no bond between a
-//! mentor and a mentee was ever saved.
+//! Without a key `INSERT … ON CONFLICT DO NOTHING` fails on
+//! `character_mentees`.
 
 use sea_orm_migration::prelude::*;
 

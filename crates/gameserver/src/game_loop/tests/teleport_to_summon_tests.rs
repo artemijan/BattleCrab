@@ -1,6 +1,3 @@
-//! `TeleportToSummon` (Return, 11775), from the Essence branch: the caster
-//! dashes behind its first servitor, within `distance`.
-
 use super::*;
 use data::model::components::summons::SummonRef;
 use data::model::skill::Skill;
@@ -36,9 +33,6 @@ fn cast_return(world: &mut World) {
     effects::apply_skill_effects(world, PLAYER, PLAYER, &skill);
 }
 
-/// The servitor faces heading 0, so "behind" it is 25 units back along x.
-/// `distance` 700: one unit inside it dashes; at 700 (`>=`), or with no
-/// servitor, nothing moves.
 #[test]
 fn return_lands_behind_a_servitor_in_range() {
     for (servitor_x, has_servitor, lands) in [

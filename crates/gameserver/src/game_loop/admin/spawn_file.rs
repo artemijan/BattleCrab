@@ -1,18 +1,5 @@
-//! Port of `SpawnData.addNewSpawn` / `SpawnData.deleteSpawn`: a GM's
-//! permanent spawn is written to `data/spawns/Others/<tileX>_<tileY>.xml`,
-//! and a deleted spawn's line is taken out of the file it came from (the
-//! datapack file of a spawn line, the `Others` tile file of a runtime spawn).
-//!
-//! Both edit the files line by line, as Java does: the new `<npc …/>` goes in
-//! before every `</group>` of an existing tile file, and a deletion drops the
-//! first line naming the npc id and the three coordinates (with its body, when
-//! the element spans lines). The datapack in memory is not touched; the files
-//! are read at the next boot.
-//!
-//! The writes run on the game thread, like Java's `synchronized` methods: a
-//! GM command's one small file, rare enough not to need the I/O thread.
-//! [`World::spawn_xml_root`] is `None` in tests (and anywhere the datapack
-//! root is not the live one), which turns both into no-ops.
+//! Permanent GM spawns are edited in the files on disk only; the loaded
+//! datapack does not change until the next boot.
 
 use std::fmt::Write as _;
 use std::path::{Path, PathBuf};
@@ -23,10 +10,8 @@ use crate::game_loop::world::World;
 use data::model::region::{TILE_X_MIN, TILE_Y_MIN};
 use data::model::region::{WORLD_X_MIN, WORLD_Y_MIN};
 
-/// Java's `OTHER_XML_FOLDER`, under the datapack root.
 const OTHER_XML_FOLDER: &str = "data/spawns/Others";
 
-/// One spawn as `addNewSpawn` writes it.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct NewSpawn {
     pub npc_id: i32,
@@ -38,7 +23,6 @@ pub(crate) struct NewSpawn {
     pub respawn_secs: i32,
 }
 
-/// The `<tileX>_<tileY>` a point's spawn file is named after.
 fn tile_name(x: i32, y: i32) -> String {
     format!(
         "{}_{}",
@@ -47,13 +31,10 @@ fn tile_name(x: i32, y: i32) -> String {
     )
 }
 
-/// The `Others` tile file a runtime spawn at `(x, y)` is written to.
 fn other_file(root: &str, x: i32, y: i32) -> PathBuf {
     PathBuf::from(format!("{root}{OTHER_XML_FOLDER}/{}.xml", tile_name(x, y)))
 }
 
-/// Java's `<npc …/> <!-- name -->` line: `count` only above 1, `heading`
-/// only above 0, the respawn in whole seconds.
 fn npc_line(world: &World, s: &NewSpawn) -> String {
     let name = world.data.npc_data.get(s.npc_id).map_or_default(|t| {
         if t.title.is_empty() {
@@ -78,7 +59,6 @@ fn npc_line(world: &World, s: &NewSpawn) -> String {
     line
 }
 
-/// Java's temp-file swap: write `lines` beside `file`, then replace it.
 fn rewrite(file: &Path, lines: &[String]) -> std::io::Result<()> {
     let mut tmp = file.as_os_str().to_owned();
     tmp.push(".tmp");
@@ -92,7 +72,6 @@ fn rewrite(file: &Path, lines: &[String]) -> std::io::Result<()> {
     std::fs::rename(&tmp, file)
 }
 
-/// `SpawnData.addNewSpawn`'s file half.
 pub(crate) fn add_new_spawn(world: &World, spawn: &NewSpawn) {
     let Some(root) = world.spawn_xml_root.as_deref() else {
         return;
@@ -139,20 +118,13 @@ pub(crate) fn add_new_spawn(world: &World, spawn: &NewSpawn) {
     }
 }
 
-/// Where `deleteSpawn` looks: the spawn line's own file, or the `Others`
-/// tile file of the spawn's point.
 #[derive(Clone, Copy)]
 pub(crate) enum SpawnFile<'a> {
-    /// A datapack line: its file, relative to `data/spawns/`.
     Datapack(&'a str),
-    /// A runtime spawn.
     Other,
 }
 
-/// `SpawnData.deleteSpawn`'s file half, for a spawn with no territory: drop
-/// the first line holding the npc id and the three coordinates (up to its
-/// `</npc>` when it spans lines). A file left with fewer than 8 lines before
-/// `</list>` is deleted.
+/// A file left with fewer than 8 lines before `</list>` is deleted.
 pub(crate) fn delete_spawn(
     world: &World,
     file: SpawnFile<'_>,
@@ -221,19 +193,9 @@ pub(crate) fn delete_spawn(
     }
 }
 
-/// `SpawnData.deleteSpawn`'s territory branch: the territory spawn's group
-/// comes out of its file — `group` is its place among the `ordinal`-th
-/// `<spawn>`'s `<group>` elements, `None` for territories on the spawn
-/// template itself (Java's `simpleTerritory`). A file left with fewer than 8
-/// lines before `</list>` is deleted.
-///
-/// J, fixed: Java skips from the line naming one of the territories up to
-/// the next `</group>` (a group's territories) or the next `<territories>`
-/// (the template's, which is the *next* spawn's), so it leaves the `<group>`
-/// / `<spawn>` opening tags behind and, for a template territory, eats into
-/// the following spawn — the file no longer parses. What it means is the
-/// spawn group gone from the file: here the whole `<group>` element, or the
-/// whole `<spawn>` element for template territories, is removed.
+/// `group` indexes the `<group>`s of the `ordinal`-th `<spawn>`; `None` means
+/// the territories are the template's own, and the whole `<spawn>` is removed.
+/// A file left with fewer than 8 lines before `</list>` is deleted.
 pub(crate) fn delete_territory_spawn(
     world: &World,
     rel_file: &str,
@@ -276,8 +238,6 @@ pub(crate) fn delete_territory_spawn(
     }
 }
 
-/// The lines of the `ordinal`-th `<spawn>` element (or of its `group`-th
-/// `<group>`), opening tag to closing tag.
 fn territory_spawn_range(
     lines: &[&str],
     ordinal: usize,

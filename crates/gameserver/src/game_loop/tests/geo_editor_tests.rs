@@ -1,9 +1,3 @@
-//! `AdminGeodata`'s editor half — the heading-rotated cell panels
-//! (`//geoedit`, `//ge`), the NSWE edits their buttons fire (long forms and
-//! Java's `//en`/`//dn`/… aliases), the region export (`//geosave`) and
-//! `AdminPathNode`'s `//path_find`. Driven end-to-end through the `//command`
-//! bar against the real dist htmls.
-
 use super::*;
 
 use data::model::components::combat::TargetRef;
@@ -11,9 +5,7 @@ use geo::{NSWE_ALL, NSWE_NORTH, synthetic_region};
 
 const DIST: &str = data::DIST_GAME;
 
-/// Region `20_18` covers world x,y ∈ [0, 32768): flat-ish ground at z = 0, with
-/// local cell column x == 10 walled off (no exits at all), so the panels have
-/// both open and blocked cells to render.
+/// Flat ground at z = 0 with local cell column x == 10 walled off.
 fn install_region(world: &mut World) {
     Arc::get_mut(&mut world.geo)
         .expect("geo Arc not shared yet")
@@ -24,7 +16,6 @@ fn install_region(world: &mut World) {
         );
 }
 
-/// A GM with geodata under them and the dist htmls reachable.
 fn geo_world(heading: i32) -> (World, UnboundedReceiver<bytes::Bytes>, (i32, i32)) {
     let (mut world, ..) = admin_world();
     world.data.root = DIST.to_string();
@@ -41,9 +32,8 @@ fn geo_world(heading: i32) -> (World, UnboundedReceiver<bytes::Bytes>, (i32, i32
     (world, rx, cell)
 }
 
-/// The reassembled html of a `sendCBHtml` batch: each `ShowBoard` carries
-/// `"<chunk id>\u{8}<part>"` after the eight nav strings, and the client
-/// concatenates the parts in 101/102/103 order (`"null"` = unused chunk).
+/// Each `ShowBoard` carries `<chunk id>\u{8}<part>` after eight nav strings;
+/// parts join in 101, 102, 103 order and `null` means unused.
 fn board_html(pkts: &[Vec<u8>]) -> String {
     pkts.iter()
         .filter(|p| p[0] == server_packets::opcodes::SHOW_BOARD)
@@ -61,9 +51,6 @@ fn board_html(pkts: &[Vec<u8>]) -> String {
         .collect()
 }
 
-/// **`//geoedit` resolves every button to a real geo cell.** Java replaces the
-/// `xy_dx_dy` / `bg_dx_dy` tokens of `geoedit.htm` in place, so a leftover
-/// token means that button would edit nothing.
 #[test]
 fn geoedit_panel_resolves_every_cell_button() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
@@ -88,8 +75,6 @@ fn geoedit_panel_resolves_every_cell_button() {
         !html.contains("%N%") && !html.contains("%W%"),
         "compass tokens replaced"
     );
-    // The GM stands in local column 6, so the walled one (local x == 10) is
-    // four cells east. It renders blocked, its neighbours open.
     let background = |x: i32| {
         let button = html
             .find(&format!("admin_ge {x} {gy}\""))
@@ -105,12 +90,8 @@ fn geoedit_panel_resolves_every_cell_button() {
     }
 }
 
-/// The `(screen dx, dy) → (geoX, geoY)` map of a rendered `//geoedit` panel.
-/// The file's buttons carry their `xy_dx_dy` tokens in a fixed document order,
-/// so zipping that order with the rendered values says which cell each *slot*
-/// addresses — the thing the heading rotation actually decides. (Asserting
-/// that a cell appears *somewhere* proves nothing: all 209 buttons resolve to
-/// the same set of cells whatever the rotation.)
+/// The panel's buttons keep a fixed order, so zipping their `xy_dx_dy` tokens
+/// with the rendered values tells which cell each slot addresses.
 fn slot_cells(rendered: &str) -> rustc_hash::FxHashMap<(i32, i32), (i32, i32)> {
     let raw = data::htm_cache::read_htm(format!("{DIST}data/html/admin/geoedit.htm"))
         .expect("geoedit.htm");
@@ -130,9 +111,6 @@ fn slot_cells(rendered: &str) -> rustc_hash::FxHashMap<(i32, i32), (i32, i32)> {
     slots.into_iter().zip(cells).collect()
 }
 
-/// **The grid follows the GM's heading.** Java rotates world offsets into
-/// screen offsets so "up" is always the way the GM faces; facing east, the
-/// button one row up addresses the cell to the *east*, not the north.
 #[test]
 fn geoedit_panel_rotates_with_heading() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
@@ -140,7 +118,6 @@ fn geoedit_panel_rotates_with_heading() {
     gm(&mut world, 1, "geoedit");
     let facing_north = board_html(&drain(&mut rx));
 
-    // Heading 16384 = due east (Java's `getPlayerDirection` == 1).
     world.position_mut(7970).heading = 16384;
     gm(&mut world, 1, "geoedit");
     let facing_east = board_html(&drain(&mut rx));
@@ -170,10 +147,6 @@ fn geoedit_panel_rotates_with_heading() {
     );
 }
 
-/// **The cell panel offers the inverse of the current state, and its buttons
-/// work.** An open side gets the *disable* alias; after firing it the edit is
-/// live in the engine and the panel comes back showing the *enable* alias —
-/// Java's `admin_ge` re-open at the end of every short-alias edit.
 #[test]
 fn cell_panel_buttons_edit_and_reopen() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
@@ -190,7 +163,6 @@ fn cell_panel_buttons_edit_and_reopen() {
         "tokens resolved"
     );
 
-    // Fire the button the panel just drew.
     gm(&mut world, 1, &format!("dn {gx} {gy}"));
     let after = drain(&mut rx);
     assert!(
@@ -204,9 +176,6 @@ fn cell_panel_buttons_edit_and_reopen() {
     );
 }
 
-/// **The long forms edit the GM's own cell and answer nothing.** Java only
-/// re-opens the panel for the short aliases (`!actualCommand.contains("geo")`),
-/// and the long forms send no line either.
 #[test]
 fn long_form_edits_own_cell_without_the_panel() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
@@ -225,7 +194,6 @@ fn long_form_edits_own_cell_without_the_panel() {
     );
     assert_eq!(count_system_messages(&pkts), 0, "and no chat line");
 
-    // And it takes an explicit cell like Java's optional geoX/geoY pair.
     gm(&mut world, 1, &format!("geodisableeast {} {gy}", gx + 5));
     assert!(
         !world.geo.check_nearest_nswe(gx + 5, gy, 0, geo::NSWE_EAST),
@@ -233,10 +201,6 @@ fn long_form_edits_own_cell_without_the_panel() {
     );
 }
 
-/// **`//geosave` writes a real region file with the runtime edits in it.**
-/// Java mutates its blocks and dumps them; here the edits live in the engine's
-/// override map, so the proof is reloading the written file and finding the
-/// edit — and finding the untouched cells unchanged.
 #[test]
 fn geosave_writes_the_edited_region() {
     let (mut world, mut rx, (gx, gy)) = geo_world(0);
@@ -269,20 +233,15 @@ fn geosave_writes_the_edited_region() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// What `//path_find` is answered with.
 fn path_find(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<Vec<u8>> {
     gm(world, 1, "path_find");
     drain(rx)
 }
 
-/// Whether any of the packets carries `text`.
 fn carries_text(pkts: &[Vec<u8>], text: &str) -> bool {
     pkts.iter().any(|p| contains_utf16(p, text))
 }
 
-/// **`//path_find` dumps the route the cell pathfinder returns**, and answers
-/// Java's two refusals: no target, and pathfinding switched off in
-/// `GeoEngine.ini`.
 #[test]
 fn path_find_reports_route_target_and_config() {
     let (mut world, mut rx, _) = geo_world(0);
@@ -294,7 +253,6 @@ fn path_find_reports_route_target_and_config() {
         "Java refuses without a target"
     );
 
-    // Target a second player a few cells east; the route is a straight walk.
     let _victim = ingame_player(&mut world, 2, 7971, 500, 100, 0);
     world.objects.add_components(&7970, TargetRef(Some(7971)));
     let answer = path_find(&mut world, &mut rx);

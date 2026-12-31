@@ -1,13 +1,3 @@
-//! Seven Signs, Series of Doubt (192) — port of
-//! `dist/game/data/scripts/quests/Q00192_SevenSignsSeriesOfDoubt/`: Croop's
-//! inquiry into the suspicious deaths, from 79: the movie, Hector, Stan,
-//! Jacob's body, and Croop's letter to Hollint. F176: the start button
-//! checks nothing; the port checks level and state. F203: the `back`
-//! teleport that ends the movie was also a plain event, so a hand-made
-//! bypass sent the player to Giran from anywhere at any time; the port runs
-//! it only as the movie's timer. Round 9: under level 79 the body answers
-//! its own page, not Croop's.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::seven_signs;
 
@@ -48,8 +38,6 @@ impl QuestScript for Q00192SevenSignsSeriesOfDoubt {
     }
 
     fn start_condition_html(&self, ctx: &mut QuestCtx) -> Option<String> {
-        // Round 9 (J): Java's one `addCondMinLevel` page is Croop's, so the
-        // body answered with Croop's words; the body has its own.
         let page = if ctx.npc_id == UNIDENTIFIED_BODY {
             "32568-04.html"
         } else {

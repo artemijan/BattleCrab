@@ -1,15 +1,8 @@
-//! The castle dungeons (instance templates 13–21) — port of
-//! `dist/game/data/scripts/instances/CastleDungeon/`: a party of the clan that
-//! holds the castle against three gangs of prisoners, once a day for each
-//! castle, for the marks quest 512 asks for.
-//!
-//! F251: the castle's day was forgotten with every restart.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::residence_dungeon::ResidenceDungeon;
 
 const TEMPLATES: [i32; 9] = [13, 14, 15, 16, 17, 18, 19, 20, 21];
-/// Gludio's first, in castle order.
+/// In castle order, Gludio first.
 const WARDENS: [i32; 9] = [
     36403, 36404, 36405, 36406, 36407, 36408, 36409, 36410, 36411,
 ];
@@ -35,7 +28,6 @@ pub struct CastleDungeon;
 
 impl QuestScript for CastleDungeon {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -62,7 +54,7 @@ impl QuestScript for CastleDungeon {
         DUNGEON.on_talk(ctx, TEMPLATES[at])
     }
 
-    /// `spawnTask`, named by its instance, whose status is the gangs beaten.
+    /// The instance status is the number of gangs beaten.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         DUNGEON.on_timer_event(ctx, event);
     }

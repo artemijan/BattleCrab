@@ -1,10 +1,3 @@
-//! `ai/areas/BeastFarm/BabyPets` and `ai/others/OlyBuffer/OlyBuffer` — the two
-//! AI scripts row 13 of the measured-gaps audit found unported.
-//!
-//! Both were invisible from inside the suite: the baby pets summon and feed and
-//! level correctly, they simply never healed anyone, and the Olympiad buffer
-//! spawns in every arena instance and did nothing when talked to.
-
 use super::*;
 
 use crate::scripts::ai::areas::beast_farm::baby_pets;
@@ -12,7 +5,6 @@ use data::model::components::summons::PetOf;
 
 const OWNER: i32 = 9901;
 const CID: u32 = 1;
-/// Baby Buffalo — one of the three `BABY_PETS`.
 const BABY_BUFFALO: i32 = 12780;
 const BUFFALO_COLLAR: i32 = 6648;
 
@@ -25,7 +17,6 @@ fn baby_pet_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// A level-55 pet of species `npc_id`, summoned by the Buffalo's collar.
 fn register_pet(world: &mut World, npc_id: i32) {
     register_npc_vitals(world, npc_id, "Pet", 55, 800.0, 800.0);
     world
@@ -62,7 +53,6 @@ fn register_pet(world: &mut World, npc_id: i32) {
         });
 }
 
-/// Put a baby buffalo out beside its owner and return its object id.
 fn summon_baby(world: &mut World) -> i32 {
     let collar = 7_100_050;
     give_item(world, OWNER, collar, BUFFALO_COLLAR, 1);
@@ -70,11 +60,8 @@ fn summon_baby(world: &mut World) -> i32 {
     crate::game_loop::servitor::summon_pet(world, OWNER).expect("summoned")
 }
 
-/// The heal amount is `sqrt(2 · mAtk)` plus the effect's `power` — and every
-/// `Heal` skill on this dist declares `<item>power</item>` with no value, which
-/// Java parses into a *list* rather than a parameter, so `getDouble("power")`
-/// is 0 there too. The caster's M.Atk is therefore the whole heal, and a
-/// fixture pet with none heals nothing.
+/// `Heal` skills have an empty `power`, which reads as 0, so the pet's M.Atk is
+/// the whole heal.
 fn give_pet_magic_attack(world: &mut World, pet: i32) {
     if let Some(cs) = world.objects.get_component_mut::<CombatStats>(&pet) {
         cs.m_atk = 200.0;
@@ -89,9 +76,6 @@ fn set_owner_hp(world: &mut World, hp: f64) {
     v.dead = false;
 }
 
-/// A baby buffalo that can heal, right after its script's heal tick found the
-/// owner at `owner_hp` of 1000 and drew `rolls`: Heal Trick's, then Greater Heal
-/// Trick's.
 fn after_heal_tick(owner_hp: f64, rolls: [i32; 2]) -> (World, i32) {
     let (mut world, _rx) = baby_pet_world();
     let pet = summon_baby(&mut world);
@@ -102,47 +86,33 @@ fn after_heal_tick(owner_hp: f64, rolls: [i32; 2]) -> (World, i32) {
     (world, pet)
 }
 
-/// **The auto-heal.** A wounded owner gets a heal ordered at them without
-/// asking. The assertion is on the *cast the script starts* — its skill, its
-/// level and its target — rather than on the HP that lands, because the timer
-/// reschedules and a later tick's random rolls would mask the gate under test.
-/// The cast then does restore HP.
 #[test]
 fn a_baby_pet_heals_its_wounded_owner() {
-    // 10 % is under both thresholds; both rolls succeed (`<= 25` and `<= 75`).
     let (mut world, pet) = after_heal_tick(100.0, [0, 0]);
 
     let cast = world.comp::<Casting>(pet);
-    // At 10 % both are ordered, but `checkUseConditions` refuses a pet that is
-    // casting already: the first stands.
+    // A pet that is already casting refuses a second cast, so the first one
+    // stands.
     assert_eq!(cast.0.skill_id, 4717, "Heal Trick");
     assert_eq!(cast.0.target_object_id, OWNER, "aimed at the owner");
-    // `getHealLv(55)` = 5.
     assert_eq!(cast.0.skill_level, 5, "scaled off the pet's level");
 
     advance_world(&mut world, 400);
     assert!(hp(&world, OWNER) > 100.0, "the owner was healed");
 }
 
-/// The two skills have different HP gates: Heal Trick tops up under 80 %,
-/// Greater Heal Trick is held for under 15 %. At 50 % only the first can fire,
-/// so failing *its* roll means no heal at all even though the second's roll
-/// succeeds.
 #[test]
 fn the_greater_heal_is_held_back_for_an_emergency() {
-    // Half of the HP. Heal Trick's roll fails (> 25), Greater Heal Trick's
-    // succeeds (<= 75).
     let (world, pet) = after_heal_tick(500.0, [90, 0]);
 
-    // Observed on the tick itself: the timer reschedules, so waiting for HP
-    // would let a *later* tick's random rolls heal and hide the gate.
+    // Checked on the tick itself: a later tick's random rolls could heal and
+    // hide the HP gate.
     assert!(
         !world.objects.has_component::<Casting>(&pet),
         "no cast started — the emergency heal is held back at half health"
     );
 }
 
-/// `!summon.isHungry()` — a starving pet does not heal.
 #[test]
 fn a_hungry_baby_pet_does_not_heal() {
     let (mut world, _rx) = baby_pet_world();
@@ -160,26 +130,19 @@ fn a_hungry_baby_pet_does_not_heal() {
     );
 }
 
-/// `getHealLv` — the auto-scaling curve, clamped to the skills' twelve levels.
 #[test]
 fn the_heal_level_follows_the_pets_level() {
-    // Below 70: lvl/10, floored at 1.
     assert_eq!(baby_pets::heal_level_for_test(5), 1);
     assert_eq!(baby_pets::heal_level_for_test(40), 4);
-    // From 70: 7 + (lvl-70)/5.
     assert_eq!(baby_pets::heal_level_for_test(70), 7);
     assert_eq!(baby_pets::heal_level_for_test(80), 9);
-    // And clamped at the skills' top level.
     assert_eq!(baby_pets::heal_level_for_test(99), 12);
 }
 
-/// Summoning one of the three baby species arms its heal for five seconds
-/// later; every other pet comes out without one.
 #[test]
 fn only_baby_pets_get_the_heal_timer() {
     use crate::game_loop::scheduler::ScheduledTask;
     const WOLF: i32 = 12077;
-    // Baby Buffalo, Baby Kookaburra, Baby Cougar.
     for (npc_id, heals) in [(12780, true), (12781, true), (12782, true), (WOLF, false)] {
         let (mut world, ..) = test_world();
         world.id_pool = 0x5000_0000..0x5000_0200;
@@ -199,10 +162,6 @@ fn only_baby_pets_get_the_heal_timer() {
         assert_eq!(timers, expected, "pet {npc_id}");
     }
 }
-
-// ---------------------------------------------------------------------------
-// `ai/others/OlyBuffer` — the arena's buff vendor
-// ---------------------------------------------------------------------------
 
 const BUFFER_NPC: i32 = 36402;
 const BUFFER_OID: i32 = 5401;
@@ -228,7 +187,6 @@ fn has_buff(world: &World, skill_id: i32) -> bool {
     abnormal::has_buff(world, OWNER, skill_id)
 }
 
-/// The four melodies and the harmony picked, and the buffer leaves.
 #[test]
 fn the_olympiad_buffer_plays_once() {
     let (mut world, _rx) = buffer_world();
@@ -247,7 +205,6 @@ fn the_olympiad_buffer_plays_once() {
     );
 }
 
-/// F259: a bypass that names no harmony leaves the buffer be.
 #[test]
 fn a_forged_harmony_grants_nothing() {
     let (mut world, _rx) = buffer_world();

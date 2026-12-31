@@ -1,11 +1,7 @@
-//! Dying: kill rewards and corpse decay, the player death penalty and
-//! revive, monster respawn, and spoil-then-sweep.
-
 use super::*;
 
-/// A swing: `AttackRequest` → Attack packet and combat stance, and the hit
-/// lands 11 ticks later (timeToHit = 1666 × 0.644 ≈ 1073 ms) with `Formulas`
-/// damage.
+/// The hit lands 11 ticks after the swing (timeToHit = 1666 * 0.644, about 1073
+/// ms).
 #[test]
 fn a_swing_draws_the_stance_and_lands_with_the_formula_damage() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -26,8 +22,6 @@ fn a_swing_draws_the_stance_and_lands_with_the_formula_damage() {
     assert_eq!(hp(&world, npc_oid), 5000.0, "not landed yet");
     advance_world(&mut world, 2);
 
-    // Expected damage: pAtk × rand(1.0) [+ position bonus] ×77 / pDef.
-    // Attacker at (0,0), target heading 0 at (30,0) → attacker is BEHIND.
     let expected = formulas::physical::calc_auto_attack_damage(
         pcs(&world, 3001).p_atk,
         1.0,
@@ -50,7 +44,6 @@ fn a_swing_draws_the_stance_and_lands_with_the_formula_damage() {
     );
 }
 
-/// The player's attack on `npc_oid`, rolled to a plain hit; what they are sent.
 fn swing_at(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -58,17 +51,14 @@ fn swing_at(
 ) -> Vec<Vec<u8>> {
     handle_action(world, 1, &action_body(npc_oid, 0));
     drain(rx);
-    // Swing rolls: hit (miss roll 0), no crit (99), random-damage delta 0
-    // (roll(21) == 10 → ±0 on rndDam 10). On landing: `calcRealTargetBreak`
-    // (50, no break), then for a kill the drop: level-gap pass (0), chance
-    // pass (0 < 70%).
+    // Swing rolls: miss, crit, damage delta; on landing the target-break roll,
+    // then for a kill the drop's level-gap and chance rolls.
     world.force_rolls([0, 99, 10]);
     handle_attack_request(world, 1, &attack_request_body(npc_oid));
     world.force_rolls([50, 0, 0]);
     drain(rx)
 }
 
-/// A 100 HP monster beside player 3001 dies of the first swing; its id.
 #[track_caller]
 fn kill_in_one_swing(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> i32 {
     let npc_oid = NPC_OID + 7;
@@ -79,15 +69,12 @@ fn kill_in_one_swing(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>
     npc_oid
 }
 
-/// The killer of a monster gets XP/SP (level-up: `SocialAction` 2122 + SM 96)
-/// and auto-loots its adena (SM 28 + `InventoryUpdate`; memory-first — the loot
-/// persists on the next flush, not on pickup).
 #[test]
 fn a_kill_pays_xp_sp_a_level_and_the_loot() {
     use server_packets::sm_ids;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // Level 5 exactly at its threshold +500 (table: L5 = 4000, L6 = 5000).
+    // The table puts level 5 at 4000 exp and level 6 at 5000.
     world.player_mut(3001).exp = 4500;
     let npc_oid = kill_in_one_swing(&mut world, &mut a_rx);
 
@@ -98,7 +85,6 @@ fn a_kill_pays_xp_sp_a_level_and_the_loot() {
             .any(|p| is_for(p, server_packets::opcodes::DIE, npc_oid)),
         "Die broadcast for the monster"
     );
-    // XP: 2000 × share 1.0 × gap 1.0 (same level) → 4500 + 2000 = 6500 ⇒ level 6.
     let p = world.player(3001);
     assert_eq!((p.exp, p.level, p.sp), (6500, 6, 100));
     let cp = pcp(&world, 3001);
@@ -121,25 +107,20 @@ fn a_kill_pays_xp_sp_a_level_and_the_loot() {
                     == server_packets::SOCIAL_ACTION_LEVEL_UP),
         "level-up flourish"
     );
-    // `PlayerStat.addLevel` → `sendPacket(new AcquireSkillList(player))`: the
-    // client's learn tree moves the skills the new level unlocks to the
-    // learnable branch only on a fresh list.
+    // The client moves newly unlocked skills to learnable only on a fresh
+    // `AcquireSkillList`.
     assert!(
         has_opcode(&packets, server_packets::opcodes::ACQUIRE_SKILL_LIST),
         "learnable skill list after the level-up"
     );
     assert_eq!(count_of_item(&world, 3001, 57), 5, "looted adena");
-    // Java `Player.addItem` → `PlayerInventory.addItem` → `sendInventoryUpdate`,
-    // which never sends the `InventoryUpdate` alone: the status-bar adena
-    // counter and weight bar ride along, so the bar tracks the loot live.
+    // An `InventoryUpdate` never goes alone: the adena counter and weight bar
+    // are sent with it.
     assert!(has_opcode(&packets, 0x21), "auto-loot InventoryUpdate");
     assert!(got(&packets, 0x13E), "ExAdenaInvenCount");
     assert!(got(&packets, 0x166), "ExUserInfoInvenWeight");
 }
 
-/// After the kill the attack intent drops on the next combat tick (dead
-/// target), and the corpse decays after its 2 s (`DeleteObject`) with no
-/// respawn for a respawn-less spawn line.
 #[test]
 fn a_killed_monster_decays_for_good_without_a_respawn_time() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -162,22 +143,14 @@ fn a_killed_monster_decays_for_good_without_a_respawn_time() {
     );
 }
 
-/// The dead mob stays *selected* for its whole corpse window (so future
-/// sweep/loot logic can act on the selected corpse); the target is released
-/// only when it decays. At decay, `TargetUnselected` goes to *every* player who
-/// still had it selected — not just the killer — clearing each ground ring (our
-/// client keeps a dead/deleted target locked without the packet). Each
-/// server-side `TargetRef` is cleared too.
 #[test]
 fn decaying_mob_sends_target_unselected_to_all_holders() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // A second player nearby who also has the mob targeted but did not kill it.
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 20, 0);
     let npc_oid = NPC_OID + 11;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 40, 0, 0);
 
-    // Both players select the mob (each client now shows its target ring).
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     handle_action(&mut world, 2, &action_body(npc_oid, 0));
     assert_eq!(world.comp::<TargetRef>(3001).0, Some(npc_oid));
@@ -185,7 +158,6 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    // Player 1 lands the kill — the corpse stays selected (sweep window).
     npc::death::npc_do_die(&mut world, npc_oid, 3001);
     let got_unselect = |packets: &[Vec<u8>], player_oid: i32| {
         packets
@@ -207,8 +179,7 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
     );
     assert_eq!(world.comp::<TargetRef>(3002).0, Some(npc_oid));
 
-    // Corpse decays → both clients get their own TargetUnselected (payload
-    // carries the *deselecting* player's id) and both server-side targets clear.
+    // `TargetUnselected` carries the deselecting player's own id.
     npc::death::handle_npc_decay(&mut world, npc_oid);
     assert!(
         got_unselect(&drain(&mut a_rx), 3001),
@@ -222,37 +193,30 @@ fn decaying_mob_sends_target_unselected_to_all_holders() {
     assert_eq!(world.comp::<TargetRef>(3002).0, None);
 }
 
-/// Death and the to-village loop: a killing blow sends `Die` with the
-/// to-village flag and applies the XP penalty; `RequestRestartPoint` ports
-/// the corpse to the map-region town respawn (`TeleportToLocation`), and
-/// `Appearing` revives at the configured 65% HP (`Revive` broadcast).
 #[test]
 fn player_death_penalty_and_revive_to_village() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
-    // One town region covering the fight location, respawn at (1000, 1000).
     with_town_at(&mut world, 0, (1000, 1000, 7));
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     {
         let p = world.player_mut(3001);
-        p.exp = 4500; // level 5 (threshold 4000) + 500 into the level
+        p.exp = 4500;
         p.level = 5;
     }
     world.vitals_mut(3001).cur_hp = 1.0;
     world.comp_mut::<PlayerVitals>(3001).cur_cp = 0.0;
     let npc_oid = NPC_OID + 10;
     spawn_monster(&mut world, npc_oid, 30, 0, 5000);
-    // Wake the monster by damage (as if the player had hit it).
     combat::npc_receive_damage(&mut world, npc_oid, 3001, 10.0, combat::DamageHit::SKILL);
     drain(&mut a_rx);
 
-    // Its swing kills the 1-HP player: force a clean hit.
     world.force_rolls([0, 99, 10]);
     advance_world(&mut world, 30);
 
     let p = pvit(&world, 3001);
     assert!(p.dead);
     assert_eq!(p.cur_hp, 0.0);
-    // Death penalty: 1% (empty table default) of the 1000-XP level = 10.
+    // The death penalty is 1% (the empty table's default) of the 1000 XP level.
     assert_eq!(world.player(3001).exp, 4490);
     let packets = drain(&mut a_rx);
     let die = packets
@@ -272,17 +236,15 @@ fn player_death_penalty_and_revive_to_village() {
         "XP-loss message"
     );
 
-    // To village: teleport to the region respawn point.
-    world.force_roll(0); // random respawn-point pick
+    world.force_roll(0);
     assert_eq!(
         restart_at(&mut world, 0),
         (1000, 1000, 12),
         "respawn point z lifted by 5 (teleToLocation)"
     );
     let p = &world.player(3001);
-    // `teleToLocation` opens with `if (_isPendingRevive) doRevive()`: the
-    // corpse gets up where it lay, at 65% HP, and the Revive goes out
-    // before the teleport.
+    // A pending revive raises the corpse where it lay, at 65% HP, and `Revive`
+    // goes out before the teleport.
     assert!(p.teleporting && !p.pending_revive && !pvit(&world, 3001).dead);
     let v = pvit(&world, 3001);
     assert_eq!(v.cur_hp, f64::from(v.max_hp) * 0.65);
@@ -297,14 +259,11 @@ fn player_death_penalty_and_revive_to_village() {
         .expect("TeleportToLocation");
     assert!(revive < teleport, "revived before the teleport");
 
-    // Client finished loading: Appearing ends the teleport.
     on_packet(&mut world, 1, &[cp::opcodes::APPEARING]);
     let p = &world.player(3001);
     assert!(!pvit(&world, 3001).dead && !p.teleporting && !p.pending_revive);
 }
 
-/// `Creature.doRevive` on a creature mid-teleport only marks the revive
-/// pending (`onTeleported` resolves it), and does nothing for the living.
 #[test]
 fn a_revive_during_a_teleport_waits_for_the_landing() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -319,9 +278,6 @@ fn a_revive_during_a_teleport_waits_for_the_landing() {
     assert!(!pvit(&world, 3001).dead, "the landing revives");
 }
 
-/// `RequestRestartPoint` case 5, "Fixed": the Die packet offers the button to
-/// a player holding a Feather of Blessing, and pressing it spends the feather
-/// and raises them where they fell with the lost XP back.
 #[test]
 fn a_feather_of_blessing_resurrects_in_place() {
     const FEATHER: i32 = 10649;
@@ -337,7 +293,6 @@ fn a_feather_of_blessing_resurrects_in_place() {
     }
     let restart_fixed = int_body(5);
 
-    // No feather, no button, and the request is refused.
     assert!(!game_loop::combat::death::die_options(&world, 3001).use_feather);
     handle_request_restart_point(&mut world, 1, &restart_fixed);
     assert!(pvit(&world, 3001).dead);
@@ -356,9 +311,6 @@ fn a_feather_of_blessing_resurrects_in_place() {
     assert_eq!(feathers, 0, "the feather is spent");
 }
 
-/// The decay → respawn loop over a real spawn line: the corpse decays
-/// (`DeleteObject`), `Spawn.decreaseCount` schedules the respawn, and the
-/// respawned NPC (fresh object id) is announced with `NpcInfo`.
 #[test]
 fn dead_monster_decays_and_respawns() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -368,7 +320,7 @@ fn dead_monster_decays_and_respawns() {
     world.comp_mut::<TargetRef>(3001).0 = Some(npc_oid);
     drain(&mut a_rx);
 
-    // Kill it outright (drop level-gap roll forced to fail: no loot noise).
+    // 999_999 makes the drop's level-gap roll fail, so no loot.
     world.force_roll(999_999);
     combat::npc_receive_damage(
         &mut world,
@@ -379,16 +331,13 @@ fn dead_monster_decays_and_respawns() {
     );
     assert!(nvit(&world, npc_oid).dead);
 
-    // Decay at +2 s: corpse gone, DeleteObject seen, dangling target dropped,
-    // respawn pending.
     advance_world(&mut world, 21);
     assert!(!world.objects.has_component::<model::npc::Npc>(&npc_oid));
     assert_eq!(world.comp::<TargetRef>(3001).0, None);
     let packets = drain(&mut a_rx);
     assert!(has_opcode(&packets, server_packets::opcodes::DELETE_OBJECT));
 
-    // Respawn at +3 s more on the same spawn line, announced. Java's
-    // `Spawn.respawnNpc(oldNpc)` brings back the same object (round 44).
+    // A respawn brings back the same object.
     advance_world(&mut world, 31);
     let respawned_oid = *npcs_of(&mut world, 40001).first().expect("respawned");
     assert_eq!(respawned_oid, npc_oid, "the respawn keeps the object id");
@@ -402,8 +351,6 @@ fn dead_monster_decays_and_respawns() {
     );
 }
 
-/// A spoil-only monster next to the caster: no death drops, one guaranteed
-/// spoil item (Charcoal 1871 ×3, chance 100%).
 fn charcoal_spoil_mob(world: &mut World) -> i32 {
     add_quest_items(world, &[(1871, "Charcoal", false)]);
     let mut t = data::npc_data::default_template(40777);
@@ -425,7 +372,6 @@ fn charcoal_spoil_mob(world: &mut World) -> i32 {
     npc_oid
 }
 
-/// Skill 45281, near-certain to land on the level-5 mob.
 fn plunder_skill() -> Skill {
     Skill {
         id: 45281,
@@ -439,11 +385,6 @@ fn plunder_skill() -> Skill {
     }
 }
 
-/// Spoil → death → Sweeper end to end: casting Spoil marks the mob
-/// (`spoiler_object_id`), killing it rolls the `<spoil>` list into the corpse's
-/// sweep loot, and the Sweeper cast hands that loot to the caster and consumes
-/// the body (`ConsumeBody`). Drives the effect handlers directly (the cast
-/// pipeline's targeting gate is unit-tested separately in `resolve_cast_target`).
 #[test]
 fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     use crate::game_loop::npc;
@@ -456,8 +397,6 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
 
     let npc_oid = charcoal_spoil_mob(&mut world);
 
-    // A skill carrying just the Spoil effect (magic level 10 ⇒ near-certain
-    // land on a level-5 mob), and the Sweeper skill (Sweeper then ConsumeBody).
     let make = |id: i32, target_type, magic_level, effects| Skill {
         id,
         target_type,
@@ -476,7 +415,6 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
         vec![SkillEffect::Sweeper, SkillEffect::ConsumeBody],
     );
 
-    // Cast Spoil → the mob is marked as spoiled by the caster.
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &spoil);
     assert_eq!(
         world.comp::<model::npc::Npc>(npc_oid).spoiler_object_id,
@@ -484,7 +422,6 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
         "Spoil set the spoiler to the caster"
     );
 
-    // Kill it → the spoil list rolls into the corpse's sweep loot.
     npc::death::npc_do_die(&mut world, npc_oid, 3001);
     assert_eq!(
         world
@@ -495,8 +432,7 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
         "death rolled the guaranteed spoil item into sweep loot"
     );
 
-    // Sweep → loot lands in the caster's inventory and the corpse is consumed
-    // (`ConsumeBody` takes only the caster's selected corpse).
+    // `ConsumeBody` takes only the caster's selected corpse.
     world
         .objects
         .add_components(&3001, model::components::combat::TargetRef(Some(npc_oid)));
@@ -512,16 +448,12 @@ fn spoil_death_and_sweep_hands_loot_then_consumes_corpse() {
     );
 }
 
-/// Plunder on a live mob: the spoil list rolls now and goes straight to the
-/// caster; the mob is marked spoiled, a second Plunder is refused, and its
-/// death rolls no second sweep.
 #[test]
 fn plunder_sweeps_a_live_mob_once() {
     use crate::game_loop::npc;
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = charcoal_spoil_mob(&mut world);
-    // No Lady Luck: the counts stay as rolled.
     world.cfg.rates.lucky_chance_multiplier = 0.0;
     let plunder = plunder_skill();
     let charcoal = |world: &World| world.bag(3001).count_of(1871);
@@ -547,14 +479,11 @@ fn plunder_sweeps_a_live_mob_once() {
     );
 }
 
-/// Salvation's `Plunder` asks `tryLuck` once for the sweep: when Lady Luck
-/// smiles, every count doubles.
 #[test]
 fn a_lucky_plunder_doubles_the_loot() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = charcoal_spoil_mob(&mut world);
-    // `CommonSkill.LUCKY_CLOVER`, which `tryLuck` trigger-casts.
     world
         .data
         .skill_data
@@ -570,8 +499,6 @@ fn a_lucky_plunder_doubles_the_loot() {
     ));
 }
 
-/// `DropType.LUCKY`: a `<lucky>` line rides the death list, but drops only
-/// when its chance hits **and** Lady Luck smiles on the killer.
 #[test]
 fn a_lucky_line_drops_only_when_lady_luck_smiles() {
     use data::npc_data::DropHolder;
@@ -600,8 +527,6 @@ fn a_lucky_line_drops_only_when_lady_luck_smiles() {
     assert_eq!(rolled(&mut world), vec![(39629, 1)]);
 }
 
-/// `PlayableStat.addLevel` + `PlayerStat.addLevel`: a level gained refills
-/// HP, MP and CP.
 #[test]
 fn level_up_refills_hp_mp_and_cp() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -623,9 +548,6 @@ fn level_up_refills_hp_mp_and_cp() {
     assert_eq!(cp.cur_cp, f64::from(cp.max_cp));
 }
 
-/// `Creature.doDie` for an `Attackable`: `stopAllEffects()` — a mob killed
-/// while held or poisoned does not carry the effect (and its visual) onto
-/// its corpse.
 #[test]
 fn a_dying_monster_drops_its_effects() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();

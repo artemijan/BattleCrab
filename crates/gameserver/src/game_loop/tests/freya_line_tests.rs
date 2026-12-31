@@ -1,7 +1,3 @@
-//! Level 82: Rafforty's line to Freya (10283–10285) with Jinia's hideouts,
-//! the Mithril Mine and the Ice Queen's Castle, the fight with Freya and its
-//! two quests (10286, 10287), and Fade to Black (10289).
-
 use super::*;
 use crate::game_loop::testutils::story::{
     PLAYER, beside, complete, created, inner, inside, kill, page_after, strike, ti_world,
@@ -23,7 +19,6 @@ const BATTLE: &str = "IceQueensCastleBattle";
 const Q10288: &str = "Q10288_SecretMission";
 const Q10289: &str = "Q10289_FadeToBlack";
 
-/// Walks up to the instance's `npc_id` and opens `script` there.
 pub(super) fn inner_talk(world: &mut World, npc_id: i32, script: &str) -> i32 {
     let npc = inner(world, npc_id)[0];
     warp_to_npc(world, npc);
@@ -31,7 +26,6 @@ pub(super) fn inner_talk(world: &mut World, npc_id: i32, script: &str) -> i32 {
     npc
 }
 
-/// Rafforty, Kier's sculpture, Jinia. F176, F207.
 #[test]
 fn q10283_request_of_ice_merchant() {
     let (mut world, _rx) = ti_world(82);
@@ -61,7 +55,6 @@ fn q10283_request_of_ice_merchant() {
     assert_eq!(item_count(&world, PLAYER, ADENA), 190_000, "F207: once");
     assert_eq!(npcs_of(&mut world, JINIA).len(), 1, "F207: she walks off");
 
-    // F207: the sculpture is free again as soon as she has answered.
     created(&mut world, Q10283);
     set_level(&mut world, PLAYER, 82);
     warp_to_npc(&mut world, rafforty);
@@ -74,7 +67,6 @@ fn q10283_request_of_ice_merchant() {
     assert_eq!(npcs_of(&mut world, JINIA).len(), 1, "the first is gone");
 }
 
-/// Starts 10284 and tells Jinia's three stories in hideout 1.
 pub(super) fn to_the_mine(world: &mut World) {
     complete(world, Q10283);
     let rafforty = beside(world, RAFFORTY);
@@ -88,8 +80,6 @@ pub(super) fn to_the_mine(world: &mut World) {
     assert_eq!(quest_cond(world, PLAYER, Q10284), Some(2), "stories first");
     event(world, jinia, Q10284, "32760-02c.html");
 
-    // F207: leaving closes the hideout; the player may come back, and the
-    // story told stays told.
     instances::exit(world, PLAYER);
     seconds(world, 2);
     assert_eq!(inside(world), 0);
@@ -104,7 +94,6 @@ pub(super) fn to_the_mine(world: &mut World) {
     assert_eq!(inside(world), 0, "Jinia shows the player out");
 }
 
-/// Krun's way into the mine, and the antidote for Kegor.
 pub(super) fn feed_kegor(world: &mut World) -> i32 {
     let krun = beside(world, 32653);
     talk(world, krun, "MithrilMine");
@@ -123,7 +112,6 @@ fn attackers(world: &World) -> Vec<i32> {
         .collect()
 }
 
-/// Three stories, the mine, five millipedes, Kegor's reward. F176, F207.
 #[test]
 fn q10284_acquisition_of_divine_sword() {
     let (mut world, mut rx) = ti_world(82);
@@ -146,7 +134,6 @@ fn q10284_acquisition_of_divine_sword() {
         }
     }
     for mob in attackers(&world) {
-        // F207: Kegor's own kill counts too.
         let killer = if kills == 0 { kegor } else { PLAYER };
         game_loop::npc::death::npc_do_die(&mut world, mob, killer);
         kills += 1;
@@ -162,13 +149,11 @@ fn q10284_acquisition_of_divine_sword() {
     assert_eq!(inside(&world), 0, "out of the mine");
 }
 
-/// Kegor's death closes the mine; Krun gives another antidote.
 #[test]
 fn the_mithril_mine_closes_when_kegor_falls() {
     let (mut world, mut rx) = ti_world(82);
     to_the_mine(&mut world);
     let kegor = feed_kegor(&mut world);
-    // Someone on the same ground outside the mine hears nothing of it.
     let (x, y, z) = at(&world, kegor);
     let mut outsider = ingame_player(&mut world, 2, PLAYER + 1, x, y, z);
     drain(&mut outsider);
@@ -182,7 +167,6 @@ fn the_mithril_mine_closes_when_kegor_falls() {
     feed_kegor(&mut world);
 }
 
-/// The player leaves the instance and has `npc` let them into `hideout` again.
 fn leave_and_come_back(world: &mut World, npc: i32, hideout: &str) {
     instances::exit(world, PLAYER);
     seconds(world, 2);
@@ -190,8 +174,6 @@ fn leave_and_come_back(world: &mut World, npc: i32, hideout: &str) {
     talk(world, npc, hideout);
 }
 
-/// The hideout talk, the steward, the castle. F207: Sirra again after a
-/// break, and the castle only for the quest.
 #[test]
 fn q10285_meeting_sirra() {
     let (mut world, mut rx) = ti_world(82);
@@ -248,9 +230,8 @@ fn q10285_meeting_sirra() {
     let aggro = world.comp::<model::npc::AggroList>(soldier);
     assert!(!aggro.0.is_empty(), "he turns on the knights");
 
-    // Freya walks in, casts and is beaten; the player is kept alive. Topping
-    // HP up once a second is not enough: a second's hits can add up to more
-    // than the player has.
+    // Topping HP up once a second is not enough: a second's hits can add up to
+    // more than the player has.
     world.objects.add_components(
         &PLAYER,
         model::components::player::AdminFlags {
@@ -277,7 +258,6 @@ fn q10285_meeting_sirra() {
     assert_eq!(item_count(&world, PLAYER, ADENA), 283_425);
 }
 
-/// The steward's own teleport and Jinia's one Frozen Core.
 #[test]
 fn the_steward_and_jinia_at_the_gate() {
     let (mut world, mut rx) = ti_world(81);
@@ -304,8 +284,6 @@ fn fade_to_black(world: &mut World) -> i32 {
     greymore
 }
 
-/// Alone the mark is the player's. F207: each button gives the recipe its
-/// page names.
 #[test]
 fn q10289_gives_the_recipe_named() {
     for (choice, recipe, adena) in [
@@ -327,7 +305,6 @@ fn q10289_gives_the_recipe_named() {
     }
 }
 
-/// F207: the unlucky member's Darkness mark does not end the hunt.
 #[test]
 fn q10289_darkness_then_splendor() {
     let (mut world, _rx) = ti_world(82);
@@ -341,7 +318,7 @@ fn q10289_darkness_then_splendor() {
     let _ = fade_to_black(&mut world);
     let anays = beside(&mut world, 25701);
     for (lucky, cond) in [(1, 2), (0, 3)] {
-        world.force_rolls([0, lucky]); // the pick, then the lucky member
+        world.force_rolls([0, lucky]);
         game_loop::quests::dispatch::notify_kill(&mut world, PLAYER, anays, 25701, false);
         assert_eq!(quest_cond(&world, PLAYER, Q10289), Some(cond));
     }
@@ -349,7 +326,6 @@ fn q10289_darkness_then_splendor() {
     assert_eq!(item_count(&world, PLAYER, 15527), 1);
 }
 
-/// The hideout talk with Jinia and Sirra, up to cond 5. F176, F208.
 #[test]
 fn q10286_the_hideout() {
     let (mut world, _rx) = ti_world(82);
@@ -381,7 +357,6 @@ fn q10286_the_hideout() {
     assert_eq!((x, y), (113_793, -109_342), "outside the castle");
 }
 
-/// Jinia, Kegor, Jinia, and one scroll. F176, F208.
 #[test]
 fn q10287_story_of_those_left() {
     let (mut world, _rx) = ti_world(82);
@@ -413,8 +388,6 @@ fn q10287_story_of_those_left() {
 
 type Outbox = tokio::sync::mpsc::UnboundedReceiver<bytes::Bytes>;
 
-/// `size` players of 90 in a command channel of two parties at Jinia's gate,
-/// each with 10286 at cond 5.
 fn raid_at_the_gate(world: &mut World, size: i32) -> (i32, Vec<Outbox>) {
     use game_loop::party::command_channel as cc;
     let gate = beside(world, 32781);
@@ -453,7 +426,6 @@ fn at_the_castle(world: &mut World, oid: i32) {
     qs.set_cond(5, false);
 }
 
-/// Runs `s` seconds with everyone kept alive.
 fn fight_on(world: &mut World, s: u64) {
     for _ in 0..s {
         advance_world(world, data::model::ticks::ms_to_ticks(1000));
@@ -463,7 +435,6 @@ fn fight_on(world: &mut World, s: u64) {
     }
 }
 
-/// In through the door, to stage 1.
 fn to_stage_1(world: &mut World, gate: i32, enter: &str) {
     event(world, gate, BATTLE, enter);
     assert_ne!(inside(world), 0, "in the castle");
@@ -473,9 +444,8 @@ fn to_stage_1(world: &mut World, gate: i32, enter: &str) {
     fight_on(world, 61);
     warp_to_npc(world, sirra);
     event(world, sirra, BATTLE, "portInside");
-    // The stage's wave brings one Glacier (as many as the status); it casts
-    // Ice Stone on itself 21.4 s later and dies, and its replacement comes
-    // 30–60 s after that on an unpinned roll, so count it as the wave lands.
+    // Count the Glaciers as the wave lands: each dies 21.4 s later and its
+    // replacement comes after an unpinned roll.
     let mut glaciers = None;
     for _ in 0..57 {
         fight_on(world, 1);
@@ -488,7 +458,6 @@ fn to_stage_1(world: &mut World, gate: i32, enter: &str) {
     assert_eq!(inner(world, 29177).len(), 1, "Freya on her throne");
 }
 
-/// From stage 1 to the last Freya.
 fn to_stage_3(world: &mut World, knight: i32, glakias: i32, last: i32) {
     let throne = inner(world, 29177)[0];
     fight_on(world, 3);
@@ -518,7 +487,6 @@ fn to_stage_3(world: &mut World, knight: i32, glakias: i32, last: i32) {
     assert_eq!(inner(world, last).len(), 1, "the last Freya");
 }
 
-/// The way in: a command channel of seven from 90, its leader, all near.
 #[test]
 fn the_castle_asks_for_a_raid() {
     let (mut world, mut rx) = ti_world(90);
@@ -562,8 +530,6 @@ fn the_castle_asks_for_a_raid() {
     }
 }
 
-/// The whole easy fight; Kegor strikes Freya down himself, and everyone's
-/// quest goes on. F208.
 #[test]
 fn the_fight_with_freya() {
     let (mut world, mut rx) = ti_world(90);
@@ -586,10 +552,9 @@ fn the_fight_with_freya() {
 
     let freya = inner(&world, 29179)[0];
     strike(&mut world, freya, 0.15);
-    // The flag alone: these players never report the end of their teleport.
+    // Set the flag alone: these players never report the end of their teleport.
     let invul = |world: &World, oid: i32| world.admin_flags(oid).invul;
     assert!(invul(&world, PLAYER + 2) && invul(&world, freya));
-    // F208: a player who leaves now is an ordinary mortal again.
     instances::exit(&mut world, PLAYER + 6);
     fight_on(&mut world, 28);
     assert!(!invul(&world, PLAYER + 2) && !invul(&world, freya));
@@ -635,7 +600,6 @@ fn the_fight_with_freya() {
     assert_eq!(inside(&world), 0, "locked out");
 }
 
-/// One blow from above 20% leaves Kegor waiting all the same. F208.
 #[test]
 fn freya_in_one_blow_still_brings_kegor() {
     let (mut world, _rx) = ti_world(90);
@@ -650,7 +614,6 @@ fn freya_in_one_blow_still_brings_kegor() {
     assert!(inner(&world, 18855).is_empty(), "no knights left");
 }
 
-/// Freya's blizzard is not lost to another cast of hers. F208.
 #[test]
 fn freyas_blizzard_waits_for_her() {
     let (mut world, _rx) = ti_world(90);
@@ -673,8 +636,6 @@ fn freyas_blizzard_waits_for_her() {
     assert!(seen, "Eternal Blizzard");
 }
 
-/// Hard mode: fourteen go in, and Glakias must fall within six minutes; the
-/// last Freya then calls the storm that burns all MP.
 #[test]
 fn hard_mode() {
     let (mut world, _rx) = ti_world(90);
@@ -702,7 +663,6 @@ fn hard_mode() {
     assert!(burnt, "the mana burn");
 }
 
-/// Hard mode out of time: the defeat, and everyone outside with no penalty.
 #[test]
 fn hard_mode_runs_out() {
     let (mut world, _rx) = ti_world(90);

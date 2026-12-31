@@ -1,13 +1,9 @@
-//! Reuse: cooldowns, shared reuse groups, and the cool-time list.
-
 use super::*;
 
-/// A packet as its opcode and, for the messages, the system message id.
 fn sent(rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<(u8, Option<i16>)> {
     drain(rx).iter().map(|p| (p[0], sysmsg_id(p))).collect()
 }
 
-/// `SkillCoolTime` as client 1 is answered: the count, then four ints a skill.
 #[track_caller]
 fn cool_time_list(world: &mut World, rx: &mut UnboundedReceiver<bytes::Bytes>) -> Vec<i32> {
     on_packet(world, 1, &[cop::REQUEST_SKILL_COOL_TIME]);
@@ -20,23 +16,17 @@ fn said(id: i16) -> (u8, Option<i16>) {
     (server_packets::opcodes::SYSTEM_MESSAGE, Some(id))
 }
 
-/// The full happy path of an offensive cast on another player, phase by
-/// phase: exact Formulas.calcMagicDam damage, CP absorbed before HP, the SM
-/// 2261/2262 damage messages, and every broadcast reaching the target.
 #[test]
 fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
     use server_packets::{opcodes as op, sm_ids};
     let (mut world, ..) = cast_test_world();
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-    // The nuke carries Java's ±10 % `randomMod`; the damage below is exact.
     zero_random_damage(&mut world, 3001);
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     handle_action(&mut world, 1, &action_body(3002, 0));
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    // ExRotation (face target) + initial-MP StatusUpdate + MagicSkillUse to
-    // everyone, YOU_USE_S1 + SetupGauge to the caster.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     let start = drain(&mut a_rx);
     let opcodes: Vec<u8> = start.iter().map(|p| p[0]).collect();
@@ -62,17 +52,14 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
     );
     assert_eq!(mp_of(&world, 3001), 48.0, "50 - mpInitialConsume(2)");
 
-    // Launch at hit = 4000/1.0 − 500 = 3500 ms = 35 ticks.
+    // Launch at hit = 4000/1.0 - 500 = 3500 ms = 35 ticks.
     world.tick += 35;
     apply_due_tasks(&mut world);
     assert_eq!(sent(&mut a_rx), [(op::MAGIC_SKILL_LAUNCHED, None)]);
     assert_eq!(sent(&mut b_rx), [(op::MAGIC_SKILL_LAUNCHED, None)]);
 
-    // Finish 500 ms later: MP consume, damage, messages, status updates.
-    // Pin the two rolls the finish consumes: the magic crit (d1000) and the
-    // `MagicFailures` success roll. PvP takes `calcMagicSuccess`' magic-accuracy
-    // branch (both sides players, neither `isAttackable()`), which is only a
-    // 98 % rate.
+    // Rolls: magic crit d1000, then magic success; player against player that
+    // is only a 98 % rate.
     world.force_rolls([999, 0]);
     world.tick += 5;
     apply_due_tasks(&mut world);
@@ -96,21 +83,15 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
         (hp_of(&world, 3002) - (200.0 - damage)).abs() < 1e-9,
         "HP takes the rest"
     );
-    // Being hit puts B in combat stance (CreatureAI.onEvtAttacked ->
-    // clientStartAutoAttack broadcast), then B's CP/HP status;
-    // `sendDamageMessage` closes `reduceCurrentHp`, after the HP cut. Nuking a
-    // player flags the caster (SkillCaster: bad skill on a playable →
-    // updatePvPStatus(target)): a PVP_FLAG StatusUpdate for the caster, then
-    // their own stance, both broadcast.
     let a_out = drain(&mut a_rx);
     let subject_of = |p: &[u8]| i32::from_le_bytes(p[1..5].try_into().unwrap());
     let opcodes: Vec<u8> = a_out.iter().map(|p| p[0]).collect();
     assert_eq!(
         opcodes,
         [
-            op::STATUS_UPDATE, // MP consume
+            op::STATUS_UPDATE,
             op::AUTO_ATTACK_START,
-            op::STATUS_UPDATE, // B's CP/HP
+            op::STATUS_UPDATE,
             op::SYSTEM_MESSAGE,
             op::STATUS_UPDATE,
             op::AUTO_ATTACK_START,
@@ -127,7 +108,7 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
             op::SYSTEM_MESSAGE,
             op::AUTO_ATTACK_START,
             op::STATUS_UPDATE,
-            op::STATUS_UPDATE, // A's pvp flag, and the relation it changes
+            op::STATUS_UPDATE,
             op::RELATION_CHANGED,
             op::AUTO_ATTACK_START,
         ]
@@ -153,9 +134,6 @@ fn a_nuke_on_a_player_sends_its_packets_phase_by_phase() {
     );
 }
 
-/// Two clicks that start no cast: without ctrl an unflagged player is not a
-/// valid enemy target, and a skill cast again at once is still in its reuse
-/// (SM 2303). The target hears of neither.
 #[test]
 fn a_nuke_is_refused_without_ctrl_and_inside_its_reuse() {
     use server_packets::{opcodes as op, sm_ids};
@@ -180,12 +158,11 @@ fn a_nuke_is_refused_without_ctrl_and_inside_its_reuse() {
     assert!(world.objects.has_component::<Casting>(&3001));
     world.tick += 35;
     apply_due_tasks(&mut world);
-    world.force_rolls([999, 0]); // no crit, and the nuke lands
+    world.force_rolls([999, 0]);
     world.tick += 5;
     apply_due_tasks(&mut world);
     assert!(!world.objects.has_component::<Casting>(&3001), "it is over");
 
-    // The 10 s reuse still has 6 s left.
     refused(
         &mut world,
         true,
@@ -193,8 +170,6 @@ fn a_nuke_is_refused_without_ctrl_and_inside_its_reuse() {
     );
 }
 
-/// `RequestSkillCoolTime` reports the remaining reuse of a just-cast
-/// skill.
 #[test]
 fn skill_cool_time_lists_remaining_reuse() {
     let (mut world, ..) = cast_test_world();
@@ -208,7 +183,6 @@ fn skill_cool_time_lists_remaining_reuse() {
         "Slow Aura has no reuse delay"
     );
 
-    // A reuse with 6 s left is reported with its total and remainder.
     let until_tick = world.tick + 60;
     arm_reuse(
         &mut world,
@@ -227,17 +201,10 @@ fn skill_cool_time_lists_remaining_reuse() {
     );
 }
 
-/// Skills sharing a positive `reuseDelayGroup` share one cooldown entry
-/// keyed by the group id: the `MagicSkillUse` broadcast carries the group,
-/// casting one blocks the sibling (the seconds left: the group's reuse
-/// timestamp is the sibling's, Java's `hasSkillReuse(getReuseHashCode())`), and
-/// `SkillCoolTime` reports the group id with the cast level.
 #[test]
 fn shared_reuse_group_blocks_sibling_skill() {
     let (mut world, ..) = cast_test_world();
 
-    // Two quick self-skills in shared group 9000 (potion-style), cloned
-    // off Slow Aura (91) so only the reuse fields differ.
     let base = world.data.skill_data.get(91, 1).unwrap().clone();
     for id in [7001, 7002] {
         world.data.skill_data.insert_for_test(Skill {
@@ -254,8 +221,6 @@ fn shared_reuse_group_blocks_sibling_skill() {
     skills.insert(7001, 1);
     skills.insert(7002, 1);
 
-    // Cast the first: MagicSkillUse carries group 9000 + the 2000 ms
-    // delay, and the reuse lands under the group key, not the skill id.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(7001, false));
     let sent = drain(&mut a_rx);
     let msu = packet_of(&sent, server_packets::opcodes::MAGIC_SKILL_USE);
@@ -263,8 +228,6 @@ fn shared_reuse_group_blocks_sibling_skill() {
     let reuses = &world.comp::<Reuses>(3001).0;
     assert!(reuses.contains_key(&9000) && !reuses.contains_key(&7001));
 
-    // The sibling is blocked by the shared cooldown (reuse gate fires
-    // before the busy-casting-slot check, same as Java's useMagic order).
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(7002, false));
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
@@ -275,7 +238,6 @@ fn shared_reuse_group_blocks_sibling_skill() {
         server_packets::opcodes::ACTION_FAIL
     );
 
-    // SkillCoolTime reports the group id, cast level, 2 s total/remaining.
     assert_eq!(
         cool_time_list(&mut world, &mut a_rx),
         [1, 9000, 1, 2, 2],
@@ -283,16 +245,12 @@ fn shared_reuse_group_blocks_sibling_skill() {
     );
 }
 
-/// `StoreSkillCooltime` round-trip: a live cooldown is captured into the save
-/// (as an absolute wall-clock end time) and, on relog, `restore_reuses` re-arms
-/// it against the current game tick — the cooldown survives the trip.
 #[test]
 fn skill_reuse_cooldown_survives_relog() {
     use model::SkillReuse;
 
     let (mut world, ..) = test_world();
     let _rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
-    // A cooldown on reuse-key 1177, ending 500 ticks (50 s) out.
     let until_tick = world.tick + 500;
     arm_reuse(
         &mut world,
@@ -305,7 +263,6 @@ fn skill_reuse_cooldown_survives_relog() {
         },
     );
 
-    // The save captures it (config default = on) as an absolute systime.
     let before = commons::util::now_millis();
     let save = build_save_data(&world, 3001).expect("save data");
     let after = commons::util::now_millis();
@@ -320,8 +277,6 @@ fn skill_reuse_cooldown_survives_relog() {
         "ends 50 s from the save"
     );
 
-    // Relog: a fresh bundle from a CharData carrying that row, restored
-    // against the current tick and a clock 20 s after the save.
     let mut chr = dummy_char(3002, "Relog");
     chr.skill_reuses = vec![row];
     let mut bundle = Player::from_char(&world.data, &chr);
@@ -335,7 +290,6 @@ fn skill_reuse_cooldown_survives_relog() {
         "the 20 s offline counted, 30 s are left"
     );
 
-    // With the config off, nothing is persisted (and the DB rows get cleared).
     world.cfg.character.store_skill_cooltime = false;
     assert!(
         build_save_data(&world, 3001)

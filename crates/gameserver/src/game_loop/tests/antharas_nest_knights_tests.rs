@@ -1,6 +1,3 @@
-//! The Balthus Knights' start — the knights in Antharas'
-//! nest, Tariah's Steel Mind and the gem dragons' yoke in the cage.
-
 use super::balthus_knights_tests::{cage_of_gem_dragons, inside, knight};
 use super::*;
 use crate::game_loop::npc::{death::npc_do_die, npc_id_of};
@@ -16,7 +13,6 @@ const KNIGHT: i32 = 34372;
 const TARIAH: i32 = 34377;
 const STEEL_MIND: i32 = 32156;
 
-/// Into Antharas' nest, before Stig is spoken to.
 fn in_the_nest(class: i32, race: i32) -> (World, i32) {
     let (mut world, _rx) = knight(class, race, Q10555);
     let stig = npc_here(&mut world, 34361);
@@ -25,7 +21,6 @@ fn in_the_nest(class: i32, race: i32) -> (World, i32) {
     (world, id)
 }
 
-/// `event` on `npc`'s clock in Antharas' nest, now.
 fn clock(world: &mut World, npc: i32, event: &str) {
     let script = world.quests.by_name(NEST).unwrap();
     let mut ctx = QuestCtx::outside_event(world, 1, 0, script.clone());
@@ -33,14 +28,11 @@ fn clock(world: &mut World, npc: i32, event: &str) {
     script.on_timer_event(&mut ctx, event);
 }
 
-/// Whether the knight's clock runs on.
 fn on_the_clock(world: &mut World, knight: i32) -> bool {
     let script = world.quests.by_name(NEST).unwrap();
     QuestCtx::outside_event(world, 1, 0, script).has_timer("KNIGHT", knight, 0)
 }
 
-/// J, fixed: the knights' order to fight went through `asAttackable()`, which
-/// folk are not. Each goes for a young dragon by them, and keeps at it.
 #[test]
 fn the_knights_hold_back_the_young_dragons() {
     let (mut world, id) = in_the_nest(139, 0);
@@ -55,7 +47,6 @@ fn the_knights_hold_back_the_young_dragons() {
         );
         assert!(on_the_clock(&mut world, k), "and again");
     }
-    // Its young dead, the knight stands.
     let k = knights[0];
     let young = npc_var(&world, k, "prey");
     npc_do_die(&mut world, young, PLAYER);
@@ -69,7 +60,6 @@ fn the_knights_hold_back_the_young_dragons() {
     assert!(!on_the_clock(&mut world, k));
 }
 
-/// Tariah's Steel Mind is for herself, cast where she stands.
 #[test]
 fn tariah_steels_herself_where_she_stands() {
     let (mut world, id) = in_the_nest(190, 6);
@@ -80,7 +70,6 @@ fn tariah_steels_herself_where_she_stands() {
         ctx.spawn_instance_group(id, "balthus_anta_2523_02m3");
     }
     let tariah = alive(&world, id, TARIAH)[0];
-    // A spell (0 ≤ 333), and of the three the last.
     world.force_rolls([0, 2]);
     clock(&mut world, tariah, "FIGHT");
     let cast = world
@@ -93,8 +82,6 @@ fn tariah_steels_herself_where_she_stands() {
     );
 }
 
-/// The yoke and the halving hold only on 10553's third step; a blow at a
-/// yoked dragon still has the word to use a skill.
 #[test]
 fn the_yoke_holds_only_on_the_third_step() {
     let (mut world, mut rx, id) = cage_of_gem_dragons();

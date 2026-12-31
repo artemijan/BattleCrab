@@ -1,7 +1,3 @@
-//! Friend, duel, command channel, party room and trade requests share one slot
-//! on the character they are made to (Java `_activeRequester`). Each is taken by
-//! its own answer packet and by no other.
-
 use super::*;
 use crate::game_loop::character::requests;
 use data::model::components::commerce::Trade;
@@ -20,7 +16,6 @@ const KINDS: [TransactionKind; 6] = [
     TransactionKind::PartyRoom,
 ];
 
-/// The packet that answers a request of `kind`.
 fn answer(kind: TransactionKind, response: i32) -> Vec<u8> {
     let duel = |party: i32| {
         let mut w = PacketWriter::new();
@@ -45,7 +40,6 @@ fn answer(kind: TransactionKind, response: i32) -> Vec<u8> {
     }
 }
 
-/// ASKED (client 1) has a request of `kind` from ASKING (client 2) waiting.
 fn asked(kind: TransactionKind) -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
     let (mut world, ..) = admin_world();
     let mut a = ingame_player_access(&mut world, 1, ASKED, 0);
@@ -56,7 +50,6 @@ fn asked(kind: TransactionKind) -> (World, [UnboundedReceiver<bytes::Bytes>; 2])
     (world, [a, b])
 }
 
-/// Before the fix every accept here took the request, whatever it was for.
 #[test]
 fn a_request_is_not_answered_by_the_packet_of_another_kind() {
     for pending in KINDS {
@@ -83,12 +76,10 @@ fn a_request_is_not_answered_by_the_packet_of_another_kind() {
     }
 }
 
-/// A wrong answer in between takes nothing away from the right one.
 #[test]
 fn a_request_is_answered_by_its_own_packet() {
     for (i, pending) in KINDS.into_iter().enumerate() {
         let (mut world, [_a, mut b]) = asked(pending);
-        // Not the neighbour: the two duel answers share a packet.
         on_packet(&mut world, 1, &answer(KINDS[(i + 2) % KINDS.len()], 1));
         world.tick += 20;
 
@@ -104,7 +95,6 @@ fn a_request_is_answered_by_its_own_packet() {
     }
 }
 
-/// The friend invite end to end, after an attempt to make a trade of it.
 #[test]
 fn an_invite_is_still_accepted_after_a_wrong_answer() {
     let (mut world, _rx) = asked(TransactionKind::Friend);

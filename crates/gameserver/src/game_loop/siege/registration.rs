@@ -1,52 +1,29 @@
-//! Registration rules: who may register on which side, the caps, and the
-//! same-day exclusivity check.
-
 use super::effective_siege_millis;
 use super::owner_clan_id_opt;
 use crate::game_loop::world::World;
 use data::model::siege::SiegeClanType;
 use db::DbCommand;
-/// Java closes registration 24 h before the siege (`getSiegeDate - 86400000`).
 const REGISTRATION_CLOSE_BEFORE_MS: i64 = 86_400_000;
 
-/// The result of a clan trying to register for a siege — each variant is one
-/// branch of Java's `checkIfCanRegister` (plus the two side-specific pre-checks
-/// in `registerAttacker`/`registerDefender`), so the caller can pick the right
-/// `SystemMessage` without re-deriving why.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum RegisterOutcome {
-    /// The clan may register (and, from [`register`], now has).
     Approved,
-    /// Attacker-only: the clan is allied with the castle owner.
     AllianceWithOwner,
-    /// Defender-only: the castle is held by an NPC, so there is nothing to defend.
     DefendingNpcCastle,
-    /// The registration deadline (24 h before the siege) has passed.
     RegistrationOver,
-    /// The siege is under way — no registering mid-fight.
     SiegeInProgress,
-    /// Below the minimum clan level.
     ClanTooLow,
-    /// The castle owner is registered on the defence automatically.
     OwnerAutoRegistered,
-    /// The clan already owns a castle, so it can't join another siege.
     OwnsAnotherCastle,
-    /// Already registered for *this* siege.
     AlreadyRegistered,
-    /// Already registered for another siege on the same weekday.
     AlreadyRegisteredSameDay,
-    /// The attacker side is full.
     AttackerSideFull,
-    /// The defender side is full.
     DefenderSideFull,
 }
 
-/// Has this castle's registration window closed? True once we are within 24 h of
-/// the next scheduled siege. A castle with no (or a disabled) schedule never
-/// auto-closes — it is GM-driven, so registration stays open until the siege
-/// runs (the `in_progress` check covers that case separately).
+/// A castle with no schedule and no chosen date is GM-driven and never
+/// auto-closes.
 pub(crate) fn is_registration_over(world: &World, castle_id: i32, now_millis: i64) -> bool {
-    // No schedule and no chosen date → GM-driven, never auto-closes.
     let next = effective_siege_millis(world, castle_id, now_millis);
     if next == 0 {
         return false;
@@ -54,9 +31,6 @@ pub(crate) fn is_registration_over(world: &World, castle_id: i32, now_millis: i6
     next - now_millis <= REGISTRATION_CLOSE_BEFORE_MS
 }
 
-/// Java `checkIfAlreadyRegisteredForSameDay`: is the clan registered (in any
-/// role) for a *different* castle whose siege falls on the same weekday? A clan
-/// can only take part in one siege per day.
 fn registered_same_day(world: &World, this_castle: i32, clan_id: i32) -> bool {
     let Some(this_weekday) = world
         .data
@@ -85,9 +59,6 @@ fn registered_same_day(world: &World, this_castle: i32, clan_id: i32) -> bool {
     })
 }
 
-/// Java `checkIfCanRegister` plus the side-specific pre-checks of
-/// `registerAttacker`/`registerDefender`, in Java's order. Pure — decides only,
-/// changes nothing.
 pub(crate) fn check_can_register(
     world: &World,
     castle_id: i32,
@@ -97,9 +68,7 @@ pub(crate) fn check_can_register(
 ) -> RegisterOutcome {
     let owner = owner_clan_id_opt(world, castle_id);
 
-    // Side-specific pre-checks (Java runs these before checkIfCanRegister).
     if attacker {
-        // Allied with the owner? A castle owner's allies can't besiege it.
         if let Some(owner_id) = owner {
             let owner_ally = world.clans.get(&owner_id).map_or(0, |c| c.ally_id);
             let my_ally = world.clans.get(&clan_id).map_or(0, |c| c.ally_id);
@@ -108,11 +77,9 @@ pub(crate) fn check_can_register(
             }
         }
     } else if owner.is_none() {
-        // Nothing to defend on an NPC-held castle.
         return RegisterOutcome::DefendingNpcCastle;
     }
 
-    // The common ladder.
     if is_registration_over(world, castle_id, now_millis) {
         return RegisterOutcome::RegistrationOver;
     }
@@ -155,8 +122,7 @@ pub(crate) fn check_can_register(
     RegisterOutcome::Approved
 }
 
-/// `(attacker count, defender+pending count)` for the side-limit checks. The
-/// defender side counts the owner, which Java's `getDefenderClans()` holds.
+/// The defender count includes the owner and pending defenders.
 pub(crate) fn side_counts(world: &World, castle_id: i32) -> (usize, usize) {
     let Some(siege) = world.sieges.get(&castle_id) else {
         return (0, 0);
@@ -169,9 +135,7 @@ pub(crate) fn side_counts(world: &World, castle_id: i32) -> (usize, usize) {
     (siege.attacker_count(), siege.defender_count() + pending)
 }
 
-/// `Siege.saveSiegeClan`: the clan joins the castle's roster, an attacker as
-/// `Attacker`, a defender as `DefenderPending`, and the row is persisted. No
-/// check is made here.
+/// No check is made here.
 pub(crate) fn add_clan(world: &mut World, castle_id: i32, clan_id: i32, attacker: bool) {
     let kind = if attacker {
         SiegeClanType::Attacker
@@ -188,10 +152,6 @@ pub(crate) fn add_clan(world: &mut World, castle_id: i32, clan_id: i32, attacker
     });
 }
 
-/// Register a clan for a siege (Java `registerAttacker`/`registerDefender`). On
-/// [`RegisterOutcome::Approved`] the clan is added — attackers as `Attacker`,
-/// defenders as `DefenderPending` (awaiting the owner's approval) — and the row
-/// is persisted. Any other outcome changes nothing.
 pub(crate) fn register(
     world: &mut World,
     castle_id: i32,
@@ -207,8 +167,6 @@ pub(crate) fn register(
     RegisterOutcome::Approved
 }
 
-/// Java `approveSiegeDefenderClan`: the owner promotes a pending defender to a
-/// full defender. Returns whether a pending row was found and promoted.
 pub(crate) fn approve_defender(world: &mut World, castle_id: i32, clan_id: i32) -> bool {
     let promoted = world.sieges.get_mut(&castle_id).is_some_and(|siege| {
         siege
@@ -229,8 +187,6 @@ pub(crate) fn approve_defender(world: &mut World, castle_id: i32, clan_id: i32) 
     promoted
 }
 
-/// Java `removeSiegeClan`: a clan cancels its registration. Returns whether it
-/// was registered.
 pub(crate) fn remove_registration(world: &mut World, castle_id: i32, clan_id: i32) -> bool {
     if clan_id <= 0 {
         return false;
@@ -239,8 +195,6 @@ pub(crate) fn remove_registration(world: &mut World, castle_id: i32, clan_id: i3
         .sieges
         .get_mut(&castle_id)
         .is_some_and(|s| s.remove_clan(clan_id));
-    // Java runs the DELETE and `loadSiegeClan` whether or not the clan was
-    // on the roster.
     let _ = world
         .db
         .send(DbCommand::RemoveSiegeClan { castle_id, clan_id });

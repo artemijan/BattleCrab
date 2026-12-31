@@ -1,11 +1,7 @@
-//! Monster Derby Track rows.
-
 use crate::{DbCommand, update, upsert, warn_err};
 use entities::entity::{mdt_bets, mdt_history};
 use entities::sea_orm::DatabaseConnection;
 
-/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
-/// those here.
 pub(super) async fn handle(db: &DatabaseConnection, cmd: DbCommand) {
     let written = match cmd {
         DbCommand::SaveMdtHistory {

@@ -1,6 +1,3 @@
-//! Ports of `loginserver/network/serverpackets/*` of the login flow. Each returns the packet body (opcode +
-//! payload) — framing happens in the connection task.
-
 use commons::network::{
     Field::{I32, U8},
     Opcode,
@@ -10,13 +7,11 @@ use commons::number::ToNumber;
 use crate::enums::{AccountKickedReason, LoginFailReason, PlayFailReason};
 use crate::session::SessionKey;
 
-/// `LoginFail.java`.
 #[must_use]
 pub fn login_fail(reason: LoginFailReason) -> Vec<u8> {
     0x01_u8.packet(&[U8(reason as u8)])
 }
 
-/// `LoginOk.java` — the loginOk half of the session key.
 #[must_use]
 pub fn login_ok(key: &SessionKey) -> Vec<u8> {
     let mut w = 0x03_u8.writer();
@@ -32,14 +27,11 @@ pub fn login_ok(key: &SessionKey) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// `AccountKicked.java`.
 #[must_use]
 pub fn account_kicked(reason: AccountKickedReason) -> Vec<u8> {
     0x02_u8.ints(&[reason as i32])
 }
 
-/// `ServerList.java`. `chars_on_servers` is written only when present
-/// (populated by `ReplyCharacters` — M5).
 #[must_use]
 pub fn server_list<S: std::hash::BuildHasher>(
     servers: &[crate::controller::ServerListEntry],
@@ -73,25 +65,21 @@ pub fn server_list<S: std::hash::BuildHasher>(
     w.into_bytes()
 }
 
-/// `PlayOk.java` — the playOk half of the session key.
 #[must_use]
 pub fn play_ok(key: &SessionKey) -> Vec<u8> {
     0x07_u8.ints(&[key.play_ok1, key.play_ok2])
 }
 
-/// `PIAgreementCheck.java`.
 #[must_use]
 pub fn pi_agreement_check(account_id: i32, status: u8) -> Vec<u8> {
     0x11_u8.packet(&[I32(account_id), U8(status)])
 }
 
-/// `PIAgreementAck.java`.
 #[must_use]
 pub fn pi_agreement_ack(account_id: i32, status: u8) -> Vec<u8> {
     0x12_u8.packet(&[I32(account_id), U8(status)])
 }
 
-/// `PlayFail.java`.
 #[must_use]
 pub fn play_fail(reason: PlayFailReason) -> Vec<u8> {
     0x06_u8.packet(&[U8(reason as u8)])

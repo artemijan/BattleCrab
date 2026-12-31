@@ -1,5 +1,3 @@
-//! Beleth's chamber, the Wormhole that leads there, and quests 10455 and 10459.
-
 use super::*;
 use crate::game_loop::helpers::in_zone;
 use crate::game_loop::npc::bosses::grand_boss;
@@ -68,8 +66,6 @@ fn enter(world: &mut World, wormhole: i32) {
     assert_eq!(beleth_status(world), 1);
 }
 
-/// Beleth in his chamber without the opening scene, the raid 2170 away, out of
-/// his reach (890).
 fn beleth_facing_the_raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, rx, wormhole) = at_the_wormhole();
     enter(&mut world, wormhole);
@@ -82,12 +78,10 @@ fn beleth_facing_the_raid() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, rx, beleth.unwrap())
 }
 
-/// His next choice after a cast, the player his target, in 100 ms.
 fn after_cast(world: &mut World, beleth: i32) {
     game_loop::quests::timers::add(world, "Beleth", "AFTER_CAST", 100, beleth, PLAYER, false);
 }
 
-/// Waits for whoever is to come, at most `seconds`.
 fn await_npc(world: &mut World, npc: i32, seconds: u64) -> Vec<i32> {
     for _ in 0..seconds {
         pass(world, 1);
@@ -130,13 +124,11 @@ fn a_fight_nobody_goes_on_with() {
     enter(&mut world, wormhole);
     pass(&mut world, 298);
     assert!(!held(&world, PLAYER));
-    // The player was invulnerable before the scene; RAID[5] was not.
     game_loop::helpers::update_admin_flags(&mut world, PLAYER, |f| f.invul = true);
     pass(&mut world, 5);
     assert_eq!(beleth_status(&world), 2);
     assert!(held(&world, PLAYER) && held(&world, RAID[13]));
     assert!(invulnerable(&world, RAID[5]));
-    // One is taken away during the scene.
     game_loop::death::teleport_player(&mut world, RAID[5], SPOT.0, SPOT.1, SPOT.2);
     appear(&mut world);
     let shown = await_npc(&mut world, BELETH, 60)[0];
@@ -155,7 +147,6 @@ fn a_fight_nobody_goes_on_with() {
         .filter(|n| world.objects.has_component::<Immobilized>(n))
         .count();
     assert_eq!(rooted, 16);
-    // Blows keep the fight going.
     for _ in 0..4 {
         pass(&mut world, 290);
         let one = living(&world, LIKENESS)[0];
@@ -170,7 +161,6 @@ fn a_fight_nobody_goes_on_with() {
     assert_eq!(beleth_status(&world), 0);
     assert!(living(&world, LIKENESS).is_empty() && living(&world, WHIRLPOOL).is_empty());
     assert!(world.geo.doors.is_open(DOORS[0]), "F232");
-    // Nothing of it is left to come; the next raid begins anew.
     pass(&mut world, 200);
     commons::assert_empty!(living(&world, LIKENESS));
     enter(&mut world, wormhole);
@@ -199,7 +189,6 @@ fn beleth_and_the_coffin() {
     let beleth = await_npc(&mut world, BELETH, 70)[0];
     assert!(!held(&world, beleth));
 
-    // He answers blows and healing.
     let at = pos_of(&world, beleth).unwrap();
     for member in RAID {
         game_loop::death::teleport_player(&mut world, member, at.0 + 300, at.1, at.2);
@@ -214,7 +203,6 @@ fn beleth_and_the_coffin() {
     }
     assert!(cast);
 
-    // A member of the second party strikes the last blow.
     npc_do_die(&mut world, beleth, RAID[9]);
     assert_eq!(beleth_status(&world), 3);
     let back = world.grand_bosses[&BELETH].respawn_time;
@@ -228,14 +216,12 @@ fn beleth_and_the_coffin() {
     assert_eq!(beleth_status(&world), 3);
     assert_eq!(world.grand_bosses[&BELETH].respawn_time, back, "dead once");
 
-    // F270: a restart before anybody takes it keeps the ring in its coffin.
     let gone = living(&world, COFFIN)[0];
     game_loop::npc::death::on_decay(&mut world, gone);
     world.beleth.heir = 0;
     crate::scripts::ai::bosses::beleth::restore_coffin(&mut world);
     assert_eq!(world.beleth.heir, PLAYER);
 
-    // The ring is the raid leader's, once.
     let coffin = living(&world, COFFIN)[0];
     let (x, y, z) = pos_of(&world, coffin).unwrap();
     game_loop::death::teleport_player(&mut world, PLAYER, x + 50, y, z);
@@ -255,7 +241,6 @@ fn beleth_and_the_coffin() {
     crate::game_loop::testutils::story::open_chat(&mut world, priestess);
     assert!(!any_html(&mut rx).contains("Coffin"), "F232");
 
-    // He may be challenged again on his day.
     pass(&mut world, 1000);
     assert_eq!(beleth_status(&world), 3);
     grand_boss::handle_grand_boss_respawn(&mut world, BELETH);
@@ -263,10 +248,8 @@ fn beleth_and_the_coffin() {
     assert!(world.geo.doors.is_open(DOORS[0]) && living(&world, BELETH).is_empty());
 }
 
-/// Beleth goes after a player out of his reach, then casts. The chase's `CAST`
-/// timer is timed with his **live** speed (`isRunning() ? getRunSpeed() :
-/// getWalkSpeed()`), not the template's 160: 2170 away, 1280 past his reach,
-/// at 200 a second is 6.4 s.
+/// The chase's `CAST` timer uses his live speed, not the template's 160: 1280
+/// past his reach at 200 a second is 6.4 s.
 #[test]
 fn beleth_chases_at_his_live_speed_and_casts() {
     use crate::game_loop::scheduler::ScheduledTask;
@@ -301,8 +284,8 @@ fn beleth_chases_at_his_live_speed_and_casts() {
     assert!(cast, "he reached them and cast");
 }
 
-/// Java measures his reach (890) in 2D: a player 850 away on the map but
-/// 700 above him is in reach, and gets the fireball at once, not a chase.
+/// His 890 reach is measured in 2D, so a player far above but close on the map
+/// is in reach.
 #[test]
 fn beleth_measures_his_reach_on_the_map() {
     let (mut world, _rx, beleth) = beleth_facing_the_raid();

@@ -1,10 +1,3 @@
-//! Take Up Arms (10562) — port of
-//! `dist/game/data/scripts/quests/Q10562_TakeUpArms/`: Herphah's third
-//! lesson, and the third amity level with the Adventure Guild.
-//!
-//! F176 on the start button. F223: the buttons worked at any step, the reward
-//! among them, and this third lesson was open to who had not had the second.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, LevelIn},
     NO_QUEST, StartRule,
@@ -21,7 +14,6 @@ pub const QUEST_NAME: &str = "Q10562_TakeUpArms";
 const LA_VIE_EN_ROSES_NOBLE_BROOCH: i32 = 38767;
 const EMERALD: i32 = 38880;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (LevelIn(LEVELS), "noLevel.html"),
     (Finished(DEATH_LINE), NO_QUEST),

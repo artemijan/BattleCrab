@@ -1,26 +1,5 @@
-//! Subclasses — `Player.addSubClass` / `Player.setActiveClass`.
-//!
-//! A character keeps up to `MaxSubclass` (3) extra classes, each with its
-//! own level, exp, sp and learned skills. Slot 0 is the base class. Everything
-//! the character *is* right now belongs to the active slot; switching writes
-//! the current progress back into its slot and loads the target's.
-//!
-//! Each slot keeps its own learned skills (`character_skills.class_index`), so
-//! a hand-learned skill survives a switch away and back.
-//!
-//! Hennas and shortcuts are per class index end to end (banked in
-//! `hennas_by_index`/`shortcuts_by_index` on the switch, loaded and stored
-//! per index). So are the stored effects and skill reuses
-//! (`character_skills_save`) and the dwarven recipe book
-//! (`character_recipebook`): the switch flushes the outgoing index and takes
-//! the incoming one from the `ClassBank` component, which login fills for
-//! every index but the active one. [`modify_subclass`] is the slot wipe and
-//! replace. Not
-//! modeled, with reasons: certification skills (no `subClassSkillTree`
-//! exists anywhere in this dist's data — nothing to learn or wipe), and
-//! Java's subclass-change lock (`_subclassLock`), which guards against two
-//! threads swapping at once —
-//! the port's single-threaded game loop cannot interleave two swaps.
+//! Slot 0 is the base class. Skills, hennas, shortcuts, stored effects, reuses
+//! and the dwarven recipe book are kept per class index.
 
 use crate::game_loop::clans::clan_skills;
 use crate::game_loop::net::broadcast;
@@ -30,20 +9,13 @@ use commons::number::ToNumber;
 use data::model::components::skills::SkillBook;
 use data::model::{DUAL_CLASS_SKILLS, Player, SubClass};
 
-/// Why an add was refused, so callers can report it (Java returns a bare
-/// `false` and the caller prints its own message).
 #[derive(Debug, PartialEq, Eq)]
 pub(crate) enum AddError {
-    /// `getTotalSubClasses() == Config.MAX_SUBCLASS`.
     SlotsFull,
-    /// The class is already held, as base or as another subclass.
     AlreadyHave,
-    /// Not a real class id.
     UnknownClass,
 }
 
-/// `Player.addSubClass` in the lowest free slot, not a dual class: the GM
-/// `//addsubclass` path.
 pub(crate) fn add_subclass(
     world: &mut World,
     player_oid: i32,
@@ -60,15 +32,6 @@ pub(crate) fn add_subclass(
     add_subclass_at(world, player_oid, class_id, index, false).map(|()| index)
 }
 
-/// `Player.addSubClass(classId, classIndex, isDualClass)`.
-///
-/// Refuses a full set, index 0 and a taken index, as Java does. The class
-/// must be a real one and not already held: Java leaves that to its callers
-/// (Raina validates the pick), and a duplicate would break the slot lookups.
-/// A dual class starts at `BaseDualclassLevel`, any other at
-/// `BaseSubclassLevel`; both start with a full vitality pool. The slot's
-/// skill book is written at once with the class's complete tree up to the
-/// slot's level, as Java's `storeSkill` loop does.
 pub(crate) fn add_subclass_at(
     world: &mut World,
     player_oid: i32,
@@ -111,26 +74,15 @@ pub(crate) fn add_subclass_at(
     let skills = new_slot_skills(world, class_id, level);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.subclasses.push(slot);
-        // Banked like a slot played before: the switch restores it, and the
-        // save writes it under the slot's class index.
         p.skills_by_index.insert(class_index, skills);
     }
     persist_slot(world, player_oid, slot);
     Ok(())
 }
 
-/// `Player.addSubClass`'s skill loop: every skill of the class's complete
-/// tree (`getCompleteClassSkillTree`) whose `getLevel` the slot's level
-/// reaches, at the highest such level — forgotten-scroll and book skills
-/// included — as `(id, level, enchant sub-level)` rows. Left out, as in Java:
-/// Divine Inspiration unless `AutoLearnDivineInspiration`, and the ids the
-/// class's own tree removes (`isRemoveSkill`).
 fn new_slot_skills(world: &World, class_id: i32, level: i32) -> Vec<(i32, i32, i32)> {
     let trees = &world.data.skill_trees;
     let none = rustc_hash::FxHashMap::default();
-    // `isRemoveSkill(subTemplate, id)`: the `<removeSkill>` ids of the class's
-    // rows that are not `onlyReplaceByLearn`. Read off the rows themselves;
-    // only an awakened class's own tree carries any.
     let mut removed: rustc_hash::FxHashSet<i32> = rustc_hash::FxHashSet::default();
     for (id, max_level) in trees.all_available_skills(class_id, i32::MAX, &none, true, true) {
         for skill_level in 1..=max_level {
@@ -161,11 +113,8 @@ fn new_slot_skills(world: &World, class_id: i32, level: i32) -> Vec<(i32, i32, i
     skills
 }
 
-/// `Player.setActiveClass` — swap to `class_index` (0 = base class).
-///
-/// Order matters and mirrors Java: bank the *current* slot's progress first
-/// (Java calls `store()` before touching `_classIndex`, "to avoid skill
-/// effects rollover"), then load the target, then rebuild the skill list.
+/// The current slot is banked before the target is loaded, so that skill
+/// effects do not roll over.
 pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: i32) -> bool {
     let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
         return false;
@@ -173,12 +122,9 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     if p.class_index == class_index {
         return false;
     }
-    // "Cannot switch or change subclasses while transformed".
     if p.transform_id != 0 {
         return false;
     }
-    // The target must exist: 0 is always the base class, anything else must be
-    // a held slot.
     let target: Option<SubClass> = if class_index == 0 {
         None
     } else {
@@ -200,28 +146,18 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     // A cast in flight would land against the old class's stats.
     crate::game_loop::skills::cast::stop_casting(world, player_oid);
 
-    // `store(PlayerConfig.SUBCLASS_STORE_SKILL_COOLTIME)`, before the class
-    // index moves and while the outgoing class's effects are still up: its
-    // `character_skills_save` rows (the reuses always, the buffs only with
-    // `SubclassStoreSkillCooltime`) and its dwarven recipe book go to the
-    // database under the index being left.
+    // Stored before the class index moves, while the outgoing class's effects
+    // are still up.
     let outgoing_effects = crate::game_loop::net::store_player_for_class_switch(world, player_oid);
 
-    // `getServitors().values().forEach(s -> s.unSummon(this))`: the
-    // servitors go before the class template changes; a pet stays.
+    // Servitors are unsummoned before the class template changes; a pet stays.
     for servitor in crate::game_loop::servitor::servitors_of(world, player_oid) {
         crate::game_loop::servitor::unsummon(world, servitor);
     }
 
-    // The outgoing class's effects end here, before its skill book is banked,
-    // so a skill an effect lent goes with it. Java's three sweeps in one:
-    // everything that does not stay after death, everything that is neither a
-    // necessary toggle nor irreplaceable, and every toggle. The port folds
-    // `irreplaceableBuff` into `stay_after_death`, so what stays is a
-    // stay-after-death effect that is not a toggle. Passives are not in
-    // Java's list at all.
-    //
-    // Java then `restoreEffects()` for the incoming class: step 5 below.
+    // Effects end before the skill book is banked, so that a skill an effect
+    // lent goes with it. Only stay-after-death effects that are not toggles
+    // stay.
     crate::game_loop::skills::effects::expire_buffs_where(world, player_oid, |world, buff| {
         !buff.passive
             && world
@@ -233,13 +169,11 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
                         || s.operate_type == data::model::skill::target::OperateType::Toggle
                 })
     });
-    // `stopCubics()`.
     crate::game_loop::skills::cubic::stop_cubics(world, player_oid);
 
-    // 1. Bank the outgoing slot.
     if cur_index == 0 {
-        // The base class's progress lives in the `characters` row, which the
-        // ordinary player save already writes.
+        // The base class's progress lives in the `characters` row, written by
+        // the ordinary player save.
     } else {
         let banked = world
             .objects
@@ -262,12 +196,9 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         }
     }
 
-    // 2. Load the incoming slot.
     let (new_class, new_level, new_exp, new_sp, new_vitality) = if let Some(s) = target {
         (s.class_id, s.level, s.exp, s.sp, s.vitality_points)
     } else {
-        // Back to base: its progress is whatever the base row holds, which
-        // is tracked separately from the subclass slots.
         let base = world
             .objects
             .get_component::<Player>(&player_oid)
@@ -276,14 +207,13 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
             });
         (base_class, base.0, base.1, base.2, base.3)
     };
-    if cur_index == 0 {
-        // Leaving the base class — stash its progress so returning restores it.
-        if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
-            p.base_level = cur_level;
-            p.base_exp = cur_exp;
-            p.base_sp = cur_sp;
-            p.base_vitality_points = cur_vitality;
-        }
+    if cur_index == 0
+        && let Some(p) = world.objects.get_component_mut::<Player>(&player_oid)
+    {
+        p.base_level = cur_level;
+        p.base_exp = cur_exp;
+        p.base_sp = cur_sp;
+        p.base_vitality_points = cur_vitality;
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.class_index = class_index;
@@ -292,25 +222,19 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         p.exp = new_exp;
         p.sp = new_sp;
         p.vitality_points = new_vitality;
-        // `_charges.set(0)`; the `EtcStatusUpdate` below empties the gauge.
         p.charges = 0;
     }
 
-    // 3. Swap the skill books.
     if !swap_skill_books(world, player_oid, cur_index, class_index) {
         return false;
     }
 
-    // 3b. Hennas and shortcuts.
     if !swap_hennas_and_shortcuts(world, player_oid, cur_index, class_index) {
         return false;
     }
 
-    // 3c. `resetTimeStamps()` — the outgoing class's cooldowns do not follow
-    //     the character onto the incoming class. They were stored under the
-    //     outgoing index above and come back with it (`restoreEffects`, step
-    //     5), still counting down by the wall clock, so a subclass can't be
-    //     used to sit out a long reuse on the class that started it.
+    // Cooldowns stay with their class and come back with it, still counting
+    // down by the wall clock, so switching cannot sit out a reuse.
     if let Some(reuses) = world
         .objects
         .get_component_mut::<data::model::components::skills::Reuses>(&player_oid)
@@ -318,44 +242,23 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         reuses.0.clear();
     }
 
-    // 3d. `restoreRecipeBook(false)`: the dwarven book is per class index, the
-    //     common one is the character's. The same step banks the outgoing
-    //     index's stored effects and takes the incoming one's.
     let (incoming_buffs, incoming_reuses) =
         swap_class_bank(world, player_oid, cur_index, class_index, outgoing_effects);
 
-    // `restoreSkills` ends with `restoreDualSkills` and the ability-skill
-    // count check.
     restore_dual_skills(world, player_oid);
     crate::game_loop::skills::ability::check_ability_skill_count(world, player_oid);
-    // Trandon's `onSubChange`.
     super::certification::restore(world, player_oid);
 
-    // 4. Rebuild stats and top up the auto-granted tree for the new class.
-    //    `set_level` is the same path `//setclass` uses: recompute HP/MP/stats,
-    //    grant the class's reachable skills, and push the status/UserInfo/
-    //    SkillList refresh.
     crate::game_loop::death::set_level(world, player_oid, new_level);
-    // `set_level` normalises exp to the level floor; restore the slot's own.
+    // `set_level` sets exp to the level's floor; restore the slot's own.
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.exp = new_exp;
         p.sp = new_sp;
     }
-    // `regiveTemporarySkills` ends with `_inventory.reloadEquippedItems()`:
-    // the worn items' listeners run again against the new expertise.
     let client_id = crate::game_loop::helpers::client_for_player(world, player_oid).unwrap_or(0);
     crate::game_loop::items::reload_equipped_items(world, client_id, player_oid);
-    // 5. `restoreEffects()` for the incoming class, once its skills and stats
-    //    are in place: the reuses still running (Java's `time > 10`), then the
-    //    stored buffs with their remaining time. Java then deletes the index's
-    //    rows (`DELETE_SKILL_SAVE`): the bank entry was taken above, and the
-    //    rows go here, so nothing restored once can be restored again.
-    //
-    //    Without `SubclassStoreSkillCooltime` Java's switch stores the reuses
-    //    alone (`storeEffect(false)`), and a logout's buff rows are deleted
-    //    by the login that restores them, so an inactive index never holds a
-    //    buff row. One found here was written by an older build of this
-    //    server and is dropped, not applied.
+    // The index's rows are deleted once taken, so that nothing can be restored
+    // twice.
     let _ = world.db.send(db::DbCommand::DeleteSkillSave {
         char_id: player_oid,
         class_index,
@@ -386,18 +289,11 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
         }
     }
     crate::game_loop::skills::effects::restore_persisted_buffs(world, player_oid, &incoming_buffs);
-    // `setClassTemplate`'s `OnPlayerProfessionChange`, which Java fires on a
-    // class switch as on a class change: ClanMaster's, MentorGuide's and
-    // SkillTransfer's listeners.
     clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
     crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
     super::skill_transfer::on_profession_change(world, player_oid);
-    // `sendPacket(new EtcStatusUpdate(this))`.
     crate::game_loop::helpers::send_etc_status_update(world, player_oid);
     super::player_info::broadcast_user_info(world, player_oid);
-    // The tail of Java's switch: `ShortcutInit` for the restored panel, the
-    // level-up animation to everyone around, `SkillCoolTime` (the incoming
-    // class's restored stamps) and `sendStorageMaxCount()`.
     crate::game_loop::client::shortcuts::send_shortcut_init(world, player_oid);
     broadcast::broadcast_including_self(
         world,
@@ -419,18 +315,9 @@ pub(crate) fn set_active_class(world: &mut World, player_oid: i32, class_index: 
     true
 }
 
-/// Step 3 of [`set_active_class`]: swap the skill books. Java `removeSkill`s
-/// everything, then `restoreSkills()` (the DB rows for the new index) +
-/// `rewardSkills()` (the class's auto-granted tree on top). The port mirrors
-/// that: bank the outgoing book, restore the incoming one if the slot has been
-/// played before, and let `set_level` (step 4) add the auto-granted tree.
-///
-/// Returns `false` when the player is gone mid-swap.
 fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_index: i32) -> bool {
-    // `//setskill`'s grants were never stored (`addSkill(skill)`), so Java's
-    // `removeSkill` sweep drops them and `restoreSkills` does not bring them
-    // back on any class: put the outgoing book back to what it held before
-    // the grants (the level a save would write) and forget the session.
+    // `//setskill` grants are never stored, so they are undone before the book
+    // is banked.
     if let Some(session) = world
         .objects
         .remove_component::<data::model::components::skills::AdminSessionSkills>(&player_oid)
@@ -449,7 +336,6 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
         .comp_opt::<data::model::components::skills::SkillEnchants>(player_oid)
         .map_or_default(|e| e.0.clone());
     let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
-    // `getNobleSkillAutoGetTree`: the noble tree less the Exalted skills.
     let noble_auto_get: Vec<(i32, i32)> = world
         .data
         .skill_trees
@@ -463,17 +349,12 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
         .get_component::<SkillBook>(&player_oid)
         .map_or_default(|b| {
             b.0.iter()
-                // Certification skills are never banked: they come back from
-                // their lists below (`onSubChange`). Nor are the mentoring
-                // skills, which the profession-change listener grants again.
+                // Certification, mentoring, hero and noble skills are never
+                // banked: each is granted again from its own source, only while
+                // the character still qualifies.
                 .filter(|(id, _)| !world.data.skill_trees.is_certification_skill(**id))
                 .filter(|(id, _)| !crate::game_loop::social::mentoring::is_mentoring_skill(**id))
-                // Nor the hero skills: Java's `regiveTemporarySkills` grants
-                // them again only while the character is still a hero.
                 .filter(|(id, _)| !hero_skills.iter().any(|(h, _)| h == *id))
-                // Nor the noble autoGet skills: `regiveTemporarySkills` →
-                // `setNobleLevel` grants them again on every class while
-                // the character is nobless.
                 .filter(|(id, _)| !noble_auto_get.iter().any(|(n, _)| n == *id))
                 .map(|(id, lvl)| (*id, *lvl, outgoing_enchants.get(id).copied().unwrap_or(0)))
                 .collect()
@@ -486,22 +367,17 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
         p.skills_by_index.get(&class_index).cloned()
     };
     let incoming = incoming.unwrap_or_default();
-    // `regiveTemporarySkills` → `setHero(true)` while `_hero`: the hero
-    // skills, on the base class only.
+    // Hero skills are given on the base class only.
     let hero_on_base = world
         .objects
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.is_hero && p.base_class_id == p.class_id);
-    // `regiveTemporarySkills` → `setNobleLevel(_nobleLevel)` while nobless:
-    // every class, a never-played slot included.
     let noble = world
         .objects
         .get_component::<Player>(&player_oid)
         .is_some_and(|p| p.is_noble);
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid) {
         book.0.clear();
-        // A slot played before restores exactly what it knew — including
-        // *manually learned* skills, which re-deriving the tree would lose.
         for &(id, lvl, _) in &incoming {
             book.0.insert(id, lvl);
         }
@@ -516,7 +392,6 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
             }
         }
     }
-    // Enchant sub-levels ride the same banked rows.
     if let Some(ench) = world
         .objects
         .get_component_mut::<data::model::components::skills::SkillEnchants>(&player_oid)
@@ -531,11 +406,6 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
     true
 }
 
-/// Step 3b of [`set_active_class`]: hennas and shortcuts are per class index
-/// too (Java clears `_henna` and calls `restoreHenna()` + `restoreShortcuts()`
-/// inside the same switch). Bank the outgoing set, take the incoming one.
-///
-/// Returns `false` when the player is gone mid-swap.
 fn swap_hennas_and_shortcuts(
     world: &mut World,
     player_oid: i32,
@@ -572,7 +442,6 @@ fn swap_hennas_and_shortcuts(
                 .unwrap_or_default(),
         )
     };
-    // `restoreHenna`, with its expiry check on timed dyes.
     let now = commons::util::now_millis();
     let slots = {
         let vars =
@@ -600,26 +469,16 @@ fn swap_hennas_and_shortcuts(
             sc.0.insert(s.slot + s.page * 12, s);
         }
     }
-    // The dye skills follow the set: the outgoing ones come off with the
-    // class's skills, `restoreHenna` grants the incoming ones.
     super::henna::swap_worn_skills(world, player_oid, &outgoing_henna);
-    // Henna dyes fold into `BaseStats`, so the swap has to re-fold them.
-    // `apply_henna_change` also pushes `HennaInfo`, which is exactly what
-    // Java's `setActiveClass` does (`restoreHenna(); sendPacket(HennaInfo)`).
     if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
         super::henna::apply_henna_change(world, cid, player_oid);
     }
     true
 }
 
-/// The per-class-index half of `setActiveClass` that reads the database in
-/// Java: `restoreRecipeBook(false)` and the rows `restoreEffects()` finds.
-///
-/// Banks the outgoing index's dwarven recipe book and the effect rows the
-/// switch just stored for it, swaps in the incoming index's dwarven book
-/// (the common book stays, it is the character's) and returns the incoming
-/// index's `(buff rows, reuse rows)`. Both are *taken* from the bank: the
-/// live components are the truth for the active index from here on.
+/// The incoming index's rows are taken out of the bank: for the active index
+/// the live components are the truth. The common recipe book stays with the
+/// character.
 fn swap_class_bank(
     world: &mut World,
     player_oid: i32,
@@ -654,8 +513,6 @@ fn swap_class_bank(
         .dwarven_recipes
         .remove(&class_index)
         .unwrap_or_default();
-    // `RecipeData.getRecipe(id)`: an id with no dwarven recipe behind it is
-    // dropped, as the login path drops it.
     let mut incoming_dwarven: Vec<i32> = incoming_dwarven
         .into_iter()
         .filter(|&id| {
@@ -666,7 +523,6 @@ fn swap_class_bank(
                 .is_some_and(data::recipe_data::RecipeHolder::is_dwarven)
         })
         .collect();
-    // The sorted map's order.
     incoming_dwarven.sort_unstable();
     incoming_dwarven.dedup();
     if let Some(book) = world.objects.get_component_mut::<RecipeBook>(&player_oid) {
@@ -683,16 +539,8 @@ fn swap_class_bank(
     incoming_effects
 }
 
-/// `Skill 1570`, Identity Crisis: the 15-second penalty a class change
-/// lays on, and the lock against the next one.
 const IDENTITY_CRISIS: i32 = 1570;
 
-/// `ClassChange.instant`'s scheduled body: the class panel's switch to slot
-/// `index`, run 500 ms after the cast lands (`ScheduledTask::ClassChange`).
-///
-/// Its `isSubclassLocked` term never holds here: Java takes that lock only for
-/// the length of `setActiveClass` / `addSubClass` / `modifySubClass`, which run
-/// to completion inside one tick on the port.
 pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32) {
     use network::server_packets::{self, SmParam, sm_ids};
 
@@ -727,7 +575,6 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
         .objects
         .get_component::<Player>(&player_oid)
         .map_or(0, |p| p.class_id);
-    // Java ignores `setActiveClass`'s answer and reports either way.
     set_active_class(world, player_oid, index);
     let to = world
         .objects
@@ -751,7 +598,6 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
         for packet in packets {
             crate::game_loop::helpers::send_to_player(world, player_oid, packet);
         }
-        // `ExAcquireAPSkillList`, then `AcquireSkillDone`.
         crate::game_loop::skills::ability::send_ap_skill_list(world, player_oid);
         crate::game_loop::helpers::send_to_player(
             world,
@@ -775,13 +621,8 @@ fn persist_slot(world: &World, player_oid: i32, slot: SubClass) {
     });
 }
 
-/// `Player.modifySubClass`: wipe the slot — its
-/// subclass row, banked skills, hennas and shortcuts, in memory and in the DB
-/// — then add the new class into the freed index and switch to it. Returns
-/// `false` (after reverting to the base class, as Java does) when the
-/// replacement could not be added; **the old subclass is gone either way**,
-/// which is Java's own documented behaviour ("the information about this
-/// subclass will be removed from the subclass list even if false!").
+/// Returns `false`, back on the base class, when the replacement could not be
+/// added; the old subclass is gone either way.
 pub(crate) fn modify_subclass(
     world: &mut World,
     player_oid: i32,
@@ -794,15 +635,10 @@ pub(crate) fn modify_subclass(
         return false;
     };
     let (old_class_id, old_dual) = (old.class_id, old.dual);
-    // `OnPlayerProfessionCancel`, before the class goes: SkillTransfer.
     super::skill_transfer::on_profession_cancel(world, player_oid, old_class_id);
-    // A dual class takes its ability points and revelation skills with it.
     if old_dual {
         drop_dual_class_progress(world, player_oid);
     }
-    // Modifying the slot you stand on: step back to base first (Java relies
-    // on the post-wipe `setActiveClass` for this; the port keeps the active
-    // state coherent throughout instead).
     if world
         .objects
         .get_component::<Player>(&player_oid)
@@ -811,19 +647,16 @@ pub(crate) fn modify_subclass(
     {
         return false;
     }
-    // Java case 7 stops every effect of the old class before the switch.
     crate::game_loop::skills::effects::expire_active_buffs(world, player_oid);
 
-    // The wipe: memory first, then the DB rows.
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.subclasses.retain(|s| s.class_index != class_index);
         p.skills_by_index.remove(&class_index);
         p.hennas_by_index.remove(&class_index);
         p.shortcuts_by_index.remove(&class_index);
     }
-    // The slot's stored effects (`DELETE_SKILL_SAVE`) and its dwarven recipe
-    // book. Java keeps the recipe rows, so the replacement class would inherit
-    // them: a Java bug, fixed here and in the DB wipe.
+    // The recipe rows are wiped too, or the replacement class would inherit
+    // them.
     if let Some(bank) = world
         .objects
         .get_component_mut::<data::model::components::skills::ClassBank>(&player_oid)
@@ -837,8 +670,6 @@ pub(crate) fn modify_subclass(
         old_class_id,
     });
 
-    // The replacement lands in the freed index. Failure reverts to base, per
-    // Java.
     if let Ok(()) = add_subclass_at(world, player_oid, new_class_id, class_index, dual) {
         set_active_class(world, player_oid, class_index)
     } else {
@@ -847,13 +678,10 @@ pub(crate) fn modify_subclass(
     }
 }
 
-/// `PlayerVariables` keys the dual class owns (Java `PlayerVariables`).
 pub(crate) const ABILITY_POINTS_DUAL_CLASS: &str = "ABILITY_POINTS_DUAL_CLASS";
 pub(crate) const REVELATION_SKILL_1_DUAL_CLASS: &str = "DualclassRevelationSkill1";
 pub(crate) const REVELATION_SKILL_2_DUAL_CLASS: &str = "DualclassRevelationSkill2";
 
-/// `modifySubClass`'s dual-class branch: forget the dual class's ability
-/// points and drop its two revelation skills.
 fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
     use data::model::components::player::PlayerVariables;
     let revelations: Vec<i32> = {
@@ -874,7 +702,6 @@ fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
     if revelations.is_empty() {
         return;
     }
-    // `removeSkill(int)`: off the live book, and its passive with it.
     if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid) {
         for id in &revelations {
             book.0.remove(id);
@@ -883,27 +710,12 @@ fn drop_dual_class_progress(world: &mut World, player_oid: i32) {
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
 }
 
-// ---------------------------------------------------------------------------
-// Occupation change (`Player.setClassId`).
-
-/// Java's class-change visual (`broadcastPacket(new MagicSkillUse(this, 5103,
-/// 1, 0, 0))`) — the flash everyone nearby sees when a character advances.
 const CLASS_CHANGE_EFFECT_SKILL: i32 = 5103;
 
 use network::server_packets::sm_ids::CONGRATULATIONS_YOU_VE_COMPLETED_YOUR_THIRD_CLASS_TRANSFER_QUEST as SM_THIRD_CLASS_TRANSFER_COMPLETE;
 
-/// `Player.setClassId` — advance (or set) the character's occupation.
-///
-/// **Which class id moves depends on the active slot**, and getting this wrong
-/// corrupts the character: on a subclass, Java updates *that slot's* class id
-/// (`getSubClasses().get(_classIndex).setClassId(id)`) and leaves the base
-/// class alone. Only on the base slot does `_baseClass` follow.
-///
-/// It also sends what `Player.setPlayerClass` sends around the change: the
-/// self-target, the class-transfer system message, the clan's member-list
-/// update, `ExSubjobInfo(CLASS_CHANGED)` and the friends' class notice.
-///
-/// Returns `false` for an unknown class id.
+/// On a subclass only that slot's class id changes; the base class follows only
+/// on the base slot. `false` for an unknown class id.
 pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) -> bool {
     if world.data.player_templates.get(class_id).is_none() {
         return false;
@@ -913,10 +725,9 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     };
     let (index, level, clan_id) = (p.class_index, p.level, p.clan_id);
 
-    // Java `Player.setClassId` opens with the academy block — **before** the
-    // class changes, so the graduate is still an academy member when the clan
-    // is paid. `THIRD_CLASS_GROUP` is CategoryData's name for the *2nd*-transfer
-    // classes (the base class is the first group).
+    // Must run before the class changes, so that the graduate is still an
+    // academy member when the clan is paid. `THIRD_CLASS_GROUP` holds the
+    // 2nd-transfer classes.
     if world
         .data
         .categories
@@ -928,17 +739,12 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.class_id = class_id;
         if index == 0 {
-            // Base slot: the character's identity really does change.
             p.base_class_id = class_id;
             p.race = data::model::class_names::race_of_base_class(class_id, p.race);
         } else if let Some(slot) = p.subclasses.iter_mut().find(|s| s.class_index == index) {
-            // Subclass slot: only that slot advances — the base class is
-            // untouched. Overwriting it here would silently rewrite what the
-            // character *is*.
             slot.class_id = class_id;
         }
     }
-    // Persist the slot's new class so the change survives a restart.
     if index != 0
         && let Some(slot) = world
             .objects
@@ -953,11 +759,9 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
         persist_slot(world, player_oid, slot);
     }
 
-    // `setTarget(this)`.
     if let Some(cid) = crate::game_loop::helpers::client_for_player(world, player_oid) {
         crate::game_loop::combat::target::set_target(world, cid, player_oid, Some(player_oid));
     }
-    // The class-transfer message, by the group of the new class.
     let transfer_sm = if world
         .data
         .categories
@@ -969,14 +773,10 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     };
     crate::game_loop::helpers::send_sm_bare_to_player(world, player_oid, transfer_sm);
 
-    // Java `setClassId`'s "Remove class permitted hennas" — a dye the new class
-    // may not wear comes off, before the recompute below folds the remaining
-    // dyes' bonuses back into `BaseStats`.
+    // Dyes the new class may not wear come off before the recompute below folds
+    // the rest into `BaseStats`.
     super::henna::drop_hennas_the_class_cannot_wear(world, player_oid);
 
-    // "Update class icon in party and clan": the party window goes out from
-    // `set_level` below; the clan roster entry takes the new class and every
-    // online member gets `PledgeShowMemberListUpdate`.
     let member_update = world.clans.get_mut(&clan_id).and_then(|clan| {
         let m = clan.members.iter_mut().find(|m| m.char_id == player_oid)?;
         m.class_id = class_id;
@@ -993,33 +793,17 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
         network::enter_world::SUBJOB_CLASS_CHANGED,
     );
 
-    // `rewardSkills()` + the stat recompute + status/UserInfo/SkillList refresh.
-    // `set_level` also runs `check_player_skills`, which is Java's *only* skill
-    // pruning here: `checkPlayerSkills` downgrades a skill whose level now
-    // outranks the character, and does nothing at all to a skill the new class
-    // cannot learn. (An admin marker used to claim Java removed those — it
-    // does not; `rewardSkills` only ever adds.)
+    // Skills the new class cannot learn are kept; the only pruning is
+    // `check_player_skills` lowering levels the character no longer reaches.
     crate::game_loop::death::set_level(world, player_oid, level);
     crate::game_loop::party::notify_party_all_to_self(world, player_oid);
     super::player_info::broadcast_user_info(world, player_oid);
 
-    // `ClanMaster`'s `ON_PLAYER_PROFESSION_CHANGE` listener, the last of that
-    // script's four. **Redundant on this port today, and ported anyway**: the
-    // buff it re-lights is not currently stripped by anything on this path
-    // (only the subclass-*cancel* flow calls `strip_buffs`), so it refreshes a
-    // buff that is already there. It is here so that the day something on the
-    // class-change path does clear effects — as Java's does — the aura comes
-    // back rather than silently vanishing for every clan member who changes
-    // profession.
     clan_skills::reapply_clan_advent_on_profession_change(world, player_oid);
-    // MentorGuide's and SkillTransfer's `ON_PLAYER_PROFESSION_CHANGE`
-    // listeners.
     crate::game_loop::social::mentoring::on_profession_change(world, player_oid);
     super::skill_transfer::on_profession_change(world, player_oid);
-    // `notifyFriends(FriendStatus.MODE_CLASS)`.
     crate::game_loop::social::friends::on_class_change(world, player_oid);
 
-    // The class-change flash, to everyone nearby including the player.
     if let Some(pos) = maybe_position(world, player_oid) {
         broadcast::broadcast_from(
             world,
@@ -1038,12 +822,8 @@ pub(crate) fn set_class_id(world: &mut World, player_oid: i32, class_id: i32) ->
     true
 }
 
-/// Java `Player.KNOWN_DUAL_SKILLS_VAR`: the shared dual-class skills learned
-/// so far, as `id-level` pairs.
 pub(crate) const KNOWN_DUAL_SKILLS_VAR: &str = "KNOWN_DUAL_SKILLS";
 
-/// `Player.addSkill(skill, true)`'s dual-skill note: a stored learn of one of
-/// [`DUAL_CLASS_SKILLS`] records its level in [`KNOWN_DUAL_SKILLS_VAR`].
 pub(crate) fn note_learned_skill(world: &mut World, player_oid: i32, skill_id: i32, level: i32) {
     if !DUAL_CLASS_SKILLS.contains(&skill_id) {
         return;
@@ -1062,8 +842,6 @@ pub(crate) fn note_learned_skill(world: &mut World, player_oid: i32, skill_id: i
     vars.set_int_map(KNOWN_DUAL_SKILLS_VAR, &known);
 }
 
-/// Write the `(skill id, level)` pairs that exist into the player's skill book.
-/// Returns whether that changed anything.
 pub(super) fn put_in_book(
     world: &mut World,
     player_oid: i32,
@@ -1083,8 +861,6 @@ pub(super) fn put_in_book(
     changed
 }
 
-/// `Player.restoreDualSkills`: on the base class or the dual class, every
-/// known shared dual skill is (re)learned. Returns whether the book changed.
 pub(crate) fn restore_dual_skills(world: &mut World, player_oid: i32) -> bool {
     let Some(p) = world.objects.get_component::<Player>(&player_oid) else {
         return false;
@@ -1103,7 +879,6 @@ pub(crate) fn restore_dual_skills(world: &mut World, player_oid: i32) -> bool {
     changed
 }
 
-/// `AcquireSkillList` for the player, whose own component is `player`.
 fn acquire_skill_list_packet(world: &World, player_oid: i32, player: &Player) -> Vec<u8> {
     network::enter_world::acquire_skill_list(
         player,
@@ -1116,7 +891,6 @@ fn acquire_skill_list_packet(world: &World, player_oid: i32, player: &Player) ->
     )
 }
 
-/// `player.sendPacket(new AcquireSkillList(player))`.
 pub(crate) fn send_acquire_skill_list(world: &World, player_oid: i32) {
     let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) else {
         return;
@@ -1125,7 +899,6 @@ pub(crate) fn send_acquire_skill_list(world: &World, player_oid: i32) {
     crate::game_loop::helpers::send_to_player(world, player_oid, packet);
 }
 
-/// `player.sendPacket(new ExSubjobInfo(player, type))`.
 pub(crate) fn send_subjob_info(world: &World, player_oid: i32, info_type: u8) {
     if let Some(p) = world.objects.get_component::<Player>(&player_oid) {
         let packet = network::enter_world::ex_subjob_info(p, info_type);
@@ -1133,9 +906,6 @@ pub(crate) fn send_subjob_info(world: &World, player_oid: i32, info_type: u8) {
     }
 }
 
-/// Raina's change-subclass step: the replaced slot keeps the old slot's level
-/// and exp (`newClass.setExp(…)`, `setLevel(…)`). The slot is active, so the
-/// player's own progress moves.
 pub(crate) fn carry_progress(world: &mut World, player_oid: i32, level: i32, exp: i64) {
     crate::game_loop::death::set_level(world, player_oid, level);
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
@@ -1144,12 +914,6 @@ pub(crate) fn carry_progress(world: &mut World, player_oid: i32, level: i32, exp
     super::player_info::broadcast_user_info(world, player_oid);
 }
 
-/// `restoreSubClassData`'s `SubClassHolder.setLevel` / `setExp` clamps on
-/// each stored row: a level below `BaseSubclassLevel` is raised to it, and a
-/// non-dual slot is held to `SubClassHolder.MAX_LEVEL` (`MaxSubclassLevel`,
-/// or the table's top level minus one) and to the exp one short of the level
-/// above it. The port only writes in-range rows, so this shows after a config
-/// change between sessions.
 pub(crate) fn clamp_restored(world: &World, subclasses: &mut [SubClass]) {
     let cfg = &world.cfg.character;
     let table_max = i32::from(world.data.experience.max_level);

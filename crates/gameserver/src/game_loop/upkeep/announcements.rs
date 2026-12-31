@@ -1,10 +1,5 @@
-//! Java `AnnouncementsTable`, `Announcement` and `AutoAnnouncement`: the
-//! `announcements` table, shown to each player who enters the world and, for
-//! the auto kinds, said to everybody on a timer. `AdminAnnouncements`'
-//! `//announces` pages are in `admin::announcements`.
-//!
-//! Java takes the id of a new row from the database's counter; here the game
-//! thread hands out the next one itself, so the row needs no answer back.
+//! The game thread assigns new row ids itself, so an added row needs no reply
+//! from the database.
 
 use std::collections::BTreeMap;
 
@@ -16,7 +11,6 @@ use data::model::ticks::ms_to_ticks;
 use db::DbCommand;
 use network::server_packets;
 
-/// `AnnouncementType`, by its ordinal (the `type` column).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Kind {
     Normal = 0,
@@ -27,7 +21,6 @@ pub(crate) enum Kind {
 }
 
 impl Kind {
-    /// Every kind and its name, in the order of the ids.
     const NAMES: [(Self, &str); 5] = [
         (Self::Normal, "NORMAL"),
         (Self::Critical, "CRITICAL"),
@@ -36,13 +29,11 @@ impl Kind {
         (Self::AutoCritical, "AUTO_CRITICAL"),
     ];
 
-    /// `findById`: an unknown id is NORMAL.
     pub(crate) fn from_id(id: i32) -> Self {
         let kind = usize::try_from(id).ok().and_then(|i| Self::NAMES.get(i));
         kind.map_or(Self::Normal, |k| k.0)
     }
 
-    /// `findByName`, case ignored: an unknown name is NORMAL.
     pub(crate) fn from_name(name: &str) -> Self {
         let mut kinds = Self::NAMES.iter();
         let kind = kinds.find(|k| k.1.eq_ignore_ascii_case(name));
@@ -66,7 +57,7 @@ impl Kind {
     }
 }
 
-/// One row. `initial` and `delay` are milliseconds, as stored.
+/// `initial` and `delay` are in milliseconds.
 #[derive(Debug, Clone)]
 pub(crate) struct Announcement {
     pub id: i32,
@@ -75,11 +66,10 @@ pub(crate) struct Announcement {
     pub author: String,
     pub initial: i64,
     pub delay: i64,
-    /// How many times an auto announcement is said; -1 is without end.
+    /// -1 is without end.
     pub repeat: i32,
-    /// `_currentState`: how many are left.
     left: i32,
-    /// Bumped by each restart, so the timer of the one before does nothing.
+    /// Bumped by each restart, so the previous timer does nothing.
     run: u32,
 }
 
@@ -88,8 +78,7 @@ pub(crate) struct Announcements {
     pub by_id: BTreeMap<i32, Announcement>,
 }
 
-/// `AnnouncementsTable.load()`, from the boot rows. Java's `default: continue`
-/// drops the EVENT rows: those belong to the long-time events.
+/// EVENT rows are dropped: they belong to the long-time events.
 pub(crate) fn load(world: &mut World, rows: Vec<db::AnnouncementRow>) {
     world.announcements.by_id.clear();
     for row in rows {
@@ -117,8 +106,6 @@ pub(crate) fn load(world: &mut World, rows: Vec<db::AnnouncementRow>) {
     }
 }
 
-/// `showAnnouncements`: the normal ones, the critical ones, then the
-/// events', each with the player's own name as the speaker.
 pub(crate) fn show(world: &World, client_id: u32, player_oid: i32) {
     let name = crate::game_loop::helpers::player_name_or_empty(world, player_oid);
     for kind in [Kind::Normal, Kind::Critical, Kind::Event] {
@@ -138,7 +125,6 @@ pub(crate) fn show(world: &World, client_id: u32, player_oid: i32) {
     crate::game_loop::events::long_time_event::greet(world, client_id, &name);
 }
 
-/// `addAnnouncement`: stored, then kept; an auto one starts its timer.
 pub(crate) fn add(
     world: &mut World,
     kind: Kind,
@@ -173,14 +159,12 @@ pub(crate) fn add(
     id
 }
 
-/// `updateMe`: the row is written again. A running timer goes on as it was.
 pub(crate) fn update(world: &mut World, id: i32) {
     if let Some(a) = world.announcements.by_id.get(&id).cloned() {
         store(world, &a);
     }
 }
 
-/// `deleteAnnouncement`.
 pub(crate) fn delete(world: &mut World, id: i32) -> bool {
     if world.announcements.by_id.remove(&id).is_none() {
         return false;
@@ -189,8 +173,6 @@ pub(crate) fn delete(world: &mut World, id: i32) -> bool {
     true
 }
 
-/// `restartMe`: the count starts again and the first is said after
-/// `initial`.
 pub(crate) fn restart(world: &mut World, id: i32) {
     let Some(a) = world.announcements.by_id.get_mut(&id) else {
         return;
@@ -204,8 +186,6 @@ pub(crate) fn restart(world: &mut World, id: i32) {
         .schedule(at, ScheduledTask::AutoAnnounce { id, run });
 }
 
-/// `AutoAnnouncement.run`: each line said to everybody, then again after
-/// `delay` while any are left.
 pub(crate) fn handle_auto(world: &mut World, id: i32, run: u32) {
     let Some(a) = world.announcements.by_id.get_mut(&id) else {
         return;

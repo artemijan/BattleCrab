@@ -1,16 +1,3 @@
-//! Party matching rooms (G30) — port of the Java client packets
-//! `RequestPartyMatchConfig` (0x7F), `RequestPartyMatchList` (0x80),
-//! `RequestPartyMatchDetail` (0x81), `RequestOustFromPartyRoom` (ex 0x09),
-//! `RequestDismissPartyRoom` (ex 0x0A), `RequestWithdrawPartyRoom` (ex 0x0B),
-//! `RequestExitPartyMatchingWaitingRoom` (ex 0x25),
-//! `RequestAskJoinPartyRoom` (ex 0x2F), `AnswerJoinPartyRoom` (ex 0x30) and
-//! `RequestListPartyMatchingWaitingRoom` (ex 0x31), against
-//! `model/matching/PartyMatchingRoom` + `MatchingRoomManager`.
-//!
-//! State lives in [`data::model::matching_room`] on `World`; a player's
-//! membership is derived from the room registry rather than mirrored on the
-//! player (Java's `Player._matchingRoom`), so the two can never disagree.
-
 use crate::game_loop::helpers::{
     get_others_in_matching_room, player_and_fields, send_sm_to_player as send_sm,
     send_to_player as send,
@@ -18,9 +5,8 @@ use crate::game_loop::helpers::{
 use commons::number::ToNumber;
 use data::model::components;
 use data::model::components::social::{PartyRef, TransactionKind};
-// Called on every room membership change, because Java's
-// `broadcastUserInfo(UserInfoType.CLAN)` carries the `isInMatchingRoom` flag in
-// the CLAN block.
+// Sent on every room membership change: the CLAN block of UserInfo carries the
+// in-matching-room flag.
 use crate::game_loop::character::player_info;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::space::instances;
@@ -33,12 +19,6 @@ use network::server_packets::{
     self, ROOMS_PER_PAGE, RoomListView, RoomMemberView, SmParam, WaitingPlayerView, sm_ids,
 };
 
-// ---------------------------------------------------------------------------
-// Small lookups
-// ---------------------------------------------------------------------------
-
-/// `MapRegionManager.getBBs(player)` — the community-board region a player is
-/// standing in, which is the "location" rooms are filtered by.
 pub(crate) fn location_of(world: &World, object_id: i32) -> i32 {
     world
         .objects
@@ -50,8 +30,6 @@ fn level_of(world: &World, object_id: i32) -> i32 {
     world.comp_or(object_id, 0, |p: &Player| p.level)
 }
 
-/// `PartyMatchingRoom.getMemberType` — a member is a `PARTY_MEMBER` only when
-/// they share the *leader's* party; otherwise they are just parked in the room.
 fn member_type(world: &World, room_id: i32, object_id: i32) -> MatchingMemberType {
     let Some(room) = world.matching_rooms.get(room_id) else {
         return MatchingMemberType::WaitingPlayer;
@@ -98,9 +76,6 @@ fn room_info_packet(world: &World, room_id: i32) -> Option<Vec<u8>> {
     Some(server_packets::party_room_info(room, location))
 }
 
-/// Re-send the member list to everyone in the room. Each recipient gets their
-/// **own** member type in the header (Java sends one packet built from a single
-/// player to everybody).
 fn broadcast_member_list(world: &mut World, room_id: i32) {
     let views = member_views(world, room_id);
     let Some(room) = world.matching_rooms.get(room_id) else {
@@ -124,8 +99,8 @@ fn broadcast_room_info(world: &World, room_id: i32) {
     }
 }
 
-/// Maintain the [`InMatchingRoom`] display mirror. The registry stays the
-/// authority; this is the only writer (shared with the MPCC room flows).
+/// The room registry is the authority; only this function writes the
+/// `InMatchingRoom` mirror.
 pub(crate) fn set_in_room_flag(world: &mut World, object_id: i32, in_room: bool) {
     if in_room {
         world
@@ -138,10 +113,6 @@ pub(crate) fn set_in_room_flag(world: &mut World, object_id: i32, in_room: bool)
     }
 }
 
-// ---------------------------------------------------------------------------
-// 0x7F RequestPartyMatchConfig — open the board / register as looking-for-party
-// ---------------------------------------------------------------------------
-
 pub(crate) fn handle_request_party_match_config(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -150,9 +121,6 @@ pub(crate) fn handle_request_party_match_config(world: &mut World, client_id: u3
         return;
     };
 
-    // Command-channel branch (Java `RequestPartyMatchConfig` lines 44-70): the
-    // CC leader opening the matching UI creates his MPCC room (once); any
-    // other member of a channelled party is refused the screen.
     if let Some(party_id) = world
         .objects
         .get_component::<components::social::PartyRef>(&player)
@@ -179,8 +147,6 @@ pub(crate) fn handle_request_party_match_config(world: &mut World, client_id: u3
         return;
     }
 
-    // Java: a party *member* may not browse — only an unpartied player or the
-    // party leader.
     let in_party_but_not_leader = world
         .objects
         .get_component::<components::social::PartyRef>(&player)
@@ -206,7 +172,6 @@ pub(crate) fn handle_request_party_match_config(world: &mut World, client_id: u3
     );
 }
 
-/// `ListPartyWaiting` for one requester, with Java's 64-per-page window.
 fn send_room_list(world: &World, player: i32, filter: RoomLevelFilter, location: i32, page: i32) {
     let level = level_of(world, player);
     let ids = world
@@ -242,7 +207,6 @@ fn send_room_list(world: &World, player: i32, filter: RoomLevelFilter, location:
     send(
         world,
         player,
-        // Java `World.getPartyCount()` / `getPartyMemberCount()`.
         server_packets::list_party_waiting(
             total,
             &rows,
@@ -257,10 +221,6 @@ fn send_room_list(world: &World, player: i32, filter: RoomLevelFilter, location:
     );
 }
 
-// ---------------------------------------------------------------------------
-// 0x80 RequestPartyMatchList — create a room, or edit the one you lead
-// ---------------------------------------------------------------------------
-
 pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -271,14 +231,7 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
     let existing = world.matching_rooms.room_id_of(player);
 
     match existing {
-        // Create. Java only creates when `roomId <= 0`; when `roomId > 0` and
-        // the player has no room it dereferences null, so the port just drops
-        // the packet.
         None if pkt.room_id <= 0 => {
-            // The constructor's `addMember(leader)` applies the level band to
-            // the leader too: outside it he is told he does not meet the
-            // requirements. J, fixed: Java still registers the room (listed,
-            // leader-less, never closed); the port creates none.
             let level = world
                 .objects
                 .get_component::<Player>(&player)
@@ -302,9 +255,6 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
                 pkt.max_members.max(1),
                 player,
             );
-            // The constructor's `addMember(leader)` first: off the waiting
-            // list, then `notifyNewMember` (the room window: info, then the
-            // member list), then the CLAN-block UserInfo.
             world.matching_rooms.remove_from_waiting_list(player);
             set_in_room_flag(world, player, true);
             if let Some(info) = room_info_packet(world, room_id) {
@@ -313,15 +263,11 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
             broadcast_member_list(world, room_id);
             player_info::broadcast_user_info_of(world, player, &[data::enums::UserInfoType::Clan]);
 
-            // Then `onRoomCreation`: the room list and the "created" SM, and
-            // the constructor's history tail.
             send_room_list(world, player, RoomLevelFilter::All, -1, 1);
             send_sm(world, player, sm_ids::YOU_HAVE_CREATED_A_PARTY_ROOM, &[]);
             record_history(world, room_id);
         }
         None => {}
-        // Edit — leader only, and only their own (party) room id; MPCC rooms
-        // are edited through `RequestExManageMpccRoom`.
         Some(room_id) => {
             let is_leader = world
                 .matching_rooms
@@ -342,20 +288,12 @@ pub(crate) fn handle_request_party_match_list(world: &mut World, client_id: u32,
     }
 }
 
-// ---------------------------------------------------------------------------
-// ex 0x25 RequestExitPartyMatchingWaitingRoom
-// ---------------------------------------------------------------------------
-
 pub(crate) fn handle_exit_waiting_room(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
     };
     world.matching_rooms.remove_from_waiting_list(player);
 }
-
-// ---------------------------------------------------------------------------
-// ex 0x31 RequestListPartyMatchingWaitingRoom
-// ---------------------------------------------------------------------------
 
 pub(crate) fn handle_list_waiting_room(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
@@ -378,9 +316,6 @@ pub(crate) fn handle_list_waiting_room(world: &mut World, client_id: u32, body: 
             p.level >= pkt.min_level
                 && p.level <= pkt.max_level
                 && (pkt.class_ids.is_empty() || pkt.class_ids.contains(&p.class_id))
-                // Java lowercases the *name* but not the query it compares
-                // against, so a mixed-case search never matches; the port
-                // lowercases both.
                 && (query.is_empty() || p.name.to_lowercase().contains(&query))
         })
         .collect();
@@ -410,13 +345,6 @@ pub(crate) fn handle_list_waiting_room(world: &mut World, client_id: u32, body: 
     );
 }
 
-// ---------------------------------------------------------------------------
-// Membership — the shared add/remove/disband core
-// ---------------------------------------------------------------------------
-
-/// Java `MatchingRoom.addMember` — dispatches on the room kind, so the
-/// type-agnostic hooks (party-invite pull-in, etc.) notify with the right
-/// packet family.
 fn add_member(world: &mut World, room_id: i32, player: i32) -> bool {
     if world
         .matching_rooms
@@ -430,7 +358,6 @@ fn add_member(world: &mut World, room_id: i32, player: i32) -> bool {
     add_member_party(world, room_id, player)
 }
 
-/// Java `MatchingRoom.deleteMember` — same kind dispatch as [`add_member`].
 fn remove_member(world: &mut World, room_id: i32, player: i32, kicked: bool) {
     if world
         .matching_rooms
@@ -445,8 +372,6 @@ fn remove_member(world: &mut World, room_id: i32, player: i32, kicked: bool) {
     remove_member_party(world, room_id, player, kicked);
 }
 
-/// Adds the player to a room of either kind, and takes them off the waiting
-/// list; `false` when the room is gone.
 pub(super) fn enter(world: &mut World, room_id: i32, player: i32) -> bool {
     let Some(room) = world.matching_rooms.get_mut(room_id) else {
         return false;
@@ -458,9 +383,8 @@ pub(super) fn enter(world: &mut World, room_id: i32, player: i32) -> bool {
     true
 }
 
-/// Takes the player out of a room of either kind; leaving one puts them back
-/// on the looking-for-party list. Whether the leader changed, and whether the
-/// room is gone.
+/// Leaving puts the player back on the looking-for-party list. Returns (leader
+/// changed, room is gone).
 pub(super) fn leave(world: &mut World, room_id: i32, player: i32) -> Option<(bool, bool)> {
     let outcome = world.matching_rooms.remove_member(room_id, player)?;
     set_in_room_flag(world, player, false);
@@ -469,9 +393,6 @@ pub(super) fn leave(world: &mut World, room_id: i32, player: i32) -> Option<(boo
     Some(outcome)
 }
 
-/// Java `PartyMatchingRoom.notifyNewMember` (the party flavor).
-/// Returns false when the room's level band or capacity refuses the joiner
-/// (the joiner is told, nothing else happens).
 fn add_member_party(world: &mut World, room_id: i32, player: i32) -> bool {
     let level = level_of(world, player);
     let accepted = world
@@ -491,7 +412,6 @@ fn add_member_party(world: &mut World, room_id: i32, player: i32) -> bool {
         return false;
     }
 
-    // Everyone already in the room learns about the newcomer...
     let name = player_name_or_empty(world, player);
     let others: Vec<i32> = get_others_in_matching_room(world, room_id, player);
     let views = member_views(world, room_id);
@@ -506,7 +426,6 @@ fn add_member_party(world: &mut World, room_id: i32, player: i32) -> bool {
             &[SmParam::Text(name.clone())],
         );
     }
-    // ...and the newcomer gets the room window.
     if let Some(info) = room_info_packet(world, room_id) {
         send(world, player, info);
     }
@@ -516,8 +435,6 @@ fn add_member_party(world: &mut World, room_id: i32, player: i32) -> bool {
     true
 }
 
-/// Java `PartyMatchingRoom.notifyRemovedMember` (the party flavor). `kicked`
-/// selects the ousted-vs-left message pair.
 fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: bool) {
     let Some((leader_changed, room_deleted)) = leave(world, room_id, player) else {
         return;
@@ -548,8 +465,6 @@ fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: boo
                 },
                 &[SmParam::Text(name.clone())],
             );
-            // Java sends this unconditionally; it is only true when the leader
-            // actually changed.
             if leader_changed {
                 send_sm(
                     world,
@@ -574,7 +489,6 @@ fn remove_member_party(world: &mut World, room_id: i32, player: i32, kicked: boo
     send(world, player, server_packets::ex_close_party_room());
 }
 
-/// Java `PartyMatchingRoom.disbandRoom`.
 fn disband(world: &mut World, room_id: i32) {
     let close = server_packets::ex_close_party_room();
     disband_room(
@@ -585,8 +499,6 @@ fn disband(world: &mut World, room_id: i32) {
     );
 }
 
-/// `disbandRoom` of both kinds of matching room: everyone in it reads `line`,
-/// has the window shut by `close`, and goes back on the waiting list.
 pub(super) fn disband_room(world: &mut World, room_id: i32, line: i16, close: &[u8]) {
     let Some(room) = world.matching_rooms.remove_room(room_id) else {
         return;
@@ -600,10 +512,6 @@ pub(super) fn disband_room(world: &mut World, room_id: i32, line: i16, close: &[
     }
 }
 
-// ---------------------------------------------------------------------------
-// 0x81 RequestPartyMatchDetail — join a room
-// ---------------------------------------------------------------------------
-
 pub(crate) fn handle_request_party_match_detail(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -615,8 +523,6 @@ pub(crate) fn handle_request_party_match_detail(world: &mut World, client_id: u3
         return;
     }
     let room_id = if room_id > 0 {
-        // Only party rooms are joinable through the party window (the CC
-        // browser joins via `RequestExJoinMpccRoom`).
         world
             .matching_rooms
             .get(room_id)
@@ -631,10 +537,6 @@ pub(crate) fn handle_request_party_match_detail(world: &mut World, client_id: u3
         add_member(world, room_id, player);
     }
 }
-
-// ---------------------------------------------------------------------------
-// ex 0x09 RequestOustFromPartyRoom — the leader kicks a member
-// ---------------------------------------------------------------------------
 
 pub(crate) fn handle_oust_from_party_room(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, target)) = player_and_fields::<i32>(world, client_id, body) else {
@@ -654,10 +556,6 @@ pub(crate) fn handle_oust_from_party_room(world: &mut World, client_id: u32, bod
         return;
     }
 
-    // "You cannot dismiss a party member by force" — a room leader may not
-    // kick someone who is in his own *party*; that has to go through the party
-    // UI. J, fixed: Java reads `player.getParty()` for both sides, so a room
-    // leader who is in any party is refused every kick, partymate or not.
     let party_of = |w: &World, oid: i32| {
         w.objects
             .get_component::<components::social::PartyRef>(&oid)
@@ -677,12 +575,7 @@ pub(crate) fn handle_oust_from_party_room(world: &mut World, client_id: u32, bod
     remove_member(world, room_id, target, true);
 }
 
-// ---------------------------------------------------------------------------
-// ex 0x0A RequestDismissPartyRoom — the leader disbands
-// ---------------------------------------------------------------------------
-
 pub(crate) fn handle_dismiss_party_room(world: &mut World, client_id: u32, body: &[u8]) {
-    // Body is `(roomId, unused)` — Java reads and discards the second int.
     let Some((player, room_id)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
@@ -694,10 +587,6 @@ pub(crate) fn handle_dismiss_party_room(world: &mut World, client_id: u32, body:
         disband(world, room_id);
     }
 }
-
-// ---------------------------------------------------------------------------
-// ex 0x0B RequestWithdrawPartyRoom — leave the room you are in
-// ---------------------------------------------------------------------------
 
 pub(crate) fn handle_withdraw_party_room(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, packet_room)) = player_and_fields::<i32>(world, client_id, body) else {
@@ -716,10 +605,6 @@ pub(crate) fn handle_withdraw_party_room(world: &mut World, client_id: u32, body
     }
     remove_member(world, room_id, player, false);
 }
-
-// ---------------------------------------------------------------------------
-// ex 0x2F / ex 0x30 — invite a player to the room, and their answer
-// ---------------------------------------------------------------------------
 
 pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, name)) = player_and_fields::<String>(world, client_id, body) else {
@@ -742,10 +627,6 @@ pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body
         );
         return;
     }
-    // Java dereferences `getMatchingRoom()` inside the packet ctor without
-    // checking it, after the target checks and `onTransactionRequest`: an
-    // inviter with no room NPEs there. The port drops the invite at that
-    // point, before arming the request.
     let Some(room_id) = world.matching_rooms.room_id_of(player) else {
         return;
     };
@@ -779,8 +660,6 @@ pub(crate) fn handle_answer_join_party_room(world: &mut World, client_id: u32, b
         return;
     };
     if answer == 1 && !requests::is_request_expired(world, partner) {
-        // The inviter's room as it is now. Without one the request is left to
-        // expire, as in Java.
         let Some(room_id) = world.matching_rooms.room_id_of(partner) else {
             return;
         };
@@ -799,12 +678,8 @@ pub(crate) fn handle_answer_join_party_room(world: &mut World, client_id: u32, b
     requests::on_transaction_response(world, partner);
 }
 
-// ---------------------------------------------------------------------------
-// Cross-system hooks
-// ---------------------------------------------------------------------------
-
-/// Logout / disconnect (`Player.deleteMe`): leave the room, then drop off the
-/// waiting list — in that order, because leaving re-adds you to it.
+/// Leave the room before dropping off the waiting list: leaving re-adds the
+/// player to it.
 pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
     if let Some(room_id) = world.matching_rooms.room_id_of(object_id) {
         remove_member(world, room_id, object_id, false);
@@ -812,16 +687,12 @@ pub(crate) fn on_player_leave_world(world: &mut World, object_id: i32) {
     world.matching_rooms.remove_from_waiting_list(object_id);
 }
 
-/// Java `RequestWithDrawalParty`: leaving your *party* also leaves the
-/// matching room.
 pub(crate) fn on_party_withdraw(world: &mut World, object_id: i32) {
     if let Some(room_id) = world.matching_rooms.room_id_of(object_id) {
         remove_member(world, room_id, object_id, false);
     }
 }
 
-/// Java `RequestAnswerJoinParty`: accepting a party invite from someone who
-/// leads a matching room also puts you in that room.
 pub(crate) fn on_party_invite_accepted(world: &mut World, requestor: i32, joiner: i32) {
     if world.matching_rooms.room_id_of(joiner).is_some() {
         return;
@@ -832,9 +703,6 @@ pub(crate) fn on_party_invite_accepted(world: &mut World, requestor: i32, joiner
     add_member(world, room_id, joiner);
 }
 
-/// `MatchingRoom`'s constructor tail: `PartyMatchingHistoryTable.addRoomHistory`
-/// for every room, party or command channel, written through to
-/// `party_matching_history`.
 pub(crate) fn record_history(world: &mut World, room_id: i32) {
     let Some(room) = world.matching_rooms.get(room_id) else {
         return;
@@ -844,15 +712,14 @@ pub(crate) fn record_history(world: &mut World, room_id: i32) {
     world
         .matching_rooms
         .add_history(title.clone(), leader.clone());
-    // Java keeps the whole title in the room and the history list; only the
-    // `party_matching_history.title` column is `VARCHAR(21)`.
+    // Only the DB `title` column is VARCHAR(21); the in-memory history keeps
+    // the whole title.
     let _ = world.db.send(db::DbCommand::InsertPartyMatchingHistory {
         title: title.chars().take(21).collect(),
         leader,
     });
 }
 
-/// `RequestPartyMatchingHistory`: the last rooms created, server-wide.
 pub(crate) fn handle_request_party_matching_history(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;

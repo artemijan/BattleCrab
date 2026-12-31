@@ -1,17 +1,3 @@
-//! Dark Cloud Mansion (instance template 9) — port of
-//! `dist/game/data/scripts/instances/DarkCloudMansion/`: two players through
-//! five rooms of Beleth's, for the crystal that hides them from his demons.
-//! Parme's Healers; six monoliths to touch in the right order; the rows of
-//! Shadow Columns, two of each seven rows' five beyond harm; and the seven
-//! samples, three of them real, to be found without a miss.
-//!
-//! The instance's status is the stage of the way:
-//! 0 start, 1 hall, 2 room A, 3 hall, 4 monoliths, 5 hall, 6 room C,
-//! 7 columns, 8 room C again, 9 the samples, 10 done.
-//!
-//! F247: a false sample that was struck stayed behind when the seven were
-//! taken away, so each miss left one more standing in the room.
-
 use crate::game_loop::combat::damage_message::is_invul;
 use crate::game_loop::npc::death::despawn_npc_by_oid;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -43,33 +29,14 @@ const ROOM_C_DOOR: i32 = 24_230_003;
 const ROOM_D_DOOR: i32 = 24_230_004;
 const ROOM_E_DOOR: i32 = 24_230_006;
 
-const SPAWN_CHAT: [i32; 5] = [
-    1_800_043, // I'm the real one!
-    1_800_044, // Pick me!
-    1_800_045, // Trust me!
-    1_800_046, // Not that dude, I'm the real one!
-    1_800_047, // Don't be fooled! Don't be fooled! I'm the real one!!
-];
-const DECAY_CHAT: [i32; 3] = [
-    1_800_051, // I'm the real one! Phew!!
-    1_800_052, // Can't you even find out?
-    1_800_053, // Find me!
-];
-const SUCCESS_CHAT: [i32; 4] = [
-    1_800_054, // Huh?! How did you know it was me?
-    1_800_055, // Excellent choice! Teehee!
-    1_800_056, // You've done well!
-    1_800_057, // Oh... very sensible?
-];
-const FAIL_CHAT: [i32; 2] = [
-    1_800_049, // You've been fooled!
-    1_800_050, // Sorry, but...I'm the fake one.
-];
+const SPAWN_CHAT: [i32; 5] = [1_800_043, 1_800_044, 1_800_045, 1_800_046, 1_800_047];
+const DECAY_CHAT: [i32; 3] = [1_800_051, 1_800_052, 1_800_053];
+const SUCCESS_CHAT: [i32; 4] = [1_800_054, 1_800_055, 1_800_056, 1_800_057];
+const FAIL_CHAT: [i32; 2] = [1_800_049, 1_800_050];
 
-/// Room E's monsters in their script value: a real one, and one struck.
+/// Script values of room E's monsters: a real one, and one struck.
 const REAL: i32 = 1;
 const STRUCK: i32 = -1;
-/// Of those who come to room C behind the players' backs.
 const SECOND_WAVE: i32 = 8;
 
 const ATTACK_NPCS: &[i32] = &[
@@ -105,7 +72,6 @@ fn any_of(ctx: &QuestCtx, list: &[i32]) -> i32 {
     *ctx.pick(list)
 }
 
-/// One of `ids` beside the in-context NPC.
 fn spawn_beside(ctx: &mut QuestCtx, world: i32, ids: &[i32]) {
     let (npc, id) = (ctx.npc, any_of(ctx, ids));
     if let Some(at) = ctx.npc_location(npc) {
@@ -146,7 +112,6 @@ fn spawn_room_e(ctx: &mut QuestCtx, world: i32) {
     }
 }
 
-/// A sample is struck, or dies of it.
 fn strike_sample(ctx: &mut QuestCtx, world: i32) {
     if !BELETH_SAMPLE.contains(&ctx.npc_id) || ctx.instance_param(world, "blocked") != 0 {
         return;
@@ -177,7 +142,6 @@ fn strike_sample(ctx: &mut QuestCtx, world: i32) {
     ctx.open_close_instance_door(world, ROOM_E_DOOR, false);
 }
 
-/// A monolith is touched.
 fn touch_monolith(ctx: &mut QuestCtx, world: i32) {
     if ctx.instance_status(world) != 4 || ctx.npc_script_value() == STRUCK {
         return;
@@ -202,7 +166,6 @@ fn touch_monolith(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for DarkCloudMansion {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

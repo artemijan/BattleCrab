@@ -1,13 +1,6 @@
-//! Feeding: the food tick, eating from its own bag, transferring food in and
-//! out, hand feeding, the starving gates, and //fullfood.
-
 use super::*;
 use commons::config::IniSection;
 
-/// A summoned pet burns food on every tick, and a full one leaves the stack
-/// in its bag alone. Under `hungry_limit` (55 %: 136 of 248) it eats one
-/// helping of whichever of its foods *its own* bag holds, and the owner reads
-/// `YOUR_PET_WAS_HUNGRY_SO_IT_ATE_S1`.
 #[test]
 fn the_feed_tick_burns_food_and_a_hungry_pet_eats() {
     let (mut world, _db, _l) = servitor_world();
@@ -15,7 +8,6 @@ fn the_feed_tick_burns_food_and_a_hungry_pet_eats() {
     register_food(&mut world, 100);
     let pet_oid = plain_wolf(&mut world);
     let mut t = world.data.pet_data.get(WOLF_NPC).unwrap().clone();
-    // The pet holds none of the first food.
     t.food = vec![9668, WOLF_FOOD];
     world.data.pet_data.insert_for_test(t);
     put_food_in_pet(&mut world, 2);
@@ -49,10 +41,6 @@ fn the_feed_tick_burns_food_and_a_hungry_pet_eats() {
     );
 }
 
-/// `Pet.FeedTask` at an empty bar, which floors at zero
-/// (`fed > consume ? fed - consume : 0`). On a roll of 30 and up the pet
-/// stays, says it is unresponsive, and does **not** eat the food in its bag:
-/// Java returns before the auto-feed. Under 30 it leaves (`unSummon`).
 #[test]
 fn a_starving_pet_stays_unfed_or_leaves_on_a_roll_under_30() {
     use server_packets::sm_ids;
@@ -79,7 +67,6 @@ fn a_starving_pet_stays_unfed_or_leaves_on_a_roll_under_30() {
         &out,
         sm_ids::YOUR_PET_SERVITOR_IS_UNRESPONSIVE_AND_WILL_NOT_OBEY_ANY_ORDERS
     ));
-    // `setCurrentFed(0)`: the starving look.
     assert!(
         out.iter().any(|p| is_ex(p, 0xBF)
             && p[3..7] == pet_oid.to_le_bytes()
@@ -97,9 +84,6 @@ fn a_starving_pet_stays_unfed_or_leaves_on_a_roll_under_30() {
     ));
 }
 
-/// Feeding is capped at the level's `max_meal` — Java's `setCurrentFed` clamp.
-/// Measured from a bar with room in it, so the clamp is what's under test
-/// rather than an already-full bar.
 #[test]
 fn feeding_is_capped_at_max_meal() {
     let (mut world, _db, _l) = servitor_world();
@@ -116,10 +100,6 @@ fn feeding_is_capped_at_max_meal() {
     );
 }
 
-/// Food reaches the pet by transfer from the owner: the client's only route,
-/// since Java's `PetFood` handler refuses an unmounted player. Part of a stack
-/// leaves the remainder behind; a whole one moves the item itself, enchant
-/// and all.
 #[test]
 fn items_travel_to_the_pet_and_back() {
     use crate::game_loop::servitor::{handle_get_item_from_pet, handle_give_item_to_pet};
@@ -127,7 +107,7 @@ fn items_travel_to_the_pet_and_back() {
     let (_pet_oid, food_oid, _rx) = pet_with_food(&mut world);
     let in_pet = |world: &World| world.comp::<PetInventory>(OWNER).0.items()[0];
 
-    world.tick += 20; // past the Transaction flood protector
+    world.tick += 20;
     handle_give_item_to_pet(&mut world, CID, &item_count_body(food_oid, 3));
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 3);
     assert_eq!(
@@ -156,33 +136,24 @@ fn items_travel_to_the_pet_and_back() {
     assert_eq!((back.count, back.enchant_level), (5, 3));
 }
 
-// ---------------------------------------------------------------------------
-// Client-visibility gaps (slice 10)
-// ---------------------------------------------------------------------------
-
-/// `//fullfood` fills the targeted pet's bar. Java gates on `isPet()`, which a
-/// skill-summoned servitor fails: its `PetInfo` fed slot carries its remaining
-/// lifetime, not food, so filling it would be meaningless.
 #[test]
 fn fullfood_fills_a_pet_and_refuses_a_servitor() {
     let (mut world, _db, _l) = servitor_world();
     let mut rx = ingame_caster(&mut world, CID, OWNER, 0, 0);
     let pet = plain_wolf(&mut world);
 
-    // Drain the bar, then target the pet and fill it.
     {
         let p = world.comp_mut::<PetOf>(pet);
         p.fed = 1;
     }
-    // `use_admin_command` returns silently for a non-GM (Java `if (!isGM())`),
-    // and `is_gm` resolves the level through `AdminData` — which the synthetic
-    // test world loads *empty*, so the real table is needed for level 70 to
-    // mean anything.
+    // `is_gm` resolves the level through `AdminData`, which the test world
+    // loads empty, and `use_admin_command` is silent for a non-GM, so load the
+    // real table.
     world.data.admin = data::AdminData::load_from(DIST).into();
     world
         .player_mut(OWNER)
-        // `AdminCommands.xml` puts `admin_fullfood` at accessLevel **100**
-        // ("Master"), not 70 — a level-70 GM is refused.
+        // `admin_fullfood` needs access level 100 (Master); a level 70 GM is
+        // refused.
         .access_level = 100;
     world.objects.add_components(&OWNER, TargetRef(Some(pet)));
     drain(&mut rx);
@@ -193,7 +164,6 @@ fn fullfood_fills_a_pet_and_refuses_a_servitor() {
     let refused = server_packets::sm_ids::INVALID_TARGET;
     assert!(!has_system_message(&drain(&mut rx), refused));
 
-    // A servitor is not a pet: the command must not touch it.
     let servitor = summon_servitor(&mut world, OWNER, PANTHER, 283, 1200, 0, 0).unwrap();
     world
         .objects
@@ -210,14 +180,6 @@ fn fullfood_fills_a_pet_and_refuses_a_servitor() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// G34 S4 sub-slice 15 — Betray
-// ---------------------------------------------------------------------------
-
-/// `storePetFood`: riding a pet drains the shared feed gauge, and the
-/// dismount writes the drained value back onto the collar's `pets` row — a
-/// rider who mounts at 100 and climbs off at 37 summons a pet at 37, not at
-/// the value stored when the pet was unsummoned onto the saddle.
 #[test]
 fn dismount_stores_the_drained_feed_on_the_collar_row() {
     let (mut world, _db, _l) = servitor_world();
@@ -247,7 +209,6 @@ fn dismount_stores_the_drained_feed_on_the_collar_row() {
         assert_eq!(p.mount_feed, full, "the pet's food carried onto the gauge");
     }
 
-    // The ride drains the gauge…
     world.player_mut(OWNER).mount_feed = 37;
     crate::game_loop::admin::mounts::dismount(&mut world, OWNER);
 
@@ -261,12 +222,6 @@ fn dismount_stores_the_drained_feed_on_the_collar_row() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// The pet/servitor window orders (`handlers/playeractions/*`)
-// ---------------------------------------------------------------------------
-
-/// `Pet.isUncontrollable()` — a pet whose hunger gauge has hit 0 ignores every
-/// order and says so.
 #[test]
 fn a_starving_pet_ignores_its_owner() {
     let (mut world, _db, _l) = servitor_world();
@@ -289,8 +244,6 @@ fn a_starving_pet_ignores_its_owner() {
     );
 }
 
-/// The Wolf out, and 5 Wolf Food in its **owner's** bag: the pet, the food's
-/// object id and the owner's client.
 fn pet_with_food(world: &mut World) -> (i32, i32, UnboundedReceiver<bytes::Bytes>) {
     let rx = ingame_caster(world, CID, OWNER, 0, 0);
     register_food(world, 100);
@@ -319,7 +272,6 @@ fn a_dead_pet_takes_nothing() {
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 0);
 }
 
-/// A load past the number limit is too heavy; it must not wrap into a light one.
 #[test]
 fn a_pet_refuses_a_load_past_the_number_limit() {
     const HEAVY: i32 = 9669;
@@ -393,9 +345,6 @@ fn a_full_pet_bag_refuses_a_new_item() {
     assert_eq!(pet_item_count(&world, WOLF_FOOD), 0);
 }
 
-/// A pet item with a reuse is stamped on the **pet** (F134: Java stamps the
-/// owner, so the pet's check never held) and a second use inside it is
-/// dropped silently.
 #[test]
 fn a_pet_item_reuse_is_stamped_on_the_pet() {
     let (mut world, _db, _l) = servitor_world();
@@ -420,13 +369,11 @@ fn a_pet_item_reuse_is_stamped_on_the_pet() {
         0
     );
 
-    world.tick += 20; // past the item flood protector
+    world.tick += 20;
     crate::game_loop::servitor::handle_pet_use_item(&mut world, CID, &body);
     assert_eq!(fed(&world, pet_oid), 150, "still cooling down");
 }
 
-/// A species that declares no food only warns when hungry
-/// (`YOUR_PET_IS_VERY_HUNGRY_PLEASE_BE_CAREFUL`); it is not unsummoned.
 #[test]
 fn a_hungry_pet_with_no_food_list_is_only_warned_about() {
     let (mut world, _db, _l) = servitor_world();
@@ -449,9 +396,6 @@ fn a_hungry_pet_with_no_food_list_is_only_warned_about() {
     ));
 }
 
-/// `PetStat.getPAtkSpd`/`getMAtkSpd` are halved while the pet is hungry, and
-/// `Pet.getRunSpeed`/`getWalkSpeed` while its bar is at 0; feeding it lifts
-/// both and sends `ExChangeNpcState(pet, 0x65)`.
 #[test]
 fn hunger_halves_attack_speed_and_starving_halves_speed() {
     let (mut world, _db, _l) = servitor_world();
@@ -460,7 +404,6 @@ fn hunger_halves_attack_speed_and_starving_halves_speed() {
     let full = *world.comp::<CombatStats>(pet_oid);
     let full_run = world.comp::<Speeds>(pet_oid).run_spd;
 
-    // One tick takes it under 55 % of 248: hungry, not starving.
     world.comp_mut::<PetOf>(pet_oid).fed = 140;
     crate::game_loop::servitor::handle_feed_tick(&mut world, pet_oid);
     assert_eq!(fed(&world, pet_oid), 130);
@@ -473,7 +416,6 @@ fn hunger_halves_attack_speed_and_starving_halves_speed() {
         "a hungry pet still runs at full speed"
     );
 
-    // The next one empties the bar; the roll to leave is held off.
     world.comp_mut::<PetOf>(pet_oid).fed = 5;
     world.force_roll(99);
     crate::game_loop::servitor::handle_feed_tick(&mut world, pet_oid);

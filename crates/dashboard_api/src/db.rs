@@ -1,10 +1,6 @@
-//! Data access against the live game database (SQLite or PostgreSQL) — one
-//! pool, four tables.
-//!
-//! `accounts` is writable in exactly two columns for players — plus, for the
-//! admin surface only, `accessLevel` restricted to values ≤ 0 (see `admin`).
-//! `characters` and `items` are read-only. `ip_bans` is admin-only and belongs
-//! to the dashboard (see `ip_bans`). See DASHBOARD.md §5.5 and §16.
+//! `accounts` is writable only in `password` and `email` for players, plus
+//! `accessLevel` at or below 0 for admins. `characters` and `items` are
+//! read-only; `ip_bans` belongs to the dashboard.
 
 pub mod accounts;
 pub mod admin;
@@ -16,14 +12,8 @@ use std::path::PathBuf;
 
 use entities::sea_orm::{ConnectionTrait, DatabaseBackend, Statement, Value};
 
-/// Tables this crate cannot run without.
 pub const REQUIRED_TABLES: [&str; 2] = ["accounts", "characters"];
 
-/// Pulls the filesystem path out of a `jdbc:sqlite:` URL.
-///
-/// Only used for diagnostics — `commons::db::init` does the real parsing. We
-/// re-derive it here so a failure can name the absolute path that was actually
-/// opened, which is the one fact that makes a misconfigured URL obvious.
 #[must_use]
 pub fn sqlite_path(jdbc_url: &str) -> Option<PathBuf> {
     let rest = jdbc_url
@@ -32,16 +22,14 @@ pub fn sqlite_path(jdbc_url: &str) -> Option<PathBuf> {
         .or_else(|| jdbc_url.strip_prefix("sqlite:"))?;
     let path = rest.split('?').next().unwrap_or(rest);
     if path.is_empty() || path.starts_with(':') {
-        return None; // ":memory:" and friends have no path
+        return None;
     }
     Some(PathBuf::from(path))
 }
 
-/// A raw statement for `db`'s backend, written once for both.
-///
-/// The SQL must be portable: identifiers in double quotes (both backends read
-/// them), no backend-only syntax, and `?` placeholders — which become `$1`,
-/// `$2`, … on PostgreSQL. A `?` inside a single-quoted literal is left alone.
+/// The SQL must be portable: double-quoted identifiers, no backend-only syntax,
+/// `?` placeholders (rewritten to `$n` on PostgreSQL, not inside a
+/// single-quoted literal).
 pub fn portable<C: ConnectionTrait>(db: &C, sql: &str, values: Vec<Value>) -> Statement {
     let backend = db.get_database_backend();
     let sql = match backend {

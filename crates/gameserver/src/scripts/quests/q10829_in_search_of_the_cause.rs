@@ -1,9 +1,3 @@
-//! In Search Of The Cause (10829) — port of
-//! `dist/game/data/scripts/quests/Q10829_InSearchOfTheCause/`: Seresin's
-//! question about the Garden of Spirits, carried past Belas and Ferin to
-//! Cyphona, once, from 100. F176 on the start button. F237: the last button
-//! paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::MinLevel,
@@ -22,10 +16,8 @@ const CYPHONIA: i32 = 34055;
 const MIN_LEVEL: i32 = 100;
 const SOE: i32 = 46158;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30657-00.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30657-02.htm", Show),
     ("30657-03.htm", Show),
@@ -38,7 +30,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (SERESIN, Created, "30657-01.htm"),
     (SERESIN, At(1), "30657-05.html"),

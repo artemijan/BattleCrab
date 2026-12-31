@@ -1,14 +1,3 @@
-//! Mithril Mine (instance template 138) — port of
-//! `dist/game/data/scripts/instances/MithrilMine/`, the instance of
-//! [`crate::scripts::quests::q10284_acquisition_of_divine_sword`]: Krun and Tarun hand over
-//! the antidote and send the player in; Kegor, fed it, faces five Mithril
-//! Millipedes, blessing the player every 30 s. With all five dead (memo
-//! state 3) he pays on the next talk; his death closes the mine.
-//!
-//! F207: only a millipede the player killed counted towards the five, so one
-//! that fell to Kegor left the fight without an end. The port counts every
-//! death.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10284_acquisition_of_divine_sword as q10284;
 
@@ -19,10 +8,8 @@ const TARUN: i32 = 32654;
 const BLESS_OF_SWORD: (i32, i32) = (6286, 1);
 const TEMPLATE_ID: i32 = 138;
 
-/// Kegor's script values: fed and fighting, then saved.
 const FIGHTING: i32 = 1;
 const SAVED: i32 = 2;
-/// An `attackers` millipede's script value.
 const ATTACKER: i32 = 1;
 const ATTACKERS: i64 = 5;
 
@@ -31,7 +18,7 @@ const I_CAN_FINALLY_TAKE_A_BREATHER: i32 = 1_801_099;
 
 pub struct MithrilMine;
 
-/// 10284's memo state, 0 unless it is in progress.
+/// 0 unless 10284 is in progress.
 fn memo(ctx: &mut QuestCtx) -> i32 {
     ctx.with_other_quest(q10284::QUEST_NAME, |qs| {
         if qs.has_qs() && qs.is_started() {
@@ -45,7 +32,6 @@ fn memo(ctx: &mut QuestCtx) -> i32 {
 
 impl QuestScript for MithrilMine {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -120,8 +106,8 @@ impl QuestScript for MithrilMine {
                 {
                     ctx.npc_cast(kegor, player, BLESS_OF_SWORD.0, BLESS_OF_SWORD.1);
                 }
-                // Java re-arms whatever the script value, until Kegor leaves
-                // the world (`onDecay` stops his timers).
+                // Re-armed whatever Kegor's script value, until he leaves the
+                // world.
                 if ctx.npc_location(kegor).is_some() {
                     ctx.add_timer("BUFF", 30_000, kegor, player);
                 }

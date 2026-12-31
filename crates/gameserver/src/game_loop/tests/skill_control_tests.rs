@@ -1,6 +1,3 @@
-//! `BlockSkill`, `DisableSkill`, `SkillTurningOverTime`, `TransferHate` and
-//! `HpCpHeal`, from the Essence branch.
-
 use super::abnormal_time_change_tests::world;
 use super::*;
 use data::model::components::combat::Casting;
@@ -12,7 +9,6 @@ use data::model::skill::effects::SkillEffect;
 const PLAYER: i32 = 3001;
 const OTHER: i32 = 3002;
 
-/// A timed copy of `effect` under its own id.
 fn buff(world: &mut World, id: i32, effect: SkillEffect) -> Skill {
     let s = Skill {
         id,
@@ -26,8 +22,6 @@ fn buff(world: &mut World, id: i32, effect: SkillEffect) -> Skill {
     s
 }
 
-/// `BlockSkill` refuses a skill of a listed magic type or id, and nothing
-/// else.
 #[test]
 fn block_skill_refuses_the_listed_skills() {
     let (mut world, _rx) = world();
@@ -60,7 +54,6 @@ fn block_skill_refuses_the_listed_skills() {
     assert!(!effects::skill_use_blocked(&world, PLAYER, &magic));
 }
 
-/// `DisableSkill` locks the known skills for the buff's length.
 #[test]
 fn disable_skill_locks_known_skills_while_it_lasts() {
     let (mut world, _rx) = world();
@@ -94,8 +87,6 @@ fn casting(world: &mut World, oid: i32, skill_id: i32) {
         .add_components(&oid, Casting(cast_of(skill_id, PLAYER)));
 }
 
-/// `breakCast` stops only a magic skill: Wind Strike (1177) breaks, Power
-/// Strike (3) does not.
 #[test]
 fn break_cast_stops_only_magic() {
     let (mut world, _rx) = world();
@@ -108,9 +99,6 @@ fn break_cast_stops_only_magic() {
     assert!(!world.objects.has_component::<Casting>(&OTHER));
 }
 
-/// Shift Target: a mob's hate of the caster moves onto the effected. With the
-/// caster all it hated, `reduceHate`'s tail clears the list first, so the
-/// caster's entry is gone.
 #[test]
 fn shift_target_moves_the_hate() {
     let (mut world, _rx) = world();
@@ -136,7 +124,6 @@ fn shift_target_moves_the_hate() {
     assert_eq!(aggro.0.get(&OTHER).map(|i| i.hate), Some(500.0));
 }
 
-/// `HpCpHeal`: what HP cannot take spills into CP, each with its line.
 #[test]
 fn hp_cp_heal_spills_into_cp() {
     let (mut world, [mut a, mut b]) = world();

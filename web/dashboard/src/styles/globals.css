@@ -1,25 +1,16 @@
 @import "tailwindcss";
 
-/* `dark:` follows the theme toggle, not the OS. Tailwind's default is
-   `prefers-color-scheme`, which left every `dark:` class in light colours
-   whenever someone picked dark on a light-mode OS (and vice versa). */
+/* `dark:` follows the theme toggle, not the OS. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
-/* ---------------------------------------------------------------------------
-   Design tokens.
-
-   Palette is the Ukrainian flag: blue carries the UI, yellow is the accent and
-   is used sparingly — primary actions, focus rings, and highlights. Yellow on
-   blue is a very loud pairing, so the discipline is: one yellow element per
-   view, everything else blue or neutral.
-   --------------------------------------------------------------------------- */
+/* Blue carries the UI. Yellow is loud on blue: one yellow element per view. */
 @theme {
   --color-brand-50: #eaf2ff;
   --color-brand-100: #d3e4ff;
   --color-brand-200: #a8c8ff;
   --color-brand-300: #74a6ff;
   --color-brand-400: #3d81f5;
-  --color-brand-500: #0057b7; /* flag blue */
+  --color-brand-500: #0057b7;
   --color-brand-600: #004795;
   --color-brand-700: #003a7a;
   --color-brand-800: #002c5c;
@@ -30,7 +21,7 @@
   --color-accent-100: #fff4bf;
   --color-accent-200: #ffe985;
   --color-accent-300: #ffdd4d;
-  --color-accent-400: #ffd700; /* flag yellow */
+  --color-accent-400: #ffd700;
   --color-accent-500: #e8bf00;
   --color-accent-600: #bd9800;
   --color-accent-700: #8f7200;
@@ -41,12 +32,6 @@
   --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
 }
 
-/* ---------------------------------------------------------------------------
-   Theme surfaces.
-
-   Both themes are defined explicitly rather than relying on `prefers-color-
-   scheme` alone, because the toggle has to be able to override the OS.
-   --------------------------------------------------------------------------- */
 :root,
 :root[data-theme="light"] {
   color-scheme: light;
@@ -69,16 +54,11 @@
   --field-bg: rgba(255, 255, 255, 0.75);
   --field-border: rgba(0, 87, 183, 0.18);
 
-  /* "You are here" aura (.aura): a tinted fill, a hairline brand ring and a
-     soft blue halo. On the light page the halo has to be darker and tighter
-     than in dark mode, where a wide glow reads easily against near-black. */
   --aura-bg: rgba(0, 87, 183, 0.1);
   --aura-ring: rgba(0, 87, 183, 0.35);
   --aura-glow: 0 0 14px 0 rgba(0, 87, 183, 0.32), 0 0 30px 2px rgba(61, 129, 245, 0.18);
 
-  /* Monitoring charts (components/LineChart). Distinct hues rather than
-     shades of brand blue: two lines on one chart must read apart at a
-     glance, including for red-green colour blindness (blue/amber first). */
+  /* Chart lines must read apart with red-green colour blindness too. */
   --chart-1: #0057b7;
   --chart-2: #d97706;
   --chart-3: #059669;
@@ -120,33 +100,18 @@
   --chart-grid: rgba(255, 255, 255, 0.07);
 }
 
-/* ---------------------------------------------------------------------------
-   Base
-   --------------------------------------------------------------------------- */
 @layer base {
   * {
-    /* Theme switching animates surfaces rather than snapping. Deliberately not
-       `transition: all` — that would drag layout properties into the animation
-       and make every hover janky.
-
-       This MUST stay inside `@layer base`. Unlayered rules beat layered ones in
-       the cascade, so while this was unlayered it silently overrode the
-       `transition-*` utility on *every* element: computed transition-property
-       came out as this list no matter what a component asked for, and every
-       hover effect in the app snapped instead of easing. */
+    /* Must stay in `@layer base`: unlayered, it overrides every `transition-*`
+       utility. */
     transition:
       background-color 0.35s var(--ease-out-soft),
       border-color 0.35s var(--ease-out-soft),
       color 0.25s var(--ease-out-soft);
   }
 
-  /* Taps on controls must fire immediately. Pinch-zoom stays enabled site-wide
-     (the viewport meta deliberately has no maximum-scale — see the
-     mobile-input-zoom test), which leaves double-tap-to-zoom active too, and
-     iOS Safari holds every tap ~350ms to rule the double-tap out. That read as
-     "closing takes a while" on the dialog and menu close buttons.
-     `manipulation` disables only double-tap-to-zoom on the controls
-     themselves, so the click fires on touchend and pinch-zoom is untouched. */
+  /* iOS Safari delays taps ~350ms to rule out a double-tap zoom. This stops
+     that and keeps pinch-zoom. */
   a,
   button,
   input,
@@ -173,9 +138,6 @@ body {
   overflow-x: hidden;
 }
 
-/* The ambient background: three slow-drifting colour fields behind everything.
-   `position: fixed` keeps them out of the scroll flow so they never cause a
-   scrollbar or repaint on scroll. */
 .bg-field {
   position: fixed;
   inset: 0;
@@ -219,20 +181,8 @@ body {
   animation: drift-c 38s var(--ease-out-soft) infinite alternate;
 }
 
-/* Phones get the same design built from cheap primitives. Two GPU-heavy
-   pieces made iOS Safari queue taps for seconds and cook the phone, because it
-   re-evaluates them on far more frames than it strictly needs to (any
-   invalidation — tap highlight, URL-bar resize, a 1px scroll — cascades into
-   them; the desktop echo of this is the 133ms-stall story in Layout.tsx's
-   Brand comment):
-     - the drifting blobs: three huge `filter: blur(90px)` layers, animated,
-       forcing every backdrop-filter above them to re-blur continuously;
-     - the glass itself: large-radius backdrop blurs on header/dialog/menu.
-   Below, blobs keep their colours as pre-faded radial gradients (visually the
-   soft field, costing a plain paint) and glass trades its blur for a more
-   opaque surface. `pointer: coarse` is the media feature that means
-   phone/tablet rather than guessing from width. These are unlayered on
-   purpose — they must beat the `@utility` definitions above. */
+/* Big animated blurs and backdrop filters made iOS Safari queue taps for
+   seconds. Unlayered to beat the `@utility` rules. */
 @media (pointer: coarse) {
   .bg-field span {
     animation: none;
@@ -249,20 +199,14 @@ body {
     background: radial-gradient(circle closest-side, var(--blob-c), transparent);
   }
 
-  /* Glass survives, at half the radius. What hung the phone was blurring an
-     already-filtered animated backdrop at 22–28px; over the flat gradient
-     field above, a 14px blur is within budget. If phones ever hang again,
-     this is the dial: cheaper is `none` plus an opaque
-     color-mix(in srgb, var(--page-bg) 85%, transparent) background. */
+  /* 14px is within a phone's budget; 22px and up over animated blobs hung it. */
   .glass,
   .glass-strong {
     backdrop-filter: blur(14px) saturate(160%);
     -webkit-backdrop-filter: blur(14px) saturate(160%);
   }
 
-  /* The one blur that stays gone: a full-viewport backdrop-filter is the
-     single most expensive rect there is, and the 60% dim carries the modal
-     separation on its own. */
+  /* A full-viewport backdrop-filter is too expensive for a phone. */
   dialog::backdrop {
     backdrop-filter: none;
     -webkit-backdrop-filter: none;
@@ -285,9 +229,6 @@ body {
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Glass
-   --------------------------------------------------------------------------- */
 @utility glass {
   background: var(--surface);
   border: 1px solid var(--surface-border);
@@ -304,8 +245,6 @@ body {
   box-shadow: var(--surface-shadow);
 }
 
-/* Hairline highlight along the top edge — the detail that reads as "glass"
-   rather than "translucent rectangle". */
 @utility glass-sheen {
   position: relative;
 }
@@ -330,15 +269,7 @@ body {
   opacity: 0.28;
 }
 
-/* ---------------------------------------------------------------------------
-   Aura — marks the selected item in a set (header nav, admin tabs, the
-   monitoring server cards). Colour alone was too faint to spot at a glance;
-   the halo reads in both themes and on a phone held at arm's length.
-
-   Deliberately unlayered, like `dialog:modal` below: it must replace the
-   `glass` shadow on a selected card, and an unlayered rule beats any
-   utility regardless of source order.
-   --------------------------------------------------------------------------- */
+/* Unlayered so it replaces the `glass` shadow. */
 .aura {
   background-color: var(--aura-bg);
   box-shadow:
@@ -346,7 +277,6 @@ body {
     var(--aura-glow);
 }
 
-/* The card variant keeps the glass surface and border, and rings it instead. */
 .aura-card {
   border-color: var(--aura-ring);
   box-shadow:
@@ -355,9 +285,6 @@ body {
     var(--surface-shadow);
 }
 
-/* ---------------------------------------------------------------------------
-   Motion
-   --------------------------------------------------------------------------- */
 @keyframes rise {
   from {
     opacity: 0;
@@ -406,9 +333,6 @@ body {
   animation: rise 0.55s var(--ease-out-soft) both;
 }
 
-/* A quieter rise for content swapped *inside* an already-open surface (tab
-   panes): shorter travel and duration than the entrance animation, so the
-   switch reads as the same surface changing, not a new one arriving. */
 @keyframes rise-soft {
   from {
     opacity: 0;
@@ -428,8 +352,6 @@ body {
   animation: fade 0.4s var(--ease-out-soft) both;
 }
 
-/* Staggering children by index keeps a list from arriving all at once, which is
-   what makes the entrance read as deliberate rather than as a page reflow. */
 .stagger > * {
   animation: rise 0.5s var(--ease-out-soft) both;
 }
@@ -458,8 +380,6 @@ body {
   animation-delay: 0.46s;
 }
 
-/* Everything above is decoration. Users who ask for less motion get none of it —
-   including the ambient background, which is the most distracting piece. */
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
@@ -475,21 +395,12 @@ body {
   }
 }
 
-/* ---------------------------------------------------------------------------
-   Modal dialogs anchor to the viewport, not the document. Chrome's UA sheet
-   positions <dialog> absolutely, and Tailwind's `.fixed` cannot override it
-   from inside @layer utilities — so a dialog opened from a scrolled page
-   would hang above the fold. Deliberately unlayered: that is what lets it
-   win. Centering (inset-0, m-auto) still comes from utilities on the element.
-   --------------------------------------------------------------------------- */
+/* Chrome's UA sheet positions <dialog> absolutely, so one opened on a scrolled
+   page would be off-screen. Unlayered: `.fixed` cannot override it. */
 dialog:modal {
   position: fixed;
 }
 
-/* ---------------------------------------------------------------------------
-   Focus — a single visible treatment everywhere, in accent yellow so it reads
-   against the blue UI.
-   --------------------------------------------------------------------------- */
 :where(a, button, input, select, textarea, [tabindex]):focus-visible {
   outline: 2px solid var(--color-accent-400);
   outline-offset: 2px;
@@ -501,7 +412,6 @@ dialog:modal {
   color: var(--text);
 }
 
-/* Scrollbar, dark-theme only — the light default is fine as-is. */
 :root[data-theme="dark"] ::-webkit-scrollbar {
   width: 10px;
   height: 10px;

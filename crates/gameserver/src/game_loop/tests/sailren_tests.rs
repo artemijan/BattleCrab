@@ -1,5 +1,3 @@
-//! Sailren — the dinosaur wave ladder.
-
 use super::baylor_tests::camera_shots;
 use super::*;
 use crate::game_loop::npc::bosses::sailren;
@@ -13,12 +11,10 @@ const VELOCIRAPTOR: i32 = 22218;
 const PTEROSAUR: i32 = 22199;
 const TREX: i32 = 22217;
 const CUBIC: i32 = 32107;
-/// A stand-in killer id — only used as an aggro key.
 const KILLER: i32 = 500;
 const STATUE_OID: i32 = NPC_OID + 90;
 const MOVIE: i32 = 32110;
 
-/// Shilen's Stone Statue beside the party's meeting point.
 fn statue(world: &mut World) -> i32 {
     add_test_npc(
         world,
@@ -38,7 +34,6 @@ fn sailren_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     combat_world_of(0.0, npcs.map(|id| (id, "Monster", 80, 10_000.0)))
 }
 
-/// The object ids of tagged wave mobs of `npc_id`.
 fn tagged(world: &mut World, npc_id: i32) -> Vec<i32> {
     let mut mobs = npcs_of(world, npc_id);
     mobs.retain(|oid| world.objects.has_component::<SailrenWaveMob>(oid));
@@ -53,25 +48,21 @@ fn the_wave_climbs_from_raptors_up_to_sailren() {
     let raptors = tagged(&mut world, VELOCIRAPTOR);
     assert_eq!(raptors.len(), 3, "three velociraptors enter");
 
-    // The first two deaths leave raptors standing → no Pterosaur yet.
     for &r in &raptors[..2] {
         mark_dead(&mut world, r);
         sailren::on_wave_kill(&mut world, KILLER, VELOCIRAPTOR);
     }
     assert_eq!(npc_count(&mut world, PTEROSAUR), 0, "raptors remain");
 
-    // The third clears them → the Pterosaur enters.
     mark_dead(&mut world, raptors[2]);
     sailren::on_wave_kill(&mut world, KILLER, VELOCIRAPTOR);
     assert_eq!(npc_count(&mut world, PTEROSAUR), 1, "pterosaur summoned");
 
-    // Pterosaur → Tyrannosaurus.
     let ptero = tagged(&mut world, PTEROSAUR)[0];
     mark_dead(&mut world, ptero);
     sailren::on_wave_kill(&mut world, KILLER, PTEROSAUR);
     assert_eq!(npc_count(&mut world, TREX), 1, "trex summoned");
 
-    // Trex falling arms Sailren's entrance (on a timer, not immediate).
     let trex = tagged(&mut world, TREX)[0];
     mark_dead(&mut world, trex);
     sailren::on_wave_kill(&mut world, KILLER, TREX);
@@ -113,7 +104,6 @@ fn sailren_enters_invulnerable_then_the_fight_begins() {
     );
 }
 
-/// A solo player can't start the fight — Java shows `32109-01.html`.
 #[test]
 fn a_solo_player_cannot_start_the_fight() {
     let (mut world, _db, _l) = sailren_world();
@@ -125,8 +115,6 @@ fn a_solo_player_cannot_start_the_fight() {
     );
 }
 
-/// 100, by the statue, leads 200, who stands at `(x, y)`, into the fight; what
-/// each is sent.
 fn party_enters_with_its_member_at(
     (x, y): (i32, i32),
 ) -> (World, [UnboundedReceiver<bytes::Bytes>; 2]) {
@@ -139,8 +127,6 @@ fn party_enters_with_its_member_at(
     (world, [leader_rx, member_rx])
 }
 
-/// Admitting a party teleports the leader's nearby members to the nest, and
-/// the three Velociraptors enter a minute later.
 #[test]
 fn admitting_a_party_teleports_members_and_arms_the_wave() {
     let (mut world, _rxs) = party_enters_with_its_member_at((26_050, -6_000));
@@ -157,8 +143,6 @@ fn admitting_a_party_teleports_members_and_arms_the_wave() {
     assert_eq!(tagged(&mut world, VELOCIRAPTOR).len(), 3, "the first wave");
 }
 
-/// While a party is inside, a second one is told the fight is on, even
-/// before the first wave (Java's `IN_FIGHT` is set at the entry).
 #[test]
 fn a_second_party_is_refused_before_the_first_wave() {
     let (mut world, _db, _l) = sailren_world();
@@ -184,8 +168,6 @@ fn a_second_party_is_refused_before_the_first_wave() {
     );
 }
 
-/// Sailren's death locks him for an hour (`32109-04.html`), the cube goes
-/// after five minutes, and the fight's clock ends with the zone emptied.
 #[test]
 fn sailren_dead_locks_the_statue_and_the_cube_is_gone_in_five_minutes() {
     let (mut world, _rxs) = party_enters_with_its_member_at((26_050, -6_000));
@@ -205,12 +187,10 @@ fn sailren_dead_locks_the_statue_and_the_cube_is_gone_in_five_minutes() {
         "the cube lasts five minutes"
     );
 
-    // The hour has passed.
     crate::game_loop::upkeep::global_vars::set(&mut world, sailren::RESPAWN_VAR, &0);
     assert_eq!(sailren::entry_refusal(&mut world, 100), None);
 }
 
-/// Ten minutes without a blow end the fight: `IN_FIGHT` is dropped.
 #[test]
 fn an_idle_fight_times_out() {
     let (mut world, _db, _l) = sailren_world();
@@ -221,19 +201,14 @@ fn an_idle_fight_times_out() {
     let statue = statue(&mut world);
     sailren::enter_party(&mut world, 100, statue);
     assert!(world.sailren.in_fight);
-    // A blow at four minutes keeps it going past the first check at ten...
     advance_ticks(&mut world, 2400);
     sailren::on_wave_mob_attacked(&mut world, 100);
     advance_ticks(&mut world, 3600);
     assert!(world.sailren.in_fight, "the blow counted");
-    // ...and the check after the tenth idle minute ends it.
     advance_ticks(&mut world, 3600);
     assert!(!world.sailren.in_fight, "timed out");
 }
 
-/// Round 6: Java gathers whoever stands within 1000 of the **statue** (3D),
-/// not of the leader: a member beside the leader but far from the statue
-/// stays behind.
 #[test]
 fn the_statue_gathers_who_stands_near_it() {
     let (world, _rxs) = party_enters_with_its_member_at((26_000, -4_500));
@@ -253,8 +228,6 @@ fn the_statue_gathers_who_stands_near_it() {
     );
 }
 
-/// Round 6: only the four pages Java lists are events; another `.html` name
-/// is not served.
 #[test]
 fn the_statue_serves_only_its_own_pages() {
     let (mut world, _db, _l) = sailren_world();
@@ -278,8 +251,6 @@ fn the_statue_serves_only_its_own_pages() {
     );
 }
 
-/// Round 6: the cube's `EXIT` is `TeleportWhereType.TOWN` — the town the map
-/// region names for where the player stands, not a fixed point.
 #[test]
 fn the_cube_sends_survivors_to_the_nearest_town() {
     let (mut world, _db, _l) = sailren_world();
@@ -291,7 +262,6 @@ fn the_cube_sends_survivors_to_the_nearest_town() {
             respawn_points: vec![town],
             tiles: vec![tile],
         };
-    // The nest's own map tile, and the one north of it.
     let (x, y) = data::MapRegionData::tile_of(27_549, -6_638);
     world.data.map_region = data::MapRegionData::from_regions(vec![
         region("elsewhere", (x, y - 1), (1_000, 2_000, -30)),
@@ -307,9 +277,6 @@ fn the_cube_sends_survivors_to_the_nearest_town() {
     assert_eq!((p.x, p.y), (5_000, 6_000), "the town of the nest's region");
 }
 
-/// Round 6: Sailren's intro — the pivot 32110 30 above him, the opening shot,
-/// `CAMERA_1` 4.1 s later, then every 3 s, the last 7 s after the fifth; the
-/// pivot keeps casting 5090 every 2 s and is gone after 26 s.
 #[test]
 fn sailren_enters_with_his_cinematic() {
     let (mut world, _db, _l) = sailren_world();

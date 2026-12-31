@@ -1,12 +1,3 @@
-//! Across the Death Line (10561) — port of
-//! `dist/game/data/scripts/quests/Q10561_AcrossTheDeathLine/`: Herphah's
-//! second lesson, the death penalty, and the second amity level with the
-//! Adventure Guild.
-//!
-//! F176 on the start button. F223: the buttons worked at any step, the reward
-//! among them, and Penny gave 200 amity points at every word with them, as
-//! many as one cared to ask for. They give them once to each character.
-
 use crate::game_loop::helpers::{player_var_int, set_player_var_int};
 use crate::game_loop::quests::tables::{
     Cond::{Finished, LevelIn},
@@ -22,10 +13,8 @@ use data::enums::Faction;
 pub const QUEST_NAME: &str = "Q10561_AcrossTheDeathLine";
 
 const TALISMAN_DESTRUCTION: i32 = 34985;
-/// The player variable of one who has had Penny's points.
 const POINTS_GIVEN: &str = "Q10561_POINTS_GIVEN";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (LevelIn(LEVELS), "noLevel.html"),
     (Finished(WANDERING_KNIGHT), "34362-99.html"),
@@ -61,13 +50,10 @@ impl QuestScript for Q10561AcrossTheDeathLine {
         match (event, ctx.cond()) {
             ("34362-02.htm" | "34362-03.htm", _) | ("34362-05.html" | "34362-06.html", 1) => {}
             ("34362-04.htm", _) => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows (the help too); a failed offer is refused (J,
-                // fixed: Java starts).
                 if ctx.is_created() && self.start_condition_html(ctx).is_some() {
                     return None;
                 }
-                // The client's help on the death penalty.
+                // The client's help page on the death penalty.
                 ctx.tutorial_show_id(60);
                 if ctx.is_created() {
                     ctx.start_quest();

@@ -1,8 +1,3 @@
-//! The Finest Food (623) — `quests/Q00623_TheFinestFood`. Jeremy (31521, level
-//! 71+) wants 100 each of Leaf of Flava / Buffalo Meat / Horn of Antelope from
-//! the thermal beasts on the Plains of the Lizardmen. Turn-in (`31521-06`) rolls
-//! a weighted 1000-slot reward table (accessories or adena + XP/SP) and exits;
-//! the quest is repeatable.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const JEREMY: i32 = 31521;
@@ -13,13 +8,11 @@ const LEAF_OF_FLAVA: i32 = 7199;
 const BUFFALO_MEAT: i32 = 7200;
 const HORN_OF_ANTELOPE: i32 = 7201;
 const REQUIRED_EACH: i64 = 100;
-// Rewards.
 const RING_OF_AURAKYRA: i32 = 6849;
 const SEALED_SANDDRAGONS_EARING: i32 = 6847;
 const DRAGON_NECKLACE: i32 = 6851;
 const MIN_LEVEL: i32 = 71;
 
-/// `MONSTER_DROPS`: which beast drops which ingredient.
 fn drop_for(npc_id: i32) -> Option<i32> {
     match npc_id {
         THERMAL_BUFFALO => Some(BUFFALO_MEAT),
@@ -117,10 +110,8 @@ impl QuestScript for Q00623TheFinestFood {
                         ctx.give_adena(25000, true);
                         ctx.reward_items(DRAGON_NECKLACE, 1);
                     } else {
-                        // J, fixed: Java's last band is `random < 940`, so a
-                        // 940–999 roll (6%) took the 300 ingredients and paid
-                        // nothing. The three item bands keep their odds; the
-                        // last band, the plain adena + XP prize, takes the rest.
+                        // The last band takes every remaining roll, so no
+                        // turn-in goes unpaid.
                         ctx.give_adena(73000, true);
                         ctx.add_exp_and_sp(230_000, 18200);
                     }
@@ -138,7 +129,6 @@ impl QuestScript for Q00623TheFinestFood {
         let Some(item) = drop_for(ctx.npc_id) else {
             return;
         };
-        // `getRandomPartyMemberState(killer, 1, 3, npc)`.
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }

@@ -1,14 +1,3 @@
-//! Let's Go To The Central Square (10320) — port of
-//! `dist/game/data/scripts/quests/Q10320_LetsGoToTheCentralSquare/`, the first
-//! step of Talking Island's newbie chain.
-//!
-//! Pantheon sends the player to Theodore in the central square.
-//!
-//! Not ported on purpose: Java flags a new non-Ertheia character
-//! (`TI_presentation_movie`) and plays the island's presentation movie (101 /
-//! 102) on the first walk into the square's zone (200034). Nothing in the
-//! quest depends on it.
-
 use crate::game_loop::quests::tables::POINT_THE_ARROW;
 use crate::game_loop::quests::tables::{
     ANY, Button,
@@ -23,21 +12,17 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q10320_LetsGoToTheCentralSquare";
 
-// NPCs
 const PANTHEON: i32 = 32972;
 const THEODORE: i32 = 32975;
 
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MaxLevel(MAX_LEVEL), "32972-01a.html"),
     (NotRace(ERTHEIA), "32972-01b.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (PANTHEON, Created, "32972-01.htm"),
     (PANTHEON, Started, "32972-04.html"),
@@ -47,15 +32,12 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, "32975-03.html"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("32972-03.html", AcceptWith(POINT_THE_ARROW)),
     ("32972-02.htm", Show),
     ("32975-02.html", DoWhen(Started, &[ExpSp(84, 5), Finish])),
 ];
 
-/// [`QuestCtx::press`], showing a tutorial window along with one of the pages.
-/// Also Qualifications of the Seeker (10321).
 pub(in crate::scripts) fn press_and_guide(
     ctx: &mut QuestCtx,
     buttons: &[Button],

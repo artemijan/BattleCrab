@@ -1,19 +1,3 @@
-//! `LongTimeEvent`, the seasonal events between two dates, with the two
-//! managers it drives: `EventDropManager` and `EventShrineManager`.
-//!
-//! Every `events/<Name>/config.xml` loads at boot. An event inside its
-//! `active` period starts at once, one still to come is scheduled, and one
-//! already over only destroys its `destroyItemsOnEnd` items. While one is on,
-//! its NPCs stand, its drops fall, its `onEnter` line greets whoever logs in
-//! and, if it has them, the shrines of the towns are lit.
-//!
-//! The dates are midnight UTC: the port keeps no time zone. `respawnTime` is
-//! not read: no config sets one.
-//!
-//! F262: the drops depended on the hour the event began, so a drop period that
-//! opened later never did, and one that closed early never ended; and the end
-//! of one event put out the shrines of another.
-
 use quick_xml::events::{BytesStart, Event};
 use tracing::{info, warn};
 
@@ -26,7 +10,6 @@ use crate::game_loop::world::World;
 use data::xml;
 use db::DbCommand;
 
-/// The scripts of the `events` folder that are a `LongTimeEvent`, by class.
 pub(crate) const EVENT_SCRIPTS: &[&str] = &[
     "BirthOfDraco",
     "DandysDragonWeapons",
@@ -48,13 +31,11 @@ pub(crate) const EVENT_SCRIPTS: &[&str] = &[
     "ThePowerOfLove",
 ];
 
-/// One `<droplist><add>` (Java `EventDropHolder`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct EventDrop {
     pub item_id: i32,
     pub min: i64,
     pub max: i64,
-    /// Percent, `0..=100`.
     pub chance: f64,
     pub min_level: i32,
     pub max_level: i32,
@@ -62,7 +43,6 @@ pub struct EventDrop {
     pub monster_ids: Vec<i32>,
 }
 
-/// One `<spawnlist><add>`.
 #[derive(Debug, Clone, PartialEq)]
 pub struct EventSpawn {
     pub npc_id: i32,
@@ -72,12 +52,9 @@ pub struct EventSpawn {
     pub heading: i32,
 }
 
-/// One script's `LongTimeEvent` state.
 #[derive(Debug, Clone, Default)]
 pub struct LongTimeEvent {
-    /// The script (directory) name, Java `getName()`.
     pub script: &'static str,
-    /// The config's `name` attribute.
     pub name: String,
     /// Epoch millis; `None` when the config had no readable period.
     pub start: Option<i64>,
@@ -103,21 +80,17 @@ impl LongTimeEvents {
         self.events.iter().find(|e| e.script == script)
     }
 
-    /// `isEventPeriod()` for a script; `false` when it never loaded.
     pub(crate) fn is_event_period(&self, script: &str) -> bool {
         self.get(script).is_some_and(|e| e.active)
     }
 
-    /// `EventShrineManager.areShrinesEnabled()`.
     pub(crate) fn shrines_enabled(&self) -> bool {
         self.events.iter().any(|e| e.active && e.enable_shrines)
     }
 }
 
-/// `dd MM yyyy` at midnight UTC. `None` for anything else (Java logs
-/// `Invalid Date Format`). `SimpleDateFormat` is lenient: a day or month past
-/// its end rolls over into the next (`31 02` is the 3rd of March, `00 05` the
-/// last of April, month `13` January of the next year) (round 15).
+/// `dd MM yyyy` at midnight UTC, `None` otherwise. Parsing is lenient: a day or
+/// month past its end rolls over (`31 02` is 3 March).
 fn parse_date(s: &str) -> Option<i64> {
     let parts: Vec<&str> = s.trim().split(' ').collect();
     let [d, m, y] = parts.as_slice() else {
@@ -136,8 +109,7 @@ fn parse_date(s: &str) -> Option<i64> {
     Some((first + d - 1) * MILLIS_PER_DAY)
 }
 
-/// `parseDateRange`, after the length check picked the format: an 11-char
-/// `dd MM-dd MM` gets the current year on both ends.
+/// An 11-character `dd MM-dd MM` gets the current year on both ends.
 fn parse_period(period: &str, current_year: i64) -> Option<(i64, i64)> {
     let full = match period.len() {
         21 => period.to_string(),
@@ -163,8 +135,6 @@ fn within(now: i64, start: i64, end: i64) -> bool {
     now >= start && now <= end
 }
 
-/// The numbers a config entry must have, by attribute name; a missing or
-/// malformed one is logged and the entry is to be skipped.
 fn number_attrs<const N: usize>(
     e: &BytesStart,
     names: [&str; N],
@@ -182,8 +152,6 @@ fn number_attrs<const N: usize>(
     Some(values)
 }
 
-/// `loadConfig`'s `parseDocument`. `item_known`/`npc_known` stand in for the
-/// `ItemData`/`NpcData` template checks.
 pub(crate) fn parse_config(
     script: &'static str,
     content: &str,
@@ -234,7 +202,6 @@ pub(crate) fn parse_config(
                 ev.drop_start = Some(s);
                 ev.drop_end = Some(t);
             }
-            // The drop period must sit inside the active one.
             let early = matches!((ev.drop_start, ev.start), (Some(d), Some(s)) if d < s);
             let late = matches!((ev.drop_end, ev.end), (Some(d), Some(e)) if d > e);
             if early || late {
@@ -359,8 +326,6 @@ pub(crate) fn parse_config(
     ev
 }
 
-/// Every script's constructor: read the config, then start, schedule or
-/// retire the event.
 pub(crate) fn init_all(world: &mut World, now: i64) {
     for script in EVENT_SCRIPTS {
         let path = format!("{}data/scripts/events/{script}/config.xml", world.data.root);
@@ -382,7 +347,6 @@ pub(crate) fn init_all(world: &mut World, now: i64) {
     }
 }
 
-/// The `LongTimeEvent` constructor after `loadConfig`.
 pub(crate) fn init_one(world: &mut World, ev: LongTimeEvent, now: i64) -> usize {
     let idx = world.long_time_events.events.len();
     let (start, end) = (ev.start, ev.end);
@@ -407,7 +371,6 @@ pub(crate) fn init_one(world: &mut World, ev: LongTimeEvent, now: i64) -> usize 
     idx
 }
 
-/// `startEvent`, with what the scripts add to it.
 pub(crate) fn start_event(world: &mut World, idx: usize, now: i64) {
     let Some(ev) = world.long_time_events.events.get_mut(idx) else {
         return;
@@ -433,7 +396,6 @@ pub(crate) fn start_event(world: &mut World, idx: usize, now: i64) {
     (world.script_hooks.long_time_event_started)(world, script);
 }
 
-/// `stopEvent`.
 pub(crate) fn stop_event(world: &mut World, idx: usize) {
     let Some(ev) = world.long_time_events.events.get_mut(idx) else {
         return;
@@ -446,11 +408,6 @@ pub(crate) fn stop_event(world: &mut World, idx: usize) {
     }
 }
 
-/// `destroyItemsOnEnd`: whoever is online loses them all, then the rows go.
-///
-/// J, fixed: Java calls `destroyItemByItemId(…, -1, …, sendMessage = true)`
-/// on every online player, so each one who holds none is told
-/// `INCORRECT_ITEM_COUNT_2`. Only the holders are touched here.
 fn destroy_items_on_end(world: &mut World, idx: usize) {
     let ids = world.long_time_events.events[idx]
         .destroy_items_on_end
@@ -467,7 +424,6 @@ fn destroy_items_on_end(world: &mut World, idx: usize) {
     }
 }
 
-/// What falls now.
 pub(crate) fn live_drops(world: &World, now: i64) -> Vec<EventDrop> {
     world
         .long_time_events
@@ -483,8 +439,6 @@ pub(crate) fn live_drops(world: &World, now: i64) -> Vec<EventDrop> {
         .collect()
 }
 
-/// `AnnouncementsTable.showAnnouncements`, of the events': the player's name
-/// is the speaker.
 pub(crate) fn greet(world: &World, client_id: u32, name: &str) {
     for ev in &world.long_time_events.events {
         if ev.active && !ev.on_enter_msg.is_empty() {

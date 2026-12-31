@@ -1,6 +1,3 @@
-//! The quests that listen for items: `ON_PLAYER_ITEM_ADD` and
-//! `ON_ITEM_CREATE`.
-
 use super::*;
 use crate::game_loop::testutils::story::{MATE, PLAYER, SPOT, give_quest, ti_world};
 
@@ -8,9 +5,6 @@ const Q10766: &str = "Q10766_ANewCraft";
 const AIR_STONE: i32 = 39461;
 const WINDY_HEALING_POTION_1: i32 = 39466;
 
-/// An item that reaches the player any other way (a GM's, a trade) still
-/// runs 743's `ON_PLAYER_ITEM_ADD` listener, at the end of the tick as
-/// Java's `notifyEventAsync`.
 #[test]
 fn an_item_from_anywhere_runs_the_item_add_listener() {
     const Q743: &str = "Q00743_AtTheAltarOfOblivion";
@@ -23,7 +17,6 @@ fn an_item_from_anywhere_runs_the_item_add_listener() {
     assert_eq!(quest_cond(&world, PLAYER, Q743), Some(2));
 }
 
-/// 10766's `ON_ITEM_CREATE` fires for a new instance made outside alchemy.
 #[test]
 fn a_new_instance_runs_the_item_create_listener() {
     let (mut world, _rx) = ti_world(85);
@@ -34,7 +27,6 @@ fn a_new_instance_runs_the_item_create_listener() {
     assert_eq!(quest_cond(&world, PLAYER, Q10766), Some(4));
 }
 
-/// Making the air stone, the potion already made, moves A New Craft on.
 #[test]
 fn a_new_craft_moves_on_when_the_stone_is_made() {
     let (mut world, _rx) = ti_world(85);
@@ -47,7 +39,6 @@ fn a_new_craft_moves_on_when_the_stone_is_made() {
     assert_eq!(quest_cond(&world, PLAYER, Q10766), Some(4));
 }
 
-/// The thousandth of the last potion moves A Whole New Level of Alchemy on.
 #[test]
 fn the_last_potion_made_moves_the_alchemy_quest_on() {
     const Q10767: &str = "Q10767_AWholeNewLevelOfAlchemy";
@@ -63,9 +54,6 @@ fn the_last_potion_made_moves_the_alchemy_quest_on() {
     assert_eq!(quest_cond(&world, PLAYER, Q10767), Some(2));
 }
 
-/// A stackable item traded to a player without a stack of it is a new
-/// instance there (`ON_ITEM_CREATE` as well as the add); onto a stack they
-/// already hold it only grows it, and Java fires nothing.
 #[test]
 fn a_traded_stack_is_a_new_instance_unless_it_merges() {
     let (mut world, _rx) = ti_world(85);

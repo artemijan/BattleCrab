@@ -1,34 +1,20 @@
-//! Find Glittering Jewelry (35) — `quests/Q00035_FindGlitteringJewelry`,
-//! Salvation's level-85 version. Ellie sends the player to Felton, then wants
-//! ten Rough Jewels from Alligators; with 95 Iron Ore, 385 Accessory Gems and
-//! 405 Armor Fragments she makes the Jewel Box.
-//!
-//! As in Java, the events check no cond and the quest has no prerequisite.
-//! F58 (see `q00034_in_search_of_cloth`): the jewel goes to the party member
-//! picked, not to the killer.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills::{self, PartyDrop};
 
-// NPCs
 const ELLIE: i32 = 30091;
 const FELTON: i32 = 30879;
-// Monster
 const ALLIGATOR: i32 = 20135;
-// Items
 const ACCESSORY_GEM: i32 = 36556;
 const IRON_ORE: i32 = 36521;
 const ARMOR_FRAGMENT: i32 = 36551;
 const JEWEL_BOX: i32 = 7077;
 const ROUGH_JEWEL: i32 = 7162;
-// Misc
 const MIN_LEVEL: i32 = 85;
 const JEWEL_COUNT: i64 = 10;
 const IRON_ORE_COUNT: i64 = 95;
 const ACCESSORY_GEM_COUNT: i64 = 385;
 const ARMOR_FRAGMENT_COUNT: i64 = 405;
 
-/// A coin flip decides.
 const DROPS: &[PartyDrop] = &[PartyDrop {
     from: &[ALLIGATOR],
     cond: 2,
@@ -110,8 +96,6 @@ impl QuestScript for Q00035FindGlitteringJewelry {
         }
         match event {
             "30091-03.htm" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; a failed offer is refused (J, fixed: Java starts).
                 if ctx.is_created() {
                     if ctx.player_level() < MIN_LEVEL {
                         return None;

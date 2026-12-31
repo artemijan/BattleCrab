@@ -1,18 +1,3 @@
-//! The Prison of Darkness (instance 159), where Spezion sleeps — port of
-//! `dist/game/data/scripts/instances/PrisonOfDarkness/PrisonOfDarkness.java`.
-//!
-//! The portal scatters a party of seven over the Garden of Genesis. Everyone
-//! leaves a record at the escape device, which keeps moving until they have,
-//! and the party goes on together: past three time bombs, each of which opens
-//! one door, closes the last and calls guards, and past Spezion's Pawn, to
-//! the Lattice and the lair. There Josephina wakes Spezion.
-//!
-//! F219: the instance did not end with Spezion's death; Josephina's page that
-//! lets the player out never showed, and its button left them in the
-//! instance; a bomb could be set off again and again; a bomb of the second
-//! floor was also placed under the first; and whoever left the garden without
-//! a record kept all the others in it.
-
 use crate::game_loop::combat::death::teleport_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::distance::within_3d;
@@ -26,7 +11,7 @@ const SPEZION: i32 = 25779;
 const HEADSTONE: i32 = 32945;
 const ESCAPE_DEVICE: i32 = 32947;
 const PORTAL: i32 = 32944;
-/// Each with the door it closes, the one it opens and the guards it calls.
+/// Bomb, the door it closes, the one it opens and the guards it calls.
 const TIME_BOMBS: [(i32, Option<i32>, i32, &str); 3] = [
     (32951, None, 26_190_001, "timebomb_1_guards"),
     (32952, Some(26_190_001), 26_190_006, "timebomb_2_guards"),
@@ -40,7 +25,6 @@ const JOSEPHINA: i32 = 32956;
 const LIZARDS: [i32; 3] = [19018, 19019, 19020];
 
 const GIANT_CANNONBALL: i32 = 17611;
-/// The lizards' spell.
 const TELEPORT: i32 = 14139;
 const MOVIE_SPEZION_WAKES: i32 = 53;
 
@@ -83,7 +67,6 @@ const LIZARD_SPOTS: [Spot; 8] = [
     (208_832, 117_624, -1237),
 ];
 
-/// How far the party is, which is where the portal leads.
 const STAGE: &str = "PORTAL_STATE";
 const STAGE_ORBIS: i64 = 1;
 const STAGE_LAIR: i64 = 2;
@@ -93,7 +76,6 @@ const START_BOSS: &str = "START_BOSS";
 const MINUTES: &str = "minutes";
 
 const TOP_CENTER: i32 = 2;
-// NpcStringIds
 const YOU_NEED_TO_FIND_ESCAPE_DEVICE: i32 = 1_811_149;
 const ESCAPE_DEVICE_IS_MOVED: i32 = 1_811_150;
 const A_DOOR_OPENS_SOMEWHERE: i32 = 1_811_151;
@@ -119,14 +101,12 @@ fn record_key(player: i32) -> String {
     format!("record_{player}")
 }
 
-/// Everyone inside has left a record at the device.
 fn all_recorded(ctx: &QuestCtx, world: i32) -> bool {
     ctx.instance_players(world)
         .into_iter()
         .all(|p| ctx.npc_var_int(&record_key(p)) != 0)
 }
 
-/// The player, and who of the party is inside.
 fn party_inside(ctx: &QuestCtx, world: i32) -> Vec<i32> {
     let party = ctx.party_members();
     ctx.instance_players(world)
@@ -137,7 +117,7 @@ fn party_inside(ctx: &QuestCtx, world: i32) -> Vec<i32> {
 
 impl QuestScript for PrisonOfDarkness {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
+        // -1: an instance script, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -262,7 +242,6 @@ impl QuestScript for PrisonOfDarkness {
         None
     }
 
-    /// Only the device: the prison is the one place it stands in.
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let to = any_of(ctx, &DEVICE_SPOTS);
         ctx.npc_teleport(ctx.npc, to);
@@ -294,7 +273,6 @@ impl QuestScript for PrisonOfDarkness {
         }
     }
 
-    /// The portal sends on whoever steps out of it.
     fn on_creature_see(&self, ctx: &mut QuestCtx, _creature: i32) {
         let world = ctx.npc_instance();
         let player = ctx.player;
@@ -317,7 +295,6 @@ impl QuestScript for PrisonOfDarkness {
         }
     }
 
-    /// Spezion's Pawn.
     fn on_kill(&self, ctx: &mut QuestCtx) {
         let world = ctx.npc_instance();
         if ctx.instance_template(world) != TEMPLATE {

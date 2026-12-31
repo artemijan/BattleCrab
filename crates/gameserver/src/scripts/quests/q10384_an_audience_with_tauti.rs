@@ -1,8 +1,3 @@
-//! An Audience with Tauti (10384) — port of
-//! `dist/game/data/scripts/quests/Q10384_AnAudienceWithTauti/`: a fragment of
-//! the extreme Tauti for Fergason. F176 on the start button. F226: it paid at
-//! any step, Aku's button set it back, and only the killer got a fragment.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule, TalkPage,
@@ -20,7 +15,6 @@ const TAUTIS_FRAGMENT: i32 = 34960;
 const BOTTLE_OF_TAUTIS_SOUL: i32 = 35295;
 const MIN_LEVEL: i32 = 97;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "maestro_ferguson_q10384_05.html"),
     (
@@ -29,7 +23,6 @@ const START: &[StartRule] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (FERGASON, Created, "maestro_ferguson_q10384_01.htm"),
     (
@@ -88,7 +81,7 @@ impl QuestScript for Q10384AnAudienceWithTauti {
                 }
             }
             "maestro_ferguson_q10384_11.html" if ctx.is_cond(3) => {
-                // 10705 gives the quest again for the bottle alone.
+                // 10705 gives this quest again, for the bottle alone.
                 if ctx.memo_state() < 1 {
                     ctx.add_exp_and_sp(951_127_800, 435_041_400);
                     ctx.give_adena(3_256_740, true);
@@ -96,7 +89,6 @@ impl QuestScript for Q10384AnAudienceWithTauti {
                 ctx.give_items(BOTTLE_OF_TAUTIS_SOUL, 1);
                 ctx.exit_quest(false, true);
             }
-            // Java's page is the no-quest one unless an event names another.
             _ => return Some(ctx.no_quest_html()),
         }
         Some(event.to_string())

@@ -1,9 +1,3 @@
-//! Devil's Treasure, Tauti (833) — port of
-//! `dist/game/data/scripts/quests/Q00833_DevilsTreasureTauti/`: the story of
-//! Tauti, lived again in the Mystic Tavern: it starts before Deton's eyes and
-//! is paid by Settlen. The story itself (`StoryOfTauti`), which sets the steps
-//! between the kills, is R17's. F237: the reward button paid at any step.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Press::Do,
@@ -26,14 +20,12 @@ const MOVIE_EPIC_TAUTI_SLIDE: i32 = 114;
 
 const OF_EACH: i32 = 5;
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, At(8), "34180-01.html"),
     (ANY, Started, "34180-03.html"),
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[(
     "34180-02.html",
     Do(
@@ -119,8 +111,6 @@ impl QuestScript for Q00833DevilsTreasureTauti {
                     let counter = format!("killed_{monster}");
                     let killed = ctx.get_int(&counter) + 1;
                     ctx.set_var(&counter, killed.to_string());
-                    // Round 22: every counted kill plays the item sound, the
-                    // fifth as well (before the step's), as in Java.
                     ctx.play_sound(quest_sounds::ITEMGET);
                     if killed >= OF_EACH {
                         ctx.set_cond(next, true);

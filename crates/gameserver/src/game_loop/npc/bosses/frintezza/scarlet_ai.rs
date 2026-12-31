@@ -1,5 +1,3 @@
-//! Scarlet van Halisha's daemon-skill AI (Java `ScarletVanHalisha`).
-
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, skills};
 use commons::number::ToNumber;
@@ -14,16 +12,13 @@ const DAEMON_CHARGE: i32 = 5015;
 const YOKE_OF_SCARLET: i32 = 5016;
 const DAEMON_MORPH: i32 = 5018;
 const DAEMON_FIELD: i32 = 5019;
-/// Java `RANGED_SKILL_MIN_COOLTIME` (1 min) between the field/morph casts.
 const RANGED_COOLDOWN_TICKS: u64 = 600;
-/// Java's `ATTACK` timer: `getSkillAI` every 500 ms.
 const SCARLET_TICK_MS: u64 = 500;
-/// Java's `RANDOM_TARGET` timer, every 5 s. With no skill to measure by,
-/// `getRandomTarget(npc, null)` finds no one, so all it does is drop the
-/// target she holds; the next `getSkillAI` picks a fresh one.
+/// The 5 s retarget only drops the held target; the next skill tick picks a
+/// fresh one.
 const RETARGET_MS: u64 = 5_000;
 
-/// Arm the skill AI once (idempotent — repeated hits don't stack timers).
+/// Idempotent: repeated hits do not stack timers.
 pub(super) fn arm_scarlet_ai(world: &mut World, instance_id: i32) {
     if world.instances.get_var(instance_id, "scarletAi") == 1 {
         return;
@@ -43,13 +38,11 @@ fn schedule_scarlet(world: &mut World, instance_id: i32) {
     );
 }
 
-/// The `ATTACK` and `RANDOM_TARGET` timers: while she stands and the fight
-/// lasts, `getSkillAI`, then re-arm.
 pub(crate) fn handle_scarlet_skill(world: &mut World, instance_id: i32) {
     if world.instances.get_var(instance_id, "scarletAi") == 0
         || world.instances.get_var(instance_id, "fightActive") == 0
     {
-        return; // the fight ended — stop ticking
+        return;
     }
     let scarlet = var_oid(world, instance_id, "activeScarlet");
     if scarlet == 0 || helpers::is_dead(world, scarlet) {
@@ -67,7 +60,6 @@ pub(crate) fn handle_scarlet_skill(world: &mut World, instance_id: i32) {
     schedule_scarlet(world, instance_id);
 }
 
-/// `onSpellFinished`: the next `getSkillAI` does not wait for the timer.
 pub(crate) fn on_scarlet_spell_finished(world: &mut World, scarlet: i32) {
     let instance_id = helpers::instance_of(world, scarlet);
     if instance_id != 0 && var_oid(world, instance_id, "activeScarlet") == scarlet {
@@ -75,10 +67,6 @@ pub(crate) fn on_scarlet_spell_finished(world: &mut World, scarlet: i32) {
     }
 }
 
-/// Java `getSkillAI`. One time in three (or with no living target) she
-/// picks a new skill and a target in that skill's reach, else keeps both;
-/// within the skill's cast range she stops and casts it (and lets the target
-/// go), otherwise she goes after the target.
 fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
     let invul = world.admin_flags(scarlet).invul;
     let casting = world
@@ -130,7 +118,6 @@ fn scarlet_skill_ai(world: &mut World, instance_id: i32, scarlet: i32) {
     }
 }
 
-/// Java `getRndSkills` — the per-form probability table.
 #[expect(
     clippy::same_functions_in_if_condition,
     reason = "every test is a fresh roll"
@@ -147,7 +134,6 @@ pub(crate) fn pick_daemon_skill(world: &mut World, instance_id: i32, npc_id: i32
             (DAEMON_ATTACK, 2)
         }
     } else {
-        // SCARLET2 — richer table, with the two ranged skills gated by cooldown.
         let ranged_ready = {
             let last = world
                 .instances
@@ -179,20 +165,16 @@ pub(crate) fn pick_daemon_skill(world: &mut World, instance_id: i32, npc_id: i32
     }
 }
 
-/// Java `getRandomTarget`'s per-skill range.
 fn skill_range(skill_id: i32) -> f64 {
     match skill_id {
         DAEMON_CHARGE => 400.0,
         YOKE_OF_SCARLET => 200.0,
         DAEMON_MORPH | DAEMON_FIELD => 550.0,
-        _ => 150.0, // DAEMON_ATTACK
+        _ => 150.0,
     }
 }
 
-/// Java `getRandomTarget(npc, skill)`: a random instance member who is not
-/// hidden, alive, in sight and within the skill's reach (3D, both collision
-/// radii added). Java also means to skip anyone more than 100 above or below
-/// her, but writes the test with `&&` so it never holds; the port skips them.
+/// Also skips members more than 100 above or below her.
 fn pick_target(world: &mut World, instance_id: i32, scarlet: i32, range: f64) -> Option<i32> {
     let origin = maybe_position(world, scarlet)?;
     let candidates: Vec<i32> = instance_members(world, instance_id)

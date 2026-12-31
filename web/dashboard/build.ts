@@ -1,8 +1,4 @@
-/**
- * Production build. Output lands in `dist/`, which `rust-embed` bakes into the
- * dashboard_api binary at compile time — so this must run *before* `cargo build`
- * (see docs/DASHBOARD.md §9).
- */
+// Must run before `cargo build`: rust-embed bakes `dist/` into dashboard_api.
 import { rm } from "node:fs/promises";
 import tailwind from "bun-plugin-tailwind";
 
@@ -10,25 +6,14 @@ import { headersFile } from "./security-headers";
 
 const outdir = "./dist";
 
-// Sourcemaps are opt-in: `dist/` is embedded into the Rust binary, and the map
-// is several times the size of the bundle itself.
+// Opt-in: the map is embedded into the binary too, and is several times larger
+// than the bundle.
 const sourcemap = process.env.SOURCEMAP === "1";
 
-// The API is on its own subdomain, so it must be an absolute URL — a relative
-// path would resolve against the site's origin and 404. Override for staging or
-// a local backend:
-//
-//   API_BASE_URL=http://localhost:8080/api/v1 bun run build
-//
-// Whatever is set here must also appear in the API's `AllowedOrigins`, from the
-// *site's* side: the browser sends this site's origin, and the API only grants
-// credentials to origins it lists.
+// Must be absolute, and that API's `AllowedOrigins` must list this site.
 const apiBaseUrl = process.env.API_BASE_URL ?? "https://api.battlecrab.com/api/v1";
 
-// Turnstile *site* key — public by design, safe to bake into the bundle. The
-// default is Cloudflare's always-passes test key, so a build without the env
-// var still renders a working (auto-succeeding) widget; the deploy scripts set
-// the real key and grep the output to prove the substitution happened.
+// Public. The default is Cloudflare's always-passing test key.
 const turnstileSiteKey = process.env.TURNSTILE_SITE_KEY ?? "1x00000000000000000000AA";
 
 await rm(outdir, { recursive: true, force: true });
@@ -38,26 +23,18 @@ const result = await Bun.build({
   outdir,
   target: "browser",
   minify: true,
-  // `import()` gets its own file: three.js (the landing page's 3D crab) is not
-  // part of what every page loads.
+  // Keeps three.js, loaded by `import()`, out of what every page loads.
   splitting: true,
   sourcemap: sourcemap ? "linked" : "none",
-  // Without this React bundles its development build — bigger, and with dev-only
-  // warnings and slower reconciliation.
+  // Without this React bundles its development build.
   define: {
     "process.env.NODE_ENV": JSON.stringify("production"),
     // A bare identifier, not process.env.* — see the comment in src/lib/api.ts.
     __API_BASE__: JSON.stringify(apiBaseUrl),
     __TURNSTILE_SITE_KEY__: JSON.stringify(turnstileSiteKey),
   },
-  // Content-hashed asset names, so everything except index.html can be cached
-  // immutably (the cache headers in crates/dashboard_api/src/web.rs rely on it).
-  // Absolute asset URLs. Bun's default is relative ("./index-x.js"), which
-  // resolves against the page's path: a hard refresh or direct link to any
-  // nested route (/admin/accounts/:email, /admin/monitor) then asked for
-  // /admin/index-x.js, got index.html back through the SPA fallback, and
-  // rendered a blank page. The SPA is always served from the site root, by
-  // both the Rust binary and Cloudflare.
+  // The cache headers rely on content-hashed names. Relative asset URLs, Bun's
+  // default, give a blank page on a hard refresh of a nested route.
   publicPath: "/",
   naming: {
     entry: "[dir]/[name].[ext]",
@@ -73,24 +50,16 @@ if (!result.success) {
   process.exit(1);
 }
 
-// The link-preview card, copied rather than bundled.
-//
-// It must keep this exact filename: index.html names it in an absolute og:image
-// URL, and every platform that has already scraped the site has that URL
-// cached. A content-hashed name — which importing it would produce — would
-// break all of them on the next rebuild. Regenerate with `bun run og-image`.
+// Copied, not imported: index.html and crawlers' caches need this exact name.
 const OG_IMAGE = "og-image.jpg";
 const ogImage = Bun.file(`./assets/${OG_IMAGE}`);
 
 if (!(await ogImage.exists())) {
-  // Failing loudly beats shipping a site whose every shared link renders as a
-  // blank card — nobody notices that until someone posts it somewhere public.
   console.error(`build failed: assets/${OG_IMAGE} is missing — run \`bun run og-image\``);
   process.exit(1);
 }
 await Bun.write(`${outdir}/${OG_IMAGE}`, ogImage);
 
-// From the built page, whose inline script the policy allows by its hash.
 const html = await Bun.file(`${outdir}/index.html`).text();
 await Bun.write(`${outdir}/_headers`, headersFile(html, apiBaseUrl));
 

@@ -1,10 +1,5 @@
-//! Port of `data/xml/AgathionData` — `data/AgathionData.xml`: the skills an
-//! agathion charm grants while it is worn, per enchant level.
-//!
-//! `<agathion id enchant mainSkill subSkill/>` — `mainSkill` and `subSkill` are
-//! `id,level;id,level…` lists. The main skills come only from the first
-//! agathion slot; the sub skills from any of the five (see
-//! `game_loop::items::agathion`).
+//! The main skills come only from the first agathion slot, the sub skills from
+//! any of the five.
 
 use rustc_hash::FxHashMap;
 
@@ -17,7 +12,6 @@ use crate::xml;
 
 const FILE: &str = "data/AgathionData.xml";
 
-/// Java `AgathionSkillHolder` — enchant level → the `(skill_id, level)` list.
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct AgathionSkills {
     main: FxHashMap<i32, Vec<(i32, i32)>>,
@@ -25,12 +19,11 @@ pub struct AgathionSkills {
 }
 
 impl AgathionSkills {
-    /// `getMainSkills(enchantLevel)`: empty for an enchant with no line.
+    /// Empty for an enchant with no line.
     pub fn main_skills(&self, enchant: i32) -> &[(i32, i32)] {
         self.main.get(&enchant).map_or(&[], Vec::as_slice)
     }
 
-    /// `getSubSkills(enchantLevel)`.
     pub fn sub_skills(&self, enchant: i32) -> &[(i32, i32)] {
         self.sub.get(&enchant).map_or(&[], Vec::as_slice)
     }
@@ -59,21 +52,14 @@ impl AgathionData {
         Self::default()
     }
 
-    /// `getSkills(agathionId)`.
     #[must_use]
     pub fn skills(&self, item_id: i32) -> Option<&AgathionSkills> {
         self.skills.get(&item_id)
     }
 
-    /// One `<agathion>` line at a time, as Java's `parseDocument` does.
-    ///
-    /// Java's two `return`s are kept as written. An unknown item drops the
-    /// line. An unknown skill abandons the line where it stands: a bad main
-    /// skill files nothing, but a bad sub skill comes after the main list has
-    /// already been `put` into the id's existing map (Java mutates the
-    /// holder's map in place), so it keeps that enchant's main skills when the
-    /// id had an earlier line and loses them when this was its first. Every
-    /// skill on this dist exists, so neither path is taken.
+    /// An unknown item drops the line. An unknown main skill files nothing; an
+    /// unknown sub skill keeps the main skills only if the id had an earlier
+    /// line.
     fn parse(&mut self, content: &str, items: &ItemData, skills: &SkillData) {
         for event in xml::events(content) {
             let (Event::Start(ref e) | Event::Empty(ref e)) = event else {
@@ -129,7 +115,6 @@ mod tests {
     use crate::item_data::template::ItemTemplate;
     use crate::model::skill::Skill;
 
-    /// Charms 1 and 2 are items; the skills are 10 (levels 1 and 2) and 20.
     fn parse(content: &str) -> AgathionData {
         let item = |item_id| ItemTemplate {
             item_id,
@@ -163,13 +148,10 @@ mod tests {
         assert_eq!(charm.sub_skills(0), [(20, 1)]);
         assert_eq!(charm.main_skills(5), [(10, 2)]);
         commons::assert_empty!(charm.sub_skills(5));
-        // An enchant with no line grants nothing, not the step below.
         commons::assert_empty!(charm.main_skills(4));
         assert!(data.skills(9).is_none(), "no such item");
     }
 
-    /// Java's two `return`s: a bad main skill files nothing, a bad sub skill
-    /// keeps the main list only for a charm that already had a line.
     #[test]
     fn an_unknown_skill_abandons_the_line_where_it_stands() {
         let data = parse(

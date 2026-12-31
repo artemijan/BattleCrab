@@ -1,12 +1,3 @@
-//! Declaration Of War (10569) — port of
-//! `dist/game/data/scripts/quests/Q10569_DeclarationOfWar/`: war on the Embryo
-//! in the Superion for Kekropus and Histie: a thousand soldiers, Ramona, and
-//! twenty hunters, with the party, once, from 102 with the Giant Trackers'
-//! highest trust. F176 on the start button. F237: any kill stood for Ramona's,
-//! and the hunters were counted on from the soldiers, so one was enough.
-//! Ramona's fight is in `scripts/ai/bosses/ramona.rs`. F237: it asked for faction level 10, where
-//! that faction ends at 6.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{FactionLevel, MinLevel},
@@ -28,23 +19,17 @@ const MIN_LEVEL: i32 = 102;
 const RUNE_STONE: i32 = 39738;
 const SELECT_QUEST_STAGE_15: i32 = 93211;
 
-/// The last level the faction has.
 const TRUST: i32 = 6;
 const KILLED: &str = "AncientGhosts";
 const SOLDIERS: i32 = 1000;
 const HUNTERS: i32 = 20;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34222-00.htm"),
     (FactionLevel(Faction::GiantTrackers, TRUST), "34222-00.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
-    // J, fixed: Java's COMPLETED branch is a daily's template that never
-    // has a restart time, so it falls through to CREATED and offers the
-    // quest again; the quest is once, as the rest of the story reads.
     (KEKROPUS, Created, "34222-01.htm"),
     (KEKROPUS, At(1), "34222-04.htm"),
     (KEKROPUS, At(7), "34222-06.html"),
@@ -150,15 +135,12 @@ impl QuestScript for Q10569DeclarationOfWar {
         };
         let kills = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, kills.to_string());
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
         ctx.play_sound(quest_sounds::ITEMGET);
         if kills >= needed {
             ctx.set_cond(next, true);
         }
-        // J, fixed: only the killer's list goes out in Java (the kill
-        // dispatch's tail), which did not move when another member took the
-        // kill; the one who took it gets theirs.
+        // The kill dispatch sends only the killer's quest list, so a member
+        // credited instead gets theirs here.
         if ctx.player != killer {
             ctx.send_npc_log_list();
         }

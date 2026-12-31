@@ -1,8 +1,3 @@
-//! Supply And Demand (10739) — port of
-//! `dist/game/data/scripts/quests/Q10739_SupplyAndDemand/`: Evna's weapon
-//! box goes to Denya, Pelu and Ceri, each swapping in the next box, and
-//! Sivanthe pays with a set of leather armor and jewelry.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, Levels, Race},
     StartRule,
@@ -28,12 +23,10 @@ const NECKLACE_OF_KNOWLEDGE: i32 = 906;
 
 const MIN_LEVEL: i32 = 6;
 const MAX_LEVEL: i32 = 20;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1_802_620;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33935-05.htm"),
@@ -86,7 +79,6 @@ impl QuestScript for Q10739SupplyAndDemand {
         };
         match event {
             "33935-02.htm" => {}
-            // F85: Java hands out a weapon box on every press.
             "33935-03.htm" => {
                 if ctx.is_created() && self.start_condition_html(ctx).is_none() {
                     ctx.start_quest();

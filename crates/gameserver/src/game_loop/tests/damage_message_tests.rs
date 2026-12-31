@@ -1,7 +1,3 @@
-//! `sendDamageMessage`, sent from the end of `reduceCurrentHp`: the
-//! `Player`, `Summon` and `Cubic` overrides, their blocked and door/tower
-//! lines, and the `Hp` effect's second line.
-
 use super::*;
 use crate::game_loop::helpers;
 use data::model::components::player::AdminFlags;
@@ -20,7 +16,6 @@ fn world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     (world, db, l)
 }
 
-/// `attacker` deals 10 damage of this kind, through the messages.
 fn hit_for_ten(world: &mut World, attacker: i32, target: i32, hit: combat::DamageHit) {
     combat::apply_physical_damage(world, attacker, target, 10.0, hit);
 }
@@ -48,8 +43,6 @@ fn hp_block(world: &mut World, oid: i32) {
     give_flag_buff(world, oid, 9999, model::skill::effect_flag::HP_BLOCK);
 }
 
-/// A melee crit: `C1_LANDED_A_CRITICAL_HIT`, then the damage line naming the
-/// target as a plain string. No `ExMagicAttackInfo` without a skill.
 #[test]
 fn a_melee_crit_sends_the_crit_line_then_the_damage_line() {
     let (mut world, _db, _l) = world();
@@ -84,8 +77,6 @@ fn a_melee_crit_sends_the_crit_line_then_the_damage_line() {
     assert!(!out.iter().any(|p| p[0] == server_packets::opcodes::EX));
 }
 
-/// A skill crit adds the `CRITICAL` popup: `M_CRITICAL` for a magic skill,
-/// `C1_LANDED_A_CRITICAL_HIT` for a physical one.
 #[test]
 fn a_skill_crit_adds_the_critical_popup() {
     let (mut world, _db, _l) = world();
@@ -125,9 +116,6 @@ fn a_skill_crit_adds_the_critical_popup() {
     }
 }
 
-/// `(target.isHpBlocked() && !target.isNpc()) || target.isInvul()`: an
-/// HP-blocked player is "blocked", an HP-blocked mob still shows the damage
-/// line, and an invulnerable mob is "blocked".
 #[test]
 fn the_blocked_line_follows_javas_npc_exemption() {
     let (mut world, _db, _l) = world();
@@ -158,7 +146,6 @@ fn the_blocked_line_follows_javas_npc_exemption() {
     );
 }
 
-/// A control tower gets the bare `YOU_HIT_FOR_S1_DAMAGE`.
 #[test]
 fn a_control_tower_gets_the_plain_damage_line() {
     let (mut world, _db, _l) = world();
@@ -174,7 +161,6 @@ fn a_control_tower_gets_the_plain_damage_line() {
     assert_eq!(sm_ids_of(&out), [sm_ids::YOU_HIT_FOR_S1_DAMAGE]);
 }
 
-/// The line closes `reduceCurrentHp`, so on a kill it comes after `Die`.
 #[test]
 fn the_damage_line_follows_the_kill() {
     let (mut world, _db, _l) = world();
@@ -204,8 +190,6 @@ fn the_damage_line_follows_the_kill() {
     assert!(die < line);
 }
 
-/// A missed swing sends nothing: Salvation never calls `sendDamageMessage`
-/// with `miss`.
 #[test]
 fn a_missed_swing_sends_no_line() {
     let (mut world, _db, _l) = world();
@@ -227,9 +211,6 @@ fn own_summon(world: &mut World, owner: i32, pet: bool) {
     }
 }
 
-/// `Summon.sendDamageMessage` goes to the owner: the servitor's or the pet's
-/// crit line, then the damage line under the summon's NPC name — and nothing
-/// when the summon hit its own owner.
 #[test]
 fn a_summons_line_goes_to_its_owner() {
     for (pet, crit_line) in [
@@ -272,8 +253,6 @@ fn a_summons_line_goes_to_its_owner() {
     }
 }
 
-/// `Cubic.sendDamageMessage`: to the owner, named after the owner, with the
-/// owner as the popup's attacker.
 #[test]
 fn a_cubics_line_goes_to_its_owner_under_the_owners_name() {
     let (mut world, _db, _l) = world();
@@ -301,8 +280,6 @@ fn a_cubics_line_goes_to_its_owner_under_the_owners_name() {
     )));
 }
 
-/// `Hp` with a negative amount is damage through `reduceCurrentHp` — which
-/// sends the line — and then `sendDamageMessage` again.
 #[test]
 fn a_negative_hp_effect_damages_and_reports_twice() {
     let (mut world, _db, _l) = world();
@@ -332,10 +309,6 @@ fn a_negative_hp_effect_damages_and_reports_twice() {
     );
 }
 
-/// `Summon.reduceCurrentHp(damage, attacker, skill)`, the three-argument
-/// overload (zone damage, Transfer Pain, counters, Open Chest): the owner
-/// hears what the summon took. `doAttack`'s hits do not send it, and an
-/// HP-blocked summon is silent.
 #[test]
 fn the_overload_tells_the_owner_what_the_summon_took() {
     let (mut world, _db, _l) = world();

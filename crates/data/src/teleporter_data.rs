@@ -1,9 +1,3 @@
-//! Port of `data/xml/TeleporterData` + `model/teleporter/{TeleportHolder,
-//! TeleportLocation}` (G15.5): every gatekeeper's named teleport lists from
-//! `data/teleporters/**` (town/castle/clanhall/fortress/others). The runtime
-//! flow (`showTeleports`/`teleport` bypasses, fees) lives in
-//! `game_loop/teleporter.rs`.
-
 use commons::util::parse_list;
 use rustc_hash::FxHashMap;
 
@@ -16,7 +10,6 @@ use crate::xml::{attr_i32, attr_str};
 
 pub const TELEPORTERS_DIR: &str = "data/teleporters";
 
-/// Java `enums/TeleportType`.
 #[derive(
     Debug,
     Clone,
@@ -37,27 +30,21 @@ pub enum TeleportType {
     Other,
 }
 
-/// Java `TeleportLocation` — one destination line. `id` is the position in
-/// the holder's list (Java `registerLocation`'s running index), which is what
-/// the html buttons send back.
+/// `id` is the position in the holder's list, which the html buttons send back.
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TeleportLocation {
     pub x: i32,
     pub y: i32,
     pub z: i32,
-    /// Display name — most dist lines use `npcStringId` instead.
     pub name: Option<String>,
-    /// Client fstring id for the destination name (-1 = none, use `name`).
+    /// Client string id of the destination name; -1 = none, use `name`.
     pub npc_string_id: i32,
     pub fee_id: i32,
     pub fee_count: i64,
-    /// `castleId` — the castle(s) whose siege blocks this destination
-    /// (Java `TeleportLocation._castleId`, a `;`-separated list). Empty for
-    /// most lines.
+    /// Castles whose siege blocks this destination.
     pub castle_ids: Vec<i32>,
 }
 
-/// Java `TeleportHolder` minus the html/teleport behavior (game-loop side).
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct TeleportHolder {
     pub name: String,
@@ -66,31 +53,23 @@ pub struct TeleportHolder {
 }
 
 impl TeleportHolder {
-    /// `TeleportHolder.isNoblesse()`.
     #[must_use]
     pub fn is_noblesse(&self) -> bool {
         [TeleportType::NoblesToken, TeleportType::NoblesAdena].contains(&self.teleport_type)
     }
 
-    /// `TeleportHolder.isNormalTeleport()` — the lists whose fee waives below
-    /// the free-teleport level.
+    /// Only these lists waive the fee below the free-teleport level.
     #[must_use]
     pub fn is_normal_teleport(&self) -> bool {
         [TeleportType::Normal, TeleportType::Hunting].contains(&self.teleport_type)
     }
 }
 
-/// One list's `questZoneId` attributes, in location order (`None` where a
-/// line carries none).
 type QuestZones = Vec<Option<i32>>;
 
-/// npc template id → list name → holder.
 #[derive(Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct TeleporterData {
     teleporters: FxHashMap<i32, FxHashMap<String, TeleportHolder>>,
-    /// npc template id → list name → each location's `questZoneId` (Java
-    /// `TeleportLocation._questZoneId`), kept beside the holders and read
-    /// through [`TeleporterData::quest_zone_id`].
     quest_zones: FxHashMap<i32, FxHashMap<String, QuestZones>>,
 }
 
@@ -125,17 +104,13 @@ impl TeleporterData {
             .insert(holder.name.clone(), holder);
     }
 
-    /// `TeleporterData.getHolder(npcId, listName)`.
     #[must_use]
     pub fn holder(&self, npc_id: i32, list_name: &str) -> Option<&TeleportHolder> {
         self.teleporters.get(&npc_id)?.get(list_name)
     }
 
-    /// `TeleportLocation.getQuestZoneId()` of the list's `loc_index`-th
-    /// location. `None` for a line with no `questZoneId` attribute: Java
-    /// defaults the field to 0, which makes every such line a "quest"
-    /// destination for a player whose selected quest zone is 0 — a Java bug,
-    /// fixed by keeping "no attribute" apart from zone 0.
+    /// `None` for a line with no `questZoneId`, which must stay distinct from
+    /// zone 0.
     #[must_use]
     pub fn quest_zone_id(&self, npc_id: i32, list_name: &str, loc_index: usize) -> Option<i32> {
         *self
@@ -162,22 +137,17 @@ fn parse_file(
     parse_str(&content, path, out, zones_out);
 }
 
-/// One file's teleporters; `path` is only named in the log.
 fn parse_str(
     content: &str,
     path: &std::path::Path,
     out: &mut FxHashMap<i32, FxHashMap<String, TeleportHolder>>,
     zones_out: &mut FxHashMap<i32, FxHashMap<String, QuestZones>>,
 ) {
-    // Per `<npc>` element: the named lists being built plus the alias ids from
-    // a nested `<npcs><npc id=…/></npcs>` block (which shares the same lists).
     let mut npc_id: Option<i32> = None;
     let mut lists: FxHashMap<String, TeleportHolder> = FxHashMap::default();
     let mut alias_ids: Vec<i32> = Vec::new();
     let mut in_npcs = false;
     let mut current: Option<TeleportHolder> = None;
-    // The `questZoneId`s of the lists being built, in step with `lists` and
-    // `current`.
     let mut zone_lists: FxHashMap<String, QuestZones> = FxHashMap::default();
     let mut current_zones: QuestZones = Vec::new();
 
@@ -204,7 +174,6 @@ fn parse_str(
                             warn!("TeleporterData: bad teleport type in {}.", path.display());
                             continue;
                         };
-                        // The list's default name is `type.name()`.
                         let name =
                             attr("name").unwrap_or_else(|| teleport_type.into_str().to_string());
                         current = Some(TeleportHolder {
@@ -241,8 +210,6 @@ fn parse_str(
                 "npcs" => in_npcs = false,
                 "teleport" => {
                     if let Some(holder) = current.take() {
-                        // Java warns on duplicates and keeps the first
-                        // (`putIfAbsent`).
                         if lists.contains_key(&holder.name) {
                             warn!(
                                 "TeleporterData: duplicate teleport list ({}) in {}.",
@@ -257,17 +224,9 @@ fn parse_str(
                     }
                 }
                 "npc" if !in_npcs => {
-                    // `registerTeleportList`: `computeIfAbsent(npcId).putAll(…)`,
-                    // so an npc in two files (Lias 34265, Minerva 30836, …)
-                    // keeps the lists of both, a same-named list taking the
-                    // later file's. Round 13: the port replaced the whole map.
-                    //
-                    // Kept fixed: Java registers the `<npcs>` aliases when it
-                    // reaches that element, with the lists parsed so far, and
-                    // every dist file puts `<npcs>` first, so all 16 alias
-                    // blocks get nothing (Chamberlain of Darkness 36657, the
-                    // Snow teleporters 4317-4323, …). The port files the
-                    // aliases at `</npc>` with the whole set.
+                    // An npc listed in two files keeps the lists of both, a
+                    // same-named list taking the later file's. Aliases are
+                    // filed at `</npc>`, with the whole set.
                     if let Some(id) = npc_id.take() {
                         for alias in alias_ids.drain(..) {
                             out.entry(alias).or_default().extend(lists.clone());
@@ -296,7 +255,6 @@ fn parse_str(
 mod tests {
     use super::*;
 
-    /// The files read in turn, as `load_from` does.
     fn teleporters(files: &[&str]) -> TeleporterData {
         let mut data = TeleporterData::empty();
         for xml in files {
@@ -327,8 +285,6 @@ mod tests {
         </npc>
     </list>"#;
 
-    /// A list without a name takes its type's; the first of two same-named
-    /// lists is kept; a location needs its three coordinates.
     #[test]
     fn a_teleporter_reads_its_lists() {
         let data = teleporters(&[FIRST]);
@@ -352,13 +308,11 @@ mod tests {
         assert!(data.holder(1, "NOBLES_TOKEN").is_none());
         assert!(data.holder(1, "NOWHERE").is_none(), "an unknown type");
 
-        // Zone 0 is a zone; no attribute is none.
         assert_eq!(data.quest_zone_id(1, "NORMAL", 0), Some(0));
         assert_eq!(data.quest_zone_id(1, "NORMAL", 1), None);
         assert_eq!(data.quest_zone_id(1, "NORMAL", 2), None);
     }
 
-    /// An `<npcs>` alias gets the whole set of its npc, and only of that one.
     #[test]
     fn an_alias_shares_its_npcs_lists() {
         let data = teleporters(&[FIRST]);
@@ -371,8 +325,6 @@ mod tests {
         assert!(data.holder(2, "OTHER").is_none(), "npc 3's");
     }
 
-    /// An npc in two files keeps the lists of both; a same-named list is the
-    /// later file's.
     #[test]
     fn a_later_file_adds_to_an_npcs_lists() {
         let data = teleporters(&[

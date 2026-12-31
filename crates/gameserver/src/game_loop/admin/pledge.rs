@@ -1,7 +1,3 @@
-//! `AdminPledge` (`//pledge`, the Game panel's "Clan Related" buttons) and
-//! `AdminClan` (`//clan_info`, `//clan_changeleader`, `//clan_show_pending`,
-//! `//clan_force_pending`), plus `AdminSkill`'s `//add_clan_skill`.
-
 use super::guard::{Guard, OrReject, Reject};
 use crate::game_loop::clans::clan_name_or_empty;
 use crate::game_loop::helpers::nth_arg;
@@ -15,21 +11,16 @@ use std::fmt::Write as _;
 use super::send_message;
 use crate::game_loop::combat::target;
 
-/// Re-show the Game panel (`game_menu.htm`) — Java `AdminPledge.showMainPage`.
 fn show_main_page(world: &World, client_id: u32) {
     super::menu::show_admin_html(world, client_id, "game_menu.htm");
 }
 
 const PLEDGE_USAGE: &str = "Usage: //pledge <setlevel|rep> <number>";
 
-/// Java `AdminPledge.REP_POINTS_REWARD_LEVEL`.
 const REP_POINTS_REWARD_LEVEL: i32 = 5;
 
-/// `//pledge <create|info|dismiss|setlevel|rep> [parameter]` on the targeted
-/// player, or on the GM when the target is not a player (Java's fallback).
-/// Every action but `create` needs that player to lead a clan. The Game panel
-/// comes back after the refusals and after `rep`; a done `create`, `dismiss`,
-/// `info` or `setlevel` leaves it closed, as in Java.
+/// Targets the targeted player, else the GM; every action but `create` needs
+/// him to lead a clan.
 pub(super) fn admin_pledge(world: &mut World, client_id: u32, gm_object_id: i32, args: &[&str]) {
     let player = target::current_player(world, gm_object_id).unwrap_or(gm_object_id);
     let name = helpers::player_name_or_empty(world, player);
@@ -71,8 +62,6 @@ pub(super) fn admin_pledge(world: &mut World, client_id: u32, gm_object_id: i32,
             }
         }
         "info" => {
-            // Java hands `getClanByName`'s null to `GMViewPledgeInfo`, which
-            // throws (J, fixed: an unknown name sends nothing).
             let clan = match parameter {
                 Some(clan_name) => clans::by_name(world, clan_name),
                 None => world.clans.get(&clan_id),
@@ -100,9 +89,8 @@ pub(super) fn admin_pledge(world: &mut World, client_id: u32, gm_object_id: i32,
     }
 }
 
-/// `//pledge create <name>`: Java zeroes the recreate cooldown so
-/// `createClan`'s expiry guard passes, and restores it when creation fails.
-/// Returns whether the Game panel comes back.
+/// The recreate cooldown is zeroed so `createClan` passes, and restored when
+/// creation fails.
 fn pledge_create(
     world: &mut World,
     client_id: u32,
@@ -140,7 +128,6 @@ fn pledge_create(
     true
 }
 
-/// `//pledge setlevel <level>`, `0 ..= ClanLevelData.getMaxLevel()`.
 fn pledge_setlevel(
     world: &mut World,
     client_id: u32,
@@ -170,7 +157,6 @@ fn pledge_setlevel(
     }
 }
 
-/// `//pledge rep <points>` — clans of level 5 and up.
 fn pledge_rep(world: &mut World, client_id: u32, clan_id: i32, parameter: Option<&str>) -> bool {
     let Some(parameter) = parameter else {
         send_message(world, client_id, PLEDGE_USAGE);
@@ -212,10 +198,6 @@ fn pledge_rep(world: &mut World, client_id: u32, clan_id: i32, parameter: Option
     true
 }
 
-/// Java `AdminClan.getPlayer`: a numeric token is an online player's object id
-/// (`THAT_PLAYER_IS_NOT_ONLINE`), any other token a name
-/// (`INCORRECT_NAME_PLEASE_TRY_AGAIN`); no token is the GM's player target
-/// (`INVALID_TARGET`).
 fn clan_command_player(
     world: &World,
     client_id: u32,
@@ -241,12 +223,10 @@ fn clan_command_player(
     }
 }
 
-/// Java `StringUtil.isNumeric`: non-empty, digits only (no sign).
 fn is_numeric(token: &str) -> bool {
     !token.is_empty() && token.bytes().all(|b| b.is_ascii_digit())
 }
 
-/// `//clan_info [objectId|name]` — `claninfo.htm` for the player's clan.
 pub(super) fn admin_clan_info(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     let Some(player) = clan_command_player(world, client_id, object_id, args) else {
         return;
@@ -291,22 +271,15 @@ pub(super) fn admin_clan_info(world: &mut World, client_id: u32, object_id: i32,
     super::menu::show_admin_html_replace(world, client_id, "claninfo.htm", &r);
 }
 
-/// `AdminClan`'s `//clan_show_pending` — the "Pen. leaders" button: one row per
-/// clan carrying a `new_leader_id` (stamped by the village master's delegated
-/// transfer, applied at the Wednesday reset), with a Force link that runs the
-/// transfer now.
 pub(super) fn admin_clan_show_pending(world: &mut World, client_id: u32) {
     let mut clans: Vec<&data::model::clan::Clan> = world
         .clans
         .values()
         .filter(|c| c.new_leader_id != 0)
         .collect();
-    // Java iterates `ClanTable.getClans()`; sort by id so the panel is stable.
     clans.sort_by_key(|c| c.id);
     let mut data = String::new();
     for clan in clans {
-        // Java `getNewLeaderName()` reads the member roster, so a nominee who
-        // has left the clan renders blank — the same row Java would draw.
         let new_leader = clan
             .members
             .iter()
@@ -321,10 +294,6 @@ pub(super) fn admin_clan_show_pending(world: &mut World, client_id: u32) {
     super::menu::show_admin_html_replace(world, client_id, "clanchanges.htm", &[("data", data)]);
 }
 
-/// `AdminClan`'s `//clan_force_pending <clanId>` — run a pending transfer at
-/// once instead of waiting for Wednesday. Java bails silently on a
-/// non-numeric argument (`isNumeric`: digits only), an unknown clan, or a
-/// nominee who is no longer a member.
 pub(super) fn admin_clan_force_pending(world: &mut World, client_id: u32, args: &[&str]) {
     let Some(clan_id) = args
         .first()
@@ -346,10 +315,6 @@ pub(super) fn admin_clan_force_pending(world: &mut World, client_id: u32, args: 
     send_message(world, client_id, "Task have been forcely executed.");
 }
 
-/// `//clan_changeleader [objectId|name]` — make the player their clan's
-/// leader at once (`Clan.setNewLeader`). An academy member is refused with
-/// `THAT_PRIVILEGE_CANNOT_BE_GRANTED_TO_A_CLAN_ACADEMY_MEMBER`, sent to that
-/// player as in Java; the GM gets no line either way.
 pub(super) fn admin_clan_changeleader(
     world: &mut World,
     client_id: u32,
@@ -381,17 +346,12 @@ pub(super) fn admin_clan_changeleader(
     }
 }
 
-/// `//add_clan_skill <id> <level>` — grant one pledge skill to the targeted
-/// leader's clan (Java `AdminSkill.adminAddClanSkill`; the target must be the
-/// clan leader).
 pub(super) fn admin_add_clan_skill(
     world: &mut World,
     client_id: u32,
     object_id: i32,
     args: &[&str],
 ) -> Guard<()> {
-    // `Integer.parseInt(val[1])`, `Integer.parseInt(val[2])`: anything missing
-    // or non-numeric is the usage line.
     let (Some(skill_id), Some(level)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
         return Err(Reject::Msg(
             "Usage: //add_clan_skill <skill_id> <level>".to_string(),
@@ -431,9 +391,6 @@ pub(super) fn admin_add_clan_skill(
         .get(skill_id, level)
         .map(|s| s.name.clone())
         .or_msg("Error: there is no such skill.")?;
-    // `Clan.addNewSkill` tells every qualifying member "The clan skill S1 has
-    // been added."; Java's admin body sends it to the leader and the clan
-    // first as well, so members read it two or three times (J, fixed: once).
     clans::add_clan_skill(world, clan_id, skill_id, level);
     let clan_name = clan_name_or_empty(world, clan_id);
     send_message(

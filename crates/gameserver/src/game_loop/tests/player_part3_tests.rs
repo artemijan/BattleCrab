@@ -1,7 +1,3 @@
-//! Parity round 11, `Player` lines 8000-12000: `isAutoAttackable`'s party,
-//! clan, alliance, war and guard arms, `useMagic`'s reuse line and observer
-//! gate, `canDuel`'s refusals, and the noble's strider skill.
-
 use super::*;
 use commons::number::ToNumber;
 use data::model::clan::{ClanWar, ClanWarState};
@@ -30,8 +26,6 @@ fn auto_attackable(world: &World, attacker: i32, target: i32) -> bool {
     crate::game_loop::combat::pvp::is_player_auto_attackable(world, attacker, target)
 }
 
-/// A flagged player is open to anyone but a party mate, a clan mate or an
-/// alliance mate. The port answered "yes" to all three.
 #[test]
 fn party_clan_and_ally_mates_are_not_auto_attackable() {
     let (mut world, _rx) = two_players();
@@ -54,14 +48,11 @@ fn party_clan_and_ally_mates_are_not_auto_attackable() {
     assert!(!auto_attackable(&world, A, B), "alliance mate");
 }
 
-/// A declared (not yet mutual) war: the clan it was declared on may strike
-/// the declaring clan freely; the declarer still needs Ctrl.
 #[test]
 fn a_declared_war_opens_the_declarer_to_its_target() {
     let (mut world, _rx) = two_players();
     world.player_mut(A).clan_id = 21;
     world.player_mut(B).clan_id = 22;
-    // Clan 22 (B's) declared on clan 21 (A's).
     world
         .clan_wars
         .push(ClanWar::new(22, 21, ClanWarState::Declaration, 0));
@@ -69,8 +60,6 @@ fn a_declared_war_opens_the_declarer_to_its_target() {
     assert!(!auto_attackable(&world, B, A));
 }
 
-/// A town guard hunts PKs only — a flag is not enough; a monster takes
-/// anyone; a `FriendlyMob` nobody.
 #[test]
 fn guards_take_pks_only() {
     let (mut world, _rx) = two_players();
@@ -98,9 +87,6 @@ fn guards_take_pks_only() {
     assert!(auto_attackable(&world, guard, B), "a PK");
 }
 
-/// `useMagic`'s reuse branch names the time left; Focus Shield and Raise
-/// Shield stay quiet while Final Ultimate Defense (10017) is on (J, fixed:
-/// Java's condition sends the line *only* for those two).
 #[test]
 fn reuse_line_for_every_skill_but_the_shields_under_fud() {
     let (mut world, mut rx) = two_players();
@@ -136,7 +122,6 @@ fn reuse_line_for_every_skill_but_the_shields_under_fud() {
         assert_eq!(out[1][0], server_packets::opcodes::ACTION_FAIL);
     }
 
-    // Under Final Ultimate Defense the shield is refused without the line.
     let mut fud = data::model::skill::active_buff::ActiveBuff::passive_pump(10017, 1, Vec::new());
     fud.passive = false;
     world
@@ -145,7 +130,6 @@ fn reuse_line_for_every_skill_but_the_shields_under_fud() {
     assert_refused_without_a_line(&mut world, &mut rx, 10020);
 }
 
-/// A's cast of `skill_id` is answered with a bare `ActionFailed`.
 #[track_caller]
 fn assert_refused_without_a_line(
     world: &mut World,
@@ -159,9 +143,6 @@ fn assert_refused_without_a_line(
     assert_eq!(out[0][0], server_packets::opcodes::ACTION_FAIL);
 }
 
-/// A Broadcasting Tower spectator is action-blocked (`setObserving` →
-/// `setBlockActions`), and `useMagic` asks `hasBlockActions()` before
-/// `_observerMode`: `ActionFailed` alone.
 #[test]
 fn a_tower_spectator_cannot_cast() {
     let (mut world, mut rx) = two_players();
@@ -175,8 +156,6 @@ fn a_tower_spectator_cannot_cast() {
     assert!(!world.objects.has_component::<Casting>(&A));
 }
 
-/// An Olympiad spectator is not blocked, so `useMagic` gets as far as
-/// `_observerMode`: "Observers cannot participate.", then `ActionFailed`.
 #[test]
 fn an_olympiad_spectator_cannot_cast_and_is_told_so() {
     let (mut world, mut rx) = two_players();
@@ -199,8 +178,6 @@ fn an_olympiad_spectator_cannot_cast_and_is_told_so() {
     assert!(!world.objects.has_component::<Casting>(&A));
 }
 
-/// `canDuel`'s refusals the port lacked: a jailed player, a cursed weapon,
-/// a mount.
 #[test]
 fn can_duel_refuses_jail_cursed_weapons_and_mounts() {
     use crate::game_loop::combat::duel::can_duel;
@@ -234,8 +211,6 @@ fn can_duel_refuses_jail_cursed_weapons_and_mounts() {
     );
 }
 
-/// `setMount`'s STRIDER arm: a noble rider gets Strider Siege Assault (325)
-/// for the ride; the dismount takes it back (J).
 #[test]
 fn a_noble_on_a_strider_gets_siege_assault_for_the_ride() {
     use data::model::components::skills::OptionSkills;

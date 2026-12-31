@@ -1,9 +1,3 @@
-//! Lucien's Altar (451) — port of
-//! `dist/game/data/scripts/quests/Q00451_LuciensAltar/`: Daichir's daily
-//! from 80, five Replenished Beads to discharge, one at each of Lucien's
-//! five altars. F176: the start button checks nothing, and gave five more
-//! beads on every press; the port checks level and starts once.
-
 use crate::game_loop::quests::tables::{
     Button,
     Cond::MinLevel,
@@ -25,13 +19,10 @@ const REPLENISHED_BEAD: i32 = 14877;
 const DISCHARGED_BEAD: i32 = 14878;
 const MIN_LEVEL: i32 = 80;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), "30537-02.htm")];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("30537-04.htm", Show),
-    // J, fixed: Java's re-press gives five more beads.
     ("30537-05.htm", AcceptWith(&[Give(REPLENISHED_BEAD, 5)])),
 ];
 

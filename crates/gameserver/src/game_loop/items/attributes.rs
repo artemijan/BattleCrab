@@ -1,6 +1,3 @@
-//! Elemental attributes on items: the worn gear's part of the element stats
-//! and the services that add, remove and change attributes.
-
 use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -8,10 +5,8 @@ use data::model::attributes::ItemElementBase;
 use data::model::components::stats::StatModifiers;
 use data::model::inventory::Inventory;
 
-/// Java reads `AttributeFinalizer` live; the port keeps the gear's part on
-/// `StatModifiers`. After the paperdoll or a worn item's attributes change,
-/// refold the modifiers when that part moved (an `AttackAttributeAdd` buff
-/// elects its element from it). Returns whether it moved.
+/// Call after the paperdoll or a worn item's attributes change. Returns whether
+/// the gear's part moved.
 pub(crate) fn refresh_gear_elements(world: &mut World, oid: i32) -> bool {
     let (Some(inv), Some(mods)) = (
         world.objects.get_component::<Inventory>(&oid),
@@ -27,11 +22,6 @@ pub(crate) fn refresh_gear_elements(world: &mut World, oid: i32) -> bool {
     });
     true
 }
-
-// ---------------------------------------------------------------------------
-// Attribute stones (`handlers/items/EnchantAttribute`,
-// `RequestExEnchantItemAttribute`).
-// ---------------------------------------------------------------------------
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::send_user_info;
@@ -49,7 +39,6 @@ use data::model::inventory::{ItemChange, ItemInstance};
 use data::model::stats::Element;
 use network::server_packets::{self as sp, SmParam, sm_ids};
 
-/// The facts a stone or target needs, copied out of the world.
 #[derive(Clone, Copy)]
 struct Facts {
     item: ItemInstance,
@@ -69,14 +58,11 @@ fn facts(world: &World, player: i32, object_id: i32) -> Option<Facts> {
     })
 }
 
-/// After a worn item's attributes moved: refold the stats, then Java's
-/// `updateUserInfo()`.
 fn refresh(world: &mut World, player: i32) {
     refresh_gear_elements(world, player);
     send_user_info(world, player);
 }
 
-/// `EnchantAttribute.onItemUse`: open the stone's window.
 pub(crate) fn open_stone(world: &mut World, client_id: u32, player: i32, stone_oid: i32) {
     if super::enchant::is_busy(world, client_id, player) {
         return;
@@ -91,8 +77,7 @@ pub(crate) fn open_stone(world: &mut World, client_id: u32, player: i32, stone_o
     let Some(stone) = facts(world, player, stone_oid) else {
         return;
     };
-    // Java's packet constructor throws for a stone with no element, after the
-    // request went in; the request stays, as there.
+    // A stone with no element fails here but leaves the request in place.
     let Some(element) = world.data.elemental_items.item_element(stone.item.item_id) else {
         return;
     };
@@ -123,7 +108,6 @@ pub(crate) fn open_stone(world: &mut World, client_id: u32, player: i32, stone_o
     );
 }
 
-/// `RequestExEnchantItemAttribute.getLimit`.
 fn limit(world: &World, kind: ItemKind, stone_id: i32) -> i32 {
     let Some(stone) = world.data.elemental_items.get(stone_id) else {
         return 0;
@@ -136,7 +120,6 @@ fn limit(world: &World, kind: ItemKind, stone_id: i32) -> i32 {
     }
 }
 
-/// `RequestExEnchantItemAttribute.getPowerToAdd`.
 fn power_to_add(world: &World, stone_id: i32, old_value: i32, kind: ItemKind) -> i32 {
     let Some(stone) = world.data.elemental_items.get(stone_id) else {
         return 0;
@@ -152,8 +135,6 @@ fn power_to_add(world: &World, stone_id: i32, old_value: i32, kind: ItemKind) ->
     }
 }
 
-/// The value one more stone would bring the element to, and by how much:
-/// Java's clamp to the stone's limit.
 fn next_power(world: &World, target: &Facts, stone_id: i32, element: Element) -> (i32, i32, i32) {
     let old = target.item.attributes.get(element).unwrap_or(0);
     let limit = limit(world, target.kind, stone_id);
@@ -166,8 +147,6 @@ fn next_power(world: &World, target: &Facts, stone_id: i32, element: Element) ->
     (old, new, add)
 }
 
-/// The end of an attribute message: the item, the element and, for armor, the
-/// opposite one it resists.
 fn push_item_and_elements(params: &mut Vec<SmParam>, item_id: i32, element: Element, armor: bool) {
     params.push(SmParam::ItemName(item_id));
     params.push(SmParam::ElementName(element.index().to_i32()));
@@ -176,15 +155,8 @@ fn push_item_and_elements(params: &mut Vec<SmParam>, item_id: i32, element: Elem
     }
 }
 
-/// `RequestExEnchantItemAttribute` (Ex 0x32): the client picked the item
-/// (or `-1` to cancel) and how many stones to use.
-///
-/// Fixed (F102): Java's weapon check for "another element is already on it"
-/// compares the element it looked up *by* `elementToAdd` with
-/// `elementToAdd`, so it never fires, and a fire weapon took water stones:
-/// the stones were spent and the second element sat behind the first, which
-/// is the only one a weapon attacks with. A weapon carrying any other element
-/// is refused here, as the message says.
+/// `-1` cancels. A weapon with another element is refused: the second one would
+/// sit unused behind the first.
 pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, (object_id, requested))) =
         player_and_fields::<(i32, i64)>(world, client_id, body)
@@ -221,7 +193,6 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
             sm_ids::YOU_CANNOT_ADD_ELEMENTAL_POWER_WHILE_OPERATING_A_PRIVATE_STORE_OR_PRIVATE_WORKSHOP,
         );
     }
-    // `getActiveRequester() != null`: cancel the trade, drop the request.
     if crate::game_loop::character::requests::active_requester(world, player).is_some() {
         crate::game_loop::commerce::trade::cancel_active_trade(world, player);
         return refuse(world, sm_ids::YOU_CANNOT_DO_THAT_WHILE_TRADING);
@@ -232,8 +203,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
     ) else {
         return refuse(world, sm_ids::ATTRIBUTE_ITEM_USAGE_HAS_BEEN_CANCELLED);
     };
-    // Q10579_ContainingTheAttributePower's practice item takes only its own
-    // stone.
+    // Q10579's practice item takes only its own stone.
     if target.item.item_id == 48168 && stone.item.item_id != 48169 {
         return refuse(world, sm_ids::ATTRIBUTE_ITEM_USAGE_HAS_BEEN_CANCELLED);
     }
@@ -246,8 +216,6 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
     if requested < 1 {
         return close(world);
     }
-    // Java's `getItemLocation()` check passes here by construction: the item
-    // was found in this player's own inventory or paperdoll.
     let stone_id = stone.item.item_id;
     let count = stone.item.count.min(requested);
     let Some(stone_element) = world.data.elemental_items.item_element(stone_id) else {
@@ -287,7 +255,6 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
 
     let (mut used, mut successes, mut failures) = (0i64, 0, 0);
     for _ in 0..count {
-        // `addElement`: re-read the item each stone.
         let Some(now) = facts(world, player, object_id) else {
             break;
         };
@@ -383,12 +350,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
     }
 }
 
-// ---------------------------------------------------------------------------
-// Removal (`ReleaseAttribute`, `RequestExRemoveItemAttribute`).
-// ---------------------------------------------------------------------------
-
-/// `RequestExRemoveItemAttribute.getPrice`: by grade, a weapon dearer than
-/// anything else; below S it is free (Java's field stays 0).
+/// Free below S grade.
 fn removal_price(grade: CrystalType, weapon: bool) -> i64 {
     let (w, a) = match grade {
         CrystalType::S => (50_000, 40_000),
@@ -402,12 +364,6 @@ fn removal_price(grade: CrystalType, weapon: bool) -> i64 {
     if weapon { w } else { a }
 }
 
-/// The `ReleaseAttribute` NPC bypass: `ExShowBaseAttributeCancelWindow`,
-/// every item with an attribute and what removing one costs.
-///
-/// Fixed (F97): Java's window has its own price table covering only S, S80
-/// and S84, kept in a field, so an R-grade row showed the price of the row
-/// before it (or 0). The window now quotes what the removal charges.
 pub(crate) fn show_cancel_window(world: &World, client_id: u32, player: i32) {
     let Some(inv) = world.objects.get_component::<Inventory>(&player) else {
         return;
@@ -434,10 +390,6 @@ pub(crate) fn show_cancel_window(world: &World, client_id: u32, player: i32) {
     );
 }
 
-/// `RequestExRemoveItemAttribute` (Ex 0x23): pay and strip one element.
-///
-/// Fixed (F98): Java's weapon messages carry no element, though both read
-/// one; the removed element is added.
 pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [object_id, element_id])) = player_and_ints(world, client_id, body) else {
         return;
@@ -445,8 +397,6 @@ pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, bo
     let Some(target) = facts(world, player, object_id) else {
         return;
     };
-    // Java narrows the int to a byte first, so 256 meant fire; here it is
-    // no element.
     let Some(element) = Element::from_index(element_id) else {
         return;
     };
@@ -499,13 +449,6 @@ pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, bo
     );
 }
 
-// ---------------------------------------------------------------------------
-// The attribute-change crystal (`handlers/items/ChangeAttributeCrystal`, the
-// `attributechange` packets).
-// ---------------------------------------------------------------------------
-
-/// The weapons a change crystal of this grade may work on: weapons carrying
-/// their own attribute, of the crystal's `getCrystalTypePlus`.
 fn changeable(world: &World, player: i32, plus: CrystalType) -> Vec<(ItemInstance, bool)> {
     let Some(inv) = world.objects.get_component::<Inventory>(&player) else {
         return Vec::new();
@@ -524,7 +467,6 @@ fn changeable(world: &World, player: i32, plus: CrystalType) -> Vec<(ItemInstanc
         .collect()
 }
 
-/// `ChangeAttributeCrystal.onItemUse`: list the weapons, as type 1 then 0.
 pub(crate) fn open_change_crystal(
     world: &mut World,
     client_id: u32,
@@ -575,11 +517,6 @@ pub(crate) fn open_change_crystal(
     }
 }
 
-/// `SendChangeAttributeTargetItem` (Ex 0xB0): the elements the weapon may
-/// change to.
-///
-/// Fixed (F100): Java never set the packet's item object id and always sent
-/// 0; the weapon's id is sent.
 pub(crate) fn handle_send_change_attribute_target_item(
     world: &mut World,
     client_id: u32,
@@ -609,14 +546,8 @@ pub(crate) fn handle_send_change_attribute_target_item(
     );
 }
 
-/// `RequestChangeAttributeItem` (Ex 0xB1): spend the crystal, move the
-/// weapon's attack attribute to the new element at the same power.
-///
-/// Fixed (F99): Java destroyed one of *any* item id the client named and
-/// only then looked at the weapon, so a forged packet spent an unrelated item
-/// and then threw on a weapon without an attribute. Everything is checked
-/// first: the crystal is a change crystal of the weapon's grade, the weapon
-/// carries an attribute of its own, and the new element is real and new.
+/// Check everything before destroying the crystal: the item id is client-named
+/// and a later failure must not spend it.
 pub(crate) fn handle_change_attribute_item(world: &mut World, client_id: u32, body: &[u8]) {
     let Some((player, [crystal_id, object_id, new_id])) = player_and_ints(world, client_id, body)
     else {
@@ -689,7 +620,6 @@ pub(crate) fn handle_change_attribute_item(world: &mut World, client_id: u32, bo
     send_to_client(world, client_id, sp::ex_change_attribute_ok());
 }
 
-/// `RequestChangeAttributeCancel` (Ex 0xB2).
 pub(crate) fn handle_change_attribute_cancel(world: &mut World, client_id: u32) {
     if player_of(world, client_id).is_some() {
         send_to_client(world, client_id, sp::ex_change_attribute_fail());

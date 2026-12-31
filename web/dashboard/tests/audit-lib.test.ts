@@ -1,4 +1,3 @@
-/** The Audit page's list arithmetic (`src/lib/audit.ts`). */
 import { describe, expect, test } from "bun:test";
 
 import {

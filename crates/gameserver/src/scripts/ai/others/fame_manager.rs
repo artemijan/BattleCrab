@@ -1,14 +1,7 @@
-//! `FameManager` — port of `ai/others/FameManager`. Rapidus and Scipio take
-//! fame for a PK count or for clan reputation, from a second-class player
-//! of level 40 or more.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::sm_ids;
 
-const FAME_MANAGERS: [i32; 2] = [
-    36479, // Rapidus
-    36480, // Scipio
-];
+const FAME_MANAGERS: [i32; 2] = [36479, 36480];
 
 const MIN_LEVEL: i32 = 40;
 const DECREASE_COST: i32 = 5000;
@@ -26,7 +19,6 @@ fn player_state(ctx: &QuestCtx) -> (i32, i32, i32, i32) {
         })
 }
 
-/// `getLevel() >= MIN_LEVEL && getPlayerClass().level() >= CLASS_LEVEL`.
 fn qualifies(ctx: &QuestCtx) -> bool {
     let class_id = player_state(ctx).3;
     ctx.player_level() >= MIN_LEVEL

@@ -1,10 +1,3 @@
-//! Soulless One (10387) — port of `Q10387_SoullessOne` in
-//! `dist/game/data/scripts/quests/`: Spicula Zero in Nornil's Garden
-//! (`crate::scripts::nornils_garden`).
-//!
-//! F176 on the start button. F215: the third reward is four pouches on
-//! Verna's page and was one in the hand.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule, TalkPage,
@@ -24,16 +17,13 @@ const SCROLL_ENCHANT_ARMOR_R: i32 = 17527;
 const SYNTHETIC_COKES: i32 = 36563;
 const INGREDIENT_AND_HARDENER_POUCH_R: i32 = 34861;
 const MIN_LEVEL: i32 = 93;
-/// `Movie.SC_METUCELLAR_OPENING`.
 const SC_METUCELLAR_OPENING: i32 = 74;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33796-12.htm"),
     (Finished(MYSTERIOUS_JOURNEY), "33796-12.htm"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (HESED, Created, "33780-01.htm"),
     (HESED, At(1), "33780-03.html"),
@@ -108,9 +98,6 @@ impl QuestScript for Q10387SoullessOne {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        // J, fixed: Java's `actionForEachPlayer` credits every party member
-        // wherever they are; like the other boss-kill steps, only those
-        // within the party range of Spicula get it.
         kills::each_near(ctx, |ctx| kills::advance(ctx, 2));
     }
 }

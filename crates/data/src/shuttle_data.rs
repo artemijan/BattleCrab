@@ -1,8 +1,3 @@
-//! Port of `data/xml/ShuttleData` — `data/ShuttleData.xml`: the two lifts of
-//! Magmeld and the one into Cruma Tower. A lift has two landings, each with a
-//! door of `DoorData.xml` and the doorway the client draws, and a route to
-//! the other landing from each.
-
 use crate::xml;
 use quick_xml::events::Event;
 use tracing::info;
@@ -18,13 +13,11 @@ pub struct ShuttleStop {
 #[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
 pub struct ShuttleTemplate {
     pub id: i32,
-    /// Where it starts: at its first landing.
     pub location: (i32, i32, i32),
     pub heading: i32,
-    /// The door of each landing.
     pub doors: Vec<i32>,
     pub stops: Vec<ShuttleStop>,
-    /// The way to the second landing, and back.
+    /// To the second landing, then back.
     pub routes: Vec<Vec<(i32, i32, i32)>>,
 }
 

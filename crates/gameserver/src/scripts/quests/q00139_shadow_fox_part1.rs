@@ -1,25 +1,10 @@
-//! Shadow Fox - 1 (139) — port of
-//! `dist/game/data/scripts/quests/Q00139_ShadowFoxPart1/`: Mia, after 138,
-//! wants Tasaba fragments and a chest opened with them.
-//!
-//! F169: a kill credits a random party member on cond 2 but Java gives the
-//! drop to the killer, quest or not; here it goes to the member.
-//! F170: the chest and reward buttons work at any step; here the chest
-//! needs cond 2 with ten fragments and a chest, and the reward an opened one.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00139_ShadowFoxPart1";
 
 const MIA: i32 = 30896;
-const MOBS: [i32; 4] = [
-    20784, // Tasaba Lizardman
-    20785, // Tasaba Lizardman Shaman
-    21639, // Tasaba Lizardman
-    21640, // Tasaba Lizardman Shaman
-];
-// Items
+const MOBS: [i32; 4] = [20784, 20785, 21639, 21640];
 const FRAGMENT: i32 = 10345;
 const CHEST: i32 = 10346;
 
@@ -57,8 +42,6 @@ impl QuestScript for Q00139ShadowFoxPart1 {
         reason = "the page a low level is refused stands by its refusal"
     )]
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // J, fixed: Java acts on whichever NPC was last talked to; each page
-        // is its NPC's here.
         if !ctx.has_qs() || !event.starts_with(&ctx.npc_id.to_string()) {
             return None;
         }
@@ -79,9 +62,6 @@ impl QuestScript for Q00139ShadowFoxPart1 {
                 }
                 ctx.start_quest();
             }
-            // J, fixed: Java takes both at any step; at the second, 11's flag
-            // stopped the drops and opened the reward button without the
-            // fragments being handed in.
             "30896-11.html" if ctx.is_cond(1) => ctx.set_var("talk", "1"),
             "30896-13.html" if ctx.is_cond(1) && talked => {
                 ctx.set_cond(2, true);

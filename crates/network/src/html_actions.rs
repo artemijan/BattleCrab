@@ -1,34 +1,12 @@
-//! The per-player html action registry: Java `Player.addHtmlAction` /
-//! `validateHtmlAction` / `clearHtmlActions` / `setHtmlActionOriginObjectId`,
-//! fed by `AbstractHtmlPacket.runImpl` and `HtmlUtil.buildHtmlActionCache`.
-//!
-//! Every html page sent to a player records the `bypass` and `link` actions
-//! it offers, per [`HtmlActionScope`], together with the object id the page
-//! came from (0 = no NPC). `RequestBypassToServer` and `RequestLinkHtml`
-//! accept only an action the player was offered; the origin they get back is
-//! the NPC the range check and the bypass handler use.
-//!
-//! Java runs `runImpl` when the packet is sent; the port does the same in
-//! `helpers::send_to_client`, which reads the scope, origin and html back out
-//! of the outgoing `NpcHtmlMessage` / `TutorialShowHtml` /
-//! `ExNpcQuestHtmlMessage` (see [`HtmlActionCache::on_send`]). The community
-//! board records through `HtmlUtil.sendCBHtml`'s own call
-//! ([`HtmlActionCache::build`] with [`HtmlActionScope::CommBoardHtml`]).
-//!
-//! Deliberate differences from Java:
-//! - An action with nothing before its `$` is not recorded and matches
-//!   nothing. Java keeps it as `$`, and since every command starts with the
-//!   empty string, one such button offered them all.
-//! - The tutorial window's own packets are checked against its scope alone
-//!   ([`HtmlActionCache::offered_in`]). Java checks them against nothing.
+//! Security: a `bypass` or `link` request is accepted only if a page sent to
+//! the player offered it.
 
 use crate::server_packets::opcodes;
 
-/// `AbstractHtmlPacket.VAR_PARAM_START_CHAR`: an action recorded up to a `$`
-/// accepts any command starting with what precedes it (an edit-box value).
+/// An action recorded up to a `$` accepts any command that starts with what
+/// precedes it.
 pub const VAR_PARAM_START_CHAR: char = '$';
 
-/// Java `HtmlActionScope`.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HtmlActionScope {
     NpcHtml,
@@ -46,8 +24,6 @@ impl HtmlActionScope {
     }
 }
 
-/// Java `Player._htmlActionCaches` + `_htmlActionOriginObjectIds` +
-/// `_lastHtmlActionOriginObjId`.
 #[derive(Debug, Default)]
 pub struct HtmlActionCache {
     actions: [Vec<String>; SCOPES],
@@ -56,25 +32,21 @@ pub struct HtmlActionCache {
 }
 
 impl HtmlActionCache {
-    /// `Player.addHtmlAction`.
     pub fn add(&mut self, scope: HtmlActionScope, action: String) {
         self.actions[scope.index()].push(action);
     }
 
-    /// `Player.clearHtmlActions`.
     pub fn clear(&mut self, scope: HtmlActionScope) {
         self.actions[scope.index()].clear();
     }
 
-    /// `Player.getLastHtmlActionOriginId`.
     #[must_use]
     pub fn last_origin(&self) -> i32 {
         self.last_origin
     }
 
-    /// `Player.validateHtmlAction(String)`: the origin object id of the first
-    /// scope (in enum order) that offered `action` (0 = bound to no NPC), or
-    /// -1 when none did. A match also becomes the last origin.
+    /// Returns the origin object id of the first scope that offered `action` (0
+    /// = no NPC), or -1. A match also becomes the last origin.
     pub fn validate(&mut self, action: &str) -> i32 {
         for i in 0..SCOPES {
             if offers(&self.actions[i], action) {
@@ -85,27 +57,21 @@ impl HtmlActionCache {
         -1
     }
 
-    /// Whether the page now open in `scope` offered `action`. The last origin
-    /// stays as it is.
+    /// Unlike `validate`, leaves the last origin as it is.
     #[must_use]
     pub fn offered_in(&self, scope: HtmlActionScope, action: &str) -> bool {
         offers(&self.actions[scope.index()], action)
     }
 
-    /// `HtmlUtil.buildHtmlActionCache`: set the scope's origin and record the
-    /// page's bypass and link actions (added to what the scope holds; the
-    /// callers clear first).
+    /// Adds to what the scope already holds; callers clear it first.
     pub fn build(&mut self, scope: HtmlActionScope, npc_obj_id: i32, html: &str) {
         self.origins[scope.index()] = npc_obj_id.max(0);
         self.build_bypass_cache(scope, html);
         self.build_link_cache(scope, html);
     }
 
-    /// `HtmlUtil.buildHtmlBypassCache`: every `="bypass …"` attribute, the
-    /// command after a `-h ` inside it, cut after its first `$`.
     fn build_bypass_cache(&mut self, scope: HtmlActionScope, html: &str) {
-        // `toLowerCase(Locale.ENGLISH)`; ASCII lowering keeps the byte
-        // offsets of `html`, and every pattern searched is ASCII.
+        // ASCII lowering keeps the byte offsets of `html`.
         let lower = html.to_ascii_lowercase();
         let mut start = lower.find("=\"bypass ");
         while let Some(s) = start {
@@ -130,9 +96,6 @@ impl HtmlActionCache {
         }
     }
 
-    /// `HtmlUtil.buildHtmlLinkCache`: every `="link …"` attribute, kept as
-    /// `link <path>`; an empty path or one with `..` is skipped with a
-    /// warning.
     fn build_link_cache(&mut self, scope: HtmlActionScope, html: &str) {
         let lower = html.to_ascii_lowercase();
         let mut start = lower.find("=\"link ");
@@ -149,17 +112,10 @@ impl HtmlActionCache {
             } else {
                 self.add(scope, format!("link {link}"));
             }
-            // J, fixed: Java `continue`s on the two warnings without moving
-            // `linkStart`, which spins forever on the same anchor; the port
-            // goes on to the next one.
             start = lower[end..].find("=\"link ").map(|n| end + n);
         }
     }
 
-    /// `AbstractHtmlPacket.runImpl` for an outgoing packet: an html packet
-    /// clears its scope and, unless `validate` is off (Java's
-    /// `disableValidation()`), records the page. Any other packet is left
-    /// alone.
     pub fn on_send(&mut self, packet: &[u8], validate: bool) {
         let Some((scope, npc_obj_id, html)) = read_html_packet(packet) else {
             return;
@@ -171,8 +127,6 @@ impl HtmlActionCache {
     }
 }
 
-/// Whether one of the recorded actions lets `action` through: the same text, or
-/// for one that ends at its `$`, the same text up to there.
 fn offers(recorded: &[String], action: &str) -> bool {
     recorded
         .iter()
@@ -182,16 +136,14 @@ fn offers(recorded: &[String], action: &str) -> bool {
         })
 }
 
-/// An action cut at a `$` with no command before it.
+/// Security: not recorded and matches nothing, since every command starts with
+/// the empty string and one such button would allow them all.
 fn is_bare_variable(action: &str) -> bool {
     action
         .strip_suffix(VAR_PARAM_START_CHAR)
         .is_some_and(|prefix| prefix.trim().is_empty())
 }
 
-/// The scope, origin object id and html of an `AbstractHtmlPacket` as the
-/// port writes it, or `None` for any other packet. Only the first byte (two
-/// for an `Ex` packet) is read for the rest.
 fn read_html_packet(packet: &[u8]) -> Option<(HtmlActionScope, i32, String)> {
     let mut r = commons::network::PacketReader::new(packet);
     match r.read_u8()? {
@@ -208,7 +160,6 @@ fn read_html_packet(packet: &[u8]) -> Option<(HtmlActionScope, i32, String)> {
             };
             Some((scope, npc, html))
         }
-        // `TutorialShowHtml(html)`: d type, S html; npcObjId 0.
         opcodes::TUTORIAL_SHOW_HTML => {
             r.read_i32()?;
             Some((HtmlActionScope::TutorialHtml, 0, r.read_string()?))
@@ -231,7 +182,6 @@ mod tests {
         c
     }
 
-    /// A button that is only an edit box's value offers no command at all.
     #[test]
     fn a_bare_variable_offers_nothing() {
         for html in [
@@ -243,13 +193,11 @@ mod tests {
             assert_eq!(c.validate("Script Any event"), -1, "{html}");
             assert_eq!(c.validate("$"), -1, "{html}");
         }
-        // Nor does one that got into the cache some other way.
         let mut c = HtmlActionCache::default();
         c.add(HtmlActionScope::NpcHtml, " $".to_string());
         assert_eq!(c.validate("Script Any event"), -1);
     }
 
-    /// The castle vault's and the captcha's buttons, as shipped.
     #[test]
     fn an_edit_box_button_takes_its_value() {
         let mut c = page(

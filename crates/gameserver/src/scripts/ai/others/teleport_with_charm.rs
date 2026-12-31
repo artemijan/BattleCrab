@@ -1,19 +1,9 @@
-//! Charm teleport AI — port of
-//! `dist/game/data/scripts/ai/others/TeleportWithCharm/`. Whirpy (Dwarven
-//! village) and Tamil (Orc village) teleport a player holding the matching
-//! gatekeeper token/charm, consuming it; without one they show the "come
-//! back with a token" page. The first `ai/others`-shaped script: no quest
-//! state, pure NPC behavior registered through the same `QuestRegistry`
-//! (id ≤ 0 talk scripts run from the quest-window route).
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const WHIRPY: i32 = 30540;
 const TAMIL: i32 = 30576;
 const ORC_GATEKEEPER_CHARM: i32 = 1658;
 const DWARF_GATEKEEPER_TOKEN: i32 = 1659;
-/// Both charms teleport to Gludin (the Java script declares identical
-/// locations for the two).
 const TELEPORT: (i32, i32, i32) = (-80826, 149_775, -3043);
 
 pub struct TeleportWithCharm;
@@ -34,8 +24,6 @@ impl QuestScript for TeleportWithCharm {
     fn talk_npcs(&self) -> &[i32] {
         &[WHIRPY, TAMIL]
     }
-    /// The dist htmls point "Use Gatekeeper Token" at the bare `Quest`
-    /// bypass.
     fn bare_talk(&self) -> bool {
         true
     }

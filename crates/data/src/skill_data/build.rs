@@ -42,9 +42,8 @@ pub(crate) fn build_skill(
     gaps: &RefCell<SkillGaps>,
 ) -> skill::Skill {
     {
-        // Integer reads fall back through f64 truncation — an enchant-route
-        // expression can evaluate fractionally (`Curse Gloom +1` abnormalTime
-        // = 10.5) and Java's `StatSet.getInt` truncates via `Number.intValue`.
+        // Integers are read through f64 and truncated: an enchant expression
+        // can give a fraction.
         let get_i = |field: &str, default: i32| {
             value_at(values, field, level)
                 .and_then(|v| {
@@ -59,17 +58,13 @@ pub(crate) fn build_skill(
                 .and_then(|v| v.parse().ok())
                 .unwrap_or(default)
         };
-        // `SkillOperateType.isSelfContinuous()` — A3 and nothing else.
         let self_continuous = value_at(values, "operateType", level) == Some("A3");
         let operate_type = operate_type_of(values, level, id, gaps);
         let synergy = value_at(values, "operateType", level) == Some("A6");
-        // `SkillOperateType.isNotBroadcastable()`.
         let not_broadcastable = matches!(
             value_at(values, "operateType", level),
             Some("AU" | "A5" | "A6" | "TG" | "T")
         );
-        // `SkillOperateType.isFlyType()` — the rush skills, by where
-        // `handleSkillFly` sends the caster.
         let fly = match value_at(values, "operateType", level) {
             Some("DA1" | "DA2") => Some(skill::target::SkillFly::ToTarget),
             Some("DA3") => Some(skill::target::SkillFly::Back),
@@ -77,37 +72,25 @@ pub(crate) fn build_skill(
             Some("DA5") => Some(skill::target::SkillFly::TargetRight),
             _ => None,
         };
-        // Java `SkillOperateType.isContinuous()` — the A2..A6/DA2..DA5 family.
-        // `OperateType` above collapses A1 and A2 into `Active` (the cast
-        // pipeline treats them alike), so continuity is read from the raw
-        // string instead of derived from it. The NPC AI needs it to tell a
-        // buff/debuff apart from an instant nuke when bucketing skills.
+        // `OperateType` folds A1 and A2 together, so continuity is read from
+        // the raw string.
         let is_continuous = matches!(
             value_at(values, "operateType", level),
             Some("A2" | "A3" | "A4" | "A5" | "A6" | "DA2" | "DA4" | "DA5")
         );
-        // Java `set.getEnum("targetType", TargetType.class, SELF)`: 3,385
-        // active skills on this dist (item skills mostly) declare none.
         let target_type = parse_or_gap(
             value_at(values, "targetType", level),
             (TargetType::Self_, TargetType::Other),
             &mut gaps.borrow_mut().target_types,
             id,
         );
-        // `<abnormalVisualEffect>` is a `;`-separated list of enum names.
         let abnormal_visuals: Vec<i16> = value_at(values, "abnormalVisualEffect", level)
             .unwrap_or("")
             .split(';')
             .filter_map(|n| skill::abnormal::abnormal_visual_client_id(n.trim()))
             .collect();
-        // `overHit` is an **effect** parameter, not a skill field — the damage
-        // handlers (Backstab, EnergyDamage, PhysicalDamage, …) each read
-        // `params.getBoolean("overHit", false)`. A skill carries at most one
-        // damage effect in practice, so hoisting "any effect declares it" to the
-        // skill is behaviourally identical and avoids threading the flag
-        // through every `SkillEffect` variant. `MagicalSoulDamage` is the one
-        // damage handler that never reads it, so its declaration (skill 1512)
-        // arms nothing.
+        // `overHit` is an effect param: any damage effect declaring it arms the
+        // whole skill, except `MagicalSoulDamage`, which never reads it.
         let over_hit = effects
             .iter()
             .filter(|e| e.applies_at(level, sub) && e.name != "MagicalSoulDamage")
@@ -116,11 +99,8 @@ pub(crate) fn build_skill(
                     .is_some_and(|v| v.trim().eq_ignore_ascii_case("true"))
             });
         let toggle_group_id = get_i("toggleGroupId", 0);
-        // `<trait>` — the debuff's own trait, matched against the target's
-        // `DefenceTrait` resistances when it lands.
         let trait_type =
             value_at(values, "trait", level).map_or_default(skill::traits::TraitType::from_xml);
-        // Absent, the scope is SINGLE and the object ALL (Java's `Skill` ctor).
         let affect_scope = parse_or_gap(
             value_at(values, "affectScope", level),
             (AffectScope::Single, AffectScope::Other),
@@ -134,13 +114,12 @@ pub(crate) fn build_skill(
             id,
         );
         let affect_range = get_i("affectRange", 0);
-        // `<affectLimit>min-max</affectLimit>`; a bare value sets min only.
+        // (min, max); a bare value sets only min.
         let affect_limit = value_at(values, "affectLimit", level).map_or((0, 0), |v| {
             let mut parts = v.split('-').map(|p| p.trim().parse::<i32>().unwrap_or(0));
             (parts.next().unwrap_or(0), parts.next().unwrap_or(0))
         });
-        // `<fanRange>unk;startDegree;fanAffectRange;fanAffectAngle</fanRange>`
-        // (Java splits on ';' into `_fanRange[4]`); level-valued in the XML.
+        // `unused;startDegree;radius;angle`.
         let fan_range = value_at(values, "fanRange", level).map_or([0; 4], |v| {
             let mut out = [0i32; 4];
             for (slot, part) in out.iter_mut().zip(v.split(';')) {
@@ -149,8 +128,6 @@ pub(crate) fn build_skill(
             out
         });
 
-        // Java keeps one condition list per `SkillConditionScope`; unported
-        // names drop out here (see `build_condition`'s fail-open note).
         let cond_scope = |want: CondScope| -> Vec<skill::condition::SkillCondition> {
             conditions
                 .iter()
@@ -167,16 +144,12 @@ pub(crate) fn build_skill(
         let build_scope = |want: EffectScope| {
             effects
                 .iter()
-                // Java `forEachNamedParamInfoParam`: an effect whose declared level
-                // range excludes this level is simply not part of the skill here.
                 .filter(|e| e.applies_at(level, sub) && e.scope == want)
                 .flat_map(|e| effect::of(e, level, id, gaps))
                 .collect::<Vec<_>>()
         };
-        // One effect list per `EffectScope`, as Java keeps them.
         let skill_effects = build_scope(EffectScope::General);
-        // The `<effects>` names at this level, ported or not: what Java's
-        // `//viewskilleffects` lists (one effect class per name).
+        // Every effect name at this level, ported or not.
         let effect_names: Vec<String> = effects
             .iter()
             .filter(|e| e.applies_at(level, sub) && e.scope == EffectScope::General)
@@ -186,26 +159,20 @@ pub(crate) fn build_skill(
         let pve_effects = build_scope(EffectScope::Pve);
         let player_effects = build_scope(EffectScope::Pvp);
         let channeling_effects = build_scope(EffectScope::Channeling);
-        // `applyEffectScope(END, info, true, false)`: instant effects only — a
-        // continuous one is never started. Protection of Faith's END
-        // `TrackLimitedSkill` is the one on this dist, so it does nothing.
-        // `applyEffectScope(START, info, true, false)`: instants only, as END.
+        // The `START` and `END` scopes run instant effects only; a continuous
+        // one is never started.
         let start_effects = build_scope(EffectScope::Start);
         let end_effects: Vec<_> = build_scope(EffectScope::End)
             .into_iter()
             .filter(|e| !matches!(e, skill::effects::SkillEffect::TrackLimitedSkill))
             .collect();
 
-        // Effect names present in the XML but not in `EFFECT_REGISTRY` are
-        // silently dropped (see module docs) — expected for the vast majority
-        // of skills, which are outside G6's scope.
         skill::Skill {
             id,
             level,
             sub_level: sub,
             name: name.to_string(),
             display_id: None,
-            // Java `set.getString("icon", "icon.skill0000")`.
             icon: value_at(values, "icon", level)
                 .unwrap_or("icon.skill0000")
                 .to_string(),
@@ -232,16 +199,10 @@ pub(crate) fn build_skill(
             effect_point: get_i("effectPoint", 0),
             blocked_in_olympiad: value_at(values, "blockedInOlympiad", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
-            // Java `set.getInt("castRange", -1)` / `("effectRange", -1)`. Every
-            // consumer either gates on `> 0` or adds the collision radii the
-            // way Java does, so -1 and 0 part only by that one unit.
             cast_range: get_i("castRange", -1),
             effect_range: get_i("effectRange", -1),
             hit_time: get_i("hitTime", 0),
             next_action: parsed_at(values, "nextAction", level).unwrap_or_default(),
-            // `;`-separated abnormal type names, kept as strings because that
-            // is how `abnormal_type` itself is stored — the comparison is a
-            // name match, not an enum one.
             abnormal_resists: semicolon_list(values, "abnormalResists", level),
             hit_cancel_time: get_f("hitCancelTime", 0.0),
             cool_time: get_i("coolTime", 0),
@@ -261,26 +222,15 @@ pub(crate) fn build_skill(
             abnormal_type: value_at(values, "abnormalType", level)
                 .unwrap_or("NONE")
                 .to_string(),
-            // Java `set.getBoolean("canBeDispelled", true)` / `("isDebuff", false)`.
             can_be_dispelled: value_at(values, "canBeDispelled", level).is_none_or(|v| v == "true"),
             is_debuff: value_at(values, "isDebuff", level) == Some("true"),
             is_triggered_skill: value_at(values, "isTriggeredSkill", level) == Some("true"),
-            // Java `set.getBoolean("excludedFromCheck", false)`.
             excluded_from_check: value_at(values, "excludedFromCheck", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
-            // Java `set.getBoolean("isSharedWithSummon", true)` — note the
-            // `true` default: absent tag means shared.
             shared_with_summon: value_at(values, "isSharedWithSummon", level)
                 .is_none_or(|v| v.eq_ignore_ascii_case("true")),
-            // Java `set.getBoolean("stayAfterDeath", false)`. The dist writes
-            // both `true` and `True` for this tag and `Boolean.parseBoolean`
-            // is case-insensitive, so compare loosely.
-            // Java `isStayAfterDeath()` is `_stayAfterDeath || _irreplaceableBuff
-            // || _isNecessaryToggle` — one getter over three tags, so all three
-            // are folded here (G34 S3). Salvation spells the tag
-            // `irreplaceableBuff` (Interlude's datapack had `irreplacableBuff`)
-            // and ships it on 1074 skill levels; reading only
-            // `<stayAfterDeath>` would strip every one of them on death.
+            // The datapack writes both `true` and `True`, so compare ignoring
+            // case.
             delete_abnormal_on_leave: value_at(values, "deleteAbnormalOnLeave", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             stay_after_death: ["stayAfterDeath", "irreplaceableBuff", "isNecessaryToggle"]
@@ -288,11 +238,8 @@ pub(crate) fn build_skill(
                 .any(|tag| {
                     value_at(values, tag, level).is_some_and(|v| v.eq_ignore_ascii_case("true"))
                 }),
-            // Java `set.getBoolean("canCastWhileDisabled", false)`.
             can_cast_while_disabled: value_at(values, "canCastWhileDisabled", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
-            // Java `set.getBoolean("removedOnDamage", false)` — same loose
-            // compare as above, the dist writes `true` and `True` both.
             removed_on_damage: value_at(values, "removedOnDamage", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             removed_on_any_action_except_move: value_at(
@@ -305,7 +252,6 @@ pub(crate) fn build_skill(
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             irreplaceable_buff: value_at(values, "irreplaceableBuff", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
-            // Java `set.getEnum("subordinationAbnormalType", …, NONE)`.
             subordination_abnormal_type: value_at(values, "subordinationAbnormalType", level)
                 .unwrap_or("NONE")
                 .to_string(),
@@ -313,11 +259,8 @@ pub(crate) fn build_skill(
             clan_rep_consume: get_i("clanRepConsume", 0),
             block_action_use_skill: value_at(values, "blockActionUseSkill", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
-            // Java `set.getBoolean("displayInList", true)`.
             display_in_list: value_at(values, "displayInList", level)
                 .is_none_or(|v| v.eq_ignore_ascii_case("true")),
-            // `_isHidingMessages || _operateType.isHidingMessages()`, the
-            // latter being P, A5, A6 and TG.
             hiding_messages: value_at(values, "isHidingMessages", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true"))
                 || matches!(
@@ -332,7 +275,6 @@ pub(crate) fn build_skill(
             self_continuous,
             synergy,
             not_broadcastable,
-            // Java `set.getBoolean("isNecessaryToggle", false)`.
             necessary_toggle: value_at(values, "isNecessaryToggle", level)
                 .is_some_and(|v| v.eq_ignore_ascii_case("true")),
             attach_toggle_group_id: get_i("attachToggleGroupId", -1),
@@ -355,22 +297,16 @@ pub(crate) fn build_skill(
             conditions: cond_scope(CondScope::General),
             target_conditions: cond_scope(CondScope::Target),
             passive_conditions: cond_scope(CondScope::Passive),
-            // Java `set.getInt("mpPerChanneling", _mpConsume)` — the
-            // default is the skill's own mpConsume, not 0.
             mp_per_channeling: get_i("mpPerChanneling", get_i("mpConsume", 0)),
             channeling_skill_id: get_i("channelingSkillId", 0),
-            // XML values are seconds; Java stores ms (`getFloat × 1000`).
             channeling_tick_ms: (get_f("channelingTickInterval", 0.0) * 1000.0).to_i32(),
             channeling_start_ms: (get_f("channelingStart", 0.0) * 1000.0).to_i32(),
-            // `<attributeType>FIRE</attributeType>` + `<attributeValue>20` — the skill's element for `calcAttributeBonus`. `NONE` and
-            // unknown names read as no element, like Java's enum default.
             attribute_type: parsed_at(values, "attributeType", level),
             attribute_value: get_i("attributeValue", 0),
         }
     }
 }
 
-/// The `<operateType>` as an `OperateType`; an unmapped name is recorded as a gap.
 fn operate_type_of(
     values: &LeveledValues,
     level: i32,
@@ -378,36 +314,13 @@ fn operate_type_of(
     gaps: &RefCell<SkillGaps>,
 ) -> skill::target::OperateType {
     match value_at(values, "operateType", level) {
-        // `SkillOperateType.isActive()` minus the channeling and fly
-        // families. A1..A6 differ in continuity, which is read off the
-        // `operateType` string into `is_continuous` rather than from this
-        // enum, so they collapse here.
-        //
-        // A3 additionally sets `isSelfContinuous()`, which
-        // `BuffInfo.isDisplayedForEffected` reads — see
-        // `ActiveBuff::displayed`. It is carried on the skill separately
-        // (`self_continuous`) rather than through this enum, because the
-        // enum is about *castability* and A3 is an ordinary active here.
-        //
-        // Falling to `Other` is not a cosmetic gap: `use_magic_on` bails
-        // outright on anything that is neither `Active` nor `Channeling`,
-        // so an unmapped active operate type means the skill **cannot be
-        // cast at all**. A3 (Blinding Blow 321, Vengeance 368, Evade Shot
-        // 369, Critical Blow 409, Aura Flare 1231) and CA5 (Battle Stance
-        // 426, Spell Stance 427) were seven learnable skills in exactly
-        // that state.
-        //
-        // The DA family casts through the same pipeline. What sets it
-        // apart is `isFlyType()`, carried separately as `fly` in
-        // `build_skill`. (Java's `isActive()` leaves DA3 out, but nothing on the cast path asks
-        // it — only item-skill reuse and `calcMagicAffected` do.)
+        // An unmapped operate type reads as `Other`, and such a skill cannot be
+        // cast at all.
         Some("A1" | "A2" | "A3" | "A4" | "A5" | "A6" | "DA1" | "DA2" | "DA3" | "DA4" | "DA5") => {
             skill::target::OperateType::Active
         }
         Some("P") => skill::target::OperateType::Passive,
-        // `SkillOperateType.isToggle()`: T, TG, AU.
         Some("T" | "TG" | "AU") => skill::target::OperateType::Toggle,
-        // `SkillOperateType.isChanneling()`: CA1, CA2, CA5.
         Some("CA1" | "CA2" | "CA5") => skill::target::OperateType::Channeling,
         other => {
             if let Some(raw) = other {
@@ -418,8 +331,8 @@ fn operate_type_of(
     }
 }
 
-/// `raw` as one of `T`'s names. Absent, it reads as `absent`; an unmapped name
-/// is recorded as a gap and reads as `other`.
+/// Absent reads as `absent`; an unmapped name is recorded as a gap and reads as
+/// `other`.
 fn parse_or_gap<T: FromStr>(
     raw: Option<&str>,
     (absent, other): (T, T),
@@ -433,8 +346,6 @@ fn parse_or_gap<T: FromStr>(
     })
 }
 
-/// A `;`-separated `<param>` as its trimmed, non-empty entries (Java's
-/// `params.getString(key).split(";")`); empty when the param is absent.
 pub(super) fn semicolon_list(values: &LeveledValues, key: &str, level: i32) -> Vec<String> {
     value_at(values, key, level).map_or_default(|v| {
         v.split(';')
@@ -445,13 +356,10 @@ pub(super) fn semicolon_list(values: &LeveledValues, key: &str, level: i32) -> V
     })
 }
 
-/// A param's `;` list of ids; empty when the param is absent.
 pub(super) fn id_list(values: &LeveledValues, key: &str, level: i32) -> Vec<i32> {
     parse_list(value_at(values, key, level).unwrap_or_default(), ';')
 }
 
-/// The `instanceId` param: a `;` list that Java keeps in a set, so here it
-/// comes back sorted with duplicates dropped.
 pub(super) fn instance_id_set(params: &LeveledValues, level: i32) -> Vec<i32> {
     let mut instance_ids = id_list(params, "instanceId", level);
     instance_ids.sort_unstable();

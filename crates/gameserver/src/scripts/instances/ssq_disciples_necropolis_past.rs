@@ -1,16 +1,3 @@
-//! Disciples' Necropolis Past (instance template 112) — port of
-//! `dist/game/data/scripts/instances/SSQDisciplesNecropolisPast/`: five rooms
-//! of Shilen's Lilim, and behind them Anakim and Lilith at each other's
-//! throats around the four sealing devices
-//! ([`crate::scripts::quests::q00196_seven_signs_seal_of_the_emperor`]).
-//!
-//! F246: Anakim spoke for Shilen and Lilith for Einhasad, and it was Lilith
-//! who begged the player to turn on the devices; each has their own lines now.
-//! Their fight ran on the player who opened the door, anew with every press,
-//! and stopped for good once that player had been away; it belongs to the two
-//! of them now, and the door opens once. The gatekeeper opened it and said
-//! there was no quest here.
-
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q00196_seven_signs_seal_of_the_emperor as q00196;
@@ -26,7 +13,7 @@ const DISCIPLES_GATEKEEPER: i32 = 32657;
 
 const LILITH: i32 = 32715;
 const ANAKIM: i32 = 32718;
-/// Each with the blow they deal for show.
+/// NPC and the skill it deals for show.
 const LILITH_GROUP: [(i32, i32); 3] = [(LILITH, 6187), (32716, 6188), (32717, 6190)];
 const ANAKIM_GROUP: [(i32, i32); 4] = [(ANAKIM, 6191), (32719, 6192), (32720, 6194), (32721, 6195)];
 
@@ -56,7 +43,7 @@ const SEAL_OF_BINDING: i32 = 13846;
 const SEAL_ISOLATION: (i32, i32) = (5980, 3);
 
 const ENTER: (i32, i32, i32) = (-89554, 216_078, -7488);
-/// How many have to fall for each room's door.
+/// Kills needed, and the door they open.
 const DOORS: [(i64, i32); 5] = [
     (4, 17_240_102),
     (10, 17_240_104),
@@ -66,7 +53,6 @@ const DOORS: [(i64, i32); 5] = [
 ];
 const DISCIPLES_NECROPOLIS_DOOR: i32 = 17_240_111;
 
-/// `Movie.SSQ_SEALING_EMPEROR_1ST` and `_2ND`.
 const SEALING_EMPEROR_1ST: i32 = 12;
 const SEALING_EMPEROR_2ND: i32 = 13;
 
@@ -74,23 +60,12 @@ const NPC_SHOUT: i32 = 23;
 const NPC_WHISPER: i32 = 24;
 
 const THE_VICTORY_OVER_THIS_WAR_BELONGS_TO_SHILEN: i32 = 19615;
-const LILITH_SHOUT: [i32; 3] = [
-    19616, // How dare you try to contend against me in strength? Ridiculous.
-    19617, // Anakim! In the name of Great Shilen, I will cut your throat!
-    19618, // You cannot be the match of Lilith. I'll teach you a lesson!
-];
+const LILITH_SHOUT: [i32; 3] = [19616, 19617, 19618];
 const FOR_THE_ETERNITY_OF_EINHASAD: i32 = 19606;
 const MY_POWERS_WEAKENING: i32 = 19611;
-/// What Anakim shouts, and what they whisper to the player with it.
 const ANAKIM_SHOUT: [(i32, i32); 3] = [
-    // You are not capable of confronting us! / All 4 sealing devices must be
-    // turned on!!!
     (19607, 19612),
-    // I'll show you the real power of Einhasad! / Lilith's attack is getting
-    // stronger! Go ahead and turn it on!
     (19608, 19613),
-    // Go destroy the offsprings of Shillien!!! / Dear $s1, give me more
-    // strength.
     (19609, DEAR_S1_GIVE_ME_MORE_STRENGTH),
 ];
 const DEAR_S1_GIVE_ME_MORE_STRENGTH: i32 = 19614;
@@ -105,7 +80,6 @@ const FOR_SHILEN: i32 = 8564;
 
 pub struct SsqDisciplesNecropolisPast;
 
-/// Everyone of `group` who is free deals a blow to one of `others`.
 fn blows(ctx: &mut QuestCtx, world: i32, group: &[(i32, i32)], others: &[(i32, i32)]) {
     let targets: Vec<i32> = others
         .iter()
@@ -115,8 +89,7 @@ fn blows(ctx: &mut QuestCtx, world: i32, group: &[(i32, i32)], others: &[(i32, i
         return;
     }
     for &(id, skill) in group {
-        // `!caster.isCastingNow(isAnyNormalType)`: one already casting is
-        // passed over, before the target roll.
+        // One already casting is passed over before the target roll.
         if let Some(caster) = ctx.instance_npc(world, id)
             && !ctx
                 .world
@@ -129,7 +102,6 @@ fn blows(ctx: &mut QuestCtx, world: i32, group: &[(i32, i32)], others: &[(i32, i
     }
 }
 
-/// A whisper of Anakim's to every player within 2000.
 fn whisper(ctx: &mut QuestCtx, anakim: i32, line: i32) {
     for player in ctx.visible_players(anakim, 2000) {
         let pkt = if line == DEAR_S1_GIVE_ME_MORE_STRENGTH {
@@ -146,7 +118,6 @@ fn whisper(ctx: &mut QuestCtx, anakim: i32, line: i32) {
     }
 }
 
-/// One second of the fight, with what its two leaders have to say.
 fn fight(ctx: &mut QuestCtx, world: i32) {
     blows(ctx, world, &ANAKIM_GROUP, &LILITH_GROUP);
     blows(ctx, world, &LILITH_GROUP, &ANAKIM_GROUP);
@@ -179,7 +150,6 @@ fn fight(ctx: &mut QuestCtx, world: i32) {
 
 impl QuestScript for SsqDisciplesNecropolisPast {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

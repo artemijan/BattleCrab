@@ -1,21 +1,7 @@
-//! Java `AbnormalVisualEffect` and `AbnormalType` — the client-side *look* and
-//! the stacking key of an abnormal, as lookup tables generated from the Java
-//! enums. The mechanics live in [`super::effect_flag`] and the effect handlers.
-
 use commons::util::lookup;
 
-/// Java `AbnormalVisualEffect` — the client-side *look* of an abnormal (the
-/// stun swirl, the poison tint, the silence mark). Purely cosmetic: the
-/// mechanics live in [`super::effect_flag`] and the effect handlers, while this is
-/// what the client renders over the character.
-///
-/// The **full** enum in Java's own order, `(name, client id)`, generated from
-/// the Java source. It used to stop at id 38, which silently dropped 102 of the
-/// names the dist's own skills reference (`AURA_BUFF`, `ABSORB_SHIELD`, the
-/// `*_CHANGE` grade glows…) — the skill parsed, but its visual never reached
-/// the client. Order matters beyond lookup: `//ave_abnormal`'s menu pages
-/// through `AbnormalVisualEffect.values()`, which is exactly this sequence.
-/// `VP_KEEP` shares client id 29 with `VP_UP` in Java, comment and all.
+/// `(name, client id)`. Order matters: the `//ave_abnormal` menu pages through
+/// this list.
 pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("DOT_BLEEDING", 1),
     ("DOT_POISON", 2),
@@ -45,8 +31,7 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("SHAKE", 26),
     ("ULTIMATE_DEFENCE", 28),
     ("VP_UP", 29),
-    // Java gives VP_KEEP the same 29 as VP_UP and flags that it does not know
-    // the real id; carried as shipped.
+    // VP_KEEP shares 29 with VP_UP; its real id is unknown.
     ("VP_KEEP", 29),
     ("REAL_TARGET", 30),
     ("DEATH_MARK", 31),
@@ -55,9 +40,9 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("AIR_BATTLE_SLOW", 34),
     ("AIR_BATTLE_ROOT", 35),
     ("CHANGE_WP", 36),
-    ("CHANGE_HAIR_G", 37), // Gold Afro
-    ("CHANGE_HAIR_P", 38), // Pink Afro
-    ("CHANGE_HAIR_B", 39), // Black Afro
+    ("CHANGE_HAIR_G", 37),
+    ("CHANGE_HAIR_P", 38),
+    ("CHANGE_HAIR_B", 39),
     ("UNKNOWN_40", 40),
     ("STIGMA_OF_SILEN", 41),
     ("SPEED_DOWN", 42),
@@ -255,27 +240,14 @@ pub const ABNORMAL_VISUAL_EFFECTS: &[(&str, i16)] = &[
     ("BR_Y_3_TALI_DECO_WING", 10019),
 ];
 
-/// Name → client id, or `None` for a name the enum doesn't have — which is
-/// simply not shown, matching Java's `findByName` + warning.
 #[must_use]
 pub fn abnormal_visual_client_id(name: &str) -> Option<i16> {
     lookup(ABNORMAL_VISUAL_EFFECTS, name)
 }
 
-/// `AbnormalVisualEffect.STEALTH.getClientId()` — GM invisibility's translucent
-/// glow, appended by Java whenever `isInvisible()`.
 pub const STEALTH_CLIENT_ID: i16 = 21;
 
-/// `AbnormalType.getClientId()` — the id the client groups a buff icon by, as
-/// written into `AbnormalStatusUpdate` and `ExAbnormalStatusUpdateFromTarget`.
-///
-/// Generated from Java's `AbnormalType` enum: it declares 550 constants,
-/// of which **324** carry a real id and the rest are `-1` (`NONE`). Only the
-/// 324 are listed; everything else — unknown names included — falls through
-/// to `-1`, which is exactly Java's default for an unmapped type.
-///
-/// This used to map **two** names, so all but two buffs told the client `NONE`.
-/// Kept in sync by `abnormal_type_client_ids_match_java`.
+/// The id the client groups a buff icon by; a name not listed gives -1 (NONE).
 #[must_use]
 pub fn abnormal_type_client_id(name: &str) -> i32 {
     ABNORMAL_TYPE_CLIENT_IDS
@@ -284,8 +256,6 @@ pub fn abnormal_type_client_id(name: &str) -> i32 {
         .map_or(-1, |&(_, id)| id)
 }
 
-/// The 324 `AbnormalType` constants with a real client id, `(name, id)`;
-/// [`abnormal_type_client_id`] reads every other name as `-1`.
 const ABNORMAL_TYPE_CLIENT_IDS: &[(&str, i32)] = &[
     ("AB_HAWK_EYE", 0),
     ("ALL_ATTACK_DOWN", 1),
@@ -613,23 +583,11 @@ const ABNORMAL_TYPE_CLIENT_IDS: &[(&str, i32)] = &[
     ("SUMMON_MASTER_BUFF1", 630),
 ];
 
-// The debuff landing-chance formula is unit-tested in `formulas.rs`
-// (`effect_land_rate_clamps_and_special_cases`); the caster-facing chance line
-// and the resist roll have end-to-end tests in `game_loop::tests::skills_tests`
-// (`single_target_debuff_lands_and_reports_chance` /
-// `single_target_debuff_resisted_leaves_target_and_reports`).
-
 #[cfg(test)]
 mod abnormal_type_tests {
     use super::{ABNORMAL_TYPE_CLIENT_IDS, abnormal_type_client_id};
     use std::collections::BTreeMap;
 
-    /// The table against a snapshot of Java's `AbnormalType` enum, both ways:
-    /// a hand-kept list drifts silently, and this one had once drifted down to
-    /// **two** entries while every other buff told the client `NONE`.
-    ///
-    /// A snapshot rather than the Java source itself, so the test cannot skip
-    /// where there is no Java checkout.
     #[test]
     fn abnormal_type_client_ids_match_java() {
         let java: BTreeMap<&str, i32> = include_str!("java_abnormal_types.txt")

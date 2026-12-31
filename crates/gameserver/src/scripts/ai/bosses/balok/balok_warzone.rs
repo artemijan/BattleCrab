@@ -1,20 +1,3 @@
-//! Balok's prison (instance 167) — port of
-//! `dist/game/data/scripts/ai/bosses/Balok/BalokWarzone.java`: a party
-//! between 97 and 99, two films, and then Balok. At half his health nothing
-//! hurts him until the eight wardens of his cells are dead; he calls them up
-//! one at a time and feeds on whoever has come.
-//!
-//! F238. Balok, the wardens and the one on its way were one set for every
-//! party inside, so two fights at once drew on each other. The wardens'
-//! coming was put off by every blow, and a warden's death called the next
-//! through a timer nobody answered: a raid that kept striking saw none of
-//! them and could not hurt him. A warden not killed at once was replaced by
-//! another, and its death then counted for nothing. Whoever he meant to lock
-//! up was taken even if the spell was never cast, and out of wherever they
-//! had gone. No day of return was ever set, so he could be fought again at
-//! once. The prison keys of an earlier visit were taken from whoever asked,
-//! let in or not, and from no one else.
-
 use crate::game_loop::helpers::instance_of;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::position::pos_of;
@@ -27,7 +10,6 @@ pub(crate) const BALOK: i32 = 29218;
 const WARDEN: i32 = 23123;
 const DISCIPLE: i32 = 29219;
 const HELLS_GATE: i32 = 19040;
-/// The eye that sees the party come; Baylor's prison has one too.
 const EYE: i32 = 29106;
 const PRISON_KEY: i32 = 10015;
 
@@ -62,7 +44,6 @@ const CELLS: [(i32, i32, i32); 8] = [
     (152_055, 141_231, -12_712),
     (153_608, 140_371, -12_712),
 ];
-/// How near to him a warden has come when he feeds on it.
 const REACH: f64 = 335.0;
 const DISCIPLE_MS: u64 = 600_000;
 
@@ -74,12 +55,9 @@ const WALK: &str = "stage_last_minion_walk";
 const DISCIPLES: &str = "stage_spawn_apostols";
 const LOCK_UP: &str = "imprission_minions";
 
-/// The warden he has called, kept with the instance.
 const CALLED: &str = "called";
-/// `world.removeNpcs()` after the kill, named by the instance.
 const REMOVE_NPCS: &str = "removeNpcs ";
 
-/// Instance statuses: he is there; his wardens are too.
 const FIGHTING: i32 = 1;
 const GUARDED: i32 = 2;
 
@@ -87,7 +65,6 @@ fn balok(ctx: &QuestCtx, world: i32) -> Option<i32> {
     ctx.instance_alive_npcs(world, BALOK).first().copied()
 }
 
-/// The warden he has called, while it lives.
 fn called(ctx: &QuestCtx, world: i32) -> Option<i32> {
     let warden = object_id(ctx.instance_param(world, CALLED));
     ctx.instance_alive_npcs(world, WARDEN)
@@ -95,7 +72,6 @@ fn called(ctx: &QuestCtx, world: i32) -> Option<i32> {
         .then_some(warden)
 }
 
-/// `creature.isBehind(npc)`.
 fn is_behind(ctx: &QuestCtx, creature: i32, npc: i32) -> bool {
     let (Some(from), Some(to)) = (pos_of(ctx.world, creature), ctx.npc_location(npc)) else {
         return false;
@@ -107,7 +83,6 @@ fn make_invincible(ctx: &mut QuestCtx, npc: i32) {
     ctx.apply_skill_effects(INVINCIBILITY.0, INVINCIBILITY.1, npc, npc);
 }
 
-/// One of the wardens left sets out for him.
 fn call_warden(ctx: &mut QuestCtx, world: i32) {
     let left = ctx.instance_alive_npcs(world, WARDEN);
     if left.is_empty() || called(ctx, world).is_some() {
@@ -120,12 +95,8 @@ fn call_warden(ctx: &mut QuestCtx, world: i32) {
     ctx.add_timer(WALK, 2000, warden, 0);
 }
 
-/// Every two seconds: a step nearer, or he feeds on the warden before him.
-///
-/// He feeds once, as in Java: the walk ends with the drain. Round 18: the port
-/// had kept the walk going after it, so a warden let live was drained again
-/// every time the skill's ten-second reuse ran out. A drain that does not
-/// start (he is busy casting) is tried again two seconds later.
+/// He feeds once per walk; a drain that does not start (he is casting) is tried
+/// again two seconds later.
 fn walk(ctx: &mut QuestCtx, world: i32) {
     let warden = ctx.npc;
     let Some(balok) = balok(ctx, world) else {
@@ -146,10 +117,8 @@ fn walk(ctx: &mut QuestCtx, world: i32) {
     ctx.add_timer(WALK, 2000, warden, 0);
 }
 
-/// Three in a hundred for each of those beside him: the cells. Java
-/// (`forEachVisibleObjectInRange(npc, Player.class, 300, …)`) rolls for every
-/// player within 300, the dead too, and casts at each one rolled; the cast
-/// decides who is taken (F238: only on a cast that starts).
+/// Rolls for every player within 300, the dead too; the cast decides who is
+/// taken.
 fn imprison(ctx: &mut QuestCtx, world: i32) {
     let balok = ctx.npc;
     for player in ctx.instance_players(world) {
@@ -166,7 +135,6 @@ pub struct BalokWarzone;
 
 impl QuestScript for BalokWarzone {
     fn id(&self) -> i32 {
-        // An instance, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -278,8 +246,6 @@ impl QuestScript for BalokWarzone {
                     }
                 }
             }
-            // Java teleports the player whatever became of them, a player
-            // dead by now too.
             LOCK_UP => {
                 let player = ctx.player;
                 if instance_of(ctx.world, player) != world {
@@ -335,7 +301,6 @@ impl QuestScript for BalokWarzone {
         }
     }
 
-    /// What the warden before him had is his, if it still lives.
     fn on_spell_finished(&self, ctx: &mut QuestCtx, skill_id: i32) {
         let world = ctx.npc_instance();
         if ctx.instance_template(world) != TEMPLATE || skill_id != DARKNESS_DRAIN.0 {
@@ -348,8 +313,6 @@ impl QuestScript for BalokWarzone {
         }
     }
 
-    /// Whoever uses a skill behind his back gets his answer, and may break
-    /// what protects him.
     fn on_skill_see(&self, ctx: &mut QuestCtx, _skill_id: i32, _level: i32, _targets: &[i32]) {
         let (balok, caster) = (ctx.npc, ctx.player);
         if ctx.is_oid_dead(balok) || !is_behind(ctx, caster, balok) {
@@ -372,9 +335,8 @@ impl QuestScript for BalokWarzone {
                     ctx.npc_do_die(guard, 0);
                 }
             }
-            // `world.removeNpcs()`: corpses, eye and gate vanish at once — on
-            // the next tick, so that the drops and the quest credit, which
-            // follow this hook, still find Balok.
+            // Remove on the next tick, so the drops and quest credit that
+            // follow this hook still find Balok.
             ctx.add_timer(&format!("{REMOVE_NPCS}{world}"), 0, 0, 0);
             ctx.instance_set_reenter_time(world);
             let minutes = ctx.world.cfg.general.instance_finish_time_min;

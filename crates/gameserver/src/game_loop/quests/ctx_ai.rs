@@ -1,8 +1,3 @@
-//! The orders an instance script gives an NPC through its [`QuestCtx`]:
-//! follow, move-to, run, heading and `broadcastInfo`, hate and damage
-//! between NPCs, death, the display effect, a skill's effects applied from
-//! the NPC, and a player's movie.
-
 use super::QuestCtx;
 use crate::game_loop::combat::{DamageHit, apply_physical_damage};
 use crate::game_loop::helpers;
@@ -15,16 +10,10 @@ use data::model::components::space::Position;
 use data::model::npc::{AggroList, Npc};
 
 impl QuestCtx<'_> {
-    /// `npc.getAI().startFollow(target)`.
     pub fn npc_start_follow(&mut self, npc: i32, target: i32) {
         self.act(|ctx| ai::follow::start_follow(ctx.world, npc, target));
     }
 
-    /// `npc.getAI().setIntention(Intention.FOLLOW, target)` —
-    /// `CreatureAI.onIntentionFollow`: refused (silently, an NPC has no client
-    /// for the `ActionFailed`) while the NPC cannot cast or is casting, cannot
-    /// move, is dead or would follow itself; else `clientStopAutoAttack`
-    /// (`AutoAttackStop` when the NPC was in combat) and `startFollow`.
     pub fn npc_follow_intention(&mut self, npc: i32, target: i32) {
         if self.simulated
             || npc == target
@@ -41,13 +30,10 @@ impl QuestCtx<'_> {
         ai::follow::start_follow_intention(self.world, npc, target);
     }
 
-    /// `npc.getAI().stopFollow()` and `setIntention(Intention.IDLE)`.
     pub fn npc_stop_follow(&mut self, npc: i32) {
         self.act(|ctx| ai::follow::give_up(ctx.world, npc));
     }
 
-    /// `npc.getAI().setIntention(Intention.MOVE_TO, loc)`: refused while the
-    /// NPC casts or cannot act, else the swing is aborted and the walk starts.
     pub fn npc_move_to(&mut self, npc: i32, (x, y, z): (i32, i32, i32)) {
         if self.simulated
             || crate::game_loop::skills::abnormal::is_blocked_from_actions(self.world, npc)
@@ -61,8 +47,6 @@ impl QuestCtx<'_> {
         ai::set_move_to_intention(self.world, npc, x, y, z);
     }
 
-    /// `Attackable.returnHome()`: the aggro list cleared, then `MOVE_TO` the
-    /// spawn point (the gait is left as it is).
     pub fn npc_return_home(&mut self, npc: i32) {
         self.act(|ctx| {
             ai::clear_aggro(ctx.world, npc);
@@ -72,18 +56,15 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.setInvisible(value)`.
     pub fn npc_set_invisible(&mut self, npc: i32, value: bool) {
         self.act(|ctx| visibility::set_npc_invisible(ctx.world, npc, value));
     }
 
-    /// `npc.isInvisible()`.
     pub fn npc_is_invisible(&self, npc: i32) -> bool {
         self.world
             .has::<data::model::components::space::HiddenNpc>(npc)
     }
 
-    /// `npc.removeSeenCreature(creature)`: the sweep takes it for new again.
     pub fn npc_forget_seen(&mut self, npc: i32, creature: i32) {
         use data::model::components::space::SeenCreatures;
         if let Some(seen) = self.world.objects.get_component_mut::<SeenCreatures>(&npc) {
@@ -91,19 +72,16 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `npc.setRunning()`.
     pub fn npc_set_running(&mut self, npc: i32) {
         self.act(|ctx| ai::set_running(ctx.world, npc));
     }
 
-    /// `npc.setWalking()`.
     pub fn npc_set_walking(&mut self, npc: i32) {
         self.act(|ctx| ai::set_walking(ctx.world, npc));
     }
 
-    /// `Quest.addAttackDesire(npc, target)`: run, then the ATTACK intention
-    /// on `target`. Only a `FriendlyNpc` takes the order; the monster AI
-    /// reads its victim from the hate list, which callers seed instead.
+    /// Only a `FriendlyNpc` takes this order; monsters pick victims from the
+    /// hate list, so seed that instead.
     pub fn npc_attack_desire(&mut self, npc: i32, target: i32) {
         self.act(|ctx| {
             ai::set_running(ctx.world, npc);
@@ -113,32 +91,26 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `Quest.addAttackPlayerDesire(npc, playable)`: 999 hate on the target
-    /// (the monster AI attacks from its hate list), then
-    /// [`Self::npc_attack_desire`].
     pub fn npc_attack_player_desire(&mut self, npc: i32, target: i32) {
         self.npc_add_damage_hate(npc, target, 0.0, 999.0);
         self.npc_attack_desire(npc, target);
     }
 
-    /// `npc.teleToLocation(new Location(x, y, z))`, heading 0.
     pub fn npc_teleport(&mut self, npc: i32, (x, y, z): (i32, i32, i32)) {
         self.act(|ctx| crate::game_loop::npc::relocate_npc(ctx.world, npc, x, y, z, 0));
     }
 
-    /// `npc.getHeading()`.
     pub fn npc_heading(&self, npc: i32) -> i32 {
         self.world.comp_or(npc, 0, |p: &Position| p.heading)
     }
 
-    /// `npc.setHeading(heading)` — server side only; `broadcastInfo` shows it.
+    /// Server side only; the client sees it after `npc_broadcast_info`.
     pub fn npc_set_heading(&mut self, npc: i32, heading: i32) {
         self.act(|ctx| {
             crate::game_loop::space::position::set_heading(ctx.world, npc, heading);
         });
     }
 
-    /// To everyone in the regions around `npc`, in its instance.
     fn broadcast_near_npc(&mut self, npc: i32, pkt: &[u8]) {
         let Some(region) = region_cell_of(self.world, npc) else {
             return;
@@ -151,21 +123,17 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.broadcastInfo()` — a fresh `NpcInfo` to everyone who sees it.
     pub fn npc_broadcast_info(&mut self, npc: i32) {
         if let Some(pkt) = visibility::npc_info_bytes(self.world, npc) {
             self.broadcast_near_npc(npc, &pkt);
         }
     }
 
-    /// `npc.broadcastPacket(new OnEventTrigger(emitterId, enabled))`: a
-    /// client-side emitter switched on or off for everyone near `npc`.
     pub fn npc_broadcast_event_trigger(&mut self, npc: i32, emitter_id: i32, enabled: bool) {
         let pkt = network::enter_world::event_trigger(emitter_id, enabled);
         self.broadcast_near_npc(npc, &pkt);
     }
 
-    /// `npc.sendChannelingEffect(target, state)`.
     pub fn npc_send_channeling_effect(&mut self, npc: i32, target: i32, state: i32) {
         if self.simulated {
             return;
@@ -180,17 +148,14 @@ impl QuestCtx<'_> {
         );
     }
 
-    /// `npc.abortAttack()`.
     pub fn npc_abort_attack(&mut self, npc: i32) {
         self.act(|ctx| crate::game_loop::combat::abort_attack(ctx.world, npc));
     }
 
-    /// `npc.abortCast()`.
     pub fn npc_abort_cast(&mut self, npc: i32) {
         self.act(|ctx| crate::game_loop::skills::cast::abort_cast(ctx.world, npc));
     }
 
-    /// `npc.broadcastSocialAction(id)`.
     pub fn npc_social_action(&mut self, npc: i32, action_id: i32) {
         self.act(|ctx| {
             let pkt = network::server_packets::social_action(npc, action_id);
@@ -198,8 +163,6 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.setShowSummonAnimation(true)`, from `on_spawn`: those near see the
-    /// NPC appear as one summoned.
     pub fn npc_show_summon_animation(&mut self) {
         if let Some(npc) = self
             .world
@@ -210,19 +173,16 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `npc.stopMove(null)`.
     pub fn npc_stop_move(&mut self, npc: i32) {
         self.act(|ctx| ai::stop_npc(ctx.world, npc));
     }
 
-    /// `npc.asAttackable().clearAggroList()`.
     pub fn npc_clear_aggro(&mut self, npc: i32) {
         self.act(|ctx| ai::clear_aggro(ctx.world, npc));
     }
 
-    /// `npc.asAttackable().addDamageHate(attacker, damage, hate)`. A
-    /// `FriendlyNpc` takes none from a playable or another friendly; a zero
-    /// hate from a non-player still counts as 1.
+    /// A `FriendlyNpc` takes no hate from a playable or another friendly; zero
+    /// hate from a non-player counts as 1.
     pub fn npc_add_damage_hate(&mut self, npc: i32, attacker: i32, damage: f64, hate: f64) {
         if self.simulated || npc == attacker {
             return;
@@ -242,18 +202,10 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `npc.reduceCurrentHp(amount, attacker, null)`: the three-argument call,
-    /// so the whole `Creature.reduceCurrentHp` (`apply_physical_damage`) —
-    /// the hit, the attacker's `sendDamageMessage` (its Olympiad tally
-    /// included), the `SiegeFlag` warning — and the `Summon`/`Doppelganger`
-    /// received-damage line (`overload`).
     pub fn npc_reduce_current_hp(&mut self, npc: i32, amount: f64, attacker: i32) {
         self.reduce_current_hp(npc, amount, attacker, None);
     }
 
-    /// `npc.reduceCurrentHp(amount, attacker, skill)` with a skill: the same
-    /// call, the skill riding along to the damage events and the `onAttack`
-    /// it queues.
     pub fn npc_reduce_current_hp_by_skill(
         &mut self,
         npc: i32,
@@ -291,22 +243,18 @@ impl QuestCtx<'_> {
                 ..DamageHit::SKILL
             },
         };
-        // The `onAttack` this hit queues sees this call's skill, not that of
-        // a hit the script is answering (Java threads `skill` straight
-        // through): a script that halves an NPC on a skill hit, as
-        // `FaeronTrainingGrounds` does, would otherwise hear its own null-skill
-        // blow as another skill hit and strike again.
+        // The queued `onAttack` must see this call's skill, not that of the hit
+        // being answered, or a script can take its own blow for another skill
+        // hit and strike again.
         let outer = std::mem::replace(&mut self.world.quest_attack_skill, skill.map(|s| s.0));
         apply_physical_damage(self.world, attacker, npc, amount, hit);
         self.world.quest_attack_skill = outer;
     }
 
-    /// `npc.doDie(killer)`.
     pub fn npc_do_die(&mut self, npc: i32, killer: i32) {
         self.act(|ctx| crate::game_loop::npc::death::npc_do_die(ctx.world, npc, killer));
     }
 
-    /// `npc.setDisplayEffect(state)`.
     pub fn npc_set_display_effect(&mut self, npc: i32, state: i32) {
         self.act(|ctx| crate::game_loop::admin::effects::set_display_effect(ctx.world, npc, state));
     }
@@ -315,22 +263,18 @@ impl QuestCtx<'_> {
         self.act(|ctx| ctx.world.objects.add_components(&npc, mark));
     }
 
-    /// `npc.setSeeThroughSilentMove(true)`.
     pub fn npc_sees_silent_move(&mut self, npc: i32) {
         self.npc_mark(npc, data::model::components::combat::SeesSilentMove);
     }
 
-    /// `npc.setAutoAttackable(true)`.
     pub fn npc_set_auto_attackable(&mut self, npc: i32) {
         self.npc_mark(npc, data::model::components::combat::AutoAttackableNpc);
     }
 
-    /// `npc.disableCoreAI(true)`.
     pub fn npc_disable_core_ai(&mut self, npc: i32) {
         self.npc_mark(npc, data::model::components::combat::CoreAiDisabled);
     }
 
-    /// `npc.disableCoreAI(false)`.
     pub fn npc_enable_core_ai(&mut self, npc: i32) {
         self.act(|ctx| {
             ctx.world
@@ -339,13 +283,11 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.isCoreAIDisabled()`.
     pub fn npc_core_ai_disabled(&self, npc: i32) -> bool {
         self.world
             .has::<data::model::components::combat::CoreAiDisabled>(npc)
     }
 
-    /// `npc.asAttackable().setIsRaidMinion(true)`.
     pub fn npc_set_raid_minion(&mut self, npc: i32) {
         self.act(|ctx| {
             let flag = crate::game_loop::npc::minions::RaidMinion;
@@ -353,7 +295,6 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.setImmobilized(value)`.
     pub fn npc_set_immobilized(&mut self, npc: i32, value: bool) {
         use data::model::components::combat::Immobilized;
         if self.simulated {
@@ -364,7 +305,6 @@ impl QuestCtx<'_> {
         } else {
             self.world.objects.remove_component::<Immobilized>(&npc);
         }
-        // `Summon.setImmobilized`'s follow memory.
         if self
             .world
             .has::<data::model::components::summons::ServitorOf>(npc)
@@ -373,8 +313,6 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `DecayTaskManager.cancel(npc)`: the corpse stays until a script
-    /// removes it.
     pub fn npc_cancel_decay(&mut self, npc: i32) {
         self.act(|ctx| {
             ctx.world.comp_edit(npc, |n: &mut Npc| {
@@ -383,16 +321,12 @@ impl QuestCtx<'_> {
         });
     }
 
-    /// `npc.asAttackable().getMostHated()`.
     pub fn npc_most_hated(&self, npc: i32) -> Option<i32> {
         self.world
             .comp_opt::<AggroList>(npc)
             .and_then(AggroList::most_hated)
     }
 
-    /// `npc.getEffectList().startAbnormalVisualEffect(visual)`, or
-    /// `stopAbnormalVisualEffect`; `visual` is the client id. A player does as
-    /// well as an NPC.
     pub fn npc_set_abnormal_visual(&mut self, npc: i32, visual: i16, on: bool) {
         use data::model::components::player::AdminVisuals;
         if self.simulated {
@@ -414,15 +348,10 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `npc.setInvul(value)`.
     pub fn npc_set_invul(&mut self, npc: i32, value: bool) {
         self.act(|ctx| crate::game_loop::npc::set_invul(ctx.world, npc, value));
     }
 
-    /// `npc.setTargetable(value)`: whoever had it as their target lets it go
-    /// and stops their blow or cast. The client has the state from `NpcInfo`
-    /// alone, so a change goes out to all around (Java tells only those who
-    /// come later).
     pub fn npc_set_targetable(&mut self, npc: i32, value: bool) {
         use data::model::components::player::AdminFlags;
         if self.simulated {
@@ -430,9 +359,6 @@ impl QuestCtx<'_> {
         }
         let before = crate::game_loop::combat::target::is_targetable(self.world, npc);
         if !value && before {
-            // Players and NPCs alike (`forEachVisibleObject(this,
-            // Creature.class, …)`); an attackable holder's `setTarget(null)`
-            // strikes the NPC off its aggro list.
             let mut holders =
                 crate::game_loop::combat::target::release_target_holders(self.world, npc);
             holders.extend(crate::game_loop::npc::ai::hate::release_npc_target_holders(
@@ -462,14 +388,10 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `object.isTargetable()`.
     pub fn is_targetable(&self, oid: i32) -> bool {
         crate::game_loop::combat::target::is_targetable(self.world, oid)
     }
 
-    /// `npc.setRandomWalking(false)` and
-    /// `npc.asAttackable().setCanReturnToSpawnPoint(false)`: it goes where the
-    /// script sends it, and stays there.
     pub fn npc_stay_put(&mut self, npc: i32) {
         use crate::game_loop::npc::spawn_scripts::SpawnActivity;
         if self.simulated {
@@ -486,8 +408,6 @@ impl QuestCtx<'_> {
         );
     }
 
-    /// `npc.setRandomWalking(value)`; an NPC that walks about goes home again
-    /// when it has strayed.
     pub fn npc_set_random_walking(&mut self, npc: i32, value: bool) {
         use crate::game_loop::npc::spawn_scripts::SpawnActivity;
         if self.simulated {
@@ -504,8 +424,6 @@ impl QuestCtx<'_> {
         );
     }
 
-    /// `npc.isRandomAnimationEnabled()`: the spawn's override if any, else
-    /// the template's flag.
     fn npc_random_animation(&self, npc: i32) -> bool {
         let template_flag = self
             .world
@@ -517,7 +435,6 @@ impl QuestCtx<'_> {
         )
     }
 
-    /// `npc.setRandomAnimation(false)`.
     pub fn npc_no_random_animation(&mut self, npc: i32) {
         use crate::game_loop::npc::spawn_scripts::SpawnActivity;
         if self.simulated {
@@ -541,17 +458,14 @@ impl QuestCtx<'_> {
         );
     }
 
-    /// `WalkingManager.getInstance().startMoving(npc, route)`.
     pub fn npc_start_route(&mut self, npc: i32, route: &str) {
         self.act(|ctx| crate::game_loop::npc::walkers::start_route(ctx.world, npc, route));
     }
 
-    /// `WalkingManager.getInstance().cancelMoving(npc)`.
     pub fn npc_cancel_route(&mut self, npc: i32) {
         self.act(|ctx| crate::game_loop::npc::walkers::cancel_route(ctx.world, npc));
     }
 
-    /// Whom a `FriendlyNpc` is fighting: the target of its ATTACK intention.
     pub fn npc_prey(&self, npc: i32) -> Option<i32> {
         self.world
             .comp_opt::<data::model::npc::NpcAi>(npc)
@@ -559,12 +473,10 @@ impl QuestCtx<'_> {
             .map(|ai| ai.target)
     }
 
-    /// `creature.stopSkillEffects(skill)`.
     pub fn stop_skill_effects(&mut self, oid: i32, skill_id: i32) {
         self.act(|ctx| effects::handle_buff_expire(ctx.world, oid, skill_id));
     }
 
-    /// `creature.isAffectedBySkill(skillId)`.
     pub fn is_affected_by_skill(&self, oid: i32, skill_id: i32) -> bool {
         self.world
             .comp_is::<data::model::components::skills::Buffs>(oid, |b| {
@@ -572,13 +484,11 @@ impl QuestCtx<'_> {
             })
     }
 
-    /// `creature.getCurrentHpPercent()` as a fraction; 0 for one that has
-    /// left the world.
+    /// 0 for one that has left the world.
     pub fn hp_fraction_of(&self, oid: i32) -> f64 {
         helpers::hp_fraction(self.world, oid).unwrap_or(0.0)
     }
 
-    /// `creature.getCurrentMpPercent()` as a fraction.
     pub fn mp_fraction_of(&self, oid: i32) -> f64 {
         self.world
             .comp_opt::<data::model::components::stats::Vitals>(oid)
@@ -586,8 +496,6 @@ impl QuestCtx<'_> {
             .map_or(0.0, |v| v.cur_mp / f64::from(v.max_mp))
     }
 
-    /// `creature.setCurrentHp(maxHp * fraction + currentHp)`, up to the
-    /// maximum.
     pub fn restore_hp_fraction(&mut self, oid: i32, fraction: f64) {
         use data::model::components::stats::Vitals;
         if self.simulated {
@@ -610,7 +518,6 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `npc.setCurrentHp(npc.getMaxHp() * share)`.
     pub fn npc_set_hp_share(&mut self, npc: i32, share: f64) {
         use data::model::components::stats::Vitals;
         if let Some(v) = self.world.objects.get_component_mut::<Vitals>(&npc) {
@@ -619,8 +526,6 @@ impl QuestCtx<'_> {
         crate::game_loop::skills::instant::heal::broadcast_hp_bar(self.world, npc, 0);
     }
 
-    /// `npc.doCast(skill)`: on the NPC itself for a `SELF` skill, else on
-    /// `target`.
     pub fn npc_do_cast(&mut self, npc: i32, target: i32, (id, level): (i32, i32)) -> bool {
         let on_self = self
             .world
@@ -631,7 +536,6 @@ impl QuestCtx<'_> {
         self.npc_cast(npc, if on_self { npc } else { target }, id, level)
     }
 
-    /// `npc.setUndying(value)`.
     pub fn npc_set_undying(&mut self, npc: i32, value: bool) {
         use data::model::components::player::AdminFlags;
         if self.simulated {
@@ -649,12 +553,10 @@ impl QuestCtx<'_> {
         }
     }
 
-    /// `npc.doAutoAttack(target)`: one blow from where it stands.
     pub fn npc_do_auto_attack(&mut self, npc: i32, target: i32) {
         self.act(|ctx| crate::game_loop::combat::attack::do_auto_attack(ctx.world, npc, target));
     }
 
-    /// `npc.getMaxHp()`, 0 without vitals.
     pub fn npc_max_hp(&self, npc: i32) -> f64 {
         self.world
             .comp_or(npc, 0.0, |v: &data::model::components::stats::Vitals| {
@@ -662,17 +564,14 @@ impl QuestCtx<'_> {
             })
     }
 
-    /// `player.getTarget()`'s object id.
     pub fn player_target(&self) -> Option<i32> {
         crate::game_loop::combat::target::current(self.world, self.player)
     }
 
-    /// `npc.getTarget()`'s object id.
     pub fn npc_target(&self, npc: i32) -> Option<i32> {
         crate::game_loop::combat::target::current(self.world, npc)
     }
 
-    /// `new SkillHolder(id, level).getSkill().applyEffects(effector, effected)`.
     pub fn apply_skill_effects(&mut self, skill_id: i32, level: i32, effector: i32, effected: i32) {
         if self.simulated {
             return;
@@ -685,20 +584,16 @@ impl QuestCtx<'_> {
         );
     }
 
-    /// `npc.getAI().getIntention() == Intention.ATTACK`.
     pub fn npc_is_attacking(&self, npc: i32) -> bool {
         self.world.comp_is::<data::model::npc::NpcAi>(npc, |ai| {
             ai.intention == data::model::npc::NpcIntention::Attack
         })
     }
 
-    /// `npc.getAI().setIntention(Intention.ACTIVE)` (and `IDLE`, which the
-    /// NPC AI treats the same): stop following and fall back to the scan.
     pub fn npc_set_active(&mut self, npc: i32) {
         self.act(|ctx| ai::set_active_intention(ctx.world, npc));
     }
 
-    /// `GeoEngine.canSeeTarget(a, b)` between two objects.
     pub fn can_see(&self, a: i32, b: i32) -> bool {
         let pos = |oid| crate::game_loop::space::position::maybe_position(self.world, oid);
         let (Some(from), Some(to)) = (pos(a), pos(b)) else {
@@ -707,13 +602,10 @@ impl QuestCtx<'_> {
         crate::game_loop::space::position::can_see_object(self.world, a, &from, b, &to)
     }
 
-    /// `SkillCaster.triggerCast(npc, player, skill)`.
     pub fn npc_trigger_cast_on_player(&mut self, skill_id: i32, level: i32) {
         self.npc_trigger_cast(self.player, skill_id, level);
     }
 
-    /// `SkillCaster.triggerCast(npc, target, skill)`: the in-context NPC
-    /// applies the skill at once, no cast time.
     pub fn npc_trigger_cast(&mut self, target: i32, skill_id: i32, level: i32) {
         if self.simulated {
             return;
@@ -724,8 +616,6 @@ impl QuestCtx<'_> {
         crate::game_loop::skills::cast::trigger_cast(self.world, self.npc, target, skill);
     }
 
-    /// `giveStoryQuestReward(npc, player)`: with `StoryQuestRewardBuff`, the
-    /// NPC trigger-casts the story-quest buff (27580) on the player.
     pub fn give_story_quest_reward(&mut self) {
         if self.simulated || !self.world.cfg.general.story_quest_reward_buff {
             return;
@@ -736,13 +626,12 @@ impl QuestCtx<'_> {
         crate::game_loop::skills::cast::trigger_cast(self.world, self.npc, self.player, skill);
     }
 
-    /// `playMovie(player, movie)`; `movie_id` is the `Movie` client id.
     pub fn play_movie(&mut self, player: i32, movie_id: i32) {
         self.act(|ctx| crate::game_loop::admin::effects::play_movie(ctx.world, player, movie_id));
     }
 
-    /// `playMovie(List|Set<Player>, movie)`: one movie shared by `players`, so
-    /// an Esc vote of half of them ends it for all.
+    /// One movie shared by `players`: an Esc vote of half of them ends it for
+    /// all.
     pub fn play_movie_group(&mut self, players: &[i32], movie_id: i32) {
         self.act(|ctx| {
             crate::game_loop::admin::effects::play_movie_group(ctx.world, players, movie_id);

@@ -1,11 +1,3 @@
-//! Mesmerizing-debuff resistance — G34 S2 (`game_loop::stats::basic_property`).
-//!
-//! Chain-stunning a mob gets harder and then stops working; chain-stunning a
-//! *player* does not, because `Player.hasBasicPropertyResist()` is
-//! `isInCategory(SIXTH_CLASS_GROUP)` and that category holds only awakened
-//! classes this chronicle doesn't have. Getting that asymmetry backwards
-//! silently rewrites `PvP`, so it is asserted directly.
-
 use super::*;
 use crate::game_loop;
 use crate::game_loop::stats::basic_property::{
@@ -19,16 +11,14 @@ const PLAYER: i32 = 5801;
 
 fn world_with_mob() -> World {
     let (mut world, ..) = test_world();
-    // Through the shared helper: it `spawn`s the object into the ECS (a bare
-    // `add_components` on an unregistered id silently no-ops) and reserves the
-    // id against the runtime allocator ([[l2r-test-npc-oid-collision]]).
+    // The mob must be spawned into the ECS: `add_components` on an unregistered
+    // id silently does nothing.
     add_test_npc(&mut world, MOB, 20001, "Monster", 50, 0, 0, 0);
     world
 }
 
-/// The ladder itself: 1.0 → 0.6 → 0.3 → 0, and **0 is a hard immunity**, not a
-/// rate the clamp floor rescues — Java multiplies `basicPropertyResist` in
-/// *after* `constrain(rate, minChance, maxChance)`.
+/// A level of 0 is a hard immunity: this bonus multiplies after the rate's
+/// min/max clamp.
 #[test]
 fn the_resist_ladder_is_1_0_6_0_3_then_immune() {
     let mut world = world_with_mob();
@@ -47,17 +37,11 @@ fn the_resist_ladder_is_1_0_6_0_3_then_immune() {
         );
     }
 
-    // The two properties are independent slots: stunning something does not
-    // make it harder to sleep.
     assert_eq!(resist_bonus(&world, MOB, BasicProperty::Magic), 1.0);
-    // `NONE` never accrues and never resists.
     increase_resist_level(&mut world, MOB, BasicProperty::None);
     assert_eq!(resist_bonus(&world, MOB, BasicProperty::None), 1.0);
 }
 
-/// The window is 15 s **since the last landed debuff**, and an expired chain
-/// restarts at 1 rather than continuing — Java's `increaseResistLevel` checks
-/// `isExpired()` first. Expiry is evaluated on read; nothing sweeps it.
 #[test]
 fn the_chain_decays_fifteen_seconds_after_the_last_landed_debuff() {
     let mut world = world_with_mob();
@@ -65,23 +49,18 @@ fn the_chain_decays_fifteen_seconds_after_the_last_landed_debuff() {
     increase_resist_level(&mut world, MOB, BasicProperty::Physical);
     assert_eq!(resist_level(&world, MOB, BasicProperty::Physical), 2);
 
-    // One tick before the window closes it still counts…
     world.tick += RESIST_DURATION_TICKS;
     assert_eq!(resist_level(&world, MOB, BasicProperty::Physical), 2);
-    // …and one tick after, it is gone.
     world.tick += 1;
     assert_eq!(resist_level(&world, MOB, BasicProperty::Physical), 0);
     assert_eq!(resist_bonus(&world, MOB, BasicProperty::Physical), 1.0);
 
-    // A fresh landing restarts the ladder at 1, not at 3.
     increase_resist_level(&mut world, MOB, BasicProperty::Physical);
     assert_eq!(resist_level(&world, MOB, BasicProperty::Physical), 1);
 }
 
-/// **The asymmetry.** `Creature.hasBasicPropertyResist()` is unconditionally
-/// true; `Player` overrides it to `isInCategory(SIXTH_CLASS_GROUP)`, which this
-/// dist populates with awakened classes (148+) only. So mobs accrue and players
-/// never do — `PvE` stun-lock resistance without touching `PvP` chain-CC.
+/// Mobs always build resistance; players only in awakened classes (148+), so
+/// `PvP` chain-CC is unaffected.
 #[test]
 fn mobs_accrue_resistance_and_players_do_not() {
     let mut world = world_with_mob();
@@ -109,31 +88,23 @@ fn mobs_accrue_resistance_and_players_do_not() {
     );
 }
 
-/// The formula wiring, both terms: `getAbnormalResist` is **subtracted inside
-/// `baseMod`** (before the clamp), `getBasicPropertyResistBonus` is
-/// **multiplied after** it. The second is what lets a rate the clamp floored at
-/// 10 reach 0 — port it before the clamp and a level-3 chain leaves a 10 %
-/// stun through instead of none.
+/// The abnormal resist is subtracted before the min/max clamp and the
+/// basic-property bonus is multiplied after it, so a floored rate can still
+/// reach 0.
 #[test]
 fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
     use data::model::formulas::land_rate::calc_effect_land_rate;
 
-    // baseMod = (magicLevel − targetLevel + 3) × lvlBonusRate + activateRate + 30.
-    // With lvlBonusRate 0 the level gap drops out: 0 + 50 + 30 = 80, inside the
-    // 10–90 clamp so it passes through untouched.
+    // (magicLevel - targetLevel + 3) * lvlBonusRate + activateRate + 30 = 80
+    // here, inside the 10-90 clamp.
     let rate = |stat_term, chain| {
         let no_ranges = LandRateBounds::default();
         calc_effect_land_rate(40, 50, 0, 40, 1.0, 1.0, 1.0, stat_term, chain, no_ranges)
     };
     for (stat_term, chain, expected, why) in [
         (0.0, 1.0, 80.0, "un-clamped baseMod"),
-        // The stat term is subtracted *inside* baseMod, so it moves the
-        // pre-clamp value one-for-one…
         (20.0, 1.0, 60.0, "80 − 20"),
-        // …and it is subject to the clamp, unlike the chain term below:
-        // 80 − 75 = 5 is floored back up to 10.
         (75.0, 1.0, 10.0, "floored at 10"),
-        // The chain term multiplies *after* the clamp.
         (0.0, 0.6, 48.0, "80 × 0.6"),
         (0.0, 0.3, 24.0, "80 × 0.3"),
     ] {
@@ -142,11 +113,8 @@ fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
     }
     assert_eq!(rate(0.0, 0.0), 0.0, "a level-3 chain is a hard 0");
 
-    // The distinction that matters: start from a rate the **floor already
-    // rescued** — lvlBonusRate 2 against a level-90 target gives
-    // (40 − 90 + 3) × 2 + 80 = −14, clamped up to 10 — and the chain still
-    // takes it to 0. Multiply before the clamp instead and a level-3 chain
-    // would leave a 10 % stun landing forever.
+    // (40 - 90 + 3) * 2 + 80 = -14 is clamped up to 10, and the chain must
+    // still take it to 0.
     let floored = calc_effect_land_rate(
         40,
         50,
@@ -178,14 +146,7 @@ fn the_two_basic_property_terms_enter_the_formula_at_different_points() {
     );
 }
 
-/// End to end: the accrual sits on the *landed* path, so a resisted stun builds
-/// nothing, and the next stun rolls against the lowered rate. Java puts it
-/// inside `applyEffects`' `if (addContinuousEffects)` branch, past
-/// `calcEffectSuccess`, precisely so a debuff you keep failing to land can't
-/// lock you out of it.
-///
-/// The stun's `activateRate` 50 and no level bonus make a rate of 80, then
-/// 80 · 0.6 = 48 once one has landed.
+/// Only a landed stun builds resistance; the rate is 80, then 80 * 0.6 = 48.
 #[test]
 fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
     use data::model::skill::effects::SkillEffect;
@@ -209,7 +170,6 @@ fn a_landed_stun_accrues_and_a_resisted_one_does_not() {
     };
     world.data.skill_data.insert_for_test(stun.clone());
 
-    // The whole queue holds one value, so what else rolls does not matter.
     for (roll, level, bonus, why) in [
         (80, 0, 1.0, "resisted: no resistance is built"),
         (79, 1, 0.6, "landed: one level"),

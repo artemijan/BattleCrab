@@ -1,7 +1,3 @@
-//! The html action registry, the NPC
-//! `StatusUpdate` on MP spent, the visual id of another player's item rows and
-//! headed teleports.
-
 use super::*;
 use data::appearance_data::AppearanceStone;
 use data::model::inventory::ItemInstance;
@@ -15,7 +11,6 @@ fn page(world: &World, origin: i32, html: &str) {
     game_loop::helpers::send_to_client(world, CID, server_packets::npc_html_message(origin, html));
 }
 
-/// The player at [`SPOT`] and an NPC of this type `distance` east of them.
 fn beside_an_npc(type_name: &str, distance: i32) -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, ..) = quest_test_world();
     register_npc_kind(&mut world, 30001, type_name);
@@ -25,8 +20,6 @@ fn beside_an_npc(type_name: &str, distance: i32) -> (World, UnboundedReceiver<by
     (world, rx, npc.expect("spawned"))
 }
 
-/// `HtmlUtil.buildHtmlActionCache`: every `bypass` (after `-h`, cut after a
-/// `$`) and `link` action of a page is offered, bound to its origin.
 #[test]
 fn a_page_offers_its_bypasses_and_links() {
     let mut c = HtmlActionCache::default();
@@ -46,14 +39,11 @@ fn a_page_offers_its_bypasses_and_links() {
     assert_eq!(c.validate("Quest Q1 ok"), 77);
     assert_eq!(c.validate("voice .x anything"), 77);
     assert_eq!(c.validate("link default/a.htm"), 77);
-    // The anchors after a refused link path are still read (J, fixed).
     assert_eq!(c.validate("link default/b.htm"), 77);
     assert_eq!(c.validate("link ../etc"), -1);
     assert_eq!(c.validate("npc_77_Chat 2"), -1);
 }
 
-/// `AbstractHtmlPacket.runImpl`: the next page of a scope replaces the last;
-/// the other scopes keep theirs; `disableValidation()` only clears.
 #[test]
 fn a_page_replaces_its_own_scope_only() {
     let mut c = HtmlActionCache::default();
@@ -88,8 +78,6 @@ fn a_page_replaces_its_own_scope_only() {
     assert_eq!(c.validate("t"), -1);
 }
 
-/// `RequestBypassToServer`: a command no page offered is dropped; once a
-/// page sent to the player offers it, it runs.
 #[test]
 fn a_bypass_runs_only_once_a_page_offered_it() {
     let (mut world, ..) = test_world();
@@ -111,12 +99,9 @@ fn a_bypass_runs_only_once_a_page_offered_it() {
         server_packets::opcodes::NPC_HTML_MESSAGE
     ));
 
-    // The window the Link sent offers nothing, so the same command is
-    // refused again.
     unoffered_bypass(&mut world, "Link common/crafting_01.htm");
     assert!(drain(&mut rx).is_empty(), "replaced by the next page");
 
-    // A client-window command needs no page: the board opens.
     world.cfg.community_board.enabled = true;
     world.data.root = data::DIST_GAME.to_string();
     unoffered_bypass(&mut world, "_bbshome");
@@ -126,8 +111,6 @@ fn a_bypass_runs_only_once_a_page_offered_it() {
     ));
 }
 
-/// A page bound to an NPC is range-checked: once the player is out of
-/// `INTERACTION_DISTANCE` of the origin, its buttons do nothing.
 #[test]
 fn a_bypass_from_an_npc_page_needs_the_npc_in_range() {
     let (mut world, mut rx, npc) = beside_an_npc("Merchant", 100);
@@ -154,7 +137,6 @@ fn a_bypass_from_an_npc_page_needs_the_npc_in_range() {
     );
 }
 
-/// `RequestLinkHtml`: only a `link` a page offered is served.
 #[test]
 fn a_link_html_must_be_offered() {
     let (mut world, ..) = test_world();
@@ -173,7 +155,6 @@ fn a_link_html_must_be_offered() {
     ));
 }
 
-/// `TutorialClose`: the tutorial window's actions go with it.
 #[test]
 fn tutorial_close_clears_the_tutorial_actions() {
     let (mut world, ..) = test_world();
@@ -201,12 +182,9 @@ fn tutorial_close_clears_the_tutorial_actions() {
     );
 }
 
-/// `CreatureStatus.setCurrentMp` → `broadcastStatusUpdate`: an NPC spending
-/// MP shows it; spending nothing sends nothing.
 #[test]
 fn an_npc_spending_mp_broadcasts_its_status() {
     let (mut world, mut rx, npc) = beside_an_npc("Folk", 50);
-    // The test template carries no MP; give it some to spend.
     let v = world.vitals_mut(npc);
     (v.max_mp, v.cur_mp) = (100, 100.0);
     drain(&mut rx);
@@ -222,8 +200,8 @@ fn an_npc_spending_mp_broadcasts_its_status() {
     ));
 }
 
-/// `new TradeItem(item, …)` copies `Item.getVisualId()`, which answers 0 when
-/// the FIXED stone that set the look excludes the owner's race.
+/// Another player's item row carries visual id 0 when the FIXED stone that set
+/// the look excludes the owner's race.
 #[test]
 fn another_players_item_row_carries_the_owners_visual_id() {
     let (mut world, ..) = test_world();
@@ -247,7 +225,6 @@ fn another_players_item_row_carries_the_owners_visual_id() {
         shown.appearance.visual_id, 0,
         "the owner's race is excluded"
     );
-    // An owner not in the world (`asPlayer()` null) keeps the stored look.
     let offline = game_loop::items::conditions::with_owner_visual(&world, 4242, item);
     assert_eq!(offline.appearance.visual_id, 7000);
 }
@@ -257,8 +234,6 @@ fn race_at(r: i32) -> data::enums::Race {
     [Human, Elf, DarkElf, Orc, Dwarf, Kamael][usize::try_from(r).unwrap()]
 }
 
-/// `teleToLocation(Location)` with a heading: `TeleportToLocation` carries
-/// it and the player faces it after the move.
 #[test]
 fn a_headed_teleport_sends_and_sets_the_heading() {
     let (mut world, ..) = test_world();

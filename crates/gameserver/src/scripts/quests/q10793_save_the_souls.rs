@@ -1,9 +1,3 @@
-//! Save the Souls (10793) — port of
-//! `dist/game/data/scripts/quests/Q10793_SaveTheSouls/`: after 10792, Hatuba
-//! has an Ertheia mage kill two hundred undead in the Forest of the Dead.
-//! F176: the start button checks nothing; the port checks race, level and
-//! class.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Levels, Mage, Race},
@@ -20,17 +14,7 @@ pub const QUEST_NAME: &str = "Q10793_SaveTheSouls";
 
 const HATUBA: i32 = 33849;
 const MONSTERS: [i32; 11] = [
-    18119, // Corpse of Deadman
-    21547, // Corrupted Knight
-    21548, // Resurrected Knight
-    21549, // Corrupted Royal Guard
-    21551, // Resurrected Royal Guard
-    21553, // Trampled Man
-    21555, // Slaughter Executioner
-    21557, // Bone Snatcher
-    21559, // Bone Maker
-    21560, // Bone Shaper
-    21561, // Sacrificed Man
+    18119, 21547, 21548, 21549, 21551, 21553, 21555, 21557, 21559, 21560, 21561,
 ];
 pub(in crate::scripts) const MIN_LEVEL: i32 = 65;
 pub(in crate::scripts) const MAX_LEVEL: i32 = 70;
@@ -38,7 +22,6 @@ pub(in crate::scripts) const ERTHEIA: i32 = 6;
 const KILL_COUNT: &str = "KillCount";
 const KILL_THE_UNDEAD: (i32, bool) = (579_311, true);
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33849-03.htm", Show),
     ("33849-04.htm", Show),
@@ -52,7 +35,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "33849-02.htm"),
     (ANY, At(1), "33849-06.html"),
@@ -60,7 +42,6 @@ const TALK: &[TalkPage] = &[
     (ANY, Completed, ALREADY_COMPLETED),
 ];
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33849-00.htm"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33849-01.htm"),

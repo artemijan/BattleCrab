@@ -1,11 +1,3 @@
-//! Delicious Top Choice Meat (631) — port of
-//! `dist/game/data/scripts/quests/Q00631_DeliciousTopChoiceMeat/`:
-//! Tunatun's repeatable from 82: 120 Prime Meat from the Beast Farm's
-//! full-grown animals for a random Icarus recipe, pieces or spice. F176:
-//! the accept button started the quest again from any state, sending a
-//! player with all the meat back to cond 1; the port starts only a new
-//! quest.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 pub const QUEST_NAME: &str = "Q00631_DeliciousTopChoiceMeat";
@@ -15,11 +7,9 @@ const TOP_QUALITY_MEAT: i32 = 7546;
 const PRIME_MEAT: i32 = 15534;
 const MIN_LEVEL: i32 = 82;
 const PRIME_MEAT_COUNT: i64 = 120;
-/// Recipes for the Icarus weapons (60%).
 const RECIPE: [i32; 9] = [
     10373, 10374, 10375, 10376, 10377, 10378, 10379, 10380, 10381,
 ];
-/// Icarus weapon pieces, in the same order.
 const PIECE: [i32; 9] = [
     10397, 10398, 10399, 10400, 10401, 10402, 10403, 10404, 10405,
 ];
@@ -27,13 +17,12 @@ const GOLDEN_SPICE_CRATE: i32 = 15482;
 const CRYSTAL_SPICE_COMPRESSED_PACK: i32 = 15483;
 const MOBS: [i32; 8] = [18878, 18879, 18885, 18886, 18892, 18893, 18899, 18900];
 
-/// The meat chance of each full-grown animal.
 fn meat_chance(npc_id: i32) -> f64 {
     match npc_id {
-        18878 | 18885 => 0.172, // Kookaburra, Cougar
-        18879 | 18886 => 0.334, // Kookaburra, Cougar
-        18892 | 18899 => 0.182, // Buffalo, Grendel
-        18893 | 18900 => 0.349, // Buffalo, Grendel
+        18878 | 18885 => 0.172,
+        18879 | 18886 => 0.334,
+        18892 | 18899 => 0.182,
+        18893 | 18900 => 0.349,
         _ => 0.0,
     }
 }
@@ -69,8 +58,6 @@ impl QuestScript for Q00631DeliciousTopChoiceMeat {
         }
         match event {
             "quest_accept" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows.
                 if ctx.player_level() < MIN_LEVEL {
                     return Some("31537-03.html".to_string());
                 }

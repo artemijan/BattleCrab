@@ -1,21 +1,3 @@
-//! Emperor Helios on his throne above the Superion Fortress, and Kekropus who
-//! opens the way — port of `dist/game/data/scripts/ai/bosses/Helios/` and
-//! `ai/areas/Giran/Kekropus/`, a grand boss of the open world. He is fought in
-//! three forms: with his escort; with the two lightning spears, their watchmen
-//! and the siege cannon Leopold; and with the Kamael Origins and, from half his
-//! health, the Pranarach shield, which only the Particle Dissolver takes away.
-//!
-//! F240. What a fight had behind it was never forgotten, so the next one had no
-//! announcement, no rage, no spears, no cannon, no Origins and no shield until
-//! the server was started anew. The five hours a raid has hung on his first
-//! form and ended with it: a raid beaten by the second or third kept the throne
-//! shut for good. Leopold fired twice as often at the third form as at the
-//! second, the first of the two fires never to end, and also after it was
-//! destroyed. A spear was still announced once its watchman had fallen. The
-//! spears and the cannon chose the dead too, and wandered off, silent while they
-//! did. A form that did not die by a
-//! player's hand was followed by nothing.
-
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::bosses::boss_threat;
 use crate::game_loop::npc::bosses::fight_state::HeliosFight;
@@ -44,10 +26,8 @@ const MIMILLUS: i32 = 29316;
 const KEKROPUS: i32 = 34222;
 
 const FORMS: [i32; 3] = [FIRST_FORM, SECOND_FORM, HELIOS];
-/// Five of each come with the first form, and again with the second.
 const ESCORT: [i32; 4] = [TEMPLAR_COLONEL, SHARPSHOOTER, ARCHMAGE, GATEKEEPER];
 const ESCORT_OF_EACH: usize = 5;
-/// Everything the fight brings: what its end takes away.
 const COURT: [i32; 14] = [
     FIRST_FORM,
     SECOND_FORM,
@@ -73,7 +53,6 @@ const MIMILLUS_PLACE: (i32, i32, i32, i32) = (93_174, 161_394, 3487, 0);
 const LEOPOLD_PLACE: (i32, i32, i32, i32) = (93_531, 162_415, 3487, 0);
 const LEOPOLD_ORIGIN_PLACE: (i32, i32, i32, i32) = (92_601, 162_196, 3464, 0);
 const ENUMA_ELISH_ORIGIN_PLACE: (i32, i32, i32, i32) = (92_957, 161_640, 3485, 0);
-/// Both on the Superion; from there one flies on to the throne.
 const SUPERION: (i32, i32, i32) = (79_827, 152_588, 2304);
 const RAID_ENTRANCE: (i32, i32, i32) = (79_313, 153_617, 2307);
 
@@ -85,40 +64,22 @@ const RAGE: i32 = 16625;
 
 /// Blows, each with the chance that it is this one if none before it was.
 type Blows = &'static [(i32, i32)];
-const FIRST_FORM_BLOWS: Blows = &[
-    (16610, 30),  // Grand Plasma
-    (16611, 50),  // Throne of Agony
-    (16609, 100), // Plasma
-];
-const SECOND_FORM_BLOWS: Blows = &[
-    (16612, 30),  // Emperor Helios' Authority
-    (16614, 50),  // Plasma Pressure
-    (16615, 100), // Plasma Wall
-];
-const LAST_FORM_BLOWS: Blows = &[
-    (16623, 10),  // Lightning of Anger
-    (16616, 30),  // Overawing Gaze
-    (16622, 50),  // Bionic Bomb
-    (16621, 100), // Holy Spike
-];
-const ARCHMAGE_BLOWS: Blows = &[
-    (16686, 50),  // Ultra Plasma Wave
-    (16685, 100), // Ultra Plasma Ball
-];
-/// Leopold's, each with the roll it is below.
+const FIRST_FORM_BLOWS: Blows = &[(16610, 30), (16611, 50), (16609, 100)];
+const SECOND_FORM_BLOWS: Blows = &[(16612, 30), (16614, 50), (16615, 100)];
+const LAST_FORM_BLOWS: Blows = &[(16623, 10), (16616, 30), (16622, 50), (16621, 100)];
+const ARCHMAGE_BLOWS: Blows = &[(16686, 50), (16685, 100)];
+/// (skill, the roll it is below)
 const CANNON_FIRE: [(i32, i32); 6] = [
-    (16629, 16),  // Bomb
-    (16630, 32),  // Plasma Bomb
-    (16631, 48),  // Energy Bomb
-    (16632, 64),  // Mini Gun
-    (16633, 80),  // Spray Shot
-    (16634, 100), // Harpoon
+    (16629, 16),
+    (16630, 32),
+    (16631, 48),
+    (16632, 64),
+    (16633, 80),
+    (16634, 100),
 ];
 
-/// `Movie.SC_HELIOS_TRANS_A` and `_B`.
 const TRANSFORMATIONS: [i32; 2] = [121, 122];
 
-/// 2222001 to 2222014: the announcements.
 const THE_BATTLE_BEGINS: i32 = 2_222_001;
 const HE_GROWS_STRONGER: i32 = 2_222_003;
 const LEOPOLD_PREPARES_TO_FIRE: i32 = 2_222_004;
@@ -133,7 +94,6 @@ const HELIOS_PICKS_UP_THE_RED_SPEAR: i32 = 2_222_012;
 const HELIOS_PICKS_UP_THE_BLUE_SPEAR: i32 = 2_222_013;
 const MIMILLION_AND_MIMILLUS_APPEAR: i32 = 2_222_014;
 
-/// `grandboss_data`'s statuses: the raid is on its way, and at it.
 const WAITING: i32 = 1;
 const FIGHTING: i32 = 2;
 
@@ -147,7 +107,6 @@ const HOLD_AUDIENCE: &str = "AUDIENCE";
 const THROW_BLUE: &str = "BLUE_SPEAR";
 const THROW_RED: &str = "RED_SPEAR";
 const FIRE: &str = "LEOPOLD";
-/// What the fight has going on.
 const TASKS: [&str; 10] = [
     BEGINNING,
     TIME_OUT,
@@ -160,8 +119,6 @@ const TASKS: [&str; 10] = [
     THROW_RED,
     FIRE,
 ];
-/// On one NPC: what is left of a form goes; the next blow of him or an
-/// archmage.
 const VANISH: &str = "VANISH";
 const MANAGE_SKILLS: &str = "MANAGE_SKILLS";
 
@@ -169,7 +126,6 @@ const RAID_MS: u64 = 5 * 60 * 60 * 1000;
 
 const SCRIPT: &str = "Helios";
 
-/// Everybody at the throne.
 fn raid(world: &World) -> Vec<i32> {
     open_world_players_in_zone(world, HELIOS_THRONE)
 }
@@ -182,7 +138,6 @@ fn announce(ctx: &QuestCtx, id: i32) {
     broadcast_to_zone(ctx.world, HELIOS_THRONE, &message(id));
 }
 
-/// The raid is on the Superion: he shows himself in a while.
 fn begin(ctx: &mut QuestCtx) {
     ctx.world.helios = Some(HeliosFight::default());
     grand_boss::set_status(ctx.world, HELIOS, WAITING);
@@ -198,18 +153,15 @@ fn begin(ctx: &mut QuestCtx) {
     );
 }
 
-/// What the fight brought goes, and what it had begun ends.
 fn clean(world: &mut World, but: i32) {
     super::clear_fight(world, SCRIPT, &TASKS, &COURT, but);
 }
 
-/// No fight, whatever there was of one.
 pub fn reset(world: &mut World) {
     clean(world, 0);
     world.helios = None;
 }
 
-/// The five hours are over: out with everyone, and he may be challenged again.
 fn time_out(world: &mut World) {
     reset(world);
     for player in raid(world) {
@@ -220,7 +172,6 @@ fn time_out(world: &mut World) {
     grand_boss::set_status(world, HELIOS, grand_boss::ALIVE);
 }
 
-/// He is on his throne, in the form whose turn it is.
 fn appear(ctx: &mut QuestCtx, form: usize) {
     let boss = ctx
         .add_spawn(FORMS[form], HELIOS_PLACE, false, 0, 0)
@@ -247,7 +198,6 @@ fn appear(ctx: &mut QuestCtx, form: usize) {
     }
 }
 
-/// A spear or the cannon: it stays where it is put, as what moves cannot fire.
 fn emplace(ctx: &mut QuestCtx, npc_id: i32, place: (i32, i32, i32, i32)) -> Option<i32> {
     let npc = ctx.add_spawn(npc_id, place, false, 0, 0)?;
     ctx.npc_stay_put(npc);
@@ -255,13 +205,11 @@ fn emplace(ctx: &mut QuestCtx, npc_id: i32, place: (i32, i32, i32, i32)) -> Opti
     Some(npc)
 }
 
-/// `HELIOS_RAGE*.getSkill().applyEffects(boss, boss)`.
 fn rage(ctx: &mut QuestCtx, level: i32) {
     let boss = ctx.npc;
     ctx.apply_skill_effects(RAGE, level, boss, boss);
 }
 
-/// What the first blow at a form brings, and what his wounds do.
 fn advance(ctx: &mut QuestCtx) {
     let (boss, health) = (ctx.npc, ctx.npc_hp_ratio());
     let Some(fight) = &mut ctx.world.helios else {
@@ -316,9 +264,8 @@ fn advance(ctx: &mut QuestCtx) {
     }
 }
 
-/// `manageSkills`: the next blow, at whoever threatens him most. Not while he
-/// is out of the fight (`!npc.isInCombat()`): the timer a last spell left must
-/// not start a cast at nobody's provocation.
+/// Not while out of combat: a timer left by his last spell must not start a
+/// cast.
 fn manage_skills(ctx: &mut QuestCtx) {
     let npc = ctx.npc;
     if ctx.is_oid_dead(npc)
@@ -345,7 +292,6 @@ fn manage_skills(ctx: &mut QuestCtx) {
     }
 }
 
-/// Somebody living at the throne.
 fn anyone(ctx: &mut QuestCtx) -> Option<i32> {
     let mut players = raid(ctx.world);
     players.retain(|&p| !is_dead(ctx.world, p));
@@ -355,7 +301,6 @@ fn anyone(ctx: &mut QuestCtx) -> Option<i32> {
     Some(*ctx.pick(&players))
 }
 
-/// He throws one of the spears, for as long as it is there.
 fn throw(ctx: &mut QuestCtx, lightning: i32, spear: (i32, i32), line: i32) {
     let Some(lightning) = crate::game_loop::npc::bosses::common::living_npc(ctx.world, lightning)
     else {
@@ -380,7 +325,6 @@ fn fire(ctx: &mut QuestCtx) {
     }
 }
 
-/// A watchman is dead: his spear is gone.
 fn vanish(ctx: &mut QuestCtx, lightning: i32, line: i32) {
     if let Some(lightning) = crate::game_loop::npc::bosses::common::living_npc(ctx.world, lightning)
     {
@@ -393,7 +337,6 @@ pub struct Helios;
 
 impl QuestScript for Helios {
     fn id(&self) -> i32 {
-        // A raid, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

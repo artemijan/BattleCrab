@@ -1,6 +1,3 @@
-//! Clone Attack's clones (`SummonHallucination`, `Doppelganger`), from
-//! Salvation's Java, on the shipped Incarnation template.
-
 use super::*;
 use crate::game_loop::npc::doppelganger;
 use data::model::components::space::NpcFollow;
@@ -43,8 +40,6 @@ pub(super) fn clone_attack(world: &mut World) -> Vec<i32> {
     summoned_npcs(world, OWNER)
 }
 
-/// Three clones beside the target, drawn as the summoner (CLONE carries the
-/// summoner's id), carrying the summoner's buffs and following them.
 #[test]
 fn clones_look_like_the_summoner() {
     let (mut world, _owner, mut stranger) = world();
@@ -82,13 +77,10 @@ fn clones_look_like_the_summoner() {
     );
 }
 
-/// Once a second each clone swings at the target, and the summoner hears it
-/// under the clone's name. F48: out of reach it holds off.
 #[test]
 fn clones_hit_the_target() {
     let (mut world, mut owner, _) = world();
     let clones = clone_attack(&mut world);
-    // Keep them where they are, so reach is what is tested.
     for &c in &clones {
         world.objects.remove_component::<NpcFollow>(&c);
     }
@@ -106,7 +98,6 @@ fn clones_hit_the_target() {
     assert_eq!(world.vitals(MOB).cur_hp, hp, "nothing reaches 1500 away");
 }
 
-/// The clones go after `despawnDelay` (17 s).
 #[test]
 fn clones_expire() {
     let (mut world, ..) = world();
@@ -121,7 +112,6 @@ fn clones_expire() {
     commons::assert_empty!(summoned_npcs(&world, OWNER));
 }
 
-/// F46: they go when the summoner dies; F47: when the summoner teleports.
 #[test]
 fn death_and_teleport_end_them() {
     let (mut world, ..) = world();
@@ -147,8 +137,6 @@ fn follows(world: &World, clone: i32) -> Option<i32> {
         .map(|f| f.target_object_id)
 }
 
-/// `Incarnation.onOffense`: the summoner's blow on another monster sends its
-/// Incarnations there; once that one is dead they follow the summoner again.
 #[test]
 fn incarnations_take_up_the_summoners_target() {
     let (mut world, ..) = world();
@@ -159,7 +147,6 @@ fn incarnations_take_up_the_summoners_target() {
         assert_eq!(hunting(&world, c), None);
     }
 
-    // On itself, nothing.
     doppelganger::on_summoner_offense(&mut world, OWNER, OWNER);
     assert!(clones.iter().all(|&c| hunting(&world, c).is_none()));
 
@@ -175,7 +162,6 @@ fn incarnations_take_up_the_summoners_target() {
         assert_eq!(hunting(&world, c), None);
         assert_eq!(follows(&world, c), Some(OWNER));
     }
-    // The first target is still the attack task's.
     assert_eq!(
         world
             .objects

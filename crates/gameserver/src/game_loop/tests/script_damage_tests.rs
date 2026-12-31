@@ -1,11 +1,3 @@
-//! A script's `npc.reduceCurrentHp(amount, attacker, null)` runs the whole
-//! three-argument `Creature.reduceCurrentHp`: the attacker's damage message, the
-//! `Summon`/`Doppelganger` received-damage line, a blow each way in the quests
-//! that open a fight with one, and an `onAttack` with its own null skill. The
-//! Golem Generator's vaccine asks for the caster's target, and `//kill` clears
-//! and restores an NPC's invul flag around its blow while `//kill_menu` does
-//! not. Deterministic: rolls are seeded, no wall clock is read.
-
 use super::frintezza_tests::invul;
 use super::*;
 use crate::game_loop::combat::target;
@@ -50,9 +42,6 @@ fn damage_on(world: &World, npc: i32, from: i32) -> f64 {
     aggro_on(world, npc, from).damage
 }
 
-/// 10709: Akum and the Embryo open with a point of damage each way — a real
-/// blow, so each loses a point of HP before the invul flags go on, and each
-/// holds the other's point on its list.
 #[test]
 fn q10709_the_memory_opens_with_a_blow_each_way() {
     let (mut world, _rx) = ti_world(58);
@@ -70,9 +59,6 @@ fn q10709_the_memory_opens_with_a_blow_each_way() {
     assert!(hate_on(&world, embryo, akum) > 0.0);
 }
 
-/// 10791: Kain lands invulnerable and takes the captain's point of damage —
-/// no HP lost, the captain on his list — and goes for it once his
-/// calm-after-spawn has run out (`FriendlyNpcAI` hears nothing of the blow).
 #[test]
 fn q10791_kain_takes_the_captains_blow_and_goes_for_it() {
     let (mut world, _rx) = ti_world(65);
@@ -103,8 +89,6 @@ fn q10791_kain_takes_the_captains_blow_and_goes_for_it() {
     assert!(went, "Kain goes for the captain");
 }
 
-/// 753: the vaccine takes half the generator's HP when the generator is the
-/// caster's target, whatever the skill struck; not when it is not.
 #[test]
 fn q753_the_vaccine_asks_for_the_casters_target() {
     let (mut world, _rx) = ti_world(93);
@@ -146,9 +130,6 @@ fn ctx(world: &mut World, player: i32) -> QuestCtx<'_> {
     )
 }
 
-/// `attacker.sendDamageMessage(this, null, (int) amount, false, false)`: a
-/// player credited with a script's blow hears "$c1 has inflicted $s3 damage
-/// on $c2", as from any other hit.
 #[test]
 fn a_script_hit_tells_the_attacking_player_the_damage() {
     let (mut world, ..) = combat_test_world();
@@ -164,8 +145,6 @@ fn a_script_hit_tells_the_attacking_player_the_damage() {
     ));
 }
 
-/// `Doppelganger.reduceCurrentHp(damage, attacker, skill)`: a script's blow
-/// on a clone tells its summoner what the clone took.
 #[test]
 fn a_script_hit_on_a_clone_tells_its_summoner() {
     let (mut world, mut owner, _stranger) = super::doppelganger_tests::world();
@@ -183,10 +162,6 @@ fn a_script_hit_on_a_clone_tells_its_summoner() {
     ));
 }
 
-/// The call's `onAttack` sees its own null skill, not the skill of the hit a
-/// script is answering: `FaeronTrainingGrounds` halves a Ratel only on a skill
-/// hit, so a script blow dealt while a skill hit is in flight leaves the
-/// Ratel standing. The outer hit's skill is back afterwards.
 #[test]
 fn a_script_hit_queues_an_on_attack_without_a_skill() {
     let (mut world, _rx) = super::ertheia_newbie_tests::ertheia_world(5, 183);
@@ -200,8 +175,6 @@ fn a_script_hit_queues_an_on_attack_without_a_skill() {
     assert!((hp(&world, ratel) - max * 0.75).abs() < 1e-6);
 }
 
-/// `AdminKill`: an invulnerable NPC loses the flag for the blow, dies, and has
-/// it back afterwards. `AdminMenu.handleKill` has no such clear: it stands.
 #[test]
 fn kill_lifts_an_npcs_invul_for_the_blow_and_kill_menu_does_not() {
     for (command, killed) in [("kill", true), ("kill_menu", false)] {

@@ -1,5 +1,3 @@
-//! Alchemy (R21), on the shipped recipes.
-
 use super::*;
 use crate::game_loop::character::inventory::count_of;
 use commons::number::ToNumber;
@@ -10,7 +8,6 @@ use network::server_packets::{opcodes, sm_ids};
 const ME: i32 = 8401;
 const ERTHEIA: i32 = 6;
 const CUBE: i32 = 17943;
-/// Windy Healing Potions: 1 Major Healing Potion and 20 Air Stones make 3.
 const WINDY: i32 = 17920;
 const MAJOR_HEALING: i32 = 1061;
 const AIR_STONE: i32 = 39461;
@@ -33,7 +30,6 @@ fn alchemist() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// What a conversion answers: failed, made, spoiled.
 fn convert(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -60,21 +56,18 @@ fn a_recipe_turns_its_ingredients_into_what_it_promises() {
     let (mut world, mut rx) = alchemist();
     give_item(&mut world, ME, 9801, MAJOR_HEALING, 5);
     give_item(&mut world, ME, 9802, AIR_STONE, 100);
-    // Grade 1 never fails.
     let (failed, made, spoiled, _) = convert(&mut world, &mut rx, 2, 1);
     assert_eq!((failed, made, spoiled), (0, 2, 0));
     assert_eq!(count_of(&world, ME, WINDY_POTION), 6);
     assert_eq!(count_of(&world, ME, MAJOR_HEALING), 3);
     assert_eq!(count_of(&world, ME, AIR_STONE), 60);
 
-    // Short of stones for four, and nothing is taken.
     let (failed, .., out) = convert(&mut world, &mut rx, 4, 1);
     assert_eq!(failed, 1);
     assert!(has_sm(&out, sm_ids::NOT_ENOUGH_INGREDIENTS));
     assert_eq!(count_of(&world, ME, AIR_STONE), 60);
 }
 
-/// F261: a recipe above the known level was converted all the same.
 #[test]
 fn an_unknown_recipe_a_fight_and_a_store_stop_the_alchemist() {
     let (mut world, mut rx) = alchemist();
@@ -84,7 +77,6 @@ fn an_unknown_recipe_a_fight_and_a_store_stop_the_alchemist() {
     assert_eq!(count_of(&world, ME, AIR_STONE), 1000);
 
     world.comp_mut::<SkillBook>(ME).0.insert(WINDY, 3);
-    // Grade 2: 80%, and 80 itself is a miss.
     world.force_rolls([79, 80]);
     let (failed, made, spoiled, _) = convert(&mut world, &mut rx, 2, 3);
     assert_eq!((failed, made, spoiled), (0, 1, 1));
@@ -113,7 +105,6 @@ fn an_unknown_recipe_a_fight_and_a_store_stop_the_alchemist() {
     ));
 }
 
-/// Outcome, and `(why, item, count)` of what came out.
 fn mix(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -163,13 +154,11 @@ fn the_cube_melts_what_has_a_price_to_air_stones() {
     assert_eq!(count_of(&world, ME, AIR_STONE), stones);
     assert_eq!(count_of(&world, ME, MAJOR_HEALING), 0);
 
-    // F261: one stack in two places.
     give_item(&mut world, ME, 9803, MAJOR_HEALING, 10_000);
     let (outcome, _) = mix(&mut world, &mut rx, &[(9803, 6000), (9803, 6000)]);
     assert_eq!(outcome, 3);
     assert_eq!(count_of(&world, ME, MAJOR_HEALING), 10_000);
 
-    // With an Elcyum Crystal, half the time a Tempest Stone.
     give_item(&mut world, ME, 9804, ELCYUM, 1);
     world.force_rolls([49, 999_999]);
     let (outcome, shares) = mix(&mut world, &mut rx, &[(9803, 10_000), (9804, 1)]);
@@ -177,7 +166,6 @@ fn the_cube_melts_what_has_a_price_to_air_stones() {
     assert_eq!(shares[0], (2, TEMPEST_STONE, 1));
     assert_eq!((shares[1].0, shares[1].1), (0, AIR_STONE));
 
-    // Not without the skill.
     world
         .objects
         .get_component_mut::<SkillBook>(&ME)

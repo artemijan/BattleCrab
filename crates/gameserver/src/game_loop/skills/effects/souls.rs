@@ -1,7 +1,3 @@
-//! Souls — the Kamael resource (`Player._souls`): absorbed by `SoulEating`
-//! from exp gains, granted by `FocusSouls`, spent by a cast's
-//! `soulMaxConsumeCount` and read by `SoulBlow`, `SoulSaved` and `OpSoulMax`.
-
 use crate::game_loop::World;
 use crate::game_loop::helpers;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -11,8 +7,6 @@ use data::model::skill::effects::SkillEffect;
 use data::model::stats::Stat;
 use network::server_packets::{self, SmParam, sm_ids};
 
-/// `(int) getStat().getValue(Stat.MAX_SOULS, 0)` — base 0, raised only by
-/// `SoulEating`'s pump.
 pub(crate) fn max_souls(world: &World, player_oid: i32) -> i32 {
     helpers::stat_value(world, player_oid, Stat::MaxSouls, 0.0).to_i32()
 }
@@ -25,10 +19,7 @@ fn set_souls(world: &mut World, player_oid: i32, souls: i32) {
     world.comp_edit(player_oid, |p: &mut Player| p.souls = souls);
 }
 
-/// `restartSoulTask` / `stopSoulTask`: the bump invalidates the pending
-/// `ResetSoulsTask`; a new one is armed only when `restart`.
 fn arm_soul_decay(world: &mut World, player_oid: i32, restart: bool) {
-    /// `ThreadPool.schedule(new ResetSoulsTask(this), 600000)`.
     const SOUL_DECAY_TICKS: u64 = 6_000;
 
     let seq = world.next_decay_task_seq();
@@ -44,7 +35,6 @@ fn arm_soul_decay(world: &mut World, player_oid: i32, restart: bool) {
     }
 }
 
-/// `Player.increaseSouls`.
 pub(crate) fn increase_souls(world: &mut World, player_oid: i32, count: i32) {
     let souls = charged_souls(world, player_oid) + count;
     set_souls(world, player_oid, souls);
@@ -60,8 +50,6 @@ pub(crate) fn increase_souls(world: &mut World, player_oid: i32, count: i32) {
     helpers::send_etc_status_update(world, player_oid);
 }
 
-/// `Player.decreaseSouls` — floors at 0 and, unlike `decreaseCharges`, never
-/// refuses.
 pub(crate) fn decrease_souls(world: &mut World, player_oid: i32, count: i32) {
     let souls = (charged_souls(world, player_oid) - count).max(0);
     set_souls(world, player_oid, souls);
@@ -69,13 +57,11 @@ pub(crate) fn decrease_souls(world: &mut World, player_oid: i32, count: i32) {
     helpers::send_etc_status_update(world, player_oid);
 }
 
-/// `Player.clearSouls`.
 pub(crate) fn clear_souls(world: &mut World, player_oid: i32) {
     let all = charged_souls(world, player_oid);
     decrease_souls(world, player_oid, all);
 }
 
-/// `FocusSouls.instant`: `charge` more souls, up to `MAX_SOULS`.
 pub(crate) fn focus_souls(world: &mut World, target_oid: i32, charge: i32) {
     if !world.objects.has_component::<Player>(&target_oid)
         || helpers::is_alike_dead(world, target_oid)
@@ -99,9 +85,6 @@ pub(crate) fn focus_souls(world: &mut World, target_oid: i32, charge: i32) {
     }
 }
 
-/// `SoulEating.onExperienceReceived` — Java's `ON_PLAYABLE_EXP_CHANGED`
-/// listener, registered while the passive is in effect. `exp` is the gain
-/// `PlayableStat.addExp` reports (`newExp - oldExp`).
 pub(crate) fn on_exp_gained(world: &mut World, player_oid: i32, exp: i64) {
     let Some(exp_needed) = soul_eating_exp_needed(world, player_oid) else {
         return;
@@ -131,7 +114,6 @@ pub(crate) fn on_exp_gained(world: &mut World, player_oid: i32, exp: i64) {
     }
 }
 
-/// The `expNeeded` of the learned `SoulEating` passive, if any.
 fn soul_eating_exp_needed(world: &World, player_oid: i32) -> Option<i64> {
     let book = world
         .objects

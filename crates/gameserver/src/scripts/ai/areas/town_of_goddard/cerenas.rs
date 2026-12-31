@@ -1,6 +1,3 @@
-//! Cerenas — port of `ai/areas/TownOfGoddard/Cerenas`: hands a Noblesse
-//! Tiara to whoever finished Noblesse, Soul Testing and has none.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const CERENAS: i32 = 31281;

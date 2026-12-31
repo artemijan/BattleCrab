@@ -1,6 +1,3 @@
-//! `CallSkill` and the trigger cast: calling a skill at the effected, the
-//! `onActionTime` callers (synergy included), and `BlockSkill`'s use gate.
-
 use super::started_skills;
 use crate::game_loop::skills::effects::apply_skill_effects;
 use crate::game_loop::skills::skill_by_id;
@@ -10,11 +7,6 @@ use data::model::Player;
 use data::model::skill::Skill;
 use data::model::skill::effects::SkillEffect;
 
-/// `CallSkill.instant` — trigger-cast another skill at the effected.
-///
-/// A called skill with a `hitTime` plays its animation now and lands that long
-/// after (`ThreadPool.schedule(() -> triggerCast(...), hitTime)`); one without
-/// lands at once.
 #[allow(clippy::too_many_arguments)]
 pub(in crate::game_loop::skills::effects) fn call_skill(
     world: &mut World,
@@ -31,7 +23,7 @@ pub(in crate::game_loop::skills::effects) fn call_skill(
     }
     let called = if skill_level_scale_to <= 0 {
         if skill_level == 0 {
-            // Mobius: "Use 0 to trigger max effector learned skill level."
+            // Level 0 means the effector's own learned level.
             let Some(known) = learned_level(world, effector, skill_id).filter(|&l| l > 0) else {
                 return;
             };
@@ -48,7 +40,7 @@ pub(in crate::game_loop::skills::effects) fn call_skill(
     let Some(called) = called else {
         return;
     };
-    // "Prevent infinite loop."
+    // A skill that calls itself would loop forever.
     if skill.id == called.id && skill.level == called.level {
         return;
     }
@@ -59,8 +51,6 @@ pub(in crate::game_loop::skills::effects) fn call_skill(
         if let Some((from, to)) =
             crate::game_loop::space::position::positions_of(world, effector, effected)
         {
-            // `new MagicSkillUse(effector, effected, displayId, level,
-            // hitTime, 0)`.
             let pkt = network::server_packets::magic_skill_use_raw(
                 (effector, from.x, from.y, from.z),
                 (effected, to.x, to.y, to.z),
@@ -86,7 +76,6 @@ pub(in crate::game_loop::skills::effects) fn call_skill(
     }
 }
 
-/// The `CallSkill` cast that waited out its `hitTime`.
 pub(crate) fn handle_call_skill_cast(
     world: &mut World,
     caster: i32,
@@ -99,8 +88,6 @@ pub(crate) fn handle_call_skill_cast(
     }
 }
 
-/// `Creature.getSkillLevel(id)` — a player's known level, or the level on an
-/// NPC's template skill list.
 fn learned_level(world: &World, oid: i32, skill_id: i32) -> Option<i32> {
     if world.objects.has_component::<Player>(&oid) {
         return crate::game_loop::skills::cast::known_skill_level(world, oid, skill_id);
@@ -112,16 +99,9 @@ fn learned_level(world: &World, oid: i32, skill_id: i32) -> Option<i32> {
         .map(|&(_, level)| level)
 }
 
-/// `CallSkillOnActionTime.onActionTime` — one pulse of an aura toggle.
-///
-/// A synergy (`A6`) pulse first lands on the effector itself. Then, for every
-/// creature within the pulsed skill's `affectRange` of the effector, Java
-/// resolves that skill's own `targetType` against the creature
-/// (`getTarget(effector, c, false, false, false)`) and `triggerCast`s at
-/// whatever it yields — which expands the skill's affect scope around that
-/// target. Nothing is deduplicated: a party-scope aura is re-applied once per
-/// nearby creature, which is what keeps it refreshed, and a debuff aura rolls
-/// to land once per attempt.
+/// Nothing is deduplicated: a party aura is re-applied once per nearby
+/// creature, which keeps it refreshed, and a debuff aura rolls to land once per
+/// attempt.
 pub(crate) fn call_skill_on_action_time(
     world: &mut World,
     effector_oid: i32,
@@ -129,8 +109,6 @@ pub(crate) fn call_skill_on_action_time(
     skill_level: i32,
     skill_sub_level: i32,
 ) {
-    // `SkillHolder(skillId, skillLevel, skillSubLevel).getSkill()`: an
-    // enchanted aura pulses the enchanted pulse.
     let Some(trigger) =
         crate::game_loop::skills::skill_variant(world, skill_id, skill_level, skill_sub_level)
             .cloned()
@@ -164,10 +142,7 @@ pub(crate) fn call_skill_on_action_time(
     }
 }
 
-/// `BlockSkill`'s `ON_CREATURE_SKILL_USE` listener: a cast whose magic type
-/// or skill id is on any started `BlockSkill`'s lists terminates in
-/// `checkUseConditions` (bare `ActionFailed`). Java only fires the event from
-/// `checkUseConditions`, so trigger casts, which skip it, pass.
+/// Trigger casts skip the use conditions, so they are not blocked.
 pub(crate) fn skill_use_blocked(world: &World, caster: i32, skill: &Skill) -> bool {
     started_skills(world, caster)
         .iter()
@@ -181,15 +156,13 @@ pub(crate) fn skill_use_blocked(world: &World, caster: i32, skill: &Skill) -> bo
         })
 }
 
-/// `isAffected(EffectFlag.CHEAPSHOT)`, over the bearer's buffs and started
-/// passives (Silent Mind 946 is a passive, whose flags no buff carries).
+/// Started passives count too: no buff carries their flags.
 pub(crate) fn is_cheap_shot(world: &World, oid: i32) -> bool {
     started_skills(world, oid)
         .iter()
         .any(|s| s.has_effect(|e| matches!(e, SkillEffect::CheapShot)))
 }
 
-/// `TriggerSkill.instant`.
 pub(crate) fn trigger_skill(
     world: &mut World,
     effector: i32,
@@ -228,25 +201,15 @@ pub(crate) fn trigger_skill(
     {
         return;
     }
-    // Java resolves the target and the adjusted level, then casts the plain
-    // `_skill.getSkill()` on the effected regardless.
+    // The resolved target and adjusted level only gate the cast: the plain
+    // skill is what gets cast, on the effected.
     if let Some(cast) = crate::game_loop::skills::skill_variant(world, id, level, 0).cloned() {
         crate::game_loop::skills::cast::trigger_cast(world, effector, effected, cast);
     }
 }
 
-/// `Synergy.onActionTime` — the song/dance combo aura. Returns Java's
-/// `onActionTime` result: `false` (which retires a toggle) only for a dead
-/// effector; every other path returns `skill.isToggle()`.
-///
-/// Every `required_slots` abnormal must be on the effector, else nothing
-/// happens this tick. Then the `optional_slots` it carries are counted: below
-/// `min_slot` the party buff is stopped on the effector; otherwise the party
-/// buff at level `min(count − 1, skill_level_scale_to)` is resolved against
-/// its own target type, and if the effector already holds a buff of that
-/// abnormal type at a **different** abnormal level than `count − 1`, the
-/// party buff is stopped instead of recast — the next tick casts the new
-/// level. (Java compares against `count − 1`, not the capped level, kept.)
+/// The running party buff's level is compared with `count - 1`, not the capped
+/// level; on a mismatch it is stopped, and the next tick casts the new one.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn synergy_tick(
     world: &mut World,

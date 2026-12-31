@@ -1,23 +1,6 @@
-//! Enchant options — Java `Item.applyEnchantStats` / `clearEnchantStats`. An
-//! item listed in `EnchantItemOptions.xml` carries up to three options at
-//! each enchant level, applied while it is worn, like an augment's.
-//!
-//! Java keeps the options it applied on the item (`_enchantOptions`) and
-//! clears exactly those; here they are kept per item on the wearer, in
-//! [`AppliedEnchantOptions`], so a destroyed or re-enchanted item still clears
-//! what it gave.
-//!
-//! The calls follow Java's:
-//! - the equip listener applies, after its expertise gate; the unequip
-//!   listener clears, with none;
-//! - an enchant change on a worn item clears the old level's and applies the
-//!   new level's, with no grade check;
-//! - enter-world applies every worn item's, with no grade check.
-//!
-//! Not reproduced: Java's option effects are a set of `BuffInfo`s, so an item
-//! that both the login listener and `applyItemSkills` apply carries its
-//! options twice until it comes off. Here, as for augments, an option applies
-//! once.
+//! Applied options are remembered per item on the wearer, so a destroyed or
+//! re-enchanted item still clears what it gave. Only the equip path checks
+//! expertise; enchant changes and enter-world do not.
 
 use crate::game_loop::character::inventory;
 use rustc_hash::FxHashMap;
@@ -26,11 +9,9 @@ use bevy_ecs::component::Component;
 
 use crate::game_loop::world::World;
 
-/// The option ids each worn item applied, by item object id.
 #[derive(Component, Debug, Clone, Default)]
 pub struct AppliedEnchantOptions(pub FxHashMap<i32, Vec<i32>>);
 
-/// Java `Item.applyEnchantStats`: a worn item's options at its enchant level.
 pub(crate) fn apply(world: &mut World, player_oid: i32, item_oid: i32) {
     let Some((item_id, level)) =
         inventory::worn_item(world, player_oid, item_oid).map(|it| (it.item_id, it.enchant_level))
@@ -76,8 +57,7 @@ pub(crate) fn apply(world: &mut World, player_oid: i32, item_oid: i32) {
     }
 }
 
-/// Java `Item.clearEnchantStats`: remove what the item applied. Works for an
-/// item that has already left the bag.
+/// Also works for an item that has already left the bag.
 pub(crate) fn clear(world: &mut World, player_oid: i32, item_oid: i32) {
     let Some(ids) = world
         .objects
@@ -89,14 +69,12 @@ pub(crate) fn clear(world: &mut World, player_oid: i32, item_oid: i32) {
     crate::game_loop::stats::options::remove_option_ids(world, player_oid, &ids);
 }
 
-/// `setEnchantLevel`'s pair for a worn item, called with the item already at
-/// its new level.
+/// Call with the item already at its new level.
 pub(crate) fn on_enchant_change(world: &mut World, player_oid: i32, item_oid: i32) {
     clear(world, player_oid, item_oid);
     apply(world, player_oid, item_oid);
 }
 
-/// `applyItemSkills`' `applyEnchantStats` for every worn item at enter-world.
 pub(crate) fn apply_equipped(world: &mut World, player_oid: i32) {
     inventory::for_each_equipped(world, player_oid, apply);
 }

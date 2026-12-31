@@ -1,16 +1,3 @@
-//! The two suspicious vagabond quests: A Suspicious Vagabond in the Swamp
-//! (10409) and A Suspicious Vagabond in the Forest (10412), ports of
-//! `dist/game/data/scripts/quests/Q104NN_ASuspiciousVagabondInThe*/`.
-//!
-//! An NPC sends a player of the other races at 65–70, of one class group,
-//! to find the wounded vagabond. They differ in the NPC, the vagabond, the
-//! class group and the two pages of refusal.
-//!
-//! The pages are named `<npc id>-<page>`.
-//!
-//! Each quest file holds its `SuspiciousVagabond` as `QUEST`; the logic is
-//! here once.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::talk;
 
@@ -18,7 +5,6 @@ const MIN_LEVEL: i32 = 65;
 const MAX_LEVEL: i32 = 70;
 const ERTHEIA: i32 = 6;
 
-/// What one of the two differs from the other in.
 pub(in crate::scripts) struct SuspiciousVagabond {
     pub id: i32,
     pub name: &'static str,
@@ -26,16 +12,12 @@ pub(in crate::scripts) struct SuspiciousVagabond {
     /// The NPC that gives the quest, then the vagabond; each one's id
     /// prefixes its pages.
     pub talk_npcs: [i32; 2],
-    /// The category the player's class must be in.
     pub class_group: &'static str,
-    /// The giver's page for an Ertheia.
     pub ertheia_page: &'static str,
-    /// The giver's page for the wrong level or class group.
     pub refusal_page: &'static str,
 }
 
 impl SuspiciousVagabond {
-    /// A page of the NPC that gives the quest.
     fn page(&self, page: &str) -> String {
         format!("{}-{page}", self.talk_npcs[0])
     }

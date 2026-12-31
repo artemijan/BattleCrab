@@ -1,6 +1,3 @@
-//! The small scripts of `ai/areas`: those with a page and a button, and the
-//! monsters with something of their own to do. F255.
-
 use super::*;
 use crate::game_loop::npc::area;
 use crate::game_loop::quests::{self, dispatch::notify_kill};
@@ -19,7 +16,6 @@ fn x(world: &World) -> i32 {
     pos_of(world, PLAYER).unwrap().0
 }
 
-/// Each has its first page, and the devices lead where they say.
 #[test]
 fn the_devices_of_the_areas_lead_on() {
     for (npc, script, button, to) in [
@@ -34,8 +30,6 @@ fn the_devices_of_the_areas_lead_on() {
         let (mut world, mut rx) = undying_world(90);
         give_item(&mut world, PLAYER, 999_100, 7261, 1);
         let oid = npc_here(&mut world, npc);
-        // The Mithril crystal stands off its three spots here, where Java's
-        // first talk answers no page (round 20); its buttons still lead on.
         if ![32864, 32640, 32652].contains(&npc) {
             open_chat(&mut world, oid);
             assert!(!any_html(&mut rx).is_empty(), "{npc}");
@@ -74,8 +68,6 @@ fn some_devices_are_not_for_everybody() {
     assert!(any_html(&mut rx).contains("StakatoNestTeleporter 1"));
 }
 
-/// Lykus polishes every shield on `tradeAll`, and on any other `trade…` but
-/// `trade1`, for 5000 each.
 #[test]
 fn lykus_polishes_every_shield() {
     for button in ["tradeAll", "trade3"] {
@@ -125,7 +117,6 @@ fn the_dragon_vortex_rests_a_minute() {
     assert_eq!(living_any(&world, &RAIDS).len(), 2);
 }
 
-/// Bring down `times` of `npc`, one after the other.
 fn kill_many(world: &mut World, npc: i32, times: usize) {
     for _ in 0..times {
         let oid = npc_here(world, npc);
@@ -133,20 +124,15 @@ fn kill_many(world: &mut World, npc: i32, times: usize) {
     }
 }
 
-/// Those a kill may bring: whether they come is one roll, they appear as
-/// summoned and go for the player whose side killed (a summon's owner too).
 #[test]
 fn the_fallen_are_followed_by_others() {
     for (npc, roll, by_summon, next, comes) in [
-        // Dragon Valley's dead: `getRandom(100) < 15`.
         (23441, 14, false, 23441, true),
         (23441, 15, false, 23441, false),
-        // The knights of the Lair: `getRandom(100) > 30`.
         (22844, 31, true, 22845, true),
         (22844, 30, false, 22845, false),
         (22845, 31, false, 22846, true),
         (22845, 30, false, 22846, false),
-        // A Fury Sylph's Kiku: `getRandom(10) < 5`, two seconds later.
         (23544, 4, false, 23545, true),
         (23544, 5, false, 23545, false),
     ] {
@@ -257,7 +243,6 @@ fn the_garden_of_genesis_bites() {
     game_loop::npc::death::despawn_npc_by_oid(&mut world, watchman);
     let trap = living_any(&world, &[18985, 18986])[0];
     let at = pos_of(&world, trap).unwrap();
-    // Let the trap debuff land on a mortal player.
     world.objects.remove_component::<AdminFlags>(&PLAYER);
     stand(&mut world, PLAYER, (at.0 + 30, at.1, at.2));
     pass(&mut world, 8);
@@ -337,8 +322,6 @@ fn masa_calls_whoever_comes_close() {
     assert!(says(&heard, 1_802_417) && says(&heard, 1_802_418));
 }
 
-/// Knoriks shouts at six in ten who come near, until one time in two he has
-/// had enough.
 #[test]
 fn knoriks_asks_who_is_there() {
     const KNORIKS: i32 = 22857;
@@ -358,8 +341,6 @@ fn knoriks_asks_who_is_there() {
     }
 }
 
-/// The Dragon Vortex's raid (`isSummonSpawn`): a roll under 3 is the Muscle
-/// Bomber, 500 on both offsets puts it right by the vortex.
 #[test]
 fn the_vortex_raid_appears_summoned() {
     let (mut world, _rx) = ti_world(85);
@@ -373,8 +354,6 @@ fn the_vortex_raid_appears_summoned() {
     assert_eq!((x, y), (SPOT.0 + 50, SPOT.1));
 }
 
-/// A Teleport Crystal shows the page of the spot it stands on; away from the
-/// three it knows it shows none (Java's `super.onFirstTalk`, null).
 #[test]
 fn a_crystal_elsewhere_has_no_page() {
     let (mut world, mut rx) = ti_world(85);
@@ -399,8 +378,6 @@ fn a_crystal_elsewhere_has_no_page() {
     }
 }
 
-/// The ghost knows two places only: `teleport1` takes a pass and the player
-/// goes; a third button neither refuses nor takes the pass.
 #[test]
 fn the_ghost_knows_two_places() {
     const GHOST: i32 = 31920;
@@ -430,13 +407,11 @@ fn the_ghost_knows_two_places() {
     assert_eq!(pos(&world, PLAYER), (to[0], to[1]));
 }
 
-/// The vortex rides on the Dimensional Stones (4401–4403), not their shards,
-/// and Keplon sells a stone for 10,000 adena, as his page says.
 #[test]
 fn toi_vortex_runs_on_dimensional_stones_at_ten_thousand() {
     let (mut world, mut rx) = unhurt_world(80);
     let vortex = npc_here(&mut world, 30952);
-    give_item(&mut world, PLAYER, 999_401, 4405, 1); // Blue shard
+    give_item(&mut world, PLAYER, 999_401, 4405, 1);
     drain(&mut rx);
     event(&mut world, vortex, "ToIVortex", "4");
     assert!(
@@ -445,7 +420,7 @@ fn toi_vortex_runs_on_dimensional_stones_at_ten_thousand() {
     );
     assert_eq!(pos_of(&world, PLAYER).unwrap().0, SPOT.0, "nobody moved");
 
-    give_item(&mut world, PLAYER, 999_402, 4402, 1); // Blue stone
+    give_item(&mut world, PLAYER, 999_402, 4402, 1);
     event(&mut world, vortex, "ToIVortex", "4");
     assert_eq!(count_of_item(&world, PLAYER, 4402), 0, "the stone is spent");
     assert_eq!(count_of_item(&world, PLAYER, 4405), 1, "the shard is not");
@@ -467,8 +442,6 @@ fn toi_vortex_runs_on_dimensional_stones_at_ten_thousand() {
     );
 }
 
-/// Eilhalder von Hellmann walks only at night: daybreak never brings him,
-/// even after a night kill.
 #[test]
 fn eilhalder_comes_only_at_night() {
     let (mut world, _rx) = unhurt_world(80);
@@ -489,9 +462,6 @@ fn eilhalder_comes_only_at_night() {
     assert_eq!(living(&world, area::EILHALDER).len(), 1, "the next night");
 }
 
-/// Rooney was never placed: the script puts him at one of his spots at boot.
-/// A player in sight gets a welcome, four minutes of grumbling follow, and on
-/// the fifth he goes elsewhere and waits again.
 #[test]
 fn rooney_is_placed_at_boot_and_moves_on() {
     let (mut world, mut rx) = unhurt_world(80);
@@ -525,7 +495,6 @@ fn rooney_is_placed_at_boot_and_moves_on() {
     assert_eq!(script_value(&world, rooney), 0, "and waits again");
 }
 
-/// Cruma Tower was not ported: Carsus points at the elevator every 15 s.
 #[test]
 fn carsus_points_at_the_elevator() {
     let (mut world, mut rx) = unhurt_world(40);
@@ -538,8 +507,6 @@ fn carsus_points_at_the_elevator() {
     assert!(says(&drain(&mut rx), 1_802_656), "and again");
 }
 
-/// The Frightened Ragna Orc's timers are his own: one player frightening two
-/// orcs sets both whimpering, and the bribe's reward rides on the orc.
 #[test]
 fn two_frightened_orcs_whimper_each() {
     let (mut world, _rx) = unhurt_world(80);
@@ -571,8 +538,6 @@ fn two_frightened_orcs_whimper_each() {
     ));
 }
 
-/// J, fixed: Alexandria's draw always gave the first agathion; a draw past
-/// the first 630 of 1000 gives the last one.
 #[test]
 fn alexandria_draws_by_the_listed_chances() {
     let (mut world, _rx) = unhurt_world(80);
@@ -602,7 +567,6 @@ fn alexandria_draws_by_the_listed_chances() {
     assert_eq!(count_of_item(&world, PLAYER, 10408), 0, "no elixir with it");
 }
 
-/// The Guillotine Fortress spirits lament within 1000, not 1250.
 #[test]
 fn the_spirits_lament_within_a_thousand() {
     let heard = |distance: i32| {
@@ -625,8 +589,6 @@ fn the_spirits_lament_within_a_thousand() {
     assert!(!heard(1100), "too far");
 }
 
-/// One Atelia Crystal buys one coin. Java never takes it, so the same crystal
-/// paid out coins and SP for as long as one clicked.
 #[test]
 fn merlot_takes_the_crystal_he_pays_for() {
     let (mut world, mut rx) = unhurt_world(99);

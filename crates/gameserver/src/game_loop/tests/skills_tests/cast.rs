@@ -1,12 +1,5 @@
-//! The cast pipeline itself — charging a shot, aborting, the MP shortfall,
-//! a precast broken by damage, and how far a cast broadcasts.
-
 use super::*;
 
-/// Esc aborts a pre-launch cast: `MagicSkillCanceled` broadcast (self
-/// included) + `ActionFailed`, the stale phase tasks no-op, the reuse
-/// registered at cast start still stands (Java semantics), and once it
-/// runs out the caster can cast again.
 #[test]
 fn esc_aborts_cast_and_stale_tasks_noop() {
     let (mut world, [mut a_rx, mut b_rx]) = casting_skill_at_another(1177, true);
@@ -14,7 +7,6 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
     drain(&mut b_rx);
     let mp_after_start = pvit(&world, 3001).cur_mp;
 
-    // Esc (targetLost=false: abort only, keep the target).
     handle_request_target_canceld(&mut world, 1, &target_canceld_body(false));
     assert!(!world.objects.has_component::<Casting>(&3001));
     assert_eq!(
@@ -30,7 +22,6 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
         server_packets::opcodes::MAGIC_SKILL_CANCELED
     );
 
-    // The scheduled launch is stale: nothing fires, nothing lands.
     world.tick += 40;
     apply_due_tasks(&mut world);
     assert!(a_rx.try_recv().is_err());
@@ -42,7 +33,6 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
     );
     assert_eq!(pvit(&world, 3002).cur_hp, 100.0);
 
-    // Reuse (registered at cast start) still blocks, then expires.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
     assert_eq!(
         sm_id(&a_rx.try_recv().unwrap()),
@@ -54,9 +44,6 @@ fn esc_aborts_cast_and_stale_tasks_noop() {
     assert_cast_starts(&mut world, 1177, true, "castable again after reuse expiry");
 }
 
-/// Finish-phase MP shortfall stops the cast quietly: SM 24 to the caster,
-/// but no `ActionFailed` and no `MagicSkillCanceled` (Java
-/// `stopCasting(false)`), and no effects land.
 #[test]
 fn finish_phase_mp_shortfall_aborts_quietly() {
     let (mut world, [mut a_rx, mut b_rx]) = casting_skill_at_another(1177, true);
@@ -66,7 +53,6 @@ fn finish_phase_mp_shortfall_aborts_quietly() {
     world.vitals_mut(3001).cur_mp = 0.0;
 
     advance_ticks(&mut world, 45);
-    // Launch fires normally (range fine), then the finish fails on MP.
     assert_eq!(
         a_rx.try_recv().unwrap()[0],
         server_packets::opcodes::MAGIC_SKILL_LAUNCHED
@@ -85,15 +71,11 @@ fn finish_phase_mp_shortfall_aborts_quietly() {
     assert_eq!(pvit(&world, 3002).cur_hp, 100.0, "no damage landed");
 }
 
-/// B has begun a slow self-cast when A nukes them, and the nuke has landed
-/// well before B's launch, with a roll that breaks any breakable cast. Both
-/// queues hold what followed the start of the nuke.
 fn nuke_lands_during_a_slow_cast(
     world: &mut World,
     a_rx: &mut UnboundedReceiver<bytes::Bytes>,
     b_rx: &mut UnboundedReceiver<bytes::Bytes>,
 ) {
-    // Hit = 9500 ms = 95 ticks; the nuke lands at 40.
     handle_request_magic_skill_use(world, 2, &magic_skill_use_body(91, false));
     assert!(world.objects.has_component::<Casting>(&3002));
     handle_action(world, 1, &action_body(3002, 0));
@@ -101,20 +83,13 @@ fn nuke_lands_during_a_slow_cast(
     drain(a_rx);
     drain(b_rx);
 
-    // The rolls: crit d1000 (rate 0 → miss regardless), the magic-success
-    // d100 (PvP accuracy branch, rate 98 → 0 lands, so damage is unreduced),
-    // the random-damage d21 (10 is the middle, i.e. a ×1.0 spread — the term
-    // `calcMagicDam` multiplies by, added when the formula-parity sweep found
-    // it missing), two more rolls ahead of the break (the hit's HP and MP
-    // absorb chances; either value takes nothing here), then the atk-break
-    // d100 → 0 always breaks (rate ≥ 1).
+    // Rolls: magic crit d1000, magic success d100, random damage d21 (10 is
+    // x1.0), the HP and MP absorb chances, then the cast break d100 (0 always
+    // breaks).
     world.force_rolls([999, 0, 10, 50, 50, 0]);
     advance_ticks(world, 45);
 }
 
-/// Incoming magic damage can break a victim's pre-launch cast
-/// (`Formulas.calcAtkBreak`): `MagicSkillCanceled` broadcast + SM 27 to
-/// the victim, and their stale launch task no-ops.
 #[test]
 fn incoming_magic_damage_can_break_precast() {
     let (mut world, ..) = cast_test_world();
@@ -152,15 +127,10 @@ fn incoming_magic_damage_can_break_precast() {
             .any(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_CANCELED)
     );
 
-    // B's stale launch task fires and no-ops: no buff ever lands.
     advance_ticks(&mut world, 60);
     assert_eq!(pbuffs(&world, 3002), 0);
 }
 
-/// Round 8: `calcAtkBreak` returns false at once for a target under a
-/// `DC_MOD` abnormal — Mana Burst 11068, "eliminates magic cancel during
-/// magic use". The same nuke as above, with the break roll forced to 0, leaves
-/// the cast running, and the break roll is never taken.
 #[test]
 fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
     let (mut world, ..) = cast_test_world();
@@ -190,7 +160,6 @@ fn a_dc_mod_abnormal_keeps_the_precast_unbreakable() {
     );
 }
 
-/// 3001 is casting, stands, and has no move left to resume.
 #[track_caller]
 fn assert_the_cast_dropped_the_move(world: &World, why: &str) {
     use model::components::combat::QueuedAction;
@@ -202,12 +171,6 @@ fn assert_the_cast_dropped_the_move(world: &World, why: &str) {
     assert!(!world.objects.has_component::<QueuedAction>(&3001), "{why}");
 }
 
-/// Casting any skill while running stops the move for good — Java's
-/// `PlayerAI.changeIntention` saves the `MOVE_TO` as `_nextIntention` for a
-/// good-skill cast, but `SkillCaster.startCasting` immediately replaces the
-/// intention with IDLE, wiping the saved move; a bad skill clears it in
-/// `changeIntention` itself. Either way the player stands where the cast
-/// began and does not resume walking.
 #[test]
 fn cast_discards_inflight_move() {
     let (mut world, ..) = cast_test_world();
@@ -218,14 +181,12 @@ fn cast_discards_inflight_move() {
     assert!(world.objects.has_component::<Movement>(&3001));
     drain(&mut a_rx);
 
-    // Slow Aura (good, self): the move stops and its destination is dropped.
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(91, false));
     assert_the_cast_dropped_the_move(
         &world,
         "good skill forgets the move (startCasting sets IDLE)",
     );
 
-    // hit 9500 ms (95 ticks) + finish 5 ticks later: still standing.
     advance_ticks(&mut world, 101);
     assert!(!world.objects.has_component::<Casting>(&3001));
     assert!(
@@ -233,7 +194,6 @@ fn cast_discards_inflight_move() {
         "move must not resume after the cast"
     );
 
-    // An offensive cast forgets the interrupted move the same way.
     let mut b_rx = ingame_caster(&mut world, 2, 3002, 100, 0);
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -249,8 +209,6 @@ fn cast_discards_inflight_move() {
     );
 }
 
-/// Broadcasts only reach players whose region cell is adjacent to the
-/// broadcaster's (Java `broadcastPacket` over `forEachVisibleObject`).
 #[test]
 fn broadcast_is_scoped_to_surrounding_regions() {
     let (mut world, ..) = test_world();
@@ -271,13 +229,6 @@ fn broadcast_is_scoped_to_surrounding_regions() {
     );
 }
 
-/// **A non-combat transform cannot walk into range to cast** — Java's "while
-/// flying there is no move to cast" (`checkTransformed(t -> !t.isCombat())` →
-/// SM 748 + `ActionFailed`, `maybeMoveToPawn` returning true).
-///
-/// The discrimination is the point: a COMBAT form walks as normal. Asserting
-/// only the refusal would pass just as well if the gate ignored the flag and
-/// refused everyone.
 #[test]
 fn a_non_combat_transform_is_refused_a_walk_to_cast() {
     const NON_COMBAT: i32 = 4245;
@@ -291,11 +242,8 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
             ));
         }
         let mut rx = ingame_caster(&mut world, 1, 3001, 0, 0);
-        // A target far enough that the cast needs a walk.
         let _target_rx = ingame_caster(&mut world, 2, 3002, 5000, 0);
         world.player_mut(3001).transform_id = transform_id;
-        // Granted by the form, so `RequestMagicSkillUse`'s "non transform
-        // skills" gate lets it through to the walk-to-cast gate under test.
         world.objects.add_components(
             &3001,
             data::model::components::skills::TransformGrantedSkills(vec![(1015, None)]),
@@ -319,10 +267,6 @@ fn a_non_combat_transform_is_refused_a_walk_to_cast() {
     assert!(!refused_for(0), "and an untransformed player is unaffected");
 }
 
-/// **Spiritshots speed the cast up**: `calcSkillTimeFactor`'s
-/// `spiritshotHitTime` is 0.4, so a charged mage casts at `matkSpdMul × 1.4`.
-/// The port had no shot term in the factor at all, so a spiritshot bought
-/// damage and nothing else.
 #[test]
 fn a_charged_spiritshot_shortens_the_cast() {
     use data::model::components::stats::{BaseStats, StatModifiers};
@@ -351,8 +295,6 @@ fn a_charged_spiritshot_shortens_the_cast() {
         "a charged spiritshot is worth ×1.4 on the cast-time factor ({charged} vs {plain})"
     );
 
-    // …and a **channeled** skill ignores both: Java's factor is a flat 1, so
-    // its cancel time is not divided by cast speed either.
     let mut channeled = skill.clone();
     channeled.operate_type = data::model::skill::target::OperateType::Channeling;
     let p = world.player(3001);
@@ -373,10 +315,6 @@ fn a_charged_spiritshot_shortens_the_cast() {
     );
 }
 
-/// **`MagicSkillUse` carries the caster's last aimed ground point.** Java's
-/// constructor reads `getCurrentSkillWorldPosition()` for every player caster
-/// and the field is never cleared, so after one ground cast each later
-/// `MagicSkillUse` writes `1` and the point instead of `0`.
 #[test]
 fn magic_skill_use_writes_the_stored_ground_point() {
     let (mut world, ..) = cast_test_world();
@@ -399,8 +337,8 @@ fn magic_skill_use_writes_the_stored_ground_point() {
         .into_iter()
         .find(|p| p[0] == server_packets::opcodes::MAGIC_SKILL_USE)
         .expect("MagicSkillUse");
-    // opcode, bar, caster, target, id, level, hit time, group, delay, x, y, z
-    // = 1 + 11 × 4 = 45; then the ground-skill short and the location flag.
+    // opcode, bar, caster, target, id, level, hit time, group, delay, x, y, z =
+    // 45 bytes; then the ground-skill short and the location flag.
     let short_at = |o: usize| i16::from_le_bytes([msu[o], msu[o + 1]]);
     let int_at = |o: usize| i32::from_le_bytes([msu[o], msu[o + 1], msu[o + 2], msu[o + 3]]);
     assert_eq!(short_at(45), 0, "isGroundTargetSkill stays 0");
@@ -408,9 +346,6 @@ fn magic_skill_use_writes_the_stored_ground_point() {
     assert_eq!((int_at(49), int_at(53), int_at(57)), (11, 22, 33));
 }
 
-/// **A ground cast of a skill the player does not know aims nothing.**
-/// `RequestExMagicSkillUseGround` refuses `getSkillLevel(id) <= 0` with an
-/// `ActionFailed` before it stores the point or turns the caster.
 #[test]
 fn an_unknown_ground_skill_stores_no_point() {
     let (mut world, ..) = cast_test_world();
@@ -436,10 +371,6 @@ fn an_unknown_ground_skill_stores_no_point() {
     ));
 }
 
-/// **A non-combat form casts only its own skills.** `RequestMagicSkillUse`:
-/// "Do not cast non transform skills when transformed" — a transform that
-/// cannot use weapon stats (here `NON_COMBAT`) refuses a class skill with an
-/// `ActionFailed`, and nothing starts.
 #[test]
 fn a_non_combat_transform_refuses_class_skills() {
     let (mut world, ..) = cast_test_world();

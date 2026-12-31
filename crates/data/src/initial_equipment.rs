@@ -1,9 +1,3 @@
-//! Port of `data/xml/InitialEquipmentData` — the starting gear a freshly
-//! created character of a given class receives
-//! (`data/stats/players/initialEquipment.xml`). Salvation reads this one table
-//! only: `initialEquipmentEvent.xml` and `Config.INITIAL_EQUIPMENT_EVENT` are
-//! gone.
-
 use rustc_hash::FxHashMap;
 
 use crate::xml;

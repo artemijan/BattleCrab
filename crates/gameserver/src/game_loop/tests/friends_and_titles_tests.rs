@@ -1,6 +1,3 @@
-//! R12's social requests: friend memos and details, the mail contact list,
-//! the title color item, hero words and the matching-room history.
-
 use super::*;
 use data::model::components::social::{Contacts, FriendMemos};
 use network::client_packets::ex_opcodes as exop;
@@ -30,8 +27,6 @@ fn world_of_two() -> (
     (world, db_rx, a, b)
 }
 
-/// A memo loses its tags, and all of itself with a bypass in it; what is left
-/// is stored, written and shown. One of over 50 characters changes nothing.
 #[test]
 fn a_memo_is_filtered_stored_and_shown() {
     let (fifty, over) = ("x".repeat(50), "x".repeat(51));

@@ -1,7 +1,3 @@
-//! One parsed `<skill>` → its built instances: the declared (level, sub-level)
-//! pairs, the ranged `<value>` rows resolved per instance, and the enchant
-//! routes.
-
 use commons::number::ToNumber;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -32,8 +28,6 @@ pub(crate) fn finalize_skill(
         let max = out.max_levels.entry(id).or_insert(level);
         *max = (*max).max(level);
         for &sub in &subs {
-            // Ranged level rows resolved, then (for `sub > 0`) the matching
-            // enchant-route rows on top.
             let vals = patched_values(values, field_rows, level, sub);
             let effs = patched_effects(effects, level, sub);
             let mut skill = build_skill(id, name, level, sub, &vals, &effs, conditions, &out.gaps);
@@ -44,10 +38,8 @@ pub(crate) fn finalize_skill(
                 out.enchanted.insert((id, level, sub), skill);
             }
         }
-        // `EnchantSkillGroupsData.addRouteForSkill`, called for every built
-        // instance whose `subLevel % 1000 == 1`: the route is that first step;
-        // the port keeps it as `(first, last)` with `last` the route's highest
-        // built step at this level.
+        // An enchant route starts at each sub-level with `sub % 1000 == 1`;
+        // `last` is its highest built step at this level.
         for &first in subs.iter().filter(|&&sub| sub % 1000 == 1) {
             let last = subs
                 .range(first..)
@@ -63,11 +55,9 @@ pub(crate) fn finalize_skill(
     }
 }
 
-/// Resolve `values` for one (level, sub): ranged level rows first (they form
-/// the level's base — and `{N+index}` magic-level tables now actually parse),
-/// then, for `sub > 0`, the matching enchant-route rows on top. `base` in an
-/// expression is the field's value *before* the row applies, `index`/`subIndex`
-/// are 1-based offsets into the row's ranges — Java `SkillData.parseValues`.
+/// Level rows first, then enchant rows for `sub > 0`. In expressions `base` is
+/// the field's value before the row applies; `index` and `subIndex` are 1-based
+/// offsets into the row's ranges.
 fn patched_values(
     values: &LeveledValues,
     field_rows: &FxHashMap<String, Vec<RangedRow>>,
@@ -82,10 +72,6 @@ fn patched_values(
     out
 }
 
-/// The two passes shared by every ranged-row table (skill values, effect
-/// params, condition params): level rows form the base, then — only for
-/// `sub > 0` — the matching enchant-route rows patch on top, each resolved
-/// against the values written by the passes before it.
 pub(super) fn apply_ranged_rows(
     out: &mut LeveledValues,
     rows_by_field: &FxHashMap<String, Vec<RangedRow>>,
@@ -115,8 +101,6 @@ pub(super) fn apply_ranged_rows(
     }
 }
 
-/// Resolve one ranged row's text: `{…}` through the expression evaluator
-/// (`None` drops the row, like Java's exception path), plain text verbatim.
 fn resolve_row(
     current: &LeveledValues,
     field: &str,
@@ -140,8 +124,6 @@ fn resolve_row(
     crate::skill_expr::eval_braced(text, vars).map(fmt_num)
 }
 
-/// Format an evaluated number so the downstream `parse::<i32>()`/`::<f64>()`
-/// readers both work: whole values print bare (`214`, not `214.0`).
 fn fmt_num(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 1e15 {
         format!("{}", v.to_i64())
@@ -150,7 +132,6 @@ fn fmt_num(v: f64) -> String {
     }
 }
 
-/// The same two-pass resolution over each effect's ranged param rows.
 fn patched_effects(effects: &[ParsedEffect], level: i32, sub: i32) -> Vec<ParsedEffect> {
     effects
         .iter()
@@ -165,22 +146,10 @@ fn patched_effects(effects: &[ParsedEffect], level: i32, sub: i32) -> Vec<Parsed
         .collect()
 }
 
-/// The `(level, subLevel)` instances Java's `SkillData.parseDocument` builds
-/// for one `<skill>`:
-///
-/// - `fromLevel..=toLevel` of the `<skill>` element (defaults 1 and 0), at
-///   sub-level 0;
-/// - every `(level, sub)` an enchant-route row declares — in a skill field, an
-///   effect param **or a condition param** (Berserker 10274's route 2 lives
-///   only in its `RemainHpPer` condition) — for each level of the row, which
-///   may lie past `toLevel` (Superior Aggression Aura 10027 at 9);
-/// - an `<effect>`'s own `fromLevel`/`toLevel` range: with a sub-level range,
-///   every pair in it; without, sub-level 0 at each level the effect's params
-///   do not already key (Mana Burn 292's effects declare levels 6–9 on a
-///   `toLevel="1"` skill, and Java builds those levels).
-///
-/// A plain level row (`fromLevel` without `fromSubLevel`, or `level=`) keys
-/// sub-level -1 in Java and declares nothing.
+/// Builds the `<skill>` level range at sub-level 0, every (level, sub) an
+/// enchant row declares in fields, effects or conditions (levels may pass
+/// `toLevel`), and each effect's own level range. A plain level row declares
+/// nothing.
 fn declared_levels(
     (from_level, to_level): (i32, i32),
     field_rows: &FxHashMap<String, Vec<RangedRow>>,
@@ -196,8 +165,7 @@ fn declared_levels(
         .chain(effects.iter().flat_map(|e| e.sub_params.values()))
         .chain(conditions.iter().flat_map(|c| c.sub_params.values()))
         .flatten()
-        // A row with no `toLevel` reads as "every level" here (`ranged_bounds`);
-        // Java cannot parse one, so it declares nothing.
+        // A row with no `toLevel` declares no instances.
         .filter(|r| r.from_sub > 0 && r.to_level != i32::MAX);
     for r in sub_rows {
         for level in r.from_level..=r.to_level {

@@ -1,6 +1,3 @@
-//! The servers' TLS against a client: what is on the wire, and what ends a
-//! connection.
-
 use commons::network::{read_frame, write_frame};
 use commons::number::ToNumber;
 use commons::tls::{ServerKey, ServerStream, accept};
@@ -8,8 +5,6 @@ use fake_client::tls;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
-/// A client and the server's end of a line that runs through `change`: it gets
-/// each TLS record, header and all, and which end sent it.
 async fn connected(
     change: impl Fn(End, &mut Vec<u8>) + Copy + Send + Sync + 'static,
 ) -> (tls::Stream, ServerStream) {
@@ -60,7 +55,6 @@ async fn carry(
     }
 }
 
-/// The type byte of a record that holds data once keys are agreed on.
 const APPLICATION_DATA: u8 = 23;
 
 #[tokio::test]
@@ -94,7 +88,6 @@ async fn packets_cross_unreadable_and_in_segment_sized_records() {
 
 #[tokio::test]
 async fn a_changed_byte_ends_the_connection() {
-    // The handshake's records are smaller than this packet's.
     const PACKET: [u8; 900] = [7; 900];
     for sender in [End::Client, End::Server] {
         let (mut client, mut server) = connected(|end, record| {
@@ -115,16 +108,12 @@ async fn a_changed_byte_ends_the_connection() {
     }
 }
 
-/// A `ClientHello` that offers TLS 1.2 and nothing newer.
 #[tokio::test]
 async fn an_older_tls_version_is_refused() {
     let mut hello = vec![3, 3];
-    hello.extend([9; 32]); // random
-    hello.extend([0, 0, 2, 0xC0, 0x2B, 1, 0]); // no session, one cipher, no compression
-    let extensions = [
-        0, 10, 0, 4, 0, 2, 0, 29, // groups: X25519
-        0, 13, 0, 4, 0, 2, 8, 7, // signatures: Ed25519
-    ];
+    hello.extend([9; 32]);
+    hello.extend([0, 0, 2, 0xC0, 0x2B, 1, 0]);
+    let extensions = [0, 10, 0, 4, 0, 2, 0, 29, 0, 13, 0, 4, 0, 2, 8, 7];
     hello.extend([0, extensions.len().to_u8()]);
     hello.extend(extensions);
     let mut record = vec![

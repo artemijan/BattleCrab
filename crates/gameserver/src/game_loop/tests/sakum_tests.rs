@@ -1,6 +1,3 @@
-//! The Sakum line (10332–10337): Kakai and Bathis, Windmill Hill, the Ruins
-//! of Agony, Kanilov, and Sakum's Impact.
-
 use super::*;
 use crate::game_loop::quests;
 use crate::game_loop::testutils::story::{PLAYER, complete, kill, npc_here, ti_world};
@@ -27,16 +24,12 @@ const LEF: i32 = 33510;
 const ERTHEIA: i32 = 6;
 const ERTHEIA_FIGHTER: i32 = 182;
 
-/// The player kills so many of each `(npc id, count)`, in this order.
 pub(super) fn kill_each(world: &mut World, hunt: &[(i32, usize)]) {
     for &(npc, count) in hunt {
         beats(world, count, |world| kill(world, npc));
     }
 }
 
-/// The first walk into zone 12016 after Start of Fate plays the movie once
-/// and, 11 s on, Kakai's call; Kakai to Bathis finishes the quest and clears
-/// the movie flag.
 #[test]
 fn q10332_movie_once_then_kakai_to_bathis() {
     let (mut world, mut rx) = ti_world(20);
@@ -81,7 +74,6 @@ fn q10332_movie_once_then_kakai_to_bathis() {
     );
 }
 
-/// Kakai turns an Ertheia away.
 #[test]
 fn q10332_not_for_ertheia() {
     let (mut world, mut rx) = ti_world(20);
@@ -95,8 +87,6 @@ fn q10332_not_for_ertheia() {
     assert_eq!(quest_cond(&world, PLAYER, Q10332), None);
 }
 
-/// Seven Lizardmen, five Vaku Orcs and five badges; the extra kills don't
-/// count past the cap. Then Schunain's report (10334) goes to Bathis.
 #[test]
 fn q10333_and_q10334_windmill_hill() {
     let (mut world, mut rx) = ti_world(18);
@@ -133,7 +123,6 @@ fn q10333_and_q10334_windmill_hill() {
     assert!(quest_completed(&world, PLAYER, Q10334));
 }
 
-/// Bathis refuses an Ertheia and anyone under 18.
 #[test]
 fn q10333_gates() {
     let (mut world, mut rx) = ti_world(17);
@@ -146,8 +135,6 @@ fn q10333_gates() {
     assert!(any_html(&mut rx).contains("Ertheia classes"));
 }
 
-/// The Ruins of Agony: a Zombie Leader counts as a Ruin Zombie. Then
-/// Kanilov (10336): Zenath hands over Sakum's Sketch for the Guildsman.
 #[test]
 fn q10335_and_q10336_ruins_of_agony() {
     let (mut world, _rx) = ti_world(23);
@@ -196,8 +183,6 @@ fn q10335_and_q10336_ruins_of_agony() {
     assert_eq!(item_count(&world, PLAYER, 17584), 0);
 }
 
-/// Silvan's hunt: either imp, either bat. Under level 28 the Guildsman says
-/// nothing of the quest.
 #[test]
 fn q10337_sakums_impact() {
     let (mut world, mut rx) = ti_world(27);
@@ -231,9 +216,6 @@ fn q10337_sakums_impact() {
 const Q10358: &str = "Q10358_DividedSakumPoslof";
 const Q10359: &str = "Q10359_TracesOfEvil";
 
-/// Lef's hunt counts Zombie Warriors and Veelans only, his sketch sends the
-/// player after Poslof, and the Guildsman pays. F168: at cond 3 only Poslof
-/// counts, and Poslof is not a Veelan at cond 1.
 #[test]
 fn q10358_lef_and_poslof() {
     let (mut world, _rx) = ti_world(33);
@@ -268,12 +250,9 @@ fn q10358_lef_and_poslof() {
     assert!(quest_completed(&world, PLAYER, Q10358));
 }
 
-/// The Guildsman sends a human mage to Fred; twenty fragments later Fred
-/// names Raymond, who pays. Not for an Ertheia.
 #[test]
 fn q10359_fred_and_the_masters() {
     let (mut world, mut rx) = ti_world(34);
-    // Human mystic.
     set_level_race_class(&mut world, PLAYER, 34, 0, 10);
     let guide = npc_here(&mut world, GUILDSMAN);
     let fred = npc_here(&mut world, 33179);

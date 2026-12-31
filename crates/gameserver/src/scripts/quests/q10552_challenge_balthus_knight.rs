@@ -1,9 +1,3 @@
-//! Challenge Balthus Knight (10552) — port of
-//! `dist/game/data/scripts/quests/Q10552_ChallengeBalthusKnight/`: three
-//! hatchling scales out of the Hatchling Nest, for Stig Mach, the first test
-//! of a Balthus Knight, once. F176 on the start button. The nest is
-//! `HatchlingNest`.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const TARTI: i32 = 34359;

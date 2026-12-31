@@ -1,10 +1,3 @@
-//! Free Spirit (10764) — port of
-//! `dist/game/data/scripts/quests/Q10764_FreeSpirit/`: Vorbos hands over ten
-//! Magic Chain Keys. Each chained Tree or Wind Spirit the player talks to
-//! gives a Loosened Chain: the freed spirit appears for 2.5 s, and the
-//! chained one leaves, to come back after its spawn line's respawn time. Ten
-//! chains finish the hunt, and Vorbos's reward brings out a Sylph for 4 s.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel, Race},
     StartRule,
@@ -15,14 +8,12 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10764_FreeSpirit";
 
-// NPCs
 const VORBOS: i32 = 33966;
 const TREE_SPIRIT: i32 = 33964;
 const WIND_SPIRIT: i32 = 33965;
 const SYLPH: i32 = 33967;
 const LIBERATED_WIND_SPIRIT: i32 = 33968;
 const LIBERATED_TREE_SPIRIT: i32 = 33969;
-// Items
 const MAGIC_CHAIN_KEY_BUNDLE: i32 = 39490;
 const LOOSENED_CHAIN: i32 = 39518;
 
@@ -31,7 +22,6 @@ const MIN_LEVEL: i32 = 38;
 const THANK_YOU_YOU_ARE_KIND: i32 = 1_802_502;
 const THANK_YOU_THANK_YOU_FOR_HELPING: i32 = 1_802_501;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33966-00.htm"),
     (MinLevel(MIN_LEVEL), "33966-00.htm"),
@@ -70,7 +60,7 @@ impl QuestScript for Q10764FreeSpirit {
         START
     }
 
-    /// As in Java, the reward page shows even when its cond is not met.
+    /// The reward page shows even when its cond is not met.
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         if !ctx.has_qs() {
             return None;

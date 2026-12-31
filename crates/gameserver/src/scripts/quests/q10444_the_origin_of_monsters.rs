@@ -1,8 +1,3 @@
-//! The Origin Of Monsters (10444) — port of
-//! `dist/game/data/scripts/quests/Q10444_TheOriginOfMonsters/`: two pieces of
-//! Krogel for Quincy, from every kill the party makes near it, once, from 99
-//! after "The Annihilated Plains - 2". F176 on the start button.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
     Cond::{Finished, MinLevel},
@@ -24,13 +19,11 @@ const ELMORES_SUPPORT_BOX: i32 = 37020;
 const CHUNK_OF_A_CROPSE: i32 = 36679;
 const MIN_LEVEL: i32 = 99;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "33842-00.htm"),
     (Finished("Q10443_TheAnnihilatedPlains2"), "33842-00.htm"),
 ];
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[
     ("33842-02.htm", Show),
     ("33842-03.htm", Show),
@@ -48,7 +41,6 @@ const BUTTONS: &[Button] = &[
     ),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (PARAJAN, Created, "33842-01.htm"),
     (PARAJAN, At(1), "33842-05.html"),
@@ -103,8 +95,6 @@ impl QuestScript for Q10444TheOriginOfMonsters {
     fn on_kill(&self, ctx: &mut QuestCtx) {
         each_within_reach_at(ctx, 1, |ctx| {
             ctx.give_items(CHUNK_OF_A_CROPSE, 1);
-            // Java plays the item sound for every one, and the step's on top
-            // at the last.
             ctx.play_sound(quest_sounds::ITEMGET);
             if ctx.quest_items_count(CHUNK_OF_A_CROPSE) >= 2 {
                 ctx.set_cond(2, true);

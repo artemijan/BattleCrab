@@ -1,17 +1,3 @@
-//! The Valakas lair-entry NPC chain — port of
-//! `ai/others/ValakasTeleporters`. Six NPCs, all reached through the bare
-//! `Quest ValakasTeleporters` bypass in their `html/default/<id>.htm`
-//! (→ [`on_talk`]), plus Klein's `31540` sub-event (→ [`on_event`]):
-//!
-//! - **Watcher Klein (31540)** — crowding status on talk; the antechamber
-//!   teleport (Vacualite-gated) on the `31540` sub-event.
-//! - **Heart of Volcano (31385)** — the lair door.
-//! - **Teleport Cubic (31759)** — the exit.
-//! - **Gatekeepers (31384 / 31686 / 31687)** — open the path doors.
-//!
-//! The interesting half lives in [`valakas`]; this is the
-//! player-facing routing.
-
 use crate::game_loop::npc::bosses::valakas;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -68,9 +54,6 @@ impl QuestScript for ValakasTeleporters {
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
-        // Klein's `31540` button — the Vacualite-gated Hall of Flames teleport.
-        // (Java's `onEvent` ignores the event string; the port keys on it so a
-        // stray event doesn't teleport.)
         if event == "31540" {
             return valakas::enter_hall_of_flames(ctx.world, ctx.player).map(str::to_string);
         }

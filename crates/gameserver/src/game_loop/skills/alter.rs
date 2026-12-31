@@ -1,11 +1,3 @@
-//! Alter (chain) skills — `ExAlterSkillRequest` and `Player._alterSkillActive`.
-//!
-//! When a `KnockBack` or `AirBind` lands, each nearby Awakened player who
-//! targets the victim is offered their class's chain skill on the shortcut
-//! bar for a few seconds. The packet arms the player's alter flag and a
-//! reset that withdraws the offer; using any skill withdraws it at once
-//! (`Player.useMagic`).
-
 use bevy_ecs::component::Component;
 
 use crate::game_loop::helpers;
@@ -15,21 +7,16 @@ use data::model::Player;
 use data::model::components::combat::TargetRef;
 use network::server_packets;
 
-/// `Player._alterSkillActive`: an offer is on the bar.
 #[derive(Component, Debug, Clone, Copy)]
 pub struct AlterSkillActive;
 
-/// `Race.ERTHEIA`'s id.
 const ERTHEIA: i32 = 6;
 
-/// `KnockBack.KNOCKBACK_SKILLS`: the Awakened class's knock-back chain skill,
-/// which every class has next to its air-bind one.
 pub(crate) fn knock_back_chain_skill(class_id: i32) -> Option<i32> {
     air_bind_chain_skill(class_id).map(|air_bind| air_bind + 1)
 }
 
-/// `AirBind.AIRBIND_SKILLS`: the Awakened class's air-bind chain skill
-/// (Heavy Hit). 174 is the Feoh Earth Lord here, not the Iss Dominator.
+/// 174 is the Feoh Earth Lord here, not the Iss Dominator.
 pub(crate) fn air_bind_chain_skill(class_id: i32) -> Option<i32> {
     Some(match class_id {
         148..=151 => 10249,
@@ -44,15 +31,8 @@ pub(crate) fn air_bind_chain_skill(class_id: i32) -> Option<i32> {
     })
 }
 
-/// The `forEachVisibleObjectInRange(effected, Player.class, 1200, …)` block
-/// both handlers share: every non-Ertheia Awakened player within 1200 who
-/// targets `effected`, has no offer up, and whose chain skill is off
-/// cooldown is offered it for `alter_time` seconds.
-///
-/// F25: Java asks `getSkillRemainingReuseTime(chainSkill)` with the bare
-/// skill id where a reuse hash (`id × 2³² + level`) belongs, so the lookup
-/// never matches and the offer ignores the cooldown. The port checks the
-/// chain skill at the player's own learned level.
+/// The cooldown is checked at the player's own learned level of the chain
+/// skill.
 pub(crate) fn offer_chain_skill(
     world: &mut World,
     effected: i32,
@@ -100,9 +80,7 @@ pub(crate) fn offer_chain_skill(
     }
 }
 
-/// `new ExAlterSkillRequest(player, current, next, time)` sent to `player`.
-/// With alter skills off the packet writes nothing. A positive time arms the
-/// alter flag and schedules the withdrawal.
+/// With alter skills off the packet writes nothing.
 pub(crate) fn send_request(
     world: &mut World,
     player: i32,
@@ -127,8 +105,7 @@ pub(crate) fn send_request(
     }
 }
 
-/// The scheduled withdrawal: `(-1, -1, -1)` and the flag down. Java's task
-/// runs whatever happened since, so a stale one still sends its packet.
+/// Sends its packet even when stale.
 pub(crate) fn reset(world: &mut World, player: i32) {
     if !world.objects.has_component::<Player>(&player) {
         return;
@@ -137,7 +114,6 @@ pub(crate) fn reset(world: &mut World, player: i32) {
     world.objects.remove_component::<AlterSkillActive>(&player);
 }
 
-/// `Player.useMagic`: casting anything withdraws a live offer.
 pub(crate) fn clear_on_use(world: &mut World, player: i32) {
     if world.objects.has_component::<AlterSkillActive>(&player) {
         send_request(world, player, -1, -1, -1);

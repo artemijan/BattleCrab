@@ -1,9 +1,4 @@
-//! Before The Guide (10559) — port of
-//! `dist/game/data/scripts/quests/Q10559_BeforeTheGuide/`: the Monk of Chaos
-//! sends a new knight on to Herphah in Aden, once. F176 on the start button.
-//! F237: it asks for "Hidden in Chaos" (10558), which is an empty shell in
-//! Java, so nobody could begin; the awakening before it (10556 or 10557) is
-//! asked for instead. Herphah's last page was never shown.
+//! Asks for the awakening (10556 or 10557) because 10558 does not exist.
 
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY, Button,
@@ -17,10 +12,8 @@ const MONK_OF_CHAOS: i32 = 33880;
 const HERPHAH: i32 = 34362;
 const BALTHUS_KNIGHT_BRACLET: i32 = 48277;
 
-/// The buttons on its pages.
 const BUTTONS: &[Button] = &[("quest_accept", AcceptAs("monk_chaos_q10559_04.htm"))];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (MONK_OF_CHAOS, Created, "monk_chaos_q10559_01.htm"),
     (MONK_OF_CHAOS, Started, "monk_chaos_q10559_05.htm"),

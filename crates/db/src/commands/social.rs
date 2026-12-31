@@ -1,6 +1,3 @@
-//! Friends, block lists, mail, and the moderation rows (punishments, bot
-//! reports, petition feedback).
-
 use crate::{
     BLOCK_RELATION, BirthdayDay, BirthdayMatch, DbCommand, DbEvent, EventTx, MailRow, delete,
     insert, insert_new, update, update_by_id, upsert, warn_err,
@@ -15,16 +12,11 @@ use entities::sea_orm::ActiveValue::{NotSet, Set};
 use entities::sea_orm::sea_query::{Expr, ExprTrait, Func};
 use entities::sea_orm::{ColumnTrait, DatabaseConnection, DbErr, EntityTrait, QueryFilter};
 
-/// Run one of this module's `DbCommand`s; [`super::handle`] routes only
-/// those here.
 pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbCommand) {
     let written = match cmd {
-        // Both directions in one statement, as Java's two-row INSERT does.
         DbCommand::InsertFriendPair { a, b } => {
             insert_new(db, [relation(a, b, 0), relation(b, a, 0)]).await
         }
-        // Java `BlockList.updateInDB(add)` — one row, one direction,
-        // `relation = 1`. Unlike a friendship, blocking is not mutual.
         DbCommand::InsertBlock { owner, target } => {
             insert_new(db, [relation(owner, target, BLOCK_RELATION)]).await
         }
@@ -49,14 +41,8 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
             let row = [Column::MentorId.eq(mentor_id), Column::CharId.eq(char_id)];
             delete::<character_mentees::Entity>(db, row).await
         }
-        // NOTE: this one is deliberately **not** filtered by `relation`,
-        // matching Java's `RequestFriendDel`
-        // (`DELETE ... WHERE (charId=? AND friendId=?) OR (...)`). So
-        // removing a friendship also clears a block row for the same pair
-        // in either direction — a real upstream quirk, reachable when one
-        // side blocks and the other later befriends and unfriends. Ported
-        // as behaviour rather than intent; the block commands above are
-        // relation-scoped precisely so they cannot do the reverse.
+        // Deliberately not filtered by `relation`: removing a friendship also
+        // clears a block row for the same pair.
         DbCommand::DeleteFriendPair { a, b } => {
             use character_friends::Column::{CharId, FriendId};
             let either_way = CharId
@@ -209,7 +195,6 @@ pub(super) async fn handle(db: &DatabaseConnection, event_tx: &EventTx, cmd: DbC
     warn_err(written);
 }
 
-/// A `character_friends` row, the memo left to its default.
 fn relation(char_id: i32, friend_id: i32, relation: i32) -> character_friends::ActiveModel {
     character_friends::ActiveModel {
         char_id: Set(char_id),
@@ -219,7 +204,6 @@ fn relation(char_id: i32, friend_id: i32, relation: i32) -> character_friends::A
     }
 }
 
-/// The key of one premium item.
 fn premium_item(char_id: i32, item_num: i32) -> [Expr; 2] {
     use character_premium_items::Column;
     [Column::CharId.eq(char_id), Column::ItemNum.eq(item_num)]
@@ -227,7 +211,6 @@ fn premium_item(char_id: i32, item_num: i32) -> [Expr; 2] {
 
 async fn store_mail(db: &DatabaseConnection, message: MailRow) -> Result<(), DbErr> {
     let elementals = message.elementals.map(|value| value.to_string());
-    // The boolean-ish columns are enum('true','false') text.
     let row = messages::ActiveModel {
         message_id: Set(message.message_id),
         sender_id: Set(message.sender_id),
@@ -250,15 +233,8 @@ async fn store_mail(db: &DatabaseConnection, message: MailRow) -> Result<(), DbE
     upsert(db, row).await
 }
 
-/// Drop every item attached to a mail message.
-///
-/// `loc = 'MAIL'` **and** `loc_data = <message id>` together: `loc_data` is a
-/// generic slot number reused by every storage kind, so filtering on it alone
-/// would take warehouse and paperdoll rows with it.
-///
-/// Both the delete of a message and the store of one begin here — the store
-/// because it rewrites the attachment set wholesale, and re-inserting over a
-/// stale row would leave items the sender has already taken back.
+/// Filter on `loc = 'MAIL'` and `loc_data` together: `loc_data` is reused by
+/// every storage kind, so alone it would take warehouse and paperdoll rows too.
 async fn clear_mail_items(db: &DatabaseConnection, message_id: i32) -> Result<(), DbErr> {
     let attached = [
         items::Column::Loc.eq("MAIL"),
@@ -285,8 +261,6 @@ async fn load_custom_mail(db: &DatabaseConnection, event_tx: &EventTx) {
 }
 
 async fn load_birthdays(db: &DatabaseConnection, event_tx: &EventTx, days: Vec<BirthdayDay>) {
-    // Java `TaskBirthday.QUERY`: `createDate LIKE '%-MM-DD'`, one
-    // query per day it is catching up on.
     let mut rows = Vec::new();
     for day in days {
         let matches = characters::Entity::find()
@@ -307,7 +281,6 @@ async fn load_birthdays(db: &DatabaseConnection, event_tx: &EventTx, days: Vec<B
 }
 
 async fn store_bot_reports(db: &DatabaseConnection, rows: Vec<(i32, i32, i64)>) {
-    // Java clears first and re-inserts the whole table.
     warn_err(delete::<bot_reported_char_data::Entity>(db, []).await);
     for (bot_id, reporter_id, report_date) in rows {
         let row = bot_reported_char_data::Model {
@@ -319,10 +292,6 @@ async fn store_bot_reports(db: &DatabaseConnection, rows: Vec<(i32, i32, i64)>) 
     }
 }
 
-/// `SELECT p.name FROM pets p JOIN items i ON p.item_obj_id = i.object_id
-/// WHERE p.name=? AND i.item_id=?`. Java's `pets` table is
-/// `utf8_unicode_ci`, so the name match ignores case: `lower()` on both
-/// sides, as the character-name check does.
 async fn check_pet_name(
     db: &DatabaseConnection,
     event_tx: &EventTx,
@@ -390,7 +359,6 @@ async fn insert_party_matching_history(db: &DatabaseConnection, title: String, l
         leader: Set(Some(leader)),
     };
     warn_err(insert(db, row).await);
-    // Keep the newest rows only: everything below the oldest one kept goes.
     let keep = data::model::matching_room::HISTORY_SIZE as u64;
     if let Ok(Some(oldest_kept)) = Entity::find()
         .order_by_desc(Column::Id)

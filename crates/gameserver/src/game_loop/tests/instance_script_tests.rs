@@ -1,8 +1,3 @@
-//! The instance framework the class quests run through: `enterInstance` with
-//! the template's conditions, the per-door `openStatus`, a spawn line's
-//! `respawnTime`, and the duration clock (`setDuration` / `finishInstance`).
-//! Driven against a made-up template.
-
 use super::instance_zone_config_tests::instance_template;
 use super::*;
 use crate::game_loop::space::instances;
@@ -19,10 +14,6 @@ const MIN_LEVEL: i32 = 12;
 const OPEN_DOOR: i32 = 90_001;
 const SHUT_DOOR: i32 = 90_002;
 
-/// A world with two templates and a player of the lowest level [`ZONE`] takes.
-/// `ZONE` runs 12 minutes, goes when it empties, has two doors shut by their
-/// own template (it opens the first), and three [`MOB`]s that come back after
-/// 7 seconds.
 fn zone_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     for id in [OPEN_DOOR, SHUT_DOOR] {
@@ -85,9 +76,6 @@ fn zone_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// `ConditionLevel`: below `min` the whole group gets SM 2097 and nothing is
-/// created; at it, the player lands on the enter location inside a fresh
-/// world whose first door honours the template's `openStatus default="open"`.
 #[test]
 fn the_level_condition_gates_entry_and_the_world_opens_as_templated() {
     let (mut world, mut rx) = zone_world();
@@ -118,8 +106,6 @@ fn the_level_condition_gates_entry_and_the_world_opens_as_templated() {
     );
 }
 
-/// `enterInstance` sends a player back into the world that already lets them
-/// in, and refuses a different template with SM 2105.
 #[test]
 fn an_allowed_player_reenters_their_world_and_no_other() {
     let (mut world, mut rx) = zone_world();
@@ -141,7 +127,6 @@ fn an_allowed_player_reenters_their_world_and_no_other() {
     ));
 }
 
-/// With `empty="0"`, the last player out takes the world down.
 #[test]
 fn an_empty_zero_world_goes_when_its_last_player_leaves() {
     let (mut world, _rx) = zone_world();
@@ -151,9 +136,6 @@ fn an_empty_zero_world_goes_when_its_last_player_leaves() {
     assert!(world.instances.get(id).is_none());
 }
 
-/// A spawn line with a `respawnTime`: that long after its corpse decays the
-/// NPC comes back into the same world, as the same object
-/// (`Spawn.respawnNpc(oldNpc)`), listed once.
 #[test]
 fn an_instance_spawn_line_respawns_into_its_world() {
     let (mut world, _rx) = zone_world();
@@ -193,9 +175,6 @@ fn an_instance_spawn_line_respawns_into_its_world() {
     );
 }
 
-/// `setDuration`: the instance is warned 5 minutes before its end (SM 2107)
-/// and torn down at the end; `finishInstance(1)` warns at 1 and ends a minute
-/// later.
 #[test]
 fn the_duration_clock_warns_then_destroys() {
     let (mut world, mut rx) = zone_world();

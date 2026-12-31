@@ -1,9 +1,3 @@
-//! Exploring the Dimension - Sealing the Dimension (10373) — port of
-//! `dist/game/data/scripts/quests/Q10373_ExploringTheDimensionSealingTheDimension/`:
-//! thirty remnants of the rift for Beloa, who gives a belt and an agathion,
-//! once, from 95. F176 on the start button. F237: the page shown with the pay
-//! does not exist.
-
 use crate::game_loop::quests::tables::{Cond::MinLevel, NO_QUEST, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
@@ -14,7 +8,6 @@ const REMNANT_OF_THE_RIFT: i32 = 46787;
 const ZODIAC_AGATHION: i32 = 45577;
 const MIN_LEVEL: i32 = 95;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(MinLevel(MIN_LEVEL), NO_QUEST)];
 
 pub struct Q10373ExploringTheDimensionSealingTheDimension;

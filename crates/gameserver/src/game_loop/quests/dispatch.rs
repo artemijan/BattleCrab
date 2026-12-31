@@ -1,6 +1,3 @@
-//! Entry points: the `ScriptLink` bypass router, the `notify_*` event hooks,
-//! the creature-see sweep, quest timers and the list/abort packets.
-
 use super::QuestCtx;
 use super::QuestScript;
 use super::no_quest_html;
@@ -18,10 +15,6 @@ use network::enter_world as ew;
 use network::server_packets;
 use std::sync::Arc;
 use tracing::warn;
-/// The `ScriptLink` bypass handler: `Script` (chooser), `Script <Name>`
-/// (talk), `Script <Name> <event>` (html-button event, through
-/// [`process_page_event`], which picks its own NPC). `command` is the full
-/// bypass command starting with `Script`; `npc_oid` is the bypass target.
 pub(crate) fn quest_link(
     world: &mut World,
     client_id: u32,
@@ -39,17 +32,9 @@ pub(crate) fn quest_link(
     }
 }
 
-/// `QuestLink.showQuestWindow(player, npc)`: gather the NPC's talk quests →
-/// chooser when several, straight to the single one, `noquest.htm` when
-/// none. Quests whose simulated `onTalk` would only show the no-quest
-/// message are dropped first, exactly as Java does — see
-/// [`talk_shows_no_quest`].
 fn show_quest_window_all(world: &mut World, client_id: u32, player: i32, npc_oid: i32) {
     let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
     let registry = world.quests.clone();
-    // Opted-in utility scripts (`bare_talk`, e.g. TeleportWithCharm) run
-    // their `on_talk` from the bare quest-window route; a returned html
-    // ends the interaction (see the trait method's deviation note).
     for script in registry.talk_quests(template_id) {
         if script.id() > 0 || !script.bare_talk() {
             continue;
@@ -82,21 +67,9 @@ fn show_quest_window_all(world: &mut World, client_id: u32, player: i32, npc_oid
     }
 }
 
-/// Java's `Quest.getNoQuestMsg(player).equals(quest.onTalk(npc, player,
-/// true))` probe: run the script's talk handler on a [simulated] context and
-/// report whether all it would produce is `noquest.htm`. Both quest-window
-/// routes drop such quests — a quest that has nothing to say at this NPC is
-/// not listed at all.
-///
-/// This is not cosmetic. The chooser labels its buttons with the client
-/// strings `<questId>01/02/03`, and a one-time quest may ship only `01` and
-/// `02` ("… (In Progress)"). Listing such a quest in its completed state
-/// renders a *blank* grey button that answers `noquest.htm` when clicked. Java never reaches that button because this
-/// filter removes the quest first.
-///
-/// A script returning `None` is kept, matching Java: `equals(null)` is false.
-///
-/// [simulated]: QuestCtx::new_simulated
+/// Quests with nothing to say here are not listed: a completed one may have no
+/// button string for its state and would show as a blank button. A script
+/// returning `None` is kept.
 pub(crate) fn talk_shows_no_quest(
     world: &mut World,
     client_id: u32,
@@ -114,17 +87,7 @@ pub(crate) fn talk_shows_no_quest(
     }
 }
 
-/// `Config.ORDER_QUEST_LIST_BY_QUESTID` (**True** here).
-///
-/// Java builds a `TreeMap<Integer, Quest>` keyed by id and takes its
-/// `values()`, so the list comes out sorted **and de-duplicated by id** — two
-/// scripts sharing an id collapse to one entry. The dedup is not incidental to
-/// the ordering: it is what a map keyed by id does, and a sort alone would keep
-/// both.
-///
-/// A named function rather than four lines inline so a test can drive the real
-/// ordering with real scripts; the first version of that test sorted a local
-/// `Vec<i32>` and proved nothing about this code at all.
+/// Sorted and de-duplicated by quest id.
 pub(crate) fn order_quest_list(quests: &mut Vec<Arc<dyn QuestScript>>, enabled: bool) {
     if !enabled {
         return;
@@ -133,12 +96,8 @@ pub(crate) fn order_quest_list(quests: &mut Vec<Arc<dyn QuestScript>>, enabled: 
     quests.dedup_by_key(|q| q.id());
 }
 
-/// Port of `Quest.getNpcStringId()`: the `NpcString` block holding a quest's
-/// name (`<id>01` / `02` / `03` = can start / in progress / completed). Quests
-/// above 10000 keep their names 5000 lower (Q10393 -> 539301 "|Lv. 46 - 51|
-/// Kekropus' Letter: A Clue Completed"); the raw quest id named strings the
-/// client does not have, so every button showed an icon with no label. (Java's
-/// `_questNameNpcStringId` override is never set on this chronicle.)
+/// The `NpcString` block with the quest's name (`<id>01`/`02`/`03`: can start,
+/// in progress, completed). Quests above 10000 keep their names 5000 lower.
 pub(super) fn quest_name_npc_string_id(quest_id: i32) -> i32 {
     if quest_id > 10000 {
         quest_id - 5000
@@ -147,10 +106,6 @@ pub(super) fn quest_name_npc_string_id(quest_id: i32) -> i32 {
     }
 }
 
-/// `QuestLink.showQuestChooseWindow`: one `<button>` per quest, colored and
-/// labeled by state (`<fstring>{nameId}01/02/03</fstring>`, client-side
-/// strings, `nameId` from [`QuestScript::npc_string_id`]). A single *available*
-/// quest short-circuits straight to it.
 fn show_quest_choose_window(
     world: &mut World,
     client_id: u32,
@@ -190,9 +145,6 @@ fn show_quest_choose_window(
                 )
             });
         match qstate {
-            // `qs == null || qs.isCreated() || (qs.isCompleted() &&
-            // qs.isNowAvailable())`: a repeatable quest whose restart time
-            // has passed is offered again like a new one.
             None | Some((state::CREATED, _, _) | (_, _, true)) => {
                 if !registry.is_start_npc(q.name(), template_id) {
                     continue;
@@ -202,11 +154,8 @@ fn show_quest_choose_window(
                     let mut ctx = QuestCtx::new(world, client_id, player, npc_oid, q.clone());
                     q.start_condition_html(&mut ctx)
                 };
-                // `ScriptLink`: an empty start-condition page (a race or
-                // class gate) hides the quest rather than listing it red.
-                // `getStartConditionHtml` answers null for a quest state past
-                // CREATED, so a restartable one is only sorted green or red
-                // (`canStartQuest`).
+                // An empty start-condition page (a race or class gate) hides
+                // the quest instead of listing it red.
                 if created && gate.as_deref() == Some("") {
                     continue;
                 }
@@ -218,9 +167,6 @@ fn show_quest_choose_window(
                     button(&mut unavailable, "a62f31", "01");
                 }
             }
-            // Java's `else if (getNoQuestMsg(player).equals(quest.onTalk(npc,
-            // player, true))) continue;` sits ahead of both remaining arms: a
-            // quest with nothing to say at this NPC gets no button at all.
             _ if talk_shows_no_quest(world, client_id, player, npc_oid, q) => {}
             Some((_, true, _)) => {
                 start_count += 1;
@@ -261,11 +207,6 @@ fn show_quest_choose_window(
     helpers::send_action_failed(world, client_id);
 }
 
-/// `QuestLink.showQuestWindow(player, npc, questId)` → `Quest.notifyTalk`:
-/// the start-condition gate (only when this NPC starts the quest), else
-/// `on_talk`. A real quest (`1 <= id < 20000`) first passes Java's two
-/// guards: no talk at weight penalty 3 or with the inventory over 90% full
-/// (quest items counted), and no new quest past 40 active ones.
 fn show_quest_window(
     world: &mut World,
     client_id: u32,
@@ -295,7 +236,6 @@ fn show_quest_window(
             );
             return;
         }
-        // `getAllActiveQuests()`: the started quests with an id above 1.
         let active = world
             .objects
             .get_component::<Quests>(&player)
@@ -338,12 +278,10 @@ fn show_quest_window(
         }
     };
     show_result(world, client_id, npc_oid, &script, res);
-    // `ScriptLink.showQuestWindow`'s tail: ActionFailed after `notifyTalk`,
-    // "to avoid that the client wait another packet".
+    // `ActionFailed` last, or the client keeps waiting for another packet.
     helpers::send_action_failed(world, client_id);
 }
 
-/// [`process_page_event`] for an event no NPC's page offered.
 pub(crate) fn process_script_event(
     world: &mut World,
     client_id: u32,
@@ -354,25 +292,10 @@ pub(crate) fn process_script_event(
     process_page_event(world, client_id, player, 0, name, event);
 }
 
-/// `Player.processScriptEvent`: the event goes to the last folk NPC when it
-/// is within 2D interaction distance, else to the last quest-talk NPC under
-/// the same range check, else nowhere. `page_npc` is the NPC whose page
-/// offered the button, 0 for none.
-///
-/// Deliberate differences from Java, which hands any script's event to
-/// whatever NPC was clicked last:
-/// - The NPC has to be the script's own ([`QuestRegistry::speaks_through`]) or
-///   `page_npc`. The second half is for the pages that carry another script's
-///   button: the instance entrances on quest pages, the default chat pages.
-///   The first of the two in range that qualifies is taken, and `page_npc`
-///   itself after them.
-/// - A seasonal event's script answers only while the event is on. Its NPCs
-///   are gone outside it, but one a GM spawned would still trade.
-/// - An event that is a piece of html or a path is dropped
-///   ([`is_plain_event`]): many scripts answer with the event's own text, as
-///   the page to show.
-///
-/// [`QuestRegistry::speaks_through`]: super::QuestRegistry::speaks_through
+/// Sends a page button's event to an NPC in range. It must be the script's own
+/// NPC or the one whose page offered the button, a seasonal script answers only
+/// while its event is on, and html or path events are dropped. `page_npc` is 0
+/// for none.
 pub(crate) fn process_page_event(
     world: &mut World,
     client_id: u32,
@@ -422,23 +345,17 @@ pub(crate) fn process_page_event(
     process_quest_event(world, client_id, player, npc, name, event);
 }
 
-/// Whether an event a client sent is only a name with its arguments: no html
-/// and no way out of the script's page folder. No page of the datapack sends
-/// one with any of these.
+/// Rejects html and paths: many scripts answer with the event's own text as the
+/// page to show.
 fn is_plain_event(event: &str) -> bool {
     !event.contains(['<', '>', '/', '\\']) && !event.contains("..")
 }
 
-/// Whether `script` belongs to a seasonal event that is not on now. False for
-/// every other script, those of the `events` folder that run all year round
-/// (birthdays, the town shrines) among them.
 fn is_event_over(world: &World, script: &str) -> bool {
     crate::game_loop::events::long_time_event::EVENT_SCRIPTS.contains(&script)
         && !world.long_time_events.is_event_period(script)
 }
 
-/// Runs one hook of every script in `scripts`, each with its own context for
-/// `who`: the client, the player and the NPC, 0 where there is none.
 fn tell(
     world: &mut World,
     scripts: Vec<Arc<dyn QuestScript>>,
@@ -451,7 +368,6 @@ fn tell(
     }
 }
 
-/// [`tell`], of something no player is involved in.
 fn tell_of_npc(
     world: &mut World,
     scripts: Vec<Arc<dyn QuestScript>>,
@@ -461,7 +377,6 @@ fn tell_of_npc(
     tell(world, scripts, (0, 0, npc), hook);
 }
 
-/// [`tell`], to every script that hears the global events.
 fn tell_everyone(
     world: &mut World,
     who: (u32, i32, i32),
@@ -471,7 +386,6 @@ fn tell_everyone(
     tell(world, scripts, who, hook);
 }
 
-/// [`tell_everyone`] about a `player`, if they have a client.
 fn tell_player(
     world: &mut World,
     player: i32,
@@ -483,9 +397,6 @@ fn tell_player(
     }
 }
 
-/// `Quest.notifyEvent` → `onEvent`. Also the engine's own notifications
-/// (`ScriptManager.getScript(name).notifyEvent(event, npc, null)`), with no
-/// client and no player.
 pub(crate) fn process_quest_event(
     world: &mut World,
     client_id: u32,
@@ -506,16 +417,11 @@ pub(crate) fn process_quest_event(
     show_result(world, client_id, npc_oid, &script, res);
 }
 
-/// `ON_PLAYER_BYPASS`: every global-events script sees the raw
-/// `RequestBypassToServer` command before it is routed.
 pub(crate) fn notify_player_bypass(world: &mut World, client_id: u32, player: i32, command: &str) {
     let who = (client_id, player, 0);
     tell_everyone(world, who, |s, ctx| s.on_player_bypass(ctx, command));
 }
 
-/// `NpcAction`'s first-talk branch: if a script owns this NPC's chat
-/// window, run its `onFirstTalk` and report `true` so the caller skips
-/// `Npc.showChatWindow` entirely.
 pub(crate) fn notify_first_talk(
     world: &mut World,
     client_id: u32,
@@ -538,8 +444,6 @@ pub(crate) fn notify_first_talk(
     true
 }
 
-/// `onAggroRangeEnter`: the aggro scan just seeded first hate on a player
-/// inside a registered monster's range.
 pub(crate) fn notify_aggro_range_enter(
     world: &mut World,
     npc_oid: i32,
@@ -560,9 +464,6 @@ pub(crate) fn notify_aggro_range_enter(
     }
 }
 
-/// `ON_NPC_HATE` (`AttackableAI.thinkActive`'s aggro scan): whether every
-/// listening script lets `npc_oid` hate `player_oid`. With no listener the
-/// answer is yes.
 pub(crate) fn notify_npc_hate(
     world: &mut World,
     npc_oid: i32,
@@ -583,7 +484,6 @@ pub(crate) fn notify_npc_hate(
     })
 }
 
-/// `ON_SUMMON_SPAWN`: a servitor came out for `owner_oid`.
 pub(crate) fn notify_summon_spawn(world: &mut World, owner_oid: i32, summon_oid: i32, npc_id: i32) {
     let registry = world.quests.clone();
     let scripts = registry.summon_spawn_quests(npc_id);
@@ -597,9 +497,7 @@ pub(crate) fn notify_summon_spawn(world: &mut World, owner_oid: i32, summon_oid:
     }
 }
 
-/// `onSpellFinished`: a registered NPC's cast completed. The in-context
-/// player is the cast's target when that target is a player (Java passes it
-/// along); handlers that only touch the NPC work either way.
+/// The in-context player is the cast's target when that is a player.
 pub(crate) fn notify_spell_finished(
     world: &mut World,
     npc_oid: i32,
@@ -630,9 +528,6 @@ pub(crate) fn notify_spell_finished(
     }
 }
 
-/// `Attackable` kill → registered kill quests' `onKill`. Called from
-/// `death::npc_do_die` after combat rewards; killer-only (the
-/// `getRandomPartyMemberState` party sharing is a documented deviation).
 pub(crate) fn notify_kill(
     world: &mut World,
     killer_oid: i32,
@@ -650,14 +545,10 @@ pub(crate) fn notify_kill(
     };
     for script in scripts {
         let mut ctx = QuestCtx::new(world, client_id, killer_oid, npc_oid, script.clone());
-        // Java's `onKill(npc, killer, isSummon)` third argument — a handful of
-        // scripts set the newly-spawned avenger on the *pet* that landed the
-        // blow rather than on its owner.
         ctx.attack_is_summon = is_summon;
         script.on_kill(&mut ctx);
-        // `addKillId`'s tail: `sendNpcLogList(killer)` while the list is
-        // non-empty and the killer holds the quest. A fresh context, since
-        // `on_kill` may have re-targeted its own at a party member.
+        // A fresh context: `on_kill` may have retargeted its own at a party
+        // member.
         let mut ctx = QuestCtx::new(world, client_id, killer_oid, npc_oid, script.clone());
         if ctx.has_qs() {
             let log = script.npc_log_list(&mut ctx);
@@ -668,12 +559,6 @@ pub(crate) fn notify_kill(
     }
 }
 
-/// The `onAttack` notification: a registered monster took damage from a
-/// player (fired from `combat::npc_receive_damage`, killing blow included).
-/// `player_oid` is the quest-acting player — the attacker itself, or a
-/// servitor's owner. `skill_id` is the striking skill (`None` for melee) and
-/// `is_summon` marks a servitor/pet blow, both surfaced to `on_attack` (Java's
-/// `onAttack(npc, player, damage, isSummon, skill)`).
 pub(crate) fn notify_attack(
     world: &mut World,
     player_oid: i32,
@@ -700,10 +585,6 @@ pub(crate) fn notify_attack(
     }
 }
 
-/// The `onSkillSee` notification: a registered NPC witnessed a skill cast by
-/// `caster_oid` — the player behind the cast (Java's `player`), with
-/// `is_summon` when their pet or servitor cast it. Fired from the
-/// skill-finish path for each NPC within 1000 of the player.
 #[allow(clippy::too_many_arguments)]
 pub(crate) fn notify_skill_see(
     world: &mut World,
@@ -725,15 +606,11 @@ pub(crate) fn notify_skill_see(
     };
     for script in scripts {
         let mut ctx = QuestCtx::new(world, client_id, caster_oid, npc_oid, script.clone());
-        // `onSkillSee`'s `isSummon`, read through the same accessor as
-        // `onAttack`'s and `onKill`'s.
         ctx.attack_is_summon = is_summon;
         script.on_skill_see(&mut ctx, skill_id, skill_level, targets);
     }
 }
 
-/// The `ON_OLYMPIAD_MATCH_RESULT` notification to one fighter: won, lost, or
-/// `None` for a tie.
 pub(crate) fn notify_olympiad_match_result(world: &mut World, player: i32, won: Option<bool>) {
     let Some(client_id) = helpers::client_for_player(world, player) else {
         return;
@@ -744,7 +621,6 @@ pub(crate) fn notify_olympiad_match_result(world: &mut World, player: i32, won: 
     });
 }
 
-/// The `ON_CEREMONY_OF_CHAOS_MATCH_RESULT` notification to one challenger.
 pub(crate) fn notify_ceremony_match_result(world: &mut World, player: i32) {
     let Some(client_id) = helpers::client_for_player(world, player) else {
         return;
@@ -755,38 +631,27 @@ pub(crate) fn notify_ceremony_match_result(world: &mut World, player: i32) {
     });
 }
 
-/// The `ON_PLAYER_LOGIN` notification (Java `Player.onPlayerEnter` →
-/// `EventDispatcher`): fired at the end of the enter-world burst for every
-/// global-event script. `npc` is 0.
 pub(crate) fn notify_login(world: &mut World, client_id: u32, player: i32) {
     tell_everyone(world, (client_id, player, 0), |script, ctx| {
         script.on_login(ctx);
     });
 }
 
-/// The `ON_PLAYER_PRESS_TUTORIAL_MARK` notification
-/// (`RequestTutorialQuestionMark` 0x87).
 pub(crate) fn notify_tutorial_mark(world: &mut World, client_id: u32, player: i32, mark_id: i32) {
     let who = (client_id, player, 0);
     tell_everyone(world, who, |s, ctx| s.on_tutorial_mark(ctx, mark_id));
 }
 
-/// The `ON_PLAYER_ITEM_PICKUP` notification (fired from
-/// `ground_items::pickup_ground_item` after the give).
 pub(crate) fn notify_item_pickup(world: &mut World, client_id: u32, player: i32, item_id: i32) {
     let who = (client_id, player, 0);
     tell_everyone(world, who, |s, ctx| s.on_item_pickup(ctx, item_id));
 }
 
-/// The player has enchanted, augmented, ensouled or given an attribute to an
-/// `item_id` of theirs.
 pub(crate) fn notify_item_improved(world: &mut World, client_id: u32, player: i32, item_id: i32) {
     let who = (client_id, player, 0);
     tell_everyone(world, who, |s, ctx| s.on_item_improved(ctx, item_id));
 }
 
-/// The `ON_ITEM_CREATE` notification: the player has made `item_id` (Java
-/// `ItemManager.createItem` → the template's listeners).
 pub(crate) fn notify_item_create(world: &mut World, client_id: u32, player: i32, item_id: i32) {
     let scripts = world.quests.item_create_quests(item_id);
     tell(world, scripts, (client_id, player, 0), |script, ctx| {
@@ -794,12 +659,8 @@ pub(crate) fn notify_item_create(world: &mut World, client_id: u32, player: i32,
     });
 }
 
-/// Runs the item listeners queued this tick in
-/// [`World::pending_item_events`]: `ON_PLAYER_ITEM_ADD` for every add, and
-/// `ON_ITEM_CREATE` when a new instance was made. Java fires both with
-/// `notifyEventAsync`, so they run after the code that gave the item. A
-/// player gone by then is skipped (Java's `actor` is still there, but every
-/// listener only moves the player's own quest on).
+/// Run after the code that gave the item has finished; a player gone by then is
+/// skipped.
 pub(crate) fn drain_item_events(world: &mut World) {
     if world.pending_item_events.is_empty() {
         return;
@@ -820,49 +681,38 @@ pub(crate) fn drain_item_events(world: &mut World) {
     }
 }
 
-/// The `ON_PLAYER_FISHING` notification, for a player with a client.
 pub(crate) fn notify_fishing(world: &mut World, player: i32, win: bool) {
     tell_player(world, player, 0, |script, ctx| script.on_fishing(ctx, win));
 }
 
-/// `ON_ATTACKABLE_KILL` on `GLOBAL_MONSTERS`: `killer` has killed a monster,
-/// whichever it is.
 pub(crate) fn notify_monster_kill(world: &mut World, killer: i32, npc: i32) {
     tell_player(world, killer, npc, |s, ctx| s.on_monster_kill(ctx));
 }
 
-/// `ON_PLAYER_SUMMON_AGATHION` and `ON_PLAYER_UNSUMMON_AGATHION`.
 pub(crate) fn notify_agathion(world: &mut World, player: i32, agathion_id: i32, summoned: bool) {
     tell_player(world, player, 0, |script, ctx| {
         script.on_agathion(ctx, agathion_id, summoned);
     });
 }
 
-/// `ON_PLAYER_CHAT` for a line on the world channel.
 pub(crate) fn notify_world_chat(world: &mut World, player: i32) {
     tell_player(world, player, 0, |script, ctx| script.on_world_chat(ctx));
 }
 
-/// `ON_PLAYER_SOCIAL_ACTION`.
 pub(crate) fn notify_social_action(world: &mut World, player: i32, action_id: i32) {
     tell_player(world, player, 0, |s, ctx| {
         s.on_social_action(ctx, action_id);
     });
 }
 
-/// `ON_PLAYER_ABILITY_POINTS_CHANGED`.
 pub(crate) fn notify_ability_points_changed(world: &mut World, player: i32) {
     tell_player(world, player, 0, |s, ctx| s.on_ability_points_changed(ctx));
 }
 
-/// `ON_CASTLE_SIEGE_FINISH`, for one `player` on the battlefield.
 pub(crate) fn notify_castle_siege_finish(world: &mut World, player: i32) {
     tell_player(world, player, 0, |s, ctx| s.on_castle_siege_finish(ctx));
 }
 
-/// `Item.onBypassFeedback` without an event (`item_<objectId>_Script <Name>`):
-/// the item template's `ON_ITEM_TALK` listeners, whatever name the link
-/// carries, as in Java.
 pub(crate) fn notify_item_talk(world: &mut World, client_id: u32, player: i32, item_id: i32) {
     let registry = world.quests.clone();
     for script in registry.item_talk_quests(item_id) {
@@ -874,19 +724,8 @@ pub(crate) fn notify_item_talk(world: &mut World, client_id: u32, player: i32, i
     }
 }
 
-/// The tutorial window's `bypass`/`link` press (`RequestTutorialPassCmdToServer`
-/// / `RequestTutorialLinkHtml`). Both run the command the way Java's handlers
-/// do with no NPC behind it: `admin_` goes to the admin handler, anything
-/// else to the bypass handler its first word names, with a null target
-/// (`tutorial_close`, `Script <Name> <event>`, `Link`, `player_help`, …).
-/// Only the bypass press (`fire_bypass_event`) then notifies the
-/// `ON_PLAYER_BYPASS` listeners.
-///
-/// Deliberate difference from Java, which runs whatever these packets carry:
-/// the press must be one the open tutorial page offered, and it charges the
-/// `ServerBypass` flood slot like any other button. `tutorial_close` needs no
-/// page: it only shuts the player's own window, and the scripts drop the
-/// page's actions before the client has shut it.
+/// The press must be one the open tutorial page offered, and it charges the
+/// `ServerBypass` flood slot. `tutorial_close` needs no page.
 pub(crate) fn handle_tutorial_bypass(
     world: &mut World,
     client_id: u32,
@@ -918,10 +757,6 @@ pub(crate) fn handle_tutorial_bypass(
     }
 }
 
-/// The `onSpawn` notification: a registered NPC just (re)spawned. No player
-/// is involved — the ctx carries player/client 0 (see `QuestScript::on_spawn`).
-/// `decayMe` on a teleport: every watcher forgets the creature
-/// (`FORGET_OBJECT` → `removeSeenCreature`) and sees it anew where it lands.
 pub(crate) fn forget_seen_creature(world: &mut World, creature: i32) {
     world
         .objects
@@ -930,13 +765,9 @@ pub(crate) fn forget_seen_creature(world: &mut World, creature: i32) {
         });
 }
 
-/// Java `CreatureSeeTaskManager.run` — the once-per-second sweep behind
-/// `addCreatureSeeId`. Every live watcher NPC scans the 3×3×3 region block
-/// around it for creatures (players and NPCs) within its sight range — the
-/// template's aggro range, or `AltPartyRange` when the template has none
-/// (Java `initSeenCreatures`) — and fires `on_creature_see` once per newly
-/// seen creature. One that leaves the block is forgotten and seen anew when it
-/// comes back, like one that teleports ([`forget_seen_creature`]).
+/// Sight range is the template's aggro range, or `AltPartyRange` without one. A
+/// creature that leaves the watched region block is forgotten and seen anew
+/// when it returns.
 pub(crate) fn handle_creature_see_sweep(world: &mut World) {
     use crate::game_loop::helpers::is_teleporting;
     let registry = world.quests.clone();
@@ -958,8 +789,6 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
     });
     let always_on = world.cfg.general.grids_always_on;
     for (npc_oid, npc_id, region, pos) in watchers {
-        // `updateSeenCreatures`: "Check if region and its neighbors are
-        // active." — a watcher with no player around sees nothing.
         if !always_on && !crate::game_loop::npc::ai::region_active(world, npc_oid) {
             continue;
         }
@@ -982,7 +811,6 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
             crate::game_loop::space::distance::within_3d_xyz(world, oid, pos.x, pos.y, pos.z, range)
         };
         let mut fresh: Vec<i32> = Vec::new();
-        // Players in the surrounding block (Java skips invisible ones).
         for pid in world.players_visible_from(region).collect::<Vec<_>>() {
             let hidden = world
                 .objects
@@ -992,7 +820,6 @@ pub(crate) fn handle_creature_see_sweep(world: &mut World) {
                 fresh.push(pid);
             }
         }
-        // NPCs in the surrounding block.
         for noid in world.npcs_visible_from(region) {
             if noid != npc_oid && in_sight(world, noid) {
                 fresh.push(noid);
@@ -1063,7 +890,6 @@ pub(crate) fn notify_spawn(world: &mut World, npc_oid: i32, template_id: i32) {
     }
 }
 
-/// `ON_TRAP_ACTION`, `TRAP_TRIGGERED`.
 pub(crate) fn notify_trap_triggered(world: &mut World, trap_oid: i32) {
     let Some(npc_id) = crate::game_loop::npc::npc_id_of(world, trap_oid) else {
         return;
@@ -1072,31 +898,21 @@ pub(crate) fn notify_trap_triggered(world: &mut World, trap_oid: i32) {
     tell_of_npc(world, scripts, trap_oid, |s, ctx| s.on_trap_triggered(ctx));
 }
 
-/// `ON_NPC_MOVE_FINISHED` (`CreatureAI.onActionArrived`): a registered NPC
-/// reached its move-to destination. No player is involved.
 pub(crate) fn notify_move_finished(world: &mut World, npc_oid: i32, template_id: i32) {
     let scripts = world.quests.move_finished_quests(template_id);
     tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_move_finished(ctx));
 }
 
-/// `ON_NPC_MOVE_NODE_ARRIVED` (`WalkingManager.onArrived`). No player is
-/// involved.
 pub(crate) fn notify_node_arrived(world: &mut World, npc_oid: i32, template_id: i32) {
     let scripts = world.quests.node_arrived_quests(template_id);
     tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_node_arrived(ctx));
 }
 
-/// `ON_NPC_MOVE_ROUTE_FINISHED` (`WalkingManager.onArrived` at the last node
-/// of a non-repeating route). No player is involved.
 pub(crate) fn notify_route_finished(world: &mut World, npc_oid: i32, template_id: i32) {
     let scripts = world.quests.route_finished_quests(template_id);
     tell_of_npc(world, scripts, npc_oid, |s, ctx| s.on_route_finished(ctx));
 }
 
-/// `RequestBypassToServer`'s `menu_select` branch: the last folk NPC, if the
-/// player can interact with it and it has a listener, gets
-/// `OnNpcMenuSelect(ask, reply)`. A malformed command is dropped (Java's
-/// `parseInt` throws and the packet ends).
 pub(crate) fn notify_menu_select(
     world: &mut World,
     client_id: u32,
@@ -1128,7 +944,6 @@ pub(crate) fn notify_menu_select(
     }
 }
 
-/// `menu_select?ask=<int>&reply=<int>`: the first two parameters' values.
 fn parse_menu_select(command: &str) -> Option<(i32, i32)> {
     let query = &command[command.find('?')? + 1..];
     let mut parts = query.split('&');
@@ -1138,8 +953,6 @@ fn parse_menu_select(command: &str) -> Option<(i32, i32)> {
     Some((ask, reply))
 }
 
-/// The in-context player for a creature notification: the creature itself when
-/// it is a player.
 fn ctx_player_of(world: &World, creature: i32) -> (i32, u32) {
     match helpers::client_for_player(world, creature) {
         Some(client_id) => (creature, client_id),
@@ -1153,18 +966,14 @@ fn ctx_player_of(world: &World, creature: i32) -> (i32, u32) {
     }
 }
 
-/// `ON_CREATURE_ZONE_ENTER` on a script-listened zone.
 pub(crate) fn notify_enter_zone(world: &mut World, creature: i32, zone_id: i32) {
     notify_zone(world, creature, zone_id, true);
 }
 
-/// `ON_CREATURE_ZONE_EXIT` on a script-listened zone.
 pub(crate) fn notify_exit_zone(world: &mut World, creature: i32, zone_id: i32) {
     notify_zone(world, creature, zone_id, false);
 }
 
-/// The zone's enter (`enter`) or exit listeners; an NPC is heard only by the
-/// scripts that ask for it (`zone_hears_npcs`).
 fn notify_zone(world: &mut World, creature: i32, zone_id: i32, enter: bool) {
     let registry = world.quests.clone();
     let (player, client_id) = ctx_player_of(world, creature);
@@ -1189,9 +998,7 @@ fn notify_zone(world: &mut World, creature: i32, zone_id: i32, enter: bool) {
     }
 }
 
-/// `ON_CREATURE_DAMAGE_RECEIVED` (and `ON_CREATURE_ATTACKED`) on an NPC, from
-/// `Creature.reduceCurrentHp`, whoever struck. The first script answering a
-/// `DamageReturn` sets the damage.
+/// The first script answering a `DamageReturn` sets the damage.
 pub(crate) fn notify_damage_received(
     world: &mut World,
     npc_oid: i32,
@@ -1215,7 +1022,6 @@ pub(crate) fn notify_damage_received(
     out
 }
 
-/// `InstanceScript.onEnter` for a player just moved into `instance_id`.
 pub(crate) fn notify_instance_enter(
     world: &mut World,
     player: i32,
@@ -1233,7 +1039,6 @@ pub(crate) fn notify_instance_enter(
     }
 }
 
-/// `InstanceScript.onInstanceLeave` for a player just out of `instance_id`.
 pub(crate) fn notify_instance_leave(
     world: &mut World,
     player: i32,
@@ -1248,8 +1053,6 @@ pub(crate) fn notify_instance_leave(
     }
 }
 
-/// `InstanceScript.showHtmlFile(player, html)` for an entry refused: the page
-/// comes from the script that handles the template.
 pub(crate) fn show_instance_html(
     world: &mut World,
     player: i32,
@@ -1267,9 +1070,6 @@ pub(crate) fn show_instance_html(
     QuestCtx::new(world, client_id, player, npc, script).show_html_file(html);
 }
 
-/// `ON_CREATURE_DEATH` on an NPC (`Creature.doDie`, right after the dead
-/// flag is set), whatever the killer. The killer is the in-context player
-/// when it is one.
 pub(crate) fn notify_creature_death(
     world: &mut World,
     npc_oid: i32,
@@ -1288,7 +1088,6 @@ pub(crate) fn notify_creature_death(
     }
 }
 
-/// `ON_PLAYER_LEVEL_CHANGED` (`PlayerStat.addLevel`, either direction).
 pub(crate) fn notify_level_changed(world: &mut World, player: i32, old_level: i32, new_level: i32) {
     let client_id = helpers::client_for_player(world, player).unwrap_or(0);
     tell_everyone(world, (client_id, player, 0), |script, ctx| {
@@ -1296,7 +1095,6 @@ pub(crate) fn notify_level_changed(world: &mut World, player: i32, old_level: i3
     });
 }
 
-/// `RequestCallToChangeClass`: the player answers the call to awaken.
 pub(crate) fn handle_request_call_to_change_class(world: &mut World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -1314,9 +1112,6 @@ pub(crate) fn handle_request_call_to_change_class(world: &mut World, client_id: 
     }
 }
 
-/// `RequestChangeToAwakenedClass` (ex 0xA2): an accepted awakening fires
-/// `ON_PLAYER_CHANGE_TO_AWAKENED_CLASS` at the global listeners, a refusal
-/// answers `ActionFailed`.
 pub(crate) fn handle_request_change_to_awakened_class(
     world: &mut World,
     client_id: u32,
@@ -1334,11 +1129,6 @@ pub(crate) fn handle_request_change_to_awakened_class(
     });
 }
 
-/// `ScheduledTask::QuestTimer` firing (`QuestTimer.ScheduleTimerTask.run`):
-/// seq-check against `World::quest_timers` (a one-shot leaves it, a
-/// repeating one re-arms), then `notifyEvent(name, npc, player)` → `on_timer`.
-/// Either side may be 0: a player-less timer runs with no player and no
-/// client.
 pub(crate) fn handle_quest_timer(
     world: &mut World,
     quest: &'static str,
@@ -1351,7 +1141,6 @@ pub(crate) fn handle_quest_timer(
     if !super::timers::take_due_quest_timer(world, (quest, name, npc, player), seq, period) {
         return;
     }
-    // A player's timers are stopped at logout (`Player.deleteMe`).
     let client_id = if player == 0 {
         0
     } else {
@@ -1368,8 +1157,6 @@ pub(crate) fn handle_quest_timer(
     script.on_timer(&mut ctx, name);
 }
 
-/// `RequestQuestList` (0x62, G33): the client opened its quest journal — resend
-/// the `QuestList` (Java `player.sendPacket(new QuestList(player))`). Empty body.
 pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
     let Some(player) = world.player_oid(client_id) else {
         return;
@@ -1381,10 +1168,6 @@ pub(crate) fn handle_request_quest_list(world: &World, client_id: u32) {
     helpers::send_to_client(world, client_id, pkt);
 }
 
-/// `RequestQuestAbort` (0x63): the quest UI's Abandon button. For any quest
-/// state the player holds: `exitQuest(QuestType.REPEATABLE)` (a no-op unless
-/// the quest is started — it then forgets it and sends a `QuestList`), a
-/// second `QuestList`, then the script's `onQuestAborted`. No sound.
 pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = network::client_packets::quests::RequestQuestAbort::read(body) else {
         return;
@@ -1404,8 +1187,6 @@ pub(crate) fn handle_request_quest_abort(world: &mut World, client_id: u32, body
     }
 }
 
-/// `RequestAddExpandQuestAlarm` → `Quest.sendNpcLogList`: the quest's kill
-/// counters, sent (even empty) while the player holds the quest.
 pub(crate) fn send_npc_log_list(world: &mut World, client_id: u32, player: i32, quest_id: i32) {
     let registry = world.quests.clone();
     let Some(script) = registry.by_id(quest_id) else {

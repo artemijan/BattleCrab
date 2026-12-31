@@ -1,10 +1,3 @@
-//! Sayhas Energy (932) — port of
-//! `dist/game/data/scripts/quests/Q00932_SayhasEnergy/`: Two or four hundred
-//! of Sayha's creatures for Belas, daily, from 102 after "Unbelievable Sight",
-//! with the Unworldly Visitors' trust. F176 on the start button. F237: the
-//! larger missions could be taken by a forged button, or changed for another
-//! once under way.
-
 use crate::game_loop::quests::tables::Cond::{FactionLevel, Finished, MinLevel};
 use crate::scripts::faction_hunt_daily::FactionHuntDaily;
 use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};

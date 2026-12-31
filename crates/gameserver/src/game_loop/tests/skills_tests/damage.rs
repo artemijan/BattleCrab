@@ -1,16 +1,10 @@
-//! Direct damage: nukes, blows, lethal, vampiric and the heal/skill-power
-//! terms that scale them, plus the force charges an energy attack spends.
-
 use super::*;
 use commons::number::ToNumber;
 
-/// Give `oid` a million HP, so that no hit under test meets the clamp.
 fn deep_pool(world: &mut World, oid: i32) {
     set_hp_pool(world, oid, 1_000_000.0, 1_000_000);
 }
 
-/// A lethal nuke kills (G9): HP hits 0, the victim is dead, and `Die` with
-/// the to-village flag reaches both sides.
 #[test]
 fn nuke_kills_at_zero_hp() {
     let (mut world, ..) = cast_test_world();
@@ -35,17 +29,13 @@ fn nuke_kills_at_zero_hp() {
     }
 }
 
-/// An offensive skill lands on a siege gate: `resolve_cast_target` accepts the
-/// door (siege-attackable), the LOS check is skipped for a door target (Java
-/// `canSeeTarget` short-circuit), the pipeline resolves the door's position,
-/// and the magic damage routes to the gate's HP instead of the creature path.
 #[test]
 fn cast_nuke_damages_siege_door() {
     use data::door_data::DoorOpenMethod;
     use model::door::Door;
     use model::siege::Siege;
     let (mut world, ..) = cast_test_world();
-    insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000); // covers the gate at (100, 0)
+    insert_siege_zone(&mut world, 3, 0, 1000, -1000, 1000);
     let mut siege = Siege::new(3);
     siege.in_progress = true;
     world.sieges.insert(3, siege);
@@ -54,21 +44,18 @@ fn cast_nuke_damages_siege_door() {
         test_door(24_190_001, DoorOpenMethod::None),
     );
     world.comp_mut::<Door>(door).current_hp = 100_000;
-    let mut rx = ingame_caster(&mut world, 1, 3001, 150, 0); // within Wind Strike's 600 cast range
+    let mut rx = ingame_caster(&mut world, 1, 3001, 150, 0);
 
-    // Ctrl-cast Wind Strike (1177, EnemyOnly) at the gate.
     handle_action(&mut world, 1, &action_body(door, 0));
     drain(&mut rx);
     assert_cast_starts(&mut world, 1177, true, "the door is a valid enemy target");
-    advance_ticks(&mut world, 45); // launch (35) + finish (5) with margin
+    advance_ticks(&mut world, 45);
 
     assert!(
         world.comp::<Door>(door).current_hp < 100_000,
         "the nuke damaged the gate"
     );
     let pkts = drain(&mut rx);
-    // `Door.broadcastStatusUpdate`: the door's own status packet, no plain
-    // `StatusUpdate`.
     assert!(
         pkts.iter()
             .any(|p| is_for(p, server_packets::opcodes::DOOR_STATUS_UPDATE, door)),
@@ -81,11 +68,6 @@ fn cast_nuke_damages_siege_door() {
     );
 }
 
-/// A mob that dies **mid-chase** must broadcast `StopMove` (Java `doDie` →
-/// `stopMove(null)`) so the client freezes the corpse at the death spot instead
-/// of sliding it toward its last move destination — the lingering selection/
-/// target decal "where the mob died". The `StopMove` carries the mob's current
-/// position and comes before the `Die` broadcast.
 #[test]
 fn moving_mob_death_broadcasts_stop_move() {
     use crate::game_loop::npc;
@@ -94,7 +76,6 @@ fn moving_mob_death_broadcasts_stop_move() {
     let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
     let npc_oid = NPC_OID + 9;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 40, 0, 0);
-    // Give it an in-flight chase move (client is interpolating it toward 400,0).
     set_walking(&mut world, npc_oid, 40, 400, 100);
     drain(&mut a_rx);
 
@@ -111,7 +92,6 @@ fn moving_mob_death_broadcasts_stop_move() {
         [40, 0],
         "StopMove at the death spot, not the move destination (400, 0)"
     );
-    // Ordering: StopMove precedes Die (Java doDie order).
     let die_idx = packets
         .iter()
         .position(|p| is_for(p, server_packets::opcodes::DIE, npc_oid))
@@ -119,9 +99,6 @@ fn moving_mob_death_broadcasts_stop_move() {
     assert!(stop_idx < die_idx, "StopMove is sent before Die");
 }
 
-/// Nuking a monster with a skill wakes its AI exactly like a melee hit and
-/// kills through the same death path (the "kill a monster with a skill"
-/// half of the G9 gate).
 #[test]
 fn nuke_kills_monster_and_rewards() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -129,17 +106,14 @@ fn nuke_kills_monster_and_rewards() {
     let npc_oid = NPC_OID + 11;
     add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 100, 0, 0);
 
-    world.player_mut(3001).exp = 4000; // level 5 on the test table
+    world.player_mut(3001).exp = 4000;
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut a_rx);
 
-    // Monsters are valid Enemy targets without ctrl.
     let exp_before = world.player(3001).exp;
     assert_cast_starts(&mut world, 1177, false, "cast accepted without force-use");
-    // Roll order at cast finish: magic crit (d1000, 999_999 → no crit), the
-    // `MagicFailures` success roll (d100, 0 → lands at full damage against a
-    // level-5 mob), then the drop roll at death (999_999 → fails, so no loot
-    // noise in this test).
+    // Roll order at cast finish: magic crit d1000, magic success d100, then the
+    // drop roll at death.
     world.force_rolls([999_999, 0, 999_999]);
     advance_world(&mut world, 45);
 
@@ -152,29 +126,20 @@ fn nuke_kills_monster_and_rewards() {
     assert!(packets.iter().any(|p| p[0] == server_packets::opcodes::DIE));
 }
 
-/// A nuke against a far-higher-level monster is resisted down to 1 damage:
-/// `Formulas.calcMagicDam`'s `ALT_GAME_MAGICFAILURES` branch. `calcMagicSuccess`
-/// scales the failure term by `1.3^(targetLevel - skillMagicLevel)`, so at a
-/// ~55-level gap the rate is far below 0 and *both* rolls fail whatever they
-/// land on, floating the damage to 1. Until this was wired up, a level-5
-/// character's Wind Strike killed a level-60 mob at full damage.
-///
-/// At a 4-level gap the rate is 97 %, so the same nuke does its full MDAM
-/// figure (pinned by `magic_dam_matches_java_formula`) and kills.
 #[test]
 fn a_nuke_is_resisted_only_by_a_far_higher_level_monster() {
     for (level, npc_id, resisted) in [(60, 40099, true), (5, 40098, false)] {
         let (mut world, _db_rx, _link_rx) = combat_test_world();
         let mut a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
         zero_random_damage(&mut world, 3001);
-        world.player_mut(3001).exp = 4000; // level 5
+        world.player_mut(3001).exp = 4000;
 
         let npc_oid = NPC_OID + 31;
         add_test_npc(&mut world, npc_oid, npc_id, "Monster", level, 100, 0, 0);
         let hp_before = nvit(&world, npc_oid).cur_hp;
         let unresisted = formulas::magic::calc_magic_dam(
             pcs(&world, 3001).m_atk,
-            pcs(&world, npc_oid).m_def, // `pcs` reads any object's CombatStats
+            pcs(&world, npc_oid).m_def,
             12.0,
             false,
             2.0,
@@ -192,17 +157,14 @@ fn a_nuke_is_resisted_only_by_a_far_higher_level_monster() {
         handle_action(&mut world, 1, &action_body(npc_oid, 0));
         drain(&mut a_rx);
         handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, false));
-        // Crit misses (it would double the floored damage to 2). The success
-        // roll of 0 lands against 97 %; at the far gap both success rolls fail
-        // on any value.
+        // The success roll of 0 lands against 97 %; at the far level gap both
+        // success rolls fail on any value.
         world.force_rolls([999, 0]);
         advance_world(&mut world, 45);
 
         let v = nvit(&world, npc_oid);
         assert_eq!(v.dead, !resisted, "level {level}: killed");
         if resisted {
-            // The next regen tick is at 60, past the cast, so nothing heals
-            // the 1 back.
             let dealt = hp_before - v.cur_hp;
             assert!(
                 (dealt - 1.0).abs() < 1e-9,
@@ -220,7 +182,6 @@ fn a_nuke_is_resisted_only_by_a_far_higher_level_monster() {
     }
 }
 
-/// 3001 at the origin, and a mob with HP to spare 40 away.
 fn caster_and_deep_mob() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     let (mut world, a_rx) = with_caster(combat_test_world().0, 3001);
     let npc_oid = NPC_OID + 16;
@@ -229,8 +190,6 @@ fn caster_and_deep_mob() -> (World, UnboundedReceiver<bytes::Bytes>, i32) {
     (world, a_rx, npc_oid)
 }
 
-/// What 3001's `blow` takes off the mob, which is healed again: the success
-/// roll lands and the crit-double fails (a blow rolls no magic crit).
 fn blow_damage(world: &mut World, npc_oid: i32, blow: &Skill) -> f64 {
     let before = hp_of(world, npc_oid);
     world.force_rolls([0, 999_999]);
@@ -240,15 +199,11 @@ fn blow_damage(world: &mut World, npc_oid: i32, blow: &Skill) -> f64 {
     before - after
 }
 
-/// Dagger blows deal damage (Mortal Blow, a `FatalBlow`), and Backstab only
-/// lands from a flank: behind the mob it hits, from the front it silently fails.
 #[test]
 fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     use model::components::stats::CombatStats;
 
-    // The mob's heading 0 faces +x (east) → the caster to its west is BEHIND.
     let (mut world, mut a_rx, npc_oid) = caster_and_deep_mob();
-    // Deterministic land roll: crit rate > 0 so the blow can land, no random spread.
     {
         let c = world.comp_mut::<CombatStats>(3001);
         c.crit_hit = 1000.0;
@@ -256,15 +211,12 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     }
     drain(&mut a_rx);
 
-    // Mortal Blow (FatalBlow) — lands from behind, deals damage.
     let mortal = skill_by_id(&world, 16, 1).expect("Mortal Blow");
     assert!(
         blow_damage(&mut world, npc_oid, &mortal) > 0.0,
         "FatalBlow dealt damage (was a no-op before)"
     );
 
-    // Backstab from behind — lands. The first blow woke the mob, whose think
-    // in the blow turned it on the caster; put its back to them again.
     world.clear_forced_rolls();
     world
         .objects
@@ -276,8 +228,6 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
         "Backstab from the flank landed"
     );
 
-    // Turn the mob to face the caster (heading 0x8000 = west) → caster is now in
-    // front → Backstab silently fails, dealing no damage.
     world.position_mut(npc_oid).heading = 0x8000;
     assert_eq!(
         blow_damage(&mut world, npc_oid, &backstab),
@@ -286,14 +236,9 @@ fn dagger_blows_deal_damage_and_backstab_requires_flank() {
     );
 }
 
-/// Vampiric Touch (1147, `HpDrain`) deals magic damage to the mob and heals the
-/// caster by 40% of the HP drained — the regression guard for the whole
-/// `HpDrain` family, which used to cast but deal (and drain) nothing.
 #[test]
 fn vampiric_touch_deals_damage_and_heals_caster() {
     let (mut world, mut a_rx, npc_oid) = caster_and_deep_mob();
-    // Wound the caster (with ample headroom) so the lifesteal isn't
-    // overheal-clamped away.
     {
         let v = world.vitals_mut(3001);
         v.max_hp = 100_000;
@@ -309,7 +254,6 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
         .get(1147, 1)
         .expect("Vampiric Touch")
         .clone();
-    // magic-crit roll fails, then the `MagicFailures` success roll lands (0).
     world.force_rolls([999_999, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
 
@@ -325,8 +269,6 @@ fn vampiric_touch_deals_damage_and_heals_caster() {
     );
 }
 
-/// `oid` alone in a world on the datapack, knowing `skill_id`; nothing waits in
-/// their queue.
 fn player_knowing(oid: i32, skill_id: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     world.data = dist::game_data_owned();
@@ -336,17 +278,13 @@ fn player_knowing(oid: i32, skill_id: i32) -> (World, UnboundedReceiver<bytes::B
     (world, rx)
 }
 
-/// `oid` alone, ready to cast Lethal Blow (344).
 fn lethal_striker(oid: i32) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, rx) = player_knowing(oid, 344);
-    // `EquipWeapon` DAGGER/DUALDAGGER — Bone Dagger satisfies it.
     arm(&mut world, oid, 11);
     world.vitals_mut(oid).cur_mp = 200.0;
     (world, rx)
 }
 
-/// [`lethal_striker`] with the player `victim` on client 2 beside them; both
-/// queues are empty.
 fn lethal_striker_and_victim(
     oid: i32,
     victim: i32,
@@ -359,28 +297,16 @@ fn lethal_striker_and_victim(
     (world, [a_rx, b_rx])
 }
 
-/// G19 `HealPercent` effect: "Revival" (181, real dist data — a self-target,
-/// 100%-power heal) restores HP on cast. Before this slice every
-/// `HealPercent` skill — including the priest staples Miracle, Benediction,
-/// Restore Life, Touch of Life — parsed to an empty effect list, so the cast
-/// landed but healed nothing. Self-cast rather than on another player only
-/// because that's what this particular skill is — see
-/// `enemy_not_targets_a_friendly_player_but_refuses_a_hostile_one` for
-/// Restore Life healing someone else (its `targetType ENEMY_NOT`).
 #[test]
 fn heal_percent_restores_a_share_of_max_hp() {
     let (mut world, mut rx) = player_knowing(5301, 181);
 
     let max_hp = f64::from(pvit(&world, 5301).max_hp);
-    // Revival's own `<condition name="RemainHpPer">` is `LESS 10` on the
-    // caster — it is the emergency self-heal, and Java refuses it above 10 %.
-    // The fixture used to sit at 20 % and cast anyway, because no condition
-    // was enforced (G34 S1).
     let low = max_hp * 0.05;
     world.vitals_mut(5301).cur_hp = low;
 
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(181, false));
-    advance_world(&mut world, 40); // hitTime 1500 ms, well inside 40 × 100 ms ticks
+    advance_world(&mut world, 40);
 
     assert!(
         (pvit(&world, 5301).cur_hp - max_hp).abs() < 1e-6,
@@ -395,21 +321,11 @@ fn heal_percent_restores_a_share_of_max_hp() {
     );
 }
 
-/// G19 `Lethal` effect: Lethal Blow (344, real dist data — pairs `FatalBlow`
-/// with `fullLethal` 0 / `halfLethal` 15) sets the target's CP to 1 on a
-/// landed half-kill — previously dropped, so Backstab/Lethal Blow/Deadly
-/// Blow/Critical Blow/Lethal Shot dealt their (already-ported) damage but
-/// never rolled the bonus kill chance. Force-targets a second player (`ctrl`)
-/// so the assertion (CP → 1) is decoupled from `FatalBlow`'s own HP damage,
-/// which lands first in the same effect list. Every `world.roll` is flooded
-/// with `0` — not just the half-kill roll, since `FatalBlow`'s own land/crit
-/// rolls (and the spawned NPC's periodic AI think tick, present in other
-/// tests in this file) also draw from the same queue ahead of it.
+/// Forced rolls of 0 cover all of them: the blow's land and crit rolls and any
+/// AI tick draw from the same queue ahead of the half-kill roll.
 #[test]
 fn lethal_half_kill_sets_player_cp_to_1() {
     let (mut world, [mut a_rx, mut b_rx]) = lethal_striker_and_victim(5601, 5602);
-    // A level-1 default has a tiny naked CP pool (possibly already ≤ 1) —
-    // give the target real headroom so "drained to 1" is an observable drop.
     {
         let pv = world.comp_mut::<PlayerVitals>(5602);
         pv.max_cp = 50;
@@ -419,8 +335,8 @@ fn lethal_half_kill_sets_player_cp_to_1() {
     handle_action(&mut world, 1, &action_body(5602, 0));
     drain(&mut a_rx);
     world.force_rolls(std::iter::repeat_n(0, 30));
-    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(344, true)); // ctrl: force a clean player target
-    advance_world(&mut world, 30); // hitTime 1080 ms
+    handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(344, true));
+    advance_world(&mut world, 30);
 
     assert_eq!(
         world.comp::<PlayerVitals>(5602).cur_cp,
@@ -435,32 +351,17 @@ fn lethal_half_kill_sets_player_cp_to_1() {
     );
 }
 
-/// `Lethal.instant`'s closing `calcCounterAttack` — "No matter if lethal
-/// succeeded or not, its reflected", in Java's own words.
-///
-/// Java has exactly two `calcCounterAttack` call sites: `reduceCurrentHp`
-/// (once per damaging skill) and `Lethal.instant`. Every lethal carrier on
-/// this dist pairs Lethal with a damage effect, so both fire and the victim
-/// counters **twice** for one cast. That double is the observable, and it is
-/// Java's behaviour, not a duplicate to suppress — before this, only one
-/// counter fired.
 #[test]
 fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
     let (mut world, [mut a_rx, mut b_rx]) = lethal_striker_and_victim(5621, 5622);
-    // Survive the blow: the counter bails on a dead target, so a one-shot
-    // victim would silently lose the second roll and look like a missing
-    // call site.
     {
         let v = world.vitals_mut(5622);
         v.max_hp = 100_000;
         v.cur_hp = 100_000.0;
     }
-    // The counter needs a real p_atk behind it or the damage rounds to 0 and
-    // the whole thing bails before sending anything.
     if let Some(cs) = world.objects.get_component_mut::<CombatStats>(&5622) {
         cs.p_atk = 500.0;
     }
-    // `VENGEANCE_SKILL_PHYSICAL_DAMAGE` at 100 — the counter always rolls.
     set_add_modifier(&mut world, 5622, Stat::VengeanceSkillPhysicalDamage, 100.0);
 
     handle_action(&mut world, 1, &action_body(5622, 0));
@@ -486,13 +387,6 @@ fn a_lethal_cast_counters_twice_because_java_rolls_it_from_both_sites() {
     );
 }
 
-/// The other half of `Lethal`: raid bosses are immune (`isLethalable()`),
-/// mirroring the same raid-immunity check `Mute`'s cast-interrupt already
-/// has. A real dist raid boss (3404 "Tracker Captain Sharuk", level 23 — well
-/// under Lethal Blow's magicLevel 76, so the separate level gate doesn't
-/// interfere) takes `FatalBlow`'s damage but keeps its Force/CP-equivalent
-/// untouched: HP drops from the blow, but never gets forced to 1 or halved
-/// again on top of that by a landed Lethal.
 #[test]
 fn lethal_spares_a_raid_boss() {
     let (mut world, mut a_rx) = lethal_striker(5611);
@@ -510,7 +404,7 @@ fn lethal_spares_a_raid_boss() {
     drain(&mut a_rx);
     world.force_rolls(std::iter::repeat_n(0, 30));
     handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(344, false));
-    advance_world(&mut world, 30); // hitTime 1080 ms
+    advance_world(&mut world, 30);
 
     let hp_after = pvit(&world, npc_oid).cur_hp;
     assert!(
@@ -525,23 +419,6 @@ fn lethal_spares_a_raid_boss() {
     );
 }
 
-/// G34 S4 sub-slice 2: `PHYSICAL_SKILL_POWER` / `MAGICAL_SKILL_POWER`, the
-/// last multiplier a skill's damage passes through. Focus Skill Mastery (334)
-/// is the learnable physical source; the magical one is item-only here.
-///
-/// Java applies the physical stat from each `PhysicalAttack`-family *effect
-/// handler* but the magical one from **inside `calcMagicDam`**, so every
-/// caller of that function gets it, `HpDrain` included, even though `HpDrain`'s own
-/// handler never mentions the stat. Both damage paths are asserted for that
-/// reason.
-///
-/// **`SKILL_POWER_ADD` is added to a skill's power before the formula runs.**
-/// A nuke's damage is proportional to its power, so adding the skill's own
-/// power doubles it exactly; a physical skill's is `k·(pAtk·levelMod + power)`,
-/// so each equal step of the add raises it by the same amount.
-///
-/// One world, because loading the dist for every measurement made this the
-/// slowest test of the suite; the mob's HP is refilled before each.
 #[test]
 fn the_skill_power_stats_scale_a_skills_damage() {
     const POWER_STRIKE: i32 = 3;
@@ -612,14 +489,9 @@ fn the_skill_power_stats_scale_a_skills_damage() {
     );
 }
 
-/// **A nuke carries the caster's random-damage spread**, exactly as a swing
-/// does: `calcMagicDam`'s tail multiplies by
-/// `attacker.getRandomDamageMultiplier()`, `1 + Rnd.get(-r, r) / 100`. The
-/// same cast with the lowest, the middle and the highest roll.
 #[test]
 fn magic_damage_varies_with_the_casters_random_spread() {
     const HP: i32 = 100_000;
-    // The damage of one Wind Strike whose spread roll is `pick(r)`, and `r`.
     let nuke = |pick: fn(i32) -> i32| -> (f64, i32) {
         let (mut world, ..) = cast_test_world();
         let _a = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -630,8 +502,6 @@ fn magic_damage_varies_with_the_casters_random_spread() {
         let r = pcs(&world, 3001).random_dmg;
         handle_action(&mut world, 1, &action_body(3002, 0));
         handle_request_magic_skill_use(&mut world, 1, &magic_skill_use_body(1177, true));
-        // Launch at 35 ticks, finish at 40. The finish rolls the magic crit
-        // (d1000), `MagicFailures` (d100), then the spread.
         advance_ticks(&mut world, 39);
         let before = hp_of(&world, 3002) + pcp(&world, 3002).cur_cp;
         world.clear_forced_rolls();
@@ -657,9 +527,6 @@ fn magic_damage_varies_with_the_casters_random_spread() {
     );
 }
 
-/// `calcMagicDam`'s half-damage failure (the first `calcMagicSuccess` lost,
-/// the second won) tells a player caster `YOUR_ATTACK_HAS_FAILED`. The port
-/// sent 2280, which is `calcManaDam`'s line.
 #[test]
 fn a_half_failed_nuke_says_the_attack_failed() {
     use commons::system_messages::generated::DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC;
@@ -672,15 +539,15 @@ fn a_half_failed_nuke_says_the_attack_failed() {
     skill.id = 9903;
     skill.magic_type = 1;
     skill.activate_rate = -1;
-    skill.magic_level = 1; // the level-5 mob makes the success rate 97
+    skill.magic_level = 1;
     skill.effects = vec![SkillEffect::MagicalDamage {
         power: 10.0,
         debuff_modifier: 1.0,
         races: Vec::new(),
         race_modifier: 1.0,
     }];
-    // Magic crit (no), the first `calcMagicSuccess` (99: lost), the second
-    // (0: won, so the hit is halved rather than resisted).
+    // Rolls: magic crit, the first success check (99 loses), the second (0
+    // wins, so the hit is halved, not resisted).
     world.force_rolls([999, 99, 0]);
     effects::apply_skill_effects(&mut world, 3001, npc_oid, &skill);
     let out = drain(&mut a_rx);

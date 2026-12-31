@@ -1,6 +1,3 @@
-//! NPC HP/MP regeneration (G21 slice 6) — `CreatureStatus.doRegeneration` for
-//! the non-player half.
-
 use super::*;
 
 const PLAYER: i32 = 2001;
@@ -12,7 +9,6 @@ fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let mut made = combat_test_world();
     for (id, type_name) in [(MOB_ID, "Monster"), (RAID_ID, "RaidBoss")] {
         register_npc_vitals(&mut made.0, id, type_name, 20, 1000.0, 500.0);
-        // 8.5 is the most common hpRegen in the datapack (5467 templates).
         edit_npc(&mut made.0, id, |t| {
             (t.base_hp_reg, t.base_mp_reg) = (8.5, 2.0);
         });
@@ -23,9 +19,8 @@ fn regen_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
 fn place(world: &mut World, npc_id: i32, cur_hp: f64) -> i32 {
     add_test_npc(world, NPC_OID, npc_id, "Monster", 20, 100, 0, 0);
     let v = world.vitals_mut(NPC_OID);
-    // `add_test_npc` hard-codes a 100/50 pool; raise it *before* setting the
-    // current values, or `cur_hp` lands above `max_hp` and the regen tick
-    // (rightly) treats the mob as already full.
+    // `add_test_npc` hard-codes a 100/50 pool; raise the maximum before the
+    // current values, or the mob counts as full.
     v.max_hp = 1000;
     v.max_mp = 500;
     v.cur_hp = cur_hp;
@@ -33,14 +28,10 @@ fn place(world: &mut World, npc_id: i32, cur_hp: f64) -> i32 {
     NPC_OID
 }
 
-/// Fire `n` regen beats on every wounded NPC (the formula, not the task phase).
 fn regen(world: &mut World, n: usize) {
     beats(world, n, crate::game_loop::stats::regen::regen_all_npcs_now);
 }
 
-/// NPC regen is the bare template value — no levelMod, no CON bonus, no
-/// standing multiplier (all of those live inside Java's `isPlayer()` branch) —
-/// times the configured multiplier, which is a raid boss's own.
 #[test]
 fn a_wounded_npc_heals_at_its_template_rate() {
     for (label, npc_id, raid_multiplier, healed_to) in [
@@ -77,9 +68,7 @@ fn regen_stops_at_full_hp_and_never_starts_on_a_corpse() {
 
 #[test]
 fn regen_continues_during_combat() {
-    // Java's regen task never checks an in-combat flag — it only stops when
-    // dead or full. A high-regen boss therefore makes a long fight a DPS race,
-    // which is the intended retail behaviour, not an oversight.
+    // NPCs regenerate in combat too: regen stops only when dead or full.
     let (mut world, _db, _l) = regen_world();
     let _out = ingame_caster(&mut world, CID, PLAYER, 0, 0);
     let oid = place(&mut world, MOB_ID, 500.0);
@@ -93,9 +82,6 @@ fn regen_continues_during_combat() {
     assert_eq!(hp(&world, oid), 508.5, "an engaged mob still regenerates");
 }
 
-/// Nearby clients get the refreshed HP bar of a healing mob, and nothing about
-/// one at full HP/MP: every such NPC in the world would otherwise emit a
-/// `StatusUpdate` every 3 s, tens of thousands of packets for no visible change.
 #[test]
 fn only_a_healing_mob_broadcasts_its_hp_bar() {
     let (mut world, _db, _l) = regen_world();
@@ -117,7 +103,6 @@ fn only_a_healing_mob_broadcasts_its_hp_bar() {
     );
 }
 
-/// `<vitals hpRegen mpRegen>`: both rates reach the template, each its own.
 #[test]
 fn a_template_reads_both_regen_rates() {
     let data = with_datapack_file(
@@ -131,10 +116,7 @@ fn a_template_reads_both_regen_rates() {
     assert_eq!((t.base_hp_reg, t.base_mp_reg), (8.5, 3.25));
 }
 
-/// Round 8: `RegenHPFinalizer` / `RegenMPFinalizer` end in
-/// `Stat.defaultValue(creature, stat, baseValue)` for an NPC as well, so an
-/// `HpRegen` / `MpRegen` buff moves a mob's rate: the template's 8.5 under a
-/// +100 % pump and a flat +1.5 is `8.5 × 2 + 1.5` = 18.5 per tick; MP 2 × 2 = 4.
+/// 8.5 × 2 (the +100 %) + 1.5 = 18.5 HP per tick; MP 2 × 2 = 4.
 #[test]
 fn regen_buffs_move_an_npcs_rate() {
     use data::model::stats::{Stat, StatModifierType};

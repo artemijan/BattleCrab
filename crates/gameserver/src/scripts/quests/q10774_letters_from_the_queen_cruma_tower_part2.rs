@@ -1,17 +1,10 @@
-//! Letters from the Queen: Cruma Tower, Part 2 (10774) — port of
-//! `dist/game/data/scripts/quests/Q10774_LettersFromTheQueenCrumaTowerPart2/`,
-//! a `LetterQuest`: Queen Navari's letter sends an Ertheia of level 46–50
-//! to Sylvain in Dion, who sends them on to Rombel at Cruma Tower.
-
 use crate::scripts::letters_from_the_queen::{Answers, QueenLetter};
 use crate::scripts::quests::letter_quest::{Letter, Mark};
 
 pub const QUEST_NAME: &str = "Q10774_LettersFromTheQueenCrumaTowerPart2";
 
-// NPCs
 const SYLVAIN: i32 = 30070;
 const ROMBEL: i32 = 30487;
-// Items
 const SOE_DION_TOWN: i32 = 39595;
 const SOE_CRUMA_TOWER: i32 = 39596;
 

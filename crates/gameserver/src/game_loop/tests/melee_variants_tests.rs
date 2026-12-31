@@ -1,5 +1,3 @@
-//! Multi-hit melee swings (G20): dual-weapon split hits and the polearm sweep.
-
 use super::*;
 
 use data::item_data::kinds::{ItemKind, WeaponType};
@@ -23,7 +21,6 @@ fn weapon_template(item_id: i32, radius: i32, angle: i32) -> ItemTemplate {
 
 pub(super) fn melee_world() -> (World, db::CmdRx, UnboundedReceiver<LoginLinkCommand>) {
     let (mut world, db, l) = cast_test_world();
-    // Real geometry: a polearm reaches 66 with a 120° arc; a sword 40/120.
     world
         .data
         .item_data
@@ -65,14 +62,11 @@ pub(super) fn equip(world: &mut World, item_id: i32) {
     );
 }
 
-/// Grant Polearm Mastery's `ATTACK_COUNT_MAX` bonus directly (skill 216 is
-/// `HitNumber` amount 5 → 4 extra targets beyond the base 1).
+/// Skill 216 is `HitNumber` amount 5: 4 extra targets beyond the base 1.
 fn grant_hit_number(world: &mut World, extra: f64) {
     set_add_modifier(world, ATTACKER, Stat::AttackCountMax, extra);
 }
 
-/// The hits carried by the Attack packet: `(target_id, damage)`, first inline
-/// then the additional-hit block.
 fn attack_hits(pkts: &[Vec<u8>]) -> Vec<(i32, i32)> {
     let pkt = pkts
         .iter()
@@ -102,12 +96,6 @@ fn attack_hits(pkts: &[Vec<u8>]) -> Vec<(i32, i32)> {
     out
 }
 
-// ---------------------------------------------------------------------------
-
-/// A **dual** weapon strikes the main target twice, each hit at half damage
-/// and **independently rolled** (Java calls `generateHit` twice): pin one
-/// crit and one plain hit through the forced-roll tape — under the old
-/// shared-roll shape the two damages could never differ.
 #[test]
 fn dual_weapon_strikes_twice_with_independent_rolls() {
     let (mut world, _db, _l) = melee_world();
@@ -116,9 +104,8 @@ fn dual_weapon_strikes_twice_with_independent_rolls() {
     add_test_npc(&mut world, NPC_OID, 20001, "Monster", 5, 40, 0, 0);
     drain(&mut out);
 
-    // Per hit: miss(1000), crit(100), random-damage (the mob holds no
-    // shield, so no shield roll). Hit 1 crits (roll 0), hit 2 doesn't (roll
-    // 99); everything else identical.
+    // Rolls per hit: miss (1000), crit (100), random damage; the mob holds no
+    // shield, so there is no shield roll.
     world.force_rolls([0, 0, 0, 0, 99, 0]);
     combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
     world.clear_forced_rolls();
@@ -136,7 +123,6 @@ fn dual_weapon_strikes_twice_with_independent_rolls() {
     assert!(hits[1].1 > 0, "the plain half still lands");
 }
 
-/// A single-handed weapon still swings once.
 #[test]
 fn single_weapon_strikes_once() {
     let (mut world, _db, _l) = melee_world();
@@ -149,14 +135,8 @@ fn single_weapon_strikes_once() {
     assert_eq!(attack_hits(&drain(&mut out)).len(), 1);
 }
 
-/// The polearm sweep: gated on `ATTACK_COUNT_MAX` (Polearm Mastery), not on
-/// the weapon type, capped by it, and held to the weapon's radius (66) and arc
-/// (120°). **Focus Attack (317)** trades it away: until G34 S4 the toggle was
-/// a pure bonus, the sweep it gives up still happening.
 #[test]
 fn a_polearm_sweeps_its_arc_with_mastery_only() {
-    // The mobs hit, as indexes into `at` (their x); the attacker faces +x and
-    // swings at the first.
     let swing = |extra: f64, focus: f64, at: &[i32]| -> Vec<i32> {
         let (mut world, _db, _l) = melee_world();
         let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
@@ -179,7 +159,6 @@ fn a_polearm_sweeps_its_arc_with_mastery_only() {
             .map(|(target, _)| target - NPC_OID)
             .collect()
     };
-    // Skill 216 is `HitNumber` amount 5: 4 extra targets beyond the base 1.
     assert_eq!(
         swing(4.0, 0.0, &[40, 55, 900]),
         [0, 1],
@@ -192,9 +171,6 @@ fn a_polearm_sweeps_its_arc_with_mastery_only() {
     assert_eq!((capped.len(), capped[0]), (2, 0), "the base and one extra");
 }
 
-/// Each swept target gets a `generateHit` of its own: the main target's hit
-/// lands while the neighbour's own miss roll misses — the extra hit no longer
-/// copies the main one.
 #[test]
 fn each_swept_target_rolls_its_own_hit() {
     let (mut world, _db, _l) = melee_world();
@@ -206,8 +182,8 @@ fn each_swept_target_rolls_its_own_hit() {
     world.position_mut(ATTACKER).heading = 0;
     drain(&mut out);
 
-    // Main: lands (0), no crit (99), random 0 (no shield, no shield roll).
-    // Neighbour: its miss roll (999) misses.
+    // Main target: lands (0), no crit (99), random 0; the neighbour's miss roll
+    // (999) misses.
     world.force_rolls([0, 99, 0, 999]);
     combat::do_auto_attack(&mut world, ATTACKER, NPC_OID);
     world.clear_forced_rolls();
@@ -218,10 +194,6 @@ fn each_swept_target_rolls_its_own_hit() {
     assert_eq!(hits[1], (NPC_OID + 1, 0), "the neighbour's own roll missed");
 }
 
-/// Java `doAutoAttack`: `!isPlayable() && isAttackDisabled()` refuses an NPC
-/// still mid-swing (`isAttackingNow()`). The guard AI thinks on every event,
-/// so without it a guard fighting a monster re-swung several times a tick —
-/// one `Attack` broadcast per call, the client restarting the animation each.
 #[test]
 fn npc_mid_swing_does_not_swing_again() {
     const GUARD: i32 = 0x4000_0100;
@@ -253,8 +225,6 @@ fn npc_mid_swing_does_not_swing_again() {
     assert_eq!(swings(&mut out), 1, "the next swing once it ended");
 }
 
-/// [`ATTACKER`] with a sword whose template says `isAttackWeapon="false"`, and a
-/// monster [`NPC_OID`] in reach of it; nothing waits in the queue.
 pub(super) fn holding_a_non_attack_weapon() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, _db, _l) = melee_world();
     let mut out = ingame_caster(&mut world, CID, ATTACKER, 0, 0);
@@ -268,10 +238,6 @@ pub(super) fn holding_a_non_attack_weapon() -> (World, UnboundedReceiver<bytes::
     (world, out)
 }
 
-/// Round 8: `Creature.doAttack` refuses a non-GM swing with an
-/// `isAttackWeapon="false"` weapon (the flags, the corroded rods): the
-/// fishing-rod line for a rod, "That weapon cannot perform any attacks."
-/// otherwise — no Attack packet.
 #[test]
 fn a_non_attack_weapon_cannot_swing() {
     let (mut world, mut out) = holding_a_non_attack_weapon();
@@ -295,9 +261,7 @@ fn a_non_attack_weapon_cannot_swing() {
     );
 }
 
-/// Round 8: `SkillCaster.checkUseConditions` — a non-GM holding a
-/// `useWeaponSkillsOnly="true"` weapon may cast only its NORMAL item skills;
-/// one with no `<skills>` at all (Java's null list) gates nothing.
+/// A `useWeaponSkillsOnly` weapon with no `<skills>` at all gates nothing.
 #[test]
 fn a_weapon_skills_only_weapon_refuses_other_skills() {
     let (mut world, _db, _l) = melee_world();
@@ -314,7 +278,6 @@ fn a_weapon_skills_only_weapon_refuses_other_skills() {
             .has_component::<data::model::components::combat::Casting>(&ATTACKER)
     };
 
-    // No `<skills>` on the weapon: the cast starts.
     crate::game_loop::skills::cast::use_magic(&mut world, CID, ATTACKER, 1068, false, false);
     assert!(casting(&world), "a weapon without skills gates nothing");
     crate::game_loop::skills::cast::stop_casting(&mut world, ATTACKER);

@@ -1,6 +1,3 @@
-//! World chat — `handlers/chathandlers/ChatWorld` + `DailyTaskManager
-//! .resetWorldChatPoints`.
-
 use super::*;
 use crate::game_loop::social::chat;
 use data::enums::ChatType;
@@ -12,9 +9,6 @@ fn world_body(text: &str) -> Vec<u8> {
     say2_body(text, ChatType::World.client_id(), None)
 }
 
-/// Everything world chat needs that `dummy_char` does not give: a level over
-/// the dist's minimum, and the `PlayerVariables` component the quota counter
-/// lives in (a bare test player is spawned without one).
 fn set_up_speaker(world: &mut World, oid: i32, level: i32) {
     world.player_mut(oid).level = level;
     world
@@ -22,8 +16,6 @@ fn set_up_speaker(world: &mut World, oid: i32, level: i32) {
         .add_components(&oid, PlayerVariables::default());
 }
 
-/// A speaker at the origin (client 1) and a listener at `place` (client 2),
-/// both of level 40; nothing waits in either queue.
 fn speaker_and_listener(
     (x, y, z): (i32, i32, i32),
 ) -> (
@@ -46,18 +38,11 @@ fn used(world: &World, oid: i32) -> i32 {
     vars.map_or(0, |v| v.get_int(WORLD_CHAT_USED, 0))
 }
 
-/// Pull the `i32` payload out of the one `ExWorldChatCnt` in a packet batch.
 fn quota_left(pkts: &[Vec<u8>]) -> Option<i32> {
     let p = pkts.iter().find(|p| is_ex(p, opcodes::EX_WORLD_CHAT_CNT))?;
     commons::network::PacketReader::new(&p[3..]).read_i32()
 }
 
-/// The happy path: the line reaches *every* online player including the
-/// speaker, a point is spent, and the speaker alone is told what is left.
-///
-/// The broadcast is deliberately unfiltered by distance or region — world chat
-/// is the one channel with no locality rule, so a listener parked at the far
-/// corner of the map must still hear it.
 #[test]
 fn a_world_chat_line_reaches_every_online_player_and_spends_a_point() {
     let (mut world, mut speaker_rx, mut listener_rx) = speaker_and_listener((900_000, 900_000, 0));
@@ -65,7 +50,6 @@ fn a_world_chat_line_reaches_every_online_player_and_spends_a_point() {
     chat::handle_say2(&mut world, 1, &world_body("hello world"));
 
     let heard = drain(&mut listener_rx);
-    // A listener on the other side of the map still hears world chat.
     let say = packet_of(&heard, opcodes::SAY2);
     let (oid, ty, name, text, _) = parse_creature_say(say);
     assert_eq!(
@@ -91,18 +75,10 @@ fn a_world_chat_line_reaches_every_online_player_and_spends_a_point() {
     );
 }
 
-/// The three refusals, each with its own message, and none of them spending a
-/// point or reaching anyone.
-///
-/// **Order matters**: Java checks the level *before* the quota, so an
-/// under-levelled character with a spent quota is told to level up. Asserting
-/// the level case while `used` is already at the cap is what pins that order —
-/// swap the two branches and this case reports the quota message instead.
 #[test]
 fn level_quota_and_reuse_each_refuse_with_their_own_message() {
     let (mut world, mut rx, mut listener_rx) = speaker_and_listener((0, 0, 0));
 
-    // --- Under the minimum level, with the quota also exhausted. ---
     world.player_mut(2001).level = 39;
     world
         .comp_mut::<PlayerVariables>(2001)
@@ -116,7 +92,6 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
     );
     assert!(drain(&mut listener_rx).is_empty(), "nothing broadcast");
 
-    // --- Level restored, quota still spent. ---
     world.player_mut(2001).level = 40;
     chat::handle_say2(&mut world, 1, &world_body("no points"));
     assert_eq!(
@@ -125,7 +100,6 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
     );
     assert!(drain(&mut listener_rx).is_empty(), "nothing broadcast");
 
-    // --- Quota restored: the line lands, then the reuse window bites. ---
     world
         .comp_mut::<PlayerVariables>(2001)
         .set_int(WORLD_CHAT_USED, 0);
@@ -150,10 +124,6 @@ fn level_quota_and_reuse_each_refuse_with_their_own_message() {
     );
 }
 
-/// `WorldChatEnabled = False` makes the channel vanish **silently** — Java's
-/// first line is a bare `return`, with no notice to the speaker. A test that
-/// only checked "nothing was broadcast" would also pass if the port sent a
-/// refusal message, so the speaker's own stream is asserted empty too.
 #[test]
 fn the_disabled_channel_is_silent_not_refused() {
     let (mut world, mut rx, mut listener_rx) = speaker_and_listener((0, 0, 0));
@@ -169,7 +139,6 @@ fn the_disabled_channel_is_silent_not_refused() {
     assert_eq!(used(&world, 2001), 0);
 }
 
-/// A jailed speaker is refused (`JailDisableChat`), and a GM is not.
 #[test]
 fn jail_silences_world_chat_unless_gm() {
     let (mut world, mut rx, mut listener_rx) = speaker_and_listener((0, 0, 0));
@@ -182,7 +151,7 @@ fn jail_silences_world_chat_unless_gm() {
     );
     commons::assert_empty!(drain(&mut listener_rx));
 
-    // `!activeChar.isGM()` — access level 100 is a GM on this dist.
+    // Access level 100 is a GM on this dist.
     world.data.admin = data::AdminData::load_from(data::DIST_GAME).into();
     world.player_mut(2001).access_level = 100;
     chat::handle_say2(&mut world, 1, &world_body("gm speaking"));
@@ -192,10 +161,6 @@ fn jail_silences_world_chat_unless_gm() {
     );
 }
 
-/// The daily reset clears the counter for the online population in memory,
-/// tells each of them their refreshed quota, and fires the one UPDATE that
-/// covers the offline rows. With the channel off it is a no-op in **both**
-/// halves: Java returns before the UPDATE as well as before the in-memory loop.
 #[test]
 fn the_daily_reset_clears_the_quota_only_while_the_channel_is_on() {
     for enabled in [true, false] {

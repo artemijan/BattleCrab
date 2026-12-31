@@ -1,6 +1,3 @@
-//! Chat, parties, party and clan invitations, friends, and the `Custom/*.ini`
-//! commands and gates.
-
 use super::visibility_tests::players_at;
 use super::*;
 use crate::game_loop;
@@ -8,15 +5,11 @@ use crate::game_loop::character::player_info;
 use crate::game_loop::party;
 use data::model::components::social::{PendingPartnerRequest, RequestKind};
 
-/// `SAY2` from `client_id`: `chat_type` 0 general, 1 shout, 2 whisper to
-/// `target`, 3 party, 4 clan.
 fn say_as(world: &mut World, client_id: u32, text: &str, chat_type: i32, target: Option<&str>) {
     let line = say2_body(text, chat_type, target);
     send(world, client_id, cop::SAY2, line);
 }
 
-/// Players 3001, 3002, … on clients 1, 2, …, each at one of `xs`; nothing waits
-/// in their queues.
 pub(super) fn players_along<const N: usize>(
     xs: [i32; N],
 ) -> (World, [UnboundedReceiver<bytes::Bytes>; N]) {
@@ -25,8 +18,6 @@ pub(super) fn players_along<const N: usize>(
     (world, rxs)
 }
 
-/// Players 3001, 3002 and 3003 on clients 1, 2 and 3, 100 units apart, in one
-/// party that 3001 leads; its id, and their emptied queues.
 fn party_of_three() -> (World, u32, [UnboundedReceiver<bytes::Bytes>; 3]) {
     let (mut world, rxs) = players_along([0, 100, 200]);
     let party_id = make_party(&mut world, &[3001, 3002, 3003], LootRule::FindersKeepers);
@@ -38,8 +29,6 @@ fn invite_to_party(world: &mut World, client_id: u32, name: &str) {
     send(world, client_id, cop::REQUEST_JOIN_PARTY, body);
 }
 
-/// General chat reaches the speaker and players within 1250 units, but not a
-/// region-adjacent player standing further away.
 #[test]
 fn general_chat_is_scoped_to_1250_units() {
     let (mut world, [mut a_rx, mut b_rx, mut c_rx]) = players_along([0, 1000, 2000]);
@@ -62,9 +51,6 @@ fn general_chat_is_scoped_to_1250_units() {
     );
 }
 
-/// Whisper: case-insensitive name lookup, receiver gets the message with the
-/// relation-mask tail (mask 0 + sender level), sender gets the `->Name` echo;
-/// whispering to a name that isn't online answers SM 145.
 #[test]
 fn whisper_delivers_echoes_and_rejects_offline() {
     let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 500]);
@@ -94,10 +80,6 @@ fn whisper_delivers_echoes_and_rejects_offline() {
     );
 }
 
-/// Shout/trade use map-region buckets; with no map regions loaded everyone
-/// shares Java's fallback bucket, so even a far player hears it. Party/clan
-/// chat without the group answers the "you are not in a …" SMs, and an
-/// over-long line gets the spam warning.
 #[test]
 fn shout_reaches_region_bucket_and_groupless_chats_reject() {
     let (mut world, [mut a_rx, mut c_rx]) = players_along([0, 60_000]);
@@ -136,9 +118,6 @@ fn shout_reaches_region_bucket_and_groupless_chats_reject() {
     );
 }
 
-/// `UserInfo.calculateRelation` (via `player_info::calculate_relation`): the party
-/// and clan bits, driven off the `PartyRef` component and the `Player`'s clan
-/// fields. The siege bit (0x80) is unported, so it never sets.
 #[test]
 fn relation_reflects_party_and_clan() {
     let (mut world, ..) = test_world();
@@ -146,13 +125,11 @@ fn relation_reflects_party_and_clan() {
     let _b = ingame_player(&mut world, 2, 3002, 0, 0, 0);
     let snapshot = |w: &World, oid: i32| w.player(oid).clone();
 
-    // Solo, clanless → 0.
     assert_eq!(
         player_info::calculate_relation(&world, &snapshot(&world, 3001)),
         0
     );
 
-    // Clan member + leader → 0x20 | 0x40.
     {
         let p = world.player_mut(3001);
         p.clan_id = 7;
@@ -163,15 +140,12 @@ fn relation_reflects_party_and_clan() {
         0x20 | 0x40
     );
 
-    // Clan member, not leader → 0x20.
     world.player_mut(3001).clan_leader = false;
     assert_eq!(
         player_info::calculate_relation(&world, &snapshot(&world, 3001)),
         0x20
     );
 
-    // Party leader (3001 first) → adds 0x08 | 0x10; the non-leader member
-    // (3002, clanless) gets 0x08 only.
     make_party(&mut world, &[3001, 3002], LootRule::FindersKeepers);
     assert_eq!(
         player_info::calculate_relation(&world, &snapshot(&world, 3001)),
@@ -183,9 +157,6 @@ fn relation_reflects_party_and_clan() {
     );
 }
 
-/// The invite → accept happy path: SM 105 + `AskJoinParty`, then JoinParty(1),
-/// the window packets on both sides, the joined SMs, and a live party with
-/// the leader first.
 #[test]
 fn party_invite_accept_builds_party_and_windows() {
     let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 100]);
@@ -243,7 +214,6 @@ fn party_invite_accept_builds_party_and_windows() {
     }
     let b_sms = ids_after_opcode(&b_pkts, server_packets::opcodes::SYSTEM_MESSAGE);
     assert!(b_sms.contains(&server_packets::sm_ids::YOU_HAVE_JOINED_S1_S_PARTY));
-    // `broadcastToPartyMembers(player, msg)`: the others hear of the joiner.
     assert!(!b_sms.contains(&server_packets::sm_ids::C1_HAS_JOINED_THE_PARTY));
 
     assert_eq!(world.parties.len(), 1);
@@ -267,9 +237,6 @@ fn party_invite_accept_builds_party_and_windows() {
     );
 }
 
-/// `PartyInviteTimeout` reaches the invited client, a decline sent as its bar
-/// runs out is still heard (1 s is left for it), and an invite left unanswered
-/// goes after that: both request slots clear and the embryo party is dropped.
 #[test]
 fn party_invite_timeout_is_the_configured_one() {
     let (mut world, ..) = test_world();
@@ -313,8 +280,6 @@ fn party_invite_timeout_is_the_configured_one() {
     assert!(world.parties.is_empty(), "the unborn party is dropped");
 }
 
-/// Declining the first invite answers JoinParty(0) and dissolves the embryo
-/// party.
 #[test]
 fn a_declined_party_invite_leaves_no_party() {
     let (mut world, [mut a_rx, _b_rx]) = players_along([0, 100]);
@@ -340,7 +305,6 @@ fn a_declined_party_invite_leaves_no_party() {
     assert!(!world.objects.has_component::<PartyRef>(&3001));
 }
 
-/// Who may not be invited, or not invite, and what the inviter is told.
 #[test]
 fn a_refused_party_invite_names_its_reason() {
     use server_packets::sm_ids;
@@ -385,8 +349,6 @@ fn a_refused_party_invite_names_its_reason() {
     }
 }
 
-/// An invitee who leaves the world unanswered: the inviter is told as for a
-/// decline and can invite again.
 #[test]
 fn party_invitee_leaving_tells_the_inviter() {
     let (mut world, [mut a_rx, _b_rx]) = players_along([0, 100]);
@@ -402,7 +364,6 @@ fn party_invitee_leaving_tells_the_inviter() {
     assert!(world.parties.is_empty());
 }
 
-/// Leaving a 2-member party disbands it (SM 203 + window clear on both).
 #[test]
 fn party_withdrawal_two_members_disbands() {
     let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 100]);
@@ -425,9 +386,6 @@ fn party_withdrawal_two_members_disbands() {
     assert!(!world.objects.has_component::<PartyRef>(&3002));
 }
 
-/// The leader disconnecting transfers leadership (SM 1384 + window rebuild),
-/// and `RequestChangePartyLeader` swaps slot 0; naming the current leader
-/// answers SM 1401.
 #[test]
 fn the_party_lead_passes_on_by_logout_and_by_choice() {
     let (mut world, party_id, [_a_rx, mut b_rx, mut c_rx]) = party_of_three();
@@ -445,7 +403,6 @@ fn the_party_lead_passes_on_by_logout_and_by_choice() {
     );
     assert_eq!(world.parties[&party_id].members, vec![3002, 3003]);
 
-    // Only the leader's request counts, so the repeat comes from the new one.
     send_ex(&mut world, 2, 0x0C, &name_body("P3003"));
     assert_eq!(world.parties[&party_id].members, vec![3003, 3002]);
     drain(&mut c_rx);
@@ -456,8 +413,6 @@ fn the_party_lead_passes_on_by_logout_and_by_choice() {
     ));
 }
 
-/// Ousting sends SM 202/201 and the delete entry; from a party of two it
-/// disbands the party instead.
 #[test]
 fn an_ousted_member_leaves_the_party_and_a_pair_disbands() {
     let (mut world, party_id, [_a_rx, mut b_rx, mut c_rx]) = party_of_three();
@@ -494,13 +449,10 @@ fn an_ousted_member_leaves_the_party_and_a_pair_disbands() {
     assert!(world.parties.is_empty());
 }
 
-/// Loot-rule voting: unanimous yes applies the rule (ExSetPartyLooting(1) +
-/// SM 3138), the 15 s timeout cancels (ExSetPartyLooting(0) + SM 3137).
 #[test]
 fn party_loot_change_vote_and_timeout() {
     let (mut world, party_id, [mut a_rx, mut b_rx, _c_rx]) = party_of_three();
 
-    // Leader proposes Random (1): members get the FE:C0 ask, leader SM 3135.
     send_ex(&mut world, 1, 0x75, &int_body(1));
     assert!(ids_after_opcode(&drain(&mut b_rx), server_packets::opcodes::EX).contains(&0xC0));
     assert!(has_sm(
@@ -508,7 +460,6 @@ fn party_loot_change_vote_and_timeout() {
         server_packets::sm_ids::REQUESTING_APPROVAL_FOR_CHANGING_PARTY_LOOT_TO_S1
     ));
 
-    // Both members agree → applied everywhere.
     send_ex(&mut world, 2, 0x76, &int_body(1));
     send_ex(&mut world, 3, 0x76, &int_body(1));
     let a_pkts = drain(&mut a_rx);
@@ -522,7 +473,6 @@ fn party_loot_change_vote_and_timeout() {
     ));
     assert_eq!(world.parties[&party_id].distribution, LootRule::Random);
 
-    // Second proposal times out → cancelled, rule unchanged.
     send_ex(&mut world, 1, 0x75, &int_body(3));
     drain(&mut a_rx);
     advance_ticks(&mut world, 151);
@@ -534,7 +484,6 @@ fn party_loot_change_vote_and_timeout() {
     assert_eq!(world.parties[&party_id].distribution, LootRule::Random);
 }
 
-/// Party chat reaches exactly the members (speaker echo included).
 #[test]
 fn party_chat_reaches_members_only() {
     let (mut world, ..) = test_world();
@@ -553,8 +502,6 @@ fn party_chat_reaches_members_only() {
     assert!(drain(&mut c_rx).is_empty(), "non-member hears nothing");
 }
 
-/// A party member taking damage pushes `PartySmallWindowUpdate` (vitals
-/// flags) to the other members, not to themselves.
 #[test]
 fn party_vitals_piggyback_on_damage() {
     let (mut world, ..) = combat_test_world();
@@ -585,18 +532,15 @@ fn party_vitals_piggyback_on_damage() {
     );
 }
 
-/// The 12 s position broadcast reaches every member and keeps rescheduling
-/// while the party lives.
 #[test]
 fn party_position_broadcast_ticks() {
     let (mut world, [mut a_rx, mut b_rx]) = players_along([0, 100]);
-    // Through the real flow so the broadcast task starts.
     invite_to_party(&mut world, 1, "P3002");
     send(&mut world, 2, cop::REQUEST_ANSWER_JOIN_PARTY, int_body(1));
     drain(&mut a_rx);
     drain(&mut b_rx);
 
-    advance_ticks(&mut world, 61); // initial delay = period/2 = 6 s
+    advance_ticks(&mut world, 61); // The initial delay is half the period: 6 s.
     let a_pkts = drain(&mut a_rx);
     let pos = a_pkts
         .iter()
@@ -614,7 +558,6 @@ fn party_position_broadcast_ticks() {
         "keeps ticking"
     );
 
-    // Disband kills the task.
     on_packet(&mut world, 2, &[cop::REQUEST_WITH_DRAWAL_PARTY]);
     drain(&mut a_rx);
     advance_ticks(&mut world, 240);
@@ -627,9 +570,6 @@ fn party_position_broadcast_ticks() {
     );
 }
 
-/// A party kill splits XP/SP with Java's math: both level-5 members in range,
-/// killer deals all damage → base 2000 XP × 1.3 party bonus, level²-weighted
-/// (equal levels → 1300 each); SP likewise (100 × 1.3 / 2 = 65).
 #[test]
 fn party_kill_splits_xp_and_sp() {
     let (mut world, mut _db_rx, _link_rx) = combat_test_world();
@@ -641,21 +581,18 @@ fn party_kill_splits_xp_and_sp() {
     }
 
     let npc_oid = NPC_OID + 21;
-    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 30, 0, 0); // 100 HP
+    add_test_npc(&mut world, npc_oid, 40001, "Monster", 5, 30, 0, 0);
 
     handle_action(&mut world, 1, &action_body(npc_oid, 0));
     drain(&mut a_rx);
-    world.force_rolls([0, 99, 10]); // hit, no crit, ±0 damage
-    // Kill the drop roll chances deterministically: level-gap gate passes
-    // (roll 0), drop chance fails (roll ~1.0 impossible via forced_rolls —
-    // use the f64 hook by clearing the drop list instead).
+    world.force_rolls([0, 99, 10]);
     {
         let mut t = world.data.npc_data.get(40001).unwrap().clone();
         t.drop_list_death.clear();
         world.data.npc_data.insert_for_test(t);
     }
     handle_attack_request(&mut world, 1, &attack_request_body(npc_oid));
-    advance_world(&mut world, 12); // swing lands
+    advance_world(&mut world, 12);
 
     assert!(
         pvit(&world, npc_oid).dead || world.objects.get_component::<Vitals>(&npc_oid).is_none(),
@@ -673,7 +610,6 @@ fn party_kill_splits_xp_and_sp() {
     assert_eq!(b_sp, 65, "SP: 100 × 1.3 / 2");
 }
 
-/// A party of 3001, 3002 and, out of range, 3003, looting by turn; 3002's queue.
 fn looting_party() -> (World, u32, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = combat_test_world();
     let _a_rx = ingame_caster(&mut world, 1, 3001, 0, 0);
@@ -684,7 +620,6 @@ fn looting_party() -> (World, u32, UnboundedReceiver<bytes::Bytes>) {
     (world, party_id, b_rx)
 }
 
-/// `Party.distributeItem`: adena splits evenly among the members in range.
 #[test]
 fn party_adena_is_split_among_the_members_in_range() {
     let (mut world, party_id, _b_rx) = looting_party();
@@ -693,9 +628,8 @@ fn party_adena_is_split_among_the_members_in_range() {
     assert_eq!(held, [50, 50, 0], "out-of-range member gets nothing");
 }
 
-/// `BY_TURN` rotates the looter: the cursor starts at 0, so the first item goes
-/// to member index 1 (3002), and the next wraps past out-of-range 3003 back to
-/// 3001. The others see the "C1 has obtained" line.
+/// `BY_TURN` starts its cursor at 0, so the first item goes to member index 1
+/// (3002).
 #[test]
 fn by_turn_looting_rotates_past_the_member_out_of_range() {
     let (mut world, party_id, mut b_rx) = looting_party();
@@ -719,9 +653,6 @@ fn by_turn_looting_rotates_past_the_member_out_of_range() {
     ));
 }
 
-/// Invite → accept: `FriendAddRequest` popup, both sides' SMs +
-/// `FriendAddRequestResult`, both lists updated, one DB pair insert; the
-/// whisper relation mask then carries the friend bit.
 #[test]
 fn friend_invite_accept_and_whisper_mask() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
@@ -791,13 +722,11 @@ fn friend_invite_accept_and_whisper_mask() {
     }
     assert!(saw_insert, "friendship persisted");
 
-    // Whisper now carries the friend relation bit (receiver's view).
     say_as(&mut world, 1, "hey", 2, Some("P3002"));
     let (_, _, _, _, tail) = parse_creature_say(&drain(&mut b_rx)[0]);
     assert_eq!(tail, Some((0x01, 1)), "friend bit set");
 }
 
-/// Client 1's friend message to P3002.
 fn tell_friend(world: &mut World, text: &str) {
     let mut msg = PacketWriter::new();
     msg.write_string(text);
@@ -805,7 +734,6 @@ fn tell_friend(world: &mut World, text: &str) {
     send(world, 1, cop::REQUEST_SEND_FRIEND_MSG, msg.into_bytes());
 }
 
-/// Friend messages deliver only when the receiver friended the sender.
 #[test]
 fn a_friend_message_reaches_only_a_friend() {
     let (mut world, ..) = test_world();
@@ -834,9 +762,6 @@ fn a_friend_message_reaches_only_a_friend() {
     assert_eq!(r.read_string().unwrap(), "meet at giran");
 }
 
-/// Delete by name updates both sides' lists and rows, and drops the remover's
-/// memo on the ex-friend (`CharInfoTable.removeFriendMemo`); a name that is no
-/// friend answers SM 171.
 #[test]
 fn a_deleted_friend_is_gone_on_both_sides() {
     let (mut world, _db_tx, mut db_rx, _link_rx) = test_world();
@@ -886,14 +811,11 @@ fn a_deleted_friend_is_gone_on_both_sides() {
     ));
 }
 
-/// Enter world sends the real `L2FriendList` and pings online friends with
-/// SM 503 + `FriendStatus(ONLINE)`; leaving pings `FriendStatus(OFFLINE)`.
 #[test]
 fn friend_login_logout_notifications() {
     let (mut world, ..) = test_world();
     let mut a_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
     {
-        // A has B friended (for display); B's own list drives the pings.
         let p = FriendInfo {
             char_id: 3002,
             name: "P3002".into(),
@@ -904,7 +826,6 @@ fn friend_login_logout_notifications() {
     }
     drain(&mut a_rx);
 
-    // B enters the world with A on their friend list.
     let mut chr = dummy_char(3002, "P3002");
     chr.x = 100;
     chr.friends = vec![FriendInfo {
@@ -935,16 +856,12 @@ fn friend_login_logout_notifications() {
     let status = packet_of(&a_pkts, server_packets::opcodes::FRIEND_STATUS);
     assert_eq!(i32_at(status, 1), 1, "MODE_ONLINE");
 
-    // B logs out → A gets the offline ping.
     on_packet(&mut world, 2, &[cop::LOGOUT]);
     let a_pkts = drain(&mut a_rx);
     let status = packet_of(&a_pkts, server_packets::opcodes::FRIEND_STATUS);
     assert_eq!(i32_at(status, 1), 0, "MODE_OFFLINE");
 }
 
-/// A whisper to a player in silence mode (the GM toggle, Java `_silenceMode`)
-/// is answered as if they were absent — `THAT_PLAYER_IS_NOT_ONLINE`, not the
-/// message-refusal notice — and nothing is delivered to the receiver.
 #[test]
 fn whisper_to_silenced_player_is_refused() {
     let (mut world, mut recv_rx, mut sender_rx) = with_gm_and_other(6482, 6481);
@@ -956,7 +873,6 @@ fn whisper_to_silenced_player_is_refused() {
     f.silence = true;
     world.objects.add_components(&6482, f);
 
-    // Whisper (chat type 2) to "P6482".
     say_as(&mut world, 2, "hi", 2, Some("P6482"));
     let sender_pkts = drain(&mut sender_rx);
     assert!(
@@ -975,16 +891,12 @@ fn whisper_to_silenced_player_is_refused() {
     );
 }
 
-/// Player 3001 alone in a world that has the `.online` command.
 fn with_online_command() -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, [rx]) = players_along([0]);
     world.cfg.custom_misc.online_command = true;
     (world, rx)
 }
 
-/// `.online` reports the in-game population, with Java's singular/plural split.
-/// Gated on `EnableOnlineCommand`: with the flag off the line is *said* instead,
-/// because Java's `MasterHandler` never registers the handler.
 #[test]
 fn the_online_command_counts_players() {
     let (mut world, mut a_rx) = with_online_command();
@@ -1001,7 +913,6 @@ fn the_online_command_counts_players() {
         "a voiced command is never broadcast as chat"
     );
 
-    // A second player flips it to the plural form.
     let mut b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
     drain(&mut a_rx);
     drain(&mut b_rx);
@@ -1014,7 +925,6 @@ fn the_online_command_counts_players() {
         Some("There are 2 players online!")
     );
 
-    // Flag off → not a command any more, so it goes out as ordinary chat.
     world.cfg.custom_misc.online_command = false;
     drain(&mut a_rx);
     say(&mut world, ".online");
@@ -1024,10 +934,6 @@ fn the_online_command_counts_players() {
     );
 }
 
-/// Java `Say2` publishes the line's item links before the channel handler —
-/// and `ChatGeneral` is where the voiced-command lookup lives — so a voiced
-/// line linking an item the speaker does not own is dropped whole, command
-/// and all. The lookup used to run first and act on it anyway.
 #[test]
 fn a_voiced_command_with_a_bad_item_link_is_dropped() {
     let (mut world, mut a_rx) = with_online_command();
@@ -1044,9 +950,6 @@ fn a_voiced_command_with_a_bad_item_link_is_dropped() {
     );
 }
 
-/// `Config.L2WALKER_PROTECTION`: a **whisper** opening with an `L2Walker` verb
-/// gets its sender kicked. Ordinary chat with the same text does not — Java
-/// gates the check on `ChatType.WHISPER`.
 #[test]
 fn a_walker_whisper_kicks_the_sender() {
     let (mut world, ..) = test_world();
@@ -1055,21 +958,15 @@ fn a_walker_whisper_kicks_the_sender() {
     let _b_rx = ingame_player(&mut world, 2, 3002, 100, 0, 0);
     drain(&mut a_rx);
 
-    // General chat with a bot verb is left alone.
     say(&mut world, "USESKILL 1177");
     assert!(world.clients.contains_key(&1), "still connected");
 
-    // The same text whispered is an emulator giveaway — the punish task warns
-    // at once and kicks 5 seconds later (Java `handleIllegalPlayerAction`).
     say_as(&mut world, 1, "USESKILL 1177", 2, Some("P3002"));
     assert!(world.clients.contains_key(&1), "warned but not yet kicked");
     advance_ticks(&mut world, 51);
     assert!(!world.clients.contains_key(&1), "kicked");
 }
 
-/// `Custom/BossAnnouncements.ini` — a raid boss spawning is announced to
-/// everyone, in chat and on screen. An ordinary monster is not, and a boss
-/// spawned as somebody's **minion** is a reinforcement rather than an event.
 #[test]
 fn a_boss_spawn_is_announced_server_wide() {
     let (mut world, ..) = test_world();
@@ -1092,11 +989,9 @@ fn a_boss_spawn_is_announced_server_wide() {
     };
     let silent = |out: &[Vec<u8>]| !out.iter().any(|p| contains_utf16(p, "has spawned!"));
 
-    // An ordinary mob is silent.
     game_loop::npc::spawn::spawn_npc_at(&mut world, 20001, 0, 0, 0, 0);
     assert!(silent(&drain(&mut rx)), "no line for a plain monster");
 
-    // The raid boss announces itself twice: chat + on screen.
     game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
     let out = drain(&mut rx);
     assert!(
@@ -1108,9 +1003,6 @@ fn a_boss_spawn_is_announced_server_wide() {
         "and the on-screen one"
     );
 
-    // A boss spawned **as a minion** stays quiet — suppression lives at the
-    // call site, because `MinionOf` can only be attached after the entity
-    // exists (see `spawn_minion_npc_at`).
     game_loop::npc::spawn::spawn_minion_npc_at(&mut world, 25001, 0, 0, 0, 0, None)
         .expect("spawned");
     assert!(
@@ -1118,16 +1010,12 @@ fn a_boss_spawn_is_announced_server_wide() {
         "a minion is a reinforcement, not an event"
     );
 
-    // The grand bosses' flag is not the raid bosses'.
     world.cfg.boss_announcements.raidboss_spawn = false;
     world.cfg.boss_announcements.grandboss_spawn = true;
     game_loop::npc::spawn::spawn_npc_at(&mut world, 25001, 0, 0, 0, 0).expect("spawned");
     assert!(silent(&drain(&mut rx)), "the flag gates it");
 }
 
-/// `Creature.doDie`'s twin of the spawn line: a raid boss falling is
-/// announced in chat and on screen under `RaidBossDefeatAnnouncements`, and
-/// not otherwise.
 #[test]
 fn a_boss_defeat_is_announced_server_wide() {
     let (mut world, ..) = test_world();
@@ -1162,10 +1050,6 @@ fn a_boss_defeat_is_announced_server_wide() {
     );
 }
 
-/// `Custom/PrivateStoreRange.ini` — a store may not open within
-/// `ShopMinRangeFromNpc` of an NPC, nor within `ShopMinRangeFromPlayer` of
-/// another **seated** player (Java's `getMinShopDistance` is zero unless
-/// sitting, so a passer-by never blocks).
 #[test]
 fn a_private_store_needs_room_around_it() {
     use crate::game_loop::commerce::private_store::can_open_private_store;
@@ -1177,24 +1061,20 @@ fn a_private_store_needs_room_around_it() {
 
     assert!(can_open_private_store(&world, 1, 3001), "open ground");
 
-    // An NPC 60 units away is inside the 100-unit NPC spacing.
     add_test_npc(&mut world, 4001, 20001, "Npc", 5, 60, 0, 0);
     assert!(
         !can_open_private_store(&world, 1, 3001),
         "too close to an NPC"
     );
 
-    // Move it out of range and the store is fine again.
     world.position_mut(4001).x = 500;
     assert!(can_open_private_store(&world, 1, 3001), "NPC moved away");
 
-    // A standing player 30 units away does not block…
     let _rx2 = ingame_player(&mut world, 2, 3002, 30, 0, 0);
     assert!(
         can_open_private_store(&world, 1, 3001),
         "a passer-by is not a shop"
     );
-    // …but a seated one (i.e. one with a store up) does.
     world.player_mut(3002).sitting = true;
     assert!(
         !can_open_private_store(&world, 1, 3001),
@@ -1202,10 +1082,6 @@ fn a_private_store_needs_room_around_it() {
     );
 }
 
-/// `Custom/AllowedPlayerRaces.ini`: `CharacterCreate` refuses a race that is
-/// off, and a male Ertheia. The race of the class counts as well as the one
-/// the client names, so naming an open race opens no closed class. A refusal
-/// goes to the DB thread, which answers `REASON_CREATION_FAILED`.
 #[test]
 fn a_disallowed_race_cannot_be_created() {
     const HUMAN: i32 = 0;
@@ -1229,9 +1105,7 @@ fn a_disallowed_race_cannot_be_created() {
     let lobby = lobby_session(1, out, "acct", vec![]);
     world.clients.insert(1, ClientSession::InLobby(lobby));
 
-    // The `(class, race)` handed to the DB thread, or `None` when refused.
     let mut create = |world: &mut World, class: i32, race: i32, female: bool| {
-        // The race and the sex go right behind the name.
         let mut body = character_create_body("Newbie", class);
         let at = ("Newbie".len() + 1) * 2;
         body[at..at + 4].copy_from_slice(&race.to_le_bytes());
@@ -1248,7 +1122,6 @@ fn a_disallowed_race_cannot_be_created() {
         }
     };
 
-    // Kamael and Ertheia off, as on the dist.
     world.cfg.allowed_races = data::config::AllowedRacesConfig::with_allowed_for_test([
         true, true, true, true, true, false, false,
     ]);
@@ -1271,7 +1144,6 @@ fn a_disallowed_race_cannot_be_created() {
         "an open race is created"
     );
 
-    // Every race on: Ertheia are female only, whatever race is named.
     world.cfg.allowed_races = data::config::AllowedRacesConfig::with_allowed_for_test([true; 7]);
     for race in [ERTHEIA, HUMAN] {
         assert_eq!(
@@ -1290,9 +1162,6 @@ fn a_disallowed_race_cannot_be_created() {
     );
 }
 
-/// `Custom/PvpRewardItem.ini` — the killer is paid on a `PvP` kill (the victim
-/// was flagged) and, separately, on a PK. Both rewards share one guard: nothing
-/// is paid inside a `PvP` zone or an instance.
 #[test]
 fn a_pvp_kill_pays_the_killer() {
     use data::model::components::combat::PvpState;
@@ -1312,11 +1181,9 @@ fn a_pvp_kill_pays_the_killer() {
     let _b = ingame_player(&mut world, 2, VICTIM, 50, 0, 0);
     let paid = |w: &World| item_count(w, KILLER, ADENA);
 
-    // Unflagged victim → this is a PK, and the PK arm ships off.
     crate::game_loop::combat::pvp::pay_kill_reward(&mut world, KILLER, VICTIM);
     assert_eq!(paid(&world), 0, "no PK reward configured");
 
-    // Flag the victim: now it is a PvP kill and the reward lands.
     world.objects.add_components(
         &VICTIM,
         PvpState {
@@ -1327,17 +1194,11 @@ fn a_pvp_kill_pays_the_killer() {
     crate::game_loop::combat::pvp::pay_kill_reward(&mut world, KILLER, VICTIM);
     assert_eq!(paid(&world), 300_000, "the PvP reward");
 
-    // …but not inside a PvP zone. This guard is only reachable because the
-    // reward is a *sibling* of the reputation update rather than part of it —
-    // that block returns early in a PvP zone, which would have made
-    // `DisableRewardsInPvpZones` dead config.
     world.cfg.pvp_reward.disable_in_pvp_zones = true;
     world.comp_mut::<ZoneFlags>(VICTIM).mask |= data::zone_data::ZoneKind::Pvp.bit();
     crate::game_loop::combat::pvp::pay_kill_reward(&mut world, KILLER, VICTIM);
     assert_eq!(paid(&world), 300_000, "no reward inside a PvP zone");
 
-    // With the guard off, the same kill pays again — proving the zone check is
-    // what stopped it, not the zone itself.
     world.cfg.pvp_reward.disable_in_pvp_zones = false;
     crate::game_loop::combat::pvp::pay_kill_reward(&mut world, KILLER, VICTIM);
     assert_eq!(
@@ -1347,9 +1208,6 @@ fn a_pvp_kill_pays_the_killer() {
     );
 }
 
-/// `Custom/PvpTitleColor.ini` — crossing a rung renames and recolours the
-/// player. Below the first rung nothing is touched, so an ordinary player keeps
-/// the title they chose.
 #[test]
 fn the_pvp_ladder_retitles_the_killer() {
     let (mut world, ..) = test_world();
@@ -1393,8 +1251,6 @@ fn the_pvp_ladder_retitles_the_killer() {
     );
 }
 
-/// `Custom/RandomSpawns.ini` — a monster's spawn point is jittered; a raid, a
-/// listed id and a quest monster keep their exact coordinates.
 #[test]
 fn random_spawns_jitter_only_ordinary_monsters() {
     let (mut world, ..) = test_world();
@@ -1414,16 +1270,10 @@ fn random_spawns_jitter_only_ordinary_monsters() {
         world.data.npc_data.insert_for_test(t);
     }
 
-    // Exercised directly: only the *datapack* spawn path jitters. A script or
-    // admin spawn keeps its coordinates, because Java's `AbstractScript.addSpawn`
-    // explicitly restores them for a scripted monster.
     let spawn_at = |world: &mut World, id: i32| -> (i32, i32) {
         game_loop::npc::spawn::randomize_spawn_point(world, id, 1000, 1000, 0, 0)
     };
 
-    // An ordinary monster moves (over many spawns, at least one lands off the
-    // exact point — a single roll can legitimately come up (0, 0)), on either
-    // axis by `max_range` at most.
     let spots: Vec<(i32, i32)> = (0..200).map(|_| spawn_at(&mut world, 20001)).collect();
     assert!(
         spots.iter().any(|&(x, _)| x != 1000) && spots.iter().any(|&(_, y)| y != 1000),
@@ -1436,7 +1286,6 @@ fn random_spawns_jitter_only_ordinary_monsters() {
         "within the range: {spots:?}"
     );
 
-    // The exclusions never move, however many times they spawn.
     for id in [20002, 20003, 25001] {
         assert!(
             (0..40).all(|_| spawn_at(&mut world, id) == (1000, 1000)),
@@ -1444,7 +1293,6 @@ fn random_spawns_jitter_only_ordinary_monsters() {
         );
     }
 
-    // And the master flag turns the whole thing off.
     world.cfg.random_spawns.enabled = false;
     assert!(
         (0..40).all(|_| spawn_at(&mut world, 20001) == (1000, 1000)),
@@ -1452,8 +1300,6 @@ fn random_spawns_jitter_only_ordinary_monsters() {
     );
 }
 
-/// `PartySmallWindowAll`'s summon rows: a pet writes its own level and its own
-/// (here: unset) name, a servitor its template's level and name.
 #[test]
 fn party_window_summon_rows_use_the_pets_own_level_and_name() {
     use data::model::components::summons::SummonRef;
@@ -1490,7 +1336,6 @@ fn party_window_summon_rows_use_the_pets_own_level_and_name() {
     assert_eq!(servitor.name, template_name);
 }
 
-/// An open `RequestPartner` request (here a clan invite) with `other`.
 fn partner_request(other: i32, answerer: bool) -> PendingPartnerRequest {
     PendingPartnerRequest(PendingRequest {
         kind: RequestKind::ClanInvite {
@@ -1503,9 +1348,6 @@ fn partner_request(other: i32, answerer: bool) -> PendingPartnerRequest {
     })
 }
 
-/// `RequestPartner.setRequest`: a busy target answers "C1 is on another task";
-/// an inviter whose own request is still open gets "Waiting for another
-/// reply".
 #[test]
 fn clan_invite_busy_checks_follow_request_partner() {
     use server_packets::sm_ids;
@@ -1526,7 +1368,6 @@ fn clan_invite_busy_checks_follow_request_partner() {
         sm_ids::C1_IS_ON_ANOTHER_TASK_PLEASE_TRY_AGAIN_LATER
     ));
 
-    // The target's check comes first.
     world
         .objects
         .add_components(&3002, partner_request(3003, true));

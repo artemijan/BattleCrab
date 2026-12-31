@@ -1,15 +1,7 @@
-//! The handshake and character-selection packets: protocol version, auth,
-//! creation, and the hardware-id block that rides along with them.
-
 use commons::network::PacketReader;
 
-/// Longest hardware id kept, far past a MAC address or a hash of one.
 const MAX_HARDWARE_ID: usize = 128;
 
-/// A client's hardware fingerprint (Java `ClientHardwareInfoHolder`, G31),
-/// reported by `RequestHardWareInfo`. Keyed off the MAC address for HWID
-/// punishments; the rest is shown by `//hwid`. Only the display-relevant fields
-/// are kept.
 #[derive(Debug, Clone, Default)]
 pub struct HardwareInfo {
     pub mac_address: String,
@@ -25,18 +17,12 @@ pub struct HardwareInfo {
 }
 
 impl HardwareInfo {
-    /// Parse a `RequestHardWareInfo` body, field for field as Java's
-    /// `readImpl`: the 16 unknown bytes after the DirectX revision, the CPU
-    /// core count as a byte followed by an unknown int, the unknown byte
-    /// before the video memory and the int after it, and the VGA version as a
-    /// short.
     #[must_use]
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
-        // The key of HWID punishments, and a word of the GM's punishment
-        // buttons (`admin_punishment_add <hwid> HWID …`): a space or a `$` in
-        // it would reshape the command, so only the characters an id is made
-        // of are kept. Java keeps the string as sent.
+        // Security: the id becomes a word of `admin_punishment_add` commands,
+        // where a space or `$` would reshape the command, so only id characters
+        // are kept.
         let mac_address = r
             .read_string()?
             .chars()
@@ -50,23 +36,22 @@ impl HardwareInfo {
         let windows_major_version = r.read_i32()?;
         let windows_minor_version = r.read_i32()?;
         let windows_build_number = r.read_i32()?;
-        r.read_i32()?; // directxVersion
-        r.read_i32()?; // directxRevision
+        r.read_i32()?;
+        r.read_i32()?;
         r.read_bytes(16)?;
         let cpu_name = r.read_string()?;
         let cpu_speed = r.read_i32()?;
-        // `readByte()`: Java's signed byte.
         let cpu_core_count = i32::from(r.read_u8()?.cast_signed());
         r.read_i32()?;
-        r.read_i32()?; // vgaCount
-        r.read_i32()?; // vgaPcxSpeed
-        r.read_i32()?; // physMemorySlot1
-        r.read_i32()?; // physMemorySlot2
-        r.read_i32()?; // physMemorySlot3
-        r.read_u8()?;
-        r.read_i32()?; // videoMemory
         r.read_i32()?;
-        r.read_i16()?; // vgaVersion
+        r.read_i32()?;
+        r.read_i32()?;
+        r.read_i32()?;
+        r.read_i32()?;
+        r.read_u8()?;
+        r.read_i32()?;
+        r.read_i32()?;
+        r.read_i16()?;
         let vga_name = r.read_string()?;
         let vga_driver_version = r.read_string()?;
         Some(Self {
@@ -84,8 +69,6 @@ impl HardwareInfo {
     }
 }
 
-/// Split an extended-packet body (after the `0xD0` opcode) into its 2-byte LE
-/// sub-opcode and the remaining payload.
 #[must_use]
 pub fn read_ex_opcode(body_after_opcode: &[u8]) -> Option<(u16, &[u8])> {
     if body_after_opcode.len() < 2 {
@@ -95,21 +78,18 @@ pub fn read_ex_opcode(body_after_opcode: &[u8]) -> Option<(u16, &[u8])> {
     Some((sub, &body_after_opcode[2..]))
 }
 
-/// The name field of `RequestCharacterNameCreatable` (after the sub-opcode).
 #[must_use]
 pub fn read_name_creatable(ex_body: &[u8]) -> Option<String> {
     PacketReader::new(ex_body).read_string()
 }
 
-/// `RequestEx2ndPasswordVerify`: the PIN.
 #[must_use]
 pub fn read_2nd_password_verify(ex_body: &[u8]) -> Option<String> {
     PacketReader::new(ex_body).read_string()
 }
 
-/// `RequestEx2ndPasswordReq`: `_changePass` (0 sets a PIN, 2 changes it), the
-/// PIN, and for a change the new one (`None` otherwise, as Java leaves
-/// `_newPassword` null).
+/// `(op, pin, new_pin)`: op 0 sets a PIN, 2 changes it; `new_pin` only for a
+/// change.
 #[must_use]
 pub fn read_2nd_password_req(ex_body: &[u8]) -> Option<(u8, String, Option<String>)> {
     let mut r = PacketReader::new(ex_body);
@@ -123,21 +103,17 @@ pub fn read_2nd_password_req(ex_body: &[u8]) -> Option<(u8, String, Option<Strin
     Some((change, password, new_password))
 }
 
-/// The quest-zone id of `ExSendSelectedQuestZoneID` (`readInt`, after the
-/// sub-opcode).
 #[must_use]
 pub fn read_selected_quest_zone_id(ex_body: &[u8]) -> Option<i32> {
     PacketReader::new(ex_body).read_i32()
 }
 
-/// Port of `clientpackets/ProtocolVersion`. Never encrypted (first packet).
-/// A missing/short version reads as 0 (Java swallows the exception → `_version = 0`).
+/// A missing or short version reads as 0.
 pub struct ProtocolVersion {
     pub version: i32,
 }
 
 impl ProtocolVersion {
-    /// `readImpl`: the opcode byte has already been consumed by the dispatcher.
     #[must_use]
     pub fn read(body_after_opcode: &[u8]) -> Self {
         let mut r = PacketReader::new(body_after_opcode);
@@ -147,13 +123,9 @@ impl ProtocolVersion {
     }
 }
 
-/// Port of `clientpackets/AuthLogin`. The account name and the two session-key
-/// halves the client echoes from the login handoff. Field order matches
-/// `readImpl`: name, playKey2, playKey1, loginKey1, loginKey2.
-///
-/// A name no account can have (`is_account_name`) fails to parse, where Java
-/// takes any string: it goes on to the login server and into the logs before
-/// anyone has checked it. The authentication deadline closes the connection.
+/// Field order: name, playKey2, playKey1, loginKey1, loginKey2. A name no
+/// account can have fails to parse, before it reaches the login server or the
+/// logs.
 pub struct AuthLogin {
     pub login_name: String,
     pub play_key1: i32,
@@ -185,11 +157,9 @@ impl AuthLogin {
     }
 }
 
-/// Port of `clientpackets/CharacterCreate` (`cSdddddddddddd`).
 pub struct CharacterCreate {
     pub name: String,
-    /// The race the client claims. Java checks it (range, `AllowedPlayerRaces`,
-    /// Ertheia female-only); the stored race comes from the class template.
+    /// What the client claims; the stored race comes from the class template.
     pub race: i32,
     pub is_female: bool,
     pub class_id: i32,
@@ -207,7 +177,7 @@ impl CharacterCreate {
         let is_female = r.read_i32()? != 0;
         let class_id = r.read_i32()?;
         for _ in 0..6 {
-            r.read_i32()?; // int/str/con/men/dex/wit (ignored)
+            r.read_i32()?;
         }
         let hair_style = r.read_i32()? & 0xff;
         let hair_color = r.read_i32()? & 0xff;
@@ -224,9 +194,8 @@ impl CharacterCreate {
     }
 }
 
-/// `clientpackets/CharacterDelete` / `CharacterRestore` — both carry a char
-/// slot. `RequestUnEquipItem`'s single `int` field (a paperdoll index in
-/// protocol 140) has the same shape, so it reuses this reader too.
+/// Also reads `RequestUnEquipItem`, whose single int (a paperdoll index) has
+/// the same shape.
 #[must_use]
 pub fn read_char_slot(body_after_opcode: &[u8]) -> Option<i32> {
     PacketReader::new(body_after_opcode).read_i32()
@@ -246,8 +215,6 @@ mod tests {
         AuthLogin::read(&w.into_bytes())
     }
 
-    /// The name is sent on to the login server and logged before it is checked,
-    /// so one that fills the packet or holds a line break must not get through.
     #[test]
     fn auth_login_takes_only_names_an_account_can_have() {
         assert_eq!(auth_login(" Tester ").unwrap().login_name, "tester");

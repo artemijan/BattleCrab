@@ -1,21 +1,5 @@
-//! Sell buffs — port of `instancemanager/SellBuffsManager` +
-//! `custom/SellBuff/SellBuff.java`, gated on `Custom/SellBuffs.ini`
-//! (`SellBuffEnable = True` on this dist).
-//!
-//! A character sits down, lists some of their own buffs at a price each, and
-//! other players walk up and buy a cast. The shop rides the `PACKAGE_SELL`
-//! private-store type — so other clients draw the usual shop label and the
-//! seller sits — but everything else is its own: its own list, its own
-//! community-board pages, its own bypasses.
-//!
-//! **The menus are community-board html** (`CommunityBoardHandler.
-//! separateAndSend`), not `NpcHtmlMessage`, which is why every page arrives
-//! through [`crate::game_loop::community_board`]'s chunked sender.
-//!
-//! Buying is deliberately asymmetric: the **buyer** pays the price in
-//! `PaymentID`, the **seller** pays the MP, and the skill lands on the buyer.
-//! A seller too low on MP is refused with a message rather than the cast
-//! silently failing.
+//! The buyer pays the price, the seller pays the MP and the skill lands on the
+//! buyer. The shop wears the `PACKAGE_SELL` store type.
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::combat::duel;
@@ -31,17 +15,11 @@ use data::model::Player;
 use network::server_packets as sp;
 use std::fmt::Write as _;
 
-/// Java `Npc.INTERACTION_DISTANCE` — how close a buyer must stand.
 const INTERACTION_DISTANCE: f64 = 150.0;
-/// `SellBuffsManager`'s page size (`ceiling = index + 10`).
 const PAGE_SIZE: usize = 10;
-/// Java `PrivateStoreType.PACKAGE_SELL`, the type a buff shop wears.
 const STORE_TYPE_PACKAGE_SELL: u8 = 8;
-/// The html these pages live in.
 const HTML_FOLDER: &str = "data/html/mods/SellBuffs/";
 
-/// `SellBuffsManager.sendSellMenu` — also the `.sellbuff` / `.sellbuffs` voiced
-/// command. One of two pages, depending on whether the shop is already running.
 pub(crate) fn send_sell_menu(world: &World, client_id: u32, player_oid: i32) {
     let selling = is_selling(world, player_oid);
     let page = if selling {
@@ -53,8 +31,6 @@ pub(crate) fn send_sell_menu(world: &World, client_id: u32, player_oid: i32) {
     crate::game_loop::community_board::send_cb_html(world, client_id, &html);
 }
 
-/// The `sellbuff*` bypass family (Java `SellBuff.useBypass`). `rest` is
-/// everything after the command word. Returns whether the command was ours.
 pub(crate) fn handle_bypass(
     world: &mut World,
     client_id: u32,
@@ -62,8 +38,6 @@ pub(crate) fn handle_bypass(
     command: &str,
     rest: &str,
 ) -> bool {
-    // Java registers the handlers only when the feature is on, so an unknown
-    // bypass simply does nothing.
     if !world.cfg.sell_buffs.enabled {
         return false;
     }
@@ -92,10 +66,6 @@ pub(crate) fn handle_bypass(
     true
 }
 
-/// `SellBuffsManager.startSellBuffs`: sit, flag, wear the package-sell store
-/// type with the given title, and re-show the menu. Java checks
-/// `canStartSellBuffs` from the html button; the empty-list and title-length
-/// gates live in the bypass itself.
 fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
     if is_selling(world, player_oid) || args.is_empty() {
         return;
@@ -108,9 +78,8 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
         );
         return;
     }
-    // Java builds `"BUFF SELL: "` plus every word followed by a space, and
-    // rejects the whole thing over 40 characters — the message says 29 because
-    // the prefix is 11 long (the trailing space counts too).
+    // The prefix is 11 characters, so the 40 limit leaves the 29 that the
+    // message names.
     let mut title = String::from("BUFF SELL: ");
     for word in args {
         title.push_str(word);
@@ -132,8 +101,6 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
         p.selling_buffs = true;
         p.store_type = STORE_TYPE_PACKAGE_SELL;
     }
-    // `getSellList().setTitle(title)` / `setPackaged(true)`: the title a
-    // player who comes into view later reads (`Player.sendInfo`).
     let mut store = world
         .objects
         .get_component::<data::model::components::commerce::PrivateStore>(&player_oid)
@@ -148,8 +115,6 @@ fn start(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
     send_sell_menu(world, client_id, player_oid);
 }
 
-/// `SellBuffsManager.stopSellBuffs` — clear the flag and the store type, stand
-/// up, re-show the menu. The list itself survives, so a seller can reopen.
 fn stop(world: &mut World, client_id: u32, player_oid: i32) {
     if !is_selling(world, player_oid) {
         return;
@@ -163,11 +128,6 @@ fn stop(world: &mut World, client_id: u32, player_oid: i32) {
     send_sell_menu(world, client_id, player_oid);
 }
 
-/// `SellBuffsManager.canStartSellBuffs` — the state gate, message and all.
-///
-/// J, fixed: Java has this gate but **nothing calls it**, so a dead, chaotic,
-/// fishing, mounted or transformed character could open a buff shop anywhere,
-/// a jail included. It runs here before the shop opens, as its messages mean.
 fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     let refuse = |text: &str| {
         send_message(world, client_id, text);
@@ -205,8 +165,6 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     if p.transform_id != 0 {
         return refuse("You can't sell buffs in Transform state!");
     }
-    // `isInsideZone(NO_STORE) || !isInsideZone(PEACE) || isJailed()` — all
-    // three answer with the same line.
     let no_store = crate::game_loop::commerce::private_store::in_no_store_zone(world, player_oid);
     let in_peace = crate::game_loop::space::zones::has_zone_flag(
         world,
@@ -223,34 +181,24 @@ fn can_start(world: &World, client_id: u32, player_oid: i32) -> bool {
     true
 }
 
-// ---------------------------------------------------------------------------
-// The seller's own menus
-// ---------------------------------------------------------------------------
-
-/// `sendBuffChoiceMenu` — the paged list of *addable* skills: known, on the
-/// `SellBuffData.xml` whitelist, and not already listed.
 fn send_buff_choice_menu(world: &World, client_id: u32, player_oid: i32, index: usize) {
     let html = read_page(world, player_oid, "BuffChoice.html")
         .replace("%list%", &build_skill_menu(world, player_oid, index));
     crate::game_loop::community_board::send_cb_html(world, client_id, &html);
 }
 
-/// `sendBuffEditMenu` — the listed buffs, each with a re-price box and a
-/// remove button. Java reuses `BuffChoice.html` for this page too.
 fn send_buff_edit_menu(world: &World, client_id: u32, player_oid: i32) {
     let html = read_page(world, player_oid, "BuffChoice.html")
         .replace("%list%", &build_edit_menu(world, player_oid));
     crate::game_loop::community_board::send_cb_html(world, client_id, &html);
 }
 
-/// A header cell of the menus' tables: a dead button as a column title.
 fn header_cell(value: &str, width: i32) -> String {
     format!(
         "<td> <button action=\"\" value=\"{value}\" width={width} height=23 back=\"L2UI_CT1.OlympiadWnd_DF_Watch_Down\" fore=\"L2UI_CT1.OlympiadWnd_DF_Watch\"> </td>"
     )
 }
 
-/// The table every menu opens with, and its header row.
 fn table_head(columns: &[(&str, i32)]) -> String {
     let mut sb = String::from(
         "<table border=0 cellpadding=0 cellspacing=0 background=\"L2UI_CH3.refinewnd_back_Pattern\"><tr><td><br><br><br></td></tr><tr><td fixwidth=\"10\"></td>",
@@ -262,7 +210,6 @@ fn table_head(columns: &[(&str, i32)]) -> String {
     sb
 }
 
-/// A skill row's icon, name (with `+N` past level 100) and level cells.
 fn skill_cells(world: &World, skill: &data::model::skill::Skill) -> String {
     let (name_tail, level) = if skill.level > 100 {
         (
@@ -278,7 +225,6 @@ fn skill_cells(world: &World, skill: &data::model::skill::Skill) -> String {
     )
 }
 
-/// The previous/next buttons Java puts under a paged menu.
 fn pager(bypass: &str, previous: Option<usize>, next: Option<usize>) -> String {
     let mut sb = String::from("<table width=\"250\" border=\"0\"><tr>");
     if let Some(i) = previous {
@@ -297,17 +243,13 @@ fn pager(bypass: &str, previous: Option<usize>, next: Option<usize>) -> String {
     sb
 }
 
-/// Java's paging: a previous page from index 10 on, a next one while more
-/// than `index + 10` entries remain.
 fn page_links(index: usize, count: usize) -> (Option<usize>, Option<usize>) {
-    // The index comes from the client as it is.
     let after = index.saturating_add(PAGE_SIZE);
     let next = (count > PAGE_SIZE && count > after).then_some(after);
     let previous = (index >= PAGE_SIZE).then(|| index - PAGE_SIZE);
     (previous, next)
 }
 
-/// `SellBuffsManager.buildSkillMenu`.
 fn build_skill_menu(world: &World, player_oid: i32, index: usize) -> String {
     let candidates = addable_skills(world, player_oid);
     let (previous, next) = page_links(index, candidates.len());
@@ -341,7 +283,6 @@ fn build_skill_menu(world: &World, player_oid: i32, index: usize) -> String {
     sb
 }
 
-/// `SellBuffsManager.buildEditMenu`.
 fn build_edit_menu(world: &World, player_oid: i32) -> String {
     let list = sell_list(world, player_oid);
     let mut sb = table_head(&[
@@ -374,9 +315,6 @@ fn build_edit_menu(world: &World, player_oid: i32) -> String {
     sb
 }
 
-/// The `<skillId> <price>` of a seller still setting up, as (skill id, its known
-/// level, price). `None` for a skill they do not know
-/// (`getKnownSkill(skillId) == null`) or a price out of bounds, which is said.
 fn priced_skill(
     world: &World,
     client_id: u32,
@@ -392,8 +330,6 @@ fn priced_skill(
     price_allowed(world, client_id, price).then_some((skill_id, level, price))
 }
 
-/// `sellbuffaddskill <skillId> <price>` — the price bounds and the list cap are
-/// all checked here, each with Java's own message.
 fn add_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
     let Some((skill_id, level, price)) = priced_skill(world, client_id, player_oid, args) else {
         return;
@@ -411,7 +347,7 @@ fn add_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) 
         .iter()
         .any(|(id, _)| *id == skill_id)
     {
-        return; // already listed
+        return;
     }
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.sell_buff_list.push((skill_id, price));
@@ -421,13 +357,8 @@ fn add_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) 
     send_buff_choice_menu(world, client_id, player_oid, 0);
 }
 
-/// `sellbuffchangeprice <skillId> <price>`.
-///
-/// Round 9 (J): Java checks no bounds here, only `sellbuffaddskill` does, so a
-/// seller could re-price at 0 or below, and a buyer of a negative price lost
-/// the whole stack of the payment item (`Quest.takeItems` reads a negative
-/// count as "all"). Its overflow branch answers "Too big price! Maximum price
-/// is …", so the bounds are meant: the add's checks apply.
+/// Re-pricing has the same bounds as adding: a negative price would take the
+/// buyer's whole stack of the payment item.
 fn change_price(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
     let Some((skill_id, level, price)) = priced_skill(world, client_id, player_oid, args) else {
         return;
@@ -455,7 +386,6 @@ fn change_price(world: &mut World, client_id: u32, player_oid: i32, args: &[&str
     }
 }
 
-/// The price bounds of `sellbuffaddskill`, each refusal with Java's line.
 fn price_allowed(world: &World, client_id: u32, price: i64) -> bool {
     let cfg = &world.cfg.sell_buffs;
     let refusal = if price < cfg.min_price {
@@ -469,7 +399,6 @@ fn price_allowed(world: &World, client_id: u32, price: i64) -> bool {
     false
 }
 
-/// `sellbuffremove <skillId>`.
 fn remove_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
     if is_selling(world, player_oid) {
         return;
@@ -495,12 +424,6 @@ fn remove_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str
     }
 }
 
-// ---------------------------------------------------------------------------
-// The buyer's side
-// ---------------------------------------------------------------------------
-
-/// `sellbuffbuymenu <sellerObjId> [index]` — the shop's page, refused unless
-/// the seller is really selling and the buyer is in interaction range.
 pub(crate) fn buy_menu(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
     let Some(seller) = nth_arg::<i32>(args, 0) else {
         return;
@@ -509,9 +432,6 @@ pub(crate) fn buy_menu(world: &mut World, client_id: u32, player_oid: i32, args:
     send_buff_menu(world, client_id, player_oid, seller, index);
 }
 
-/// `SellBuffsManager.sendBuffMenu`. The range check is the bypass's
-/// (`isInsideRadius3D(seller, INTERACTION_DISTANCE)`), kept here because every
-/// caller makes it.
 pub(crate) fn send_buff_menu(
     world: &World,
     client_id: u32,
@@ -537,8 +457,6 @@ pub(crate) fn send_buff_menu(
     crate::game_loop::community_board::send_cb_html(world, client_id, &html);
 }
 
-/// `SellBuffsManager.buildBuffMenu`: the seller's MP gauge over ten rows,
-/// padded with empty ones, then the page buttons.
 fn build_buff_menu(world: &World, seller_oid: i32, index: usize) -> String {
     let list = sell_list(world, seller_oid);
     let (previous, next) = page_links(index, list.len());
@@ -596,8 +514,6 @@ fn build_buff_menu(world: &World, seller_oid: i32, index: usize) -> String {
     sb
 }
 
-/// `sellbuffbuyskill <sellerObjId> <skillId> [index]` — the transaction:
-/// buyer pays, **seller** pays the MP, and the skill lands on the buyer.
 fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
     let (Some(seller_oid), Some(skill_id)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1))
     else {
@@ -620,7 +536,6 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
     let Some(skill) = skill_by_id(world, skill_id, level) else {
         return;
     };
-    // Java checks the seller's MP before it looks for the listing.
     let mp_cost = f64::from(skill.mp_consume * world.cfg.sell_buffs.mp_multiplier);
     let seller_mp = world
         .objects
@@ -641,7 +556,6 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
         .find(|(id, _)| *id == skill_id)
         .map(|(_, price)| *price)
     else {
-        // Java still re-shows the menu when the holder is missing.
         send_buff_menu(world, client_id, buyer_oid, seller_oid, index);
         return;
     };
@@ -669,15 +583,9 @@ fn buy_skill(world: &mut World, client_id: u32, buyer_oid: i32, args: &[&str]) {
     world.unsaved_moves.link(buyer_oid, seller_oid);
     inventory::add_inventory_item(world, seller_oid, payment_id, price);
     crate::game_loop::helpers::spend_mp(world, seller_oid, mp_cost);
-    // `skill.activateSkill(seller, player)` — the *seller* casts it on the
-    // buyer, so the buff is attributed to the seller like any other cast.
     crate::game_loop::skills::effects::apply_skill_effects(world, seller_oid, buyer_oid, &skill);
     send_buff_menu(world, client_id, buyer_oid, seller_oid, index);
 }
-
-// ---------------------------------------------------------------------------
-// Helpers
-// ---------------------------------------------------------------------------
 
 pub(crate) fn is_selling(world: &World, player_oid: i32) -> bool {
     world.comp_is::<Player>(player_oid, |p| p.selling_buffs)
@@ -689,7 +597,6 @@ fn sell_list(world: &World, player_oid: i32) -> Vec<(i32, i64)> {
     })
 }
 
-/// The skills this player could still add: known, whitelisted, not listed yet.
 fn addable_skills(world: &World, player_oid: i32) -> Vec<(i32, i32)> {
     let listed = sell_list(world, player_oid);
     let Some(book) = world
@@ -705,7 +612,7 @@ fn addable_skills(world: &World, player_oid: i32) -> Vec<(i32, i32)> {
         .filter(|(id, _)| !listed.iter().any(|(listed_id, _)| listed_id == *id))
         .map(|(id, level)| (*id, *level))
         .collect();
-    // A `FxHashMap` iteration order would shuffle the page between views.
+    // Sorted: hash map order would shuffle the pages between views.
     out.sort_unstable();
     out
 }
@@ -727,8 +634,6 @@ fn read_page(world: &World, viewer_oid: i32, file: &str) -> String {
     .unwrap_or_else(|| "<html><body>%list%</body></html>".to_string())
 }
 
-/// Java `Player.onActionRequest`'s sell-buff branch: clicking a seller opens
-/// their buff shop instead of the ordinary private store.
 pub(crate) fn on_action(world: &World, client_id: u32, buyer_oid: i32, seller_oid: i32) -> bool {
     if !world.cfg.sell_buffs.enabled || !is_selling(world, seller_oid) {
         return false;
@@ -737,10 +642,8 @@ pub(crate) fn on_action(world: &World, client_id: u32, buyer_oid: i32, seller_oi
     true
 }
 
-/// The seller must lose the shop when they stop being able to hold one — Java
-/// clears `_isSellingBuffs` from `stopSellBuffs` only, but the flag is also
-/// read by `canOpenPrivateStore`, so a stale one would lock a player out of
-/// ordinary stores. Called from the logout/teleport teardown.
+/// Called on logout and teleport teardown: a stale flag would lock the player
+/// out of ordinary stores.
 pub(crate) fn clear(world: &mut World, player_oid: i32) {
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.selling_buffs = false;

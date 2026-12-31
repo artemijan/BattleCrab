@@ -1,11 +1,3 @@
-//! Disparaging The Phantoms (930) — port of
-//! `dist/game/data/scripts/quests/Q00930_DisparagingThePhantoms/`: Three or
-//! six of the mutated vipers, which the phantoms of the desert call when they
-//! fall, for Sporcha, daily, from 99 after "Kefensis' Illusion", with the
-//! Blackbird Clan's trust. F237: the larger mission was offered to those the
-//! clan trusts least. F176 on the start button. F237: the larger missions
-//! could be taken by a forged button, or changed for another once under way.
-
 use crate::game_loop::quests::tables::{
     Cond::{FactionLevel, Finished, MinLevel},
     StartRule,
@@ -37,14 +29,12 @@ const MIN_LEVEL: i32 = 99;
 
 const KILLED: &str = "killed_23389";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "34230-00.htm"),
     (Finished("Q10457_KefensisIllusion"), "34230-00.htm"),
     (FactionLevel(Faction::BlackbirdClan, 4), "34230-00.htm"),
 ];
 
-/// The missions, and what they pay.
 const MISSIONS: Missions = Missions {
     faction: Faction::BlackbirdClan,
     npc: SPORCHA,
@@ -123,8 +113,6 @@ impl QuestScript for Q00930DisparagingThePhantoms {
             return;
         }
         if !VIPE.contains(&ctx.npc_id) {
-            // A chance for each in turn: the second rolls only when the first
-            // failed.
             let Some(called) = [VIPER, VIPER_CHERKIA]
                 .into_iter()
                 .find(|_| ctx.roll(100) < 25)
@@ -140,8 +128,6 @@ impl QuestScript for Q00930DisparagingThePhantoms {
         }
         let killed = ctx.get_int(KILLED) + 1;
         ctx.set_var(KILLED, killed.to_string());
-        // Java plays the item sound for every one, and the step's on top
-        // at the last.
         ctx.play_sound(quest_sounds::ITEMGET);
         if killed >= (cond - 1) * 3 {
             ctx.set_cond(cond + 2, true);

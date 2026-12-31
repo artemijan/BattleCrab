@@ -1,9 +1,3 @@
-//! For Honor (10819) — port of
-//! `dist/game/data/scripts/quests/Q10819_ForHonor/`: a hundred fights in the
-//! Olympiad, won or lost, for the Olympiad Manager's certificate, once, from
-//! 99 while Lionel's second test is on. F176 on the start button. The Ceremony
-//! of Chaos counts too.
-
 use crate::game_loop::quests::tables::{
     ALREADY_COMPLETED, ANY,
     Cond::{Begun, MinLevel},
@@ -24,13 +18,11 @@ const MIN_LEVEL: i32 = 99;
 const NEEDED: i64 = 100;
 const MAIN: &str = "Q10817_ExaltedOneWhoOvercomesTheLimit";
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (MinLevel(MIN_LEVEL), "31688-02.html"),
     (Begun(MAIN), "31688-03.html"),
 ];
 
-/// What its NPCs say.
 const TALK: &[TalkPage] = &[
     (ANY, Created, "31688-01.htm"),
     (ANY, At(1), "31688-07.html"),
@@ -110,12 +102,7 @@ impl QuestScript for Q10819ForHonor {
         true
     }
 
-    /// J, fixed: Java registers this listener on the global players'
-    /// container, but `OlympiadGameNormal` raises `ON_OLYMPIAD_MATCH_RESULT`
-    /// on the Olympiad's own container and the global one only, so in Java
-    /// no fight ever gives a proof. The port gives one to the winner and
-    /// the loser, as the listener means (none for a tie, whose null winner
-    /// the listener would trip over first).
+    /// Winner and loser each get a proof; a tie gives none.
     fn on_olympiad_match_result(&self, ctx: &mut QuestCtx, won: Option<bool>) {
         exalted::olympiad_proof(ctx, won, NEEDED);
     }
@@ -124,7 +111,6 @@ impl QuestScript for Q10819ForHonor {
         true
     }
 
-    /// A proof whoever won, as in the Olympiad.
     fn on_ceremony_match_result(&self, ctx: &mut QuestCtx) {
         self.on_olympiad_match_result(ctx, Some(true));
     }

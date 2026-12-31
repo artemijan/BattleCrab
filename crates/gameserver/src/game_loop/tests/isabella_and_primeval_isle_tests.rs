@@ -1,6 +1,3 @@
-//! Isabella and her guard, and Primeval Isle. Every roll a test depends on is
-//! pinned with `force_rolls`.
-
 use super::*;
 use crate::game_loop::helpers::is_dead;
 use crate::game_loop::quests;
@@ -12,12 +9,9 @@ use data::model::npc::Npc;
 const CROA: i32 = 26132;
 const AMIS: i32 = 26133;
 
-/// Isabella was not ported: Croamis now keeps her door, and she calls six of
-/// her guard at 80%, 50% and 10% of her health, who leave with her.
 #[test]
 fn isabella_calls_her_guard_three_times() {
     let (mut world, _rx) = unhurt_world(105);
-    // In her hall, where the guard comes.
     let lair = (-50_592, 83_219, -5129);
     stand(&mut world, PLAYER, (lair.0 + 100, lair.1, lair.2));
     let isabella =
@@ -53,7 +47,6 @@ fn isabella_calls_her_guard_three_times() {
     );
 }
 
-/// The ferry answers the page's `TELEPORT` button, to Salvation's landing.
 #[test]
 fn gariachin_ferries_on_the_button() {
     let (mut world, _rx) = unhurt_world(80);
@@ -70,15 +63,12 @@ fn gariachin_ferries_on_the_button() {
     assert_eq!((there.0, there.1), (7327, -5501));
 }
 
-/// The player kills `npc`, a `npc_id`, and the drop rolls `roll`.
 fn notify_kill_rolling(world: &mut World, npc: i32, npc_id: i32, roll: i32) {
     world.force_rolls([roll]);
     quests::dispatch::notify_kill(world, PLAYER, npc, npc_id, false);
     world.clear_forced_rolls();
 }
 
-/// Primeval Isle's `onKill`: an egg leaves the Deinonychus stone on a 3%
-/// roll; a Deinonychus never does.
 #[test]
 fn an_egg_leaves_the_stone_of_the_beginning() {
     const STONE: i32 = 14828;
@@ -97,8 +87,6 @@ fn an_egg_leaves_the_stone_of_the_beginning() {
     assert!(says(&drain(&mut rx), 1_800_878), "Life Stone acquired");
 }
 
-/// A dinosaur's `SKILL_MULTIPLER` is 1 from its spawn, so its on-sight
-/// specials can fire before the first blow.
 #[test]
 fn a_dinosaur_spawns_with_its_multiplier() {
     let (mut world, _rx) = unhurt_world(85);
@@ -111,8 +99,6 @@ fn a_dinosaur_spawns_with_its_multiplier() {
     assert_eq!(vars(&world, "SELFBUFF_USED"), Some(0));
 }
 
-/// The Tyrannosaurus's hunt ends with its prey dead and, after it, its
-/// invincibility.
 #[test]
 fn the_tyrannosaurus_finishes_its_hunt() {
     let (mut world, _rx) = unhurt_world(85);

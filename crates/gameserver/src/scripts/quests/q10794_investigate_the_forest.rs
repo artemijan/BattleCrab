@@ -1,13 +1,3 @@
-//! Investigate the Forest (10794) — port of
-//! `dist/game/data/scripts/quests/Q10794_InvestigateTheForest/`: after 10793,
-//! Hatuba has the Ertheia mage kill a hundred undead near the Cursed Village,
-//! then search the Tombstone there, which yields an Old Jewelry Box.
-//!
-//! F176: the start button checks nothing; the port checks race, level, class
-//! and 10793. F194: the Tombstone's button handed out the box and moved the
-//! quest on at any time, from any NPC; the port gives it only at the
-//! Tombstone, after the hundred kills, once.
-
 use crate::game_loop::quests::tables::{
     Cond::{Finished, Levels, Mage, Race},
     StartRule,
@@ -18,45 +8,17 @@ use crate::scripts::quests::q10793_save_the_souls::{ERTHEIA, MAX_LEVEL, MIN_LEVE
 
 pub const QUEST_NAME: &str = "Q10794_InvestigateTheForest";
 
-// NPCs
 const HATUBA: i32 = 33849;
 const TOMBSTONE: i32 = 31531;
 const MONSTERS: [i32; 28] = [
-    21562, // Guillotine's Ghost
-    21563, // Bone Collector
-    21564, // Skull Collector
-    21565, // Bone Animator
-    21566, // Skull Animator
-    21567, // Bone Slayer
-    21568, // Devil Bat
-    21570, // Ghost of Betrayer
-    21571, // Ghost of Rebel Soldier
-    21572, // Bone Sweeper
-    21573, // Atrox
-    21574, // Bone Grinder
-    21576, // Ghost of Guillotine
-    21578, // Behemoth Zombie
-    21579, // Ghost of Rebel Leader
-    21580, // Bone Caster
-    21581, // Bone Puppeteer
-    21582, // Vampire Soldier
-    21583, // Bone Scavenger
-    21585, // Vampire Magician
-    21586, // Vampire Adept
-    21587, // Vampire Warrior
-    21588, // Vampire Wizard
-    21590, // Vampire Magister
-    21593, // Vampire Warlord
-    21596, // Requiem Lord
-    21597, // Requiem Lord
-    21599, // Requiem Priest
+    21562, 21563, 21564, 21565, 21566, 21567, 21568, 21570, 21571, 21572, 21573, 21574, 21576,
+    21578, 21579, 21580, 21581, 21582, 21583, 21585, 21586, 21587, 21588, 21590, 21593, 21596,
+    21597, 21599,
 ];
-// Items
 const OLD_JEWELRY_BOX: i32 = 39725;
 const KILL_COUNT: &str = "KillCount";
 const KILL_THE_UNDEAD_NEAR_THE_CURSED_VILLAGE: (i32, bool) = (579_411, true);
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), "33849-00.htm"),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33849-01.htm"),
@@ -70,7 +32,6 @@ const START: &[StartRule] = &[
 pub struct Q10794InvestigateTheForest;
 
 impl Q10794InvestigateTheForest {
-    /// The Tombstone has something for the player: a hundred kills, no box.
     fn tombstone_ready(ctx: &QuestCtx) -> bool {
         ctx.get_int(KILL_COUNT) >= 100 && ctx.quest_items_count(OLD_JEWELRY_BOX) < 1
     }

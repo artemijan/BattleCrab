@@ -1,7 +1,3 @@
-//! The think state machine: intention dispatch, `thinkActive`
-//! (aggro-range scan / most-hated pick / drift home / random walk) and
-//! `thinkAttack` (chase, swing, cast ladder), plus mob-group control.
-
 use super::NPC_BOW_RANGE;
 use super::RANDOM_WALK_RATE;
 use super::ai_type_of;
@@ -39,26 +35,19 @@ use data::model::npc::AggroList;
 use data::model::npc::NpcAi;
 use data::model::npc::NpcIntention;
 use network::server_packets;
-/// `thinkAttack`: a mob that cannot see its target walks towards it only from
-/// closer than this (3D).
+/// A mob that cannot see its target walks towards it only from closer than this
+/// (3D).
 const CHASE_UNSEEN_RANGE: f64 = 6000.0;
 
-/// `thinkActive`: `Rnd.get(500) == 0` — the idle mob's chance to forget who
-/// attacked it.
 const FORGET_ATTACKERS_RATE: i32 = 500;
 
-/// Which AI an NPC's think runs.
 enum Mind {
     Friendly,
-    /// `SummonAI`.
     Summon,
-    /// `AttackableAI`'s two intentions that think.
     Active,
     Attack,
 }
 
-/// `onActionThink`'s `_thinking` flag around the think body. An NPC with
-/// nothing to think about (most of a town) costs one lookup and no write.
 pub(super) fn think(world: &mut World, npc_oid: i32) {
     let Some(mind) = mind_of(world, npc_oid) else {
         return;
@@ -75,7 +64,6 @@ pub(super) fn think(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// Sets `NpcAi::thinking`, returning the old value.
 pub(super) fn set_thinking(world: &mut World, npc_oid: i32, value: bool) -> bool {
     world
         .objects
@@ -83,23 +71,12 @@ pub(super) fn set_thinking(world: &mut World, npc_oid: i32, value: bool) -> bool
         .is_some_and(|ai| std::mem::replace(&mut ai.thinking, value))
 }
 
-/// What `npc_oid` thinks with right now; `None` when it does not think.
 fn mind_of(world: &World, npc_oid: i32) -> Option<Mind> {
     let me = world.objects.object(&npc_oid)?;
     let npc = me.get::<npc::Npc>()?;
     if me.get::<components::stats::Vitals>().is_none_or(|v| v.dead) {
         return None;
     }
-    // Only the Attackable subtree has the monster AI; the slice narrows to
-    // monsters — plus town `Guard`s (Java `Guard extends Attackable`, so they
-    // run this same AI; they're what hunts PKs) and stationed siege guards
-    // (`Defender`) while their castle's siege runs, which use the same
-    // scan/attack/chase to defend against attackers. The facts are memoized on
-    // the `Npc` core — no template lookup on the every-NPC-every-second path.
-    // `FriendlyNpc` runs `FriendlyNpcAI`, and a summon (`Servitor`/`Pet`
-    // templates, outside the Attackable subtree) its own `SummonAI`: without
-    // it a real summon never followed, fetched, walked up to an ordered skill
-    // or dropped a dead target.
     let friendly = npc.friendly_ai(&world.data);
     let summon = !friendly && me.has::<components::summons::ServitorOf>();
     if !(friendly
@@ -110,17 +87,13 @@ fn mind_of(world: &World, npc_oid: i32) -> Option<Mind> {
     {
         return None;
     }
-    // A stunned/asleep/paralyzed mob does nothing at all — Java's `isDisabled()`
-    // short-circuits `AttackableAI.onEvtThink`. A *rooted* one still thinks
-    // (it can attack an adjacent target); the movement primitives refuse the
-    // chase leg on their own.
+    // A rooted mob still thinks, since it can attack an adjacent target; a
+    // stunned, asleep or paralyzed one does nothing.
     if game_loop::skills::abnormal::has_block_actions(me) {
         return None;
     }
-    // `disableCoreAI(true)`: `AttackableAI.onActionThink` still runs. Its
-    // `thinkActive` scans, forgets, walks home, follows the leader and wanders
-    // and only skips the attack order; its `thinkAttack` still runs the leash.
-    // The friendly and summon AIs are not walked here: they stay off.
+    // With the core AI disabled a monster still thinks, only without the attack
+    // order, and its leash still runs.
     if friendly || summon {
         if me.has::<components::combat::CoreAiDisabled>() {
             return None;
@@ -134,26 +107,17 @@ fn mind_of(world: &World, npc_oid: i32) -> Option<Mind> {
     match me.get::<NpcAi>()?.intention {
         NpcIntention::Active => Some(Mind::Active),
         NpcIntention::Attack => Some(Mind::Attack),
-        // `AttackableAI.onEvtThink`'s switch has no `AI_INTENTION_MOVE_TO`
-        // case: a mob committed to a destination walk (today, a feared one)
-        // thinks about nothing until it arrives. Without this arm the very
-        // next think tick would re-issue a chase and cancel the flight.
+        // A mob on a `MoveTo` walk (e.g. feared) thinks about nothing until it
+        // arrives, or the next think would cancel the flight.
         NpcIntention::MoveTo => None,
     }
 }
 
-/// A servitor runs `SummonAI`, not `AttackableAI`: it trails its owner instead
-/// of scanning for prey, and only fights what its owner points it at. Once
-/// ordered, the ordinary attack think drives it — "attack the most-hated" is
-/// the right behaviour once the order has seeded the list.
 fn think_summon(world: &mut World, npc_oid: i32) {
-    // A fetch errand outranks trailing the owner, so it thinks first and
-    // suppresses the follow while it is running.
+    // A fetch errand thinks first and suppresses the follow while it runs.
     if game_loop::servitor::pet_pickup_think(world, npc_oid) {
         return;
     }
-    // `SummonAI.thinkCast`: an ordered skill it is still walking up to
-    // cast outranks both the follow and the attack.
     if game_loop::servitor::summon_cast_think(world, npc_oid) {
         return;
     }
@@ -167,13 +131,10 @@ fn think_summon(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `isCoreAIDisabled()`.
 fn core_ai_disabled(world: &World, npc_oid: i32) -> bool {
     world.has::<CoreAiDisabled>(npc_oid)
 }
 
-/// Make the mob attack `target`: seed dominant hate and enter the attack loop
-/// (reuses `think_attack`, so chase + swing are the wild AI's).
 pub(crate) fn seed_attack(world: &mut World, npc_oid: i32, target: i32) {
     let target_alive = world
         .objects
@@ -193,7 +154,6 @@ pub(crate) fn seed_attack(world: &mut World, npc_oid: i32, target: i32) {
     think_attack(world, npc_oid);
 }
 
-/// The players in sight within a mob's aggro range of where it stands.
 fn players_in_aggro_range(
     world: &World,
     npc_oid: i32,
@@ -205,10 +165,7 @@ fn players_in_aggro_range(
     players_in_range_los(world, npc_oid, region, pos.x, pos.y, pos.z, range)
 }
 
-/// `AttackableAI.thinkActive`: tick `_globalAggro` toward 0, scan the aggro
-/// range, pick the most hated, or drift back home.
 pub(super) fn think_active(world: &mut World, npc_oid: i32) {
-    // What the first half needs of the mob itself, in one lookup.
     let me = world.objects.object(&npc_oid).expect("caller checked");
     let core = me.get::<npc::Npc>().expect("caller checked");
     let is_guard = core.is_guard(&world.data);
@@ -217,37 +174,15 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     let global_aggro = old_global_aggro - old_global_aggro.signum();
     let (aggressive, fake_aggressive, aggro_range) = {
         let t = core.template(&world.data);
-        // Java `npc.isAggressive()`: the explicit flag, not aggroRange —
-        // nearly every passive mob in the datapack has an aggroRange too.
-        //
-        // `is_monster()` is the other half of the gate and it is load-bearing.
-        // Java runs this scan for `isAggressive() || instanceof Guard`, but every
-        // candidate then has to clear `isAggressiveTowards` → `isAutoAttackable`,
-        // and `Player.isAutoAttackable` only returns true for an NPC attacker via
-        // `attacker.isMonster()` — a `Guard` is an `Attackable`, not a `Monster`,
-        // so it falls through the playable branches and returns false. The only
-        // thing that makes a guard aggro a player is the `reputation < 0`
-        // early-return in `isAggressiveTowards`, handled by `guard_aggro_scan`.
-        // Town guards *are* `isAggressive="true"` in the datapack (all 186 of
-        // them), so without this check every guard seeds hate on every lawful
-        // player inside its 450-unit aggroRange and murders them.
-        // `AttackableAI.autoAttackCondition`'s last gate before the
-        // auto-attackable/line-of-sight test: `if (me.isChampion() &&
-        // Config.CHAMPION_PASSIVE) return false`. With `ChampionPassive = True`
-        // on this dist, a champion never seeds hate from the scan — it stands
-        // where it spawned until something hits it, which is what stops a 10×-HP
-        // mob from ambushing a passer-by.
+        // The scan must be monster-only: town guards are flagged aggressive,
+        // and without `is_monster` they would attack lawful players. With
+        // `ChampionPassive` a champion never seeds hate from the scan.
         let champion_passive =
             world.cfg.champion.enable && world.cfg.champion.passive && core.champion;
-        // Java `Monster.isAggressive()`: a monster under the `PASSIVE` flag
-        // (Veil 106, Requiem 1049) stops aggroing whatever its template says
-        // (G34 S3).
         let hostile = t.is_some_and(|t| t.is_monster() && t.is_aggressive)
             && !game_loop::skills::abnormal::is_pacified(me);
         (
             hostile && t.is_some_and(|t| t.aggro_range > 0) && !champion_passive,
-            // `if (npc.isFakePlayer() && npc.isAggressive())`: a fake player
-            // picks its own fights, and none of the scans below run for it.
             hostile
                 && t.is_some_and(|t| t.fake_player.is_some())
                 && game_loop::npc::fake_player::is_fake(world, npc_oid),
@@ -263,19 +198,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         return;
     };
 
-    // `thinkActive` reads `_globalAggro` once, after the tick above, and wraps
-    // *both* the aggro scan and the most-hated/attack decision in the same
-    // `if (_globalAggro >= 0)`. While the counter is negative the mob is calm:
-    // it neither seeds hate from proximity nor acts on hate it already carries
-    // — the latter matters because hate can arrive without ever clearing the
-    // counter (a faction call, a minion's master relaying, a script seeding the
-    // list), and with only the scan gated a mob holding >10 hate would charge
-    // straight out of its calm window. Java's `return` also sits *inside* that
-    // block, so a calm mob falls through to the idle branches below and keeps
-    // drifting/random-walking home rather than standing frozen over its list.
-    //
-    // An aggressive fake player with a drop list (`FakePlayerCanPickup`) goes
-    // after its loot instead.
+    // A calm mob (negative global aggro) neither seeds hate nor acts on hate it
+    // already holds, but still drifts and walks home.
     if fake_aggressive
         && global_aggro >= 0
         && !game_loop::npc::fake_player::think_pickup(world, npc_oid)
@@ -283,15 +207,10 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         game_loop::npc::fake_player::pick_target(world, npc_oid, aggro_range);
     }
 
-    // Aggro-range scan (`isAggressiveTowards` narrowed: alive, in range,
-    // geodata-visible; invisibility/silent-move/GM states don't exist).
     if aggressive && !fake_aggressive && global_aggro >= 0 {
         let here = position::position(world, npc_oid);
         let mut in_range = players_in_aggro_range(world, npc_oid, region, aggro_range);
-        // Stealth / fake death (`isAggressiveTowards`).
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
-        // `ON_NPC_HATE`: a script may refuse a player before the hate lands
-        // (the Prison Guards ignore anyone without the race timer).
         let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
         in_range.retain(|&pid| {
             game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, template_id, pid)
@@ -299,7 +218,6 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         let mut newly_seen: Vec<i32> = Vec::new();
         if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&npc_oid) {
             for player_oid in in_range {
-                // `addDamageHate(t, 0, 0)` → first sight seeds 1 hate.
                 let entry = aggro.0.entry(player_oid).or_default();
                 if entry.hate == 0.0 {
                     entry.hate = 1.0;
@@ -307,8 +225,6 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
                 }
             }
         }
-        // `onAggroRangeEnter` for the scripts that registered this monster
-        // (the Primeval Isle Tyrannosaurus's curiosity pause).
         if !newly_seen.is_empty() {
             let template_id = npc::npc_id_of(world, npc_oid).unwrap_or(0);
             for player_oid in newly_seen {
@@ -326,10 +242,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
                 );
             }
         }
-        // The scan takes every `Playable` in range, so an owned summon is
-        // noticed on its own. Its first sight seeds 1 hate (`addDamageHate(t,
-        // 0, 0)` with no player behind it) and raises no `onAggroRangeEnter`;
-        // `ON_NPC_HATE` is asked about the owner, the player Java means.
+        // A summon's first sight raises no `onAggroRangeEnter`, and
+        // `ON_NPC_HATE` is asked about its owner.
         let mut summons = summons_in_range_los(
             world,
             npc_oid,
@@ -342,57 +256,33 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
             game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, template_id, owner)
         });
         set_hate_for(world, npc_oid, summons);
-        // …and every fake player it may attack.
         game_loop::npc::fake_player::notice_fake_players(world, npc_oid, f64::from(aggro_range));
     }
 
-    // Town guards hunt PKs (`isAggressiveTowards`, the `me instanceof Guard`
-    // branch): a guard aggros a player with **negative reputation** inside a
-    // *hardcoded* 500 units — Java uses the literal, not the template's
-    // `aggroRange` (which is 450 on the stock guards), and does it regardless of
-    // the `isAggressive` flag. A lawful player is ignored, which is what makes
-    // this a PK-hunting rule rather than general aggression — and it is the
-    // *only* way a guard aggros a player, since the generic scan above is
-    // monster-only (see the `is_monster()` note there).
-    // Like every other scan it waits out the calm window (`_globalAggro >= 0`).
+    // A reputation below zero is the only way a guard aggros a player, since
+    // the generic scan is monster-only.
     if global_aggro >= 0 && !fake_aggressive && is_guard {
         guard_aggro_scan(world, npc_oid, region);
-        // With `GuardAttackAggroMob`, the aggressive monsters around it too.
         super::perception::guard_mob_scan(world, npc_oid, region);
-        // The guard's scan takes fake players too, within its 500.
         game_loop::npc::fake_player::notice_fake_players(world, npc_oid, 500.0);
     }
 
-    // Siege guards (`Defender`) defend the castle: they aggro their employer's
-    // enemies within aggro range regardless of the `isAggressive` flag (Java
-    // `SiegeGuardAI` — the guard's own aggro scan). Reuses the hate → attack →
-    // chase machinery below. `aggro_range` comes from the template (1000 for the
-    // stock guards); the enemy filter (anyone but a defender of this castle) is
-    // `attackable_siege_guard`.
     if aggro_range > 0
         && let Some(_castle) = game_loop::siege::active_siege_guard_residence(world, npc_oid)
     {
         let mut in_range = players_in_aggro_range(world, npc_oid, region, aggro_range);
-        // Keep only actual enemies (attackers / non-defenders).
         in_range.retain(|&pid| game_loop::siege::attackable_siege_guard(world, npc_oid, pid));
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
         set_hate_for(world, npc_oid, in_range);
     }
 
-    // Chose a target from the aggro list (`getMostHated`, after the
-    // per-entry `checkHate` liveness/region test). Inside the calm gate, as in
-    // Java — `return` included.
     if global_aggro >= 0 {
         check_hate(world, npc_oid);
         let hated = world
             .objects
             .get_component::<AggroList>(&npc_oid)
             .and_then(AggroList::most_hated);
-        // `if ((hated != null) && !npc.isCoreAIDisabled())`: with the core
-        // AI off, a hated target is no reason to stop; the idle branches run.
         if let Some(target) = hated.filter(|_| !core_ai_disabled(world, npc_oid)) {
-            // `getHating(hated)`: strikes a hidden, invulnerable or
-            // spawn-protected player off the list on the way.
             let aggro = get_hating(world, npc_oid, target);
             if aggro + f64::from(global_aggro) > 0.0 {
                 if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
@@ -405,9 +295,6 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         }
     }
 
-    // "Chance to forget attackers after some time": at full HP and MP, a mob
-    // that someone has attacked (`getAttackByList()`, the damage tally here)
-    // drops its whole list on a 1-in-500 roll.
     let may_forget = world.objects.object(&npc_oid).is_some_and(|me| {
         let attacked = me
             .get::<AggroList>()
@@ -421,8 +308,6 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         super::clear_aggro(world, npc_oid);
     }
 
-    // `if (!npc.canReturnToSpawnPoint()) return;` — ahead of walking home, the
-    // minion follow and the random walk alike.
     let Some(me) = world.objects.object(&npc_oid) else {
         return;
     };
@@ -431,20 +316,14 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         return;
     }
 
-    // `getTarget().isPlayer() && getTarget().asPlayer().isAlikeDead()`: the
-    // AI's target (`NpcAi.target`, which a kill leaves on the corpse) is a
-    // dead or feigning player. "Do not leave dead player": such a mob stays
-    // put — after the walk home below, which a corpse only stops with
-    // `AttackablesCampPlayerCorpses` (False on the dist) — and neither follows
-    // its leader nor wanders.
+    // A mob whose target is a dead player stays put: it neither follows its
+    // leader nor wanders.
     let target = me.get::<NpcAi>().map_or(0, |ai| ai.target);
     let dead_player_target = target != 0
         && world.objects.has_component::<data::model::Player>(&target)
         && helpers::is_alike_dead(world, target);
 
-    // A minion has no spawn of its own (`MinionList.initializeNpc` never sets
-    // one), so it neither walks home nor wanders: it keeps to its leader while
-    // the leader lives, and otherwise stands.
+    // A minion has no spawn of its own, so it neither walks home nor wanders.
     if let Some(&npc::minions::MinionOf(leader)) = me.get::<npc::minions::MinionOf>() {
         let leader_alive = world
             .objects
@@ -457,9 +336,6 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         return;
     }
 
-    // No target: either return to the spawn anchor when drifted too far
-    // (`Config.MAX_DRIFT_RANGE`), or — while inside that radius — take an
-    // occasional random walk (`AttackableAI.thinkActive`'s two idle branches).
     let max_drift = f64::from(world.cfg.npc.max_drift_range);
     let core = me.get::<npc::Npc>().expect("npc");
     let &components::space::Position { x, y, z, .. } = me
@@ -469,16 +345,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     let moving = me.has::<components::space::Movement>();
     let t = core.template(&world.data);
     let can_move = t.is_some_and(|t| t.can_move);
-    // Java `isRandomWalkingEnabled()`: the template flag (minions/walking-
-    // route targets that clear it at runtime aren't in the monster slice).
-    //
-    // `RaidBoss.onSpawn` turns it off after `Npc.onSpawn` has set it from
-    // the template, so a raid boss never wanders. `GrandBoss.onSpawn`
-    // turns it off *before* `super.onSpawn()`, which sets it back from
-    // the template: Java's grand bosses wander though the code means them
-    // not to (J, fixed: neither does).
-    //
-    // `ai/others/Spawns/NoRandomActivity` can clear it per NPC.
+    // Raid and grand bosses never wander.
     let random_walk = activity.map_or(t.is_some_and(|t| t.random_walk && !t.is_raid()), |a| {
         a.random_walk
     });
@@ -486,21 +353,12 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         return;
     }
     let dist_sq = f64::from(spawn.0 - x).powi(2) + f64::from(spawn.1 - y).powi(2);
-    // The walk home's target legs: `getTarget() == null ||
-    // getTarget().isInvisible() || (getTarget().isPlayer() &&
-    // !ATTACKABLES_CAMP_PLAYER_CORPSES && getTarget().asPlayer().isAlikeDead())`.
-    // Any other target — a player it gave up on at the attack timeout, the
-    // creature it last buffed, a corpse with the key on — keeps the mob where
-    // it is. (An id no longer in the world is no target: Java's forget would
-    // have cleared it.)
     let invisible = |t: i32| helpers::is_invisible(world, t);
     let holds_target = (world.cfg.npc.attackables_camp_player_corpses || !dead_player_target)
         && !invisible(target)
         && crate::game_loop::space::position::region_cell_of(world, target).is_some()
         && target != 0;
     if dist_sq > max_drift * max_drift && !holds_target {
-        // `!npc.isWalker()`: a route NPC's way home is its route. And
-        // `onIntentionMoveTo` refuses a caster.
         if world
             .objects
             .has_component::<npc::walkers::WalkState>(&npc_oid)
@@ -510,18 +368,11 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         {
             return;
         }
-        // Drifted out of range with no target held: `npc.setWalking();
-        // npc.returnHome()` — `Attackable.returnHome` clears the aggro list
-        // and sets `MOVE_TO` the spawn, which nothing re-thinks until the
-        // walk ends.
         super::set_walking(world, npc_oid);
         super::clear_aggro(world, npc_oid);
         super::set_move_to_intention(world, npc_oid, spawn.0, spawn.1, spawn.2);
     } else if dead_player_target {
-        // "Do not leave dead player".
     } else if random_walk && world.roll(RANDOM_WALK_RATE) == 0 {
-        // The random-walk roll first offers the mob its buffs; one that finds
-        // a target ends the think.
         if npc::cast::try_idle_buff(world, npc_oid, false) {
             return;
         }
@@ -529,11 +380,6 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     }
 }
 
-/// `thinkActive`'s "Minions following leader": keep within 200 of the leader
-/// (500 for a raid boss's escort), in step with its gait; past that, head for
-/// Java's odd point near it (`x1 = Rnd(60, 2·offset)`, `y1 = √(Rnd(x1,
-/// 2·offset)² − x1²)`, each folded back by `offset` or `minRadius` 30), and
-/// within it try the buffs on the 1-in-30 roll.
 fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
     const MIN_RADIUS: i32 = 30;
     let offset = if npc::minions::is_raid_minion(world, npc_oid) {
@@ -554,7 +400,6 @@ fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
         return;
     };
     if me.distance_2d(&lead) > f64::from(offset) {
-        // `Rnd.get(min, max)` is inclusive of `max`.
         let x1 = MIN_RADIUS * 2 + world.roll(offset * 2 - MIN_RADIUS * 2 + 1);
         let y1 = x1 + world.roll(offset * 2 - x1 + 1);
         let y1 = (f64::from(y1).powi(2) - f64::from(x1).powi(2))
@@ -570,32 +415,24 @@ fn follow_leader(world: &mut World, npc_oid: i32, leader: i32) {
         let (tx, ty) = (fold(lead.x, x1), fold(lead.y, y1));
         move_npc_to(world, npc_oid, tx, ty, lead.z);
     } else if world.roll(RANDOM_WALK_RATE) == 0 {
-        // No `return` in Java's minion loop: every buff that finds a target.
         npc::cast::try_idle_buff(world, npc_oid, true);
     }
 }
 
-/// `AttackableAI.thinkActive`'s random-walk branch: pick a point within
-/// `MAX_DRIFT_RANGE` of the spawn anchor, geo-clamp the straight line to it,
-/// and walk there — but only if the clamped spot is still within drift range.
 fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn: (i32, i32, i32)) {
     let drift = world.cfg.npc.max_drift_range;
-    // `npc.isInsideRadius2D(spawn, MAX_DRIFT_RANGE)` (strictly inside). A mob
-    // outside it — one whose live target kept it from walking home — heads
-    // for the spawn point itself.
+    // A mob outside the drift radius heads for the spawn point itself.
     let inside = f64::from(cur.0 - spawn.0).hypot(f64::from(cur.1 - spawn.1)) < f64::from(drift);
     let (x1, y1, z1) = if inside {
-        // Java: deltaX ∈ [0, 2·drift); deltaY ∈ [deltaX, 2·drift]
-        // (Rnd.get(min,max) is inclusive of max); then deltaY =
-        // √(deltaY² − deltaX²) so the offset lands on a quarter arc of the
-        // drift circle around the spawn point.
+        // `delta_y` starts in [`delta_x`, 2*drift]; the square root then puts
+        // the offset on a quarter arc of the drift circle.
         let delta_x = world.roll(drift * 2);
         let delta_y = delta_x + world.roll(drift * 2 - delta_x + 1);
         let delta_y = (f64::from(delta_y).powi(2) - f64::from(delta_x).powi(2))
             .max(0.0)
             .sqrt()
             .to_i32();
-        // Java uses the NPC's current z, not the spawn z.
+        // The NPC's current z, not the spawn z.
         (
             (delta_x + spawn.0) - drift,
             (delta_y + spawn.1) - drift,
@@ -608,26 +445,19 @@ fn random_walk_move(world: &mut World, npc_oid: i32, cur: (i32, i32, i32), spawn
     let (vx, vy, vz) = world
         .geo_of(npc_oid)
         .get_valid_location(cur.0, cur.1, cur.2, x1, y1, z1);
-    // `Util.calculateDistance(spawn, moveLoc) <= MAX_DRIFT_RANGE`.
     let from_spawn_sq = f64::from(vx - spawn.0).powi(2) + f64::from(vy - spawn.1).powi(2);
     if from_spawn_sq <= f64::from(drift) * f64::from(drift) {
         move_npc_to(world, npc_oid, vx, vy, vz);
     }
 }
 
-/// `DistrustAI.thinkAttack`, which replaces the whole of `AttackableAI`'s
-/// while a `Distrust` debuff holds: no hate, leash, faction call or cast. A
-/// dead forced target sends the NPC back to ACTIVE; otherwise it closes to
-/// its attack range plus the target's collision radius (3D), and swings once
-/// it can see the target. The casting guard above still applies, standing in
-/// for `doAutoAttack`'s own refusal mid-cast.
+/// `Distrust` replaces the whole attack think: no hate, leash, faction call or
+/// cast.
 fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
     let alive = world
         .objects
         .get_component::<components::stats::Vitals>(&forced)
         .is_some_and(|v| !v.dead);
-    // `DistrustAI.thinkAttack`'s `setIntention(ACTIVE)`: the gait stays as
-    // it was (only `Distrust.onExit` sets walking).
     if !alive {
         super::set_active_intention(world, npc_oid);
         return;
@@ -660,21 +490,11 @@ fn think_attack_distrusted(world: &mut World, npc_oid: i32, forced: i32) {
     game_loop::combat::do_auto_attack(world, npc_oid, forced);
 }
 
-/// `AttackableAI.thinkAttack`: validate the hated target, time out, chase,
-/// swing.
 pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
     let now = world.tick;
 
-    // `thinkAttack`'s very first line: `if ((npc == null) || npc.isCastingNow())
-    // return;`. A mob mid-cast does nothing else — no faction call, no chase,
-    // no swing — until the cast resolves. It went missing twice over, and each
-    // time a different tail of the think ran anyway: the 1 s think landing
-    // inside a 2 s cast fell through to the **swing** tail and the mob attacked
-    // while casting, and it fell through to the **range** tail and re-issued
-    // `chase()` every second, so the mob sprinted at its target with the cast
-    // bar still up. Note `try_cast` above does refuse a second concurrent cast,
-    // but it reports that as `false` = "no cast this think", which is exactly
-    // what lets the caller carry on into both tails.
+    // A casting mob does nothing else. `try_cast` returning `false` for a
+    // second cast would otherwise fall through to the chase and swing below.
     if world
         .objects
         .has_component::<components::combat::Casting>(&npc_oid)
@@ -691,14 +511,9 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         return;
     }
 
-    // Chase leash (`AttackableAI.thinkAttack` `AGGRO_DISTANCE_CHECK`): a monster
-    // dragged farther than the configured range from its spawn drops all aggro,
-    // heals to full and walks home (MOVE_TO the spawn) with its escort. On (2000/4000 units) on
-    // this dist. Guards/defenders, route walkers and grand bosses are exempt.
     if world.cfg.npc.aggro_distance_check_enabled && npc_leash_return_home(world, npc_oid) {
         return;
     }
-    // `if (npc.isCoreAIDisabled()) return;` — after the leash.
     if core_ai_disabled(world, npc_oid) {
         return;
     }
@@ -708,22 +523,15 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         .objects
         .get_component::<AggroList>(&npc_oid)
         .and_then(AggroList::most_hated);
-    // `if (target == null) { setIntention(ACTIVE); return; }` — the gait
-    // is left to `thinkActive` (its walk home sets walking; a random walk
-    // keeps whatever gait the fight left).
     let Some(target_oid) = target else {
         super::set_active_intention(world, npc_oid);
         return;
     };
 
-    // `if (getTarget() != target) setTarget(target)`: the AI's target is the
-    // most-hated it acts on, which a blow taken compares against
-    // (`onActionAttacked`'s re-think).
     if let Some(ai) = world.objects.get_component_mut::<NpcAi>(&npc_oid) {
         ai.target = target_oid;
     }
 
-    // Target dead or gone → stop hating it (next think re-evaluates).
     let target_alive = world
         .objects
         .get_component::<components::stats::Vitals>(&target_oid)
@@ -735,18 +543,13 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         return;
     }
 
-    // Attack timeout (`thinkAttack`): give up the hunt — back to the scan
-    // loop at walking speed. Java does *not* clear the aggro list here (the
-    // `checkHate` region test is what ultimately forgets a vanished target);
-    // instead a monster still mid-combat — or one nobody is left watching —
-    // teleports straight back to its spawn
-    // (`npc.teleToLocation(npc.getSpawn(), false)`).
+    // The aggro list is not cleared on timeout; a mob in combat, or with nobody
+    // watching, teleports back to its spawn.
     if world
         .objects
         .get_component::<NpcAi>(&npc_oid)
         .is_some_and(|ai| ai.attack_timeout_tick < now)
     {
-        // `if (!_actor.isFakePlayer()) npc.setWalking()`.
         super::set_active_unless_fake(world, npc_oid);
         let Some(npc) = world.objects.get_component::<npc::Npc>(&npc_oid) else {
             return;
@@ -755,20 +558,13 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         let is_monster = npc
             .template(&world.data)
             .is_some_and(data::npc_data::NpcTemplate::is_monster);
-        // `npc.isInCombat()` = `AttackStanceTaskManager.hasAttackStanceTask`.
-        // Being *attacked* re-arms the attack timeout, so at this point only
-        // the mob's own recent swings can still hold the stance.
         let in_combat = game_loop::combat::has_attack_stance(world, npc_oid);
         let players_visible = {
             let Some(region) = position::region_cell_of(world, npc_oid) else {
                 return;
             };
-            // Index-derived (≤9 cells); like the sweep it replaced, unattended
-            // shops count — a mob doesn't teleport home over an offline store.
             world.players_visible_from(region).next().is_some()
         };
-        // `npc.getSpawn() != null`: a minion has no spawn of its own
-        // (`MinionList.initializeNpc` never sets one), so it stays put.
         let has_spawn = !world
             .objects
             .has_component::<npc::minions::MinionOf>(&npc_oid);
@@ -777,40 +573,18 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
             && helpers::instance_of(world, npc_oid) == 0
             && (in_combat || !players_visible)
         {
-            // Heading 0: the one it has.
             npc::relocate_npc(world, npc_oid, spawn.0, spawn.1, spawn.2, 0);
         }
         return;
     }
 
-    // Mid-swing. In Java this is **not** a `thinkAttack` gate: the guard lives
-    // in `Creature.doAutoAttack` (`isAttackDisabled()` = `isAttackingNow() ||
-    // isDisabled()`), so a mob whose swing is still winding down keeps
-    // thinking — it calls its faction, walks, and above all *casts*; only the
-    // next swing is refused.
-    //
-    // Returning here instead cost the cast ladder most of its rolls. The AI
-    // thinks once a second, plus once at each swing's end
-    // (`ScheduledTask::NpcAttackReady`), but with this gate on top every
-    // periodic think inside the swing window died before the ladder — leaving
-    // exactly one `hasSkillChance()` roll per swing. At Porta's (20213) 253
-    // atk. spd. that is one roll per ~2 s against Java's one per second, and
-    // since the roll is only ~11 %, opportunities came ~18 s apart while its
-    // Stun (4073) cooled down in 6 — so the SHORT_RANGE rung always had Stun
-    // ready and the GENERAL rung that holds Summon (4161) was never reached.
-    // Measured over 300 s of melee: 11 stuns, 0 summons.
+    // A running swing blocks only the next swing: the mob must keep thinking
+    // and casting through it, or casters lose most of their skill rolls.
     let mid_swing = world
         .objects
         .get_component::<components::combat::AttackState>(&npc_oid)
         .is_some_and(|st| st.attack_end_tick > now);
 
-    // "Actor should be able to see target" (`thinkAttack`'s geodata gate): a
-    // sight line cut by a wall or a tower floor means no faction call, no
-    // cast, no swing and — crucially — no straight-line chase. Java issues
-    // `moveTo(target)`, an ordinary geo-validated walk that clamps at the
-    // last walkable cell and falls back to the path worker (the stairs
-    // route), then returns. Without this gate a mob whose hated target
-    // climbed to another level engages straight through the geometry.
     {
         let Some((npos, tpos)) = position::positions_of(world, npc_oid, target_oid) else {
             return;
@@ -818,7 +592,6 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         if !crate::game_loop::space::position::can_see_object(
             world, npc_oid, &npos, target_oid, &tpos,
         ) {
-            // `if (_actor.calculateDistance3D(target) < 6000) moveTo(target);`
             let can_move = npc::npc_template(world, npc_oid).is_some_and(|t| t.can_move);
             if can_move && npos.distance_3d(&tpos) < CHASE_UNSEEN_RANGE {
                 move_npc_to(world, npc_oid, tpos.x, tpos.y, tpos.z);
@@ -827,31 +600,22 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         }
     }
 
-    // The SUICIDE block comes straight after the geodata gate. The faction call
-    // is not here: in this Java revision it lives in `onActionAttacked`, so it
-    // fires on the blow (`faction::faction_call_on_attacked`), not on every
-    // think of the fight.
+    // No faction call here: it fires when the blow lands.
     if npc::cast::try_suicide(world, npc_oid, target_oid) {
         return;
     }
 
-    // The three movement blocks Java runs between the SUICIDE block and the
-    // cast ladder. Each one ends the think when it fires.
     if shuffle_off_a_stacked_mob(world, npc_oid, target_oid) {
         return;
     }
     if archer_backs_off(world, npc_oid, target_oid) {
         return;
     }
-    // Raid/minion target chaos can swap the target out from under the rest of
-    // this think, so it is re-read afterwards rather than reusing `target_oid`.
+    // Target chaos can swap the target, so it is re-read afterwards.
     if raid_target_chaos(world, npc_oid) {
         return;
     }
 
-    // Cast before closing distance — Java's "Cast skills" block sits between
-    // the target checks and the range/move tail, so a caster that launched a
-    // spell this think neither chases nor swings.
     if npc::cast::try_cast(world, npc_oid, target_oid) {
         return;
     }
@@ -862,15 +626,8 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
     let Some(victim) = game_loop::combat::combatant(world, target_oid) else {
         return;
     };
-    // `int range = npc.getPhysicalAttackRange() + combinedCollision; if
-    // (getAiType() == ARCHER) range = 850 + combinedCollision;` — an archer
-    // mob's *engagement* range is the flat bow range, not its template
-    // `<attack range>` (40 on most of them). Without the override all 220
-    // ARCHER templates on this dist walked into melee before shooting.
-    //
-    // `if (npc.isMoving()) range *= 2;` comes first: a mob still on the move
-    // engages at twice its reach, so a runner is struck as the chaser closes
-    // rather than only once it has stopped beside them.
+    // An archer engages at the flat bow range, not its template attack range,
+    // and a mob still moving engages at twice its reach.
     let combined_collision = attacker.collision_radius + victim.collision_radius;
     let moving = world
         .objects
@@ -891,15 +648,7 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         .expect("npc")
         .template(&world.data)
         .is_some_and(|t| t.can_move);
-    // Out of range: close, or — when the target has become unreachable — pick
-    // another. `checkTarget` only fails for a dead target or an *immobilised*
-    // mob that can't close (Java gates its range/LOS test on
-    // `npc.isMovementDisabled()`), which is precisely the case that used to
-    // leave a rooted mob standing still forever instead of switching to
-    // whoever else was hitting it.
-    //
-    // Java then falls straight through to `doAutoAttack` with the new pick,
-    // without re-testing the range — so does this.
+    // After picking a new target it swings without re-testing the range.
     let mut target_oid = target_oid;
     if dist_sq > reach * reach {
         if can_move && check_target(world, npc_oid, target_oid) {
@@ -912,13 +661,10 @@ pub(super) fn think_attack(world: &mut World, npc_oid: i32) {
         }
     }
 
-    // `Creature.doAutoAttack`'s `isAttackDisabled()` refusal — the swing that
-    // is still running blocks the next one, and nothing else.
     if mid_swing {
         return;
     }
 
-    // In reach: stop and swing.
     if world
         .objects
         .has_component::<components::space::Movement>(&npc_oid)

@@ -1,31 +1,14 @@
-//! The Chambers of Delusion (instance templates 127–132) — port of
-//! `dist/game/data/scripts/instances/ChambersOfDelusion/ChamberOfDelusion.java`:
-//! a party is thrown from room to room every eight to ten minutes until it
-//! comes to Aenkinel's. Four small chambers, where he returns, and two big
-//! ones, the Square and the Tower, where he is the end.
-//!
-//! F247: no button of any page worked: each names its own chamber's script
-//! (`ChamberOfDelusionEast` and so on) and Java has the one `ChamberOfDelusion`,
-//! so there are six here. Behind the buttons, "another room" and "outside"
-//! turned away whoever *was* in a party and led it, and failed for the rest.
-//! The chest that went wrong called the others to blow up and did nothing
-//! itself. Every death of Aenkinel put four more chests on top of those left
-//! from the last.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::game_loop::space::instances;
 use commons::number::ToNumber;
 use network::server_packets::earthquake;
 
-/// One of the six.
 pub struct ChamberOfDelusion {
     name: &'static str,
-    /// The Guardian of the Seal who lets in.
     guardian: [i32; 1],
     template: [i32; 1],
     aenkinel: [i32; 1],
     chest: [i32; 1],
-    /// The Delusion Managers of its rooms.
     managers: &'static [i32],
 }
 
@@ -82,14 +65,8 @@ pub const TOWER: ChamberOfDelusion = ChamberOfDelusion {
     ],
 };
 
-/// What a good chest may hold: item, count, chance in a hundred.
-const CHEST: [(i32, i64, i32); 4] = [
-    (4042, 3, 33), // Enria
-    (4044, 4, 50), // Thons
-    (4043, 4, 50), // Asofe
-    (9628, 2, 16), // Leonard
-];
-/// The leader's one free change of room.
+/// Item, count, chance in a hundred.
+const CHEST: [(i32, i64, i32); 4] = [(4042, 3, 33), (4044, 4, 50), (4043, 4, 50), (9628, 2, 16)];
 const DELUSION_MARK: i32 = 15311;
 
 const SUCCESS_SKILL: (i32, i32) = (5758, 1);
@@ -97,7 +74,6 @@ const FAIL_SKILL: (i32, i32) = (5376, 4);
 
 const ROOM_CHANGE_INTERVAL: i32 = 480;
 const ROOM_CHANGE_RANDOM_TIME: i32 = 120;
-/// The ground shakes so long before the change.
 const QUAKE_MS: i64 = 5000;
 
 const TWENTY_MINUTES_ARE_ADDED: i32 = 1_800_881;
@@ -115,13 +91,11 @@ impl ChamberOfDelusion {
         ctx.instance_template_str(world, "isBigRoom").as_deref() == Some("true")
     }
 
-    /// The manager of the raid room: the chamber's clock hangs on them.
     fn keeper(ctx: &QuestCtx, world: i32) -> Option<i32> {
         let id = ctx.instance_template_int(world, "raidGatekeeper");
         ctx.instance_npc(world, id)
     }
 
-    /// `teleportPlayerIn`: to the party's room.
     fn bring(&self, ctx: &mut QuestCtx, world: i32, player: i32) {
         let room = ctx.instance_param(world, ROOM) - 1;
         let rooms = self.rooms(ctx);
@@ -132,10 +106,9 @@ impl ChamberOfDelusion {
         }
     }
 
-    /// `changeRoom`, without the players' move: whether there is one.
     fn pick_room(&self, ctx: &mut QuestCtx, world: i32) -> bool {
         let last = self.rooms(ctx).len().to_i32() - 1;
-        // Java's start, too, is "another than the first".
+        // With no room yet, the first pick still excludes room 1.
         let now = (ctx.instance_param(world, ROOM) - 1).max(0).to_i32();
         let big = Self::is_big(ctx, world);
         let next = if big && now == last {
@@ -176,7 +149,6 @@ impl ChamberOfDelusion {
         }
     }
 
-    /// `scheduleRoomChange`, in place of one that is under way.
     fn schedule_change(ctx: &mut QuestCtx, world: i32, ms: i64) {
         let Some(keeper) = Self::keeper(ctx, world) else {
             return;
@@ -188,7 +160,6 @@ impl ChamberOfDelusion {
         }
     }
 
-    /// `banishTask`: whoever has left their party ends it for all.
     fn banish(ctx: &mut QuestCtx, world: i32) {
         if ctx.instance_remaining_ms(world) < 60_000 {
             return;
@@ -209,7 +180,6 @@ impl ChamberOfDelusion {
 
 impl QuestScript for ChamberOfDelusion {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {
@@ -244,7 +214,6 @@ impl QuestScript for ChamberOfDelusion {
 
     fn on_instance_enter(&self, ctx: &mut QuestCtx, instance_id: i32, first_enter: bool) {
         if ctx.instance_param(instance_id, ROOM) == 0 {
-            // `onInstanceCreated`.
             self.pick_room(ctx, instance_id);
             if let Some(keeper) = Self::keeper(ctx, instance_id) {
                 ctx.add_timer("BANISH", 60_000, keeper, 0);
@@ -328,8 +297,6 @@ impl QuestScript for ChamberOfDelusion {
                 }
             }
         }
-        // `SCE_LUCKY` or `SCE_DREAM_FIRE_IN_THE_HOLE`: `broadcastEvent(…,
-        // 2000, null)` to the chests within 2000, and this one.
         let skill = if lucky { SUCCESS_SKILL } else { FAIL_SKILL };
         ctx.set_npc_script_value(1);
         let near = ctx.visible_npcs(chest, Some(2000));

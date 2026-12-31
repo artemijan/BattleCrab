@@ -1,6 +1,3 @@
-//! The Isle of Souls and the Seal of Shilen: quests 493, 567–569, 587, 588,
-//! 752, 753, 10386, 10387 and 10567.
-
 use super::kartia_tests::done_today;
 use super::penny_missions_tests::{ADEN_SCROLL, PENNY};
 use super::*;
@@ -33,9 +30,6 @@ fn exp(world: &World) -> i64 {
     player.unwrap().exp
 }
 
-/// 10386: one Vaccine Box however often the button is pressed, and each step
-/// in its turn. 10387 wants it done, the party kills Spicula Zero, and the
-/// third reward is the `talk_page`'s four pouches (F215).
 #[test]
 fn q10386_and_q10387() {
     let (mut world, mut rx) = ti_world(92);
@@ -87,8 +81,6 @@ fn q10386_and_q10387() {
     assert_eq!(item_count(&world, PLAYER, 17527), 5);
 }
 
-/// 587: 400 around the tents and four modules, which only a berserk golem
-/// has, and only a control golem goes berserk.
 #[test]
 fn q587_more_aggressive_operation() {
     let (mut world, _rx) = ti_world(93);
@@ -123,7 +115,6 @@ fn q587_more_aggressive_operation() {
     assert_eq!(item_count(&world, PLAYER, 48383), 0);
 }
 
-/// 588: five larvae, no pay before (F215), and one click the next day.
 #[test]
 fn q588_head_on_crash() {
     let (mut world, mut rx) = ti_world(93);
@@ -143,14 +134,12 @@ fn q588_head_on_crash() {
     set_level(&mut world, PLAYER, 93);
     new_day(&mut world, Q588);
     assert!(talk_page(&mut world, &mut rx, verna, Q588).contains("33796-02.htm"));
-    // Too high by the next day.
     set_level(&mut world, PLAYER, 104);
     complete(&mut world, Q588);
     new_day(&mut world, Q588);
     assert!(!talk_page(&mut world, &mut rx, verna, Q588).contains("33796-02.htm"));
 }
 
-/// 752: ten traces from the Yin kind, twenty from the rest.
 #[test]
 fn q752_uncover_the_secret() {
     let (mut world, mut rx) = ti_world(93);
@@ -181,8 +170,6 @@ fn q752_uncover_the_secret() {
     assert_eq!(item_count(&world, PLAYER, 36082), 1);
 }
 
-/// 753: the generators come with the officers, the vaccine takes half their
-/// HP, and four golems avenge each. F215: it ends once.
 #[test]
 fn q753_reacting_to_a_crisis() {
     let (mut world, _rx) = ti_world(93);
@@ -190,7 +177,6 @@ fn q753_reacting_to_a_crisis() {
     complete(&mut world, Q10386);
     kill_rolling(&mut world, 23275, 10);
     assert_eq!(npc_count(&mut world, 19296), 0);
-    // Without the quest too.
     kill_rolling(&mut world, 23275, 9);
     let generator = npcs_of(&mut world, 19296)[0];
     talk(&mut world, verna, Q753);
@@ -201,7 +187,7 @@ fn q753_reacting_to_a_crisis() {
     assert_eq!(item_count(&world, PLAYER, 36065), 1);
 
     let hp = |world: &World| game_loop::helpers::hp_fraction(world, generator).unwrap();
-    // Java asks for the caster's target, not the skill's.
+    // The vaccine checks the caster's target, not the skill's.
     let vaccinate = |world: &mut World, target: i32| {
         game_loop::combat::target::set_target(world, 1, PLAYER, Some(target));
         game_loop::quests::notify_skill_see(
@@ -247,7 +233,6 @@ fn q753_reacting_to_a_crisis() {
     assert!(quest_completed(&world, PLAYER, Q753));
 }
 
-/// 753 the other way round: the last generator ends it when the keys are in.
 #[test]
 fn q753_keys_first() {
     let (mut world, _rx) = ti_world(93);
@@ -264,7 +249,6 @@ fn q753_keys_first() {
     assert_eq!(quest_cond(&world, PLAYER, Q753), Some(2));
 }
 
-/// 567: the whole way, one scroll home, today's dailies.
 #[test]
 fn q567_basic_mission_isle_of_souls() {
     let (mut world, mut rx) = ti_world(93);
@@ -283,7 +267,6 @@ fn q567_basic_mission_isle_of_souls() {
         event(&mut world, penny, Q567, button);
     }
     assert_eq!(quest_cond(&world, PLAYER, Q567), Some(1));
-    // F215: the button that takes the mission.
     drain(&mut rx);
     event(&mut world, penny, Q567, "34413-05.html");
     assert!(any_html(&mut rx).contains("34413-06.html"));
@@ -336,7 +319,6 @@ fn q567_basic_mission_isle_of_souls() {
     assert!(talk_page(&mut world, &mut rx, penny, Q567).contains("34413-02.htm"));
 }
 
-/// 568 wants 753 and 588, and takes level 95.
 #[test]
 fn q568_special_mission_nornils_cave() {
     let (mut world, _rx) = ti_world(95);
@@ -360,7 +342,6 @@ fn q568_special_mission_nornils_cave() {
     assert_eq!(item_count(&world, PLAYER, 39503), 1);
 }
 
-/// 10567: the same way, but once, and Soulless One done whenever.
 #[test]
 fn q10567_special_mission_nornils_garden() {
     let (mut world, mut rx) = ti_world(96);
@@ -396,7 +377,6 @@ fn q10567_special_mission_nornils_garden() {
     assert!(!talk_page(&mut world, &mut rx, penny, Q10567).contains("34413-02.htm"));
 }
 
-/// 493: fifty of each, for the party too. 569 sends the player there.
 #[test]
 fn q493_and_q569_seal_of_shilen() {
     let (mut world, mut rx) = ti_world(94);
@@ -414,7 +394,7 @@ fn q493_and_q569_seal_of_shilen() {
     set_level(&mut world, PLAYER, 95);
     talk(&mut world, georgio, Q493);
     event(&mut world, georgio, Q493, "33515-05.htm");
-    // Java's `actionForEachPlayer` has no range.
+    // The kill counts for party members at any distance.
     mate_on(&mut world, Q493, 1, 5000);
     kill(&mut world, 23147);
     assert_eq!(quest_log(&mut world, PLAYER, Q493)[0], (23147, false, 1));
@@ -447,14 +427,12 @@ fn q493_and_q569_seal_of_shilen() {
     assert!(quest_completed(&world, PLAYER, Q569));
     assert_eq!(guild_points(&world), 40130);
     assert_eq!(item_count(&world, PLAYER, 39504), 1);
-    // F215: Georgio has nothing of it to offer.
     set_level(&mut world, PLAYER, 95);
     new_day(&mut world, Q569);
     assert!(!talk_page(&mut world, &mut rx, georgio, Q569).contains("34413-02.htm"));
     assert!(talk_page(&mut world, &mut rx, penny, Q569).contains("34413-02.htm"));
 }
 
-/// Verna's Vaccine used from the bag on a Golem Generator.
 #[test]
 fn the_vaccine_in_use() {
     let (mut world, _rx) = ti_world(93);

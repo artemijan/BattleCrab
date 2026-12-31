@@ -1,11 +1,3 @@
-//! Advent of Delusion (instance template 211) — port of
-//! `dist/game/data/scripts/instances/AdventOfDelusion/`: Casca sends the
-//! player against the bloody vein of [`crate::scripts::quests::q10376_bloody_good_time`],
-//! whose kill the quest itself counts, and lets them out.
-//!
-//! F237: the buttons moved the quest at any step, and the way in did so
-//! even when the door stayed shut.
-
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 
 const CASCA: i32 = 32139;
@@ -17,7 +9,6 @@ pub struct AdventOfDelusion;
 
 impl QuestScript for AdventOfDelusion {
     fn id(&self) -> i32 {
-        // An `InstanceScript`, not a quest.
         -1
     }
     fn name(&self) -> &'static str {

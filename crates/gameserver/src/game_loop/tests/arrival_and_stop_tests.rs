@@ -1,7 +1,3 @@
-//! How a walk or a chase ends: arrival on the movement tick, a stop, a talk, a
-//! refused swing; and which of them say `StopMove`. Deterministic: no roll is
-//! drawn, no wall clock is read by what is asserted.
-
 use super::*;
 use crate::game_loop::combat::target::npc_chat::interact_with_npc;
 use crate::game_loop::space::position;
@@ -23,9 +19,6 @@ fn stop_moves(pkts: &[Vec<u8>]) -> usize {
     pkts.iter().filter(|p| p[0] == opcodes::STOP_MOVE).count()
 }
 
-// --- Arrival on the movement tick, and a plain stop ----------------------------
-
-/// The last few units of a leg from (300, 0) toward (290, 0).
 fn last_leg(world: &World) -> Movement {
     Movement(MoveData {
         start_x: 300,
@@ -37,7 +30,6 @@ fn last_leg(world: &World) -> Movement {
     })
 }
 
-/// `ME` at (300, 0) on a direct `moveToPawn` leg toward `MOB` (offset 40).
 fn player_on_a_chase_leg(world: &mut World) -> UnboundedReceiver<bytes::Bytes> {
     let rx = ingame_caster(world, 1, ME, 300, 0);
     let leg = last_leg(world);
@@ -68,9 +60,6 @@ fn pawn_offset_of_player(world: &World) -> i32 {
     world.comp::<MoveToPawnState>(ME).offset
 }
 
-/// A mob standing at (300, 0) on the last few units of a leg toward (290, 0),
-/// in the `MOVE_TO` intention, with a `moveToPawn` offset on `ME`. Its own think
-/// is held off so nothing re-chases after the arrival.
 fn mob_on_a_chase_leg(world: &mut World) {
     add_test_npc(world, MOB, MOB_ID, "Monster", 5, 300, 0, 0);
     let leg = last_leg(world);
@@ -82,8 +71,6 @@ fn mob_on_a_chase_leg(world: &mut World) {
     ai.thinking = true;
 }
 
-/// `clientStoppedMoving`: the end of a direct chase leg zeroes the offset and
-/// broadcasts `StopMove`, after `updatePosition`'s arrival `MoveToLocation`.
 #[test]
 fn a_chase_leg_ending_on_the_movement_tick_sends_stop_move() {
     let (mut world, _db, _l) = combat_test_world();
@@ -108,8 +95,6 @@ fn a_chase_leg_ending_on_the_movement_tick_sends_stop_move() {
     assert!(arrival < stop);
 }
 
-/// `notifyAction(ARRIVED)` skips `onActionArrived` while the NPC casts: the
-/// intention stays `MOVE_TO`, the offset stays set and no `StopMove` goes out.
 #[test]
 fn a_casting_npc_ignores_its_movement_tick_arrival() {
     let (mut world, _db, _l) = combat_test_world();
@@ -132,11 +117,6 @@ fn a_casting_npc_ignores_its_movement_tick_arrival() {
     );
 }
 
-/// `PlayerAI` keeps `CreatureAI.onActionArrived`: the end of a direct chase
-/// leg zeroes the offset and `StopMove` goes out, to the player too, after
-/// `updatePosition`'s arrival `MoveToLocation`. A plain walk (`moveTo`, offset
-/// 0) ends with no `StopMove`, and `notifyAction(ARRIVED)` skips
-/// `onActionArrived` while casting: the offset stays and nothing goes out.
 #[test]
 fn a_players_arrival_says_stop_move_only_at_the_end_of_a_chase() {
     for (label, offset, casting, left, stops) in [
@@ -171,8 +151,6 @@ fn a_players_arrival_says_stop_move_only_at_the_end_of_a_chase() {
     }
 }
 
-/// `clientStopMoving`: the stop zeroes an NPC's `moveToPawn` offset with the
-/// move, and a player's.
 #[test]
 fn stopping_a_chase_zeroes_its_offset() {
     let (mut world, _db, _l) = combat_test_world();
@@ -193,10 +171,6 @@ fn stopping_a_chase_zeroes_its_offset() {
     assert!(pkts.iter().any(|p| is_for(p, opcodes::STOP_MOVE, ME)));
 }
 
-/// `updatePosition`: each tick the mover covers `speed / 10` divided by the
-/// distance left minus its collision radius, as a fraction of what is left,
-/// truncating the accurate position; it arrives once that fraction passes 1,
-/// a collision radius early.
 #[test]
 fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
     use data::model::components::space::Collision;
@@ -208,8 +182,6 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
         .get_component::<Speeds>(&ME)
         .map(Speeds::move_speed)
         .expect("speeds");
-    // The test template has no collision radius; give it one, so the
-    // early arrival shows.
     let radius = 9.0;
     world.comp_mut::<Collision>(ME).radius = radius;
     position::requests::handle_move_to_location(
@@ -217,7 +189,6 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
         1,
         &move_body((1300, 1000, 0), (1000, 1000, 0), 1),
     );
-    // Java's arithmetic, step by step.
     let mut acc = 1000.0_f64;
     let mut ticks = 0;
     loop {
@@ -247,8 +218,6 @@ fn a_walk_closes_by_a_fraction_of_what_is_left_and_arrives_early() {
     );
 }
 
-/// `moveToLocation` with an offset: `x = curX + (int) (distance * cos)` —
-/// the offset destination is truncated toward zero, not rounded.
 #[test]
 fn the_offset_destination_is_truncated() {
     let (mut world, ..) = test_world();
@@ -257,11 +226,10 @@ fn the_offset_destination_is_truncated() {
     let mover = combat::combatant(&world, ME).unwrap();
     let target = combat::combatant(&world, MOB).unwrap();
     let (x, y, _, _) = combat::pawn_destination(&mover, &target, 50.0).unwrap();
-    // distance √10049 ≈ 100.24, walked 55.24: (−55.11, −3.86).
+    // distance √10049 ≈ 100.24, walked 55.24: (−55.11, −3.86), truncated rather
+    // than rounded.
     assert_eq!((x, y), (945, 997), "rounding would give y 996");
 }
-
-// --- A move that is over before it starts --------------------------------------
 
 fn move_data(world: &World, oid: i32) -> Option<MoveData> {
     world
@@ -270,8 +238,6 @@ fn move_data(world: &World, oid: i32) -> Option<MoveData> {
         .map(|Movement(m)| m.clone())
 }
 
-/// `onActionArrived`'s `moveToNextRoutePoint`: a plain leg still under way
-/// is dropped (`_move = null`) by a sub-unit move, which then arrives.
 #[test]
 fn a_sub_unit_move_drops_a_plain_leg_under_way() {
     let (mut world, _db, _l) = combat_test_world();
@@ -286,8 +252,6 @@ fn a_sub_unit_move_drops_a_plain_leg_under_way() {
     assert_eq!(intention(&world, MOB), NpcIntention::Active);
 }
 
-/// A move on a geodata route goes on to its next route point instead: the
-/// intention stays `MOVE_TO` and the new segment is announced.
 #[test]
 fn a_sub_unit_move_on_a_route_goes_on_to_the_next_point() {
     let (mut world, _db, _l) = combat_test_world();
@@ -328,17 +292,12 @@ fn a_sub_unit_move_on_a_route_goes_on_to_the_next_point() {
     );
 }
 
-/// `moveToPawn` → `moveToLocation`'s `distance - offset <= 0` →
-/// `notifyAction(ARRIVED)`: the leg under way is dropped,
-/// `clientStoppedMoving` zeroes the offset and sends `StopMove`, then
-/// `moveToPawn`'s tail announces `MoveToPawn` anyway.
 #[test]
 fn a_chase_already_in_reach_arrives_at_once() {
     let (mut world, _db, _l) = combat_test_world();
     let mut rx = ingame_caster(&mut world, 1, ME, 0, 0);
     add_test_npc(&mut world, MOB, MOB_ID, "Monster", 5, 300, 0, 0);
     ai::set_move_to_intention(&mut world, MOB, 1300, 0, 0);
-    // The chase comes from the NPC's own think, which does not think again.
     world.comp_mut::<NpcAi>(MOB).thinking = true;
     drain(&mut rx);
 
@@ -360,12 +319,6 @@ fn a_chase_already_in_reach_arrives_at_once() {
     assert!(stop < pawn);
 }
 
-// --- A stop drops a path search still out --------------------------------------
-
-/// `clientStopMoving`: a mover whose search is still out counts as moving
-/// (Java's search would already have started the move). The request goes,
-/// the offset with it, `StopMove` is broadcast, and the reply lands stale:
-/// no chase starts after the stop.
 #[test]
 fn a_stop_during_a_path_search_drops_the_search() {
     let (mut world, ..) = test_world();
@@ -412,7 +365,6 @@ fn a_stop_during_a_path_search_drops_the_search() {
     );
 }
 
-/// The same for an NPC: the offset is zeroed and the search dropped.
 #[test]
 fn an_npc_stop_during_a_path_search_drops_it() {
     let (mut world, _db, _l) = combat_test_world();
@@ -426,11 +378,6 @@ fn an_npc_stop_during_a_path_search_drops_it() {
     assert_eq!(world.comp::<NpcAi>(MOB).pawn_offset, 0);
 }
 
-// --- The talk stop and the refused swing ---------------------------------------
-
-/// An NPC whose own path search is out counts as moving: the talking
-/// player gets `stopMove(null)`, whose `StopMove` goes out even though the
-/// player stands still.
 #[test]
 fn talking_to_an_npc_mid_search_stops_the_player() {
     let (mut world, _db, _l) = combat_test_world();
@@ -445,15 +392,11 @@ fn talking_to_an_npc_mid_search_stops_the_player() {
     assert_eq!(stop_moves(&drain(&mut rx)), 1);
 }
 
-/// Holds a move back for the player to make later.
 fn hold_back_a_move(world: &mut World) {
     let queued = QueuedAction::Move { x: 9, y: 9, z: 0 };
     world.objects.add_components(&ME, queued);
 }
 
-/// The talk stop of a moving player is `setIntention(ACTIVE)`, which
-/// `PlayerAI` turns into IDLE: the follow, the intention and the move held
-/// back for later all go, not only the walk.
 #[test]
 fn talking_while_moving_goes_idle() {
     let (mut world, _db, _l) = combat_test_world();
@@ -487,8 +430,6 @@ fn talking_while_moving_goes_idle() {
     assert_eq!(stop_moves(&drain(&mut rx)), 1);
 }
 
-/// A standing player is not sent to IDLE (`player.isMoving()` gates the
-/// `setIntention(ACTIVE)`), so a move held back for later stays queued.
 #[test]
 fn talking_while_standing_keeps_the_queue() {
     let (mut world, _db, _l) = combat_test_world();
@@ -503,9 +444,6 @@ fn talking_while_standing_keeps_the_queue() {
     assert_eq!(stop_moves(&drain(&mut rx)), 0);
 }
 
-/// `doAutoAttack`'s "target outside the surrounding regions" refusal is
-/// `setIntention(ACTIVE)` too: a player still walking stops (it only lost
-/// its attack order before).
 #[test]
 fn a_swing_refused_for_the_region_stops_the_walk() {
     let (mut world, _db, _l) = combat_test_world();

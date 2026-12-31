@@ -1,15 +1,3 @@
-//! Winds of Fate: Choices (10753) — port of
-//! `dist/game/data/scripts/quests/Q10753_WindsOfFateChoices/`, the Ertheia
-//! third class transfer.
-//!
-//! Katalin or Ayanthe hand over the Prophecy Machine. Arkenias wants three
-//! each of the Nebulite drops (cond 2 → 3) for the restoration regeant
-//! brewed at the alchemist's urn; Hardin and Icarus lead to Athrea, whose
-//! 180-second treasure hunt among sixteen boxes must turn up four of her
-//! belongings. Icarus then sends the player back to the side's master,
-//! Gereth into the Chamber of Prophecies (`super::chamber_of_prophecies`,
-//! cond 16 → 17), and Queen Navari offers Eviscerator or Sayha's Seer.
-
 use crate::game_loop::quests::tables::{
     Cond::{Category, Race},
     StartRule,
@@ -24,7 +12,6 @@ use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10753_WindsOfFateChoices";
 
-// NPCs
 const KATALIN: i32 = 33943;
 const AYANTHE: i32 = 33942;
 const ARKENIAS: i32 = 30174;
@@ -36,12 +23,10 @@ const ATHREAS_BOX: i32 = 33997;
 const GERETH: i32 = 33932;
 const QUEEN_NAVARI: i32 = 33931;
 
-// Monsters
 const QUEST_MONSTER_NEBULITE_EYE: i32 = 27544;
 const QUEST_MONSTER_NEBULITE_WATCH: i32 = 27545;
 const QUEST_MONSTER_NEBULITE_GOLEM: i32 = 27546;
 
-// Items
 pub(in crate::scripts) const PROPHECY_MACHINE: i32 = 39540;
 const CRYSTAL_EYE: i32 = 39545;
 const BROKEN_STONE_OF_PURITY: i32 = 39546;
@@ -54,21 +39,17 @@ const ATHREAS_BELONGINGS: i32 = 39550;
 const CRIMSON_ROSE: i32 = 39552;
 pub(in crate::scripts) const ATELIA: i32 = 39542;
 
-// Misc
 const MIN_LEVEL: i32 = 85;
 const CRYSTAL_EYE_VAR: &str = "EyeCount";
 const BROKEN_STONE_OF_PURITY_VAR: &str = "PurityCount";
 const EMPTY_REGEANT_FLASK_VAR: &str = "FlaskCount";
-/// `PlayerClass.EVISCERATOR` / `SAYHA_SEER`.
 const EVISCERATOR: i32 = 188;
 const SAYHA_SEER: i32 = 189;
 
-// Reward
 const SAYHAS_BOX_W: i32 = 40268;
 const SAYHAS_BOX_M: i32 = 40269;
 const CHAOS_POMANDER: i32 = 37374;
 
-// Locations
 const TELEPORT_LOC: (i32, i32, i32) = (-81948, 249_635, -3371);
 const BOX_SPAWNS: [(i32, i32, i32, i32); 16] = [
     (102_069, 103_220, -3506, 0),
@@ -89,13 +70,11 @@ const BOX_SPAWNS: [(i32, i32, i32, i32); 16] = [
     (101_889, 103_400, -3506, 0),
 ];
 
-// NpcStringIds
 const REMAINING_TIME: i32 = 1_811_302;
 const NEBULITE_EYE_CRYSTAL_EYE: i32 = 575_311;
 const NEBULITE_WATCH_BROKEN_STONE_OF_PURITY: i32 = 575_312;
 const NEBULITE_GOLEM_MIRACLE_DRUG_OF_ENCHANTMENT: i32 = 575_313;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[(Race(ERTHEIA), ""), (Category("FOURTH_CLASS_GROUP"), "")];
 
 const QUEST_ITEMS: &[i32] = &[
@@ -128,15 +107,10 @@ const TALK_NPCS: &[i32] = &[
 pub struct Q10753WindsOfFateChoices;
 
 impl Q10753WindsOfFateChoices {
-    /// The Eviscerator / Sayha's Seer transfer and its payout.
     fn change_class(ctx: &mut QuestCtx, new_class: i32, box_id: i32) {
         if !ctx.is_cond(18) || !is_child_of_current(ctx, new_class) {
             return;
         }
-        // Java shows the clan academy's graduation string on screen here,
-        // which has nothing to do with the transfer, and no NpcString fits
-        // it. The class-transfer system message `setPlayerClass` sends stands
-        // for it.
         ctx.set_class_id(new_class);
         ctx.send_skill_list();
         ctx.social_action(24);
@@ -148,15 +122,13 @@ impl Q10753WindsOfFateChoices {
         ctx.exit_quest(false, true);
     }
 
-    /// `on cond` → `next`, sound on; the page is shown either way.
     fn step(ctx: &mut QuestCtx, cond: i32, next: i32) {
         if ctx.is_cond(cond) {
             ctx.set_cond(next, true);
         }
     }
 
-    /// One Nebulite drop: below three, a better-than-even roll gives the
-    /// item and bumps its counter. Returns the counter after the kill.
+    /// Returns the counter after the kill.
     fn nebulite_drop(ctx: &mut QuestCtx, var: &str, item_id: i32) -> i32 {
         let mut count = ctx.get_int(var);
         if count < 3 && ctx.roll(100) > 50 {
@@ -168,8 +140,6 @@ impl Q10753WindsOfFateChoices {
         count
     }
 
-    /// Athrea's cond-10 talk: the timer hides, and every box she can see
-    /// within 1000 is deleted.
     fn athrea_close_hunt(ctx: &mut QuestCtx) {
         ctx.send_ui_event(true, false, 1, 0, REMAINING_TIME);
         let athrea = ctx.npc;
@@ -222,8 +192,8 @@ impl QuestScript for Q10753WindsOfFateChoices {
         &[ATHREAS_BELONGINGS]
     }
 
-    /// Java's `ON_PLAYER_ITEM_ADD` on the belongings, for one got any other
-    /// way than the bypass that gives it (which moves the step itself).
+    /// Covers belongings got any other way than the bypass, which moves the
+    /// step itself.
     fn on_item_add(&self, ctx: &mut QuestCtx, _item_id: i32) {
         kills::advance_holding(ctx, 9, ATHREAS_BELONGINGS, 4);
     }
@@ -231,8 +201,6 @@ impl QuestScript for Q10753WindsOfFateChoices {
         true
     }
 
-    /// `addCondRace(ERTHEIA, "")` and
-    /// `addCondInCategory(FOURTH_CLASS_GROUP, "")`.
     fn start_rules(&self) -> &[StartRule] {
         START
     }
@@ -250,10 +218,6 @@ impl QuestScript for Q10753WindsOfFateChoices {
             | "33932-03.html" | "33932-04.html" | "33932-05.html" | "33932-06.html"
             | "33931-02.html" => {}
             "33943-04.html" | "33942-04.html" => {
-                // Java's `startQuest` does nothing past CREATED and the page
-                // still shows; the rest of the start runs again there (a second
-                // item, a reset step) and a failed offer is refused (J, fixed:
-                // once, from CREATED).
                 if ctx.is_created() {
                     if self.start_condition_html(ctx).is_some() {
                         return None;
@@ -262,8 +226,6 @@ impl QuestScript for Q10753WindsOfFateChoices {
                     ctx.start_quest();
                 }
             }
-            // Java sets cond 2 whatever the step, so a second click on
-            // Arkenias' button at a later step took the quest back to it.
             "30174-03.html" => Self::step(ctx, 1, 2),
             "31149-03.html" => {
                 if ctx.is_cond(4) {
@@ -322,8 +284,6 @@ impl QuestScript for Q10753WindsOfFateChoices {
                 if ctx.npc_id == ATHREAS_BOX && ctx.is_cond(9) {
                     if ctx.roll(100) < 35 {
                         ctx.give_items(ATHREAS_BELONGINGS, 1);
-                        // The `ON_PLAYER_ITEM_ADD` listener on the belongings,
-                        // run where the item lands.
                         if ctx.is_cond(9) && ctx.quest_items_count(ATHREAS_BELONGINGS) >= 4 {
                             ctx.set_cond(10, true);
                         }
@@ -370,7 +330,6 @@ impl QuestScript for Q10753WindsOfFateChoices {
         Some(event.to_string())
     }
 
-    /// `startQuestTimer("despawn", …)` lands in `onEvent`.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         self.on_event(ctx, event);
     }

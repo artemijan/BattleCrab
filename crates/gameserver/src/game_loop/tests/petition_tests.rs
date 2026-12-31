@@ -1,18 +1,14 @@
-//! GM petitions (G31 slice 3): submit → GM accept (the gate) → consultation
-//! chat → end + feedback.
-
 use super::*;
 
 use crate::game_loop::moderation::petition;
 use data::model::petition::PetitionState;
 use db::DbCommand;
 
-const SAY2_OPCODE: u8 = 0x4A; // server CreatureSay
+const SAY2_OPCODE: u8 = 0x4A;
 const PETITION_VOTE_OPCODE: u8 = 0xFC;
 
 type Rx = UnboundedReceiver<bytes::Bytes>;
 
-/// Player 3001 on client 1 and GM 3002 on client 2, their queues empty.
 fn petition_world() -> (World, db::CmdRx, Rx, Rx) {
     let (mut world, _tx, db_rx, _link) = admin_world();
     let mut p_rx = ingame_player(&mut world, 1, 3001, 0, 0, 0);
@@ -23,7 +19,6 @@ fn petition_world() -> (World, db::CmdRx, Rx, Rx) {
     (world, db_rx, p_rx, gm_rx)
 }
 
-/// Files the player's petition, and its id.
 fn submit(world: &mut World, content: &str) -> i32 {
     petition::on_request_petition(world, 1, &petition_body(content, 3));
     *world.petitions.pending.keys().next().expect("submitted")
@@ -47,7 +42,6 @@ fn submit_creates_a_pending_petition_and_pings_gms() {
     let (_id, pet) = world.petitions.pending.iter().next().unwrap();
     assert_eq!(pet.petitioner, 3001);
     assert_eq!(pet.state, PetitionState::Pending);
-    // The petitioner is told it was accepted; the GMs hear who filed it.
     assert!(
         has_sm(
             &drain(&mut p_rx),
@@ -76,8 +70,6 @@ fn a_petition_needs_a_gm_online_and_no_other_pending() {
     assert_eq!(world.petitions.pending_count(), 1, "the second is refused");
 }
 
-/// A whole consultation: the GM accepts, both chat, the GM ends it, and the
-/// player's feedback is stored under that GM's name.
 #[test]
 fn a_consultation_runs_from_the_accept_to_the_feedback() {
     let (mut world, mut db_rx, mut p_rx, mut gm_rx) = petition_world();
@@ -108,7 +100,7 @@ fn a_consultation_runs_from_the_accept_to_the_feedback() {
         "GM gets receipt + start"
     );
 
-    // Petitioner speaks on the petition channel (type 6 = PETITION_PLAYER).
+    // Say type 6 is the petitioner's petition channel.
     let line = say2_body("are you there?", 6, None);
     send(&mut world, 1, cop::SAY2, line);
     assert!(
@@ -118,7 +110,6 @@ fn a_consultation_runs_from_the_accept_to_the_feedback() {
     assert!(has_opcode(&drain(&mut gm_rx), SAY2_OPCODE), "GM hears it");
     assert_eq!(world.petitions.pending[&id].log.len(), 1, "line logged");
 
-    // The GM ends the consultation (RequestPetitionCancel from a GM).
     petition::on_request_petition_cancel(&mut world, 2);
     assert!(!world.petitions.pending.contains_key(&id), "left pending");
     assert!(world.petitions.completed.contains_key(&id), "now completed");
@@ -143,7 +134,6 @@ fn a_consultation_runs_from_the_accept_to_the_feedback() {
 fn feedback_without_a_prior_consultation_is_dropped() {
     let (mut world, mut db_rx, ..) = petition_world();
     drain_db(&mut db_rx);
-    // No last_petition_gm_name → Java drops it.
     petition::on_request_petition_feedback(&mut world, 1, &feedback_body(3, "hi"));
     assert!(
         !drain_db(&mut db_rx)
@@ -162,8 +152,6 @@ fn petitioner_can_cancel_a_pending_petition() {
     assert_eq!(world.petitions.pending_count(), 0, "cancelled");
 }
 
-/// The page a GM reads petition `content` on, and whether the client would be
-/// allowed to send `bypass` back from it.
 fn viewed_petition(content: &str, bypass: &str) -> (String, bool) {
     let (mut world, _db_rx, _p_rx, mut gm_rx) = petition_world();
     world.data.root = data::DIST_GAME.to_string();
@@ -183,8 +171,6 @@ fn viewed_petition(content: &str, bypass: &str) -> (String, bool) {
     (html, offered)
 }
 
-/// A button written into a petition stays text: it is no tag on the page, and
-/// the GM's client may not send its command.
 #[test]
 fn a_button_in_a_petition_is_text() {
     const COMMAND: &str = "admin_changelvl P3001 100";
@@ -201,8 +187,6 @@ fn a_button_in_a_petition_is_text() {
     assert!(!offered);
 }
 
-/// Ordinary text is untouched, and neither a page token nor one of the
-/// client's own lookups in it is filled in.
 #[test]
 fn petition_text_reads_as_typed() {
     let (html, _) = viewed_petition("I'm stuck, 100% sure. Cost: $5", "");

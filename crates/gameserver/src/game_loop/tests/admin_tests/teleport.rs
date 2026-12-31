@@ -1,9 +1,5 @@
-//! `admin/teleport.rs` — the teleport commands and the click-to-move latch.
-
 use super::*;
 
-/// `//teleport x y z` moves the GM to those coordinates and broadcasts a
-/// `TeleportToLocation`.
 #[test]
 fn admin_teleport_moves_gm_to_coords() {
     let (mut world, [mut gm_rx]) = admin_world_with([(7104, 100)]);
@@ -22,7 +18,6 @@ fn admin_teleport_moves_gm_to_coords() {
     );
 }
 
-/// `//recall <name>` brings the named online player to the GM's location.
 #[test]
 fn admin_recall_brings_player_to_gm() {
     let (mut world, _gm_rx, _other_rx) = with_gm_and_other(7105, 7106);
@@ -37,17 +32,12 @@ fn admin_recall_brings_player_to_gm() {
     );
 }
 
-/// The Character panel's "Go To" button (`admin_goto_char_menu <name>`) sends
-/// the GM to the character already picked on the previous page — it must resolve
-/// the name argument (Java `World.getPlayer(command.substring(21))`) and never
-/// demand a live target, which is what the `//teleto` alias used to do.
 #[test]
 fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     let (mut world, _gm_rx, _other_rx) = with_gm_and_other(7305, 7306);
     no_teleport_scatter(&mut world);
 
     set_position(&mut world, 7306, (1500, 1600, 1700));
-    // Nothing selected on the GM: the button follows the name, not a target.
     assert!(
         world
             .objects
@@ -62,7 +52,6 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
         "GM teleported to the named character (+5 collision adjustment)"
     );
 
-    // A stale target must not win over the name argument either.
     set_position(&mut world, 7306, (2500, 2600, 2700));
     world.objects.add_components(&7305, TargetRef(Some(7305)));
     gm(&mut world, 1, "goto_char_menu P7306");
@@ -73,7 +62,6 @@ fn admin_goto_char_menu_uses_the_named_character_not_the_target() {
     );
 }
 
-/// `//gonorth <offset>` moves the GM north (-y) by the offset.
 #[test]
 fn admin_gonorth_moves_gm() {
     let (mut world, ..) = admin_world();
@@ -84,10 +72,6 @@ fn admin_gonorth_moves_gm() {
     assert_eq!(world.position(8909).y, y0 - 200);
 }
 
-/// The "Move:" row of `move.htm` arms `Player.setTeleMode(...)`; the click that
-/// follows is consumed by `MoveToLocation`. Each of the three armed
-/// modes announces itself with Java's exact line; "Normal mode" (`//teleto
-/// end`) disarms silently.
 #[test]
 fn teleto_mode_words_arm_the_click_to_move_latch() {
     use data::enums::AdminTeleportType;
@@ -119,9 +103,6 @@ fn teleto_mode_words_arm_the_click_to_move_latch() {
     );
 }
 
-/// A bare `//teleto` does nothing: Java's arms are exact matches on the three
-/// mode words (and `//teleto end`), so the bare word falls off the if-chain.
-/// The port used to teleport the GM to the target here.
 #[test]
 fn bare_teleto_does_nothing() {
     use data::enums::AdminTeleportType;
@@ -141,9 +122,6 @@ fn bare_teleto_does_nothing() {
     );
 }
 
-/// `//walk <x> <y> <z>` — the "Walk" button beside "Tele" on `move.htm`. Java
-/// sets `AI_INTENTION_MOVE_TO`, so the GM *walks* there; the port used to alias
-/// it onto the coordinate teleport, which made the two buttons identical.
 #[test]
 fn admin_walk_walks_instead_of_teleporting() {
     use model::components::space::Movement;
@@ -177,8 +155,6 @@ fn admin_walk_walks_instead_of_teleporting() {
     );
 }
 
-/// **The movement toggle draws the walk line.** Enabling while standing is
-/// clean; once the GM walks, the beat sends the green destination line.
 #[test]
 fn debug_panel_movement_toggle_draws_walk_line() {
     let (mut world, ..) = admin_world();
@@ -189,8 +165,6 @@ fn debug_panel_movement_toggle_draws_walk_line() {
     drain(&mut gm_rx);
 
     handle_move_to_location(&mut world, 1, &move_body((500, 0, 0), (0, 0, 0), 1));
-    // The test world doesn't interpolate movement — walk the position
-    // forward by hand so the beat sees >15 units from its anchor.
     world.position_mut(7961).x += 100;
     advance_ticks(&mut world, 3);
     assert!(
@@ -199,25 +173,18 @@ fn debug_panel_movement_toggle_draws_walk_line() {
     );
 }
 
-/// `AdminMenu`'s `//goto_char_menu <name>` (`substring(21)`): a bare command
-/// does nothing at all, a name not online is
-/// `THAT_PLAYER_IS_NOT_CURRENTLY_ONLINE` with no page, and your own name is
-/// refused by message while `charmanage.htm` still re-opens.
 #[test]
 fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     use model::components::combat::TargetRef;
     let (mut world, ..) = admin_world();
     let mut gm_rx = gm_enters(&mut world, 7811);
 
-    // Bare: Java's `substring(21)` throws into an empty catch — even with a
-    // target selected, nothing happens.
     world.objects.add_components(&7811, TargetRef(Some(7811)));
     gm(&mut world, 1, "goto_char_menu");
     let pkts = drain(&mut gm_rx);
     assert_eq!(count_system_messages(&pkts), 0, "no reply");
     assert!(!has_admin_html(&pkts), "no char-manage page");
 
-    // A name nobody online carries → not online, and no page.
     gm(&mut world, 1, "goto_char_menu Nobody");
     let pkts = drain(&mut gm_rx);
     assert!(
@@ -229,7 +196,6 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     );
     assert!(!has_admin_html(&pkts), "no char-manage page");
 
-    // Your own name is refused by message, but the page still re-opens.
     gm(&mut world, 1, "goto_char_menu P7811");
     let pkts = drain(&mut gm_rx);
     assert!(
@@ -245,9 +211,6 @@ fn goto_char_reopens_the_page_except_on_an_unresolved_target() {
     );
 }
 
-/// `//teleportto <name>` sends the GM to a *named* player. Java's two guards:
-/// an unknown name answers `INVALID_TARGET`, and your own name answers
-/// `YOU_CANNOT_USE_THIS_ON_YOURSELF` — neither moves anybody.
 #[test]
 fn admin_teleportto_moves_the_gm_to_a_named_player() {
     let (mut world, ..) = admin_world();
@@ -265,11 +228,9 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     let start = gm_pos(&world);
     drain(&mut gm_rx);
 
-    // The assertions below check system-message *ids*, not just a count: a
-    // self-teleport is positionally invisible (you land where you already are),
-    // so the refusal message is the only witness that the guard fired at all.
+    // A self-teleport moves nothing, so the system message id is the only sign
+    // the guard fired.
 
-    // Unknown name: INVALID_TARGET, nobody moves.
     gm(&mut world, 1, "teleportto Nobody");
     assert_eq!(
         ids_after_opcode(&drain(&mut gm_rx), server_packets::opcodes::SYSTEM_MESSAGE),
@@ -278,7 +239,6 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     );
     assert_eq!(gm_pos(&world), start, "and moves nothing");
 
-    // Own name: refused with Java's own message, not the success line.
     let gm_name = world.player(7120).name.clone();
     gm(&mut world, 1, &format!("teleportto {gm_name}"));
     assert_eq!(
@@ -289,7 +249,6 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     );
     assert_eq!(gm_pos(&world), start, "still put");
 
-    // A real name: the GM lands on them.
     gm(&mut world, 1, "teleportto Wanda");
     assert_eq!(
         gm_pos(&world),
@@ -298,9 +257,6 @@ fn admin_teleportto_moves_the_gm_to_a_named_player() {
     );
 }
 
-/// `//instancezone` draws the per-character reuse page. The table is always
-/// empty here — no template on this dist ever writes a reuse time — so what
-/// this pins is the page, the subject resolution and the clear's messaging.
 #[test]
 fn admin_instancezone_draws_the_reuse_page_for_a_named_player() {
     let (mut world, ..) = admin_world();
@@ -315,13 +271,11 @@ fn admin_instancezone_draws_the_reuse_page_for_a_named_player() {
         "the named player is the subject, not the GM"
     );
 
-    // Offline / unknown name: two lines and no page.
     gm(&mut world, 1, "instancezone Nobody");
     let pkts = drain(&mut rx);
     assert!(last_admin_html(&pkts).is_none());
     assert_eq!(count_system_messages(&pkts), 2, "not-online + usage");
 
-    // The clear tells both sides and redraws the GM's page.
     drain(&mut victim_rx);
     gm(&mut world, 1, "instancezone_clear P7404 136");
     assert!(

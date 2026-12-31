@@ -1,6 +1,3 @@
-//! `GiveFame`, `RecoverVitalityInPeaceZone`, `StatBonusSpeed` and
-//! `PhysicalDamageSaveHp`, from Salvation's Java (Essence has none of them).
-
 use super::*;
 use data::model::components::stats::{BaseStats, Speeds};
 use data::model::skill::Skill;
@@ -14,7 +11,6 @@ fn player_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     with_caster(combat_test_world().0, PLAYER)
 }
 
-/// A skill of one instant effect.
 fn instant(id: i32, effect: SkillEffect) -> Skill {
     Skill {
         id,
@@ -24,8 +20,6 @@ fn instant(id: i32, effect: SkillEffect) -> Skill {
     }
 }
 
-/// `GiveFame.instant`: the fame goes to the **effector**, on top of what it
-/// has, and nothing comes of a dead effected.
 #[test]
 fn give_fame_credits_the_effector() {
     const OTHER: i32 = 3002;
@@ -44,7 +38,6 @@ fn give_fame_credits_the_effector() {
     assert_eq!(fame(&world, PLAYER), 350);
 }
 
-/// A 600 s buff of `effects`.
 fn timed_buff(id: i32, effects: Vec<SkillEffect>) -> Skill {
     Skill {
         id,
@@ -59,7 +52,6 @@ fn timed_buff(id: i32, effects: Vec<SkillEffect>) -> Skill {
     }
 }
 
-/// A tick adds `amount` vitality inside a peace zone and nothing outside one.
 #[test]
 fn vitality_recovers_only_in_a_peace_zone() {
     let (mut world, _rx) = player_world();
@@ -87,7 +79,6 @@ fn vitality_recovers_only_in_a_peace_zone() {
     assert_eq!(player(&world, PLAYER).vitality_points, 1100, "in town");
 }
 
-/// `STAT_BONUS_SPEED` naming DEX adds DEX − 55 to the base run speed.
 #[test]
 fn stat_bonus_speed_adds_dex_over_55() {
     let run = |with: bool| {
@@ -115,7 +106,6 @@ fn stat_bonus_speed_adds_dex_over_55() {
     );
 }
 
-/// Time Bomb never takes its target below 10% of max HP.
 #[test]
 fn physical_damage_save_hp_keeps_ten_percent() {
     let (mut world, _rx) = player_world();
@@ -136,7 +126,7 @@ fn physical_damage_save_hp_keeps_ten_percent() {
     effects::apply_skill_effects(&mut world, PLAYER, NPC_OID, &bomb);
     assert_eq!(world.vitals(NPC_OID).cur_hp, 100.0);
 
-    // Already under the line: F33 floors the cut at 0 rather than healing.
+    // Already under the line, the cut floors at 0 and must not heal.
     world
         .objects
         .get_component_mut::<Vitals>(&NPC_OID)
@@ -146,8 +136,6 @@ fn physical_damage_save_hp_keeps_ten_percent() {
     assert_eq!(world.vitals(NPC_OID).cur_hp, 50.0);
 }
 
-/// A made-up revelation skill, and the ability passive that raises it from
-/// level 3 to 5.
 const UNBIND: i32 = 29_904;
 const GUIDANCE: i32 = 29_244;
 
@@ -186,8 +174,6 @@ fn unbind_level(world: &World) -> Option<i32> {
         .copied()
 }
 
-/// The ability raises Unbind unsaved, and losing the ability puts the level
-/// before it back (F34: Java removes Unbind outright).
 #[test]
 fn add_skill_by_skill_raises_and_restores() {
     let (mut world, _rx) = player_world();
@@ -205,8 +191,6 @@ fn add_skill_by_skill_raises_and_restores() {
     assert_eq!(unbind_level(&world), Some(3));
 }
 
-/// No pump while transformed, and none without the existing skill at exactly
-/// its level.
 #[test]
 fn add_skill_by_skill_needs_the_existing_skill_untransformed() {
     let (mut world, _rx) = player_world();
@@ -224,9 +208,6 @@ fn add_skill_by_skill_needs_the_existing_skill_untransformed() {
     assert_eq!(unbind_level(&world), Some(3));
 }
 
-/// `TeleportToNpc` (Power of Sayha) takes its caster to the last portal they
-/// summoned, and nowhere without one of their own. How they get there depends on
-/// the distance (`teleport_to_npc_hops_inside_900_and_teleports_at_900`).
 #[test]
 fn power_of_sayha_goes_to_the_summoned_portal() {
     use crate::game_loop::npc::spawn::spawn_npc_at;
@@ -255,8 +236,6 @@ fn power_of_sayha_goes_to_the_summoned_portal() {
     assert_eq!(pos(&world, PLAYER), (1200, 0), "the later one");
 }
 
-/// `Restoration` with an enchant level (the "+N … Pack" skills): the item
-/// comes enchanted (F274; Java's handler reads item 0 and gives nothing).
 #[test]
 fn an_item_pack_gives_its_enchanted_item() {
     use data::item_data::{kinds::ItemKind, template::ItemTemplate};

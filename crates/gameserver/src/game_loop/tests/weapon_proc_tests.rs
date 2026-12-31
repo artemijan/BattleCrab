@@ -1,6 +1,3 @@
-//! A worn weapon's `ON_CRITICAL_SKILL` / `ON_MAGIC_SKILL` procs
-//! (`Weapon.applyConditionalSkills`), on the real items and skills.
-
 use super::*;
 use crate::game_loop::items::item_skills::apply_conditional_skills;
 use crate::game_loop::skills::effects::maybe_buff_level;
@@ -11,10 +8,8 @@ const PLAYER: i32 = 7531;
 const HUMAN: i32 = 0;
 const SORCERER: i32 = 12;
 
-/// Staff of Evil Spirits — Magic Focus: Focus 1077 lv3, 20 % on a magic skill.
 const STAFF_OF_EVIL_SPIRITS_FOCUS: i32 = 4900;
 const FOCUS: i32 = 1077;
-/// A good magic skill and a bad one to trigger it.
 const BLESSED_BODY: i32 = 1045;
 const WIND_STRIKE: i32 = 1177;
 
@@ -27,8 +22,6 @@ fn proc_world() -> (World, UnboundedReceiver<bytes::Bytes>) {
     (world, rx)
 }
 
-/// The player casts `trigger` on themselves and the staff's proc rolls `roll`;
-/// the Focus level this leaves them with.
 fn focus_after_casting(world: &mut World, trigger: i32, roll: i32) -> Option<i32> {
     let trigger = skill_by_id(world, trigger, 1).unwrap();
     let kind = ItemSkillType::OnMagicSkill;
@@ -42,11 +35,9 @@ fn focus_after_casting(world: &mut World, trigger: i32, roll: i32) -> Option<i32
 fn a_magic_proc_needs_its_chance_and_a_like_trigger() {
     let (mut world, mut rx) = proc_world();
 
-    // 20 %: a 20 misses.
     let focus = focus_after_casting(&mut world, BLESSED_BODY, 20);
     assert_eq!(focus, None);
 
-    // A bad trigger never fires a good proc, whatever the roll.
     let focus = focus_after_casting(&mut world, WIND_STRIKE, 0);
     assert_eq!(focus, None);
 
@@ -59,7 +50,6 @@ fn a_magic_proc_needs_its_chance_and_a_like_trigger() {
 #[test]
 fn a_critical_proc_fires_without_a_trigger_or_a_message() {
     let (mut world, mut rx) = proc_world();
-    // The staff's line, retyped to a critical proc at 100 %.
     let mut staff = world
         .data
         .item_data
@@ -76,7 +66,6 @@ fn a_critical_proc_fires_without_a_trigger_or_a_message() {
     }];
     world.data.item_data.insert_for_test(staff);
 
-    // The magic procs are gone with the retype.
     let focus = focus_after_casting(&mut world, BLESSED_BODY, 0);
     assert_eq!(focus, None);
 
@@ -105,7 +94,6 @@ fn no_weapon_no_proc() {
     assert_eq!(focus, None);
 }
 
-/// Soul Berserker 10328, a toggle that needs a sword or a blunt.
 const SOUL_BERSERKER: i32 = 10328;
 const SHORT_SWORD: i32 = 1;
 const WOODEN_GAITERS: i32 = 2386;
@@ -123,7 +111,6 @@ fn unequipping_stops_a_toggle_whose_conditions_fail() {
     crate::game_loop::skills::effects::apply_skill_effects(&mut world, PLAYER, PLAYER, &toggle);
     assert_eq!(maybe_buff_level(&world, PLAYER, SOUL_BERSERKER), Some(1));
 
-    // Armor off: the sword still holds the toggle up.
     items::use_equipable_item(&mut world, 1, PLAYER, gaiters);
     assert_eq!(maybe_buff_level(&world, PLAYER, SOUL_BERSERKER), Some(1));
 
@@ -131,14 +118,12 @@ fn unequipping_stops_a_toggle_whose_conditions_fail() {
     assert_eq!(maybe_buff_level(&world, PLAYER, SOUL_BERSERKER), None);
 }
 
-/// Stormbringer — Critical Anger: a passive 3026 among its `NORMAL` skills.
 const STORMBRINGER_CRITICAL_ANGER: i32 = 4681;
 const CRITICAL_ANGER_PASSIVE: i32 = 3026;
 
 #[test]
 fn over_grade_gear_still_gives_its_passives_and_takes_them_back() {
     let (mut world, _rx) = proc_world();
-    // A level-1 sorcerer has no expertise: the listener grants nothing.
     set_level_race_class(&mut world, PLAYER, 1, HUMAN, SORCERER);
     let weapon = grant_and_equip(&mut world, PLAYER, 1, STORMBRINGER_CRITICAL_ANGER);
     assert_eq!(
@@ -149,7 +134,6 @@ fn over_grade_gear_still_gives_its_passives_and_takes_them_back() {
     assert_eq!(option_skill(&world, PLAYER, CRITICAL_ANGER_PASSIVE), None);
 }
 
-/// XP Rune III 30 % and 50 %: passive 26046 at levels 3 and 5, from the bag.
 const XP_RUNE_30: i32 = 20335;
 const XP_RUNE_50: i32 = 20336;
 const XP_RUNE_SKILL: i32 = 26046;
@@ -168,7 +152,6 @@ fn runes_in_the_bag_hold_their_passives() {
     sweep(&mut world);
     assert_eq!(option_skill(&world, PLAYER, XP_RUNE_SKILL), Some(3));
 
-    // The better rune wins; dropping it falls back to the other.
     give_item(&mut world, PLAYER, 990_201, XP_RUNE_50, 1);
     sweep(&mut world);
     assert_eq!(option_skill(&world, PLAYER, XP_RUNE_SKILL), Some(5));
@@ -181,18 +164,11 @@ fn runes_in_the_bag_hold_their_passives() {
     assert_eq!(option_skill(&world, PLAYER, XP_RUNE_SKILL), None);
 }
 
-// ---------------------------------------------------------------------------
-// F136: only a single-target cast sets off the weapon
-// ---------------------------------------------------------------------------
-
 const CURSED_STAFF_MAGIC_HOLD: i32 = 4873;
 const DRYAD_ROOT: i32 = 1201;
 const SHADOW_SNARE: i32 = 11058;
-/// Whisper of Fear, the snare's zone.
 const WHISPER_OF_FEAR: i32 = 13323;
 
-/// A cast at one creature procs; a ground skill (whatever its scope) and an
-/// area skill do not.
 #[test]
 fn only_a_single_target_cast_procs_the_weapon() {
     use data::model::skill::target::{AffectScope, TargetType};
@@ -216,9 +192,6 @@ fn only_a_single_target_cast_procs_the_weapon() {
     }
 }
 
-/// Shadow Snare's only "target" is its caster, standing in for the point.
-/// With a Magic Hold staff and every roll won, the caster still does not
-/// root themselves.
 #[test]
 fn shadow_snare_does_not_root_its_caster() {
     let (mut world, mut rx) = proc_world();

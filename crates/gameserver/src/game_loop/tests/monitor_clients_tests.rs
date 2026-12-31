@@ -1,6 +1,3 @@
-//! The monitor channel's `clients` answer (`docs/MONITORING.md` §10): one
-//! record per session, staged like the `sessions_*` gauges.
-
 use super::*;
 
 use crate::game_loop::net::client_records;
@@ -69,7 +66,6 @@ fn a_kick_closes_only_the_connection_it_names() {
     let connected =
         |world: &World, id: u32| world.clients.get(&id).unwrap().out().stats().connected_ms();
 
-    // A stale list: the right id, but another connection's start.
     let lobby_ms = connected(&world, 1);
     assert!(!crate::game_loop::net::kick(&mut world, 1, lobby_ms + 1));
     assert!(world.clients.contains_key(&1));
@@ -78,7 +74,6 @@ fn a_kick_closes_only_the_connection_it_names() {
     assert!(crate::game_loop::net::kick(&mut world, 1, lobby_ms));
     assert!(!world.clients.contains_key(&1));
 
-    // In game: the full teardown, so the player leaves the world too.
     let in_game_ms = connected(&world, 2);
     assert!(crate::game_loop::net::kick(&mut world, 2, in_game_ms));
     assert!(!world.clients.contains_key(&2));

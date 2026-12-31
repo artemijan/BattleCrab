@@ -1,6 +1,3 @@
-//! Java's `scripts/ai/areas/`: the AI scripts of one area of the world, one
-//! folder per area as in Java.
-
 pub mod aden;
 pub mod ancient_city_arcan;
 pub(in crate::scripts) mod area_monsters;

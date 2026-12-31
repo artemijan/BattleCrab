@@ -1,7 +1,3 @@
-//! Community board (G30) — synthetic-world tests over the real dist htmls and
-//! config. The board button (`_bbshome`), the offline gate, and the heal /
-//! teleport actions are driven end-to-end through `handle_parse_command`.
-
 use super::*;
 use crate::game_loop::character::inventory;
 
@@ -10,8 +6,6 @@ use data::config::community_board::CommunityBoardConfig;
 
 const DIST: &str = data::DIST_GAME;
 
-/// Point the world at the real dist htmls and load the real community-board
-/// config (custom board, buff/teleport whitelists).
 fn enable_board(world: &mut World) {
     let general = commons::config::PropertiesParser::load(format!("{DIST}config/General.ini"));
     let cb =
@@ -20,8 +14,6 @@ fn enable_board(world: &mut World) {
     world.data.root = DIST.to_string();
 }
 
-/// The board on, and `player` alone in the world at `spot`; nothing waits in
-/// their queue.
 fn board_world(player: i32, (x, y): (i32, i32)) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
@@ -34,7 +26,6 @@ fn board_world(player: i32, (x, y): (i32, i32)) -> (World, UnboundedReceiver<byt
 fn board_button_opens_custom_home_with_navigation() {
     let (mut world, mut rx) = board_world(7001, (0, 0));
 
-    // The board button opens at `BBSDefault` (`_bbshome`).
     handle_parse_command(&mut world, 1, "_bbshome");
     let pkts = drain(&mut rx);
 
@@ -57,7 +48,6 @@ fn board_button_opens_custom_home_with_navigation() {
         !content.contains("%navigation%"),
         "navigation panel was injected"
     );
-    // The navigation markup links back through `_bbs*` bypasses.
     assert!(
         content.contains("_bbs"),
         "nav buttons wired to community-board bypasses"
@@ -85,8 +75,6 @@ fn board_offline_when_disabled_sends_system_message() {
     );
 }
 
-/// `_bbsheal` fills the player's HP, MP and CP and, as Java does, the pet's
-/// bars alongside, for the price. One adena short it heals and takes nothing.
 #[test]
 fn the_heal_is_paid_for_and_covers_the_pet() {
     use data::model::components::stats::PlayerVitals;
@@ -115,7 +103,6 @@ fn the_heal_is_paid_for_and_covers_the_pet() {
         let cp = world.comp_mut::<PlayerVitals>(ME);
         (cp.max_cp, cp.cur_cp) = (300, 1.0);
     };
-    // HP and MP of both, and the player's CP.
     let bars = |world: &World| {
         let [me, pet] = [ME, PET].map(|oid| {
             let v = world.vitals(oid);
@@ -172,7 +159,6 @@ fn teleport_action_moves_player_and_hides_board() {
         "the board is hidden (ShowBoard show=0) around the teleport"
     );
 
-    // Java `disableAllSkills()` + `ThreadPool.schedule(enableAllSkills, 3000)`.
     assert!(
         world
             .objects
@@ -196,9 +182,6 @@ fn give_test_item(world: &mut World, player: i32, item_id: i32, count: i64) {
         .add_item(&data.item_data, 8_200_000 + item_id, item_id, count);
 }
 
-/// `_bbsdelevel` (config-off on this dist; flipped on here): funds first,
-/// then the level-1 floor, then the charge and the one-level drop with a full
-/// top-up.
 #[test]
 fn delevel_action_drops_one_level_for_a_fee() {
     let (mut world, ..) = test_world();
@@ -209,7 +192,6 @@ fn delevel_action_drops_one_level_for_a_fee() {
     set_level(&mut world, 7010, 10);
     drain(&mut rx);
 
-    // Broke: refused before any level math.
     handle_parse_command(&mut world, 1, "_bbsdelevel");
     assert_eq!(world.player(7010).level, 10, "no funds, no delevel");
 
@@ -224,7 +206,6 @@ fn delevel_action_drops_one_level_for_a_fee() {
     );
     assert_eq!(item_count(&world, 7010, 57), 0, "the fee was taken");
 
-    // At the floor: refused even with funds.
     set_level(&mut world, 7010, 1);
     give_test_item(&mut world, 7010, 57, 100);
     handle_parse_command(&mut world, 1, "_bbsdelevel");
@@ -236,7 +217,8 @@ fn delevel_action_drops_one_level_for_a_fee() {
 fn teleport_to_unlisted_destination_is_refused() {
     let (mut world, _rx) = board_world(7005, (100, 200));
 
-    // Coordinates not present in any gatekeeper html — anti-exploit reject.
+    // Teleport coordinates that no gatekeeper html offers are rejected, against
+    // exploits.
     handle_parse_command(&mut world, 1, "_bbsteleport;999999 999999 999999");
     let pos = *world.position(7005);
     assert_eq!(
@@ -246,12 +228,8 @@ fn teleport_to_unlisted_destination_is_refused() {
     );
 }
 
-/// The board sells premium at `price` adena a day.
 fn sell_premium(world: &mut World, price: i64) {
-    // `EnablePremiumSystem` is False in Java's `Config` defaults (and so in
-    // `PremiumConfig::default`); this dist's PremiumSystem.ini turns it on.
     world.cfg.premium.enabled = true;
-    // Salvation ships `CommunityPremiumSystem = False` (Java's default too).
     world.cfg.community_board.community_premium_system = true;
     world.cfg.community_board.premium_price_per_day = price;
 }
@@ -259,11 +237,11 @@ fn sell_premium(world: &mut World, price: i64) {
 #[test]
 fn premium_buy_grants_status_and_serves_thankyou() {
     let (mut world, mut rx) = board_world(7101, (0, 0));
-    sell_premium(&mut world, 0); // free — isolate the grant path
+    sell_premium(&mut world, 0);
 
     handle_parse_command(&mut world, 1, "_bbspremium;7");
 
-    // The account behind the test session is "bob" (lowercased in the store).
+    // The test session's account is "bob", lowercased in the store.
     assert!(
         world.premium.get("bob").copied().unwrap_or(0) > 0,
         "premium granted for the account"
@@ -280,8 +258,6 @@ fn premium_buy_grants_status_and_serves_thankyou() {
     );
 }
 
-/// One adena short of the days asked for buys nothing and costs nothing; the
-/// exact price buys the days.
 #[test]
 fn premium_buy_refused_without_currency() {
     let (mut world, _db_rx, _link_rx) = combat_test_world();
@@ -311,8 +287,8 @@ fn premium_buy_refused_without_currency() {
     assert_eq!(item_count(&world, 7102, ADENA_ID), 0, "3 x 1000 taken");
 }
 
-/// 1 to 30 days are for sale. Java folds the range into the price check, so
-/// a refusal reads "Not enough currency!" even when the days are free.
+/// An out-of-range day count is refused as "Not enough currency!", even when
+/// the days are free.
 #[test]
 fn premium_buy_rejects_out_of_range_days() {
     for (days, sold) in [(-1, false), (0, false), (1, true), (30, true), (31, false)] {
@@ -348,8 +324,6 @@ fn homepage_link_serves_homepage() {
     );
 }
 
-/// The favorites from an empty list to a deleted one: what is added is the
-/// page the player last opened, and both changes are written through.
 #[test]
 fn a_favorite_is_added_from_home_and_deleted() {
     const ME: i32 = 7202;
@@ -366,7 +340,7 @@ fn a_favorite_is_added_from_home_and_deleted() {
         "the (empty) list placeholder was substituted"
     );
 
-    // No `_bbshome` first → nothing queued, nothing added (Java logs & returns).
+    // `bbs_add_fav` does nothing until `_bbshome` has queued a bypass.
     handle_parse_command(&mut world, 1, "bbs_add_fav");
     assert!(
         world
@@ -376,12 +350,10 @@ fn a_favorite_is_added_from_home_and_deleted() {
         "no favorite added"
     );
 
-    // Opening the board home queues the "Home" bypass (Java `addBypass`).
     handle_parse_command(&mut world, 1, "_bbshome");
     drain(&mut rx);
     drain_db(&mut db_rx);
 
-    // The client toolbar's "add to favorites" button.
     handle_parse_command(&mut world, 1, "bbs_add_fav");
 
     let favs = world.bbs_favorites.get(&ME).expect("favorite registered");
@@ -396,7 +368,6 @@ fn a_favorite_is_added_from_home_and_deleted() {
         )),
         "the favorite is written through to bbs_favorites"
     );
-    // The callback re-renders the favorites list with the new row.
     let html = filter_show_board_html(&mut rx);
     assert!(html.contains("Home"), "the new favorite row is rendered");
     assert!(
@@ -418,9 +389,6 @@ fn a_favorite_is_added_from_home_and_deleted() {
     );
 }
 
-/// **The toolbar's mail and friends tabs reach the board** (Java's
-/// `isCommunityBoardCommand` is a prefix test over every board's commands,
-/// not just `_bbs*`), and each remembers its own title for `bbs_add_fav`.
 #[test]
 fn the_mail_and_friends_tabs_reach_the_board() {
     let (mut world, ..) = test_world();
@@ -447,8 +415,6 @@ fn the_mail_and_friends_tabs_reach_the_board() {
     }
 }
 
-// --- Merchant (multisell) ---------------------------------------------------
-
 use crate::game_loop::commerce::multisell;
 use crate::game_loop::commerce::multisell::handle_multi_sell_choose;
 use crate::game_loop::community_board;
@@ -456,14 +422,12 @@ use data::item_data::ADENA_ID;
 use data::model::components::commerce::ActiveMultisell;
 use data::model::inventory::Inventory;
 
-/// The board's exchange list: entry 1 is an [`ORE`] for one adena, entry 2 two
-/// [`TRINKET`]s for [`TRINKET_COST`].
 const BOARD_LIST: i32 = 900_100;
 const TRINKET: i32 = 9_100;
 const TRINKET_COST: i64 = 1_500;
 
-/// Register an exchange list `npc` may open (-1: the community board). An
-/// entry is what it takes and what it gives, as `(item id, count)`.
+/// `npc` -1 is the community board; an entry is what it takes and what it
+/// gives, as `(item id, count)`.
 fn insert_multisell(
     world: &mut World,
     list_id: i32,
@@ -477,7 +441,6 @@ fn insert_multisell(
     world.data.multisells.insert_for_test(list);
 }
 
-/// Player `player` with `adena` before a board that has [`BOARD_LIST`].
 fn exchange_world(player: i32, adena: i64) -> (World, UnboundedReceiver<bytes::Bytes>) {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
@@ -516,14 +479,12 @@ fn merchant_multisell_opens_the_exchange_window() {
     open_board_list(&mut world);
     let pkts = drain(&mut rx);
 
-    // `_bbstop` names no page file, so the board is not re-rendered...
     assert!(
         !pkts
             .iter()
             .any(|p| p[0] == server_packets::opcodes::SHOW_BOARD),
         "no board re-render (the page file is absent, like Java's null returnHtml)"
     );
-    // ...but the multisell window opens, and the open list is recorded.
     assert!(
         pkts.iter()
             .any(|p| p[0] == server_packets::opcodes::MULTI_SELL_LIST),
@@ -539,8 +500,8 @@ fn merchant_multisell_opens_the_exchange_window() {
     );
 }
 
-/// The entry id counts from 1, and the amount multiplies both the price and
-/// the product.
+/// The entry id counts from 1, and the amount multiplies both price and
+/// product.
 #[test]
 fn multisell_choose_exchanges_adena_for_the_product() {
     let (mut world, mut rx) = exchange_world(7206, 3 * TRINKET_COST + 7);
@@ -579,8 +540,6 @@ fn multisell_choose_refused_without_enough_adena() {
     assert_eq!(inv.count_of(TRINKET), 0, "nothing granted");
 }
 
-/// A choose needs the list it names to be the open one: none open, or another
-/// one, and nothing is exchanged.
 #[test]
 fn multisell_choose_ignored_for_a_stale_list() {
     const OTHER_LIST: i32 = BOARD_LIST + 1;
@@ -605,14 +564,8 @@ fn multisell_choose_ignored_for_a_stale_list() {
     );
 }
 
-// --- DropSearchBoard --------------------------------------------------------
-
-/// The item the drop-list pages below are about.
 const ORE: i32 = 9001;
 
-/// Fifteen monsters (50001 to 50015, levels 1 to 15) that each drop [`ORE`],
-/// the first of which spoils it too; it also drops 9002 to 9015. 9100 matches
-/// the same names and drops from nobody.
 fn made_up_drops(world: &mut World) {
     for item_id in (ORE..=9015).chain([9100]) {
         let name = format!("Test Ore {item_id}");
@@ -631,8 +584,7 @@ fn made_up_drops(world: &mut World) {
     }
 }
 
-/// The search finds dropped items by part of their name in any case, the 14
-/// lowest ids at most.
+/// At most the 14 lowest item ids are listed.
 #[test]
 fn drop_search_lists_the_dropped_items_by_name() {
     let (mut world, ..) = test_world();
@@ -645,7 +597,6 @@ fn drop_search_lists_the_dropped_items_by_name() {
         filter_show_board_html(&mut rx)
     };
 
-    // The nav "Search" button carries a `;` and opens the empty page.
     let html = search(&mut world, "_bbs_search_item;");
     assert!(html.contains("Drop Search"), "the page is served");
     assert!(!html.contains("_bbs_search_drop"), "with no result on it");
@@ -666,8 +617,6 @@ fn drop_search_lists_the_dropped_items_by_name() {
     assert!(html.contains("No Match"), "nobody drops it");
 }
 
-/// The drop list of one item: a row per monster by level, tagged Drop or
-/// Spoil and shown at that kind's own rates.
 #[test]
 fn drop_search_rows_show_each_kind_at_its_rates() {
     let (mut world, ..) = test_world();
@@ -711,16 +660,13 @@ fn drop_search_rows_show_each_kind_at_its_rates() {
     );
 }
 
-/// Two Java paging bugs, fixed: its page count rounds down, so the rows past
-/// the last full page had no link, and a full page showed a 15th row that the
-/// next one repeated.
 #[test]
 fn drop_search_pages_hold_fourteen_rows_and_reach_the_last() {
     let (mut world, ..) = test_world();
     enable_board(&mut world);
     made_up_drops(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7304, 0, 0, 0);
-    // The 16 rows of the ore: 50001 twice (drop and spoil), 50002 to 50015.
+    // The ore has 16 rows: 50001 twice (drop and spoil), then 50002 to 50015.
     let mut page = |page: i32| -> (Vec<i32>, Vec<i32>) {
         drain(&mut rx);
         handle_parse_command(
@@ -750,8 +696,6 @@ fn drop_search_pages_hold_fourteen_rows_and_reach_the_last() {
     assert_eq!(page(2), (vec![50_014, 50_015], vec![1, 2]));
 }
 
-/// `DropSearchBoard` traces from the spawn table, not from what is alive:
-/// the map opens, the marker pair goes out and the radar is pointed at it.
 #[test]
 fn npc_trace_marks_a_spawn_line() {
     let (mut world, ..) = test_world();
@@ -772,7 +716,6 @@ fn npc_trace_marks_a_spawn_line() {
     drain(&mut rx);
 
     handle_parse_command(&mut world, 1, "_bbs_npc_trace 12345");
-    // The map opens at once; the marker follows 500 ms later.
     assert!(radar_markers(&drain(&mut rx)).is_empty(), "no marker yet");
     world.tick += 5;
     crate::game_loop::tasks::apply_due_tasks(&mut world);
@@ -783,7 +726,6 @@ fn npc_trace_marks_a_spawn_line() {
         3,
         "addMarker's two RadarControl packets and the closing one"
     );
-    // The marker carries the spawn coordinates.
     let (_show, _kind, x, y, z) = markers[0];
     assert_eq!((x, y, z), (111, 222, 333), "marker = spawn position");
 }
@@ -807,16 +749,6 @@ fn npc_trace_without_a_spawn_messages_the_player() {
     );
 }
 
-// ---------------------------------------------------------------------------
-// `HomeBoard.COMBAT_CHECK`
-// ---------------------------------------------------------------------------
-
-/// `HomeBoard.COMBAT_CHECK`, each clause on its own: a player who heals for
-/// free in the middle of a duel or a siege is what a missing one costs. The
-/// states around them block nothing: `isInsideZone(SIEGE)` is a flag
-/// `SiegeZone.onEnter` sets only while the siege runs, so castle ground with no
-/// siege on is free, and `CommunityCombatDisabled = False` lifts the whole
-/// predicate.
 #[test]
 fn only_a_busy_player_is_refused_a_custom_action() {
     use data::model::components::combat::{AttackState, PvpState};
@@ -827,7 +759,7 @@ fn only_a_busy_player_is_refused_a_custom_action() {
 
     const ME: i32 = 7108;
     const REFUSED: &str = "You can't use the Community Board right now.";
-    // The state, whether it refuses the heal, how to get into it.
+    // The state, whether it refuses the heal, and how to get into it.
     let states: [(&str, bool, fn(&mut World)); 14] = [
         ("nothing", false, |_| {}),
         ("quiet castle ground", false, |w| {
@@ -837,12 +769,9 @@ fn only_a_busy_player_is_refused_a_custom_action() {
             w.cfg.community_board.combat_disabled = false;
             w.objects.add_components(&ME, DuelRef(1));
         }),
-        // `isInDuel()` is `DuelRef` presence — the same component the duel
-        // start path attaches.
         ("a duel", true, |w| {
             w.objects.add_components(&ME, DuelRef(1));
         }),
-        // `isInStoreMode()` — Salvation added it to the predicate.
         ("store mode", true, |w| w.player_mut(ME).store_type = 1),
         ("casting", true, |w| {
             w.objects.add_components(&ME, Casting(cast_of(1068, ME)));
@@ -901,8 +830,6 @@ fn only_a_busy_player_is_refused_a_custom_action() {
     }
 }
 
-/// `HomeBoard.KARMA_CHECK`, behind `CommunityKarmaDisabled`: negative
-/// reputation shuts the whole board, its home page included.
 #[test]
 fn karma_shuts_the_board_while_its_key_is_on() {
     let (mut world, ..) = test_world();
@@ -926,7 +853,6 @@ fn karma_shuts_the_board_while_its_key_is_on() {
     assert_eq!(open(&mut world, -1), (true, vec![]));
 }
 
-/// The lines client 1 is told for the board's `command`.
 fn board_lines(
     world: &mut World,
     rx: &mut UnboundedReceiver<bytes::Bytes>,
@@ -937,8 +863,6 @@ fn board_lines(
     }))
 }
 
-/// `_bbsbuff;<id,level>;…;<page>` lands the whitelisted buffs only, and
-/// charges for every one asked for, as Java's `price * buffCount` does.
 #[test]
 fn board_buffs_are_whitelisted_and_paid_for() {
     const MIGHT: i32 = 1068;
@@ -948,7 +872,6 @@ fn board_buffs_are_whitelisted_and_paid_for() {
     world.cfg.community_board.enable_buffs = true;
     world.cfg.community_board.available_buffs = [MIGHT].into_iter().collect();
     world.cfg.community_board.buff_price = 10;
-    // The same buff under an id that is not for sale.
     let might = skill_by_id(&world, MIGHT, 1).unwrap();
     world.data.skill_data.insert_for_test(Skill {
         id: UNLISTED,
@@ -972,8 +895,6 @@ fn board_buffs_are_whitelisted_and_paid_for() {
     assert_eq!(item_count(&world, 7110, ADENA_ID), 0, "two buffs asked for");
 }
 
-/// The client says how many buffs it wants: a price past the limit must not wrap
-/// into a free one.
 #[test]
 fn board_buffs_past_the_price_limit_are_refused() {
     const MIGHT: i32 = 1068;
@@ -992,14 +913,11 @@ fn board_buffs_past_the_price_limit_are_refused() {
     commons::assert_empty!(live_buffs(&world, 7112));
 }
 
-/// `_bbssell` opens the shop window on buylist 423, the buy tab and then the
-/// sell tab with what the player carries. Without that list nothing opens.
 #[test]
 fn board_sell_opens_both_tabs_of_buylist_423() {
     let (mut world, _db_rx, _link_rx) = quest_test_world();
     enable_board(&mut world);
     let mut rx = ingame_player(&mut world, 1, 7111, 0, 0, 0);
-    // A Cloth Cap, the only thing in the bag.
     inventory::add_inventory_item(&mut world, 7111, 41, 1);
     drain(&mut rx);
     let mut tabs = |world: &mut World| -> Vec<Vec<u8>> {
@@ -1033,8 +951,6 @@ fn board_sell_opens_both_tabs_of_buylist_423() {
     assert_eq!(sell.read_i16(), Some(1), "and it can be sold");
 }
 
-/// `CommunityBoardPeaceOnly` (False on this dist): when on, the board is
-/// refused outside a peace zone and served inside one.
 #[test]
 fn peace_only_refuses_the_board_outside_a_peace_zone() {
     let (mut world, ..) = test_world();
@@ -1062,19 +978,11 @@ fn peace_only_refuses_the_board_outside_a_peace_zone() {
     );
 }
 
-/// `SpecialItemType.CLAN_REPUTATION` as a multisell ingredient, as the Clan
-/// Traders ask for it — the only special ingredient the dist actually uses.
-///
-/// Java's refusal *order* is the part worth pinning: membership, then
-/// leadership, then balance. A non-leader in a broke clan is told they are not
-/// the leader, never that the clan is poor — reordering the checks would leak
-/// the clan's balance to any member who clicked.
 #[test]
 fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     const PLAYER: i32 = 7290;
     const LIST: i32 = 900_200;
     const TRADER: i32 = 81_010;
-    /// `SpecialItemType.CLAN_REPUTATION`'s client id.
     const REPUTATION: i32 = -200;
     const HELM: i32 = 9_200;
     const REP_COST: i32 = 30;
@@ -1111,13 +1019,10 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
             p.clan_id = CLAN;
             p.clan_leader = leader;
         }
-        // The list names its trader and no `-1` sentinel, so it has to be
-        // opened from them.
         add_test_npc(&mut world, TRADER_OID, TRADER, "Merchant", 70, 0, 0, 0);
-        // Open the window through the real path so the prepared rows — which
-        // the entry id indexes — are built the way the client saw them.
+        // Opened through the real path, so the prepared rows that the entry id
+        // indexes exist.
         multisell::separate_and_send(&mut world, 1, PLAYER, Some(TRADER_OID), LIST, false);
-        // The exchange asks again for the trader the player last spoke to.
         world.objects.add_components(
             &PLAYER,
             data::model::components::player::LastFolkNpc(TRADER_OID),
@@ -1129,7 +1034,6 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
         handle_multi_sell_choose(w, 1, &multisell_choose_body(LIST, 1, 1));
     };
 
-    // Clanless: the membership line, and nothing else.
     let (mut world, mut rx) = build(0, false, false);
     drain(&mut rx);
     buy(&mut world);
@@ -1140,8 +1044,6 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     ));
     assert!(!has_helm(&world));
 
-    // In a rich clan but not the leader: the *leadership* line, not the
-    // balance one — and it must not depend on the balance at all.
     let (mut world, mut rx) = build(REP_COST * 10, true, false);
     drain(&mut rx);
     buy(&mut world);
@@ -1152,7 +1054,6 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
     ));
     assert!(!has_helm(&world));
 
-    // Leader, but the clan is one point short.
     let (mut world, mut rx) = build(REP_COST - 1, true, true);
     drain(&mut rx);
     buy(&mut world);
@@ -1167,7 +1068,6 @@ fn a_multisell_can_charge_clan_reputation_and_refuses_in_javas_order() {
         "a refused trade spends nothing"
     );
 
-    // Exactly enough: the trade goes through and both ingredients are paid.
     let (mut world, mut rx) = build(REP_COST, true, true);
     drain(&mut rx);
     buy(&mut world);
@@ -1198,8 +1098,6 @@ fn filter_show_board_html_from_bytes(data: &[Vec<u8>]) -> String {
         .collect::<String>()
 }
 
-/// Vanguard (900), level 2: 7001 leads it on client 1, 7002 is a member on
-/// client 2.
 fn clan_board_world() -> (
     World,
     db::CmdRx,
@@ -1226,25 +1124,19 @@ fn clan_board_world() -> (
     (world, db_rx, leader, member)
 }
 
-/// The `RequestBBSwrite` submit of the notice's edit box.
 fn write_notice(world: &mut World, client_id: u32, text: &str) {
     let args = ["Set", "_", text, "", ""].map(String::from);
     community_board::handle_write_command(world, client_id, "Notice", &args);
 }
 
-/// The retail clan board (G30): the list shows the clans, the leader's notice
-/// flow enables and writes the notice (persisted through `SaveClanNotice`),
-/// and a member sees the read-only view.
 #[test]
 fn clan_board_lists_clans_and_edits_the_notice() {
     let (mut world, mut db_rx, mut rx, mut member_rx) = clan_board_world();
 
-    // The list renders the clan with its home link.
     handle_parse_command(&mut world, 1, "_bbsclan_clanlist");
     let html = filter_show_board_html(&mut rx);
     assert!(html.contains("Vanguard"), "the clan is listed: {html}");
 
-    // The leader enables the notice, then writes it.
     handle_parse_command(&mut world, 1, "_bbsclan_clannotice_enable");
     assert_eq!(
         world.clan_notices.get(&900).map(|(e, _)| *e),
@@ -1270,15 +1162,12 @@ fn clan_board_lists_clans_and_edits_the_notice() {
         "persisted"
     );
 
-    // The member reads it and has nothing to edit it with.
     handle_parse_command(&mut world, 2, "_bbsclan_clannotice_edit;900;cnotice");
     let html = filter_show_board_html(&mut member_rx);
     assert!(html.contains("Raid at nine"), "{html}");
     assert!(!html.contains("Write Notice Set"), "{html}");
 }
 
-/// Java's switch has no leader check, so any member could turn the clan's
-/// login popup on or off (J, fixed). Writing the text is the leader's too.
 #[test]
 fn only_the_clan_leader_switches_or_writes_the_clan_notice() {
     let (mut world, mut db_rx, _leader_rx, _member_rx) = clan_board_world();
@@ -1306,8 +1195,6 @@ fn only_the_clan_leader_switches_or_writes_the_clan_notice() {
     );
 }
 
-/// The retail region board (G30): `_bbsloc` renders the nine regions off the
-/// castles, each row with its owner clan and buy tax.
 #[test]
 fn region_board_renders_the_castles() {
     let (mut world, _db, _l) = combat_test_world();
@@ -1316,7 +1203,6 @@ fn region_board_renders_the_castles() {
     world.castles = (1..=9)
         .map(|id| castle_row(id, &format!("C{id}")))
         .collect();
-    // The tax follows the castle's side.
     world.castles[2].side = model::castle::CastleSide::Dark;
     world.cfg.feature.castle_buy_tax_dark = 23;
     world.cfg.feature.castle_buy_tax_neutral = 7;
@@ -1346,9 +1232,6 @@ fn region_board_renders_the_castles() {
     }
 }
 
-/// Java `MultisellData.separateAndSend`: a list restricted to its `<npcs>`
-/// is not opened without one of them, except for a GM, who is told the list
-/// is restricted and gets it all the same.
 #[test]
 fn a_restricted_multisell_opens_without_its_npc_only_for_a_gm() {
     const PLAYER: i32 = 7291;

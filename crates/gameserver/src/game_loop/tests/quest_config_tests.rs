@@ -1,26 +1,12 @@
-//! `General.ini`'s quest keys — `OrderQuestListByQuestId`,
-//! `AutoDeleteInvalidQuestData`, and the two `Development.ini` switches.
-//!
-//! `StoryQuestRewardBuff` has no test because it has no consumer to test:
-//! `Quest.giveStoryQuestReward` has **zero callers** in the Java tree and zero
-//! in the datapack, so the key gates a scripting entry point nothing on this
-//! chronicle uses. Recorded in `config::general`'s header instead.
-
 use super::*;
 use crate::game_loop::quests::QuestCtx;
 use crate::game_loop::watchdog::Heartbeat;
 use data::config::geoengine::PathConfig;
 use data::config::security::SecurityConfig;
 
-/// `OrderQuestListByQuestId` (**True** here) sorts the NPC's quest-choice
-/// window by id — and Java's `TreeMap` also **de-duplicates**, which a plain
-/// sort does not. Both halves are asserted, because the dedup is the part that
-/// looks incidental and is not: a map keyed by id cannot hold two.
 #[test]
 fn the_quest_list_is_ordered_by_id_and_deduplicated() {
     let registry = crate::scripts::build_registry();
-    // Real scripts, taken out of registry order and deliberately shuffled, with
-    // one repeated so the dedup has something to do.
     let mut names: Vec<&'static str> = registry.names();
     names.sort_by_key(|n| std::cmp::Reverse(registry.quest_id(n).unwrap_or(0)));
     let mut picked: Vec<_> = names
@@ -46,7 +32,6 @@ fn the_quest_list_is_ordered_by_id_and_deduplicated() {
     expected.dedup();
     assert_eq!(ids, expected, "sorted by id, and the repeat collapsed");
 
-    // Off: untouched, repeat and all — Java leaves `questList` as it found it.
     let mut off = picked.clone();
     crate::game_loop::quests::dispatch::order_quest_list(&mut off, false);
     assert_eq!(
@@ -56,8 +41,6 @@ fn the_quest_list_is_ordered_by_id_and_deduplicated() {
     );
 }
 
-/// A script that registers a talk npc answers there: with its rows or its own
-/// `on_talk`. One with neither fails the assertion in the default `on_talk`.
 #[test]
 fn every_script_with_a_talk_npc_has_something_to_say() {
     use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
@@ -78,10 +61,6 @@ fn every_script_with_a_talk_npc_has_something_to_say() {
     }
 }
 
-/// The quest window lists a finished quest exactly when talking to the NPC would
-/// bring more than the no-quest page: before a daily quest's reset and after it.
-/// In (J) the dailies whose page depends on their new state were left out after
-/// the reset.
 #[test]
 fn a_finished_quest_is_listed_when_its_npc_has_an_answer() {
     use crate::game_loop::testutils::story::{PLAYER, npc_here, ti_world};
@@ -123,18 +102,6 @@ fn a_finished_quest_is_listed_when_its_npc_has_an_answer() {
     assert!(wrong.is_empty(), "{} quests: {wrong:?}", wrong.len());
 }
 
-/// A `character_quests` row naming a quest this server does not have is dropped
-/// from the **live state** whatever the key says — Java's `q == null` branch
-/// `continue`s either way, and `AutoDeleteInvalidQuestData` only decides
-/// whether the row is also deleted.
-///
-/// Before this, the port loaded the row into the component and wrote it
-/// straight back on the next flush, so a quest renamed between builds left a
-/// `QuestState` no code could reach and no restart could clear.
-///
-/// A *known* quest's state survives — the filter is by registry membership, not
-/// a blanket wipe. Pinned because the failure mode of getting this wrong is
-/// deleting every player's quest progress at once.
 #[test]
 fn only_an_unknown_quest_state_is_dropped_from_the_live_component() {
     for delete_rows in [false, true] {
@@ -168,7 +135,6 @@ fn only_an_unknown_quest_state_is_dropped_from_the_live_component() {
             "delete_rows = {delete_rows}: {known} is registered and must survive"
         );
 
-        // …and only the True branch queues the row deletion.
         let queued = drain_db(&mut db_rx)
             .iter()
             .any(|c| matches!(c, db::DbCommand::DeleteQuestRows { .. }));
@@ -179,15 +145,12 @@ fn only_an_unknown_quest_state_is_dropped_from_the_live_component() {
     }
 }
 
-/// An NPC no real script knows.
 const BOOT_NPC: i32 = 900_261;
 
 std::thread_local! {
-    /// How often [`SpawnCounter`] was told of a spawn, on this thread.
     static SPAWNS_HEARD: std::cell::Cell<i32> = const { std::cell::Cell::new(0) };
 }
 
-/// A script that only counts the spawns of [`BOOT_NPC`].
 struct SpawnCounter;
 
 impl crate::game_loop::quests::QuestScript for SpawnCounter {
@@ -223,14 +186,11 @@ fn install_spawn_counter(world: &mut World) {
     ]));
 }
 
-/// Boot the real game loop on a world of one static NPC, stop it before its
-/// first tick, and tell how many spawns the installed script heard of.
 fn spawns_heard_at_boot(no_quests: bool) -> i32 {
     let mut data = GameData::for_test();
     let mut template = data::npc_data::default_template(BOOT_NPC);
     template.type_name = "Monster".into();
     data.npc_data.insert_for_test(template);
-    // The day half of the shared fixture, as an ordinary always-there group.
     let mut spawn = day_night_test_template(BOOT_NPC, BOOT_NPC);
     spawn.ai = None;
     spawn.groups.truncate(1);
@@ -275,10 +235,8 @@ fn spawns_heard_at_boot(no_quests: bool) -> i32 {
     SPAWNS_HEARD.with(std::cell::Cell::get)
 }
 
-/// `NoQuests` empties the registry at boot. Despite the name it is **not**
-/// quests-only: Java returns from `executeScriptList()` before loading
-/// anything, so AI and event scripts go with them. The script here is an AI
-/// one (id -1) that listens to the boot spawns.
+/// `NoQuests` is not quests-only: it empties the whole script registry, AI and
+/// event scripts included.
 #[test]
 fn no_quests_registers_nothing() {
     assert_eq!(spawns_heard_at_boot(false), 1, "the script is at work");

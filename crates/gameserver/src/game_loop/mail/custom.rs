@@ -1,16 +1,5 @@
-//! Custom mail — port of `instancemanager/CustomMailManager`, gated on
-//! `Custom/CustomMailManager.ini` (`CustomMailManagerEnabled = False` on this
-//! dist).
-//!
-//! The `custom_mail` table is an **inbound** interface: an operator, a web shop
-//! or a support tool writes a row, and the game server polls, converts it into
-//! an ordinary in-game message with attachments, and deletes the row. Nothing
-//! in the game ever writes to it.
-//!
-//! **A row is only delivered while its recipient is online.** Java looks the
-//! player up in `World` and skips the row entirely otherwise, leaving it for a
-//! later poll — so an offline character's gift waits rather than being lost,
-//! and the delete only happens on the delivering pass.
+//! `custom_mail` is inbound only: an outside tool writes rows, and the server
+//! delivers and deletes them. A row waits until its recipient is online.
 
 use crate::game_loop::world::World;
 use commons::number::ToNumber;
@@ -19,14 +8,11 @@ use db::{CustomMailRow, DbCommand};
 
 use crate::game_loop::helpers::{client_for_player, send_to_player};
 
-/// Java `Config.CUSTOM_MAIL_MANAGER_DELAY` is `DatabaseQueryDelay * 1000`, so
-/// the ini's `30` is thirty **seconds** — three hundred game-loop ticks.
+/// `DatabaseQueryDelay` is in seconds.
 pub(crate) fn poll_period_ticks(world: &World) -> u64 {
     world.cfg.custom_mail.query_delay_secs.max(1).to_u64() * 10
 }
 
-/// Ask the DB thread for the pending rows. The reply arrives as
-/// [`db::DbEvent::CustomMailLoaded`].
 pub(crate) fn poll(world: &mut World) {
     if !world.cfg.custom_mail.enabled {
         return;
@@ -34,12 +20,10 @@ pub(crate) fn poll(world: &mut World) {
     let _ = world.db.send(DbCommand::LoadCustomMail);
 }
 
-/// Handle the poll's reply: deliver what we can, delete what we delivered.
 pub(crate) fn apply_loaded(world: &mut World, rows: Vec<CustomMailRow>) {
     for row in rows {
-        // `World.getPlayer(playerId)` + `isOnline()`: an offline recipient's row
-        // is left in the table for a later pass. An unattended shop is still in
-        // the world and `isOnline()` (`setOnlineStatus(true)`), so it receives.
+        // An offline recipient's row stays for a later pass; an unattended shop
+        // counts as online.
         if client_for_player(world, row.receiver).is_none()
             && !crate::game_loop::commerce::offline_trade::is_offline_trader(world, row.receiver)
         {
@@ -54,15 +38,12 @@ pub(crate) fn apply_loaded(world: &mut World, rows: Vec<CustomMailRow>) {
     }
 }
 
-/// Turn one row into a system message plus its attachments.
 fn deliver(world: &mut World, row: &CustomMailRow) {
     let items = parse_item_list(&row.items);
     let Some(message_id) = world.alloc_object_id() else {
         return;
     };
-    // Java: a row *with* items becomes `PRIME_SHOP_GIFT`, one without stays
-    // `REGULAR` (Java tests the raw text, so a row whose items do not parse
-    // is still a gift).
+    // Tests the raw text: a row whose items do not parse is still a gift.
     let mail_type = if row.items.is_empty() {
         MailType::Regular
     } else {
@@ -79,9 +60,6 @@ fn deliver(world: &mut World, row: &CustomMailRow) {
     msg.has_attachments = !items.is_empty();
     world.mail.insert(msg);
     'items: for &(item_id, count, enchant) in &items {
-        // `Mail.addItem` → `ItemContainer.addItem`: no template, no item; a
-        // stackable is one instance of the whole count, anything else one
-        // instance apiece (unless `MultipleItemDrop` is off, then one).
         let Some((stackable, mana)) = world
             .data
             .item_data
@@ -100,9 +78,6 @@ fn deliver(world: &mut World, row: &CustomMailRow) {
             let Some(object_id) = world.alloc_object_id() else {
                 break 'items;
             };
-            // A new `Item`: `_mana = template.getDuration()` (-1 unless a
-            // shadow item). Round 16 (J): Java enchants only the last instance
-            // it created (`addItem` returns that one); every one is enchanted.
             let catalog = &world.data.item_data;
             world
                 .mail
@@ -116,7 +91,6 @@ fn deliver(world: &mut World, row: &CustomMailRow) {
     if !items.is_empty() {
         crate::game_loop::mail::persist_attachments(world, message_id);
     }
-    // The chime and the badge, the same two the player-to-player path sends.
     send_to_player(
         world,
         row.receiver,
@@ -125,10 +99,8 @@ fn deliver(world: &mut World, row: &CustomMailRow) {
     crate::game_loop::mail::send_unread_count(world, row.receiver);
 }
 
-/// `itemId count enchant;itemId count;itemId;…` — Java's parser, quirks
-/// included: a bare id means one of it, a two-field entry defaults the enchant
-/// to 0, and anything unparseable is silently skipped rather than failing the
-/// whole row.
+/// `itemId count enchant;itemId count;itemId;...`: a bare id means one, enchant
+/// defaults to 0, and unparseable entries are skipped.
 fn parse_item_list(raw: &str) -> Vec<(i32, i64, i32)> {
     let mut out = Vec::new();
     for entry in raw.split(';') {
@@ -157,7 +129,6 @@ fn parse_item_list(raw: &str) -> Vec<(i32, i64, i32)> {
 mod tests {
     use super::parse_item_list;
 
-    /// The three shapes Java accepts, and the junk it drops.
     #[test]
     fn the_item_list_parses_each_shape() {
         assert_eq!(

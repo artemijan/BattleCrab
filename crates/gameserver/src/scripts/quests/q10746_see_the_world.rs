@@ -1,8 +1,3 @@
-//! See The World (10746) — port of
-//! `dist/game/data/scripts/quests/Q10746_SeeTheWorld/`: Karla sends the
-//! player to Astiel, who sends them to Gludin's Levian for their first
-//! equipment set.
-
 use crate::game_loop::quests::tables::{
     Cond::{Levels, Race},
     StartRule,
@@ -22,12 +17,10 @@ const GLUDIN_VILLAGE: (i32, i32, i32) = (-80684, 149_770, -3040);
 
 const MIN_LEVEL: i32 = 19;
 const MAX_LEVEL: i32 = 25;
-/// `Race.ERTHEIA` ordinal.
 const ERTHEIA: i32 = 6;
 const TOP_CENTER: i32 = 2;
 const CHECK_YOUR_EQUIPMENT_IN_YOUR_INVENTORY: i32 = 1_802_620;
 
-/// Who may take the quest.
 const START: &[StartRule] = &[
     (Race(ERTHEIA), ""),
     (Levels(MIN_LEVEL, MAX_LEVEL), "33933-00.htm"),

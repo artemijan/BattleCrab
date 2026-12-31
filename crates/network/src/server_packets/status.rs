@@ -1,5 +1,3 @@
-//! Status-bar and relation packets.
-
 use super::opcodes;
 use commons::network::{
     Field::{F64, I32, U8},
@@ -7,10 +5,7 @@ use commons::network::{
 };
 use commons::number::ToNumber;
 
-/// Java `StatusUpdateType` client ids used so far (grow as more stats need to
-/// be pushed — regen, level-up, gear/buff changes, …).
 pub mod status_update_type {
-    /// `StatusUpdateType.PVP_FLAG` — the purple-name flag value (0/1/2).
     pub const PVP_FLAG: u8 = 0x1A;
     pub const CUR_HP: u8 = 0x09;
     pub const MAX_HP: u8 = 0x0A;
@@ -20,22 +15,14 @@ pub mod status_update_type {
     pub const MAX_CP: u8 = 0x22;
 }
 
-/// `ExRegenMax(time, tickInterval, amountPerTick)` — the HP-recover potion
-/// bar that `HealOverTime.onStart` shows its drinker.
 #[must_use]
 pub fn ex_regen_max(time: i32, tick_interval: i32, amount_per_tick: f64) -> Vec<u8> {
     opcodes::EX_REGEN_MAX.packet(&[I32(1), I32(time), I32(tick_interval), F64(amount_per_tick)])
 }
 
-/// Port of `serverpackets/StatusUpdate`. `updates` is a list of
-/// `(StatusUpdateType client id, value)` pairs, in the order Java's
-/// `LinkedHashMap` would iterate (insertion order).
-///
-/// `playable` is Java's `object.isPlayable()`: for a player or a summon, any
-/// `CUR_HP`/`CUR_MP`/`CUR_CP` entry makes the update *visible* (`_isVisible`),
-/// and only a visible update carries the caster id (`addCaster`, which the
-/// heal effects pass as `broadcastStatusUpdate(effector)`) — that pair is what
-/// draws the floating "+HP" over a healed target. `caster` is 0 for none.
+/// `updates` holds `(type id, value)` pairs. When `playable` (a player or
+/// summon) has an HP, MP or CP entry the update is visible and carries `caster`
+/// (0 for none), which draws the floating "+HP".
 #[must_use]
 pub fn status_update(
     object_id: i32,
@@ -60,7 +47,6 @@ pub fn status_update(
     w.into_bytes()
 }
 
-/// One `RelationChanged.Relation` entry: how a playable relates to the viewer.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Relation {
     pub object_id: i32,
@@ -78,14 +64,11 @@ fn write_relation(w: &mut PacketWriter, r: &Relation) {
     w.write_u8(r.pvp_flag);
 }
 
-/// `new RelationChanged()` + `addRelation` per playable — the `SEND_MULTI`
-/// form `Player.sendInfo`, `broadcastRelationChanged` and `updatePvPFlag` use
-/// for a player and its summons in one packet. The caller leaves out an
-/// invisible playable (`addRelation`'s `isInvisible()` skip).
+/// The caller leaves out invisible playables.
 #[must_use]
 pub fn relation_changed_multi(relations: &[Relation]) -> Vec<u8> {
     let mut w = opcodes::RELATION_CHANGED.writer();
-    w.write_u8(0x04); // SEND_MULTI
+    w.write_u8(0x04);
     w.write_i16(relations.len().to_i16());
     for r in relations {
         write_relation(&mut w, r);
@@ -93,12 +76,7 @@ pub fn relation_changed_multi(relations: &[Relation]) -> Vec<u8> {
     w.into_bytes()
 }
 
-/// Port of `serverpackets/RelationChanged` in its single-relation `SEND_ONE`
-/// form (`new RelationChanged(playable, relation, autoAttackable)`): tells one
-/// viewer how `object_id` relates to it now — the purple-flag/attackable state
-/// under the target's name. `relation` is the party/clan/war bitmask (0 in a
-/// world with no clans/parties yet); `reputation` is the karma value and
-/// `pvp_flag` the 0/1/2 flag byte.
+/// `relation` is the party/clan/war bitmask; `pvp_flag` is 0, 1 or 2.
 #[must_use]
 pub fn relation_changed(
     object_id: i32,
@@ -108,7 +86,7 @@ pub fn relation_changed(
     pvp_flag: u8,
 ) -> Vec<u8> {
     let mut w = opcodes::RELATION_CHANGED.writer();
-    w.write_u8(0x02); // SEND_ONE
+    w.write_u8(0x02);
     write_relation(
         &mut w,
         &Relation {
@@ -122,7 +100,6 @@ pub fn relation_changed(
     w.into_bytes()
 }
 
-/// Port of `serverpackets/ExBrPremiumState` — a player's premium flag.
 #[must_use]
 pub fn ex_br_premium_state(object_id: i32, premium: bool) -> Vec<u8> {
     opcodes::EX_BR_PREMIUM_STATE.packet(&[I32(object_id), U8(u8::from(premium))])
@@ -136,9 +113,6 @@ mod tests {
         i32::from_le_bytes(packet[at..at + 4].try_into().unwrap())
     }
 
-    /// Java `StatusUpdate.addUpdate`: a playable's HP/MP/CP change is
-    /// *visible* and carries the caster (`addCaster`, the healer); anything
-    /// else — a level, a door's HP, an NPC — writes caster 0 and visible 0.
     #[test]
     fn status_update_marks_a_playables_vitals_visible_with_the_caster() {
         let healed = status_update(7, true, 9, &[(status_update_type::CUR_HP, 500)]);
@@ -155,8 +129,6 @@ mod tests {
         assert_eq!((&npc[5..9], npc[9]), (&[0u8; 4][..], 0), "not a playable");
     }
 
-    /// `SEND_MULTI` (0x04): a short count, then one entry per playable — the
-    /// form `Player.sendInfo` sends for a player and its summons.
     #[test]
     fn relation_changed_multi_lists_every_entry() {
         let first = Relation {
