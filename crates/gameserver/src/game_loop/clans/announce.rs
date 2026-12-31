@@ -57,10 +57,12 @@ pub(crate) fn truncated_notice(notice: String) -> String {
     notice
 }
 
+fn show_info_update(world: &World, clan: &data::model::clan::Clan) -> Vec<u8> {
+    server_packets::ex_pledge_show_info_update(clan, &world.data.clan_levels)
+}
+
 fn send_show_info_update(world: &World, client_id: u32, clan_id: i32) {
-    super::send_about_clan(world, client_id, clan_id, |clan| {
-        server_packets::ex_pledge_show_info_update(clan, &world.data.clan_levels)
-    });
+    super::send_about_clan(world, client_id, clan_id, show_info_update);
 }
 
 /// `RequestExPledgeAnnounce`: `ExPledgeShowInfoUpdate`, then the notice.

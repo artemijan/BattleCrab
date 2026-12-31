@@ -54,9 +54,7 @@ fn spawn_on(world: &mut World, def: RouteDef) -> i32 {
 fn free_fare() -> Fare {
     Fare {
         ticket_item_id: 0,
-        oust_x: 0,
-        oust_y: 0,
-        oust_z: 0,
+        oust: (0, 0, 0),
     }
 }
 
@@ -229,9 +227,7 @@ fn fare_dock_sched() -> DockSchedule {
     DockSchedule {
         fare: Fare {
             ticket_item_id: BOAT_TICKET,
-            oust_x: 900,
-            oust_y: 900,
-            oust_z: -3600,
+            oust: (900, 900, -3600),
         },
         ..dock_sched(&[(&[7001], 300), (&[7002], 0)])
     }

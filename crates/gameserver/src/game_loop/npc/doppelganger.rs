@@ -355,19 +355,21 @@ fn clones_of(world: &World, owner: i32) -> Vec<i32> {
         .unwrap_or_default()
 }
 
+fn for_each_clone(world: &mut World, owner: i32, act: impl Fn(&mut World, i32)) {
+    for clone in clones_of(world, owner) {
+        act(world, clone);
+    }
+}
+
 /// `Player.doDie`'s loop (F46), and the summoner's teleport (F47).
 pub(crate) fn remove_all_of(world: &mut World, owner: i32) {
-    clones_of(world, owner)
-        .into_iter()
-        .for_each(|clone| remove(world, clone));
+    for_each_clone(world, owner, remove);
 }
 
 /// `Doppelganger.getPvpFlag()` reads the summoner's flag live: when the
 /// summoner's flag changes, its clones carry the new value from then on.
 pub(crate) fn sync_pvp_flag(world: &mut World, owner: i32, value: u8) {
-    for clone in clones_of(world, owner) {
-        if let Some(npc) = world.objects.get_component_mut::<super::Npc>(&clone) {
-            npc.pvp_flag = value;
-        }
-    }
+    for_each_clone(world, owner, |world, clone| {
+        world.comp_edit(clone, |npc: &mut super::Npc| npc.pvp_flag = value);
+    });
 }

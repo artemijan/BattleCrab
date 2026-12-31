@@ -47,6 +47,12 @@ pub struct PledgeSkillTreeData {
     sub_pledge: Vec<PledgeSkillLearn>,
 }
 
+impl PledgeSkillLearn {
+    fn is(&self, skill_id: i32, skill_level: i32) -> bool {
+        (self.skill_id, self.skill_level) == (skill_id, skill_level)
+    }
+}
+
 impl PledgeSkillTreeData {
     pub fn load() -> Self {
         Self::load_from("")
@@ -151,9 +157,7 @@ impl PledgeSkillTreeData {
     /// Java `getPledgeSkill(id, lvl)` — one pledge-tree entry (the learn
     /// request's validation + reputation cost).
     pub fn pledge_skill(&self, skill_id: i32, skill_level: i32) -> Option<&PledgeSkillLearn> {
-        self.pledge
-            .iter()
-            .find(|l| l.skill_id == skill_id && l.skill_level == skill_level)
+        self.pledge.iter().find(|l| l.is(skill_id, skill_level))
     }
 
     /// An entry of either tree, the pledge tree first.
@@ -161,7 +165,7 @@ impl PledgeSkillTreeData {
         self.pledge
             .iter()
             .chain(&self.sub_pledge)
-            .find(|l| l.skill_id == skill_id && l.skill_level == skill_level)
+            .find(|l| l.is(skill_id, skill_level))
     }
 
     /// Java `addSkillEffects`'s per-skill gate: the `<socialClass>` ordinal a

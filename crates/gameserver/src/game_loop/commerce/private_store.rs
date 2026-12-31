@@ -357,8 +357,7 @@ fn send_purchase_messages(
 /// Java `setPrivateStoreType(NONE)` (which also ends an unattended shop under
 /// `OfflineDisconnectFinished`) and `broadcastUserInfo`.
 pub(crate) fn close_store(world: &mut World, owner: i32) {
-    world.comp_edit(owner, |p: &mut data::model::Player| p.store_type = 0);
-    crate::game_loop::character::player_info::broadcast_user_info(world, owner);
+    crate::game_loop::character::player_info::edit_shown(world, owner, |p| p.store_type = 0);
     super::offline_trade::on_store_type_cleared(world, owner);
 }
 

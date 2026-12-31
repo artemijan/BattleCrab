@@ -259,9 +259,7 @@ impl Clan {
     /// Keyed by name rather than by [`member`](Self::member)'s char id because
     /// these packets carry no id — the client sends what is drawn in the list.
     pub fn member_by_name(&self, name: &str) -> Option<&ClanMember> {
-        self.members
-            .iter()
-            .find(|m| m.name.eq_ignore_ascii_case(name))
+        crate::model::named::find_named(&self.members, name)
     }
 
     /// The pledge class a member of this clan holds — Java
@@ -510,10 +508,8 @@ impl Clan {
 impl Clan {
     /// Java `getSubPledgeMembersCount(pledgeType)`.
     pub fn sub_pledge_members_count(&self, pledge_type: i32) -> usize {
-        self.members
-            .iter()
-            .filter(|m| m.pledge_type == pledge_type)
-            .count()
+        let in_unit = |m: &&ClanMember| m.pledge_type == pledge_type;
+        self.members.iter().filter(in_unit).count()
     }
 }
 

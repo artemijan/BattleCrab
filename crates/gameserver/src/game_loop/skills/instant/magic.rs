@@ -416,7 +416,7 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
                 .objects
                 .has_component::<data::model::Player>(&caster_oid)
         })
-        .and_then(|inv| data::model::brooch_jewel::active_sapphire(inv))
+        .and_then(data::model::brooch_jewel::active_sapphire)
         .map_or(0.0, |j| j.bonus);
     // A perfect block returns 1 before `calcManaDam` reaches its failure
     // roll and its crit line.

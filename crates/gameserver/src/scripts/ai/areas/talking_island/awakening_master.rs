@@ -12,7 +12,7 @@
 //! ([`crate::scripts::quests::q10472_winds_of_fate_encroaching_shadows`]) gets each one's power
 //! in turn; any other gets `ertheia.html`.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 use data::model::class_names;
 use network::server_packets::sm_ids;
 
@@ -245,9 +245,7 @@ impl QuestScript for AwakeningMaster {
         ctx.add_timer(AWAKENING_END_EVENT, 10000, 0, player);
     }
 
-    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        if event == AWAKENING_END_EVENT {
-            ctx.show_usm(AWAKENING_END);
-        }
+    fn timer_actions(&self) -> &[TimerAction] {
+        &[(AWAKENING_END_EVENT, |ctx| ctx.show_usm(AWAKENING_END))]
     }
 }

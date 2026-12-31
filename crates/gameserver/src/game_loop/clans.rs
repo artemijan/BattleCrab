@@ -121,10 +121,7 @@ pub(crate) use commons::util::now_millis;
 /// Linear in the number of clans, as Java's own `ClanTable` scan is; every
 /// caller is a chat command typing a name by hand.
 pub(crate) fn by_name<'w>(world: &'w World, name: &str) -> Option<&'w Clan> {
-    world
-        .clans
-        .values()
-        .find(|c| c.name.eq_ignore_ascii_case(name))
+    data::model::named::find_named(world.clans.values(), name)
 }
 
 /// Whether a clan already holds `name` — the uniqueness gate on creation.
@@ -594,12 +591,9 @@ pub(crate) fn handle_request_pledge_info(world: &World, client_id: u32, body: &[
 /// `ClanTable` and stays silent for an unknown id.
 pub(crate) fn handle_request_pledge_recruit_info(world: &World, client_id: u32, ex_body: &[u8]) {
     if let Some(clan_id) = PacketReader::new(ex_body).read_i32() {
-        send_about_clan(
-            world,
-            client_id,
-            clan_id,
-            server_packets::ex_pledge_recruit_info,
-        );
+        send_about_clan(world, client_id, clan_id, |_, clan| {
+            server_packets::ex_pledge_recruit_info(clan)
+        });
     }
 }
 
@@ -608,10 +602,10 @@ pub(crate) fn send_about_clan(
     world: &World,
     client_id: u32,
     clan_id: i32,
-    packet: impl FnOnce(&Clan) -> Vec<u8>,
+    packet: impl FnOnce(&World, &Clan) -> Vec<u8>,
 ) {
     if let Some(clan) = world.clans.get(&clan_id) {
-        send_to_client(world, client_id, packet(clan));
+        send_to_client(world, client_id, packet(world, clan));
     }
 }
 

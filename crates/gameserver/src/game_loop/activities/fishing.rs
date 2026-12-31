@@ -221,7 +221,7 @@ fn refuse(world: &mut World, player: i32, message_id: i16) {
     stop_fishing(world, player, EndType::Error);
 }
 
-fn cast_line(world: &mut World, player: i32) {
+pub(crate) fn cast_line(world: &mut World, player: i32) {
     // `Config.ALLOW_FISHING` gates the cast, paired with `!isGM()`.
     if !fishing_allowed(world, player) {
         if let Some(cid) = client_for_player(world, player) {
@@ -312,10 +312,7 @@ fn cast_line(world: &mut World, player: i32) {
 
 /// The `FishingReel` scheduled task: reel in (win/lose), then queue the next
 /// cast after the wait rolled with this one.
-pub(crate) fn handle_reel(world: &mut World, player: i32, cast_seq: u64) {
-    if !session_seq_matches(world, player, cast_seq) {
-        return;
-    }
+pub(crate) fn reel_and_wait(world: &mut World, player: i32) {
     let wait = world
         .objects
         .get_component::<FishingSession>(&player)
@@ -332,14 +329,6 @@ pub(crate) fn handle_reel(world: &mut World, player: i32, cast_seq: u64) {
             cast_seq: seq,
         },
     );
-}
-
-/// The `FishingCast` scheduled task: the wait elapsed, cast again.
-pub(crate) fn handle_cast(world: &mut World, player: i32, cast_seq: u64) {
-    if !session_seq_matches(world, player, cast_seq) {
-        return;
-    }
-    cast_line(world, player);
 }
 
 fn reel_in_with_reward(world: &mut World, player: i32) {
@@ -528,7 +517,9 @@ fn current_seq(world: &World, player: i32) -> u64 {
     world.comp_or(player, 0, |f: &FishingSession| f.cast_seq)
 }
 
-fn session_seq_matches(world: &World, player: i32, seq: u64) -> bool {
+/// Whether the player is still at the cast `seq`: a scheduled step of an
+/// earlier one is dropped.
+pub(crate) fn is_at_cast(world: &World, player: i32, seq: u64) -> bool {
     world
         .objects
         .get_component::<FishingSession>(&player)

@@ -52,15 +52,15 @@ impl QuestScript for ValakasTeleporters {
                 None
             }
             GATE_A => {
-                crate::game_loop::npc::doors::open_door_by_id(ctx.world, 25140004);
+                crate::game_loop::npc::doors::set_door_by_id(ctx.world, 25140004, true);
                 None
             }
             GATE_B => {
-                crate::game_loop::npc::doors::open_door_by_id(ctx.world, 25140005);
+                crate::game_loop::npc::doors::set_door_by_id(ctx.world, 25140005, true);
                 None
             }
             GATE_C => {
-                crate::game_loop::npc::doors::open_door_by_id(ctx.world, 25140006);
+                crate::game_loop::npc::doors::set_door_by_id(ctx.world, 25140006, true);
                 None
             }
             _ => None,

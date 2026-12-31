@@ -159,16 +159,6 @@ fn three_minute_dwell(
     }
 }
 
-/// A boat-ticket fare (`payForRide(itemId, 1, oustX, oustY, oustZ)`).
-const fn fare(ticket_item_id: i32, oust_x: i32, oust_y: i32, oust_z: i32) -> boat::Fare {
-    boat::Fare {
-        ticket_item_id,
-        oust_x,
-        oust_y,
-        oust_z,
-    }
-}
-
 // In-transit "arriving in ~N minutes" shouts, `(delay_from_departure, [ids])`.
 const V_GLUDIN_TO_RUNE: &[(u64, &[u32])] = &[
     (250_000, &[1634]),
@@ -199,7 +189,10 @@ const V_INNADRIL_TOUR: &[(u64, &[u32])] = &[
 /// stays: the client gives it Gludin's text too, and there is no Rune one.
 fn gludin_rune() -> boat::RouteDef {
     let gludin = ten_minute_dwell(
-        fare(7905, -90015, 150422, -3610),
+        boat::Fare {
+            ticket_item_id: 7905,
+            oust: (-90015, 150422, -3610),
+        },
         V_GLUDIN_TO_RUNE,
         &[986, 1625],
         &[1626],
@@ -210,7 +203,10 @@ fn gludin_rune() -> boat::RouteDef {
         boat::ShipSound::Boat,
     ); // leaves for Rune
     let rune = ten_minute_dwell(
-        fare(7904, 34513, -38009, -3640),
+        boat::Fare {
+            ticket_item_id: 7904,
+            oust: (34513, -38009, -3640),
+        },
         V_RUNE_TO_GLUDIN,
         &[1620, 980],
         &[1621],
@@ -282,7 +278,10 @@ fn gludin_rune() -> boat::RouteDef {
 /// passage (ticket id 0).
 fn innadril_tour() -> boat::RouteDef {
     let innadril = ten_minute_dwell(
-        fare(0, 107092, 219098, -3952),
+        boat::Fare {
+            ticket_item_id: 0,
+            oust: (107092, 219098, -3952),
+        },
         V_INNADRIL_TOUR,
         &[998],
         &[999],
@@ -338,14 +337,20 @@ fn innadril_tour() -> boat::RouteDef {
 fn rune_primeval() -> boat::RouteDef {
     // leaves for Rune; Java checks no harbor but Rune
     let primeval = three_minute_dwell(
-        fare(8924, 10447, -24982, -3664),
+        boat::Fare {
+            ticket_item_id: 8924,
+            oust: (10447, -24982, -3664),
+        },
         &[1988, 1989],
         &[1990],
         None,
     );
     // leaves for Primeval; 1993: the ferry from Primeval Isle is delayed
     let rune = three_minute_dwell(
-        fare(8925, 34513, -38009, -3640),
+        boat::Fare {
+            ticket_item_id: 8925,
+            oust: (34513, -38009, -3640),
+        },
         &[1620, 1991],
         &[1992],
         Some(1993),
@@ -762,9 +767,10 @@ pub(crate) fn riders(world: &mut World, boat_oid: i32) -> Vec<i32> {
 /// the harbor `oust` location.
 fn oust_rider(world: &mut World, player: i32, boat_oid: i32, fare: boat::Fare) {
     world.objects.remove_component::<boat::InVehicle>(&player);
-    let off = sp::get_off_vehicle(player, boat_oid, (fare.oust_x, fare.oust_y, fare.oust_z));
+    let off = sp::get_off_vehicle(player, boat_oid, fare.oust);
     broadcast::broadcast_including_self(world, player, &off);
-    crate::game_loop::death::teleport_player(world, player, fare.oust_x, fare.oust_y, fare.oust_z);
+    let (x, y, z) = fare.oust;
+    crate::game_loop::death::teleport_player(world, player, x, y, z);
 }
 
 /// `Boat.moveToNextRoutePoint`: head for the current waypoint — face it,

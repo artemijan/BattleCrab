@@ -1,7 +1,7 @@
 //! `TrainingCamp.ini` (Java `TrainingCampConfig`): the Royal Training Camp
 //! (`game_loop::character::training_camp`). On in this dist, premium only.
 
-use commons::config::{IniSection, PropertiesParser};
+use commons::ini_settings;
 
 #[derive(Debug, Clone, PartialEq)]
 pub struct TrainingCampConfig {
@@ -21,38 +21,13 @@ pub struct TrainingCampConfig {
     pub sp_multiplier: f64,
 }
 
-impl Default for TrainingCampConfig {
-    /// Java's defaults for an absent file.
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            premium_only: false,
-            max_duration: 18_000,
-            min_level: 18,
-            max_level: 127,
-            exp_multiplier: 1.0,
-            sp_multiplier: 1.0,
-        }
-    }
-}
-
-impl IniSection for TrainingCampConfig {
-    const FILE: &'static str = "config/TrainingCamp.ini";
-
-    fn from_parser(p: &PropertiesParser) -> Self {
-        let d = Self::default();
-        Self {
-            enabled: p.get_bool("TrainingCampEnable", d.enabled),
-            premium_only: p.get_bool("TrainingCampPremiumOnly", d.premium_only),
-            max_duration: i64::from(p.get_int("TrainingCampDuration", d.max_duration as i32)),
-            min_level: p.get_int("TrainingCampMinLevel", d.min_level),
-            max_level: p.get_int("TrainingCampMaxLevel", d.max_level),
-            exp_multiplier: f64::from(
-                p.get_float("TrainingCampExpMultiplier", d.exp_multiplier as f32),
-            ),
-            sp_multiplier: f64::from(
-                p.get_float("TrainingCampSpMultiplier", d.sp_multiplier as f32),
-            ),
-        }
-    }
-}
+// Java's defaults for an absent file.
+ini_settings!(TrainingCampConfig, "config/TrainingCamp.ini", {
+    enabled: get_bool("TrainingCampEnable", false),
+    premium_only: get_bool("TrainingCampPremiumOnly", false),
+    max_duration: get_int("TrainingCampDuration", 18_000),
+    min_level: get_int("TrainingCampMinLevel", 18),
+    max_level: get_int("TrainingCampMaxLevel", 127),
+    exp_multiplier: get_float("TrainingCampExpMultiplier", 1.0),
+    sp_multiplier: get_float("TrainingCampSpMultiplier", 1.0),
+});

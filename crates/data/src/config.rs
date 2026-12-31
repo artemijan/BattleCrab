@@ -50,7 +50,10 @@ pub use community_board::CommunityBoardConfig;
 pub use custom_misc::{
     AllowedRacesConfig, BankingConfig, BossAnnouncementsConfig, CustomMailConfig, CustomMiscConfig,
 };
-pub use custom_pvp::{CustomNpcConfig, PvpRewardConfig, PvpTitleColorConfig, RandomSpawnsConfig};
+pub use custom_pvp::{
+    ChatModerationConfig, NoblessMasterConfig, PvpRewardConfig, PvpTitleColorConfig,
+    RandomSpawnsConfig,
+};
 pub use dualbox::DualboxConfig;
 pub use feature::FeatureConfig;
 pub use flood_protector::FloodProtectorsConfig;
@@ -138,7 +141,8 @@ pub struct CombatConfig {
     /// `Custom/RandomSpawns.ini` — the monster spawn-point jitter.
     pub random_spawns: RandomSpawnsConfig,
     /// `Custom/ChatModeration.ini` + `Custom/NoblessMaster.ini`.
-    pub custom_npc: CustomNpcConfig,
+    pub chat_moderation: ChatModerationConfig,
+    pub nobless_master: NoblessMasterConfig,
     /// Java `ServerConfig.GAME_SERVER_HOSTS` (`IPConfigData.getHosts()`): the
     /// game server's own addresses, which `//punishment_add` will not ban.
     pub game_server_hosts: Vec<String>,
@@ -198,7 +202,8 @@ pub struct Config {
     pub pvp_reward: PvpRewardConfig,
     pub pvp_title_color: PvpTitleColorConfig,
     pub random_spawns: RandomSpawnsConfig,
-    pub custom_npc: CustomNpcConfig,
+    pub chat_moderation: ChatModerationConfig,
+    pub nobless_master: NoblessMasterConfig,
     pub sell_buffs: SellBuffsConfig,
     pub auto_potions: AutoPotionsConfig,
     pub captcha: CaptchaConfig,
@@ -296,7 +301,8 @@ impl Config {
         let pvp_reward = PvpRewardConfig::load_from(root);
         let pvp_title_color = PvpTitleColorConfig::load_from(root);
         let random_spawns = RandomSpawnsConfig::load_from(root);
-        let custom_npc = CustomNpcConfig::load_from(root);
+        let chat_moderation = ChatModerationConfig::load_from(root);
+        let nobless_master = NoblessMasterConfig::load_from(root);
         let sell_buffs = SellBuffsConfig::load_from(root);
         let auto_potions = AutoPotionsConfig::load_from(root);
         let captcha = CaptchaConfig::load_from(root);
@@ -339,7 +345,8 @@ impl Config {
             pvp_reward,
             pvp_title_color,
             random_spawns,
-            custom_npc,
+            chat_moderation,
+            nobless_master,
             sell_buffs,
             auto_potions,
             captcha,
@@ -395,7 +402,8 @@ impl Config {
             pvp_reward: self.pvp_reward.clone(),
             pvp_title_color: self.pvp_title_color.clone(),
             random_spawns: self.random_spawns.clone(),
-            custom_npc: self.custom_npc.clone(),
+            chat_moderation: self.chat_moderation.clone(),
+            nobless_master: self.nobless_master.clone(),
             game_server_hosts: self.ip_config.hosts().to_vec(),
             sell_buffs: self.sell_buffs.clone(),
             auto_potions: self.auto_potions.clone(),

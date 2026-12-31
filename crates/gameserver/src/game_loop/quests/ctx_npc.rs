@@ -49,6 +49,15 @@ impl<'w> QuestCtx<'w> {
         self.act(|ctx| crate::game_loop::npc::death::delete_me(ctx.world, npc));
     }
 
+    /// The NPC of this event says a last line and leaves, unless it is dead or
+    /// gone already.
+    pub fn npc_leaves_saying(&mut self, npc_string_id: i32) {
+        if !self.is_oid_dead(self.npc) {
+            self.npc_say_of(self.npc, npc_string_id);
+            self.delete_npc();
+        }
+    }
+
     /// `addSpawn(npcId, npc, randomOffset, 0, …)` followed by
     /// `addAttackPlayerDesire(spawned, player)` — the quest-ambush primitive.
     /// Spawns beside the NPC the player is talking to and sets the newcomer on

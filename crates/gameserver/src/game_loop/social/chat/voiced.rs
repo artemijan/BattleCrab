@@ -139,7 +139,9 @@ pub(crate) fn run_voiced(
             true
         }
         // `handlers/voicedcommandhandlers/ChatAdmin`.
-        "banchat" | "chatban" | "unbanchat" | "chatunban" if world.cfg.custom_npc.chat_admin => {
+        "banchat" | "chatban" | "unbanchat" | "chatunban"
+            if world.cfg.chat_moderation.chat_admin =>
+        {
             crate::game_loop::admin::moderation::voiced_chat_admin(
                 world, client_id, sender_oid, command, params,
             );

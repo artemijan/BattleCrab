@@ -7,9 +7,7 @@
 use rustc_hash::FxHashSet;
 
 use commons::config::{IniSection, PropertiesParser};
-
-pub const CHAT_MODERATION_CONFIG_FILE: &str = "config/Custom/ChatModeration.ini";
-pub const NOBLESS_MASTER_CONFIG_FILE: &str = "config/Custom/NoblessMaster.ini";
+use commons::ini_settings;
 
 /// `Custom/PvpRewardItem.ini` — an item paid to the killer on a PvP or PK kill.
 /// **300 000 adena per PvP kill** on this dist; the PK arm ships off.
@@ -33,43 +31,19 @@ pub struct PvpRewardConfig {
     pub disable_in_pvp_zones: bool,
 }
 
-impl Default for PvpRewardConfig {
-    fn default() -> Self {
-        // Java `Config`'s defaults for an absent file.
-        Self {
-            reward_pvp: false,
-            pvp_item_id: 57,
-            pvp_item_amount: 1000,
-            pvp_message: false,
-            reward_pk: false,
-            pk_item_id: 57,
-            pk_item_amount: 500,
-            pk_message: false,
-            disable_in_instances: false,
-            disable_in_pvp_zones: false,
-        }
-    }
-}
-
-impl IniSection for PvpRewardConfig {
-    const FILE: &'static str = "config/Custom/PvpRewardItem.ini";
-
-    fn from_parser(p: &PropertiesParser) -> Self {
-        let d = Self::default();
-        Self {
-            reward_pvp: p.get_bool("RewardPvpItem", d.reward_pvp),
-            pvp_item_id: p.get_int("RewardPvpItemId", d.pvp_item_id),
-            pvp_item_amount: p.get_long("RewardPvpItemAmount", d.pvp_item_amount),
-            pvp_message: p.get_bool("RewardPvpItemMessage", d.pvp_message),
-            reward_pk: p.get_bool("RewardPkItem", d.reward_pk),
-            pk_item_id: p.get_int("RewardPkItemId", d.pk_item_id),
-            pk_item_amount: p.get_long("RewardPkItemAmount", d.pk_item_amount),
-            pk_message: p.get_bool("RewardPkItemMessage", d.pk_message),
-            disable_in_instances: p.get_bool("DisableRewardsInInstances", d.disable_in_instances),
-            disable_in_pvp_zones: p.get_bool("DisableRewardsInPvpZones", d.disable_in_pvp_zones),
-        }
-    }
-}
+// Java `Config`'s defaults for an absent file.
+ini_settings!(PvpRewardConfig, "config/Custom/PvpRewardItem.ini", {
+    reward_pvp: get_bool("RewardPvpItem", false),
+    pvp_item_id: get_int("RewardPvpItemId", 57),
+    pvp_item_amount: get_long("RewardPvpItemAmount", 1000),
+    pvp_message: get_bool("RewardPvpItemMessage", false),
+    reward_pk: get_bool("RewardPkItem", false),
+    pk_item_id: get_int("RewardPkItemId", 57),
+    pk_item_amount: get_long("RewardPkItemAmount", 500),
+    pk_message: get_bool("RewardPkItemMessage", false),
+    disable_in_instances: get_bool("DisableRewardsInInstances", false),
+    disable_in_pvp_zones: get_bool("DisableRewardsInPvpZones", false),
+});
 
 /// One rung of the PvP title ladder: at `kills` or more (and below the next
 /// rung's), wear `title` in `color`.
@@ -155,64 +129,49 @@ impl IniSection for RandomSpawnsConfig {
     }
 }
 
-/// `Custom/ChatModeration.ini` + `Custom/NoblessMaster.ini`.
+/// `Custom/ChatModeration.ini`.
 #[derive(Debug, Clone)]
-pub struct CustomNpcConfig {
+pub struct ChatModerationConfig {
     /// `ChatAdmin` (True here) — the `.banchat`/`.unbanchat` voiced commands,
     /// gated on the same access table as the `//` form.
     pub chat_admin: bool,
-    /// `Enabled` — the Noblesse Master NPC grants nobless for a level.
-    ///
-    /// **Reachable only if spawned.** The npc template (1003000, "Kadmos")
-    /// ships in `stats/npcs/custom/`, but *no spawn file places it* — so on an
-    /// untouched dist the only way to meet him is `//spawn 1003000`. Java is in
-    /// exactly the same position; the feature is ported so that a GM spawn or
-    /// an operator's own spawn file behaves the same in both.
-    pub nobless_master_enabled: bool,
-    pub nobless_master_npc_id: i32,
-    pub nobless_master_level: i32,
+}
+
+ini_settings!(ChatModerationConfig, "config/Custom/ChatModeration.ini", {
+    chat_admin: get_bool("ChatAdmin", false),
+});
+
+/// `Custom/NoblessMaster.ini`: the Noblesse Master NPC grants nobless for a
+/// level.
+///
+/// **Reachable only if spawned.** The npc template (1003000, "Kadmos")
+/// ships in `stats/npcs/custom/`, but *no spawn file places it* — so on an
+/// untouched dist the only way to meet him is `//spawn 1003000`. Java is in
+/// exactly the same position; the feature is ported so that a GM spawn or
+/// an operator's own spawn file behaves the same in both.
+#[derive(Debug, Clone)]
+pub struct NoblessMasterConfig {
+    pub enabled: bool,
+    pub npc_id: i32,
+    pub level: i32,
     /// `ItemId` / `ItemCount` — the price; a count of 0 asks for nothing.
-    pub nobless_master_item_id: i32,
-    pub nobless_master_item_count: i64,
+    pub item_id: i32,
+    pub item_count: i64,
     /// `RewardTiara` — also hand over the Noblesse Tiara (7694).
-    pub nobless_master_tiara: bool,
+    pub tiara: bool,
     /// `LevelRewarded` — the noble level granted: 1 noble, 2 exalted.
-    pub nobless_master_level_rewarded: i32,
+    pub level_rewarded: i32,
 }
 
-impl Default for CustomNpcConfig {
-    fn default() -> Self {
-        Self {
-            chat_admin: false,
-            nobless_master_enabled: false,
-            nobless_master_npc_id: 1003000,
-            nobless_master_level: 80,
-            nobless_master_item_id: 57,
-            nobless_master_item_count: 0,
-            nobless_master_tiara: true,
-            nobless_master_level_rewarded: 1,
-        }
-    }
-}
-
-impl CustomNpcConfig {
-    pub fn load_from(root: &str) -> Self {
-        let d = Self::default();
-        let chat = PropertiesParser::load_rel(root, CHAT_MODERATION_CONFIG_FILE);
-        let nobless = PropertiesParser::load_rel(root, NOBLESS_MASTER_CONFIG_FILE);
-        Self {
-            chat_admin: chat.get_bool("ChatAdmin", d.chat_admin),
-            nobless_master_enabled: nobless.get_bool("Enabled", d.nobless_master_enabled),
-            nobless_master_npc_id: nobless.get_int("NpcId", d.nobless_master_npc_id),
-            nobless_master_level: nobless.get_int("LevelRequirement", d.nobless_master_level),
-            nobless_master_item_id: nobless.get_int("ItemId", d.nobless_master_item_id),
-            nobless_master_item_count: nobless.get_long("ItemCount", d.nobless_master_item_count),
-            nobless_master_tiara: nobless.get_bool("RewardTiara", d.nobless_master_tiara),
-            nobless_master_level_rewarded: nobless
-                .get_int("LevelRewarded", d.nobless_master_level_rewarded),
-        }
-    }
-}
+ini_settings!(NoblessMasterConfig, "config/Custom/NoblessMaster.ini", {
+    enabled: get_bool("Enabled", false),
+    npc_id: get_int("NpcId", 1003000),
+    level: get_int("LevelRequirement", 80),
+    item_id: get_int("ItemId", 57),
+    item_count: get_long("ItemCount", 0),
+    tiara: get_bool("RewardTiara", true),
+    level_rewarded: get_int("LevelRewarded", 1),
+});
 
 #[cfg(test)]
 mod tests {

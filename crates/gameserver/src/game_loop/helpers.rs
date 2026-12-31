@@ -23,7 +23,7 @@ pub(crate) use lookup::{
     unset_account_var, unset_player_var, update_admin_flags,
 };
 pub(crate) use send::{
-    announce_to_all_online, disconnect_player, kick_client, send_action_failed,
+    announce_to_all_online, disconnect_player, kick_client, send_action_failed, send_any_to_player,
     send_etc_status_update, send_html_unvalidated, send_message, send_sm_and_action_failed,
     send_sm_bare_to_client, send_sm_bare_to_player, send_sm_to_client, send_sm_to_player,
     send_text, send_to_client, send_to_each, send_to_player, skill_list_packet, skill_list_rows,
@@ -34,3 +34,13 @@ pub(crate) use vitals::{
     recalculate_player_stats_and_vitals, restore_hp_mp, spend_mp, stat_add, stat_mul, stat_value,
     vitals_pair,
 };
+
+/// The key of the first entry whose value is the one looked for.
+pub(crate) fn key_where<'a, K: Copy + 'a, V: 'a>(
+    entries: impl IntoIterator<Item = (&'a K, &'a V)>,
+    wanted: impl Fn(&V) -> bool,
+) -> Option<K> {
+    entries
+        .into_iter()
+        .find_map(|(&key, value)| wanted(value).then_some(key))
+}

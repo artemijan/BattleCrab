@@ -171,11 +171,7 @@ fn liege_castle_id(world: &World, castle_id: i32) -> Option<i32> {
         "dion" | "giran" | "gludio" | "innadril" | "oren" => "aden",
         _ => return None,
     };
-    world
-        .castles
-        .iter()
-        .find(|c| c.name.eq_ignore_ascii_case(liege))
-        .map(|c| c.id)
+    data::model::named::find_named(&world.castles, liege).map(|c| c.id)
 }
 
 /// Java `CastleManager._castleCirclets` — castle id → its circlet item id.

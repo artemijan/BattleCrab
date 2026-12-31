@@ -132,11 +132,7 @@ pub(super) fn withdraw_applications(world: &mut World, player_id: i32) {
 
 /// `ClanEntryManager.getClanIdForPlayerApplication`.
 fn clan_id_for_player_application(world: &World, player_id: i32) -> i32 {
-    world
-        .recruit_applicants
-        .iter()
-        .find(|(_, m)| m.contains_key(&player_id))
-        .map(|(&clan_id, _)| clan_id)
+    crate::game_loop::helpers::key_where(&world.recruit_applicants, |m| m.contains_key(&player_id))
         .unwrap_or(0)
 }
 

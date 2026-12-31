@@ -35,6 +35,7 @@ pub mod matching_room;
 pub mod mentoring;
 pub mod monster_race;
 pub mod movement;
+pub mod named;
 pub mod npc;
 pub mod olympiad;
 pub mod party;

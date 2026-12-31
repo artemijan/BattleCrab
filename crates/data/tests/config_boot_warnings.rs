@@ -97,7 +97,8 @@ fn the_shipped_configs_load_without_a_single_warning() {
         let _ = BossAnnouncementsConfig::load_from(DIST);
         let _ = CustomMailConfig::load_from(DIST);
         let _ = CustomMiscConfig::load_from(DIST);
-        let _ = CustomNpcConfig::load_from(DIST);
+        let _ = ChatModerationConfig::load_from(DIST);
+        let _ = NoblessMasterConfig::load_from(DIST);
         let _ = PvpRewardConfig::load_from(DIST);
         let _ = PvpTitleColorConfig::load_from(DIST);
         let _ = RandomSpawnsConfig::load_from(DIST);

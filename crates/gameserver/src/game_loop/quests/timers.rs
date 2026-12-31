@@ -307,6 +307,12 @@ pub(crate) fn handle_script_timer(
 }
 
 impl QuestCtx<'_> {
+    pub(super) fn run_timer_action(&mut self, actions: &[super::TimerAction], fired: &str) {
+        for (_, act) in actions.iter().filter(|(name, _)| *name == fired) {
+            act(self);
+        }
+    }
+
     fn start_timer(&mut self, event: &str, ms: u64, (npc, player): (i32, i32), repeating: bool) {
         self.act(|ctx| {
             let script = ctx.script.name();

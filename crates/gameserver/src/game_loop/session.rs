@@ -321,25 +321,26 @@ pub enum ClientSession {
     InGame(Session<InGame>),
 }
 
+/// Does the same with the typed session whatever state it is in.
+macro_rules! in_any_state {
+    ($client:expr, $session:ident => $act:expr) => {
+        match $client {
+            ClientSession::Connecting($session) => $act,
+            ClientSession::Authenticated($session) => $act,
+            ClientSession::InLobby($session) => $act,
+            ClientSession::Entering($session) => $act,
+            ClientSession::InGame($session) => $act,
+        }
+    };
+}
+
 impl ClientSession {
     fn conn(&self) -> &Connection {
-        match self {
-            ClientSession::Connecting(s) => &s.conn,
-            ClientSession::Authenticated(s) => &s.conn,
-            ClientSession::InLobby(s) => &s.conn,
-            ClientSession::Entering(s) => &s.conn,
-            ClientSession::InGame(s) => &s.conn,
-        }
+        in_any_state!(self, s => &s.conn)
     }
 
     fn conn_mut(&mut self) -> &mut Connection {
-        match self {
-            ClientSession::Connecting(s) => &mut s.conn,
-            ClientSession::Authenticated(s) => &mut s.conn,
-            ClientSession::InLobby(s) => &mut s.conn,
-            ClientSession::Entering(s) => &mut s.conn,
-            ClientSession::InGame(s) => &mut s.conn,
-        }
+        in_any_state!(self, s => &mut s.conn)
     }
 
     pub fn client_id(&self) -> u32 {
@@ -395,13 +396,7 @@ impl ClientSession {
     /// Queue a packet regardless of state.
     pub fn send(&self, body: impl Into<bytes::Bytes>) {
         let body = body.into();
-        match self {
-            ClientSession::Connecting(s) => s.send(body),
-            ClientSession::Authenticated(s) => s.send(body),
-            ClientSession::InLobby(s) => s.send(body),
-            ClientSession::Entering(s) => s.send(body),
-            ClientSession::InGame(s) => s.send(body),
-        }
+        in_any_state!(self, s => s.send(body))
     }
 
     /// A clone of this client's outbound queue, for the rare job that has to

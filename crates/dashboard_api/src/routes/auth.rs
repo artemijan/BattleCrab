@@ -17,7 +17,7 @@ use crate::db::accounts;
 use crate::error::{ApiError, ApiResult};
 use crate::mail::LinkMail;
 use crate::routes::{
-    MAX_EMAIL_LENGTH, client_ip, current_account, log_safe, validate_email, validate_password,
+    MAX_EMAIL_LENGTH, SignedIn, client_ip, log_safe, validate_email, validate_password,
 };
 use crate::state::AppState;
 
@@ -302,9 +302,8 @@ async fn logout(State(app): State<AppState>) -> ApiResult<impl IntoResponse> {
     Ok((headers, StatusCode::NO_CONTENT))
 }
 
-async fn me(State(app): State<AppState>, headers: HeaderMap) -> ApiResult<Json<AccountView>> {
-    let account = current_account(&app, &headers).await?;
-    Ok(Json(AccountView::new(&account, &app.config)))
+async fn me(me: SignedIn) -> ApiResult<Json<AccountView>> {
+    Ok(Json(AccountView::new(&me.account, &me.app.config)))
 }
 
 /// Re-sends the confirmation mail for the signed-in account.
@@ -312,12 +311,10 @@ async fn me(State(app): State<AppState>, headers: HeaderMap) -> ApiResult<Json<A
 /// Limited per address and per account: anyone can register somebody else's
 /// address, and each request puts another mail in that inbox.
 async fn resend_verification(
-    State(app): State<AppState>,
+    SignedIn { app, account }: SignedIn,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
     headers: HeaderMap,
 ) -> ApiResult<StatusCode> {
-    let account = current_account(&app, &headers).await?;
-
     if account.is_verified() {
         // Nothing to confirm. Reporting success would be a lie the UI acts on.
         return Err(ApiError::BadRequest(

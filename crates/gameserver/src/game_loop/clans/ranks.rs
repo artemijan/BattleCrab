@@ -812,11 +812,7 @@ pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, b
     let member_id = world
         .clans
         .get(&clan_id)
-        .and_then(|c| {
-            c.members
-                .iter()
-                .find(|m| m.name.eq_ignore_ascii_case(&target))
-        })
+        .and_then(|c| c.member_by_name(&target))
         .map(|m| m.char_id);
     let Some(member_id) = member_id else {
         helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_TARGET_MUST_BE_A_CLAN_MEMBER);

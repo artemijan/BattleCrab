@@ -11,7 +11,7 @@ use crate::game_loop::quests::tables::{
     StartRule, TalkPage,
     When::{At, Completed, Created},
 };
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 
 pub const QUEST_NAME: &str = "Q10283_RequestOfIceMerchant";
 
@@ -119,10 +119,8 @@ impl QuestScript for Q10283RequestOfIceMerchant {
         Some(event.to_string())
     }
 
-    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        if event == "leave" {
-            ctx.delete_npc();
-        }
+    fn timer_actions(&self) -> &[TimerAction] {
+        &[("leave", |ctx| ctx.delete_npc())]
     }
 
     /// Every Jinia of this id answers here, the ones in her guild's hideouts

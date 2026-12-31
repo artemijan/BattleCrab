@@ -9,7 +9,9 @@ pub mod status;
 use std::ops::RangeInclusive;
 
 use axum::Router;
+use axum::extract::FromRequestParts;
 use axum::http::HeaderMap;
+use axum::http::request::Parts;
 
 use crate::auth::cookie;
 use crate::db::accounts::{self, Account};
@@ -36,7 +38,7 @@ pub fn api_router() -> Router<AppState> {
 ///
 /// The lookup goes through `find_master_by_email`, so a game account can never
 /// become the subject of a session even if one is forged into the cookie.
-pub async fn current_account(app: &AppState, headers: &HeaderMap) -> ApiResult<Account> {
+async fn current_account(app: &AppState, headers: &HeaderMap) -> ApiResult<Account> {
     let raw = cookie::extract(headers).ok_or(ApiError::Unauthorized)?;
 
     // The address inside the cookie is untrusted until the HMAC verifies; it is
@@ -60,6 +62,23 @@ pub async fn current_account(app: &AppState, headers: &HeaderMap) -> ApiResult<A
     }
 
     Ok(account)
+}
+
+/// The signed-in master account a request comes from; without a valid session
+/// the request is refused as unauthorized before its body is read.
+pub struct SignedIn {
+    pub app: AppState,
+    pub account: Account,
+}
+
+impl FromRequestParts<AppState> for SignedIn {
+    type Rejection = ApiError;
+
+    async fn from_request_parts(parts: &mut Parts, app: &AppState) -> ApiResult<Self> {
+        let account = current_account(app, &parts.headers).await?;
+        let app = app.clone();
+        Ok(Self { app, account })
+    }
 }
 
 /// `current_account`, plus the admin gate: the session's master account must

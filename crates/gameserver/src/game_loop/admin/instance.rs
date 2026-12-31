@@ -214,8 +214,7 @@ fn send_template_details(world: &World, client_id: u32, template_id: i32) {
     );
     let mut live: Vec<(i32, usize)> = world
         .instances
-        .iter()
-        .filter(|(_, inst)| inst.template_id == template_id)
+        .of_template(template_id)
         .map(|(id, inst)| (id, inst.members.len()))
         .collect();
     live.sort_by_key(|(_, count)| *count); // Java sorts by player count

@@ -1060,13 +1060,17 @@ fn run_event_task(world: &mut World, task: ScheduledTask) {
             player_object_id,
             cast_seq,
         } => {
-            fishing::handle_reel(world, player_object_id, cast_seq);
+            if fishing::is_at_cast(world, player_object_id, cast_seq) {
+                fishing::reel_and_wait(world, player_object_id);
+            }
         }
         ScheduledTask::FishingCast {
             player_object_id,
             cast_seq,
         } => {
-            fishing::handle_cast(world, player_object_id, cast_seq);
+            if fishing::is_at_cast(world, player_object_id, cast_seq) {
+                fishing::cast_line(world, player_object_id);
+            }
         }
         ScheduledTask::FishingZonePoll {
             player_object_id,

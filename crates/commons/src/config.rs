@@ -36,6 +36,29 @@ pub trait IniSection: Sized {
     }
 }
 
+/// The settings of one ini file as a table, a row for each field: how it is
+/// read, its key, and the default for a file or key that is absent. Writes the
+/// struct's [`IniSection`] and its `Default`, so that a default stands in one
+/// place.
+#[macro_export]
+macro_rules! ini_settings {
+    ($settings:ident, $file:expr, { $($field:ident: $get:ident($key:literal, $default:expr),)+ }) => {
+        impl Default for $settings {
+            fn default() -> Self {
+                Self { $($field: $default,)+ }
+            }
+        }
+
+        impl $crate::config::IniSection for $settings {
+            const FILE: &'static str = $file;
+
+            fn from_parser(p: &$crate::config::PropertiesParser) -> Self {
+                Self { $($field: p.$get($key, $default).into(),)+ }
+            }
+        }
+    };
+}
+
 impl PropertiesParser {
     /// Derives the environment-override prefix from a config path:
     /// `config/Server.ini` → `CONFIG_SERVER`.

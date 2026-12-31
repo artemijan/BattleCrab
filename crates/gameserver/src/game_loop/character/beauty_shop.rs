@@ -13,7 +13,7 @@
 //!   only when the hair or the colour changes.
 
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::helpers::{send_any_to_player, send_to_player};
 use crate::game_loop::world::World;
 use data::model::components::player::{
     PlayerVariables, VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID,
@@ -81,9 +81,11 @@ pub(crate) fn open_change(world: &World, oid: i32) {
             current_look(world, oid),
         ),
     );
-    if let Some(pkt) = list(world, oid, server_packets::BEAUTY_SHOW_FACESHAPE) {
-        send_to_player(world, oid, pkt);
-    }
+    send_any_to_player(
+        world,
+        oid,
+        list(world, oid, server_packets::BEAUTY_SHOW_FACESHAPE),
+    );
 }
 
 /// LaVieEnRose's `beauty-restore`: the shop on its restore page, with the
@@ -136,9 +138,7 @@ pub(crate) fn handle_show_list(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(kind) = commons::network::PacketReader::new(body).read_i32() else {
         return;
     };
-    if let Some(pkt) = list(world, oid, kind) {
-        send_to_player(world, oid, pkt);
-    }
+    send_any_to_player(world, oid, list(world, oid, kind));
 }
 
 fn read_three(body: &[u8]) -> Option<(i32, i32, i32)> {
@@ -163,9 +163,11 @@ pub(crate) fn handle_regist(world: &mut World, client_id: u32, body: &[u8]) {
             server_packets::BEAUTY_FAILURE,
         );
         send_to_player(world, oid, pkt);
-        if let Some(pkt) = list(world, oid, server_packets::BEAUTY_SHOW_FACESHAPE) {
-            send_to_player(world, oid, pkt);
-        }
+        send_any_to_player(
+            world,
+            oid,
+            list(world, oid, server_packets::BEAUTY_SHOW_FACESHAPE),
+        );
     };
     let (cur_hair, cur_color, cur_face) = current_look(world, oid);
     let price = (|| {

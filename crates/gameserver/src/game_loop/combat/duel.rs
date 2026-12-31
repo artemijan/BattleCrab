@@ -976,9 +976,7 @@ fn start_duel(world: &mut World, duel_id: u32) {
         }
         // Java broadcasts the opponent's duel HP/MP/CP bar to each side.
         for (viewer, shown) in [(a, b), (b, a)] {
-            if let Some(pkt) = duel_user_info(world, shown) {
-                helpers::send_to_player(world, viewer, pkt);
-            }
+            helpers::send_any_to_player(world, viewer, duel_user_info(world, shown));
         }
         player_info::broadcast_user_info(world, a);
         player_info::broadcast_user_info(world, b);

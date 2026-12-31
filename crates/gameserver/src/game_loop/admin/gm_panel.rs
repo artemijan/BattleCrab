@@ -38,11 +38,7 @@ pub(crate) fn handle_request_gm_command(world: &mut World, client_id: u32, body:
     let Some(command) = r.read_i32() else { return };
 
     let target = find_online_player(world, &target_name);
-    let clan_id = world
-        .clans
-        .values()
-        .find(|c| c.name.eq_ignore_ascii_case(&target_name))
-        .map(|c| c.id);
+    let clan_id = crate::game_loop::clans::by_name(world, &target_name).map(|c| c.id);
     if target.is_none() && (clan_id.is_none() || command != 6) {
         return;
     }

@@ -112,17 +112,15 @@ fn revoke(world: &mut World, player_oid: i32, item_id: i32, enchant: i32) -> boo
 /// `setPaperdollItem(slot, item)`'s agathion block for an item that has just
 /// been put on. Stats follow on the caller's passive pump.
 pub(crate) fn on_equip(world: &mut World, player_oid: i32, item_oid: i32) {
-    if grant(world, player_oid, item_oid) {
-        refresh_skill_list(world, player_oid);
-    }
+    let changed = grant(world, player_oid, item_oid);
+    show_skills_if(changed, world, player_oid);
 }
 
 /// `setPaperdollItem(slot, null)`'s agathion block for an item that has just
 /// come off — or left the bag while worn, so it takes the instance.
 pub(crate) fn on_unequip(world: &mut World, player_oid: i32, item: &ItemInstance) {
-    if revoke(world, player_oid, item.item_id, item.enchant_level) {
-        refresh_skill_list(world, player_oid);
-    }
+    let changed = revoke(world, player_oid, item.item_id, item.enchant_level);
+    show_skills_if(changed, world, player_oid);
 }
 
 /// `Item.setEnchantLevel`'s agathion block: a worn charm swaps the skills of
@@ -141,7 +139,12 @@ pub(crate) fn on_enchant_change(world: &mut World, player_oid: i32, item_oid: i3
     };
     let removed = revoke(world, player_oid, item_id, old_level);
     let added = grant(world, player_oid, item_oid);
-    if removed || added {
+    show_skills_if(removed || added, world, player_oid);
+}
+
+/// Java's `if (update) player.sendSkillList()`.
+fn show_skills_if(changed: bool, world: &mut World, player_oid: i32) {
+    if changed {
         refresh_skill_list(world, player_oid);
     }
 }

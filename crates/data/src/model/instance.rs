@@ -278,13 +278,16 @@ impl InstanceManager {
         self.live.iter().map(|(id, inst)| (*id, inst))
     }
 
+    /// The live instances created from `template_id`.
+    pub fn of_template(&self, template_id: i32) -> impl Iterator<Item = (i32, &Instance)> {
+        self.iter()
+            .filter(move |(_, i)| i.template_id == template_id)
+    }
+
     /// How many live instances were created from `template_id` (Java
     /// `InstanceTemplate.getWorldCount`).
     pub fn world_count(&self, template_id: i32) -> usize {
-        self.live
-            .values()
-            .filter(|i| i.template_id == template_id)
-            .count()
+        self.of_template(template_id).count()
     }
 
     pub fn contains(&self, id: i32) -> bool {

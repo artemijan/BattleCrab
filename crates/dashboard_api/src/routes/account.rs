@@ -17,7 +17,7 @@ use serde::Deserialize;
 use crate::auth::{cookie, hash_password, verify_password};
 use crate::db::{accounts, characters, items};
 use crate::error::{ApiError, ApiResult};
-use crate::routes::{current_account, validate_login, validate_password};
+use crate::routes::{SignedIn, validate_login, validate_password};
 use crate::state::AppState;
 
 pub fn router() -> Router<AppState> {
@@ -43,12 +43,9 @@ pub struct ChangePasswordRequest {
 }
 
 async fn change_password(
-    State(app): State<AppState>,
-    headers: HeaderMap,
+    SignedIn { app, account }: SignedIn,
     Json(body): Json<ChangePasswordRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    let account = current_account(&app, &headers).await?;
-
     if !verify_password(&body.current_password, &account.password).await {
         return Err(ApiError::InvalidCredentials);
     }
@@ -112,12 +109,8 @@ async fn verify_email(
     Ok(StatusCode::NO_CONTENT)
 }
 
-async fn list_game_accounts(
-    State(app): State<AppState>,
-    headers: HeaderMap,
-) -> ApiResult<Json<Vec<String>>> {
-    let account = current_account(&app, &headers).await?;
-    let logins = accounts::game_accounts_for_master(&app.db, account.subject()).await?;
+async fn list_game_accounts(me: SignedIn) -> ApiResult<Json<Vec<String>>> {
+    let logins = accounts::game_accounts_for_master(&me.app.db, me.account.subject()).await?;
     Ok(Json(logins))
 }
 
@@ -139,12 +132,9 @@ pub struct CreateGameAccountResponse {
 /// foreign key), so the address written here is always taken from the session,
 /// never from the request body.
 async fn create_game_account(
-    State(app): State<AppState>,
-    headers: HeaderMap,
+    SignedIn { app, account }: SignedIn,
     Json(body): Json<CreateGameAccountRequest>,
 ) -> ApiResult<impl IntoResponse> {
-    let account = current_account(&app, &headers).await?;
-
     // Ownership is derived from the address, and account recovery is delivered
     // to it. Creating game accounts under an address nobody has proven would
     // hand real game assets to whoever actually reads that inbox — and this is
@@ -178,13 +168,9 @@ async fn create_game_account(
     ))
 }
 
-async fn list_characters(
-    State(app): State<AppState>,
-    headers: HeaderMap,
-) -> ApiResult<Json<Vec<characters::CharacterSummary>>> {
-    let account = current_account(&app, &headers).await?;
+async fn list_characters(me: SignedIn) -> ApiResult<Json<Vec<characters::CharacterSummary>>> {
     // Characters hang off game accounts, not off the master account itself.
-    let chars = characters::list_for_master(&app.db, account.subject()).await?;
+    let chars = characters::list_for_master(&me.app.db, me.account.subject()).await?;
     Ok(Json(chars))
 }
 
@@ -225,12 +211,9 @@ pub struct CharacterItemsResponse {
 /// A character outside the session's game accounts answers 404, not 403 — the
 /// route must not confirm that a name exists to someone who does not own it.
 async fn character_items(
-    State(app): State<AppState>,
-    headers: HeaderMap,
+    SignedIn { app, account }: SignedIn,
     Path(name): Path<String>,
 ) -> ApiResult<Json<CharacterItemsResponse>> {
-    let account = current_account(&app, &headers).await?;
-
     let character = characters::find_by_name(&app.db, &name)
         .await?
         .ok_or(ApiError::NotFound)?;

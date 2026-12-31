@@ -4,7 +4,8 @@
 use super::freya_line_tests::inner_talk;
 use super::*;
 use crate::game_loop::testutils::story::{
-    PLAYER, beside, complete, created, inner, inside, npc_here, stand_at, ti_world, warp_to_npc,
+    PLAYER, beside, complete, created, give_quest, inner, inside, npc_here, stand_at, ti_world,
+    warp_to_npc,
 };
 use data::model::ticks::ms_to_ticks;
 
@@ -264,6 +265,32 @@ fn q197_the_sacred_book_of_seal() {
     event(&mut world, sophia, Q197, "32596-04.html");
     event(&mut world, wood, Q197, "32593-09.html");
     assert!(quest_completed(&world, PLAYER, Q197));
+}
+
+/// Iason's merchant nobody turns to, and Lawrence's monster nobody beats, say
+/// a last line and leave when their time is up.
+#[test]
+fn the_merchant_and_the_monster_leave_when_their_time_is_up() {
+    type Summon = (&'static str, i32, &'static str, &'static str);
+    let summons: [(Summon, i32, u64, i32); 2] = [
+        ((Q196, 30969, "1", "ssq_mammon"), 32584, 120_000, 19605),
+        ((Q197, 32595, "3", "32595-04.html"), 27396, 300_000, 19305),
+    ];
+    for ((quest, summoner, cond, button), summoned, ms, line) in summons {
+        let (mut world, mut rx) = ti_world(79);
+        give_quest(&mut world, PLAYER, quest, cond);
+        let summoner = npc_here(&mut world, summoner);
+        event(&mut world, summoner, quest, button);
+        let npc = npcs_of(&mut world, summoned)[0];
+        warp_to_npc(&mut world, npc);
+        advance_ticks(&mut world, ms_to_ticks(ms) - 1);
+        assert_eq!(npc_count(&mut world, summoned), 1, "{quest}: still there");
+        drain(&mut rx);
+        advance_ticks(&mut world, 2);
+        assert_eq!(npc_count(&mut world, summoned), 0, "{quest}: gone");
+        let said = i32s_at(&drain(&mut rx), server_packets::opcodes::NPC_SAY, 13);
+        assert_eq!(said, [line], "{quest}: the last line");
+    }
 }
 
 const Q198: &str = "Q00198_SevenSignsEmbryo";

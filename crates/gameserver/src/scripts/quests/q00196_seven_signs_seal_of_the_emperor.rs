@@ -16,7 +16,7 @@ use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
 };
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 use network::server_packets::sm_ids;
 
 pub const QUEST_NAME: &str = "Q00196_SevenSignsSealOfTheEmperor";
@@ -61,6 +61,10 @@ const START: &[StartRule] = &[
 
 pub struct Q00196SevenSignsSealOfTheEmperor;
 
+const TIMERS: &[TimerAction] = &[("DESPAWN", |ctx| {
+    ctx.npc_leaves_saying(THE_ANCIENT_PROMISE_HAS_BEEN_FULFILLED)
+})];
+
 impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
     fn id(&self) -> i32 {
         196
@@ -103,14 +107,8 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
         Some("32584.htm".to_string())
     }
 
-    fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
-        if name == "DESPAWN" {
-            let merchant = ctx.npc;
-            if present(ctx, merchant) {
-                ctx.npc_say_of(merchant, THE_ANCIENT_PROMISE_HAS_BEEN_FULFILLED);
-                ctx.delete_npc_of(merchant);
-            }
-        }
+    fn timer_actions(&self) -> &[TimerAction] {
+        TIMERS
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

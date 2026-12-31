@@ -90,13 +90,6 @@ pub(crate) fn ally_clan_ids(world: &World, ally_id: i32) -> Vec<i32> {
         .collect()
 }
 
-/// `Clan.broadcastToOnlineAllyMembers`.
-fn broadcast_to_ally(world: &World, ally_id: i32, pkt: &[u8]) {
-    for clan_id in ally_clan_ids(world, ally_id) {
-        broadcast_to_clan(world, clan_id, pkt);
-    }
-}
-
 /// `VillageMaster.onBypassFeedback`'s `create_ally` branch → `Clan.createAlly`:
 /// the guard chain, then the clan becomes its own alliance's leader.
 pub(crate) fn handle_create_ally(world: &mut World, client_id: u32, player_oid: i32, args: &str) {
@@ -230,7 +223,10 @@ pub(crate) fn handle_dissolve_ally(world: &mut World, client_id: u32, player_oid
     }
 
     let dissolved = network::enter_world::system_message(sm_ids::THE_ALLIANCE_HAS_BEEN_DISSOLVED);
-    broadcast_to_ally(world, ally_id, &dissolved);
+    // `Clan.broadcastToOnlineAllyMembers`.
+    for clan_id in ally_clan_ids(world, ally_id) {
+        broadcast_to_clan(world, clan_id, &dissolved);
+    }
 
     // `changeAllyCrest(0, false)`: the crest goes from the table and from
     // every clan of the alliance. Java runs it after `setAllyId(0)`, so its

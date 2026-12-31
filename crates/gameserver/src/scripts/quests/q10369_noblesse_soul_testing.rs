@@ -10,7 +10,7 @@ use crate::game_loop::quests::tables::{
     Cond::{MinLevel, Subclass},
     StartRule,
 };
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 use network::server_packets::quest_sounds;
 
 const CERENAS: i32 = 31281;
@@ -364,14 +364,14 @@ impl QuestScript for Q10369NoblesseSoulTesting {
         }
     }
 
-    fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
-        if name == BOTTLE_HINT {
+    fn timer_actions(&self) -> &[TimerAction] {
+        &[(BOTTLE_HINT, |ctx| {
             ctx.send_screen_message_npc_string(
                 IF_YOU_DOUBLE_CLICK_THE_EMPTY_BOTTLE_IT_WILL_BECOME_FULL_OF_WATER,
                 2,
                 5000,
-            );
-        }
+            )
+        })]
     }
 
     fn on_spawn(&self, ctx: &mut QuestCtx) {

@@ -29,9 +29,7 @@ pub struct Fare {
     /// The ticket item consumed on departure, or 0 for free passage (Innadril).
     pub ticket_item_id: i32,
     /// Where a ticketless rider is teleported (the `oust` args in the scripts).
-    pub oust_x: i32,
-    pub oust_y: i32,
-    pub oust_z: i32,
+    pub oust: (i32, i32, i32),
 }
 
 /// The dwell schedule for a harbor waypoint (a boat script's per-dock cadence):

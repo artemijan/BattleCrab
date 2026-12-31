@@ -7,6 +7,7 @@
 //! `PLAN_G33_CUSTOM_INI_AUDIT.md` for the audit that found them.
 
 use commons::config::{IniSection, PropertiesParser};
+use commons::ini_settings;
 
 pub const ONLINE_INFO_CONFIG_FILE: &str = "config/Custom/OnlineInfo.ini";
 pub const PRIVATE_STORE_RANGE_CONFIG_FILE: &str = "config/Custom/PrivateStoreRange.ini";
@@ -29,26 +30,10 @@ pub struct CustomMailConfig {
     pub query_delay_secs: i32,
 }
 
-impl Default for CustomMailConfig {
-    fn default() -> Self {
-        Self {
-            enabled: false,
-            query_delay_secs: 30,
-        }
-    }
-}
-
-impl IniSection for CustomMailConfig {
-    const FILE: &'static str = "config/Custom/CustomMailManager.ini";
-
-    fn from_parser(p: &PropertiesParser) -> Self {
-        let d = Self::default();
-        Self {
-            enabled: p.get_bool("CustomMailManagerEnabled", d.enabled),
-            query_delay_secs: p.get_int("DatabaseQueryDelay", d.query_delay_secs),
-        }
-    }
-}
+ini_settings!(CustomMailConfig, "config/Custom/CustomMailManager.ini", {
+    enabled: get_bool("CustomMailManagerEnabled", false),
+    query_delay_secs: get_int("DatabaseQueryDelay", 30),
+});
 
 /// `Custom/AllowedPlayerRaces.ini` — which races may be created. Java's dist
 /// allows all seven; this one turns Kamael and Ertheia off. Creation refuses a
@@ -113,29 +98,12 @@ pub struct BankingConfig {
     pub adena: i64,
 }
 
-impl Default for BankingConfig {
-    fn default() -> Self {
-        // Java `Config`'s defaults for an absent file.
-        Self {
-            enabled: false,
-            goldbars: 1,
-            adena: 500_000_000,
-        }
-    }
-}
-
-impl IniSection for BankingConfig {
-    const FILE: &'static str = "config/Custom/Banking.ini";
-
-    fn from_parser(p: &PropertiesParser) -> Self {
-        let d = Self::default();
-        Self {
-            enabled: p.get_bool("BankingEnabled", d.enabled),
-            goldbars: p.get_long("BankingGoldbarCount", d.goldbars),
-            adena: p.get_long("BankingAdenaCount", d.adena),
-        }
-    }
-}
+// Java `Config`'s defaults for an absent file.
+ini_settings!(BankingConfig, "config/Custom/Banking.ini", {
+    enabled: get_bool("BankingEnabled", false),
+    goldbars: get_long("BankingGoldbarCount", 1),
+    adena: get_long("BankingAdenaCount", 500_000_000),
+});
 
 /// `Custom/BossAnnouncements.ini` — the server-wide "X has spawned!" lines.
 /// Every flag ships `false` on this dist, so the whole feature is off; only

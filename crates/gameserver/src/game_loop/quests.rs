@@ -19,6 +19,9 @@ pub enum DamageReturn {
     Override(f64),
 }
 
+/// A timer's name and what happens when it fires.
+pub type TimerAction = (&'static str, fn(&mut QuestCtx));
+
 /// One compiled-in script (Java: a `Quest` subclass). Implementations are
 /// stateless — everything they touch goes through the `QuestCtx`. `id() >
 /// 0` = a real quest (QuestList/quest window/DB rows); `id() <= 0` = a
@@ -166,13 +169,21 @@ pub trait QuestScript: Send + Sync {
     fn on_spawn(&self, ctx: &mut QuestCtx) {
         let _ = ctx;
     }
+    /// What the script's timers do, for the default [`on_timer`] and
+    /// [`on_timer_event`]: enough for timers that do one thing each.
+    ///
+    /// [`on_timer`]: Self::on_timer
+    /// [`on_timer_event`]: Self::on_timer_event
+    fn timer_actions(&self) -> &[TimerAction] {
+        &[]
+    }
     fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
-        let _ = (ctx, name);
+        ctx.run_timer_action(self.timer_actions(), name);
     }
     /// `onTimerEvent(event, params, npc, player)` — a `timers` holder
     /// fired. `ctx.npc` / `ctx.player` are the holder's, either may be 0.
     fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        let _ = (ctx, event);
+        ctx.run_timer_action(self.timer_actions(), event);
     }
     /// The traps whose going off fires `on_trap_triggered`
     /// (`addTrapActionId`).

@@ -246,7 +246,7 @@ It checks what you staged. CI runs all of these:
 |---|---|
 | `cargo fmt --check` | Formatting |
 | `cargo clippy --workspace --all-targets -- -D warnings` | Lints and function size |
-| `cargo dupes check` | Duplicate code. Accepted cases are in `.dupes-ignore.toml`, each with a reason. |
+| `cargo dupes check` | Duplicate code. There is no list of exceptions: a duplicate is merged. |
 | `cargo shear` | Unused dependencies |
 | `cargo nextest run` | Tests |
 

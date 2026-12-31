@@ -53,7 +53,7 @@ impl QuestScript for NoblessMaster {
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
         // Java's `onEvent` opens with the master gate, so a disabled master
         // answers nothing at all rather than falling through to a page.
-        if !ctx.world.cfg.custom_npc.nobless_master_enabled {
+        if !ctx.world.cfg.nobless_master.enabled {
             return None;
         }
         if event != "noblesse" {
@@ -68,12 +68,12 @@ impl QuestScript for NoblessMaster {
         if is_noble {
             return Some("1003000-3.htm".to_string());
         }
-        if level < ctx.world.cfg.custom_npc.nobless_master_level {
+        if level < ctx.world.cfg.nobless_master.level {
             return Some("1003000-2.htm".to_string());
         }
         let (item_id, item_count) = (
-            ctx.world.cfg.custom_npc.nobless_master_item_id,
-            ctx.world.cfg.custom_npc.nobless_master_item_count,
+            ctx.world.cfg.nobless_master.item_id,
+            ctx.world.cfg.nobless_master.item_count,
         );
         if item_count > 0 {
             if ctx.quest_items_count(item_id) < item_count {
@@ -90,7 +90,7 @@ impl QuestScript for NoblessMaster {
             }
             ctx.take_items(item_id, item_count);
         }
-        if ctx.world.cfg.custom_npc.nobless_master_tiara {
+        if ctx.world.cfg.nobless_master.tiara {
             ctx.give_items(NOBLESS_TIARA, 1);
         }
         // `setNobleLevel(LevelRewarded)`. The port keeps the level as two
@@ -98,7 +98,7 @@ impl QuestScript for NoblessMaster {
         // skill tree and refreshes the client (`//setnoble` uses it too); 2
         // and above is the Exalted setter on top of it; 0 grants nothing, as
         // Java's `setNobleLevel(0)` does.
-        match ctx.world.cfg.custom_npc.nobless_master_level_rewarded {
+        match ctx.world.cfg.nobless_master.level_rewarded {
             i32::MIN..=0 => crate::game_loop::admin::hero::set_noble(ctx.world, ctx.player, false),
             1 => crate::game_loop::admin::hero::set_noble(ctx.world, ctx.player, true),
             _ => ctx.set_exalted(),

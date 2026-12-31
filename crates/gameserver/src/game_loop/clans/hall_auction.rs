@@ -98,11 +98,7 @@ fn owns_a_hall(world: &World, clan_id: i32) -> bool {
 
 /// The hall this clan is bidding on, if any (Java `getClanHallAuctionByClan`).
 pub(crate) fn clan_bid_hall(world: &World, clan_id: i32) -> Option<i32> {
-    world
-        .clan_hall_bids
-        .iter()
-        .find(|(_, bids)| bids.contains_key(&clan_id))
-        .map(|(&id, _)| id)
+    crate::game_loop::helpers::key_where(&world.clan_hall_bids, |bids| bids.contains_key(&clan_id))
 }
 
 /// Java `ClanHallData.getClanHallByNpcId` — the hall whose `<npcs>` list

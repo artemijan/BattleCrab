@@ -698,9 +698,8 @@ pub(crate) fn send_info_to_owner(world: &World, owner_oid: i32, summon_oid: i32)
     } else {
         PetInfoKind::Default
     };
-    if let Some(pkt) = build_pet_info(world, owner_oid, summon_oid, kind) {
-        send_to_player(world, owner_oid, pkt);
-    }
+    let info = build_pet_info(world, owner_oid, summon_oid, kind);
+    crate::game_loop::helpers::send_any_to_player(world, owner_oid, info);
     if world
         .objects
         .has_component::<data::model::components::summons::PetOf>(&summon_oid)

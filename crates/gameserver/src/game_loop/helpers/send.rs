@@ -58,6 +58,13 @@ pub(crate) fn send_to_player(world: &World, player_object_id: i32, packet: Vec<u
     }
 }
 
+/// [`send_to_player`] for a packet that may have nothing to show.
+pub(crate) fn send_any_to_player(world: &World, player_object_id: i32, packet: Option<Vec<u8>>) {
+    if let Some(packet) = packet {
+        send_to_player(world, player_object_id, packet);
+    }
+}
+
 /// [`send_to_player`] to each of `players`.
 pub(crate) fn send_to_each(world: &World, players: impl IntoIterator<Item = i32>, packet: &[u8]) {
     for player in players {

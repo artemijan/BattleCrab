@@ -423,7 +423,7 @@ fn run_for_player(world: &mut World, player_oid: i32) {
             if try_sweep(world, player_oid, target) {
                 return;
             }
-            set_target(world, player_oid, None);
+            act(world, player_oid, Act::Target(None));
         } else if target::current(world, target).is_none_or(|t| t == player_oid) {
             // The target is on the player, or on nobody: keep at it.
             engage(world, player_oid, target, &s);
@@ -442,11 +442,11 @@ fn run_for_player(world: &mut World, player_oid: i32) {
         return; // Java `continue PLAY` — one action per pass.
     }
     if let Some(found) = find_target(world, player_oid, &s) {
-        set_target(world, player_oid, Some(found));
+        act(world, player_oid, Act::Target(Some(found)));
         // `isMageCaster` is a misnomer: it means auto-attack is **off**, so an
         // unticked box acquires a target and leaves the swinging to the skills.
         if s.auto_attack {
-            attack(world, player_oid, found);
+            act(world, player_oid, Act::Attack(found));
         }
     }
 }
@@ -548,7 +548,7 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
     };
     // `GeoEngine.canSeeTarget(player, creature)`, else drop it.
     if !crate::game_loop::space::position::can_see_object(world, player_oid, &p, target, &t) {
-        set_target(world, player_oid, None);
+        act(world, player_oid, Act::Target(None));
         return;
     }
     assist_with_servitors(world, player_oid, target);
@@ -578,7 +578,7 @@ fn engage(world: &mut World, player_oid: i32, target: i32, s: &AutoPlaySettings)
     );
     if !intends_attack {
         if target::attackable::is_auto_attackable(world, player_oid, target) {
-            attack(world, player_oid, target);
+            act(world, player_oid, Act::Attack(target));
         }
         return;
     }
@@ -918,15 +918,20 @@ fn distance_2d(a: &Position, b: &Position) -> f64 {
     (dx * dx + dy * dy).sqrt()
 }
 
-fn set_target(world: &mut World, player_oid: i32, target: Option<i32>) {
-    if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::combat::target::set_target(world, cid, player_oid, target);
-    }
+/// What auto play does in the player's name.
+enum Act {
+    Target(Option<i32>),
+    Attack(i32),
 }
 
-fn attack(world: &mut World, player_oid: i32, target: i32) {
-    if let Some(cid) = client_for_player(world, player_oid) {
-        crate::game_loop::combat::start_attack_intent(world, cid, player_oid, target);
+fn act(world: &mut World, player_oid: i32, act: Act) {
+    use crate::game_loop::combat;
+    let Some(cid) = client_for_player(world, player_oid) else {
+        return;
+    };
+    match act {
+        Act::Target(target) => combat::target::set_target(world, cid, player_oid, target),
+        Act::Attack(target) => combat::start_attack_intent(world, cid, player_oid, target),
     }
 }
 

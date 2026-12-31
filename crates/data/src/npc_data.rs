@@ -622,9 +622,7 @@ impl NpcData {
     /// `name` case-insensitively (linear scan, as in Java). Used by the admin
     /// spawn commands, whose "Id/Name" input accepts a name in place of an id.
     pub fn get_by_name(&self, name: &str) -> Option<&NpcTemplate> {
-        self.by_id
-            .values()
-            .find(|t| t.name.eq_ignore_ascii_case(name))
+        crate::model::named::find_named(self.by_id.values(), name)
     }
 
     /// Java `NpcData.getAllMonstersOfLevel(level)` — templates of exactly

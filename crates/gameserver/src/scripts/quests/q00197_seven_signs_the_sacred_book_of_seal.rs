@@ -16,7 +16,7 @@ use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
     StartRule,
 };
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00197_SevenSignsTheSacredBookOfSeal";
@@ -54,6 +54,10 @@ const START: &[StartRule] = &[
 
 pub struct Q00197SevenSignsTheSacredBookOfSeal;
 
+const TIMERS: &[TimerAction] = &[("despawn", |ctx| {
+    ctx.npc_leaves_saying(NEXT_TIME_YOU_WILL_NOT_ESCAPE)
+})];
+
 impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
     fn id(&self) -> i32 {
         197
@@ -81,14 +85,8 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
         START
     }
 
-    fn on_timer(&self, ctx: &mut QuestCtx, name: &str) {
-        if name == "despawn" {
-            let monster = ctx.npc;
-            if alive(ctx, monster) {
-                ctx.npc_say_of(monster, NEXT_TIME_YOU_WILL_NOT_ESCAPE);
-                ctx.delete_npc_of(monster);
-            }
-        }
+    fn timer_actions(&self) -> &[TimerAction] {
+        TIMERS
     }
 
     fn on_event(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {

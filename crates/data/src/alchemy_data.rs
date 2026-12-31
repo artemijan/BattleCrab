@@ -85,7 +85,7 @@ impl AlchemyData {
     pub fn get(&self, skill_id: i32, level: i32) -> Option<&AlchemyCraft> {
         self.crafts
             .iter()
-            .find(|c| c.skill_id == skill_id && c.level == level)
+            .find(|c| (c.skill_id, c.level) == (skill_id, level))
     }
 }
 

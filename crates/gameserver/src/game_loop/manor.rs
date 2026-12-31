@@ -214,10 +214,10 @@ fn chamberlain_manor_bypass(world: &mut World, r: &ManorRequest, npc_castle: i32
                 return;
             }
             let packet = if r.request == 7 {
-                let seeds = seed_setting_entries(world, castle_id);
+                let seeds = setting_entries(world, castle_id);
                 server_packets::ex_show_seed_setting(castle_id, &seeds)
             } else {
-                let crops = crop_setting_entries(world, castle_id);
+                let crops = setting_entries(world, castle_id);
                 server_packets::ex_show_crop_setting(castle_id, &crops)
             };
             send_to_client(world, client_id, packet);
@@ -361,8 +361,7 @@ mod schedule;
 mod settlement;
 
 use entries::{
-    crop_info_entries, crop_setting_entries, default_entries, reference_price, seed_info_entries,
-    seed_setting_entries,
+    crop_info_entries, default_entries, reference_price, seed_info_entries, setting_entries,
 };
 pub(crate) use packets::{
     handle_request_buy_seed, handle_request_procure_crop_list, handle_request_set_crop,

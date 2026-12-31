@@ -15,7 +15,7 @@
 //! and so turning the flag on is a code change in one place rather than a
 //! hunt; the manager itself is not ported.
 
-use commons::config::{IniSection, PropertiesParser};
+use commons::ini_settings;
 
 pub const PVP_CONFIG_FILE: &str = "config/PVP.ini";
 
@@ -44,24 +44,6 @@ pub struct PvpConfig {
     pub antifeed_interval_ms: i32,
 }
 
-impl Default for PvpConfig {
-    /// The dist's own values, so a test world matches production without
-    /// reading the file.
-    fn default() -> Self {
-        Self {
-            pvp_normal_time_ms: 120_000,
-            pvp_pvp_time_ms: 60_000,
-            max_reputation: 500,
-            reputation_increase: 100,
-            karma_drop_gm: false,
-            antifeed_enable: false,
-            antifeed_dualbox: true,
-            antifeed_disconnected_as_dualbox: true,
-            antifeed_interval_ms: 120,
-        }
-    }
-}
-
 impl PvpConfig {
     /// The flag duration in 100 ms ticks, which is what the PvP flag task
     /// counts in.
@@ -73,24 +55,16 @@ impl PvpConfig {
     }
 }
 
-impl IniSection for PvpConfig {
-    const FILE: &'static str = PVP_CONFIG_FILE;
-
-    fn from_parser(p: &PropertiesParser) -> Self {
-        let d = Self::default();
-        Self {
-            pvp_normal_time_ms: p.get_int("PvPVsNormalTime", d.pvp_normal_time_ms),
-            pvp_pvp_time_ms: p.get_int("PvPVsPvPTime", d.pvp_pvp_time_ms),
-            max_reputation: p.get_int("MaxReputation", d.max_reputation),
-            reputation_increase: p.get_int("ReputationIncrease", d.reputation_increase),
-            karma_drop_gm: p.get_bool("CanGMDropEquipment", d.karma_drop_gm),
-            antifeed_enable: p.get_bool("AntiFeedEnable", d.antifeed_enable),
-            antifeed_dualbox: p.get_bool("AntiFeedDualbox", d.antifeed_dualbox),
-            antifeed_disconnected_as_dualbox: p.get_bool(
-                "AntiFeedDisconnectedAsDualbox",
-                d.antifeed_disconnected_as_dualbox,
-            ),
-            antifeed_interval_ms: p.get_int("AntiFeedInterval", d.antifeed_interval_ms),
-        }
-    }
-}
+// The dist's own values, so a test world matches production without reading
+// the file.
+ini_settings!(PvpConfig, PVP_CONFIG_FILE, {
+    pvp_normal_time_ms: get_int("PvPVsNormalTime", 120_000),
+    pvp_pvp_time_ms: get_int("PvPVsPvPTime", 60_000),
+    max_reputation: get_int("MaxReputation", 500),
+    reputation_increase: get_int("ReputationIncrease", 100),
+    karma_drop_gm: get_bool("CanGMDropEquipment", false),
+    antifeed_enable: get_bool("AntiFeedEnable", false),
+    antifeed_dualbox: get_bool("AntiFeedDualbox", true),
+    antifeed_disconnected_as_dualbox: get_bool("AntiFeedDisconnectedAsDualbox", true),
+    antifeed_interval_ms: get_int("AntiFeedInterval", 120),
+});

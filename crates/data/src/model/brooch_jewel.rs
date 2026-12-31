@@ -14,50 +14,44 @@ pub struct BroochJewel {
     pub bonus: f64,
 }
 
-const fn jewel(item_id: i32, skill_id: i32, bonus: f64) -> BroochJewel {
-    BroochJewel {
+/// The jewels of a colour as `(item_id, skill_id, bonus)`, lowest first.
+type Jewels = [(i32, i32, f64); 6];
+
+const RUBIES: Jewels = [
+    (38855, 17814, 0.01),
+    (38856, 17814, 0.035),
+    (38857, 17815, 0.075),
+    (38858, 17816, 0.125),
+    (38859, 17817, 0.2),
+    (47688, 18715, 0.2), // Greater Ruby
+];
+const SAPPHIRES: Jewels = [
+    (38927, 17818, 0.01),
+    (38928, 17818, 0.035),
+    (38929, 17819, 0.075),
+    (38930, 17820, 0.125),
+    (38931, 17821, 0.2),
+    (47689, 18718, 0.2), // Greater Sapphire
+];
+
+fn best_worn(inventory: &Inventory, jewels: &Jewels) -> Option<BroochJewel> {
+    let worn = inventory.equipped_items();
+    let is_worn = |jewel: &&(i32, i32, f64)| worn.iter().any(|i| i.item_id == jewel.0);
+    let &(item_id, skill_id, bonus) = jewels.iter().rev().find(is_worn)?;
+    Some(BroochJewel {
         item_id,
         skill_id,
         bonus,
-    }
-}
-
-/// Lowest first.
-const RUBIES: [BroochJewel; 6] = [
-    jewel(38855, 17814, 0.01),
-    jewel(38856, 17814, 0.035),
-    jewel(38857, 17815, 0.075),
-    jewel(38858, 17816, 0.125),
-    jewel(38859, 17817, 0.2),
-    jewel(47688, 18715, 0.2), // Greater Ruby
-];
-const SAPPHIRES: [BroochJewel; 6] = [
-    jewel(38927, 17818, 0.01),
-    jewel(38928, 17818, 0.035),
-    jewel(38929, 17819, 0.075),
-    jewel(38930, 17820, 0.125),
-    jewel(38931, 17821, 0.2),
-    jewel(47689, 18718, 0.2), // Greater Sapphire
-];
-
-fn best_worn(
-    inventory: &Inventory,
-    jewels: &'static [BroochJewel],
-) -> Option<&'static BroochJewel> {
-    let worn = inventory.equipped_items();
-    jewels
-        .iter()
-        .rev()
-        .find(|j| worn.iter().any(|i| i.item_id == j.item_id))
+    })
 }
 
 /// Java `Player.getActiveRubyJewel()`.
-pub fn active_ruby(inventory: &Inventory) -> Option<&'static BroochJewel> {
+pub fn active_ruby(inventory: &Inventory) -> Option<BroochJewel> {
     best_worn(inventory, &RUBIES)
 }
 
 /// Java `Player.getActiveShappireJewel()`.
-pub fn active_sapphire(inventory: &Inventory) -> Option<&'static BroochJewel> {
+pub fn active_sapphire(inventory: &Inventory) -> Option<BroochJewel> {
     best_worn(inventory, &SAPPHIRES)
 }
 

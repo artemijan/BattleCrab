@@ -234,12 +234,8 @@ pub(crate) fn handle_set_academy_master(world: &mut World, client_id: u32, body:
     // The roster row: its id, pledge type and the name as the roster spells
     // it (Java's messages use `ClanMember.getName()`, not the typed name).
     let find = |world: &World, name: &str| -> Option<(i32, i32, String)> {
-        world.clans.get(&clan_id).and_then(|c| {
-            c.members
-                .iter()
-                .find(|m| m.name.eq_ignore_ascii_case(name))
-                .map(|m| (m.char_id, m.pledge_type, m.name.clone()))
-        })
+        let member = world.clans.get(&clan_id)?.member_by_name(name)?;
+        Some((member.char_id, member.pledge_type, member.name.clone()))
     };
     let (Some(current), Some(target)) = (find(world, &current_name), find(world, &target_name))
     else {

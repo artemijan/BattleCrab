@@ -172,8 +172,8 @@ jobs:
           if-no-files-found: ignore
 
   # Source-only gates, side by side with the build so they add nothing to the
-  # critical path: duplicated code (`cargo dupes check` against dupes.toml and
-  # .dupes-ignore.toml) and unused dependencies (`cargo shear`). Neither
+  # critical path: duplicated code (`cargo dupes check` against
+  # dupes.toml) and unused dependencies (`cargo shear`). Neither
   # compiles anything. See docs/CONVENTIONS.md.
   source-checks:
     name: Dupes & shear

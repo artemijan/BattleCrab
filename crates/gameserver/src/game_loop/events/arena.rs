@@ -12,8 +12,7 @@ use network::server_packets::{self, SmParam, sm_ids};
 
 /// `Player.setTeam`: the aura, shown at once.
 pub(super) fn set_team(world: &mut World, player: i32, team: u8) {
-    world.comp_edit(player, |p: &mut Player| p.team = team);
-    crate::game_loop::character::player_info::broadcast_user_info(world, player);
+    crate::game_loop::character::player_info::edit_shown(world, player, |p| p.team = team);
     servitor::broadcast_team_to_summons(world, player);
 }
 

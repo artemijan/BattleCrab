@@ -181,9 +181,17 @@ pub(crate) fn send_user_info_equip_slot(world: &World, object_id: i32, only: Opt
 /// `sendPacket(new UserInfo(player))`, without [`broadcast_user_info`]'s
 /// CharInfo half.
 pub(crate) fn send_user_info(world: &World, object_id: i32) {
-    if let Some(pkt) = user_info_packet(world, object_id) {
-        send_to_player(world, object_id, pkt);
-    }
+    crate::game_loop::helpers::send_any_to_player(
+        world,
+        object_id,
+        user_info_packet(world, object_id),
+    );
+}
+
+/// Changes something about the player that others see, and shows it at once.
+pub(crate) fn edit_shown(world: &mut World, object_id: i32, edit: impl FnOnce(&mut Player)) {
+    world.comp_edit(object_id, edit);
+    broadcast_user_info(world, object_id);
 }
 
 /// `Player.broadcastUserInfo()` — fresh `UserInfo` to self, and Java's

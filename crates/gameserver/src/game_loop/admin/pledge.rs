@@ -73,10 +73,7 @@ pub(super) fn admin_pledge(world: &mut World, client_id: u32, gm_object_id: i32,
             // Java hands `getClanByName`'s null to `GMViewPledgeInfo`, which
             // throws (J, fixed: an unknown name sends nothing).
             let clan = match parameter {
-                Some(clan_name) => world
-                    .clans
-                    .values()
-                    .find(|c| c.name.eq_ignore_ascii_case(clan_name)),
+                Some(clan_name) => clans::by_name(world, clan_name),
                 None => world.clans.get(&clan_id),
             };
             if let Some(clan) = clan {

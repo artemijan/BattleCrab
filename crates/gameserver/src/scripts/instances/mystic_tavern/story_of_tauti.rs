@@ -130,19 +130,25 @@ fn deton_says(ctx: &mut QuestCtx, world: i32, line: i32) {
     }
 }
 
-fn deton_goes(ctx: &mut QuestCtx, world: i32, to: (i32, i32, i32)) {
+/// Deton breaks into a run and does `act`.
+fn deton_runs(ctx: &mut QuestCtx, world: i32, act: impl FnOnce(&mut QuestCtx, i32)) {
     if let Some(deton) = ctx.instance_npc(world, DETON) {
-        ctx.npc_stop_follow(deton);
         ctx.npc_set_running(deton);
-        ctx.npc_move_to(deton, to);
+        act(ctx, deton);
     }
 }
 
+fn deton_goes(ctx: &mut QuestCtx, world: i32, to: (i32, i32, i32)) {
+    deton_runs(ctx, world, |ctx, deton| {
+        ctx.npc_stop_follow(deton);
+        ctx.npc_move_to(deton, to);
+    });
+}
+
 fn deton_follows(ctx: &mut QuestCtx, world: i32, player: i32) {
-    if let Some(deton) = ctx.instance_npc(world, DETON) {
-        ctx.npc_set_running(deton);
-        ctx.npc_follow_intention(deton, player);
-    }
+    deton_runs(ctx, world, |ctx, deton| {
+        ctx.npc_follow_intention(deton, player)
+    });
 }
 
 /// Deton goes after a party leader, or a game master, within 1000 of

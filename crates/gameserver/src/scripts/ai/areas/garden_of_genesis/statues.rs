@@ -2,7 +2,7 @@
 //! three statues calls its keeper once every 15 minutes; the dead keeper
 //! leaves the Blessing of Garden behind.
 
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 
 const STATUE_1: i32 = 33138; // Genesis Angel Statue
 const STATUE_2: i32 = 33139; // Fountain of Genesis
@@ -75,10 +75,8 @@ impl QuestScript for Statues {
         None
     }
 
-    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        if event == FUNCTION_REUSE {
-            ctx.set_npc_script_value(0);
-        }
+    fn timer_actions(&self) -> &[TimerAction] {
+        &[(FUNCTION_REUSE, |ctx| ctx.set_npc_script_value(0))]
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

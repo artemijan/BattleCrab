@@ -6,7 +6,7 @@
 //! anyone for a minute. F216.
 
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
 use crate::scripts::quests::q10751_winds_of_fate_encounters::TOP_CENTER;
 use network::server_packets;
 
@@ -97,10 +97,8 @@ impl QuestScript for Q10303CrossroadsBetweenLightAndDarkness {
         Some(event.to_string())
     }
 
-    fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
-        if event == FORGIVE {
-            ctx.set_npc_script_value(0);
-        }
+    fn timer_actions(&self) -> &[TimerAction] {
+        &[(FORGIVE, |ctx| ctx.set_npc_script_value(0))]
     }
 
     fn on_item_talk(&self, ctx: &mut QuestCtx, _item_id: i32) -> Option<String> {

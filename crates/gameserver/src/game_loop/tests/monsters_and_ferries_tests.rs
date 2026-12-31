@@ -221,9 +221,7 @@ fn sched(busy: Option<u32>, sound: Option<ShipSound>, dwell_ms: u64) -> DockSche
         char_id: 801,
         fare: Fare {
             ticket_item_id: 0,
-            oust_x: 0,
-            oust_y: 0,
-            oust_z: 0,
+            oust: (0, 0, 0),
         },
         voyage: vec![],
         busy,

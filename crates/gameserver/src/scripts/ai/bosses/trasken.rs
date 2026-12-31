@@ -310,7 +310,7 @@ fn begin(ctx: &mut QuestCtx) {
         ..Default::default()
     });
     grand_boss::set_status(ctx.world, TRASKEN, FIGHTING);
-    crate::game_loop::npc::doors::open_door_by_id(ctx.world, DOOR);
+    crate::game_loop::npc::doors::set_door_by_id(ctx.world, DOOR, true);
     crate::game_loop::quests::timers::add(
         ctx.world,
         SCRIPT,

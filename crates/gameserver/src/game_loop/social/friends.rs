@@ -382,11 +382,7 @@ pub(crate) fn handle_request_friend_del(world: &mut World, client_id: u32, body:
     let friend = world
         .objects
         .get_component::<Friends>(&player)
-        .and_then(|fl| {
-            fl.0.iter()
-                .find(|f| f.name.eq_ignore_ascii_case(&name))
-                .cloned()
-        });
+        .and_then(|fl| data::model::named::find_named(&fl.0, &name).cloned());
     let Some(friend) = friend else {
         send_sm_to_player(
             world,

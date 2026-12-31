@@ -198,17 +198,18 @@ pub(super) fn sender_clan(world: &World, client_id: u32) -> Option<(i32, i32)> {
     world.clans.contains_key(&clan_id).then_some((oid, clan_id))
 }
 
+fn mastery_info(world: &World, clan: &data::model::clan::Clan) -> Vec<u8> {
+    server_packets::ex_pledge_mastery_info(clan, &world.data.clan_masteries)
+}
+
 fn send_mastery_info(world: &World, client_id: u32, clan_id: i32) {
-    super::send_about_clan(world, client_id, clan_id, |clan| {
-        server_packets::ex_pledge_mastery_info(clan, &world.data.clan_masteries)
-    });
+    super::send_about_clan(world, client_id, clan_id, mastery_info);
 }
 
 /// `RequestExPledgeMasteryInfo` (ex 0x144).
 pub(crate) fn handle_mastery_info(world: &mut World, client_id: u32) {
-    if let Some((_, clan_id)) = sender_clan(world, client_id) {
-        send_mastery_info(world, client_id, clan_id);
-    }
+    let clan_id = sender_clan(world, client_id).map_or(0, |(_, clan_id)| clan_id);
+    send_mastery_info(world, client_id, clan_id);
 }
 
 /// `RequestExPledgeMasterySet` (ex 0x145): the leader learns a node.

@@ -44,11 +44,7 @@ pub(crate) fn party_id_of(world: &World, object_id: i32) -> Option<u32> {
 
 /// The command channel a party belongs to (`Party._commandChannel`).
 pub(crate) fn cc_id_of_party(world: &World, party_id: u32) -> Option<u32> {
-    world
-        .command_channels
-        .iter()
-        .find(|(_, cc)| cc.contains_party(party_id))
-        .map(|(&id, _)| id)
+    crate::game_loop::helpers::key_where(&world.command_channels, |cc| cc.contains_party(party_id))
 }
 
 /// Whether `player` leads the channel.
