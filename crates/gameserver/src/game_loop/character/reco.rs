@@ -6,9 +6,9 @@
 //! and are persisted in `character_reco_bonus` by the memory-first autosave; see
 //! `db::load_reco_bonus` / `store_player_tx` / `create_character`.
 
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_to_player;
-use commons::network::PacketReader;
 
 use crate::game_loop::helpers::send_sm_to_player as send_sm;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -45,12 +45,25 @@ pub(crate) fn send_ex_vote(world: &World, object_id: i32) {
     );
 }
 
+/// How many recommendations the player can still give; `None` when there are
+/// none left, which is said.
+fn recommendations_left(world: &World, player: i32) -> Option<i32> {
+    let left = world.comp_or(player, 0, |p: &Player| p.rec_left);
+    if left <= 0 {
+        send_sm(
+            world,
+            player,
+            sm_ids::YOU_ARE_OUT_OF_RECOMMENDATIONS_TRY_AGAIN_LATER,
+            &[],
+        );
+        return None;
+    }
+    Some(left)
+}
+
 /// Port of `clientpackets/RequestVoteNew` — recommend the targeted player.
 pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(target_id) = PacketReader::new(body).read_i32() else {
+    let Some((player, target_id)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
 
@@ -70,19 +83,9 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         && let Some(name) = crate::game_loop::npc::fake_player::object_name(world, target)
             .and_then(|n| crate::game_loop::npc::fake_player::talkable_name(world, &n))
     {
-        let rec_left = world
-            .objects
-            .get_component::<Player>(&player)
-            .map_or(0, |p| p.rec_left);
-        if rec_left <= 0 {
-            send_sm(
-                world,
-                player,
-                sm_ids::YOU_ARE_OUT_OF_RECOMMENDATIONS_TRY_AGAIN_LATER,
-                &[],
-            );
+        let Some(rec_left) = recommendations_left(world, player) else {
             return;
-        }
+        };
         // Java fills `$s2` before `setRecomLeft(getRecomLeft() - 1)`, one
         // more than are left (J, fixed: the count after this one, as the
         // player path says).
@@ -112,17 +115,7 @@ pub(crate) fn handle_request_vote_new(world: &mut World, client_id: u32, body: &
         send_sm(world, player, sm_ids::YOU_CANNOT_RECOMMEND_YOURSELF, &[]);
         return;
     }
-    let rec_left = world
-        .objects
-        .get_component::<Player>(&player)
-        .map_or(0, |p| p.rec_left);
-    if rec_left <= 0 {
-        send_sm(
-            world,
-            player,
-            sm_ids::YOU_ARE_OUT_OF_RECOMMENDATIONS_TRY_AGAIN_LATER,
-            &[],
-        );
+    if recommendations_left(world, player).is_none() {
         return;
     }
     let target_rec_have = world

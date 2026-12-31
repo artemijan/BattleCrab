@@ -48,6 +48,22 @@ const START: &[StartRule] = &[
 
 pub struct Q10285MeetingSirra;
 
+/// What Rafforty says while this quest, or one of the two after it (10286 and
+/// 10287), is not under way: his offer, or `done` once it is completed. Nobody
+/// else has a word then. `None` for a started quest.
+pub(in crate::scripts) fn rafforty_opens(ctx: &mut QuestCtx, done: &str) -> Option<String> {
+    ctx.ensure_qs();
+    if ctx.is_started() {
+        return None;
+    }
+    let page = match ctx.npc_id {
+        RAFFORTY if ctx.is_completed() => done,
+        RAFFORTY => "32020-01.htm",
+        _ => return Some(ctx.no_quest_html()),
+    };
+    Some(page.to_string())
+}
+
 /// `STEP`, -1 when the hideout talk is not on.
 pub fn hideout_step(ctx: &QuestCtx) -> i32 {
     if ctx.is_started() && ctx.is_memo_state(1) {
@@ -160,14 +176,8 @@ impl QuestScript for Q10285MeetingSirra {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if !ctx.is_started() {
-            let page = match ctx.npc_id {
-                RAFFORTY if ctx.is_completed() => "32020-05.htm",
-                RAFFORTY => "32020-01.htm",
-                _ => return Some(ctx.no_quest_html()),
-            };
-            return Some(page.to_string());
+        if let Some(page) = rafforty_opens(ctx, "32020-05.htm") {
+            return Some(page);
         }
         let memo = ctx.memo_state();
         let page = match (ctx.npc_id, memo, hideout_step(ctx)) {

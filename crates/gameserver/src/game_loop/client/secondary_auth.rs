@@ -221,6 +221,31 @@ pub(crate) fn handle_req(world: &mut World, client_id: u32, ex_body: &[u8]) {
     }
 }
 
+/// Stores a new PIN. One of a forbidden pattern is refused in the answer to
+/// `request` (0 set, 2 change) instead, and the result is `false`.
+fn store_password(
+    world: &mut World,
+    client_id: u32,
+    account: &str,
+    request: u8,
+    value: &str,
+) -> bool {
+    if !validate(world, value) {
+        send_to_client(
+            world,
+            client_id,
+            server_packets::ex_2nd_password_ack(request, true),
+        );
+        return false;
+    }
+    let password = crypt(value);
+    store_var(world, account, SECAUTH_VAR_PWD, password.clone());
+    if let Some(state) = world.secondary_auth.get_mut(&client_id) {
+        state.password = Some(password);
+    }
+    true
+}
+
 /// `savePassword`.
 fn save_password(world: &mut World, client_id: u32, value: &str) -> bool {
     let Some((account, _)) = account_of(world, client_id) else {
@@ -235,20 +260,7 @@ fn save_password(world: &mut World, client_id: u32, value: &str) -> bool {
         force_out(world, client_id);
         return false;
     }
-    if !validate(world, value) {
-        send_to_client(
-            world,
-            client_id,
-            server_packets::ex_2nd_password_ack(0, true),
-        );
-        return false;
-    }
-    let password = crypt(value);
-    store_var(world, &account, SECAUTH_VAR_PWD, password.clone());
-    if let Some(state) = world.secondary_auth.get_mut(&client_id) {
-        state.password = Some(password);
-    }
-    true
+    store_password(world, client_id, &account, 0, value)
 }
 
 /// `changePassword`.
@@ -268,18 +280,10 @@ fn change_password(world: &mut World, client_id: u32, old: &str, new: &str) -> b
     if !check_password(world, client_id, old, true) {
         return false;
     }
-    if !validate(world, new) {
-        send_to_client(
-            world,
-            client_id,
-            server_packets::ex_2nd_password_ack(2, true),
-        );
+    if !store_password(world, client_id, &account, 2, new) {
         return false;
     }
-    let password = crypt(new);
-    store_var(world, &account, SECAUTH_VAR_PWD, password.clone());
     if let Some(state) = world.secondary_auth.get_mut(&client_id) {
-        state.password = Some(password);
         state.authed = false;
     }
     true

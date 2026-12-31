@@ -41,10 +41,7 @@ pub struct RequestExMagicSkillUseGround {
 impl RequestExMagicSkillUseGround {
     pub fn read(ex_body: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(ex_body);
-        let x = r.read_i32()?;
-        let y = r.read_i32()?;
-        let z = r.read_i32()?;
-        let skill_id = r.read_i32()?;
+        let [x, y, z, skill_id] = r.read_i32_array()?;
         let ctrl_pressed = r.read_i32()? != 0;
         let shift_pressed = r.read_u8().is_some_and(|b| b != 0);
         Some(Self {

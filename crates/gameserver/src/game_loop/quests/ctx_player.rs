@@ -265,6 +265,14 @@ impl<'w> QuestCtx<'w> {
             .contains(category, self.player_class_id())
     }
 
+    /// The class ids of the player's subclasses, the dual class included.
+    pub fn subclass_class_ids(&self) -> Vec<i32> {
+        self.world
+            .comp_opt::<data::model::Player>(self.player)
+            .map(|p| p.subclasses.iter().map(|s| s.class_id).collect())
+            .unwrap_or_default()
+    }
+
     /// `player.getName()`.
     pub fn player_name(&self) -> String {
         self.world

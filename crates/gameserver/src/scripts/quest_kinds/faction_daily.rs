@@ -189,12 +189,10 @@ impl Missions {
     /// One more kill on the variable `var`; the smallest mission is done at
     /// `needed`, the next at twice that.
     pub(in crate::scripts) fn count(&self, ctx: &mut QuestCtx, var: &str, needed: i32) {
-        let (cond, sizes) = (ctx.cond(), self.sizes());
-        if !(2..2 + sizes).contains(&cond) {
+        let sizes = self.sizes();
+        let Some((cond, killed)) = kills::count_for_mission(ctx, sizes, var) else {
             return;
-        }
-        let killed = ctx.get_int(var) + 1;
-        ctx.set_var(var, killed.to_string());
+        };
         // Java plays the item sound for every one, and the step's on top
         // at the last.
         ctx.play_sound(quest_sounds::ITEMGET);

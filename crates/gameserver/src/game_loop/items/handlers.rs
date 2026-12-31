@@ -409,20 +409,14 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     }
     // `canPerformTransaction()`, charged here rather than at dispatch so the
     // count check comes first and the refusal has its text.
-    if !crate::game_loop::client::flood::gate(
+    if !crate::game_loop::client::flood::allows_transaction(
         world,
         client_id,
-        data::config::flood_protector::FloodAction::Transaction,
+        "You are destroying items too fast.",
     ) {
-        send_message(world, client_id, "You are destroying items too fast.");
         return;
     }
-    if crate::game_loop::character::requests::is_processing_transaction(world, object_id)
-        || world
-            .objects
-            .get_component::<data::model::Player>(&object_id)
-            .is_some_and(|p| p.store_type != 0)
-    {
+    if crate::game_loop::character::requests::is_trading_or_in_store(world, object_id) {
         send_sm_bare_to_client(
             world,
             client_id,
@@ -473,12 +467,7 @@ pub(crate) fn handle_request_destroy_item(world: &mut World, client_id: u32, bod
     };
     let item_id = item.item_id;
     // "Cannot discard item that the skill is consuming."
-    let consumed_by_cast = world
-        .objects
-        .get_component::<data::model::components::combat::Casting>(&object_id)
-        .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
-        .is_some_and(|s| s.item_consume_id == item_id);
-    if consumed_by_cast {
+    if super::item_lock::consumed_by_cast(world, object_id, item_id) {
         send_sm_bare_to_client(world, client_id, sm_ids::THIS_ITEM_CANNOT_BE_DESTROYED);
         return;
     }

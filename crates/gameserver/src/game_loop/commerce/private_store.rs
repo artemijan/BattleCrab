@@ -260,12 +260,7 @@ fn store_request_opening(
         );
         return false;
     }
-    if !crate::game_loop::client::flood::gate(
-        world,
-        client_id,
-        data::config::flood_protector::FloodAction::Transaction,
-    ) {
-        crate::game_loop::helpers::send_message(world, client_id, flood_text);
+    if !crate::game_loop::client::flood::allows_transaction(world, client_id, flood_text) {
         return false;
     }
     world
@@ -363,6 +358,30 @@ pub(crate) fn close_store(world: &mut World, owner: i32) {
 
 // --- helpers ---
 
+/// The title a store packet carries, empty when it cannot be read. `None` for
+/// one longer than Java's `MAX_MSG_LENGTH = 29`, which is punished.
+fn store_title(world: &mut World, owner: i32, body: &[u8], store: &str) -> Option<String> {
+    let title = commons::network::PacketReader::new(body)
+        .read_string()
+        .unwrap_or_default();
+    if title.chars().count() > 29 {
+        crate::game_loop::moderation::punishment::illegal_action(
+            world,
+            owner,
+            &format!("Player {owner} tried to overflow private store {store} message"),
+        );
+        return None;
+    }
+    Some(title)
+}
+
+/// Name the owner's sell list, which one that never opened a store gets here.
+fn set_sell_title(world: &mut World, owner: i32, title: &str) {
+    if let Some(store) = world.comp_or_insert::<PrivateStore>(owner) {
+        store.title = title.to_owned();
+    }
+}
+
 /// `SetPrivateStoreMsgBuy` (0x9D) / `SetPrivateStoreMsgSell` (0x97): name the
 /// store. Java's `TradeList.setTitle` always stores — the client sends the
 /// title before the first list of a session — and `PrivateStoreMsgSell`/`Buy`
@@ -371,19 +390,10 @@ pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    let title = commons::network::PacketReader::new(body)
-        .read_string()
-        .unwrap_or_default();
-    // Java `MAX_MSG_LENGTH = 29` — an over-long title punishes.
-    if title.chars().count() > 29 {
-        let store = if buy { "buy" } else { "sell" };
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            owner,
-            &format!("Player {owner} tried to overflow private store {store} message"),
-        );
+    let store = if buy { "buy" } else { "sell" };
+    let Some(title) = store_title(world, owner, body, store) else {
         return;
-    }
+    };
     if buy {
         if let Some(store) = world.objects.get_component_mut::<PrivateBuyStore>(&owner) {
             store.title = title.clone();
@@ -398,17 +408,7 @@ pub(crate) fn handle_set_msg(world: &mut World, client_id: u32, body: &[u8], buy
         }
         send_to_client(world, client_id, sp::msg_buy(owner, &title));
     } else {
-        if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner) {
-            store.title = title.clone();
-        } else {
-            world.objects.add_components(
-                &owner,
-                PrivateStore {
-                    title: title.clone(),
-                    ..Default::default()
-                },
-            );
-        }
+        set_sell_title(world, owner, &title);
         send_to_client(world, client_id, sp::msg_sell(owner, &title));
     }
 }
@@ -460,29 +460,10 @@ pub(crate) fn handle_set_whole_msg(world: &mut World, client_id: u32, body: &[u8
     let Some(owner) = player_of(world, client_id) else {
         return;
     };
-    let title = commons::network::PacketReader::new(body)
-        .read_string()
-        .unwrap_or_default();
-    // Java's `MAX_MSG_LENGTH` overflow check punishes.
-    if title.chars().count() > 29 {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            owner,
-            &format!("Player {owner} tried to overflow private store whole message"),
-        );
+    let Some(title) = store_title(world, owner, body, "whole") else {
         return;
-    }
-    if let Some(store) = world.objects.get_component_mut::<PrivateStore>(&owner) {
-        store.title = title.clone();
-    } else {
-        world.objects.add_components(
-            &owner,
-            PrivateStore {
-                title: title.clone(),
-                ..Default::default()
-            },
-        );
-    }
+    };
+    set_sell_title(world, owner, &title);
     send_to_client(
         world,
         client_id,

@@ -36,9 +36,6 @@ const ATTACKER_REMOVE: (i32, i32, i32) = (150_037, -57_255, -2_976);
 const VALAKAS_HOME: (i32, i32, i32) = (-105_200, -253_104, -15_264);
 /// `LOC_VALAKAS_HIDE` — where he waits, untouchable, until the fight.
 pub(crate) const VALAKAS_HIDE: (i32, i32, i32) = (220_963, -104_895, -1_620);
-/// `S1_YOU_CANNOT_HOPE_TO_DEFEAT_ME_WITH_YOUR_MEAGER_STRENGTH`; Java builds
-/// the same words as a plain string ("<name>!!!! You cannot hope…").
-const HERO_GREETING: i32 = 1_000_520;
 /// `VALAKAS_REGENERATION` (4691, "Valakas Recovery") — the escalating self-heal.
 const VALAKAS_REGENERATION: i32 = 4691;
 /// The regen beat (Java `regen_task`, 60 s).
@@ -523,34 +520,33 @@ pub(crate) fn handle_cinematic_step(world: &mut World, valakas_oid: i32, step: u
             // `ValakasRecognizeHero`: the first hero in the lair is named.
             if world.cfg.grand_boss.valakas_recognize_hero {
                 let inside = super::common::players_in_lair_oids(world, BOSS_ZONE_ID);
-                if let Some(hero) = super::common::first_hero_name(world, &inside) {
-                    let pkt = network::server_packets::ex_show_screen_message_npc_string(
-                        HERO_GREETING,
-                        2,
-                        4000,
-                        &[&hero],
-                    );
+                if let Some(pkt) = super::common::hero_greeting(world, &inside) {
                     broadcast_to_lair(world, &pkt);
                 }
             }
-            world.objects.add_components(
-                &valakas_oid,
-                super::combat::BossCombat {
-                    last_attack_tick: world.tick,
-                    actual_victim: 0,
-                },
-            );
-            world.scheduler.schedule(
-                world.tick + REGEN_TICK_TICKS,
-                ScheduledTask::ValakasRegen { valakas_oid },
-            );
-            // Java `spawn_10` arms both `regen_task` and `skill_task`.
-            world.scheduler.schedule(
-                world.tick + SKILL_TASK_TICKS,
-                ScheduledTask::ValakasSkillTask { valakas_oid },
-            );
+            begin_fight_tasks(world, valakas_oid);
         }
     }
+}
+
+/// The fight is on: his combat clock starts, and the two tasks Java's
+/// `spawn_10` arms, `regen_task` and `skill_task`.
+fn begin_fight_tasks(world: &mut World, valakas_oid: i32) {
+    world.objects.add_components(
+        &valakas_oid,
+        super::combat::BossCombat {
+            last_attack_tick: world.tick,
+            actual_victim: 0,
+        },
+    );
+    world.scheduler.schedule(
+        world.tick + REGEN_TICK_TICKS,
+        ScheduledTask::ValakasRegen { valakas_oid },
+    );
+    world.scheduler.schedule(
+        world.tick + SKILL_TASK_TICKS,
+        ScheduledTask::ValakasSkillTask { valakas_oid },
+    );
 }
 
 // ---------------------------------------------------------------------------
@@ -794,21 +790,7 @@ pub(crate) fn on_spawned_from_record(
     fresh: bool,
 ) {
     if !fresh && status == FIGHTING {
-        world.objects.add_components(
-            &valakas_oid,
-            super::combat::BossCombat {
-                last_attack_tick: world.tick,
-                actual_victim: 0,
-            },
-        );
-        world.scheduler.schedule(
-            world.tick + REGEN_TICK_TICKS,
-            ScheduledTask::ValakasRegen { valakas_oid },
-        );
-        world.scheduler.schedule(
-            world.tick + SKILL_TASK_TICKS,
-            ScheduledTask::ValakasSkillTask { valakas_oid },
-        );
+        begin_fight_tasks(world, valakas_oid);
         return;
     }
     // `grand_boss::spawn_from_record` already placed him at the hiding spot.

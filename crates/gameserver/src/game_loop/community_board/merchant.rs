@@ -102,15 +102,9 @@ pub(super) fn render_merchant_page(
     object_id: i32,
     page: Option<&str>,
 ) {
-    let Some(page) = page.filter(|p| !p.is_empty()) else {
+    let Some(rel) = super::util::custom_page_path(page) else {
         return;
     };
-    let file = if page.ends_with(".html") {
-        page.to_string()
-    } else {
-        format!("{page}.html")
-    };
-    let rel = format!("data/html/CommunityBoard/Custom/{file}");
     let Some(html) = read_html(world, client_id, &rel) else {
         return;
     };

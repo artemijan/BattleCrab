@@ -27,20 +27,7 @@ pub(crate) fn pledge_show_member_list_all(
     w.write_i32(0);
     w.write_string(&clan.name);
     w.write_string(clan.leader_name());
-    w.write_i32(clan.crest_id);
-    w.write_i32(clan.level);
-    w.write_i32(standing.castle_id);
-    w.write_i32(0);
-    w.write_i32(standing.hideout_id);
-    w.write_i32(standing.fort_id);
-    w.write_i32(standing.rank);
-    w.write_i32(clan.reputation_score); // reputation score
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(clan.ally_id);
-    w.write_string(&clan.ally_name);
-    w.write_i32(clan.ally_crest_id);
-    w.write_i32(i32::from(standing.at_war));
+    network::server_packets::write_pledge_state(&mut w, clan, standing);
     w.write_i32(0); // territory castle id
     w.write_i32(clan.members.len() as i32);
     for m in &clan.members {

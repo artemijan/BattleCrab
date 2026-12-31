@@ -519,20 +519,9 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
     for oid in &member_ids {
         let online = {
             if let Some(p) = world.objects.get_component_mut::<Player>(oid) {
-                p.clan_id = 0;
-                p.clan_privs = 0;
-                p.clan_leader = false;
-                // A noble or hero keeps their own floor.
-                p.pledge_class = data::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
-                p.ally_id = 0;
+                clear_clan_fields(p);
                 if *oid == leader_id {
                     p.clan_create_expiry_time = leader_expiry;
-                }
-                // Java `Clan.removeClanMember`: `if (!player.isNoble())
-                // player.setTitle("")`. A noble's title is their own standing,
-                // not the clan's, so it survives the clan dissolving.
-                if !p.is_noble {
-                    p.title.clear();
                 }
                 true
             } else {
@@ -560,6 +549,22 @@ pub(crate) fn destroy_clan(world: &mut World, clan_id: i32) {
     for oid in member_ids {
         super::character::player_info::broadcast_user_info(world, oid);
     }
+}
+
+/// `Clan.removeClanMember` on the online player: no clan, rank, privileges or
+/// alliance any more.
+fn clear_clan_fields(p: &mut Player) {
+    // `if (!player.isNoble()) player.setTitle("")`. A noble's title is their
+    // own standing, not the clan's, so it survives leaving the clan.
+    if !p.is_noble {
+        p.title.clear();
+    }
+    p.clan_id = 0;
+    p.clan_privs = 0;
+    p.clan_leader = false;
+    // A noble or hero keeps their own floor.
+    p.pledge_class = data::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
+    p.ally_id = 0;
 }
 
 /// `RequestPledgeInfo.runImpl`: answer with the clan's name/ally names for a
@@ -938,6 +943,61 @@ pub(crate) fn refuse_if_clanless(world: &World, player_oid: i32, clan_id: i32) -
         sm_ids::YOU_ARE_NOT_A_CLAN_MEMBER_AND_CANNOT_PERFORM_THIS_ACTION,
     );
     true
+}
+
+/// The player behind `client_id`, who must be in a clan: a clanless one is
+/// refused as in [`refuse_if_clanless`].
+fn player_in_clan(world: &World, client_id: u32) -> Option<&Player> {
+    let player = world.comp_opt::<Player>(world.player_oid(client_id)?)?;
+    (!refuse_if_clanless(world, player.object_id, player.clan_id)).then_some(player)
+}
+
+/// Whether the player lacks `privilege` in their clan, telling them so.
+///
+/// `true` means the caller should stop.
+fn refuse_if_unauthorized(world: &World, player: i32, privilege: i32) -> bool {
+    if has_clan_privilege(world, player, privilege) {
+        return false;
+    }
+    helpers::send_sm_bare_to_player(world, player, sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT);
+    true
+}
+
+/// The player `requestor` invites into the clan or alliance. The refusals, a
+/// target who is not in the world and the requestor themselves, are sent to
+/// the requestor.
+fn invited_player(world: &World, requestor: i32, target: Option<i32>) -> Option<&Player> {
+    let Some(player) = target.and_then(|oid| world.comp_opt::<Player>(oid)) else {
+        helpers::send_sm_bare_to_player(
+            world,
+            requestor,
+            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
+        );
+        return None;
+    };
+    if player.object_id == requestor {
+        helpers::send_sm_bare_to_player(
+            world,
+            requestor,
+            sm_ids::YOU_CANNOT_ASK_YOURSELF_TO_APPLY_TO_A_CLAN,
+        );
+        return None;
+    }
+    Some(player)
+}
+
+/// The opening of the clan and alliance invite answers: the player, their
+/// answer (0, a refusal, when the packet has none) and the invite they were to
+/// answer.
+fn answer_to_invite(
+    world: &World,
+    client_id: u32,
+    body: &[u8],
+) -> Option<(i32, i32, data::model::components::social::PendingRequest)> {
+    let player = world.player_oid(client_id)?;
+    let answer = PacketReader::new(body).read_i32().unwrap_or(0);
+    let invite = crate::game_loop::party::partner_request(world, player).filter(|r| r.answerer)?;
+    Some((player, answer, invite))
 }
 
 /// A clan's name, or `None` when no clan carries that id — a disbanded clan,

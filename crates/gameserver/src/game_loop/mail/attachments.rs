@@ -7,10 +7,12 @@
 
 use super::char_name_by_id;
 use super::delete_message;
+use super::owns_message;
 use super::persist_attachments;
 use super::persist_flags;
 use super::persist_message;
 use super::refuse_attachments_outside_peace_zone;
+use super::requested_message;
 use super::schedule_expiry;
 use super::send_unread_count;
 use crate::game_loop::character::inventory;
@@ -140,25 +142,27 @@ fn grant_attachments(world: &mut World, player: i32, message_id: i32) {
     inventory::send_inventory_item_list(world, player);
 }
 
-/// ex 0x67 `RequestPostAttachment` — take the items, paying any COD price.
-pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    if !world.cfg.general.allow_mail || !world.cfg.general.allow_attachments {
-        return;
+/// How the three attachment packets begin: the player and the message id, with
+/// mail and its attachments switched on and the Transaction flood gate passed
+/// (`canPerformTransaction()`, after the mail-off return).
+fn attachment_request(world: &mut World, client_id: u32, body: &[u8]) -> Option<(i32, i32)> {
+    if !world.cfg.general.allow_attachments {
+        return None;
     }
-    let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
-        return;
-    };
-    // `canPerformTransaction()`, after the mail-off return.
-    if !crate::game_loop::client::flood::gate(
+    let request = requested_message(world, client_id, body)?;
+    crate::game_loop::client::flood::gate(
         world,
         client_id,
         data::config::flood_protector::FloodAction::Transaction,
-    ) {
+    )
+    .then_some(request)
+}
+
+/// ex 0x67 `RequestPostAttachment` — take the items, paying any COD price.
+pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some((player, message_id)) = attachment_request(world, client_id, body) else {
         return;
-    }
+    };
     if !crate::game_loop::helpers::allows_transaction(world, player) {
         crate::game_loop::helpers::send_message(
             world,
@@ -177,17 +181,18 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
     ) {
         return;
     }
+    if !owns_message(
+        world,
+        player,
+        message_id,
+        |m| m.receiver_id,
+        "get not own attachment",
+    ) {
+        return;
+    }
     let Some(m) = world.mail.get(message_id) else {
         return;
     };
-    if m.receiver_id != player {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            player,
-            &format!("Player {player} tried to get not own attachment!"),
-        );
-        return;
-    }
     if !m.has_attachments {
         return;
     }
@@ -292,32 +297,16 @@ pub(crate) fn handle_post_attachment(world: &mut World, client_id: u32, body: &[
 
 /// ex 0x6C `RequestCancelPostAttachment` — the sender takes it all back.
 pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, message_id)) = attachment_request(world, client_id, body) else {
         return;
     };
-    if !world.cfg.general.allow_mail || !world.cfg.general.allow_attachments {
-        return;
-    }
-    let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
-        return;
-    };
-    // `canPerformTransaction()`, after the mail-off return.
-    if !crate::game_loop::client::flood::gate(
+    if !owns_message(
         world,
-        client_id,
-        data::config::flood_protector::FloodAction::Transaction,
+        player,
+        message_id,
+        |m| m.sender_id,
+        "cancel not own post",
     ) {
-        return;
-    }
-    let Some(m) = world.mail.get(message_id) else {
-        return;
-    };
-    if m.sender_id != player {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            player,
-            &format!("Player {player} tried to cancel not own post!"),
-        );
         return;
     }
     if !attachment_guards(
@@ -390,37 +379,24 @@ pub(crate) fn handle_cancel_post_attachment(world: &mut World, client_id: u32, b
 
 /// ex 0x68 `RequestRejectPostAttachment` — the receiver sends it back.
 pub(crate) fn handle_reject_post_attachment(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, message_id)) = attachment_request(world, client_id, body) else {
         return;
     };
-    if !world.cfg.general.allow_mail || !world.cfg.general.allow_attachments {
-        return;
-    }
-    let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
-        return;
-    };
-    // `canPerformTransaction()`, after the mail-off return.
-    if !crate::game_loop::client::flood::gate(
-        world,
-        client_id,
-        data::config::flood_protector::FloodAction::Transaction,
-    ) {
-        return;
-    }
     if refuse_attachments_outside_peace_zone(world, player) {
+        return;
+    }
+    if !owns_message(
+        world,
+        player,
+        message_id,
+        |m| m.receiver_id,
+        "reject not own attachment",
+    ) {
         return;
     }
     let Some(m) = world.mail.get(message_id) else {
         return;
     };
-    if m.receiver_id != player {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            player,
-            &format!("Player {player} tried to reject not own attachment!"),
-        );
-        return;
-    }
     if !m.has_attachments || m.mail_type.is_system() {
         return;
     }

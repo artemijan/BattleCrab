@@ -321,13 +321,7 @@ pub(crate) fn npc_receive_damage(
         // `Attackable.reduceCurrentHp` calls `addDamageHate` before delegating
         // the HP cut to `super`.
         if !blocked {
-            let floor = if undying { 1.0 } else { 0.0 };
-            vitals.cur_hp = (vitals.cur_hp - value).max(floor);
-            // `if (getCurrentHp() < 0.5) doDie()`.
-            if vitals.cur_hp < 0.5 {
-                vitals.cur_hp = 0.0;
-                died = true;
-            }
+            died = super::cut_hp(vitals, value, undying);
         }
         hp_before
     };

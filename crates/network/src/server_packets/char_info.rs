@@ -6,6 +6,7 @@ use commons::network::{
     Opcode, PacketWriter,
 };
 
+use data::model::components::stats::{Speeds, Vitals};
 use data::model::inventory::PaperdollSlot;
 
 /// Port of `serverpackets/ExNewSkillToLearnByLevelUp` — no body.
@@ -180,24 +181,7 @@ pub fn char_info(
     w.write_i32(p.reputation);
     w.write_i32(combat.m_atk_spd);
     w.write_i32(combat.p_atk_spd);
-    // Sent divided by the move multiplier (Java `_runSpd = round(getRunSpeed()
-    // / _moveMultiplier)`); the client multiplies it back.
-    let client_speeds = speeds.client_speed_fields();
-    for spd in client_speeds {
-        w.write_i16(spd);
-    }
-    // `_flyRunSpd/_flyWalkSpd = isFlying() ? run/walk : 0`, written twice
-    // (Java sends the same pair for both fly slots) — onlookers' clients use
-    // these to animate a wyvern rider's flight.
-    let (fly_run, fly_walk) = if p.is_flying() {
-        (client_speeds[0], client_speeds[1])
-    } else {
-        (0, 0)
-    };
-    w.write_i16(fly_run);
-    w.write_i16(fly_walk);
-    w.write_i16(fly_run);
-    w.write_i16(fly_walk);
+    write_speeds(&mut w, speeds, p.is_flying());
     w.write_f64(speeds.client_move_multiplier()); // Java getMovementSpeedMultiplier (leg-anim rate)
     w.write_f64(combat.client_atk_speed_multiplier()); // Java getAttackSpeedMultiplier (swing-anim rate)
     w.write_f64(collision.radius);
@@ -285,10 +269,7 @@ pub fn char_info(
     w.write_i32(p.agathion_id);
     w.write_u8(0); // nPvPRestrainStatus
     w.write_i32(pvitals.cur_cp.round() as i32);
-    w.write_i32(vitals.max_hp);
-    w.write_i32(vitals.cur_hp.round() as i32);
-    w.write_i32(vitals.max_mp);
-    w.write_i32(vitals.cur_mp.round() as i32);
+    write_vitals(&mut w, vitals);
     w.write_u8(0); // cBRLectureMark
     // `CharInfo`: the abnormal-visual list everyone nearby sees on this
     // character — the stun swirl, poison tint, silence mark — plus STEALTH
@@ -296,17 +277,34 @@ pub fn char_info(
     // `ExUserInfoAbnormalVisualEffect`, it is not written twice.
     use data::model::skill::abnormal::STEALTH_CLIENT_ID;
     let stealth = state.gm_see_invis && !visuals.contains(&STEALTH_CLIENT_ID);
-    w.write_i32((visuals.len() + usize::from(stealth)) as i32);
-    for &id in visuals {
-        w.write_i16(id);
-    }
-    if stealth {
-        w.write_i16(STEALTH_CLIENT_ID);
-    }
+    crate::user_info::write_abnormal_visuals(&mut w, visuals, stealth);
     w.write_u8(if p.true_hero { 100 } else { 0 }); // Java isTrueHero (//settruehero)
     w.write_u8(crate::user_info::hair_accessory_enabled(v) as u8);
     w.write_u8(v.ability_points_used() as u8); // used ability points
     w.into_bytes()
+}
+
+/// The most and the current HP, then the same of MP.
+fn write_vitals(w: &mut PacketWriter, vitals: &Vitals) {
+    w.write_i32(vitals.max_hp);
+    w.write_i32(vitals.cur_hp.round() as i32);
+    w.write_i32(vitals.max_mp);
+    w.write_i32(vitals.cur_mp.round() as i32);
+}
+
+/// The run, walk and swim speeds, then the fly pair, written twice (Java
+/// sends the same pair for both fly slots). They are sent divided by the move
+/// multiplier (Java `_runSpd = round(getRunSpeed() / _moveMultiplier)`); the
+/// client multiplies it back.
+fn write_speeds(w: &mut PacketWriter, speeds: &Speeds, flying: bool) {
+    for speed in speeds.client_speed_fields() {
+        w.write_i16(speed);
+    }
+    let [fly_run, fly_walk] = speeds.client_fly_speeds(flying);
+    for _ in 0..2 {
+        w.write_i16(fly_run);
+        w.write_i16(fly_walk);
+    }
 }
 
 /// Port of `serverpackets/FakePlayerInfo` — a fake player's NPC drawn as a
@@ -378,19 +376,7 @@ pub fn fake_player_info(
     });
     w.write_i32(m_atk_spd);
     w.write_i32(p_atk_spd);
-    let client_speeds = speeds.client_speed_fields();
-    for spd in client_speeds {
-        w.write_i16(spd);
-    }
-    let (fly_run, fly_walk) = if t.flying || npc.transform_flying {
-        (client_speeds[0], client_speeds[1])
-    } else {
-        (0, 0)
-    };
-    w.write_i16(fly_run);
-    w.write_i16(fly_walk);
-    w.write_i16(fly_run);
-    w.write_i16(fly_walk);
+    write_speeds(&mut w, speeds, t.flying || npc.transform_flying);
     w.write_f64(speeds.client_move_multiplier());
     w.write_f64(combat.map_or(1.0, |c| c.client_atk_speed_multiplier()));
     w.write_f64(collision.0);
@@ -438,19 +424,9 @@ pub fn fake_player_info(
     w.write_i32(fpc.agathion_id);
     w.write_u8(0);
     w.write_i32(0); // current CP
-    w.write_i32(vitals.max_hp);
-    w.write_i32(vitals.cur_hp.round() as i32);
-    w.write_i32(vitals.max_mp);
-    w.write_i32(vitals.cur_mp.round() as i32);
+    write_vitals(&mut w, vitals);
     w.write_u8(0);
-    use data::model::skill::abnormal::STEALTH_CLIENT_ID;
-    w.write_i32((visuals.len() + usize::from(*invisible)) as i32);
-    for &id in visuals {
-        w.write_i16(id);
-    }
-    if *invisible {
-        w.write_i16(STEALTH_CLIENT_ID);
-    }
+    crate::user_info::write_abnormal_visuals(&mut w, visuals, *invisible);
     w.write_u8(0); // cocPlayer position
     w.write_u8((fpc.hair > 0 || fpc.equip_hair2 > 0) as u8);
     w.write_u8(0); // used ability points

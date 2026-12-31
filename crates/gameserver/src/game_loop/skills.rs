@@ -37,11 +37,9 @@ use network::client_packets as cp;
 /// drops** a mismatch rather than serving another player's book; that check is
 /// the whole reason the packet carries an id it could have derived.
 pub(crate) fn handle_request_magic_skill_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(object_id) = r.read_i32() else {
+    let Some((player, object_id)) =
+        crate::game_loop::helpers::player_and_fields::<i32>(world, client_id, body)
+    else {
         return;
     };
     if object_id != player {
@@ -197,6 +195,17 @@ pub(crate) fn has_effect(
 pub(crate) fn known_level(world: &World, object_id: i32, skill_id: i32) -> Option<i32> {
     let book = world.comp_opt::<SkillBook>(object_id)?;
     book.0.get(&skill_id).copied()
+}
+
+/// Every skill of the creature's own `SkillBook` with its level, by id.
+pub(crate) fn known_skills(world: &World, object_id: i32) -> Vec<(i32, i32)> {
+    let book = world.comp_opt::<SkillBook>(object_id);
+    let mut skills: Vec<_> = book
+        .into_iter()
+        .flat_map(|b| b.0.iter().map(|(&id, &level)| (id, level)))
+        .collect();
+    skills.sort_unstable();
+    skills
 }
 
 /// The enchant sub-level an object holds for `skill_id`, 0 for none (Java's

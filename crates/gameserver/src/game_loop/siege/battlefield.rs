@@ -3,6 +3,7 @@
 
 use crate::game_loop::helpers::send_sm_bare_to_player;
 use crate::game_loop::npc::npc_template;
+use crate::game_loop::npc::spawn::spawn_and_show;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::Player;
@@ -367,12 +368,10 @@ pub(crate) fn spawn_towers(world: &mut World, castle_id: i32) {
         .unwrap_or_default();
     let mut flame_index = 0;
     for s in &towers {
-        let Some(oid) =
-            crate::game_loop::npc::spawn::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
-        else {
+        let place = (s.x, s.y, s.z);
+        let Some(oid) = spawn_and_show(world, s.npc_id, place, s.heading) else {
             continue;
         };
-        crate::game_loop::npc::introduce_npc(world, oid);
         let type_name = world
             .data
             .npc_data

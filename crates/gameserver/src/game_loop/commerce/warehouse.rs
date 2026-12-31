@@ -12,7 +12,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::send_to_client;
-use crate::game_loop::helpers::{player_of, send_sm_bare_to_client};
+use crate::game_loop::helpers::{player_and_fields, player_of, send_sm_bare_to_client};
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
@@ -141,18 +141,21 @@ pub(crate) fn open_clan(world: &mut World, client_id: u32, player_oid: i32, with
     }
 }
 
+/// The player about to see a warehouse window, and which container it shows.
+/// Java's warehouse bypass handlers call `setInventoryBlockingStatus(true)`
+/// before showing the window, same reason as the merchant list.
+fn opening_window(world: &mut World, client_id: u32) -> Option<(i32, WhTarget)> {
+    let player_oid = player_of(world, client_id)?;
+    inventory::block_inventory(world, player_oid);
+    Some((player_oid, target(world, player_oid)))
+}
+
 /// `DepositP`/`DepositC` — show the deposit window (the inventory items that
 /// can go in).
 pub(crate) fn open_deposit_window(world: &mut World, client_id: u32) {
-    // Java's warehouse bypass handlers call `setInventoryBlockingStatus(true)`
-    // before showing the window, same reason as the merchant list.
-    if let Some(oid) = world.player_oid(client_id) {
-        inventory::block_inventory(world, oid);
-    }
-    let Some(player_oid) = player_of(world, client_id) else {
+    let Some((player_oid, tgt)) = opening_window(world, client_id) else {
         return;
     };
-    let tgt = target(world, player_oid);
     let Some(inv) = world.objects.get_component::<Inventory>(&player_oid) else {
         return;
     };
@@ -198,15 +201,9 @@ pub(crate) fn open_withdraw_window(world: &mut World, client_id: u32) {
             return;
         }
     }
-    // Java's warehouse bypass handlers call `setInventoryBlockingStatus(true)`
-    // before showing the window, same reason as the merchant list.
-    if let Some(oid) = world.player_oid(client_id) {
-        inventory::block_inventory(world, oid);
-    }
-    let Some(player_oid) = player_of(world, client_id) else {
+    let Some((player_oid, tgt)) = opening_window(world, client_id) else {
         return;
     };
-    let tgt = target(world, player_oid);
     let inv_size = world
         .objects
         .get_component::<Inventory>(&player_oid)
@@ -265,12 +262,7 @@ fn warehouse_opening(
     player_oid: i32,
     flood_text: &str,
 ) -> Option<(WhTarget, bool)> {
-    if !crate::game_loop::client::flood::gate(
-        world,
-        client_id,
-        data::config::flood_protector::FloodAction::Transaction,
-    ) {
-        crate::game_loop::helpers::send_message(world, client_id, flood_text);
+    if !crate::game_loop::client::flood::allows_transaction(world, client_id, flood_text) {
         return None;
     }
     if !world.objects.has_component::<ActiveWarehouse>(&player_oid) {
@@ -770,10 +762,7 @@ pub(crate) fn open_freight_send(world: &mut World, client_id: u32) {
 /// the recipient they picked. Java sends the window for any object id; the
 /// recipient is validated when the send actually arrives.
 pub(crate) fn handle_package_sendable_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(recipient) = commons::network::PacketReader::new(body).read_i32() else {
-        return;
-    };
-    let Some(player_oid) = player_of(world, client_id) else {
+    let Some((player_oid, recipient)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     // The send's `new PlayerFreight(objectId)` reads the recipient's stored
@@ -855,16 +844,11 @@ pub(crate) fn handle_package_send(world: &mut World, client_id: u32, body: &[u8]
         return;
     }
     // `canPerformTransaction()`, after the stranger-id return.
-    if !crate::game_loop::client::flood::gate(
+    if !crate::game_loop::client::flood::allows_transaction(
         world,
         client_id,
-        data::config::flood_protector::FloodAction::Transaction,
+        "You are sending freight packages too fast.",
     ) {
-        crate::game_loop::helpers::send_message(
-            world,
-            client_id,
-            "You are sending freight packages too fast.",
-        );
         return;
     }
     // Java: the freight manager must be the last folk NPC and in talk range.

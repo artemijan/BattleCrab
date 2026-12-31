@@ -3,6 +3,7 @@
 use super::npc_template_id;
 use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
+use data::model::components::summons::PetOf;
 /// A pet's NPC template with its **per-level pet stats substituted in**.
 ///
 /// Java does this at the finalizer level: `MaxHpFinalizer`, `PDefenseFinalizer`,
@@ -149,11 +150,7 @@ pub(crate) fn recompute_servitors(world: &mut World, owner_oid: i32) {
 /// `PetStat.getPAtkSpd`/`getMAtkSpd` while `isHungry()`, and the run and walk
 /// speeds in `Pet.getRunSpeed`/`getWalkSpeed` while `isUncontrollable()`.
 pub(crate) fn recalculate_pet_stats(world: &mut World, pet_oid: i32) {
-    let Some(level) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .map(|p| p.level)
-    else {
+    let Some(level) = world.comp_opt::<PetOf>(pet_oid).map(|p| p.level) else {
         return;
     };
     let Some(npc_id) = npc_template_id(world, pet_oid) else {

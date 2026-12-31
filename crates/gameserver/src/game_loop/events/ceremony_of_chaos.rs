@@ -39,7 +39,6 @@ use crate::game_loop::upkeep::global_vars;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::combat::Immobilized;
-use data::model::components::social::PartyRef;
 use data::model::components::space::InstanceId;
 use data::model::components::stats::{PlayerVitals, Vitals};
 use data::model::event::{CeremonyMatch, CeremonyPhase, CeremonyStep, Challenger};
@@ -479,14 +478,7 @@ fn open_arena(world: &mut World, players: Vec<i32>) {
 /// A nameless challenger without buffs, pet, party or agathion, whole, unseen
 /// and unmoving.
 fn make_ready(world: &mut World, player: i32, position: usize) {
-    if let Some(&PartyRef(party)) = world.objects.get_component::<PartyRef>(&player) {
-        crate::game_loop::party::remove_party_member(
-            world,
-            party,
-            player,
-            crate::game_loop::party::LeaveType::Expelled,
-        );
-    }
+    crate::game_loop::olympiad::matches::expel_from_party(world, player);
     if helpers::is_dead(world, player) {
         death::do_revive(world, player);
     }

@@ -221,6 +221,22 @@ fn run_table(
     }
 }
 
+/// Put the new pet's collar into the player's bag: its object id.
+fn add_collar(world: &mut World, player_oid: i32, collar_item_id: i32) -> Option<i32> {
+    inventory::add_inventory_item(world, player_oid, collar_item_id, 1)?
+        .first()
+        .copied()
+}
+
+/// The exp at which the species that `collar_item_id` summons reaches `level`.
+fn exp_at_level(world: &World, collar_item_id: i32, level: i32) -> i64 {
+    world
+        .data
+        .pet_data
+        .by_item_id(collar_item_id)
+        .map_or(0, |t| t.exp_for_level(level))
+}
+
 /// Port of `Evolve.doEvolve`. `false` on any refusal, which the caller turns
 /// into `evolve_no.htm` — Java has no per-reason message here.
 fn do_evolve(
@@ -289,20 +305,13 @@ fn do_evolve(
     crate::game_loop::servitor::unsummon(world, pet_oid);
     destroy_collar(world, player_oid, collar_object_id);
 
-    let Some(new_collar) = inventory::add_inventory_item(world, player_oid, give, 1)
-        .and_then(|ids| ids.first().copied())
-    else {
+    let Some(new_collar) = add_collar(world, player_oid, give) else {
         return false;
     };
     // "Fix for non-linear baby pet exp": floor the carried exp at the *new*
     // species' exp for `min_level`, so a qualifying pet never lands below the
     // level it evolved at.
-    let floor = world
-        .data
-        .pet_data
-        .by_item_id(give)
-        .map(|t| t.exp_for_level(min_level))
-        .unwrap_or(0);
+    let floor = exp_at_level(world, give, min_level);
     summon_evolved(
         world,
         player_oid,
@@ -351,17 +360,10 @@ fn do_restore(
         sm_ids::S1_DISAPPEARED,
         &[server_packets::SmParam::ItemName(take)],
     );
-    let Some(new_collar) = inventory::add_inventory_item(world, player_oid, give, 1)
-        .and_then(|ids| ids.first().copied())
-    else {
+    let Some(new_collar) = add_collar(world, player_oid, give) else {
         return false;
     };
-    let exp = world
-        .data
-        .pet_data
-        .by_item_id(give)
-        .map(|t| t.exp_for_level(level))
-        .unwrap_or(0);
+    let exp = exp_at_level(world, give, level);
     summon_evolved(
         world,
         player_oid,

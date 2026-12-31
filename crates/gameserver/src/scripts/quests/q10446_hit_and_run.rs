@@ -14,7 +14,6 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
-use network::server_packets::quest_sounds;
 
 const BRUENER: i32 = 33840;
 const NARVA_ORC_PREFECT: i32 = 23322;
@@ -98,13 +97,7 @@ impl QuestScript for Q10446HitAndRun {
         if !ctx.retarget_random_party_member(1, 3) {
             return;
         }
-        let killed = ctx.get_int(KILL_COUNT_VAR) + 1;
-        ctx.set_var(KILL_COUNT_VAR, killed.to_string());
-        if killed >= 10 {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill(ctx, KILL_COUNT_VAR, 10, 2);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

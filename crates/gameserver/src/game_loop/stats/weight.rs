@@ -250,14 +250,7 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     let band = weight_band(load, max, bonus_weight_penalty(world, object_id), diet);
     let level = band.level;
 
-    let current = world
-        .objects
-        .get_component::<components::stats::WeightPenalty>(&object_id)
-        .copied()
-        .unwrap_or_default();
-    // `if (_curWeightPenalty != newWeightPenalty)`: both are set only when
-    // the band moves.
-    if current.level == level {
+    if penalty_band_unmoved(world, object_id, level) {
         return;
     }
 
@@ -294,6 +287,13 @@ pub(crate) fn refresh_weight_penalty(world: &mut World, object_id: i32) {
     // inventory-update helper already sends on every item change.
 }
 
+/// `_curWeightPenalty == newWeightPenalty`: the penalty and the overloaded mark
+/// are set only when the band moves.
+fn penalty_band_unmoved(world: &World, object_id: i32, level: i32) -> bool {
+    let current: components::stats::WeightPenalty = world.comp_or_default(object_id);
+    current.level == level
+}
+
 /// Port of `Pet.refreshOverloaded`, which every pet status update runs: the
 /// same band table over the pet's own bag (held on the owner), with the
 /// owner's `//diet` as the immunity. A changed band swaps the pet's 4270
@@ -325,14 +325,7 @@ pub(crate) fn refresh_pet_weight_penalty(world: &mut World, pet_oid: i32) {
         .is_some_and(|f| f.diet);
     // `(getCurrentLoad() - getBonusWeightPenalty()) * 1000 / maxLoad`.
     let level = penalty_level(load - bonus_weight_penalty(world, pet_oid), max, diet);
-    let current = world
-        .objects
-        .get_component::<components::stats::WeightPenalty>(&pet_oid)
-        .copied()
-        .unwrap_or_default();
-    // `if (_curWeightPenalty != newWeightPenalty)` — the mark only moves with
-    // the band.
-    if current.level == level {
+    if penalty_band_unmoved(world, pet_oid, level) {
         return;
     }
     let effects = penalty_effects(world, level);

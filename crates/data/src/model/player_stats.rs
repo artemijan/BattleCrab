@@ -8,7 +8,9 @@ use crate::player_template::PlayerTemplate;
 use super::Player;
 use super::components::stats::{BaseStats, CombatStats, Speeds, StatModifiers};
 use super::inventory::Inventory;
-use super::stat_finalize::{finalize, finalize_def, finalize_speed, validate};
+use super::stat_finalize::{
+    add_high_level_steps, finalize, finalize_def, finalize_speed, validate,
+};
 use super::stats::{BaseStat, Stat};
 
 /// Equipped-gear contributions to the combat finalizers, summarized from the
@@ -530,31 +532,7 @@ impl Player {
         // above level 69 apply only to the *physical* P{Accuracy,EvasionRate}
         // finalizers for players (the M-variants for players have no steps).
         let level = self.level as f64;
-        // High-level bonus steps from P{Accuracy,EvasionRate}Finalizer: at lv 80
-        // this sums to +12 (11 for >69, +1 for >77).
-        let hi_level_step = |lvl: i32| -> f64 {
-            let mut b = 0.0;
-            if lvl > 69 {
-                b += (lvl - 69) as f64;
-            }
-            if lvl > 77 {
-                b += 1.0;
-            }
-            if lvl > 80 {
-                b += 2.0;
-            }
-            if lvl > 87 {
-                b += 2.0;
-            }
-            if lvl > 92 {
-                b += 1.0;
-            }
-            if lvl > 97 {
-                b += 1.0;
-            }
-            b
-        };
-        let acc_ev_step = hi_level_step(self.level);
+        let acc_ev_step = add_high_level_steps(0.0, self.level);
         combat.accuracy = finalize(
             mods,
             Stat::AccuracyCombat,

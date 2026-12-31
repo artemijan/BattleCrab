@@ -135,6 +135,14 @@ impl EntityStore {
         self.ecs.entity_mut(entity).take::<C>()
     }
 
+    /// Remove several components at once, whichever of them are there. No-op on
+    /// a dead id.
+    pub fn remove_components<B: Bundle>(&mut self, id: &i32) {
+        if let Some(&entity) = self.index.get(id) {
+            self.ecs.entity_mut(entity).remove::<B>();
+        }
+    }
+
     /// Sweep every object that has all of `Q`'s components — the per-tick
     /// system shape (`store.for_each_mut::<(&Movement, &mut Position)>(…)`).
     /// Builds the `QueryState` per call: construction cost scales with the

@@ -9,7 +9,7 @@
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, NO_QUEST, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::scripts::quest_kinds::talk;
 
 pub const QUEST_NAME: &str = "Q00902_ReclaimOurEra";
 
@@ -117,19 +117,9 @@ impl QuestScript for Q00902ReclaimOurEra {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("31340-02.htm".to_string());
-            }
-            ctx.set_state(state::CREATED);
-        }
-        if ctx.is_created() {
-            let page = if ctx.player_level() >= MIN_LEVEL {
-                "31340-01.htm"
-            } else {
-                "31340-03.htm"
-            };
-            return Some(page.to_string());
+        let pages = ["31340-02.htm", "31340-01.htm", "31340-03.htm"];
+        if let Some(page) = talk::daily_offer_from(ctx, MIN_LEVEL, pages) {
+            return Some(page);
         }
         let page = match ctx.cond() {
             1 => "31340-09.html",

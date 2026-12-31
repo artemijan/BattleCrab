@@ -10,7 +10,7 @@
 
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::scripts::quest_kinds::talk;
 
 const STEEL_DOOR_GUILD_BOX: i32 = 37393;
 const MIN_LEVEL: i32 = 76;
@@ -104,29 +104,12 @@ impl QuestScript for WeakeningForces {
         if ctx.is_mage_class() != self.for_mages {
             return Some(self.page("00.htm"));
         }
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some(self.page("06.html"));
-            }
-            ctx.set_state(state::CREATED);
-            // F201 offers the quest on this talk, where Java showed the
-            // no-quest page and checked the start conditions on the next
-            // one; the offer still goes through them.
-            if let Some(page) = self.start_condition_html(ctx) {
-                return Some(page);
-            }
-        }
-        let page = if ctx.is_created() {
-            Some("01.htm")
-        } else {
-            match ctx.cond() {
-                1 => Some("05.html"),
-                2 => Some("08.html"),
-                _ => None,
-            }
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), |page| self.page(page)))
+        // F201 offers the quest on this talk, where Java showed the no-quest
+        // page and checked the start conditions on the next one; the offer
+        // still goes through them.
+        let [done, first, ongoing, ready] =
+            ["06.html", "01.htm", "05.html", "08.html"].map(|page| self.page(page));
+        talk::daily_by_cond(ctx, &done, [&first, &ongoing, &ready])
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

@@ -14,11 +14,7 @@ use network::server_packets::{self};
 /// in the world; a target who has since logged out is not found, and its
 /// logout already took both halves apart ([`on_player_leave_world`]).
 pub(crate) fn handle_snoop_quit(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(gm) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(snooped) = r.read_i32() else {
+    let Some((gm, snooped)) = helpers::player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     // `World.getPlayer(_snoopID) == null` → return, before either side is

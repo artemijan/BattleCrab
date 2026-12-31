@@ -1,11 +1,10 @@
 use super::grant_and_notify;
-use super::magic_success_input;
+use super::support::magic_succeeds;
 use crate::game_loop::helpers::send_sm_bare_to_player as send_sm;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
-use data::model::formulas;
 use data::model::skill::Skill;
 use network::server_packets;
 
@@ -62,17 +61,6 @@ pub(crate) fn apply_spoil(world: &mut World, caster_oid: i32, target_oid: i32, s
     crate::game_loop::npc::ai::faction::faction_call_on_attacked(
         world, target_oid, caster_oid, false,
     );
-}
-
-/// `Formulas.calcMagicSuccess` — the `calcSuccess` of `Spoil` and `Plunder`.
-fn magic_succeeds(world: &mut World, caster_oid: i32, target_oid: i32, skill: &Skill) -> bool {
-    let penalty = world
-        .cfg
-        .npc
-        .skill_chance_penalty_for_lvl_differences
-        .clone();
-    let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
-    formulas::magic::calc_magic_success(&input, world.roll(100))
 }
 
 /// `handlers/skill/effects/Plunder.java` — spoil and sweep a **live** monster
@@ -260,23 +248,11 @@ fn hand_out_sweep(
 /// "You have earned" line (`S2 S1(s)` for a stack of more than one), which is
 /// what `Player.addItem` sends for the `SWEEP` process.
 fn grant_sweep(world: &mut World, looter: i32, item_id: i32, count: i64) {
-    use server_packets::SmParam;
-    use server_packets::sm_ids;
     let Some(client_id) = crate::game_loop::helpers::client_for_player(world, looter) else {
         grant_and_notify(world, looter, &[(item_id, count, 0)]);
         return;
     };
-    let sm = if count > 1 {
-        server_packets::system_message_with(
-            sm_ids::YOU_HAVE_EARNED_S2_S1_S,
-            &[SmParam::ItemName(item_id), SmParam::Long(count)],
-        )
-    } else {
-        server_packets::system_message_with(
-            sm_ids::YOU_HAVE_EARNED_S1,
-            &[SmParam::ItemName(item_id)],
-        )
-    };
+    let sm = crate::game_loop::character::inventory::earned_line(item_id, count);
     let src = data::model::inventory::ItemInstance::detached(0, item_id, count, 0);
     crate::game_loop::character::inventory::give_item_carrying(
         world, client_id, looter, item_id, count, &src, sm,
@@ -329,6 +305,13 @@ pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32)
     hand_out_sweep(world, caster_oid, target_oid, items, true);
 }
 
+/// The level of the player sowing or harvesting, when it is one and the target
+/// is an NPC.
+fn farmer_level(world: &World, caster_oid: i32, target_oid: i32) -> Option<i32> {
+    let player = crate::game_loop::helpers::player(world, caster_oid)?;
+    crate::game_loop::combat::is_npc_oid(target_oid).then_some(player.level)
+}
+
 /// `handlers/effecthandlers/Sow.java` — the manor sow (skill 2097). The Seed
 /// item handler has already flagged the mob (`seed_id`/`seeder_object_id`); on a
 /// live `canBeSown` monster the caster sowed and hasn't yet seeded, roll
@@ -338,20 +321,12 @@ pub(crate) fn apply_sweeper(world: &mut World, caster_oid: i32, target_oid: i32)
 /// false)`, silent), before the roll: the item-skill path that cast the sow
 /// skill never consumes it, a `SEED` item having no consume skill.
 pub(crate) fn apply_sow(world: &mut World, caster_oid: i32, target_oid: i32) {
-    use data::model::Player;
     use data::model::npc::Npc;
     use server_packets::sm_ids;
 
-    let Some(player_level) = world
-        .objects
-        .get_component::<Player>(&caster_oid)
-        .map(|p| p.level)
-    else {
+    let Some(player_level) = farmer_level(world, caster_oid, target_oid) else {
         return;
     };
-    if !crate::game_loop::combat::is_npc_oid(target_oid) {
-        return;
-    }
     let Some((seed_id, seeder, seeded, can_be_sown, target_level, skill_ids)) = world
         .objects
         .get_component::<Npc>(&target_oid)
@@ -494,20 +469,12 @@ pub(crate) fn calc_sow_success(
 /// harvester in the "S2 S1" one, and gives the party line its count before the
 /// item; here both go by the crop and its count, as they mean to.
 pub(crate) fn apply_harvesting(world: &mut World, caster_oid: i32, target_oid: i32) {
-    use data::model::Player;
     use data::model::npc::Npc;
     use server_packets::sm_ids;
 
-    let Some(player_level) = world
-        .objects
-        .get_component::<Player>(&caster_oid)
-        .map(|p| p.level)
-    else {
+    let Some(player_level) = farmer_level(world, caster_oid, target_oid) else {
         return;
     };
-    if !crate::game_loop::combat::is_npc_oid(target_oid) {
-        return;
-    }
     let dead = world
         .objects
         .get_component::<Vitals>(&target_oid)

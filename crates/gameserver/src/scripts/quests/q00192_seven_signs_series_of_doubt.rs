@@ -9,6 +9,7 @@
 //! its own page, not Croop's.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::seven_signs;
 
 pub const QUEST_NAME: &str = "Q00192_SevenSignsSeriesOfDoubt";
 
@@ -110,12 +111,7 @@ impl QuestScript for Q00192SevenSignsSeriesOfDoubt {
             }
             "30191-02.html" => ctx.is_cond(7) && has(ctx, CROOPS_LETTER),
             "reward" if ctx.is_cond(7) && has(ctx, CROOPS_LETTER) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some("level_check.html".to_string());
-                }
-                ctx.add_exp_and_sp(52518015, 5817677);
-                ctx.exit_quest(false, true);
-                return Some("30191-03.html".to_string());
+                return Some(seven_signs::finish_chapter(ctx, MIN_LEVEL, "30191-03.html"));
             }
             _ => false,
         };

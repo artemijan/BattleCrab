@@ -178,7 +178,7 @@ pub(crate) fn broadcast_social_action(world: &mut World, oid: i32, action_id: i3
 /// Resolve `Formulas.calcMagicSuccess`' inputs for a cast. `penalty` is the
 /// caller-owned backing store for the config penalty table (the struct borrows
 /// it), since `world` is re-borrowed mutably for the roll.
-pub(crate) fn magic_success_input<'a>(
+fn magic_success_input<'a>(
     world: &World,
     caster_oid: i32,
     target_oid: i32,
@@ -244,6 +244,23 @@ pub(crate) fn magic_success_input<'a>(
     }
 }
 
+/// `Formulas.calcMagicSuccess`, one roll of it — also the `calcSuccess` of
+/// `Spoil` and `Plunder`.
+pub(super) fn magic_succeeds(
+    world: &mut World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+) -> bool {
+    let penalty = world
+        .cfg
+        .npc
+        .skill_chance_penalty_for_lvl_differences
+        .clone();
+    let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
+    formulas::magic::calc_magic_success(&input, world.roll(100))
+}
+
 /// `Formulas.calcMagicDam`'s `ALT_GAME_MAGICFAILURES` block: roll
 /// `calcMagicSuccess`, and on a miss roll it a *second* time to pick between
 /// half damage and a flat 1, messaging both sides the way Java does.
@@ -263,17 +280,7 @@ pub(crate) fn roll_magic_failure(
 ) -> formulas::magic::MagicFailure {
     use server_packets::{SmParam, sm_ids};
 
-    if !world.cfg.character.magic_failures {
-        return formulas::magic::MagicFailure::None;
-    }
-
-    let penalty = world
-        .cfg
-        .npc
-        .skill_chance_penalty_for_lvl_differences
-        .clone();
-    let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
-    if formulas::magic::calc_magic_success(&input, world.roll(100)) {
+    if !world.cfg.character.magic_failures || magic_succeeds(world, caster_oid, target_oid, skill) {
         return formulas::magic::MagicFailure::None;
     }
 
@@ -289,8 +296,7 @@ pub(crate) fn roll_magic_failure(
     let outcome = if caster_is_player {
         // Java re-runs `calcMagicSuccess` here — an independent second roll,
         // not a reuse of the first one's result.
-        let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
-        if formulas::magic::calc_magic_success(&input, world.roll(100)) {
+        if magic_succeeds(world, caster_oid, target_oid, skill) {
             // Salvation's `calcMagicDam` says `YOUR_ATTACK_HAS_FAILED` for the
             // halved hit (round 7: the port said 2280, which is
             // `calcManaDam`'s line — see [`roll_mana_failure`]); a drain says
@@ -350,16 +356,7 @@ pub(crate) fn roll_mana_failure(
     use commons::system_messages::generated::{
         C1_WEAKLY_RESISTED_C2_S_MAGIC, DAMAGE_IS_DECREASED_BECAUSE_C1_RESISTED_C2_S_MAGIC,
     };
-    if !world.cfg.character.magic_failures {
-        return formulas::magic::MagicFailure::None;
-    }
-    let penalty = world
-        .cfg
-        .npc
-        .skill_chance_penalty_for_lvl_differences
-        .clone();
-    let input = magic_success_input(world, caster_oid, target_oid, skill, &penalty);
-    if formulas::magic::calc_magic_success(&input, world.roll(100)) {
+    if !world.cfg.character.magic_failures || magic_succeeds(world, caster_oid, target_oid, skill) {
         return formulas::magic::MagicFailure::None;
     }
     let is_player = |oid: i32| world.objects.has_component::<data::model::Player>(&oid);

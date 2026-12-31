@@ -101,6 +101,19 @@ pub(crate) fn find_buff(
     buffs.0.iter().find(|&b| test(b))
 }
 
+/// The `BuffInfo` of `skill_id` that `effector` landed: each caster's copy of a
+/// skill is its own.
+pub(crate) fn buff_from(
+    world: &World,
+    object_id: i32,
+    skill_id: i32,
+    effector: i32,
+) -> Option<&ActiveBuff> {
+    find_buff(world, object_id, |b| {
+        b.skill_id == skill_id && b.effector_oid == effector
+    })
+}
+
 /// Java `Creature.getEffectList().isAffectedBySkill(id)` — whether a specific
 /// skill's buff is currently up, by skill id and ignoring its level.
 ///
@@ -236,6 +249,20 @@ pub(crate) fn is_physical_muted(world: &World, object_id: i32) -> bool {
     flags_of(world, object_id) & effect_flag::PHYSICAL_MUTED != 0
 }
 
+/// Whether the mute that fits the skill holds its caster: silence for a magic
+/// skill, the physical one for the rest, neither for a static one.
+pub(crate) fn is_muted_for(
+    world: &World,
+    object_id: i32,
+    skill: &data::model::skill::Skill,
+) -> bool {
+    match skill.magic_type {
+        2 => false,
+        1 => is_muted(world, object_id),
+        _ => is_physical_muted(world, object_id),
+    }
+}
+
 /// Java `Creature.isMpBlocked()` — MP cannot be drained *or restored* while
 /// this is up.
 ///
@@ -312,6 +339,13 @@ pub(crate) fn all_skills_disabled(world: &World, object_id: i32) -> bool {
         .objects
         .has_component::<data::model::components::combat::SkillsDisabled>(&object_id)
         || is_blocked_from_actions(world, object_id)
+}
+
+/// `isAllSkillsDisabled() || isCastingNow()`: the gate Java's intentions and
+/// thinks open with.
+pub(crate) fn skills_disabled_or_casting(world: &World, object_id: i32) -> bool {
+    all_skills_disabled(world, object_id)
+        || world.has::<data::model::components::combat::Casting>(object_id)
 }
 
 pub(crate) fn is_movement_disabled(world: &World, object_id: i32) -> bool {

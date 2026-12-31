@@ -1318,10 +1318,7 @@ pub(crate) fn handle_request_change_to_awakened_class(
     client_id: u32,
     body: &[u8],
 ) {
-    let Some(change) = commons::network::PacketReader::new(body).read_i32() else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, change)) = helpers::player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     if change != 1 {

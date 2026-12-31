@@ -465,6 +465,11 @@ pub(crate) fn enter(world: &mut World, player: i32, instance_id: i32) {
     {
         remove_player_buffs(world, player);
     }
+    teleport_to_entrance(world, player, template_id);
+}
+
+/// Put `player` at an enter location of the template, if it has one.
+fn teleport_to_entrance(world: &mut World, player: i32, template_id: i32) {
     let loc = world
         .data
         .instance_templates
@@ -583,6 +588,14 @@ fn arm_empty_destroy(world: &mut World, instance_id: i32, template_id: i32) {
     }
 }
 
+/// Whether `player` was let into the instance, not only tagged with its id.
+fn is_member(world: &World, player: i32, instance_id: i32) -> bool {
+    world
+        .instances
+        .get(instance_id)
+        .is_some_and(|i| i.members.contains_key(&player))
+}
+
 /// `WorldObject.setInstance(null)` for a player: take them out of the instance
 /// they are in, without moving them. This is what a teleport with a null
 /// instance does in Java (`RequestRestartPoint`, the `Escape` and `Teleport`
@@ -594,11 +607,7 @@ pub(crate) fn leave(world: &mut World, player: i32) {
     if instance_id == 0 {
         return;
     }
-    let member = world
-        .instances
-        .get(instance_id)
-        .is_some_and(|i| i.members.contains_key(&player));
-    if !member {
+    if !is_member(world, player, instance_id) {
         // A tag another system put there (an Olympiad arena, a duel): there
         // is no membership to settle, the player is just back in the overworld.
         world.objects.remove_component::<InstanceId>(&player);
@@ -803,10 +812,7 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
     if instance_id == 0 {
         return;
     }
-    let member = world
-        .instances
-        .get(instance_id)
-        .is_some_and(|i| i.members.contains_key(&player));
+    let member = is_member(world, player, instance_id);
     if world.cfg.general.restore_player_instance {
         // `removePlayer`, keeping the origin for the login that restores them.
         let origin = world
@@ -836,14 +842,8 @@ pub(crate) fn on_player_logout(world: &mut World, player: i32) {
     // Off: park them at the exit location so the stored position is somewhere
     // that still exists next time.
     let (template_id, dest) = leave_instance(world, player, instance_id);
-    if let Some((x, y, z)) = dest
-        && let Some(pos) = world
-            .objects
-            .get_component_mut::<data::model::components::space::Position>(&player)
-    {
-        pos.x = x;
-        pos.y = y;
-        pos.z = z;
+    if let Some(place) = dest {
+        crate::game_loop::space::position::write_position(world, player, place);
     }
     if member {
         world.instances.cancel_eject_dead(player);
@@ -1490,13 +1490,5 @@ fn teleport_in(world: &mut World, player: i32, instance_id: i32) {
         .instances
         .get(instance_id)
         .map_or(0, |i| i.template_id);
-    let loc = world
-        .data
-        .instance_templates
-        .get(template_id)
-        .cloned()
-        .and_then(|t| t.enter_location(|n| world.roll(n)));
-    if let Some((x, y, z, heading)) = loc {
-        crate::game_loop::death::teleport_player_headed(world, player, x, y, z, heading);
-    }
+    teleport_to_entrance(world, player, template_id);
 }

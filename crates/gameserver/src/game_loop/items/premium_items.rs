@@ -1,7 +1,7 @@
 //! The Dimensional Merchant's item mailbox (`character_premium_items`):
 //! `ExGetPremiumItemList` shows it, `RequestWithDrawPremiumItem` takes from it.
 
-use crate::game_loop::helpers::{send_sm_bare_to_client, send_to_client};
+use crate::game_loop::helpers::{player_and_fields, send_sm_bare_to_client, send_to_client};
 use crate::game_loop::world::World;
 use data::model::components::social::PremiumItems;
 use data::model::inventory::Inventory;
@@ -46,12 +46,9 @@ pub(crate) fn inventory_under_90(world: &World, player: i32) -> bool {
 
 /// `RequestWithDrawPremiumItem`.
 pub(crate) fn handle_request_withdraw_premium_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(item_num), Some(char_id), Some(count)) = (r.read_i32(), r.read_i32(), r.read_i64())
+    let Some((player, (item_num, char_id, count))) =
+        player_and_fields::<(i32, i32, i64)>(world, client_id, body)
     else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
         return;
     };
     if count < 1 {

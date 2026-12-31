@@ -15,12 +15,12 @@
 //!
 //! The pages are the Altar of Evil mission's (562), down to the names.
 
+use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quests::isle_of_souls_dailies as dailies;
 use crate::scripts::quests::q10386_mysterious_journey::MYSTERIOUS_JOURNEY;
 use crate::scripts::quests::q10387_soulless_one::SOULLESS_ONE;
 use data::enums::Faction;
-use data::model::quest::state;
 
 const PENNY: i32 = 34413;
 const HESED: i32 = 33780;
@@ -182,14 +182,10 @@ impl QuestScript for IsleOfSoulsMission {
         if ctx.is_completed() && !self.daily {
             return Some(ctx.already_completed_html());
         }
-        if ctx.is_completed() && ctx.npc_id == PENNY {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if ctx.npc_id == PENNY
+            && let Some(page) = ctx.done_today(DONE_FOR_TODAY)
+        {
+            return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (PENNY, _) if ctx.is_created() => "34413-01.htm",

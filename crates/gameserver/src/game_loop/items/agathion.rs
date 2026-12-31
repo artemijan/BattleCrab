@@ -95,17 +95,8 @@ fn revoke(world: &mut World, player_oid: i32, item_id: i32, enchant: i32) -> boo
     if skill_ids.is_empty() {
         return false;
     }
-    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-        for id in &skill_ids {
-            o.0.remove(id);
-        }
-    }
-    crate::game_loop::stats::context::with_stat_ctx(world, player_oid, |ctx| {
-        for &id in &skill_ids {
-            ctx.remove(id);
-        }
-    });
-    crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
+    super::item_skills::forget_option_skills(world, player_oid, &skill_ids);
+    super::item_skills::drop_skill_buffs(world, player_oid, &skill_ids);
     true
 }
 

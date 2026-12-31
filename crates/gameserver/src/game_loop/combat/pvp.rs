@@ -403,14 +403,10 @@ pub(crate) fn faction_guard_hostile(world: &World, player_oid: i32, guard_oid: i
 /// `PK_PROTECT` abnormal Blessing of Protection (5182) lands, and a PVP zone
 /// on the target suspends the whole thing — exactly Java's four conditions.
 pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32) -> bool {
-    let a = acting_player(world, actor);
-    let t = acting_player(world, target);
-    let (Some(ap), Some(tp)) = (
-        world.objects.get_component::<Player>(&a),
-        world.objects.get_component::<Player>(&t),
-    ) else {
+    let Some((ap, tp)) = acting_players(world, actor, target) else {
         return false;
     };
+    let (a, t) = (ap.object_id, tp.object_id);
     if crate::game_loop::space::zones::has_zone_flag(world, t, data::zone_data::ZoneKind::Pvp) {
         return false;
     }
@@ -428,12 +424,7 @@ pub(crate) fn protection_blessing_blocks(world: &World, actor: i32, target: i32)
 /// **either** side is at level 20 or below — Java's two methods differ, and
 /// both are kept as written.
 pub(crate) fn cursed_weapon_blocks(world: &World, actor: i32, target: i32, cast: bool) -> bool {
-    let a = acting_player(world, actor);
-    let t = acting_player(world, target);
-    let (Some(ap), Some(tp)) = (
-        world.objects.get_component::<Player>(&a),
-        world.objects.get_component::<Player>(&t),
-    ) else {
+    let Some((ap, tp)) = acting_players(world, actor, target) else {
         return false;
     };
     let target_cursed = tp.cursed_weapon_equipped_id != 0;
@@ -442,6 +433,15 @@ pub(crate) fn cursed_weapon_blocks(world: &World, actor: i32, target: i32, cast:
     } else {
         (target_cursed && ap.level <= 20) || (ap.cursed_weapon_equipped_id != 0 && tp.level <= 20)
     }
+}
+
+/// Both ends of an action as players, each through [`acting_player`]; `None`
+/// when either has none behind it.
+fn acting_players(world: &World, actor: i32, target: i32) -> Option<(&Player, &Player)> {
+    Some((
+        world.comp_opt(acting_player(world, actor))?,
+        world.comp_opt(acting_player(world, target))?,
+    ))
 }
 
 pub(crate) fn acting_player(world: &World, object_id: i32) -> i32 {

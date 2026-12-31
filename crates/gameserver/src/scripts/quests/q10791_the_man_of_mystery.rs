@@ -18,8 +18,8 @@ use crate::game_loop::quests::tables::{
     When::{At, Between, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10790_a_mercenary_helper::{ERTHEIA, MARAUDER, MAX_LEVEL, MIN_LEVEL};
-use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10791_TheManOfMystery";
 
@@ -198,21 +198,13 @@ impl Q10791TheManOfMystery {
             if !ctx.is_cond(2) {
                 return;
             }
-            if ctx.get_int(&captains) < 1 {
-                ctx.set_var(&captains, "1".to_string());
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
+            kills::count_up_to(ctx, &captains, 1);
             ctx.set_cond(1, false);
             ctx.set_cond(3, true);
             return;
         }
-        let mut kills = ctx.get_int(&cocoons);
-        if kills < 5 {
-            kills += 1;
-            ctx.set_var(&cocoons, kills.to_string());
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
-        if kills >= 5 && ctx.cond() < 3 {
+        let broken = kills::count_up_to(ctx, &cocoons, 5);
+        if broken >= 5 && ctx.cond() < 3 {
             Self::call_captain(ctx);
             ctx.set_cond(2, false);
         }

@@ -8,9 +8,10 @@ use super::npc_template_id;
 use super::pet_of;
 use super::recalculate_pet_stats;
 use super::send_pet_info;
-use crate::game_loop::helpers::is_dead;
+use crate::game_loop::helpers::{is_dead, restore_hp_mp};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
+use data::model::components::summons::PetOf;
 use network::server_packets;
 use tracing::warn;
 /// The owner's share of a kill's exp/sp, and the pet's cut, as Java's
@@ -165,6 +166,14 @@ pub(super) fn add_exp(world: &mut World, owner_oid: i32, pet_oid: i32, amount: i
     true
 }
 
+/// `setCurrentHp(getMaxHp())` / `setCurrentMp(getMaxMp())`, which do nothing on
+/// a dead summon.
+fn refill_if_alive(world: &mut World, summon_oid: i32) {
+    if !is_dead(world, summon_oid) {
+        restore_hp_mp(world, summon_oid);
+    }
+}
+
 /// Java `PetStat.addLevel(value)` over `PlayableStat.addLevel`: change the
 /// level by `value`, and on an increase refill HP/MP and play the animation.
 fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_level: i32) {
@@ -203,16 +212,7 @@ fn add_level(world: &mut World, owner_oid: i32, pet_oid: i32, value: i32, max_le
     // The new level's stat row is what makes levelling mean anything.
     recalculate_pet_stats(world, pet_oid);
     if increased {
-        // `setCurrentHp(getMaxHp())` / `setCurrentMp(getMaxMp())`, which do
-        // nothing on a dead pet.
-        if !is_dead(world, pet_oid)
-            && let Some(v) = world
-                .objects
-                .get_component_mut::<data::model::components::stats::Vitals>(&pet_oid)
-        {
-            v.cur_hp = v.max_hp as f64;
-            v.cur_mp = v.max_mp as f64;
-        }
+        refill_if_alive(world, pet_oid);
         // Java sends no system message for a pet level — just the animation.
         let pkt = server_packets::social_action(pet_oid, SOCIAL_LEVEL_UP);
         broadcast::broadcast_including_self(world, owner_oid, &pkt);
@@ -317,14 +317,7 @@ pub(crate) fn admin_add_servitor_level(
     if !increased {
         return;
     }
-    if !is_dead(world, servitor_oid)
-        && let Some(v) = world
-            .objects
-            .get_component_mut::<data::model::components::stats::Vitals>(&servitor_oid)
-    {
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
-    }
+    refill_if_alive(world, servitor_oid);
     send_pet_info(world, owner_oid, servitor_oid, PetInfoKind::Default);
     super::broadcast_summon_info(world, servitor_oid, false);
 }
@@ -347,11 +340,7 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
     else {
         return;
     };
-    let Some(pet_level) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .map(|p| p.level)
-    else {
+    let Some(pet_level) = world.comp_opt::<PetOf>(pet_oid).map(|p| p.level) else {
         return;
     };
     let Some(t) = npc_template_id(world, pet_oid).and_then(|id| world.data.pet_data.get(id)) else {
@@ -372,16 +361,7 @@ pub(crate) fn sync_pet_level_with_owner(world: &mut World, owner_oid: i32) {
         p.fed = p.fed.min(max_fed);
     }
     recalculate_pet_stats(world, pet_oid);
-    // `setCurrentHp(getMaxHp())` / `setCurrentMp(getMaxMp())`, which do
-    // nothing on a dead pet.
-    if !is_dead(world, pet_oid)
-        && let Some(v) = world
-            .objects
-            .get_component_mut::<data::model::components::stats::Vitals>(&pet_oid)
-    {
-        v.cur_hp = v.max_hp as f64;
-        v.cur_mp = v.max_mp as f64;
-    }
+    refill_if_alive(world, pet_oid);
     let pkt = server_packets::social_action(pet_oid, SOCIAL_LEVEL_UP);
     broadcast::broadcast_including_self(world, owner_oid, &pkt);
     sync_collar_enchant(world, owner_oid, pet_oid);

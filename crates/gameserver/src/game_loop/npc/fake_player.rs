@@ -442,14 +442,8 @@ fn live_creatures_in_range(world: &World, npc: i32, range: f64) -> Vec<i32> {
         oid != npc
             && helpers::instance_of(world, oid) == instance
             && !helpers::is_dead(world, oid)
-            && crate::game_loop::space::position::maybe_position(world, oid).is_some_and(|p| {
-                let (dx, dy, dz) = (
-                    f64::from(p.x - me.x),
-                    f64::from(p.y - me.y),
-                    f64::from(p.z - me.z),
-                );
-                dx * dx + dy * dy + dz * dz <= range * range
-            })
+            && crate::game_loop::space::position::maybe_position(world, oid)
+                .is_some_and(|p| p.distance_3d(&me) <= range)
     };
     let mut out: Vec<i32> = world
         .players_visible_from(region)

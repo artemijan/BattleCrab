@@ -108,6 +108,18 @@ pub(super) fn check_hate(world: &mut World, npc_oid: i32) {
     }
 }
 
+/// `Attackable.stopHating(target)`: the hate drops to nothing, the entry and
+/// its damage stay.
+pub(crate) fn stop_hating(world: &mut World, npc_oid: i32, target: i32) {
+    if let Some(info) = world
+        .objects
+        .get_component_mut::<AggroList>(&npc_oid)
+        .and_then(|a| a.0.get_mut(&target))
+    {
+        info.hate = 0.0;
+    }
+}
+
 /// `Attackable.getHating(target)`, the hate `thinkActive` weighs its
 /// most-hated pick by. A player hidden, invulnerable or spawn-protected, and
 /// any attacker no longer spawned or hidden, is struck off the list (0); an
@@ -123,13 +135,7 @@ pub(crate) fn get_hating(world: &mut World, npc_oid: i32, target: i32) -> f64 {
             0.0
         }
         Hating::Stopped => {
-            if let Some(info) = world
-                .objects
-                .get_component_mut::<AggroList>(&npc_oid)
-                .and_then(|a| a.0.get_mut(&target))
-            {
-                info.hate = 0.0;
-            }
+            stop_hating(world, npc_oid, target);
             0.0
         }
     }

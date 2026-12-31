@@ -7,7 +7,7 @@
 use super::opcodes;
 use commons::network::{
     Field::{I32, Str},
-    Opcode,
+    Opcode, PacketWriter,
 };
 
 use data::item_data::template::ItemTemplate;
@@ -16,6 +16,19 @@ use data::model::inventory::ItemInstance;
 /// `WareHouseDepositList`/`WareHouseWithdrawalList` `whType` values.
 pub const WH_TYPE_PRIVATE: i16 = 1;
 pub const WH_TYPE_CLAN: i16 = 2;
+
+/// The items a player can hand over, each row followed by its object id.
+/// `writeItem(Item)`: `Item.isAvailable()` on the player who owns them.
+fn write_offered_items(
+    w: &mut PacketWriter,
+    items: &[(&ItemInstance, &ItemTemplate)],
+    owner: &crate::enter_world::OwnerRows,
+) {
+    for (item, template) in items {
+        crate::enter_world::write_item_row(w, item, template, false, owner);
+        w.write_i32(item.object_id);
+    }
+}
 
 /// `serverpackets/WareHouseDepositList` — the deposit window: the inventory
 /// items that can go into the warehouse and the player's adena. `wh_type` is
@@ -34,11 +47,7 @@ pub fn warehouse_deposit_list(
     if send_type == 2 {
         w.write_i32(i32::from(wh_type));
         w.write_i32(items.len() as i32);
-        // `writeItem(Item)`: `Item.isAvailable()` on the depositor.
-        for (item, template) in items {
-            crate::enter_world::write_item_row(&mut w, item, template, false, owner);
-            w.write_i32(item.object_id);
-        }
+        write_offered_items(&mut w, items, owner);
     } else {
         w.write_i16(wh_type);
         w.write_i64(adena);
@@ -104,10 +113,7 @@ pub fn package_sendable_list(
     if send_type == 2 {
         w.write_i32(items.len() as i32);
         w.write_i32(items.len() as i32);
-        for (item, template) in items {
-            crate::enter_world::write_item_row(&mut w, item, template, false, owner);
-            w.write_i32(item.object_id);
-        }
+        write_offered_items(&mut w, items, owner);
     } else {
         w.write_i32(recipient_object_id);
         w.write_i64(adena);

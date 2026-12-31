@@ -295,6 +295,25 @@ pub(super) fn admin_destroy_items(
     crate::game_loop::character::player_info::broadcast_user_info(world, object_id);
 }
 
+/// The `GMViewItemList` window over `owner`'s inventory, for the GM.
+fn show_items_of(world: &World, client_id: u32, owner: i32) {
+    let limit = crate::game_loop::stats::weight::inventory_limit(world, owner);
+    if let Some(inv) = world.objects.get_component::<Inventory>(&owner) {
+        let name = player_name_or_empty(world, owner);
+        let unavailable =
+            crate::game_loop::items::conditions::owner_rows(world, owner, inv.items());
+        let pkt = network::enter_world::gm_view_item_list(
+            1,
+            &name,
+            inv,
+            &world.data,
+            limit,
+            &unavailable,
+        );
+        send_to_client(world, client_id, pkt);
+    }
+}
+
 /// `AdminCreateItem`'s `//use_item <objectId>`, which `UseItem` sends for a
 /// GM's click on an item that is not theirs (a `GMViewItemList` window): the
 /// owner equips or uses it, and the GM gets the refreshed list.
@@ -337,21 +356,7 @@ pub(super) fn admin_use_item(world: &mut World, client_id: u32, args: &[&str]) {
     } else {
         crate::game_loop::items::use_etc_item(world, owner_client, owner, item_oid);
     }
-    let limit = crate::game_loop::stats::weight::inventory_limit(world, owner);
-    if let Some(inv) = world.objects.get_component::<Inventory>(&owner) {
-        let name = player_name_or_empty(world, owner);
-        let unavailable =
-            crate::game_loop::items::conditions::owner_rows(world, owner, inv.items());
-        let pkt = network::enter_world::gm_view_item_list(
-            1,
-            &name,
-            inv,
-            &world.data,
-            limit,
-            &unavailable,
-        );
-        send_to_client(world, client_id, pkt);
-    }
+    show_items_of(world, client_id, owner);
 }
 
 /// `AdminCreateItem`'s `//delete_item <objectId> [count]` — destroy part or all
@@ -401,21 +406,7 @@ pub(super) fn admin_delete_item(world: &mut World, client_id: u32, args: &[&str]
     // The owner's own client needs the InventoryUpdate; the GM gets the same
     // refreshed item list Java answers with.
     inventory::send_inventory_update(world, owner, vec![change]);
-    let limit = crate::game_loop::stats::weight::inventory_limit(world, owner);
-    if let Some(inv) = world.objects.get_component::<Inventory>(&owner) {
-        let name = player_name_or_empty(world, owner);
-        let unavailable =
-            crate::game_loop::items::conditions::owner_rows(world, owner, inv.items());
-        let pkt = network::enter_world::gm_view_item_list(
-            1,
-            &name,
-            inv,
-            &world.data,
-            limit,
-            &unavailable,
-        );
-        send_to_client(world, client_id, pkt);
-    }
+    show_items_of(world, client_id, owner);
     crate::game_loop::character::player_info::broadcast_user_info(world, owner);
     send_message(world, client_id, "Item deleted.");
 }
@@ -497,20 +488,7 @@ pub(super) fn admin_delete_quest_item(
         return;
     }
     inventory::send_inventory_update(world, target, changes);
-    let limit = crate::game_loop::stats::weight::inventory_limit(world, target);
-    if let Some(inv) = world.objects.get_component::<Inventory>(&target) {
-        let unavailable =
-            crate::game_loop::items::conditions::owner_rows(world, target, inv.items());
-        let pkt = network::enter_world::gm_view_item_list(
-            1,
-            &name,
-            inv,
-            &world.data,
-            limit,
-            &unavailable,
-        );
-        send_to_client(world, client_id, pkt);
-    }
+    show_items_of(world, client_id, target);
     crate::game_loop::character::player_info::broadcast_user_info(world, target);
     send_message(
         world,

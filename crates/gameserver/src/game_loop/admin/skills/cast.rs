@@ -165,15 +165,8 @@ fn admin_do_cast(
         send_sm_bare_to_client(world, client_id, sm_ids::NOT_ENOUGH_HP);
         return false;
     }
-    if skill.magic_type != 2 {
-        let muted = if skill.magic_type == 1 {
-            crate::game_loop::skills::abnormal::is_muted(world, gm)
-        } else {
-            crate::game_loop::skills::abnormal::is_physical_muted(world, gm)
-        };
-        if muted {
-            return false;
-        }
+    if crate::game_loop::skills::abnormal::is_muted_for(world, gm, skill) {
+        return false;
     }
     // The weapon-skill lock spares a GM, and only GMs reach this command.
     if skill.item_consume_id > 0 && skill.item_consume_count > 0 {

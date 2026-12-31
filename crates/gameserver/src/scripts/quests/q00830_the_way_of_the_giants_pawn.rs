@@ -101,22 +101,7 @@ impl QuestScript for Q00830TheWayOfTheGiantsPawn {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let range = ctx.world.cfg.character.alt_party_range;
-        for player in ctx.players_for_each(true, false) {
-            if !ctx.in_range_of_npc(player, range, true) {
-                continue;
-            }
-            ctx.retarget(player);
-            if !ctx.is_cond(1) {
-                continue;
-            }
-            let killed = ctx.memo_state() + 1;
-            ctx.set_memo_state(killed);
-            if killed >= 45 {
-                ctx.set_cond(2, true);
-            }
-            ctx.send_npc_log_list();
-        }
+        kills::each_near(ctx, |ctx| kills::count_in_memo(ctx, 45));
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

@@ -35,7 +35,7 @@ use network::server_packets;
 
 use crate::game_loop::world::World;
 
-use crate::game_loop::helpers::stat_mul;
+use crate::game_loop::helpers::{stat_add, stat_mul};
 
 pub(crate) mod attack;
 mod damage;
@@ -60,7 +60,8 @@ pub(crate) use damage_message::send_damage_message;
 
 use crate::game_loop::net::broadcast;
 pub(crate) use intent::{
-    ai_target::ai_target, ai_target::cast_target_reachable, ai_target::gone_target_spot,
+    ai_target::ai_target, ai_target::cast_target_reachable, ai_target::clear_player_ai,
+    ai_target::forget_queued_actions, ai_target::gone_target_spot,
     ai_target::keep_leaving_target_spot, ai_target::player_forget_object,
     ai_target::players_forget_object, ai_target::set_player_idle_intention, attack_intent,
     chase::arm_arrived_revalidate, chase::arrived_revalidate, chase::pawn_destination,
@@ -128,6 +129,32 @@ pub(crate) struct Combatant {
     /// `getSecondaryWeaponItem()` is a non-sigil armour piece: Java's
     /// `calcShldUse` returns before any roll without one.
     pub holds_shield: bool,
+}
+
+impl Combatant {
+    /// Where it stands.
+    pub(crate) fn position(&self) -> Position {
+        Position {
+            x: self.x,
+            y: self.y,
+            z: self.z,
+            heading: self.heading,
+        }
+    }
+}
+
+/// The hit chance's condition bonus: height, the side hit from and night.
+pub(crate) fn hit_condition(
+    world: &World,
+    attacker: &Combatant,
+    target: &Combatant,
+    position: data::model::movement::Position,
+) -> f64 {
+    // `World::now_millis` rather than the free function: the night flag is a
+    // decision the client can observe, and tests pin the clock with it.
+    let is_night = data::model::game_time::is_night_at(world.now_millis());
+    let bonus = &world.data.hit_condition_bonus;
+    bonus.condition_bonus(attacker.z, target.z, position, is_night)
 }
 
 /// A door's collision radius (the gate carries no `Collision` component):
@@ -312,30 +339,50 @@ pub(crate) fn crit_damage_auto(
     target_oid: i32,
     position: movement::Position,
 ) -> formulas::physical::CritDamage {
-    use data::model::components::stats::StatModifiers;
-    use data::model::stats::Stat;
-    let attacker = world.objects.get_component::<StatModifiers>(&attacker_oid);
-    let target = world.objects.get_component::<StatModifiers>(&target_oid);
-    // `getValue(stat, 1)` / `getValue(stat, 0)`: the mul map defaults to 1.0
-    // and the add map to 0.0, so an actor with no `StatModifiers` at all (most
-    // NPCs) yields Java's stat-free `2.0` / `0.0` — what the whole port
-    // hard-coded before this slice.
-    let mul_of =
-        |m: Option<&StatModifiers>, s: Stat| m.and_then(|m| m.mul.get(&s).copied()).unwrap_or(1.0);
-    let add_of =
-        |m: Option<&StatModifiers>, s: Stat| m.and_then(|m| m.add.get(&s).copied()).unwrap_or(0.0);
-    let position_mul = attacker
-        .map(|m| m.position_value(Stat::CriticalDamage, position))
-        .unwrap_or(1.0);
+    let stats = CritDamageStats::read(world, attacker_oid, target_oid, position);
     formulas::physical::CritDamage {
         mul: formulas::physical::crit_damage_mul(
-            mul_of(attacker, Stat::CriticalDamage) * position_mul,
-            mul_of(target, Stat::DefenceCriticalDamage),
+            stats.mul * stats.position_mul,
+            stats.vulnerability,
         ),
-        add: formulas::physical::crit_damage_add(
-            add_of(attacker, Stat::CriticalDamageAdd),
-            add_of(target, Stat::DefenceCriticalDamageAdd),
-        ),
+        add: formulas::physical::crit_damage_add(stats.add, stats.defence_add),
+    }
+}
+
+/// The modifiers `calcCritDamage` and `calcBlowDamage` read off both ends of a
+/// critical hit.
+struct CritDamageStats {
+    /// The attacker's `CRITICAL_DAMAGE`, and the same for where it stands.
+    mul: f64,
+    position_mul: f64,
+    /// The target's `DEFENCE_CRITICAL_DAMAGE`.
+    vulnerability: f64,
+    /// `CRITICAL_DAMAGE_ADD` against `DEFENCE_CRITICAL_DAMAGE_ADD`.
+    add: f64,
+    defence_add: f64,
+}
+
+impl CritDamageStats {
+    /// `getValue(stat, 1)` / `getValue(stat, 0)`: the mul map defaults to 1.0
+    /// and the add map to 0.0, so an actor with no `StatModifiers` at all (most
+    /// NPCs) yields Java's stat-free `2.0` / `0.0`.
+    fn read(
+        world: &World,
+        attacker_oid: i32,
+        target_oid: i32,
+        position: movement::Position,
+    ) -> Self {
+        use data::model::components::stats::StatModifiers;
+        use data::model::stats::Stat;
+        Self {
+            mul: stat_mul(world, attacker_oid, Stat::CriticalDamage),
+            position_mul: world.comp_or(attacker_oid, 1.0, |m: &StatModifiers| {
+                m.position_value(Stat::CriticalDamage, position)
+            }),
+            vulnerability: stat_mul(world, target_oid, Stat::DefenceCriticalDamage),
+            add: stat_add(world, attacker_oid, Stat::CriticalDamageAdd),
+            defence_add: stat_add(world, target_oid, Stat::DefenceCriticalDamageAdd),
+        }
     }
 }
 
@@ -349,28 +396,16 @@ pub(crate) fn blow_crit_damage(
     target_oid: i32,
     position: movement::Position,
 ) -> formulas::physical::BlowCritDamage {
-    use data::model::components::stats::StatModifiers;
-    use data::model::stats::Stat;
-    let attacker = world.objects.get_component::<StatModifiers>(&attacker_oid);
-    let target = world.objects.get_component::<StatModifiers>(&target_oid);
-    let mul_of =
-        |m: Option<&StatModifiers>, s: Stat| m.and_then(|m| m.mul.get(&s).copied()).unwrap_or(1.0);
-    let add_of =
-        |m: Option<&StatModifiers>, s: Stat| m.and_then(|m| m.add.get(&s).copied()).unwrap_or(0.0);
-    let position_mul = attacker
-        .map(|m| m.position_value(Stat::CriticalDamage, position))
-        .unwrap_or(1.0);
-    let vuln = mul_of(target, Stat::DefenceCriticalDamage);
+    let stats = CritDamageStats::read(world, attacker_oid, target_oid, position);
     formulas::physical::BlowCritDamage {
-        mult: mul_of(attacker, Stat::CriticalDamage)
-            * (((position_mul - 1.0) / 2.0) + 1.0)
-            * (((vuln - 1.0) / 2.0) + 1.0),
+        mult: stats.mul
+            * (((stats.position_mul - 1.0) / 2.0) + 1.0)
+            * (((stats.vulnerability - 1.0) / 2.0) + 1.0),
         // `criticalSkillMod` is `calcCritDamage(attacker, target, skill) / 2`,
         // and a blow is a physical skill — so the physical-skill crit pair.
         // Java's blow keeps the *sum* of the two adds here, not
         // `calcCritDamageAdd`'s `max(0, add − defAdd)`.
-        p_atk_add: (add_of(attacker, Stat::CriticalDamageAdd)
-            + add_of(target, Stat::DefenceCriticalDamageAdd))
+        p_atk_add: (stats.add + stats.defence_add)
             * (crit_damage_skill(world, attacker_oid, target_oid, false) / 2.0),
     }
 }

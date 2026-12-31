@@ -18,7 +18,6 @@ use data::zone_data::ZoneKind;
 use crate::game_loop::world::World;
 use data::model::door::Door;
 use network::server_packets;
-use network::trade;
 
 use crate::game_loop::combat::target;
 use crate::game_loop::space::position;
@@ -364,47 +363,13 @@ pub(super) fn admin_buy(world: &mut World, client_id: u32, object_id: i32, args:
     }
     // `Integer.parseInt(command.substring(10))`: the rest of the line.
     let list_id = args.join(" ").parse::<i32>().unwrap_or(-1);
-    let Some(list) = world.data.buy_lists.get(list_id) else {
+    if world.data.buy_lists.get(list_id).is_none() {
         tracing::warn!("no buylist with id:{list_id}");
         send_to_client(world, client_id, server_packets::action_failed());
         return;
-    };
-    let refund_items = crate::game_loop::commerce::shop::refund_items_of(world, object_id);
-    let Some(inventory) = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&object_id)
-    else {
-        return;
-    };
+    }
     // Java `AdminShop`: `new BuyList(buyList, activeChar, 0)` — no castle tax.
-    send_to_client(
-        world,
-        client_id,
-        trade::buy_list(
-            list,
-            inventory,
-            &world.data,
-            0.0,
-            world.cfg.rates.rate_siege_guards_price,
-            |p| crate::game_loop::commerce::shop::stock_left(world, list_id, p),
-        ),
-    );
-    send_to_client(
-        world,
-        client_id,
-        trade::ex_buy_sell_list_sell(
-            inventory,
-            &refund_items,
-            &world.data,
-            false,
-            crate::game_loop::servitor::active_pet_collar(world, object_id),
-            &crate::game_loop::items::conditions::owner_rows(
-                world,
-                object_id,
-                inventory.items().iter().chain(refund_items.iter()),
-            ),
-        ),
-    );
+    crate::game_loop::commerce::shop::send_buy_window(world, client_id, object_id, list_id, 0.0);
 }
 
 /// `AdminShop`'s `//multisell <listId>` / `//exc_multisell <listId>` — open a
@@ -432,17 +397,26 @@ pub(super) fn admin_multisell(
     );
 }
 
+/// The GM's position and the geo cell it lies in.
+fn gm_geo_cell(
+    world: &World,
+    object_id: i32,
+) -> Option<(data::model::components::space::Position, i32, i32)> {
+    let pos = maybe_position(world, object_id)?;
+    let geo = &world.geo;
+    Some((pos, geo.get_geo_x(pos.x), geo.get_geo_y(pos.y)))
+}
+
 /// `AdminGeodata`'s read-only queries: `//geo_pos` / `//geo_spawn_pos` (report
 /// the GM's geo coordinates + height) and `//geo_can_move` / `//geo_can_see`
 /// (line-of-sight from the GM to the current target).
 ///
 /// Both read `getHeight` — `//geo_spawn_pos` is a copy of `//geo_pos` in Java.
 pub(super) fn admin_geo_pos(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(pos) = maybe_position(world, object_id) else {
+    let Some((pos, gx, gy)) = gm_geo_cell(world, object_id) else {
         return;
     };
     let geo = &world.geo;
-    let (gx, gy) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
     if !geo.has_geo_pos(gx, gy) {
         send_message(world, client_id, "There is no geodata at this position.");
         return;
@@ -488,25 +462,33 @@ pub(super) fn admin_geo_can_see(world: &mut World, client_id: u32, object_id: i3
 /// `AdminGeodata`'s `//geomap` — the geodata tile (region file) the GM stands in
 /// plus that tile's world bounds.
 pub(super) fn admin_geomap(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
+    report_geomap(world, client_id, object_id);
+}
+
+/// Tells the GM the geodata tile they stand in and its world bounds; returns
+/// the bounds, minimum corner first.
+pub(super) fn report_geomap(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+) -> Option<((i32, i32), (i32, i32))> {
+    let pos = maybe_position(world, object_id)?;
     let ((tx, ty), (min_x, min_y), (max_x, max_y)) = world.geo.geomap_tile(pos.x, pos.y);
     send_message(
         world,
         client_id,
         &format!("GeoMap: {tx}_{ty} ({min_x},{min_y} to {max_x},{max_y})"),
     );
+    Some(((min_x, min_y), (max_x, max_y)))
 }
 
 /// `AdminGeodata`'s `//geocell` — the geo cell (geoX/geoY), its nearest Z and
 /// the cell-center world coords at the GM's position.
 pub(super) fn admin_geocell(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(pos) = maybe_position(world, object_id) else {
+    let Some((pos, gx, gy)) = gm_geo_cell(world, object_id) else {
         return;
     };
     let geo = &world.geo;
-    let (gx, gy) = (geo.get_geo_x(pos.x), geo.get_geo_y(pos.y));
     let gz = geo.get_nearest_z(gx, gy, pos.z);
     let (wx, wy) = (geo.get_world_x(gx), geo.get_world_y(gy));
     send_message(
@@ -641,18 +623,23 @@ pub(super) fn admin_server_shutdown(
     begin_shutdown(world, seconds, restart);
 }
 
+/// An hour of the day on the 12-hour clock.
+pub(super) fn clock_12h(hour: i64) -> (i64, &'static str) {
+    match hour {
+        0 => (12, "AM"),
+        1..=11 => (hour, "AM"),
+        12 => (12, "PM"),
+        _ => (hour - 12, "PM"),
+    }
+}
+
 /// `AdminShutdown.sendHtmlForm` — `shutdown.htm` with the player count and
 /// the game clock (`h:mm a`). Java's `%used%` is the JVM heap in use, which
 /// has no counterpart here.
 fn send_shutdown_form(world: &World, client_id: u32) {
     let t = data::model::game_time::game_time_minutes();
     let (h, m) = (t / 60, t % 60);
-    let (h12, ampm) = match h {
-        0 => (12, "AM"),
-        1..=11 => (h, "AM"),
-        12 => (12, "PM"),
-        _ => (h - 12, "PM"),
-    };
+    let (h12, ampm) = clock_12h(i64::from(h));
     let count = world.in_game_player_oids().count() + world.offline_traders.len();
     super::menu::show_admin_html_replace(
         world,
@@ -830,18 +817,35 @@ pub(super) fn admin_server_gm_only(world: &mut World, client_id: u32, gm_only: b
     admin_server_login(world, client_id);
 }
 
+/// A command's one number. The GM reads `usage` when it is missing and
+/// `not_a_number` when it does not parse.
+fn number_arg(
+    world: &World,
+    client_id: u32,
+    args: &[&str],
+    usage: &str,
+    not_a_number: &str,
+) -> Option<i32> {
+    let Some(token) = args.first() else {
+        send_message(world, client_id, usage);
+        return None;
+    };
+    let number = token.parse::<i32>().ok();
+    if number.is_none() {
+        send_message(world, client_id, not_a_number);
+    }
+    number
+}
+
 /// `AdminLogin`'s `//server_max_player <n>`.
 pub(super) fn admin_server_max_player(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(number) = args.first() else {
-        send_message(world, client_id, "Format is server_max_player <max>");
-        return;
-    };
-    let Ok(n) = number.parse::<i32>() else {
-        send_message(world, client_id, "Max players must be a number.");
+    let usage = "Format is server_max_player <max>";
+    let not_a_number = "Max players must be a number.";
+    let Some(n) = number_arg(world, client_id, args, usage, not_a_number) else {
         return;
     };
     push_server_status(world, vec![(network::loginlink::status::MAX_PLAYERS, n)]);
-    send_message(world, client_id, &format!("maxPlayer set to {number}"));
+    send_message(world, client_id, &format!("maxPlayer set to {}", args[0]));
     admin_server_login(world, client_id);
 }
 
@@ -886,12 +890,8 @@ pub(super) fn admin_server_list_type(world: &mut World, client_id: u32, args: &[
 /// age into `SERVER_LIST_TYPE`, so the listing type was clobbered and every
 /// later run of the same age said "changed" again. The age is stored here.
 pub(super) fn admin_server_list_age(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(mode) = args.first() else {
-        send_message(world, client_id, "Format is server_list_age <number>");
-        return;
-    };
-    let Ok(age) = mode.parse::<i32>() else {
-        send_message(world, client_id, "Age must be a number");
+    let usage = "Format is server_list_age <number>";
+    let Some(age) = number_arg(world, client_id, args, usage, "Age must be a number") else {
         return;
     };
     if world.cfg.server.server_list_age != age {

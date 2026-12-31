@@ -96,17 +96,9 @@ impl ExperienceData {
                         max_pet_level = (table_max_pet_level + 1).min(max_level + 1);
                     }
                     "experience" => {
-                        let mut level = 0i32;
-                        let mut tolevel = 0i64;
-                        let mut training_rate = 0f64;
-                        for a in e.attributes().flatten() {
-                            match a.key.as_ref() {
-                                "level" => level = a.value.parse().unwrap_or(0),
-                                "tolevel" => tolevel = a.value.parse().unwrap_or(0),
-                                "trainingRate" => training_rate = a.value.parse().unwrap_or(0.0),
-                                _ => {}
-                            }
-                        }
+                        let level = crate::xml::attr_i32(&e, "level").unwrap_or(0);
+                        let tolevel = crate::xml::attr_i64(&e, "tolevel").unwrap_or(0);
+                        let training_rate = crate::xml::attr_f64(&e, "trainingRate").unwrap_or(0.0);
                         // Java `return`s from the row lambda: a row above
                         // either bound is skipped.
                         if level > player_maximum_level || level > max_level {

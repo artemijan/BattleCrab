@@ -61,15 +61,28 @@ fn rotate(direction: u8, dx: i32, dy: i32) -> (i32, i32) {
 const PASSABLE_BG: &str = "L2UI_CH3.minibar_food";
 const BLOCKED_BG: &str = "L2UI_CH3.minibar_arrow";
 
+/// The GM's position and the page of an editor panel; a missing file is told
+/// to the GM.
+fn open_panel(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    file: &str,
+) -> Option<(data::model::components::space::Position, String)> {
+    let pos = maybe_position(world, object_id)?;
+    let path = format!("data/html/admin/{file}");
+    let content = read_html(world, client_id, &path);
+    if content.is_none() {
+        send_message(world, client_id, &format!("Missing {path}."));
+    }
+    Some((pos, content?))
+}
+
 /// `//geoedit` — the 19×19 cell grid (Java's `geoRadius = 9`), each button a
 /// `//ge <geoX> <geoY>` into the single-cell editor, each background telling
 /// whether that cell is open in all four directions.
 pub(super) fn admin_geoedit(world: &mut World, client_id: u32, object_id: i32) {
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
-    let Some(mut content) = read_html(world, client_id, "data/html/admin/geoedit.htm") else {
-        send_message(world, client_id, "Missing data/html/admin/geoedit.htm.");
+    let Some((pos, mut content)) = open_panel(world, client_id, object_id, "geoedit.htm") else {
         return;
     };
     let direction = player_direction(pos.heading);
@@ -110,15 +123,8 @@ pub(super) fn admin_ge(world: &mut World, client_id: u32, object_id: i32, args: 
     let (Some(gx), Some(gy)) = (nth_arg::<i32>(args, 0), nth_arg::<i32>(args, 1)) else {
         return;
     };
-    let Some(pos) = maybe_position(world, object_id) else {
-        return;
-    };
-    let Some(mut content) = read_html(world, client_id, "data/html/admin/geoedit_cell.htm") else {
-        send_message(
-            world,
-            client_id,
-            "Missing data/html/admin/geoedit_cell.htm.",
-        );
+    let Some((pos, mut content)) = open_panel(world, client_id, object_id, "geoedit_cell.htm")
+    else {
         return;
     };
 

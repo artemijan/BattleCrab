@@ -6,7 +6,41 @@ use super::QuestCtx;
 use crate::game_loop::helpers::{instance_of, is_dead};
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::space::instances;
+use crate::game_loop::space::position::{maybe_position, region_cell_of};
+use crate::game_loop::world::World;
 use data::instance_data::TemplateParam;
+use data::model::components::space::Position;
+use data::model::region::RegionKey;
+
+/// Where a creature looks around from.
+struct Viewpoint {
+    oid: i32,
+    region: RegionKey,
+    at: Position,
+    instance: i32,
+}
+
+impl Viewpoint {
+    /// That of `oid`, `None` once it has left the world.
+    fn of(world: &World, oid: i32) -> Option<Self> {
+        Some(Self {
+            oid,
+            region: region_cell_of(world, oid)?,
+            at: maybe_position(world, oid)?,
+            instance: instance_of(world, oid),
+        })
+    }
+
+    /// Whether `other` is somebody else in the same instance, within `range`
+    /// (3D) when one is given.
+    fn sees(&self, world: &World, other: i32, range: Option<i32>) -> bool {
+        let near = |range: i32| {
+            maybe_position(world, other)
+                .is_some_and(|there| self.at.distance_3d(&there) <= f64::from(range))
+        };
+        other != self.oid && instance_of(world, other) == self.instance && range.is_none_or(near)
+    }
+}
 
 impl QuestCtx<'_> {
     /// `npc.getInstanceWorld()`'s id, 0 outside any instance. A deleted NPC
@@ -254,6 +288,14 @@ impl QuestCtx<'_> {
         );
     }
 
+    /// Whether the player still has an instance of theirs to go back into.
+    pub fn has_instance_to_return_to(&self) -> bool {
+        self.world
+            .instances
+            .allowed_instance_of(self.player)
+            .is_some()
+    }
+
     /// `Instance.removeNpcs()`.
     pub fn remove_instance_npcs(&mut self, instance_id: i32) {
         self.act(|ctx| instances::remove_npcs(ctx.world, instance_id));
@@ -403,7 +445,7 @@ impl QuestCtx<'_> {
         if self.simulated {
             return;
         }
-        let Some(p) = crate::game_loop::space::position::maybe_position(self.world, at) else {
+        let Some(p) = maybe_position(self.world, at) else {
             return;
         };
         let pkt = network::server_packets::earthquake(p.x, p.y, p.z, intensity, duration);
@@ -415,58 +457,25 @@ impl QuestCtx<'_> {
     /// `oid`, in its instance, other than itself, within `range` in 3D when
     /// one is given. The caller applies the class filter.
     pub fn visible_npcs(&self, oid: i32, range: Option<i32>) -> Vec<i32> {
-        let Some(region) = crate::game_loop::space::position::region_cell_of(self.world, oid)
-        else {
+        let Some(eye) = Viewpoint::of(self.world, oid) else {
             return Vec::new();
         };
-        let Some(origin) = crate::game_loop::space::position::maybe_position(self.world, oid)
-        else {
-            return Vec::new();
-        };
-        let instance = instance_of(self.world, oid);
         self.world
-            .npcs_visible_from(region)
+            .npcs_visible_from(eye.region)
             .into_iter()
-            .filter(|&n| n != oid && instance_of(self.world, n) == instance)
-            .filter(|&n| {
-                let Some(r) = range else { return true };
-                crate::game_loop::space::position::maybe_position(self.world, n).is_some_and(|p| {
-                    let (dx, dy, dz) = (
-                        f64::from(p.x - origin.x),
-                        f64::from(p.y - origin.y),
-                        f64::from(p.z - origin.z),
-                    );
-                    (dx * dx + dy * dy + dz * dz).sqrt() <= f64::from(r)
-                })
-            })
+            .filter(|&n| eye.sees(self.world, n, range))
             .collect()
     }
 
     /// `World.forEachVisibleObjectInRange(oid, Player.class, range)`: the
     /// players around `oid` within `range` (3D), in its instance.
     pub fn visible_players(&self, oid: i32, range: i32) -> Vec<i32> {
-        let Some(region) = crate::game_loop::space::position::region_cell_of(self.world, oid)
-        else {
+        let Some(eye) = Viewpoint::of(self.world, oid) else {
             return Vec::new();
         };
-        let Some(origin) = crate::game_loop::space::position::maybe_position(self.world, oid)
-        else {
-            return Vec::new();
-        };
-        let instance = instance_of(self.world, oid);
         self.world
-            .players_visible_from(region)
-            .filter(|&p| p != oid && instance_of(self.world, p) == instance)
-            .filter(|&p| {
-                crate::game_loop::space::position::maybe_position(self.world, p).is_some_and(|q| {
-                    let (dx, dy, dz) = (
-                        f64::from(q.x - origin.x),
-                        f64::from(q.y - origin.y),
-                        f64::from(q.z - origin.z),
-                    );
-                    (dx * dx + dy * dy + dz * dz).sqrt() <= f64::from(range)
-                })
-            })
+            .players_visible_from(eye.region)
+            .filter(|&p| eye.sees(self.world, p, Some(range)))
             .collect()
     }
 

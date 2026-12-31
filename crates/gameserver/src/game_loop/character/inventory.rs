@@ -570,12 +570,7 @@ pub(crate) fn record_item_change(
 pub(crate) fn drain_item_audit(world: &mut World) {
     // Cheap common case: nothing was removed this tick from anyone.
     let owners: Vec<i32> = world
-        .clients
-        .values()
-        .filter_map(|cs| match cs {
-            crate::game_loop::session::ClientSession::InGame(s) => Some(s.player_object_id()),
-            _ => None,
-        })
+        .in_game_player_oids()
         .filter(|oid| world.comp_is::<Inventory>(*oid, |inv| inv.has_pending_audit()))
         .collect();
 
@@ -673,7 +668,13 @@ pub(crate) fn give_item_with_earned_message_carrying(
         }
         return;
     }
-    let sm = if count > 1 {
+    let sm = earned_line(item_id, count);
+    give_item_carrying(world, client_id, player, item_id, count, src, sm);
+}
+
+/// "You have earned $s1.", with the number for more than one.
+pub(crate) fn earned_line(item_id: i32, count: i64) -> Vec<u8> {
+    if count > 1 {
         server_packets::system_message_with(
             sm_ids::YOU_HAVE_EARNED_S2_S1_S,
             &[SmParam::ItemName(item_id), SmParam::Long(count)],
@@ -683,8 +684,7 @@ pub(crate) fn give_item_with_earned_message_carrying(
             sm_ids::YOU_HAVE_EARNED_S1,
             &[SmParam::ItemName(item_id)],
         )
-    };
-    give_item_carrying(world, client_id, player, item_id, count, src, sm);
+    }
 }
 
 /// The add behind [`give_item_with_earned_message_carrying`], with the

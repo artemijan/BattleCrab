@@ -236,31 +236,13 @@ impl Monitor {
             .unwrap_or(0);
         let line = format!("since {since}");
         let body = request(target, &line, MAX_POLL_BYTES, POLL_TIMEOUT).await?;
-        let parsed = wire::parse_body::<WireSample>(&body);
-        if let Some(e) = parsed.error {
-            return Err(format!("channel refused the request: {e}"));
-        }
-        if parsed.malformed > 0 {
-            tracing::warn!(
-                "monitor: {} sent {} unparseable line(s)",
-                target.service,
-                parsed.malformed
-            );
-        }
-        // A target answering as some other service is almost always two ports
-        // swapped in MonitorTargets. Storing its samples under the configured
-        // name would put game traffic on the login server's charts.
-        if let Some(other) = parsed.rows.iter().find(|s| s.service != target.service) {
-            return Err(format!(
-                "answered as service {:?}, expected {:?} — check MonitorTargets",
-                other.service, target.service
-            ));
-        }
+        let samples: Vec<WireSample> =
+            rows_of(target, &body, "line", |s: &WireSample| s.service.as_str())?;
         self.db
-            .insert_samples(&parsed.rows)
+            .insert_samples(&samples)
             .await
             .map_err(|e| format!("metrics db: {e}"))?;
-        Ok(parsed.rows)
+        Ok(samples)
     }
 
     /// Asks every target at once. A target that can't answer is reported in
@@ -419,28 +401,53 @@ async fn request(
     .map_err(|e| e.to_string())
 }
 
-/// One target's `clients` answer. A target answering as another service is
-/// refused for the same reason [`Monitor::poll`] refuses its samples.
-async fn client_list(target: &Target) -> Result<Vec<ClientRecord>, String> {
-    let body = request(target, "clients", MAX_POLL_BYTES, POLL_TIMEOUT).await?;
-    let parsed = wire::parse_body::<ClientRecord>(&body);
+/// The rows of a poll's or a `clients` request's answer, each called a `what`
+/// in the log. Lines that do not parse are only logged.
+fn rows_of<T: serde::de::DeserializeOwned>(
+    target: &Target,
+    body: &str,
+    what: &str,
+    service_of: impl Fn(&T) -> &str,
+) -> Result<Vec<T>, String> {
+    let parsed = wire::parse_body::<T>(body);
     if let Some(e) = parsed.error {
         return Err(format!("channel refused the request: {e}"));
     }
     if parsed.malformed > 0 {
         tracing::warn!(
-            "monitor: {} sent {} unparseable client line(s)",
+            "monitor: {} sent {} unparseable {what}(s)",
             target.service,
             parsed.malformed
         );
     }
-    if let Some(other) = parsed.rows.iter().find(|c| c.service != target.service) {
-        return Err(format!(
-            "answered as service {:?}, expected {:?} — check MonitorTargets",
-            other.service, target.service
-        ));
-    }
+    check_service(target, parsed.rows.iter().map(service_of))?;
     Ok(parsed.rows)
+}
+
+/// Refuses an answer with a row of another service than `target`'s. A target
+/// answering as some other service is almost always two ports swapped in
+/// MonitorTargets. Storing its samples under the configured name would put
+/// game traffic on the login server's charts.
+fn check_service<'a>(
+    target: &Target,
+    mut services: impl Iterator<Item = &'a str>,
+) -> Result<(), String> {
+    match services.find(|s| *s != target.service) {
+        Some(other) => Err(format!(
+            "answered as service {other:?}, expected {:?} — check MonitorTargets",
+            target.service
+        )),
+        None => Ok(()),
+    }
+}
+
+/// One target's `clients` answer. A target answering as another service is
+/// refused for the same reason [`Monitor::poll`] refuses its samples.
+async fn client_list(target: &Target) -> Result<Vec<ClientRecord>, String> {
+    let body = request(target, "clients", MAX_POLL_BYTES, POLL_TIMEOUT).await?;
+    rows_of(target, &body, "client line", |c: &ClientRecord| {
+        c.service.as_str()
+    })
 }
 
 async fn kick(target: &Target, id: u64, connected_ms: u64) -> Result<bool, String> {
@@ -453,12 +460,7 @@ async fn kick(target: &Target, id: u64, connected_ms: u64) -> Result<bool, Strin
 async fn log_streams(target: &Target) -> Result<Vec<StreamInfo>, String> {
     let body = request(target, "logs streams", MAX_POLL_BYTES, POLL_TIMEOUT).await?;
     let streams = wire::parse_streams(&body)?;
-    if let Some(other) = streams.iter().find(|s| s.service != target.service) {
-        return Err(format!(
-            "answered as service {:?}, expected {:?} — check MonitorTargets",
-            other.service, target.service
-        ));
-    }
+    check_service(target, streams.iter().map(|s| s.service.as_str()))?;
     Ok(streams)
 }
 

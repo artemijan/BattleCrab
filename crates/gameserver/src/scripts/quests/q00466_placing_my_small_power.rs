@@ -6,7 +6,6 @@
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const QUEST_NAME: &str = "Q00466_PlacingMySmallPower";
@@ -100,14 +99,10 @@ impl QuestScript for Q00466PlacingMySmallPower {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == ASTERIOS {
-            if !ctx.is_now_available() {
-                return Some("30154-00a.htm".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if ctx.npc_id == ASTERIOS
+            && let Some(page) = ctx.done_today("30154-00a.htm")
+        {
+            return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (ASTERIOS, _) if ctx.is_created() => "30154-01.htm",

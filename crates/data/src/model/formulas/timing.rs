@@ -28,16 +28,8 @@ pub fn calc_atk_spd_multiplier(
         .cloned()
         .unwrap_or_default();
     let dex_bonus = data.stat_bonus.bonus(BaseStat::Dex, base.dex);
-    let mul = mods
-        .mul
-        .get(&Stat::PhysicalAttackSpeed)
-        .copied()
-        .unwrap_or(1.0);
-    let add = mods
-        .add
-        .get(&Stat::PhysicalAttackSpeed)
-        .copied()
-        .unwrap_or(0.0);
+    let mul = mods.mul_of(Stat::PhysicalAttackSpeed);
+    let add = mods.add_of(Stat::PhysicalAttackSpeed);
     // `calcWeaponBaseValue` under a transform (round 23): a form the weapon
     // branch excludes (anything but COMBAT / MODE_CHANGE) swings at its
     // `<base attackSpeed>`, else the class base, and the weapon is not read —
@@ -63,16 +55,8 @@ pub fn calc_m_atk_spd_multiplier(
     data: &GameData,
 ) -> f64 {
     let wit_bonus = data.stat_bonus.bonus(BaseStat::Wit, base.wit);
-    let mul = mods
-        .mul
-        .get(&Stat::MagicAttackSpeed)
-        .copied()
-        .unwrap_or(1.0);
-    let add = mods
-        .add
-        .get(&Stat::MagicAttackSpeed)
-        .copied()
-        .unwrap_or(0.0);
+    let mul = mods.mul_of(Stat::MagicAttackSpeed);
+    let add = mods.add_of(Stat::MagicAttackSpeed);
     wit_bonus * mul + add / 333.0
 }
 

@@ -2,6 +2,7 @@
 
 use super::super::value_at;
 use super::effect::Cx;
+use super::semicolon_list;
 use crate::model::skill;
 
 pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
@@ -37,12 +38,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // The Bane family: `<dispel>` is a plain `;` list of
         // abnormal types (no `,level` suffix) plus a `<rate>`.
         "DispelBySlotProbability" => {
-            let dispel: Vec<String> = value_at(params, "dispel", level)
-                .unwrap_or("")
-                .split(';')
-                .map(|t| t.trim().to_string())
-                .filter(|t| !t.is_empty())
-                .collect();
+            let dispel = semicolon_list(params, "dispel", level);
             if dispel.is_empty() {
                 return Some(Vec::new());
             }

@@ -3,6 +3,7 @@
 use crate::game_loop::npc;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
+use commons::network::{PacketReader, ReadField};
 use data::model;
 use data::model::Player;
 use data::model::components::space::InstanceId;
@@ -58,6 +59,31 @@ pub(crate) fn player_of(world: &World, client_id: u32) -> Option<i32> {
         Some(ClientSession::InGame(s)) => Some(s.player_object_id()),
         _ => None,
     }
+}
+
+/// How a packet handler begins: the player behind the client and the packet's
+/// first fields, `(player, (item_oid, count))`. `None` when the client has no
+/// player in the game or the packet is too short; the handler does nothing then.
+pub(crate) fn player_and_fields<T: ReadField>(
+    world: &World,
+    client_id: u32,
+    body: &[u8],
+) -> Option<(i32, T)> {
+    let (player, fields, _) = player_fields_and_rest(world, client_id, body)?;
+    Some((player, fields))
+}
+
+/// [`player_and_fields`] for a packet that goes on after those fields: with the
+/// reader standing behind them.
+pub(crate) fn player_fields_and_rest<'a, T: ReadField>(
+    world: &World,
+    client_id: u32,
+    body: &'a [u8],
+) -> Option<(i32, T, PacketReader<'a>)> {
+    let player = player_of(world, client_id)?;
+    let mut reader = PacketReader::new(body);
+    let fields = reader.read()?;
+    Some((player, fields, reader))
 }
 
 /// Argument `n` of a chat command, parsed as `T`. `None` when it is missing

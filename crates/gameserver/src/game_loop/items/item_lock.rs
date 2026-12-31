@@ -93,14 +93,7 @@ pub(crate) fn drop_requests_of_removed(world: &mut World, player: i32) {
 /// The per-tick pass of [`drop_requests_of_removed`], for removals no packet
 /// of the owner made. A pet's bag has no requests; its notes are cleared.
 pub(crate) fn drop_requests_of_removed_sweep(world: &mut World) {
-    let players: Vec<i32> = world
-        .clients
-        .values()
-        .filter_map(|cs| match cs {
-            crate::game_loop::session::ClientSession::InGame(s) => Some(s.player_object_id()),
-            _ => None,
-        })
-        .collect();
+    let players: Vec<i32> = world.in_game_player_oids().collect();
     for player in players {
         drop_requests_of_removed(world, player);
     }
@@ -240,11 +233,6 @@ pub(crate) fn is_available(
     allow_non_tradeable: bool,
 ) -> bool {
     let collar = crate::game_loop::servitor::active_pet_collar(world, player);
-    let consumed_by_cast = world
-        .objects
-        .get_component::<data::model::components::combat::Casting>(&player)
-        .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
-        .is_some_and(|s| s.item_consume_id == item.item_id);
     let loaded_collar = world.data.pet_data.is_pet_collar(item.item_id)
         && world
             .objects
@@ -255,8 +243,32 @@ pub(crate) fn is_available(
         && collar != Some(item.object_id)
         && !is_processing_item(world, player, item.object_id)
         && (allow_adena || item.item_id != ADENA_ID)
-        && !consumed_by_cast
+        && !consumed_by_cast(world, player, item.item_id)
         && (allow_non_tradeable || (is_tradeable(world, item, template) && !loaded_collar))
+}
+
+/// "Cannot discard item that the skill is consuming": the player's running cast
+/// spends this item.
+pub(crate) fn consumed_by_cast(world: &World, player: i32, item_id: i32) -> bool {
+    crate::game_loop::skills::cast::skill_being_cast(world, player)
+        .is_some_and(|s| s.item_consume_id == item_id)
+}
+
+/// The item gate of Java `TradeList.addItem`:
+/// `!(item.isTradeable() || (isGM() && GM_TRADE_RESTRICTED_ITEMS)) ||
+/// item.isQuestItem()` — the GM exemption does not reach quest items — then
+/// the transformation's item block.
+pub(crate) fn may_be_offered(
+    world: &World,
+    owner: i32,
+    item: &ItemInstance,
+    template: &ItemTemplate,
+) -> bool {
+    let gm_exempt = world.cfg.general.gm_trade_restricted_items
+        && crate::game_loop::helpers::is_gm(world, owner);
+    (is_tradeable(world, item, template) || gm_exempt)
+        && !template.is_quest_item
+        && can_manipulate(world, owner, item.item_id)
 }
 
 /// Java `Item.isTradeable`: the template's flag, refused for an augmented

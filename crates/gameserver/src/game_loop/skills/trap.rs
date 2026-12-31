@@ -123,12 +123,7 @@ pub(crate) fn summon(world: &mut World, effected: i32, npc_id: i32, despawn_ms: 
     // `Creature.getTitle()`: a trap wears its owner's name.
     let owner_name = helpers::player_name_or_empty(world, effected);
     crate::game_loop::npc::set_npc_title(world, oid, owner_name);
-    match world.objects.get_component_mut::<SummonedNpcs>(&effected) {
-        Some(list) => list.0.push(oid),
-        None => world
-            .objects
-            .add_components(&effected, SummonedNpcs(vec![oid])),
-    }
+    crate::game_loop::npc::add_summoned_npc(world, effected, oid);
     if skill.is_some() {
         world.scheduler.schedule(
             world.tick + ms_to_ticks(TICK_MS),

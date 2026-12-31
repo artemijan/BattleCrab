@@ -4,6 +4,7 @@
 use super::charge_fish_shot;
 use super::charge_shot;
 use super::destroy_item_by_id;
+use super::held_item;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::{helpers, npc, skills};
@@ -29,20 +30,15 @@ pub(crate) fn use_etc_item(
     object_id: i32,
     item_object_id: i32,
 ) -> bool {
-    let handler = {
-        let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
-            return false;
-        };
-        let Some(item) = inventory.by_object_id(item_object_id) else {
-            return false;
-        };
-        world
-            .data
-            .item_data
-            .get(item.item_id)
-            .map(|t| t.handler)
-            .unwrap_or_default()
+    let Some(item_id) = inventory::item_id_of(world, object_id, item_object_id) else {
+        return false;
     };
+    let handler = world
+        .data
+        .item_data
+        .get(item_id)
+        .map(|t| t.handler)
+        .unwrap_or_default();
     // Java `IItemHandler.onItemUse`'s answer, which decides the item's reuse
     // stamp. The handlers whose items carry a `reuse_delay` (ItemSkills,
     // ExtractableItems, RollingDice, SummonItems) answer as Java does; the
@@ -661,13 +657,7 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
     use data::model::skill::target::TargetType;
 
     let (item_id, item_skills, immediate_effect, ex_immediate_effect, default_action, item_potion) = {
-        let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
-            return false;
-        };
-        let Some(item) = inventory.by_object_id(item_object_id) else {
-            return false;
-        };
-        let Some(template) = world.data.item_data.get(item.item_id) else {
+        let Some((item, template)) = held_item(world, object_id, item_object_id) else {
             return false;
         };
         (
@@ -840,14 +830,9 @@ fn use_item_skills(world: &mut World, client_id: u32, object_id: i32, item_objec
                 .get_component::<data::model::components::combat::AttackState>(&object_id)
                 .is_some_and(|st| st.attack_end_tick > world.tick);
             if casting || mid_swing {
-                let scroll = world
-                    .objects
-                    .get_component::<Inventory>(&object_id)
-                    .and_then(|inv| inv.by_object_id(item_object_id))
-                    .and_then(|it| world.data.item_data.get(it.item_id))
-                    .is_some_and(|t| {
-                        t.etc_item_type == data::item_data::kinds::EtcItemType::Scroll
-                    });
+                let scroll = held_item(world, object_id, item_object_id).is_some_and(|(_, t)| {
+                    t.etc_item_type == data::item_data::kinds::EtcItemType::Scroll
+                });
                 if item_potion || scroll || !casting {
                     helpers::send_action_failed(world, client_id);
                 }
@@ -936,13 +921,7 @@ pub(super) fn destroy_used_item(world: &mut World, object_id: i32, item_object_i
 /// everything is in the bag.
 fn extract_item(world: &mut World, client_id: u32, object_id: i32, item_object_id: i32) -> bool {
     let (capsules, count_min, count_max) = {
-        let Some(inventory) = world.objects.get_component::<Inventory>(&object_id) else {
-            return false;
-        };
-        let Some(item) = inventory.by_object_id(item_object_id) else {
-            return false;
-        };
-        let Some(template) = world.data.item_data.get(item.item_id) else {
+        let Some((_, template)) = held_item(world, object_id, item_object_id) else {
             return false;
         };
         (

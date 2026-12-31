@@ -708,6 +708,22 @@ pub(crate) fn send_info_to_owner(world: &World, owner_oid: i32, summon_oid: i32)
     }
 }
 
+/// A summon's stats again: a pet's from its level row, any other from its
+/// template.
+pub(crate) fn recalculate_summon_stats(world: &mut World, summon_oid: i32) {
+    if world.has::<data::model::components::summons::PetOf>(summon_oid) {
+        recalculate_pet_stats(world, summon_oid);
+    } else {
+        crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, summon_oid);
+    }
+}
+
+/// `updateAndBroadcastStatus(1)`: the owner's window and what everyone else sees.
+pub(crate) fn show_summon(world: &mut World, owner_oid: i32, summon_oid: i32) {
+    send_pet_info(world, owner_oid, summon_oid, PetInfoKind::Default);
+    broadcast_summon_info(world, summon_oid, false);
+}
+
 /// `Summon.sendInfo` for the owner: `PetSummonInfo` (`PET_INFO`, 0xB2).
 ///
 /// Other players get `SummonInfo` (0x8B, a masked packet) — not ported in this
@@ -786,23 +802,41 @@ fn exp_bar_ends(world: &World, template_id: i32, is_pet: bool, level: i32) -> (i
     (this_level, next_level)
 }
 
+/// What both windows of a summon's owner are drawn from.
+struct SummonParts<'a> {
+    template: &'a data::npc_data::NpcTemplate,
+    pos: &'a Position,
+    vitals: &'a Vitals,
+    servitor: &'a ServitorOf,
+    /// `None` for a servitor.
+    pet: Option<data::model::components::summons::PetOf>,
+}
+
+/// The parts of a live summon; `None` once any of them is gone.
+fn summon_parts(world: &World, servitor_oid: i32) -> Option<SummonParts<'_>> {
+    let npc: &data::model::npc::Npc = world.comp_opt(servitor_oid)?;
+    Some(SummonParts {
+        template: npc.template(&world.data)?,
+        pos: world.comp_opt(servitor_oid)?,
+        vitals: world.comp_opt(servitor_oid)?,
+        servitor: world.comp_opt(servitor_oid)?,
+        pet: world.comp_opt(servitor_oid).copied(),
+    })
+}
+
 /// The fields of `PetStatusUpdate` for one summon.
 fn pet_status_view(
     world: &World,
     owner_oid: i32,
     servitor_oid: i32,
 ) -> Option<server_packets::PetStatusView> {
-    let npc = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&servitor_oid)?;
-    let template = npc.template(&world.data)?;
-    let pos = world.objects.get_component::<Position>(&servitor_oid)?;
-    let vitals = world.objects.get_component::<Vitals>(&servitor_oid)?;
-    let servitor = world.objects.get_component::<ServitorOf>(&servitor_oid)?;
-    let pet = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&servitor_oid)
-        .copied();
+    let SummonParts {
+        template,
+        pos,
+        vitals,
+        servitor,
+        pet,
+    } = summon_parts(world, servitor_oid)?;
     let title = world
         .objects
         .get_component::<data::model::Player>(&owner_oid)
@@ -844,20 +878,16 @@ fn build_pet_info(
     servitor_oid: i32,
     kind: PetInfoKind,
 ) -> Option<Vec<u8>> {
-    let npc = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&servitor_oid)?;
-    let template = npc.template(&world.data)?;
-    let pos = world.objects.get_component::<Position>(&servitor_oid)?;
-    let vitals = world.objects.get_component::<Vitals>(&servitor_oid)?;
+    let SummonParts {
+        template,
+        pos,
+        vitals,
+        servitor,
+        pet,
+    } = summon_parts(world, servitor_oid)?;
     let cs = world.objects.get_component::<CombatStats>(&servitor_oid)?;
     let speeds = world.objects.get_component::<Speeds>(&servitor_oid)?;
     let collision = world.objects.get_component::<Collision>(&servitor_oid)?;
-    let servitor = world.objects.get_component::<ServitorOf>(&servitor_oid)?;
-    let pet = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&servitor_oid)
-        .copied();
     let (owner_name, owner_reputation, owner_team) = world
         .objects
         .get_component::<data::model::Player>(&owner_oid)

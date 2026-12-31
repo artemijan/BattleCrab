@@ -14,6 +14,7 @@
 //! `PartyRequest`) keep their own state in `PendingPartnerRequest` and
 //! `PendingRequest`.
 
+use crate::game_loop::commerce::private_store::in_store_mode;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::commerce::Trade;
@@ -76,6 +77,12 @@ pub(crate) fn is_processing_transaction(world: &mut World, oid: i32) -> bool {
     active_requester(world, oid).is_some()
         || world.objects.has_component::<Trade>(&oid)
         || pending_own_request(world, oid)
+}
+
+/// `isProcessingTransaction() || isInStoreMode()`: a request either way, a
+/// trade in progress, or a shop of the player's own.
+pub(crate) fn is_trading_or_in_store(world: &mut World, oid: i32) -> bool {
+    is_processing_transaction(world, oid) || in_store_mode(world, oid)
 }
 
 fn start_request_clock(world: &mut World, oid: i32) {

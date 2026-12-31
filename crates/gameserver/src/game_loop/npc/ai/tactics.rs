@@ -151,7 +151,18 @@ pub(super) fn archer_backs_off(world: &mut World, npc_oid: i32, target_oid: i32)
         return false;
     }
 
-    // Straight away from the target on each axis, 300 units.
+    retreat_from(world, npc_oid, &me, &target);
+    true
+}
+
+/// The archer's step back: straight away from the target on each axis, 300
+/// units, when it can walk there.
+pub(super) fn retreat_from(
+    world: &mut World,
+    npc_oid: i32,
+    me: &combat::Combatant,
+    target: &combat::Combatant,
+) {
     let pos_x = if target.x < me.x {
         me.x + 300
     } else {
@@ -171,7 +182,6 @@ pub(super) fn archer_backs_off(world: &mut World, npc_oid: i32, target_oid: i32)
     {
         super::set_move_to_intention(world, npc_oid, pos_x, pos_y, pos_z);
     }
-    true
 }
 
 /// `thinkAttack`'s "BOSS/Raid Minion Target Reconsider" block — the chaos

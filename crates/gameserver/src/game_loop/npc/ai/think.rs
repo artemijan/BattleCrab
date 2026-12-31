@@ -192,6 +192,18 @@ pub(crate) fn seed_attack(world: &mut World, npc_oid: i32, target: i32) {
     think_attack(world, npc_oid);
 }
 
+/// The players in sight within a mob's aggro range of where it stands.
+fn players_in_aggro_range(
+    world: &World,
+    npc_oid: i32,
+    region: data::model::region::RegionKey,
+    aggro_range: i32,
+) -> Vec<i32> {
+    let pos = position::position(world, npc_oid);
+    let range = f64::from(aggro_range);
+    players_in_range_los(world, npc_oid, region, pos.x, pos.y, pos.z, range)
+}
+
 /// `AttackableAI.thinkActive`: tick `_globalAggro` toward 0, scan the aggro
 /// range, pick the most hated, or drift back home.
 pub(super) fn think_active(world: &mut World, npc_oid: i32) {
@@ -273,12 +285,8 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     // Aggro-range scan (`isAggressiveTowards` narrowed: alive, in range,
     // geodata-visible; invisibility/silent-move/GM states don't exist).
     if aggressive && !fake_aggressive && global_aggro >= 0 {
-        let (nx, ny, nz) = {
-            let pos = position::position(world, npc_oid);
-            (pos.x, pos.y, pos.z)
-        };
-        let mut in_range =
-            players_in_range_los(world, npc_oid, region, nx, ny, nz, aggro_range as f64);
+        let here = position::position(world, npc_oid);
+        let mut in_range = players_in_aggro_range(world, npc_oid, region, aggro_range);
         // Stealth / fake death (`isAggressiveTowards`).
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));
         // `ON_NPC_HATE`: a script may refuse a player before the hate lands
@@ -313,7 +321,13 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
         // noticed on its own. Its first sight seeds 1 hate (`addDamageHate(t,
         // 0, 0)` with no player behind it) and raises no `onAggroRangeEnter`;
         // `ON_NPC_HATE` is asked about the owner, the player Java means.
-        let mut summons = summons_in_range_los(world, npc_oid, region, (nx, ny, nz), aggro_range);
+        let mut summons = summons_in_range_los(
+            world,
+            npc_oid,
+            region,
+            (here.x, here.y, here.z),
+            aggro_range,
+        );
         summons.retain(|&summon| {
             let owner = game_loop::servitor::owner_of(world, summon).unwrap_or(0);
             game_loop::quests::dispatch::notify_npc_hate(world, npc_oid, npc_id, owner)
@@ -349,12 +363,7 @@ pub(super) fn think_active(world: &mut World, npc_oid: i32) {
     if aggro_range > 0
         && let Some(_castle) = game_loop::siege::active_siege_guard_residence(world, npc_oid)
     {
-        let (nx, ny, nz) = {
-            let pos = position::position(world, npc_oid);
-            (pos.x, pos.y, pos.z)
-        };
-        let mut in_range =
-            players_in_range_los(world, npc_oid, region, nx, ny, nz, aggro_range as f64);
+        let mut in_range = players_in_aggro_range(world, npc_oid, region, aggro_range);
         // Keep only actual enemies (attackers / non-defenders).
         in_range.retain(|&pid| game_loop::siege::attackable_siege_guard(world, npc_oid, pid));
         in_range.retain(|&pid| notices_target(world, npc_oid, pid));

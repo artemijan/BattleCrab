@@ -2,8 +2,10 @@ use super::ally_clan_ids;
 use super::clan_membership;
 use super::clan_skills::sync_members;
 use super::online_members;
+use super::refuse_if_unauthorized;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::helpers::{player_and_fields, player_fields_and_rest};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
@@ -136,7 +138,7 @@ fn read_crest_data(r: &mut PacketReader, length: i32) -> Option<Vec<u8>> {
 /// with, in Java's order: a clan scheduled for dissolution may not touch its
 /// crest at all, and the actor needs `CL_REGISTER_CREST`. `false` means the
 /// request is refused and its system message has already gone out.
-fn may_edit_crest(world: &mut World, player: i32, clan_id: i32, privs: i32) -> bool {
+fn may_edit_crest(world: &mut World, player: i32, clan_id: i32) -> bool {
     let Some(clan) = world.clans.get(&clan_id) else {
         return false;
     };
@@ -149,25 +151,15 @@ fn may_edit_crest(world: &mut World, player: i32, clan_id: i32, privs: i32) -> b
         );
         return false;
     }
-    if !clan.has_privilege(player, privs, clan::CL_REGISTER_CREST) {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
-            &[],
-        );
-        return false;
-    }
-    true
+    !refuse_if_unauthorized(world, player, clan::CL_REGISTER_CREST)
 }
 
 /// `RequestSetPledgeCrest` (0x09): the small (≤256-byte) clan crest.
 pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, length, mut r)) = player_fields_and_rest::<i32>(world, client_id, body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(body);
-    let Some(length) = r.read_i32() else { return };
     // Java's `readImpl` skips the bytes of an oversized crest, then `runImpl`
     // refuses it before looking at the clan.
     if length > 256 {
@@ -183,10 +175,10 @@ pub(crate) fn handle_request_set_pledge_crest(world: &mut World, client_id: u32,
         return;
     };
 
-    let Some((clan_id, privs, _)) = clan_membership(world, player) else {
+    let Some((clan_id, ..)) = clan_membership(world, player) else {
         return;
     };
-    if !may_edit_crest(world, player, clan_id, privs) {
+    if !may_edit_crest(world, player, clan_id) {
         return;
     }
     let Some(clan) = world.clans.get(&clan_id) else {
@@ -252,11 +244,9 @@ fn answer_crest_query(
     body: &[u8],
     build: fn(i32, i32, Option<&[u8]>) -> Vec<u8>,
 ) {
-    if world.player_oid(client_id).is_none() {
+    let Some((_, crest_id)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
-    }
-    let mut r = PacketReader::new(body);
-    let Some(crest_id) = r.read_i32() else { return };
+    };
     let data = world.crests.get(&crest_id).map(|c| c.data.as_slice());
     send_to_client(world, client_id, build(world.server_id(), crest_id, data));
 }
@@ -268,11 +258,10 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, length, mut r)) = player_fields_and_rest::<i32>(world, client_id, ex_body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(ex_body);
-    let Some(length) = r.read_i32() else { return };
     if length > 2176 {
         return;
     }
@@ -280,7 +269,7 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
         return;
     };
 
-    let Some((clan_id, privs, _)) = clan_membership(world, player) else {
+    let Some((clan_id, ..)) = clan_membership(world, player) else {
         return;
     };
     if !(0..=2176).contains(&length) {
@@ -292,7 +281,7 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
         );
         return;
     }
-    if !may_edit_crest(world, player, clan_id, privs) {
+    if !may_edit_crest(world, player, clan_id) {
         return;
     }
     let Some(clan) = world.clans.get(&clan_id) else {
@@ -357,12 +346,10 @@ pub(crate) fn handle_request_ex_set_pledge_crest_large(
 /// bitmap, chunked into ≤14336-byte `ExPledgeEmblem` packets (always a single
 /// chunk on this dist's 2176-byte cap, but the loop stays general).
 pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32, ex_body: &[u8]) {
-    if world.player_oid(client_id).is_none() {
+    let Some((_, (crest_id, clan_id))) = player_and_fields::<(i32, i32)>(world, client_id, ex_body)
+    else {
         return;
-    }
-    let mut r = PacketReader::new(ex_body);
-    let Some(crest_id) = r.read_i32() else { return };
-    let Some(clan_id) = r.read_i32() else { return };
+    };
     let Some(data) = world.crests.get(&crest_id).map(|c| c.data.clone()) else {
         return;
     };
@@ -390,11 +377,10 @@ pub(crate) fn handle_request_ex_pledge_crest_large(world: &World, client_id: u32
 /// `RequestSetAllyCrest` (0x91): the alliance crest (≤192 bytes) — only the
 /// alliance leader (the leader-clan's own clan leader) may set it.
 pub(crate) fn handle_request_set_ally_crest(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, length, mut r)) = player_fields_and_rest::<i32>(world, client_id, body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(body);
-    let Some(length) = r.read_i32() else { return };
     // Java's `readImpl` skips the bytes of an oversized crest and `runImpl`
     // answers it below; a negative length throws in `readImpl` (dropped), so
     // Java's "File transfer error." line for it is never reached.

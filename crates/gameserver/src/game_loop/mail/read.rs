@@ -8,33 +8,30 @@
 use super::attachment_views;
 use super::char_name_by_id;
 use super::delete_message;
+use super::owns_message;
 use super::persist_flags;
 use super::refuse_attachments_outside_peace_zone;
+use super::requested_message;
 use crate::game_loop::helpers::send_to_player;
 use crate::game_loop::world::World;
 use data::model::inventory::ItemInstance;
 use network::server_packets;
 pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, message_id)) = requested_message(world, client_id, body) else {
         return;
     };
-    if !world.cfg.general.allow_mail {
+    if !owns_message(
+        world,
+        player,
+        message_id,
+        |m| m.receiver_id,
+        "receive not own post",
+    ) {
         return;
     }
-    let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
-        return;
-    };
     let Some(m) = world.mail.get(message_id) else {
         return;
     };
-    if m.receiver_id != player {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            player,
-            &format!("Player {player} tried to receive not own post!"),
-        );
-        return;
-    }
     if m.deleted_by_receiver {
         return;
     }
@@ -68,26 +65,21 @@ pub(crate) fn handle_received_post(world: &mut World, client_id: u32, body: &[u8
 }
 
 pub(crate) fn handle_sent_post(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, message_id)) = requested_message(world, client_id, body) else {
         return;
     };
-    if !world.cfg.general.allow_mail {
+    if !owns_message(
+        world,
+        player,
+        message_id,
+        |m| m.sender_id,
+        "read not own post",
+    ) {
         return;
     }
-    let Some(message_id) = commons::network::PacketReader::new(body).read_i32() else {
-        return;
-    };
     let Some(m) = world.mail.get(message_id) else {
         return;
     };
-    if m.sender_id != player {
-        crate::game_loop::moderation::punishment::illegal_action(
-            world,
-            player,
-            &format!("Player {player} tried to read not own post!"),
-        );
-        return;
-    }
     if m.deleted_by_sender {
         return;
     }

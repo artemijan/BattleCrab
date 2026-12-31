@@ -617,12 +617,8 @@ fn target_info(
     target_id: i32,
 ) -> Option<TargetInfo> {
     if let Some(target) = world.objects.get_component::<model::Player>(&target_id) {
-        let pos = world
-            .objects
-            .get_component::<components::space::Position>(&target_id)?;
-        let vitals = world
-            .objects
-            .get_component::<components::stats::Vitals>(&target_id)?;
+        let pos = world.comp_opt::<components::space::Position>(target_id)?;
+        let vitals = world.comp_opt::<components::stats::Vitals>(target_id)?;
         // `MyTargetSelected`: `target.isAutoAttackable(player) ?
         // (player.getLevel() - target.getLevel()) : 0`, players included.
         let color = if crate::game_loop::combat::pvp::is_player_auto_attackable(
@@ -686,12 +682,8 @@ fn target_info(
         });
     }
     let npc = world.objects.get_component::<npc::Npc>(&target_id)?;
-    let pos = world
-        .objects
-        .get_component::<components::space::Position>(&target_id)?;
-    let vitals = world
-        .objects
-        .get_component::<components::stats::Vitals>(&target_id)?;
+    let pos = world.comp_opt::<components::space::Position>(target_id)?;
+    let vitals = world.comp_opt::<components::stats::Vitals>(target_id)?;
     let t = npc.template(&world.data)?;
     Some(TargetInfo {
         z: pos.z,
@@ -939,10 +931,7 @@ pub(crate) fn current_npc(world: &World, object_id: i32) -> Option<i32> {
 /// (the client's "next target" menu). The first visible object with that id
 /// decides; none sends `ActionFailed`.
 pub(crate) fn handle_request_target_action_menu(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(target) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some((player, target)) = helpers::player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     if crate::game_loop::skills::abnormal::is_targeting_disabled(world, player) {

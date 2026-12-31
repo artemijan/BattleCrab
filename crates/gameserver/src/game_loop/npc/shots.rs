@@ -88,7 +88,7 @@ pub(crate) fn recharge_shots(world: &mut World, npc_oid: i32, physical: bool, ma
 }
 
 /// `chargeShot(SOULSHOTS)` / `chargeShot(SPIRITSHOTS)` on an NPC.
-fn charge(world: &mut World, npc_oid: i32, physical: bool) {
+pub(crate) fn charge(world: &mut World, npc_oid: i32, physical: bool) {
     if world
         .objects
         .get_component::<ChargedShots>(&npc_oid)

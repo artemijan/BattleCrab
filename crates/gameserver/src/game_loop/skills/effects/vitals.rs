@@ -217,12 +217,7 @@ fn rebalance_hp(world: &mut World, touched: &[i32]) {
         };
         let mut new_hp = v.max_hp as f64 * percent;
         if new_hp > v.cur_hp {
-            let ceiling = crate::game_loop::helpers::stat_value(
-                world,
-                oid,
-                data::model::stats::Stat::MaxRecoverableHp,
-                v.max_hp as f64,
-            );
+            let ceiling = super::max_recoverable_hp(world, oid, v.max_hp);
             if v.cur_hp > ceiling {
                 new_hp = v.cur_hp;
             } else if new_hp > ceiling {

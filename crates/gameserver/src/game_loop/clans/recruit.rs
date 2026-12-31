@@ -1,5 +1,7 @@
 use super::add_clan_member;
 use super::clan_membership;
+use super::membership::{refuse_after_dismissal, refuse_if_full};
+use super::refuse_if_unauthorized;
 use super::send_to_member;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
@@ -7,6 +9,7 @@ use crate::game_loop::helpers::client_for_player;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::helpers::{player_and_fields, player_fields_and_rest};
 use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
@@ -33,6 +36,16 @@ fn is_locked(world: &World, locks: &FxHashMap<i32, u64>, id: i32) -> bool {
 fn lock_minutes(world: &World, locks: &FxHashMap<i32, u64>, id: i32) -> i64 {
     let left = |&until: &u64| (until.saturating_sub(world.tick) / 600) as i64;
     locks.get(&id).map_or(0, left)
+}
+
+/// Tells `player` how many minutes the lock on `id` still runs.
+fn send_lock_minutes(world: &World, player: i32, locks: &FxHashMap<i32, u64>, id: i32) {
+    send_sm_with(
+        world,
+        player,
+        sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
+        &[SmParam::Long(lock_minutes(world, locks, id))],
+    );
 }
 
 /// Java `PledgeWaitingInfo`/`PledgeApplicantInfo.getPlayerName`/
@@ -242,23 +255,12 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, fields, mut r)) =
+        player_fields_and_rest::<(i32, i32, String, String, i32)>(world, client_id, ex_body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(ex_body);
-    let Some(apply_type) = r.read_i32() else {
-        return;
-    };
-    let Some(karma) = r.read_i32() else { return };
-    let Some(information) = r.read_string() else {
-        return;
-    };
-    let Some(detailed_information) = r.read_string() else {
-        return;
-    };
-    let Some(application_type) = r.read_i32() else {
-        return;
-    };
+    let (apply_type, karma, information, detailed_information, application_type) = fields;
     let Some(recruit_type) = r.read_i32() else {
         return;
     };
@@ -300,8 +302,8 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
         0 => {
             remove_entry(world, Listed::Clan(clan_id));
         }
-        1 => {
-            if put_on_clan_list(world, clan_id, info, false) {
+        1 | 2 => {
+            if put_on_clan_list(world, clan_id, info, apply_type == 2) {
                 send_sm_with(
                     world,
                     player,
@@ -309,37 +311,7 @@ pub(crate) fn handle_request_pledge_recruit_board_access(
                     &[],
                 );
             } else {
-                send_sm_with(
-                    world,
-                    player,
-                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
-                    &[SmParam::Long(lock_minutes(
-                        world,
-                        &world.recruit_clan_lock,
-                        clan_id,
-                    ))],
-                );
-            }
-        }
-        2 => {
-            if put_on_clan_list(world, clan_id, info, true) {
-                send_sm_with(
-                    world,
-                    player,
-                    sm_ids::ENTRY_APPLICATION_COMPLETE_USE_MY_APPLICATION_TO_CHECK_OR_CANCEL_YOUR_APPLICATION_APPLICATION_IS_AUTOMATICALLY_CANCELLED_AFTER_30_DAYS_IF_YOU_CANCEL_APPLICATION_YOU_CANNOT_APPLY_AGAIN_FOR_5_MIN,
-                    &[],
-                );
-            } else {
-                send_sm_with(
-                    world,
-                    player,
-                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
-                    &[SmParam::Long(lock_minutes(
-                        world,
-                        &world.recruit_clan_lock,
-                        clan_id,
-                    ))],
-                );
+                send_lock_minutes(world, player, &world.recruit_clan_lock, clan_id);
             }
         }
         _ => {}
@@ -374,22 +346,14 @@ pub(crate) fn handle_request_pledge_recruit_board_search(
     ex_body: &[u8],
 ) {
     let mut r = PacketReader::new(ex_body);
-    let Some(clan_level) = r.read_i32() else {
+    let Some((clan_level, karma, search_type, query)) = r.read::<(i32, i32, i32, String)>() else {
         return;
     };
-    let Some(karma) = r.read_i32() else { return };
-    let Some(search_type) = r.read_i32() else {
+    // The application type is read, unused (Java: "Helios").
+    let Some((sort, descending_raw, page, _application_type)) = r.read::<(i32, i32, i32, i32)>()
+    else {
         return;
     };
-    let Some(query) = r.read_string() else { return };
-    let Some(sort) = r.read_i32() else { return };
-    let Some(descending_raw) = r.read_i32() else {
-        return;
-    };
-    let Some(page) = r.read_i32() else { return };
-    let Some(_application_type) = r.read_i32() else {
-        return;
-    }; // read, unused (Java: "Helios")
     let descending = descending_raw == 2;
 
     let mut matches: Vec<&PledgeRecruitInfo> = if query.is_empty() {
@@ -493,13 +457,9 @@ pub(crate) fn handle_request_pledge_waiting_apply(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(ex_body);
-    let Some(karma) = r.read_i32() else { return };
-    let Some(clan_id) = r.read_i32() else { return };
-    let Some(message) = r.read_string() else {
+    let Some((player, (karma, clan_id, message))) =
+        player_and_fields::<(i32, i32, String)>(world, client_id, ex_body)
+    else {
         return;
     };
     let Some(p) = world.objects.get_component::<Player>(&player) else {
@@ -530,16 +490,7 @@ pub(crate) fn handle_request_pledge_waiting_apply(
             server_packets::ex_pledge_waiting_list_alarm(),
         );
     } else {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
-            &[SmParam::Long(lock_minutes(
-                world,
-                &world.recruit_player_lock,
-                player,
-            ))],
-        );
+        send_lock_minutes(world, player, &world.recruit_player_lock, player);
     }
 }
 
@@ -576,10 +527,7 @@ pub(crate) fn handle_request_pledge_waiting_applied(world: &World, client_id: u3
 
 /// `RequestPledgeWaitingList` (ex 0xD9): the clan's applicant queue.
 pub(crate) fn handle_request_pledge_waiting_list(world: &World, client_id: u32, ex_body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(clan_id) = PacketReader::new(ex_body).read_i32() else {
+    let Some((player, clan_id)) = player_and_fields::<i32>(world, client_id, ex_body) else {
         return;
     };
     if clan_of_or_zero(world, player) != clan_id {
@@ -612,12 +560,9 @@ fn send_waiting_list(world: &World, client_id: u32, clan_id: i32) {
 /// `RequestPledgeWaitingUser` (ex 0xDA): one applicant's detail, or the whole
 /// queue when that player has no application (Java's own fallback).
 pub(crate) fn handle_request_pledge_waiting_user(world: &World, client_id: u32, ex_body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(ex_body);
-    let Some(clan_id) = r.read_i32() else { return };
-    let Some(player_id) = r.read_i32() else {
+    let Some((player, (clan_id, player_id))) =
+        player_and_fields::<(i32, i32)>(world, client_id, ex_body)
+    else {
         return;
     };
     if clan_of_or_zero(world, player) != clan_id {
@@ -646,33 +591,17 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, (accept, player_id, _clan_id_echo))) =
+        player_and_fields::<(i32, i32, i32)>(world, client_id, ex_body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(ex_body);
-    let Some(accept) = r.read_i32() else { return };
-    let Some(player_id) = r.read_i32() else {
-        return;
-    };
-    let Some(_clan_id_echo) = r.read_i32() else {
-        return;
-    };
-    let Some((clan_id, privs, _)) = clan_membership(world, player) else {
+    let Some((clan_id, ..)) = clan_membership(world, player) else {
         return;
     };
     // J, fixed: Java lets any member accept or reject an application. The
     // port asks for the invite privilege, as `RequestJoinPledge` does.
-    if !world
-        .clans
-        .get(&clan_id)
-        .is_some_and(|c| c.has_privilege(player, privs, CL_JOIN_CLAN))
-    {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
-            &[],
-        );
+    if refuse_if_unauthorized(world, player, CL_JOIN_CLAN) {
         return;
     }
     if accept != 1 {
@@ -718,22 +647,7 @@ pub(crate) fn handle_request_pledge_waiting_user_accept(
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    if clan.char_penalty_expiry_time > now_millis() {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
-            &[],
-        );
-        return;
-    }
-    if clan.sub_pledge_members_count(0) >= world.data.clan_levels.member_limit(clan.level, 0) {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
-            &[SmParam::Text(clan.name.clone())],
-        );
+    if refuse_after_dismissal(world, player, clan) || refuse_if_full(world, player, clan, 0) {
         return;
     }
     add_clan_member(world, clan_id, player_id, 0);
@@ -747,21 +661,15 @@ pub(crate) fn handle_request_pledge_draft_list_search(
     ex_body: &[u8],
 ) {
     let mut r = PacketReader::new(ex_body);
+    // The class is read but unused: the role filter is unhandled in Java too.
+    let Some((level_min, level_max, _class_id, query)) = r.read::<(i32, i32, i32, String)>() else {
+        return;
+    };
+    let Some((sort, descending_raw)) = r.read::<(i32, i32)>() else {
+        return;
+    };
     // Java clamps both bounds to 0..=107 as it reads them.
-    let Some(level_min) = r.read_i32().map(|v| v.clamp(0, 107)) else {
-        return;
-    };
-    let Some(level_max) = r.read_i32().map(|v| v.clamp(0, 107)) else {
-        return;
-    };
-    let Some(_class_id) = r.read_i32() else {
-        return;
-    }; // read but unused — the role filter is unhandled in Java too
-    let Some(query) = r.read_string() else { return };
-    let Some(sort) = r.read_i32() else { return };
-    let Some(descending_raw) = r.read_i32() else {
-        return;
-    };
+    let (level_min, level_max) = (level_min.clamp(0, 107), level_max.clamp(0, 107));
     let descending = descending_raw == 2;
 
     // `(player_id, name, karma, class_id, level)`, the name, level and class
@@ -805,14 +713,11 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, (apply_type, karma))) =
+        player_and_fields::<(i32, i32)>(world, client_id, ex_body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(ex_body);
-    let Some(apply_type) = r.read_i32() else {
-        return;
-    };
-    let Some(karma) = r.read_i32() else { return };
     let Some(p) = world.objects.get_component::<Player>(&player) else {
         return;
     };
@@ -855,16 +760,7 @@ pub(crate) fn handle_request_pledge_draft_list_apply(
                     &[],
                 );
             } else {
-                send_sm_with(
-                    world,
-                    player,
-                    sm_ids::YOU_MAY_APPLY_FOR_ENTRY_AFTER_S1_MIN_DUE_TO_CANCELLING_YOUR_APPLICATION,
-                    &[SmParam::Long(lock_minutes(
-                        world,
-                        &world.recruit_player_lock,
-                        player,
-                    ))],
-                );
+                send_lock_minutes(world, player, &world.recruit_player_lock, player);
             }
         }
         _ => {}
@@ -879,10 +775,7 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(clan_id) = PacketReader::new(ex_body).read_i32() else {
+    let Some((player, clan_id)) = player_and_fields::<i32>(world, client_id, ex_body) else {
         return;
     };
     let Some(recruit) = world.recruit_clans.get(&clan_id) else {
@@ -903,13 +796,7 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    if clan.char_penalty_expiry_time > now_millis() {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
-            &[],
-        );
+    if refuse_after_dismissal(world, player, clan) {
         return;
     }
     if p.clan_join_expiry_time > now_millis() {
@@ -921,13 +808,7 @@ pub(crate) fn handle_request_pledge_sign_in_for_open_joining_method(
         );
         return;
     }
-    if clan.sub_pledge_members_count(0) >= world.data.clan_levels.member_limit(clan.level, 0) {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
-            &[SmParam::Text(clan.name.clone())],
-        );
+    if refuse_if_full(world, player, clan, 0) {
         return;
     }
     add_clan_member(world, clan_id, player, 0);

@@ -603,11 +603,7 @@ impl QuestScript for Kekropus {
         }
         let (x, y, z) = RAID_ENTRANCE;
         let status = grand_boss::status(ctx.world, HELIOS)?;
-        if crate::game_loop::helpers::is_gm(ctx.world, ctx.player) {
-            ctx.teleport_scattered(x, y, z);
-            if status == grand_boss::ALIVE {
-                begin(ctx);
-            }
+        if super::gm_goes_in(ctx, status, (x, y, z), begin) {
             return None;
         }
         if status == grand_boss::dead_status(HELIOS) {

@@ -6,7 +6,7 @@
 use super::opcodes;
 use commons::network::{
     Field::{I32, I64, Str, U8},
-    Opcode,
+    Opcode, PacketWriter,
 };
 
 /// Port of `serverpackets/RecipeBookItemList` — the recipe window contents for
@@ -17,12 +17,17 @@ pub fn recipe_book_item_list(is_dwarven: bool, max_mp: i32, recipes: &[i32]) -> 
     let mut w = opcodes::RECIPE_BOOK_ITEM_LIST.writer();
     w.write_i32((!is_dwarven) as i32); // 0 = Dwarven, 1 = Common
     w.write_i32(max_mp);
+    write_book(&mut w, recipes);
+    w.into_bytes()
+}
+
+/// A recipe book's list ids, counted and numbered in book order.
+fn write_book(w: &mut PacketWriter, recipes: &[i32]) {
     w.write_i32(recipes.len() as i32);
     for (i, &recipe_id) in recipes.iter().enumerate() {
         w.write_i32(recipe_id);
         w.write_i32(i as i32 + 1); // 1-based slot index (Java `count++`)
     }
-    w.into_bytes()
 }
 
 /// Port of `serverpackets/RecipeItemMakeInfo` — the self-craft ("make") window.
@@ -65,11 +70,7 @@ pub fn recipe_shop_manage_list(
     w.write_i32(seller_oid);
     w.write_i32(adena);
     w.write_i32((!is_dwarven) as i32);
-    w.write_i32(recipes.len() as i32);
-    for (i, &recipe_id) in recipes.iter().enumerate() {
-        w.write_i32(recipe_id);
-        w.write_i32(i as i32 + 1);
-    }
+    write_book(&mut w, recipes);
     w.write_i32(store.len() as i32);
     for &(recipe_id, cost) in store {
         w.write_i32(recipe_id);

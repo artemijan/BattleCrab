@@ -454,16 +454,14 @@ fn show_ave_menu(world: &World, client_id: u32, page: i32) {
         ));
     }
     // Java wraps the pager whenever the list is non-empty (`getPages() > 0`).
-    let pages_html = if pages > 0 {
-        format!("<table width=280 cellspacing=0><tr>{pager}</tr></table>")
-    } else {
-        String::new()
-    };
-    super::menu::show_admin_html_replace(
+    let pages_html =
+        (pages > 0).then(|| format!("<table width=280 cellspacing=0><tr>{pager}</tr></table>"));
+    super::menu::show_paged_list(
         world,
         client_id,
         "ave_abnormal.htm",
-        &[("abnormals", body), ("pages", pages_html)],
+        ("abnormals", body),
+        pages_html,
     );
     helpers::send_message(
         world,

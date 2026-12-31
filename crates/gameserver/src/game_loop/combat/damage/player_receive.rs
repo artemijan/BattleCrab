@@ -414,12 +414,7 @@ pub(crate) fn player_receive_damage_ex(
             // `ON_PLAYER_CHEAT_DEATH`: `reduceHp` returns with HP as it was.
             cheated_death = true;
         } else {
-            let floor = if undying { 1.0 } else { 0.0 };
-            vitals.cur_hp = (vitals.cur_hp - remaining).max(floor);
-            if vitals.cur_hp < 0.5 {
-                vitals.cur_hp = 0.0;
-                died = true;
-            }
+            died = super::cut_hp(&mut vitals, remaining, undying);
         }
         (pvitals.cur_cp as i32, vitals.cur_hp as i32)
     };

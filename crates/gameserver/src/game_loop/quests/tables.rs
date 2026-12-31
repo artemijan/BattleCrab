@@ -235,6 +235,14 @@ impl QuestCtx<'_> {
         Some(true)
     }
 
+    /// [`accept_quest`](Self::accept_quest) in Java's case where the page, and
+    /// a start, show while `item` is held: pressed again, the button starts
+    /// nothing (J, fixed), and without the item it answers nothing.
+    pub fn accept_quest_holding(&mut self, item: i32) -> Option<()> {
+        let answers = self.accept_quest()? || self.quest_items_count(item) > 0;
+        answers.then_some(())
+    }
+
     /// A finished daily quest, spoken of again: `page` until the daily reset.
     /// After it the quest is CREATED anew, and only a refusal is answered.
     pub fn done_today(&mut self, page: &str) -> Option<String> {
@@ -313,9 +321,7 @@ impl QuestCtx<'_> {
                 return Some(other.to_string());
             }
             Press::AcceptHolding(item) => {
-                if !self.accept_quest()? && self.quest_items_count(item) == 0 {
-                    return None;
-                }
+                self.accept_quest_holding(item)?;
                 &[]
             }
             Press::AcceptWith(steps) if self.accept_quest()? => steps,

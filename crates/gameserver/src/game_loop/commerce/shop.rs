@@ -184,34 +184,17 @@ pub(crate) fn show_buy_window(
     show_buy_window_taxed(world, client_id, player, npc_oid, list_id, true);
 }
 
-/// `Merchant.showBuyWindow(player, listId, applyCastleTax)` — the mercenary
-/// manager opens its ticket lists with `applyCastleTax = false` ("baseTax is 20%
-/// (done in merchant buylists)"). Note Java only skips the tax in the *window*:
-/// `RequestBuyItem` still charges (and pays out) the castle rate, so an untaxed
-/// display does not mean an untaxed purchase. Kept as-is.
-pub(crate) fn show_buy_window_taxed(
-    world: &mut World,
+/// The two tabs of a shop window: the buy list, and what the player may sell
+/// or buy back.
+pub(crate) fn send_buy_window(
+    world: &World,
     client_id: u32,
     player: i32,
-    npc_oid: i32,
     list_id: i32,
-    apply_castle_tax: bool,
+    tax_rate: f64,
 ) {
-    let npc_id = npc_id_of(world, npc_oid).unwrap_or(0);
     let Some(list) = world.data.buy_lists.get(list_id) else {
-        warn!("Shop: buylist {list_id} not found.");
-        send_action_failed(world, client_id);
         return;
-    };
-    if !list.is_npc_allowed(npc_id) {
-        warn!("Shop: npc {npc_id} not allowed in buylist {list_id}.");
-        send_action_failed(world, client_id);
-        return;
-    }
-    let tax_rate = if apply_castle_tax {
-        merchant_tax_rate(world, npc_oid)
-    } else {
-        0.0
     };
     let refund_items = refund_items_of(world, player);
     let Some(inventory) = world.objects.get_component::<Inventory>(&player) else {
@@ -242,6 +225,38 @@ pub(crate) fn show_buy_window_taxed(
             ),
         ),
     );
+}
+
+/// `Merchant.showBuyWindow(player, listId, applyCastleTax)` — the mercenary
+/// manager opens its ticket lists with `applyCastleTax = false` ("baseTax is 20%
+/// (done in merchant buylists)"). Note Java only skips the tax in the *window*:
+/// `RequestBuyItem` still charges (and pays out) the castle rate, so an untaxed
+/// display does not mean an untaxed purchase. Kept as-is.
+pub(crate) fn show_buy_window_taxed(
+    world: &mut World,
+    client_id: u32,
+    player: i32,
+    npc_oid: i32,
+    list_id: i32,
+    apply_castle_tax: bool,
+) {
+    let npc_id = npc_id_of(world, npc_oid).unwrap_or(0);
+    let Some(list) = world.data.buy_lists.get(list_id) else {
+        warn!("Shop: buylist {list_id} not found.");
+        send_action_failed(world, client_id);
+        return;
+    };
+    if !list.is_npc_allowed(npc_id) {
+        warn!("Shop: npc {npc_id} not allowed in buylist {list_id}.");
+        send_action_failed(world, client_id);
+        return;
+    }
+    let tax_rate = if apply_castle_tax {
+        merchant_tax_rate(world, npc_oid)
+    } else {
+        0.0
+    };
+    send_buy_window(world, client_id, player, list_id, tax_rate);
     // Java `Merchant.showBuyWindow` calls `setInventoryBlockingStatus(true)`
     // just before these sends. It runs after them here only because `list`
     // borrows `world.data` — and the ordering is unobservable, since the flag
@@ -338,12 +353,7 @@ fn shop_opening(
     lines: Option<usize>,
     karma_applies: bool,
 ) -> bool {
-    if !crate::game_loop::client::flood::gate(
-        world,
-        client_id,
-        data::config::flood_protector::FloodAction::Transaction,
-    ) {
-        helpers::send_message(world, client_id, flood_text);
+    if !crate::game_loop::client::flood::allows_transaction(world, client_id, flood_text) {
         return false;
     }
     if lines.is_none_or(|n| n > world.cfg.character.max_item_in_packet().max(0) as usize) {
@@ -364,6 +374,37 @@ fn shop_opening(
     true
 }
 
+/// [`shop_opening`] and [`shop_merchant`] for a purchase or a sale: the
+/// player, the lines of the packet and the merchant, absent for a GM or the
+/// community board.
+fn merchant_lines<T>(
+    world: &mut World,
+    client_id: u32,
+    flood_text: &str,
+    lines: Option<Vec<T>>,
+    list_id: i32,
+) -> Option<(i32, Vec<T>, Option<i32>)> {
+    let player = world.player_oid(client_id)?;
+    let count = lines.as_ref().map(Vec::len);
+    if !shop_opening(world, client_id, player, flood_text, count, true) {
+        return None;
+    }
+    let merchant = shop_merchant(world, client_id, player, list_id)?;
+    Some((player, lines.unwrap_or_default(), merchant))
+}
+
+/// The punishment for a purchase worth more adena than a player can hold.
+fn punish_too_dear(world: &mut World, player: i32) {
+    crate::game_loop::moderation::punishment::illegal_action(
+        world,
+        player,
+        &format!(
+            "Player {player} tried to purchase over {max_adena} adena worth of goods.",
+            max_adena = world.cfg.character.max_adena
+        ),
+    );
+}
+
 /// Port of `clientpackets/RequestBuyItem.runImpl`. Castle tax is applied and
 /// paid into the merchant's castle treasury; limited stock is gated here and
 /// consumed in the delivery loop, and the weight and slot checks are Java's,
@@ -372,21 +413,10 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
     let Some(pkt) = cp::commerce::RequestBuyItem::read(body) else {
         return;
     };
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    if !shop_opening(
-        world,
-        client_id,
-        player,
-        "You are buying too fast.",
-        pkt.items.as_ref().map(Vec::len),
-        true,
-    ) {
-        return;
-    }
-    let items = pkt.items.unwrap_or_default();
-    let Some(merchant) = shop_merchant(world, client_id, player, pkt.list_id) else {
+    let too_fast = "You are buying too fast.";
+    let Some((player, items, merchant)) =
+        merchant_lines(world, client_id, too_fast, pkt.items, pkt.list_id)
+    else {
         return;
     };
     let Some(list) = world.data.buy_lists.get(pkt.list_id) else {
@@ -471,14 +501,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
             return;
         }
         if world.cfg.character.max_adena / line.count < unit_price {
-            crate::game_loop::moderation::punishment::illegal_action(
-                world,
-                player,
-                &format!(
-                    "Player {player} tried to purchase over {max_adena} adena worth of goods.",
-                    max_adena = world.cfg.character.max_adena
-                ),
-            );
+            punish_too_dear(world, player);
             return;
         }
         // Java: per-item price with tax first, then multiply by the count.
@@ -487,14 +510,7 @@ pub(crate) fn handle_request_buy_item(world: &mut World, client_id: u32, body: &
             as i64;
         sub_total += line.count * price;
         if sub_total > world.cfg.character.max_adena {
-            crate::game_loop::moderation::punishment::illegal_action(
-                world,
-                player,
-                &format!(
-                    "Player {player} tried to purchase over {max_adena} adena worth of goods.",
-                    max_adena = world.cfg.character.max_adena
-                ),
-            );
+            punish_too_dear(world, player);
             return;
         }
     }
@@ -624,23 +640,12 @@ pub(crate) fn handle_request_sell_item(world: &mut World, client_id: u32, body: 
     let Some(pkt) = cp::commerce::RequestSellItem::read(body) else {
         return;
     };
-    let Some(player) = world.player_oid(client_id) else {
+    let too_fast = "You are selling too fast.";
+    let Some((player, items, _)) =
+        merchant_lines(world, client_id, too_fast, pkt.items, pkt.list_id)
+    else {
         return;
     };
-    if !shop_opening(
-        world,
-        client_id,
-        player,
-        "You are selling too fast.",
-        pkt.items.as_ref().map(Vec::len),
-        true,
-    ) {
-        return;
-    }
-    let items = pkt.items.unwrap_or_default();
-    if shop_merchant(world, client_id, player, pkt.list_id).is_none() {
-        return;
-    }
 
     let mut total_price: i64 = 0;
     let mut changes: Vec<data::model::inventory::ItemChange> = Vec::new();
@@ -981,12 +986,11 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
     }
 
     // `canPerformTransaction()`, charged here so the refusal has its text.
-    if !crate::game_loop::client::flood::gate(
+    if !crate::game_loop::client::flood::allows_transaction(
         world,
         client_id,
-        data::config::flood_protector::FloodAction::Transaction,
+        "You are buying too fast.",
     ) {
-        send_message(world, client_id, "You are buying too fast.");
         return;
     }
     // `AltGameKarmaPlayerCanShop` — a criminal may not even window-shop.
@@ -1090,14 +1094,7 @@ pub(crate) fn handle_request_preview_item(world: &mut World, client_id: u32, bod
         outfit.insert(slot, item_id);
         total_price += wear_price;
         if total_price > world.cfg.character.max_adena {
-            crate::game_loop::moderation::punishment::illegal_action(
-                world,
-                player,
-                &format!(
-                    "Player {player} tried to purchase over {max_adena} adena worth of goods.",
-                    max_adena = world.cfg.character.max_adena
-                ),
-            );
+            punish_too_dear(world, player);
             return;
         }
     }

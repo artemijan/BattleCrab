@@ -6,7 +6,9 @@ use crate::npc_data::NpcTemplate;
 
 use super::components::skills::Buffs;
 use super::components::stats::{CombatStats, Speeds, StatModifiers, Vitals};
-use super::stat_finalize::{apply_modifier, finalize, finalize_def, finalize_speed, validate};
+use super::stat_finalize::{
+    add_high_level_steps, apply_modifier, finalize, finalize_def, finalize_speed, validate,
+};
 use super::stats::Stat;
 
 /// The permanent stat modifiers an NPC's *passive* template skills contribute.
@@ -215,27 +217,8 @@ pub fn npc_combat_stats(
 /// high-level ladder (the same for players and NPCs). The NPC XML `accuracy`
 /// attribute is unimplemented in Java too.
 pub(crate) fn npc_base_accuracy(t: &NpcTemplate) -> f64 {
-    let level = t.level;
-    let mut accuracy = (t.base_dex as f64).sqrt() * 5.0 + f64::from(level);
-    if level > 69 {
-        accuracy += f64::from(level - 69);
-    }
-    if level > 77 {
-        accuracy += 1.0;
-    }
-    if level > 80 {
-        accuracy += 2.0;
-    }
-    if level > 87 {
-        accuracy += 2.0;
-    }
-    if level > 92 {
-        accuracy += 1.0;
-    }
-    if level > 97 {
-        accuracy += 1.0;
-    }
-    accuracy
+    let base = (t.base_dex as f64).sqrt() * 5.0 + f64::from(t.level);
+    add_high_level_steps(base, t.level)
 }
 
 /// `PEvasionRateFinalizer`'s NPC (`else`) branch: `sqrt(DEX)·5 + level` with a
@@ -460,16 +443,8 @@ pub fn npc_atk_spd_multiplier(
     } else {
         1.0
     };
-    let mul = mods
-        .mul
-        .get(&Stat::PhysicalAttackSpeed)
-        .copied()
-        .unwrap_or(1.0);
-    let add = mods
-        .add
-        .get(&Stat::PhysicalAttackSpeed)
-        .copied()
-        .unwrap_or(0.0);
+    let mul = mods.mul_of(Stat::PhysicalAttackSpeed);
+    let add = mods.add_of(Stat::PhysicalAttackSpeed);
     dex_bonus * (t.base_p_atk_spd / 333.0) * mul + add / 333.0
 }
 

@@ -929,17 +929,10 @@ pub(super) fn admin_scan(world: &mut World, client_id: u32, object_id: i32, args
     }
 
     // `getPages() > 1`: a single page has no strip.
-    let pages_html = if pages > 1 {
+    let pages_html = (pages > 1).then(|| {
         format!("<center><table width=\"100%\" cellspacing=0><tr>{pager}</tr></table></center>")
-    } else {
-        String::new()
-    };
-    super::menu::show_admin_html_replace(
-        world,
-        client_id,
-        "scan.htm",
-        &[("data", rows), ("pages", pages_html)],
-    );
+    });
+    super::menu::show_paged_list(world, client_id, "scan.htm", ("data", rows), pages_html);
 }
 
 /// `DefaultPageHandler` (offset 2) + `ButtonsStyle` — `PageBuilder`'s *default*

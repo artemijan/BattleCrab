@@ -723,15 +723,23 @@ pub(super) fn admin_set_enchant(
     super::menu::show_admin_html(world, client_id, "enchant.htm");
 }
 
-/// `AdminEnchant.setEnchant`.
-fn set_enchant(world: &mut World, client_id: u32, object_id: i32, slot: PaperdollSlot, ench: i32) {
-    let target = match target::current(world, object_id) {
-        None => object_id,
-        Some(t) if world.objects.has_component::<Player>(&t) => t,
+/// The targeted player, or the GM with nothing targeted; anything else is
+/// `INVALID_TARGET`.
+fn target_or_self(world: &World, client_id: u32, object_id: i32) -> Option<i32> {
+    match target::current(world, object_id) {
+        None => Some(object_id),
+        Some(t) if world.objects.has_component::<Player>(&t) => Some(t),
         Some(_) => {
             helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-            return;
+            None
         }
+    }
+}
+
+/// `AdminEnchant.setEnchant`.
+fn set_enchant(world: &mut World, client_id: u32, object_id: i32, slot: PaperdollSlot, ench: i32) {
+    let Some(target) = target_or_self(world, client_id, object_id) else {
+        return;
     };
     let worn = world
         .objects
@@ -922,13 +930,8 @@ pub(super) fn admin_set_element(
         );
         return;
     }
-    let target = match target::current(world, object_id) {
-        None => object_id,
-        Some(t) if world.objects.has_component::<Player>(&t) => t,
-        Some(_) => {
-            helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
-            return;
-        }
+    let Some(target) = target_or_self(world, client_id, object_id) else {
+        return;
     };
     let worn = world
         .objects

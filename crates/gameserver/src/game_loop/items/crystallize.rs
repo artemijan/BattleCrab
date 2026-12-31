@@ -5,7 +5,9 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::commerce::private_store::in_store_mode;
-use crate::game_loop::helpers::{send_action_failed, send_sm_bare_to_client, send_sm_to_client};
+use crate::game_loop::helpers::{
+    player_and_fields, send_action_failed, send_sm_bare_to_client, send_sm_to_client,
+};
 use crate::game_loop::world::World;
 use data::item_crystallization::ChanceItem;
 use data::model::components::player::InCrystallize;
@@ -15,11 +17,6 @@ use network::server_packets::{self, SmParam, sm_ids};
 
 /// The `Crystallize` common skill (`CommonSkill.CRYSTALLIZE`).
 const CRYSTALLIZE_SKILL_ID: i32 = 248;
-
-fn read(body: &[u8]) -> Option<(i32, i64)> {
-    let mut r = commons::network::PacketReader::new(body);
-    Some((r.read_i32()?, r.read_i64()?))
-}
 
 fn skill_level(world: &World, player: i32) -> i32 {
     world
@@ -107,12 +104,30 @@ fn skill_too_low(world: &World, client_id: u32) {
     send_action_failed(world, client_id);
 }
 
+/// The rewards of crystallizing the item at this skill `level`. `None`, with the
+/// refusal sent, when the skill is too low for its grade or nothing comes out.
+fn rewards_for(world: &World, client_id: u32, item: &Facts, level: i32) -> Option<Vec<ChanceItem>> {
+    if !skill_enough(world, item.item_id, level) {
+        skill_too_low(world, client_id);
+        return None;
+    }
+    let rewards = rewards(world, item.item_id, item.enchant);
+    if rewards.is_empty() {
+        send_sm_bare_to_client(
+            world,
+            client_id,
+            sm_ids::CRYSTALLIZATION_CANNOT_BE_PROCEEDED_BECAUSE_THERE_ARE_NO_ITEMS_REGISTERED,
+        );
+        return None;
+    }
+    Some(rewards)
+}
+
 /// `RequestCrystallizeEstimate`.
 pub(crate) fn handle_request_crystallize_estimate(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some((object_id, count)) = read(body) else {
+    let Some((player, (object_id, count))) =
+        player_and_fields::<(i32, i64)>(world, client_id, body)
+    else {
         return;
     };
     if in_crystallize(world, player) {
@@ -150,19 +165,9 @@ pub(crate) fn handle_request_crystallize_estimate(world: &mut World, client_id: 
         crate::game_loop::helpers::send_message(world, client_id, "You cannot use this item.");
         return;
     }
-    if !skill_enough(world, f.item_id, level) {
-        skill_too_low(world, client_id);
+    let Some(rewards) = rewards_for(world, client_id, &f, level) else {
         return;
-    }
-    let rewards = rewards(world, f.item_id, f.enchant);
-    if rewards.is_empty() {
-        send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::CRYSTALLIZATION_CANNOT_BE_PROCEEDED_BECAUSE_THERE_ARE_NO_ITEMS_REGISTERED,
-        );
-        return;
-    }
+    };
     world.objects.add_components(&player, InCrystallize);
     crate::game_loop::helpers::send_to_client(
         world,
@@ -181,10 +186,9 @@ pub(crate) fn handle_request_crystallize_item_cancel(world: &mut World, client_i
 /// `RequestCrystallizeItem`: needs the estimate open; melts `count` of the
 /// item and rolls every reward.
 pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some((object_id, count)) = read(body) else {
+    let Some((player, (object_id, count))) =
+        player_and_fields::<(i32, i64)>(world, client_id, body)
+    else {
         return;
     };
     if count < 1 {
@@ -224,19 +228,9 @@ pub(crate) fn handle_request_crystallize_item(world: &mut World, client_id: u32,
         send_sm_bare_to_client(world, client_id, sm_ids::THIS_ITEM_CANNOT_BE_CRYSTALLIZED);
         return;
     }
-    if !skill_enough(world, f.item_id, level) {
-        skill_too_low(world, client_id);
+    let Some(rewards) = rewards_for(world, client_id, &f, level) else {
         return;
-    }
-    let rewards = rewards(world, f.item_id, f.enchant);
-    if rewards.is_empty() {
-        send_sm_bare_to_client(
-            world,
-            client_id,
-            sm_ids::CRYSTALLIZATION_CANNOT_BE_PROCEEDED_BECAUSE_THERE_ARE_NO_ITEMS_REGISTERED,
-        );
-        return;
-    }
+    };
     let equipped = world
         .objects
         .get_component::<Inventory>(&player)

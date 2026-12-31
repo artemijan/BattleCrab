@@ -5,7 +5,7 @@
 //! button checks nothing; the port checks the level band.
 
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::adventurer_daily_hunt::{self, ADVENTURER};
 use data::model::quest::state;
@@ -94,11 +94,7 @@ impl QuestScript for Q00470DivinityProtector {
         } else if adventurer {
             Some("32327-06.html")
         } else {
-            ctx.exit_quest_type(QuestType::Daily, true);
-            ctx.give_adena(194_000, true);
-            if ctx.player_level() >= MIN_LEVEL {
-                ctx.add_exp_and_sp(1_879_400, 451);
-            }
+            adventurer_daily_hunt::pay(ctx, MIN_LEVEL, 194_000, (1_879_400, 451));
             Some("31348-02.html")
         };
         Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))

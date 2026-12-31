@@ -12,6 +12,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 use network::server_packets::quest_sounds;
 
@@ -131,13 +132,7 @@ impl QuestScript for Q00930DisparagingThePhantoms {
             } else {
                 return;
             };
-            let Some((x, y, z, _)) = ctx.npc_location(ctx.npc) else {
-                return;
-            };
-            if let Some(mob) = ctx.add_spawn(called, (x, y, z, 0), true, 120_000, 0) {
-                let player = ctx.player;
-                ctx.npc_attack_player_desire(mob, player);
-            }
+            kills::call_avenger(ctx, called);
             return;
         }
         let cond = ctx.cond();

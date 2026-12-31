@@ -42,7 +42,7 @@ use data::model::components::space::{Position, RegionCell};
 use data::model::region::region_of;
 use network::server_packets as sp;
 
-use crate::game_loop::helpers::{send_sm_bare_to_player, send_to_player};
+use crate::game_loop::helpers::{player_and_fields, send_sm_bare_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
 use data::model::ticks::ms_to_ticks;
 
@@ -866,26 +866,32 @@ pub(crate) fn handle_step(world: &mut World, boat_oid: i32, leg: u16) {
     }
     let target = b.target(world.boat_routes.get(b.route));
     let at = b.along((target.x, target.y, target.z), world.tick);
-    place_boat(world, boat_oid, at);
+    place_vehicle(world, boat_oid, at, description);
     move_passengers(world, boat_oid, at.0, at.1, at.2);
     schedule_step(world, boat_oid, b.leg);
 }
 
-/// Put the ferry at `at`; players it comes into view of are told about it,
-/// those it leaves forget it.
-fn place_boat(world: &mut World, boat_oid: i32, at: (i32, i32, i32)) {
-    set_position(world, boat_oid, at);
+/// Put a ferry or an airship at `at`, without its riders; players it comes into
+/// view of are told about it with the packets of `describe`, those it leaves
+/// forget it.
+pub(super) fn place_vehicle(
+    world: &mut World,
+    vehicle: i32,
+    at: (i32, i32, i32),
+    describe: fn(&World, i32) -> Vec<Vec<u8>>,
+) {
+    set_position(world, vehicle, at);
     let new = region_of(at.0, at.1, at.2);
     let old = world
         .objects
-        .get_component_mut::<RegionCell>(&boat_oid)
+        .get_component_mut::<RegionCell>(&vehicle)
         .map(|cell| std::mem::replace(&mut cell.0, new));
     if let Some(old) = old.filter(|&old| old != new) {
-        let aboard = riders(world, boat_oid);
-        let packets = description(world, boat_oid);
+        let aboard = riders(world, vehicle);
+        let packets = describe(world, vehicle);
         crate::game_loop::space::visibility::vehicle_changed_region(
             world,
-            boat_oid,
+            vehicle,
             (old, new),
             &aboard,
             &packets,
@@ -904,7 +910,7 @@ pub(crate) fn handle_arrive(world: &mut World, boat_oid: i32) {
         .get_component::<boat::Boat>(&boat_oid)
         .map(|b| b.heading)
         .unwrap_or(0);
-    place_boat(world, boat_oid, (target.x, target.y, target.z));
+    place_vehicle(world, boat_oid, (target.x, target.y, target.z), description);
     let info = sp::vehicle_info(boat_oid, target.x, target.y, target.z, heading);
     broadcast::broadcast_near_region(world, region_of(target.x, target.y, target.z), &info);
 
@@ -1222,6 +1228,10 @@ fn boat_state(world: &World, boat_oid: i32) -> Option<(i32, i32, i32, bool)> {
     Some((p.x, p.y, p.z, moving))
 }
 
+/// What the packets for walking about a vehicle carry: its id, then where to
+/// and where from, relative to the vehicle.
+pub(super) type DeckWalk = (i32, (i32, i32, i32), (i32, i32, i32));
+
 // The packet readers, moved out of dispatch.rs to live with the flows they feed.
 /// `RequestGetOnVehicle` / `RequestGetOffVehicle`: read `boatId + (x, y, z)` and
 /// board / disembark for the in-game player (G24.5).
@@ -1231,41 +1241,29 @@ pub(crate) fn handle_get_on_off_vehicle(
     body: &[u8],
     boarding: bool,
 ) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some([boat_oid, x, y, z]) = r.read_i32_array::<4>() else {
+    let Some((player, (boat_oid, at))) =
+        player_and_fields::<(i32, (i32, i32, i32))>(world, client_id, body)
+    else {
         return;
     };
     if boarding {
-        board(world, player, boat_oid, (x, y, z));
+        board(world, player, boat_oid, at);
     } else {
-        disembark(world, player, boat_oid, (x, y, z));
+        disembark(world, player, boat_oid, at);
     }
 }
 
 /// `RequestMoveToLocationInVehicle`: the player walks around on a ferry's deck.
 /// Reads boatId + target (x,y,z) + origin (x,y,z), all relative to the boat.
 pub(crate) fn handle_move_in_vehicle(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(boat_oid), Some(tx), Some(ty), Some(tz), Some(ox), Some(oy), Some(oz)) = (
-        r.read_i32(),
-        r.read_i32(),
-        r.read_i32(),
-        r.read_i32(),
-        r.read_i32(),
-        r.read_i32(),
-        r.read_i32(),
-    ) else {
+    let Some((player, (boat_oid, to, from))) =
+        player_and_fields::<DeckWalk>(world, client_id, body)
+    else {
         return;
     };
     if crate::game_loop::space::position::requests::refuse_move_after_talk(world, client_id, player)
     {
         return;
     }
-    move_in_vehicle(world, player, boat_oid, (tx, ty, tz), (ox, oy, oz));
+    move_in_vehicle(world, player, boat_oid, to, from);
 }

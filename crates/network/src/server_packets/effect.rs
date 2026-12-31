@@ -186,12 +186,9 @@ pub fn ex_pvp_match_record(state: i32, winner: i32, teams: &[MatchTeam; 2]) -> V
         w.write_i32(*kills);
     }
     for (_, members) in teams {
-        w.write_i32(members.len() as i32);
-        for (name, kills, deaths) in members {
-            w.write_string(name);
-            w.write_i32(*kills);
-            w.write_i32(*deaths);
-        }
+        w.write_rows(members, |(name, kills, deaths)| {
+            [Str(name), I32(*kills), I32(*deaths)]
+        });
     }
     w.into_bytes()
 }
@@ -264,7 +261,7 @@ pub fn magic_skill_use_with_action(
     w.write_i32(caster.1);
     w.write_i32(caster.2);
     w.write_i32(caster.3);
-    w.write_i16(0); // isGroundTargetSkill
+    w.write_i16(0); // isGroundTargetSkill ? 65535 : 0
     match ground {
         None => w.write_i16(0),
         Some((x, y, z)) => {

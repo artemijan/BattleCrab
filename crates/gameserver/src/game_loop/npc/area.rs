@@ -346,11 +346,7 @@ pub(crate) fn arm_guard_walk(world: &mut World, npc_oid: i32) {
 /// within `MaxDriftRange` of its post, then re-arms. A guard in combat skips
 /// the stroll but keeps the beat, exactly like Java.
 pub(crate) fn handle_guard_random_walk(world: &mut World, npc_oid: i32) {
-    let Some(spawn) = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc_oid)
-        .map(|n| n.spawn_loc)
-    else {
+    let Some(spawn) = crate::game_loop::npc::spawn_loc_of(world, npc_oid) else {
         return; // despawned — the beat dies with it
     };
     let alive = world

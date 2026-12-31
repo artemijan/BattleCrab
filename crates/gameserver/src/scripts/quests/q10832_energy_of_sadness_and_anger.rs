@@ -12,7 +12,7 @@ use crate::game_loop::quests::tables::{
     Step::{ExpSp, Finish, Give},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::talk;
+use crate::scripts::quest_kinds::{kills, talk};
 use crate::scripts::quests::q00743_at_the_altar_of_oblivion::{
     HARPE, HARPE1, KERBEROS_FORT, KERBEROS_FORT_N, KERBEROS_LAGER, KERBEROS_LAGER_N, KERBEROS_NERO,
     KERBEROS_NERO_N, MONSTERS,
@@ -132,13 +132,7 @@ impl QuestScript for Q10832EnergyOfSadnessAndAnger {
                 } else {
                     HARPE1
                 };
-                let Some((x, y, z, _)) = ctx.npc_location(ctx.npc) else {
-                    return;
-                };
-                if let Some(mob) = ctx.add_spawn(called, (x, y, z, 0), true, 120_000, 0) {
-                    let player = ctx.player;
-                    ctx.npc_attack_player_desire(mob, player);
-                }
+                kills::call_avenger(ctx, called);
                 return;
             }
         };

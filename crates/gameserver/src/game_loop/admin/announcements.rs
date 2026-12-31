@@ -203,6 +203,19 @@ fn edit(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
     list(world, client_id, &[]);
 }
 
+/// The announcement id a subcommand names; the usage line without one.
+fn announcement_id(world: &World, client_id: u32, args: &[&str]) -> Option<i32> {
+    let id = numeric(args.first()).and_then(|i| i32::try_from(i).ok());
+    if id.is_none() {
+        send_message(
+            world,
+            client_id,
+            "Syntax: //announces show <announcement id>",
+        );
+    }
+    id
+}
+
 fn restart(world: &mut World, client_id: u32, args: &[&str]) {
     if args.is_empty() {
         let autos: Vec<i32> = world
@@ -222,12 +235,7 @@ fn restart(world: &mut World, client_id: u32, args: &[&str]) {
         );
         return;
     }
-    let Some(id) = numeric(args.first()).and_then(|i| i32::try_from(i).ok()) else {
-        send_message(
-            world,
-            client_id,
-            "Syntax: //announces show <announcement id>",
-        );
+    let Some(id) = announcement_id(world, client_id, args) else {
         return;
     };
     match world.announcements.by_id.get(&id).map(|a| a.kind.is_auto()) {
@@ -249,12 +257,7 @@ fn restart(world: &mut World, client_id: u32, args: &[&str]) {
 }
 
 fn show(world: &mut World, client_id: u32, args: &[&str]) {
-    let Some(id) = numeric(args.first()).and_then(|i| i32::try_from(i).ok()) else {
-        send_message(
-            world,
-            client_id,
-            "Syntax: //announces show <announcement id>",
-        );
+    let Some(id) = announcement_id(world, client_id, args) else {
         return;
     };
     if world.announcements.by_id.contains_key(&id) {

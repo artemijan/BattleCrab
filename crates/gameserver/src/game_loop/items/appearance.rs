@@ -23,13 +23,12 @@
 //!   per-skill piece counts), until the next equip settles them (J, fixed:
 //!   the per-skill piece counts are honoured at once).
 
-use commons::network::PacketReader;
 use data::model::Player;
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{
-    client_for_player, player_of, send_message, send_sm_bare_to_client, send_sm_to_client,
-    send_to_client,
+    client_for_player, player_and_fields, player_of, send_message, send_sm_bare_to_client,
+    send_sm_to_client, send_to_client,
 };
 use crate::game_loop::items;
 use crate::game_loop::items::item_is_equipped;
@@ -267,10 +266,7 @@ fn is_appearanceable(world: &World, item: &ItemInstance) -> bool {
 
 /// `RequestExTryToPutShapeShiftingTargetItem` (Ex 0xC4).
 pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(target_oid) = PacketReader::new(body).read_i32() else {
+    let Some((player, target_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     let failed = |world: &World| {
@@ -318,11 +314,9 @@ pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) 
 /// `RequestExTryToPutShapeShiftingEnchantSupportItem` (Ex 0xC5): the item
 /// whose look a NORMAL or BLESSED stone copies.
 pub(crate) fn handle_put_extract(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(target_oid), Some(extract_oid)) = (r.read_i32(), r.read_i32()) else {
+    let Some((player, (target_oid, extract_oid))) =
+        player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     if busy(world, player) {
@@ -436,10 +430,7 @@ pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
 
 /// `RequestShapeShiftingItem` (Ex 0xC7): pay and apply.
 pub(crate) fn handle_apply(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(target_oid) = PacketReader::new(body).read_i32() else {
+    let Some((player, target_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     let close = |world: &World| {

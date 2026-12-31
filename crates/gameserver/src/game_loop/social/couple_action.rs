@@ -61,6 +61,39 @@ fn idle(world: &World, oid: i32) -> bool {
         && !crate::game_loop::character::sit_stand::is_resting(world, oid)
 }
 
+/// The run of checks both of Java's lists share: chaotic, in the Olympiad, at
+/// a siege, riding.
+fn occupied_refusal(world: &World, oid: i32) -> Option<i16> {
+    if crate::game_loop::pvp::is_pk(world, oid) {
+        return Some(sm_ids::C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
+    }
+    if crate::game_loop::olympiad::in_match(world, oid) {
+        return Some(
+            sm_ids::C1_IS_PARTICIPATING_IN_THE_OLYMPIAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
+        );
+    }
+    if crate::game_loop::combat::pvp::is_in_siege(world, oid) {
+        return Some(sm_ids::C1_IS_IN_A_CASTLE_SIEGE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
+    }
+    if riding(world, oid) {
+        return Some(sm_ids::C1_IS_RIDING_A_SHIP_STEED_OR_STRIDER_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
+    }
+    None
+}
+
+/// The checks both of Java's lists end with: transformed, dead.
+fn body_refusal(world: &World, oid: i32) -> Option<i16> {
+    if transformed(world, oid) {
+        return Some(
+            sm_ids::C1_IS_CURRENTLY_TRANSFORMING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
+        );
+    }
+    if helpers::is_alike_dead(world, oid) {
+        return Some(sm_ids::C1_IS_CURRENTLY_DEAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
+    }
+    None
+}
+
 /// The first failing check of Java's requester list, as its message.
 fn requester_refusal(world: &World, player: i32) -> Option<i16> {
     if in_store_mode(world, player) {
@@ -73,29 +106,7 @@ fn requester_refusal(world: &World, player: i32) -> Option<i16> {
         // Sent bare: no name.
         return Some(sm_ids::YOU_CANNOT_DO_THAT_WHILE_FISHING_3);
     }
-    if crate::game_loop::pvp::is_pk(world, player) {
-        return Some(sm_ids::C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
-    }
-    if crate::game_loop::olympiad::in_match(world, player) {
-        return Some(
-            sm_ids::C1_IS_PARTICIPATING_IN_THE_OLYMPIAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
-        );
-    }
-    if crate::game_loop::combat::pvp::is_in_siege(world, player) {
-        return Some(sm_ids::C1_IS_IN_A_CASTLE_SIEGE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
-    }
-    if riding(world, player) {
-        return Some(sm_ids::C1_IS_RIDING_A_SHIP_STEED_OR_STRIDER_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
-    }
-    if transformed(world, player) {
-        return Some(
-            sm_ids::C1_IS_CURRENTLY_TRANSFORMING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
-        );
-    }
-    if helpers::is_alike_dead(world, player) {
-        return Some(sm_ids::C1_IS_CURRENTLY_DEAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
-    }
-    None
+    occupied_refusal(world, player).or_else(|| body_refusal(world, player))
 }
 
 /// The first failing check of Java's partner list, as its message.
@@ -116,34 +127,16 @@ fn partner_refusal(world: &World, partner: i32) -> Option<i16> {
     if crate::game_loop::activities::fishing::is_fishing(world, partner) {
         return Some(sm_ids::C1_IS_FISHING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
     }
-    if crate::game_loop::pvp::is_pk(world, partner) {
-        return Some(sm_ids::C1_IS_IN_A_CHAOTIC_STATE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
-    }
-    if crate::game_loop::olympiad::in_match(world, partner) {
-        return Some(
-            sm_ids::C1_IS_PARTICIPATING_IN_THE_OLYMPIAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
-        );
-    }
-    if crate::game_loop::combat::pvp::is_in_siege(world, partner) {
-        return Some(sm_ids::C1_IS_IN_A_CASTLE_SIEGE_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
-    }
-    if riding(world, partner) {
-        return Some(sm_ids::C1_IS_RIDING_A_SHIP_STEED_OR_STRIDER_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
+    let occupied = occupied_refusal(world, partner);
+    if occupied.is_some() {
+        return occupied;
     }
     if helpers::is_teleporting(world, partner) {
         return Some(
             sm_ids::C1_IS_CURRENTLY_TELEPORTING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
         );
     }
-    if transformed(world, partner) {
-        return Some(
-            sm_ids::C1_IS_CURRENTLY_TRANSFORMING_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION,
-        );
-    }
-    if helpers::is_alike_dead(world, partner) {
-        return Some(sm_ids::C1_IS_CURRENTLY_DEAD_AND_CANNOT_BE_REQUESTED_FOR_A_COUPLE_ACTION);
-    }
-    None
+    body_refusal(world, partner)
 }
 
 /// `SocialAction.useCoupleSocial(player, id)`.
@@ -269,12 +262,9 @@ pub(crate) fn on_intention(world: &mut World, player: i32, cast: bool) {
 
 /// `AnswerCoupleAction`: `player` answers `requester`'s couple social.
 pub(crate) fn handle_answer_couple_action(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(action), Some(answer), Some(requester)) = (r.read_i32(), r.read_i32(), r.read_i32())
+    let Some((player, (action, answer, requester))) =
+        helpers::player_and_fields::<(i32, i32, i32)>(world, client_id, body)
     else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
         return;
     };
     let Some(requester_client) = helpers::client_for_player(world, requester) else {

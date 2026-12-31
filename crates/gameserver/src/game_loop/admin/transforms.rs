@@ -275,12 +275,7 @@ pub(crate) fn apply_transform_state(
     }
     // "Get player a bit higher so he doesn't drops underground after
     // transformation happens": `z + getCollisionHeight(creature, 0)`.
-    if let Some(pos) = world
-        .objects
-        .get_component_mut::<data::model::components::space::Position>(&target)
-    {
-        pos.z = (f64::from(pos.z) + height) as i32;
-    }
+    raise_by(world, target, height);
     if radius > 0.0 || height > 0.0 {
         world
             .objects
@@ -331,6 +326,16 @@ pub(crate) fn apply_transform_state(
     crate::game_loop::helpers::recalculate_player_stats_and_vitals(world, target);
 }
 
+/// Moves the creature up by `height`.
+fn raise_by(world: &mut World, oid: i32, height: f64) {
+    if let Some(pos) = world
+        .objects
+        .get_component_mut::<data::model::components::space::Position>(&oid)
+    {
+        pos.z = (f64::from(pos.z) + height) as i32;
+    }
+}
+
 /// `Transform.onTransform` for an NPC (round 25; only players and summons
 /// had a transform state). The swing and the cast are aborted; the template
 /// is the transform's female one for a `<sex>FEMALE</sex>` NPC, else the
@@ -362,12 +367,7 @@ fn transform_npc(world: &mut World, npc_oid: i32, npc_id: i32, transform_id: i32
         n.transform_display_id = display_id;
         n.transform_flying = flying;
     }
-    if let Some(pos) = world
-        .objects
-        .get_component_mut::<data::model::components::space::Position>(&npc_oid)
-    {
-        pos.z = (f64::from(pos.z) + height) as i32;
-    }
+    raise_by(world, npc_oid, height);
     world.objects.add_components(
         &npc_oid,
         Collision {

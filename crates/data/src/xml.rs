@@ -41,6 +41,14 @@ pub fn events(content: &str) -> impl Iterator<Item = Event<'_>> {
     events_with(content, false)
 }
 
+/// Every element of `content` called `name`, with or without a body.
+pub(crate) fn elements<'a>(content: &'a str, name: &str) -> impl Iterator<Item = BytesStart<'a>> {
+    events(content).filter_map(move |event| match event {
+        Event::Start(e) | Event::Empty(e) if e.name().as_ref() == name => Some(e),
+        _ => None,
+    })
+}
+
 /// [`events`] with `trim_text(true)`: the text events arrive stripped of the
 /// indentation around them, and whitespace-only ones are dropped entirely. What
 /// the loaders that read element *text* (`<classId>44</classId>`) want, and

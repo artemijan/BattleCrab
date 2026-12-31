@@ -166,11 +166,8 @@ pub fn ex_multi_party_command_channel_info(
     w.write_string(leader_name);
     w.write_i32(0); // channel loot (Java writes 0)
     w.write_i32(member_count);
-    w.write_i32(parties.len() as i32);
-    for (name, leader_oid, count) in parties {
-        w.write_string(name);
-        w.write_i32(*leader_oid);
-        w.write_i32(*count);
-    }
+    w.write_rows(parties, |(name, leader_oid, count)| {
+        [Str(name), I32(*leader_oid), I32(*count)]
+    });
     w.into_bytes()
 }

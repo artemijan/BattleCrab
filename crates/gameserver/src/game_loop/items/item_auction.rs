@@ -5,6 +5,7 @@
 //! dialog + the client packets (slice 3). Winner→warehouse delivery is slice 4.
 
 use crate::game_loop::character::inventory;
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::items::delivery::{self, Container};
 use crate::game_loop::time::MILLIS_PER_MINUTE;
@@ -12,7 +13,7 @@ use data::item_data::ADENA_ID;
 use data::model::npc::Npc;
 use tracing::{error, info};
 
-use crate::game_loop::helpers::{player_of, send_sm_bare_to_client as send_sm};
+use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::npc;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -813,11 +814,9 @@ fn is_polling(world: &World, player: i32) -> bool {
 /// packet's own cap is `Inventory.MAX_ADENA` (`MaxAdena`); a bid between that
 /// and `MAX_BID` gets `register_bid`'s message.
 pub(crate) fn on_request_bid(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(instance_id), Some(bid)) = (r.read_i32(), r.read_i64()) else {
+    let Some((player, (instance_id, bid))) =
+        player_and_fields::<(i32, i64)>(world, client_id, body)
+    else {
         return;
     };
     if !(0..=world.cfg.character.max_adena).contains(&bid) {
@@ -829,11 +828,7 @@ pub(crate) fn on_request_bid(world: &mut World, client_id: u32, body: &[u8]) {
 /// `RequestInfoItemAuction` (Ex 0x37): read `instanceId` and send its current
 /// auction window (Java `RequestInfoItemAuction.runImpl`).
 pub(crate) fn on_request_info(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(instance_id) = r.read_i32() else {
+    let Some((player, instance_id)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     let Some(rt) = world.item_auctions.instances.get(&instance_id).copied() else {

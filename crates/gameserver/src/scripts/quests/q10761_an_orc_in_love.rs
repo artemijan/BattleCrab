@@ -99,13 +99,7 @@ impl QuestScript for Q10761AnOrcInLove {
             return;
         }
         ctx.play_sound(quest_sounds::ITEMGET);
-        let kills = ctx.get_int(KILL_COUNT_VAR);
-        if kills < 30 {
-            ctx.set_var(KILL_COUNT_VAR, (kills + 1).to_string());
-            if kills + 1 >= 30 {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::count_silently(ctx, KILL_COUNT_VAR, 30, 2);
     }
 
     fn talk_pages(&self) -> &[TalkPage] {

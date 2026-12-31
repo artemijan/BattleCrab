@@ -8,6 +8,7 @@
 //! cryptogram handed in.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00140_ShadowFoxPart2";
@@ -120,10 +121,7 @@ impl QuestScript for Q00140ShadowFoxPart2 {
         if !ctx.retarget_random_party_member_on_cond(3) {
             return;
         }
-        let chance = MOBS
-            .iter()
-            .find(|(id, _)| *id == ctx.npc_id)
-            .map_or(0, |m| m.1);
+        let chance = lookup(&MOBS, ctx.npc_id).unwrap_or(0);
         if ctx.roll(100) < chance {
             ctx.give_items(DARK_CRYSTAL, 1);
             ctx.play_sound(quest_sounds::ITEMGET);

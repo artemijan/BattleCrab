@@ -12,7 +12,8 @@
 //! player (Java's `Player._matchingRoom`), so the two can never disagree.
 
 use crate::game_loop::helpers::{
-    get_others_in_matching_room, send_sm_to_player as send_sm, send_to_player as send,
+    get_others_in_matching_room, player_and_fields, send_sm_to_player as send_sm,
+    send_to_player as send,
 };
 use data::model::components;
 use data::model::components::social::{PartyRef, TransactionKind};
@@ -620,10 +621,7 @@ pub(crate) fn handle_request_party_match_detail(world: &mut World, client_id: u3
 // ---------------------------------------------------------------------------
 
 pub(crate) fn handle_oust_from_party_room(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(target) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some((player, target)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     if target == player {
@@ -668,11 +666,8 @@ pub(crate) fn handle_oust_from_party_room(world: &mut World, client_id: u32, bod
 // ---------------------------------------------------------------------------
 
 pub(crate) fn handle_dismiss_party_room(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
     // Body is `(roomId, unused)` — Java reads and discards the second int.
-    let Some(room_id) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some((player, room_id)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     if world
@@ -689,10 +684,7 @@ pub(crate) fn handle_dismiss_party_room(world: &mut World, client_id: u32, body:
 // ---------------------------------------------------------------------------
 
 pub(crate) fn handle_withdraw_party_room(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(packet_room) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some((player, packet_room)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     let Some(room_id) = world.matching_rooms.room_id_of(player) else {
@@ -714,10 +706,7 @@ pub(crate) fn handle_withdraw_party_room(world: &mut World, client_id: u32, body
 // ---------------------------------------------------------------------------
 
 pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(name) = commons::network::PacketReader::new(body).read_string() else {
+    let Some((player, name)) = player_and_fields::<String>(world, client_id, body) else {
         return;
     };
     let Some((_, target)) = crate::game_loop::party::find_player_by_name(world, &name) else {
@@ -763,10 +752,7 @@ pub(crate) fn handle_ask_join_party_room(world: &mut World, client_id: u32, body
 }
 
 pub(crate) fn handle_answer_join_party_room(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(answer) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some((player, answer)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
 

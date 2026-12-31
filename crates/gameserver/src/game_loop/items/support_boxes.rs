@@ -54,6 +54,19 @@ impl Opener {
     }
 }
 
+/// How both handlers begin: who opens the box and the box's item id. `None`
+/// without them, or with a bag too full, which is said.
+fn opening(
+    world: &World,
+    client_id: u32,
+    player: i32,
+    item_object_id: i32,
+) -> Option<(Opener, i32)> {
+    let opener = Opener::of(world, player)?;
+    let item_id = inventory::item_id_of(world, player, item_object_id)?;
+    (!inventory_full(world, client_id, player)).then_some((opener, item_id))
+}
+
 /// The shared tail of both handlers: `isInventoryUnder80(false)`, then the
 /// box is destroyed and each reward added with its "You have earned" line.
 fn swap_box(
@@ -112,15 +125,9 @@ pub(super) fn use_fated_box(
     const BOX_ORC_FIGHTER: i32 = 37320;
     const BOX_ORC_WIZARD: i32 = 37321;
 
-    let Some(o) = Opener::of(world, player) else {
+    let Some((o, item_id)) = opening(world, client_id, player, item_object_id) else {
         return false;
     };
-    let Some(item_id) = inventory::item_id_of(world, player, item_object_id) else {
-        return false;
-    };
-    if inventory_full(world, client_id, player) {
-        return false;
-    }
     // "Characters that have gone through their 2nd class transfer/1st
     // liberation will be able to open the Fated Support Box at level 40."
     if o.level < 40
@@ -449,15 +456,9 @@ pub(super) fn use_paulinas_box(
     player: i32,
     item_object_id: i32,
 ) -> bool {
-    let Some(o) = Opener::of(world, player) else {
+    let Some((o, item_id)) = opening(world, client_id, player, item_object_id) else {
         return false;
     };
-    let Some(item_id) = inventory::item_id_of(world, player, item_object_id) else {
-        return false;
-    };
-    if inventory_full(world, client_id, player) {
-        return false;
-    }
     let rewards = match item_id {
         BOX_D_GRADE => d_grade_rewards(world, &o),
         BOX_C_GRADE => mid_grade_rewards(world, &o, &C, GLADIATOR, WARLORD),

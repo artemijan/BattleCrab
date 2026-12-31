@@ -108,18 +108,12 @@ pub(super) fn aggro_range_candidates(world: &mut World, npc_oid: i32) -> Vec<i32
     // Index-derived like the aggro scan, but deliberately without the LOS and
     // liveness filters the scan applies — this candidate list feeds
     // `target_reconsider`, which does its own checks.
-    let range_sq = range * range;
     let mut out = Vec::new();
     for pid in world.players_visible_from(region) {
         let Some(ppos) = world.objects.get_component::<Position>(&pid) else {
             continue;
         };
-        let (dx, dy, dz) = (
-            (ppos.x - pos.x) as f64,
-            (ppos.y - pos.y) as f64,
-            (ppos.z - pos.z) as f64,
-        );
-        if dx * dx + dy * dy + dz * dz <= range_sq {
+        if ppos.distance_3d(&pos) <= range {
             out.push(pid);
         }
     }
@@ -308,18 +302,7 @@ pub(super) fn guard_aggro_scan(
         (pos.x, pos.y, pos.z)
     };
     let mut pks = players_in_range_los(world, npc_oid, region, nx, ny, nz, GUARD_AGGRO_RANGE);
-    // `getReputation() < 0` is the whole test: a clean player walks past a
-    // guard untouched no matter how close — unless, with the faction guards
-    // on (`FactionSystem.ini`, off on the dist), the player is of the other
-    // side: `isAggressiveTowards` ends in `target.isAutoAttackable(me)`, whose
-    // `Guard` arm opens such a player.
-    pks.retain(|&pid| {
-        world
-            .objects
-            .get_component::<data::model::Player>(&pid)
-            .is_some_and(|p| p.reputation < 0)
-            || crate::game_loop::combat::pvp::faction_guard_hostile(world, pid, npc_oid)
-    });
+    pks.retain(|&pid| guard_hates(world, npc_oid, pid));
     // Guards run the same `isAggressiveTowards` (Java `Guard extends
     // Attackable`), so stealth and fake death hide a PK from them too.
     let mut players = players_in_range_los(world, npc_oid, region, nx, ny, nz, GUARD_AGGRO_RANGE);
@@ -353,25 +336,38 @@ pub(super) fn guard_aggro_scan(
             continue;
         };
         guard_assist(world, npc_oid, &guards, owner);
-        if world
-            .objects
-            .get_component::<data::model::Player>(&owner)
-            .is_some_and(|p| p.reputation < 0)
-            || crate::game_loop::combat::pvp::faction_guard_hostile(world, owner, npc_oid)
-        {
+        if guard_hates(world, npc_oid, owner) {
             pks.push(summon);
         }
     }
     set_hate_for(world, npc_oid, pks.clone());
     // A PK it takes also puts 10 hate on it in every other guard within 500
     // (`guard.addDamageHate(t, 0, 10)`; the scan never visits itself).
-    for &pid in &pks {
-        for &guard in &guards {
+    rouse_guards(world, &guards, &pks);
+}
+
+/// `guard.addDamageHate(t, 0, 10)`: 10 hate on each of `targets` in every one
+/// of `guards`.
+fn rouse_guards(world: &mut World, guards: &[i32], targets: &[i32]) {
+    for &target in targets {
+        for &guard in guards {
             if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&guard) {
-                aggro.0.entry(pid).or_default().hate += 10.0;
+                aggro.0.entry(target).or_default().hate += 10.0;
             }
         }
     }
+}
+
+/// Whether a guard goes for this player on sight: a PK, or the other side's.
+///
+/// `getReputation() < 0` is the whole test: a clean player walks past a
+/// guard untouched no matter how close — unless, with the faction guards
+/// on (`FactionSystem.ini`, off on the dist), the player is of the other
+/// side: `isAggressiveTowards` ends in `target.isAutoAttackable(me)`, whose
+/// `Guard` arm opens such a player.
+fn guard_hates(world: &World, guard_oid: i32, player_oid: i32) -> bool {
+    use crate::game_loop::combat::pvp;
+    pvp::is_pk(world, player_oid) || pvp::faction_guard_hostile(world, player_oid, guard_oid)
 }
 
 /// `thinkActive`'s `t.isMonster() && GUARD_ATTACK_AGGRO_MOB &&
@@ -417,13 +413,7 @@ pub(super) fn guard_mob_scan(
         .collect();
     let guards = guards_in_range(world, npc_oid, region, at, data::model::npc::Npc::is_guard);
     set_hate_for(world, npc_oid, open.clone());
-    for &t in &open {
-        for &guard in &guards {
-            if let Some(aggro) = world.objects.get_component_mut::<AggroList>(&guard) {
-                aggro.0.entry(t).or_default().hate += 10.0;
-            }
-        }
-    }
+    rouse_guards(world, &guards, &open);
 }
 
 /// `isAggressiveTowards`'s guard assist, for one player it is asked about: a

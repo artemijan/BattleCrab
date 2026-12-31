@@ -41,6 +41,7 @@ use data::model::components::skills::{Buffs, OptionSkills, OptionTriggers};
 use data::model::inventory::Inventory;
 use data::model::skill::BuffSlot;
 use data::model::skill::active_buff::ActiveBuff;
+use data::option_data::OptionEntry;
 
 /// Option buffs live at `OPTION_BUFF_ID_BASE - option_id`, well below any real
 /// skill id, so `remove_buff` can target exactly one option's contribution.
@@ -252,6 +253,15 @@ fn drop_option_buff(world: &mut World, player_oid: i32, option_id: i32) {
     with_stat_ctx(world, player_oid, |ctx| ctx.remove(skill_id));
 }
 
+/// The option, when it gives any skill at all.
+fn option_with_skills(world: &World, option_id: i32) -> Option<OptionEntry> {
+    let entry = world.data.options.get(option_id)?;
+    let skills = !entry.active_skills.is_empty()
+        || !entry.passive_skills.is_empty()
+        || !entry.triggers.is_empty();
+    skills.then(|| entry.clone())
+}
+
 /// `Options.apply`'s skill half — the active and passive skills and the
 /// activation (trigger) skills.
 ///
@@ -268,15 +278,15 @@ fn drop_option_buff(world: &mut World, player_oid: i32, option_id: i32) {
 /// is active is sent (round 17), so the client redraws a cooldown still
 /// running on a re-equipped weapon's skill.
 fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
-    let Some(entry) = world.data.options.get(option_id) else {
+    let Some(OptionEntry {
+        active_skills: actives,
+        passive_skills: passives,
+        triggers,
+        ..
+    }) = option_with_skills(world, option_id)
+    else {
         return;
     };
-    let actives = entry.active_skills.clone();
-    let passives = entry.passive_skills.clone();
-    let triggers = entry.triggers.clone();
-    if actives.is_empty() && passives.is_empty() && triggers.is_empty() {
-        return;
-    }
     if let Some(skills) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
         for &(skill_id, level) in actives.iter().chain(&passives) {
             skills.grant(skill_id, level, 0);
@@ -317,15 +327,15 @@ fn apply_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
 /// refcounting that Java does not do, which would diverge on a case the
 /// datapack can actually produce.
 fn remove_option_skills(world: &mut World, player_oid: i32, option_id: i32) {
-    let Some(entry) = world.data.options.get(option_id) else {
+    let Some(OptionEntry {
+        active_skills: actives,
+        passive_skills: passives,
+        triggers,
+        ..
+    }) = option_with_skills(world, option_id)
+    else {
         return;
     };
-    let actives = entry.active_skills.clone();
-    let passives = entry.passive_skills.clone();
-    let triggers = entry.triggers.clone();
-    if actives.is_empty() && passives.is_empty() && triggers.is_empty() {
-        return;
-    }
     if let Some(skills) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
         for (skill_id, _) in actives.iter().chain(&passives) {
             skills.0.remove(skill_id);

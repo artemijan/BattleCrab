@@ -14,7 +14,6 @@ use rustc_hash::FxHashMap;
 
 use crate::xml;
 use crate::xml::attr_str;
-use quick_xml::events::Event;
 use tracing::info;
 
 pub const ACCESS_LEVELS_FILE: &str = "config/AccessLevels.xml";
@@ -124,14 +123,7 @@ impl AdminData {
     }
 
     fn parse_access_levels(&mut self, content: &str) {
-        for event in xml::events(content) {
-            let e = match event {
-                Event::Start(e) | Event::Empty(e) => e,
-                _ => continue,
-            };
-            if e.name().as_ref() != "access" {
-                continue;
-            }
+        for e in xml::elements(content, "access") {
             let attr = |key: &str| attr_str(&e, key);
             let get_i32 = |key: &str, default: i32| {
                 attr(key)
@@ -174,14 +166,7 @@ impl AdminData {
     }
 
     fn parse_admin_commands(&mut self, content: &str) {
-        for event in xml::events(content) {
-            let e = match event {
-                Event::Start(e) | Event::Empty(e) => e,
-                _ => continue,
-            };
-            if e.name().as_ref() != "admin" {
-                continue;
-            }
+        for e in xml::elements(content, "admin") {
             let attr = |key: &str| attr_str(&e, key);
             // Salvation's XML drops the prefix (`command="givehero"`);
             // `AccessRight` puts it back: `"admin_" + set.getString("command")`.

@@ -10,6 +10,8 @@ use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
 use data::model::Player;
+use data::model::components::combat::{AttackState, Intent};
+use data::model::components::space::Movement;
 use data::model::components::summons::SummonerRef;
 use data::model::skill::Skill;
 use network::server_packets;
@@ -595,6 +597,15 @@ fn dash_behind(world: &mut World, caster_oid: i32, target_oid: i32) {
     blink_to(world, caster_oid, from, dest);
 }
 
+/// What a creature is in the middle of: its walk, its intention and its swing.
+type Underway = (Movement, Intent, AttackState);
+
+/// `setIntention(AI_INTENTION_IDLE)` + `abortAttack()` of a creature about to
+/// be moved. No packet is sent.
+fn drop_movement_and_attack(world: &mut World, object_id: i32) {
+    world.objects.remove_components::<Underway>(&object_id);
+}
+
 /// The dash `TeleportToTarget` and `BlinkSwap` share:
 /// `setIntention(AI_INTENTION_IDLE)` + `abortAttack()` + `abortCast()` (the
 /// move interrupts whatever the mover was doing, its own cast included), then
@@ -605,15 +616,7 @@ fn blink_to(
     from: data::model::components::space::Position,
     dest: (i32, i32, i32),
 ) {
-    world
-        .objects
-        .remove_component::<data::model::components::space::Movement>(&mover);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::Intent>(&mover);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::AttackState>(&mover);
+    drop_movement_and_attack(world, mover);
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, mover);
 
     // Java broadcasts `FlyToLocation` *before* `setXYZ` and `ValidateLocation`
@@ -728,15 +731,7 @@ pub(crate) fn call_pc(world: &mut World, caster_oid: i32, target_oid: i32, skill
     // guard would swallow the `MagicSkillCanceled` that stops the victim's own
     // cast animation client-side.
     crate::game_loop::skills::cast::abort_cast_when_untargeted(world, target_oid);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::AttackState>(&target_oid);
-    world
-        .objects
-        .remove_component::<data::model::components::space::Movement>(&target_oid);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::Intent>(&target_oid);
+    drop_movement_and_attack(world, target_oid);
     // Java's `stopMove(null)` ends with `broadcastPacket(new StopMove(this))`.
     // Dropping the `Movement` component only stops the *server* walking the
     // victim; without the packet every client keeps animating the run toward

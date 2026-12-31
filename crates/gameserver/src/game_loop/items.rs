@@ -8,7 +8,9 @@
 //! Engine code: uses the rest of `game_loop` and the lower crates; never
 //! names `crate::scripts`.
 
-use data::model::inventory::Inventory;
+use crate::game_loop::world::World;
+use data::item_data::template::ItemTemplate;
+use data::model::inventory::{Inventory, ItemInstance};
 
 pub(crate) mod agathion;
 pub(crate) mod alchemy;
@@ -59,15 +61,23 @@ pub(crate) use handlers::{
 pub(crate) use shots::{
     auto_shots, broadcast_shot_visual, charge_fish_shot, charge_shot, disable_auto_shot,
     disable_auto_shots_all, handle_request_auto_soul_shot, recharge_shots, remove_auto_shot,
-    summon_shot_charged, use_beast_shot,
+    summon_shot_charged, use_beast_shot, weapon_template,
 };
+
+/// The item `item_object_id` in `owner`'s inventory, with its template.
+fn held_item(
+    world: &World,
+    owner: i32,
+    item_object_id: i32,
+) -> Option<(&ItemInstance, &ItemTemplate)> {
+    let item = world
+        .comp_opt::<Inventory>(owner)?
+        .by_object_id(item_object_id)?;
+    Some((item, world.data.item_data.get(item.item_id)?))
+}
 
 /// `Item.isEquipped()`: whether `item_object_id` sits in a paperdoll slot of
 /// `owner`'s inventory.
-pub(crate) fn item_is_equipped(
-    world: &crate::game_loop::world::World,
-    owner: i32,
-    item_object_id: i32,
-) -> bool {
+pub(crate) fn item_is_equipped(world: &World, owner: i32, item_object_id: i32) -> bool {
     world.comp_is::<Inventory>(owner, |inv| inv.paperdoll_slot_of(item_object_id).is_some())
 }

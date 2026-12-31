@@ -119,15 +119,7 @@ impl QuestScript for Q00828EvasBlessing {
         let rescuer = ctx.player;
         for player in ctx.players_for_each(true, false) {
             ctx.retarget(player);
-            if !ctx.is_cond(1) {
-                continue;
-            }
-            let freed = ctx.memo_state() + 1;
-            ctx.set_memo_state(freed);
-            if freed >= 20 {
-                ctx.set_cond(2, true);
-            }
-            ctx.send_npc_log_list();
+            kills::count_in_memo(ctx, 20);
         }
         ctx.retarget(rescuer);
         let line = CAPTIVES_TEXT[ctx.roll(3) as usize];

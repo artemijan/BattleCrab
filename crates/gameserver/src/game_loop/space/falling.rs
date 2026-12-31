@@ -245,27 +245,8 @@ pub(crate) fn falling_damage_tick(world: &mut World) {
             continue;
         };
         // `reduceCurrentHp(Math.min(_fallingDamage, getCurrentHp() - 1), this,
-        // null, false, true, false, false)` — attacker is the faller, and
-        // `directlyToHp` is **true**, so a full CP bar does not absorb a fall.
-        let applied = (damage as f64).min(cur_hp - 1.0);
-        crate::game_loop::combat::player_receive_damage_ex(
-            world,
-            oid,
-            oid,
-            applied,
-            crate::game_loop::combat::DamageHit {
-                direct_to_hp: true,
-                ..Default::default()
-            },
-        );
-        // Its own attacker, so only an "attack has been blocked" can show.
-        crate::game_loop::combat::send_damage_message(
-            world,
-            oid,
-            oid,
-            applied as i32,
-            crate::game_loop::combat::DamageHit::default(),
-        );
+        // null, false, true, false, false)`.
+        damage_self(world, oid, (damage as f64).min(cur_hp - 1.0));
         send_sm_to_player(
             world,
             oid,
@@ -273,4 +254,28 @@ pub(crate) fn falling_damage_tick(world: &mut World) {
             &[SmParam::Int(damage)],
         );
     }
+}
+
+/// `reduceCurrentHp(amount, this, null, false, true, false, false)`: damage a
+/// player does themselves by falling or drowning. The attacker is the player,
+/// and `directlyToHp` is **true**, so a full CP bar does not absorb it.
+pub(super) fn damage_self(world: &mut World, oid: i32, amount: f64) {
+    crate::game_loop::combat::player_receive_damage_ex(
+        world,
+        oid,
+        oid,
+        amount,
+        crate::game_loop::combat::DamageHit {
+            direct_to_hp: true,
+            ..Default::default()
+        },
+    );
+    // Its own attacker, so only an "attack has been blocked" can show.
+    crate::game_loop::combat::send_damage_message(
+        world,
+        oid,
+        oid,
+        amount as i32,
+        crate::game_loop::combat::DamageHit::default(),
+    );
 }

@@ -29,6 +29,18 @@ pub struct MailListView {
     pub mail_type: i32,
 }
 
+impl MailListView {
+    /// The fields the inbox and the outbox share, up to the unread flag.
+    fn write_summary(&self, w: &mut PacketWriter) {
+        w.write_i32(self.message_id);
+        w.write_string(&self.subject);
+        w.write_string(&self.counterparty);
+        w.write_i32(self.locked as i32);
+        w.write_i32(self.expiration_seconds);
+        w.write_i32(self.unread as i32);
+    }
+}
+
 /// `ExShowReceivedPostList` (0xFE 0xAB) — the inbox.
 pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u8> {
     let mut w = opcodes::EX_SHOW_RECEIVED_POST_LIST.writer();
@@ -47,12 +59,7 @@ pub fn ex_show_received_post_list(now_seconds: i32, mails: &[MailListView]) -> V
         } else {
             false
         };
-        w.write_i32(m.message_id);
-        w.write_string(&m.subject);
-        w.write_string(&m.counterparty);
-        w.write_i32(m.locked as i32);
-        w.write_i32(m.expiration_seconds);
-        w.write_i32(m.unread as i32);
+        m.write_summary(&mut w);
         // "deletable": every mail but the auction house's letters.
         w.write_i32(!commission as i32);
         w.write_i32(m.has_attachments as i32);
@@ -70,12 +77,7 @@ pub fn ex_show_sent_post_list(now_seconds: i32, mails: &[MailListView]) -> Vec<u
     w.write_i32(now_seconds);
     w.write_i32(mails.len() as i32);
     for m in mails {
-        w.write_i32(m.message_id);
-        w.write_string(&m.subject);
-        w.write_string(&m.counterparty);
-        w.write_i32(m.locked as i32);
-        w.write_i32(m.expiration_seconds);
-        w.write_i32(m.unread as i32);
+        m.write_summary(&mut w);
         w.write_i32(1);
         w.write_i32(m.has_attachments as i32);
         w.write_i32(0);

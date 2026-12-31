@@ -64,11 +64,7 @@ pub struct WalkState {
 /// `WalkingManager.onSpawn`: start the route a target names for this NPC id
 /// at its spawn point. Called from the spawn path, next to the minion hook.
 pub(crate) fn on_npc_spawn(world: &mut World, npc_oid: i32, npc_id: i32) {
-    let Some(spawn_loc) = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc_oid)
-        .map(|n| n.spawn_loc)
-    else {
+    let Some(spawn_loc) = crate::game_loop::npc::spawn_loc_of(world, npc_oid) else {
         return;
     };
     let Some((route_idx, _)) = world.data.routes.route_for_spawn(npc_id, spawn_loc) else {

@@ -303,18 +303,24 @@ pub(crate) fn start_time_cycles(world: &mut World) {
             continue;
         }
         let open = world.geo.doors.is_open(door_id);
-        let mut delay = if open { open_time } else { close_time };
-        if random_time > 0 {
-            delay += world.roll(random_time);
-        }
-        let ticks = ms_to_ticks(delay.max(0) * 1000);
-        world.scheduler.schedule(
-            world.tick + ticks,
-            ScheduledTask::DoorTimerToggle {
-                door_object_id: door_oid,
-            },
-        );
+        let delay = if open { open_time } else { close_time };
+        arm_door_toggle(world, door_oid, delay, random_time);
     }
+}
+
+/// Schedule a door's next `TimerOpen` in `delay` seconds, plus up to
+/// `random_time` more.
+fn arm_door_toggle(world: &mut World, door_oid: i32, mut delay: i32, random_time: i32) {
+    if random_time > 0 {
+        delay += world.roll(random_time);
+    }
+    let ticks = ms_to_ticks(delay.max(0) * 1000);
+    world.scheduler.schedule(
+        world.tick + ticks,
+        ScheduledTask::DoorTimerToggle {
+            door_object_id: door_oid,
+        },
+    );
 }
 
 /// The `TimerOpen` task: toggle and re-arm. Post-toggle delay is
@@ -343,17 +349,8 @@ pub(crate) fn handle_door_timer_toggle(world: &mut World, door_oid: i32) {
         return;
     };
     let open_now = world.geo.doors.is_open(door_id);
-    let mut delay = if open_now { close_time } else { open_time };
-    if random_time > 0 {
-        delay += world.roll(random_time);
-    }
-    let ticks = ms_to_ticks(delay.max(0) * 1000);
-    world.scheduler.schedule(
-        world.tick + ticks,
-        ScheduledTask::DoorTimerToggle {
-            door_object_id: door_oid,
-        },
-    );
+    let delay = if open_now { close_time } else { open_time };
+    arm_door_toggle(world, door_oid, delay, random_time);
 }
 
 /// Convenience for scripts/systems: open or close a door by its template id
@@ -387,22 +384,28 @@ pub fn spawn_doors(world: &mut World) -> usize {
     placed
 }
 
+/// Puts the door's polygon into the geodata, open or closed as the datapack
+/// starts it.
+pub fn register_door_collision(geo: &mut geo::GeoEngine, template: &data::door_data::DoorTemplate) {
+    geo.doors.register(
+        template.id,
+        template.node_x,
+        template.node_y,
+        template.z_min(),
+        template.z_max(),
+        template.open_by_default,
+    );
+    if !template.check_collision {
+        geo.doors.ignore_collision(template.id);
+    }
+}
+
 /// Test hook: spawn one synthetic door (template + entity + collision shape).
 #[cfg(test)]
 pub fn spawn_door_for_test(world: &mut World, template: data::door_data::DoorTemplate) -> i32 {
     // Collision registration needs a uniquely-held engine (tests only).
     if let Some(geo) = std::sync::Arc::get_mut(&mut world.geo) {
-        geo.doors.register(
-            template.id,
-            template.node_x,
-            template.node_y,
-            template.z_min(),
-            template.z_max(),
-            template.open_by_default,
-        );
-        if !template.check_collision {
-            geo.doors.ignore_collision(template.id);
-        }
+        register_door_collision(geo, &template);
     }
     world.data.door_data.insert_for_test(template);
     spawn_door_at(world, world.data.door_data.doors.len() - 1)

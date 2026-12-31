@@ -191,14 +191,7 @@ pub(crate) fn apply_hero_fights(world: &mut World, fights: Vec<(i32, FightRecord
 /// hero holding `classId`, oldest first.
 pub(crate) fn show_hero_fights(world: &mut World, client_id: u32, args: &str) {
     const PER_PAGE: usize = 20;
-    let class_id = query_param(args, "class").unwrap_or(0);
-    let page = query_param(args, "page").unwrap_or(1).max(1) as usize;
-    let Some(&(char_id, _)) = world
-        .olympiad
-        .heroes
-        .iter()
-        .find(|(_, cls)| *cls == class_id)
-    else {
+    let Some((class_id, page, char_id)) = hero_page(world, args) else {
         return;
     };
     let Some(template) = crate::game_loop::helpers::read_htm_for_client(
@@ -298,16 +291,7 @@ fn fight_time(millis: i64) -> String {
 /// `new NpcHtmlMessage()` carries no NPC object id (0).
 pub(crate) fn show_hero_diary(world: &mut World, client_id: u32, args: &str) {
     const PER_PAGE: usize = 10;
-    let class_id = query_param(args, "class").unwrap_or(0);
-    let page = query_param(args, "page").unwrap_or(1).max(1) as usize;
-
-    // Resolve the hero of that class.
-    let Some(&(char_id, _)) = world
-        .olympiad
-        .heroes
-        .iter()
-        .find(|(_, cls)| *cls == class_id)
-    else {
+    let Some((class_id, page, char_id)) = hero_page(world, args) else {
         return;
     };
     let Some(info) = world.olympiad.hero_info.get(&char_id).cloned() else {
@@ -405,6 +389,19 @@ fn diary_action_text(world: &World, action: i8, param: i32) -> String {
     }
 }
 
+/// What a `?class=<classId>&page=<n>` link asks for: the class, the page (from
+/// 1) and the hero holding that class. `None` when no hero does.
+fn hero_page(world: &World, args: &str) -> Option<(i32, usize, i32)> {
+    let class_id = query_param(args, "class").unwrap_or(0);
+    let page = query_param(args, "page").unwrap_or(1).max(1) as usize;
+    let &(char_id, _) = world
+        .olympiad
+        .heroes
+        .iter()
+        .find(|(_, cls)| *cls == class_id)?;
+    Some((class_id, page, char_id))
+}
+
 /// Read an integer `key` from a `?a=1&b=2` query string.
 fn query_param(args: &str, key: &str) -> Option<i32> {
     args.trim_start_matches('?')
@@ -461,10 +458,9 @@ pub(crate) fn send_hero_list(world: &World, client_id: u32) {
 /// 300 characters. Java keeps them in `HERO_MESSAGE` and writes the
 /// `heroes` row at shutdown; this writes it at once.
 pub(crate) fn handle_request_write_hero_words(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(words) = commons::network::PacketReader::new(body).read_string() else {
+    let Some((player, words)) =
+        crate::game_loop::helpers::player_and_fields::<String>(world, client_id, body)
+    else {
         return;
     };
     let is_hero = world

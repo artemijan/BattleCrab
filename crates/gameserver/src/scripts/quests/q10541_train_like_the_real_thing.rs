@@ -14,7 +14,6 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
-use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10541_TrainLikeTheRealThing";
 
@@ -165,21 +164,9 @@ impl QuestScript for Q10541TrainLikeTheRealThing {
             return;
         }
         if ctx.is_cond(1) {
-            let kills = ctx.get_int(KILL_COUNT_VAR) + 1;
-            ctx.set_var(KILL_COUNT_VAR, kills.to_string());
-            if kills >= 4 {
-                ctx.set_cond(2, true);
-            } else {
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
+            kills::count_kill(ctx, KILL_COUNT_VAR, 4, 2);
         } else if ctx.is_cond(4) {
-            let key = DUMMY.to_string();
-            let mut kills = ctx.get_int(&key);
-            if kills < 4 {
-                kills += 1;
-                ctx.set_var(&key, kills.to_string());
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
+            let kills = kills::count_up_to(ctx, &DUMMY.to_string(), 4);
             ctx.send_npc_log(&[(DUMMY, false, kills)]);
             if kills >= 4 {
                 ctx.set_cond(5, true);

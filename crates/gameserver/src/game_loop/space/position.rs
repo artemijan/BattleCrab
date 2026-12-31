@@ -262,16 +262,17 @@ pub(crate) fn pos_of(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
 /// lives.
 ///
 /// A no-op for an object that has left the world.
-pub(crate) fn set_position(world: &mut World, object_id: i32, (x, y, z): (i32, i32, i32)) {
-    if let Some(p) = world
-        .objects
-        .get_component_mut::<components::space::Position>(&object_id)
-    {
-        p.x = x;
-        p.y = y;
-        p.z = z;
-    }
-    reported::placed_by_server(world, object_id, (x, y, z));
+pub(crate) fn set_position(world: &mut World, object_id: i32, place: (i32, i32, i32)) {
+    write_position(world, object_id, place);
+    reported::placed_by_server(world, object_id, place);
+}
+
+/// The bare write of [`set_position`], for a player on the way out of an
+/// instance or a stadium: where their client last reported them stays as it is.
+pub(crate) fn write_position(world: &mut World, object_id: i32, (x, y, z): (i32, i32, i32)) {
+    world.comp_edit(object_id, |p: &mut components::space::Position| {
+        (p.x, p.y, p.z) = (x, y, z);
+    });
 }
 
 /// [`set_position`] that also faces the object — Java's
@@ -293,6 +294,12 @@ pub(crate) fn set_position_heading(
         p.heading = heading;
     }
     reported::placed_by_server(world, object_id, (x, y, z));
+}
+
+/// `getMoveSpeed()`, `None` for what cannot move.
+pub(crate) fn move_speed(world: &World, object_id: i32) -> Option<f64> {
+    let speeds = world.comp_opt::<components::stats::Speeds>(object_id)?;
+    Some(speeds.move_speed())
 }
 
 /// Halt a creature mid-path and tell everyone where it stopped — Java

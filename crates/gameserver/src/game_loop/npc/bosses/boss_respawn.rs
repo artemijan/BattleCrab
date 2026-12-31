@@ -262,11 +262,9 @@ fn npc_spawn_def(
 /// DB owns counts while it stands alive (`DatabaseSpawnManager.getStatus ==
 /// ALIVE`); a grand boss while its status is 0 (`GrandBossManager`).
 pub(crate) fn handle_request_raid_boss_spawn_info(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(count) = r.read_i32() else {
+    let Some((player, count, mut r)) =
+        crate::game_loop::helpers::player_fields_and_rest::<i32>(world, client_id, body)
+    else {
         return;
     };
     let mut alive = Vec::new();

@@ -10,6 +10,7 @@
 //! snaps with `force = true`.
 
 use crate::game_loop::combat::pvp;
+use crate::game_loop::space::distance::dist3d_xyz;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use data::model::components::space::{ScriptZones, TeleportZones, ZoneFlags};
@@ -45,17 +46,12 @@ pub(crate) fn revalidate_npc_zone(world: &mut World, npc_oid: i32, force: bool) 
         && !force
     {
         let (lx, ly, lz) = prev.last_validate;
-        let (dx, dy, dz) = (
-            f64::from(pos.x - lx),
-            f64::from(pos.y - ly),
-            f64::from(pos.z - lz),
-        );
         let limit = if summon || crate::game_loop::combat::has_attack_stance(world, npc_oid) {
             100.0
         } else {
             f64::from(world.cfg.npc.max_drift_range)
         };
-        if dx * dx + dy * dy + dz * dz < limit * limit {
+        if dist3d_xyz(pos.x, pos.y, pos.z, lx, ly, lz) < limit {
             return;
         }
     }
@@ -95,14 +91,7 @@ fn revalidate_summon_swamp(world: &mut World, summon_oid: i32) {
     if let Some(speeds) = world.objects.get_component_mut::<Speeds>(&summon_oid) {
         speeds.swamp_multiplier = swamp;
     }
-    if world
-        .objects
-        .has_component::<data::model::components::summons::PetOf>(&summon_oid)
-    {
-        crate::game_loop::servitor::recalculate_pet_stats(world, summon_oid);
-    } else {
-        crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, summon_oid);
-    }
+    crate::game_loop::servitor::recalculate_summon_stats(world, summon_oid);
     crate::game_loop::skills::effects::refresh_summon_info(world, summon_oid);
 }
 
@@ -477,6 +466,12 @@ fn revalidate_script_zones(world: &mut World, object_id: i32, pos: (i32, i32, i3
         .map(|z| z.id)
         .filter(|&id| registry.has_zone_listener(id))
         .collect();
+    set_script_zones(world, object_id, now);
+}
+
+/// Stores the script zones the object now stands in, and tells the scripts of
+/// each one left, then of each one entered.
+fn set_script_zones(world: &mut World, object_id: i32, now: Vec<i32>) {
     let before = world
         .objects
         .get_component::<ScriptZones>(&object_id)
@@ -517,23 +512,7 @@ pub(crate) fn revalidate_npc_script_zones(world: &mut World, object_id: i32) {
         .filter(|z| is_affected(world, object_id, z))
         .map(|z| z.id)
         .collect();
-    let before = world
-        .objects
-        .get_component::<ScriptZones>(&object_id)
-        .map(|z| z.0.clone())
-        .unwrap_or_default();
-    if now == before {
-        return;
-    }
-    world
-        .objects
-        .add_components(&object_id, ScriptZones(now.clone()));
-    for &zone in before.iter().filter(|z| !now.contains(z)) {
-        crate::game_loop::quests::dispatch::notify_exit_zone(world, object_id, zone);
-    }
-    for &zone in now.iter().filter(|z| !before.contains(z)) {
-        crate::game_loop::quests::dispatch::notify_enter_zone(world, object_id, zone);
-    }
+    set_script_zones(world, object_id, now);
 }
 
 /// `ZoneRegion.removeFromZones` on `Player.deleteMe`: exit every script
@@ -593,15 +572,7 @@ pub(crate) fn apply_zone_config(
     // `PeaceZoneMode`. Java counts it by hand, so a rider put ashore by
     // `payForRide` or a teleport keeps the extra count (J, fixed: here it
     // lasts exactly as long as the ride).
-    if world
-        .objects
-        .get_component::<data::model::boat::InVehicle>(&object_id)
-        .is_some_and(|v| {
-            world
-                .objects
-                .has_component::<data::model::boat::Boat>(&v.boat_object_id)
-        })
-    {
+    if crate::game_loop::activities::fishing::in_boat(world, object_id) {
         mask |= peace_bit;
     }
     // Block Checker `setUpPlayers`: `setInsideZone(ZoneId.PVP, true)` for the

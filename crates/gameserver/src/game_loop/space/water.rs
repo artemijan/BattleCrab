@@ -151,29 +151,9 @@ pub(crate) fn drown_tick(world: &mut World) {
         };
         // `double reduceHp = getMaxHp() / 100.0; if (reduceHp < 1) reduceHp = 1;`
         let reduce_hp = (max_hp as f64 / 100.0).max(1.0);
-        // `reduceCurrentHp(reduceHp, _player, null, false, true, false, false)`
-        // — attacker is the drowning player themself and `directlyToHp` is
-        // **true**, so CP does not soak it. Routing this through the ordinary
-        // player-damage path would have let a full CP bar hold its breath
-        // indefinitely.
-        crate::game_loop::combat::player_receive_damage_ex(
-            world,
-            oid,
-            oid,
-            reduce_hp,
-            crate::game_loop::combat::DamageHit {
-                direct_to_hp: true,
-                ..Default::default()
-            },
-        );
-        // Its own attacker, so only an "attack has been blocked" can show.
-        crate::game_loop::combat::send_damage_message(
-            world,
-            oid,
-            oid,
-            reduce_hp as i32,
-            crate::game_loop::combat::DamageHit::default(),
-        );
+        // Straight to HP: through the ordinary player-damage path a full CP
+        // bar would hold its breath indefinitely.
+        super::falling::damage_self(world, oid, reduce_hp);
         send_sm_to_player(
             world,
             oid,

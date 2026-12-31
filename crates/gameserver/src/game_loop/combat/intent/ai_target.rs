@@ -99,6 +99,51 @@ pub(crate) fn set_ai_target(world: &mut World, object_id: i32, target_object_id:
         .add_components(&object_id, components::combat::AiTarget(target_object_id));
 }
 
+/// A player's AI with nothing left to do, dead or playing dead: the intention,
+/// the move held back, the target and the cast target are gone. Unlike
+/// [`set_player_idle_intention`] it stops nothing itself.
+pub(crate) fn clear_player_ai(world: &mut World, object_id: i32) {
+    use components::combat::{AiTarget, CastTargetLastSeen, Intent, MoveToIntent};
+    type Ai = (Intent, MoveToIntent, AiTarget, CastTargetLastSeen);
+    world.objects.remove_components::<Ai>(&object_id);
+}
+
+/// What the player had lined up for after the current action: the next skill or
+/// attack, and the item to equip.
+pub(crate) fn forget_queued_actions(world: &mut World, object_id: i32) {
+    use components::combat::{PendingEquip, QueuedAction};
+    world
+        .objects
+        .remove_components::<(QueuedAction, PendingEquip)>(&object_id);
+}
+
+/// `changeIntention(intent)` with its target, for a click or a finished cast:
+/// any follow stops, and the move held back for later is forgotten. The caller
+/// thinks the new intention.
+pub(super) fn set_player_intention(world: &mut World, object_id: i32, intent: PlayerIntent) {
+    stop_follow(world, object_id);
+    world
+        .objects
+        .remove_component::<components::combat::MoveToIntent>(&object_id);
+    world
+        .objects
+        .add_components(&object_id, components::combat::Intent(intent));
+    set_ai_target(world, object_id, target_of(intent));
+}
+
+/// The object an intention walks to or acts on.
+fn target_of(intent: PlayerIntent) -> i32 {
+    match intent {
+        PlayerIntent::Attack { target_object_id }
+        | PlayerIntent::Interact { target_object_id }
+        | PlayerIntent::Follow { target_object_id }
+        | PlayerIntent::Cast {
+            target_object_id, ..
+        } => target_object_id,
+        PlayerIntent::PickUp { item_object_id } => item_object_id,
+    }
+}
+
 /// `CreatureAI.onActionForgetObject` at a player's AI, for `object_id`
 /// leaving its sight (`World.removeVisibleObject` / `switchRegion`): when the
 /// AI's target is the object, `setTarget(null)`, a running follow stops
@@ -169,15 +214,7 @@ fn intends_object(world: &World, holder: i32, object_id: i32) -> bool {
     let intended = world
         .objects
         .get_component::<components::combat::Intent>(&holder)
-        .is_some_and(|i| match i.0 {
-            PlayerIntent::Attack { target_object_id }
-            | PlayerIntent::Interact { target_object_id }
-            | PlayerIntent::Follow { target_object_id }
-            | PlayerIntent::Cast {
-                target_object_id, ..
-            } => target_object_id == object_id,
-            PlayerIntent::PickUp { item_object_id } => item_object_id == object_id,
-        });
+        .is_some_and(|i| target_of(i.0) == object_id);
     intended
         || world
             .objects
@@ -229,16 +266,7 @@ fn object_holders(world: &mut World, object_id: i32) -> Vec<i32> {
     world
         .objects
         .for_each_mut::<(&data::model::Player, &components::combat::Intent)>(|(p, i)| {
-            let aimed = match i.0 {
-                PlayerIntent::Attack { target_object_id }
-                | PlayerIntent::Interact { target_object_id }
-                | PlayerIntent::Follow { target_object_id }
-                | PlayerIntent::Cast {
-                    target_object_id, ..
-                } => target_object_id == object_id,
-                PlayerIntent::PickUp { item_object_id } => item_object_id == object_id,
-            };
-            if aimed {
+            if target_of(i.0) == object_id {
                 holders.push(p.object_id);
             }
         });

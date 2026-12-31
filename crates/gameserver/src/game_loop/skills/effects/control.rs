@@ -247,13 +247,7 @@ pub(crate) fn fear_can_start(world: &World, target_oid: i32) -> bool {
     // Java's `isSummon()` leg: a pet/servitor is fearable like a player. (In
     // this port a summon is an NPC entity, so it reaches the NPC branch below —
     // which its non-Attackable "Servitor" type would otherwise reject.)
-    if world
-        .objects
-        .has_component::<data::model::components::summons::ServitorOf>(&target_oid)
-        || world
-            .objects
-            .has_component::<data::model::components::summons::PetOf>(&target_oid)
-    {
+    if npc::is_summon(world, target_oid) {
         return true;
     }
     t.is_attackable_class()
@@ -707,19 +701,8 @@ pub(crate) fn fake_death(world: &mut World, target_oid: i32) {
     if helpers::client_for_player(world, target_oid).is_none() {
         return;
     }
-    world
-        .objects
-        .remove_component::<data::model::components::combat::Intent>(&target_oid);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::MoveToIntent>(&target_oid);
     // `onActionFakeDeath`: `setTarget(null)`, `setCastTarget(null)`.
-    world
-        .objects
-        .remove_component::<data::model::components::combat::AiTarget>(&target_oid);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::CastTargetLastSeen>(&target_oid);
+    crate::game_loop::combat::clear_player_ai(world, target_oid);
     // `abortAttack()`, `abortCast()`, `stopMove(null)` — `startParalyze`'s
     // three: you cannot play dead and still land the swing or the cast you
     // were mid-way through, and you stop where you fall.
@@ -989,14 +972,9 @@ pub(crate) fn fly_away(world: &mut World, effector_oid: i32, effected_oid: i32, 
 /// the creatures `KnockBack` and `PullBack` never move. A servitor or pet is
 /// a `Playable` in Java, not an `Npc`.
 fn raid_or_town_npc(world: &World, oid: i32) -> bool {
-    let is_summon = world
-        .objects
-        .has_component::<data::model::components::summons::ServitorOf>(&oid)
-        || world
-            .objects
-            .has_component::<data::model::components::summons::PetOf>(&oid);
     npc::is_raid_npc(world, oid)
-        || (!is_summon && npc::npc_template(world, oid).is_some_and(|t| !t.is_attackable_class()))
+        || (!npc::is_summon(world, oid)
+            && npc::npc_template(world, oid).is_some_and(|t| !t.is_attackable_class()))
 }
 
 /// `PullBack.instant` — drag `effected` onto `effector` when geo lets it walk

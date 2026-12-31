@@ -45,6 +45,21 @@ pub(in crate::scripts) fn on_event<Q: QuestScript + ?Sized>(
     Some(event.to_string())
 }
 
+/// The pay of an Adventurer daily, which is done for the day: the adena, and
+/// the experience and SP for a player still of `min_level`.
+pub(in crate::scripts) fn pay(
+    ctx: &mut QuestCtx,
+    min_level: i32,
+    adena: i64,
+    (exp, sp): (i64, i64),
+) {
+    ctx.exit_quest_type(QuestType::Daily, true);
+    ctx.give_adena(adena, true);
+    if ctx.player_level() >= min_level {
+        ctx.add_exp_and_sp(exp, sp);
+    }
+}
+
 /// What one of the three differs from the others in.
 pub(in crate::scripts) struct AdventurerDailyHunt {
     pub id: i32,
@@ -116,11 +131,8 @@ impl QuestScript for AdventurerDailyHunt {
             } else if adventurer {
                 Some("32327-06.html")
             } else {
-                ctx.exit_quest_type(QuestType::Daily, true);
-                ctx.give_adena(self.reward_adena, true);
-                if ctx.player_level() >= self.min_level {
-                    ctx.add_exp_and_sp(self.reward_exp, self.reward_sp);
-                }
+                let exp_sp = (self.reward_exp, self.reward_sp);
+                pay(ctx, self.min_level, self.reward_adena, exp_sp);
                 Some(self.reward_page)
             }
         } else if adventurer && ctx.is_now_available() {

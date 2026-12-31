@@ -147,14 +147,8 @@ pub(crate) fn siege_regen_modifier(world: &World, object_id: i32) -> f64 {
         .iter()
         .filter(|&&(owner, _)| owner == clan_id)
         .any(|&(_, flag)| {
-            maybe_position(world, flag).is_some_and(|f| {
-                let (dx, dy, dz) = (
-                    f64::from(f.x - pos.x),
-                    f64::from(f.y - pos.y),
-                    f64::from(f.z - pos.z),
-                );
-                (dx * dx + dy * dy + dz * dz).sqrt() <= 200.0 + radius(object_id) + radius(flag)
-            })
+            maybe_position(world, flag)
+                .is_some_and(|f| f.distance_3d(&pos) <= 200.0 + radius(object_id) + radius(flag))
         });
     if in_range { 1.5 } else { 1.0 }
 }

@@ -9,8 +9,9 @@ use crate::game_loop::space::position;
 use crate::game_loop::world::World;
 use crate::game_loop::{helpers, npc};
 use data::model::components::combat::Casting;
+use data::model::components::stats::Vitals;
 use data::model::formulas;
-use data::model::stats::BaseStat;
+use data::model::stats::{BaseStat, Stat};
 use network::server_packets::sm_ids;
 
 pub(crate) mod npc_receive;
@@ -62,6 +63,18 @@ impl DamageHit {
     };
 }
 
+/// `setCurrentHp(max(cur - amount, isUndying() ? 1 : 0))`, then `if
+/// (getCurrentHp() < 0.5) doDie()`: whether the cut killed.
+fn cut_hp(vitals: &mut Vitals, amount: f64, undying: bool) -> bool {
+    let floor = if undying { 1.0 } else { 0.0 };
+    vitals.cur_hp = (vitals.cur_hp - amount).max(floor);
+    let died = vitals.cur_hp < 0.5;
+    if died {
+        vitals.cur_hp = 0.0;
+    }
+    died
+}
+
 /// `Creature.reduceCurrentHp`'s amount after the damage events: the
 /// `DAMAGE_LIMIT` cap (a GM attacker is exempt), then the PvP/PvE damage-taken
 /// stats, each floored at -80 %. A player hit by a skill with a cast range
@@ -73,7 +86,6 @@ pub(crate) fn damage_taken(
     amount: f64,
     hit: DamageHit,
 ) -> f64 {
-    use data::model::stats::Stat;
     let mut amount = amount;
     if !helpers::is_gm(world, attacker) {
         let cap = helpers::stat_add(world, target, Stat::DamageLimit);
@@ -171,7 +183,6 @@ pub(crate) fn do_attack_multipliers(
     damage: f64,
     is_dot: bool,
 ) -> f64 {
-    use data::model::stats::Stat;
     let mut damage = damage;
     if !is_dot {
         let pos = |oid| {
@@ -283,8 +294,7 @@ fn absorb_damage_to_hp(
     damage: f64,
     skill_magic: Option<bool>,
 ) {
-    use data::model::components::stats::{StatModifiers, Vitals};
-    use data::model::stats::Stat;
+    use data::model::components::stats::StatModifiers;
     // Java has no DoT gate here: a DoT tick is a `doAttack` too (round 23).
     if skill_magic.is_some() && !world.cfg.character.vampiric_attack_works_with_skills {
         return;
@@ -305,19 +315,14 @@ fn absorb_damage_to_hp(
         return;
     }
 
-    let Some(mods) = world.objects.get_component::<StatModifiers>(&attacker) else {
+    let Some(absorb_percent) = roll_absorb(
+        world,
+        attacker,
+        Stat::AbsorbDamagePercent,
+        Stat::VampiricSum,
+    ) else {
         return;
     };
-    let absorb_percent = data::model::stat_finalize::finalize(mods, Stat::AbsorbDamagePercent, 0.0);
-    if absorb_percent <= 0.0 {
-        return;
-    }
-    let vampiric_sum = data::model::stat_finalize::finalize(mods, Stat::VampiricSum, 0.0);
-    // `VampiricChanceFinalizer`: `min(1, vampiricSum / (absorbPercent·100) / 100)`.
-    let chance = (vampiric_sum / (absorb_percent * 100.0) / 100.0).min(1.0);
-    if world.roll_f64() >= chance {
-        return;
-    }
 
     let Some(healer) = world.objects.get_component::<Vitals>(&attacker) else {
         return;
@@ -328,12 +333,8 @@ fn absorb_damage_to_hp(
     // 1327) therefore cap what a vampiric swing can drain back, the same way
     // they cap a heal. (`HpDrain.instant` is the exception that proves it — that
     // handler reads plain `getMaxHp()`, and the asymmetry is Java's.)
-    let recoverable = crate::game_loop::helpers::stat_value(
-        world,
-        attacker,
-        Stat::MaxRecoverableHp,
-        healer.max_hp as f64,
-    );
+    let recoverable =
+        crate::game_loop::skills::effects::max_recoverable_hp(world, attacker, healer.max_hp);
     let missing = recoverable - healer.cur_hp;
     let victim_hp = world
         .objects
@@ -364,6 +365,20 @@ fn absorb_damage_to_hp(
     crate::game_loop::skills::effects::broadcast_vitals(world, attacker);
 }
 
+/// The roll both absorb blocks open with: the share of the damage the attacker
+/// takes back (`percent`), when it has one and its chance comes up.
+/// `VampiricChanceFinalizer` / `MpVampiricChanceFinalizer`: `min(1, sum /
+/// (percent·100) / 100)`.
+fn roll_absorb(world: &World, attacker: i32, percent: Stat, sum: Stat) -> Option<f64> {
+    let absorb_percent = helpers::stat_value(world, attacker, percent, 0.0);
+    if absorb_percent <= 0.0 {
+        return None;
+    }
+    let vampiric_sum = helpers::stat_value(world, attacker, sum, 0.0);
+    let chance = (vampiric_sum / (absorb_percent * 100.0) / 100.0).min(1.0);
+    (world.roll_f64() < chance).then_some(absorb_percent)
+}
+
 /// `Creature.reduceCurrentHp`'s "Absorb MP from the damage inflicted" block —
 /// `MpVampiricAttack` (Weapon Mastery 250), the MP twin of
 /// [`absorb_damage_to_hp`].
@@ -381,8 +396,6 @@ fn absorb_damage_to_mp(
     damage: f64,
     skill_magic: Option<bool>,
 ) {
-    use data::model::components::stats::{StatModifiers, Vitals};
-    use data::model::stats::Stat;
     // Java has no DoT gate here: a DoT tick is a `doAttack` too (round 23).
     if skill_magic.is_none() && !world.cfg.character.mp_vampiric_attack_work_with_melee {
         return;
@@ -393,31 +406,22 @@ fn absorb_damage_to_mp(
     if is_pvp && !world.cfg.character.mp_vampiric_attack_affects_pvp {
         return;
     }
-    let Some(mods) = world.objects.get_component::<StatModifiers>(&attacker) else {
+    let Some(absorb_percent) = roll_absorb(
+        world,
+        attacker,
+        Stat::AbsorbManaDamagePercent,
+        Stat::MpVampiricSum,
+    ) else {
         return;
     };
-    let absorb_percent =
-        data::model::stat_finalize::finalize(mods, Stat::AbsorbManaDamagePercent, 0.0);
-    if absorb_percent <= 0.0 {
-        return;
-    }
-    let vampiric_sum = data::model::stat_finalize::finalize(mods, Stat::MpVampiricSum, 0.0);
-    // `MpVampiricChanceFinalizer`: `min(1, sum / (percent·100) / 100)`.
-    let chance = (vampiric_sum / (absorb_percent * 100.0) / 100.0).min(1.0);
-    if world.roll_f64() >= chance {
-        return;
-    }
     let Some(drainer) = world.objects.get_component::<Vitals>(&attacker) else {
         return;
     };
     // Java caps at `getMaxRecoverableMp() - getCurrentMp()`.
     let (max_mp, cur_mp) = (f64::from(drainer.max_mp), drainer.cur_mp);
-    let missing = crate::game_loop::helpers::stat_value(
-        world,
-        attacker,
-        data::model::stats::Stat::MaxRecoverableMp,
-        max_mp,
-    ) - cur_mp;
+    let missing =
+        crate::game_loop::helpers::stat_value(world, attacker, Stat::MaxRecoverableMp, max_mp)
+            - cur_mp;
     let victim_mp = world
         .objects
         .get_component::<Vitals>(&target)
@@ -451,8 +455,7 @@ fn reflect_damage(
     hit: DamageHit,
     skill_magic: Option<bool>,
 ) {
-    use data::model::components::stats::{CombatStats, StatModifiers, Vitals};
-    use data::model::stats::Stat;
+    use data::model::components::stats::{CombatStats, StatModifiers};
     if hit.dot || hit.reflect || damage <= 0.0 {
         return;
     }

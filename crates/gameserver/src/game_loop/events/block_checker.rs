@@ -246,13 +246,7 @@ fn add_player(world: &mut World, player: i32, i: usize) -> bool {
 /// `RequestExCubeGameChangeTeam`: `team` 0 or 1 swaps sides, -1 leaves.
 /// `arena` is the client's (-1-based) number.
 pub(crate) fn handle_change_team(world: &mut World, client_id: u32, body: &[u8]) {
-    let (Some(arena_no), Some(team)) = (read_i32(body, 0), read_i32(body, 4)) else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(i) = arena_index(arena_no + 1) else {
+    let Some((player, i, team)) = read_arena_request(world, client_id, body) else {
         return;
     };
     // Do not move anyone once the match is on.
@@ -273,13 +267,7 @@ pub(crate) fn handle_change_team(world: &mut World, client_id: u32, body: &[u8])
 /// `RequestExCubeGameReadyAnswer`: 1 is "ready" (or the timer ran out), 0
 /// "cancel".
 pub(crate) fn handle_ready_answer(world: &mut World, client_id: u32, body: &[u8]) {
-    let (Some(arena_no), Some(answer)) = (read_i32(body, 0), read_i32(body, 4)) else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(i) = arena_index(arena_no + 1) else {
+    let Some((player, i, answer)) = read_arena_request(world, client_id, body) else {
         return;
     };
     if answer == 1 {
@@ -287,8 +275,12 @@ pub(crate) fn handle_ready_answer(world: &mut World, client_id: u32, body: &[u8]
     }
 }
 
-fn read_i32(body: &[u8], at: usize) -> Option<i32> {
-    Some(i32::from_le_bytes(body.get(at..at + 4)?.try_into().ok()?))
+/// A lobby packet: the player, the arena (sent as a -1-based number) and the
+/// value that follows it.
+fn read_arena_request(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, usize, i32)> {
+    let (player, (arena_no, value)) =
+        helpers::player_and_fields::<(i32, i32)>(world, client_id, body)?;
+    Some((player, arena_index(arena_no + 1)?, value))
 }
 
 fn arena_index(n: i32) -> Option<usize> {
@@ -827,15 +819,20 @@ fn give_coins(world: &mut World, player: i32, count: i64) {
     }
 }
 
+/// The match's buffs and the team aura go, the summons' aura with them.
+fn leave_team(world: &mut World, player: i32) {
+    crate::game_loop::skills::effects::expire_active_buffs(world, player);
+    if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
+        p.team = 0;
+    }
+    crate::game_loop::servitor::broadcast_team_to_summons(world, player);
+}
+
 /// `setPlayersBack`.
 fn set_players_back(world: &mut World, i: usize) {
     let end = server_packets::ex_cube_game_end(arena(world, i).red_won);
     for player in everyone(arena(world, i)) {
-        crate::game_loop::skills::effects::expire_active_buffs(world, player);
-        if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-            p.team = 0;
-        }
-        crate::game_loop::servitor::broadcast_team_to_summons(world, player);
+        leave_team(world, player);
         world
             .objects
             .remove_component::<BlockCheckerPlayer>(&player);
@@ -904,11 +901,7 @@ pub(crate) fn on_logout(world: &mut World, player: i32) {
         .get_component::<Player>(&player)
         .is_some_and(|p| p.team != 0)
     {
-        crate::game_loop::skills::effects::expire_active_buffs(world, player);
-        if let Some(p) = world.objects.get_component_mut::<Player>(&player) {
-            p.team = 0;
-        }
-        crate::game_loop::servitor::broadcast_team_to_summons(world, player);
+        leave_team(world, player);
         take_event_items(world, player);
         world
             .objects

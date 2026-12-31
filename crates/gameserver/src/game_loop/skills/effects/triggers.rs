@@ -83,17 +83,9 @@ pub(crate) fn fire_magic_type_triggers(
         if chance < 100 && world.roll(100) > chance {
             continue;
         }
-        let Some(base) = skill_by_id(world, skill_id, skill_level) else {
-            continue;
-        };
-        let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
-            world,
-            caster,
-            target,
-            target_type,
-            &base,
-            false,
-        ) else {
+        let Some((base, resolved)) =
+            skill_and_target(world, (skill_id, skill_level), caster, target, target_type)
+        else {
             continue;
         };
         // Checked after the roll and the target, as Java orders it.
@@ -338,16 +330,12 @@ pub(crate) fn fire_avoid_triggers(world: &mut World, attacker: i32, dodger: i32)
         if chance < 100 && world.roll(100) > chance {
             continue;
         }
-        let Some(base) = skill_by_id(world, skill_id, skill_level) else {
-            continue;
-        };
-        let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
+        let Some((base, resolved)) = skill_and_target(
             world,
+            (skill_id, skill_level),
             dodger,
             attacker,
             target_type,
-            &base,
-            false,
         ) else {
             continue;
         };
@@ -365,6 +353,34 @@ pub(crate) fn fire_avoid_triggers(world: &mut World, attacker: i32, dodger: i32)
         };
         crate::game_loop::skills::cast::trigger_cast(world, attacker, resolved, fired);
     }
+}
+
+/// The skill a trigger casts, `(id, level)`, and whom its `targetType` picks
+/// for `bearer` with `selected` as the selection.
+fn skill_and_target(
+    world: &World,
+    (skill_id, skill_level): (i32, i32),
+    bearer: i32,
+    selected: i32,
+    target_type: TargetType,
+) -> Option<(Skill, i32)> {
+    use crate::game_loop::skills::cast::resolve_handler_target;
+    let skill = skill_by_id(world, skill_id, skill_level)?;
+    let target = resolve_handler_target(world, bearer, selected, target_type, &skill, false)?;
+    Some((skill, target))
+}
+
+/// Whom a damage trigger's `targetType` picks for `bearer` with `selected` as
+/// the selection, asked with its [`targeting_skill`].
+fn damage_trigger_target(
+    world: &World,
+    trigger: &DamageTrigger,
+    bearer: i32,
+    selected: i32,
+) -> Option<i32> {
+    use crate::game_loop::skills::cast::resolve_handler_target;
+    let skill = targeting_skill(world, trigger)?;
+    resolve_handler_target(world, bearer, selected, trigger.target_type, &skill, false)
 }
 
 /// `event.getAttacker().getInstanceType().isType(_attackerType)`.
@@ -556,17 +572,7 @@ pub(crate) fn fire_damage_dealt_triggers(
         if allow_weapons > 0 && !attacker_weapon_allowed(world, attacker, allow_weapons) {
             continue;
         }
-        let Some(skill) = targeting_skill(world, &trigger) else {
-            continue;
-        };
-        let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
-            world,
-            attacker,
-            target,
-            trigger.target_type,
-            &skill,
-            false,
-        ) else {
+        let Some(resolved) = damage_trigger_target(world, &trigger, attacker, target) else {
             continue;
         };
         fire_trigger(world, &trigger, resolved, Some(attacker), |_| attacker);
@@ -604,16 +610,12 @@ fn fire_by_skill_damage(
     {
         return;
     }
-    let Some(base) = skill_by_id(world, trigger.skill_id, trigger.skill_level) else {
-        return;
-    };
-    let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
+    let Some((base, resolved)) = skill_and_target(
         world,
+        (trigger.skill_id, trigger.skill_level),
         attacker,
         target,
         trigger.target_type,
-        &base,
-        false,
     ) else {
         return;
     };
@@ -694,17 +696,7 @@ pub(crate) fn fire_damage_received_triggers(
         if !attacker_type_matches(world, attacker, trigger.attacker_type) {
             continue;
         }
-        let Some(skill) = targeting_skill(world, &trigger) else {
-            continue;
-        };
-        let Some(resolved) = crate::game_loop::skills::cast::resolve_handler_target(
-            world,
-            victim,
-            attacker,
-            trigger.target_type,
-            &skill,
-            false,
-        ) else {
+        let Some(resolved) = damage_trigger_target(world, &trigger, victim, attacker) else {
             continue;
         };
         // `triggerCast(triggerSkill.getTargetType() == SELF ? target :

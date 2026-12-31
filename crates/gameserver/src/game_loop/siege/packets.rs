@@ -12,6 +12,7 @@ use super::register;
 use super::remove_registration;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm_to;
 use crate::game_loop::helpers::send_sm_to_client;
 use crate::game_loop::helpers::send_to_client;
@@ -107,13 +108,8 @@ fn send_register_outcome(world: &World, client_id: u32, castle_id: i32, outcome:
 /// attacker/defender (`isJoining==1`) or cancels (`isJoining==0`) for a castle
 /// siege, then gets the refreshed `SiegeInfo` window (Java `listRegisterClan`).
 pub(crate) fn handle_request_join_siege(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(castle_id), Some(is_attacker), Some(is_joining)) =
-        (r.read_i32(), r.read_i32(), r.read_i32())
+    let Some((player, (castle_id, is_attacker, is_joining))) =
+        player_and_fields::<(i32, i32, i32)>(world, client_id, body)
     else {
         return;
     };
@@ -247,13 +243,8 @@ pub(crate) fn handle_request_confirm_siege_waiting_list(
     client_id: u32,
     body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(castle_id), Some(clan_id), Some(approved)) =
-        (r.read_i32(), r.read_i32(), r.read_i32())
+    let Some((player, (castle_id, clan_id, approved))) =
+        player_and_fields::<(i32, i32, i32)>(world, client_id, body)
     else {
         return;
     };
@@ -320,11 +311,9 @@ fn siege_hour_options(world: &World, siege_date: i64) -> Vec<i64> {
 /// picks the siege hour from `SIEGE_HOUR_LIST`, closing the time-registration
 /// window. Announces it to everyone and refreshes the viewer's `SiegeInfo`.
 pub(crate) fn handle_request_set_castle_siege_time(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(castle_id), Some(time_secs)) = (r.read_i32(), r.read_i32()) else {
+    let Some((player, (castle_id, time_secs))) =
+        player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     let chosen_millis = time_secs as i64 * 1000;
@@ -415,16 +404,23 @@ fn send_defender_list(world: &World, client_id: u32, castle_id: i32) {
     send_to_client(world, client_id, pkt);
 }
 
+/// The castle a list request names. `None` for one that does not exist (Java
+/// `getCastleById(castleId) == null → return`).
+fn requested_castle(world: &World, body: &[u8]) -> Option<i32> {
+    let castle_id = commons::network::PacketReader::new(body).read_i32()?;
+    world
+        .castles
+        .iter()
+        .any(|c| c.id == castle_id)
+        .then_some(castle_id)
+}
+
 /// Java `RequestSiegeAttackerList` (client 0xAB): send the castle's registered
 /// attacker clans to the viewer (Java gates on nothing — any in-game player).
 pub(crate) fn handle_request_siege_attacker_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(castle_id) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some(castle_id) = requested_castle(world, body) else {
         return;
     };
-    // Java `getCastleById(castleId) == null → return`.
-    if !world.castles.iter().any(|c| c.id == castle_id) {
-        return;
-    }
     let mut entries: Vec<server_packets::AttackerEntry> = Vec::new();
     if let Some(siege) = world.sieges.get(&castle_id) {
         for c in siege
@@ -444,12 +440,9 @@ pub(crate) fn handle_request_siege_attacker_list(world: &mut World, client_id: u
 /// Java `RequestSiegeDefenderList` (client 0xAC): send the castle's owner +
 /// defender roster to the viewer (reusing the owner-approval list builder).
 pub(crate) fn handle_request_siege_defender_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(castle_id) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some(castle_id) = requested_castle(world, body) else {
         return;
     };
-    if !world.castles.iter().any(|c| c.id == castle_id) {
-        return;
-    }
     send_defender_list(world, client_id, castle_id);
 }
 

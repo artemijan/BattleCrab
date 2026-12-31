@@ -8,7 +8,6 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use data::model::Player;
-use data::model::components::skills::SkillBook;
 
 const HOLY_POMANDER: &str = "HOLY_POMANDER_";
 /// `PORMANDERS`, by class: (class id, pomander item id). Seven each.
@@ -106,12 +105,7 @@ pub(crate) fn on_enter_world(world: &mut World, player: i32) {
         .iter()
         .map(|s| s.skill_id)
         .collect();
-    let mut known: Vec<(i32, i32)> = world
-        .objects
-        .get_component::<SkillBook>(&player)
-        .map(|b| b.0.iter().map(|(&id, &lvl)| (id, lvl)).collect())
-        .unwrap_or_default();
-    known.sort_unstable();
+    let known = crate::game_loop::skills::known_skills(world, player);
     for (skill_id, level) in known {
         // Java counts once per matching tree entry.
         for _ in tree.iter().filter(|&&id| id == skill_id) {

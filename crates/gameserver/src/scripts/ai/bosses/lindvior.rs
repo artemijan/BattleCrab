@@ -944,6 +944,43 @@ fn attack_generator(ctx: &mut QuestCtx) {
     }
 }
 
+/// Kato Sicanus sends the player and everyone they lead in to Lindvior, who
+/// waits; otherwise the page that says why not.
+fn go_in(ctx: &mut QuestCtx, status: i32) -> Result<(), String> {
+    let (x, y, z) = ENTRANCE;
+    let members = super::led_to_boss(ctx, status, "33881-1.html", "33881-3.html")?;
+    let cfg = &ctx.world.cfg.grand_boss;
+    let (min, max) = (cfg.lindvior_min_players, cfg.lindvior_max_players);
+    let min_level = cfg.lindvior_min_level;
+    let range = ctx.world.cfg.character.alt_party_range;
+    if !(min..=max).contains(&(members.len() as i32))
+        || !members
+            .iter()
+            .all(|&member| ctx.in_range_of_npc(member, range, true))
+    {
+        return Err(ctx
+            .get_htm("33881-4.html")
+            .replace("%min%", &min.to_string())
+            .replace("%max%", &max.to_string()));
+    }
+    let leader = ctx.player;
+    for &member in &members {
+        ctx.retarget(member);
+        if ctx.player_level() < min_level {
+            ctx.retarget(leader);
+            return Err(ctx
+                .get_htm("33881-5.html")
+                .replace("%minLevel%", &min_level.to_string()));
+        }
+    }
+    for member in members {
+        ctx.retarget(member);
+        ctx.teleport_scattered(x, y, z);
+    }
+    begin(ctx);
+    Ok(())
+}
+
 pub struct KatoSicanus;
 
 impl QuestScript for KatoSicanus {
@@ -978,57 +1015,14 @@ impl QuestScript for KatoSicanus {
         if event != "teleport" || ctx.npc_id != KATO {
             return None;
         }
-        let (x, y, z) = ENTRANCE;
         let status = grand_boss::status(ctx.world, LINDVIOR)?;
-        if crate::game_loop::helpers::is_gm(ctx.world, ctx.player) {
-            ctx.teleport_scattered(x, y, z);
-            if status == grand_boss::ALIVE {
-                begin(ctx);
-            }
+        if super::gm_goes_in(ctx, status, ENTRANCE, begin) {
             return None;
         }
         if status == grand_boss::dead_status(LINDVIOR) {
             return Some("33881-2.html".to_string());
         }
-        if status != grand_boss::ALIVE {
-            return Some("33881-1.html".to_string());
-        }
-        if !ctx.leads_group() {
-            return Some("33881-3.html".to_string());
-        }
-        let members = ctx.players_for_each(true, true);
-        let cfg = &ctx.world.cfg.grand_boss;
-        let (min, max) = (cfg.lindvior_min_players, cfg.lindvior_max_players);
-        let min_level = cfg.lindvior_min_level;
-        let range = ctx.world.cfg.character.alt_party_range;
-        if !(min..=max).contains(&(members.len() as i32))
-            || !members
-                .iter()
-                .all(|&member| ctx.in_range_of_npc(member, range, true))
-        {
-            return Some(
-                ctx.get_htm("33881-4.html")
-                    .replace("%min%", &min.to_string())
-                    .replace("%max%", &max.to_string()),
-            );
-        }
-        let leader = ctx.player;
-        for &member in &members {
-            ctx.retarget(member);
-            if ctx.player_level() < min_level {
-                ctx.retarget(leader);
-                return Some(
-                    ctx.get_htm("33881-5.html")
-                        .replace("%minLevel%", &min_level.to_string()),
-                );
-            }
-        }
-        for member in members {
-            ctx.retarget(member);
-            ctx.teleport_scattered(x, y, z);
-        }
-        begin(ctx);
-        None
+        go_in(ctx, status).err()
     }
 }
 

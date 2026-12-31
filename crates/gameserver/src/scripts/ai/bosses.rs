@@ -1,8 +1,12 @@
 //! Java's `scripts/ai/bosses/`: the raid and grand bosses, their lairs and
 //! warzones.
 
-use crate::game_loop::helpers::instance_of;
+use crate::game_loop::combat::death::teleport_to_town;
+use crate::game_loop::helpers::{instance_of, is_gm};
+use crate::game_loop::npc::bosses::grand_boss;
 use crate::game_loop::npc::death::delete_me;
+use crate::game_loop::quests::QuestCtx;
+use crate::game_loop::space::zones::open_world_players_in_zone;
 use crate::game_loop::world::World;
 
 pub(in crate::scripts) mod anais;
@@ -44,6 +48,21 @@ fn clear_fight(
     for task in tasks {
         world.script_timers.cancel(script, task);
     }
+    delete_monsters(world, monsters, but);
+}
+
+/// The raid of an open-world fight is over: its `monsters` go, and whoever is
+/// in its `zone` is sent to town.
+fn clear_raid(world: &mut World, monsters: &[i32], zone: i32) {
+    delete_monsters(world, monsters, 0);
+    for player in open_world_players_in_zone(world, zone) {
+        let pick = world.roll(i32::MAX) as usize;
+        teleport_to_town(world, player, pick);
+    }
+}
+
+/// Every one of `monsters` in the open world goes, all `but` one.
+fn delete_monsters(world: &mut World, monsters: &[i32], but: i32) {
     for &npc_id in monsters {
         for oid in world.npcs_with_id(npc_id).to_vec() {
             if oid != but && instance_of(world, oid) == 0 {
@@ -51,4 +70,39 @@ fn clear_fight(
             }
         }
     }
+}
+
+/// A GM goes in at `entrance` whatever the boss's `status`, and wakes one that
+/// waits with `begin`. Whether the player is a GM.
+fn gm_goes_in(
+    ctx: &mut QuestCtx,
+    status: i32,
+    (x, y, z): (i32, i32, i32),
+    begin: fn(&mut QuestCtx),
+) -> bool {
+    if !is_gm(ctx.world, ctx.player) {
+        return false;
+    }
+    ctx.teleport_scattered(x, y, z);
+    if status == grand_boss::ALIVE {
+        begin(ctx);
+    }
+    true
+}
+
+/// Everyone the player leads, to go in to a boss that waits; `away` answers
+/// when it does not, and `not_leading` a player who leads nobody.
+fn led_to_boss(
+    ctx: &QuestCtx,
+    status: i32,
+    away: &str,
+    not_leading: &str,
+) -> Result<Vec<i32>, String> {
+    if status != grand_boss::ALIVE {
+        return Err(away.to_string());
+    }
+    if !ctx.leads_group() {
+        return Err(not_leading.to_string());
+    }
+    Ok(ctx.players_for_each(true, true))
 }

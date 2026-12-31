@@ -46,13 +46,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // physical-attack mute. `AttackRequest` already refuses a *new* attack;
     // this stops a loop that was running when the stun landed from swinging
     // straight through it.
-    let is_summon = world
-        .objects
-        .has_component::<data::model::components::summons::ServitorOf>(&attacker_oid)
-        || world
-            .objects
-            .has_component::<data::model::components::summons::PetOf>(&attacker_oid);
-    if !is_summon
+    if !npc::is_summon(world, attacker_oid)
         && (crate::game_loop::skills::abnormal::is_blocked_from_actions(world, attacker_oid)
             || crate::game_loop::skills::abnormal::is_physical_attack_muted(world, attacker_oid))
     {
@@ -63,7 +57,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
     // on the tick, so without it a guard fighting a monster started a new
     // swing (an `Attack` broadcast, the client restarting the animation)
     // several times a tick.
-    let is_playable = is_summon
+    let is_playable = npc::is_summon(world, attacker_oid)
         || world
             .objects
             .has_component::<data::model::Player>(&attacker_oid);
@@ -214,12 +208,8 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
         // A **summon** charges from its owner's Beast shots (Java
         // `Summon.rechargeShots`); a plain monster has no owner and no-ops.
         crate::game_loop::servitor::recharge_shots(world, attacker_oid, true);
-    } else if !world
-        .objects
-        .get_component::<data::model::Player>(&attacker_oid)
-        .is_some_and(|p| p.is_charged_shot(data::model::ShotType::Soulshots))
-    {
-        crate::game_loop::items::recharge_shots(world, attacker_oid, true, false, false);
+    } else {
+        recharge_soulshots(world, attacker_oid);
     }
 
     // `generateAttackTargetData` — one swing can carry several hits, and a
@@ -361,14 +351,7 @@ pub(crate) fn do_auto_attack(world: &mut World, attacker_oid: i32, target_oid: i
 
     // Broadcast the swing (all of its hits in one packet). The brooch-jewel
     // substitute is a player's only (`attacker.asPlayer()`).
-    let soulshot_visual = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&attacker_oid)
-        .filter(|_| {
-            world
-                .objects
-                .has_component::<data::model::Player>(&attacker_oid)
-        })
+    let soulshot_visual = players_inventory(world, attacker_oid)
         .map_or(0, data::model::brooch_jewel::soulshot_visual_substitute);
     let pkt = server_packets::attack(
         attacker_oid,
@@ -471,14 +454,7 @@ fn roll_hit(
 ) -> (bool, bool, i32, bool) {
     let attacker = swing.attacker;
     let position = get_position(attacker.x, attacker.y, target.x, target.y, target.heading);
-    let condition = world.data.hit_condition_bonus.condition_bonus(
-        attacker.z,
-        target.z,
-        position,
-        // `World::now_millis` rather than the free function: the night flag is
-        // a decision the client can observe, and tests pin the clock with it.
-        data::model::game_time::is_night_at(world.now_millis()),
-    );
+    let condition = super::hit_condition(world, attacker, target, position);
     let miss_roll = world.roll(1000);
     let miss =
         formulas::physical::calc_hit_miss(attacker.accuracy, target.evasion, condition, miss_roll);
@@ -758,6 +734,34 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
     out
 }
 
+/// Recharge a player's soulshots by the auto-use toggle, unless one is charged.
+pub(super) fn recharge_soulshots(world: &mut World, player_oid: i32) {
+    let charged = helpers::player(world, player_oid)
+        .is_some_and(|p| p.is_charged_shot(data::model::ShotType::Soulshots));
+    if !charged {
+        crate::game_loop::items::recharge_shots(world, player_oid, true, false, false);
+    }
+}
+
+/// The inventory of `object_id` when it is a player: brooch jewels work for
+/// nobody else (`attacker.asPlayer()`).
+pub(crate) fn players_inventory(
+    world: &World,
+    object_id: i32,
+) -> Option<&data::model::inventory::Inventory> {
+    helpers::player(world, object_id)?;
+    world.comp_opt(object_id)
+}
+
+/// `weapon_id`, or for a bare-handed (0) player its class's fist template
+/// (`findFistsWeaponItem`).
+pub(crate) fn weapon_or_fists(world: &World, object_id: i32, weapon_id: i32) -> i32 {
+    match helpers::player(world, object_id) {
+        Some(p) if weapon_id == 0 => p.fists_item_id(),
+        _ => weapon_id,
+    }
+}
+
 /// `getStat().getPhysicalAttackRadius()` / `getPhysicalAttackAngle()`: a
 /// playable reads its active weapon's `damage_range` (a servitor has no
 /// weapon item, nor does a pet with nothing worn: 40 and 0); a bare-handed player's active weapon is its fist template
@@ -767,13 +771,7 @@ fn sweep_targets(world: &World, attacker_oid: i32, main_target: i32, weapon_id: 
 /// Round 23: NPC attackers never swept.
 fn sweep_radius_angle(world: &World, attacker_oid: i32, weapon_id: i32) -> (i32, i32) {
     if helpers::is_playable(world, attacker_oid) {
-        let weapon_id = match world
-            .objects
-            .get_component::<data::model::Player>(&attacker_oid)
-        {
-            Some(p) if weapon_id == 0 => p.fists_item_id(),
-            _ => weapon_id,
-        };
+        let weapon_id = weapon_or_fists(world, attacker_oid, weapon_id);
         // `PlayableStat`: the weapon's radius and angle — a pet's own weapon
         // too — else `CreatureStat`'s 40 and 0.
         if let Some(t) = world.data.item_data.get(weapon_id) {

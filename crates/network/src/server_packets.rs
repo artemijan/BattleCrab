@@ -98,7 +98,7 @@ pub use clan::{
     pledge_receive_sub_pledge_created, pledge_receive_war_list, pledge_show_info_update,
     pledge_show_member_list_add, pledge_show_member_list_delete,
     pledge_show_member_list_delete_all, pledge_show_member_list_update, pledge_skill_list,
-    pledge_skill_list_add, surrender_pledge_war,
+    pledge_skill_list_add, surrender_pledge_war, write_pledge_state,
 };
 pub use combat::{
     AttackHit, DieOptions, SOCIAL_ACTION_LEVEL_UP, attack, auto_attack_start, auto_attack_stop,

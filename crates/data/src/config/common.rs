@@ -8,10 +8,20 @@ where
     A: FromStr,
     B: FromStr,
 {
+    parse_pairs(raw, ',')
+}
+
+/// `a,b;a,b;…` with any separator inside the pair; malformed pairs are skipped.
+pub fn parse_pairs<C, A, B>(raw: &str, separator: char) -> C
+where
+    C: FromIterator<(A, B)>,
+    A: FromStr,
+    B: FromStr,
+{
     raw.split(';')
         .filter_map(|pair| {
-            let (id, secs) = pair.split_once(',')?;
-            Some((id.trim().parse().ok()?, secs.trim().parse().ok()?))
+            let (a, b) = pair.split_once(separator)?;
+            Some((a.trim().parse().ok()?, b.trim().parse().ok()?))
         })
         .collect()
 }

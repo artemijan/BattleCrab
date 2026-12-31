@@ -5,7 +5,7 @@
 //! thing, and off on this dist.)
 
 use crate::game_loop::helpers::{
-    player_var_int, send_sm_to_player, send_to_player, set_player_var_int,
+    player_and_fields, player_var_int, send_sm_to_player, send_to_player, set_player_var_int,
 };
 use crate::game_loop::world::World;
 use data::enums::Faction;
@@ -58,11 +58,7 @@ pub(crate) fn add_points(world: &mut World, player: i32, faction: Faction, count
 
 /// `RequestUserFactionInfo`.
 pub(crate) fn handle_request_info(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(_), Some(open)) = (r.read_i32(), r.read_u8()) else {
+    let Some((player, (_, open))) = player_and_fields::<(i32, u8)>(world, client_id, body) else {
         return;
     };
     let rows = Faction::ALL.map(|f| (f.id(), level(world, player, f), progress(world, player, f)));

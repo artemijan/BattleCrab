@@ -12,7 +12,7 @@ use crate::game_loop::quests::tables::{
     Step::Give,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
-use data::model::quest::state;
+use crate::scripts::quest_kinds::talk;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00451_LuciensAltar";
@@ -68,19 +68,9 @@ impl QuestScript for Q00451LuciensAltar {
         ctx.ensure_qs();
         let npc = ctx.npc_id;
         if npc == DAICHIR {
-            if ctx.is_completed() {
-                if !ctx.is_now_available() {
-                    return Some("30537-03.html".to_string());
-                }
-                ctx.set_state(state::CREATED);
-            }
-            if ctx.is_created() {
-                let page = if ctx.player_level() >= MIN_LEVEL {
-                    "30537-01.htm"
-                } else {
-                    "30537-02.htm"
-                };
-                return Some(page.to_string());
+            let pages = ["30537-03.html", "30537-01.htm", "30537-02.htm"];
+            if let Some(page) = talk::daily_offer_from(ctx, MIN_LEVEL, pages) {
+                return Some(page);
             }
             if ctx.is_cond(1) {
                 let any = ALTARS.iter().any(|a| ctx.get_int(&a.to_string()) != 0);

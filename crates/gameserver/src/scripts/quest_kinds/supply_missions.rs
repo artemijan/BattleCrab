@@ -6,7 +6,7 @@
 //! With three sizes cond 1 is the choice, 2..=4 the missions under way, 5..=7
 //! the same missions done; with two sizes likewise.
 
-use super::kills::KillLog;
+use super::kills::{self, KillLog};
 use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestType};
 use data::enums::Faction;
@@ -166,12 +166,10 @@ impl SupplyMissions {
     /// One more kill on the variable `var`; the smallest mission is done at
     /// `needed`, the next at twice that.
     pub(in crate::scripts) fn count(&self, ctx: &mut QuestCtx, var: &str, needed: i32) {
-        let (cond, sizes) = (ctx.cond(), self.sizes());
-        if !(2..2 + sizes).contains(&cond) {
+        let sizes = self.sizes();
+        let Some((cond, killed)) = kills::count_for_mission(ctx, sizes, var) else {
             return;
-        }
-        let killed = ctx.get_int(var) + 1;
-        ctx.set_var(var, killed.to_string());
+        };
         if killed >= (cond - 1) * needed {
             ctx.set_cond(cond + sizes, true);
         } else {

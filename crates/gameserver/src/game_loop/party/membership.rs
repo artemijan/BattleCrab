@@ -6,8 +6,9 @@ use super::broadcast_to_party;
 use super::clear_linked_request;
 use super::invite::drop_party_if_unborn;
 use super::loot::finish_loot_change;
-use super::member_view;
+use super::{member_view, party_of};
 use crate::game_loop::character::player_info::broadcast_user_info;
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_message;
 use crate::game_loop::helpers::send_sm_to_player;
@@ -16,11 +17,27 @@ use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
 use data::model::components::social::PartyRef;
 use data::model::components::social::RequestKind;
-use network::client_packets as cp;
+use data::model::party::Party;
 use network::server_packets;
 use network::server_packets::PartyMemberView;
 use network::server_packets::SmParam;
 use network::server_packets::sm_ids;
+
+/// `PartySmallWindowAll` to `member`: everyone in the party but themselves.
+fn send_full_window(world: &World, party: &Party, member: i32) {
+    let others: Vec<PartyMemberView> = party
+        .members
+        .iter()
+        .filter(|&&m| m != member)
+        .filter_map(|&m| member_view(world, m))
+        .collect();
+    send_to_player(
+        world,
+        member,
+        server_packets::party_small_window_all(party.leader(), party.distribution.id(), &others),
+    );
+}
+
 /// `Party.addPartyMember` (pets/CC/duel/tactical-sign hooks dropped).
 pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32) {
     let Some(party) = world.parties.get(&party_id) else {
@@ -50,16 +67,7 @@ pub(crate) fn add_party_member(world: &mut World, party_id: u32, new_member: i32
     let new_name = player_name_or_empty(world, new_member);
 
     // New member: the full window (everyone but themselves) + "you joined".
-    let others: Vec<PartyMemberView> = members
-        .iter()
-        .filter(|&&m| m != new_member)
-        .filter_map(|&m| member_view(world, m))
-        .collect();
-    send_to_player(
-        world,
-        new_member,
-        server_packets::party_small_window_all(leader, rule.id(), &others),
-    );
+    send_full_window(world, party, new_member);
     send_sm_to_player(
         world,
         new_member,
@@ -168,23 +176,25 @@ pub(crate) fn handle_request_withdrawal_party(world: &mut World, client_id: u32)
     super::rooms::on_party_withdraw(world, player);
 }
 
+/// The opening of the two packets about a party member: the player, the name
+/// they give, and their party with its id.
+fn member_request<'w>(
+    world: &'w World,
+    client_id: u32,
+    body: &[u8],
+) -> Option<(i32, String, u32, &'w Party)> {
+    let (player, name) = player_and_fields::<String>(world, client_id, body)?;
+    let (party_id, party) = party_of(world, player)?;
+    Some((player, name, party_id, party))
+}
+
 /// `RequestOustPartyMember`: the leader expels a member by name, unless an
 /// Underground Coliseum match holds the leader.
 pub(crate) fn handle_request_oust_party_member(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, name, party_id, party)) = member_request(world, client_id, body) else {
         return;
     };
-    let Some(name) = cp::social::read_name(body) else {
-        return;
-    };
-    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
-        return;
-    };
-    if !world
-        .parties
-        .get(&party_id)
-        .is_some_and(|p| p.is_leader(player))
-    {
+    if !party.is_leader(player) {
         return;
     }
     // Not during a match of the Underground Coliseum.
@@ -207,16 +217,7 @@ pub(crate) fn handle_request_change_party_leader(world: &mut World, client_id: u
     // Java `SystemMessageId.ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_
     // LEADERSHIP_TO_ANOTHER_PLAYER` (1399); not in `sm_ids` yet.
     use network::server_packets::sm_ids::ONLY_THE_LEADER_OF_THE_PARTY_CAN_TRANSFER_PARTY_LEADERSHIP_TO_ANOTHER_PLAYER;
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(name) = cp::social::read_name(body) else {
-        return;
-    };
-    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
-        return;
-    };
-    let Some(party) = world.parties.get(&party_id) else {
+    let Some((player, name, party_id, party)) = member_request(world, client_id, body) else {
         return;
     };
     let is_leader = party.is_leader(player);
@@ -287,20 +288,9 @@ pub(super) fn announce_new_leader(world: &mut World, party_id: u32) {
     );
     broadcast_to_party(world, party_id, &sm, None);
 
-    let party = &world.parties[&party_id];
-    let (leader, rule, members) = (party.leader(), party.distribution, party.members.clone());
-    for &m in &members {
+    for m in world.parties[&party_id].members.clone() {
         send_to_player(world, m, server_packets::party_small_window_delete_all());
-        let others: Vec<PartyMemberView> = members
-            .iter()
-            .filter(|&&o| o != m)
-            .filter_map(|&o| member_view(world, o))
-            .collect();
-        send_to_player(
-            world,
-            m,
-            server_packets::party_small_window_all(leader, rule.id(), &others),
-        );
+        send_full_window(world, &world.parties[&party_id], m);
         broadcast_user_info(world, m);
     }
 }
@@ -433,25 +423,12 @@ pub(crate) fn disband_party(world: &mut World, party_id: u32) {
 /// and redrawn (`broadcastToPartyMembers(player, PartySmallWindowDeleteAll)`,
 /// then `PartySmallWindowAll` to each of them).
 pub(crate) fn redraw_windows_of_others(world: &mut World, player: i32) {
-    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
+    let Some((_, party)) = party_of(world, player) else {
         return;
     };
-    let Some(party) = world.parties.get(&party_id) else {
-        return;
-    };
-    let (leader, rule, members) = (party.leader(), party.distribution, party.members.clone());
-    for &m in members.iter().filter(|&&m| m != player) {
+    for &m in party.members.iter().filter(|&&m| m != player) {
         send_to_player(world, m, server_packets::party_small_window_delete_all());
-        let others: Vec<PartyMemberView> = members
-            .iter()
-            .filter(|&&o| o != m)
-            .filter_map(|&o| member_view(world, o))
-            .collect();
-        send_to_player(
-            world,
-            m,
-            server_packets::party_small_window_all(leader, rule.id(), &others),
-        );
+        send_full_window(world, party, m);
     }
 }
 
@@ -485,20 +462,10 @@ pub(crate) fn refresh_windows_after_class_change(world: &mut World, player: i32)
         return;
     };
     let party = &world.parties[&party_id];
-    let (leader, rule, members) = (party.leader(), party.distribution, party.members.clone());
-    for &m in members.iter().filter(|&&m| m != player) {
+    for &m in party.members.iter().filter(|&&m| m != player) {
         send_to_player(world, m, server_packets::party_small_window_delete_all());
     }
-    for &m in members.iter().filter(|&&m| m != player) {
-        let others: Vec<PartyMemberView> = members
-            .iter()
-            .filter(|&&o| o != m)
-            .filter_map(|&o| member_view(world, o))
-            .collect();
-        send_to_player(
-            world,
-            m,
-            server_packets::party_small_window_all(leader, rule.id(), &others),
-        );
+    for &m in party.members.iter().filter(|&&m| m != player) {
+        send_full_window(world, party, m);
     }
 }

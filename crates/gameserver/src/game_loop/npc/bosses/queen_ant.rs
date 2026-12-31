@@ -189,14 +189,7 @@ pub(crate) fn on_aggro_range_enter(world: &mut World, npc_oid: i32, npc_id: i32,
             world, npc_oid, player_oid, skill_id,
         );
     }
-    // `stopHating(attacker)`: the hate drops to nothing.
-    if let Some(aggro) = world
-        .objects
-        .get_component_mut::<data::model::npc::AggroList>(&npc_oid)
-        && let Some(entry) = aggro.0.get_mut(&player_oid)
-    {
-        entry.hate = 0.0;
-    }
+    crate::game_loop::npc::ai::hate::stop_hating(world, npc_oid, player_oid);
 }
 
 /// Java `onKill(QUEEN)` tail: the immortal larva is finally removed with its

@@ -183,22 +183,26 @@ pub(crate) fn write_item_row(
         w.write_i32(visual_id);
     }
     if ensouled {
-        // `writeItemEnsoulOptions`: each list is Java's non-null entries in
-        // slot order, so an empty slot is skipped rather than written as 0.
-        let regular: Vec<i32> = item
-            .ensoul_options
-            .into_iter()
-            .filter(|&id| id != 0)
-            .collect();
-        w.write_u8(regular.len() as u8);
-        for id in regular {
-            w.write_i32(id);
-        }
-        let special = item.ensoul_special_option;
-        w.write_u8(u8::from(special != 0));
-        if special != 0 {
-            w.write_i32(special);
-        }
+        write_ensoul_options(w, item);
+    }
+}
+
+/// `writeItemEnsoulOptions`: each list is Java's non-null entries in slot
+/// order, so an empty slot is skipped rather than written as 0.
+pub(crate) fn write_ensoul_options(w: &mut PacketWriter, item: &ItemInstance) {
+    let regular: Vec<i32> = item
+        .ensoul_options
+        .into_iter()
+        .filter(|&id| id != 0)
+        .collect();
+    w.write_u8(regular.len() as u8);
+    for id in regular {
+        w.write_i32(id);
+    }
+    let special = item.ensoul_special_option;
+    w.write_u8(u8::from(special != 0));
+    if special != 0 {
+        w.write_i32(special);
     }
 }
 
@@ -214,6 +218,19 @@ pub(crate) fn templated_items<'a>(
         .items()
         .iter()
         .filter_map(|item| data.item_data.get(item.item_id).map(|t| (item, t)))
+}
+
+/// One [`write_item_row`] per entry of `inventory`, worn ones marked so.
+fn write_inventory_rows(
+    w: &mut PacketWriter,
+    entries: &[(&ItemInstance, &ItemTemplate)],
+    inventory: &data::model::inventory::Inventory,
+    owner: &OwnerRows,
+) {
+    for (item, template) in entries {
+        let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
+        write_item_row(w, item, template, equipped, owner);
+    }
 }
 
 // ---- plain packets ----
@@ -237,10 +254,7 @@ pub fn item_list(
         w.write_u8(send_type);
         w.write_i32(entries.len() as i32);
         w.write_i32(entries.len() as i32);
-        for (item, template) in &entries {
-            let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
-            write_item_row(&mut w, item, template, equipped, owner);
-        }
+        write_inventory_rows(&mut w, &entries, inventory, owner);
     } else {
         w.write_u8(1);
         w.write_i32(0);
@@ -273,10 +287,7 @@ pub fn gm_view_item_list(
         w.write_i32(inventory_limit);
     }
     w.write_i32(entries.len() as i32);
-    for (item, template) in &entries {
-        let equipped = inventory.paperdoll_slot_of(item.object_id).is_some();
-        write_item_row(&mut w, item, template, equipped, owner);
-    }
+    write_inventory_rows(&mut w, &entries, inventory, owner);
     w.into_bytes()
 }
 
@@ -576,11 +587,7 @@ pub fn ex_enchant_skill_info_detail(
     if let Some((sp, chance, items)) = cost {
         w.write_i64(sp);
         w.write_i32(chance);
-        w.write_i32(items.len() as i32);
-        for &(id, count) in items {
-            w.write_i32(id);
-            w.write_i32(count as i32);
-        }
+        w.write_rows(items, |&(id, count)| [I32(id), I32(count as i32)]);
     }
     w.into_bytes()
 }

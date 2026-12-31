@@ -173,21 +173,19 @@ impl QuestScript for Q00617GatherTheFlames {
                 Some(event.to_string())
             }
             // Rooney's chosen-recipe buttons: 1200 torches for one named recipe.
-            "6883" | "6885" | "7580" | "6891" | "6893" | "6895" | "6897" | "6899" => {
+            "6883" | "6885" | "7580" | "6891" | "6893" | "6895" | "6897" | "6899" | "6887"
+            | "6881" => {
                 if ctx.quest_items_count(TORCH) < 1200 || !ctx.is_started() {
                     return Some(ctx.no_quest_html());
                 }
                 ctx.give_items(event.parse().unwrap(), 1);
                 ctx.take_items(TORCH, 1200);
-                Some("32049-04.html".to_string())
-            }
-            "6887" | "6881" => {
-                if ctx.quest_items_count(TORCH) < 1200 || !ctx.is_started() {
-                    return Some(ctx.no_quest_html());
-                }
-                ctx.give_items(event.parse().unwrap(), 1);
-                ctx.take_items(TORCH, 1200);
-                Some("32049-03.html".to_string())
+                let page = if matches!(event, "6887" | "6881") {
+                    "32049-03.html"
+                } else {
+                    "32049-04.html"
+                };
+                Some(page.to_string())
             }
             _ => None,
         }

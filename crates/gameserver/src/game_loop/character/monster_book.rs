@@ -2,7 +2,8 @@
 //! `MonsterBook` and `clientpackets/monsterbook`.
 
 use crate::game_loop::helpers::{
-    level_of, player_var_int, send_sm_to_player, send_to_player, set_player_var_int,
+    level_of, player_and_fields, player_var_int, send_sm_to_player, send_to_player,
+    set_player_var_int,
 };
 use crate::game_loop::party;
 use crate::game_loop::space::position::maybe_position;
@@ -105,10 +106,7 @@ pub(crate) fn handle_close(world: &World, client_id: u32) {
 /// `RequestMonsterBookReward` (ex 0x12F) → `Player.rewardMonsterBook`. F261: a
 /// card without one, or with all four taken, threw an exception.
 pub(crate) fn handle_reward(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(card_id) = commons::network::PacketReader::new(body).read_i16() else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, card_id)) = player_and_fields::<i16>(world, client_id, body) else {
         return;
     };
     if level_of(world, player).is_none_or(|l| l < MIN_LEVEL) {

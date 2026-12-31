@@ -48,12 +48,9 @@ impl HitConditionBonusData {
                     Event::Empty(e) | Event::Start(e) => e,
                     _ => continue,
                 };
-                let val = e
-                    .attributes()
-                    .flatten()
-                    .find(|a| a.key.as_ref() == "val")
-                    .and_then(|a| a.value.parse::<f64>().ok());
-                let Some(val) = val else { continue };
+                let Some(val) = xml::attr_f64(&e, "val") else {
+                    continue;
+                };
                 match e.name().as_ref() {
                     "front" => out.front_bonus = val,
                     "side" => out.side_bonus = val,

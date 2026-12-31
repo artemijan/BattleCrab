@@ -12,7 +12,6 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
 use crate::game_loop::{clans, helpers};
-use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan::{Clan, ClanMember};
@@ -186,12 +185,11 @@ pub(crate) fn broadcast_clan_status(world: &World, clan_id: i32) {
 /// `initializePrivs` ranks becomes a tenth row of the grade list; the port
 /// stores ranks 1–9 only (J, fixed).
 pub(crate) fn handle_request_pledge_power(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, (rank, action), mut r)) =
+        helpers::player_fields_and_rest::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(body);
-    let Some(rank) = r.read_i32() else { return };
-    let Some(action) = r.read_i32() else { return };
     let privs = if action == 2 {
         r.read_i32().unwrap_or(0)
     } else {
@@ -286,12 +284,11 @@ pub(crate) fn handle_request_pledge_member_power_info(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, (_unk, name))) =
+        helpers::player_and_fields::<(i32, String)>(world, client_id, ex_body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(ex_body);
-    let Some(_unk) = r.read_i32() else { return };
-    let Some(name) = r.read_string() else { return };
     let Some((clan_id, member)) = clan_member_by_name(world, player, &name) else {
         return;
     };
@@ -339,12 +336,11 @@ pub(crate) fn handle_request_pledge_member_list(world: &mut World, client_id: u3
 
 /// `RequestPledgeMemberInfo` (ex 0x16): the member-detail pane.
 pub(crate) fn handle_request_pledge_member_info(world: &World, client_id: u32, ex_body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, (_unk, name))) =
+        helpers::player_and_fields::<(i32, String)>(world, client_id, ex_body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(ex_body);
-    let Some(_unk) = r.read_i32() else { return };
-    let Some(name) = r.read_string() else { return };
     let Some((clan_id, mut member)) = clan_member_by_name(world, player, &name) else {
         return;
     };
@@ -399,12 +395,11 @@ pub(crate) fn handle_request_pledge_set_member_power_grade(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, (name, grade))) =
+        helpers::player_and_fields::<(String, i32)>(world, client_id, ex_body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(ex_body);
-    let Some(name) = r.read_string() else { return };
-    let Some(grade) = r.read_i32() else { return };
 
     let Some((clan_id, privs, _)) = clan_membership(world, player) else {
         return;
@@ -527,22 +522,12 @@ pub(crate) fn handle_request_pledge_reorganize_member(
     client_id: u32,
     ex_body: &[u8],
 ) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, fields)) =
+        helpers::player_and_fields::<(i32, String, i32, String)>(world, client_id, ex_body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(ex_body);
-    let Some(_is_member_selected) = r.read_i32() else {
-        return;
-    };
-    let Some(member_name) = r.read_string() else {
-        return;
-    };
-    let Some(new_pledge_type) = r.read_i32() else {
-        return;
-    };
-    let Some(_selected_member) = r.read_string() else {
-        return;
-    };
+    let (_is_member_selected, member_name, new_pledge_type, _selected_member) = fields;
     let Some((clan_id, privs)) = clans::clan_and_privs(world, player) else {
         return;
     };
@@ -736,16 +721,15 @@ pub(crate) fn handle_cancel_clan_leader_change(
 /// Serve a `data/scripts/village_master/ClanMaster/<file>` page through the
 /// clicked NPC (the leader-transfer confirmations live with the script htmls).
 fn send_clan_master_html(world: &World, client_id: u32, npc_oid: i32, file: &str) {
-    let html = crate::game_loop::helpers::read_htm_for_client(
+    let html = crate::game_loop::helpers::read_npc_page(
         world,
         client_id,
+        npc_oid,
         format!(
             "{}data/scripts/village_master/ClanMaster/{file}",
             world.data.root
         ),
-    )
-    .unwrap_or_else(|| "<html><body>My Text is missing:<br></body></html>".to_string())
-    .replace("%objectId%", &npc_oid.to_string());
+    );
     send_to_client(
         world,
         client_id,
@@ -766,14 +750,11 @@ fn send_clan_master_html(world: &World, client_id: u32, npc_oid: i32, file: &str
 /// Both success paths message the **recipient**, not the granter — a leader
 /// retitling a member sees nothing.
 pub(crate) fn handle_request_give_nick_name(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, (target, title))) =
+        helpers::player_and_fields::<(String, String)>(world, client_id, body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(body);
-    let Some(target) = r.read_string() else {
-        return;
-    };
-    let Some(title) = r.read_string() else { return };
 
     let (is_noble, own_name, clan_id) = match world.objects.get_component::<Player>(&player) {
         Some(p) => (p.is_noble, p.name.clone(), p.clan_id),

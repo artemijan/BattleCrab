@@ -42,13 +42,7 @@ pub(crate) fn randomize_hate(
     // hidden or protected caster off the list (0); `addDamageHate` turns a 0
     // into its floor of 1.
     let hate = crate::game_loop::npc::ai::hate::get_hating(world, target_oid, caster_oid);
-    if let Some(entry) = world
-        .objects
-        .get_component_mut::<data::model::npc::AggroList>(&target_oid)
-        .and_then(|a| a.0.get_mut(&caster_oid))
-    {
-        entry.hate = 0.0;
-    }
+    crate::game_loop::npc::ai::hate::stop_hating(world, target_oid, caster_oid);
     crate::game_loop::npc::minions::add_hate(world, target_oid, victim, hate.max(1.0));
 }
 
@@ -147,6 +141,19 @@ pub(crate) fn add_hate(world: &mut World, caster_oid: i32, target_oid: i32, powe
     }
 }
 
+/// Whose hate [`delete_hate`] takes off the target.
+#[derive(Clone, Copy)]
+pub(crate) enum HateOf {
+    /// `DeleteHate`: the whole list.
+    Everyone,
+    /// `DeleteHateOfMe`: `stopHating` just the caster's own entry, but Java
+    /// disengages the AI wholesale regardless of whatever other hate remains —
+    /// the next think tick re-picks the next-most-hated target on its own if any
+    /// is left. The learnable carriers are Trick (11), Bluff (358) and Forget
+    /// (1156).
+    Caster,
+}
+
 /// `DeleteHate.instant` — wipe the *whole* aggro list and disengage (Java
 /// `setWalking()` + `setIntention(ACTIVE)`). Not an attackable, nothing.
 ///
@@ -170,41 +177,18 @@ pub(crate) fn delete_hate(
     target_oid: i32,
     skill: &Skill,
     chance: i32,
+    whose: HateOf,
 ) {
     if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance)
         || !is_attackable(world, target_oid)
     {
         return;
     }
-    crate::game_loop::npc::ai::clear_aggro(world, target_oid);
-    crate::game_loop::npc::ai::set_active(world, target_oid);
-}
-
-/// `DeleteHateOfMe.instant` — `stopHating` just the caster's own entry, but
-/// Java disengages the AI wholesale regardless of whatever other hate remains —
-/// the next think tick re-picks the next-most-hated target on its own if any is
-/// left.
-///
-/// Same `calcSuccess` gate and attackable test as [`delete_hate`]; the
-/// learnable carriers here are Trick (11), Bluff (358) and Forget (1156).
-pub(crate) fn delete_hate_of_me(
-    world: &mut World,
-    caster_oid: i32,
-    target_oid: i32,
-    skill: &Skill,
-    chance: i32,
-) {
-    if !confuse_chance_passes(world, caster_oid, target_oid, skill, chance)
-        || !is_attackable(world, target_oid)
-    {
-        return;
-    }
-    if let Some(aggro) = world
-        .objects
-        .get_component_mut::<data::model::npc::AggroList>(&target_oid)
-        && let Some(entry) = aggro.0.get_mut(&caster_oid)
-    {
-        entry.hate = 0.0;
+    match whose {
+        HateOf::Everyone => crate::game_loop::npc::ai::clear_aggro(world, target_oid),
+        HateOf::Caster => {
+            crate::game_loop::npc::ai::hate::stop_hating(world, target_oid, caster_oid);
+        }
     }
     crate::game_loop::npc::ai::set_active(world, target_oid);
 }

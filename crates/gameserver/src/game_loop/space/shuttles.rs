@@ -289,11 +289,9 @@ fn distance(world: &World, shuttle: i32, (x, y, z): Point) -> f64 {
 /// `RequestShuttleGetOn` (ex 0x7C): onto the nearest lift, at that place in
 /// it.
 pub(crate) fn handle_get_on(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some([_, x, y, z]) = r.read_i32_array::<4>() else {
+    let Some((player, (_, (x, y, z)))) =
+        helpers::player_and_fields::<(i32, Point)>(world, client_id, body)
+    else {
         return;
     };
     let Some(at) = maybe_position(world, player) else {
@@ -340,11 +338,9 @@ fn put(world: &mut World, player: i32, at: Point) {
 
 /// `RequestShuttleGetOff` (ex 0x7D): off, at that place in the world.
 pub(crate) fn handle_get_off(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some([_, x, y, z]) = r.read_i32_array::<4>() else {
+    let Some((player, (_, (x, y, z)))) =
+        helpers::player_and_fields::<(i32, Point)>(world, client_id, body)
+    else {
         return;
     };
     let Some(shuttle) = shuttle_of(world, player) else {
@@ -380,18 +376,16 @@ fn heading(world: &World, oid: i32) -> i32 {
 
 /// `MoveToLocationInShuttle` (ex 0x7E).
 pub(crate) fn handle_move(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some([_, tx, ty, tz, ox, oy, oz]) = r.read_i32_array::<7>() else {
+    let Some((player, (_, to, from))) =
+        helpers::player_and_fields::<boats::DeckWalk>(world, client_id, body)
+    else {
         return;
     };
     let Some(shuttle) = shuttle_of(world, player) else {
         helpers::send_action_failed(world, client_id);
         return;
     };
-    if (tx, ty, tz) == (ox, oy, oz) {
+    if to == from {
         let stop = sp::ex_stop_move_in_shuttle(
             player,
             shuttle,
@@ -406,21 +400,19 @@ pub(crate) fn handle_move(world: &mut World, client_id: u32, body: &[u8]) {
         helpers::send_action_failed(world, client_id);
         return;
     }
-    set_seat(world, player, (tx, ty, tz));
+    set_seat(world, player, to);
     broadcast::broadcast_including_self(
         world,
         player,
-        &sp::ex_move_to_location_in_shuttle(player, shuttle, (tx, ty, tz), (ox, oy, oz)),
+        &sp::ex_move_to_location_in_shuttle(player, shuttle, to, from),
     );
 }
 
 /// `CannotMoveAnymoreInShuttle` (ex 0x7F).
 pub(crate) fn handle_cannot_move(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some([shuttle, x, y, z, heading]) = r.read_i32_array::<5>() else {
+    let Some((player, (shuttle, x, y, z, heading))) =
+        helpers::player_and_fields::<(i32, i32, i32, i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     if shuttle_of(world, player) != Some(shuttle) {

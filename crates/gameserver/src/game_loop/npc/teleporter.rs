@@ -559,13 +559,12 @@ pub(crate) fn do_teleport(
 /// with the `%objectId%`/`%npcname%` replacements.
 pub(crate) fn send_teleporter_html(world: &World, client_id: u32, npc_object_id: i32, file: &str) {
     let name = npc_name_or_empty(world, npc_object_id);
-    let html = crate::game_loop::helpers::read_htm_for_client(
+    let html = crate::game_loop::helpers::read_npc_page(
         world,
         client_id,
+        npc_object_id,
         format!("{}data/html/teleporter/{file}", world.data.root),
     )
-    .unwrap_or_else(|| "<html><body>My Text is missing:<br></body></html>".to_string())
-    .replace("%objectId%", &npc_object_id.to_string())
     .replace("%npcname%", &name);
     send_to_client(
         world,

@@ -19,10 +19,10 @@
 //! the next restart, and in this port it would fail the character's whole
 //! save transaction instead.
 
-use commons::network::PacketReader;
-
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::{send_sm_bare_to_player, send_sm_to_player, send_to_player};
+use crate::game_loop::helpers::{
+    player_fields_and_rest, send_sm_bare_to_player, send_sm_to_player, send_to_player,
+};
 use crate::game_loop::world::World;
 use data::model::{Player, TeleportBookmark};
 use network::enter_world::ex_get_bookmark_info;
@@ -37,11 +37,7 @@ const MAX_TEXT: usize = 50;
 
 /// Ex `0x4E`: the first int picks the request, as `GamePacketHandler` does.
 pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(oid) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let Some(sub) = r.read_i32() else {
+    let Some((oid, sub, mut r)) = player_fields_and_rest::<i32>(world, client_id, body) else {
         return;
     };
     match sub {

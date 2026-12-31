@@ -16,12 +16,36 @@ pub const QUEST_NAME: &str = "Q10312_AbandonedGodsCreature";
 
 const HORPINA: i32 = 33031;
 const APHERUS: i32 = 25775;
-/// The Corroded Giant's Warsmith's Holder, Reorin's Mold, Arcsmith's Anvil
-/// and Warsmith's Mold.
-const GIANTS_MATERIALS: [(i32, i64); 4] = [(19305, 1), (19306, 1), (19307, 1), (19308, 1)];
-const ENCHANT_ARMOR_R: i32 = 17527;
-const POUCH: i32 = 34861;
+/// What the player chooses from: the Corroded Giant's Warsmith's Holder,
+/// Reorin's Mold, Arcsmith's Anvil and Warsmith's Mold; two scrolls to enchant
+/// R-grade armor; or two pouches.
+const GIFTS: [&[(i32, i64)]; 3] = [
+    &[(19305, 1), (19306, 1), (19307, 1), (19308, 1)],
+    &[(17527, 2)],
+    &[(34861, 2)],
+];
 const MIN_LEVEL: i32 = 90;
+
+/// The end of this quest and of Undecaying Memory of the Past (10316) at cond
+/// 2: the gift whose button, one of `buttons`, was pressed, and the experience.
+/// `None` for another event or step.
+pub(in crate::scripts) fn choose_gift(
+    ctx: &mut QuestCtx,
+    event: &str,
+    buttons: [&str; 3],
+    (exp, sp): (i64, i64),
+) -> Option<()> {
+    let choice = buttons.iter().position(|button| *button == event)?;
+    if !ctx.is_cond(2) {
+        return None;
+    }
+    for &(item, count) in GIFTS[choice] {
+        ctx.give_items(item, count);
+    }
+    ctx.add_exp_and_sp(exp, sp);
+    ctx.exit_quest(false, true);
+    Some(())
+}
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -72,20 +96,11 @@ impl QuestScript for Q10312AbandonedGodsCreature {
             "33031-04.htm" => {
                 ctx.accept_quest()?;
             }
-            "gift1" | "gift2" | "gift3" if ctx.is_cond(2) => {
-                let gift: &[(i32, i64)] = match event {
-                    "gift1" => &GIANTS_MATERIALS,
-                    "gift2" => &[(ENCHANT_ARMOR_R, 2)],
-                    _ => &[(POUCH, 2)],
-                };
-                for &(item, count) in gift {
-                    ctx.give_items(item, count);
-                }
-                ctx.add_exp_and_sp(46_847_289, 11_243);
-                ctx.exit_quest(false, true);
+            _ => {
+                let buttons = ["gift1", "gift2", "gift3"];
+                choose_gift(ctx, event, buttons, (46_847_289, 11_243))?;
                 return Some("33031-08.html".to_string());
             }
-            _ => return None,
         }
         Some(event.to_string())
     }

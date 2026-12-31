@@ -117,6 +117,13 @@ pub(crate) fn handle_request_divide_adena_start(world: &mut World, client_id: u3
     send_to_client(world, client_id, server_packets::ex_divide_adena_start());
 }
 
+/// The player behind `client_id` and the distribution they take part in.
+fn open_distribution(world: &World, client_id: u32) -> Option<(i32, AdenaDistribution)> {
+    let player = world.player_oid(client_id)?;
+    let distribution = world.comp_opt::<AdenaDistribution>(player)?;
+    Some((player, distribution.clone()))
+}
+
 /// `RequestDivideAdenaCancel`: byte 0 cancels; anything else does nothing.
 pub(crate) fn handle_request_divide_adena_cancel(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(&flag) = body.first() else {
@@ -125,14 +132,7 @@ pub(crate) fn handle_request_divide_adena_cancel(world: &mut World, client_id: u
     if flag != 0 {
         return;
     }
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(request) = world
-        .objects
-        .get_component::<AdenaDistribution>(&player)
-        .cloned()
-    else {
+    let Some((_, request)) = open_distribution(world, client_id) else {
         return;
     };
     cancel(world, &request);
@@ -159,14 +159,7 @@ pub(crate) fn handle_request_divide_adena(world: &mut World, client_id: u32, bod
     let (Some(adena_oid), Some(adena_count)) = (r.read_i32(), r.read_i64()) else {
         return;
     };
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(request) = world
-        .objects
-        .get_component::<AdenaDistribution>(&player)
-        .cloned()
-    else {
+    let Some((player, request)) = open_distribution(world, client_id) else {
         return;
     };
     if request.distributor != player || request.adena_oid != adena_oid {

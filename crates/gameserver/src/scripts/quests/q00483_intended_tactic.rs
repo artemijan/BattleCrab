@@ -13,6 +13,7 @@
 
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::scripts::quest_kinds::talk;
 use crate::scripts::quests::q10353_certification_of_value::TOKEN_OF_INSOLENCE_TOWER;
 
 pub const QUEST_NAME: &str = "Q00483_IntendedTactic";
@@ -102,30 +103,12 @@ impl QuestScript for Q00483IntendedTactic {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if ctx.is_completed() {
-            if !ctx.is_now_available() {
-                return Some("33357-03.html".to_string());
-            }
-            // J, fixed: Java resets the state and `break`s out with the
-            // no-quest page, so the first talk after the reset offered
-            // nothing. The port offers the quest at once, through the start
-            // conditions as the dispatcher reads them for a new quest.
-            ctx.set_state(data::model::quest::state::CREATED);
-            if let Some(html) = self.start_condition_html(ctx) {
-                return Some(html);
-            }
-        }
-        let page = if ctx.is_created() {
-            Some("33357-01.htm")
-        } else {
-            match ctx.cond() {
-                1 => Some("33357-09.html"),
-                2 => Some("33357-10.html"),
-                _ => None,
-            }
-        };
-        Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
+        // J, fixed: Java resets the state and `break`s out with the no-quest
+        // page, so the first talk after the reset offered nothing. The port
+        // offers the quest at once, through the start conditions as the
+        // dispatcher reads them for a new quest.
+        let pages = ["33357-01.htm", "33357-09.html", "33357-10.html"];
+        talk::daily_by_cond(ctx, "33357-03.html", pages)
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {

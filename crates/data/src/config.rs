@@ -68,7 +68,7 @@ pub use secondary_auth::SecondaryAuthConfig;
 pub use sell_buffs::SellBuffsConfig;
 pub use training_camp::TrainingCampConfig;
 pub mod ceremony_of_chaos;
-mod common;
+pub mod common;
 pub mod gracia_seeds;
 pub mod grand_boss;
 pub mod olympiad;

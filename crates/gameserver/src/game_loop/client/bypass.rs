@@ -1057,11 +1057,9 @@ fn is_village_master(world: &World, npc_object_id: i32) -> bool {
 /// does. `%objectId%` is filled in (J, fixed): Java's `setFile` leaves it
 /// literal, which breaks every `npc_%objectId%_…` button on the page.
 pub(crate) fn handle_request_link_html(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(link) = r.read_string() else {
+    let Some((player, link)) =
+        crate::game_loop::helpers::player_and_fields::<String>(world, client_id, body)
+    else {
         return;
     };
     if link.is_empty() {

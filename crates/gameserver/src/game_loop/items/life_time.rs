@@ -27,7 +27,7 @@ use crate::game_loop::helpers;
 use crate::game_loop::items;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
-use data::model::inventory::{Inventory, PetInventory, Warehouse};
+use data::model::inventory::{Inventory, ItemInstance, PetInventory, Warehouse};
 use data::model::ticks::ms_to_ticks;
 use network::server_packets::{SmParam, sm_ids};
 
@@ -54,36 +54,32 @@ pub(crate) fn on_check(world: &mut World, player_oid: i32) {
     check(world, player_oid);
 }
 
+/// The items whose time is up, as (object id, item id, count).
+fn run_out(items: &[ItemInstance], now: i64) -> Vec<(i32, i32, i64)> {
+    items
+        .iter()
+        .filter(|it| it.is_time_limited() && it.time <= now)
+        .map(|it| (it.object_id, it.item_id, it.count))
+        .collect()
+}
+
 fn check(world: &mut World, player_oid: i32) {
     let now = world.now_millis();
     let Some(inv) = world.objects.get_component::<Inventory>(&player_oid) else {
         world.item_life_checks.remove(&player_oid);
         return;
     };
-    let expired: Vec<(i32, i32)> = inv
-        .items()
-        .iter()
-        .filter(|it| it.is_time_limited() && it.time <= now)
-        .map(|it| (it.object_id, it.item_id))
-        .collect();
+    let expired = run_out(inv.items(), now);
     let stored = world
         .objects
         .get_component::<Warehouse>(&player_oid)
         .map_or(&[][..], |wh| wh.0.items());
-    let expired_in_warehouse: Vec<(i32, i32, i64)> = stored
-        .iter()
-        .filter(|it| it.is_time_limited() && it.time <= now)
-        .map(|it| (it.object_id, it.item_id, it.count))
-        .collect();
+    let expired_in_warehouse = run_out(stored, now);
     let in_pet_bag = world
         .objects
         .get_component::<PetInventory>(&player_oid)
         .map_or(&[][..], |pi| pi.0.items());
-    let expired_in_pet_bag: Vec<(i32, i32, i64)> = in_pet_bag
-        .iter()
-        .filter(|it| it.is_time_limited() && it.time <= now)
-        .map(|it| (it.object_id, it.item_id, it.count))
-        .collect();
+    let expired_in_pet_bag = run_out(in_pet_bag, now);
     let nearest = inv
         .items()
         .iter()
@@ -92,7 +88,7 @@ fn check(world: &mut World, player_oid: i32) {
         .filter(|it| it.time > now)
         .map(|it| it.time - now)
         .min();
-    for (item_oid, item_id) in expired {
+    for (item_oid, item_id, _) in expired {
         end_of_life(world, player_oid, item_oid, item_id);
     }
     for (item_oid, item_id, count) in expired_in_warehouse {

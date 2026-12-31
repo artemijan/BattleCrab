@@ -370,11 +370,7 @@ pub(crate) fn start_move(
     }
     let (start_x, start_y, start_z) = (cur.x, cur.y, cur.z);
     let heading = model::movement::calculate_heading(dx, dy);
-    let Some(speed) = world
-        .objects
-        .get_component::<components::stats::Speeds>(&object_id)
-        .map(components::stats::Speeds::move_speed)
-    else {
+    let Some(speed) = crate::game_loop::space::position::move_speed(world, object_id) else {
         return;
     };
     // `ticksToMove = (int) (TICKS_PER_SECOND * distance / speed)`.

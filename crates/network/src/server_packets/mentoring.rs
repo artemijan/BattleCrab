@@ -45,11 +45,8 @@ pub fn list_mentee_waiting(total: usize, page: &[(String, i32, i32)]) -> Vec<u8>
     let mut w = opcodes::LIST_MENTEE_WAITING.writer();
     w.write_i32(1);
     w.write_i32(total as i32);
-    w.write_i32(page.len() as i32);
-    for (name, class_id, level) in page {
-        w.write_string(name);
-        w.write_i32(*class_id);
-        w.write_i32(*level);
-    }
+    w.write_rows(page, |(name, class_id, level)| {
+        [Str(name), I32(*class_id), I32(*level)]
+    });
     w.into_bytes()
 }

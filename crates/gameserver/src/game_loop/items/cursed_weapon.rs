@@ -245,12 +245,9 @@ pub(crate) fn try_pickup(
     arm_expiry(world, idx);
 }
 
-/// `Player.dropItem(DROP, item, null, true)` of a cursed weapon a rider could
-/// not take up (`CursedWeapon.activate`'s refused dismount, reached from
-/// `//cw_add`): it lands within 25 of the player and "You have dropped $s1."
-/// follows. The weapon is a dropped one from here (its ground item never
-/// auto-destroys), taken up by the next pick-up.
-pub(crate) fn drop_at_feet(world: &mut World, idx: usize, player_oid: i32) {
+/// Put the weapon on the ground by the player and mark it dropped. `false` when
+/// there was no object id for it.
+fn lay_on_ground(world: &mut World, idx: usize, player_oid: i32) -> bool {
     let item_id = world.cursed_weapons[idx].item_id;
     let Some(oid) = crate::game_loop::items::ground_items::drop_item_from_player(
         world,
@@ -261,13 +258,26 @@ pub(crate) fn drop_at_feet(world: &mut World, idx: usize, player_oid: i32) {
         DropSource::CursedWeapon,
         None,
     ) else {
-        return;
+        return false;
     };
-    {
-        let cw = &mut world.cursed_weapons[idx];
-        cw.is_activated = false;
-        cw.is_dropped = true;
-        cw.dropped_item_oid = oid;
+    let cw = &mut world.cursed_weapons[idx];
+    cw.is_activated = false;
+    cw.is_dropped = true;
+    cw.dropped_item_oid = oid;
+    // `player_id`/`nb_kills`/`end_time` deliberately survive: Java only
+    // clears them in `endOfLife`, so the next taker inherits the tally.
+    true
+}
+
+/// `Player.dropItem(DROP, item, null, true)` of a cursed weapon a rider could
+/// not take up (`CursedWeapon.activate`'s refused dismount, reached from
+/// `//cw_add`): it lands within 25 of the player and "You have dropped $s1."
+/// follows. The weapon is a dropped one from here (its ground item never
+/// auto-destroys), taken up by the next pick-up.
+pub(crate) fn drop_at_feet(world: &mut World, idx: usize, player_oid: i32) {
+    let item_id = world.cursed_weapons[idx].item_id;
+    if !lay_on_ground(world, idx, player_oid) {
+        return;
     }
     crate::game_loop::helpers::send_sm_to_player(
         world,
@@ -449,24 +459,8 @@ fn drop_from_wielder(world: &mut World, idx: usize, victim_oid: i32) {
     // `_player.dropItem(DEATH, item, killer, true)`: on the ground it goes,
     // within 25 of the corpse (Java's death-drop scatter, round 17; the port
     // put it on the exact spot), exempt from auto-destroy.
-    let Some(oid) = crate::game_loop::items::ground_items::drop_item_from_player(
-        world,
-        victim_oid,
-        item_id,
-        1,
-        0,
-        DropSource::CursedWeapon,
-        None,
-    ) else {
+    if !lay_on_ground(world, idx, victim_oid) {
         return;
-    };
-    {
-        let cw = &mut world.cursed_weapons[idx];
-        cw.is_activated = false;
-        cw.is_dropped = true;
-        cw.dropped_item_oid = oid;
-        // `player_id`/`nb_kills`/`end_time` deliberately survive: Java only
-        // clears them in `endOfLife`, so the next taker inherits the tally.
     }
     crate::game_loop::admin::cursed_weapons::save_data(world, idx);
 

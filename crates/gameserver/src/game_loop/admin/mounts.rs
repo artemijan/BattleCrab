@@ -116,13 +116,7 @@ pub(crate) fn mount_player(world: &mut World, target: i32, npc_id: i32, mount_ty
     }
     // `setMount(pet.getId(), pet.getLevel())`: the mount is the pet's level,
     // not the rider's.
-    let pet_level = crate::game_loop::servitor::pet_of(world, target)
-        .and_then(|pet| {
-            world
-                .objects
-                .get_component::<data::model::components::summons::PetOf>(&pet)
-        })
-        .map(|p| p.level);
+    let pet_level = live_pet(world, target).map(|p| p.level);
     mount_at_level(world, target, npc_id, mount_type, true, pet_level)
 }
 
@@ -236,12 +230,8 @@ fn disarm_hands(world: &mut World, target: i32) -> bool {
         return false;
     }
     // "Don't allow disarming if the weapon is force equip."
-    let force_equip = world
-        .objects
-        .get_component::<Inventory>(&target)
-        .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
-        .and_then(|id| world.data.item_data.get(id))
-        .is_some_and(|t| t.is_force_equip);
+    let force_equip =
+        crate::game_loop::items::weapon_template(world, target).is_some_and(|t| t.is_force_equip);
     if force_equip {
         return false;
     }
@@ -563,16 +553,16 @@ pub(crate) fn start_feed(world: &mut World, target: i32, inherited: Option<i32>)
     }
 }
 
+/// The pet the player has out.
+fn live_pet(world: &World, target: i32) -> Option<&data::model::components::summons::PetOf> {
+    let pet = crate::game_loop::servitor::pet_of(world, target)?;
+    world.objects.get_component(&pet)
+}
+
 /// The food a live pet brings to the gauge (`hasPet()` →
 /// `_pet.getCurrentFed()`); `None` with no pet out.
 fn live_pet_feed(world: &World, target: i32) -> Option<i32> {
-    crate::game_loop::servitor::pet_of(world, target)
-        .and_then(|pet| {
-            world
-                .objects
-                .get_component::<data::model::components::summons::PetOf>(&pet)
-        })
-        .map(|p| p.fed)
+    live_pet(world, target).map(|p| p.fed)
 }
 
 /// The next `PetFeedTask` firing, 10 s out. Arming replaces any chain still

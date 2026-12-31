@@ -104,14 +104,7 @@ fn reset_daily_skills(world: &mut World) {
         .collect();
     let online: Vec<i32> = world.in_game_player_oids().collect();
     for oid in online {
-        if let Some(r) = world
-            .objects
-            .get_component_mut::<data::model::components::skills::Reuses>(&oid)
-        {
-            for key in &keys {
-                r.0.remove(key);
-            }
-        }
+        crate::game_loop::olympiad::matches::clear_reuses(world, oid, &keys);
     }
 }
 

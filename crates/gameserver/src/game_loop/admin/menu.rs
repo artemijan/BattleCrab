@@ -36,6 +36,19 @@ pub(super) fn show_admin_html(world: &World, client_id: u32, path: &str) {
     show_admin_html_replace(world, client_id, path, &[]);
 }
 
+/// A list page: `rows` fills its own token and `pager` the `%pages%` one,
+/// empty when the list has no strip.
+pub(super) fn show_paged_list(
+    world: &World,
+    client_id: u32,
+    path: &str,
+    rows: (&str, String),
+    pager: Option<String>,
+) {
+    let pages = ("pages", pager.unwrap_or_default());
+    show_admin_html_replace(world, client_id, path, &[rows, pages]);
+}
+
 /// As [`show_admin_html`] but substitutes `%token%` placeholders first (Java
 /// `NpcHtmlMessage.replace`). Each `(token, value)` replaces every `%token%`.
 pub(crate) fn show_admin_html_replace(
@@ -271,6 +284,35 @@ pub(super) fn admin_recall_char_menu(
     super::target::set_target(world, client_id, object_id, None);
 }
 
+/// The online player a group recall names, from byte `name_at` of the command
+/// on, and the GM's own spot. A command with no name gets the usage line, an
+/// unknown name `INVALID_TARGET`.
+fn recalled_player(
+    world: &World,
+    client_id: u32,
+    object_id: i32,
+    full: &str,
+    name_at: usize,
+    usage: &str,
+) -> Option<(i32, (i32, i32, i32))> {
+    if full.len() < name_at {
+        crate::game_loop::helpers::send_message(world, client_id, usage);
+        return None;
+    }
+    let Some(player) = full
+        .get(name_at..)
+        .and_then(|name| super::lookup::find_online_player(world, name))
+    else {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            network::server_packets::sm_ids::INVALID_TARGET,
+        );
+        return None;
+    };
+    Some((player, gm_spot(world, object_id)?))
+}
+
 /// `//recall_party_menu <name>` (`substring(24)`) — the player's whole party
 /// to the GM; a partyless player comes alone.
 pub(super) fn admin_recall_party_menu(
@@ -280,22 +322,8 @@ pub(super) fn admin_recall_party_menu(
     full: &str,
 ) {
     use crate::game_loop::helpers::send_message;
-    if full.len() <= 23 {
-        send_message(world, client_id, "Usage: //recall_party_menu <playerName>");
-        return;
-    }
-    let Some(player) = full
-        .get(24..)
-        .and_then(|name| super::lookup::find_online_player(world, name))
-    else {
-        crate::game_loop::helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            network::server_packets::sm_ids::INVALID_TARGET,
-        );
-        return;
-    };
-    let Some(spot) = gm_spot(world, object_id) else {
+    let usage = "Usage: //recall_party_menu <playerName>";
+    let Some((player, spot)) = recalled_player(world, client_id, object_id, full, 24, usage) else {
         return;
     };
     let party = world
@@ -346,22 +374,8 @@ pub(super) fn admin_recall_clan_menu(
     full: &str,
 ) {
     use crate::game_loop::helpers::send_message;
-    if full.len() <= 22 {
-        send_message(world, client_id, "Usage: //recall_clan_menu <playerName>");
-        return;
-    }
-    let Some(player) = full
-        .get(23..)
-        .and_then(|name| super::lookup::find_online_player(world, name))
-    else {
-        crate::game_loop::helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            network::server_packets::sm_ids::INVALID_TARGET,
-        );
-        return;
-    };
-    let Some(spot) = gm_spot(world, object_id) else {
+    let usage = "Usage: //recall_clan_menu <playerName>";
+    let Some((player, spot)) = recalled_player(world, client_id, object_id, full, 23, usage) else {
         return;
     };
     let Some(clan_id) = super::clans::clan_of(world, player) else {

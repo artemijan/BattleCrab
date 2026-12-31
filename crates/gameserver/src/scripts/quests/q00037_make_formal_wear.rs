@@ -10,6 +10,7 @@
 //! the quest back (round 5); here each answers at its own step only.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::talk;
 
 // NPCs
 const ALEXIS: i32 = 30842;
@@ -63,19 +64,8 @@ impl QuestScript for Q00037MakeFormalWear {
         let cond = ctx.cond();
         let html = match ctx.npc_id {
             ALEXIS => {
-                if ctx.is_created() {
-                    if ctx.player_level() >= MIN_LEVEL {
-                        "30842-01.htm".to_string()
-                    } else {
-                        "30842-02.html".to_string()
-                    }
-                } else if ctx.is_completed() {
-                    ctx.already_completed_html()
-                } else if cond == 1 {
-                    "30842-04.html".to_string()
-                } else {
-                    ctx.no_quest_html()
-                }
+                let offer = talk::offer_from(ctx, MIN_LEVEL, "30842-01.htm", "30842-02.html");
+                talk::giver(ctx, &offer, "30842-04.html")
             }
             LEIKAR if ctx.is_started() => match cond {
                 1 => "31520-01.html".to_string(),

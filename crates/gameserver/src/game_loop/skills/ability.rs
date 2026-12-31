@@ -207,6 +207,17 @@ fn read_learn_list(body: &[u8]) -> Option<Option<Vec<(i32, i32)>>> {
     Some(Some(skills))
 }
 
+/// Mark the client's player as busy with a learn or a reset; `None` when it is
+/// already. [`refuse`] ends it.
+fn begin_request(world: &mut World, client_id: u32) -> Option<i32> {
+    let oid = world.player_oid(client_id)?;
+    if world.has::<AbilityLearnRequest>(oid) {
+        return None;
+    }
+    world.objects.add_components(&oid, AbilityLearnRequest);
+    Some(oid)
+}
+
 fn refuse(world: &mut World, oid: i32, failed: bool) {
     if failed {
         send_to_player(world, oid, server_packets::action_failed());
@@ -244,13 +255,9 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
     let Some(parsed) = read_learn_list(body) else {
         return;
     };
-    let Some(oid) = world.player_oid(client_id) else {
+    let Some(oid) = begin_request(world, client_id) else {
         return;
     };
-    if world.objects.has_component::<AbilityLearnRequest>(&oid) {
-        return;
-    }
-    world.objects.add_components(&oid, AbilityLearnRequest);
     let Some(requested) = parsed else {
         crate::game_loop::client::dispatch::report_refused(
             world,
@@ -352,13 +359,9 @@ pub(crate) fn handle_request_acquire_ability_list(world: &mut World, client_id: 
 
 /// `RequestResetAbilityPoint`.
 pub(crate) fn handle_request_reset_ability_point(world: &mut World, client_id: u32) {
-    let Some(oid) = world.player_oid(client_id) else {
+    let Some(oid) = begin_request(world, client_id) else {
         return;
     };
-    if world.objects.has_component::<AbilityLearnRequest>(&oid) {
-        return;
-    }
-    world.objects.add_components(&oid, AbilityLearnRequest);
     if on_plain_subclass(world, oid) {
         return refuse(world, oid, false);
     }

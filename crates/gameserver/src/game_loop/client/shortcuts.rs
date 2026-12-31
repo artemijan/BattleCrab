@@ -11,6 +11,15 @@ use data::model::shortcut::{MacroUpdateType, Shortcut, ShortcutType};
 use network::client_packets as cp;
 use network::server_packets::{self, sm_ids, system_message_with};
 
+/// The player whose shortcut panel a request is about, `None` when the panel
+/// has no such page.
+fn panel_owner(world: &World, client_id: u32, page: i32) -> Option<i32> {
+    if !(0..=19).contains(&page) {
+        return None;
+    }
+    crate::game_loop::helpers::player_of(world, client_id)
+}
+
 /// Port of `clientpackets/RequestShortCutReg.runImpl` +
 /// `ShortCuts.registerShortCut`: verify ITEM slots against the inventory
 /// (a missing item isn't stored), store + persist, then the echo
@@ -20,10 +29,7 @@ pub(crate) fn handle_request_short_cut_reg(world: &mut World, client_id: u32, bo
     let Some(pkt) = cp::shortcuts::RequestShortCutReg::read(body) else {
         return;
     };
-    if !(0..=19).contains(&pkt.page) {
-        return;
-    }
-    let Some(object_id) = crate::game_loop::helpers::player_of(world, client_id) else {
+    let Some(object_id) = panel_owner(world, client_id, pkt.page) else {
         return;
     };
 
@@ -75,10 +81,7 @@ pub(crate) fn handle_request_short_cut_del(world: &mut World, client_id: u32, bo
     let Some(pkt) = cp::shortcuts::RequestShortCutDel::read(body) else {
         return;
     };
-    if !(0..=19).contains(&pkt.page) {
-        return;
-    }
-    let Some(object_id) = crate::game_loop::helpers::player_of(world, client_id) else {
+    let Some(object_id) = panel_owner(world, client_id, pkt.page) else {
         return;
     };
     delete_shortcut(world, client_id, object_id, pkt.slot, pkt.page, None);

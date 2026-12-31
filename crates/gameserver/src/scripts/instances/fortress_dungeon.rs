@@ -6,9 +6,8 @@
 //! F260: the fortress' day was forgotten with every restart.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::game_loop::upkeep::global_vars;
 use crate::scripts::ai::others::fortress_services::fort_id;
-use crate::scripts::quest_kinds::residence_dungeon::{GANG_COMES_MS, ResidenceDungeon};
+use crate::scripts::quest_kinds::residence_dungeon::ResidenceDungeon;
 use data::model::fort::{STATE_CONTRACTED, STATE_UNDECIDED};
 
 const FIRST_TEMPLATE: i32 = 22;
@@ -30,20 +29,16 @@ const DUNGEON: ResidenceDungeon = ResidenceDungeon {
         &[25589, 25592, 25593],
     ],
     gang_at: (53319, 245814, -6576, 0),
+    refused,
     quest: "Q00511_AwlUnderFoot",
     mark: 9797,
 };
-const DAY_MS: i64 = 24 * 3_600_000;
 
 const KILL_NPCS: &[i32] = &[
     25572, 25575, 25578, 25579, 25582, 25585, 25588, 25589, 25592, 25593,
 ];
 
 pub struct FortressDungeon;
-
-fn open_again_var(template: i32) -> String {
-    format!("FortressDungeon_{template}")
-}
 
 /// `validateConditions`' first half: only an independent fortress opens its
 /// prison.
@@ -84,32 +79,7 @@ impl QuestScript for FortressDungeon {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let at = WARDENS.iter().position(|&id| id == ctx.npc_id)?;
-        let template = FIRST_TEMPLATE + at as i32;
-        let inside = ctx
-            .world
-            .instances
-            .allowed_instance_of(ctx.player)
-            .is_some();
-        let var = open_again_var(template);
-        let now = ctx.world.now_millis();
-        // Java asks the template's conditions before the script's.
-        if !inside && !ctx.instance_template_conditions_pass(template) {
-            return None;
-        }
-        if !inside && !crate::game_loop::helpers::is_gm(ctx.world, ctx.player) {
-            if let Some(page) = refused(ctx) {
-                return Some(page.to_string());
-            }
-            if global_vars::get_i64(ctx.world, &var, 0) > now {
-                return Some("enterRestricted.html".to_string());
-            }
-        }
-        let world = ctx.enter_instance(template)?;
-        if !inside {
-            global_vars::set(ctx.world, &var, now + DAY_MS);
-            ctx.add_timer(&world.to_string(), GANG_COMES_MS, 0, 0);
-        }
-        None
+        DUNGEON.on_talk(ctx, FIRST_TEMPLATE + at as i32)
     }
 
     /// `spawnTask`, named by its instance, whose status is the gangs beaten.

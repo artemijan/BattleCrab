@@ -91,15 +91,7 @@ pub fn gm_view_character_info(
     w.write_u8(slots.1 as u8);
     w.write_i32(0);
     w.write_i16(0);
-    w.write_i32(combat.p_atk as i32);
-    w.write_i32(combat.p_atk_spd);
-    w.write_i32(combat.p_def as i32);
-    w.write_i32(combat.evasion);
-    w.write_i32(combat.accuracy);
-    w.write_i32(combat.crit_hit as i32);
-    w.write_i32(combat.m_atk as i32);
-    w.write_i32(combat.m_atk_spd);
-    w.write_i32(combat.p_atk_spd); // Java writes the physical speed again here
+    crate::user_info::write_combat_stats(&mut w, combat);
     w.write_i32(combat.m_def as i32);
     w.write_i32(combat.magic_evasion);
     w.write_i32(combat.magic_accuracy);
@@ -108,20 +100,15 @@ pub fn gm_view_character_info(
     w.write_i32(p.reputation);
     // `round(getRunSpeed() / _moveMultiplier)` and friends — the same four the
     // `UserInfo` SPEED block sends, just as ints.
-    let sp = speeds.client_speed_fields();
-    for v in sp {
+    for v in speeds.client_speed_fields() {
         w.write_i32(i32::from(v));
     }
     // `_flyRunSpd`/`_flyWalkSpd`, written **twice**: once where the fly pair
     // belongs and again where Java repeats it. Zero unless actually flying.
-    let (fly_run, fly_walk) = if p.is_flying() {
-        (i32::from(sp[0]), i32::from(sp[1]))
-    } else {
-        (0, 0)
-    };
+    let [fly_run, fly_walk] = speeds.client_fly_speeds(p.is_flying());
     for _ in 0..2 {
-        w.write_i32(fly_run);
-        w.write_i32(fly_walk);
+        w.write_i32(i32::from(fly_run));
+        w.write_i32(i32::from(fly_walk));
     }
     w.write_f64(speeds.client_move_multiplier());
     w.write_f64(combat.client_atk_speed_multiplier());
@@ -199,10 +186,7 @@ pub fn gm_henna_info(
         w.write_i32(id);
         w.write_i32(1);
     }
-    let (dye_id, duration, allowed) = premium.unwrap_or((0, 0, false));
-    w.write_i32(dye_id);
-    w.write_i32(duration);
-    w.write_i32(allowed as i32);
+    super::henna::write_premium_dye(&mut w, premium);
     w.into_bytes()
 }
 

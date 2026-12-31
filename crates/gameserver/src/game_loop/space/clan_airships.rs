@@ -721,11 +721,9 @@ fn can_be_controlled(world: &World, ship_oid: i32) -> bool {
 
 /// `MoveToLocationAirShip` (ex 0x35): the captain steers.
 pub(crate) fn handle_move_air_ship(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(command), Some(param1)) = (r.read_i32(), r.read_i32()) else {
+    let Some((player, (command, param1), mut r)) =
+        helpers::player_fields_and_rest::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     let param2 = r.read_i32().unwrap_or(0);

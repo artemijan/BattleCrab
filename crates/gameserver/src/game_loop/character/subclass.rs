@@ -454,8 +454,7 @@ fn swap_skill_books(world: &mut World, player_oid: i32, cur_index: i32, class_in
         }
     }
     let outgoing_enchants = world
-        .objects
-        .get_component::<data::model::components::skills::SkillEnchants>(&player_oid)
+        .comp_opt::<data::model::components::skills::SkillEnchants>(player_oid)
         .map(|e| e.0.clone())
         .unwrap_or_default();
     let hero_skills: Vec<(i32, i32)> = world.data.skill_trees.hero_skills().to_vec();
@@ -753,7 +752,6 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
     );
     super::player_info::broadcast_user_info(world, player_oid);
     if let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) {
-        let book = world.objects.get_component::<SkillBook>(&player_oid);
         let packets = [
             network::enter_world::ex_storage_max_count(
                 v.p.race,
@@ -761,15 +759,7 @@ pub(crate) fn class_change_skill(world: &mut World, player_oid: i32, index: i32)
                 &world.cfg.character,
                 v.mods,
             ),
-            network::enter_world::acquire_skill_list(
-                v.p,
-                book.unwrap_or(&SkillBook::default()),
-                world
-                    .objects
-                    .get_component::<data::model::components::skills::ReplacedSkills>(&player_oid),
-                &world.data,
-                world.cfg.character.maximum_player_level,
-            ),
+            acquire_skill_list_packet(world, player_oid, v.p),
             network::enter_world::ex_subjob_info(v.p, network::enter_world::SUBJOB_CLASS_CHANGED),
         ];
         for packet in packets {
@@ -1087,6 +1077,27 @@ pub(crate) fn note_learned_skill(world: &mut World, player_oid: i32, skill_id: i
     vars.set_int_map(KNOWN_DUAL_SKILLS_VAR, &known);
 }
 
+/// Write the `(skill id, level)` pairs that exist into the player's skill book.
+/// Returns whether that changed anything.
+pub(super) fn put_in_book(
+    world: &mut World,
+    player_oid: i32,
+    skills: impl IntoIterator<Item = (i32, i32)>,
+) -> bool {
+    let mut changed = false;
+    for (id, level) in skills {
+        if world.data.skill_data.get(id, level).is_none() {
+            continue;
+        }
+        if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid)
+            && book.0.insert(id, level) != Some(level)
+        {
+            changed = true;
+        }
+    }
+    changed
+}
+
 /// `Player.restoreDualSkills`: on the base class or the dual class, every
 /// known shared dual skill is (re)learned. Returns whether the book changed.
 pub(crate) fn restore_dual_skills(world: &mut World, player_oid: i32) -> bool {
@@ -1101,21 +1112,24 @@ pub(crate) fn restore_dual_skills(world: &mut World, player_oid: i32) -> bool {
         .get_component::<data::model::components::player::PlayerVariables>(&player_oid)
         .map(|v| v.get_int_map(KNOWN_DUAL_SKILLS_VAR))
         .unwrap_or_default();
-    let mut changed = false;
-    for (id, level) in known {
-        if world.data.skill_data.get(id, level).is_none() {
-            continue;
-        }
-        if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid)
-            && book.0.insert(id, level) != Some(level)
-        {
-            changed = true;
-        }
-    }
+    let changed = put_in_book(world, player_oid, known);
     if changed {
         crate::game_loop::stats::passive_skills::refresh_conditioned_passives(world, player_oid);
     }
     changed
+}
+
+/// `AcquireSkillList` for the player, whose own component is `player`.
+fn acquire_skill_list_packet(world: &World, player_oid: i32, player: &Player) -> Vec<u8> {
+    network::enter_world::acquire_skill_list(
+        player,
+        world
+            .comp_opt::<SkillBook>(player_oid)
+            .unwrap_or(&SkillBook::default()),
+        world.comp_opt::<data::model::components::skills::ReplacedSkills>(player_oid),
+        &world.data,
+        world.cfg.character.maximum_player_level,
+    )
 }
 
 /// `player.sendPacket(new AcquireSkillList(player))`.
@@ -1123,16 +1137,7 @@ pub(crate) fn send_acquire_skill_list(world: &World, player_oid: i32) {
     let Some(v) = crate::game_loop::character::player_info::player_view(world, player_oid) else {
         return;
     };
-    let book = world.objects.get_component::<SkillBook>(&player_oid);
-    let packet = network::enter_world::acquire_skill_list(
-        v.p,
-        book.unwrap_or(&SkillBook::default()),
-        world
-            .objects
-            .get_component::<data::model::components::skills::ReplacedSkills>(&player_oid),
-        &world.data,
-        world.cfg.character.maximum_player_level,
-    );
+    let packet = acquire_skill_list_packet(world, player_oid, v.p);
     crate::game_loop::helpers::send_to_player(world, player_oid, packet);
 }
 

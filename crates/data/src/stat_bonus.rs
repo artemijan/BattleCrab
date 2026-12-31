@@ -39,15 +39,8 @@ impl StatBonus {
                 }
                 Ok(Event::Empty(e)) if e.name().as_ref() == "stat" => {
                     if let Some(stat) = &current {
-                        let mut value = 0usize;
-                        let mut b = 1.0f64;
-                        for a in e.attributes().flatten() {
-                            match a.key.as_ref() {
-                                "value" => value = a.value.parse().unwrap_or(0),
-                                "bonus" => b = a.value.parse().unwrap_or(1.0),
-                                _ => {}
-                            }
-                        }
+                        let value: usize = crate::xml::attr_parse(&e, "value").unwrap_or(0);
+                        let b = crate::xml::attr_f64(&e, "bonus").unwrap_or(1.0);
                         let arr = bonus.entry(stat.clone()).or_default();
                         if arr.len() <= value {
                             arr.resize(value + 1, 1.0);

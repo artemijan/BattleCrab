@@ -8,7 +8,6 @@
 use crate::xml;
 use rustc_hash::FxHashSet;
 
-use quick_xml::events::Event;
 use tracing::info;
 
 pub const SELL_BUFF_DATA_FILE: &str = "data/SellBuffData.xml";
@@ -24,22 +23,9 @@ impl SellBuffData {
         let Ok(content) = std::fs::read_to_string(&path) else {
             return Self::default();
         };
-        let mut allowed = FxHashSet::default();
-        for event in xml::events(&content) {
-            match event {
-                Event::Start(e) | Event::Empty(e) if e.name().as_ref() == "skill" => {
-                    if let Some(id) = e
-                        .attributes()
-                        .flatten()
-                        .find(|a| a.key.as_ref() == "id")
-                        .and_then(|a| a.value.parse::<i32>().ok())
-                    {
-                        allowed.insert(id);
-                    }
-                }
-                _ => {}
-            }
-        }
+        let allowed: FxHashSet<i32> = xml::elements(&content, "skill")
+            .filter_map(|e| xml::attr_i32(&e, "id"))
+            .collect();
         info!("SellBuffData: Loaded {} allowed buffs.", allowed.len());
         Self { allowed }
     }

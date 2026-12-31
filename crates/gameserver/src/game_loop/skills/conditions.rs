@@ -551,13 +551,11 @@ fn eval(
             .get_component::<Inventory>(&caster)
             .and_then(|inv| inv.paperdoll_item(PaperdollSlot::Cloak))
             .is_some_and(|cloak| cloak.enchant_level >= *amount)),
-        skill::condition::SkillCondition::ChangeWeapon => ok(world
-            .objects
-            .get_component::<Inventory>(&caster)
-            .map(|inv| inv.paperdoll_item_id(PaperdollSlot::RHand))
-            .and_then(|id| world.data.item_data.get(id))
-            .is_some_and(|t| t.change_weapon_id != 0)
-            && !helpers::has_item_request(world, caster)),
+        skill::condition::SkillCondition::ChangeWeapon => {
+            ok(crate::game_loop::items::weapon_template(world, caster)
+                .is_some_and(|t| t.change_weapon_id != 0)
+                && !helpers::has_item_request(world, caster))
+        }
         skill::condition::SkillCondition::CanSummonMulti { summon_points } => {
             can_summon_multi(world, caster, *summon_points)
         }
@@ -640,6 +638,17 @@ fn eval(
     }
 }
 
+/// Whom a condition reads: CASTER the caster, TARGET a creature target. Java's
+/// switches cover those two only and fall through to `return false`, so BOTH
+/// refuses outright.
+fn subject_of(affect: skill::AffectType, caster: i32, target: i32) -> Option<i32> {
+    match affect {
+        skill::AffectType::Caster => Some(caster),
+        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
+        skill::AffectType::Both => None,
+    }
+}
+
 /// [`SkillCondition::RemainVital`]: the caster's or the target's vital, as a
 /// percentage, against `amount`.
 fn remain_vital(
@@ -651,14 +660,7 @@ fn remain_vital(
     percent: skill::PercentType,
     affect: skill::AffectType,
 ) -> bool {
-    let subject = match affect {
-        skill::AffectType::Caster => Some(caster),
-        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
-        // Java's switch covers CASTER and TARGET only and falls
-        // through to `return false`, so BOTH refuses outright.
-        skill::AffectType::Both => None,
-    };
-    subject.is_some_and(|oid| {
+    subject_of(affect, caster, target).is_some_and(|oid| {
         vital_percent(world, oid, vital).is_some_and(|cur| percent.test(cur, amount))
     })
 }
@@ -703,14 +705,7 @@ fn check_abnormal(
     has_abnormal: bool,
     affect: skill::AffectType,
 ) -> bool {
-    // CASTER reads the caster; TARGET needs a creature target; BOTH
-    // falls out of Java's switch to `return false`.
-    let subject = match affect {
-        skill::AffectType::Caster => Some(caster),
-        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
-        skill::AffectType::Both => None,
-    };
-    subject
+    subject_of(affect, caster, target)
         .is_some_and(|oid| has_abnormal_at_least(world, oid, abnormal_type, level) == has_abnormal)
 }
 
@@ -747,12 +742,7 @@ fn check_class_list(
     affect: skill::AffectType,
     is_within: bool,
 ) -> bool {
-    let subject = match affect {
-        skill::AffectType::Caster => Some(caster),
-        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
-        skill::AffectType::Both => None,
-    };
-    subject
+    subject_of(affect, caster, target)
         .and_then(|oid| helpers::player(world, oid))
         .is_some_and(|p| class_ids.contains(&p.class_id) == is_within)
 }
@@ -760,12 +750,7 @@ fn check_class_list(
 /// [`SkillCondition::PkCount`]: the caster or the target player has killed
 /// someone.
 fn has_pk_count(world: &World, caster: i32, target: i32, affect: skill::AffectType) -> bool {
-    let subject = match affect {
-        skill::AffectType::Caster => Some(caster),
-        skill::AffectType::Target => Some(target).filter(|t| *t != 0),
-        skill::AffectType::Both => None,
-    };
-    subject
+    subject_of(affect, caster, target)
         .and_then(|oid| helpers::player(world, oid))
         .is_some_and(|p| p.pk_kills > 0)
 }

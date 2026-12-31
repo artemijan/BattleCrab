@@ -17,7 +17,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::seven_signs;
 
 pub const QUEST_NAME: &str = "Q00197_SevenSignsTheSacredBookOfSeal";
 
@@ -33,15 +33,6 @@ const MIN_LEVEL: i32 = 79;
 const MONSTER_AT: (i32, i32, i32, i32) = (152520, -57502, -3408, 0);
 const NEXT_TIME_YOU_WILL_NOT_ESCAPE: i32 = 19305;
 const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1800845;
-const YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM: i32 = 19806;
-const NEXT_TIME_I_WILL_SURELY_CAPTURE_YOU: i32 = 19306;
-/// Lawrence's var: the Shilen's Evil Thoughts he called up.
-const FIGHT: &str = "fight";
-
-/// Whether `monster` is still standing.
-fn alive(ctx: &QuestCtx, monster: i32) -> bool {
-    monster != 0 && ctx.npc_location(monster).is_some() && !ctx.is_oid_dead(monster)
-}
 
 /// Who may take the quest.
 const START: &[StartRule] = &[
@@ -104,12 +95,7 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
             }
             "32593-08.html" => cond == 6 && sculpture && has(ctx, MYSTERIOUS_HAND_WRITTEN_TEXT),
             "32593-09.html" if cond == 6 => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some("level_check.html".to_string());
-                }
-                ctx.add_exp_and_sp(52518015, 5817677);
-                ctx.exit_quest(false, true);
-                true
+                return Some(seven_signs::finish_chapter(ctx, MIN_LEVEL, event));
             }
             "30857-02.html" | "30857-03.html" => cond == 1,
             "30857-04.html" if cond == 1 => {
@@ -123,10 +109,10 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
             }
             "32595-02.html" | "32595-03.html" => cond == 3,
             "32595-04.html" if cond == 3 && ctx.npc_id == LAWRENCE => {
-                let (lawrence, player) = (ctx.npc, ctx.player);
+                let lawrence = ctx.npc;
                 // F203: one fight at a time; a busy Lawrence answers his
                 // busy page, as his talk does.
-                if alive(ctx, ctx.npc_var_int_of(lawrence, FIGHT)) {
+                if seven_signs::busy(ctx, lawrence) {
                     return Some("32595-05.html".to_string());
                 }
                 let name = ctx.player_name();
@@ -136,16 +122,7 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
                     THAT_STRANGER_MUST_BE_DEFEATED,
                     Some(&name),
                 );
-                if let Some(monster) = ctx.add_spawn(SHILENS_EVIL_THOUGHTS, MONSTER_AT, false, 0, 0)
-                {
-                    ctx.set_npc_var_int_of(lawrence, FIGHT, monster);
-                    ctx.npc_say_of(monster, YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM);
-                    // Java's `setRunning`, 999 hate and ATTACK: one
-                    // `addAttackPlayerDesire`, not 999 on top of it.
-                    ctx.npc_attack_player_desire(monster, player);
-                    // `startQuestTimer("despawn", 300000, monster, null)`.
-                    ctx.start_quest_timer_full("despawn", 300_000, monster, 0, false);
-                }
+                seven_signs::call_evil_thoughts(ctx, lawrence, SHILENS_EVIL_THOUGHTS, MONSTER_AT);
                 // Round 9 (J): Java's branch forgets `htmltext = event`, so
                 // Lawrence's cry at the monster never showed.
                 true
@@ -167,22 +144,7 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let monster = ctx.npc;
-        // `getRandomPartyMember(player, 3)`, then the range check.
-        if !ctx.retarget_random_party_member_on_cond(3) {
-            return;
-        }
-        ctx.give_items(SCULPTURE_OF_DOUBT, 1);
-        ctx.play_sound(quest_sounds::FINISH);
-        ctx.set_cond(4, false);
-        ctx.cancel_quest_timers("despawn");
-        let name = ctx.player_name();
-        npc_say_param(
-            ctx.world,
-            monster,
-            NEXT_TIME_I_WILL_SURELY_CAPTURE_YOU,
-            Some(&name),
-        );
+        seven_signs::evil_thoughts_beaten(ctx, 3, SCULPTURE_OF_DOUBT);
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
@@ -216,7 +178,7 @@ impl QuestScript for Q00197SevenSignsTheSacredBookOfSeal {
                 _ => None,
             },
             LAWRENCE => match cond {
-                3 if alive(ctx, ctx.npc_var_int_of(ctx.npc, FIGHT)) => Some("32595-05.html"),
+                3 if seven_signs::busy(ctx, ctx.npc) => Some("32595-05.html"),
                 3 => Some("32595-01.html"),
                 4 => sculpture.then_some("32595-06.html"),
                 5.. => sculpture.then_some("32595-10.html"),

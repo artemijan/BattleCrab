@@ -9,6 +9,7 @@
 //! here only at cond 3 and cond 4.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00141_ShadowFoxPart3";
@@ -99,10 +100,7 @@ impl QuestScript for Q00141ShadowFoxPart3 {
         if !ctx.retarget_random_party_member_on_cond(2) {
             return;
         }
-        let chance = MOBS
-            .iter()
-            .find(|(id, _)| *id == ctx.npc_id)
-            .map_or(0, |m| m.1);
+        let chance = lookup(&MOBS, ctx.npc_id).unwrap_or(0);
         if ctx.roll(100) < chance {
             ctx.give_items(PREDECESSORS_REPORT, 1);
             if ctx.quest_items_count(PREDECESSORS_REPORT) >= REPORT_COUNT {

@@ -415,11 +415,7 @@ pub(crate) fn handle_victim_flee(world: &mut crate::game_loop::world::World, npc
     let Some(pos) = maybe_position(world, npc_oid) else {
         return;
     };
-    let Some(home) = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc_oid)
-        .map(|n| n.spawn_loc)
-    else {
+    let Some(home) = crate::game_loop::npc::spawn_loc_of(world, npc_oid) else {
         return;
     };
     // `getRandom(-400, 400)` about the spawn, at the victim's own height.

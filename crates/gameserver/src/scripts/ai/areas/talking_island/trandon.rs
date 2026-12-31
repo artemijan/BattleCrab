@@ -220,13 +220,7 @@ impl QuestScript for Trandon {
                 ctx.take_items(SUB_CERTIFICATE, -1);
                 destroy_in_warehouse(ctx, SUB_CERTIFICATE);
                 ctx.take_items(ADENA, fee);
-                let class_ids: Vec<i32> = ctx
-                    .world
-                    .objects
-                    .get_component::<data::model::Player>(&ctx.player)
-                    .map(|p| p.subclasses.iter().map(|c| c.class_id).collect())
-                    .unwrap_or_default();
-                for id in class_ids {
+                for id in ctx.subclass_class_ids() {
                     ctx.unset_player_var(&format!("{SUB_CERTIFICATE_COUNT_VAR}{id}"));
                 }
                 for i in 1..=3 {

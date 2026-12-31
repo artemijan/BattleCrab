@@ -13,7 +13,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills::{self, killed_var};
 
 pub const QUEST_NAME: &str = "Q10394_MutualBenefit";
 
@@ -58,10 +58,6 @@ const TALK: &[TalkPage] = &[
 
 pub struct Q10394MutualBenefit;
 
-fn killed(npc: i32) -> String {
-    format!("killed_{npc}")
-}
-
 impl QuestScript for Q10394MutualBenefit {
     fn id(&self) -> i32 {
         10394
@@ -91,21 +87,8 @@ impl QuestScript for Q10394MutualBenefit {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        if let Some(&(npc, cap)) = HUNTS.iter().find(|(id, _)| *id == ctx.npc_id) {
-            let n = ctx.get_int(&killed(npc));
-            if n < cap {
-                ctx.set_var(&killed(npc), (n + 1).to_string());
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
-        }
-        if HUNTS
-            .iter()
-            .all(|&(npc, cap)| ctx.get_int(&killed(npc)) == cap)
-        {
-            ctx.set_cond(2, true);
+        if kills::under_way_at(ctx, 1) {
+            kills::count_among(ctx, &HUNTS, ctx.npc_id, 2);
         }
     }
 
@@ -119,7 +102,7 @@ impl QuestScript for Q10394MutualBenefit {
         }
         HUNTS
             .iter()
-            .map(|&(npc, _)| (npc, false, ctx.get_int(&killed(npc))))
+            .map(|&(npc, _)| (npc, false, ctx.get_int(&killed_var(npc))))
             .collect()
     }
 }

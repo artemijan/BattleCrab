@@ -14,6 +14,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::seven_signs;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00194_SevenSignsMammonsContract";
@@ -46,6 +47,9 @@ struct Disguise {
     /// What the one it fools hands over.
     item: i32,
     giver: i32,
+    /// The giver's pages: before the step, for a player in the disguise, for one
+    /// out of it, and with the item handed over.
+    giver_pages: [&'static str; 4],
     /// Colin's buttons: put it on again, take it off, hand the item in.
     again: &'static str,
     off: &'static str,
@@ -59,6 +63,12 @@ const DISGUISES: [Disguise; 3] = [
         form: 111,
         item: 13820, // Frog King's Bead
         giver: FROG,
+        giver_pages: [
+            "32572-01.html",
+            "32572-02.html",
+            "32572-06.html",
+            "32572-07.html",
+        ],
         again: "32571-07.html",
         off: "32571-09.html",
         hand_in: "32571-11.html",
@@ -69,6 +79,12 @@ const DISGUISES: [Disguise; 3] = [
         form: 112,
         item: 13821, // Granny Tess' Candy Pouch
         giver: TESS,
+        giver_pages: [
+            "32573-01.html",
+            "32573-02.html",
+            "32573-05.html",
+            "32573-06.html",
+        ],
         again: "32571-15.html",
         off: "32571-17.html",
         hand_in: "32571-19.html",
@@ -79,11 +95,37 @@ const DISGUISES: [Disguise; 3] = [
         form: 124,
         item: 13819, // Native's Glove
         giver: KUTA,
+        giver_pages: [
+            "32574-01.html",
+            "32574-02.html",
+            "32574-06.html",
+            "32574-07.html",
+        ],
         again: "32571-23.html",
         off: "32571-25.html",
         hand_in: "32571-27.html",
     },
 ];
+
+impl Disguise {
+    /// What its giver says at `cond` to a player in `form`, `holding` the item
+    /// or not.
+    fn giver_page(&self, cond: i32, form: i32, holding: bool) -> Option<&'static str> {
+        let [before, fooled, not_fooled, handed_over] = self.giver_pages;
+        if (1..self.cond).contains(&cond) {
+            Some(before)
+        } else if cond == self.cond {
+            Some(if form == self.form {
+                fooled
+            } else {
+                not_fooled
+            })
+        } else {
+            let done = cond == self.cond + 1 && holding && form == self.form;
+            done.then_some(handed_over)
+        }
+    }
+}
 
 fn disguise(cond: i32) -> Option<&'static Disguise> {
     DISGUISES.iter().find(|d| d.cond == cond)
@@ -232,12 +274,7 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
             }
             "31001-02.html" => cond == 12,
             "31001-03.html" if cond == 12 => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some("level_check.html".to_string());
-                }
-                ctx.add_exp_and_sp(52518015, 5817677);
-                ctx.exit_quest(false, true);
-                true
+                return Some(seven_signs::finish_chapter(ctx, MIN_LEVEL, event));
             }
             _ => false,
         };
@@ -283,36 +320,10 @@ impl QuestScript for Q00194SevenSignsMammonsContract {
                 12 => Some("32571-28.html"),
                 _ => None,
             },
-            FROG => match cond {
-                1..=3 => Some("32572-01.html"),
-                4 => Some(if form == 111 {
-                    "32572-02.html"
-                } else {
-                    "32572-06.html"
-                }),
-                5 => (has(ctx, 13820) && form == 111).then_some("32572-07.html"),
-                _ => None,
-            },
-            TESS => match cond {
-                1..=6 => Some("32573-01.html"),
-                7 => Some(if form == 112 {
-                    "32573-02.html"
-                } else {
-                    "32573-05.html"
-                }),
-                8 => (has(ctx, 13821) && form == 112).then_some("32573-06.html"),
-                _ => None,
-            },
-            KUTA => match cond {
-                1..=9 => Some("32574-01.html"),
-                10 => Some(if form == 124 {
-                    "32574-02.html"
-                } else {
-                    "32574-06.html"
-                }),
-                11 => (has(ctx, 13819) && form == 124).then_some("32574-07.html"),
-                _ => None,
-            },
+            FROG | TESS | KUTA => DISGUISES
+                .iter()
+                .find(|d| d.giver == npc)
+                .and_then(|d| d.giver_page(cond, form, has(ctx, d.item))),
             CLAUDIA_ATHEBALDT => (cond == 12).then_some("31001-01.html"),
             _ => None,
         };

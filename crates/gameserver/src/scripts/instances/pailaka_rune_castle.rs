@@ -152,11 +152,7 @@ impl QuestScript for PailakaRuneCastle {
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         let at = ALL_WARDENS.iter().position(|&id| id == ctx.npc_id)?;
         let template = TEMPLATES[at];
-        let inside = ctx
-            .world
-            .instances
-            .allowed_instance_of(ctx.player)
-            .is_some();
+        let inside = ctx.has_instance_to_return_to();
         let var = open_again_var(template);
         let now = ctx.world.now_millis();
         if !inside && !crate::game_loop::helpers::is_gm(ctx.world, ctx.player) {

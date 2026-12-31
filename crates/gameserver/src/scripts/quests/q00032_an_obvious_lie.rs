@@ -5,6 +5,7 @@
 //! Gems — for which he crafts a pair of animal Ears (Cat, Raccoon, or Rabbit).
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::talk;
 
 // NPCs
 const MAXIMILIAN: i32 = 30120;
@@ -75,19 +76,8 @@ impl QuestScript for Q00032AnObviousLie {
         let cond = ctx.cond();
         let html = match ctx.npc_id {
             MAXIMILIAN => {
-                if ctx.is_created() {
-                    if ctx.player_level() >= MIN_LEVEL {
-                        "30120-01.htm".to_string()
-                    } else {
-                        "30120-03.htm".to_string()
-                    }
-                } else if ctx.is_completed() {
-                    ctx.already_completed_html()
-                } else if cond == 1 {
-                    "30120-04.html".to_string()
-                } else {
-                    ctx.no_quest_html()
-                }
+                let offer = talk::offer_from(ctx, MIN_LEVEL, "30120-01.htm", "30120-03.htm");
+                talk::giver(ctx, &offer, "30120-04.html")
             }
             GENTLER if ctx.is_started() => match cond {
                 1 => "30094-01.html".to_string(),

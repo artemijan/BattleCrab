@@ -29,7 +29,7 @@ use crate::game_loop::world::World;
 use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;
-use data::model::clan::{CLAN_DEVELOPMENT_POINTS, CLAN_MASTERY, CLAN_MASTERY_SKILL_TIME};
+use data::model::clan::{CLAN_DEVELOPMENT_POINTS, CLAN_MASTERY, CLAN_MASTERY_SKILL_TIME, Clan};
 use db::DbCommand;
 use network::server_packets;
 
@@ -198,7 +198,30 @@ pub(super) fn sender_clan(world: &World, client_id: u32) -> Option<(i32, i32)> {
     world.clans.contains_key(&clan_id).then_some((oid, clan_id))
 }
 
-fn mastery_info(world: &World, clan: &data::model::clan::Clan) -> Vec<u8> {
+/// The clan the sender leads. A member who does not lead it is refused, a
+/// clanless player gets nothing.
+fn clan_led_by_sender(world: &World, client_id: u32) -> Option<&Clan> {
+    let (oid, clan_id) = sender_clan(world, client_id)?;
+    let clan = &world.clans[&clan_id];
+    if oid != clan.leader_id {
+        helpers::send_message(
+            world,
+            client_id,
+            "You do not have enough privileges to take this action.",
+        );
+        return None;
+    }
+    Some(clan)
+}
+
+/// The clan the sender leads and the id (a mastery's or a skill's) the packet
+/// names.
+fn leader_request<'w>(world: &'w World, client_id: u32, body: &[u8]) -> Option<(&'w Clan, i32)> {
+    let id = PacketReader::new(body).read_i32()?;
+    Some((clan_led_by_sender(world, client_id)?, id))
+}
+
+fn mastery_info(world: &World, clan: &Clan) -> Vec<u8> {
     server_packets::ex_pledge_mastery_info(clan, &world.data.clan_masteries)
 }
 
@@ -214,21 +237,11 @@ pub(crate) fn handle_mastery_info(world: &mut World, client_id: u32) {
 
 /// `RequestExPledgeMasterySet` (ex 0x145): the leader learns a node.
 pub(crate) fn handle_mastery_set(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(mastery_id) = PacketReader::new(body).read_i32() else {
+    let Some((clan, mastery_id)) = leader_request(world, client_id, body) else {
         return;
     };
-    let Some((oid, clan_id)) = sender_clan(world, client_id) else {
-        return;
-    };
-    let clan = &world.clans[&clan_id];
+    let clan_id = clan.id;
     let refuse = |world: &World, text: &str| helpers::send_message(world, client_id, text);
-    if oid != clan.leader_id {
-        refuse(
-            world,
-            "You do not have enough privileges to take this action.",
-        );
-        return;
-    }
     // Fixed (F1): the node is looked up before any other check, so an
     // unknown id never draws the points refusal.
     let Some(mastery) = world.data.clan_masteries.get(mastery_id).cloned() else {
@@ -281,18 +294,10 @@ pub(crate) fn handle_mastery_set(world: &mut World, client_id: u32, body: &[u8])
 /// `RequestExPledgeMasteryReset` (ex 0x146): for 10000 reputation the leader
 /// clears every node and timed skill and gets the points back.
 pub(crate) fn handle_mastery_reset(world: &mut World, client_id: u32) {
-    let Some((oid, clan_id)) = sender_clan(world, client_id) else {
+    let Some(clan) = clan_led_by_sender(world, client_id) else {
         return;
     };
-    let clan = &world.clans[&clan_id];
-    if oid != clan.leader_id {
-        helpers::send_message(
-            world,
-            client_id,
-            "You do not have enough privileges to take this action.",
-        );
-        return;
-    }
+    let clan_id = clan.id;
     if clan.reputation_score < RESET_REPUTATION_COST {
         helpers::send_message(
             world,
@@ -335,21 +340,10 @@ pub(crate) fn handle_skill_info(world: &mut World, client_id: u32, body: &[u8]) 
 /// `RequestExPledgeSkillActivate` (ex 0x148): the leader switches a timed
 /// skill on for its price, or off while it runs.
 pub(crate) fn handle_skill_activate(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(skill_id) = PacketReader::new(body).read_i32() else {
+    let Some((clan, skill_id)) = leader_request(world, client_id, body) else {
         return;
     };
-    let Some((oid, clan_id)) = sender_clan(world, client_id) else {
-        return;
-    };
-    let clan = &world.clans[&clan_id];
-    if oid != clan.leader_id {
-        helpers::send_message(
-            world,
-            client_id,
-            "You do not have enough privileges to take this action.",
-        );
-        return;
-    }
+    let clan_id = clan.id;
     let (previous, cost) = mastery_skill_terms(skill_id);
     // Fixed (F2): a running skill switches off before the price and
     // prerequisite checks (Java checked both first), and the window gets

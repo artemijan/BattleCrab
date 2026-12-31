@@ -15,7 +15,7 @@ use crate::game_loop::helpers::send_to_client;
 /// `ActionFailed` and returns `None`, mirroring Java's early-outs.
 use crate::game_loop::npc::npc_template;
 use crate::game_loop::world::World;
-use commons::network::PacketReader;
+use commons::network::{PacketReader, ReadField};
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::clan::CS_MANOR_ADMIN;
@@ -61,15 +61,19 @@ fn fail(world: &World, client_id: u32) -> Option<i32> {
     None
 }
 
-/// The `(manorId, count)` header every batched manor packet opens with, with
-/// Java's `if ((count < 1) || (count > MAX_ITEM_IN_PACKET) || ((count * BATCH)
-/// != available))` sanity check folded in: a count that doesn't match the
+/// A `manorId, count, [line]*` packet: the manor and its lines of `batch` bytes
+/// each, with Java's `if ((count < 1) || (count > MAX_ITEM_IN_PACKET) ||
+/// ((count * BATCH) != available))` sanity check folded in: a count that doesn't match the
 /// bytes actually on the wire is a hand-built packet, and reading it would
 /// either truncate the batch or spin allocating 2³¹ empty lines.
-fn read_batch_header(world: &World, r: &mut PacketReader, batch: usize) -> Option<(i32, i32)> {
+fn read_batch<T: ReadField>(world: &World, body: &[u8], batch: usize) -> Option<(i32, Vec<T>)> {
+    let mut r = PacketReader::new(body);
     let manor_id = r.read_i32()?;
-    let count = read_batch_count(world, r, batch)?;
-    Some((manor_id, count))
+    let count = read_batch_count(world, &mut r, batch)?;
+    let lines = (0..count)
+        .map(|_| r.read::<T>())
+        .collect::<Option<Vec<T>>>()?;
+    Some((manor_id, lines))
 }
 
 /// The line count of a batched manor packet, checked against
@@ -86,16 +90,11 @@ fn read_batch_count(world: &World, r: &mut PacketReader, batch: usize) -> Option
 /// production.
 pub(crate) fn handle_request_set_seed(world: &mut World, client_id: u32, body: &[u8]) {
     const BATCH: usize = 4 + 8 + 8; // seedId + sales + price
-    let mut r = PacketReader::new(body);
-    let Some((manor_id, count)) = read_batch_header(world, &mut r, BATCH) else {
+    let Some((manor_id, lines)) = read_batch::<(i32, i64, i64)>(world, body, BATCH) else {
         return;
     };
-    let mut items = Vec::with_capacity(count as usize);
-    for _ in 0..count {
-        let (Some(item_id), Some(sales), Some(price)) = (r.read_i32(), r.read_i64(), r.read_i64())
-        else {
-            return;
-        };
+    let mut items = Vec::with_capacity(lines.len());
+    for (item_id, sales, price) in lines {
         if item_id < 1 || sales < 0 || price < 0 {
             return;
         }
@@ -137,17 +136,11 @@ pub(crate) fn handle_request_set_seed(world: &mut World, client_id: u32, body: &
 /// byte; keeps only crops the castle farms, within their limit/price band.
 pub(crate) fn handle_request_set_crop(world: &mut World, client_id: u32, body: &[u8]) {
     const BATCH: usize = 4 + 8 + 8 + 1; // cropId + sales + price + type
-    let mut r = PacketReader::new(body);
-    let Some((manor_id, count)) = read_batch_header(world, &mut r, BATCH) else {
+    let Some((manor_id, lines)) = read_batch::<(i32, i64, i64, u8)>(world, body, BATCH) else {
         return;
     };
-    let mut items = Vec::with_capacity(count as usize);
-    for _ in 0..count {
-        let (Some(item_id), Some(sales), Some(price), Some(reward_type)) =
-            (r.read_i32(), r.read_i64(), r.read_i64(), r.read_u8())
-        else {
-            return;
-        };
+    let mut items = Vec::with_capacity(lines.len());
+    for (item_id, sales, price, reward_type) in lines {
         if item_id < 1 || sales < 0 || price < 0 {
             return;
         }
@@ -205,19 +198,25 @@ fn manor_manager_castle(world: &World, player_oid: i32) -> Option<i32> {
     (castle >= 0).then_some(castle)
 }
 
+/// What `count` of an item would add to the player's load and to the slots
+/// they use.
+fn weight_and_slots(world: &World, player_oid: i32, item_id: i32, count: i64) -> (i64, i64) {
+    let weight = world
+        .data
+        .item_data
+        .get(item_id)
+        .map_or(0, |t| i64::from(t.weight));
+    let slots = crate::game_loop::stats::weight::slots_needed(world, player_oid, item_id, count);
+    (count * weight, slots)
+}
+
 /// `RequestBuySeed.readImpl`: `manorId, count, [seedId, cnt]*`, `None` for a
 /// malformed batch or a line with a non-positive id or count.
 fn read_buy_seed(world: &World, body: &[u8]) -> Option<(i32, Vec<(i32, i64)>)> {
     const BATCH: usize = 4 + 8; // itemId + count
-    let mut r = PacketReader::new(body);
-    let (manor_id, count) = read_batch_header(world, &mut r, BATCH)?;
-    let mut items = Vec::with_capacity(count as usize);
-    for _ in 0..count {
-        let (item_id, cnt) = (r.read_i32()?, r.read_i64()?);
-        if cnt < 1 || item_id < 1 {
-            return None;
-        }
-        items.push((item_id, cnt));
+    let (manor_id, items) = read_batch::<(i32, i64)>(world, body, BATCH)?;
+    if items.iter().any(|&(item_id, cnt)| cnt < 1 || item_id < 1) {
+        return None;
     }
     Some((manor_id, items))
 }
@@ -232,12 +231,11 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
         Some(crate::game_loop::session::ClientSession::InGame(s)) => s.player_object_id(),
         _ => return,
     };
-    if !crate::game_loop::client::flood::gate(
+    if !crate::game_loop::client::flood::allows_transaction(
         world,
         client_id,
-        data::config::flood_protector::FloodAction::Transaction,
+        "You are buying seeds too fast!",
     ) {
-        crate::game_loop::helpers::send_message(world, client_id, "You are buying seeds too fast!");
         return;
     }
     let Some((manor_id, items)) = parsed else {
@@ -288,13 +286,9 @@ pub(crate) fn handle_request_buy_seed(world: &mut World, client_id: u32, body: &
             send_action_failed(world, client_id);
             return;
         }
-        total_weight += cnt
-            * world
-                .data
-                .item_data
-                .get(item_id)
-                .map_or(0, |tpl| i64::from(tpl.weight));
-        slots += crate::game_loop::stats::weight::slots_needed(world, player_oid, item_id, cnt);
+        let (line_weight, line_slots) = weight_and_slots(world, player_oid, item_id, cnt);
+        total_weight += line_weight;
+        slots += line_slots;
     }
 
     // Java's order is weight, then slots, then adena — and it matters: an
@@ -470,14 +464,9 @@ pub(crate) fn handle_request_procure_crop_list(world: &mut World, client_id: u32
             return;
         }
         if let Some(reward_id) = reward_id_of(world, crop_id, reward_type) {
-            weight += cnt
-                * world
-                    .data
-                    .item_data
-                    .get(reward_id)
-                    .map_or(0, |t| i64::from(t.weight));
-            slots +=
-                crate::game_loop::stats::weight::slots_needed(world, player_oid, reward_id, cnt);
+            let (line_weight, line_slots) = weight_and_slots(world, player_oid, reward_id, cnt);
+            weight += line_weight;
+            slots += line_slots;
         }
     }
     if !crate::game_loop::stats::weight::validate_weight(world, player_oid, weight) {

@@ -4,7 +4,7 @@
 //! `party.rs`, whose 30+ external callers only ever wanted these.
 
 use crate::game_loop::combat::pvp;
-use crate::game_loop::helpers::{is_dead, send_to_player};
+use crate::game_loop::helpers::{is_dead, send_any_to_player, send_to_player};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::world::World;
@@ -181,11 +181,7 @@ pub(crate) fn send_user_info_equip_slot(world: &World, object_id: i32, only: Opt
 /// `sendPacket(new UserInfo(player))`, without [`broadcast_user_info`]'s
 /// CharInfo half.
 pub(crate) fn send_user_info(world: &World, object_id: i32) {
-    crate::game_loop::helpers::send_any_to_player(
-        world,
-        object_id,
-        user_info_packet(world, object_id),
-    );
+    send_any_to_player(world, object_id, user_info_packet(world, object_id));
 }
 
 /// Changes something about the player that others see, and shows it at once.

@@ -4,7 +4,7 @@
 use super::opcodes;
 use commons::network::{
     Field::{I32, U8},
-    Opcode,
+    Opcode, PacketWriter,
 };
 
 /// `ExSetCompassZoneCode` values this slice can produce (Java declares
@@ -55,6 +55,22 @@ pub struct ManorSettingEntry<T> {
     pub next: Option<T>,
 }
 
+impl<T> ManorSettingEntry<T> {
+    /// The static half, before the two periods' settings.
+    fn write_catalogue_fields(&self, w: &mut PacketWriter) {
+        w.write_i32(self.item_id);
+        w.write_i32(self.level);
+        w.write_u8(1);
+        w.write_i32(self.reward1_item_id);
+        w.write_u8(1);
+        w.write_i32(self.reward2_item_id);
+        w.write_i32(self.limit);
+        w.write_i32(self.reference_price); // Java writes 0 for a crop
+        w.write_i32(self.min_price);
+        w.write_i32(self.max_price);
+    }
+}
+
 /// `(start_amount, price)`.
 pub type SeedSetting = (i64, i64);
 /// `(start_amount, price, reward)`.
@@ -68,16 +84,7 @@ pub fn ex_show_seed_setting(manor_id: i32, seeds: &[ManorSettingEntry<SeedSettin
     w.write_i32(manor_id);
     w.write_i32(seeds.len() as i32);
     for s in seeds {
-        w.write_i32(s.item_id);
-        w.write_i32(s.level);
-        w.write_u8(1);
-        w.write_i32(s.reward1_item_id);
-        w.write_u8(1);
-        w.write_i32(s.reward2_item_id);
-        w.write_i32(s.limit);
-        w.write_i32(s.reference_price);
-        w.write_i32(s.min_price);
-        w.write_i32(s.max_price);
+        s.write_catalogue_fields(&mut w);
         let (cur_sales, cur_price) = s.current.unwrap_or((0, 0));
         w.write_i64(cur_sales);
         w.write_i64(cur_price);
@@ -95,16 +102,7 @@ pub fn ex_show_crop_setting(manor_id: i32, crops: &[ManorSettingEntry<CropSettin
     w.write_i32(manor_id);
     w.write_i32(crops.len() as i32);
     for c in crops {
-        w.write_i32(c.item_id);
-        w.write_i32(c.level);
-        w.write_u8(1);
-        w.write_i32(c.reward1_item_id);
-        w.write_u8(1);
-        w.write_i32(c.reward2_item_id);
-        w.write_i32(c.limit);
-        w.write_i32(c.reference_price); // `DefaultCropPrice` (Java writes 0)
-        w.write_i32(c.min_price);
-        w.write_i32(c.max_price);
+        c.write_catalogue_fields(&mut w);
         let (cur_buy, cur_price, cur_reward) = c.current.unwrap_or((0, 0, 0));
         w.write_i64(cur_buy);
         w.write_i64(cur_price);

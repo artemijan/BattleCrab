@@ -122,12 +122,7 @@ pub(crate) fn follow_step(world: &mut World, npc_oid: i32, target_oid: i32) -> b
         return false;
     };
     let range = world.draw_range(50, 100);
-    let (dx, dy, dz) = (
-        f64::from(target.x - me.x),
-        f64::from(target.y - me.y),
-        f64::from(target.z - me.z),
-    );
-    let distance = (dx * dx + dy * dy + dz * dz).sqrt();
+    let distance = me.distance_3d(&target);
     if distance <= f64::from(range) {
         return true;
     }

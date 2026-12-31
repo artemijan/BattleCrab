@@ -15,7 +15,7 @@
 use super::follow::stop_follow;
 use super::movement::chase;
 use super::set_active;
-use super::tactics::{ai_type_of, crowded_on, movement_disabled, shuffle_spot};
+use super::tactics::{ai_type_of, crowded_on, movement_disabled, retreat_from, shuffle_spot};
 use crate::game_loop::combat;
 use crate::game_loop::helpers;
 use crate::game_loop::skills::abnormal;
@@ -110,13 +110,8 @@ fn think_attack(world: &mut World, npc_oid: i32) {
         .map_or(0, |ai| ai.target);
     if target_oid == 0 || helpers::is_alike_dead(world, target_oid) {
         // `npc.stopHating(target)`, then ACTIVE at walking speed.
-        if target_oid != 0
-            && let Some(info) = world
-                .objects
-                .get_component_mut::<AggroList>(&npc_oid)
-                .and_then(|a| a.0.get_mut(&target_oid))
-        {
-            info.hate = 0.0;
+        if target_oid != 0 {
+            super::hate::stop_hating(world, npc_oid, target_oid);
         }
         set_active(world, npc_oid);
         return;
@@ -157,23 +152,7 @@ fn think_attack(world: &mut World, npc_oid: i32) {
     {
         let (dx, dy) = (f64::from(target.x - me.x), f64::from(target.y - me.y));
         if (dx * dx + dy * dy).sqrt() <= 60.0 + combined {
-            let pos_x = if target.x < me.x {
-                me.x + 300
-            } else {
-                me.x - 300
-            };
-            let pos_y = if target.y < me.y {
-                me.y + 300
-            } else {
-                me.y - 300
-            };
-            let pos_z = me.z + 30;
-            if world
-                .geo_of(npc_oid)
-                .can_move_to_target(me.x, me.y, me.z, pos_x, pos_y, pos_z)
-            {
-                super::set_move_to_intention(world, npc_oid, pos_x, pos_y, pos_z);
-            }
+            retreat_from(world, npc_oid, &me, &target);
             return;
         }
     }

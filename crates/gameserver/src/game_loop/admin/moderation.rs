@@ -408,11 +408,7 @@ pub(super) fn admin_punishment(world: &mut World, client_id: u32, object_id: i32
                 send_message(world, client_id, "You must target player!");
                 return;
             };
-            let (name, account) = world
-                .objects
-                .get_component::<Player>(&target)
-                .map(|p| (p.name.clone(), p.account.clone()))
-                .unwrap_or_default();
+            let (name, account) = engine::name_and_account(world, target);
             let ip = player_ip(world, target).unwrap_or_else(|| "null".to_string());
             let hwid = super::helpers::client_for_player(world, target)
                 .and_then(|cid| world.hwids.get(&cid))
@@ -489,6 +485,25 @@ fn punishment_info(world: &mut World, client_id: u32, key: Option<&str>, af: Opt
     );
 }
 
+/// The `<affect> <type>` tokens of a punishment command; the GM is told when
+/// either is no such value.
+fn affect_and_type(
+    world: &World,
+    client_id: u32,
+    af: &str,
+    ty: &str,
+) -> Option<(PunishmentAffect, PunishmentType)> {
+    let (Ok(affect), Ok(ptype)) = (af.parse(), ty.parse()) else {
+        send_message(
+            world,
+            client_id,
+            "Incorrect value specified for affect/punishment type!",
+        );
+        return None;
+    };
+    Some((affect, ptype))
+}
+
 /// `//punishment_add <key> <affect> <type> <minutes> <reason…>`. Java's
 /// `GMAudit.logAction` at the end is the engine's own audit record here.
 pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id: i32, full: &str) {
@@ -524,15 +539,7 @@ pub(super) fn admin_punishment_add(world: &mut World, client_id: u32, object_id:
     let Ok(minutes) = exp.parse::<i32>() else {
         return; // Java's `Integer.parseInt` overflow escapes the handler.
     };
-    let (Some(affect), Some(ptype)) = (
-        af.parse::<PunishmentAffect>().ok(),
-        ty.parse::<PunishmentType>().ok(),
-    ) else {
-        send_message(
-            world,
-            client_id,
-            "Incorrect value specified for affect/punishment type!",
-        );
+    let Some((affect, ptype)) = affect_and_type(world, client_id, af, ty) else {
         return;
     };
     let key = match affect {
@@ -623,15 +630,7 @@ pub(super) fn admin_punishment_remove(
         send_message(world, client_id, "Not enough data specified!");
         return;
     };
-    let (Some(affect), Some(ptype)) = (
-        af.parse::<PunishmentAffect>().ok(),
-        ty.parse::<PunishmentType>().ok(),
-    ) else {
-        send_message(
-            world,
-            client_id,
-            "Incorrect value specified for affect/punishment type!",
-        );
+    let Some((affect, ptype)) = affect_and_type(world, client_id, af, ty) else {
         return;
     };
     let key = if affect == PunishmentAffect::Character {
@@ -1165,12 +1164,7 @@ pub(super) fn admin_serverinfo(world: &World, client_id: u32) {
         .collect();
     let minutes = game_time::game_time_minutes_at(now);
     let (_, _, _, hour, minute, _) = commons::util::civil_from_millis(now);
-    let (h12, ampm) = match hour {
-        0 => (12, "AM"),
-        1..=11 => (hour, "AM"),
-        12 => (12, "PM"),
-        _ => (hour - 12, "PM"),
-    };
+    let (h12, ampm) = super::world_cmds::clock_12h(hour);
     // `GameServer.getStartTime()`: the loop has run `tick` beats of 100 ms.
     let up_minutes = world.tick / 600;
     let uptime = format!(

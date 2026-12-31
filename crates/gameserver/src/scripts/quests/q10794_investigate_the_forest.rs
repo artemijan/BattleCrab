@@ -15,7 +15,6 @@ use crate::game_loop::quests::tables::{
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10793_save_the_souls::{ERTHEIA, MAX_LEVEL, MIN_LEVEL};
-use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10794_InvestigateTheForest";
 
@@ -159,15 +158,8 @@ impl QuestScript for Q10794InvestigateTheForest {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(1) {
-            return;
-        }
-        let count = ctx.get_int(KILL_COUNT) + 1;
-        ctx.set_var(KILL_COUNT, count.to_string());
-        if count >= 100 {
-            ctx.set_cond(1, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
+        if kills::under_way_at(ctx, 1) {
+            kills::count_kill(ctx, KILL_COUNT, 100, 1);
         }
     }
 

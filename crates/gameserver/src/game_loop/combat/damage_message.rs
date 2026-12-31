@@ -138,7 +138,20 @@ fn summon_damage_message(
         };
         helpers::send_sm_bare_to_client(world, client_id, message);
     }
-    // The fury term asks the **owner** for `FACEOFF`.
+    send_npc_hit_line(world, client_id, summon, owner, target, damage);
+}
+
+/// The closing line of an owned NPC's hit, to its owner: "attack blocked", or
+/// what `hitter` did to the target. The fury term asks the **owner** for
+/// `FACEOFF`.
+fn send_npc_hit_line(
+    world: &World,
+    client_id: u32,
+    hitter: i32,
+    owner: i32,
+    target: i32,
+    damage: i32,
+) {
     if (crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
         && !helpers::is_npc(world, target))
         || fury_blocks(world, target, owner)
@@ -150,12 +163,12 @@ fn summon_damage_message(
             client_id,
             sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2,
             &[
-                SmParam::NpcName(npc::npc_id_of(world, summon).unwrap_or(0)),
+                SmParam::NpcName(npc::npc_id_of(world, hitter).unwrap_or(0)),
                 SmParam::Text(target_name(world, target)),
                 SmParam::Int(damage),
                 SmParam::Popup {
                     target,
-                    attacker: summon,
+                    attacker: hitter,
                     damage: -damage,
                 },
             ],
@@ -237,28 +250,7 @@ fn doppelganger_damage_message(world: &World, clone: i32, owner: i32, target: i3
     let Some(client_id) = helpers::client_for_player(world, owner) else {
         return;
     };
-    if (crate::game_loop::skills::abnormal::is_hp_blocked(world, target)
-        && !helpers::is_npc(world, target))
-        || fury_blocks(world, target, owner)
-    {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::THE_ATTACK_HAS_BEEN_BLOCKED);
-    } else {
-        helpers::send_sm_to_client(
-            world,
-            client_id,
-            sm_ids::C1_HAS_INFLICTED_S3_DAMAGE_ON_C2,
-            &[
-                SmParam::NpcName(npc::npc_id_of(world, clone).unwrap_or(0)),
-                SmParam::Text(target_name(world, target)),
-                SmParam::Int(damage),
-                SmParam::Popup {
-                    target,
-                    attacker: clone,
-                    damage: -damage,
-                },
-            ],
-        );
-    }
+    send_npc_hit_line(world, client_id, clone, owner, target, damage);
 }
 
 /// The three-argument `reduceCurrentHp` overrides, after the hit:

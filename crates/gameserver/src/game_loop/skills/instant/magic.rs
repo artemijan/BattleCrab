@@ -408,14 +408,7 @@ pub(in crate::game_loop::skills) fn magical_attack_mp(
         .map(|v| v.max_mp as f64)
         .unwrap_or(0.0);
     // `attacker.isPlayer() && getActiveShappireJewel() != null`.
-    let sapphire_bonus = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&caster_oid)
-        .filter(|_| {
-            world
-                .objects
-                .has_component::<data::model::Player>(&caster_oid)
-        })
+    let sapphire_bonus = crate::game_loop::combat::attack::players_inventory(world, caster_oid)
         .and_then(data::model::brooch_jewel::active_sapphire)
         .map_or(0.0, |j| j.bonus);
     // A perfect block returns 1 before `calcManaDam` reaches its failure

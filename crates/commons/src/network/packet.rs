@@ -25,6 +25,12 @@ impl<'a> PacketReader<'a> {
         Some(slice)
     }
 
+    /// The next field, or the next few as a tuple: `None` when the packet ends
+    /// before the last of them.
+    pub fn read<T: ReadField>(&mut self) -> Option<T> {
+        T::read_from(self)
+    }
+
     pub fn read_i32_array<const N: usize>(&mut self) -> Option<[i32; N]> {
         let mut out = [0i32; N];
         for slot in &mut out {
@@ -95,6 +101,43 @@ impl<'a> PacketReader<'a> {
         Some(String::from_utf16_lossy(&units))
     }
 }
+
+/// What [`PacketReader::read`] reads: one field, or a tuple of them in the
+/// order they stand in the packet.
+pub trait ReadField: Sized {
+    fn read_from(reader: &mut PacketReader) -> Option<Self>;
+}
+
+macro_rules! fields {
+    ($($ty:ty: $read:ident),+ $(,)?) => {
+        $(impl ReadField for $ty {
+            fn read_from(reader: &mut PacketReader) -> Option<Self> {
+                reader.$read()
+            }
+        })+
+    };
+}
+
+fields! {
+    u8: read_u8,
+    i16: read_i16,
+    i32: read_i32,
+    i64: read_i64,
+    f64: read_f64,
+    String: read_string,
+}
+
+macro_rules! field_tuples {
+    ($(($($name:ident),+)),+ $(,)?) => {
+        $(impl<$($name: ReadField),+> ReadField for ($($name,)+) {
+            fn read_from(reader: &mut PacketReader) -> Option<Self> {
+                Some(($($name::read_from(reader)?,)+))
+            }
+        })+
+    };
+}
+
+field_tuples!((A, B), (A, B, C), (A, B, C, D), (A, B, C, D, E));
 
 /// Capacity a fresh [`PacketWriter`] starts with.
 ///

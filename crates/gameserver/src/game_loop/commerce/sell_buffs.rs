@@ -366,21 +366,30 @@ fn build_edit_menu(world: &World, player_oid: i32) -> String {
     sb
 }
 
+/// The `<skillId> <price>` of a seller still setting up, as (skill id, its known
+/// level, price). `None` for a skill they do not know
+/// (`getKnownSkill(skillId) == null`) or a price out of bounds, which is said.
+fn priced_skill(
+    world: &World,
+    client_id: u32,
+    player_oid: i32,
+    args: &[&str],
+) -> Option<(i32, i32, i64)> {
+    if is_selling(world, player_oid) {
+        return None;
+    }
+    let skill_id = nth_arg::<i32>(args, 0)?;
+    let price = nth_arg::<i64>(args, 1)?;
+    let level = known_level(world, player_oid, skill_id)?;
+    price_allowed(world, client_id, price).then_some((skill_id, level, price))
+}
+
 /// `sellbuffaddskill <skillId> <price>` — the price bounds and the list cap are
 /// all checked here, each with Java's own message.
 fn add_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
-    if is_selling(world, player_oid) {
-        return;
-    }
-    let (Some(skill_id), Some(price)) = (nth_arg::<i32>(args, 0), nth_arg::<i64>(args, 1)) else {
+    let Some((skill_id, level, price)) = priced_skill(world, client_id, player_oid, args) else {
         return;
     };
-    if known_level(world, player_oid, skill_id).is_none() {
-        return; // `getKnownSkill(skillId) == null`
-    }
-    if !price_allowed(world, client_id, price) {
-        return;
-    }
     let max_buffs = world.cfg.sell_buffs.max_buffs;
     if sell_list(world, player_oid).len() >= max_buffs {
         send_message(
@@ -399,7 +408,6 @@ fn add_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) 
     if let Some(p) = world.objects.get_component_mut::<Player>(&player_oid) {
         p.sell_buff_list.push((skill_id, price));
     }
-    let level = known_level(world, player_oid, skill_id).unwrap_or(1);
     let name = skill_name(world, skill_id, level);
     send_message(world, client_id, &format!("{name} has been added!"));
     send_buff_choice_menu(world, client_id, player_oid, 0);
@@ -413,18 +421,9 @@ fn add_skill(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) 
 /// count as "all"). Its overflow branch answers "Too big price! Maximum price
 /// is …", so the bounds are meant: the add's checks apply.
 fn change_price(world: &mut World, client_id: u32, player_oid: i32, args: &[&str]) {
-    if is_selling(world, player_oid) {
-        return;
-    }
-    let (Some(skill_id), Some(price)) = (nth_arg::<i32>(args, 0), nth_arg::<i64>(args, 1)) else {
+    let Some((skill_id, level, price)) = priced_skill(world, client_id, player_oid, args) else {
         return;
     };
-    let Some(level) = known_level(world, player_oid, skill_id) else {
-        return;
-    };
-    if !price_allowed(world, client_id, price) {
-        return;
-    }
     let found = world
         .objects
         .get_component_mut::<Player>(&player_oid)

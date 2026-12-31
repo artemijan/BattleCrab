@@ -84,6 +84,17 @@ fn should_curse(world: &World, npc_oid: i32, actor_oid: i32) -> bool {
     level > boss_level + LEVEL_GAP
 }
 
+/// Curses whoever is too high for the boss: petrified for harm done to it,
+/// silenced for help given. `false` when they are not.
+fn curse_overlevelled(world: &mut World, npc_oid: i32, attacker_oid: i32, harmful: bool) -> bool {
+    let due = should_curse(world, npc_oid, attacker_oid);
+    if due {
+        let curse = if harmful { RAID_CURSE2 } else { RAID_CURSE };
+        apply_curse(world, npc_oid, attacker_oid, curse);
+    }
+    due
+}
+
 /// `Attackable.reduceCurrentHp` — an over-levelled attacker is petrified,
 /// a summon as much as a player.
 ///
@@ -91,10 +102,7 @@ fn should_curse(world: &World, npc_oid: i32, actor_oid: i32) -> bool {
 /// this is called **after** the damage lands, and the hit that triggers the
 /// curse still counts.
 pub(crate) fn on_raid_attacked(world: &mut World, npc_oid: i32, attacker_oid: i32) {
-    if !should_curse(world, npc_oid, attacker_oid) {
-        return;
-    }
-    apply_curse(world, npc_oid, attacker_oid, RAID_CURSE2);
+    curse_overlevelled(world, npc_oid, attacker_oid, true);
 }
 
 /// The post-cast check: a player casting **near** a raid boss that is in
@@ -125,16 +133,11 @@ pub(crate) fn on_skill_cast_near_raid(world: &mut World, caster_oid: i32, skill_
         ) {
             continue;
         }
-        if !super::common::in_combat(world, npc_oid) || !should_curse(world, npc_oid, caster_oid) {
-            continue;
+        if super::common::in_combat(world, npc_oid)
+            && curse_overlevelled(world, npc_oid, caster_oid, skill_is_bad)
+        {
+            return; // one curse is enough
         }
-        let curse = if skill_is_bad {
-            RAID_CURSE2
-        } else {
-            RAID_CURSE
-        };
-        apply_curse(world, npc_oid, caster_oid, curse);
-        return; // one curse is enough
     }
 }
 
@@ -156,22 +159,16 @@ pub(crate) fn on_skill_target(
         .objects
         .get_component::<data::model::npc::Npc>(&target_oid)
         .is_some_and(|n| is_raid_template(world, n.npc_id));
-    if !is_raid || !should_curse(world, target_oid, caster_oid) {
+    if !is_raid {
         return;
     }
     let fighting_caster = world
         .objects
         .get_component::<data::model::npc::AggroList>(&target_oid)
         .is_some_and(|a| a.most_hated() == Some(caster_oid));
-    if !skill_is_bad && !fighting_caster {
-        return;
+    if skill_is_bad || fighting_caster {
+        curse_overlevelled(world, target_oid, caster_oid, skill_is_bad);
     }
-    let curse = if skill_is_bad {
-        RAID_CURSE2
-    } else {
-        RAID_CURSE
-    };
-    apply_curse(world, target_oid, caster_oid, curse);
 }
 
 /// `curse.getSkill().applyEffects(attackable, player)` — the **boss** is the

@@ -1,6 +1,6 @@
 //! Character delete and restore, with the refusal reasons Java checks first.
 
-use crate::game_loop::session::ClientSession;
+use crate::game_loop::session::{ClientSession, InLobby, Session};
 use crate::game_loop::world::World;
 use network::client_packets as cp;
 use network::server_packets;
@@ -55,18 +55,26 @@ fn delete_refusal(world: &World, char_id: i32, clan_id: i32) -> Option<i32> {
     })
 }
 
+/// The lobby session of a request about one of its characters, and the slot the
+/// request names.
+fn lobby_and_slot<'w>(
+    world: &'w World,
+    client_id: u32,
+    body: &[u8],
+) -> Option<(&'w Session<InLobby>, i32)> {
+    let slot = cp::session::read_char_slot(body)?;
+    match world.clients.get(&client_id) {
+        Some(ClientSession::InLobby(s)) => Some((s, slot)),
+        _ => None,
+    }
+}
+
 /// Port of `CharacterDelete.runImpl`: mark the slot's character for deletion.
 /// Whatever the outcome, Java ends with `new CharSelectionInfo(account,
 /// playOkID1, 0)`: the list again, with the first slot highlighted. No flood
 /// protector: Java's is commented out on this packet.
 pub(crate) fn handle_character_delete(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(slot) = cp::session::read_char_slot(body) else {
-        return;
-    };
-    let ClientSession::InLobby(s) = (match world.clients.get(&client_id) {
-        Some(cs) => cs,
-        None => return,
-    }) else {
+    let Some((s, slot)) = lobby_and_slot(world, client_id, body) else {
         return;
     };
     let account = s.account().to_string();
@@ -126,13 +134,7 @@ fn reload_list_first_active(world: &mut World, client_id: u32, account: String) 
 /// Port of `CharacterRestore.runImpl`: clear the deletion timer, then send
 /// the list with slot 0 highlighted, as Java does even for an empty slot.
 pub(crate) fn handle_character_restore(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(slot) = cp::session::read_char_slot(body) else {
-        return;
-    };
-    let ClientSession::InLobby(s) = (match world.clients.get(&client_id) {
-        Some(cs) => cs,
-        None => return,
-    }) else {
+    let Some((s, slot)) = lobby_and_slot(world, client_id, body) else {
         return;
     };
     let account = s.account().to_string();

@@ -3,7 +3,6 @@
 
 use crate::game_loop::world::World;
 use data::model::Player;
-use data::model::components;
 use data::model::components::stats::{BaseStats, StatModifiers};
 use data::model::stat_finalize::compose_base_stats_from;
 
@@ -28,12 +27,7 @@ pub(crate) fn compose_base_stats(world: &World, oid: i32) -> Option<BaseStats> {
         .get_or_base(class_id, base_class_id)
         .cloned()
         .unwrap_or_default();
-    let slots = world
-        .objects
-        .get_component::<components::skills::HennaSlots>(&oid)
-        .map(|h| h.0)
-        .unwrap_or_default();
-    let hs = world.data.hennas.stat_sums(&slots);
+    let hs = crate::game_loop::character::henna::worn_stat_sums(world, oid);
     let sets = crate::game_loop::items::armor_sets::set_stat_sums(world, oid);
     let mut base = compose_base_stats_from(&t, &hs, &sets);
     if let Some(mods) = world.objects.get_component::<StatModifiers>(&oid) {

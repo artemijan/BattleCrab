@@ -244,6 +244,20 @@ impl QuestScript for ClanHallManager {
     }
 }
 
+/// The level of its `kind` of function that the hall has bought, 0 without one.
+fn bought_level(ctx: &QuestCtx, hall_id: i32, kind: &str) -> Option<i32> {
+    let func_id = ctx.world.data.residence_functions.id_of_type(kind)?;
+    Some(hall_function::function_level(ctx.world, hall_id, func_id))
+}
+
+/// `<funcId> <funcLv>`, the whole of a button's arguments.
+fn function_and_level(args: &[&str]) -> Option<(i32, i32)> {
+    let [func_id, level] = args else {
+        return None;
+    };
+    Some((func_id.parse().ok()?, level.parse().ok()?))
+}
+
 impl ClanHallManager {
     /// `useFunctions` — the benefits the hall has bought: the summary page,
     /// `teleport`, `buffs` and `items`.
@@ -271,8 +285,7 @@ impl ClanHallManager {
         match verb {
             "teleport" => {
                 // The hall's TELEPORT function level picks the `tel<level>` list.
-                let func_id = ctx.world.data.residence_functions.id_of_type("TELEPORT")?;
-                let level = hall_function::function_level(ctx.world, hall_id, func_id);
+                let level = bought_level(ctx, hall_id, "TELEPORT")?;
                 if level == 0 {
                     // No teleport function bought.
                     return Some("ClanHallManager-noFunction.html".to_string());
@@ -318,8 +331,7 @@ impl ClanHallManager {
                 }
             }
             "buffs" => {
-                let func_id = ctx.world.data.residence_functions.id_of_type("BUFF")?;
-                let level = hall_function::function_level(ctx.world, hall_id, func_id);
+                let level = bought_level(ctx, hall_id, "BUFF")?;
                 if level == 0 {
                     return Some("ClanHallManager-noFunction.html".to_string());
                 }
@@ -440,11 +452,7 @@ impl ClanHallManager {
             // `selectFunction <funcId> <funcLv>` — the confirmation page with
             // its price, or "already set" when that exact level is active.
             "selectFunction" => {
-                if args.len() != 2 {
-                    return None;
-                }
-                let func_id = args[0].parse::<i32>().ok()?;
-                let level = args[1].parse::<i32>().ok()?;
+                let (func_id, level) = function_and_level(&args)?;
                 let template = ctx
                     .world
                     .data
@@ -485,11 +493,7 @@ impl ClanHallManager {
             }
             // Buy a function level: `setFunction <funcId> <funcLv>`.
             "setFunction" => {
-                if args.len() != 2 {
-                    return None;
-                }
-                let func_id = args[0].parse::<i32>().ok()?;
-                let level = args[1].parse::<i32>().ok()?;
+                let (func_id, level) = function_and_level(&args)?;
                 let now = commons::util::now_millis();
                 match hall_function::buy_function(
                     ctx.world, hall_id, ctx.player, func_id, level, now,

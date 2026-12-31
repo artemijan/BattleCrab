@@ -2,6 +2,7 @@
 //! parsing links out of chat and publishing the linked items.
 
 use super::ITEM_LINK_MARKER;
+use crate::game_loop::client::dispatch::report_refused;
 use crate::game_loop::helpers;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
@@ -47,17 +48,11 @@ pub(super) fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &
             return false;
         };
         if !owned.contains(&object_id) {
-            if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_oid)
-            {
-                crate::game_loop::client::dispatch::report_refused(
-                    world,
-                    client_id,
-                    "item-link",
-                    &format!(
-                        "object {sender_oid} tried to publish item {object_id} it does not own"
-                    ),
-                );
-            }
+            report_bad_link(
+                world,
+                sender_oid,
+                &format!("tried to publish item {object_id} it does not own"),
+            );
             return false;
         }
         publish.push(object_id);
@@ -65,15 +60,11 @@ pub(super) fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &
         // Java `pos1 = _text.indexOf(8, pos) + 1` with `pos1 == 0` — i.e. no
         // closing marker — logged as an invalid publish message and dropped.
         let Some(close) = find_char(&chars, ITEM_LINK_MARKER, pos) else {
-            if let Some(client_id) = crate::game_loop::helpers::client_for_player(world, sender_oid)
-            {
-                crate::game_loop::client::dispatch::report_refused(
-                    world,
-                    client_id,
-                    "item-link",
-                    &format!("object {sender_oid} sent an item link with no closing marker"),
-                );
-            }
+            report_bad_link(
+                world,
+                sender_oid,
+                "sent an item link with no closing marker",
+            );
             return false;
         };
         cursor = close + 1;
@@ -83,6 +74,14 @@ pub(super) fn parse_and_publish_item(world: &mut World, sender_oid: i32, text: &
         world.published_items.insert(object_id, sender_oid);
     }
     true
+}
+
+/// Notes a chat line refused for its item link: what `sender_oid` did.
+fn report_bad_link(world: &mut World, sender_oid: i32, what: &str) {
+    if let Some(client_id) = helpers::client_for_player(world, sender_oid) {
+        let detail = format!("object {sender_oid} {what}");
+        report_refused(world, client_id, "item-link", &detail);
+    }
 }
 
 /// `chars[from..].position(needle)`, in `char` units — the port of Java's

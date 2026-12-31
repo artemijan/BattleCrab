@@ -18,7 +18,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Between, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills::{self, killed_var};
 
 pub const QUEST_NAME: &str = "Q10337_SakumsImpact";
 
@@ -74,10 +74,6 @@ const TALK: &[TalkPage] = &[
 
 pub struct Q10337SakumsImpact;
 
-fn killed(npc: i32) -> String {
-    format!("killed_{npc}")
-}
-
 impl QuestScript for Q10337SakumsImpact {
     fn id(&self) -> i32 {
         10337
@@ -121,19 +117,7 @@ impl QuestScript for Q10337SakumsImpact {
             RUIN_BAT => SCAVENGER_BAT,
             id => id,
         };
-        if let Some(&(_, cap)) = COUNTERS.iter().find(|(id, _)| *id == slot) {
-            let n = ctx.get_int(&killed(slot));
-            if n < cap {
-                ctx.set_var(&killed(slot), (n + 1).to_string());
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
-        }
-        if COUNTERS
-            .iter()
-            .all(|&(id, cap)| ctx.get_int(&killed(id)) == cap)
-        {
-            ctx.set_cond(3, true);
-        }
+        kills::count_among(ctx, &COUNTERS, slot, 3);
     }
 
     fn talk_pages(&self) -> &[TalkPage] {
@@ -146,10 +130,10 @@ impl QuestScript for Q10337SakumsImpact {
                 (
                     SKELETON_WARRIOR,
                     false,
-                    ctx.get_int(&killed(SKELETON_WARRIOR)),
+                    ctx.get_int(&killed_var(SKELETON_WARRIOR)),
                 ),
-                (RUIN_IMP, false, ctx.get_int(&killed(RUIN_IMP))),
-                (BAT_LOG_ID, false, ctx.get_int(&killed(SCAVENGER_BAT))),
+                (RUIN_IMP, false, ctx.get_int(&killed_var(RUIN_IMP))),
+                (BAT_LOG_ID, false, ctx.get_int(&killed_var(SCAVENGER_BAT))),
             ];
         }
         Vec::new()

@@ -6,12 +6,12 @@
 //! Both parties to a message may be offline, so nothing here is memory-first:
 //! each change is followed by its `DbCommand` (the clan-warehouse discipline).
 
-use crate::game_loop::helpers::{send_sm_to_player as send_sm, send_to_player};
+use crate::game_loop::helpers::{player_and_fields, send_sm_to_player as send_sm, send_to_player};
 use crate::game_loop::items::item_lock;
 use crate::game_loop::space::zones::in_peace_zone;
 use crate::game_loop::world::World;
 use data::model::inventory::ItemInstance;
-use data::model::mail::MailListRow;
+use data::model::mail::{MailListRow, Message};
 use network::server_packets::{self, MailListView, sm_ids};
 
 mod attachments;
@@ -36,6 +36,37 @@ pub(crate) use store::{
 // ---------------------------------------------------------------------------
 // Small helpers
 // ---------------------------------------------------------------------------
+
+/// The player and the message id a mail packet names; `None` with mail
+/// switched off.
+fn requested_message(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, i32)> {
+    if !world.cfg.general.allow_mail {
+        return None;
+    }
+    player_and_fields::<i32>(world, client_id, body)
+}
+
+/// Whether the message exists and `side` of it, its sender or its receiver, is
+/// `player`. Reaching for somebody else's is punished as `attempt`.
+fn owns_message(
+    world: &mut World,
+    player: i32,
+    message_id: i32,
+    side: fn(&Message) -> i32,
+    attempt: &str,
+) -> bool {
+    let Some(owner) = world.mail.get(message_id).map(side) else {
+        return false;
+    };
+    if owner != player {
+        crate::game_loop::moderation::punishment::illegal_action(
+            world,
+            player,
+            &format!("Player {player} tried to {attempt}!"),
+        );
+    }
+    owner == player
+}
 
 /// Java's `if (!player.isInsideZone(ZoneId.PEACE)) { sendPacket(CANT_SEND_MAIL
 /// _WITH_ATTACHMENTS_OUTSIDE_PEACE_ZONE); return; }` — the gate in front of

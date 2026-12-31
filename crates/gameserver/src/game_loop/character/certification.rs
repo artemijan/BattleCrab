@@ -7,7 +7,6 @@
 
 use crate::game_loop::world::World;
 use data::model::components::player::PlayerVariables;
-use data::model::components::skills::SkillBook;
 
 pub(crate) const SUB_SKILL_LIST: &str = "SubSkillList";
 pub(crate) const DUAL_SKILL_LIST: &str = "DualSkillList";
@@ -17,12 +16,7 @@ pub(crate) fn skill_list(world: &World, player_oid: i32, var: &str) -> Vec<(i32,
     let Some(raw) = crate::game_loop::helpers::player_var(world, player_oid, var) else {
         return Vec::new();
     };
-    raw.split(';')
-        .filter_map(|e| {
-            let (id, level) = e.split_once('-')?;
-            Some((id.trim().parse().ok()?, level.trim().parse().ok()?))
-        })
-        .collect()
+    data::config::common::parse_pairs(raw, '-')
 }
 
 /// The learn's list update: the skill's previous level is replaced in place,
@@ -47,18 +41,7 @@ pub(crate) fn record(
 /// Trandon's `giveSkills(player, type)`.
 fn give_skills(world: &mut World, player_oid: i32, var: &str) -> bool {
     let list = skill_list(world, player_oid, var);
-    let mut changed = false;
-    for (id, level) in list {
-        if world.data.skill_data.get(id, level).is_none() {
-            continue;
-        }
-        if let Some(book) = world.objects.get_component_mut::<SkillBook>(&player_oid)
-            && book.0.insert(id, level) != Some(level)
-        {
-            changed = true;
-        }
-    }
-    changed
+    super::subclass::put_in_book(world, player_oid, list)
 }
 
 /// Trandon's `takeSkills(player, type)`: the listed skills come off, the
@@ -75,10 +58,7 @@ pub(crate) fn take_skills(world: &mut World, player_oid: i32, var: &str) {
         if world.data.skill_data.get(*id, *level).is_none() {
             continue;
         }
-        let known = world
-            .objects
-            .get_component::<SkillBook>(&player_oid)
-            .is_some_and(|b| b.0.contains_key(id));
+        let known = crate::game_loop::skills::known_level(world, player_oid, *id).is_some();
         if known {
             crate::game_loop::skills::remove_player_skill(world, player_oid, *id);
             crate::game_loop::client::shortcuts::remove_skill_shortcuts(world, player_oid, *id);

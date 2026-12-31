@@ -10,17 +10,13 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
+use crate::scripts::quests::q10312_abandoned_gods_creature::choose_gift;
 use crate::scripts::quests::q10315_to_the_prison_of_darkness::QUEST_NAME as PRISON_OF_DARKNESS;
 
 pub const QUEST_NAME: &str = "Q10316_UndecayingMemoryOfThePast";
 
 const OPERA: i32 = 32946;
 const SPEZION: i32 = 25779;
-/// The Corroded Giant's Warsmith's Holder, Reorin's Mold, Arcsmith's Anvil
-/// and Warsmith's Mold.
-const GIANTS_MATERIALS: [(i32, i64); 4] = [(19305, 1), (19306, 1), (19307, 1), (19308, 1)];
-const ENCHANT_ARMOR_R: i32 = 17527;
-const POUCH: i32 = 34861;
 const MIN_LEVEL: i32 = 90;
 
 /// Who may take the quest.
@@ -73,20 +69,11 @@ impl QuestScript for Q10316UndecayingMemoryOfThePast {
             "32946-05.htm" => {
                 ctx.accept_quest()?;
             }
-            "material" | "enchant" | "pouch" if ctx.is_cond(2) => {
-                let gift: &[(i32, i64)] = match event {
-                    "material" => &GIANTS_MATERIALS,
-                    "enchant" => &[(ENCHANT_ARMOR_R, 2)],
-                    _ => &[(POUCH, 2)],
-                };
-                for &(item, count) in gift {
-                    ctx.give_items(item, count);
-                }
-                ctx.add_exp_and_sp(54_093_924, 12_982);
-                ctx.exit_quest(false, true);
+            _ => {
+                let buttons = ["material", "enchant", "pouch"];
+                choose_gift(ctx, event, buttons, (54_093_924, 12_982))?;
                 return Some("32946-09.html".to_string());
             }
-            _ => return None,
         }
         Some(event.to_string())
     }

@@ -60,12 +60,7 @@ impl QuestScript for PlainsOfDion {
         if ctx.npc_script_value() != 0 {
             return;
         }
-        let attacker_name = ctx
-            .world
-            .objects
-            .get_component::<data::model::Player>(&ctx.player)
-            .map(|p| p.name.clone())
-            .unwrap_or_default();
+        let attacker_name = ctx.player_name();
         let i = ctx.roll(5) as usize;
         if i < 2 {
             npc_say_param(ctx.world, ctx.npc, MONSTERS_MSG[i], Some(&attacker_name));

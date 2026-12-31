@@ -23,7 +23,8 @@ pub(crate) mod chase;
 pub(crate) mod door;
 pub(crate) mod interact;
 use ai_target::{
-    cast_target_reachable, gone_target_spot, left_world, set_ai_target, set_player_idle_intention,
+    cast_target_reachable, gone_target_spot, left_world, set_player_idle_intention,
+    set_player_intention,
 };
 use chase::{maybe_move_to_pawn, maybe_move_to_pawn_oid, stop_follow};
 use door::do_door_swing;
@@ -287,10 +288,7 @@ pub(crate) fn attack_intent(
     // click during a cast is not kept for later: `PlayerAI.changeIntention`
     // saves the running intention only when the new one is CAST.
     if crate::game_loop::character::sit_stand::is_resting(world, object_id)
-        || crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
-        || world
-            .objects
-            .has_component::<components::combat::Casting>(&object_id)
+        || crate::game_loop::skills::abnormal::skills_disabled_or_casting(world, object_id)
         || crate::game_loop::skills::abnormal::is_control_blocked(world, object_id)
     {
         helpers::send_action_failed(world, client_id);
@@ -299,32 +297,21 @@ pub(crate) fn attack_intent(
     // Already attacking this very target: `clientActionFailed()` and nothing
     // else ("else client freezes until cancel target") — the running chase and
     // swing loop are left as they are.
-    if world
-        .objects
-        .get_component::<components::combat::Intent>(&object_id)
-        .is_some_and(|i| {
-            matches!(i.0, PlayerIntent::Attack { target_object_id: t } if t == target_object_id)
-        })
-    {
+    if is_attacking(world, object_id, target_object_id) {
         helpers::send_action_failed(world, client_id);
         return;
     }
-    stop_follow(world, object_id);
     // A new ATTACK intention thinks (`onIntentionAttack` → THINK), a held
     // non-attack-weapon refusal included.
-    world
-        .objects
-        .remove_component::<components::combat::AttackDormant>(&object_id);
-    world
-        .objects
-        .remove_component::<components::combat::MoveToIntent>(&object_id);
-    world.objects.add_components(
-        &object_id,
-        components::combat::Intent(PlayerIntent::Attack { target_object_id }),
-    );
-    set_ai_target(world, object_id, target_object_id);
     // Think immediately — first swing shouldn't wait for the next tick.
-    player_attack_think(world, object_id);
+    resume_attack_intent(world, object_id, target_object_id);
+}
+
+/// Whether the player's running intention is the attack on `target_object_id`.
+fn is_attacking(world: &World, object_id: i32, target_object_id: i32) -> bool {
+    world.comp_is::<components::combat::Intent>(object_id, |i| {
+        i.0 == PlayerIntent::Attack { target_object_id }
+    })
 }
 
 /// `Creature.onForcedAttack`'s NPC gate: the target `canBeAttacked()`
@@ -348,20 +335,13 @@ fn forced_npc_attack_allowed(world: &World, attacker_oid: i32, target_oid: i32) 
 /// `nextAction` continuation. Distinct from [`start_attack_intent`], which is
 /// the click path and re-runs the click-time gates (peace zone, the refusal
 /// packets); by the time a cast has landed those have already been decided, so
-/// this only sets the intent and thinks once.
+/// this only sets the intent and thinks once — as the click path does too,
+/// past its gates.
 pub(crate) fn resume_attack_intent(world: &mut World, object_id: i32, target_object_id: i32) {
-    stop_follow(world, object_id);
     world
         .objects
         .remove_component::<components::combat::AttackDormant>(&object_id);
-    world
-        .objects
-        .remove_component::<components::combat::MoveToIntent>(&object_id);
-    world.objects.add_components(
-        &object_id,
-        components::combat::Intent(PlayerIntent::Attack { target_object_id }),
-    );
-    set_ai_target(world, object_id, target_object_id);
+    set_player_intention(world, object_id, PlayerIntent::Attack { target_object_id });
     player_attack_think(world, object_id);
 }
 
@@ -557,12 +537,7 @@ fn player_attack_think(world: &mut World, object_id: i32) {
         if world
             .objects
             .has_component::<components::combat::Casting>(&object_id)
-            || !world
-                .objects
-                .get_component::<components::combat::Intent>(&object_id)
-                .is_some_and(|i| {
-                    matches!(i.0, PlayerIntent::Attack { target_object_id: t } if t == target_object_id)
-                })
+            || !is_attacking(world, object_id, target_object_id)
         {
             return;
         }
@@ -787,11 +762,8 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
             // the queued skill" — short of it the skill is forgotten and the
             // attack goes on.
             if !after_cast {
-                let level = world
-                    .objects
-                    .get_component::<components::skills::SkillBook>(&object_id)
-                    .and_then(|b| b.0.get(&skill_id).copied())
-                    .unwrap_or(1);
+                let level =
+                    crate::game_loop::skills::known_level(world, object_id, skill_id).unwrap_or(1);
                 let needed = world
                     .data
                     .skill_data
@@ -807,13 +779,7 @@ pub(crate) fn run_queued_action(world: &mut World, object_id: i32, after_cast: b
                 // "Recharge shots": `if (!isChargedShot(SOULSHOTS) &&
                 // !isChargedShot(BLESSED_SOULSHOTS)) rechargeShots(true,
                 // false, false)` before the queued skill goes off.
-                if !world
-                    .objects
-                    .get_component::<data::model::Player>(&object_id)
-                    .is_some_and(|p| p.is_charged_shot(data::model::ShotType::Soulshots))
-                {
-                    crate::game_loop::items::recharge_shots(world, object_id, true, false, false);
-                }
+                super::attack::recharge_soulshots(world, object_id);
             }
             crate::game_loop::skills::cast::use_magic(
                 world, client_id, object_id, skill_id, ctrl, shift,

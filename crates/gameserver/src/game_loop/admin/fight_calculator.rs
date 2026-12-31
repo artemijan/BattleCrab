@@ -36,6 +36,27 @@ pub(super) fn admin_fight_calculator(
     }
 }
 
+/// The page of all mobs of `level`, each a link back to the command with that
+/// mob picked; `picks` gives the two ids the link carries.
+fn mob_choice(
+    npc_data: &data::npc_data::NpcData,
+    level: i32,
+    which: &str,
+    (lvl1, lvl2): (i32, i32),
+    picks: impl Fn(i32) -> (i32, i32),
+) -> String {
+    let mut sb = format!("<html><title>Select {which} mob to fight</title><body><table>");
+    for n in npc_data.all_of_level(level) {
+        let (mid1, mid2) = picks(n.id);
+        sb.push_str(&format!(
+            "<tr><td><a action=\"bypass -h admin_fight_calculator lvl1 {lvl1} lvl2 {lvl2} mid1 {mid1} mid2 {mid2}\">{}</a></td></tr>",
+            n.name
+        ));
+    }
+    sb.push_str("</table></body></html>");
+    sb
+}
+
 /// `handleStart`: `lvl1 <n> lvl2 <n> mid1 <id> mid2 <id>` pairs, in any order;
 /// a value that isn't a number counts as 0.
 fn handle_start(world: &World, client_id: u32, args: &[&str]) {
@@ -64,25 +85,9 @@ fn handle_start(world: &World, client_id: u32, args: &[&str]) {
             n1.id, n2.id, n1.name, n2.name, n1.id, n2.id
         )
     } else if lvl1 != 0 && npc1.is_none() {
-        let mut sb = String::from("<html><title>Select first mob to fight</title><body><table>");
-        for n in npc_data.all_of_level(lvl1) {
-            sb.push_str(&format!(
-                "<tr><td><a action=\"bypass -h admin_fight_calculator lvl1 {lvl1} lvl2 {lvl2} mid1 {} mid2 {mid2}\">{}</a></td></tr>",
-                n.id, n.name
-            ));
-        }
-        sb.push_str("</table></body></html>");
-        sb
+        mob_choice(npc_data, lvl1, "first", (lvl1, lvl2), |id| (id, mid2))
     } else if lvl2 != 0 && npc2.is_none() {
-        let mut sb = String::from("<html><title>Select second mob to fight</title><body><table>");
-        for n in npc_data.all_of_level(lvl2) {
-            sb.push_str(&format!(
-                "<tr><td><a action=\"bypass -h admin_fight_calculator lvl1 {lvl1} lvl2 {lvl2} mid1 {mid1} mid2 {}\">{}</a></td></tr>",
-                n.id, n.name
-            ));
-        }
-        sb.push_str("</table></body></html>");
-        sb
+        mob_choice(npc_data, lvl2, "second", (lvl1, lvl2), |id| (mid1, id))
     } else {
         "<html><title>Select mobs to fight</title><body><table><tr><td>First</td><td>Second</td></tr>\
          <tr><td><edit var=\"lvl1\" width=80></td><td><edit var=\"lvl2\" width=80></td></tr></table>\
@@ -113,12 +118,7 @@ fn simulate(world: &mut World, a: i32, b: i32) -> Option<Tally> {
     let weapon_type =
         crate::game_loop::combat::ranged::equipped_weapon_type(world, a).unwrap_or_default();
     let position = get_position(att.x, att.y, def.x, def.y, def.heading);
-    let condition = world.data.hit_condition_bonus.condition_bonus(
-        att.z,
-        def.z,
-        position,
-        data::model::game_time::is_night_at(world.now_millis()),
-    );
+    let condition = crate::game_loop::combat::hit_condition(world, &att, &def, position);
     let mut t = Tally::default();
     for _ in 0..ROUNDS {
         let miss = formulas::physical::calc_hit_miss(

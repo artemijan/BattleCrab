@@ -230,8 +230,7 @@ pub(crate) fn build_save_data(world: &World, object_id: i32) -> Option<db::Playe
         items.extend(pi.to_rows());
     }
     let skill_enchants = world
-        .objects
-        .get_component::<data::model::components::skills::SkillEnchants>(&object_id)
+        .comp_opt::<data::model::components::skills::SkillEnchants>(object_id)
         .map(|e| e.0.clone())
         .unwrap_or_default();
     let transform_granted = world

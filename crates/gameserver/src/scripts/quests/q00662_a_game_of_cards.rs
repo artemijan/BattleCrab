@@ -98,6 +98,38 @@ fn card_glyph(v: i32) -> &'static str {
     }
 }
 
+/// Java's `i6` for a hand: each card in turn is compared with those after it,
+/// and one that has matched (Java's `i8`) is out from then on. The first group of
+/// equal cards counts in tens and the second in ones.
+fn count_matches(hand: [i32; 5]) -> i32 {
+    if !hand.iter().all(|card| (1..=14).contains(card)) {
+        return 0;
+    }
+    let mut count = 0;
+    let mut cards = hand.map(Some);
+    for first in 0..4 {
+        let card = cards[first];
+        let worth = if count % 100 < 10 {
+            10
+        } else if count % 10 == 0 {
+            1
+        } else {
+            break;
+        };
+        if card.is_none() {
+            continue;
+        }
+        for other in cards[first + 1..]
+            .iter_mut()
+            .filter(|other| **other == card)
+        {
+            count += worth;
+            *other = None;
+        }
+    }
+    count
+}
+
 pub struct Q00662AGameOfCards;
 
 impl Q00662AGameOfCards {
@@ -179,102 +211,8 @@ impl Q00662AGameOfCards {
     /// two decimal digits count the two largest match-groups (so 40 = four of a
     /// kind, 30 = trips, 21/12 = two pair, 20 = ..., 10 = one pair, 0 = high card).
     /// Returns the result html filename.
-    // `i8` (the match bookkeeping) is written on the final comparisons but not
-    // read again — kept as-is to mirror the Java line-for-line.
-    #[allow(unused_assignments)]
-    fn score(
-        &self,
-        ctx: &mut QuestCtx,
-        i1: i32,
-        i2: i32,
-        i3: i32,
-        i4: i32,
-        i5: i32,
-    ) -> &'static str {
-        let mut i6 = 0;
-        let mut i8 = 0;
-        if (1..=14).contains(&i1)
-            && (1..=14).contains(&i2)
-            && (1..=14).contains(&i3)
-            && (1..=14).contains(&i4)
-            && (1..=14).contains(&i5)
-        {
-            if i1 == i2 {
-                i6 += 10;
-                i8 += 8;
-            }
-            if i1 == i3 {
-                i6 += 10;
-                i8 += 4;
-            }
-            if i1 == i4 {
-                i6 += 10;
-                i8 += 2;
-            }
-            if i1 == i5 {
-                i6 += 10;
-                i8 += 1;
-            }
-            if (i6 % 100) < 10 {
-                if (i8 % 16) < 8 {
-                    if (i8 % 8) < 4 && i2 == i3 {
-                        i6 += 10;
-                        i8 += 4;
-                    }
-                    if (i8 % 4) < 2 && i2 == i4 {
-                        i6 += 10;
-                        i8 += 2;
-                    }
-                    if (i8 % 2) < 1 && i2 == i5 {
-                        i6 += 10;
-                        i8 += 1;
-                    }
-                }
-            } else if (i6 % 10) == 0 && (i8 % 16) < 8 {
-                if (i8 % 8) < 4 && i2 == i3 {
-                    i6 += 1;
-                    i8 += 4;
-                }
-                if (i8 % 4) < 2 && i2 == i4 {
-                    i6 += 1;
-                    i8 += 2;
-                }
-                if (i8 % 2) < 1 && i2 == i5 {
-                    i6 += 1;
-                    i8 += 1;
-                }
-            }
-            if (i6 % 100) < 10 {
-                if (i8 % 8) < 4 {
-                    if (i8 % 4) < 2 && i3 == i4 {
-                        i6 += 10;
-                        i8 += 2;
-                    }
-                    if (i8 % 2) < 1 && i3 == i5 {
-                        i6 += 10;
-                        i8 += 1;
-                    }
-                }
-            } else if (i6 % 10) == 0 && (i8 % 8) < 4 {
-                if (i8 % 4) < 2 && i3 == i4 {
-                    i6 += 1;
-                    i8 += 2;
-                }
-                if (i8 % 2) < 1 && i3 == i5 {
-                    i6 += 1;
-                    i8 += 1;
-                }
-            }
-            if (i6 % 100) < 10 {
-                if (i8 % 4) < 2 && (i8 % 2) < 1 && i4 == i5 {
-                    i6 += 10;
-                    i8 += 1;
-                }
-            } else if (i6 % 10) == 0 && (i8 % 4) < 2 && (i8 % 2) < 1 && i4 == i5 {
-                i6 += 1;
-                i8 += 1;
-            }
-        }
+    fn score(&self, ctx: &mut QuestCtx, hand: [i32; 5]) -> &'static str {
+        let i6 = count_matches(hand);
         ctx.set_var("ExMemoState", "0");
         ctx.set_var("v1", "0");
         match i6 {
@@ -415,7 +353,7 @@ impl QuestScript for Q00662AGameOfCards {
                     Some(ctx.get_htm("30845-12.html"))
                 } else {
                     // All five up: score, pay out, and show the result.
-                    let file = self.score(ctx, i1, i2, i3, i4, i5);
+                    let file = self.score(ctx, [i1, i2, i3, i4, i5]);
                     Some(ctx.get_htm(file))
                 };
                 result.map(|html| self.render_cards(html, [i1, i2, i3, i4, i5], i9))

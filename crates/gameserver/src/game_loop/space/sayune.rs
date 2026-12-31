@@ -211,11 +211,8 @@ pub(crate) fn handle_request_fly_move_start(world: &mut World, client_id: u32) {
 
 /// `RequestFlyMove.runImpl` — the next hop, or the branch picked at a junction.
 pub(crate) fn handle_request_fly_move(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(object_id) = helpers::player_of(world, client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(location_id) = r.read_i32() else {
+    let Some((object_id, location_id)) = helpers::player_and_fields::<i32>(world, client_id, body)
+    else {
         return;
     };
     if !world.objects.has_component::<SayuneRequest>(&object_id) {

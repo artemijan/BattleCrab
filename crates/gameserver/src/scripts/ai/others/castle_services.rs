@@ -115,6 +115,13 @@ fn npc_param(ctx: &QuestCtx, name: &str) -> i32 {
         .map_or(0, |t| t.ai_param_i32(name, 0))
 }
 
+/// Sends the player to the place the NPC's template names `pos_x<suffix>`,
+/// `pos_y<suffix>` and `pos_z<suffix>`.
+fn teleport_to_param(ctx: &mut QuestCtx, suffix: &str) {
+    let [x, y, z] = ["x", "y", "z"].map(|axis| npc_param(ctx, &format!("pos_{axis}{suffix}")));
+    ctx.teleport_to(x, y, z);
+}
+
 // ---------------------------------------------------------------------------
 // CastleBlacksmith
 // ---------------------------------------------------------------------------
@@ -478,12 +485,7 @@ impl QuestScript for CastleDoorManager {
                     return Some(format!("{base}-no.html"));
                 };
                 let suffix = if arg == "1" { "01" } else { "02" };
-                let (x, y, z) = (
-                    npc_param(ctx, &format!("pos_x{suffix}")),
-                    npc_param(ctx, &format!("pos_y{suffix}")),
-                    npc_param(ctx, &format!("pos_z{suffix}")),
-                );
-                ctx.teleport_to(x, y, z);
+                teleport_to_param(ctx, suffix);
                 None
             }
             _ => None,
@@ -696,12 +698,7 @@ impl QuestScript for CastleTeleporter {
                 } else {
                     format!("{n}3")
                 };
-                let (x, y, z) = (
-                    npc_param(ctx, &format!("pos_x{suffix}")),
-                    npc_param(ctx, &format!("pos_y{suffix}")),
-                    npc_param(ctx, &format!("pos_z{suffix}")),
-                );
-                ctx.teleport_to(x, y, z);
+                teleport_to_param(ctx, &suffix);
                 None
             }
             _ => None,

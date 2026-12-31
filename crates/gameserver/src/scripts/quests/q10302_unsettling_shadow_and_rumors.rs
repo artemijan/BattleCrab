@@ -5,7 +5,9 @@
 
 use crate::game_loop::quests::tables::{
     Cond::{Finished, MinLevel},
-    StartRule, TalkPage,
+    StartRule,
+    Step::{self, ExpSp, Finish, Give},
+    TalkPage,
     When::{At, Between, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
@@ -26,6 +28,28 @@ const MIN_LEVEL: i32 = 88;
 pub(in crate::scripts) fn chosen_stone(event: &str) -> Option<i32> {
     let stone = event.strip_prefix("giveReward_")?.parse().ok()?;
     (9546..=9551).contains(&stone).then_some(stone)
+}
+
+/// The end of this quest and of Unstoppable Futile Efforts (10305) at `cond`:
+/// `adena`, fifteen of the [`chosen_stone`] and the `rest`, then `page`. A player
+/// below the level of both is told so; `None` for another event or step.
+pub(in crate::scripts) fn pay_in_stones(
+    ctx: &mut QuestCtx,
+    event: &str,
+    cond: i32,
+    (adena, rest): (i64, &[Step]),
+    page: &str,
+) -> Option<String> {
+    let stone = chosen_stone(event)?;
+    if !ctx.is_cond(cond) {
+        return None;
+    }
+    if ctx.player_level() < MIN_LEVEL {
+        return Some(ctx.no_quest_level_reward_html());
+    }
+    ctx.give_adena(adena, false);
+    ctx.give_items(stone, 15);
+    ctx.run(rest).or_else(|| Some(page.to_string()))
 }
 
 /// Who may take the quest.
@@ -90,19 +114,8 @@ impl QuestScript for Q10302UnsettlingShadowAndRumors {
             "32902-02.html" if ctx.is_cond(4) => ctx.set_cond(5, true),
             "32894-06.html" if ctx.is_cond(5) => ctx.set_cond(6, true),
             _ => {
-                let stone = chosen_stone(event)?;
-                if !ctx.is_cond(6) {
-                    return None;
-                }
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.give_adena(2_177_190, false);
-                ctx.give_items(stone, 15);
-                ctx.give_items(OLD_ROLL_OF_PAPER, 1);
-                ctx.add_exp_and_sp(6_728_850, 1_614);
-                ctx.exit_quest(false, true);
-                return Some("32898-08.html".to_string());
+                let rest = &[Give(OLD_ROLL_OF_PAPER, 1), ExpSp(6_728_850, 1_614), Finish];
+                return pay_in_stones(ctx, event, 6, (2_177_190, rest), "32898-08.html");
             }
         }
         Some(event.to_string())

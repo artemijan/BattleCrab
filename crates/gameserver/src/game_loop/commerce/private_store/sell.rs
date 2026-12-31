@@ -220,17 +220,8 @@ fn sell_list_line(
         return None;
     }
     let t = world.data.item_data.get(item.item_id)?;
-    let gm_exempt = world.cfg.general.gm_trade_restricted_items
-        && crate::game_loop::helpers::is_gm(world, owner);
-    if !(crate::game_loop::items::item_lock::is_tradeable(world, &item, t) || gm_exempt)
-        || t.is_quest_item
-    {
-        return None;
-    }
-    if !crate::game_loop::items::item_lock::can_manipulate(world, owner, item.item_id) {
-        return None;
-    }
-    if count <= 0
+    if !item_lock::may_be_offered(world, owner, &item, t)
+        || count <= 0
         || count > item.count
         || (!t.is_stackable && count > 1)
         || world.cfg.character.max_adena / count < price

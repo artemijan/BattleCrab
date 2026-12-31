@@ -169,6 +169,25 @@ pub(crate) fn side_counts(world: &World, castle_id: i32) -> (usize, usize) {
     (siege.attacker_count(), siege.defender_count() + pending)
 }
 
+/// `Siege.saveSiegeClan`: the clan joins the castle's roster, an attacker as
+/// `Attacker`, a defender as `DefenderPending`, and the row is persisted. No
+/// check is made here.
+pub(crate) fn add_clan(world: &mut World, castle_id: i32, clan_id: i32, attacker: bool) {
+    let kind = if attacker {
+        SiegeClanType::Attacker
+    } else {
+        SiegeClanType::DefenderPending
+    };
+    if let Some(siege) = world.sieges.get_mut(&castle_id) {
+        siege.add_clan(clan_id, kind);
+    }
+    let _ = world.db.send(DbCommand::SaveSiegeClan {
+        castle_id,
+        clan_id,
+        kind: kind.as_db(),
+    });
+}
+
 /// Register a clan for a siege (Java `registerAttacker`/`registerDefender`). On
 /// [`RegisterOutcome::Approved`] the clan is added — attackers as `Attacker`,
 /// defenders as `DefenderPending` (awaiting the owner's approval) — and the row
@@ -184,19 +203,7 @@ pub(crate) fn register(
     if outcome != RegisterOutcome::Approved {
         return outcome;
     }
-    let kind = if attacker {
-        SiegeClanType::Attacker
-    } else {
-        SiegeClanType::DefenderPending
-    };
-    if let Some(siege) = world.sieges.get_mut(&castle_id) {
-        siege.add_clan(clan_id, kind);
-    }
-    let _ = world.db.send(DbCommand::SaveSiegeClan {
-        castle_id,
-        clan_id,
-        kind: kind.as_db(),
-    });
+    add_clan(world, castle_id, clan_id, attacker);
     RegisterOutcome::Approved
 }
 

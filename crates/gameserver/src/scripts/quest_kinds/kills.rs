@@ -1,14 +1,16 @@
 //! Kill-count steps shared by many quests.
 
 use crate::game_loop::quests::QuestCtx;
+use commons::util::lookup;
 use network::server_packets::quest_sounds;
 
 /// One more kill on the quest variable `var`: at `needed` the quest moves to
 /// `next_cond` (with its own sound), short of it the item sound plays.
 ///
 /// Callers: [`count_kill_at`], Embryo in the Swamp of Screams (10410) and
-/// Embryo in the Forest of the Dead (10413), Blackbird's Name Value (10839)
-/// and Time to Recover (10840).
+/// Embryo in the Forest of the Dead (10413), Blackbird's Name Value (10839),
+/// Time to Recover (10840), The Voice of Authority (10389), Hit and Run (10446), Train Like the Real Thing
+/// (10541), Investigate the Forest (10794) and Crossing Fate (10797).
 pub(in crate::scripts) fn count_kill(ctx: &mut QuestCtx, var: &str, needed: i32, next_cond: i32) {
     let count = ctx.get_int(var) + 1;
     ctx.set_var(var, count.to_string());
@@ -21,14 +23,125 @@ pub(in crate::scripts) fn count_kill(ctx: &mut QuestCtx, var: &str, needed: i32,
 
 /// [`count_kill`] for a started quest at `cond`, moving it to `cond + 1`.
 ///
-/// Callers: In Search of the Eye of Argos (10416), A Mercenary Helper
-/// (10790), Save the Souls (10793) at cond 1; Certification of Value (10353),
+/// Callers: Report on the Situation at the Ruins (10366), In Search of the Eye
+/// of Argos (10416), A Mercenary Helper (10790), Save the Souls (10793) at cond 1; Certification of Value (10353),
 /// Recertification of Value (482) at cond 2.
 pub(in crate::scripts) fn count_kill_at(ctx: &mut QuestCtx, cond: i32, var: &str, needed: i32) {
-    if !ctx.has_qs() || !ctx.is_started() || !ctx.is_cond(cond) {
+    if under_way_at(ctx, cond) {
+        count_kill(ctx, var, needed, cond + 1);
+    }
+}
+
+/// Whether the player's quest is started and stands at `cond`.
+pub(in crate::scripts) fn under_way_at(ctx: &QuestCtx, cond: i32) -> bool {
+    ctx.has_qs() && ctx.is_started() && ctx.is_cond(cond)
+}
+
+/// One more on the counter `var`, which stops at `cap`, and what it stands at
+/// now. The item sound plays for each one that counts.
+pub(in crate::scripts) fn count_up_to(ctx: &mut QuestCtx, var: &str, cap: i32) -> i32 {
+    let count = ctx.get_int(var);
+    if count >= cap {
+        return count;
+    }
+    ctx.set_var(var, (count + 1).to_string());
+    ctx.play_sound(quest_sounds::ITEMGET);
+    count + 1
+}
+
+/// The variable that counts the kills of `npc_id` in the quests that name it
+/// after the monster.
+pub(in crate::scripts) fn killed_var(npc_id: i32) -> String {
+    format!("killed_{npc_id}")
+}
+
+/// One more kill of `npc_id` on its [`killed_var`], up to its cap in
+/// `counters`; with all of them full the quest moves to `next_cond`.
+///
+/// Callers: Request to Find Sakum (10335), Sakum's Impact (10337), Divided
+/// Sakum, Poslof (10358), Mutual Benefit (10394).
+pub(in crate::scripts) fn count_among(
+    ctx: &mut QuestCtx,
+    counters: &[(i32, i32)],
+    npc_id: i32,
+    next_cond: i32,
+) {
+    if let Some(cap) = lookup(counters, npc_id) {
+        count_up_to(ctx, &killed_var(npc_id), cap);
+    }
+    let full = |&(id, cap): &(i32, i32)| ctx.get_int(&killed_var(id)) == cap;
+    if counters.iter().all(full) {
+        ctx.set_cond(next_cond, true);
+    }
+}
+
+/// One more kill on `var` without a sound of its own; at `needed` the quest
+/// moves to `next_cond`, and nothing counts any more.
+///
+/// Callers: An Orc in Love (10761), A Weakened Barrier (10780).
+pub(in crate::scripts) fn count_silently(
+    ctx: &mut QuestCtx,
+    var: &str,
+    needed: i32,
+    next_cond: i32,
+) {
+    let kills = ctx.get_int(var) + 1;
+    if kills > needed {
         return;
     }
-    count_kill(ctx, var, needed, cond + 1);
+    ctx.set_var(var, kills.to_string());
+    if kills == needed {
+        ctx.set_cond(next_cond, true);
+    }
+}
+
+/// One more on the memo state of a quest at cond 1, which moves to cond 2 at
+/// `needed`. The log follows every one of them.
+///
+/// Callers: Eva's Blessing (828), The Way of the Giant's Pawn (830).
+pub(in crate::scripts) fn count_in_memo(ctx: &mut QuestCtx, needed: i32) {
+    if !ctx.is_cond(1) {
+        return;
+    }
+    let count = ctx.memo_state() + 1;
+    ctx.set_memo_state(count);
+    if count >= needed {
+        ctx.set_cond(2, true);
+    }
+    ctx.send_npc_log_list();
+}
+
+/// One more kill on `var` while a mission of one of `sizes` sizes is under way
+/// (`cond` 2 for the smallest, and up): that `cond`, and the count.
+///
+/// Callers: the faction dailies and the supply missions.
+pub(in crate::scripts) fn count_for_mission(
+    ctx: &mut QuestCtx,
+    sizes: i32,
+    var: &str,
+) -> Option<(i32, i32)> {
+    let cond = ctx.cond();
+    if !(2..2 + sizes).contains(&cond) {
+        return None;
+    }
+    let killed = ctx.get_int(var) + 1;
+    ctx.set_var(var, killed.to_string());
+    Some((cond, killed))
+}
+
+/// Another monster comes where the npc fell, for two minutes, and goes for the
+/// player.
+///
+/// Callers: Disparaging the Phantoms (930), Memories of the Wind (931), Energy
+/// of Sadness and Anger (10832).
+pub(in crate::scripts) fn call_avenger(ctx: &mut QuestCtx, npc_id: i32) {
+    let Some((x, y, z, _)) = ctx.npc_location(ctx.npc) else {
+        return;
+    };
+    if let Some(avenger) = ctx.add_spawn(npc_id, (x, y, z, 0), true, 120_000, 0) {
+        let player = ctx.player;
+        ctx.npc_attack_player_desire(avenger, player);
+    }
 }
 
 /// Every member of the killer's party at cond 1 moves to cond 2, wherever

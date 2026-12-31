@@ -27,7 +27,7 @@ use syn::visit::{self, Visit};
 /// not groups: one more paste of what is already copied counts too.
 /// **They only go down**: give a new copy one owner, and lower the number when
 /// a group is gone.
-const LIMIT_CODE: usize = 844;
+const LIMIT_CODE: usize = 0;
 const LIMIT_TESTS: usize = 1376;
 
 /// Shorter pieces than this are how the language is written, not copies.

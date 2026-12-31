@@ -11,7 +11,6 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
-use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10366_ReportOnTheSituationAtTheRuins";
 
@@ -88,16 +87,7 @@ impl QuestScript for Q10366ReportOnTheSituationAtTheRuins {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        if !ctx.has_qs() || !ctx.is_cond(1) {
-            return;
-        }
-        let kills = ctx.get_int(KILL_COUNT_VAR) + 1;
-        ctx.set_var(KILL_COUNT_VAR, kills.to_string());
-        if kills >= 40 {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill_at(ctx, 1, KILL_COUNT_VAR, 40);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

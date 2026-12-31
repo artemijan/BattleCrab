@@ -2,6 +2,7 @@
 //! `RequestResetNickname`: a player's title and its color.
 
 use crate::game_loop::character::player_info::broadcast_user_info;
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::net::broadcast;
 use crate::game_loop::world::World;
 use data::item_data::kinds::ItemHandler;
@@ -29,11 +30,8 @@ const RESET_COLOR: i32 = 0xFFFF77;
 /// `RequestChangeNicknameColor`: one `NicknameColor` item buys a title and
 /// one of [`COLORS`].
 pub(crate) fn handle_request_change_nickname_color(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(color), Some(title), Some(item_id)) = (r.read_i32(), r.read_string(), r.read_i32())
+    let Some((player, (color, title, item_id))) =
+        player_and_fields::<(i32, String, i32)>(world, client_id, body)
     else {
         return;
     };

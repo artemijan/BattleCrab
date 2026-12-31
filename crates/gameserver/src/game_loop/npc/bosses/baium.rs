@@ -722,14 +722,7 @@ pub(crate) fn manage_skills(world: &mut World, baium_oid: i32) -> Option<(i32, i
 /// whole decision procedure with no caller. Casting on the boss himself is not
 /// applicable here (all five of Baium's are target-cast).
 pub(crate) fn manage_and_cast(world: &mut World, baium_oid: i32) {
-    // `isCastingNow() || isCoreAIDisabled() || !isInCombat()`.
-    if crate::game_loop::helpers::is_dead(world, baium_oid)
-        || world
-            .objects
-            .has_component::<data::model::components::combat::Casting>(&baium_oid)
-        || world.objects.has_component::<CoreAiDisabled>(&baium_oid)
-        || !super::common::in_combat(world, baium_oid)
-    {
+    if !super::common::may_choose_skill(world, baium_oid) {
         return;
     }
     let Some((target, skill_id)) = manage_skills(world, baium_oid) else {

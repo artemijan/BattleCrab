@@ -306,11 +306,9 @@ pub(crate) fn handle_social(world: &mut World, antharas_oid: i32) {
     broadcast_to_lair(world, &pkt);
 }
 
-/// `S1_YOU_CANNOT_HOPE_TO_DEFEAT_ME_WITH_YOUR_MEAGER_STRENGTH`.
-const HERO_GREETING: i32 = 1_000_520;
 /// `getVisibleObjectsInRange(npc, Player.class, 4000)` — who he looks for a
 /// hero among.
-const HERO_RANGE: i64 = 4_000;
+const HERO_RANGE: f64 = 4_000.0;
 
 /// `START_MOVE` — the cinematic is over: Antharas takes his AI back, names a
 /// hero standing within 4000 to the lair, and walks into the lair.
@@ -324,24 +322,9 @@ fn start_move(world: &mut World, antharas_oid: i32) {
     {
         let near: Vec<i32> = world
             .in_game_player_oids()
-            .filter(|&p| {
-                maybe_position(world, p).is_some_and(|q| {
-                    let (dx, dy, dz) = (
-                        (q.x - me.x) as i64,
-                        (q.y - me.y) as i64,
-                        (q.z - me.z) as i64,
-                    );
-                    dx * dx + dy * dy + dz * dz <= HERO_RANGE * HERO_RANGE
-                })
-            })
+            .filter(|&p| maybe_position(world, p).is_some_and(|q| q.distance_3d(&me) <= HERO_RANGE))
             .collect();
-        if let Some(hero) = super::common::first_hero_name(world, &near) {
-            let pkt = network::server_packets::ex_show_screen_message_npc_string(
-                HERO_GREETING,
-                2,
-                4000,
-                &[&hero],
-            );
+        if let Some(pkt) = super::common::hero_greeting(world, &near) {
             broadcast_to_lair(world, &pkt);
         }
     }
@@ -582,6 +565,28 @@ fn debuff_arc(dist: f64, angle: f64) -> bool {
     in_arc(dist, angle, (850.0, 150.0, 210.0), (425.0, 90.0, 270.0))
 }
 
+/// What a health band changes in the skill ladder of [`choose_skill`].
+struct HealthBand {
+    /// The band ends below this share of his HP.
+    below: f64,
+    mouth_attack: bool,
+    /// The curse and the stomp drop out as he is healthier: above half health
+    /// Antharas never casts the curse, so a party that burns him past 50% has
+    /// *seen* it appear.
+    debuff: bool,
+    jump: bool,
+    /// Percent.
+    meteor: i32,
+}
+
+#[rustfmt::skip]
+const HEALTH_BANDS: [HealthBand; 4] = [
+    HealthBand { below: 0.25,          mouth_attack: true,  debuff: true,  jump: true,  meteor: 10 },
+    HealthBand { below: 0.5,           mouth_attack: false, debuff: true,  jump: true,  meteor: 7 },
+    HealthBand { below: 0.75,          mouth_attack: false, debuff: false, jump: true,  meteor: 5 },
+    HealthBand { below: f64::INFINITY, mouth_attack: false, debuff: false, jump: false, meteor: 3 },
+];
+
 /// `manageSkills` — choose what Antharas does to his current top threat.
 ///
 /// The ladder is **a chain of `else if`, not a weighted table**: each roll is
@@ -612,97 +617,25 @@ pub(crate) fn choose_skill(
         )
     };
 
-    let fear = |w: &mut World| {
-        if w.roll(2) == 0 {
-            on_target(ANTH_FEAR)
-        } else {
-            on_target(ANTH_FEAR_SHORT)
-        }
-    };
-
-    if cur < max * 0.25 {
-        if world.roll(100) < 30 {
-            return Some(MOUTH_ATTACK);
-        }
-        if world.roll(100) < 80 && tail_arc(dist, angle) {
-            return Some(on_self(ANTH_TAIL));
-        }
-        if world.roll(100) < 40 && debuff_arc(dist, angle) {
-            return Some(on_self(ANTH_DEBUFF));
-        }
-        if world.roll(100) < 10 && dist < 1100.0 {
-            return Some(on_self(ANTH_JUMP));
-        }
-        if world.roll(100) < 10 {
-            return Some(on_target(ANTH_METEOR));
-        }
-        if world.roll(100) < 6 {
-            return Some(on_target(ANTH_BREATH));
-        }
-        if world.roll(2) == 0 {
-            return Some(on_target(ANTH_NORM_ATTACK_EX));
-        }
-        if world.roll(100) < 5 {
-            return Some(fear(world));
-        }
-        return Some(on_target(ANTH_NORM_ATTACK));
+    let [.., healthiest] = &HEALTH_BANDS;
+    let band = HEALTH_BANDS
+        .iter()
+        .find(|band| cur < max * band.below)
+        .unwrap_or(healthiest);
+    // A skill out of the band takes no roll.
+    if band.mouth_attack && world.roll(100) < 30 {
+        return Some(MOUTH_ATTACK);
     }
-
-    if cur < max * 0.5 {
-        if world.roll(100) < 80 && tail_arc(dist, angle) {
-            return Some(on_self(ANTH_TAIL));
-        }
-        if world.roll(100) < 40 && debuff_arc(dist, angle) {
-            return Some(on_self(ANTH_DEBUFF));
-        }
-        if world.roll(100) < 10 && dist < 1100.0 {
-            return Some(on_self(ANTH_JUMP));
-        }
-        if world.roll(100) < 7 {
-            return Some(on_target(ANTH_METEOR));
-        }
-        if world.roll(100) < 6 {
-            return Some(on_target(ANTH_BREATH));
-        }
-        if world.roll(2) == 0 {
-            return Some(on_target(ANTH_NORM_ATTACK_EX));
-        }
-        if world.roll(100) < 5 {
-            return Some(fear(world));
-        }
-        return Some(on_target(ANTH_NORM_ATTACK));
-    }
-
-    if cur < max * 0.75 {
-        // The curse drops out of this band — above half health Antharas never
-        // casts it, so a party that burns him past 50% has *seen* it appear.
-        if world.roll(100) < 80 && tail_arc(dist, angle) {
-            return Some(on_self(ANTH_TAIL));
-        }
-        if world.roll(100) < 10 && dist < 1100.0 {
-            return Some(on_self(ANTH_JUMP));
-        }
-        if world.roll(100) < 5 {
-            return Some(on_target(ANTH_METEOR));
-        }
-        if world.roll(100) < 6 {
-            return Some(on_target(ANTH_BREATH));
-        }
-        if world.roll(2) == 0 {
-            return Some(on_target(ANTH_NORM_ATTACK_EX));
-        }
-        if world.roll(100) < 5 {
-            return Some(fear(world));
-        }
-        return Some(on_target(ANTH_NORM_ATTACK));
-    }
-
-    // Above 75%: the stomp goes too, leaving the tail, meteor, breath and the
-    // two ordinary attacks.
     if world.roll(100) < 80 && tail_arc(dist, angle) {
         return Some(on_self(ANTH_TAIL));
     }
-    if world.roll(100) < 3 {
+    if band.debuff && world.roll(100) < 40 && debuff_arc(dist, angle) {
+        return Some(on_self(ANTH_DEBUFF));
+    }
+    if band.jump && world.roll(100) < 10 && dist < 1100.0 {
+        return Some(on_self(ANTH_JUMP));
+    }
+    if world.roll(100) < band.meteor {
         return Some(on_target(ANTH_METEOR));
     }
     if world.roll(100) < 6 {
@@ -712,7 +645,8 @@ pub(crate) fn choose_skill(
         return Some(on_target(ANTH_NORM_ATTACK_EX));
     }
     if world.roll(100) < 5 {
-        return Some(fear(world));
+        let long = world.roll(2) == 0;
+        return Some(on_target(if long { ANTH_FEAR } else { ANTH_FEAR_SHORT }));
     }
     Some(on_target(ANTH_NORM_ATTACK))
 }
@@ -721,13 +655,7 @@ pub(crate) fn choose_skill(
 /// is off (the cinematic, the sandstorm walk) or out of combat; take the top
 /// threat, choose, cast.
 pub(crate) fn manage_and_cast(world: &mut World, antharas_oid: i32) {
-    if crate::game_loop::helpers::is_dead(world, antharas_oid)
-        || world
-            .objects
-            .has_component::<data::model::components::combat::Casting>(&antharas_oid)
-        || world.objects.has_component::<CoreAiDisabled>(&antharas_oid)
-        || !super::common::in_combat(world, antharas_oid)
-    {
+    if !super::common::may_choose_skill(world, antharas_oid) {
         return;
     }
     let Some(target) = super::boss_threat::take_top_threat_by(world, antharas_oid, top_threat_slot)

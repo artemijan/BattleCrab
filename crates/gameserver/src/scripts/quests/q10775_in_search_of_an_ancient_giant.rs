@@ -11,6 +11,7 @@ use crate::game_loop::quests::tables::{
     Step::{ExpSp, Finish, StoryReward},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::talk;
 use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10775_InSearchOfAnAncientGiant";
@@ -98,17 +99,10 @@ impl QuestScript for Q10775InSearchOfAnAncientGiant {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        let page = if ctx.npc_id == ROMBEL {
-            if ctx.is_created() {
-                Some("30487-01.htm")
-            } else if ctx.is_started() {
-                ctx.is_cond(1).then_some("30487-06.html")
-            } else {
-                return Some(ctx.already_completed_html());
-            }
-        } else {
-            (ctx.is_started() && ctx.is_cond(2)).then_some("30485-01.html")
-        };
+        if ctx.npc_id == ROMBEL {
+            return Some(talk::giver(ctx, "30487-01.htm", "30487-06.html"));
+        }
+        let page = (ctx.is_started() && ctx.is_cond(2)).then_some("30485-01.html");
         Some(page.map_or_else(|| ctx.no_quest_html(), str::to_string))
     }
 }

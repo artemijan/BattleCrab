@@ -77,11 +77,22 @@ pub(crate) fn spawn_minion_group(world: &mut World, master_oid: i32, group: &str
         return 0;
     }
 
+    let wanted = entries.iter().map(|m| (m.npc_id, m.count));
+    fill_escort(world, master_oid, wanted)
+}
+
+/// Bring a leader's escort up to each `(npc_id, count)` of `wanted`, less the
+/// ones of that id already alive. Returns how many were placed.
+fn fill_escort(
+    world: &mut World,
+    master_oid: i32,
+    wanted: impl Iterator<Item = (i32, i32)>,
+) -> usize {
     let mut placed = 0;
-    for entry in entries {
-        let alive = count_alive_minions(world, master_oid, entry.npc_id);
-        for _ in alive..entry.count.max(0) {
-            if spawn_one_minion(world, master_oid, entry.npc_id) {
+    for (npc_id, count) in wanted {
+        let alive = count_alive_minions(world, master_oid, npc_id);
+        for _ in alive..count.max(0) {
+            if spawn_one_minion(world, master_oid, npc_id) {
                 placed += 1;
             }
         }
@@ -207,11 +218,14 @@ pub(crate) fn minion_spot(world: &World, master_oid: i32) -> Option<(i32, i32, i
     Some((new_x, new_y, master_pos.z))
 }
 
+/// Where a minion is placed: [`minion_spot`], turned the way its leader is.
+fn minion_spot_and_heading(world: &World, master_oid: i32) -> Option<((i32, i32, i32), i32)> {
+    let heading = maybe_position(world, master_oid)?.heading;
+    Some((minion_spot(world, master_oid)?, heading))
+}
+
 fn spawn_one_minion(world: &mut World, master_oid: i32, minion_npc_id: i32) -> bool {
-    let Some(heading) = maybe_position(world, master_oid).map(|p| p.heading) else {
-        return false;
-    };
-    let Some((new_x, new_y, z)) = minion_spot(world, master_oid) else {
+    let Some(((new_x, new_y, z), heading)) = minion_spot_and_heading(world, master_oid) else {
         return false;
     };
 
@@ -437,10 +451,7 @@ pub(crate) fn handle_minion_respawn(world: &mut World, master_object_id: i32, mi
 /// aggro cleared, walking, and back in the region and id indices with its
 /// `NpcInfo` sent and its spawn scripts run.
 fn revive_minion(world: &mut World, master_oid: i32, minion_oid: i32) -> bool {
-    let Some(heading) = maybe_position(world, master_oid).map(|p| p.heading) else {
-        return false;
-    };
-    let Some((x, y, z)) = minion_spot(world, master_oid) else {
+    let Some(((x, y, z), heading)) = minion_spot_and_heading(world, master_oid) else {
         return false;
     };
     // `minion.spawnMe(newX, newY, master.getZ())` pulls a point past a map
@@ -572,17 +583,8 @@ fn spawn_line_minions(world: &mut World, master_oid: i32) -> usize {
     else {
         return 0;
     };
-    let mut placed = 0;
-    for m in list {
-        let alive = count_alive_minions(world, master_oid, m.npc_id);
-        for _ in alive..m.count.max(0) {
-            if spawn_one_minion(world, master_oid, m.npc_id) {
-                placed += 1;
-            }
-        }
-    }
-    world.minions_placed += placed;
-    placed
+    let wanted = list.iter().map(|m| (m.npc_id, m.count));
+    fill_escort(world, master_oid, wanted)
 }
 
 /// `MinionList.onMasterDie`: a **raid** leader takes its escort with it

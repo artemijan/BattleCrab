@@ -207,23 +207,19 @@ fn polygon_contains(xs: &[i32], ys: &[i32], px: i32, py: i32) -> bool {
                 }
                 lastx
             };
-            let (test1, test2) = if cury < lasty {
-                if y < f64::from(cury) || y >= f64::from(lasty) {
-                    return false;
-                }
-                if x < f64::from(leftx) {
-                    return true;
-                }
-                (x - f64::from(curx), y - f64::from(cury))
+            // The edge from its lower-y end up.
+            let (startx, starty, endy) = if cury < lasty {
+                (curx, cury, lasty)
             } else {
-                if y < f64::from(lasty) || y >= f64::from(cury) {
-                    return false;
-                }
-                if x < f64::from(leftx) {
-                    return true;
-                }
-                (x - f64::from(lastx), y - f64::from(lasty))
+                (lastx, lasty, cury)
             };
+            if y < f64::from(starty) || y >= f64::from(endy) {
+                return false;
+            }
+            if x < f64::from(leftx) {
+                return true;
+            }
+            let (test1, test2) = (x - f64::from(startx), y - f64::from(starty));
             test1 < test2 / f64::from(lasty - cury) * f64::from(lastx - curx)
         })();
         if hit {

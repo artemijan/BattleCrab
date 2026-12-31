@@ -3,7 +3,7 @@
 
 use super::super::{FEAR_TICKS, value_at};
 use super::effect::Cx;
-use super::id_list;
+use super::{id_list, semicolon_list};
 use crate::model::skill;
 use commons::util::parse_list;
 
@@ -235,12 +235,7 @@ pub(super) fn build(cx: &Cx<'_>) -> Option<Vec<skill::effects::SkillEffect>> {
         // Prophecy family / Heroic Miracle: block a set of abnormal
         // types from landing while this buff is up.
         "BlockAbnormalSlot" => {
-            let slots: Vec<String> = value_at(params, "slot", level)
-                .unwrap_or("")
-                .split(';')
-                .map(|t| t.trim().to_string())
-                .filter(|t| !t.is_empty())
-                .collect();
+            let slots = semicolon_list(params, "slot", level);
             if slots.is_empty() {
                 return Some(Vec::new());
             }

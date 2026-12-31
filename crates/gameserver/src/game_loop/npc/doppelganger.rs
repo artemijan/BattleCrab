@@ -116,12 +116,7 @@ pub(crate) fn summon(
             world.instances.record_npc(instance, oid);
         }
         // F46: listed, so the summoner's death finds it.
-        match world.objects.get_component_mut::<SummonedNpcs>(&caster) {
-            Some(list) => list.0.push(oid),
-            None => world
-                .objects
-                .add_components(&caster, SummonedNpcs(vec![oid])),
-        }
+        super::add_summoned_npc(world, caster, oid);
         copy_buffs(world, caster, oid);
         super::introduce_npc(world, oid);
         // `followSummoner(true)`: run to the summoner.

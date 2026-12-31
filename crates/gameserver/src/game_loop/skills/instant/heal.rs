@@ -389,12 +389,7 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
     let Some(vitals) = world.objects.get_component::<Vitals>(&target_oid).copied() else {
         return;
     };
-    let max_hp = crate::game_loop::helpers::stat_value(
-        world,
-        target_oid,
-        Stat::MaxRecoverableHp,
-        vitals.max_hp as f64,
-    );
+    let max_hp = effects::max_recoverable_hp(world, target_oid, vitals.max_hp);
     // "Additional potion HP/CP": a potion or elixir's bonus rides on top of
     // each half, trimmed to what the recoverable cap leaves.
     let mut additional_hp = effects::potion_bonus(
@@ -490,6 +485,18 @@ pub(in crate::game_loop::skills) fn hp_cp_heal(
     effects::broadcast_vitals(world, target_oid);
 }
 
+/// `Heal.java`: `min(amount, max(0, getMaxRecoverableHp() - getCurrentHp()))`
+/// — the ceiling is the *recoverable* cap, not the pool, which is what Noblesse
+/// Harmony/Symphony lower. Returns what was healed.
+fn restore_recoverable_hp(world: &mut World, target_oid: i32, amount: f64) -> Option<f64> {
+    let max_hp = world.comp_opt::<Vitals>(target_oid)?.max_hp;
+    let ceiling = effects::max_recoverable_hp(world, target_oid, max_hp);
+    let vitals = world.objects.get_component_mut::<Vitals>(&target_oid)?;
+    let healed = amount.min((ceiling - vitals.cur_hp).max(0.0));
+    vitals.cur_hp += healed;
+    Some(healed)
+}
+
 pub(in crate::game_loop::skills) fn heal(
     world: &mut World,
     ctx: &CastCtx,
@@ -519,29 +526,8 @@ pub(in crate::game_loop::skills) fn heal(
         heal_npc(world, target_oid, amount);
         return;
     }
-    // `Heal.java`: `min(amount, max(0, getMaxRecoverableHp() -
-    // getCurrentHp()))` — the ceiling is the *recoverable* cap, not
-    // the pool, which is what Noblesse Harmony/Symphony lower.
-    let ceiling = {
-        let base = world
-            .objects
-            .get_component::<Vitals>(&target_oid)
-            .map(|v| v.max_hp as f64)
-            .unwrap_or(0.0);
-        crate::game_loop::helpers::stat_value(
-            world,
-            target_oid,
-            data::model::stats::Stat::MaxRecoverableHp,
-            base,
-        )
-    };
-    let healed = {
-        let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
-            return;
-        };
-        let amount = amount.min((ceiling - vitals.cur_hp).max(0.0));
-        vitals.cur_hp += amount;
-        amount
+    let Some(healed) = restore_recoverable_hp(world, target_oid, amount) else {
+        return;
     };
     // Cubic Heal has its own line; otherwise only a *player* effector is
     // named.
@@ -613,16 +599,8 @@ pub(in crate::game_loop::skills) fn heal_percent(
         heal_npc(world, target_oid, amount);
         return;
     }
-    let ceiling =
-        crate::game_loop::helpers::stat_value(world, target_oid, Stat::MaxRecoverableHp, max_hp);
-    let healed = {
-        let Some(vitals) = world.objects.get_component_mut::<Vitals>(&target_oid) else {
-            return;
-        };
-        // `getMaxRecoverableHp()`, not the pool.
-        let amount = amount.min((ceiling - vitals.cur_hp).max(0.0));
-        vitals.cur_hp += amount;
-        amount
+    let Some(healed) = restore_recoverable_hp(world, target_oid, amount) else {
+        return;
     };
     notify_heal(
         world,
@@ -666,12 +644,7 @@ pub(in crate::game_loop::skills) fn hp(
     } else {
         f64::from(basic_amount)
     };
-    let ceiling = crate::game_loop::helpers::stat_value(
-        world,
-        target_oid,
-        data::model::stats::Stat::MaxRecoverableHp,
-        v.max_hp as f64,
-    );
+    let ceiling = effects::max_recoverable_hp(world, target_oid, v.max_hp);
     let gain = basic.min((ceiling - v.cur_hp).max(0.0));
     if gain < 0.0 {
         hp_effect_damage(world, caster_oid, target_oid, skill, -gain);

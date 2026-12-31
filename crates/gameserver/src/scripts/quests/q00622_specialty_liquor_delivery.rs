@@ -9,6 +9,7 @@
 //! arguments swapped (item -1, count 7198), so the five payment slips are
 //! never taken and ride along until the quest exits. Here Jeremy takes them.
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quests::q00621_egg_delivery::pay_courier;
 use commons::util::lookup;
 
 const JEREMY: i32 = 31521;
@@ -20,11 +21,6 @@ const BOELIN: i32 = 31547;
 const LIETTA: i32 = 31267;
 const SPECIAL_DRINK: i32 = 7197;
 const SPECIAL_DRINK_PRICE: i32 = 7198;
-// Rewards.
-const QUICK_STEP_POTION: i32 = 734;
-const SEALED_RING_OF_AURAKYRA: i32 = 6849;
-const SEALED_SANDDRAGONS_EARING: i32 = 6847;
-const SEALED_DRAGON_NECKLACE: i32 = 6851;
 const MIN_LEVEL: i32 = 68;
 
 /// `TALKERS.indexOf(npcId) + 2` — the cond at which each bartender accepts a
@@ -179,18 +175,7 @@ impl QuestScript for Q00622SpecialtyLiquorDelivery {
                 if !ctx.is_cond(7) {
                     return None;
                 }
-                let rnd = ctx.roll(1000);
-                if rnd < 800 {
-                    ctx.reward_items(QUICK_STEP_POTION, 1);
-                    ctx.give_adena(18800, true);
-                } else if rnd < 880 {
-                    ctx.reward_items(SEALED_RING_OF_AURAKYRA, 1);
-                } else if rnd < 960 {
-                    ctx.reward_items(SEALED_SANDDRAGONS_EARING, 1);
-                } else {
-                    ctx.reward_items(SEALED_DRAGON_NECKLACE, 1);
-                }
-                ctx.exit_quest(true, true);
+                pay_courier(ctx);
                 Some(event.to_string())
             }
             _ => None,

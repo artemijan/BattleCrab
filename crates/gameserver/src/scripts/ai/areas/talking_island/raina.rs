@@ -291,14 +291,7 @@ impl QuestScript for Raina {
                 {
                     return;
                 }
-                subclass::set_active_class(ctx.world, ctx.player, total + 1);
-                subclass::send_subjob_info(
-                    ctx.world,
-                    ctx.player,
-                    network::enter_world::SUBJOB_NEW_SLOT_USED,
-                );
-                ctx.send_sm(sm_ids::THE_NEW_SUBCLASS_HAS_BEEN_ADDED);
-                send_page(ctx, "addSuccess.html", &[]);
+                enter_new_subclass(ctx, total + 1);
             }
             // Replace a subclass: the class list, confirm, replace.
             2..=4 => {
@@ -365,14 +358,7 @@ impl QuestScript for Raina {
                 let total = subclass_count(ctx);
                 if subclass::add_subclass_at(ctx.world, ctx.player, reply, total + 1, true).is_ok()
                 {
-                    subclass::set_active_class(ctx.world, ctx.player, total + 1);
-                    subclass::send_subjob_info(
-                        ctx.world,
-                        ctx.player,
-                        network::enter_world::SUBJOB_NEW_SLOT_USED,
-                    );
-                    ctx.send_sm(sm_ids::THE_NEW_SUBCLASS_HAS_BEEN_ADDED);
-                    send_page(ctx, "addSuccess.html", &[]);
+                    enter_new_subclass(ctx, total + 1);
                     refresh_dual_skills(ctx);
                     let power = power_item_id(ctx);
                     ctx.give_items(power, 1);
@@ -844,15 +830,23 @@ fn base_for_subclassing(ctx: &QuestCtx) -> i32 {
     base
 }
 
+/// The class just added at `index` becomes the active one, and the player is
+/// told of it.
+fn enter_new_subclass(ctx: &mut QuestCtx, index: i32) {
+    subclass::set_active_class(ctx.world, ctx.player, index);
+    subclass::send_subjob_info(
+        ctx.world,
+        ctx.player,
+        network::enter_world::SUBJOB_NEW_SLOT_USED,
+    );
+    ctx.send_sm(sm_ids::THE_NEW_SUBCLASS_HAS_BEEN_ADDED);
+    send_page(ctx, "addSuccess.html", &[]);
+}
+
 /// `getAvailableSubClasses`: [`subclasses_for`] the base, less every class a
 /// held subclass is or descends from.
 fn available_subclasses(ctx: &QuestCtx) -> Vec<i32> {
-    let held: Vec<i32> = ctx
-        .world
-        .objects
-        .get_component::<data::model::Player>(&ctx.player)
-        .map(|p| p.subclasses.iter().map(|s| s.class_id).collect())
-        .unwrap_or_default();
+    let held = ctx.subclass_class_ids();
     subclasses_for(ctx, base_for_subclassing(ctx))
         .into_iter()
         .filter(|&c| !held.iter().any(|&h| class_names::equals_or_child_of(h, c)))

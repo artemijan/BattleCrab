@@ -357,10 +357,7 @@ pub(crate) fn race_bypass(
 ) {
     // The verbs are `RaceManager.onBypassFeedback`'s: at any other NPC they
     // do nothing (the port let a forged bypass buy a ticket anywhere).
-    let is_race_manager = crate::game_loop::npc::npc_id_of(world, npc_oid)
-        .and_then(|id| world.data.npc_data.get(id))
-        .is_some_and(|t| t.type_name == "RaceManager");
-    if !is_race_manager {
+    if !crate::game_loop::npc::is_of_type(world, npc_oid, "RaceManager") {
         return;
     }
     match command.split(' ').next().unwrap_or("") {

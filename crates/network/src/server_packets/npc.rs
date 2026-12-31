@@ -8,6 +8,8 @@ use commons::network::{
 
 use crate::masks;
 use data::enums::NpcInfoType;
+use data::model::components::space::Position;
+use data::model::components::stats::Vitals;
 use data::model::inventory::PaperdollSlot;
 use data::npc_data::NpcTemplate;
 
@@ -185,6 +187,55 @@ impl<'a> Blocks<'a> {
         }
     }
 
+    /// The HP and MP components: the maximum when there is one, the current
+    /// value while it is not above it.
+    fn add_vitals(&mut self, vitals: &Vitals) {
+        use NpcInfoType as T;
+        if vitals.max_hp > 0 {
+            self.add(T::MaxHp);
+        }
+        if vitals.max_mp > 0 {
+            self.add(T::MaxMp);
+        }
+        if vitals.cur_hp <= vitals.max_hp as f64 {
+            self.add(T::CurrentHp);
+        }
+        if vitals.cur_mp <= vitals.max_mp as f64 {
+            self.add(T::CurrentMp);
+        }
+    }
+
+    /// What [`Self::add_vitals`] selected.
+    fn write_vitals(&self, w: &mut PacketWriter, vitals: &Vitals) {
+        use NpcInfoType as T;
+        if self.contains(T::CurrentHp) {
+            w.write_i32(vitals.cur_hp as i32);
+        }
+        if self.contains(T::CurrentMp) {
+            w.write_i32(vitals.cur_mp as i32);
+        }
+        if self.contains(T::MaxHp) {
+            w.write_i32(vitals.max_hp);
+        }
+        if self.contains(T::MaxMp) {
+            w.write_i32(vitals.max_mp);
+        }
+    }
+
+    /// The opening of block 2: its size, the model id, where it stands and,
+    /// when selected, which way it faces.
+    fn write_model_and_place(&self, w: &mut PacketWriter, t: &NpcTemplate, pos: &Position) {
+        use NpcInfoType as T;
+        w.write_i16(self.block_size as i16);
+        w.write_i32(t.display_id + 1_000_000);
+        w.write_i32(pos.x);
+        w.write_i32(pos.y);
+        w.write_i32(pos.z);
+        if self.contains(T::Heading) {
+            w.write_i32(pos.heading);
+        }
+    }
+
     /// `addComponentType` + `calcBlockSize`: ATTACKABLE/RELATIONS/TITLE go in
     /// block 1, the rest in block 2; the string components add their chars on
     /// top.
@@ -298,18 +349,7 @@ pub fn npc_info(
     if rhand > 0 || lhand > 0 {
         b.add(T::Equipped);
     }
-    if vitals.max_hp > 0 {
-        b.add(T::MaxHp);
-    }
-    if vitals.max_mp > 0 {
-        b.add(T::MaxMp);
-    }
-    if vitals.cur_hp <= vitals.max_hp as f64 {
-        b.add(T::CurrentHp);
-    }
-    if vitals.cur_mp <= vitals.max_mp as f64 {
-        b.add(T::CurrentMp);
-    }
+    b.add_vitals(vitals);
     if t.server_side_name {
         b.add(T::Name);
     }
@@ -418,14 +458,7 @@ pub fn npc_info(
     }
 
     // Block 2.
-    w.write_i16(b.block_size as i16);
-    w.write_i32(t.display_id + 1_000_000);
-    w.write_i32(pos.x);
-    w.write_i32(pos.y);
-    w.write_i32(pos.z);
-    if b.contains(T::Heading) {
-        w.write_i32(pos.heading);
-    }
+    b.write_model_and_place(&mut w, t, pos);
     if b.contains(T::AtkCastSpeed) {
         w.write_i32(p_atk_spd);
         w.write_i32(m_atk_spd);
@@ -468,18 +501,7 @@ pub fn npc_info(
     if b.contains(T::Transformation) {
         w.write_i32(npc.transform_display_id);
     }
-    if b.contains(T::CurrentHp) {
-        w.write_i32(vitals.cur_hp as i32);
-    }
-    if b.contains(T::CurrentMp) {
-        w.write_i32(vitals.cur_mp as i32);
-    }
-    if b.contains(T::MaxHp) {
-        w.write_i32(vitals.max_hp);
-    }
-    if b.contains(T::MaxMp) {
-        w.write_i32(vitals.max_mp);
-    }
+    b.write_vitals(&mut w, vitals);
     if b.contains(T::Summoned) {
         w.write_u8(0); // Java writes 0 here ("2 - do some animation on spawn")
     }
@@ -701,18 +723,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     if in_water {
         b.add(T::SwimOrFly);
     }
-    if vitals.max_hp > 0 {
-        b.add(T::MaxHp);
-    }
-    if vitals.max_mp > 0 {
-        b.add(T::MaxMp);
-    }
-    if vitals.cur_hp <= vitals.max_hp as f64 {
-        b.add(T::CurrentHp);
-    }
-    if vitals.cur_mp <= vitals.max_mp as f64 {
-        b.add(T::CurrentMp);
-    }
+    b.add_vitals(vitals);
     if !abnormal_visuals.is_empty() {
         b.add(T::Abnormals);
     }
@@ -762,14 +773,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     w.write_string(owner_name);
 
     // Block 2.
-    w.write_i16(b.block_size as i16);
-    w.write_i32(t.display_id + 1_000_000);
-    w.write_i32(pos.x);
-    w.write_i32(pos.y);
-    w.write_i32(pos.z);
-    if b.contains(T::Heading) {
-        w.write_i32(pos.heading);
-    }
+    b.write_model_and_place(&mut w, t, pos);
     if b.contains(T::AtkCastSpeed) {
         w.write_i32(combat.p_atk_spd);
         w.write_i32(combat.m_atk_spd);
@@ -799,18 +803,7 @@ pub fn summon_info(v: &SummonInfoView) -> Vec<u8> {
     if b.contains(T::Transformation) {
         w.write_i32(transformation_display_id);
     }
-    if b.contains(T::CurrentHp) {
-        w.write_i32(vitals.cur_hp as i32);
-    }
-    if b.contains(T::CurrentMp) {
-        w.write_i32(vitals.cur_mp as i32);
-    }
-    if b.contains(T::MaxHp) {
-        w.write_i32(vitals.max_hp);
-    }
-    if b.contains(T::MaxMp) {
-        w.write_i32(vitals.max_mp);
-    }
+    b.write_vitals(&mut w, vitals);
     if b.contains(T::Summoned) {
         w.write_u8(2); // "do some animation on spawn"
     }

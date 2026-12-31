@@ -77,7 +77,7 @@ fn attack_follow_task_due(tick: u64) -> bool {
 /// `CreatureFollowTaskManager.follow`: past this the follow gives up entirely
 /// ("if the target is too far — maybe also teleported") and the intention goes
 /// idle, rather than starting a cross-map walk.
-pub(super) const FOLLOW_ABANDON_DISTANCE: f64 = 3000.0;
+const FOLLOW_ABANDON_DISTANCE: f64 = 3000.0;
 
 /// `AbstractAI.stopFollow()` — drop the actor out of the follow registry.
 pub(crate) fn stop_follow(world: &mut World, object_id: i32) {
@@ -359,7 +359,7 @@ pub(super) fn maybe_move_to_pawn(
 /// **centre to centre** with no collision radii. Past
 /// [`FOLLOW_ABANDON_DISTANCE`] it gives the intention up rather than start a
 /// cross-map walk — Java's "if the target is too far (maybe also teleported)".
-fn follow_step(
+pub(super) fn follow_step(
     world: &mut World,
     object_id: i32,
     target_object_id: i32,
@@ -369,12 +369,7 @@ fn follow_step(
     let Some(actor) = combatant(world, object_id) else {
         return;
     };
-    let (dx, dy, dz) = (
-        (target.x - actor.x) as f64,
-        (target.y - actor.y) as f64,
-        (target.z - actor.z) as f64,
-    );
-    let distance_3d = (dx * dx + dy * dy + dz * dz).sqrt();
+    let distance_3d = actor.position().distance_3d(&target.position());
     if distance_3d <= follow_range as f64 {
         return; // already inside the follow range: the task does nothing
     }
@@ -701,11 +696,7 @@ fn begin_chase_move(
     target: &Combatant,
     offset: i32,
 ) {
-    let Some(speed) = world
-        .objects
-        .get_component::<components::stats::Speeds>(&object_id)
-        .map(components::stats::Speeds::move_speed)
-    else {
+    let Some(speed) = crate::game_loop::space::position::move_speed(world, object_id) else {
         return;
     };
     if speed <= 0.0 {

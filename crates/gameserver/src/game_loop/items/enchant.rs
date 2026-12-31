@@ -44,7 +44,7 @@ use data::model::components::commerce::EnchantRequest;
 use data::model::inventory::Inventory;
 use network::server_packets::{self as sp, enchant_result};
 
-use crate::game_loop::helpers::{player_of, send_to_client as send};
+use crate::game_loop::helpers::{player_and_fields, player_of, send_to_client as send};
 use crate::game_loop::items::{finish_equip_change, unequip_if_worn};
 use crate::game_loop::moderation::punishment;
 /// Facts about an inventory item the enchant flow needs (item id + current
@@ -116,11 +116,9 @@ pub(crate) fn open(world: &mut World, client_id: u32, player: i32, scroll_object
 /// target it wants to enchant. Validates the scroll is a real enchant scroll
 /// and acks with `ExPutEnchantScrollItemResult`.
 pub(crate) fn handle_add_scroll(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(scroll_oid), Some(item_oid)) = (r.read_i32(), r.read_i32()) else {
+    let Some((player, (scroll_oid, item_oid))) =
+        player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
 
@@ -163,24 +161,26 @@ pub(crate) fn handle_add_scroll(world: &mut World, client_id: u32, body: &[u8]) 
     );
 }
 
+/// The scroll in the player's open enchant window; `None` without a window or a
+/// scroll in it, or once the roll is running.
+fn waiting_scroll(world: &World, player: i32) -> Option<i32> {
+    world
+        .comp_opt::<EnchantRequest>(player)
+        .filter(|q| !q.processing && q.scroll_oid != 0)
+        .map(|q| q.scroll_oid)
+}
+
 /// `RequestExTryToPutEnchantTargetItem` (Ex 0x49): the client picks the target
 /// item; validate it against the scroll and ack with
 /// `ExPutEnchantTargetItemResult`.
 pub(crate) fn handle_put_target(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(item_oid) = PacketReader::new(body).read_i32() else {
+    let Some((player, item_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
 
-    let Some(q) = world.objects.get_component::<EnchantRequest>(&player) else {
+    let Some(scroll_oid) = waiting_scroll(world, player) else {
         return;
     };
-    if q.processing || q.scroll_oid == 0 {
-        return;
-    }
-    let scroll_oid = q.scroll_oid;
 
     let valid = validity(world, player, scroll_oid, item_oid);
     if !valid {
@@ -227,21 +227,15 @@ pub(crate) fn handle_cancel(world: &mut World, client_id: u32) {
 /// validate it against the scroll + target and ack with
 /// `ExPutEnchantSupportItemResult` (Java `RequestExTryToPutEnchantSupportItem`).
 pub(crate) fn handle_put_support(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(support_oid), Some(item_oid)) = (r.read_i32(), r.read_i32()) else {
+    let Some((player, (support_oid, item_oid))) =
+        player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
 
-    let Some(q) = world.objects.get_component::<EnchantRequest>(&player) else {
+    let Some(scroll_oid) = waiting_scroll(world, player) else {
         return;
     };
-    if q.processing || q.scroll_oid == 0 {
-        return;
-    }
-    let scroll_oid = q.scroll_oid;
 
     if !support_valid(world, player, scroll_oid, item_oid, support_oid) {
         if let Some(q) = world.objects.get_component_mut::<EnchantRequest>(&player) {
@@ -372,6 +366,25 @@ fn enchant_over_limit(
             || (target.enchant_limit != 0 && current == target.enchant_limit))
 }
 
+/// Take one of the item off the player. If it is gone, the refusal and the
+/// punishment; the caller ends the request.
+fn consume_one(world: &mut World, client_id: u32, player: i32, item_oid: i32, what: &str) -> bool {
+    let removed = inventory::remove_inventory_item_change(world, player, item_oid, 1).is_some();
+    if !removed {
+        crate::game_loop::helpers::send_sm_bare_to_client(
+            world,
+            client_id,
+            sp::sm_ids::INCORRECT_ITEM_COUNT_2,
+        );
+        punishment::illegal_action(
+            world,
+            player,
+            &format!("Player {player} tried to enchant with a {what} he doesn't have"),
+        );
+    }
+    removed
+}
+
 /// `RequestEnchantItem` (0x5F): consume the scroll, roll, and apply the result.
 pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(player) = player_of(world, client_id) else {
@@ -403,12 +416,7 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
     // `player.isProcessingTransaction() || player.isInStoreMode()`: no
     // enchanting from inside a trade or a private store. The line, then the
     // request goes.
-    if crate::game_loop::character::requests::is_processing_transaction(world, player)
-        || world
-            .objects
-            .get_component::<data::model::Player>(&player)
-            .is_some_and(|p| p.store_type != 0)
-    {
+    if crate::game_loop::character::requests::is_trading_or_in_store(world, player) {
         crate::game_loop::helpers::send_sm_bare_to_client(
             world,
             client_id,
@@ -555,39 +563,14 @@ pub(crate) fn handle_enchant(world: &mut World, client_id: u32, body: &[u8]) {
 
     // Consume one scroll (Java destroyItem). If it's gone, error out — and
     // punish: the client can't press Enchant without the scroll in the bag.
-    let removed = inventory::remove_inventory_item_change(world, player, scroll_oid, 1).is_some();
-    if !removed {
-        crate::game_loop::helpers::send_sm_bare_to_client(
-            world,
-            client_id,
-            sp::sm_ids::INCORRECT_ITEM_COUNT_2,
-        );
-        punishment::illegal_action(
-            world,
-            player,
-            &format!("Player {player} tried to enchant with a scroll he doesn't have"),
-        );
+    if !consume_one(world, client_id, player, scroll_oid, "scroll") {
         err(world);
         return;
     }
     // Consume the support item too, if present; same reasoning as the scroll.
-    if support.is_some() {
-        let removed =
-            inventory::remove_inventory_item_change(world, player, support_oid, 1).is_some();
-        if !removed {
-            crate::game_loop::helpers::send_sm_bare_to_client(
-                world,
-                client_id,
-                sp::sm_ids::INCORRECT_ITEM_COUNT_2,
-            );
-            punishment::illegal_action(
-                world,
-                player,
-                &format!("Player {player} tried to enchant with a support item he doesn't have"),
-            );
-            err(world);
-            return;
-        }
+    if support.is_some() && !consume_one(world, client_id, player, support_oid, "support item") {
+        err(world);
+        return;
     }
 
     // Roll. `chance_no_bonus` is the group chance with the safe-enchant

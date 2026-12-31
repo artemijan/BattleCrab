@@ -10,7 +10,7 @@ use crate::game_loop::skills::skill_by_id;
 use crate::game_loop::world::World;
 use data::model::components::stats::Vitals;
 
-use crate::game_loop::npc::{cast, npc_template, set_npc_title};
+use crate::game_loop::npc::{add_summoned_npc, cast, npc_template, set_npc_title};
 use data::model::ticks::ms_to_ticks;
 
 /// The `SummonNpc` effect's `EffectPoint` branch: spawn the totem at the
@@ -114,15 +114,7 @@ pub(crate) fn spawn_plain_summon(
     }
     // `player.addSummonedNpc(npc)` — the same registry the quest engine's
     // NPC-side summons use; a corpse still counts until decay, as in Java.
-    {
-        use data::model::components::summons::SummonedNpcs;
-        match world.objects.get_component_mut::<SummonedNpcs>(&owner_oid) {
-            Some(list) => list.0.push(npc_oid),
-            None => world
-                .objects
-                .add_components(&owner_oid, SummonedNpcs(vec![npc_oid])),
-        }
-    }
+    add_summoned_npc(world, owner_oid, npc_oid);
     // `npc.setTitle(npcTemplate.getName())` — a plain summon wears its own
     // name as its title (the name itself already defaults to the template's).
     let template_name = world.data.npc_data.get(npc_id).map(|t| t.name.clone());

@@ -354,6 +354,21 @@ fn remove_all_skills(world: &mut World, client_id: u32, object_id: i32) -> Guard
     Ok(())
 }
 
+/// Replaces `taker`'s skills with a copy of `source`'s; returns the set the
+/// taker had.
+fn take_skills_of(world: &mut World, source: i32, taker: i32) -> rustc_hash::FxHashMap<i32, i32> {
+    let skills = world
+        .objects
+        .get_component::<SkillBook>(&source)
+        .map(|b| b.0.clone())
+        .unwrap_or_default();
+    world
+        .objects
+        .get_component_mut::<SkillBook>(&taker)
+        .map(|book| std::mem::replace(&mut book.0, skills))
+        .unwrap_or_default()
+}
+
 /// `AdminSkill`'s `//get_skills` — park the GM's own skills and take the
 /// targeted player's (Java `adminGetSkills`). A GM targeting itself gets
 /// `YOU_CANNOT_USE_THIS_ON_YOURSELF`. Ends on the char-skills window.
@@ -365,16 +380,7 @@ pub(super) fn admin_get_skills(world: &mut World, client_id: u32, object_id: i32
     if target == object_id {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
     } else {
-        let src = world
-            .objects
-            .get_component::<SkillBook>(&target)
-            .map(|b| b.0.clone())
-            .unwrap_or_default();
-        let own = world
-            .objects
-            .get_component_mut::<SkillBook>(&object_id)
-            .map(|book| std::mem::replace(&mut book.0, src))
-            .unwrap_or_default();
+        let own = take_skills_of(world, target, object_id);
         world
             .objects
             .add_components(&object_id, AdminSavedSkills(own));
@@ -426,17 +432,8 @@ pub(super) fn admin_reset_skills(world: &mut World, client_id: u32, object_id: i
         .get_component::<AdminSavedSkills>(&object_id)
         .map(|s| s.0.clone());
     if let Some(saved) = saved {
-        let gm_skills = world
-            .objects
-            .get_component::<SkillBook>(&object_id)
-            .map(|b| b.0.clone())
-            .unwrap_or_default();
         // The player's own skills, swapped for the GM's current set.
-        let theirs = world
-            .objects
-            .get_component_mut::<SkillBook>(&target)
-            .map(|book| std::mem::replace(&mut book.0, gm_skills))
-            .unwrap_or_default();
+        let theirs = take_skills_of(world, object_id, target);
         // The GM drops those ids, then takes its own set back.
         if let Some(book) = world.objects.get_component_mut::<SkillBook>(&object_id) {
             for id in theirs.keys() {

@@ -141,16 +141,20 @@ pub(super) fn admin_pccafepoints(world: &mut World, client_id: u32, object_id: i
     show_points_menu(world, client_id, object_id, PCCAFE_PAGE, points_of);
 }
 
-/// Java `AdminPcCafePoints.increaseForAll` — raise every online player's (or
-/// every in-range player's) PC-cafe points by `value`; returns how many.
-fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) -> i32 {
-    let targets: Vec<i32> = if range <= 0 {
+/// Every online player, or with a positive `range` those that near the GM.
+fn rewarded_players(world: &World, gm_oid: i32, range: i32) -> Vec<i32> {
+    if range <= 0 {
         world.in_game_player_oids().collect()
     } else {
         super::lookup::creatures_in_range(world, gm_oid, range, true, false)
-    };
+    }
+}
+
+/// Java `AdminPcCafePoints.increaseForAll` — raise every online player's (or
+/// every in-range player's) PC-cafe points by `value`; returns how many.
+fn reward_online_pccafe(world: &mut World, gm_oid: i32, value: i32, range: i32) -> i32 {
     let mut count = 0;
-    for t in targets {
+    for t in rewarded_players(world, gm_oid, range) {
         let Some(cur) = world
             .objects
             .get_component::<Player>(&t)
@@ -279,13 +283,8 @@ pub(super) fn admin_primepoints(world: &mut World, client_id: u32, object_id: i3
 /// Java `AdminPrimePoints.increaseForAll` — raise every online (or in-range)
 /// player's prime points by `value`; returns how many were affected.
 fn reward_online_prime(world: &mut World, gm_oid: i32, value: i32, range: i32) -> i32 {
-    let targets: Vec<i32> = if range <= 0 {
-        world.in_game_player_oids().collect()
-    } else {
-        super::lookup::creatures_in_range(world, gm_oid, range, true, false)
-    };
     let mut count = 0;
-    for t in targets {
+    for t in rewarded_players(world, gm_oid, range) {
         let Some(cur) = world
             .objects
             .get_component::<Player>(&t)

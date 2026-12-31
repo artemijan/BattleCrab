@@ -3,41 +3,57 @@
 use super::QuestScript;
 use rustc_hash::FxHashMap;
 use std::sync::Arc;
+
+/// The scripts that listen on an id (of an npc, an item, a zone or an instance
+/// template), as indexes into the script list, in registration order.
+type Listeners = FxHashMap<i32, Vec<usize>>;
+
+/// Puts script `idx` down as a listener on each of `ids`.
+fn listen(listeners: &mut Listeners, ids: &[i32], idx: usize) {
+    for &id in ids {
+        listeners.entry(id).or_default().push(idx);
+    }
+}
+
 /// Java `QuestManager` + the per-`NpcTemplate` listener containers, built
 /// once at boot: name lookup plus npc-id → script indexes for the
 /// start/talk/kill event routes.
+#[derive(Default)]
 pub struct QuestRegistry {
     scripts: Vec<Arc<dyn QuestScript>>,
     by_name: FxHashMap<&'static str, usize>,
-    start: FxHashMap<i32, Vec<usize>>,
-    talk: FxHashMap<i32, Vec<usize>>,
-    kill: FxHashMap<i32, Vec<usize>>,
-    attack: FxHashMap<i32, Vec<usize>>,
-    spawn: FxHashMap<i32, Vec<usize>>,
-    skill_see: FxHashMap<i32, Vec<usize>>,
-    aggro_enter: FxHashMap<i32, Vec<usize>>,
-    npc_hate: FxHashMap<i32, Vec<usize>>,
-    summon_spawn: FxHashMap<i32, Vec<usize>>,
-    spell_finished: FxHashMap<i32, Vec<usize>>,
-    creature_see: FxHashMap<i32, Vec<usize>>,
-    move_finished: FxHashMap<i32, Vec<usize>>,
-    traps: FxHashMap<i32, Vec<usize>>,
-    node_arrived: FxHashMap<i32, Vec<usize>>,
-    route_finished: FxHashMap<i32, Vec<usize>>,
-    menu_select: FxHashMap<i32, Vec<usize>>,
-    enter_zone: FxHashMap<i32, Vec<usize>>,
-    exit_zone: FxHashMap<i32, Vec<usize>>,
+    start: Listeners,
+    talk: Listeners,
+    kill: Listeners,
+    attack: Listeners,
+    spawn: Listeners,
+    skill_see: Listeners,
+    aggro_enter: Listeners,
+    npc_hate: Listeners,
+    summon_spawn: Listeners,
+    spell_finished: Listeners,
+    creature_see: Listeners,
+    move_finished: Listeners,
+    traps: Listeners,
+    node_arrived: Listeners,
+    route_finished: Listeners,
+    menu_select: Listeners,
+    enter_zone: Listeners,
+    exit_zone: Listeners,
     /// Zones a script with `zone_hears_npcs()` listens on.
     npc_zone: rustc_hash::FxHashSet<i32>,
-    creature_death: FxHashMap<i32, Vec<usize>>,
-    damage_received: FxHashMap<i32, Vec<usize>>,
-    instance_enter: FxHashMap<i32, Vec<usize>>,
-    first_talk: FxHashMap<i32, Vec<usize>>,
-    item_talk: FxHashMap<i32, Vec<usize>>,
+    creature_death: Listeners,
+    damage_received: Listeners,
+    instance_enter: Listeners,
+    /// Java notifies every `ON_NPC_FIRST_TALK` listener; each shows its own
+    /// page. Only the Mysterious Wizard (33980) has two (its AI and
+    /// `ChamberOfProphecies`), whose pages never apply at the same time.
+    first_talk: Listeners,
+    item_talk: Listeners,
     /// `ON_PLAYER_ITEM_ADD` listeners, by item template.
-    item_add: FxHashMap<i32, Vec<usize>>,
+    item_add: Listeners,
     /// `ON_ITEM_CREATE` listeners, by item template.
-    item_create: FxHashMap<i32, Vec<usize>>,
+    item_create: Listeners,
     /// Scripts with `handles_global_events()` (login / tutorial-mark /
     /// item-pickup listeners).
     global_events: Vec<usize>,
@@ -49,162 +65,51 @@ pub struct QuestRegistry {
 
 impl QuestRegistry {
     pub fn new(scripts: Vec<Arc<dyn QuestScript>>) -> Self {
-        let mut by_name = FxHashMap::default();
-        let mut start: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut talk: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut kill: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut attack: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut spawn: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut skill_see: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut aggro_enter: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut npc_hate: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut summon_spawn: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut spell_finished: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut creature_see: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut move_finished: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut traps: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut node_arrived: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut route_finished: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut menu_select: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut enter_zone: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut exit_zone: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut npc_zone = rustc_hash::FxHashSet::default();
-        let mut creature_death: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut damage_received: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut instance_enter: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        // Java notifies every `ON_NPC_FIRST_TALK` listener; each shows its own
-        // page. Only the Mysterious Wizard (33980) has two (its AI and
-        // `ChamberOfProphecies`), whose pages never apply at the same time.
-        let mut first_talk: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut item_talk: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut item_add: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut item_create: FxHashMap<i32, Vec<usize>> = FxHashMap::default();
-        let mut global_events: Vec<usize> = Vec::new();
-        let mut olympiad_results: Vec<usize> = Vec::new();
-        let mut ceremony_results: Vec<usize> = Vec::new();
+        let mut index = Self::default();
         for (idx, s) in scripts.iter().enumerate() {
-            by_name.insert(s.name(), idx);
+            index.by_name.insert(s.name(), idx);
             if s.handles_global_events() {
-                global_events.push(idx);
+                index.global_events.push(idx);
             }
             if s.handles_olympiad_results() {
-                olympiad_results.push(idx);
+                index.olympiad_results.push(idx);
             }
             if s.handles_ceremony_results() {
-                ceremony_results.push(idx);
+                index.ceremony_results.push(idx);
             }
-            for &id in s.start_npcs() {
-                start.entry(id).or_default().push(idx);
-            }
-            for &id in s.talk_npcs() {
-                talk.entry(id).or_default().push(idx);
-            }
-            for &id in s.kill_npcs() {
-                kill.entry(id).or_default().push(idx);
-            }
-            for &id in s.attack_npcs() {
-                attack.entry(id).or_default().push(idx);
-            }
-            for &id in s.spawn_npcs() {
-                spawn.entry(id).or_default().push(idx);
-            }
-            for &id in s.skill_see_npcs() {
-                skill_see.entry(id).or_default().push(idx);
-            }
-            for &id in s.aggro_enter_npcs() {
-                aggro_enter.entry(id).or_default().push(idx);
-            }
-            for &id in s.npc_hate_npcs() {
-                npc_hate.entry(id).or_default().push(idx);
-            }
-            for &id in s.summon_spawn_npcs() {
-                summon_spawn.entry(id).or_default().push(idx);
-            }
-            for &id in s.spell_finished_npcs() {
-                spell_finished.entry(id).or_default().push(idx);
-            }
-            for &id in s.creature_see_npcs() {
-                creature_see.entry(id).or_default().push(idx);
-            }
-            for &id in s.trap_npcs() {
-                traps.entry(id).or_default().push(idx);
-            }
-            for &id in s.move_finished_npcs() {
-                move_finished.entry(id).or_default().push(idx);
-            }
-            for &id in s.node_arrived_npcs() {
-                node_arrived.entry(id).or_default().push(idx);
-            }
-            for &id in s.route_finished_npcs() {
-                route_finished.entry(id).or_default().push(idx);
-            }
-            for &id in s.menu_select_npcs() {
-                menu_select.entry(id).or_default().push(idx);
-            }
-            for &id in s.enter_zone_ids() {
-                enter_zone.entry(id).or_default().push(idx);
-            }
-            for &id in s.exit_zone_ids() {
-                exit_zone.entry(id).or_default().push(idx);
-            }
+            listen(&mut index.start, s.start_npcs(), idx);
+            listen(&mut index.talk, s.talk_npcs(), idx);
+            listen(&mut index.kill, s.kill_npcs(), idx);
+            listen(&mut index.attack, s.attack_npcs(), idx);
+            listen(&mut index.spawn, s.spawn_npcs(), idx);
+            listen(&mut index.skill_see, s.skill_see_npcs(), idx);
+            listen(&mut index.aggro_enter, s.aggro_enter_npcs(), idx);
+            listen(&mut index.npc_hate, s.npc_hate_npcs(), idx);
+            listen(&mut index.summon_spawn, s.summon_spawn_npcs(), idx);
+            listen(&mut index.spell_finished, s.spell_finished_npcs(), idx);
+            listen(&mut index.creature_see, s.creature_see_npcs(), idx);
+            listen(&mut index.traps, s.trap_npcs(), idx);
+            listen(&mut index.move_finished, s.move_finished_npcs(), idx);
+            listen(&mut index.node_arrived, s.node_arrived_npcs(), idx);
+            listen(&mut index.route_finished, s.route_finished_npcs(), idx);
+            listen(&mut index.menu_select, s.menu_select_npcs(), idx);
+            listen(&mut index.enter_zone, s.enter_zone_ids(), idx);
+            listen(&mut index.exit_zone, s.exit_zone_ids(), idx);
             if s.zone_hears_npcs() {
-                npc_zone.extend(s.enter_zone_ids().iter().chain(s.exit_zone_ids()));
+                index
+                    .npc_zone
+                    .extend(s.enter_zone_ids().iter().chain(s.exit_zone_ids()));
             }
-            for &id in s.creature_death_npcs() {
-                creature_death.entry(id).or_default().push(idx);
-            }
-            for &id in s.first_talk_npcs() {
-                first_talk.entry(id).or_default().push(idx);
-            }
-            for &id in s.item_talk_items() {
-                item_talk.entry(id).or_default().push(idx);
-            }
-            for &id in s.item_add_items() {
-                item_add.entry(id).or_default().push(idx);
-            }
-            for &id in s.item_create_items() {
-                item_create.entry(id).or_default().push(idx);
-            }
-            for &id in s.damage_received_npcs() {
-                damage_received.entry(id).or_default().push(idx);
-            }
-            for &id in s.instance_templates() {
-                instance_enter.entry(id).or_default().push(idx);
-            }
+            listen(&mut index.creature_death, s.creature_death_npcs(), idx);
+            listen(&mut index.first_talk, s.first_talk_npcs(), idx);
+            listen(&mut index.item_talk, s.item_talk_items(), idx);
+            listen(&mut index.item_add, s.item_add_items(), idx);
+            listen(&mut index.item_create, s.item_create_items(), idx);
+            listen(&mut index.damage_received, s.damage_received_npcs(), idx);
+            listen(&mut index.instance_enter, s.instance_templates(), idx);
         }
-        Self {
-            scripts,
-            by_name,
-            start,
-            talk,
-            kill,
-            attack,
-            spawn,
-            skill_see,
-            aggro_enter,
-            npc_hate,
-            summon_spawn,
-            creature_see,
-            move_finished,
-            traps,
-            node_arrived,
-            route_finished,
-            menu_select,
-            enter_zone,
-            npc_zone,
-            exit_zone,
-            creature_death,
-            damage_received,
-            instance_enter,
-            spell_finished,
-            first_talk,
-            item_talk,
-            item_add,
-            item_create,
-            global_events,
-            olympiad_results,
-            ceremony_results,
-        }
+        index.scripts = scripts;
+        index
     }
 
     fn scripts_of(&self, indexes: &[usize]) -> Vec<Arc<dyn QuestScript>> {
@@ -213,7 +118,7 @@ impl QuestRegistry {
     }
 
     /// The scripts that `map` lists under `id`, in registration order.
-    fn listed(&self, map: &FxHashMap<i32, Vec<usize>>, id: i32) -> Vec<Arc<dyn QuestScript>> {
+    fn listed(&self, map: &Listeners, id: i32) -> Vec<Arc<dyn QuestScript>> {
         map.get(&id).map_or_else(Vec::new, |v| self.scripts_of(v))
     }
 

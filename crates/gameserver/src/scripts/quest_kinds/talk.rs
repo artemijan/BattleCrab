@@ -3,6 +3,7 @@
 //! Each quest passes its own pages (they resolve in its own `html_dir`).
 
 use crate::game_loop::quests::QuestCtx;
+use data::model::quest::state;
 
 /// CREATED → `first`; STARTED at cond 1 → `ongoing`, at a later cond →
 /// `ready`; any other state → "already completed".
@@ -67,6 +68,66 @@ pub(in crate::scripts) fn offer_from(
 ) -> String {
     let old_enough = ctx.player_level() >= min_level;
     if old_enough { offer } else { too_low }.to_string()
+}
+
+/// The giver of a daily quest: `done` until the reset, and then the
+/// [`offer_from`]. `None` once the quest is under way.
+///
+/// Callers: Lucien's Altar (451), Reclaim Our Era (902).
+pub(in crate::scripts) fn daily_offer_from(
+    ctx: &mut QuestCtx,
+    min_level: i32,
+    [done, offer, too_low]: [&str; 3],
+) -> Option<String> {
+    if ctx.is_completed() {
+        if !ctx.is_now_available() {
+            return Some(done.to_string());
+        }
+        ctx.set_state(state::CREATED);
+    }
+    let anew = ctx.is_created();
+    anew.then(|| offer_from(ctx, min_level, offer, too_low))
+}
+
+/// `onTalk` of a daily quest with one npc: `done` until the reset (see
+/// [`QuestCtx::done_today`]); CREATED → `first`; cond 1 → `ongoing`, cond 2 →
+/// `ready`; anything else → the no-quest page.
+///
+/// Callers: Intended Tactic (483) and the Weakening the Forces quests.
+pub(in crate::scripts) fn daily_by_cond(
+    ctx: &mut QuestCtx,
+    done: &str,
+    [first, ongoing, ready]: [&str; 3],
+) -> Option<String> {
+    ctx.ensure_qs();
+    if let Some(answer) = ctx.done_today(done) {
+        return Some(answer);
+    }
+    let page = match ctx.cond() {
+        _ if ctx.is_created() => first,
+        1 => ongoing,
+        2 => ready,
+        _ => return Some(ctx.no_quest_html()),
+    };
+    Some(page.to_string())
+}
+
+/// The giver of a quest that goes on elsewhere: `offer`, then `ongoing` while
+/// the quest stands at cond 1 and the no-quest page after it; "already
+/// completed" at the end.
+///
+/// Callers: An Obvious Lie (32), Make Formal Wear (37), In Search of an Ancient
+/// Giant (10775), A Weakened Barrier (10780).
+pub(in crate::scripts) fn giver(ctx: &QuestCtx, offer: &str, ongoing: &str) -> String {
+    if ctx.is_created() {
+        offer.to_string()
+    } else if ctx.is_completed() {
+        ctx.already_completed_html()
+    } else if ctx.is_cond(1) {
+        ongoing.to_string()
+    } else {
+        ctx.no_quest_html()
+    }
 }
 
 /// `onAdvEvent` of a quest whose npc's pages are `{npc}-NN`: two pages of the

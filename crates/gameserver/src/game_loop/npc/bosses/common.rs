@@ -27,11 +27,37 @@ pub(crate) fn first_hero_name(world: &World, candidates: &[i32]) -> Option<Strin
     })
 }
 
+/// The line a boss names the first hero among `candidates` in, on the screen
+/// for 4 s.
+pub(crate) fn hero_greeting(world: &World, candidates: &[i32]) -> Option<Vec<u8>> {
+    /// `S1_YOU_CANNOT_HOPE_TO_DEFEAT_ME_WITH_YOUR_MEAGER_STRENGTH`; for Valakas
+    /// Java builds the same words as a plain string ("<name>!!!! You cannot
+    /// hope…").
+    const HERO_GREETING: i32 = 1_000_520;
+    let hero = first_hero_name(world, candidates)?;
+    Some(network::server_packets::ex_show_screen_message_npc_string(
+        HERO_GREETING,
+        2,
+        4000,
+        &[&hero],
+    ))
+}
+
 /// A boss's `isInCombat()`: `getAI().isAutoAttacking()`, the attack stance a
 /// blow taken or a swing starts (`onActionAttacked` → `clientStartAutoAttack`)
 /// and its timeout ends — not the hate list, which outlasts the fight.
 pub(crate) fn in_combat(world: &World, npc_oid: i32) -> bool {
     crate::game_loop::combat::has_attack_stance(world, npc_oid)
+}
+
+/// The guard a boss's `manageSkills` opens with: alive, and not
+/// `isCastingNow() || isCoreAIDisabled() || !isInCombat()`.
+pub(crate) fn may_choose_skill(world: &World, boss_oid: i32) -> bool {
+    use data::model::components::combat::{Casting, CoreAiDisabled};
+    !is_dead(world, boss_oid)
+        && !world.has::<Casting>(boss_oid)
+        && !world.has::<CoreAiDisabled>(boss_oid)
+        && in_combat(world, boss_oid)
 }
 
 /// Every NPC standing in zone `zone_id` (Java `zone.getCharactersInside()`

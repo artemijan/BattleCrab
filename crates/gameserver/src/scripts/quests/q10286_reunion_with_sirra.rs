@@ -16,7 +16,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quests::q10285_meeting_sirra::call_sirra;
+use crate::scripts::quests::q10285_meeting_sirra::{call_sirra, rafforty_opens};
 
 pub const QUEST_NAME: &str = "Q10286_ReunionWithSirra";
 
@@ -121,14 +121,8 @@ impl QuestScript for Q10286ReunionWithSirra {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if !ctx.is_started() {
-            let page = match ctx.npc_id {
-                RAFFORTY if ctx.is_completed() => "32020-05.html",
-                RAFFORTY => "32020-01.htm",
-                _ => return Some(ctx.no_quest_html()),
-            };
-            return Some(page.to_string());
+        if let Some(page) = rafforty_opens(ctx, "32020-05.html") {
+            return Some(page);
         }
         let page = match (
             ctx.npc_id,

@@ -563,6 +563,13 @@ pub(crate) fn apply_buff_to_npc(
         }
         None => return,
     }
+    refresh_after_npc_buff(world, target_oid, has_visuals);
+}
+
+/// What follows a buff landing on an NPC or coming off it: the stats are
+/// recomputed, and the clients shown what changed. Without the last step a mob
+/// or summon would keep the buffed speed on screen after the buff is gone.
+pub(super) fn refresh_after_npc_buff(world: &mut World, target_oid: i32, has_visuals: bool) {
     let changed = recompute_npc_buffed_stats(world, target_oid);
     // `updateEffectList(true)`: a changed visual set goes out
     // (`updateAbnormalVisualEffects`), then the icons (a summon's
@@ -607,13 +614,7 @@ pub(crate) fn refresh_summon_info(world: &mut World, target_oid: i32) {
     let Some(owner) = crate::game_loop::servitor::owner_of(world, target_oid) else {
         return;
     };
-    crate::game_loop::servitor::send_pet_info(
-        world,
-        owner,
-        target_oid,
-        crate::game_loop::servitor::PetInfoKind::Default,
-    );
-    crate::game_loop::servitor::broadcast_summon_info(world, target_oid, false);
+    crate::game_loop::servitor::show_summon(world, owner, target_oid);
 }
 
 /// Push a creature's current buffs to every player who has it targeted (Java

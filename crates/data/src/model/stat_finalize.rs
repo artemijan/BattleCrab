@@ -35,9 +35,7 @@ pub fn finalize(mods: &StatModifiers, stat: Stat, base: f64) -> f64 {
     if let Some(&fixed) = mods.fixed.get(&stat) {
         return fixed;
     }
-    let mul = mods.mul.get(&stat).copied().unwrap_or(1.0);
-    let add = mods.add.get(&stat).copied().unwrap_or(0.0);
-    base * mul + add
+    base * mods.mul_of(stat) + mods.add_of(stat)
 }
 
 /// A finalizer's `validateValue(value, min, max)` behind Java's
@@ -52,6 +50,21 @@ pub(crate) fn validate(mods: &StatModifiers, stat: Stat, value: f64, min: f64, m
     }
 }
 
+/// `base` plus the steps `PAccuracyFinalizer` and `PEvasionRateFinalizer` add
+/// at high levels: at level 80 they come to +12 (11 for >69, 1 for >77).
+pub(super) fn add_high_level_steps(base: f64, level: i32) -> f64 {
+    let mut value = base;
+    if level > 69 {
+        value += f64::from(level - 69);
+    }
+    for (above, step) in [(77, 1.0), (80, 2.0), (87, 2.0), (92, 1.0), (97, 1.0)] {
+        if level > above {
+            value += step;
+        }
+    }
+    value
+}
+
 /// `P/MDefenseFinalizer.defaultValue`: `mul` floors at 0.5, and the result is
 /// floored at `base × 0.2` (the class template's naked defense × 0.2) so a
 /// heavy defense debuff can't drop below a fifth of the naked value.
@@ -59,9 +72,8 @@ pub(super) fn finalize_def(mods: &StatModifiers, stat: Stat, base: f64, floor: f
     if let Some(&fixed) = mods.fixed.get(&stat) {
         return fixed;
     }
-    let mul = mods.mul.get(&stat).copied().unwrap_or(1.0).max(0.5);
-    let add = mods.add.get(&stat).copied().unwrap_or(0.0);
-    (base * mul + add).max(floor)
+    let value = base * mods.mul_of(stat).max(0.5) + mods.add_of(stat);
+    value.max(floor)
 }
 
 /// `P/MAttackSpeedFinalizer.defaultValue`: same shape, but `mul` floors at
@@ -71,9 +83,7 @@ pub(super) fn finalize_speed(mods: &StatModifiers, stat: Stat, base: f64) -> f64
     if let Some(&fixed) = mods.fixed.get(&stat) {
         return fixed;
     }
-    let mul = mods.mul.get(&stat).copied().unwrap_or(1.0).max(0.7);
-    let add = mods.add.get(&stat).copied().unwrap_or(0.0);
-    base * mul + add
+    base * mods.mul_of(stat).max(0.7) + mods.add_of(stat)
 }
 
 /// `game_loop::stats::base_stats::compose_base_stats`'s arithmetic, for the

@@ -6,7 +6,6 @@
 use crate::xml;
 use crate::xml::XmlTable;
 use crate::xml::attr_str;
-use quick_xml::events::Event;
 
 #[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
 pub struct StaticObjectTemplate {
@@ -34,14 +33,7 @@ impl XmlTable for StaticObjectData {
     const ENTRIES: &'static str = "static objects";
 
     fn parse(&mut self, content: &str) {
-        for event in xml::events(content) {
-            let e = match event {
-                Event::Start(e) | Event::Empty(e) => e,
-                _ => continue,
-            };
-            if e.name().as_ref() != "object" {
-                continue;
-            }
+        for e in xml::elements(content, "object") {
             let attr = |key: &str| attr_str(&e, key);
             let get_i32 = |key: &str| attr(key).and_then(|v| v.parse::<i32>().ok());
             let (Some(id), Some(x), Some(y), Some(z)) =

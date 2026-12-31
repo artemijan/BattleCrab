@@ -236,6 +236,17 @@ impl Speeds {
             div(self.swim_walk_spd),
         ]
     }
+
+    /// `_flyRunSpd`/`_flyWalkSpd = isFlying() ? run/walk : 0`, the run and
+    /// walk of [`Self::client_speed_fields`]. The client animates a wyvern
+    /// rider's flight with them.
+    pub fn client_fly_speeds(&self, flying: bool) -> [i16; 2] {
+        if !flying {
+            return [0, 0];
+        }
+        let [run, walk, ..] = self.client_speed_fields();
+        [run, walk]
+    }
 }
 
 /// Combat-stat finalizer outputs (Java `CreatureStat`'s computed values).

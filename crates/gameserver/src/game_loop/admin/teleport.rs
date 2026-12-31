@@ -91,14 +91,7 @@ pub(super) fn admin_gmspeed(world: &mut World, client_id: u32, object_id: i32, a
         } else {
             world.objects.remove_component::<GmSpeedFixed>(&target);
         }
-        if world
-            .objects
-            .has_component::<data::model::components::summons::PetOf>(&target)
-        {
-            crate::game_loop::servitor::recalculate_pet_stats(world, target);
-        } else {
-            crate::game_loop::skills::effects::recompute_npc_buffed_stats(world, target);
-        }
+        crate::game_loop::servitor::recalculate_summon_stats(world, target);
     }
     let name = if let Some(p) = world.objects.get_component::<Player>(&target) {
         p.name.clone()
@@ -427,6 +420,11 @@ pub(super) fn admin_go(
     super::menu::show_admin_html(world, client_id, "move.htm");
 }
 
+/// The `<x> <y> <z>` a command opens with.
+fn coordinates(args: &[&str]) -> Option<(i32, i32, i32)> {
+    Some((nth_arg(args, 0)?, nth_arg(args, 1)?, nth_arg(args, 2)?))
+}
+
 /// `AdminTeleport`'s `//walk <x> <y> <z>` — the "Walk" button next to "Tele" on
 /// `move.htm`. Java sets `AI_INTENTION_MOVE_TO`, i.e. the GM *walks* there
 /// under the ordinary movement pipeline (geodata clamp, pathfinder, arrival
@@ -436,14 +434,10 @@ pub(super) fn admin_go(
 /// `ActionFailed`). A malformed coordinate is swallowed silently, as in Java
 /// (`catch (Exception e) {}` with an empty body).
 pub(super) fn admin_walk(world: &mut World, client_id: u32, object_id: i32, args: &[&str]) {
-    let (Some(x), Some(y), Some(z)) = (
-        nth_arg::<i32>(args, 0),
-        nth_arg::<i32>(args, 1),
-        nth_arg::<i32>(args, 2),
-    ) else {
+    let Some(spot) = coordinates(args) else {
         return;
     };
-    position::requests::on_intention_move_to(world, client_id, object_id, (x, y, z));
+    position::requests::on_intention_move_to(world, client_id, object_id, spot);
 }
 
 /// `AdminTeleport`'s `//sendhome [name]` (confirm dialog) — the named player
@@ -517,14 +511,10 @@ pub(super) fn admin_teleport_character(
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_USE_THIS_ON_YOURSELF);
         return;
     }
-    let (Some(x), Some(y), Some(z)) = (
-        nth_arg::<i32>(args, 0),
-        nth_arg::<i32>(args, 1),
-        nth_arg::<i32>(args, 2),
-    ) else {
+    let Some(spot) = coordinates(args) else {
         return;
     };
-    recall_to(world, client_id, object_id, player, (x, y, z));
+    recall_to(world, client_id, object_id, player, spot);
 }
 
 /// `AdminTeleport.showTeleportCharWindow` (`//show_teleport`): the coordinate

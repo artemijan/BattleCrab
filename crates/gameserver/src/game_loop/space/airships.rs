@@ -662,17 +662,19 @@ pub(crate) fn stop(world: &mut World, ship: i32) {
         });
     place(world, ship, at);
     if was_moving {
-        let heading = world
-            .objects
-            .get_component::<Position>(&ship)
-            .map_or(0, |p| p.heading);
-        broadcast::broadcast_near_region(
-            world,
-            region_of(at.0, at.1, at.2),
-            &sp::ex_stop_move_air_ship(ship, at, heading),
-        );
+        broadcast_stop(world, ship, at);
     }
     apply_zones(world, ship);
+}
+
+/// `ExStopMoveAirShip` to everyone around `at`, where the ship halts.
+fn broadcast_stop(world: &World, ship: i32, at: (i32, i32, i32)) {
+    let heading = world.comp_or(ship, 0, |p: &Position| p.heading);
+    broadcast::broadcast_near_region(
+        world,
+        region_of(at.0, at.1, at.2),
+        &sp::ex_stop_move_air_ship(ship, at, heading),
+    );
 }
 
 /// The ship reaches the point it flew to: it and its riders are put there,
@@ -694,23 +696,7 @@ pub(crate) fn handle_arrive(world: &mut World, ship: i32, seq: u32) {
 /// Put the ship at `to`, its region and riders with it. Players the ship
 /// comes into view of are told about it; those it leaves forget it.
 fn place(world: &mut World, ship: i32, to: (i32, i32, i32)) {
-    set_position(world, ship, to);
-    let new = region_of(to.0, to.1, to.2);
-    let old = world
-        .objects
-        .get_component_mut::<RegionCell>(&ship)
-        .map(|cell| std::mem::replace(&mut cell.0, new));
-    if let Some(old) = old.filter(|&old| old != new) {
-        let aboard = riders(world, ship);
-        let packets = description(world, ship);
-        crate::game_loop::space::visibility::vehicle_changed_region(
-            world,
-            ship,
-            (old, new),
-            &aboard,
-            &packets,
-        );
-    }
+    boats::place_vehicle(world, ship, to, description);
     for rider in riders(world, ship) {
         set_position(world, rider, to);
         crate::game_loop::space::visibility::update_region(world, rider);
@@ -880,15 +866,7 @@ pub(crate) fn delete_ship(world: &mut World, ship: i32) {
         });
     if let Some(at) = at.filter(|_| was_moving) {
         place(world, ship, at);
-        let heading = world
-            .objects
-            .get_component::<Position>(&ship)
-            .map_or(0, |p| p.heading);
-        broadcast::broadcast_near_region(
-            world,
-            region_of(at.0, at.1, at.2),
-            &sp::ex_stop_move_air_ship(ship, at, heading),
-        );
+        broadcast_stop(world, ship, at);
     }
     oust_players(world, ship);
     if let Some(at) = maybe_position(world, ship) {
@@ -1036,18 +1014,16 @@ pub(crate) fn handle_zone_edge(world: &mut World, ship: i32, seq: u32) {
 
 /// `MoveToLocationInAirShip` (ex 0x20): a rider walks about the deck.
 pub(crate) fn handle_move_in_air_ship(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some([ship, tx, ty, tz, ox, oy, oz]) = r.read_i32_array::<7>() else {
+    let Some((player, (ship, to, from))) =
+        helpers::player_and_fields::<boats::DeckWalk>(world, client_id, body)
+    else {
         return;
     };
     let heading = world
         .objects
         .get_component::<Position>(&player)
         .map_or(0, |p| p.heading);
-    if (tx, ty, tz) == (ox, oy, oz) {
+    if to == from {
         let seat = seat_of(world, player);
         helpers::send_to_player(
             world,
@@ -1064,13 +1040,11 @@ pub(crate) fn handle_move_in_air_ship(world: &mut World, client_id: u32, body: &
         return;
     }
     if let Some(v) = world.objects.get_component_mut::<InVehicle>(&player) {
-        v.seat_x = tx;
-        v.seat_y = ty;
-        v.seat_z = tz;
+        (v.seat_x, v.seat_y, v.seat_z) = to;
     }
     broadcast::broadcast_including_self(
         world,
         player,
-        &sp::ex_move_to_location_in_air_ship(player, ship, (tx, ty, tz), heading),
+        &sp::ex_move_to_location_in_air_ship(player, ship, to, heading),
     );
 }

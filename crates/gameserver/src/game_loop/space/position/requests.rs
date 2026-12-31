@@ -290,25 +290,13 @@ pub(crate) fn handle_request_stop_move(world: &mut World, client_id: u32) {
     let Some(object_id) = world.player_oid(client_id) else {
         return;
     };
-    let Some(cur) = maybe_position(world, object_id) else {
+    if maybe_position(world, object_id).is_none() {
         return;
-    };
-
-    world
-        .objects
-        .remove_component::<components::space::Movement>(&object_id);
+    }
     world
         .objects
         .remove_component::<components::space::PathWait>(&object_id);
-    if let Some(p) = world.objects.get_component_mut::<Player>(&object_id) {
-        p.cursor_key_movement = false;
-    }
-
-    broadcast::broadcast_including_self(
-        world,
-        object_id,
-        &server_packets::stop_move(object_id, cur.x, cur.y, cur.z, cur.heading),
-    );
+    stop_move_at(world, object_id, None);
 }
 
 /// Port of `clientpackets/ExSendSelectedQuestZoneID.runImpl`: store the quest
@@ -610,6 +598,17 @@ fn keep_server_position(
     );
 }
 
+/// The opening of the two turn packets: the player, what turns (a captain turns
+/// the ship) and the packet's two ints. `None` with keyboard movement off.
+fn read_rotation(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, i32, (i32, i32))> {
+    if !world.cfg.character.keyboard_movement {
+        return None;
+    }
+    let (player, fields) = helpers::player_and_fields(world, client_id, body)?;
+    let subject = crate::game_loop::space::clan_airships::rotation_subject(world, player);
+    Some((player, subject, fields))
+}
+
 /// `StartRotating` (0x5B) — the client turning on the spot with the keyboard,
 /// mirrored to everyone who can see it so the character faces the same way on
 /// their screens mid-turn.
@@ -618,17 +617,9 @@ fn keep_server_position(
 /// (`getAirShip().broadcastPacket`). Either way the turner's own client gets
 /// the packet too: `Player.broadcastPacket(packet)` includes self.
 pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u8]) {
-    if !world.cfg.character.keyboard_movement {
-        return;
-    }
-    let mut r = commons::network::PacketReader::new(body);
-    let Some([degree, side]) = r.read_i32_array::<2>() else {
+    let Some((object_id, subject, (degree, side))) = read_rotation(world, client_id, body) else {
         return;
     };
-    let Some(object_id) = world.player_oid(client_id) else {
-        return;
-    };
-    let subject = crate::game_loop::space::clan_airships::rotation_subject(world, object_id);
     let pkt = server_packets::start_rotation(subject, degree, side, 0);
     broadcast::broadcast_including_self(world, object_id, &pkt);
 }
@@ -637,19 +628,11 @@ pub(crate) fn handle_start_rotating(world: &mut World, client_id: u32, body: &[u
 /// one **commits the heading server-side**, which is what makes a keyboard
 /// turn survive the next `ValidatePosition`.
 pub(crate) fn handle_finish_rotating(world: &mut World, client_id: u32, body: &[u8]) {
-    if !world.cfg.character.keyboard_movement {
-        return;
-    }
-    let mut r = commons::network::PacketReader::new(body);
     // The second int is Java's `readInt(); // Unknown.`
-    let Some([degree, _unknown]) = r.read_i32_array::<2>() else {
+    let Some((object_id, subject, (degree, _unknown))) = read_rotation(world, client_id, body)
+    else {
         return;
     };
-    let Some(object_id) = world.player_oid(client_id) else {
-        return;
-    };
-    // A captain sets the ship's heading.
-    let subject = crate::game_loop::space::clan_airships::rotation_subject(world, object_id);
     if let Some(pos) = world
         .objects
         .get_component_mut::<components::space::Position>(&subject)

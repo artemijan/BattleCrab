@@ -8,10 +8,9 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::broadcast_user_info;
-use crate::game_loop::helpers::{send_sm_to_client, send_to_client};
+use crate::game_loop::helpers::{player_and_fields, send_sm_to_client, send_to_client};
 use crate::game_loop::stats::weight::{slots_needed, validate_capacity, validate_weight};
 use crate::game_loop::world::World;
-use commons::network::PacketReader;
 use data::model::Player;
 use network::server_packets::{self, SmParam, sm_ids};
 
@@ -44,11 +43,8 @@ pub(crate) fn handle_item_list(world: &mut World, client_id: u32) {
 
 /// `RequestExPledgeItemBuy` (ex 0x14F): `count` lots of one product.
 pub(crate) fn handle_item_buy(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = PacketReader::new(body);
-    let (Some(item_id), Some(count)) = (r.read_i32(), r.read_i32()) else {
-        return;
-    };
-    let Some(oid) = world.player_oid(client_id) else {
+    let Some((oid, (item_id, count))) = player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     let result = buy(world, client_id, oid, item_id, count);

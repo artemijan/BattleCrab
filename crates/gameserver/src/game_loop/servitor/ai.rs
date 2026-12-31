@@ -78,15 +78,21 @@ pub(crate) fn set_immobilized_follow(world: &mut World, summon_oid: i32, value: 
     }
 }
 
-/// `getAI().setIntention(Intention.FOLLOW, owner)` on a summon that may be
-/// doing something else: whatever it was attacking or walking up to cast on
-/// is dropped and it trails its owner. The Hold toggle is not touched.
-pub(super) fn set_follow_intention(world: &mut World, summon_oid: i32) {
+/// What any new intention does first: the target and any pending cast are
+/// dropped.
+fn drop_orders(world: &mut World, summon_oid: i32) {
     crate::game_loop::npc::ai::clear_aggro(world, summon_oid);
     world
         .objects
         .remove_component::<SummonCastOrder>(&summon_oid);
     crate::game_loop::npc::ai::set_active_intention(world, summon_oid);
+}
+
+/// `getAI().setIntention(Intention.FOLLOW, owner)` on a summon that may be
+/// doing something else: whatever it was attacking or walking up to cast on
+/// is dropped and it trails its owner. The Hold toggle is not touched.
+pub(super) fn set_follow_intention(world: &mut World, summon_oid: i32) {
+    drop_orders(world, summon_oid);
     if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&summon_oid) {
         l.following = true;
     }
@@ -487,11 +493,7 @@ pub(crate) fn summon_stop(world: &mut World, summon_oid: i32) -> bool {
 /// pending cast are dropped, and `SummonAI.onIntentionActive` trails the
 /// owner again only when the summon is not on Hold.
 pub(super) fn set_active(world: &mut World, summon_oid: i32) {
-    crate::game_loop::npc::ai::clear_aggro(world, summon_oid);
-    world
-        .objects
-        .remove_component::<SummonCastOrder>(&summon_oid);
-    crate::game_loop::npc::ai::set_active_intention(world, summon_oid);
+    drop_orders(world, summon_oid);
     let follow = !is_on_hold(world, summon_oid);
     if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&summon_oid) {
         l.following = follow;
@@ -579,11 +581,7 @@ pub(crate) fn summon_move_to_target(world: &mut World, summon_oid: i32, target_o
         return false;
     };
     // The new intention replaces an attack or a pending cast.
-    crate::game_loop::npc::ai::clear_aggro(world, summon_oid);
-    world
-        .objects
-        .remove_component::<SummonCastOrder>(&summon_oid);
-    crate::game_loop::npc::ai::set_active_intention(world, summon_oid);
+    drop_orders(world, summon_oid);
     set_follow_status(world, summon_oid, false);
     crate::game_loop::npc::ai::move_npc_to(world, summon_oid, dest.x, dest.y, dest.z);
     true
@@ -1193,12 +1191,7 @@ pub(crate) fn avoid_attack(world: &mut World, summon_oid: i32, attacker_oid: i32
         return;
     };
     // `owner.isInsideRadius3D(_actor, 2 * AVOID_RADIUS)`.
-    let (dx, dy, dz) = (
-        f64::from(owner.x - me.x),
-        f64::from(owner.y - me.y),
-        f64::from(owner.z - me.z),
-    );
-    if dx * dx + dy * dy + dz * dz > f64::from(2 * AVOID_RADIUS).powi(2) {
+    if owner.distance_3d(&me) > f64::from(2 * AVOID_RADIUS) {
         return;
     }
     world.objects.add_components(

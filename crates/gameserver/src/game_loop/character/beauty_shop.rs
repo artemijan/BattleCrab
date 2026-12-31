@@ -13,7 +13,7 @@
 //!   only when the hair or the colour changes.
 
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::{send_any_to_player, send_to_player};
+use crate::game_loop::helpers::{player_and_fields, send_any_to_player, send_to_player};
 use crate::game_loop::world::World;
 use data::model::components::player::{
     PlayerVariables, VISUAL_FACE_ID, VISUAL_HAIR_COLOR_ID, VISUAL_HAIR_ID,
@@ -132,10 +132,7 @@ pub(crate) fn send_item_list(world: &World, oid: i32) {
 
 /// `RequestShowBeautyList`.
 pub(crate) fn handle_show_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(oid) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(kind) = commons::network::PacketReader::new(body).read_i32() else {
+    let Some((oid, kind)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     send_any_to_player(world, oid, list(world, oid, kind));

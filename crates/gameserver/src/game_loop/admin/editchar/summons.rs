@@ -7,7 +7,7 @@ use data::model::components;
 
 use data::model::Player;
 
-use super::summon_intention_name;
+use super::{carried_load, summon_intention_name};
 use crate::game_loop::combat::target;
 use crate::game_loop::world::World;
 
@@ -76,12 +76,7 @@ pub(in crate::game_loop::admin) fn admin_summon_info(
     // The owner's object id: Java's `target.asPlayer().getObjectId()`, which
     // `//show_pet_inv` resolves back through `World.getPet(ownerId)`.
     let (class, inv, food, load) = if let Some(p) = pet {
-        let load = world
-            .objects
-            .get_component::<data::model::inventory::Inventory>(&summon_oid)
-            .map_or(0, |inv| {
-                data::model::inventory::total_load(inv, &world.data)
-            });
+        let load = carried_load(world, summon_oid);
         (
             "Pet",
             format!(" <a action=\"bypass admin_show_pet_inv {owner}\">view</a>"),

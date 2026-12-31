@@ -3,7 +3,7 @@
 use super::opcodes;
 use commons::network::{
     Field::{I32, Str, U8},
-    Opcode,
+    Opcode, PacketWriter,
 };
 use data::model::clan_entry::PledgeRecruitInfo;
 
@@ -195,6 +195,47 @@ pub fn ex_pledge_show_info_update(
     ])
 }
 
+/// The clan hall, the fort, the rank (`getRank()`) and the reputation, with
+/// the two zeros Java writes behind them.
+fn write_pledge_homes_and_rank(
+    w: &mut PacketWriter,
+    clan: &data::model::clan::Clan,
+    standing: PledgeStanding,
+) {
+    w.write_i32(standing.hideout_id);
+    w.write_i32(standing.fort_id);
+    w.write_i32(standing.rank);
+    w.write_i32(clan.reputation_score);
+    w.write_i32(0);
+    w.write_i32(0);
+}
+
+fn write_pledge_alliance(
+    w: &mut PacketWriter,
+    clan: &data::model::clan::Clan,
+    standing: PledgeStanding,
+) {
+    w.write_i32(clan.ally_id);
+    w.write_string(&clan.ally_name);
+    w.write_i32(clan.ally_crest_id);
+    w.write_i32(i32::from(standing.at_war));
+}
+
+/// What `PledgeShowInfoUpdate` and `PledgeShowMemberListAll` tell of a clan:
+/// crest, level, residences, rank, reputation, alliance and the war flag.
+pub fn write_pledge_state(
+    w: &mut PacketWriter,
+    clan: &data::model::clan::Clan,
+    standing: PledgeStanding,
+) {
+    w.write_i32(clan.crest_id);
+    w.write_i32(clan.level);
+    w.write_i32(standing.castle_id);
+    w.write_i32(0); // castle state
+    write_pledge_homes_and_rank(w, clan, standing);
+    write_pledge_alliance(w, clan, standing);
+}
+
 /// Port of `serverpackets/PledgeShowInfoUpdate` — the clan-info refresh.
 pub fn pledge_show_info_update(
     server_id: i32,
@@ -204,20 +245,7 @@ pub fn pledge_show_info_update(
     let mut w = opcodes::PLEDGE_SHOW_INFO_UPDATE.writer();
     w.write_i32(clan.id);
     w.write_i32(server_id); // Config.SERVER_ID
-    w.write_i32(clan.crest_id);
-    w.write_i32(clan.level);
-    w.write_i32(standing.castle_id);
-    w.write_i32(0); // castle state
-    w.write_i32(standing.hideout_id);
-    w.write_i32(standing.fort_id);
-    w.write_i32(standing.rank);
-    w.write_i32(clan.reputation_score); // reputation score
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(clan.ally_id);
-    w.write_string(&clan.ally_name);
-    w.write_i32(clan.ally_crest_id);
-    w.write_i32(i32::from(standing.at_war));
+    write_pledge_state(&mut w, clan, standing);
     w.write_i32(0);
     w.write_i32(0);
     w.into_bytes()
@@ -355,17 +383,9 @@ pub fn gm_view_pledge_info(
     w.write_i32(clan.crest_id);
     w.write_i32(clan.level);
     w.write_i32(standing.castle_id);
-    w.write_i32(standing.hideout_id);
-    w.write_i32(standing.fort_id);
-    w.write_i32(standing.rank); // `getRank()`
-    w.write_i32(clan.reputation_score);
+    write_pledge_homes_and_rank(&mut w, clan, standing);
     w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(0);
-    w.write_i32(clan.ally_id);
-    w.write_string(&clan.ally_name);
-    w.write_i32(clan.ally_crest_id);
-    w.write_i32(i32::from(standing.at_war));
+    write_pledge_alliance(&mut w, clan, standing);
     w.write_i32(0); // `JoinDominionWarID`: territory wars are not in this chronicle
     w.write_i32(clan.members.len() as i32);
     for m in &clan.members {

@@ -1,13 +1,16 @@
 //! The interact, follow and pick-up intentions: walking up to an NPC, a player
 //! or a ground item, and what happens on arrival.
 
-use super::ai_target::{gone_target_spot, left_world, set_ai_target, set_player_idle_intention};
-use super::chase::{FOLLOW_ABANDON_DISTANCE, chase_pawn, maybe_move_to_pawn, stop_follow};
+use super::ai_target::{
+    gone_target_spot, left_world, set_player_idle_intention, set_player_intention,
+};
+use super::chase::{follow_step, maybe_move_to_pawn};
 use crate::game_loop::combat::combatant;
 use crate::game_loop::combat::stationary_pawn;
 use crate::game_loop::combat::target;
 use crate::game_loop::combat::target_is_dead;
 use crate::game_loop::helpers;
+use crate::game_loop::skills::abnormal::skills_disabled_or_casting;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
@@ -16,6 +19,13 @@ use data::model::components;
 use data::model::ticks::ms_to_ticks;
 use network::server_packets;
 use network::server_packets::sm_ids;
+
+/// `clientActionFailed()` to the player, when it has a client.
+fn client_action_failed(world: &World, object_id: i32) {
+    if let Some(client_id) = helpers::client_for_player(world, object_id) {
+        helpers::send_action_failed(world, client_id);
+    }
+}
 
 /// Shared entry for "the player wants to talk to this NPC but
 /// `Npc.canInteract` failed" (out of `target::INTERACTION_DISTANCE`): Java's
@@ -34,25 +44,15 @@ pub(crate) fn start_interact_intent(world: &mut World, object_id: i32, target_ob
     }
     // `if (_actor.isAllSkillsDisabled() || _actor.isCastingNow())` →
     // `clientActionFailed()`: no walk is started, nothing is kept for later.
-    if crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
-        || world
-            .objects
-            .has_component::<components::combat::Casting>(&object_id)
-    {
-        if let Some(client_id) = helpers::client_for_player(world, object_id) {
-            helpers::send_action_failed(world, client_id);
-        }
+    if skills_disabled_or_casting(world, object_id) {
+        client_action_failed(world, object_id);
         return;
     }
-    stop_follow(world, object_id);
-    world
-        .objects
-        .remove_component::<components::combat::MoveToIntent>(&object_id);
-    world.objects.add_components(
-        &object_id,
-        components::combat::Intent(PlayerIntent::Interact { target_object_id }),
+    set_player_intention(
+        world,
+        object_id,
+        PlayerIntent::Interact { target_object_id },
     );
-    set_ai_target(world, object_id, target_object_id);
     player_interact_think(world, object_id);
 }
 
@@ -73,10 +73,7 @@ pub(crate) fn normal_follow_task_due(tick: u64) -> bool {
 /// the port's stance timer does already.
 pub(crate) fn start_follow_intent(world: &mut World, object_id: i32, target_object_id: i32) {
     let refused = crate::game_loop::character::sit_stand::is_resting(world, object_id)
-        || crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
-        || world
-            .objects
-            .has_component::<components::combat::Casting>(&object_id)
+        || skills_disabled_or_casting(world, object_id)
         || crate::game_loop::skills::abnormal::is_movement_disabled(world, object_id)
         || world
             .objects
@@ -85,20 +82,10 @@ pub(crate) fn start_follow_intent(world: &mut World, object_id: i32, target_obje
         || target_is_dead(world, object_id)
         || object_id == target_object_id;
     if refused {
-        if let Some(client_id) = helpers::client_for_player(world, object_id) {
-            helpers::send_action_failed(world, client_id);
-        }
+        client_action_failed(world, object_id);
         return;
     }
-    stop_follow(world, object_id);
-    world
-        .objects
-        .remove_component::<components::combat::MoveToIntent>(&object_id);
-    world.objects.add_components(
-        &object_id,
-        components::combat::Intent(PlayerIntent::Follow { target_object_id }),
-    );
-    set_ai_target(world, object_id, target_object_id);
+    set_player_intention(world, object_id, PlayerIntent::Follow { target_object_id });
     player_follow_pass(world, object_id, target_object_id);
 }
 
@@ -124,7 +111,7 @@ pub(super) fn player_follow_think(world: &mut World, object_id: i32) {
 /// left the world out of view is still the AI's, standing at its last spot
 /// ([`gone_target_spot`]): the follow walks there and stands.
 fn player_follow_pass(world: &mut World, object_id: i32, target_object_id: i32) {
-    let (Some(actor), Some(target)) = (
+    let (Some(_), Some(target)) = (
         combatant(world, object_id),
         combatant(world, target_object_id)
             .or_else(|| gone_target_spot(world, object_id, target_object_id)),
@@ -133,20 +120,7 @@ fn player_follow_pass(world: &mut World, object_id: i32, target_object_id: i32) 
         return;
     };
     let range = world.draw_range(50, 100);
-    let (dx, dy, dz) = (
-        (target.x - actor.x) as f64,
-        (target.y - actor.y) as f64,
-        (target.z - actor.z) as f64,
-    );
-    let distance_3d = (dx * dx + dy * dy + dz * dz).sqrt();
-    if distance_3d <= f64::from(range) {
-        return;
-    }
-    if distance_3d > FOLLOW_ABANDON_DISTANCE {
-        set_player_idle_intention(world, object_id);
-        return;
-    }
-    chase_pawn(world, object_id, target_object_id, &target, range);
+    follow_step(world, object_id, target_object_id, &target, range);
 }
 
 /// `PlayerAI.thinkInteract`: chase to `maybeMoveToPawn(target, 36)` range,
@@ -165,12 +139,7 @@ pub(super) fn player_interact_think(world: &mut World, object_id: i32) {
     // `thinkInteract`: `if (isAllSkillsDisabled() || isCastingNow()) return;`
     // — a stunned, sleeping or paralysed player keeps the intention and acts
     // on it once free.
-    if helpers::is_dead(world, object_id)
-        || crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
-        || world
-            .objects
-            .has_component::<components::combat::Casting>(&object_id)
-    {
+    if helpers::is_dead(world, object_id) || skills_disabled_or_casting(world, object_id) {
         return;
     }
     // Target gone → Java `checkTargetLost` → `setIntention(ACTIVE)`: IDLE.
@@ -199,18 +168,12 @@ pub(super) fn player_interact_think(world: &mut World, object_id: i32) {
     // J, fixed: a gone target is not talked to; the `ActionFailed` and IDLE
     // stay.
     if left_world(world, target_object_id) {
-        if let Some(cid) = helpers::client_for_player(world, object_id) {
-            helpers::send_action_failed(world, cid);
-        }
+        client_action_failed(world, object_id);
         set_player_idle_intention(world, object_id);
         return;
     }
     // Arrived: stop the chase leg and re-run the interact click.
-    world
-        .objects
-        .remove_component::<components::combat::Intent>(&object_id);
-    position::stop_movement(world, object_id);
-    let Some(client_id) = helpers::client_for_player(world, object_id) else {
+    let Some(client_id) = end_walk_on_arrival(world, object_id) else {
         return;
     };
     // `Player.doInteract` → `target.onAction(this)` again. Only the
@@ -235,6 +198,16 @@ pub(super) fn player_interact_think(world: &mut World, object_id: i32) {
     target::npc_chat::interact_with_npc(world, client_id, object_id, target_object_id);
 }
 
+/// The walk to an object is over: the intention is dropped and the movement
+/// stopped. The player's client, to act for it.
+fn end_walk_on_arrival(world: &mut World, object_id: i32) -> Option<u32> {
+    world
+        .objects
+        .remove_component::<components::combat::Intent>(&object_id);
+    position::stop_movement(world, object_id);
+    helpers::client_for_player(world, object_id)
+}
+
 /// `maybeMoveToPawn`'s offset for the pick-up/interact think loops — Java
 /// `PlayerAI.thinkPickUp` passes 36, on top of which `maybeMoveToPawn` adds the
 /// actor's collision radius (a ground item is not a `Creature`, so it
@@ -247,38 +220,20 @@ const PICKUP_APPROACH_RANGE: i32 = 36;
 /// `maybeMoveToPawn(target, 36)` reports the player has arrived.
 pub(crate) fn start_pickup_intent(world: &mut World, object_id: i32, item_object_id: i32) {
     // `if (getIntention() == AI_INTENTION_REST) { clientActionFailed(); return; }`
-    // — loot stays on the floor until the player stands up.
-    if crate::game_loop::character::sit_stand::is_resting(world, object_id) {
-        if let Some(client_id) = helpers::client_for_player(world, object_id) {
-            helpers::send_action_failed(world, client_id);
-        }
-        return;
-    }
-    // `if (_actor.isAllSkillsDisabled() || _actor.isCastingNow())` — same
-    // refusal, same bare ActionFailed.
-    if crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
-        || world
-            .objects
-            .has_component::<components::combat::Casting>(&object_id)
+    // — loot stays on the floor until the player stands up — and `if
+    // (_actor.isAllSkillsDisabled() || _actor.isCastingNow())`, the same bare
+    // ActionFailed.
+    if crate::game_loop::character::sit_stand::is_resting(world, object_id)
+        || skills_disabled_or_casting(world, object_id)
     {
-        if let Some(client_id) = helpers::client_for_player(world, object_id) {
-            helpers::send_action_failed(world, client_id);
-        }
+        client_action_failed(world, object_id);
         return;
     }
     // `changeIntention(AI_INTENTION_PICK_UP, object)` replaces whatever was
     // running, so an attack loop in progress ends here. (Java's preceding
     // `clientStopAutoAttack()` sends nothing for a player — it only tops up the
     // attack-stance task — so there is no packet to port.)
-    stop_follow(world, object_id);
-    world
-        .objects
-        .remove_component::<components::combat::MoveToIntent>(&object_id);
-    world.objects.add_components(
-        &object_id,
-        components::combat::Intent(PlayerIntent::PickUp { item_object_id }),
-    );
-    set_ai_target(world, object_id, item_object_id);
+    set_player_intention(world, object_id, PlayerIntent::PickUp { item_object_id });
     // Java's `moveToPawn(object, 20)` fires from the intention itself; thinking
     // once synchronously reaches the same place via `thinkPickUp`, and also
     // lifts the item immediately when the player already stands on it.
@@ -298,12 +253,7 @@ pub(super) fn player_pickup_think(world: &mut World, object_id: i32) {
     // `Player.doPickupItem`'s `isAlikeDead()` guard plus thinkPickUp's own
     // `isAllSkillsDisabled() || isCastingNow()` bail (which does *not* drop the
     // intention — the walk resumes once the cast ends).
-    if helpers::is_dead(world, object_id)
-        || crate::game_loop::skills::abnormal::all_skills_disabled(world, object_id)
-        || world
-            .objects
-            .has_component::<components::combat::Casting>(&object_id)
-    {
+    if helpers::is_dead(world, object_id) || skills_disabled_or_casting(world, object_id) {
         return;
     }
     // `checkTargetLost` — someone else got there first, or it decayed, in
@@ -341,11 +291,7 @@ pub(super) fn player_pickup_think(world: &mut World, object_id: i32) {
     }
     // Arrived: `setIntention(AI_INTENTION_IDLE)` then `doPickupItem`, which
     // itself sends the `StopMove` that ends the walk client-side.
-    world
-        .objects
-        .remove_component::<components::combat::Intent>(&object_id);
-    position::stop_movement(world, object_id);
-    let Some(client_id) = helpers::client_for_player(world, object_id) else {
+    let Some(client_id) = end_walk_on_arrival(world, object_id) else {
         return;
     };
     if item_gone {

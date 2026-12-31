@@ -12,6 +12,7 @@ use super::set_pet_link;
 use super::start_feed;
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers;
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::space::position;
 use crate::game_loop::space::position::maybe_position;
 
@@ -400,11 +401,7 @@ const PET_PICKUP_RANGE: f64 = 36.0;
 /// fortress' combat flag and a mercenary ticket lying in a castle's grounds may
 /// not be pocketed by a pet.
 pub(crate) fn handle_request_pet_get_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(owner_oid) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(item_oid) = r.read_i32() else {
+    let Some((owner_oid, item_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     // `!player.hasPet()` — a servitor is not a pet and cannot fetch.
@@ -522,6 +519,21 @@ fn end_pickup(world: &mut World, pet_oid: i32) {
         .has_component::<data::model::components::summons::SummonHold>(&pet_oid);
     if let Some(l) = world.objects.get_component_mut::<ServitorOf>(&pet_oid) {
         l.following = !hold;
+    }
+}
+
+/// Put `count` of `item` into the pet's bag under the object id `item_oid`.
+pub(super) fn put_in_pet_bag(
+    world: &mut World,
+    owner_oid: i32,
+    item_oid: i32,
+    item: &data::model::inventory::ItemInstance,
+    count: i64,
+) {
+    let World { data, objects, .. } = world;
+    if let Some(pi) = objects.get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
+    {
+        pi.0.insert_moved(&data.item_data, item_oid, item, count);
     }
 }
 
@@ -650,12 +662,7 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
         .filter(|t| t.ex_immediate_effect)
         .map(|t| t.handler);
     if let Some(handler) = herb_handler {
-        let World { data, objects, .. } = world;
-        if let Some(pi) =
-            objects.get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
-        {
-            pi.0.insert_moved(&data.item_data, item_oid, &src, g.count);
-        }
+        put_in_pet_bag(world, owner_oid, item_oid, &src, g.count);
         super::pet_items::use_item(world, owner_oid, pet_oid, item_oid, handler);
         if let Some(pi) = world
             .objects
@@ -705,15 +712,9 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
             );
             return;
         }
-        // `getActualLooter(player, item.getId(), false, player)`; a looter
-        // with no session falls back to the owner.
-        let picked =
-            crate::game_loop::party::spoil_looter(world, owner_oid, g.item_id, false, owner_at);
-        let (looter, looter_client) =
-            match crate::game_loop::helpers::client_for_player(world, picked) {
-                Some(client) => (picked, client),
-                None => (owner_oid, client_id),
-            };
+        let (looter, looter_client) = crate::game_loop::items::ground_items::party_looter(
+            world, owner_oid, client_id, g.item_id, owner_at,
+        );
         inventory::give_item_with_earned_message_carrying(
             world,
             looter_client,
@@ -722,32 +723,13 @@ fn pet_pickup_item(world: &mut World, pet_oid: i32, item_oid: i32) {
             g.count,
             &src,
         );
-        // "Send messages to other party members about reward".
-        let looter_name = crate::game_loop::helpers::player_name_or_empty(world, looter);
-        let sm = if g.count > 1 {
-            server_packets::system_message_with(
-                sm_ids::C1_HAS_OBTAINED_S3_S2,
-                &[
-                    SmParam::Text(looter_name),
-                    SmParam::ItemName(g.item_id),
-                    SmParam::Long(g.count),
-                ],
-            )
-        } else {
-            server_packets::system_message_with(
-                sm_ids::C1_HAS_OBTAINED_S2,
-                &[SmParam::Text(looter_name), SmParam::ItemName(g.item_id)],
-            )
-        };
-        crate::game_loop::party::broadcast_to_party(world, party_id, &sm, Some(looter));
+        crate::game_loop::items::ground_items::announce_party_loot(
+            world, party_id, looter, g.item_id, g.count,
+        );
         return;
     }
 
-    let World { data, objects, .. } = world;
-    if let Some(pi) = objects.get_component_mut::<data::model::inventory::PetInventory>(&owner_oid)
-    {
-        pi.0.insert_moved(&data.item_data, item_oid, &src, g.count);
-    }
+    put_in_pet_bag(world, owner_oid, item_oid, &src, g.count);
     send_pet_item_list(world, owner_oid);
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
 }

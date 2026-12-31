@@ -233,12 +233,7 @@ pub(crate) fn can_duel(world: &World, oid: i32) -> Result<(), i16> {
     if crate::game_loop::activities::fishing::is_fishing(world, oid) {
         return Err(sm_ids::C1_CANNOT_DUEL_BECAUSE_C1_IS_CURRENTLY_FISHING);
     }
-    if crate::game_loop::combat::pvp::inside_pvp_zone(world, oid)
-        || crate::game_loop::space::zones::has_zone_flag(
-            world,
-            oid,
-            data::zone_data::ZoneKind::Peace,
-        )
+    if in_pvp_or_peace_zone(world, oid)
         || crate::game_loop::combat::pvp::active_siege_residence(world, oid).is_some()
         || crate::game_loop::space::zones::in_no_pvp(world, oid)
     {
@@ -355,12 +350,7 @@ pub(crate) fn handle_request_duel_start(world: &mut World, client_id: u32, body:
     if let Some(fpc) = crate::game_loop::npc::fake_player::talkable_name(world, &name) {
         use crate::game_loop::npc::fake_player;
         let text = [SmParam::Text(fpc.clone())];
-        if crate::game_loop::combat::pvp::inside_pvp_zone(world, challenger)
-            || crate::game_loop::space::zones::has_zone_flag(
-                world,
-                challenger,
-                data::zone_data::ZoneKind::Peace,
-            )
+        if in_pvp_or_peace_zone(world, challenger)
             || crate::game_loop::combat::pvp::active_siege_residence(world, challenger).is_some()
         {
             sm(
@@ -1038,13 +1028,14 @@ fn duelist_in_pvp(world: &World, duel: &Duel) -> bool {
 /// `checkEndDuelCondition`'s zone line: a 1v1 duellist standing in a peace,
 /// PvP (arena), active siege or `NO_PVP` zone.
 fn in_forbidden_zone(world: &World, oid: i32) -> bool {
+    in_pvp_or_peace_zone(world, oid) || crate::game_loop::space::zones::in_no_pvp(world, oid)
+}
+
+/// A PvP (arena) or a peace zone: no place for a duel.
+fn in_pvp_or_peace_zone(world: &World, oid: i32) -> bool {
+    use crate::game_loop::space::zones::has_zone_flag;
     crate::game_loop::combat::pvp::inside_pvp_zone(world, oid)
-        || crate::game_loop::space::zones::has_zone_flag(
-            world,
-            oid,
-            data::zone_data::ZoneKind::Peace,
-        )
-        || crate::game_loop::space::zones::in_no_pvp(world, oid)
+        || has_zone_flag(world, oid, data::zone_data::ZoneKind::Peace)
 }
 
 /// `Duel.checkEndDuelCondition`, in Java's order: a leader offline cancels;

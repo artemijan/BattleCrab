@@ -7,6 +7,7 @@
 //! first slot only; the port sends each packet's own failure (F112).
 
 use crate::game_loop::helpers;
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::world::World;
 use data::model::components::commerce::CompoundRequest;
 use data::model::inventory::Inventory;
@@ -209,11 +210,8 @@ pub(crate) fn handle_close(world: &mut World, client_id: u32, _body: &[u8]) {
 /// `RequestNewEnchantRetryToPutItems` (ex 0xFA): both slots at once, after a
 /// result, to go again.
 pub(crate) fn handle_retry_to_put_items(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(first), Some(second)) = (r.read_i32(), r.read_i32()) else {
-        return;
-    };
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, (first, second))) = player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     let fail = sp::ex_compound_bare(opcodes::EX_ENCHANT_RETRY_TO_PUT_ITEM_FAIL);

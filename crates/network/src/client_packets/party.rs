@@ -64,10 +64,7 @@ impl RequestListPartyMatchingWaitingRoom {
 
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
-        let page = r.read_i32()?;
-        let min_level = r.read_i32()?;
-        let max_level = r.read_i32()?;
-        let size = r.read_i32()?;
+        let [page, min_level, max_level, size] = r.read_i32_array()?;
         let mut class_ids = Vec::new();
         if size > 0 {
             if size > Self::MAX_CLASSES {
@@ -161,11 +158,7 @@ pub struct RequestExManageMpccRoom {
 impl RequestExManageMpccRoom {
     pub fn read(body_after_opcode: &[u8]) -> Option<Self> {
         let mut r = PacketReader::new(body_after_opcode);
-        let room_id = r.read_i32()?;
-        let max_members = r.read_i32()?;
-        let min_level = r.read_i32()?;
-        let max_level = r.read_i32()?;
-        let _loot_type = r.read_i32()?;
+        let [room_id, max_members, min_level, max_level, _loot_type] = r.read_i32_array()?;
         Some(Self {
             room_id,
             max_members,

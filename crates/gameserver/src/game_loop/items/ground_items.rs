@@ -762,17 +762,8 @@ pub(crate) fn pickup_ground_item(
                     world, party_id, player_oid, g.item_id, g.count, picker_at,
                 );
             } else {
-                // `getActualLooter(player, item.getId(), false, player)`: the
-                // loot rule names who gets it, measured from the picker. A
-                // looter with no session falls back to the picker.
-                let picked = crate::game_loop::party::spoil_looter(
-                    world, player_oid, g.item_id, false, picker_at,
-                );
                 let (looter, looter_client) =
-                    match crate::game_loop::helpers::client_for_player(world, picked) {
-                        Some(client) => (picked, client),
-                        None => (player_oid, client_id),
-                    };
+                    party_looter(world, player_oid, client_id, g.item_id, picker_at);
                 // `target.addItem(LOOT, item, player, true)`: "You have
                 // obtained …", not the quest reward's "You have earned …".
                 inventory::give_item_carrying(
@@ -784,25 +775,7 @@ pub(crate) fn pickup_ground_item(
                     &src,
                     obtained_sm(&src, g.count),
                 );
-                // "Send messages to other party members about reward".
-                use network::server_packets::{SmParam, sm_ids};
-                let looter_name = crate::game_loop::helpers::player_name_or_empty(world, looter);
-                let sm = if g.count > 1 {
-                    server_packets::system_message_with(
-                        sm_ids::C1_HAS_OBTAINED_S3_S2,
-                        &[
-                            SmParam::Text(looter_name),
-                            SmParam::ItemName(g.item_id),
-                            SmParam::Long(g.count),
-                        ],
-                    )
-                } else {
-                    server_packets::system_message_with(
-                        sm_ids::C1_HAS_OBTAINED_S2,
-                        &[SmParam::Text(looter_name), SmParam::ItemName(g.item_id)],
-                    )
-                };
-                crate::game_loop::party::broadcast_to_party(world, party_id, &sm, Some(looter));
+                announce_party_loot(world, party_id, looter, g.item_id, g.count);
             }
         }
         // `addAdena(PICKUP, count, null, true)` while the bag holds adena:
@@ -840,6 +813,51 @@ pub(crate) fn pickup_ground_item(
     }
     // Java `ON_PLAYER_ITEM_PICKUP` (the tutorial's Blue Gemstone listener).
     quests::notify_item_pickup(world, client_id, player_oid, g.item_id);
+}
+
+/// `getActualLooter(player, item.getId(), false, player)`: the loot rule names
+/// the party member who gets an item `picker` lifted, measured from the picker.
+/// A looter with no session falls back to the picker. With the looter's client.
+pub(crate) fn party_looter(
+    world: &mut World,
+    picker: i32,
+    picker_client: u32,
+    item_id: i32,
+    picker_at: (i32, i32),
+) -> (i32, u32) {
+    let picked = crate::game_loop::party::spoil_looter(world, picker, item_id, false, picker_at);
+    match crate::game_loop::helpers::client_for_player(world, picked) {
+        Some(client) => (picked, client),
+        None => (picker, picker_client),
+    }
+}
+
+/// "Send messages to other party members about reward": who got the item.
+pub(crate) fn announce_party_loot(
+    world: &World,
+    party_id: u32,
+    looter: i32,
+    item_id: i32,
+    count: i64,
+) {
+    use network::server_packets::{SmParam, sm_ids};
+    let looter_name = crate::game_loop::helpers::player_name_or_empty(world, looter);
+    let sm = if count > 1 {
+        server_packets::system_message_with(
+            sm_ids::C1_HAS_OBTAINED_S3_S2,
+            &[
+                SmParam::Text(looter_name),
+                SmParam::ItemName(item_id),
+                SmParam::Long(count),
+            ],
+        )
+    } else {
+        server_packets::system_message_with(
+            sm_ids::C1_HAS_OBTAINED_S2,
+            &[SmParam::Text(looter_name), SmParam::ItemName(item_id)],
+        )
+    };
+    crate::game_loop::party::broadcast_to_party(world, party_id, &sm, Some(looter));
 }
 
 /// `Player.addItem(process, Item, reference, true)`'s message: a stack is
@@ -1103,12 +1121,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     }
     // `player.isProcessingTransaction() || player.isInStoreMode()` — a trade
     // in progress, or a shop owner discarding out from under a sale.
-    if crate::game_loop::character::requests::is_processing_transaction(world, player_oid)
-        || world
-            .objects
-            .get_component::<data::model::Player>(&player_oid)
-            .is_some_and(|p| p.store_type != 0)
-    {
+    if crate::game_loop::character::requests::is_trading_or_in_store(world, player_oid) {
         send_to_client(world, client_id, server_packets::system_message_with( server_packets::sm_ids::WHILE_OPERATING_A_PRIVATE_STORE_OR_WORKSHOP_YOU_CANNOT_DISCARD_DESTROY_OR_TRADE_AN_ITEM, &[], ));
         return;
     }
@@ -1146,11 +1159,7 @@ pub(crate) fn handle_request_drop_item(world: &mut World, client_id: u32, body: 
     // consumes this item, when the item pays only once the skill lands
     // (`SKILL_REDUCE_ON_SKILL_SUCCESS`).
     if consumed_on_success
-        && world
-            .objects
-            .get_component::<data::model::components::combat::Casting>(&player_oid)
-            .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
-            .is_some_and(|skill| skill.item_consume_id == item_id)
+        && crate::game_loop::items::item_lock::consumed_by_cast(world, player_oid, item_id)
     {
         send_to_client(
             world,

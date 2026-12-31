@@ -12,7 +12,7 @@ use crate::game_loop::quests::tables::{
     Step::{ExpSp, Finish, StoryReward},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use crate::scripts::quest_kinds::kills;
+use crate::scripts::quest_kinds::{kills, talk};
 use crate::scripts::quests::q10398_a_suspicious_badge::SEA_OF_SPORES_MONSTERS;
 
 pub const QUEST_NAME: &str = "Q10780_AWeakenedBarrier";
@@ -75,15 +75,10 @@ impl QuestScript for Q10780AWeakenedBarrier {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        let page = if ctx.npc_id == ANDY {
-            if ctx.is_created() {
-                Some("33845-03.htm")
-            } else if ctx.is_started() {
-                ctx.is_cond(1).then_some("33845-07.html")
-            } else {
-                return Some(ctx.already_completed_html());
-            }
-        } else if ctx.is_started() {
+        if ctx.npc_id == ANDY {
+            return Some(talk::giver(ctx, "33845-03.htm", "33845-07.html"));
+        }
+        let page = if ctx.is_started() {
             Some(if ctx.is_cond(1) {
                 "33846-01.html"
             } else {
@@ -99,13 +94,7 @@ impl QuestScript for Q10780AWeakenedBarrier {
         if !ctx.has_qs() || !ctx.is_cond(1) {
             return;
         }
-        let count = ctx.get_int(KILL_COUNT_VAR);
-        if count < 80 {
-            ctx.set_var(KILL_COUNT_VAR, (count + 1).to_string());
-            if count + 1 >= 80 {
-                ctx.set_cond(2, true);
-            }
-        }
+        kills::count_silently(ctx, KILL_COUNT_VAR, 80, 2);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

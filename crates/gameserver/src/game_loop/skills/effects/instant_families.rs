@@ -5,7 +5,7 @@
 //! which is equivalent because the match was the last statement in the
 //! effect loop.
 
-use super::aggro::{self, add_hate, delete_hate, delete_hate_of_me, randomize_hate, target_me};
+use super::aggro::{self, HateOf, add_hate, delete_hate, randomize_hate, target_me};
 use super::control::{
     self, blink, bluff, confuse_chance_passes, knock_back, pull_back, random_bystander,
     retarget_onto, skill_turning,
@@ -668,11 +668,23 @@ pub(super) fn instant_control(
         }
         SkillEffect::GetAgro => aggro::get_agro(world, caster_oid, target_oid),
         SkillEffect::AddHate { power } => add_hate(world, caster_oid, target_oid, *power),
-        SkillEffect::DeleteHate { chance } => {
-            delete_hate(world, caster_oid, target_oid, skill, *chance)
-        }
+        SkillEffect::DeleteHate { chance } => delete_hate(
+            world,
+            caster_oid,
+            target_oid,
+            skill,
+            *chance,
+            HateOf::Everyone,
+        ),
         SkillEffect::DeleteHateOfMe { chance } => {
-            delete_hate_of_me(world, caster_oid, target_oid, skill, *chance);
+            delete_hate(
+                world,
+                caster_oid,
+                target_oid,
+                skill,
+                *chance,
+                HateOf::Caster,
+            );
         }
         SkillEffect::DeleteTopAgro { chance } => {
             aggro::delete_top_agro(world, caster_oid, target_oid, skill, *chance);

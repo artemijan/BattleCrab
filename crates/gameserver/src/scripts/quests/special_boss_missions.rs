@@ -12,10 +12,10 @@
 //! started all the same; and 574's first click on the next day said "no
 //! quest".
 
+use crate::game_loop::quests::tables::DONE_FOR_TODAY;
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use data::model::quest::state;
 use network::server_packets::quest_sounds;
 
 const PENNY: i32 = 34413;
@@ -200,17 +200,11 @@ impl QuestScript for BossMission {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() {
-            if self.kind != QuestType::Daily {
-                return Some(ctx.already_completed_html());
-            }
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if ctx.is_completed() && self.kind != QuestType::Daily {
+            return Some(ctx.already_completed_html());
+        }
+        if let Some(page) = ctx.done_today(DONE_FOR_TODAY) {
+            return Some(page);
         }
         let page = if ctx.is_created() {
             "34413-01.htm"

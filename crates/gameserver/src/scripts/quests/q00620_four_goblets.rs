@@ -63,187 +63,142 @@ fn has_all_goblets(ctx: &QuestCtx) -> bool {
     GOBLETS.iter().all(|&g| count(ctx, g) >= 1)
 }
 
+/// One try at the treasure of a Sealed Box: its chance out of 1,000, and its
+/// prizes as `(the roll out of 1,000 stays below, item, count)`.
+type Try = (i32, &'static [(i32, i32, i64)]);
+
+/// The four treasures of a Sealed Box besides plain adena: each has two tries,
+/// the second only when the first fails.
+const TREASURES: [[Try; 2]; 4] = [
+    [
+        (
+            848,
+            &[
+                (43, 1884, 42),
+                (66, 1895, 36),
+                (184, 1876, 4),
+                (250, 1881, 6),
+                (287, 5549, 8),
+                (484, 1874, 1),
+                (681, 1889, 1),
+                (799, 1877, 1),
+                (902, 1894, 1),
+                (1000, 4043, 1),
+            ],
+        ),
+        (
+            323,
+            &[
+                (335, 1888, 1),
+                (556, 4040, 1),
+                (725, 1890, 1),
+                (872, 5550, 1),
+                (962, 1893, 1),
+                (986, 4046, 1),
+                (1000, 4048, 1),
+            ],
+        ),
+    ],
+    [
+        (
+            847,
+            &[
+                (148, 1878, 8),
+                (175, 1882, 24),
+                (273, 1879, 4),
+                (322, 1880, 6),
+                (357, 1885, 6),
+                (554, 1875, 1),
+                (685, 1883, 1),
+                (803, 5220, 1),
+                (901, 4039, 1),
+                (1000, 4044, 1),
+            ],
+        ),
+        (
+            251,
+            &[
+                (350, 1887, 1),
+                (587, 4042, 1),
+                (798, 1886, 1),
+                (922, 4041, 1),
+                (966, 1892, 1),
+                (996, 1891, 1),
+                (1000, 4047, 1),
+            ],
+        ),
+    ],
+    [
+        (31, &[(223, 730, 1), (893, 948, 1), (1000, 960, 1)]),
+        (50, &[(202, 729, 1), (928, 947, 1), (1000, 959, 1)]),
+    ],
+    [
+        (
+            329,
+            &[
+                (88, 6698, 1),
+                (185, 6699, 1),
+                (238, 6700, 1),
+                (262, 6701, 1),
+                (292, 6702, 1),
+                (356, 6703, 1),
+                (420, 6704, 1),
+                (482, 6705, 1),
+                (554, 6706, 1),
+                (576, 6707, 1),
+                (640, 6708, 1),
+                (704, 6709, 1),
+                (777, 6710, 1),
+                (799, 6711, 1),
+                (863, 6712, 1),
+                (927, 6713, 1),
+                (1000, 6714, 1),
+            ],
+        ),
+        (
+            54,
+            &[
+                (100, 6688, 1),
+                (198, 6689, 1),
+                (298, 6690, 1),
+                (398, 6691, 1),
+                (499, 7579, 1),
+                (601, 6693, 1),
+                (703, 6694, 1),
+                (801, 6695, 1),
+                (902, 6696, 1),
+                (1000, 6697, 1),
+            ],
+        ),
+    ],
+];
+
+/// Rolls one try, and gives its prize if it succeeds; whether it did.
+fn try_treasure(ctx: &mut QuestCtx, (chance, prizes): Try) -> bool {
+    if ctx.roll(1000) >= chance {
+        return false;
+    }
+    let roll = ctx.roll(1000);
+    if let Some(&(_, item, count)) = prizes.iter().find(|(below, ..)| roll < *below) {
+        ctx.give_items(item, count);
+    }
+    true
+}
+
 /// Open a Sealed Box: consume one and roll the treasure table (Java's identical
 /// events "11" and "19"). Returns `true` if some reward was granted.
 fn open_sealed_box(ctx: &mut QuestCtx) -> bool {
     if !ctx.take_items(SEALED_BOX, 1) {
         return false;
     }
-    let give = |ctx: &mut QuestCtx, id: i32, n: i64| ctx.give_items(id, n);
     match ctx.roll(5) {
         0 => {
-            give(ctx, ADENA, 10000);
+            ctx.give_items(ADENA, 10000);
             true
         }
-        1 => {
-            if ctx.roll(1000) < 848 {
-                let i = ctx.roll(1000);
-                let (id, n) = if i < 43 {
-                    (1884, 42)
-                } else if i < 66 {
-                    (1895, 36)
-                } else if i < 184 {
-                    (1876, 4)
-                } else if i < 250 {
-                    (1881, 6)
-                } else if i < 287 {
-                    (5549, 8)
-                } else if i < 484 {
-                    (1874, 1)
-                } else if i < 681 {
-                    (1889, 1)
-                } else if i < 799 {
-                    (1877, 1)
-                } else if i < 902 {
-                    (1894, 1)
-                } else {
-                    (4043, 1)
-                };
-                give(ctx, id, n);
-                true
-            } else if ctx.roll(1000) < 323 {
-                let i = ctx.roll(1000);
-                let id = if i < 335 {
-                    1888
-                } else if i < 556 {
-                    4040
-                } else if i < 725 {
-                    1890
-                } else if i < 872 {
-                    5550
-                } else if i < 962 {
-                    1893
-                } else if i < 986 {
-                    4046
-                } else {
-                    4048
-                };
-                give(ctx, id, 1);
-                true
-            } else {
-                false
-            }
-        }
-        2 => {
-            if ctx.roll(1000) < 847 {
-                let i = ctx.roll(1000);
-                let (id, n) = if i < 148 {
-                    (1878, 8)
-                } else if i < 175 {
-                    (1882, 24)
-                } else if i < 273 {
-                    (1879, 4)
-                } else if i < 322 {
-                    (1880, 6)
-                } else if i < 357 {
-                    (1885, 6)
-                } else if i < 554 {
-                    (1875, 1)
-                } else if i < 685 {
-                    (1883, 1)
-                } else if i < 803 {
-                    (5220, 1)
-                } else if i < 901 {
-                    (4039, 1)
-                } else {
-                    (4044, 1)
-                };
-                give(ctx, id, n);
-                true
-            } else if ctx.roll(1000) < 251 {
-                let i = ctx.roll(1000);
-                let id = if i < 350 {
-                    1887
-                } else if i < 587 {
-                    4042
-                } else if i < 798 {
-                    1886
-                } else if i < 922 {
-                    4041
-                } else if i < 966 {
-                    1892
-                } else if i < 996 {
-                    1891
-                } else {
-                    4047
-                };
-                give(ctx, id, 1);
-                true
-            } else {
-                false
-            }
-        }
-        3 => {
-            if ctx.roll(1000) < 31 {
-                let i = ctx.roll(1000);
-                let id = if i < 223 {
-                    730
-                } else if i < 893 {
-                    948
-                } else {
-                    960
-                };
-                give(ctx, id, 1);
-                true
-            } else if ctx.roll(1000) < 50 {
-                let i = ctx.roll(1000);
-                let id = if i < 202 {
-                    729
-                } else if i < 928 {
-                    947
-                } else {
-                    959
-                };
-                give(ctx, id, 1);
-                true
-            } else {
-                false
-            }
-        }
-        _ => {
-            if ctx.roll(1000) < 329 {
-                let i = ctx.roll(1000);
-                let id = match i {
-                    _ if i < 88 => 6698,
-                    _ if i < 185 => 6699,
-                    _ if i < 238 => 6700,
-                    _ if i < 262 => 6701,
-                    _ if i < 292 => 6702,
-                    _ if i < 356 => 6703,
-                    _ if i < 420 => 6704,
-                    _ if i < 482 => 6705,
-                    _ if i < 554 => 6706,
-                    _ if i < 576 => 6707,
-                    _ if i < 640 => 6708,
-                    _ if i < 704 => 6709,
-                    _ if i < 777 => 6710,
-                    _ if i < 799 => 6711,
-                    _ if i < 863 => 6712,
-                    _ if i < 927 => 6713,
-                    _ => 6714,
-                };
-                give(ctx, id, 1);
-                true
-            } else if ctx.roll(1000) < 54 {
-                let i = ctx.roll(1000);
-                let id = match i {
-                    _ if i < 100 => 6688,
-                    _ if i < 198 => 6689,
-                    _ if i < 298 => 6690,
-                    _ if i < 398 => 6691,
-                    _ if i < 499 => 7579,
-                    _ if i < 601 => 6693,
-                    _ if i < 703 => 6694,
-                    _ if i < 801 => 6695,
-                    _ if i < 902 => 6696,
-                    _ => 6697,
-                };
-                give(ctx, id, 1);
-                true
-            } else {
-                false
-            }
-        }
+        kind => TREASURES[kind as usize - 1]
+            .into_iter()
+            .any(|treasure| try_treasure(ctx, treasure)),
     }
 }
 

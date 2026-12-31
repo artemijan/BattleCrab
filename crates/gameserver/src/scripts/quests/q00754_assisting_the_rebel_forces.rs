@@ -7,7 +7,6 @@
 use crate::game_loop::quests::tables::{Cond::MinLevel, StartRule};
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
-use data::model::quest::state;
 
 const SIZRAK: i32 = 33669;
 const COMMUNICATIONS_ASSISTANT: i32 = 33676;
@@ -66,14 +65,10 @@ impl QuestScript for Q00754AssistingTheRebelForces {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == SIZRAK {
-            if !ctx.is_now_available() {
-                return Some("sofa_sizraku_q0754_06.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if ctx.npc_id == SIZRAK
+            && let Some(page) = ctx.done_today("sofa_sizraku_q0754_06.html")
+        {
+            return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (SIZRAK, _) if ctx.is_created() => "sofa_sizraku_q0754_01.htm",

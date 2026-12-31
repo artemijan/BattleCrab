@@ -467,6 +467,24 @@ pub(in crate::game_loop::admin) fn admin_stopbuff(
     show_buffs_of(world, client_id, target, 0, false);
 }
 
+/// The `<objectId>` of `//command`. Without a valid one the GM reads that
+/// `doing` failed, Java's reason and the usage line.
+fn object_id_arg(
+    world: &World,
+    client_id: u32,
+    args: &[&str],
+    doing: &str,
+    command: &str,
+) -> Option<i32> {
+    let target = nth_arg(args, 0);
+    if target.is_none() {
+        let reason = java_parse_error(first_bad(args, 1));
+        send_message(world, client_id, &format!("Failed {doing}: {reason}"));
+        send_message(world, client_id, &format!("Usage: //{command} <objectId>"));
+    }
+    target
+}
+
 /// `AdminBuffs`'s `//stopallbuffs <objectId>` (confirmDlg) — `stopAllEffects`
 /// on that creature (passive pumps are kept), "Removed all effects from NAME
 /// (oid)", then its buff window.
@@ -475,16 +493,13 @@ pub(in crate::game_loop::admin) fn admin_stopallbuffs(
     client_id: u32,
     args: &[&str],
 ) {
-    let Some(target) = nth_arg::<i32>(args, 0) else {
-        send_message(
-            world,
-            client_id,
-            &format!(
-                "Failed removing all effects: {}",
-                java_parse_error(first_bad(args, 1))
-            ),
-        );
-        send_message(world, client_id, "Usage: //stopallbuffs <objectId>");
+    let Some(target) = object_id_arg(
+        world,
+        client_id,
+        args,
+        "removing all effects",
+        "stopallbuffs",
+    ) else {
         return;
     };
     let Some(name) = helpers::player_or_npc_name(world, target) else {
@@ -506,16 +521,13 @@ pub(in crate::game_loop::admin) fn admin_viewblockedeffects(
     client_id: u32,
     args: &[&str],
 ) {
-    let Some(target) = nth_arg::<i32>(args, 0) else {
-        send_message(
-            world,
-            client_id,
-            &format!(
-                "Failed viewing blocked effects: {}",
-                java_parse_error(first_bad(args, 1))
-            ),
-        );
-        send_message(world, client_id, "Usage: //viewblockedeffects <objectId>");
+    let Some(target) = object_id_arg(
+        world,
+        client_id,
+        args,
+        "viewing blocked effects",
+        "viewblockedeffects",
+    ) else {
         return;
     };
     let Some(name) = helpers::player_or_npc_name(world, target) else {

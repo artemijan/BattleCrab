@@ -33,10 +33,10 @@ pub(crate) fn refresh_gear_elements(world: &mut World, oid: i32) -> bool {
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::player_info::send_user_info;
 use crate::game_loop::helpers::{
-    has_item_request, player_of, send_sm_bare_to_client, send_sm_to_client, send_to_client,
+    has_item_request, player_and_fields, player_of, send_sm_bare_to_client, send_sm_to_client,
+    send_to_client,
 };
 use crate::game_loop::moderation::punishment;
-use commons::network::PacketReader;
 use data::elemental_attribute_data::{
     ARMOR_BONUS, ARMOR_VALUES, FIRST_WEAPON_BONUS, NEXT_WEAPON_BONUS, WEAPON_VALUES,
 };
@@ -178,6 +178,16 @@ fn next_power(world: &World, target: &Facts, stone_id: i32, element: Element) ->
     (old, new, add)
 }
 
+/// The end of an attribute message: the item, the element and, for armor, the
+/// opposite one it resists.
+fn push_item_and_elements(params: &mut Vec<SmParam>, item_id: i32, element: Element, armor: bool) {
+    params.push(SmParam::ItemName(item_id));
+    params.push(SmParam::ElementName(element.index() as i32));
+    if armor {
+        params.push(SmParam::ElementName(element.opposite().index() as i32));
+    }
+}
+
 /// `RequestExEnchantItemAttribute` (Ex 0x32): the client picked the item
 /// (or `-1` to cancel) and how many stones to use.
 ///
@@ -188,11 +198,9 @@ fn next_power(world: &World, target: &Facts, stone_id: i32, element: Element) ->
 /// is the only one a weapon attacks with. A weapon carrying any other element
 /// is refused here, as the message says.
 pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(object_id), Some(requested)) = (r.read_i32(), r.read_i64()) else {
+    let Some((player, (object_id, requested))) =
+        player_and_fields::<(i32, i64)>(world, client_id, body)
+    else {
         return;
     };
     let Some(stone_oid) = world
@@ -349,11 +357,7 @@ pub(crate) fn handle_enchant_item_attribute(world: &mut World, client_id: u32, b
         if enchant != 0 {
             params.push(SmParam::Int(enchant));
         }
-        params.push(SmParam::ItemName(target.item.item_id));
-        params.push(SmParam::ElementName(real.index() as i32));
-        if armor {
-            params.push(SmParam::ElementName(real.opposite().index() as i32));
-        }
+        push_item_and_elements(&mut params, target.item.item_id, real, armor);
         send_sm_to_client(world, client_id, id, &params);
         changes.extend(inventory::modified_changes(world, player, &[object_id]));
     } else {
@@ -447,11 +451,9 @@ pub(crate) fn show_cancel_window(world: &World, client_id: u32, player: i32) {
 /// Fixed (F98): Java's weapon messages carry no element, though both read
 /// one; the removed element is added.
 pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(object_id), Some(element_id)) = (r.read_i32(), r.read_i32()) else {
+    let Some((player, (object_id, element_id))) =
+        player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     // Java narrows the int to a byte first.
@@ -502,11 +504,7 @@ pub(crate) fn handle_remove_item_attribute(world: &mut World, client_id: u32, bo
     if enchant > 0 {
         params.push(SmParam::Int(enchant));
     }
-    params.push(SmParam::ItemName(target.item.item_id));
-    params.push(SmParam::ElementName(real.index() as i32));
-    if armor {
-        params.push(SmParam::ElementName(real.opposite().index() as i32));
-    }
+    push_item_and_elements(&mut params, target.item.item_id, real, armor);
     send_sm_to_client(world, client_id, id, &params);
     send_to_client(
         world,
@@ -601,11 +599,9 @@ pub(crate) fn handle_send_change_attribute_target_item(
     client_id: u32,
     body: &[u8],
 ) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(crystal_id), Some(object_id)) = (r.read_i32(), r.read_i32()) else {
+    let Some((player, (crystal_id, object_id))) =
+        player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     let current = facts(world, player, object_id)
@@ -638,12 +634,8 @@ pub(crate) fn handle_send_change_attribute_target_item(
 /// first: the crystal is a change crystal of the weapon's grade, the weapon
 /// carries an attribute of its own, and the new element is real and new.
 pub(crate) fn handle_change_attribute_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(crystal_id), Some(object_id), Some(new_id)) =
-        (r.read_i32(), r.read_i32(), r.read_i32())
+    let Some((player, (crystal_id, object_id, new_id))) =
+        player_and_fields::<(i32, i32, i32)>(world, client_id, body)
     else {
         return;
     };

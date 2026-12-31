@@ -357,11 +357,8 @@ fn validate(world: &World, mentor: i32, mentee: i32) -> bool {
 
 /// `RequestMenteeAdd` (ex 0xB7): offer to mentor a player by name.
 pub(crate) fn handle_request_mentee_add(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(target) = r.read_string() else {
-        return;
-    };
-    let Some(mentor) = world.player_oid(client_id) else {
+    let Some((mentor, target)) = helpers::player_and_fields::<String>(world, client_id, body)
+    else {
         return;
     };
     let Some((_, mentee)) = crate::game_loop::party::find_player_by_name(world, &target) else {
@@ -385,11 +382,9 @@ pub(crate) fn handle_request_mentee_add(world: &mut World, client_id: u32, body:
 
 /// `ConfirmMenteeAdd` (ex 0xB4): the would-be mentee's answer.
 pub(crate) fn handle_confirm_mentee_add(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(confirmed), Some(mentor_name)) = (r.read_i32(), r.read_string()) else {
-        return;
-    };
-    let Some(mentee) = world.player_oid(client_id) else {
+    let Some((mentee, (confirmed, mentor_name))) =
+        helpers::player_and_fields::<(i32, String)>(world, client_id, body)
+    else {
         return;
     };
     let Some((_, mentor)) = crate::game_loop::party::find_player_by_name(world, &mentor_name)
@@ -443,16 +438,14 @@ pub(crate) fn handle_confirm_mentee_add(world: &mut World, client_id: u32, body:
 
 /// `RequestMentorCancel` (ex 0xB5): either side ends the bond.
 pub(crate) fn handle_request_mentor_cancel(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(confirmed), Some(name)) = (r.read_i32(), r.read_string()) else {
+    let Some((player, (confirmed, name))) =
+        helpers::player_and_fields::<(i32, String)>(world, client_id, body)
+    else {
         return;
     };
     if confirmed != 1 {
         return;
     }
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
     let Some(other) = crate::game_loop::mail::char_id_by_name(world, &name) else {
         return;
     };
@@ -499,12 +492,9 @@ pub(crate) fn handle_request_mentor_cancel(world: &mut World, client_id: u32, bo
 /// `RequestMenteeWaitingList` (ex 0xB8): players in a level range who could
 /// take a mentor, one page of them (F107).
 pub(crate) fn handle_request_mentee_waiting_list(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(page), Some(min_level), Some(max_level)) = (r.read_i32(), r.read_i32(), r.read_i32())
+    let Some((oid, (page, min_level, max_level))) =
+        helpers::player_and_fields::<(i32, i32, i32)>(world, client_id, body)
     else {
-        return;
-    };
-    let Some(oid) = world.player_oid(client_id) else {
         return;
     };
     let mut ids: Vec<i32> = world.in_game_player_oids().collect();

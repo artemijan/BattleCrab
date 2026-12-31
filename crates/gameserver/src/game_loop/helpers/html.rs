@@ -86,3 +86,16 @@ pub(crate) fn read_htm_for_client(
         None => read_htm(path),
     }
 }
+
+/// `NpcHtmlMessage.setFile` with the NPC's id filled in: a page of an NPC, or
+/// Java's "My Text is missing" for a file that isn't there.
+pub(crate) fn read_npc_page(
+    world: &crate::game_loop::world::World,
+    client_id: u32,
+    npc_oid: i32,
+    path: String,
+) -> String {
+    read_htm_for_client(world, client_id, path)
+        .unwrap_or_else(|| "<html><body>My Text is missing:<br></body></html>".to_string())
+        .replace("%objectId%", &npc_oid.to_string())
+}

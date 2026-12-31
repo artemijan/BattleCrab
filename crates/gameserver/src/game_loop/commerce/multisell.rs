@@ -232,6 +232,12 @@ fn build_pages(
     pages
 }
 
+/// A choice the client's own window cannot make: report it and close the list.
+fn refuse_forged(world: &mut World, client_id: u32, player: i32, detail: &str) {
+    crate::game_loop::client::dispatch::report_refused(world, client_id, "multisell", detail);
+    world.objects.remove_component::<ActiveMultisell>(&player);
+}
+
 /// Port of `clientpackets/MultiSellChoose.runImpl` for the community-board path.
 pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: &[u8]) {
     let Some(pkt) = cp::items::MultiSellChoose::read(body) else {
@@ -289,17 +295,15 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
         .chain(&pkt.ensoul_special_options)
         .any(|&id| ensoul.option(id).is_none())
     {
-        crate::game_loop::client::dispatch::report_refused(
+        return refuse_forged(
             world,
             client_id,
-            "multisell",
+            player,
             &format!(
                 "Multisell: player {player} requested list {} entry {} with invalid soul crystal options.",
                 pkt.list_id, pkt.entry_id
             ),
         );
-        world.objects.remove_component::<ActiveMultisell>(&player);
-        return;
     }
 
     // `entryId` is 1-based and indexes the **rows the window displayed**, which
@@ -350,17 +354,15 @@ pub(crate) fn handle_multi_sell_choose(world: &mut World, client_id: u32, body: 
             || !subset(&row.ensoul_options, &pkt.ensoul_options)
             || !subset(&[row.ensoul_special_option], &pkt.ensoul_special_options))
     {
-        crate::game_loop::client::dispatch::report_refused(
+        return refuse_forged(
             world,
             client_id,
-            "multisell",
+            player,
             &format!(
                 "Multisell: player {player} sent mismatched item stats for list {} entry {}.",
                 pkt.list_id, pkt.entry_id
             ),
         );
-        world.objects.remove_component::<ActiveMultisell>(&player);
-        return;
     }
 
     // `!entry.isStackable() && (_amount > 1)`.

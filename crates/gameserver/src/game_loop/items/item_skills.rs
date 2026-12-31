@@ -76,6 +76,34 @@ struct Outcome {
     update_timestamp: bool,
 }
 
+/// Grant the skills a listener call added, and show the new skill list.
+fn grant_added(world: &mut World, player_oid: i32, out: &Outcome) {
+    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
+        for skill in out.added.values() {
+            o.grant(skill.id, skill.level, skill.sub_level);
+        }
+    }
+    refresh_skill_list(world, player_oid);
+}
+
+/// Take skills out of the transient [`OptionSkills`].
+pub(crate) fn forget_option_skills(world: &mut World, player_oid: i32, skill_ids: &[i32]) {
+    world.comp_edit(player_oid, |granted: &mut OptionSkills| {
+        granted.0.retain(|id, _| !skill_ids.contains(id));
+    });
+}
+
+/// Take off the pump buffs of skills the player no longer has: the passive
+/// pump only manages buffs whose skill is still known.
+pub(crate) fn drop_skill_buffs(world: &mut World, player_oid: i32, skill_ids: &[i32]) {
+    crate::game_loop::stats::context::with_stat_ctx(world, player_oid, |ctx| {
+        for &id in skill_ids {
+            ctx.remove(id);
+        }
+    });
+    crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
+}
+
 fn is_passive(skill: &Skill) -> bool {
     skill.operate_type == OperateType::Passive
 }
@@ -260,12 +288,7 @@ fn notify_equiped(
         activate(world, player_oid, &template, ItemSkillType::OnEquip);
     }
     if !out.added.is_empty() {
-        if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-            for skill in out.added.values() {
-                o.grant(skill.id, skill.level, skill.sub_level);
-            }
-        }
-        refresh_skill_list(world, player_oid);
+        grant_added(world, player_oid, &out);
     }
     if out.update_timestamp {
         send_cool_time(world, player_oid);
@@ -371,12 +394,7 @@ fn notify_unequiped(
     }
     if out.update {
         remove_skills(world, player_oid, &out.removed);
-        if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-            for skill in out.added.values() {
-                o.grant(skill.id, skill.level, skill.sub_level);
-            }
-        }
-        refresh_skill_list(world, player_oid);
+        grant_added(world, player_oid, &out);
     }
     if out.update_timestamp {
         send_cool_time(world, player_oid);
@@ -534,8 +552,7 @@ fn stop_failed_toggles(world: &mut World, player_oid: i32) -> bool {
     !failed.is_empty()
 }
 
-/// `player.removeSkill(skill, false, …)` for each id. The pump buff goes too:
-/// the passive pump only manages buffs whose skill is still known.
+/// `player.removeSkill(skill, false, …)` for each id, the pump buff included.
 fn remove_skills(world: &mut World, player_oid: i32, skill_ids: &[i32]) {
     if skill_ids.is_empty() {
         return;
@@ -546,12 +563,7 @@ fn remove_skills(world: &mut World, player_oid: i32, skill_ids: &[i32]) {
             o.1.remove(id);
         }
     }
-    crate::game_loop::stats::context::with_stat_ctx(world, player_oid, |ctx| {
-        for &id in skill_ids {
-            ctx.remove(id);
-        }
-    });
-    crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
+    drop_skill_buffs(world, player_oid, skill_ids);
 }
 
 /// `player.sendPacket(new SkillCoolTime(player))`.
@@ -799,12 +811,7 @@ pub(crate) fn sync_rune_skills(world: &mut World, player_oid: i32) {
 /// The per-tick sweep: every in-game player whose bag changed.
 pub(crate) fn sync_rune_skills_sweep(world: &mut World) {
     let changed: Vec<i32> = world
-        .clients
-        .values()
-        .filter_map(|cs| match cs {
-            crate::game_loop::session::ClientSession::InGame(s) => Some(s.player_object_id()),
-            _ => None,
-        })
+        .in_game_player_oids()
         .filter(|oid| {
             world
                 .objects

@@ -211,13 +211,8 @@ pub(crate) fn handle_skill_launch(world: &mut World, player_object_id: i32, cast
                 .objects
                 .get_component::<data::model::components::space::Collision>(&player_object_id)
                 .map_or(0.0, |c| c.radius);
-            let (dx, dy, dz) = (
-                f64::from(spot.x - caster_pos.x),
-                f64::from(spot.y - caster_pos.y),
-                f64::from(spot.z - caster_pos.z),
-            );
             let reach = f64::from(skill.effect_range) + caster_radius + spot.collision_radius;
-            if dx * dx + dy * dy + dz * dz > reach * reach {
+            if spot.position().distance_3d(&caster_pos) > reach {
                 maybe_distance_too_far(world, player_object_id);
             }
         }

@@ -17,6 +17,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, TimerAction};
+use crate::scripts::quest_kinds::seven_signs;
 use network::server_packets::sm_ids;
 
 pub const QUEST_NAME: &str = "Q00196_SevenSignsSealOfTheEmperor";
@@ -171,12 +172,7 @@ impl QuestScript for Q00196SevenSignsSealOfTheEmperor {
                 true
             }
             "finish" if cond == 6 => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some("level_check.html".to_string());
-                }
-                ctx.add_exp_and_sp(52518015, 5817677);
-                ctx.exit_quest(false, true);
-                return Some("32593-02.html".to_string());
+                return Some(seven_signs::finish_chapter(ctx, MIN_LEVEL, "32593-02.html"));
             }
             "32598-02.html" if cond == 3 || cond == 4 => {
                 // F203: one staff at a time.

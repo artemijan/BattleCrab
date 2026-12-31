@@ -12,6 +12,7 @@
 //! (a copy-paste slip); Balu answers with his own `32120-18.html`.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::name_of_evil;
 use commons::util::lookup;
 use network::server_packets::quest_sounds;
 
@@ -60,6 +61,74 @@ const KILL_NPCS: &[i32] = &[
     22203, 22204, 22205, 22220, 22225, // Deinonychus
 ];
 
+/// A Kaimu pillar's riddle: a word to spell letter by letter.
+struct Riddle {
+    pillar: i32,
+    /// The cond at which it can be solved.
+    cond: i32,
+    /// The word, each letter also the variable that remembers it.
+    letters: [&'static str; 4],
+    /// What follows the letter in the event of its button.
+    button: &'static str,
+}
+
+const ULU_RIDDLE: Riddle = Riddle {
+    pillar: ULU_KAIMU,
+    cond: 5,
+    letters: ["T", "E", "P", "U"],
+    button: "_One",
+};
+const BALU_RIDDLE: Riddle = Riddle {
+    pillar: BALU_KAIMU,
+    cond: 6,
+    letters: ["T", "O", "O2", "N"],
+    button: "_Two",
+};
+const CHUTA_RIDDLE: Riddle = Riddle {
+    pillar: CHUTA_KAIMU,
+    cond: 7,
+    letters: ["W", "A", "G", "U"],
+    button: "_Three",
+};
+
+impl Riddle {
+    /// Every letter given so far is gone.
+    fn forget(&self, ctx: &mut QuestCtx) {
+        for letter in self.letters {
+            ctx.unset(letter);
+        }
+    }
+
+    /// The buttons of the riddle: its letters, each leading to the next page
+    /// (`04` to `06`), and the page of a wrong answer (`07`), which starts over.
+    /// The last letter answers `08`, and sets `Memo`, if the word is complete.
+    /// `None` for any other event.
+    fn answer(&self, ctx: &mut QuestCtx, event: &str) -> Option<String> {
+        if event == format!("{}-07.html", self.pillar) {
+            self.forget(ctx);
+            return Some(event.to_string());
+        }
+        let letter = event.strip_suffix(self.button)?;
+        let place = self.letters.iter().position(|l| *l == letter)?;
+        ctx.set_var(letter, "1");
+        let page = match place {
+            0 => "04",
+            1 => "05",
+            2 => "06",
+            _ => {
+                let spelled = self.letters.iter().all(|l| ctx.get_int(l) > 0);
+                let solved = ctx.is_cond(self.cond) && spelled;
+                if solved {
+                    ctx.set_var("Memo", "1");
+                }
+                self.forget(ctx);
+                if solved { "08" } else { "07" }
+            }
+        };
+        Some(format!("{}-{page}.html", self.pillar))
+    }
+}
+
 pub struct Q00125TheNameOfEvil1;
 
 impl QuestScript for Q00125TheNameOfEvil1 {
@@ -96,12 +165,8 @@ impl QuestScript for Q00125TheNameOfEvil1 {
         let html = match ctx.npc_id {
             MUSHIKA => mushika_talk(ctx, cond),
             KARAKAWEI if ctx.is_started() => karakawei_talk(ctx, cond),
-            ULU_KAIMU if ctx.is_started() => {
-                riddle_talk(ctx, 5, ["T", "E", "P", "U"], ["18", "19"])
-            }
-            BALU_KAIMU if ctx.is_started() => {
-                riddle_talk(ctx, 6, ["T", "O", "O2", "N"], ["17", "18"])
-            }
+            ULU_KAIMU if ctx.is_started() => riddle_talk(ctx, &ULU_RIDDLE, ["18", "19"]),
+            BALU_KAIMU if ctx.is_started() => riddle_talk(ctx, &BALU_RIDDLE, ["17", "18"]),
             CHUTA_KAIMU if ctx.is_started() => chuta_talk(ctx, cond),
             _ => ctx.no_quest_html(),
         };
@@ -112,15 +177,13 @@ impl QuestScript for Q00125TheNameOfEvil1 {
         if !ctx.has_qs() {
             return Some(ctx.no_quest_html());
         }
+        let riddles = [&ULU_RIDDLE, &BALU_RIDDLE, &CHUTA_RIDDLE];
+        if let Some(page) = riddles.iter().find_map(|riddle| riddle.answer(ctx, event)) {
+            return Some(page);
+        }
         match event {
             "32114-05.html" => {
-                if !ctx.is_created()
-                    || ctx.player_level() < MIN_LEVEL
-                    || !ctx.other_quest_completed(PREREQ)
-                {
-                    return None;
-                }
-                ctx.start_quest();
+                name_of_evil::start_after(ctx, MIN_LEVEL, PREREQ)?;
                 Some(event.to_string())
             }
             "32114-08.html" => {
@@ -142,43 +205,6 @@ impl QuestScript for Q00125TheNameOfEvil1 {
                 }
                 Some(event.to_string())
             }
-            // --- Ulu Kaimu puzzle (cond 5): T-E-P-U ---
-            "T_One" => {
-                ctx.set_var("T", "1");
-                Some("32119-04.html".to_string())
-            }
-            "E_One" => {
-                ctx.set_var("E", "1");
-                Some("32119-05.html".to_string())
-            }
-            "P_One" => {
-                ctx.set_var("P", "1");
-                Some("32119-06.html".to_string())
-            }
-            "U_One" => {
-                ctx.set_var("U", "1");
-                let solved = ctx.is_cond(5)
-                    && ctx.get_int("T") > 0
-                    && ctx.get_int("E") > 0
-                    && ctx.get_int("P") > 0
-                    && ctx.get_int("U") > 0;
-                let html = if solved {
-                    ctx.set_var("Memo", "1");
-                    "32119-08.html"
-                } else {
-                    "32119-07.html"
-                };
-                for v in ["T", "E", "P", "U"] {
-                    ctx.unset(v);
-                }
-                Some(html.to_string())
-            }
-            "32119-07.html" => {
-                for v in ["T", "E", "P", "U"] {
-                    ctx.unset(v);
-                }
-                Some(event.to_string())
-            }
             "32119-18.html" => {
                 if ctx.is_cond(5) {
                     ctx.set_cond(6, true);
@@ -186,84 +212,10 @@ impl QuestScript for Q00125TheNameOfEvil1 {
                 }
                 Some(event.to_string())
             }
-            // --- Balu Kaimu puzzle (cond 6): T-O-O2-N ---
-            "T_Two" => {
-                ctx.set_var("T", "1");
-                Some("32120-04.html".to_string())
-            }
-            "O_Two" => {
-                ctx.set_var("O", "1");
-                Some("32120-05.html".to_string())
-            }
-            "O2_Two" => {
-                ctx.set_var("O2", "1");
-                Some("32120-06.html".to_string())
-            }
-            "N_Two" => {
-                ctx.set_var("N", "1");
-                let solved = ctx.is_cond(6)
-                    && ctx.get_int("T") > 0
-                    && ctx.get_int("O") > 0
-                    && ctx.get_int("O2") > 0
-                    && ctx.get_int("N") > 0;
-                let html = if solved {
-                    ctx.set_var("Memo", "1");
-                    "32120-08.html"
-                } else {
-                    "32120-07.html"
-                };
-                for v in ["T", "O", "O2", "N"] {
-                    ctx.unset(v);
-                }
-                Some(html.to_string())
-            }
-            "32120-07.html" => {
-                for v in ["T", "O", "O2", "N"] {
-                    ctx.unset(v);
-                }
-                Some(event.to_string())
-            }
             "32120-17.html" => {
                 if ctx.is_cond(6) {
                     ctx.set_cond(7, true);
                     ctx.unset("Memo");
-                }
-                Some(event.to_string())
-            }
-            // --- Chuta Kaimu puzzle (cond 7): W-A-G-U ---
-            "W_Three" => {
-                ctx.set_var("W", "1");
-                Some("32121-04.html".to_string())
-            }
-            "A_Three" => {
-                ctx.set_var("A", "1");
-                Some("32121-05.html".to_string())
-            }
-            "G_Three" => {
-                ctx.set_var("G", "1");
-                Some("32121-06.html".to_string())
-            }
-            "U_Three" => {
-                ctx.set_var("U", "1");
-                let solved = ctx.is_cond(7)
-                    && ctx.get_int("W") > 0
-                    && ctx.get_int("A") > 0
-                    && ctx.get_int("G") > 0
-                    && ctx.get_int("U") > 0;
-                let html = if solved {
-                    ctx.set_var("Memo", "1");
-                    "32121-08.html"
-                } else {
-                    "32121-07.html"
-                };
-                for v in ["W", "A", "G", "U"] {
-                    ctx.unset(v);
-                }
-                Some(html.to_string())
-            }
-            "32121-07.html" => {
-                for v in ["W", "A", "G", "U"] {
-                    ctx.unset(v);
                 }
                 Some(event.to_string())
             }
@@ -316,17 +268,9 @@ impl QuestScript for Q00125TheNameOfEvil1 {
 }
 
 fn mushika_talk(ctx: &mut QuestCtx, cond: i32) -> String {
-    if ctx.is_created() {
-        return if ctx.player_level() < MIN_LEVEL {
-            "32114-01a.htm".to_string()
-        } else if ctx.other_quest_completed(PREREQ) {
-            "32114-01.htm".to_string()
-        } else {
-            "32114-01b.htm".to_string()
-        };
-    }
-    if ctx.is_completed() {
-        return ctx.already_completed_html();
+    let pages = ["32114-01a.htm", "32114-01.htm", "32114-01b.htm"];
+    if let Some(page) = name_of_evil::offer_after(ctx, MIN_LEVEL, PREREQ, pages) {
+        return page;
     }
     match cond {
         1 => "32114-09.html".to_string(),
@@ -379,23 +323,16 @@ fn present_puzzle(ctx: &QuestCtx) {
     ctx.cast_visual_at(ctx.npc, ctx.player, PUZZLE_FLOURISH, 1, 1000, 0);
 }
 
-/// The Ulu and Balu pillars: `asks` is the cond at which the riddle is
-/// presented, its answer spelled in `letters`; the pages end in `solved` and
-/// `later` once it is.
-fn riddle_talk(
-    ctx: &mut QuestCtx,
-    asks: i32,
-    letters: [&str; 4],
-    [solved, later]: [&str; 2],
-) -> String {
+/// The Ulu and Balu pillars: they present their `riddle` at its cond; the pages
+/// end in `solved` and `later` once it is solved.
+fn riddle_talk(ctx: &mut QuestCtx, riddle: &Riddle, [solved, later]: [&str; 2]) -> String {
     let cond = ctx.cond();
+    let asks = riddle.cond;
     let page = if (1..asks).contains(&cond) {
         "01"
     } else if cond == asks && ctx.get_int("Memo") == 0 {
         present_puzzle(ctx);
-        for letter in letters {
-            ctx.unset(letter);
-        }
+        riddle.forget(ctx);
         "02"
     } else if cond == asks {
         "09"
@@ -413,9 +350,7 @@ fn chuta_talk(ctx: &mut QuestCtx, cond: i32) -> String {
         7 => {
             if ctx.get_int("Memo") == 0 {
                 present_puzzle(ctx);
-                for v in ["W", "A", "G", "U"] {
-                    ctx.unset(v);
-                }
+                CHUTA_RIDDLE.forget(ctx);
                 "32121-02.html".to_string()
             } else {
                 match ctx.get_int("Memo") {

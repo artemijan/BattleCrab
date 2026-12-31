@@ -597,6 +597,59 @@ impl GeoView<'_> {
         true
     }
 
+    /// The geo cell of a world location, at the layer nearest `z`.
+    fn nearest_cell(&self, x: i32, y: i32, z: i32) -> (i32, i32, i32) {
+        let geo_x = self.get_geo_x(x);
+        let geo_y = self.get_geo_y(y);
+        (geo_x, geo_y, self.get_nearest_z(geo_x, geo_y, z))
+    }
+
+    /// Whether a closed door or a fence stands between two world locations.
+    fn is_barred(&self, from: (i32, i32, i32), to: (i32, i32, i32)) -> bool {
+        self.doors
+            .check_doors_between(self.instance, from, to, false)
+            || self.fences.check_between(self.instance, from, to)
+    }
+
+    /// Walks the straight line of cells from `from` to `to`. `Ok` is the last
+    /// cell, at the height the walk reached it on. The walk stops at a sudden
+    /// rise, at a cell `is_shut` refuses, or at a step the cell does not
+    /// allow: `Err` is then the last walkable cell.
+    fn walk_cells(
+        &self,
+        from: (i32, i32, i32),
+        to: (i32, i32, i32),
+        is_shut: impl Fn(i32, i32, i32) -> bool,
+    ) -> Result<(i32, i32, i32), (i32, i32, i32)> {
+        let mut line = GridLineIterator2D::new(from.0, from.1, to.0, to.1);
+        line.advance(); // first point is our own cell
+        let mut prev_x = line.x();
+        let mut prev_y = line.y();
+        let mut prev_z = from.2;
+
+        while line.advance() {
+            let cur_x = line.x();
+            let cur_y = line.y();
+            let cur_z = self.get_nearest_z(cur_x, cur_y, prev_z);
+            if cur_z - prev_z > HEIGHT_INCREASE_LIMIT
+                || (self.has_geo_pos(prev_x, prev_y)
+                    && (is_shut(cur_x, cur_y, cur_z)
+                        || !self.check_nearest_nswe_anti_corner_cut(
+                            prev_x,
+                            prev_y,
+                            prev_z,
+                            compute_nswe(prev_x, prev_y, cur_x, cur_y),
+                        )))
+            {
+                return Err((prev_x, prev_y, prev_z));
+            }
+            prev_x = cur_x;
+            prev_y = cur_y;
+            prev_z = cur_z;
+        }
+        Ok((prev_x, prev_y, prev_z))
+    }
+
     /// Java `getValidLocation`: walk the cell line towards the destination and return the last
     /// walkable location — the destination itself if nothing blocks. A
     /// closed door or fence across the line keeps the mover at the origin.
@@ -609,59 +662,23 @@ impl GeoView<'_> {
         ty: i32,
         tz: i32,
     ) -> (i32, i32, i32) {
-        let geo_x = self.get_geo_x(x);
-        let geo_y = self.get_geo_y(y);
-        let nearest_from_z = self.get_nearest_z(geo_x, geo_y, z);
-        let t_geo_x = self.get_geo_x(tx);
-        let t_geo_y = self.get_geo_y(ty);
-        let nearest_to_z = self.get_nearest_z(t_geo_x, t_geo_y, tz);
-
-        if self.doors.check_doors_between(
-            self.instance,
-            (x, y, nearest_from_z),
-            (tx, ty, nearest_to_z),
-            false,
-        ) || self.fences.check_between(
-            self.instance,
-            (x, y, nearest_from_z),
-            (tx, ty, nearest_to_z),
-        ) {
-            return (x, y, self.get_height(x, y, nearest_from_z));
+        let from = self.nearest_cell(x, y, z);
+        let to = self.nearest_cell(tx, ty, tz);
+        if self.is_barred((x, y, from.2), (tx, ty, to.2)) {
+            return (x, y, self.get_height(x, y, from.2));
         }
 
-        let mut line = GridLineIterator2D::new(geo_x, geo_y, t_geo_x, t_geo_y);
-        line.advance(); // first point is our own cell
-        let mut prev_x = line.x();
-        let mut prev_y = line.y();
-        let mut prev_z = nearest_from_z;
-
-        while line.advance() {
-            let cur_x = line.x();
-            let cur_y = line.y();
-            let cur_z = self.get_nearest_z(cur_x, cur_y, prev_z);
-            // A sudden rise, a cell shut on every side, or a step the cell
-            // does not allow: stop on the last walkable cell.
-            if cur_z - prev_z > HEIGHT_INCREASE_LIMIT
-                || (self.has_geo_pos(prev_x, prev_y)
-                    && (self.is_completely_blocked(cur_x, cur_y, cur_z)
-                        || !self.check_nearest_nswe_anti_corner_cut(
-                            prev_x,
-                            prev_y,
-                            prev_z,
-                            compute_nswe(prev_x, prev_y, cur_x, cur_y),
-                        )))
-            {
-                return (self.get_world_x(prev_x), self.get_world_y(prev_y), prev_z);
+        // A cell shut on every side stops the walk.
+        let is_shut = |x, y, z| self.is_completely_blocked(x, y, z);
+        match self.walk_cells(from, to, is_shut) {
+            Err((last_x, last_y, last_z)) => {
+                (self.get_world_x(last_x), self.get_world_y(last_y), last_z)
             }
-            prev_x = cur_x;
-            prev_y = cur_y;
-            prev_z = cur_z;
-        }
-        if self.has_geo_pos(prev_x, prev_y) && prev_z != nearest_to_z {
             // Different floor reached than requested — stay at the origin.
-            (x, y, nearest_from_z)
-        } else {
-            (tx, ty, nearest_to_z)
+            Ok((end_x, end_y, end_z)) if self.has_geo_pos(end_x, end_y) && end_z != to.2 => {
+                (x, y, from.2)
+            }
+            Ok(_) => (tx, ty, to.2),
         }
     }
 
@@ -670,56 +687,19 @@ impl GeoView<'_> {
     /// and fences block (this is also the path worker's postfilter, so routes never
     /// thread a closed door).
     pub fn can_move_to_target(&self, x: i32, y: i32, z: i32, tx: i32, ty: i32, tz: i32) -> bool {
-        let geo_x = self.get_geo_x(x);
-        let geo_y = self.get_geo_y(y);
-        let nearest_from_z = self.get_nearest_z(geo_x, geo_y, z);
-        let t_geo_x = self.get_geo_x(tx);
-        let t_geo_y = self.get_geo_y(ty);
-        let nearest_to_z = self.get_nearest_z(t_geo_x, t_geo_y, tz);
-
-        if self.doors.check_doors_between(
-            self.instance,
-            (x, y, nearest_from_z),
-            (tx, ty, nearest_to_z),
-            false,
-        ) || self.fences.check_between(
-            self.instance,
-            (x, y, nearest_from_z),
-            (tx, ty, nearest_to_z),
-        ) {
+        let from = self.nearest_cell(x, y, z);
+        let to = self.nearest_cell(tx, ty, tz);
+        if self.is_barred((x, y, from.2), (tx, ty, to.2)) {
             return false;
         }
 
-        let mut line = GridLineIterator2D::new(geo_x, geo_y, t_geo_x, t_geo_y);
-        line.advance();
-        let mut prev_x = line.x();
-        let mut prev_y = line.y();
-        let mut prev_z = nearest_from_z;
-
-        while line.advance() {
-            let cur_x = line.x();
-            let cur_y = line.y();
-            let cur_z = self.get_nearest_z(cur_x, cur_y, prev_z);
-            // A sudden rise, a cell not open on every side (with
-            // `AvoidObstructedPathNodes`), or a step the cell does not allow.
-            if cur_z - prev_z > HEIGHT_INCREASE_LIMIT
-                || (self.has_geo_pos(prev_x, prev_y)
-                    && ((self.avoid_obstructed_path_nodes
-                        && !self.check_nearest_nswe(cur_x, cur_y, cur_z, NSWE_ALL))
-                        || !self.check_nearest_nswe_anti_corner_cut(
-                            prev_x,
-                            prev_y,
-                            prev_z,
-                            compute_nswe(prev_x, prev_y, cur_x, cur_y),
-                        )))
-            {
-                return false;
-            }
-            prev_x = cur_x;
-            prev_y = cur_y;
-            prev_z = cur_z;
-        }
-        !self.has_geo_pos(prev_x, prev_y) || prev_z == nearest_to_z
+        // With `AvoidObstructedPathNodes`, a cell not open on every side
+        // stops the walk.
+        let is_shut = |x, y, z| {
+            self.avoid_obstructed_path_nodes && !self.check_nearest_nswe(x, y, z, NSWE_ALL)
+        };
+        self.walk_cells(from, to, is_shut)
+            .is_ok_and(|(end_x, end_y, end_z)| !self.has_geo_pos(end_x, end_y) || end_z == to.2)
     }
 }
 

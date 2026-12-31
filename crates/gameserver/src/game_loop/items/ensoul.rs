@@ -21,7 +21,7 @@ use crate::game_loop::character::inventory::{self, send_disappeared};
 use crate::game_loop::character::sit_stand::is_sitting;
 use crate::game_loop::combat::has_attack_stance;
 use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
-use crate::game_loop::items::{self, item_mana};
+use crate::game_loop::items::{self, item_mana, item_skills};
 use crate::game_loop::skills::abnormal::has_abnormal_type;
 use crate::game_loop::stats::passive_skills::refresh_conditioned_passives;
 use crate::game_loop::world::World;
@@ -124,17 +124,8 @@ pub(crate) fn clear_options(world: &mut World, player_oid: i32, option_ids: &[i3
     if skill_ids.is_empty() {
         return;
     }
-    if let Some(o) = world.objects.get_component_mut::<OptionSkills>(&player_oid) {
-        for skill_id in &skill_ids {
-            o.0.remove(skill_id);
-        }
-    }
-    crate::game_loop::stats::context::with_stat_ctx(world, player_oid, |ctx| {
-        for &skill_id in &skill_ids {
-            ctx.remove(skill_id);
-        }
-    });
-    crate::game_loop::skills::effects::recompute_max_vitals(world, player_oid);
+    item_skills::forget_option_skills(world, player_oid, &skill_ids);
+    item_skills::drop_skill_buffs(world, player_oid, &skill_ids);
     refresh_skill_list(world, player_oid);
 }
 

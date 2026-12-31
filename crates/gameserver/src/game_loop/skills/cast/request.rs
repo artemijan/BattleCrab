@@ -276,11 +276,7 @@ pub(crate) fn use_magic_on(
     // An enchanted skill resolves to its sub-level variant (Java's known
     // skill IS the enchanted instance); the plain instance backs sub 0 and
     // any sub the data lacks.
-    let sub_level = world
-        .objects
-        .get_component::<data::model::components::skills::SkillEnchants>(&object_id)
-        .and_then(|e| e.0.get(&magic_id).copied())
-        .unwrap_or(0);
+    let sub_level = crate::game_loop::skills::enchant_sub_level(world, object_id, magic_id);
     let Some(skill) =
         crate::game_loop::skills::skill_as_known(world, magic_id, skill_level, sub_level)
     else {
@@ -904,16 +900,9 @@ fn cast_skill(
     // "Skill mute checks": a magic skill is refused while silenced, a
     // non-magic one while physically muted. Static skills (`magic_type ==
     // 2`) bypass both, as in Java's `!skill.isStatic()` guard.
-    if skill.magic_type != 2 {
-        let muted = if skill.magic_type == 1 {
-            crate::game_loop::skills::abnormal::is_muted(world, object_id)
-        } else {
-            crate::game_loop::skills::abnormal::is_physical_muted(world, object_id)
-        };
-        if muted {
-            helpers::send_action_failed(world, client_id);
-            return None;
-        }
+    if crate::game_loop::skills::abnormal::is_muted_for(world, object_id, skill) {
+        helpers::send_action_failed(world, client_id);
+        return None;
     }
     // The weapon gate: a non-GM holding a `useWeaponSkillsOnly` weapon casts
     // only its NORMAL item skills. Java's `getSkills(NORMAL)` is null — no

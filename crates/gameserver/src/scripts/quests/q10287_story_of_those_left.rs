@@ -13,6 +13,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quests::q10285_meeting_sirra::rafforty_opens;
 
 pub const QUEST_NAME: &str = "Q10287_StoryOfThoseLeft";
 
@@ -107,14 +108,8 @@ impl QuestScript for Q10287StoryOfThoseLeft {
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
-        ctx.ensure_qs();
-        if !ctx.is_started() {
-            let page = match ctx.npc_id {
-                RAFFORTY if ctx.is_completed() => "32020-04.html",
-                RAFFORTY => "32020-01.htm",
-                _ => return Some(ctx.no_quest_html()),
-            };
-            return Some(page.to_string());
+        if let Some(page) = rafforty_opens(ctx, "32020-04.html") {
+            return Some(page);
         }
         let page = match (ctx.npc_id, told(ctx)) {
             (RAFFORTY, Some(_)) if ctx.player_level() >= MIN_LEVEL => "32020-05.html",

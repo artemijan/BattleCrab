@@ -6,11 +6,14 @@
 //! 512) and the fortress dungeons ([`super::super::instances::fortress_dungeon`], for
 //! quest 511).
 
+use crate::game_loop::helpers::is_gm;
 use crate::game_loop::quests::QuestCtx;
+use crate::game_loop::time::MILLIS_PER_DAY;
+use crate::game_loop::upkeep::global_vars;
 use network::server_packets::quest_sounds;
 
 /// How long after a leader falls the next gang comes.
-pub(in crate::scripts) const GANG_COMES_MS: u64 = 120_000;
+const GANG_COMES_MS: u64 = 120_000;
 /// The marks shared among those on the quest.
 const MARKS: i64 = 2520;
 
@@ -20,12 +23,40 @@ pub(in crate::scripts) struct ResidenceDungeon {
     /// The gang leaders, one of each row after another.
     pub gangs: [&'static [i32]; 3],
     pub gang_at: (i32, i32, i32, i32),
+    /// The page that keeps out the clan's party, if any does.
+    pub refused: fn(&QuestCtx) -> Option<&'static str>,
     /// The marks quest, and its mark.
     pub quest: &'static str,
     pub mark: i32,
 }
 
 impl ResidenceDungeon {
+    /// The warden lets a party into `template`, once a day for each residence
+    /// (a GM at any time), or its member back in.
+    pub(in crate::scripts) fn on_talk(&self, ctx: &mut QuestCtx, template: i32) -> Option<String> {
+        let inside = ctx.has_instance_to_return_to();
+        let open_again = format!("{}_{template}", ctx.quest_name());
+        let now = ctx.world.now_millis();
+        // Java asks the template's conditions before the script's.
+        if !inside && !ctx.instance_template_conditions_pass(template) {
+            return None;
+        }
+        if !inside && !is_gm(ctx.world, ctx.player) {
+            if let Some(page) = (self.refused)(ctx) {
+                return Some(page.to_string());
+            }
+            if global_vars::get_i64(ctx.world, &open_again, 0) > now {
+                return Some("enterRestricted.html".to_string());
+            }
+        }
+        let world = ctx.enter_instance(template)?;
+        if !inside {
+            global_vars::set(ctx.world, &open_again, now + MILLIS_PER_DAY);
+            ctx.add_timer(&world.to_string(), GANG_COMES_MS, 0, 0);
+        }
+        None
+    }
+
     /// The gang timer: one leader of the next gang, at random.
     pub(in crate::scripts) fn on_timer_event(&self, ctx: &mut QuestCtx, event: &str) {
         let world: i32 = event.parse().unwrap_or(0);

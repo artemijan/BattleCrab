@@ -179,9 +179,9 @@ pub fn in_peace_zone(world: &World, object_id: i32) -> bool {
 /// Set an object's HP/MP (and CP for players) to max.
 pub fn fill_vitals(world: &mut World, object_id: i32) {
     restore_hp_mp(world, object_id);
-    if let Some(pv) = world.objects.get_component_mut::<PlayerVitals>(&object_id) {
-        pv.cur_cp = pv.max_cp as f64;
-    }
+    world.comp_edit(object_id, |pv: &mut PlayerVitals| {
+        pv.cur_cp = pv.max_cp as f64
+    });
 }
 
 /// World positions of up to `max` spawned monsters, taking every `stride`-th

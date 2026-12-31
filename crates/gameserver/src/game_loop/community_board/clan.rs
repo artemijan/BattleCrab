@@ -13,6 +13,27 @@ fn clan_home_link(clan_id: i32, clan_name: &str) -> String {
     format!("<a action=\"bypass _bbsclan_clanhome;{clan_id}\">{clan_name}</a>")
 }
 
+/// A region's owning clan (a link to its home page), that clan's alliance and
+/// the castle's buy tax in percent. No owner reads "NPC" / "None"; an owner
+/// outside any alliance "None".
+fn region_cells(world: &World, castle_id: i32) -> (String, String, i32) {
+    let owner = crate::game_loop::siege::owner_clan_id_opt(world, castle_id)
+        .and_then(|id| world.clans.get(&id));
+    let clan_cell = owner
+        .map(|c| clan_home_link(c.id, &c.name))
+        .unwrap_or("NPC".to_string());
+    let ally_cell = owner
+        .filter(|c| !c.ally_name.is_empty())
+        .map(|c| c.ally_name.clone())
+        .unwrap_or("None".to_string());
+    let tax = crate::game_loop::siege::treasury::tax_percent(
+        world,
+        castle_id,
+        data::model::castle::TaxType::Buy,
+    );
+    (clan_cell, ally_cell, tax)
+}
+
 /// `RegionBoard.onCommand`: `_bbsloc` renders the nine regions off the
 /// castles — name fstring, owning clan (a link to its home page) + alliance,
 /// buy-tax — and `_bbsloc;<id>` the detail page of one region.
@@ -38,21 +59,7 @@ pub(super) fn show_region_board(world: &mut World, client_id: u32, object_id: i3
     let mut rows = String::new();
     for (i, name) in REGIONS.iter().enumerate() {
         let castle_id = i as i32 + 1;
-        let owner = crate::game_loop::siege::owner_clan_id_opt(world, castle_id)
-            .and_then(|id| world.clans.get(&id));
-        // No owner reads "NPC" / "None"; an owner outside any alliance "None".
-        let clan_cell = owner
-            .map(|c| clan_home_link(c.id, &c.name))
-            .unwrap_or("NPC".to_string());
-        let ally_cell = owner
-            .filter(|c| !c.ally_name.is_empty())
-            .map(|c| c.ally_name.clone())
-            .unwrap_or("None".to_string());
-        let tax = crate::game_loop::siege::treasury::tax_percent(
-            world,
-            castle_id,
-            data::model::castle::TaxType::Buy,
-        );
+        let (clan_cell, ally_cell, tax) = region_cells(world, castle_id);
         rows.push_str(
             &row_tpl
                 .replace("%region_id%", &i.to_string())
@@ -107,18 +114,7 @@ fn show_region(world: &mut World, client_id: u32, object_id: i32, command: &str,
     let lord = owner
         .map(|c| c.leader_name().to_string())
         .unwrap_or("NPC".to_string());
-    let clan_cell = owner
-        .map(|c| clan_home_link(c.id, &c.name))
-        .unwrap_or("NPC".to_string());
-    let ally_cell = owner
-        .filter(|c| !c.ally_name.is_empty())
-        .map(|c| c.ally_name.clone())
-        .unwrap_or("None".to_string());
-    let tax = crate::game_loop::siege::treasury::tax_percent(
-        world,
-        castle_id,
-        data::model::castle::TaxType::Buy,
-    );
+    let (clan_cell, ally_cell, tax) = region_cells(world, castle_id);
     // `SimpleDateFormat("dd-MM-yyyy HH:mm")`; UTC here, like the port's other
     // date formatters.
     let (year, month, day, hour, minute, _) = commons::util::civil_from_millis(siege_date);

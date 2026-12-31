@@ -14,6 +14,7 @@ use crate::game_loop::scheduler::ScheduledTask;
 use data::model::components::social::PartyRef;
 use data::model::components::space::Position;
 use data::model::components::stats::{PlayerVitals, Vitals};
+use data::model::party::Party;
 use network::server_packets::{self, PartyMemberView};
 
 use crate::game_loop::world::World;
@@ -42,6 +43,21 @@ pub(crate) fn find_player_by_name(world: &World, name: &str) -> Option<(u32, i32
             .get_component::<Player>(&oid)
             .is_some_and(|p| p.name.eq_ignore_ascii_case(name))
     })
+}
+
+/// The party `object_id` is in, with its id.
+pub(crate) fn party_of(world: &World, object_id: i32) -> Option<(u32, &Party)> {
+    let party_id = world.comp_opt::<PartyRef>(object_id)?.0;
+    Some((party_id, world.parties.get(&party_id)?))
+}
+
+/// Where each member stands, as `PartyMemberPosition` lists them.
+pub(crate) fn member_positions(world: &World, party: &Party) -> Vec<(i32, i32, i32, i32)> {
+    party
+        .members
+        .iter()
+        .filter_map(|&m| world.comp_opt::<Position>(m).map(|p| (m, p.x, p.y, p.z)))
+        .collect()
 }
 
 /// The member fields the party-window packets carry.
@@ -170,12 +186,7 @@ pub(crate) fn handle_position_broadcast(world: &mut World, party_id: u32, seq: u
     if party.seq != seq {
         return;
     }
-    let locations: Vec<(i32, i32, i32, i32)> = party
-        .members
-        .iter()
-        .filter_map(|&m| world.comp_opt::<Position>(m).map(|p| (m, p.x, p.y, p.z)))
-        .collect();
-    let pkt = server_packets::party_member_position(&locations);
+    let pkt = server_packets::party_member_position(&member_positions(world, party));
     broadcast_to_party(world, party_id, &pkt, None);
     world.scheduler.schedule(
         world.tick + POSITION_BROADCAST_TICKS,
@@ -372,8 +383,7 @@ pub(crate) fn group_or_self(world: &World, object_id: i32) -> Vec<i32> {
 /// The shape the raid-entry gates want: they check the leader carries the
 /// portal item and then admit the whole group.
 pub(crate) fn leader_and_members(world: &World, object_id: i32) -> Option<(i32, Vec<i32>)> {
-    let party_id = world.objects.get_component::<PartyRef>(&object_id)?.0;
-    let party = world.parties.get(&party_id)?;
+    let (_, party) = party_of(world, object_id)?;
     Some((party.leader(), party.members.clone()))
 }
 

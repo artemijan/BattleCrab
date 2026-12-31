@@ -563,13 +563,19 @@ fn default_reason(world: &World, oid: i32) -> Option<i16> {
     None
 }
 
-/// `isInventoryUnder90(true)`: quest items count too.
-fn inventory_under_90(world: &World, oid: i32) -> bool {
+/// How many items the player holds, quest items too, and how many they may.
+pub(crate) fn inventory_fill(world: &World, oid: i32) -> (usize, i32) {
     let size = world
         .objects
         .get_component::<data::model::inventory::Inventory>(&oid)
         .map_or(0, |inv| inv.items().len());
     let limit = crate::game_loop::stats::weight::inventory_limit(world, oid);
+    (size, limit)
+}
+
+/// `isInventoryUnder90(true)`: quest items count too.
+fn inventory_under_90(world: &World, oid: i32) -> bool {
+    let (size, limit) = inventory_fill(world, oid);
     size as f64 <= f64::from(limit) * 0.9
 }
 
@@ -610,18 +616,7 @@ fn removals(world: &mut World, oid: i32) {
         crate::game_loop::skills::cast::abort_cast(world, s);
     }
     crate::game_loop::skills::cubic::stop_cubics_by_others(world, oid);
-    if let Some(&data::model::components::social::PartyRef(party)) =
-        world
-            .objects
-            .get_component::<data::model::components::social::PartyRef>(&oid)
-    {
-        crate::game_loop::party::remove_party_member(
-            world,
-            party,
-            oid,
-            crate::game_loop::party::LeaveType::Expelled,
-        );
-    }
+    expel_from_party(world, oid);
     if world
         .objects
         .get_component::<Player>(&oid)
@@ -632,6 +627,31 @@ fn removals(world: &mut World, oid: i32) {
     }
     crate::game_loop::items::check_item_restriction(world, oid);
     enable_skills(world, oid);
+}
+
+/// Out of the party, as if thrown out of it; nothing without one.
+pub(crate) fn expel_from_party(world: &mut World, oid: i32) {
+    use data::model::components::social::PartyRef;
+    if let Some(&PartyRef(party)) = world.objects.get_component::<PartyRef>(&oid) {
+        crate::game_loop::party::remove_party_member(
+            world,
+            party,
+            oid,
+            crate::game_loop::party::LeaveType::Expelled,
+        );
+    }
+}
+
+/// Forgets the running reuse of the skills with these reuse keys.
+pub(crate) fn clear_reuses(world: &mut World, oid: i32, keys: &[i32]) {
+    if let Some(r) = world
+        .objects
+        .get_component_mut::<data::model::components::skills::Reuses>(&oid)
+    {
+        for key in keys {
+            r.0.remove(key);
+        }
+    }
 }
 
 /// "enable skills with cool time <= 15 minutes".
@@ -659,14 +679,7 @@ pub(crate) fn enable_skills(world: &mut World, oid: i32) {
             d.0.remove(key);
         }
     }
-    if let Some(r) = world
-        .objects
-        .get_component_mut::<data::model::components::skills::Reuses>(&oid)
-    {
-        for key in &keys {
-            r.0.remove(key);
-        }
-    }
+    clear_reuses(world, oid, &keys);
     crate::game_loop::admin::refresh_skill_list(world, oid);
     let packet = world
         .objects
@@ -735,14 +748,19 @@ pub(crate) fn add_damage(world: &mut World, attacker: i32, target: i32, damage: 
     }
 }
 
-/// `PlayerStatus.reduceHp`: a fighter who runs out of HP does not die. They
-/// drop what they are doing and the stadium's clock finds them down.
-pub(crate) fn fall(world: &mut World, oid: i32) {
+/// Attack and cast aborted, intention idle.
+fn abort_actions(world: &mut World, oid: i32) {
     crate::game_loop::combat::attack::abort_attack(world, oid);
     crate::game_loop::skills::cast::abort_cast(world, oid);
     world
         .objects
         .remove_component::<data::model::components::combat::Intent>(&oid);
+}
+
+/// `PlayerStatus.reduceHp`: a fighter who runs out of HP does not die. They
+/// drop what they are doing and the stadium's clock finds them down.
+pub(crate) fn fall(world: &mut World, oid: i32) {
+    abort_actions(world, oid);
     if let Some(v) = world.objects.get_component_mut::<Vitals>(&oid) {
         v.dead = true;
         v.cur_hp = 0.0;
@@ -782,17 +800,8 @@ fn clean_effects(world: &mut World, oid: i32) {
 /// Target dropped, attack and cast aborted, intention idle.
 pub(crate) fn stop(world: &mut World, oid: i32) {
     crate::game_loop::combat::target::drop_target_notify(world, oid);
-    crate::game_loop::combat::attack::abort_attack(world, oid);
-    crate::game_loop::skills::cast::abort_cast(world, oid);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::Intent>(&oid);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::QueuedAction>(&oid);
-    world
-        .objects
-        .remove_component::<data::model::components::combat::PendingEquip>(&oid);
+    abort_actions(world, oid);
+    crate::game_loop::combat::forget_queued_actions(world, oid);
 }
 
 /// `AbstractOlympiadGame.playerStatusBack`.
@@ -901,13 +910,7 @@ fn forfeit(world: &mut World, oid: i32) -> Option<(i32, i32, i32)> {
 /// world: only the stored position moves.
 pub(super) fn leave_stadium_to(world: &mut World, oid: i32, back: Option<(i32, i32, i32)>) {
     world.objects.remove_component::<InstanceId>(&oid);
-    if let Some((x, y, z)) = back
-        && let Some(pos) = world
-            .objects
-            .get_component_mut::<data::model::components::space::Position>(&oid)
-    {
-        pos.x = x;
-        pos.y = y;
-        pos.z = z;
+    if let Some(place) = back {
+        crate::game_loop::space::position::write_position(world, oid, place);
     }
 }

@@ -398,6 +398,14 @@ fn player_hwid(world: &World, object_id: i32) -> Option<String> {
         .map(|h| h.mac_address.clone())
 }
 
+/// The time until `expiration` in words; `None` when it is not ahead, as for a
+/// punishment without an end.
+fn time_left(expiration: i64) -> Option<String> {
+    let left = expiration - commons::util::now_millis();
+    // "Round up to nearest second to avoid showing 1 second less."
+    (left > 0).then(|| commons::util::format_duration((left + 999) / 1000 * 1000))
+}
+
 /// Java `JailHandler.applyToPlayer`: mark the player jailed, take them out of
 /// any instance and the Olympiad, teleport them into the prison two seconds
 /// later, and show `jail_in.htm` with the reason. A punishment being applied
@@ -441,16 +449,10 @@ fn apply_jail_to_player(world: &mut World, player_oid: i32, task: Option<&Punish
     let Some(task) = task else {
         return;
     };
-    let left = task.expiration - commons::util::now_millis();
-    let text = if left > 0 {
-        // "Round up to nearest second to avoid showing 1 second less."
-        format!(
-            "You've been jailed for {}!",
-            commons::util::format_duration((left + 999) / 1000 * 1000)
-        )
-    } else {
-        "You've been jailed forever.".to_string()
-    };
+    let text = time_left(task.expiration).map_or_else(
+        || "You've been jailed forever.".to_string(),
+        |left| format!("You've been jailed for {left}!"),
+    );
     crate::game_loop::helpers::send_text(world, player_oid, &text);
 }
 
@@ -688,15 +690,10 @@ pub(crate) fn on_enter_world(world: &mut World, client_id: u32, object_id: i32) 
         {
             // Already inside: only the time left (the character's own jail;
             // an account/IP/HWID one says nothing, as in Java).
-            let left = expiration - commons::util::now_millis();
-            let text = if left > 0 {
-                format!(
-                    "Jail time remaining: {}.",
-                    commons::util::format_duration((left + 999) / 1000 * 1000)
-                )
-            } else {
-                "You are jailed forever.".to_string()
-            };
+            let text = time_left(expiration).map_or_else(
+                || "You are jailed forever.".to_string(),
+                |left| format!("Jail time remaining: {left}."),
+            );
             crate::game_loop::helpers::send_text(world, object_id, &text);
         }
     } else if in_zone && !is_gm {
@@ -823,6 +820,13 @@ pub(crate) fn illegal_action(world: &mut World, object_id: i32, message: &str) {
     handle_illegal_player_action(world, object_id, message, punishment);
 }
 
+/// A player's character and account names, empty once they have left the world.
+pub(crate) fn name_and_account(world: &World, object_id: i32) -> (String, String) {
+    player(world, object_id)
+        .map(|p| (p.name.clone(), p.account.clone()))
+        .unwrap_or_default()
+}
+
 /// Java `Util.handleIllegalPlayerAction`: warn the offender at once (and for
 /// `KICKBAN`, drop their character + account access levels immediately), then
 /// fire the audit/punish task 5 seconds later — Java's
@@ -889,11 +893,7 @@ pub(crate) fn handle_illegal_player_action(
         }
         IllegalActionPunishment::None | IllegalActionPunishment::Broadcast => {}
     }
-    let (char_name, account) = world
-        .objects
-        .get_component::<Player>(&object_id)
-        .map(|p| (p.name.clone(), p.account.clone()))
-        .unwrap_or_default();
+    let (char_name, account) = name_and_account(world, object_id);
     world.scheduler.schedule(
         world.tick + 5 * TICKS_PER_SECOND,
         ScheduledTask::IllegalActionPunish {

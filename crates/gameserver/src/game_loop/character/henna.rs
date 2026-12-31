@@ -22,6 +22,7 @@
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::inventory::{adena, send_inventory_item_list};
 use crate::game_loop::helpers::{is_gm, player_of, send_action_failed, send_to_client as send};
+use crate::game_loop::items::item_skills;
 use data::item_data::ADENA_ID;
 use data::model::Player;
 use data::model::class_names::class_level;
@@ -114,15 +115,26 @@ pub(crate) fn handle_remove_list(world: &mut World, client_id: u32) {
 
 // --- per-dye previews -----------------------------------------------------
 
+/// The player and the dye a henna packet names; an unknown dye is answered with
+/// `ActionFailed`.
+fn player_and_henna(
+    world: &World,
+    client_id: u32,
+    symbol_id: i32,
+) -> Option<(i32, data::henna_data::Henna)> {
+    let oid = player_of(world, client_id)?;
+    let henna = world.data.hennas.get(symbol_id).cloned();
+    if henna.is_none() {
+        send_action_failed(world, client_id);
+    }
+    Some((oid, henna?))
+}
+
 /// `RequestHennaItemInfo` → `HennaItemDrawInfo`: the current and "equip"
 /// stat columns. Java's equip column is `getX() + getHennaValue(X)`, the
 /// stat plus the **worn** dyes' total, not this candidate dye's bonus.
 pub(crate) fn handle_item_info(world: &mut World, client_id: u32, symbol_id: i32) {
-    let Some(oid) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(henna) = world.data.hennas.get(symbol_id).cloned() else {
-        send_action_failed(world, client_id);
+    let Some((oid, henna)) = player_and_henna(world, client_id, symbol_id) else {
         return;
     };
     let class_id = class_id_of(world, oid);
@@ -178,11 +190,7 @@ pub(crate) fn handle_item_remove_info(world: &mut World, client_id: u32, symbol_
 /// `RequestHennaEquip`: the slot gates, then the class / dye count / adena
 /// checks and [`add_henna`]; on success the dyes and the fee are taken.
 pub(crate) fn handle_equip(world: &mut World, client_id: u32, symbol_id: i32) {
-    let Some(oid) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(henna) = world.data.hennas.get(symbol_id).cloned() else {
-        send_action_failed(world, client_id);
+    let Some((oid, henna)) = player_and_henna(world, client_id, symbol_id) else {
         return;
     };
     let class_id = class_id_of(world, oid);
@@ -531,23 +539,11 @@ fn revoke_skills(world: &mut World, oid: i32, henna: &data::henna_data::Henna) {
     if ids.is_empty() {
         return;
     }
-    if let Some(o) = world
-        .objects
-        .get_component_mut::<components::skills::OptionSkills>(&oid)
-    {
-        for id in &ids {
-            o.0.remove(id);
-        }
-    }
+    item_skills::forget_option_skills(world, oid, &ids);
     // `recalculateStats(true)`'s copy of the old maps, from before the pump
     // buffs go, so `broadcastModifiedStats` sees their stats leave.
     let before = crate::game_loop::character::player_info::stat_snapshot(world, oid);
-    crate::game_loop::stats::context::with_stat_ctx(world, oid, |ctx| {
-        for &id in &ids {
-            ctx.remove(id);
-        }
-    });
-    crate::game_loop::skills::effects::recompute_max_vitals(world, oid);
+    item_skills::drop_skill_buffs(world, oid, &ids);
     crate::game_loop::stats::passive_skills::refresh_conditioned_passives_since(world, oid, before);
 }
 
@@ -736,6 +732,13 @@ fn equip_henna_lines(world: &World, oid: i32) -> Vec<sp::HennaLine> {
         .collect()
 }
 
+/// The stats the player's dyes add up to.
+pub(crate) fn worn_stat_sums(world: &World, oid: i32) -> data::model::stats::BaseStatValues<i32> {
+    let slots = world.comp_opt::<components::skills::HennaSlots>(oid);
+    let slots = slots.map(|h| h.0).unwrap_or_default();
+    world.data.hennas.stat_sums(&slots)
+}
+
 /// The eight `(getX(), getX() + sign · getHennaValue(X))` pairs in
 /// [`HENNA_STAT_ORDER`]. `getX()` (`BaseStats`) already includes worn henna.
 fn stat_preview(world: &World, oid: i32, sign: i32) -> Option<StatPreview> {
@@ -743,12 +746,7 @@ fn stat_preview(world: &World, oid: i32, sign: i32) -> Option<StatPreview> {
         .objects
         .get_component::<components::stats::BaseStats>(&oid)
         .copied()?;
-    let slots = world
-        .objects
-        .get_component::<components::skills::HennaSlots>(&oid)
-        .map(|h| h.0)
-        .unwrap_or_default();
-    let worn = world.data.hennas.stat_sums(&slots);
+    let worn = worn_stat_sums(world, oid);
     Some(HENNA_STAT_ORDER.map(|s| (base.get(s), (base.get(s) + sign * worn.get(s)) as i16)))
 }
 

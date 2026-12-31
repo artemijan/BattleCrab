@@ -19,6 +19,12 @@ impl Position {
     pub fn distance_2d(&self, other: &Position) -> f64 {
         (((other.x - self.x) as f64).powi(2) + ((other.y - self.y) as f64).powi(2)).sqrt()
     }
+
+    /// [`Self::distance_2d`] with the height.
+    pub fn distance_3d(&self, other: &Position) -> f64 {
+        let square = |a: i32, b: i32| f64::from(a - b).powi(2);
+        (square(self.x, other.x) + square(self.y, other.y) + square(self.z, other.z)).sqrt()
+    }
 }
 
 /// The instance (logical world partition) an object is in — Java

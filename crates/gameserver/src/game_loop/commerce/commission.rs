@@ -53,6 +53,13 @@ fn interacting_player(world: &World, client_id: u32) -> Option<i32> {
     Some(player)
 }
 
+/// [`interacting_player`] and the listing their packet names. A packet too short
+/// to name one is dropped before the gate.
+fn chosen_listing(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, i64)> {
+    let commission_id = commons::network::PacketReader::new(body).read_i64()?;
+    Some((interacting_player(world, client_id)?, commission_id))
+}
+
 /// `!player.isInventoryUnder80(false) || player.getWeightPenalty() >= 3`.
 fn too_burdened(world: &World, player: i32) -> bool {
     !crate::game_loop::stats::weight::is_inventory_under_80(world, player)
@@ -361,10 +368,7 @@ pub(crate) fn handle_registered_item(world: &mut World, client_id: u32, _body: &
 
 /// `RequestCommissionBuyInfo`: the listing about to be bought.
 pub(crate) fn handle_buy_info(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(commission_id) = commons::network::PacketReader::new(body).read_i64() else {
-        return;
-    };
-    let Some(player) = interacting_player(world, client_id) else {
+    let Some((player, commission_id)) = chosen_listing(world, client_id, body) else {
         return;
     };
     if too_burdened(world, player) {
@@ -658,10 +662,7 @@ fn take_back(world: &mut World, player: i32, item: ItemInstance) {
 
 /// `RequestCommissionDelete` → `deleteItem`: the seller takes a listing down.
 pub(crate) fn handle_delete(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(commission_id) = commons::network::PacketReader::new(body).read_i64() else {
-        return;
-    };
-    let Some(player) = interacting_player(world, client_id) else {
+    let Some((player, commission_id)) = chosen_listing(world, client_id, body) else {
         return;
     };
     let failed = |world: &World| {
@@ -711,10 +712,7 @@ pub(crate) fn handle_delete(world: &mut World, client_id: u32, body: &[u8]) {
 /// `RequestCommissionBuyItem` → `buyItem`: the buyer pays, the seller gets the
 /// price less the sale fee by mail.
 pub(crate) fn handle_buy_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(commission_id) = commons::network::PacketReader::new(body).read_i64() else {
-        return;
-    };
-    let Some(player) = interacting_player(world, client_id) else {
+    let Some((player, commission_id)) = chosen_listing(world, client_id, body) else {
         return;
     };
     let failed = |world: &World| {

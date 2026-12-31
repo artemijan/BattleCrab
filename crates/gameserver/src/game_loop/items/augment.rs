@@ -21,11 +21,12 @@ use crate::game_loop::activities::fishing;
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests::is_processing_transaction;
 use crate::game_loop::character::sit_stand::is_sitting;
-use crate::game_loop::helpers::{is_dead, player_of, send_sm_bare_to_client, send_to_client};
+use crate::game_loop::helpers::{
+    is_dead, player_and_fields, player_of, send_sm_bare_to_client, send_to_client,
+};
 use crate::game_loop::items::{item_mana, unequip_recording};
 use crate::game_loop::skills::abnormal::{has_abnormal_type, is_blocked_from_actions};
 use crate::game_loop::world::World;
-use commons::network::PacketReader;
 use data::model::Player;
 use data::model::components::commerce::{EnchantItemAttributeRequest, EnchantRequest, Trade};
 use data::model::inventory::{Inventory, ItemChange, ItemInstance};
@@ -168,16 +169,15 @@ fn is_valid_with_fee(
         && fee.item_count <= fee_item.count
 }
 
+/// The player and the item of theirs a one-item packet names.
+fn named_item(world: &World, client_id: u32, body: &[u8]) -> Option<(i32, ItemInstance)> {
+    let (player, item_oid) = player_and_fields::<i32>(world, client_id, body)?;
+    Some((player, inventory::item_copy(world, player, item_oid)?))
+}
+
 /// `RequestConfirmTargetItem` (Ex 0x26): the item put into the make window.
 pub(crate) fn handle_confirm_target_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(target_obj) = PacketReader::new(body).read_i32() else {
-        return;
-    };
-    let Some(target) = crate::game_loop::character::inventory::item_copy(world, player, target_obj)
-    else {
+    let Some((player, target)) = named_item(world, client_id, body) else {
         return;
     };
     if !world.data.variations.has_fee_data(target.item_id) {
@@ -196,18 +196,16 @@ pub(crate) fn handle_confirm_target_item(world: &mut World, client_id: u32, body
     send_to_client(
         world,
         client_id,
-        sp::ex_put_item_result_for_variation_make(target_obj, target.item_id),
+        sp::ex_put_item_result_for_variation_make(target.object_id, target.item_id),
     );
 }
 
 /// `RequestConfirmRefinerItem` (Ex 0x27): the life stone, answered with the
 /// gemstone fee it calls for.
 pub(crate) fn handle_confirm_refiner(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(target_obj), Some(refiner_obj)) = (r.read_i32(), r.read_i32()) else {
+    let Some((player, (target_obj, refiner_obj))) =
+        player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
     let (Some(target), Some(refiner)) = (
@@ -231,39 +229,61 @@ pub(crate) fn handle_confirm_refiner(world: &mut World, client_id: u32, body: &[
     send_to_client(world, client_id, packet);
 }
 
+/// What the last two steps of the make window name.
+struct RefineItems {
+    player: i32,
+    /// The item being augmented.
+    target: ItemInstance,
+    /// The life stone.
+    mineral: ItemInstance,
+    gemstone: ItemInstance,
+    /// How many gemstones the client offers.
+    fee_count: i64,
+    /// What this life stone asks for on this item.
+    fee: Option<VariationFee>,
+}
+
+/// Read a [`cp::items::RefineRequest`]; `None` when the player does not hold
+/// all three items.
+fn refine_items(world: &World, client_id: u32, body: &[u8]) -> Option<RefineItems> {
+    let player = player_of(world, client_id)?;
+    let request = cp::items::RefineRequest::read(body)?;
+    let target = inventory::item_copy(world, player, request.target_obj)?;
+    let mineral = inventory::item_copy(world, player, request.mineral_obj)?;
+    Some(RefineItems {
+        player,
+        target,
+        mineral,
+        gemstone: inventory::item_copy(world, player, request.fee_obj)?,
+        fee_count: request.fee_count,
+        fee: world
+            .data
+            .variations
+            .fee(target.item_id, mineral.item_id)
+            .copied(),
+    })
+}
+
 /// `RequestConfirmGemStone` (Ex 0x28): the gemstones, which must be the
 /// fee's in exactly its count.
 pub(crate) fn handle_confirm_gemstone(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(cp::items::RefineRequest {
-        target_obj,
-        mineral_obj,
-        fee_obj,
+    let Some(RefineItems {
+        player,
+        target,
+        mineral,
+        gemstone,
         fee_count,
-    }) = cp::items::RefineRequest::read(body)
+        fee,
+    }) = refine_items(world, client_id, body)
     else {
         return;
     };
-    let (Some(target), Some(mineral), Some(gemstone)) = (
-        crate::game_loop::character::inventory::item_copy(world, player, target_obj),
-        crate::game_loop::character::inventory::item_copy(world, player, mineral_obj),
-        crate::game_loop::character::inventory::item_copy(world, player, fee_obj),
-    ) else {
-        return;
-    };
-    let fee = world
-        .data
-        .variations
-        .fee(target.item_id, mineral.item_id)
-        .copied();
     if !is_valid_with_fee(
         world,
         client_id,
         player,
         &target,
-        mineral_obj,
+        mineral.object_id,
         &gemstone,
         fee,
     ) {
@@ -277,7 +297,11 @@ pub(crate) fn handle_confirm_gemstone(world: &mut World, client_id: u32, body: &
     send_to_client(
         world,
         client_id,
-        sp::ex_put_commission_result_for_variation_make(fee_obj, gemstone.item_id, fee_count),
+        sp::ex_put_commission_result_for_variation_make(
+            gemstone.object_id,
+            gemstone.item_id,
+            fee_count,
+        ),
     );
 }
 
@@ -285,39 +309,27 @@ pub(crate) fn handle_confirm_gemstone(world: &mut World, client_id: u32, body: &
 /// gemstones, and stamp the variation onto the item. A worn item comes off
 /// first, as in Java.
 pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(cp::items::RefineRequest {
-        target_obj,
-        mineral_obj,
-        fee_obj,
+    let Some(RefineItems {
+        player,
+        target,
+        mineral,
+        gemstone,
         fee_count,
-    }) = cp::items::RefineRequest::read(body)
+        fee,
+    }) = refine_items(world, client_id, body)
     else {
         return;
     };
-    let (Some(target), Some(mineral), Some(fee_item)) = (
-        crate::game_loop::character::inventory::item_copy(world, player, target_obj),
-        crate::game_loop::character::inventory::item_copy(world, player, mineral_obj),
-        crate::game_loop::character::inventory::item_copy(world, player, fee_obj),
-    ) else {
-        return;
-    };
+    let target_obj = target.object_id;
     let fail =
         |world: &World| send_to_client(world, client_id, sp::ex_variation_result(0, 0, false));
-    let fee = world
-        .data
-        .variations
-        .fee(target.item_id, mineral.item_id)
-        .copied();
     if !is_valid_with_fee(
         world,
         client_id,
         player,
         &target,
-        mineral_obj,
-        &fee_item,
+        mineral.object_id,
+        &gemstone,
         fee,
     ) || fee.is_none_or(|f| f.item_count != fee_count)
     {
@@ -345,13 +357,13 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
     // result packet.
     let mut updated = unequip_recording(world, client_id, player, target_obj);
     let Some(mineral_change) =
-        inventory::remove_inventory_item_change(world, player, mineral_obj, 1)
+        inventory::remove_inventory_item_change(world, player, mineral.object_id, 1)
     else {
         return;
     };
     inventory::send_inventory_update(world, player, vec![mineral_change]);
     let Some(fee_change) =
-        inventory::remove_inventory_item_change(world, player, fee_obj, fee_count)
+        inventory::remove_inventory_item_change(world, player, gemstone.object_id, fee_count)
     else {
         return;
     };
@@ -376,14 +388,7 @@ pub(crate) fn handle_refine(world: &mut World, client_id: u32, body: &[u8]) {
 /// `RequestConfirmCancelItem` (Ex 0x3F): the augmented item put into the
 /// cancel window, answered with its options and the adena price.
 pub(crate) fn handle_confirm_cancel_item(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(target_obj) = PacketReader::new(body).read_i32() else {
-        return;
-    };
-    let Some(target) = crate::game_loop::character::inventory::item_copy(world, player, target_obj)
-    else {
+    let Some((_, target)) = named_item(world, client_id, body) else {
         return;
     };
     if !target.is_augmented() {
@@ -421,10 +426,7 @@ pub(crate) fn handle_confirm_cancel_item(world: &mut World, client_id: u32, body
 /// Fixed (F133): Java's `reduceAdena(…, true)` already says the adena is
 /// short, and the handler says it again; the message is sent once.
 pub(crate) fn handle_refine_cancel(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(target_obj) = PacketReader::new(body).read_i32() else {
+    let Some((player, target_obj)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     let fail =

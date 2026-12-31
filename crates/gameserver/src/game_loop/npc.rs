@@ -41,6 +41,8 @@ pub(crate) mod teleporter;
 pub mod view;
 pub(crate) mod walkers;
 
+pub use doors::register_door_collision;
+
 /// First object id handed to spawned NPCs. Java draws NPC ids from the same
 /// `IdManager` pool as characters/items; NPCs are transient here, so they get
 /// a dedicated base far above anything the DB thread's persistent-id counter
@@ -50,6 +52,24 @@ pub const FIRST_NPC_OBJECT_ID: i32 = 0x4000_0000;
 /// `Rnd.get(61794)` — Java's random-heading bound in `Spawn.initializeNpc`
 /// (not 65536; kept as-is for parity).
 const RANDOM_HEADING_BOUND: i32 = 61794;
+
+/// Java `isSummon()`: a servitor or a pet, which are NPC entities here.
+pub(crate) fn is_summon(world: &World, object_id: i32) -> bool {
+    use data::model::components::summons::{PetOf, ServitorOf};
+    world.has::<ServitorOf>(object_id) || world.has::<PetOf>(object_id)
+}
+
+/// `Creature.addSummonedNpc(npc)`: list `npc_oid` among the NPCs `owner_oid`
+/// summoned, where a trap, a clone or the owner's death looks for it.
+pub(crate) fn add_summoned_npc(world: &mut World, owner_oid: i32, npc_oid: i32) {
+    use data::model::components::summons::SummonedNpcs;
+    match world.objects.get_component_mut::<SummonedNpcs>(&owner_oid) {
+        Some(list) => list.0.push(npc_oid),
+        None => world
+            .objects
+            .add_components(&owner_oid, SummonedNpcs(vec![npc_oid])),
+    }
+}
 
 /// Re-finalize a live NPC's stats from its buffs — the ECS side of
 /// [`data::model::npc_stats::recompute_npc_stats_from_buffs`], which needs
@@ -237,13 +257,7 @@ pub(crate) fn introduce_npc(world: &mut World, object_id: i32) {
     // A summon is never shown with `NpcInfo`: `Summon.sendInfo` gives its
     // owner `PetSummonInfo` and everyone else `SummonInfo`.
     if let Some(owner) = crate::game_loop::servitor::owner_of(world, object_id) {
-        crate::game_loop::servitor::send_pet_info(
-            world,
-            owner,
-            object_id,
-            crate::game_loop::servitor::PetInfoKind::Default,
-        );
-        crate::game_loop::servitor::broadcast_summon_info(world, object_id, false);
+        crate::game_loop::servitor::show_summon(world, owner, object_id);
         return;
     }
     // `Decoy.onSpawn`/`updateAbnormalVisualEffects`: the owner's `CharInfo`.
@@ -383,9 +397,19 @@ pub(crate) fn npc_id_of(world: &World, object_id: i32) -> Option<i32> {
     world.comp_opt::<Npc>(object_id).map(|npc| npc.npc_id)
 }
 
+/// Whether the object is an NPC of this template type, Java's `instanceof`.
+pub(crate) fn is_of_type(world: &World, object_id: i32, type_name: &str) -> bool {
+    npc_template(world, object_id).is_some_and(|t| t.type_name == type_name)
+}
+
+/// Where the NPC was spawned, `None` once it is gone.
+pub(crate) fn spawn_loc_of(world: &World, object_id: i32) -> Option<(i32, i32, i32)> {
+    world.comp_opt::<Npc>(object_id).map(|npc| npc.spawn_loc)
+}
+
 /// Whether an object id is a treasure chest — Java's `instanceof Chest`, which
 /// the port reads off the template's `type_name`. `false` for anything that
 /// isn't an NPC at all.
 pub(crate) fn is_chest(world: &World, object_id: i32) -> bool {
-    npc_template(world, object_id).is_some_and(|t| t.type_name == "Chest")
+    is_of_type(world, object_id, "Chest")
 }

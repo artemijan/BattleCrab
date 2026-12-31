@@ -738,20 +738,10 @@ fn sweep_ground(
         if !within(&point, &pos, skill.affect_range) {
             continue;
         }
-        if !passes_affect_object(world, caster_oid, candidate, skill.affect_object) {
-            continue;
+        if taken_in_sight(world, caster_oid, skill, &caster_pos, candidate, &pos) {
+            out.push(candidate);
+            affected += 1;
         }
-        if !crate::game_loop::space::position::can_see_object(
-            world,
-            caster_oid,
-            &caster_pos,
-            candidate,
-            &pos,
-        ) {
-            continue;
-        }
-        out.push(candidate);
-        affected += 1;
     }
     out
 }
@@ -784,7 +774,6 @@ fn sweep_fan(
     skill: &Skill,
     limit: i32,
 ) -> Vec<i32> {
-    let pb = skill.affect_scope == AffectScope::FanPointBlank;
     let Some(origin) = maybe_position(world, caster_oid) else {
         return Vec::new();
     };
@@ -793,48 +782,9 @@ fn sweep_fan(
     let radius = skill.fan_range[2];
     let half_angle = (skill.fan_range[3] / 2) as f64;
 
-    let mut out = Vec::new();
-    let mut affected = 0;
-    // FAN tests the origin explicitly before the sweep; FAN_PB doesn't.
-    let mut pool = if pb { Vec::new() } else { vec![caster_oid] };
-    pool.extend(
-        candidates(world, caster_oid)
-            .into_iter()
-            .filter(|&c| c != caster_oid),
-    );
-    for candidate in pool {
-        if limit > 0 && affected >= limit {
-            break;
-        }
-        // FAN_PB has no corpse-target exemption: the dead are always dropped.
-        if creature_dead(world, candidate) && (pb || !corpse_skill(skill)) {
-            continue;
-        }
-        let Some(pos) = maybe_position(world, candidate) else {
-            continue;
-        };
-        if candidate != caster_oid && !within(&origin, &pos, radius) {
-            continue;
-        }
-        if (angle_from(&origin, &pos) - (heading_deg + start_deg)).abs() > half_angle {
-            continue;
-        }
-        // FAN bypasses the friend/foe filter for the primary target; FAN_PB
-        // checks everyone ("without taking target into account").
-        if (pb || candidate != target_oid)
-            && !passes_affect_object(world, caster_oid, candidate, skill.affect_object)
-        {
-            continue;
-        }
-        if !crate::game_loop::space::position::can_see_object(
-            world, caster_oid, &origin, candidate, &pos,
-        ) {
-            continue;
-        }
-        out.push(candidate);
-        affected += 1;
-    }
-    out
+    sweep_shape(world, caster_oid, target_oid, skill, limit, radius, |pos| {
+        (angle_from(&origin, pos) - (heading_deg + start_deg)).abs() <= half_angle
+    })
 }
 
 /// `Square.java` / `SquarePB.java` — a `fan_range[2]` × `fan_range[3]`
@@ -855,7 +805,6 @@ fn sweep_square(
     skill: &Skill,
     limit: i32,
 ) -> Vec<i32> {
-    let pb = skill.affect_scope == AffectScope::SquarePointBlank;
     let Some(origin) = maybe_position(world, caster_oid) else {
         return Vec::new();
     };
@@ -869,8 +818,38 @@ fn sweep_square(
     let heading = (skill.fan_range[1] as f64 + heading_to_degree(origin.heading)).to_radians();
     let (sin, cos) = (-heading).sin_cos();
 
+    sweep_shape(world, caster_oid, target_oid, skill, limit, radius, |pos| {
+        let xp = (pos.x - origin.x) as f64;
+        let yp = (pos.y - origin.y) as f64;
+        let xr = (origin.x as f64 + (xp * cos) - (yp * sin)) as i32;
+        let yr = (origin.y as f64 + (xp * sin) + (yp * cos)) as i32;
+        xr > rect_x && xr < rect_x + length && yr > rect_y && yr < rect_y + width
+    })
+}
+
+/// The filter of the shapes in front of the caster (`Fan`, `Square` and their
+/// `_PB` twins): the creatures within `radius` that stand `in_shape`.
+///
+/// The plain two test the caster itself before the sweep, spare the dead for a
+/// corpse skill, and bypass the friend/foe filter for the primary target. The
+/// `_PB` two do none of it ("without taking target into account").
+fn sweep_shape(
+    world: &World,
+    caster_oid: i32,
+    target_oid: i32,
+    skill: &Skill,
+    limit: i32,
+    radius: i32,
+    in_shape: impl Fn(&Position) -> bool,
+) -> Vec<i32> {
+    let pb = matches!(
+        skill.affect_scope,
+        AffectScope::FanPointBlank | AffectScope::SquarePointBlank
+    );
+    let Some(origin) = maybe_position(world, caster_oid) else {
+        return Vec::new();
+    };
     let mut out = Vec::new();
-    let mut affected = 0;
     let mut pool = if pb { Vec::new() } else { vec![caster_oid] };
     pool.extend(
         candidates(world, caster_oid)
@@ -878,7 +857,7 @@ fn sweep_square(
             .filter(|&c| c != caster_oid),
     );
     for candidate in pool {
-        if limit > 0 && affected >= limit {
+        if limit > 0 && out.len() as i32 >= limit {
             break;
         }
         if creature_dead(world, candidate) && (pb || !corpse_skill(skill)) {
@@ -890,25 +869,18 @@ fn sweep_square(
         if candidate != caster_oid && !within(&origin, &pos, radius) {
             continue;
         }
-        let xp = (pos.x - origin.x) as f64;
-        let yp = (pos.y - origin.y) as f64;
-        let xr = (origin.x as f64 + (xp * cos) - (yp * sin)) as i32;
-        let yr = (origin.y as f64 + (xp * sin) + (yp * cos)) as i32;
-        if !(xr > rect_x && xr < rect_x + length && yr > rect_y && yr < rect_y + width) {
+        if !in_shape(&pos) {
             continue;
         }
-        if (pb || candidate != target_oid)
-            && !passes_affect_object(world, caster_oid, candidate, skill.affect_object)
-        {
+        let bypassed = !pb && candidate == target_oid;
+        if !bypassed && !passes_affect_object(world, caster_oid, candidate, skill.affect_object) {
             continue;
         }
-        if !crate::game_loop::space::position::can_see_object(
+        if crate::game_loop::space::position::can_see_object(
             world, caster_oid, &origin, candidate, &pos,
         ) {
-            continue;
+            out.push(candidate);
         }
-        out.push(candidate);
-        affected += 1;
     }
     out
 }
@@ -956,18 +928,26 @@ fn sweep_ring(
         if within_2d(&centre, &pos, start_range) {
             continue;
         }
-        if !passes_affect_object(world, caster_oid, candidate, skill.affect_object) {
-            continue;
+        if taken_in_sight(world, caster_oid, skill, &centre, candidate, &pos) {
+            out.push(candidate);
+            affected += 1;
         }
-        if !crate::game_loop::space::position::can_see_object(
-            world, caster_oid, &centre, candidate, &pos,
-        ) {
-            continue;
-        }
-        out.push(candidate);
-        affected += 1;
     }
     out
+}
+
+/// The last two tests of a sweep with no bypass: the skill's affect object
+/// takes `candidate`, and there is a line of sight to it from `eye`.
+fn taken_in_sight(
+    world: &World,
+    caster_oid: i32,
+    skill: &Skill,
+    eye: &Position,
+    candidate: i32,
+    pos: &Position,
+) -> bool {
+    passes_affect_object(world, caster_oid, candidate, skill.affect_object)
+        && crate::game_loop::space::position::can_see_object(world, caster_oid, eye, candidate, pos)
 }
 
 /// Java `Util.convertHeadingToDegree` — client heading units (0..65536, 0 =
@@ -1299,14 +1279,8 @@ fn not_friend(world: &World, caster_oid: i32, candidate: i32, players_only: bool
         return false;
     }
     // The fallthrough: only a flagged player or a PK is fair game.
-    let flagged = world
-        .objects
-        .get_component::<data::model::components::combat::PvpState>(&target)
-        .is_some_and(|s| s.flag > 0);
-    let pk = world
-        .objects
-        .get_component::<Player>(&target)
-        .is_some_and(|p| p.reputation < 0);
+    let flagged = crate::game_loop::combat::pvp::flag_of(world, target) > 0;
+    let pk = crate::game_loop::combat::pvp::is_pk(world, target);
     // "Auto play target mode check": `NotFriendPc` spares only the unflagged
     // (`getPvpFlag() == 0 || getReputation() > -1`), so a flagged player is
     // still caught when at war, in a duel or in an arena above.
@@ -1426,14 +1400,8 @@ fn is_friend(world: &World, caster_oid: i32, candidate: i32) -> bool {
     if crate::game_loop::combat::pvp::active_siege_residence(world, raw_candidate).is_some() {
         return crate::game_loop::combat::pvp::is_siege_friend(world, caster, target);
     }
-    let flagged = world
-        .objects
-        .get_component::<data::model::components::combat::PvpState>(&target)
-        .is_some_and(|s| s.flag > 0);
-    let pk = world
-        .objects
-        .get_component::<Player>(&target)
-        .is_some_and(|p| p.reputation < 0);
+    let flagged = crate::game_loop::combat::pvp::flag_of(world, target) > 0;
+    let pk = crate::game_loop::combat::pvp::is_pk(world, target);
     !flagged && !pk
 }
 

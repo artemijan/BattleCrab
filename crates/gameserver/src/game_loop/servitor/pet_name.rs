@@ -2,7 +2,7 @@
 //! DB query, so the request goes out as `CheckPetName` and finishes in
 //! [`on_pet_name_checked`].
 
-use crate::game_loop::helpers::{send_message, send_sm_bare_to_client};
+use crate::game_loop::helpers::{player_and_fields, send_message, send_sm_bare_to_client};
 use crate::game_loop::servitor::pet::{pet_name, pet_of};
 use crate::game_loop::world::World;
 use data::model::components::summons::{PetOf, PlayerPets};
@@ -23,26 +23,27 @@ fn is_named(world: &World, owner: i32, collar: i32) -> bool {
     pet_name(world, owner, collar).is_some_and(|n| !n.is_empty())
 }
 
-/// `RequestChangePetName`, up to the DB check.
-pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(name) = r.read_string() else {
-        return;
-    };
-    let Some(owner) = world.player_oid(client_id) else {
-        return;
-    };
+/// The owner's pet and its collar, when the pet may still be named: a pet that
+/// has a name is refused with a message.
+fn unnamed_pet(world: &World, client_id: u32, owner: i32) -> Option<(i32, i32)> {
     // `getPet()` is pets only, so Java's `!pet.isPet()` branch never runs.
-    let Some(pet_oid) = pet_of(world, owner) else {
-        return;
-    };
-    let Some((collar, _)) = collar_of(world, pet_oid, owner) else {
-        return;
-    };
+    let pet_oid = pet_of(world, owner)?;
+    let (collar, _) = collar_of(world, pet_oid, owner)?;
     if is_named(world, owner, collar) {
         send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_SET_THE_NAME_OF_THE_PET);
-        return;
+        return None;
     }
+    Some((pet_oid, collar))
+}
+
+/// `RequestChangePetName`, up to the DB check.
+pub(crate) fn handle_request_change_pet_name(world: &mut World, client_id: u32, body: &[u8]) {
+    let Some((owner, name)) = player_and_fields::<String>(world, client_id, body) else {
+        return;
+    };
+    let Some((pet_oid, _)) = unnamed_pet(world, client_id, owner) else {
+        return;
+    };
     // `getPetItemsByNpc(pet.getTemplate().getId())`.
     let npc_id = world
         .objects
@@ -73,16 +74,9 @@ pub(crate) fn on_pet_name_checked(world: &mut World, client_id: u32, name: Strin
     let Some(owner) = world.player_oid(client_id) else {
         return;
     };
-    let Some(pet_oid) = pet_of(world, owner) else {
+    let Some((pet_oid, collar)) = unnamed_pet(world, client_id, owner) else {
         return;
     };
-    let Some((collar, _)) = collar_of(world, pet_oid, owner) else {
-        return;
-    };
-    if is_named(world, owner, collar) {
-        send_sm_bare_to_client(world, client_id, sm_ids::YOU_CANNOT_SET_THE_NAME_OF_THE_PET);
-        return;
-    }
     if exists {
         send_sm_bare_to_client(
             world,
@@ -135,13 +129,7 @@ pub(crate) fn on_pet_name_checked(world: &mut World, client_id: u32, name: Strin
         });
     }
     // `updateAndBroadcastStatus(1)`.
-    crate::game_loop::servitor::send_pet_info(
-        world,
-        owner,
-        pet_oid,
-        crate::game_loop::servitor::PetInfoKind::Default,
-    );
-    crate::game_loop::servitor::broadcast_summon_info(world, pet_oid, false);
+    crate::game_loop::servitor::show_summon(world, owner, pet_oid);
 }
 
 /// Java `Pet.setName`'s collar half: `customType2` is 1 for a named pet, 0

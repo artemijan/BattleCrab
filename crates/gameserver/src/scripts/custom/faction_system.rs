@@ -36,14 +36,8 @@ pub(crate) fn spawn_at_boot(world: &mut crate::game_loop::world::World) {
 /// `getHtm(player, page)` with `%name%` and the given team-name pairs replaced,
 /// sent as the manager's page (Java's `NpcHtmlMessage(npc.getObjectId())`).
 fn page(ctx: &QuestCtx, file: &str, names: &[(&str, &str)]) -> String {
-    let player_name = ctx
-        .world
-        .objects
-        .get_component::<data::model::Player>(&ctx.player)
-        .map(|p| p.name.clone())
-        .unwrap_or_default();
     names.iter().fold(
-        ctx.get_htm(file).replace("%name%", &player_name),
+        ctx.get_htm(file).replace("%name%", &ctx.player_name()),
         |html, (key, value)| html.replace(key, value),
     )
 }

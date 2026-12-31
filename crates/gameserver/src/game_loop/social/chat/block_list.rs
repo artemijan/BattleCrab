@@ -27,7 +27,8 @@
 //! `relation = 1`.
 
 use crate::game_loop::helpers::{
-    is_friend, is_gm, send_message, send_sm_bare_to_client as send_sm, send_to_client,
+    is_friend, is_gm, player_fields_and_rest, send_message, send_sm_bare_to_client as send_sm,
+    send_to_client,
 };
 use crate::game_loop::mail;
 use crate::game_loop::world::World;
@@ -84,11 +85,8 @@ pub(crate) fn is_not_blocked(world: &World, owner_oid: i32, target_oid: i32) -> 
 
 /// Port of `clientpackets/RequestBlock` (0xA9).
 pub(crate) fn handle_request_block(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player_oid) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(kind) = r.read_i32() else {
+    let Some((player_oid, kind, mut r)) = player_fields_and_rest::<i32>(world, client_id, body)
+    else {
         return;
     };
 

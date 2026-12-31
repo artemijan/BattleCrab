@@ -12,6 +12,7 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::faction_daily::{Missions, NO_BONUS};
+use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
 
 const CYPHONA: i32 = 34055;
@@ -164,12 +165,6 @@ impl QuestScript for Q00931MemoriesOfTheWind {
             _ if ctx.roll(100) < 25 => EL_FERA,
             _ => return,
         };
-        let Some((x, y, z, _)) = ctx.npc_location(ctx.npc) else {
-            return;
-        };
-        if let Some(mob) = ctx.add_spawn(called, (x, y, z, 0), true, 120_000, 0) {
-            let player = ctx.player;
-            ctx.npc_attack_player_desire(mob, player);
-        }
+        kills::call_avenger(ctx, called);
     }
 }

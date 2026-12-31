@@ -5,10 +5,10 @@
 //! button checks nothing; the port checks the level band.
 
 use crate::game_loop::quests::tables::{Cond::Levels, StartRule};
-use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
+use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::adventurer_daily_hunt::{self, ADVENTURER};
 use data::model::quest::state;
-use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q00476_PlainMission";
 
@@ -80,11 +80,7 @@ impl QuestScript for Q00476PlainMission {
             } else if adventurer {
                 Some("32327-06.html")
             } else {
-                ctx.exit_quest_type(QuestType::Daily, true);
-                ctx.give_adena(142_200, true);
-                if ctx.player_level() >= MIN_LEVEL {
-                    ctx.add_exp_and_sp(4_685_175, 1_124);
-                }
+                adventurer_daily_hunt::pay(ctx, MIN_LEVEL, 142_200, (4_685_175, 1_124));
                 Some("31292-01.html")
             }
         } else if adventurer && ctx.is_now_available() {
@@ -105,12 +101,7 @@ impl QuestScript for Q00476PlainMission {
         let Some(group) = GROUPS.iter().find(|g| g.contains(&ctx.npc_id)) else {
             return;
         };
-        let key = counter(group);
-        let killed = ctx.get_int(&key);
-        if killed < NEEDED {
-            ctx.set_var(&key, (killed + 1).to_string());
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_up_to(ctx, &counter(group), NEEDED);
         if GROUPS.iter().all(|g| ctx.get_int(&counter(g)) == NEEDED) {
             ctx.set_cond(2, true);
         }

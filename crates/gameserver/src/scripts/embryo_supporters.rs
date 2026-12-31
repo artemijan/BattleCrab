@@ -12,7 +12,6 @@
 use super::quest_kinds::{kills, talk};
 use super::quests::q10751_winds_of_fate_encounters::ERTHEIA;
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
 
 const MIN_LEVEL: i32 = 76;
 const NEEDED: i32 = 100;
@@ -118,12 +117,7 @@ impl QuestScript for EmbryoSupporters {
         }
         let npc_id = ctx.npc_id;
         if npc_id == self.embryo_shooter || npc_id == self.embryo_wizard {
-            let key = counter(npc_id);
-            let killed = ctx.get_int(&key);
-            if killed < NEEDED {
-                ctx.set_var(&key, (killed + 1).to_string());
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
+            kills::count_up_to(ctx, &counter(npc_id), NEEDED);
             if ctx.get_int(&counter(self.embryo_shooter)) >= NEEDED
                 && ctx.get_int(&counter(self.embryo_wizard)) >= NEEDED
             {

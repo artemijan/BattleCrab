@@ -311,6 +311,16 @@ pub(crate) fn refuse_ex_opcode(world: &mut World, client_id: u32, sub: u16) {
     }
 }
 
+/// [`gate`] for a trade of any kind, with the line the player reads when it
+/// comes too fast.
+pub(crate) fn allows_transaction(world: &mut World, client_id: u32, too_fast: &str) -> bool {
+    let allowed = gate(world, client_id, FloodAction::Transaction);
+    if !allowed {
+        crate::game_loop::helpers::send_message(world, client_id, too_fast);
+    }
+    allowed
+}
+
 /// The dispatch gate: `true` = run the handler, `false` = drop the packet.
 ///
 /// Java's `canPerformAction` opens with the GM escape hatch, `isGM()`.

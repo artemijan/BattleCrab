@@ -101,6 +101,11 @@ fn resolve(world: &World, client_id: u32, args: &[&str]) -> Option<usize> {
     idx
 }
 
+/// The wielder's name, Java's "null" while they are offline.
+fn holder_name(world: &World, player_id: i32) -> String {
+    crate::game_loop::helpers::player_name(world, player_id).unwrap_or_else(|| "null".to_string())
+}
+
 /// `//cw_info` — the plain-text status dump (Java `AdminCursedWeapons`,
 /// non-menu branch).
 pub(super) fn admin_cw_info(world: &mut World, client_id: u32) {
@@ -111,11 +116,7 @@ pub(super) fn admin_cw_info(world: &mut World, client_id: u32) {
         for cw in &world.cursed_weapons {
             out.push(format!("> {} ({})", cw.name, cw.item_id));
             if cw.is_activated {
-                let holder = world
-                    .objects
-                    .get_component::<Player>(&cw.player_id)
-                    .map(|p| p.name.clone())
-                    .unwrap_or_else(|| "null".to_string());
+                let holder = holder_name(world, cw.player_id);
                 out.push(format!("  Player holding: {holder}"));
                 out.push(format!("    Player Reputation: {}", cw.player_reputation));
                 out.push(format!(
@@ -161,11 +162,7 @@ pub(super) fn admin_cw_info_menu(world: &mut World, client_id: u32) {
             cw.name
         ));
         if cw.is_activated {
-            let holder = world
-                .objects
-                .get_component::<Player>(&cw.player_id)
-                .map(|p| p.name.clone())
-                .unwrap_or_else(|| "null".to_string());
+            let holder = holder_name(world, cw.player_id);
             body.push_str(&format!("<tr><td>Weilder:</td><td>{holder}</td></tr>"));
             body.push_str(&format!(
                 "<tr><td>Karma:</td><td>{}</td></tr>",

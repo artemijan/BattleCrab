@@ -128,21 +128,7 @@ pub(crate) fn set_skill_reuse(world: &mut World, object_id: i32, skill: &Skill) 
             server_packets::sm_ids::A_SKILL_IS_READY_TO_BE_USED_AGAIN,
         );
     }
-    let until_tick = world.tick + ms_to_ticks(reuse_delay);
-    // `reuses_mut` attaches the map when it is missing — without it this write
-    // was a silent no-op on an NPC and `npc_cast`'s check, which treats an
-    // absent component as "ready", always passed: NPC skill cooldowns never
-    // applied at all and a mob could re-cast as fast as its AI ticked.
-    if let Some(reuses) = crate::game_loop::helpers::reuses_mut(world, object_id) {
-        reuses.0.insert(
-            skill.reuse_key(),
-            data::model::SkillReuse {
-                skill_level: skill.level,
-                until_tick,
-                total_ms: reuse_delay,
-            },
-        );
-    }
+    add_time_stamp(world, object_id, skill, reuse_delay);
     reuse_delay
 }
 
@@ -167,6 +153,10 @@ pub(crate) fn has_skill_reuse(world: &World, object_id: i32, skill: &Skill) -> b
 /// reuse entry, no `SkillCoolTime`.
 pub(crate) fn add_time_stamp(world: &mut World, object_id: i32, skill: &Skill, delay_ms: i32) {
     let until_tick = world.tick + ms_to_ticks(delay_ms);
+    // `reuses_mut` attaches the map when it is missing — without it this write
+    // was a silent no-op on an NPC and `npc_cast`'s check, which treats an
+    // absent component as "ready", always passed: NPC skill cooldowns never
+    // applied at all and a mob could re-cast as fast as its AI ticked.
     if let Some(reuses) = crate::game_loop::helpers::reuses_mut(world, object_id) {
         reuses.0.insert(
             skill.reuse_key(),

@@ -9,9 +9,9 @@ use super::send_pet_info;
 use super::sync_pet_row;
 use super::unsummon;
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::player_of;
 use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::helpers::{self, is_dead};
 use crate::game_loop::npc::npc_id_of;
 use crate::game_loop::skills::item_skills;
 use crate::game_loop::time::TICKS_PER_SECOND;
@@ -65,11 +65,7 @@ const NPC_STATE_FED: i32 = 0x65;
 /// `PetStat.getPAtkSpd`); here they are folded into the stored stats, so a
 /// change of the hungry or the starving state recomputes them.
 pub(crate) fn set_current_fed(world: &mut World, pet_oid: i32, num: i32) {
-    let Some(old_fed) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .map(|p| p.fed)
-    else {
+    let Some(old_fed) = world.comp_opt::<PetOf>(pet_oid).map(|p| p.fed) else {
         return;
     };
     let was_hungry = is_hungry(world, pet_oid);
@@ -111,11 +107,7 @@ pub(crate) fn set_current_fed(world: &mut World, pet_oid: i32, num: i32) {
 /// from a bar with room in it.
 pub(crate) fn apply_feed(world: &mut World, pet_oid: i32, normal: i32) {
     let rate = world.cfg.rates.pet_food_rate;
-    let Some(fed) = world
-        .objects
-        .get_component::<data::model::components::summons::PetOf>(&pet_oid)
-        .map(|p| p.fed)
-    else {
+    let Some(fed) = world.comp_opt::<PetOf>(pet_oid).map(|p| p.fed) else {
         return;
     };
     set_current_fed(world, pet_oid, fed + normal * rate);
@@ -351,39 +343,60 @@ fn apply_food_skill(world: &mut World, pet_oid: i32, skill_id: i32, skill_level:
     }
 }
 
+/// An item on its way between a player and their pet.
+struct PetTransfer {
+    owner: i32,
+    pet_oid: i32,
+    object_id: i32,
+    amount: i64,
+}
+
+/// How both transfer packets, `(objectId: i32, count: i64)`, begin: the pet is
+/// out, the Transaction flood gate lets the request through (`too_fast` is its
+/// refusal) and no item window is open. `None` when the request goes no further.
+fn requested_transfer(
+    world: &mut World,
+    client_id: u32,
+    body: &[u8],
+    too_fast: &str,
+) -> Option<PetTransfer> {
+    let (owner, (object_id, amount)) =
+        helpers::player_and_fields::<(i32, i64)>(world, client_id, body)?;
+    let pet_oid = pet_of(world, owner)?;
+    if amount <= 0
+        || !crate::game_loop::client::flood::allows_transaction(world, client_id, too_fast)
+        || helpers::has_item_request(world, owner)
+    {
+        return None;
+    }
+    Some(PetTransfer {
+        owner,
+        pet_oid,
+        object_id,
+        amount,
+    })
+}
+
 /// `RequestGiveItemToPet` (0x95) — move an item from the owner's inventory into
 /// the pet's. This is how food reaches the pet at all: Java's `PetFood` handler
 /// refuses an unmounted *player*, so the owner cannot eat it on the pet's
 /// behalf.
 pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &[u8]) {
     use network::server_packets::sm_ids;
-    let Some((object_id, amount)) = read_oid_and_count(body) else {
-        return;
-    };
-    let Some(owner) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(pet_oid) = pet_of(world, owner) else {
-        return;
-    };
-    if amount <= 0 {
-        return;
-    }
-    if !crate::game_loop::client::flood::gate(
+    let Some(PetTransfer {
+        owner,
+        pet_oid,
+        object_id,
+        amount,
+    }) = requested_transfer(
         world,
         client_id,
-        data::config::flood_protector::FloodAction::Transaction,
-    ) {
-        crate::game_loop::helpers::send_message(
-            world,
-            client_id,
-            "You are giving items to pet too fast.",
-        );
+        body,
+        "You are giving items to pet too fast.",
+    )
+    else {
         return;
-    }
-    if crate::game_loop::helpers::has_item_request(world, owner) {
-        return;
-    }
+    };
     let Some((reputation, store_type)) = world
         .objects
         .get_component::<data::model::Player>(&owner)
@@ -487,10 +500,7 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
     let Some(next_oid) = world.alloc_object_id() else {
         return;
     };
-    let World { data, objects, .. } = world;
-    if let Some(pi) = objects.get_component_mut::<data::model::inventory::PetInventory>(&owner) {
-        pi.0.insert_moved(&data.item_data, next_oid, &item, amount);
-    }
+    super::pet::put_in_pet_bag(world, owner, next_oid, &item, amount);
     inventory::send_inventory_update(world, owner, vec![change]);
     send_pet_item_list(world, owner);
     crate::game_loop::stats::weight::refresh_pet_weight_penalty(world, pet_oid);
@@ -499,33 +509,15 @@ pub(crate) fn handle_give_item_to_pet(world: &mut World, client_id: u32, body: &
 /// `RequestGetItemFromPet` (0x2C) — the reverse transfer. Java's
 /// `Pet.transferItem` makes no weight or slot check on the owner.
 pub(crate) fn handle_get_item_from_pet(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some((object_id, amount)) = read_oid_and_count(body) else {
+    let Some(PetTransfer {
+        owner,
+        pet_oid,
+        object_id,
+        amount,
+    }) = requested_transfer(world, client_id, body, "You get items from pet too fast.")
+    else {
         return;
     };
-    let Some(owner) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(pet_oid) = pet_of(world, owner) else {
-        return;
-    };
-    if amount <= 0 {
-        return;
-    }
-    if !crate::game_loop::client::flood::gate(
-        world,
-        client_id,
-        data::config::flood_protector::FloodAction::Transaction,
-    ) {
-        crate::game_loop::helpers::send_message(
-            world,
-            client_id,
-            "You get items from pet too fast.",
-        );
-        return;
-    }
-    if crate::game_loop::helpers::has_item_request(world, owner) {
-        return;
-    }
     let Some((item, worn)) = world
         .objects
         .get_component::<data::model::inventory::PetInventory>(&owner)
@@ -780,14 +772,4 @@ fn finish_pet_use(
     }
     send_pet_item_list(world, owner);
     send_pet_info(world, owner, pet_oid, PetInfoKind::Default);
-}
-
-/// `(objectId: i32, count: i64)` — the layout both transfer packets share.
-fn read_oid_and_count(body: &[u8]) -> Option<(i32, i64)> {
-    if body.len() < 12 {
-        return None;
-    }
-    let oid = i32::from_le_bytes([body[0], body[1], body[2], body[3]]);
-    let count = i64::from_le_bytes(body[4..12].try_into().ok()?);
-    Some((oid, count))
 }

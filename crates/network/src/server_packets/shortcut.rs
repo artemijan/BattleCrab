@@ -2,6 +2,7 @@
 
 use super::opcodes;
 use commons::network::{Opcode, PacketWriter};
+use data::model::shortcut::{Shortcut, ShortcutType};
 
 /// The ITEM-arm tail shared by `ShortCutInit` and `ShortCutRegister`:
 /// augmentation option 1/2 + visual id of the item the shortcut names, as
@@ -12,68 +13,24 @@ fn write_shortcut_item_tail(w: &mut PacketWriter, tail: [i32; 3]) {
     }
 }
 
-/// Port of `serverpackets/ShortCutInit` — the full panel, sent on enter
-/// world and after every deletion (there's no per-slot delete packet; Java
-/// re-sends the whole panel).
-pub fn shortcut_init(
-    shortcuts: &data::model::components::player::Shortcuts,
-    item_tail: impl Fn(i32) -> [i32; 3],
-) -> Vec<u8> {
-    use data::model::shortcut::ShortcutType;
-    let mut w = opcodes::SHORT_CUT_INIT.writer();
-    w.write_i32(shortcuts.0.len() as i32);
-    for sc in shortcuts.0.values() {
-        w.write_i32(sc.kind.ordinal());
-        w.write_i32(sc.client_slot());
-        match sc.kind {
-            ShortcutType::Item => {
-                w.write_i32(sc.id);
-                w.write_i32(1); // character type
-                w.write_i32(sc.shared_reuse_group);
-                w.write_i32(0); // reuse time left
-                w.write_i32(0); // reuse total: 0 starts no cooldown
-                write_shortcut_item_tail(&mut w, item_tail(sc.id));
-            }
-            ShortcutType::Skill => {
-                w.write_i32(sc.id);
-                w.write_i16(sc.level as i16);
-                w.write_i16(sc.sub_level as i16);
-                w.write_i32(sc.shared_reuse_group);
-                w.write_u8(0); // `ShowCount`
-                w.write_i32(1); // character type
-            }
-            ShortcutType::Action
-            | ShortcutType::Macro
-            | ShortcutType::Recipe
-            | ShortcutType::Bookmark => {
-                w.write_i32(sc.id);
-                w.write_i32(1); // character type
-            }
-            // Java's switch has no NONE arm — nothing more is written.
-            ShortcutType::None => {}
-        }
-    }
-    w.into_bytes()
-}
-
-/// Port of `serverpackets/ShortCutRegister` — the echo for one registered
-/// slot.
-pub fn shortcut_register(
-    sc: &data::model::shortcut::Shortcut,
-    item_tail: impl Fn(i32) -> [i32; 3],
-) -> Vec<u8> {
-    use data::model::shortcut::ShortcutType;
-    let mut w = opcodes::SHORT_CUT_REGISTER.writer();
+/// One slot of the panel, as both packets write it. `character_type` says
+/// whose the shortcut is: 1 the player's own.
+fn write_shortcut(
+    w: &mut PacketWriter,
+    sc: &Shortcut,
+    character_type: i32,
+    item_tail: &impl Fn(i32) -> [i32; 3],
+) {
     w.write_i32(sc.kind.ordinal());
     w.write_i32(sc.client_slot());
     match sc.kind {
         ShortcutType::Item => {
             w.write_i32(sc.id);
-            w.write_i32(sc.character_type);
+            w.write_i32(character_type);
             w.write_i32(sc.shared_reuse_group);
             w.write_i32(0); // reuse time left
             w.write_i32(0); // reuse total: 0 starts no cooldown
-            write_shortcut_item_tail(&mut w, item_tail(sc.id));
+            write_shortcut_item_tail(w, item_tail(sc.id));
         }
         ShortcutType::Skill => {
             w.write_i32(sc.id);
@@ -81,18 +38,43 @@ pub fn shortcut_register(
             w.write_i16(sc.sub_level as i16);
             w.write_i32(sc.shared_reuse_group);
             w.write_u8(0); // `ShowCount`
-            w.write_i32(sc.character_type);
-            w.write_i32(0); // `SecurityLockable`
-            w.write_i32(0); // `SecurityLock`
+            w.write_i32(character_type);
         }
         ShortcutType::Action
         | ShortcutType::Macro
         | ShortcutType::Recipe
         | ShortcutType::Bookmark => {
             w.write_i32(sc.id);
-            w.write_i32(sc.character_type);
+            w.write_i32(character_type);
         }
+        // Java's switch has no NONE arm — nothing more is written.
         ShortcutType::None => {}
+    }
+}
+
+/// Port of `serverpackets/ShortCutInit` — the full panel, sent on enter
+/// world and after every deletion (there's no per-slot delete packet; Java
+/// re-sends the whole panel).
+pub fn shortcut_init(
+    shortcuts: &data::model::components::player::Shortcuts,
+    item_tail: impl Fn(i32) -> [i32; 3],
+) -> Vec<u8> {
+    let mut w = opcodes::SHORT_CUT_INIT.writer();
+    w.write_i32(shortcuts.0.len() as i32);
+    for sc in shortcuts.0.values() {
+        write_shortcut(&mut w, sc, 1, &item_tail);
+    }
+    w.into_bytes()
+}
+
+/// Port of `serverpackets/ShortCutRegister` — the echo for one registered
+/// slot.
+pub fn shortcut_register(sc: &Shortcut, item_tail: impl Fn(i32) -> [i32; 3]) -> Vec<u8> {
+    let mut w = opcodes::SHORT_CUT_REGISTER.writer();
+    write_shortcut(&mut w, sc, sc.character_type, &item_tail);
+    if sc.kind == ShortcutType::Skill {
+        w.write_i32(0); // `SecurityLockable`
+        w.write_i32(0); // `SecurityLock`
     }
     w.into_bytes()
 }

@@ -1,21 +1,24 @@
+use super::answer_to_invite;
 use super::at_war_between;
 use super::broadcast_to_clan;
 use super::by_name;
 use super::clan_leader_of;
 use super::clan_skills::sync_members;
 use super::in_siege_zone;
+use super::invited_player;
 use super::online_members;
+use super::player_in_clan;
 use super::refuse_if_busy;
 use super::refuse_if_clanless;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers;
+use crate::game_loop::helpers::player_and_fields;
 use db::DbCommand;
 
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 
 use crate::game_loop::world::World;
-use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;
 use network::server_packets;
@@ -326,24 +329,9 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
         );
         return false;
     }
-    let Some(tp) = world.objects.get_component::<Player>(&target_oid) else {
-        send_sm_with(
-            world,
-            requestor_oid,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
-            &[],
-        );
+    let Some(tp) = invited_player(world, requestor_oid, Some(target_oid)) else {
         return false;
     };
-    if requestor_oid == target_oid {
-        send_sm_with(
-            world,
-            requestor_oid,
-            sm_ids::YOU_CANNOT_ASK_YOURSELF_TO_APPLY_TO_A_CLAN,
-            &[],
-        );
-        return false;
-    }
     if tp.clan_id == 0 {
         send_sm_with(
             world,
@@ -438,10 +426,7 @@ fn check_ally_join_condition(world: &World, requestor_oid: i32, target_oid: i32)
 
 /// `RequestJoinAlly` (0x8C): the alliance leader invites another clan's leader.
 pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(target_oid) = PacketReader::new(body).read_i32() else {
+    let Some((player, target_oid)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     // `World.getPlayer(_objectId)`: any in-world player, an offline shop
@@ -508,19 +493,12 @@ pub(crate) fn handle_request_join_ally(world: &mut World, client_id: u32, body: 
 
 /// `RequestAnswerJoinAlly` (0x8D): the invited clan leader answered.
 pub(crate) fn handle_request_answer_join_ally(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let answer = PacketReader::new(body).read_i32().unwrap_or(0);
-    let Some(req) = crate::game_loop::party::partner_request(world, player) else {
+    let Some((player, answer, req)) = answer_to_invite(world, client_id, body) else {
         return;
     };
     let data::model::components::social::RequestKind::AllyInvite { ally_id } = req.kind else {
         return;
     };
-    if !req.answerer {
-        return;
-    }
     crate::game_loop::party::clear_linked_partner_request(world, player);
     let requestor = req.other;
 
@@ -589,16 +567,10 @@ pub(crate) fn handle_request_answer_join_ally(world: &mut World, client_id: u32,
 
 /// `AllyLeave` (0x8E): a member clan's leader withdraws their clan.
 pub(crate) fn handle_ally_leave(world: &mut World, client_id: u32) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some(p) = player_in_clan(world, client_id) else {
         return;
     };
-    let Some(p) = world.objects.get_component::<Player>(&player) else {
-        return;
-    };
-    let clan_id = p.clan_id;
-    if refuse_if_clanless(world, player, clan_id) {
-        return;
-    }
+    let (player, clan_id) = (p.object_id, p.clan_id);
     if !p.clan_leader {
         send_sm_with(
             world,
@@ -635,10 +607,7 @@ pub(crate) fn handle_ally_leave(world: &mut World, client_id: u32) {
 
 /// `AllyDismiss` (0x8F): the alliance leader expels a member clan by name.
 pub(crate) fn handle_ally_dismiss(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let Some(name) = PacketReader::new(body).read_string() else {
+    let Some((player, name)) = player_and_fields::<String>(world, client_id, body) else {
         return;
     };
     let Some(p) = world.objects.get_component::<Player>(&player) else {

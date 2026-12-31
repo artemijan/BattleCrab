@@ -17,7 +17,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Between, Completed, Created},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills::{self, killed_var};
 
 pub const QUEST_NAME: &str = "Q10358_DividedSakumPoslof";
 
@@ -69,10 +69,6 @@ const TALK_STEPS: &[TalkSteps] = &[("33510-05.html", &[SetCondQuietly(3), Give(S
 
 pub struct Q10358DividedSakumPoslof;
 
-fn killed(npc: i32) -> String {
-    format!("killed_{npc}")
-}
-
 impl QuestScript for Q10358DividedSakumPoslof {
     fn id(&self) -> i32 {
         10358
@@ -109,21 +105,10 @@ impl QuestScript for Q10358DividedSakumPoslof {
             return;
         }
         if ctx.is_cond(1) && ctx.npc_id != POSLOF {
-            let (slot, cap) = if ctx.npc_id == ZOMBIE_WARRIOR {
-                (ZOMBIE_WARRIOR, 20)
-            } else {
-                (VEELEAN, 23)
-            };
-            let n = ctx.get_int(&killed(slot));
-            if n < cap {
-                ctx.set_var(&killed(slot), (n + 1).to_string());
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
-            if ctx.get_int(&killed(ZOMBIE_WARRIOR)) == 20 && ctx.get_int(&killed(VEELEAN)) == 23 {
-                ctx.set_cond(2, true);
-            }
+            let counters = [(ZOMBIE_WARRIOR, 20), (VEELEAN, 23)];
+            kills::count_among(ctx, &counters, ctx.npc_id, 2);
         } else if ctx.is_cond(3) && ctx.npc_id == POSLOF {
-            ctx.set_var(&killed(POSLOF), "1");
+            ctx.set_var(&killed_var(POSLOF), "1");
             ctx.set_cond(4, false);
         }
     }
@@ -141,12 +126,16 @@ impl QuestScript for Q10358DividedSakumPoslof {
         }
         if ctx.is_cond(1) {
             return vec![
-                (ZOMBIE_WARRIOR, false, ctx.get_int(&killed(ZOMBIE_WARRIOR))),
-                (VEELEAN, false, ctx.get_int(&killed(VEELEAN))),
+                (
+                    ZOMBIE_WARRIOR,
+                    false,
+                    ctx.get_int(&killed_var(ZOMBIE_WARRIOR)),
+                ),
+                (VEELEAN, false, ctx.get_int(&killed_var(VEELEAN))),
             ];
         }
         if ctx.is_cond(3) {
-            return vec![(POSLOF, false, ctx.get_int(&killed(POSLOF)))];
+            return vec![(POSLOF, false, ctx.get_int(&killed_var(POSLOF)))];
         }
         Vec::new()
     }

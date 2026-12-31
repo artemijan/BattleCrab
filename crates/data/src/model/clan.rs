@@ -655,6 +655,14 @@ impl ClanWar {
 mod pledge_class_tests {
     use super::*;
 
+    fn unit(id: i32, name: &str, leader_id: i32) -> SubPledge {
+        SubPledge {
+            id,
+            name: name.into(),
+            leader_id,
+        }
+    }
+
     fn clan_at(level: i32, leader: i32, members: Vec<(i32, i32)>) -> Clan {
         Clan {
             id: 1,
@@ -748,14 +756,7 @@ mod pledge_class_tests {
                 (5, 0),   // the royal captain: main-pledge member who leads unit 100
             ];
             let mut c = clan_at(level, 1, members.clone());
-            c.sub_pledges.insert(
-                100,
-                SubPledge {
-                    id: 100,
-                    name: "Royal".into(),
-                    leader_id: 5,
-                },
-            );
+            c.sub_pledges.insert(100, unit(100, "Royal", 5));
             assert_eq!(c.pledge_class_of(1), leader, "level {level} leader");
             assert_eq!(
                 c.pledge_class_of(2),
@@ -778,22 +779,8 @@ mod pledge_class_tests {
                 members.push((6, 1001)); // knight-unit member
                 members.push((7, 0)); // the knight captain
                 c = clan_at(level, 1, members.clone());
-                c.sub_pledges.insert(
-                    100,
-                    SubPledge {
-                        id: 100,
-                        name: "Royal".into(),
-                        leader_id: 5,
-                    },
-                );
-                c.sub_pledges.insert(
-                    1001,
-                    SubPledge {
-                        id: 1001,
-                        name: "Knights".into(),
-                        leader_id: 7,
-                    },
-                );
+                c.sub_pledges.insert(100, unit(100, "Royal", 5));
+                c.sub_pledges.insert(1001, unit(1001, "Knights", 7));
                 assert_eq!(c.pledge_class_of(6), km, "level {level} knight member");
                 assert_eq!(c.pledge_class_of(7), kc, "level {level} knight captain");
             }

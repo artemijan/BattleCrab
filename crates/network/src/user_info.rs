@@ -14,6 +14,7 @@ use crate::server_packets::opcodes;
 use data::GameData;
 use data::enums::UserInfoType;
 use data::item_data::kinds::CrystalType;
+use data::model::components::stats::CombatStats;
 use data::model::inventory::PaperdollSlot;
 use data::model::skill::effects::SkillEffect;
 use data::model::stats::Element;
@@ -53,15 +54,34 @@ pub fn ex_user_info_abnormal_visual_effect(
     w.write_i32(transform_id);
     // The buff-driven visuals, plus STEALTH when GM-invisible (Java appends it
     // to the set rather than sending it alone).
-    let extra = usize::from(invisible && !visuals.contains(&STEALTH_CLIENT_ID));
-    w.write_i32((visuals.len() + extra) as i32);
+    let stealth = invisible && !visuals.contains(&STEALTH_CLIENT_ID);
+    write_abnormal_visuals(&mut w, visuals, stealth);
+    w.into_bytes()
+}
+
+/// The counted list of abnormal visual effects, STEALTH last when `stealth`.
+pub(crate) fn write_abnormal_visuals(w: &mut PacketWriter, visuals: &[i16], stealth: bool) {
+    w.write_i32((visuals.len() + usize::from(stealth)) as i32);
     for &id in visuals {
         w.write_i16(id);
     }
-    if extra == 1 {
+    if stealth {
         w.write_i16(STEALTH_CLIENT_ID);
     }
-    w.into_bytes()
+}
+
+/// The nine combat stats `UserInfo` and `GMViewCharacterInfo` open theirs
+/// with; the magic defence ones follow, in each packet's own order.
+pub(crate) fn write_combat_stats(w: &mut PacketWriter, combat: &CombatStats) {
+    w.write_i32(combat.p_atk as i32);
+    w.write_i32(combat.p_atk_spd);
+    w.write_i32(combat.p_def as i32);
+    w.write_i32(combat.evasion);
+    w.write_i32(combat.accuracy);
+    w.write_i32(combat.crit_hit as i32);
+    w.write_i32(combat.m_atk as i32);
+    w.write_i32(combat.m_atk_spd);
+    w.write_i32(combat.p_atk_spd); // the client reads the physical speed twice
 }
 
 /// `Player.isHairAccessoryEnabled()`: the `HAIR_ACCESSORY_ENABLED`
@@ -281,15 +301,7 @@ pub fn user_info_of(
         // (`findFistsWeaponItem`, set at restore), so it is always 40.
         w.write_i16(UserInfoType::Stats.block_length() as i16);
         w.write_i16(40);
-        w.write_i32(combat.p_atk as i32);
-        w.write_i32(combat.p_atk_spd);
-        w.write_i32(combat.p_def as i32);
-        w.write_i32(combat.evasion);
-        w.write_i32(combat.accuracy);
-        w.write_i32(combat.crit_hit as i32);
-        w.write_i32(combat.m_atk as i32);
-        w.write_i32(combat.m_atk_spd);
-        w.write_i32(combat.p_atk_spd); // atk speed - 1 (client quirk)
+        write_combat_stats(&mut w, combat);
         w.write_i32(combat.magic_evasion);
         w.write_i32(combat.m_def as i32);
         w.write_i32(combat.magic_accuracy);
@@ -318,19 +330,14 @@ pub fn user_info_of(
         // SPEED — sent divided by the move multiplier (Java `_runSpd = round(
         // getRunSpeed() / _moveMultiplier)`); the client multiplies it back.
         w.write_i16(UserInfoType::Speed.block_length() as i16);
-        let client_speeds = speeds.client_speed_fields();
-        for spd in client_speeds {
+        for spd in speeds.client_speed_fields() {
             w.write_i16(spd);
         }
         w.write_i16(0); // _flRunSpd (never set in Java)
         w.write_i16(0); // _flWalkSpd (never set in Java)
         // `_flyRunSpd/_flyWalkSpd = isFlying() ? run/walk : 0` — a wyvern rider's
         // client uses these for the flight animation; zeros froze it mid-air.
-        let (fly_run, fly_walk) = if p.is_flying() {
-            (client_speeds[0], client_speeds[1])
-        } else {
-            (0, 0)
-        };
+        let [fly_run, fly_walk] = speeds.client_fly_speeds(p.is_flying());
         w.write_i16(fly_run);
         w.write_i16(fly_walk);
     }

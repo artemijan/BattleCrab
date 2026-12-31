@@ -425,6 +425,19 @@ pub(crate) fn set_invisible(world: &mut World, object_id: i32, invisible: bool) 
     }
 }
 
+/// `DeleteObject` of a creature just hidden, to those of its `viewers` who are
+/// no GMs (a GM keeps seeing it).
+fn delete_for_all_but_gms(world: &World, hidden: i32, viewers: impl Iterator<Item = i32>) {
+    let delete = bytes::Bytes::from(server_packets::delete_object(hidden));
+    for viewer in viewers {
+        if !crate::game_loop::helpers::is_gm(world, viewer)
+            && let Some(cs) = world.clients.session_of_player(viewer)
+        {
+            cs.send(delete.clone());
+        }
+    }
+}
+
 /// `summon.setInvisible(value)`: hidden, the servitor is shown to GMs only —
 /// `DeleteObject` to every other player who sees it (the owner too; Java's
 /// `isVisibleFor` asks only `isGM`), and its `SummonInfo` goes to nobody else
@@ -435,14 +448,8 @@ pub(crate) fn set_summon_invisible(world: &mut World, servitor_oid: i32, invisib
         world.objects.add_components(&servitor_oid, HiddenNpc);
         crate::game_loop::combat::target::release_target_holders(world, servitor_oid);
         if let Some(region) = region_cell_of(world, servitor_oid) {
-            let delete = bytes::Bytes::from(server_packets::delete_object(servitor_oid));
-            for viewer in world.in_game_players_visible_from(region) {
-                if !crate::game_loop::helpers::is_gm(world, viewer)
-                    && let Some(cs) = world.clients.session_of_player(viewer)
-                {
-                    cs.send(delete.clone());
-                }
-            }
+            let viewers = world.in_game_players_visible_from(region);
+            delete_for_all_but_gms(world, servitor_oid, viewers);
         }
     } else {
         world.objects.remove_component::<HiddenNpc>(&servitor_oid);
@@ -470,18 +477,10 @@ pub(crate) fn set_npc_invisible(world: &mut World, npc: i32, invisible: bool) {
             return;
         };
         let instance = crate::game_loop::helpers::instance_of(world, npc);
-        let gone = bytes::Bytes::from(server_packets::delete_object(npc));
-        let viewers: Vec<i32> = world
+        let viewers = world
             .players_visible_from(region)
-            .filter(|&p| p != npc && crate::game_loop::helpers::instance_of(world, p) == instance)
-            .collect();
-        for player in viewers {
-            if !crate::game_loop::helpers::is_gm(world, player)
-                && let Some(cs) = world.clients.session_of_player(player)
-            {
-                cs.send(gone.clone());
-            }
-        }
+            .filter(|&p| p != npc && crate::game_loop::helpers::instance_of(world, p) == instance);
+        delete_for_all_but_gms(world, npc, viewers);
     } else {
         world.objects.remove_component::<HiddenNpc>(&npc);
         if world.objects.has_component::<data::model::door::Door>(&npc) {
@@ -674,17 +673,8 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     // aborted (gated on nothing being selected) and an AI target (the
     // intention's, or the one an ended intention left) out of sight sets the
     // player IDLE.
-    let cast_aim = world
-        .objects
-        .get_component::<data::model::components::combat::Casting>(&object_id)
-        .map(|c| c.0.target_object_id);
-    let ai_aim = crate::game_loop::combat::ai_target(world, object_id);
-    for aim in [cast_aim, ai_aim.filter(|&a| Some(a) != cast_aim)]
-        .into_iter()
-        .flatten()
-    {
-        if aim != object_id && region_cell_of(world, aim).is_some_and(|r| !regions_adjacent(new, r))
-        {
+    for aim in aims_of(world, object_id).into_iter().flatten() {
+        if aim != object_id && out_of_view(world, aim, new) {
             crate::game_loop::combat::player_forget_object(world, object_id, aim);
         }
     }
@@ -693,11 +683,10 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     // broadcasts `TargetUnselected` including the owner's own client — without
     // that packet our client keeps the object id selected and the ground ring
     // re-attaches when the same id re-enters via `NpcInfo`/`CharInfo`.
-    if let Some(target) = crate::game_loop::combat::target::current(world, object_id) {
-        let target_region = region_cell_of(world, target);
-        if target_region.is_some_and(|r| !regions_adjacent(new, r)) {
-            crate::game_loop::combat::target::drop_target_notify(world, object_id);
-        }
+    if let Some(target) = crate::game_loop::combat::target::current(world, object_id)
+        && out_of_view(world, target, new)
+    {
+        crate::game_loop::combat::target::drop_target_notify(world, object_id);
     }
 
     // Java also fires `EVT_FORGET_OBJECT` at the AI of everything that just
@@ -718,10 +707,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     let my_instance = crate::game_loop::helpers::instance_of(world, object_id);
     if let Some(cs) = my_client.and_then(|cid| world.clients.get(&cid)) {
         for npc_id in world.npcs_visible_from(new) {
-            let Some(npc_region) = world.objects.get_component::<RegionCell>(&npc_id) else {
-                continue;
-            };
-            if !regions_adjacent(old, npc_region.0)
+            if out_of_view(world, npc_id, old)
                 && crate::game_loop::helpers::instance_of(world, npc_id) == my_instance
                 && crate::game_loop::skills::trap::shown_to(world, npc_id, object_id)
                 && !send_summon_info(world, cs, npc_id, object_id)
@@ -730,66 +716,43 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             }
         }
         for npc_id in world.npcs_visible_from(old) {
-            let Some(npc_region) = world.objects.get_component::<RegionCell>(&npc_id) else {
-                continue;
-            };
-            if !regions_adjacent(new, npc_region.0) {
+            if out_of_view(world, npc_id, new) {
                 cs.send(server_packets::delete_object(npc_id));
             }
         }
         // Door/static-object deltas, same shape as the NPC ones.
         for door_id in world.doors_visible_from(new) {
-            let Some(door_region) = world.objects.get_component::<RegionCell>(&door_id) else {
-                continue;
-            };
-            if !regions_adjacent(old, door_region.0)
+            if out_of_view(world, door_id, old)
                 && crate::game_loop::helpers::instance_of(world, door_id) == my_instance
             {
                 doors::send_door_info(world, cs, door_id);
             }
         }
         for door_id in world.doors_visible_from(old) {
-            let Some(door_region) = world.objects.get_component::<RegionCell>(&door_id) else {
-                continue;
-            };
-            if !regions_adjacent(new, door_region.0) {
+            if out_of_view(world, door_id, new) {
                 cs.send(server_packets::delete_object(door_id));
             }
         }
         // Ships (airships and ferries), the same way.
         for (ship, packets) in vehicles_visible_from(world, new) {
-            if world
-                .objects
-                .get_component::<RegionCell>(&ship)
-                .is_some_and(|c| !regions_adjacent(old, c.0))
-            {
+            if out_of_view(world, ship, old) {
                 send_vehicle_info(world, cs, ship, packets);
             }
         }
         for (ship, _) in vehicles_visible_from(world, old) {
-            if world
-                .objects
-                .get_component::<RegionCell>(&ship)
-                .is_some_and(|c| !regions_adjacent(new, c.0))
-            {
+            if out_of_view(world, ship, new) {
                 cs.send(server_packets::delete_object(ship));
             }
         }
         for so_id in world.statics_visible_from(new) {
-            let Some(so_region) = world.objects.get_component::<RegionCell>(&so_id) else {
-                continue;
-            };
-            if !regions_adjacent(old, so_region.0)
+            if out_of_view(world, so_id, old)
                 && crate::game_loop::helpers::instance_of(world, so_id) == my_instance
             {
                 send_static_object_info(world, cs, so_id);
             }
         }
         for so_id in world.statics_visible_from(old) {
-            let Some(so_region) = world.objects.get_component::<RegionCell>(&so_id) else {
-                continue;
-            };
-            if !regions_adjacent(new, so_region.0) {
+            if out_of_view(world, so_id, new) {
                 for id in crate::game_loop::space::fences::ids(world, so_id) {
                     cs.send(server_packets::delete_object(id));
                 }
@@ -797,10 +760,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
         }
         // Ground-item deltas, same shape (SpawnItem in / DeleteObject out).
         for item_id in world.ground_items_visible_from(new) {
-            let Some(r) = world.objects.get_component::<RegionCell>(&item_id) else {
-                continue;
-            };
-            if !regions_adjacent(old, r.0)
+            if out_of_view(world, item_id, old)
                 && crate::game_loop::helpers::instance_of(world, item_id) == my_instance
                 && let Some(view) = ground_items::ground_item_view(world, item_id)
             {
@@ -808,10 +768,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             }
         }
         for item_id in world.ground_items_visible_from(old) {
-            let Some(r) = world.objects.get_component::<RegionCell>(&item_id) else {
-                continue;
-            };
-            if !regions_adjacent(new, r.0) {
+            if out_of_view(world, item_id, new) {
                 cs.send(server_packets::delete_object(item_id));
             }
         }
@@ -826,10 +783,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             if trader_id == object_id || !world.offline_traders.contains_key(&trader_id) {
                 continue;
             }
-            let Some(r) = world.objects.get_component::<RegionCell>(&trader_id) else {
-                continue;
-            };
-            if !regions_adjacent(new, r.0) {
+            if out_of_view(world, trader_id, new) {
                 cs.send(server_packets::delete_object(trader_id));
             }
         }
@@ -837,10 +791,7 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
             if trader_id == object_id || !world.offline_traders.contains_key(&trader_id) {
                 continue;
             }
-            let Some(r) = world.objects.get_component::<RegionCell>(&trader_id) else {
-                continue;
-            };
-            if !regions_adjacent(old, r.0)
+            if out_of_view(world, trader_id, old)
                 && crate::game_loop::helpers::instance_of(world, trader_id) == my_instance
             {
                 send_char_info(world, cs, trader_id);
@@ -888,6 +839,23 @@ pub(crate) fn update_region(world: &mut World, object_id: i32) {
     }
 }
 
+/// Whether an object stands in a region that is not seen from `region`; an
+/// object without a region does not.
+fn out_of_view(world: &World, oid: i32, region: data::model::region::RegionKey) -> bool {
+    region_cell_of(world, oid).is_some_and(|r| !regions_adjacent(region, r))
+}
+
+/// What a player's AI holds on to: the target of the cast it is on and, when
+/// that is another object, the AI's own target.
+fn aims_of(world: &World, object_id: i32) -> [Option<i32>; 2] {
+    let cast_aim = world
+        .objects
+        .get_component::<data::model::components::combat::Casting>(&object_id)
+        .map(|c| c.0.target_object_id);
+    let ai_aim = crate::game_loop::combat::ai_target(world, object_id);
+    [cast_aim, ai_aim.filter(|&a| Some(a) != cast_aim)]
+}
+
 /// Java `World.removeVisibleObject` for a player leaving the world (logout /
 /// restart / disconnect): `DeleteObject` to every player that could see them,
 /// dropping dangling targets. The Java side also deletes every visible object
@@ -930,15 +898,7 @@ pub(crate) fn on_leave_world(world: &mut World, object_id: i32) {
     // a cast aimed at another visible object — on a teleport that runs after
     // `setTarget(null)`, so it is always aborted — and an AI target in view,
     // which (an ended intention's included) sets the leaver IDLE.
-    let cast_aim = world
-        .objects
-        .get_component::<data::model::components::combat::Casting>(&object_id)
-        .map(|c| c.0.target_object_id);
-    let ai_aim = crate::game_loop::combat::ai_target(world, object_id);
-    for aim in [cast_aim, ai_aim.filter(|&a| Some(a) != cast_aim)]
-        .into_iter()
-        .flatten()
-    {
+    for aim in aims_of(world, object_id).into_iter().flatten() {
         if aim != object_id
             && region_cell_of(world, aim).is_some_and(|r| regions_adjacent(region, r))
         {

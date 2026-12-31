@@ -6,6 +6,7 @@
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::character::requests;
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::{self, player_name_or_empty, player_of, send_to_player as send};
 use crate::game_loop::items::item_lock;
 use crate::game_loop::world::World;
@@ -43,10 +44,7 @@ fn within_trade_range(world: &World, a: i32, b: i32) -> bool {
 
 /// `TradeRequest` (0x1A): ask the targeted player to trade.
 pub(crate) fn handle_request(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(me) = player_of(world, client_id) else {
-        return;
-    };
-    let Some(target) = PacketReader::new(body).read_i32() else {
+    let Some((me, target)) = player_and_fields::<i32>(world, client_id, body) else {
         return;
     };
     if !helpers::allows_transaction(world, me) {
@@ -287,27 +285,9 @@ fn on_trade_start(world: &mut World, oid: i32, partner: i32) {
 /// clan, 0x04 mentor or mentee of each other, 0x08 same alliance,
 /// and [`sp::TRADE_MASK_GM`] for a GM partner, whose level is then hidden.
 fn trade_mask(world: &World, viewer: i32, partner: i32) -> u8 {
-    let player = |oid| world.objects.get_component::<data::model::Player>(&oid);
-    let (Some(me), Some(them)) = (player(viewer), player(partner)) else {
+    let Some(mut mask) = crate::game_loop::helpers::relation_mask(world, viewer, partner) else {
         return 0;
     };
-    let mut mask = 0;
-    if world
-        .objects
-        .get_component::<data::model::components::social::Friends>(&viewer)
-        .is_some_and(|f| f.0.iter().any(|f| f.char_id == partner))
-    {
-        mask |= 0x01;
-    }
-    if me.clan_id > 0 && me.clan_id == them.clan_id {
-        mask |= 0x02;
-    }
-    if world.mentoring.is_pair(viewer, partner) || world.mentoring.is_pair(partner, viewer) {
-        mask |= 0x04;
-    }
-    if me.ally_id > 0 && me.ally_id == them.ally_id {
-        mask |= 0x08;
-    }
     if crate::game_loop::helpers::is_gm(world, partner) {
         mask |= sp::TRADE_MASK_GM;
     }
@@ -467,18 +447,11 @@ fn add_item(
         .get_component::<Inventory>(&me)?
         .by_object_id(object_id)?;
     let t = world.data.item_data.get(item.item_id)?;
-    // `!(item.isTradeable() || (isGM() && GM_TRADE_RESTRICTED_ITEMS)) ||
-    // item.isQuestItem()` — the GM exemption does not reach quest items.
-    let gm_exempt = world.cfg.general.gm_trade_restricted_items && helpers::is_gm(world, me);
-    if !(crate::game_loop::items::item_lock::is_tradeable(world, &item, t) || gm_exempt)
-        || t.is_quest_item
+    if !item_lock::may_be_offered(world, me, &item, t)
+        || count <= 0
+        || count > item.count
+        || (!t.is_stackable && count > 1)
     {
-        return None;
-    }
-    if !crate::game_loop::items::item_lock::can_manipulate(world, me, item.item_id) {
-        return None;
-    }
-    if count <= 0 || count > item.count || (!t.is_stackable && count > 1) {
         return None;
     }
     let trade = world.objects.get_component_mut::<Trade>(&me)?;
@@ -503,12 +476,11 @@ pub(crate) fn handle_done(world: &mut World, client_id: u32, body: &[u8]) {
         return;
     };
     let response = PacketReader::new(body).read_i32().unwrap_or(0);
-    if !crate::game_loop::client::flood::gate(
+    if !crate::game_loop::client::flood::allows_transaction(
         world,
         client_id,
-        data::config::flood_protector::FloodAction::Transaction,
+        "You are trading too fast.",
     ) {
-        helpers::send_message(world, client_id, "You are trading too fast.");
         return;
     }
     let Some((partner, locked)) = world

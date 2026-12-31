@@ -9,7 +9,6 @@ use crate::game_loop::net::broadcast;
 use crate::game_loop::skills::abnormal::has_buff;
 use crate::game_loop::world::World;
 use data::model::Player;
-use data::model::components::combat::Intent;
 use data::model::components::space::Movement;
 use data::model::components::stats::Vitals;
 use network::server_packets;
@@ -62,23 +61,9 @@ pub(crate) fn player_do_die(world: &mut World, player_oid: i32, killer_oid: i32)
         vitals.dead = true;
         vitals.cur_hp = 0.0;
         world.objects.remove_component::<Movement>(&player_oid);
-        world.objects.remove_component::<Intent>(&player_oid);
-        world
-            .objects
-            .remove_component::<data::model::components::combat::MoveToIntent>(&player_oid);
         // `clientNotifyDead`: `_target = null; _castTarget = null`.
-        world
-            .objects
-            .remove_component::<data::model::components::combat::AiTarget>(&player_oid);
-        world
-            .objects
-            .remove_component::<data::model::components::combat::CastTargetLastSeen>(&player_oid);
-        world
-            .objects
-            .remove_component::<data::model::components::combat::QueuedAction>(&player_oid);
-        world
-            .objects
-            .remove_component::<data::model::components::combat::PendingEquip>(&player_oid);
+        crate::game_loop::combat::clear_player_ai(world, player_oid);
+        crate::game_loop::combat::forget_queued_actions(world, player_oid);
         // `Creature.doDie`'s `setTarget(null)`: with `TargetUnselected`, or the
         // client keeps showing a target the server no longer has.
         crate::game_loop::combat::target::drop_target_notify(world, player_oid);

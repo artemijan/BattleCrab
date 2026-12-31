@@ -8,6 +8,7 @@
 use super::LOOT_CHANGE_TIMEOUT_TICKS;
 use super::broadcast_to_party;
 use super::members_within;
+use super::party_of;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_to_player;
 use crate::game_loop::scheduler::ScheduledTask;
@@ -30,10 +31,7 @@ pub(crate) fn handle_request_party_loot_modification(
     let Some(rule) = cp::party::read_answer(body).and_then(LootRule::from_id) else {
         return;
     };
-    let Some(PartyRef(party_id)) = world.objects.get_component::<PartyRef>(&player).copied() else {
-        return;
-    };
-    let Some(party) = world.parties.get(&party_id) else {
+    let Some((party_id, party)) = party_of(world, player) else {
         return;
     };
     if !party.is_leader(player) || party.loot_change.is_some() {
@@ -286,21 +284,7 @@ pub(crate) fn distribute_item(
     crate::game_loop::death::give_item(world, looter, item_id, count);
 
     // "C1 has obtained …" to the rest of the party.
-    let looter_name = player_name_or_empty(world, looter);
-    let sm = if count > 1 {
-        server_packets::system_message_with(
-            sm_ids::C1_HAS_OBTAINED_S3_S2,
-            &[
-                SmParam::Text(looter_name),
-                SmParam::ItemName(item_id),
-                SmParam::Long(count),
-            ],
-        )
-    } else {
-        server_packets::system_message_with(
-            sm_ids::C1_HAS_OBTAINED_S2,
-            &[SmParam::Text(looter_name), SmParam::ItemName(item_id)],
-        )
-    };
-    broadcast_to_party(world, party_id, &sm, Some(looter));
+    crate::game_loop::items::ground_items::announce_party_loot(
+        world, party_id, looter, item_id, count,
+    );
 }

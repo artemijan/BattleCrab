@@ -17,7 +17,7 @@
 //! quarter of an hour more before the empty room. Her escort had nobody to go
 //! for.
 
-use crate::game_loop::helpers::{instance_of, is_dead};
+use crate::game_loop::helpers::is_dead;
 use crate::game_loop::npc::bosses::boss_threat;
 use crate::game_loop::npc::bosses::fight_state::RamonaFight;
 use crate::game_loop::npc::doors::set_door_by_id;
@@ -167,17 +167,7 @@ fn end(world: &mut World) {
     for emitter in LIGHTS {
         light(world, emitter, false);
     }
-    for npc_id in COURT {
-        for oid in world.npcs_with_id(npc_id).to_vec() {
-            if instance_of(world, oid) == 0 {
-                crate::game_loop::npc::death::delete_me(world, oid);
-            }
-        }
-    }
-    for player in raid(world) {
-        let pick = world.roll(i32::MAX) as usize;
-        crate::game_loop::combat::death::teleport_to_town(world, player, pick);
-    }
+    super::clear_raid(world, &COURT, ROOM);
     let (x, y, z, _) = IMAGE_PLACE;
     let shown = crate::game_loop::npc::bosses::common::living_npcs(world, IMAGE)
         .into_iter()

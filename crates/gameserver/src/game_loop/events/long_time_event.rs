@@ -14,11 +14,12 @@
 //! opened later never did, and one that closed early never ended; and the end
 //! of one event put out the shrines of another.
 
-use quick_xml::events::Event;
+use quick_xml::events::{BytesStart, Event};
 use tracing::{info, warn};
 
 use crate::game_loop::character::inventory;
 use crate::game_loop::helpers::{announce_to_all_online, send_to_client};
+use crate::game_loop::npc::spawn::spawn_and_show;
 use crate::game_loop::scheduler::ScheduledTask;
 use crate::game_loop::time::{MILLIS_PER_DAY, schedule_in_ms};
 use crate::game_loop::world::World;
@@ -163,6 +164,25 @@ fn within(now: i64, start: i64, end: i64) -> bool {
     now >= start && now <= end
 }
 
+/// The numbers a config entry must have, by attribute name; a missing or
+/// malformed one is logged and the entry is to be skipped.
+fn number_attrs<const N: usize>(
+    e: &BytesStart,
+    names: [&str; N],
+    block: &str,
+    script: &str,
+) -> Option<[i32; N]> {
+    let mut values = [0; N];
+    for (value, name) in values.iter_mut().zip(names) {
+        let Some(number) = xml::attr_i32(e, name) else {
+            warn!("Wrong number format in config.xml {block} block for {script} event");
+            return None;
+        };
+        *value = number;
+    }
+    Some(values)
+}
+
 /// `loadConfig`'s `parseDocument`. `item_known`/`npc_known` stand in for the
 /// `ItemData`/`NpcData` template checks.
 pub(crate) fn parse_config(
@@ -246,12 +266,8 @@ pub(crate) fn parse_config(
         }
         match (section.as_str(), tag.as_str()) {
             ("droplist", "add") if lists_allowed => {
-                let (Some(item_id), Some(min), Some(max)) = (
-                    xml::attr_i32(e, "item"),
-                    xml::attr_i32(e, "min"),
-                    xml::attr_i32(e, "max"),
-                ) else {
-                    warn!("Wrong number format in config.xml droplist block for {script} event");
+                let names = ["item", "min", "max"];
+                let Some([item_id, min, max]) = number_attrs(e, names, "droplist", script) else {
                     continue;
                 };
                 let chance = xml::attr_str(e, "chance").unwrap_or_default();
@@ -299,8 +315,7 @@ pub(crate) fn parse_config(
                 });
             }
             ("spawnlist", "add") if lists_allowed => {
-                let Some(npc_id) = xml::attr_i32(e, "npc") else {
-                    warn!("Wrong number format in config.xml spawnlist block for {script} event");
+                let Some([npc_id]) = number_attrs(e, ["npc"], "spawnlist", script) else {
                     continue;
                 };
                 if !npc_known(npc_id) {
@@ -309,12 +324,7 @@ pub(crate) fn parse_config(
                     );
                     continue;
                 }
-                let (Some(x), Some(y), Some(z)) = (
-                    xml::attr_i32(e, "x"),
-                    xml::attr_i32(e, "y"),
-                    xml::attr_i32(e, "z"),
-                ) else {
-                    warn!("Wrong number format in config.xml spawnlist block for {script} event");
+                let Some([x, y, z]) = number_attrs(e, ["x", "y", "z"], "spawnlist", script) else {
                     continue;
                 };
                 ev.spawns.push(EventSpawn {
@@ -335,10 +345,7 @@ pub(crate) fn parse_config(
                 }
             }
             ("destroyItemsOnEnd", "item") => {
-                let Some(id) = xml::attr_i32(e, "id") else {
-                    warn!(
-                        "Wrong number format in config.xml destroyItemsOnEnd block for {script} event"
-                    );
+                let Some([id]) = number_attrs(e, ["id"], "destroyItemsOnEnd", script) else {
                     continue;
                 };
                 if !item_known(id) {
@@ -414,12 +421,10 @@ pub(crate) fn start_event(world: &mut World, idx: usize, now: i64) {
     let spawns = ev.spawns.clone();
     let enter = ev.on_enter_msg.clone();
     for s in spawns {
-        let Some(oid) =
-            crate::game_loop::npc::spawn::spawn_npc_at(world, s.npc_id, s.x, s.y, s.z, s.heading)
-        else {
+        let place = (s.x, s.y, s.z);
+        let Some(oid) = spawn_and_show(world, s.npc_id, place, s.heading) else {
             continue;
         };
-        crate::game_loop::npc::introduce_npc(world, oid);
         schedule_in_ms(world, end - now, ScheduledTask::DespawnNpc { npc_oid: oid });
     }
     if !enter.is_empty() {

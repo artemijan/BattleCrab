@@ -14,7 +14,7 @@ use crate::game_loop::quests::tables::{
     When::{At, Between, Completed, Created, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::kills::{self, killed_var};
 
 pub const QUEST_NAME: &str = "Q10335_RequestToFindSakum";
 
@@ -72,10 +72,6 @@ const TALK: &[TalkPage] = &[
 
 pub struct Q10335RequestToFindSakum;
 
-fn killed(npc: i32) -> String {
-    format!("killed_{npc}")
-}
-
 impl QuestScript for Q10335RequestToFindSakum {
     fn id(&self) -> i32 {
         10335
@@ -119,19 +115,7 @@ impl QuestScript for Q10335RequestToFindSakum {
         } else {
             ctx.npc_id
         };
-        if let Some(&(_, cap)) = COUNTERS.iter().find(|(id, _)| *id == slot) {
-            let n = ctx.get_int(&killed(slot));
-            if n < cap {
-                ctx.set_var(&killed(slot), (n + 1).to_string());
-                ctx.play_sound(quest_sounds::ITEMGET);
-            }
-        }
-        if COUNTERS
-            .iter()
-            .all(|&(id, cap)| ctx.get_int(&killed(id)) == cap)
-        {
-            ctx.set_cond(3, true);
-        }
+        kills::count_among(ctx, &COUNTERS, slot, 3);
     }
 
     fn talk_pages(&self) -> &[TalkPage] {
@@ -142,7 +126,7 @@ impl QuestScript for Q10335RequestToFindSakum {
         if ctx.is_started() && ctx.is_cond(2) {
             return COUNTERS
                 .iter()
-                .map(|&(id, _)| (id, false, ctx.get_int(&killed(id))))
+                .map(|&(id, _)| (id, false, ctx.get_int(&killed_var(id))))
                 .collect();
         }
         Vec::new()

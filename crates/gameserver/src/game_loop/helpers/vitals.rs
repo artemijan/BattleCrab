@@ -108,6 +108,24 @@ pub(crate) fn is_friend(world: &World, owner_oid: i32, target_oid: i32) -> bool 
     world.comp_is::<Friends>(owner_oid, |fl| fl.0.iter().any(|f| f.char_id == target_oid))
 }
 
+/// What `other` is to `player`, as the trade window and a whisper show it: 0x01
+/// on the friend list, 0x02 same clan, 0x04 mentor or mentee, 0x08 same
+/// alliance. `None` when either is not a player.
+pub(crate) fn relation_mask(world: &World, player: i32, other: i32) -> Option<u8> {
+    let of = |oid| world.comp_opt::<data::model::Player>(oid);
+    let (me, them) = (of(player)?, of(other)?);
+    let mentoring =
+        world.mentoring.is_pair(player, other) || world.mentoring.is_pair(other, player);
+    let relations = [
+        (0x01, is_friend(world, player, other)),
+        (0x02, me.clan_id > 0 && me.clan_id == them.clan_id),
+        (0x04, mentoring),
+        (0x08, me.ally_id > 0 && me.ally_id == them.ally_id),
+    ];
+    let held = relations.iter().filter(|(_, holds)| *holds);
+    Some(held.map(|(bit, _)| bit).sum())
+}
+
 /// Charge a creature's MP, floored at zero — the write half of every "does it
 /// have the MP for this?" check (skill and shot costs, NPC buff casts, zone and
 /// toggle upkeep).

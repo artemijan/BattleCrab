@@ -26,6 +26,16 @@ pub(super) mod summons;
 
 use find::class_name;
 
+/// The weight of everything in the creature's inventory.
+fn carried_load(world: &World, oid: i32) -> i64 {
+    world
+        .objects
+        .get_component::<data::model::inventory::Inventory>(&oid)
+        .map_or(0, |inv| {
+            data::model::inventory::total_load(inv, &world.data)
+        })
+}
+
 /// HP/MP and CP for an admin read-out, zeroed when the object carries neither
 /// component. A panel renders what it can rather than bailing, so both
 /// fallbacks are display defaults — never write them back onto a character.
@@ -220,12 +230,7 @@ fn gather_character_info(world: &mut World, client_id: u32, target: i32, file: &
             },
         );
     let (load, max_load) = (
-        world
-            .objects
-            .get_component::<data::model::inventory::Inventory>(&target)
-            .map_or(0, |inv| {
-                data::model::inventory::total_load(inv, &world.data)
-            }),
+        carried_load(world, target),
         crate::game_loop::stats::weight::max_load(world, target),
     );
     let percent = if max_load > 0 {

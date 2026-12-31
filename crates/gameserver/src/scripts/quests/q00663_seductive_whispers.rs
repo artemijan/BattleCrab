@@ -269,25 +269,22 @@ impl QuestScript for Q00663SeductiveWhispers {
                 ctx.accept_quest()?;
             }
             "30846-10.html" => ctx.exit_quest(true, true),
-            "30846-06.html" if started => {
-                if ctx.quest_items_count(SPIRIT_BEAD) < 1 {
-                    return Some("30846-13.html".to_string());
+            "30846-06.html" | "30846-15.html" if started => {
+                let (game, buy_in, too_few) = if event == "30846-06.html" {
+                    ("practice", 1, "30846-13.html")
+                } else {
+                    ("real", 50, "30846-08.html")
+                };
+                if ctx.quest_items_count(SPIRIT_BEAD) < buy_in {
+                    return Some(too_few.to_string());
                 }
-                ctx.take_items(SPIRIT_BEAD, 1);
-                reset(ctx, false);
-                ctx.set_var(GAME, "practice".to_string());
-            }
-            "30846-15.html" if started => {
-                if ctx.quest_items_count(SPIRIT_BEAD) < 50 {
-                    return Some("30846-08.html".to_string());
-                }
-                ctx.take_items(SPIRIT_BEAD, 50);
+                ctx.take_items(SPIRIT_BEAD, buy_in);
                 // Round 22: the buy-in keeps the streak, as in Java: after a
                 // win, "play on" (`30846-19.html`) leads here, and the next
                 // win is the streak's second. The port wiped it, so no
                 // streak ever passed one win.
                 reset(ctx, false);
-                ctx.set_var(GAME, "real".to_string());
+                ctx.set_var(GAME, game);
             }
             "30846-22.html" | "30846-16.html" => {
                 let practice = event == "30846-22.html";

@@ -255,24 +255,7 @@ pub(super) fn faction_split(world: &World) -> bool {
 /// clan, 0x04 mentor or mentee of each other, 0x08 same alliance, and 0x10
 /// for a GM sender, whose level is then left out.
 pub(super) fn whisper_relation_mask(world: &World, sender_oid: i32, receiver_oid: i32) -> u8 {
-    let player = |oid| world.objects.get_component::<data::model::Player>(&oid);
-    let mut mask = 0;
-    if let (Some(receiver), Some(sender)) = (player(receiver_oid), player(sender_oid)) {
-        if helpers::is_friend(world, receiver_oid, sender_oid) {
-            mask |= 0x01;
-        }
-        if receiver.clan_id > 0 && receiver.clan_id == sender.clan_id {
-            mask |= 0x02;
-        }
-        if world.mentoring.is_pair(receiver_oid, sender_oid)
-            || world.mentoring.is_pair(sender_oid, receiver_oid)
-        {
-            mask |= 0x04;
-        }
-        if receiver.ally_id > 0 && receiver.ally_id == sender.ally_id {
-            mask |= 0x08;
-        }
-    }
+    let mut mask = helpers::relation_mask(world, receiver_oid, sender_oid).unwrap_or(0);
     if helpers::is_gm(world, sender_oid) {
         mask |= 0x10;
     }

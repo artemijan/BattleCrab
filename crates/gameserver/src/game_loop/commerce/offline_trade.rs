@@ -130,7 +130,7 @@ pub(crate) fn enter_offline_mode(world: &mut World, client_id: u32) -> bool {
     }
     // The account is no longer *playing*, so the login server must be told —
     // Java `GameClient.onDisconnection` sends the logout even in offline mode.
-    release_account(world, client_id);
+    crate::game_loop::net::release_account(world, client_id);
 
     // `leaveParty()` + olympiad unregister; the shop stands alone.
     crate::game_loop::party::on_player_leave_world(world, object_id);
@@ -199,29 +199,6 @@ fn add_offline_abnormal_effect(world: &mut World, object_id: i32) {
         .unwrap_or_default();
     visuals.0.push(pick);
     world.objects.add_components(&object_id, visuals);
-}
-
-/// Tell the login server the account left, and forget the client — the tail of
-/// `net::on_disconnect` that still applies when the body stays behind.
-fn release_account(world: &mut World, client_id: u32) {
-    world.hwids.remove(&client_id);
-    world.client_tracerts.remove(&client_id);
-    world.secondary_auth.remove(&client_id);
-    world.secondary_auth_waiting.remove(&client_id);
-    let account = world
-        .login
-        .accounts_in_gameserver
-        .iter()
-        .find(|(_, id)| **id == client_id)
-        .map(|(a, _)| a.clone());
-    if let Some(account) = account {
-        world.login.accounts_in_gameserver.remove(&account);
-        world.login.waiting.remove(&account);
-        let _ = world
-            .login
-            .link
-            .send(network::loginlink::LoginLinkCommand::PlayerLogout { account });
-    }
 }
 
 /// Java `OfflineTraderTable.removeTrader` + `Disconnection.storeMe().deleteMe()`

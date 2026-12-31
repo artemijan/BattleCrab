@@ -153,13 +153,16 @@ fn run(
     );
 }
 
+/// The skill of the creature's running cast.
+pub(crate) fn skill_being_cast(world: &World, oid: i32) -> Option<&Skill> {
+    let cast = world.comp_opt::<Casting>(oid)?;
+    let skills = &world.data.skill_data;
+    skills.get(cast.0.skill_id, cast.0.skill_level)
+}
+
 /// Java `Creature.isChanneling()` — the `SkillChannelizer` runs from
 /// `startCasting` (`if (_skill.isChanneling())`) until the cast stops, so it is
 /// the life of a channeling skill's `Casting` slot.
 pub(crate) fn is_channeling(world: &World, oid: i32) -> bool {
-    world
-        .objects
-        .get_component::<Casting>(&oid)
-        .and_then(|c| world.data.skill_data.get(c.0.skill_id, c.0.skill_level))
-        .is_some_and(|s| s.operate_type == OperateType::Channeling)
+    skill_being_cast(world, oid).is_some_and(|s| s.operate_type == OperateType::Channeling)
 }

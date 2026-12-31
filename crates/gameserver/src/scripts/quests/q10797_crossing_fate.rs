@@ -15,7 +15,6 @@ use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
 use crate::scripts::quests::q10416_in_search_of_the_eye_of_argos::MONSTERS;
 use crate::scripts::quests::q10796_the_eye_that_defied_the_gods::{ERTHEIA, MAX_LEVEL, MIN_LEVEL};
-use network::server_packets::quest_sounds;
 
 pub const QUEST_NAME: &str = "Q10797_CrossingFate";
 
@@ -120,13 +119,7 @@ impl QuestScript for Q10797CrossingFate {
         if !ctx.is_cond(1) {
             return;
         }
-        let count = ctx.get_int(KILL_COUNT) + 1;
-        ctx.set_var(KILL_COUNT, count.to_string());
-        if count >= 100 {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill(ctx, KILL_COUNT, 100, 2);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

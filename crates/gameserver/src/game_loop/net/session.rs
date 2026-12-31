@@ -10,6 +10,7 @@ use crate::game_loop::character::inventory;
 use crate::game_loop::client::dispatch::on_packet;
 use crate::game_loop::helpers::send_to_client;
 use crate::game_loop::session::ClientSession;
+use crate::game_loop::session::InGame;
 use crate::game_loop::session::Session;
 use crate::game_loop::world::World;
 use network::NetEvent;
@@ -136,6 +137,26 @@ pub(crate) fn can_logout(world: &World, object_id: i32) -> bool {
         .is_some_and(data::model::Player::is_registered_on_event)
 }
 
+/// The session of an in-game client whose player leaves the world, taken out of
+/// the table with `event` in the accounting log. Java: `if
+/// (!enteredOfflineMode(player)) { storeMe().deleteMe(); }`: a player with a
+/// store open stays behind as an unattended shop, and the result is `None`.
+fn take_session_unless_shop(
+    world: &mut World,
+    client_id: u32,
+    event: &str,
+) -> Option<Session<InGame>> {
+    if crate::game_loop::commerce::offline_trade::enter_offline_mode(world, client_id) {
+        return None;
+    }
+    // `Disconnection.deleteMe`: "Logged out, " + player.
+    record_accounting(world, client_id, event, None);
+    let Some(ClientSession::InGame(session)) = world.clients.remove(&client_id) else {
+        unreachable!("the caller checked that the client is in the game");
+    };
+    Some(session)
+}
+
 /// Port of `clientpackets/RequestRestart.runImpl`: save + leave the world, drop
 /// the session back to the character-selection lifecycle, and re-send the
 /// character list. Olympiad/instance handling doesn't apply yet.
@@ -149,17 +170,11 @@ pub(crate) fn handle_request_restart(world: &mut World, client_id: u32) {
         s.send(server_packets::action_failed());
         return;
     }
-    // Java: `if (!enteredOfflineMode(player)) { storeMe().deleteMe(); }` — a
-    // player with a store open stays behind as an unattended shop. Java then
-    // still writes RestartResponse/CharSelectionInfo to the now-closed client;
-    // the port simply stops here, which is the same observable outcome.
-    if crate::game_loop::commerce::offline_trade::enter_offline_mode(world, client_id) {
+    // Java still writes RestartResponse/CharSelectionInfo to the now-closed
+    // client of an unattended shop; the port simply stops here, which is the
+    // same observable outcome.
+    let Some(s) = take_session_unless_shop(world, client_id, "restart") else {
         return;
-    }
-    // `Disconnection.deleteMe`: "Logged out, " + player.
-    record_accounting(world, client_id, "restart", None);
-    let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
-        unreachable!("checked above");
     };
     store_and_remove_player(world, s.player_object_id());
     info!(
@@ -194,17 +209,10 @@ pub(crate) fn handle_logout(world: &mut World, client_id: u32) {
                 s.send(server_packets::action_failed());
                 return;
             }
-            // Java `Logout`: a player with a store open becomes an offline
-            // shop instead of leaving the world.
-            if crate::game_loop::commerce::offline_trade::enter_offline_mode(world, client_id) {
+            // The session is gone by the time the socket closes, so the
+            // `disconnect` record that follows names nobody.
+            let Some(s) = take_session_unless_shop(world, client_id, "logout") else {
                 return;
-            }
-            // `Disconnection.deleteMe`: "Logged out, " + player. The session
-            // is gone by the time the socket closes, so the `disconnect`
-            // record that follows names nobody.
-            record_accounting(world, client_id, "logout", None);
-            let Some(ClientSession::InGame(s)) = world.clients.remove(&client_id) else {
-                unreachable!("checked above");
             };
             // TvT: drop a logging-out participant + forfeit if a team emptied
             // (Java's `onPlayerLogout` listener). No-op off-event.
@@ -358,8 +366,19 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
         _ => {}
     }
     world.clients.remove(&client_id);
+    world.protocol_versions.remove(&client_id); // the connection's, not the character's
+    release_account(world, client_id);
+    debug!(
+        "GameLoop: client {client_id} disconnected ({} online).",
+        world.clients.len()
+    );
+}
+
+/// What a connection leaves behind when it closes, whether or not the body
+/// stays in the world: its hardware and PIN state, and the account's hold on
+/// this server.
+pub(crate) fn release_account(world: &mut World, client_id: u32) {
     world.hwids.remove(&client_id); // Java `GameClient` hardware info dies with the connection (G31).
-    world.protocol_versions.remove(&client_id); // same lifetime — it is the connection's, not the character's.
     world.client_tracerts.remove(&client_id);
     world.secondary_auth.remove(&client_id);
     world.secondary_auth_waiting.remove(&client_id);
@@ -377,10 +396,6 @@ fn drop_session(world: &mut World, client_id: u32, may_linger: bool) {
             .link
             .send(LoginLinkCommand::PlayerLogout { account });
     }
-    debug!(
-        "GameLoop: client {client_id} disconnected ({} online).",
-        world.clients.len()
-    );
 }
 
 /// The `DisconnectedLogout` task: Java's delayed `if (_player.isOnline())

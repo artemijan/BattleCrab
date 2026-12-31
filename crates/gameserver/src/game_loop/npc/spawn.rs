@@ -255,6 +255,18 @@ pub(crate) fn spawn_npc_at(
     place_npc_at(world, npc_id, (x, y, z), heading, None, None)
 }
 
+/// [`spawn_npc_at`], then shown to the players around.
+pub(crate) fn spawn_and_show(
+    world: &mut World,
+    npc_id: i32,
+    (x, y, z): (i32, i32, i32),
+    heading: i32,
+) -> Option<i32> {
+    let oid = spawn_npc_at(world, npc_id, x, y, z, heading)?;
+    crate::game_loop::npc::introduce_npc(world, oid);
+    Some(oid)
+}
+
 /// [`spawn_npc_at`] for an NPC a player summoned (`SummonNpc`): Java sets
 /// `npc.setSummoner(player)` before `spawnMe`, so the summoner is already
 /// there when the spawn scripts run (the Clan Flag and the Death Gates read

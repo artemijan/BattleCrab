@@ -61,13 +61,7 @@ pub(in crate::game_loop::skills) fn blow(
     let weapon_crit = {
         // A pet's is its own weapon (`Pet.getActiveWeaponItem`).
         let rhand = crate::game_loop::combat::attack::active_weapon_id(world, caster_oid);
-        let rhand = match world
-            .objects
-            .get_component::<data::model::Player>(&caster_oid)
-        {
-            Some(p) if rhand == 0 => p.fists_item_id(),
-            _ => rhand,
-        };
+        let rhand = crate::game_loop::combat::attack::weapon_or_fists(world, caster_oid, rhand);
         let from_weapon = (rhand != 0)
             .then(|| world.data.item_data.item_stats(rhand))
             .flatten()

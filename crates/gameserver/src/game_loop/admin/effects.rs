@@ -654,11 +654,9 @@ pub(crate) fn play_movie_group(world: &mut World, players: &[i32], movie_id: i32
 /// then `stopMovie()` — which also answers `ExStopScenePlayer`, harmless for
 /// a scene the client already ended.
 pub(crate) fn handle_end_scene_player(world: &mut World, client_id: u32, ex_body: &[u8]) {
-    let mut r = commons::network::PacketReader::new(ex_body);
-    let Some(movie_id) = r.read_i32() else {
-        return;
-    };
-    let Some(object_id) = world.player_oid(client_id) else {
+    let Some((object_id, movie_id)) =
+        crate::game_loop::helpers::player_and_fields::<i32>(world, client_id, ex_body)
+    else {
         return;
     };
     let matches = world

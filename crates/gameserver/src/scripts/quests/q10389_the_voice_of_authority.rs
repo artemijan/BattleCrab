@@ -11,7 +11,6 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quest_kinds::kills;
-use network::server_packets::quest_sounds;
 
 const RADZEN: i32 = 33803;
 const MONSTERS: [i32; 10] = [
@@ -99,13 +98,7 @@ impl QuestScript for Q10389TheVoiceOfAuthority {
         if !ctx.is_cond(1) {
             return;
         }
-        let killed = ctx.get_int(KILL_COUNT_VAR) + 1;
-        ctx.set_var(KILL_COUNT_VAR, killed.to_string());
-        if killed >= 30 {
-            ctx.set_cond(2, true);
-        } else {
-            ctx.play_sound(quest_sounds::ITEMGET);
-        }
+        kills::count_kill(ctx, KILL_COUNT_VAR, 30, 2);
     }
 
     fn npc_log_list(&self, ctx: &mut QuestCtx) -> Vec<(i32, bool, i32)> {

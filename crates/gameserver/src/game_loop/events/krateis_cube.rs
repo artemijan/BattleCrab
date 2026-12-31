@@ -621,11 +621,7 @@ fn register(world: &mut World, player: i32, id: i32) -> Option<i32> {
     let refuse = |message: i16| helpers::send_sm_bare_to_player(world, player, message);
     // `(getInventoryLimit() * 0.8) <= getInventory().getSize()`: every item,
     // quest items too, and refused at 80 % exactly (not `isInventoryUnder80`).
-    let size = world
-        .objects
-        .get_component::<data::model::inventory::Inventory>(&player)
-        .map_or(0, |inv| inv.items().len());
-    let limit = crate::game_loop::stats::weight::inventory_limit(world, player);
+    let (size, limit) = crate::game_loop::olympiad::matches::inventory_fill(world, player);
     if f64::from(limit) * 0.8 <= size as f64 {
         refuse(sm_ids::YOU_CAN_PROCEED_ONLY_WHEN_THE_INVENTORY_WEIGHT_IS_BELOW_80_PERCENT_AND_THE_QUANTITY_IS_BELOW_90_PERCENT);
         return Some(8);

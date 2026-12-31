@@ -10,6 +10,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::seven_signs;
 
 pub const QUEST_NAME: &str = "Q00195_SevenSignsSecretRitualOfThePriests";
 
@@ -140,12 +141,7 @@ impl QuestScript for Q00195SevenSignsSecretRitualOfThePriests {
             }
             "30969-02.html" => cond == 4 && has(ctx, SHUNAIMANS_CONTRACT),
             "reward" if cond == 4 && has(ctx, SHUNAIMANS_CONTRACT) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some("level_check.html".to_string());
-                }
-                ctx.add_exp_and_sp(52518015, 5817677);
-                ctx.exit_quest(false, true);
-                return Some("30969-03.html".to_string());
+                return Some(seven_signs::finish_chapter(ctx, MIN_LEVEL, "30969-03.html"));
             }
             _ => false,
         };

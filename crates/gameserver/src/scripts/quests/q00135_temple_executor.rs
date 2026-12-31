@@ -13,6 +13,7 @@
 //! only, and every page answers at its own NPC.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use commons::util::lookup;
 
 pub const QUEST_NAME: &str = "Q00135_TempleExecutor";
 
@@ -120,10 +121,7 @@ impl QuestScript for Q00135TempleExecutor {
         if !ctx.retarget_random_party_member_on_cond(3) {
             return;
         }
-        let chance = MOBS
-            .iter()
-            .find(|(id, _)| *id == ctx.npc_id)
-            .map_or(0, |m| m.1);
+        let chance = lookup(&MOBS, ctx.npc_id).unwrap_or(0);
         if ctx.roll(1000) < chance {
             let item = if ctx.quest_items_count(STOLEN_CARGO) < ITEM_COUNT {
                 STOLEN_CARGO

@@ -13,7 +13,6 @@ use crate::game_loop::quests::tables::{
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
-use data::model::quest::state;
 
 const AKU: i32 = 33671;
 const AKUS_MINION: i32 = 33677;
@@ -70,14 +69,10 @@ impl QuestScript for Q00755InNeedOfPetras {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == AKU {
-            if !ctx.is_now_available() {
-                return Some("sofa_aku_q0755_06.html".to_string());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if ctx.npc_id == AKU
+            && let Some(page) = ctx.done_today("sofa_aku_q0755_06.html")
+        {
+            return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (AKU, _) if ctx.is_created() => "sofa_aku_q0755_01.htm",

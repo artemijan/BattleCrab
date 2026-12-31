@@ -504,19 +504,35 @@ fn upgrade_doors(ctx: &mut QuestCtx, event: &str) -> Option<String> {
     )
 }
 
+/// The page that keeps the player from an upgrade of the castle: no right to
+/// it, or a siege under way.
+fn upgrade_refusal(ctx: &QuestCtx) -> Option<String> {
+    let page = if !set_func_access(ctx) {
+        "chamberlain-21.html"
+    } else if siege_in_progress(ctx) {
+        "chamberlain-08.html"
+    } else {
+        return None;
+    };
+    Some(page.to_string())
+}
+
+/// The next two words of a button's event, both numbers.
+fn two_numbers<'a>(tokens: &mut impl Iterator<Item = &'a str>) -> Option<(i32, i32)> {
+    let first = tokens.next()?.parse().ok()?;
+    let second = tokens.next()?.parse().ok()?;
+    Some((first, second))
+}
+
 /// `upgrade_doors_confirm <type> <level> <doorId> [doorId]` — pay and apply.
 fn upgrade_doors_confirm<'a>(
     ctx: &mut QuestCtx,
     tokens: &mut impl Iterator<Item = &'a str>,
 ) -> Option<String> {
-    if !set_func_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+    if let Some(refusal) = upgrade_refusal(ctx) {
+        return Some(refusal);
     }
-    if siege_in_progress(ctx) {
-        return Some("chamberlain-08.html".to_string());
-    }
-    let ty = tokens.next()?.parse::<i32>().ok()?;
-    let level = tokens.next()?.parse::<i32>().ok()?;
+    let (ty, level) = two_numbers(tokens)?;
     let price = door_upgrade_price(ctx, ty, level);
     let castle_id = chamberlain_castle_id(ctx.npc_id)?;
     // `castle.getDoor(doors[0])`, and `setDoorUpgrade` by the same lookup:
@@ -605,14 +621,10 @@ fn upgrade_trap_confirm<'a>(
     ctx: &mut QuestCtx,
     tokens: &mut impl Iterator<Item = &'a str>,
 ) -> Option<String> {
-    if !set_func_access(ctx) {
-        return Some("chamberlain-21.html".to_string());
+    if let Some(refusal) = upgrade_refusal(ctx) {
+        return Some(refusal);
     }
-    if siege_in_progress(ctx) {
-        return Some("chamberlain-08.html".to_string());
-    }
-    let index = tokens.next()?.parse::<i32>().ok()?;
-    let level = tokens.next()?.parse::<i32>().ok()?;
+    let (index, level) = two_numbers(tokens)?;
     let castle_id = chamberlain_castle_id(ctx.npc_id)?;
     let current = trap_upgrade_level(ctx.world, castle_id, index);
     if current >= level {
@@ -776,8 +788,7 @@ fn set_func<'a>(ctx: &mut QuestCtx, tokens: &mut impl Iterator<Item = &'a str>) 
     if !set_func_access(ctx) {
         return Some("chamberlain-21.html".to_string());
     }
-    let func = tokens.next()?.parse::<i32>().ok()?;
-    let level = tokens.next()?.parse::<i32>().ok()?;
+    let (func, level) = two_numbers(tokens)?;
     let castle_id = chamberlain_castle_id(ctx.npc_id)?;
     if level == 0 {
         remove_castle_function(ctx.world, castle_id, func);

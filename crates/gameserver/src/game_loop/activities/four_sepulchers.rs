@@ -187,12 +187,7 @@ pub(crate) enum EnterOutcome {
 
 /// `checkIfInRange(range, a, b, true)`: with the height.
 fn within_3d(a: &Position, b: &Position, range: f64) -> bool {
-    let (dx, dy, dz) = (
-        f64::from(a.x - b.x),
-        f64::from(a.y - b.y),
-        f64::from(a.z - b.z),
-    );
-    dx * dx + dy * dy + dz * dz <= range * range
+    a.distance_3d(b) <= range
 }
 
 /// `tryEnter` — the whole admission ritual, in Java's order.

@@ -237,11 +237,7 @@ fn known_skill(world: &World, object_id: i32, skill_id: i32) -> Option<(i32, i32
         .0
         .get(&skill_id)
         .copied()?;
-    let sub = world
-        .objects
-        .get_component::<SkillEnchants>(&object_id)
-        .and_then(|e| e.0.get(&skill_id).copied())
-        .unwrap_or(0);
+    let sub = crate::game_loop::skills::enchant_sub_level(world, object_id, skill_id);
     Some((level, sub))
 }
 

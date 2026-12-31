@@ -85,8 +85,8 @@ pub(crate) use gathering::{calc_harvest_success, calc_sow_success};
 pub(crate) use gathering::{is_spoil_owner, sweep_fits};
 pub(crate) use support::send_sm;
 pub(crate) use support::{
-    broadcast_social_action, get_momentum, grant_and_notify, magic_success_input,
-    random_damage_multiplier_of, roll_magic_failure,
+    broadcast_social_action, get_momentum, grant_and_notify, random_damage_multiplier_of,
+    roll_magic_failure,
 };
 pub(crate) use ticks::{
     FinishType, buff_message_rows, expire_active_buffs, expire_buffs_where, handle_buff_expire,
@@ -183,6 +183,11 @@ fn refuses_alike_dead_caster(effect: &SkillEffect) -> bool {
 /// / Symphony (1327), which grant it `PER −30` / `−40`: you can be healed back
 /// to 70 % HP and 60 % CP and no further. Java uses it in every heal clamp, and
 /// also as the cap on HP/MP *absorbed* by vampiric attacks.
+pub(crate) fn max_recoverable_hp(world: &World, object_id: i32, max_hp: i32) -> f64 {
+    let stat = data::model::stats::Stat::MaxRecoverableHp;
+    crate::game_loop::helpers::stat_value(world, object_id, stat, f64::from(max_hp))
+}
+
 /// Java's `if ((item != null) && (item.isPotion() || item.isElixir()))
 /// effected.getStat().getValue(stat, 0)` — the `ADDITIONAL_POTION_*` bonus a
 /// heal adds when its skill came from a potion or elixir, 0 otherwise.

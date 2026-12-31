@@ -4,7 +4,6 @@
 use crate::game_loop::helpers::send_sm_bare_to_client;
 use crate::game_loop::world::World;
 use data::model::Player;
-use data::model::components::skills::SkillBook;
 use data::model::skill::Skill;
 use network::server_packets::sm_ids;
 
@@ -28,6 +27,13 @@ fn enum_to_string(name: &str) -> String {
         })
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+/// The number at `n`, `default` when it was left out; `None` for a token that
+/// is not one.
+fn number_or(args: &[&str], n: usize, default: i32) -> Option<i32> {
+    args.get(n)
+        .map_or(Some(default), |token| token.parse().ok())
 }
 
 /// `AdminSkill`'s skill-browser pages and HTML-menu commands:
@@ -70,10 +76,8 @@ pub(in crate::game_loop::admin) fn admin_skill_menu(
         },
         "admin_skill_class" => match args.first() {
             Some(name) => {
-                let page = match args.get(1).map(|p| p.parse::<i32>()) {
-                    None => 0,
-                    Some(Ok(p)) => p,
-                    Some(Err(_)) => return,
+                let Some(page) = number_or(args, 1, 0) else {
+                    return;
                 };
                 if let Some(class_id) = data::model::class_names::class_id_by_name(name) {
                     skill_class_page(world, client_id, class_id, page);
@@ -83,15 +87,11 @@ pub(in crate::game_loop::admin) fn admin_skill_menu(
         },
         "admin_skill_add_list" => match args.first() {
             Some(name) => {
-                let skill_id = match args.get(1).map(|p| p.parse::<i32>()) {
-                    None => 1,
-                    Some(Ok(p)) => p,
-                    Some(Err(_)) => return,
+                let Some(skill_id) = number_or(args, 1, 1) else {
+                    return;
                 };
-                let page = match args.get(2).map(|p| p.parse::<i32>()) {
-                    None => 0,
-                    Some(Ok(p)) => p,
-                    Some(Err(_)) => return,
+                let Some(page) = number_or(args, 2, 0) else {
+                    return;
                 };
                 if let Some(class_id) = data::model::class_names::class_id_by_name(name) {
                     skill_add_list_page(world, client_id, class_id, skill_id, page);
@@ -316,12 +316,7 @@ pub(super) fn remove_skills_page(world: &mut World, client_id: u32, page: usize)
     };
     // Java iterates `getAllSkills()`, whose order is the skill map's. Sort so a
     // GM sees a stable list between refreshes rather than hash order.
-    let mut skills: Vec<(i32, i32)> = world
-        .objects
-        .get_component::<SkillBook>(&target)
-        .map(|b| b.0.iter().map(|(&id, &lvl)| (id, lvl)).collect())
-        .unwrap_or_default();
-    skills.sort_unstable();
+    let skills = crate::game_loop::skills::known_skills(world, target);
 
     const PER_PAGE: usize = 30;
     let mut max_pages = skills.len() / PER_PAGE;

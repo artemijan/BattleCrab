@@ -8,12 +8,14 @@
 use crate::game_loop::quests::tables::{
     ANY,
     Cond::{Finished, MinLevel},
-    StartRule, TalkPage,
+    StartRule,
+    Step::{ExpSp, Finish},
+    TalkPage,
     When::{At, Completed, Created, Started},
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
 use crate::scripts::quests::q10302_unsettling_shadow_and_rumors::{
-    QUEST_NAME as SHADOW_AND_RUMORS, chosen_stone,
+    QUEST_NAME as SHADOW_AND_RUMORS, pay_in_stones,
 };
 use network::server_packets::quest_sounds;
 
@@ -88,18 +90,8 @@ impl QuestScript for Q10305UnstoppableFutileEfforts {
                 ctx.accept_quest()?;
             }
             _ => {
-                let stone = chosen_stone(event)?;
-                if !ctx.is_cond(2) {
-                    return None;
-                }
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some(ctx.no_quest_level_reward_html());
-                }
-                ctx.give_adena(1_007_735, false);
-                ctx.give_items(stone, 15);
-                ctx.add_exp_and_sp(34_971_975, 8_393);
-                ctx.exit_quest(false, true);
-                return Some("32895-09.html".to_string());
+                let rest = &[ExpSp(34_971_975, 8_393), Finish];
+                return pay_in_stones(ctx, event, 2, (1_007_735, rest), "32895-09.html");
             }
         }
         Some(event.to_string())

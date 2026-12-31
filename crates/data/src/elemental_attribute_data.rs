@@ -6,7 +6,6 @@ use crate::item_data::ItemData;
 use crate::item_data::kinds::CrystalType;
 use crate::model::stats::Element;
 use crate::xml;
-use quick_xml::events::Event;
 use rustc_hash::FxHashMap;
 use tracing::info;
 
@@ -120,23 +119,11 @@ impl ElementalAttributeData {
 
     fn parse_str(content: &str, item_data: &ItemData) -> Self {
         let mut items = FxHashMap::default();
-        for event in xml::events(content) {
-            let (Event::Start(e) | Event::Empty(e)) = event else {
-                continue;
-            };
-            if e.name().as_ref() != "item" {
-                continue;
-            }
-            let attr = |key: &str| {
-                e.attributes()
-                    .flatten()
-                    .find(|a| a.key.as_ref() == key)
-                    .map(|a| a.value.to_string())
-            };
+        for e in xml::elements(content, "item") {
             let (Some(id), Some(element), Some(kind)) = (
-                attr("id").and_then(|v| v.parse::<i32>().ok()),
-                attr("elemental").and_then(|v| v.parse::<Element>().ok()),
-                attr("type").and_then(|v| v.parse::<ElementalItemType>().ok()),
+                xml::attr_i32(&e, "id"),
+                xml::attr_parse::<Element>(&e, "elemental"),
+                xml::attr_parse::<ElementalItemType>(&e, "type"),
             ) else {
                 continue;
             };
@@ -144,7 +131,7 @@ impl ElementalAttributeData {
                 info!("ElementalAttributeData: Could not find item with id {id}.");
                 continue;
             }
-            let power = attr("power").and_then(|v| v.parse().ok()).unwrap_or(0);
+            let power = xml::attr_i32(&e, "power").unwrap_or(0);
             items.insert(
                 id,
                 ElementalItem {

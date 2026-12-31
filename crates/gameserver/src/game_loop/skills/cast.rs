@@ -42,4 +42,4 @@ pub(crate) use start::{begin_cast, start_casting, stop_casting};
 pub(crate) use target::{
     in_cast_range, is_artefact, resolve_cast_target, resolve_handler_target, target_state,
 };
-pub(crate) use trigger::{trigger_cast, trigger_cast_at_own_target};
+pub(crate) use trigger::{skill_being_cast, trigger_cast, trigger_cast_at_own_target};

@@ -195,17 +195,7 @@ async fn main() -> Result<std::process::ExitCode, Box<dyn std::error::Error>> {
     // `checkIfDoorsBetween` inside canSeeTarget/canMoveToTarget). The door
     // *entities* spawn on the game thread (`game_loop::npc::doors::spawn_doors`).
     for t in &data.door_data.doors {
-        geo_engine.doors.register(
-            t.id,
-            t.node_x,
-            t.node_y,
-            t.z_min(),
-            t.z_max(),
-            t.open_by_default,
-        );
-        if !t.check_collision {
-            geo_engine.doors.ignore_collision(t.id);
-        }
+        gameserver::game_loop::npc::register_door_collision(&mut geo_engine, t);
     }
     let geo = Arc::new(geo_engine);
 

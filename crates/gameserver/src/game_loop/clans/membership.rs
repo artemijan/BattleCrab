@@ -1,5 +1,6 @@
 use super::MS_PER_TICK;
 use super::academy;
+use super::answer_to_invite;
 use super::apply_clan_advent;
 use super::apply_clan_skills_to_member;
 use super::broadcast_to_clan;
@@ -9,11 +10,15 @@ use super::clan_is_at_war;
 use super::clan_join_penalty_ms;
 use super::clan_leader_of;
 use super::clan_name_or_empty;
+use super::clear_clan_fields;
 use super::destroy_clan;
 use super::in_siege_zone;
+use super::invited_player;
 use super::online_members;
+use super::player_in_clan;
 use super::refuse_if_busy;
 use super::refuse_if_clanless;
+use super::refuse_if_unauthorized;
 use super::remove_clan_advent;
 use super::remove_clan_skills_from_member;
 use super::send_to_member;
@@ -21,15 +26,16 @@ use super::sync_clan_insignia;
 use crate::game_loop::clans;
 use crate::game_loop::clans::clan_of_or_zero;
 use crate::game_loop::helpers::client_for_player;
+use crate::game_loop::helpers::player_and_fields;
 use crate::game_loop::helpers::player_name_or_empty;
 use crate::game_loop::helpers::send_sm_bare_to_client as send_sm;
 use crate::game_loop::helpers::send_sm_to_player as send_sm_with;
 use crate::game_loop::world::World;
-use commons::network::PacketReader;
 use commons::util::now_millis;
 use data::model::Player;
 use data::model::clan::CL_DISMISS;
 use data::model::clan::CL_JOIN_CLAN;
+use data::model::clan::Clan;
 use data::model::clan::ClanMember;
 use data::model::clan::SUBUNIT_ACADEMY;
 use data::model::class_names::class_level;
@@ -52,55 +58,17 @@ fn check_clan_join_condition(
     let Some(req) = world.objects.get_component::<Player>(&requestor_oid) else {
         return false;
     };
-    let clan_id = req.clan_id;
-    let requestor_privs = req.clan_privs;
-    let Some(clan) = world.clans.get(&clan_id) else {
+    let Some(clan) = world.clans.get(&req.clan_id) else {
         return false;
     };
-    if !clan.has_privilege(requestor_oid, requestor_privs, CL_JOIN_CLAN) {
-        send_sm_with(
-            world,
-            requestor_oid,
-            sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
-            &[],
-        );
+    if refuse_if_unauthorized(world, requestor_oid, CL_JOIN_CLAN) {
         return false;
     }
     // `RequestClanAskJoinByName` names a player who may not be online.
-    let Some(target_oid) = target_oid else {
-        send_sm_with(
-            world,
-            requestor_oid,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
-            &[],
-        );
+    let Some(target) = invited_player(world, requestor_oid, target_oid) else {
         return false;
     };
-    let Some(target) = world.objects.get_component::<Player>(&target_oid) else {
-        send_sm_with(
-            world,
-            requestor_oid,
-            sm_ids::YOU_HAVE_INVITED_THE_WRONG_TARGET,
-            &[],
-        );
-        return false;
-    };
-    if requestor_oid == target_oid {
-        send_sm_with(
-            world,
-            requestor_oid,
-            sm_ids::YOU_CANNOT_ASK_YOURSELF_TO_APPLY_TO_A_CLAN,
-            &[],
-        );
-        return false;
-    }
-    if clan.char_penalty_expiry_time > now_millis() {
-        send_sm_with(
-            world,
-            requestor_oid,
-            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
-            &[],
-        );
+    if refuse_after_dismissal(world, requestor_oid, clan) {
         return false;
     }
     if target.clan_id != 0 {
@@ -137,34 +105,52 @@ fn check_clan_join_condition(
         );
         return false;
     }
-    // `ClanLevelData`'s cap for the type; Salvation sends the clan-name line
-    // for every pledge type (Interlude's sub-units got "The clan is full").
-    if clan.sub_pledge_members_count(pledge_type)
-        >= world.data.clan_levels.member_limit(clan.level, pledge_type)
-    {
+    !refuse_if_full(world, requestor_oid, clan, pledge_type)
+}
+
+/// Whether the clan still waits out the day after dismissing a member;
+/// `asker`, who wants someone let in, is told so.
+///
+/// `true` means the caller should stop.
+pub(super) fn refuse_after_dismissal(world: &World, asker: i32, clan: &Clan) -> bool {
+    let waiting = clan.char_penalty_expiry_time > now_millis();
+    if waiting {
         send_sm_with(
             world,
-            requestor_oid,
+            asker,
+            sm_ids::AFTER_A_CLAN_MEMBER_IS_DISMISSED_FROM_A_CLAN_THE_CLAN_MUST_WAIT_AT_LEAST_A_DAY_BEFORE_ACCEPTING_A_NEW_MEMBER,
+            &[],
+        );
+    }
+    waiting
+}
+
+/// Whether the clan's `pledge_type` unit has no room left (`ClanLevelData`'s
+/// cap); `asker` is told so. Salvation sends the clan-name line for every
+/// pledge type (Interlude's sub-units got "The clan is full").
+///
+/// `true` means the caller should stop.
+pub(super) fn refuse_if_full(world: &World, asker: i32, clan: &Clan, pledge_type: i32) -> bool {
+    let full = clan.sub_pledge_members_count(pledge_type)
+        >= world.data.clan_levels.member_limit(clan.level, pledge_type);
+    if full {
+        send_sm_with(
+            world,
+            asker,
             sm_ids::S1_IS_FULL_AND_CANNOT_ACCEPT_ADDITIONAL_CLAN_MEMBERS_AT_THIS_TIME,
             &[SmParam::Text(clan.name.clone())],
         );
-        return false;
     }
-    true
+    full
 }
 
 /// `RequestJoinPledge` (0x26): a clan member invites the target player. Guards,
 /// then parks the invite in the `PendingPartnerRequest` slot and puts `AskJoinPledge`
 /// on the target's screen.
 pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let Some(target_oid) = r.read_i32() else {
-        return;
-    };
-    let Some(pledge_type) = r.read_i32() else {
+    let Some((player, (target_oid, pledge_type))) =
+        player_and_fields::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
 
@@ -225,11 +211,9 @@ pub(crate) fn handle_request_join_pledge(world: &mut World, client_id: u32, body
 /// `RequestClanAskJoinByName`: [`handle_request_join_pledge`] by name, with
 /// no wrong-target check of its own (the join condition answers it).
 pub(crate) fn handle_request_clan_ask_join_by_name(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let (Some(name), Some(pledge_type)) = (r.read_string(), r.read_i32()) else {
+    let Some((player, (name, pledge_type))) =
+        player_and_fields::<(String, i32)>(world, client_id, body)
+    else {
         return;
     };
     let clan_id = clan_of_or_zero(world, player);
@@ -287,12 +271,7 @@ fn ask_join(world: &mut World, player: i32, target_oid: i32, clan_id: i32, pledg
 /// `AskJoinPledge` dialog. Decline notifies both sides; accept re-checks the
 /// join condition and runs `Clan.addClanMember` (roster + packets + skills).
 pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let answer = PacketReader::new(body).read_i32().unwrap_or(0);
-
-    let Some(req) = crate::game_loop::party::partner_request(world, player) else {
+    let Some((player, answer, req)) = answer_to_invite(world, client_id, body) else {
         return;
     };
     let data::model::components::social::RequestKind::ClanInvite {
@@ -302,9 +281,6 @@ pub(crate) fn handle_request_answer_join_pledge(world: &mut World, client_id: u3
     else {
         return;
     };
-    if !req.answerer {
-        return;
-    }
     crate::game_loop::party::clear_linked_partner_request(world, player);
     let requestor = req.other;
 
@@ -565,15 +541,7 @@ pub(crate) fn remove_clan_member(
         remove_clan_advent(world, member_oid);
         remove_clan_skills_from_member(world, member_oid);
         if let Some(p) = world.objects.get_component_mut::<Player>(&member_oid) {
-            if !p.is_noble {
-                p.title.clear();
-            }
-            p.clan_id = 0;
-            p.clan_privs = 0;
-            p.clan_leader = false;
-            // A noble or hero keeps their own floor.
-            p.pledge_class = data::model::clan::pledge_class_floor(0, p.is_noble, p.is_hero);
-            p.ally_id = 0;
+            clear_clan_fields(p);
             p.clan_join_expiry_time = clan_join_expiry;
             if was_leader {
                 p.clan_create_expiry_time = leader_expiry;
@@ -599,16 +567,10 @@ pub(crate) fn remove_clan_member(
 /// `RequestWithdrawalPledge` (0x28): a member (never the leader) leaves their
 /// clan, taking the 1-day rejoin penalty.
 pub(crate) fn handle_request_withdrawal_pledge(world: &mut World, client_id: u32) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some(p) = player_in_clan(world, client_id) else {
         return;
     };
-    let Some(p) = world.objects.get_component::<Player>(&player) else {
-        return;
-    };
-    let clan_id = p.clan_id;
-    if refuse_if_clanless(world, player, clan_id) {
-        return;
-    }
+    let (player, clan_id) = (p.object_id, p.clan_id);
     if p.clan_leader {
         send_sm_with(
             world,
@@ -658,13 +620,10 @@ pub(crate) fn handle_request_withdrawal_pledge(world: &mut World, client_id: u32
 /// member by name. Both sides take a 1-day penalty: the oustee cannot join a
 /// clan, the clan cannot invite (`setCharPenaltyExpiryTime`).
 pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
+    let Some((player, target_name)) = player_and_fields::<String>(world, client_id, body) else {
         return;
     };
-    let Some(target_name) = PacketReader::new(body).read_string() else {
-        return;
-    };
-    let Some((clan_id, privs)) = clans::clan_and_privs(world, player) else {
+    let Some((clan_id, _)) = clans::clan_and_privs(world, player) else {
         return;
     };
     if refuse_if_clanless(world, player, clan_id) {
@@ -673,13 +632,7 @@ pub(crate) fn handle_request_oust_pledge_member(world: &mut World, client_id: u3
     let Some(clan) = world.clans.get(&clan_id) else {
         return;
     };
-    if !clan.has_privilege(player, privs, CL_DISMISS) {
-        send_sm_with(
-            world,
-            player,
-            sm_ids::YOU_ARE_NOT_AUTHORIZED_TO_DO_THAT,
-            &[],
-        );
+    if refuse_if_unauthorized(world, player, CL_DISMISS) {
         return;
     }
     if player_name_or_empty(world, player).eq_ignore_ascii_case(&target_name) {

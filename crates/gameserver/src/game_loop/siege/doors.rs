@@ -31,13 +31,7 @@ pub(super) fn castle_door_oids(world: &World, castle_id: i32) -> Vec<i32> {
         .values()
         .flatten()
         .copied()
-        .filter(|&oid| {
-            world
-                .objects
-                .get_component::<Position>(&oid)
-                .and_then(|p| world.data.zone_data.siege_castle_at(p.x, p.y, p.z))
-                == Some(castle_id)
-        })
+        .filter(|&oid| on_battlefield(world, oid, castle_id))
         .collect()
 }
 
@@ -183,6 +177,17 @@ pub(crate) fn call_defenders(world: &mut World, door_oid: i32, attacker_oid: i32
     }
 }
 
+/// The door no longer blocks, whether open or shut.
+fn mark_dead(world: &mut World, door_oid: i32) {
+    if let Some(door_id) = world
+        .objects
+        .get_component::<Door>(&door_oid)
+        .map(|d| d.door_id)
+    {
+        world.geo.doors.set_dead(door_id, true);
+    }
+}
+
 /// Apply siege damage to a castle door; at 0 HP it's breached (opens). Returns
 /// whether it broke on this hit. Driven by the melee path against a targeted
 /// door (`combat::attack_door`).
@@ -219,13 +224,7 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         // (crack grade 6) and `checkIfDoorsBetween` lets everyone through a
         // dead door — and the area hears "The castle gate has been
         // destroyed." The port used to swing the gate open with no message.
-        if let Some(door_id) = world
-            .objects
-            .get_component::<Door>(&door_oid)
-            .map(|d| d.door_id)
-        {
-            world.geo.doors.set_dead(door_id, true);
-        }
+        mark_dead(world, door_oid);
         crate::game_loop::npc::doors::broadcast_status(world, door_oid);
         if let Some(region) = crate::game_loop::space::position::region_cell_of(world, door_oid) {
             let pkt = network::server_packets::system_message_with(
@@ -238,13 +237,7 @@ pub(crate) fn damage_door(world: &mut World, door_oid: i32, damage: i32) -> bool
         // Any other door that dies opens (`openMe`); `open_door` broadcasts
         // the new state itself, HP included. It is dead too, so it no longer
         // blocks once the auto-close shuts it.
-        if let Some(door_id) = world
-            .objects
-            .get_component::<Door>(&door_oid)
-            .map(|d| d.door_id)
-        {
-            world.geo.doors.set_dead(door_id, true);
-        }
+        mark_dead(world, door_oid);
         crate::game_loop::npc::doors::open_door(world, door_oid);
     } else {
         // Java `Door.reduceCurrentHp` → `broadcastStatusUpdate`: the gate's HP
@@ -358,11 +351,11 @@ pub(crate) fn announce_engraving_start(
     }
 }
 
-/// `player` stands on the castle's battlefield.
-pub(super) fn on_battlefield(world: &World, player: i32, castle_id: i32) -> bool {
+/// The player or door stands on the castle's battlefield.
+pub(super) fn on_battlefield(world: &World, oid: i32, castle_id: i32) -> bool {
     world
         .objects
-        .get_component::<Position>(&player)
+        .get_component::<Position>(&oid)
         .and_then(|pos| world.data.zone_data.siege_castle_at(pos.x, pos.y, pos.z))
         == Some(castle_id)
 }

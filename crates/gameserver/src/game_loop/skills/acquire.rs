@@ -382,11 +382,7 @@ impl Learn {
         inventory::send_inventory_item_list(world, oid);
         // Java passes sub-level 0 here though the skill keeps its enchant;
         // the slot keeps the enchant the skill has.
-        let sub_level = world
-            .objects
-            .get_component::<data::model::components::skills::SkillEnchants>(&oid)
-            .and_then(|e| e.0.get(&id).copied())
-            .unwrap_or(0);
+        let sub_level = crate::game_loop::skills::enchant_sub_level(world, oid, id);
         crate::game_loop::client::shortcuts::update_skill_shortcuts(
             world, oid, id, level, sub_level,
         );

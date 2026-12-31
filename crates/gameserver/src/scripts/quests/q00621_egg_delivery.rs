@@ -28,6 +28,23 @@ const SEALED_DRAGON_NECKLACE: i32 = 6851;
 /// The cond at which `npc_id` is the talker due an egg.
 const TALKER_CONDS: [(i32, i32); 4] = [(31544, 2), (31545, 3), (31546, 4), (31547, 5)];
 
+/// The end of a delivery of Jeremy's, this one or that of his drinks (622): the
+/// quest is over, for a prize drawn out of 1,000.
+pub(in crate::scripts) fn pay_courier(ctx: &mut QuestCtx) {
+    let rnd = ctx.roll(1000);
+    if rnd < 800 {
+        ctx.reward_items(QUICK_STEP_POTION, 1);
+        ctx.give_adena(18800, true);
+    } else if rnd < 880 {
+        ctx.reward_items(SEALED_RING_OF_AURAKYRA, 1);
+    } else if rnd < 960 {
+        ctx.reward_items(SEALED_SANDDRAGONS_EARING, 1);
+    } else {
+        ctx.reward_items(SEALED_DRAGON_NECKLACE, 1);
+    }
+    ctx.exit_quest(true, true);
+}
+
 pub struct Q00621EggDelivery;
 
 impl Q00621EggDelivery {
@@ -91,18 +108,7 @@ impl QuestScript for Q00621EggDelivery {
                 return Self::deliver(ctx, event, missing);
             }
             "31584-02.html" if ctx.is_started() && ctx.is_cond(7) => {
-                let rnd = ctx.roll(1000);
-                if rnd < 800 {
-                    ctx.reward_items(QUICK_STEP_POTION, 1);
-                    ctx.give_adena(18800, true);
-                } else if rnd < 880 {
-                    ctx.reward_items(SEALED_RING_OF_AURAKYRA, 1);
-                } else if rnd < 960 {
-                    ctx.reward_items(SEALED_SANDDRAGONS_EARING, 1);
-                } else {
-                    ctx.reward_items(SEALED_DRAGON_NECKLACE, 1);
-                }
-                ctx.exit_quest(true, true);
+                pay_courier(ctx);
             }
             _ => return None,
         }

@@ -65,17 +65,25 @@ const MONTH_MILLIS: i64 = 30 * DAY_MILLIS;
 /// obvious gesture, though, and the menu's own buttons pass no argument, so the
 /// target is used as the fallback (GitHub #5). The error message is kept for
 /// the case where there is no argument *and* no player targeted.
+///
+/// With an account named, the premium system must also be on, or the GM is told
+/// it is not.
 fn account_arg(world: &World, client_id: u32, object_id: i32, args: &[&str]) -> Option<String> {
-    if let Some(&typed) = args.first() {
-        return Some(typed.to_string());
+    let account = match args.first() {
+        Some(typed) => Some(typed.to_string()),
+        None => crate::game_loop::combat::target::current(world, object_id)
+            .and_then(|target| world.objects.get_component::<data::model::Player>(&target))
+            .map(|p| p.account.clone()),
+    };
+    let Some(account) = account else {
+        send_message(world, client_id, "Please enter a valid account name.");
+        return None;
+    };
+    if !premium_system_enabled(world) {
+        send_message(world, client_id, "Premium system is disabled.");
+        return None;
     }
-    crate::game_loop::combat::target::current(world, object_id)
-        .and_then(|target| world.objects.get_component::<data::model::Player>(&target))
-        .map(|p| p.account.clone())
-        .or_else(|| {
-            send_message(world, client_id, "Please enter a valid account name.");
-            None
-        })
+    Some(account)
 }
 
 /// `AdminPremium.useAdminCommand` — route a `//premium_*` command and always
@@ -106,10 +114,6 @@ fn add_premium(world: &mut World, client_id: u32, object_id: i32, months: i64, a
         return;
     };
     let account = account.as_str();
-    if !premium_system_enabled(world) {
-        send_message(world, client_id, "Premium system is disabled.");
-        return;
-    }
     let enddate = add_premium_time(world, account, months * MONTH_MILLIS);
     send_message(
         world,
@@ -134,10 +138,6 @@ fn view_premium(world: &World, client_id: u32, object_id: i32, args: &[&str]) {
         return;
     };
     let account = account.as_str();
-    if !premium_system_enabled(world) {
-        send_message(world, client_id, "Premium system is disabled.");
-        return;
-    }
     let expiration = get_premium_expiration(world, account);
     if expiration > 0 {
         send_message(
@@ -163,10 +163,6 @@ fn remove_premium(world: &mut World, client_id: u32, object_id: i32, args: &[&st
         return;
     };
     let account = account.as_str();
-    if !premium_system_enabled(world) {
-        send_message(world, client_id, "Premium system is disabled.");
-        return;
-    }
     if get_premium_expiration(world, account) > 0 {
         // `removePremiumStatus(account, true)`: the first online character of
         // the account that has premium is told it is gone.
@@ -240,17 +236,21 @@ fn arm_expire(world: &mut World, object_id: i32, end: i64, now: i64) {
     );
 }
 
-/// `PremiumExpireTask.run` → `setPremiumStatus(false)`: the badge goes. The
-/// row stays until the next login clears it, as in Java.
-pub(crate) fn handle_expire(world: &mut World, object_id: i32, end: i64) {
+/// The player's account name, while the premium system is on.
+fn premium_account_of(world: &World, object_id: i32) -> Option<String> {
     if !premium_system_enabled(world) {
-        return;
+        return None;
     }
-    let Some(account) = world
+    world
         .objects
         .get_component::<data::model::Player>(&object_id)
         .map(|p| p.account.clone())
-    else {
+}
+
+/// `PremiumExpireTask.run` → `setPremiumStatus(false)`: the badge goes. The
+/// row stays until the next login clears it, as in Java.
+pub(crate) fn handle_expire(world: &mut World, object_id: i32, end: i64) {
+    let Some(account) = premium_account_of(world, object_id) else {
         return;
     };
     if get_premium_expiration(world, &account) != end
@@ -281,14 +281,7 @@ fn send_premium_state(world: &World, object_id: i32, premium: bool) {
 /// arms the expiry while premium lasts, and drops an expired row
 /// (`removePremiumStatus(account, false)`).
 pub(crate) fn on_enter_world(world: &mut World, object_id: i32) {
-    if !premium_system_enabled(world) {
-        return;
-    }
-    let Some(account) = world
-        .objects
-        .get_component::<data::model::Player>(&object_id)
-        .map(|p| p.account.clone())
-    else {
+    let Some(account) = premium_account_of(world, object_id) else {
         return;
     };
     let now = commons::util::now_millis();

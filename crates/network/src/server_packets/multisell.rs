@@ -19,6 +19,7 @@ use commons::network::{
     Opcode, PacketWriter,
 };
 
+use crate::enter_world::{item_elementals, write_ensoul_options};
 use data::item_data::ItemData;
 use data::model::components::commerce::PreparedRow;
 use data::model::inventory::ItemInstance;
@@ -151,26 +152,13 @@ fn write_item_info(w: &mut PacketWriter, info: Option<&ItemInstance>, items: &It
     };
     w.write_i32(item.augment_option1);
     w.write_i32(item.augment_option2);
-    let attributes = items.get(item.item_id).map_or(NO_ATTRIBUTES, |t| {
-        crate::enter_world::item_elementals(item, t)
-    });
+    let attributes = items
+        .get(item.item_id)
+        .map_or(NO_ATTRIBUTES, |t| item_elementals(item, t));
     for value in attributes {
         w.write_i16(value);
     }
-    let regular: Vec<i32> = item
-        .ensoul_options
-        .into_iter()
-        .filter(|&id| id != 0)
-        .collect();
-    w.write_u8(regular.len() as u8);
-    for id in regular {
-        w.write_i32(id);
-    }
-    let special = item.ensoul_special_option;
-    w.write_u8(u8::from(special != 0));
-    if special != 0 {
-        w.write_i32(special);
-    }
+    write_ensoul_options(w, item);
 }
 
 /// Port of `serverpackets/ExMultiSellResult`.

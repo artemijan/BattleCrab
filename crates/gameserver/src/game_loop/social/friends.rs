@@ -5,7 +5,8 @@
 
 use crate::game_loop::character::requests;
 use crate::game_loop::helpers::{
-    client_for_player, player_name_or_empty, send_message, send_sm_to_player, send_to_player,
+    client_for_player, player_and_fields, player_name_or_empty, send_message, send_sm_to_player,
+    send_to_player,
 };
 use crate::game_loop::social::chat::block_list;
 use crate::game_loop::world::World;
@@ -516,11 +517,7 @@ pub(crate) fn handle_request_ex_friend_list_extended(world: &mut World, client_i
 /// `RequestFriendDetailInfo` / `RequestBlockDetailInfo`: both answer the
 /// same `ExFriendDetailInfo` for any character name.
 pub(crate) fn handle_request_detail_info(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let Some(name) = r.read_string() else {
+    let Some((player, name)) = player_and_fields::<String>(world, client_id, body) else {
         return;
     };
     send_detail(world, client_id, player, &name);
@@ -529,11 +526,9 @@ pub(crate) fn handle_request_detail_info(world: &mut World, client_id: u32, body
 /// `RequestUpdateFriendMemo` / `RequestBlockMemo` (Java
 /// `Player.updateFriendMemo` + the detail packet).
 pub(crate) fn handle_request_update_memo(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(player) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = commons::network::PacketReader::new(body);
-    let (Some(name), Some(memo)) = (r.read_string(), r.read_string()) else {
+    let Some((player, (name, memo))) =
+        player_and_fields::<(String, String)>(world, client_id, body)
+    else {
         return;
     };
     update_memo(world, player, &name, &memo);

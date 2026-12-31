@@ -430,6 +430,15 @@ impl<'a> NodeBuffer<'a> {
     }
 }
 
+/// The geo cell of a world location and the ground height there; `None` where
+/// no geodata is loaded.
+fn cell_with_geo(geo: &GeoEngine, (x, y, z): (i32, i32, i32)) -> Option<(i32, i32, i32)> {
+    if !geo.has_geo(x, y) {
+        return None;
+    }
+    Some((geo.get_geo_x(x), geo.get_geo_y(y), geo.get_height(x, y, z)))
+}
+
 /// `PathFinding.findPath`: the full search — buffer sizing, cell search,
 /// path construction, LOS postfilter — returning route points in world
 /// coordinates (`NodeLoc.getX()/getY()/getZ()`), or `None` when either end
@@ -440,22 +449,12 @@ impl<'a> NodeBuffer<'a> {
 pub fn find_path(
     geo: GeoView<'_>,
     cfg: &PathConfig,
-    (x, y, z): (i32, i32, i32),
-    (tx, ty, tz): (i32, i32, i32),
+    from: (i32, i32, i32),
+    to: (i32, i32, i32),
     playable: bool,
 ) -> Option<Vec<(i32, i32, i32)>> {
-    let gx = geo.get_geo_x(x);
-    let gy = geo.get_geo_y(y);
-    if !geo.has_geo(x, y) {
-        return None;
-    }
-    let gz = geo.get_height(x, y, z);
-    let gtx = geo.get_geo_x(tx);
-    let gty = geo.get_geo_y(ty);
-    if !geo.has_geo(tx, ty) {
-        return None;
-    }
-    let gtz = geo.get_height(tx, ty, tz);
+    let (gx, gy, gz) = cell_with_geo(&geo, from)?;
+    let (gtx, gty, gtz) = cell_with_geo(&geo, to)?;
 
     // Java `alloc`: smallest configured buffer that fits, none ⇒ no path.
     let size = 64 + 2 * (gx - gtx).abs().max((gy - gty).abs());
@@ -479,7 +478,7 @@ pub fn find_path(
     loop {
         pass += 1;
         let mut removed = false;
-        let (mut cur_x, mut cur_y, mut cur_z) = (x, y, z);
+        let (mut cur_x, mut cur_y, mut cur_z) = from;
         let mut i = 0;
         while i + 1 < path.len() {
             let (end_x, end_y, end_z) = path[i + 1];

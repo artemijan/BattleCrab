@@ -13,6 +13,19 @@ use data::model::components::combat::Casting;
 use data::model::inventory::Inventory;
 use tracing::warn;
 
+/// The file of a Custom sub-page, `None` for a missing or empty tail.
+pub(super) fn custom_page_path(page: Option<&str>) -> Option<String> {
+    let page = page.filter(|p| !p.is_empty())?;
+    // Java's `_bbsbuff`/`_bbsheal` pass a bare tail (`buffer/main`) and append
+    // ".html" unconditionally; the scheme/premium paths already carry it.
+    let file = if page.ends_with(".html") {
+        page.to_string()
+    } else {
+        format!("{page}.html")
+    };
+    Some(format!("data/html/CommunityBoard/Custom/{file}"))
+}
+
 /// Re-render a Custom sub-page after an action (the `page` tail the action
 /// bypasses carry, e.g. `buffer/main` or `buffer/schemes.html`), with an
 /// optional error banner. No-op if the tail is missing.
@@ -23,17 +36,9 @@ pub(super) fn serve_page(
     page: Option<&str>,
     error_message: &str,
 ) {
-    let Some(page) = page.filter(|p| !p.is_empty()) else {
+    let Some(rel) = custom_page_path(page) else {
         return;
     };
-    // Java's `_bbsbuff`/`_bbsheal` pass a bare tail (`buffer/main`) and append
-    // ".html" unconditionally; the scheme/premium paths already carry it.
-    let file = if page.ends_with(".html") {
-        page.to_string()
-    } else {
-        format!("{page}.html")
-    };
-    let rel = format!("data/html/CommunityBoard/Custom/{file}");
     let Some(html) = read_html(world, client_id, &rel) else {
         warn!("CommunityBoard: missing sub-page [{rel}].");
         return;

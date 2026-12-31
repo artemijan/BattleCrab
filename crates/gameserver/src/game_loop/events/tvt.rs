@@ -171,6 +171,16 @@ pub(crate) fn registration_warn(world: &mut World, minutes: i32, seq: u64) {
     );
 }
 
+/// Tears the arena down if one is up (ousts everyone to their ORIGIN return
+/// location, despawns the arena NPCs/doors) and clears the event's state.
+fn close_arena(world: &mut World) {
+    if let Some(instance_id) = world.events.tvt.world_id.take() {
+        instances::destroy(world, instance_id);
+    }
+    world.events.tvt.reset();
+    world.events.active = None;
+}
+
 /// Java `TvT.eventStop()`: force-cancel a running event. Returns `false` when
 /// nothing was running.
 pub(crate) fn event_stop(world: &mut World) -> bool {
@@ -197,13 +207,7 @@ pub(crate) fn event_stop(world: &mut World) -> bool {
     if fighting && let Some(instance_id) = world.events.tvt.world_id {
         broadcast_scoreboard(world, instance_id, sp::PVP_MATCH_FINISH);
     }
-    // Tear the arena down if one is up (ousts everyone to their ORIGIN return
-    // location, despawns the arena NPCs/doors).
-    if let Some(instance_id) = world.events.tvt.world_id.take() {
-        instances::destroy(world, instance_id);
-    }
-    world.events.tvt.reset();
-    world.events.active = None;
+    close_arena(world);
     // `eventStop`'s "Cancel timers": every TvT timer still armed, so that none
     // reaches an event started after this one.
     world.scheduler.cancel_where(|t| {
@@ -483,11 +487,7 @@ pub(crate) fn teleport_out(world: &mut World) {
         leave_party(world, player);
         set_frozen(world, player, false);
     }
-    if let Some(instance_id) = world.events.tvt.world_id.take() {
-        instances::destroy(world, instance_id);
-    }
-    world.events.tvt.reset();
-    world.events.active = None;
+    close_arena(world);
 }
 
 /// Give every still-present member of the winning team the firework flourish,

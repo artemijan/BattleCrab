@@ -316,6 +316,12 @@ mod outbound_tests {
         bytes::Bytes::from(vec![opcode, 0, 0, 0, 0])
     }
 
+    /// A connection's sending half and what it queues.
+    fn outbound(drop_packets: bool, threshold: usize) -> (OutboundTx, OutboundRx) {
+        let (tx, rx) = tokio::sync::mpsc::unbounded_channel();
+        (OutboundTx::new(tx, drop_packets, threshold), rx)
+    }
+
     /// `CharInfo` — a state-bearing packet the client cannot recover if lost.
     const NOT_DROPPABLE: u8 = server_packets::opcodes::CHAR_INFO;
 
@@ -342,8 +348,7 @@ mod outbound_tests {
     /// packets are discarded; state-bearing packets always queue.
     #[test]
     fn past_the_threshold_only_droppable_packets_are_discarded() {
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        let out = OutboundTx::new(tx, true, 2);
+        let (out, mut rx) = outbound(true, 2);
         use server_packets::opcodes as op;
         // Depths 0, 1, 2 — none strictly over 2, all queue.
         out.send(body(op::MOVE_TO_LOCATION));
@@ -372,8 +377,7 @@ mod outbound_tests {
     /// pressure is a state, not a latch.
     #[test]
     fn draining_the_queue_lets_droppable_packets_flow_again() {
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        let out = OutboundTx::new(tx, true, 0);
+        let (out, mut rx) = outbound(true, 0);
         use server_packets::opcodes as op;
         out.send(body(op::MOVE_TO_LOCATION)); // depth 0 → queues
         out.send(body(op::MOVE_TO_LOCATION)); // depth 1 > 0 → dropped
@@ -390,9 +394,9 @@ mod outbound_tests {
     /// has a hole, so the connection has to go.
     #[tokio::test]
     async fn a_queue_past_its_limit_takes_nothing_more() {
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
         let cost = body(NOT_DROPPABLE).len() + QUEUED_PACKET_OVERHEAD;
-        let out = OutboundTx::new(tx, false, 0).with_queue_limit(3 * cost);
+        let (out, mut rx) = outbound(false, 0);
+        let out = out.with_queue_limit(3 * cost);
         let queue = out.queue_handle();
         // A client that keeps up is never cut off, however much it is sent.
         for _ in 0..10 {
@@ -419,8 +423,7 @@ mod outbound_tests {
     /// `DropPackets = False` (Java's code default): never drop anything.
     #[test]
     fn with_the_policy_off_nothing_is_ever_dropped() {
-        let (tx, mut rx) = tokio::sync::mpsc::unbounded_channel();
-        let out = OutboundTx::new(tx, false, 0);
+        let (out, mut rx) = outbound(false, 0);
         for _ in 0..10 {
             out.send(body(server_packets::opcodes::STATUS_UPDATE));
         }

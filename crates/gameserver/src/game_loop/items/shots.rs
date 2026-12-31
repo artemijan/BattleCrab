@@ -2,8 +2,8 @@
 //! shot visual broadcast.
 
 use crate::game_loop::character::inventory;
-use crate::game_loop::helpers::is_dead;
 use crate::game_loop::helpers::send_to_client;
+use crate::game_loop::helpers::{is_dead, player_and_fields};
 use crate::game_loop::net::broadcast;
 use crate::game_loop::space::position::maybe_position;
 use crate::game_loop::world::World;
@@ -51,14 +51,9 @@ pub(crate) fn remove_auto_shot(world: &mut World, object_id: i32, item_id: i32) 
         })
 }
 
-/// Java `Player.disableAutoShot(itemId)`: take one armed shot off the
-/// auto-use list and tell the client — `ExAutoSoulShot(itemId, false, 0)` and
-/// the deactivation message — so the lit toggle goes dark. `false`, and
-/// nothing sent, when the item was not armed.
-pub(crate) fn disable_auto_shot(world: &mut World, object_id: i32, item_id: i32) -> bool {
-    if !remove_auto_shot(world, object_id, item_id) {
-        return false;
-    }
+/// The lit toggle of an armed shot goes dark: `ExAutoSoulShot(itemId, false, 0)`
+/// and the deactivation message.
+fn tell_auto_shot_off(world: &World, object_id: i32, item_id: i32) {
     crate::game_loop::helpers::send_to_player(
         world,
         object_id,
@@ -70,6 +65,41 @@ pub(crate) fn disable_auto_shot(world: &mut World, object_id: i32, item_id: i32)
         sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED,
         &[SmParam::ItemName(item_id)],
     );
+}
+
+/// The item in the player's right hand, 0 for none.
+fn weapon_in_hand(world: &World, object_id: i32) -> i32 {
+    world.comp_or(object_id, 0, |inv: &Inventory| {
+        inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand)
+    })
+}
+
+/// The template of [`weapon_in_hand`].
+pub(crate) fn weapon_template(
+    world: &World,
+    object_id: i32,
+) -> Option<&data::item_data::template::ItemTemplate> {
+    world.data.item_data.get(weapon_in_hand(world, object_id))
+}
+
+/// Whether the weapon and the shot are of one grade (`getCrystalTypePlus`).
+fn shot_fits_weapon(world: &World, weapon_item_id: i32, shot_item_id: i32) -> bool {
+    let grade = |item_id: i32| {
+        let template = world.data.item_data.get(item_id);
+        template.map(|t| t.crystal_type.plus())
+    };
+    grade(weapon_item_id) == grade(shot_item_id)
+}
+
+/// Java `Player.disableAutoShot(itemId)`: take one armed shot off the
+/// auto-use list and tell the client — `ExAutoSoulShot(itemId, false, 0)` and
+/// the deactivation message — so the lit toggle goes dark. `false`, and
+/// nothing sent, when the item was not armed.
+pub(crate) fn disable_auto_shot(world: &mut World, object_id: i32, item_id: i32) -> bool {
+    if !remove_auto_shot(world, object_id, item_id) {
+        return false;
+    }
+    tell_auto_shot_off(world, object_id, item_id);
     true
 }
 
@@ -77,17 +107,7 @@ pub(crate) fn disable_auto_shot(world: &mut World, object_id: i32, item_id: i32)
 /// `ExAutoSoulShot(id, false, 0)` and the deactivation message.
 pub(crate) fn disable_auto_shots_all(world: &mut World, object_id: i32) {
     for item_id in auto_shots(world, object_id) {
-        crate::game_loop::helpers::send_to_player(
-            world,
-            object_id,
-            server_packets::ex_auto_soul_shot(item_id, false, 0),
-        );
-        crate::game_loop::helpers::send_sm_to_player(
-            world,
-            object_id,
-            sm_ids::THE_AUTOMATIC_USE_OF_S1_HAS_BEEN_DEACTIVATED,
-            &[SmParam::ItemName(item_id)],
-        );
+        tell_auto_shot_off(world, object_id, item_id);
     }
     if let Some(p) = world
         .objects
@@ -166,17 +186,7 @@ pub(crate) fn charge_shot(
     }
 
     // Grade must match (`getCrystalTypePlus`).
-    let weapon_grade = world
-        .data
-        .item_data
-        .get(weapon_item_id)
-        .map(|t| t.crystal_type.plus());
-    let shot_grade = world
-        .data
-        .item_data
-        .get(shot_item_id)
-        .map(|t| t.crystal_type.plus());
-    if weapon_grade != shot_grade {
+    if !shot_fits_weapon(world, weapon_item_id, shot_item_id) {
         send(
             world,
             if physical {
@@ -264,16 +274,12 @@ pub(crate) fn charge_shot(
 /// the player's own or a summon's — into the auto-use set.
 /// Body: `itemId:i32, enable:i32(1/0), type:i32`.
 pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, ex_body: &[u8]) {
-    if ex_body.len() < 12 {
-        return;
-    }
-    let item_id = i32::from_le_bytes(ex_body[0..4].try_into().unwrap());
-    let enable = i32::from_le_bytes(ex_body[4..8].try_into().unwrap()) == 1;
-    let shot_type = i32::from_le_bytes(ex_body[8..12].try_into().unwrap());
-
-    let Some(object_id) = world.player_oid(client_id) else {
+    let Some((object_id, (item_id, enable, shot_type))) =
+        player_and_fields::<(i32, i32, i32)>(world, client_id, ex_body)
+    else {
         return;
     };
+    let enable = enable == 1;
     // `!isInStoreMode() && getActiveRequester() == null && !isDead()`.
     if is_dead(world, object_id)
         || world
@@ -386,11 +392,7 @@ pub(crate) fn handle_request_auto_soul_shot(world: &mut World, client_id: u32, e
     if enable {
         // Grade check (`item.getCrystalType() != weapon.getCrystalTypePlus()`,
         // or no weapon at all — fists).
-        let weapon_item_id = world
-            .objects
-            .get_component::<Inventory>(&object_id)
-            .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
-            .unwrap_or(0);
+        let weapon_item_id = weapon_in_hand(world, object_id);
         let weapon_grade = world
             .data
             .item_data
@@ -475,8 +477,6 @@ pub(crate) fn use_beast_shot(
     shot_item_id: i32,
     handler: ItemHandler,
 ) -> bool {
-    use data::model::components::combat::ChargedShots;
-
     let physical = match handler {
         ItemHandler::BeastSoulShot => true,
         ItemHandler::BeastSpiritShot => false,
@@ -580,22 +580,7 @@ pub(crate) fn use_beast_shot(
         if blessed {
             crate::game_loop::servitor::charge_blessed_spiritshot(world, summon);
         } else {
-            if world
-                .objects
-                .get_component::<ChargedShots>(&summon)
-                .is_none()
-            {
-                world
-                    .objects
-                    .add_components(&summon, ChargedShots::default());
-            }
-            if let Some(c) = world.objects.get_component_mut::<ChargedShots>(&summon) {
-                if physical {
-                    c.soulshot = true;
-                } else {
-                    c.spiritshot = true;
-                }
-            }
+            crate::game_loop::npc::shots::charge(world, summon, physical);
         }
         // The owner's ruby or sapphire shows on the summon as on themselves.
         let visual = shot_visual(world, object_id, shot_item_id, physical);
@@ -653,11 +638,7 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
     use data::model::{Player, ShotType};
 
     // `weaponInst == null || weaponItem.getItemType() != FISHINGROD`.
-    let weapon_item_id = world
-        .objects
-        .get_component::<Inventory>(&object_id)
-        .map(|inv| inv.paperdoll_item_id(data::model::inventory::PaperdollSlot::RHand))
-        .unwrap_or(0);
+    let weapon_item_id = weapon_in_hand(world, object_id);
     if weapon_item_id == 0
         || world.data.item_data.weapon_type(weapon_item_id) != WeaponType::FishingRod
     {
@@ -674,17 +655,7 @@ pub(crate) fn charge_fish_shot(world: &mut World, object_id: i32, shot_item_id: 
         return false;
     }
     // `gradeCheck`: the rod's and the shot's `getCrystalTypePlus()` agree.
-    let weapon_grade = world
-        .data
-        .item_data
-        .get(weapon_item_id)
-        .map(|t| t.crystal_type.plus());
-    let shot_grade = world
-        .data
-        .item_data
-        .get(shot_item_id)
-        .map(|t| t.crystal_type.plus());
-    if weapon_grade != shot_grade {
+    if !shot_fits_weapon(world, weapon_item_id, shot_item_id) {
         crate::game_loop::helpers::send_sm_to_player(
             world,
             object_id,

@@ -450,13 +450,7 @@ pub(crate) fn pet_do_revive(
     broadcast::broadcast_from(world, pet_oid, &server_packets::revive(pet_oid));
     // The food clock stopped when the pet died; start it again.
     crate::game_loop::servitor::start_feed(world, pet_oid);
-    crate::game_loop::servitor::send_pet_info(
-        world,
-        owner_oid,
-        pet_oid,
-        crate::game_loop::servitor::PetInfoKind::Default,
-    );
-    crate::game_loop::servitor::broadcast_summon_info(world, pet_oid, false);
+    crate::game_loop::servitor::show_summon(world, owner_oid, pet_oid);
     // The revived state is what should persist if the owner logs out now.
     crate::game_loop::servitor::sync_pet_row(world, owner_oid);
 }

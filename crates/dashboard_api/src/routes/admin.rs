@@ -63,6 +63,22 @@ fn assert_outranks(actor: &Account, target_level: i32) -> ApiResult<()> {
     Ok(())
 }
 
+/// The admin who asks, and the game account called `login`, which they must
+/// outrank: a GM's game account is protected the same way their master account
+/// is.
+async fn outranked_game_account(
+    app: &AppState,
+    headers: &HeaderMap,
+    login: &str,
+) -> ApiResult<(Account, Account)> {
+    let actor = require_admin(app, headers).await?;
+    let target = accounts::find_by_login(&app.db, login)
+        .await?
+        .ok_or(ApiError::NotFound)?;
+    assert_outranks(&actor, target.access_level)?;
+    Ok((actor, target))
+}
+
 /// The GM audit record of a ban or an unban.
 fn audit_access_level(event: &str, actor: &Account, target: &Account, level: i32) {
     audit_admin(
@@ -285,13 +301,7 @@ async fn set_game_account_access_level(
     Path(login): Path<String>,
     Json(body): Json<AccessLevelRequest>,
 ) -> ApiResult<StatusCode> {
-    let actor = require_admin(&app, &headers).await?;
-
-    let target = accounts::find_by_login(&app.db, &login)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    // A GM's game account is protected the same way their master account is.
-    assert_outranks(&actor, target.access_level)?;
+    let (actor, target) = outranked_game_account(&app, &headers, &login).await?;
 
     let login = target.login.as_deref().unwrap_or_default();
     admin::set_access_level(&app.db, AccessLevelTarget::GameAccount(login), body.level).await?;
@@ -323,12 +333,7 @@ async fn set_game_account_password(
     Path(login): Path<String>,
     Json(body): Json<SetPasswordRequest>,
 ) -> ApiResult<StatusCode> {
-    let actor = require_admin(&app, &headers).await?;
-
-    let target = accounts::find_by_login(&app.db, &login)
-        .await?
-        .ok_or(ApiError::NotFound)?;
-    assert_outranks(&actor, target.access_level)?;
+    let (actor, target) = outranked_game_account(&app, &headers, &login).await?;
 
     let password = validate_password(&body.password, app.config.password_length())?;
 

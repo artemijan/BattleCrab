@@ -3,6 +3,7 @@
 use super::super::value_at;
 use super::effect::Cx;
 use super::id_list;
+use crate::config::common::parse_tuples_separated_by_semicolon;
 use crate::item_data::kinds::WeaponType;
 use crate::model::skill;
 use crate::model::skill::effects::AttackerType;
@@ -156,14 +157,7 @@ fn damage_trigger(cx: &Cx<'_>) -> Option<skill::effects::DamageTrigger> {
     // halves of every entry.
     let trigger_skills = text("triggerSkills")
         .filter(|v| !v.is_empty())
-        .map(|v| {
-            v.split(';')
-                .filter_map(|entry| {
-                    let (id, lvl) = entry.split_once(',')?;
-                    Some((id.trim().parse().ok()?, lvl.trim().parse().ok()?))
-                })
-                .collect()
-        })
+        .map(parse_tuples_separated_by_semicolon)
         .unwrap_or_default();
     Some(skill::effects::DamageTrigger {
         min_attacker_level: cx.int_param("minAttackerLevel", 1),

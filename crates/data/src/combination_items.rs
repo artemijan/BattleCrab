@@ -43,13 +43,7 @@ impl CombinationItemsData {
             let (Event::Start(e) | Event::Empty(e)) = event else {
                 continue;
             };
-            let attr = |key: &str| {
-                e.attributes()
-                    .flatten()
-                    .find(|a| a.key.as_ref() == key)
-                    .map(|a| a.value.to_string())
-            };
-            let int = |key: &str| attr(key).and_then(|v| v.parse::<i32>().ok());
+            let int = |key: &str| xml::attr_i32(&e, key);
             match e.name().as_ref() {
                 "item" => items.push(CombinationItem {
                     one: int("one").unwrap_or(0),
@@ -66,7 +60,7 @@ impl CombinationItemsData {
                         item_id: id,
                         count: i64::from(int("count").unwrap_or(1)),
                     };
-                    match attr("type").as_deref() {
+                    match xml::attr_str(&e, "type").as_deref() {
                         Some("ON_SUCCESS") => item.on_success = Some(reward),
                         Some("ON_FAILURE") => item.on_failure = Some(reward),
                         _ => {}

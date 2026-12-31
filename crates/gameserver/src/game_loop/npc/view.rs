@@ -32,18 +32,21 @@ use network::server_packets;
 
 const DROP_LIST_ITEMS_PER_PAGE: usize = 10;
 
+/// The NPC a window is about, with its template.
+fn npc_and_template(
+    world: &World,
+    npc_object_id: i32,
+) -> Option<(&data::model::npc::Npc, &NpcTemplate)> {
+    let npc = world.comp_opt::<data::model::npc::Npc>(npc_object_id)?;
+    Some((npc, npc.template(&world.data)?))
+}
+
 /// `NpcViewMod.sendNpcView`: the `data/html/mods/NpcView/Info.htm` window —
 /// name, HP/MP gauges, respawn, the combat-stat block and the attribute block. The caller has
 /// already set the player's target, matching `NpcActionShift`.
 pub(crate) fn send_npc_view(world: &World, client_id: u32, npc_object_id: i32) {
     use data::model::components::stats::{Speeds, Vitals};
-    let Some(npc) = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc_object_id)
-    else {
-        return;
-    };
-    let Some(t) = npc.template(&world.data) else {
+    let Some((npc, t)) = npc_and_template(world, npc_object_id) else {
         return;
     };
     let (Some(vitals), Some(speeds), Some(stats)) = (
@@ -173,13 +176,7 @@ pub(crate) fn handle_npc_view_bypass(world: &World, client_id: u32, object_id: i
 /// `npc.getSkills()`, which the `Creature` ctor filled from the template's
 /// `<skillList>`, so the template list is the same set.
 fn send_npc_skill_view(world: &World, client_id: u32, npc_object_id: i32) {
-    let Some(npc) = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc_object_id)
-    else {
-        return;
-    };
-    let Some(t) = npc.template(&world.data) else {
+    let Some((_, t)) = npc_and_template(world, npc_object_id) else {
         return;
     };
 
@@ -211,13 +208,7 @@ fn send_npc_skill_view(world: &World, client_id: u32, npc_object_id: i32) {
 /// one name/hate/damage row per aggro entry. Java guards on `isAttackable()`,
 /// so a non-Attackable NPC shows an empty list rather than no page.
 fn send_aggro_list_view(world: &World, client_id: u32, npc_object_id: i32) {
-    let Some(npc) = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc_object_id)
-    else {
-        return;
-    };
-    let Some(t) = npc.template(&world.data) else {
+    let Some((_, t)) = npc_and_template(world, npc_object_id) else {
         return;
     };
 
@@ -307,13 +298,7 @@ fn send_npc_drop_list(
     page_value: i32,
 ) {
     let is_spoil = scope_token == "SPOIL";
-    let Some(npc) = world
-        .objects
-        .get_component::<data::model::npc::Npc>(&npc_object_id)
-    else {
-        return;
-    };
-    let Some(t) = npc.template(&world.data) else {
+    let Some((_, t)) = npc_and_template(world, npc_object_id) else {
         return;
     };
     let Some(player) = crate::game_loop::helpers::player_of(world, client_id) else {

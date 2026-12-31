@@ -108,6 +108,19 @@ async fn send_verification(app: &AppState, email: &str) {
     }
 }
 
+/// An accounting audit record: what happened to the master account that `key`
+/// names as `account`.
+fn audit_accounting(event: &str, key: &str, account: &str) {
+    commons::audit::record(
+        commons::audit::Category::Accounting,
+        serde_json::json!({
+            "event": event,
+            "source": "dashboard",
+            key: account,
+        }),
+    );
+}
+
 async fn register(
     State(app): State<AppState>,
     ConnectInfo(peer): ConnectInfo<SocketAddr>,
@@ -139,14 +152,7 @@ async fn register(
     let hash = hash_password(password).await;
     let account = accounts::create_master(&app.db, &email, &hash).await?;
     tracing::info!("registered master account {}", log_safe(&email));
-    commons::audit::record(
-        commons::audit::Category::Accounting,
-        serde_json::json!({
-            "event": "master_account_registered",
-            "source": "dashboard",
-            "email": email,
-        }),
-    );
+    audit_accounting("master_account_registered", "email", &email);
 
     send_verification(&app, &email).await;
 
@@ -414,14 +420,7 @@ async fn reset_password(
     tracing::info!("password reset for {}", log_safe(&subject));
     // A completed reset kills every outstanding session, so this is the record
     // that explains why someone was suddenly logged out everywhere.
-    commons::audit::record(
-        commons::audit::Category::Accounting,
-        serde_json::json!({
-            "event": "master_password_reset",
-            "source": "dashboard",
-            "subject": subject,
-        }),
-    );
+    audit_accounting("master_password_reset", "subject", &subject);
 
     // Every outstanding session and reset link is now dead: both sign over the
     // old hash.

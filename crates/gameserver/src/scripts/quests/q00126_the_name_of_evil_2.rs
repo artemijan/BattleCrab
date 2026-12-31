@@ -14,6 +14,7 @@
 //! answer only at the cond whose page carries their button: 17 and 23.
 
 use crate::game_loop::quests::{QuestCtx, QuestScript};
+use crate::scripts::quest_kinds::name_of_evil;
 use network::server_packets::quest_sounds;
 
 // NPCs
@@ -112,20 +113,8 @@ impl QuestScript for Q00126TheNameOfEvil2 {
                 5 => "32119-5a.html".to_string(),
                 _ => ctx.no_quest_html(),
             },
-            BALU_KAIMU if ctx.is_started() => match cond {
-                1..=4 => "32120-1.html".to_string(),
-                5 => "32120-2.html".to_string(),
-                6 => "32120-3c.html".to_string(),
-                7 => "32120-4c.html".to_string(),
-                _ => "32120-5a.html".to_string(),
-            },
-            CHUTA_KAIMU if ctx.is_started() => match cond {
-                1..=7 => "32121-1.html".to_string(),
-                8 => "32121-2.html".to_string(),
-                9 => "32121-3e.html".to_string(),
-                10 => "32121-4e.html".to_string(),
-                _ => "32121-5a.html".to_string(),
-            },
+            BALU_KAIMU if ctx.is_started() => brother_page(BALU_KAIMU, cond, 5, 'c'),
+            CHUTA_KAIMU if ctx.is_started() => brother_page(CHUTA_KAIMU, cond, 8, 'e'),
             WARRIORS_GRAVE if ctx.is_started() => grave_talk(ctx, cond),
             SHILENS_STONE_STATUE if ctx.is_started() => statue_talk(ctx, cond),
             MUSHIKA if ctx.is_started() => {
@@ -186,13 +175,7 @@ impl QuestScript for Q00126TheNameOfEvil2 {
 
         match event {
             "32115-1.html" => {
-                if !ctx.is_created()
-                    || ctx.player_level() < MIN_LEVEL
-                    || !ctx.other_quest_completed(PREREQ)
-                {
-                    return None;
-                }
-                ctx.start_quest();
+                name_of_evil::start_after(ctx, MIN_LEVEL, PREREQ)?;
                 Some(event.to_string())
             }
             // The Kaimu flute cues (cosmetic).
@@ -355,18 +338,25 @@ impl QuestScript for Q00126TheNameOfEvil2 {
     }
 }
 
-fn asamah_talk(ctx: &mut QuestCtx, cond: i32) -> String {
-    if ctx.is_created() {
-        return if ctx.player_level() < MIN_LEVEL {
-            "32115-0.htm".to_string()
-        } else if ctx.other_quest_completed(PREREQ) {
-            "32115-0a.htm".to_string()
-        } else {
-            "32115-0b.htm".to_string()
-        };
+/// What Balu and Chuta say: they wait for their turn, which takes the three
+/// conds from `turn` on. `part` ends the names of the pages of its second and
+/// third step.
+fn brother_page(brother: i32, cond: i32, turn: i32, part: char) -> String {
+    if (1..turn).contains(&cond) {
+        return format!("{brother}-1.html");
     }
-    if ctx.is_completed() {
-        return ctx.already_completed_html();
+    match cond - turn {
+        0 => format!("{brother}-2.html"),
+        1 => format!("{brother}-3{part}.html"),
+        2 => format!("{brother}-4{part}.html"),
+        _ => format!("{brother}-5a.html"),
+    }
+}
+
+fn asamah_talk(ctx: &mut QuestCtx, cond: i32) -> String {
+    let pages = ["32115-0.htm", "32115-0a.htm", "32115-0b.htm"];
+    if let Some(page) = name_of_evil::offer_after(ctx, MIN_LEVEL, PREREQ, pages) {
+        return page;
     }
     match cond {
         1 => "32115-1d.html".to_string(),

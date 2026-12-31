@@ -1,6 +1,7 @@
 //! Skill-cast packets: magic-skill use/launch/cancel, the cast gauge, and the
 //! reuse cooldown list.
 
+use super::effect::magic_skill_use_with_action;
 use super::opcodes;
 use commons::network::{
     Field::{I16, I32, I64},
@@ -33,34 +34,17 @@ pub fn magic_skill_use(
     reuse_group: i32,
     reuse_delay: i32,
 ) -> Vec<u8> {
-    let mut w = opcodes::MAGIC_SKILL_USE.writer();
-    w.write_i32(0); // casting bar: NORMAL
-    w.write_i32(caster.object_id);
-    w.write_i32(target.0);
-    w.write_i32(skill_id);
-    w.write_i32(skill_level);
-    w.write_i32(hit_time);
-    w.write_i32(reuse_group);
-    w.write_i32(reuse_delay);
-    w.write_i32(caster_pos.x);
-    w.write_i32(caster_pos.y);
-    w.write_i32(caster_pos.z);
-    w.write_i16(0); // isGroundTargetSkill ? 65535 : 0
-    match ground {
-        None => w.write_i16(0),
-        Some((x, y, z)) => {
-            w.write_i16(1);
-            w.write_i32(x);
-            w.write_i32(y);
-            w.write_i32(z);
-        }
-    }
-    w.write_i32(target.1);
-    w.write_i32(target.2);
-    w.write_i32(target.3);
-    w.write_i32(0); // actionId used
-    w.write_i32(0); // actionId
-    w.into_bytes()
+    magic_skill_use_with_action(
+        (caster.object_id, caster_pos.x, caster_pos.y, caster_pos.z),
+        target,
+        skill_id,
+        skill_level,
+        hit_time,
+        reuse_delay,
+        reuse_group,
+        -1,
+        ground,
+    )
 }
 
 /// Port of `serverpackets/MagicSkillLaunched`: the launch flourish, broadcast

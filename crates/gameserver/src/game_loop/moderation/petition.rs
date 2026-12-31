@@ -4,11 +4,10 @@
 //! persists. The `PetitionManager` holds state; the notice/HTML orchestration
 //! lives here, where the client sessions are reachable.
 
-use crate::game_loop::helpers::is_gm;
 use crate::game_loop::helpers::send_to_player;
+use crate::game_loop::helpers::{is_gm, player_and_fields, player_fields_and_rest};
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
-use commons::network::PacketReader;
 use data::enums::ChatType;
 use data::model::Player;
 use data::model::petition::{PetitionState, PetitionType};
@@ -85,14 +84,9 @@ fn broadcast_to_gms(world: &World, speaker: i32, author: &str, text: &str) {
 
 /// `RequestPetition` (0x89): a player files a petition (content + type 1-9).
 pub(crate) fn on_request_petition(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(sender) = world.player_oid(client_id) else {
-        return;
-    };
-    let mut r = PacketReader::new(body);
-    let Some(content) = r.read_string() else {
-        return;
-    };
-    let Some(type_id) = r.read_i32() else {
+    let Some((sender, (content, type_id))) =
+        player_and_fields::<(String, i32)>(world, client_id, body)
+    else {
         return;
     };
     let Some(ptype) = PetitionType::from_wire(type_id) else {
@@ -244,12 +238,11 @@ pub(crate) fn on_request_petition_cancel(world: &mut World, client_id: u32) {
 /// `RequestPetitionFeedback` (0xC9): the petitioner's post-consultation rating —
 /// the only petition state that persists (`petition_feedback`).
 pub(crate) fn on_request_petition_feedback(world: &mut World, client_id: u32, body: &[u8]) {
-    let Some(sender) = world.player_oid(client_id) else {
+    let Some((sender, (_unknown, rate), mut r)) =
+        player_fields_and_rest::<(i32, i32)>(world, client_id, body)
+    else {
         return;
     };
-    let mut r = PacketReader::new(body);
-    let _unknown = r.read_i32();
-    let Some(rate) = r.read_i32() else { return };
     let message = r.read_string().unwrap_or_default();
     if !(0..=4).contains(&rate) {
         return;

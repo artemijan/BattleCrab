@@ -17,7 +17,7 @@
 
 use rustc_hash::{FxHashMap, FxHashSet};
 
-use quick_xml::events::Event;
+use quick_xml::events::{BytesStart, Event};
 use tracing::{info, warn};
 
 use super::item_data::ItemData;
@@ -199,6 +199,16 @@ fn parse_file(
     Some(parse_str(&content, list_id, items, correct_prices))
 }
 
+/// The id, count and enchant level of an `<ingredient>` or a `<production>`;
+/// `None` without an id.
+fn traded_item(e: &BytesStart) -> Option<(i32, i64, i16)> {
+    Some((
+        xml::attr_i32(e, "id")?,
+        xml::attr_i64(e, "count").unwrap_or(0),
+        xml::attr_parse(e, "enchantmentLevel").unwrap_or(0),
+    ))
+}
+
 fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool) -> MultisellList {
     let mut list = MultisellList {
         list_id,
@@ -246,15 +256,9 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
                     }
                     "ingredient" => {
                         if let Some(entry) = cur.as_mut() {
-                            let Some(id) = attr("id").and_then(|v| v.parse::<i32>().ok()) else {
+                            let Some((id, count, enchant_level)) = traded_item(&e) else {
                                 continue;
                             };
-                            let count = attr("count")
-                                .and_then(|v| v.parse::<i64>().ok())
-                                .unwrap_or(0);
-                            let enchant_level = attr("enchantmentLevel")
-                                .and_then(|v| v.parse().ok())
-                                .unwrap_or(0);
                             let maintain = attr("maintainIngredient")
                                 .map(|v| v.eq_ignore_ascii_case("true"))
                                 .unwrap_or(false);
@@ -274,16 +278,10 @@ fn parse_str(content: &str, list_id: i32, items: &ItemData, correct_prices: bool
                     }
                     "production" => {
                         if let Some(entry) = cur.as_mut() {
-                            let Some(id) = attr("id").and_then(|v| v.parse::<i32>().ok()) else {
+                            let Some((id, count, enchant_level)) = traded_item(&e) else {
                                 continue;
                             };
-                            let count = attr("count")
-                                .and_then(|v| v.parse::<i64>().ok())
-                                .unwrap_or(0);
                             let chance = attr("chance").and_then(|v| v.parse::<f64>().ok());
-                            let enchant_level = attr("enchantmentLevel")
-                                .and_then(|v| v.parse().ok())
-                                .unwrap_or(0);
                             if let Some(c) = chance
                                 && !(0.0..=100.0).contains(&c)
                             {

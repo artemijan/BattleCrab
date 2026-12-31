@@ -4,7 +4,6 @@ use crate::game_loop::client::lobby;
 use crate::game_loop::party;
 use crate::game_loop::session::ClientSession;
 use crate::game_loop::world::World;
-use data::model::components::space::Position;
 use network::client_packets::{self as cp, ex_opcodes as exop};
 use network::server_packets;
 
@@ -622,16 +621,8 @@ pub(super) fn dispatch_clan_siege_ex_packet(
         exop::REQUEST_ALL_CASTLE_INFO => {
             if let Some(cs @ ClientSession::InGame(session)) = world.clients.get(&client_id) {
                 cs.send(crate::game_loop::siege::residence_info::ex_show_castle_info(world));
-                let player_id = session.player_object_id();
-                if let Some(&data::model::components::social::PartyRef(party_id)) =
-                    world.objects.get_component(&player_id)
-                    && let Some(party) = world.parties.get(&party_id)
-                {
-                    let locations: Vec<(i32, i32, i32, i32)> = party
-                        .members
-                        .iter()
-                        .filter_map(|&m| world.comp_opt::<Position>(m).map(|p| (m, p.x, p.y, p.z)))
-                        .collect();
+                if let Some((_, own_party)) = party::party_of(world, session.player_object_id()) {
+                    let locations = party::member_positions(world, own_party);
                     cs.send(server_packets::party_member_position(&locations));
                 }
             }

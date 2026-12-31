@@ -10,6 +10,7 @@
 use crate::game_loop::quests::tables::{
     ANY, Button,
     Cond::MinLevel,
+    DONE_FOR_TODAY,
     Press::{Accept, Do, Show},
     StartRule,
     Step::{Adena, ExpSp, FinishDaily},
@@ -19,7 +20,6 @@ use crate::game_loop::quests::tables::{
 use crate::game_loop::quests::{QuestCtx, QuestScript, QuestType};
 use crate::scripts::quest_kinds::kills;
 use data::enums::Faction;
-use data::model::quest::state;
 
 const GEORGIO: i32 = 33515;
 
@@ -180,14 +180,10 @@ impl QuestScript for Q00569BasicMissionSealOfShilen {
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {
         ctx.ensure_qs();
-        if ctx.is_completed() && ctx.npc_id == PENNY {
-            if !ctx.is_now_available() {
-                return Some(ctx.already_completed_daily_html());
-            }
-            ctx.set_state(state::CREATED);
-            if let Some(refusal) = self.start_condition_html(ctx) {
-                return Some(refusal);
-            }
+        if ctx.npc_id == PENNY
+            && let Some(page) = ctx.done_today(DONE_FOR_TODAY)
+        {
+            return Some(page);
         }
         let page = match (ctx.npc_id, ctx.cond()) {
             (PENNY, _) if ctx.is_created() => "34413-01.htm",

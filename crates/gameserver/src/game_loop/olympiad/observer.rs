@@ -9,7 +9,6 @@ use crate::game_loop::space::position::pos_of;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::components::player::{LastFolkNpc, OlympiadObserver};
-use data::model::components::social::PartyRef;
 use data::model::components::space::InstanceId;
 use data::model::olympiad::{CompetitionType, MatchState, OLYMPIAD_MANAGER_NPC};
 use network::server_packets as sp;
@@ -117,14 +116,7 @@ pub(crate) fn enter_observer(world: &mut World, client_id: u32, player_oid: i32,
         b.abnormal_type == "HIDE"
     });
     crate::game_loop::skills::cubic::stop_cubics(world, player_oid);
-    if let Some(&PartyRef(party)) = world.objects.get_component::<PartyRef>(&player_oid) {
-        crate::game_loop::party::remove_party_member(
-            world,
-            party,
-            player_oid,
-            crate::game_loop::party::LeaveType::Expelled,
-        );
-    }
+    super::matches::expel_from_party(world, player_oid);
     crate::game_loop::character::sit_stand::stand_up(world, player_oid);
 
     let (x, y, z) = stadium::arena_of(arena).spectators;
@@ -191,18 +183,22 @@ pub(super) fn refresh_observers(world: &mut World, arena: usize) {
     }
 }
 
-/// `Player.leaveOlympiadObserverMode`.
-pub(crate) fn leave_observer(world: &mut World, client_id: u32, player_oid: i32) {
-    let Some(observer) = world
+/// Ends the player's observer state; `None` when they were not watching.
+fn take_observer(world: &mut World, player_oid: i32) -> Option<OlympiadObserver> {
+    let observer = *world
         .objects
-        .get_component::<OlympiadObserver>(&player_oid)
-        .copied()
-    else {
-        return;
-    };
+        .get_component::<OlympiadObserver>(&player_oid)?;
     world
         .objects
         .remove_component::<OlympiadObserver>(&player_oid);
+    Some(observer)
+}
+
+/// `Player.leaveOlympiadObserverMode`.
+pub(crate) fn leave_observer(world: &mut World, client_id: u32, player_oid: i32) {
+    let Some(observer) = take_observer(world, player_oid) else {
+        return;
+    };
     crate::game_loop::combat::target::drop_target_notify(world, player_oid);
     send_to_client(world, client_id, sp::ex_olympiad_mode(0));
     world.objects.remove_component::<InstanceId>(&player_oid);
@@ -218,16 +214,9 @@ pub(crate) fn leave_observer(world: &mut World, client_id: u32, player_oid: i32)
 
 /// A spectator who logs out is saved where they came from.
 pub(super) fn on_leave_world(world: &mut World, player_oid: i32) {
-    let Some(observer) = world
-        .objects
-        .get_component::<OlympiadObserver>(&player_oid)
-        .copied()
-    else {
+    let Some(observer) = take_observer(world, player_oid) else {
         return;
     };
-    world
-        .objects
-        .remove_component::<OlympiadObserver>(&player_oid);
     super::matches::leave_stadium_to(world, player_oid, Some(observer.return_pos));
 }
 

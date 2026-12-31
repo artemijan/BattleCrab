@@ -335,12 +335,7 @@ fn parse_str(content: &str, max_level: usize) -> Option<PlayerTemplate> {
                     "basePDef" | "baseMDef" | "baseMoveSpd" | "collisionMale"
                     | "collisionFemale" => section = Some(name.clone()),
                     "level" if !gain_ended => {
-                        cur_level = e
-                            .attributes()
-                            .flatten()
-                            .find(|a| a.key.as_ref() == "val")
-                            .and_then(|a| a.value.parse::<i32>().ok())
-                            .unwrap_or(0);
+                        cur_level = crate::xml::attr_i32(&e, "val").unwrap_or(0);
                         if cur_level as usize > max_level.saturating_sub(1) {
                             // `if (level > (maxLevel - 1)) return;` — the rest
                             // of the file, extrapolation included, is skipped.

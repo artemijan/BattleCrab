@@ -47,11 +47,7 @@ fn craft_skill_level(world: &World, oid: i32, is_dwarven: bool) -> i32 {
     } else {
         SKILL_CREATE_COMMON
     };
-    world
-        .objects
-        .get_component::<components::skills::SkillBook>(&oid)
-        .and_then(|b| b.0.get(&skill_id).copied())
-        .unwrap_or(0)
+    crate::game_loop::skills::known_level(world, oid, skill_id).unwrap_or(0)
 }
 
 fn set_store_type(world: &mut World, oid: i32, ty: u8) {

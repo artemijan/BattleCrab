@@ -74,12 +74,8 @@ pub(crate) fn summon_info_packet(
         .objects
         .get_component::<data::model::npc::Npc>(&servitor_oid)?
         .template(&world.data)?;
-    let pos = world
-        .objects
-        .get_component::<components::space::Position>(&servitor_oid)?;
-    let vitals = world
-        .objects
-        .get_component::<components::stats::Vitals>(&servitor_oid)?;
+    let pos = world.comp_opt::<components::space::Position>(servitor_oid)?;
+    let vitals = world.comp_opt::<components::stats::Vitals>(servitor_oid)?;
     let speeds = world
         .objects
         .get_component::<components::stats::Speeds>(&servitor_oid)?;

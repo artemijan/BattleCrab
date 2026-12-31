@@ -3,6 +3,7 @@
 
 use super::QuestCtx;
 use super::add_quest_exp_and_sp;
+use crate::game_loop::character::inventory::earned_line;
 use crate::game_loop::character::inventory::give_item_carrying;
 use crate::game_loop::character::inventory::give_item_with_earned_message;
 use crate::game_loop::character::inventory::send_disappeared;
@@ -235,17 +236,7 @@ impl<'w> QuestCtx<'w> {
             // `player.addItem(QUEST, …, sendMessage = true)`: the QUEST arm of
             // `Player.addItem`'s message, "You have earned" for adena too
             // (no `sendItemGetMessage` adena line here).
-            let sm = if amount_to_give > 1 {
-                server_packets::system_message_with(
-                    sm_ids::YOU_HAVE_EARNED_S2_S1_S,
-                    &[SmParam::ItemName(item_id), SmParam::Long(amount_to_give)],
-                )
-            } else {
-                server_packets::system_message_with(
-                    sm_ids::YOU_HAVE_EARNED_S1,
-                    &[SmParam::ItemName(item_id)],
-                )
-            };
+            let sm = earned_line(item_id, amount_to_give);
             let src = data::model::inventory::ItemInstance::detached(0, item_id, amount_to_give, 0);
             give_item_carrying(
                 self.world,

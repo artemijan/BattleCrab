@@ -94,16 +94,7 @@ impl QuestScript for Q10874AgainstTheNewEnemy {
         match event {
             "31595-02.htm" | "34230-02.htm" | "34230-03.htm" | "34230-04.htm" => {}
             "34230-05.html" => {
-                // Java's case: the page, and a start, while the hunter's list is held
-                // (J, fixed: a re-press starts nothing again).
-                if ctx.is_created() {
-                    if self.start_condition_html(ctx).is_some() {
-                        return None;
-                    }
-                    ctx.start_quest();
-                } else if ctx.quest_items_count(LIONEL_HUNTERS_LIST_PART_4.0) == 0 {
-                    return None;
-                }
+                ctx.accept_quest_holding(LIONEL_HUNTERS_LIST_PART_4.0)?;
             }
             "31595-03.htm" if ctx.is_cond(2) => {
                 ctx.add_faction_points(Faction::GiantTrackers, FP);

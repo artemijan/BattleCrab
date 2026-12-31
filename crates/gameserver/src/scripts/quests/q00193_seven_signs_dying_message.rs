@@ -18,7 +18,7 @@ use crate::game_loop::quests::tables::{
     StartRule,
 };
 use crate::game_loop::quests::{QuestCtx, QuestScript};
-use network::server_packets::quest_sounds;
+use crate::scripts::quest_kinds::seven_signs::{self, alive, busy};
 
 pub const QUEST_NAME: &str = "Q00193_SevenSignsDyingMessage";
 
@@ -36,21 +36,7 @@ const MONSTER_AT: (i32, i32, i32, i32) = (82425, 47232, -3216, 0);
 const SSQ_DYING_MESSAGE: i32 = 9;
 const NEXT_TIME_YOU_WILL_NOT_ESCAPE: i32 = 19305;
 const THAT_STRANGER_MUST_BE_DEFEATED: i32 = 1800845;
-const YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM: i32 = 19806;
 const DONT_FALL_TOO_FAR_BEHIND: i32 = 1800846;
-const NEXT_TIME_I_WILL_SURELY_CAPTURE_YOU: i32 = 19306;
-/// Cain's var: the Shilen's Evil Thoughts he called up.
-const FIGHT: &str = "fight";
-
-/// Whether `monster` is still standing.
-fn alive(ctx: &QuestCtx, monster: i32) -> bool {
-    monster != 0 && ctx.npc_location(monster).is_some() && !ctx.is_oid_dead(monster)
-}
-
-/// Cain is busy while the monster he called lives.
-fn busy(ctx: &QuestCtx, cain: i32) -> bool {
-    alive(ctx, ctx.npc_var_int_of(cain, FIGHT))
-}
 
 /// Ten to thirty seconds to the next heal.
 fn heal_delay(ctx: &QuestCtx) -> u64 {
@@ -171,33 +157,18 @@ impl QuestScript for Q00193SevenSignsDyingMessage {
                 true
             }
             "fight" => {
-                let (cain, player) = (ctx.npc, ctx.player);
+                let cain = ctx.npc;
                 if ctx.is_cond(4) && ctx.npc_id == CAIN && !busy(ctx, cain) {
                     let name = ctx.player_name();
                     npc_say_param(ctx.world, cain, THAT_STRANGER_MUST_BE_DEFEATED, Some(&name));
                     let delay = heal_delay(ctx);
                     ctx.start_quest_timer_on("heal", delay, cain);
-                    if let Some(monster) =
-                        ctx.add_spawn(SHILENS_EVIL_THOUGHTS, MONSTER_AT, false, 0, 0)
-                    {
-                        ctx.set_npc_var_int_of(cain, FIGHT, monster);
-                        ctx.npc_say_of(monster, YOU_ARE_NOT_THE_OWNER_OF_THAT_ITEM);
-                        // Java's `setRunning`, 999 hate and ATTACK: one
-                        // `addAttackPlayerDesire`, not 999 on top of it.
-                        ctx.npc_attack_player_desire(monster, player);
-                        // `startQuestTimer("despawn", 300000, monster, null)`.
-                        ctx.start_quest_timer_full("despawn", 300_000, monster, 0, false);
-                    }
+                    seven_signs::call_evil_thoughts(ctx, cain, SHILENS_EVIL_THOUGHTS, MONSTER_AT);
                 }
                 return Some("32569-14.html".to_string());
             }
             "reward" if ctx.is_cond(6) => {
-                if ctx.player_level() < MIN_LEVEL {
-                    return Some("level_check.html".to_string());
-                }
-                ctx.add_exp_and_sp(52518015, 5817677);
-                ctx.exit_quest(false, true);
-                return Some("30760-02.html".to_string());
+                return Some(seven_signs::finish_chapter(ctx, MIN_LEVEL, "30760-02.html"));
             }
             _ => false,
         };
@@ -205,23 +176,9 @@ impl QuestScript for Q00193SevenSignsDyingMessage {
     }
 
     fn on_kill(&self, ctx: &mut QuestCtx) {
-        let monster = ctx.npc;
-        // `getRandomPartyMember(player, 4)`, then the range check.
-        if !ctx.retarget_random_party_member_on_cond(4) {
-            return;
+        if seven_signs::evil_thoughts_beaten(ctx, 4, SCULPTURE_OF_DOUBT) {
+            ctx.cancel_quest_timers("heal");
         }
-        ctx.give_items(SCULPTURE_OF_DOUBT, 1);
-        ctx.play_sound(quest_sounds::FINISH);
-        ctx.set_cond(5, false);
-        ctx.cancel_quest_timers("despawn");
-        ctx.cancel_quest_timers("heal");
-        let name = ctx.player_name();
-        npc_say_param(
-            ctx.world,
-            monster,
-            NEXT_TIME_I_WILL_SURELY_CAPTURE_YOU,
-            Some(&name),
-        );
     }
 
     fn on_talk(&self, ctx: &mut QuestCtx) -> Option<String> {

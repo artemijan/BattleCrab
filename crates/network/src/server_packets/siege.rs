@@ -2,7 +2,7 @@
 //! registration/roster window shown to a clan leader.
 
 use super::opcodes;
-use commons::network::Opcode;
+use commons::network::{Opcode, PacketWriter};
 
 /// Build the `SiegeInfo` window. `can_set_time` is Java's
 /// `(ownerId == player.getClanId()) && player.isClanLeader()`. When
@@ -53,6 +53,27 @@ pub fn siege_info(
     w.into_bytes()
 }
 
+/// What stands before the clans of either roster. One page holds every clan:
+/// Java writes its "registration is over" flag as the defender list's page
+/// count, but the client ends the list on 0 pages as on 1.
+fn write_roster_header(w: &mut PacketWriter, castle_id: i32, clans: usize) {
+    w.write_i32(castle_id);
+    w.write_i32(0); // unused: the client reads this int and drops it
+    w.write_i32(1); // pages
+    w.write_i32(0); // this page, from 0
+    w.write_i32(clans as i32); // unused
+    w.write_i32(clans as i32);
+}
+
+/// The opening of a clan's row on either roster.
+fn write_roster_clan(w: &mut PacketWriter, id: i32, name: &str, leader: &str, crest_id: i32) {
+    w.write_i32(id);
+    w.write_string(name);
+    w.write_string(leader);
+    w.write_i32(crest_id);
+    w.write_i32(0); // signed time (seconds) — not stored
+}
+
 /// One row of the attacker roster.
 pub struct AttackerEntry {
     pub clan_id: i32,
@@ -68,18 +89,9 @@ pub struct AttackerEntry {
 /// castle's registered attacker clans.
 pub fn siege_attacker_list(castle_id: i32, attackers: &[AttackerEntry]) -> Vec<u8> {
     let mut w = opcodes::CASTLE_SIEGE_ATTACKER_LIST.writer();
-    w.write_i32(castle_id);
-    w.write_i32(0);
-    w.write_i32(1);
-    w.write_i32(0);
-    w.write_i32(attackers.len() as i32);
-    w.write_i32(attackers.len() as i32);
+    write_roster_header(&mut w, castle_id, attackers.len());
     for a in attackers {
-        w.write_i32(a.clan_id);
-        w.write_string(&a.name);
-        w.write_string(&a.leader_name);
-        w.write_i32(a.crest_id);
-        w.write_i32(0); // signed time (seconds) — not stored
+        write_roster_clan(&mut w, a.clan_id, &a.name, &a.leader_name, a.crest_id);
         w.write_i32(a.ally_id);
         w.write_string(&a.ally_name);
         w.write_string(""); // ally leader name (Java writes "")
@@ -106,20 +118,9 @@ pub struct DefenderEntry {
 /// owner's defender-management list (owner + confirmed + pending defenders).
 pub fn siege_defender_list(castle_id: i32, defenders: &[DefenderEntry]) -> Vec<u8> {
     let mut w = opcodes::CASTLE_SIEGE_DEFENDER_LIST.writer();
-    w.write_i32(castle_id);
-    w.write_i32(0); // unused: the client reads this int and drops it
-    // One page holds every clan. Java writes its "registration is over" flag
-    // as the page count; the client ends the list on 0 pages as on 1.
-    w.write_i32(1); // pages
-    w.write_i32(0); // this page, from 0
-    w.write_i32(defenders.len() as i32); // unused
-    w.write_i32(defenders.len() as i32);
+    write_roster_header(&mut w, castle_id, defenders.len());
     for d in defenders {
-        w.write_i32(d.clan_id);
-        w.write_string(&d.name);
-        w.write_string(&d.leader_name);
-        w.write_i32(d.crest_id);
-        w.write_i32(0); // signed time (seconds)
+        write_roster_clan(&mut w, d.clan_id, &d.name, &d.leader_name, d.crest_id);
         w.write_i32(d.type_value);
         w.write_i32(d.ally_id);
         if d.ally_id != 0 {

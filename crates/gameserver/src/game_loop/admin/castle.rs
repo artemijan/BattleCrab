@@ -10,8 +10,6 @@ use crate::game_loop::helpers;
 use crate::game_loop::world::World;
 use data::model::Player;
 use data::model::castle::CastleSide;
-use data::model::siege::SiegeClanType;
-use db::DbCommand;
 use network::server_packets::sm_ids;
 
 /// Resolve the `<castleId[1-9] | castleName>` argument to an index into
@@ -180,6 +178,22 @@ fn take_castle(world: &mut World, client_id: u32, idx: usize) {
     show_castle_menu(world, client_id, idx);
 }
 
+/// Who a siege registration button acts on: the clanned target, the castle's
+/// id and the target's clan. `INVALID_TARGET` to the GM without one.
+fn siege_target(
+    world: &World,
+    client_id: u32,
+    gm_object_id: i32,
+    idx: usize,
+) -> Option<(i32, i32, i32)> {
+    let Some(target) = clanned_target(world, gm_object_id) else {
+        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+        return None;
+    };
+    let castle_id = world.castles[idx].id;
+    Some((target, castle_id, clan_of_or_zero(world, target)))
+}
+
 /// `addAttacker`/`addDeffender` → `registerAttacker`/`registerDefender(target,
 /// force=true)`. Both require a clanned target (Java `checkTarget`); the
 /// refusals go to the **target** (`player.sendPacket`), as in Java. `force`
@@ -192,12 +206,10 @@ fn siege_register(
     idx: usize,
     attacker: bool,
 ) {
-    let Some(target) = clanned_target(world, gm_object_id) else {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+    let Some((target, castle_id, clan_id)) = siege_target(world, client_id, gm_object_id, idx)
+    else {
         return;
     };
-    let castle_id = world.castles[idx].id;
-    let clan_id = clan_of_or_zero(world, target);
 
     // registerDefender: only when the castle has an owner.
     if !attacker && crate::game_loop::siege::owner_clan_id_opt(world, castle_id).is_none() {
@@ -236,19 +248,7 @@ fn siege_register(
     if full {
         return;
     }
-    let kind = if attacker {
-        SiegeClanType::Attacker
-    } else {
-        SiegeClanType::DefenderPending
-    };
-    if let Some(siege) = world.sieges.get_mut(&castle_id) {
-        siege.add_clan(clan_id, kind);
-    }
-    let _ = world.db.send(DbCommand::SaveSiegeClan {
-        castle_id,
-        clan_id,
-        kind: kind.as_db(),
-    });
+    crate::game_loop::siege::registration::add_clan(world, castle_id, clan_id, attacker);
 }
 
 /// `removeAttacker`/`removeDeffender` → `Siege.removeSiegeClan(clan)`: both
@@ -257,12 +257,9 @@ fn siege_register(
 /// target (J, fixed: both remove the target's clan). `removeSiegeClan` skips
 /// the castle's own owner and a clan with no registration here.
 fn siege_remove(world: &mut World, client_id: u32, gm_object_id: i32, idx: usize) {
-    let Some(target) = clanned_target(world, gm_object_id) else {
-        helpers::send_sm_bare_to_client(world, client_id, sm_ids::INVALID_TARGET);
+    let Some((_, castle_id, clan_id)) = siege_target(world, client_id, gm_object_id, idx) else {
         return;
     };
-    let castle_id = world.castles[idx].id;
-    let clan_id = clan_of_or_zero(world, target);
     if world
         .clans
         .get(&clan_id)

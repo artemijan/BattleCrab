@@ -3,7 +3,7 @@
 //! `HennaItemRemoveInfo`. The runtime flow lives in `game_loop/character/henna.rs`.
 
 use super::opcodes;
-use commons::network::Opcode;
+use commons::network::{Field::I32, Opcode, PacketWriter};
 
 use data::model::stats::BaseStat;
 
@@ -45,17 +45,21 @@ pub fn henna_info(
         w.write_i16(v);
     }
     w.write_i32(slots);
-    w.write_i32(dyes.len() as i32);
-    for &(dye_id, allowed) in dyes {
-        w.write_i32(dye_id);
-        w.write_i32(allowed as i32);
-    }
-    let (dye_id, time_left, allowed) = premium.unwrap_or((0, 0, false));
-    w.write_i32(dye_id);
-    w.write_i32(time_left);
-    w.write_i32(allowed as i32);
+    w.write_rows(dyes, |&(dye_id, allowed)| {
+        [I32(dye_id), I32(allowed as i32)]
+    });
+    write_premium_dye(&mut w, premium);
     w.into_bytes()
 }
+
+/// The premium slot, `(dye_id, time, allowed)`: zeros when it is empty.
+pub(super) fn write_premium_dye(w: &mut PacketWriter, premium: Option<(i32, i32, bool)>) {
+    let (dye_id, time, allowed) = premium.unwrap_or((0, 0, false));
+    w.write_i32(dye_id);
+    w.write_i32(time);
+    w.write_i32(allowed as i32);
+}
+
 /// Port of `serverpackets/HennaEquipList` — the draw window: dyes the player's
 /// class may wear and currently holds the item for. Java counts every dye the
 /// class may wear but writes only the held ones; the count here is of the
